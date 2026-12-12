@@ -360,7 +360,7 @@ let editId=null,toastTimer=null,preEditDraft=null;
 /* Employees: team ki list is browser mein rehti hai, backend ki zarurat nahi.
    Post kis employee ko di gayi, wo alag nakshe (post id -> employee id) mein
    hai, taake post ki apni shakl aur server sync na badle. */
-const EMP_ROLES={editor:"Editor",admin:"Admin",viewer:"Viewer"};
+const EMP_ROLES={editor:"مدیر",admin:"منتظم",viewer:"ناظر"};
 const EMP_LIMIT=100;
 /* WhatsApp number: sirf ginti, mulk ke code ke saath (maslan 923001234567) */
 function cleanPhone(v){const d=String(v||"").replace(/\D/g,"").replace(/^00/,"");return d.length>=8&&d.length<=15?d:"";}
@@ -906,7 +906,7 @@ function renderBulkBar(){
     <button type="button" class="ghost small" data-act="bulkDelete" data-ev="click">Delete karo</button>
     <button type="button" class="plain" data-act="clearSelect" data-ev="click">Selection saaf karo</button>`:"";
 }
-let queueShowLimit=200,queueShowSig=""; /* Cycle 33 (829) */
+let queueShowLimit=200,queueShowSig="",queueDate=""; /* Cycle 33 (829) */
 function showMorePosts(){queueShowLimit+=200;renderPosts();}
 function renderPosts(){
   const q=searchFold((document.getElementById("q-search").value||"").trim()); /* Cycle 26 (682) */
@@ -929,7 +929,10 @@ function renderPosts(){
   // ghayab workspace ka purana filter khali list dikhata rehta tha
   const wf=(document.getElementById("q-workspace")||{}).value||"";
   const af=(document.getElementById("q-assignee")||{}).value||"";
-  const queueSig=[q,f,pf,sort,wf,af,recycleOnly].join("|");
+  const dateBtn=document.getElementById("q-date-clear");
+  dateBtn.hidden=!queueDate;
+  dateBtn.textContent=queueDate?"تاریخ کا فلٹر ہٹائیں: "+queueDate:"";
+  const queueSig=[q,f,pf,sort,wf,af,queueDate,recycleOnly].join("|");
   if(queueSig!==queueShowSig){queueShowSig=queueSig;queueShowLimit=200;} /* Cycle 33 (829) */
   // Cycle 35 (874): har post ke saaray field aik dafa fold hotay
   // hain, har field alag nahi; 5,000 posts par search sust thi.
@@ -940,7 +943,7 @@ function renderPosts(){
     p.time||"",p.timezone||"",p.post_type||"",String(p.recycle||""),
     [p.result_reach,p.result_saves,p.result_clicks].join(" "),
     (p.history||[]).map(h=>h.what).join("\n")].join("\n"));
-  list=list.filter(p=>(!f||p.status===f)&&(!pf||p.platform===pf)&&(!recycleOnly||p.recycle)
+  list=list.filter(p=>(!queueDate||p.date===queueDate)&&(!f||p.status===f)&&(!pf||p.platform===pf)&&(!recycleOnly||p.recycle)
     &&(!wf||(wf==="personal"?!p.workspace_id:String(p.workspace_id)===wf))
     &&(!af||(af==="none"?!assigneeOf(p):String(assignees[p.id])===af))
     &&(!q||postSearch35(p).includes(q)
@@ -1039,12 +1042,12 @@ function collectComposerDraft(){
     comment:v("p-comment"),
     variantX:v("p-variant-x"),variantLi:v("p-variant-li"),
     type:v("p-type")||"post",tz:v("p-tz")||"Asia/Karachi",
-    workspace:v("p-workspace"),recycle:v("p-recycle")||"0",
+    workspace:v("p-workspace"),assignee:v("p-assignee"),recycle:v("p-recycle")||"0",
     cross:window.__crossSelection?window.__crossSelection():[]};
 }
 function draftHasContent(d){
   return !!(d&&((d.text||"").trim()||d.date||d.time||d.media||(d.comment||"").trim()
-    ||(d.variantX||"").trim()||(d.variantLi||"").trim()||d.workspace
+    ||(d.variantX||"").trim()||(d.variantLi||"").trim()||d.workspace||d.assignee
     ||(Array.isArray(d.cross)&&d.cross.length)
     ||d.mediaDropped
     ||(d.status&&d.status!=="draft")||(d.type&&d.type!=="post")
@@ -1077,6 +1080,7 @@ function applyComposerDraft(d){
     const opt=document.createElement("option");opt.value=String(d.workspace);
     opt.textContent="Team: workspace "+d.workspace;ws.appendChild(opt);}
   set("p-workspace",d.workspace||"");
+  set("p-assignee",employees.some(e=>String(e.id)===String(d.assignee))?String(d.assignee):"");
   set("p-text",d.text||"");set("p-date",d.date||"");set("p-time",d.time||"");
   set("p-status",d.status||"draft");set("p-media",d.media||"");
   set("p-comment",d.comment||"");set("p-variant-x",d.variantX||"");
@@ -1761,11 +1765,16 @@ async function calDay(ds){
   document.getElementById("p-date").value=ds;renderPreview();saveComposerDraft();
   toast(ds+" ki post likho");}
 function openCalPost(id){editPost(id);}
-function openQueueDay(ds){ /* Cycle 30 (758): usi din ki posts filter ho kar atin hain */
-  const q=document.getElementById("q-search");if(q)q.value=ds;
-  ["q-filter","q-platform","q-workspace"].forEach(id=>{const el=document.getElementById(id);if(el)el.value="";});
-  if(recycleOnly)toggleRecycleOnly();
-  openSection("queue");renderPosts();}
+function openQueueDay(ds){
+  clearQueueFilters(false);
+  queueDate=ds;
+  const scope=document.getElementById("cal-workspace").value;
+  openSection("queue");
+  const workspace=document.getElementById("q-workspace");
+  if([...workspace.options].some(o=>o.value===scope))workspace.value=scope;
+  renderPosts();
+}
+function clearQueueDate(){queueDate="";renderPosts();document.getElementById("q-search").focus();}
 function calVisible(p){
   const wf=(document.getElementById("cal-workspace")||{}).value||"";
   return !wf||(wf==="personal"?!p.workspace_id:String(p.workspace_id)===wf);
@@ -1819,7 +1828,6 @@ function wireCalDrag(){
       try{e.dataTransfer.setData("text/plain",String(dragCalId));e.dataTransfer.effectAllowed="move";}catch(err){}});
     chip.addEventListener("dragend",()=>{chip.classList.remove("dragging");
       document.querySelectorAll("#cal .dragover").forEach(x=>x.classList.remove("dragover"));});
-    chip.addEventListener("click",e=>e.stopPropagation());
   });
   document.querySelectorAll("#cal .day[data-date]").forEach(day=>{
     day.addEventListener("dragover",e=>{if(dragCalId===null)return;e.preventDefault();day.classList.add("dragover");});
@@ -2138,30 +2146,64 @@ function renderWhatsApp(){
 }
 /* ---- Employees: browser mein, backend ke baghair ---- */
 function empRoleOptions(sel){return Object.entries(EMP_ROLES).map(([v,l])=>`<option value="${v}"${v===sel?" selected":""}>${l}</option>`).join("");}
-function toggleEmployeeForm(force){
-  const f=document.getElementById("emp-form"),b=document.getElementById("emp-open");if(!f||!b)return;
-  const open=typeof force==="boolean"?force:f.hidden;
-  f.hidden=!open;b.setAttribute("aria-expanded",String(open));
-  if(open){f.scrollIntoView({block:"nearest"});document.getElementById("emp-name").focus();}
-  else{["emp-name","emp-job","emp-email","emp-phone"].forEach(i=>{document.getElementById(i).value="";});document.getElementById("emp-role").value="editor";b.focus();}
+let employeeEditingId=null, employeeFromComposer=false;
+function employeeFormError(message="",field){
+  const err=document.getElementById("emp-error");
+  err.textContent=message;err.hidden=!message;
+  for(const input of document.querySelectorAll("#emp-form input")){input.removeAttribute("aria-invalid");input.removeAttribute("aria-describedby");}
+  if(field){field.setAttribute("aria-invalid","true");field.setAttribute("aria-describedby","emp-error");field.focus();}
 }
+function showEmployeeForm(employee=null,fromComposer=false){
+  const dialog=document.getElementById("emp-dialog");
+  if(dialog.open)return;
+  employeeEditingId=employee?.id??null;
+  employeeFromComposer=fromComposer;
+  for(const key of ["name","job","email","phone","role"]){
+    const input=document.getElementById("emp-"+key);
+    input.value=employee?.[key]??(key==="role"?"editor":"");
+  }
+  document.getElementById("emp-form-title").textContent=employee?"ساتھی کی معلومات بدلیں":"ساتھی شامل کریں";
+  employeeFormError();
+  dialog.showModal();
+}
+function toggleEmployeeForm(force){
+  const dialog=document.getElementById("emp-dialog");
+  if(force===false){if(dialog.open)dialog.close();return;}
+  showEmployeeForm();
+}
+function openEmployeeFromComposer(){showEmployeeForm(null,true);}
 function addEmployee(){
-  const nameEl=document.getElementById("emp-name"),emailEl=document.getElementById("emp-email");
-  const name=nameEl.value.trim().replace(/\s+/g," "),job=document.getElementById("emp-job").value.trim().replace(/\s+/g," "),email=emailEl.value.trim();
-  const phoneRaw=document.getElementById("emp-phone").value.trim(),phone=cleanPhone(phoneRaw);
-  if(phoneRaw&&!phone){document.getElementById("emp-phone").focus();return toast("WhatsApp number mulk ke code ke saath likho, maslan 923001234567, ya khali chor do");}
-  if(!name){nameEl.focus();return toast("Employee ka naam likho");}
-  if(charCount(name)>80||charCount(job)>80)return toast("Naam aur kaam 80 characters ke andar rakho");
-  if(email&&(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||charCount(email)>120)){emailEl.focus();return toast("Email sahi shakl mein likho, ya khali chor do");}
-  if(employees.length>=EMP_LIMIT)return toast("Employees ki had "+EMP_LIMIT+" hai");
-  if(employees.some(e=>e.name.toLowerCase()===name.toLowerCase()||(email&&e.email.toLowerCase()===email.toLowerCase())))
-    return toast("Ye employee pehle se list mein hai");
-  const prev=employees;
-  employees=[...employees,{id:uid(),name:name,job:job,email:email,phone:phone,role:document.getElementById("emp-role").value in EMP_ROLES?document.getElementById("emp-role").value:"editor",added:karachiDate()}];
-  if(!store.set("sm-employees",employees)){employees=prev;return;}
-  ["emp-name","emp-job","emp-email","emp-phone"].forEach(i=>{document.getElementById(i).value="";});
-  renderEmployees();nameEl.focus();
-  toast(name+" team mein add ho gaya");
+  const nameEl=document.getElementById("emp-name"),jobEl=document.getElementById("emp-job");
+  const emailEl=document.getElementById("emp-email"),phoneEl=document.getElementById("emp-phone");
+  const name=nameEl.value.trim().replace(/\s+/g," "),job=jobEl.value.trim().replace(/\s+/g," ");
+  const email=emailEl.value.trim(),phoneRaw=phoneEl.value.trim(),phone=cleanPhone(phoneRaw);
+  const role=document.getElementById("emp-role").value;
+  if(!name)return employeeFormError("ساتھی کا نام لکھیں۔",nameEl);
+  if(charCount(name)>80)return employeeFormError("نام ۸۰ حروف سے زیادہ نہیں ہو سکتا۔",nameEl);
+  if(charCount(job)>80)return employeeFormError("کام کی تفصیل ۸۰ حروف سے زیادہ نہیں ہو سکتی۔",jobEl);
+  if(email&&(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||charCount(email)>120))return employeeFormError("درست ای میل لکھیں یا خانہ خالی چھوڑ دیں۔",emailEl);
+  if(phoneRaw&&(!phone||phone.startsWith("0")))return employeeFormError("ملکی کوڈ کے ساتھ نمبر لکھیں، یا خانہ خالی چھوڑ دیں۔",phoneEl);
+  const existing=employees.find(e=>e.id===employeeEditingId);
+  if(employeeEditingId&&!existing)return employeeFormError("یہ ساتھی اب فہرست میں نہیں ہے۔");
+  if(!existing&&employees.length>=EMP_LIMIT)return employeeFormError("ساتھیوں کی فہرست میں مزید گنجائش نہیں ہے۔");
+  const others=employees.filter(e=>e.id!==employeeEditingId);
+  if(others.some(e=>e.name.toLowerCase()===name.toLowerCase()))return employeeFormError("اس نام سے ایک ساتھی پہلے ہی موجود ہے۔",nameEl);
+  if(email&&others.some(e=>e.email.toLowerCase()===email.toLowerCase()))return employeeFormError("یہ ای میل پہلے سے کسی ساتھی کے لیے درج ہے۔",emailEl);
+  const person={id:existing?.id??uid(),name,job,email,phone,role:Object.hasOwn(EMP_ROLES,role)?role:"editor",added:existing?.added??karachiDate()};
+  const next=existing?employees.map(e=>e.id===person.id?person:e):[...employees,person];
+  if(!store.set("sm-employees",next))return employeeFormError("معلومات محفوظ نہیں ہو سکیں۔ دوبارہ کوشش کریں۔");
+  employees=next;
+  const assign=employeeFromComposer;
+  document.getElementById("emp-dialog").close();
+  renderEmployees();
+  if(assign){
+    const select=document.getElementById("p-assignee");
+    select.value=String(person.id);saveComposerDraft();select.focus();
+  }else if(existing){
+    renderPosts();
+    document.querySelector(`[data-employee-id="${person.id}"] [data-act="editEmployee"]`)?.focus();
+  }else document.getElementById("emp-open").focus();
+  toast(assign?"ساتھی شامل کر کے اس اشاعت کے لیے منتخب کر دیا گیا۔":existing?"ساتھی کی معلومات محفوظ ہو گئیں۔":"ساتھی فہرست میں شامل ہو گیا۔");
 }
 function removeEmployee(id){
   const e=employees.find(x=>x.id===+id);if(!e)return;
@@ -2180,18 +2222,9 @@ function changeEmployeeRole(id,role){
   if(!store.set("sm-employees",employees)){e.role=prev;renderEmployees();return;}
   toast(e.name+" ab "+EMP_ROLES[role]+" hai");
 }
-async function editEmployee(id){
-  const e=employees.find(x=>x.id===+id);if(!e)return;
-  const name=await askPrompt("Employee ka naam",e.name);if(name===null)return;
-  const clean=name.trim().replace(/\s+/g," ");
-  if(!clean||charCount(clean)>80)return toast("Naam likho, 80 characters ke andar");
-  if(employees.some(x=>x.id!==e.id&&x.name.toLowerCase()===clean.toLowerCase()))return toast("Is naam ka employee pehle se hai");
-  const job=await askPrompt("Kaam, maslan Video editor",e.job);if(job===null)return;
-  const phoneIn=await askPrompt("WhatsApp number mulk ke code ke saath, maslan 923001234567 (khali chor sakte ho)",e.phone||"");if(phoneIn===null)return;
-  if(phoneIn.trim()&&!cleanPhone(phoneIn))return toast("WhatsApp number sahi nahi, 8 se 15 ginti chahiye");
-  const prev={name:e.name,job:e.job,phone:e.phone};e.name=clean;e.job=job.trim().replace(/\s+/g," ").slice(0,80);e.phone=cleanPhone(phoneIn);
-  if(!store.set("sm-employees",employees)){Object.assign(e,prev);return;}
-  renderEmployees();renderPosts();toast("Employee update ho gaya");
+function editEmployee(id){
+  const employee=employees.find(e=>e.id===+id);
+  if(employee)showEmployeeForm(employee);
 }
 function sendToEmployee(id){
   const p=posts.find(x=>x.id===+id);if(!p)return toast("Ye post ab nahi mili");
@@ -2203,9 +2236,10 @@ function sendToEmployee(id){
     p.platform+(p.account?" "+p.account:"")+" — "+(p.date||"date nahi lagi")+(p.time?" "+p.time:""),"",short,
     ...(safeUrl(p.media)?["","Media: "+safeUrl(p.media)]:[])].join("\n");
   window.open("https://wa.me/"+e.phone+"?text="+encodeURIComponent(text),"_blank","noopener");
-  addHistory(p,"Kaam "+e.name+" ko WhatsApp par bheja");store.set("sm-posts",posts);
+  toast("واٹس ایپ کا مسودہ تیار ہے۔ پیغام ابھی نہیں بھیجا گیا۔");
 }
 function filterByEmployee(id){
+  clearQueueFilters(false);
   openSection("queue");
   const sel=document.getElementById("q-assignee");if(sel){sel.value=String(id);renderPosts();}
 }
@@ -2218,19 +2252,19 @@ function renderEmployees(){
   posts.forEach(p=>{const e=assigneeOf(p);if(!e)return;const c=counts[e.id]||(counts[e.id]={open:0,done:0});if(p.status==="posted")c.done++;else c.open++;});
   const list=document.getElementById("emp-list");
   if(list){
-    list.innerHTML=employees.length?employees.map(e=>{const c=counts[e.id]||{open:0,done:0};return `<div class="item"><div class="main">
-      <div class="title">${esc(e.name)}${e.job?` <span class="meta-text">${esc(e.job)}</span>`:""}</div>
-      <div class="desc">${e.email?esc(e.email)+" — ":""}${e.phone?"WhatsApp "+esc(e.phone)+" — ":""}${plural(c.open,"post","posts")} khuli hain, ${c.done} posted</div></div>
+    list.innerHTML=employees.length?employees.map(e=>{const c=counts[e.id]||{open:0,done:0};return `<div class="item employee-copy" lang="ur" dir="rtl" data-employee-id="${e.id}"><div class="main">
+      <div class="title"><bdi>${esc(e.name)}</bdi>${e.job?` <bdi class="meta-text">${esc(e.job)}</bdi>`:""}</div>
+      <div class="desc">${e.email?`<bdi>${esc(e.email)}</bdi> · `:""}${e.phone?`<bdi>${esc(e.phone)}</bdi> · `:""}${c.open} زیرِ کار، ${c.done} شائع</div></div>
       <div class="acts acts-center">
-        <select aria-label="${esc(e.name)} ka role" data-act="changeEmployeeRole" data-ev="change" data-args='[${e.id},"$value"]' class="wauto">${empRoleOptions(e.role)}</select>
-        <button type="button" class="plain" data-act="filterByEmployee" data-ev="click" data-args='[${e.id}]'>Posts dekho</button>
-        <button type="button" class="plain" data-act="editEmployee" data-ev="click" data-args='[${e.id}]'>Badlo</button>
-        <button type="button" class="plain" data-act="removeEmployee" data-ev="click" data-args='[${e.id}]'>Hatao</button>
+        <select aria-label="${esc(e.name)} کا کردار" data-act="changeEmployeeRole" data-ev="change" data-args='[${e.id},"$value"]' class="wauto">${empRoleOptions(e.role)}</select>
+        <button type="button" class="plain" data-act="filterByEmployee" data-ev="click" data-args='[${e.id}]'>اشاعتیں دیکھیں</button>
+        <button type="button" class="plain" data-act="editEmployee" data-ev="click" data-args='[${e.id}]'>ترمیم کریں</button>
+        <button type="button" class="plain" data-act="removeEmployee" data-ev="click" data-args='[${e.id}]'>ہٹائیں</button>
       </div></div>`;}).join("")
-      :'<div class="empty"><b>Abhi koi employee nahi.</b> Naam, kaam aur role likh kar pehla banda add karo, phir posts usay de sakte ho.<div class="emptyact"><button type="button" class="btn" data-act="toggleEmployeeForm" data-ev="click" data-args=\'[true]\'>Employee add karo</button></div></div>';
+      :'<div class="empty employee-copy" lang="ur" dir="rtl"><b>ابھی کوئی ساتھی نہیں</b> اوپر سے پہلا ساتھی شامل کریں۔</div>';
   }
-  const title=document.getElementById("emp-title");if(title)title.textContent="Employees"+(employees.length?" ("+employees.length+")":"");
-  const opts='<option value="">Kisi ko nahi</option>'+employees.map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join("");
+  const title=document.getElementById("emp-title");if(title)title.textContent="ساتھی"+(employees.length?" ("+employees.length+")":"");
+  const opts='<option value="">کسی کو نہیں</option>'+employees.map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join("");
   const pa=document.getElementById("p-assignee");
   if(pa){const cur=pa.value;pa.innerHTML=opts;pa.value=employees.some(e=>String(e.id)===cur)?cur:"";}
   const qa=document.getElementById("q-assignee");
@@ -3762,7 +3796,7 @@ function paintDraftState(){
 }
 ["p-text","p-media","p-comment","p-date","p-time","p-variant-x","p-variant-li"]
   .forEach(id=>document.getElementById(id).addEventListener("input",saveComposerDraft));
-["p-platform","p-account","p-status","p-type","p-tz","p-workspace","p-recycle"]
+["p-platform","p-account","p-status","p-type","p-tz","p-workspace","p-assignee","p-recycle"]
   .forEach(id=>document.getElementById(id).addEventListener("change",saveComposerDraft));
 paintDraftState();
 document.getElementById("bulk-text").addEventListener("input",updateBulkCount);
@@ -4328,8 +4362,8 @@ function toggleSelect(id,on){on?selectedPosts.add(id):selectedPosts.delete(id);
   const item=document.querySelector('#posts .item[data-post-id="'+id+'"]');
   if(item)item.classList.toggle("selected",on);renderBulkBar();}
 function clearSelect(){selectedPosts.clear();renderPosts();}
-function clearQueueFilters(){document.getElementById("q-search").value="";recycleOnly=false;const qa=document.getElementById("q-assignee");if(qa)qa.value="";const rb=document.getElementById("q-recycle-btn");if(rb)rb.setAttribute("aria-pressed","false");const qw=document.getElementById("q-workspace");if(qw)qw.value="";
-  document.getElementById("q-filter").value="";document.getElementById("q-platform").value="";renderPosts();}
+function clearQueueFilters(render=true){queueDate="";document.getElementById("q-search").value="";recycleOnly=false;const qa=document.getElementById("q-assignee");if(qa)qa.value="";const rb=document.getElementById("q-recycle-btn");if(rb)rb.setAttribute("aria-pressed","false");const qw=document.getElementById("q-workspace");if(qw)qw.value="";
+  document.getElementById("q-filter").value="";document.getElementById("q-platform").value="";if(render)renderPosts();}
 function bulkStatus(status){
   const ids=[...selectedPosts].filter(id=>posts.some(p=>p.id===id));
   if(!ids.length)return;
@@ -4644,7 +4678,7 @@ function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function toggleAllPlatforms(){showAllPlatforms=!showAllPlatforms;renderPlatformChips();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={sendToEmployee,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={clearQueueDate,openEmployeeFromComposer,sendToEmployee,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta
@@ -4995,7 +5029,7 @@ async function applyTryIt(){
     paintTzHint();}
   const platSel=document.getElementById("p-platform");
   if(platSel)platSel.addEventListener("change",renderCross);
-  renderCross();renderSlotHint();renderAccounts();
+  renderCross();renderSlotHint();renderAccounts();refreshAccountDropdowns();
   if(window.__pendingDraft){applyComposerDraft(window.__pendingDraft);window.__pendingDraft=null;}
   const oDate=document.getElementById("o-date");
   if(oDate&&!oDate.value)oDate.value=karachiDate(); /* Cycle 21 (562) */

@@ -122,7 +122,7 @@ test('Scan 5: JSON ke ilawa Content-Type par saaf 415, asal JSON waisa hi chalta
 
 test('Scan 6: service worker shell ki har file asal mein hai, cache naya hai', () => {
   const sw = read('sw.js');
-  assert.ok(/"omnisocial-v\d+"/.test(sw), 'cache ka version naam hai');
+  assert.ok(/"omnisocial-v\d+(?:-r\d+)?"/.test(sw), 'cache ka version naam hai');
   const shell = sw.match(/const SHELL = \[([^\]]+)\]/);
   assert.ok(shell, 'SHELL list mili');
   for (const m of shell[1].matchAll(/"\.\/([^"]+)"/g)) {

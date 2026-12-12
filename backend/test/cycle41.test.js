@@ -25,7 +25,7 @@ test('Team page par Employee add karo ka button aur form hai', () => {
   for (const id of ['emp-form', 'emp-name', 'emp-job', 'emp-email', 'emp-phone', 'emp-role', 'emp-list', 'emp-save']) {
     assert.ok(html.includes(`id="${id}"`), id);
   }
-  assert.match(html, /<form[^>]*id="emp-form"[^>]*hidden/);
+  assert.match(html, /<dialog[^>]*id="emp-dialog"/);
 });
 
 test('employee actions ACTIONS registry mein hain', () => {
@@ -114,7 +114,7 @@ test('icons aur og images asal mein hain (service worker shell inhi par tikta ha
   for (const f of ['icon-192.png', 'icon-512.png', 'website/og.png', 'privacy-og.png']) {
     assert.ok(fs.existsSync(path.join(root, f)), f);
   }
-  assert.ok(read('sw.js').includes('omnisocial-v41'));
+  assert.ok(read('sw.js').includes('omnisocial-v41-r2'));
 });
 
 test('Employee ko WhatsApp par bhejo: action, menu button, wa.me link', () => {
