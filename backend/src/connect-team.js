@@ -9,7 +9,7 @@
 const crypto = require('crypto');
 const { encryptToken, decryptToken, hashState } = require('./crypto-box');
 
-const PLATFORMS = ['Instagram', 'LinkedIn', 'Facebook', 'YouTube', 'TikTok', 'X (Twitter)', 'Threads'];
+const PLATFORMS = ["Instagram", "Facebook Page", "Facebook Group", "LinkedIn Profile", "LinkedIn Page", "YouTube", "TikTok", "X (Twitter)", "Threads", "Pinterest", "Snapchat", "WhatsApp Business", "Telegram Channel", "Discord", "Reddit", "Google Business Profile", "Bluesky", "Mastodon", "Tumblr"];
 const ROLES = ['owner', 'admin', 'editor', 'viewer'];
 const ROLE_RANK = { viewer: 1, editor: 2, admin: 3, owner: 4 };
 
@@ -177,7 +177,7 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl } = {}) {
     }
     audit(db, ctx.ws.id, req.userId, 'connection.started', `${platform} ${handle}`);
     const connectUrl = process.env[`${provider.toUpperCase()}_CONNECT_URL`]
-      || (provider === 'bulkpublish' ? 'https://app.bulkpublish.com' : '');
+      || (provider === 'bulkpublish' ? 'https://app.bulkpublish.com' : provider === 'upload-post' ? 'https://www.upload-post.com' : '');
     res.json({ connection_id: id, workspace_id: ctx.ws.id, platform, handle, provider, connect_url: connectUrl, state });
   });
 

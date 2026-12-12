@@ -7,18 +7,26 @@ const { karachiNowString } = require('./scheduler');
 const { loadKey } = require('./crypto-box');
 const { registerConnectTeam, ensureWorkspace, memberRole, audit } = require('./connect-team');
 
+const PLATFORMS = ["Instagram", "Facebook Page", "Facebook Group", "LinkedIn Profile", "LinkedIn Page", "YouTube", "TikTok", "X (Twitter)", "Threads", "Pinterest", "Snapchat", "WhatsApp Business", "Telegram Channel", "Discord", "Reddit", "Google Business Profile", "Bluesky", "Mastodon", "Tumblr"];
+const PLATFORM_ALIASES = { facebook: 'Facebook Page', linkedin: 'LinkedIn Profile', x: 'X (Twitter)', twitter: 'X (Twitter)', telegram: 'Telegram Channel', whatsapp: 'WhatsApp Business', googlebusiness: 'Google Business Profile', 'google business': 'Google Business Profile' };
+const normPlatform = (v) => {
+  if (typeof v !== 'string') return null;
+  const raw = v.trim();
+  return PLATFORMS.find((x) => x.toLowerCase() === raw.toLowerCase()) || PLATFORM_ALIASES[raw.toLowerCase()] || null;
+};
+
 const RESOURCES = {
   posts: {
     table: 'posts',
     fields: {
-      platform: ['string', 40, true], text: ['string', 5000, true], comment: ['string', 1000],
+      platform: ['platform', 40, true], text: ['string', 70000, true], comment: ['string', 5000],
       media: ['url', 500], date: ['date', 20], time: ['time', 10],
       status: ['enum', ['draft', 'review', 'ready', 'posted']], recycle: ['enumNum', [0, 7, 14, 30]], workspace_id: ['int', 1000000000],
     },
   },
   accounts: {
     table: 'accounts',
-    fields: { platform: ['string', 40, true], handle: ['string', 120], note: ['string', 500], connected: ['bool'] },
+    fields: { platform: ['platform', 40, true], handle: ['string', 120], note: ['string', 500], connected: ['bool'] },
   },
   outreach: {
     table: 'outreach',
@@ -30,7 +38,7 @@ const RESOURCES = {
   analytics: {
     table: 'stats',
     fields: {
-      date: ['date', 20], platform: ['string', 40],
+      date: ['date', 20], platform: ['platform', 40],
       followers: ['int', 1000000000000], reach: ['int', 1000000000000],
     },
   },
@@ -59,6 +67,7 @@ function cleanValue(rule, value) {
     const s = value.trim();
     return s.length > arg ? null : s;
   }
+  if (type === 'platform') return typeof value === 'string' && value.trim() === '' ? '' : normPlatform(value);
   if (type === 'date') {
     if (typeof value !== 'string') return null;
     const s = value.trim();

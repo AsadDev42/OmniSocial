@@ -7,7 +7,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>OmniSocial — Free Social Media Scheduler in One File</title>
-<meta name="description" content="Free social media scheduler: post queue, calendar and brand outreach for Instagram, Facebook, LinkedIn, YouTube, TikTok, X and Threads. No login needed.">
+<meta name="description" content="Free social media scheduler for 19 social platforms: Instagram, Facebook Page, Facebook Group, LinkedIn Profile, LinkedIn Page, YouTube, TikTok, X (Twitter), Threads, Pinterest, Snapchat, WhatsApp Business, Telegram Channel, Discord, Reddit, Google Business Profile, Bluesky, Mastodon, Tumblr. Post queue, calendar, live preview and brand outreach. No login needed.">
 <meta name="author" content="Asad Farooq — Pixel2Tech">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en_US">
@@ -181,6 +181,17 @@
   .tryit .pv .txt{white-space:pre-wrap;word-break:break-word;line-height:1.6;color:var(--color-text)}
   .tryit .pv .foot{margin-top:var(--space-4);padding-top:var(--space-3);border-top:1px solid var(--color-border);color:var(--color-text-secondary);font-size:var(--text-sm);font-variant-numeric:tabular-nums}
   .tryit .over{color:var(--color-danger);font-weight:var(--weight-medium)}
+  .tryit select,.tryit input{width:100%;background:var(--input-bg);border:1px solid var(--color-border);color:var(--color-text);border-radius:var(--input-radius);padding:var(--space-3);font:inherit;font-size:var(--text-read);margin-bottom:var(--space-4)}
+  .tryit label{display:block;color:var(--color-text-secondary);font-size:var(--text-base);font-weight:var(--weight-medium);margin-bottom:var(--space-2)}
+  .pv-profile{display:flex;align-items:center;gap:var(--space-3);margin-bottom:var(--space-3)}
+  .pv-avatar{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:var(--weight-semibold);color:#fff;flex:0 0 auto}
+  .pv-name{font-weight:var(--weight-semibold);line-height:1.25}
+  .pv-handle{color:var(--color-text-secondary);font-size:var(--text-sm)}
+  .pv-platform{margin-left:auto;color:var(--color-text-secondary);font-size:var(--text-sm);white-space:nowrap}
+  .pv-tag{color:var(--color-accent-hover);font-weight:var(--weight-medium)}
+  .pv-cut{color:var(--color-danger);text-decoration:line-through;text-decoration-thickness:2px;background:color-mix(in srgb,var(--color-danger) 12%,transparent)}
+  .pv-media-box{aspect-ratio:16/9;display:grid;place-items:center;text-align:center;border-radius:var(--radius-md);background:var(--color-surface-raised);color:var(--color-text-secondary);padding:var(--space-4);margin-top:var(--space-3);word-break:break-all}
+  .pv-comment{margin-top:var(--space-3);padding-top:var(--space-3);border-top:1px solid var(--color-border);color:var(--color-text-secondary)}
   .billing{display:flex;gap:var(--space-2);margin-top:var(--space-8);align-items:center;flex-wrap:wrap}
   .compare{width:100%;border-collapse:collapse;margin-top:var(--space-6);font-size:var(--text-read)}
   .compare th,.compare td{text-align:left;padding:var(--space-3) var(--space-4) var(--space-3) 0;border-bottom:1px solid var(--color-border);vertical-align:top}
@@ -216,7 +227,7 @@
   <div class="hero">
     <div>
       <h1>A free social media scheduler for my 10 social accounts, in one file</h1>
-      <p>I'm a video editor. Every day I had to handle 4 Instagram accounts, LinkedIn, Facebook, YouTube, TikTok, X and Threads, and every app opened separately. So I built my own free social media scheduler: post queue, content calendar and brand outreach in one place. It worked, so I made it free for everyone.</p>
+      <p>I'm a video editor. Every day I had to handle 4 Instagram accounts and a long list of other platforms, and every app opened separately. The tool now covers 19 platform types, from Facebook Groups and LinkedIn Pages to Pinterest, Snapchat, WhatsApp Business, Telegram, Discord, Reddit, Google Business Profile, Bluesky, Mastodon and Tumblr. So I built my own free social media scheduler: post queue, content calendar and brand outreach in one place. It worked, so I made it free for everyone.</p>
       <div class="row">
         <a class="btn big" href="../index.html">Open the tool</a>
         <a class="quiet" href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener noreferrer">The code is on GitHub</a>
@@ -294,7 +305,7 @@
       </div>
       <div class="rowitem">
         <h3>Accounts and notes</h3>
-        <p>My four Instagram accounts (@asadf_creations, @pixel_2tech, @candybra.store, @icon.1q) and the other platforms are already set up. Under each account you can write a note: follower count, what is working. The note saves itself.</p>
+        <p>My four Instagram accounts (@asadf_creations, @pixel_2tech, @candybra.store, @icon.1q) are set up, and the accounts and connect lists cover all 19 platform types: Instagram, Facebook Page, Facebook Group, LinkedIn Profile, LinkedIn Page, YouTube, TikTok, X (Twitter), Threads, Pinterest, Snapchat, WhatsApp Business, Telegram Channel, Discord, Reddit, Google Business Profile, Bluesky, Mastodon, Tumblr. Under each account you can write a note: follower count, what is working. The note saves itself.</p>
       </div>
       <div class="rowitem">
         <h3>Many posts at once</h3>
@@ -313,26 +324,25 @@
 
   <div class="tryit reveal">
     <h2>Try the composer right here</h2>
-    <div class="body"><p>Type a caption and switch platforms. The limit counts as you type, the same way it does in the tool. Nothing you type leaves this page.</p></div>
-    <div class="demo-tabs" role="tablist" aria-label="Preview platform" style="border-bottom:0;padding-bottom:var(--space-3)">
-      <button type="button" class="demo-tab pv-tab" role="tab" data-pv="Instagram" aria-selected="true">Instagram</button>
-      <button type="button" class="demo-tab pv-tab" role="tab" data-pv="LinkedIn" aria-selected="false" tabindex="-1">LinkedIn</button>
-      <button type="button" class="demo-tab pv-tab" role="tab" data-pv="X" aria-selected="false" tabindex="-1">X</button>
-      <button type="button" class="demo-tab pv-tab" role="tab" data-pv="Threads" aria-selected="false" tabindex="-1">Threads</button>
-    </div>
-    <label for="try-text" style="display:block;color:var(--color-text-secondary);font-size:var(--text-base);font-weight:var(--weight-medium);margin-bottom:var(--space-2)">Your caption</label>
-    <textarea id="try-text" placeholder="Before vs after: the color grade on a wedding reel. The first 3 seconds decide if anyone stays.">Before vs after: the color grade on a wedding reel. The first 3 seconds decide if anyone stays.</textarea>
+    <div class="body"><p>Type a caption, add media and a first comment, then switch between all 19 platforms. The preview updates as you type, hashtags show in color, and anything past the limit is struck through in red. Nothing you type leaves this page.</p></div>
+    <label for="try-platform">Platform</label>
+    <select id="try-platform"></select>
+    <label for="try-text">Your caption</label>
+    <textarea id="try-text" placeholder="Before vs after: the color grade on a wedding reel. The first 3 seconds decide if anyone stays. #videoediting">Before vs after: the color grade on a wedding reel. The first 3 seconds decide if anyone stays. #videoediting #reels</textarea>
+    <label for="try-media">Photo or video link</label>
+    <input id="try-media" type="url" placeholder="Paste a media link to see the media area">
+    <label for="try-comment">First comment</label>
+    <input id="try-comment" placeholder="#videoeditor #premierepro">
     <div class="pv" aria-live="polite">
-      <div class="who" id="try-who">Instagram, @pixel_2tech</div>
-      <div class="txt" id="try-body"></div>
+      <div id="try-card"></div>
       <div class="foot" id="try-count"></div>
     </div>
   </div>
 
   <section id="agents" class="reveal">
-    <h2>Agent teams: what is running, what is not</h2>
+    <h2>Agent teams: what's running, what's not</h2>
     <div class="body">
-      <p>I saw a reel about 24 AI marketing agents. The idea was good, so I split it into 5 teams shaped around my work. Below is the honest version: which team actually runs and which is still a plan. No fake claims.</p>
+      <p>I saw a reel about 24 AI marketing agents. The idea was good, so I split it into 5 teams shaped around my work. Below is the honest version: which team actually runs and which one's still a plan. No fake claims.</p>
     </div>
     <div class="agents">
       <div class="agent">
@@ -365,7 +375,7 @@
     </div>
     <ol class="steps">
       <li><b>Create a free <a href="https://app.bulkpublish.com" target="_blank" rel="noopener noreferrer">BulkPublish account</a>.</b> It doesn't ask for a card.</li>
-      <li><b>Connect your social accounts:</b> Instagram, LinkedIn, Facebook, YouTube, TikTok, X, Threads.</li>
+      <li><b>Connect your social accounts:</b> Instagram, Facebook Page, Facebook Group, LinkedIn Profile, LinkedIn Page, YouTube, TikTok, X (Twitter), Threads, Pinterest, Snapchat, WhatsApp Business, Telegram Channel, Discord, Reddit, Google Business Profile, Bluesky, Mastodon, Tumblr. BulkPublish covers most of them. Facebook Groups are still manual, and WhatsApp Business connects for messages through Upload-Post, not feed posts.</li>
       <li><b>Put the API key in <code>mcp.json</code></b> and add it to Muse or Antigravity. The key stays on your machine. It never goes to Git.</li>
       <li><b>Then just say it.</b> The AI publishes and schedules.</li>
     </ol>
@@ -469,27 +479,32 @@ wireTabs(demoTabs,function(tab){
   });
 });
 
-var LIMITS={Instagram:2200,LinkedIn:3000,X:280,Threads:500};
-var WHO={Instagram:"Instagram, @pixel_2tech",LinkedIn:"LinkedIn, Asad Farooq",X:"X, Asad Farooq",Threads:"Threads, @asadf_creations"};
+var PLATFORMS=[{"name": "Instagram", "limit": 2200, "who": "@pixel_2tech", "handle": "Pixel2Tech", "color": "#e1306c"}, {"name": "Facebook Page", "limit": 63206, "who": "Pixel2Tech", "handle": "Pixel2Tech", "color": "#1877f2"}, {"name": "Facebook Group", "limit": 63206, "who": "Group name", "handle": "Pixel2Tech", "color": "#1877f2"}, {"name": "LinkedIn Profile", "limit": 3000, "who": "Asad Farooq", "handle": "Asad Farooq", "color": "#0a66c2"}, {"name": "LinkedIn Page", "limit": 3000, "who": "Pixel2Tech", "handle": "Pixel2Tech", "color": "#0a66c2"}, {"name": "YouTube", "limit": 5000, "who": "@Pixel2Tech", "handle": "Pixel2Tech", "color": "#ff0000"}, {"name": "TikTok", "limit": 2200, "who": "@pixel2tech", "handle": "Pixel2Tech", "color": "#69c9d0"}, {"name": "X (Twitter)", "limit": 280, "who": "@asadfarooq", "handle": "Asad Farooq", "color": "#e7e9ea"}, {"name": "Threads", "limit": 500, "who": "@asadf_creations", "handle": "Asad Farooq", "color": "#aaaaaa"}, {"name": "Pinterest", "limit": 500, "who": "Pixel2Tech", "handle": "Pixel2Tech", "color": "#e60023"}, {"name": "Snapchat", "limit": 250, "who": "pixel2tech", "handle": "Pixel2Tech", "color": "#f7e600"}, {"name": "WhatsApp Business", "limit": 4096, "who": "+92 313 6895852", "handle": "Pixel2Tech", "color": "#25d366"}, {"name": "Telegram Channel", "limit": 4096, "who": "@pixel2tech", "handle": "Pixel2Tech", "color": "#229ed9"}, {"name": "Discord", "limit": 2000, "who": "Pixel2Tech", "handle": "Pixel2Tech", "color": "#5865f2"}, {"name": "Reddit", "limit": 40000, "who": "u/pixel2tech", "handle": "Pixel2Tech", "color": "#ff4500"}, {"name": "Google Business Profile", "limit": 1500, "who": "Pixel2Tech", "handle": "Pixel2Tech", "color": "#4285f4"}, {"name": "Bluesky", "limit": 300, "who": "@pixel2tech.bsky.social", "handle": "Pixel2Tech", "color": "#0085ff"}, {"name": "Mastodon", "limit": 500, "who": "@pixel2tech@mastodon.social", "handle": "Pixel2Tech", "color": "#6364ff"}, {"name": "Tumblr", "limit": 4096, "who": "pixel2tech", "handle": "Pixel2Tech", "color": "#36465d"}];
 var pvPlatform="Instagram";
 var tryText=document.getElementById("try-text");
-function escHtml(x){return x.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+var trySelect=document.getElementById("try-platform");
+trySelect.innerHTML=PLATFORMS.map(function(p){return '<option>'+p.name+'</option>';}).join("");
+function escHtml(x){return String(x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+function pvTags(t){return escHtml(t).replace(/(#[\p{L}\p{N}_]+)/gu,'<span class="pv-tag">$1</span>');}
 function renderTry(){
-  var lim=LIMITS[pvPlatform],text=tryText.value;
-  document.getElementById("try-who").textContent=WHO[pvPlatform];
-  document.getElementById("try-body").innerHTML=text
-    ? escHtml(text.slice(0,lim))+(text.length>lim?' <span class="over">…cut off here on '+pvPlatform+"</span>":"")
-    : '<span style="color:var(--color-text-secondary)">Type something above and it shows up here.</span>';
+  var info=PLATFORMS.find(function(p){return p.name===pvPlatform;})||PLATFORMS[0];
+  var lim=info.limit,text=tryText.value;
+  var media=document.getElementById("try-media").value.trim();
+  var comment=document.getElementById("try-comment").value.trim();
+  var visible=text.slice(0,lim),cut=text.slice(lim,lim+280);
+  var initials=info.who.replace(/^@/,"").split(/[\s._-]+/).filter(Boolean).slice(0,2).map(function(x){return x[0].toUpperCase();}).join("")||"OS";
+  document.getElementById("try-card").innerHTML=
+    '<div class="pv-profile"><span class="pv-avatar" style="background:'+escHtml(info.color)+'" aria-hidden="true">'+escHtml(initials)+'</span>'+
+    '<span><span class="pv-name">'+escHtml(info.who)+'</span><br><span class="pv-handle">'+escHtml(info.handle)+'</span></span>'+
+    '<span class="pv-platform">'+escHtml(info.name)+'</span></div>'+
+    '<div class="txt">'+(text?pvTags(visible)+(cut?'<span class="pv-cut" title="Past the limit">'+pvTags(cut)+(text.length>lim+280?"…":"")+'</span>':""):'<span style="color:var(--color-text-secondary)">Type something above and it shows up here.</span>')+'</div>'+
+    (media?'<div class="pv-media-box">Photo / video<br>'+escHtml(media)+'</div>':"")+
+    (comment?'<div class="pv-comment"><b>'+escHtml(info.handle)+'</b> '+pvTags(comment)+'</div>':"");
   document.getElementById("try-count").innerHTML=text.length.toLocaleString("en")+" / "+lim.toLocaleString("en")+" characters"+
-    (text.length>lim?' <span class="over">'+(text.length-lim)+" over the limit</span>":"");
+    (text.length>lim?' <span class="over">'+(text.length-lim).toLocaleString("en")+" over the limit, struck through in red</span>":"");
 }
-var pvTabs=[].slice.call(document.querySelectorAll(".pv-tab"));
-wireTabs(pvTabs,function(tab){
-  pvPlatform=tab.dataset.pv;
-  pvTabs.forEach(function(t){var on=t===tab;t.setAttribute("aria-selected",String(on));t.tabIndex=on?0:-1;});
-  renderTry();
-});
-tryText.addEventListener("input",renderTry);
+trySelect.addEventListener("change",function(){pvPlatform=trySelect.value;renderTry();});
+["try-text","try-media","try-comment"].forEach(function(id){document.getElementById(id).addEventListener("input",renderTry);});
 renderTry();
 
 var billTabs=[].slice.call(document.querySelectorAll(".bill-tab"));

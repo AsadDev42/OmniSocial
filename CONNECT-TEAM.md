@@ -40,6 +40,51 @@ save rehta hai, har device se wahi status milta hai.
 - BulkPublish mode mein wahan ja kar bhi channel remove kar dena, taake
   provider ke paas bhi access band ho jaye.
 
+## Saaray platforms, MCP support sach ke saath
+
+Kul 19 platform types tool mein hain: connect card, composer, live preview,
+accounts, analytics aur best time sab mein. Character limit composer ki had
+hai. Kuch jagah asal had post ki qisam par hai, maslan YouTube par ye
+description ki had hai aur title 100 characters ka hai, Snapchat aur
+Mastodon ki had takreeban ya instance ke hisaab se hai.
+
+| Platform | Character limit | BulkPublish | Upload-Post | PostFast | Haal |
+|---|---:|---|---|---|---|
+| Instagram | 2,200 | Haan | Haan | Haan | Foran |
+| Facebook Page | 63,206 | Haan | Haan | Haan | Foran |
+| Facebook Group | 63,206 | Confirm nahi | Confirm nahi | Nahi | Roadmap, abhi manual post |
+| LinkedIn Profile | 3,000 | Haan | Haan | Haan | Foran |
+| LinkedIn Page | 3,000 | Haan, alag connect | Haan, page chuno | Haan | Foran |
+| YouTube | 5,000 | Haan | Haan | Haan | Foran |
+| TikTok | 2,200 | Haan | Haan | Haan | Foran |
+| X (Twitter) | 280 | Haan | Haan | Haan | Foran |
+| Threads | 500 | Haan | Haan | Haan | Foran |
+| Pinterest | 500 | Haan | Haan | Haan | Foran, board chahiye |
+| Snapchat | 250 | Haan | Nahi | Nahi | BulkPublish se foran |
+| WhatsApp Business | 4,096 | Nahi | Message/template haan, feed post nahi | Nahi | Sirf message, broadcast opt-in ke saath |
+| Telegram Channel | 4,096 | Haan, bot token | Haan | Haan | Foran |
+| Discord | 2,000 | Haan, bot | Haan | Nahi | BulkPublish ya Upload-Post se foran |
+| Reddit | 40,000 | Nayi list mein nahi | Haan | Nahi | Upload-Post se foran |
+| Google Business Profile | 1,500 | Haan | Haan | Haan | Foran, location chahiye |
+| Bluesky | 300 | Haan, app password | Haan | Haan | Foran |
+| Mastodon | 500 | Haan | Haan | Nahi | BulkPublish ya Upload-Post se foran |
+| Tumblr | 4,096 | Haan | Nahi | Nahi | BulkPublish se foran |
+
+Sach wali baatein:
+
+- BulkPublish ki apni supported list mein 15 platforms hain. Facebook Page
+  aur LinkedIn Profile/Page usi Facebook/LinkedIn connection ke andar atay
+  hain, is liye table mein alag ginay hain. Facebook Group aur WhatsApp
+  Business us list mein nahi hain. Reddit purani guide mein tha, nayi
+  supported list mein nahi hai, is liye usay confirm nahi likha.
+- Upload-Post par WhatsApp Business message aur template ke liye hai, feed
+  post publish nahi hota. Broadcast sirf un logon ko jo opt-in kar chukay hon.
+- Facebook Group ke liye abhi koi confirm MCP route nahi hai. Tool mein
+  post likh, schedule aur preview ho jata hai, publish abhi manual hai.
+  Direct Meta OAuth roadmap mein hai.
+- Bluesky app password se, Telegram bot token se aur Discord server bot se
+  connect hota hai. Asal password kahin nahi dena.
+
 ## Team add karna
 
 Tool mein **Team** section hai. Backend login lazmi hai.

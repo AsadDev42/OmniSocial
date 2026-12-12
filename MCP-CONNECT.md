@@ -2,7 +2,13 @@
 
 Is guide se tum apna AI assistant (Muse, Antigravity, Cursor) OmniSocial
 ke social accounts se jor dogay. Phir sirf bolna hai: "kal 9 baje post
-schedule karo" — AI BulkPublish MCP ke zariye kar dega. Copy-paste khatam.
+schedule karo" — AI BulkPublish MCP ke zariye kar dega.
+
+Sach pehle: ye setup abhi hua nahi hai. Jab tak account bana kar OAuth
+connect nahi karte, publish copy-paste hi hai (tool mein post likho,
+caption copy karo, platform par paste karo). Ye guide wohi connect wala
+step hai. BulkPublish free plan par roz 1 post ki had hai; zyada chahiye
+to backup options neeche hain.
 
 **Sab se zaroori rule:** API key sirf tumhari apni local config mein
 rahegi. Key kabhi Git/GitHub mein nahi jayegi, kabhi kisi ko bhejni nahi.
@@ -28,13 +34,7 @@ se connect hotay hain.
 BulkPublish dashboard mein Channels/Accounts walay section mein jao aur
 aik aik karke connect karo:
 
-- **Instagram** — @asadf_creations aur @pixel_2tech (dono alag alag)
-- **LinkedIn** — apna profile (ya company page agar hai)
-- **Facebook** — Candy Page / Pixel2Tech page
-- **YouTube** — apna channel
-- **TikTok** — apna account
-- **X (Twitter)** — apna account
-- **Threads** — apna account
+- Neeche wali table ke hisaab se har platform connect karo. BulkPublish se 16 platform types foran hotay hain, Reddit Upload-Post se, WhatsApp Business sirf message ke liye Upload-Post se, aur Facebook Group abhi manual hai.
 
 Har connect par platform ki apni login/permission screen khulegi. Wahan
 login karo aur permission do — yehi OAuth hai. Password BulkPublish ya
@@ -44,6 +44,51 @@ Connect ho jaye to:
 1. OmniSocial tool kholo, **Connect Accounts** section mein jao
 2. Har connected platform ka checkbox **Connected** tick kar do
 3. Checklist browser mein save ho jayegi, agli dafa bhi nazar ayegi
+
+## Saaray platforms, MCP support sach ke saath
+
+Kul 19 platform types tool mein hain: connect card, composer, live preview,
+accounts, analytics aur best time sab mein. Character limit composer ki had
+hai. Kuch jagah asal had post ki qisam par hai, maslan YouTube par ye
+description ki had hai aur title 100 characters ka hai, Snapchat aur
+Mastodon ki had takreeban ya instance ke hisaab se hai.
+
+| Platform | Character limit | BulkPublish | Upload-Post | PostFast | Haal |
+|---|---:|---|---|---|---|
+| Instagram | 2,200 | Haan | Haan | Haan | Foran |
+| Facebook Page | 63,206 | Haan | Haan | Haan | Foran |
+| Facebook Group | 63,206 | Confirm nahi | Confirm nahi | Nahi | Roadmap, abhi manual post |
+| LinkedIn Profile | 3,000 | Haan | Haan | Haan | Foran |
+| LinkedIn Page | 3,000 | Haan, alag connect | Haan, page chuno | Haan | Foran |
+| YouTube | 5,000 | Haan | Haan | Haan | Foran |
+| TikTok | 2,200 | Haan | Haan | Haan | Foran |
+| X (Twitter) | 280 | Haan | Haan | Haan | Foran |
+| Threads | 500 | Haan | Haan | Haan | Foran |
+| Pinterest | 500 | Haan | Haan | Haan | Foran, board chahiye |
+| Snapchat | 250 | Haan | Nahi | Nahi | BulkPublish se foran |
+| WhatsApp Business | 4,096 | Nahi | Message/template haan, feed post nahi | Nahi | Sirf message, broadcast opt-in ke saath |
+| Telegram Channel | 4,096 | Haan, bot token | Haan | Haan | Foran |
+| Discord | 2,000 | Haan, bot | Haan | Nahi | BulkPublish ya Upload-Post se foran |
+| Reddit | 40,000 | Nayi list mein nahi | Haan | Nahi | Upload-Post se foran |
+| Google Business Profile | 1,500 | Haan | Haan | Haan | Foran, location chahiye |
+| Bluesky | 300 | Haan, app password | Haan | Haan | Foran |
+| Mastodon | 500 | Haan | Haan | Nahi | BulkPublish ya Upload-Post se foran |
+| Tumblr | 4,096 | Haan | Nahi | Nahi | BulkPublish se foran |
+
+Sach wali baatein:
+
+- BulkPublish ki apni supported list mein 15 platforms hain. Facebook Page
+  aur LinkedIn Profile/Page usi Facebook/LinkedIn connection ke andar atay
+  hain, is liye table mein alag ginay hain. Facebook Group aur WhatsApp
+  Business us list mein nahi hain. Reddit purani guide mein tha, nayi
+  supported list mein nahi hai, is liye usay confirm nahi likha.
+- Upload-Post par WhatsApp Business message aur template ke liye hai, feed
+  post publish nahi hota. Broadcast sirf un logon ko jo opt-in kar chukay hon.
+- Facebook Group ke liye abhi koi confirm MCP route nahi hai. Tool mein
+  post likh, schedule aur preview ho jata hai, publish abhi manual hai.
+  Direct Meta OAuth roadmap mein hai.
+- Bluesky app password se, Telegram bot token se aur Discord server bot se
+  connect hota hai. Asal password kahin nahi dena.
 
 ## Step 3 — API key lo
 
@@ -111,7 +156,7 @@ Sab chal jaye to setup mukammal hai. Koi test fail ho to pehle ye check
 karo: account BulkPublish mein connected hai? API key sahi daali hai?
 Assistant restart kiya tha?
 
-## Roz ke kaam jo ab bol kar hongay
+## Roz ke kaam jo connect honay ke baad bol kar hongay
 
 - "Aaj shaam 7 baje reel Instagram aur TikTok par schedule karo"
 - "Ye caption LinkedIn ke hisaab se chhota karke kal 10 baje lagao"
@@ -125,4 +170,8 @@ Assistant restart kiya tha?
 - Password sirf platform ki apni OAuth screen par, kahin aur nahi
 - Paisa kharch ya bahar message bhejna hamesha tumhari approval se
 - Client ki information kabhi istemal nahi, kisi client ko contact nahi
-- Free plan hi kaafi hai, paid lene ki zaroorat nahi
+- Free plan shuru ke liye kaafi hai (roz 1 post), paid lene ki zaroorat
+  nahi. Had tang kare to Upload-Post backup hai, paisay phir bhi nahi
+- Apna optional backend (`backend/`) is se alag hai: wo data sync aur
+  scheduler ke liye hai, publish phir bhi BulkPublish MCP se hoga;
+  backend mein key na ho to wahan bhi post copy-paste queue mein jati hai
