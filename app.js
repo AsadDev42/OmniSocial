@@ -957,7 +957,7 @@ function renderChart(elId){
   el.innerHTML='<div class="chart" role="img" aria-label="Followers growth chart: '+rows.map((x,i)=>esc(x.platform)+" "+Number(x.followers).toLocaleString("en")+(growth[i]===null?", add another record to see growth":", change since last record: "+growth[i])).join(", ")+'">'+
     rows.map((x,i)=>'<div class="col"><span class="v">'+(growth[i]===null?"—":(growth[i]>0?"+":"")+Number(growth[i]).toLocaleString("en"))+'</span><i data-dyn="height:'+Math.max(3,Math.round(Math.abs(growth[i]||0)/max*88))+'px'+(growth[i]<0?';background:var(--color-danger)':'')+'"></i><span class="k">'+esc(x.platform)+(x.account?'<br>'+esc(x.account):'')+'<br>'+Number(x.followers).toLocaleString("en")+' followers</span></div>').join("")+"</div>"
     +'<p class="hintline">Bars show change since each account’s previous record. Totals are listed below.</p>'
-    +'<details class="chartdata"><summary>View chart data</summary><table><thead><tr><th>Platform</th><th>Followers</th><th>Growth</th><th>Tareekh</th></tr></thead><tbody>'
+    +'<details class="chartdata"><summary>View chart data</summary><table><thead><tr><th>Platform</th><th>Followers</th><th>Growth</th><th>Date</th></tr></thead><tbody>'
     +rows.map((x,i)=>'<tr><td>'+esc(x.platform)+'</td><td>'+Number(x.followers).toLocaleString("en")+'</td><td>'+(growth[i]===null?"—":growth[i])+'</td><td>'+esc(x.date||"")+'</td></tr>').join("")
     +'</tbody></table></details>';
 }
@@ -971,10 +971,10 @@ function dayLabel(ds,tz){
   if(ds<t)return "Overdue";
   return new Date(ds+"T00:00:00").toLocaleDateString("en",{weekday:"long",day:"numeric",month:"long"});
 }
-function renderQueueChips(){
-  const counts={draft:0,review:0,ready:0,posted:0};posts.forEach(p=>counts[p.status]++);
+function renderQueueChips(scope){
+  const counts={draft:0,review:0,ready:0,posted:0};scope.forEach(p=>{if(Object.hasOwn(counts,p.status))counts[p.status]++;});
   const cur=document.getElementById("q-filter").value;
-  const items=[["","All",posts.length],["ready","Ready",counts.ready],["review","Review",counts.review],["draft","Draft",counts.draft],["posted","Posted",counts.posted]];
+  const items=[["","All",scope.length],["ready","Ready",counts.ready],["review","Review",counts.review],["draft","Draft",counts.draft],["posted","Posted",counts.posted]];
   document.getElementById("q-chips").innerHTML=items.map(([v,l,n])=>
     `<button type="button" class="chipbtn" aria-pressed="${cur===v}" data-act="setQueueFilter" data-ev="click" data-args='["${escArg(v)}"]'>${l}<span class="n">${n}</span></button>`).join("");
 }
@@ -1000,6 +1000,16 @@ function renderBulkBar(){
     <button type="button" class="plain" data-act="clearSelect" data-ev="click">Clear selection</button>`:"";
 }
 let queueShowLimit=200,queueShowSig="",queueDate=""; /* Cycle 33 (829) */
+function queueSummaryButton(id,label,className,action){
+  let button=document.getElementById(id);
+  if(!button){
+    button=document.createElement("button");
+    button.type="button";button.id=id;button.className=className;
+    button.textContent=label;button.dataset.act=action;button.dataset.ev="click";
+    document.getElementById("q-summary").appendChild(button);
+  }
+  return button;
+}
 function showMorePosts(){queueShowLimit+=200;renderPosts();}
 function renderPosts(){
   const q=searchFold((document.getElementById("q-search").value||"").trim()); /* Cycle 26 (682) */
@@ -1040,18 +1050,22 @@ function renderPosts(){
     p.time||"",p.timezone||"",p.post_type||"",String(p.recycle||""),
     [p.result_reach,p.result_saves,p.result_clicks].join(" "),
     (p.history||[]).map(h=>h.what).join("\n")].join("\n"));
-  list=list.filter(p=>(!queueDate||p.date===queueDate)&&(!f||p.status===f)&&(!pf||p.platform===pf)&&(!recycleOnly||p.recycle)
+  const statusScope=list.filter(p=>(!queueDate||p.date===queueDate)&&(!pf||p.platform===pf)&&(!recycleOnly||p.recycle)
     &&(!wf||(wf==="personal"?!p.workspace_id:String(p.workspace_id)===wf))
     &&(!af||(af==="none"?!assigneeOf(p):String(assignees[p.id])===af))
     &&(!q||postSearch35(p).includes(q)
       ||(qAccount&&searchFold(p.account||"").replace(/^@+/,"").includes(qAccount))));
-  if(recycleOnly&&list.length)list=[...list];
-  let shownList=list.slice(0,queueShowLimit); /* Cycle 33 (829): 5,000 card aik saath DOM mein nahi, mobile sust ho jata tha */
-  let moreHtml=list.length>shownList.length?'<div class="empty">Showing ’+shownList.length+’ of ’+list.length+’ posts.<div class="emptyact"><button type="button" class="ghost" data-act="showMorePosts" data-ev="click">Show 200 more</button></div></div>':"";
+  list=f?statusScope.filter(p=>p.status===f):statusScope;
+  const pageMore=(shown,total)=>{
+    const remaining=total-shown;
+    return remaining>0?`<div class="empty">Showing ${shown} of ${total} matching posts.<div class="emptyact"><button type="button" class="ghost" data-act="showMorePosts" data-ev="click">Show ${Math.min(200,remaining)} more</button></div></div>`:"";
+  };
+  let shownList=list.slice(0,queueShowLimit);
+  let moreHtml=pageMore(shownList.length,list.length);
   if(!list.length){
     document.getElementById("posts").innerHTML=!posts.length?
       '<div class="empty"><b>The queue is empty.</b> Compose your first post.<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args=\'[\"composer\"]\'>Compose</button></div></div>':
-      '<div class="empty"><b>No results match these filters.</b> Clear the filters to see other posts.<div class="emptyact"><button type="button" class="ghost" data-act="clearQueueFilters" data-ev="click">Clear search and filters</button></div></div>';
+      '<div class="empty"><b>No results match these filters.</b> Clear the filters to see other posts.</div>';
   }else if(sort==="date"){
     /* Cycle 23 (615): aik hi din wali posts timezone ki wajah se
        beech mein kat kar do dafa header nahi banati. Pehle guzri
@@ -1062,7 +1076,7 @@ function renderPosts(){
     /* Cycle 34 (843): shownList group tartib ke baad banta hai,
        warna din beech mein kat kar header do dafa ata tha */
     shownList=list.slice(0,queueShowLimit);
-    moreHtml=list.length>shownList.length?'<div class="empty">Showing ’+shownList.length+’ of ’+list.length+’ posts.<div class="emptyact"><button type="button" class="ghost" data-act="showMorePosts" data-ev="click">Show 200 more</button></div></div>':"";
+    moreHtml=pageMore(shownList.length,list.length);
     let html="",lastKey=null;
     shownList.forEach(p=>{
       const key=groupKey(p); /* Cycle 19 (518) */
@@ -1075,12 +1089,21 @@ function renderPosts(){
     document.getElementById("posts").innerHTML=shownList.map(p=>postHTML(p,true)).join("")+moreHtml; /* Cycle 33 (829) */
   }
   lastVisiblePostIds=new Set(shownList.map(p=>p.id)); /* Cycle 33 (829) */
-  setCount("q-count",list.length+" / "+plural(posts.length,"post","posts")+" shown"+(recycleOnly?". To stop a series, edit the post and turn off Repeat, or use: ":""));if(recycleOnly){const qc=document.getElementById("q-count");const btn=document.createElement("button");btn.type="button";btn.className="plain";btn.textContent="Stop all repeating series";btn.onclick=stopAllRecycle;qc.appendChild(btn);}
-  renderQueueChips();renderBulkBar();wireQueueDrag();
+  const activeFilters=[q,f,pf,wf,af,queueDate,recycleOnly].filter(Boolean).length;
+  const filterButton=document.getElementById("q-filter-toggle");
+  filterButton.textContent=activeFilters?`Filters (${activeFilters})`:"Filters";
+  const clear=queueSummaryButton("q-clear-filters","Clear search and filters","ghost small","clearQueueFilters");
+  clear.hidden=!activeFilters;
+  setCount("q-count",list.length===shownList.length
+    ?plural(list.length,activeFilters?"matching post":"post",activeFilters?"matching posts":"posts")
+    :`Showing ${shownList.length} of ${list.length}${activeFilters?" matching":""} posts`);
+  const stopButton=queueSummaryButton("q-stop-repeating","Stop all repeating series","plain","stopAllRecycle");
+  stopButton.hidden=!(recycleOnly&&activeFilters===1&&list.length);
+  renderQueueChips(statusScope);renderBulkBar();wireQueueDrag();
 }
 let dragPostId=null,recycleOnly=false;
 function toggleRecycleOnly(){recycleOnly=!recycleOnly;const b=document.getElementById("q-recycle-btn");if(b)b.setAttribute("aria-pressed",String(recycleOnly));renderPosts();}
-async function stopAllRecycle(){const n=posts.filter(p=>p.recycle).length;if(!n)return toast("No repeating posts.");if(!(await askConfirm(n+" repeating posts? Existing posts will be kept.")))return;const snap=JSON.parse(JSON.stringify(posts));posts.forEach(p=>{if(p.recycle){p.recycle=0;addHistory(p,"Repeating series stopped");}});if(!store.set("sm-posts",posts)){posts=snap;return;}renderPosts();renderDash();toast("All repeating series stopped.");}
+async function stopAllRecycle(){const n=posts.filter(p=>p.recycle).length;if(!n)return toast("No repeating posts.");if(!(await askConfirm("Stop all "+n+" repeating posts? Existing posts will be kept.")))return;const snap=JSON.parse(JSON.stringify(posts));posts.forEach(p=>{if(p.recycle){p.recycle=0;addHistory(p,"Repeating series stopped");}});if(!store.set("sm-posts",posts)){posts=snap;return;}renderPosts();renderDash();toast("All repeating series stopped.");}
 function wireQueueDrag(){
   document.querySelectorAll("#posts .item[data-post-id]").forEach(item=>{
     const handle=item.querySelector(".draghandle");
@@ -5232,7 +5255,7 @@ function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function toggleAllPlatforms(){showAllPlatforms=!showAllPlatforms;renderPlatformChips();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={decideTeamReview,removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,copyManualComment,clearQueueDate,openEmployeeFromComposer,sendToEmployee,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={decideTeamReview,removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,copyManualComment,clearQueueDate,openEmployeeFromComposer,sendToEmployee,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta

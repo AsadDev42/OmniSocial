@@ -681,7 +681,7 @@ body {
 #s-connect button[hidden], #s-team button[hidden] { display: none; }
 #share-dialog [hidden] { display: none; }
 
-#q-day-scope[hidden], #q-date-clear[hidden], .cal .month-summary { display: none; }
+#q-day-scope[hidden], #q-date-clear[hidden], #q-summary button[hidden], .cal .month-summary { display: none; }
 .cal .day-more { max-inline-size: 100%; }
 @media (max-width: 760px) {
   .cal.month .head { padding-inline: 0; }
