@@ -1,5 +1,5 @@
   *{box-sizing:border-box;margin:0}
-  ::selection{background:var(--color-accent);color:#fff}
+  ::selection{background:var(--color-selection-bg);color:var(--color-selection-text)}
   .skip{min-height:44px;display:inline-flex;align-items:center;position:absolute;left:var(--space-4);top:-48px;background:var(--button-primary-bg);color:var(--button-primary-text);padding:var(--space-3) var(--space-4);border-radius:var(--button-radius);z-index:60;text-decoration:none;font-weight:var(--weight-medium)}
   .skip:focus{top:var(--space-4)}
   html{scroll-behavior:smooth}
@@ -47,6 +47,7 @@
   .prow .what span{color:var(--color-text-secondary);font-size:var(--text-base);display:block;line-height:1.5}
   .tag{font-size:var(--text-sm);font-weight:var(--weight-medium);white-space:nowrap}
   .tag.ready{color:var(--color-info)}
+  .tag.review{color:var(--color-accent-hover)} /* Cycle 12 (345) + Cycle 25 (669): Review ka rang Ready se alag, tool jaisa */
   .tag.draft{color:var(--color-warning)}
   .tag.posted{color:var(--color-success)}
   .tag.due{color:var(--color-warning)}
@@ -163,8 +164,8 @@
   .js .reveal{opacity:0;transform:translateY(10px);transition:opacity .45s var(--ease),transform .45s var(--ease)}
   .js .reveal.in{opacity:1;transform:none}
   @media(prefers-reduced-motion:reduce){.js .reveal{opacity:1;transform:none}}
-  @media(forced-colors:active){.btn,.preview,details{border:1px solid ButtonText}}
-  @media print{header .btn,.end{display:none}body{background:#fff;color:#000}.body,.hero p,.rowitem p,.agent p,details p{color:#222}}
+  @media(forced-colors:active){.btn,.preview,details{border:1px solid ButtonText}:focus-visible{outline:2px solid Highlight;outline-offset:2px;box-shadow:none}} /* Cycle 27 (709) */
+  @media print{header .btn,.end{display:none}body{background:var(--color-print-bg);color:var(--color-print-text)}.body,.hero p,.rowitem p,.agent p,details p{color:var(--color-print-muted)}}
 
   /* Pinterest reference layer (2026-12-12): soft visual cards, pill actions, board feel.
      Inspiration only, apnay tokens ke andar. Tafseel ../DESIGN-REFERENCE.md mein. */

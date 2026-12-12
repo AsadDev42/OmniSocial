@@ -31,6 +31,16 @@ before(async () => {
 after(() => server.close());
 
 const call = async (method, p, body, tok) => {
+  // Sach fix: server par data ho to sync push ke saath base_version
+  // lazmi hai. Helper frontend ki tarah pehle pull karke maujooda
+  // version bhejta hai; baghair base wali rok user100/sach tests mein
+  // raw fetch se check hoti hai.
+  if (method === 'POST' && p === '/api/sync' && tok && body && typeof body === 'object'
+      && !Array.isArray(body) && body.base_version === undefined) {
+    const cur = await fetch(base + '/api/sync', { headers: { Authorization: `Bearer ${tok}` } })
+      .then((r) => r.json()).catch(() => ({}));
+    if (Number.isInteger(cur.sync_version)) body = { ...body, base_version: cur.sync_version };
+  }
   const res = await fetch(base + p, {
     method,
     headers: { 'Content-Type': 'application/json', ...(tok ? { Authorization: `Bearer ${tok}` } : {}) },
@@ -94,12 +104,15 @@ test('Cycle5 188/77: expiry dono shaklon mein, expiring_soon nishaan', () => {
 
 test('Cycle5 189: refresh fetch par timeout signal jata hai', async () => {
   const key = loadKey(ENC_KEY);
-  const row = {
-    id: 999, workspace_id: workspaceId, connected_by: userId, provider: 'bulkpublish',
-    platform: 'Instagram', handle: '@x', status: 'connected',
-    refresh_token_enc: encryptToken('refresh-1', key),
-    token_expires_at: new Date(Date.now() - 1000).toISOString(),
-  };
+  // Cycle 10 (276): refresh asal row par chalta hai, nakli row par
+  // naya token save nahi hota is liye test bhi asal row banata hai
+  const expires = new Date(Date.now() - 1000).toISOString().slice(0, 19).replace('T', ' ');
+  const info = db.prepare(`INSERT INTO social_connections
+    (workspace_id, connected_by, provider, platform, handle, status, refresh_token_enc, token_expires_at)
+    VALUES (?, ?, 'bulkpublish', 'Instagram', '@c5refresh', 'connected', ?, ?)`)
+    .run(workspaceId, userId, encryptToken('refresh-1', key), expires);
+  const row = db.prepare('SELECT * FROM social_connections WHERE id = ?')
+    .get(Number(info.lastInsertRowid));
   let seenSignal = null;
   const result = await refreshConnection(db, row, {
     key, env: { BULKPUBLISH_REFRESH_URL: 'https://provider.example/refresh' },

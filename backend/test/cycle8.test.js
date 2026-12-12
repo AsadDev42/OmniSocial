@@ -116,7 +116,7 @@ test('Cycle8 240/246: analytics http par key nahi, mustaqbil skip, duplicate gin
   const r = await call('POST', '/api/analytics/refresh', {}, token);
   assert.strictEqual(r.status, 200, JSON.stringify(r.json));
   assert.deepStrictEqual(r.json.saved, ['Instagram — @a']);
-  assert.strictEqual(r.json.skipped.length, 1);
+  assert.strictEqual(r.json.skipped.length, 2); // Cycle 16 (444): duplicate bhi report hota hai
   process.env.ANALYTICS_API_URL = 'http://analytics.example.test/data';
   const http = await call('POST', '/api/analytics/refresh', {}, token);
   assert.strictEqual(http.json.status, 'not_connected');

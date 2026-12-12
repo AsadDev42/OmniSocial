@@ -1,7 +1,7 @@
 /* OmniSocial offline cache: app shell only, no data leaves the browser.
    API requests are never cached and never intercepted: backend data must
    always come fresh from the network (or fail honestly when offline). */
-const CACHE = "omnisocial-v9";
+const CACHE = "omnisocial-v28"; /* Cycle 27: naya shell, purana cache nahi chalega */
 /* Shell ki har file aik hi dafa: "./" aur "./website/" directory entries
    duplicate theen (wahi index.html dobara), hata di hain. */
 const SHELL = ["./index.html", "./app.css", "./app.js", "./theme.js", "./design-tokens.css", "./preview.css", "./help.html", "./help.css", "./manifest.webmanifest", "./manifest-light.webmanifest",
@@ -12,7 +12,10 @@ self.addEventListener("install", e => {
 });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(keys =>
-    Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
+    // Cycle 10 (282): sirf apnay puranay cache urtay hain. GitHub Pages
+    // par doosray projects ke cache isi origin par hotay hain, wo nahi urtay.
+    Promise.all(keys.filter(k => k.startsWith("omnisocial-") && k !== CACHE)
+      .map(k => caches.delete(k)))
   ).then(() => self.clients.claim()));
 });
 self.addEventListener("fetch", e => {
@@ -25,7 +28,12 @@ self.addEventListener("fetch", e => {
     fetch(e.request).then(res => {
       /* Cycle 6 (210): sirf shell wali files cache hoti hain, har URL
          cache mein jama nahi hota. Query wali request bhi cache nahi. */
-      const shellPath = SHELL.some(p => url.pathname.endsWith(p.replace("./", "/")));
+      // Cycle 11 (303): sirf apnay scope ki shell files cache hoti hain.
+      // Pehle doosray project ki /index.html bhi naam milne par cache
+      // ho jati thi, kyun ke jaanch sirf akhir ke naam par thi.
+      const scopePath = new URL(self.registration.scope).pathname;
+      const shellPath = SHELL.some(p =>
+        url.pathname === scopePath + p.replace("./", ""));
       if (res.ok && shellPath && !url.search) {
         const copy = res.clone();
         caches.open(CACHE).then(c => c.put(e.request, copy));
@@ -37,8 +45,15 @@ self.addEventListener("fetch", e => {
       /* Navigation offline ho aur exact page cache mein na ho to app shell
          kholo: website ke path par website, warna tool. */
       if (e.request.mode === "navigate") {
-        const shell = url.pathname.includes("/website/")
-          ? "./website/index.html" : "./index.html";
+        // Cycle 11 (303): maloom rastay par wahi page, anjaan rastay
+        // par 404 page. Pehle har anjaan rasta tool khol deta tha.
+        const scopePath = new URL(self.registration.scope).pathname;
+        const rel = url.pathname.startsWith(scopePath)
+          ? url.pathname.slice(scopePath.length) : null;
+        const shell = rel === "" || rel === "index.html" ? "./index.html"
+          : rel === "website/" || rel === "website/index.html" ? "./website/index.html"
+          : ["help.html", "privacy.html", "terms.html", "404.html"].includes(rel)
+            ? "./" + rel : "./404.html";
         const fallback = await caches.match(shell, { ignoreSearch: true });
         if (fallback) return fallback;
       }

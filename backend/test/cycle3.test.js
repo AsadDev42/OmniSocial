@@ -142,7 +142,12 @@ test('Cycle3 69/70: scheduler guard fail-closed, account check, payload mein acc
     assert.strictEqual(args.account, '@pixel_2tech');
     assert.strictEqual(args.first_comment, '#tags');
     assert.match(args.idempotency_key, /omnisocial-post-/);
-    assert.match(args.scheduled_at, /Asia\/Karachi/);
+    // Sach fix: guzra waqt scheduled_at mein nahi jata, foran publish
+    // ka ishara jata hai; qism aur provider pehchan bhi payload mein hai
+    assert.strictEqual(args.scheduled_at, undefined);
+    assert.strictEqual(args.publish_immediately, true);
+    assert.strictEqual(args.post_type, 'post');
+    assert.strictEqual(args.external_account_id, 'ig-1');
   } finally { global.fetch = realFetch; }
 });
 

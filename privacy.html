@@ -17,10 +17,14 @@
 <meta property="og:url" content="https://asaddev42.github.io/OmniSocial/privacy.html">
 <meta property="og:image" content="https://asaddev42.github.io/OmniSocial/privacy-og.png">
 <meta property="og:image:alt" content="OmniSocial privacy: your data stays in your browser">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Privacy — OmniSocial">
 <meta name="twitter:description" content="No account, no tracking by default. Your data stays in your browser unless you connect the optional backend yourself.">
 <meta name="twitter:image" content="https://asaddev42.github.io/OmniSocial/privacy-og.png">
+<meta name="twitter:image:alt" content="OmniSocial privacy: your data stays in your browser">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%2319191b'/><circle cx='50' cy='50' r='14' fill='%238b5cf6'/></svg>">
 <script src="theme.js"></script>
 <link rel="stylesheet" href="design-tokens.css">
@@ -37,7 +41,7 @@
   <h2>The optional backend</h2>
   <p>The code includes an optional backend you can run yourself (Node and SQLite, in the <code>backend</code> folder on GitHub). I don't run a public OmniSocial server, and the hosted tool doesn't connect to one on its own. If you run that backend, or connect the tool to a backend someone else runs, then the data you sync is stored on that server, under an account with your email and a hashed password, and whoever runs that server can access its database. Only connect to a backend you trust, ideally your own.</p>
   <h2>Passwords</h2>
-  <p>OmniSocial never asks for a social media password. If you connect accounts through an MCP service such as BulkPublish, that connection happens on the platform's own OAuth screen, and the API key stays in your local config file, never in this tool or its code. Anything you then publish through that service is handled under that service's own privacy policy, not this one.</p>
+  <p>OmniSocial never asks for a social media password. If you connect accounts through an MCP service such as BulkPublish, that connection happens on that service's connect screen, and the API key stays in your local config file, never in this tool or its code. Anything you then publish through that service is handled under that service's own privacy policy, not this one.</p>
   <h2>Tracking</h2>
   <p>No analytics, no cookies, no pixels on this site or in the tool. The only thing stored in your browser besides your own tool data is your light or dark theme choice.</p>
   <h2>Contact</h2>

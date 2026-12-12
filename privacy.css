@@ -11,3 +11,4 @@
   .links{display:flex;gap:var(--space-5);flex-wrap:wrap;margin-top:var(--space-8)}
   .links a{display:inline-flex;align-items:center;min-height:44px}
   :focus-visible{outline:none;box-shadow:var(--focus-ring)}
+@media(forced-colors:active){:focus-visible{outline:2px solid Highlight;outline-offset:2px;box-shadow:none}} /* Cycle 27 (709) */

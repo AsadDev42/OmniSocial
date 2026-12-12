@@ -1,6 +1,9 @@
 var themeBtn=document.getElementById("theme-toggle");
 function paintTheme(){var light=document.documentElement.dataset.theme==="light";
-  themeBtn.textContent=light?"Dark theme":"Light theme";themeBtn.setAttribute("aria-label",light?"Switch to dark theme":"Switch to light theme");}
+  themeBtn.textContent=light?"Dark theme":"Light theme";themeBtn.setAttribute("aria-label",light?"Switch to dark theme":"Switch to light theme");
+  // Cycle 10 (289): browser chrome bhi theme ke saath badalta hai
+  var meta=document.querySelector('meta[name="theme-color"]');
+  if(meta)meta.setAttribute("content",light?"#f7f7f5":"#141415");}
 themeBtn.addEventListener("click",function(){var next=document.documentElement.dataset.theme==="light"?"dark":"light";
   document.documentElement.dataset.theme=next;try{localStorage.setItem("sm-theme",next)}catch(e){}paintTheme();});
 paintTheme();
@@ -42,17 +45,20 @@ function renderTry(){
   var lim=info.limit,text=tryText.value;
   var media=document.getElementById("try-media").value.trim();
   var comment=document.getElementById("try-comment").value.trim();
-  var visible=text.slice(0,lim),cut=text.slice(lim,lim+280);
+  // Cycle 11 (304): emoji aik character gina jata hai, tool ki tarah
+  var seg=window.Intl&&Intl.Segmenter?new Intl.Segmenter("en",{granularity:"grapheme"}):null;
+  var parts=seg?[].concat.apply([],Array.from(seg.segment(text),function(x){return x.segment;})):Array.from(text);
+  var visible=parts.slice(0,lim).join(""),cut=parts.slice(lim,lim+280).join("");
   var initials=info.who.replace(/^@/,"").split(/[\s._-]+/).filter(Boolean).slice(0,2).map(function(x){return x[0].toUpperCase();}).join("")||"OS";
   document.getElementById("try-card").innerHTML=
     '<div class="pv-profile"><span class="pv-avatar" data-dyn="background:'+escHtml(info.color)+';color:'+avatarTextColor(info.color)+'" aria-hidden="true">'+escHtml(initials)+'</span>'+
     '<span><span class="pv-name">'+escHtml(info.who)+'</span><br><span class="pv-handle">'+escHtml(info.handle)+'</span></span>'+
     '<span class="pv-platform">'+escHtml(info.name)+'</span></div>'+
-    '<div class="txt">'+(text?pvTags(visible)+(cut?'<span class="pv-cut" title="Past the limit">'+pvTags(cut)+(text.length>lim+280?"…":"")+'</span>':""):'<span class="muted">Type something above and it shows up here.</span>')+'</div>'+
+    '<div class="txt">'+(text?pvTags(visible)+(cut?'<span class="pv-cut" title="Past the limit">'+pvTags(cut)+(parts.length>lim+280?"…":"")+'</span>':""):'<span class="muted">Type something above and it shows up here.</span>')+'</div>'+
     (media?'<div class="pv-media-box">Photo / video<br>'+escHtml(media)+'</div>':"")+
     (comment?'<div class="pv-comment"><b>'+escHtml(info.handle)+'</b> '+pvTags(comment)+'</div>':"");
-  document.getElementById("try-count").innerHTML=text.length.toLocaleString("en")+" / "+lim.toLocaleString("en")+" characters"+
-    (text.length>lim?' <span class="over">'+(text.length-lim).toLocaleString("en")+" over the limit, struck through in red</span>":"");
+  document.getElementById("try-count").innerHTML=parts.length.toLocaleString("en")+" / "+lim.toLocaleString("en")+" characters"+
+    (parts.length>lim?' <span class="over">'+(parts.length-lim).toLocaleString("en")+" over the limit, struck through in red</span>":"");
 }
 trySelect.addEventListener("change",function(){pvPlatform=trySelect.value;renderTry();});
 ["try-text","try-media","try-comment"].forEach(function(id){document.getElementById(id).addEventListener("input",renderTry);});
@@ -98,7 +104,7 @@ if("IntersectionObserver" in window){
   navLinks.forEach(function(a){var el=document.querySelector(a.getAttribute("href"));if(el)spy.observe(el);});
 }
 // Demo asal jaisa: status click se badalta hai
-var CYCLE=[["Draft","draft"],["Review","draft"],["Ready","ready"],["Posted","posted"]];
+var CYCLE=[["Draft","draft"],["Review","review"],["Ready","ready"],["Posted","posted"]]; /* Cycle 12 (345): Review ka apna rang hai, Draft wala nahi */
 document.querySelectorAll("[data-cycle]").forEach(function(btn){
   btn.addEventListener("click",function(){
     var i=CYCLE.findIndex(function(x){return x[0]===btn.textContent.trim();});
@@ -110,10 +116,13 @@ document.querySelectorAll("[data-cycle]").forEach(function(btn){
 });
 document.querySelectorAll("[data-follow]").forEach(function(btn){
   btn.addEventListener("click",function(){
-    if(btn.dataset.done)return;
+    // Cycle 12 (345): ghalti se dab jaye to dobara dabane se wapis
+    // due ho jata hai, demo atka nahi rehta
+    if(btn.dataset.done){delete btn.dataset.done;btn.textContent="Follow-up due";
+      btn.className="tag tagbtn due";btn.setAttribute("aria-label","Mark follow-up sent");return;}
     btn.dataset.done="1";btn.textContent="Follow-up sent";
     btn.className="tag tagbtn posted";
-    btn.setAttribute("aria-label","Follow-up sent");
+    btn.setAttribute("aria-label","Follow-up sent, click to undo");
   });
 });
 document.querySelectorAll(".calmini [data-day]").forEach(function(day){
@@ -129,3 +138,59 @@ function applyDyn(root){root.querySelectorAll("[data-dyn]").forEach(el=>{el.styl
 applyDyn(document);
 new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType===1)applyDyn(n.parentNode||document);}))).observe(document.body,{childList:true,subtree:true});
 
+
+// Cycle 21 (570): caption URL/query mein nahi jata (server log aur
+// browser history mein reh jata tha). Wahi browser ki session
+// storage se tool tak jata hai, server ko kuch nahi bheja jata.
+document.getElementById("try-form").addEventListener("submit",function(e){
+  e.preventDefault();
+  // Cycle 22 (592): lamba comment/media link chup chaap kat kar
+  // tool nahi jata, yahin saaf rukta hai
+  var seg2=window.Intl&&Intl.Segmenter?new Intl.Segmenter("en",{granularity:"grapheme"}):null;
+  var gcount=function(t){return seg2?Array.from(seg2.segment(t)).length:Array.from(t).length;};
+  // Cycle 25 (659): first comment limit is the platform's own,
+  // same as the tool. X is 280, Facebook allows more.
+  var info2=PLATFORMS.find(function(p){return p.name===trySelect.value;})||PLATFORMS[0];
+  var commentLim=Math.min(5000,info2.limit);
+  if(gcount(document.getElementById("try-comment").value.trim())>commentLim){
+    document.getElementById("try-count").textContent="First comment is over "+commentLim.toLocaleString("en")+" characters for "+info2.name+". Shorten it before opening the tool.";
+    return;
+  }
+  if(document.getElementById("try-media").value.trim().length>500){
+    document.getElementById("try-count").textContent="Media link is over 500 characters. Use a shorter link before opening the tool.";
+    return;
+  }
+  // Cycle 26 (677): a media link that is not a real http/https
+  // link used to vanish silently in the tool. Say so here.
+  var mediaVal=document.getElementById("try-media").value.trim();
+  if(mediaVal){
+    var mediaOk=false;
+    try{var mu=new URL(mediaVal);
+      mediaOk=(mu.protocol==="http:"||mu.protocol==="https:")&&!mu.username&&!mu.password&&mediaVal.indexOf("\\")<0&&mu.href.length<=500; /* Cycle 28 (725): asal href ki lambai */
+    }catch(err){mediaOk=false;}
+    if(!mediaOk){
+      document.getElementById("try-count").textContent="That media link does not look like a web link. Paste the full https:// address, or clear the box.";
+      return;
+    }
+  }
+  if(!tryText.value.trim()&&!mediaVal&&!document.getElementById("try-comment").value.trim()){
+    document.getElementById("try-count").textContent="Write a caption first, then open it in the tool.";
+    return;
+  }
+  try{
+    sessionStorage.setItem("sm-try-caption",JSON.stringify({
+      platform:trySelect.value,text:tryText.value,
+      media:document.getElementById("try-media").value.trim(),
+      comment:document.getElementById("try-comment").value.trim()}));
+  }catch(err){
+    document.getElementById("try-count").textContent="This browser would not save the caption for the tool. Copy it and paste it there instead.";
+    return;
+  }
+  location.href="../index.html#composer";
+});
+
+// Cycle 26 (688): the website registers the same service worker
+// as the tool, so a first visit here also works offline later.
+if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){
+  navigator.serviceWorker.register("../sw.js").catch(function(){});
+}

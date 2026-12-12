@@ -1,0 +1,16 @@
+{
+  "_note": "Is file ko mcp.local.json naam se copy karo (gitignore mein hai). Asal key sirf wahan daalo, tracked mcp.json mein kabhi nahi. BulkPublish MCP ka exact version apnay install se pin karo, baghair version ke npx mat chalao.",
+  "mcpServers": {
+    "bulkpublish": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@bulkpublish/mcp-server@PIN-EXACT-VERSION"
+      ],
+      "env": {
+        "BULKPUBLISH_API_KEY": "YAHAN_APNI_KEY_DAALO"
+      }
+    }
+  }
+}

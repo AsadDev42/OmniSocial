@@ -64,11 +64,17 @@ test('User100: do device sync, purana base 409 aur data mehfooz', async () => {
   assert.strictEqual(b.status, 409);
   const afterSync = await call('GET', '/api/sync', undefined, token, '198.51.100.9');
   assert.deepStrictEqual(afterSync.json.posts.map((p) => p.text), ['device A post']);
-  // Baghair base_version purana full-replace tareeqa ab bhi chalta hai
+  // Sach fix: server par data ho to baghair base_version push 409 hai,
+  // khali ya purani push se doosray device ka data nahi urta
   const legacy = await call('POST', '/api/sync', {
     posts: [{ platform: 'Instagram', text: 'legacy push', status: 'draft' }],
   }, token, '198.51.100.9');
-  assert.strictEqual(legacy.status, 200);
+  assert.strictEqual(legacy.status, 409);
+  assert.strictEqual(legacy.json.code, 'base_version_required');
+  const emptyPush = await call('POST', '/api/sync', { posts: [] }, token, '198.51.100.9');
+  assert.strictEqual(emptyPush.status, 409, 'khali push bhi data nahi urati');
+  const stillThere = await call('GET', '/api/sync', undefined, token, '198.51.100.9');
+  assert.deepStrictEqual(stillThere.json.posts.map((p) => p.text), ['device A post']);
 });
 
 test('User100: API limit per-user hai, aik user ki burst doosray ko nahi rokti', async () => {

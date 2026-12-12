@@ -13,6 +13,16 @@ process.env.OMNI_QUIET_LOG = '1';
 let server, base, db, token, userId, workspaceId;
 const ENC_KEY = crypto.randomBytes(32).toString('hex');
 const call = async (method, p, body, tok) => {
+  // Sach fix: server par data ho to sync push ke saath base_version
+  // lazmi hai. Helper frontend ki tarah pehle pull karke maujooda
+  // version bhejta hai; baghair base wali rok user100/sach tests mein
+  // raw fetch se check hoti hai.
+  if (method === 'POST' && p === '/api/sync' && tok && body && typeof body === 'object'
+      && !Array.isArray(body) && body.base_version === undefined) {
+    const cur = await fetch(base + '/api/sync', { headers: { Authorization: `Bearer ${tok}` } })
+      .then((r) => r.json()).catch(() => ({}));
+    if (Number.isInteger(cur.sync_version)) body = { ...body, base_version: cur.sync_version };
+  }
   const res = await fetch(base + p, {
     method,
     headers: { 'Content-Type': 'application/json', ...(tok ? { Authorization: `Bearer ${tok}` } : {}) },
