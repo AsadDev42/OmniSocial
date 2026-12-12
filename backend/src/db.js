@@ -93,6 +93,64 @@ const MIGRATIONS = [
   CREATE INDEX idx_posts_user ON posts(user_id, status, date);
   CREATE INDEX idx_queue_due ON publish_queue(state, due_at);
   `,
+  `
+  CREATE TABLE workspaces (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE TABLE workspace_members (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    email TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'editor' CHECK (role IN ('owner','admin','editor','viewer')),
+    status TEXT NOT NULL DEFAULT 'invited' CHECK (status IN ('invited','active')),
+    invite_token_hash TEXT,
+    invited_by INTEGER REFERENCES users(id),
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    accepted_at TEXT,
+    UNIQUE (workspace_id, email)
+  );
+  CREATE TABLE social_connections (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    connected_by INTEGER REFERENCES users(id),
+    provider TEXT NOT NULL DEFAULT 'bulkpublish',
+    platform TEXT NOT NULL,
+    handle TEXT NOT NULL DEFAULT '',
+    external_account_id TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','connected','reconnect_needed','disconnected')),
+    access_token_enc TEXT,
+    refresh_token_enc TEXT,
+    token_expires_at TEXT,
+    scopes TEXT NOT NULL DEFAULT '',
+    state_hash TEXT,
+    connected_at TEXT,
+    last_checked_at TEXT,
+    last_refreshed_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (workspace_id, platform, handle)
+  );
+  CREATE TABLE audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    workspace_id INTEGER REFERENCES workspaces(id) ON DELETE CASCADE,
+    actor_user_id INTEGER REFERENCES users(id),
+    action TEXT NOT NULL,
+    target TEXT NOT NULL DEFAULT '',
+    detail TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  ALTER TABLE posts ADD COLUMN workspace_id INTEGER REFERENCES workspaces(id) ON DELETE SET NULL;
+  ALTER TABLE posts ADD COLUMN author_id INTEGER REFERENCES users(id);
+  ALTER TABLE posts ADD COLUMN approved_by INTEGER REFERENCES users(id);
+  CREATE INDEX idx_members_user ON workspace_members(user_id, status);
+  CREATE INDEX idx_connections_ws ON social_connections(workspace_id, status);
+  CREATE INDEX idx_audit_ws ON audit_log(workspace_id, id);
+  CREATE INDEX idx_posts_ws ON posts(workspace_id, status);
+  `,
 ];
 
 function migrate(db) {

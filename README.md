@@ -1,10 +1,17 @@
 # OmniSocial — Saaray Social, Aik Jagah
 
 Instagram, LinkedIn, Facebook, YouTube, TikTok, X aur Threads — saaray
-platform aik hi free product se manage karo. Dark VIP design, Roman Urdu
-interface, AI agent teams, aur MCP ke zariye AI assistant se seedha
-publish/schedule. Data user ke apnay browser mein rehta hai
-(localStorage), koi server nahi, koi login nahi, koi paid plan nahi.
+platform aik hi free product se manage karo. Dark/light design, Roman Urdu
+interface, aur AI agent teams.
+
+Sach pehle: abhi publish copy-paste hai. Post tool mein likho, queue mein
+rakho, waqt par caption copy karke platform par paste kar do. Seedha
+publish/schedule tab hoga jab BulkPublish MCP connect ho jaye (account
+banana Asad ka step hai, MCP-CONNECT.md dekho). Default data user ke apnay
+browser mein rehta hai (localStorage), koi login lazmi nahi, koi paid plan
+nahi. Aik optional backend bhi hai (`backend/`, 32 endpoints, 9 tests) jo
+chalao to data server par sync ho jata hai; na chalao to tool pehle ki
+tarah browser mein hi chalta hai (BACKEND.md).
 
 ## Product pack — kahan se shuru karein
 
@@ -14,6 +21,8 @@ publish/schedule. Data user ke apnay browser mein rehta hai
   account connect, pehli post, schedule, outreach, analytics
 - **[BACKEND.md](BACKEND.md)** — proper backend: API, database, scheduler,
   MCP server, live karne ke steps
+- **[CONNECT-TEAM.md](CONNECT-TEAM.md)** — socials aik baar connect, marzi se
+  disconnect, team roles aur approval flow
 - **[MCP-CONNECT.md](MCP-CONNECT.md)** — BulkPublish MCP connect ka poora
   flow: free account, OAuth se saaray platforms connect, API key local
   `mcp.json` mein (Git mein kabhi nahi), Muse/Antigravity mein add,
@@ -53,7 +62,7 @@ Chalana: `index.html` browser mein kholo. Bas. Light/dark theme toggle hai, live
 ## Website (`website/index.html`)
 
 Landing page: hero, platforms, features, 5 AI agent teams, MCP
-integration, free pricing, FAQ. Dark VIP design, SEO meta + og tags ke
+integration, free pricing, FAQ. Dark/light design, SEO meta + og tags ke
 saath. Website se tool (`../index.html`) ka link hai.
 
 ### GitHub Pages par live karna (aik dafa ka step)
@@ -86,7 +95,9 @@ Poora flow aur test commands [MCP-CONNECT.md](MCP-CONNECT.md) mein hain.
 - `PRODUCT.md` — product overview, pricing, roadmap
 - `ONBOARDING.md` — naye user ki guide
 - `BACKEND.md` — backend guide aur deploy steps
-- `backend/` — Express API, SQLite, scheduler, MCP server, tests
+- `backend/` — optional Express API (32 endpoints), SQLite, scheduler,
+  MCP server (9 tools), 9 tests. Na chalao to tool browser mein chalta hai
+- `CONNECT-TEAM.md` — aik baar connect, disconnect, team guide
 - `MCP-CONNECT.md` — MCP connect ka poora flow
 - `SECURITY.md` — security check aur hadain
 - `FINAL-REPORT.md` — final sweep report
@@ -100,12 +111,16 @@ Poora flow aur test commands [MCP-CONNECT.md](MCP-CONNECT.md) mein hain.
 - `manifest.webmanifest` + `sw.js` — PWA install aur offline cache
 - `mcp.json` — MCP server config template (API key apni local copy mein
   daalni hai, Git par kabhi nahi)
+- `LICENSE` — MIT, Asad Farooq
 
 ## Baqi kaam
 
 - BulkPublish free account bana kar accounts OAuth se connect karna,
-  phir MCP se seedha publish/schedule hoga (copy-paste khatam)
+  phir MCP se seedha publish/schedule hoga (tab tak copy-paste hai;
+  free plan par roz 1 post ki had hai)
 - GitHub Pages on karke website + tool live karna
+- Optional backend live karna ho to Render/Fly deploy (BACKEND.md);
+  tool is ke baghair bhi poora chalta hai
 - Agent teams ko aik aik karke asal automation mein badalna
   (PRODUCT.md roadmap aur AGENTS.md dekho)
 

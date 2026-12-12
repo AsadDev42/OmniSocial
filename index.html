@@ -207,6 +207,7 @@
     <button type="button" data-s="analytics">Analytics<span class="count" id="nav-analytics"></span></button>
     <div class="navgroup">System</div>
     <button type="button" data-s="agents">Agent teams</button>
+    <button type="button" data-s="team">Team<span class="count" id="nav-team"></span></button>
     <button type="button" data-s="library">Library<span class="count" id="nav-library"></span></button>
   </nav>
   <div class="sidefoot">
@@ -350,13 +351,13 @@
 
   <section id="s-connect" class="section">
     <h2 class="pagetitle">Accounts connect karo</h2>
-    <p class="sub">Seedha publish karne ke liye accounts BulkPublish se connect hotay hain, free hai. Password yahan kabhi nahi dena, login sirf platform ki apni screen par hota hai. Jo connect ho jaye, us par tick laga do taake hisaab rahe. Poora tareeqa MCP-CONNECT.md mein likha hai.</p>
+    <p class="sub">Har account sirf aik baar connect karna hai, bar bar login nahi mangay ga. Password yahan kabhi nahi dena, approve sirf platform ki apni screen par hota hai. Connection backend mein save rehta hai, token encrypted. Jab marzi ho Disconnect kar do, token foran delete ho jata hai. Poora tareeqa CONNECT-TEAM.md mein likha hai.</p>
     <div class="panel" style="margin-bottom:var(--space-6)">
       <div style="font-weight:var(--weight-medium)">BulkPublish</div>
       <div class="desc" id="connect-summary" style="color:var(--color-text-secondary);font-size:var(--text-sm);margin:var(--space-1) 0 var(--space-4)"></div>
       <div class="row">
         <a class="btn" href="https://app.bulkpublish.com" target="_blank" rel="noopener">BulkPublish kholo</a>
-        <a class="ghost" href="MCP-CONNECT.md" target="_blank" rel="noopener noreferrer">MCP guide</a>
+        <a class="ghost" href="CONNECT-TEAM.md" target="_blank" rel="noopener noreferrer">Connect aur team guide</a>
         <a class="ghost" href="ONBOARDING.md" target="_blank" rel="noopener noreferrer">Shuruaat ki guide</a>
       </div>
     </div>
@@ -402,6 +403,40 @@
       <span class="resultcount" id="a-count" role="status"></span>
     </div>
     <div class="list" id="stats"></div>
+  </section>
+
+
+  <section id="s-team" class="section">
+    <h2 class="pagetitle">Team</h2>
+    <p class="sub">Team ko yahan add karo. Editor post likh kar review mein bhejta hai, admin ya owner approve karke ready karta hai. Viewer sirf dekh sakta hai. Ye sab backend login ke saath chalta hai, Library mein backend login karo.</p>
+    <div class="panel" style="margin-bottom:var(--space-6)">
+      <div style="font-weight:var(--weight-medium)" id="team-ws-name">Workspace</div>
+      <div class="desc" id="team-status" role="status" style="color:var(--color-text-secondary);font-size:var(--text-sm);margin:var(--space-1) 0 var(--space-4)"></div>
+      <div class="row">
+        <input id="team-new-ws" aria-label="Naye workspace ka naam" placeholder="Naya workspace, maslan Pixel2Tech" style="flex:1;min-width:200px">
+        <button type="button" class="ghost" onclick="createWorkspace()">Workspace banao</button>
+        <button type="button" class="ghost" onclick="loadTeam()">Dobara load karo</button>
+      </div>
+    </div>
+    <h3 class="sectitle">Banda add karo</h3>
+    <div class="row" style="margin-bottom:var(--space-4)">
+      <input id="team-email" type="email" autocomplete="off" aria-label="Team member ki email" placeholder="uski email" style="flex:2;min-width:200px">
+      <select id="team-role" aria-label="Role" style="width:auto">
+        <option value="editor">Editor, post likhega</option>
+        <option value="admin">Admin, approve bhi karega</option>
+        <option value="viewer">Viewer, sirf dekhega</option>
+      </select>
+      <button type="button" class="btn" onclick="inviteMember()">Invite karo</button>
+    </div>
+    <p class="sub" id="team-invite-out" role="status" style="margin-bottom:var(--space-4)"></p>
+    <h3 class="sectitle">Invite mila hai?</h3>
+    <div class="row" style="margin-bottom:var(--space-4)">
+      <input id="team-accept-ws" type="number" aria-label="Workspace number" placeholder="Workspace number" style="width:170px">
+      <input id="team-accept-token" autocomplete="off" aria-label="Invite token" placeholder="Invite token yahan daalo" style="flex:2;min-width:200px">
+      <button type="button" class="ghost" onclick="acceptInvite()">Team join karo</button>
+    </div>
+    <h3 class="sectitle">Members</h3>
+    <div class="list" id="team-list"></div>
   </section>
 
   <section id="s-library" class="section">
@@ -576,6 +611,8 @@ document.getElementById("nav").addEventListener("click",e=>{
   document.getElementById("s-"+b.dataset.s).classList.add("active");
   if(b.dataset.s==="calendar")renderCal();
   if(b.dataset.s==="dashboard")renderDash();
+  if(b.dataset.s==="connect")loadConnections();
+  if(b.dataset.s==="team")loadTeam();
   history.replaceState(null,"","#"+b.dataset.s);
 });
 function openSection(name){const b=document.querySelector('nav button[data-s="'+name+'"]');if(b)b.click();}
@@ -753,7 +790,10 @@ function copyAllPlatforms(){
   copyText(out,"Har platform ke hisaab se copy ho gaya");
 }
 function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toast("Ye post ab nahi mili");
-  p.status=p.status==="draft"?"review":p.status==="review"?"ready":p.status==="ready"?"posted":"draft";
+  const next=p.status==="draft"?"review":p.status==="review"?"ready":p.status==="ready"?"posted":"draft";
+  if(myRole==="editor"&&(next==="ready"||next==="posted"))return toast("Editor approve nahi kar sakta, admin ya owner ready karega. Post review mein hai.");
+  if(myRole==="viewer")return toast("Viewer sirf dekh sakta hai, status nahi badal sakta.");
+  p.status=next;
   if(p.status==="posted"&&p.recycle){const d=new Date(p.date||Date.now());d.setDate(d.getDate()+ +p.recycle);
     posts.push(Object.assign({},p,{id:uid(),status:"draft",date:localDate(d)}));
     toast("Posted. Dobara wali copy "+localDate(d)+" ke draft mein lag gayi");}
@@ -845,25 +885,146 @@ function renderAccounts(){
    '<div class="empty"><b>Ye account nahi mila.</b> Search badal kar dekho.</div>';
   renderNavCounts();
 }
+let connections=[],myRole="",workspaceId=null,teamMembers=[];
+const connFor=name=>connections.find(c=>c.platform===name&&c.status!=="disconnected")||connections.find(c=>c.platform===name);
+function connStatus(p){
+  const c=connFor(p.name);
+  if(c)return c.status;
+  return connected[p.name]?"connected":"disconnected";
+}
 function renderConnect(){
-  const done=CONNECT_PLATFORMS.filter(p=>connected[p.name]).length;
+  const done=CONNECT_PLATFORMS.filter(p=>connStatus(p)==="connected").length;
+  const need=CONNECT_PLATFORMS.filter(p=>connStatus(p)==="reconnect_needed").length;
   document.getElementById("connect-summary").textContent=
-    done===CONNECT_PLATFORMS.length?"Saaray platforms connect ho gaye hain. Ab AI ko bolo: kal 9 baje post schedule karo.":
-    done+" / "+CONNECT_PLATFORMS.length+" connect hue hain. Baqi BulkPublish par connect karke yahan tick laga do.";
-  document.getElementById("connect-list").innerHTML=CONNECT_PLATFORMS.map(p=>`
-   <div class="item"><div class="main">
-     <div class="title">${p.name} <span class="badge ${connected[p.name]?"posted":"draft"}">${connected[p.name]?"Connected hai":"Connect nahi hua"}</span></div>
-     <div class="desc">${p.hint}</div>
-   </div>
-   <div class="acts" style="align-items:center">
-     <a href="https://app.bulkpublish.com" target="_blank" rel="noopener noreferrer">BulkPublish par connect karo</a>
-     <label style="font-size:var(--text-base);color:var(--color-text-secondary);cursor:pointer;min-height:32px;display:flex;gap:var(--space-1);align-items:center">
-       <input type="checkbox" aria-label="${p.name} connect ho gaya" style="width:auto;min-height:0" ${connected[p.name]?"checked":""}
-         onchange="connected['${p.name}']=this.checked;store.set('sm-connected',connected);renderConnect();renderNavCounts()"> ho gaya
-     </label>
-   </div></div>`).join("");
+    (backend.token?"Backend mode: connection save hai, bar bar login nahi mangay ga. ":"Local mode: backend login karo to connection server par save rahega. ")+
+    done+" / "+CONNECT_PLATFORMS.length+" connect hain."+(need?" "+need+" ko dobara connect karna hai, token expire ho gaya.":"");
+  const label={connected:"Connected hai",reconnect_needed:"Dobara connect karo",pending:"Connect adhoora hai",disconnected:"Connect nahi hua"};
+  document.getElementById("connect-list").innerHTML=CONNECT_PLATFORMS.map(p=>{
+    const st=connStatus(p),c=connFor(p.name);
+    const acts=st==="connected"
+      ? `<button type="button" class="plain" onclick="disconnectPlatform('${p.name}')">Disconnect karo</button>`
+      : st==="reconnect_needed"||st==="pending"
+        ? `<button type="button" class="plain" onclick="connectPlatform('${p.name}')">Dobara connect karo</button><button type="button" class="plain" onclick="disconnectPlatform('${p.name}')">Disconnect karo</button>`
+        : `<button type="button" class="plain" onclick="connectPlatform('${p.name}')">Connect karo, aik baar</button>`;
+    return `<div class="item"><div class="main">
+     <div class="title">${esc(p.name)} <span class="badge ${st==="connected"?"posted":st==="reconnect_needed"?"due":"draft"}">${label[st]||esc(st)}</span></div>
+     <div class="desc">${esc(p.hint)}${c&&c.handle?" — "+esc(c.handle):""}${c&&c.connected_at?" — connect hua: "+esc(String(c.connected_at).slice(0,10)):""}</div>
+   </div><div class="acts" style="align-items:center">${acts}</div></div>`;}).join("");
   renderNavCounts();
 }
+async function loadConnections(){
+  if(!backend.token){connections=[];renderConnect();return;}
+  try{const d=await beFetch("/api/connections");connections=d.connections||[];myRole=d.role||myRole;workspaceId=d.workspace_id||workspaceId;
+    connections.forEach(c=>{if(c.status==="connected")connected[c.platform]=true;if(c.status==="disconnected")connected[c.platform]=false;});
+    store.set("sm-connected",connected);
+  }catch(e){toast("Connections load nahi hue: "+e.message);}
+  renderConnect();
+}
+async function connectPlatform(name){
+  const handle=prompt(name+" ka account handle likho, maslan @pixel_2tech","")||"";
+  if(!backend.token){
+    window.open("https://app.bulkpublish.com","_blank","noopener");
+    if(confirm(name+" BulkPublish par connect kar diya? OK dabao to yahan Connected lag jayega. Backend login ho to ye server par save rehta hai.")){
+      connected[name]=true;store.set("sm-connected",connected);renderConnect();toast(name+" connected lag gaya");
+    }
+    return;
+  }
+  try{
+    const start=await beFetch("/api/connections/start",{method:"POST",body:JSON.stringify({platform:name,handle:handle,workspace_id:workspaceId||undefined})});
+    if(start.connect_url)window.open(start.connect_url,"_blank","noopener");
+    if(!confirm(name+" ki screen par aik baar approve kar do, phir yahan OK dabao. Dobara login nahi mangay ga.")){toast("Connect adhoora reh gaya, jab marzi ho dobara try karo");await loadConnections();return;}
+    await beFetch("/api/connections/complete",{method:"POST",body:JSON.stringify({connection_id:start.connection_id,state:start.state,external_account_id:handle})});
+    connected[name]=true;store.set("sm-connected",connected);
+    await loadConnections();toast(name+" connect ho gaya, ab bar bar login nahi mangay ga");
+  }catch(e){toast("Connect nahi hua: "+e.message);}
+}
+async function disconnectPlatform(name){
+  if(!confirm(name+" disconnect kar dein? Token foran delete ho jayega, dobara connect yahi se ho jayega."))return;
+  const c=connFor(name);
+  if(backend.token&&c){
+    try{await beFetch("/api/connections/"+c.id,{method:"DELETE"});}
+    catch(e){return toast("Disconnect nahi hua: "+e.message);}
+  }
+  connected[name]=false;store.set("sm-connected",connected);
+  await loadConnections();toast(name+" disconnect ho gaya");
+}
+function renderTeam(){
+  const el=document.getElementById("team-list");if(!el)return;
+  const st=document.getElementById("team-status");
+  if(!backend.token){
+    st.textContent="Backend login nahi hai. Library mein backend address aur login karo, phir team yahan chalegi.";
+    el.innerHTML='<div class="empty"><b>Team backend ke saath chalti hai.</b> Pehle Library se login karo.</div>';
+    return;
+  }
+  st.textContent="Tumhara role: "+(myRole||"load ho raha hai")+". Editor draft/review banata hai, admin ya owner ready approve karta hai.";
+  el.innerHTML=teamMembers.length?teamMembers.map(m=>`<div class="item"><div class="main">
+    <div class="title">${esc(m.name||m.email)} <span class="badge ${m.status==="active"?"posted":"ready"}">${m.status==="active"?"Team mein hai":"Invite gaya hai"}</span></div>
+    <div class="desc">${esc(m.email)} — role: ${esc(m.role)}</div></div>
+   <div class="acts" style="align-items:center">
+    ${myRole==="owner"&&m.role!=="owner"?`<select aria-label="${esc(m.email)} ka role badlo" onchange="changeRole(${numId(m.id)},this.value)" style="width:auto">
+      ${["admin","editor","viewer"].map(r=>`<option value="${r}"${m.role===r?" selected":""}>${r}</option>`).join("")}</select>`:""}
+    ${m.role!=="owner"&&(myRole==="owner"||myRole==="admin")?`<button type="button" class="plain" onclick="removeMember(${numId(m.id)},'${esc(m.email)}')">Hatao</button>`:""}
+   </div></div>`).join("")
+   :'<div class="empty"><b>Abhi team mein sirf tum ho.</b> Upar email likh kar pehla banda add karo.</div>';
+  const nav=document.getElementById("nav-team");
+  if(nav)nav.textContent=teamMembers.filter(m=>m.status==="active").length?teamMembers.filter(m=>m.status==="active").length+" banday":"";
+}
+async function loadTeam(){
+  if(!backend.token){renderTeam();return;}
+  try{
+    const ws=await beFetch("/api/workspaces");
+    const first=(ws.workspaces||[])[0];
+    if(first&&!workspaceId)workspaceId=first.id;
+    const d=await beFetch("/api/workspaces/"+workspaceId+"/members");
+    teamMembers=d.members||[];myRole=d.role||myRole;
+    document.getElementById("team-ws-name").textContent=d.workspace.name+" (workspace "+d.workspace.id+")";
+  }catch(e){toast("Team load nahi hui: "+e.message);}
+  renderTeam();
+}
+async function createWorkspace(){
+  const name=document.getElementById("team-new-ws").value.trim();
+  if(!name)return toast("Workspace ka naam likho");
+  if(!backend.token)return toast("Pehle Library mein backend login karo");
+  try{const d=await beFetch("/api/workspaces",{method:"POST",body:JSON.stringify({name:name})});
+    workspaceId=d.workspace.id;document.getElementById("team-new-ws").value="";
+    await loadTeam();await loadConnections();toast("Workspace ban gaya: "+name);
+  }catch(e){toast("Nahi bana: "+e.message);}
+}
+async function inviteMember(){
+  const email=document.getElementById("team-email").value.trim();
+  const role=document.getElementById("team-role").value;
+  if(!email)return toast("Email likho");
+  if(!backend.token)return toast("Pehle Library mein backend login karo");
+  try{
+    if(!workspaceId)await loadTeam();
+    const d=await beFetch("/api/workspaces/"+workspaceId+"/invite",{method:"POST",body:JSON.stringify({email:email,role:role})});
+    document.getElementById("team-invite-out").textContent=email+" ko ye bhej do: workspace "+workspaceId+", invite token "+d.invite_token+" — wo login karke Team section mein daal kar join karega.";
+    document.getElementById("team-email").value="";
+    await loadTeam();toast("Invite tayyar hai, token usay bhej do");
+  }catch(e){toast("Invite nahi gaya: "+e.message);}
+}
+async function acceptInvite(){
+  const wsId=document.getElementById("team-accept-ws").value.trim();
+  const token=document.getElementById("team-accept-token").value.trim();
+  if(!wsId||!token)return toast("Workspace number aur token dono likho");
+  if(!backend.token)return toast("Pehle Library mein backend login karo, apni email se");
+  try{const d=await beFetch("/api/workspaces/"+wsId+"/accept",{method:"POST",body:JSON.stringify({token:token})});
+    workspaceId=+wsId;document.getElementById("team-accept-token").value="";
+    await loadTeam();await loadConnections();toast("Team join ho gayi, tumhara role: "+d.role);
+  }catch(e){toast("Join nahi hua: "+e.message);}
+}
+async function changeRole(memberId,role){
+  try{await beFetch("/api/workspaces/"+workspaceId+"/members/"+memberId,{method:"PUT",body:JSON.stringify({role:role})});
+    await loadTeam();toast("Role badal gaya: "+role);
+  }catch(e){toast("Role nahi badla: "+e.message);await loadTeam();}
+}
+async function removeMember(memberId,email){
+  if(!confirm(email+" ko team se hata dein? Us ka access foran band ho jayega."))return;
+  try{await beFetch("/api/workspaces/"+workspaceId+"/members/"+memberId,{method:"DELETE"});
+    await loadTeam();toast("Member hat gaya");
+  }catch(e){toast("Nahi hata: "+e.message);}
+}
+
 function addOutreach(){
   const brand=document.getElementById("o-brand").value.trim();if(!brand)return toast("Brand ka naam likho");
   if(outreach.some(x=>x.brand.toLowerCase().replace(/^@/,"")===brand.toLowerCase().replace(/^@/,""))&&!confirm("Ye brand pehle se list mein hai. Dobara add kar dein?"))return;
@@ -1103,7 +1264,7 @@ async function backendAuth(mode){
   try{
     const data=await beFetch("/api/auth/"+mode,{method:"POST",body:JSON.stringify({email:backend.email,password:pass,name:"Asad Farooq"})});
     backend.token=data.token;beSave();document.getElementById("be-pass").value="";syncDone("Backend login ho gaya,");
-    beStatus("Login ho gaya: "+backend.email+" ("+backend.url+")");
+    beStatus("Login ho gaya: "+backend.email+" ("+backend.url+")");loadConnections();loadTeam();
     toast(mode==="register"?"Account ban gaya, login ho gaya":"Login ho gaya");
   }catch(e){beStatus("Nahi hua: "+e.message);toast(e.message);}
 }
@@ -1148,14 +1309,14 @@ async function backendPull(){
   const u=document.getElementById("be-url"),e=document.getElementById("be-email");
   if(u&&backend.url)u.value=backend.url;
   if(e&&backend.email)e.value=backend.email;
-  if(backend.token)beStatus("Backend login save hai: "+(backend.email||"")+" ("+backend.url+")");
+  if(backend.token){beStatus("Backend login save hai: "+(backend.email||"")+" ("+backend.url+")");loadConnections();loadTeam();}
   syncIdle();
   setInterval(()=>{if(backend.token&&backend.url&&!document.hidden){
     fetch(backend.url.replace(/\/$/,"")+"/api/health").then(r=>{if(r.ok)syncDone("Backend zinda hai, check hua");else setSync("err","Backend jawab nahi de raha");})
     .catch(()=>setSync("err","Backend tak nahi pahuncha, local data mehfooz hai"));
   }},120000);
 })();
-function renderAll(){renderDash();renderPosts();renderAccounts();renderConnect();renderOutreach();renderStats();renderBio();updateCount();renderPreview();renderLibrary();}
+function renderAll(){renderDash();renderPosts();renderAccounts();renderConnect();renderTeam();renderOutreach();renderStats();renderBio();updateCount();renderPreview();renderLibrary();}
 renderAll();
 if(location.hash)openSection(location.hash.slice(1));
 setInterval(()=>{if(!document.hidden&&document.getElementById("s-dashboard").classList.contains("active"))renderDash();},60000);

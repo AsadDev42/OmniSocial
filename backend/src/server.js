@@ -18,5 +18,6 @@ const { startScheduler } = require('./scheduler');
 const port = Number(process.env.PORT || 3000);
 const db = openDb();
 const app = createApp(db);
-startScheduler(db);
+const { loadKey } = require('./crypto-box');
+startScheduler(db, 60 * 1000, { key: loadKey(null, process.env.JWT_SECRET) });
 app.listen(port, () => console.log(`OmniSocial backend chal raha hai: http://localhost:${port}`));

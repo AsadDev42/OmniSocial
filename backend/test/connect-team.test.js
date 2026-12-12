@@ -1,0 +1,163 @@
+// Connect (aik baar OAuth, encrypted token, disconnect, refresh) + Team roles tests
+const { test, before, after } = require('node:test');
+const assert = require('node:assert');
+const crypto = require('crypto');
+const { openDb } = require('../src/db');
+const { createApp } = require('../src/app');
+const { decryptToken, loadKey } = require('../src/crypto-box');
+
+let server, base, db, ownerToken, editorToken, workspaceId;
+const ENC_KEY = crypto.randomBytes(32).toString('hex');
+let refreshCalls = 0;
+
+before(async () => {
+  db = openDb(':memory:');
+  const app = createApp(db, {
+    jwtSecret: 'test-secret',
+    encryptionKey: ENC_KEY,
+    fetchImpl: async () => {
+      refreshCalls++;
+      return { ok: true, status: 200, json: async () => ({ access_token: 'naya-access-token', refresh_token: 'naya-refresh-token', expires_in: 3600 }) };
+    },
+  });
+  await new Promise((resolve) => { server = app.listen(0, resolve); });
+  base = `http://127.0.0.1:${server.address().port}`;
+  process.env.BULKPUBLISH_REFRESH_URL = 'https://provider.example/refresh';
+});
+after(() => { server.close(); delete process.env.BULKPUBLISH_REFRESH_URL; });
+
+const call = async (method, path, body, token) => {
+  const res = await fetch(base + path, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: res.status, json: await res.json().catch(() => ({})) };
+};
+
+test('register par personal workspace khud banta hai, owner role ke saath', async () => {
+  const reg = await call('POST', '/api/auth/register', { email: 'owner@test.pk', password: 'password123', name: 'Owner' });
+  assert.strictEqual(reg.status, 201);
+  ownerToken = reg.json.token;
+  const ws = await call('GET', '/api/workspaces', undefined, ownerToken);
+  assert.strictEqual(ws.json.workspaces.length, 1);
+  assert.strictEqual(ws.json.workspaces[0].role, 'owner');
+  workspaceId = ws.json.workspaces[0].id;
+});
+
+test('invite by email, token se join, editor role', async () => {
+  const reg = await call('POST', '/api/auth/register', { email: 'editor@test.pk', password: 'password123', name: 'Editor' });
+  editorToken = reg.json.token;
+  const inv = await call('POST', `/api/workspaces/${workspaceId}/invite`, { email: 'editor@test.pk', role: 'editor' }, ownerToken);
+  assert.strictEqual(inv.status, 201);
+  assert.ok(inv.json.invite_token);
+  // Ghalat token nahi chalega
+  const bad = await call('POST', `/api/workspaces/${workspaceId}/accept`, { token: 'ghalat' }, editorToken);
+  assert.strictEqual(bad.status, 400);
+  const ok = await call('POST', `/api/workspaces/${workspaceId}/accept`, { token: inv.json.invite_token }, editorToken);
+  assert.strictEqual(ok.json.role, 'editor');
+  const members = await call('GET', `/api/workspaces/${workspaceId}/members`, undefined, ownerToken);
+  assert.strictEqual(members.json.members.length, 2);
+  // Dobara invite nahi
+  assert.strictEqual((await call('POST', `/api/workspaces/${workspaceId}/invite`, { email: 'editor@test.pk', role: 'viewer' }, ownerToken)).status, 409);
+});
+
+test('approval flow: editor draft/review, ready sirf admin/owner', async () => {
+  const draft = await call('POST', '/api/posts', { platform: 'Instagram', text: 'Editor ki post', status: 'review', date: '2026-12-20', time: '19:30', workspace_id: workspaceId }, editorToken);
+  assert.strictEqual(draft.status, 201);
+  const readyTry = await call('POST', '/api/posts', { platform: 'Instagram', text: 'Seedha ready', status: 'ready', date: '2026-12-20', workspace_id: workspaceId }, editorToken);
+  assert.strictEqual(readyTry.status, 403);
+  const approveTry = await call('PUT', `/api/posts/${draft.json.id}`, { status: 'ready' }, editorToken);
+  assert.strictEqual(approveTry.status, 403);
+  const approved = await call('PUT', `/api/posts/${draft.json.id}`, { status: 'ready' }, ownerToken);
+  assert.strictEqual(approved.json.status, 'ready');
+  assert.ok(approved.json.approved_by);
+  // Editor team ki posts dekh sakta hai
+  const list = await call('GET', '/api/posts', undefined, editorToken);
+  assert.ok(list.json.posts.some((p) => p.id === draft.json.id));
+});
+
+test('connect aik baar: token encrypted save, jawab mein kabhi nahi ata', async () => {
+  const start = await call('POST', '/api/connections/start', { platform: 'Instagram', handle: '@pixel_2tech', workspace_id: workspaceId }, ownerToken);
+  assert.strictEqual(start.status, 200);
+  assert.ok(start.json.state);
+  assert.ok(start.json.connect_url.includes('bulkpublish'));
+  // Editor connect nahi kar sakta
+  assert.strictEqual((await call('POST', '/api/connections/start', { platform: 'TikTok', handle: '@x', workspace_id: workspaceId }, editorToken)).status, 403);
+  const done = await call('POST', '/api/connections/complete', {
+    connection_id: start.json.connection_id, state: start.json.state,
+    external_account_id: 'ig-123', access_token: 'asal-access-token', refresh_token: 'asal-refresh-token', expires_in: 3600,
+  }, ownerToken);
+  assert.strictEqual(done.json.connection.status, 'connected');
+  assert.strictEqual(JSON.stringify(done.json).includes('asal-access-token'), false);
+  const row = db.prepare('SELECT * FROM social_connections WHERE id = ?').get(start.json.connection_id);
+  assert.ok(row.access_token_enc.startsWith('v1.'));
+  assert.strictEqual(row.access_token_enc.includes('asal'), false);
+  assert.strictEqual(decryptToken(row.access_token_enc, loadKey(ENC_KEY)), 'asal-access-token');
+  const list = await call('GET', `/api/connections?workspace_id=${workspaceId}`, undefined, ownerToken);
+  assert.strictEqual(list.json.connections[0].status, 'connected');
+  assert.strictEqual(JSON.stringify(list.json).includes('token_enc'), false);
+});
+
+test('refresh hook: provider se naya token, status connected rehta hai', async () => {
+  const list = await call('GET', `/api/connections?workspace_id=${workspaceId}`, undefined, ownerToken);
+  const id = list.json.connections[0].id;
+  const r = await call('POST', `/api/connections/${id}/refresh`, {}, ownerToken);
+  assert.strictEqual(r.json.ok, true);
+  assert.strictEqual(refreshCalls, 1);
+  const row = db.prepare('SELECT * FROM social_connections WHERE id = ?').get(id);
+  assert.strictEqual(decryptToken(row.access_token_enc, loadKey(ENC_KEY)), 'naya-access-token');
+  assert.ok(row.last_refreshed_at);
+});
+
+test('disconnect marzi se: token foran delete, dobara connect wahi se', async () => {
+  const list = await call('GET', `/api/connections?workspace_id=${workspaceId}`, undefined, ownerToken);
+  const id = list.json.connections[0].id;
+  const off = await call('DELETE', `/api/connections/${id}`, undefined, ownerToken);
+  assert.strictEqual(off.json.connection.status, 'disconnected');
+  const row = db.prepare('SELECT * FROM social_connections WHERE id = ?').get(id);
+  assert.strictEqual(row.access_token_enc, null);
+  assert.strictEqual(row.refresh_token_enc, null);
+  // Provider reference mode: token BulkPublish ke paas, hum sirf reference rakhte hain
+  const start = await call('POST', '/api/connections/start', { platform: 'Instagram', handle: '@pixel_2tech', workspace_id: workspaceId }, ownerToken);
+  const done = await call('POST', '/api/connections/complete', {
+    connection_id: start.json.connection_id, state: start.json.state, external_account_id: 'ig-123',
+  }, ownerToken);
+  assert.strictEqual(done.json.connection.status, 'connected');
+  assert.strictEqual(done.json.connection.has_token, false);
+});
+
+test('expire token baghair refresh ke reconnect_needed, sirf wohi account', async () => {
+  const start = await call('POST', '/api/connections/start', { platform: 'TikTok', handle: '@asad', workspace_id: workspaceId }, ownerToken);
+  await call('POST', '/api/connections/complete', {
+    connection_id: start.json.connection_id, state: start.json.state,
+    access_token: 'purana-token', expires_in: -10,
+  }, ownerToken);
+  const list = await call('GET', `/api/connections?workspace_id=${workspaceId}`, undefined, ownerToken);
+  const tiktok = list.json.connections.find((c) => c.platform === 'TikTok');
+  const insta = list.json.connections.find((c) => c.platform === 'Instagram');
+  assert.strictEqual(tiktok.status, 'reconnect_needed');
+  assert.strictEqual(insta.status, 'connected');
+});
+
+test('role badalna, member hatana, akhri owner mehfooz', async () => {
+  const members = await call('GET', `/api/workspaces/${workspaceId}/members`, undefined, ownerToken);
+  const editor = members.json.members.find((m) => m.email === 'editor@test.pk');
+  const owner = members.json.members.find((m) => m.role === 'owner');
+  assert.strictEqual((await call('PUT', `/api/workspaces/${workspaceId}/members/${owner.id}`, { role: 'admin' }, ownerToken)).status, 400);
+  const promoted = await call('PUT', `/api/workspaces/${workspaceId}/members/${editor.id}`, { role: 'admin' }, ownerToken);
+  assert.strictEqual(promoted.json.member.role, 'admin');
+  // Admin doosra admin invite nahi kar sakta
+  assert.strictEqual((await call('POST', `/api/workspaces/${workspaceId}/invite`, { email: 'x@test.pk', role: 'admin' }, editorToken)).status, 403);
+  const removed = await call('DELETE', `/api/workspaces/${workspaceId}/members/${editor.id}`, undefined, ownerToken);
+  assert.strictEqual(removed.json.ok, true);
+});
+
+test('audit log: connect, disconnect, invite sab likha hai', async () => {
+  const r = await call('GET', `/api/workspaces/${workspaceId}/audit`, undefined, ownerToken);
+  const actions = r.json.audit.map((a) => a.action);
+  for (const expected of ['connection.connected', 'connection.disconnected', 'connection.refreshed', 'team.invited', 'team.joined', 'post.approved']) {
+    assert.ok(actions.includes(expected), `audit mein ${expected} hona chahiye`);
+  }
+  assert.ok(r.json.audit.every((a) => a.actor_email));
+});

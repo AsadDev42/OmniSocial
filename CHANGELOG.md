@@ -1,5 +1,19 @@
 # OmniSocial — Changelog
 
+## Fix batch D — 2026-12-12
+
+- Design tokens saaf: dead tokens hataye, `--radius-control`,
+  `--color-border-control` (gehra, 3:1 se oopar), `--color-placeholder`,
+  selection rang contrast ke saath (4.8:1 dark / 7.1:1 light), body
+  line-height token se, coarse pointer par control/nav height 44px,
+  reduced-motion central (animation + pseudo-elements samait)
+- Service worker v2: sirf ok jawab cache, offline navigation fallback,
+  backend API cache band, duplicate shell entries hatayi
+- Manifest: maskable icons, id, categories, shortcuts (Post likho/Queue/Calendar)
+- `LICENSE` MIT (Asad Farooq) add hua
+- Docs sach par aye: backend optional hai, publish abhi copy-paste hai,
+  counts theek (32 endpoints, 9 tests)
+
 ## Skills pass — 2026-12-12
 
 - Saari Git skills/MCP check karke relevant implement ki, tafseel
@@ -101,7 +115,7 @@ Website aur SMM tool ke ilawa product ko ready karnay wala saara samaan:
 - Manual analytics tracker aur AI prompt bank
 - Data browser ke localStorage mein, koi server/login nahi
 
-## Backend (2026-12-12)
+## Backend — 2026-12-12 (entry baad mein add hui, is liye aakhir mein hai)
 - Node.js + Express API `backend/` mein: auth (scrypt + JWT), posts/accounts/
   outreach/analytics/library/bio-links CRUD, sync, publish queue
 - SQLite database (node:sqlite), schema migrations ke saath
@@ -110,7 +124,7 @@ Website aur SMM tool ke ilawa product ko ready karnay wala saara samaan:
 - MCP server: 9 tools (posts, accounts, outreach, analytics, queue)
 - Tool mein optional backend mode: Library se login aur sync,
   na ho to localStorage pehle ki tarah
-- 8 API tests pass, deploy guide BACKEND.md mein
+- 9 API tests pass (32 endpoints), deploy guide BACKEND.md mein
 
 ## Dynamic / interactive pass
 - Tool: live search har section mein (queue, accounts, outreach, analytics, library),
@@ -126,3 +140,14 @@ Website aur SMM tool ke ilawa product ko ready karnay wala saara samaan:
 - Website: demo tabs (Queue, Calendar, Outreach), composer try-it preview,
   pricing mahina/saal toggle ke saath muqabla table, FAQ aik waqt mein aik khulta hai,
   halka section reveal, reduced-motion par band
+
+## Connect aik baar + Team
+- Social connections backend mein save: BulkPublish provider reference ya
+  AES-256-GCM encrypted token, expiry check aur refresh hook, fail ho to
+  sirf usi account par reconnect
+- Har account par Disconnect button, confirm ke saath, token foran delete
+- Team workspaces: email invite (token hash save), roles owner/admin/
+  editor/viewer, member list, role badalna, hatana
+- Approval flow: editor draft/review, admin/owner ready approve kare
+- Audit log: connect/disconnect/invite/role/approve sab likha jata hai
+- Backend tests 18/18 pass

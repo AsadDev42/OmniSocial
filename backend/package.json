@@ -9,8 +9,12 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "mcp": "node mcp-server.js",
-    "test": "node --test test/api.test.js"
+    "test": "node --test test/api.test.js test/connect-team.test.js"
   },
-  "engines": { "node": ">=22.5" },
-  "dependencies": { "express": "^4.19.2" }
+  "engines": {
+    "node": ">=22.5"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
 }
