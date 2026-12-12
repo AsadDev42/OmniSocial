@@ -298,6 +298,16 @@ const todayInTz=tz=>{try{const p=Object.fromEntries(new Intl.DateTimeFormat("en-
    tareekh mustaqbil ban kar record nahi girati */
 const karachiDate=()=>todayInTz("Asia/Karachi");
 /* Cycle 19 (501): khali variant asal caption hai, copy/bulk bhi wahi */
+const X_PLATFORM="X (Twitter)";
+function captionLength(platform,value){
+  return platform===X_PLATFORM?(globalThis.OmniXText?.parseTweet(String(value||"")).weightedLength??Infinity):charCount(value);
+}
+function captionExcerpt(platform,value,limit){
+  if(platform!==X_PLATFORM)return sliceChars(value,limit);
+  const text=String(value||"").normalize(),result=globalThis.OmniXText?.parseTweet(text);
+  return !result||result.weightedLength<=limit?text:text.slice(0,result.validRangeEnd+1);
+}
+function firstCommentLimit(platform){return Math.min(5000,LIMITS[platform]||5000);}
 const effectiveVariant=p=>{const v=p&&p.variants?(p.variants[p.platform]||(p.platform==="LinkedIn Page"?p.variants["LinkedIn Profile"]:"")):"";return (typeof v==="string"&&hasVisible(v))?v:(p?p.text:""); /* Cycle 32 (797) */}; /* Cycle 21 (560) */
 /* Cycle 19 (518): post ka waqt us ke timezone mein hai, tartib/overdue
    asal waqt par hai, sirf date/time wali string par nahi */
@@ -413,7 +423,7 @@ const _arr=v=>Array.isArray(v)?v:[];
    true/"0x10"/"1e3" chup chaap number nahi ban-tay. */
 const _num=v=>{if(typeof v==="number"&&Number.isFinite(v))return v;if(typeof v!=="string")return NaN;const t=v.trim().replace(/,/g,"").replace(/\s+/g,"");const m=/^(-?\d+(?:\.\d+)?)([kKmMbB])?$/.exec(t);if(!m)return NaN;return Number(m[1])*(m[2]?{k:1000,m:1000000,b:1000000000}[m[2].toLowerCase()]:1);}; /* Cycle 39 (946): 1,000 aur 12.5k bhi asal number hain */
 function dedupeIds(list){const seen=new Set();list.forEach(x=>{let id=numId(x.id);if(!id||seen.has(id))id=uid();x.id=id;seen.add(id);});return list;}
-function sanitizePosts(v){const rows=dedupeIds(_arr(v).slice(0,50000) /* Cycle 34 (842): pehle valid 5,000, kharab rows asal ko nahi kaat-tin */.filter(x=>x&&typeof x==="object"&&resolvePlatform(x.platform)&&hasVisible(_str(x.text,70000))) /* Cycle 30 (753) */.map(x=>({id:numId(x.id),platform:resolvePlatform(x.platform), /* Cycle 19 (520): anjaan platform Instagram nahi banta, khali post nahi rehti */text:_str(x.text,70000),comment:hasVisible(_str(x.comment,5000))?_str(x.comment,5000):"" /* Cycle 31 (773) */,media:dataMediaOk(x.media)?x.media.trim():(safeUrl(x.media).length<=500?safeUrl(x.media):"") /* Cycle 22 (573): 500 se lamba link sync gira deta tha */,date:normDate39(x.date) /* Cycle 15 (405) + Cycle 39 (937) */,time:normTime(x.time),status:normEnum38(x.status,Object.keys(STATUS_LABEL),"draft") /* Cycle 38 (922/931) */ /* Cycle 25 (654) */,recycle:normRecycle39(x.recycle) /* Cycle 39 (945) */,order:Number.isFinite(_num(x.order??x.sort_order))?Math.min(100000000,Math.max(0,Math.round(_num(x.order??x.sort_order)))):0 /* Cycle 23 (613) */,account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */, /* Cycle 19 (520) */workspace_id:serverId(x.workspace_id)||null,workspace_name:_str(x.workspace_name,120).trim() /* Cycle 32 (808) */,server_id:serverId(x.server_id)||null,post_type:normEnum38(x.post_type,["post","reel","story","carousel","video","text"],"post"),timezone:normTz38(x.timezone) /* Cycle 38 (920/931) */, /* Cycle 15 (399) */result_reach:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_reach)||0))),result_saves:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_saves)||0))),result_clicks:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_clicks)||0))),history:(()=>{let h=x.history;if(typeof h==="string"){try{h=JSON.parse(h)}catch(e){h=[]}}return Array.isArray(h)?h.slice(-30).map(e=>e&&typeof e==="object"?{...e,at:normDate39(e.at)}:e).filter(e=>e&&validDate(e.at)&&e.at<=karachiDate() /* Cycle 39 (937) */&&hasVisible(_str(e.what,120))&&typeof e.what==="string"&&e.what.length<=1920).map(e=>({at:e.at,what:_str(e.what,120)})) /* Cycle 33 (821) */:[] /* Cycle 25 (668) + Cycle 30 (763) */})(),variants:(()=>{let v=x.variants;if(typeof v==="string"){try{v=JSON.parse(v)}catch(e){v={}}}return (v&&typeof v==="object"&&!Array.isArray(v))?Object.fromEntries(Object.entries(v).map(([k,val])=>[resolvePlatform(k),val]).filter(([k],i,arr)=>k&&Object.hasOwn(LIMITS,k)&&arr.findIndex(x=>x[0]===k)===i) /* Cycle 25 (654) + Cycle 39 (953): ig wali variant key bhi asal platform hai, pehli jeet-ti hai */.slice(0,19).map(([k,val])=>[k,(typeof val==="string"&&val.length<=LIMITS[k]*16&&hasVisible(_clean(val)))?sliceChars(_clean(val),LIMITS[k]):""]) /* Cycle 33 (821) */ /* Cycle 31 (773): na-dikhne wali variant saaf */ /* Cycle 27 (703): variant mein control/bidi nahi rehta, warna sync girta tha */ /* Cycle 18 (480) */) /* Cycle 15 (404): Facebook wali lambi variant 3000 par nahi kat-ti */:{}})() /* Cycle 12 (340): string wali history/variants bhi utni hi saaf hoti hai jitni object wali */})));
+function sanitizePosts(v){const rows=dedupeIds(_arr(v).slice(0,50000) /* Cycle 34 (842): pehle valid 5,000, kharab rows asal ko nahi kaat-tin */.filter(x=>x&&typeof x==="object"&&resolvePlatform(x.platform)&&hasVisible(_str(x.text,70000))) /* Cycle 30 (753) */.map(x=>({id:numId(x.id),platform:resolvePlatform(x.platform), /* Cycle 19 (520): anjaan platform Instagram nahi banta, khali post nahi rehti */text:_str(x.text,70000),comment:hasVisible(_str(x.comment,5000))?_str(x.comment,5000):"" /* Cycle 31 (773) */,media:dataMediaOk(x.media)?x.media.trim():(safeUrl(x.media).length<=500?safeUrl(x.media):"") /* Cycle 22 (573): 500 se lamba link sync gira deta tha */,date:normDate39(x.date) /* Cycle 15 (405) + Cycle 39 (937) */,time:normTime(x.time),status:normEnum38(x.status,Object.keys(STATUS_LABEL),"draft") /* Cycle 38 (922/931) */ /* Cycle 25 (654) */,recycle:normRecycle39(x.recycle) /* Cycle 39 (945) */,order:Number.isFinite(_num(x.order??x.sort_order))?Math.min(100000000,Math.max(0,Math.round(_num(x.order??x.sort_order)))):0 /* Cycle 23 (613) */,account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */, /* Cycle 19 (520) */workspace_id:serverId(x.workspace_id)||null,workspace_name:_str(x.workspace_name,120).trim() /* Cycle 32 (808) */,server_id:serverId(x.server_id)||null,post_type:normEnum38(x.post_type,["post","reel","story","carousel","video","text"],"post"),timezone:normTz38(x.timezone) /* Cycle 38 (920/931) */, /* Cycle 15 (399) */result_reach:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_reach)||0))),result_saves:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_saves)||0))),result_clicks:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_clicks)||0))),history:(()=>{let h=x.history;if(typeof h==="string"){try{h=JSON.parse(h)}catch(e){h=[]}}return Array.isArray(h)?h.slice(-30).map(e=>e&&typeof e==="object"?{...e,at:normDate39(e.at)}:e).filter(e=>e&&validDate(e.at)&&e.at<=karachiDate() /* Cycle 39 (937) */&&hasVisible(_str(e.what,120))&&typeof e.what==="string"&&e.what.length<=1920).map(e=>({at:e.at,what:_str(e.what,120)})) /* Cycle 33 (821) */:[] /* Cycle 25 (668) + Cycle 30 (763) */})(),variants:(()=>{let v=x.variants;if(typeof v==="string"){try{v=JSON.parse(v)}catch(e){v={}}}return (v&&typeof v==="object"&&!Array.isArray(v))?Object.fromEntries(Object.entries(v).map(([k,val])=>[resolvePlatform(k),val]).filter(([k],i,arr)=>k&&Object.hasOwn(LIMITS,k)&&arr.findIndex(x=>x[0]===k)===i) /* Cycle 25 (654) + Cycle 39 (953): ig wali variant key bhi asal platform hai, pehli jeet-ti hai */.slice(0,19).map(([k,val])=>[k,(typeof val==="string"&&val.length<=LIMITS[k]*16&&hasVisible(_clean(val)))?(k===X_PLATFORM?_clean(val):sliceChars(_clean(val),LIMITS[k])):""]) /* Cycle 33 (821) */ /* Cycle 31 (773): na-dikhne wali variant saaf */ /* Cycle 27 (703): variant mein control/bidi nahi rehta, warna sync girta tha */ /* Cycle 18 (480) */) /* Cycle 15 (404): Facebook wali lambi variant 3000 par nahi kat-ti */:{}})() /* Cycle 12 (340): string wali history/variants bhi utni hi saaf hoti hai jitni object wali */})));
   /* Cycle 13 (369): wahi server_id do posts par ho to doosri ka
      server link toot jata hai, warna share/edit ghalat post par jata tha */
   const seenServer=new Set();rows.forEach(x=>{if(x.server_id){if(seenServer.has(x.server_id))x.server_id=null;else seenServer.add(x.server_id);}});
@@ -428,7 +438,7 @@ function sanitizePosts(v){const rows=dedupeIds(_arr(v).slice(0,50000) /* Cycle 3
     if(!["ready","posted"].includes(x.status))return;
     const own=x.variants[x.platform]||(x.platform==="LinkedIn Page"?x.variants["LinkedIn Profile"]:"");
     const eff=(typeof own==="string"&&own.trim())?own:x.text;
-    if((x.status==="ready"&&!x.date)||charCount(eff)>(LIMITS[x.platform]||70000)
+    if((x.status==="ready"&&!x.date)||(x.platform!==X_PLATFORM||x.status==="ready"&&globalThis.OmniXText)&&captionLength(x.platform,eff)>(LIMITS[x.platform]||70000)
       ||charCount(x.comment||"")>Math.min(5000,LIMITS[x.platform]||5000))x.status="draft";
   });
   return rows.slice(0,5000); /* Cycle 34 (842) */}
@@ -1235,7 +1245,9 @@ async function addPostInner(){
   const effective=ownVariant||text;
   /* Cycle 29 (738): draft/review lambi ho sakti hai, jaisay
      backend/MCP/CSV mein hai; had ready/posted par hai. */
-  if(["ready","posted"].includes(document.getElementById("p-status").value)&&charCount(effective)>lim)return fieldError(plat+" allows "+lim.toLocaleString("en")+" characters. Your caption is "+(charCount(effective)-lim)+" characters over. Shorten it, change platform or save a draft.",textEl);
+  if(plat===X_PLATFORM&&!globalThis.OmniXText&&["ready","posted"].includes(document.getElementById("p-status").value))
+    return fieldError("The X character counter did not load. Reload or save this post as a draft.",textEl);
+  if(["ready","posted"].includes(document.getElementById("p-status").value)&&captionLength(plat,effective)>lim)return fieldError(plat+" allows "+lim.toLocaleString("en")+" characters. Your caption is "+(captionLength(plat,effective)-lim)+" characters over. Shorten it, change platform or save a draft.",textEl);
   const mediaEl=document.getElementById("p-media");
   if(mediaEl.value.trim()&&!safeUrl(mediaEl.value.trim())&&!dataMediaOk(mediaEl.value.trim()))return fieldError("Use an HTTP or HTTPS link, or choose a supported media file within the size limit.",mediaEl); /* Cycle 23 (617) */
   /* Cycle 22 (573): 500 se lamba media link server sync gira deta tha */
@@ -1293,7 +1305,7 @@ async function addPostInner(){
   const vx=preserveText(document.getElementById("p-variant-x").value),vl=preserveText(document.getElementById("p-variant-li").value); /* Cycle 32 (796) */
   /* Cycle 15 (404): X/LinkedIn variant limit se lambi ho to yahin
      saaf mana hai, warna poora sync server par girta tha */
-  if(charCount(vx)>280)return fieldError("Shorten the X caption to 280 characters or fewer.",document.getElementById("p-variant-x"));
+  if((vx&&captionLength(X_PLATFORM,vx)>280))return fieldError("Shorten the X caption to 280 weighted characters or fewer.",document.getElementById("p-variant-x"));
   if(charCount(vl)>3000)return fieldError("Shorten the LinkedIn caption to 3,000 characters or fewer.",document.getElementById("p-variant-li"));
   /* Cycle 15 (404): doosray platforms ki variant edit mein nahi urti */
   const variants=Object.assign({},editingPost&&editingPost.variants?editingPost.variants:{});
@@ -1557,9 +1569,9 @@ function copyAllPlatforms(){
     "LinkedIn Profile":preserveText(document.getElementById("p-variant-li").value),
     "LinkedIn Page":preserveText(document.getElementById("p-variant-li").value)};
   box.innerHTML=Object.keys(LIMITS).map(k=>{
-    const cut=charCount(copyVariants[k]||t)>LIMITS[k]; /* Cycle 32 (798) */ /* Cycle 21 (566) */
+    const cut=captionLength(k,copyVariants[k]||t)>LIMITS[k]; /* Cycle 32 (798) */ /* Cycle 21 (566) */
     const cmCut=charCount(preserveText(document.getElementById("p-comment").value))>Math.min(5000,LIMITS[k]); /* Cycle 32 (798) */ /* Cycle 28 (723) */
-    return `<label class="copy-pick-row"><input type="checkbox" class="copy-pick" value="${esc(k)}" checked> ${esc(k)} <span class="meta-text">${LIMITS[k]} chars${cut?", caption katega":""}${cmCut?", pehla comment katega":""}</span></label>`;}).join("");
+    return `<label class="copy-pick-row"><input type="checkbox" class="copy-pick" value="${esc(k)}" checked> ${esc(k)} <span class="meta-text">${LIMITS[k]} chars${cut?", caption will be shortened":""}${cmCut?", first comment will be shortened":""}</span></label>`;}).join("");
   box.querySelectorAll(".copy-pick").forEach(c=>c.addEventListener("change",paintCopyPreview));
   paintCopyPreview();
   document.getElementById("copy-dialog").showModal();
@@ -1572,7 +1584,7 @@ function copySelectedText(){
     "LinkedIn Page":preserveText(document.getElementById("p-variant-li").value)}; /* Cycle 21 (560) */
   const picks=[...document.querySelectorAll(".copy-pick:checked")].map(c=>c.value);
   /* Cycle 20 (537): share text mein koi comment nahi chhapta */
-  return picks.map(k=>`--- ${k} (${LIMITS[k]} chars) ---\n${sliceChars(variants[k]||t,LIMITS[k]) /* Cycle 32 (798) */}${cm?"\n\nFirst comment: "+sliceChars(cm,Math.min(5000,LIMITS[k])):""}`).join("\n\n"); /* Cycle 28 (723) */
+  return picks.map(k=>`--- ${k} (${LIMITS[k]} chars) ---\n${captionExcerpt(k,variants[k]||t,LIMITS[k]) /* Cycle 32 (798) */}${cm?"\n\nFirst comment: "+sliceChars(cm,Math.min(5000,LIMITS[k])):""}`).join("\n\n"); /* Cycle 28 (723) */
 }
 function paintCopyPreview(){document.getElementById("copy-preview").value=copySelectedText();}
 function doCopySelected(){
@@ -1604,7 +1616,7 @@ async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toa
   const next=p.status==="draft"?"review":p.status==="review"?"ready":p.status==="ready"?"posted":"draft";
   if(p.status==="posted"&&!(await askConfirm("Move this published post back to draft? Existing repeat copies will not change.")))return;
   if(next==="ready"&&!p.date)return toast("Edit the post and choose a date before marking it ready.");
-  if(["ready","posted"].includes(next)&&charCount(effectiveVariant(p))>(LIMITS[p.platform]||70000))return toast("The caption is too long for "+p.platform+". Shorten it or add a platform caption before marking it "+STATUS_LABEL[next]+". "); /* Cycle 29 (740) */
+  if(["ready","posted"].includes(next)&&captionLength(p.platform,effectiveVariant(p))>(LIMITS[p.platform]||70000))return toast("The caption is too long for "+p.platform+". Shorten it or add a platform caption before marking it "+STATUS_LABEL[next]+". "); /* Cycle 29 (740) */
   if(["ready","posted"].includes(next)&&charCount(p.comment||"")>Math.min(5000,LIMITS[p.platform]||5000))return toast("The first comment is too long for "+p.platform+". Shorten it before marking the post "+STATUS_LABEL[next]+". "); /* Cycle 28 (722) */
   if(next==="ready"&&postDueMs(p)<=Date.now()&&!(await askConfirm("This time has passed. Marking the post ready makes it due immediately. Continue?")))return; /* Cycle 25 (660) */
   if(next==="posted"&&p.date&&p.date>todayInTz(p.timezone))return toast("This post has a future date. Mark it posted once it is published."); /* Cycle 15 (399) */
@@ -1783,7 +1795,7 @@ function bulkAdd(){
     const bulkPast=!!date&&(date<today||(date===today&&(bulkTime||BEST[plat]||"")<=(nowParts0.hour+":"+nowParts0.minute))); /* Cycle 38 (934) */ /* Cycle 34 (844) */
     /* Cycle 29 (739): draft banne wali lambi line skip nahi hoti,
        sirf ready banne wali par platform had hai. */
-    if(charCount(text)>70000||(date&&!bulkPast&&charCount(text)>LIMITS[plat])){skipped.push({e:e,why:plat+" allows "+LIMITS[plat]+" characters; this entry is "+(charCount(text)-LIMITS[plat])+" over."});return;}
+    if(charCount(text)>70000||(date&&!bulkPast&&captionLength(plat,text)>LIMITS[plat])){skipped.push({e:e,why:plat+" allows "+LIMITS[plat]+" characters; this entry is "+(captionLength(plat,text)-LIMITS[plat])+" over."});return;}
     if(bulkPast)past++;
     seen.add(bulkKey(plat,date,bulkAccount,text));
     posts.push({id:uid(),order:nextOrder(),platform:plat,account:bulkAccount,date:date,time:bulkTime||BEST[plat]||"", /* Cycle 38 (934) */status:date&&!bulkPast?"ready":"draft",text:text,media:"",comment:"",recycle:0,workspace_id:null,workspace_name:"",server_id:null,
@@ -1938,7 +1950,7 @@ function wireCalDrag(){
       /* Cycle 15 (410): limit se lambi draft drag par ready nahi hoti */
       if(p.status==="draft"&&day.dataset.date>=todayInTz(p.timezone) /* Cycle 22 (590) */
         &&postDueMs(p)>Date.now() /* Cycle 24 (649): aaj ka guzra waqt ready nahi banta */
-        &&charCount(effectiveVariant(p))<=(LIMITS[p.platform]||70000)
+        &&captionLength(p.platform,effectiveVariant(p))<=(LIMITS[p.platform]||70000)
         &&charCount(p.comment||"")<=Math.min(5000,LIMITS[p.platform]||5000))p.status="ready"; /* Cycle 19 (501) + Cycle 28 (722) */
       if(!store.set("sm-posts",posts)){p.date=old;p.status=oldStatus;renderCal();return;}
       renderCal();renderPosts();renderDash();
@@ -3422,14 +3434,18 @@ function updateCount(){
   /* Cycle 23 (618): ginati usi shakl par hai jo asal mein jayegi */
   const ownVar=preserveText(plat==="X (Twitter)"?document.getElementById("p-variant-x").value
     :(plat==="LinkedIn Profile"||plat==="LinkedIn Page")?document.getElementById("p-variant-li").value:""); /* Cycle 32 (798) */
-  const n=charCount(ownVar||document.getElementById("p-text").value);
+  const measured=captionLength(plat,ownVar||document.getElementById("p-text").value);
+  const n=Number.isFinite(measured)?measured:0;
   const el=document.getElementById("p-count");
   /* Cycle 39 (947): #123 aur link wala # hashtag nahi hai, pehlay
      comment walay hashtag bhi ginati mein hain, preview jaisa hisaab */
   const tagCount=([document.getElementById("p-text").value,document.getElementById("p-comment").value].join("\n")
     .match(/(^|[^\p{L}\p{N}_\/:.;#])(#(?=[\p{L}\p{N}_]*[\p{L}_])[\p{L}\p{N}_]+)/gmu)||[]).length;
-  el.textContent=n.toLocaleString("en")+" / "+lim.toLocaleString("en")+" characters, "+plat+(tagCount?", "+tagCount+" hashtags":"")+(n>lim?". Shorten the caption to fit the limit.":"");
+  el.textContent=!Number.isFinite(measured)?"X character count unavailable.":n.toLocaleString("en")+" / "+lim.toLocaleString("en")+(plat===X_PLATFORM?" weighted characters, ":" characters, ")+plat+(tagCount?", "+tagCount+" hashtags":"")+(n>lim?". Shorten the caption to fit the limit.":"");
   el.style.color=n>lim?"var(--color-danger)":"";
+  const c=charCount(preserveText(document.getElementById("p-comment").value)),max=firstCommentLimit(plat);
+  const commentCount=document.getElementById("first-comment-count");
+  if(commentCount)commentCount.textContent=c.toLocaleString("en")+" / "+max.toLocaleString("en")+" first-comment characters (OmniSocial limit)"+(c>max?". Shorten the first comment before marking Ready.":".");
   const bar=document.getElementById("p-bar");
   bar.style.width=Math.min(100,Math.round(n/lim*100))+"%";
   bar.classList.toggle("over",n>lim);document.getElementById("p-bar-wrap").setAttribute("aria-valuenow",Math.min(100,Math.round(n/lim*100)));
@@ -3533,7 +3549,7 @@ function pvSpecific(plat,text){
     "Instagram":"<b>Photo/Reel:</b> Use 1080 × 1350 for photos or 1080 × 1920 for reels. You can put hashtags in the first comment.",
     "TikTok":"<b>Video:</b> Use 1080 × 1920 for vertical video. Make the point clear in the first two seconds.",
     "LinkedIn Profile":"<b>Tone:</b> Lead with the point, then share the details.",
-    "X (Twitter)":"<b>Short caption:</b> Use 280 characters or fewer. Keep to one idea.",
+    "X (Twitter)":"<b>Short caption:</b> Use 280 weighted characters or fewer. Links and some characters count differently.",
     "WhatsApp Business":"<b>Status/Broadcast:</b> 1080x1920 status, broadcast mein har members ko alag jata hai."};
   return map[plat]?'<div class="pv-specific">'+map[plat]+"</div>":"";
 }
@@ -3556,8 +3572,18 @@ function renderPreview(){
   /* Cycle 30 (764): preview sirf limit+280 tak segment karta hai,
      poora 70,000 har key par nahi ghumta */
   const headParts=(()=>{const out=[];if(_segmenter){for(const part of _segmenter.segment(text)){if(out.length>=lim+280)break;out.push(part.segment);}}else out.push(...[...text].slice(0,lim+280));return out;})(); /* Cycle 33 (819) */
-  const visible=headParts.slice(0,lim).join(""),cut=headParts.slice(lim,lim+280).join("");
-  const textCount=charCount(text);
+  let visible=headParts.slice(0,lim).join(""),cut=headParts.slice(lim,lim+280).join("");
+  const textCount=captionLength(plat,text);
+  let previewOmitted=charCount(text)>lim+280;
+  if(plat===X_PLATFORM&&globalThis.OmniXText){
+    const normalized=text.normalize();
+    const parsed=globalThis.OmniXText.parseTweet(normalized);
+    const end=parsed.weightedLength<=lim?normalized.length:parsed.validRangeEnd+1;
+    visible=normalized.slice(0,end);
+    const overflow=normalized.slice(end);
+    cut=sliceChars(overflow,280);previewOmitted=overflow.length>cut.length;
+  }
+  const commentCount=charCount(comment),commentMax=firstCommentLimit(plat);
   const chosenAccount=plat===document.getElementById("p-platform").value
     ? (document.getElementById("p-account").value||info.who) : info.who;
   const initials=chosenAccount.replace(/^@+/,"") /* Cycle 21 (558) */.split(/[\s._-]+/).filter(Boolean).slice(0,2).map(x=>firstGrapheme(x).toUpperCase()) /* Cycle 32 (813) */.join("")||"OS";
@@ -3565,7 +3591,7 @@ function renderPreview(){
     <div class="pv-profile"><span class="pv-avatar" data-dyn="background:${esc(info.color)};color:${avatarTextColor(info.color)}" aria-hidden="true">${esc(initials)}</span>
       <span><span class="pv-name">${esc(chosenAccount)}</span><br><span class="pv-handle">${esc(plat)}${isConnectedAccount(plat,chosenAccount)?" — connected":accountConnectionStatus(plat,chosenAccount)==="local_mark"?" — marked locally":""}</span></span>
       <span class="pv-platform">${esc(plat)}</span></div>
-    <div>${text?pvTags(visible)+(cut?`<span class="pv-cut" title="This section exceeds the character limit.">${pvTags(cut)}${textCount>lim+280?"…":""}</span>`:""):'<span class="placeholder">Write a caption to see the preview.</span>'}</div>
+    <div>${text?pvTags(visible)+(cut?`<span class="pv-cut" title="This section exceeds the character limit.">${pvTags(cut)}${previewOmitted?"…":""}</span>`:""):'<span class="placeholder">Write a caption to see the preview.</span>'}</div>
     ${pvSpecific(plat,text)}
     ${media?(/^data:image\//i.test(media)
       ?`<div class="pv-media-box mt3"><img src="${esc(media)}" alt="Attached image preview" class="pv-img"></div>` /* Cycle 15 (405): base64 ka poora text preview mein nahi chapta */
@@ -3577,10 +3603,14 @@ function renderPreview(){
     ${comment?`<div class="pv-comment"><b>${esc(chosenAccount)}</b> ${pvTags(sliceChars(comment,500))}${charCount(comment)>500?"…":""}</div>`:""}
   </div>`;
   const mediaEl=document.getElementById("pv-media");mediaEl.hidden=true;mediaEl.textContent="";
-  document.getElementById("pv-count").innerHTML=textCount.toLocaleString("en")+" / "+lim.toLocaleString("en")+" characters"+
+  document.getElementById("pv-count").innerHTML=!Number.isFinite(textCount)?"X character count unavailable.":textCount.toLocaleString("en")+" / "+lim.toLocaleString("en")+" characters"+
     (textCount>lim?' <span class="pv-over">'+(textCount-lim).toLocaleString("en")+' over the limit; red text is the overflow</span>':"");
   document.getElementById("pv-when").textContent=date?("Schedule: "+date+(time?" "+time:"")):"No date";
-  document.getElementById("pv-comment").textContent=comment?"First comment included":"";
+  document.getElementById("pv-comment").textContent=comment
+    ? "First comment: "+commentCount.toLocaleString("en")+" / "+commentMax.toLocaleString("en")+" characters."
+      +(commentCount>commentMax?" Over OmniSocial’s first-comment limit.":"")
+      +(commentCount>500?" Preview shows the first 500 characters only.":"")
+    :"";
 }
 function fillPlatformSelect(id,all){const el=document.getElementById(id);if(!el)return;const cur=el.value;
   el.innerHTML=(all?'<option value="">All platforms</option>':"")+PLATFORM_DEFS.map(p=>`<option>${esc(p.name)}</option>`).join("");
@@ -3606,7 +3636,7 @@ document.getElementById("p-platform").addEventListener("change",()=>{previewPlat
 document.getElementById("p-account").addEventListener("change",e=>{
   try{localStorage.setItem("sm-account-"+document.getElementById("p-platform").value,e.target.value)}catch(err){}
   paintComposerAccountHint();renderPreview();});
-document.getElementById("p-text").addEventListener("input",updateCount);
+["p-text","p-comment","p-variant-x","p-variant-li"].forEach(id=>document.getElementById(id).addEventListener("input",updateCount));
 document.getElementById("p-platform").addEventListener("change",updateCount);
 function addCustomItem(){
   const kind=document.getElementById("custom-kind").value;
@@ -3827,7 +3857,7 @@ function importCSV(input,kind){
             for(const [rk,rv] of Object.entries(csvVariants)){const ck=resolvePlatform(rk);if(!ck||Object.hasOwn(nv38,ck)){dup38=true;break;}nv38[ck]=rv;}
             csvVariants=dup38?null:nv38; /* Cycle 38 (921) */}
           if(!csvVariants||typeof csvVariants!=="object"||Array.isArray(csvVariants)
-            ||Object.entries(csvVariants).some(([k,v])=>!Object.hasOwn(LIMITS,k)||typeof v!=="string"||hasBadChars(v)||charCount(v)>LIMITS[k]||(v.trim()&&!hasVisible(v)))){skipped++;return;} /* Cycle 31 (777) */ /* Cycle 25 (654) + Cycle 28 (724) */} /* Cycle 20 (535): anjaan platform variant nahi */
+            ||Object.entries(csvVariants).some(([k,v])=>!Object.hasOwn(LIMITS,k)||typeof v!=="string"||hasBadChars(v)||captionLength(k,v)>LIMITS[k]||(v.trim()&&!hasVisible(v)))){skipped++;return;} /* Cycle 31 (777) */ /* Cycle 25 (654) + Cycle 28 (724) */} /* Cycle 20 (535): anjaan platform variant nahi */
         const csvNum=n=>{const v=_num(get(r,n));return get(r,n)&&Number.isFinite(v)&&v>=0&&Number.isInteger(v)&&v<=1000000000000?v:(get(r,n)?-1:0);}; /* Cycle 39 (946): 1,000 / 12.5k */
         if(csvNum("result_reach")<0||csvNum("result_saves")<0||csvNum("result_clicks")<0){skipped++;return;}
         if(csvStatus38==="posted"&&csvDate39&&(csvDate39>todayInTz(csvTz38)
@@ -3840,7 +3870,7 @@ function importCSV(input,kind){
         const csvVariant=csvVariants[plat]||(plat==="LinkedIn Page"?csvVariants["LinkedIn Profile"]:"");
         const csvEffective=(typeof csvVariant==="string"&&csvVariant.trim())?csvVariant:text;
         if(charCount(text)>70000||charCount(getRaw(r,"comment"))>5000||hasBadChars(text)||hasBadChars(getRaw(r,"comment")) /* Cycle 28 (724) + Cycle 29 (745) */
-          ||(["ready","posted"].includes(csvStatus)&&(charCount(csvEffective)>(LIMITS[plat]||70000)||charCount(getRaw(r,"comment"))>Math.min(5000,LIMITS[plat]||5000)))){skipped++;return;}
+          ||(["ready","posted"].includes(csvStatus)&&(captionLength(plat,csvEffective)>(LIMITS[plat]||70000)||charCount(getRaw(r,"comment"))>Math.min(5000,LIMITS[plat]||5000)))){skipped++;return;}
         const p={id:uid(),order:nextOrder(),platform:plat,account:normHandle40(get(r,"account"))||defaultAccountFor(plat), /* Cycle 40 (957) */
           date:csvDate39,time:csvTime38, /* Cycle 39 (937) */
           status:csvStatus38,text:text, /* Cycle 38 (922/928) */
@@ -4548,7 +4578,7 @@ function bulkStatus(status){
     /* Cycle 15 (410): over the character limit post bulk mein ready/posted
        nahi hoti, warna sync aur scheduler dono par girti thi */
     if((status==="ready"||status==="posted")
-      &&charCount(effectiveVariant(p))>(LIMITS[p.platform]||70000)) /* Cycle 19 (501) */{skipped++;skipWhy.limit++;return;}
+      &&captionLength(p.platform,effectiveVariant(p))>(LIMITS[p.platform]||70000)) /* Cycle 19 (501) */{skipped++;skipWhy.limit++;return;}
     if((status==="ready"||status==="posted")&&charCount(p.comment||"")>Math.min(5000,LIMITS[p.platform]||5000)){skipped++;skipWhy.comment++;return;} /* Cycle 28 (722) */
     if(status==="posted"&&p.date&&(p.date>todayInTz(p.timezone)||(p.time&&postDueMs(p)>Date.now()))){skipped++;skipWhy.future++;return;} /* Cycle 13 (352) + 15 (399) + Cycle 27 (692) */
     const wasPosted=p.status==="posted";
@@ -4566,12 +4596,15 @@ function bulkStatus(status){
         recycleCopies.push(Object.assign(clonePost(p),{id:uid(),order:nextOrder()+recycleCopies.length,
           status:"draft",date:target,server_id:null,workspace_id:null,workspace_name:""}));
     }});
-  if(!done)return toast(teamSkipped?"Use the approval workflow to change the status of a team post.":"Set a date before marking these posts ready.");
+  const reasons=[skipWhy.date?skipWhy.date+" missing date":"",skipWhy.limit?skipWhy.limit+" over the character limit":"",
+    skipWhy.future?skipWhy.future+" scheduled in the future":"",skipWhy.comment?skipWhy.comment+" first comment too long":""].filter(Boolean).join(", ");
+  if(!done)return toast("No posts changed."+(skipped?" "+plural(skipped,"post","posts")+" skipped ("+reasons+").":"")
+    +(teamSkipped?" Use the approval workflow to change the status of team posts.":""));
   posts.push(...recycleCopies);
   if(!store.set("sm-posts",posts)){posts=snap;return;}
   selectedPosts.clear();renderPosts();renderDash();
-  toast(plural(done,"post","posts")+" "+STATUS_LABEL[status]+" ho gayin"
-    +(skipped?". "+plural(skipped,"post","posts")+" skipped ("+[skipWhy.date?skipWhy.date+" missing date":"",skipWhy.limit?skipWhy.limit+" over the character limit":"",skipWhy.future?skipWhy.future+" scheduled in the future":"",skipWhy.comment?skipWhy.comment+" first comment too long":""].filter(Boolean).join(", ")+")":"") /* Cycle 17 (472) */
+  toast(plural(done,"post","posts")+" marked "+STATUS_LABEL[status].toLowerCase()
+    +(skipped?". "+plural(skipped,"post","posts")+" skipped ("+reasons+")":"") /* Cycle 17 (472) */
     +(pastReady?". "+plural(pastReady,"post","posts")+" already past their scheduled time and due now":"") /* Cycle 25 (660) */
     +(recycleFull?". Queue is full. "+plural(recycleFull,"recurring copy","recurring copies")+" not created.":"") /* Cycle 37 (910) */
     +(teamSkipped?". "+plural(teamSkipped,"team post","team posts")+" unchanged. Use workspace review to update their status.":""));}
@@ -4988,7 +5021,7 @@ async function applyTryIt(){
       if(name===data.platform)return;
       const lim=LIMITS[name]||2200;
       const rawVariant=data.variants?data.variants[name]:"";const txt=(typeof rawVariant==="string"&&rawVariant.trim())?rawVariant:data.text; /* Cycle 19 (501) */
-      if(charCount(txt)>lim){skipped.push(name);return;}
+      if(captionLength(name,txt)>lim){skipped.push(name);return;}
       if(charCount(data.comment||"")>Math.min(5000,lim)){skippedComment.push(name);return;} /* Cycle 29 (741) */
       // chuna hua account wahan bhi hai to wohi, warna us platform ka
       // yaad wala ya connected account, warna default

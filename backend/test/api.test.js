@@ -652,3 +652,22 @@ test('A generic provider acknowledgment is not proof of publication', () => {
   }
   assert.strictEqual(parsePublishResponse(JSON.stringify({ result: { status: 'published', id: 555 } }), strict).ok, true);
 });
+
+test('X weighted caption validates at the API and before provider handoff', async () => {
+  const { publishPost } = require('../src/scheduler');
+  const sample = { platform: 'X (Twitter)', account: '@qa', date: '2099-11-18', status: 'ready' };
+  const rejected = await call('POST', '/api/posts', { ...sample, text: '🙂'.repeat(141) });
+  assert.strictEqual(rejected.status, 400);
+  assert.match(rejected.json.error, /280/);
+  const accepted = await call('POST', '/api/posts', { ...sample, text: 'a'.repeat(256) + ' https://example.com/' + 'a'.repeat(40) });
+  assert.strictEqual(accepted.status, 201, JSON.stringify(accepted.json));
+  let attempts = 0;
+  const oldFetch = global.fetch;
+  try {
+    global.fetch = async () => { attempts++; throw new Error('No provider request is allowed in this test.'); };
+    const bad = await publishPost({ ...sample, date: '2001-01-01', text: '🙂'.repeat(141) }, { BULKPUBLISH_API_KEY: 'synthetic' });
+    assert.strictEqual(bad.state, 'failed');
+    assert.match(bad.detail, /280 weighted/);
+    assert.strictEqual(attempts, 0);
+  } finally { global.fetch = oldFetch; }
+});

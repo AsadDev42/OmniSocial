@@ -1,3 +1,4 @@
+const { parseTweet } = require('../vendor/x-text.js');
 // Scheduler worker: waqt par ready posts publish queue mein, phir publish hook
 // BULKPUBLISH_API_KEY .env mein ho to BulkPublish MCP/API se publish ki koshish,
 // na ho to post 'copy_paste' state mein chali jati hai (Asad khud copy karke lagaye).
@@ -453,6 +454,9 @@ const normHandle = (v) => String(v || '').trim().normalize('NFC')
 async function publishPost(post, env = process.env, opts = {}) {
   const key = env.BULKPUBLISH_API_KEY;
   if (!key) return { state: 'copy_paste', detail: 'API key nahi hai, copy-paste mode' };
+  if (post.platform === 'X (Twitter)' && parseTweet(String(effectiveText(post) || '')).weightedLength > 280) {
+    return { state: 'failed', detail: 'The X caption exceeds 280 weighted characters. Shorten it before publishing.' };
+  }
   const platform = bulkpublishPlatform(post.platform);
   if (!platform) {
     return { state: 'copy_paste',

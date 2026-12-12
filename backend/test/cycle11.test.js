@@ -193,7 +193,7 @@ test('Cycle11 298/303/304/305/309/310/311/312/319/320/321: tool, website aur SW 
   assert.ok(sw.includes('omnisocial-v41') && sw.includes('"./404.html"'), 'SW anjaan rastay par 404');
   assert.ok(sw.includes('self.registration.scope'), 'SW sirf apnay scope ki file cache karta hai');
   assert.ok(webJs.includes('Intl.Segmenter'), 'website emoji aik character ginti hai');
-  assert.ok(appJs.includes('charCount(text)>LIMITS[plat]'), 'bulk emoji ginati sahi hai');
+  assert.ok(appJs.includes('captionLength(plat,text)>LIMITS[plat]'), 'bulk emoji ginati sahi hai');
   assert.ok(appJs.includes('window.open("about:blank"'), 'connect screen click ke saath khulti hai');
   assert.ok(appJs.includes('completeList'), 'adhoori team list local post nahi urati');
   assert.ok(appJs.includes('dialog[open]'), 'modal khula ho to shortcut peeche nahi chalta');

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+const { parseTweet } = require('./vendor/x-text.js');
 // OmniSocial MCP server (stdio, JSON-RPC 2.0)
 // AI tools ko posts/accounts/outreach ka access deta hai, seedha SQLite se.
 // Chalao: node mcp-server.js   (OMNI_USER_ID env se user select hota hai, default 1)
@@ -208,7 +209,7 @@ function checkPlatformLimit(platform, text, status) {
   if (!['ready', 'posted'].includes(status)) return;
   const seg = typeof Intl !== 'undefined' && Intl.Segmenter
     ? new Intl.Segmenter('ur', { granularity: 'grapheme' }) : null;
-  const n = seg ? [...seg.segment(String(text || ''))].length : [...String(text || '')].length;
+  const n = platform === 'X (Twitter)' ? parseTweet(String(text || '')).weightedLength : (seg ? [...seg.segment(String(text || ''))].length : [...String(text || '')].length);
   if (PLATFORM_LIMITS[platform] && n > PLATFORM_LIMITS[platform]) {
     throw new Error(`${platform} ki limit ${PLATFORM_LIMITS[platform]} characters hai, caption chhota karo`);
   }
@@ -536,7 +537,7 @@ function callTool(name, args = {}) {
         for (const [rawK, v] of Object.entries(args.variants)) {
           const k = normPlatform(rawK); // Cycle 38 (921)
           if (!k || Object.hasOwn(variants, k) || typeof v !== 'string'
-              || badChars(v) || v.length > PLATFORM_LIMITS[k] * 16 || graphemeCount(v) > PLATFORM_LIMITS[k]
+              || badChars(v) || v.length > PLATFORM_LIMITS[k] * 16 || (k === 'X (Twitter)' ? parseTweet(v).weightedLength : graphemeCount(v)) > PLATFORM_LIMITS[k]
               || (v.trim() !== '' && !hasVisible(v))) { // Cycle 29 (735) + Cycle 30 (753)
             throw new Error('variants sahi nahi hain: har platform aik hi dafa, shakl us ki limit mein ho');
           }

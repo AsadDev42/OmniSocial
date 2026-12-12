@@ -1,3 +1,4 @@
+const { parseTweet } = require('../vendor/x-text.js');
 // OmniSocial REST API (Express)
 // Security: headers, CORS allowlist, rate limit, sakht validation (type coercion nahi),
 // prepared statements har jagah
@@ -645,6 +646,7 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
     const seg = typeof Intl !== 'undefined' && Intl.Segmenter
       ? new Intl.Segmenter('ur', { granularity: 'grapheme' }) : null;
     const count = (t) => seg ? [...seg.segment(String(t || ''))].length : [...String(t || '')].length;
+    const captionCount = (platform, text) => platform === 'X (Twitter)' ? parseTweet(String(text || '')).weightedLength : count(text);
     let variants = {};
     try { variants = JSON.parse(merged.variants || '{}'); } catch { variants = null; }
     // Cycle 38 (921): variant ki key ig, google-business ya
@@ -672,7 +674,7 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
     if (!variants || typeof variants !== 'object' || Array.isArray(variants)
         || Object.keys(variants).length > PLATFORMS.length
         || Object.entries(variants).some(([k, v]) => !Object.hasOwn(LIMITS, k) || typeof v !== 'string'
-          || badChars(v) || v.length > LIMITS[k] * 16 || count(v) > LIMITS[k] // Cycle 33 (821): hazaaron nishan aik grapheme ban kar payload nahi phulata
+          || badChars(v) || v.length > LIMITS[k] * 16 || captionCount(k, v) > LIMITS[k] // Cycle 33 (821): hazaaron nishan aik grapheme ban kar payload nahi phulata
           || (v.trim() !== '' && !hasVisible(v)))) { // Cycle 25 (654/656) + Cycle 30 (753): na-dikhne wali variant limit nahi bachati
       return { error: 'Variants sahi nahi hain: har platform ki shakl text ho aur us platform ki limit mein ho' };
     }
@@ -712,7 +714,7 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
       const variantText = variants[merged.platform]
         || (merged.platform === 'LinkedIn Page' ? variants['LinkedIn Profile'] : '');
       const effective = (typeof variantText === 'string' && variantText.trim()) ? variantText : (merged.text || ''); // Cycle 19 (501): khali variant asal caption ko limit se nahi bachati
-      if (count(effective) > LIMITS[merged.platform]) {
+      if (captionCount(merged.platform, effective) > LIMITS[merged.platform]) {
         return { error: `${merged.platform} ki limit ${LIMITS[merged.platform]} characters hai, caption chhota karo ya variant likho` };
       }
     }
