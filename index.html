@@ -358,14 +358,13 @@
 
   <section id="s-analytics" class="section">
     <h2 class="pagetitle">Analytics</h2>
-    <p class="sub">Review manual metrics and saved provider records.</p>
+    <p class="sub">Review manual and provider records.</p>
     <div class="an-range" role="group" aria-label="Date range">
       <button type="button" class="chipbtn" data-range="7" aria-pressed="false" data-act="setAnalyticsRange" data-ev="click" data-args='[7]'>7 days</button>
       <button type="button" class="chipbtn" data-range="30" aria-pressed="true" data-act="setAnalyticsRange" data-ev="click" data-args='[30]'>30 days</button>
       <button type="button" class="chipbtn" data-range="0" aria-pressed="false" data-act="setAnalyticsRange" data-ev="click" data-args='[0]'>All time</button>
       <span class="spacer"></span>
       <button type="button" class="ghost small" data-act="refreshLiveAnalytics" data-ev="click" data-args='["$this"]'>Refresh live data</button>
-      <button type="button" class="ghost small" data-act="exportAnalyticsCSV" data-ev="click">CSV export</button>
     </div>
     <div class="strip" id="an-totals"></div>
     <div class="an-grid" id="an-cards"></div>
@@ -393,9 +392,10 @@
       <button type="button" class="btn" data-act="addStat" data-ev="click">Save</button><button type="button" class="ghost" id="a-cancel-edit" data-act="cancelStatEdit" data-ev="click" hidden>Cancel edit</button>
     </div>
     <div class="toolbar">
-      <input id="a-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search records" placeholder="Platform, account or date" data-act="debouncedRender" data-ev="input" data-args='["renderStats"]'>
+      <input id="a-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search records" placeholder="Search records" data-act="debouncedRender" data-ev="input" data-args='["renderStats"]'>
       <select id="a-filter" aria-label="Filter by platform" data-act="renderStats" data-ev="change"><option value="">All platforms</option></select>
       <select id="a-sort" aria-label="Sort" data-act="renderStats" data-ev="change"><option value="new">Newest records first</option><option value="followers">Most followers first</option><option value="reach">Highest reach first</option></select>
+      <button type="button" class="ghost small" data-act="exportAnalyticsCSV" data-ev="click" disabled>Export CSV</button>
       <span class="resultcount" id="a-count" role="status"></span>
     </div>
     <div class="list" id="stats"></div>

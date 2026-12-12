@@ -1661,13 +1661,34 @@ function createApp(db, options = {}) {
   });
 
   app.get('/api/analytics/export.csv', requireAuth, (req, res) => {
-    const f = analyticsFilter(req);
+    const f = analyticsFilter(req, ['account', 'q', 'sort']);
     if (f.error) return res.status(400).json({ error: f.error });
+    const {account,q,sort}=req.query;
+    if(account!==undefined){
+      if(typeof account!=='string'||account.length>120)return res.status(400).json({error:'Enter one account of no more than 120 characters.'});
+      f.where.push('omni_norm(account) = omni_norm(?)'); f.params.push(account.trim());
+    }
+    if(q!==undefined){
+      if(typeof q!=='string'||q.length>120)return res.status(400).json({error:'Enter one search term of no more than 120 characters.'});
+      const search=q.trim();
+      if(search&&!search.normalize('NFKD').replace(/[\p{Mn}\p{Me}]/gu,'').trim())f.where.push('1 = 0');
+      else if(search){
+        const fields=['platform',"CASE WHEN account = '' THEN 'Platform total' ELSE account END",'date','source',
+          "CASE source WHEN 'api' THEN 'Provider record' WHEN 'upload-post' THEN 'Upload-Post record' ELSE source || ' record' END"];
+        f.where.push('('+fields.map(field=>'instr(omni_search('+field+'),omni_search(?)) > 0').join(' OR ')+')');
+        f.params.push(...fields.map(()=>search));
+      }
+    }
+    const orders={new:'date DESC, id DESC',followers:'followers DESC, date DESC, id DESC',
+      reach:'reach DESC NULLS LAST, date DESC, id DESC'};
+    if(sort!==undefined&&(typeof sort!=='string'||!Object.hasOwn(orders,sort)))
+      return res.status(400).json({error:'Choose new, followers or reach as the export order.'});
+    const order=sort===undefined?'date, platform, id':orders[sort];
     // Cycle 22 (587): saari rows memory mein nahi atin, aik aik
     // karke CSV banti hai
     const rowIter = db.prepare(
       `SELECT date, platform, account, followers, reach, engagement, posts_count, source
-       FROM stats WHERE ${f.where.join(' AND ')} ORDER BY date, platform, id`
+       FROM stats WHERE ${f.where.join(' AND ')} ORDER BY ${order}`
     ).iterate(...f.params);
     const cell = (v) => {
       let s = String(v ?? '');

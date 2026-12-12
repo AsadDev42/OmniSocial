@@ -3557,7 +3557,7 @@ function renderOutreach(){
   else if(sort==="brand")list.sort((a,b)=>a.brand.localeCompare(b.brand)||a.id-b.id); /* Cycle 18 (491) */
   else list.sort((a,b)=>(outreachDueDate(a)||"9999").localeCompare(outreachDueDate(b)||"9999")||b.id-a.id);
   const shownOut=list.slice(0,200); /* Cycle 34 (853): 5,000 card mobile par nahi bantay */
-  setCount("o-count",shownOut.length+" / "+plural(outreach.length,"brand","brands")+" shown"+(list.length>shownOut.length?", refine the search or filters to see more":""));
+  setCount("o-count",shownOut.length+" / "+plural(outreach.length,"brand","brands")+" shown"+(list.length>shownOut.length?"; CSV includes all matching records":""));
   el.innerHTML=list.length?shownOut.map(outreachHTML).join(""):
     outreach.length?'<div class="empty"><b>No results match these filters.</b> Clear search or select All statuses.</div>':
     '<div class="empty"><b>No brands yet.</b> Add a brand you contacted above.</div>';
@@ -3738,7 +3738,7 @@ function renderInbox(){
   const fresh=inbox.filter(x=>x.status==="new").length;
   const shownIn=list.slice(0,200); /* Cycle 34 (853) */
   setCount("in-count",shownIn.length+" / "+plural(inbox.length,"message","messages")
-    +(fresh?", "+fresh+" new":"")+(list.length>shownIn.length?", refine the search or filters to see more":""));
+    +(fresh?", "+fresh+" new":"")+(list.length>shownIn.length?"; CSV includes all matching records":""));
   el.innerHTML=list.length?shownIn.map(x=>`<div class="item" data-inbox-id="${numId(x.id)}"><div class="main">
     <div class="meta"><span>${esc(x.platform)}${x.account?" — "+esc(x.account):" — account not recorded"}</span>${x.sender?`<span>${esc(x.sender)}</span>`:""}
     <span>${esc(INBOX_TYPES[x.message_type]||"Unspecified")}</span><span>${esc(x.received_at)}</span>
@@ -3981,18 +3981,32 @@ function focusStatForm(platform,account){
   const f=document.getElementById(acc.value?"a-followers":"a-account");
   f?.scrollIntoView({behavior:"smooth",block:"center"});f?.focus({preventScroll:true});
 }
+function matchingAnalyticsRecords(){
+  const q=searchFold((document.getElementById("a-search")?.value||"").trim()); /* Cycle 26 (682) */
+  const platform=document.getElementById("a-filter")?.value||"";
+  const sort=document.getElementById("a-sort")?.value||"new";
+  const inRange=new Set(statsInRange());
+  const rows=stats.map((s,idx)=>({s,idx})).filter(({s})=>inRange.has(s)&&(!platform||s.platform===platform)
+    &&(!q||[s.platform,s.account||"Platform total",s.date,s.source,analyticsSource(s.source)].some(v=>searchFold(v).includes(q))));
+  const newest=(a,b)=>b.s.date.localeCompare(a.s.date)||b.idx-a.idx;
+  if(sort==="followers")rows.sort((a,b)=>b.s.followers-a.s.followers||newest(a,b));
+  else if(sort==="reach")rows.sort((a,b)=>(b.s.reach??-1)-(a.s.reach??-1)||newest(a,b));
+  else rows.sort(newest);
+  return rows;
+}
 function exportAnalyticsCSV(){
-  const rows=statsInRange().slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.platform.localeCompare(b.platform)); /* Cycle 18 (491) */
-  if(!rows.length)return toast("Add a record before exporting.");
+  const rows=matchingAnalyticsRecords().map(({s})=>s); /* Cycle 18 (491) */
+  if(!rows.length)return toast("No records match the current filters.");
   // Cycle 9 (264): account '=...' se shuru ho to spreadsheet formula
   // ban jata tha, csvCell wali rok yahan bhi hai
   const csv=["\uFEFFdate,platform,account,followers,reach,engagement,posts,source", /* Cycle 35 (867): Excel Urdu sahi parhta hai */
     ...rows.map(r=>[r.date,r.platform,r.account||"",r.followers,r.reach,r.engagement,r.posts_count,r.source||"manual"].map(csvCell).join(","))].join("\n")+"\n";
   const a=document.createElement("a");
   a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
-  a.download="omnisocial-analytics.csv";a.click();
+  const platform=(document.getElementById("a-filter")?.value||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/-$/,"");
+  a.download="omnisocial-analytics-"+(analyticsRange?analyticsRange+"-days":"all-time")+(platform?"-"+platform:"")+"-"+karachiDate()+".csv";a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);
-  toast(rows.length+" records exported to CSV.");
+  toast(plural(rows.length,"matching record","matching records")+" downloaded as CSV.");
 }
 async function refreshLiveAnalytics(btn){return withBusy(btn,()=>refreshLiveAnalyticsInner());}
 async function refreshLiveAnalyticsInner(){
@@ -4008,19 +4022,14 @@ async function refreshLiveAnalyticsInner(){
 function renderStats(){
   const el=document.getElementById("stats");
   renderAnalytics();
+  const rows=matchingAnalyticsRecords();
+  const exportButton=document.querySelector('[data-act="exportAnalyticsCSV"]');
+  if(exportButton){exportButton.disabled=!rows.length;exportButton.textContent=rows.length?"Export CSV ("+rows.length+")":"Export CSV";}
   if(!stats.length){el.innerHTML='<div class="empty"><b>No records yet.</b> Choose a platform or add a record to track growth.<div class="emptyact"><button type="button" class="btn" data-act="focusStatForm" data-ev="click" data-args=\'[\"Instagram\"]\'>Add first record</button></div></div>';setCount("a-count","");renderNavCounts();return;}
-  const q=searchFold(((document.getElementById("a-search")||{}).value||"").trim()); /* Cycle 26 (682) */
-  const f=(document.getElementById("a-filter")||{}).value||"";
-  const sort=(document.getElementById("a-sort")||{}).value||"new";
-  const inRange=new Set(statsInRange());
-  const max=Math.max.apply(null,[...inRange].map(x=>+x.followers||0).concat([1]));
-  let rows=stats.map((x,idx)=>({s:x,idx:idx})).filter(({s})=>inRange.has(s)&&(!f||s.platform===f)&&(!q||searchFold(s.platform) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||searchFold(String(s.account||"")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||String(s.date).includes(q)||searchFold(String(s.source||"")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */ /* Cycle 18 (492) */));
-  if(sort==="followers")rows.sort((a,b)=>(+b.s.followers||0)-(+a.s.followers||0));
-  else if(sort==="reach")rows.sort((a,b)=>(b.s.reach??-1)-(a.s.reach??-1));
-  else rows.sort((a,b)=>b.s.date.localeCompare(a.s.date)||b.idx-a.idx);
+  const max=Math.max.apply(null,rows.map(({s})=>s.followers).concat([1]));
   /* Cycle 31 (792): record list pehlay 200, search/filter se baqi */
   const shownRows=rows.slice(0,200);
-  setCount("a-count","Showing "+shownRows.length+" of "+plural(rows.length,"matching record","matching records")+(rows.length>shownRows.length?", refine the search or filters to see more":""));
+  setCount("a-count","Showing "+shownRows.length+" of "+plural(rows.length,"matching record","matching records")+(rows.length>shownRows.length?"; CSV includes all matching records":""));
   // Cycle 11 (320): pichla record har row par poori list se nahi
   // dhunda jata, aik dafa map banta hai
   const prevByIdx=new Map();
