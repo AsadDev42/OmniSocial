@@ -98,3 +98,7 @@ Poora flow aur test commands [MCP-CONNECT.md](MCP-CONNECT.md) mein hain.
 - GitHub Pages on karke website + tool live karna
 - Agent teams ko aik aik karke asal automation mein badalna
   (PRODUCT.md roadmap aur AGENTS.md dekho)
+
+## Design System
+
+UI/UX Pro Max + Unslop par bana proper design system: [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), tokens [design-tokens.css](design-tokens.css). Tool aur website dono yehi tokens use karte hain.

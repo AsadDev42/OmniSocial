@@ -1,0 +1,62 @@
+/* OmniSocial design tokens
+   Three layers (UI/UX Pro Max design-system): primitive -> semantic -> component.
+   Values follow Unslop tokens: graphite neutral ramp, one accent, 4pt spacing.
+   Unslop by Damir Sokolovsky (@heydamir), CC BY 4.0. */
+:root{
+  /* ---- Primitive: graphite ramp (dark) ---- */
+  --graphite-950:#0f0f10; --graphite-900:#141415; --graphite-850:#19191b;
+  --graphite-800:#232325; --graphite-700:#2e2e31;
+  --graphite-100:#ededed; --graphite-300:#a1a1a6; --graphite-400:#8e8e94;
+  /* ---- Primitive: accent + semantic hues ---- */
+  --violet-400:#a78bfa; --violet-500:#8b5cf6; --violet-600:#7c4dff;
+  --green-400:#4cc38a; --amber-400:#e5a13d; --red-400:#e5484d; --blue-300:#93c5fd;
+  /* ---- Primitive: type ---- */
+  --font-sans:"Inter",-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --text-xs:12px; --text-sm:13px; --text-base:14px; --text-md:15px;
+  --text-lg:17px; --text-xl:20px; --text-2xl:28px; --text-3xl:36px;
+  --text-display:56px;
+  --leading-tight:1.15; --leading-body:1.55;
+  --weight-regular:400; --weight-medium:500; --weight-semibold:600;
+  /* ---- Primitive: spacing, 4pt scale ---- */
+  --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px;
+  --space-5:20px; --space-6:24px; --space-8:32px; --space-10:40px;
+  --space-12:48px; --space-16:64px; --space-20:80px; --space-24:96px;
+  /* ---- Primitive: radius, motion ---- */
+  --radius-sm:6px; --radius-md:10px; --radius-lg:14px; --radius-xl:18px;
+  --ease:cubic-bezier(0.22,1,0.36,1);
+  --duration-fast:140ms; --duration-base:200ms; --duration-slow:360ms;
+
+  /* ---- Semantic ---- */
+  --color-bg:var(--graphite-900);
+  --color-surface:var(--graphite-850);
+  --color-surface-raised:var(--graphite-800);
+  --color-surface-deep:var(--graphite-950);
+  --color-border:rgba(237,237,237,.08);
+  --color-border-strong:rgba(237,237,237,.16);
+  --color-text:var(--graphite-100);
+  --color-text-secondary:var(--graphite-300);
+  --color-text-muted:var(--graphite-400);
+  --color-accent:var(--violet-500);
+  --color-accent-hover:var(--violet-400);
+  --color-accent-text:#ffffff;
+  --color-success:var(--green-400);
+  --color-warning:var(--amber-400);
+  --color-danger:var(--red-400);
+  --color-info:var(--blue-300);
+  --focus-ring:0 0 0 2px var(--color-bg),0 0 0 4px var(--color-accent);
+  --shadow-float:0 8px 24px rgba(0,0,0,.35);
+
+  /* ---- Component ---- */
+  --button-height:40px; --button-height-sm:32px; --button-height-lg:48px;
+  --button-radius:var(--radius-md);
+  --button-primary-bg:var(--graphite-100); --button-primary-text:var(--graphite-950);
+  --button-primary-bg-hover:#ffffff;
+  --button-secondary-bg:var(--color-surface-raised);
+  --card-bg:var(--color-surface); --card-radius:var(--radius-lg);
+  --card-padding:var(--space-5);
+  --input-bg:var(--color-surface-raised); --input-radius:var(--radius-md);
+  --input-height:40px;
+  --nav-row-height:36px; --nav-radius:var(--radius-md);
+  --badge-radius:var(--radius-sm);
+}

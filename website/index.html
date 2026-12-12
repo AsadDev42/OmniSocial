@@ -15,64 +15,69 @@
 <meta name="twitter:title" content="OmniSocial — Saaray Social, Aik Jagah">
 <meta name="twitter:description" content="Free social media manager: queue, calendar, outreach, analytics, AI agent teams.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%238b5cf6'/><text x='50' y='68' font-size='54' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'>O</text></svg>">
+<link rel="stylesheet" href="../design-tokens.css">
 <style>
-  :root{--bg:#0b0b10;--panel:#13131b;--panel2:#1a1a26;--border:#262636;--text:#f4f4f8;--muted:#9a9ab0;--accent:#8b5cf6;--accent2:#22c55e;--radius:16px}
-  *{box-sizing:border-box;margin:0;font-family:-apple-system,"Segoe UI",Roboto,Inter,sans-serif}
+  *{box-sizing:border-box;margin:0}
   html{scroll-behavior:smooth}
-  body{background:var(--bg);color:var(--text);line-height:1.6}
-  .wrap{max-width:1120px;margin:auto;padding:0 22px}
-  header{position:sticky;top:0;background:rgba(11,11,16,.88);backdrop-filter:blur(10px);border-bottom:1px solid var(--border);z-index:10}
-  .nav{display:flex;align-items:center;gap:26px;padding:15px 0}
-  .logo{font-size:21px;font-weight:800;letter-spacing:-.5px;color:var(--text);text-decoration:none}
-  .logo span{color:var(--accent)}
-  .nav nav{margin-left:auto;display:flex;gap:22px;align-items:center}
-  .nav nav a{color:var(--muted);text-decoration:none;font-size:14px}
-  .nav nav a:hover{color:var(--text)}
-  .btn{display:inline-block;background:var(--accent);color:#fff;border:0;border-radius:11px;padding:12px 24px;font-size:15px;font-weight:600;text-decoration:none;cursor:pointer}
-  .btn:hover{filter:brightness(1.12)}
-  .btn.ghost{background:var(--panel2);color:var(--text);border:1px solid var(--border)}
-  .btn.small{padding:9px 18px;font-size:14px}
-  .hero{text-align:center;padding:88px 0 70px;background:radial-gradient(720px 340px at 50% -60px,rgba(139,92,246,.28),transparent 70%)}
-  .pill{display:inline-block;background:var(--panel2);border:1px solid var(--border);color:var(--muted);border-radius:99px;padding:5px 15px;font-size:13px;margin-bottom:22px}
-  .pill b{color:var(--accent2)}
-  h1{font-size:clamp(36px,6vw,60px);letter-spacing:-1.5px;line-height:1.08;font-weight:800}
-  h1 .grad{background:linear-gradient(92deg,#a78bfa,#8b5cf6 55%,#22c55e);-webkit-background-clip:text;background-clip:text;color:transparent}
-  .hero p{color:var(--muted);font-size:18px;max-width:680px;margin:22px auto 32px}
-  .hero .row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
-  .stats{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:52px}
-  .stat{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:16px 26px;min-width:150px}
-  .stat b{font-size:26px;display:block}
-  .stat span{color:var(--muted);font-size:13px}
-  section{padding:72px 0}
-  h2{font-size:clamp(26px,4vw,36px);letter-spacing:-.8px;text-align:center}
-  .lead{color:var(--muted);text-align:center;max-width:640px;margin:12px auto 44px;font-size:16px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
-  .card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:24px}
-  .card:hover{border-color:var(--accent)}
-  .icon{font-size:26px;margin-bottom:12px}
-  .card h3{font-size:16px;margin-bottom:7px}
-  .card p{color:var(--muted);font-size:14px}
-  .platforms{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
-  .plat{background:var(--panel);border:1px solid var(--border);border-radius:99px;padding:9px 20px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}
-  .dot{width:9px;height:9px;border-radius:50%}
-  .steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;counter-reset:step}
-  .step{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:24px}
-  .step::before{counter-increment:step;content:counter(step);display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;margin-bottom:14px}
-  .step h3{font-size:16px;margin-bottom:7px}.step p{color:var(--muted);font-size:14px}
-  code{background:var(--panel2);border:1px solid var(--border);border-radius:6px;padding:2px 7px;font-size:13px;color:#c4b5fd}
-  .price{max-width:440px;margin:auto;text-align:center;background:var(--panel);border:1px solid var(--accent);border-radius:20px;padding:38px 30px}
-  .price .amount{font-size:52px;font-weight:800;letter-spacing:-1px}
-  .price ul{list-style:none;text-align:left;margin:24px 0;color:var(--muted);font-size:15px}
-  .price li{padding:6px 0}.price li::before{content:"✓ ";color:var(--accent2);font-weight:700}
-  details{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:18px 22px;margin-bottom:10px}
-  summary{cursor:pointer;font-weight:600;font-size:15px}
-  details p{color:var(--muted);font-size:14px;margin-top:10px}
-  .cta{text-align:center;background:radial-gradient(640px 300px at 50% 120%,rgba(139,92,246,.25),transparent 70%);border-top:1px solid var(--border)}
-  footer{border-top:1px solid var(--border);padding:34px 0;color:var(--muted);font-size:14px}
-  footer .wrap{display:flex;gap:18px;flex-wrap:wrap;align-items:center}
-  footer a{color:var(--muted);text-decoration:none}footer a:hover{color:var(--text)}
+  body{background:var(--color-bg);color:var(--color-text);font-family:var(--font-sans);line-height:var(--leading-body);font-size:var(--text-base)}
+  .wrap{max-width:1120px;margin:auto;padding:0 var(--space-6)}
+  header{position:sticky;top:0;background:rgba(20,20,21,.92);border-bottom:1px solid var(--color-border);z-index:10}
+  .nav{display:flex;align-items:center;gap:var(--space-6);min-height:64px}
+  .logo{font-size:var(--text-lg);font-weight:var(--weight-semibold);letter-spacing:-.01em;color:var(--color-text);text-decoration:none}
+  .logo span{color:var(--color-accent)}
+  .nav nav{margin-left:auto;display:flex;gap:var(--space-6);align-items:center}
+  .nav nav a{color:var(--color-text-secondary);text-decoration:none;font-size:var(--text-base)}
+  .nav nav a:hover{color:var(--color-text)}
+  .btn{display:inline-flex;align-items:center;min-height:var(--button-height-lg);background:var(--button-primary-bg);color:var(--button-primary-text);border:0;border-radius:var(--button-radius);padding:0 var(--space-6);font-size:var(--text-md);font-weight:var(--weight-medium);text-decoration:none;cursor:pointer;transition:background var(--duration-fast) var(--ease),transform var(--duration-fast) var(--ease)}
+  .btn:hover{background:var(--button-primary-bg-hover)}
+  .btn:active{transform:scale(.98)}
+  .btn.ghost{background:var(--button-secondary-bg);color:var(--color-text);border:1px solid var(--color-border)}
+  .btn.ghost:hover{border-color:var(--color-border-strong)}
+  .btn.small{min-height:var(--button-height);padding:0 var(--space-4);font-size:var(--text-base)}
+  :focus-visible{outline:none;box-shadow:var(--focus-ring)}
+  .hero{padding:var(--space-24) 0 var(--space-16)}
+  .eyebrow{display:flex;align-items:center;gap:var(--space-2);color:var(--color-text-muted);font-size:var(--text-sm);font-family:var(--font-mono);margin-bottom:var(--space-6)}
+  .eyebrow .dot{width:8px;height:8px;border-radius:50%;background:var(--color-success)}
+  h1{font-size:clamp(var(--text-3xl),6vw,var(--text-display));letter-spacing:-.03em;line-height:1.05;font-weight:var(--weight-medium)}
+  h1 .accent{color:var(--color-accent)}
+  .hero p{color:var(--color-text-secondary);font-size:var(--text-xl);max-width:36rem;margin:var(--space-6) 0 var(--space-8);line-height:1.5}
+  .hero .row{display:flex;gap:var(--space-3);flex-wrap:wrap}
+  .stats{display:flex;gap:var(--space-12);flex-wrap:wrap;margin-top:var(--space-16);padding-top:var(--space-8);border-top:1px solid var(--color-border)}
+  .stat b{font-size:var(--text-2xl);font-weight:var(--weight-medium);display:block;font-variant-numeric:tabular-nums;line-height:1}
+  .stat span{color:var(--color-text-muted);font-size:var(--text-sm)}
+  section{padding:var(--space-20) 0}
+  h2{font-size:var(--text-3xl);letter-spacing:-.02em;font-weight:var(--weight-medium);line-height:var(--leading-tight)}
+  .lead{color:var(--color-text-secondary);max-width:40rem;margin:var(--space-3) 0 var(--space-12);font-size:var(--text-md)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:var(--space-3)}
+  .card{background:var(--card-bg);border:1px solid var(--color-border);border-radius:var(--card-radius);padding:var(--space-6);transition:border-color var(--duration-fast) var(--ease)}
+  .card:hover{border-color:var(--color-border-strong)}
+  .card h3{font-size:var(--text-md);font-weight:var(--weight-medium);margin-bottom:var(--space-2)}
+  .card p{color:var(--color-text-secondary);font-size:var(--text-base)}
+  .platforms{display:flex;gap:var(--space-2);flex-wrap:wrap}
+  .plat{background:var(--card-bg);border:1px solid var(--color-border);border-radius:var(--radius-md);padding:var(--space-2) var(--space-4);font-size:var(--text-base);font-weight:var(--weight-medium);display:flex;align-items:center;gap:var(--space-2)}
+  .dot{width:8px;height:8px;border-radius:50%}
+  .steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:var(--space-3);counter-reset:step}
+  .step{background:var(--card-bg);border:1px solid var(--color-border);border-radius:var(--card-radius);padding:var(--space-6)}
+  .step::before{counter-increment:step;content:counter(step);display:block;font-family:var(--font-mono);font-size:var(--text-sm);color:var(--color-accent);margin-bottom:var(--space-4)}
+  .step h3{font-size:var(--text-md);font-weight:var(--weight-medium);margin-bottom:var(--space-2)}
+  .step p{color:var(--color-text-secondary);font-size:var(--text-base)}
+  code{background:var(--color-surface-raised);border:1px solid var(--color-border);border-radius:var(--radius-sm);padding:2px var(--space-2);font-size:var(--text-sm);font-family:var(--font-mono);color:var(--color-text)}
+  .price{max-width:440px;background:var(--card-bg);border:1px solid var(--color-border-strong);border-radius:var(--radius-xl);padding:var(--space-10) var(--space-8)}
+  .price .amount{font-size:var(--text-display);font-weight:var(--weight-medium);letter-spacing:-.03em;line-height:1}
+  .price ul{list-style:none;margin:var(--space-6) 0;color:var(--color-text-secondary);font-size:var(--text-md)}
+  .price li{padding:var(--space-2) 0;border-bottom:1px solid var(--color-border)}
+  .price li:last-child{border-bottom:0}
+  details{background:var(--card-bg);border:1px solid var(--color-border);border-radius:var(--card-radius);padding:var(--space-5) var(--space-6);margin-bottom:var(--space-2)}
+  summary{cursor:pointer;font-weight:var(--weight-medium);font-size:var(--text-md)}
+  details p{color:var(--color-text-secondary);font-size:var(--text-base);margin-top:var(--space-3)}
+  .cta{border-top:1px solid var(--color-border)}
+  footer{border-top:1px solid var(--color-border);padding:var(--space-8) 0;color:var(--color-text-muted);font-size:var(--text-base)}
+  footer .wrap{display:flex;gap:var(--space-4);flex-wrap:wrap;align-items:center}
+  footer a{color:var(--color-text-secondary);text-decoration:none}
+  footer a:hover{color:var(--color-text)}
   footer .right{margin-left:auto}
-  @media(max-width:760px){.nav nav a:not(.btn){display:none}.hero{padding:56px 0 48px}section{padding:52px 0}}
+  @media(max-width:760px){.nav nav a:not(.btn){display:none}.hero{padding:var(--space-16) 0 var(--space-12)}section{padding:var(--space-16) 0}}
+  @media(prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
@@ -92,8 +97,8 @@
 
 <div class="hero">
   <div class="wrap">
-    <div class="pill"><b>●</b> Bilkul free · Koi login nahi · Data tumharay browser mein</div>
-    <h1>Saaray social,<br><span class="grad">aik jagah.</span></h1>
+    <div class="eyebrow"><span class="dot"></span>Bilkul free · Koi login nahi · Data tumharay browser mein</div>
+    <h1>Saaray social,<br><span class="accent">aik jagah.</span></h1>
     <p>Instagram, LinkedIn, Facebook, YouTube, TikTok, X aur Threads — post likho, calendar banao, brands ko outreach karo aur growth dekho. Bina har app kholay, bina paisay diye.</p>
     <div class="row">
       <a class="btn" href="../index.html">Abhi Tool Chalao →</a>
@@ -127,29 +132,29 @@
     <h2>Jo chahiye, sab andar hai</h2>
     <p class="lead">Buffer aur Later jaisay baray tools ke best features, aik halki si file mein. Koi server nahi, koi subscription nahi.</p>
     <div class="grid">
-      <div class="card"><div class="icon">🏠</div><h3>Dashboard</h3><p>Kul posts, ready, drafts aur outreach brands — aaj ka haal aik nazar mein, Pakistan ke best post times ke saath.</p></div>
-      <div class="card"><div class="icon">✍️</div><h3>Post Composer</h3><p>Aik dafa likho, har platform ki character limit warning ke saath. Templates click par andar, sab platforms ke liye aik copy.</p></div>
-      <div class="card"><div class="icon">📋</div><h3>Post Queue</h3><p>Draft, ready, posted — search, filter, edit aur duplicate ke saath. Kuch gum nahi hota.</p></div>
-      <div class="card"><div class="icon">📅</div><h3>Visual Calendar</h3><p>Poora mahina aik screen par, aaj ka din highlight, weekly content plan saath.</p></div>
-      <div class="card"><div class="icon">📤</div><h3>Brand Outreach</h3><p>Roz 20 brands wala system: kis account se bheja, status, aur day 3 / day 7 follow-up reminders.</p></div>
-      <div class="card"><div class="icon">📊</div><h3>Analytics</h3><p>Followers aur reach record karo, bar graph mein growth dekho. Andazay nahi, asal number.</p></div>
-      <div class="card"><div class="icon">🧰</div><h3>Library</h3><p>Hashtag bank, AI prompt bank aur data backup export/import — browser badlo, data saath le jao.</p></div>
-      <div class="card"><div class="icon">👤</div><h3>Accounts</h3><p>10 accounts ready: personal, Pixel2Tech, Candy, Iconic aur baqi platforms — aik click mein open.</p></div>
+      <div class="card"><h3>Dashboard</h3><p>Kul posts, ready, drafts aur outreach brands — aaj ka haal aik nazar mein, Pakistan ke best post times ke saath.</p></div>
+      <div class="card"><h3>Post Composer</h3><p>Aik dafa likho, har platform ki character limit warning ke saath. Templates click par andar, sab platforms ke liye aik copy.</p></div>
+      <div class="card"><h3>Post Queue</h3><p>Draft, ready, posted — search, filter, edit aur duplicate ke saath. Kuch gum nahi hota.</p></div>
+      <div class="card"><h3>Visual Calendar</h3><p>Poora mahina aik screen par, aaj ka din highlight, weekly content plan saath.</p></div>
+      <div class="card"><h3>Brand Outreach</h3><p>Roz 20 brands wala system: kis account se bheja, status, aur day 3 / day 7 follow-up reminders.</p></div>
+      <div class="card"><h3>Analytics</h3><p>Followers aur reach record karo, bar graph mein growth dekho. Andazay nahi, asal number.</p></div>
+      <div class="card"><h3>Library</h3><p>Hashtag bank, AI prompt bank aur data backup export/import — browser badlo, data saath le jao.</p></div>
+      <div class="card"><h3>Accounts</h3><p>10 accounts ready: personal, Pixel2Tech, Candy, Iconic aur baqi platforms — aik click mein open.</p></div>
     </div>
   </div>
 </section>
 
-<section id="agents" style="background:var(--panel);border-top:1px solid var(--border);border-bottom:1px solid var(--border)">
+<section id="agents" style="background:var(--color-surface);border-top:1px solid var(--color-border);border-bottom:1px solid var(--color-border)">
   <div class="wrap">
     <h2>5 AI agent teams tumharay saath</h2>
     <p class="lead">24 AI marketing agents walay idea ko OmniSocial ke hisaab se 5 teams mein rakha hai. Har team ka plan tool ke andar bhi hai.</p>
     <div class="grid">
-      <div class="card"><div class="icon">🔍</div><h3>1. Market Research</h3><p>Roz subah 9 baje trend, competitor aur viral content scan. Aaj kya chal raha hai, short report mein.</p></div>
-      <div class="card"><div class="icon">🧭</div><h3>2. Growth Planner</h3><p>Haftay ka content plan, best post times, konsi post kab aur kis platform par jaye.</p></div>
-      <div class="card"><div class="icon">🎨</div><h3>3. Creative Studio</h3><p>Ad designer, reel editor aur copywriter agents — plan se creatives tayyar.</p></div>
-      <div class="card"><div class="icon">📣</div><h3>4. Meta Ads</h3><p>Facebook aur Instagram campaigns, budget optimize, saari leads aik jagah.</p></div>
-      <div class="card"><div class="icon">💬</div><h3>5. Outreach</h3><p>WhatsApp, email aur DM outreach — leads ko follow-up, meeting book, sab track.</p></div>
-      <div class="card"><div class="icon">🤖</div><h3>The Agency — 271 agents</h3><p>Peeche 271 specialist agents ki team hai: design, marketing, engineering, sales aur bohat kuch.</p></div>
+      <div class="card"><h3>1. Market Research</h3><p>Roz subah 9 baje trend, competitor aur viral content scan. Aaj kya chal raha hai, short report mein.</p></div>
+      <div class="card"><h3>2. Growth Planner</h3><p>Haftay ka content plan, best post times, konsi post kab aur kis platform par jaye.</p></div>
+      <div class="card"><h3>3. Creative Studio</h3><p>Ad designer, reel editor aur copywriter agents — plan se creatives tayyar.</p></div>
+      <div class="card"><h3>4. Meta Ads</h3><p>Facebook aur Instagram campaigns, budget optimize, saari leads aik jagah.</p></div>
+      <div class="card"><h3>5. Outreach</h3><p>WhatsApp, email aur DM outreach — leads ko follow-up, meeting book, sab track.</p></div>
+      <div class="card"><h3>The Agency — 271 agents</h3><p>Peeche 271 specialist agents ki team hai: design, marketing, engineering, sales aur bohat kuch.</p></div>
     </div>
   </div>
 </section>
@@ -173,7 +178,7 @@
     <p class="lead">Koi plan nahi, koi trial nahi, koi chhupa charge nahi.</p>
     <div class="price">
       <div class="amount">Rs 0</div>
-      <p style="color:var(--muted)">hamesha ke liye free</p>
+      <p style="color:var(--color-text-muted)">hamesha ke liye free</p>
       <ul>
         <li>Saaray 7 platforms, 10 accounts</li>
         <li>Queue, calendar, outreach, analytics</li>
