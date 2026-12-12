@@ -7,9 +7,9 @@ wo neeche saaf likha hai.
 
 ## Platform mein kya kya hai (kul counts)
 
-- **Tool** (`index.html`, 156 KB, aik file): 11 sections — Dashboard,
+- **Tool** (`index.html`, ~197 KB, aik file): 11 sections — Dashboard,
   Post Likho (composer), Queue, Calendar, Accounts, Connect, Outreach,
-  Agents, Analytics, Team, Library. 90 buttons, 25 inputs, 14 selects,
+  Agents, Analytics, Team, Library. 107 buttons, 28 inputs,
   54 aria-labels. Roman Urdu, dark/light theme, PWA install + offline.
 - **19 platform types**: Instagram, Facebook Page, Facebook Group,
   LinkedIn Profile, LinkedIn Page, YouTube, TikTok, X, Threads,
@@ -35,9 +35,9 @@ wo neeche saaf likha hai.
   pricing muqabla mahina/saal toggle, FAQ accordion. SEO meta, OG/Twitter
   PNG, JSON-LD (WebSite, SoftwareApplication, FAQPage), canonical.
 - **Backend** (`backend/`, optional): Node + Express, SQLite, auth
-  (scrypt + JWT), scheduler publish queue, **45 endpoints** (auth 3,
+  (scrypt + JWT), scheduler publish queue, **48 endpoints** (auth 3,
   6 resources CRUD 24, health/due/queue/sync 5, connections 5,
-  workspaces/team 8), apna **MCP server 9 tools**. Na chalao to tool
+  workspaces/team 8), apna **MCP server 12 tools**. Na chalao to tool
   browser mein localStorage par poora chalta hai.
 - **MCP config** (`mcp.json`): 4 servers — apna OmniSocial MCP,
   BulkPublish, Upload-Post, PostFast. Asli key kabhi Git mein nahi.
@@ -50,7 +50,7 @@ wo neeche saaf likha hai.
 
 ## Recheck mein kya verify hua
 
-- Backend tests: **35/35 pass** (`npm test`, api + connect-team).
+- Backend tests: **53/53 pass** (`npm test`, api + connect-team + analytics + cycle3; 2026-12-12 ALL-CHECKS pass mein dobara verify).
 - JS syntax: tool, website, MCP server, backend saari files pass.
 - Local links: tool + website + privacy + 404, koi toota link nahi.
 - Schema JSON-LD teeno valid aur visible content se match.

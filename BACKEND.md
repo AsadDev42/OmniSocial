@@ -11,7 +11,7 @@ chalta rahega, koi feature band nahi hota. Backend sirf do cheezon ke
 liye hai: data ka sync/backup server par, aur scheduler ki publish queue.
 Publish khud backend bhi nahi karta: BulkPublish key ho to koshish hoti
 hai, na ho to post copy-paste queue mein jati hai (neeche tafseel hai).
-Kul 45 endpoints aur 35 tests hain.
+Kul 48 endpoints aur 53 tests hain.
 
 ## Kya hai andar
 
@@ -20,7 +20,7 @@ Kul 45 endpoints aur 35 tests hain.
   server nahi, aik file hai: `backend/data/omnisocial.db`
 - Auth: register/login, password scrypt hash, JWT token (7 din)
 - Scheduler: har minute ready posts check, waqt aa jaye to publish queue
-- MCP server: `backend/mcp-server.js`, AI tools ke liye 9 tools
+- MCP server: `backend/mcp-server.js`, AI tools ke liye 12 tools
 
 ## Apne computer par chalana
 
@@ -42,14 +42,14 @@ Phir:
 
 ```
 npm start        # http://localhost:3000
-npm test         # 35 tests
+npm test         # 53 tests
 ```
 
 Tool kholo, Library section mein Backend wala hissa hai. Address
 `http://localhost:3000`, email aur password daal kar Account banao, phir
 "Data server par bhejo". Doosray device par login karke "Server se data lao".
 
-## API endpoints (kul 45)
+## API endpoints (kul 48)
 
 Auth (3):
 
@@ -75,11 +75,15 @@ Har resource par 4 (list, create, update, delete), kul 6 resources = 24:
 
 Baqi (5):
 
-- `GET /health`
+- `GET /health` — database check ke saath (`/api/health` puranay tool ke liye alias hai)
 - `GET /api/posts/due` — ready posts jin ka waqt aa gaya
 - `GET /api/queue` — publish queue ka haal
 - `GET /api/sync` aur `POST /api/sync` — poora data aik saath load/save
-  (frontend yehi use karta hai)
+  (frontend yehi use karta hai). Account ka `platform` asal platform naam hai
+  (maslan `Instagram`), pehchan `handle` se alag hoti hai, is liye 4 Instagram
+  accounts alag save hotay hain. Post ka `sort_order`, outreach ke saaray
+  status (`sent/followup/followup2/replied/closed`) + `status_date` +
+  `status_dates` history, aur bio/library ka `sort` bhi sync mein jata hai
 
 Connections (5) — aik baar connect, marzi se disconnect (CONNECT-TEAM.md):
 
@@ -101,6 +105,14 @@ Team / workspaces (8):
 Har API call par `Authorization: Bearer <token>` lazmi hai, health aur
 auth ke ilawa.
 
+Connect confirm (sach wala usool): sirf OK dabane se Connected nahi lagta.
+Ya direct token aye, ya provider ka verify endpoint
+(`BULKPUBLISH_VERIFY_URL` / `UPLOAD_POST_VERIFY_URL`) server se confirm
+kare ke account asal mein connect hai. Dono na hon to connection pending
+rehta hai aur API 409 deta hai. Har account ki alag connection row hai,
+chaaron Instagram accounts bhi. Invite token 7 din mein expire hota hai,
+connect state 30 minute mein.
+
 ## Scheduler aur publish
 
 Har minute scheduler dekhta hai: ready post ka date/time guzar gaya ho to
@@ -108,7 +120,13 @@ publish queue mein daal deta hai.
 
 - `.env` mein `BULKPUBLISH_API_KEY` ho to BulkPublish se publish ki koshish
   hoti hai. Publish ho jaye to post `posted` ho jati hai, recycle wali post
-  ki agli copy draft mein lag jati hai.
+  ki agli copy draft mein lag jati hai (workspace aur author wahi rehta hai).
+  `BULKPUBLISH_OWNER_USER_ID` lazmi set karo: set na ho to scheduler
+  fail-closed hai, koi post key se publish nahi hoti (sab copy-paste).
+  Set ho to sirf us owner ya us ke workspace ki posts publish hongi, aur
+  publish se pehle check hota hai ke post ka chuna hua account asal mein
+  connected hai. Connected na ho to post copy-paste mein rehti hai, wajah
+  queue mein likhi ati hai
 - Key na ho to post `copy_paste` state mein jati hai. Matlab waqt aa gaya
   hai, caption copy karke khud laga do. Queue `GET /api/queue` par dikhti hai.
 
@@ -138,7 +156,13 @@ Muse / Antigravity / Cursor ki MCP config mein:
 
 Tools: `list_posts`, `create_post`, `update_post_status`, `delete_post`,
 `list_accounts`, `list_outreach`, `add_outreach`, `analytics_summary`,
-`publish_queue`.
+`list_workspaces`, `list_connections`, `list_team_members`, `publish_queue`.
+`list_accounts` asal connections se ata hai (har account alag row).
+Workspace post par approval rule MCP par bhi lagta hai: editor sirf
+draft/review, ready admin/owner karega.
+`OMNI_USER_ID` wala user na milay to MCP saaf error de kar band ho jata hai,
+khud owner nahi banata. Pehli setup ke liye jaan boojh kar
+`OMNI_CREATE_USER=1` lagana parta hai.
 
 Phir AI se bolo: "kal 9 baje Instagram ke liye ready post bana do" — post
 seedha database mein jayegi, scheduler waqt par utha lega.
@@ -197,5 +221,5 @@ chaho to karenge. Abhi ke liye SQLite wala backend sab se halka aur free hai.
 - `backend/src/auth.js` — scrypt + JWT
 - `backend/src/scheduler.js` — publish queue worker
 - `backend/mcp-server.js` — MCP tools
-- `backend/test/` — api.test.js + connect-team.test.js, kul 35 tests, `npm test`
+- `backend/test/` — api, connect-team, analytics aur cycle3 tests, kul 53 tests, `npm test`
 - `backend/.env.example` — saaray env vars ki list
