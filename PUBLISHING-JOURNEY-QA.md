@@ -70,3 +70,10 @@ Reproduce with `python scripts/qa_user_journeys.py` and `env -u NODE_USE_ENV_PRO
 - Opening and canceling an edit of an unrelated queued post restores the complete draft, including a local file in the same tab. Local file bytes are not persisted in the browser draft; the composer explains that limitation before and after reload. Media links do persist.
 - Calendar asks before applying a different date to an existing draft. **Discard draft** requires confirmation and does not affect any queued post.
 - Chromium 390/1440 checks cover draft fields, navigation, reload, cancel, a failed write, valid update and tab-only attachment restoration. No hosted persistence or provider actions were tested.
+
+## Sequential audit, Pass 06: keyboard-only Composer
+
+- Expanding the platform list focuses the first newly revealed choice. Selected platform and cross-post chips retain keyboard focus when their buttons are redrawn. Canceling an edit returns focus to the restored caption.
+- Form errors are linked to the actual invalid field, and an earlier error is removed when that field changes or a time suggestion corrects it. Confirming draft discard starts on **Cancel**; Escape preserves the draft.
+- Keyboard-only navigation in Chromium at 390/1440 exercised Tab, Shift+Tab, Space, Escape, and the command palette, saved one Ready post to the expected account, and left existing queue records untouched on cancel. This is not a full screen-reader or browser compatibility certification.
+- Reference: [W3C modal dialog guidance](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/) and [WCAG focus order](https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html).

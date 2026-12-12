@@ -617,10 +617,10 @@ function toast(msg,undoFn){
 /* Cycle 7 (42): browser confirm/prompt ki jagah apna dialog.
    Esc ya bahar click = Cancel. Password wala prompt type=password. */
 let askResolve=null;const askQueue=[];
-function askDialog(msg,withInput,def,type){
+function askDialog(msg,withInput,def,type,safeDefault=false){
   // Cycle 8 (237): do dialog aik saath ayein to doosra line mein lagta
   // hai, pehla promise atka nahi rehta
-  if(askResolve)return new Promise(resolve=>askQueue.push([msg,withInput,def,type,resolve]));
+  if(askResolve)return new Promise(resolve=>askQueue.push([msg,withInput,def,type,safeDefault,resolve]));
   return new Promise(resolve=>{
     const dlg=document.getElementById("ask-dialog");
     const input=document.getElementById("ask-input");
@@ -630,7 +630,7 @@ function askDialog(msg,withInput,def,type){
     input.value=def||"";
     askResolve=resolve;
     if(!dlg.open)dlg.showModal();
-    (withInput?input:document.getElementById("ask-ok")).focus();
+    (withInput?input:document.getElementById(safeDefault?"ask-cancel":"ask-ok")).focus();
     if(withInput)input.select();
   });
 }
@@ -639,7 +639,7 @@ function askDone(val){
   if(dlg.open)dlg.close();
   if(askResolve){const r=askResolve;askResolve=null;r(val);}
   const next=askQueue.shift();
-  if(next)askDialog(next[0],next[1],next[2],next[3]).then(next[4]);
+  if(next)askDialog(...next.slice(0,5)).then(next[5]);
 }
 document.getElementById("ask-ok").addEventListener("click",()=>{
   const input=document.getElementById("ask-input");
@@ -663,7 +663,7 @@ document.getElementById("ask-dialog").addEventListener("click",e=>{
 document.getElementById("ask-input").addEventListener("keydown",e=>{
   if(e.key==="Enter"){e.preventDefault();askDone(e.target.value);}
 });
-const askConfirm=msg=>askDialog(msg,false);
+const askConfirm=(msg,{safeDefault=false}={})=>askDialog(msg,false,"","text",safeDefault);
 const askPrompt=(msg,def,type)=>askDialog(msg,true,def,type);
 function dueCount(){return outreach.filter(isDue).length;}
 function setCount(id,txt){const el=document.getElementById(id);if(el)el.textContent=txt;}
@@ -1012,11 +1012,31 @@ function wireQueueDrag(){
       const id=dragPostId;dragPostId=null;if(id!==null)reorderPost(id,+item.dataset.postId);});
   });
 }
-function fieldError(msg,el){const e=document.getElementById("p-error");e.textContent=msg||"";
-  document.getElementById("p-text").removeAttribute("aria-invalid");
-  document.getElementById("p-media").removeAttribute("aria-invalid");
-  if(el){el.setAttribute("aria-invalid","true");el.focus();}
-  if(msg)toast(msg);}
+let composerErrorField=null;
+function fieldError(msg,el){
+  const error=document.getElementById("p-error");
+  if(composerErrorField){
+    composerErrorField.removeAttribute("aria-invalid");
+    const ids=(composerErrorField.getAttribute("aria-describedby")||"").split(/\s+/).filter(id=>id&&id!==error.id);
+    if(ids.length)composerErrorField.setAttribute("aria-describedby",ids.join(" "));
+    else composerErrorField.removeAttribute("aria-describedby");
+  }
+  composerErrorField=msg&&el?el:null;
+  error.textContent=msg||"";
+  if(composerErrorField){
+    composerErrorField.setAttribute("aria-invalid","true");
+    const ids=(composerErrorField.getAttribute("aria-describedby")||"").split(/\s+/).filter(Boolean);
+    composerErrorField.setAttribute("aria-describedby",[...new Set([...ids,error.id])].join(" "));
+    composerErrorField.focus();
+  }
+  if(msg)toast(msg);
+}
+function clearChangedComposerFieldError(...ids){
+  if(composerErrorField&&ids.includes(composerErrorField.id))fieldError("");
+}
+for(const type of ["input","change"]){
+  document.getElementById("s-composer").addEventListener(type,e=>clearChangedComposerFieldError(e.target.id),true);
+}
 function paintTzHint(){
   const el=document.getElementById("tz-hint");if(!el)return;
   const tz=(document.getElementById("p-tz")||{}).value||"Asia/Karachi";
@@ -1122,11 +1142,12 @@ function cancelEdit(){
   const stash=preEditDraft;resetEditUI();
   const restored=restoreStashOrClear(stash);
   fieldError("");
+  document.getElementById("p-text").focus();
   toast(restored?"Edit canceled. Your previous draft was restored.":"Edit canceled.");
 }
 async function discardComposerDraft(){
   if(editId||!draftHasContent(collectComposerDraft()))return;
-  if(!(await askConfirm("Discard this unsaved post? Posts already in your queue will not change.")))return;
+  if(!(await askConfirm("Discard this unsaved post? Posts already in your queue will not change.",{safeDefault:true})))return;
   if(!clearComposerDraftStorage()){
     paintDraftState();return toast("Could not discard the draft. Its contents are still here.");
   }
@@ -1228,7 +1249,7 @@ async function addPostInner(){
      save nahi hota, warna poora sync server par girta tha */
   if(charCount(preserveText(commentEl.value))>5000)return fieldError("Shorten your first comment to 5,000 characters or fewer.",commentEl);
   const commentLim=Math.min(5000,LIMITS[plat]||5000);
-  if(["ready","posted"].includes(document.getElementById("p-status").value)&&charCount(preserveText(commentEl.value))>commentLim /* Cycle 32 (796) */)return fieldError("Pehla comment "+commentLim.toLocaleString("en")+" characters is too long for "+plat+". Shorten it or save a draft.",commentEl); /* Cycle 29 (738) */
+  if(["ready","posted"].includes(document.getElementById("p-status").value)&&charCount(preserveText(commentEl.value))>commentLim /* Cycle 32 (796) */)return fieldError("The first comment is too long for "+plat+". Use "+commentLim.toLocaleString("en")+" characters or fewer, or save a draft.",commentEl); /* Cycle 29 (738) */
   const statusVal=document.getElementById("p-status").value,dateVal=document.getElementById("p-date").value;
   const timeVal=document.getElementById("p-time").value;
   const accountEl=document.getElementById("p-account");
@@ -1360,6 +1381,7 @@ async function editPost(id){
   const curText=document.getElementById("p-text").value;
   if(editId&&editId!==id&&curText.trim()&&!(await askConfirm("Leave the post you are editing and open this one?")))return;
   if(!editId)preEditDraft=collectComposerDraft();
+  fieldError("");
   editId=id;document.getElementById("cancel-edit").hidden=false;
   document.getElementById("add-post-btn").textContent="Save changes";
   draftMediaNeedsReattach=false;paintDraftState();
@@ -1646,6 +1668,7 @@ function bestTime(){const plat=document.getElementById("p-platform").value;
     const bt=BEST[plat]||"19:00";
     if(bt<=parts.hour+":"+parts.minute)d.setDate(d.getDate()+1);
     document.getElementById("p-date").value=localDate(d);}
+  clearChangedComposerFieldError("p-date","p-time");
   renderPreview();saveComposerDraft();
   toast(plat+" suggested time applied ("+(((document.getElementById("p-tz")||{}).value)||"Asia/Karachi")+")");}
 function updateBulkCount(){
@@ -4580,12 +4603,22 @@ function reopenOnboard(){try{localStorage.removeItem("sm-onboard-done")}catch(e)
 const COMMON_PLATFORMS=["Instagram","LinkedIn Profile","Facebook Page","YouTube","TikTok","X (Twitter)","Threads"];
 function renderPlatformChips(){
   const box=document.getElementById("platform-chips");if(!box)return;
+  const active=box.contains(document.activeElement)?document.activeElement:null;
+  const previousChoices=new Set([...box.querySelectorAll('[data-act="pickPlatform"]')].map(btn=>btn.dataset.args));
   const cur=document.getElementById("p-platform").value;
   let recent=[];try{recent=JSON.parse(localStorage.getItem("sm-recent-platforms")||"[]")}catch(e){}
   const names=showAllPlatforms?PLATFORM_DEFS.map(p=>p.name)
     :[...new Set([...recent.filter(n=>PLATFORM_DEFS.some(p=>p.name===n)),...COMMON_PLATFORMS,cur])].slice(0,9);
   box.innerHTML=names.map(n=>`<button type="button" class="chipbtn" aria-pressed="${n===cur}" data-act="pickPlatform" data-ev="click" data-args='["${escArg(n)}"]'>${esc(n)}</button>`).join("")+
     `<button type="button" class="chipbtn" aria-expanded="${showAllPlatforms}" data-act="toggleAllPlatforms" data-ev="click">${showAllPlatforms?"Show fewer":"All "+PLATFORM_DEFS.length}</button>`;
+  if(active){
+    const choices=[...box.querySelectorAll('[data-act="pickPlatform"]')];
+    const toggle=box.querySelector('[data-act="toggleAllPlatforms"]');
+    const next=active.dataset.act==="toggleAllPlatforms"
+      ? (showAllPlatforms?choices.find(btn=>!previousChoices.has(btn.dataset.args)):null)||toggle
+      : choices.find(btn=>btn.dataset.args===active.dataset.args)||toggle;
+    next?.focus({preventScroll:next===toggle||active.dataset.act==="pickPlatform"});
+  }
 }
 function pickPlatform(name){
   const sel=document.getElementById("p-platform");sel.value=name;
@@ -4868,15 +4901,17 @@ async function applyTryIt(){
   function renderCross(){
     const box=document.getElementById("cross-chips");if(!box)return;
     const cur=document.getElementById("p-platform").value;
+    const focused=box.contains(document.activeElement)?document.activeElement.dataset.cross:null;
     crossSel.delete(cur);
     box.innerHTML=PLATFORM_DEFS.map(p=>{
       const on=crossSel.has(p.name),same=p.name===cur;
-      return `<button type="button" class="chipbtn" aria-pressed="${on}" ${same?"disabled":""} data-cross="${esc(p.name)}">${esc(p.name)}${same?" (yehi hai)":""}</button>`;
+      return `<button type="button" class="chipbtn" aria-pressed="${on}" ${same?"disabled":""} data-cross="${esc(p.name)}">${esc(p.name)}${same?" (selected above)":""}</button>`;
     }).join("");
     box.querySelectorAll("[data-cross]").forEach(b=>b.addEventListener("click",()=>{
       const n=b.dataset.cross;crossSel.has(n)?crossSel.delete(n):crossSel.add(n);renderCross();
       if(window.__saveComposerDraft)window.__saveComposerDraft();
     }));
+    if(focused)[...box.querySelectorAll("[data-cross]")].find(b=>b.dataset.cross===focused&&!b.disabled)?.focus({preventScroll:true});
   }
   window.__renderCross=renderCross;
   window.__crossSelection=()=>[...crossSel];
@@ -5128,7 +5163,7 @@ async function applyTryIt(){
       if(!time)return toast("No open slot was found. Add time slots in Library or choose a date manually.");
       document.getElementById("p-date").value=date;document.getElementById("p-time").value=time;
       if(document.getElementById("p-status").value==="draft")document.getElementById("p-status").value="ready";
-      renderPreview();saveComposerDraft();toast("Queue time selected: "+date+" "+time);return;}
+      clearChangedComposerFieldError("p-date","p-time");renderPreview();saveComposerDraft();toast("Queue time selected: "+date+" "+time);return;}
   });
   function renderSlotHint(){
     const slots=cleanSlots29(store.get("sm-queue-slots",null)); /* Cycle 29 (743) */
