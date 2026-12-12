@@ -101,6 +101,10 @@ function postDueKarachi(post) {
   return karachiNowString(guess);
 }
 
+// A provider call may succeed even if its response never reaches us.
+const VERIFY_DELIVERY_PREFIX = 'delivery-verification-required:';
+const needsDeliveryVerification = (detail) => String(detail || '').startsWith(VERIFY_DELIVERY_PREFIX);
+
 function duePosts(db, env = process.env, now = new Date()) {
   // Cycle 15 (398): published wali row hamesha ke liye nahi rokti.
   // Publish ke baad post edit/reschedule ho (updated_at aagay) to
@@ -118,6 +122,7 @@ function duePosts(db, env = process.env, now = new Date()) {
        WHERE (state = 'queued'
               AND NOT (created_at <= datetime('now', '-${STUCK_QUEUED_MINUTES} minutes')))
           OR (state = 'published' AND COALESCE(processed_at, created_at) >= posts.updated_at)
+          OR (state = 'failed' AND detail LIKE '${VERIFY_DELIVERY_PREFIX}%')
      )
      AND id NOT IN (
        SELECT q.post_id FROM publish_queue q JOIN posts p ON p.id = q.post_id
@@ -171,7 +176,8 @@ function recoverStuckQueued(db) {
   return db.prepare(
     `UPDATE publish_queue
      SET state = 'failed',
-         detail = 'stuck-queued-recovered: ${STUCK_QUEUED_MINUTES} minute se queued atki thi, dobara koshish hogi',
+         detail = CASE WHEN detail LIKE '${VERIFY_DELIVERY_PREFIX}%' THEN detail
+           ELSE 'stuck-queued-recovered: ${STUCK_QUEUED_MINUTES} minute se queued atki thi, dobara koshish hogi' END,
          processed_at = strftime('%Y-%m-%d %H:%M:%f', 'now')
      WHERE state = 'queued' AND created_at <= datetime('now', '-${STUCK_QUEUED_MINUTES} minutes')`
   ).run().changes;
@@ -179,7 +185,7 @@ function recoverStuckQueued(db) {
 
 // BulkPublish jawab ki jaanch: HTTP 200 par bhi JSON-RPC error / isError ho to
 // published NAHI mana jata (false published se bachao). SSE (data: ...) bhi samjhta hai.
-function parsePublishResponse(text) {
+function parsePublishResponse(text, { confirmDelivery = false } = {}) {
   const trimmed = String(text || '').trim();
   if (!trimmed) return { ok: false, detail: 'BulkPublish ka jawab khali aya' };
   let payload = null;
@@ -342,6 +348,11 @@ function parsePublishResponse(text) {
         }
       }
     }
+  }
+  const explicitlyPublished = allStatuses.some(status => ['published', 'posted', 'live'].includes(status))
+    || [payload, result, ...innerObjs].some(value => value && (trueLike(value.published) || trueLike(value.posted)));
+  if (confirmDelivery && !explicitlyPublished) {
+    return { ok: false, detail: 'BulkPublish accepted the request without confirming publication.' };
   }
   const detail = 'BulkPublish se publish ho gayi'
     + (found.provider_post_id ? ` | provider_post_id: ${found.provider_post_id}` : '')
@@ -507,7 +518,9 @@ async function publishPost(post, env = process.env, opts = {}) {
     // kar deti hai; asal bp_ key lambi hoti hai, wahi chhupti hai
     if (key && key.length >= 8) text = text.split(key).join('[key chhupa di]');
     if (!res.ok) {
-      throw new Error(`BulkPublish jawab: ${res.status} ${sliceGraphemes(text, 200)}`.trim());
+      const error = new Error(`BulkPublish response: ${res.status} ${sliceGraphemes(text, 200)}`.trim());
+      error.providerStatus = res.status;
+      throw error;
     }
     return text;
   };
@@ -521,6 +534,7 @@ async function publishPost(post, env = process.env, opts = {}) {
     }
     return null;
   };
+  let deliveryPending = "";
   try {
     // 1) list_channels: asal channelId yahin se, andaza kabhi nahi
     const listText = await callTool('list_channels', {});
@@ -642,11 +656,16 @@ async function publishPost(post, env = process.env, opts = {}) {
 
     // 4) publish_post, phir sakht jaanch: status published jaisi saaf
     // tasdeeq na ho to published nahi (processing/partial bhi nahi)
+    const pending = `${VERIFY_DELIVERY_PREFIX} Check BulkPublish and the social account before submitting this post again. provider_post_id: ${providerPostId}`;
+    // Persist the handoff before sending. A process restart must not retry
+    // a request whose result may already have reached the social platform.
+    if (opts.onDeliveryAttempt) opts.onDeliveryAttempt(pending);
+    deliveryPending = pending;
     const pubText = await callTool('publish_post', { postId: providerPostId });
-    const parsed = parsePublishResponse(pubText);
+    const parsed = parsePublishResponse(pubText, { confirmDelivery: true });
     if (!parsed.ok) {
       return { state: 'failed',
-        detail: `${parsed.detail} | provider_post_id: ${providerPostId}` };
+        detail: `${deliveryPending} | ${parsed.detail}` };
     }
     return { state: 'published',
       detail: parsed.detail.includes('provider_post_id')
@@ -657,8 +676,9 @@ async function publishPost(post, env = process.env, opts = {}) {
     const timedOut = e.name === 'TimeoutError' || e.name === 'AbortError';
     return {
       state: 'failed',
-      detail: timedOut ? `Publish timeout (${timeoutMs}ms) ho gaya`
-        : sliceGraphemes(e.message, 400),
+      detail: deliveryPending
+        ? `${deliveryPending}${timedOut ? " (response timeout)" : Number.isInteger(e.providerStatus) ? ` (HTTP ${e.providerStatus})` : " (no confirmed response)"}`
+        : timedOut ? `Publish timeout (${timeoutMs}ms)` : sliceGraphemes(e.message, 400),
     };
   }
 }
@@ -777,7 +797,11 @@ async function runOnce(db, env = process.env, now = new Date()) {
         ? { ok: false, detail: `Ye post ${staleDays} din purani due hai, khud publish nahi ki. Pehle dekh lo, date aagay karke dobara ready karo to jayegi. Copy-paste mode` }
         : publishGuard(db, post, env);
       const outcome = guard.ok
-        ? await publishPost(post, env, { connection: guard.connection, now })
+        ? await publishPost(post, env, { connection: guard.connection, now,
+            onDeliveryAttempt: (detail) => {
+              const marked = db.prepare("UPDATE publish_queue SET detail = ? WHERE id = ? AND state = 'queued'").run(detail, queueId);
+              if (!marked.changes) throw new Error('Publishing was stopped because the queue entry no longer exists.');
+            } })
         : { state: 'copy_paste', detail: guard.detail };
       db.prepare("UPDATE publish_queue SET state = ?, detail = ?, processed_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ?")
         .run(outcome.state, outcome.detail, queueId);
@@ -889,6 +913,6 @@ function startScheduler(db, intervalMs = 60 * 1000, tokenOpts = null) {
 
 module.exports = {
   duePosts, effectiveText, publishPost, runOnce, startScheduler,
-  karachiNowString, karachiToday, recoverStuckQueued, parsePublishResponse, publishGuard, getSchedulerState,
+  karachiNowString, karachiToday, recoverStuckQueued, parsePublishResponse, publishGuard, getSchedulerState, VERIFY_DELIVERY_PREFIX, needsDeliveryVerification,
   POST_TIMEZONES, zonedToday, postDueKarachi, bulkpublishPlatform, BULKPUBLISH_PLATFORMS,
 };

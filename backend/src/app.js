@@ -4,7 +4,7 @@
 const express = require('express');
 const crypto = require('crypto');
 const { hashPasswordAsync, verifyPasswordAsync, signToken, verifyToken, dummyHash } = require('./auth');
-const { karachiNowString, getSchedulerState, POST_TIMEZONES, zonedToday, postDueKarachi, effectiveText } = require('./scheduler'); // Cycle 15 (399/409)
+const { karachiNowString, getSchedulerState, POST_TIMEZONES, zonedToday, postDueKarachi, effectiveText, VERIFY_DELIVERY_PREFIX, needsDeliveryVerification } = require('./scheduler'); // Cycle 15 (399/409)
 const { loadKey } = require('./crypto-box');
 const { registerConnectTeam, ensureWorkspace, memberRole, audit, secretUrlOk } = require('./connect-team');
 
@@ -2286,7 +2286,8 @@ function createApp(db, options = {}) {
        WHERE ${where} ORDER BY q.id DESC LIMIT ? OFFSET ?`
     ).all(req.userId, req.userId, limit, offset)
       .map((r) => { const eff = effectiveText(r); const { variants, ...rest } = r;
-        return { ...rest, text: sliceGraphemes(eff, 280), text_length: graphemeCount(eff) }; }); // Cycle 22 (580) + Cycle 32 (807): queue wahi shakl dikhati hai jo publish hogi
+        const verification_required = r.state === 'failed' && needsDeliveryVerification(r.detail);
+        return { ...rest, verification_required, text: sliceGraphemes(eff, 280), text_length: graphemeCount(eff) }; }); // Cycle 22 (580) + Cycle 32 (807): queue wahi shakl dikhati hai jo publish hogi
     res.json({ queue: rows, total, limit, offset });
   });
 
@@ -2307,6 +2308,9 @@ function createApp(db, options = {}) {
       return res.status(404).json({ error: 'Post nahi mili' });
     }
     if (post.status !== 'ready') return res.status(400).json({ error: 'Sirf ready post dobara publish line mein lagti hai' });
+    const uncertain = db.prepare("SELECT 1 FROM publish_queue WHERE post_id = ? AND state = 'failed' AND detail LIKE ? LIMIT 1")
+      .get(post.id, VERIFY_DELIVERY_PREFIX + '%');
+    if (uncertain) return res.status(409).json({ error: 'Delivery is unconfirmed. Check BulkPublish and the social account before creating a new submission.' });
     const info = db.prepare("DELETE FROM publish_queue WHERE post_id = ? AND state = 'failed'").run(post.id);
     // Cycle 15 (415): kuch clear hi na hua ho to 'lag gayi' kehna
     // jhoot tha. Copy-paste wali post guard theek hotay hi khud due

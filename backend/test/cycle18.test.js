@@ -166,9 +166,10 @@ test('Cycle18 484/485: scheduled published nahi, qism/timezone create_post mein 
     const basePost = { id: 18, platform: 'Instagram', account: '@x', text: 'hi',
       comment: '', media: '', date: karachiToday(), time: '09:00',
       variants: '{}', timezone: 'Asia/Karachi', post_type: 'post' };
-    await publishPost(basePost, process.env);
-    await publishPost({ ...basePost, post_type: 'reel' }, process.env);
-    await publishPost({ ...basePost, timezone: 'Asia/Dubai' }, process.env);
+    const dueOptions = { now: new Date(basePost.date + 'T12:00:00Z') };
+    await publishPost(basePost, process.env, dueOptions);
+    await publishPost({ ...basePost, post_type: 'reel' }, process.env, dueOptions);
+    await publishPost({ ...basePost, timezone: 'Asia/Dubai' }, process.env, dueOptions);
     const creates = bodies.filter((b) => b.params.name === 'create_post')
       .map((b) => b.params.arguments);
     assert.strictEqual(creates.length, 3);

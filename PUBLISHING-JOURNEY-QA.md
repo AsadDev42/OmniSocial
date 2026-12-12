@@ -1,0 +1,44 @@
+# Publishing journey: QA and release gates
+
+**User outcome:** Prepare a post, identify the exact destination, publish through the right path, and see what actually happened. Approving a post does not prove delivery.
+
+| Step | Verdict | Evidence |
+| --- | --- | --- |
+| Write, assign and reload a draft | Done locally | Browser tests create a teammate from the editor and verify the draft and assignment after reload. |
+| Prepare a manual post | Done locally | Ready cards identify manual delivery. Caption and first comment copy separately. Open account appears only with a matching saved account that has a profile link. |
+| Record a manually published post | Done locally | Confirmation distinguishes recording a status from sending a post. A published post entered without an explicit time no longer reverts to Draft on reload before the default posting hour. No real post was sent. |
+| Approve a workspace post | Partial | Local backend tests exercise roles and status transitions. No hosted team or real invitation was verified. |
+| Publish after sending a provider request | Partial | The adapter records the handoff before calling the provider. Timeout, unclear response, or restart after the handoff holds the original post for review instead of resending it. The queue shows **Delivery unconfirmed** and the retry endpoint returns a conflict. Exercised with fixtures, not with a real provider account. |
+| Verify provider status, account identity and actual destination | Missing for release | The real provider and destination must be checked on an authorized test account. For unconfirmed delivery, check BulkPublish and the social account using the provider ID; do not create another submission until delivery is ruled out. Automated reconciliation is not implemented. |
+
+## What competitors make clear
+
+| Source | Pattern worth keeping |
+| --- | --- |
+| [Buffer](https://support.buffer.com/en-us/articles/how-to-use-the-all-channels-view-in-buffer-oqqE4Sdf3T) | Separate Draft, Approval, Scheduled and Sent views. |
+| [Hootsuite](https://help.hootsuite.com/s/article/troubleshoot-failure) | Give the reason for failure and a step the operator can take. |
+| [Sprout Social](https://support.sproutsocial.com/hc/en-us/articles/205974715-Message-Approval-Workflows) | Assign approval to the relevant groups and profiles. |
+| [Later](https://help.later.com/en/articles/14682177) | Distinguish automatic publishing from a manual notification handoff. |
+| [Planable](https://help.planable.io/hc/en-us/articles/21715307378204-Schedule-posts-automatically-on-Approval) | Approval produces a scheduled post only when the scheduling behavior is enabled and the post qualifies. |
+| [SocialBee](https://help.socialbee.com/hc/en-us/articles/29979231388823-Posting-Errors-Explained) | Explain failure before offering retry. |
+| [Metricool](https://help.metricool.com/post-stays-pending-or-publishes-late-what-to-check-r58fq) | Separate pending, publishing and published. |
+| [Agorapulse](https://support.agorapulse.com/en/articles/10184307-how-to-view-a-published-or-failed-post) | Link to actual publication when available; distinguish it from a failed attempt. |
+| [Sendible](https://support.sendible.com/hc/en-us/articles/208052606-Overview-of-the-calendar) | Make schedule and delivery states filterable in the calendar. |
+| [Loomly](https://loomly.zendesk.com/hc/en-us/articles/39081998474267-Why-is-my-post-in-the-Passed-status) | Approved does not imply scheduled; show a missed action instead of claiming delivery. |
+
+Reproduce with `python scripts/qa_user_journeys.py` and `env -u NODE_USE_ENV_PROXY npm test --prefix backend` in environments that route IPv6 loopback through a proxy. The latter verifies local API behavior and provider fixtures only.
+
+## Workspace navigation
+
+- **Publish:** Overview, Create post, Queue and Calendar. The search opens the actual post editor, not a result placeholder.
+- **Audience:** Outreach and WhatsApp. WhatsApp is also a first-level mobile shortcut. It opens the real OmniSocial setup/status section, without implying that a WhatsApp provider is connected.
+- **Channels:** Accounts and Analytics. Connection management lives inside Accounts rather than occupying another sidebar slot; the old deep link still works.
+- **Workspace:** Team, Library and Settings. Secondary destinations and Calendar remain reachable on mobile via More.
+- The header uses the shared graphite surfaces and a violet selection/focus accent. Keyboard search, active navigation and screen-reader labels are part of the acceptance check.
+
+## Sequential audit, Pass 01: first use
+
+- Added account setup directly beside the Composer account picker. The saved account is selected without leaving the draft. Built-in examples are labeled as starter accounts, not provider connections.
+- For destinations that cannot be derived from a handle, such as some Facebook Pages, account creation accepts an optional exact HTTPS profile link. The manual queue does not guess a destination when one is missing.
+- The first-run checklist says **Plan a post** and distinguishes a ready draft from automatic delivery.
+- The WhatsApp status check reports an unavailable service before looking at its live/test mode. A loopback address is labeled **Open local dashboard**. This checks the treatment of a readiness response, not operation of a live service.

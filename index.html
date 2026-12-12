@@ -38,35 +38,48 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<aside>
-  <div class="logo">OmniSocial</div>
-  <div class="tagline">All your social accounts</div>
-  <button type="button" id="cmd-open" aria-haspopup="dialog">Search or run an action<span>Ctrl K</span></button>
-  <nav id="nav" aria-label="Tool sections">
-    <div class="navgroup">Daily work</div>
-    <button type="button" data-s="dashboard" class="active" aria-current="page">Overview</button>
-    <button type="button" data-s="composer">Compose<span class="count" id="nav-composer"></span></button>
-    <button type="button" data-s="queue">Post queue<span class="count" id="nav-queue"></span></button>
-    <button type="button" data-s="calendar">Calendar<span class="count" id="nav-calendar"></span></button>
-    <button type="button" data-s="outreach">Outreach<span class="count" id="nav-outreach"></span></button>
-    <button type="button" data-s="whatsapp">WhatsApp<span class="count" id="nav-whatsapp"></span></button>
-    <div class="navgroup">Accounts</div>
-    <button type="button" data-s="accounts">Social accounts<span class="count" id="nav-accounts"></span></button>
-    <button type="button" data-s="connect">Connections<span class="count" id="nav-connect"></span></button>
-    <button type="button" data-s="analytics">Analytics<span class="count" id="nav-analytics"></span></button>
-    <div class="navgroup">System</div>
-    <button type="button" data-s="team">Team<span class="count" id="nav-team"></span></button>
-    <button type="button" data-s="library">Library<span class="count" id="nav-library"></span></button>
-    <button type="button" id="nav-settings">Settings and sign-in</button>
+<aside class="app-sidebar" aria-label="Workspace sidebar">
+  <div class="shell-brand"><img class="shell-brand-mark" src="icon-192.png" width="26" height="26" alt=""><span>OmniSocial</span></div>
+  <nav id="nav" aria-label="Workspace sections">
+    <div class="shell-nav-group" role="group" aria-labelledby="nav-group-work">
+      <div class="navgroup" id="nav-group-work">Publish</div>
+      <button type="button" data-s="dashboard" class="active" aria-current="page"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/></svg><span class="shell-nav-label">Overview</span></button>
+      <button type="button" data-s="composer"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6M16 4l4 4M9 15l1-4 8-8a2 2 0 0 1 3 3l-8 8-4 1z"/></svg><span class="shell-nav-label">Compose</span><span class="count" id="nav-composer"></span></button>
+      <button type="button" data-s="queue"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg><span class="shell-nav-label">Post queue</span><span class="count" id="nav-queue"></span></button>
+      <button type="button" data-s="calendar"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 15h2m4 0h2"/></svg><span class="shell-nav-label">Calendar</span><span class="count" id="nav-calendar"></span></button>
+    </div>
+    <div class="shell-nav-group" role="group" aria-labelledby="nav-group-audience">
+      <div class="navgroup" id="nav-group-audience">Audience</div>
+      <button type="button" data-s="outreach"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m22 3-7 18-4-8-8-4 19-6ZM11 13 22 3"/></svg><span class="shell-nav-label">Outreach</span><span class="count" id="nav-outreach"></span></button>
+      <button type="button" data-s="whatsapp"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 11.5a9 9 0 0 1-9 9c-1.5 0-2.9-.35-4.15-1L3 21l1.5-4.8A9 9 0 1 1 21 11.5Z"/><path d="m9 8-1 1c-.4 2.5 3.4 6.3 6 6l1-1-2-2-1 1-2-2 1-1-2-2Z"/></svg><span class="shell-nav-label">WhatsApp</span><span class="count" id="nav-whatsapp"></span></button>
+    </div>
+    <div class="shell-nav-group" role="group" aria-labelledby="nav-group-channels">
+      <div class="navgroup" id="nav-group-channels">Channels</div>
+      <button type="button" data-s="accounts"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M5.5 16a3.5 3.5 0 0 1 7 0m3-6h3m-3 4h3"/></svg><span class="shell-nav-label">Accounts</span><span class="count" id="nav-accounts"></span></button>
+      <button type="button" data-s="connect" hidden>Connections<span class="count" id="nav-connect"></span></button>
+      <button type="button" data-s="analytics"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 4v16h16M9 16v-4m5 4V8m5 8v-6"/></svg><span class="shell-nav-label">Analytics</span><span class="count" id="nav-analytics"></span></button>
+    </div>
+    <div class="shell-nav-group" role="group" aria-labelledby="nav-group-workspace">
+      <div class="navgroup" id="nav-group-workspace">Workspace</div>
+      <button type="button" data-s="team"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3"/><path d="M2.5 20v-2a4 4 0 0 1 4-4h5a4 4 0 0 1 4 4v2M16 5a3 3 0 0 1 0 6m6 9v-2a4 4 0 0 0-4-4"/></svg><span class="shell-nav-label">Team</span><span class="count" id="nav-team"></span></button>
+      <button type="button" data-s="library"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h3v15H4zM9 5h3v15H9zM14 6l3-1 4 14-3 1z"/></svg><span class="shell-nav-label">Library</span><span class="count" id="nav-library"></span></button>
+      <button type="button" id="nav-settings"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="m9.5 3-.7 2.1-2 .9-2-.8L3 8l1.7 1.5L4.5 12 3 13.5l1.8 3 2.1-.5 1.9 1.1.7 2.4h4l.7-2.4 1.9-1.1 2.1.5 1.8-3-1.5-1.5-.2-2.5L20 8l-1.8-2.8-2 .8-2-.9-.7-2.1z"/></svg><span class="shell-nav-label">Settings</span></button>
+    </div>
   </nav>
   <div class="sidefoot">
-    <span id="sync-line" role="status"><span class="syncdot" id="sync-dot"></span><span id="sync-text">Local mode. Data stays in this browser.</span></span><br>
-    <button type="button" class="ghost small themebtn" id="shortcuts-btn" aria-haspopup="dialog">Keyboard shortcuts (?)</button><br>
-    <button type="button" class="ghost small themebtn" id="theme-toggle" aria-pressed="false">Light theme</button><br>
-    <a href="website/index.html">Website</a><br><a href="help.html">Help</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a><br><a href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener">GitHub</a>
+    <span id="sync-line" role="status"><span class="syncdot" id="sync-dot"></span><span id="sync-text">Local mode. Data stays in this browser.</span></span>
+    <div class="shell-utilities">
+      <button type="button" class="ghost small themebtn" id="shortcuts-btn" aria-haspopup="dialog">Keyboard shortcuts (?)</button>
+      <button type="button" class="ghost small themebtn" id="theme-toggle" aria-pressed="false">Light theme</button>
+    </div>
+    <div class="shell-links"><a href="website/index.html">Website</a><a href="help.html">Help</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener">GitHub</a></div>
   </div>
 </aside>
-<main id="main">
+<header class="app-header" aria-label="Workspace header">
+  <div class="shell-brand shell-brand-mobile"><img class="shell-brand-mark" src="icon-192.png" width="26" height="26" alt=""><span>OmniSocial</span></div>
+  <button type="button" id="cmd-open" aria-haspopup="dialog" aria-controls="cmd" aria-keyshortcuts="Control+K Meta+K"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4.5 4.5"/></svg><span class="shell-search-label">Search workspace</span><kbd>Ctrl K</kbd></button>
+</header>
+<main id="main" tabindex="-1">
   <section id="s-dashboard" class="section active">
     <h1 id="dash-title">Overview</h1>
     <p class="sub" id="dash-sub"></p>
@@ -105,7 +118,7 @@
         <div class="chips" id="platform-chips" role="group" aria-labelledby="platform-label"></div>
         <div class="field mw420"><label class="flabel" for="p-account">Account</label>
           <select id="p-account" aria-label="Account for this post"></select>
-          <p class="hintline" id="account-hint"></p></div>
+          <p class="hintline" id="account-hint"></p><button type="button" class="ghost small" id="composer-add-account">Add account</button></div>
         <div class="field"><span class="flabel">Also queue for</span>
           <div class="chips" id="cross-chips" role="group" aria-label="Cross-post platforms"></div>
           <p class="hintline">Selected platforms get their own queue entries. OmniSocial tells you if a caption is too long for a platform.</p></div>
@@ -193,7 +206,7 @@
   </section>
 
   <section id="s-queue" class="section">
-    <h2 class="pagetitle">Post queue</h2><p class="sub">Manage drafts, scheduled posts and posting history. Drag posts to reorder them, or use their Move up and Move down buttons.</p>
+    <h2 class="pagetitle">Post queue</h2><p class="sub">Manage drafts, ready posts and posting history. Ready means planned, not published. Use the Move up and Move down buttons, or drag a post to reorder it.</p>
     <button type="button" class="ghost small qfilter-btn" aria-expanded="false" data-act="toggleQueueFilter" data-ev="click" data-args='["$this"]'>Filter</button>
     <div class="toolbar" id="q-toolbar">
       <input id="q-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search posts" placeholder="Post dhundo ( / )" data-act="debouncedRender" data-ev="input" data-args='["renderPosts"]'>
@@ -241,18 +254,32 @@
   </section>
 
   <section id="s-accounts" class="section">
-    <h2 class="pagetitle">Social accounts</h2>
-    <p class="sub">Add a note below an account. It saves when you leave the field. Use Edit to change a handle or Add account to add another.</p>
+    <div class="pagehead">
+      <div>
+        <h2 class="pagetitle">Social accounts</h2>
+        <p class="sub">Add and organize the accounts you use in posts. Manage provider access and reconnect accounts under Connections.</p>
+      </div>
+      <div class="row shell-page-actions">
+        <button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["connect"]'>Manage connections</button>
+        <button type="button" class="btn" id="add-account-btn">Add account</button>
+      </div>
+    </div>
     <div class="toolbar"><input id="acc-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search accounts" placeholder="Search accounts" data-act="debouncedRender" data-ev="input" data-args='["renderAccounts"]'><select id="acc-group" aria-label="Filter by category" data-act="renderAccounts" data-ev="change"><option value="">All categories</option><option value="video">Video</option><option value="text">Text</option><option value="chat">Messaging</option></select>
       <select id="acc-conn" aria-label="Filter by connection status" data-act="renderAccounts" data-ev="change"><option value="">All statuses</option><option value="connected">Connected or marked</option><option value="disconnected">Not connected</option></select>
       <span class="resultcount" id="acc-count" role="status"></span></div>
-    <div class="row mb4"><button type="button" class="btn" id="add-account-btn">Add account</button></div>
     <div class="list" id="accounts"></div>
   </section>
 
   <section id="s-connect" class="section">
-    <h2 class="pagetitle">Connect accounts</h2>
-    <p class="sub">Connect each account through the provider. Do not enter your social account password here. See the <a href="CONNECT-TEAM.md" target="_blank" rel="noopener noreferrer">connect guide</a> for details.</p>
+    <div class="pagehead">
+      <div>
+        <h2 class="pagetitle">Connections</h2>
+        <p class="sub">Sign in through each account’s provider. Do not enter your social account password here.</p>
+      </div>
+      <div class="row shell-page-actions">
+        <button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["accounts"]'>Back to accounts</button>
+      </div>
+    </div>
     <div class="panel mb6">
       <div class="fwmed">BulkPublish</div>
       <div class="desc statusline" id="connect-summary"></div>
@@ -557,12 +584,12 @@
 
   </section>
 </main>
-<nav id="bottomnav" aria-label="Daily work">
-  <button type="button" data-s="dashboard" class="active">Overview<span class="bn"></span></button>
-  <button type="button" data-s="composer">Compose<span class="bn"></span></button>
-  <button type="button" data-s="queue">Post queue<span class="bn" id="bn-queue"></span></button>
-  <button type="button" data-s="calendar">Calendar<span class="bn"></span></button>
-  <button type="button" id="more-open" aria-haspopup="dialog">More<span class="bn" id="bn-due"></span></button>
+<nav id="bottomnav" aria-label="Primary navigation">
+  <button type="button" data-s="dashboard" class="active" aria-current="page"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/></svg><span class="shell-bottom-label">Overview</span></button>
+  <button type="button" data-s="composer"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6M16 4l4 4M9 15l1-4 8-8a2 2 0 0 1 3 3l-8 8-4 1z"/></svg><span class="shell-bottom-label">Compose</span></button>
+  <button type="button" data-s="queue"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg><span class="shell-bottom-label">Queue</span><span class="bn" id="bn-queue"></span></button>
+  <button type="button" data-s="whatsapp"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 11.5a9 9 0 0 1-9 9c-1.5 0-2.9-.35-4.15-1L3 21l1.5-4.8A9 9 0 1 1 21 11.5Z"/><path d="m9 8-1 1c-.4 2.5 3.4 6.3 6 6l1-1-2-2-1 1-2-2 1-1-2-2Z"/></svg><span class="shell-bottom-label">WhatsApp</span></button>
+  <button type="button" id="more-open" aria-haspopup="dialog" aria-controls="more-sheet"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg><span class="shell-bottom-label">More</span><span class="bn" id="bn-due"></span></button>
 </nav>
 <dialog class="cmd" id="more-sheet" aria-labelledby="more-title">
   <div class="row sheet-head"><h2 id="more-title" class="sheet-title">More sections</h2><button type="button" class="ghost small" data-act="closeDialog" data-ev="click" data-args='["more-sheet"]' >Close</button></div>
@@ -621,7 +648,7 @@
     <p class="sub mb3" id="share-sub">Leave feedback, request changes or approve this post.</p>
     <div id="share-body"></div>
     <div id="share-comments" class="list"></div>
-    <input id="share-name" autocomplete="name" aria-label="Your name" placeholder="Tumhara naam (optional)">
+    <input id="share-name" autocomplete="name" aria-label="Your name" placeholder="Your name (optional)">
     <textarea id="share-comment" aria-label="Comment" placeholder="Describe what should change"></textarea>
     <div class="ask-actions">
       <button type="button" class="ghost" data-act="closeDialog" data-ev="click" data-args='["share-dialog"]' >Close</button>

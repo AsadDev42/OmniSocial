@@ -118,8 +118,9 @@ test('Cycle9 253/254: BulkPublish http par key nahi, result:null published nahi'
   assert.strictEqual(parsePublishResponse('{"ok":false}').ok, false);
   assert.strictEqual(parsePublishResponse('{"jsonrpc":"2.0","id":1,"result":{"ok":true}}').ok, true);
   const out = await publishPost(
-    { id: 1, platform: 'Instagram', text: 'hi', date: karachiToday(), time: '09:00' },
-    { BULKPUBLISH_API_KEY: 'test-key', BULKPUBLISH_API_URL: 'http://example.test/mcp' });
+    { id: 1, platform: 'Instagram', text: 'hi', date: '2026-01-01', time: '09:00' },
+    { BULKPUBLISH_API_KEY: 'test-key', BULKPUBLISH_API_URL: 'http://example.test/mcp' },
+    { now: new Date('2026-01-01T12:00:00Z') });
   assert.strictEqual(out.state, 'failed');
   assert.ok(out.detail.includes('https'), out.detail);
 });

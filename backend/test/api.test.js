@@ -586,3 +586,69 @@ test('Cycle2: purani database (v3) migration se outreach history walay khaanay m
   db2.close();
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('Unconfirmed provider delivery is not retried automatically or from the API', async () => {
+  const f = await freshApp();
+  const id = seedDuePost(f.db, f.userId);
+  const realFetch = global.fetch;
+  const rpc = bulkpublishFetch();
+  let publishCalls = 0;
+  global.fetch = async (url, opts) => {
+    if (String(url).startsWith(f.base)) return realFetch(url, opts);
+    const payload = JSON.parse(opts.body);
+    if (payload.params.name === 'publish_post') {
+      publishCalls++;
+      const inFlight = f.db.prepare('SELECT detail FROM publish_queue WHERE post_id = ?').get(id);
+      assert.match(inFlight.detail, /^delivery-verification-required:/);
+      throw new DOMException('Fixture response timed out', 'TimeoutError');
+    }
+    return rpc(url, opts);
+  };
+  try {
+    const env = ownerEnv(f);
+    const [attempt] = await runOnce(f.db, env);
+    assert.match(attempt.detail, /^delivery-verification-required:/);
+    assert.strictEqual(publishCalls, 1);
+    assert.strictEqual(f.db.prepare('SELECT status FROM posts WHERE id = ?').get(id).status, 'ready');
+    f.db.prepare("UPDATE posts SET updated_at = datetime('now', '+1 second') WHERE id = ?").run(id);
+    assert.strictEqual((await runOnce(f.db, env)).length, 0, 'editing does not lift the delivery hold');
+    const queue = await f.call('GET', '/api/queue', undefined, f.token);
+    assert.strictEqual(queue.json.queue.find(x => x.post_id === id).verification_required, true);
+    const retry = await f.call('POST', `/api/queue/${id}/retry`, {}, f.token);
+    assert.strictEqual(retry.status, 409);
+    assert.strictEqual(publishCalls, 1);
+  } finally {
+    global.fetch = realFetch;
+    await new Promise(resolve => f.srv.close(resolve));
+    f.db.close();
+  }
+});
+
+test('Restart recovery preserves the hold for a provider handoff', async () => {
+  const { VERIFY_DELIVERY_PREFIX } = require('../src/scheduler');
+  const f = await freshApp();
+  const id = seedDuePost(f.db, f.userId);
+  f.db.prepare(`INSERT INTO publish_queue (user_id, post_id, due_at, state, detail, created_at)
+    VALUES (?, ?, '2026-01-01 09:00', 'queued', ?, datetime('now', '-1 hour'))`)
+    .run(f.userId, id, VERIFY_DELIVERY_PREFIX + ' Provider post ID: 555');
+  try {
+    assert.deepStrictEqual(await runOnce(f.db, ownerEnv(f)), []);
+    assert.deepStrictEqual({ ...f.db.prepare('SELECT state, detail FROM publish_queue WHERE post_id = ?').get(id) },
+      { state: 'failed', detail: VERIFY_DELIVERY_PREFIX + ' Provider post ID: 555' });
+  } finally {
+    await new Promise(resolve => f.srv.close(resolve));
+    f.db.close();
+  }
+});
+
+
+test('A generic provider acknowledgment is not proof of publication', () => {
+  const { parsePublishResponse } = require('../src/scheduler');
+  const strict = { confirmDelivery: true };
+  for (const result of [{ ok: true }, { status: 'success', id: 555 }]) {
+    const response = parsePublishResponse(JSON.stringify({ result }), strict);
+    assert.strictEqual(response.ok, false);
+    assert.match(response.detail, /without confirming publication/);
+  }
+  assert.strictEqual(parsePublishResponse(JSON.stringify({ result: { status: 'published', id: 555 } }), strict).ok, true);
+});
