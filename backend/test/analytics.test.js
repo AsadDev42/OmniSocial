@@ -118,5 +118,7 @@ test('live refresh: source connect ho to record save, ghalat platform skip', asy
   const s = await call('GET', '/api/analytics/summary?platform=Instagram');
   assert.strictEqual(s.json.platforms[0].latest.followers, 6500);
   assert.strictEqual(s.json.platforms[0].latest.source, 'api');
-  assert.strictEqual(s.json.live, true);
+  // Sach fix: summary env honay par live nahi kehti, configured kehti hai
+  assert.strictEqual(s.json.live, false);
+  assert.strictEqual(s.json.configured, true);
 });

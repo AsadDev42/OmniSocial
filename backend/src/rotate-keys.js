@@ -2,6 +2,7 @@
 //   OLD_TOKEN_ENCRYPTION_KEY=... TOKEN_ENCRYPTION_KEY=<nayi> node src/rotate-keys.js
 // Har connection ka access/refresh token purani key se khul kar nayi key se
 // band hota hai. Jo na khulay wo waisa rehta hai aur ginati mein report hota hai.
+require('./load-env').loadEnv(); // Cycle 12 (327)
 const { openDb } = require('./db');
 const { loadKey, rotateToken } = require('./crypto-box');
 
@@ -31,12 +32,19 @@ function rotateAll(db, oldKey, newKey) {
 if (require.main === module) {
   const oldRaw = process.env.OLD_TOKEN_ENCRYPTION_KEY || '';
   const newRaw = process.env.TOKEN_ENCRYPTION_KEY || '';
-  if (!oldRaw || !newRaw || oldRaw === newRaw) {
+  if (!oldRaw || !newRaw) {
+    console.error('OLD_TOKEN_ENCRYPTION_KEY aur TOKEN_ENCRYPTION_KEY (nayi, alag) dono set karo');
+    process.exit(1);
+  }
+  // Cycle 20 (531): wahi key hex aur base64 mein alag likhi ho tab
+  // bhi wahi key hai, rotate ka jhoota kaam nahi hota
+  const oldKey = loadKey(oldRaw), newKey = loadKey(newRaw);
+  if (oldKey.equals(newKey)) {
     console.error('OLD_TOKEN_ENCRYPTION_KEY aur TOKEN_ENCRYPTION_KEY (nayi, alag) dono set karo');
     process.exit(1);
   }
   const db = openDb();
-  const { rotated, failed } = rotateAll(db, loadKey(oldRaw), loadKey(newRaw));
+  const { rotated, failed } = rotateAll(db, oldKey, newKey);
   console.log(`Key badal gayi: ${rotated} connections rotate hue, ${failed} nahi khulay (wo reconnect mangenge)`);
 }
 

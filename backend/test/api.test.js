@@ -16,6 +16,14 @@ before(async () => {
 after(() => server.close());
 
 const call = async (method, path, body, auth = true) => {
+  // Sach fix: sync push ke saath base_version lazmi hai jab server par
+  // data ho; helper pehle pull karke maujooda version bhejta hai.
+  if (method === 'POST' && path === '/api/sync' && auth && token && body
+      && typeof body === 'object' && !Array.isArray(body) && body.base_version === undefined) {
+    const cur = await fetch(base + '/api/sync', { headers: { Authorization: `Bearer ${token}` } })
+      .then((r) => r.json()).catch(() => ({}));
+    if (Number.isInteger(cur.sync_version)) body = { ...body, base_version: cur.sync_version };
+  }
   const res = await fetch(base + path, {
     method,
     headers: {
@@ -255,7 +263,7 @@ test('B: password/email max length + object credentials reject + unknown user lo
 test('B: production mein JWT secret kam az kam 32', () => {
   const freshDb = openDb(':memory:');
   assert.throws(() => createApp(freshDb, { jwtSecret: 'chhota', nodeEnv: 'production' }), /32/);
-  assert.ok(createApp(freshDb, { jwtSecret: 'x'.repeat(32), nodeEnv: 'production' }));
+  assert.ok(createApp(freshDb, { jwtSecret: 'kX9$mQ2!vR7#zL4&pW8@nB5^sD3*fG6hJ1', nodeEnv: 'production' })); // Cycle 26 (679): dohrata secret bhi mana hai
   assert.ok(createApp(freshDb, { jwtSecret: 'chhota', nodeEnv: 'development' }));
 });
 
@@ -556,6 +564,7 @@ test('Cycle2: sync accounts/outreach status/order/bio-library sort round-trip', 
   assert.deepStrictEqual(load.json.library.map((x) => x.name), ['A', 'B']);
   // Ghalat status_dates history reject, purana data mehfooz
   const bad = await f.call('POST', '/api/sync', {
+    base_version: load.json.sync_version,
     outreach: [{ brand: '@x', status: 'sent', status_dates: { hacked: '2026-12-01' } }],
   }, f.token);
   assert.strictEqual(bad.status, 400);

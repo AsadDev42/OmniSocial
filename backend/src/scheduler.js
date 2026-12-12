@@ -4,6 +4,7 @@
 // Baad mein key aa jaye to copy_paste wali posts khud publish ho jati hain.
 // Post ka date/time Asia/Karachi waqt hai, server ka timezone jo bhi ho.
 
+const crypto = require('crypto');
 const TIME_ZONE = 'Asia/Karachi';
 const STUCK_QUEUED_MINUTES = 15;
 const schedulerState = { running: false, started_at: null, last_run_at: null, last_error: null, last_results: null };
@@ -20,33 +21,139 @@ function karachiNowString(now = new Date()) {
   return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
 }
 const karachiToday = (now = new Date()) => karachiNowString(now).slice(0, 10);
+// Cycle 23 (607): provider tafseel grapheme par kat-ti hai
+const sliceGraphemes = (t, n) => {
+  const s = String(t || '');
+  const seg = typeof Intl !== 'undefined' && Intl.Segmenter
+    ? new Intl.Segmenter('ur', { granularity: 'grapheme' }) : null;
+  return seg ? [...seg.segment(s)].slice(0, n).map((x) => x.segment).join('')
+    : [...s].slice(0, n).join('');
+};
+
+// Cycle 15 (399): schedule ka waqt post ke apnay timezone mein hai.
+// Dubai 09:00 wali post Karachi 10:00 par due hai, New York 20:00
+// wali aglay din Karachi subah. Pehle har waqt Karachi samjha jata
+// tha, timezone wala khaana sirf dikhawa tha.
+const POST_TIMEZONES = ['Asia/Karachi', 'Asia/Dubai', 'Europe/London',
+  'America/New_York', 'America/Los_Angeles', 'UTC'];
+const zonedFmtCache = new Map();
+function zonedParts(date, timeZone) {
+  if (!zonedFmtCache.has(timeZone)) {
+    zonedFmtCache.set(timeZone, new Intl.DateTimeFormat('en-CA', {
+      timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }));
+  }
+  return Object.fromEntries(zonedFmtCache.get(timeZone)
+    .formatToParts(date).map((p) => [p.type, p.value]));
+}
+function zonedToday(timeZone, now = new Date()) {
+  const tz = POST_TIMEZONES.includes(timeZone) ? timeZone : TIME_ZONE;
+  const p = zonedParts(now, tz);
+  return `${p.year}-${p.month}-${p.day}`;
+}
+// Post ka date/time (apnay timezone mein) Karachi ke 'YYYY-MM-DD HH:MM'
+// mein badlo, taake due wala compare aik hi ghari par ho.
+function postDueKarachi(post) {
+  if (!post || !post.date) return '';
+  // Cycle 23 (608): purani kharab date/time wali row poora due round
+  // nahi girati. Wo due nahi mani jati, baqi posts chalti rehti hain.
+  const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(post.date));
+  const time = post.time || '09:00';
+  const tm = /^(\d{2}):(\d{2})$/.exec(String(time));
+  if (!dm || !tm || Number(tm[1]) > 23 || Number(tm[2]) > 59) return '9999-12-31 23:59';
+  const check = new Date(Date.UTC(Number(dm[1]), Number(dm[2]) - 1, Number(dm[3])));
+  if (check.getUTCFullYear() !== Number(dm[1]) || check.getUTCMonth() !== Number(dm[2]) - 1
+      || check.getUTCDate() !== Number(dm[3])) return '9999-12-31 23:59';
+  const tz = POST_TIMEZONES.includes(post.timezone) ? post.timezone : TIME_ZONE;
+  if (tz === TIME_ZONE) return `${post.date} ${time}`;
+  // UTC andaza lagao, phir us timezone ka asal offset nikaal kar theek karo
+  let guess = new Date(`${post.date}T${time}:00Z`);
+  for (let i = 0; i < 2; i++) {
+    const p = zonedParts(guess, tz);
+    const asUtc = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute);
+    const want = Date.UTC(+post.date.slice(0, 4), +post.date.slice(5, 7) - 1,
+      +post.date.slice(8, 10), +time.slice(0, 2), +time.slice(3, 5));
+    guess = new Date(guess.getTime() + (want - asUtc));
+  }
+  // Cycle 22 (575): DST gap wala waqt (maslan New York 02:30 jo us
+  // din hai hi nahi) pehle ghanta peeche ya aagay ja girta tha,
+  // shehar ke hisaab se alag. Ab agla asal waqt lagta hai (03:00).
+  // Dohra waqt (fall-back) pehli dafa wala hai, ye tay hai.
+  const wantMs = Date.UTC(+post.date.slice(0, 4), +post.date.slice(5, 7) - 1,
+    +post.date.slice(8, 10), +time.slice(0, 2), +time.slice(3, 5));
+  const gp = zonedParts(guess, tz);
+  const guessWall = Date.UTC(+gp.year, +gp.month - 1, +gp.day, +gp.hour, +gp.minute);
+  for (let i = guessWall === wantMs ? 999 : -180; i <= 180; i++) {
+    const cand = new Date(guess.getTime() + i * 60000);
+    const p = zonedParts(cand, tz);
+    const wall = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute);
+    if (wall >= wantMs) { guess = cand; break; }
+  }
+  return karachiNowString(guess);
+}
 
 function duePosts(db, env = process.env, now = new Date()) {
-  const hasKey = Boolean(env && env.BULKPUBLISH_API_KEY);
-  // Cycle 6 (209): guard/stale wali copy_paste har minute dobara queue
-  // mein nahi ati. Sirf 'key nahi hai' wali copy_paste key anay par
-  // dobara chalti hai, aur post badal jaye (updated_at aagay) to bhi.
-  const blockingStates = "'queued','published'";
-  return db.prepare(
-    `SELECT * FROM posts WHERE status = 'ready' AND date != ''
-     AND (date || ' ' || CASE WHEN time = '' THEN '09:00' ELSE time END) <= ?
+  // Cycle 15 (398): published wali row hamesha ke liye nahi rokti.
+  // Publish ke baad post edit/reschedule ho (updated_at aagay) to
+  // nayi shakl dobara due hai, warna Cycle 10 wala wada jhoota tha.
+  // Cycle 15 (399): date Karachi aaj tak ki rows ati hain, asal due
+  // waqt post ke timezone se badal kar neeche JS mein check hota hai
+  // (chunay hue saaray timezone Karachi se peeche ya barabar hain).
+  // Cycle 16 (427): fail ginati sirf aakhri edit ke baad wali hai
+  // Cycle 19 (522): pehli 500 rows mustaqbil-timezone/copy-paste hon
+  // to peeche wali due post bhool nahi jati, hisso mein aagay parho
+  const dueQuery = (offset) => db.prepare(
+    `SELECT * FROM posts WHERE status = 'ready' AND date != '' AND date <= ?
      AND id NOT IN (
        SELECT post_id FROM publish_queue
-       WHERE state IN (${blockingStates})
-         AND NOT (state = 'queued' AND created_at <= datetime('now', '-${STUCK_QUEUED_MINUTES} minutes'))
-     )
-     AND NOT EXISTS (
-       SELECT 1 FROM publish_queue q WHERE q.post_id = posts.id AND q.state = 'copy_paste'
-         AND q.created_at >= posts.updated_at
-         AND NOT (${hasKey && Number(env.BULKPUBLISH_OWNER_USER_ID) ? "(q.detail LIKE 'API key nahi hai%' OR q.detail LIKE 'BULKPUBLISH_OWNER_USER_ID%')" : '0'})
+       WHERE (state = 'queued'
+              AND NOT (created_at <= datetime('now', '-${STUCK_QUEUED_MINUTES} minutes')))
+          OR (state = 'published' AND COALESCE(processed_at, created_at) >= posts.updated_at)
      )
      AND id NOT IN (
-       SELECT post_id FROM publish_queue
-       WHERE state = 'failed' AND detail NOT LIKE 'stuck-queued-recovered:%'
-       GROUP BY post_id HAVING COUNT(*) >= 3 OR MAX(processed_at) > datetime('now', '-1 hour')
+       SELECT q.post_id FROM publish_queue q JOIN posts p ON p.id = q.post_id
+       WHERE q.state = 'failed' AND q.detail NOT LIKE 'stuck-queued-recovered:%'
+       GROUP BY q.post_id
+       HAVING (SUM(CASE WHEN q.processed_at >= p.updated_at THEN 1 ELSE 0 END) >= 3
+               OR MAX(q.processed_at) > datetime('now', '-1 hour'))
+         AND MAX(q.processed_at) >= p.updated_at
      )
-     ORDER BY date, time, id LIMIT 50`
-  ).all(karachiNowString(now));
+     ORDER BY date, time, id LIMIT 500 OFFSET ?`
+  ).all(karachiToday(now), offset);
+  // Cycle 14 (372/373): copy_paste mein atki post sirf edit par nahi
+  // khulti. Account connect ho jaye, kai account wala masla hal ho
+  // jaye ya key aa jaye to guard dobara check hota hai; guard ab bhi
+  // fail ho to har minute nayi copy_paste row nahi banti. Failed
+  // wali post edit ke baad (updated_at aagay) dobara due hoti hai,
+  // upar wali query mein yehi shart hai.
+  const out = [];
+  for (let offset = 0; ; offset += 500) { // Cycle 27 (701): pehle saari due, phir tartib
+    const rows = dueQuery(offset);
+    if (!rows.length) break;
+    for (const post of rows) {
+    if (postDueKarachi(post) > karachiNowString(now)) continue; // Cycle 15 (399)
+    const cp = db.prepare(
+      `SELECT detail, created_at FROM publish_queue
+       WHERE post_id = ? AND state = 'copy_paste' ORDER BY id DESC LIMIT 1`).get(post.id);
+    if (cp && cp.created_at >= post.updated_at) {
+      const staleDays = Math.floor((new Date(karachiToday(now) + 'T00:00:00Z')
+        - new Date(postDueKarachi(post).slice(0, 10) + 'T00:00:00Z')) / 86400000);
+      if (staleDays > 7) continue;
+      if (!publishGuard(db, post, env).ok) continue;
+    }
+    out.push(post);
+    }
+    if (rows.length < 500) break;
+  }
+  // Cycle 27 (701): scheduler bhi asal due waqt ki tartib mein
+  // publish karta hai, date/time string ki tartib mein nahi.
+  // New York wali kal ki post Karachi subah wali se pehle nahi jati.
+  out.sort((a, b) => {
+    const da = postDueKarachi(a), dbb = postDueKarachi(b);
+    return da < dbb ? -1 : da > dbb ? 1 : a.id - b.id;
+  });
+  return out.slice(0, 50);
 }
 
 // Atki hui queued entries (process beech mein band ho gaya ho) failed mark karo
@@ -57,7 +164,7 @@ function recoverStuckQueued(db) {
     `UPDATE publish_queue
      SET state = 'failed',
          detail = 'stuck-queued-recovered: ${STUCK_QUEUED_MINUTES} minute se queued atki thi, dobara koshish hogi',
-         processed_at = datetime('now')
+         processed_at = strftime('%Y-%m-%d %H:%M:%f', 'now')
      WHERE state = 'queued' AND created_at <= datetime('now', '-${STUCK_QUEUED_MINUTES} minutes')`
   ).run().changes;
 }
@@ -79,66 +186,255 @@ function parsePublishResponse(text) {
   }
   if (payload.error) {
     const msg = payload.error.message || JSON.stringify(payload.error);
-    return { ok: false, detail: `BulkPublish error: ${String(msg).slice(0, 300)}` };
+    return { ok: false, detail: `BulkPublish error: ${sliceGraphemes(msg, 300)}` }; // Cycle 23 (607)
   }
   const result = payload.result;
   if (result && (result.isError || result.error)) {
     const contentText = Array.isArray(result.content)
       ? result.content.map((c) => c && c.text).filter(Boolean).join(' ') : '';
     const msg = (result.error && (result.error.message || result.error)) || contentText || 'tool error';
-    return { ok: false, detail: `BulkPublish error: ${String(msg).slice(0, 300)}` };
+    return { ok: false, detail: `BulkPublish error: ${sliceGraphemes(msg, 300)}` }; // Cycle 23 (607)
   }
   // Cycle 9 (254): result:null ya ok:false wala jawab bhi published
   // mana jata tha. Asal result object ya ok/success true lazmi hai.
   if (payload.ok === false || payload.success === false) {
     return { ok: false, detail: 'BulkPublish ne ok:false bheja, published nahi mana' };
   }
-  if ((!result || typeof result !== 'object') && payload.ok !== true && payload.success !== true) {
+  // Cycle 14 (374): result ke andar ok:false / status:failed bhi
+  // nakami hai, sirf bahar wala ok dekhna kaafi nahi tha
+  if (result && typeof result === 'object' && !Array.isArray(result)
+      && (result.ok === false || result.success === false
+        || ['failed', 'error', 'rejected'].includes(String(result.status || '').toLowerCase()))) {
+    return { ok: false, detail: 'BulkPublish ne nakami bheji, published nahi mana' };
+  }
+  // Cycle 18 (484): scheduled/pending ka matlab publish ho gayi nahi
+  // hai. Posted sirf asal publish par lagta hai.
+  // Cycle 19 (502): cancelled/in-progress/not-published jaisi haalat
+  // bhi publish nahi hai, aur haalat andar wali shakl mein bhi ho sakti hai
+  // Cycle 20 (527): andar wali shakl mein ok:false/error bhi nakami hai
+  const innerObjs = [result && result.structuredContent,
+    ...(result && Array.isArray(result.content) ? result.content.map((c) => {
+      try { return JSON.parse(c && c.text); } catch { return null; } }) : [])]
+    .filter((o) => o && typeof o === 'object' && !Array.isArray(o));
+  if (innerObjs.some((o) => o.ok === false || o.success === false || o.error
+      || o.connected === false)) {
+    return { ok: false, detail: 'BulkPublish ne nakami bheji, published nahi mana' };
+  }
+  // Cycle 24 (634): aik jagah published aur doosri jagah failed/
+  // awaiting_review ho to takrao published nahi mana jata. Saaf
+  // "Error:" wala text bhi kamyabi nahi hai.
+  const allStatuses = [payload.status, result && result.status,
+    ...innerObjs.map((o) => o.status)]
+    .filter((x) => x !== undefined && x !== null && x !== '')
+    .map((x) => String(x).toLowerCase().replace(/[\s-]+/g, '_'));
+  const goodStatuses = ['published', 'posted', 'success', 'succeeded',
+    'complete', 'completed', 'done', 'live'];
+  if (allStatuses.some((x) => !goodStatuses.includes(x))) {
+    return { ok: false, detail: `BulkPublish ne publish confirm nahi ki (haal: ${allStatuses.find((x) => !goodStatuses.includes(x))}), published nahi mana` };
+  }
+  const plainTexts = result && Array.isArray(result.content)
+    ? result.content.map((c) => c && typeof c.text === 'string' ? c.text.trim() : '')
+      .filter((t) => t && !t.startsWith('{') && !t.startsWith('[')) : [];
+  if (plainTexts.some((t) => /^(error|failed|failure)\b/i.test(t))) {
+    return { ok: false, detail: `BulkPublish error: ${sliceGraphemes(plainTexts.find((t) => /^(error|failed|failure)\b/i.test(t)), 300)}` };
+  }
+  const nestedStatus = (result && result.structuredContent && result.structuredContent.status)
+    || (result && Array.isArray(result.content) ? (() => {
+      for (const c of result.content) {
+        try { const inner = JSON.parse(c && c.text); if (inner && inner.status) return inner.status; } catch { /* text hai */ }
+      } return '';
+    })() : '');
+  const statusWord = String((result && result.status) || payload.status || nestedStatus || '')
+    .toLowerCase().replace(/[\s-]+/g, '_');
+  if (['scheduled', 'pending', 'queued', 'processing', 'draft', 'cancelled', 'canceled',
+    'in_progress', 'not_published', 'unpublished', 'partially_failed', 'partial',
+    'failed_to_publish', 'errored', 'rejected', 'failed', 'error'].includes(statusWord)) {
+    return { ok: false, detail: `BulkPublish ne abhi publish nahi ki (haal: ${statusWord}), published nahi mana` };
+  }
+  // Cycle 21 (554): anjaan haalat (awaiting_review, blocked waghera)
+  // published nahi hai. Haalat ayi hai to sirf pehchani hui kamyabi
+  // wali haalat hi published hai; haalat na ho to purani ok/result
+  // wali shakl neeche waisi hi chalti hai.
+  if (statusWord && !['published', 'posted', 'success', 'succeeded', 'complete', 'completed', 'done', 'live'].includes(statusWord)) {
+    return { ok: false, detail: `BulkPublish ne publish confirm nahi ki (haal: ${statusWord}), published nahi mana` };
+  }
+  if (payload.connected === false || (result && result.connected === false)) {
+    return { ok: false, detail: 'BulkPublish ne connected nahi bataya, published nahi mana' };
+  }
+  // Cycle 11 (301): result:[] bhi published mana jata tha, array result nahi hai
+  if ((!result || typeof result !== 'object' || Array.isArray(result))
+      && payload.ok !== true && payload.success !== true) {
     return { ok: false, detail: 'BulkPublish jawab mein result nahi hai, published nahi mana' };
   }
-  return { ok: true, detail: 'BulkPublish se publish ho gayi' };
+  // Provider post ki pehchan de to wo bhi pakro, taake queue detail
+  // mein save ho aur baad mein asal post tak pahuncha ja sakay.
+  // JSON-RPC envelope wala id (hamari request ki pehchan) post id
+  // nahi hai, wo kabhi nahi liya jata.
+  const pick = (obj) => {
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {};
+    const id = obj.post_id ?? obj.postId ?? obj.provider_post_id ?? obj.id;
+    const url = obj.post_url ?? obj.postUrl ?? obj.permalink ?? obj.url;
+    return {
+      // Cycle 27 (702): newline/control wali pehchan detail ki
+      // line tor kar jhooti doosri line nahi banati.
+      provider_post_id: (typeof id === 'string' || typeof id === 'number') && String(id)
+        && !/[\u0000-\u001F\u007F-\u009F\u061C\u200B\u200E\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/.test(String(id))
+        ? sliceGraphemes(id, 200) : undefined,
+      // Cycle 26 (675): newline/backslash wala link parser aik
+      // shakl samajhta tha, detail mein doosri save hoti thi.
+      // Asal href hi jata hai, ajeeb harf wala link nahi jata.
+      provider_post_url: typeof url === 'string' && url.length <= 500
+        && !/[\u0000-\u001F\u007F\\]/.test(url)
+        ? (() => { try { const u = new URL(url);
+            return ['http:', 'https:'].includes(u.protocol) && !u.username && !u.password
+              && u.href.length <= 500 ? u.href : undefined; }
+          catch { return undefined; } })() : undefined, // Cycle 19 (502): password wala link detail mein nahi jata
+    };
+  };
+  let found = pick(result && result.structuredContent);
+  if (!found.provider_post_id && !found.provider_post_url) found = pick(result);
+  if ((!found.provider_post_id || !found.provider_post_url)
+      && result && Array.isArray(result.content)) {
+    for (const c of result.content) {
+      if (!c || typeof c.text !== 'string') continue;
+      try {
+        const inner = pick(JSON.parse(c.text));
+        found = { provider_post_id: found.provider_post_id || inner.provider_post_id,
+          provider_post_url: found.provider_post_url || inner.provider_post_url };
+      } catch {
+        const m = c.text.match(/https?:\/\/[^\s"']+/);
+        // Cycle 20 (527): text wala link bhi jaanch kar, password wala nahi
+        if (m && !found.provider_post_url) {
+          const cleanUrl = m[0].replace(/[).,!?;]+$/, '');
+          try { const u = new URL(cleanUrl);
+            if (['http:', 'https:'].includes(u.protocol) && !u.username && !u.password
+                && cleanUrl.length <= 500 && !cleanUrl.includes('\\')) found.provider_post_url = u.href; // Cycle 26 (675)
+          } catch { /* kharab link detail mein nahi */ }
+        }
+      }
+    }
+  }
+  const detail = 'BulkPublish se publish ho gayi'
+    + (found.provider_post_id ? ` | provider_post_id: ${found.provider_post_id}` : '')
+    + (found.provider_post_url ? ` | provider_post_url: ${found.provider_post_url}` : '');
+  return { ok: true, detail, ...found };
 }
 
-async function publishPost(post, env = process.env) {
+function effectiveText(post) {
+  // Cycle 14 (382): post apnay platform ki variant shakl mein jati
+  // hai. X wali post par X variant likha ho aur scheduler asal lamba
+  // caption bhej de to ghalat baat publish hoti thi.
+  try {
+    const v = typeof post.variants === 'string' ? JSON.parse(post.variants || '{}') : post.variants;
+    // Cycle 22 (581): LinkedIn Page par Profile variant bhi hai
+    const own = v && typeof v === 'object'
+      ? (v[post.platform] || (post.platform === 'LinkedIn Page' ? v['LinkedIn Profile'] : '')) : '';
+    if (typeof own === 'string' && own.trim()) return own.trim();
+  } catch { /* kharab variants par asal text */ }
+  return post.text;
+}
+async function publishPost(post, env = process.env, opts = {}) {
   const key = env.BULKPUBLISH_API_KEY;
   if (!key) return { state: 'copy_paste', detail: 'API key nahi hai, copy-paste mode' };
-  // BulkPublish ka asal endpoint account connect honay par confirm hoga;
-  // tab tak hook tayyar hai aur key sirf .env se ati hai, code mein kabhi nahi
+  // SACH: BulkPublish ka asal publish contract (tool ka naam aur
+  // arguments ki shakal) account connect honay par hi confirm hoga.
+  // Neeche wala payload andaza hai, confirm shuda contract nahi:
+  // create_post naam, field naam aur scheduled_at ki shakal sab
+  // connect ke baad asal jawab se mila kar theek karni hogi.
+  // Tab tak hook tayyar hai aur key sirf .env se ati hai, code mein kabhi nahi
   const url = env.BULKPUBLISH_API_URL || 'https://mcp.bulkpublish.com/mcp';
   // Cycle 9 (253): API key http par saaf safar nahi karti (localhost test chalta hai)
   let urlOk = false;
   try { const u = new URL(url);
-    urlOk = u.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(u.hostname);
+    urlOk = !u.username && !u.password && (u.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(u.hostname)); // Cycle 12 (333)
   } catch { urlOk = false; }
   if (!urlOk) return { state: 'failed', detail: 'BULKPUBLISH_API_URL https hona chahiye, key http par nahi bheji' };
-  const timeoutMs = Math.min(60000, Math.max(100, Number(env.BULKPUBLISH_TIMEOUT_MS) || 15000));
+  // Cycle 23 (609): timeout sirf asal decimal number hai, hex ya
+  // scientific shakl chup chaap nahi chalti
+  const rawTimeout = env.BULKPUBLISH_TIMEOUT_MS;
+  const timeoutNum = typeof rawTimeout === 'number' && Number.isInteger(rawTimeout)
+    ? rawTimeout
+    : typeof rawTimeout === 'string' && /^\d+$/.test(rawTimeout.trim())
+      ? Number(rawTimeout.trim()) : NaN;
+  const timeoutMs = Number.isFinite(timeoutNum)
+    ? Math.min(60000, Math.max(100, timeoutNum)) : 15000;
   try {
     const res = await fetch(url, {
       method: 'POST',
+      redirect: 'error', // Cycle 24 (630): publish key redirect par nahi jati
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
       signal: AbortSignal.timeout(timeoutMs),
       body: JSON.stringify({
         jsonrpc: '2.0', id: 1, method: 'tools/call',
         params: { name: 'create_post', arguments: {
-          platform: post.platform, account: post.account || undefined,
-          text: post.text, first_comment: post.comment || undefined,
+          platform: post.platform,
+          account: post.account || (opts.connection && opts.connection.handle) || undefined,
+          // Connection se provider wali pehchan, sirf handle par bharosa nahi
+          external_account_id: (opts.connection && opts.connection.external_account_id)
+            || post.external_account_id || undefined,
+          post_type: post.post_type || 'post',
+          timezone: POST_TIMEZONES.includes(post.timezone) ? post.timezone : 'Asia/Karachi',
+          text: effectiveText(post), first_comment: post.comment || undefined,
           media: post.media || undefined,
-          scheduled_at: `${post.date} ${post.time || '09:00'} Asia/Karachi`,
-          idempotency_key: `omnisocial-post-${post.id}-${post.date}-${post.time || '0900'}`,
+          // Guzra hua waqt scheduled_at mein nahi jata (provider usay
+          // reject ya ajeeb schedule kar sakta hai). Waqt aa gaya hai
+          // to foran publish ka saaf ishara jata hai; mustaqbil ka
+          // waqt ho tabhi scheduled_at jata hai.
+          ...(postDueKarachi(post) > karachiNowString(opts.now || new Date())
+            ? { scheduled_at: `${post.date} ${post.time || '09:00'} ${POST_TIMEZONES.includes(post.timezone) ? post.timezone : 'Asia/Karachi'}` } // Cycle 15 (399)
+            : { publish_immediately: true }),
+          // Cycle 10 (278): pehchan mein asal content bhi hai. Edit ke
+          // baad dobara try purani post ki pehchan par nahi rukti,
+          // baghair edit wali retry wahi pehchan rakhti hai.
+          idempotency_key: `omnisocial-post-${post.id}-${crypto.createHash('sha256')
+            // Cycle 18 (485): qism/timezone/account badlay to nayi
+            // pehchan hai, purani retry wali pehchan par nahi rukti
+            .update([post.platform, post.account || '', String(post.workspace_id || ''),
+              String((opts.connection && opts.connection.id) || ''), // Cycle 28 (720)
+              (opts.connection && opts.connection.handle) || '',
+              (opts.connection && opts.connection.external_account_id) || '',
+              post.post_type || 'post',
+              POST_TIMEZONES.includes(post.timezone) ? post.timezone : 'Asia/Karachi',
+              effectiveText(post), post.comment || '',
+              post.media || '', post.date, post.time || '09:00'].join('\n'))
+            .digest('hex').slice(0, 24)}`,
         } },
       }),
     });
-    const text = typeof res.text === 'function' ? await res.text() : JSON.stringify(await res.json().catch(() => null));
-    if (!res.ok) return { state: 'failed', detail: `BulkPublish jawab: ${res.status} ${String(text).slice(0, 200)}`.trim() };
+    // Cycle 11 (302): jawab had mein parho, aur server key wapis bheje
+    // to detail/audit mein key kabhi save nahi hoti
+    // Cycle 24 (631): jawab stream mein had tak parha jata hai
+    let text;
+    if (res.body && typeof res.body.getReader === 'function') {
+      const reader = res.body.getReader(); const chunks = []; let total = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > 1000000) {
+          await reader.cancel().catch(() => {});
+          return { state: 'failed', detail: 'BulkPublish ka jawab bohat bara hai, published nahi mana' };
+        }
+        chunks.push(Buffer.from(value));
+      }
+      text = Buffer.concat(chunks).toString('utf8');
+    } else {
+      text = typeof res.text === 'function' ? await res.text() : JSON.stringify(await res.json().catch(() => null));
+      if (text.length > 1000000) return { state: 'failed', detail: 'BulkPublish ka jawab bohat bara hai, published nahi mana' };
+    }
+    if (key) text = text.split(key).join('[key chhupa di]');
+    if (!res.ok) return { state: 'failed', detail: `BulkPublish jawab: ${res.status} ${sliceGraphemes(text, 200)}`.trim() }; // Cycle 23 (607)
     const parsed = parsePublishResponse(text);
     return parsed.ok
-      ? { state: 'published', detail: parsed.detail }
+      ? { state: 'published', detail: parsed.detail,
+          provider_post_id: parsed.provider_post_id,
+          provider_post_url: parsed.provider_post_url }
       : { state: 'failed', detail: parsed.detail };
   } catch (e) {
     const timedOut = e.name === 'TimeoutError' || e.name === 'AbortError';
     return {
       state: 'failed',
-      detail: timedOut ? `Publish timeout (${timeoutMs}ms) ho gaya` : `Publish nahi ho saka: ${e.message}`,
+      detail: timedOut ? `Publish timeout (${timeoutMs}ms) ho gaya` : `Publish nahi ho saka: ${sliceGraphemes(e.message, 400)}`,
     };
   }
 }
@@ -149,7 +445,10 @@ async function publishPost(post, env = process.env) {
 // connection connected honi chahiye, warna publish nahi hota.
 function publishGuard(db, post, env) {
   if (!env.BULKPUBLISH_API_KEY) return { ok: false, detail: 'API key nahi hai, copy-paste mode' };
-  const ownerId = Number(env.BULKPUBLISH_OWNER_USER_ID) || null;
+  // Cycle 20 (543): '1e2'/'0x1' Number() se doosra owner nahi banta
+  const rawOwner = String(env.BULKPUBLISH_OWNER_USER_ID || '').trim();
+  const ownerId = /^\d+$/.test(rawOwner) && Number(rawOwner) >= 1
+    && Number(rawOwner) <= 1000000000 ? Number(rawOwner) : null;
   if (!ownerId) return { ok: false, detail: 'BULKPUBLISH_OWNER_USER_ID set nahi hai, key kis ki hai ye confirm nahi, copy-paste mode' };
   let workspaceIds = [];
   if (post.workspace_id) {
@@ -161,23 +460,49 @@ function publishGuard(db, post, env) {
     workspaceIds = db.prepare('SELECT id FROM workspaces WHERE owner_id = ?').all(ownerId).map((r) => r.id);
   }
   if (!workspaceIds.length) return { ok: false, detail: 'Owner ka workspace nahi mila, account connection check nahi ho saka, copy-paste mode' };
-  const norm = (v) => String(v || '').trim().toLowerCase().replace(/^@/, '');
+  const norm = (v) => String(v || '').trim().normalize('NFC').toLowerCase().replace(/^@+/, ''); // Cycle 20 (543) + Cycle 26 (676): Ä ki dono shaklain aik account
+  // Cycle 12 (325): sirf BulkPublish wala connection gina jata hai.
+  // Manual/Upload-Post se connected account par BulkPublish key se
+  // publish ki koshish hoti thi, halanke account wahan tha hi nahi.
   const rows = db.prepare(
-    `SELECT platform, handle, status, token_expires_at FROM social_connections
-     WHERE workspace_id IN (${workspaceIds.map(() => '?').join(',')}) AND platform = ?`
+    `SELECT id, platform, handle, external_account_id, status, token_expires_at FROM social_connections
+     WHERE workspace_id IN (${workspaceIds.map(() => '?').join(',')}) AND platform = ?
+       AND provider = 'bulkpublish' ORDER BY id`
   ).all(...workspaceIds, post.platform);
   // Issue 165: expiry asal waqt mein badal kar compare (timezone wala farq na pare)
   const live = rows.filter((r) => {
     if (r.status !== 'connected') return false;
     if (!r.token_expires_at) return true;
-    const rawExp = String(r.token_expires_at); const exp = new Date(rawExp.replace(' ', 'T') + (/Z$|[+-]\d{2}:?\d{2}$/.test(rawExp) ? '' : 'Z'));
+    const rawExp = String(r.token_expires_at).trim();
+    // Cycle 21 (553): sirf tareekh wali expiry bhi asal waqt hai
+    // Cycle 27 (699): 2026-02-30 jaisi kharab tareekh aagay nahi barhti
+    const dm = /^(\d{4})-(\d{2})-(\d{2})/.exec(rawExp);
+    if (!dm) return false;
+    const chk = new Date(Date.UTC(+dm[1], +dm[2] - 1, +dm[3]));
+    if (chk.getUTCFullYear() !== +dm[1] || chk.getUTCMonth() !== +dm[2] - 1
+        || chk.getUTCDate() !== +dm[3]) return false;
+    const exp = new Date(/^\d{4}-\d{2}-\d{2}$/.test(rawExp) ? rawExp + 'T00:00:00Z'
+      : rawExp.replace(' ', 'T') + (/Z$|[+-]\d{2}:?\d{2}$/.test(rawExp) ? '' : 'Z'));
     return !isNaN(exp) && exp > new Date();
   });
   if (!live.length) return { ok: false, detail: `${post.platform} ka koi connected account nahi hai, pehle Connect karo, copy-paste mode` };
   if (post.account && !live.some((r) => norm(r.handle) === norm(post.account))) {
     return { ok: false, detail: `${post.platform} ka chuna hua account ${post.account} connected nahi hai, copy-paste mode` };
   }
-  return { ok: true };
+  // Cycle 13 (362): account chuna hi nahi aur us platform ke kai
+  // account connected hain to publish kis par jayegi ye saaf nahi.
+  // Ghalat account par janay se behtar hai copy-paste mein rukna.
+  if (!post.account && new Set(live.map((r) => norm(r.handle))).size > 1) {
+    return { ok: false, detail: `${post.platform} ke kai account connected hain, post mein account chuno phir publish hogi, copy-paste mode` };
+  }
+  const candidates = post.account
+    ? live.filter((r) => norm(r.handle) === norm(post.account)) : live;
+  // Cycle 19 (503): wahi handle do alag provider pehchanon par ho to
+  // pehli row andazay se nahi chunti, ghalat account par post ja sakti thi
+  if (new Set(candidates.map((r) => String(r.external_account_id || ''))).size > 1) {
+    return { ok: false, detail: `${post.platform} ka ye account do dafa connected hai alag pehchan ke saath, aik disconnect karo phir publish hogi, copy-paste mode` };
+  }
+  return { ok: true, connection: candidates[0] };
 }
 
 async function runOnce(db, env = process.env, now = new Date()) {
@@ -200,7 +525,7 @@ async function runOnce(db, env = process.env, now = new Date()) {
         results.push({ postId: post.id, state: 'skipped', detail: 'Post ab ready nahi hai' });
         continue;
       }
-      if (!fresh.date || `${fresh.date} ${fresh.time || '09:00'}` > karachiNowString(now)) {
+      if (!fresh.date || postDueKarachi(fresh) > karachiNowString(now)) { // Cycle 15 (399)
         results.push({ postId: post.id, state: 'skipped', detail: 'Post ka waqt aagay ho gaya hai, abhi publish nahi ki' });
         continue;
       }
@@ -208,7 +533,7 @@ async function runOnce(db, env = process.env, now = new Date()) {
       let info;
       try {
         info = db.prepare(
-          'INSERT INTO publish_queue (user_id, post_id, due_at) VALUES (?, ?, ?)'
+          'INSERT INTO publish_queue (user_id, post_id, due_at, created_at) VALUES (?, ?, ?, strftime(\'%Y-%m-%d %H:%M:%f\', \'now\'))'
         ).run(post.user_id, post.id, `${post.date} ${post.time || '09:00'}`);
       } catch (e) {
         if (String(e.message).includes('UNIQUE')) {
@@ -221,45 +546,75 @@ async function runOnce(db, env = process.env, now = new Date()) {
       // Issue 54: bohat purani ready post (7 din se zyada) key lagtay hi khud
       // publish nahi hogi; copy-paste mein rahegi taake banda pehle dekh le.
       const staleDays = Math.floor((new Date(karachiToday(now) + 'T00:00:00Z')
-        - new Date(post.date + 'T00:00:00Z')) / 86400000);
+        - new Date(postDueKarachi(post).slice(0, 10) + 'T00:00:00Z')) / 86400000);
       const guard = staleDays > 7
         ? { ok: false, detail: `Ye post ${staleDays} din purani due hai, khud publish nahi ki. Pehle dekh lo, date aagay karke dobara ready karo to jayegi. Copy-paste mode` }
         : publishGuard(db, post, env);
       const outcome = guard.ok
-        ? await publishPost(post, env)
+        ? await publishPost(post, env, { connection: guard.connection, now })
         : { state: 'copy_paste', detail: guard.detail };
-      db.prepare("UPDATE publish_queue SET state = ?, detail = ?, processed_at = datetime('now') WHERE id = ?")
+      db.prepare("UPDATE publish_queue SET state = ?, detail = ?, processed_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ?")
         .run(outcome.state, outcome.detail, queueId);
       if (outcome.state === 'published') {
-        const moved = db.prepare("UPDATE posts SET status = 'posted', updated_at = datetime('now') WHERE id = ? AND status = 'ready'").run(post.id);
+        // Cycle 10 (277): publish chaltay hue post edit ho gayi ho to
+        // nayi shakl posted nahi mani jati. Wo ready rehti hai aur
+        // aglay round mein apni shakl mein jayegi.
+        const moved = db.prepare(`UPDATE posts SET status = 'posted', updated_at = datetime('now')
+          WHERE id = ? AND status = 'ready' AND platform = ? AND account = ?
+            AND text = ? AND comment = ? AND media = ? AND date = ? AND time = ?
+            AND variants = ? AND timezone = ? AND post_type = ? AND recycle = ?
+            AND workspace_id IS ?`) // Cycle 16 (426): variant/timezone badli ho to nayi shakl posted nahi
+          .run(post.id, post.platform, post.account || '', post.text,
+            post.comment || '', post.media || '', post.date, post.time || '',
+            post.variants || '{}', post.timezone || 'Asia/Karachi',
+            post.post_type || 'post', post.recycle || 0, post.workspace_id || null);
         // Cycle 8 (239): publish ke dauraan post ready se hat gayi ho to
         // recycle copy nahi banti, warna ghayab post ki copy ajati thi
-        if (!moved.changes) { results.push({ postId: post.id, state: 'published', detail: outcome.detail + ' (post beech mein ready se hat gayi thi, recycle copy nahi bani)' }); continue; }
+        if (!moved.changes) {
+          // Cycle 20 (526): nayi shakl ka updated_at publish row ke
+          // processed_at se peeche ho to due query usay hamesha rokti
+          // thi. Post ko abhi chhoo do taake nayi shakl dobara due ho.
+          try { db.prepare("UPDATE posts SET updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now', '+1 second') WHERE id = ? AND status = 'ready'").run(post.id); } catch { /* purani DB */ }
+          results.push({ postId: post.id, state: 'published', detail: outcome.detail + ' (post beech mein badal gayi thi, nayi shakl ready hai, recycle copy nahi bani)' }); continue; }
+        // Cycle 11 (297): scheduler ki tabdeeli par sync_version bhi
+        // badhta hai, warna purana device posted post ko ready karke
+        // dobara publish kar sakta tha
+        if (!post.workspace_id) {
+          try { db.prepare('UPDATE users SET sync_version = sync_version + 1 WHERE id = ?').run(post.user_id); } catch { /* purani DB */ }
+        }
         // Evergreen recycle: agli copy draft mein, tareekh publish walay din
         // (Asia/Karachi aaj) se ginni jati hai, purani due date se nahi
         if ([7, 14, 30].includes(post.recycle)) {
           // Cycle 7 (217): agli copy mein variants aur history bhi jati
           // hai, pehle X/LinkedIn version kho jata tha
           let hist = [];
-          try { hist = JSON.parse(post.history || '[]'); } catch { hist = []; }
+          // Cycle 12 (343): history object ho to hist.push girta tha
+          // aur publish ho chuki post queue mein failed likhi jati thi
+          try { const parsed = JSON.parse(post.history || '[]');
+            hist = Array.isArray(parsed) ? parsed : []; } catch { hist = []; }
           hist.push({ at: karachiToday(now), what: 'Recycle copy bani' });
           db.prepare(
             `INSERT INTO posts (user_id, platform, account, text, comment, media, date, time, status, recycle,
-                                workspace_id, author_id, sort_order, history, variants)
+                                workspace_id, author_id, sort_order, history, variants, post_type, timezone)
              VALUES (?, ?, ?, ?, ?, ?, date(?, '+' || ? || ' days'), ?, 'draft', ?, ?, ?,
-                     (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM posts WHERE user_id = ?), ?, ?)`
+                     (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM posts
+                      WHERE (? IS NOT NULL AND workspace_id = ?)
+                         OR (? IS NULL AND user_id = ? AND workspace_id IS NULL)), ?, ?, ?, ?)`
           ).run(post.user_id, post.platform, post.account || '', post.text, post.comment, post.media,
-            karachiToday(now), post.recycle, post.time, post.recycle,
-            post.workspace_id || null, post.author_id || null, post.user_id,
-            JSON.stringify(hist.slice(-30)), post.variants || '{}');
+            zonedToday(post.timezone, now), post.recycle, post.time, post.recycle,
+            post.workspace_id || null, post.author_id || null,
+            post.workspace_id || null, post.workspace_id || null,
+            post.workspace_id || null, post.user_id, /* Cycle 21 (555) */
+            JSON.stringify(hist.slice(-30)), post.variants || '{}',
+            post.post_type || 'post', post.timezone || 'Asia/Karachi'); // Cycle 15 (399)
         }
       }
       results.push({ postId: post.id, ...outcome });
     } catch (e) {
-      const detail = `Scheduler masla: ${e.message}`;
+      const detail = `Scheduler masla: ${sliceGraphemes(e.message, 400)}`; // Cycle 23 (607)
       if (queueId !== null) {
         try {
-          db.prepare("UPDATE publish_queue SET state = 'failed', detail = ?, processed_at = datetime('now') WHERE id = ?")
+          db.prepare("UPDATE publish_queue SET state = 'failed', detail = ?, processed_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ?")
             .run(detail, queueId);
         } catch { /* queue update bhi na ho to result mein report ho jayega */ }
       }
@@ -283,6 +638,7 @@ function startScheduler(db, intervalMs = 60 * 1000, tokenOpts = null) {
         published: results.filter((r) => r.state === 'published').length,
         copy_paste: results.filter((r) => r.state === 'copy_paste').length,
         failed: results.filter((r) => r.state === 'failed').length,
+        skipped: results.filter((r) => r.state === 'skipped').length, // Cycle 26 (689): skip hui post ginati mein bhi aye
       };
       if (results.length) console.log(`[scheduler] ${schedulerState.last_run_at} published=${schedulerState.last_results.published} copy_paste=${schedulerState.last_results.copy_paste} failed=${schedulerState.last_results.failed}`);
       // Social tokens expiry se pehle refresh, fail ho to sirf wohi account reconnect mangay ga
@@ -297,6 +653,7 @@ function startScheduler(db, intervalMs = 60 * 1000, tokenOpts = null) {
 }
 
 module.exports = {
-  duePosts, publishPost, runOnce, startScheduler,
+  duePosts, effectiveText, publishPost, runOnce, startScheduler,
   karachiNowString, karachiToday, recoverStuckQueued, parsePublishResponse, publishGuard, getSchedulerState,
+  POST_TIMEZONES, zonedToday, postDueKarachi,
 };

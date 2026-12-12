@@ -7,6 +7,14 @@ function openDb(file) {
   const dbPath = file || process.env.DATABASE_PATH || path.join(__dirname, '..', 'data', 'omnisocial.db');
   if (dbPath !== ':memory:') fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   const db = new DatabaseSync(dbPath);
+  // Cycle 22 (574): SQLite lower() sirf ASCII hai, '@ÄBC' aur 'äbc'
+  // alag account ban jatay thay. Milan JS wala hai, har jagah aik.
+  db.function('omni_norm', { deterministic: true },
+    (v) => String(v ?? '').trim().replace(/^@+/, '').normalize('NFC').toLowerCase()); // Cycle 25 (663): Ä ki dono shaklain aik account
+  // Cycle 26 (678): search bhi Unicode par hai. SQLite LIKE sirf
+  // ASCII case milata tha, 'äbc' se 'ÄBC' wali post milti hi nahi thi.
+  db.function('omni_search', { deterministic: true },
+    (v) => String(v ?? '').normalize('NFC').toLowerCase());
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;'); // Cycle 8 (242): scheduler+API aik saath likhein to foran SQLITE_BUSY nahi
   migrate(db);
   return db;
@@ -402,10 +410,52 @@ const MIGRATIONS = [
     PRIMARY KEY (user_id, resource, key)
   );
   `,
+  // Cycle 12 (323): Idempotency-Key ke saath asal body ka fingerprint
+  // bhi yaad rehta hai. Wahi key alag body par aye to purana record
+  // chup chaap wapis nahi ata, saaf 409 ata hai.
+  `
+  ALTER TABLE idempotency_keys ADD COLUMN fingerprint TEXT NOT NULL DEFAULT '';
+  `,
+  // Cycle 15 (399): post ki qism aur schedule timezone asal column
+  // hain. Pehle tool ye bhejta tha, backend field pehchanta hi nahi
+  // tha is liye sync girta tha aur reload par dono ghayab ho jatay thay.
+  `
+  ALTER TABLE posts ADD COLUMN post_type TEXT NOT NULL DEFAULT 'post';
+  ALTER TABLE posts ADD COLUMN timezone TEXT NOT NULL DEFAULT 'Asia/Karachi';
+  `,
+  // Cycle 17 (456): media link apni kind hai, 'Media:' naam wala note
+  // pull par media nahi ban jata
+  `
+  CREATE TABLE library_items_new (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL DEFAULT 'hashtag'
+      CHECK (kind IN ('hashtag','prompt','template','note','media')),
+    name TEXT NOT NULL,
+    content TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    sort INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL DEFAULT ''
+  );
+  INSERT INTO library_items_new (id, user_id, kind, name, content, created_at, sort, updated_at)
+    SELECT id, user_id, kind, name, content, created_at, sort, updated_at FROM library_items;
+  DROP TABLE library_items;
+  ALTER TABLE library_items_new RENAME TO library_items;
+  CREATE INDEX idx_library_user_sort ON library_items(user_id, sort, id);
+  CREATE TRIGGER trg_library_updated AFTER UPDATE ON library_items FOR EACH ROW
+    WHEN NEW.updated_at = OLD.updated_at BEGIN
+    UPDATE library_items SET updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now')
+    WHERE id = NEW.id; END;
+  `,
 ];
 
 function migrate(db) {
   const version = db.prepare('PRAGMA user_version').get().user_version;
+  // Cycle 12 (342): nayi DB puranay code par khulay to chup chaap
+  // aadha kaam nahi hota, saaf wajah ke saath rukta hai
+  if (version > MIGRATIONS.length) {
+    throw new Error(`Database version ${version} is code se naya hai (code ${MIGRATIONS.length} tak samajhta hai). Pehle code update karo.`);
+  }
   for (let i = version; i < MIGRATIONS.length; i++) {
     // Issue 168: analytics duplicate saaf karne wali migration (index 4)
     // se pehle ginati log karo, chup chaap delete na ho

@@ -141,7 +141,7 @@ test('expire token baghair refresh ke reconnect_needed, sirf wohi account', asyn
   const list = await call('GET', `/api/connections?workspace_id=${workspaceId}`, undefined, ownerToken);
   const tiktok = list.json.connections.find((c) => c.platform === 'TikTok');
   const insta = list.json.connections.find((c) => c.platform === 'Instagram');
-  assert.strictEqual(tiktok.status, 'reconnect_needed');
+  assert.strictEqual(tiktok.status, 'pending'); // Cycle 15 (402): guzri expiry par connected lagta hi nahi
   assert.strictEqual(insta.status, 'connected');
 });
 

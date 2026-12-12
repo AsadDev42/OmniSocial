@@ -53,7 +53,7 @@ const b64url = (buf) => Buffer.from(buf).toString('base64url');
 function signToken(payload, secret, ttlSeconds = 24 * 3600) {
   const now = Math.floor(Date.now() / 1000);
   const header = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
-  const body = b64url(JSON.stringify({ ...payload, iat: now, exp: now + ttlSeconds }));
+  const body = b64url(JSON.stringify({ tv: 0, ...payload, iat: now, exp: now + ttlSeconds })); // Cycle 13 (368)
   const sig = crypto.createHmac('sha256', secret).update(`${header}.${body}`).digest('base64url');
   return `${header}.${body}.${sig}`;
 }
@@ -69,7 +69,11 @@ function verifyToken(token, secret) {
     const header = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
     if (!header || header.alg !== 'HS256') return null;
     const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
-    if (!payload || !Number.isInteger(payload.sub) || payload.sub < 1) return null;
+    // Cycle 13 (368): sub had mein ho aur tv asal number ho, baghair
+    // tv wala purana/anjaan token login nahi kholta
+    if (!payload || !Number.isInteger(payload.sub) || payload.sub < 1
+        || payload.sub > 1000000000
+        || !Number.isInteger(payload.tv) || payload.tv < 0) return null;
     if (!Number.isFinite(payload.exp) || payload.exp <= Math.floor(Date.now() / 1000)) return null;
     return payload;
   } catch { return null; }

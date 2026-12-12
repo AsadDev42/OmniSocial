@@ -17,6 +17,16 @@ process.env.OMNI_QUIET_LOG = '1';
 let server, base, db, token;
 const ENC_KEY = crypto.randomBytes(32).toString('hex');
 const call = async (method, p, body, tok) => {
+  // Sach fix: server par data ho to sync push ke saath base_version
+  // lazmi hai. Helper frontend ki tarah pehle pull karke maujooda
+  // version bhejta hai; baghair base wali rok user100/sach tests mein
+  // raw fetch se check hoti hai.
+  if (method === 'POST' && p === '/api/sync' && tok && body && typeof body === 'object'
+      && !Array.isArray(body) && body.base_version === undefined) {
+    const cur = await fetch(base + '/api/sync', { headers: { Authorization: `Bearer ${tok}` } })
+      .then((r) => r.json()).catch(() => ({}));
+    if (Number.isInteger(cur.sync_version)) body = { ...body, base_version: cur.sync_version };
+  }
   const res = await fetch(base + p, {
     method,
     headers: { 'Content-Type': 'application/json', ...(tok ? { Authorization: `Bearer ${tok}` } : {}) },
@@ -185,7 +195,7 @@ test('Cycle10 280/281: MCP typo argument, notification aur batch saaf sambhalta 
 test('Cycle10 282/288/289: SW sirf apna cache urata hai, dialog label, website theme-color', () => {
   const root = path.join(__dirname, '..', '..');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v14'));
+  assert.ok(sw.includes('omnisocial-v28'));
   assert.ok(sw.includes('k.startsWith("omnisocial-")'), 'doosray project ke cache mehfooz');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   assert.ok(html.includes('id="ask-input" autocomplete="off" aria-labelledby="ask-msg"'));
@@ -202,7 +212,7 @@ test('Cycle10 283-287/290-294: tool walay fix mojood hain', () => {
   assert.ok(appJs.includes('Dobara dabao ge to yehi post update hogi'), 'team save duplicate rok');
   assert.ok(appJs.includes('mustaqbil ka ya be-had bara record'), 'analytics sanitize');
   assert.ok(appJs.includes('aakhri record se'), 'totals ka sach wala label');
-  assert.ok(appJs.includes('timeZone:"Asia/Karachi"'), 'best time Karachi se');
+  assert.ok(appJs.includes('timeZone:tzSel'), 'best time post ke timezone se'); // Cycle 20 (533)
   assert.ok(appJs.includes('Intl.Segmenter'), 'emoji aik character');
   assert.ok(appJs.includes('jo hisa backup mein hai hi nahi'), 'import absent hisa nahi urata');
   assert.ok(appJs.includes('u.searchParams.set("utm_source"'), 'UTM hash se pehle');
@@ -215,9 +225,9 @@ test('Cycle10 295: zinda docs ki ginati aik jaisi hai', () => {
   for (const f of ['README.md', 'BACKEND.md', 'PRODUCT.md', 'REQUIREMENTS.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(!text.includes('115 tests'), f + ' purani ginati par nahi');
-    assert.ok(text.includes('170 tests'), f + ' nayi ginati par hai'); // Cycle 11 (317)
+    assert.ok(text.includes('295 tests'), f + ' nayi ginati par hai'); // Cycle 11 (317)
   }
   const final = fs.readFileSync(path.join(root, 'FINAL-REPORT.md'), 'utf8');
   assert.ok(!final.includes('53 endpoints'), 'final report ka upar wala hisa purana nahi');
-  assert.ok(final.includes('170/170'), 'final report nayi ginati par hai');
+  assert.ok(final.includes('295/295'), 'final report nayi ginati par hai');
 });

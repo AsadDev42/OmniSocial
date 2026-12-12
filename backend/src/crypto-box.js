@@ -9,10 +9,20 @@ const crypto = require('crypto');
 function loadKey(explicit, fallbackSecret) {
   const raw = explicit || process.env.TOKEN_ENCRYPTION_KEY || '';
   if (raw) {
-    const buf = /^[0-9a-fA-F]{64}$/.test(raw.trim())
-      ? Buffer.from(raw.trim(), 'hex')
-      : Buffer.from(raw.trim(), 'base64');
+    // Cycle 12 (342): ghalat type ya base64 mein chhupa kachra
+    // chup chaap doosri key nahi banata
+    if (typeof raw !== 'string') throw new Error('TOKEN_ENCRYPTION_KEY text mein ho (64 hex chars)');
+    const clean = raw.trim();
+    const isHex = /^[0-9a-fA-F]{64}$/.test(clean);
+    // Cycle 26 (679): base64 baghair '=' wali shakl bhi chalti hai
+    // (docs base64 kehtay hain, '+'/'/' wali key ruk jati thi)
+    const isB64 = /^[A-Za-z0-9+/]{43}=$/.test(clean) || /^[A-Za-z0-9+/_-]{43}$/.test(clean);
+    if (!isHex && !isB64) throw new Error('TOKEN_ENCRYPTION_KEY 32 bytes ki ho (64 hex chars)');
+    const buf = isHex ? Buffer.from(clean, 'hex') : Buffer.from(clean, 'base64url');
     if (buf.length !== 32) throw new Error('TOKEN_ENCRYPTION_KEY 32 bytes ki ho (64 hex chars)');
+    // Cycle 26 (679): saari zero ya aik hi byte dohrati key asal
+    // secret nahi hai, andaza lagana asaan hai
+    if (new Set(buf).size < 8) throw new Error('TOKEN_ENCRYPTION_KEY kamzor hai, random 32 bytes wali key banao');
     return buf;
   }
   // Issue 88: asal deploy (production) par alag key lazmi hai
@@ -36,9 +46,19 @@ function decryptToken(stored, key) {
   const parts = String(stored).split('.');
   if (parts.length !== 4 || parts[0] !== 'v1') return null;
   try {
-    const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(parts[1], 'base64url'));
-    decipher.setAuthTag(Buffer.from(parts[2], 'base64url'));
-    return Buffer.concat([decipher.update(Buffer.from(parts[3], 'base64url')), decipher.final()]).toString('utf8');
+    // Cycle 24 (635): IV 12 aur auth tag 16 bytes ka ho, ciphertext
+    // khali na ho, aur har hisa asal base64url shakl mein ho. Kata
+    // hua tag tamper jaanch kamzor nahi karta.
+    const iv = Buffer.from(parts[1], 'base64url');
+    const tag = Buffer.from(parts[2], 'base64url');
+    const data = Buffer.from(parts[3], 'base64url');
+    if (iv.length !== 12 || tag.length !== 16 || !data.length
+        || iv.toString('base64url') !== parts[1]
+        || tag.toString('base64url') !== parts[2]
+        || data.toString('base64url') !== parts[3]) return null;
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+    decipher.setAuthTag(tag);
+    return Buffer.concat([decipher.update(data), decipher.final()]).toString('utf8');
   } catch { return null; }
 }
 
