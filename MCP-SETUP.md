@@ -1,0 +1,32 @@
+# MCP Setup — saaray social aik MCP se
+
+Har platform ka alag MCP bananay ki zaroorat nahi. Aik MCP server saaray platform
+(Instagram, LinkedIn, Facebook, YouTube, TikTok, X, Threads) manage karta hai.
+Tum sirf accounts connect karo, baqi post/schedule/analytics MCP se hoga.
+
+## Option 1 — BulkPublish (FREE, recommended)
+- 15 platforms, MCP server included, free account: https://app.bulkpublish.com
+- Hosted MCP: https://mcp.bulkpublish.com/mcp
+- Local: npx -y @bulkpublish/mcp-server
+- Tools: create_post, list_channels, upload_media, get_analytics, inbox (DM/comments)
+
+## Option 2 — Upload-Post MCP
+- Repo: https://github.com/Upload-Post/upload-post-mcp
+- Hosted: https://mcp.upload-post.com/mcp (OAuth)
+- TikTok, Instagram, YouTube, LinkedIn, Facebook, X, Threads + Instagram DM replies
+
+## Option 3 — PostFast MCP
+- Repo: https://github.com/peturgeorgievv-factory/postfast-mcp
+- Hosted: https://mcp.postfa.st/mcp (OAuth), local: npx -y postfast-mcp
+- 11 networks, comments inbox bhi
+
+## Steps
+1. BulkPublish par free account banao.
+2. Wahan Instagram, LinkedIn, Facebook, YouTube, TikTok, X, Threads connect karo (OAuth, password nahi dena).
+3. API key lo, mcp.json mein daalo (is folder mein ready hai).
+4. Muse / Cursor / Antigravity mein mcp.json add karo.
+5. Phir bolo: "kal 9 baje Instagram aur LinkedIn par ye post schedule karo" — MCP kar dega.
+
+## Note
+- LinkedIn/Instagram direct API aam user ko nahi milti, is liye ye MCP services beech mein official OAuth se connect karti hain. Yehi sahi aur safe tareeqa hai.
+- Password kabhi kisi tool ko mat do, sirf OAuth connect karo.

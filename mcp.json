@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "bulkpublish": {
+      "command": "npx",
+      "args": ["-y", "@bulkpublish/mcp-server"],
+      "env": { "BULKPUBLISH_API_KEY": "YAHAN_APNI_KEY_DAALO" }
+    },
+    "upload-post": {
+      "url": "https://mcp.upload-post.com/mcp"
+    },
+    "postfast": {
+      "url": "https://mcp.postfa.st/mcp"
+    }
+  }
+}

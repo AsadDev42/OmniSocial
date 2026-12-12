@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OmniSocial — Asad</title>
+<style>
+  * { box-sizing: border-box; margin: 0; font-family: -apple-system, Segoe UI, Roboto, sans-serif; }
+  body { background: #f6f7f9; color: #16181d; padding: 20px; max-width: 1100px; margin: auto; }
+  h1 { font-size: 26px; margin-bottom: 4px; }
+  .sub { color: #6b7280; margin-bottom: 20px; font-size: 14px; }
+  h2 { font-size: 17px; margin: 26px 0 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+  .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 16px; }
+  .card .plat { font-weight: 700; font-size: 15px; }
+  .card .user { color: #374151; font-size: 14px; margin: 4px 0; }
+  .card a { color: #2563eb; font-size: 13px; text-decoration: none; }
+  .card input { width: 100%; border: 1px solid #e5e7eb; border-radius: 8px; padding: 7px 9px; margin-top: 8px; font-size: 13px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  input, select, textarea { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 12px; font-size: 14px; background: #fff; }
+  textarea { width: 100%; min-height: 90px; resize: vertical; }
+  button { background: #16181d; color: #fff; border: 0; border-radius: 10px; padding: 10px 16px; font-size: 14px; cursor: pointer; }
+  button.ghost { background: #fff; color: #16181d; border: 1px solid #e5e7eb; }
+  button.small { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+  .post { background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 14px 16px; margin-bottom: 10px; display: flex; gap: 12px; align-items: flex-start; }
+  .post .meta { font-size: 12px; color: #6b7280; margin-bottom: 4px; }
+  .post .text { font-size: 14px; white-space: pre-wrap; flex: 1; }
+  .badge { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 99px; }
+  .draft { background: #fef3c7; color: #92400e; }
+  .ready { background: #dbeafe; color: #1e40af; }
+  .posted { background: #dcfce7; color: #166534; }
+  .tags { display: flex; gap: 8px; flex-wrap: wrap; }
+  .tagset { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px 14px; font-size: 13px; }
+  .tagset b { display: block; margin-bottom: 4px; }
+  .empty { color: #9ca3af; font-size: 14px; padding: 14px; background: #fff; border: 1px dashed #e5e7eb; border-radius: 14px; }
+</style>
+</head>
+<body>
+<h1>OmniSocial</h1>
+<p class="sub">LinkedIn, Instagram aur saaray platform — aik jagah. Data isi browser mein save hota hai.</p>
+
+<h2>Mere Accounts</h2>
+<div class="grid" id="accounts"></div>
+
+<h2>Nayi Post Likho</h2>
+<div class="card">
+  <div class="row" style="margin-bottom:10px">
+    <select id="p-platform">
+      <option>Instagram</option><option>LinkedIn</option><option>Facebook</option>
+      <option>YouTube</option><option>TikTok</option><option>X (Twitter)</option><option>Threads</option>
+    </select>
+    <input type="date" id="p-date">
+    <select id="p-status"><option value="draft">Draft</option><option value="ready">Ready</option><option value="posted">Posted</option></select>
+  </div>
+  <textarea id="p-text" placeholder="Caption yahan likho..."></textarea>
+  <input id="p-media" placeholder="Photo/video ka link (Drive waghera)" style="width:100%;margin-top:8px">
+  <div class="row" style="margin-top:10px">
+    <button onclick="addPost()">Post Queue Mein Daalo</button>
+    <span id="p-count" style="align-self:center;color:#6b7280;font-size:13px"></span>
+  </div>
+</div>
+
+<h2>Post Queue / Calendar</h2>
+<div id="posts"></div>
+
+<h2>Hashtag Bank (click = copy)</h2>
+<div class="tags" id="tags"></div>
+
+
+
+<h2>Data Backup</h2>
+<div class="card row">
+  <button class="ghost" onclick="exportData()">Export (backup download)</button>
+  <label class="ghost" style="border:1px solid #e5e7eb;border-radius:10px;padding:10px 16px;cursor:pointer;font-size:14px">
+    Import <input type="file" accept=".json" style="display:none" onchange="importData(this)">
+  </label>
+  <span style="align-self:center;color:#6b7280;font-size:13px">Browser badlo to data saath le jao</span>
+</div>
+
+<h2>Caption Templates (click = copy)</h2>
+<div class="tags" id="templates"></div>
+
+<h2>Best Post Times (Pakistan)</h2>
+<div class="card" style="font-size:14px;line-height:1.9">
+  Instagram Reels: 7–9 PM &nbsp;·&nbsp; LinkedIn: Tue–Thu 9–11 AM &nbsp;·&nbsp; Facebook: 1–3 PM<br>
+  YouTube Shorts: 6–8 PM &nbsp;·&nbsp; TikTok: 7–10 PM &nbsp;·&nbsp; X: 12–2 PM &nbsp;·&nbsp; Threads: 8–10 AM
+</div>
+
+<h2>Weekly Content Plan</h2>
+<div class="grid" id="week"></div>
+
+<h2>Analytics Tracker</h2>
+<div class="card">
+  <div class="row">
+    <select id="a-platform"><option>Instagram</option><option>LinkedIn</option><option>Facebook</option><option>YouTube</option><option>TikTok</option><option>X (Twitter)</option></select>
+    <input id="a-followers" type="number" placeholder="Followers">
+    <input id="a-reach" type="number" placeholder="Reach (7 din)">
+    <button onclick="addStat()">Save</button>
+  </div>
+  <div id="stats" style="margin-top:12px;font-size:14px;line-height:1.9"></div>
+</div>
+
+<h2>AI Prompt Bank (click = copy)</h2>
+<div class="tags" id="prompts"></div>
+
+<script>
+const PLATFORMS = [
+  { name: "Instagram — Asad", user: "@asadf_creations", url: "https://www.instagram.com/asadf_creations/" },
+  { name: "Instagram — Pixel2Tech", user: "@pixel_2tech", url: "https://www.instagram.com/pixel_2tech/" },
+  { name: "Instagram — Candy", user: "@candybra.store", url: "https://www.instagram.com/candybra.store/" },
+  { name: "Instagram — Iconic", user: "@icon.1q", url: "https://www.instagram.com/icon.1q/" },
+  { name: "LinkedIn", user: "Asad Farooq", url: "https://www.linkedin.com/" },
+  { name: "Facebook", user: "Candy Page", url: "https://www.facebook.com/" },
+  { name: "YouTube", user: "Channel", url: "https://www.youtube.com/" },
+  { name: "TikTok", user: "Account", url: "https://www.tiktok.com/" },
+  { name: "X (Twitter)", user: "Account", url: "https://x.com/" },
+  { name: "Threads", user: "Account", url: "https://www.threads.net/" },
+];
+const TAGSETS = [
+  ["Video Editing", "#videoeditor #videoediting #premierepro #aftereffects #reels #shorts"],
+  ["Design", "#graphicdesign #designer #figma #branding #uiux #designinspiration"],
+  ["Pixel2Tech", "#pixel2tech #digitalagency #webdesign #seo #socialmediamarketing"],
+  ["AI Video", "#aivideo #higgsfield #veo3 #midjourney #aicreator #genai"],
+  ["Freelance", "#freelancer #remotework #videoeditorforhire #contentcreator"],
+];
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
+};
+let notes = store.get("sm-notes", {});
+let posts = store.get("sm-posts", []);
+
+function renderAccounts() {
+  document.getElementById("accounts").innerHTML = PLATFORMS.map((p, i) => `
+    <div class="card">
+      <div class="plat">${p.name}</div>
+      <div class="user">${p.user}</div>
+      <a href="${p.url}" target="_blank">Open karo ↗</a>
+      <input placeholder="Followers / note likho" value="${(notes[i] || "").replace(/"/g, "&quot;")}"
+        onchange="notes[${i}]=this.value; store.set('sm-notes', notes)">
+    </div>`).join("");
+}
+function renderPosts() {
+  const el = document.getElementById("posts");
+  if (!posts.length) { el.innerHTML = '<div class="empty">Abhi koi post nahi. Upar se pehli post likho.</div>'; return; }
+  const sorted = [...posts].sort((a, b) => (a.date || "9999") < (b.date || "9999") ? -1 : 1);
+  el.innerHTML = sorted.map(p => `
+    <div class="post">
+      <div class="text">
+        <div class="meta">${p.platform} · ${p.date || "date nahi"} <span class="badge ${p.status}">${p.status}</span></div>
+        ${p.text.replace(/</g, "&lt;")}${p.media ? `<div class="meta">Media: <a href="${p.media}" target="_blank">${p.media}</a></div>` : ""}
+      </div>
+      <div class="row" style="flex-direction:column">
+        <button class="small ghost" onclick="copyPost(${p.id})">Copy</button>
+        <button class="small ghost" onclick="cycleStatus(${p.id})">Status</button>
+        <button class="small ghost" onclick="delPost(${p.id})">Delete</button>
+      </div>
+    </div>`).join("");
+}
+function addPost() {
+  const text = document.getElementById("p-text").value.trim();
+  if (!text) return alert("Pehle caption likho");
+  posts.push({
+    id: Date.now(),
+    platform: document.getElementById("p-platform").value,
+    date: document.getElementById("p-date").value,
+    status: document.getElementById("p-status").value,
+    text, media: document.getElementById("p-media").value.trim()
+  });
+  store.set("sm-posts", posts);
+  document.getElementById("p-text").value = ""; document.getElementById("p-media").value = "";
+  renderPosts();
+}
+function copyPost(id) {
+  const p = posts.find(x => x.id === id);
+  navigator.clipboard.writeText(p.text).then(() => alert("Copy ho gaya, platform par paste karo"));
+}
+function cycleStatus(id) {
+  const p = posts.find(x => x.id === id);
+  p.status = p.status === "draft" ? "ready" : p.status === "ready" ? "posted" : "draft";
+  store.set("sm-posts", posts); renderPosts();
+}
+function delPost(id) {
+  if (!confirm("Ye post delete kar dein?")) return;
+  posts = posts.filter(x => x.id !== id);
+  store.set("sm-posts", posts); renderPosts();
+}
+document.getElementById("p-text").addEventListener("input", e => {
+  document.getElementById("p-count").textContent = e.target.value.length + " characters";
+});
+document.getElementById("tags").innerHTML = TAGSETS.map(([name, tags]) => `
+  <div class="tagset" onclick="navigator.clipboard.writeText('${tags}').then(()=>alert('Hashtags copy ho gaye'))" style="cursor:pointer">
+    <b>${name}</b>${tags}
+  </div>`).join("");
+renderAccounts(); renderPosts();
+const TEMPLATES = [
+  ["Reel Hook", "Stop scrolling. Ye 3 second mein seekho: [topic]. Save karo, kaam ayega."],
+  ["Before / After", "Before vs After — farq dekho. Konsa style pasand aya? Comment karo."],
+  ["Client Result", "Is brand ke liye hum ne [result] hasil kiya. Apni brand ke liye DM karo."],
+  ["Tutorial", "Step 1, 2, 3 — bas itna simple hai. Follow karo roz ki tips ke liye."],
+  ["LinkedIn Post", "5 saal video editing mein aik cheez seekhi: [lesson]. Aap ka tajurba kya hai?"],
+  ["Offer", "Is haftay sirf 3 slots baqi hain. Reel editing ke liye DM karo."],
+];
+const WEEK = [
+  ["Monday", "Tutorial reel"], ["Tuesday", "LinkedIn post + design post"],
+  ["Wednesday", "Before/After reel"], ["Thursday", "Client result / testimonial"],
+  ["Friday", "AI video experiment"], ["Saturday", "Behind the scenes"],
+  ["Sunday", "Week recap + next week teaser"],
+];
+const PROMPTS = [
+  ["Caption Writer", "Meri is reel ke liye 3 caption options likho: hook pehli line mein, short, CTA akhir mein, 5 hashtags."],
+  ["Content Ideas", "Video editor ke liye is haftay ke 7 reel ideas do, har aik ka hook bhi likho."],
+  ["LinkedIn Post", "Mere tajurbay par LinkedIn post likho: simple English, short lines, akhir mein sawal."],
+  ["Outreach DM", "Is brand ke liye short English DM likho: Hello se shuru, aik asal masla, soft close, koi double dash nahi."],
+];
+document.getElementById("templates").innerHTML = TEMPLATES.map(([n,t]) =>
+  `<div class="tagset" style="cursor:pointer" onclick="navigator.clipboard.writeText(this.dataset.t).then(()=>alert('Template copy ho gaya'))" data-t="${t}"><b>${n}</b>${t}</div>`).join("");
+document.getElementById("week").innerHTML = WEEK.map(([d,t]) =>
+  `<div class="card"><div class="plat">${d}</div><div class="user">${t}</div></div>`).join("");
+document.getElementById("prompts").innerHTML = PROMPTS.map(([n,t]) =>
+  `<div class="tagset" style="cursor:pointer" onclick="navigator.clipboard.writeText(this.dataset.t).then(()=>alert('Prompt copy ho gaya'))" data-t="${t}"><b>${n}</b>${t}</div>`).join("");
+let stats = store.get("sm-stats", []);
+function renderStats() {
+  document.getElementById("stats").innerHTML = stats.length
+    ? stats.map(s => `${s.date} · ${s.platform}: ${s.followers} followers, reach ${s.reach}`).join("<br>")
+    : "Abhi koi record nahi. Har haftay followers aur reach likho, growth nazar ayegi.";
+}
+function addStat() {
+  stats.push({ date: new Date().toISOString().slice(0,10),
+    platform: document.getElementById("a-platform").value,
+    followers: document.getElementById("a-followers").value || 0,
+    reach: document.getElementById("a-reach").value || 0 });
+  store.set("sm-stats", stats); renderStats();
+}
+renderStats();
+
+</script>
+</body>
+</html>
