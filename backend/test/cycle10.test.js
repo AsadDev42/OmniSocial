@@ -214,7 +214,7 @@ test('Cycle10 283-287/290-294: tool walay fix mojood hain', () => {
   assert.ok(appJs.includes('from latest records'), 'totals ka sach wala label');
   assert.ok(appJs.includes('timeZone:tzSel'), 'best time post ke timezone se'); // Cycle 20 (533)
   assert.ok(appJs.includes('Intl.Segmenter'), 'emoji aik character');
-  assert.ok(appJs.includes('jo hisa backup mein hai hi nahi'), 'import absent hisa nahi urata');
+  assert.ok(appJs.includes('Only categories explicitly present are replaced'), 'import absent hisa nahi urata');
   assert.ok(appJs.includes('u.searchParams.set("utm_source"'), 'UTM hash se pehle');
   assert.ok(appJs.includes('Bulk status: '), 'bulk history');
   assert.ok(appJs.includes('delete row.id'), 'sync par local id server record nahi pakarta');

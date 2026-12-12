@@ -166,7 +166,7 @@ test('Cycle37 911/912/914/915: CSV, backup email, profile link, website sach', (
     'band na hua quote poora import rokta hai');
   assert.ok(appJs.includes('else if(c===\'"\'&&cell.trim()==="")'),
     'space ke baad wala quoted cell chalta hai');
-  assert.ok(appJs.includes('Cycle 37 (912)'), 'backup email jaanch kar lagti hai');
+  assert.ok(appJs.includes('Legacy URL/email are ignored'), 'restoring a backup never changes the email');
   assert.ok(appJs.includes('Cycle 37 (914)'), 'Tumblr/Bluesky kharab link nahi banta');
   const website = read('website/index.html');
   const websiteJs = read('website/website.js');

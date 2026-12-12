@@ -59,7 +59,7 @@ test('Cycle9 251/252/260/261/262/263/264/270/271/272/273: tool walay fix mojood 
   const appJs = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.ok(appJs.includes('const noAuth=['), 'auth par purana token nahi jata');
   assert.ok(appJs.includes('setBackendUrlFromInput'), 'address badlay to token saaf');
-  assert.ok(appJs.includes('backup file se aya address jaanch'), 'import URL jaanch');
+  assert.ok(appJs.includes('Legacy URL/email are ignored'), 'backup cannot change the sign-in address');
   assert.ok(appJs.includes('Delete team posts individually through the workspace'), 'bulkDelete team skip');
   assert.ok(appJs.includes('server se delete hui team post'), 'merge deleted hatata hai');
   assert.ok(appJs.includes('const clonePost='), 'copy history/variants alag');

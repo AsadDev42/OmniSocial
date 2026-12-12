@@ -76,7 +76,7 @@ test('employee safai: ghalat shakl, duplicate id, had', () => {
 });
 
 test('employees backup mein jatay hain aur import par jaanche jatay hain', () => {
-  assert.ok(app.includes('employees:employees,assignees:assignees'), 'export');
+  assert.ok(app.includes('employees:employees,assignees:localAssignees'), 'export');
   assert.ok(app.includes('sanitizeEmployees(d.employees)'), 'import');
   assert.match(app, /okIds\.has\(\+v\)/, 'ghalat employee ki assignment import nahi hoti');
 });
@@ -118,7 +118,7 @@ test('icons aur og images asal mein hain (service worker shell inhi par tikta ha
   for (const f of ['icon-192.png', 'icon-512.png', 'website/og.png', 'privacy-og.png']) {
     assert.ok(fs.existsSync(path.join(root, f)), f);
   }
-  assert.ok(read('sw.js').includes('omnisocial-v41-r24'));
+  assert.ok(read('sw.js').includes('omnisocial-v41-r25'));
 });
 
 test('Employee ko WhatsApp par bhejo: action, menu button, wa.me link', () => {
@@ -130,7 +130,7 @@ test('Employee ko WhatsApp par bhejo: action, menu button, wa.me link', () => {
 test('backup: employees atomic save, snapshot, employees-only file pehchani jati hai', () => {
   assert.ok(app.includes('["sm-employees",employees],["sm-assign",assignees]'), 'saveAll mein');
   assert.ok(app.includes('employees:employees,assignees:assignees}));}'), 'snapshotAll mein');
-  assert.ok(app.includes('"inbox","employees","settings"'), 'known list mein');
+  assert.ok(app.includes('"mediaLinks","inbox","employees"'), 'known array categories');
   assert.ok(!app.includes('store.set("sm-employees",employees);\n      const okIds'), 'import save se pehle nahi likhta');
 });
 

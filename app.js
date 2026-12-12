@@ -4208,139 +4208,181 @@ function copyBio(){
   copyText(rows.map(b=>b.name+": "+b.url).join("\n"),
     "All links copied."+(rows.length<bio.length?". "+plural(bio.length-rows.length,"invalid link","invalid links")+" skipped":""));
 }
+function personalBackupPost(p){
+  const {server_id,workspace_id,workspace_name,assignee_member_id,author_id,user_id,...local}=p;
+  return local;
+}
+function safeBackupDraft(value){
+  if(!value||typeof value!=="object"||Array.isArray(value)||value.workspace||!resolvePlatform(value.platform))return null;
+  const plain=(v,max)=>typeof v==="string"&&!hasBadChars(v)&&charCount(v)<=max?v:"";
+  const account=val=>{const a=normHandle40(plain(val,120));return !a||linkLikeAccount(a)||badHandleShape(a)||invisibleHandle(a)||/^@+$/.test(a)?"":a;};
+  const media=safeUrl(value.media),cross=Array.isArray(value.cross)
+    ?[...new Set(value.cross.map(resolvePlatform).filter(Boolean))]:[];
+  return {text:plain(value.text,70000),platform:resolvePlatform(value.platform),account:account(value.account),
+    date:normDate39(value.date),time:normTime(value.time),status:"draft",
+    media:media.length<=500?media:"",mediaDropped:!!value.mediaDropped||/^data:/.test(String(value.media||"")),
+    comment:plain(value.comment,5000),variantX:plain(value.variantX,70000),variantLi:plain(value.variantLi,70000),
+    variantLiPage:plain(value.variantLiPage,70000),type:normEnum38(value.type,["post","reel","story","carousel","video","text"],"post"),
+    tz:normTz38(value.tz),workspace:"",assignee:"",recycle:String(normRecycle39(value.recycle)),
+    cross,crossAccounts:Object.fromEntries(cross.map(plat=>[plat,account(value.crossAccounts?.[plat])]))};
+}
 function exportData(){
   const a=document.createElement("a");
   let theme="";try{theme=localStorage.getItem("sm-theme")||""}catch(e){}
-  /* Cycle 15 (412): apnay add kiye accounts, naam ki tabdeeli,
-     queue waqt aur timezone bhi backup mein jatay hain */
+  /* Cycle 15 (412): personal account list and scheduling preferences survive a backup. */
   const extra={};["sm-custom-accounts","sm-account-overrides","sm-accounts-list","sm-queue-slots","sm-tz"].forEach(k=>{
     try{const v=localStorage.getItem(k);if(v!==null)extra[k]=JSON.parse(v);}catch(e){}});
-  a.href=URL.createObjectURL(new Blob([JSON.stringify({version:1,exportedAt:new Date().toISOString(),posts:posts,notes:notes,stats:stats,outreach:outreach,outreachOptOuts:allOutreachBlocks(),connected:connected,bio:bio,customItems:customItems,mediaLinks:mediaLinks,inbox:inbox,employees:employees,assignees:assignees,extra:extra,settings:{theme:theme,backendUrl:backend.url||"",backendEmail:backend.email||""}},null,2)],{type:"application/json"}));
-  a.download="omnisocial-backup-"+karachiDate()+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);try{localStorage.setItem("sm-last-backup",karachiDate())}catch(e){}renderBackupNote();toast("Backup downloaded."); /* Cycle 24 (646): backup tareekh Karachi par hai */
+  const personal=posts.filter(p=>!p.workspace_id);
+  const current=editId?preEditDraft:collectComposerDraft();
+  const draft=draftHasContent(current)&&!current.workspace?safeBackupDraft(current):null;
+  const localIds=new Set(personal.map(x=>String(x.id)));
+  const localAssignees=Object.fromEntries(Object.entries(assignees).filter(([id])=>localIds.has(id)));
+  const backup={version:1,scope:"personal",exportedAt:new Date().toISOString(),posts:personal.map(personalBackupPost),
+    notes:notes,stats:stats,outreach:outreach,outreachOptOuts:allOutreachBlocks(),connected:connected,bio:bio,
+    customItems:customItems,mediaLinks:mediaLinks,inbox:inbox.map(({server_id,server_scope,...message})=>message),
+    employees:employees,assignees:localAssignees,extra:extra,settings:theme?{theme}:{}};
+  if(draft&&draftHasContent(draft))backup.draft=draft;
+  const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"});
+  if(blob.size>10485760)return toast("This backup is over 10 MB and cannot be restored as one file. Export personal posts as CSV or remove large device attachments first.");
+  a.href=URL.createObjectURL(blob);
+  a.download="omnisocial-backup-"+karachiDate()+".json";document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);try{localStorage.setItem("sm-last-backup",karachiDate())}catch(e){}
+  renderBackupNote();toast("Personal backup downloaded. Team posts and sign-in settings were not included.");
 }
 function renderBackupNote(){const el=document.getElementById("backup-note");if(!el)return;
   let last="";try{last=localStorage.getItem("sm-last-backup")||""}catch(e){}
-  el.textContent=!last?"No backup exported yet.":
-    daysSince(last)>=7?"Aakhri backup "+last+". Export a fresh backup when needed.":
-    "Aakhri backup "+last+" ko liya tha.";}
-function importData(input){
-  const file=input.files[0];input.value="";
-  if(!file)return;
-  if(file.size>10485760)return toast("Choose a backup under 10 MB.");
-  if(file.size===0)return toast("The file is empty. Select an OmniSocial backup.");
-  file.text().then(async t=>{
-    let d;try{d=JSON.parse(t)}catch(e){return toast("Invalid backup. The JSON could not be read.")}
-    if(!d||typeof d!=="object"||Array.isArray(d))return toast("Invalid backup file.");
-    if(d.version!==undefined&&d.version!==1)return toast("This backup requires a newer version. Nothing was imported.");
-    const known=["posts","notes","stats","outreach","outreachOptOuts","connected","bio","customItems","mediaLinks","inbox","employees","settings","extra"]; /* Cycle 15 (412) */
-    if(!known.some(k=>k in d))return toast("The file contains no OmniSocial data. Nothing was imported.");
-    const newPosts=sanitizePosts(d.posts),newOutreach=sanitizeOutreach(d.outreach),
-      newStats=sanitizeStats(d.stats),newBio=sanitizeBio(d.bio),
-      newNotes=sanitizeNotes(d.notes),newConnected=sanitizeConnected(d.connected);
-    const newCustom=sanitizeCustom(d.customItems);
-    const newMedia=sanitizeMedia(d.mediaLinks);
-/* Cycle 31 (778): ginati poori hai — inbox, media links, notes
-       aur connected nishaan bhi, warna import andazay se hota tha */
-    const newInbox=sanitizeInbox(d.inbox);
-    const noteCount=o=>o&&typeof o==="object"&&!Array.isArray(o)?Object.keys(o).length:0;
-    const counts="Backup: "+plural(newPosts.length,"post","posts")+", "+plural(newOutreach.length,"brand","brands")+
-      ", "+plural(newStats.length,"analytics record","analytics records")+", "+plural(newBio.length,"bio link","bio links")+
-      ", "+plural(newCustom.length,"apna set","apnay set")+", "+plural(newMedia.length,"media link","media links")+
-      ", "+plural(newInbox.length,"inbox message","inbox messages")+", "+plural(noteCount(newNotes),"note","notes")+
-      ", "+plural(Object.keys(newConnected).length,"connected nishaan","connected nishaan")+".\nAbhi yahan: "+
-      plural(posts.length,"post","posts")+", "+plural(outreach.length,"brand","brands")+
-      ", "+plural(stats.length,"analytics record","analytics records")+", "+plural(bio.length,"bio link","bio links")+
-      ", "+plural(customItems.length,"apna set","apnay set")+", "+plural(mediaLinks.length,"media link","media links")+
-      ", "+plural(inbox.length,"inbox message","inbox messages")+", "+plural(noteCount(notes),"note","notes")+
-      ", "+plural(Object.keys(connected).length,"connected nishaan","connected nishaan")+"."
-    const rawCount=(v)=>Array.isArray(v)?v.length:0;
-    const dropped=(rawCount(d.posts)-newPosts.length)+(rawCount(d.outreach)-newOutreach.length)
-      +(rawCount(d.stats)-newStats.length)+(rawCount(d.bio)-newBio.length)
-      +(rawCount(d.customItems)-newCustom.length)+(rawCount(d.mediaLinks)-newMedia.length)
-      +(rawCount(d.inbox)-newInbox.length) /* Cycle 15 (412) */
-      +(d.notes&&typeof d.notes==="object"&&!Array.isArray(d.notes)?Math.max(0,noteCount(d.notes)-noteCount(newNotes)):0)
-      +(d.connected&&typeof d.connected==="object"&&!Array.isArray(d.connected)?Math.max(0,noteCount(d.connected)-Object.keys(newConnected).length):0); /* Cycle 31 (778) */
-    if(!(await askConfirm(counts+(dropped?" "+plural(dropped,"record","records")+" are invalid or duplicated and will be skipped.":"")+" Only categories in this backup will be replaced. Export a backup first if you want to keep a copy. Import now?")))return;
-    const snapshot=snapshotAll();
-    // Cycle 10 (292): jo hisa backup mein hai hi nahi, wo yahan ka
-    // data nahi urata. Sirf aya hua hisa badalta hai.
-    if(Array.isArray(d.posts))posts=newPosts;
-    if(Array.isArray(d.outreach))outreach=newOutreach;
-    if(Array.isArray(d.outreachOptOuts))outreachBlocks=cleanOutreachBlocks([...outreachBlocks,...d.outreachOptOuts]);
-    if(Array.isArray(d.stats))stats=newStats;
-    if(Array.isArray(d.bio))bio=newBio;
-    if(d.notes&&typeof d.notes==="object"&&!Array.isArray(d.notes))notes=newNotes;
-    if(d.connected&&typeof d.connected==="object")connected=newConnected;
-    if(Array.isArray(d.inbox))inbox=newInbox; /* Cycle 31 (778) */
-    if(Array.isArray(d.customItems))customItems=newCustom;
-    if(Array.isArray(d.mediaLinks))mediaLinks=newMedia;
-    if(Array.isArray(d.employees)){
-      employees=sanitizeEmployees(d.employees);
-      const okIds=new Set(employees.map(e=>e.id)),given=d.assignees&&typeof d.assignees==="object"&&!Array.isArray(d.assignees);
-      const from=given?d.assignees:assignees;
-      assignees={};
-      Object.entries(from).forEach(([k,v])=>{if(/^\d+$/.test(k)&&okIds.has(+v))assignees[k]=+v;});}
-    // Cycle 11 (312): settings tab lagti hain jab data save ho jaye.
-    // Pehle save fail honay par bhi theme/backend badal jata tha aur
-    // token saaf ho jata tha, purana data wapis anay ke bawajood.
-    const applyImportSettings=()=>{
-    if(d.settings&&typeof d.settings==="object"){
-      if(d.settings.theme==="light"||d.settings.theme==="dark"){
-        document.documentElement.dataset.theme=d.settings.theme;
-        try{localStorage.setItem("sm-theme",d.settings.theme)}catch(e){}paintTheme();}
-      if(typeof d.settings.backendUrl==="string"&&d.settings.backendUrl){
-        // Cycle 9 (252): backup file se aya address jaanch kar lagta hai.
-        // Address badlay to purana token saaf, warna kisi aur ki backup
-        // file tumhara token us ke server ko bhej sakti thi.
-        /* Cycle 13 (360): password/query/hash wala address backup
-           se bhi nahi lagta, aur lamba address kat kar nahi lagta */
-        let importedUrl="";try{const raw=d.settings.backendUrl.trim();const u=new URL(raw);
-          if(raw.length<=500&&!u.username&&!u.password&&!u.search&&!u.hash
-            &&(u.protocol==="https:"||["localhost","127.0.0.1","[::1]"].includes(u.hostname))) /* Cycle 31 (785) */
-            importedUrl=raw.replace(/\/+$/,"").replace(/^http:\/\/\[::1\]/i,"http://127.0.0.1");}catch(e){} /* Scan fix: CSP [::1] rokta hai */
-        if(importedUrl&&importedUrl!==(backend.url||"").replace(/\/+$/,"")){
-          backend.token="";sessionUserId=null;connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];
-          try{localStorage.removeItem("sm-sync-hashes");localStorage.removeItem("sm-backend-host");}catch(e){}
-          backend.url=importedUrl;document.getElementById("be-url").value=backend.url;
-          beStatus("The backup contains a server URL. Verify it before signing in again: "+backend.url);
-        }}
-      if(typeof d.settings.backendEmail==="string"&&d.settings.backendEmail){
-        /* Cycle 37 (912): backup wali email asal shakl mein ho tabhi
-           lagti hai, kati/kharab email purani ko nahi badalti */
-        const importedEmail=d.settings.backendEmail.trim().toLowerCase();
-        const tld37=importedEmail.split("@").pop().split(".").pop();
-        if(importedEmail.length<=254&&!/\s/.test(importedEmail)&&!hasBadChars(importedEmail)
-            &&/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(importedEmail)
-            &&(/^[a-z]{2,63}$/.test(tld37)||/^xn--[a-z0-9-]{2,59}$/.test(tld37))){
-          backend.email=importedEmail; /* Cycle 21 (568) */
-          document.getElementById("be-email").value=backend.email;
-        }else beStatus("The backup email was invalid. Your previous email was kept.");
-      }
-      beSave();}
-    };
-    if(!saveAll()){restoreAll(snapshot);saveAll();renderAll();return;}
-    applyImportSettings();
-    /* Cycle 15 (412): accounts/queue waqt/timezone wapis lagtay hain.
-       Sirf maloom keys, shakal jaanch kar. Page refresh par naye
-       accounts list mein ayenge. */
-    let extraApplied=false;
-    if(d.extra&&typeof d.extra==="object"&&!Array.isArray(d.extra)){
-      const okAcc=c=>c&&typeof c.name==="string"&&typeof c.user==="string"&&hasVisible(c.name)&&c.user.trim()&&!invisibleHandle(c.user) /* Cycle 31 (775) */&&charCount(c.name)<=120&&charCount(c.user)<=120&&!hasBadChars(c.name)&&!hasBadChars(c.user)&&!linkLikeAccount(c.user)&&!badHandleShape(c.user)&&!/^@+$/.test(c.user.trim()); /* Cycle 28 (728) */
-      const okExtra={"sm-custom-accounts":v=>Array.isArray(v)&&v.length<=100&&v.every(okAcc),
-        "sm-accounts-list":v=>Array.isArray(v)&&v.length>=1&&v.length<=100&&v.every(okAcc), /* Cycle 29 (742) */
+  el.textContent=last?"Last export: "+last+".":"No backup exported yet.";}
+function validateBackupPreferences(extra){
+  const okAcc=c=>c&&typeof c.name==="string"&&typeof c.user==="string"&&hasVisible(c.name)&&c.user.trim()&&!invisibleHandle(c.user) /* Cycle 31 (775) */&&charCount(c.name)<=120&&charCount(c.user)<=120&&!hasBadChars(c.name)&&!hasBadChars(c.user)&&!linkLikeAccount(c.user)&&!badHandleShape(c.user)&&!/^@+$/.test(c.user.trim()); /* Cycle 28 (728) */
+  const okExtra={"sm-custom-accounts":v=>Array.isArray(v)&&v.length<=100&&v.every(okAcc),
+        "sm-accounts-list":v=>Array.isArray(v)&&v.length<=100&&v.every(okAcc), /* Cycle 29 (742) */
         /* Cycle 29 (751): override asal mein {name,user} hota hai,
            purani jaanch string maang kar sab rok deti thi. */
         "sm-account-overrides":v=>v&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length<=100&&Object.entries(v).every(([k,val])=>/^\d+$/.test(k)&&val&&typeof val==="object"&&typeof val.name==="string"&&typeof val.user==="string"&&hasVisible(val.name)&&!invisibleHandle(val.user)&&charCount(val.name)<=120&&charCount(val.user)<=120&&!!val.user.trim() /* Cycle 31 (775) */&&!hasBadChars(val.name)&&!hasBadChars(val.user)),
         "sm-queue-slots":v=>Array.isArray(v)&&v.length<=24&&v.every(t=>normTime(t)), /* Cycle 38 (935) */
         "sm-tz":v=>typeof v==="string"&&normTz38(v)&&["asia/karachi","asia_karachi","karachi_pakistan","asia/dubai","asia_dubai","dubai_uae" /* Cycle 40 (963) */,"europe/london","america/new_york","america/los_angeles","utc","pkt","karachi","dubai","london","nyc","new_york","los_angeles","la","gmt","utc+5","utc+05:00","gmt+5","pakistan_time","utc+4","utc+04:00","utc+0"] /* Cycle 39 (941) */.includes(v.trim().toLowerCase().replace(/\s*\/\s*/g,"/").replace(/[\s-]+/g,"_"))}; /* Cycle 38 (920) */
-      Object.keys(okExtra).forEach(k=>{if(k in d.extra&&okExtra[k](d.extra[k])){
-        const extraVal=k==="sm-queue-slots"?[...new Set(d.extra[k].map(t=>normTime(t)))].sort() /* Cycle 38 (935) */
-          :k==="sm-tz"?normTz38(d.extra[k]):d.extra[k]; /* Cycle 38 (920) */
-        try{localStorage.setItem(k,JSON.stringify(extraVal));extraApplied=true;}catch(e){}}});
+  return Object.fromEntries(Object.entries(extra||{}).filter(([k,value])=>Object.hasOwn(okExtra,k)&&okExtra[k](value))
+    .map(([k,value])=>[k,k==="sm-queue-slots"?[...new Set(value.map(t=>normTime(t)))].sort():k==="sm-tz"?normTz38(value):value]));
+}
+function importData(input){
+  const file=input.files[0];input.value="";
+  if(!file)return;
+  if(file.size>10485760)return toast("Choose a backup under 10 MB.");
+  if(!file.size)return toast("The file is empty. Select an OmniSocial backup.");
+  file.text().then(async t=>{
+    let d;try{d=JSON.parse(t.replace(/^\uFEFF/,""));}catch{return toast("Invalid backup. The JSON could not be read.");}
+    const object=v=>!!v&&typeof v==="object"&&!Array.isArray(v);
+    if(!object(d))return toast("Invalid backup file.");
+    if(d.version!==undefined&&d.version!==1)return toast("This backup requires a newer version. Nothing was imported.");
+    const arrays=["posts","stats","outreach","outreachOptOuts","bio","customItems","mediaLinks","inbox","employees"];
+    const maps=["notes","connected","assignees","settings","extra","draft"];
+    const bad=[...arrays.filter(k=>Object.hasOwn(d,k)&&!Array.isArray(d[k])),...maps.filter(k=>Object.hasOwn(d,k)&&!object(d[k]))];
+    if(bad.length)return toast("Invalid backup category: "+bad[0]+". Nothing was imported.");
+    const has=k=>Object.hasOwn(d,k);
+    const categories=[],replaced=[];
+    let dropped=0,teamIgnored=0,paused=0;
+    const team=posts.filter(p=>p.workspace_id);
+    const personalRows=(d.posts||[]).filter(x=>{
+      if(x?.workspace_id||x?.workspace_name){teamIgnored++;return false;}return true;
+    });
+    const originalIds=new Set(),existingTeamIds=new Set(team.map(x=>x.id)),importedIds=new Map();
+    const distinct=personalRows.filter(x=>{
+      const id=numId(x?.id);
+      if(!id||!resolvePlatform(x?.platform)||!hasVisible(x?.text))return true;
+      if(originalIds.has(id))return false;
+      originalIds.add(id);return true;
+    });
+    const restoredPosts=sanitizePosts(distinct).slice(0,Math.max(0,5000-team.length)).map(p=>{
+      const local={...personalBackupPost(p),workspace_id:null,workspace_name:"",server_id:null,assignee_member_id:null};
+      while(existingTeamIds.has(local.id)||local.id!==p.id&&originalIds.has(local.id))local.id=uid();
+      importedIds.set(String(p.id),String(local.id));existingTeamIds.add(local.id);
+      if(local.status!=="draft"){paused++;addHistory(local,"Restored as draft (backup status: "+STATUS_LABEL[local.status]+")");local.status="draft";}
+      return local;
+    });
+    const newInbox=sanitizeInbox(d.inbox).map(({server_id,server_scope,...row})=>row); /* Cycle 31 (778) */
+    const copyIn={
+      posts:[restoredPosts,"personal posts",posts.filter(p=>!p.workspace_id)],
+      outreach:[sanitizeOutreach(d.outreach),"brand histories",outreach],
+      outreachOptOuts:[cleanOutreachBlocks(d.outreachOptOuts),"do-not-contact entries",outreachBlocks],
+      stats:[sanitizeStats(d.stats),"analytics records",stats],
+      bio:[sanitizeBio(d.bio),"bio links",bio],
+      notes:[sanitizeNotes(d.notes),"notes",notes],
+      connected:[sanitizeConnected(d.connected),"local connection marks",connected],
+      inbox:[newInbox,"inbox messages",inbox],
+      customItems:[sanitizeCustom(d.customItems),"saved items",customItems],
+      mediaLinks:[sanitizeMedia(d.mediaLinks),"media links",mediaLinks],
+      employees:[sanitizeEmployees(d.employees),"employees",employees],
+    };
+    const count=v=>Array.isArray(v)?v.length:Object.keys(v||{}).length;
+    for(const [key,[values,label,current]] of Object.entries(copyIn)){
+      if(!has(key))continue;
+      const raw=key==="posts"?personalRows:d[key];
+      if(count(raw)&&!count(values))return toast("No valid "+label+" in this backup. Nothing was imported.");
+      if(key==="posts"&&teamIgnored&&!personalRows.length)continue;
+      dropped+=Math.max(0,count(raw)-count(values));
+      categories.push(count(values)+" "+label);
+      if(key!=="outreachOptOuts"&&count(current))replaced.push(count(current)+" "+label);
     }
-    resetEditUI();resetComposerSettings();document.getElementById("p-text").value="";
-    clearComposerDraftStorage();paintDraftState();
-    renderAll();toast("Imported: "+counts+(extraApplied?". Refresh to load the imported accounts and queue times.":"")); /* Cycle 15 (412) */
+    const liveDraft=editId?preEditDraft:collectComposerDraft();
+    let restoredDraft=has("draft")?safeBackupDraft(d.draft):null;
+    if(!draftHasContent(restoredDraft)||liveDraft?.workspace)restoredDraft=null;
+    if(restoredDraft){
+      categories.push("1 Composer draft");
+      if(draftHasContent(liveDraft))replaced.push("the current Composer draft");
+    }
+    // Cycle 13 (360): The backup file is not a source of trusted server addresses or identity. Legacy URL/email are ignored.
+    const theme=["light","dark"].includes(d.settings?.theme)?d.settings.theme:null;
+    const preferences=validateBackupPreferences(d.extra);
+    if(theme||Object.keys(preferences).length)categories.push("personal preferences");
+    if(!categories.length)return toast("No restorable personal data found. Nothing was imported.");
+    const savedState=JSON.stringify(snapshotAll());
+    const currentComposer=JSON.stringify(liveDraft);
+    const attachmentCount=restoredPosts.filter(p=>/^data:/.test(p.media||"")).length;
+    if(!(await askConfirm("Restore "+categories.join(", ")+"?"
+      +(replaced.length?" This replaces "+replaced.join(", ")+".":"")
+      +(dropped?" "+plural(dropped,"invalid or duplicate record","invalid or duplicate records")+" will be skipped.":"")
+      +(attachmentCount?" Includes "+plural(attachmentCount,"device attachment","device attachments")+".":"")
+      +(teamIgnored?" "+plural(teamIgnored,"Team post is","Team posts are")+" excluded.":"")
+      +(paused?" "+plural(paused,"queued post returns","queued posts return")+" as drafts.":"")
+      +" Unlisted categories and sign-in settings stay unchanged.",{safeDefault:true})))return;
+    const snapshot=snapshotAll();
+    if(JSON.stringify(snapshot)!==savedState||JSON.stringify(editId?preEditDraft:collectComposerDraft())!==currentComposer)
+      return toast("Local data changed while this backup was open. Choose the file again to review.");
+    // Only categories explicitly present are replaced. Opt-outs merge, never remove protection.
+    if(has("posts")&&(!teamIgnored||personalRows.length))posts=[...team,...restoredPosts];
+    if(has("outreach"))outreach=copyIn.outreach[0];
+    if(has("outreachOptOuts"))outreachBlocks=cleanOutreachBlocks([...outreachBlocks,...copyIn.outreachOptOuts[0]]);
+    if(has("stats"))stats=copyIn.stats[0];
+    if(has("bio"))bio=copyIn.bio[0];
+    if(has("notes"))notes=copyIn.notes[0];
+    if(has("connected"))connected=copyIn.connected[0];
+    if(has("inbox"))inbox=newInbox;
+    if(has("customItems"))customItems=copyIn.customItems[0];
+    if(has("mediaLinks"))mediaLinks=copyIn.mediaLinks[0];
+    if(has("employees"))employees=copyIn.employees[0];
+    if(has("employees")||has("assignees")||has("posts")){
+      const okIds=new Set(employees.map(e=>e.id)), ids=new Set(posts.filter(p=>!p.workspace_id).map(p=>String(p.id)));
+      const from=has("assignees")?d.assignees:assignees;
+      assignees={};
+      Object.entries(from).forEach(([k,v])=>{const id=importedIds.get(k)||k;if(ids.has(id)&&okIds.has(+v))assignees[id]=+v;});
+    }
+    if(!saveAll()){restoreAll(snapshot);renderAll();return;}
+    let changedPrefs=false,settingsFailed=false;
+    if(theme){try{localStorage.setItem("sm-theme",theme);document.documentElement.dataset.theme=theme;paintTheme();}catch{settingsFailed=true;}}
+    for(const [k,value] of Object.entries(preferences)){
+      if(store.set(k,value))changedPrefs=true;else settingsFailed=true;
+    }
+    if(restoredDraft){
+      if(editId)resetEditUI();
+      restoreStashOrClear(restoredDraft);
+    }else if(editId&&!posts.some(p=>p.id===editId)){
+      resetEditUI();restoreStashOrClear(liveDraft);
+    }
+    renderAll();
+    toast("Backup restored."
+      +(changedPrefs?" Reload to apply restored account and schedule preferences.":"")
+      +(settingsFailed?" Some preferences could not be saved.":"")
+      +(restoredDraft&&draftSaveFault?" Copy the restored draft before closing this tab.":""));
   }).catch(()=>toast("Could not import the file. Check it and try again."));
 }
 function updateCount(){
