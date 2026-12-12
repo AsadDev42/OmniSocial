@@ -232,3 +232,24 @@ test('workspace post listing identifies the signed-in user and preserves the aut
   assert.strictEqual(row.author_id, result.json.viewer_user_id);
   assert.strictEqual(row.workspace_id, workspaceId);
 });
+
+test('feedback-only client review records decisions without changing the publishing queue', async () => {
+  const saved = await call('POST', '/api/posts', { platform: 'Instagram', account: '@qa_review', text: 'Feedback-only review',
+    status: 'review', date: '2001-06-01', time: '12:00', workspace_id: workspaceId }, ownerToken);
+  assert.strictEqual(saved.status, 201);
+  const link = await call('POST', `/api/posts/${saved.json.id}/share`, { days: 14, feedback_only: true }, ownerToken);
+  assert.strictEqual(link.status, 201);
+  assert.strictEqual(link.json.feedback_only, true);
+  const path = `/api/share/${link.json.token}`;
+  assert.strictEqual((await call('GET', path)).json.may_change_status, false);
+  const approval = await call('POST', path + '/comment', { decision: 'approve' });
+  assert.strictEqual(approval.status, 201);
+  assert.strictEqual(approval.json.post_status, 'review');
+  assert.strictEqual(approval.json.approved_applied, false);
+  assert.strictEqual((await call('POST', path + '/comment', { decision: 'changes', body: '  ' })).status, 400);
+  const changes = await call('POST', path + '/comment', { decision: 'changes', body: 'Keep the first shot.' });
+  assert.strictEqual(changes.status, 201);
+  assert.strictEqual(changes.json.changes_applied, false);
+  assert.strictEqual((await call('GET', path)).json.comments.length, 2);
+  assert.strictEqual(db.prepare('SELECT status FROM posts WHERE id=?').get(saved.json.id).status, 'review');
+});

@@ -457,6 +457,10 @@ const MIGRATIONS = [
     UPDATE library_items SET updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now')
     WHERE id = NEW.id; END;
   `,
+  `
+  ALTER TABLE share_links ADD COLUMN feedback_only INTEGER NOT NULL DEFAULT 0
+    CHECK (feedback_only IN (0, 1));
+  `,
 ];
 
 function migrate(db) {

@@ -2763,7 +2763,8 @@ function createApp(db, options = {}) {
   };
   app.post('/api/posts/:id/share', requireAuth, (req, res) => {
     if (unknownQuery(req, [])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 28 (712)
-    if (unknownBody(req.body, ['days'])) return res.status(400).json({ error: 'Ye field nahi chalta, sirf days bhejo' }); // Cycle 25 (662)
+    if (unknownBody(req.body, ['days', 'feedback_only'])) return res.status(400).json({ error: 'Use days and feedback_only for a review link.' });
+    if (req.body?.feedback_only !== undefined && typeof req.body.feedback_only !== 'boolean') return res.status(400).json({ error: 'feedback_only must be true or false.' }); // Cycle 25 (662)
     const sharePostId = strictId(req.params.id);
     const post = sharePostId ? db.prepare('SELECT * FROM posts WHERE id = ?').get(sharePostId) : null;
     if (!post) return res.status(404).json({ error: 'Post nahi mili' });
@@ -2804,14 +2805,14 @@ function createApp(db, options = {}) {
     const raw = crypto.randomBytes(32).toString('base64url');
     const expiresAt = expiryIso(days * 24 * 60);
     const info = db.prepare(
-      'INSERT INTO share_links (post_id, user_id, token_hash, expires_at) VALUES (?, ?, ?, ?)')
-      .run(post.id, req.userId, tokenHash(raw), expiresAt);
+      'INSERT INTO share_links (post_id, user_id, token_hash, expires_at, feedback_only) VALUES (?, ?, ?, ?, ?)')
+      .run(post.id, req.userId, tokenHash(raw), expiresAt, req.body?.feedback_only === true ? 1 : 0);
     if (post.workspace_id) {
       audit(db, post.workspace_id, req.userId, 'post.shared', `post ${post.id}`);
     }
-    res.status(201).json({ id: Number(info.lastInsertRowid), token: raw,
-      expires_at: expiresAt,
-      note: 'Ye link jis ke paas hai wo post dekh kar comment ya approve kar sakta hai. Link dobara nahi dikhega.' });
+    res.set('Cache-Control', 'no-store').status(201).json({ id: Number(info.lastInsertRowid), token: raw,
+      expires_at: expiresAt, feedback_only: req.body?.feedback_only === true,
+      note: 'Anyone with the link can review this post until the link expires or is revoked. The link is shown only once.' });
   });
   app.delete('/api/share/:id', requireAuth, (req, res) => {
     if (unknownQuery(req, []) || unknownBody(req.body, [])) return res.status(400).json({ error: 'Query/body mein anjaan field hai' }); // Cycle 27 (698)
@@ -2830,16 +2831,22 @@ function createApp(db, options = {}) {
     db.prepare('UPDATE share_links SET revoked = 1 WHERE id = ?').run(shareId);
     res.json({ ok: true, revoked: true });
   });
+  const shareMayChangePost = (row) => !row.feedback_only && (!row.workspace_id ||
+    ['admin', 'owner'].includes(memberRole(db, row.workspace_id, row.user_id)));
   app.get('/api/share/:token', (req, res) => {
+    res.set('Cache-Control', 'no-store');
     if (unknownQuery(req, [])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 27 (698)
     const row = findShare(req.params.token);
     if (!row) return res.status(404).json({ error: 'Ye link ab kaam nahi karta, naya link mango' });
     const comments = db.prepare(
       `SELECT name, body, decision, created_at FROM share_comments
        WHERE share_id = ? ORDER BY id`).all(row.id);
-    res.json({ post: sharePostView(row), expires_at: row.expires_at, comments });
+    res.json({ post: sharePostView(row), expires_at: row.expires_at, comments,
+      may_change_status: shareMayChangePost(row),
+      approval_due_now: Boolean(row.date && postDueKarachi(row) <= karachiNowString()) });
   });
   app.post('/api/share/:token/comment', (req, res) => {
+    res.set('Cache-Control', 'no-store');
     if (unknownQuery(req, [])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 28 (712)
     if (unknownBody(req.body, ['name', 'body', 'decision'])) return res.status(400).json({ error: 'Ye field nahi chalta' }); // Cycle 25 (662)
     const row = findShare(req.params.token);
@@ -2875,8 +2882,8 @@ function createApp(db, options = {}) {
     if (body && !hasVisible(body)) {
       return res.status(400).json({ error: 'Comment mein dikhne wala text likho' }); // Cycle 30 (753)
     }
-    if (!body && decision === 'comment') {
-      return res.status(400).json({ error: 'Comment likho, ya approve/changes chuno' });
+    if (!body && (decision === 'comment' || decision === 'changes')) {
+      return res.status(400).json({ error: decision === 'changes' ? 'Describe what should change before submitting.' : 'Enter a comment first.' });
     }
     const count = db.prepare('SELECT COUNT(*) c FROM share_comments WHERE share_id = ?')
       .get(row.id).c;
@@ -2892,7 +2899,7 @@ function createApp(db, options = {}) {
     // tab hoti hai jab link admin/owner ne banaya ho. Faisla phir bhi
     // record ho jata hai, status waisa rehta hai.
     const creatorRole = row.workspace_id ? memberRole(db, row.workspace_id, row.user_id) : null;
-    const canApprove = !row.workspace_id || ['admin', 'owner'].includes(creatorRole);
+    const canApprove = shareMayChangePost(row);
     let approvedApplied = false;
     // Cycle 16 (425): share approve platform limit bypass nahi karta
     const fullPost = db.prepare('SELECT * FROM posts WHERE id = ?').get(row.post_id);
@@ -2932,13 +2939,13 @@ function createApp(db, options = {}) {
     // to wajah bhi saaf ati hai, khamoshi nahi.
     let decisionNote = '';
     if (decision === 'approve' && !approvedApplied) {
-      decisionNote = row.status === 'posted' ? 'Ye post pehle posted hai, approve se status nahi badla.'
+      decisionNote = row.feedback_only ? 'Client approval recorded. The post status is unchanged.' : row.status === 'posted' ? 'Ye post pehle posted hai, approve se status nahi badla.'
         : !canApprove ? (creatorRole ? 'Ye link editor ne banaya tha, team post ready admin ya owner karega. Approve record ho gaya hai.'
           : 'Link bananay wala ab is team mein admin/owner nahi hai, team post ready admin ya owner karega. Approve record ho gaya hai.') // Cycle 29 (749)
         : !row.date ? 'Post ki date nahi lagi, is liye approve par ready nahi hui. Pehle date lagao.'
         : 'Post abhi ready honay ki shart par poori nahi hai (limit ya date check karo), approve record ho gaya hai.';
     } else if (decision === 'changes' && !changesApplied) {
-      decisionNote = !canApprove
+      decisionNote = row.feedback_only ? 'Change request recorded. The post status is unchanged.' : !canApprove
         ? (creatorRole ? 'Ye link editor ne banaya tha, status admin ya owner badlay ga. Badalne wali baat record ho gayi hai.'
           : 'Link bananay wala ab is team mein admin/owner nahi hai, status admin ya owner badlay ga. Badalne wali baat record ho gayi hai.') // Cycle 29 (749)
         : row.status === 'posted' ? 'Ye post pehle posted hai, is liye status nahi badla. Badalne wali baat record ho gayi hai.'
@@ -2959,7 +2966,7 @@ function createApp(db, options = {}) {
     id: row.id, post_id: row.post_id, created_by: row.user_id,
     expires_at: row.expires_at, revoked: Boolean(row.revoked),
     active: !row.revoked && row.expires_at > nowIso(),
-    created_at: row.created_at,
+    created_at: row.created_at, feedback_only: Boolean(row.feedback_only),
     post: { platform: row.platform, account: row.account,
       text: sliceGraphemes(effectiveText(row), 280), status: row.status, // Cycle 22 (580) + Cycle 31 (783): owner bhi wahi shakl dekhta hai jo client ko jati hai
       date: row.date, time: row.time, workspace_id: row.workspace_id },
@@ -2968,7 +2975,7 @@ function createApp(db, options = {}) {
     last_comment_at: row.last_comment_at,
   });
   const shareLinkSelect = `
-    SELECT s.id, s.post_id, s.user_id, s.expires_at, s.revoked, s.created_at,
+    SELECT s.id, s.post_id, s.user_id, s.expires_at, s.revoked, s.created_at, s.feedback_only,
            p.platform, p.account, p.text, p.variants, p.status, p.date, p.time, p.workspace_id,
            (SELECT COUNT(*) FROM share_comments c WHERE c.share_id = s.id) AS comment_count,
            (SELECT COUNT(*) FROM share_comments c WHERE c.share_id = s.id AND c.decision = 'approve') AS approvals,

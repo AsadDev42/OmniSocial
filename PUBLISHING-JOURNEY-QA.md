@@ -121,3 +121,10 @@ Reproduce with `python scripts/qa_user_journeys.py` and `env -u NODE_USE_ENV_PRO
 - Editors can edit their own work and submit it for review, not approve or mark it Posted. Viewers and editors looking at peer-authored posts get a read-only detail or copy action, not an editable composer or mutation menu. This does not change personal draft permissions.
 - The authenticated post-list response supplies the viewer identity for authorship checks. Server reads of shared posts and publishing records require active membership; frontend controls do not replace server enforcement.
 - Chromium synthetic read-only fixtures exercised four roles in two workspaces at both 390 and 1440 pixels. No real workspace account, provider, or destructive action was used.
+
+## Sequential audit, Pass 14: client review links
+
+- The app confirms the post, 14-day lifetime, and link permissions before creating a client review link. The new link is revealed once with a copy button. No recipient is contacted. New links created in the app record feedback but cannot schedule or publish a post; the workspace approval flow remains separate.
+- A client can see the exact effective caption, first comment, media link, schedule and current queue status. A change request needs a reason. Review actions explain their effect, including additional confirmation for older links that can change status and may make an overdue post due.
+- Expired or revoked links expose only Close and a recovery instruction; no stale controls. The owner’s list distinguishes client feedback from current queue status and does not retain the raw link.
+- Chromium 390/1440 and a local API test exercised synthetic authorization, consent, feedback-only approval, revision notes, and revocation. No messages, real client reviews, provider sends or deployed changes were made.

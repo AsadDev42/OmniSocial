@@ -1589,18 +1589,49 @@ async function editPostResult(id){
     renderPosts();renderDash();return;}
   renderPosts();renderDash();toast("Result saved.");
 }
+const shareCreationInProgress=new Set();
+function showCreatedShareLink(link,expiry){
+  let dlg=document.getElementById("share-created");
+  if(!dlg){
+    dlg=document.createElement("dialog");dlg.id="share-created";dlg.className="ask";
+    dlg.setAttribute("aria-labelledby","share-created-title");
+    dlg.innerHTML='<div class="ask-pad"><h2 id="share-created-title">Client review link</h2><p class="sub" data-link-scope></p><input readonly aria-label="Client review link"><p role="status" data-copy-result></p><div class="ask-actions"><button type="button" class="ghost" data-link-done>Done</button><button type="button" class="btn" data-link-copy>Copy link</button></div></div>';
+    const input=dlg.querySelector("input"),status=dlg.querySelector("[data-copy-result]");
+    dlg.querySelector("[data-link-done]").addEventListener("click",()=>dlg.close());
+    dlg.querySelector("[data-link-copy]").addEventListener("click",async()=>{
+      try{await navigator.clipboard.writeText(input.value);status.textContent="Share link copied.";}
+      catch(e){input.select();status.textContent="Could not copy automatically. Copy the selected link manually.";}
+    });
+    dlg.addEventListener("close",()=>{input.value="";status.textContent="";});
+    document.body.append(dlg);
+  }
+  const input=dlg.querySelector("input");
+  dlg.querySelector("[data-link-scope]").textContent="Expires "+expiry+". Anyone with the link can review this post. Copy it before closing; it will not be shown again.";
+  input.value=link;
+  if(!dlg.open)dlg.showModal();
+  input.focus();input.select();
+}
 async function sharePostLink(id){
   const p=posts.find(x=>x.id===id);if(!p)return toast("This post no longer exists.");
-  const serverId=p.server_id||(p.workspace_id?p.id:null);
-  if(!backend.token||!serverId)
-    return toast("Sign in and sync the post to the server before creating a share link.");
+  if(!canEditPost(p))return toast("This workspace post is read-only for your role.");
+  const serverId=p.server_id;
+  if(!backend.token||!serverId)return toast("Sign in and sync the post to the server before creating a share link.");
+  if(shareCreationInProgress.has(serverId))return;
+  shareCreationInProgress.add(serverId);
   try{
-    const d=await beFetch("/api/posts/"+serverId+"/share",{method:"POST",body:"{}"});
-    const link=location.origin+location.pathname+"?share="+encodeURIComponent(d.token)
-      +"&be="+encodeURIComponent(backend.url);
-    copyText(link,"Share link copied. "+String(d.expires_at||"").slice(0,10)+" expires on this date. The client can comment or approve before then.");
+    if(!(await askConfirm("Create a 14-day client review link for "+p.platform+(p.account?" ("+p.account+")":"")+
+      "? Anyone with the link can see the caption and media and leave a decision. Client feedback will not schedule or publish the post. The link is shown once.",{safeDefault:true})))return;
+    const d=await beFetch("/api/posts/"+serverId+"/share",{method:"POST",body:JSON.stringify({days:14,feedback_only:true})});
+    if(!d.token||d.feedback_only!==true){
+      const unexpectedId=Number(d.id);
+      if(Number.isSafeInteger(unexpectedId)&&unexpectedId>0){try{await beFetch("/api/share/"+unexpectedId,{method:"DELETE"});}catch(e){}}
+      return toast("The server did not confirm a feedback-only link. Update the server before sharing.");
+    }
+    const link=location.origin+location.pathname+"?share="+encodeURIComponent(d.token)+"&be="+encodeURIComponent(backend.url);
+    showCreatedShareLink(link,String(d.expires_at||"").slice(0,10));
     loadShareLinks();
-  }catch(e){toast("Could not create a share link: "+e.message);}
+  }catch(e){toast("Could not create a feedback-only review link. Check your server and try again.");}
+  finally{shareCreationInProgress.delete(serverId);}
 }
 let shareNewsCount=0;
 async function loadShareLinks(){
@@ -1647,11 +1678,13 @@ async function loadShareLinks(){
       return `<div class="item"><div class="main">
         <div class="meta"><span>${esc((r.post&&r.post.platform)||r.platform||"Post")}${((r.post&&r.post.account)||r.account)?" — "+esc((r.post&&r.post.account)||r.account):""}</span>
         <span class="badge ${revoked||expired?"closed":"posted"}">${state}</span>
-        ${r.expires_at?`<span>Expire: ${esc(String(r.expires_at).slice(0,10))}</span>`:""}
-        <span>${plural(count,"client jawab","client jawab")}${fresh?", "+fresh+" naya":""}</span></div>
+        ${r.expires_at?`<span>Expires: ${esc(String(r.expires_at).slice(0,10))}</span>`:""}
+        <span>${plural(count,"client response","client responses")}${fresh?", "+fresh+" new":""}</span>
+        ${r.post?.status?`<span>Queue: ${esc(STATUS_LABEL[r.post.status]||r.post.status)}</span>`:""}
+        ${r.feedback_only?`<span>Feedback only</span>`:""}</div>
         <div class="text">${esc(sliceChars(String((r.post&&r.post.text)||r.text||r.post_text||""),160))}</div>
         ${latest?`<div class="desc mt2"><b>${esc(decLabel[latest.decision]||"Client feedback")}</b>${latest.name?" — "+esc(latest.name):""}${latest.body?": "+esc(latest.body):""}</div>`:""}
-        ${comments&&comments.length>1?`<details class="desc mt2"><summary>All jawab (${comments.length})</summary>${comments.map(c=>esc(decLabel[c.decision]||c.decision||"Jawab")+(c.name?" — "+esc(c.name):"")+(c.body?": "+esc(c.body):"")).join("<br>")}</details>`:""}
+        ${comments&&comments.length>1?`<details class="desc mt2"><summary>All responses (${comments.length})</summary>${comments.map(c=>esc(decLabel[c.decision]||c.decision||"Feedback")+(c.name?" — "+esc(c.name):"")+(c.body?": "+esc(c.body):"")).join("<br>")}</details>`:""}
         ${comments===null?'<div class="desc mt2">Could not load client feedback. Select Refresh.</div>':""}
       </div><div class="acts">
         ${link&&!revoked&&!expired?`<button type="button" class="plain" data-act="copyText" data-ev="click" data-args='["${escArg(link)}","Share link copied."]'>Copy link</button>`:""}
@@ -5030,6 +5063,31 @@ document.addEventListener("keydown",e=>{
 /* Cycle 7 (142): share link khulay to sirf wahi post dikhti hai.
    Backend address link mein hai, koi login/token nahi bheja jata. */
 let shareCtx=null;
+function shareFeedback(text,error=false){
+  const field=document.getElementById("share-feedback");
+  field.textContent=text;
+  field.classList.toggle("field-error",error);
+}
+function paintShareAvailability(available,knownPolicy){
+  const dlg=document.getElementById("share-dialog");
+  for(const field of [document.getElementById("share-name"),document.getElementById("share-comment"),...dlg.querySelectorAll('[data-act="sendShareDecision"]')]){
+    const decision=field.dataset.args;
+    field.hidden=!available;
+    field.disabled=!available||(!knownPolicy&&decision&&decision!=='["comment"]')||shareSending;
+  }
+}
+function shareUnavailable(){
+  const dlg=document.getElementById("share-dialog");
+  shareCtx=null;
+  shareFeedback("");
+  paintShareAvailability(false,false);
+  document.getElementById("share-sub").textContent="This link is no longer available.";
+  document.getElementById("share-body").textContent="Ask the person who shared this post for a new link.";
+  document.getElementById("share-comments").textContent="";
+  for(const id of ["share-name","share-comment"])document.getElementById(id).value="";
+  if(!dlg.open)dlg.showModal();
+  dlg.querySelector('[data-act="closeDialog"]')?.focus();
+}
 async function openShareView(){
   const q=new URLSearchParams(location.search);
   const token=q.get("share"),be=(q.get("be")||"").replace(/\/+$/,"");
@@ -5039,55 +5097,72 @@ async function openShareView(){
      link se bhi nahi chalta, token ghalat jagah nahi jata */
   if(parsed.username||parsed.password||parsed.search||parsed.hash)return;
   if(parsed.protocol!=="https:"&&!["localhost","127.0.0.1"].includes(parsed.hostname))return;
-  shareCtx={token:token,be:be};
   const dlg=document.getElementById("share-dialog");
+  if(!shareCtx)paintShareAvailability(false,false);
   try{
     const res=await fetch(be+"/api/share/"+encodeURIComponent(token));
     const d=await res.json().catch(()=>({}));
     if(!res.ok)throw new Error(d.error||"Link unavailable");
     const p=d.post||{};
+    const knownPolicy=typeof d.may_change_status==="boolean";
+    shareCtx={token,be,knownPolicy,mayChange:d.may_change_status===true,dueNow:d.approval_due_now===true,status:p.status};
+    paintShareAvailability(true,knownPolicy);
+    document.getElementById("share-sub").textContent=knownPolicy
+      ?shareCtx.mayChange?"This link can change the queue status. Review the effect before confirming a decision."
+        :"Feedback only. Your decision does not schedule or publish this post."
+      :"Comment only. The server has not confirmed the review permissions.";
     document.getElementById("share-body").innerHTML=
       `<div class="pv-card"><div class="meta"><span>${esc(p.platform||"")}${p.account?" — "+esc(p.account):""}</span>`
       +`<span>${esc(p.date||"")}${p.time?" "+esc(p.time):""}${p.timezone&&p.timezone!=="Asia/Karachi"?" ("+esc(p.timezone)+")":""}</span></div>` /* Cycle 15 (409) */
-      +`<div class="text">${esc(p.text||"")}</div>`
+      +`<p class="desc">Queue status: ${esc(STATUS_LABEL[p.status]||"Not available")}</p><div class="text">${esc(p.text||"")}</div>`
       +(p.comment?`<div class="desc mt2">First comment: ${esc(p.comment)}</div>`:"")
       +(safeUrl(p.media)?`<div class="desc mt2">Media: <a href="${esc(safeUrl(p.media))}" target="_blank" rel="noopener noreferrer">${esc(p.media)}</a></div>`:"")
       +`</div>`;
-    const dec={approve:"Approve kiya",changes:"Request changes",comment:"Comment"};
+    const dec={approve:"Approved by client",changes:"Changes requested",comment:"Comment"};
     document.getElementById("share-comments").innerHTML=(d.comments||[]).map(c=>
       `<div class="item"><div class="main"><div class="meta"><span>${esc(c.name||"Client")}</span><span>${esc(dec[c.decision]||c.decision)}</span></div>`
       +(c.body?`<div class="text">${esc(c.body)}</div>`:"")+`</div></div>`).join("");
     if(!dlg.open)dlg.showModal();
-  }catch(e){
-    document.getElementById("share-body").innerHTML='<div class="empty"><b>This link is no longer available.</b> '+esc(e.message)+'</div>';
-    if(!dlg.open)dlg.showModal();
-  }
+  }catch(e){shareUnavailable();}
 }
 let shareSending=false;
 async function sendShareDecision(decision){
-  if(!shareCtx||shareSending)return; // Cycle 9 (273): do click, do comment nahi
+  if(!shareCtx||shareSending||(!shareCtx.knownPolicy&&decision!=="comment"))return; /* Cycle 9 (273) */
+  const session=shareCtx;
+  shareFeedback("");
+  const name=document.getElementById("share-name").value.trim(),commentEl=document.getElementById("share-comment");
+  const body=preserveText(commentEl.value); /* Cycle 32 (800) */
+  if(charCount(name)>80||charCount(body)>2000)return shareFeedback("Use at most 80 characters for the name and 2,000 for the comment.",true); /* Cycle 18 (490) */
+  if((decision==="changes"||decision==="comment")&&!hasVisible(body)){
+    commentEl.focus();return shareFeedback(decision==="changes"?"Describe what should change.":"Enter a comment first.",true);
+  }
+  if(hasBadChars(name)||hasBadChars(body))return shareFeedback("Remove hidden control characters from the name or comment.",true);
   shareSending=true;
-  const shareBtns=document.querySelectorAll("#share-dialog .ask-actions button");
-  shareBtns.forEach(b=>b.disabled=true);
-  const name=document.getElementById("share-name").value.trim();
-  const body=preserveText(document.getElementById("share-comment").value); /* Cycle 32 (800) */
-  if(charCount(name)>80||charCount(body)>2000) /* Cycle 18 (490) */{shareSending=false;shareBtns.forEach(b=>b.disabled=false);
-    return toast("Use at most 80 characters for the name and 2,000 for the comment.");} /* Cycle 15 (409) */
-  if(decision==="comment"&&!body){shareSending=false;shareBtns.forEach(b=>b.disabled=false);
-    return toast("Enter a comment first.");}
-  if(hasBadChars(name)||hasBadChars(body)){shareSending=false;shareBtns.forEach(b=>b.disabled=false); /* Cycle 36 (878) */
-    return toast("Remove hidden control characters from the name or comment.");}
   try{
-    const res=await fetch(shareCtx.be+"/api/share/"+encodeURIComponent(shareCtx.token)+"/comment",{
+    if(session.mayChange&&decision!=="comment"){
+      const text=decision==="approve"?(session.dueNow
+        ?"Approve this post? If the schedule is valid, it may become Ready and due immediately."
+        :"Approve this post? If the schedule is valid, it may become Ready for publishing.")
+        :"Request changes? If the post is Ready, it may return to Review.";
+      if(!(await askConfirm(text,{safeDefault:true})))return;
+    }
+    paintShareAvailability(true,session.knownPolicy);
+    const res=await fetch(session.be+"/api/share/"+encodeURIComponent(session.token)+"/comment",{
       method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({name:name,body:body,decision:decision})});
+      body:JSON.stringify({name,body,decision})});
     const d=await res.json().catch(()=>({}));
-    if(!res.ok)throw new Error(d.error||"Could not send");
-    document.getElementById("share-comment").value="";
-    toast(d.note?d.note:decision==="approve"?(d.due_immediately?"Post approved. Its scheduled time has passed, so it is due now.":d.approved_applied||d.post_status==="ready"||d.post_status==="posted"?"Post approved. Thank you.":"Approval submitted for the team to review."):decision==="changes"?"Change request sent.":"Comment bhej diya"); /* Cycle 17 (468) + Cycle 27 (708) + Cycle 28 (718) */
-    openShareView();
-  }catch(e){toast(e.message);}
-  finally{shareSending=false;shareBtns.forEach(b=>b.disabled=false);}
+    if(res.status===404||res.status===410){shareUnavailable();return;}
+    if(!res.ok||d.ok!==true)throw new Error("Review could not be saved. Your text is still here; try again.");
+    commentEl.value="";
+    const notice=decision==="approve"?(d.approved_applied
+      ?d.due_immediately?"Approved and due now. This does not confirm delivery.":"Approved. The post is Ready, not Posted."
+      :"Approval recorded. The queue status is unchanged.")
+      :decision==="changes"?(d.changes_applied?"Changes requested. The post returned to Review.":"Changes requested. The queue status is unchanged.")
+      :"Comment saved.";
+    await openShareView(); /* Cycle 17 (468) + Cycle 27 (708) + Cycle 28 (718) */
+    if(shareCtx)shareFeedback(notice);
+  }catch(e){shareFeedback(e.message,true);}
+  finally{shareSending=false;if(shareCtx)paintShareAvailability(true,shareCtx.knownPolicy);}
 }
 renderOnboard();checkNotifications(false);openShareView();
 setInterval(()=>{if(!document.hidden)checkNotifications(false);},3600000); /* Cycle 15 (421): page khula rahe to due ki khabar bhi ati hai, din mein aik dafa */

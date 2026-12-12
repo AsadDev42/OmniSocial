@@ -679,3 +679,4 @@ body {
 
 /* Shared workspace controls must stay hidden regardless of button styling. */
 #s-connect button[hidden], #s-team button[hidden] { display: none; }
+#share-dialog [hidden] { display: none; }
