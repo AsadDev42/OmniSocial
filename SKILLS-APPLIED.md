@@ -5,8 +5,8 @@ khilaf check kiya gaya: jo relevant thi wo asal mein implement hui, jo nahi
 thi us ki wajah likhi hai. Sirf naam nahi lagaya gaya.
 
 Sources: `mcp-skills-plugins` (top 50 + installed + posts),
-`video-editing-collection` (105 repos), `~/workspace/muse-tools` (34 repos),
-`~/workspace/custom-skills` (16 skills), The Agency (271 agents).
+`video-editing-collection` (105 repos), `~/workspace/muse-tools` (36 folders),
+`~/workspace/custom-skills` (17 skills), The Agency (271 agents).
 
 ## A) Asal mein implement hua
 
@@ -16,7 +16,7 @@ Sources: `mcp-skills-plugins` (top 50 + installed + posts),
 | UI/UX Pro Max (`nextlevelbuilder/ui-ux-pro-max-skill`) | `design-tokens.css`, `DESIGN-SYSTEM.md` | Three-layer tokens primitive → semantic → component, type scale, 4pt spacing, component states |
 | Unslop (`heydamir/unslop`, CC BY 4.0) | Tool + website | Graphite ramp, aik violet accent, AI labels/gradient/glow/emoji hataye, mono sirf code ke liye, sach wali copy |
 | frontend-design (anthropics/skills) ke principles | Website hero, tool layout | Asymmetric hero, rows cards ki jagah, operator density, generic template nahi |
-| web-design-guidelines (vercel-labs/agent-skills) ke principles | `DESIGN-CHECKLIST.md` 100 items | Focus-visible, touch target 40px, input 16px mobile, aria labels, reduced-motion, forced-colors, print |
+| web-design-guidelines (vercel-labs/agent-skills) ke principles | `DESIGN-CHECKLIST.md` 100 items | Focus-visible, touch target 40px (coarse pointer par 44px), input 16px mobile, aria labels, reduced-motion, forced-colors, print |
 | modern-web-guidance (GoogleChrome) ke principles | Tool JS/CSS | `text-wrap: balance/pretty`, `color-scheme`, service worker + manifest (PWA), clipboard fallback, hash routing |
 | style-dictionary (muse-tools) ka token tareeqa | `design-tokens.css` | Tokens aik file mein, tool/website/light theme sab wahi semantic naam use karte hain |
 | lucide / radix / mantine / material-ui / ant-design (reference) | Design system faislay | Icon font nahi lagaya (halki file, emoji/label rule), component states un ke pattern par: hover/active/disabled/focus |
@@ -63,7 +63,8 @@ lagi: caption templates aur prompt bank mein reel hook/shot-list walay
 prompts, hashtag sets (video editing, design, AI video), best times
 Reels/Shorts/TikTok ke hisaab se, media link field Drive/video ke liye.
 FFmpeg/Whisper/Remotion/HyperFrames tool ke andar nahi chal sakte (browser
-file hai, server nahi) — ye Creative Studio team ke peeche ka kaam hai,
+file hai, optional backend bhi sirf data/scheduler ke liye hai, render ke
+liye nahi) — ye Creative Studio team ke peeche ka kaam hai,
 AGENTS.md mein waisa hi likha hai.
 
 ## B) Relevant nahi, wajah ke saath
@@ -72,9 +73,10 @@ AGENTS.md mein waisa hi likha hai.
   yt-dlp, whisper, remotion, ComfyUI, manim, three.js, GSAP, lottie,
   motion, react-spring): editor/render ka kaam hai, scheduler ke andar
   nahi chalta. Creative Studio ke liye alag rakhe hain.
-- **Backend MCPs** (Firebase, Supabase, Prisma): OmniSocial ka waada hi
-  hai koi server/login nahi, data browser mein. Backend lagana product
-  ka asal faida khatam kar dega.
+- **Backend MCPs** (Firebase, Supabase, Prisma): ye nahi lagaye. Baad mein
+  apna halka optional backend bana (`backend/`, Express + SQLite,
+  32 endpoints, 9 tests) jo sirf tab chalta hai jab user khud chalaye;
+  default waada wohi hai: koi server/login lazmi nahi, data browser mein.
 - **Paid/API-key MCPs** (Replicate, ElevenLabs, Brave/Tavily/Exa/
   Firecrawl paid tiers): free-only rule. Research browser search se hui.
 - **Figma MCP + figma-use**: koi Figma file is product ki nahi hai,

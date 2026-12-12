@@ -1,12 +1,16 @@
 /* OmniSocial design tokens
    Three layers (UI/UX Pro Max design-system): primitive -> semantic -> component.
    Values follow Unslop tokens: graphite neutral ramp, one accent, 4pt spacing.
-   Unslop by Damir Sokolovsky (@heydamir), CC BY 4.0. */
+   Unslop by Damir Sokolovsky (@heydamir), CC BY 4.0.
+   Sirf wohi tokens rakhe hain jo asal mein istemal hotay hain; dead tokens
+   hata diye gaye hain (2026-12-12 fix batch D). Neeche chand central base
+   rules bhi hain (selection, placeholder, reduced-motion) taake tool aur
+   website dono par aik hi bartao ho. */
 :root{
   color-scheme:dark;
   /* ---- Primitive: graphite ramp (dark) ---- */
   --graphite-950:#0f0f10; --graphite-900:#141415; --graphite-850:#19191b;
-  --graphite-800:#232325; --graphite-700:#2e2e31;
+  --graphite-800:#232325;
   --graphite-100:#ededed; --graphite-300:#a1a1a6; --graphite-400:#9d9da4;
   /* ---- Primitive: accent + semantic hues ---- */
   --violet-400:#a78bfa; --violet-500:#8b5cf6; --violet-600:#7c4dff;
@@ -14,19 +18,20 @@
   /* ---- Primitive: type. Mono sirf asal code ke liye hai, labels/meta ke liye nahi ---- */
   --font-sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   --font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  --text-xs:12px; --text-sm:13px; --text-base:14px; --text-md:15px;
+  --text-sm:13px; --text-base:14px; --text-md:15px;
   --text-lg:17px; --text-read:16px; --text-lead:18px; --text-xl:20px; --text-2xl:28px; --text-3xl:36px;
   --text-display:56px;
-  --leading-tight:1.15; --leading-body:1.55;
+  --leading-body:1.55;
   --weight-regular:400; --weight-medium:500; --weight-semibold:600;
   /* ---- Primitive: spacing, 4pt scale ---- */
   --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px;
   --space-5:20px; --space-6:24px; --space-8:32px; --space-10:40px;
   --space-12:48px; --space-16:64px; --space-20:80px; --space-24:96px;
   /* ---- Primitive: radius, motion ---- */
-  --radius-sm:6px; --radius-md:10px; --radius-lg:14px; --radius-xl:18px;
+  --radius-sm:6px; --radius-md:10px; --radius-lg:14px;
+  --radius-control:8px; /* button, input, nav row: sab controls ka aik radius */
   --ease:cubic-bezier(0.22,1,0.36,1);
-  --duration-fast:140ms; --duration-base:200ms; --duration-slow:360ms;
+  --duration-fast:140ms; --duration-base:200ms;
 
   /* ---- Semantic ---- */
   --color-bg:var(--graphite-900);
@@ -35,12 +40,22 @@
   --color-surface-deep:var(--graphite-950);
   --color-border:rgba(237,237,237,.08);
   --color-border-strong:rgba(237,237,237,.16);
+  /* Control (input/button) ka border gehra hai: WCAG 1.4.11 ke 3:1 se
+     oopar, raised surface par 3.4:1, page background par 3.9:1. Hairline
+     border sirf sajawati divider ke liye hai, control ki pehchan ke liye nahi. */
+  --color-border-control:rgba(237,237,237,.40);
   --color-text:var(--graphite-100);
   --color-text-secondary:var(--graphite-300);
   --color-text-muted:var(--graphite-400);
+  /* Placeholder: entered text se halka lekin parha ja sakay.
+     Raised input surface par 5.8:1 (4.5:1 se oopar). */
+  --color-placeholder:var(--graphite-400);
+  /* Selection: violet-500 par safed text sirf 4.2:1 tha, is liye gehra
+     violet-600: safed text 4.8:1. */
+  --color-selection-bg:var(--violet-600);
+  --color-selection-text:#ffffff;
   --color-accent:var(--violet-500);
   --color-accent-hover:var(--violet-400);
-  --color-accent-text:#ffffff;
   --color-success:var(--green-400);
   --color-warning:var(--amber-400);
   --color-danger:var(--red-400);
@@ -49,18 +64,15 @@
   --shadow-float:0 8px 24px rgba(0,0,0,.35);
 
   /* ---- Component ---- */
-  --button-height:40px; --button-height-sm:32px; --button-height-lg:48px;
-  --button-radius:8px;
+  --control-height:40px; /* button aur input ki mushtarka height */
+  --button-height:var(--control-height); --button-height-lg:48px;
+  --button-radius:var(--radius-control);
   --button-primary-bg:var(--graphite-100); --button-primary-text:var(--graphite-950);
   --button-primary-bg-hover:#ffffff;
-  --button-secondary-bg:var(--color-surface-raised);
   --card-bg:var(--color-surface); --card-radius:var(--radius-lg);
-  --card-padding:var(--space-5);
-  --input-bg:var(--color-surface-raised); --input-radius:8px;
-  --input-height:40px;
-  --nav-row-height:36px; --nav-radius:8px;
-  --badge-radius:var(--radius-sm);
-  --button-accent-bg:var(--violet-600); --button-accent-bg-hover:var(--violet-500);
+  --input-bg:var(--color-surface-raised); --input-radius:var(--radius-control);
+  --input-height:var(--control-height);
+  --nav-row-height:36px; --nav-radius:var(--radius-control);
 }
 
 /* ---- Light theme: same semantic tokens, daylight values (contrast checked) ---- */
@@ -69,9 +81,37 @@
   --color-bg:#f7f7f5; --color-surface:#ffffff; --color-surface-raised:#efefec;
   --color-surface-deep:#ececea;
   --color-border:rgba(20,20,21,.12); --color-border-strong:rgba(20,20,21,.24);
+  /* Raised surface par 3.2:1, page background par 3.4:1 (3:1 se oopar). */
+  --color-border-control:rgba(20,20,21,.48);
   --color-text:#171719; --color-text-secondary:#45454c; --color-text-muted:#55555e;
+  /* Raised input surface par 6.4:1. */
+  --color-placeholder:#55555e;
+  /* Safed text is par 7.1:1. */
+  --color-selection-bg:#6d28d9; --color-selection-text:#ffffff;
   --color-accent:#6d28d9; --color-accent-hover:#5b21b6;
   --color-success:#14713f; --color-warning:#92580a; --color-danger:#b4232a; --color-info:#1d4ed8;
   --button-primary-bg:#171719; --button-primary-text:#ffffff; --button-primary-bg-hover:#2b2b2e;
   --shadow-float:0 8px 24px rgba(20,20,21,.16);
+}
+
+/* ---- Central base rules (tool + website dono ke liye) ---- */
+body{line-height:var(--leading-body)}
+:root ::selection{background:var(--color-selection-bg);color:var(--color-selection-text)}
+input::placeholder,textarea::placeholder{color:var(--color-placeholder);opacity:1}
+
+/* Touch par har control kam az kam 44px: button, input aur nav row teeno.
+   Desktop (fine pointer) par dense 40px / nav 36px rehta hai. */
+@media (pointer:coarse){
+  :root{--control-height:44px; --nav-row-height:44px}
+}
+
+/* Reduced motion aik hi jagah: transitions ke saath animations bhi band,
+   pseudo-elements samait, aur smooth scroll bhi. */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{
+    animation-duration:.01ms!important;
+    animation-iteration-count:1!important;
+    transition-duration:.01ms!important;
+    scroll-behavior:auto!important;
+  }
 }

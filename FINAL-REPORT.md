@@ -10,8 +10,8 @@ product (The Agency), skills: UI/UX Pro Max, Unslop, SEO checklist.
 |---|---|
 | Security | XSS escape har jagah, safe links, import validation, CSP, koi secret nahi, koi tracking nahi. Tafseel SECURITY.md mein |
 | Accessibility | Labels/aria-labels har input par, focus ring, toast aria-live, contrast tokens se, reduced-motion, mobile nav labels ke saath |
-| Performance | Tool 52 KB, website 25 KB, koi library nahi, system font fallback, aik chhoti CSS file |
-| SEO/AEO/GEO | 292 items check: done 94, partial 38, missing 24, N/A 136 (SEO-CHECK.md). Is sweep mein privacy page + schema sameAs bhi lag gaya |
+| Performance | Koi library/framework nahi, system font fallback, aik tokens CSS file, inline CSS/JS |
+| SEO/AEO/GEO | 292 items check: done 96, partial 38, missing 22, N/A 136 (SEO-CHECK.md). Is sweep mein privacy page + schema sameAs bhi lag gaya |
 | Design | Design system tokens, AI labels hataye hue, mono sirf code ke liye, dono pages aik andaaz |
 | Product | Queue, calendar, bulk schedule, evergreen recycle, approval status, outreach, analytics, bio links, connect checklist, export/import, sab code parh kar verify |
 | Docs | README, PRODUCT, ONBOARDING, MCP-CONNECT, COMPETITORS, CHANGELOG, SECURITY, SEO-CHECK, DESIGN-SYSTEM |
@@ -36,7 +36,21 @@ product (The Agency), skills: UI/UX Pro Max, Unslop, SEO checklist.
 2. GitHub repo Settings, Pages, branch main on karna. Phir website aur tool live.
 3. Live honay ke baad: GSC + Bing mein sitemap submit, OG image PNG version.
 
-Us ke baad AI ko bol kar publish aur schedule shuru ho jayega.
+Us ke baad AI ko bol kar publish aur schedule shuru ho jayega. Tab tak
+publish copy-paste hai, yehi sach hai.
+
+## Fix batch D — 2026-12-12
+
+- Tokens: dead tokens hataye (84 tokens reh gaye), `--radius-control`,
+  gehra `--color-border-control`, `--color-placeholder`, selection
+  contrast theek, body line-height token, coarse pointer par 44px
+  heights, reduced-motion central (animation + pseudo-elements)
+- Service worker v2: sirf ok jawab cache, offline navigation fallback,
+  API cache band, duplicate shell entries hatayi
+- Manifest: maskable icons, id, categories, shortcuts
+- `LICENSE` MIT (Asad Farooq)
+- Docs sach: backend optional (32 endpoints, 9 tests), publish abhi
+  copy-paste, counts har jagah aik jaisay
 
 ## Skills pass — 2026-12-12 (SKILLS-APPLIED.md)
 

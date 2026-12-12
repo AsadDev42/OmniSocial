@@ -35,7 +35,7 @@ Ye chhoti static site hai (website + tool, GitHub Pages), is liye bohat se items
 ## Is check mein fix kiya gaya
 - Title keyword ke saath: "OmniSocial — Free Social Media Scheduler in One File"
 - Meta description keyword + wajah, canonical, robots meta (snippet eligible)
-- OG/Twitter tags mukammal, OG image (website/og.svg)
+- OG/Twitter tags mukammal, OG image asal PNG 1200x630 (website/og.png)
 - JSON-LD schema: WebSite, SoftwareApplication (price 0, author), FAQPage
 - Keyword pehle 100 alfaaz mein natural: "free social media scheduler"
 - Semantic main landmark, footer internal links (Features/MCP/FAQ)

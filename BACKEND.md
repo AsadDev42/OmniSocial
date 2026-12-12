@@ -1,10 +1,17 @@
 # OmniSocial Backend
 
-Tool pehle sirf browser mein chalta tha (localStorage). Backend lagne se data
-server par save hota hai, har device se milta hai, scheduler waqt par post
-publish queue mein daalta hai, aur AI ko MCP se posts/accounts/outreach miltay hain.
+Tool default mein sirf browser mein chalta hai (localStorage). Backend
+chalao to data server par save hota hai, har device se milta hai, scheduler
+waqt par post publish queue mein daalta hai, aur AI ko MCP se
+posts/accounts/outreach miltay hain.
 
-Backend optional hai. Na chalao to tool pehle ki tarah chalta rahega.
+Backend bilkul optional hai, product ki shart nahi. Na chalao, deploy na
+karo, ya backend band par jaye — tool pehle ki tarah localStorage par
+chalta rahega, koi feature band nahi hota. Backend sirf do cheezon ke
+liye hai: data ka sync/backup server par, aur scheduler ki publish queue.
+Publish khud backend bhi nahi karta: BulkPublish key ho to koshish hoti
+hai, na ho to post copy-paste queue mein jati hai (neeche tafseel hai).
+Kul 32 endpoints aur 9 tests hain.
 
 ## Kya hai andar
 
@@ -35,14 +42,14 @@ Phir:
 
 ```
 npm start        # http://localhost:3000
-npm test         # 8 tests
+npm test         # 9 tests
 ```
 
 Tool kholo, Library section mein Backend wala hissa hai. Address
 `http://localhost:3000`, email aur password daal kar Account banao, phir
 "Data server par bhejo". Doosray device par login karke "Server se data lao".
 
-## API endpoints (kul 31)
+## API endpoints (kul 32)
 
 Auth (3):
 
@@ -59,7 +66,7 @@ Har resource par 4 (list, create, update, delete), kul 6 resources = 24:
 - `/api/library` — kind (hashtag/prompt/template/note), name, content
 - `/api/bio-links` — name, url, sort
 
-Baqi (4):
+Baqi (5):
 
 - `GET /health`
 - `GET /api/posts/due` — ready posts jin ka waqt aa gaya
@@ -166,5 +173,5 @@ chaho to karenge. Abhi ke liye SQLite wala backend sab se halka aur free hai.
 - `backend/src/auth.js` — scrypt + JWT
 - `backend/src/scheduler.js` — publish queue worker
 - `backend/mcp-server.js` — MCP tools
-- `backend/test/api.test.js` — 8 tests, `npm test`
+- `backend/test/api.test.js` — 9 tests, `npm test`
 - `backend/.env.example` — saaray env vars ki list

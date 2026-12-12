@@ -1,12 +1,38 @@
+# OmniSocial robots.txt
+# Decision (12 December 2026): this is a public site, so search crawlers,
+# AI search/citation bots and AI training crawlers are all explicitly
+# allowed. Nothing here is private; the tool itself holds user data only
+# in each visitor's own browser. If that decision changes, the training
+# bots below (GPTBot, ClaudeBot, CCBot, Google-Extended,
+# Applebot-Extended) are the ones to switch to Disallow.
+
 User-agent: *
 Allow: /
 
-# AI search citation bots welcome
+# AI search and citation bots
 User-agent: OAI-SearchBot
 Allow: /
+
 User-agent: Claude-SearchBot
 Allow: /
+
 User-agent: PerplexityBot
+Allow: /
+
+# AI training crawlers, allowed by the decision above
+User-agent: GPTBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: CCBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Applebot-Extended
 Allow: /
 
 Sitemap: https://asaddev42.github.io/OmniSocial/sitemap.xml

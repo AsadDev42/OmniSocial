@@ -40,7 +40,7 @@ Verdict fix ke baad ka hai. Jo partial hai wo sach mein partial hai, chhupaya na
 26. Body text contrast 4.5:1 se zyada (15.7:1) — Website: done · Tool: done
 27. Secondary/muted contrast 4.5:1 se zyada (7.2/6.8:1) — Website: done · Tool: done
 28. Status rangon ka contrast theek, danger halka kiya — Website: done · Tool: done
-29. Accent button par safed text 4.5:1 (violet-600 token) — Website: done · Tool: done
+29. Selection/accent par safed text 4.5:1 se oopar (violet-600, 4.8:1) — Website: done · Tool: done
 30. Rang akela matlab nahi deta, text label saath hai — Website: done · Tool: done
 31. Border hairline hai, neon/glow nahi — Website: done · Tool: done
 32. Light theme bhi hai — Website: done · Tool: done
@@ -98,7 +98,7 @@ Verdict fix ke baad ka hai. Jo partial hai wo sach mein partial hai, chhupaya na
 ## Mobile aur responsive
 
 71. Nav mobile par labels ke saath nazar ata hai — Website: done · Tool: done
-72. Touch target 40px, coarse pointer par baray — Website: done · Tool: done
+72. Touch target 40px, coarse pointer par 44px — Website: done · Tool: done
 73. Input font mobile par 16px, iOS zoom nahi — Website: done · Tool: done
 74. Preview/rows mobile par stack hotay hain — Website: done · Tool: done
 75. Calendar mobile par chips chhupti hain, din rehta hai — Website: done · Tool: done
@@ -121,9 +121,9 @@ Verdict fix ke baad ka hai. Jo partial hai wo sach mein partial hai, chhupaya na
 
 ## Motion
 
-89. Aik easing curve, teen durations — Website: done · Tool: done
+89. Aik easing curve, do durations (140/200ms) — Website: done · Tool: done
 90. Loop/bounce/hover-scale animation nahi — Website: done · Tool: done
-91. prefers-reduced-motion par transitions band — Website: done · Tool: done
+91. prefers-reduced-motion par transitions + animations band (central, pseudo samait) — Website: done · Tool: done
 
 ## AI slop patterns
 
@@ -156,8 +156,8 @@ Verdict fix ke baad ka hai. Jo partial hai wo sach mein partial hai, chhupaya na
 - Nested a>button hataya, link-button aik hi element hai
 - Labels: caption, bulk, bio, account note, connect checkbox sab par label/aria-label
 - Input types: url/search/inputmode/autocomplete; mobile input 16px (iOS zoom band)
-- Touch target coarse pointer par 40px; website nav/footer links 40px
-- Contrast: danger rang halka (#f2555a), accent button token violet-600 (safed text 4.8:1)
+- Touch target coarse pointer par 40px; website nav/footer links 40px (baad mein 44px, fix batch D)
+- Contrast: danger rang halka (#f2555a), selection violet-600 (safed text 4.8:1)
 - color-scheme dark: date/time picker aur scrollbar dark theme se mel khate hain
 - Font stack system hai, Inter/JetBrains naam thay lekin load nahi hotay thay, wo jhoot hataya
 - Undefined .mono class hatayi, meta-text laga; charbar progressbar bana aria values ke saath
@@ -176,3 +176,11 @@ Verdict fix ke baad ka hai. Jo partial hai wo sach mein partial hai, chhupaya na
 - PWA manifest + service worker offline cache + icons, install ho sakta hai
 - Mobile nav scroll fade ishara, headings text-wrap balance dono jagah
 - Analytics growth usi platform ke pichlay record se, bar par aria-label
+
+## Fix batch D (2026-12-12)
+
+- Dead tokens hataye, kul 84 tokens; `--radius-control` 8px sab controls ke liye
+- Control border gehra (`--color-border-control`, 3:1 se oopar), placeholder rang token se (5.8:1 dark / 6.4:1 light)
+- Selection contrast theek (dark 4.8:1, light 7.1:1), body line-height token se
+- Coarse pointer par button/input/nav height 44px
+- Reduced-motion central rule tokens file mein: animation + pseudo-elements samait

@@ -783,7 +783,7 @@ const localDate=(d=new Date())=>d.getFullYear()+"-"+String(d.getMonth()+1).padSt
 const validDate=v=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(v||""))return false;const d=new Date(v+"T00:00:00");return !isNaN(d)&&localDate(d)===v};
 const validTime=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v||"");
 const PLATFORM_ALIASES={instagram:"Instagram",ig:"Instagram",insta:"Instagram",linkedin:"LinkedIn",li:"LinkedIn",facebook:"Facebook",fb:"Facebook",youtube:"YouTube",yt:"YouTube",tiktok:"TikTok",tt:"TikTok",x:"X (Twitter)",twitter:"X (Twitter)","x (twitter)":"X (Twitter)",threads:"Threads"};
-const resolvePlatform=v=>PLATFORM_ALIASES[String(v||"").trim().toLowerCase()]||null;
+const resolvePlatform=v=>{const k=String(v||"").trim().toLowerCase();return PLATFORM_ALIASES[k]||Object.keys(LIMITS).find(x=>x.toLowerCase()===k)||null;};
 const normPlatform=v=>resolvePlatform(v)||"Instagram";
 let uidLast=0;
 const uid=()=>{const now=Date.now()*1000;uidLast=now>uidLast?now:uidLast+1;return uidLast;};

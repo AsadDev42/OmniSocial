@@ -1,7 +1,10 @@
 # OmniSocial Security
 
-OmniSocial aik static tool hai: koi server nahi, koi account nahi, koi tracking nahi.
-Data sirf tumharay browser ke localStorage mein rehta hai.
+OmniSocial default mein aik static tool hai: koi server lazmi nahi, koi
+account lazmi nahi, koi tracking nahi. Data tumharay browser ke
+localStorage mein rehta hai. Aik optional backend bhi hai (`backend/`);
+sirf jab tum khud us ka address daal kar login karo tab data wahan jata
+hai. Backend na chalao to kuch bhi browser se bahir nahi jata.
 
 ## Kya check kiya gaya (2026-12-12 final sweep)
 
@@ -15,17 +18,38 @@ Data sirf tumharay browser ke localStorage mein rehta hai.
 - **Secrets**: repo mein koi API key, password ya token nahi hai.
   `mcp.json` mein sirf placeholder `YAHAN_APNI_KEY_DAALO` hai. Asli key sirf
   apni machine ki local copy mein daalo, Git mein kabhi nahi.
-- **CSP**: dono pages par Content-Security-Policy meta hai, bahir ka script,
-  object aur form submit band hai. `connect-src 'none'`, tool kahin phone nahi karta.
+- **CSP**: dono pages par Content-Security-Policy meta hai, bahir ka script
+  aur object band hai, form sirf apni site par submit ho sakta hai.
+  Website ka `connect-src 'self'` hai, wo kahin phone nahi karti. Tool ka
+  `connect-src` https aur localhost ki ijazat deta hai taake optional
+  backend se baat ho sakay; backend address tum khud daaltay ho, tool
+  khud kahin connect nahi hota.
 - **External links**: sab `target="_blank" rel="noopener noreferrer"` ke saath.
 - **Referrer**: `strict-origin-when-cross-origin`.
 - **Tracking**: koi analytics, cookie ya pixel nahi.
 - **Load-time sanitize**: purana ya kharab localStorage load par bhi wahi
   whitelist/safe-link check se guzarta hai jo import par lagta hai.
-- **Service worker**: sirf apni site ki files cache karta hai (offline ke
-  liye), bahir ki request ko haath nahi lagata, data kahin nahi bhejta.
+- **Service worker** (cache v2): sirf apni site ki app-shell files cache
+  karta hai (offline ke liye), sirf kamyab (ok) jawab cache hota hai,
+  backend API (`/api/`) aur health check kabhi cache nahi hotay aur unhein
+  haath bhi nahi lagata, bahir ki request ko bhi nahi. Data kahin nahi bhejta.
 - **Passwords**: OmniSocial kabhi social password nahi mangta. Account connect
   sirf platform ki apni OAuth screen se hota hai (BulkPublish waghera ke zariye).
+
+## Optional backend ki security
+
+- Password scrypt hash mein save hota hai, plain kabhi nahi. Login par
+  JWT token milta hai (7 din), secret sirf backend ki `.env` mein hai.
+- Tool token browser ke localStorage (`sm-backend`) mein rakhta hai.
+  Sach ye hai ke localStorage wala token usi browser mein chalnay wala
+  koi bhi script parh sakta hai; is liye token 7 din mein expire hota
+  hai aur Backend logout dabane se foran saaf ho jata hai.
+- Har query prepared statement hai, input validation har field par hai,
+  rate limit hai (auth 20/15 minute, API 300/minute per IP), CORS sirf
+  allowlist origins ko hai.
+- `.env` aur database file Git mein kabhi nahi jatay (`.gitignore`).
+- Backend address https lazmi hai (localhost chhor kar), taake password
+  aur token raste mein na parhay ja sakain.
 
 ## Hadain (sach wali baat)
 
@@ -33,7 +57,9 @@ Data sirf tumharay browser ke localStorage mein rehta hai.
   hain, meta CSP us ka badal nahi hai. Clickjacking ka risk is tool ke liye
   kam hai kyun ke koi login ya paisa is mein nahi hai.
 - localStorage usi browser mein hai. Browser data saaf kiya to data gaya,
-  is liye Library se backup export karte raho.
+  is liye Library se backup export karte raho. Optional backend par sync
+  kiya ho to data wahan bhi hai, lekin backend deploy karna aur us ki
+  hifazat tumhari zimmedari hai.
 - Apni machine par koi aur script chal raha ho to wo localStorage parh sakta
   hai, ye har browser tool ki had hai.
 

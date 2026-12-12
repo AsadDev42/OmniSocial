@@ -40,7 +40,7 @@ design ideas aur reel concepts aik jagah.
 - Pehle se hai:
   - The Agency ke 271 agents (design, copywriting, social media specialists)
   - OmniSocial mein caption templates, hashtag bank aur AI prompt bank
-  - Video editing collection (95 repos: Whisper, FFmpeg, Remotion, HyperFrames waghera)
+  - Video editing collection (105 repos: Whisper, FFmpeg, Remotion, HyperFrames waghera)
   - Claude/Antigravity skills collections
 - Banana baqi hai:
   - Tool ke andar aik click par caption/hook generate karna

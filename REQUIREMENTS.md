@@ -76,7 +76,7 @@ lazmi (localhost chhor kar), 30 second timeout par saaf error. Backend band ho t
 tool localStorage par pehle ki tarah chalta hai.
 
 ### 12. Backend API aur scheduler
-31 endpoints: auth 3, 6 resources CRUD 24, health, due, queue, sync GET/POST.
+32 endpoints: auth 3, 6 resources CRUD 24, health, due, queue, sync GET/POST (5). 9 tests pass.
 Validation har field par (date asal calendar date, time HH:MM, URL sirf http/https,
 status enum, khali platform/text reject). Rate limit, CORS allowlist, security
 headers, prepared statements. Scheduler har minute due ready posts publish queue
@@ -95,6 +95,55 @@ dabta hai. SEO meta/schema/sitemap/robots/llms mojood.
 
 ### 15. Aam usool
 - Har button/card/link/input ka handler asal function se milay, koi dead click nahi.
-- Mobile: nav labels ke saath, touch target 40px, text katta nahi.
+- Mobile: nav labels ke saath, touch target 40px (coarse pointer par 44px), text katta nahi.
 - AI labels nahi, mono sirf code ke liye, design tokens aik hi system.
 - Koi secret repo mein nahi, API key sirf .env/local config mein.
+
+## Nayi requirements (2026-12-12 shaam, Asad)
+
+### 16. Saaray social connections, aik baar
+- Har bara platform connect ho sakay: Instagram (har account alag), Facebook Page/Group,
+  LinkedIn Profile/Page, YouTube, TikTok, X, Threads, Pinterest, Snapchat,
+  WhatsApp Business, Telegram, Discord, Reddit, Google Business, Bluesky, Mastodon, Tumblr.
+- Aik baar OAuth approve, phir bar bar login nahi. Connection backend mein save,
+  token encrypted, expiry se pehle refresh. Refresh fail ho to sirf usi account par
+  "Dobara connect karo", baqi chaltay rahen.
+- Marzi se disconnect kabhi bhi: confirm ke saath, token foran delete, status foran update.
+- Jo platform MCP (BulkPublish/Upload-Post/PostFast) support nahi karta, wahan sach
+  likha ho ke direct OAuth roadmap hai. Jhoota "connected" nahi.
+- 19 platforms ki list tang na ho: search + status filter, connected pehle,
+  group headings (Roz walay / Baqi), aik screen par haal samajh aye.
+
+### 17. Team, roles ke saath
+- Workspace, email invite (token aik baar, hash save), roles owner/admin/editor/viewer.
+- Editor draft/review, admin/owner ready approve, viewer sirf dekhe. Backend bhi rokay.
+- Role badalna, member hatana, access foran band. Audit log har connect/disconnect/
+  invite/role/approve ka.
+- Team section ka layout: workspace haal upar, invite aik line, members list saaf,
+  invite accept alag chhota hissa. Backend login na ho to saaf wajah aur rasta.
+
+### 18. Har platform ka live preview
+- Composer mein jaise likho waisa preview: profile naam, caption, media, pehla comment,
+  limit se zyada hissa kata hua nazar aye, character count live.
+- Preview platform switch asaan ho, 19 tabs ki bheer nahi: chuna hua platform pehle,
+  baqi select se. Mobile par preview caption ke neeche, kata nahi.
+- Website demo mein bhi platform badal kar preview badle.
+
+### 19. Dynamic aur interactive, poora platform
+- Live search/filter/sort har list mein, drag-drop queue aur calendar, Undo,
+  keyboard shortcuts, live counts, backend sync haal sidebar mein.
+- Website: clickable demo tabs, try-it composer, pricing toggle, FAQ accordion.
+- Animation halki, reduced-motion par band, koi AI slop chamak nahi.
+
+### 20. Design aur zuban
+- Website English, tool Roman Urdu. Koi AI look/labels nahi: eyebrow label, numbered
+  section, mono sajawat, badge dabay, gradient, emoji decoration sab mana.
+- Proper design system: design-tokens.css hi sach hai, hardcoded rang nahi
+  (platform brand rang sirf content ke tor par).
+- UI/UX Pro Max + Unslop usool, mobile 320px tak theek, touch target 40px+.
+
+### 21. Backend aur MCP publish
+- Backend proper: auth, CRUD, scheduler, connections, team, audit, security
+  (rate limit, validation, prepared statements, koi secret repo mein nahi).
+- MCP se publish: BulkPublish primary, Upload-Post/PostFast documented.
+  Key na ho to copy-paste mode, website/tool mein sach likha ho.

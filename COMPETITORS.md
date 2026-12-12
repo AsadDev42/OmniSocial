@@ -134,25 +134,31 @@ kamzor hai, aur OmniSocial kahan asal mein jeet sakta hai.
 1. **Qeemat.** Sab se sasta asal competitor bhi $5–15/mahina leta hai aur
    limits lagata hai. OmniSocial Rs 0 hai, koi post limit nahi, koi account
    limit nahi. 10 accounts par Buffer $60/mahina, Hootsuite $99 — hum 0.
-2. **Aik file, koi server nahi.** Postiz self-host mushkil hai, baqi sab
+2. **Aik file, server lazmi nahi.** Postiz self-host mushkil hai, baqi sab
    SaaS hain — account banao, login karo, data un ke paas. OmniSocial file
-   kholo aur kaam shuru, data apne browser mein.
+   kholo aur kaam shuru, data apne browser mein. Optional backend hai
+   (32 endpoints) lekin wo tumhari marzi hai, shart nahi.
 3. **Roman Urdu.** Koi competitor Roman Urdu mein nahi hai. Pakistan ke
    freelancer/creator ke liye ye asal farq hai, sajawat nahi.
 4. **Outreach saath hai.** Koi scheduler brand outreach ka hisaab nahi rakhta
    — kis ko DM gaya, follow-up kab due hai. Agency walay bande ke liye ye
    roz ka kaam hai, aur sirf humaray paas hai.
-5. **AI/MCP pehle din se.** Buffer/Metricool MCP baad mein laye, humari bunyad
-   hi ye hai: AI ko bolo, post schedule. BulkPublish free tier se shuru.
+5. **AI/MCP ki bunyad.** Buffer/Metricool MCP baad mein laye, humari bunyad
+   hi ye hai: AI ko bolo, post schedule. Sach ye hai ke BulkPublish account
+   abhi connect nahi hua, is liye aaj publish copy-paste hai; MCP wala
+   rasta tayyar hai, connect karna baqi hai.
 6. **Sach bolna.** Competitors ki websites har cheez perfect dikhati hain.
    Hum likhtay hain kya bana hai aur kya baqi hai. Chhoti audience mein
    bharosa hi sab kuch hai.
 
 ## Kahan hum peeche hain — jhoot nahi bolna
 
-- Seedha publish abhi nahi hota, MCP connect karna parta hai. Buffer waghera
-  pehle din se publish kartay hain.
-- Data browser mein hai, gum ho sakta hai. Un ka data cloud mein mehfooz hai.
+- Seedha publish abhi nahi hota, pehle BulkPublish MCP connect karna
+  parta hai, tab tak copy-paste hai. Buffer waghera pehle din se publish
+  kartay hain. BulkPublish free plan par roz 1 post ki had bhi hai.
+- Default data browser mein hai, gum ho sakta hai. Optional backend par
+  sync kar saktay ho lekin deploy tumhein khud karna hai. Un ka data
+  cloud mein mehfooz hai.
 - Asal analytics API se nahi atay, haath se likhne partay hain.
 - Inbox nahi hai — comments/DMs yahan nahi atay.
 - Team, roles, client workspaces nahi hain. Aik banda, aik browser.

@@ -1,14 +1,23 @@
 {
   "mcpServers": {
+    "omnisocial": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["backend/mcp-server.js"],
+      "env": { "OMNI_USER_ID": "1" }
+    },
     "bulkpublish": {
+      "type": "stdio",
       "command": "npx",
       "args": ["-y", "@bulkpublish/mcp-server"],
       "env": { "BULKPUBLISH_API_KEY": "YAHAN_APNI_KEY_DAALO" }
     },
     "upload-post": {
+      "type": "http",
       "url": "https://mcp.upload-post.com/mcp"
     },
     "postfast": {
+      "type": "http",
       "url": "https://mcp.postfa.st/mcp"
     }
   }

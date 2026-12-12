@@ -134,3 +134,367 @@ test('QA fixes: invalid date, empty post, sync absent key preserve', async () =>
   const after = await call('GET', '/api/library');
   assert.strictEqual(after.json.library.length, n);
 });
+
+// ---------- FIX batch B tests ----------
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { duePosts, karachiNowString } = require('../src/scheduler');
+
+async function freshApp(options = {}) {
+  const freshDb = openDb(':memory:');
+  const app = createApp(freshDb, { jwtSecret: 'test-secret', ...options });
+  const srv = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
+  const freshBase = `http://127.0.0.1:${srv.address().port}`;
+  const freshCall = async (method, p, body, tok) => {
+    const res = await fetch(freshBase + p, {
+      method,
+      headers: { 'Content-Type': 'application/json', ...(tok ? { Authorization: `Bearer ${tok}` } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return { status: res.status, headers: res.headers, json: await res.json().catch(() => ({})) };
+  };
+  const reg = await freshCall('POST', '/api/auth/register', { email: 'fresh@test.pk', password: 'password123' });
+  return { db: freshDb, app, srv, base: freshBase, call: freshCall, token: reg.json.token, userId: reg.json.user.id };
+}
+
+function seedDuePost(freshDb, userId, extra = {}) {
+  const info = freshDb.prepare(
+    `INSERT INTO posts (user_id, platform, text, date, time, status, recycle)
+     VALUES (?, 'Instagram', ?, ?, ?, 'ready', ?)`
+  ).run(userId, extra.text || 'Due', extra.date || '2020-01-01', extra.time || '09:00', extra.recycle || 0);
+  return Number(info.lastInsertRowid);
+}
+
+test('B: headers Permissions-Policy/CORP + CORS max-age', async () => {
+  const res = await fetch(base + '/health', { headers: { Origin: 'http://localhost:3000' } });
+  assert.match(res.headers.get('permissions-policy'), /camera=\(\)/);
+  assert.strictEqual(res.headers.get('cross-origin-resource-policy'), 'same-origin');
+  assert.strictEqual(res.headers.get('access-control-max-age'), '86400');
+  const pre = await fetch(base + '/api/posts', { method: 'OPTIONS', headers: { Origin: 'http://localhost:3000' } });
+  assert.strictEqual(pre.status, 204);
+  assert.strictEqual(pre.headers.get('access-control-max-age'), '86400');
+});
+
+test('B: type coercion sakht (whitespace, object text, connected string, analytics, ready baghair date)', async () => {
+  assert.strictEqual((await call('POST', '/api/posts', { platform: '   ', text: 'x' })).status, 400);
+  assert.strictEqual((await call('POST', '/api/posts', { platform: 'Instagram', text: { a: 1 } })).status, 400);
+  assert.strictEqual((await call('POST', '/api/posts', { platform: 'Instagram', text: 123 })).status, 400);
+  assert.strictEqual((await call('POST', '/api/posts', { platform: 'Instagram', text: 'x', status: 'ready' })).status, 400);
+  assert.strictEqual((await call('POST', '/api/posts', { platform: 'Instagram', text: 'x', status: 'ready', date: '' })).status, 400);
+  assert.strictEqual((await call('POST', '/api/accounts', { platform: 'Threads', handle: '@x', connected: 'false' })).status, 400);
+  assert.strictEqual((await call('POST', '/api/accounts', { platform: 'Threads', handle: '@x', connected: 'true' })).status, 400);
+  assert.strictEqual((await call('POST', '/api/analytics', {})).status, 400);
+  assert.strictEqual((await call('POST', '/api/analytics', { platform: 'Instagram', followers: '' })).status, 400);
+  assert.strictEqual((await call('POST', '/api/analytics', { platform: 'Instagram', followers: '100' })).status, 400);
+  assert.strictEqual((await call('POST', '/api/analytics', { platform: 'Instagram', followers: -5 })).status, 400);
+  assert.strictEqual((await call('POST', '/api/analytics', { platform: 'Instagram', followers: 1.5 })).status, 400);
+  assert.strictEqual((await call('POST', '/api/analytics', { platform: 'Instagram', followers: 1000000000001 })).status, 400);
+  assert.strictEqual((await call('POST', '/api/analytics', { date: '', platform: '', followers: 0, reach: 0 })).status, 400);
+  // PUT se ready baghair date bhi reject, date ke saath theek
+  const draft = await call('POST', '/api/posts', { platform: 'Instagram', text: 'draft bina date' });
+  assert.strictEqual(draft.status, 201);
+  assert.strictEqual((await call('PUT', `/api/posts/${draft.json.id}`, { status: 'ready' })).status, 400);
+  assert.strictEqual((await call('PUT', `/api/posts/${draft.json.id}`, { status: 'ready', date: '2030-01-01' })).status, 200);
+  assert.strictEqual((await call('PUT', `/api/posts/${draft.json.id}`, { date: '' })).status, 400);
+});
+
+test('B: duplicate account 409 (POST aur PUT)', async () => {
+  const first = await call('POST', '/api/accounts', { platform: 'YouTube', handle: '@asad', connected: true });
+  assert.strictEqual(first.status, 201);
+  const dup = await call('POST', '/api/accounts', { platform: 'YouTube', handle: '@asad' });
+  assert.strictEqual(dup.status, 409);
+  const other = await call('POST', '/api/accounts', { platform: 'YouTube', handle: '@doosra' });
+  assert.strictEqual(other.status, 201);
+  const putDup = await call('PUT', `/api/accounts/${other.json.id}`, { handle: '@asad' });
+  assert.strictEqual(putDup.status, 409);
+});
+
+test('B: sync non-array wipe block + invalid items error report, purana data mehfooz', async () => {
+  const beforePosts = (await call('GET', '/api/posts')).json.posts.length;
+  const nonArray = await call('POST', '/api/sync', { posts: 'sab ura do' });
+  assert.strictEqual(nonArray.status, 400);
+  assert.ok(nonArray.json.errors.some((e) => e.key === 'posts'));
+  assert.strictEqual((await call('GET', '/api/posts')).json.posts.length, beforePosts);
+
+  const invalid = await call('POST', '/api/sync', {
+    posts: [{ platform: 'Instagram', text: 'theek hai' }, { platform: 'Instagram' }, { platform: 'X', text: 'y', status: 'ready' }],
+    accounts: [{ platform: 'Instagram', handle: '@a' }, { platform: 'Instagram', handle: '@a' }],
+  });
+  assert.strictEqual(invalid.status, 400);
+  assert.strictEqual(invalid.json.errors.length, 3);
+  assert.ok(invalid.json.errors.some((e) => e.key === 'posts' && e.index === 1));
+  assert.ok(invalid.json.errors.some((e) => e.key === 'accounts' && /[Dd]uplicate/.test(e.error)));
+  // Kuch bhi save/wipe nahi hua
+  assert.strictEqual((await call('GET', '/api/posts')).json.posts.length, beforePosts);
+});
+
+test('B: password/email max length + object credentials reject + unknown user login 401', async () => {
+  assert.strictEqual((await call('POST', '/api/auth/register',
+    { email: `${'a'.repeat(250)}@test.pk`, password: 'password123' }, false)).status, 400);
+  assert.strictEqual((await call('POST', '/api/auth/register',
+    { email: 'lamba@test.pk', password: 'x'.repeat(129) }, false)).status, 400);
+  assert.strictEqual((await call('POST', '/api/auth/register',
+    { email: 'obj@test.pk', password: { a: 1 } }, false)).status, 400);
+  assert.strictEqual((await call('POST', '/api/auth/login',
+    { email: 'koi-nahi@test.pk', password: 'password123' }, false)).status, 401);
+  assert.strictEqual((await call('POST', '/api/auth/login',
+    { email: 'asad@test.pk', password: 'x'.repeat(129) }, false)).status, 400);
+});
+
+test('B: production mein JWT secret kam az kam 32', () => {
+  const freshDb = openDb(':memory:');
+  assert.throws(() => createApp(freshDb, { jwtSecret: 'chhota', nodeEnv: 'production' }), /32/);
+  assert.ok(createApp(freshDb, { jwtSecret: 'x'.repeat(32), nodeEnv: 'production' }));
+  assert.ok(createApp(freshDb, { jwtSecret: 'chhota', nodeEnv: 'development' }));
+});
+
+test('B: trust proxy default band, env/option se on', async () => {
+  const a = await freshApp();
+  assert.strictEqual(a.app.get('trust proxy'), false);
+  a.srv.close();
+  const b = await freshApp({ trustProxy: '1' });
+  assert.strictEqual(b.app.get('trust proxy'), 1);
+  b.srv.close();
+  process.env.TRUST_PROXY = '1';
+  try {
+    const c = await freshApp();
+    assert.strictEqual(c.app.get('trust proxy'), 1);
+    c.srv.close();
+  } finally { delete process.env.TRUST_PROXY; }
+});
+
+test('B: rate limit Retry-After + auth/me alag bucket + Map safai', async () => {
+  const f = await freshApp();
+  let last;
+  for (let i = 0; i < 21; i++) {
+    last = await f.call('POST', '/api/auth/login', { email: 'fresh@test.pk', password: 'ghalat-password' });
+  }
+  assert.strictEqual(last.status, 429);
+  assert.ok(Number(last.headers.get('retry-after')) >= 1);
+  assert.ok(last.json.retryAfter >= 1);
+  // Login bucket full honay par bhi /me chalta hai (alag bucket)
+  const me = await f.call('GET', '/api/auth/me', undefined, f.token);
+  assert.strictEqual(me.status, 200);
+  // Map safai: purani entry sweep se gayab
+  f.app.locals.rateLimitBuckets.set('auth:1.2.3.4', { windowMs: 1000, times: [Date.now() - 5000] });
+  f.app.locals.sweepRateLimits();
+  assert.strictEqual(f.app.locals.rateLimitBuckets.has('auth:1.2.3.4'), false);
+  f.srv.close();
+});
+
+test('B: scheduler JSON-RPC error par false published nahi', async () => {
+  const f = await freshApp();
+  const postId = seedDuePost(f.db, f.userId);
+  const realFetch = global.fetch;
+  global.fetch = async () => ({
+    ok: true, status: 200,
+    text: async () => JSON.stringify({ jsonrpc: '2.0', id: 1, error: { code: -32000, message: 'account connect nahi' } }),
+  });
+  try {
+    const results = await runOnce(f.db, { BULKPUBLISH_API_KEY: 'test-key' });
+    assert.strictEqual(results.length, 1);
+    assert.strictEqual(results[0].state, 'failed');
+    assert.match(results[0].detail, /account connect nahi/);
+    assert.strictEqual(f.db.prepare('SELECT status FROM posts WHERE id = ?').get(postId).status, 'ready');
+  } finally { global.fetch = realFetch; f.srv.close(); }
+});
+
+test('B: scheduler isError result aur khali jawab bhi published nahi', async () => {
+  const f = await freshApp();
+  seedDuePost(f.db, f.userId);
+  const realFetch = global.fetch;
+  global.fetch = async () => ({
+    ok: true, status: 200,
+    text: async () => JSON.stringify({ jsonrpc: '2.0', id: 1, result: { isError: true, content: [{ type: 'text', text: 'limit khatam' }] } }),
+  });
+  try {
+    const results = await runOnce(f.db, { BULKPUBLISH_API_KEY: 'test-key' });
+    assert.strictEqual(results[0].state, 'failed');
+    assert.match(results[0].detail, /limit khatam/);
+  } finally { global.fetch = realFetch; f.srv.close(); }
+});
+
+test('B: scheduler fetch timeout', async () => {
+  const f = await freshApp();
+  seedDuePost(f.db, f.userId);
+  const realFetch = global.fetch;
+  global.fetch = (url, opts) => new Promise((_, reject) => {
+    opts.signal.addEventListener('abort', () => {
+      const e = new Error('timed out'); e.name = 'TimeoutError'; reject(e);
+    });
+  });
+  try {
+    const results = await runOnce(f.db, { BULKPUBLISH_API_KEY: 'test-key', BULKPUBLISH_TIMEOUT_MS: '50' });
+    assert.strictEqual(results[0].state, 'failed');
+    assert.match(results[0].detail, /timeout/);
+  } finally { global.fetch = realFetch; f.srv.close(); }
+});
+
+test('B: stuck queued recovery + copy_paste baad mein key se publish', async () => {
+  const f = await freshApp();
+  const postId = seedDuePost(f.db, f.userId);
+  f.db.prepare(
+    `INSERT INTO publish_queue (user_id, post_id, due_at, state, created_at)
+     VALUES (?, ?, '2020-01-01 09:00', 'queued', datetime('now', '-1 hour'))`
+  ).run(f.userId, postId);
+  // Key nahi: stuck queued recover hokar copy_paste mein jati hai
+  let results = await runOnce(f.db, {});
+  assert.strictEqual(results.length, 1);
+  assert.strictEqual(results[0].state, 'copy_paste');
+  const stuck = f.db.prepare("SELECT * FROM publish_queue WHERE detail LIKE 'stuck-queued-recovered:%'").get();
+  assert.ok(stuck && stuck.state === 'failed');
+  // Baghair key dobara nahi uthti
+  assert.strictEqual((await runOnce(f.db, {})).length, 0);
+  // Key aa jaye to copy_paste wali khud publish ho jati hai
+  const realFetch = global.fetch;
+  global.fetch = async () => ({
+    ok: true, status: 200,
+    text: async () => JSON.stringify({ jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: 'ok' }] } }),
+  });
+  try {
+    results = await runOnce(f.db, { BULKPUBLISH_API_KEY: 'test-key' });
+    assert.strictEqual(results.length, 1);
+    assert.strictEqual(results[0].state, 'published');
+    assert.strictEqual(f.db.prepare('SELECT status FROM posts WHERE id = ?').get(postId).status, 'posted');
+  } finally { global.fetch = realFetch; f.srv.close(); }
+});
+
+test('B: recycle date publish walay din (Karachi aaj) se', async () => {
+  const f = await freshApp();
+  seedDuePost(f.db, f.userId, { recycle: 7 });
+  const realFetch = global.fetch;
+  global.fetch = async () => ({
+    ok: true, status: 200,
+    text: async () => JSON.stringify({ jsonrpc: '2.0', id: 1, result: { content: [] } }),
+  });
+  try {
+    // 2026-12-12T20:00Z = Karachi 2026-12-13 01:00, recycle draft 2026-12-20 ki honi chahiye
+    const results = await runOnce(f.db, { BULKPUBLISH_API_KEY: 'k' }, new Date('2026-12-12T20:00:00Z'));
+    assert.strictEqual(results[0].state, 'published');
+    const copy = f.db.prepare("SELECT * FROM posts WHERE status = 'draft'").get();
+    assert.strictEqual(copy.date, '2026-12-20');
+  } finally { global.fetch = realFetch; f.srv.close(); }
+});
+
+test('B: per-post try/catch, aik fail baqi chaltay hain', async () => {
+  const f = await freshApp();
+  const badId = seedDuePost(f.db, f.userId, { text: 'bad wali' });
+  seedDuePost(f.db, f.userId, { text: 'theek wali' });
+  f.db.exec(
+    `CREATE TRIGGER fail_one BEFORE UPDATE ON publish_queue
+     WHEN NEW.state = 'published' AND OLD.post_id = ${badId}
+     BEGIN SELECT RAISE(ABORT, 'boom'); END;`
+  );
+  const realFetch = global.fetch;
+  global.fetch = async () => ({
+    ok: true, status: 200,
+    text: async () => JSON.stringify({ jsonrpc: '2.0', id: 1, result: { content: [] } }),
+  });
+  try {
+    const results = await runOnce(f.db, { BULKPUBLISH_API_KEY: 'k' });
+    assert.strictEqual(results.length, 2);
+    assert.strictEqual(results.filter((r) => r.state === 'failed').length, 1);
+    assert.strictEqual(results.filter((r) => r.state === 'published').length, 1);
+  } finally { global.fetch = realFetch; f.srv.close(); }
+});
+
+test('B: due Asia/Karachi waqt se, server timezone se nahi', async () => {
+  const f = await freshApp();
+  const karachi = karachiNowString();
+  const asUtc = new Date(karachi.replace(' ', 'T') + ':00Z');
+  const fmt = (d) => d.toISOString().slice(0, 10) + ' ' + d.toISOString().slice(11, 16);
+  const pastKarachi = fmt(new Date(asUtc.getTime() - 60 * 60 * 1000)).split(' ');
+  const futureKarachi = fmt(new Date(asUtc.getTime() + 2 * 60 * 60 * 1000)).split(' ');
+  const dueId = seedDuePost(f.db, f.userId, { date: pastKarachi[0], time: pastKarachi[1] });
+  seedDuePost(f.db, f.userId, { date: futureKarachi[0], time: futureKarachi[1] });
+  const due = duePosts(f.db, {});
+  assert.deepStrictEqual(due.map((p) => p.id), [dueId]);
+  f.srv.close();
+});
+
+test('B: MCP validation (protocol version, date/time/status/brand/limit integer)', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'omni-mcp-'));
+  const child = spawn(process.execPath, [path.join(__dirname, '..', 'mcp-server.js')], {
+    env: { ...process.env, DATABASE_PATH: path.join(dir, 'test.db'), OMNI_USER_ID: '1' },
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  const lines = [];
+  let buffer = '';
+  child.stdout.setEncoding('utf8');
+  child.stdout.on('data', (chunk) => {
+    buffer += chunk;
+    let idx;
+    while ((idx = buffer.indexOf('\n')) >= 0) {
+      const line = buffer.slice(0, idx).trim();
+      buffer = buffer.slice(idx + 1);
+      if (line) lines.push(JSON.parse(line));
+    }
+  });
+  const send = (msg) => child.stdin.write(JSON.stringify(msg) + '\n');
+  const waitFor = async (id) => {
+    for (let i = 0; i < 100; i++) {
+      const found = lines.find((l) => l.id === id);
+      if (found) return found;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    throw new Error(`MCP jawab nahi aya id=${id}: ${JSON.stringify(lines)}`);
+  };
+  try {
+    send({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '9999-99-99' } });
+    const init = await waitFor(1);
+    assert.notStrictEqual(init.result.protocolVersion, '9999-99-99');
+    assert.ok(['2024-11-05', '2025-03-26', '2025-06-18'].includes(init.result.protocolVersion));
+
+    send({ jsonrpc: '2.0', id: 2, method: 'initialize', params: { protocolVersion: '2024-11-05' } });
+    assert.strictEqual((await waitFor(2)).result.protocolVersion, '2024-11-05');
+
+    const callTool = async (id, name, args) => {
+      send({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } });
+      return waitFor(id);
+    };
+    assert.strictEqual((await callTool(3, 'create_post',
+      { platform: 'Instagram', text: 'x', date: '2026-02-30' })).result.isError, true);
+    assert.strictEqual((await callTool(4, 'create_post',
+      { platform: 'Instagram', text: 'x', time: '25:99' })).result.isError, true);
+    assert.strictEqual((await callTool(5, 'create_post',
+      { platform: 'Instagram', text: 'x', status: 'hacked' })).result.isError, true);
+    assert.strictEqual((await callTool(6, 'create_post',
+      { platform: 'Instagram', text: 'x', status: 'ready' })).result.isError, true);
+    assert.strictEqual((await callTool(7, 'create_post',
+      { platform: '   ', text: 'x' })).result.isError, true);
+    assert.strictEqual((await callTool(8, 'list_posts', { limit: 1.5 })).result.isError, true);
+    assert.strictEqual((await callTool(9, 'list_posts', { limit: '10' })).result.isError, true);
+    assert.strictEqual((await callTool(10, 'list_posts', { status: 'hacked' })).result.isError, true);
+    assert.strictEqual((await callTool(11, 'list_outreach', { status: 'hacked' })).result.isError, true);
+    assert.strictEqual((await callTool(12, 'add_outreach', { brand: '   ' })).result.isError, true);
+    assert.strictEqual((await callTool(13, 'add_outreach',
+      { brand: 'Brand', date: '12-12-2026' })).result.isError, true);
+    assert.strictEqual((await callTool(14, 'delete_post', { id: 1.5 })).result.isError, true);
+    const okPost = await callTool(15, 'create_post',
+      { platform: 'Instagram', text: 'theek post', date: '2030-01-01', time: '09:00', status: 'ready' });
+    assert.notStrictEqual(okPost.result.isError, true);
+    const okOutreach = await callTool(16, 'add_outreach', { brand: 'Brand', date: '2026-12-12' });
+    assert.notStrictEqual(okOutreach.result.isError, true);
+  } finally {
+    child.stdin.end();
+    child.kill();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('B: mcp.json omnisocial server + type http, .gitignore secrets', () => {
+  const root = path.join(__dirname, '..', '..');
+  const mcp = JSON.parse(fs.readFileSync(path.join(root, 'mcp.json'), 'utf8'));
+  assert.ok(mcp.mcpServers.omnisocial);
+  assert.deepStrictEqual(mcp.mcpServers.omnisocial.args, ['backend/mcp-server.js']);
+  assert.strictEqual(mcp.mcpServers['upload-post'].type, 'http');
+  assert.strictEqual(mcp.mcpServers.postfast.type, 'http');
+  for (const gi of [path.join(root, '.gitignore'), path.join(root, 'backend', '.gitignore')]) {
+    const content = fs.readFileSync(gi, 'utf8');
+    for (const pattern of ['mcp.local.json', '.env*', '*.pem', '*.key']) {
+      assert.ok(content.split('\n').includes(pattern), `${gi} mein ${pattern} nahi hai`);
+    }
+  }
+});

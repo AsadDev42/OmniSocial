@@ -4,8 +4,16 @@ Har platform ka alag MCP bananay ki zaroorat nahi. Aik MCP server saaray platfor
 (Instagram, LinkedIn, Facebook, YouTube, TikTok, X, Threads) manage karta hai.
 Tum sirf accounts connect karo, baqi post/schedule/analytics MCP se hoga.
 
+Haal abhi ye hai: koi MCP connect nahi hua, publish copy-paste hai.
+Neeche walay teen options tayyar hain, account bana kar connect karna
+Asad ka step hai (poora flow MCP-CONNECT.md mein). Is ke ilawa apna
+optional backend ka MCP server bhi hai (`backend/mcp-server.js`, 9 tools)
+jo posts/accounts/outreach database se deta hai; wo publish nahi karta,
+wo data ke liye hai.
+
 ## Option 1 — BulkPublish (FREE, recommended)
 - 15 platforms, MCP server included, free account: https://app.bulkpublish.com
+- Free plan ki had: 3 channels, roz 1 post (COMPETITORS.md)
 - Hosted MCP: https://mcp.bulkpublish.com/mcp
 - Local: npx -y @bulkpublish/mcp-server
 - Tools: create_post, list_channels, upload_media, get_analytics, inbox (DM/comments)

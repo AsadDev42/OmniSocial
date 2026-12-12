@@ -34,8 +34,9 @@ hotay hain. Poori tafseel MCP-CONNECT.md mein hai, short version ye hai:
    MCP-CONNECT.md follow karke API key apni local `mcp.json` mein daalo
 
 > Connect kiye baghair bhi tool chalta hai: post likho, queue mein rakho,
-> copy karke khud platform par paste kar do. Connect karnay ke baad
-> AI assistant seedha publish/schedule kar sakta hai.
+> copy karke khud platform par paste kar do. Abhi yehi asal tareeqa hai.
+> Connect karnay ke baad AI assistant seedha publish/schedule kar sakega.
+> BulkPublish free plan par roz 1 post ki had hai, ye yaad rakho.
 
 ## Step 2 — Pehli post likho (2 minute)
 
@@ -70,8 +71,10 @@ dabao — har platform ki limit ke hisaab se caption copy ho jayega.
 5. Weekly content plan bhi Calendar mein hai: Monday tutorial reel,
    Tuesday LinkedIn + design, Wednesday before/after, waghera
 
-MCP connect ho to AI assistant ko bolo: "kal 9 baje Instagram aur
+MCP connect ho jaye to AI assistant ko bolo: "kal 9 baje Instagram aur
 LinkedIn par ye post schedule karo" — wo BulkPublish se schedule kar dega.
+Tab tak schedule ka matlab hai: post queue/calendar mein tayyar, waqt par
+copy karke khud paste karna hai.
 
 ## Step 4 — Brand outreach (roz ka kaam)
 
@@ -111,11 +114,20 @@ LinkedIn par ye post schedule karo" — wo BulkPublish se schedule kar dega.
 - Din 4: outreach mein 10 brands add karo
 - Din 7: analytics mein followers/reach likho, haftay ka haal dekho
 
+## Optional: backend sync (lazmi nahi)
+
+Tool baghair backend ke poora chalta hai. Agar data doosray device par
+bhi chahiye to optional backend hai (BACKEND.md): backend chalao/deploy
+karo, phir tool ki Library mein us ka address, email aur password daal
+kar login karo, "Data server par bhejo" se sync ho jayega. Backend band
+ho to tool localStorage par pehle ki tarah chalta rehta hai.
+
 ## Masla ho to
 
 - Post nazar nahi aa rahi? Queue mein search/filter check karo
 - Data ghayab lag raha hai? Wahi browser use karo jahan pehle tha,
   ya backup Import karo
-- Publish nahi ho raha? Pehle Connect Accounts checklist aur
+- Publish nahi ho raha? Seedha publish abhi hai hi nahi, copy-paste
+  wala tareeqa use karo. MCP ke liye Connect Accounts checklist aur
   MCP-CONNECT.md ke steps check karo
 - Kuch aur? README.md aur PRODUCT.md mein poori tafseel hai

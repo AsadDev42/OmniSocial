@@ -7,11 +7,20 @@ function hashPassword(password) {
   return `scrypt:${salt}:${hash}`;
 }
 
+// Timing attack se bachao: user na milay to login is dummy hash par verify karta
+// hai, taake scrypt ka waqt dono sooraton mein aik jaisa lagay
+const dummyHash = hashPassword(crypto.randomBytes(24).toString('hex'));
+
 function verifyPassword(password, stored) {
-  const parts = String(stored).split(':');
-  if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
+  const pw = typeof password === 'string' ? password : '';
+  const parts = String(stored || '').split(':');
+  if (parts.length !== 3 || parts[0] !== 'scrypt' || !parts[1] || !parts[2]) {
+    // Kharab stored hash par bhi utna hi scrypt kaam karo, phir false
+    crypto.scryptSync(pw, 'omnisocial-dummy-salt', 64);
+    return false;
+  }
   const expected = Buffer.from(parts[2], 'hex');
-  const actual = crypto.scryptSync(password, parts[1], 64);
+  const actual = crypto.scryptSync(pw, parts[1], 64);
   return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
 }
 
@@ -38,4 +47,4 @@ function verifyToken(token, secret) {
   } catch { return null; }
 }
 
-module.exports = { hashPassword, verifyPassword, signToken, verifyToken };
+module.exports = { hashPassword, verifyPassword, signToken, verifyToken, dummyHash };

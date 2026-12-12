@@ -1,5 +1,33 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Page not found — OmniSocial</title><meta name="robots" content="noindex">
-<style>body{background:#19191b;color:#f5f5f4;font-family:system-ui,sans-serif;padding:64px 24px;line-height:1.6}a{color:#c4b5fd}</style></head>
-<body><h1>This page does not exist</h1><p>Go to the <a href="/OmniSocial/website/">OmniSocial website</a> or <a href="/OmniSocial/">open the tool</a>.</p></body></html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#141415">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Page not found — OmniSocial</title>
+<meta name="description" content="This OmniSocial page does not exist. Go to the OmniSocial website or open the tool.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%2319191b'/><circle cx='50' cy='50' r='14' fill='%238b5cf6'/></svg>">
+<script>try{var th=localStorage.getItem("sm-theme");if(th)document.documentElement.dataset.theme=th}catch(e){}</script>
+<link rel="stylesheet" href="design-tokens.css">
+<style>
+  *{box-sizing:border-box;margin:0}
+  body{background:var(--color-bg);color:var(--color-text);font-family:var(--font-sans);line-height:1.6;font-size:var(--text-read)}
+  main{max-width:720px;margin:auto;padding:var(--space-16) var(--space-6)}
+  h1{font-size:var(--text-2xl);font-weight:var(--weight-semibold);letter-spacing:-.01em;margin-bottom:var(--space-4)}
+  p{color:var(--color-text-secondary)}
+  .links{display:flex;gap:var(--space-5);flex-wrap:wrap;margin-top:var(--space-6)}
+  .links a{color:var(--color-text);text-underline-offset:3px;display:inline-flex;align-items:center;min-height:44px}
+  :focus-visible{outline:none;box-shadow:var(--focus-ring)}
+</style>
+</head>
+<body>
+<main id="main" tabindex="-1">
+  <h1>This page doesn't exist</h1>
+  <p>The link may be old, or the address may have a typo in it. Both of these work:</p>
+  <p class="links"><a href="website/">OmniSocial website</a><a href="index.html">Open the tool</a></p>
+</main>
+</body>
+</html>

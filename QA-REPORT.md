@@ -2,6 +2,9 @@
 
 Har card, button, link aur flow code parh kar trace kiya gaya. Static ginati script
 se nikali, dynamic rows (post/outreach/bio/calendar din) code se ginay.
+Neeche wali ginati is QA pass (2026-12-12) ki hai; baad ke fix batches se
+buttons/inputs ki tadaad badal sakti hai. Backend ke counts pakkay hain:
+32 endpoints, 9 tests, MCP 9 tools.
 
 ## Kya check hua
 
@@ -14,7 +17,7 @@ se nikali, dynamic rows (post/outreach/bio/calendar din) code se ginay.
 | Inline handlers (onclick/onchange/oninput) | 38 |
 | Dynamic buttons | post row 6, outreach row 2, bio row 2, templates 6, hashtag sets 5, prompts 4, accounts 10 link + 10 note, connect 7 link + 7 checkbox, calendar 28–31 din |
 | Flows A-to-Z | 15 (REQUIREMENTS.md) |
-| Backend endpoints | 31 + MCP 9 tools |
+| Backend endpoints | 32 + MCP 9 tools |
 
 Script check: har handler ka function mojood, har getElementById ka element mojood,
 koi duplicate id nahi, saaray local links aur anchors asal jagah jatay hain.

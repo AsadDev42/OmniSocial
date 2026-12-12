@@ -1,0 +1,103 @@
+# OmniSocial — full text
+
+> Free social media scheduler in one HTML file, built by Asad Farooq (Pixel2Tech, Lahore). Post queue, content calendar, brand outreach tracking, analytics notes, hashtag and prompt library, and export/import backup. No login; by default data stays in the browser. Optional direct publishing through an MCP server such as BulkPublish (OAuth, never passwords).
+
+- Website: https://asaddev42.github.io/OmniSocial/website/
+- Tool: https://asaddev42.github.io/OmniSocial/
+- Code: https://github.com/AsadDev42/OmniSocial
+- Privacy: https://asaddev42.github.io/OmniSocial/privacy.html
+- Price: free (Rs 0), no post or account limits
+- Platforms covered: Instagram, Facebook, LinkedIn, YouTube, TikTok, X, Threads
+- Author: Asad Farooq, video editor and designer, Lahore, runs Pixel2Tech (https://pixel2tech.com)
+- Last updated: 12 December 2026
+
+## Why it exists
+
+I'm a video editor. Every day I had to handle 4 Instagram accounts, LinkedIn, Facebook, YouTube, TikTok, X and Threads, and every app opened separately. So I built my own free social media scheduler: post queue, content calendar and brand outreach in one place. It worked, so I made it free for everyone. There's no login. Your data stays in your browser, not on my server. I don't run one for this tool.
+
+## What's inside the tool
+
+### Write a post, put it in the queue
+Write the caption once. Pick a platform and it counts the character limit as you type. Go past 280 on X and it stops you right there. There are four states: draft, review, ready, posted. Showing a client? Keep it in review, then mark it ready when they approve. Hashtags get their own first-comment field, and the best-time button sets a good time for that platform. A post that works can repeat every 7, 14 or 30 days, and every post carries a date and time so it shows up on the calendar.
+
+### Calendar
+The whole month sits in front of you, today in a different color. Move forward or back a month, and click any day to create a post for that date. Below it is my own weekly plan: Monday tutorial reel, Tuesday LinkedIn, Friday AI experiment. Change it to fit your week, it's only a starting point.
+
+### Brand outreach
+This part came from my daily work. Which brand got a DM, from which account, and when, all written down. The follow-up shows up due after three days, the second after seven. After that you stop, and the system reminds you of that too.
+
+### Accounts and notes
+My four Instagram accounts (@asadf_creations, @pixel_2tech, @candybra.store, @icon.1q) and the other platforms are already set up. Under each account you can write a note: follower count, what is working. The note saves itself.
+
+### Many posts at once
+Paste a whole week of posts in one place, one line per post. Put the date and platform in the line and the post lands ready on the calendar. Other tools charge for bulk posting. Here it's free too.
+
+### Link in bio and growth numbers
+A bio only takes one link, so build your list of links here and copy it wherever you need. In analytics, enter your followers and the change from the last record is right there: up how many, down how many. You type the number by hand. That's a weakness, I'm not hiding it.
+
+### Library and backup
+Hashtag sets and AI prompts copy on click. And because the data lives in your browser, the export button downloads a full backup. Switch browsers, import it, nothing is lost.
+
+## Agent teams: what's running, what's not
+
+I saw a reel about 24 AI marketing agents. The idea was good, so I split it into 5 teams shaped around my work. Below is the honest version: which team actually runs and which one's still a plan. No fake claims.
+
+- Outreach (partly running): The target is 20 brands a day, 10 from @asadf_creations and 10 from @pixel_2tech, and each message names a real problem on that brand's website. No copy-paste pitch. So far 3 DMs are confirmed delivered, all from @pixel_2tech. Sending from @asadf_creations isn't working yet, so I won't claim the full 20.
+- Market research (half built): A briefing lands every morning at 9: mail, jobs, and the state of work. Adding a social trend and competitor scan to it is still to do.
+- Creative studio (half built): Behind it sit The Agency's 271 specialist agents: designers, copywriters, editors. Captions and hooks I still ask for in chat. A one-click button inside the tool is still to build.
+- Growth planner (half built): The weekly plan and best post times for Pakistan are in the tool. Reading analytics and changing the plan on its own, it can't do yet. That part I do myself.
+- Meta ads (still a plan): The connector exists, connecting the ad account is still to do. Nothing that spends money runs without my approval. That rule is fixed.
+
+## Want direct publishing? Add MCP
+
+The truth is, right now you copy the post from the tool and paste it into the app. Direct publishing needs an MCP server. The one I've prepared for is BulkPublish (https://app.bulkpublish.com), whose free tier covers 15 platforms. My own account isn't connected yet, so I can't claim I've published through it. The full step-by-step is in the MCP connect guide on GitHub: https://github.com/AsadDev42/OmniSocial/blob/HEAD/MCP-CONNECT.md. You never hand over a password. Accounts connect through OAuth on the platform's own screen.
+
+1. Create a free BulkPublish account. It doesn't ask for a card.
+2. Connect your social accounts: Instagram, LinkedIn, Facebook, YouTube, TikTok, X, Threads.
+3. Put the API key in mcp.json and add it to Muse or Antigravity. The key stays on your machine. It never goes to Git.
+4. Then just say it. The AI publishes and schedules.
+
+Example commands: "Schedule this reel on @pixel_2tech tomorrow at 9, take the caption from the ready post in my queue." and "Which brand follow-ups are due this week?"
+
+## Price
+
+Rs 0. The tool is one HTML file. It costs nothing to run, so it costs nothing to use. BulkPublish's free tier is separate, that's their call. If this ever becomes paid, I'll write it here first, not hide it.
+
+Want the honest comparison? Those tools publish directly and keep your data in the cloud. On that, they're ahead and I'm behind. But none of them tracks brand outreach, none runs in one file, and none is free with no limits. The full comparison is on GitHub in COMPETITORS.md (https://github.com/AsadDev42/OmniSocial/blob/HEAD/COMPETITORS.md), weaknesses included.
+
+Cost comparison for my 10 accounts, list prices checked December 2026 (a year is simply 12 months added up, no annual discount counted):
+
+- OmniSocial: Rs 0 per month, Rs 0 per year. Nothing extra; publishing is copy-paste until you add MCP.
+- Buffer: about $60 per month, about $720 per year. Direct publishing, cloud data, approvals on paid plans.
+- Later: from $18.75 per month, from $225 per year. Visual grid preview, link in bio page. Post limits apply.
+- Hootsuite: from $99 per month, from $1,188 per year. Unified inbox and listening, built for teams.
+- Metricool: from $20 per month, from $240 per year. Real analytics pulled from the platforms.
+
+## Questions, straight answers
+
+### Where does my data go?
+Nowhere, unless you connect the optional backend yourself. By default everything sits in your browser's localStorage. Clear your browser data and the tool's data goes with it, so export a backup from the Library.
+
+### Does it publish directly?
+Not yet, it's copy-paste. Connect MCP and direct publishing and scheduling work. The steps are above.
+
+### Do I have to give my password?
+Never. Run from any tool that asks for your Instagram password. Here accounts connect only through official OAuth, and you log in on the platform's own screen.
+
+### Does it work on a phone?
+Yes, but honestly the desktop is where it shines, with queue and calendar side by side. On a phone, writing a post and changing status is easy.
+
+### Who built this, and why?
+I did, Asad Farooq. I'm a video editor and designer from Lahore, and I run Pixel2Tech. I built it to handle my own 10 accounts. If it helps you, great. If not, the code is on GitHub, build your own.
+
+## Privacy summary
+
+Last updated: 12 December 2026. By default OmniSocial has no account, no server and no tracking. Posts, outreach notes, account notes and analytics records live in your own browser, in localStorage, and don't leave your device unless you export a backup yourself. The code includes an optional backend you can run yourself (Node and SQLite); the author doesn't run a public OmniSocial server, and the hosted tool doesn't connect to one on its own. If you run that backend, or connect to one someone else runs, synced data is stored on that server under an account with your email and a hashed password, and whoever runs that server can access its database. OmniSocial never asks for a social media password; MCP connections happen through official OAuth, and the API key stays in your local config. No analytics, no cookies, no pixels. Full text: https://asaddev42.github.io/OmniSocial/privacy.html
+
+## Limitations, in one place
+
+- Publishing is copy-paste until an MCP server is connected; the author's own BulkPublish account is not connected yet.
+- Analytics numbers are entered by hand; nothing is pulled from the platforms.
+- Data lives in one browser by default; clear browser data without a backup and it's gone. The optional backend is self-hosted only.
+- Outreach is a target of 20 DMs a day, not a result: 3 confirmed delivered so far, all from @pixel_2tech; sending from @asadf_creations isn't working yet.
+- Agent teams are partly built, as listed above; Meta ads is still a plan and nothing that spends money runs without the author's approval.

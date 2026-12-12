@@ -10,6 +10,9 @@ Do skills par bana hai:
 
 Tokens ki asal file: `design-tokens.css` — tool (`index.html`) aur website
 (`website/index.html`) dono yehi use karte hain. Hardcoded rang mana hai.
+Kul 84 tokens hain (dead tokens 2026-12-12 ko hata diye gaye). Usi file
+mein central base rules bhi hain: body line-height, selection rang,
+placeholder rang, coarse pointer par 44px heights, aur reduced-motion.
 
 ## Direction
 
@@ -33,21 +36,34 @@ Tokens ki asal file: `design-tokens.css` — tool (`index.html`) aur website
 | Deep surface (sidebar) | `--color-surface-deep` | #0f0f10 |
 | Card | `--color-surface` | #19191b |
 | Raised / input / active row | `--color-surface-raised` | #232325 |
-| Border (hairline) | `--color-border` | text 8% |
+| Border (hairline, divider) | `--color-border` | text 8% |
+| Border (control: input/button) | `--color-border-control` | text 40%, raised par 3.4:1 |
+| Placeholder | `--color-placeholder` | #9d9da4, raised par 5.8:1 |
+| Selection | `--color-selection-bg` | #7c4dff, safed text 4.8:1 |
 | Text primary | `--color-text` | #ededed |
 | Text secondary | `--color-text-secondary` | #a1a1a6 |
-| Text muted (meta sirf) | `--color-text-muted` | #8e8e94 |
+| Text muted (meta sirf) | `--color-text-muted` | #9d9da4 |
 | Accent (aik hi) | `--color-accent` | #8b5cf6 violet |
-| Success / warning / danger | `--color-success` waghera | #4cc38a / #e5a13d / #e5484d |
+| Success / warning / danger / info | `--color-success` waghera | #4cc38a / #e5a13d / #f2555a / #93c5fd |
 
 Accent screen ka chand percent hi ho: primary action, selection, aik key number.
 Dark theme par primary button off-white hai, accent chhoti jagah par rehta hai.
 
+Light theme wohi semantic tokens use karta hai, values alag hain:
+background #f7f7f5, surface #ffffff, raised #efefec, text #171719,
+secondary #45454c, muted/placeholder #55555e (raised par 6.4:1),
+control border text 48% (raised par 3.2:1), accent/selection #6d28d9
+(safed text 7.1:1).
+
 ### Typography
 
 - Family: system font stack (koi webfont load nahi hota, file halki rehti hai), mono sirf asal code ke liye. Meta/counts mono nahi hongay.
-- Scale: 12 meta · 13 secondary · 14 body/nav · 15 body bara · 17 card title ·
-  20 section · 28 page title / figures · 36 hero mobile · 56 hero desktop.
+- Scale: 13 secondary/meta · 14 body/nav · 15 body bara · 16 parhne wala
+  text · 17 card title · 18 lead · 20 section · 28 page title / figures ·
+  36 hero mobile · 56 hero desktop. (12px wala token dead tha, hata diya;
+  sab se chhota text ab 13px hai.)
+- Body line-height `--leading-body` 1.55 hai, tokens file ki central rule
+  se lagta hai.
 - Weights sirf 400, 500, 600. 700–900 mana hai. Hierarchy size aur rang se,
   weight se nahi.
 - Sentence case har jagah. Uppercase tracked labels mana hain.
@@ -56,27 +72,27 @@ Dark theme par primary button off-white hai, accent chhoti jagah par rehta hai.
 ### Spacing — 4pt scale
 
 4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96 (`--space-1` … `--space-24`).
-Group ke andar space chhota, groups ke darmiyan bara. Nav rows 36px, gap 4px.
+Group ke andar space chhota, groups ke darmiyan bara. Nav rows desktop par 36px (coarse pointer par 44px), gap 4px.
 Cards padding 20–24, page edges 24–32, landing sections 80–96.
 
 ### Radius, depth, motion
 
-- Radius: small 6, control 10, card 14, panel 18. Nested radius = outer − padding.
+- Radius: small 6, control 8 (`--radius-control`: button, input, nav row
+  sab yehi), medium 10, card 14. Nested radius = outer − padding.
   Sab pill nahi hoga.
 - Depth dark theme par surface steps + hairline se, shadow se nahi.
   Floating cheezon par hi `--shadow-float`.
-- Motion: aik easing `cubic-bezier(0.22,1,0.36,1)`, hover 140ms, menu 200ms,
-  entrance 360ms. Loop wali animation, bounce, hover-scale mana hai.
+- Motion: aik easing `cubic-bezier(0.22,1,0.36,1)`, do durations: hover
+  140ms, menu 200ms. Loop wali animation, bounce, hover-scale mana hai.
 
 ## Components
 
 | Component | Default | Hover | Active/selected | Disabled |
 |---|---|---|---|---|
 | Button primary | off-white bg, dark text | white bg | scale .98 | muted bg, muted text |
-| Button secondary | raised bg, hairline | border strong | scale .98 | muted text |
-| Button accent | violet bg, white text | violet-400 | scale .98 | muted bg |
+| Button secondary | raised bg, control border | border strong | scale .98 | muted text |
 | Card | surface bg, hairline, radius 14 | border strong | — | — |
-| Input | raised bg, hairline | border strong | focus ring | muted text |
+| Input | raised bg, control border, placeholder muted | border strong | focus ring | muted text |
 | Nav row | transparent, secondary text | raised bg, primary text | raised bg + accent dot | muted |
 | Status text | rang wala saaf text, 13px medium, background nahi | — | — | — |
 
@@ -86,9 +102,16 @@ Har interactive cheez par `:focus-visible` ring lazmi hai (`--focus-ring`).
 
 - Body text contrast kam az kam 4.5:1. Muted sirf meta/caption ke liye.
 - Accent par text ho to contrast check karo, warna dark text rakho.
-- Touch target kam az kam 40px (nav rows 36 sirf desktop dense list mein).
+- Touch target desktop par 40px (`--control-height`), coarse pointer
+  (touch) par 44px: button, input aur nav row teeno. Nav rows desktop
+  dense list mein 36px, touch par 44px.
+- Control border hairline nahi hota: `--color-border-control` gehra hai
+  taake input/button ki pehchan 3:1 se oopar rahe (WCAG 1.4.11).
+- Placeholder parha ja sakay (4.5:1 se oopar) lekin entered text se halka ho.
+- Selection rang par safed text 4.5:1 se oopar ho (dark 4.8:1, light 7.1:1).
 - Rang akela matlab na de: status ke saath text label bhi ho.
-- `prefers-reduced-motion` par transitions band.
+- `prefers-reduced-motion` par transitions aur animations dono band,
+  pseudo-elements samait. Ye rule tokens file mein central hai.
 
 ## Do / Don't (Unslop rules)
 
@@ -195,7 +218,7 @@ pehchan ban gaye thay. Audit mein ye mila aur fix hua:
 - [x] Website mobile par nav links chhupay hue thay aur menu bhi nahi tha.
   Ab links doosri line mein nazar atay hain
 - [x] Preview rows mobile par stack hoti hain, caption kat-ta nahi
-- [x] Chhotay action buttons ka touch target 32px, nav rows 36px, inputs 40px
+- [x] Chhotay action buttons ka touch target 32px, nav rows 36px, inputs 40px (baad mein coarse pointer par sab 44px ho gaye, fix batch D)
 - [x] Search, outreach aur analytics inputs par aria-labels lage
   (placeholder label nahi hota)
 - [x] Calendar mobile par chips chhup jati hain, din aur "aaj" reh jata hai

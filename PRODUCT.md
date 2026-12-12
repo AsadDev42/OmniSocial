@@ -3,8 +3,10 @@
 **Saaray social, aik jagah.** OmniSocial aik free social media management
 product hai jahan Instagram, LinkedIn, Facebook, YouTube, TikTok, X aur
 Threads aik hi tool se manage hotay hain: post likhna, schedule, calendar,
-brand outreach, analytics aur AI agent teams. Dark VIP design, Roman Urdu
-interface, koi server nahi, data user ke apnay browser mein rehta hai.
+brand outreach, analytics aur AI agent teams. Dark/light design, Roman Urdu
+interface. Default data user ke apnay browser mein rehta hai; aik optional
+backend bhi hai jo chalao to sync server par ho jata hai. Publish abhi
+copy-paste hai, seedha publish BulkPublish MCP connect honay ke baad hoga.
 
 ## Kis ke liye hai
 
@@ -42,16 +44,21 @@ interface, koi server nahi, data user ke apnay browser mein rehta hai.
 
 ### Website (website/index.html)
 - Landing page: hero, platforms, features, 5 AI agent teams, MCP
-  integration, free pricing, FAQ, SEO meta + og tags, dark VIP design
+  integration, free pricing, FAQ, SEO meta + og tags, dark/light design
 
 ### MCP integration
-- BulkPublish MCP (free) ke zariye AI assistant seedha post, schedule,
-  analytics aur inbox manage karta hai — copy-paste khatam
+- BulkPublish MCP (free) connect ho jaye to AI assistant seedha post,
+  schedule, analytics aur inbox manage karega — copy-paste tab khatam hoga
+- Abhi account connect nahi hua, is liye aaj publish copy-paste hai.
+  Yehi sach website par bhi likha hai
 - Poora flow MCP-CONNECT.md mein hai
 
 ### Data aur privacy
-- Koi server nahi, koi login nahi, data sirf user ke browser
-  (localStorage) mein
+- Default koi server nahi, koi login lazmi nahi, data sirf user ke
+  browser (localStorage) mein
+- Optional backend (`backend/`) chalao to login karke data server par
+  sync ho jata hai (32 endpoints, 9 tests, BACKEND.md). Backend band ho
+  ya chalaya hi na ho to tool localStorage par pehle ki tarah chalta hai
 - Password kabhi nahi manga jata; accounts sirf official OAuth se
   BulkPublish par connect hotay hain
 - API key sirf user ki apni local config mein rehti hai, Git mein kabhi nahi
@@ -59,7 +66,7 @@ interface, koi server nahi, data user ke apnay browser mein rehta hai.
 ## Pricing
 
 **Free.** Poora product muft hai:
-- Tool aur website open source (GitHub repo)
+- Tool aur website open source, MIT license (LICENSE file, GitHub repo)
 - BulkPublish ka free plan MCP ke liye kaafi hai
 - Koi paid subscription, koi credit, koi chhupa kharcha nahi
 - Agar koi user apni marzi se kisi service ka paid plan le to wo us ka
@@ -76,11 +83,16 @@ interface, koi server nahi, data user ke apnay browser mein rehta hai.
 - [x] Website — landing page SEO ke saath
 - [x] Ready product pack — PRODUCT, ONBOARDING, MCP-CONNECT, CHANGELOG,
       Connect Accounts section
+- [x] Optional backend — Express + SQLite, 32 endpoints, scheduler,
+      apna MCP server (9 tools), 9 tests pass; tool mein login/sync,
+      backend na ho to localStorage mode
+- [x] Light theme, PWA install + offline, delete undo, inline validation
 
 ### Agla step
 - [ ] BulkPublish MCP connect karke asli publish/schedule live karna
       (user ka free account + OAuth, MCP-CONNECT.md dekho)
 - [ ] GitHub Pages par website + tool live karna
+- [ ] Optional backend deploy karna ho to Render/Fly (BACKEND.md)
 - [ ] Roz 9 baje social trend/competitor scan job (Market Research team)
 - [ ] Tool ke andar aik click par caption/hook generate karna
       (Creative Studio team)
