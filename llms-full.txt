@@ -44,7 +44,7 @@ I saw a reel about 24 AI marketing agents. The idea was good, so I split it into
 
 - Outreach (partly running): The target is 20 brands a day, 10 from @asadf_creations and 10 from @pixel_2tech, and each message names a real problem on that brand's website. No copy-paste pitch. So far 3 DMs are confirmed delivered, all from @pixel_2tech. Sending from @asadf_creations isn't working yet, so I won't claim the full 20.
 - Market research (half built): A briefing lands every morning at 9: mail, jobs, and the state of work. Adding a social trend and competitor scan to it is still to do.
-- Creative studio (half built): Behind it sit The Agency's 271 specialist agents: designers, copywriters, editors. Captions and hooks I still ask for in chat. A one-click button inside the tool is still to build.
+- Creative studio (half built): Captions and hooks I still ask for in chat, with design and copy help from my agent setup. A one-click button inside the tool is still to build.
 - Growth planner (half built): The weekly plan and best post times for Pakistan are in the tool. Reading analytics and changing the plan on its own, it can't do yet. That part I do myself.
 - Meta ads (still a plan): The connector exists, connecting the ad account is still to do. Nothing that spends money runs without my approval. That rule is fixed.
 
@@ -53,7 +53,7 @@ I saw a reel about 24 AI marketing agents. The idea was good, so I split it into
 The truth is, right now you copy the post from the tool and paste it into the app. Direct publishing needs an MCP server. The one I've prepared for is BulkPublish (https://app.bulkpublish.com), whose free tier covers 15 platforms. My own account isn't connected yet, so I can't claim I've published through it. The full step-by-step is in the MCP connect guide on GitHub: https://github.com/AsadDev42/OmniSocial/blob/HEAD/MCP-CONNECT.md. You never hand over a password. Accounts connect through OAuth on the platform's own screen.
 
 1. Create a free BulkPublish account. It doesn't ask for a card.
-2. Connect your social accounts: Instagram, LinkedIn, Facebook, YouTube, TikTok, X, Threads.
+2. Connect your social accounts: 19 platform types, each account its own row, including four Instagram accounts.
 3. Put the API key in mcp.json and add it to Muse or Antigravity. The key stays on your machine. It never goes to Git.
 4. Then just say it. The AI publishes and schedules.
 
@@ -63,7 +63,7 @@ Example commands: "Schedule this reel on @pixel_2tech tomorrow at 9, take the ca
 
 Rs 0. The tool is one HTML file. It costs nothing to run, so it costs nothing to use. BulkPublish's free tier is separate, that's their call. If this ever becomes paid, I'll write it here first, not hide it.
 
-Want the honest comparison? Those tools publish directly and keep your data in the cloud. On that, they're ahead and I'm behind. But none of them tracks brand outreach, none runs in one file, and none is free with no limits. The full comparison is on GitHub in COMPETITORS.md (https://github.com/AsadDev42/OmniSocial/blob/HEAD/COMPETITORS.md), weaknesses included.
+Want the honest comparison? Those tools publish directly and keep your data in the cloud. On that, they're ahead and I'm behind. But none of them tracks brand outreach, none is this small and local-first, and none is free with no limits. The full comparison is on GitHub in COMPETITORS.md (https://github.com/AsadDev42/OmniSocial/blob/HEAD/COMPETITORS.md), weaknesses included.
 
 Cost comparison for my 10 accounts, list prices checked December 2026 (a year is simply 12 months added up, no annual discount counted):
 

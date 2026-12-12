@@ -15,7 +15,11 @@ before(async () => {
   const app = createApp(db, {
     jwtSecret: 'test-secret',
     encryptionKey: ENC_KEY,
-    fetchImpl: async () => {
+    allowDirectToken: true, // Cycle 4 (89): direct token sirf jaan boojh kar opt-in par
+    fetchImpl: async (url) => {
+      if (String(url).includes('/verify')) {
+        return { ok: true, status: 200, json: async () => ({ ok: true, handle: '@pixel_2tech' }) };
+      }
       refreshCalls++;
       return { ok: true, status: 200, json: async () => ({ access_token: 'naya-access-token', refresh_token: 'naya-refresh-token', expires_in: 3600 }) };
     },
@@ -23,8 +27,9 @@ before(async () => {
   await new Promise((resolve) => { server = app.listen(0, resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
   process.env.BULKPUBLISH_REFRESH_URL = 'https://provider.example/refresh';
+  process.env.BULKPUBLISH_VERIFY_URL = 'https://provider.example/verify';
 });
-after(() => { server.close(); delete process.env.BULKPUBLISH_REFRESH_URL; });
+after(() => { server.close(); delete process.env.BULKPUBLISH_REFRESH_URL; delete process.env.BULKPUBLISH_VERIFY_URL; });
 
 const call = async (method, path, body, token) => {
   const res = await fetch(base + path, {
@@ -131,7 +136,7 @@ test('expire token baghair refresh ke reconnect_needed, sirf wohi account', asyn
   const start = await call('POST', '/api/connections/start', { platform: 'TikTok', handle: '@asad', workspace_id: workspaceId }, ownerToken);
   await call('POST', '/api/connections/complete', {
     connection_id: start.json.connection_id, state: start.json.state,
-    access_token: 'purana-token', expires_in: -10,
+    access_token: 'purana-token', token_expires_at: '2020-01-01 00:00:00',
   }, ownerToken);
   const list = await call('GET', `/api/connections?workspace_id=${workspaceId}`, undefined, ownerToken);
   const tiktok = list.json.connections.find((c) => c.platform === 'TikTok');
@@ -160,4 +165,29 @@ test('audit log: connect, disconnect, invite sab likha hai', async () => {
     assert.ok(actions.includes(expected), `audit mein ${expected} hona chahiye`);
   }
   assert.ok(r.json.audit.every((a) => a.actor_email));
+});
+
+
+test('Cycle2: editor workspace se nikaal kar approval bypass nahi kar sakta (issue 68)', async () => {
+  const owner = await call('POST', '/api/auth/register', { email: 'c2owner@test.pk', password: 'password123' });
+  const editor = await call('POST', '/api/auth/register', { email: 'c2editor@test.pk', password: 'password123' });
+  const ws = await call('GET', '/api/workspaces', undefined, owner.json.token);
+  const wsId = ws.json.workspaces[0].id;
+  const inv = await call('POST', `/api/workspaces/${wsId}/invite`,
+    { email: 'c2editor@test.pk', role: 'editor' }, owner.json.token);
+  await call('POST', `/api/workspaces/${wsId}/accept`, { token: inv.json.invite_token }, editor.json.token);
+  const draft = await call('POST', '/api/posts',
+    { platform: 'Instagram', text: 'Review wali', status: 'review', date: '2026-12-20', workspace_id: wsId },
+    editor.json.token);
+  assert.strictEqual(draft.status, 201);
+  // workspace_id 0 ya null karke nikaalna + ready karna: dono rukay
+  assert.strictEqual((await call('PUT', `/api/posts/${draft.json.id}`,
+    { workspace_id: 0, status: 'ready' }, editor.json.token)).status, 403);
+  assert.strictEqual((await call('PUT', `/api/posts/${draft.json.id}`,
+    { workspace_id: null, status: 'ready' }, editor.json.token)).status, 403);
+  // Owner nikaal sakta hai, workspace_id asal mein null ho jata hai (FK error nahi)
+  const removed = await call('PUT', `/api/posts/${draft.json.id}`,
+    { workspace_id: null }, owner.json.token);
+  assert.strictEqual(removed.status, 200, JSON.stringify(removed.json));
+  assert.strictEqual(removed.json.workspace_id, null);
 });

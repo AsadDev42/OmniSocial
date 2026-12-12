@@ -1,11 +1,12 @@
 /* OmniSocial offline cache: app shell only, no data leaves the browser.
    API requests are never cached and never intercepted: backend data must
    always come fresh from the network (or fail honestly when offline). */
-const CACHE = "omnisocial-v2";
+const CACHE = "omnisocial-v9";
 /* Shell ki har file aik hi dafa: "./" aur "./website/" directory entries
    duplicate theen (wahi index.html dobara), hata di hain. */
-const SHELL = ["./index.html", "./design-tokens.css", "./manifest.webmanifest",
-  "./icon-192.png", "./icon-512.png", "./website/index.html", "./privacy.html"];
+const SHELL = ["./index.html", "./app.css", "./app.js", "./theme.js", "./design-tokens.css", "./preview.css", "./help.html", "./help.css", "./manifest.webmanifest", "./manifest-light.webmanifest",
+  "./icon-192.png", "./icon-512.png", "./website/index.html", "./website/website.css", "./website/website.js", "./privacy.html", "./privacy.css",
+  "./404.html", "./404.css", "./terms.html", "./terms.css"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
@@ -22,9 +23,10 @@ self.addEventListener("fetch", e => {
   if (url.pathname.includes("/api/") || url.pathname.endsWith("/health")) return;
   e.respondWith(
     fetch(e.request).then(res => {
-      /* Sirf kamyab jawab cache hota hai: 404/500 wali ghalti shell ki
-         jagah save nahi hogi. */
-      if (res.ok) {
+      /* Cycle 6 (210): sirf shell wali files cache hoti hain, har URL
+         cache mein jama nahi hota. Query wali request bhi cache nahi. */
+      const shellPath = SHELL.some(p => url.pathname.endsWith(p.replace("./", "/")));
+      if (res.ok && shellPath && !url.search) {
         const copy = res.clone();
         caches.open(CACHE).then(c => c.put(e.request, copy));
       }

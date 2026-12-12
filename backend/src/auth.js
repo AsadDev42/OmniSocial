@@ -26,7 +26,8 @@ function verifyPassword(password, stored) {
 
 const b64url = (buf) => Buffer.from(buf).toString('base64url');
 
-function signToken(payload, secret, ttlSeconds = 7 * 24 * 3600) {
+// Issue 81: token browser mein rehta hai, is liye muddat 7 din se 1 din
+function signToken(payload, secret, ttlSeconds = 24 * 3600) {
   const now = Math.floor(Date.now() / 1000);
   const header = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
   const body = b64url(JSON.stringify({ ...payload, iat: now, exp: now + ttlSeconds }));
@@ -41,8 +42,12 @@ function verifyToken(token, secret) {
   const actual = Buffer.from(parts[2], 'base64url');
   if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) return null;
   try {
+    // Cycle 8 (241): alg, sub aur exp ki sakht jaanch, sirf signature kaafi nahi
+    const header = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
+    if (!header || header.alg !== 'HS256') return null;
     const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
-    if (!payload.exp || payload.exp < Math.floor(Date.now() / 1000)) return null;
+    if (!payload || !Number.isInteger(payload.sub) || payload.sub < 1) return null;
+    if (!Number.isFinite(payload.exp) || payload.exp <= Math.floor(Date.now() / 1000)) return null;
     return payload;
   } catch { return null; }
 }

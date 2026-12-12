@@ -15,7 +15,9 @@ outreach aur analytics. Har step chhota hai, kul mila kar 15-20 minute.
 > Note: browser badlo ya data saath le jana ho to Library se Export kar
 > lo, naye browser mein Import kar do.
 
-## Step 1 — Accounts connect karo (5-10 minute)
+## Step 1 — Accounts connect karo (5-10 minute, optional)
+
+Connect lazmi nahi hai. Baghair connect bhi post likhna, queue, calendar, outreach aur analytics sab chalta hai, publish copy-paste se hota hai. Connect sirf seedha publish ke liye hai.
 
 Asli publish/schedule ke liye accounts BulkPublish (free) se connect
 hotay hain. Poori tafseel MCP-CONNECT.md mein hai, short version ye hai:

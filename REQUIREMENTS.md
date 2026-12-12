@@ -47,8 +47,8 @@ Post har 7/14/30 din baad dobara: posted honay par agli copy draft mein khud lag
 button manual copy banata hai. Backend scheduler bhi yehi karta hai.
 
 ### 7. Accounts aur connect
-10 accounts list, har aik ka note likhtay hi save, "Kholo" link asal profile par.
-Connect section: 7 platforms, BulkPublish par OAuth connect, yahan tick se hisaab,
+22 account rows (19 platform types), har aik ka note likhtay hi save, "Kholo" link asal profile par.
+Connect section: 19 platform types (purana flow 7 platforms ka tha, ab nahi), BulkPublish par OAuth connect, yahan tick se hisaab,
 summary count nav mein bhi. Password kabhi tool mein nahi.
 
 ### 8. Outreach follow-up
@@ -57,7 +57,7 @@ brand). Status: DM gaya → follow-up gaya → jawab aya. Day 3 par pehla follow
 day 7 par doosra, dashboard aur nav mein due count. Delete par undo.
 
 ### 9. Analytics
-Platform (Threads samait 7), followers, reach likho, save. Pichlay record se growth
+Platform (saaray 19), followers, reach likho, save. Pichlay record se growth
 (zyada/kam) aur bar dikhta hai. Ghalat number par error.
 
 ### 10. Library, bio links, backup
@@ -68,7 +68,7 @@ Export → import round-trip mein posts, notes, stats, outreach, connected, bio 
 wapis atay hain.
 
 ### 11. Backend login/sync (optional)
-Backend address + email + password → account banao ya login (JWT, 7 din). "Data
+Backend address + email + password → account banao ya login (JWT, 1 din). "Data
 server par bhejo" poora local data sync karta hai, "Server se data lao" confirm ke
 baad server wala data lagata hai. Jo resource bheja hi nahi, wo server par delete
 nahi hota. Logout button token saaf karta hai, local data rehta hai. Address https
@@ -76,8 +76,8 @@ lazmi (localhost chhor kar), 30 second timeout par saaf error. Backend band ho t
 tool localStorage par pehle ki tarah chalta hai.
 
 ### 12. Backend API aur scheduler
-45 endpoints: auth 3, 6 resources CRUD 24, health/due/queue/sync (5),
-connections 5, workspaces/team 8. 35 tests pass.
+65 endpoints: auth 11, analytics 3, 7 resources CRUD 28, health/due/queue/retry/sync (6),
+connections 5, workspaces/team 8, client share link 4. 115 tests pass.
 Validation har field par (date asal calendar date, time HH:MM, URL sirf http/https,
 status enum, khali platform/text reject). Rate limit, CORS allowlist, security
 headers, prepared statements. Scheduler har minute due ready posts publish queue
@@ -85,7 +85,7 @@ mein: BulkPublish key ho to publish, na ho to copy-paste state, fail ho to
 1 ghantay baad retry, 3 fail ke baad ruk jata hai.
 
 ### 13. MCP server
-9 tools: list/create/update/delete posts, accounts, outreach list/add, analytics
+14 tools: list/create/update/delete posts, accounts, outreach list/add, analytics
 summary, publish queue. Ghalat status/date/media par saaf error.
 
 ### 14. Website

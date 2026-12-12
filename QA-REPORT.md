@@ -1,5 +1,7 @@
 # OmniSocial — QA Report (2026-12-12)
 
+> Purani report hai (2026-12-12 ki pehli jaanch). Us waqt ki ginati thi. Asal haal ab BACKEND.md aur ISSUES-150.md mein hai.
+
 Har card, button, link aur flow code parh kar trace kiya gaya. Static ginati script
 se nikali, dynamic rows (post/outreach/bio/calendar din) code se ginay.
 Neeche wali ginati is QA pass (2026-12-12) ki hai; baad ke fix batches se

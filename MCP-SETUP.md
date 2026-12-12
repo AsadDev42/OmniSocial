@@ -7,7 +7,7 @@ Tum sirf accounts connect karo, baqi post/schedule/analytics MCP se hoga.
 Haal abhi ye hai: koi MCP connect nahi hua, publish copy-paste hai.
 Neeche walay teen options tayyar hain, account bana kar connect karna
 Asad ka step hai (poora flow MCP-CONNECT.md mein). Is ke ilawa apna
-optional backend ka MCP server bhi hai (`backend/mcp-server.js`, 9 tools)
+optional backend ka MCP server bhi hai (`backend/mcp-server.js`, 14 tools)
 jo posts/accounts/outreach database se deta hai; wo publish nahi karta,
 wo data ke liye hai.
 

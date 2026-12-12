@@ -11,16 +11,16 @@ chalta rahega, koi feature band nahi hota. Backend sirf do cheezon ke
 liye hai: data ka sync/backup server par, aur scheduler ki publish queue.
 Publish khud backend bhi nahi karta: BulkPublish key ho to koshish hoti
 hai, na ho to post copy-paste queue mein jati hai (neeche tafseel hai).
-Kul 48 endpoints aur 53 tests hain.
+Kul 65 endpoints aur 115 tests hain.
 
 ## Kya hai andar
 
 - `backend/` — Node.js + Express API, sirf aik dependency (express)
 - Database: SQLite, Node ke built-in `node:sqlite` se. Koi alag database
   server nahi, aik file hai: `backend/data/omnisocial.db`
-- Auth: register/login, password scrypt hash, JWT token (7 din)
+- Auth: register/login, password scrypt hash, JWT token (1 din)
 - Scheduler: har minute ready posts check, waqt aa jaye to publish queue
-- MCP server: `backend/mcp-server.js`, AI tools ke liye 12 tools
+- MCP server: `backend/mcp-server.js`, AI tools ke liye 14 tools
 
 ## Apne computer par chalana
 
@@ -42,29 +42,42 @@ Phir:
 
 ```
 npm start        # http://localhost:3000
-npm test         # 53 tests
+npm test         # 115 tests
+# Server default sirf 127.0.0.1 par sunta hai. Reverse proxy ke peeche
+# bahar kholna ho to HOST=0.0.0.0 jaan boojh kar lagao (Cycle 9, 269).
 ```
 
 Tool kholo, Library section mein Backend wala hissa hai. Address
 `http://localhost:3000`, email aur password daal kar Account banao, phir
 "Data server par bhejo". Doosray device par login karke "Server se data lao".
 
-## API endpoints (kul 48)
+## API endpoints (kul 65, health ke 2 raste samait 66 paths)
 
-Auth (3):
+Auth (11):
 
 - `POST /api/auth/register` — account banao, token milta hai
+- `GET /api/auth/export` — apna saara data (token/password kabhi nahi)
+- `DELETE /api/auth/me` — account delete, body mein password lazmi
+- Register band karna ho to `.env` mein `ALLOW_REGISTRATION=0`; direct token browser se default band hai (`ALLOW_DIRECT_TOKEN=1` sirf jaan boojh kar)
 - `POST /api/auth/login`
-- `GET /api/auth/me`
+- `GET /api/auth/me` — email_verified haal ke saath
+- `POST /api/auth/logout` — server par token band (saaray devices)
+- `POST /api/auth/change-password`
+- `POST /api/auth/forgot-password` + `POST /api/auth/reset-password` —
+  reset token 1 ghanta, aik dafa. Token `AUTH_WEBHOOK_URL` par jata hai
+  (apna email service lagao), API jawab mein kabhi nahi ata, jawab hamesha
+  aam hai taake email hai ya nahi pata na chale
+- `POST /api/auth/verify-email` + `POST /api/auth/resend-verify` —
+  register par verify token webhook se jata hai, 24 ghantay mein expire
 
-Har resource par 4 (list, create, update, delete), kul 6 resources = 24:
+Har resource par 4 (list, create, update, delete), kul 7 resources = 28:
 
-- `/api/posts` — platform, text, comment, media, date, time, status, recycle
+- `/api/posts` — platform, text, comment, media, date, time, status, recycle, result_reach/saves/clicks
 - `/api/accounts` — platform, handle, note, connected
 - `/api/outreach` — brand, from_account, date, status
 - `/api/analytics` — date, platform, followers, reach, engagement, posts_count, source
   - `GET /api/analytics?platform=Instagram&days=30` — platform/range filter (days 7, 30, 90, 365, all)
-  - `GET /api/analytics/summary?days=30` — saaray 19 platforms ka haal: latest, growth, engagement %, series, totals
+  - `GET /api/analytics/summary?days=30` — har platform+account ka haal: latest, growth, engagement %, series, totals
   - `GET /api/analytics/export.csv?platform=&days=` — CSV download
   - `POST /api/analytics/refresh` — live data hook. Sach: live number tab ayega jab social
     accounts MCP/BulkPublish se connect hon aur `.env` mein `ANALYTICS_API_URL` +
@@ -72,6 +85,7 @@ Har resource par 4 (list, create, update, delete), kul 6 resources = 24:
     Connect na ho to `not_connected` jawab ata hai, jhoota number nahi banta
 - `/api/library` — kind (hashtag/prompt/template/note), name, content
 - `/api/bio-links` — name, url, sort
+- `/api/inbox` — unified inbox: platform, account, sender, message, reply, status (new/read/replied/closed)
 
 Baqi (5):
 
@@ -92,6 +106,14 @@ Connections (5) — aik baar connect, marzi se disconnect (CONNECT-TEAM.md):
   OAuth connect flow, token encrypted save, jawab mein kabhi nahi ata
 - `POST /api/connections/:id/refresh` — token refresh hook
 - `DELETE /api/connections/:id` — disconnect, token foran delete
+
+Client share link (4):
+
+- `POST /api/posts/:id/share` — sirf dekhne wala link banao (token aik dafa
+  milta hai, database mein hash hai, 14 din mein expire)
+- `GET /api/share/:token` — public, sirf post aur comments, login nahi
+- `POST /api/share/:token/comment` — client comment/approve/changes
+- `DELETE /api/share/:id` — link band karo
 
 Team / workspaces (8):
 
@@ -221,5 +243,5 @@ chaho to karenge. Abhi ke liye SQLite wala backend sab se halka aur free hai.
 - `backend/src/auth.js` — scrypt + JWT
 - `backend/src/scheduler.js` — publish queue worker
 - `backend/mcp-server.js` — MCP tools
-- `backend/test/` — api, connect-team, analytics aur cycle3 tests, kul 53 tests, `npm test`
+- `backend/test/` — api, connect-team, analytics, cycle3, cycle4, cycle5, cycle6, cycle7, cycle8 aur cycle9 tests, kul 115 tests, `npm test`
 - `backend/.env.example` — saaray env vars ki list

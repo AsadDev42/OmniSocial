@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#141415">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Privacy — OmniSocial</title>
 <meta name="description" content="OmniSocial privacy: no account and no tracking by default, your data stays in your own browser. What changes if you connect the optional backend.">
@@ -15,30 +15,16 @@
 <meta property="og:title" content="Privacy — OmniSocial">
 <meta property="og:description" content="No account, no tracking by default. Your data stays in your browser unless you connect the optional backend yourself.">
 <meta property="og:url" content="https://asaddev42.github.io/OmniSocial/privacy.html">
-<meta property="og:image" content="https://asaddev42.github.io/OmniSocial/website/og.png">
-<meta property="og:image:alt" content="OmniSocial, free social media scheduler">
+<meta property="og:image" content="https://asaddev42.github.io/OmniSocial/privacy-og.png">
+<meta property="og:image:alt" content="OmniSocial privacy: your data stays in your browser">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Privacy — OmniSocial">
 <meta name="twitter:description" content="No account, no tracking by default. Your data stays in your browser unless you connect the optional backend yourself.">
-<meta name="twitter:image" content="https://asaddev42.github.io/OmniSocial/website/og.png">
+<meta name="twitter:image" content="https://asaddev42.github.io/OmniSocial/privacy-og.png">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%2319191b'/><circle cx='50' cy='50' r='14' fill='%238b5cf6'/></svg>">
-<script>try{var th=localStorage.getItem("sm-theme");if(th)document.documentElement.dataset.theme=th}catch(e){}</script>
+<script src="theme.js"></script>
 <link rel="stylesheet" href="design-tokens.css">
-<style>
-  *{box-sizing:border-box;margin:0}
-  body{background:var(--color-bg);color:var(--color-text);font-family:var(--font-sans);line-height:1.6;font-size:var(--text-read)}
-  .wrap{max-width:720px;margin:auto;padding:var(--space-12) var(--space-6)}
-  .skip{position:absolute;left:var(--space-4);top:-48px;background:var(--button-primary-bg);color:var(--button-primary-text);padding:var(--space-3) var(--space-4);border-radius:var(--button-radius);z-index:60;text-decoration:none;font-weight:var(--weight-medium);min-height:44px;display:inline-flex;align-items:center}
-  .skip:focus{top:var(--space-4)}
-  h1{font-size:var(--text-2xl);font-weight:var(--weight-semibold);letter-spacing:-.01em;margin-bottom:var(--space-2)}
-  .updated{color:var(--color-text-secondary);font-size:var(--text-base);margin-bottom:var(--space-6)}
-  h2{font-size:var(--text-lg);font-weight:var(--weight-semibold);margin:var(--space-8) 0 var(--space-2)}
-  p{color:var(--color-text-secondary);margin-bottom:var(--space-3)}
-  a{color:var(--color-text);text-underline-offset:3px}
-  .links{display:flex;gap:var(--space-5);flex-wrap:wrap;margin-top:var(--space-8)}
-  .links a{display:inline-flex;align-items:center;min-height:44px}
-  :focus-visible{outline:none;box-shadow:var(--focus-ring)}
-</style>
+<link rel="stylesheet" href="privacy.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -56,7 +42,7 @@
   <p>No analytics, no cookies, no pixels on this site or in the tool. The only thing stored in your browser besides your own tool data is your light or dark theme choice.</p>
   <h2>Contact</h2>
   <p>Asad Farooq, Pixel2Tech, Lahore. <a href="https://pixel2tech.com" target="_blank" rel="noopener noreferrer">pixel2tech.com</a></p>
-  <p class="links"><a href="index.html">Open the tool</a><a href="website/">Back to the OmniSocial website</a></p>
+  <p class="links"><a href="index.html">Open the tool</a><a href="website/">Back to the OmniSocial website</a><a href="terms.html">Terms</a><a href="help.html">Help</a></p>
 </main>
 </body>
 </html>

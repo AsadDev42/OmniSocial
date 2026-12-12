@@ -42,6 +42,10 @@ Ye chhoti static site hai (website + tool, GitHub Pages), is liye bohat se items
 - robots.txt (AI citation bots allowed, sitemap line), sitemap.xml, llms.txt, 404.html
 - Tool page: meta description, OG, favicon, noindex + canonical website ki taraf (app shell hai)
 
+## Live haal (Cycle 5, 2026-12-12)
+
+Code tayyar hai lekin GitHub Pages on karna Asad ke account se baqi hai, is liye site ko live nahi mana gaya. Sitemap submit aur pehla Search Console/Bing check Pages on honay ke baad hoga.
+
 ## Baqi kaam (live honay ke baad)
 - GitHub Pages on karna (Asad), phir GSC + Bing Webmaster mein sitemap submit
 - Backlinks: GitHub README, Product Hunt type jagah, apni social posts se link

@@ -1,5 +1,7 @@
 # OmniSocial — Complete Platform Report
 
+> Purani report hai (2026-12-12). Asal haal ab ISSUES-150.md aur ALL-CHECKS.md mein hai, is file ki ginati purani ho sakti hai.
+
 Tarih: 2026-12-12. Asad ke kehne par Git se dobara recheck: saari skills,
 MCP, repos aur checklists ke khilaf poora platform dobara parha, jo
 adhoora ya purana mila wo theek kiya. Ye report sach hai, jo nahi bana

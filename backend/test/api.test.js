@@ -160,12 +160,21 @@ async function freshApp(options = {}) {
 }
 
 function seedDuePost(freshDb, userId, extra = {}) {
+  // Cycle 3 (issue 69): publish ke liye owner ka connected account lazmi hai
+  const ws = freshDb.prepare('SELECT id FROM workspaces WHERE owner_id = ? ORDER BY id LIMIT 1').get(userId);
+  if (ws) {
+    freshDb.prepare(
+      `INSERT OR IGNORE INTO social_connections (workspace_id, connected_by, provider, platform, handle, status)
+       VALUES (?, ?, 'bulkpublish', 'Instagram', '@pixel_2tech', 'connected')`
+    ).run(ws.id, userId);
+  }
   const info = freshDb.prepare(
-    `INSERT INTO posts (user_id, platform, text, date, time, status, recycle)
-     VALUES (?, 'Instagram', ?, ?, ?, 'ready', ?)`
-  ).run(userId, extra.text || 'Due', extra.date || '2020-01-01', extra.time || '09:00', extra.recycle || 0);
+    `INSERT INTO posts (user_id, platform, account, text, date, time, status, recycle)
+     VALUES (?, 'Instagram', '@pixel_2tech', ?, ?, ?, 'ready', ?)`
+  ).run(userId, extra.text || 'Due', (extra.date || new Date(Date.now() - 86400000).toISOString().slice(0, 10)), extra.time || '09:00', extra.recycle || 0);
   return Number(info.lastInsertRowid);
 }
+const ownerEnv = (f, extra = {}) => ({ BULKPUBLISH_API_KEY: 'test-key', BULKPUBLISH_OWNER_USER_ID: String(f.userId), ...extra });
 
 test('B: headers Permissions-Policy/CORP + CORS max-age', async () => {
   const res = await fetch(base + '/health', { headers: { Origin: 'http://localhost:3000' } });
@@ -277,10 +286,10 @@ test('B: rate limit Retry-After + auth/me alag bucket + Map safai', async () => 
   // Login bucket full honay par bhi /me chalta hai (alag bucket)
   const me = await f.call('GET', '/api/auth/me', undefined, f.token);
   assert.strictEqual(me.status, 200);
-  // Map safai: purani entry sweep se gayab
-  f.app.locals.rateLimitBuckets.set('auth:1.2.3.4', { windowMs: 1000, times: [Date.now() - 5000] });
+  // Cycle 5 (80): hisaab database mein hai, purani entry sweep se gayab
+  f.db.prepare('INSERT INTO rate_limits (key, ts) VALUES (?, ?)').run('auth:1.2.3.4', Date.now() - 16 * 60 * 1000);
   f.app.locals.sweepRateLimits();
-  assert.strictEqual(f.app.locals.rateLimitBuckets.has('auth:1.2.3.4'), false);
+  assert.strictEqual(f.db.prepare("SELECT COUNT(*) c FROM rate_limits WHERE key = 'auth:1.2.3.4'").get().c, 0);
   f.srv.close();
 });
 
@@ -293,7 +302,7 @@ test('B: scheduler JSON-RPC error par false published nahi', async () => {
     text: async () => JSON.stringify({ jsonrpc: '2.0', id: 1, error: { code: -32000, message: 'account connect nahi' } }),
   });
   try {
-    const results = await runOnce(f.db, { BULKPUBLISH_API_KEY: 'test-key' });
+    const results = await runOnce(f.db, ownerEnv(f));
     assert.strictEqual(results.length, 1);
     assert.strictEqual(results[0].state, 'failed');
     assert.match(results[0].detail, /account connect nahi/);
@@ -310,7 +319,7 @@ test('B: scheduler isError result aur khali jawab bhi published nahi', async () 
     text: async () => JSON.stringify({ jsonrpc: '2.0', id: 1, result: { isError: true, content: [{ type: 'text', text: 'limit khatam' }] } }),
   });
   try {
-    const results = await runOnce(f.db, { BULKPUBLISH_API_KEY: 'test-key' });
+    const results = await runOnce(f.db, ownerEnv(f));
     assert.strictEqual(results[0].state, 'failed');
     assert.match(results[0].detail, /limit khatam/);
   } finally { global.fetch = realFetch; f.srv.close(); }
@@ -326,7 +335,7 @@ test('B: scheduler fetch timeout', async () => {
     });
   });
   try {
-    const results = await runOnce(f.db, { BULKPUBLISH_API_KEY: 'test-key', BULKPUBLISH_TIMEOUT_MS: '50' });
+    const results = await runOnce(f.db, ownerEnv(f, { BULKPUBLISH_TIMEOUT_MS: '50' }));
     assert.strictEqual(results[0].state, 'failed');
     assert.match(results[0].detail, /timeout/);
   } finally { global.fetch = realFetch; f.srv.close(); }
@@ -354,7 +363,7 @@ test('B: stuck queued recovery + copy_paste baad mein key se publish', async () 
     text: async () => JSON.stringify({ jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: 'ok' }] } }),
   });
   try {
-    results = await runOnce(f.db, { BULKPUBLISH_API_KEY: 'test-key' });
+    results = await runOnce(f.db, ownerEnv(f));
     assert.strictEqual(results.length, 1);
     assert.strictEqual(results[0].state, 'published');
     assert.strictEqual(f.db.prepare('SELECT status FROM posts WHERE id = ?').get(postId).status, 'posted');
@@ -371,7 +380,7 @@ test('B: recycle date publish walay din (Karachi aaj) se', async () => {
   });
   try {
     // 2026-12-12T20:00Z = Karachi 2026-12-13 01:00, recycle draft 2026-12-20 ki honi chahiye
-    const results = await runOnce(f.db, { BULKPUBLISH_API_KEY: 'k' }, new Date('2026-12-12T20:00:00Z'));
+    const results = await runOnce(f.db, ownerEnv(f), new Date('2026-12-12T20:00:00Z'));
     assert.strictEqual(results[0].state, 'published');
     const copy = f.db.prepare("SELECT * FROM posts WHERE status = 'draft'").get();
     assert.strictEqual(copy.date, '2026-12-20');
@@ -393,7 +402,7 @@ test('B: per-post try/catch, aik fail baqi chaltay hain', async () => {
     text: async () => JSON.stringify({ jsonrpc: '2.0', id: 1, result: { content: [] } }),
   });
   try {
-    const results = await runOnce(f.db, { BULKPUBLISH_API_KEY: 'k' });
+    const results = await runOnce(f.db, ownerEnv(f));
     assert.strictEqual(results.length, 2);
     assert.strictEqual(results.filter((r) => r.state === 'failed').length, 1);
     assert.strictEqual(results.filter((r) => r.state === 'published').length, 1);
@@ -417,7 +426,7 @@ test('B: due Asia/Karachi waqt se, server timezone se nahi', async () => {
 test('B: MCP validation (protocol version, date/time/status/brand/limit integer)', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'omni-mcp-'));
   const child = spawn(process.execPath, [path.join(__dirname, '..', 'mcp-server.js')], {
-    env: { ...process.env, DATABASE_PATH: path.join(dir, 'test.db'), OMNI_USER_ID: '1' },
+    env: { ...process.env, DATABASE_PATH: path.join(dir, 'test.db'), OMNI_USER_ID: '1', OMNI_CREATE_USER: '1' },
     stdio: ['pipe', 'pipe', 'pipe'],
   });
   const lines = [];
@@ -497,4 +506,81 @@ test('B: mcp.json omnisocial server + type http, .gitignore secrets', () => {
       assert.ok(content.split('\n').includes(pattern), `${gi} mein ${pattern} nahi hai`);
     }
   }
+});
+
+
+// ---------- Cycle 2: sync contract (issues 61-64) ----------
+test('Cycle2: /api/health alias + db check', async () => {
+  const r = await call('GET', '/api/health', undefined, false);
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.ok, true);
+  assert.strictEqual(r.json.db, true);
+});
+
+test('Cycle2: sync accounts/outreach status/order/bio-library sort round-trip', async () => {
+  const f = await freshApp();
+  const save = await f.call('POST', '/api/sync', {
+    accounts: [
+      { platform: 'Instagram', handle: '@asadf_creations', note: 'personal', connected: true },
+      { platform: 'Instagram', handle: '@pixel_2tech', note: 'agency', connected: false },
+    ],
+    outreach: [
+      { brand: '@brandone', from_account: '@pixel_2tech', date: '2026-12-01', status: 'followup2',
+        status_date: '2026-12-08', status_dates: { sent: '2026-12-01', followup: '2026-12-04', followup2: '2026-12-08' } },
+      { brand: '@brandtwo', from_account: '@asadf_creations', date: '2026-11-20', status: 'closed',
+        status_date: '2026-12-02', status_dates: { sent: '2026-11-20', closed: '2026-12-02' } },
+    ],
+    posts: [
+      { platform: 'Instagram', text: 'doosri', status: 'draft', order: 5 },
+      { platform: 'Instagram', text: 'pehli', status: 'draft', sort_order: 2 },
+    ],
+    bio: [
+      { name: 'Doosra', url: 'https://example.com/2', sort: 7 },
+      { name: 'Pehla', url: 'https://example.com/1', sort: 3 },
+    ],
+    library: [
+      { kind: 'hashtag', name: 'B', content: '#b', sort: 9 },
+      { kind: 'hashtag', name: 'A', content: '#a', sort: 1 },
+    ],
+  }, f.token);
+  assert.strictEqual(save.status, 200, JSON.stringify(save.json));
+  const load = await f.call('GET', '/api/sync', undefined, f.token);
+  assert.strictEqual(load.json.accounts.length, 2);
+  assert.strictEqual(load.json.outreach[0].status, 'followup2');
+  assert.strictEqual(load.json.outreach[0].status_date, '2026-12-08');
+  assert.deepStrictEqual(load.json.outreach[0].status_dates,
+    { sent: '2026-12-01', followup: '2026-12-04', followup2: '2026-12-08' });
+  assert.strictEqual(load.json.outreach[1].status, 'closed');
+  assert.deepStrictEqual(load.json.posts.map((x) => x.text), ['pehli', 'doosri']);
+  assert.deepStrictEqual(load.json.bio.map((x) => x.name), ['Pehla', 'Doosra']);
+  assert.deepStrictEqual(load.json.library.map((x) => x.name), ['A', 'B']);
+  // Ghalat status_dates history reject, purana data mehfooz
+  const bad = await f.call('POST', '/api/sync', {
+    outreach: [{ brand: '@x', status: 'sent', status_dates: { hacked: '2026-12-01' } }],
+  }, f.token);
+  assert.strictEqual(bad.status, 400);
+  const again = await f.call('GET', '/api/sync', undefined, f.token);
+  assert.strictEqual(again.json.outreach.length, 2);
+  f.srv.close();
+});
+
+test('Cycle2: purani database (v3) migration se outreach history walay khaanay miltay hain', () => {
+  const { DatabaseSync } = require('node:sqlite');
+  const { MIGRATIONS } = require('../src/db');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'omni-mig-'));
+  const file = path.join(dir, 'old.db');
+  const old = new DatabaseSync(file);
+  for (let i = 0; i < 3; i++) old.exec(MIGRATIONS[i]);
+  old.exec('PRAGMA user_version = 3');
+  old.prepare("INSERT INTO users (email, password_hash) VALUES ('old@test.pk', 'x')").run();
+  old.prepare("INSERT INTO outreach (user_id, brand, status) VALUES (1, '@purana', 'replied')").run();
+  old.close();
+  const db2 = openDb(file);
+  assert.strictEqual(db2.prepare('PRAGMA user_version').get().user_version, MIGRATIONS.length);
+  const row = db2.prepare('SELECT * FROM outreach').get();
+  assert.strictEqual(row.brand, '@purana');
+  assert.strictEqual(row.status_dates, '{}');
+  db2.prepare("INSERT INTO outreach (user_id, brand, status) VALUES (1, '@band', 'closed')").run();
+  db2.close();
+  fs.rmSync(dir, { recursive: true, force: true });
 });

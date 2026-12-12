@@ -151,7 +151,7 @@ Verdict fix ke baad ka hai. Jo partial hai wo sach mein partial hai, chhupaya na
 ## Is pass mein jo fix hua (2026-12-12)
 
 - Skip link, theme-color, nav aria-label dono jagah; tool nav par aria-current
-- Tool ke 10 h1 theek kiye: dashboard h1, baqi h2 page title, andar h3
+- Tool ke 10 h1 theek kiye: dashboard h1, baqi h2 page title, andar h3 (Cycle 5 mein code se dobara ginna: tool mein ab 1 h1 hai, website mein bhi 1)
 - Clickable div (templates, hashtags, prompts, calendar din) asal button bane, keyboard chalega
 - Nested a>button hataya, link-button aik hi element hai
 - Labels: caption, bulk, bio, account note, connect checkbox sab par label/aria-label

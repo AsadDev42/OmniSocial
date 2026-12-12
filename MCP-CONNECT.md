@@ -53,27 +53,8 @@ hai. Kuch jagah asal had post ki qisam par hai, maslan YouTube par ye
 description ki had hai aur title 100 characters ka hai, Snapchat aur
 Mastodon ki had takreeban ya instance ke hisaab se hai.
 
-| Platform | Character limit | BulkPublish | Upload-Post | PostFast | Haal |
-|---|---:|---|---|---|---|
-| Instagram | 2,200 | Haan | Haan | Haan | Foran |
-| Facebook Page | 63,206 | Haan | Haan | Haan | Foran |
-| Facebook Group | 63,206 | Confirm nahi | Confirm nahi | Nahi | Roadmap, abhi manual post |
-| LinkedIn Profile | 3,000 | Haan | Haan | Haan | Foran |
-| LinkedIn Page | 3,000 | Haan, alag connect | Haan, page chuno | Haan | Foran |
-| YouTube | 5,000 | Haan | Haan | Haan | Foran |
-| TikTok | 2,200 | Haan | Haan | Haan | Foran |
-| X (Twitter) | 280 | Haan | Haan | Haan | Foran |
-| Threads | 500 | Haan | Haan | Haan | Foran |
-| Pinterest | 500 | Haan | Haan | Haan | Foran, board chahiye |
-| Snapchat | 250 | Haan | Nahi | Nahi | BulkPublish se foran |
-| WhatsApp Business | 4,096 | Nahi | Message/template haan, feed post nahi | Nahi | Sirf message, broadcast opt-in ke saath |
-| Telegram Channel | 4,096 | Haan, bot token | Haan | Haan | Foran |
-| Discord | 2,000 | Haan, bot | Haan | Nahi | BulkPublish ya Upload-Post se foran |
-| Reddit | 40,000 | Nayi list mein nahi | Haan | Nahi | Upload-Post se foran |
-| Google Business Profile | 1,500 | Haan | Haan | Haan | Foran, location chahiye |
-| Bluesky | 300 | Haan, app password | Haan | Haan | Foran |
-| Mastodon | 500 | Haan | Haan | Nahi | BulkPublish ya Upload-Post se foran |
-| Tumblr | 4,096 | Haan | Nahi | Nahi | BulkPublish se foran |
+Platform wise table aik hi jagah hai: CONNECT-TEAM.md mein "19 platform types" wala table dekho.
+
 
 Sach wali baatein:
 

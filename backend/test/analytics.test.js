@@ -95,9 +95,9 @@ test('CSV export', async () => {
   assert.strictEqual(r.status, 200);
   assert.match(r.type, /text\/csv/);
   const lines = r.text.trim().split('\n');
-  assert.strictEqual(lines[0], 'date,platform,followers,reach,engagement,posts,source');
+  assert.strictEqual(lines[0], 'date,platform,account,followers,reach,engagement,posts,source');
   assert.strictEqual(lines.length, 3);
-  assert.match(lines[2], /Instagram,6200,9500,475,5,manual/);
+  assert.match(lines[2], /Instagram,,6200,9500,475,5,manual/);
 });
 
 test('live refresh: connect na ho to sach wala jawab, jhoota number nahi', async () => {

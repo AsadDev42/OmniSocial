@@ -12,7 +12,7 @@ rakho, waqt par caption copy karke platform par paste kar do. Seedha
 publish/schedule tab hoga jab BulkPublish MCP connect ho jaye (account
 banana Asad ka step hai, MCP-CONNECT.md dekho). Default data user ke apnay
 browser mein rehta hai (localStorage), koi login lazmi nahi, koi paid plan
-nahi. Aik optional backend bhi hai (`backend/`, 45 endpoints, 35 tests) jo
+nahi. Aik optional backend bhi hai (`backend/`, 65 endpoints, 115 tests) jo
 chalao to data server par sync ho jata hai; na chalao to tool pehle ki
 tarah browser mein hi chalta hai (BACKEND.md).
 
@@ -98,13 +98,13 @@ Poora flow aur test commands [MCP-CONNECT.md](MCP-CONNECT.md) mein hain.
 
 ## Files
 
-- `index.html` — poora tool, aik file
+- `index.html` + `app.css` + `app.js` + `theme.js` — poora tool (CSS/JS alag, cache ke liye)
 - `website/index.html` — landing page
 - `PRODUCT.md` — product overview, pricing, roadmap
 - `ONBOARDING.md` — naye user ki guide
 - `BACKEND.md` — backend guide aur deploy steps
-- `backend/` — optional Express API (45 endpoints), SQLite, scheduler,
-  MCP server (9 tools), 35 tests. Na chalao to tool browser mein chalta hai
+- `backend/` — optional Express API (65 endpoints), SQLite, scheduler,
+  MCP server (14 tools), 115 tests. Na chalao to tool browser mein chalta hai
 - `CONNECT-TEAM.md` — aik baar connect, disconnect, team guide
 - `MCP-CONNECT.md` — MCP connect ka poora flow
 - `SECURITY.md` — security check aur hadain

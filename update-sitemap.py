@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+"""Sitemap dobara banao: lastmod har file ki asal tabdeeli wali tareekh se.
+Chalao: python3 update-sitemap.py  (release se pehle)"""
+import datetime, pathlib
+R = pathlib.Path(__file__).parent
+PAGES = [("website/", "website/index.html", "weekly", "1.0"),
+         ("help.html", "help.html", "monthly", "0.6"),
+         ("privacy.html", "privacy.html", "monthly", "0.3"),
+         ("terms.html", "terms.html", "monthly", "0.3")]
+rows = []
+for loc, file, freq, pri in PAGES:
+    mtime = datetime.date.fromtimestamp((R / file).stat().st_mtime).isoformat()
+    rows.append(f"  <url>\n    <loc>https://asaddev42.github.io/OmniSocial/{loc}</loc>\n"
+                f"    <lastmod>{mtime}</lastmod>\n    <changefreq>{freq}</changefreq>\n"
+                f"    <priority>{pri}</priority>\n  </url>")
+(R / "sitemap.xml").write_text(
+    '<?xml version="1.0" encoding="UTF-8"?>\n'
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+    + "\n".join(rows) + "\n</urlset>\n")
+print("sitemap.xml update ho gaya")

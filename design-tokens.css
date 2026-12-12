@@ -67,8 +67,8 @@
   --control-height:40px; /* button aur input ki mushtarka height */
   --button-height:var(--control-height); --button-height-lg:48px;
   --button-radius:var(--radius-control);
-  --button-primary-bg:var(--graphite-100); --button-primary-text:var(--graphite-950);
-  --button-primary-bg-hover:#ffffff;
+  --button-primary-bg:var(--violet-600,#7c3aed); --button-primary-text:#ffffff;
+  --button-primary-bg-hover:var(--violet-500);
   --card-bg:var(--color-surface); --card-radius:var(--radius-lg);
   --input-bg:var(--color-surface-raised); --input-radius:var(--radius-control);
   --input-height:var(--control-height);
@@ -90,7 +90,7 @@
   --color-selection-bg:#6d28d9; --color-selection-text:#ffffff;
   --color-accent:#6d28d9; --color-accent-hover:#5b21b6;
   --color-success:#14713f; --color-warning:#92580a; --color-danger:#b4232a; --color-info:#1d4ed8;
-  --button-primary-bg:#171719; --button-primary-text:#ffffff; --button-primary-bg-hover:#2b2b2e;
+  --button-primary-bg:#6d28d9; --button-primary-text:#ffffff; --button-primary-bg-hover:#5b21b6;
   --shadow-float:0 8px 24px rgba(20,20,21,.16);
 }
 

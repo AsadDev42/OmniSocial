@@ -15,6 +15,10 @@ function loadKey(explicit, fallbackSecret) {
     if (buf.length !== 32) throw new Error('TOKEN_ENCRYPTION_KEY 32 bytes ki ho (64 hex chars)');
     return buf;
   }
+  // Issue 88: asal deploy (production) par alag key lazmi hai
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Production mein TOKEN_ENCRYPTION_KEY lazmi hai, JWT secret se key nahi banegi');
+  }
   if (!fallbackSecret) throw new Error('TOKEN_ENCRYPTION_KEY set karo (.env dekho)');
   return crypto.scryptSync(String(fallbackSecret), 'omnisocial-token-box-v1', 32);
 }
@@ -40,4 +44,12 @@ function decryptToken(stored, key) {
 
 const hashState = (state) => crypto.createHash('sha256').update(String(state)).digest('hex');
 
-module.exports = { loadKey, encryptToken, decryptToken, hashState };
+// Issue 88: key badalna ho to purana token purani key se khol kar nayi se band karo
+function rotateToken(stored, oldKey, newKey) {
+  if (!stored) return null;
+  const plain = decryptToken(stored, oldKey);
+  if (plain === null) return null;
+  return encryptToken(plain, newKey);
+}
+
+module.exports = { loadKey, encryptToken, decryptToken, hashState, rotateToken };

@@ -42,8 +42,10 @@ hai. Backend na chalao to kuch bhi browser se bahir nahi jata.
   JWT token milta hai (7 din), secret sirf backend ki `.env` mein hai.
 - Tool token browser ke localStorage (`sm-backend`) mein rakhta hai.
   Sach ye hai ke localStorage wala token usi browser mein chalnay wala
-  koi bhi script parh sakta hai; is liye token 7 din mein expire hota
-  hai aur Backend logout dabane se foran saaf ho jata hai.
+  koi bhi script parh sakta hai; is liye token 1 din mein expire hota
+  hai aur Backend logout ya password badalna server par bhi puranay
+  saaray token band kar deta hai (token_version). Password bhool jao
+  to server par `node src/reset-password.js email naya-password` chalao.
 - Har query prepared statement hai, input validation har field par hai,
   rate limit hai (auth 20/15 minute, API 300/minute per IP), CORS sirf
   allowlist origins ko hai.
@@ -54,8 +56,11 @@ hai. Backend na chalao to kuch bhi browser se bahir nahi jata.
 ## Hadain (sach wali baat)
 
 - GitHub Pages par security headers (X-Frame-Options waghera) host ke haath mein
-  hain, meta CSP us ka badal nahi hai. Clickjacking ka risk is tool ke liye
-  kam hai kyun ke koi login ya paisa is mein nahi hai.
+  hain, meta CSP us ka badal nahi hai, ye had saaf likhi hai (issue 91).
+  Custom domain/host par jao to ye headers lagao: X-Frame-Options DENY,
+  X-Content-Type-Options nosniff, Referrer-Policy strict-origin-when-cross-origin,
+  Permissions-Policy camera/microphone/geolocation band. Backend API par ye
+  headers pehle se lagtay hain.
 - localStorage usi browser mein hai. Browser data saaf kiya to data gaya,
   is liye Library se backup export karte raho. Optional backend par sync
   kiya ho to data wahan bhi hai, lekin backend deploy karna aur us ki

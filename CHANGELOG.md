@@ -1,5 +1,85 @@
 # OmniSocial — Changelog
 
+## Cycle 9 — 2026-12-12
+
+- Tool: account note save wala delegation regression band (data-act2),
+  sync pull par team post duplicate nahi, puranay backend ka token naye
+  address par leak nahi hota, backup import ka address jaanch kar lagta
+  hai, bulk delete team post nahi urata, CSV BOM/had theek, calendar
+  mein "+aur" ishara, owner transfer UI se, share do click rok.
+- Backend/MCP: BulkPublish key http par nahi jati, result:null published
+  nahi mana jata, reschedule hui post purani copy se publish nahi hoti,
+  refresh fail par valid token wala account connected rehta hai,
+  workspace id aur connect type sakht, mustaqbil ka analytics record
+  nahi banta, server default sirf localhost par sunta hai.
+- Tests 115/115. Tafseel ISSUES-150.md Cycle 9 mein hai.
+
+## Launch pack — 2026-12-12
+
+- `terms.html` + `terms.css` naye: privacy/help walay andaaz mein English
+  sach wali terms (free tool, data browser/optional backend mein, social
+  accounts aur content user ke apnay, publish copy-paste ya MCP se, koi
+  guarantee nahi, disconnect/delete ka haq), CSP privacy jaisa sakht.
+- Terms link website footer, tool ke side footer, help aur privacy mein
+  laga; sitemap mein terms add (`update-sitemap.py` se, kul 4 pages),
+  offline cache shell mein bhi terms shamil.
+- `LAUNCH.md` naya: Asad ke sirf steps tartib se — GitHub Pages,
+  BulkPublish password + OAuth (free had 3 channels/roz 1 post sach ke
+  saath), Render backend env vars ki poori list (`HOST=0.0.0.0` samait),
+  GSC/Bing sitemap, pehli test post, team invite; har step ke baad
+  verify ka tareeqa aur aakhir mein launch checklist.
+- `backend/.env.example` mein `HOST` add: live server par `0.0.0.0`
+  lazmi hai, warna backend bahar se nahi khulta.
+
+## Cycle 8 — 2026-12-12
+
+- Tool/website: CSS aur JS alag files mein (`app.css`, `app.js`, `theme.js`,
+  website ki apni `website.css`/`website.js`), inline onclick/style khatam,
+  CSP sakht (`script-src 'self'`, `style-src 'self'`, unsafe-inline nahi).
+  Tool HTML 268 KB se 42 KB reh gaya, baqi cache hota hai.
+- Backend/MCP: MCP par viewer ko team email chhupi aur result likhna band,
+  resend-verify rate limit, share approve/changes ka post par asal asar,
+  export mein share record, secret walay URL sirf https, token jaanch sakht.
+- Tests 105/105. Tafseel ISSUES-150.md Cycle 8 mein hai.
+
+## Cycle 7 — 2026-12-12
+
+- Tool: browser confirm/prompt ki jagah apna dialog (password wala khaana
+  chhupa rehta hai), inline style class mein (58 se 8, sirf dynamic walay),
+  unified inbox (comments/DM aik jagah), post result (reach/saves/clicks),
+  calendar brand/team filter, analytics har account ka alag card.
+- Backend: password reset + email verify (token webhook se, hash database
+  mein), client share link (dekhna/comment/approve, revoke), inbox API +
+  sync, analytics duplicate rok account-wise, editor ready post badlay to
+  dobara review, owner delete par workspace transfer, scheduler claim
+  atomic aur recycle copy mein variants mehfooz.
+- Website: ginati wala dawa hata, share link/inbox/results ki sach wali copy.
+- Tests 95/95. Tafseel ISSUES-150.md Cycle 7 mein hai.
+
+## Cycle 6 — 2026-12-12
+
+- Tool: section naam Roman Urdu, Agent teams tool se hata (plan docs mein hai),
+  composer settings templates/bulk se pehle, apnay hashtag/prompt set, media
+  links, CSV ana jana, notification opt-in, post history aur X/LinkedIn
+  variants, copy se pehle platform chunna, recycle series rokna.
+- Backend: logout/password-change par token server se band, password reset
+  CLI, sync hisso mein aur sirf badla hua hisa, outreach note/masla/jawab,
+  analytics account wise, scheduler copy-paste spam rok.
+- Website: competitor qeematon ke source link, demo saadi example rows,
+  help page, privacy ki apni OG image, sitemap script se banta hai.
+- Tests 85/85. Tafseel ISSUES-150.md Cycle 6 mein hai.
+
+## Cycle 5 — 2026-12-12
+
+- Nayi entry hamesha sab se upar hogi; neeche wali saari entries isi tareekh
+  ki hain, un ki tartib waqt ke hisaab se purani se nayi ki taraf hai.
+- Backend: rate limit database mein, token 1 din, expiry ka saaf nishaan,
+  production mein encryption key lazmi aur key rotate ka tareeqa.
+- Tool: connect list group ke saath, dashboard par connected ginati, backup
+  yaad-dihani, photo preview click par load, search debounce, UTM aur
+  hashtag ginati, Queue platform filter saaray 19 platforms par.
+- Tests 75/75. Tafseel ISSUES-150.md Cycle 5 mein hai.
+
 ## Nayi requirements redesign — 2026-12-12
 
 - REQUIREMENTS.md mein nayi requirements (16-21): saaray connections aik

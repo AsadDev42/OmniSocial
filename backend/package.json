@@ -9,7 +9,7 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "mcp": "node mcp-server.js",
-    "test": "node --test test/api.test.js test/connect-team.test.js test/analytics.test.js"
+    "test": "OMNI_QUIET_LOG=1 node --test test/api.test.js test/connect-team.test.js test/analytics.test.js test/cycle3.test.js test/cycle4.test.js test/cycle5.test.js test/cycle6.test.js test/cycle7.test.js test/cycle8.test.js test/cycle9.test.js"
   },
   "engines": {
     "node": ">=22.5"

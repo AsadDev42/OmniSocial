@@ -57,7 +57,7 @@ copy-paste hai, seedha publish BulkPublish MCP connect honay ke baad hoga.
 - Default koi server nahi, koi login lazmi nahi, data sirf user ke
   browser (localStorage) mein
 - Optional backend (`backend/`) chalao to login karke data server par
-  sync ho jata hai (45 endpoints, 35 tests, BACKEND.md). Backend band ho
+  sync ho jata hai (65 endpoints, 115 tests, BACKEND.md). Backend band ho
   ya chalaya hi na ho to tool localStorage par pehle ki tarah chalta hai
 - Password kabhi nahi manga jata; accounts sirf official OAuth se
   BulkPublish par connect hotay hain
@@ -83,8 +83,8 @@ copy-paste hai, seedha publish BulkPublish MCP connect honay ke baad hoga.
 - [x] Website — landing page SEO ke saath
 - [x] Ready product pack — PRODUCT, ONBOARDING, MCP-CONNECT, CHANGELOG,
       Connect Accounts section
-- [x] Optional backend — Express + SQLite, 45 endpoints, scheduler,
-      apna MCP server (9 tools), 35 tests pass; tool mein login/sync,
+- [x] Optional backend — Express + SQLite, 65 endpoints, scheduler,
+      apna MCP server (14 tools), 115 tests pass; tool mein login/sync,
       backend na ho to localStorage mode
 - [x] Light theme, PWA install + offline, delete undo, inline validation
 
@@ -104,7 +104,7 @@ copy-paste hai, seedha publish BulkPublish MCP connect honay ke baad hoga.
 - [ ] Unified inbox (comments/DM aik jagah) MCP ke zariye
 - [ ] Analytics MCP se auto aana, manual entry khatam
 - [ ] Media library (videos/photos/templates aik jagah)
-- [ ] Bulk/CSV import aur evergreen posts auto-repeat
+- [x] Bulk schedule aur evergreen recycle (ban chukay hain; CSV import abhi baqi hai)
 
 ## Rules jo product mein built-in hain
 

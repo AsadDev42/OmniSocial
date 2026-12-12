@@ -7,7 +7,7 @@ function openDb(file) {
   const dbPath = file || process.env.DATABASE_PATH || path.join(__dirname, '..', 'data', 'omnisocial.db');
   if (dbPath !== ':memory:') fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   const db = new DatabaseSync(dbPath);
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;'); // Cycle 8 (242): scheduler+API aik saath likhein to foran SQLITE_BUSY nahi
   migrate(db);
   return db;
 }
@@ -158,11 +158,199 @@ const MIGRATIONS = [
     CHECK (source IN ('manual','mcp','bulkpublish','upload-post','postfast','api'));
   CREATE INDEX idx_stats_user_platform_date ON stats(user_id, platform, date);
   `,
+  // Cycle 2: sync contract (issues 62, 63) — outreach ke saaray status,
+  // status tareekhein/history, post order, library/bio sort.
+  // Outreach table dobara banti hai kyun ke SQLite CHECK badalna nahi deta.
+  `
+  ALTER TABLE posts ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE library_items ADD COLUMN sort INTEGER NOT NULL DEFAULT 0;
+  CREATE TABLE outreach_new (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    brand TEXT NOT NULL,
+    from_account TEXT NOT NULL DEFAULT '',
+    date TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'sent'
+      CHECK (status IN ('sent','followup','followup2','replied','closed')),
+    status_date TEXT NOT NULL DEFAULT '',
+    status_dates TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  INSERT INTO outreach_new (id, user_id, brand, from_account, date, status, created_at)
+    SELECT id, user_id, brand, from_account, date, status, created_at FROM outreach;
+  DROP TABLE outreach;
+  ALTER TABLE outreach_new RENAME TO outreach;
+  CREATE INDEX idx_outreach_user_status ON outreach(user_id, status, date);
+  CREATE INDEX idx_bio_user_sort ON bio_links(user_id, sort, id);
+  CREATE INDEX idx_library_user_sort ON library_items(user_id, sort, id);
+  CREATE INDEX idx_posts_user_order ON posts(user_id, sort_order, id);
+  `,
+  // Cycle 3: post ka chuna hua account (49/52), invite/state expiry (75/89),
+  // analytics duplicate rok (157) aur indexes (78).
+  `
+  ALTER TABLE posts ADD COLUMN account TEXT NOT NULL DEFAULT '';
+  ALTER TABLE workspace_members ADD COLUMN invite_expires_at TEXT;
+  ALTER TABLE social_connections ADD COLUMN state_expires_at TEXT;
+  DELETE FROM stats WHERE platform != '' AND date != '' AND id NOT IN (
+    SELECT MAX(id) FROM stats WHERE platform != '' AND date != ''
+    GROUP BY user_id, platform, date);
+  CREATE UNIQUE INDEX idx_stats_user_platform_date_unique
+    ON stats(user_id, platform, date) WHERE platform != '' AND date != '';
+  CREATE INDEX idx_outreach_user_brand ON outreach(user_id, brand);
+  CREATE INDEX idx_stats_user_date ON stats(user_id, date);
+  CREATE INDEX idx_bio_user ON bio_links(user_id);
+  CREATE INDEX idx_connections_platform_handle
+    ON social_connections(workspace_id, platform, handle, status);
+  `,
+  // Cycle 4 (78): har table mein updated_at + trigger, taake har update par
+  // waqt khud badlay (audit_log jaan boojh kar bahar hai, wo record hai).
+  `
+  ALTER TABLE users ADD COLUMN updated_at TEXT NOT NULL DEFAULT '';
+  UPDATE users SET updated_at = created_at WHERE updated_at = '';
+  ALTER TABLE accounts ADD COLUMN updated_at TEXT NOT NULL DEFAULT '';
+  UPDATE accounts SET updated_at = created_at WHERE updated_at = '';
+  ALTER TABLE outreach ADD COLUMN updated_at TEXT NOT NULL DEFAULT '';
+  UPDATE outreach SET updated_at = created_at WHERE updated_at = '';
+  ALTER TABLE stats ADD COLUMN updated_at TEXT NOT NULL DEFAULT '';
+  UPDATE stats SET updated_at = created_at WHERE updated_at = '';
+  ALTER TABLE library_items ADD COLUMN updated_at TEXT NOT NULL DEFAULT '';
+  UPDATE library_items SET updated_at = created_at WHERE updated_at = '';
+  ALTER TABLE bio_links ADD COLUMN updated_at TEXT NOT NULL DEFAULT '';
+  UPDATE bio_links SET updated_at = created_at WHERE updated_at = '';
+  ALTER TABLE publish_queue ADD COLUMN updated_at TEXT NOT NULL DEFAULT '';
+  UPDATE publish_queue SET updated_at = created_at WHERE updated_at = '';
+  ALTER TABLE workspaces ADD COLUMN updated_at TEXT NOT NULL DEFAULT '';
+  UPDATE workspaces SET updated_at = created_at WHERE updated_at = '';
+  ALTER TABLE workspace_members ADD COLUMN updated_at TEXT NOT NULL DEFAULT '';
+  UPDATE workspace_members SET updated_at = created_at WHERE updated_at = '';
+  CREATE TRIGGER trg_users_updated AFTER UPDATE ON users FOR EACH ROW
+    WHEN NEW.updated_at = OLD.updated_at BEGIN
+    UPDATE users SET updated_at = datetime('now') WHERE id = NEW.id; END;
+  CREATE TRIGGER trg_posts_updated AFTER UPDATE ON posts FOR EACH ROW
+    WHEN NEW.updated_at = OLD.updated_at BEGIN
+    UPDATE posts SET updated_at = datetime('now') WHERE id = NEW.id; END;
+  CREATE TRIGGER trg_accounts_updated AFTER UPDATE ON accounts FOR EACH ROW
+    WHEN NEW.updated_at = OLD.updated_at BEGIN
+    UPDATE accounts SET updated_at = datetime('now') WHERE id = NEW.id; END;
+  CREATE TRIGGER trg_outreach_updated AFTER UPDATE ON outreach FOR EACH ROW
+    WHEN NEW.updated_at = OLD.updated_at BEGIN
+    UPDATE outreach SET updated_at = datetime('now') WHERE id = NEW.id; END;
+  CREATE TRIGGER trg_stats_updated AFTER UPDATE ON stats FOR EACH ROW
+    WHEN NEW.updated_at = OLD.updated_at BEGIN
+    UPDATE stats SET updated_at = datetime('now') WHERE id = NEW.id; END;
+  CREATE TRIGGER trg_library_updated AFTER UPDATE ON library_items FOR EACH ROW
+    WHEN NEW.updated_at = OLD.updated_at BEGIN
+    UPDATE library_items SET updated_at = datetime('now') WHERE id = NEW.id; END;
+  CREATE TRIGGER trg_bio_updated AFTER UPDATE ON bio_links FOR EACH ROW
+    WHEN NEW.updated_at = OLD.updated_at BEGIN
+    UPDATE bio_links SET updated_at = datetime('now') WHERE id = NEW.id; END;
+  CREATE TRIGGER trg_queue_updated AFTER UPDATE ON publish_queue FOR EACH ROW
+    WHEN NEW.updated_at = OLD.updated_at BEGIN
+    UPDATE publish_queue SET updated_at = datetime('now') WHERE id = NEW.id; END;
+  CREATE TRIGGER trg_workspaces_updated AFTER UPDATE ON workspaces FOR EACH ROW
+    WHEN NEW.updated_at = OLD.updated_at BEGIN
+    UPDATE workspaces SET updated_at = datetime('now') WHERE id = NEW.id; END;
+  CREATE TRIGGER trg_members_updated AFTER UPDATE ON workspace_members FOR EACH ROW
+    WHEN NEW.updated_at = OLD.updated_at BEGIN
+    UPDATE workspace_members SET updated_at = datetime('now') WHERE id = NEW.id; END;
+  CREATE TRIGGER trg_connections_updated AFTER UPDATE ON social_connections FOR EACH ROW
+    WHEN NEW.updated_at = OLD.updated_at BEGIN
+    UPDATE social_connections SET updated_at = datetime('now') WHERE id = NEW.id; END;
+  `,
+  // Cycle 5 (80): rate limit ka hisaab database mein, restart par nahi urta
+  `
+  CREATE TABLE rate_limits (
+    key TEXT NOT NULL,
+    ts INTEGER NOT NULL
+  );
+  CREATE INDEX idx_rate_limits_key_ts ON rate_limits(key, ts);
+  `,
+  // Cycle 6: token band karna (74/199), outreach note/masla/jawab (56),
+  // analytics account wise (57), post history + platform variants (149/150)
+  `
+  ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE outreach ADD COLUMN note TEXT NOT NULL DEFAULT '';
+  ALTER TABLE outreach ADD COLUMN website_issue TEXT NOT NULL DEFAULT '';
+  ALTER TABLE outreach ADD COLUMN reply TEXT NOT NULL DEFAULT '';
+  ALTER TABLE outreach ADD COLUMN next_action TEXT NOT NULL DEFAULT '';
+  ALTER TABLE stats ADD COLUMN account TEXT NOT NULL DEFAULT '';
+  ALTER TABLE posts ADD COLUMN history TEXT NOT NULL DEFAULT '[]';
+  ALTER TABLE posts ADD COLUMN variants TEXT NOT NULL DEFAULT '{}';
+  `,
+  // Cycle 7: password reset + email verify (74), post results (141),
+  // unified inbox (140), client share links (142), analytics account-wise
+  // duplicate rok (215: pehle unique index account ko nahi dekhta tha, is
+  // liye 4 Instagram accounts ka aik hi din ka record aik doosray ko kha
+  // jata tha), scheduler claim ki unique rok (218).
+  `
+  ALTER TABLE users ADD COLUMN email_verified_at TEXT;
+  ALTER TABLE users ADD COLUMN verify_token_hash TEXT;
+  ALTER TABLE users ADD COLUMN verify_expires_at TEXT;
+  ALTER TABLE users ADD COLUMN reset_token_hash TEXT;
+  ALTER TABLE users ADD COLUMN reset_expires_at TEXT;
+  ALTER TABLE posts ADD COLUMN result_reach INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE posts ADD COLUMN result_saves INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE posts ADD COLUMN result_clicks INTEGER NOT NULL DEFAULT 0;
+  CREATE TABLE inbox_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    platform TEXT NOT NULL DEFAULT '',
+    account TEXT NOT NULL DEFAULT '',
+    sender TEXT NOT NULL DEFAULT '',
+    message TEXT NOT NULL DEFAULT '',
+    reply TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','read','replied','closed')),
+    received_at TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX idx_inbox_user_status ON inbox_messages(user_id, status, id);
+  CREATE TABLE share_links (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TEXT NOT NULL,
+    revoked INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE TABLE share_comments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    share_id INTEGER NOT NULL REFERENCES share_links(id) ON DELETE CASCADE,
+    name TEXT NOT NULL DEFAULT '',
+    body TEXT NOT NULL DEFAULT '',
+    decision TEXT NOT NULL DEFAULT 'comment' CHECK (decision IN ('comment','approve','changes')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX idx_share_post ON share_links(post_id, id);
+  CREATE INDEX idx_share_comments ON share_comments(share_id, id);
+  DELETE FROM stats WHERE platform != '' AND date != '' AND id NOT IN (
+    SELECT MAX(id) FROM stats WHERE platform != '' AND date != ''
+    GROUP BY user_id, platform, account, date);
+  DROP INDEX IF EXISTS idx_stats_user_platform_date_unique;
+  CREATE UNIQUE INDEX idx_stats_user_platform_account_date_unique
+    ON stats(user_id, platform, account, date) WHERE platform != '' AND date != '';
+  DELETE FROM publish_queue WHERE state = 'queued' AND id NOT IN (
+    SELECT MAX(id) FROM publish_queue WHERE state = 'queued' GROUP BY post_id);
+  CREATE UNIQUE INDEX idx_queue_one_queued_per_post
+    ON publish_queue(post_id) WHERE state = 'queued';
+  `,
 ];
 
 function migrate(db) {
   const version = db.prepare('PRAGMA user_version').get().user_version;
   for (let i = version; i < MIGRATIONS.length; i++) {
+    // Issue 168: analytics duplicate saaf karne wali migration (index 4)
+    // se pehle ginati log karo, chup chaap delete na ho
+    if (i === 4) {
+      try {
+        const dup = db.prepare(
+          `SELECT COUNT(*) c FROM stats WHERE platform != '' AND date != '' AND id NOT IN (
+             SELECT MAX(id) FROM stats WHERE platform != '' AND date != ''
+             GROUP BY user_id, platform, date)`).get().c;
+        if (dup) console.warn(`[migrate] stats ke ${dup} duplicate record saaf ho rahe hain (har platform/date ka aakhri record rahega)`);
+      } catch { /* stats table na ho to migration khud sambhalegi */ }
+    }
     db.exec('BEGIN');
     try {
       db.exec(MIGRATIONS[i]);
