@@ -3,7 +3,7 @@
 Checklist: SEO-AUDIT-CHECKLIST.md, 292 items, 24 sections. Tarih: 2026-12-12.
 Ye chhoti static site hai (website + tool, GitHub Pages), is liye bohat se items N/A hain.
 
-**Counts: kul 292 items — done 94, partial 38, missing 24, N/A 136**
+**Counts: kul 292 items — done 96, partial 38, missing 22, N/A 136**
 
 | Section | Items | Done | Partial | Missing | N/A | Note |
 |---|---|---|---|---|---|---|
@@ -15,14 +15,14 @@ Ye chhoti static site hai (website + tool, GitHub Pages), is liye bohat se items
 | 6. Mobile/Security | 12 | 5 | 2 | 0 | 5 | Mobile responsive, HTTPS GitHub Pages se. Security headers host ke haath mein hain. |
 | 7. Rendering/JS | 6 | 4 | 1 | 0 | 1 | Website ka saara content raw HTML mein hai, JS ke baghair parha ja sakta hai. |
 | 8. On-Page | 16 | 12 | 2 | 0 | 2 | Title/meta keyword ke saath, aik H1, heading order, FAQ, CTA, keyword pehle 100 alfaaz mein. |
-| 9. Images | 14 | 3 | 2 | 1 | 8 | Koi content image nahi, is liye alt ka masla nahi. OG image SVG hai, PNG 1200x630 behtar hoga. |
+| 9. Images | 14 | 4 | 2 | 0 | 8 | Koi content image nahi, alt ka masla nahi. OG image asal PNG 1200x630 lag gayi, Twitter large card ke saath. |
 | 10. Content & Keywords | 19 | 7 | 4 | 2 | 6 | Competitor gap COMPETITORS.md mein, copy asal aur gehri. Blog/cluster abhi nahi. |
 | 11. Internal Linking | 11 | 6 | 1 | 0 | 4 | Nav, footer, tool aur GitHub links, koi broken/orphan nahi. |
 | 12. Schema | 16 | 5 | 1 | 0 | 10 | SoftwareApplication + WebSite + FAQPage JSON-LD, visible content se match. Review schema nahi, jhooti rating nahi. |
 | 13. International | 13 | 0 | 0 | 0 | 13 | Site sirf English hai, multilingual nahi. |
 | 14. Off-Page | 12 | 1 | 1 | 3 | 7 | GitHub aur pixel2tech.com se link hai. Backlink outreach abhi shuru nahi. |
 | 15. Local SEO | 11 | 0 | 1 | 0 | 10 | Local business nahi, software hai. Lahore ka zikr trust ke liye hai. |
-| 16. E-E-A-T | 10 | 5 | 2 | 1 | 2 | Asal naam, sheher, qeemat Rs 0 saaf, kamzoriyan likhi hain. Privacy/terms page baqi hai. |
+| 16. E-E-A-T | 10 | 6 | 2 | 0 | 2 | Asal naam, sheher, qeemat Rs 0 saaf, kamzoriyan aur privacy page likha hai. |
 | 17. Video SEO | 12 | 0 | 0 | 0 | 12 | Site par video nahi hai. |
 | 18. AI Search GEO/AEO | 11 | 5 | 2 | 1 | 3 | llms.txt lag gaya, robots AI bots ko allow, FAQ citation-friendly. AI jawabon mein naam check karna baqi. |
 | 19. UX | 8 | 6 | 1 | 0 | 1 | Nav saaf, jawab pehle, contrast aur focus states design system se. |
@@ -44,7 +44,5 @@ Ye chhoti static site hai (website + tool, GitHub Pages), is liye bohat se items
 
 ## Baqi kaam (live honay ke baad)
 - GitHub Pages on karna (Asad), phir GSC + Bing Webmaster mein sitemap submit
-- OG image ka PNG version 1200x630
-- Privacy/terms chhota page
 - Backlinks: GitHub README, Product Hunt type jagah, apni social posts se link
 - AI jawabon (ChatGPT/Perplexity) mein OmniSocial ka naam check karna

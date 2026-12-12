@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#141415">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>OmniSocial — Free Social Media Scheduler in One File</title>
 <meta name="description" content="OmniSocial is a free social media scheduler: post queue, calendar and brand outreach for Instagram, LinkedIn, YouTube, TikTok, X and Threads. No login, data stays in your browser.">
@@ -13,21 +13,24 @@
 <meta property="og:title" content="OmniSocial — every social account, one place">
 <meta property="og:description" content="Post queue, calendar and outreach in one light file. I built it for myself, then made it free for everyone.">
 <meta property="og:url" content="https://asaddev42.github.io/OmniSocial/website/">
-<meta name="twitter:card" content="summary">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
-<meta name="keywords" content="social media scheduler, free social media tool, post queue, content calendar, MCP publishing, brand outreach">
 <link rel="canonical" href="https://asaddev42.github.io/OmniSocial/website/">
 <meta property="og:site_name" content="OmniSocial">
-<meta property="og:image" content="https://asaddev42.github.io/OmniSocial/website/og.svg">
+<meta property="og:image" content="https://asaddev42.github.io/OmniSocial/website/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="OmniSocial, free social media scheduler">
 <meta name="twitter:title" content="OmniSocial — Free Social Media Scheduler in One File">
 <meta name="twitter:description" content="Post queue, calendar and brand outreach in one free file. No login, your data stays in your browser.">
-<meta name="twitter:image" content="https://asaddev42.github.io/OmniSocial/website/og.svg">
+<meta name="twitter:image" content="https://asaddev42.github.io/OmniSocial/website/og.png">
+<meta name="twitter:image:alt" content="OmniSocial, free social media scheduler">
 <link rel="sitemap" type="application/xml" href="../sitemap.xml">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
 {"@type":"WebSite","@id":"https://asaddev42.github.io/OmniSocial/website/#website","url":"https://asaddev42.github.io/OmniSocial/website/","name":"OmniSocial","inLanguage":"en"},
-{"@type":"SoftwareApplication","@id":"https://asaddev42.github.io/OmniSocial/website/#app","name":"OmniSocial","applicationCategory":"BusinessApplication","operatingSystem":"Web browser","url":"https://asaddev42.github.io/OmniSocial/","description":"Free social media scheduler with post queue, content calendar and brand outreach tracking in one HTML file. Optional MCP publishing.","offers":{"@type":"Offer","price":"0","priceCurrency":"PKR"},"author":{"@type":"Person","name":"Asad Farooq","url":"https://pixel2tech.com","sameAs":["https://github.com/AsadDev42","https://pixel2tech.com"]},"sameAs":["https://github.com/AsadDev42/OmniSocial"],"isAccessibleForFree":true},
+{"@type":"SoftwareApplication","@id":"https://asaddev42.github.io/OmniSocial/website/#app","name":"OmniSocial","applicationCategory":"BusinessApplication","operatingSystem":"Web browser","url":"https://asaddev42.github.io/OmniSocial/","description":"Free social media scheduler with post queue, content calendar and brand outreach tracking in one HTML file. Optional MCP publishing.","offers":{"@type":"Offer","price":"0","priceCurrency":"PKR"},"author":{"@type":"Person","name":"Asad Farooq","url":"https://pixel2tech.com","sameAs":["https://github.com/AsadDev42","https://pixel2tech.com"]},"sameAs":["https://github.com/AsadDev42/OmniSocial"],"isAccessibleForFree":true,"featureList":["Post queue with approval status","Content calendar","Bulk schedule","Evergreen recycle","Brand outreach follow-up tracking","Analytics notes","Hashtag and prompt library","Export and import backup","Optional MCP publishing"],"screenshot":"https://asaddev42.github.io/OmniSocial/website/og.png"},
 {"@type":"FAQPage","mainEntity":[
 {"@type":"Question","name":"Where does my data go?","acceptedAnswer":{"@type":"Answer","text":"Nowhere. Everything sits in your browser localStorage. Export a backup from the Library."}},
 {"@type":"Question","name":"Does it publish directly?","acceptedAnswer":{"@type":"Answer","text":"Not by itself, it is copy-paste. Connect an MCP server such as BulkPublish and direct publishing and scheduling work."}},
@@ -35,6 +38,7 @@
 {"@type":"Question","name":"Does it work on a phone?","acceptedAnswer":{"@type":"Answer","text":"Yes. On a phone, writing a post and changing status is easy; desktop is best for queue and calendar side by side."}}]}]}
 </script>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%2319191b'/><circle cx='50' cy='50' r='14' fill='%238b5cf6'/></svg>">
+<script>try{var th=localStorage.getItem("sm-theme");if(th)document.documentElement.dataset.theme=th}catch(e){}</script>
 <link rel="stylesheet" href="../design-tokens.css">
 <style>
   *{box-sizing:border-box;margin:0}
@@ -169,6 +173,7 @@
       <a href="#agents">Agent teams</a>
       <a href="#mcp">MCP</a>
       <a href="#faq">Questions</a>
+      <button type="button" class="quiet" id="theme-toggle" aria-pressed="false" style="background:none;border:0;cursor:pointer;font:inherit">Light theme</button>
       <a class="btn" href="../index.html">Open the tool</a>
     </nav>
   </div>
@@ -336,11 +341,19 @@
       <a href="#mcp">MCP publishing</a>
       <a href="#faq">Questions</a>
       <a href="../index.html">Tool</a>
-      <a href="../privacy.html">Privacy</a> &nbsp;&nbsp;
-      <a href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener noreferrer">GitHub</a> &nbsp;&nbsp;
+      <a href="../privacy.html">Privacy</a>
+      <a href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener noreferrer">GitHub</a>
       <a href="https://pixel2tech.com" target="_blank" rel="noopener noreferrer">pixel2tech.com</a>
     </span>
   </div>
 </footer>
+<script>
+var themeBtn=document.getElementById("theme-toggle");
+function paintTheme(){var light=document.documentElement.dataset.theme==="light";
+  themeBtn.textContent=light?"Dark theme":"Light theme";themeBtn.setAttribute("aria-pressed",String(light));}
+themeBtn.addEventListener("click",function(){var next=document.documentElement.dataset.theme==="light"?"dark":"light";
+  document.documentElement.dataset.theme=next;try{localStorage.setItem("sm-theme",next)}catch(e){}paintTheme();});
+paintTheme();
+</script>
 </body>
 </html>

@@ -20,6 +20,10 @@ Data sirf tumharay browser ke localStorage mein rehta hai.
 - **External links**: sab `target="_blank" rel="noopener noreferrer"` ke saath.
 - **Referrer**: `strict-origin-when-cross-origin`.
 - **Tracking**: koi analytics, cookie ya pixel nahi.
+- **Load-time sanitize**: purana ya kharab localStorage load par bhi wahi
+  whitelist/safe-link check se guzarta hai jo import par lagta hai.
+- **Service worker**: sirf apni site ki files cache karta hai (offline ke
+  liye), bahir ki request ko haath nahi lagata, data kahin nahi bhejta.
 - **Passwords**: OmniSocial kabhi social password nahi mangta. Account connect
   sirf platform ki apni OAuth screen se hota hai (BulkPublish waghera ke zariye).
 

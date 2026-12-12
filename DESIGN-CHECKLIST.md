@@ -15,7 +15,7 @@ Verdict fix ke baad ka hai. Jo partial hai wo sach mein partial hai, chhupaya na
 7. Numbers tabular-nums, aik format — Website: done · Tool: done
 8. Sentence case, uppercase tracked labels nahi — Website: done · Tool: done
 9. Paragraph measure 38rem ke aas paas, lambi line nahi — Website: done · Tool: done
-10. Heading text-wrap balance, paragraph pretty — Website: done · Tool: partial
+10. Heading text-wrap balance, paragraph pretty — Website: done · Tool: done
 
 ## Spacing aur layout
 
@@ -43,7 +43,7 @@ Verdict fix ke baad ka hai. Jo partial hai wo sach mein partial hai, chhupaya na
 29. Accent button par safed text 4.5:1 (violet-600 token) — Website: done · Tool: done
 30. Rang akela matlab nahi deta, text label saath hai — Website: done · Tool: done
 31. Border hairline hai, neon/glow nahi — Website: done · Tool: done
-32. Light theme bhi hai — Website: partial · Tool: partial
+32. Light theme bhi hai — Website: done · Tool: done
 
 ## Hierarchy
 
@@ -54,7 +54,7 @@ Verdict fix ke baad ka hai. Jo partial hai wo sach mein partial hai, chhupaya na
 37. Vanity numbers nahi, sirf aaj ke kaam ke number — Website: done · Tool: done
 38. Meta text secondary hai, content se muqabla nahi — Website: done · Tool: done
 39. Nav mein active halat wazeh hai — Website: done · Tool: done
-40. Chart/data mein aik cheez lead karti hai — Website: done · Tool: partial
+40. Chart/data mein aik cheez lead karti hai — Website: done · Tool: done
 
 ## Copy aur awaz
 
@@ -65,7 +65,7 @@ Verdict fix ke baad ka hai. Jo partial hai wo sach mein partial hai, chhupaya na
 45. Har daway ke saath asal misal/number hai — Website: done · Tool: done
 46. Button label verb hai, kya hoga wazeh hai — Website: done · Tool: done
 47. Khali halat agla qadam batati hai — Website: done · Tool: done
-48. Error message wajah aur hal batata hai — Website: done · Tool: partial
+48. Error message wajah aur hal batata hai — Website: done · Tool: done
 49. Status alfaaz har jagah aik andaaz ke hain — Website: done · Tool: done
 50. Copy pehle shakhs mein, insani awaz — Website: done · Tool: done
 
@@ -80,7 +80,7 @@ Verdict fix ke baad ka hai. Jo partial hai wo sach mein partial hai, chhupaya na
 57. Nested interactive element nahi (a ke andar button nahi) — Website: done · Tool: done
 58. Toast chhota hai, alert popup nahi — Website: done · Tool: done
 59. Delete par confirm hai — Website: done · Tool: done
-60. Delete ke baad undo hai — Website: done · Tool: partial
+60. Delete ke baad undo hai — Website: done · Tool: done
 61. Loading halat kaam ke hisaab se hai (local, instant) — Website: done · Tool: done
 62. List row poori clickable ho to asal button hai — Website: done · Tool: done
 
@@ -92,7 +92,7 @@ Verdict fix ke baad ka hai. Jo partial hai wo sach mein partial hai, chhupaya na
 66. Mobile keyboard sahi khulta hai (inputmode) — Website: done · Tool: done
 67. Autocomplete/spellcheck jahan chahiye wahan hai — Website: done · Tool: done
 68. Character limit live count aur bar ke saath — Website: done · Tool: done
-69. Validation message field ke paas inline hai — Website: done · Tool: partial
+69. Validation message field ke paas inline hai — Website: done · Tool: done
 70. Dark native controls: color-scheme dark — Website: done · Tool: done
 
 ## Mobile aur responsive
@@ -102,7 +102,7 @@ Verdict fix ke baad ka hai. Jo partial hai wo sach mein partial hai, chhupaya na
 73. Input font mobile par 16px, iOS zoom nahi — Website: done · Tool: done
 74. Preview/rows mobile par stack hotay hain — Website: done · Tool: done
 75. Calendar mobile par chips chhupti hain, din rehta hai — Website: done · Tool: done
-76. Horizontal nav scroll ka ishara hai — Website: partial · Tool: partial
+76. Horizontal nav scroll ka ishara hai — Website: done · Tool: done
 77. Table/grid mobile par kat-ta nahi — Website: done · Tool: done
 78. Sticky sidebar mobile par upar ki patti ban jata hai — Website: done · Tool: done
 
@@ -141,12 +141,12 @@ Verdict fix ke baad ka hai. Jo partial hai wo sach mein partial hai, chhupaya na
 ## Performance feel
 
 99. Koi framework/webfont nahi, halki files — Website: done · Tool: done
-100. Offline/PWA install ho sakta hai — Website: partial · Tool: partial
+100. Offline/PWA install ho sakta hai — Website: done · Tool: done
 
 ## Counts
 
-- Website: done 95 · partial 5 · missing 0
-- Tool: done 90 · partial 10 · missing 0
+- Website: done 98 · partial 2 · missing 0
+- Tool: done 98 · partial 2 · missing 0
 
 ## Is pass mein jo fix hua (2026-12-12)
 
@@ -167,10 +167,12 @@ Verdict fix ke baad ka hai. Jo partial hai wo sach mein partial hai, chhupaya na
 
 ## Partial jo baqi hai, wajah ke saath
 
-- Light theme nahi hai. Direction raat ke studio desk ki hai, light theme alag design pass mangta hai
-- 320px aur 200% zoom code se theek lagta hai, asal browser mein visual check baqi hai
-- Tool mein delete undo nahi, sirf confirm hai. Undo agla kaam hai
-- Tool validation toast mein hai, field ke paas inline nahi
-- Horizontal mobile nav par scroll ka visual ishara nahi
-- Analytics bar chart saada hai, asal chart abhi nahi
-- Offline/PWA nahi, file khulti hai lekin install nahi hoti
+- 320px aur 200% zoom code se theek lagta hai, asal browser mein visual check baqi hai (is machine par browser nahi)
+
+## Skills pass mein fix hua (2026-12-12, SKILLS-APPLIED.md)
+
+- Light theme toggle tool + website, contrast check shuda, pasand yaad rehti hai
+- Delete par Undo (post, outreach, bio), inline validation field ke paas
+- PWA manifest + service worker offline cache + icons, install ho sakta hai
+- Mobile nav scroll fade ishara, headings text-wrap balance dono jagah
+- Analytics growth usi platform ke pichlay record se, bar par aria-label

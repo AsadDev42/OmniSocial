@@ -37,3 +37,16 @@ product (The Agency), skills: UI/UX Pro Max, Unslop, SEO checklist.
 3. Live honay ke baad: GSC + Bing mein sitemap submit, OG image PNG version.
 
 Us ke baad AI ko bol kar publish aur schedule shuru ho jayega.
+
+## Skills pass — 2026-12-12 (SKILLS-APPLIED.md)
+
+Asad ki saari Git skills/MCP check huin: relevant asal mein implement,
+baqi wajah ke saath likhi hain. Is pass mein 17 asal issue milay aur fix
+hue: light theme, PWA/offline, delete undo, inline validation, kharab
+localStorage par crash, clipboard file-mode fail, UTC date peeche hona,
+calendar month overflow, bulk ghalat line chup chaap add hona, duplicate
+post/brand, analytics growth ghalat platform se, import baghair confirm,
+edit ke darmiyan delete crash, OG SVG, mobile nav scroll ishara,
+headings wrap, status fallback unescaped. Design checklist ab website
+98/100 done, tool 98/100 done (2 partial sirf visual check ke hain).
+SEO 292 mein done 96, partial 38, missing 22, N/A 136.
