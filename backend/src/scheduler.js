@@ -4,7 +4,6 @@
 // Baad mein key aa jaye to copy_paste wali posts khud publish ho jati hain.
 // Post ka date/time Asia/Karachi waqt hai, server ka timezone jo bhi ho.
 
-const crypto = require('crypto');
 const TIME_ZONE = 'Asia/Karachi';
 const STUCK_QUEUED_MINUTES = 15;
 const schedulerState = { running: false, started_at: null, last_run_at: null, last_error: null, last_results: null };
@@ -363,15 +362,97 @@ function effectiveText(post) {
   } catch { /* kharab variants par asal text */ }
   return post.text;
 }
+// BulkPublish asal contract (2026-12-12 docs se confirm, Issue 70):
+// - Hosted MCP https://mcp.bulkpublish.com/mcp, Streamable HTTP,
+//   Authorization: Bearer bp_... key bhi chalti hai (OAuth interactive
+//   clients ke liye hai). Source: bulkpublish.com/integrations/mcp-server
+//   aur @bulkpublish/mcp-server README (mcpservers.org par).
+// - create_post arguments: content, channels [{channelId:number,
+//   platform:string}], status "draft"|"scheduled", scheduledAt ISO 8601,
+//   timezone IANA, mediaFileIds number[], platformSpecific._firstComment,
+//   postTypeOverrides, postFormat. Purane andaza field (text, account,
+//   external_account_id, post_type, first_comment, media, scheduled_at,
+//   publish_immediately, idempotency_key) docs mein NAHI hain, hata diye.
+// - Foran publish ka tareeqa: create_post status "draft", phir
+//   publish_post {postId}. channelId list_channels se ata hai, andaza
+//   kabhi nahi lagta.
+// - Ab bhi confirm NAHI (asal account chahiye): list_channels ke jawab
+//   mein handle wala field ka naam, create/publish jawab ki exact shakl,
+//   initialize handshake lazmi hai ya nahi. Is liye jawab ki jaanch
+//   sakht hai: publish confirm na ho to published kabhi nahi mana jata.
+const BULKPUBLISH_PLATFORMS = {
+  Instagram: 'instagram', 'Facebook Page': 'facebook',
+  'LinkedIn Profile': 'linkedin', 'LinkedIn Page': 'linkedin',
+  YouTube: 'youtube', TikTok: 'tiktok', 'X (Twitter)': 'x',
+  Threads: 'threads', Pinterest: 'pinterest', Snapchat: 'snapchat',
+  'Telegram Channel': 'telegram', Discord: 'discord',
+  'Google Business Profile': 'gmb', Bluesky: 'bluesky',
+  Mastodon: 'mastodon', Tumblr: 'tumblr',
+  // Facebook Group, WhatsApp Business, Reddit BulkPublish ki 15
+  // platform list mein nahi hain: ye copy-paste/manual rehtay hain.
+};
+const bulkpublishPlatform = (p) => BULKPUBLISH_PLATFORMS[p] || null;
+
+// MCP jawab se andar wala object nikalo (structuredContent ya
+// content[0].text mein JSON). Shakl confirm nahi, is liye dono.
+function mcpInner(text) {
+  let payload = null;
+  try { payload = JSON.parse(String(text || '').trim()); } catch {
+    const lines = String(text || '').split('\n')
+      .filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim());
+    for (const line of lines.reverse()) {
+      try { payload = JSON.parse(line); break; } catch { /* agli */ }
+    }
+  }
+  if (!payload || typeof payload !== 'object') return null;
+  const result = payload.result;
+  if (result && typeof result === 'object' && !Array.isArray(result)) {
+    if (result.structuredContent && typeof result.structuredContent === 'object') {
+      return result.structuredContent;
+    }
+    if (Array.isArray(result.content)) {
+      for (const c of result.content) {
+        if (c && typeof c.text === 'string') {
+          try { return JSON.parse(c.text); } catch { /* text hai */ }
+        }
+      }
+    }
+    return result;
+  }
+  return payload;
+}
+const asChannelArray = (inner) => {
+  if (Array.isArray(inner)) return inner;
+  if (inner && typeof inner === 'object') {
+    for (const k of ['channels', 'accounts', 'data', 'items', 'results']) {
+      if (Array.isArray(inner[k])) return inner[k];
+    }
+  }
+  return null;
+};
+const channelIdOf = (c) => {
+  const raw = c && (c.channelId ?? c.channel_id ?? c.id);
+  const n = typeof raw === 'number' ? raw
+    : typeof raw === 'string' && /^\d+$/.test(raw.trim()) ? Number(raw.trim()) : NaN;
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+};
+const normHandle = (v) => String(v || '').trim().normalize('NFC')
+  .toLowerCase().replace(/^@+/, '');
+
 async function publishPost(post, env = process.env, opts = {}) {
   const key = env.BULKPUBLISH_API_KEY;
   if (!key) return { state: 'copy_paste', detail: 'API key nahi hai, copy-paste mode' };
-  // SACH: BulkPublish ka asal publish contract (tool ka naam aur
-  // arguments ki shakal) account connect honay par hi confirm hoga.
-  // Neeche wala payload andaza hai, confirm shuda contract nahi:
-  // create_post naam, field naam aur scheduled_at ki shakal sab
-  // connect ke baad asal jawab se mila kar theek karni hogi.
-  // Tab tak hook tayyar hai aur key sirf .env se ati hai, code mein kabhi nahi
+  const platform = bulkpublishPlatform(post.platform);
+  if (!platform) {
+    return { state: 'copy_paste',
+      detail: `${post.platform} BulkPublish par nahi hai, copy-paste mode` };
+  }
+  // Waqt abhi nahi aya to provider par scheduled post nahi banatay:
+  // OmniSocial scheduler due honay par khud bhejay ga, warna do jagah
+  // schedule hokar post do dafa ja sakti hai.
+  if (post.date && postDueKarachi(post) > karachiNowString(opts.now || new Date())) {
+    return { state: 'copy_paste', detail: 'Post ka waqt abhi nahi aya, due honay par publish hogi' };
+  }
   const url = env.BULKPUBLISH_API_URL || 'https://mcp.bulkpublish.com/mcp';
   // Cycle 9 (253): API key http par saaf safar nahi karti (localhost test chalta hai)
   let urlOk = false;
@@ -379,8 +460,7 @@ async function publishPost(post, env = process.env, opts = {}) {
     urlOk = !u.username && !u.password && (u.protocol === 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)); // Cycle 12 (333) + Cycle 31 (785)
   } catch { urlOk = false; }
   if (!urlOk) return { state: 'failed', detail: 'BULKPUBLISH_API_URL https hona chahiye, key http par nahi bheji' };
-  // Cycle 23 (609): timeout sirf asal decimal number hai, hex ya
-  // scientific shakl chup chaap nahi chalti
+  // Cycle 23 (609): timeout sirf asal decimal number hai
   const rawTimeout = env.BULKPUBLISH_TIMEOUT_MS;
   const timeoutNum = typeof rawTimeout === 'number' && Number.isInteger(rawTimeout)
     ? rawTimeout
@@ -388,52 +468,20 @@ async function publishPost(post, env = process.env, opts = {}) {
       ? Number(rawTimeout.trim()) : NaN;
   const timeoutMs = Number.isFinite(timeoutNum)
     ? Math.min(60000, Math.max(100, timeoutNum)) : 15000;
-  try {
+  let rpcId = 0;
+  // Aik MCP tools/call, saari purani hifazat ke saath: redirect par key
+  // nahi jati, jawab 1MB had mein, key jawab mein wapis aye to chhupa di.
+  const callTool = async (name, args) => {
     const res = await fetch(url, {
       method: 'POST',
-      redirect: 'error', // Cycle 24 (630): publish key redirect par nahi jati
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+      redirect: 'error', // Cycle 24 (630)
+      headers: { 'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        Authorization: `Bearer ${key}` },
       signal: AbortSignal.timeout(timeoutMs),
-      body: JSON.stringify({
-        jsonrpc: '2.0', id: 1, method: 'tools/call',
-        params: { name: 'create_post', arguments: {
-          platform: post.platform,
-          account: post.account || (opts.connection && opts.connection.handle) || undefined,
-          // Connection se provider wali pehchan, sirf handle par bharosa nahi
-          external_account_id: (opts.connection && opts.connection.external_account_id)
-            || post.external_account_id || undefined,
-          post_type: post.post_type || 'post',
-          timezone: POST_TIMEZONES.includes(post.timezone) ? post.timezone : 'Asia/Karachi',
-          text: effectiveText(post), first_comment: post.comment || undefined,
-          media: post.media || undefined,
-          // Guzra hua waqt scheduled_at mein nahi jata (provider usay
-          // reject ya ajeeb schedule kar sakta hai). Waqt aa gaya hai
-          // to foran publish ka saaf ishara jata hai; mustaqbil ka
-          // waqt ho tabhi scheduled_at jata hai.
-          ...(postDueKarachi(post) > karachiNowString(opts.now || new Date())
-            ? { scheduled_at: `${post.date} ${post.time || '09:00'} ${POST_TIMEZONES.includes(post.timezone) ? post.timezone : 'Asia/Karachi'}` } // Cycle 15 (399)
-            : { publish_immediately: true }),
-          // Cycle 10 (278): pehchan mein asal content bhi hai. Edit ke
-          // baad dobara try purani post ki pehchan par nahi rukti,
-          // baghair edit wali retry wahi pehchan rakhti hai.
-          idempotency_key: `omnisocial-post-${post.id}-${crypto.createHash('sha256')
-            // Cycle 18 (485): qism/timezone/account badlay to nayi
-            // pehchan hai, purani retry wali pehchan par nahi rukti
-            .update([post.platform,
-              post.account || (opts.connection && opts.connection.handle) || '', // Cycle 28 (720)
-              String(post.workspace_id || ''),
-              (opts.connection && opts.connection.external_account_id) || '',
-              post.post_type || 'post',
-              POST_TIMEZONES.includes(post.timezone) ? post.timezone : 'Asia/Karachi',
-              effectiveText(post), post.comment || '',
-              post.media || '', post.date, post.time || '09:00'].join('\n'))
-            .digest('hex').slice(0, 24)}`,
-        } },
-      }),
+      body: JSON.stringify({ jsonrpc: '2.0', id: ++rpcId,
+        method: 'tools/call', params: { name, arguments: args } }),
     });
-    // Cycle 11 (302): jawab had mein parho, aur server key wapis bheje
-    // to detail/audit mein key kabhi save nahi hoti
-    // Cycle 24 (631): jawab stream mein had tak parha jata hai
     let text;
     if (res.body && typeof res.body.getReader === 'function') {
       const reader = res.body.getReader(); const chunks = []; let total = 0;
@@ -443,38 +491,186 @@ async function publishPost(post, env = process.env, opts = {}) {
         total += value.byteLength;
         if (total > 1000000) {
           await reader.cancel().catch(() => {});
-          return { state: 'failed', detail: 'BulkPublish ka jawab bohat bara hai, published nahi mana' };
+          throw new Error('BulkPublish ka jawab bohat bara hai, published nahi mana');
         }
         chunks.push(Buffer.from(value));
       }
       text = Buffer.concat(chunks).toString('utf8');
     } else {
-      text = typeof res.text === 'function' ? await res.text() : JSON.stringify(await res.json().catch(() => null));
-      if (text.length > 1000000) return { state: 'failed', detail: 'BulkPublish ka jawab bohat bara hai, published nahi mana' };
+      text = typeof res.text === 'function' ? await res.text()
+        : JSON.stringify(await res.json().catch(() => null));
+      if (text.length > 1000000) {
+        throw new Error('BulkPublish ka jawab bohat bara hai, published nahi mana');
+      }
     }
-    if (key) text = text.split(key).join('[key chhupa di]');
-    if (!res.ok) return { state: 'failed', detail: `BulkPublish jawab: ${res.status} ${sliceGraphemes(text, 200)}`.trim() }; // Cycle 23 (607)
+    // Chhoti key (test wali 'k') har lafz mein ghus kar jawab kharab
+    // kar deti hai; asal bp_ key lambi hoti hai, wahi chhupti hai
+    if (key && key.length >= 8) text = text.split(key).join('[key chhupa di]');
+    if (!res.ok) {
+      throw new Error(`BulkPublish jawab: ${res.status} ${sliceGraphemes(text, 200)}`.trim());
+    }
+    return text;
+  };
+  // Tool jawab ki nakami (JSON-RPC error / isError / khali) pakro
+  const toolError = (text) => {
     const parsed = parsePublishResponse(text);
-    return parsed.ok
-      ? { state: 'published', detail: parsed.detail,
-          provider_post_id: parsed.provider_post_id,
-          provider_post_url: parsed.provider_post_url }
-      : { state: 'failed', detail: parsed.detail };
+    // parsePublishResponse publish-confirm par sakht hai; yahan sirf
+    // saaf nakami wali shaklain error hain, baqi andar wala object dekho
+    if (/^(BulkPublish error|BulkPublish ka jawab khali|BulkPublish ka jawab samajh)/.test(parsed.detail)) {
+      return parsed.detail;
+    }
+    return null;
+  };
+  try {
+    // 1) list_channels: asal channelId yahin se, andaza kabhi nahi
+    const listText = await callTool('list_channels', {});
+    const listErr = toolError(listText);
+    if (listErr) return { state: 'failed', detail: listErr };
+    const channels = asChannelArray(mcpInner(listText));
+    if (!channels) {
+      return { state: 'failed',
+        detail: 'BulkPublish list_channels ka jawab samajh nahi aya, published nahi mana' };
+    }
+    const candidates = channels.filter((c) => c && typeof c === 'object'
+      && String(c.platform || '').trim().toLowerCase() === platform
+      && channelIdOf(c) !== null);
+    if (!candidates.length) {
+      return { state: 'failed',
+        detail: `BulkPublish mein ${post.platform} ka koi channel nahi mila, pehle wahan account connect karo` };
+    }
+    const extRaw = (opts.connection && opts.connection.external_account_id)
+      || post.external_account_id || '';
+    const extId = /^\d+$/.test(String(extRaw).trim()) ? Number(String(extRaw).trim()) : null;
+    const wantHandle = normHandle(post.account
+      || (opts.connection && opts.connection.handle) || '');
+    let channel = (extId && candidates.find((c) => channelIdOf(c) === extId)) || null;
+    if (!channel && wantHandle) {
+      const byHandle = candidates.filter((c) => [c.handle, c.username,
+        c.name, c.displayName, c.accountName, c.account]
+        .some((h) => h && normHandle(h) === wantHandle));
+      if (byHandle.length === 1) channel = byHandle[0];
+      else if (byHandle.length > 1) {
+        return { state: 'failed',
+          detail: `BulkPublish mein ${post.account} ke kai channel hain, ghalat account par post nahi bheji` };
+      }
+    }
+    if (!channel) {
+      if (candidates.length === 1 && !wantHandle) channel = candidates[0];
+      else if (candidates.length === 1 && wantHandle
+          && !candidates.some((c) => c.handle || c.username || c.name)) {
+        // Jawab mein handle wala field hi nahi aya aur is platform ka
+        // aik hi channel hai: wahi hai. Handle aya ho aur match na ho
+        // to neeche ruk jatay hain, ghalat account par nahi jatay.
+        channel = candidates[0];
+      } else {
+        return { state: 'failed',
+          detail: `BulkPublish mein ${post.platform} ka chuna hua account ${post.account || ''} nahi mila, ghalat account par post nahi bheji`.trim() };
+      }
+    }
+    const channelId = channelIdOf(channel);
+
+    // 2) Media ho to pehle upload_media, phir mediaFileIds. Media
+    // chup chaap gira kar text-only publish kabhi nahi hoti.
+    let mediaFileIds;
+    if (post.media) {
+      let mediaUrl = null;
+      try { const u = new URL(post.media);
+        if (['http:', 'https:'].includes(u.protocol) && !u.username && !u.password) mediaUrl = u.href;
+      } catch { mediaUrl = null; }
+      if (!mediaUrl) {
+        return { state: 'failed',
+          detail: 'Post ki media public URL nahi hai, BulkPublish upload nahi ho saka, published nahi mana' };
+      }
+      const upText = await callTool('upload_media', { url: mediaUrl });
+      const upErr = toolError(upText);
+      if (upErr) return { state: 'failed', detail: upErr };
+      const up = mcpInner(upText);
+      const rawId = up && (up.mediaFileId ?? up.fileId ?? up.media_id ?? up.id);
+      const mid = typeof rawId === 'number' ? rawId
+        : typeof rawId === 'string' && /^\d+$/.test(rawId.trim()) ? Number(rawId.trim()) : NaN;
+      if (!Number.isSafeInteger(mid) || mid <= 0) {
+        return { state: 'failed',
+          detail: 'BulkPublish upload_media se media id nahi mili, published nahi mana' };
+      }
+      mediaFileIds = [mid];
+    }
+
+    // 3) create_post draft, asal field naam ke saath
+    const tz = POST_TIMEZONES.includes(post.timezone) ? post.timezone : 'Asia/Karachi';
+    const args = {
+      content: effectiveText(post),
+      channels: [{ channelId, platform }],
+      status: 'draft',
+      timezone: tz,
+    };
+    if (mediaFileIds) args.mediaFileIds = mediaFileIds;
+    if (post.comment) args.platformSpecific = { _firstComment: post.comment };
+    const ptype = String(post.post_type || 'post').toLowerCase();
+    if (['reel', 'story', 'carousel', 'video'].includes(ptype)) {
+      args.postFormat = ptype;
+      // postTypeOverrides sirf wahan jahan docs mein wo value hai
+      const overrides = {
+        instagram: { reel: 'reel', story: 'story', carousel: 'carousel', video: 'feed_video' },
+        facebook: { reel: 'reel', story: 'story', carousel: 'carousel', video: 'video' },
+        snapchat: { story: 'story' },
+        tiktok: { video: 'video' }, youtube: { video: 'video' },
+        x: { video: 'video' }, threads: { video: 'video', carousel: 'carousel' },
+      };
+      const ov = overrides[platform] && overrides[platform][ptype];
+      if (ov) args.postTypeOverrides = { [platform]: ov };
+    }
+    const createText = await callTool('create_post', args);
+    const createErr = toolError(createText);
+    if (createErr) return { state: 'failed', detail: createErr };
+    const created = mcpInner(createText);
+    const createdObj = created && typeof created === 'object' && !Array.isArray(created)
+      ? (created.post && typeof created.post === 'object' ? created.post : created) : null;
+    if (createdObj && String(createdObj.approvalStatus || '').toLowerCase() === 'pending') {
+      return { state: 'failed',
+        detail: 'BulkPublish post team approval par ruki hai (approvalStatus pending), published nahi mana' };
+    }
+    const rawPostId = createdObj
+      && (createdObj.postId ?? createdObj.post_id ?? createdObj.id);
+    const providerPostId = (typeof rawPostId === 'number' && Number.isSafeInteger(rawPostId) && rawPostId > 0)
+      ? rawPostId
+      : (typeof rawPostId === 'string' && rawPostId.trim()
+          && !/[\u0000-\u001F\u007F]/.test(rawPostId)) ? rawPostId.trim() : null;
+    if (providerPostId === null) {
+      return { state: 'failed',
+        detail: 'BulkPublish create_post se post id nahi mili, publish nahi ki, published nahi mana' };
+    }
+
+    // 4) publish_post, phir sakht jaanch: status published jaisi saaf
+    // tasdeeq na ho to published nahi (processing/partial bhi nahi)
+    const pubText = await callTool('publish_post', { postId: providerPostId });
+    const parsed = parsePublishResponse(pubText);
+    if (!parsed.ok) {
+      return { state: 'failed',
+        detail: `${parsed.detail} | provider_post_id: ${providerPostId}` };
+    }
+    return { state: 'published',
+      detail: parsed.detail.includes('provider_post_id')
+        ? parsed.detail : `${parsed.detail} | provider_post_id: ${providerPostId}`,
+      provider_post_id: parsed.provider_post_id || String(providerPostId),
+      provider_post_url: parsed.provider_post_url };
   } catch (e) {
     const timedOut = e.name === 'TimeoutError' || e.name === 'AbortError';
     return {
       state: 'failed',
-      detail: timedOut ? `Publish timeout (${timeoutMs}ms) ho gaya` : `Publish nahi ho saka: ${sliceGraphemes(e.message, 400)}`,
+      detail: timedOut ? `Publish timeout (${timeoutMs}ms) ho gaya`
+        : sliceGraphemes(e.message, 400),
     };
   }
 }
-
 // Issue 69 mukammal: key sirf owner ki hai. Owner set na ho to fail-closed
 // (copy-paste), aur publish se pehle asal connected account check hota hai:
 // post ka workspace (ya owner ke workspace) mein usi platform/account ki
 // connection connected honi chahiye, warna publish nahi hota.
 function publishGuard(db, post, env) {
   if (!env.BULKPUBLISH_API_KEY) return { ok: false, detail: 'API key nahi hai, copy-paste mode' };
+  if (!bulkpublishPlatform(post.platform)) {
+    return { ok: false, detail: `${post.platform} BulkPublish par nahi hai, copy-paste mode` };
+  }
   // Cycle 20 (543): '1e2'/'0x1' Number() se doosra owner nahi banta
   const rawOwner = String(env.BULKPUBLISH_OWNER_USER_ID || '').trim();
   const ownerId = /^\d+$/.test(rawOwner) && Number(rawOwner) >= 1
@@ -694,5 +890,5 @@ function startScheduler(db, intervalMs = 60 * 1000, tokenOpts = null) {
 module.exports = {
   duePosts, effectiveText, publishPost, runOnce, startScheduler,
   karachiNowString, karachiToday, recoverStuckQueued, parsePublishResponse, publishGuard, getSchedulerState,
-  POST_TIMEZONES, zonedToday, postDueKarachi,
+  POST_TIMEZONES, zonedToday, postDueKarachi, bulkpublishPlatform, BULKPUBLISH_PLATFORMS,
 };

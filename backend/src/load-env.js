@@ -58,7 +58,16 @@ function loadEnv(envFile) {
     // banti, sirf asal quoted hisa lagta hai
     else {
       const partial = value.match(/^"((?:\\.|[^"\\])*)"/s) || value.match(/^'([^']*)'/s); // Cycle 34 (848)
-      if (partial) value = partial[1];
+      if (partial) {
+        value = partial[1];
+        // Scan fix: "abc\n"junk wali value mein bhi \n asal newline
+        // hai, jaisay saaf quoted value mein hota hai. Pehle junk
+        // wali shakl mein backslash-n waisa hi secret ban jata tha.
+        if (value !== undefined && m[2].startsWith('"')) {
+          value = value.replace(/\\(n|r|t|"|\\)/g,
+            (all, c) => ({ n: '\n', r: '\r', t: '\t', '"': '"', '\\': '\\' }[c]));
+        }
+      }
     }
     process.env[m[1]] = value;
     loadEnv._fromFile.add(m[1]);

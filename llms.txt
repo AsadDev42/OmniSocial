@@ -1,6 +1,6 @@
 # OmniSocial
 
-> Free, local-first social media scheduler built by Asad Farooq (Pixel2Tech, Lahore). Post queue with per-account choice, content calendar, brand outreach tracking, analytics notes, hashtag and prompt library, and export/import backup for 19 platform types: Instagram, Facebook Page, Facebook Group, LinkedIn Profile, LinkedIn Page, YouTube, TikTok, X (Twitter), Threads, Pinterest, Snapchat, WhatsApp Business, Telegram Channel, Discord, Reddit, Google Business Profile, Bluesky, Mastodon and Tumblr. Four Instagram accounts are set up as separate rows. No login; by default data stays in the browser. Price: Rs 0, no paid tiers. Browser storage and a 5,000-record-per-list safety cap still apply.
+> Free, local-first social media scheduler built by Asad Farooq (Pixel2Tech, Lahore). Post queue with per-account choice and live per-platform preview, content calendar, brand outreach tracking with inbox notes, analytics notes, hashtag and prompt library, and export/import backup. With the optional self-hosted backend: team roles (owner/admin/editor/viewer), client approval share link, and sync for 19 platform types: Instagram, Facebook Page, Facebook Group, LinkedIn Profile, LinkedIn Page, YouTube, TikTok, X (Twitter), Threads, Pinterest, Snapchat, WhatsApp Business, Telegram Channel, Discord, Reddit, Google Business Profile, Bluesky, Mastodon and Tumblr. Four Instagram accounts are set up as separate rows. No login; by default data stays in the browser. Price: Rs 0, no paid tiers. Browser storage and a 5,000-record-per-list safety cap still apply.
 
 Key facts and limitations, stated plainly: publishing is copy-paste by default. Direct publishing needs an optional MCP server such as BulkPublish, connected through official OAuth, never passwords; the author's own BulkPublish account is not connected yet. Analytics numbers are typed in by hand. An optional self-hosted backend exists in the code; no public OmniSocial server is run by the author, and data only leaves the browser if the user connects a backend or exports a backup. Brand outreach through the author's agent teams targets 20 Instagram DMs a day (10 from each of two accounts); so far 3 DMs are confirmed delivered, all from @pixel_2tech, so the full 20 is a target, not a result. The full text version of the site is in llms-full.txt.
 
@@ -8,7 +8,9 @@ Key facts and limitations, stated plainly: publishing is copy-paste by default. 
 
 - [OmniSocial website](https://asaddev42.github.io/OmniSocial/website/): what the tool does, agent teams with honest status, MCP publishing, pricing (Rs 0) with a competitor cost comparison, and FAQ.
 - [Open the tool](https://asaddev42.github.io/OmniSocial/): the scheduler itself, no login by default.
+- [Help](https://asaddev42.github.io/OmniSocial/help.html): how writing, queueing, outreach follow-ups, backup, the optional backend and MCP publishing work.
 - [Privacy](https://asaddev42.github.io/OmniSocial/privacy.html): no account or tracking by default, what changes with the optional backend, last updated 12 December 2026.
+- [Terms](https://asaddev42.github.io/OmniSocial/terms.html): free tool as it is, your accounts and content stay yours, no guarantees, last updated 12 December 2026.
 - [Full text version](https://asaddev42.github.io/OmniSocial/llms-full.txt): the complete website content in plain text for language models.
 
 ## Code and guides
@@ -16,7 +18,7 @@ Key facts and limitations, stated plainly: publishing is copy-paste by default. 
 - [GitHub repository](https://github.com/AsadDev42/OmniSocial): source code for the tool, website and optional backend.
 - [MCP connect guide](https://github.com/AsadDev42/OmniSocial/blob/HEAD/MCP-CONNECT.md): step-by-step BulkPublish MCP setup with OAuth; API keys stay in local config, never in Git.
 - [Competitor comparison](https://github.com/AsadDev42/OmniSocial/blob/HEAD/COMPETITORS.md): Buffer, Later, Hootsuite and Metricool compared with OmniSocial, weaknesses included.
-- [BulkPublish](https://app.bulkpublish.com): the optional MCP publishing service the guide is written for; its free tier covers 15 platforms.
+- [BulkPublish](https://app.bulkpublish.com): the optional MCP publishing service the guide is written for; it supports 15 platforms; its free plan is 3 channels and 1 post a day.
 
 ## Optional
 

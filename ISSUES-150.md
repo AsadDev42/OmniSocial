@@ -1771,3 +1771,22 @@ Baray fix sach mein: local post/brand/message ke button ab asal id par chaltay h
   website/tool live honay ke baad hi live SEO check hoga
   (102). Asad ke steps LAUNCH.md mein hain: BulkPublish
   account + OAuth, GitHub Pages on, chahay to backend deploy.
+
+## Final pass — baqi 2 khulay + naya scan (2026-12-12 raat)
+
+- Issue 70 (BulkPublish asal test): docs se asal contract confirm
+  kiya (list_channels, create_post, publish_post, upload_media,
+  Bearer key). Purana andaza payload galat tha, scheduler poora
+  asal contract par dobara likha. Mock provider se 13 test pass:
+  success, media, error, isError, timeout, bara jawab, guards.
+  Asal account par test ab bhi Asad ke connect honay ke baad hi
+  hoga, is liye 70 tick nahi kiya gaya.
+- Issue 102 (live SEO): local poora audit hua, favicon PNG,
+  OG/Twitter, schema, llms, sitemap fix hue. SEO 292: done 102,
+  partial 32, missing 22, N/A 136. Live check Pages on honay
+  ke baad, 102 tick nahi kiya gaya.
+- Naya scan: 5 naye issue fix (dead show-more button, IPv6
+  backend address, Enter key, Content-Type 415, .env escape).
+- Kul issues ab 981, fix 979, khulay wahi 2 (70, 102) jo
+  Asad ke steps ke baghair band nahi hotay.
+- Tests: 419/419 pass.

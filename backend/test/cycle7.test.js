@@ -7,6 +7,7 @@ const path = require('node:path');
 const { openDb } = require('../src/db');
 const { createApp } = require('../src/app');
 const { runOnce, karachiToday } = require('../src/scheduler');
+const { bulkpublishFetch, bulkpublishHttpHandler } = require('./bulkpublish-stub');
 
 process.env.OMNI_QUIET_LOG = '1';
 let server, base, db, token, userId, workspaceId;
@@ -220,10 +221,7 @@ test('Cycle7 217/218: recycle copy mein variants, queued claim unique', async ()
   const postId = Number(info.lastInsertRowid);
   // Asal publish ki jagah fetch stub: publishPost global fetch istemal karta hai
   const realFetch = global.fetch;
-  global.fetch = async () => ({
-    ok: true, status: 200,
-    text: async () => JSON.stringify({ result: { ok: true } }),
-  });
+  global.fetch = bulkpublishFetch();
   try {
     const results = await runOnce(db, {
       BULKPUBLISH_API_KEY: 'test-key', BULKPUBLISH_OWNER_USER_ID: String(userId),

@@ -3029,7 +3029,7 @@ function importData(input){
         let importedUrl="";try{const raw=d.settings.backendUrl.trim();const u=new URL(raw);
           if(raw.length<=500&&!u.username&&!u.password&&!u.search&&!u.hash
             &&(u.protocol==="https:"||["localhost","127.0.0.1","[::1]"].includes(u.hostname))) /* Cycle 31 (785) */
-            importedUrl=raw.replace(/\/+$/,"");}catch(e){}
+            importedUrl=raw.replace(/\/+$/,"").replace(/^http:\/\/\[::1\]/i,"http://127.0.0.1");}catch(e){} /* Scan fix: CSP [::1] rokta hai */
         if(importedUrl&&importedUrl!==(backend.url||"").replace(/\/+$/,"")){
           backend.token="";connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];
           try{localStorage.removeItem("sm-sync-hashes");localStorage.removeItem("sm-backend-host");}catch(e){}
@@ -3569,7 +3569,9 @@ paintDraftState();
 document.getElementById("bulk-text").addEventListener("input",updateBulkCount);
 updateBulkCount();
 function onEnter(id,fn){const el=document.getElementById(id);if(!el)return;
-  el.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();fn();}});}
+  /* Scan fix: Enter dabaye rakhne par key repeat se wahi kaam
+     baar baar nahi chalta (double invite/workspace nahi banta) */
+  el.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.repeat){e.preventDefault();fn();}});}
 onEnter("o-brand",addOutreach);
 onEnter("a-followers",addStat);onEnter("a-reach",addStat);
 onEnter("a-engagement",addStat);onEnter("a-posts",addStat);
@@ -3581,6 +3583,18 @@ onEnter("bio-name",addBio);onEnter("bio-url",addBio);
 onEnter("be-url",()=>backendAuth("login"));
 onEnter("be-email",()=>backendAuth("login"));
 onEnter("be-pass",()=>backendAuth("login"));
+/* Scan fix: baqi add/invite walay khaanon mein bhi Enter wahi
+   kaam karta hai jo saath wala button karta hai. Pehle in mein
+   Enter dabane se kuch hota hi nahi tha. */
+onEnter("o-issue",addOutreach);
+onEnter("in-sender",addInbox);onEnter("in-message",addInbox);
+onEnter("team-new-ws",()=>createWorkspace());
+onEnter("team-email",()=>inviteMember());
+onEnter("team-accept-ws",()=>acceptInvite());
+onEnter("team-accept-token",()=>acceptInvite());
+onEnter("custom-name",addCustomItem);onEnter("custom-content",addCustomItem);
+onEnter("media-name",addMediaLink);onEnter("media-url",addMediaLink);
+onEnter("slot-times",()=>document.getElementById("slot-save").click());
 const themeBtn=document.getElementById("theme-toggle");
 function paintTheme(){const light=document.documentElement.dataset.theme==="light";
   themeBtn.textContent=light?"Dark theme karo":"Light theme karo";themeBtn.setAttribute("aria-pressed",String(light));
@@ -3689,6 +3703,13 @@ function setBackendUrlFromInput(){
     next=(/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?([/?#]|$)/i.test(next)?"http://":"https://")+next;
   }
   next=next.replace(/\/api$/i,"").replace(/\/+$/,"");
+  /* Scan fix: page ki CSP mein IPv6 literal ([::1]) likha hi nahi
+     ja sakta, is liye http://[::1] par har fetch browser rok deta
+     tha aur wajah "server tak nahi pahuncha" ati thi. Wahi machine
+     127.0.0.1 se chalti hai, address waisa hi badal kar dikh jata
+     hai. https://[::1] CSP ke https: rule se chalta hai, wo rehta
+     hai. */
+  next=next.replace(/^http:\/\/\[::1\]/i,"http://127.0.0.1");
   const beEl39=document.getElementById("be-url");if(beEl39&&beEl39.value.trim()!==next)beEl39.value=next;
   const prev=(backend.url||"").trim().replace(/\/+$/,"");
   if(next!==prev&&backend.token){
@@ -3705,6 +3726,7 @@ async function beFetch(path,opts){
   const url=(backend.url||"").trim().replace(/\/$/,"");
   if(!url)throw new Error("Pehle backend ka address likho");
   let parsed;try{parsed=new URL(url)}catch(e){throw new Error("Backend address sahi nahi, https:// se shuru karo")}
+  if(parsed.protocol==="http:"&&parsed.hostname==="[::1]")throw new Error("Backend address mein [::1] ki jagah 127.0.0.1 likho, browser [::1] wala address rok deta hai"); /* Scan fix */
   if((parsed.protocol!=="https:"&&!["localhost","127.0.0.1","[::1]"].includes(parsed.hostname)) /* Cycle 31 (785) */||parsed.username||parsed.password||parsed.search||parsed.hash)throw new Error("Backend address https hona chahiye, baghair password/query ke, warna browser rok dega"); /* Cycle 12 (330) */
   setSync("busy","Backend se baat ho rahi hai…");
   const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),30000);
@@ -4030,6 +4052,12 @@ async function backendPullInner(){
   }catch(e){beStatus("Nahi hua: "+e.message);toast(e.message);}
 }
 (function initBackend(){
+  /* Scan fix: purana save shuda http://[::1] address load par hi
+     127.0.0.1 ban jata hai, warna health check aur har fetch CSP
+     se rukta rehta tha. Host badla hai is liye agli dafa server ki
+     tasdeeq dobara hogi, token wahi rehta hai (wahi machine hai). */
+  if(/^http:\/\/\[::1\]/i.test(backend.url||"")){
+    backend.url=backend.url.replace(/^http:\/\/\[::1\]/i,"http://127.0.0.1");beSave();}
   const u=document.getElementById("be-url"),e=document.getElementById("be-email");
   if(u&&backend.url)u.value=backend.url;
   if(e&&backend.email)e.value=backend.email;
@@ -4416,7 +4444,7 @@ function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function toggleAllPlatforms(){showAllPlatforms=!showAllPlatforms;renderPlatformChips();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta

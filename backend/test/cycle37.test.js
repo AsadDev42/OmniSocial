@@ -211,7 +211,7 @@ test('Cycle37 916: cache v40, docs ginati 390', () => {
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'FLOW-LOGIC.md', 'CHANGELOG.md']) {
     const text = read(f);
-    assert.ok(text.includes('400 tests') || text.includes('400/400'),
+    assert.ok(text.includes('419 tests') || text.includes('419/419'),
       f + ' nayi ginati par hai');
   }
 });

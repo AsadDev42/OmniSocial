@@ -144,15 +144,23 @@ test('Cycle28 719: refresh pehchan/scopes jaanch, token saaf', async () => {
   assert.strictEqual(row().scopes, 'posts.write analytics.read', 'naye scopes save hotay hain');
 });
 
-test('Cycle28 720/721: idempotency connection par, MCP due tartib', async () => {
-  const keys = [];
+test('Cycle28 720/721: channel connection ke handle se chunta hai, MCP due tartib', async () => {
+  const creates = [];
   const srv = http.createServer((req, res) => {
-    let body = '';
-    req.on('data', (c) => { body += c; });
+    let buf = '';
+    req.on('data', (c) => { buf += c; });
     req.on('end', () => {
-      keys.push(JSON.parse(body).params.arguments.idempotency_key);
+      const body = JSON.parse(buf);
+      const name = body.params.name;
+      if (name === 'create_post') creates.push(body.params.arguments);
+      const obj = name === 'list_channels'
+        ? [{ channelId: 31, platform: 'instagram', handle: '@a28' },
+           { channelId: 32, platform: 'instagram', handle: '@b28' }]
+        : name === 'create_post' ? { id: 555, status: 'draft' }
+        : { id: 555, status: 'published' };
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ status: 'published', post_id: 'p28' }));
+      res.end(JSON.stringify({ jsonrpc: '2.0', id: body.id,
+        result: { content: [{ type: 'text', text: JSON.stringify(obj) }] } }));
     });
   });
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
@@ -164,9 +172,10 @@ test('Cycle28 720/721: idempotency connection par, MCP due tartib', async () => 
       BULKPUBLISH_API_KEY: 'k' };
     await publishPost(post, env, { connection: { id: 1, handle: '@a28' } });
     await publishPost(post, env, { connection: { id: 2, handle: '@b28' } });
-    assert.strictEqual(keys.length, 2);
-    assert.notStrictEqual(keys[0], keys[1],
-      'connection badlay to idempotency key bhi badalti hai');
+    assert.strictEqual(creates.length, 2);
+    assert.deepStrictEqual(creates[0].channels, [{ channelId: 31, platform: 'instagram' }]);
+    assert.deepStrictEqual(creates[1].channels, [{ channelId: 32, platform: 'instagram' }],
+      'connection badlay to channel bhi badalta hai, ghalat account par nahi jati');
   } finally { srv.close(); }
 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'omni28-'));
@@ -222,7 +231,7 @@ test('Cycle28 731: cache v40, docs ginati', () => {
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'CHANGELOG.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
-    assert.ok(text.includes('400 tests') || text.includes('400/400'),
+    assert.ok(text.includes('419 tests') || text.includes('419/419'),
       f + ' nayi ginati par hai');
   }
   const sec = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');

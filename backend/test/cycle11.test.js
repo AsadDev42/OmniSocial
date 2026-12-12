@@ -7,6 +7,7 @@ const path = require('node:path');
 const { openDb } = require('../src/db');
 const { createApp } = require('../src/app');
 const { publishPost, runOnce, duePosts, karachiToday } = require('../src/scheduler');
+const { bulkpublishFetch, bulkpublishHttpHandler } = require('./bulkpublish-stub');
 const { ensureWorkspace } = require('../src/connect-team');
 
 process.env.OMNI_QUIET_LOG = '1';
@@ -116,10 +117,7 @@ test('Cycle11 297: scheduler publish par sync version badhta hai', async () => {
   d.prepare(`INSERT INTO posts (user_id,platform,account,text,date,time,status)
     VALUES (1,'Instagram','@x','due post',?,'00:00','ready')`).run(today);
   const realFetch = global.fetch;
-  global.fetch = async () => ({
-    ok: true, status: 200,
-    text: async () => JSON.stringify({ result: { content: [{ type: 'text', text: 'ok' }] } }),
-  });
+  global.fetch = bulkpublishFetch();
   try {
     const out = await runOnce(d, {
       BULKPUBLISH_API_KEY: 'test-key', BULKPUBLISH_OWNER_USER_ID: '1',
@@ -230,9 +228,9 @@ test('Cycle11 317: zinda docs ki test ginati asal par hai', () => {
   const root = path.join(__dirname, '..', '..');
   for (const f of ['README.md', 'BACKEND.md', 'PRODUCT.md', 'REQUIREMENTS.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
-    assert.ok(text.includes('400 tests'), f + ' nayi ginati par hai');
+    assert.ok(text.includes('419 tests'), f + ' nayi ginati par hai');
     assert.ok(!text.includes('123 tests'), f + ' purani ginati par nahi');
   }
   const final = fs.readFileSync(path.join(root, 'FINAL-REPORT.md'), 'utf8');
-  assert.ok(final.includes('400/400'), 'final report nayi ginati par hai');
+  assert.ok(final.includes('419/419'), 'final report nayi ginati par hai');
 });

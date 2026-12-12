@@ -9,6 +9,7 @@ const { spawn } = require('node:child_process');
 const { openDb } = require('../src/db');
 const { createApp } = require('../src/app');
 const { runOnce, publishGuard } = require('../src/scheduler');
+const { bulkpublishFetch, bulkpublishHttpHandler } = require('./bulkpublish-stub');
 
 process.env.OMNI_QUIET_LOG = '1';
 let server, base, db, ownerToken, editorToken, workspaceId, ownerId;
@@ -115,7 +116,7 @@ test('Cycle3 51/52/76/161: OAuth verify baghair connected nahi, har account alag
     { platform: 'TikTok', handle: '', workspace_id: workspaceId }, ownerToken)).status, 400);
 });
 
-test('Cycle3 69/70: scheduler guard fail-closed, account check, payload mein account/comment/idempotency', async () => {
+test('Cycle3 69/70: scheduler guard fail-closed, account check, payload asal BulkPublish contract par', async () => {
   const post = { user_id: ownerId, platform: 'Instagram', account: '@icon.1q', workspace_id: null };
   assert.strictEqual(publishGuard(db, post, { BULKPUBLISH_API_KEY: 'k' }).ok, false, 'owner set na ho to band');
   const noConn = publishGuard(db, post, { BULKPUBLISH_API_KEY: 'k', BULKPUBLISH_OWNER_USER_ID: String(ownerId) });
@@ -130,24 +131,23 @@ test('Cycle3 69/70: scheduler guard fail-closed, account check, payload mein acc
      VALUES (?, 'Instagram', '@pixel_2tech', 'Due post', '#tags', ?, '00:00', 'ready')`)
     .run(ownerId, new Date(Date.now() - 86400000).toISOString().slice(0, 10)); // kal ki due, stale nahi (54)
   const realFetch = global.fetch;
-  let sentBody = null;
-  global.fetch = async (url, opts) => {
-    sentBody = JSON.parse(opts.body);
-    return { ok: true, status: 200, text: async () => JSON.stringify({ jsonrpc: '2.0', id: 1, result: { content: [] } }) };
-  };
+  const sentBodies = [];
+  global.fetch = bulkpublishFetch((body) => sentBodies.push(body));
   try {
     const results = await runOnce(db, { BULKPUBLISH_API_KEY: 'k', BULKPUBLISH_OWNER_USER_ID: String(ownerId) });
     assert.ok(results.some((r) => r.postId === Number(info.lastInsertRowid) && r.state === 'published'));
-    const args = sentBody.params.arguments;
-    assert.strictEqual(args.account, '@pixel_2tech');
-    assert.strictEqual(args.first_comment, '#tags');
-    assert.match(args.idempotency_key, /omnisocial-post-/);
-    // Sach fix: guzra waqt scheduled_at mein nahi jata, foran publish
-    // ka ishara jata hai; qism aur provider pehchan bhi payload mein hai
-    assert.strictEqual(args.scheduled_at, undefined);
-    assert.strictEqual(args.publish_immediately, true);
-    assert.strictEqual(args.post_type, 'post');
-    assert.strictEqual(args.external_account_id, 'ig-1');
+    // Asal contract: list_channels -> create_post draft -> publish_post
+    assert.deepStrictEqual(sentBodies.map((b) => b.params.name),
+      ['list_channels', 'create_post', 'publish_post']);
+    const args = sentBodies[1].params.arguments;
+    assert.strictEqual(args.content, 'Due post');
+    assert.deepStrictEqual(args.channels, [{ channelId: 100, platform: 'instagram' }]);
+    assert.strictEqual(args.status, 'draft');
+    assert.deepStrictEqual(args.platformSpecific, { _firstComment: '#tags' });
+    for (const old of ['account', 'first_comment', 'idempotency_key',
+      'scheduled_at', 'publish_immediately', 'post_type', 'external_account_id']) {
+      assert.strictEqual(args[old], undefined, `purana field ${old} nahi jata`);
+    }
   } finally { global.fetch = realFetch; }
 });
 

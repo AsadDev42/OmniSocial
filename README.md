@@ -12,7 +12,7 @@ rakho, waqt par caption copy karke platform par paste kar do. Seedha
 publish/schedule tab hoga jab BulkPublish MCP connect ho jaye (account
 banana Asad ka step hai, MCP-CONNECT.md dekho). Default data user ke apnay
 browser mein rehta hai (localStorage), koi login lazmi nahi, koi paid plan
-nahi. Aik optional backend bhi hai (`backend/`, 70 endpoints, 400 tests) jo
+nahi. Aik optional backend bhi hai (`backend/`, 70 endpoints, 419 tests) jo
 chalao to data server par sync ho jata hai; na chalao to tool browser
 mein chalta hai, lekin team/workspace, asal connection status, server
 sync, scheduler publish queue aur client share link backend ke baghair

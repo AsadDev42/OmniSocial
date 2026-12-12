@@ -292,7 +292,7 @@ test('Cycle23 625: cache, meta, tokens, docs ginati', () => {
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'CHANGELOG.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
-    assert.ok(text.includes('400 tests') || text.includes('400/400'),
+    assert.ok(text.includes('419 tests') || text.includes('419/419'),
       f + ' nayi ginati par hai');
   }
   const issues = fs.readFileSync(path.join(root, 'ISSUES-150.md'), 'utf8');

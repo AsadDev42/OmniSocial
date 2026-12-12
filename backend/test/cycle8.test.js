@@ -10,6 +10,7 @@ const { openDb } = require('../src/db');
 const { createApp } = require('../src/app');
 const { verifyToken, signToken } = require('../src/auth');
 const { runOnce, karachiToday } = require('../src/scheduler');
+const { bulkpublishFetch, bulkpublishHttpHandler } = require('./bulkpublish-stub');
 
 process.env.OMNI_QUIET_LOG = '1';
 let server, base, db, token, userId;
@@ -195,12 +196,10 @@ test('Cycle8 239: publish ke dauraan post hat jaye to recycle copy nahi banti', 
   const post = d.prepare(`INSERT INTO posts (user_id,platform,account,text,date,time,status,recycle,workspace_id,author_id)
     VALUES (1,'Instagram','@pixel_2tech','hi',?,'00:01','ready',7,1,1)`).run(karachiToday());
   const postId = Number(post.lastInsertRowid);
-  const srv = http.createServer((req, res) => {
+  const srv = http.createServer(bulkpublishHttpHandler(() => {
     // Publish chaltay hue user ne post draft kar di
     d.prepare("UPDATE posts SET status='draft' WHERE id=?").run(postId);
-    res.setHeader('Content-Type', 'application/json');
-    res.end(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { ok: true } }));
-  });
+  }));
   await new Promise((r) => srv.listen(0, r));
   const env = { BULKPUBLISH_API_KEY: 'k', BULKPUBLISH_OWNER_USER_ID: '1',
     BULKPUBLISH_API_URL: `http://127.0.0.1:${srv.address().port}/mcp` };

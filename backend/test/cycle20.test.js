@@ -8,6 +8,7 @@ const path = require('node:path');
 const { openDb } = require('../src/db');
 const { createApp } = require('../src/app');
 const { karachiToday, parsePublishResponse, publishGuard, duePosts, runOnce } = require('../src/scheduler');
+const { bulkpublishFetch, bulkpublishHttpHandler } = require('./bulkpublish-stub');
 const { refreshConnection } = require('../src/connect-team');
 const { encryptToken, loadKey } = require('../src/crypto-box');
 const { loadEnv } = require('../src/load-env');
@@ -108,16 +109,15 @@ test('Cycle20 526: publish ke beech edit hui post dobara due hoti hai', async ()
     .run(owner.user.id, karachiToday());
   const postId = Number(info.lastInsertRowid);
   const realFetch = global.fetch;
-  global.fetch = async (url, opts) => {
-    if (String((opts && opts.body) || '').includes('pehli shakl')) {
+  global.fetch = bulkpublishFetch((body) => {
+    if (JSON.stringify(body).includes('pehli shakl')) {
       db.prepare("UPDATE posts SET text = 'nayi shakl' WHERE id = ?").run(postId);
     }
-    return { ok: true, text: async () => JSON.stringify({ result: { status: 'published' } }) };
-  };
+  });
   try {
     const results = await runOnce(db, { BULKPUBLISH_API_KEY: 'k',
       BULKPUBLISH_OWNER_USER_ID: String(owner.user.id) });
-    assert.ok(results.some((r) => r.postId === postId && r.state === 'published'));
+    assert.ok(results.some((r) => r.postId === postId && r.state === 'published'), JSON.stringify(results));
   } finally { global.fetch = realFetch; }
   const row = db.prepare('SELECT status, text FROM posts WHERE id = ?').get(postId);
   assert.strictEqual(row.status, 'ready', 'nayi shakl ready rehti hai');
@@ -263,7 +263,7 @@ test('Cycle20 548 docs: cache v40 aur test ginati sach hai', () => {
   assert.ok(sw.includes('omnisocial-v40'), 'cache v40');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md', 'REQUIREMENTS.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
-    assert.ok(text.includes('400 tests') || text.includes('400/400'), f + ' nayi ginati par hai');
+    assert.ok(text.includes('419 tests') || text.includes('419/419'), f + ' nayi ginati par hai');
   }
   const sec = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
   assert.ok(!sec.includes('cache v2)'), 'SECURITY purana cache nahi kehta');

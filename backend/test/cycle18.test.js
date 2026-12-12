@@ -8,6 +8,7 @@ const path = require('node:path');
 const { openDb } = require('../src/db');
 const { createApp } = require('../src/app');
 const { karachiToday, parsePublishResponse, publishPost } = require('../src/scheduler');
+const { bulkpublishFetch, bulkpublishHttpHandler } = require('./bulkpublish-stub');
 const { loadEnv } = require('../src/load-env');
 const { refreshConnection, markExpired } = require('../src/connect-team');
 const { encryptToken, loadKey } = require('../src/crypto-box');
@@ -152,7 +153,7 @@ test('Cycle18 482/483: provider pehchan/scopes sach, kharab expiry, bara refresh
   } finally { delete process.env.BULKPUBLISH_REFRESH_URL; }
 });
 
-test('Cycle18 484/485: scheduled published nahi, idempotency qism/timezone se badalti hai', async () => {
+test('Cycle18 484/485: scheduled published nahi, qism/timezone create_post mein jatay hain', async () => {
   assert.strictEqual(parsePublishResponse(JSON.stringify(
     { result: { status: 'scheduled', id: 'p1' } })).ok, false);
   assert.strictEqual(parsePublishResponse(JSON.stringify(
@@ -160,10 +161,7 @@ test('Cycle18 484/485: scheduled published nahi, idempotency qism/timezone se ba
   process.env.BULKPUBLISH_API_KEY = 'key18';
   const bodies = [];
   const realFetch = global.fetch;
-  global.fetch = async (url, opts) => {
-    bodies.push(JSON.parse(opts.body));
-    return { ok: true, text: async () => JSON.stringify({ result: { status: 'published' } }) };
-  };
+  global.fetch = bulkpublishFetch((body) => bodies.push(body));
   try {
     const basePost = { id: 18, platform: 'Instagram', account: '@x', text: 'hi',
       comment: '', media: '', date: karachiToday(), time: '09:00',
@@ -171,8 +169,13 @@ test('Cycle18 484/485: scheduled published nahi, idempotency qism/timezone se ba
     await publishPost(basePost, process.env);
     await publishPost({ ...basePost, post_type: 'reel' }, process.env);
     await publishPost({ ...basePost, timezone: 'Asia/Dubai' }, process.env);
-    const keys = bodies.map((b) => b.params.arguments.idempotency_key);
-    assert.strictEqual(new Set(keys).size, 3, 'qism/timezone badlay to pehchan badli');
+    const creates = bodies.filter((b) => b.params.name === 'create_post')
+      .map((b) => b.params.arguments);
+    assert.strictEqual(creates.length, 3);
+    assert.strictEqual(creates[0].postFormat, undefined, 'aam post par postFormat nahi');
+    assert.strictEqual(creates[1].postFormat, 'reel', 'reel qism jati hai');
+    assert.deepStrictEqual(creates[1].postTypeOverrides, { instagram: 'reel' });
+    assert.strictEqual(creates[2].timezone, 'Asia/Dubai', 'timezone jata hai');
   } finally { global.fetch = realFetch; delete process.env.BULKPUBLISH_API_KEY; }
 });
 

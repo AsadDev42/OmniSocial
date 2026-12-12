@@ -9,6 +9,7 @@ const { spawn } = require('node:child_process');
 const { openDb } = require('../src/db');
 const { createApp } = require('../src/app');
 const { parsePublishResponse, publishPost, runOnce, karachiToday } = require('../src/scheduler');
+const { bulkpublishFetch, bulkpublishHttpHandler } = require('./bulkpublish-stub');
 
 const root = path.join(__dirname, '..', '..');
 const ENC_KEY = '883ce2f69864bb4016214a97f76f8e95b8629b59e228ed67006973d96f787ec3';
@@ -130,10 +131,7 @@ test('Cycle31 785/786: string false nakami, IPv6 local, publish posted', async (
   assert.strictEqual(parsePublishResponse('{"result":{"connected":"false","ok":true}}').ok, false);
   assert.strictEqual(parsePublishResponse('{"result":{"isError":"false","ok":true}}').ok, true);
 
-  const provider = http.createServer((req, res) => {
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ result: { ok: true, post_id: 'p31' } }));
-  });
+  const provider = http.createServer(bulkpublishHttpHandler());
   await new Promise((resolve) => provider.listen(0, '::1', resolve));
   try {
     const url = `http://[::1]:${provider.address().port}/mcp`;
@@ -146,10 +144,7 @@ test('Cycle31 785/786: string false nakami, IPv6 local, publish posted', async (
     await new Promise((resolve) => provider.close(resolve));
   }
 
-  const local = http.createServer((req, res) => {
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ result: { ok: true, post_id: 'legacy31' } }));
-  });
+  const local = http.createServer(bulkpublishHttpHandler());
   await new Promise((resolve) => local.listen(0, '127.0.0.1', resolve));
   const d = openDb(':memory:');
   try {
@@ -247,7 +242,7 @@ test('Cycle31 website/og/docs: sach copy, cache v40, ginati 390', () => {
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'FLOW-LOGIC.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
-    assert.ok(text.includes('400'), f + ' nayi ginati par hai');
+    assert.ok(text.includes('419'), f + ' nayi ginati par hai');
   }
   assert.ok(fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8').includes('cache v40'));
   const product = fs.readFileSync(path.join(root, 'PRODUCT.md'), 'utf8');

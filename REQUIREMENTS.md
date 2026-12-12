@@ -77,7 +77,7 @@ tool localStorage par pehle ki tarah chalta hai.
 
 ### 12. Backend API aur scheduler
 70 endpoints: auth 11, analytics 3, 7 resources CRUD 28, health/due/queue/retry/sync (6),
-connections 5, workspaces/team 11, client share link 6. 400 tests pass.
+connections 5, workspaces/team 11, client share link 6. 419 tests pass.
 Validation har field par (date asal calendar date, time HH:MM, URL sirf http/https,
 status enum, khali platform/text reject). Rate limit, CORS allowlist, security
 headers, prepared statements. Scheduler har minute due ready posts publish queue

@@ -176,7 +176,7 @@ test('Cycle29 752: docs, cache aur ginati sach hai', () => {
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md',
     'FINAL-REPORT.md', 'REQUIREMENTS.md', 'FLOW-LOGIC.md', 'CHANGELOG.md']) {
     const t = fs.readFileSync(path.join(root, f), 'utf8');
-    assert.ok(t.includes('400'), f + ' mein 400 tests hain');
+    assert.ok(t.includes('419'), f + ' mein 419 tests hain');
   }
   const issues = fs.readFileSync(path.join(root, 'ISSUES-150.md'), 'utf8');
   assert.ok(issues.includes('Cycle 29: 21 naye (732–752)'),

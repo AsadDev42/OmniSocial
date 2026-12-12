@@ -184,41 +184,50 @@ test('Sach 5: publish payload aur provider id/url queue detail mein', async () =
     .run(yesterday);
   const postId = Number(info.lastInsertRowid);
   const realFetch = global.fetch;
-  let sent = null;
+  const sentBodies = [];
   global.fetch = async (url, opts) => {
-    sent = JSON.parse(opts.body);
+    const body = JSON.parse(opts.body);
+    sentBodies.push(body);
+    const name = body.params.name;
+    const obj = name === 'list_channels'
+      ? [{ channelId: 41, platform: 'instagram', handle: '@pixel_2tech' }]
+      : name === 'create_post' ? { id: 123, status: 'draft' }
+      : { id: 123, status: 'published', url: 'https://instagram.com/p/abc' };
     return { ok: true, status: 200, text: async () => JSON.stringify({
-      jsonrpc: '2.0', id: 1,
-      result: { structuredContent: { post_id: 'bp-123', url: 'https://instagram.com/p/abc' } },
+      jsonrpc: '2.0', id: body.id,
+      result: { content: [{ type: 'text', text: JSON.stringify(obj) }] },
     }) };
   };
   try {
     const results = await runOnce(d2, { BULKPUBLISH_API_KEY: 'k', BULKPUBLISH_OWNER_USER_ID: '1' });
     assert.ok(results.some((r) => r.postId === postId && r.state === 'published'), JSON.stringify(results));
-    const args = sent.params.arguments;
-    assert.strictEqual(args.post_type, 'reel');
-    assert.strictEqual(args.external_account_id, 'ig-ext-9');
-    assert.strictEqual(args.scheduled_at, undefined, 'guzra waqt nahi bheja');
-    assert.strictEqual(args.publish_immediately, true);
+    assert.deepStrictEqual(sentBodies.map((b) => b.params.name),
+      ['list_channels', 'create_post', 'publish_post']);
+    const args = sentBodies[1].params.arguments;
+    assert.strictEqual(args.postFormat, 'reel');
+    assert.deepStrictEqual(args.postTypeOverrides, { instagram: 'reel' });
+    assert.deepStrictEqual(args.channels, [{ channelId: 41, platform: 'instagram' }]);
+    assert.strictEqual(args.status, 'draft');
+    assert.strictEqual(args.scheduled_at, undefined, 'purana field nahi bheja');
+    assert.strictEqual(args.publish_immediately, undefined);
+    assert.strictEqual(args.external_account_id, undefined);
+    assert.deepStrictEqual(sentBodies[2].params.arguments, { postId: 123 });
     const queue = d2.prepare('SELECT detail FROM publish_queue WHERE post_id = ? ORDER BY id DESC').get(postId);
-    assert.match(queue.detail, /provider_post_id: bp-123/);
+    assert.match(queue.detail, /provider_post_id: 123/);
     assert.match(queue.detail, /provider_post_url: https:\/\/instagram\.com\/p\/abc/);
   } finally { global.fetch = realFetch; d2.close(); }
 
-  // Mustaqbil ka waqt ho to scheduled_at jata hai, publish_immediately nahi
-  let sent2 = null;
-  global.fetch = async (url, opts) => {
-    sent2 = JSON.parse(opts.body);
-    return { ok: true, status: 200, text: async () => JSON.stringify({ jsonrpc: '2.0', id: 1, result: { ok: true } }) };
-  };
+  // Mustaqbil ka waqt ho to provider par kuch nahi banta: scheduler due
+  // honay par bhejay ga, do jagah schedule hokar do dafa nahi jayegi
+  let calls2 = 0;
+  global.fetch = async () => { calls2++; return { ok: true, status: 200, text: async () => '{}' }; };
   try {
     const future = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
-    await publishPost({ id: 7, platform: 'Instagram', account: '@x', text: 'kal wali',
+    const out2 = await publishPost({ id: 7, platform: 'Instagram', account: '@x', text: 'kal wali',
       date: future, time: '09:00', post_type: 'post', timezone: 'Asia/Karachi' },
       { BULKPUBLISH_API_KEY: 'k' }, { connection: { handle: '@x', external_account_id: 'ext-7' } });
-    assert.match(sent2.params.arguments.scheduled_at, /Asia\/Karachi/);
-    assert.strictEqual(sent2.params.arguments.publish_immediately, undefined);
-    assert.strictEqual(sent2.params.arguments.external_account_id, 'ext-7');
+    assert.strictEqual(out2.state, 'copy_paste');
+    assert.strictEqual(calls2, 0, 'mustaqbil post par provider call nahi');
   } finally { global.fetch = realFetch; }
 
   // Envelope wala id post id nahi banta

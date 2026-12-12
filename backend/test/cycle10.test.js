@@ -10,6 +10,7 @@ const { spawn } = require('node:child_process');
 const { openDb } = require('../src/db');
 const { createApp } = require('../src/app');
 const { publishPost, runOnce, karachiToday } = require('../src/scheduler');
+const { bulkpublishFetch, bulkpublishHttpHandler } = require('./bulkpublish-stub');
 const { refreshConnection } = require('../src/connect-team');
 const { encryptToken } = require('../src/crypto-box');
 
@@ -95,7 +96,7 @@ test('Cycle10 276: refresh chaltay hue disconnect ho to token wapis zinda nahi h
   d.close();
 });
 
-test('Cycle10 277/278: publish ke beech edit posted nahi mani jati, pehchan content se hai', async () => {
+test('Cycle10 277/278: publish ke beech edit posted nahi mani jati, content create_post mein jata hai', async () => {
   const d = openDb(':memory:');
   d.prepare("INSERT INTO users (id,email,password_hash,name) VALUES (1,'o@x.com','x','O')").run();
   d.prepare("INSERT INTO workspaces (id,name,owner_id) VALUES (1,'Team',1)").run();
@@ -105,15 +106,10 @@ test('Cycle10 277/278: publish ke beech edit posted nahi mani jati, pehchan cont
     VALUES (1,'Instagram','@pixel_2tech','purani shakl',?,'00:01','ready',7)`).run(karachiToday());
   const postId = Number(post.lastInsertRowid);
   const bodies = [];
-  const srv = http.createServer((req, res) => {
-    let buf = ''; req.on('data', (c) => { buf += c; });
-    req.on('end', () => {
-      bodies.push(JSON.parse(buf));
-      d.prepare("UPDATE posts SET text = 'nayi shakl' WHERE id = ?").run(postId);
-      res.setHeader('Content-Type', 'application/json');
-      res.end(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { ok: true } }));
-    });
-  });
+  const srv = http.createServer(bulkpublishHttpHandler((body) => {
+    bodies.push(body);
+    d.prepare("UPDATE posts SET text = 'nayi shakl' WHERE id = ?").run(postId);
+  }));
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   try {
     const env = { BULKPUBLISH_API_KEY: 'test-key', BULKPUBLISH_OWNER_USER_ID: '1',
@@ -124,14 +120,18 @@ test('Cycle10 277/278: publish ke beech edit posted nahi mani jati, pehchan cont
     assert.strictEqual(cur.status, 'ready', 'nayi shakl abhi jani hai');
     assert.strictEqual(cur.text, 'nayi shakl');
     assert.strictEqual(d.prepare('SELECT COUNT(*) c FROM posts').get().c, 1, 'recycle copy nahi bani');
-    const keyOf = (b) => b.params.arguments.idempotency_key;
+    const creates = () => bodies.filter((b) => b.params.name === 'create_post')
+      .map((b) => b.params.arguments);
+    assert.strictEqual(creates()[0].content, 'purani shakl');
+    assert.strictEqual(creates()[0].idempotency_key, undefined,
+      'idempotency_key asal contract mein nahi hai');
     const again = await publishPost({ id: postId, platform: 'Instagram', account: '@pixel_2tech',
       text: 'purani shakl', date: karachiToday(), time: '00:01' }, env);
     assert.strictEqual(again.state, 'published');
-    assert.strictEqual(keyOf(bodies[1]), keyOf(bodies[0]), 'baghair edit retry wahi pehchan');
+    assert.strictEqual(creates()[1].content, 'purani shakl', 'baghair edit retry wahi content');
     await publishPost({ id: postId, platform: 'Instagram', account: '@pixel_2tech',
       text: 'nayi shakl', date: karachiToday(), time: '00:01' }, env);
-    assert.notStrictEqual(keyOf(bodies[2]), keyOf(bodies[0]), 'edit ke baad pehchan badli');
+    assert.strictEqual(creates()[2].content, 'nayi shakl', 'edit ke baad naya content jata hai');
   } finally { srv.close(); d.close(); }
 });
 
@@ -225,9 +225,9 @@ test('Cycle10 295: zinda docs ki ginati aik jaisi hai', () => {
   for (const f of ['README.md', 'BACKEND.md', 'PRODUCT.md', 'REQUIREMENTS.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(!text.includes('115 tests'), f + ' purani ginati par nahi');
-    assert.ok(text.includes('400 tests'), f + ' nayi ginati par hai'); // Cycle 11 (317)
+    assert.ok(text.includes('419 tests'), f + ' nayi ginati par hai'); // Cycle 11 (317)
   }
   const final = fs.readFileSync(path.join(root, 'FINAL-REPORT.md'), 'utf8');
   assert.ok(!final.includes('53 endpoints'), 'final report ka upar wala hisa purana nahi');
-  assert.ok(final.includes('400/400'), 'final report nayi ginati par hai');
+  assert.ok(final.includes('419/419'), 'final report nayi ginati par hai');
 });

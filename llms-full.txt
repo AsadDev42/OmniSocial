@@ -5,9 +5,11 @@
 - Website: https://asaddev42.github.io/OmniSocial/website/
 - Tool: https://asaddev42.github.io/OmniSocial/
 - Code: https://github.com/AsadDev42/OmniSocial
+- Help: https://asaddev42.github.io/OmniSocial/help.html
 - Privacy: https://asaddev42.github.io/OmniSocial/privacy.html
+- Terms: https://asaddev42.github.io/OmniSocial/terms.html
 - Price: free (Rs 0), no paid tiers; browser storage and a 5,000-record-per-list safety cap still apply
-- Platforms covered: Instagram, Facebook, LinkedIn, YouTube, TikTok, X, Threads
+- Platforms covered (19 platform types): Instagram, Facebook Page, Facebook Group, LinkedIn Profile, LinkedIn Page, YouTube, TikTok, X (Twitter), Threads, Pinterest, Snapchat, WhatsApp Business, Telegram Channel, Discord, Reddit, Google Business Profile, Bluesky, Mastodon, Tumblr
 - Author: Asad Farooq, video editor and designer, Lahore, runs Pixel2Tech (https://pixel2tech.com)
 - Last updated: 12 December 2026
 
@@ -18,13 +20,13 @@ I'm a video editor. Every day I had to handle 4 Instagram accounts, LinkedIn, Fa
 ## What's inside the tool
 
 ### Write a post, put it in the queue
-Write the caption once. Pick a platform and it counts the character limit as you type. Go past 280 on X and it shows you right there, and the post cannot be marked ready until it fits. There are four states: draft, review, ready, posted. Showing a client? Keep it in review, then mark it ready when they approve. Hashtags get their own first-comment field, and the best-time button sets a good time for that platform. A post that works can repeat every 7, 14 or 30 days, and every post carries a date and time so it shows up on the calendar.
+Write the caption once. Pick a platform and it counts the character limit as you type. Go past 280 on X and it shows you right there, and the post cannot be marked ready until it fits. There are four states: draft, review, ready, posted. Showing a client? Keep it in review, or with the optional backend running, send them a share link: they see only that post and comment or approve on that page, no account needed. Then mark it ready. Hashtags get their own first-comment field, and the best-time button sets a good time for that platform. A post that works can repeat every 7, 14 or 30 days, and every post carries a date and time so it shows up on the calendar.
 
 ### Calendar
 The whole month sits in front of you, today in a different color. Move forward or back a month, and click any day to create a post for that date. Below it is my own weekly plan: Monday tutorial reel, Tuesday LinkedIn, Friday AI experiment. Change it to fit your week, it's only a starting point.
 
 ### Brand outreach
-This part came from my daily work. Which brand got a DM, from which account, and when, all written down. The follow-up shows up due after three days, the second after seven. After that you stop, and the system reminds you of that too.
+This part came from my daily work. Which brand got a DM, from which account, and when, all written down. The follow-up shows up due after three days, the second after seven. After that you stop, and the system reminds you of that too. Comments and DMs you get back go in the inbox below the outreach list, typed in by hand for now; pulling them in automatically needs the accounts connected first.
 
 ### Accounts and notes
 My four Instagram accounts (@asadf_creations, @pixel_2tech, @candybra.store, @icon.1q) and the other platforms are already set up. Under each account you can write a note: follower count, what is working. The note saves itself.
@@ -50,7 +52,7 @@ I saw a reel about 24 AI marketing agents. The idea was good, so I split it into
 
 ## Want direct publishing? Add MCP
 
-The truth is, right now you copy the post from the tool and paste it into the app. Direct publishing needs an MCP server. The one I've prepared for is BulkPublish (https://app.bulkpublish.com), whose free tier covers 15 platforms. My own account isn't connected yet, so I can't claim I've published through it. The full step-by-step is in the MCP connect guide on GitHub: https://github.com/AsadDev42/OmniSocial/blob/HEAD/MCP-CONNECT.md. You never hand over a password. Accounts connect through OAuth on the platform's own screen.
+The truth is, right now you copy the post from the tool and paste it into the app. Direct publishing needs an MCP server. The one I've prepared for is BulkPublish (https://app.bulkpublish.com), which supports 15 platforms; its free plan is 3 channels and 1 post a day. My own account isn't connected yet, so I can't claim I've published through it. The full step-by-step is in the MCP connect guide on GitHub: https://github.com/AsadDev42/OmniSocial/blob/HEAD/MCP-CONNECT.md. You never hand over a password. Accounts connect through OAuth on the platform's own screen.
 
 1. Create a free BulkPublish account. It doesn't ask for a card.
 2. Connect your social accounts: 19 platform types, each account its own row, including four Instagram accounts.
@@ -79,7 +81,7 @@ Cost comparison for my 10 accounts, list prices checked December 2026 (a year is
 Nowhere, unless you connect the optional backend yourself. By default everything sits in your browser's localStorage. Clear your browser data and the tool's data goes with it, so export a backup from the saved-items section.
 
 ### Does it publish directly?
-Not yet, it's copy-paste. Connect MCP and direct publishing and scheduling work. The steps are above.
+Not yet, it's copy-paste. Direct publishing needs the optional backend plus a connected BulkPublish account, and I have not tested that path on my own account yet. The steps are above.
 
 ### Do I have to give my password?
 Never. Run from any tool that asks for your Instagram password. Here accounts connect only through official OAuth, and you log in on the platform's own screen.
@@ -88,7 +90,7 @@ Never. Run from any tool that asks for your Instagram password. Here accounts co
 Yes, but honestly the desktop is where it shines, with queue and calendar side by side. On a phone, writing a post and changing status is easy.
 
 ### Who built this, and why?
-I did, Asad Farooq. I'm a video editor and designer from Lahore, and I run Pixel2Tech. I built it to handle my own 10 accounts. If it helps you, great. If not, the code is on GitHub, build your own.
+I did, Asad Farooq. I'm a video editor and designer from Lahore, and I run Pixel2Tech. I built it to handle my own accounts across the platforms I use. If it helps you, great. If not, the code is on GitHub, build your own.
 
 ## Privacy summary
 

@@ -7,7 +7,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>OmniSocial — Free Social Media Scheduler</title>
-<meta name="description" content="Free social media scheduler for the platforms you actually use. Post queue, calendar, live preview and brand outreach. No login needed, your data stays in your browser.">
+<meta name="description" content="Free social media scheduler: post queue, calendar, live preview and brand outreach. No login needed, your data stays in your browser.">
 <meta name="author" content="Asad Farooq — Pixel2Tech">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en_US">
@@ -28,10 +28,13 @@
 <meta name="twitter:image" content="https://asaddev42.github.io/OmniSocial/website/og.png">
 <meta name="twitter:image:alt" content="OmniSocial, free social media scheduler">
 <link rel="sitemap" type="application/xml" href="../sitemap.xml">
+<link rel="alternate" type="text/plain" href="../llms.txt" title="OmniSocial summary for language models">
+<link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
+<link rel="apple-touch-icon" href="../icon-192.png">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
 {"@type":"WebSite","@id":"https://asaddev42.github.io/OmniSocial/website/#website","url":"https://asaddev42.github.io/OmniSocial/website/","name":"OmniSocial","inLanguage":"en","dateModified":"2026-12-12"},
-{"@type":"SoftwareApplication","@id":"https://asaddev42.github.io/OmniSocial/website/#app","name":"OmniSocial","applicationCategory":"BusinessApplication","operatingSystem":"Any","url":"https://asaddev42.github.io/OmniSocial/","description":"Free social media scheduler with post queue, content calendar and brand outreach tracking in a small browser tool. Optional MCP publishing.","offers":{"@type":"Offer","price":"0","priceCurrency":"PKR"},"author":{"@type":"Person","name":"Asad Farooq","url":"https://pixel2tech.com","sameAs":["https://github.com/AsadDev42","https://pixel2tech.com"]},"sameAs":["https://github.com/AsadDev42/OmniSocial"],"isAccessibleForFree":true,"featureList":["Post queue with approval status","Content calendar","Bulk schedule","Evergreen recycle","Brand outreach follow-up tracking","Analytics notes","Hashtag and prompt library","Export and import backup","Optional MCP publishing"],"image":"https://asaddev42.github.io/OmniSocial/website/og.png","dateModified":"2026-12-12"},
+{"@type":"SoftwareApplication","@id":"https://asaddev42.github.io/OmniSocial/website/#app","name":"OmniSocial","applicationCategory":"BusinessApplication","operatingSystem":"Any","url":"https://asaddev42.github.io/OmniSocial/","description":"Free social media scheduler with post queue, content calendar and brand outreach tracking in a small browser tool. Optional MCP publishing.","offers":{"@type":"Offer","price":"0","priceCurrency":"PKR"},"author":{"@type":"Person","name":"Asad Farooq","url":"https://pixel2tech.com","sameAs":["https://github.com/AsadDev42","https://pixel2tech.com"]},"sameAs":["https://github.com/AsadDev42/OmniSocial"],"isAccessibleForFree":true,"featureList":["Post queue with approval status","Live per-platform preview","Content calendar","Bulk schedule","Evergreen recycle","Brand outreach follow-up tracking","Inbox notes for comments and DMs","Client approval share link with the optional backend","Team roles with the optional backend","Analytics notes","Hashtag and prompt library","Export and import backup","Optional MCP publishing"],"image":"https://asaddev42.github.io/OmniSocial/website/og.png","dateModified":"2026-12-12"},
 {"@type":"FAQPage","mainEntity":[
 {"@type":"Question","name":"Where does my data go?","acceptedAnswer":{"@type":"Answer","text":"Nowhere, unless you connect the optional backend yourself. By default everything sits in your browser's localStorage. Clear your browser data and the tool's data goes with it, so export a backup from the saved-items section."}},
 {"@type":"Question","name":"Does it publish directly?","acceptedAnswer":{"@type":"Answer","text":"Not yet, it's copy-paste. Direct publishing needs the optional backend plus a connected BulkPublish account, and I have not tested that path on my own account yet. The steps are above."}},
@@ -216,7 +219,7 @@
   <section id="mcp" class="reveal">
     <h2>Want direct publishing? Add MCP</h2>
     <div class="body">
-      <p>The truth is, right now you copy the post from the tool and paste it into the app. Direct publishing needs an MCP server. The one I've prepared for is <a href="https://app.bulkpublish.com" target="_blank" rel="noopener noreferrer">BulkPublish</a>, whose free tier covers 15 platforms. My own account isn't connected yet, so I can't claim I've published through it. The full step-by-step is in the <a href="https://github.com/AsadDev42/OmniSocial/blob/HEAD/MCP-CONNECT.md" target="_blank" rel="noopener noreferrer">MCP connect guide on GitHub</a>. You never hand over a password. Accounts connect through BulkPublish's own connect screen, not by giving OmniSocial a password.</p>
+      <p>The truth is, right now you copy the post from the tool and paste it into the app. Direct publishing needs an MCP server. The one I've prepared for is <a href="https://app.bulkpublish.com" target="_blank" rel="noopener noreferrer">BulkPublish</a>, which supports 15 platforms; its free plan is 3 channels and 1 post a day. My own account isn't connected yet, so I can't claim I've published through it. The full step-by-step is in the <a href="https://github.com/AsadDev42/OmniSocial/blob/HEAD/MCP-CONNECT.md" target="_blank" rel="noopener noreferrer">MCP connect guide on GitHub</a>. You never hand over a password. Accounts connect through BulkPublish's own connect screen, not by giving OmniSocial a password.</p>
     </div>
     <ol class="steps">
       <li><b>Create a free <a href="https://app.bulkpublish.com" target="_blank" rel="noopener noreferrer">BulkPublish account</a>.</b> It doesn't ask for a card.</li>

@@ -195,13 +195,13 @@ test('Cycle40 975: final report ki ginati purani nahi hai', () => {
   assert.ok(final.includes('974 fix'), 'fix ginati asal hai');
 });
 
-test('Cycle40 976: cache v40, docs ginati 400', () => {
+test('Cycle40 976: cache v40, docs ginati 419', () => {
   const sw = read('sw.js');
   assert.ok(sw.includes('omnisocial-v40'), 'cache v40 hai');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'FLOW-LOGIC.md', 'CHANGELOG.md']) {
     const text = read(f);
-    assert.ok(text.includes('400 tests') || text.includes('400/400'),
+    assert.ok(text.includes('419 tests') || text.includes('419/419'),
       f + ' nayi ginati par hai');
   }
   assert.ok(read('SECURITY.md').includes('cache v40'), 'SECURITY cache v40 kehta hai');

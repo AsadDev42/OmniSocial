@@ -901,8 +901,24 @@ function createApp(db, options = {}) {
     next();
   });
 
+  // Scan fix: JSON ke ilawa kisi aur Content-Type par body aye to
+  // saaf 415 milta hai. Pehle body chup chaap khali samjhi jati thi
+  // aur jawab "platform lazmi hai" jaisa gumrah kun ata tha, asal
+  // masla (ghalat Content-Type) pata hi nahi chalta tha. Baghair
+  // body wali request (logout waghera) par ye rok nahi hai.
+  app.use((req, res, next) => {
+    if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) return next();
+    const len = Number(req.headers['content-length'] || 0);
+    const hasBody = len > 0 || req.headers['transfer-encoding'] !== undefined;
+    if (!hasBody) return next();
+    const ct = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+    if (ct === 'application/json' || /^application\/[a-z0-9.+-]+\+json$/.test(ct)) return next();
+    return res.status(415).json({ error: 'Data JSON mein bhejo, Content-Type application/json rakho' });
+  });
+
   // Issue 66: had backup import (10 MB) ke barabar; tool sync hisso mein bhejta hai
-  app.use(express.json({ limit: '10mb' }));
+  app.use(express.json({ limit: '10mb',
+    type: ['application/json', 'application/*+json'] })); // Scan fix: +json wala Content-Type bhi asal mein parha jata hai
   // Cycle 8 (244): JSON null/array body par req.body.x crash (500) nahi,
   // saaf validation error ata hai
   app.use((req, res, next) => {

@@ -45,7 +45,7 @@ Phir:
 
 ```
 npm start        # http://localhost:3000
-npm test         # 400 tests
+npm test         # 419 tests
 # Server default sirf 127.0.0.1 par sunta hai. Reverse proxy ke peeche
 # bahar kholna ho to HOST=0.0.0.0 jaan boojh kar lagao (Cycle 9, 269).
 ```
@@ -195,16 +195,29 @@ publish queue mein daal deta hai.
 - Key na ho to post `copy_paste` state mein jati hai. Matlab waqt aa gaya
   hai, caption copy karke khud laga do. Queue `GET /api/queue` par dikhti hai.
 
-Sach ye hai ke BulkPublish ka asal publish contract (tool ka naam
-`create_post` aur arguments ki shakal) account connect honay par hi
-confirm hoga, ye payload abhi andaza hai, confirm shuda contract nahi.
-Hook tayyar hai, key sirf `.env` se ati hai. Payload mein platform,
-account, connection se `external_account_id`, `post_type`, timezone,
-text, first comment, media aur idempotency key jata hai. Guzra hua
-waqt `scheduled_at` mein nahi jata, us ki jagah `publish_immediately:
-true` jata hai; mustaqbil ka waqt ho tabhi `scheduled_at` jata hai.
-Provider jawab mein post id/url de to wo publish queue ki detail mein
-save ho jata hai (`provider_post_id` / `provider_post_url`).
+BulkPublish contract 2026-12-12 ko docs se confirm hai
+(bulkpublish.com/integrations/mcp-server, @bulkpublish/mcp-server
+README, schedule-post skill): hosted MCP
+`https://mcp.bulkpublish.com/mcp` Streamable HTTP hai,
+`Authorization: Bearer bp_...` key chalti hai. Publish flow:
+`list_channels` se asal `channelId`, media ho to `upload_media`
+phir `mediaFileIds`, `create_post` draft (`content`,
+`channels: [{channelId, platform}]`, `timezone`,
+`platformSpecific._firstComment`, `postFormat`/`postTypeOverrides`),
+phir `publish_post {postId}`. Purane andaza field (`text`, `account`,
+`external_account_id`, `post_type`, `first_comment`, `media`,
+`scheduled_at`, `publish_immediately`, `idempotency_key`) docs mein
+nahi thay, hata diye gaye hain. Facebook Group, WhatsApp Business aur
+Reddit BulkPublish ki platform list mein nahi hain, wo copy-paste
+rehtay hain. Mustaqbil ki post provider par schedule nahi hoti,
+scheduler due honay par bhejta hai. Mock MCP par poora flow test hai
+(`backend/test/bulkpublish-mock.test.js`, 13 tests).
+Sach jo ab bhi baqi hai (Issue 70, asal account chahiye):
+`list_channels` ke jawab mein handle walay field ka naam,
+create/publish jawab ki exact shakl, aur initialize handshake lazmi
+hai ya nahi — ye asal connect par confirm hoga. Tab tak jawab ki
+jaanch sakht hai: publish ki saaf tasdeeq na ho to post published
+kabhi nahi mani jati, provider post id queue detail mein save hota hai.
 
 ## MCP server (AI ke liye)
 
@@ -295,5 +308,5 @@ chaho to karenge. Abhi ke liye SQLite wala backend sab se halka aur free hai.
 - `backend/src/auth.js` — scrypt + JWT
 - `backend/src/scheduler.js` — publish queue worker
 - `backend/mcp-server.js` — MCP tools
-- `backend/test/` — api, connect-team, analytics, cycle3, cycle4, cycle5, cycle6, cycle7, cycle8, cycle9, cycle10, user100, cycle11, cycle12, cycle13, cycle14, cycle15, cycle16, cycle17, cycle18, cycle19, cycle20, cycle21, cycle22, cycle23, cycle24, cycle25, cycle26, cycle27, cycle28, cycle29, cycle30, cycle31, cycle32, cycle33, cycle34, cycle35, cycle36, cycle37, cycle38, cycle39, cycle40 aur sach-fixes tests, kul 400 tests, `npm test`
+- `backend/test/` — api, connect-team, analytics, cycle3, cycle4, cycle5, cycle6, cycle7, cycle8, cycle9, cycle10, user100, cycle11, cycle12, cycle13, cycle14, cycle15, cycle16, cycle17, cycle18, cycle19, cycle20, cycle21, cycle22, cycle23, cycle24, cycle25, cycle26, cycle27, cycle28, cycle29, cycle30, cycle31, cycle32, cycle33, cycle34, cycle35, cycle36, cycle37, cycle38, cycle39, cycle40, sach-fixes, bulkpublish-mock aur scan-fix tests, kul 419 tests, `npm test`
 - `backend/.env.example` — saaray env vars ki list

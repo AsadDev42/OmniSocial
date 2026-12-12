@@ -92,7 +92,7 @@ copy-paste hai, seedha publish BulkPublish MCP connect honay ke baad hoga.
 - [x] Ready product pack — PRODUCT, ONBOARDING, MCP-CONNECT, CHANGELOG,
       Connect Accounts section
 - [x] Optional backend — Express + SQLite, 70 endpoints, scheduler,
-      apna MCP server (14 tools), 400 tests pass; tool mein login/sync,
+      apna MCP server (14 tools), 419 tests pass; tool mein login/sync,
       backend na ho to localStorage mode
 - [x] Light theme, PWA install + offline, delete undo, inline validation
 

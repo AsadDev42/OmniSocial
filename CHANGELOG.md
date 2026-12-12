@@ -1,5 +1,33 @@
 # OmniSocial — Changelog
 
+## Final pass — BulkPublish contract + SEO audit (2026-12-12 raat)
+
+- BulkPublish asal contract docs se confirm karke scheduler dobara
+  likha: list_channels, create_post, publish_post, upload_media.
+  Purana andaza payload galat tha. Mock provider se 13 test pass.
+  Asal account test Asad ke connect honay ke baad hoga.
+- Local SEO audit: favicon PNG, OG/Twitter card, schema, llms aur
+  sitemap theek hue. SEO 292: done 102, partial 32, missing 22.
+- Tests 419/419 pass.
+
+## Dobara scan — 2026-12-12 raat
+
+- Queue mein 200 se zyada posts par "Aur 200 dikhao" button dead
+  tha (ACTIONS registry mein showMorePosts hi nahi tha), ab chalta
+  hai. Registry completeness ka test bhi lag gaya hai.
+- Backend address http://[::1] wala browser ki CSP rok deti thi
+  (IPv6 literal CSP mein likha hi nahi ja sakta) aur wajah gumrah
+  kun ati thi. Ab address khud 127.0.0.1 ban jata hai, purana save
+  shuda bhi load par theek ho jata hai.
+- Team invite/workspace, inbox, library set/media aur queue waqt
+  walay khaanon mein Enter bhi wahi kaam karta hai jo button karta
+  hai; Enter dabaye rakhne par double submit nahi hota.
+- Backend: JSON ke ilawa Content-Type par saaf 415 jawab ata hai
+  (pehle "platform lazmi hai" jaisa gumrah jawab ata tha), aur
+  application/*+json wala data asal mein parha bhi jata hai.
+- .env mein "abc\n"junk wali value mein bhi \n asal newline hai.
+- Tests 419/419 (scan-fix ke 6 naye test samait).
+
 ## Cycle 40 — 2026-12-12 (aakhri cycle)
 
 - Backend/MCP/connect: @@handle aur profile link se asal handle,

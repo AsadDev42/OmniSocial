@@ -243,10 +243,10 @@ test('Cycle33 docs: cache v40, ginati 390', () => {
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'FLOW-LOGIC.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
-    assert.ok(text.includes('400'), f + ' mein 360 hai');
+    assert.ok(text.includes('419'), f + ' mein 360 hai');
     assert.ok(!text.includes('331 tests') && !text.includes('331/331'),
       f + ' mein purani 331 ginati nahi');
   }
-  assert.ok(fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8').includes('400/400'));
+  assert.ok(fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8').includes('419/419'));
   assert.ok(fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8').includes('cache v40'));
 });

@@ -8,6 +8,7 @@ const path = require('node:path');
 const { openDb } = require('../src/db');
 const { createApp, parseTrustProxy } = require('../src/app');
 const { publishGuard, runOnce, karachiToday } = require('../src/scheduler');
+const { bulkpublishFetch, bulkpublishHttpHandler } = require('./bulkpublish-stub');
 const { loadKey } = require('../src/crypto-box');
 const { loadEnv } = require('../src/load-env');
 
@@ -123,8 +124,7 @@ test('Cycle12 325/343: guard sirf BulkPublish connection ginta hai, history obje
   d.prepare(`INSERT INTO posts (user_id,platform,account,text,date,time,status,recycle,history)
     VALUES (1,'Instagram','@x','due',?,'00:00','ready',7,'{"a":1}')`).run(today);
   const realFetch = global.fetch;
-  global.fetch = async () => ({ ok: true, status: 200,
-    text: async () => JSON.stringify({ result: { ok: true } }) });
+  global.fetch = bulkpublishFetch();
   try {
     const out = await runOnce(d, env);
     assert.strictEqual(out[0].state, 'published', JSON.stringify(out));

@@ -4,6 +4,7 @@ const assert = require('node:assert');
 const { openDb } = require('../src/db');
 const { createApp } = require('../src/app');
 const { runOnce } = require('../src/scheduler');
+const { bulkpublishFetch } = require('./bulkpublish-stub');
 
 let server, base, token, db;
 
@@ -367,10 +368,7 @@ test('B: stuck queued recovery + copy_paste baad mein key se publish', async () 
   assert.strictEqual((await runOnce(f.db, {})).length, 0);
   // Key aa jaye to copy_paste wali khud publish ho jati hai
   const realFetch = global.fetch;
-  global.fetch = async () => ({
-    ok: true, status: 200,
-    text: async () => JSON.stringify({ jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: 'ok' }] } }),
-  });
+  global.fetch = bulkpublishFetch();
   try {
     results = await runOnce(f.db, ownerEnv(f));
     assert.strictEqual(results.length, 1);
@@ -383,10 +381,7 @@ test('B: recycle date publish walay din (Karachi aaj) se', async () => {
   const f = await freshApp();
   seedDuePost(f.db, f.userId, { recycle: 7 });
   const realFetch = global.fetch;
-  global.fetch = async () => ({
-    ok: true, status: 200,
-    text: async () => JSON.stringify({ jsonrpc: '2.0', id: 1, result: { content: [] } }),
-  });
+  global.fetch = bulkpublishFetch();
   try {
     // 2026-12-12T20:00Z = Karachi 2026-12-13 01:00, recycle draft 2026-12-20 ki honi chahiye
     const results = await runOnce(f.db, ownerEnv(f), new Date('2026-12-12T20:00:00Z'));
@@ -406,10 +401,7 @@ test('B: per-post try/catch, aik fail baqi chaltay hain', async () => {
      BEGIN SELECT RAISE(ABORT, 'boom'); END;`
   );
   const realFetch = global.fetch;
-  global.fetch = async () => ({
-    ok: true, status: 200,
-    text: async () => JSON.stringify({ jsonrpc: '2.0', id: 1, result: { content: [] } }),
-  });
+  global.fetch = bulkpublishFetch();
   try {
     const results = await runOnce(f.db, ownerEnv(f));
     assert.strictEqual(results.length, 2);

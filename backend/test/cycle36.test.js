@@ -264,6 +264,6 @@ test('Cycle36 894/895: server band, cache v40, docs ginati', () => {
   assert.ok(sw.includes('omnisocial-v40'), 'cache v40 hai');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'FLOW-LOGIC.md', 'CHANGELOG.md']) {
-    assert.ok(read(f).includes('400'), f + ' nayi ginati par hai');
+    assert.ok(read(f).includes('419'), f + ' nayi ginati par hai');
   }
 });
