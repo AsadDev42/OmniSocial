@@ -72,7 +72,7 @@ with sync_playwright() as pw:
  p=c.new_page();p.goto('http://localhost:8794/#connect',wait_until='load');L=p.locator
  verified=L('#connect-list .item').filter(has_text='@verified');wanted=L('#connect-list .item').filter(has_text='@wanted')
  expect(verified.locator('.badge')).to_have_text('Connected');expect(wanted.locator('.badge')).to_have_text('Connection incomplete')
- wanted.get_by_role('button',name='Reconnect').click();expect(L('#ask-input')).to_have_value('@wanted');L('#ask-ok').click()
+ wanted.get_by_role('button',name='Reconnect').click()
  expect(L('#ask-msg')).to_contain_text('approve the connection');L('#ask-ok').click()
  expect(L('#toast')).to_contain_text('Connect that exact account in BulkPublish')
  expect(L('#toast')).to_contain_text('@wanted on Instagram')

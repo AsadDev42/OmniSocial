@@ -2016,13 +2016,17 @@ function renderConnect(){
     const st=connStatus(r),c=connFor(r.platform,r.handle);
     const info=PLATFORM_DEFS.find(x=>x.name===r.platform)||{};
     const args='["'+escArg(r.platform)+'","'+escArg(r.handle)+'","$this"]';
+    const exactArgs=args.slice(0,-1)+',true]';
+    const action=(name,label,actionArgs=args)=>`<button type="button" class="plain" data-act="${name}" data-ev="click" data-args='${actionArgs}'>${label}</button>`;
+    const needsReconnect=st==="pending"||st==="reconnect_needed"||
+      (st==="connected"&&(c?.pending_reconnect||["expiring_soon","expired"].includes(c?.expiry_state)));
     const acts=st==="manual"?"":st==="local_mark"
-      ? `<button type="button" class="plain" data-act="disconnectPlatform" data-ev="click" data-args='${args}'>Remove local mark</button>`
-      : st==="connected"
-      ? `<button type="button" class="plain" data-act="disconnectPlatform" data-ev="click" data-args='["${escArg(r.platform)}","${escArg(r.handle)}","$this"]'>Disconnect</button>`
-      : st==="reconnect_needed"||st==="pending"
-        ? `<button type="button" class="plain" data-act="connectPlatform" data-ev="click" data-args='["${escArg(r.platform)}","${escArg(r.handle)}","$this"]'>Reconnect</button><button type="button" class="plain" data-act="disconnectPlatform" data-ev="click" data-args='["${escArg(r.platform)}","${escArg(r.handle)}","$this"]'>Disconnect</button>`
-        : `<button type="button" class="plain" data-act="connectPlatform" data-ev="click" data-args='["${escArg(r.platform)}","${escArg(r.handle)}","$this"]'>${backend.token?"Connect account":"Mark locally"}</button>`;
+      ? action("disconnectPlatform","Remove local mark")
+      : needsReconnect
+        ? action("connectPlatform","Reconnect",exactArgs)+action("disconnectPlatform","Disconnect")
+        : st==="connected"
+          ? action("disconnectPlatform","Disconnect")
+          : action("connectPlatform",backend.token?"Connect account":"Mark locally");
     const head=st!==lastGroup?`<div class="conn-group">${groupLabel[st]||esc(st)}</div>`:"";lastGroup=st;
     return head+`<div class="item"><div class="main">
      <div class="title">${esc(r.label)} <span class="meta-text">${esc(accountDisplayName(r.handle))}</span> <span class="badge ${st==="connected"?"posted":st==="reconnect_needed"?"due":"draft"}">${label[st]||esc(st)}</span>${c&&c.pending_reconnect?' <span class="badge ready">Reconnect unfinished; the previous connection is still active</span>':""}${c&&c.expiry_state==="expiring_soon"?' <span class="badge due">Token expires soon. Reconnect.</span>':""}</div>
@@ -2058,9 +2062,9 @@ async function addAccountConnect(btn){
   if(handleInput===null)return;
   const handle=handleInput.trim();
   if(!handle)return toast("Enter a handle.");
-  await connectPlatform(plat,handle,btn);
+  await connectPlatform(plat,handle,btn,true);
 }
-async function connectPlatform(name,presetHandle,btn){
+async function connectPlatform(name,presetHandle,btn,useExactHandle=false){
   // Cycle 11 (309): provider ki screen click ke saath khulti hai.
   // Fetch ke baad window.open mobile browser rok deta tha.
   const provider=connectionProvider(name);
@@ -2069,7 +2073,7 @@ async function connectPlatform(name,presetHandle,btn){
   const providerWin=backend.token?window.open("about:blank","_blank"):null;
   if(providerWin)providerWin.opener=null;
   const closeWin=()=>{try{if(providerWin&&!providerWin.closed)providerWin.close();}catch(e){}};
-  const handleInput=await askPrompt(name+": enter the account handle, e.g. @example",isPlaceholderHandle(presetHandle)?"":(presetHandle||""));
+  const handleInput=useExactHandle?presetHandle:await askPrompt(name+": enter the account handle, e.g. @example",isPlaceholderHandle(presetHandle)?"":(presetHandle||""));
   if(handleInput===null){closeWin();return;} // cancel par khali tab bhi band
   const handle=normHandle40(handleInput.trim()); /* Cycle 40 (957) */
   if(!handle){closeWin();return toast("Enter a handle so OmniSocial can identify the account.");}
@@ -2122,10 +2126,12 @@ async function disconnectPlatform(name,handle,btn,skipConfirm){
     if(backend.token&&c){
       await beFetch("/api/connections/"+c.id,{method:"DELETE"});
     }
-    const key=connKey(name,handle),prevD=connected[key];connected[key]=false;
-    if(!store.set("sm-connected",connected)){connected[key]=prevD;renderConnect();return;}
+    if(onlyLocal){
+      const key=connKey(name,handle),prevD=connected[key];connected[key]=false;
+      if(!store.set("sm-connected",connected)){connected[key]=prevD;renderConnect();return;}
+    }
     await loadConnections();toast(handle+(onlyLocal?" is no longer marked locally.":" was disconnected."));
-  }catch(e){toast("Could not disconnect: "+e.message);}
+  }catch(e){toast(e.status===403?"Could not disconnect "+handle+". Ask a workspace owner or admin to manage this connection.":"Could not disconnect "+handle+". Check your server connection and try again.");}
   finally{if(btn)btn.disabled=false;}
 }
 /* ---- WhatsApp tool (whatsapp-tool folder): alag chalta hai, yahan sirf haal aur raasta ---- */
@@ -5111,6 +5117,7 @@ async function applyTryIt(){
   const platSel=document.getElementById("p-platform");
   if(platSel)platSel.addEventListener("change",renderCross);
   renderCross();renderSlotHint();renderAccounts();refreshAccountDropdowns();
+  if(!backend.token&&document.getElementById("s-connect").classList.contains("active"))renderConnect();
   if(window.__pendingDraft){applyComposerDraft(window.__pendingDraft);window.__pendingDraft=null;}
   const oDate=document.getElementById("o-date");
   if(oDate&&!oDate.value)oDate.value=karachiDate(); /* Cycle 21 (562) */

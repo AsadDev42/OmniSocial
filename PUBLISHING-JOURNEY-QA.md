@@ -56,3 +56,10 @@ Reproduce with `python scripts/qa_user_journeys.py` and `env -u NODE_USE_ENV_PRO
 - Facebook Groups are **Manual only**, without a dead-end connection button. The server setup actions scroll to the actual Settings form and focus its first field when signed out.
 - A server rejection retains the original account and shows which exact handle and platform to reconnect and verify. Verified in Chromium at desktop/mobile sizes, plus a synthetic server-response fixture. No provider account was contacted.
 - Live provider verification and scheduler destination binding are not certified. In source review, a verifier may omit account identity and the scheduler may accept a single channel without a handle. Before production release, validate real provider response contracts and require an exact verified identity or channel binding, with legacy and reconnect coverage. [BulkPublish channel documentation](https://help.bulkpublish.com/hc/bulkpublish/en/categories/channels) · [BulkPublish REST API](https://www.bulkpublish.com/integrations/rest-api/)
+
+## Sequential audit, Pass 04: reconnect and disconnect
+
+- Opening Connections directly now shows saved accounts immediately, including an intentionally empty list.
+- An expiring connection or an unfinished attempt offers **Reconnect** on the actual account. That action uses the row's exact handle instead of asking users to type it again. Cancellation and rejection leave the working connection in place.
+- A denied disconnect tells users who can manage the connection without displaying untranslated server text. A confirmed disconnect is a server operation, independent of browser-local marks.
+- Chromium at 390 and 1440 pixels checked the local flow and synthetic server responses for cancellation, rejected reconnect, denied and confirmed exact-account disconnect, and a delayed response from a previous workspace. No provider account was contacted, and this does not verify token revocation or live reconnect.
