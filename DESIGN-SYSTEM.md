@@ -113,3 +113,38 @@ Har interactive cheez par `:focus-visible` ring lazmi hai (`--focus-ring`).
 2. Spacing sirf scale se, type sirf scale se, weight 400–600.
 3. Pehle audit: gradient, emoji, glow, uppercase label, hype copy hai to hatao.
 4. Focus ring aur contrast check karo, phir ship karo.
+
+## Unslop checklist — gehri pass (2026-12-12)
+
+Asad ne kaha bohat si cheezain AI lag rahi hain. Audit mein ye mila aur hataya gaya:
+
+**Copy**
+- [x] "Jo chahiye, sab andar hai" / "5 AI agent teams tumharay saath" jaisi gol mol headings — ab pehle shakhs mein, Asad ki apni awaz: "Mere 10 social accounts, aik file mein"
+- [x] Buffer/Later se muqabla wala dawa hataya, us ki jagah asal masla likha (10 accounts, har app alag)
+- [x] Jo cheez abhi nahi hai wo saaf likhi: publish copy-paste hai, data browser mein hai aur gum ho sakta hai, Meta ads abhi plan hai
+- [x] Har agent team ka asal haal: chal raha hai / aadha bana hai / abhi plan hai — sab ko "ready" nahi dikhaya
+
+**Layout**
+- [x] 8 barabar feature cards ki grid hatayi — ab table jaisi rows, har row mein asal misal
+- [x] 6 barabar agent cards hataye — numbered list, haal right side par mono mein
+- [x] 4 barabar MCP step cards hataye — seedhi numbered list aur asal command ki misal
+- [x] Stats row (7 platforms, 10 accounts, 5 teams) hatayi — ye marketing number thay, kaam ke nahi
+- [x] Platform pills ki patti hatayi
+- [x] Pricing card checklist hataya — bari qeemat aur do line ki wazahat reh gayi
+- [x] FAQ ke band dabay hataye — hairline rows, + / – nishan
+- [x] Hero ab asymmetric hai: text left, tool ki asal queue jhalak right, neeche tak jaati hui. Asal post, asal waqt, asal status
+
+**Tool**
+- [x] 4 barabar stat cards hataye — numbers aik strip mein, follow-up due ho to rang badalta hai
+- [x] Accounts/connect/agents/library ke barabar cards hataye — sab list rows hain, dense operator feel
+- [x] Sidebar mein groups (Roz ka kaam / Accounts / System) aur mono counts (ready posts, due follow-ups, connected)
+- [x] Dashboard do hison mein: bari queue left, best times ka chhota rail right
+- [x] Composer mein likhne ki jagah bari, settings side par, character bar saath
+- [x] `alert()` hataya, neeche chhota toast ata hai
+- [x] Emoji (⏳) hataya, khali halatein ab batati hain ke agla qadam kya hai
+- [x] Dashboard ka title aaj ki tareekh hai, "Dashboard" nahi, aur sub-line asal haal batati hai
+
+**Qaida jo yaad rakhna hai**
+- Naya section banatay waqt pehle poochho: kya ye card grid hai? Agar haan, to rows ya list banao
+- Jo feature aadha bana hai, usay aadha hi likho
+- Har dawa ke saath asal misal: asal account, asal waqt, asal number

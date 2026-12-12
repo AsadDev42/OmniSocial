@@ -3,199 +3,279 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>OmniSocial — Saaray Social, Aik Jagah</title>
+<title>OmniSocial</title>
 <link rel="stylesheet" href="design-tokens.css">
 <style>
   *{box-sizing:border-box;margin:0}
   body{background:var(--color-bg);color:var(--color-text);font-family:var(--font-sans);display:flex;min-height:100vh;font-size:var(--text-base)}
-  aside{width:248px;background:var(--color-surface-deep);border-right:1px solid var(--color-border);padding:var(--space-6) var(--space-3);position:sticky;top:0;height:100vh;flex-shrink:0}
-  .logo{font-size:var(--text-lg);font-weight:var(--weight-semibold);letter-spacing:-.01em;padding:0 var(--space-3)}
-  .logo span{color:var(--color-accent)}
-  .tagline{color:var(--color-text-muted);font-size:var(--text-xs);padding:var(--space-1) var(--space-3) var(--space-6)}
-  nav button{display:flex;align-items:center;gap:var(--space-2);width:100%;height:var(--nav-row-height);text-align:left;background:none;border:0;color:var(--color-text-secondary);padding:0 var(--space-3);border-radius:var(--nav-radius);font-size:var(--text-base);font-family:inherit;cursor:pointer;margin-bottom:var(--space-1);transition:background var(--duration-fast) var(--ease),color var(--duration-fast) var(--ease)}
-  nav button::before{content:"";width:6px;height:6px;border-radius:50%;background:transparent;flex-shrink:0}
+  /* Sidebar: dense, groups ke saath, marketing nahi */
+  aside{width:232px;background:var(--color-surface-deep);border-right:1px solid var(--color-border);padding:var(--space-5) var(--space-3);position:sticky;top:0;height:100vh;flex-shrink:0;overflow-y:auto}
+  .logo{font-size:var(--text-md);font-weight:var(--weight-semibold);letter-spacing:-.01em;padding:0 var(--space-3)}
+  .logo i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--color-accent);margin-right:var(--space-2)}
+  .tagline{color:var(--color-text-muted);font-size:var(--text-xs);padding:2px var(--space-3) var(--space-5)}
+  .navgroup{color:var(--color-text-muted);font-size:var(--text-xs);padding:var(--space-5) var(--space-3) var(--space-2)}
+  .navgroup:first-of-type{padding-top:0}
+  nav button{display:flex;align-items:center;gap:var(--space-2);width:100%;height:32px;text-align:left;background:none;border:0;color:var(--color-text-secondary);padding:0 var(--space-3);border-radius:var(--radius-sm);font-size:var(--text-base);font-family:inherit;cursor:pointer;transition:background var(--duration-fast) var(--ease),color var(--duration-fast) var(--ease)}
+  nav button .count{margin-left:auto;font-family:var(--font-mono);font-size:var(--text-xs);color:var(--color-text-muted);font-variant-numeric:tabular-nums}
   nav button:hover{background:var(--color-surface);color:var(--color-text)}
   nav button.active{background:var(--color-surface-raised);color:var(--color-text);font-weight:var(--weight-medium)}
-  nav button.active::before{background:var(--color-accent)}
-  main{flex:1;padding:var(--space-8);max-width:1200px;min-width:0}
-  h1{font-size:var(--text-2xl);font-weight:var(--weight-medium);letter-spacing:-.02em;line-height:var(--leading-tight)}
-  h2{font-size:var(--text-lg);font-weight:var(--weight-medium);margin:var(--space-8) 0 var(--space-3)}
-  .sub{color:var(--color-text-secondary);font-size:var(--text-base);margin:var(--space-2) 0 var(--space-6);line-height:var(--leading-body)}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:var(--space-3)}
-  .card{background:var(--card-bg);border:1px solid var(--color-border);border-radius:var(--card-radius);padding:var(--card-padding)}
-  .stat{font-size:var(--text-2xl);font-weight:var(--weight-medium);font-variant-numeric:tabular-nums;line-height:1}
-  .statlabel{color:var(--color-text-muted);font-size:var(--text-sm);margin-top:var(--space-2)}
-  .plat{font-weight:var(--weight-medium);font-size:var(--text-md);display:flex;align-items:center;gap:var(--space-2)}
-  .dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
-  .user{color:var(--color-text-secondary);font-size:var(--text-base);margin:var(--space-1) 0;line-height:var(--leading-body)}
+  nav button.active .count{color:var(--color-text-secondary)}
+  .sidefoot{margin-top:var(--space-8);padding:var(--space-4) var(--space-3) 0;border-top:1px solid var(--color-border);color:var(--color-text-muted);font-size:var(--text-xs);line-height:1.7}
+  .sidefoot a{color:var(--color-text-secondary)}
+
+  main{flex:1;padding:var(--space-8) var(--space-10) var(--space-16);max-width:1180px;min-width:0}
+  h1{font-size:var(--text-xl);font-weight:var(--weight-medium);letter-spacing:-.01em}
+  h2{font-size:var(--text-md);font-weight:var(--weight-medium);margin:var(--space-10) 0 var(--space-3)}
+  .sub{color:var(--color-text-secondary);font-size:var(--text-base);margin:var(--space-1) 0 var(--space-6);line-height:var(--leading-body);max-width:44rem}
+  .section{display:none}.section.active{display:block}
   a{color:var(--color-accent-hover);font-size:var(--text-sm);text-decoration:none}
   a:hover{text-decoration:underline}
-  input,select,textarea{background:var(--input-bg);border:1px solid var(--color-border);color:var(--color-text);border-radius:var(--input-radius);padding:var(--space-2) var(--space-3);font-size:var(--text-base);font-family:inherit;width:100%;transition:border-color var(--duration-fast) var(--ease)}
-  input,select{min-height:var(--input-height)}
-  textarea{min-height:96px;resize:vertical;line-height:var(--leading-body)}
-  .row{display:flex;gap:var(--space-2);flex-wrap:wrap}.row>*{width:auto}
-  button.btn{background:var(--button-primary-bg);color:var(--button-primary-text);border:0;border-radius:var(--button-radius);min-height:var(--button-height);padding:0 var(--space-5);font-size:var(--text-base);font-weight:var(--weight-medium);font-family:inherit;cursor:pointer;transition:background var(--duration-fast) var(--ease),transform var(--duration-fast) var(--ease)}
-  button.btn:hover{background:var(--button-primary-bg-hover)}
-  button.btn:active{transform:scale(.98)}
-  button.ghost{background:var(--button-secondary-bg);color:var(--color-text);border:1px solid var(--color-border);border-radius:var(--button-radius);min-height:var(--button-height);padding:0 var(--space-4);font-size:var(--text-base);font-family:inherit;cursor:pointer;transition:border-color var(--duration-fast) var(--ease),transform var(--duration-fast) var(--ease)}
-  button.ghost:hover{border-color:var(--color-border-strong)}
-  button.ghost:active{transform:scale(.98)}
-  button.small{min-height:var(--button-height-sm);padding:0 var(--space-3);font-size:var(--text-sm);border-radius:var(--radius-sm)}
-  button:disabled,input:disabled,select:disabled,textarea:disabled{opacity:.5;cursor:not-allowed}
-  :focus-visible{outline:none;box-shadow:var(--focus-ring)}
-  .post{background:var(--card-bg);border:1px solid var(--color-border);border-radius:var(--card-radius);padding:var(--space-4) var(--space-5);margin-bottom:var(--space-2);display:flex;gap:var(--space-3)}
-  .post .meta{font-size:var(--text-xs);color:var(--color-text-muted);margin-bottom:var(--space-1);font-family:var(--font-mono)}
-  .post .text{font-size:var(--text-base);white-space:pre-wrap;flex:1;word-break:break-word;line-height:var(--leading-body)}
-  .badge{font-size:var(--text-xs);font-weight:var(--weight-medium);padding:2px var(--space-2);border-radius:var(--badge-radius)}
+  .dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+  .mono{font-family:var(--font-mono);font-size:var(--text-xs);color:var(--color-text-muted);font-variant-numeric:tabular-nums}
+  .badge{font-size:var(--text-xs);font-weight:var(--weight-medium);padding:2px var(--space-2);border-radius:var(--badge-radius);white-space:nowrap}
   .draft{background:rgba(229,161,61,.14);color:var(--color-warning)}
   .ready{background:rgba(147,197,253,.12);color:var(--color-info)}
   .posted{background:rgba(76,195,138,.12);color:var(--color-success)}
-  .tagset{background:var(--card-bg);border:1px solid var(--color-border);border-radius:var(--card-radius);padding:var(--space-3) var(--space-4);font-size:var(--text-sm);cursor:pointer;color:var(--color-text-secondary);line-height:var(--leading-body);transition:border-color var(--duration-fast) var(--ease)}
-  .tagset b{display:block;color:var(--color-text);font-weight:var(--weight-medium);margin-bottom:var(--space-1)}
-  .tagset:hover{border-color:var(--color-border-strong)}
-  .empty{color:var(--color-text-muted);font-size:var(--text-base);padding:var(--space-5);background:var(--card-bg);border:1px dashed var(--color-border-strong);border-radius:var(--card-radius)}
-  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:var(--space-2)}
-  .cal .day{background:var(--card-bg);border:1px solid var(--color-border);border-radius:var(--card-radius);padding:var(--space-3);min-height:96px;font-size:var(--text-xs);overflow:hidden}
-  .cal .day.today{border-color:var(--color-accent)}
-  .cal .dnum{font-weight:var(--weight-medium);margin-bottom:var(--space-2);font-variant-numeric:tabular-nums}
-  .cal .chip{background:var(--color-surface-raised);border-left:2px solid var(--color-accent);border-radius:var(--radius-sm);padding:var(--space-1) var(--space-2);margin-bottom:var(--space-1);color:var(--color-text-secondary);word-break:break-word}
-  .section{display:none}.section.active{display:block}
-  .bar{height:6px;background:var(--color-surface-raised);border-radius:99px;overflow:hidden;margin:var(--space-2) 0 var(--space-3)}
-  .bar i{display:block;height:100%;background:var(--color-accent)}
-  .agent .status{font-size:var(--text-sm);font-weight:var(--weight-medium);margin-top:var(--space-3)}
+  .due{background:rgba(229,161,61,.14);color:var(--color-warning)}
+
+  input,select,textarea{background:var(--input-bg);border:1px solid var(--color-border);color:var(--color-text);border-radius:var(--radius-sm);padding:var(--space-2) var(--space-3);font-size:var(--text-base);font-family:inherit;width:100%;transition:border-color var(--duration-fast) var(--ease)}
+  input,select{min-height:36px}
+  textarea{min-height:140px;resize:vertical;line-height:var(--leading-body)}
+  label.flabel{display:block;color:var(--color-text-muted);font-size:var(--text-xs);margin-bottom:var(--space-1)}
+  .row{display:flex;gap:var(--space-2);flex-wrap:wrap;align-items:center}.row>*{width:auto}
+  button.btn{background:var(--button-primary-bg);color:var(--button-primary-text);border:0;border-radius:var(--radius-sm);min-height:36px;padding:0 var(--space-4);font-size:var(--text-base);font-weight:var(--weight-medium);font-family:inherit;cursor:pointer;transition:background var(--duration-fast) var(--ease),transform var(--duration-fast) var(--ease)}
+  button.btn:hover{background:var(--button-primary-bg-hover)}
+  button.btn:active{transform:scale(.98)}
+  button.ghost{background:transparent;color:var(--color-text-secondary);border:1px solid var(--color-border);border-radius:var(--radius-sm);min-height:36px;padding:0 var(--space-3);font-size:var(--text-base);font-family:inherit;cursor:pointer;transition:border-color var(--duration-fast) var(--ease),color var(--duration-fast) var(--ease)}
+  button.ghost:hover{border-color:var(--color-border-strong);color:var(--color-text)}
+  button.small{min-height:28px;padding:0 var(--space-2);font-size:var(--text-sm)}
+  button.plain{background:none;border:0;color:var(--color-text-muted);font-size:var(--text-sm);font-family:inherit;cursor:pointer;padding:2px var(--space-1)}
+  button.plain:hover{color:var(--color-text)}
+  button:disabled,input:disabled,select:disabled,textarea:disabled{opacity:.5;cursor:not-allowed}
+  :focus-visible{outline:none;box-shadow:var(--focus-ring)}
+
+  /* Dashboard: numbers aik line mein, phir do hisay — bara queue, chhota rail */
+  .strip{display:flex;gap:var(--space-10);flex-wrap:wrap;padding:var(--space-5) 0;border-top:1px solid var(--color-border);border-bottom:1px solid var(--color-border)}
+  .strip .n{font-size:var(--text-2xl);font-weight:var(--weight-medium);font-variant-numeric:tabular-nums;line-height:1}
+  .strip .l{color:var(--color-text-muted);font-size:var(--text-xs);margin-top:var(--space-1)}
+  .strip .hot .n{color:var(--color-warning)}
+  .dash{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:var(--space-12);margin-top:var(--space-2)}
+  .rail h2{margin-top:var(--space-10)}
+  .rail h2:first-child{margin-top:var(--space-10)}
+  .times{font-size:var(--text-sm);color:var(--color-text-secondary)}
+  .times div{display:flex;justify-content:space-between;gap:var(--space-4);padding:var(--space-2) 0;border-bottom:1px solid var(--color-border)}
+  .times div:last-child{border-bottom:0}
+  .times b{color:var(--color-text);font-weight:var(--weight-medium);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+  /* Rows, cards nahi — queue, accounts, connect, agents, library sab aik hi row pattern */
+  .list{border-top:1px solid var(--color-border)}
+  .item{display:flex;gap:var(--space-4);padding:var(--space-4) var(--space-2);border-bottom:1px solid var(--color-border);align-items:flex-start}
+  .item:hover{background:var(--color-surface)}
+  .item .main{flex:1;min-width:0}
+  .item .meta{font-family:var(--font-mono);font-size:var(--text-xs);color:var(--color-text-muted);margin-bottom:2px;display:flex;gap:var(--space-2);align-items:center;flex-wrap:wrap}
+  .item .text{font-size:var(--text-base);white-space:pre-wrap;word-break:break-word;line-height:var(--leading-body)}
+  .item .desc{color:var(--color-text-secondary);font-size:var(--text-sm);line-height:var(--leading-body)}
+  .item .acts{display:flex;gap:var(--space-1);flex-shrink:0;flex-wrap:wrap;justify-content:flex-end}
+  .item .title{font-weight:var(--weight-medium);font-size:var(--text-base);display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap}
+  .empty{color:var(--color-text-muted);font-size:var(--text-base);padding:var(--space-6) var(--space-2);border-bottom:1px solid var(--color-border)}
+  .empty b{color:var(--color-text-secondary);font-weight:var(--weight-medium)}
+
+  /* Composer: likhne ki jagah bari, settings side par */
+  .composer{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:var(--space-10);align-items:start}
+  .side .field{margin-bottom:var(--space-4)}
+  .charbar{height:4px;background:var(--color-surface-raised);border-radius:99px;overflow:hidden;margin-top:var(--space-3)}
+  .charbar i{display:block;height:100%;background:var(--color-accent);transition:width var(--duration-fast) var(--ease)}
+  .charbar i.over{background:var(--color-danger)}
+
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;background:var(--color-border);border:1px solid var(--color-border);border-radius:var(--card-radius);overflow:hidden}
+  .cal .head{background:var(--color-surface-deep);color:var(--color-text-muted);font-size:var(--text-xs);padding:var(--space-2) var(--space-3)}
+  .cal .day{background:var(--color-surface);padding:var(--space-2) var(--space-3);min-height:92px;font-size:var(--text-xs);overflow:hidden}
+  .cal .day.blank{background:var(--color-bg)}
+  .cal .day.today{background:var(--color-surface-raised)}
+  .cal .day.today .dnum{color:var(--color-accent-hover)}
+  .cal .dnum{font-weight:var(--weight-medium);margin-bottom:var(--space-2);font-variant-numeric:tabular-nums;font-size:var(--text-sm)}
+  .cal .chip{border-left:2px solid var(--color-accent);padding:1px var(--space-2);margin-bottom:var(--space-1);color:var(--color-text-secondary);word-break:break-word;line-height:1.45}
+
+  .bar{height:5px;background:var(--color-surface-raised);border-radius:99px;overflow:hidden;margin:var(--space-1) 0 var(--space-3)}
+  .bar i{display:block;height:100%;background:var(--color-text-secondary)}
+  .panel{background:var(--card-bg);border:1px solid var(--color-border);border-radius:var(--card-radius);padding:var(--space-5)}
   .ok{color:var(--color-success)}.todo{color:var(--color-warning)}
-  @media(max-width:760px){aside{width:56px;padding:var(--space-4) var(--space-2)}.logo,.tagline{display:none}nav button{font-size:0;justify-content:center;padding:0}main{padding:var(--space-4)}.cal .day{min-height:64px;padding:var(--space-2)}}
+  .state{font-family:var(--font-mono);font-size:var(--text-xs);white-space:nowrap}
+
+  #toast{position:fixed;bottom:var(--space-6);left:50%;transform:translate(-50%,16px);background:var(--color-surface-raised);border:1px solid var(--color-border-strong);color:var(--color-text);font-size:var(--text-sm);padding:var(--space-3) var(--space-5);border-radius:var(--radius-md);opacity:0;pointer-events:none;transition:opacity var(--duration-base) var(--ease),transform var(--duration-base) var(--ease);z-index:50;box-shadow:var(--shadow-float)}
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  @media(max-width:900px){.dash,.composer{grid-template-columns:1fr;gap:var(--space-6)}}
+  @media(max-width:760px){aside{width:52px;padding:var(--space-4) var(--space-2)}.logo,.tagline,.navgroup,.sidefoot{display:none}nav button{font-size:0;justify-content:center;padding:0}nav button .count{display:none}main{padding:var(--space-5) var(--space-4) var(--space-12)}.cal .day{min-height:60px;padding:var(--space-2)}.strip{gap:var(--space-6)}}
   @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <aside>
-  <div class="logo">Omni<span>Social</span></div>
-  <div class="tagline">Saaray social, aik jagah</div>
+  <div class="logo"><i></i>OmniSocial</div>
+  <div class="tagline">Asad ke accounts, aik jagah</div>
   <nav id="nav">
+    <div class="navgroup">Roz ka kaam</div>
     <button data-s="dashboard" class="active">Dashboard</button>
-    <button data-s="composer">Post Likho</button>
-    <button data-s="queue">Queue</button>
+    <button data-s="composer">Post likho</button>
+    <button data-s="queue">Queue<span class="count" id="nav-queue"></span></button>
     <button data-s="calendar">Calendar</button>
-    <button data-s="accounts">Accounts</button>
-    <button data-s="connect">Connect Accounts</button>
-    <button data-s="outreach">Outreach</button>
-    <button data-s="agents">Agents</button>
+    <button data-s="outreach">Outreach<span class="count" id="nav-outreach"></span></button>
+    <div class="navgroup">Accounts</div>
+    <button data-s="accounts">Mere accounts</button>
+    <button data-s="connect">Connect karo<span class="count" id="nav-connect"></span></button>
     <button data-s="analytics">Analytics</button>
+    <div class="navgroup">System</div>
+    <button data-s="agents">Agent teams</button>
     <button data-s="library">Library</button>
   </nav>
+  <div class="sidefoot">
+    Data is browser mein hai.<br>
+    <a href="website/index.html">Website</a> · <a href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener">GitHub</a>
+  </div>
 </aside>
 <main>
   <section id="s-dashboard" class="section active">
-    <h1>Dashboard</h1><p class="sub">Aaj ka haal aik nazar mein.</p>
-    <div class="grid" id="dash-stats"></div>
-    <h2>Agli Posts</h2><div id="dash-next"></div>
-    <h2>Best Post Times (Pakistan)</h2>
-    <div class="card" style="line-height:2;font-size:var(--text-base);color:var(--color-text-secondary)">
-      Instagram Reels <b style="color:var(--color-text)">7–9 PM</b> · LinkedIn <b style="color:var(--color-text)">Tue–Thu 9–11 AM</b> · Facebook <b style="color:var(--color-text)">1–3 PM</b><br>
-      YouTube Shorts <b style="color:var(--color-text)">6–8 PM</b> · TikTok <b style="color:var(--color-text)">7–10 PM</b> · X <b style="color:var(--color-text)">12–2 PM</b> · Threads <b style="color:var(--color-text)">8–10 AM</b>
+    <h1 id="dash-title">Dashboard</h1>
+    <p class="sub" id="dash-sub"></p>
+    <div class="strip" id="dash-stats"></div>
+    <div class="dash">
+      <div>
+        <h2>Agli posts</h2>
+        <div class="list" id="dash-next"></div>
+        <h2>Outreach ka haal</h2>
+        <div class="list" id="dash-outreach"></div>
+      </div>
+      <div class="rail">
+        <h2>Best times, Pakistan</h2>
+        <div class="times">
+          <div><span>Instagram Reels</span><b>7–9 PM</b></div>
+          <div><span>LinkedIn</span><b>Tue–Thu, 9–11 AM</b></div>
+          <div><span>Facebook</span><b>1–3 PM</b></div>
+          <div><span>YouTube Shorts</span><b>6–8 PM</b></div>
+          <div><span>TikTok</span><b>7–10 PM</b></div>
+          <div><span>X</span><b>12–2 PM</b></div>
+          <div><span>Threads</span><b>8–10 AM</b></div>
+        </div>
+        <h2>Yaad rakhna</h2>
+        <div class="times">
+          <div><span>Outreach follow-up</span><b>day 3, phir day 7</b></div>
+          <div><span>DM kis tab mein</span><b>General, Primary nahi</b></div>
+          <div><span>Backup</span><b>Library se export</b></div>
+        </div>
+      </div>
     </div>
   </section>
 
   <section id="s-composer" class="section">
-    <h1>Post Likho</h1>
-    <p class="sub">Aik dafa likho, har platform ke liye copy karo. MCP connect honay par seedha publish/schedule hoga.</p>
-    <div class="card">
-      <div class="row" style="margin-bottom:10px">
-        <select id="p-platform"><option>Instagram</option><option>LinkedIn</option><option>Facebook</option><option>YouTube</option><option>TikTok</option><option>X (Twitter)</option><option>Threads</option></select>
-        <input type="date" id="p-date"><input type="time" id="p-time">
-        <select id="p-status"><option value="draft">Draft</option><option value="ready">Ready</option><option value="posted">Posted</option></select>
+    <h1>Post likho</h1>
+    <p class="sub">Caption likho, platform aur waqt chuno, queue mein daal do. Publish abhi copy-paste hai, MCP lag jaye to seedha jayegi.</p>
+    <div class="composer">
+      <div>
+        <textarea id="p-text" placeholder="Caption yahan likho. Pehli line hook hai, wahi sab se ahem hai."></textarea>
+        <div class="charbar"><i id="p-bar" style="width:0%"></i></div>
+        <div class="row" style="margin-top:var(--space-4)">
+          <button class="btn" onclick="addPost()">Queue mein daalo</button>
+          <button class="ghost" onclick="copyAllPlatforms()">Sab platforms ke liye copy</button>
+          <span class="mono" id="p-count"></span>
+        </div>
+        <h2>Templates</h2>
+        <p class="sub" style="margin-bottom:var(--space-3)">Click karo, caption upar aa jayega. Phir apne alfaaz mein badal lena, waisa ka waisa mat bhejna.</p>
+        <div class="list" id="templates"></div>
       </div>
-      <textarea id="p-text" placeholder="Caption yahan likho..."></textarea>
-      <input id="p-media" placeholder="Photo/video ka link (Drive waghera)" style="margin-top:8px">
-      <div class="row" style="margin-top:12px;align-items:center">
-        <button class="btn" onclick="addPost()">Queue Mein Daalo</button>
-        <button class="ghost" onclick="copyAllPlatforms()">Sab Platforms Ke Liye Copy</button>
-        <span id="p-count" style="color:var(--color-text-muted);font-size:13px"></span>
+      <div class="side">
+        <div class="field"><label class="flabel" for="p-platform">Platform</label>
+          <select id="p-platform"><option>Instagram</option><option>LinkedIn</option><option>Facebook</option><option>YouTube</option><option>TikTok</option><option>X (Twitter)</option><option>Threads</option></select></div>
+        <div class="field"><label class="flabel" for="p-date">Date</label><input type="date" id="p-date"></div>
+        <div class="field"><label class="flabel" for="p-time">Time</label><input type="time" id="p-time"></div>
+        <div class="field"><label class="flabel" for="p-status">Status</label>
+          <select id="p-status"><option value="draft">Draft</option><option value="ready">Ready</option><option value="posted">Posted</option></select></div>
+        <div class="field"><label class="flabel" for="p-media">Photo ya video ka link</label>
+          <input id="p-media" placeholder="Drive ka link waghera"></div>
       </div>
     </div>
-    <h2>Caption Templates (click = composer mein aa jayega)</h2>
-    <div class="grid" id="templates"></div>
   </section>
 
   <section id="s-queue" class="section">
-    <h1>Post Queue</h1><p class="sub">Draft, ready aur posted — sab yahan.</p>
-    <div class="row" style="margin-bottom:14px">
-      <input id="q-search" placeholder="Post dhundo..." style="flex:1" oninput="renderPosts()">
-      <select id="q-filter" onchange="renderPosts()"><option value="">Sab status</option><option value="draft">Draft</option><option value="ready">Ready</option><option value="posted">Posted</option></select>
+    <h1>Queue</h1><p class="sub">Jo likha hai, jo ready hai, jo ja chuka hai. Status par click karne se halat badal jati hai.</p>
+    <div class="row" style="margin-bottom:var(--space-4)">
+      <input id="q-search" placeholder="Post dhundo" style="flex:1;min-width:200px" oninput="renderPosts()">
+      <select id="q-filter" onchange="renderPosts()" style="width:auto"><option value="">Sab status</option><option value="draft">Draft</option><option value="ready">Ready</option><option value="posted">Posted</option></select>
     </div>
-    <div id="posts"></div>
+    <div class="list" id="posts"></div>
   </section>
 
   <section id="s-calendar" class="section">
     <h1>Calendar</h1><p class="sub" id="cal-title"></p>
     <div class="cal" id="cal"></div>
-    <h2>Weekly Content Plan</h2><div class="grid" id="week"></div>
+    <h2>Haftay ka plan</h2>
+    <p class="sub" style="margin-bottom:var(--space-3)">Mera apna routine hai. Jis din kuch na ho, samjho us din edit ka kaam zyada tha.</p>
+    <div class="list" id="week"></div>
   </section>
 
   <section id="s-accounts" class="section">
-    <h1>Mere Accounts</h1>
-    <p class="sub">Har platform aik click mein kholo. Followers/note likho, save ho jayega.</p>
-    <div class="grid" id="accounts"></div>
+    <h1>Mere accounts</h1>
+    <p class="sub">Har account ke neeche note likh saktay ho, followers ya jo yaad rakhna hai. Likhtay hi save ho jata hai.</p>
+    <div class="list" id="accounts"></div>
   </section>
 
   <section id="s-connect" class="section">
-    <h1>Connect Accounts</h1>
-    <p class="sub">Asli publish/schedule ke liye accounts BulkPublish (free) se OAuth connect karo. Password yahan kabhi nahi dena, login sirf platform ki apni screen par hota hai. Connect ho jaye to neeche checkbox tick kar do, checklist save ho jayegi. Poora flow MCP-CONNECT.md mein hai.</p>
-    <div class="card" style="margin-bottom:14px">
-      <div class="plat">BulkPublish — aik MCP, saaray social</div>
-      <div class="user" id="connect-summary"></div>
-      <div class="row" style="margin-top:10px">
-        <a href="https://app.bulkpublish.com" target="_blank"><button class="btn">BulkPublish Kholo ↗</button></a>
-        <a href="MCP-CONNECT.md" target="_blank"><button class="ghost">MCP Connect Guide</button></a>
-        <a href="ONBOARDING.md" target="_blank"><button class="ghost">Onboarding Guide</button></a>
+    <h1>Accounts connect karo</h1>
+    <p class="sub">Seedha publish karne ke liye accounts BulkPublish se connect hotay hain, free hai. Password yahan kabhi nahi dena, login sirf platform ki apni screen par hota hai. Jo connect ho jaye, us par tick laga do taake hisaab rahe. Poora tareeqa MCP-CONNECT.md mein likha hai.</p>
+    <div class="panel" style="margin-bottom:var(--space-6)">
+      <div style="font-weight:var(--weight-medium)">BulkPublish</div>
+      <div class="desc" id="connect-summary" style="color:var(--color-text-secondary);font-size:var(--text-sm);margin:var(--space-1) 0 var(--space-4)"></div>
+      <div class="row">
+        <a href="https://app.bulkpublish.com" target="_blank" rel="noopener"><button class="btn">BulkPublish kholo</button></a>
+        <a href="MCP-CONNECT.md" target="_blank"><button class="ghost">MCP guide</button></a>
+        <a href="ONBOARDING.md" target="_blank"><button class="ghost">Shuruaat ki guide</button></a>
       </div>
     </div>
-    <div class="grid" id="connect-list"></div>
+    <div class="list" id="connect-list"></div>
   </section>
 
   <section id="s-outreach" class="section">
-    <h1>Brand Outreach</h1>
-    <p class="sub">Roz 20 brands (10 + 10 dono accounts). Follow-up day 3–4, doosra day 7, phir ruk jao. Conversations General tab mein rakho.</p>
-    <div class="card"><div class="row">
-      <input id="o-brand" placeholder="Brand ka @username" style="flex:1">
-      <select id="o-from"><option>@pixel_2tech</option><option>@asadf_creations</option></select>
-      <button class="btn" onclick="addOutreach()">Add Karo</button>
-    </div></div>
-    <div id="outreach-list" style="margin-top:14px"></div>
+    <h1>Brand outreach</h1>
+    <p class="sub">Roz 20 brands, 10 har account se. Teesray din follow-up, saatwein din doosra, phir ruk jao. Baat cheet General tab mein rakho, Primary mein nahi.</p>
+    <div class="row" style="margin-bottom:var(--space-4)">
+      <input id="o-brand" placeholder="Brand ka @username" style="flex:1;min-width:200px">
+      <select id="o-from" style="width:auto"><option>@pixel_2tech</option><option>@asadf_creations</option></select>
+      <button class="btn" onclick="addOutreach()">Add karo</button>
+    </div>
+    <div class="list" id="outreach-list"></div>
   </section>
 
   <section id="s-agents" class="section">
-    <h1>AI Agent Teams</h1>
-    <p class="sub">24 AI marketing agents wala idea, OmniSocial ke hisaab se 5 teams mein. Poora plan AGENTS.md mein hai.</p>
-    <div class="grid" id="agents"></div>
+    <h1>Agent teams</h1>
+    <p class="sub">24 agents wali reel se idea liya, apne kaam ke hisaab se 5 teams bana leen. Neeche sach likha hai, kya chal raha hai aur kya baqi hai. Poora plan AGENTS.md mein hai.</p>
+    <div class="list" id="agents"></div>
   </section>
 
   <section id="s-analytics" class="section">
-    <h1>Analytics</h1><p class="sub">Har haftay followers aur reach likho, growth nazar ayegi.</p>
-    <div class="card">
-      <div class="row">
-        <select id="a-platform"><option>Instagram</option><option>LinkedIn</option><option>Facebook</option><option>YouTube</option><option>TikTok</option><option>X (Twitter)</option></select>
-        <input id="a-followers" type="number" placeholder="Followers">
-        <input id="a-reach" type="number" placeholder="Reach (7 din)">
-        <button class="btn" onclick="addStat()">Save</button>
-      </div>
-      <div id="stats" style="margin-top:14px;font-size:14px;line-height:2;color:var(--color-text-muted)"></div>
+    <h1>Analytics</h1><p class="sub">Haftay mein aik dafa followers aur reach likh do. Andazay se behtar hai asal number, chahe chhota hi kyun na ho.</p>
+    <div class="row" style="margin-bottom:var(--space-6)">
+      <select id="a-platform" style="width:auto"><option>Instagram</option><option>LinkedIn</option><option>Facebook</option><option>YouTube</option><option>TikTok</option><option>X (Twitter)</option></select>
+      <input id="a-followers" type="number" placeholder="Followers" style="width:140px">
+      <input id="a-reach" type="number" placeholder="Reach, 7 din" style="width:140px">
+      <button class="btn" onclick="addStat()">Save</button>
     </div>
+    <div class="list" id="stats"></div>
   </section>
 
   <section id="s-library" class="section">
-    <h1>Library</h1><p class="sub">Hashtags, AI prompts aur data backup.</p>
-    <h2>Hashtag Bank (click = copy)</h2><div class="grid" id="tags"></div>
-    <h2>AI Prompt Bank (click = copy)</h2><div class="grid" id="prompts"></div>
-    <h2>Data Backup</h2>
-    <div class="card row">
-      <button class="ghost" onclick="exportData()">Export (backup download)</button>
-      <label class="ghost" style="cursor:pointer">Import<input type="file" accept=".json" style="display:none" onchange="importData(this)"></label>
-      <span style="align-self:center;color:var(--color-text-muted);font-size:13px">Browser badlo to data saath le jao</span>
+    <h1>Library</h1><p class="sub">Jo cheez baar baar chahiye, wo yahan hai. Click karo, copy ho jayegi.</p>
+    <h2>Hashtag sets</h2>
+    <div class="list" id="tags"></div>
+    <h2>AI prompts</h2>
+    <div class="list" id="prompts"></div>
+    <h2>Data backup</h2>
+    <p class="sub" style="margin-bottom:var(--space-4)">Data is browser mein hai. Browser ka data saaf hua to ye bhi jayega, is liye kabhi kabhi export kar lena.</p>
+    <div class="row">
+      <button class="ghost" onclick="exportData()">Export karo</button>
+      <label class="ghost" style="cursor:pointer;display:inline-flex;align-items:center;min-height:36px;padding:0 var(--space-3);border:1px solid var(--color-border);border-radius:var(--radius-sm);color:var(--color-text-secondary)">Import karo<input type="file" accept=".json" style="display:none" onchange="importData(this)"></label>
     </div>
   </section>
 </main>
+<div id="toast" role="status"></div>
 
 <script>
 const PLATFORMS=[
@@ -211,43 +291,62 @@ const PLATFORMS=[
  {name:"Threads",user:"Account",url:"https://www.threads.net/",color:"#aaaaaa"}];
 const LIMITS={Instagram:2200,LinkedIn:3000,Facebook:63206,YouTube:5000,TikTok:2200,"X (Twitter)":280,Threads:500};
 const TEMPLATES=[
- ["Reel Hook","Stop scrolling. Ye 3 second mein seekho: [topic]. Save karo, kaam ayega."],
- ["Before / After","Before vs After — farq dekho. Konsa style pasand aya? Comment karo."],
- ["Client Result","Is brand ke liye hum ne [result] hasil kiya. Apni brand ke liye DM karo."],
- ["Tutorial","Step 1, 2, 3 — bas itna simple hai. Follow karo roz ki tips ke liye."],
- ["LinkedIn Post","5 saal video editing mein aik cheez seekhi: [lesson]. Aap ka tajurba kya hai?"],
- ["Offer","Is haftay sirf 3 slots baqi hain. Reel editing ke liye DM karo."]];
+ ["Reel hook","Stop scrolling. Ye 3 second mein seekho: [topic]. Save karo, kaam ayega."],
+ ["Before / after","Before vs after, farq dekho. Konsa style pasand aya? Comment karo."],
+ ["Client ka result","Is brand ke liye hum ne [result] hasil kiya. Apni brand ke liye DM karo."],
+ ["Tutorial","Step 1, 2, 3. Bas itna simple hai. Follow karo roz ki tips ke liye."],
+ ["LinkedIn post","5 saal video editing mein aik cheez seekhi: [lesson]. Aap ka tajurba kya hai?"],
+ ["Slots wali post","Is haftay sirf 3 slots baqi hain. Reel editing ke liye DM karo."]];
 const TAGSETS=[
- ["Video Editing","#videoeditor #videoediting #premierepro #aftereffects #reels #shorts"],
+ ["Video editing","#videoeditor #videoediting #premierepro #aftereffects #reels #shorts"],
  ["Design","#graphicdesign #designer #figma #branding #uiux #designinspiration"],
  ["Pixel2Tech","#pixel2tech #digitalagency #webdesign #seo #socialmediamarketing"],
- ["AI Video","#aivideo #higgsfield #veo3 #midjourney #aicreator #genai"],
+ ["AI video","#aivideo #higgsfield #veo3 #midjourney #aicreator #genai"],
  ["Freelance","#freelancer #remotework #videoeditorforhire #contentcreator"]];
-const WEEK=[["Monday","Tutorial reel"],["Tuesday","LinkedIn post + design post"],["Wednesday","Before/After reel"],
- ["Thursday","Client result / testimonial"],["Friday","AI video experiment"],["Saturday","Behind the scenes"],["Sunday","Week recap + teaser"]];
+const WEEK=[["Monday","Tutorial reel"],["Tuesday","LinkedIn post, saath design post"],["Wednesday","Before/after reel"],
+ ["Thursday","Client ka result ya testimonial"],["Friday","AI video experiment"],["Saturday","Behind the scenes"],["Sunday","Haftay ka recap, aglay haftay ka teaser"]];
 const PROMPTS=[
- ["Caption Writer","Meri is reel ke liye 3 caption options likho: hook pehli line mein, short, CTA akhir mein, 5 hashtags."],
- ["Content Ideas","Video editor ke liye is haftay ke 7 reel ideas do, har aik ka hook bhi likho."],
- ["LinkedIn Post","Mere tajurbay par LinkedIn post likho: simple English, short lines, akhir mein sawal."],
+ ["Caption likhwana","Meri is reel ke liye 3 caption options likho: hook pehli line mein, short, CTA akhir mein, 5 hashtags."],
+ ["Content ideas","Video editor ke liye is haftay ke 7 reel ideas do, har aik ka hook bhi likho."],
+ ["LinkedIn post","Mere tajurbay par LinkedIn post likho: simple English, short lines, akhir mein sawal."],
  ["Outreach DM","Is brand ke liye short English DM likho: Hello se shuru, aik asal masla, soft close, koi double dash nahi."]];
 const AGENTS=[
- ["Market Research","Roz 9 baje trend, competitor aur viral content scan. Aaj kya chal raha hai, report dashboard par.","Daily briefing aur Agency ke research agents pehle se hain","Roz 9 baje wali khaas social scan job banana baqi hai"],
- ["Growth Planner","Haftay ka content plan, best times, konsi post kab aur kis platform par.","Weekly plan aur best times tool mein hain","Analytics se seekh kar plan khud banana baqi hai"],
- ["Creative Studio","Ad designer, reel editor aur copywriter agents. Caption, hook aur design ideas aik jagah.","The Agency ke 271 agents aur caption templates mojood hain","Tool ke andar aik click par caption/hook banana baqi hai"],
- ["Meta Ads","Facebook/Instagram ads banana, budget aur results dekhna, behtar ad suggest karna.","Meta Ads connector mojood hai","Ad account connect aur pehli campaign setup baqi hai"],
- ["Outreach","Brands ko Instagram DM, WhatsApp aur email outreach, follow-up reminders ke saath.","Roz 20 brands wali outreach job chal rahi hai","WhatsApp/email outreach aur reply tracking jorna baqi hai"]];
+ ["Outreach","Roz 20 brands ko DM, har brand ki website dekh kar us ka asal masla likhna.","chal raha hai","ok","Roz wali outreach job chal rahi hai, follow-up ka hisaab yahin rehta hai"],
+ ["Market research","Subah trend, competitor aur viral content ka haal.","aadha bana hai","todo","9 baje wali briefing ati hai, social scan us mein jorna baqi hai"],
+ ["Creative studio","Caption, hook, reel script aur design ideas.","aadha bana hai","todo","The Agency ke 271 agents lage hain, tool mein aik click wala button baqi hai"],
+ ["Growth planner","Haftay ka plan, best times, konsi post kab jaye.","aadha bana hai","todo","Plan aur best times yahan hain, analytics se seekhna baqi hai"],
+ ["Meta ads","Campaigns, budget aur results dekhna.","abhi plan hai","todo","Connector hai, ad account connect karna baqi hai. Paisa meri approval ke baghair nahi lagega"]];
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){localStorage.setItem(k,JSON.stringify(v))}};
 const CONNECT_PLATFORMS=[
- {name:"Instagram",hint:"@asadf_creations aur @pixel_2tech dono alag connect karo",color:"#e1306c"},
+ {name:"Instagram",hint:"@asadf_creations aur @pixel_2tech, dono alag connect karo",color:"#e1306c"},
  {name:"LinkedIn",hint:"Apna profile ya company page",color:"#0a66c2"},
- {name:"Facebook",hint:"Candy Page / Pixel2Tech page",color:"#1877f2"},
+ {name:"Facebook",hint:"Candy Page ya Pixel2Tech page",color:"#1877f2"},
  {name:"YouTube",hint:"Apna channel",color:"#ff0000"},
  {name:"TikTok",hint:"Apna account",color:"#69c9d0"},
  {name:"X (Twitter)",hint:"Apna account",color:"#e7e9ea"},
  {name:"Threads",hint:"Apna account",color:"#aaaaaa"}];
 let notes=store.get("sm-notes",{}),posts=store.get("sm-posts",[]),stats=store.get("sm-stats",[]),outreach=store.get("sm-outreach",[]),connected=store.get("sm-connected",{});
-let editId=null;
+let editId=null,toastTimer=null;
 const esc=s=>String(s).replace(/</g,"&lt;").replace(/"/g,"&quot;");
+function toast(msg){
+  const el=document.getElementById("toast");
+  el.textContent=msg;el.classList.add("show");
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),2200);
+}
+function dueCount(){
+  return outreach.filter(o=>{
+    const days=Math.floor((Date.now()-new Date(o.date))/86400000);
+    return (o.status==="sent"&&days>=3)||(o.status==="followup"&&days>=7);
+  }).length;
+}
+function renderNavCounts(){
+  const ready=posts.filter(p=>p.status==="ready").length;
+  document.getElementById("nav-queue").textContent=ready?ready+" ready":"";
+  const due=dueCount();
+  document.getElementById("nav-outreach").textContent=due?due+" due":"";
+  const done=CONNECT_PLATFORMS.filter(p=>connected[p.name]).length;
+  document.getElementById("nav-connect").textContent=done+"/"+CONNECT_PLATFORMS.length;
+}
 
 document.getElementById("nav").addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
@@ -260,46 +359,61 @@ document.getElementById("nav").addEventListener("click",e=>{
 });
 
 function postHTML(p){
-  return `<div class="post"><div class="text">
-    <div class="meta">${p.platform} · ${p.date||"date nahi"} ${p.time||""} <span class="badge ${p.status}">${p.status}</span></div>
-    ${esc(p.text)}${p.media?`<div class="meta">Media: <a href="${esc(p.media)}" target="_blank">${esc(p.media)}</a></div>`:""}
-  </div><div class="row" style="flex-direction:column">
-    <button class="ghost small" onclick="copyPost(${p.id})">Copy</button>
-    <button class="ghost small" onclick="editPost(${p.id})">Edit</button>
-    <button class="ghost small" onclick="dupPost(${p.id})">Duplicate</button>
-    <button class="ghost small" onclick="cycleStatus(${p.id})">Status</button>
-    <button class="ghost small" onclick="delPost(${p.id})">Delete</button>
+  return `<div class="item"><div class="main">
+    <div class="meta"><span>${p.platform}</span><span>${p.date||"date nahi lagi"}${p.time?" "+p.time:""}</span><span class="badge ${p.status}">${p.status}</span></div>
+    <div class="text">${esc(p.text)}</div>
+    ${p.media?`<div class="meta" style="margin-top:4px">Media: <a href="${esc(p.media)}" target="_blank" rel="noopener">${esc(p.media)}</a></div>`:""}
+  </div><div class="acts">
+    <button class="plain" onclick="copyPost(${p.id})">Copy</button>
+    <button class="plain" onclick="editPost(${p.id})">Edit</button>
+    <button class="plain" onclick="dupPost(${p.id})">Duplicate</button>
+    <button class="plain" onclick="cycleStatus(${p.id})">Status badlo</button>
+    <button class="plain" onclick="delPost(${p.id})">Delete</button>
   </div></div>`;
 }
 function renderDash(){
+  const now=new Date();
+  document.getElementById("dash-title").textContent=now.toLocaleString("en",{weekday:"long",day:"numeric",month:"long"});
   const counts={draft:0,ready:0,posted:0};
   posts.forEach(p=>counts[p.status]=(counts[p.status]||0)+1);
+  const due=dueCount();
+  document.getElementById("dash-sub").textContent=
+    counts.ready?counts.ready+" post ready hai, bas publish karna hai.":
+    posts.length?"Queue mein posts hain lekin ready koi nahi. Aik ko ready kar do.":
+    "Queue khali hai. Pehli post likho, yahin se shuruaat hoti hai.";
   document.getElementById("dash-stats").innerHTML=`
-    <div class="card"><div class="stat">${posts.length}</div><div class="statlabel">Kul posts</div></div>
-    <div class="card"><div class="stat">${counts.ready}</div><div class="statlabel">Ready to post</div></div>
-    <div class="card"><div class="stat">${counts.draft}</div><div class="statlabel">Drafts</div></div>
-    <div class="card"><div class="stat">${outreach.length}</div><div class="statlabel">Outreach brands</div></div>`;
-  const next=posts.filter(p=>p.status!=="posted").sort((a,b)=>(a.date||"9999")<(b.date||"9999")?-1:1).slice(0,3);
-  document.getElementById("dash-next").innerHTML=next.length?next.map(postHTML).join(""):'<div class="empty">Koi post queue mein nahi. Post Likho se pehli post banao.</div>';
+    <div><div class="n">${counts.ready}</div><div class="l">ready to post</div></div>
+    <div><div class="n">${counts.draft}</div><div class="l">drafts</div></div>
+    <div><div class="n">${counts.posted}</div><div class="l">posted</div></div>
+    <div class="${due?"hot":""}"><div class="n">${due}</div><div class="l">follow-up due</div></div>
+    <div><div class="n">${outreach.length}</div><div class="l">brands ko DM gaya</div></div>`;
+  const next=posts.filter(p=>p.status!=="posted").sort((a,b)=>(a.date||"9999")<(b.date||"9999")?-1:1).slice(0,4);
+  document.getElementById("dash-next").innerHTML=next.length?next.map(postHTML).join(""):
+    '<div class="empty"><b>Koi post nahi hai.</b> Post likho wale hisay se pehli post banao, do minute lagtay hain.</div>';
+  const recent=[...outreach].reverse().slice(0,4);
+  document.getElementById("dash-outreach").innerHTML=recent.length?recent.map(outreachHTML).join(""):
+    '<div class="empty"><b>Abhi koi brand add nahi hua.</b> Aaj jin brands ko DM bhejo, yahan likh do, follow-up ka hisaab khud rahega.</div>';
+  renderNavCounts();
 }
 function renderPosts(){
   const q=(document.getElementById("q-search").value||"").toLowerCase();
   const f=document.getElementById("q-filter").value||"";
   const list=[...posts].sort((a,b)=>(a.date||"9999")<(b.date||"9999")?-1:1)
     .filter(p=>(!f||p.status===f)&&(!q||p.text.toLowerCase().includes(q)||p.platform.toLowerCase().includes(q)));
-  document.getElementById("posts").innerHTML=list.length?list.map(postHTML).join(""):'<div class="empty">Koi post nahi mili.</div>';
+  document.getElementById("posts").innerHTML=list.length?list.map(postHTML).join(""):
+    '<div class="empty"><b>Yahan kuch nahi mila.</b> Search badal kar dekho, ya nayi post likho.</div>';
 }
 function addPost(){
   const text=document.getElementById("p-text").value.trim();
-  if(!text)return alert("Pehle caption likho");
+  if(!text)return toast("Pehle caption likho");
   const data={platform:document.getElementById("p-platform").value,date:document.getElementById("p-date").value,
     time:document.getElementById("p-time").value,status:document.getElementById("p-status").value,
     text:text,media:document.getElementById("p-media").value.trim()};
-  if(editId){Object.assign(posts.find(p=>p.id===editId),data);editId=null;}
-  else posts.push(Object.assign({id:Date.now()},data));
+  if(editId){Object.assign(posts.find(p=>p.id===editId),data);editId=null;toast("Post update ho gayi");}
+  else{posts.push(Object.assign({id:Date.now()},data));toast("Queue mein aa gayi");}
   store.set("sm-posts",posts);
   document.getElementById("p-text").value="";document.getElementById("p-media").value="";
-  updateCount();renderPosts();renderDash();alert("Queue mein aa gayi");
+  updateCount();renderPosts();renderDash();
 }
 function editPost(id){
   const p=posts.find(x=>x.id===id);editId=id;
@@ -311,116 +425,141 @@ function editPost(id){
   document.getElementById("p-media").value=p.media||"";
   document.querySelector('[data-s="composer"]').click();updateCount();
 }
-function dupPost(id){const p=posts.find(x=>x.id===id);posts.push(Object.assign({},p,{id:Date.now(),status:"draft"}));store.set("sm-posts",posts);renderPosts();renderDash();}
-function copyPost(id){navigator.clipboard.writeText(posts.find(x=>x.id===id).text).then(()=>alert("Copy ho gaya"));}
+function dupPost(id){const p=posts.find(x=>x.id===id);posts.push(Object.assign({},p,{id:Date.now(),status:"draft"}));store.set("sm-posts",posts);renderPosts();renderDash();toast("Copy ban gayi, draft mein hai");}
+function copyPost(id){navigator.clipboard.writeText(posts.find(x=>x.id===id).text).then(()=>toast("Caption copy ho gaya"));}
 function copyAllPlatforms(){
-  const t=document.getElementById("p-text").value.trim();if(!t)return alert("Pehle caption likho");
+  const t=document.getElementById("p-text").value.trim();if(!t)return toast("Pehle caption likho");
   const out=Object.keys(LIMITS).map(k=>`--- ${k} (${LIMITS[k]} chars) ---\n${t.slice(0,LIMITS[k])}`).join("\n\n");
-  navigator.clipboard.writeText(out).then(()=>alert("Sab platforms ke hisaab se copy ho gaya"));
+  navigator.clipboard.writeText(out).then(()=>toast("Har platform ke hisaab se copy ho gaya"));
 }
 function cycleStatus(id){const p=posts.find(x=>x.id===id);p.status=p.status==="draft"?"ready":p.status==="ready"?"posted":"draft";store.set("sm-posts",posts);renderPosts();renderDash();}
-function delPost(id){if(!confirm("Ye post delete kar dein?"))return;posts=posts.filter(x=>x.id!==id);store.set("sm-posts",posts);renderPosts();renderDash();}
+function delPost(id){if(!confirm("Ye post delete kar dein?"))return;posts=posts.filter(x=>x.id!==id);store.set("sm-posts",posts);renderPosts();renderDash();toast("Delete ho gayi");}
 
 function renderCal(){
   const now=new Date(),y=now.getFullYear(),m=now.getMonth();
-  document.getElementById("cal-title").textContent=now.toLocaleString("en",{month:"long",year:"numeric"});
+  document.getElementById("cal-title").textContent=now.toLocaleString("en",{month:"long",year:"numeric"})+" — jis din post lagi hai, wahan nazar ayegi";
   const first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate(),today=now.getDate();
-  let html=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d=>`<div style="color:var(--color-text-muted);font-size:12px;text-align:center">${d}</div>`).join("");
-  for(let i=0;i<first;i++)html+="<div></div>";
+  let html=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d=>`<div class="head">${d}</div>`).join("");
+  for(let i=0;i<first;i++)html+='<div class="day blank"></div>';
   for(let d=1;d<=days;d++){
     const ds=y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0");
     const dayPosts=posts.filter(p=>p.date===ds);
-    html+=`<div class="day ${d===today?"today":""}"><div class="dnum">${d}</div>${dayPosts.map(p=>`<div class="chip">${p.platform}: ${esc(p.text.slice(0,28))}…</div>`).join("")}</div>`;
+    html+=`<div class="day ${d===today?"today":""}"><div class="dnum">${d}${d===today?" · aaj":""}</div>${dayPosts.map(p=>`<div class="chip">${p.platform}: ${esc(p.text.slice(0,28))}…</div>`).join("")}</div>`;
   }
   document.getElementById("cal").innerHTML=html;
 }
 function renderAccounts(){
   document.getElementById("accounts").innerHTML=PLATFORMS.map((p,i)=>`
-   <div class="card"><div class="plat"><span class="dot" style="background:${p.color}"></span>${p.name}</div>
-   <div class="user">${p.user}</div><a href="${p.url}" target="_blank">Open karo ↗</a>
-   <input placeholder="Followers / note" value="${esc(notes[i]||"")}" style="margin-top:10px"
-     onchange="notes[${i}]=this.value;store.set('sm-notes',notes)"></div>`).join("");
+   <div class="item"><span class="dot" style="background:${p.color};margin-top:6px"></span>
+   <div class="main">
+     <div class="title">${p.name} <span class="mono">${p.user}</span></div>
+     <input placeholder="Note likho, followers waghera" value="${esc(notes[i]||"")}" style="margin-top:var(--space-2);max-width:420px"
+       onchange="notes[${i}]=this.value;store.set('sm-notes',notes);toast('Note save ho gaya')">
+   </div>
+   <div class="acts"><a href="${p.url}" target="_blank" rel="noopener">Kholo</a></div></div>`).join("");
 }
 function renderConnect(){
   const done=CONNECT_PLATFORMS.filter(p=>connected[p.name]).length;
-  document.getElementById("connect-summary").innerHTML=
-    done+" / "+CONNECT_PLATFORMS.length+" platforms connected"+
-    (done===CONNECT_PLATFORMS.length?" — sab tayyar hai, ab AI ko bolo: kal 9 baje post schedule karo ":" — baqi platforms BulkPublish par connect karke yahan tick kar do");
+  document.getElementById("connect-summary").textContent=
+    done===CONNECT_PLATFORMS.length?"Saaray platforms connect ho gaye hain. Ab AI ko bolo: kal 9 baje post schedule karo.":
+    done+" / "+CONNECT_PLATFORMS.length+" connect hue hain. Baqi BulkPublish par connect karke yahan tick laga do.";
   document.getElementById("connect-list").innerHTML=CONNECT_PLATFORMS.map(p=>`
-   <div class="card"><div class="plat"><span class="dot" style="background:${p.color}"></span>${p.name}
-   <span class="badge ${connected[p.name]?"posted":"draft"}">${connected[p.name]?"Connected":"Not connected"}</span></div>
-   <div class="user">${p.hint}</div>
-   <div class="row" style="margin-top:10px;align-items:center">
-     <a href="https://app.bulkpublish.com" target="_blank"><button class="btn small">BulkPublish par Connect Karo ↗</button></a>
-     <label style="font-size:13px;color:var(--color-text-muted);cursor:pointer">
-       <input type="checkbox" style="width:auto" ${connected[p.name]?"checked":""}
-         onchange="connected['${p.name}']=this.checked;store.set('sm-connected',connected);renderConnect()"> Connected hai
+   <div class="item"><span class="dot" style="background:${p.color};margin-top:6px"></span>
+   <div class="main">
+     <div class="title">${p.name} <span class="badge ${connected[p.name]?"posted":"draft"}">${connected[p.name]?"connected":"connect nahi hua"}</span></div>
+     <div class="desc">${p.hint}</div>
+   </div>
+   <div class="acts" style="align-items:center">
+     <a href="https://app.bulkpublish.com" target="_blank" rel="noopener">BulkPublish par connect karo</a>
+     <label style="font-size:var(--text-sm);color:var(--color-text-muted);cursor:pointer;display:flex;gap:var(--space-1);align-items:center">
+       <input type="checkbox" style="width:auto;min-height:0" ${connected[p.name]?"checked":""}
+         onchange="connected['${p.name}']=this.checked;store.set('sm-connected',connected);renderConnect();renderNavCounts()"> ho gaya
      </label>
    </div></div>`).join("");
+  renderNavCounts();
 }
 function addOutreach(){
-  const brand=document.getElementById("o-brand").value.trim();if(!brand)return alert("Brand likho");
+  const brand=document.getElementById("o-brand").value.trim();if(!brand)return toast("Brand ka naam likho");
   outreach.push({id:Date.now(),brand:brand,from:document.getElementById("o-from").value,date:new Date().toISOString().slice(0,10),status:"sent"});
-  store.set("sm-outreach",outreach);document.getElementById("o-brand").value="";renderOutreach();renderDash();
+  store.set("sm-outreach",outreach);document.getElementById("o-brand").value="";renderOutreach();renderDash();toast("Brand add ho gaya");
+}
+function outreachHTML(o){
+  const days=Math.floor((Date.now()-new Date(o.date))/86400000);
+  const due=o.status==="sent"&&days>=3?"follow-up due hai":o.status==="followup"&&days>=7?"doosra follow-up due hai":"";
+  return `<div class="item"><div class="main">
+    <div class="meta"><span>${o.from} se gaya</span><span>${o.date}</span><span>${days===0?"aaj":days+" din pehle"}</span>
+    <span class="badge ${o.status==="replied"?"posted":"ready"}">${o.status}</span>
+    ${due?`<span class="badge due">${due}</span>`:""}</div>
+    <div class="text">${esc(o.brand)}</div></div>
+  <div class="acts">
+    <button class="plain" onclick="cycleOutreach(${o.id})">Status badlo</button>
+    <button class="plain" onclick="delOutreach(${o.id})">Delete</button></div></div>`;
 }
 function renderOutreach(){
   const el=document.getElementById("outreach-list");
-  if(!outreach.length){el.innerHTML='<div class="empty">Abhi koi brand nahi. Upar se add karo.</div>';return;}
-  el.innerHTML=[...outreach].reverse().map(o=>{
-    const days=Math.floor((Date.now()-new Date(o.date))/86400000);
-    const due=o.status==="sent"&&days>=3?" · Follow-up due":o.status==="followup"&&days>=7?" · Doosra follow-up due":"";
-    return `<div class="post"><div class="text"><div class="meta">${o.from} · ${o.date} · ${days} din pehle${due}</div>${esc(o.brand)} <span class="badge ${o.status==="replied"?"posted":"ready"}">${o.status}</span></div>
-    <div class="row" style="flex-direction:column">
-      <button class="ghost small" onclick="cycleOutreach(${o.id})">Status</button>
-      <button class="ghost small" onclick="delOutreach(${o.id})">Delete</button></div></div>`;
-  }).join("");
+  el.innerHTML=outreach.length?[...outreach].reverse().map(outreachHTML).join(""):
+    '<div class="empty"><b>Abhi koi brand nahi hai.</b> Upar se pehla brand add karo, jisay aaj DM bheja hai.</div>';
 }
-function cycleOutreach(id){const o=outreach.find(x=>x.id===id);o.status=o.status==="sent"?"followup":o.status==="followup"?"replied":"sent";store.set("sm-outreach",outreach);renderOutreach();}
+function cycleOutreach(id){const o=outreach.find(x=>x.id===id);o.status=o.status==="sent"?"followup":o.status==="followup"?"replied":"sent";store.set("sm-outreach",outreach);renderOutreach();renderDash();}
 function delOutreach(id){outreach=outreach.filter(x=>x.id!==id);store.set("sm-outreach",outreach);renderOutreach();renderDash();}
 function renderStats(){
   const el=document.getElementById("stats");
-  if(!stats.length){el.textContent="Abhi koi record nahi.";return;}
+  if(!stats.length){el.innerHTML='<div class="empty"><b>Abhi koi record nahi.</b> Upar followers likh kar save karo, growth yahin nazar ayegi.</div>';return;}
   const max=Math.max.apply(null,stats.map(s=>+s.followers||0).concat([1]));
-  el.innerHTML=stats.map(s=>`${s.date} · ${s.platform}: <b style="color:var(--color-text)">${s.followers}</b> followers, reach ${s.reach}
-    <div class="bar"><i style="width:${Math.round((+s.followers||0)/max*100)}%"></i></div>`).join("");
+  el.innerHTML=[...stats].reverse().map(s=>`<div class="item"><div class="main">
+    <div class="meta"><span>${s.date}</span><span>${s.platform}</span></div>
+    <div class="text"><b style="font-weight:var(--weight-medium)">${Number(s.followers).toLocaleString("en")}</b> followers · reach ${Number(s.reach).toLocaleString("en")}</div>
+    <div class="bar" style="max-width:420px"><i style="width:${Math.round((+s.followers||0)/max*100)}%"></i></div>
+  </div></div>`).join("");
 }
 function addStat(){
+  const f=document.getElementById("a-followers").value;
+  if(!f)return toast("Followers likho");
   stats.push({date:new Date().toISOString().slice(0,10),platform:document.getElementById("a-platform").value,
-    followers:document.getElementById("a-followers").value||0,reach:document.getElementById("a-reach").value||0});
-  store.set("sm-stats",stats);renderStats();
+    followers:f,reach:document.getElementById("a-reach").value||0});
+  store.set("sm-stats",stats);renderStats();toast("Record save ho gaya");
 }
 function exportData(){
   const a=document.createElement("a");
   a.href=URL.createObjectURL(new Blob([JSON.stringify({posts:posts,notes:notes,stats:stats,outreach:outreach,connected:connected},null,2)],{type:"application/json"}));
-  a.download="omnisocial-backup.json";a.click();
+  a.download="omnisocial-backup.json";a.click();toast("Backup download ho gaya");
 }
 function importData(input){
   const file=input.files[0];if(!file)return;
   file.text().then(t=>{const d=JSON.parse(t);
     posts=d.posts||[];notes=d.notes||{};stats=d.stats||[];outreach=d.outreach||[];connected=d.connected||{};
     store.set("sm-posts",posts);store.set("sm-notes",notes);store.set("sm-stats",stats);store.set("sm-outreach",outreach);store.set("sm-connected",connected);
-    renderAll();alert("Data import ho gaya");});
+    renderAll();toast("Data import ho gaya");});
 }
 function updateCount(){
   const plat=document.getElementById("p-platform").value,lim=LIMITS[plat]||2200,n=document.getElementById("p-text").value.length;
   const el=document.getElementById("p-count");
-  el.textContent=n+" / "+lim+" characters ("+plat+")"+(n>lim?" — LIMIT SE ZYADA!":"");
-  el.style.color=n>lim?"var(--color-danger)":"var(--color-text-muted)";
+  el.textContent=n.toLocaleString("en")+" / "+lim.toLocaleString("en")+" characters, "+plat+(n>lim?" — limit se zyada hai, chhota karo":"");
+  el.style.color=n>lim?"var(--color-danger)":"";
+  const bar=document.getElementById("p-bar");
+  bar.style.width=Math.min(100,Math.round(n/lim*100))+"%";
+  bar.classList.toggle("over",n>lim);
 }
 document.getElementById("p-text").addEventListener("input",updateCount);
 document.getElementById("p-platform").addEventListener("change",updateCount);
 document.getElementById("templates").innerHTML=TEMPLATES.map(([n,t])=>
- `<div class="tagset" onclick="document.getElementById('p-text').value=this.dataset.t;updateCount()" data-t="${esc(t)}"><b>${n}</b>${t}</div>`).join("");
+ `<div class="item" style="cursor:pointer" onclick="document.getElementById('p-text').value=this.dataset.t;updateCount();toast('Template upar aa gaya')" data-t="${esc(t)}">
+  <div class="main"><div class="title">${n}</div><div class="desc">${t}</div></div></div>`).join("");
 document.getElementById("tags").innerHTML=TAGSETS.map(([n,t])=>
- `<div class="tagset" onclick="navigator.clipboard.writeText(this.dataset.t).then(()=>alert('Hashtags copy ho gaye'))" data-t="${esc(t)}"><b>${n}</b>${t}</div>`).join("");
+ `<div class="item" style="cursor:pointer" onclick="navigator.clipboard.writeText(this.dataset.t).then(()=>toast('Hashtags copy ho gaye'))" data-t="${esc(t)}">
+  <div class="main"><div class="title">${n}</div><div class="desc">${t}</div></div></div>`).join("");
 document.getElementById("prompts").innerHTML=PROMPTS.map(([n,t])=>
- `<div class="tagset" onclick="navigator.clipboard.writeText(this.dataset.t).then(()=>alert('Prompt copy ho gaya'))" data-t="${esc(t)}"><b>${n}</b>${t}</div>`).join("");
+ `<div class="item" style="cursor:pointer" onclick="navigator.clipboard.writeText(this.dataset.t).then(()=>toast('Prompt copy ho gaya'))" data-t="${esc(t)}">
+  <div class="main"><div class="title">${n}</div><div class="desc">${t}</div></div></div>`).join("");
 document.getElementById("week").innerHTML=WEEK.map(([d,t])=>
- `<div class="card"><div class="plat">${d}</div><div class="user">${t}</div></div>`).join("");
-document.getElementById("agents").innerHTML=AGENTS.map(([n,desc,have,todo])=>
- `<div class="card agent"><div class="plat">${n}</div><div class="user">${desc}</div>
-  <div class="status ok">Pehle se hai: ${have}</div>
-  <div class="status todo">⏳ Baqi hai: ${todo}</div></div>`).join("");
+ `<div class="item"><div class="main" style="display:flex;gap:var(--space-6);align-items:baseline">
+  <span style="width:110px;flex-shrink:0;font-weight:var(--weight-medium)">${d}</span>
+  <span class="desc">${t}</span></div></div>`).join("");
+document.getElementById("agents").innerHTML=AGENTS.map(([n,desc,state,cls,note],i)=>
+ `<div class="item"><span class="mono" style="padding-top:3px">0${i+1}</span>
+  <div class="main"><div class="title">${n}</div><div class="desc">${desc}</div>
+  <div class="desc" style="margin-top:2px">${note}</div></div>
+  <span class="state ${cls}">${state}</span></div>`).join("");
 function renderAll(){renderDash();renderPosts();renderAccounts();renderConnect();renderOutreach();renderStats();updateCount();}
 renderAll();
 </script>
