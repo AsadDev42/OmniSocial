@@ -792,6 +792,12 @@ function renderNavCounts(){
 }
 
 let currentSection="dashboard";
+const scrollMotion=()=>matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth";
+document.querySelector(".skip").addEventListener("click",event=>{
+  event.preventDefault();
+  const main=document.getElementById("main");
+  main.focus({preventScroll:true});main.scrollIntoView({block:"start",behavior:"instant"});
+});
 function openSection(name,{mode="push",scroll=true}={}){
   const b=[...document.querySelectorAll("#nav button[data-s]")].find(x=>x.dataset.s===name);
   if(!b&&name!=="settings")return; /* Cycle 12 (339): never use user input as a selector. */
@@ -828,8 +834,12 @@ function openSection(name,{mode="push",scroll=true}={}){
   });
   else if(scroll)window.scrollTo({top:0,behavior:"instant"});
 }
+function visitNavSection(button,event){
+  openSection(button.dataset.s);
+  if(event.isTrusted&&event.detail===0)document.getElementById("main").focus({preventScroll:true});
+}
 document.getElementById("nav").addEventListener("click",e=>{
-  const b=e.target.closest("button[data-s]");if(b)openSection(b.dataset.s);
+  const b=e.target.closest("button[data-s]");if(b)visitNavSection(b,e);
 });
 let incomingInvite=null;
 const INVITE_LANDING_KEY="sm-invite-landing-v2";
@@ -3959,7 +3969,7 @@ function setAnalyticsRange(days){analyticsRange=days;
   document.querySelectorAll(".an-range [data-range]").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.range===days)));
   renderStats();}
 function selectAnalyticsPlatform(name){analyticsPlatform=analyticsPlatform===name?"":name;renderStats();
-  const d=document.getElementById("an-detail");if(d&&analyticsPlatform)d.scrollIntoView({behavior:"smooth",block:"nearest"});}
+  const d=document.getElementById("an-detail");if(d&&analyticsPlatform)d.scrollIntoView({behavior:scrollMotion(),block:"nearest"});}
 function statsInRange(){
   if(!analyticsRange)return stats.slice();
   const today=karachiDate(); /* Cycle 21 (562) */
@@ -4109,7 +4119,7 @@ function focusStatForm(platform,account){
   const acc=document.getElementById("a-account");
   if(account!==undefined)acc.value=account===""?ANALYTICS_PLATFORM_TOTAL:[...acc.options].find(o=>sameAccount(o.value,account))?.value||"";
   const f=document.getElementById(acc.value?"a-followers":"a-account");
-  f?.scrollIntoView({behavior:"smooth",block:"center"});f?.focus({preventScroll:true});
+  f?.scrollIntoView({behavior:scrollMotion(),block:"center"});f?.focus({preventScroll:true});
 }
 function matchingAnalyticsRecords(){
   const q=searchFold((document.getElementById("a-search")?.value||"").trim()); /* Cycle 26 (682) */
@@ -4522,7 +4532,9 @@ function updateCount(){
   if(commentCount)commentCount.textContent=c.toLocaleString("en")+" / "+max.toLocaleString("en")+" first-comment characters (OmniSocial limit)"+(c>max?". Shorten the first comment before marking Ready.":".");
   const bar=document.getElementById("p-bar");
   bar.style.width=Math.min(100,Math.round(n/lim*100))+"%";
-  bar.classList.toggle("over",n>lim);document.getElementById("p-bar-wrap").setAttribute("aria-valuenow",Math.min(100,Math.round(n/lim*100)));
+  bar.classList.toggle("over",n>lim);const meter=document.getElementById("p-bar-wrap");
+  meter.setAttribute("aria-valuenow",Math.min(100,Math.round(n/lim*100)));
+  meter.setAttribute("aria-valuetext",Number.isFinite(measured)?n+" of "+lim+" characters"+(n>lim?", "+(n-lim)+" over the limit":""):"Character count unavailable");
   const ring=document.getElementById("p-ring"),rv=document.getElementById("p-ring-val");
   if(ring&&rv){rv.style.strokeDashoffset=String(50.3*(1-Math.min(1,n/lim)));ring.classList.toggle("over",n>lim);}
   const info=pvInfo(plat),hint=document.getElementById("best-hint");
@@ -4557,9 +4569,12 @@ async function addUtm(){const el=document.getElementById("p-text");
   el.value=el.value.replace(rawLink,tagged);
   el.dispatchEvent(new Event("input"));toast("UTM parameters added.");}
 let previewPlatform=null;
-const avatarTextColor=hex=>{const m=/^#([0-9a-f]{6})$/i.exec(String(hex||""));if(!m)return "#fff";
-  const n=parseInt(m[1],16),lum=(0.2126*(n>>16&255)+0.7152*(n>>8&255)+0.0722*(n&255))/255;
-  return lum>0.6?"#141415":"#fff";};
+const avatarTextColor=hex=>{
+  const m=/^#([0-9a-f]{6})$/i.exec(String(hex||""));if(!m)return "#fff";
+  const light=n=>{const v=n/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;};
+  const n=parseInt(m[1],16),l=.2126*light(n>>16&255)+.7152*light(n>>8&255)+.0722*light(n&255);
+  return (l+.05)/.05>=1.05/(l+.05)?"#000":"#fff";
+};
 function localMediaExtension(value){
   if(!dataMediaOk(value))return "";
   const mime=value.slice(5,value.indexOf(";")).toLowerCase();
@@ -6046,7 +6061,7 @@ function syncBottom(name){
   const mo=document.getElementById("more-open");if(mo)mo.setAttribute("aria-label",due?"More sections, "+due+" outreach follow-ups due":"More sections");
 }
 document.querySelectorAll("#bottomnav button[data-s]").forEach(b=>
-  b.addEventListener("click",()=>openSection(b.dataset.s)));
+  b.addEventListener("click",event=>visitNavSection(b,event)));
 const moreSheet=document.getElementById("more-sheet");
 document.getElementById("more-list").innerHTML=MORE_SECTIONS.map(([s,l])=>
   `<button type="button" class="cmd-item" data-more-section="${esc(s)}" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","${escArg(s)}"]'>${l}</button>`).join("")+
@@ -6107,19 +6122,25 @@ function renderCmd(){
   cmdItems=cmdCache.filter(x=>words.every(w=>(x.folded||"").includes(w))).slice(0,30); /* Cycle 36 (890) */
   cmdActive=Math.min(cmdActive,Math.max(0,cmdItems.length-1));
   cmdList.innerHTML=cmdItems.length?cmdItems.map((x,i)=>
-    `<button type="button" id="cmd-opt-${i}" class="cmd-item${i===cmdActive?" active":""}" role="option" aria-selected="${i===cmdActive}" data-i="${i}">
+    `<button type="button" id="cmd-opt-${i}" class="cmd-item${i===cmdActive?" active":""}" role="option" tabindex="-1" aria-selected="${i===cmdActive}" data-i="${i}">
       <span>${esc(x.label)}${x.sub?`<span class="sub2">${esc(x.sub)}</span>`:""}</span>
       <span class="where">${esc(x.where)}</span></button>`).join("")
-    :'<div class="cmd-empty">No results. Try a post, brand or section name.</div>';
+    :'<div class="cmd-empty" role="presentation">No results. Try a post, brand or section name.</div>';
+  setCount("cmd-status",cmdItems.length?plural(cmdItems.length,"result","results"):"No results.");
   cmdList.querySelectorAll(".cmd-item").forEach(b=>b.addEventListener("click",()=>runCmd(+b.dataset.i)));
   if(cmdItems.length)cmdInput.setAttribute("aria-activedescendant","cmd-opt-"+cmdActive);
   else cmdInput.removeAttribute("aria-activedescendant");
 }
 function runCmd(i){const x=cmdItems[i];if(!x)return;cmdDlg.close();x.run();}
-function openCmd(){cmdInput.value="";cmdActive=0;cmdCache=null;renderCmd();cmdDlg.showModal();cmdInput.focus();}
+function openCmd(){
+  if(cmdDlg.open||document.querySelector("dialog[open]"))return;
+  cmdInput.value="";cmdActive=0;cmdCache=null;renderCmd();
+  cmdDlg.showModal();cmdInput.focus();
+}
 document.getElementById("cmd-open").addEventListener("click",openCmd);
 cmdInput.addEventListener("input",()=>{cmdActive=0;renderCmd();});
 cmdInput.addEventListener("keydown",e=>{
+  if(e.key==="Escape"){e.preventDefault();e.stopPropagation();cmdDlg.close();return;}
   if(e.key==="ArrowDown"||e.key==="ArrowUp"){
     e.preventDefault();
     if(!cmdItems.length)return;
@@ -6247,7 +6268,10 @@ setInterval(()=>{if(!document.hidden)checkNotifications(false);},3600000); /* Cy
 function toggleQueueFilter(el){document.body.classList.toggle("qfilter-open");
   el.setAttribute("aria-expanded",document.body.classList.contains("qfilter-open"));}
 function closeDialog(id){const d=document.getElementById(id);if(d)d.close();}
-function closeAndOpen(id,section){closeDialog(id);openSection(section);}
+function closeAndOpen(id,section){
+  closeDialog(id);openSection(section);
+  if(id==="more-sheet")document.getElementById("main")?.focus({preventScroll:true});
+}
 function closeAndCmd(id){closeDialog(id);openCmd();}
 function openSettings(){openSection("settings");}
 function closeAndSettings(id){closeDialog(id);openSettings();}

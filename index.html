@@ -111,7 +111,7 @@
 
   <section id="s-composer" class="section">
     <h2 class="pagetitle">Compose</h2>
-    <p class="sub">Write a caption, choose an account and add the post to the queue. Without a connected publishing provider, publish it manually.</p>
+    <p class="sub">Write a caption and choose an account. Without a connected provider, publish manually.</p>
     <div class="composer">
       <div>
         <span class="flabel" id="platform-label">Platform</span>
@@ -406,7 +406,7 @@
     <div class="pagehead">
       <div>
         <h2 class="pagetitle">WhatsApp automation</h2>
-        <p class="sub">A separate inbox and reply assistant. Live messaging requires a Node.js service and Meta WhatsApp Business setup.</p>
+        <p class="sub">A separate inbox. Live messaging needs a Node.js service and Meta WhatsApp Business setup.</p>
       </div>
       <a class="btn" id="wa-open" href="http://localhost:4000/" target="_blank" rel="noopener noreferrer">Open dashboard</a>
     </div>
@@ -423,11 +423,11 @@
     </div>
     <h2 class="sectitle">What this tool does</h2>
     <div class="list">
-      <div class="item"><div class="main"><div class="title">Shared inbox</div><div class="desc">With a live connection, customer messages appear in the browser inbox. The phone app does not need to stay open.</div></div></div>
-      <div class="item"><div class="main"><div class="title">Reply drafts</div><div class="desc">The assistant drafts replies using store data. In draft mode, nothing is sent until you approve it.</div></div></div>
+      <div class="item"><div class="main"><div class="title">Shared inbox</div><div class="desc">With a live connection, messages appear in the browser inbox.</div></div></div>
+      <div class="item"><div class="main"><div class="title">Reply drafts</div><div class="desc">In draft mode, approve replies before they are sent.</div></div></div>
       <div class="item"><div class="main"><div class="title">Shopping in chat</div><div class="desc">Customers can browse products and build a cart in WhatsApp. Orders require your confirmation.</div></div></div>
       <div class="item"><div class="main"><div class="title">Payment review</div><div class="desc">Compare the payment screenshot against the order amount and time. Orders require approval.</div></div></div>
-      <div class="item"><div class="main"><div class="title">Voice notes and photos</div><div class="desc">The assistant can handle voice notes and match product photos to the catalog.</div></div></div>
+      <div class="item"><div class="main"><div class="title">Voice notes and photos</div><div class="desc">Review voice notes and match photos to your catalog.</div></div></div>
       <div class="item"><div class="main"><div class="title">Manual takeover</div><div class="desc">Taking over a chat pauses its automation until you resume it.</div></div></div>
       <div class="item"><div class="main"><div class="title">Reply language</div><div class="desc">The separate WhatsApp assistant defaults to Urdu written in Latin script and can reply in English to English messages.</div></div></div>
     </div>
@@ -503,7 +503,7 @@
     <h2 class="pagetitle">Library</h2><p class="sub">Save reusable content.</p>
     <div class="toolbar"><input id="lib-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search library" placeholder="Search saved items" data-act="debouncedRender" data-ev="input" data-args='["renderLibrary"]'><span class="resultcount" id="lib-count" role="status"></span></div>
     <h2 class="sectitle">Link in bio</h2>
-    <p class="sub mb3">Copy links to your profile. This does not publish a page.</p>
+    <p class="sub mb3">Copy links to your profile. No page is published.</p>
     <div class="row row-end">
       <div class="grow160"><label class="flabel" for="bio-name">Link name</label>
       <input id="bio-name" required autocapitalize="words" aria-label="Link name" placeholder="Name, e.g. Portfolio"></div>
@@ -514,7 +514,7 @@
     </div>
     <div class="list" id="bio-list"></div>
     <h2 class="sectitle">Create a saved item</h2>
-    <p class="sub mb3">Saved items are included in backups.</p>
+    <p class="sub mb3">Backups include saved items.</p>
     <div class="row mb4">
       <select id="custom-kind" aria-label="Item type" class="wauto"><option value="hashtag">Hashtag set</option><option value="prompt">Prompt</option><option value="template">Caption template</option></select>
       <input id="custom-name" autocomplete="off" aria-label="Item name" placeholder="Name" class="flex1">
@@ -603,7 +603,8 @@
   <div class="cmd-list" id="more-list"></div>
 </dialog>
 <dialog class="cmd" id="cmd" aria-label="Search or run an action">
-  <input id="cmd-input" type="search" role="combobox" aria-expanded="true" aria-controls="cmd-list" aria-autocomplete="list" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Search posts, accounts, brands or actions" aria-label="Search or run an action">
+  <div class="cmd-head"><input id="cmd-input" type="search" role="combobox" aria-expanded="true" aria-controls="cmd-list" aria-autocomplete="list" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Search workspace" aria-label="Search"><button type="button" class="ghost" aria-label="Close search" data-act="closeDialog" data-ev="click" data-args='["cmd"]'>Close</button></div>
+  <span class="sr-only" id="cmd-status" role="status"></span>
   <div class="cmd-list" id="cmd-list" role="listbox" aria-label="Results"></div>
 </dialog>
 <dialog class="cmd" id="copy-dialog" aria-labelledby="copy-title">

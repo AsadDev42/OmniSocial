@@ -750,3 +750,11 @@ body {
   .app-header #cmd-open .shell-search-short{display:block}
   #more-sheet{margin:auto auto calc(var(--space-2) + env(safe-area-inset-bottom));max-block-size:calc(100dvh - 2 * var(--space-3))}
 }
+
+.cmd-head{display:flex;align-items:center;gap:var(--space-2);padding-inline-end:var(--space-2);border-bottom:1px solid var(--color-border)}
+.cmd-head #cmd-input{min-width:0;border-bottom:0}
+.cmd-head #cmd-input:focus-visible{outline:2px solid var(--color-accent-hover);outline-offset:-2px}
+.cmd-head button{flex:none}
+#cmd-list .cmd-item>span:first-child{min-width:0;overflow-wrap:anywhere}
+#cmd-list .cmd-item .sub2{max-width:100%}
+@media(max-width:390px){#cmd-list .cmd-item{gap:var(--space-2)} .cmd-head #cmd-input{padding-inline:var(--space-3)}}
