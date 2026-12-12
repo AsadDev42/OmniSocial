@@ -135,3 +135,10 @@ Reproduce with `python scripts/qa_user_journeys.py` and `env -u NODE_USE_ENV_PRO
 - The exact date and workspace are visible above Queue results even when phone filters are collapsed. Clearing the date leaves the chosen workspace intact.
 - A new draft started in a writable workspace’s calendar uses that workspace. A read-only or unavailable workspace no longer sends a user into Personal without notice. An existing draft keeps its workspace and requires confirmation before changing its date.
 - Chromium at 390/1440 verified year-boundary navigation, scoped counts, exact post reopening, and date changes; writable workspace handoff used a synthetic signed-in session. No provider or production action.
+
+## Sequential audit, Pass 16: week calendar and date moves
+
+- Week navigation uses English controls, includes both years when a week crosses New Year, and shows weekday names in phone rows as well as accessible date labels.
+- Dragging a personal local post changes its date only, never its status, account or time. Moving a Ready post into the past confirms that it becomes due immediately; cancel is safe, and a completed move can be undone. Published and server-backed posts are not draggable. Opening the exact post remains the keyboard and touch alternative.
+- Choosing an open slot also keeps the selected status. Correcting a recorded publication date or time asks for confirmation and adds a history entry without republishing.
+- Chromium 390/1440 tested scoped week overflow, exact post opening, date editing and history confirmation. Desktop also tested drag, cancellation and undo. No provider or hosted deployment was involved.

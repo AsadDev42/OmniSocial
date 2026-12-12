@@ -206,7 +206,7 @@ test('Cycle10 282/288/289: SW sirf apna cache urata hai, dialog label, website t
 test('Cycle10 283-287/290-294: tool walay fix mojood hain', () => {
   const root = path.join(__dirname, '..', '..');
   const appJs = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  assert.ok(appJs.includes('Edit the team post to change its date'), 'calendar drag team rok');
+  assert.ok(appJs.includes('canDragCalendarPost=p=>!!p&&!p.workspace_id&&!p.server_id'), 'calendar drag team rok');
   assert.ok(appJs.includes('ghayab workspace ka purana filter'), 'queue filter taza');
   assert.ok(appJs.includes('edit wali post ka account list mein na ho'), 'edit account mehfooz');
   assert.ok(appJs.includes('Retrying updates the same post'), 'team save duplicate rok');

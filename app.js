@@ -1412,8 +1412,13 @@ async function addPostInner(){
     text:text,media:dataMediaOk(mediaEl.value.trim())?mediaEl.value.trim():safeUrl(mediaEl.value.trim()), /* Cycle 37 (904): link asal href shakl mein save hota hai, phone photo waisi hi */comment:preserveText(commentEl.value), /* Cycle 32 (796) */recycle:+document.getElementById("p-recycle").value,
     workspace_id:wsId,workspace_name:wsObj?wsObj.name:"",variants:variants,post_type:(document.getElementById("p-type")||{}).value||"post",timezone:(document.getElementById("p-tz")||{}).value||"Asia/Karachi",
     history:editingPost&&Array.isArray(editingPost.history)?editingPost.history.slice():[]};
-  addHistory(data,editId?"Post edited":"Post created ("+STATUS_LABEL[statusVal]+")");
-  if(data.status==="posted"&&!data.date)data.date=todayInTz(data.timezone); /* Cycle 20 (534) */
+  if(data.status==="posted"&&!data.date)data.date=todayInTz(data.timezone);
+  const correctingPosted=keepingPosted&&data.status==="posted"&&editingPost&&
+    (editingPost.date!==data.date||editingPost.time!==data.time||editingPost.timezone!==data.timezone);
+  if(correctingPosted&&!(await askConfirm("Correct the recorded publication time from "+
+    [editingPost.date,editingPost.time,editingPost.timezone].filter(Boolean).join(" ")+" to "+
+    [data.date,data.time,data.timezone].filter(Boolean).join(" ")+"? This changes history only. It does not publish again.",{safeDefault:true})))return;
+  addHistory(data,correctingPosted?"Publication date or time corrected":editId?"Post edited":"Post created ("+STATUS_LABEL[statusVal]+")"); /* Cycle 20 (534) */
   // Team post: server par jati hai, approval rule wahi lagta hai (issue 50)
   if(wsId||(editingPost&&editingPost.server_id)){
     /* Cycle 15 (405): phone wali photo server par nahi jati, team
@@ -2044,8 +2049,8 @@ let calOffset=0,calView="month",calWeekOffset=0;
 function setCalView(v){calView=v;
   document.getElementById("cal-view-month").setAttribute("aria-pressed",String(v==="month"));
   document.getElementById("cal-view-week").setAttribute("aria-pressed",String(v==="week"));
-  document.getElementById("cal-prev").textContent=v==="week"?"Pichla hafta":"Previous month";
-  document.getElementById("cal-next").textContent=v==="week"?"Agla hafta":"Next month";
+  document.getElementById("cal-prev").textContent=v==="week"?"Previous week":"Previous month";
+  document.getElementById("cal-next").textContent=v==="week"?"Next week":"Next month";
   renderCal();}
 function calMove(d){
   /* Cycle 37 (907): calendar had mein rehta hai, saal 0000-9999
@@ -2107,20 +2112,22 @@ function calVisible(p){
   const wf=(document.getElementById("cal-workspace")||{}).value||"";
   return !wf||(wf==="personal"?!p.workspace_id:String(p.workspace_id)===wf);
 }
+const canDragCalendarPost=p=>!!p&&!p.workspace_id&&!p.server_id&&p.status!=="posted";
 function calCell(ds,d,extra){
   const dayPosts=posts.filter(p=>p.date===ds&&calVisible(p)).sort((a,b)=>(postDueMs(a)-postDueMs(b))||(a.id-b.id)); /* Cycle 18 (491) + Cycle 19 (518) */
   const today=ds===karachiDate(); /* Cycle 23 (614) */
   const byStatus=Object.create(null);dayPosts.forEach(p=>{const status=STATUS_LABEL[p.status]||p.status;byStatus[status]=(byStatus[status]||0)+1;});
   const statusText=Object.entries(byStatus).map(([status,count])=>count+" "+status).join(", ");
   const populated=dayPosts.length>0,limit=calView==="week"?5:3,countLabel=plural(dayPosts.length,"post","posts");
-  const label=esc(ds+(today?", today":"")+", "+countLabel+(populated?", "+statusText:""));
+  const weekday=calView==="week"?new Date(ds+"T12:00:00Z").toLocaleDateString("en",{weekday:"long",timeZone:"UTC"}):"";
+  const label=esc((weekday?weekday+", ":"")+ds+(today?", today":"")+", "+countLabel+(populated?", "+statusText:""));
   return `<div class="day ${today?"today":""}${populated?" populated":""}" data-date="${ds}">
     <button type="button" class="daybtn" aria-label="${label}. Create a post" data-act="calDay" data-ev="click" data-args='["${escArg(ds)}"]'>
-      <span class="dnum">${esc(extra||d)}${today?'<span class="cal-today-text"> (today)</span>':""}</span>
+      <span class="dnum">${weekday?`<span class="week-day-name">${esc(weekday)} </span>`:""}${esc(extra||d)}${today?'<span class="cal-today-text"> (today)</span>':""}</span>
       ${populated?`<span class="chip chip-count">${countLabel}</span>`:'<span class="addhint">+ Add post</span>'}</button>
     ${populated&&calView==="month"?`<button type="button" class="month-summary" aria-label="${label}. View posts in queue" data-act="openQueueDay" data-ev="click" data-args='["${escArg(ds)}"]'>
       <span class="dnum">${esc(d)}</span><span class="month-count">${dayPosts.length.toLocaleString("en")}</span></button>`:""}
-    ${dayPosts.slice(0,limit).map(p=>`<button type="button" class="chip day-post" draggable="${!p.workspace_id}" data-post-id="${numId(p.id)}" title="${p.workspace_id?"Open workspace post":"Open post, or drag to change the date"}" aria-label="Open ${esc(p.platform)} post: ${esc(sliceChars(effectiveVariant(p),60))}" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'><b class="cal-plat">${esc(p.platform)}</b>${p.time?" "+esc(p.time):""} ${esc(sliceChars(effectiveVariant(p),28))}${charCount(effectiveVariant(p))>28?"…":""}</button>`).join("")}
+    ${dayPosts.slice(0,limit).map(p=>`<button type="button" class="chip day-post" draggable="${canDragCalendarPost(p)}" data-post-id="${numId(p.id)}" title="${canDragCalendarPost(p)?"Open post, or drag to change the date":"Open post details"}" aria-label="Open ${esc(p.platform)} post: ${esc(sliceChars(effectiveVariant(p),60))}" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'><b class="cal-plat">${esc(p.platform)}</b>${p.time?" "+esc(p.time):""} ${esc(sliceChars(effectiveVariant(p),28))}${charCount(effectiveVariant(p))>28?"…":""}</button>`).join("")}
     ${dayPosts.length>limit?`<button type="button" class="chip chip-count day-more" aria-label="View all ${dayPosts.length} posts on ${esc(ds)} in queue" data-act="openQueueDay" data-ev="click" data-args='["${escArg(ds)}"]'>+${dayPosts.length-limit} more</button>`:""}</div>`;
 }
 function renderCal(){
@@ -2137,10 +2144,11 @@ function renderCal(){
     const monday=new Date(kParts[0],kParts[1]-1,kParts[2]);
     monday.setDate(monday.getDate()-((monday.getDay()+6)%7)+calWeekOffset*7);
     const days=[...Array(7)].map((_,i)=>{const d=new Date(monday);d.setDate(d.getDate()+i);return d;});
+    const acrossYear=days[0].getFullYear()!==days[6].getFullYear();
     document.getElementById("cal-title").textContent=
-      days[0].toLocaleDateString("en",{day:"numeric",month:"long"})+" to "+
+      days[0].toLocaleDateString("en",{day:"numeric",month:"long",...(acrossYear?{year:"numeric"}:{})})+" to "+
       days[6].toLocaleDateString("en",{day:"numeric",month:"long",year:"numeric"})+
-      ". Choose an empty day to start a post for that date.";
+      ". Open a post to change its date, or choose an empty day to start one.";
     cal.innerHTML=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=>`<div class="head">${d}</div>`).join("")+
       days.map(d=>calCell(localDate(d),d.getDate())).join("");
     wireCalDrag();return;
@@ -2161,10 +2169,10 @@ function renderCal(){
 }
 let dragCalId=null;
 function wireCalDrag(){
-  document.querySelectorAll("#cal .chip[draggable]").forEach(chip=>{
+  document.querySelectorAll('#cal .chip[draggable="true"]').forEach(chip=>{
     chip.addEventListener("dragstart",e=>{dragCalId=+chip.dataset.postId;chip.classList.add("dragging");e.stopPropagation();
       try{e.dataTransfer.setData("text/plain",String(dragCalId));e.dataTransfer.effectAllowed="move";}catch(err){}});
-    chip.addEventListener("dragend",()=>{chip.classList.remove("dragging");
+    chip.addEventListener("dragend",()=>{dragCalId=null;chip.classList.remove("dragging");
       document.querySelectorAll("#cal .dragover").forEach(x=>x.classList.remove("dragover"));});
   });
   document.querySelectorAll("#cal .day[data-date]").forEach(day=>{
@@ -2172,24 +2180,26 @@ function wireCalDrag(){
     day.addEventListener("dragleave",()=>day.classList.remove("dragover"));
     day.addEventListener("drop",async e=>{e.preventDefault();day.classList.remove("dragover"); /* Cycle 28 (730) */
       const id=dragCalId;dragCalId=null;if(id===null)return;
-      const p=posts.find(x=>x.id===id);if(!p)return;
-      if(p.date===day.dataset.date)return;
-      // Cycle 10 (283): team/posted post calendar drag se chup chaap
-      // nahi badalti, approval aur server dono peeche reh jatay thay
-      if(p.workspace_id)return toast("Edit the team post to change its date and keep it in the approval workflow.");
-      if(p.status==="posted")return toast("You cannot drag a published post to a new date.");
-      if(p.status==="ready"&&postDueMs(Object.assign({},p,{date:day.dataset.date}))<=Date.now()
-        &&!(await askConfirm("This time has passed. Moving this ready post makes it due immediately. Change the date?")))return; /* Cycle 28 (730) */
-      const old=p.date,oldStatus=p.status;p.date=day.dataset.date;
-      /* Cycle 15 (410): limit se lambi draft drag par ready nahi hoti */
-      if(p.status==="draft"&&day.dataset.date>=todayInTz(p.timezone) /* Cycle 22 (590) */
-        &&postDueMs(p)>Date.now() /* Cycle 24 (649): aaj ka guzra waqt ready nahi banta */
-        &&captionLength(p.platform,effectiveVariant(p))<=(LIMITS[p.platform]||70000)
-        &&charCount(p.comment||"")<=Math.min(5000,LIMITS[p.platform]||5000))p.status="ready"; /* Cycle 19 (501) + Cycle 28 (722) */
-      if(!store.set("sm-posts",posts)){p.date=old;p.status=oldStatus;renderCal();return;}
+      const p=posts.find(x=>x.id===id),target=day.dataset.date;
+      if(!canDragCalendarPost(p)||!validDate(target)||p.date===target)return; /* Cycle 10 (283): team/posted dates require explicit editing. */
+      const oldDate=p.date,oldStatus=p.status;
+      if(oldStatus==="ready"&&postDueMs({...p,date:target})<=Date.now()
+        &&!(await askConfirm("This time has passed. Moving this ready post makes it due immediately. Change the date?",{safeDefault:true})))return; /* Cycle 28 (730) */
+      if(posts.find(x=>x.id===id)!==p||p.date!==oldDate||p.status!==oldStatus)return;
+      const oldHistory=p.history;
+      p.history=[...(p.history||[])];
+      p.date=target; /* Cycle 24 (649): moving a date must not change readiness. */
+      addHistory(p,"Scheduled date moved from "+oldDate+" to "+target);
+      const movedHistory=p.history;
+      if(!store.set("sm-posts",posts)){p.date=oldDate;p.history=oldHistory;renderCal();return;}
       renderCal();renderPosts();renderDash();
-      toast("Post "+day.dataset.date+" saved as the new date",()=>{p.date=old;p.status=oldStatus;
-        if(store.set("sm-posts",posts)){renderCal();renderPosts();renderDash();}});});
+      toast("Date moved to "+target+". Status stays "+STATUS_LABEL[oldStatus]+".",()=>{
+        if(posts.find(x=>x.id===id)!==p||p.date!==target||p.history!==movedHistory||p.status!==oldStatus)
+          return toast("The post changed after the move. Open it to choose a date.");
+        p.date=oldDate;p.history=oldHistory;
+        if(store.set("sm-posts",posts)){renderCal();renderPosts();renderDash();}
+        else{p.date=target;p.history=movedHistory;}
+      });});
   });
 }
 function saveNote(i,el){const prev=el.dataset.prev??notes[i]??"";
@@ -5608,7 +5618,6 @@ async function applyTryIt(){
       }
       if(!time)return toast("No open slot was found. Add time slots in Library or choose a date manually.");
       document.getElementById("p-date").value=date;document.getElementById("p-time").value=time;
-      if(document.getElementById("p-status").value==="draft")document.getElementById("p-status").value="ready";
       clearChangedComposerFieldError("p-date","p-time");renderPreview();paintComposerReview();saveComposerDraft();toast("Queue time selected: "+date+" "+time);return;}
   });
   function renderSlotHint(){
