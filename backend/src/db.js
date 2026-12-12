@@ -461,6 +461,9 @@ const MIGRATIONS = [
   ALTER TABLE share_links ADD COLUMN feedback_only INTEGER NOT NULL DEFAULT 0
     CHECK (feedback_only IN (0, 1));
   `,
+  `
+  ALTER TABLE workspace_members ADD COLUMN invite_revision TEXT;
+  `,
 ];
 
 function migrate(db) {

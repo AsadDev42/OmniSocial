@@ -729,26 +729,74 @@ document.getElementById("nav").addEventListener("click",e=>{
   syncBottom(b.dataset.s);history.replaceState(null,"","#"+b.dataset.s);window.scrollTo({top:0,behavior:"instant"});
 });
 function openSection(name){const b=[...document.querySelectorAll("nav button[data-s]")].find(x=>x.dataset.s===name);if(b)b.click();} /* Cycle 12 (339): ghalat hash selector gira nahi sakta */
+let incomingInvite=null;
+const INVITE_LANDING_KEY="sm-invite-landing-v2";
+function inviteServer(raw){
+  if(!raw)return "";
+  try{
+    const u=new URL(raw);
+    if((u.protocol!=="https:"&&!(u.protocol==="http:"&&["localhost","127.0.0.1"].includes(u.hostname)))
+      ||u.username||u.password||u.hash||u.search)return "";
+    return u.origin+u.pathname.replace(/\/+$/,"").replace(/\/api$/i,"");
+  }catch(e){return "";}
+}
+function inviteContext(ws,token,server,until){
+  return serverId(ws)&&typeof token==="string"&&/^[A-Za-z0-9_-]{8,200}$/.test(token)
+    &&Number(until)>Date.now()?{ws:serverId(ws),token,server:inviteServer(server),until:Number(until)}:null;
+}
+function inviteAction(area,label,handler){
+  const button=document.createElement("button");button.type="button";button.className="ghost small";
+  button.textContent=label;button.addEventListener("click",handler);area.appendChild(button);
+}
+function clearIncomingInvite(){
+  incomingInvite=null;
+  try{sessionStorage.removeItem(INVITE_LANDING_KEY);}catch(e){}
+  for(const id of ["team-accept-ws","team-accept-token"])document.getElementById(id).value="";
+  paintIncomingInvite();
+}
+function paintIncomingInvite(){
+  const det=document.getElementById("team-accept-details");
+  let panel=document.getElementById("invite-landing-note");
+  if(!panel){panel=document.createElement("div");panel.id="invite-landing-note";det.appendChild(panel);}
+  panel.replaceChildren();
+  const info=document.createElement("p");info.className="sub";
+  const current=backend.token?backend.email:"";
+  info.textContent=(incomingInvite?"Invitation for workspace "+incomingInvite.ws+". ":"")+
+    (incomingInvite?.server?"Server: "+incomingInvite.server+". ":"")+
+    (current?"Signed in as "+current+". Use the email named on the invitation.":"Sign in or create an account using the email named on the invitation.");
+  panel.appendChild(info);
+  inviteAction(panel,current?"Use another account":"Sign in or create account",async()=>{
+    const given=incomingInvite?.server;
+    if(given&&given!==inviteServer(backend.url)
+      &&!(await askConfirm("Use the invitation’s server in Settings? "+given+" Only enter your password if you trust this address.",{safeDefault:true})))return;
+    openSettings();
+    if(given)document.getElementById("be-url").value=given;
+    document.getElementById("be-email").focus();
+  });
+  if(incomingInvite)inviteAction(panel,"Dismiss invitation",()=>{clearIncomingInvite();det.open=false;});
+}
+function restoreIncomingInvite(){
+  if(!incomingInvite){
+    try{const d=JSON.parse(sessionStorage.getItem(INVITE_LANDING_KEY)||"null");
+      if(d)incomingInvite=inviteContext(d.ws,d.token,d.server,d.until);}catch(e){}
+  }
+  if(!incomingInvite)return;
+  document.getElementById("team-accept-ws").value=incomingInvite.ws;
+  document.getElementById("team-accept-token").value=incomingInvite.token;
+  document.getElementById("team-accept-details").open=true;
+  paintIncomingInvite();
+}
 function applyInviteHash(){
   const h=location.hash||"";
   if(!h.startsWith("#team?"))return false;
-  const q=new URLSearchParams(h.slice(6));
-  const ws=q.get("invite_ws"),token=q.get("invite_token"),be=q.get("be");
-  if(!ws||!token)return false;
-  openSection("team");
-  const wsEl=document.getElementById("team-accept-ws"),tokEl=document.getElementById("team-accept-token");
-  if(wsEl)wsEl.value=ws;if(tokEl)tokEl.value=token;
-  const det=document.getElementById("team-accept-details");if(det)det.open=true;
-  if(be){const beEl=document.getElementById("be-url");
-    /* Cycle 24 (638): invite wala backend chup chaap nahi lagta,
-       khali field ho tab bhi server ka naam saaf dikhta hai */
-    if(beEl&&!beEl.value){beEl.value=be;
-      beStatus("Invite link ne backend address "+be+" was set. Verify the server before signing in. Only enter your password on a server you trust.");}
-    else if(beEl&&beEl.value.replace(/\/+$/,"")!==be.replace(/\/+$/,""))
-      beStatus("This invitation uses the server URL "+be+". Verify it before entering it in Settings and signing in.");}
+  const q=new URLSearchParams(h.slice(6)),suggested=q.get("be");
+  const next=inviteContext(q.get("invite_ws"),q.get("invite_token"),suggested,Date.now()+30*60*1000);
+  if(!next||(suggested&&!next.server)){clearIncomingInvite();openSection("team");toast("This invitation link is incomplete or uses an invalid server address.");return true;}
+  incomingInvite=next;
+  try{sessionStorage.setItem(INVITE_LANDING_KEY,JSON.stringify(next));}catch(e){}
+  openSection("team");restoreIncomingInvite();
   history.replaceState(null,"","#team");
-  toast(backend.token?"Invitation details filled in. Select Join workspace."
-    :"Invitation details filled in. Sign in with your email, then select Join workspace.");
+  toast("Invitation details are ready. Use the intended email and select Join workspace.");
   return true;
 }
 window.addEventListener("hashchange",()=>{if(!applyInviteHash())openSection(location.hash.slice(1));});
@@ -2784,7 +2832,7 @@ function renderEmployees(){
 }
 /* Cycle 14 (385): owner ko neeche karna bhi UI se hota hai */
 function renderTeam(){
-  renderEmployees();
+  renderEmployees();paintIncomingInvite();paintInviteOut();
   const canManage=workspaceManager(workspaceId),owner=workspaceRole(workspaceId)==="owner";
   for(const id of ["ws-rename-btn","ws-delete-btn"])document.getElementById(id).hidden=!owner;
   document.getElementById("ws-leave-btn").hidden=!backend.token||!workspaceId;
@@ -2805,12 +2853,14 @@ function renderTeam(){
   }
   st.textContent="Your role: "+(myRole||"loading")+". Editors submit drafts for review. Admins and owners approve posts.";
   el.innerHTML=teamMembers.length?teamMembers.map(m=>`<div class="item"><div class="main">
-    <div class="title">${esc(m.name||m.email)} <span class="badge ${m.status==="active"?"posted":"ready"}">${m.status==="active"?"Active":"Invited"}</span></div>
+    <div class="title">${esc(m.name||m.email)} <span class="badge ${m.status==="active"?"posted":"ready"}">${m.status==="active"?"Active":inviteExpired(m.invite_expires_at)?"Expired":"Invited"}</span></div>
     <div class="desc">${esc(m.email)} — role: ${esc(m.role)}${m.status!=="active"&&m.invite_expires_at?" — invitation expires: "+esc(String(m.invite_expires_at).slice(0,10)):""}</div></div>
    <div class="acts acts-center">
-    ${myRole==="owner"?`<select aria-label="${esc(m.email)} role" data-act="changeRole" data-ev="change" data-args='[${serverId(m.id)},"$value","$this"]' class="wauto">
+    ${myRole==="owner"&&m.status==="active"?`<select aria-label="${esc(m.email)} role" data-act="changeRole" data-ev="change" data-args='[${serverId(m.id)},"$value","$this"]' class="wauto">
       ${["owner","admin","editor","viewer"].map(r=>`<option value="${r}"${m.role===r?" selected":""}>${r}</option>`).join("")}</select>`:""}
-    ${canManage&&m.status!=="active"?`<button type="button" class="plain" data-act="copyPendingInvite" data-ev="click" data-args='["${escArg(m.email)}"]'>Copy invite link</button>`:""}
+    ${canManage&&m.status==="invited"&&(owner||m.role!=="admin")?`
+      ${cachedInviteFor(m)?`<button type="button" class="plain" data-act="copyPendingInvite" data-ev="click" data-args='["${escArg(m.email)}"]'>Copy invitation link</button>`:""}
+      <button type="button" class="plain" data-act="replacePendingInvite" data-ev="click" data-args='[${serverId(m.id)},"$this"]'>Replace link</button>`:""}
     ${m.role!=="owner"&&(owner||canManage&&m.role!=="admin")?`<button type="button" class="plain" data-act="removeMember" data-ev="click" data-args='[${serverId(m.id)},"${escArg(m.email)}","$this",${m.status!=="active"}]'>${m.status!=="active"?"Cancel invitation":"Remove"}</button>`:""}
    </div></div>`).join("")
    :'<div class="empty"><b>You are the only member.</b> Invite your first team member above.</div>';
@@ -2822,16 +2872,13 @@ function renderTeam(){
     <div class="desc">${esc(a.actor_email||"")} — ${esc(a.target||"")}${a.detail?" — "+esc(a.detail):""}</div></div></div>`).join("")
     :'<div class="empty"><b>No team activity.</b> '+(myRole==="admin"||myRole==="owner"?"Connections, invitations and approvals will appear here.":"Only admins and owners can view this log.")+'</div>';
   renderComposerWorkspace();
-  const pend=pendingInvites().filter(x=>String(x.workspace_id)===String(workspaceId));
-  const out=document.getElementById("team-invite-out");
-  if(!canManage&&out)out.textContent="";
-  if(canManage&&out&&pend.length&&!out.textContent)paintInviteOut(pend[pend.length-1]);
-  else if(canManage&&out&&teamMembers.some(m=>m.status!=="active")&&!pend.length&&!out.textContent)
-    out.textContent="The invitation link is not saved in this browser. Reissue the invitation for this email to get a new link.";
+
 }
 async function loadWorkspaces(){
   if(!backend.token){workspaces=[];renderComposerWorkspace();return workspaces;}
+  const token=backend.token;
   const d=await beFetch("/api/workspaces");
+  if(token!==backend.token)return workspaces;
   workspaces=d.workspaces||[];
   let saved=null;try{saved=+localStorage.getItem("sm-workspace-id")||null}catch(e){}
   if(!workspaces.some(w=>w.id===workspaceId))
@@ -2848,7 +2895,7 @@ async function loadWorkspaces(){
   return workspaces;
 }
 async function switchWorkspace(id){
-  workspaceId=+id||null;
+  workspaceId=+id||null;teamMembers=[];paintInviteOut();
   try{workspaceId?localStorage.setItem("sm-workspace-id",String(workspaceId)):localStorage.removeItem("sm-workspace-id")}catch(e){}
   const cur=workspaces.find(w=>w.id===workspaceId);if(cur)myRole=cur.role;
   await loadTeam();await loadConnections();
@@ -2998,6 +3045,7 @@ async function loadTeam(btn){if(btn)return withBusy(btn,()=>loadTeam());
   const seq=++loadSeq.team;
   if(!backend.token){renderTeam();return;}
   document.getElementById("team-list").innerHTML=skeletonRows();
+  document.getElementById("team-invite-out").replaceChildren();
   try{
     await loadWorkspaces();
     if(seq!==loadSeq.team)return;
@@ -3029,78 +3077,114 @@ async function createWorkspaceInner(){
     await loadTeam();await loadConnections();toast("Workspace created: "+name);
   }catch(e){toast("Could not create workspace: "+e.message);}
 }
-function inviteLinkFor(wsId,token){
+const INVITE_LINKS_KEY="sm-invite-links-v2";
+const inviteScope=()=>backend.token?(inviteServer(backend.url)+"|"+String(backend.email||"").trim().toLowerCase()):"";
+const inviteEmail=e=>String(e||"").trim().toLowerCase();
+function inviteExpired(date){
+  const ms=Date.parse(String(date||"").replace(" ","T").replace(/Z?$/,"Z"));
+  return !Number.isFinite(ms)||ms<=Date.now();
+}
+function inviteLinkFor(wsId,token,server){
   return location.origin+location.pathname+"#team?invite_ws="+encodeURIComponent(wsId)
-    +"&invite_token="+encodeURIComponent(token)
-    +(backend.url?"&be="+encodeURIComponent(backend.url):"");
+    +"&invite_token="+encodeURIComponent(token)+"&be="+encodeURIComponent(server);
 }
 function pendingInvites(){
-  try{const v=JSON.parse(localStorage.getItem("sm-pending-invites")||"[]");
-    return Array.isArray(v)?v.filter(x=>x&&x.token&&x.workspace_id
-      &&(!x.expires_at||String(x.expires_at).slice(0,10)>=localDate())):[];}catch(e){return[];}
+  try{localStorage.removeItem("sm-pending-invites");
+    const v=JSON.parse(sessionStorage.getItem(INVITE_LINKS_KEY)||"[]");
+    return Array.isArray(v)?v.filter(x=>x?.token&&x.workspace_id&&x.scope&&x.revision&&!inviteExpired(x.expires_at)):[];}catch(e){return[];}
 }
+let transientInvite=null;
 function savePendingInvite(inv){
-  const list=pendingInvites().filter(x=>!(String(x.workspace_id)===String(inv.workspace_id)
-    &&String(x.email||"").toLowerCase()===String(inv.email||"").toLowerCase()));
-  list.push(inv);
-  try{localStorage.setItem("sm-pending-invites",JSON.stringify(list.slice(-20)))}catch(e){}
+  const list=pendingInvites().filter(x=>!(x.scope===inv.scope&&x.workspace_id===inv.workspace_id&&inviteEmail(x.email)===inviteEmail(inv.email)));
+  transientInvite=inv;list.push(inv);
+  try{sessionStorage.setItem(INVITE_LINKS_KEY,JSON.stringify(list.slice(-20)));}catch(e){}
+}
+function cachedInviteFor(member){
+  if(!workspaceManager(workspaceId)||member?.status!=="invited"||!member.invite_revision||inviteExpired(member.invite_expires_at))return null;
+  const scope=inviteScope();
+  return [...pendingInvites(),transientInvite].find(x=>x&&x.scope===scope&&x.workspace_id===Number(workspaceId)
+    &&inviteEmail(x.email)===inviteEmail(member.email)&&x.revision===member.invite_revision&&!inviteExpired(x.expires_at))||null;
 }
 function dropPendingInvite(wsId,email){
-  try{localStorage.setItem("sm-pending-invites",JSON.stringify(
-    pendingInvites().filter(x=>!(String(x.workspace_id)===String(wsId)
-      &&String(x.email||"").toLowerCase()===String(email||"").toLowerCase()))));}catch(e){}
+  const scope=inviteScope(),matches=x=>x?.scope===scope&&x.workspace_id===Number(wsId)&&inviteEmail(x.email)===inviteEmail(email);
+  if(matches(transientInvite))transientInvite=null;
+  try{sessionStorage.setItem(INVITE_LINKS_KEY,JSON.stringify(pendingInvites().filter(x=>!matches(x))));}catch(e){}
 }
-function paintInviteOut(inv){
-  const out=document.getElementById("team-invite-out");if(!out||!inv)return;
-  const link=inviteLinkFor(inv.workspace_id,inv.token);
-  out.textContent=inv.email+": send this invitation link: "+link
-    +". They can sign in with their email and select Join workspace. The invitation fills in the workspace and token."
-    +(inv.expires_at?" Link "+String(inv.expires_at).slice(0,10)+" is the expiration date.":"")
-    +" While the invitation is pending, you can copy the link here or from the member list. ";
-  const copyBtn=document.createElement("button");copyBtn.type="button";copyBtn.className="ghost small";
-  copyBtn.textContent="Copy invite link";
-  copyBtn.onclick=()=>copyText(link,"Invitation link copied.");
-  out.appendChild(copyBtn);
+function clearOutgoingInvites(scope){
+  if(transientInvite?.scope===scope)transientInvite=null;
+  try{sessionStorage.setItem(INVITE_LINKS_KEY,JSON.stringify(pendingInvites().filter(x=>x.scope!==scope)));}catch(e){}
 }
-function copyPendingInvite(email){
-  const inv=pendingInvites().find(x=>String(x.workspace_id)===String(workspaceId)
-    &&String(x.email||"").toLowerCase()===String(email||"").toLowerCase());
-  if(!workspaceManager(workspaceId))return toast("Only an admin or owner can manage invitations.");
-  if(!inv)return toast("The invitation link is not saved in this browser. Reissue the invitation to create a new link.");
-  paintInviteOut(inv);
-  copyText(inviteLinkFor(inv.workspace_id,inv.token),"Invitation link copied.");
+function paintInviteOut(){
+  const out=document.getElementById("team-invite-out");if(!out)return;
+  out.replaceChildren();
+  if(!workspaceManager(workspaceId))return;
+  const pending=teamMembers.filter(m=>m.status==="invited"&&(workspaceRole(workspaceId)==="owner"||m.role!=="admin"));
+  const chosen=pending.map(m=>({member:m,link:cachedInviteFor(m)})).filter(x=>x.link)
+    .sort((a,b)=>b.link.saved_at-a.link.saved_at)[0];
+  if(chosen){
+    out.textContent="Invitation ready for "+chosen.member.email+" ("+chosen.member.role+"). No email was sent. ";
+    inviteAction(out,"Copy invitation link",()=>copyPendingInvite(chosen.member.email));
+  }else if(pending.length)out.textContent="No current invitation link is saved in this tab. Use Replace link if you need a new one.";
 }
-async function inviteMember(btn){return withBusy(btn,()=>inviteMemberInner());}
-async function inviteMemberInner(){
-  const email=document.getElementById("team-email").value.trim();
-  const role=document.getElementById("team-role").value;
-  if(!email)return toast("Enter an email address.");
-  if(!backend.token)return toast("Sign in to the server first.");
+async function copyPendingInvite(email){
+  const ws=workspaceId,scope=inviteScope();
+  if(!workspaceManager(ws))return toast("Only an admin or owner can manage invitations.");
   try{
-    if(!workspaceId)await loadTeam();
-    if(!workspaceManager(workspaceId)||role==="admin"&&workspaceRole(workspaceId)!=="owner")
-      return toast("Your workspace role cannot send this invitation.");
-    const d=await beFetch("/api/workspaces/"+workspaceId+"/invite",{method:"POST",body:JSON.stringify({email:email,role:role})});
-    const inv={email:email,role:role,workspace_id:workspaceId,token:d.invite_token,expires_at:d.invite_expires_at||""};
-    savePendingInvite(inv);
-    document.getElementById("team-email").value="";
-    await loadTeam();paintInviteOut(inv);
-    toast("Invitation created. Send the link to the recipient.");
-  }catch(e){toast("Could not create invitation: "+e.message);}
+    // Check current server state when a link may have changed in another tab.
+    const d=await beFetch("/api/workspaces/"+ws+"/members");
+    if(scope!==inviteScope()||ws!==workspaceId)return;
+    const member=(d.members||[]).find(m=>inviteEmail(m.email)===inviteEmail(email));
+    const inv=cachedInviteFor(member);
+    if(!inv){dropPendingInvite(ws,email);await loadTeam();return toast("This link is no longer available. Refresh or replace it from the member list.");}
+    copyText(inviteLinkFor(ws,inv.token,inv.server),"Invitation link copied. No email was sent.");
+  }catch(e){toast("Could not verify this invitation. Refresh before copying its link.");}
 }
+async function createInviteLink(email,role,replace){
+  const ws=Number(workspaceId),scope=inviteScope(),server=inviteServer(backend.url);
+  if(!ws||!server||!scope||!workspaceManager(ws)||(role==="admin"&&workspaceRole(ws)!=="owner"))
+    return toast("Your role cannot manage this invitation.");
+  try{
+    const d=await beFetch("/api/workspaces/"+ws+"/invite",{method:"POST",body:JSON.stringify({email,role,replace})});
+    if(scope!==inviteScope()||Number(workspaceId)!==ws)return;
+    if(!d.invite_token||!d.invite_revision)return toast("The server did not return a current link. Refresh the member list.");
+    savePendingInvite({email,role,workspace_id:ws,token:d.invite_token,revision:d.invite_revision,
+      expires_at:d.invite_expires_at,scope,server,saved_at:Date.now()});
+    if(!replace)document.getElementById("team-email").value="";
+    await loadTeam();
+    toast(replace?"New link created. The previous link no longer works. No email was sent."
+      :"Invitation link created. No email was sent.");
+  }catch(e){toast(e.status===400||e.status===409?e.message:"Could not create an invitation link.");}
+}
+async function inviteMember(btn){return withBusy(btn,async()=>{
+  const field=document.getElementById("team-email"),email=inviteEmail(field.value);
+  if(!field.validity.valid||!email)return toast("Enter a valid email address.");
+  return createInviteLink(email,document.getElementById("team-role").value,false);
+});}
+async function replacePendingInvite(memberId,btn){return withBusy(btn,async()=>{
+  const ws=workspaceId,theScope=inviteScope();
+  const member=teamMembers.find(m=>m.id===memberId&&m.status==="invited");
+  if(!member||!workspaceManager(ws))return;
+  if(!(await askConfirm("Replace the invitation link for "+member.email+"? The old link will stop working. No email will be sent.",{safeDefault:true})))return;
+  if(ws!==workspaceId||theScope!==inviteScope()||!teamMembers.includes(member))return;
+  return createInviteLink(member.email,member.role,true);
+});}
 async function acceptInvite(btn){return withBusy(btn,()=>acceptInviteInner());}
 async function acceptInviteInner(){
   const wsId=document.getElementById("team-accept-ws").value.trim();
-  if(!/^\d+$/.test(wsId))return toast("Enter a numeric workspace ID.");
   const token=document.getElementById("team-accept-token").value.trim();
-  if(!wsId||!token)return toast("Enter the workspace ID and invitation token.");
-  if(!backend.token)return toast("Sign in to the server with your email first.");
-  try{const d=await beFetch("/api/workspaces/"+wsId+"/accept",{method:"POST",body:JSON.stringify({token:token})});
+  if(!serverId(wsId)||!token)return toast("Enter the workspace number and invitation token.");
+  if(!backend.token)return toast("Sign in or create an account with the intended email first.");
+  if(incomingInvite?.server&&incomingInvite.server!==inviteServer(backend.url))
+    return toast("This invitation is for a different server. Use the server shown in the invitation.");
+  const scope=inviteScope();
+  try{
+    const d=await beFetch("/api/workspaces/"+wsId+"/accept",{method:"POST",body:JSON.stringify({token})});
+    if(scope!==inviteScope())return;
+    if(!d.ok||Number(d.workspace_id)!==Number(wsId))return toast("The server did not confirm the requested workspace.");
     workspaceId=+wsId;try{localStorage.setItem("sm-workspace-id",String(workspaceId))}catch(e){}
-    document.getElementById("team-accept-token").value="";
-    history.replaceState(null,"","#team");
+    clearIncomingInvite();history.replaceState(null,"","#team");
     await loadTeam();await loadConnections();toast("Workspace joined. Your role: "+d.role);
-  }catch(e){toast("Could not join the workspace: "+e.message);}
+  }catch(e){toast(e.status===400?e.message:"Could not join the workspace. Check your server and try again.");}
 }
 async function changeRole(memberId,role,el){
   if(workspaceRole(workspaceId)!=="owner")return toast("Only a workspace owner can change roles.");
@@ -3117,13 +3201,15 @@ async function changeRole(memberId,role,el){
   finally{if(el)el.disabled=false;}
 }
 async function removeMember(memberId,email,btn,isInvite){
+  const ws=workspaceId,scope=inviteScope();
   const target=teamMembers.find(m=>m.id===memberId);
   if(!target||!workspaceManager(workspaceId)||target.role==="owner"||
     target.role==="admin"&&workspaceRole(workspaceId)!=="owner")return toast("You cannot remove this member.");
-  if(!(await askConfirm(isInvite?email+": cancel the invitation? The token will stop working.":email+": remove this member? They will lose access immediately.")))return;
+  if(!(await askConfirm(isInvite?email+": cancel the invitation? The link will stop working.":email+": remove this member? They will lose access immediately.",{safeDefault:true})))return;
+  if(ws!==workspaceId||scope!==inviteScope()||!teamMembers.includes(target))return;
   if(btn)btn.disabled=true;
   try{await beFetch("/api/workspaces/"+workspaceId+"/members/"+memberId,{method:"DELETE"});
-    if(isInvite)dropPendingInvite(workspaceId,email);
+    if(isInvite)dropPendingInvite(ws,email);
     await loadTeam();toast(isInvite?"Invitation canceled.":"Member removed.");
   }catch(e){toast("Could not remove member: "+e.message);}
   finally{if(btn)btn.disabled=false;}
@@ -4600,6 +4686,7 @@ function setBackendUrlFromInput(){
   const beEl39=document.getElementById("be-url");if(beEl39&&beEl39.value.trim()!==next)beEl39.value=next;
   const prev=(backend.url||"").trim().replace(/\/+$/,"");
   if(next!==prev&&backend.token){
+    clearOutgoingInvites(inviteScope());
     // Cycle 9 (251) + Cycle 12 (330): address badla ya khali kiya,
     // dono sooraton mein purana token is server raha.
     // Pehle khali karke naya address likhne par token bach jata tha
@@ -4630,7 +4717,7 @@ async function beFetch(path,opts){
   const data=await res.json().catch(()=>({}));
   if(!res.ok){
     if(res.status===401&&backend.token&&!path.startsWith("/api/auth/")){
-      heldDeliveryPosts.clear();backend.token="";sessionUserId=null;beSave();connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];
+      clearOutgoingInvites(inviteScope());heldDeliveryPosts.clear();backend.token="";sessionUserId=null;beSave();connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];
       try{localStorage.setItem("sm-sync-hashes",JSON.stringify({scope:backend.url+"|"+(backend.email||""),map:{},version:null /* Cycle 11 (298): yahan d tha hi nahi, puranay hash saaf nahi hotay thay */}))}catch(e){}
       setSync("err","Your server session expired. Sign in again in Settings.");
       beStatus("Your session expired. Sign in again. Local data is safe.");
@@ -4654,13 +4741,14 @@ async function confirmBackendHost(what){
 async function backendAuth(mode,btn){return withBusy(btn,()=>backendAuthInner(mode));}
 async function backendAuthInner(mode){
   setBackendUrlFromInput();
-  backend.email=document.getElementById("be-email").value.trim().toLowerCase(); /* Cycle 21 (568) */
+  const email=document.getElementById("be-email").value.trim().toLowerCase(); /* Cycle 21 (568) */
   const pass=document.getElementById("be-pass").value;
-  if(!backend.url||!backend.email||!pass)return toast("Enter the server URL, email and password.");
+  if(!backend.url||!email||!pass)return toast("Enter the server URL, email and password.");
   if(!(await confirmBackendHost("Your email and password")))return; /* Cycle 21 (557) */
   try{
-    const data=await beFetch("/api/auth/"+mode,{method:"POST",body:JSON.stringify({email:backend.email,password:pass})});
-    heldDeliveryPosts.clear();backend.token=data.token;sessionUserId=serverId(data.user?.id)||null;const beSaved=store.set("sm-backend",backend);document.getElementById("be-pass").value="";syncDone("Backend connected,");
+    const data=await beFetch("/api/auth/"+mode,{method:"POST",body:JSON.stringify({email,password:pass})});
+    if(email!==backend.email)clearOutgoingInvites(inviteScope());
+    backend.email=email;heldDeliveryPosts.clear();backend.token=data.token;sessionUserId=serverId(data.user?.id)||null;const beSaved=store.set("sm-backend",backend);document.getElementById("be-pass").value="";syncDone("Backend connected,");
     if(!beSaved)toast("Signed in, but this browser could not save the session. You will need to sign in again after refreshing.");
     beStatus("Signed in: "+backend.email+" ("+backend.url+"). Use Download server data to get the latest saved version.");
     {const scope=backend.url+"|"+backend.email,owner=localOwnerScope();
@@ -4673,6 +4761,7 @@ async function backendAuthInner(mode){
   }catch(e){beStatus("Request failed: "+e.message);toast(e.message);}
 }
 async function backendLogout(){
+  clearOutgoingInvites(inviteScope());
   // Issue 74: server par bhi token band, saaray devices se logout
   if(backend.token&&backend.url){try{await beFetch("/api/auth/logout",{method:"POST",body:"{}"});}catch(e){}}
   backend.token="";sessionUserId=null;beSave();connected={};store.set("sm-connected",connected); /* Cycle 14 (387) */
@@ -4971,7 +5060,7 @@ function renderAll(){
     library:()=>{renderBio();renderLibrary();renderMediaLinks();renderCustomItems();}}[name]||(()=>{}))();
 }
 renderAll();
-if(location.hash&&!applyInviteHash())openSection(location.hash.slice(1));
+if(location.hash&&!applyInviteHash()){openSection(location.hash.slice(1));if(location.hash==="#team")restoreIncomingInvite();}
 setInterval(()=>{if(document.hidden||!document.getElementById("s-dashboard").classList.contains("active"))return;
   // Cycle 9 (272): minute wala refresh focus aur khuli history band kar deta tha
   const dash=document.getElementById("s-dashboard");
@@ -5465,7 +5554,7 @@ function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function toggleAllPlatforms(){showAllPlatforms=!showAllPlatforms;renderPlatformChips();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={decideTeamReview,removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,copyManualComment,clearQueueDate,openEmployeeFromComposer,sendToEmployee,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={decideTeamReview,removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,copyManualComment,clearQueueDate,replacePendingInvite,openEmployeeFromComposer,sendToEmployee,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta

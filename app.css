@@ -707,3 +707,5 @@ body {
   .cal.week .daybtn { min-height: 44px; }
   .cal.week .day-post { width: 100%; min-height: 44px; text-align: start; }
 }
+
+#team-invite-out, #invite-landing-note { overflow-wrap: anywhere; }

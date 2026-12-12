@@ -253,3 +253,25 @@ test('feedback-only client review records decisions without changing the publish
   assert.strictEqual((await call('GET', path)).json.comments.length, 2);
   assert.strictEqual(db.prepare('SELECT status FROM posts WHERE id=?').get(saved.json.id).status, 'review');
 });
+
+test('Replacing an invitation is explicit and invalidates only its prior revision', async () => {
+  const email='invite-replace@example.invalid';
+  const r=await call('POST','/api/auth/register',{email,password:'synthetic-test-password'});
+  assert.equal(r.status,201);
+  const url=`/api/workspaces/${workspaceId}/invite`;
+  const first=await call('POST',url,{email,role:'viewer',replace:false},ownerToken);
+  assert.equal(first.status,201);
+  assert.equal((await call('POST',url,{email,role:'editor',replace:false},ownerToken)).status,409);
+  const roster=await call('GET',`/api/workspaces/${workspaceId}/members`,undefined,ownerToken);
+  const record=roster.json.members.find(m=>m.email===email);
+  assert.equal(record.invite_revision,first.json.invite_revision);
+  assert.equal(record.invite_token,undefined);
+  assert.equal(record.invite_token_hash,undefined);
+  const second=await call('POST',url,{email,role:'viewer',replace:true},ownerToken);
+  assert.equal(second.status,201);
+  assert.notEqual(first.json.invite_revision,second.json.invite_revision);
+  const accept=`/api/workspaces/${workspaceId}/accept`;
+  assert.equal((await call('POST',accept,{token:first.json.invite_token},r.json.token)).status,400);
+  const accepted=await call('POST',accept,{token:second.json.invite_token},r.json.token);
+  assert.deepEqual(accepted.json,{ok:true,role:'viewer',workspace_id:workspaceId});
+});

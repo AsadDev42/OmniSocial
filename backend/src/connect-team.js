@@ -1105,7 +1105,7 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
     const totalMembers = db.prepare('SELECT COUNT(*) c FROM workspace_members WHERE workspace_id = ?')
       .get(ctx.ws.id).c;
     let members = db.prepare(
-      `SELECT m.id, m.user_id, m.email, m.role, m.status, m.created_at, m.accepted_at, m.invite_expires_at, u.name
+      `SELECT m.id, m.user_id, m.email, m.role, m.status, m.created_at, m.accepted_at, m.invite_expires_at, m.invite_revision, u.name
        FROM workspace_members m LEFT JOIN users u ON u.id = m.user_id
        WHERE m.workspace_id = ? ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 WHEN 'editor' THEN 2 ELSE 3 END, m.id
        LIMIT ? OFFSET ?`
@@ -1115,7 +1115,7 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
     // Apni email hamesha apni dikhti hai.
     if (!['admin', 'owner'].includes(ctx.role)) {
       members = members.map((m) => (m.user_id === req.userId ? m : {
-        ...m,
+        ...m, invite_revision: undefined,
         email: m.email ? m.email.replace(/^[^@]+/, '•••') : m.email,
       }));
     }
@@ -1126,43 +1126,46 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
   // aik baar jawab mein milta hai jo owner khud bhej de. Database mein sirf hash hai.
   app.post('/api/workspaces/:id/invite', requireAuth, (req, res) => {
     if (!queryKeysOk(req, [])) return badQuery(res); // Cycle 28 (712)
-    if (unknownBody(req.body, ['email', 'role'])) return res.status(400).json({ error: 'Ye field nahi chalta' }); // Cycle 25 (662)
+    if (unknownBody(req.body, ['email', 'role', 'replace']) || (req.body.replace!==undefined && typeof req.body.replace!=='boolean')) return res.status(400).json({ error: 'Ye field nahi chalta' }); // Cycle 25 (662)
     const ctx = workspaceFor(req, res, 'admin');
     if (!ctx) return;
-    if (typeof req.body.email !== 'string' || req.body.email.trim().length > 254) return res.status(400).json({ error: 'Email sahi nahi hai' });
+    if (typeof req.body.email !== 'string' || req.body.email.trim().length > 254) return res.status(400).json({ error: 'Enter a valid email address.' });
     const email = req.body.email.trim().toLowerCase();
     // Cycle 23 (604): role asal text ho, ['editor'] jaisi list nahi
     const role = req.body.role === undefined ? 'editor'
       : (typeof req.body.role === 'string' ? req.body.role.trim().toLowerCase() : req.body.role); // Cycle 38 (926)
-    if (!emailShapeOk(email)) return res.status(400).json({ error: 'Email sahi nahi hai' }); // Cycle 20 (545), Cycle 23 (597)
-    if (!ROLES.includes(role) || role === 'owner') return res.status(400).json({ error: 'Role admin, editor ya viewer ho sakta hai' });
-    if (ctx.role === 'admin' && role === 'admin') return res.status(403).json({ error: 'Admin doosra admin nahi bana sakta, owner karega' });
+    if (!emailShapeOk(email)) return res.status(400).json({ error: 'Enter a valid email address.' }); // Cycle 20 (545), Cycle 23 (597)
+    if (!ROLES.includes(role) || role === 'owner') return res.status(400).json({ error: 'Choose Admin, Editor or Viewer.' });
+    if (ctx.role === 'admin' && role === 'admin') return res.status(403).json({ error: 'Only an owner can invite an admin.' });
     const existing = db.prepare('SELECT * FROM workspace_members WHERE workspace_id = ? AND email = ?').get(ctx.ws.id, email);
-    if (existing && existing.status === 'active') return res.status(409).json({ error: 'Ye banda pehle se team mein hai' });
+    if (existing && existing.status === 'active') return res.status(409).json({ error: 'This email is already an active member of this workspace.' });
     // Cycle 11 (307): admin dobara invite karke invite hue admin/owner
     // ka role neeche nahi kar sakta
     if (ctx.role === 'admin' && existing && ['admin', 'owner'].includes(existing.role)) {
-      return res.status(403).json({ error: 'Admin doosray admin ka invite nahi badal sakta, owner karega' });
+      return res.status(403).json({ error: 'Only an owner can replace an admin invitation.' });
     }
+    if (existing && req.body.replace===false) return res.status(409).json({ error:'A pending invitation already exists. Replace its link from the member list.' });
+    if (!existing && req.body.replace===true) return res.status(409).json({ error:'The invitation is no longer pending. Refresh the member list.' });
+    const revision=crypto.randomUUID();
     const invitedUser = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
     const token = crypto.randomBytes(24).toString('base64url');
     if (existing) {
       db.prepare(
         `UPDATE workspace_members SET role = ?, status = 'invited', invite_token_hash = ?,
-         invite_expires_at = datetime('now', '+7 days'),
+         invite_expires_at = datetime('now', '+7 days'), invite_revision = ?,
          invited_by = ?, user_id = ? WHERE id = ?`
-      ).run(role, hashState(token), req.userId, invitedUser ? invitedUser.id : null, existing.id);
+      ).run(role, hashState(token), revision, req.userId, invitedUser ? invitedUser.id : null, existing.id);
     } else {
       db.prepare(
-        `INSERT INTO workspace_members (workspace_id, user_id, email, role, status, invite_token_hash, invite_expires_at, invited_by)
-         VALUES (?, ?, ?, ?, 'invited', ?, datetime('now', '+7 days'), ?)`
-      ).run(ctx.ws.id, invitedUser ? invitedUser.id : null, email, role, hashState(token), req.userId);
+        `INSERT INTO workspace_members (workspace_id, user_id, email, role, status, invite_token_hash, invite_expires_at, invite_revision, invited_by)
+         VALUES (?, ?, ?, ?, 'invited', ?, datetime('now', '+7 days'), ?, ?)`
+      ).run(ctx.ws.id, invitedUser ? invitedUser.id : null, email, role, hashState(token), revision, req.userId);
     }
     audit(db, ctx.ws.id, req.userId, 'team.invited', email, role);
-    res.status(201).json({
-      ok: true, email, role, status: 'invited', invite_token: token,
+    res.set("Cache-Control","no-store").status(201).json({
+      ok: true, invite_revision:revision, email, role, status: 'invited', invite_token: token,
       invite_expires_at: db.prepare('SELECT invite_expires_at FROM workspace_members WHERE workspace_id = ? AND email = ?').get(ctx.ws.id, email).invite_expires_at,
-      note: 'Ye token us bande ko bhej do, wo login karke Team section mein daal kar join karega. Token dobara nahi dikhega aur 7 din mein expire ho jayega.',
+      note: 'No email was sent. Share the link with the intended recipient. The link expires in seven days.',
     });
   });
 
@@ -1177,27 +1180,27 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
     ).get(acceptWsId, user.email) : null;
     if (!member || typeof req.body.token !== 'string' || req.body.token.length > 200
         || hashState(req.body.token.trim()) !== member.invite_token_hash) { // Cycle 15 (419) + Cycle 36 (883): copy-paste spaces invite nahi tor-tay
-      return res.status(400).json({ error: 'Invite token sahi nahi hai ya invite is email ke liye nahi hai' });
+      return res.status(400).json({ error: 'This invitation cannot be used with the signed-in email. It may also have been replaced, canceled or used.' });
     }
     // Cycle 21 (550): expiry hi na ho (purani row) to invite hamesha
     // nahi chalta, naya invite lazmi hai
     if (!member.invite_expires_at || member.invite_expires_at <= new Date().toISOString().slice(0, 19).replace('T', ' ')) {
-      return res.status(400).json({ error: 'Invite expire ho gaya hai (7 din), owner se naya invite mango' });
+      return res.status(400).json({ error: 'This invitation expired. Ask a workspace owner or admin for a new link.' });
     }
     // Cycle 24 (629): beech mein invite dobara ban gaya ho (naya
     // token/role) to purana token usay active nahi karta
     const updInvite = db.prepare(
-      `UPDATE workspace_members SET user_id = ?, status = 'active', invite_token_hash = NULL, invite_expires_at = NULL,
+      `UPDATE workspace_members SET user_id = ?, status = 'active', invite_token_hash = NULL, invite_expires_at = NULL, invite_revision = NULL,
        accepted_at = datetime('now')
        WHERE id = ? AND status = 'invited' AND invite_token_hash = ?
          AND invite_expires_at > ?`
     ).run(req.userId, member.id, member.invite_token_hash,
       new Date().toISOString().slice(0, 19).replace('T', ' '));
     if (!updInvite.changes) {
-      return res.status(400).json({ error: 'Invite token sahi nahi hai ya invite is email ke liye nahi hai' });
+      return res.status(400).json({ error: 'This invitation cannot be used with the signed-in email. It may also have been replaced, canceled or used.' });
     }
     audit(db, member.workspace_id, req.userId, 'team.joined', user.email, member.role);
-    res.json({ ok: true, role: member.role });
+    res.json({ ok: true, role: member.role, workspace_id:member.workspace_id });
   });
 
   app.put('/api/workspaces/:id/members/:memberId', requireAuth, (req, res) => {

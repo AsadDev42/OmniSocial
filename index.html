@@ -470,7 +470,7 @@
         <button type="button" class="ghost" data-act="loadTeam" data-ev="click" data-args='["$this"]'>Refresh</button>
       </div>
     </div>
-    <h2 class="sectitle">Invite by email</h2>
+    <h2 class="sectitle">Create an invitation link</h2>
     <div class="row mb4">
       <input id="team-email" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Team member email" placeholder="Email address" class="grow2-200">
       <select id="team-role" aria-label="Role" class="wauto">
@@ -478,13 +478,13 @@
         <option value="admin">Admin</option>
         <option value="viewer">Viewer</option>
       </select>
-      <button type="button" class="btn" data-act="inviteMember" data-ev="click" data-args='["$this"]'>Invite</button>
+      <button type="button" class="btn" data-act="inviteMember" data-ev="click" data-args='["$this"]'>Create link</button>
     </div>
     <p class="sub mb4" id="team-invite-out" role="status"></p>
     <details class="accept-invite" id="team-accept-details"><summary>Have an invitation? Join a workspace</summary>
     <div class="row mb4">
       <input id="team-accept-ws" type="number" min="1" step="1" inputmode="numeric" required aria-label="Workspace number" placeholder="Workspace number" class="w170">
-      <input id="team-accept-token" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Invite token" placeholder="Enter invitation token" class="grow2-200">
+      <input id="team-accept-token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Invite token" placeholder="Enter invitation token" class="grow2-200">
       <button type="button" class="ghost" data-act="acceptInvite" data-ev="click" data-args='["$this"]'>Join workspace</button>
     </div></details>
     <h2 class="sectitle">Members</h2>
