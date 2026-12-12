@@ -1109,7 +1109,7 @@ function collectComposerDraft({forStorage=false}={}){
     variantX:v("p-variant-x"),variantLi:v("p-variant-li"),variantLiPage:v("p-variant-li-page"),
     type:v("p-type")||"post",tz:v("p-tz")||"Asia/Karachi",
     workspace:v("p-workspace"),assignee:v("p-assignee"),recycle:v("p-recycle")||"0",
-    cross:window.__crossSelection?window.__crossSelection():[]};
+    cross:window.__crossSelection?window.__crossSelection():[],crossAccounts:window.__crossRecipients?window.__crossRecipients():{}};
 }
 function draftHasContent(d){
   return !!(d&&((d.text||"").trim()||d.date||d.time||d.media||(d.comment||"").trim()
@@ -1160,8 +1160,8 @@ function applyComposerDraft(d){
   set("p-variant-li",d.variantLi||"");set("p-variant-li-page",d.variantLiPage||"");set("p-type",d.type||"post");
   if(d.tz)set("p-tz",d.tz);
   set("p-recycle",d.recycle||"0");
-  if(window.__setCrossSelection)window.__setCrossSelection(Array.isArray(d.cross)?d.cross:[]);
-  else window.__pendingCross=Array.isArray(d.cross)?d.cross:[];
+  if(window.__setCrossSelection)window.__setCrossSelection(Array.isArray(d.cross)?d.cross:[],d.crossAccounts);
+  else{window.__pendingCross=Array.isArray(d.cross)?d.cross:[];window.__pendingCrossAccounts=d.crossAccounts;}
   paintTzHint();renderPlatformChips();updateCount();renderPreview();paintDraftState();
 }
 function restoreStashOrClear(stash){
@@ -1340,6 +1340,8 @@ async function addPostInner(){
     if(wsObj&&wsObj.role==="viewer")return fieldError("Viewers cannot create posts. Ask an admin to change your role.",document.getElementById("p-workspace"));
     if(wsObj&&wsObj.role==="editor"&&["ready","posted"].includes(data.status))
       return fieldError("Editors can submit a post for review. Only an admin or owner can mark it ready.",document.getElementById("p-status"));
+    const cross=window.__crossSelection?.()||[];
+    if(cross.length&&!await askConfirm("Team posts can only be queued for one account. Save only "+data.platform+" "+data.account+"? No side posts will be saved.",{safeDefault:true}))return;
     const btn=document.getElementById("add-post-btn");btn.disabled=true;
     try{
       const payload={platform:data.platform,account:data.account,text:data.text,comment:data.comment,
@@ -1379,13 +1381,25 @@ async function addPostInner(){
     btn.disabled=false;
     return;
   }
+  const cross=editId?{copies:[],issues:[]}:window.__planCrossPost?.(data)||{copies:[],issues:[]};
+  if(cross.issues.length&&!(await askConfirm("Not queued: "+cross.issues.join("; ")+". Save "+
+    (cross.copies.length?data.platform+" and the "+cross.copies.length+" eligible side destination(s)": "only "+data.platform+" "+data.account)+"?",{safeDefault:true})))return;
   const snapshot=JSON.parse(JSON.stringify(posts)),prevEdit=editId,stash=preEditDraft;
   const wasPosted=editId?(posts.find(x=>x.id===editId)||{}).status==="posted":false;
   let msg,savedId;
   if(editId){const cur=posts.find(x=>x.id===editId);
     if(cur){Object.assign(cur,data);savedId=cur.id;msg="Post updated.";}else{const np=Object.assign({id:uid(),order:nextOrder()},data);posts.push(np);savedId=np.id;msg="The original post was gone. A new copy was saved.";}}
   else{const np=Object.assign({id:uid(),order:nextOrder()},data);posts.push(np);savedId=np.id;msg="Added to queue.";}
-  if(!editId&&window.__crossPost){const cr=window.__crossPost(data,assigneeVal);if(cr)msg=msg+" + "+cr;}
+  const sideIds=[];
+  for(const copy of cross.copies){
+    const id=uid();
+    posts.push(Object.assign(clonePost(data),{id,order:nextOrder(),platform:copy.platform,
+      account:copy.account,server_id:null,workspace_id:null,workspace_name:""}));
+    sideIds.push(id);
+  }
+  if(sideIds.length)msg+=" "+plural(sideIds.length,"side post","side posts")+" added.";
+  if(cross.issues.length)msg+=" Not queued: "+cross.issues.join("; ")+".";
+
   if(data.status==="posted"&&data.recycle&&!wasPosted){
     /* Cycle 23 (619): agli copy aaj se ginni jati hai, purani date se nahi */
     const target=addDaysISO(todayInTz(data.timezone),data.recycle); /* Cycle 33 (832) */
@@ -1396,6 +1410,7 @@ async function addPostInner(){
   }
   if(!store.set("sm-posts",posts)){posts=snapshot;editId=prevEdit;renderPosts();renderDash();return;}
   setAssignee(savedId,assigneeVal);
+  sideIds.forEach(id=>setAssignee(id,assigneeVal));
   resetEditUI();
   const restoredDraft=restoreStashOrClear(stash);
   renderPosts();renderDash();
@@ -2009,7 +2024,7 @@ function fillOutreachFrom(){
   if(users.includes(cur))el.value=cur;
 }
 function refreshAccountDropdowns(){
-  renderAccountSelect();fillOutreachFrom();
+  renderAccountSelect();fillOutreachFrom();window.__renderCross?.();
   if(window.__renderInboxAccount)window.__renderInboxAccount(true);
   if(window.__renderAnalyticsAccount)window.__renderAnalyticsAccount(true);
 }
@@ -3562,8 +3577,12 @@ function renderPreview(){
   const date=document.getElementById("p-date").value,time=document.getElementById("p-time").value;
   document.getElementById("pv-who").textContent=plat+" preview";
   const targetPlatform=document.getElementById("p-platform").value;
+  const sideSelected=plat!==targetPlatform&&window.__crossSelection?.().includes(plat);
+  const sideAccount=sideSelected?window.__crossRecipientFor?.(plat):"";
   document.getElementById("pv-route").textContent=
-    (plat===targetPlatform?"Queue caption: ":"Preview only. Queue destination: "+targetPlatform+". Showing ")+
+    (plat===targetPlatform?"Queue caption: ":sideSelected
+      ?"Side destination: "+plat+(sideAccount?" "+sideAccount:" (select an account)")+". Showing "
+      :"Preview only. Queue destination: "+targetPlatform+". Showing ")+
     (choice.source===X_PLATFORM?"X caption":choice.source?choice.source+" caption":"main caption")+
     (plat==="LinkedIn Page"&&choice.source==="LinkedIn Profile"?" (inherited)":"")+".";
 
@@ -3586,7 +3605,7 @@ function renderPreview(){
   }
   const commentCount=charCount(comment),commentMax=firstCommentLimit(plat);
   const chosenAccount=plat===document.getElementById("p-platform").value
-    ? (document.getElementById("p-account").value||info.who) : info.who;
+    ? (document.getElementById("p-account").value||info.who) : sideAccount||info.who;
   const initials=chosenAccount.replace(/^@+/,"") /* Cycle 21 (558) */.split(/[\s._-]+/).filter(Boolean).slice(0,2).map(x=>firstGrapheme(x).toUpperCase()) /* Cycle 32 (813) */.join("")||"OS";
   document.getElementById("pv-body").innerHTML=`<div class="pv-card">
     <div class="pv-profile"><span class="pv-avatar" data-dyn="background:${esc(info.color)};color:${avatarTextColor(info.color)}" aria-hidden="true">${esc(initials)}</span>
@@ -4990,64 +5009,102 @@ async function applyTryIt(){
 }
 /* Basic-missing fixes (2026-12-12): wo items jo honi chahiye theen */
 (function(){
-  // 1) Cross-post chips: aik caption, kai platforms ki queue
-  const crossSel=new Set();
-  try{const dv2=JSON.parse(localStorage.getItem("sm-composer-draft-v2")||"null");
-    (window.__pendingCross||(dv2&&Array.isArray(dv2.cross)?dv2.cross:[]))
-      .forEach(n=>{if(LIMITS[n])crossSel.add(n);});}catch(e){}
+  // Keep exact secondary recipients separate from the primary account.
+  const crossSel=new Set(),recipients=Object.create(null);
+  const isCrossPlatform=name=>typeof name==="string"&&Object.hasOwn(LIMITS,name);
+  const availableRecipients=platform=>{
+    const candidates=PLATFORMS.filter(row=>basePlatform(row.name)===platform&&!isPlaceholderHandle(row.user)).map(row=>row.user);
+    if(backend.token)candidates.push(...connections.filter(c=>c.platform===platform&&c.status==="connected").map(c=>c.handle));
+    return candidates.filter((h,i)=>h&&candidates.findIndex(other=>sameAccount(h,other))===i);
+  };
+  const isMessageOnly=platform=>platform==="WhatsApp Business";
+  const crossRestriction=()=>editId?"Cross-post applies to new posts, not edits."
+    :document.getElementById("p-workspace").value?"Team posts use one account at a time."
+    :document.getElementById("p-status").value==="posted"?"Posted records are for one account at a time. Choose Draft or Ready to queue side posts.":"";
+  function applyCrossState(list,accounts){
+    crossSel.clear();Object.keys(recipients).forEach(key=>delete recipients[key]);
+    for(const name of Array.isArray(list)?list.slice(0,19):[]){
+      if(!isCrossPlatform(name))continue;
+      crossSel.add(name);
+      if(accounts&&Object.hasOwn(accounts,name)&&typeof accounts[name]==="string"&&accounts[name].length<=240)recipients[name]=accounts[name];
+    }
+  }
+  try{
+    const draft=JSON.parse(localStorage.getItem("sm-composer-draft-v2")||"null");
+    applyCrossState(window.__pendingCross||draft?.cross,window.__pendingCrossAccounts||draft?.crossAccounts);
+  }catch(e){}
   function renderCross(){
-    const box=document.getElementById("cross-chips");if(!box)return;
-    const cur=document.getElementById("p-platform").value;
-    const focused=box.contains(document.activeElement)?document.activeElement.dataset.cross:null;
-    crossSel.delete(cur);
+    const box=document.getElementById("cross-chips"),targets=document.getElementById("cross-targets");
+    if(!box||!targets)return;
+    const cur=document.getElementById("p-platform").value,restriction=crossRestriction();
+    const active=document.activeElement;
+    const focused=box.contains(active)?active.dataset.cross:"";
+    const focusedAccount=targets.contains(active)?active.dataset.crossAccount:"";
+    crossSel.delete(cur);delete recipients[cur];
+    document.getElementById("cross-hint").textContent=restriction||
+      "Choose an account for each side post. WhatsApp messages are separate.";
     box.innerHTML=PLATFORM_DEFS.map(p=>{
-      const on=crossSel.has(p.name),same=p.name===cur;
-      return `<button type="button" class="chipbtn" aria-pressed="${on}" ${same?"disabled":""} data-cross="${esc(p.name)}">${esc(p.name)}${same?" (selected above)":""}</button>`;
+      const on=crossSel.has(p.name),same=p.name===cur,disabled=same||!!restriction||isMessageOnly(p.name);
+      return `<button type="button" class="chipbtn" aria-pressed="${on}" ${disabled?"disabled":""} data-cross="${esc(p.name)}">${esc(p.name)}${same?" (selected above)":isMessageOnly(p.name)?" (messages only)":""}</button>`;
     }).join("");
     box.querySelectorAll("[data-cross]").forEach(b=>b.addEventListener("click",()=>{
-      const n=b.dataset.cross;crossSel.has(n)?crossSel.delete(n):crossSel.add(n);renderCross();
-      if(window.__saveComposerDraft)window.__saveComposerDraft();
+      const name=b.dataset.cross;
+      if(crossSel.has(name)){crossSel.delete(name);delete recipients[name];}
+      else crossSel.add(name);
+      renderCross();renderPreview();saveComposerDraft();
+    }));
+    targets.innerHTML=[...crossSel].map(name=>{
+      const options=availableRecipients(name);
+      const selected=options.find(h=>sameAccount(h,recipients[name]));
+      const old=recipients[name];
+      const isStarter=h=>STARTER_ACCOUNTS.some(a=>basePlatform(a.name)===name&&sameAccount(a.user,h));
+      const optionsHtml=options.map(h=>`<option value="${esc(h)}"${h===selected?" selected":""}>${esc(h)}${isStarter(h)?" (starter account)":""}</option>`).join("");
+      const missing=old&&!selected?`<option value="" selected disabled>${esc(old)} (unavailable)</option>`:"";
+      return `<div class="field"><label class="flabel">${esc(name)} account
+        <select aria-label="${esc(name)} account" data-cross-account="${esc(name)}" ${restriction||isMessageOnly(name)?"disabled":""}>
+          <option value="">${options.length?"Choose an account":"No account available"}</option>${missing}${optionsHtml}</select></label>
+        ${!options.length?`<button type="button" class="plain" data-act="openSection" data-ev="click" data-args='["accounts"]'>Open Accounts</button>`:""}
+        ${name==="Facebook Group"?'<p class="hintline">Manual publishing only.</p>':""}</div>`;
+    }).join("");
+    targets.querySelectorAll("[data-cross-account]").forEach(sel=>sel.addEventListener("change",()=>{
+      if(sel.value)recipients[sel.dataset.crossAccount]=sel.value;else delete recipients[sel.dataset.crossAccount];
+      renderPreview();saveComposerDraft();
     }));
     if(focused)[...box.querySelectorAll("[data-cross]")].find(b=>b.dataset.cross===focused&&!b.disabled)?.focus({preventScroll:true});
+    if(focusedAccount)[...targets.querySelectorAll("[data-cross-account]")].find(b=>b.dataset.crossAccount===focusedAccount&&!b.disabled)?.focus({preventScroll:true});
   }
+  for(const field of ["p-workspace","p-status"])document.getElementById(field).addEventListener("change",()=>{renderCross();renderPreview();});
   window.__renderCross=renderCross;
   window.__crossSelection=()=>[...crossSel];
-  window.__setCrossSelection=arr=>{crossSel.clear();
-    (Array.isArray(arr)?arr:[]).forEach(n=>{if(LIMITS[n])crossSel.add(n);});renderCross();};
-  window.__clearCrossSelection=()=>{crossSel.clear();renderCross();};
-  window.__crossPost=function(data,assigneeVal){
-    let made=0;const skipped=[],dup=[],skippedComment=[],full35=[]; /* Cycle 29 (741) + Cycle 35 (872) */
-    crossSel.forEach(name=>{
-      if(name===data.platform)return;
-      const lim=LIMITS[name]||2200;
-      const txt=captionChoice(name,data.text,data.variants).text; /* Cycle 19 (501) */
-      if(captionLength(name,txt)>lim){skipped.push(name);return;}
-      if(charCount(data.comment||"")>Math.min(5000,lim)){skippedComment.push(name);return;} /* Cycle 29 (741) */
-      // chuna hua account wahan bhi hai to wohi, warna us platform ka
-      // yaad wala ya connected account, warna default
-      const accounts=accountsForPlatform(name);
-      let remembered="";try{remembered=localStorage.getItem("sm-account-"+name)||""}catch(e){}
-      const connectedAcc=accounts.find(h=>isConnectedAccount(name,h));
-      const account=accounts.includes(data.account)?data.account
-        :(remembered&&accounts.includes(remembered)?remembered
-        :(connectedAcc||defaultAccountFor(name)));
-      /* Cycle 30 (756): duplicate sirf usi account par hai */
-      if(posts.some(x=>x.text===txt&&x.platform===name&&x.date===data.date&&sameAccount(x.account,account))){dup.push(name);return;}
-      if(posts.length>=5000){full35.push(name);return;} /* Cycle 35 (872) */
-      const crossId=uid();
-      posts.push(Object.assign(clonePost(data),{id:crossId,order:nextOrder(),platform:name,
-        account:account,text:txt,server_id:null,workspace_id:null,workspace_name:""}));
-      if(assigneeVal)setAssignee(crossId,assigneeVal);
-      made++;
-    });
-    crossSel.clear();renderCross();
-    const parts=[];
-    if(made)parts.push(made+" additional platform queues updated");
-    if(skipped.length)parts.push(skipped.join(", ")+": skipped where the caption exceeded the limit");
-    if(skippedComment.length)parts.push(skippedComment.join(", ")+": skipped where the first comment exceeded the limit"); /* Cycle 29 (741) */
-    if(dup.length)parts.push(dup.join(", ")+": skipped existing copies");
-    if(full35.length)parts.push(full35.join(", ")+": skipped because the queue was full"); /* Cycle 35 (872) */
-    return parts.join(". ");
+  window.__crossRecipients=()=>({...recipients});
+  window.__crossRecipientFor=name=>availableRecipients(name).find(h=>sameAccount(h,recipients[name]))||"";
+  window.__setCrossSelection=(list,accounts)=>{applyCrossState(list,accounts);renderCross();};
+  window.__clearCrossSelection=()=>{applyCrossState([],{});renderCross();};
+  window.__planCrossPost=data=>{
+    const copies=[],issues=[];
+    if(data.status==="posted"&&crossSel.size)
+      return {copies,issues:["side posts cannot be marked Posted together"]};
+    for(const name of crossSel){
+      if(name===data.platform)continue;
+      if(isMessageOnly(name)){issues.push(name+" is for messages, not queue posts");continue;}
+      const account=availableRecipients(name).find(handle=>sameAccount(handle,recipients[name]));
+      if(!account){issues.push(name+" needs an available account");continue;}
+      const caption=captionChoice(name,data.text,data.variants).text;
+      if(data.status==="ready"&&captionLength(name,caption)>LIMITS[name]){
+        issues.push(name+" caption exceeds the limit");continue;
+      }
+      /* Cycle 29 (741): validate the first comment on each Ready destination. */
+      if(data.status==="ready"&&charCount(data.comment||"")>firstCommentLimit(name)){
+        issues.push(name+" first comment exceeds the limit");continue;
+      }
+      if(posts.some(p=>p.platform===name&&sameAccount(p.account,account)&&effectiveVariant(p)===caption
+        &&p.date===data.date&&(p.time||"")===(data.time||"")&&p.timezone===data.timezone)){
+        issues.push(name+" has the same post and time");continue;
+      }
+      if(posts.length+1+copies.length>=5000){issues.push(name+" has no room in the queue");continue;}
+      copies.push({platform:name,account});
+    }
+    return {copies,issues};
   };
   // 2) Account edit/add: handles hardcode thay, naya user apna likh hi nahi sakta tha
   /* Cycle 29 (742): handle link, sirf @, ya ?/# wala nahi hota */

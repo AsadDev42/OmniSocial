@@ -95,3 +95,10 @@ Reproduce with `python scripts/qa_user_journeys.py` and `env -u NODE_USE_ENV_PRO
 - LinkedIn Profile and LinkedIn Page now have separate caption fields. Editing one no longer overwrites the other. A Page without its own caption inherits the Profile caption; if neither is set it uses the main caption. Preview, limit checks and Queue/Copy resolve this in the same order.
 - X explicitly uses the full main caption when its variant is blank. Switching preview platforms shows which caption is displayed and which destination stays selected for the queue.
 - Chromium 390/1440 checks exercise draft reload, weighted X URLs, exact queue/clipboard output, Profile and Page edits, cancel, and Page inheritance. A local API test also covers blank Page fallback. No provider was contacted.
+
+## Sequential audit, Pass 10: cross-post destinations
+
+- Each selected platform has its own explicit account picker. Selections persist in the local draft. If an account is missing or a Ready caption exceeds its limit, the composer shows the reason and asks before saving only the eligible posts. It never substitutes a placeholder, an old preference, or the primary account.
+- Side posts retain the original main caption and their own resolved override, schedule, status and assignee. The same post at the same time on the same account is skipped; a different time is distinct. A failed write keeps the form and all selected accounts. Side Drafts may retain an over-limit main caption for editing.
+- Facebook Groups are manual; WhatsApp messages are not generic posts. Team and historical Posted records use one account at a time. Existing side selections must be explicitly excluded before such a save; canceling leaves them intact.
+- Chromium 390/1440 checked explicit accounts, missing and over-limit targets, save failure, duplicate time, reload and Posted behavior, plus a synthetic team permission and one-account save. No live publishing or hosted multi-account writes were tested.
