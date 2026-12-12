@@ -147,7 +147,7 @@ test('Cycle37 904/905/906/907/908/909/910: tool ke rastay had aur shakl mein hai
     'phone photo waisi hi, link canonical hai');
   assert.ok((appJs.match(/Cycle 37 \(905\)/g) || []).length >= 3,
     'inbox sender/account aur analytics account jaanch hai');
-  assert.ok(appJs.includes('if(existing<0&&stats.length>=5000)'),
+  assert.ok(appJs.includes('if(!old&&!duplicate&&stats.length>=5000)'),
     'analytics had asal naye record par hai');
   assert.ok(appJs.includes('Math.max(-120,Math.min(120,calOffset+d))'),
     'calendar mahina had mein hai');

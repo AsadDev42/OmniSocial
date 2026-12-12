@@ -760,3 +760,27 @@ test('Manual inbox receiving account separates sync identity and reply confirmat
     await new Promise(resolve=>f.srv.close(resolve));f.db.close();
   }
 });
+
+test('analytics sync preserves separately unknown and measured zero metrics', async () => {
+  const f=await freshApp();
+  try {
+    const date='2026-01-02';
+    const a={date,platform:'Instagram',account:'@alpha',followers:9,reach:80,engagement:null,posts_count:0};
+    const b={date,platform:'Instagram',account:'@beta',followers:0,reach:null,engagement:null,posts_count:null};
+    const base=await f.call('GET','/api/sync',undefined,f.token);
+    const wrote=await f.call('POST','/api/sync',{base_version:base.json.sync_version,stats:[a,b]},f.token);
+    assert.equal(wrote.status,200,JSON.stringify(wrote.json));
+    const current=await f.call('GET','/api/sync',undefined,f.token);
+    const rows=current.json.stats;
+    assert.equal(rows.length,2);
+    for (const expected of [a,b]) {
+      const got=rows.find(row=>row.account===expected.account);
+      for (const [k,v] of Object.entries(expected)) assert.equal(got[k],v,k);
+    }
+    const report=await f.call('GET','/api/analytics/summary?days=all',undefined,f.token);
+    assert.equal(report.json.totals.reach,80);
+    assert.equal(report.json.totals.engagement,null);
+    assert.equal(report.json.totals.posts,0);
+    assert.equal(report.json.platforms.find(row=>row.account==='@alpha').engagementRate,null);
+  } finally {await new Promise(resolve=>f.srv.close(resolve));f.db.close();}
+});

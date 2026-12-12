@@ -722,3 +722,5 @@ body {
   #inbox-list .item { display: grid; grid-template-columns: minmax(0,1fr); }
   #inbox-list .acts { width: 100%; justify-content: flex-start; }
 }
+
+@media(max-width:520px){#s-analytics .an-range{flex-wrap:wrap} #s-analytics>.row>div{min-width:0;flex:1 1 135px} #s-analytics>.row :is(input,select){max-width:100%} #stats .item{flex-wrap:wrap} #stats .item .main{min-width:0;flex:1 1 100%} #stats .item .acts{flex-wrap:wrap}}

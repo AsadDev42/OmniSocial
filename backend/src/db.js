@@ -486,6 +486,35 @@ const MIGRATIONS = [
   ALTER TABLE inbox_messages ADD COLUMN message_type TEXT NOT NULL DEFAULT 'unknown';
   ALTER TABLE inbox_messages ADD COLUMN reply_confirmed INTEGER NOT NULL DEFAULT 0;
   `,
+  `
+  CREATE TABLE stats_nullable (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    date TEXT NOT NULL DEFAULT '',
+    platform TEXT NOT NULL DEFAULT '',
+    followers INTEGER NOT NULL DEFAULT 0,
+    reach INTEGER,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    engagement INTEGER,
+    posts_count INTEGER,
+    source TEXT NOT NULL DEFAULT 'manual'
+      CHECK (source IN ('manual','mcp','bulkpublish','upload-post','postfast','api')),
+    updated_at TEXT NOT NULL DEFAULT '',
+    account TEXT NOT NULL DEFAULT ''
+  );
+  INSERT INTO stats_nullable SELECT id,user_id,date,platform,followers,reach,created_at,
+    engagement,posts_count,source,updated_at,account FROM stats;
+  DROP TABLE stats;
+  ALTER TABLE stats_nullable RENAME TO stats;
+  CREATE INDEX idx_stats_user_platform_date ON stats(user_id,platform,date);
+  CREATE INDEX idx_stats_user_date ON stats(user_id,date);
+  CREATE UNIQUE INDEX idx_stats_user_platform_account_date_unique
+    ON stats(user_id,platform,account,date) WHERE platform <> '' AND date <> '';
+  CREATE TRIGGER trg_stats_updated AFTER UPDATE ON stats FOR EACH ROW
+    WHEN NEW.updated_at = OLD.updated_at BEGIN
+    UPDATE stats SET updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = NEW.id;
+    END;
+  `,
 ];
 
 function migrate(db) {

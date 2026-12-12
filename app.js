@@ -510,8 +510,8 @@ function sanitizeStats(v){
     /* Cycle 31 (774): number ki jagah true/"abc" ho to wo 0 ban kar
        latest nahi banta; kam az kam aik asal number lazmi hai. */
     if(!["followers","reach","engagement","posts_count","posts"].some(k=>Number.isFinite(_num(x[k]))))return;
-    const cap=(n,max)=>Math.min(max,Math.max(0,Math.floor(_num(n)||0))); /* Cycle 23 (613) */
-    const row={date:normDate39(x.date),platform:resolvePlatform(x.platform) /* Cycle 39 (937) */,account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */, /* Cycle 19 (520) */followers:cap(x.followers,1000000000000),reach:cap(x.reach,1000000000000),engagement:cap(x.engagement,1000000000000),posts_count:cap(x.posts_count??x.posts,1000000000),source:normEnum38(x.source,["manual","mcp","bulkpublish","upload-post","postfast","api"],"manual") /* Cycle 38 (931) + Cycle 39 (939) */};
+    const cap=(n,max)=>Number.isFinite(_num(n))?Math.min(max,Math.max(0,Math.floor(_num(n)))):null; /* Cycle 23 (613) */
+    const row={date:normDate39(x.date),platform:resolvePlatform(x.platform) /* Cycle 39 (937) */,account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */, /* Cycle 19 (520) */followers:cap(x.followers,1000000000000)??0,reach:cap(x.reach,1000000000000),engagement:cap(x.engagement,1000000000000),posts_count:cap(x.posts_count??x.posts,1000000000),source:normEnum38(x.source,["manual","mcp","bulkpublish","upload-post","postfast","api"],"manual") /* Cycle 38 (931) + Cycle 39 (939) */};
     byKey.set(row.platform+"|"+row.date+"|"+row.account.trim().replace(/^@+/,"") /* Cycle 32 (808) */.normalize("NFC").toLowerCase(),row); /* Cycle 25 (663) */}); /* Cycle 14 (380) */
   return [...byKey.values()].slice(0,5000); /* Cycle 34 (842) */}
 const INBOX_LABEL={new:"New",read:"Read",replied:"Reply recorded",closed:"Closed"};
@@ -3821,7 +3821,10 @@ function delInbox(id){
 // Data abhi manual record + backend stats se ata hai. Live number MCP/BulkPublish
 // connect honay ke baad backend /api/analytics/refresh se ayega.
 let analyticsRange=30, analyticsPlatform="";
-const fmtNum=n=>Number(n||0).toLocaleString("en");
+const fmtNum=n=>n==null?"—":Number(n).toLocaleString("en");
+const analyticsSource=s=>({manual:"Manual record",api:"Provider record",mcp:"MCP record",bulkpublish:"BulkPublish record","upload-post":"Upload-Post record",postfast:"PostFast record"})[s]||"Manual record";
+const analyticsKey=(platform,account)=>connKey(platform,account);
+const metricRate=r=>r.reach>0&&r.engagement!=null?Math.round(r.engagement/r.reach*1000)/10:null;
 function setAnalyticsRange(days){analyticsRange=days;
   document.querySelectorAll(".an-range [data-range]").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.range===days)));
   renderStats();}
@@ -3844,7 +3847,7 @@ function growthHTML(g){
   if(!g)return '<span class="lbl">add another record to see growth</span>';
   if(g.diff>0)return `<span class="an-up">+${fmtNum(g.diff)}${g.pct!==null?" ("+g.pct+"%)":""}</span> since the last record`;
   if(g.diff<0)return `<span class="an-down">-${fmtNum(Math.abs(g.diff))}${g.pct!==null?" ("+g.pct+"%)":""}</span> since the last record`;
-  return "pichlay record jaisa hi";
+  return "No change since the last record";
 }
 function sparkline(series,color){
   if(series.length<2)return "";
@@ -3882,7 +3885,7 @@ function renderAnalytics(){
       const prevBefore=analyticsRange&&series.length
         ? stats.filter(x=>x.platform===def.name&&normAcc(x.account)===normAcc(account)&&x.date<series[0].date)
             .slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0) /* Cycle 18 (491) */.slice(-1) : [];
-      data.push({def:def,account:account,key:def.name+"|"+account,
+      data.push({def:def,account:account,key:analyticsKey(def.name,account),
         series:series,latest:latest,stale:stale,
         growth:stale?null:growthOf([...prevBefore,...series])});
     });
@@ -3892,40 +3895,41 @@ function renderAnalytics(){
   const namedPlats=new Set(data.filter(x=>x.latest&&!x.stale&&x.account).map(x=>x.def.name));
   const withData=data.filter(x=>x.latest&&!x.stale&&(x.account||!namedPlats.has(x.def.name)));
   const staleCount=data.filter(x=>x.stale).length;
-  const tot=k=>withData.reduce((n,x)=>n+(+x.latest[k]||0),0);
-  totEl.innerHTML=`
-    <div><div class="n">${fmtNum(tot("followers"))}</div><div class="l">Total followers across ${withData.length} accounts and platforms</div></div>
-    <div><div class="n">${fmtNum(tot("reach"))}</div><div class="l">Total reach from latest records${analyticsRange?", last "+analyticsRange+" days":""}</div></div>
-    <div><div class="n">${fmtNum(tot("engagement"))}</div><div class="l">Total engagement from latest records</div></div>
-    <div><div class="n">${fmtNum(tot("posts_count"))}</div><div class="l">Posts from latest records</div></div>`
-    +(staleCount?`<div><div class="n">${staleCount}</div><div class="l">The older record is outside this date range and excluded from totals.</div></div>`:"");
+  const total=(key,label)=>{
+    const recorded=withData.filter(x=>x.latest[key]!=null);
+    const sum=recorded.length?recorded.reduce((n,x)=>n+x.latest[key],0):null;
+    return `<div><div class="n">${fmtNum(sum)}</div><div class="l">${label}${recorded.length!==withData.length||!recorded.length?" · "+recorded.length+" of "+withData.length+" reported":""}</div></div>`;
+  };
+  totEl.innerHTML=total("followers","Followers from latest records")+total("reach","Reach from latest 7-day snapshots")
+    +total("engagement","Engagement from latest 7-day snapshots")+total("posts_count","Posts from latest 7-day snapshots")
+    +(staleCount?`<div><div class="n">${staleCount}</div><div class="l">Older records are outside this date range and excluded from totals.</div></div>`:"");
   cardsEl.innerHTML=data.map(({def,account,key,series,latest,growth,stale})=>{
     const sel=analyticsPlatform===key;
     if(!latest)return `<button type="button" class="an-card" aria-pressed="${sel}" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(key)}"]'>
       <span class="pname">${esc(def.name)}${account?" — "+esc(account):""}</span>
       <span class="nodata dblock">No records yet. Select a card and enter the first record below.</span></button>`;
-    const rate=latest.reach>0?Math.round(latest.engagement/latest.reach*1000)/10:null;
+    const rate=metricRate(latest);
     return `<button type="button" class="an-card" aria-pressed="${sel}" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(key)}"]'>
       <span class="pname">${esc(def.name)}${account?" — "+esc(account):""}</span>
       <span class="big dblock">${fmtNum(latest.followers)}</span>
       <span class="lbl">followers · ${growthHTML(growth)}</span>
       <span class="mini"><span>Reach <b>${fmtNum(latest.reach)}</b></span><span>Engagement <b>${fmtNum(latest.engagement)}</b>${rate!==null?" ("+rate+"%)":""}</span><span>Posts <b>${fmtNum(latest.posts_count)}</b></span></span>
       ${sparkline(series,def.color)}
-      <span class="lbl lbl-block">${stale?"Record before the selected date range: ":"Latest record "}${esc(latest.date)}${latest.source&&latest.source!=="manual"?" · "+esc(latest.source):""}${stale?". Add a new record to update this view.":""}</span>
+      <span class="lbl lbl-block">${stale?"Record before the selected date range: ":"Latest record "}${esc(latest.date)} · ${esc(analyticsSource(latest.source))}${stale?". Add a new record to update this view.":""}</span>
     </button>`;
   }).join("");
   // Tafseel: chuna hua platform, waqt ke saath chart
   const chosen=data.find(x=>x.key===analyticsPlatform);
   if(chosen&&chosen.latest&&chosen.stale){
     detEl.innerHTML=`<div class="panel an-detail">
-      <div class="title an-title">${esc(chosen.def.name)}${chosen.account?" — "+esc(chosen.account):""} ki tafseel</div>
+      <div class="title an-title">${esc(chosen.def.name)}${chosen.account?" — "+esc(chosen.account):""}</div>
       <p class="sub an-sub">The record for ${esc(chosen.latest.date)} is outside this range. It reported ${fmtNum(chosen.latest.followers)} followers. Add a record to update the trend.</p>
-      <div class="emptyact"><button type="button" class="btn" data-act="focusStatForm" data-ev="click" data-args='["${escArg(chosen.def.name)}"]'>Add record</button></div></div>`;
+      <div class="emptyact"><button type="button" class="btn" data-act="focusStatForm" data-ev="click" data-args='["${escArg(chosen.def.name)}","${escArg(chosen.account)}"]'>Add record</button></div></div>`;
   }else if(chosen&&chosen.latest){
     const detailSeries=chosen.series.slice(-60); /* Cycle 30 (771): hazaaron column nahi bantay */
     const max=Math.max.apply(null,detailSeries.map(x=>x.followers).concat([1]));
     detEl.innerHTML=`<div class="panel an-detail">
-      <div class="title an-title">${esc(chosen.def.name)}${chosen.account?" — "+esc(chosen.account):""} ki tafseel</div>
+      <div class="title an-title">${esc(chosen.def.name)}${chosen.account?" — "+esc(chosen.account):""}</div>
       <p class="sub an-sub">${fmtNum(chosen.latest.followers)} followers, ${growthHTML(chosen.growth)}. Reach ${fmtNum(chosen.latest.reach)}, engagement ${fmtNum(chosen.latest.engagement)}, posts ${fmtNum(chosen.latest.posts_count)}.</p>
       ${chosen.series.length>60?`<p class="sub an-sub">The chart shows the latest 60 of ${chosen.series.length} records.</p>`:""}
       <div class="chart" role="img" aria-label="${esc(chosen.def.name)} followers chart: ${detailSeries.map(x=>esc(x.date)+" "+fmtNum(x.followers)).join(", ")}">
@@ -3933,42 +3937,49 @@ function renderAnalytics(){
       </div></div>`;
   }else if(chosen){
     detEl.innerHTML=`<div class="empty an-detail"><b>${esc(chosen.def.name)} has no records yet.</b> Add a record to see its chart.
-      <div class="emptyact"><button type="button" class="btn" data-act="focusStatForm" data-ev="click" data-args='["${escArg(chosen.def.name)}"]'>Add first record</button></div></div>`;
+      <div class="emptyact"><button type="button" class="btn" data-act="focusStatForm" data-ev="click" data-args='["${escArg(chosen.def.name)}","${escArg(chosen.account)}"]'>Add first record</button></div></div>`;
   }else detEl.innerHTML="";
   // Muqabla table: followers ke hisaab se
   const sorted=data.slice().sort((a,b)=>(b.latest?b.latest.followers:-1)-(a.latest?a.latest.followers:-1));
   cmpEl.innerHTML=data.some(x=>x.latest)?`<table class="an-table"><thead><tr>
     <th>Platform</th><th class="num">Followers</th><th class="num">Growth</th><th class="num">Reach</th>
-    <th class="num">Engagement</th><th class="num">Engagement %</th><th class="num">Posts</th><th>Aakhri record</th></tr></thead>
+    <th class="num">Engagement</th><th class="num">Engagement %</th><th class="num">Posts</th><th>Last record</th></tr></thead>
     <tbody>${sorted.map(({def,account,key,latest,growth,stale})=>latest?`<tr class="${analyticsPlatform===key?"sel":""}">
       <td><button type="button" class="plain" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(key)}"]'>${esc(def.name)}${account?" — "+esc(account):""}</button></td>
       <td class="num">${fmtNum(latest.followers)}</td>
       <td class="num">${growth?(growth.diff>0?`<span class="an-up">+${fmtNum(growth.diff)}</span>`:growth.diff<0?`<span class="an-down">-${fmtNum(Math.abs(growth.diff))}</span>`:"0"):"—"}</td>
       <td class="num">${fmtNum(latest.reach)}</td><td class="num">${fmtNum(latest.engagement)}</td>
-      <td class="num">${latest.reach>0?Math.round(latest.engagement/latest.reach*1000)/10+"%":"—"}</td>
-      <td class="num">${fmtNum(latest.posts_count)}</td><td>${esc(latest.date)}${stale?" (purana record)":""}</td></tr>`:
+      <td class="num">${metricRate(latest)!==null?metricRate(latest)+"%":"—"}</td>
+      <td class="num">${fmtNum(latest.posts_count)}</td><td>${esc(latest.date)}${stale?" (outside range)":""}</td></tr>`:
       `<tr><td><button type="button" class="plain" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(key)}"]'>${esc(def.name)}${account?" — "+esc(account):""}</button></td>
-      <td class="num muted-cell" colspan="7">no records</td></tr>`).join("")}</tbody></table>`:
+      <td class="num muted-cell" colspan="7">No records</td></tr>`).join("")}</tbody></table>`:
     '<div class="empty"><b>No analytics records yet.</b> Add a record to compare platforms.<div class="emptyact"><button type="button" class="btn" data-act="focusStatForm" data-ev="click" data-args=\'[\"Instagram\"]\'>Add first record</button></div></div>';
 }
+const ANALYTICS_PLATFORM_TOTAL="__platform_total__";
 function renderAnalyticsAccountSelect(keep){
   const sel=document.getElementById("a-account");if(!sel||sel.tagName!=="SELECT")return;
-  const plat=document.getElementById("a-platform").value;
-  const cur=keep?sel.value:"";
-  const accounts=accountsForPlatform(plat);
-  stats.filter(x=>x.platform===plat&&x.account).forEach(x=>{
-    if(!accounts.some(h=>normHandle(h)===normHandle(x.account)))accounts.push(x.account);});
-  if(cur&&!accounts.includes(cur))accounts.push(cur);
-  sel.innerHTML='<option value="">All accounts on this platform</option>'
+  const plat=document.getElementById("a-platform").value,cur=keep?sel.value:"";
+  const accounts=[];
+  const add=h=>{if(h&&!isPlaceholderHandle(h)&&!accounts.some(x=>sameAccount(x,h)))accounts.push(h);};
+  PLATFORMS.filter(x=>basePlatform(x.name)===plat&&!STARTER_ACCOUNTS.some(y=>y.name===x.name&&y.user===x.user)).forEach(x=>add(x.user));
+  if(typeof connections!=="undefined")connections.filter(x=>x.platform===plat).forEach(x=>add(x.handle));
+  stats.filter(x=>x.platform===plat).forEach(x=>add(x.account));
+  sel.innerHTML='<option value="">Choose an account</option><option value="'+ANALYTICS_PLATFORM_TOTAL+'">Platform total (all accounts)</option>'
     +accounts.map(h=>`<option value="${esc(h)}">${esc(h)}</option>`).join("");
-  sel.value=cur&&accounts.includes(cur)?cur:(accounts.includes(defaultAccountFor(plat))?defaultAccountFor(plat):"");
+  sel.value=[...sel.options].some(o=>o.value===cur)?cur:"";
+  const date=document.getElementById("a-date");
+  date.max=karachiDate();if(!date.value)date.value=date.max;
 }
 window.__renderAnalyticsAccount=renderAnalyticsAccountSelect;
-function focusStatForm(platform){
-  const sel=document.getElementById("a-platform");if(sel)sel.value=platform;
+function focusStatForm(platform,account){
+  if(editingStat)return toast("Finish or cancel the current edit first.");
+  const sel=document.getElementById("a-platform");
+  if(sel)sel.value=platform;
   renderAnalyticsAccountSelect(false);
-  const f=document.getElementById("a-followers");
-  if(f){f.scrollIntoView({behavior:"smooth",block:"center"});f.focus({preventScroll:true});}
+  const acc=document.getElementById("a-account");
+  if(account!==undefined)acc.value=account===""?ANALYTICS_PLATFORM_TOTAL:[...acc.options].find(o=>sameAccount(o.value,account))?.value||"";
+  const f=document.getElementById(acc.value?"a-followers":"a-account");
+  f?.scrollIntoView({behavior:"smooth",block:"center"});f?.focus({preventScroll:true});
 }
 function exportAnalyticsCSV(){
   const rows=statsInRange().slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.platform.localeCompare(b.platform)); /* Cycle 18 (491) */
@@ -3989,8 +4000,8 @@ async function refreshLiveAnalyticsInner(){
     return toast("Sign in and connect a provider to request live results. Until then, enter records manually.");
   try{
     const data=await beFetch("/api/analytics/refresh",{method:"POST",body:"{}"});
-    if(!data.ok){toast(data.message||"Live analytics is not connected.");return;}
-    toast("Live results received: "+(data.saved||[]).join(", ")+". Library se server wala data lao to yahan nazar ayega");
+    if(!data.ok){toast(data.status==="not_connected"?"No live analytics provider is configured. You can still enter records manually.":(data.message||"No provider results were saved."));return;}
+    toast("Provider records saved on your server: "+(data.saved||[]).join(", ")+". Use Settings to download them to this browser.");
   }catch(e){toast(e.message);}
 }
 
@@ -4001,14 +4012,15 @@ function renderStats(){
   const q=searchFold(((document.getElementById("a-search")||{}).value||"").trim()); /* Cycle 26 (682) */
   const f=(document.getElementById("a-filter")||{}).value||"";
   const sort=(document.getElementById("a-sort")||{}).value||"new";
-  const max=Math.max.apply(null,stats.map(x=>+x.followers||0).concat([1]));
-  let rows=stats.map((x,idx)=>({s:x,idx:idx})).filter(({s})=>(!f||s.platform===f)&&(!q||searchFold(s.platform) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||searchFold(String(s.account||"")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||String(s.date).includes(q)||searchFold(String(s.source||"")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */ /* Cycle 18 (492) */));
+  const inRange=new Set(statsInRange());
+  const max=Math.max.apply(null,[...inRange].map(x=>+x.followers||0).concat([1]));
+  let rows=stats.map((x,idx)=>({s:x,idx:idx})).filter(({s})=>inRange.has(s)&&(!f||s.platform===f)&&(!q||searchFold(s.platform) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||searchFold(String(s.account||"")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||String(s.date).includes(q)||searchFold(String(s.source||"")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */ /* Cycle 18 (492) */));
   if(sort==="followers")rows.sort((a,b)=>(+b.s.followers||0)-(+a.s.followers||0));
-  else if(sort==="reach")rows.sort((a,b)=>(+b.s.reach||0)-(+a.s.reach||0));
-  else rows.reverse();
+  else if(sort==="reach")rows.sort((a,b)=>(b.s.reach??-1)-(a.s.reach??-1));
+  else rows.sort((a,b)=>b.s.date.localeCompare(a.s.date)||b.idx-a.idx);
   /* Cycle 31 (792): record list pehlay 200, search/filter se baqi */
   const shownRows=rows.slice(0,200);
-  setCount("a-count",shownRows.length+" / "+plural(stats.length,"record","records")+" shown"+(rows.length>shownRows.length?", refine the search or filters to see more":""));
+  setCount("a-count","Showing "+shownRows.length+" of "+plural(rows.length,"matching record","matching records")+(rows.length>shownRows.length?", refine the search or filters to see more":""));
   // Cycle 11 (320): pichla record har row par poori list se nahi
   // dhunda jata, aik dafa map banta hai
   const prevByIdx=new Map();
@@ -4023,37 +4035,51 @@ function renderStats(){
   el.innerHTML=shownRows.length?shownRows.map(({s,idx})=>{ /* Cycle 31 (792) */
     const prev=prevByIdx.get(idx);
     const diff=prev?(+s.followers)-(+prev.followers):null;
-    const growth=diff===null?"":diff>0?`, change since last record: <span class="ok">${diff.toLocaleString("en")} zyada</span>`:diff<0?`, change since last record: <span data-dyn="color:var(--color-danger)">${Math.abs(diff).toLocaleString("en")} kam</span>`:", pichlay record jaisa hi";
+    const growth=diff===null?"":diff>0?`, change since last record: <span class="ok">${diff.toLocaleString("en")} more</span>`:diff<0?`, change since last record: <span data-dyn="color:var(--color-danger)">${Math.abs(diff).toLocaleString("en")} fewer</span>`:", no change since the last record";
     return `<div class="item"><div class="main">
-    <div class="meta"><span>${esc(s.date)}</span><span>${esc(s.platform)}</span>${s.account?`<span>${esc(s.account)}</span>`:""}${s.source&&s.source!=="manual"?`<span>${esc(s.source)}</span>`:""}</div>
-    <div class="text"><b class="fwmed">${Number(s.followers).toLocaleString("en")}</b> followers, reach ${Number(s.reach).toLocaleString("en")}, engagement ${Number(s.engagement||0).toLocaleString("en")}, posts ${Number(s.posts_count||0).toLocaleString("en")}${growth}</div>
+    <div class="meta"><span>${esc(s.date)}</span><span>${esc(s.platform)}</span><span>${esc(s.account||"Platform total")}</span><span>${esc(analyticsSource(s.source))}</span></div>
+    <div class="text"><b class="fwmed">${Number(s.followers).toLocaleString("en")}</b> followers, reach ${fmtNum(s.reach)}, engagement ${fmtNum(s.engagement)}, posts ${fmtNum(s.posts_count)}${growth}</div>
     <div class="bar mw420" role="img" aria-label="${esc(s.platform)} followers ${Number(s.followers).toLocaleString("en")}"><i data-dyn="width:${Math.max(0,Math.min(100,Math.round((+s.followers||0)/max*100)))}%"></i></div>
   </div><div class="acts"><button type="button" class="plain" data-act="editStat" data-ev="click" data-args='[${idx}]'>Edit</button><button type="button" class="plain" data-fkey="stat-del-${idx}" data-act="delStat" data-ev="click" data-args='[${idx}]'>Delete</button></div></div>`;}).join(""):
-    '<div class="empty"><b>No matching records.</b> Try changing search or filters.</div>';
+    '<div class="empty"><b>No matching records.</b> Try changing the date range, search or filters.</div>';
   renderNavCounts();
 }
 function delStat(idx){const removed=stats[idx];if(!removed)return;
   stats.splice(idx,1);
   if(!store.set("sm-stats",stats)){stats.splice(idx,0,removed);return;}
+  if(editingStat===removed)cancelStatEdit();
   preserveFocus(()=>{renderStats();renderDash();});
-  toast("Record deleted.",()=>{stats.splice(Math.min(idx,stats.length),0,removed);
-    if(store.set("sm-stats",stats)){renderStats();renderDash();}});}
-function editStat(idx){const s=stats[idx];if(!s)return;
-  editingStatKey=s.platform+"\n"+s.date+"\n"+(s.account||"");
+  toast("Record deleted.",()=>{
+    if(stats.some(s=>statRecordKey(s)===statRecordKey(removed)))return toast("A replacement record already exists for this account and date.");
+    const at=Math.min(idx,stats.length);stats.splice(at,0,removed);
+    if(store.set("sm-stats",stats)){renderStats();renderDash();}
+    else stats.splice(at,1);
+  });}
+let editingStat=null; /* Cycle 13 (359): move the old record only after confirmation and storage. */
+const statRecordKey=s=>analyticsKey(s.platform,s.account)+"\n"+s.date;
+function cancelStatEdit(){
+  editingStat=null;
+  for(const id of ["a-followers","a-reach","a-engagement","a-posts"])document.getElementById(id).value="";
+  document.querySelector('[data-act="addStat"]').textContent="Save";
+  document.getElementById("a-cancel-edit").hidden=true;
+}
+function editStat(idx){
+  const s=stats[idx];if(!s)return;
+  editingStat=s;
   document.getElementById("a-platform").value=s.platform;
   document.getElementById("a-date").value=s.date;
   renderAnalyticsAccountSelect(false);
-  const accSel=document.getElementById("a-account");
-  if(s.account&&![...accSel.options].some(o=>o.value===s.account)){
-    const opt=document.createElement("option");opt.value=s.account;opt.textContent=s.account;accSel.appendChild(opt);}
-  accSel.value=s.account||"";
+  document.getElementById("a-account").value=s.account
+    ?[...document.getElementById("a-account").options].find(o=>sameAccount(o.value,s.account))?.value||""
+    :ANALYTICS_PLATFORM_TOTAL;
   document.getElementById("a-followers").value=s.followers;
-  document.getElementById("a-reach").value=s.reach||"";
-  document.getElementById("a-engagement").value=s.engagement||"";
-  document.getElementById("a-posts").value=s.posts_count||"";
+  document.getElementById("a-reach").value=s.reach??"";
+  document.getElementById("a-engagement").value=s.engagement??"";
+  document.getElementById("a-posts").value=s.posts_count??"";
+  document.querySelector('[data-act="addStat"]').textContent="Save changes";
+  document.getElementById("a-cancel-edit").hidden=false;
   document.getElementById("a-followers").focus();
-  toast("Record loaded. Edit the numbers and select Save.");}
-let editingStatKey=null; /* Cycle 13 (359) */
+}
 async function addStat(){
   const fEl=document.getElementById("a-followers"),rEl=document.getElementById("a-reach"),
         eEl=document.getElementById("a-engagement"),pEl=document.getElementById("a-posts");
@@ -4072,38 +4098,31 @@ async function addStat(){
   if(today>karachiDate())return toast("Use today’s date or an earlier date.");
   if(+f>1000000000000||+(r||0)>1000000000000||+(e||0)>1000000000000||+(pc||0)>1000000000)
     return toast("This number is too large. Check it and try again.");
-  const account=document.getElementById("a-account").value.trim();
+  const selection=document.getElementById("a-account").value.trim();
+  if(!selection){document.getElementById("a-account").focus();return toast("Choose an account or select the platform total.");}
+  const account=selection===ANALYTICS_PLATFORM_TOTAL?"":selection;
   if(charCount(account)>120) /* Cycle 18 (490) */return toast("Use no more than 120 characters for the account."); /* Cycle 14 (380/384) */
   if(hasBadChars(account)||linkLikeAccount(account)||badHandleShape(account)
       ||/^@+$/.test(account)||invisibleHandle(account)) /* Cycle 36 (878) + Cycle 37 (905) */
     return toast("Enter a handle without links or hidden characters.");
-  const snapshot=JSON.parse(JSON.stringify(stats));
-  /* Cycle 13 (359): edit mein platform/date/account badal do to
-     purana record bhi reh jata tha aur naya bhi ban jata tha.
-     Edit wala purana record pehle hat-ta hai, phir naya lagta hai. */
-  if(editingStatKey){
-    const [ep,ed,ea]=editingStatKey.split("\n");
-    const oldIdx=stats.findIndex(x=>x.platform===ep&&x.date===ed&&(x.account||"")===ea);
-    if(oldIdx>=0&&(ep!==plat||ed!==today||ea!==account))stats.splice(oldIdx,1);
-  }
-  const existing=stats.findIndex(x=>x.platform===plat&&x.date===today&&String(x.account||"").trim().replace(/^@+/,"") /* Cycle 34 (839) */.normalize("NFC").toLowerCase()===account.trim().replace(/^@+/,"").normalize("NFC").toLowerCase()); /* Cycle 14 (380) */
-  /* Cycle 37 (906): had asal naye record par hai. Wahi record
-     update ho to had nahi lagti, doosray account ka naya record
-     5,000 se aagay nahi jata, purana editing key bhi nahi bachata */
-  if(existing<0&&stats.length>=5000){stats=snapshot;return toast("The record list is full (5,000). Remove old records first.");}
-  if(existing>=0){
-    if(!(await askConfirm(plat+" ka "+today+" already has a record ("+Number(stats[existing].followers).toLocaleString("en")+" followers). Usay is naye number se badal dein?"))){stats=snapshot;return;}
-    const old=stats[existing];
-    stats[existing]={date:today,platform:plat,account:account,followers:+f,
-      reach:r===""?old.reach:+r,engagement:e===""?(old.engagement||0):+e,
-      posts_count:pc===""?(old.posts_count||0):+pc,source:"manual"};
-  }else stats.push({date:today,platform:plat,account:account,followers:+f,reach:+(r||0),engagement:+(e||0),posts_count:+(pc||0),source:"manual"});
-  if(!store.set("sm-stats",stats)){stats=snapshot;return;}
-  editingStatKey=null;
-  fEl.value="";rEl.value="";eEl.value="";pEl.value="";
-  analyticsPlatform=plat+"|"+account;renderStats();renderDash();
-  toast(existing>=0?"Record updated.":"Record saved.");
+  const manual={date:today,platform:plat,account,followers:+f,
+    reach:r===""?null:+r,engagement:e===""?null:+e,posts_count:pc===""?null:+pc,source:"manual"};
+  const old=editingStat,duplicate=stats.find(x=>x!==old&&statRecordKey(x)===statRecordKey(manual));
+  if(!old&&!duplicate&&stats.length>=5000)return toast("The record list is full (5,000). Remove old records first.");
+  const baseline=stats;
+  const duplicateLabel=plat+" ("+(account||"platform total")+")";
+  if(duplicate&&!(await askConfirm("Replace the record for "+duplicateLabel+" on "+today+"? Empty optional fields will be saved as not recorded.",{safeDefault:true})))return;
+  if(!duplicate&&old&&old.source&&old.source!=="manual"
+    &&!(await askConfirm("Save this provider record as a manual record?",{safeDefault:true})))return;
+  if(baseline!==stats||editingStat!==old||(old&&!stats.includes(old))||(duplicate&&!stats.includes(duplicate)))
+    return toast("The record changed. Reopen it before saving.");
+  const updated=stats.filter(x=>x!==old&&x!==duplicate).concat(manual);
+  if(!store.set("sm-stats",updated))return;
+  stats=updated;cancelStatEdit();
+  analyticsPlatform=analyticsKey(plat,account);renderStats();renderDash();
+  toast(old||duplicate?"Record updated.":"Record saved.");
 }
+
 function renderBio(){const el=document.getElementById("bio-list");
   el.innerHTML=(bio.length?bio.slice(0,200).map((b,i)=> /* Cycle 34 (853) */`<div class="item"><div class="main">
     <div class="title">${esc(b.name)}</div><div class="desc">${safeBioUrl(b.url)?`<a href="${esc(safeBioUrl(b.url))}"${/^https?:/.test(safeBioUrl(b.url))?' target="_blank" rel="noopener noreferrer"':""}>${esc(b.url)}</a>`:esc(b.url)}</div></div>
@@ -5911,7 +5930,7 @@ function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function toggleAllPlatforms(){showAllPlatforms=!showAllPlatforms;renderPlatformChips();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={decideTeamReview,removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta

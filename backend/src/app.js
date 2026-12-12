@@ -442,6 +442,9 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
         && (body[field] === null || body[field] === 0)) {
       out[field] = null; continue;
     }
+    if(resourceName==='analytics'&&['reach','engagement','posts_count'].includes(field)&&body[field]===null){
+      out[field]=null;continue;
+    }
     const PRESERVE31 = { posts: ['text', 'comment'],
       outreach: ['note', 'website_issue', 'reply', 'next_action'],
       inbox: ['message', 'reply'], library: ['content'] }; // Cycle 31 (780)
@@ -1609,7 +1612,7 @@ function createApp(db, options = {}) {
           growth,
           growthPercent: growth !== null && previous.followers > 0
             ? Math.round((growth / previous.followers) * 1000) / 10 : null,
-          engagementRate: latest && latest.reach > 0
+          engagementRate: latest && latest.reach > 0 && latest.engagement != null
             ? Math.round((latest.engagement / latest.reach) * 1000) / 10 : null,
           // Cycle 4 (185): series aakhri 365 record tak, jawab phoolta nahi
           series: series.slice(-365).map((r) => ({
@@ -1631,6 +1634,10 @@ function createApp(db, options = {}) {
     // liye env laga hai. Asal live tab hai jab POST refresh kamyab ho.
     const analyticsConfigured = Boolean(process.env.ANALYTICS_API_URL
       && process.env.ANALYTICS_API_KEY && secretUrlOk(process.env.ANALYTICS_API_URL));
+    const metricTotal = (metric) => {
+      const recorded=withData.filter(x=>x.latest[metric]!=null);
+      return recorded.length ? recorded.reduce((n,x)=>n+x.latest[metric],0) : null;
+    };
     res.json({
       days: f.days, platform: f.platform,
       live: false,
@@ -1644,9 +1651,10 @@ function createApp(db, options = {}) {
         platformsWithData: new Set(withData.map((x) => x.platform)).size,
         accountsWithData: withData.length,
         followers: withData.reduce((n, x) => n + x.latest.followers, 0),
-        reach: withData.reduce((n, x) => n + x.latest.reach, 0),
-        engagement: withData.reduce((n, x) => n + x.latest.engagement, 0),
-        posts: withData.reduce((n, x) => n + x.latest.posts_count, 0),
+        reach: metricTotal('reach'),
+        engagement: metricTotal('engagement'),
+        posts: metricTotal('posts_count'),
+        recordedCounts: Object.fromEntries(['reach','engagement','posts_count'].map(k=>[k,withData.filter(x=>x.latest[k]!=null).length])),
       },
       platforms,
     });
@@ -1757,7 +1765,7 @@ function createApp(db, options = {}) {
       const existing = db.prepare("SELECT id FROM stats WHERE user_id = ? AND platform = ? AND omni_norm(account) = omni_norm(?) AND date = ?")
         .get(req.userId, data.platform, data.account || '', data.date);
       const hasNumbers = ['followers', 'reach', 'engagement', 'posts_count']
-        .some((k) => data[k] !== undefined);
+        .some((k) => data[k] != null);
       if (!hasNumbers) { // Cycle 19 (504): number baghair record source 'api' nahi banta
         skipped.push({ platform: data.platform, error: 'koi number nahi aya' }); continue;
       }

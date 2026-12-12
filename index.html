@@ -358,7 +358,7 @@
 
   <section id="s-analytics" class="section">
     <h2 class="pagetitle">Analytics</h2>
-    <p class="sub">Track followers, reach, engagement and posts. Records are entered manually unless a connected provider returns live results.</p>
+    <p class="sub">Review manual metrics and saved provider records.</p>
     <div class="an-range" role="group" aria-label="Date range">
       <button type="button" class="chipbtn" data-range="7" aria-pressed="false" data-act="setAnalyticsRange" data-ev="click" data-args='[7]'>7 days</button>
       <button type="button" class="chipbtn" data-range="30" aria-pressed="true" data-act="setAnalyticsRange" data-ev="click" data-args='[30]'>30 days</button>
@@ -373,7 +373,7 @@
     <h2 class="sectitle">Platform comparison</h2>
     <div class="an-tablewrap" id="an-compare"></div>
     <h2 class="sectitle">Record metrics</h2>
-    <p class="sub">Enter the numbers reported by each platform.</p>
+    <p class="sub">Dates use Karachi time. Leave unknown metrics blank.</p>
     <div class="row row-end6">
       <div><label class="flabel" for="a-platform">Platform</label>
       <select id="a-platform" aria-label="Platform" class="wauto"></select></div>
@@ -381,7 +381,7 @@
       <input id="a-date" type="date" aria-label="Record date" class="wauto"></div>
       <div><label class="flabel" for="a-account">Account</label>
       <select id="a-account" aria-label="Account" class="w170"></select>
-      <p class="hintline">Add a new account in Social accounts first.</p></div>
+      <p class="hintline">Manage accounts in Social accounts.</p></div>
       <div><label class="flabel" for="a-followers">Followers</label>
       <input id="a-followers" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Followers" placeholder="Followers" class="w130"></div>
       <div><label class="flabel" for="a-reach">Reach (last 7 days)</label>
@@ -390,10 +390,10 @@
       <input id="a-engagement" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Engagement (last 7 days)" placeholder="Likes + comments" class="w140"></div>
       <div><label class="flabel" for="a-posts">Posts (last 7 days)</label>
       <input id="a-posts" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Posts (last 7 days)" placeholder="Posts" class="w110"></div>
-      <button type="button" class="btn" data-act="addStat" data-ev="click">Save</button>
+      <button type="button" class="btn" data-act="addStat" data-ev="click">Save</button><button type="button" class="ghost" id="a-cancel-edit" data-act="cancelStatEdit" data-ev="click" hidden>Cancel edit</button>
     </div>
     <div class="toolbar">
-      <input id="a-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search records" placeholder="Search by platform or date" data-act="debouncedRender" data-ev="input" data-args='["renderStats"]'>
+      <input id="a-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search records" placeholder="Platform, account or date" data-act="debouncedRender" data-ev="input" data-args='["renderStats"]'>
       <select id="a-filter" aria-label="Filter by platform" data-act="renderStats" data-ev="change"><option value="">All platforms</option></select>
       <select id="a-sort" aria-label="Sort" data-act="renderStats" data-ev="change"><option value="new">Newest records first</option><option value="followers">Most followers first</option><option value="reach">Highest reach first</option></select>
       <span class="resultcount" id="a-count" role="status"></span>
