@@ -74,7 +74,7 @@ with sync_playwright() as pw:
  p.goto('http://localhost:8794/#queue',wait_until='load')
  p.locator('#q-assignee').select_option('420')
  p.locator('#nav [data-s=calendar]').click()
- p.locator('[data-act=openQueueDay]').click()
+ p.locator('[data-act=openQueueDay]:visible').click()
  rows=p.locator('#posts .item[data-post-id]')
  assert sorted(rows.evaluate_all('(rows)=>rows.map(e=>e.dataset.postId)'))==['100','101','102','103']
  p.locator('#q-date-clear').click()

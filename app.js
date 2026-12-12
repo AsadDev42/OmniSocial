@@ -1014,7 +1014,7 @@ function renderPosts(){
   else if(sort==="platform")list.sort((a,b)=>a.platform.localeCompare(b.platform)||byDateTime(a,b));
   else if(sort==="status")list.sort((a,b)=>(STATUS_ORDER[a.status]-STATUS_ORDER[b.status])||byDateTime(a,b));
   const wsSel=document.getElementById("q-workspace");
-  if(wsSel){const seen=new Map();posts.forEach(p=>{if(p.workspace_id)seen.set(String(p.workspace_id),p.workspace_name||("workspace "+p.workspace_id));});
+  if(wsSel){const seen=new Map(workspaces.map(w=>[String(w.id),w.name]));posts.forEach(p=>{if(p.workspace_id&&!seen.has(String(p.workspace_id)))seen.set(String(p.workspace_id),p.workspace_name||("workspace "+p.workspace_id));});
     const cur=wsSel.value;
     wsSel.innerHTML='<option value="">All posts</option><option value="personal">Personal posts</option>'+[...seen].map(([v,l])=>`<option value="${esc(v)}">Team: ${esc(l)}</option>`).join("");
     wsSel.value=[...wsSel.options].some(o=>o.value===cur)?cur:"";}
@@ -1023,8 +1023,12 @@ function renderPosts(){
   const wf=(document.getElementById("q-workspace")||{}).value||"";
   const af=(document.getElementById("q-assignee")||{}).value||"";
   const dateBtn=document.getElementById("q-date-clear");
+  const dayScope=document.getElementById("q-day-scope");
+  dayScope.hidden=!queueDate;
   dateBtn.hidden=!queueDate;
-  dateBtn.textContent=queueDate?"Clear date filter: "+queueDate:"";
+  dateBtn.textContent="Clear date";
+  const scopeLabel=wsSel?.selectedOptions[0]?.textContent||"All posts";
+  dayScope.querySelector("strong").textContent=queueDate?queueDate+" · "+scopeLabel:"";
   const queueSig=[q,f,pf,sort,wf,af,queueDate,recycleOnly].join("|");
   if(queueSig!==queueShowSig){queueShowSig=queueSig;queueShowLimit=200;} /* Cycle 33 (829) */
   // Cycle 35 (874): har post ke saaray field aik dafa fold hotay
@@ -2052,15 +2056,31 @@ function calMove(d){
 async function calDay(ds){
   const current=editId?preEditDraft:collectComposerDraft();
   const hasDraft=draftHasContent(current);
+  const scope=document.getElementById("cal-workspace").value;
+  const draftWorkspace=current?.workspace||"";
+  const selectedWorkspace=scope==="personal"?"":scope;
+  const freshWorkspace=!hasDraft&&scope?selectedWorkspace:draftWorkspace;
+  if(!hasDraft&&freshWorkspace&&!["owner","admin","editor"].includes(workspaceRole(freshWorkspace))){
+    return toast("You cannot create a post in this workspace. Choose Personal or a workspace where you can edit.");
+  }
   const changing=hasDraft&&current.date!==ds;
+  const scopeDiff=hasDraft&&!!scope&&selectedWorkspace!==draftWorkspace;
   const tz=current?.tz||store.get("sm-tz","Asia/Karachi");
   /* Cycle 22 (590): use the destination draft's timezone when checking the date. */
   const past=ds<todayInTz(tz);
   if(editId&&!(await askConfirm("Leave this edit? The queued post will not change.")))return;
-  if((changing||past)&&!(await askConfirm((changing?"Use "+ds+" for your current draft?":"Create a post for "+ds+"?")+
-    (past?" This date has passed. Marking the post ready makes it due immediately.":""))))return;
+  const destinationLabel=workspaces.find(w=>String(w.id)===draftWorkspace)?.name||(draftWorkspace?"workspace "+draftWorkspace:"Personal");
+  if((changing||past||scopeDiff)&&!(await askConfirm((hasDraft?"Use "+ds+" for your current draft?":"Create a post for "+ds+"?")+
+    (scopeDiff?" Your draft will stay in "+destinationLabel+".":"")+
+    (past?" This date has passed. Marking the post ready makes it due immediately.":""),{safeDefault:true})))return;
   if(editId)cancelEdit();
   openSection("composer");
+  if(!hasDraft){
+    renderComposerWorkspace();
+    document.getElementById("p-workspace").value=freshWorkspace;
+    paintComposerReview();
+    window.__renderCross?.();
+  }
   const date=document.getElementById("p-date");
   date.value=ds;
   if(!document.getElementById("p-time").value)bestTime();
@@ -2076,8 +2096,13 @@ function openQueueDay(ds){
   const workspace=document.getElementById("q-workspace");
   if([...workspace.options].some(o=>o.value===scope))workspace.value=scope;
   renderPosts();
+  document.getElementById("q-day-scope").focus();
 }
-function clearQueueDate(){queueDate="";renderPosts();document.getElementById("q-search").focus();}
+function clearQueueDate(){
+  queueDate="";renderPosts();
+  const input=document.getElementById("q-search");
+  (input.getClientRects().length?input:document.querySelector("#s-queue .qfilter-btn")).focus();
+}
 function calVisible(p){
   const wf=(document.getElementById("cal-workspace")||{}).value||"";
   return !wf||(wf==="personal"?!p.workspace_id:String(p.workspace_id)===wf);
@@ -2085,14 +2110,24 @@ function calVisible(p){
 function calCell(ds,d,extra){
   const dayPosts=posts.filter(p=>p.date===ds&&calVisible(p)).sort((a,b)=>(postDueMs(a)-postDueMs(b))||(a.id-b.id)); /* Cycle 18 (491) + Cycle 19 (518) */
   const today=ds===karachiDate(); /* Cycle 23 (614) */
-  const statusText=dayPosts.length?dayPosts.map(p=>STATUS_LABEL[p.status]||p.status).join(", "):"no posts";
-  return `<div class="day ${today?"today":""}" data-date="${ds}"><button type="button" class="daybtn" aria-label="${ds}, ${plural(dayPosts.length,"post","posts")}, ${esc(statusText)}. Create a post" data-act="calDay" data-ev="click" data-args='["${escArg(ds)}"]'><span class="dnum">${esc(extra||d)}${today?" (today)":""}</span>${dayPosts.length?`<span class="chip chip-count">${plural(dayPosts.length,"post","posts")}</span>`:'<span class="addhint">+ Add post</span>'}</button>${dayPosts.slice(0,calView==="week"?5:3).map(p=>`<button type="button" class="chip" draggable="${!p.workspace_id}" data-post-id="${numId(p.id)}" title="${p.workspace_id?"Open workspace post":"Open post, or drag to change the date"}" aria-label="Open ${esc(p.platform)} post: ${esc(sliceChars(effectiveVariant(p),60))}" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'><b class="cal-plat">${esc(p.platform)}</b>${p.time?" "+esc(p.time):""} ${esc(sliceChars(effectiveVariant(p),28))}${charCount(effectiveVariant(p))>28?"…":""}</button>`).join("")}${dayPosts.length>(calView==="week"?5:3)?`<button type="button" class="chip chip-count" data-act="openQueueDay" data-ev="click" data-args='["${escArg(ds)}"]'>+${dayPosts.length-(calView==="week"?5:3)} more in queue</button>`:""}</div>`;
+  const byStatus=Object.create(null);dayPosts.forEach(p=>{const status=STATUS_LABEL[p.status]||p.status;byStatus[status]=(byStatus[status]||0)+1;});
+  const statusText=Object.entries(byStatus).map(([status,count])=>count+" "+status).join(", ");
+  const populated=dayPosts.length>0,limit=calView==="week"?5:3,countLabel=plural(dayPosts.length,"post","posts");
+  const label=esc(ds+(today?", today":"")+", "+countLabel+(populated?", "+statusText:""));
+  return `<div class="day ${today?"today":""}${populated?" populated":""}" data-date="${ds}">
+    <button type="button" class="daybtn" aria-label="${label}. Create a post" data-act="calDay" data-ev="click" data-args='["${escArg(ds)}"]'>
+      <span class="dnum">${esc(extra||d)}${today?'<span class="cal-today-text"> (today)</span>':""}</span>
+      ${populated?`<span class="chip chip-count">${countLabel}</span>`:'<span class="addhint">+ Add post</span>'}</button>
+    ${populated&&calView==="month"?`<button type="button" class="month-summary" aria-label="${label}. View posts in queue" data-act="openQueueDay" data-ev="click" data-args='["${escArg(ds)}"]'>
+      <span class="dnum">${esc(d)}</span><span class="month-count">${dayPosts.length.toLocaleString("en")}</span></button>`:""}
+    ${dayPosts.slice(0,limit).map(p=>`<button type="button" class="chip day-post" draggable="${!p.workspace_id}" data-post-id="${numId(p.id)}" title="${p.workspace_id?"Open workspace post":"Open post, or drag to change the date"}" aria-label="Open ${esc(p.platform)} post: ${esc(sliceChars(effectiveVariant(p),60))}" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'><b class="cal-plat">${esc(p.platform)}</b>${p.time?" "+esc(p.time):""} ${esc(sliceChars(effectiveVariant(p),28))}${charCount(effectiveVariant(p))>28?"…":""}</button>`).join("")}
+    ${dayPosts.length>limit?`<button type="button" class="chip chip-count day-more" aria-label="View all ${dayPosts.length} posts on ${esc(ds)} in queue" data-act="openQueueDay" data-ev="click" data-args='["${escArg(ds)}"]'>+${dayPosts.length-limit} more</button>`:""}</div>`;
 }
 function renderCal(){
-  const cal=document.getElementById("cal");cal.classList.toggle("week",calView==="week");
+  const cal=document.getElementById("cal");cal.classList.toggle("week",calView==="week");cal.classList.toggle("month",calView==="month");
   // Cycle 7 (147): calendar bhi brand/team wise filter hota hai
   const wsSel=document.getElementById("cal-workspace");
-  if(wsSel){const seen=new Map();posts.forEach(p=>{if(p.workspace_id)seen.set(String(p.workspace_id),p.workspace_name||("workspace "+p.workspace_id));});
+  if(wsSel){const seen=new Map(workspaces.map(w=>[String(w.id),w.name]));posts.forEach(p=>{if(p.workspace_id&&!seen.has(String(p.workspace_id)))seen.set(String(p.workspace_id),p.workspace_name||("workspace "+p.workspace_id));});
     const cur=wsSel.value;
     wsSel.innerHTML='<option value="">All posts</option><option value="personal">Personal posts</option>'+[...seen].map(([v,l])=>`<option value="${esc(v)}">Team: ${esc(l)}</option>`).join("");
     wsSel.value=[...wsSel.options].some(o=>o.value===cur)?cur:"";}
@@ -2113,7 +2148,7 @@ function renderCal(){
   const kParts=karachiDate().split("-").map(Number); /* Cycle 24 (639) */
   const now=new Date(kParts[0],kParts[1]-1,1);now.setMonth(now.getMonth()+calOffset);
   const y=now.getFullYear(),m=now.getMonth();
-  document.getElementById("cal-title").textContent=now.toLocaleString("en",{month:"long",year:"numeric"})+". Choose an empty day to start a post for that date.";
+  document.getElementById("cal-title").textContent=now.toLocaleString("en",{month:"long",year:"numeric"})+". Open a post or choose an empty date to start one.";
   const first=(new Date(y,m,1).getDay()+6)%7,days=new Date(y,m+1,0).getDate(); /* Cycle 14 (388): mahina bhi Monday se, haftay jaisa */
   let html=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=>`<div class="head">${d}</div>`).join("");
   for(let i=0;i<first;i++)html+='<div class="day blank"></div>';

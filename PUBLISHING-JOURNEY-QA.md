@@ -128,3 +128,10 @@ Reproduce with `python scripts/qa_user_journeys.py` and `env -u NODE_USE_ENV_PRO
 - A client can see the exact effective caption, first comment, media link, schedule and current queue status. A change request needs a reason. Review actions explain their effect, including additional confirmation for older links that can change status and may make an overdue post due.
 - Expired or revoked links expose only Close and a recovery instruction; no stale controls. The owner’s list distinguishes client feedback from current queue status and does not retain the raw link.
 - Chromium 390/1440 and a local API test exercised synthetic authorization, consent, feedback-only approval, revision notes, and revocation. No messages, real client reviews, provider sends or deployed changes were made.
+
+## Sequential audit, Pass 15: month calendar
+
+- Phone month cells show a readable date and count instead of clipped post titles and buttons. Tap a populated date to see that day in the queue, or an empty date to plan a post. Desktop still shows up to three posts and a short, date-specific overflow control.
+- The exact date and workspace are visible above Queue results even when phone filters are collapsed. Clearing the date leaves the chosen workspace intact.
+- A new draft started in a writable workspace’s calendar uses that workspace. A read-only or unavailable workspace no longer sends a user into Personal without notice. An existing draft keeps its workspace and requires confirmation before changing its date.
+- Chromium at 390/1440 verified year-boundary navigation, scoped counts, exact post reopening, and date changes; writable workspace handoff used a synthetic signed-in session. No provider or production action.

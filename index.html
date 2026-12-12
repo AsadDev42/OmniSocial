@@ -226,9 +226,9 @@
       <select id="q-workspace" aria-label="Filter by workspace" data-act="renderPosts" data-ev="change"><option value="">All posts</option><option value="personal">Personal posts</option></select>
       <select id="q-assignee" aria-label="Filter by assignee" data-act="renderPosts" data-ev="change" hidden><option value="">All assignees</option></select>
       <button type="button" class="ghost small" id="q-recycle-btn" aria-pressed="false" data-act="toggleRecycleOnly" data-ev="click">Repeating posts</button>
-      <button type="button" class="ghost small" id="q-date-clear" data-act="clearQueueDate" data-ev="click" lang="en" hidden></button>
       <span class="resultcount" id="q-count" role="status"></span>
     </div>
+    <div class="row mb4" id="q-day-scope" tabindex="-1" hidden><strong></strong><button type="button" class="ghost small" id="q-date-clear" data-act="clearQueueDate" data-ev="click">Clear date</button></div>
     <div class="chips mb4" id="q-chips" role="group" aria-label="Status filter"></div>
     <div class="bulkbar" id="bulkbar" role="region" aria-label="Actions for selected posts"></div>
     <div class="list" id="posts"></div>
@@ -249,7 +249,7 @@
       <button type="button" class="ghost small" id="cal-now" data-act="calMove" data-ev="click" data-args='[0]'>Today</button>
       <button type="button" class="ghost small" id="cal-next" data-act="calMove" data-ev="click" data-args='[1]'>Next month</button>
       <select id="cal-workspace" aria-label="Filter calendar by workspace" data-act="renderCal" data-ev="change"><option value="">All posts</option><option value="personal">Personal posts</option></select>
-      <span class="meta-text">Select a date to start a post. Drag a post to move it to another date.</span>
+      <span class="meta-text">Select an empty date to plan a post.</span>
     </div>
     <div class="cal" id="cal"></div>
     <h2 class="sectitle">Weekly plan</h2>
