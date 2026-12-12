@@ -1,5 +1,21 @@
 # OmniSocial — Changelog
 
+## Nayi requirements redesign — 2026-12-12
+
+- REQUIREMENTS.md mein nayi requirements (16-21): saaray connections aik
+  baar, disconnect marzi se, team roles, har platform live preview,
+  dynamic/interactive, design/zuban usool, backend/MCP
+- Connect section 19 platforms ke hisaab se: search, haal ka filter
+  (connected / dobara connect / baqi), count, dobara-connect walay pehle,
+  desktop par do column, khali haal saaf
+- Dashboard best-times rail: connected platforms pehle, 7 dikhte hain,
+  baqi aik click par, 19 rows ki lambi rail khatam
+- Preview tabs: active platform khud nazar mein aa jata hai, kinare par
+  halka fade taake pata chale aagay aur hain
+- Team: invite accept wala hissa band details mein, main kaam (invite,
+  members) pehle nazar ata hai
+- Jo theek tha waisa rakha: composer, queue, calendar, website
+
 ## Har platform ka analytics — 2026-12-12
 
 - Analytics section naya: saaray 19 platforms ke KPI cards (followers,

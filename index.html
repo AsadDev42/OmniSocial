@@ -12,7 +12,7 @@
 <link rel="canonical" href="https://asaddev42.github.io/OmniSocial/website/">
 <meta property="og:title" content="OmniSocial — Free Social Media Scheduler">
 <meta property="og:description" content="Post queue, calendar and brand outreach in one free file.">
-<meta property="og:url" content="https://asaddev42.github.io/OmniSocial/">
+<meta property="og:url" content="https://asaddev42.github.io/OmniSocial/website/">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%2319191b'/><circle cx='50' cy='50' r='14' fill='%238b5cf6'/></svg>">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -372,6 +372,17 @@
   .an-table tr.sel td{background:var(--color-surface)}
   .an-table button.plain{padding:0;font-size:var(--text-base);color:var(--color-text);font-weight:var(--weight-medium)}
   @media(max-width:760px){.an-grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}.an-card{padding:var(--space-4)}}
+
+  /* Requirements redesign (2026-12-12): 19 platforms ke hisaab se tartib */
+  #connect-list{display:grid;gap:var(--space-2)}
+  @media(min-width:980px){#connect-list{grid-template-columns:1fr 1fr}#connect-list .item{height:100%}}
+  #connect-list .item{align-items:center}
+  #pv-tabs{mask-image:linear-gradient(to right,#000 94%,transparent)}
+  .pv-head .who{flex-shrink:0}
+  #best-times .more-times{width:100%;text-align:left;background:none;border:0;color:var(--color-accent-hover);font:inherit;font-size:var(--text-sm);cursor:pointer;padding:var(--space-2) 0;min-height:36px}
+  details.accept-invite{margin-top:var(--space-8)}
+  details.accept-invite summary{cursor:pointer;font-weight:var(--weight-medium);font-size:var(--text-lg);padding:var(--space-2) 0;min-height:40px}
+  details.accept-invite .row{margin-top:var(--space-3)}
 </style>
 </head>
 <body>
@@ -546,6 +557,16 @@
         <a class="ghost" href="ONBOARDING.md" target="_blank" rel="noopener noreferrer">Shuruaat ki guide</a>
       </div>
     </div>
+    <div class="toolbar">
+      <input id="conn-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Platform dhundo" placeholder="Platform dhundo, maslan Pinterest" oninput="renderConnect()">
+      <select id="conn-filter" aria-label="Connection haal se filter karo" onchange="renderConnect()">
+        <option value="">Sab platforms</option>
+        <option value="connected">Sirf connected</option>
+        <option value="reconnect_needed">Dobara connect walay</option>
+        <option value="disconnected">Abhi connect nahi hue</option>
+      </select>
+      <span class="resultcount" id="conn-count" role="status"></span>
+    </div>
     <div class="list" id="connect-list"></div>
   </section>
 
@@ -638,12 +659,12 @@
       <button type="button" class="btn" onclick="inviteMember()">Invite karo</button>
     </div>
     <p class="sub" id="team-invite-out" role="status" style="margin-bottom:var(--space-4)"></p>
-    <h2 class="sectitle">Invite mila hai?</h2>
+    <details class="accept-invite"><summary>Invite mila hai? Team join karo</summary>
     <div class="row" style="margin-bottom:var(--space-4)">
       <input id="team-accept-ws" type="number" min="1" step="1" inputmode="numeric" required aria-label="Workspace number" placeholder="Workspace number" style="width:170px">
       <input id="team-accept-token" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Invite token" placeholder="Invite token yahan daalo" style="flex:2;min-width:200px">
       <button type="button" class="ghost" onclick="acceptInvite()">Team join karo</button>
-    </div>
+    </div></details>
     <h2 class="sectitle">Members</h2>
     <div class="list" id="team-list"></div>
   </section>
@@ -1017,7 +1038,7 @@ const numId=v=>Number.isFinite(+v)?+v:0;
 const _str=(v,n)=>String(v??"").slice(0,n||500);
 const _arr=v=>Array.isArray(v)?v:[];
 function dedupeIds(list){const seen=new Set();list.forEach(x=>{let id=numId(x.id);if(!id||seen.has(id))id=uid();x.id=id;seen.add(id);});return list;}
-function sanitizePosts(v){return dedupeIds(_arr(v).slice(0,5000).filter(x=>x&&typeof x==="object").map(x=>({id:numId(x.id),platform:normPlatform(x.platform),text:_str(x.text,63206),comment:_str(x.comment,2200),media:safeUrl(x.media),date:validDate(x.date)?x.date:"",time:validTime(x.time)?x.time:"",status:STATUS_LABEL[x.status]?x.status:"draft",recycle:[7,14,30].includes(+x.recycle)?+x.recycle:0,order:Number.isFinite(+x.order)?+x.order:0})));}
+function sanitizePosts(v){return dedupeIds(_arr(v).slice(0,5000).filter(x=>x&&typeof x==="object").map(x=>({id:numId(x.id),platform:normPlatform(x.platform),text:_str(x.text,63206),comment:_str(x.comment,2200),media:safeUrl(x.media),date:validDate(x.date)?x.date:"",time:validTime(x.time)?x.time:"",status:STATUS_LABEL[x.status]?x.status:"draft",recycle:[7,14,30].includes(+x.recycle)?+x.recycle:0,order:Number.isFinite(+(x.order??x.sort_order))?+(x.order??x.sort_order):0})));}
 function normBrand(v){
   let b=String(v??"").trim();
   const m=b.match(/instagram\.com\/([A-Za-z0-9._]+)/i);if(m)b=m[1];
@@ -1029,14 +1050,15 @@ function normBrand(v){
 function sanitizeOutreach(v){return dedupeIds(_arr(v).slice(0,5000).filter(x=>x&&typeof x==="object").map(x=>{
   const status=OUT_ORDER.includes(x.status)?x.status:"sent";
   const date=validDate(x.date)?x.date:localDate();
-  const rawDates=(x.statusDates&&typeof x.statusDates==="object"&&!Array.isArray(x.statusDates))?x.statusDates:(x.status_dates&&typeof x.status_dates==="object"?x.status_dates:{});
+  let rawDates=(x.statusDates&&typeof x.statusDates==="object"&&!Array.isArray(x.statusDates))?x.statusDates:(x.status_dates&&typeof x.status_dates==="object"?x.status_dates:{});
+  if(typeof x.status_dates==="string"){try{const parsed=JSON.parse(x.status_dates);if(parsed&&typeof parsed==="object"&&!Array.isArray(parsed))rawDates=parsed;}catch(e){}}
   const statusDates={};OUT_ORDER.forEach(k=>{if(validDate(rawDates[k]))statusDates[k]=rawDates[k];});
   if(!statusDates.sent)statusDates.sent=date;
   if(!statusDates[status])statusDates[status]=validDate(x.statusDate||x.status_date)?(x.statusDate||x.status_date):date;
   return{id:numId(x.id),brand:normBrand(x.brand),from:_str(x.from||x.from_account||"@pixel_2tech",60),date:date,status:status,statusDate:statusDates[status],statusDates:statusDates};
 }).filter(x=>x.brand));}
 function sanitizeStats(v){return _arr(v).slice(0,5000).filter(x=>x&&typeof x==="object").map(x=>({date:validDate(x.date)?x.date:localDate(),platform:normPlatform(x.platform),followers:Math.max(0,Math.floor(+x.followers||0)),reach:Math.max(0,Math.floor(+x.reach||0)),engagement:Math.max(0,Math.floor(+x.engagement||0)),posts_count:Math.max(0,Math.floor(+(x.posts_count??x.posts)||0)),source:["manual","mcp","bulkpublish","upload-post","postfast","api"].includes(x.source)?x.source:"manual"}));}
-function sanitizeBio(v){return _arr(v).slice(0,1000).filter(x=>x&&typeof x==="object"&&safeUrl(x.url)).map(x=>({name:_str(x.name,60),url:safeUrl(x.url)}));}
+function sanitizeBio(v){return _arr(v).slice(0,1000).filter(x=>x&&typeof x==="object"&&safeUrl(x.url)).map((x,i)=>({name:_str(x.name,60),url:safeUrl(x.url),sort:Number.isFinite(+x.sort)?+x.sort:i})).sort((a,b)=>a.sort-b.sort);}
 function sanitizeNotes(v){const out={};if(v&&typeof v==="object"&&!Array.isArray(v))Object.keys(v).slice(0,50).forEach(k=>out[_str(k,40)]=_str(v[k],500));return out;}
 function sanitizeConnected(v){const out={};CONNECT_PLATFORMS.forEach(p=>out[p.name]=!!(v&&typeof v==="object"&&v[p.name]));if(v&&typeof v==="object"){if(v.Facebook)out["Facebook Page"]=true;if(v.LinkedIn)out["LinkedIn Profile"]=true;if(v.Telegram)out["Telegram Channel"]=true;}return out;}
 posts=sanitizePosts(posts);outreach=sanitizeOutreach(outreach);stats=sanitizeStats(stats);bio=sanitizeBio(bio);
@@ -1457,7 +1479,7 @@ function calDay(ds){document.querySelector('[data-s="composer"]').click();
 function calCell(ds,d,extra){
   const dayPosts=posts.filter(p=>p.date===ds).sort((a,b)=>(a.time||"99")<(b.time||"99")?-1:1);
   const today=ds===localDate();
-  return `<button type="button" class="day ${today?"today":""}" data-date="${ds}" aria-label="${ds} ki post banao" onclick="calDay('${ds}')"><span class="dnum">${esc(extra||d)}${today?" (aaj)":""}</span>${dayPosts.length?`<span class="chip chip-count">${plural(dayPosts.length,"post","posts")}</span>`:'<span class="addhint">+ post lagao</span>'}${dayPosts.slice(0,calView==="week"?5:3).map(p=>`<span class="chip" draggable="true" data-post-id="${numId(p.id)}" title="Drag karke date badlo"><b style="color:var(--color-text);font-weight:var(--weight-medium)">${esc(p.platform)}</b>${p.time?" "+esc(p.time):""} ${esc(p.text.slice(0,28))}…</span>`).join("")}</button>`;
+  return `<button type="button" class="day ${today?"today":""}" data-date="${ds}" aria-label="${ds} ki post banao" onclick="calDay('${ds}')"><span class="dnum">${esc(extra||d)}${today?" (aaj)":""}</span>${dayPosts.length?`<span class="chip chip-count">${plural(dayPosts.length,"post","posts")}</span>`:'<span class="addhint">+ post lagao</span>'}${dayPosts.slice(0,calView==="week"?5:3).map(p=>`<span class="chip" draggable="true" data-post-id="${numId(p.id)}" title="Drag karke date badlo"><b style="color:var(--color-text);font-weight:var(--weight-medium)">${esc(p.platform)}</b>${p.time?" "+esc(p.time):""} ${esc(p.text.slice(0,28))}${p.text.length>28?"…":""}</span>`).join("")}</button>`;
 }
 function renderCal(){
   const cal=document.getElementById("cal");cal.classList.toggle("week",calView==="week");
@@ -1541,7 +1563,14 @@ function renderConnect(){
     (backend.token?"Backend mode: jo connection server par hai wahi yahan dikhta hai. ":"Local mode: yahan ka Connected sirf is browser ka nishaan hai, asal connection BulkPublish par check karo. Backend login karo to connection server par save rahega. ")+
     done+" / "+CONNECT_PLATFORMS.length+" connect hain."+(need?" "+need+" ko dobara connect karna hai, token expire ho gaya.":"");
   const label={connected:"Connected hai",reconnect_needed:"Dobara connect karo",pending:"Connect adhoora hai",disconnected:"Connect nahi hua"};
-  document.getElementById("connect-list").innerHTML=CONNECT_PLATFORMS.map(p=>{
+  const q=(document.getElementById("conn-search")?.value||"").trim().toLowerCase();
+  const f=document.getElementById("conn-filter")?.value||"";
+  const rank={reconnect_needed:0,pending:1,connected:2,disconnected:3};
+  const rows=CONNECT_PLATFORMS
+    .filter(p=>(!q||p.name.toLowerCase().includes(q))&&(!f||connStatus(p)===f||(f==="disconnected"&&connStatus(p)==="pending")))
+    .slice().sort((a,b)=>rank[connStatus(a)]-rank[connStatus(b)]);
+  const cc=document.getElementById("conn-count");if(cc)cc.textContent=rows.length+" / "+CONNECT_PLATFORMS.length+" platforms";
+  document.getElementById("connect-list").innerHTML=rows.length?rows.map(p=>{
     const st=connStatus(p),c=connFor(p.name);
     const acts=st==="connected"
       ? `<button type="button" class="plain" onclick="disconnectPlatform('${p.name}')">Disconnect karo</button>`
@@ -1551,7 +1580,8 @@ function renderConnect(){
     return `<div class="item"><div class="main">
      <div class="title">${esc(p.name)} <span class="badge ${st==="connected"?"posted":st==="reconnect_needed"?"due":"draft"}">${label[st]||esc(st)}</span></div>
      <div class="desc">${esc(p.hint)} — MCP: ${esc(p.mcp)}${c&&c.handle?" — "+esc(c.handle):""}${c&&c.connected_at?" — connect hua: "+esc(String(c.connected_at).slice(0,10)):""}</div>
-   </div><div class="acts" style="align-items:center">${acts}</div></div>`;}).join("");
+   </div><div class="acts" style="align-items:center">${acts}</div></div>`;}).join("")
+    :'<div class="empty"><b>Koi platform nahi mila.</b> Naam theek likho ya filter Sab platforms kar do.</div>';
   renderNavCounts();
 }
 async function loadConnections(){
@@ -1567,7 +1597,10 @@ async function loadConnections(){
   renderConnect();
 }
 async function connectPlatform(name){
-  const handle=prompt(name+" ka account handle likho, maslan @pixel_2tech","")||"";
+  const handleInput=prompt(name+" ka account handle likho, maslan @pixel_2tech","");
+  if(handleInput===null)return; // cancel: provider site bhi nahi khulti (issue 41)
+  const handle=handleInput.trim();
+  if(!handle)return toast("Handle likho, baghair handle account pehchana nahi jayega");
   const info=PLATFORM_DEFS.find(p=>p.name===name)||{};
   const provider=info.mcp&&info.mcp.includes("BulkPublish")?"bulkpublish":info.mcp&&info.mcp.includes("Upload-Post")?"upload-post":"manual";
   if(!backend.token){
@@ -1724,11 +1757,15 @@ function renderOutreach(){
 }
 function cycleOutreach(id){const o=outreach.find(x=>x.id===id);if(!o)return toast("Ye brand ab nahi mila");
   const before=JSON.parse(JSON.stringify(o));
-  const next=OUT_ORDER[(OUT_ORDER.indexOf(o.status)+1)%OUT_ORDER.length];
   const today=localDate();
+  let next;
+  if(o.status==="closed"){
+    if(!confirm(o.brand+" band hai. Dobara DM bhej kar nayi koshish shuru kar dein? Purani tareekhein history mein rahengi."))return;
+    next="sent";
+  }else next=OUT_ORDER[OUT_ORDER.indexOf(o.status)+1];
   o.status=next;o.statusDate=today;
   if(!o.statusDates||typeof o.statusDates!=="object")o.statusDates={sent:o.date};
-  if(next==="sent"){o.date=today;o.statusDates={sent:today};}
+  if(next==="sent"){o.date=today;o.statusDates.sent=today;}
   else o.statusDates[next]=today;
   if(!store.set("sm-outreach",outreach)){Object.assign(o,before);return;}
   preserveFocus(()=>{renderOutreach();renderDash();});
@@ -2006,7 +2043,7 @@ function renderPreview(){
   const comment=document.getElementById("p-comment").value.trim();
   const date=document.getElementById("p-date").value,time=document.getElementById("p-time").value;
   document.getElementById("pv-who").textContent=plat+" par aisa dikhega";
-  document.querySelectorAll(".pvtab").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.pv===plat)));
+  document.querySelectorAll(".pvtab").forEach(b=>{const on=b.dataset.pv===plat;b.setAttribute("aria-selected",String(on));if(on)b.scrollIntoView({block:"nearest",inline:"nearest"});});
   const visible=text.slice(0,lim),cut=text.slice(lim,lim+280);
   const initials=info.who.replace(/^@/,"").split(/[\s._-]+/).filter(Boolean).slice(0,2).map(x=>x[0].toUpperCase()).join("")||"OS";
   document.getElementById("pv-body").innerHTML=`<div class="pv-card">
@@ -2031,7 +2068,15 @@ function fillPlatformSelect(id,all){const el=document.getElementById(id);if(!el)
 ["p-platform","a-platform"].forEach(id=>fillPlatformSelect(id,false));
 ["q-platform","a-filter"].forEach(id=>fillPlatformSelect(id,true));
 document.getElementById("pv-tabs").innerHTML=PLATFORM_DEFS.map(p=>`<button type="button" class="pvtab" role="tab" data-pv="${esc(p.name)}">${esc(p.name)}</button>`).join("");
-document.getElementById("best-times").innerHTML=PLATFORM_DEFS.map(p=>`<div><span>${esc(p.name)}</span><b>${esc(p.bestLabel)}</b></div>`).join("");
+let showAllTimes=false;
+function renderBestTimes(){
+  const el=document.getElementById("best-times");if(!el)return;
+  const sorted=PLATFORM_DEFS.slice().sort((a,b)=>(connected[b.name]?1:0)-(connected[a.name]?1:0));
+  const rows=showAllTimes?sorted:sorted.slice(0,7);
+  el.innerHTML=rows.map(p=>`<div><span>${esc(p.name)}${connected[p.name]?" — connected":""}</span><b>${esc(p.bestLabel)}</b></div>`).join("")
+    +(PLATFORM_DEFS.length>7?`<button type="button" class="more-times" onclick="showAllTimes=!showAllTimes;renderBestTimes()">${showAllTimes?"Kam dikhao":"Baqi "+(PLATFORM_DEFS.length-7)+" platforms ke waqt bhi dikhao"}</button>`:"");
+}
+renderBestTimes();
 document.querySelectorAll(".pvtab").forEach(b=>b.addEventListener("click",()=>{previewPlatform=b.dataset.pv;renderPreview();}));
 ["p-text","p-media","p-comment","p-date","p-time"].forEach(id=>{
   document.getElementById(id).addEventListener("input",renderPreview);
@@ -2099,7 +2144,7 @@ onEnter("be-email",()=>backendAuth("login"));
 onEnter("be-pass",()=>backendAuth("login"));
 const themeBtn=document.getElementById("theme-toggle");
 function paintTheme(){const light=document.documentElement.dataset.theme==="light";
-  themeBtn.textContent=light?"Dark theme":"Light theme";themeBtn.setAttribute("aria-pressed",String(light));}
+  themeBtn.textContent=light?"Dark theme karo":"Light theme karo";themeBtn.setAttribute("aria-pressed",String(light));}
 themeBtn.addEventListener("click",()=>{const next=document.documentElement.dataset.theme==="light"?"dark":"light";
   document.documentElement.dataset.theme=next;try{localStorage.setItem("sm-theme",next)}catch(e){}paintTheme();});
 paintTheme();
@@ -2130,7 +2175,8 @@ async function beFetch(path,opts){
   setSync("busy","Backend se baat ho rahi hai…");
   const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),30000);
   let res;try{res=await fetch(url+path,Object.assign({signal:ctrl.signal,headers:{"Content-Type":"application/json",...(backend.token?{Authorization:"Bearer "+backend.token}:{})}},opts||{}));}
-  catch(e){throw new Error(e.name==="AbortError"?"Server ne 30 second mein jawab nahi diya, dobara try karo":"Server tak nahi pahuncha, address aur internet check karo")}
+  catch(e){setSync("err","Backend tak nahi pahuncha, local data mehfooz hai");
+    throw new Error(e.name==="AbortError"?"Server ne 30 second mein jawab nahi diya, dobara try karo":"Server tak nahi pahuncha, address aur internet check karo")}
   finally{clearTimeout(timer)}
   const data=await res.json().catch(()=>({}));
   if(!res.ok){setSync("err","Backend ne mana kiya, Library mein wajah likhi hai");throw new Error(data.error||("Server jawab: "+res.status));}
@@ -2142,23 +2188,29 @@ async function backendAuth(mode){
   const pass=document.getElementById("be-pass").value;
   if(!backend.url||!backend.email||!pass)return toast("Address, email aur password, teeno likho");
   try{
-    const data=await beFetch("/api/auth/"+mode,{method:"POST",body:JSON.stringify({email:backend.email,password:pass,name:"Asad Farooq"})});
+    const data=await beFetch("/api/auth/"+mode,{method:"POST",body:JSON.stringify({email:backend.email,password:pass})});
     backend.token=data.token;const beSaved=store.set("sm-backend",backend);document.getElementById("be-pass").value="";syncDone("Backend login ho gaya,");
     if(!beSaved)toast("Login ho gaya lekin browser mein save nahi hua, refresh par dobara login karna parega");
-    beStatus("Login ho gaya: "+backend.email+" ("+backend.url+")");loadConnections();loadTeam();
+    beStatus("Login ho gaya: "+backend.email+" ("+backend.url+")");
+    connections=[];myRole="";workspaceId=null;teamMembers=[];
+    loadConnections();loadTeam();
     toast(mode==="register"?"Account ban gaya, login ho gaya":"Login ho gaya");
   }catch(e){beStatus("Nahi hua: "+e.message);toast(e.message);}
 }
-function backendLogout(){backend.token="";beSave();syncIdle();beStatus("Backend logout ho gaya, local data waisa hi hai");toast("Backend logout ho gaya");}
+function backendLogout(){backend.token="";beSave();
+  connections=[];myRole="";workspaceId=null;teamMembers=[];
+  syncIdle();renderConnect();renderTeam();
+  beStatus("Backend logout ho gaya, local data waisa hi hai");toast("Backend logout ho gaya");}
 async function backendPush(){
   if(!backend.token)return toast("Pehle login karo");
   try{
     const data=await beFetch("/api/sync",{method:"POST",body:JSON.stringify({
-      posts:posts,
+      posts:posts.map(p=>Object.assign({},p,{sort_order:Math.max(0,Math.round(+p.order||0))})),
       outreach:outreach.map(o=>({brand:o.brand,from_account:o.from||"",date:o.date||"",status:o.status,status_date:o.statusDate||o.date||"",status_dates:o.statusDates||{}})),
       stats:stats,
-      bio:bio,
-      accounts:PLATFORMS.map((p,i)=>({platform:p.name,handle:p.user,note:notes[i]||"",connected:!!connected[CONNECT_PLATFORMS.find(c=>p.name.startsWith(c.name))?.name]}))
+      bio:bio.map((b,i)=>({name:b.name,url:b.url,sort:i})),
+      accounts:PLATFORMS.map((p,i)=>{const base=p.name.split(" — ")[0];
+        return {platform:base,handle:p.user,note:notes[i]||"",connected:!!connected[base]};})
     })});
     syncDone("Server par save ho gaya,");
     beStatus("Server par save ho gaya: "+plural(data.counts.posts||0,"post","posts")+", "+plural(data.counts.outreach||0,"outreach brand","outreach brands")+", "+plural(data.counts.bio||0,"bio link","bio links"));
@@ -2181,9 +2233,10 @@ async function backendPull(){
       const seenConn={};
       d.accounts.forEach(a=>{
         if(!a||typeof a!=="object")return;
-        const i=PLATFORMS.findIndex(x=>x.name===a.platform);
-        if(i>=0)newNotes[i]=_str(a.note,500);
-        const c=CONNECT_PLATFORMS.find(x=>String(a.platform||"").startsWith(x.name));
+        const i=PLATFORMS.findIndex(x=>x.name.split(" — ")[0]===a.platform&&x.user===a.handle);
+        const j=i>=0?i:PLATFORMS.findIndex(x=>x.name===a.platform);
+        if(j>=0)newNotes[j]=_str(a.note,500);
+        const c=CONNECT_PLATFORMS.find(x=>x.name===a.platform);
         if(c){seenConn[c.name]=true;if(a.connected)newConnected[c.name]=true;}
       });
       CONNECT_PLATFORMS.forEach(c=>{if(seenConn[c.name]&&!newConnected[c.name])newConnected[c.name]=false;});
@@ -2207,7 +2260,7 @@ async function backendPull(){
   if(backend.token){beStatus("Backend login save hai: "+(backend.email||"")+" ("+backend.url+")");loadConnections();loadTeam();}
   syncIdle();
   setInterval(()=>{if(backend.token&&backend.url&&!document.hidden){
-    fetch(backend.url.replace(/\/$/,"")+"/api/health").then(r=>{if(r.ok)syncDone("Backend zinda hai, check hua");else setSync("err","Backend jawab nahi de raha");})
+    fetch(backend.url.trim().replace(/\/+$/,"")+"/health").then(r=>{if(r.ok)syncDone("Backend zinda hai, check hua");else setSync("err","Backend jawab nahi de raha");})
     .catch(()=>setSync("err","Backend tak nahi pahuncha, local data mehfooz hai"));
   }},120000);
 })();
@@ -2245,14 +2298,17 @@ function clearQueueFilters(){document.getElementById("q-search").value="";
 function bulkStatus(status){
   const ids=[...selectedPosts].filter(id=>posts.some(p=>p.id===id));
   if(!ids.length)return;
-  if(status==="ready"&&ids.some(id=>!posts.find(p=>p.id===id).date))
-    return toast("Kuch posts ki date nahi lagi, pehle date do phir ready karo");
   const snap=JSON.parse(JSON.stringify(posts));
-  ids.forEach(id=>{const p=posts.find(x=>x.id===id);p.status=status;
+  let done=0,skipped=0;
+  ids.forEach(id=>{const p=posts.find(x=>x.id===id);
+    if(status==="ready"&&!p.date){skipped++;return;}
+    p.status=status;done++;
     if(status==="posted"&&!p.date)p.date=localDate();});
+  if(!done)return toast("In posts ki date nahi lagi, pehle date do phir ready karo");
   if(!store.set("sm-posts",posts)){posts=snap;return;}
   selectedPosts.clear();renderPosts();renderDash();
-  toast(plural(ids.length,"post","posts")+" "+STATUS_LABEL[status]+" ho gayin");}
+  toast(plural(done,"post","posts")+" "+STATUS_LABEL[status]+" ho gayin"
+    +(skipped?". "+plural(skipped,"post","posts")+" date na honay se reh gayin":""));}
 function bulkCopy(){
   const sel=posts.filter(p=>selectedPosts.has(p.id));
   if(!sel.length)return;
