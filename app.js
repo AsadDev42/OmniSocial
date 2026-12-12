@@ -279,7 +279,7 @@ const normPlatform=v=>resolvePlatform(v)||"Instagram";
 let uidLast=0;
 const uid=()=>{const now=Date.now()*1000;uidLast=now>uidLast?now:uidLast+1;return uidLast;};
 const STATUS_LABEL={draft:"Draft",review:"In review",ready:"Ready",posted:"Posted"};
-const OUT_LABEL={sent:"Message sent",followup:"Follow-up 1",followup2:"Follow-up 2",replied:"Replied",closed:"Band"};
+const OUT_LABEL={sent:"Message sent",followup:"Follow-up 1",followup2:"Follow-up 2",replied:"Replied",closed:"Closed"};
 const OUT_ORDER=["sent","followup","followup2","replied","closed"];
 const plural=(n,one,many)=>n+" "+(n===1?one:many);
 // Cycle 10 (291): emoji/aksar harf aik character gina jata hai,
@@ -355,15 +355,19 @@ const normHandle40=v=>{const s=String(v||"").trim();const m=/^(?:https?:\/\/)?(?
 /* Cycle 26 (682): search mein Ä ki dono shaklain aik hain */
 const normSearch=v=>String(v??"").normalize("NFC").toLowerCase();
 const daysSince=ds=>validDate(ds)?Math.round((Date.parse(karachiDate()+"T00:00:00Z")-Date.parse(ds+"T00:00:00Z"))/86400000):0; /* Cycle 21 (562) */ /* Cycle 16 (435): DST wala 23 ghantay ka din bhi aik din hai */
-const isDue=o=>{
-  const sent=(o.statusDates&&o.statusDates.sent)||o.date;
-  const fu=(o.statusDates&&o.statusDates.followup)||o.statusDate||o.date;
-  return (o.status==="sent"&&daysSince(sent)>=3)||(o.status==="followup"&&daysSince(fu)>=4);
-};
+function outreachDueDate(o){
+  if((backend.token&&outreachBlockToken!==backend.token)||isOutreachBlocked(o.brand))return "";
+  const sent=o.statusDates?.sent||o.date;
+  const first=o.statusDates?.followup||o.statusDate||o.date;
+  if(o.status==="sent"&&validDate(sent))return addDaysISO(sent,3)||"";
+  if(o.status==="followup"&&validDate(first))return addDaysISO(first,4)||"";
+  return "";
+}
+const isDue=o=>{const due=outreachDueDate(o);return !!due&&due<=karachiDate();};
 /* Cycle 8 (243): saveAll beech mein ruk gaya ho (marker mojood) to tmp
    wala poora naya data wapis lagta hai, aadha naya aadha purana nahi. */
 try{if(localStorage.getItem("sm-save-marker")==="1"){
-  ["sm-posts","sm-outreach","sm-stats","sm-bio","sm-notes","sm-connected","sm-custom","sm-media","sm-inbox"].forEach(k=>{
+  ["sm-posts","sm-outreach","sm-outreach-opt-outs","sm-stats","sm-bio","sm-notes","sm-connected","sm-custom","sm-media","sm-inbox"].forEach(k=>{
     const t=localStorage.getItem(k+"-tmp");if(t!==null)localStorage.setItem(k,t);});
   localStorage.removeItem("sm-save-marker");}}catch(e){}
 let notes=store.get("sm-notes",{}),posts=store.get("sm-posts",[]),stats=store.get("sm-stats",[]),outreach=store.get("sm-outreach",[]),connected=store.get("sm-connected",{}),bio=store.get("sm-bio",[]),inbox=store.get("sm-inbox",[]);
@@ -602,12 +606,12 @@ function makeLocalRepeat(source,target,order=nextOrder()){
 }
 const addHistory=(p,what)=>{if(!Array.isArray(p.history))p.history=[];p.history.push({at:karachiDate(),what:what});p.history=p.history.slice(-30);}; /* Cycle 23 (614) */
 const nextOrder=()=>Math.min(100000000,posts.reduce((m,x)=>Math.max(m,+x.order||0),-1)+1); /* Cycle 36 (881): order had se aagay ja kar sync nahi girata */
-function snapshotAll(){return JSON.parse(JSON.stringify({posts:posts,outreach:outreach,stats:stats,bio:bio,notes:notes,connected:connected,customItems:customItems,mediaLinks:mediaLinks,inbox:inbox,employees:employees,assignees:assignees}));}
-function restoreAll(snap){posts=snap.posts;outreach=snap.outreach;stats=snap.stats;bio=snap.bio;notes=snap.notes;connected=snap.connected;if(snap.customItems)customItems=snap.customItems;if(snap.mediaLinks)mediaLinks=snap.mediaLinks;if(snap.inbox)inbox=snap.inbox;if(snap.employees)employees=snap.employees;if(snap.assignees)assignees=snap.assignees;}
+function snapshotAll(){return JSON.parse(JSON.stringify({posts:posts,outreach:outreach,outreachBlocks:outreachBlocks,stats:stats,bio:bio,notes:notes,connected:connected,customItems:customItems,mediaLinks:mediaLinks,inbox:inbox,employees:employees,assignees:assignees}));}
+function restoreAll(snap){posts=snap.posts;outreach=snap.outreach;if(snap.outreachBlocks)outreachBlocks=snap.outreachBlocks;stats=snap.stats;bio=snap.bio;notes=snap.notes;connected=snap.connected;if(snap.customItems)customItems=snap.customItems;if(snap.mediaLinks)mediaLinks=snap.mediaLinks;if(snap.inbox)inbox=snap.inbox;if(snap.employees)employees=snap.employees;if(snap.assignees)assignees=snap.assignees;}
 function saveAll(){
   // Cycle 6 (213): pehle temp keys, phir asal. Beech mein fail ho to
   // purana data aadha naya aadha purana nahi banta.
-  const pairs=[["sm-posts",posts],["sm-outreach",outreach],["sm-stats",stats],["sm-bio",bio],["sm-notes",notes],["sm-connected",connected],["sm-custom",customItems],["sm-media",mediaLinks],["sm-inbox",inbox],["sm-employees",employees],["sm-assign",assignees]];
+  const pairs=[["sm-posts",posts],["sm-outreach",outreach],[OUTREACH_BLOCK_KEY,outreachBlocks],["sm-stats",stats],["sm-bio",bio],["sm-notes",notes],["sm-connected",connected],["sm-custom",customItems],["sm-media",mediaLinks],["sm-inbox",inbox],["sm-employees",employees],["sm-assign",assignees]];
   /* Cycle 23 (616): fail par tmp/marker peeche nahi rehta, aur aadha
      likha gaya data purani shakl par wapis jata hai. Wapis lagana bhi
      fail ho tabhi marker rehta hai taake reload par poora naya data
@@ -721,6 +725,7 @@ document.getElementById("nav").addEventListener("click",e=>{
   // Cycle 6 (124): sirf khula section render hota hai
   ({dashboard:renderDash,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,
     accounts:renderAccounts,analytics:renderStats,whatsapp:renderWhatsApp,library:()=>{renderBio();renderLibrary();renderMediaLinks();renderCustomItems();}}[b.dataset.s]||(()=>{}))();
+  if(["outreach","dashboard"].includes(b.dataset.s)&&backend.token)refreshOutreachBlocks();
   if(b.dataset.s==="whatsapp")checkWhatsApp();
   if(b.dataset.s==="connect")loadConnections();
   if(b.dataset.s==="team")loadTeam();
@@ -3357,7 +3362,131 @@ async function removeMember(memberId,email,btn,isInvite){
   finally{if(btn)btn.disabled=false;}
 }
 
-function addOutreach(){
+const OUTREACH_BLOCK_KEY="sm-outreach-opt-outs";
+const outreachKey=brand=>normSearch(String(brand||"").trim().replace(/^@+/,"").replace(/\s+/g," "));
+function cleanOutreachBlocks(entries){
+  const map=new Map();
+  for(const value of (Array.isArray(entries)?entries:[]).slice(0,10000)){
+    const brand=normBrand(typeof value==="string"?value:value?.brand);
+    if(!brand||hasBadChars(brand))continue;
+    if(map.size>=5000&&!map.has(outreachKey(brand)))break;
+    map.set(outreachKey(brand),{brand});
+  }
+  return [...map.values()];
+}
+let outreachBlocks=cleanOutreachBlocks(store.get(OUTREACH_BLOCK_KEY,[]));
+let remoteOutreachBlocks=[],outreachBlockToken="";
+window.addEventListener("storage",event=>{
+  if(event.key!==OUTREACH_BLOCK_KEY)return;
+  outreachBlocks=cleanOutreachBlocks(store.get(OUTREACH_BLOCK_KEY,[]));
+  renderOutreach();renderDash();
+});
+function allOutreachBlocks(){
+  return cleanOutreachBlocks([...outreachBlocks,...(outreachBlockToken===backend.token?remoteOutreachBlocks:[])]);
+}
+const outreachBlockIndex=new WeakMap();
+function blockKeys(rows){
+  if(!outreachBlockIndex.has(rows))outreachBlockIndex.set(rows,new Set(rows.map(x=>outreachKey(x.brand))));
+  return outreachBlockIndex.get(rows);
+}
+function isOutreachBlocked(brand){
+  const key=outreachKey(brand);
+  return !!key&&(blockKeys(outreachBlocks).has(key)
+    ||(outreachBlockToken===backend.token&&blockKeys(remoteOutreachBlocks).has(key)));
+}
+async function fetchOutreachBlocks(){
+  const token=backend.token;
+  if(!token)return true;
+  try{
+    const data=await beFetch("/api/outreach/opt-outs");
+    if(token!==backend.token||!Array.isArray(data.opt_outs))return false;
+    remoteOutreachBlocks=cleanOutreachBlocks(data.opt_outs);
+    outreachBlockToken=token;
+    return true;
+  }catch(e){return false;}
+}
+async function refreshOutreachBlocks(){
+  if(await fetchOutreachBlocks()){renderOutreach();renderDash();}
+}
+async function allowOutreachStatus(brand){
+  if(backend.token&&!await fetchOutreachBlocks()){
+    toast("Could not check the server’s do-not-contact list. No contact status was changed.");return false;
+  }
+  if(isOutreachBlocked(brand)){toast(brand+" is on the do-not-contact list.");return false;}
+  return true;
+}
+function renderOutreachBlocks(){
+  let section=document.getElementById("outreach-opt-outs");
+  if(!section){
+    section=document.createElement("details");section.id="outreach-opt-outs";section.className="mb4";
+    document.getElementById("outreach-list").after(section);
+  }
+  const rows=allOutreachBlocks();
+  section.innerHTML='<summary>Do not contact ('+rows.length+')</summary>'+
+    '<p class="sub">These stops apply across sending accounts and stay in place if you delete a brand record.</p>'+
+    '<button type="button" class="ghost small" data-act="blockOutreachByName" data-ev="click">Add a do-not-contact brand</button>'+
+    rows.map(({brand})=>`<div class="row mt2"><span>${esc(brand)}</span><button type="button" class="plain" data-act="setOutreachBlock" data-ev="click" data-args='["${escArg(brand)}",false]'>Remove stop for ${esc(brand)}</button></div>`).join("");
+}
+function closeBlockedHistory(brand){
+  const key=outreachKey(brand);
+  const old=JSON.parse(JSON.stringify(outreach));
+  let changed=false;
+  outreach.forEach(o=>{
+    if(outreachKey(o.brand)!==key||!["sent","followup","followup2"].includes(o.status))return;
+    o.status="closed";o.statusDate=karachiDate();o.statusDates={...(o.statusDates||{}),closed:o.statusDate};changed=true;
+  });
+  if(changed&&!store.set("sm-outreach",outreach)){outreach=old;return false;}
+  return true;
+}
+async function blockOutreachByName(){
+  const entered=await askPrompt("Brand name or handle to mark Do not contact","");
+  if(entered!==null)return setOutreachBlock(entered,true);
+}
+let changingOutreachBlock=false;
+async function setOutreachBlock(value,blocked){
+  const brand=normBrand(value);
+  if(!brand||hasBadChars(brand))return toast("Enter a brand name or handle, not a link.");
+  if(changingOutreachBlock)return;
+  const currentToken=backend.token,key=outreachKey(brand);
+  if(!(await askConfirm(blocked?"Stop contact with "+brand+" across all sending accounts? Existing history will be kept."
+    :"Remove the do-not-contact stop for "+brand+"? Do this only if contact is appropriate again. Closed records stay closed.",
+    {safeDefault:true})))return;
+  if(currentToken!==backend.token)return toast("The signed-in account changed. No stop was changed.");
+  if(changingOutreachBlock)return;
+  changingOutreachBlock=true;
+  try{
+    if(blocked){
+      if(!outreachBlocks.some(x=>outreachKey(x.brand)===key)&&outreachBlocks.length>=5000)
+        return toast("The browser’s do-not-contact list is full.");
+      const combined=cleanOutreachBlocks([...outreachBlocks,{brand}]);
+      if(!store.set(OUTREACH_BLOCK_KEY,combined))return toast("Could not save the do-not-contact stop.");
+      outreachBlocks=combined;closeBlockedHistory(brand);
+    }else if(!closeBlockedHistory(brand))return toast("Could not close the existing record. The stop is still active.");
+    if(currentToken){
+      try{
+        const result=await beFetch("/api/outreach/opt-outs",{method:"POST",body:JSON.stringify({brand,blocked})});
+        if(currentToken!==backend.token||result.ok!==true||result.blocked!==blocked)
+          throw new Error("The server did not confirm the change.");
+        await fetchOutreachBlocks();
+        if(currentToken!==backend.token)return;
+        if(!blocked)remoteOutreachBlocks=remoteOutreachBlocks.filter(x=>outreachKey(x.brand)!==key);
+      }catch(e){
+        return toast(blocked?"Do not contact saved in this browser. Server sync failed.":"Could not remove the server stop. It is still active here.");
+      }
+    }
+    if(!blocked){
+      const next=outreachBlocks.filter(x=>outreachKey(x.brand)!==key);
+      if(!store.set(OUTREACH_BLOCK_KEY,next))return toast("The stop could not be removed from this browser.");
+      outreachBlocks=next;
+    }
+    toast(blocked?"Do not contact saved for "+brand+". No message was sent.":"Stop removed for "+brand+". Closed records stayed closed.");
+  }finally{
+    changingOutreachBlock=false;
+    preserveFocus(()=>{renderOutreach();renderDash();});
+  }
+}
+
+async function addOutreach(){
   const brandEl=document.getElementById("o-brand");
   const brand=normBrand(brandEl.value);
   if(!brand)return toast(/\/|:\/\//.test(brandEl.value)?"Enter a brand name or handle, not a profile URL.":"Enter the brand name."); /* Cycle 34 (841) */
@@ -3366,6 +3495,7 @@ function addOutreach(){
   if(brand.startsWith("@")&&badHandleShape(brand))return toast("Brand sirf @handle ya naam likho, ajeeb nishan wala handle nahi chalta"); /* Cycle 37 (901) */
   if(hasBadChars(brandEl.value)||hasBadChars(document.getElementById("o-issue").value)) /* Cycle 36 (878) */
     return toast("Remove hidden control characters or paste plain text.");
+  if(!await allowOutreachStatus(brand))return;
   // Cycle 7 (225): duplicate brand add nahi hota. Pehle confirm par
   // add ho jata tha, phir backend sync poora ruk jata tha.
   if(outreach.some(x=>normSearch(normBrand(x.brand))===normSearch(brand))) /* Cycle 27 (705) */
@@ -3385,48 +3515,53 @@ function addOutreach(){
 }
 function outreachHTML(o){
   const days=daysSince(o.date);
-  const due=isDue(o)?(o.status==="sent"?"First follow-up due":"Second follow-up due"):"";
+  const blocked=isOutreachBlocked(o.brand),due=outreachDueDate(o),today=karachiDate();
+  const dueText=due?(o.status==="sent"?"First follow-up":"Second follow-up")+" · "+
+    (due<today?"Overdue":due===today?"Due today":"Upcoming")+" · "+due:"";
   const badgeCls=o.status==="replied"?"posted":o.status==="closed"?"closed":"ready";
   return `<div class="item"><div class="main">
     <div class="meta"><span>${o.from?esc(o.from):"No account recorded"}</span><span>DM: ${esc(o.date)}</span><span>${days===0?"Today":plural(days,"day ago","days ago")}</span>
     <span class="badge ${badgeCls}">${OUT_LABEL[o.status]||esc(o.status)}</span>
     <span>${esc(OUT_LABEL[o.status]||o.status)}: ${esc(o.statusDate||o.date)}</span>
-    ${due?`<span class="badge due">${due}</span>`:""}</div>
+    ${blocked?'<span class="badge closed">Do not contact</span>':due?`<span class="badge ${isDue(o)?"due":"ready"}">${dueText}</span>`:""}</div>
     <div class="text">${esc(o.brand)}</div>
-    ${o.website_issue?`<div class="desc mt2">Website ka masla: ${esc(o.website_issue)}</div>`:""}
+    ${o.website_issue?`<div class="desc mt2">Website issue: ${esc(o.website_issue)}</div>`:""}
     ${o.note?`<div class="desc mt2">Note: ${esc(o.note)}</div>`:""}
-    ${o.reply?`<div class="desc mt2">Jawab: ${esc(o.reply)}</div>`:""}
-    ${o.next_action?`<div class="desc mt2">Agli karwai: ${esc(o.next_action)}</div>`:""}</div>
+    ${o.reply?`<div class="desc mt2">Reply: ${esc(o.reply)}</div>`:""}
+    ${o.next_action?`<div class="desc mt2">Next step: ${esc(o.next_action)}</div>`:""}</div>
   <div class="acts">
-    <select aria-label="${esc(o.brand)} ka status" data-fkey="out-status-${numId(o.id)}" data-act="setOutreachStatus" data-ev="change" data-args='[${numId(o.id)},"$value"]' class="wauto">
+    <select aria-label="${esc(o.brand)} status"${blocked?" disabled":""} data-fkey="out-status-${numId(o.id)}" data-act="setOutreachStatus" data-ev="change" data-args='[${numId(o.id)},"$value"]' class="wauto">
       ${OUT_ORDER.map(k=>`<option value="${k}"${o.status===k?" selected":""}>${OUT_LABEL[k]}</option>`).join("")}
     </select>
     <button type="button" class="plain" data-act="editOutreachDate" data-ev="click" data-args='[${numId(o.id)}]'>Change message date</button>
+    ${blocked?"":`<button type="button" class="plain" data-act="setOutreachBlock" data-ev="click" data-args='["${escArg(o.brand)}",true]'>Do not contact</button>`}
     <button type="button" class="plain" data-act="editOutreachNote" data-ev="click" data-args='[${numId(o.id)}]'>Add a note</button>
     <button type="button" class="plain" data-fkey="out-del-${numId(o.id)}" data-act="delOutreach" data-ev="click" data-args='[${numId(o.id)}]'>Delete</button></div></div>`;
 }
 function renderOutreach(){
   const el=document.getElementById("outreach-list");
   const q=searchFold(((document.getElementById("o-search")||{}).value||"").trim()).replace(/^@+/,""); /* Cycle 21 (558) + Cycle 26 (682) */
-  const f=(document.getElementById("o-filter")||{}).value||"";
+  const filter=document.getElementById("o-filter");
+  if(!filter.querySelector('[value="blocked"]'))filter.add(new Option("Do not contact","blocked"));
+  const f=filter.value||"";
   const sort=(document.getElementById("o-sort")||{}).value||"due";
-  let list=[...outreach].filter(o=>(!q||searchFold(o.brand) /* Cycle 32 (811) */.replace(/^@+/,"").includes(q)||searchFold(String(o.from||"")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||searchFold([o.website_issue,o.note,o.reply,o.next_action,OUT_LABEL[o.status]||"",o.date||"",o.statusDate||""].join(" ")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */) /* Cycle 16 (442) + Cycle 18 (492) */&&(!f||(f==="due"?isDue(o):o.status===f)));
+  let list=[...outreach].filter(o=>(!q||searchFold(o.brand) /* Cycle 32 (811) */.replace(/^@+/,"").includes(q)||searchFold(String(o.from||"")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||searchFold([o.website_issue,o.note,o.reply,o.next_action,OUT_LABEL[o.status]||"",o.date||"",o.statusDate||""].join(" ")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */) /* Cycle 16 (442) + Cycle 18 (492) */&&(!f||(f==="due"?isDue(o):f==="blocked"?isOutreachBlocked(o.brand):o.status===f)));
   if(sort==="new")list.sort((a,b)=>b.id-a.id);
   else if(sort==="old")list.sort((a,b)=>a.id-b.id);
   else if(sort==="brand")list.sort((a,b)=>a.brand.localeCompare(b.brand)||a.id-b.id); /* Cycle 18 (491) */
-  else list.sort((a,b)=>(isDue(b)-isDue(a))||(a.date<b.date?-1:a.date>b.date?1:b.id-a.id));
+  else list.sort((a,b)=>(outreachDueDate(a)||"9999").localeCompare(outreachDueDate(b)||"9999")||b.id-a.id);
   const shownOut=list.slice(0,200); /* Cycle 34 (853): 5,000 card mobile par nahi bantay */
   setCount("o-count",shownOut.length+" / "+plural(outreach.length,"brand","brands")+" shown"+(list.length>shownOut.length?", refine the search or filters to see more":""));
   el.innerHTML=list.length?shownOut.map(outreachHTML).join(""):
     outreach.length?'<div class="empty"><b>No results match these filters.</b> Clear search or select All statuses.</div>':
     '<div class="empty"><b>No brands yet.</b> Add a brand you contacted above.</div>';
-  renderInbox();
+  renderOutreachBlocks();renderInbox();
 }
 async function editOutreachNote(id){const o=outreach.find(x=>x.id===id);if(!o)return;
-  const issue=await askPrompt(o.brand+" ki website ka asal masla",o.website_issue||"");if(issue===null)return;
+  const issue=await askPrompt(o.brand+": what was the website issue?",o.website_issue||"");if(issue===null)return;
   const note=await askPrompt("Note",o.note||"");if(note===null)return;
-  const reply=await askPrompt("Jawab aya to kya kaha",o.reply||"");if(reply===null)return;
-  const next=await askPrompt("Agli karwai",o.next_action||"");if(next===null)return;
+  const reply=await askPrompt("What was their reply?",o.reply||"");if(reply===null)return;
+  const next=await askPrompt("Next step",o.next_action||"");if(next===null)return;
   /* Cycle 15 (416): lambi baat chup chaap kat-ti nahi, saaf mana hai */
   if(charCount(preserveText(issue))>1000||charCount(preserveText(note))>1000||charCount(preserveText(reply))>1000||charCount(preserveText(next))>500) /* Cycle 32 (799) */ /* Cycle 18 (490) */
     return toast("Use up to 1,000 characters for the issue, note and reply, and 500 for the next action. Nothing was saved.");
@@ -3438,11 +3573,12 @@ async function editOutreachNote(id){const o=outreach.find(x=>x.id===id);if(!o)re
   if(!store.set("sm-outreach",outreach)){Object.assign(o,before);return;}
   renderOutreach();renderDash();toast("Note saved.");}
 async function cycleOutreach(id){const o=outreach.find(x=>x.id===id);if(!o)return toast("This brand no longer exists.");
+  if(!await allowOutreachStatus(o.brand))return;
   const before=JSON.parse(JSON.stringify(o));
   const today=karachiDate(); /* Cycle 21 (562) */
   let next;
   if(o.status==="closed"){
-    if(!(await askConfirm(o.brand+" is closed. Start a new outreach attempt? This resets the dates.")))return; /* Cycle 17 (470) */
+    if(!(await askConfirm(o.brand+" is closed. Start a new contact record? This resets the follow-up dates.",{safeDefault:true})))return; /* Cycle 17 (470) */
     next="sent";
   }else next=OUT_ORDER[OUT_ORDER.indexOf(o.status)+1];
   o.status=next;o.statusDate=today;
@@ -3457,12 +3593,12 @@ async function cycleOutreach(id){const o=outreach.find(x=>x.id===id);if(!o)retur
 }
 async function setOutreachStatus(id,status){
   const o=outreach.find(x=>x.id===id);if(!o)return toast("This brand no longer exists.");
-  if(!OUT_ORDER.includes(status)||o.status===status){renderOutreach();return;}
+  if(!OUT_ORDER.includes(status)||o.status===status||!await allowOutreachStatus(o.brand)){renderOutreach();return;}
   const before=JSON.parse(JSON.stringify(o));
   const today=karachiDate(); /* Cycle 21 (562) */
   const wasClosed=o.status==="closed";
-  if(o.status==="closed"&&status==="sent"
-    &&!(await askConfirm(o.brand+" is closed. Start a new outreach attempt? This resets the dates."))){
+  if(o.status==="closed"&&["sent","followup","followup2"].includes(status)
+    &&!(await askConfirm(o.brand+(status==="sent"?" is closed. Start a new attempt and reset the follow-up dates?":" is closed. Reopen this record and resume follow-up reminders?"),{safeDefault:true}))){
     renderOutreach();return;}
   if(!o.statusDates||typeof o.statusDates!=="object")o.statusDates={sent:o.date};
   /* Cycle 21 (561): peeche status theek karna nayi DM nahi hai;
@@ -3976,7 +4112,7 @@ function exportData(){
      queue waqt aur timezone bhi backup mein jatay hain */
   const extra={};["sm-custom-accounts","sm-account-overrides","sm-accounts-list","sm-queue-slots","sm-tz"].forEach(k=>{
     try{const v=localStorage.getItem(k);if(v!==null)extra[k]=JSON.parse(v);}catch(e){}});
-  a.href=URL.createObjectURL(new Blob([JSON.stringify({version:1,exportedAt:new Date().toISOString(),posts:posts,notes:notes,stats:stats,outreach:outreach,connected:connected,bio:bio,customItems:customItems,mediaLinks:mediaLinks,inbox:inbox,employees:employees,assignees:assignees,extra:extra,settings:{theme:theme,backendUrl:backend.url||"",backendEmail:backend.email||""}},null,2)],{type:"application/json"}));
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({version:1,exportedAt:new Date().toISOString(),posts:posts,notes:notes,stats:stats,outreach:outreach,outreachOptOuts:allOutreachBlocks(),connected:connected,bio:bio,customItems:customItems,mediaLinks:mediaLinks,inbox:inbox,employees:employees,assignees:assignees,extra:extra,settings:{theme:theme,backendUrl:backend.url||"",backendEmail:backend.email||""}},null,2)],{type:"application/json"}));
   a.download="omnisocial-backup-"+karachiDate()+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);try{localStorage.setItem("sm-last-backup",karachiDate())}catch(e){}renderBackupNote();toast("Backup downloaded."); /* Cycle 24 (646): backup tareekh Karachi par hai */
 }
 function renderBackupNote(){const el=document.getElementById("backup-note");if(!el)return;
@@ -3993,7 +4129,7 @@ function importData(input){
     let d;try{d=JSON.parse(t)}catch(e){return toast("Invalid backup. The JSON could not be read.")}
     if(!d||typeof d!=="object"||Array.isArray(d))return toast("Invalid backup file.");
     if(d.version!==undefined&&d.version!==1)return toast("This backup requires a newer version. Nothing was imported.");
-    const known=["posts","notes","stats","outreach","connected","bio","customItems","mediaLinks","inbox","employees","settings","extra"]; /* Cycle 15 (412) */
+    const known=["posts","notes","stats","outreach","outreachOptOuts","connected","bio","customItems","mediaLinks","inbox","employees","settings","extra"]; /* Cycle 15 (412) */
     if(!known.some(k=>k in d))return toast("The file contains no OmniSocial data. Nothing was imported.");
     const newPosts=sanitizePosts(d.posts),newOutreach=sanitizeOutreach(d.outreach),
       newStats=sanitizeStats(d.stats),newBio=sanitizeBio(d.bio),
@@ -4027,6 +4163,7 @@ function importData(input){
     // data nahi urata. Sirf aya hua hisa badalta hai.
     if(Array.isArray(d.posts))posts=newPosts;
     if(Array.isArray(d.outreach))outreach=newOutreach;
+    if(Array.isArray(d.outreachOptOuts))outreachBlocks=cleanOutreachBlocks([...outreachBlocks,...d.outreachOptOuts]);
     if(Array.isArray(d.stats))stats=newStats;
     if(Array.isArray(d.bio))bio=newBio;
     if(d.notes&&typeof d.notes==="object"&&!Array.isArray(d.notes))notes=newNotes;
@@ -4443,8 +4580,11 @@ function exportCSV(kind){
       +(photoN?". "+plural(photoN,"local photo","device photos")+" omitted from CSV. Export a backup to include them.":""));
   }else{
     /* Cycle 29 (744): status ki tareekhein bhi jatay hain */
-    const rows=[["brand","from_account","date","status","website_issue","note","reply","next_action","status_date","status_dates"],
-      ...outreach.map(o=>[o.brand,o.from,o.date,o.status,o.website_issue||"",o.note||"",o.reply||"",o.next_action||"",o.statusDate||"",JSON.stringify(o.statusDates||{})])];
+    const historyBrands=new Set(outreach.map(o=>outreachKey(o.brand)));
+    const rows=[["brand","from_account","date","status","website_issue","note","reply","next_action","status_date","status_dates","do_not_contact","block_only"],
+      ...outreach.map(o=>[o.brand,o.from,o.date,o.status,o.website_issue||"",o.note||"",o.reply||"",o.next_action||"",o.statusDate||"",JSON.stringify(o.statusDates||{}),isOutreachBlocked(o.brand)?"yes":"",""]),
+      ...allOutreachBlocks().filter(x=>!historyBrands.has(outreachKey(x.brand)))
+        .map(x=>[x.brand,"","","","","","","","","","yes","yes"])];
     downloadText("omnisocial-brands-"+karachiDate()+".csv",rows.map(r=>r.map(csvCell).join(",")).join("\n")+"\n"); /* Cycle 24 (646) */
     toast(plural(outreach.length,"brand","brands")+" exported to CSV");
   }
@@ -4565,11 +4705,16 @@ function importCSV(input,kind){
       if(!store.set("sm-posts",posts)){posts=snap;return;}
       renderPosts();renderDash();
     }else{
-      const snap=JSON.parse(JSON.stringify(outreach));
+      const snap=JSON.parse(JSON.stringify(outreach)),csvBlocks=[];
       rows.slice(1).forEach(r=>{
         if(r.length>head.length){skipped++;return;} /* Cycle 25 (664): extra column wala data chup chaap nahi urta */
-        if(outreach.length>=5000){skipped++;return;} /* Cycle 31 (777) */
         const brand=normBrand(get(r,"brand"));
+        const block=brand&&["yes","true","1"].includes(get(r,"do_not_contact").toLowerCase());
+        if(block)csvBlocks.push({brand});
+        if(["yes","true","1"].includes(get(r,"block_only").toLowerCase())){
+          if(!block)skipped++;return;
+        }
+        if(outreach.length>=5000){skipped++;return;} /* Cycle 31 (777) */
         if(!brand||outreach.some(o=>normSearch(o.brand)===normSearch(brand))){skipped++;return;} /* Cycle 27 (705) */
         const csvOutDate39=get(r,"date")?normDate39(get(r,"date")):"";if(get(r,"date")&&(!csvOutDate39||csvOutDate39>karachiDate())){skipped++;return;} /* Cycle 14 (389) + Cycle 39 (937) */
         const csvOutStatus38=get(r,"status")?normEnum38(get(r,"status"),OUT_ORDER,""):"sent";if(get(r,"status")&&!csvOutStatus38){skipped++;return;} /* Cycle 38 (928) */ /* Cycle 15 (411) */
@@ -4600,6 +4745,11 @@ function importCSV(input,kind){
           website_issue:getRaw(r,"website_issue"),note:getRaw(r,"note"),
           reply:getRaw(r,"reply"),next_action:getRaw(r,"next_action")});
         added++;});
+      if(csvBlocks.length){
+        const next=cleanOutreachBlocks([...outreachBlocks,...csvBlocks]);
+        if(!store.set(OUTREACH_BLOCK_KEY,next)){outreach=snap;return toast("Could not save the do-not-contact records. No brand history was imported.");}
+        outreachBlocks=next;
+      }
       if(!store.set("sm-outreach",outreach)){outreach=snap;return;}
       renderOutreach();renderDash();
     }
@@ -4898,7 +5048,7 @@ async function backendAuthInner(mode){
     paintSyncBanner();
     connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];connected={};store.set("sm-connected",connected); /* Cycle 14 (387): puranay account ke nishaan naye par nahi */
     try{localStorage.setItem("sm-sync-hashes",JSON.stringify({scope:backend.url+"|"+(backend.email||""),map:{},version:null}))}catch(e){}
-    loadConnections();loadTeam();
+    loadConnections();loadTeam();refreshOutreachBlocks();
     toast(mode==="register"?"Account created and signed in.":"Signed in.");
   }catch(e){beStatus("Request failed: "+e.message);toast(e.message);}
 }
@@ -5696,7 +5846,7 @@ function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function toggleAllPlatforms(){showAllPlatforms=!showAllPlatforms;renderPlatformChips();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={decideTeamReview,removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={decideTeamReview,removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta

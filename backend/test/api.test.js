@@ -710,3 +710,27 @@ test('Confirmed publication reuses an identical repeat draft in the same scope',
     assert.deepEqual(await runOnce(f.db,ownerEnv(f),new Date('2026-12-31T16:01:00Z')),[]);
   } finally {global.fetch=realFetch;await new Promise(resolve=>f.srv.close(resolve));f.db.close();}
 });
+
+test('Do-not-contact stops survive brand deletion, alternate account and sync', async () => {
+  const f=await freshApp();
+  try{
+    const brand='@synthetic-block',row={brand,from_account:'@first',status:'sent',date:'2026-12-01'};
+    const made=await f.call('POST','/api/outreach',row,f.token);
+    assert.equal(made.status,201);
+    const block=await f.call('POST','/api/outreach/opt-outs',{brand:'@SYNTHETIC-BLOCK',blocked:true},f.token);
+    assert.equal(block.status,200);
+    const read=await f.call('GET','/api/outreach',undefined,f.token);
+    assert.equal(read.json.outreach.find(x=>x.id===made.json.id).status,'closed');
+    assert.equal((await f.call('PUT',`/api/outreach/${made.json.id}`,{status:'followup'},f.token)).status,409);
+    assert.equal((await f.call('DELETE',`/api/outreach/${made.json.id}`,undefined,f.token)).status,200);
+    assert.equal((await f.call('POST','/api/outreach',{...row,from_account:'@second'},f.token)).status,409);
+    const sync=(await f.call('GET','/api/sync',undefined,f.token)).json;
+    assert.equal((await f.call('POST','/api/sync',{base_version:sync.sync_version,outreach:[row]},f.token)).status,200);
+    const after=(await f.call('GET','/api/outreach',undefined,f.token)).json.outreach;
+    assert.equal(after.find(x=>x.brand.toLowerCase()===brand).status,'closed');
+    assert.equal((await f.call('GET','/api/outreach/opt-outs',undefined,f.token)).json.opt_outs.length,1);
+    assert.equal((await f.call('POST','/api/outreach/opt-outs',{brand,blocked:false},f.token)).status,200);
+    const restored=(await f.call('GET','/api/outreach',undefined,f.token)).json.outreach;
+    assert.equal(restored.find(x=>x.brand.toLowerCase()===brand).status,'closed');
+  }finally{await new Promise(resolve=>f.srv.close(resolve));f.db.close();}
+});

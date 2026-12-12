@@ -65,6 +65,12 @@ function eligibleAssignee(db,workspaceId,memberId) {
     WHERE id=? AND workspace_id=? AND status='active' AND role IN ('owner','admin','editor') AND user_id IS NOT NULL`)
     .get(memberId,workspaceId) || null;
 }
+const outreachBrandKey = value => String(value || '').trim().replace(/^@+/, '')
+  .replace(/\s+/g,' ').normalize('NFC').toLowerCase();
+function outreachBlocked(db,userId,brand){
+  return !!db.prepare('SELECT 1 FROM outreach_opt_outs WHERE user_id=? AND brand_key=?')
+    .get(userId,outreachBrandKey(brand));
+}
 const RESOURCES = {
   posts: {
     table: 'posts',
@@ -1886,6 +1892,9 @@ function createApp(db, options = {}) {
       if (unknownQuery(req, [])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 27 (698)
       const { data, error } = validateBody(name, resource, req.body || {}, false, null, { strictUnknown: true });
       if (error) return res.status(400).json({ error });
+      if (name==='outreach' && !['closed','replied'].includes(data.status)
+          && outreachBlocked(db,req.userId,data.brand))
+        return res.status(409).json({error:'Do not contact: this brand has opted out.'});
       // Real-world double click / slow internet retry: wahi
       // Idempotency-Key dobara aye to wahi record, duplicate nahi
       const idemKey = String(req.headers['idempotency-key'] || '').trim();
@@ -2114,6 +2123,10 @@ function createApp(db, options = {}) {
       }
       const { data, error } = validateBody(name, resource, req.body || {}, true, existing, { strictUnknown: true });
       if (error) return res.status(400).json({ error });
+      if (name==='outreach' && (data.status!==undefined||data.brand!==undefined)
+          && !['closed','replied'].includes(data.status??existing.status)
+          && (outreachBlocked(db,req.userId,existing.brand)||outreachBlocked(db,req.userId,data.brand??existing.brand)))
+        return res.status(409).json({error:'Do not contact: this brand has opted out.'});
       if (name==='posts') {
         const target=data.workspace_id===undefined?existing.workspace_id:data.workspace_id;
         if (assignedEditor && data.assignee_member_id!==undefined
@@ -2480,6 +2493,39 @@ function createApp(db, options = {}) {
         : 'Is post ki koi fail entry nahi thi, waqt anay par scheduler khud uthayega' });
   });
 
+  app.get('/api/outreach/opt-outs', requireAuth, (req,res)=>{
+    if (unknownQuery(req,[])) return res.status(400).json({error:'Unsupported opt-out filter.'});
+    const opt_outs=db.prepare('SELECT brand,created_at FROM outreach_opt_outs WHERE user_id=? ORDER BY brand_key')
+      .all(req.userId);
+    res.json({opt_outs});
+  });
+  app.post('/api/outreach/opt-outs', requireAuth, (req,res)=>{
+    if (unknownQuery(req,[])||unknownBody(req.body,['brand','blocked'])||typeof req.body?.brand!=='string'
+        ||typeof req.body?.blocked!=='boolean')
+      return res.status(400).json({error:'Enter a brand and choose whether to stop contact.'});
+    const brand=req.body.brand.trim().replace(/\s+/g,' '),key=outreachBrandKey(brand);
+    if(!key||graphemeCount(brand)>120||badChars(brand)||/[/:]/.test(brand))
+      return res.status(400).json({error:'Enter a brand name or handle, not a link.'});
+    if(req.body.blocked){
+      const existing=outreachBlocked(db,req.userId,brand);
+      if(!existing&&db.prepare('SELECT COUNT(*) n FROM outreach_opt_outs WHERE user_id=?').get(req.userId).n>=5000)
+        return res.status(409).json({error:'The server do-not-contact list is full.'});
+      db.prepare('INSERT OR IGNORE INTO outreach_opt_outs (user_id,brand_key,brand) VALUES (?,?,?)')
+        .run(req.userId,key,brand);
+      const today=karachiNowString().slice(0,10);
+      const tracked=db.prepare("SELECT id,brand,status_dates FROM outreach WHERE user_id=? AND status IN ('sent','followup','followup2')").all(req.userId);
+      for(const row of tracked){
+        if(outreachBrandKey(row.brand)!==key)continue;
+        let dates={};
+        try{const value=JSON.parse(row.status_dates||'{}');if(isPlainObject(value))dates=value;}catch{}
+        dates.closed=today;
+        db.prepare("UPDATE outreach SET status='closed',status_date=?,status_dates=? WHERE id=?")
+          .run(today,JSON.stringify(dates),row.id);
+      }
+    } else db.prepare('DELETE FROM outreach_opt_outs WHERE user_id=? AND brand_key=?').run(req.userId,key);
+    res.json({ok:true,brand,blocked:req.body.blocked});
+  });
+
   // ---- Sync: frontend ka poora local data aik saath save/load ----
   const syncVersion = (userId) => {
     const r = db.prepare('SELECT sync_version FROM users WHERE id = ?').get(userId);
@@ -2537,6 +2583,8 @@ function createApp(db, options = {}) {
     // Pehle poori validation, phir delete/insert. Non-array value ya invalid item
     // par kuch bhi wipe/save nahi hota, aur har masla errors mein report hota hai.
     const errors = [];
+    const blockedBrands=new Set(Array.isArray(body.outreach)?db.prepare('SELECT brand_key FROM outreach_opt_outs WHERE user_id=?')
+      .all(req.userId).map(row=>row.brand_key):[]);
     // Cycle 6 (207): ghalat/anjaan key chup chaap ignore nahi hoti,
     // warna typo par data save hue baghair ok mil jata tha
     const knownKeys = new Set([...SYNC_KEYS.map(([k]) => k), 'base_version']);
@@ -2657,6 +2705,11 @@ function createApp(db, options = {}) {
           analyticsSeen35.set(aKey35, data);
         }
         if (resourceName === 'outreach') {
+          if(blockedBrands.has(outreachBrandKey(data.brand)) && !['closed','replied'].includes(data.status)){
+            const today=karachiNowString().slice(0,10);
+            let dates={};try{const parsed=JSON.parse(data.status_dates||'{}');if(isPlainObject(parsed))dates=parsed;}catch{}
+            data.status='closed';data.status_date=today;data.status_dates=JSON.stringify({...dates,closed:today});
+          }
           const dupKey35 = 'outreach\n' + syncNorm(data.brand); // Cycle 35 (866)
           if (seenDup35.has(dupKey35)) {
             errors.push({ key, index, error: 'Duplicate brand outreach mein hai' });

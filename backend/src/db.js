@@ -473,6 +473,15 @@ const MIGRATIONS = [
     UPDATE posts SET assignee_member_id=NULL WHERE assignee_member_id=OLD.id;
   END;
   `,
+  `
+  CREATE TABLE outreach_opt_outs (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    brand_key TEXT NOT NULL,
+    brand TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY(user_id,brand_key)
+  );
+  `,
 ];
 
 function migrate(db) {

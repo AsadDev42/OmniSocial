@@ -758,6 +758,9 @@ function callTool(name, args = {}) {
       }
       const date = optDate(args.date);
       const status = optStatus(args.status, OUTREACH_STATUSES, 'sent');
+      const key=String(brand).trim().replace(/^@+/, '').replace(/\s+/g,' ').normalize('NFC').toLowerCase();
+      if(!['closed','replied'].includes(status)&&db.prepare('SELECT 1 FROM outreach_opt_outs WHERE user_id=? AND brand_key=?').get(USER_ID,key))
+        throw new Error('Do not contact: this brand has opted out.');
       if (db.prepare("SELECT id FROM outreach WHERE user_id = ? AND omni_norm(brand) = omni_norm(?)").get(USER_ID, brand)) { // Cycle 15 (401)
         throw new Error('Ye brand outreach mein pehle se hai');
       }
