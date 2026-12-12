@@ -20,7 +20,8 @@ Tokens ki asal file: `design-tokens.css` — tool (`index.html`) aur website
   roshni sirf data par.
 - **Moments:** Calendar aur queue ka asal data, platform ke rang walay dots.
   Chrome quiet rahega, rang sirf content mein.
-- **Signature:** Chhota status dot + mono counts. Har jagah yehi, aur kuch nahi.
+- **Signature:** Koi sajawati signature nahi. Pehchan copy ki awaz aur asal data se hai.
+  (Pehle status dot + mono counts tha, Asad ne kaha yehi AI pehchan hai, hata diya.)
 
 ## Tokens
 
@@ -44,7 +45,7 @@ Dark theme par primary button off-white hai, accent chhoti jagah par rehta hai.
 
 ### Typography
 
-- Family: Inter (interface), JetBrains Mono (counts, meta, code).
+- Family: Inter (sab kuch), JetBrains Mono sirf asal code ke liye. Meta/counts mono nahi hongay.
 - Scale: 12 meta · 13 secondary · 14 body/nav · 15 body bara · 17 card title ·
   20 section · 28 page title / figures · 36 hero mobile · 56 hero desktop.
 - Weights sirf 400, 500, 600. 700–900 mana hai. Hierarchy size aur rang se,
@@ -77,7 +78,7 @@ Cards padding 20–24, page edges 24–32, landing sections 80–96.
 | Card | surface bg, hairline, radius 14 | border strong | — | — |
 | Input | raised bg, hairline | border strong | focus ring | muted text |
 | Nav row | transparent, secondary text | raised bg, primary text | raised bg + accent dot | muted |
-| Badge | quiet tinted bg, radius 6, 12px medium | — | — | — |
+| Status text | rang wala saaf text, 13px medium, background nahi | — | — | — |
 
 Har interactive cheez par `:focus-visible` ring lazmi hai (`--focus-ring`).
 
@@ -100,7 +101,7 @@ Har interactive cheez par `:focus-visible` ring lazmi hai (`--focus-ring`).
 
 **Don't**
 - Purple-blue gradient, gradient text, glow, radial wash, blobs — mana.
-- Emoji icons/labels mein — mana. Status dot use karo.
+- Emoji icons/labels mein — mana. Status dot bhi mana, saaf text likho.
 - Har card mein icon, sparkle badge, "New" pill — mana.
 - Hype alfaaz: supercharge, seamless, unlock, magic, game-changing — mana.
 - Exclamation marks interface mein — mana.
@@ -137,7 +138,7 @@ Asad ne kaha bohat si cheezain AI lag rahi hain. Audit mein ye mila aur hataya g
 **Tool**
 - [x] 4 barabar stat cards hataye — numbers aik strip mein, follow-up due ho to rang badalta hai
 - [x] Accounts/connect/agents/library ke barabar cards hataye — sab list rows hain, dense operator feel
-- [x] Sidebar mein groups (Roz ka kaam / Accounts / System) aur mono counts (ready posts, due follow-ups, connected)
+- [x] Sidebar mein groups (Roz ka kaam / Accounts / System) aur counts (ready posts, due follow-ups, connected)
 - [x] Dashboard do hison mein: bari queue left, best times ka chhota rail right
 - [x] Composer mein likhne ki jagah bari, settings side par, character bar saath
 - [x] `alert()` hataya, neeche chhota toast ata hai
@@ -148,3 +149,58 @@ Asad ne kaha bohat si cheezain AI lag rahi hain. Audit mein ye mila aur hataya g
 - Naya section banatay waqt pehle poochho: kya ye card grid hai? Agar haan, to rows ya list banao
 - Jo feature aadha bana hai, usay aadha hi likho
 - Har dawa ke saath asal misal: asal account, asal waqt, asal number
+
+## Senior designer audit — AI labels pass (2026-12-12)
+
+Asad ki shikayat: "AI labels bhi AI walay hi hotay hain." Matlab slop hatanay ke
+baad jo chhotay mono labels, numbering aur dots reh gaye thay, wohi nayi AI
+pehchan ban gaye thay. Audit mein ye mila aur fix hua:
+
+**Labels aur sajawat**
+- [x] Hero ke upar mono eyebrow ("Asad Farooq · Lahore · Pixel2Tech") hataya —
+  naam ab hero paragraph aur footer mein aam jumlay mein hai
+- [x] Logo ke saath violet status dot hataya, dono jagah. Wordmark akela hai
+- [x] Platform rang walay dots hataye (website preview, accounts, connect) —
+  platform ka naam pehle se likha tha, dot sirf sajawat tha
+- [x] Agent teams ki 01–05 numbering hatayi, website aur tool dono se.
+  Number koi maloomat nahi de raha tha
+- [x] Feature rows ke neeche mono sub-labels ("composer + queue") hataye
+- [x] Status badges ka tinted background hataya — ab rang wala saaf text hai
+  (Ready / Draft / Follow-up due), dabba nahi
+- [x] Terminal wala quote block (`> kal 9 baje...` mono mein) hataya — ab aam
+  jumlon mein misal hai, jaise banda bolta hai
+- [x] Mono font ab sirf asal code (`mcp.json`) ke liye hai. Meta, counts, dates,
+  status, nav counts sab sans mein hain, numbers tabular-nums se seedhay rehtay hain
+- [x] Signature detail (status dot + mono counts) khatam. Koi signature sajawat
+  nahi hai; pehchan copy ki awaz aur asal data se hai
+
+**Typography aur parhna**
+- [x] Website body 14px se 16px, hero paragraph 18px, line-height 1.6.
+  Landing page tool jitni dense nahi hoti
+- [x] Headings ke akhir se period hataya, h1/h2 ka measure aur balance theek kiya
+- [x] Muted text halka kiya (#9d9da4), contrast background par 6.8:1
+- [x] Form labels 12px muted se 13px medium secondary hue
+
+**Consistency, tool vs website**
+- [x] Button aur input radius dono jagah 8px (pehle website 10, tool 6 tha)
+- [x] Tool ke h1/h2 baray kiye taake hierarchy website se mel khaye
+- [x] Status alfaaz har jagah sentence case aur Roman Urdu/English ka aik hi
+  andaaz: Ready, Draft, Posted, DM gaya, Jawab aya, Connected hai
+- [x] Dashboard strip se vanity numbers (posted, kul DM) hataye — sirf ready,
+  follow-up due aur drafts reh gaye, jo aaj ke kaam ke hain
+
+**Mobile aur accessibility**
+- [x] Tool ka mobile sidebar pehle 52px ki khali patti tha, buttons par text hi
+  nahi tha. Ab upar horizontal nav hai, labels nazar atay hain, scroll hota hai
+- [x] Website mobile par nav links chhupay hue thay aur menu bhi nahi tha.
+  Ab links doosri line mein nazar atay hain
+- [x] Preview rows mobile par stack hoti hain, caption kat-ta nahi
+- [x] Chhotay action buttons ka touch target 32px, nav rows 36px, inputs 40px
+- [x] Search, outreach aur analytics inputs par aria-labels lage
+  (placeholder label nahi hota)
+- [x] Calendar mobile par chips chhup jati hain, din aur "aaj" reh jata hai
+
+**Qaida jo yaad rakhna hai**
+- Label laganay se pehle poochho: ye maloomat hai ya sajawat? Sajawat hai to hatao
+- Mono font sirf code ke liye. Meta ko mono karna AI design ki sab se bari pehchan hai
+- Numbering, dot, badge tabhi jab woh asal haal bataye, warna saaf text likho
