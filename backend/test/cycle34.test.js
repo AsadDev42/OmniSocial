@@ -224,7 +224,7 @@ test('Cycle34 847/851/852: refresh fractional expiry, pehchan/scopes, share reco
 
 test('Cycle34 849/850/855 docs: cache v40, ginati 390, website preview', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v40'), 'cache v40 hai');
+  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
   assert.ok(sw.includes('rel === "website"'), 'website baghair slash offline khulti hai');
   const web = fs.readFileSync(path.join(root, 'website', 'website.js'), 'utf8');
   assert.ok(web.includes('graphemeOver(media,300)'), 'media ginati had par rukti hai');

@@ -40,6 +40,12 @@ copy-paste hai, seedha publish BulkPublish MCP connect honay ke baad hoga.
 - **Agent teams** — tool mein Agents section nahi hai; 5 AI agent teams
   ka asal haal website par hai, poora plan AGENTS.md mein hai
 - **Analytics** — followers/reach record aur bar graph
+- **Meri team** — employees ki list (naam, kaam, role) browser mein, backend
+  ke baghair. Composer mein post kisi employee ko do, queue mein employee se
+  filter karo. Email invite aur approval flow backend login ke saath
+- **WhatsApp** — `whatsapp-tool/` (Meta Cloud API inbox, AI jawab ka draft,
+  chat ke andar shopping, payment jaanch) ka haal aur dashboard. Detail
+  WHATSAPP-TOOL.md mein
 - **Library** — hashtag bank, AI prompt bank, data export/import backup
 
 ### Website (website/index.html)

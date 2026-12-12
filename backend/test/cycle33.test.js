@@ -239,7 +239,7 @@ test('Cycle33 828/830/831: MCP id/inbox, sync errors had, rate delete exact', as
 
 test('Cycle33 docs: cache v40, ginati 390', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v40'), 'cache v40 hai');
+  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'FLOW-LOGIC.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');

@@ -282,7 +282,7 @@ test('Cycle24 647-650: share batch, bulk/calendar sach, CSV duplicate', () => {
 
 test('Cycle24 651: cache v40, mask token, docs ginati', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v40'), 'cache v40 hai');
+  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
   const tokens = fs.readFileSync(path.join(root, 'design-tokens.css'), 'utf8');
   const appCss = fs.readFileSync(path.join(root, 'app.css'), 'utf8');
   assert.ok(tokens.includes('--color-mask'), 'mask token hai');

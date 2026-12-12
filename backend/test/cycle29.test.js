@@ -172,7 +172,7 @@ test('Cycle29 744/745/751: CSV aur backup round-trip', () => {
 
 test('Cycle29 752: docs, cache aur ginati sach hai', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v40'), 'cache v40 hai');
+  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md',
     'FINAL-REPORT.md', 'REQUIREMENTS.md', 'FLOW-LOGIC.md', 'CHANGELOG.md']) {
     const t = fs.readFileSync(path.join(root, f), 'utf8');

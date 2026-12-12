@@ -1,6 +1,6 @@
 # OmniSocial — Onboarding (naye user ke liye)
 
-Assalam-o-Alaikum! OmniSocial mein khush amdeed. Ye guide tumhein pehle
+Assalam-o-Alaikum. OmniSocial mein khush amdeed. Ye guide tumhein pehle
 din se chalana sikha degi: account connect, pehli post, schedule,
 outreach aur analytics. Har step chhota hai, kul mila kar 15-20 minute.
 
@@ -32,7 +32,7 @@ hotay hain. Poori tafseel MCP-CONNECT.md mein hai, short version ye hai:
    karke OAuth se connect karo — password OmniSocial ko kabhi nahi dena,
    login sirf platform ki apni screen par hota hai
 5. Wapis OmniSocial ke Connect Accounts section mein aao aur har
-   platform ka checkbox **Connected** par tick kar do, taake checklist
+   platform ka checkbox **Connected** ka checkbox laga do, taake checklist
    save ho jaye
 6. Agar AI assistant (Muse/Antigravity) se bhi chalana hai to
    MCP-CONNECT.md follow karke API key apni local `mcp.local.json` mein daalo (repo wali `mcp.json` mein BulkPublish hai hi nahi)

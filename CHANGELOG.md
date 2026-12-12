@@ -1,5 +1,28 @@
 # OmniSocial — Changelog
 
+## Cycle 41 — product audit: team, WhatsApp, design (2026-12-13)
+
+- Meri team: Team page par "Employee add karo" ka button aur form
+  (naam, kaam, email, WhatsApp number, role). Roster mein role badlo,
+  Badlo, Hatao (undo ke saath), "Posts dekho". Data sirf browser mein,
+  backup export/import mein shamil.
+- Post kisi employee ko do: composer mein "Kis employee ke paas hai",
+  queue card par naam ka chip, queue mein employee ka filter. Menu se
+  "Employee ko WhatsApp par bhejo" wa.me link kholta hai (number zaruri).
+- WhatsApp automation: purana alag tool `whatsapp-tool/` ab repo mein
+  (API, dashboard, tests, 198 pass). Tool ka section: address save,
+  "Tool ka haal" check (/ready), sirf localhost se status CORS.
+  Tool Node par alag chalta hai, GitHub Pages par nahi.
+- Bug: queue ke har card par `/* Cycle 19 (518) */` likha aata tha, aur
+  calendar ke har din, share text aur kuch rows mein bhi aise comment
+  chhap rahe thay. Ab saaf.
+- icon-192/512 aur og images asal mein bane (pehle 404 thay, is wajah se
+  service worker install nahi hota tha). `.nojekyll` lagaya.
+- Design: dark theme mein primary button off-white, violet sirf focus aur
+  selection ke liye. Sab controls ka radius 8px (pill khatam), panel 14px.
+  Sidebar ke counts ek line mein, mobile par roster aur touch targets 44px.
+- Copy: tagline "Apne accounts, aik jagah", FAQ ka password jumla theek.
+
 ## Final pass — BulkPublish contract + SEO audit (2026-12-12 raat)
 
 - BulkPublish asal contract docs se confirm karke scheduler dobara

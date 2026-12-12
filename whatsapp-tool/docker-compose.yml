@@ -1,0 +1,63 @@
+# WhatsApp tool on ONE server (a VPS, or your own PC): the app (API + dashboard on one
+# port), PostgreSQL and Redis. Database and Redis are reachable only from inside the
+# stack, never published on the host.
+#
+#   cp .env.example .env     # then fill in JWT_SECRET, OWNER_EMAIL, OWNER_PASSWORD
+#   docker compose up -d --build
+#
+# Put a reverse proxy with HTTPS in front of port 4000 (Caddy, nginx, or your host's
+# load balancer): Meta only talks to https addresses. Everything else (your store,
+# WhatsApp number, AI key) is connected from the dashboard's Settings page.
+name: whatsapp-automation-tool
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-wat}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-whatsapp_tool}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-wat} -d ${POSTGRES_DB:-whatsapp_tool}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build:
+      context: .
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+      DATABASE_URL: postgres://${POSTGRES_USER:-wat}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-whatsapp_tool}
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (32+ random characters)}
+      OWNER_EMAIL: ${OWNER_EMAIL:?set OWNER_EMAIL in .env}
+      OWNER_PASSWORD: ${OWNER_PASSWORD:?set OWNER_PASSWORD in .env}
+    ports:
+      - "${APP_PORT:-4000}:4000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  redis-data:

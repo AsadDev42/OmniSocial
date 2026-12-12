@@ -72,8 +72,8 @@
   --control-height:40px; /* button aur input ki mushtarka height */
   --button-height:var(--control-height); --button-height-lg:48px;
   --button-radius:var(--radius-control);
-  --button-primary-bg:var(--violet-600,#7c3aed); --button-primary-text:#ffffff;
-  --button-primary-bg-hover:var(--violet-500);
+  --button-primary-bg:var(--color-text); --button-primary-text:var(--color-bg);
+  --button-primary-bg-hover:color-mix(in srgb,var(--color-text) 86%,var(--color-bg));
   --card-bg:var(--color-surface); --card-radius:var(--radius-lg);
   --input-bg:var(--color-surface-raised); --input-radius:var(--radius-control);
   --input-height:var(--control-height);

@@ -274,5 +274,5 @@ test('Cycle12 331/336/344/345: 404, MCP, docs aur website demo theek hain', () =
   const webJs = fs.readFileSync(path.join(root, 'website', 'website.js'), 'utf8');
   assert.ok(webJs.includes('["Review","review"]'), 'website demo mein Review ka apna rang hai');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v40'), 'SW cache naya version hai');
+  assert.ok(sw.includes('omnisocial-v41'), 'SW cache naya version hai');
 });

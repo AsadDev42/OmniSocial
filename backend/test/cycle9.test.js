@@ -51,7 +51,7 @@ test('Cycle9 249/267/268: duplicate attribute nahi, data-act2 hai, SW mein 404 h
   const actions = appJs.match(/const ACTIONS=\{([^}]+)\}/)[1].split(',').map((x) => x.trim());
   assert.strictEqual(new Set(actions).size, actions.length, 'ACTIONS mein duplicate nahi');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('./404.html') && sw.includes('./404.css') && sw.includes('omnisocial-v40'));
+  assert.ok(sw.includes('./404.html') && sw.includes('./404.css') && sw.includes('omnisocial-v41'));
 });
 
 test('Cycle9 251/252/260/261/262/263/264/270/271/272/273: tool walay fix mojood hain', () => {

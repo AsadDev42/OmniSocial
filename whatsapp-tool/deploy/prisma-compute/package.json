@@ -1,0 +1,30 @@
+{
+  "name": "whatsapp-tool-prisma-compute",
+  "private": true,
+  "description": "Prisma Compute (Composer) deploy tooling for the WhatsApp tool. Isolated from the tool's package.json so the Prisma 8 CLI / Composer / alchemy dependency tree (which pins effect and pulls React 19.3 via alchemy) cannot change the app's own dependencies or its Prisma ORM 6.4 CLI.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "deploy": "prisma deploy module.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@prisma/composer": "0.24.0",
+    "@prisma/composer-prisma-cloud": "0.24.0",
+    "@types/node": "^22.16.5",
+    "alchemy": "2.0.0-beta.78",
+    "prisma": "8.0.0-rc.18",
+    "typescript": "^5.9.3"
+  },
+  "overrides": {
+    "effect": "4.0.0-rc.115",
+    "@effect/platform-bun": "4.0.0-rc.115",
+    "@effect/platform-node": "4.0.0-rc.115",
+    "@effect/platform-node-shared": "4.0.0-rc.115",
+    "@effect/sql-d1": "4.0.0-rc.115",
+    "@effect/sql-sqlite-do": "4.0.0-rc.115",
+    "@effect/vitest": "4.0.0-rc.115"
+  }
+}

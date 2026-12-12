@@ -357,6 +357,25 @@ try{if(localStorage.getItem("sm-save-marker")==="1"){
   localStorage.removeItem("sm-save-marker");}}catch(e){}
 let notes=store.get("sm-notes",{}),posts=store.get("sm-posts",[]),stats=store.get("sm-stats",[]),outreach=store.get("sm-outreach",[]),connected=store.get("sm-connected",{}),bio=store.get("sm-bio",[]),inbox=store.get("sm-inbox",[]);
 let editId=null,toastTimer=null,preEditDraft=null;
+/* Employees: team ki list is browser mein rehti hai, backend ki zarurat nahi.
+   Post kis employee ko di gayi, wo alag nakshe (post id -> employee id) mein
+   hai, taake post ki apni shakl aur server sync na badle. */
+const EMP_ROLES={editor:"Editor",admin:"Admin",viewer:"Viewer"};
+const EMP_LIMIT=100;
+/* WhatsApp number: sirf ginti, mulk ke code ke saath (maslan 923001234567) */
+function cleanPhone(v){const d=String(v||"").replace(/\D/g,"").replace(/^00/,"");return d.length>=8&&d.length<=15?d:"";}
+function sanitizeEmployees(v){
+  const seen=new Set();
+  return (Array.isArray(v)?v:[]).filter(e=>e&&typeof e==="object"&&typeof e.name==="string"&&e.name.trim()&&Number.isFinite(+e.id)&&!seen.has(+e.id)&&seen.add(+e.id))
+    .slice(0,EMP_LIMIT).map(e=>({id:+e.id,name:e.name.trim().slice(0,80),
+      job:typeof e.job==="string"?e.job.trim().slice(0,80):"",
+      email:typeof e.email==="string"?e.email.trim().slice(0,120):"",
+      phone:cleanPhone(e.phone),
+      role:EMP_ROLES[e.role]?e.role:"editor",
+      added:typeof e.added==="string"?e.added.slice(0,10):""}));
+}
+let employees=sanitizeEmployees(store.get("sm-employees",[]));
+let assignees=(()=>{const v=store.get("sm-assign",{});return v&&typeof v==="object"&&!Array.isArray(v)?v:{};})();
 const selectedPosts=new Set();
 let showAllPlatforms=false;
 const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
@@ -667,7 +686,8 @@ document.getElementById("nav").addEventListener("click",e=>{
   const secEl=document.getElementById("s-"+b.dataset.s);if(secEl)secEl.classList.add("active");
   // Cycle 6 (124): sirf khula section render hota hai
   ({dashboard:renderDash,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,
-    accounts:renderAccounts,analytics:renderStats,library:()=>{renderBio();renderLibrary();renderMediaLinks();renderCustomItems();}}[b.dataset.s]||(()=>{}))();
+    accounts:renderAccounts,analytics:renderStats,whatsapp:renderWhatsApp,library:()=>{renderBio();renderLibrary();renderMediaLinks();renderCustomItems();}}[b.dataset.s]||(()=>{}))();
+  if(b.dataset.s==="whatsapp")checkWhatsApp();
   if(b.dataset.s==="connect")loadConnections();
   if(b.dataset.s==="team")loadTeam();
   if(b.dataset.s==="queue"){loadPublishQueue();loadShareLinks();}
@@ -699,6 +719,13 @@ function applyInviteHash(){
 }
 window.addEventListener("hashchange",()=>{if(!applyInviteHash())openSection(location.hash.slice(1));});
 
+function assigneeOf(p){const e=employees.find(x=>x.id===+assignees[p.id]);return e||null;}
+function assigneeChip(p){const e=assigneeOf(p);return e?`<span class="assignee" title="Ye post ${esc(e.name)} ke paas hai">${esc(e.name)}</span>`:"";}
+function setAssignee(postId,empId){
+  const key=String(postId),want=empId&&employees.some(x=>x.id===+empId)?+empId:0;
+  if(want)assignees[key]=want;else delete assignees[key];
+  store.set("sm-assign",assignees);
+}
 function postHTML(p,selectable){
   /* Cycle 30 (759): 70,000 wala caption queue/dashboard mein poora
      nahi chapta, mobile sust ho jata tha. Poora Edit/Copy mein hai. */
@@ -706,7 +733,7 @@ function postHTML(p,selectable){
   const shownText=charCount(effText)>600?sliceChars(effText,600)+"… (poora caption Edit ya Copy mein hai)":effText;
   const shownComment=p.comment&&charCount(p.comment)>300?sliceChars(p.comment,300)+"…":p.comment;
   return `<div class="item${selectable&&selectedPosts.has(p.id)?" selected":""}" data-post-id="${numId(p.id)}">${selectable?`<input type="checkbox" class="pick" aria-label="Post select karo" ${selectedPosts.has(p.id)?"checked":""} data-act="toggleSelect" data-ev="change" data-args='[${numId(p.id)},"$checked"]'>`:""}<span class="draghandle" draggable="true" title="Drag karke order badlo, ya upar neeche walay button istemal karo" aria-hidden="true">⠿</span><div class="main">
-    <div class="meta"><span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post")}</span><span>${esc(p.date||"date nahi lagi")}${p.time?" "+esc(p.time):""}${p.timezone&&p.timezone!=="Asia/Karachi"?" ("+esc(p.timezone)+")":""}</span>${isOverduePost(p)?'<span class="badge due">Date guzar gayi</span>':""} /* Cycle 19 (518) */<span class="badge ${esc(p.status)}">${STATUS_LABEL[p.status]||esc(p.status)}</span></div>
+    <div class="meta"><span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post")}</span><span>${esc(p.date||"date nahi lagi")}${p.time?" "+esc(p.time):""}${p.timezone&&p.timezone!=="Asia/Karachi"?" ("+esc(p.timezone)+")":""}</span>${isOverduePost(p)?'<span class="badge due">Date guzar gayi</span>':""}${assigneeChip(p)}<span class="badge ${esc(p.status)}">${STATUS_LABEL[p.status]||esc(p.status)}</span></div>
     <div class="text">${esc(shownText)}</div>
     ${p.comment?`<div class="desc mt2">Pehla comment: ${esc(shownComment)}</div>`:""}
     ${p.recycle?`<div class="desc mt2">Har ${esc(p.recycle)} din baad dobara chalegi</div>`:""}
@@ -723,6 +750,7 @@ function postHTML(p,selectable){
     <div class="more-menu" role="menu" hidden>
       <button type="button" data-act="dupPost" data-ev="click" data-args='[${numId(p.id)}]'>Duplicate banao</button>
       <button type="button" data-act="recyclePost" data-ev="click" data-args='[${numId(p.id)}]'>Phir chalao</button>
+      <button type="button" data-act="sendToEmployee" data-ev="click" data-args='[${numId(p.id)}]'>Employee ko WhatsApp par bhejo</button>
       <button type="button" data-act="editPostResult" data-ev="click" data-args='[${numId(p.id)}]'>Result likho (reach/saves/clicks)</button>
       <button type="button" data-act="sharePostLink" data-ev="click" data-args='[${numId(p.id)}]'>Client ko dikhao (share link)</button>
       <button type="button" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},-1]'>Queue mein upar</button>
@@ -900,7 +928,8 @@ function renderPosts(){
   // Cycle 10 (284): filter select ke dobara banne ke baad parho, warna
   // ghayab workspace ka purana filter khali list dikhata rehta tha
   const wf=(document.getElementById("q-workspace")||{}).value||"";
-  const queueSig=[q,f,pf,sort,wf,recycleOnly].join("|");
+  const af=(document.getElementById("q-assignee")||{}).value||"";
+  const queueSig=[q,f,pf,sort,wf,af,recycleOnly].join("|");
   if(queueSig!==queueShowSig){queueShowSig=queueSig;queueShowLimit=200;} /* Cycle 33 (829) */
   // Cycle 35 (874): har post ke saaray field aik dafa fold hotay
   // hain, har field alag nahi; 5,000 posts par search sust thi.
@@ -913,6 +942,7 @@ function renderPosts(){
     (p.history||[]).map(h=>h.what).join("\n")].join("\n"));
   list=list.filter(p=>(!f||p.status===f)&&(!pf||p.platform===pf)&&(!recycleOnly||p.recycle)
     &&(!wf||(wf==="personal"?!p.workspace_id:String(p.workspace_id)===wf))
+    &&(!af||(af==="none"?!assigneeOf(p):String(assignees[p.id])===af))
     &&(!q||postSearch35(p).includes(q)
       ||(qAccount&&searchFold(p.account||"").replace(/^@+/,"").includes(qAccount))));
   if(recycleOnly&&list.length)list=[...list];
@@ -983,6 +1013,7 @@ function resetComposerSettings(){
   // wapis (hint mein saaf likha hai ke ye yaad rehti hai).
   document.getElementById("p-date").value="";document.getElementById("p-time").value="";
   document.getElementById("p-status").value="draft";document.getElementById("p-recycle").value="0";
+  const asEl=document.getElementById("p-assignee");if(asEl)asEl.value="";
   document.getElementById("p-media").value="";document.getElementById("p-comment").value="";document.getElementById("p-variant-x").value="";document.getElementById("p-variant-li").value="";
   const typeEl=document.getElementById("p-type");if(typeEl)typeEl.value="post";
   const fileEl=document.getElementById("p-media-file");if(fileEl)fileEl.value="";
@@ -1196,6 +1227,7 @@ async function addPostInner(){
     if(oldLiPage)variants["LinkedIn Page"]=oldLiPage;else delete variants["LinkedIn Page"];
   }else if(vl){variants["LinkedIn Profile"]=vl;variants["LinkedIn Page"]=vl;}
   else{delete variants["LinkedIn Profile"];delete variants["LinkedIn Page"];} /* Cycle 21 (560) */
+  const assigneeVal=(document.getElementById("p-assignee")||{}).value||"";
   const data={platform:plat,account:accountVal,date:dateVal,time:timeVal,status:statusVal,
     text:text,media:dataMediaOk(mediaEl.value.trim())?mediaEl.value.trim():safeUrl(mediaEl.value.trim()), /* Cycle 37 (904): link asal href shakl mein save hota hai, phone photo waisi hi */comment:preserveText(commentEl.value), /* Cycle 32 (796) */recycle:+document.getElementById("p-recycle").value,
     workspace_id:wsId,workspace_name:wsObj?wsObj.name:"",variants:variants,post_type:(document.getElementById("p-type")||{}).value||"post",timezone:(document.getElementById("p-tz")||{}).value||"Asia/Karachi",
@@ -1232,6 +1264,7 @@ async function addPostInner(){
       let localPost=editingPost;
       if(editingPost)Object.assign(editingPost,localData);
       else{localPost=Object.assign({id:uid(),order:nextOrder()},localData);posts.push(localPost);}
+      setAssignee(localPost.id,assigneeVal);
       if(!store.set("sm-posts",posts)){
         // Cycle 10 (286): server par save ho chuki post dobara dabane
         // par nayi nahi banti. Edit mode usi server post par rehta hai,
@@ -1251,11 +1284,11 @@ async function addPostInner(){
   }
   const snapshot=JSON.parse(JSON.stringify(posts)),prevEdit=editId,stash=preEditDraft;
   const wasPosted=editId?(posts.find(x=>x.id===editId)||{}).status==="posted":false;
-  let msg;
+  let msg,savedId;
   if(editId){const cur=posts.find(x=>x.id===editId);
-    if(cur){Object.assign(cur,data);msg="Post update ho gayi";}else{posts.push(Object.assign({id:uid(),order:nextOrder()},data));msg="Wo post ab queue mein nahi thi, nayi ban gayi hai";}}
-  else{posts.push(Object.assign({id:uid(),order:nextOrder()},data));msg="Queue mein aa gayi";}
-  if(!editId&&window.__crossPost){const cr=window.__crossPost(data);if(cr)msg=msg+" + "+cr;}
+    if(cur){Object.assign(cur,data);savedId=cur.id;msg="Post update ho gayi";}else{const np=Object.assign({id:uid(),order:nextOrder()},data);posts.push(np);savedId=np.id;msg="Wo post ab queue mein nahi thi, nayi ban gayi hai";}}
+  else{const np=Object.assign({id:uid(),order:nextOrder()},data);posts.push(np);savedId=np.id;msg="Queue mein aa gayi";}
+  if(!editId&&window.__crossPost){const cr=window.__crossPost(data,assigneeVal);if(cr)msg=msg+" + "+cr;}
   if(data.status==="posted"&&data.recycle&&!wasPosted){
     /* Cycle 23 (619): agli copy aaj se ginni jati hai, purani date se nahi */
     const target=addDaysISO(todayInTz(data.timezone),data.recycle); /* Cycle 33 (832) */
@@ -1265,6 +1298,7 @@ async function addPostInner(){
     else if(target&&posts.length>=5000)msg=msg+". Queue 5,000 ki had par hai, dobara wali copy nahi bani";
   }
   if(!store.set("sm-posts",posts)){posts=snapshot;editId=prevEdit;renderPosts();renderDash();return;}
+  setAssignee(savedId,assigneeVal);
   resetEditUI();
   const restoredDraft=restoreStashOrClear(stash);
   renderPosts();renderDash();
@@ -1292,6 +1326,7 @@ async function editPost(id){
   document.getElementById("p-media").value=p.media||"";
   document.getElementById("p-comment").value=p.comment||"";
   document.getElementById("p-recycle").value=p.recycle||0;
+  const asEl2=document.getElementById("p-assignee");if(asEl2)asEl2.value=assigneeOf(p)?String(assigneeOf(p).id):"";
   if(document.getElementById("p-type"))document.getElementById("p-type").value=p.post_type||"post";
   if(document.getElementById("p-tz")&&p.timezone)document.getElementById("p-tz").value=p.timezone;
   document.getElementById("p-variant-x").value=(p.variants&&p.variants["X (Twitter)"])||"";
@@ -1404,7 +1439,7 @@ async function loadShareLinks(){
         <span class="badge ${revoked||expired?"closed":"posted"}">${state}</span>
         ${r.expires_at?`<span>Expire: ${esc(String(r.expires_at).slice(0,10))}</span>`:""}
         <span>${plural(count,"client jawab","client jawab")}${fresh?", "+fresh+" naya":""}</span></div>
-        <div class="text">${esc(sliceChars(String((r.post&&r.post.text)||r.text||r.post_text||""),160))} /* Cycle 21 (559) */</div>
+        <div class="text">${esc(sliceChars(String((r.post&&r.post.text)||r.text||r.post_text||""),160))}</div>
         ${latest?`<div class="desc mt2"><b>${esc(decLabel[latest.decision]||"Client ka jawab")}</b>${latest.name?" — "+esc(latest.name):""}${latest.body?": "+esc(latest.body):""}</div>`:""}
         ${comments&&comments.length>1?`<details class="desc mt2"><summary>Saaray jawab (${comments.length})</summary>${comments.map(c=>esc(decLabel[c.decision]||c.decision||"Jawab")+(c.name?" — "+esc(c.name):"")+(c.body?": "+esc(c.body):"")).join("<br>")}</details>`:""}
         ${comments===null?'<div class="desc mt2">Client ke jawab load nahi hue, Dobara load karo dabao.</div>':""}
@@ -1450,7 +1485,8 @@ function copySelectedText(){
     "LinkedIn Profile":preserveText(document.getElementById("p-variant-li").value),
     "LinkedIn Page":preserveText(document.getElementById("p-variant-li").value)}; /* Cycle 21 (560) */
   const picks=[...document.querySelectorAll(".copy-pick:checked")].map(c=>c.value);
-  return picks.map(k=>`--- ${k} (${LIMITS[k]} chars) ---\n${sliceChars(variants[k]||t,LIMITS[k]) /* Cycle 32 (798) */} /* Cycle 20 (537) */${cm?"\n\nPehla comment: "+sliceChars(cm,Math.min(5000,LIMITS[k])):""}`).join("\n\n"); /* Cycle 28 (723) */
+  /* Cycle 20 (537): share text mein koi comment nahi chhapta */
+  return picks.map(k=>`--- ${k} (${LIMITS[k]} chars) ---\n${sliceChars(variants[k]||t,LIMITS[k]) /* Cycle 32 (798) */}${cm?"\n\nPehla comment: "+sliceChars(cm,Math.min(5000,LIMITS[k])):""}`).join("\n\n"); /* Cycle 28 (723) */
 }
 function paintCopyPreview(){document.getElementById("copy-preview").value=copySelectedText();}
 function doCopySelected(){
@@ -1738,7 +1774,7 @@ function calCell(ds,d,extra){
   const dayPosts=posts.filter(p=>p.date===ds&&calVisible(p)).sort((a,b)=>(postDueMs(a)-postDueMs(b))||(a.id-b.id)); /* Cycle 18 (491) + Cycle 19 (518) */
   const today=ds===karachiDate(); /* Cycle 23 (614) */
   const statusText=dayPosts.length?dayPosts.map(p=>STATUS_LABEL[p.status]||p.status).join(", "):"koi post nahi";
-  return `<div class="day ${today?"today":""}" data-date="${ds}"><button type="button" class="daybtn" aria-label="${ds}, ${plural(dayPosts.length,"post","posts")}, ${esc(statusText)}. Nayi post banao" data-act="calDay" data-ev="click" data-args='["${escArg(ds)}"]'><span class="dnum">${esc(extra||d)}${today?" (aaj)":""}</span>${dayPosts.length?`<span class="chip chip-count">${plural(dayPosts.length,"post","posts")}</span>`:'<span class="addhint">+ post lagao</span>'}</button>${dayPosts.slice(0,calView==="week"?5:3).map(p=>`<button type="button" class="chip" draggable="true" data-post-id="${numId(p.id)}" title="Post kholo, ya drag karke date badlo" aria-label="${esc(p.platform)} post kholo: ${esc(sliceChars(effectiveVariant(p),60))}" /* Cycle 32 (810) */ data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'><b class="cal-plat">${esc(p.platform)}</b>${p.time?" "+esc(p.time):""} ${esc(sliceChars(effectiveVariant(p),28))}${charCount(effectiveVariant(p))>28?"…":""} /* Cycle 21 (559) */</button>`).join("")}${dayPosts.length>(calView==="week"?5:3)?`<button type="button" class="chip chip-count" data-act="openQueueDay" data-ev="click" data-args='["${escArg(ds)}"]'>+${dayPosts.length-(calView==="week"?5:3)} aur, Queue mein dekho</button>`:""} /* Cycle 30 (758) */</div>`;
+  return `<div class="day ${today?"today":""}" data-date="${ds}"><button type="button" class="daybtn" aria-label="${ds}, ${plural(dayPosts.length,"post","posts")}, ${esc(statusText)}. Nayi post banao" data-act="calDay" data-ev="click" data-args='["${escArg(ds)}"]'><span class="dnum">${esc(extra||d)}${today?" (aaj)":""}</span>${dayPosts.length?`<span class="chip chip-count">${plural(dayPosts.length,"post","posts")}</span>`:'<span class="addhint">+ post lagao</span>'}</button>${dayPosts.slice(0,calView==="week"?5:3).map(p=>`<button type="button" class="chip" draggable="true" data-post-id="${numId(p.id)}" title="Post kholo, ya drag karke date badlo" aria-label="${esc(p.platform)} post kholo: ${esc(sliceChars(effectiveVariant(p),60))}" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'><b class="cal-plat">${esc(p.platform)}</b>${p.time?" "+esc(p.time):""} ${esc(sliceChars(effectiveVariant(p),28))}${charCount(effectiveVariant(p))>28?"…":""}</button>`).join("")}${dayPosts.length>(calView==="week"?5:3)?`<button type="button" class="chip chip-count" data-act="openQueueDay" data-ev="click" data-args='["${escArg(ds)}"]'>+${dayPosts.length-(calView==="week"?5:3)} aur, Queue mein dekho</button>`:""}</div>`;
 }
 function renderCal(){
   const cal=document.getElementById("cal");cal.classList.toggle("week",calView==="week");
@@ -1880,7 +1916,7 @@ function renderAccounts(){
   document.getElementById("accounts").innerHTML=rows.length?rows.map(({p,i})=>`
    <div class="item"><div class="main">
      <div class="title">${esc(p.name)} <span class="meta-text">${esc(p.user)}</span></div>
-     <input aria-label="${esc(p.name)} ka note" /* Cycle 15 (407) */ placeholder="Note likho, followers waghera" value="${esc(notes[i]||"")}" class="note-input"
+     <input aria-label="${esc(p.name)} ka note" placeholder="Note likho, followers waghera" value="${esc(notes[i]||"")}" class="note-input"
        data-act="saveNote" data-ev="change" data-args='[${i},"$this"]' data-act2="rememberPrev" data-ev2="focus" data-args2='["$this"]'>
    </div>
    <div class="acts"><button type="button" class="ghost small" data-edit-account="${i}">Edit</button><button type="button" class="ghost small" data-delete-account="${i}">Delete</button>${profileUrl(p)?`<a href="${esc(profileUrl(p))}" target="_blank" rel="noopener noreferrer">Kholo</a>`:""}</div></div>`).join(""):
@@ -2047,8 +2083,163 @@ async function disconnectPlatform(name,handle,btn,skipConfirm){
   }catch(e){toast("Disconnect nahi hua: "+e.message);}
   finally{if(btn)btn.disabled=false;}
 }
+/* ---- WhatsApp tool (whatsapp-tool folder): alag chalta hai, yahan sirf haal aur raasta ---- */
+const WA_DEFAULT_URL="http://localhost:4000";
+function cleanWaUrl(v){
+  try{const u=new URL(String(v||"").trim());
+    if(!/^https?:$/.test(u.protocol)||u.username||u.password)return "";
+    return u.origin;}catch(e){return "";}
+}
+function waUrl(){return cleanWaUrl(store.get("sm-whatsapp-url",""))||WA_DEFAULT_URL;}
+function paintWaStatus(text,facts){
+  const st=document.getElementById("wa-status"),box=document.getElementById("wa-facts");
+  if(st)st.textContent=text;
+  if(box)box.innerHTML=(facts||[]).length?`<dl class="facts">${facts.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`:"";
+}
+let waCheckSeq=0;
+async function checkWhatsApp(btn){
+  const base=waUrl(),seq=++waCheckSeq;
+  const open=document.getElementById("wa-open");if(open)open.href=base+"/";
+  paintWaStatus("Check ho raha hai...");
+  if(btn)btn.disabled=true;
+  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),5000);
+  try{
+    const r=await fetch(base+"/ready",{signal:ctl.signal,cache:"no-store"});
+    const d=await r.json();
+    if(seq!==waCheckSeq)return;
+    const live=d.mode==="live";
+    paintWaStatus(
+      (live?"Chal raha hai, asal WhatsApp number connected hai.":"Chal raha hai, lekin Test mode mein. Asal number abhi connect nahi, is liye koi asal message nahi jata.")
+        +(d.status==="ready"?"":" Database jawab nahi de raha."),
+      [["Mode",live?"Live":"Test mode"],
+       ["Database",({ok:"Theek hai",memory:"Sirf memory mein, restart par data jata hai",error:"Masla hai"})[d.checks&&d.checks.database]||"Maloom nahi"],
+       ["AI assistant",({fixture:"Test jawab, asal AI nahi",live:"Asal AI chal raha hai",off:"Band hai"})[d.checks&&d.checks.aiMode]||String(d.checks&&d.checks.aiMode||"Maloom nahi")],
+       ["Store",({fixture:"Test products, asal store nahi",live:"Asal store jura hua hai"})[d.checks&&d.checks.storeBackend]||String(d.checks&&d.checks.storeBackend||"Maloom nahi")]].concat((d.configWarnings||[]).slice(0,3).map(w=>["Tool ki warning, English mein",String(w).slice(0,200)])));
+  }catch(e){
+    if(seq!==waCheckSeq)return;
+    paintWaStatus("Tool nahi mil raha ("+base+"). Ya wo chal nahi raha, ya address ghalat hai. Neeche ke steps se chalao, phir dobara check karo.");
+  }finally{clearTimeout(timer);if(btn)btn.disabled=false;}
+}
+function saveWhatsAppUrl(btn){
+  const el=document.getElementById("wa-url"),raw=el.value.trim();
+  if(raw&&!cleanWaUrl(raw)){el.focus();return toast("Address http:// ya https:// se shuru karo, maslan http://localhost:4000");}
+  const clean=raw?cleanWaUrl(raw):"";
+  if(!store.set("sm-whatsapp-url",clean))return;
+  el.value=clean||WA_DEFAULT_URL;
+  toast(clean?"Address save ho gaya":"Pehla address wapis laga diya");
+  return checkWhatsApp(btn);
+}
+function renderWhatsApp(){
+  const el=document.getElementById("wa-url");
+  if(el&&document.activeElement!==el)el.value=waUrl();
+  const open=document.getElementById("wa-open");if(open)open.href=waUrl()+"/";
+}
+/* ---- Employees: browser mein, backend ke baghair ---- */
+function empRoleOptions(sel){return Object.entries(EMP_ROLES).map(([v,l])=>`<option value="${v}"${v===sel?" selected":""}>${l}</option>`).join("");}
+function toggleEmployeeForm(force){
+  const f=document.getElementById("emp-form"),b=document.getElementById("emp-open");if(!f||!b)return;
+  const open=typeof force==="boolean"?force:f.hidden;
+  f.hidden=!open;b.setAttribute("aria-expanded",String(open));
+  if(open){f.scrollIntoView({block:"nearest"});document.getElementById("emp-name").focus();}
+  else{["emp-name","emp-job","emp-email","emp-phone"].forEach(i=>{document.getElementById(i).value="";});document.getElementById("emp-role").value="editor";b.focus();}
+}
+function addEmployee(){
+  const nameEl=document.getElementById("emp-name"),emailEl=document.getElementById("emp-email");
+  const name=nameEl.value.trim().replace(/\s+/g," "),job=document.getElementById("emp-job").value.trim().replace(/\s+/g," "),email=emailEl.value.trim();
+  const phoneRaw=document.getElementById("emp-phone").value.trim(),phone=cleanPhone(phoneRaw);
+  if(phoneRaw&&!phone){document.getElementById("emp-phone").focus();return toast("WhatsApp number mulk ke code ke saath likho, maslan 923001234567, ya khali chor do");}
+  if(!name){nameEl.focus();return toast("Employee ka naam likho");}
+  if(charCount(name)>80||charCount(job)>80)return toast("Naam aur kaam 80 characters ke andar rakho");
+  if(email&&(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||charCount(email)>120)){emailEl.focus();return toast("Email sahi shakl mein likho, ya khali chor do");}
+  if(employees.length>=EMP_LIMIT)return toast("Employees ki had "+EMP_LIMIT+" hai");
+  if(employees.some(e=>e.name.toLowerCase()===name.toLowerCase()||(email&&e.email.toLowerCase()===email.toLowerCase())))
+    return toast("Ye employee pehle se list mein hai");
+  const prev=employees;
+  employees=[...employees,{id:uid(),name:name,job:job,email:email,phone:phone,role:document.getElementById("emp-role").value in EMP_ROLES?document.getElementById("emp-role").value:"editor",added:karachiDate()}];
+  if(!store.set("sm-employees",employees)){employees=prev;return;}
+  ["emp-name","emp-job","emp-email","emp-phone"].forEach(i=>{document.getElementById(i).value="";});
+  renderEmployees();nameEl.focus();
+  toast(name+" team mein add ho gaya");
+}
+function removeEmployee(id){
+  const e=employees.find(x=>x.id===+id);if(!e)return;
+  const prevEmp=employees,prevAssign={...assignees};
+  employees=employees.filter(x=>x.id!==e.id);
+  Object.keys(assignees).forEach(k=>{if(+assignees[k]===e.id)delete assignees[k];});
+  if(!store.set("sm-employees",employees)){employees=prevEmp;assignees=prevAssign;return;}
+  store.set("sm-assign",assignees);
+  renderEmployees();renderPosts();
+  toast(e.name+" hat gaya. Us ki posts ab kisi ko assign nahi hain",()=>{
+    employees=prevEmp;assignees=prevAssign;store.set("sm-employees",employees);store.set("sm-assign",assignees);renderEmployees();renderPosts();});
+}
+function changeEmployeeRole(id,role){
+  const e=employees.find(x=>x.id===+id);if(!e||!EMP_ROLES[role])return;
+  const prev=e.role;e.role=role;
+  if(!store.set("sm-employees",employees)){e.role=prev;renderEmployees();return;}
+  toast(e.name+" ab "+EMP_ROLES[role]+" hai");
+}
+async function editEmployee(id){
+  const e=employees.find(x=>x.id===+id);if(!e)return;
+  const name=await askPrompt("Employee ka naam",e.name);if(name===null)return;
+  const clean=name.trim().replace(/\s+/g," ");
+  if(!clean||charCount(clean)>80)return toast("Naam likho, 80 characters ke andar");
+  if(employees.some(x=>x.id!==e.id&&x.name.toLowerCase()===clean.toLowerCase()))return toast("Is naam ka employee pehle se hai");
+  const job=await askPrompt("Kaam, maslan Video editor",e.job);if(job===null)return;
+  const phoneIn=await askPrompt("WhatsApp number mulk ke code ke saath, maslan 923001234567 (khali chor sakte ho)",e.phone||"");if(phoneIn===null)return;
+  if(phoneIn.trim()&&!cleanPhone(phoneIn))return toast("WhatsApp number sahi nahi, 8 se 15 ginti chahiye");
+  const prev={name:e.name,job:e.job,phone:e.phone};e.name=clean;e.job=job.trim().replace(/\s+/g," ").slice(0,80);e.phone=cleanPhone(phoneIn);
+  if(!store.set("sm-employees",employees)){Object.assign(e,prev);return;}
+  renderEmployees();renderPosts();toast("Employee update ho gaya");
+}
+function sendToEmployee(id){
+  const p=posts.find(x=>x.id===+id);if(!p)return toast("Ye post ab nahi mili");
+  const e=assigneeOf(p);
+  if(!e)return toast("Pehle post kisi employee ko do: Edit karo, phir 'Kis employee ke paas hai' chuno");
+  if(!e.phone)return toast(e.name+" ka WhatsApp number nahi likha. Meri team mein Badlo dabao aur number likho");
+  const cap=effectiveVariant(p),short=charCount(cap)>600?sliceChars(cap,600)+"...":cap;
+  const text=["Assalam o alaikum "+e.name+", ye post tumhare paas hai.","",
+    p.platform+(p.account?" "+p.account:"")+" — "+(p.date||"date nahi lagi")+(p.time?" "+p.time:""),"",short,
+    ...(safeUrl(p.media)?["","Media: "+safeUrl(p.media)]:[])].join("\n");
+  window.open("https://wa.me/"+e.phone+"?text="+encodeURIComponent(text),"_blank","noopener");
+  addHistory(p,"Kaam "+e.name+" ko WhatsApp par bheja");store.set("sm-posts",posts);
+}
+function filterByEmployee(id){
+  openSection("queue");
+  const sel=document.getElementById("q-assignee");if(sel){sel.value=String(id);renderPosts();}
+}
+function renderEmployees(){
+  /* Hati hui posts ke assign kiye hue ishaaray saaf */
+  const live=new Set(posts.map(p=>String(p.id)));
+  const stale=Object.keys(assignees).filter(k=>!live.has(k));
+  if(stale.length){stale.forEach(k=>delete assignees[k]);store.set("sm-assign",assignees);}
+  const counts={};
+  posts.forEach(p=>{const e=assigneeOf(p);if(!e)return;const c=counts[e.id]||(counts[e.id]={open:0,done:0});if(p.status==="posted")c.done++;else c.open++;});
+  const list=document.getElementById("emp-list");
+  if(list){
+    list.innerHTML=employees.length?employees.map(e=>{const c=counts[e.id]||{open:0,done:0};return `<div class="item"><div class="main">
+      <div class="title">${esc(e.name)}${e.job?` <span class="meta-text">${esc(e.job)}</span>`:""}</div>
+      <div class="desc">${e.email?esc(e.email)+" — ":""}${e.phone?"WhatsApp "+esc(e.phone)+" — ":""}${plural(c.open,"post","posts")} khuli hain, ${c.done} posted</div></div>
+      <div class="acts acts-center">
+        <select aria-label="${esc(e.name)} ka role" data-act="changeEmployeeRole" data-ev="change" data-args='[${e.id},"$value"]' class="wauto">${empRoleOptions(e.role)}</select>
+        <button type="button" class="plain" data-act="filterByEmployee" data-ev="click" data-args='[${e.id}]'>Posts dekho</button>
+        <button type="button" class="plain" data-act="editEmployee" data-ev="click" data-args='[${e.id}]'>Badlo</button>
+        <button type="button" class="plain" data-act="removeEmployee" data-ev="click" data-args='[${e.id}]'>Hatao</button>
+      </div></div>`;}).join("")
+      :'<div class="empty"><b>Abhi koi employee nahi.</b> Naam, kaam aur role likh kar pehla banda add karo, phir posts usay de sakte ho.<div class="emptyact"><button type="button" class="btn" data-act="toggleEmployeeForm" data-ev="click" data-args=\'[true]\'>Employee add karo</button></div></div>';
+  }
+  const title=document.getElementById("emp-title");if(title)title.textContent="Employees"+(employees.length?" ("+employees.length+")":"");
+  const opts='<option value="">Kisi ko nahi</option>'+employees.map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join("");
+  const pa=document.getElementById("p-assignee");
+  if(pa){const cur=pa.value;pa.innerHTML=opts;pa.value=employees.some(e=>String(e.id)===cur)?cur:"";}
+  const qa=document.getElementById("q-assignee");
+  if(qa){const cur=qa.value;qa.innerHTML='<option value="">Sab employees</option><option value="none">Kisi ko nahi di</option>'+employees.map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join("");
+    qa.value=[...qa.options].some(o=>o.value===cur)?cur:"";qa.hidden=!employees.length;}
+  const nav=document.getElementById("nav-team");
+  if(nav&&!backend.token)nav.textContent=employees.length?employees.length+" banday":"";
+}
 /* Cycle 14 (385): owner ko neeche karna bhi UI se hota hai */
 function renderTeam(){
+  renderEmployees();
   const el=document.getElementById("team-list");if(!el)return;
   const st=document.getElementById("team-status");
   if(!backend.token){
@@ -2191,7 +2382,7 @@ async function loadPublishQueue(){
     el.innerHTML=rows.length?rows.slice(0,20).map(q=>`<div class="item"><div class="main">
       <div class="meta"><span>${esc(q.platform)}${q.account?" — "+esc(q.account):""}</span><span>${esc(q.due_at||"")}</span>
       <span class="badge ${q.state==="published"?"posted":q.state==="failed"?"due":"ready"}">${label[q.state]||esc(q.state)}</span></div>
-      <div class="text">${esc(sliceChars(String(q.text||""),120))} /* Cycle 21 (559) */</div>
+      <div class="text">${esc(sliceChars(String(q.text||""),120))}</div>
       ${q.detail?`<div class="desc">${esc(q.detail)}</div>`:""}</div>
       ${q.state==="failed"?`<div class="acts"><button type="button" class="plain" data-act="retryPublish" data-ev="click" data-args='[${serverId(q.post_id)},"$this"]'>Dobara line mein lagao</button></div>`:""}</div>`).join("")
       :'<div class="empty"><b>Abhi koi post publish line mein nahi gayi.</b> Ready post ka waqt ayega to scheduler yahan likhega.</div>';
@@ -2954,7 +3145,7 @@ function exportData(){
      queue waqt aur timezone bhi backup mein jatay hain */
   const extra={};["sm-custom-accounts","sm-account-overrides","sm-accounts-list","sm-queue-slots","sm-tz"].forEach(k=>{
     try{const v=localStorage.getItem(k);if(v!==null)extra[k]=JSON.parse(v);}catch(e){}});
-  a.href=URL.createObjectURL(new Blob([JSON.stringify({version:1,exportedAt:new Date().toISOString(),posts:posts,notes:notes,stats:stats,outreach:outreach,connected:connected,bio:bio,customItems:customItems,mediaLinks:mediaLinks,inbox:inbox,extra:extra,settings:{theme:theme,backendUrl:backend.url||"",backendEmail:backend.email||""}},null,2)],{type:"application/json"}));
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({version:1,exportedAt:new Date().toISOString(),posts:posts,notes:notes,stats:stats,outreach:outreach,connected:connected,bio:bio,customItems:customItems,mediaLinks:mediaLinks,inbox:inbox,employees:employees,assignees:assignees,extra:extra,settings:{theme:theme,backendUrl:backend.url||"",backendEmail:backend.email||""}},null,2)],{type:"application/json"}));
   a.download="omnisocial-backup-"+karachiDate()+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);try{localStorage.setItem("sm-last-backup",karachiDate())}catch(e){}renderBackupNote();toast("Backup download ho gaya"); /* Cycle 24 (646): backup tareekh Karachi par hai */
 }
 function renderBackupNote(){const el=document.getElementById("backup-note");if(!el)return;
@@ -3012,6 +3203,13 @@ function importData(input){
     if(Array.isArray(d.inbox))inbox=newInbox; /* Cycle 31 (778) */
     if(Array.isArray(d.customItems))customItems=newCustom;
     if(Array.isArray(d.mediaLinks))mediaLinks=newMedia;
+    if(Array.isArray(d.employees)){
+      employees=sanitizeEmployees(d.employees);store.set("sm-employees",employees);
+      const okIds=new Set(employees.map(e=>e.id));
+      assignees={};
+      if(d.assignees&&typeof d.assignees==="object"&&!Array.isArray(d.assignees))
+        Object.entries(d.assignees).forEach(([k,v])=>{if(/^\d+$/.test(k)&&okIds.has(+v))assignees[k]=+v;});
+      store.set("sm-assign",assignees);}
     // Cycle 11 (312): settings tab lagti hain jab data save ho jaye.
     // Pehle save fail honay par bhi theme/backend badal jata tha aur
     // token saaf ho jata tha, purana data wapis anay ke bawajood.
@@ -3590,6 +3788,7 @@ onEnter("o-issue",addOutreach);
 onEnter("in-sender",addInbox);onEnter("in-message",addInbox);
 onEnter("team-new-ws",()=>createWorkspace());
 onEnter("team-email",()=>inviteMember());
+{const empForm=document.getElementById("emp-form");if(empForm)empForm.addEventListener("submit",e=>{e.preventDefault();addEmployee();});}
 onEnter("team-accept-ws",()=>acceptInvite());
 onEnter("team-accept-token",()=>acceptInvite());
 onEnter("custom-name",addCustomItem);onEnter("custom-content",addCustomItem);
@@ -4077,11 +4276,11 @@ async function backendPullInner(){
 })();
 function renderAll(){
   // Cycle 6 (124): saaray section har dafa nahi bante, sirf khula wala
-  renderBackupNote();renderNavCounts();updateCount();renderPreview();updateBulkCount();
+  renderBackupNote();renderNavCounts();updateCount();renderPreview();updateBulkCount();renderEmployees();
   const active=document.querySelector(".section.active");
   const name=active?active.id.replace("s-",""):"dashboard";
   ({dashboard:renderDash,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,
-    accounts:renderAccounts,connect:renderConnect,team:renderTeam,analytics:renderStats,
+    accounts:renderAccounts,connect:renderConnect,team:renderTeam,whatsapp:renderWhatsApp,analytics:renderStats,
     library:()=>{renderBio();renderLibrary();renderMediaLinks();renderCustomItems();}}[name]||(()=>{}))();
 }
 renderAll();
@@ -4128,7 +4327,7 @@ function toggleSelect(id,on){on?selectedPosts.add(id):selectedPosts.delete(id);
   const item=document.querySelector('#posts .item[data-post-id="'+id+'"]');
   if(item)item.classList.toggle("selected",on);renderBulkBar();}
 function clearSelect(){selectedPosts.clear();renderPosts();}
-function clearQueueFilters(){document.getElementById("q-search").value="";recycleOnly=false;const rb=document.getElementById("q-recycle-btn");if(rb)rb.setAttribute("aria-pressed","false");const qw=document.getElementById("q-workspace");if(qw)qw.value="";
+function clearQueueFilters(){document.getElementById("q-search").value="";recycleOnly=false;const qa=document.getElementById("q-assignee");if(qa)qa.value="";const rb=document.getElementById("q-recycle-btn");if(rb)rb.setAttribute("aria-pressed","false");const qw=document.getElementById("q-workspace");if(qw)qw.value="";
   document.getElementById("q-filter").value="";document.getElementById("q-platform").value="";renderPosts();}
 function bulkStatus(status){
   const ids=[...selectedPosts].filter(id=>posts.some(p=>p.id===id));
@@ -4294,7 +4493,7 @@ renderPlatformChips();renderAccountSelect();renderComposerWorkspace();
 
 // Bottom nav + Aur sheet (mobile par roz ka kaam angoothay ke paas)
 const MORE_SECTIONS=[["outreach","Outreach"],["accounts","Mere accounts"],["connect","Connect karo"],
-  ["analytics","Number aur growth"],["team","Meri team"],["library","Save ki hui cheezain"]];
+  ["analytics","Number aur growth"],["team","Meri team (employees)"],["whatsapp","WhatsApp automation"],["library","Save ki hui cheezain"]];
 function syncBottom(name){
   document.querySelectorAll("#bottomnav button[data-s]").forEach(b=>
     b.classList.toggle("active",b.dataset.s===name));
@@ -4322,7 +4521,7 @@ function cmdData(){
   const items=[];
   [["dashboard","Aaj ka haal"],["composer","Nayi post likho"],["queue","Posts ki line"],["calendar","Mahina"],
    ["outreach","Brands ko DM"],["accounts","Mere accounts"],["connect","Accounts connect karo"],
-   ["analytics","Number aur growth"],["team","Meri team"],["library","Save ki hui cheezain"]]
+   ["analytics","Number aur growth"],["team","Meri team (employees)"],["whatsapp","WhatsApp automation"],["library","Save ki hui cheezain"]]
    .forEach(([s,l])=>items.push({label:l,where:"Section",run:()=>openSection(s)}));
   items.push({label:"Best time lagao",where:"Action",run:()=>{openSection("composer");bestTime();}});
   items.push({label:"Backup export karo",where:"Action",run:()=>exportData()});
@@ -4444,7 +4643,7 @@ function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function toggleAllPlatforms(){showAllPlatforms=!showAllPlatforms;renderPlatformChips();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={sendToEmployee,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta
@@ -4544,7 +4743,7 @@ async function applyTryIt(){
   window.__setCrossSelection=arr=>{crossSel.clear();
     (Array.isArray(arr)?arr:[]).forEach(n=>{if(LIMITS[n])crossSel.add(n);});renderCross();};
   window.__clearCrossSelection=()=>{crossSel.clear();renderCross();};
-  window.__crossPost=function(data){
+  window.__crossPost=function(data,assigneeVal){
     let made=0;const skipped=[],dup=[],skippedComment=[],full35=[]; /* Cycle 29 (741) + Cycle 35 (872) */
     crossSel.forEach(name=>{
       if(name===data.platform)return;
@@ -4563,8 +4762,10 @@ async function applyTryIt(){
       /* Cycle 30 (756): duplicate sirf usi account par hai */
       if(posts.some(x=>x.text===txt&&x.platform===name&&x.date===data.date&&sameAccount(x.account,account))){dup.push(name);return;}
       if(posts.length>=5000){full35.push(name);return;} /* Cycle 35 (872) */
-      posts.push(Object.assign(clonePost(data),{id:uid(),order:nextOrder(),platform:name,
+      const crossId=uid();
+      posts.push(Object.assign(clonePost(data),{id:crossId,order:nextOrder(),platform:name,
         account:account,text:txt,server_id:null,workspace_id:null,workspace_name:""}));
+      if(assigneeVal)setAssignee(crossId,assigneeVal);
       made++;
     });
     crossSel.clear();renderCross();

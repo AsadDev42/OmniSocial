@@ -65,6 +65,12 @@ nahi chaltay (BACKEND.md).
 - **Analytics** — followers/reach record aur bar graph
 - **Team** — workspace, email invite, roles (owner/admin/editor/viewer),
   approval flow, audit log
+- **WhatsApp** — `whatsapp-tool/` ka haal aur dashboard ka raasta. Tool
+  alag chalta hai: Meta Cloud API inbox, AI jawab ka draft, chat ke andar
+  shopping, payment jaanch. Detail: **[WHATSAPP-TOOL.md](WHATSAPP-TOOL.md)**
+- **Meri team** — employees add karo (naam, kaam, role), post kisi employee
+  ko do, queue mein employee se filter karo. Ye backend ke baghair browser
+  mein chalta hai. Email invite wala hissa backend login ke saath chalta hai
 - **Library** — hashtag bank, AI prompt bank, bio links, data export/import
   backup, backend login/sync
 

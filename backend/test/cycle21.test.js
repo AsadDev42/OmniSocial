@@ -222,7 +222,7 @@ test('Cycle21 570 website: caption URL mein nahi jata', () => {
 
 test('Cycle21 572 docs: cache v40 aur test ginati sach hai', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v40'), 'cache v40');
+  assert.ok(sw.includes('omnisocial-v41'), 'cache v40');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md', 'REQUIREMENTS.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(text.includes('419 tests') || text.includes('419/419'), f + ' nayi ginati par hai');

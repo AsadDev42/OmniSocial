@@ -1,0 +1,26 @@
+{
+  "name": "whatsapp-automation-tool",
+  "version": "1.0.0",
+  "private": true,
+  "description": "WhatsApp Automation Tool for OmniSocial: official Meta Cloud API inbox, optional store integration and AI customer assistant.",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "start": "npm run start -w @wat/api",
+    "dev": "npm run dev:api",
+    "dev:api": "npm run dev -w @wat/api",
+    "dev:web": "npm run dev -w @wat/web",
+    "build": "npm run build -w @wat/shared && npm run build -w @wat/api && npm run build -w @wat/web",
+    "typecheck": "npm run typecheck -w @wat/shared && npm run typecheck -w @wat/api && npm run typecheck -w @wat/web",
+    "test": "npm run test -w @wat/api",
+    "smoke": "npm run smoke -w @wat/api",
+    "lint": "echo \"lint not configured yet\"",
+    "stage:compute": "node scripts/stage-compute.mjs",
+    "deploy:compute": "npm run stage:compute && npm --prefix deploy/prisma-compute run deploy"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

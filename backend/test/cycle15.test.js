@@ -215,5 +215,5 @@ test('Cycle15 408/413/414: MCP rok, docs ginati, cache naya', () => {
   const backend = fs.readFileSync(path.join(root, 'BACKEND.md'), 'utf8');
   assert.ok(backend.includes('kul 70 endpoints'), 'endpoint ginati sach hai');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v40'), 'naya shell cache');
+  assert.ok(sw.includes('omnisocial-v41'), 'naya shell cache');
 });

@@ -1,0 +1,6 @@
+node_modules/
+/.alchemy
+/.prisma-composer
+/.prisma
+.prisma/
+deploy-report.json

@@ -40,7 +40,7 @@
 <a class="skip" href="#main">Seedha content par jao</a>
 <aside>
   <div class="logo">OmniSocial</div>
-  <div class="tagline">Asad ke accounts, aik jagah</div>
+  <div class="tagline">Apne accounts, aik jagah</div>
   <button type="button" id="cmd-open" aria-haspopup="dialog">Dhundo ya action karo<span>Ctrl K</span></button>
   <nav id="nav" aria-label="Tool sections">
     <div class="navgroup">Roz ka kaam</div>
@@ -49,6 +49,7 @@
     <button type="button" data-s="queue">Posts ki line<span class="count" id="nav-queue"></span></button>
     <button type="button" data-s="calendar">Mahina<span class="count" id="nav-calendar"></span></button>
     <button type="button" data-s="outreach">Brands ko DM<span class="count" id="nav-outreach"></span></button>
+    <button type="button" data-s="whatsapp">WhatsApp<span class="count" id="nav-whatsapp"></span></button>
     <div class="navgroup">Accounts</div>
     <button type="button" data-s="accounts">Mere accounts<span class="count" id="nav-accounts"></span></button>
     <button type="button" data-s="connect">Connect karo<span class="count" id="nav-connect"></span></button>
@@ -152,6 +153,9 @@
           <p class="hintline" id="ws-hint">Team chuno to post approval flow mein jayegi: editor review bhejta hai, admin/owner ready karta hai. Is ke liye backend login lazmi hai.</p></div>
         <div class="field"><label class="flabel" for="p-status">Status</label>
           <select id="p-status"><option value="draft">Draft</option><option value="review">Review — client ko dikhana hai</option><option value="ready">Ready</option><option value="posted">Posted</option></select></div>
+        <div class="field"><label class="flabel" for="p-assignee">Kis employee ke paas hai</label>
+          <select id="p-assignee" aria-label="Post kis employee ke paas hai"><option value="">Kisi ko nahi</option></select>
+          <p class="hintline">Meri team mein employee add karo, phir yahan se post usay do.</p></div>
         <div class="field"><label class="flabel" for="p-media">Photo ya video ka link</label>
           <input id="p-media-file" type="file" accept="image/*,video/*" aria-label="Phone ya computer se photo video chuno">
           <p class="hintline">Photo/video yahan se chuno (image 1.5 MB tak save hogi) ya neeche link do.</p>
@@ -198,6 +202,7 @@
         <option value="status">Status ke hisaab se</option>
       </select>
       <select id="q-workspace" aria-label="Brand ya team se filter karo" data-act="renderPosts" data-ev="change"><option value="">Sab posts</option><option value="personal">Sirf meri posts</option></select>
+      <select id="q-assignee" aria-label="Employee se filter karo" data-act="renderPosts" data-ev="change" hidden><option value="">Sab employees</option></select>
       <button type="button" class="ghost small" id="q-recycle-btn" aria-pressed="false" data-act="toggleRecycleOnly" data-ev="click">Dobara chalne wali</button>
       <span class="resultcount" id="q-count" role="status"></span>
     </div>
@@ -358,9 +363,82 @@
   </section>
 
 
+  <section id="s-whatsapp" class="section">
+    <div class="pagehead">
+      <div>
+        <h2 class="pagetitle">WhatsApp automation</h2>
+        <p class="sub">Ye alag chalne wala tool hai, online store ke customers ke liye: saaray WhatsApp messages aik inbox mein, AI jawab ka draft banata hai aur tum approve karte ho. Chalane ke liye Node aur Meta ka WhatsApp Business account chahiye.</p>
+      </div>
+      <a class="btn" id="wa-open" href="http://localhost:4000/" target="_blank" rel="noopener noreferrer">Dashboard kholo</a>
+    </div>
+    <div class="panel mb6">
+      <div class="fwmed">Tool ka haal</div>
+      <div class="desc statusline" id="wa-status" role="status">Abhi check nahi hua.</div>
+      <div class="row row-end">
+        <div class="grow2-200"><label class="flabel" for="wa-url">Tool ka address</label>
+        <input id="wa-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="WhatsApp tool ka address" placeholder="http://localhost:4000"></div>
+        <button type="button" class="btn" data-act="saveWhatsAppUrl" data-ev="click" data-args='["$this"]'>Save karo aur check karo</button>
+        <button type="button" class="ghost" data-act="checkWhatsApp" data-ev="click" data-args='["$this"]'>Dobara check karo</button>
+      </div>
+      <div class="list" id="wa-facts"></div>
+    </div>
+    <h2 class="sectitle">Kya kya karta hai</h2>
+    <div class="list">
+      <div class="item"><div class="main"><div class="title">Aik inbox, saari chats</div><div class="desc">Customers ke saaray messages aik browser inbox mein, live update ke saath. Phone ka app khula rakhna zaruri nahi.</div></div></div>
+      <div class="item"><div class="main"><div class="title">AI jawab ka draft</div><div class="desc">AI sirf asal store data se jawab banata hai. Draft mode mein har jawab tum approve karte ho, tab jata hai.</div></div></div>
+      <div class="item"><div class="main"><div class="title">Chat ke andar shopping</div><div class="desc">Customer WhatsApp mein hi products dekhta, cart banata aur order likhwata hai. Order tumhare confirm karne ke baad banta hai.</div></div></div>
+      <div class="item"><div class="main"><div class="title">Payment ki jaanch</div><div class="desc">Payment screenshot order se match hota hai (amount aur waqt). Tumhare Approve dabaye baghair koi order nahi banta.</div></div></div>
+      <div class="item"><div class="main"><div class="title">Voice note aur photo</div><div class="desc">Voice note sunta hai aur jawab voice mein bhej sakta hai. Product ki photo catalogue se milata hai.</div></div></div>
+      <div class="item"><div class="main"><div class="title">Insaan ka control</div><div class="desc">Jab tum chat sambhalte ho, us chat mein automation khamosh ho jata hai. Wapis tab chalta hai jab tum chaho.</div></div></div>
+      <div class="item"><div class="main"><div class="title">Roman Urdu</div><div class="desc">Bot ke saaray jawab Roman Urdu mein hain. Customer saaf English likhe to jawab English mein aata hai.</div></div></div>
+    </div>
+    <details class="mb4"><summary class="sectitle">Pehli dafa chalane ke steps</summary>
+    <ol class="steps">
+      <li>Terminal mein tool ka folder kholo: <code>cd whatsapp-tool</code></li>
+      <li><code>npm install</code> chalao, phir <code>npm run build</code></li>
+      <li><code>apps/api/.env.example</code> ko <code>apps/api/.env</code> naam se copy karo aur <code>OWNER_EMAIL</code>, <code>OWNER_PASSWORD</code>, <code>JWT_SECRET</code> bharo</li>
+      <li><code>npm start</code> chalao. Dashboard <code>http://localhost:4000</code> par khulta hai</li>
+      <li>Dashboard ke Settings mein WhatsApp number (Meta Cloud API) connect karo</li>
+    </ol>
+    </details>
+    <p class="sub">Jab tak number connect nahi hota, tool Test mode mein chalta hai aur koi asal message nahi jata. Poori detail <code>whatsapp-tool/README.md</code> mein hai.</p>
+  </section>
+
   <section id="s-team" class="section">
-    <h2 class="pagetitle">Meri team</h2>
-    <p class="sub">Team ko yahan add karo. Editor post likh kar review mein bhejta hai, admin ya owner approve karke ready karta hai. Viewer sirf dekh sakta hai. Ye sab backend login ke saath chalta hai, Library mein backend login karo.</p>
+    <div class="pagehead">
+      <div>
+        <h2 class="pagetitle">Meri team</h2>
+        <p class="sub">Employees ki list likho aur posts un ke naam lagao. Ye list sirf is browser mein rehti hai, aur role sirf yaad ke liye hai: employee ko apna login nahi milta. Jis ko tool mein asal access dena ho, usay neeche email se invite bhejo.</p>
+      </div>
+      <button type="button" class="btn" id="emp-open" aria-expanded="false" aria-controls="emp-form" data-act="toggleEmployeeForm" data-ev="click">Employee add karo</button>
+    </div>
+    <form class="panel mb6" id="emp-form" hidden novalidate>
+      <h2 class="sectitle nomargin">Naya employee</h2>
+      <div class="row row-end mb3">
+        <div class="grow160"><label class="flabel" for="emp-name">Naam</label>
+        <input id="emp-name" required autocomplete="off" autocapitalize="words" aria-label="Employee ka naam" placeholder="Maslan Ali Raza"></div>
+        <div class="grow160"><label class="flabel" for="emp-job">Kaam</label>
+        <input id="emp-job" autocomplete="off" autocapitalize="sentences" aria-label="Employee ka kaam" placeholder="Maslan Video editor"></div>
+        <div class="grow2-200"><label class="flabel" for="emp-email">Email, zaruri nahi</label>
+        <input id="emp-email" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Employee ki email" placeholder="ali@example.com"></div>
+        <div class="grow160"><label class="flabel" for="emp-phone">WhatsApp number, zaruri nahi</label>
+        <input id="emp-phone" type="tel" inputmode="tel" autocomplete="off" aria-label="Employee ka WhatsApp number" placeholder="923001234567"></div>
+      </div>
+      <div class="row row-end6">
+        <div><label class="flabel" for="emp-role">Role</label>
+        <select id="emp-role" aria-label="Employee ka role" class="wauto">
+          <option value="editor">Editor, post likhega</option>
+          <option value="admin">Admin, approve bhi karega</option>
+          <option value="viewer">Viewer, sirf dekhega</option>
+        </select></div>
+        <button type="submit" class="btn" id="emp-save">Employee save karo</button>
+        <button type="button" class="ghost" data-act="toggleEmployeeForm" data-ev="click" data-args='[false]'>Cancel</button>
+      </div>
+    </form>
+    <h2 class="sectitle" id="emp-title">Employees</h2>
+    <div class="list" id="emp-list"></div>
+    <h2 class="sectitle">Online access, email se invite</h2>
+    <p class="sub">Editor post likh kar review mein bhejta hai, admin ya owner approve karke ready karta hai, viewer sirf dekhta hai. Ye hissa backend login ke saath chalta hai, Library mein backend login karo.</p>
     <div class="panel mb6">
       <div class="fwmed" id="team-ws-name">Workspace</div>
       <div class="desc statusline" id="team-status" role="status"></div>
@@ -376,7 +454,7 @@
         <button type="button" class="ghost" data-act="loadTeam" data-ev="click" data-args='["$this"]'>Dobara load karo</button>
       </div>
     </div>
-    <h2 class="sectitle">Banda add karo</h2>
+    <h2 class="sectitle">Email se invite bhejo</h2>
     <div class="row mb4">
       <input id="team-email" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Team member ki email" placeholder="uski email" class="grow2-200">
       <select id="team-role" aria-label="Role" class="wauto">

@@ -207,7 +207,7 @@ test('Cycle37 913: MCP error mein lamba naam poora wapis nahi jata', async () =>
 
 test('Cycle37 916: cache v40, docs ginati 390', () => {
   const sw = read('sw.js');
-  assert.ok(sw.includes('omnisocial-v40'), 'cache v40 hai');
+  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'FLOW-LOGIC.md', 'CHANGELOG.md']) {
     const text = read(f);

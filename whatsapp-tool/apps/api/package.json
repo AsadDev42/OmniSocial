@@ -1,0 +1,42 @@
+{
+  "name": "@wat/api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "WhatsApp Automation Tool API: Cloud API webhooks, store integration, AI assistant, queues.",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "smoke": "tsx scripts/smoke.ts",
+    "migrate": "tsx scripts/migrate.ts",
+    "backup": "bash scripts/backup.sh",
+    "restore": "bash scripts/restore.sh"
+  },
+  "dependencies": {
+    "@wat/shared": "*",
+    "dotenv": "^16.6.1",
+    "express": "^4.21.2",
+    "ioredis": "^5.4.2",
+    "jsonwebtoken": "^9.0.2",
+    "pdfkit": "^0.20.2",
+    "pg": "^8.13.1",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/jsonwebtoken": "^9.0.7",
+    "@types/node": "^22.10.2",
+    "@types/pdfkit": "^0.17.7",
+    "@types/pg": "^8.11.10",
+    "@types/ws": "^8.5.13",
+    "@vitest/coverage-v8": "^2.1.9",
+    "pg-mem": "^3.0.5",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

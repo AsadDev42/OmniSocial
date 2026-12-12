@@ -195,7 +195,7 @@ test('Cycle10 280/281: MCP typo argument, notification aur batch saaf sambhalta 
 test('Cycle10 282/288/289: SW sirf apna cache urata hai, dialog label, website theme-color', () => {
   const root = path.join(__dirname, '..', '..');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v40'));
+  assert.ok(sw.includes('omnisocial-v41'));
   assert.ok(sw.includes('k.startsWith("omnisocial-")'), 'doosray project ke cache mehfooz');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   assert.ok(html.includes('id="ask-input" autocomplete="off" aria-labelledby="ask-msg"'));

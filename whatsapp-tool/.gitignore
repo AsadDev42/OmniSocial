@@ -1,0 +1,28 @@
+# dependencies
+node_modules/
+
+# builds
+dist/
+build/
+
+# environment / secrets
+.env
+.env.*
+!.env.example
+
+# logs
+*.log
+logs/
+
+# editor / OS
+.DS_Store
+.idea/
+.vscode/
+
+# local data
+data/
+tmp/
+
+# Prisma Compute: staged upload folder and local project binding
+.compute-artifact/
+.prisma/

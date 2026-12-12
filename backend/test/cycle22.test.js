@@ -260,7 +260,7 @@ test('Cycle22 tool/website/docs fixes: 579, 588-593, 596', () => {
   assert.ok(help.includes('og:image:alt'), 'help og image alt hai');
   assert.ok(help.includes('og:site_name'), 'help og site name hai');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v40'), 'cache v40');
+  assert.ok(sw.includes('omnisocial-v41'), 'cache v40');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md', 'REQUIREMENTS.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(text.includes('419 tests') || text.includes('419/419'), f + ' nayi ginati par hai');
