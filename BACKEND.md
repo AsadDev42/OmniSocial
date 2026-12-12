@@ -62,7 +62,14 @@ Har resource par 4 (list, create, update, delete), kul 6 resources = 24:
 - `/api/posts` — platform, text, comment, media, date, time, status, recycle
 - `/api/accounts` — platform, handle, note, connected
 - `/api/outreach` — brand, from_account, date, status
-- `/api/analytics` — date, platform, followers, reach
+- `/api/analytics` — date, platform, followers, reach, engagement, posts_count, source
+  - `GET /api/analytics?platform=Instagram&days=30` — platform/range filter (days 7, 30, 90, 365, all)
+  - `GET /api/analytics/summary?days=30` — saaray 19 platforms ka haal: latest, growth, engagement %, series, totals
+  - `GET /api/analytics/export.csv?platform=&days=` — CSV download
+  - `POST /api/analytics/refresh` — live data hook. Sach: live number tab ayega jab social
+    accounts MCP/BulkPublish se connect hon aur `.env` mein `ANALYTICS_API_URL` +
+    `ANALYTICS_API_KEY` ho. Source ka jawab: `{platforms:[{platform,followers,reach,engagement,posts_count}]}`.
+    Connect na ho to `not_connected` jawab ata hai, jhoota number nahi banta
 - `/api/library` — kind (hashtag/prompt/template/note), name, content
 - `/api/bio-links` — name, url, sort
 

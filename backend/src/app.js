@@ -40,6 +40,8 @@ const RESOURCES = {
     fields: {
       date: ['date', 20], platform: ['platform', 40],
       followers: ['int', 1000000000000], reach: ['int', 1000000000000],
+      engagement: ['int', 1000000000000], posts_count: ['int', 1000000000],
+      source: ['enum', ['manual', 'mcp', 'bulkpublish', 'upload-post', 'postfast', 'api']],
     },
   },
   library: {
@@ -290,6 +292,151 @@ function createApp(db, options = {}) {
     res.json({ user });
   });
 
+  // ---- Analytics: har platform ka haal, muqabla, CSV, live-data hook ----
+  // Sach: live number tab ayega jab social accounts MCP/BulkPublish se connect
+  // hon aur backend .env mein ANALYTICS_API_URL + ANALYTICS_API_KEY ho.
+  // Tab tak data manual record aur backend stats se ata hai.
+  const analyticsFilter = (req) => {
+    const out = { where: ['user_id = ?'], params: [req.userId], platform: null, days: null };
+    if (req.query.platform) {
+      const platform = normPlatform(String(req.query.platform));
+      if (!platform) return { error: 'Platform sahi nahi hai' };
+      out.platform = platform;
+      out.where.push('platform = ?'); out.params.push(platform);
+    }
+    if (req.query.days !== undefined && req.query.days !== '' && req.query.days !== 'all') {
+      const days = Number(req.query.days);
+      if (![7, 30, 90, 365].includes(days)) return { error: 'days 7, 30, 90, 365 ya all ho' };
+      out.days = days;
+      out.where.push("date >= date('now', ?)");
+      out.params.push(`-${days - 1} days`);
+    }
+    for (const [key, op] of [['from', '>='], ['to', '<=']]) {
+      if (req.query[key]) {
+        const v = String(req.query[key]);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return { error: `${key} date YYYY-MM-DD ho` };
+        out.where.push(`date ${op} ?`); out.params.push(v);
+      }
+    }
+    return out;
+  };
+
+  app.get('/api/analytics/summary', requireAuth, (req, res) => {
+    const f = analyticsFilter(req);
+    if (f.error) return res.status(400).json({ error: f.error });
+    const rows = db.prepare(
+      `SELECT * FROM stats WHERE ${f.where.join(' AND ')} ORDER BY platform, date, id`
+    ).all(...f.params);
+    const byPlatform = new Map();
+    for (const row of rows) {
+      if (!byPlatform.has(row.platform)) byPlatform.set(row.platform, []);
+      byPlatform.get(row.platform).push(row);
+    }
+    const platforms = PLATFORMS
+      .filter((name) => !f.platform || name === f.platform)
+      .map((name) => {
+        const series = byPlatform.get(name) || [];
+        const latest = series[series.length - 1] || null;
+        const previous = series.length > 1 ? series[series.length - 2] : null;
+        const growth = latest && previous ? latest.followers - previous.followers : null;
+        return {
+          platform: name,
+          records: series.length,
+          latest,
+          previous,
+          growth,
+          growthPercent: growth !== null && previous.followers > 0
+            ? Math.round((growth / previous.followers) * 1000) / 10 : null,
+          engagementRate: latest && latest.reach > 0
+            ? Math.round((latest.engagement / latest.reach) * 1000) / 10 : null,
+          series: series.map((r) => ({
+            date: r.date, followers: r.followers, reach: r.reach,
+            engagement: r.engagement, posts_count: r.posts_count, source: r.source,
+          })),
+        };
+      });
+    const withData = platforms.filter((x) => x.latest);
+    res.json({
+      days: f.days, platform: f.platform,
+      live: Boolean(process.env.ANALYTICS_API_URL && process.env.ANALYTICS_API_KEY),
+      totals: {
+        platformsWithData: withData.length,
+        followers: withData.reduce((n, x) => n + x.latest.followers, 0),
+        reach: withData.reduce((n, x) => n + x.latest.reach, 0),
+        engagement: withData.reduce((n, x) => n + x.latest.engagement, 0),
+        posts: withData.reduce((n, x) => n + x.latest.posts_count, 0),
+      },
+      platforms,
+    });
+  });
+
+  app.get('/api/analytics/export.csv', requireAuth, (req, res) => {
+    const f = analyticsFilter(req);
+    if (f.error) return res.status(400).json({ error: f.error });
+    const rows = db.prepare(
+      `SELECT date, platform, followers, reach, engagement, posts_count, source
+       FROM stats WHERE ${f.where.join(' AND ')} ORDER BY date, platform, id`
+    ).all(...f.params);
+    const cell = (v) => {
+      const s = String(v ?? '');
+      return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    };
+    const csv = ['date,platform,followers,reach,engagement,posts,source',
+      ...rows.map((r) => [r.date, r.platform, r.followers, r.reach, r.engagement, r.posts_count, r.source].map(cell).join(',')),
+    ].join('\n') + '\n';
+    res.set({
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="omnisocial-analytics.csv"',
+    });
+    res.send(csv);
+  });
+
+  // Live data hook: MCP/BulkPublish connect honay ke baad ANALYTICS_API_URL
+  // par GET hota hai (Bearer ANALYTICS_API_KEY). Jawab ki shakal:
+  // { platforms: [{ platform, date?, followers, reach?, engagement?, posts_count? }] }
+  // Key na ho to jhoota number nahi banta, saaf not_connected jawab ata hai.
+  app.post('/api/analytics/refresh', requireAuth, async (req, res) => {
+    const url = process.env.ANALYTICS_API_URL;
+    const key = process.env.ANALYTICS_API_KEY;
+    if (!url || !key) {
+      return res.json({
+        ok: false, live: false, status: 'not_connected',
+        message: 'Live analytics abhi connect nahi hai. Social accounts MCP/BulkPublish se connect karo, phir backend .env mein ANALYTICS_API_URL aur ANALYTICS_API_KEY daalo. Tab tak manual record hi asal number hai.',
+      });
+    }
+    const fetchImpl = options.fetchImpl || fetch;
+    let payload;
+    try {
+      const r = await fetchImpl(url, {
+        headers: { Authorization: `Bearer ${key}`, Accept: 'application/json' },
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!r.ok) return res.status(502).json({ error: `Analytics source ka jawab: ${r.status}` });
+      payload = await r.json();
+    } catch (e) {
+      return res.status(502).json({ error: 'Analytics source tak nahi pahuncha' });
+    }
+    const list = Array.isArray(payload && payload.platforms) ? payload.platforms : null;
+    if (!list) return res.status(502).json({ error: 'Analytics source ka data sahi shakal mein nahi aya' });
+    const today = karachiNowString().slice(0, 10);
+    const saved = [], skipped = [];
+    for (const item of list.slice(0, 100)) {
+      const { data, error } = validateBody('analytics', RESOURCES.analytics,
+        { ...(item || {}), date: (item && item.date) || today, source: 'api' }, false);
+      if (error || !data.platform) { skipped.push({ platform: item && item.platform, error: error || 'platform lazmi hai' }); continue; }
+      const existing = db.prepare('SELECT id FROM stats WHERE user_id = ? AND platform = ? AND date = ?')
+        .get(req.userId, data.platform, data.date);
+      if (existing) {
+        db.prepare(`UPDATE stats SET followers = ?, reach = ?, engagement = ?, posts_count = ?, source = 'api'
+                    WHERE id = ?`).run(data.followers || 0, data.reach || 0, data.engagement || 0, data.posts_count || 0, existing.id);
+      } else {
+        insertRow(RESOURCES.analytics, req.userId, data);
+      }
+      saved.push(data.platform);
+    }
+    res.json({ ok: true, live: true, saved, skipped });
+  });
+
   // ---- CRUD resources (posts, accounts, outreach, analytics, library, bio-links) ----
   const insertRow = (resource, userId, data) => {
     const cols = Object.keys(data);
@@ -311,8 +458,16 @@ function createApp(db, options = {}) {
         ? db.prepare(`SELECT * FROM posts WHERE user_id = ? OR workspace_id IN
             (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active')
             ORDER BY id DESC LIMIT 5000`).all(req.userId, req.userId)
-        : db.prepare(`SELECT * FROM ${resource.table} WHERE user_id = ? ORDER BY id DESC LIMIT 5000`)
-            .all(req.userId);
+        : name === 'analytics'
+          ? (() => {
+              const f = analyticsFilter(req);
+              if (f.error) return null;
+              return db.prepare(`SELECT * FROM stats WHERE ${f.where.join(' AND ')} ORDER BY date DESC, id DESC LIMIT 5000`)
+                .all(...f.params);
+            })()
+          : db.prepare(`SELECT * FROM ${resource.table} WHERE user_id = ? ORDER BY id DESC LIMIT 5000`)
+              .all(req.userId);
+      if (rows === null) return res.status(400).json({ error: 'Analytics filter sahi nahi hai (platform ya days check karo)' });
       res.json({ [name]: rows });
     });
     app.post(base, requireAuth, (req, res) => {

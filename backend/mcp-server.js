@@ -70,7 +70,7 @@ const TOOLS = [
   },
   {
     name: 'analytics_summary',
-    description: 'Har platform ka sab se taza followers/reach record do.',
+    description: 'Har platform ka sab se taza record do: followers, reach, engagement, posts, source.',
     inputSchema: { type: 'object', properties: {} },
   },
   {

@@ -151,6 +151,13 @@ const MIGRATIONS = [
   CREATE INDEX idx_audit_ws ON audit_log(workspace_id, id);
   CREATE INDEX idx_posts_ws ON posts(workspace_id, status);
   `,
+  `
+  ALTER TABLE stats ADD COLUMN engagement INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE stats ADD COLUMN posts_count INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE stats ADD COLUMN source TEXT NOT NULL DEFAULT 'manual'
+    CHECK (source IN ('manual','mcp','bulkpublish','upload-post','postfast','api'));
+  CREATE INDEX idx_stats_user_platform_date ON stats(user_id, platform, date);
+  `,
 ];
 
 function migrate(db) {

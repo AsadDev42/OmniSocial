@@ -346,6 +346,32 @@
     #s-outreach>.row,#s-analytics>.row,#s-team>.row,#s-library>.row{padding:var(--space-4)}
     .composer .side{padding:var(--space-4)}
   }
+
+  /* Analytics: har platform ka card, tafseel, muqabla */
+  .an-range{display:flex;gap:var(--space-2);flex-wrap:wrap;align-items:center;margin-bottom:var(--space-5)}
+  .an-range .spacer{flex:1}
+  .an-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:var(--space-3);margin-bottom:var(--space-8)}
+  .an-card{text-align:left;background:var(--card-bg);border:1px solid var(--color-border);border-radius:var(--radius-lg);padding:var(--space-5);font:inherit;color:inherit;cursor:pointer;transition:border-color var(--duration-fast) var(--ease),transform var(--duration-fast) var(--ease)}
+  .an-card:hover{border-color:var(--color-border-strong);transform:translateY(-2px)}
+  .an-card[aria-pressed="true"]{border-color:var(--color-accent)}
+  .an-card .pname{font-weight:var(--weight-medium);font-size:var(--text-base);display:flex;align-items:center;gap:var(--space-2)}
+  .an-card .pdot{width:9px;height:9px;border-radius:50%;flex:0 0 auto}
+  .an-card .big{font-size:var(--text-2xl);font-weight:var(--weight-medium);font-variant-numeric:tabular-nums;line-height:1.15;margin-top:var(--space-3)}
+  .an-card .lbl{color:var(--color-text-secondary);font-size:var(--text-sm)}
+  .an-card .mini{display:flex;gap:var(--space-4);flex-wrap:wrap;margin-top:var(--space-3);font-size:var(--text-sm);color:var(--color-text-secondary);font-variant-numeric:tabular-nums}
+  .an-card .mini b{color:var(--color-text);font-weight:var(--weight-medium)}
+  .an-card .spark{margin-top:var(--space-3);display:block}
+  .an-card .nodata{color:var(--color-text-secondary);font-size:var(--text-sm);margin-top:var(--space-3);line-height:1.55}
+  .an-up{color:var(--color-success)} .an-down{color:var(--color-danger)}
+  .an-detail{margin-bottom:var(--space-8)}
+  .an-tablewrap{overflow-x:auto;margin-bottom:var(--space-8)}
+  .an-table{border-collapse:collapse;width:100%;font-size:var(--text-base);font-variant-numeric:tabular-nums}
+  .an-table th{text-align:left;color:var(--color-text-secondary);font-size:var(--text-sm);font-weight:var(--weight-medium);padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--color-border-strong);white-space:nowrap}
+  .an-table td{padding:var(--space-3);border-bottom:1px solid var(--color-border);white-space:nowrap}
+  .an-table td.num,.an-table th.num{text-align:right}
+  .an-table tr.sel td{background:var(--color-surface)}
+  .an-table button.plain{padding:0;font-size:var(--text-base);color:var(--color-text);font-weight:var(--weight-medium)}
+  @media(max-width:760px){.an-grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}.an-card{padding:var(--space-4)}}
 </style>
 </head>
 <body>
@@ -549,20 +575,39 @@
   </section>
 
   <section id="s-analytics" class="section">
-    <h1 class="pagetitle">Analytics</h1><p class="sub">Haftay mein aik dafa followers aur reach likh do. Andazay se behtar hai asal number, chahe chhota hi kyun na ho.</p>
+    <h1 class="pagetitle">Analytics</h1>
+    <p class="sub">Har platform ka haal aik jagah: followers, reach, engagement, posts aur growth. Abhi number manual record aur backend stats se ata hai. Live number tab ayega jab social accounts MCP/BulkPublish se connect hon ge, us se pehle yahan jhoota number nahi dikhega.</p>
+    <div class="an-range" role="group" aria-label="Waqt ki range">
+      <button type="button" class="chipbtn" data-range="7" aria-pressed="false" onclick="setAnalyticsRange(7)">7 din</button>
+      <button type="button" class="chipbtn" data-range="30" aria-pressed="true" onclick="setAnalyticsRange(30)">30 din</button>
+      <button type="button" class="chipbtn" data-range="0" aria-pressed="false" onclick="setAnalyticsRange(0)">Sab</button>
+      <span class="spacer"></span>
+      <button type="button" class="ghost small" onclick="refreshLiveAnalytics()">Live data lao</button>
+      <button type="button" class="ghost small" onclick="exportAnalyticsCSV()">CSV export</button>
+    </div>
+    <div class="strip" id="an-totals"></div>
+    <div class="an-grid" id="an-cards"></div>
+    <div id="an-detail"></div>
+    <h2 class="sectitle">Sab platforms ka muqabla</h2>
+    <div class="an-tablewrap" id="an-compare"></div>
+    <h2 class="sectitle">Number likho</h2>
+    <p class="sub">Haftay mein aik dafa har platform ke number likh do. Andazay se behtar hai asal number, chahe chhota hi kyun na ho.</p>
     <div class="row" style="margin-bottom:var(--space-6);align-items:flex-end">
       <div><label class="flabel" for="a-platform">Platform</label>
-      <select id="a-platform" aria-label="Platform" style="width:auto"><option>Instagram</option><option>LinkedIn</option><option>Facebook</option><option>YouTube</option><option>TikTok</option><option>X (Twitter)</option><option>Threads</option></select></div>
+      <select id="a-platform" aria-label="Platform" style="width:auto"></select></div>
       <div><label class="flabel" for="a-followers">Followers</label>
-      <input id="a-followers" type="number" min="0" step="1" inputmode="numeric" required aria-label="Followers" placeholder="Followers" style="width:140px"></div>
+      <input id="a-followers" type="number" min="0" step="1" inputmode="numeric" required aria-label="Followers" placeholder="Followers" style="width:130px"></div>
       <div><label class="flabel" for="a-reach">Reach, pichlay 7 din</label>
-      <input id="a-reach" type="number" min="0" step="1" inputmode="numeric" aria-label="Reach, pichlay 7 din" placeholder="Reach, 7 din" style="width:140px"></div>
+      <input id="a-reach" type="number" min="0" step="1" inputmode="numeric" aria-label="Reach, pichlay 7 din" placeholder="Reach, 7 din" style="width:130px"></div>
+      <div><label class="flabel" for="a-engagement">Engagement, pichlay 7 din</label>
+      <input id="a-engagement" type="number" min="0" step="1" inputmode="numeric" aria-label="Engagement, pichlay 7 din" placeholder="Likes + comments" style="width:140px"></div>
+      <div><label class="flabel" for="a-posts">Posts, pichlay 7 din</label>
+      <input id="a-posts" type="number" min="0" step="1" inputmode="numeric" aria-label="Posts, pichlay 7 din" placeholder="Posts" style="width:110px"></div>
       <button type="button" class="btn" onclick="addStat()">Save</button>
     </div>
-    <div id="stats-chart"></div>
-    <div class="toolbar" style="margin-top:var(--space-6)">
+    <div class="toolbar">
       <input id="a-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Record dhundo" placeholder="Platform ya date dhundo" oninput="renderStats()">
-      <select id="a-filter" aria-label="Platform se filter karo" onchange="renderStats()"><option value="">Sab platforms</option><option>Instagram</option><option>LinkedIn</option><option>Facebook</option><option>YouTube</option><option>TikTok</option><option>X (Twitter)</option><option>Threads</option></select>
+      <select id="a-filter" aria-label="Platform se filter karo" onchange="renderStats()"><option value="">Sab platforms</option></select>
       <select id="a-sort" aria-label="Sort karo" onchange="renderStats()"><option value="new">Naya record pehle</option><option value="followers">Followers zyada pehle</option><option value="reach">Reach zyada pehle</option></select>
       <span class="resultcount" id="a-count" role="status"></span>
     </div>
@@ -951,7 +996,7 @@ const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e)
 const localDate=(d=new Date())=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const validDate=v=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(v||""))return false;const d=new Date(v+"T00:00:00");return !isNaN(d)&&localDate(d)===v};
 const validTime=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v||"");
-const PLATFORM_ALIASES={instagram:"Instagram",ig:"Instagram",insta:"Instagram",linkedin:"LinkedIn",li:"LinkedIn",facebook:"Facebook",fb:"Facebook",youtube:"YouTube",yt:"YouTube",tiktok:"TikTok",tt:"TikTok",x:"X (Twitter)",twitter:"X (Twitter)","x (twitter)":"X (Twitter)",threads:"Threads"};
+const PLATFORM_ALIASES={instagram:"Instagram",ig:"Instagram",insta:"Instagram",linkedin:"LinkedIn Profile","linkedin profile":"LinkedIn Profile","linkedin page":"LinkedIn Page",li:"LinkedIn Profile",facebook:"Facebook Page","facebook page":"Facebook Page","facebook group":"Facebook Group",fb:"Facebook Page",youtube:"YouTube",yt:"YouTube",tiktok:"TikTok",tt:"TikTok",x:"X (Twitter)",twitter:"X (Twitter)","x (twitter)":"X (Twitter)",threads:"Threads",pinterest:"Pinterest",snapchat:"Snapchat",whatsapp:"WhatsApp Business","whatsapp business":"WhatsApp Business",telegram:"Telegram Channel","telegram channel":"Telegram Channel",discord:"Discord",reddit:"Reddit","google business":"Google Business Profile","google business profile":"Google Business Profile",bluesky:"Bluesky",mastodon:"Mastodon",tumblr:"Tumblr"};
 const resolvePlatform=v=>{const k=String(v||"").trim().toLowerCase();return PLATFORM_ALIASES[k]||Object.keys(LIMITS).find(x=>x.toLowerCase()===k)||null;};
 const normPlatform=v=>resolvePlatform(v)||"Instagram";
 let uidLast=0;
@@ -990,7 +1035,7 @@ function sanitizeOutreach(v){return dedupeIds(_arr(v).slice(0,5000).filter(x=>x&
   if(!statusDates[status])statusDates[status]=validDate(x.statusDate||x.status_date)?(x.statusDate||x.status_date):date;
   return{id:numId(x.id),brand:normBrand(x.brand),from:_str(x.from||x.from_account||"@pixel_2tech",60),date:date,status:status,statusDate:statusDates[status],statusDates:statusDates};
 }).filter(x=>x.brand));}
-function sanitizeStats(v){return _arr(v).slice(0,5000).filter(x=>x&&typeof x==="object").map(x=>({date:validDate(x.date)?x.date:localDate(),platform:normPlatform(x.platform),followers:Math.max(0,Math.floor(+x.followers||0)),reach:Math.max(0,Math.floor(+x.reach||0))}));}
+function sanitizeStats(v){return _arr(v).slice(0,5000).filter(x=>x&&typeof x==="object").map(x=>({date:validDate(x.date)?x.date:localDate(),platform:normPlatform(x.platform),followers:Math.max(0,Math.floor(+x.followers||0)),reach:Math.max(0,Math.floor(+x.reach||0)),engagement:Math.max(0,Math.floor(+x.engagement||0)),posts_count:Math.max(0,Math.floor(+(x.posts_count??x.posts)||0)),source:["manual","mcp","bulkpublish","upload-post","postfast","api"].includes(x.source)?x.source:"manual"}));}
 function sanitizeBio(v){return _arr(v).slice(0,1000).filter(x=>x&&typeof x==="object"&&safeUrl(x.url)).map(x=>({name:_str(x.name,60),url:safeUrl(x.url)}));}
 function sanitizeNotes(v){const out={};if(v&&typeof v==="object"&&!Array.isArray(v))Object.keys(v).slice(0,50).forEach(k=>out[_str(k,40)]=_str(v[k],500));return out;}
 function sanitizeConnected(v){const out={};CONNECT_PLATFORMS.forEach(p=>out[p.name]=!!(v&&typeof v==="object"&&v[p.name]));if(v&&typeof v==="object"){if(v.Facebook)out["Facebook Page"]=true;if(v.LinkedIn)out["LinkedIn Profile"]=true;if(v.Telegram)out["Telegram Channel"]=true;}return out;}
@@ -1695,15 +1740,141 @@ function delOutreach(id){const i=outreach.findIndex(x=>x.id===id);if(i<0)return;
   preserveFocus(()=>{renderOutreach();renderDash();});
   toast("Brand delete ho gaya",()=>{outreach.splice(Math.min(i,outreach.length),0,removed);
     if(store.set("sm-outreach",outreach)){renderOutreach();renderDash();}});}
+
+// ---- Analytics: har platform ka card, tafseel, muqabla ----
+// Data abhi manual record + backend stats se ata hai. Live number MCP/BulkPublish
+// connect honay ke baad backend /api/analytics/refresh se ayega.
+let analyticsRange=30, analyticsPlatform="";
+const fmtNum=n=>Number(n||0).toLocaleString("en");
+function setAnalyticsRange(days){analyticsRange=days;
+  document.querySelectorAll(".an-range [data-range]").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.range===days)));
+  renderStats();}
+function selectAnalyticsPlatform(name){analyticsPlatform=analyticsPlatform===name?"":name;renderStats();
+  const d=document.getElementById("an-detail");if(d&&analyticsPlatform)d.scrollIntoView({behavior:"smooth",block:"nearest"});}
+function statsInRange(){
+  if(!analyticsRange)return stats.slice();
+  const cut=new Date();cut.setDate(cut.getDate()-(analyticsRange-1));
+  const cutStr=localDate(cut);
+  return stats.filter(x=>x.date>=cutStr);
+}
+function platformSeries(name,rows){return rows.filter(x=>x.platform===name).slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);}
+function growthOf(series){
+  if(series.length<2)return null;
+  const latest=series[series.length-1],prev=series[series.length-2];
+  const diff=latest.followers-prev.followers;
+  return {diff:diff,pct:prev.followers>0?Math.round(diff/prev.followers*1000)/10:null};
+}
+function growthHTML(g){
+  if(!g)return '<span class="lbl">growth ke liye doosra record chahiye</span>';
+  if(g.diff>0)return `<span class="an-up">+${fmtNum(g.diff)}${g.pct!==null?" ("+g.pct+"%)":""}</span> pichlay record se`;
+  if(g.diff<0)return `<span class="an-down">-${fmtNum(Math.abs(g.diff))}${g.pct!==null?" ("+g.pct+"%)":""}</span> pichlay record se`;
+  return "pichlay record jaisa hi";
+}
+function sparkline(series,color){
+  if(series.length<2)return "";
+  const vals=series.map(x=>x.followers),max=Math.max.apply(null,vals),min=Math.min.apply(null,vals);
+  const w=160,h=36,span=(max-min)||1;
+  const pts=vals.map((v,i)=>Math.round(i/(vals.length-1)*w)+","+(h-3-Math.round((v-min)/span*(h-6)))).join(" ");
+  return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="Followers ka graph, ${fmtNum(vals[0])} se ${fmtNum(vals[vals.length-1])} tak"><polyline points="${pts}" fill="none" stroke="${esc(color||"var(--color-accent)")}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+}
+function renderAnalytics(){
+  const rows=statsInRange();
+  const cardsEl=document.getElementById("an-cards"),totEl=document.getElementById("an-totals"),
+        detEl=document.getElementById("an-detail"),cmpEl=document.getElementById("an-compare");
+  if(!cardsEl)return;
+  const data=PLATFORM_DEFS.map(def=>{
+    const series=platformSeries(def.name,rows);
+    const latest=series[series.length-1]||null;
+    return {def:def,series:series,latest:latest,growth:growthOf(series)};
+  });
+  const withData=data.filter(x=>x.latest);
+  const tot=k=>withData.reduce((n,x)=>n+(+x.latest[k]||0),0);
+  totEl.innerHTML=`
+    <div><div class="n">${fmtNum(tot("followers"))}</div><div class="l">Kul followers, ${withData.length} platforms par</div></div>
+    <div><div class="n">${fmtNum(tot("reach"))}</div><div class="l">Kul reach, pichlay 7 din</div></div>
+    <div><div class="n">${fmtNum(tot("engagement"))}</div><div class="l">Kul engagement</div></div>
+    <div><div class="n">${fmtNum(tot("posts_count"))}</div><div class="l">Posts, pichlay 7 din</div></div>`;
+  cardsEl.innerHTML=data.map(({def,series,latest,growth})=>{
+    const sel=analyticsPlatform===def.name;
+    if(!latest)return `<button type="button" class="an-card" aria-pressed="${sel}" onclick="selectAnalyticsPlatform('${esc(def.name)}')">
+      <span class="pname"><span class="pdot" style="background:${esc(def.color)}"></span>${esc(def.name)}</span>
+      <span class="nodata" style="display:block">Abhi koi record nahi. Card dabao, phir neeche pehla number likho.</span></button>`;
+    const rate=latest.reach>0?Math.round(latest.engagement/latest.reach*1000)/10:null;
+    return `<button type="button" class="an-card" aria-pressed="${sel}" onclick="selectAnalyticsPlatform('${esc(def.name)}')">
+      <span class="pname"><span class="pdot" style="background:${esc(def.color)}"></span>${esc(def.name)}</span>
+      <span class="big" style="display:block">${fmtNum(latest.followers)}</span>
+      <span class="lbl">followers · ${growthHTML(growth)}</span>
+      <span class="mini"><span>Reach <b>${fmtNum(latest.reach)}</b></span><span>Engagement <b>${fmtNum(latest.engagement)}</b>${rate!==null?" ("+rate+"%)":""}</span><span>Posts <b>${fmtNum(latest.posts_count)}</b></span></span>
+      ${sparkline(series,def.color)}
+      <span class="lbl" style="display:block;margin-top:var(--space-2)">Aakhri record ${esc(latest.date)}${latest.source&&latest.source!=="manual"?" · "+esc(latest.source):""}</span>
+    </button>`;
+  }).join("");
+  // Tafseel: chuna hua platform, waqt ke saath chart
+  const chosen=data.find(x=>x.def.name===analyticsPlatform);
+  if(chosen&&chosen.latest){
+    const max=Math.max.apply(null,chosen.series.map(x=>x.followers).concat([1]));
+    detEl.innerHTML=`<div class="panel an-detail">
+      <div class="title" style="font-weight:var(--weight-medium);font-size:var(--text-lg)">${esc(chosen.def.name)} ki tafseel</div>
+      <p class="sub" style="margin:var(--space-1) 0 var(--space-4)">${fmtNum(chosen.latest.followers)} followers, ${growthHTML(chosen.growth)}. Reach ${fmtNum(chosen.latest.reach)}, engagement ${fmtNum(chosen.latest.engagement)}, posts ${fmtNum(chosen.latest.posts_count)}.</p>
+      <div class="chart" role="img" aria-label="${esc(chosen.def.name)} followers chart: ${chosen.series.map(x=>esc(x.date)+" "+fmtNum(x.followers)).join(", ")}">
+      ${chosen.series.map(x=>`<div class="col"><span class="v">${fmtNum(x.followers)}</span><i style="height:${Math.max(3,Math.round(x.followers/max*88))}px;background:${esc(chosen.def.color)}"></i><span class="k">${esc(x.date.slice(5))}</span></div>`).join("")}
+      </div></div>`;
+  }else if(chosen){
+    detEl.innerHTML=`<div class="empty an-detail"><b>${esc(chosen.def.name)} ka abhi koi record nahi.</b> Pehla number likho, card aur chart yahin ban jayenge.
+      <div class="emptyact"><button type="button" class="btn" onclick="focusStatForm('${esc(chosen.def.name)}')">Pehla record add karo</button></div></div>`;
+  }else detEl.innerHTML="";
+  // Muqabla table: followers ke hisaab se
+  const sorted=data.slice().sort((a,b)=>(b.latest?b.latest.followers:-1)-(a.latest?a.latest.followers:-1));
+  cmpEl.innerHTML=withData.length?`<table class="an-table"><thead><tr>
+    <th>Platform</th><th class="num">Followers</th><th class="num">Growth</th><th class="num">Reach</th>
+    <th class="num">Engagement</th><th class="num">Engagement %</th><th class="num">Posts</th><th>Aakhri record</th></tr></thead>
+    <tbody>${sorted.map(({def,latest,growth})=>latest?`<tr class="${analyticsPlatform===def.name?"sel":""}">
+      <td><button type="button" class="plain" onclick="selectAnalyticsPlatform('${esc(def.name)}')">${esc(def.name)}</button></td>
+      <td class="num">${fmtNum(latest.followers)}</td>
+      <td class="num">${growth?(growth.diff>0?`<span class="an-up">+${fmtNum(growth.diff)}</span>`:growth.diff<0?`<span class="an-down">-${fmtNum(Math.abs(growth.diff))}</span>`:"0"):"—"}</td>
+      <td class="num">${fmtNum(latest.reach)}</td><td class="num">${fmtNum(latest.engagement)}</td>
+      <td class="num">${latest.reach>0?Math.round(latest.engagement/latest.reach*1000)/10+"%":"—"}</td>
+      <td class="num">${fmtNum(latest.posts_count)}</td><td>${esc(latest.date)}</td></tr>`:
+      `<tr><td><button type="button" class="plain" onclick="selectAnalyticsPlatform('${esc(def.name)}')">${esc(def.name)}</button></td>
+      <td class="num" colspan="7" style="color:var(--color-text-secondary)">koi record nahi</td></tr>`).join("")}</tbody></table>`:
+    '<div class="empty"><b>Abhi kisi platform ka number nahi hai.</b> Pehla record add karo, muqabla yahin ban jayega.<div class="emptyact"><button type="button" class="btn" onclick="focusStatForm(\'Instagram\')">Pehla record add karo</button></div></div>';
+}
+function focusStatForm(platform){
+  const sel=document.getElementById("a-platform");if(sel)sel.value=platform;
+  const f=document.getElementById("a-followers");
+  if(f){f.scrollIntoView({behavior:"smooth",block:"center"});f.focus({preventScroll:true});}
+}
+function exportAnalyticsCSV(){
+  const rows=statsInRange().slice().sort((a,b)=>a.date<b.date?-1:1);
+  if(!rows.length)return toast("Export ke liye pehle aik record add karo");
+  const cell=v=>{const t=String(v??"");return /[",\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t;};
+  const csv=["date,platform,followers,reach,engagement,posts,source",
+    ...rows.map(r=>[r.date,r.platform,r.followers,r.reach,r.engagement,r.posts_count,r.source||"manual"].map(cell).join(","))].join("\n")+"\n";
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+  a.download="omnisocial-analytics.csv";a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  toast(rows.length+" records CSV mein export ho gaye");
+}
+async function refreshLiveAnalytics(){
+  if(typeof backend==="undefined"||!backend.token)
+    return toast("Live data ke liye pehle Library mein backend login karo. Social accounts MCP/BulkPublish se connect hon ge tab asal number ayega, abhi manual record hai");
+  try{
+    const data=await beFetch("/api/analytics/refresh",{method:"POST",body:"{}"});
+    if(!data.ok){toast(data.message||"Live analytics abhi connect nahi hai");return;}
+    toast("Live data aa gaya: "+(data.saved||[]).join(", ")+". Library se server wala data lao to yahan nazar ayega");
+  }catch(e){toast(e.message);}
+}
+
 function renderStats(){
   const el=document.getElementById("stats");
-  renderChart("stats-chart");
-  if(!stats.length){el.innerHTML='<div class="empty"><b>Abhi koi record nahi.</b> Upar followers likh kar save karo, growth yahin nazar ayegi.</div>';setCount("a-count","");return;}
+  renderAnalytics();
+  if(!stats.length){el.innerHTML='<div class="empty"><b>Abhi koi record nahi.</b> Upar kisi platform ka card dabao ya pehla number likh kar save karo, growth yahin nazar ayegi.<div class="emptyact"><button type="button" class="btn" onclick="focusStatForm(\'Instagram\')">Pehla record add karo</button></div></div>';setCount("a-count","");renderNavCounts();return;}
   const q=((document.getElementById("a-search")||{}).value||"").trim().toLowerCase();
   const f=(document.getElementById("a-filter")||{}).value||"";
   const sort=(document.getElementById("a-sort")||{}).value||"new";
-  const max=Math.max.apply(null,stats.map(s=>+s.followers||0).concat([1]));
-  let rows=stats.map((s,idx)=>({s:s,idx:idx})).filter(({s})=>(!f||s.platform===f)&&(!q||s.platform.toLowerCase().includes(q)||String(s.date).includes(q)));
+  const max=Math.max.apply(null,stats.map(x=>+x.followers||0).concat([1]));
+  let rows=stats.map((x,idx)=>({s:x,idx:idx})).filter(({s})=>(!f||s.platform===f)&&(!q||s.platform.toLowerCase().includes(q)||String(s.date).includes(q)));
   if(sort==="followers")rows.sort((a,b)=>(+b.s.followers||0)-(+a.s.followers||0));
   else if(sort==="reach")rows.sort((a,b)=>(+b.s.reach||0)-(+a.s.reach||0));
   else rows.reverse();
@@ -1713,8 +1884,8 @@ function renderStats(){
     const diff=prev?(+s.followers)-(+prev.followers):null;
     const growth=diff===null?"":diff>0?`, pichlay record se <span class="ok">${diff.toLocaleString("en")} zyada</span>`:diff<0?`, pichlay record se <span style="color:var(--color-danger)">${Math.abs(diff).toLocaleString("en")} kam</span>`:", pichlay record jaisa hi";
     return `<div class="item"><div class="main">
-    <div class="meta"><span>${esc(s.date)}</span><span>${esc(s.platform)}</span></div>
-    <div class="text"><b style="font-weight:var(--weight-medium)">${Number(s.followers).toLocaleString("en")}</b> followers, reach ${Number(s.reach).toLocaleString("en")}${growth}</div>
+    <div class="meta"><span>${esc(s.date)}</span><span>${esc(s.platform)}</span>${s.source&&s.source!=="manual"?`<span>${esc(s.source)}</span>`:""}</div>
+    <div class="text"><b style="font-weight:var(--weight-medium)">${Number(s.followers).toLocaleString("en")}</b> followers, reach ${Number(s.reach).toLocaleString("en")}, engagement ${Number(s.engagement||0).toLocaleString("en")}, posts ${Number(s.posts_count||0).toLocaleString("en")}${growth}</div>
     <div class="bar" role="img" aria-label="${esc(s.platform)} followers ${Number(s.followers).toLocaleString("en")}" style="max-width:420px"><i style="width:${Math.max(0,Math.min(100,Math.round((+s.followers||0)/max*100)))}%"></i></div>
   </div><div class="acts"><button type="button" class="plain" data-fkey="stat-del-${idx}" onclick="delStat(${idx})">Delete</button></div></div>`;}).join(""):
     '<div class="empty"><b>Yahan kuch nahi mila.</b> Search ya filter badal kar dekho.</div>';
@@ -1727,19 +1898,25 @@ function delStat(idx){const removed=stats[idx];if(!removed)return;
   toast("Record delete ho gaya",()=>{stats.splice(Math.min(idx,stats.length),0,removed);
     if(store.set("sm-stats",stats)){renderStats();renderDash();}});}
 function addStat(){
-  const fEl=document.getElementById("a-followers"),rEl=document.getElementById("a-reach");
-  const f=fEl.value.trim(),r=rEl.value.trim();
+  const fEl=document.getElementById("a-followers"),rEl=document.getElementById("a-reach"),
+        eEl=document.getElementById("a-engagement"),pEl=document.getElementById("a-posts");
+  const f=fEl.value.trim(),r=rEl.value.trim(),e=eEl.value.trim(),pc=pEl.value.trim();
   if(!/^\d+$/.test(f))return toast("Followers poora number likho, 0 ya zyada, decimal nahi");
-  if(r!==""&&!/^\d+$/.test(r))return toast("Reach poora number likho, 0 ya zyada, decimal nahi");
+  for(const [v,label] of [[r,"Reach"],[e,"Engagement"],[pc,"Posts"]])
+    if(v!==""&&!/^\d+$/.test(v))return toast(label+" poora number likho, 0 ya zyada, decimal nahi");
   const plat=document.getElementById("a-platform").value,today=localDate();
   const snapshot=JSON.parse(JSON.stringify(stats));
   const existing=stats.findIndex(x=>x.platform===plat&&x.date===today);
   if(existing>=0){
     if(!confirm(plat+" ka aaj ka record pehle se hai ("+Number(stats[existing].followers).toLocaleString("en")+" followers). Usay is naye number se badal dein?"))return;
-    stats[existing]={date:today,platform:plat,followers:+f,reach:r===""?stats[existing].reach:+r};
-  }else stats.push({date:today,platform:plat,followers:+f,reach:+(r||0)});
+    const old=stats[existing];
+    stats[existing]={date:today,platform:plat,followers:+f,
+      reach:r===""?old.reach:+r,engagement:e===""?(old.engagement||0):+e,
+      posts_count:pc===""?(old.posts_count||0):+pc,source:"manual"};
+  }else stats.push({date:today,platform:plat,followers:+f,reach:+(r||0),engagement:+(e||0),posts_count:+(pc||0),source:"manual"});
   if(!store.set("sm-stats",stats)){stats=snapshot;return;}
-  fEl.value="";rEl.value="";renderStats();renderDash();
+  fEl.value="";rEl.value="";eEl.value="";pEl.value="";
+  analyticsPlatform=plat;renderStats();renderDash();
   toast(existing>=0?"Aaj ka record update ho gaya":"Record save ho gaya");
 }
 function renderBio(){const el=document.getElementById("bio-list");
@@ -1914,6 +2091,8 @@ function onEnter(id,fn){const el=document.getElementById(id);if(!el)return;
   el.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();fn();}});}
 onEnter("o-brand",addOutreach);
 onEnter("a-followers",addStat);onEnter("a-reach",addStat);
+onEnter("a-engagement",addStat);onEnter("a-posts",addStat);
+(function fillAnalyticsPlatforms(){const opts=PLATFORM_DEFS.map(d=>`<option>${esc(d.name)}</option>`).join("");const a=document.getElementById("a-platform");if(a)a.innerHTML=opts;const f=document.getElementById("a-filter");if(f)f.innerHTML='<option value="">Sab platforms</option>'+opts;})();
 onEnter("bio-name",addBio);onEnter("bio-url",addBio);
 onEnter("be-url",()=>backendAuth("login"));
 onEnter("be-email",()=>backendAuth("login"));

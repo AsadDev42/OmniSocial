@@ -1,0 +1,122 @@
+// Analytics tests: har platform summary, filter, CSV, live hook (not connected + mock source)
+const { test, before, after } = require('node:test');
+const assert = require('node:assert');
+const { openDb } = require('../src/db');
+const { createApp } = require('../src/app');
+
+let server, base, token, db;
+const today = new Date().toISOString().slice(0, 10);
+const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+
+before(async () => {
+  db = openDb(':memory:');
+  const app = createApp(db, {
+    jwtSecret: 'test-secret',
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({
+        platforms: [
+          { platform: 'Instagram', followers: 6500, reach: 9000, engagement: 450, posts_count: 4 },
+          { platform: 'Ghalat Platform', followers: 10 },
+        ],
+      }),
+    }),
+  });
+  await new Promise((resolve) => { server = app.listen(0, resolve); });
+  base = `http://127.0.0.1:${server.address().port}`;
+  const reg = await fetch(base + '/api/auth/register', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'analytics@test.pk', password: 'password123' }),
+  });
+  token = (await reg.json()).token;
+});
+after(() => { server.close(); delete process.env.ANALYTICS_API_URL; delete process.env.ANALYTICS_API_KEY; });
+
+const call = async (method, path, body) => {
+  const res = await fetch(base + path, {
+    method,
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await res.text();
+  let json = {};
+  try { json = JSON.parse(text); } catch { /* CSV */ }
+  return { status: res.status, json, text, type: res.headers.get('content-type') || '' };
+};
+
+test('analytics record engagement/posts/source ke saath save hota hai', async () => {
+  assert.strictEqual((await call('POST', '/api/analytics',
+    { date: daysAgo(10), platform: 'Instagram', followers: 5900, reach: 8000, engagement: 320, posts_count: 3 })).status, 201);
+  assert.strictEqual((await call('POST', '/api/analytics',
+    { date: today, platform: 'Instagram', followers: 6200, reach: 9500, engagement: 475, posts_count: 5 })).status, 201);
+  assert.strictEqual((await call('POST', '/api/analytics',
+    { date: today, platform: 'TikTok', followers: 1200, reach: 20000, engagement: 2000, posts_count: 7 })).status, 201);
+  assert.strictEqual((await call('POST', '/api/analytics',
+    { date: today, platform: 'Instagram', followers: 1, source: 'jhooti' })).status, 400);
+});
+
+test('summary: saaray 19 platforms, growth, totals, engagement rate', async () => {
+  const r = await call('GET', '/api/analytics/summary');
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.platforms.length, 19);
+  const ig = r.json.platforms.find((x) => x.platform === 'Instagram');
+  assert.strictEqual(ig.latest.followers, 6200);
+  assert.strictEqual(ig.growth, 300);
+  assert.strictEqual(ig.engagementRate, 5);
+  assert.strictEqual(ig.series.length, 2);
+  const empty = r.json.platforms.find((x) => x.platform === 'Reddit');
+  assert.strictEqual(empty.latest, null);
+  assert.strictEqual(r.json.totals.followers, 7400);
+  assert.strictEqual(r.json.totals.platformsWithData, 2);
+  assert.strictEqual(r.json.live, false);
+});
+
+test('summary platform aur days filter', async () => {
+  const one = await call('GET', '/api/analytics/summary?platform=TikTok');
+  assert.strictEqual(one.json.platforms.length, 1);
+  assert.strictEqual(one.json.platforms[0].platform, 'TikTok');
+  const week = await call('GET', '/api/analytics/summary?days=7');
+  const ig = week.json.platforms.find((x) => x.platform === 'Instagram');
+  assert.strictEqual(ig.series.length, 1); // 10 din purana record range se bahar
+  assert.strictEqual(ig.growth, null);
+  assert.strictEqual((await call('GET', '/api/analytics/summary?platform=Nope')).status, 400);
+  assert.strictEqual((await call('GET', '/api/analytics/summary?days=3')).status, 400);
+});
+
+test('GET /api/analytics platform filter', async () => {
+  const r = await call('GET', '/api/analytics?platform=Instagram');
+  assert.strictEqual(r.json.analytics.length, 2);
+  assert.ok(r.json.analytics.every((x) => x.platform === 'Instagram'));
+  assert.strictEqual((await call('GET', '/api/analytics?platform=Nope')).status, 400);
+});
+
+test('CSV export', async () => {
+  const r = await call('GET', '/api/analytics/export.csv?platform=Instagram');
+  assert.strictEqual(r.status, 200);
+  assert.match(r.type, /text\/csv/);
+  const lines = r.text.trim().split('\n');
+  assert.strictEqual(lines[0], 'date,platform,followers,reach,engagement,posts,source');
+  assert.strictEqual(lines.length, 3);
+  assert.match(lines[2], /Instagram,6200,9500,475,5,manual/);
+});
+
+test('live refresh: connect na ho to sach wala jawab, jhoota number nahi', async () => {
+  delete process.env.ANALYTICS_API_URL; delete process.env.ANALYTICS_API_KEY;
+  const r = await call('POST', '/api/analytics/refresh', {});
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.ok, false);
+  assert.strictEqual(r.json.status, 'not_connected');
+});
+
+test('live refresh: source connect ho to record save, ghalat platform skip', async () => {
+  process.env.ANALYTICS_API_URL = 'https://analytics.example.test/feed';
+  process.env.ANALYTICS_API_KEY = 'test-key';
+  const r = await call('POST', '/api/analytics/refresh', {});
+  assert.strictEqual(r.json.ok, true);
+  assert.deepStrictEqual(r.json.saved, ['Instagram']);
+  assert.strictEqual(r.json.skipped.length, 1);
+  const s = await call('GET', '/api/analytics/summary?platform=Instagram');
+  assert.strictEqual(s.json.platforms[0].latest.followers, 6500);
+  assert.strictEqual(s.json.platforms[0].latest.source, 'api');
+  assert.strictEqual(s.json.live, true);
+});

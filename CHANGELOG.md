@@ -1,5 +1,17 @@
 # OmniSocial — Changelog
 
+## Har platform ka analytics — 2026-12-12
+
+- Analytics section naya: saaray 19 platforms ke KPI cards (followers,
+  reach, engagement, posts, growth, chhota graph), card dabao to tafseel
+  chart, sab platforms ka muqabla table
+- Range filter: 7 din, 30 din, sab. CSV export
+- Record mein engagement aur posts bhi, puranay record waisay hi chaltay hain
+- Backend: `/api/analytics/summary`, platform/days filter, CSV endpoint,
+  live-data hook `/api/analytics/refresh`
+- Sach: live number MCP/BulkPublish connect honay ke baad ayega, abhi
+  manual record aur backend stats hi asal number hai
+
 ## Pro UX, clean wala — 2026-12-12
 
 - Designer soch: roz ka flow (Dashboard, Post, Queue, Calendar) sab se
