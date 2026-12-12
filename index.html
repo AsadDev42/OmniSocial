@@ -331,8 +331,8 @@
       <span class="resultcount" id="o-count" role="status"></span>
     </div>
     <div class="list" id="outreach-list"></div>
-    <h2 class="sectitle">Inbox</h2>
-    <p class="sub mb3">Track comments and DMs you enter manually. Live messages are not fetched without a working connection.</p>
+    <h2 class="sectitle" id="manual-inbox-title">Manual inbox</h2>
+    <p class="sub mb3">Log DMs and comments. OmniSocial does not fetch or send them.</p>
     <div class="row row-end">
       <div class="grow160"><label class="flabel" for="in-platform">Platform</label>
       <select id="in-platform" aria-label="Inbox platform"></select></div>
@@ -348,7 +348,7 @@
       <input id="in-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search inbox" placeholder="Search messages, senders or accounts" data-act="debouncedRender" data-ev="input" data-args='["renderInbox"]'>
       <select id="in-filter" aria-label="Filter inbox by status" data-act="renderInbox" data-ev="change">
         <option value="">All statuses</option><option value="new">New</option>
-        <option value="read">Read</option><option value="replied">Replied</option>
+        <option value="read">Read</option><option value="replied">Reply recorded</option>
         <option value="closed">Closed</option></select>
       <span class="resultcount" id="in-count" role="status"></span>
     </div>

@@ -120,6 +120,7 @@ const RESOURCES = {
     fields: {
       platform: ['platform', 40], account: ['string', 120], sender: ['string', 120],
       message: ['string', 5000, true], reply: ['string', 5000],
+      message_type: ['enum', ['unknown','dm','comment']], reply_confirmed: ['bool'],
       status: ['enum', ['new', 'read', 'replied', 'closed']], received_at: ['date', 20],
     },
   },
@@ -627,6 +628,14 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
     // tha, asal href shakl hi save hoti hai jaisay baqi URL fields
     out.content = cleanValue(['url', 500], merged.content);
     merged.content = out.content;
+  }
+  if (resourceName === 'inbox') {
+    if (['dm','comment'].includes(merged.message_type)
+        && (!merged.platform||!hasVisible(merged.account||'')||!hasVisible(merged.sender||'')))
+      return {error:'Choose a receiving account and enter the sender for this DM or comment.'};
+    if (merged.reply_confirmed && (!merged.platform||!hasVisible(merged.account||'')
+        ||!hasVisible(merged.sender||'')||!hasVisible(merged.reply||'')||!['replied','closed'].includes(merged.status)))
+      return {error:'Record a manually sent reply only when the original account, sender and reply are present.'};
   }
   // Cycle 18 (494): mustaqbil ka inbox message sab se naya ban kar
   // asal naye message daba deta tha
@@ -2783,7 +2792,7 @@ function createApp(db, options = {}) {
           : resourceName === 'outreach' ? syncNorm(d.brand) // Cycle 15 (401)
           : resourceName === 'accounts' ? `${d.platform}\n${syncNorm(d.handle)}` // Cycle 16 (443)
           : resourceName === 'analytics' ? `${d.platform || ''}\n${syncNorm(d.account)}\n${d.date || ''}`
-          : resourceName === 'inbox' ? `${d.platform || ''}\n${syncNorm(String(d.sender || '').trim())}\n${String(d.message || '').normalize('NFC')}` /* Cycle 21 (556) */
+          : resourceName === 'inbox' ? `${d.platform || ''}\n${syncNorm(d.account)}\n${d.message_type || 'unknown'}\n${syncNorm(String(d.sender || '').trim())}\n${String(d.message || '').normalize('NFC')}` /* Cycle 21 (556) */
           : resourceName === 'bio-links' ? `${syncNameNorm(d.name)}\n${d.url}`
           : resourceName === 'library' ? `${d.kind}\n${syncNameNorm(d.name)}` : null; // Cycle 20 (538) + Cycle 31 (782)
         // Cycle 14 (396): aik jaisi do posts/library items par doosri
@@ -2833,6 +2842,7 @@ function createApp(db, options = {}) {
                 : rule[0] === 'int' || rule[0] === 'enumNum' || rule[0] === 'bool' ? 0
                 : field === 'status' ? (resourceName === 'posts' ? 'draft'
                     : resourceName === 'outreach' ? 'sent' : 'new')
+                : field === 'message_type' ? 'unknown'
                 : field === 'kind' ? 'hashtag'
                 : field === 'source' ? 'manual'
                 : field === 'post_type' ? 'post'

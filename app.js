@@ -514,8 +514,10 @@ function sanitizeStats(v){
     const row={date:normDate39(x.date),platform:resolvePlatform(x.platform) /* Cycle 39 (937) */,account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */, /* Cycle 19 (520) */followers:cap(x.followers,1000000000000),reach:cap(x.reach,1000000000000),engagement:cap(x.engagement,1000000000000),posts_count:cap(x.posts_count??x.posts,1000000000),source:normEnum38(x.source,["manual","mcp","bulkpublish","upload-post","postfast","api"],"manual") /* Cycle 38 (931) + Cycle 39 (939) */};
     byKey.set(row.platform+"|"+row.date+"|"+row.account.trim().replace(/^@+/,"") /* Cycle 32 (808) */.normalize("NFC").toLowerCase(),row); /* Cycle 25 (663) */}); /* Cycle 14 (380) */
   return [...byKey.values()].slice(0,5000); /* Cycle 34 (842) */}
-const INBOX_LABEL={new:"New",read:"Read",replied:"Replied",closed:"Closed"};
-function sanitizeInbox(v){return dedupeIds(_arr(v).slice(0,50000) /* Cycle 34 (842) */.filter(x=>x&&typeof x==="object"&&hasVisible(_str(x.message,5000))) /* Cycle 30 (753) */.map(x=>({id:numId(x.id),platform:resolvePlatform(x.platform)||"",account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */,sender: /* Cycle 19 (520) + Cycle 26 (687) + Cycle 27 (706): link ya sirf @ wala sender naam nahi hai */(linkLikeAccount(_str(x.sender,120))||/^@+$/.test(_str(x.sender,120).trim())||invisibleHandle(_str(x.sender,120))||(_str(x.sender,120).trim().startsWith("@")&&badHandleShape(_str(x.sender,120))))?"":_str(x.sender,120).trim() /* Cycle 32 (808) */ /* Cycle 31 (773) */,message:_str(x.message,5000),reply:_str(x.reply,5000),status:normEnum38(x.status,Object.keys(INBOX_LABEL),"new") /* Cycle 38 (931) */ /* Cycle 25 (654) */,received_at:normDate39(x.received_at)&&normDate39(x.received_at)<=karachiDate()?normDate39(x.received_at):karachiDate() /* Cycle 39 (937) */ /* Cycle 21 (562) */ /* Cycle 18 (489/494) */})).slice(0,5000)); /* Cycle 34 (842) */}
+const INBOX_LABEL={new:"New",read:"Read",replied:"Reply recorded",closed:"Closed"};
+const INBOX_TYPES={unknown:"Unspecified",dm:"DM",comment:"Comment"};
+function sanitizeInbox(v){return dedupeIds(_arr(v).slice(0,50000) /* Cycle 34 (842) */.filter(x=>x&&typeof x==="object"&&hasVisible(_str(x.message,5000))) /* Cycle 30 (753) */.map(x=>({id:numId(x.id),server_id:serverId(x.server_id)||null,server_scope:_str(x.server_scope,560),
+  message_type:normEnum38(x.message_type,Object.keys(INBOX_TYPES),"unknown"),reply_confirmed:x.reply_confirmed===true||x.reply_confirmed===1,platform:resolvePlatform(x.platform)||"",account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */,sender: /* Cycle 19 (520) + Cycle 26 (687) + Cycle 27 (706): link ya sirf @ wala sender naam nahi hai */(linkLikeAccount(_str(x.sender,120))||/^@+$/.test(_str(x.sender,120).trim())||invisibleHandle(_str(x.sender,120))||(_str(x.sender,120).trim().startsWith("@")&&badHandleShape(_str(x.sender,120))))?"":_str(x.sender,120).trim() /* Cycle 32 (808) */ /* Cycle 31 (773) */,message:_str(x.message,5000),reply:_str(x.reply,5000),status:normEnum38(x.status,Object.keys(INBOX_LABEL),"new") /* Cycle 38 (931) */ /* Cycle 25 (654) */,received_at:normDate39(x.received_at)&&normDate39(x.received_at)<=karachiDate()?normDate39(x.received_at):karachiDate() /* Cycle 39 (937) */ /* Cycle 21 (562) */ /* Cycle 18 (489/494) */})).slice(0,5000)); /* Cycle 34 (842) */}
 function sanitizeBio(v){const seenBio=new Set();return _arr(v).slice(0,50000) /* Cycle 34 (842) */ /* Cycle 16 (433) */.filter(x=>x&&typeof x==="object"&&safeBioUrl(x.url)&&safeBioUrl(x.url).length<=500&&hasVisible(_str(x.name,120))) /* Cycle 39 (943) */ /* Cycle 22 (573) + Cycle 30 (753) */ /* Cycle 17 (454): khali naam wala link sync nahi girata */.map((x,i)=>({name:_str(x.name,120).trim() /* Cycle 32 (808) */,url:safeBioUrl(x.url),sort:Number.isFinite(_num(x.sort))?Math.min(100000,Math.max(0,Math.round(_num(x.sort)))):i /* Cycle 23 (613) */})).sort((a,b)=>a.sort-b.sort)
   /* Cycle 27 (704): duplicate link import par pehla rehta hai,
      warna poora sync duplicate par girta tha. Path case asal hai,
@@ -3645,104 +3647,162 @@ function delOutreach(id){const i=outreach.findIndex(x=>x.id===id);if(i<0)return;
     if(store.set("sm-outreach",outreach)){renderOutreach();renderDash();}});}
 
 // ---- Unified inbox (140): comments/DM aik jagah ----
+/* Cycle 37 (905): only saved exact receiving accounts are usable. */
+function inboxAccounts(platform){
+  const accounts=[...PLATFORMS.filter(a=>basePlatform(a.name)===platform).map(a=>a.user),
+    ...connections.filter(a=>a.platform===platform&&a.status==="connected").map(a=>a.handle)];
+  return accounts.filter((h,i)=>h&&!isPlaceholderHandle(h)&&accounts.findIndex(v=>sameAccount(v,h))===i);
+}
 function renderInboxAccountSelect(keep){
   const sel=document.getElementById("in-account");if(!sel)return;
   const plat=document.getElementById("in-platform").value;
-  const cur=keep?sel.value:"";
-  const accounts=accountsForPlatform(plat);
-  if(cur&&!accounts.includes(cur))accounts.push(cur);
-  sel.innerHTML='<option value="">No account selected</option>'
-    +accounts.map(h=>`<option value="${esc(h)}">${esc(h)}</option>`).join("");
-  sel.value=cur&&accounts.includes(cur)?cur:(accounts.includes(defaultAccountFor(plat))?defaultAccountFor(plat):"");
+  const accounts=inboxAccounts(plat);
+  const cur=keep?accounts.find(h=>sameAccount(h,sel.value)):"";
+  sel.innerHTML='<option value="">Choose a receiving account</option>'
+    +accounts.map(h=>`<option value="${esc(h)}">${esc(h)}${STARTER_ACCOUNTS.some(a=>basePlatform(a.name)===plat&&sameAccount(a.user,h))?" (starter account)":""}</option>`).join("");
+  sel.value=cur||"";
 }
 window.__renderInboxAccount=renderInboxAccountSelect;
+function inboxLabel(x){
+  if(x.status==="replied"&&!x.reply_confirmed)return "Reply status unverified";
+  if(x.reply&&!x.reply_confirmed&&x.status!=="closed")return "Reply draft saved";
+  return INBOX_LABEL[x.status]||"New";
+}
+function inboxReceivingKey(x){
+  return x.platform+"|"+String(x.account||"").trim().replace(/^@+/,"").normalize("NFC").toLowerCase();
+}
+function jumpManualInbox(){
+  const title=document.getElementById("manual-inbox-title");
+  title.tabIndex=-1;title.scrollIntoView({block:"start"});title.focus({preventScroll:true});
+}
+function ensureInboxControls(){
+  const list=document.getElementById("inbox-list"),sender=document.getElementById("in-sender");
+  if(document.getElementById("in-type"))return;
+  const extra=document.createElement("div");extra.className="grow160";
+  extra.innerHTML='<label class="flabel" for="in-type">Message type</label><select id="in-type"><option value="dm">Direct message</option><option value="comment">Comment</option></select>';
+  sender.parentElement.before(extra);
+  const date=document.createElement("div");date.className="grow160";
+  date.innerHTML='<label class="flabel" for="in-date">Received date</label><input type="date" id="in-date">';
+  sender.parentElement.before(date);
+  date.querySelector("input").value=karachiDate();
+  const setup=document.createElement("button");setup.type="button";setup.className="plain";
+  setup.textContent="Manage receiving accounts";setup.addEventListener("click",()=>openSection("accounts"));
+  document.getElementById("in-account").after(setup);
+  const filter=document.createElement("select");filter.id="in-account-filter";filter.setAttribute("aria-label","Filter by receiving account");
+  filter.addEventListener("change",renderInbox);document.getElementById("in-filter").after(filter);
+  const jump=document.createElement("button");jump.type="button";jump.className="plain";
+  jump.textContent="Go to manual inbox";jump.addEventListener("click",jumpManualInbox);
+  document.querySelector("#s-outreach .pagetitle").after(jump);
+}
 function addInbox(){
-  const msgEl=document.getElementById("in-message");
-  const message=msgEl.value; /* Cycle 32 (799) */
-  if(!hasVisible(message))return toast("Enter the message."); /* Cycle 30 (753) */
-  if(charCount(message)>5000||charCount(document.getElementById("in-sender").value.trim())>120) /* Cycle 18 (490) */
-    return toast("Use at most 5,000 characters for the message and 120 for the sender’s name."); /* Cycle 14 (384) */
-  if(hasBadChars(message)||hasBadChars(document.getElementById("in-sender").value)) /* Cycle 36 (878) */
-    return toast("Remove hidden control characters from the message or name.");
-  const inAccount=(document.getElementById("in-account")||{}).value||"";
-  if(charCount(inAccount)>120) /* Cycle 18 (490) */return toast("Use no more than 120 characters for the account.");
-  /* Cycle 37 (905): sender/account wahi shakl jo backend maanta
-     hai, warna local save hokar sync gir jata tha */
-  const senderVal=document.getElementById("in-sender").value.trim();
-  if(senderVal&&(linkLikeAccount(senderVal)||/^@+$/.test(senderVal)||invisibleHandle(senderVal)
-      ||(senderVal.startsWith("@")&&badHandleShape(senderVal))))
+  ensureInboxControls();
+  const msgEl=document.getElementById("in-message"),senderEl=document.getElementById("in-sender"),accountEl=document.getElementById("in-account");
+  const message=msgEl.value,platform=document.getElementById("in-platform").value,senderVal=senderEl.value.trim();
+  const inAccount=inboxAccounts(platform).find(h=>sameAccount(h,accountEl.value));
+  const received=document.getElementById("in-date").value;
+  if(!hasVisible(message)){msgEl.focus();return toast("Enter the message.");}
+  if(!inAccount){accountEl.focus();return toast("Choose the exact receiving account.");}
+  if(!hasVisible(senderVal)){senderEl.focus();return toast("Enter the sender name or handle.");}
+  if(charCount(message)>5000||charCount(senderVal)>120)
+    return toast("Use at most 5,000 characters for the message and 120 for the sender’s name.");
+  if(hasBadChars(message)||hasBadChars(senderVal))return toast("Remove hidden control characters from the message or name.");
+  /* Cycle 37 (905): a manually recorded sender is a name or handle, not a profile URL. */
+  if(linkLikeAccount(senderVal)||/^@+$/.test(senderVal)||invisibleHandle(senderVal)||(senderVal.startsWith("@")&&badHandleShape(senderVal)))
     return toast("Enter a sender name or handle, not a URL or an empty @.");
-  if(inAccount.trim()&&(linkLikeAccount(inAccount)||badHandleShape(inAccount)||/^@+$/.test(inAccount.trim())||invisibleHandle(inAccount)))
-    return toast("Enter an account handle, not a URL or an empty @.");
+  if(!validDate(received)||received>karachiDate())return toast("Enter today’s date or an earlier received date.");
   if(inbox.length>=5000)return toast("The inbox is full (5,000 messages). Remove old messages first."); /* Cycle 34 (853) */
-  inbox.unshift({id:uid(),platform:document.getElementById("in-platform").value,
-    account:inAccount,sender:document.getElementById("in-sender").value.trim(),
-    message:message,reply:"",status:"new",received_at:karachiDate()}); /* Cycle 21 (562) */
+  inbox.unshift({id:uid(),platform,account:inAccount,sender:senderVal,message,
+    message_type:document.getElementById("in-type").value,reply:"",reply_confirmed:false,status:"new",received_at:received}); /* Cycle 21 (562) */
   if(!store.set("sm-inbox",inbox)){inbox.shift();return;}
-  msgEl.value="";document.getElementById("in-sender").value="";
-  renderInbox();renderNavCounts();toast("Added to inbox.");
+  msgEl.value="";senderEl.value="";
+  renderInbox();renderNavCounts();toast("Added to the manual inbox.");
 }
 function renderInbox(){
   const el=document.getElementById("inbox-list");if(!el)return;
+  ensureInboxControls();
+  const select=document.getElementById("in-account-filter"),old=select.value;
+  const accounts=new Map(inbox.filter(x=>x.account).map(x=>[inboxReceivingKey(x),x.platform+" · "+x.account]));
+  select.innerHTML='<option value="">All receiving accounts</option>'+[...accounts].sort((a,b)=>a[1].localeCompare(b[1]))
+    .map(([k,name])=>`<option value="${esc(k)}">${esc(name)}</option>`).join("");
+  select.value=accounts.has(old)?old:"";
+  select.hidden=!accounts.size;
   const f=(document.getElementById("in-filter")||{}).value||"";
   const q=searchFold(((document.getElementById("in-search")||{}).value||"").trim()); /* Cycle 26 (682) */
-  const list=inbox.filter(x=>(!f||x.status===f)
-    &&(!q||searchFold([x.platform,x.account,x.sender,x.message,x.reply,INBOX_LABEL[x.status]||"",x.received_at||""]
-      .join(" ")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */)); /* Cycle 18 (492) */
+  const list=inbox.filter(x=>(!f||x.status===f)&&(!select.value||select.value===inboxReceivingKey(x))
+    &&(!q||searchFold([x.platform,x.account,x.sender,x.message,x.reply,inboxLabel(x),INBOX_TYPES[x.message_type]||"",x.received_at||""]
+      .join(" ")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */));
   const fresh=inbox.filter(x=>x.status==="new").length;
   const shownIn=list.slice(0,200); /* Cycle 34 (853) */
   setCount("in-count",shownIn.length+" / "+plural(inbox.length,"message","messages")
     +(fresh?", "+fresh+" new":"")+(list.length>shownIn.length?", refine the search or filters to see more":""));
-  el.innerHTML=list.length?shownIn.map(x=>`<div class="item"><div class="main">
-    <div class="meta"><span>${esc(x.platform)}${x.account?" — "+esc(x.account):""}</span>${x.sender?`<span>${esc(x.sender)}</span>`:""}
-    <span>${esc(x.received_at)}</span><span class="badge ${x.status==="replied"?"posted":x.status==="closed"?"closed":"ready"}">${INBOX_LABEL[x.status]||esc(x.status)}</span></div>
+  el.innerHTML=list.length?shownIn.map(x=>`<div class="item" data-inbox-id="${numId(x.id)}"><div class="main">
+    <div class="meta"><span>${esc(x.platform)}${x.account?" — "+esc(x.account):" — account not recorded"}</span>${x.sender?`<span>${esc(x.sender)}</span>`:""}
+    <span>${esc(INBOX_TYPES[x.message_type]||"Unspecified")}</span><span>${esc(x.received_at)}</span>
+    <span class="badge ${x.reply_confirmed?"posted":x.status==="closed"?"closed":"ready"}">${inboxLabel(x)}</span></div>
     <div class="text">${esc(x.message)}</div>
-    ${x.reply?`<div class="desc mt2">Mera jawab: ${esc(x.reply)}</div>`:""}</div>
+    ${x.reply?`<div class="desc mt2">${x.reply_confirmed?"Reply recorded as sent":"Reply draft"}: ${esc(x.reply)}</div>`:""}</div>
     <div class="acts">
-      <button type="button" class="plain" data-act="cycleInbox" data-ev="click" data-args='[${numId(x.id)}]'>Change status</button>
-      <button type="button" class="plain" data-act="replyInbox" data-ev="click" data-args='[${numId(x.id)}]'>Write reply</button>
+      <button type="button" class="plain" data-act="cycleInbox" data-ev="click" data-args='[${numId(x.id)}]'>${x.status==="new"?"Mark read":x.status==="closed"?"Reopen":"Close"}</button>
+      ${!x.reply_confirmed?`<button type="button" class="plain" data-act="replyInbox" data-ev="click" data-args='[${numId(x.id)}]'>${x.reply?"Edit reply draft":"Write reply draft"}</button>`:""}
+      ${x.reply?`<button type="button" class="plain" data-act="copyInboxReply" data-ev="click" data-args='[${numId(x.id)}]'>Copy reply</button>`:""}
+      ${x.reply&&!x.reply_confirmed&&x.account&&x.sender?`<button type="button" class="plain" data-act="recordInboxReply" data-ev="click" data-args='[${numId(x.id)}]'>Record as sent</button>`:""}
       <button type="button" class="plain" data-act="editInboxAccount" data-ev="click" data-args='[${numId(x.id)}]'>Change account</button>
       <button type="button" class="plain" data-act="delInbox" data-ev="click" data-args='[${numId(x.id)}]'>Delete</button>
     </div></div>`).join("")
-    :inbox.length?'<div class="empty"><b>No results match these filters.</b> Clear search or select All statuses.</div>'
-    :'<div class="empty"><b>The inbox is empty.</b> Add a comment or direct message to track it.</div>';
+    :inbox.length?'<div class="empty"><b>No results match these filters.</b> Try a different account or status.</div>'
+    :'<div class="empty"><b>The manual inbox is empty.</b> Log a comment or direct message to track it.</div>';
 }
 function cycleInbox(id){
   const x=inbox.find(y=>y.id===id);if(!x)return;
-  const order=["new","read","replied","closed"];
   const before=x.status;
-  x.status=order[(order.indexOf(x.status)+1)%order.length];
+  x.status=x.status==="new"?"read":x.status==="closed"?(x.reply_confirmed?"replied":"read"):"closed";
   if(!store.set("sm-inbox",inbox)){x.status=before;return;}
   preserveFocus(()=>{renderInbox();renderNavCounts();});
-  toast("Inbox: "+INBOX_LABEL[x.status]);
+  toast("Inbox: "+inboxLabel(x));
 }
 async function replyInbox(id){
-  const x=inbox.find(y=>y.id===id);if(!x)return;
-  const reply=await askPrompt("Write a reply to copy and send manually.",x.reply||"");
+  const x=inbox.find(y=>y.id===id);if(!x||x.reply_confirmed)return;
+  const initial=x.reply||"";
+  const reply=await askPrompt("Save a reply draft here. OmniSocial will not send it.",initial);
   if(reply===null)return;
-  if(charCount(preserveText(reply))>5000) /* Cycle 32 (799) */ /* Cycle 18 (490) */return toast("Use no more than 5,000 characters. The reply was not saved."); /* Cycle 15 (416) */
-  if(hasBadChars(reply))return toast("Remove hidden control characters. The reply was not saved."); /* Cycle 36 (878) */
-  const before={reply:x.reply,status:x.status};
-  x.reply=preserveText(reply); /* Cycle 32 (799) */
-  if(x.reply)x.status="replied";
-  else if(x.status==="replied")x.status="read"; /* Cycle 24 (644): jawab saaf ho to haal bhi sach par wapis */
-  if(!store.set("sm-inbox",inbox)){x.reply=before.reply;x.status=before.status;return;}
+  if(charCount(preserveText(reply))>5000)return toast("Use no more than 5,000 characters. The reply was not saved.");
+  if(hasBadChars(reply))return toast("Remove hidden control characters. The reply was not saved.");
+  if(!inbox.includes(x)||x.reply_confirmed||(x.reply||"")!==initial)return toast("The message changed. Reopen its draft.");
+  const before={reply:x.reply,status:x.status,reply_confirmed:x.reply_confirmed};
+  x.reply=hasVisible(reply)?preserveText(reply):""; /* Cycle 32 (799) */
+  x.reply_confirmed=false;
+  if(x.status==="replied"||x.status==="new")x.status="read"; /* Cycle 24 (644): editing a draft does not record delivery. */
+  if(!store.set("sm-inbox",inbox)){Object.assign(x,before);return;}
   renderInbox();renderNavCounts();
-  if(x.reply)copyText(x.reply,"Reply saved and copied. Paste it into the original app to send.");
-  else toast("Reply cleared.");
+  toast(x.reply?"Reply draft saved. Nothing was sent.":"Reply draft cleared.");
+}
+function copyInboxReply(id){
+  const x=inbox.find(y=>y.id===id);
+  if(x?.reply)copyText(x.reply,"Reply copied. Nothing was sent.");
+}
+async function recordInboxReply(id){
+  const x=inbox.find(y=>y.id===id);
+  if(!x?.reply||!x.account||!x.sender||x.reply_confirmed)return;
+  const before=JSON.stringify(x);
+  if(!(await askConfirm("Have you already sent this reply to "+x.sender+" on "+x.platform+" ("+x.account+")? This only updates the record. OmniSocial will not send it.",{safeDefault:true})))return;
+  if(!inbox.includes(x)||JSON.stringify(x)!==before)return toast("The reply changed. Check it before recording.");
+  x.status="replied";x.reply_confirmed=true;
+  if(!store.set("sm-inbox",inbox)){Object.assign(x,JSON.parse(before));return;}
+  renderInbox();renderNavCounts();toast("Marked as sent manually. Delivery was not verified.");
 }
 async function editInboxAccount(id){
   const x=inbox.find(y=>y.id===id);if(!x)return;
-  const accounts=accountsForPlatform(x.platform);
-  const val=await askPrompt(x.platform+": which account? Options: "+accounts.join(", "),x.account||defaultAccountFor(x.platform));
+  const accounts=inboxAccounts(x.platform);
+  if(!accounts.length)return toast("Add a receiving account for "+x.platform+" in Accounts.");
+  const val=await askPrompt(x.platform+": enter a saved receiving account ("+accounts.join(", ")+").",x.account||"");
   if(val===null)return;
-  if(charCount(val.trim())>120) /* Cycle 18 (490) */return toast("Use no more than 120 characters for the account.");
-  if(hasBadChars(val)||linkLikeAccount(val.trim())||badHandleShape(val.trim())
-      ||/^@+$/.test(val.trim())||invisibleHandle(val)) /* Cycle 36 (878) + Cycle 37 (905) */
-    return toast("Enter a handle without links or hidden characters.");
-  const before=x.account;x.account=val.trim();
+  const account=accounts.find(h=>sameAccount(h,val));
+  if(!account)return toast("Choose an existing receiving account in Accounts.");
+  if(!inbox.includes(x)||sameAccount(x.account,account))return;
+  if(x.reply_confirmed)return toast("This reply was recorded on the original account. Add a separate inbox entry if needed.");
+  const before=x.account;x.account=account;
   if(!store.set("sm-inbox",inbox)){x.account=before;return;}
-  renderInbox();toast("Account saved.");
+  renderInbox();toast("Receiving account saved.");
 }
 function delInbox(id){
   const i=inbox.findIndex(y=>y.id===id);if(i<0)return;
@@ -5160,7 +5220,8 @@ async function backendPushInner(){
       library:[...customItems.map((x,i)=>({kind:x.kind,name:x.name,content:x.content,sort:i})),
         ...mediaLinks.map((x,i)=>({kind:"media",name:x.name,content:x.url,sort:customItems.length+i}))], /* Cycle 17 (456) + Cycle 23 (621): sort had ke andar rehta hai */
       inbox:inbox.map(x=>({platform:x.platform,account:x.account||"",sender:x.sender||"",
-        message:x.message,reply:x.reply||"",status:x.status,received_at:x.received_at||""})),
+        message:x.message,reply:x.reply||"",status:x.status,received_at:x.received_at||"",message_type:x.message_type||"unknown",reply_confirmed:!!x.reply_confirmed,
+        ...(x.server_id&&x.server_scope===backend.url+"|"+backend.email?{server_id:x.server_id}:{})})),
       /* Cycle 17 (473): '@handle'/'handle' duplicate account sync nahi girata */
       accounts:(()=>{const seenAcc=new Map();
         PLATFORMS.forEach((p,i)=>{const base=basePlatform(p.name);
@@ -5264,7 +5325,7 @@ async function backendPullInner(){
     if(hasBio&&!newBio.length&&bio.length)emptyWarn.push("the server has no profile links; local links will be removed");
     if(hasStats&&!newStats.length&&stats.length)emptyWarn.push("the server has no analytics; local records will be removed");
     if(Array.isArray(d.library)&&!d.library.length&&(customItems.length||mediaLinks.length))emptyWarn.push("the server has no saved items or media links; local items will be removed");
-    const newInbox=sanitizeInbox(d.inbox);
+    const newInbox=sanitizeInbox(_arr(d.inbox).map(x=>({...x,server_id:x.id,server_scope:backend.url+"|"+backend.email})));
     if(Array.isArray(d.inbox)&&!newInbox.length&&inbox.length)emptyWarn.push("the server has no inbox records; local messages will be removed");
     if(!(await askConfirm(counts+"\nServer data will replace personal data in this browser."
       +(teamPosts.length?" Team posts mehfooz rahengi.":"")
@@ -5846,7 +5907,7 @@ function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function toggleAllPlatforms(){showAllPlatforms=!showAllPlatforms;renderPlatformChips();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={decideTeamReview,removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={decideTeamReview,removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta

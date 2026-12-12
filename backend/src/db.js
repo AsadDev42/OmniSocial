@@ -482,6 +482,10 @@ const MIGRATIONS = [
     PRIMARY KEY(user_id,brand_key)
   );
   `,
+  `
+  ALTER TABLE inbox_messages ADD COLUMN message_type TEXT NOT NULL DEFAULT 'unknown';
+  ALTER TABLE inbox_messages ADD COLUMN reply_confirmed INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 function migrate(db) {

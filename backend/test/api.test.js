@@ -734,3 +734,29 @@ test('Do-not-contact stops survive brand deletion, alternate account and sync', 
     assert.equal(restored.find(x=>x.brand.toLowerCase()===brand).status,'closed');
   }finally{await new Promise(resolve=>f.srv.close(resolve));f.db.close();}
 });
+
+test('Manual inbox receiving account separates sync identity and reply confirmation', async()=>{
+  const f=await freshApp();
+  try{
+    const seed={platform:'Instagram',sender:'@same',message:'Identical synthetic note',message_type:'dm',status:'read'};
+    const upload=async rows=>{
+      const current=await f.call('GET','/api/sync',undefined,f.token);
+      return f.call('POST','/api/sync',{base_version:current.json.sync_version,inbox:rows},f.token);
+    };
+    assert.equal((await f.call('POST','/api/inbox',seed,f.token)).status,400);
+    assert.equal((await upload([{...seed,account:'@alpha'},{...seed,account:'@beta'}])).status,200);
+    const identities=()=>Object.fromEntries(f.db.prepare(
+      "SELECT account,id FROM inbox_messages WHERE message='Identical synthetic note'").all().map(p=>[p.account,p.id]));
+    const before=identities();
+    assert.equal((await upload([{...seed,account:'@beta',reply:'Only a draft'},{...seed,account:'@alpha'}])).status,200);
+    assert.deepEqual(identities(),before);
+    const p=`/api/inbox/${before['@beta']}`;
+    assert.equal((await f.call('PUT',p,{reply_confirmed:true},f.token)).status,400);
+    const logged=await f.call('PUT',p,{status:'replied',reply_confirmed:true},f.token);
+    assert.equal(logged.status,200);
+    assert.equal(logged.json.reply_confirmed,1);
+    assert.equal(logged.json.account,'@beta');
+  }finally{
+    await new Promise(resolve=>f.srv.close(resolve));f.db.close();
+  }
+});
