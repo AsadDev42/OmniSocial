@@ -1806,7 +1806,7 @@ function createApp(db, options = {}) {
       const limitRaw = page.limit, offsetRaw = page.offset;
       const where = [], params = [];
       if (name === 'posts') {
-        where.push(`(user_id = ? OR workspace_id IN
+        where.push(`((user_id = ? AND workspace_id IS NULL) OR workspace_id IN
           (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active'))`);
         params.push(req.userId, req.userId);
       } else if (name !== 'analytics') {
@@ -1864,7 +1864,7 @@ function createApp(db, options = {}) {
       // personal hain, workspace_id in mein hai hi nahi.
       res.json({ [name]: rows, total, limit: limitRaw, offset: offsetRaw,
         scope: name === 'posts' ? 'personal_and_team' : 'personal',
-        ...(name === 'posts' ? {} : { sharing_note:
+        ...(name === 'posts' ? { viewer_user_id: req.userId } : { sharing_note:
           'Ye data sirf tumhara personal hai, team/workspace mein share nahi hota. Team mein sirf workspace posts aur connections share hotay hain.' }) });
     });
     app.post(base, requireAuth, (req, res) => {
@@ -2290,7 +2290,7 @@ function createApp(db, options = {}) {
     // Cycle 7 (220): team workspace ki due posts admin/editor ko bhi
     // dikhti hain, sirf banane walay ko nahi
     // Cycle 14 (395): viewer team ki due/queue tafseel nahi dekhta
-    const where = `(user_id = ? OR workspace_id IN
+    const where = `((user_id = ? AND workspace_id IS NULL) OR workspace_id IN
          (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active' AND role != 'viewer'))
        AND status = 'ready' AND date != '' AND date <= ?`;
     // Cycle 15 (399): due waqt post ke timezone se badal kar check hota
@@ -2335,7 +2335,7 @@ function createApp(db, options = {}) {
     const page = parsePage(req, 200, 1000);
     if (!page) return res.status(400).json({ error: 'limit 1-1000 aur offset 0 se 1000000000 tak ho' });
     const limit = page.limit, offset = page.offset;
-    const where = `q.user_id = ? OR p.workspace_id IN
+    const where = `(q.user_id = ? AND p.workspace_id IS NULL) OR p.workspace_id IN
          (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active' AND role != 'viewer')`; // Cycle 14 (395)
     const total = db.prepare(
       `SELECT COUNT(*) c FROM publish_queue q JOIN posts p ON p.id = q.post_id WHERE ${where}`

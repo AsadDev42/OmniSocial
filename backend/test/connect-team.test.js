@@ -218,3 +218,17 @@ test('workspace review decisions transition once and keep change feedback with t
   assert.strictEqual(good.json.approved_by, null);
   assert.match(JSON.parse(good.json.history).at(-1).what, /Shorten the introduction/);
 });
+
+test('workspace post listing identifies the signed-in user and preserves the authored record', async () => {
+  const identity = await call('GET', '/api/auth/me', undefined, ownerToken);
+  assert.strictEqual(identity.status, 200);
+  const authored = await call('POST', '/api/posts', { platform: 'Instagram', account: '@qa_roles', text: 'Authorized draft',
+    status: 'draft', workspace_id: workspaceId }, ownerToken);
+  assert.strictEqual(authored.status, 201);
+  const result = await call('GET', '/api/posts?status=draft', undefined, ownerToken);
+  assert.strictEqual(result.status, 200);
+  assert.strictEqual(result.json.viewer_user_id, identity.json.user.id);
+  const row = result.json.posts.find(post => post.id === authored.json.id);
+  assert.strictEqual(row.author_id, result.json.viewer_user_id);
+  assert.strictEqual(row.workspace_id, workspaceId);
+});

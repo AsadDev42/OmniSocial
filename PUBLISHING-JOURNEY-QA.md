@@ -114,3 +114,10 @@ Reproduce with `python scripts/qa_user_journeys.py` and `env -u NODE_USE_ENV_PRO
 - Workspace owners and admins now have explicit **Approve** and **Request changes** actions on review cards. Approve confirms the exact destination and schedule, requires the saved account, date and time, and marks the post Ready, not Posted. A time that has passed is called out before confirmation.
 - Request changes records a short feedback note on the same post, moves it to Draft, and includes the decision in workspace history. It does not send a notification. The review decision is applied once on the server; another click or retry cannot add a second approval for the same review state.
 - Composer now asks for confirmation before recording a new Posted status. Browser tests used synthetic owner/admin sessions for failure, retry, feedback and Posted confirmation; a real local API test verified the database state and audit record. No live provider delivery was performed.
+
+## Sequential audit, Pass 13: workspace roles
+
+- Role-sensitive controls use the exact workspace. Rename/delete and role changes are owner-only; eligible member management and Connections are available to admins and owners. Admins cannot remove peer admins from this interface.
+- Editors can edit their own work and submit it for review, not approve or mark it Posted. Viewers and editors looking at peer-authored posts get a read-only detail or copy action, not an editable composer or mutation menu. This does not change personal draft permissions.
+- The authenticated post-list response supplies the viewer identity for authorship checks. Server reads of shared posts and publishing records require active membership; frontend controls do not replace server enforcement.
+- Chromium synthetic read-only fixtures exercised four roles in two workspaces at both 390 and 1440 pixels. No real workspace account, provider, or destructive action was used.

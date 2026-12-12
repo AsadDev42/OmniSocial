@@ -676,3 +676,6 @@ body {
   #s-accounts .pagehead, #s-connect .pagehead { gap:0; }
   .pagehead > .shell-page-actions { margin:0 0 var(--space-4); }
 }
+
+/* Shared workspace controls must stay hidden regardless of button styling. */
+#s-connect button[hidden], #s-team button[hidden] { display: none; }

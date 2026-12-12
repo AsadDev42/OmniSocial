@@ -439,7 +439,7 @@ const _arr=v=>Array.isArray(v)?v:[];
    true/"0x10"/"1e3" chup chaap number nahi ban-tay. */
 const _num=v=>{if(typeof v==="number"&&Number.isFinite(v))return v;if(typeof v!=="string")return NaN;const t=v.trim().replace(/,/g,"").replace(/\s+/g,"");const m=/^(-?\d+(?:\.\d+)?)([kKmMbB])?$/.exec(t);if(!m)return NaN;return Number(m[1])*(m[2]?{k:1000,m:1000000,b:1000000000}[m[2].toLowerCase()]:1);}; /* Cycle 39 (946): 1,000 aur 12.5k bhi asal number hain */
 function dedupeIds(list){const seen=new Set();list.forEach(x=>{let id=numId(x.id);if(!id||seen.has(id))id=uid();x.id=id;seen.add(id);});return list;}
-function sanitizePosts(v){const rows=dedupeIds(_arr(v).slice(0,50000) /* Cycle 34 (842): pehle valid 5,000, kharab rows asal ko nahi kaat-tin */.filter(x=>x&&typeof x==="object"&&resolvePlatform(x.platform)&&hasVisible(_str(x.text,70000))) /* Cycle 30 (753) */.map(x=>({id:numId(x.id),platform:resolvePlatform(x.platform), /* Cycle 19 (520): anjaan platform Instagram nahi banta, khali post nahi rehti */text:_str(x.text,70000),comment:hasVisible(_str(x.comment,5000))?_str(x.comment,5000):"" /* Cycle 31 (773) */,media:dataMediaOk(x.media)?x.media.trim():(safeUrl(x.media).length<=500?safeUrl(x.media):"") /* Cycle 22 (573): 500 se lamba link sync gira deta tha */,date:normDate39(x.date) /* Cycle 15 (405) + Cycle 39 (937) */,time:normTime(x.time),status:normEnum38(x.status,Object.keys(STATUS_LABEL),"draft") /* Cycle 38 (922/931) */ /* Cycle 25 (654) */,recycle:normRecycle39(x.recycle) /* Cycle 39 (945) */,order:Number.isFinite(_num(x.order??x.sort_order))?Math.min(100000000,Math.max(0,Math.round(_num(x.order??x.sort_order)))):0 /* Cycle 23 (613) */,account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */, /* Cycle 19 (520) */workspace_id:serverId(x.workspace_id)||null,workspace_name:_str(x.workspace_name,120).trim() /* Cycle 32 (808) */,server_id:serverId(x.server_id)||null,post_type:normEnum38(x.post_type,["post","reel","story","carousel","video","text"],"post"),timezone:normTz38(x.timezone) /* Cycle 38 (920/931) */, /* Cycle 15 (399) */result_reach:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_reach)||0))),result_saves:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_saves)||0))),result_clicks:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_clicks)||0))),history:(()=>{let h=x.history;if(typeof h==="string"){try{h=JSON.parse(h)}catch(e){h=[]}}return Array.isArray(h)?h.slice(-30).map(e=>e&&typeof e==="object"?{...e,at:normDate39(e.at)}:e).filter(e=>e&&validDate(e.at)&&e.at<=karachiDate() /* Cycle 39 (937) */&&hasVisible(_str(e.what,120))&&typeof e.what==="string"&&e.what.length<=1920).map(e=>({at:e.at,what:_str(e.what,120)})) /* Cycle 33 (821) */:[] /* Cycle 25 (668) + Cycle 30 (763) */})(),variants:(()=>{let v=x.variants;if(typeof v==="string"){try{v=JSON.parse(v)}catch(e){v={}}}return (v&&typeof v==="object"&&!Array.isArray(v))?Object.fromEntries(Object.entries(v).map(([k,val])=>[resolvePlatform(k),val]).filter(([k],i,arr)=>k&&Object.hasOwn(LIMITS,k)&&arr.findIndex(x=>x[0]===k)===i) /* Cycle 25 (654) + Cycle 39 (953): ig wali variant key bhi asal platform hai, pehli jeet-ti hai */.slice(0,19).map(([k,val])=>[k,(typeof val==="string"&&val.length<=LIMITS[k]*16&&hasVisible(_clean(val)))?(k===X_PLATFORM?_clean(val):sliceChars(_clean(val),LIMITS[k])):""]) /* Cycle 33 (821) */ /* Cycle 31 (773): na-dikhne wali variant saaf */ /* Cycle 27 (703): variant mein control/bidi nahi rehta, warna sync girta tha */ /* Cycle 18 (480) */) /* Cycle 15 (404): Facebook wali lambi variant 3000 par nahi kat-ti */:{}})() /* Cycle 12 (340): string wali history/variants bhi utni hi saaf hoti hai jitni object wali */})));
+function sanitizePosts(v){const rows=dedupeIds(_arr(v).slice(0,50000) /* Cycle 34 (842): pehle valid 5,000, kharab rows asal ko nahi kaat-tin */.filter(x=>x&&typeof x==="object"&&resolvePlatform(x.platform)&&hasVisible(_str(x.text,70000))) /* Cycle 30 (753) */.map(x=>({id:numId(x.id),platform:resolvePlatform(x.platform), /* Cycle 19 (520): anjaan platform Instagram nahi banta, khali post nahi rehti */text:_str(x.text,70000),comment:hasVisible(_str(x.comment,5000))?_str(x.comment,5000):"" /* Cycle 31 (773) */,media:dataMediaOk(x.media)?x.media.trim():(safeUrl(x.media).length<=500?safeUrl(x.media):"") /* Cycle 22 (573): 500 se lamba link sync gira deta tha */,date:normDate39(x.date) /* Cycle 15 (405) + Cycle 39 (937) */,time:normTime(x.time),status:normEnum38(x.status,Object.keys(STATUS_LABEL),"draft") /* Cycle 38 (922/931) */ /* Cycle 25 (654) */,recycle:normRecycle39(x.recycle) /* Cycle 39 (945) */,order:Number.isFinite(_num(x.order??x.sort_order))?Math.min(100000000,Math.max(0,Math.round(_num(x.order??x.sort_order)))):0 /* Cycle 23 (613) */,account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */, /* Cycle 19 (520) */workspace_id:serverId(x.workspace_id)||null,workspace_name:_str(x.workspace_name,120).trim() /* Cycle 32 (808) */,server_id:serverId(x.server_id)||null,author_id:serverId(x.author_id)||null,user_id:serverId(x.user_id)||null,post_type:normEnum38(x.post_type,["post","reel","story","carousel","video","text"],"post"),timezone:normTz38(x.timezone) /* Cycle 38 (920/931) */, /* Cycle 15 (399) */result_reach:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_reach)||0))),result_saves:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_saves)||0))),result_clicks:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_clicks)||0))),history:(()=>{let h=x.history;if(typeof h==="string"){try{h=JSON.parse(h)}catch(e){h=[]}}return Array.isArray(h)?h.slice(-30).map(e=>e&&typeof e==="object"?{...e,at:normDate39(e.at)}:e).filter(e=>e&&validDate(e.at)&&e.at<=karachiDate() /* Cycle 39 (937) */&&hasVisible(_str(e.what,120))&&typeof e.what==="string"&&e.what.length<=1920).map(e=>({at:e.at,what:_str(e.what,120)})) /* Cycle 33 (821) */:[] /* Cycle 25 (668) + Cycle 30 (763) */})(),variants:(()=>{let v=x.variants;if(typeof v==="string"){try{v=JSON.parse(v)}catch(e){v={}}}return (v&&typeof v==="object"&&!Array.isArray(v))?Object.fromEntries(Object.entries(v).map(([k,val])=>[resolvePlatform(k),val]).filter(([k],i,arr)=>k&&Object.hasOwn(LIMITS,k)&&arr.findIndex(x=>x[0]===k)===i) /* Cycle 25 (654) + Cycle 39 (953): ig wali variant key bhi asal platform hai, pehli jeet-ti hai */.slice(0,19).map(([k,val])=>[k,(typeof val==="string"&&val.length<=LIMITS[k]*16&&hasVisible(_clean(val)))?(k===X_PLATFORM?_clean(val):sliceChars(_clean(val),LIMITS[k])):""]) /* Cycle 33 (821) */ /* Cycle 31 (773): na-dikhne wali variant saaf */ /* Cycle 27 (703): variant mein control/bidi nahi rehta, warna sync girta tha */ /* Cycle 18 (480) */) /* Cycle 15 (404): Facebook wali lambi variant 3000 par nahi kat-ti */:{}})() /* Cycle 12 (340): string wali history/variants bhi utni hi saaf hoti hai jitni object wali */})));
   /* Cycle 13 (369): wahi server_id do posts par ho to doosri ka
      server link toot jata hai, warna share/edit ghalat post par jata tha */
   const seenServer=new Set();rows.forEach(x=>{if(x.server_id){if(seenServer.has(x.server_id))x.server_id=null;else seenServer.add(x.server_id);}});
@@ -761,11 +761,34 @@ function setAssignee(postId,empId){
   if(want)assignees[key]=want;else delete assignees[key];
   store.set("sm-assign",assignees);
 }
+const workspaceRole=id=>backend.token&&workspaces.find(w=>Number(w.id)===Number(id))?.role||"";
+const workspaceManager=id=>["owner","admin"].includes(workspaceRole(id));
+function canEditPost(p){
+  if(!p?.workspace_id)return true;
+  const role=workspaceRole(p.workspace_id);
+  if(!p.server_id)return false;
+  if(role==="owner"||role==="admin")return true;
+  return role==="editor"&&!!sessionUserId&&[p.author_id,p.user_id].some(id=>Number(id)===sessionUserId);
+}
+function viewPost(p){
+  let dialog=document.getElementById("readonly-post");
+  if(!dialog){
+    dialog=document.createElement("dialog");dialog.id="readonly-post";dialog.className="employee-dialog";dialog.setAttribute("aria-label","Read-only post");
+    dialog.innerHTML='<h2 class="sectitle">Read-only post</h2><p class="desc" data-post-meta></p><label class="flabel">Caption<textarea readonly data-post-caption></textarea></label><p class="desc" data-post-comment></p><div class="ask-actions"><button type="button" class="btn">Close</button></div>';
+    dialog.querySelector("button").addEventListener("click",()=>dialog.close());document.body.append(dialog);
+  }
+  dialog.querySelector("[data-post-meta]").textContent=[p.platform,p.account,p.date,p.time,STATUS_LABEL[p.status]].filter(Boolean).join(" · ");
+  dialog.querySelector("[data-post-caption]").value=effectiveVariant(p);
+  dialog.querySelector("[data-post-comment]").textContent=p.comment?"First comment: "+p.comment:"";
+  if(!dialog.open)dialog.showModal();
+  dialog.querySelector("button").focus();
+}
 function teamStatusBlock(p,next){
   if(!p.workspace_id)return "";
   if(!backend.token||!p.server_id)return "Sign in and load this team post before changing its status.";
-  const role=workspaces.find(w=>Number(w.id)===Number(p.workspace_id))?.role;
+  const role=workspaceRole(p.workspace_id);
   if(role==="owner"||role==="admin")return "";
+  if(role==="editor"&&!canEditPost(p))return "Only the author or a workspace manager can edit this post.";
   if(role==="editor"&&p.status==="draft"&&next==="review")return "";
   if(role==="editor"&&p.status==="review")return "Waiting for an admin or owner.";
   if(role==="editor")return "Only an admin or owner can make this change.";
@@ -781,6 +804,7 @@ function postHTML(p,selectable){
   const exactProfile=manualReady&&p.account
     ? PLATFORMS.find(a=>basePlatform(a.name)===p.platform&&sameAccount(a.user,p.account)) : null;
   const manualUrl=exactProfile?profileUrl(exactProfile):"";
+  const editable=canEditPost(p);
   const shownComment=p.comment&&charCount(p.comment)>300?sliceChars(p.comment,300)+"…":p.comment;
   const next=p.status==="draft"?"review":p.status==="review"?"ready":p.status==="ready"?"posted":"draft";
   const statusBlock=teamStatusBlock(p,next);
@@ -792,7 +816,7 @@ function postHTML(p,selectable){
     ?(p.history||[]).slice().reverse().find(h=>h.what?.startsWith("Changes requested:")||h.what==="Approved for publishing"):null;
   const changeNote=lastReviewDecision?.what?.startsWith("Changes requested:")?lastReviewDecision.what:"";
   const statusLabel=manualReady?"Mark as posted":p.workspace_id&&p.status==="draft"?"Submit for review":"Change status";
-  return `<div class="item${selectable&&selectedPosts.has(p.id)?" selected":""}" data-post-id="${numId(p.id)}">${selectable?`<input type="checkbox" class="pick" aria-label="Select post" ${selectedPosts.has(p.id)?"checked":""} data-act="toggleSelect" data-ev="change" data-args='[${numId(p.id)},"$checked"]'>`:""}<span class="draghandle" draggable="true" title="Drag to reorder, or use the move buttons" aria-hidden="true">⠿</span><div class="main">
+  return `<div class="item${selectable&&selectedPosts.has(p.id)?" selected":""}" data-post-id="${numId(p.id)}">${selectable?`<input type="checkbox" class="pick" aria-label="Select post" ${selectedPosts.has(p.id)?"checked":""} data-act="toggleSelect" data-ev="change" data-args='[${numId(p.id)},"$checked"]'>`:""}${editable?'<span class="draghandle" draggable="true" title="Drag to reorder, or use the move buttons" aria-hidden="true">⠿</span>':""}<div class="main">
     <div class="meta"><span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post")}</span><span>${esc(p.date||"no date")}${p.time?" "+esc(p.time):""}${p.timezone&&p.timezone!=="Asia/Karachi"?" ("+esc(p.timezone)+")":""}</span>${isOverduePost(p)?'<span class="badge due">Overdue</span>':""}${assigneeChip(p)}<span class="badge ${esc(p.status)}">${STATUS_LABEL[p.status]||esc(p.status)}</span></div>
     <div class="text">${esc(shownText)}</div>
     ${p.comment?`<div class="desc mt2">First comment: ${esc(shownComment)}</div>`:""}
@@ -805,15 +829,15 @@ function postHTML(p,selectable){
     ${safeUrl(p.media)?`<div class="meta mt2"><a href="${esc(safeUrl(p.media))}" target="_blank" rel="noopener noreferrer">Open media link</a></div>`
       : localMediaExtension(p.media)?`<div class="meta mt2"><span>Media stored in this browser</span><button type="button" class="plain" data-act="downloadPostMedia" data-ev="click" data-args='[${numId(p.id)}]'>Download media</button></div>`:""}
   </div><div class="acts">
-    <button type="button" class="plain" aria-label="Move up in queue" title="Move up" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},-1]'>↑</button>
-    <button type="button" class="plain" aria-label="Move down in queue" title="Move down" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},1]'>↓</button>
+    ${editable?`<button type="button" class="plain" aria-label="Move up in queue" title="Move up" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},-1]'>↑</button>
+    <button type="button" class="plain" aria-label="Move down in queue" title="Move down" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},1]'>↓</button>`:""}
     <button type="button" class="plain" data-act="copyPost" data-ev="click" data-args='[${numId(p.id)}]'>${manualReady?"Copy caption":"Copy"}</button>
     ${manualReady&&p.comment?`<button type="button" class="plain" data-act="copyManualComment" data-ev="click" data-args='[${numId(p.id)}]'>Copy first comment</button>`:""}
     ${manualUrl?`<a class="plain" href="${esc(manualUrl)}" target="_blank" rel="noopener noreferrer">Open account</a>`:manualReady?'<span class="desc">No exact profile link saved</span>':""}
-    <button type="button" class="plain" data-act="editPost" data-ev="click" data-args='[${numId(p.id)}]'>${p.workspace_id&&p.status==="review"&&!statusBlock?"Review post":"Edit"}</button>
+    <button type="button" class="plain" data-act="editPost" data-ev="click" data-args='[${numId(p.id)}]'>${!editable?"View post":p.workspace_id&&p.status==="review"&&!statusBlock?"Review post":"Edit"}</button>
     ${teamDecision?`<button type="button" class="plain" data-act="decideTeamReview" data-ev="click" data-args='[${numId(p.id)},"approve","$this"]'>Approve</button><button type="button" class="plain" data-act="decideTeamReview" data-ev="click" data-args='[${numId(p.id)},"changes","$this"]'>Request changes</button>`:""}
     ${!statusBlock&&!teamDecision?`<button type="button" class="plain" data-fkey="post-status-${numId(p.id)}" data-act="cycleStatus" data-ev="click" data-args='[${numId(p.id)}]'>${statusLabel}</button>`:""}
-    <button type="button" class="plain" aria-haspopup="menu" aria-expanded="false" data-act="toggleMore" data-ev="click" data-args='["$this",${numId(p.id)}]'>More</button>
+    ${editable?`<button type="button" class="plain" aria-haspopup="menu" aria-expanded="false" data-act="toggleMore" data-ev="click" data-args='["$this",${numId(p.id)}]'>More</button>
     <div class="more-menu" role="menu" hidden>
       <button type="button" data-act="dupPost" data-ev="click" data-args='[${numId(p.id)}]'>Duplicate</button>
       <button type="button" data-act="recyclePost" data-ev="click" data-args='[${numId(p.id)}]'>Repeat post</button>
@@ -823,7 +847,7 @@ function postHTML(p,selectable){
       <button type="button" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},-1]'>Move up in queue</button>
       <button type="button" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},1]'>Move down in queue</button>
       <button type="button" class="danger" data-act="delPost" data-ev="click" data-args='[${numId(p.id)}]'>Delete</button>
-    </div>
+    </div>`:""}
   </div></div>`;
 }
 function manualOrder(){
@@ -854,6 +878,7 @@ function movePost(id,dir){
   const list=visible.some(p=>p.id===id)?visible:manualOrder();
   const i=list.findIndex(p=>p.id===id);const j=i+dir;
   if(i<0||j<0||j>=list.length)return toast(dir<0?"This post is already first.":"This post is already last.");
+  if(!canEditPost(list[i])||!canEditPost(list[j]))return toast("You cannot move a post past a read-only item.");
   const t=list[i];list[i]=list[j];list[j]=t;
   const saved=list===visible?saveVisibleOrder(list):saveOrder(list);
   const sortEl=document.getElementById("q-sort");if(sortEl)sortEl.value="manual";
@@ -867,6 +892,7 @@ function reorderPost(dragId,targetId){
   const list=(visible.some(p=>p.id===dragId)&&visible.some(p=>p.id===targetId))?visible:manualOrder(); /* Cycle 19 (519) */
   const from=list.findIndex(p=>p.id===dragId),to=list.findIndex(p=>p.id===targetId);
   if(from<0||to<0)return;
+  if(!list.slice(Math.min(from,to),Math.max(from,to)+1).every(canEditPost))return toast("You cannot move a post past a read-only item.");
   const moved=list.splice(from,1)[0];list.splice(to,0,moved);
   const saved=list===visible?saveVisibleOrder(list):saveOrder(list);
   const sortEl=document.getElementById("q-sort");if(sortEl)sortEl.value="manual";
@@ -1248,7 +1274,19 @@ function renderAccountSelect(keep){
 function paintComposerReview(){
   const btn=document.getElementById("add-post-btn"),status=document.getElementById("p-status");
   if(!btn||!status)return;
-  const team=!!document.getElementById("p-workspace").value;
+  const workspace=document.getElementById("p-workspace");
+  const team=!!workspace.value,role=workspaceRole(workspace.value);
+  const locked=team&&!["owner","admin","editor"].includes(role);
+  btn.disabled=locked;
+  status.disabled=locked;
+  for(const option of status.options)option.disabled=role==="editor"&&["ready","posted"].includes(option.value);
+  const source=editId?posts.find(p=>p.id===editId):null;
+  for(const option of workspace.options)option.disabled=!!source?.workspace_id&&!workspaceManager(source.workspace_id)&&Number(option.value)!==Number(source.workspace_id);
+  const wsHint=document.getElementById("ws-hint");
+  if(locked)wsHint.textContent=role==="viewer"?"You have view-only access. Choose Personal or a workspace where you can edit.":"Workspace permissions are not loaded. Choose Personal or check Team.";
+  else if(team&&role==="editor")wsHint.textContent="Editors can save their own drafts or submit them for approval.";
+  else if(team)wsHint.textContent="This workspace can save posts and complete reviews.";
+  else wsHint.textContent=backend.token?"Personal posts are separate from shared workspaces.":"Sign in to use a team workspace. Until then, posts are personal.";
   const review=status.value==="review";
   const prior=editId?posts.find(p=>p.id===editId):null;
   btn.textContent=editId&&(!review||prior?.status==="review")?"Save changes"
@@ -1355,6 +1393,9 @@ async function addPostInner(){
   const wsId=wsVal?+wsVal:null;
   const wsObj=workspaces.find(w=>w.id===wsId);
   const editingPost=editId?posts.find(x=>x.id===editId):null;
+  if(editingPost&&!canEditPost(editingPost))return toast("This post is read-only for your role.");
+  if(wsId&&(!wsObj||!["editor","admin","owner"].includes(wsObj.role)))
+    return fieldError("Choose a workspace where you can edit posts.",document.getElementById("p-workspace"));
   /* Cycle 15 (404): validate each independently editable caption before saving. */
   for(const [platform,field] of Object.entries(VARIANT_FIELDS)){
     if(variants[platform]&&captionLength(platform,variants[platform])>LIMITS[platform]){
@@ -1402,7 +1443,8 @@ async function addPostInner(){
         : await beFetch("/api/posts",{method:"POST",body:JSON.stringify(payload),headers:{"Idempotency-Key":postIdem.key}});
       postIdem={key:"",fingerprint:""};
       const localData=Object.assign({},data,{server_id:saved.id,workspace_id:saved.workspace_id||null,
-        workspace_name:wsObj?wsObj.name:(saved.workspace_id?data.workspace_name:"")});
+        workspace_name:wsObj?wsObj.name:(saved.workspace_id?data.workspace_name:""),
+        author_id:serverId(saved.author_id)||editingPost?.author_id||sessionUserId,user_id:serverId(saved.user_id)||editingPost?.user_id||sessionUserId});
       let localPost=editingPost;
       if(editingPost)Object.assign(editingPost,localData);
       else{localPost=Object.assign({id:uid(),order:nextOrder()},localData);posts.push(localPost);}
@@ -1468,6 +1510,7 @@ async function addPostInner(){
 }
 async function editPost(id){
   const p=posts.find(x=>x.id===id);if(!p)return toast("This post no longer exists.");
+  if(!canEditPost(p))return viewPost(p);
   const curText=document.getElementById("p-text").value;
   if(editId&&editId!==id&&curText.trim()&&!(await askConfirm("Leave the post you are editing and open this one?")))return;
   if(!editId)preEditDraft=collectComposerDraft();
@@ -1941,6 +1984,7 @@ function bulkAdd(){
 }
 async function delPost(id){const i=posts.findIndex(x=>x.id===id);if(i<0)return;
   const removed=posts[i];
+  if(!canEditPost(removed))return toast("This post is read-only for your role.");
   if(removed.workspace_id&&removed.server_id){
     if(!backend.token)return toast("Sign in to delete a team post.");
     if(!(await askConfirm("Delete this team post from the server?")))return;
@@ -2009,7 +2053,7 @@ function calCell(ds,d,extra){
   const dayPosts=posts.filter(p=>p.date===ds&&calVisible(p)).sort((a,b)=>(postDueMs(a)-postDueMs(b))||(a.id-b.id)); /* Cycle 18 (491) + Cycle 19 (518) */
   const today=ds===karachiDate(); /* Cycle 23 (614) */
   const statusText=dayPosts.length?dayPosts.map(p=>STATUS_LABEL[p.status]||p.status).join(", "):"no posts";
-  return `<div class="day ${today?"today":""}" data-date="${ds}"><button type="button" class="daybtn" aria-label="${ds}, ${plural(dayPosts.length,"post","posts")}, ${esc(statusText)}. Create a post" data-act="calDay" data-ev="click" data-args='["${escArg(ds)}"]'><span class="dnum">${esc(extra||d)}${today?" (today)":""}</span>${dayPosts.length?`<span class="chip chip-count">${plural(dayPosts.length,"post","posts")}</span>`:'<span class="addhint">+ Add post</span>'}</button>${dayPosts.slice(0,calView==="week"?5:3).map(p=>`<button type="button" class="chip" draggable="true" data-post-id="${numId(p.id)}" title="Open post, or drag to change the date" aria-label="Open ${esc(p.platform)} post: ${esc(sliceChars(effectiveVariant(p),60))}" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'><b class="cal-plat">${esc(p.platform)}</b>${p.time?" "+esc(p.time):""} ${esc(sliceChars(effectiveVariant(p),28))}${charCount(effectiveVariant(p))>28?"…":""}</button>`).join("")}${dayPosts.length>(calView==="week"?5:3)?`<button type="button" class="chip chip-count" data-act="openQueueDay" data-ev="click" data-args='["${escArg(ds)}"]'>+${dayPosts.length-(calView==="week"?5:3)} more in queue</button>`:""}</div>`;
+  return `<div class="day ${today?"today":""}" data-date="${ds}"><button type="button" class="daybtn" aria-label="${ds}, ${plural(dayPosts.length,"post","posts")}, ${esc(statusText)}. Create a post" data-act="calDay" data-ev="click" data-args='["${escArg(ds)}"]'><span class="dnum">${esc(extra||d)}${today?" (today)":""}</span>${dayPosts.length?`<span class="chip chip-count">${plural(dayPosts.length,"post","posts")}</span>`:'<span class="addhint">+ Add post</span>'}</button>${dayPosts.slice(0,calView==="week"?5:3).map(p=>`<button type="button" class="chip" draggable="${!p.workspace_id}" data-post-id="${numId(p.id)}" title="${p.workspace_id?"Open workspace post":"Open post, or drag to change the date"}" aria-label="Open ${esc(p.platform)} post: ${esc(sliceChars(effectiveVariant(p),60))}" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'><b class="cal-plat">${esc(p.platform)}</b>${p.time?" "+esc(p.time):""} ${esc(sliceChars(effectiveVariant(p),28))}${charCount(effectiveVariant(p))>28?"…":""}</button>`).join("")}${dayPosts.length>(calView==="week"?5:3)?`<button type="button" class="chip chip-count" data-act="openQueueDay" data-ev="click" data-args='["${escArg(ds)}"]'>+${dayPosts.length-(calView==="week"?5:3)} more in queue</button>`:""}</div>`;
 }
 function renderCal(){
   const cal=document.getElementById("cal");cal.classList.toggle("week",calView==="week");
@@ -2157,7 +2201,7 @@ function renderAccounts(){
    '<div class="empty"><b>No matching accounts.</b> Try a different search.</div>';
   renderNavCounts();
 }
-let connections=[],myRole="",workspaceId=null,teamMembers=[],workspaces=[],auditLog=[];
+let connections=[],myRole="",workspaceId=null,teamMembers=[],workspaces=[],auditLog=[],sessionUserId=null;
 let loadSeq={connections:0,team:0,queue:0,merge:0}; /* Cycle 12 (338): purana jawab naye ko nahi dabata */
 // Cycle 11 (321): record mein code nahi, saaf Reply language likha ata hai
 const AUDIT_LABEL={"workspace.created":"Workspace bana","workspace.renamed":"Workspace ka naam badla","team.left":"Member left", /* Cycle 33 (823) */"team.invited":"Invitation created","team.joined":"Team join hui","team.role_changed":"Role badla","team.removed":"Member hata","connection.started":"Connect shuru hua","connection.connected":"Account connect hua","connection.disconnected":"Account disconnect hua","connection.expired":"Token expire hua","connection.reconnect_needed":"Reconnect required","connection.refreshed":"Token refresh hua","connection.refresh_failed":"Token could not be refreshed","connection.unverified":"Connection not confirmed","post.approved":"Post approved","post.changes_requested":"Changes requested","post.shared":"Share link bana","post.share_approve":"Client approved","post.share_changes":"Client requested changes","post.share_comment":"Client comment aya"};
@@ -2186,12 +2230,16 @@ const connStatus=row=>accountConnectionStatus(row.platform,row.handle);
 const matchesConnectionFilter=(filter,status)=>!filter||filter===status||
   (filter==="disconnected"&&status==="pending");
 function renderConnect(){
+  const canManage=!backend.token||workspaceManager(workspaceId);
+  const add=document.querySelector('#s-connect [data-act="addAccountConnect"]');
+  if(add)add.hidden=!canManage;
   const allRows=connectRows();
   const done=allRows.filter(r=>connStatus(r)===(backend.token?"connected":"local_mark")).length;
   const need=allRows.filter(r=>connStatus(r)==="reconnect_needed").length;
   document.getElementById("connect-summary").textContent=
     (backend.token?"Server mode: a connection is marked Connected only after the provider confirms it. ":"Local mode: a local mark does not confirm a connection. Sign in to verify and save a connection. ")+
     done+" / "+allRows.length+(backend.token?" accounts connected.":" accounts marked locally.")+(need?" "+need+" need reconnecting because their tokens expired.":"")+(connections.some(c=>c.expiry_state==="expiring_soon")?" Some connection tokens expire within seven days.":"")
+    +(!canManage?" View only. A workspace admin or owner manages connections.":"")
     +(window._lastPublish?" Last publish: "+window._lastPublish+".":"");
   const label={connected:"Connected",local_mark:"Marked locally",manual:"Manual only",reconnect_needed:"Reconnect required",pending:"Connection incomplete",disconnected:"Not connected"};
   const q=searchFold((document.getElementById("conn-search")?.value||"").trim()); /* Cycle 26 (682) */
@@ -2213,7 +2261,7 @@ function renderConnect(){
     const action=(name,label,actionArgs=args)=>`<button type="button" class="plain" data-act="${name}" data-ev="click" data-args='${actionArgs}'>${label}</button>`;
     const needsReconnect=st==="pending"||st==="reconnect_needed"||
       (st==="connected"&&(c?.pending_reconnect||["expiring_soon","expired"].includes(c?.expiry_state)));
-    const acts=st==="manual"?"":st==="local_mark"
+    const acts=!canManage||st==="manual"?"":st==="local_mark"
       ? action("disconnectPlatform","Remove local mark")
       : needsReconnect
         ? action("connectPlatform","Reconnect",exactArgs)+action("disconnectPlatform","Disconnect")
@@ -2247,6 +2295,7 @@ async function loadConnections(){
   renderConnect();renderAccountSelect();
 }
 async function addAccountConnect(btn){
+  if(backend.token&&!workspaceManager(workspaceId))return toast("Only an admin or owner can manage workspace connections.");
   const platInput=await askPrompt("Enter a platform such as Instagram or TikTok.","");
   if(platInput===null)return;
   const plat=resolvePlatform(platInput);
@@ -2258,6 +2307,7 @@ async function addAccountConnect(btn){
   await connectPlatform(plat,handle,btn,true);
 }
 async function connectPlatform(name,presetHandle,btn,useExactHandle=false){
+  if(backend.token&&!workspaceManager(workspaceId))return toast("Only an admin or owner can manage workspace connections.");
   // Cycle 11 (309): provider ki screen click ke saath khulti hai.
   // Fetch ke baad window.open mobile browser rok deta tha.
   const provider=connectionProvider(name);
@@ -2303,6 +2353,7 @@ async function connectPlatform(name,presetHandle,btn,useExactHandle=false){
   }finally{if(btn)btn.disabled=false;}
 }
 async function disconnectPlatform(name,handle,btn,skipConfirm){
+  if(backend.token&&!workspaceManager(workspaceId))return toast("Only an admin or owner can manage workspace connections.");
   const onlyLocal=!backend.token;
   if(!skipConfirm&&!(await askConfirm(onlyLocal?"Remove the local mark for "+handle+"? This does not change any provider account.":"Disconnect "+handle+" on "+name+"? Only this account is affected; its stored connection token will be removed.")))return;
   if(btn)btn.disabled=true;
@@ -2519,6 +2570,16 @@ function renderEmployees(){
 /* Cycle 14 (385): owner ko neeche karna bhi UI se hota hai */
 function renderTeam(){
   renderEmployees();
+  const canManage=workspaceManager(workspaceId),owner=workspaceRole(workspaceId)==="owner";
+  for(const id of ["ws-rename-btn","ws-delete-btn"])document.getElementById(id).hidden=!owner;
+  document.getElementById("ws-leave-btn").hidden=!backend.token||!workspaceId;
+  const invite=document.querySelector('#s-team [data-act="inviteMember"]');
+  if(invite)invite.disabled=!canManage;
+  document.getElementById("team-email").disabled=!canManage;
+  const inviteRole=document.getElementById("team-role");
+  inviteRole.disabled=!canManage;
+  for(const opt of inviteRole.options)if(opt.value==="admin")opt.disabled=!owner;
+  if(!owner&&inviteRole.value==="admin")inviteRole.value="editor";
   const el=document.getElementById("team-list");if(!el)return;
   const st=document.getElementById("team-status");
   if(!backend.token){
@@ -2534,8 +2595,8 @@ function renderTeam(){
    <div class="acts acts-center">
     ${myRole==="owner"?`<select aria-label="${esc(m.email)} role" data-act="changeRole" data-ev="change" data-args='[${serverId(m.id)},"$value","$this"]' class="wauto">
       ${["owner","admin","editor","viewer"].map(r=>`<option value="${r}"${m.role===r?" selected":""}>${r}</option>`).join("")}</select>`:""}
-    ${m.status!=="active"?`<button type="button" class="plain" data-act="copyPendingInvite" data-ev="click" data-args='["${escArg(m.email)}"]'>Copy invite link</button>`:""}
-    ${m.role!=="owner"&&(myRole==="owner"||myRole==="admin")?`<button type="button" class="plain" data-act="removeMember" data-ev="click" data-args='[${serverId(m.id)},"${escArg(m.email)}","$this",${m.status!=="active"}]'>${m.status!=="active"?"Cancel invitation":"Remove"}</button>`:""}
+    ${canManage&&m.status!=="active"?`<button type="button" class="plain" data-act="copyPendingInvite" data-ev="click" data-args='["${escArg(m.email)}"]'>Copy invite link</button>`:""}
+    ${m.role!=="owner"&&(owner||canManage&&m.role!=="admin")?`<button type="button" class="plain" data-act="removeMember" data-ev="click" data-args='[${serverId(m.id)},"${escArg(m.email)}","$this",${m.status!=="active"}]'>${m.status!=="active"?"Cancel invitation":"Remove"}</button>`:""}
    </div></div>`).join("")
    :'<div class="empty"><b>You are the only member.</b> Invite your first team member above.</div>';
   const nav=document.getElementById("nav-team");
@@ -2548,8 +2609,9 @@ function renderTeam(){
   renderComposerWorkspace();
   const pend=pendingInvites().filter(x=>String(x.workspace_id)===String(workspaceId));
   const out=document.getElementById("team-invite-out");
-  if(out&&pend.length&&!out.textContent)paintInviteOut(pend[pend.length-1]);
-  else if(out&&teamMembers.some(m=>m.status!=="active")&&!pend.length&&!out.textContent)
+  if(!canManage&&out)out.textContent="";
+  if(canManage&&out&&pend.length&&!out.textContent)paintInviteOut(pend[pend.length-1]);
+  else if(canManage&&out&&teamMembers.some(m=>m.status!=="active")&&!pend.length&&!out.textContent)
     out.textContent="The invitation link is not saved in this browser. Reissue the invitation for this email to get a new link.";
 }
 async function loadWorkspaces(){
@@ -2587,6 +2649,8 @@ async function mergeTeamPosts(){
       const page=await beFetch("/api/posts?limit=5000&offset="+offset);
       if(seq!==loadSeq.merge)return;
       const rows=page.posts||[];
+      const viewer=serverId(page.viewer_user_id);
+      if(viewer)sessionUserId=viewer;
       allServerPosts=allServerPosts.concat(rows);
       mergeTotal=typeof page.total==="number"?page.total:allServerPosts.length;
       if(!rows.length||allServerPosts.length>=mergeTotal)break;
@@ -2631,6 +2695,7 @@ async function mergeTeamPosts(){
       const local={platform:normPlatform(x.platform),account:x.account||"",text:x.text,comment:x.comment||"",
         media:x.media||"",date:x.date||"",time:x.time||"",status:x.status,recycle:x.recycle||0,
         order:x.sort_order||0,workspace_id:x.workspace_id,workspace_name:wsName(x.workspace_id),server_id:x.id,
+        author_id:serverId(x.author_id)||null,user_id:serverId(x.user_id)||null,
         post_type:x.post_type||"post",timezone:x.timezone||"Asia/Karachi", /* Cycle 15 (399) */
         history:parseJson(x.history,[]),variants:parseJson(x.variants,{}),
         result_reach:+x.result_reach||0,result_saves:+x.result_saves||0,result_clicks:+x.result_clicks||0};
@@ -2642,7 +2707,8 @@ async function mergeTeamPosts(){
       }
       else{posts.push(Object.assign({id:uid()},local));changed=true;}
     });
-    if(changed&&store.set("sm-posts",posts)){renderPosts();renderDash();}
+    if(changed)store.set("sm-posts",posts);
+    if(changed||document.getElementById("s-queue").classList.contains("active")){renderPosts();renderDash();}
   }catch(e){/* team posts na ayen to local queue waisi hi chalti hai */}
 }
 async function loadPublishQueue(){
@@ -2749,6 +2815,7 @@ function paintInviteOut(inv){
 function copyPendingInvite(email){
   const inv=pendingInvites().find(x=>String(x.workspace_id)===String(workspaceId)
     &&String(x.email||"").toLowerCase()===String(email||"").toLowerCase());
+  if(!workspaceManager(workspaceId))return toast("Only an admin or owner can manage invitations.");
   if(!inv)return toast("The invitation link is not saved in this browser. Reissue the invitation to create a new link.");
   paintInviteOut(inv);
   copyText(inviteLinkFor(inv.workspace_id,inv.token),"Invitation link copied.");
@@ -2761,6 +2828,8 @@ async function inviteMemberInner(){
   if(!backend.token)return toast("Sign in to the server first.");
   try{
     if(!workspaceId)await loadTeam();
+    if(!workspaceManager(workspaceId)||role==="admin"&&workspaceRole(workspaceId)!=="owner")
+      return toast("Your workspace role cannot send this invitation.");
     const d=await beFetch("/api/workspaces/"+workspaceId+"/invite",{method:"POST",body:JSON.stringify({email:email,role:role})});
     const inv={email:email,role:role,workspace_id:workspaceId,token:d.invite_token,expires_at:d.invite_expires_at||""};
     savePendingInvite(inv);
@@ -2784,6 +2853,7 @@ async function acceptInviteInner(){
   }catch(e){toast("Could not join the workspace: "+e.message);}
 }
 async function changeRole(memberId,role,el){
+  if(workspaceRole(workspaceId)!=="owner")return toast("Only a workspace owner can change roles.");
   // Cycle 9 (271): owner banana UI se mumkin hi nahi tha, backend tayyar tha
   if(role!=="owner"&&teamMembers.some(m=>m.id===memberId&&m.role==="owner")
      &&!(await askConfirm("Change this owner to "+role+"? The workspace must retain an owner."))){
@@ -2797,6 +2867,9 @@ async function changeRole(memberId,role,el){
   finally{if(el)el.disabled=false;}
 }
 async function removeMember(memberId,email,btn,isInvite){
+  const target=teamMembers.find(m=>m.id===memberId);
+  if(!target||!workspaceManager(workspaceId)||target.role==="owner"||
+    target.role==="admin"&&workspaceRole(workspaceId)!=="owner")return toast("You cannot remove this member.");
   if(!(await askConfirm(isInvite?email+": cancel the invitation? The token will stop working.":email+": remove this member? They will lose access immediately.")))return;
   if(btn)btn.disabled=true;
   try{await beFetch("/api/workspaces/"+workspaceId+"/members/"+memberId,{method:"DELETE"});
@@ -3508,7 +3581,7 @@ function importData(input){
             &&(u.protocol==="https:"||["localhost","127.0.0.1","[::1]"].includes(u.hostname))) /* Cycle 31 (785) */
             importedUrl=raw.replace(/\/+$/,"").replace(/^http:\/\/\[::1\]/i,"http://127.0.0.1");}catch(e){} /* Scan fix: CSP [::1] rokta hai */
         if(importedUrl&&importedUrl!==(backend.url||"").replace(/\/+$/,"")){
-          backend.token="";connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];
+          backend.token="";sessionUserId=null;connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];
           try{localStorage.removeItem("sm-sync-hashes");localStorage.removeItem("sm-backend-host");}catch(e){}
           backend.url=importedUrl;document.getElementById("be-url").value=backend.url;
           beStatus("The backup contains a server URL. Verify it before signing in again: "+backend.url);
@@ -4279,7 +4352,7 @@ function setBackendUrlFromInput(){
     // dono sooraton mein purana token is server raha.
     // Pehle khali karke naya address likhne par token bach jata tha
     // aur naye server ko chala jata tha.
-    backend.token="";connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];
+    backend.token="";sessionUserId=null;connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];
     try{localStorage.removeItem("sm-sync-hashes");localStorage.removeItem("sm-backend-host");}catch(e){}
   }
   backend.url=next;
@@ -4305,7 +4378,7 @@ async function beFetch(path,opts){
   const data=await res.json().catch(()=>({}));
   if(!res.ok){
     if(res.status===401&&backend.token&&!path.startsWith("/api/auth/")){
-      backend.token="";beSave();connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];
+      backend.token="";sessionUserId=null;beSave();connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];
       try{localStorage.setItem("sm-sync-hashes",JSON.stringify({scope:backend.url+"|"+(backend.email||""),map:{},version:null /* Cycle 11 (298): yahan d tha hi nahi, puranay hash saaf nahi hotay thay */}))}catch(e){}
       setSync("err","Your server session expired. Sign in again in Settings.");
       beStatus("Your session expired. Sign in again. Local data is safe.");
@@ -4335,7 +4408,7 @@ async function backendAuthInner(mode){
   if(!(await confirmBackendHost("Your email and password")))return; /* Cycle 21 (557) */
   try{
     const data=await beFetch("/api/auth/"+mode,{method:"POST",body:JSON.stringify({email:backend.email,password:pass})});
-    backend.token=data.token;const beSaved=store.set("sm-backend",backend);document.getElementById("be-pass").value="";syncDone("Backend connected,");
+    backend.token=data.token;sessionUserId=serverId(data.user?.id)||null;const beSaved=store.set("sm-backend",backend);document.getElementById("be-pass").value="";syncDone("Backend connected,");
     if(!beSaved)toast("Signed in, but this browser could not save the session. You will need to sign in again after refreshing.");
     beStatus("Signed in: "+backend.email+" ("+backend.url+"). Use Download server data to get the latest saved version.");
     {const scope=backend.url+"|"+backend.email,owner=localOwnerScope();
@@ -4350,7 +4423,7 @@ async function backendAuthInner(mode){
 async function backendLogout(){
   // Issue 74: server par bhi token band, saaray devices se logout
   if(backend.token&&backend.url){try{await beFetch("/api/auth/logout",{method:"POST",body:"{}"});}catch(e){}}
-  backend.token="";beSave();connected={};store.set("sm-connected",connected); /* Cycle 14 (387) */
+  backend.token="";sessionUserId=null;beSave();connected={};store.set("sm-connected",connected); /* Cycle 14 (387) */
   try{localStorage.removeItem("sm-sync-hashes")}catch(e){}
   connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];
   syncIdle();renderConnect();renderTeam();paintSyncBanner(true);
@@ -5360,6 +5433,7 @@ async function applyTryIt(){
       toast("Local data cleared. Reloading the page.");setTimeout(()=>location.reload(),700);return;}
 
     if(["ws-rename-btn","ws-leave-btn","ws-delete-btn","delete-account-btn"].includes(e.target.id)){
+      if(["ws-rename-btn","ws-delete-btn"].includes(e.target.id)&&workspaceRole(workspaceId)!=="owner")return toast("Only the workspace owner can make this change.");
       if(!backend.token)return toast("Sign in to the server first.");
       try{
         if(e.target.id==="delete-account-btn"){

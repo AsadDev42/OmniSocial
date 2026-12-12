@@ -23,10 +23,10 @@ def setup(b,w,role=None,shared=None):
   if u.path=='/api/posts':
    if m=='POST':
     body=r.request.post_data_json
-    post={**body,'id':931,'created_by':2}
+    post={**body,'id':931,'author_id':2,'user_id':2}
     shared['row']=post;shared.setdefault('post_writes',[]).append(body)
-    return r.fulfill(json={'id':931,'workspace_id':11})
-   return r.fulfill(json={'posts':[shared['row']] if 'row' in shared else [],'total':int('row' in shared)})
+    return r.fulfill(json={'id':931,'workspace_id':11,'author_id':2,'user_id':2})
+   return r.fulfill(json={'posts':[shared['row']] if 'row' in shared else [],'total':int('row' in shared),'viewer_user_id':2 if role=='editor' else 1})
   if u.path=='/api/posts/931' and m=='PUT':
    patch=r.request.post_data_json
    shared.setdefault('put_writes',[]).append((role,patch))

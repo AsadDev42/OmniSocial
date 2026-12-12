@@ -25,9 +25,8 @@ with sync_playwright() as pw:
   l('#p-workspace').select_option('11')
   expect(li).to_be_disabled()
   expect(l('#cross-hint')).to_contain_text('Team posts use one account at a time')
-  l('#p-status').select_option('ready'); l('#p-date').fill('2026-12-31');l('#p-time').fill('16:00')
-  l('#add-post-btn').click()
-  expect(l('#p-error')).to_contain_text('Only an admin or owner can mark it ready')
+  assert l('#p-status option[value="ready"]').evaluate('(el)=>el.disabled')
+  assert l('#p-status option[value="posted"]').evaluate('(el)=>el.disabled')
   assert not writes
   l('#p-status').select_option('review');l('#add-post-btn').click()
   expect(l('#ask-msg')).to_contain_text('No side posts will be saved')

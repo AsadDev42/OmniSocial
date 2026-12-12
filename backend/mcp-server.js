@@ -457,7 +457,7 @@ function callTool(name, args = {}) {
     case 'list_posts': {
       const limit = optLimit(args.limit);
       const status = optStatus(args.status, POST_STATUSES, null);
-      const visible = `(user_id = ? OR workspace_id IN
+      const visible = `((user_id = ? AND workspace_id IS NULL) OR workspace_id IN
         (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active'))`;
       // Cycle 14 (390): 200 posts ka poora 70,000 character caption
       // jawab mein nahi ata, pehla hisa aur asal lambai ati hai
@@ -856,7 +856,7 @@ function callTool(name, args = {}) {
       return db.prepare(
         `SELECT q.id, q.state, q.detail, q.due_at, q.post_id, q.processed_at, p.platform, p.text AS text, p.variants AS variants
          FROM publish_queue q JOIN posts p ON p.id = q.post_id
-         WHERE q.user_id = ? OR p.workspace_id IN
+         WHERE (q.user_id = ? AND p.workspace_id IS NULL) OR p.workspace_id IN
            (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active' AND role != 'viewer')
          ORDER BY q.id DESC LIMIT ? OFFSET ?`
       ).all(USER_ID, USER_ID, limit, offset)
