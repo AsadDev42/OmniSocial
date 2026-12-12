@@ -728,3 +728,5 @@ body {
 .library-text{white-space:pre-wrap;overflow-wrap:anywhere}
 #s-library .item .desc{overflow-wrap:anywhere}
 @media(max-width:620px){#s-library .item{flex-direction:column} #s-library .item .main,#s-library .item .acts{max-width:100%} #s-library .item .acts{justify-content:flex-start} #s-library>.row>*{min-width:0;max-width:100%} #s-library .flexrow button{min-width:0;white-space:normal}}
+
+.storage-notice{color:var(--color-text);background:var(--color-surface-raised);border:1px solid var(--color-border);padding:var(--space-3) var(--space-4);margin-bottom:var(--space-4);border-radius:var(--radius-control);overflow-wrap:anywhere}

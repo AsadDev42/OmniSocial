@@ -257,7 +257,47 @@ const PROMPTS=[
  ["LinkedIn post","Write a LinkedIn post about my experience in plain English. Keep it brief and end with a question."],
  ["Outreach DM","Write a short English message to this brand. Open with Hello, mention one verified issue and close with a low-pressure invitation."]];
 const _debTimers={};function debouncedRender(fn){clearTimeout(_debTimers[fn]);_debTimers[fn]=setTimeout(()=>window[fn]&&window[fn](),180);}
-const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){toast("Could not save. Browser storage is full. Export a backup before clearing old data.");return false}}};
+const STORAGE_DATA_KEYS=["sm-posts","sm-outreach","sm-outreach-opt-outs","sm-stats","sm-bio","sm-notes","sm-connected","sm-custom","sm-media","sm-inbox","sm-employees","sm-assign"];
+let storageRecoveryPending=false,storageReadBlocked=false,storageRecovered=false;
+const unreadableStorage=new Set();
+const STORAGE_MAP_KEYS=new Set(["sm-notes","sm-connected","sm-assign"]);
+function updateStorageNotice(){
+  const signal=storageRecoveryPending?"An interrupted save could not finish. Keep your backup and reload after restoring browser storage access."
+    :storageReadBlocked?"Browser storage is unavailable. Changes will not survive closing or reloading this tab."
+    :unreadableStorage.size?"Some saved browser data could not be read. Those records were not overwritten. Back up the readable data before resetting storage."
+    :storageRecovered?"Recovered an interrupted save. Review your latest changes.":"";
+  let notice=document.getElementById("storage-notice");
+  if(!notice&&signal){
+    notice=document.createElement("p");notice.id="storage-notice";notice.className="storage-notice";
+    notice.setAttribute("role","status");document.querySelector("main")?.prepend(notice);
+  }
+  if(notice){notice.textContent=signal;notice.hidden=!signal;}
+}
+function storageError(error){
+  updateStorageNotice();
+  toast(storageRecoveryPending?"Save interrupted. After restoring storage access, reload to finish recovery."
+    :error?.name==="QuotaExceededError"?"Could not save. Browser storage is full. Export a backup before clearing old data."
+    :"Could not save. Browser storage is blocked or unavailable.");
+}
+const store={
+  get(k,d){
+    let raw;
+    try{raw=localStorage.getItem(k);}catch{storageReadBlocked=true;return d;}
+    try{
+      if(raw===null)return d;
+      const value=JSON.parse(raw);
+      if(STORAGE_DATA_KEYS.includes(k)){
+        const valid=STORAGE_MAP_KEYS.has(k)?value&&typeof value==="object"&&!Array.isArray(value):Array.isArray(value);
+        if(!valid)throw new Error("Unexpected storage shape");
+      }
+      return value??d;
+    }catch{if(STORAGE_DATA_KEYS.includes(k))unreadableStorage.add(k);return d;}
+  },
+  set(k,v){
+    if(storageRecoveryPending||unreadableStorage.has(k)){storageError();return false;}
+    try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(error){storageError(error);return false;}
+  }
+};
 const localDate=(d=new Date())=>String(d.getFullYear()).padStart(4,"0")+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); /* Cycle 28 (726) */
 const validDate=v=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(v||""))return false;const d=new Date(v+"T00:00:00Z");return !isNaN(d)&&d.toISOString().slice(0,10)===v}; /* Cycle 28 (726): saal 0999 bhi asal tareekh hai, backend jaisa hisaab */
 const validTime=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v||"");
@@ -364,12 +404,22 @@ function outreachDueDate(o){
   return "";
 }
 const isDue=o=>{const due=outreachDueDate(o);return !!due&&due<=karachiDate();};
-/* Cycle 8 (243): saveAll beech mein ruk gaya ho (marker mojood) to tmp
-   wala poora naya data wapis lagta hai, aadha naya aadha purana nahi. */
-try{if(localStorage.getItem("sm-save-marker")==="1"){
-  ["sm-posts","sm-outreach","sm-outreach-opt-outs","sm-stats","sm-bio","sm-notes","sm-connected","sm-custom","sm-media","sm-inbox"].forEach(k=>{
-    const t=localStorage.getItem(k+"-tmp");if(t!==null)localStorage.setItem(k,t);});
-  localStorage.removeItem("sm-save-marker");}}catch(e){}
+/* Cycle 8 (243): replay a fully staged journal before reading the live records. */
+try{
+  const marker=localStorage.getItem("sm-save-marker");
+  if(marker){
+    const keys=marker==="1"?STORAGE_DATA_KEYS.filter(k=>localStorage.getItem(k+"-tmp")!==null):JSON.parse(marker);
+    if(!Array.isArray(keys)||!keys.length||keys.some(k=>!STORAGE_DATA_KEYS.includes(k)))throw new Error("Cannot recover storage journal");
+    const staged=keys.map(k=>[k,localStorage.getItem(k+"-tmp")]);
+    for(const [,raw] of staged){if(raw===null)throw new Error("Missing storage journal entry");JSON.parse(raw);}
+    for(const [key,raw] of staged)localStorage.setItem(key,raw);
+    localStorage.removeItem("sm-save-marker");
+    for(const key of keys)try{localStorage.removeItem(key+"-tmp");}catch{}
+    storageRecovered=true;
+  }
+}catch{
+  try{storageRecoveryPending=!!localStorage.getItem("sm-save-marker");}catch{storageReadBlocked=true;}
+}
 let notes=store.get("sm-notes",{}),posts=store.get("sm-posts",[]),stats=store.get("sm-stats",[]),outreach=store.get("sm-outreach",[]),connected=store.get("sm-connected",{}),bio=store.get("sm-bio",[]),inbox=store.get("sm-inbox",[]);
 let editId=null,toastTimer=null,preEditDraft=null;
 let draftSaveFault=false,draftSavedAt=0,draftMediaNeedsReattach=false;
@@ -610,26 +660,42 @@ const addHistory=(p,what)=>{if(!Array.isArray(p.history))p.history=[];p.history.
 const nextOrder=()=>Math.min(100000000,posts.reduce((m,x)=>Math.max(m,+x.order||0),-1)+1); /* Cycle 36 (881): order had se aagay ja kar sync nahi girata */
 function snapshotAll(){return JSON.parse(JSON.stringify({posts:posts,outreach:outreach,outreachBlocks:outreachBlocks,stats:stats,bio:bio,notes:notes,connected:connected,customItems:customItems,mediaLinks:mediaLinks,inbox:inbox,employees:employees,assignees:assignees}));}
 function restoreAll(snap){posts=snap.posts;outreach=snap.outreach;if(snap.outreachBlocks)outreachBlocks=snap.outreachBlocks;stats=snap.stats;bio=snap.bio;notes=snap.notes;connected=snap.connected;if(snap.customItems)customItems=snap.customItems;if(snap.mediaLinks)mediaLinks=snap.mediaLinks;if(snap.inbox)inbox=snap.inbox;if(snap.employees)employees=snap.employees;if(snap.assignees)assignees=snap.assignees;}
-function saveAll(){
-  // Cycle 6 (213): pehle temp keys, phir asal. Beech mein fail ho to
-  // purana data aadha naya aadha purana nahi banta.
-  const pairs=[["sm-posts",posts],["sm-outreach",outreach],[OUTREACH_BLOCK_KEY,outreachBlocks],["sm-stats",stats],["sm-bio",bio],["sm-notes",notes],["sm-connected",connected],["sm-custom",customItems],["sm-media",mediaLinks],["sm-inbox",inbox],["sm-employees",employees],["sm-assign",assignees]];
-  /* Cycle 23 (616): fail par tmp/marker peeche nahi rehta, aur aadha
-     likha gaya data purani shakl par wapis jata hai. Wapis lagana bhi
-     fail ho tabhi marker rehta hai taake reload par poora naya data
-     lag jaye, aadha naya aadha purana nahi. */
-  const oldRaw={};pairs.forEach(([k])=>{try{oldRaw[k]=localStorage.getItem(k)}catch(e){oldRaw[k]=null}});
-  const cleanTmp=()=>pairs.forEach(([k])=>{try{localStorage.removeItem(k+"-tmp")}catch(e){}});
-  for(const [k,v] of pairs)if(!store.set(k+"-tmp",v)){cleanTmp();return false;}
-  try{localStorage.setItem("sm-save-marker","1")}catch(e){cleanTmp();return false}
-  for(const [k,v] of pairs)if(!store.set(k,v)){
+function persistRows(pairs){
+  if(storageRecoveryPending){storageError();return false;}
+  const staged=[];
+  try{
+    for(const [key,value] of pairs){
+      const old=localStorage.getItem(key),raw=JSON.stringify(value);
+      if(old!==raw){if(unreadableStorage.has(key))throw new Error("Unreadable storage category");staged.push({key,old,raw});}
+    }
+  }catch(e){storageError(e);return false;}
+  if(!staged.length)return true;
+  if(staged.length===1)return store.set(staged[0].key,JSON.parse(staged[0].raw));
+  const clean=()=>staged.forEach(({key})=>{try{localStorage.removeItem(key+"-tmp");}catch{}});
+  try{
+    for(const {key,raw} of staged)localStorage.setItem(key+"-tmp",raw);
+    localStorage.setItem("sm-save-marker",JSON.stringify(staged.map(x=>x.key)));
+  }catch(error){clean();storageError(error);return false;}
+  const written=[];
+  try{
+    for(const entry of staged){localStorage.setItem(entry.key,entry.raw);written.push(entry);}
+  }catch(error){
     let rolledBack=true;
-    pairs.forEach(([kk])=>{try{if(oldRaw[kk]===null)localStorage.removeItem(kk);else localStorage.setItem(kk,oldRaw[kk]);}catch(e){rolledBack=false;}});
-    if(rolledBack){try{localStorage.removeItem("sm-save-marker")}catch(e){}cleanTmp();}
-    return false;}
-  try{localStorage.removeItem("sm-save-marker")}catch(e){}
-  pairs.forEach(([k])=>{try{localStorage.removeItem(k+"-tmp")}catch(e){}});
-  return true;}
+    for(const {key,old} of written.reverse())try{if(old===null)localStorage.removeItem(key);else localStorage.setItem(key,old);}catch{rolledBack=false;}
+    if(rolledBack){
+      try{localStorage.removeItem("sm-save-marker");clean();}
+      catch{storageRecoveryPending=true;}
+    }else storageRecoveryPending=true;
+    storageError(error);return false;
+  }
+  try{localStorage.removeItem("sm-save-marker");clean();return true;}
+  catch(error){storageRecoveryPending=true;storageError(error);return false;}
+}
+function saveAll(){
+  /* Cycle 6 (213) + Cycle 23 (616): journal only changed records, use consistent startup recovery. */
+  const pairs=[["sm-posts",posts],["sm-outreach",outreach],[OUTREACH_BLOCK_KEY,outreachBlocks],["sm-stats",stats],["sm-bio",bio],["sm-notes",notes],["sm-connected",connected],["sm-custom",customItems],["sm-media",mediaLinks],["sm-inbox",inbox],["sm-employees",employees],["sm-assign",assignees]];
+  return persistRows(pairs);
+}
 function preserveFocus(fn){const a=document.activeElement;const key=a&&a.dataset?a.dataset.fkey:null;fn();
   if(key){const el=document.querySelector('[data-fkey="'+key+'"]');if(el)el.focus({preventScroll:true});}}
 function resetEditUI(){editId=null;preEditDraft=null;const c=document.getElementById("cancel-edit");if(c)c.hidden=true;
@@ -646,7 +712,7 @@ function toast(msg,undoFn,actionLabel="Undo"){
   const el=document.getElementById("toast");
   el.textContent=msg;el.classList.add("show");el.classList.toggle("action",!!undoFn);
   if(undoFn){const b=document.createElement("button");b.type="button";b.textContent=actionLabel;
-    b.onclick=()=>{undoFn();el.classList.remove("show","action")};el.appendChild(b);}
+    b.onclick=()=>{el.classList.remove("show","action");undoFn()};el.appendChild(b);}
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show","action"),undoFn?15000:2200);
 }
 /* Cycle 7 (42): browser confirm/prompt ki jagah apna dialog.
@@ -722,7 +788,7 @@ function renderNavCounts(){
   setCount("nav-calendar",upcoming?upcoming+" upcoming":"");
   let draft="";try{const dv2=JSON.parse(localStorage.getItem("sm-composer-draft-v2")||"null");
     draft=dv2&&typeof dv2==="object"?(dv2.text||""):(localStorage.getItem("sm-composer-draft")||"");}catch(e){}
-  setCount("nav-composer",String(draft).trim()?"Draft saved":"");
+  setCount("nav-composer",draftSaveFault?"Draft not saved":String(draft).trim()?"Draft saved":"");
 }
 
 document.getElementById("nav").addEventListener("click",e=>{
@@ -894,10 +960,17 @@ function toggleMyAssignments(){
   if(![...select.options].some(o=>o.value==="mine"))return;
   select.value=select.value==="mine"?"":"mine";setQueueAssignee();
 }
+function assigneesWith(ids,empId){
+  const want=empId&&employees.some(x=>x.id===+empId)?+empId:0;
+  const next={...assignees};
+  for(const postId of ids){if(want)next[String(postId)]=want;else delete next[String(postId)];}
+  return next;
+}
 function setAssignee(postId,empId){
-  const key=String(postId),want=empId&&employees.some(x=>x.id===+empId)?+empId:0;
-  if(want)assignees[key]=want;else delete assignees[key];
-  store.set("sm-assign",assignees);
+  const next=assigneesWith([postId],empId);
+  if(JSON.stringify(next)===JSON.stringify(assignees))return true;
+  if(!store.set("sm-assign",next))return false;
+  assignees=next;return true;
 }
 const workspaceRole=id=>backend.token&&workspaces.find(w=>Number(w.id)===Number(id))?.role||"";
 const workspaceManager=id=>["owner","admin"].includes(workspaceRole(id));
@@ -1392,6 +1465,7 @@ function saveComposerDraft(){
   if(draftHasContent(d)){
     const savedAt=Date.now();
     try{
+      if(storageRecoveryPending)throw new Error("Pending storage recovery");
       localStorage.setItem("sm-composer-draft-v2",JSON.stringify({...d,savedAt}));
       draftSavedAt=savedAt;draftSaveFault=false;
     }catch(e){draftSaveFault=true;}
@@ -1675,7 +1749,7 @@ async function addPostInner(){
       let localPost=editingPost;
       if(editingPost)Object.assign(editingPost,localData);
       else{localPost=Object.assign({id:uid(),order:nextOrder()},localData);posts.push(localPost);}
-      setAssignee(localPost.id,wsId?"":assigneeVal);
+      const assigneeSaved=setAssignee(localPost.id,wsId?"":assigneeVal);
       if(!store.set("sm-posts",posts)){
         // Cycle 10 (286): server par save ho chuki post dobara dabane
         // par nayi nahi banti. Edit mode usi server post par rehta hai,
@@ -1690,7 +1764,7 @@ async function addPostInner(){
       const reviewSaved=wsId&&data.status==="review";
       toast((reviewSaved?"Team post saved for review. An admin or owner can find it in the workspace queue."
         :wsId?"Team post saved ("+STATUS_LABEL[data.status]+")":"Post moved to Personal.")
-        +(teamRestored?" Previous draft restored.":""),
+        +(teamRestored?" Previous draft restored.":"")+(assigneeSaved?"":" The local assignment was not saved."),
         reviewSaved?()=>editPost(localPost.id):undefined,"Open post");
     }catch(e){fieldError("Could not save team post: "+e.message);}
     btn.disabled=false;
@@ -1724,15 +1798,17 @@ async function addPostInner(){
       {posts.push(makeLocalRepeat(data,target));msg+=" Repeat draft saved for "+target+".";}
     else if(target&&posts.length>=5000)msg=msg+". No repeat copy was made because the queue is full.";
   }
-  if(!store.set("sm-posts",posts)){posts=snapshot;editId=prevEdit;renderPosts();renderDash();return;}
-  setAssignee(savedId,assigneeVal);
-  sideIds.forEach(id=>setAssignee(id,assigneeVal));
+  const nextAssignments=assigneesWith([savedId,...sideIds],assigneeVal);
+  const saved=JSON.stringify(nextAssignments)===JSON.stringify(assignees)
+    ?store.set("sm-posts",posts):persistRows([["sm-posts",posts],["sm-assign",nextAssignments]]);
+  if(!saved){posts=snapshot;editId=prevEdit;renderPosts();renderDash();return;}
+  assignees=nextAssignments;
   resetEditUI();
   const restoredDraft=restoreStashOrClear(stash);
   renderPosts();renderDash();
   const localReview=data.status==="review";
   toast(msg+(localReview?" Saved for local review. No reviewer was notified.":"")+
-    (restoredDraft?" Previous draft restored.":""),
+    (restoredDraft?" Previous draft restored.":"")+(draftSaveFault?" The browser could not update the saved Composer draft.":""),
     localReview?()=>editPost(savedId):undefined,"Open post");
 }
 async function editPost(id){
@@ -2315,8 +2391,13 @@ async function delPost(id){const i=posts.findIndex(x=>x.id===id);if(i<0)return;
   if(editId===id){const stash=preEditDraft;resetEditUI();restoreStashOrClear(stash);}
   preserveFocus(()=>{renderPosts();renderDash();});
   if(removed.workspace_id&&removed.server_id){toast("Team post deleted.");return;}
-  toast("Post deleted.",()=>{posts.splice(Math.min(i,posts.length),0,removed);
-    if(store.set("sm-posts",posts)){renderPosts();renderDash();}});}
+  const undo=()=>{
+    if(posts.some(p=>p.id===removed.id))return toast("This post is already in the queue.");
+    const next=posts.slice();next.splice(Math.min(i,next.length),0,removed);
+    if(!store.set("sm-posts",next))return toast("Could not restore the post. Free browser storage, then retry Undo.",undo,"Retry undo");
+    posts=next;renderPosts();renderDash();toast("Post restored.");
+  };
+  toast("Post deleted.",undo);}
 
 let calOffset=0,calView="month",calWeekOffset=0;
 function setCalView(v){calView=v;
@@ -3658,8 +3739,9 @@ function delOutreach(id){const i=outreach.findIndex(x=>x.id===id);if(i<0)return;
   const removed=outreach[i];outreach.splice(i,1);
   if(!store.set("sm-outreach",outreach)){outreach.splice(i,0,removed);return;}
   preserveFocus(()=>{renderOutreach();renderDash();});
-  toast("Brand deleted.",()=>{outreach.splice(Math.min(i,outreach.length),0,removed);
-    if(store.set("sm-outreach",outreach)){renderOutreach();renderDash();}});}
+  toast("Brand deleted.",()=>{
+    const next=outreach.slice();next.splice(Math.min(i,next.length),0,removed);
+    if(store.set("sm-outreach",next)){outreach=next;renderOutreach();renderDash();}});}
 
 // ---- Unified inbox (140): comments/DM aik jagah ----
 /* Cycle 37 (905): only saved exact receiving accounts are usable. */
@@ -3824,8 +3906,9 @@ function delInbox(id){
   const removed=inbox[i];inbox.splice(i,1);
   if(!store.set("sm-inbox",inbox)){inbox.splice(i,0,removed);return;}
   preserveFocus(()=>{renderInbox();renderNavCounts();});
-  toast("Message deleted.",()=>{inbox.splice(Math.min(i,inbox.length),0,removed);
-    if(store.set("sm-inbox",inbox)){renderInbox();renderNavCounts();}});
+  toast("Message deleted.",()=>{
+    const next=inbox.slice();next.splice(Math.min(i,next.length),0,removed);
+    if(store.set("sm-inbox",next)){inbox=next;renderInbox();renderNavCounts();}});
 }
 
 // ---- Analytics: har platform ka card, tafseel, muqabla ----
@@ -4197,8 +4280,9 @@ function moveBio(i,dir){
 function delBio(i){const removed=bio[i];if(!removed)return;bio.splice(i,1);
   if(!store.set("sm-bio",bio)){bio.splice(i,0,removed);return;}
   renderBio();renderLibrary();
-  toast("Link deleted.",()=>{bio.splice(Math.min(i,bio.length),0,removed);
-    if(store.set("sm-bio",bio)){renderBio();renderLibrary();}});}
+  toast("Link deleted.",()=>{
+    const next=bio.slice();next.splice(Math.min(i,next.length),0,removed);
+    if(store.set("sm-bio",next)){bio=next;renderBio();renderLibrary();}});}
 function copyBioLink(i){const b=bio[i];if(!b)return;
   const u=safeBioUrl(b.url);if(!u)return toast("This link is invalid and was not copied."); /* Cycle 39 (943) */
   copyText(u,"Link copied.");}
@@ -4650,8 +4734,9 @@ function delCustomItem(i){const removed=customItems[i];if(!removed)return;
   customItems.splice(i,1);
   if(!store.set("sm-custom",customItems)){customItems.splice(i,0,removed);return;}
   renderCustomItems();renderLibrary();
-  toast("Item deleted.",()=>{customItems.splice(Math.min(i,customItems.length),0,removed);
-    if(store.set("sm-custom",customItems)){renderCustomItems();renderLibrary();}});}
+  toast("Item deleted.",()=>{
+    const next=customItems.slice();next.splice(Math.min(i,next.length),0,removed);
+    if(store.set("sm-custom",next)){customItems=next;renderCustomItems();renderLibrary();}});}
 function renderCustomItems(){
   const tagBox=document.getElementById("tags"),promptBox=document.getElementById("prompts");
   if(!tagBox||!promptBox)return;
@@ -4995,7 +5080,7 @@ function paintDraftState(){
   if(discard)discard.hidden=!!editId||!hasDraft;
   if(editId){el.textContent="Editing a queued post. Select Save changes to update it.";return;}
   if(draftSaveFault){
-    el.textContent="Draft changes could not be saved on this device. Keep this tab open and copy your work before reloading.";
+    el.textContent="Draft changes could not be saved. Keep this tab open, copy your work, and retry when browser storage is available.";
     return;
   }
   const mediaNote=/^data:/.test(d.media)
@@ -5058,7 +5143,9 @@ function paintTheme(){const light=document.documentElement.dataset.theme==="ligh
   const man=document.getElementById("manifest-link");
   if(man)man.href=light?"manifest-light.webmanifest":"manifest.webmanifest";}
 themeBtn.addEventListener("click",()=>{const next=document.documentElement.dataset.theme==="light"?"dark":"light";
-  document.documentElement.dataset.theme=next;try{localStorage.setItem("sm-theme",next)}catch(e){}paintTheme();});
+  document.documentElement.dataset.theme=next;paintTheme();
+  try{if(storageRecoveryPending)throw new Error();localStorage.setItem("sm-theme",next);}
+  catch{toast("Theme changed for this tab only. Browser storage did not save the preference.");}});
 paintTheme();
 if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
   navigator.serviceWorker.register("sw.js").then(reg=>{
@@ -5551,8 +5638,9 @@ async function backendPullInner(){
       customItems=sanitizeCustom(libRows.filter(x=>!isMedia(x)));
     }
     if(!saveAll()){restoreAll(snapshot);renderAll();
-      beStatus("Server data could not be saved in this browser. The previous data was restored.");
-      setSync("err","Could not save. Existing local data is safe.");return;}
+      const message=storageRecoveryPending?"Local storage was interrupted. Reload after restoring storage access to recover the staged data."
+        :"Server data could not be saved in this browser. The previous data was restored.";
+      beStatus(message);setSync("err",message);return;}
     // Cycle 12 (329): sync version tab yaad hota hai jab data asal
     // mein save ho jaye. Pehle save fail honay par bhi naya version
     // lag jata tha aur agla push puranay local data se server ka
@@ -5603,6 +5691,7 @@ async function backendPullInner(){
   }},120000);
 })();
 function renderAll(){
+  updateStorageNotice();
   // Cycle 6 (124): saaray section har dafa nahi bante, sirf khula wala
   renderBackupNote();renderNavCounts();updateCount();renderPreview();updateBulkCount();renderEmployees();
   const active=document.querySelector(".section.active");

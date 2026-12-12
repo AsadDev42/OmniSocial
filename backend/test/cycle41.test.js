@@ -40,7 +40,7 @@ test('post employee ko di ja sakti hai: composer, queue filter, card', () => {
   assert.ok(html.includes('id="q-assignee"'));
   assert.ok(app.includes('assigneeChip(p)'));
   assert.ok(app.includes('function setAssignee('));
-  assert.ok(app.includes('sideIds.forEach(id=>setAssignee(id,assigneeVal))'), 'cross-post bhi usi employee ko');
+  assert.ok(app.includes('assigneesWith([savedId,...sideIds],assigneeVal)'), 'cross-post bhi usi employee ko');
 });
 
 test('queue card mein comment ka matn nahi chhapta', () => {
@@ -118,7 +118,7 @@ test('icons aur og images asal mein hain (service worker shell inhi par tikta ha
   for (const f of ['icon-192.png', 'icon-512.png', 'website/og.png', 'privacy-og.png']) {
     assert.ok(fs.existsSync(path.join(root, f)), f);
   }
-  assert.ok(read('sw.js').includes('omnisocial-v41-r26'));
+  assert.ok(read('sw.js').includes('omnisocial-v41-r27'));
 });
 
 test('Employee ko WhatsApp par bhejo: action, menu button, wa.me link', () => {
