@@ -287,6 +287,30 @@
     .cal.week{grid-template-columns:repeat(7,minmax(64px,1fr));overflow-x:auto}
     dialog.cmd{margin-bottom:auto;margin-top:8vh}
   }
+
+  /* Pinterest reference layer (2026-12-12): visual-first, soft cards, pill actions.
+     Inspiration only, apnay tokens ke andar. Tafseel DESIGN-REFERENCE.md mein. */
+  button.btn,a.btn,button.ghost,a.ghost,.pvtab,.chipbtn{border-radius:999px}
+  nav button{border-radius:999px}
+  #cmd-open{border-radius:999px;background:var(--color-surface-raised)}
+  input[type="search"]{border-radius:999px;padding-left:var(--space-4)}
+  .strip{gap:var(--space-3);border:0;padding:var(--space-2) 0 var(--space-6)}
+  .strip>div{background:var(--card-bg);border:1px solid var(--color-border);border-radius:var(--radius-lg);padding:var(--space-5);flex:1;min-width:150px}
+  .list{border-top:0;display:grid;gap:var(--space-2)}
+  .item{border:1px solid var(--color-border);border-radius:var(--radius-lg);background:var(--card-bg);padding:var(--space-4) var(--space-5);transition:border-color var(--duration-fast) var(--ease),transform var(--duration-fast) var(--ease)}
+  .item:hover{background:var(--card-bg);border-color:var(--color-border-strong);transform:translateY(-1px)}
+  .item.selected{background:var(--color-surface-raised)}
+  .empty{border:1px dashed var(--color-border-strong);border-radius:var(--radius-lg);padding:var(--space-8) var(--space-6);text-align:center}
+  .cal{gap:var(--space-1);background:transparent;border:0;border-radius:0;overflow:visible}
+  .cal .head{background:transparent;padding:var(--space-2)}
+  .cal .day{border:1px solid var(--color-border);border-radius:var(--radius-md)}
+  .cal .day.blank{background:transparent;border-color:transparent}
+  .cal .day.today{border-color:var(--color-accent)}
+  .cal .chip{background:var(--color-surface-raised);border-radius:var(--radius-sm);padding:2px var(--space-2)}
+  .previewbox,.pv-card,.panel,.onboard{border-radius:20px}
+  .pv-media-box{border-radius:var(--radius-lg)}
+  .chart .col i{border-radius:6px 6px 0 0}
+  @media(max-width:760px){.item{padding:var(--space-4)}.strip>div{min-width:130px;padding:var(--space-4)}}
 </style>
 </head>
 <body>

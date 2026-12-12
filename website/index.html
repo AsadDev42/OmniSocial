@@ -214,6 +214,21 @@
   @media(prefers-reduced-motion:reduce){.js .reveal{opacity:1;transform:none}}
   @media(forced-colors:active){.btn,.preview,details{border:1px solid ButtonText}}
   @media print{header .btn,.end{display:none}body{background:#fff;color:#000}.body,.hero p,.rowitem p,.agent p,details p{color:#222}}
+
+  /* Pinterest reference layer (2026-12-12): soft visual cards, pill actions, board feel.
+     Inspiration only, apnay tokens ke andar. Tafseel ../DESIGN-REFERENCE.md mein. */
+  .btn,.demo-tab{border-radius:999px}
+  .preview{border-radius:24px;box-shadow:var(--shadow-float)}
+  .prow{padding:var(--space-4) var(--space-3);margin:0 calc(var(--space-3) * -1);border-radius:var(--radius-md);transition:background var(--duration-fast) var(--ease)}
+  .prow:hover{background:var(--color-surface)}
+  .calmini{gap:var(--space-1);background:transparent;border:0}
+  .calmini div,.calmini button{border:1px solid var(--color-border);border-radius:var(--radius-md)}
+  .calmini button.today{border-color:var(--color-accent)}
+  .tryit .pv{border-radius:20px}
+  .pv-media-box{border-radius:var(--radius-lg)}
+  .rowitem,.agent{transition:background var(--duration-fast) var(--ease)}
+  details{padding-left:var(--space-4);padding-right:var(--space-4);margin:0 calc(var(--space-4) * -1);border-radius:var(--radius-md)}
+  details:hover{background:var(--color-surface)}
 </style>
 </head>
 <body>
