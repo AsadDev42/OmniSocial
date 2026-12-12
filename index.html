@@ -265,7 +265,7 @@
       </div>
     </div>
     <div class="toolbar"><input id="acc-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search accounts" placeholder="Search accounts" data-act="debouncedRender" data-ev="input" data-args='["renderAccounts"]'><select id="acc-group" aria-label="Filter by category" data-act="renderAccounts" data-ev="change"><option value="">All categories</option><option value="video">Video</option><option value="text">Text</option><option value="chat">Messaging</option></select>
-      <select id="acc-conn" aria-label="Filter by connection status" data-act="renderAccounts" data-ev="change"><option value="">All statuses</option><option value="connected">Connected or marked</option><option value="disconnected">Not connected</option></select>
+      <select id="acc-conn" aria-label="Filter by connection status" data-act="renderAccounts" data-ev="change"><option value="">All statuses</option><option value="connected">Connected</option><option value="local_mark">Marked locally</option><option value="manual">Manual only</option><option value="disconnected">Not connected</option></select>
       <span class="resultcount" id="acc-count" role="status"></span></div>
     <div class="list" id="accounts"></div>
   </section>
@@ -287,7 +287,7 @@
         <a class="btn" href="https://app.bulkpublish.com" target="_blank" rel="noopener">Open BulkPublish</a>
         <a class="ghost" href="CONNECT-TEAM.md" target="_blank" rel="noopener noreferrer">Connections and team guide</a>
         <a class="ghost" href="ONBOARDING.md" target="_blank" rel="noopener noreferrer">Getting started</a>
-        <button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["library"]'>Sign in to the server</button>
+        <button type="button" class="ghost" data-act="openSettings" data-ev="click">Sign in to the server</button>
       </div>
     </div>
     <div class="toolbar">
@@ -295,6 +295,8 @@
       <select id="conn-filter" aria-label="Filter by connection status" data-act="renderConnect" data-ev="change">
         <option value="">All platforms</option>
         <option value="connected">Connected</option>
+        <option value="local_mark">Marked locally</option>
+        <option value="manual">Manual only</option>
         <option value="reconnect_needed">Reconnect required</option>
         <option value="disconnected">Not connected</option>
       </select>
@@ -551,7 +553,7 @@
       <button type="button" class="ghost" id="reset-data-btn">Clear local data</button>
       <button type="button" class="ghost" id="delete-account-btn">Delete server account</button>
     </div>
-    <h2 class="sectitle" id="backend-anchor">Backend (optional)</h2>
+    <h2 class="sectitle" id="backend-anchor" tabindex="-1">Server settings</h2>
     <p class="sub mb4">Sign in to a running OmniSocial server to sync across devices. Otherwise, data stays in this browser.</p>
     <div class="row row-end3">
       <div class="grow2-220"><label class="flabel" for="be-url">Backend address</label>

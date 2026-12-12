@@ -49,3 +49,10 @@ Reproduce with `python scripts/qa_user_journeys.py` and `env -u NODE_USE_ENV_PRO
 - Renaming only the display name keeps the exact stored profile URL. Account editing now also accepts a replacement URL. Changing the handle does not carry the old destination URL to the new handle by default.
 - Removing the last saved account leaves the list empty after reload. The composer does not choose a starter destination on that empty list.
 - Verified locally in Chromium with fictional handles and without contacting any social platform. Re-run with `python scripts/qa_account_lifecycle.py`.
+
+## Sequential audit, Pass 03: account identity and connection setup
+
+- **Connected** means the signed-in workspace reports a confirmed connection for that platform and handle. In browser-only mode, **Marked locally** is separate in Connections, Accounts filters, and the composer. Local marks do not navigate to a provider, finish the connect step, or carry provider status into browser storage.
+- Facebook Groups are **Manual only**, without a dead-end connection button. The server setup actions scroll to the actual Settings form and focus its first field when signed out.
+- A server rejection retains the original account and shows which exact handle and platform to reconnect and verify. Verified in Chromium at desktop/mobile sizes, plus a synthetic server-response fixture. No provider account was contacted.
+- Live provider verification and scheduler destination binding are not certified. In source review, a verifier may omit account identity and the scheduler may accept a single channel without a handle. Before production release, validate real provider response contracts and require an exact verified identity or channel binding, with legacy and reconnect coverage. [BulkPublish channel documentation](https://help.bulkpublish.com/hc/bulkpublish/en/categories/channels) · [BulkPublish REST API](https://www.bulkpublish.com/integrations/rest-api/)
