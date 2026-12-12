@@ -32,6 +32,7 @@
   .meta-text{font-size:var(--text-sm);color:var(--color-text-secondary);font-variant-numeric:tabular-nums}
   .badge{font-size:var(--text-sm);font-weight:var(--weight-medium);white-space:nowrap}
   .draft{color:var(--color-warning)}
+  .review{color:var(--color-accent-hover)}
   .ready{color:var(--color-info)}
   .posted{color:var(--color-success)}
   .due{color:var(--color-warning)}
@@ -87,7 +88,8 @@
 
   .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;background:var(--color-border);border:1px solid var(--color-border);border-radius:var(--card-radius);overflow:hidden}
   .cal .head{background:var(--color-surface-deep);color:var(--color-text-secondary);font-size:var(--text-sm);font-weight:var(--weight-medium);padding:var(--space-2) var(--space-3)}
-  .cal .day{background:var(--color-surface);padding:var(--space-2) var(--space-3);min-height:92px;font-size:var(--text-sm);overflow:hidden}
+  .cal .day{background:var(--color-surface);padding:var(--space-2) var(--space-3);min-height:92px;font-size:var(--text-sm);overflow:hidden;cursor:pointer}
+  .cal .day:hover{background:var(--color-surface-raised)}
   .cal .day.blank{background:var(--color-bg)}
   .cal .day.today{background:var(--color-surface-raised)}
   .cal .day.today .dnum{color:var(--color-accent-hover)}
@@ -189,11 +191,19 @@
         <div class="row" style="margin-top:var(--space-4)">
           <button class="btn" onclick="addPost()">Queue mein daalo</button>
           <button class="ghost" onclick="copyAllPlatforms()">Sab platforms ke liye copy</button>
+          <button class="ghost" onclick="bestTime()">Best time lagao</button>
           <span class="meta-text" id="p-count"></span>
         </div>
         <h2>Templates</h2>
         <p class="sub" style="margin-bottom:var(--space-3)">Click karo, caption upar aa jayega. Phir apne alfaaz mein badal lena, waisa ka waisa mat bhejna.</p>
         <div class="list" id="templates"></div>
+        <h2>Bohat si posts aik saath</h2>
+        <p class="sub" style="margin-bottom:var(--space-3)">Har line aik post. Date aur platform chahiye to line is tarah likho: <b>2026-12-20 | Instagram | caption</b>. Baghair date wali line draft ban jayegi, platform upar wala lagega.</p>
+        <textarea id="bulk-text" placeholder="2026-12-20 | Instagram | Before vs after reel&#10;2026-12-21 | LinkedIn | 5 saal editing mein jo seekha&#10;Ye wali baghair date ke hai" style="min-height:110px"></textarea>
+        <div class="row" style="margin-top:var(--space-3)">
+          <button class="btn" onclick="bulkAdd()">Saari queue mein daalo</button>
+          <span class="mono" id="bulk-count"></span>
+        </div>
       </div>
       <div class="side">
         <div class="field"><label class="flabel" for="p-platform">Platform</label>
@@ -201,9 +211,13 @@
         <div class="field"><label class="flabel" for="p-date">Date</label><input type="date" id="p-date"></div>
         <div class="field"><label class="flabel" for="p-time">Time</label><input type="time" id="p-time"></div>
         <div class="field"><label class="flabel" for="p-status">Status</label>
-          <select id="p-status"><option value="draft">Draft</option><option value="ready">Ready</option><option value="posted">Posted</option></select></div>
+          <select id="p-status"><option value="draft">Draft</option><option value="review">Review — client ko dikhana hai</option><option value="ready">Ready</option><option value="posted">Posted</option></select></div>
         <div class="field"><label class="flabel" for="p-media">Photo ya video ka link</label>
           <input id="p-media" placeholder="Drive ka link waghera"></div>
+        <div class="field"><label class="flabel" for="p-comment">Pehla comment (hashtags yahan)</label>
+          <input id="p-comment" placeholder="#videoeditor #reels"></div>
+        <div class="field"><label class="flabel" for="p-recycle">Dobara chalana hai?</label>
+          <select id="p-recycle"><option value="0">Nahi, aik dafa</option><option value="7">Har 7 din baad</option><option value="14">Har 14 din baad</option><option value="30">Har 30 din baad</option></select></div>
       </div>
     </div>
   </section>
@@ -212,13 +226,19 @@
     <h1>Queue</h1><p class="sub">Jo likha hai, jo ready hai, jo ja chuka hai. Status par click karne se halat badal jati hai.</p>
     <div class="row" style="margin-bottom:var(--space-4)">
       <input id="q-search" aria-label="Post dhundo" placeholder="Post dhundo" style="flex:1;min-width:200px" oninput="renderPosts()">
-      <select id="q-filter" aria-label="Status se filter karo" onchange="renderPosts()" style="width:auto"><option value="">Sab status</option><option value="draft">Draft</option><option value="ready">Ready</option><option value="posted">Posted</option></select>
+      <select id="q-filter" aria-label="Status se filter karo" onchange="renderPosts()" style="width:auto"><option value="">Sab status</option><option value="draft">Draft</option><option value="review">Review</option><option value="ready">Ready</option><option value="posted">Posted</option></select>
     </div>
     <div class="list" id="posts"></div>
   </section>
 
   <section id="s-calendar" class="section">
     <h1>Calendar</h1><p class="sub" id="cal-title"></p>
+    <div class="row" style="margin-bottom:var(--space-4)">
+      <button class="ghost small" onclick="calMove(-1)">Pichla mahina</button>
+      <button class="ghost small" onclick="calMove(0)">Is mahinay par wapis</button>
+      <button class="ghost small" onclick="calMove(1)">Agla mahina</button>
+      <span class="mono">din par click karo, us date ki post ban jayegi</span>
+    </div>
     <div class="cal" id="cal"></div>
     <h2>Haftay ka plan</h2>
     <p class="sub" style="margin-bottom:var(--space-3)">Mera apna routine hai. Jis din kuch na ho, samjho us din edit ka kaam zyada tha.</p>
@@ -276,6 +296,15 @@
 
   <section id="s-library" class="section">
     <h1>Library</h1><p class="sub">Jo cheez baar baar chahiye, wo yahan hai. Click karo, copy ho jayegi.</p>
+    <h2>Link in bio</h2>
+    <p class="sub" style="margin-bottom:var(--space-3)">Bio mein aik hi link ata hai, is liye apne saaray links ki list yahan banao. Copy karke jahan chaho lagao — caption mein, bio page par, ya client ko bhejo.</p>
+    <div class="row" style="margin-bottom:var(--space-4)">
+      <input id="bio-name" placeholder="Naam, maslan Portfolio" style="flex:1;min-width:160px">
+      <input id="bio-url" placeholder="https://..." style="flex:2;min-width:200px">
+      <button class="btn" onclick="addBio()">Add karo</button>
+      <button class="ghost" onclick="copyBio()">Poori list copy</button>
+    </div>
+    <div class="list" id="bio-list"></div>
     <h2>Hashtag sets</h2>
     <div class="list" id="tags"></div>
     <h2>AI prompts</h2>
@@ -338,7 +367,7 @@ const CONNECT_PLATFORMS=[
  {name:"TikTok",hint:"Apna account",color:"#69c9d0"},
  {name:"X (Twitter)",hint:"Apna account",color:"#e7e9ea"},
  {name:"Threads",hint:"Apna account",color:"#aaaaaa"}];
-let notes=store.get("sm-notes",{}),posts=store.get("sm-posts",[]),stats=store.get("sm-stats",[]),outreach=store.get("sm-outreach",[]),connected=store.get("sm-connected",{});
+let notes=store.get("sm-notes",{}),posts=store.get("sm-posts",[]),stats=store.get("sm-stats",[]),outreach=store.get("sm-outreach",[]),connected=store.get("sm-connected",{}),bio=store.get("sm-bio",[]);
 let editId=null,toastTimer=null;
 const esc=s=>String(s).replace(/</g,"&lt;").replace(/"/g,"&quot;");
 function toast(msg){
@@ -373,13 +402,16 @@ document.getElementById("nav").addEventListener("click",e=>{
 
 function postHTML(p){
   return `<div class="item"><div class="main">
-    <div class="meta"><span>${p.platform}</span><span>${p.date||"date nahi lagi"}${p.time?" "+p.time:""}</span><span class="badge ${p.status}">${{draft:"Draft",ready:"Ready",posted:"Posted"}[p.status]||p.status}</span></div>
+    <div class="meta"><span>${p.platform}</span><span>${p.date||"date nahi lagi"}${p.time?" "+p.time:""}</span><span class="badge ${p.status}">${{draft:"Draft",review:"Review mein hai",ready:"Ready",posted:"Posted"}[p.status]||p.status}</span></div>
     <div class="text">${esc(p.text)}</div>
+    ${p.comment?`<div class="desc" style="margin-top:2px">Pehla comment: ${esc(p.comment)}</div>`:""}
+    ${p.recycle?`<div class="desc" style="margin-top:2px">Har ${p.recycle} din baad dobara chalegi</div>`:""}
     ${p.media?`<div class="meta" style="margin-top:4px">Media: <a href="${esc(p.media)}" target="_blank" rel="noopener">${esc(p.media)}</a></div>`:""}
   </div><div class="acts">
     <button class="plain" onclick="copyPost(${p.id})">Copy</button>
     <button class="plain" onclick="editPost(${p.id})">Edit</button>
     <button class="plain" onclick="dupPost(${p.id})">Duplicate</button>
+    <button class="plain" onclick="recyclePost(${p.id})">Phir chalao</button>
     <button class="plain" onclick="cycleStatus(${p.id})">Status badlo</button>
     <button class="plain" onclick="delPost(${p.id})">Delete</button>
   </div></div>`;
@@ -387,7 +419,7 @@ function postHTML(p){
 function renderDash(){
   const now=new Date();
   document.getElementById("dash-title").textContent=now.toLocaleString("en",{weekday:"long",day:"numeric",month:"long"});
-  const counts={draft:0,ready:0,posted:0};
+  const counts={draft:0,review:0,ready:0,posted:0};
   posts.forEach(p=>counts[p.status]=(counts[p.status]||0)+1);
   const due=dueCount();
   document.getElementById("dash-sub").textContent=
@@ -397,7 +429,8 @@ function renderDash(){
   document.getElementById("dash-stats").innerHTML=`
     <div><div class="n">${counts.ready}</div><div class="l">Posts ready hain</div></div>
     <div class="${due?"hot":""}"><div class="n">${due}</div><div class="l">Follow-up due hai</div></div>
-    <div><div class="n">${counts.draft}</div><div class="l">Drafts baqi hain</div></div>`;
+    <div><div class="n">${counts.draft}</div><div class="l">Drafts baqi hain</div></div>
+    <div><div class="n">${counts.review}</div><div class="l">Review mein hain</div></div>`;
   const next=posts.filter(p=>p.status!=="posted").sort((a,b)=>(a.date||"9999")<(b.date||"9999")?-1:1).slice(0,4);
   document.getElementById("dash-next").innerHTML=next.length?next.map(postHTML).join(""):
     '<div class="empty"><b>Koi post nahi hai.</b> Post likho wale hisay se pehli post banao, do minute lagtay hain.</div>';
@@ -419,11 +452,11 @@ function addPost(){
   if(!text)return toast("Pehle caption likho");
   const data={platform:document.getElementById("p-platform").value,date:document.getElementById("p-date").value,
     time:document.getElementById("p-time").value,status:document.getElementById("p-status").value,
-    text:text,media:document.getElementById("p-media").value.trim()};
+    text:text,media:document.getElementById("p-media").value.trim(),comment:document.getElementById("p-comment").value.trim(),recycle:+document.getElementById("p-recycle").value};
   if(editId){Object.assign(posts.find(p=>p.id===editId),data);editId=null;toast("Post update ho gayi");}
   else{posts.push(Object.assign({id:Date.now()},data));toast("Queue mein aa gayi");}
   store.set("sm-posts",posts);
-  document.getElementById("p-text").value="";document.getElementById("p-media").value="";
+  document.getElementById("p-text").value="";document.getElementById("p-media").value="";document.getElementById("p-comment").value="";
   updateCount();renderPosts();renderDash();
 }
 function editPost(id){
@@ -434,28 +467,63 @@ function editPost(id){
   document.getElementById("p-status").value=p.status;
   document.getElementById("p-text").value=p.text;
   document.getElementById("p-media").value=p.media||"";
+  document.getElementById("p-comment").value=p.comment||"";
+  document.getElementById("p-recycle").value=p.recycle||0;
   document.querySelector('[data-s="composer"]').click();updateCount();
 }
 function dupPost(id){const p=posts.find(x=>x.id===id);posts.push(Object.assign({},p,{id:Date.now(),status:"draft"}));store.set("sm-posts",posts);renderPosts();renderDash();toast("Copy ban gayi, draft mein hai");}
-function copyPost(id){navigator.clipboard.writeText(posts.find(x=>x.id===id).text).then(()=>toast("Caption copy ho gaya"));}
+function copyPost(id){const p=posts.find(x=>x.id===id);navigator.clipboard.writeText(p.text+(p.comment?"\n\nPehla comment: "+p.comment:"")).then(()=>toast("Caption copy ho gaya"));}
 function copyAllPlatforms(){
   const t=document.getElementById("p-text").value.trim();if(!t)return toast("Pehle caption likho");
   const out=Object.keys(LIMITS).map(k=>`--- ${k} (${LIMITS[k]} chars) ---\n${t.slice(0,LIMITS[k])}`).join("\n\n");
   navigator.clipboard.writeText(out).then(()=>toast("Har platform ke hisaab se copy ho gaya"));
 }
-function cycleStatus(id){const p=posts.find(x=>x.id===id);p.status=p.status==="draft"?"ready":p.status==="ready"?"posted":"draft";store.set("sm-posts",posts);renderPosts();renderDash();}
+function cycleStatus(id){const p=posts.find(x=>x.id===id);
+  p.status=p.status==="draft"?"review":p.status==="review"?"ready":p.status==="ready"?"posted":"draft";
+  if(p.status==="posted"&&p.recycle){const d=new Date(p.date||Date.now());d.setDate(d.getDate()+ +p.recycle);
+    posts.push(Object.assign({},p,{id:Date.now()+1,status:"draft",date:d.toISOString().slice(0,10)}));
+    toast("Posted. Dobara wali copy "+d.toISOString().slice(0,10)+" ke draft mein lag gayi");}
+  store.set("sm-posts",posts);renderPosts();renderDash();}
+function recyclePost(id){const p=posts.find(x=>x.id===id);const days=+p.recycle||14;
+  const d=new Date();d.setDate(d.getDate()+days);
+  posts.push(Object.assign({},p,{id:Date.now(),status:"draft",date:d.toISOString().slice(0,10)}));
+  store.set("sm-posts",posts);renderPosts();renderDash();
+  toast("Phir chalane wali copy "+d.toISOString().slice(0,10)+" ke draft mein hai");}
+const BEST={Instagram:"19:30",LinkedIn:"10:00",Facebook:"14:00",YouTube:"18:30",TikTok:"20:00","X (Twitter)":"13:00",Threads:"09:00"};
+function bestTime(){const plat=document.getElementById("p-platform").value;
+  document.getElementById("p-time").value=BEST[plat]||"19:00";
+  if(!document.getElementById("p-date").value){const d=new Date();d.setDate(d.getDate()+1);
+    document.getElementById("p-date").value=d.toISOString().slice(0,10);}
+  toast(plat+" ka acha waqt lag gaya, Pakistan time");}
+function bulkAdd(){const lines=document.getElementById("bulk-text").value.split("\n").map(x=>x.trim()).filter(Boolean);
+  if(!lines.length)return toast("Pehle posts likho, har line aik post");
+  let n=0;lines.forEach((line,i)=>{const parts=line.split("|").map(x=>x.trim());
+    let date="",plat=document.getElementById("p-platform").value,text=line;
+    if(parts.length>=3&&/^\d{4}-\d{2}-\d{2}$/.test(parts[0])){date=parts[0];plat=parts[1];text=parts.slice(2).join(" | ");}
+    else if(parts.length===2&&/^\d{4}-\d{2}-\d{2}$/.test(parts[0])){date=parts[0];text=parts[1];}
+    if(!text)return;
+    posts.push({id:Date.now()+i,platform:plat,date:date,time:BEST[plat]||"",status:date?"ready":"draft",text:text,media:"",comment:"",recycle:0});n++;});
+  store.set("sm-posts",posts);document.getElementById("bulk-text").value="";
+  renderPosts();renderDash();toast(n+" posts queue mein aa gayin");}
 function delPost(id){if(!confirm("Ye post delete kar dein?"))return;posts=posts.filter(x=>x.id!==id);store.set("sm-posts",posts);renderPosts();renderDash();toast("Delete ho gayi");}
 
+let calOffset=0;
+function calMove(d){calOffset=d===0?0:calOffset+d;renderCal();}
+function calDay(ds){document.querySelector('[data-s="composer"]').click();
+  document.getElementById("p-date").value=ds;bestTime();
+  document.getElementById("p-date").value=ds;
+  toast(ds+" ki post likho");}
 function renderCal(){
-  const now=new Date(),y=now.getFullYear(),m=now.getMonth();
+  const now=new Date();now.setMonth(now.getMonth()+calOffset);
+  const y=now.getFullYear(),m=now.getMonth();
   document.getElementById("cal-title").textContent=now.toLocaleString("en",{month:"long",year:"numeric"})+" — jis din post lagi hai, wahan nazar ayegi";
-  const first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate(),today=now.getDate();
+  const first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate(),today=calOffset===0?new Date().getDate():-1;
   let html=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d=>`<div class="head">${d}</div>`).join("");
   for(let i=0;i<first;i++)html+='<div class="day blank"></div>';
   for(let d=1;d<=days;d++){
     const ds=y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0");
     const dayPosts=posts.filter(p=>p.date===ds);
-    html+=`<div class="day ${d===today?"today":""}"><div class="dnum">${d}${d===today?" (aaj)":""}</div>${dayPosts.map(p=>`<div class="chip"><b style="color:var(--color-text);font-weight:var(--weight-medium)">${p.platform}</b> ${esc(p.text.slice(0,28))}…</div>`).join("")}</div>`;
+    html+=`<div class="day ${d===today?"today":""}" onclick="calDay('${ds}')"><div class="dnum">${d}${d===today?" (aaj)":""}</div>${dayPosts.map(p=>`<div class="chip"><b style="color:var(--color-text);font-weight:var(--weight-medium)">${p.platform}</b> ${esc(p.text.slice(0,28))}…</div>`).join("")}</div>`;
   }
   document.getElementById("cal").innerHTML=html;
 }
@@ -515,11 +583,15 @@ function renderStats(){
   const el=document.getElementById("stats");
   if(!stats.length){el.innerHTML='<div class="empty"><b>Abhi koi record nahi.</b> Upar followers likh kar save karo, growth yahin nazar ayegi.</div>';return;}
   const max=Math.max.apply(null,stats.map(s=>+s.followers||0).concat([1]));
-  el.innerHTML=[...stats].reverse().map(s=>`<div class="item"><div class="main">
+  el.innerHTML=[...stats].reverse().map((s,ri)=>{
+    const prev=stats[stats.length-2-ri];
+    const diff=prev&&prev.platform===s.platform?(+s.followers)-(+prev.followers):null;
+    const growth=diff===null?"":diff>0?`, pichlay record se <span class="ok">${diff.toLocaleString("en")} zyada</span>`:diff<0?`, pichlay record se <span style="color:var(--color-danger)">${Math.abs(diff).toLocaleString("en")} kam</span>`:", pichlay record jaisa hi";
+    return `<div class="item"><div class="main">
     <div class="meta"><span>${s.date}</span><span>${s.platform}</span></div>
-    <div class="text"><b style="font-weight:var(--weight-medium)">${Number(s.followers).toLocaleString("en")}</b> followers, reach ${Number(s.reach).toLocaleString("en")}</div>
+    <div class="text"><b style="font-weight:var(--weight-medium)">${Number(s.followers).toLocaleString("en")}</b> followers, reach ${Number(s.reach).toLocaleString("en")}${growth}</div>
     <div class="bar" style="max-width:420px"><i style="width:${Math.round((+s.followers||0)/max*100)}%"></i></div>
-  </div></div>`).join("");
+  </div></div>`;}).join("");
 }
 function addStat(){
   const f=document.getElementById("a-followers").value;
@@ -528,16 +600,29 @@ function addStat(){
     followers:f,reach:document.getElementById("a-reach").value||0});
   store.set("sm-stats",stats);renderStats();toast("Record save ho gaya");
 }
+function renderBio(){const el=document.getElementById("bio-list");
+  el.innerHTML=bio.length?bio.map((b,i)=>`<div class="item"><div class="main">
+    <div class="title">${esc(b.name)}</div><div class="desc"><a href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.url)}</a></div></div>
+    <div class="acts"><button class="plain" onclick="navigator.clipboard.writeText('${esc(b.url)}').then(()=>toast('Link copy ho gaya'))">Copy</button>
+    <button class="plain" onclick="bio.splice(${i},1);store.set('sm-bio',bio);renderBio()">Delete</button></div></div>`).join(""):
+    '<div class="empty"><b>Abhi koi link nahi.</b> Portfolio ka link pehle add karo, wahi sab se zyada kaam ata hai.</div>';}
+function addBio(){const name=document.getElementById("bio-name").value.trim(),url=document.getElementById("bio-url").value.trim();
+  if(!name||!url)return toast("Naam aur link dono likho");
+  bio.push({name:name,url:url});store.set("sm-bio",bio);
+  document.getElementById("bio-name").value="";document.getElementById("bio-url").value="";
+  renderBio();toast("Link add ho gaya");}
+function copyBio(){if(!bio.length)return toast("Pehle link add karo");
+  navigator.clipboard.writeText(bio.map(b=>b.name+": "+b.url).join("\n")).then(()=>toast("Poori list copy ho gayi"));}
 function exportData(){
   const a=document.createElement("a");
-  a.href=URL.createObjectURL(new Blob([JSON.stringify({posts:posts,notes:notes,stats:stats,outreach:outreach,connected:connected},null,2)],{type:"application/json"}));
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({posts:posts,notes:notes,stats:stats,outreach:outreach,connected:connected,bio:bio},null,2)],{type:"application/json"}));
   a.download="omnisocial-backup.json";a.click();toast("Backup download ho gaya");
 }
 function importData(input){
   const file=input.files[0];if(!file)return;
   file.text().then(t=>{const d=JSON.parse(t);
-    posts=d.posts||[];notes=d.notes||{};stats=d.stats||[];outreach=d.outreach||[];connected=d.connected||{};
-    store.set("sm-posts",posts);store.set("sm-notes",notes);store.set("sm-stats",stats);store.set("sm-outreach",outreach);store.set("sm-connected",connected);
+    posts=d.posts||[];notes=d.notes||{};stats=d.stats||[];outreach=d.outreach||[];connected=d.connected||{};bio=d.bio||[];
+    store.set("sm-posts",posts);store.set("sm-notes",notes);store.set("sm-stats",stats);store.set("sm-outreach",outreach);store.set("sm-connected",connected);store.set("sm-bio",bio);
     renderAll();toast("Data import ho gaya");});
 }
 function updateCount(){
@@ -569,7 +654,7 @@ document.getElementById("agents").innerHTML=AGENTS.map(([n,desc,state,cls,note])
   <div class="main"><div class="title">${n}</div><div class="desc">${desc}</div>
   <div class="desc" style="margin-top:2px">${note}</div></div>
   <span class="state ${cls}">${state}</span></div>`).join("");
-function renderAll(){renderDash();renderPosts();renderAccounts();renderConnect();renderOutreach();renderStats();updateCount();}
+function renderAll(){renderDash();renderPosts();renderAccounts();renderConnect();renderOutreach();renderStats();renderBio();updateCount();}
 renderAll();
 </script>
 </body>

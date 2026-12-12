@@ -84,6 +84,7 @@ Poora flow aur test commands [MCP-CONNECT.md](MCP-CONNECT.md) mein hain.
 - `PRODUCT.md` — product overview, pricing, roadmap
 - `ONBOARDING.md` — naye user ki guide
 - `MCP-CONNECT.md` — MCP connect ka poora flow
+- `COMPETITORS.md` — 10 competitors ka muqabla, taqat/kamzori, hum kahan jeet saktay hain
 - `CHANGELOG.md` — v1, v2, website, ready product pack
 - `AGENTS.md` — 5 AI agent teams ka plan
 - `MCP-SETUP.md` — MCP options ka comparison

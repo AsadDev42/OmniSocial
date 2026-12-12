@@ -1,5 +1,24 @@
 # OmniSocial — Changelog
 
+## Competitor research ke baad behtariyan — 2026-12-12
+
+10 competitors (Buffer, Later, Hootsuite, Metricool, SocialBee, Publer,
+Postiz, Upload-Post, BulkPublish, PostFast) ki websites parh kar
+`COMPETITORS.md` banaya: har aik ki taqat, kamzori, qeemat, aur OmniSocial
+kahan jeet sakta hai. Jo seekha, wo tool mein asal mein laga diya:
+
+- Bulk schedule: bohat si posts paste karo, har line aik post
+  (date | platform | caption), queue mein aa jati hain
+- Evergreen recycle: post har 7/14/30 din baad dobara chal sakti hai,
+  posted honay par agli copy khud draft mein lag jati hai
+- Approval status: draft → review → ready → posted
+- Pehla comment: hashtags ke liye alag jagah, copy mein saath ata hai
+- Best time button: platform ke hisaab se acha waqt aik click par
+- Calendar: mahina aagay peeche, din par click karke us date ki post
+- Link in bio list: links banao, copy karo (Library mein)
+- Analytics growth: pichlay record se followers ka farq nazar ata hai
+- Website par qeemat ka sach wala muqabla likha, kamzoriyan samait
+
 ## Ready Product Pack — 2026-12-12
 
 Website aur SMM tool ke ilawa product ko ready karnay wala saara samaan:
