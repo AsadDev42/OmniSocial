@@ -76,8 +76,8 @@ lazmi (localhost chhor kar), 30 second timeout par saaf error. Backend band ho t
 tool localStorage par pehle ki tarah chalta hai.
 
 ### 12. Backend API aur scheduler
-65 endpoints: auth 11, analytics 3, 7 resources CRUD 28, health/due/queue/retry/sync (6),
-connections 5, workspaces/team 8, client share link 4. 115 tests pass.
+68 endpoints: auth 11, analytics 3, 7 resources CRUD 28, health/due/queue/retry/sync (6),
+connections 5, workspaces/team 11, client share link 4. 170 tests pass.
 Validation har field par (date asal calendar date, time HH:MM, URL sirf http/https,
 status enum, khali platform/text reject). Rate limit, CORS allowlist, security
 headers, prepared statements. Scheduler har minute due ready posts publish queue

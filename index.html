@@ -41,6 +41,7 @@
     <div class="navgroup">System</div>
     <button type="button" data-s="team">Meri team<span class="count" id="nav-team"></span></button>
     <button type="button" data-s="library">Save ki hui cheezain<span class="count" id="nav-library"></span></button>
+    <button type="button" id="nav-settings">Settings aur backend login</button>
   </nav>
   <div class="sidefoot">
     <span id="sync-line" role="status"><span class="syncdot" id="sync-dot"></span><span id="sync-text">Local mode, data is browser mein hai</span></span><br>
@@ -89,6 +90,9 @@
         <div class="field mw420"><label class="flabel" for="p-account">Konsa account</label>
           <select id="p-account" aria-label="Konsa account, post is par jayegi"></select>
           <p class="hintline" id="account-hint"></p></div>
+        <div class="field"><span class="flabel">In platforms par bhi bhejo (cross-post)</span>
+          <div class="chips" id="cross-chips" role="group" aria-label="Cross-post platforms"></div>
+          <p class="hintline">Tick karo to yehi post un platforms ki queue mein bhi ban jayegi. Limit se lambi caption wahan skip hogi aur bata diya jayega.</p></div>
         <label class="flabel" for="p-text">Caption</label>
         <textarea id="p-text" aria-label="Caption" spellcheck="true" required placeholder="Misaal: Stop scrolling, ye reel sirf 3 second mein samajh ayegi. Pehli line hook hai, wahi sab se ahem hai."></textarea>
         <div class="charbar" role="progressbar" aria-label="Character limit" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="p-bar-wrap"><i id="p-bar"></i></div>
@@ -116,9 +120,16 @@
       <div class="side">
         <div class="field sr-only" aria-hidden="true"><label class="flabel" for="p-platform">Platform</label>
           <select id="p-platform" tabindex="-1"><option>Instagram</option><option>LinkedIn</option><option>Facebook</option><option>YouTube</option><option>TikTok</option><option>X (Twitter)</option><option>Threads</option></select></div>
+        <div class="field"><label class="flabel" for="p-type">Post ki qism</label>
+          <select id="p-type"><option value="post">Post</option><option value="reel">Reel / Short</option><option value="story">Story</option><option value="carousel">Carousel</option><option value="video">Video (lambi)</option><option value="text">Sirf text</option></select></div>
         <div class="field"><label class="flabel" for="p-date">Date</label><input type="date" id="p-date" aria-label="Post ki date"></div>
         <div class="field"><label class="flabel" for="p-time">Time</label><input type="time" id="p-time" step="60" aria-label="Post ka waqt"></div>
         <p class="hintline" id="best-hint"></p>
+        <div class="field"><label class="flabel" for="p-tz">Timezone</label>
+          <select id="p-tz"><option value="Asia/Karachi">Pakistan (Asia/Karachi)</option><option value="Asia/Dubai">Dubai (Asia/Dubai)</option><option value="Europe/London">London</option><option value="America/New_York">New York</option><option value="America/Los_Angeles">Los Angeles</option><option value="UTC">UTC</option></select>
+          <p class="hintline">Schedule ka waqt isi timezone mein samjha jayega.</p></div>
+        <div class="field"><button type="button" class="ghost" id="queue-slot-btn">Agla queue time lagao</button>
+          <p class="hintline" id="slot-hint"></p></div>
         <div class="field"><label class="flabel" for="p-workspace">Kis ke liye hai</label>
           <select id="p-workspace" aria-label="Personal post ya team workspace">
             <option value="">Sirf meri post (personal)</option>
@@ -127,6 +138,8 @@
         <div class="field"><label class="flabel" for="p-status">Status</label>
           <select id="p-status"><option value="draft">Draft</option><option value="review">Review — client ko dikhana hai</option><option value="ready">Ready</option><option value="posted">Posted</option></select></div>
         <div class="field"><label class="flabel" for="p-media">Photo ya video ka link</label>
+          <input id="p-media-file" type="file" accept="image/*,video/*" aria-label="Phone ya computer se photo video chuno">
+          <p class="hintline">Photo/video yahan se chuno (image 1.5 MB tak save hogi) ya neeche link do.</p>
           <input id="p-media" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Media link" placeholder="Drive ka link waghera"></div>
         <div class="field"><label class="flabel" for="p-comment">Pehla comment (hashtags yahan)</label>
           <input id="p-comment" maxlength="2200" autocapitalize="off" spellcheck="false" aria-label="Pehla comment, hashtags" placeholder="#videoeditor #reels"><div class="chips" id="tag-suggest" aria-label="Hashtag sets"></div></div>
@@ -199,10 +212,11 @@
 
   <section id="s-accounts" class="section">
     <h2 class="pagetitle">Mere accounts</h2>
-    <p class="sub">Har account ke neeche note likh saktay ho, followers ya jo yaad rakhna hai. Note likh kar bahar click karo, save ho jayega.</p>
+    <p class="sub">Har account ke neeche note likh saktay ho, followers ya jo yaad rakhna hai. Note likh kar bahar click karo, save ho jayega. Handle ghalat hai to Edit dabao, apna account add bhi kar saktay ho.</p>
     <div class="toolbar"><input id="acc-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Account dhundo" placeholder="Account dhundo" data-act="debouncedRender" data-ev="input" data-args='["renderAccounts"]'><select id="acc-group" aria-label="Platform group se filter karo" data-act="renderAccounts" data-ev="change"><option value="">Sab group</option><option value="video">Video walay</option><option value="text">Likhne walay</option><option value="chat">Chat walay</option></select>
       <select id="acc-conn" aria-label="Connected haal se filter karo" data-act="renderAccounts" data-ev="change"><option value="">Sab haal</option><option value="connected">Connected / nishaan laga</option><option value="disconnected">Abhi nahi</option></select>
       <span class="resultcount" id="acc-count" role="status"></span></div>
+    <div class="row mb4"><button type="button" class="btn" id="add-account-btn">Apna account add karo</button></div>
     <div class="list" id="accounts"></div>
   </section>
 
@@ -355,6 +369,11 @@
       <button type="button" class="ghost" data-act="acceptInvite" data-ev="click" data-args='["$this"]'>Team join karo</button>
     </div></details>
     <h2 class="sectitle">Members</h2>
+    <div class="row mb4">
+      <button type="button" class="ghost" id="ws-rename-btn">Workspace ka naam badlo</button>
+      <button type="button" class="ghost" id="ws-leave-btn">Team chor do</button>
+      <button type="button" class="ghost" id="ws-delete-btn">Workspace delete karo</button>
+    </div>
     <div class="list" id="team-list"></div>
     <h2 class="sectitle">Team ka record</h2>
     <p class="sub mb3">Connect, invite, approve aur role badalne ka record. Ye sirf admin aur owner ko dikhta hai.</p>
@@ -407,13 +426,19 @@
     <p class="sub mb3">Follow-up due ho ya token expire honay wala ho to browser khabar de. Sirf tumhari ijazat se chalta hai.</p>
     <div class="row mb4"><button type="button" class="ghost" data-act="enableNotifications" data-ev="click" data-args='["$this"]'>Khabar on karo</button>
     <span class="meta-text" id="notify-state" role="status"></span></div>
-    <h2 class="sectitle">Data backup</h2>
+    <h2 class="sectitle">Queue ke waqt</h2>
+      <p class="sub">Roz kin waqton par post jaye. Composer mein "Agla queue time lagao" dabane se agla khali waqt lag jayega.</p>
+      <div class="row"><input id="slot-times" aria-label="Queue ke waqt, comma se alag" placeholder="09:00, 13:00, 19:00">
+      <button type="button" class="btn" id="slot-save">Waqt save karo</button></div>
+      <h2 class="sectitle">Data backup</h2>
     <p class="sub mb4">Data is browser mein hai. Browser ka data saaf hua to ye bhi jayega, is liye kabhi kabhi export kar lena. <span id="backup-note" role="status"></span></p>
     <div class="row">
       <button type="button" class="ghost" data-act="exportData" data-ev="click">Export karo</button>
       <label class="ghost importlabel filelabel2">Import karo<input type="file" accept=".json" class="sr-file0" data-act="importData" data-ev="change" data-args='["$this"]'></label>
+      <button type="button" class="ghost" id="reset-data-btn">Saara data saaf karo</button>
+      <button type="button" class="ghost" id="delete-account-btn">Backend account delete karo</button>
     </div>
-    <h2 class="sectitle">Backend (optional)</h2>
+    <h2 class="sectitle" id="backend-anchor">Backend (optional)</h2>
     <p class="sub mb4">Backend chal raha ho to data server par bhi save ho jata hai, har device se milta hai. Na ho to tool pehle ki tarah sirf is browser mein chalta hai. Backend ka address aur login yahan daalo, phir sync karo.</p>
     <div class="row row-end3">
       <div class="grow2-220"><label class="flabel" for="be-url">Backend address</label>
@@ -468,7 +493,7 @@
 <dialog class="ask" id="ask-dialog" aria-labelledby="ask-msg">
   <div class="ask-pad">
     <p class="ask-msg" id="ask-msg"></p>
-    <input id="ask-input" autocomplete="off" hidden>
+    <input id="ask-input" autocomplete="off" aria-labelledby="ask-msg" hidden>
     <div class="ask-actions">
       <button type="button" class="ghost" id="ask-cancel">Cancel</button>
       <button type="button" class="btn" id="ask-ok">Theek hai</button>

@@ -11,7 +11,7 @@ chalta rahega, koi feature band nahi hota. Backend sirf do cheezon ke
 liye hai: data ka sync/backup server par, aur scheduler ki publish queue.
 Publish khud backend bhi nahi karta: BulkPublish key ho to koshish hoti
 hai, na ho to post copy-paste queue mein jati hai (neeche tafseel hai).
-Kul 65 endpoints aur 115 tests hain.
+Kul 68 endpoints aur 170 tests hain.
 
 ## Kya hai andar
 
@@ -42,7 +42,7 @@ Phir:
 
 ```
 npm start        # http://localhost:3000
-npm test         # 115 tests
+npm test         # 170 tests
 # Server default sirf 127.0.0.1 par sunta hai. Reverse proxy ke peeche
 # bahar kholna ho to HOST=0.0.0.0 jaan boojh kar lagao (Cycle 9, 269).
 ```
@@ -243,5 +243,5 @@ chaho to karenge. Abhi ke liye SQLite wala backend sab se halka aur free hai.
 - `backend/src/auth.js` — scrypt + JWT
 - `backend/src/scheduler.js` — publish queue worker
 - `backend/mcp-server.js` — MCP tools
-- `backend/test/` — api, connect-team, analytics, cycle3, cycle4, cycle5, cycle6, cycle7, cycle8 aur cycle9 tests, kul 115 tests, `npm test`
+- `backend/test/` — api, connect-team, analytics, cycle3, cycle4, cycle5, cycle6, cycle7, cycle8, cycle9, cycle10, user100, cycle11, cycle12, cycle13 aur cycle14 tests, kul 170 tests, `npm test`
 - `backend/.env.example` — saaray env vars ki list

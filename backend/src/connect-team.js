@@ -18,9 +18,29 @@ const PROVIDERS = ['bulkpublish', 'upload-post', 'manual'];
 // test ke liye chalta hai), http par secret saaf safar nahi karta
 const secretUrlOk = (url) => {
   try { const u = new URL(url);
-    return u.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(u.hostname);
+    // Cycle 12 (333): password wala URL secret bhejne ke liye nahi chalta
+    return !u.username && !u.password
+      && (u.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(u.hostname));
   } catch { return false; }
 };
+// Cycle 10 (275): rastay/body wala id '0x1' ya true se record 1 nahi khulta
+const strictId = (v) => {
+  if (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 1000000000) return v;
+  if (typeof v === 'string' && /^\d+$/.test(v)) {
+    const n = Number(v);
+    if (n >= 1 && n <= 1000000000) return n;
+  }
+  return null;
+};
+// Cycle 11 (302): provider ka jawab be-had bara ho to pehle had check
+async function readJsonCapped(res) {
+  if (res && typeof res.text === 'function') {
+    const txt = await res.text();
+    if (txt.length > 1000000) throw new Error('Provider ka jawab bohat bara hai');
+    try { return JSON.parse(txt); } catch { return {}; }
+  }
+  return res.json().catch(() => ({}));
+}
 const providerEnv = (provider, suffix, env = process.env) =>
   env[`${String(provider).toUpperCase().replace(/-/g, '_')}_${suffix}`] || '';
 
@@ -31,10 +51,14 @@ function audit(db, workspaceId, actorId, action, target, detail = '') {
 
 // Har user ka aik personal workspace, pehli dafa khud ban jata hai
 function ensureWorkspace(db, userId) {
+  // Cycle 11 (308): personal workspace wohi hai jis ka owner khud ho.
+  // Pehle sab se pehla workspace milta tha, doosri team mein invite
+  // honay par connections wahan ja sakti theen.
   const existing = db.prepare(
     `SELECT w.* FROM workspaces w JOIN workspace_members m ON m.workspace_id = w.id
-     WHERE m.user_id = ? AND m.status = 'active' ORDER BY w.id LIMIT 1`
-  ).get(userId);
+     WHERE m.user_id = ? AND m.status = 'active' AND w.owner_id = ?
+     ORDER BY w.id LIMIT 1`
+  ).get(userId, userId);
   if (existing) return existing;
   const user = db.prepare('SELECT email, name FROM users WHERE id = ?').get(userId);
   const info = db.prepare('INSERT INTO workspaces (name, owner_id) VALUES (?, ?)')
@@ -49,10 +73,12 @@ function ensureWorkspace(db, userId) {
 }
 
 function memberRole(db, workspaceId, userId) {
-  if (!workspaceId) return null;
+  // Cycle 14 (378): true/[1]/'0x1' Number() se workspace 1 nahi khulta
+  const id = strictId(workspaceId);
+  if (!id) return null;
   const row = db.prepare(
     `SELECT role FROM workspace_members WHERE workspace_id = ? AND user_id = ? AND status = 'active'`
-  ).get(Number(workspaceId), userId);
+  ).get(id, userId);
   return row ? row.role : null;
 }
 
@@ -97,8 +123,7 @@ function markExpired(db, row) {
   const exp = parseExpiry(row.token_expires_at);
   if (!exp || exp > new Date()) return row;
   if (row.refresh_token_enc) return row; // refresh hook sambhal lega
-  db.prepare(`UPDATE social_connections SET status = 'reconnect_needed', updated_at = datetime('now') WHERE id = ?`)
-    .run(row.id);
+  db.prepare(`UPDATE social_connections SET status = 'reconnect_needed', updated_at = datetime('now') WHERE id = ? AND status = 'connected'`).run(row.id);
   audit(db, row.workspace_id, row.connected_by, 'connection.expired', `${row.platform} ${row.handle}`, 'Token expire, refresh token nahi tha');
   return { ...row, status: 'reconnect_needed' };
 }
@@ -114,7 +139,7 @@ async function refreshConnection(db, row, { key, fetchImpl = fetch, env = proces
   if (!refreshToken || !url) {
     const expAt = parseExpiry(row.token_expires_at);
     if (expAt && expAt <= new Date()) {
-      db.prepare(`UPDATE social_connections SET status = 'reconnect_needed', updated_at = datetime('now') WHERE id = ?`).run(row.id);
+      db.prepare(`UPDATE social_connections SET status = 'reconnect_needed', updated_at = datetime('now') WHERE id = ? AND status = ? AND refresh_token_enc IS ?`).run(row.id, row.status, row.refresh_token_enc);
       audit(db, row.workspace_id, row.connected_by, 'connection.reconnect_needed', `${row.platform} ${row.handle}`, 'Refresh route nahi mila');
       return { ok: false, status: 'reconnect_needed' };
     }
@@ -127,7 +152,7 @@ async function refreshConnection(db, row, { key, fetchImpl = fetch, env = proces
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ grant_type: 'refresh_token', refresh_token: refreshToken, platform: row.platform }),
     });
-    const data = await res.json().catch(() => ({}));
+    const data = await readJsonCapped(res);
     if (!res.ok || typeof data.access_token !== 'string' || !data.access_token) throw new Error(`Provider jawab: ${res.status}`);
     // Cycle 6 (204): ghalat expires_in par purani expiry rehti hai,
     // connection be-wajah reconnect par nahi jata
@@ -135,12 +160,23 @@ async function refreshConnection(db, row, { key, fetchImpl = fetch, env = proces
     const expiresAt = Number.isFinite(secs) && secs > 0 && secs <= 10 * 365 * 24 * 3600
       ? new Date(Date.now() + secs * 1000).toISOString().slice(0, 19).replace('T', ' ')
       : row.token_expires_at;
-    db.prepare(
+    // Cycle 10 (276): refresh chaltay hue disconnect ho jaye to naya
+    // token wapis zinda nahi hota. Update sirf tab jab haal aur purana
+    // refresh token waisa hi ho jaisa refresh shuru honay par tha.
+    const upd = db.prepare(
       `UPDATE social_connections SET access_token_enc = ?, refresh_token_enc = COALESCE(?, refresh_token_enc),
        token_expires_at = ?, status = 'connected', last_refreshed_at = datetime('now'),
-       last_checked_at = datetime('now'), updated_at = datetime('now') WHERE id = ?`
+       last_checked_at = datetime('now'), updated_at = datetime('now')
+       WHERE id = ? AND status = ? AND refresh_token_enc IS ?`
     ).run(encryptToken(data.access_token, key),
-      data.refresh_token ? encryptToken(data.refresh_token, key) : null, expiresAt, row.id);
+      typeof data.refresh_token === 'string' && data.refresh_token
+        ? encryptToken(data.refresh_token, key) : null,
+      expiresAt, row.id, row.status, row.refresh_token_enc);
+    if (!upd.changes) {
+      const cur = db.prepare('SELECT status FROM social_connections WHERE id = ?').get(row.id);
+      return { ok: false, status: cur ? cur.status : 'disconnected',
+        note: 'Connection beech mein badal gaya, naya token save nahi kiya' };
+    }
     audit(db, row.workspace_id, row.connected_by, 'connection.refreshed', `${row.platform} ${row.handle}`);
     return { ok: true, status: 'connected' };
   } catch (e) {
@@ -150,11 +186,11 @@ async function refreshConnection(db, row, { key, fetchImpl = fetch, env = proces
     const expAt = parseExpiry(row.token_expires_at);
     const stillValid = expAt && expAt > new Date();
     if (stillValid) {
-      db.prepare(`UPDATE social_connections SET last_checked_at = datetime('now'), updated_at = datetime('now') WHERE id = ?`).run(row.id);
+      db.prepare(`UPDATE social_connections SET last_checked_at = datetime('now'), updated_at = datetime('now') WHERE id = ? AND status = ? AND refresh_token_enc IS ?`).run(row.id, row.status, row.refresh_token_enc);
       audit(db, row.workspace_id, row.connected_by, 'connection.refresh_failed', `${row.platform} ${row.handle}`, e.message + ' (token abhi valid hai, connected raha)');
       return { ok: false, status: 'connected', note: 'Refresh nahi hua lekin token abhi valid hai, account connected raha' };
     }
-    db.prepare(`UPDATE social_connections SET status = 'reconnect_needed', last_checked_at = datetime('now'), updated_at = datetime('now') WHERE id = ?`).run(row.id);
+    db.prepare(`UPDATE social_connections SET status = 'reconnect_needed', last_checked_at = datetime('now'), updated_at = datetime('now') WHERE id = ? AND status = ? AND refresh_token_enc IS ?`).run(row.id, row.status, row.refresh_token_enc);
     audit(db, row.workspace_id, row.connected_by, 'connection.refresh_failed', `${row.platform} ${row.handle}`, e.message);
     return { ok: false, status: 'reconnect_needed' };
   }
@@ -232,18 +268,35 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
       return res.status(400).json({ error: 'Platform, handle aur provider text mein likho' });
     }
     const platform = String(req.body.platform || '');
-    const handle = String(req.body.handle || '').trim().slice(0, 120);
-    const provider = String(req.body.provider || 'bulkpublish').toLowerCase().slice(0, 40);
+    // Cycle 12 (341): lamba handle chup chaap kat kar doosra account
+    // nahi banta, saaf mana hai
+    if (String(req.body.handle || '').trim().length > 120) {
+      return res.status(400).json({ error: 'Account handle 120 characters ke andar rakho' });
+    }
+    const handle = String(req.body.handle || '').trim();
+    const provider = String(req.body.provider || 'bulkpublish').toLowerCase();
     if (!PLATFORMS.includes(platform)) return res.status(400).json({ error: 'Platform sahi nahi hai' });
     if (!PROVIDERS.includes(provider)) return res.status(400).json({ error: 'Provider sahi nahi hai (bulkpublish, upload-post ya manual)' });
     if (!handle.trim()) return res.status(400).json({ error: 'Account handle lazmi hai, baghair handle konsa account connect hoga ye saaf nahi' });
     const state = crypto.randomBytes(24).toString('base64url');
+    // Cycle 14 (377): '@handle' aur 'handle' aik hi connection hai,
+    // doosri row ban kar guard ko kai account nahi dikhati
     const existing = db.prepare(
-      'SELECT * FROM social_connections WHERE workspace_id = ? AND platform = ? AND handle = ?'
+      `SELECT * FROM social_connections WHERE workspace_id = ? AND platform = ?
+       AND lower(ltrim(handle, '@')) = lower(ltrim(?, '@')) ORDER BY id LIMIT 1`
     ).get(ctx.ws.id, platform, handle);
     let id;
     if (existing) {
       id = existing.id;
+      // Cycle 12 (326): chalta connection doosray provider par le
+      // jane se purana token/external id naye provider ke naam lag
+      // jata tha aur status connected hi rehta tha. Provider badalna
+      // hai to pehle disconnect karo, phir naye provider se connect.
+      if (existing.status === 'connected' && existing.provider !== provider) {
+        return res.status(409).json({
+          error: `Ye account pehle se ${existing.provider} se connected hai. Provider badalna hai to pehle disconnect karo, phir ${provider} se connect karo.`,
+        });
+      }
       // Issue 161: chalta hua connection dobara connect shuru karne par
       // pending nahi hota; purana connected haal mehfooz rehta hai jab tak
       // naya connect mukammal na ho jaye (beech mein cancel ho to purana chalega).
@@ -271,8 +324,8 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
   //     hum sirf external_account_id save karte hain
   // (b) direct token: access/refresh token encrypted save hota hai, kabhi wapis nahi jata
   app.post('/api/connections/complete', requireAuth, async (req, res) => {
-    const id = Number(req.body.connection_id);
-    const row = db.prepare('SELECT * FROM social_connections WHERE id = ?').get(id);
+    const id = strictId(req.body.connection_id);
+    const row = id ? db.prepare('SELECT * FROM social_connections WHERE id = ?').get(id) : null;
     if (!row) return res.status(404).json({ error: 'Connection nahi mila' });
     const role = memberRole(db, row.workspace_id, req.userId);
     if (!role || ROLE_RANK[role] < ROLE_RANK.admin) {
@@ -284,6 +337,15 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
       if (req.body[f] !== undefined && req.body[f] !== null && typeof req.body[f] !== 'string') {
         return res.status(400).json({ error: `${f} text mein bhejo` });
       }
+    }
+    // Cycle 13 (349): lambi value chup chaap kat kar doosri pehchan
+    // nahi banti, aur be-had bara token encrypted save nahi hota
+    if (String(req.body.external_account_id || '').length > 200
+        || String(req.body.scopes || '').length > 500
+        || String(req.body.access_token || '').length > 8192
+        || String(req.body.refresh_token || '').length > 8192
+        || String(req.body.state || '').length > 200) {
+      return res.status(400).json({ error: 'Connect ki maloomat bohat lambi hai, dobara shuru karo' });
     }
     if (!req.body.state || hashState(req.body.state) !== row.state_hash) {
       return res.status(400).json({ error: 'State match nahi hua, connect dobara shuru karo' });
@@ -331,7 +393,7 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
           body: JSON.stringify({ platform: row.platform, handle: row.handle,
             external_account_id: String(req.body.external_account_id || '') }),
         });
-        const vdata = await vr.json().catch(() => ({}));
+        const vdata = await readJsonCapped(vr);
         const handleOk = !vdata.handle
           || String(vdata.handle).toLowerCase().replace(/^@/, '') === String(row.handle).toLowerCase().replace(/^@/, '');
         // Cycle 7 (222): provider doosray platform ka account confirm
@@ -346,7 +408,17 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
             status: row.status,
           });
         }
-        verifiedExternalId = String(vdata.external_account_id || vdata.account_id || '');
+        // Cycle 13 (349): provider object/array bheje to
+        // '[object Object]' pehchan ban kar save nahi hoti
+        const rawExt = vdata.external_account_id ?? vdata.account_id ?? '';
+        if ((typeof rawExt !== 'string' && typeof rawExt !== 'number')
+            || String(rawExt).length > 200) {
+          return res.status(409).json({
+            error: 'Provider ne account ki pehchan sahi shakal mein nahi bheji, connected nahi lagaya.',
+            status: row.status,
+          });
+        }
+        verifiedExternalId = String(rawExt);
       } catch (e) {
         return res.status(502).json({ error: 'Provider verify tak nahi pahuncha, connected nahi lagaya. Dobara try karo.' });
       }
@@ -356,8 +428,8 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
     // warna ghalat expiry connection ko foran expire dikha deti thi
     let expiresAt = null;
     if (req.body.expires_in !== undefined && req.body.expires_in !== null && req.body.expires_in !== '') {
-      const secs = Number(req.body.expires_in);
-      if (!Number.isFinite(secs) || secs <= 0 || secs > 10 * 365 * 24 * 3600) {
+      const secs = req.body.expires_in;
+      if (typeof secs !== 'number' || !Number.isFinite(secs) || secs <= 0 || secs > 10 * 365 * 24 * 3600) {
         return res.status(400).json({ error: 'expires_in sahi number nahi hai' });
       }
       expiresAt = new Date(Date.now() + secs * 1000).toISOString().slice(0, 19).replace('T', ' ');
@@ -374,10 +446,10 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
        WHERE id = ? AND state_hash = ?`
     ).run(
       String((typeof verifiedExternalId === 'string' && verifiedExternalId)
-        || req.body.external_account_id || row.handle || '').slice(0, 200),
+        || req.body.external_account_id || row.handle || ''),
       req.body.access_token ? encryptToken(req.body.access_token, key) : null,
       req.body.refresh_token ? encryptToken(req.body.refresh_token, key) : null,
-      expiresAt, String(req.body.scopes || '').slice(0, 500), id, row.state_hash
+      expiresAt, String(req.body.scopes || ''), id, row.state_hash
     );
     // Cycle 4 (181): do complete aik saath ayen to sirf pehla jeet-ta hai
     if (!db.prepare('SELECT changes() c').get().c) {
@@ -389,7 +461,8 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
   });
 
   const ownConnection = (req, res, minRole = 'admin') => {
-    const row = db.prepare('SELECT * FROM social_connections WHERE id = ?').get(Number(req.params.id));
+    const connId = strictId(req.params.id);
+    const row = connId ? db.prepare('SELECT * FROM social_connections WHERE id = ?').get(connId) : null;
     if (!row) { res.status(404).json({ error: 'Connection nahi mila' }); return null; }
     const role = memberRole(db, row.workspace_id, req.userId);
     if (!role || ROLE_RANK[role] < ROLE_RANK[minRole]) {
@@ -433,7 +506,9 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
 
   app.post('/api/workspaces', requireAuth, (req, res) => {
     if (typeof req.body.name !== 'string') return res.status(400).json({ error: 'Workspace ka naam likho' });
-    const name = req.body.name.trim().slice(0, 120);
+    // Cycle 12 (341): lamba naam chup chaap nahi kat-ta
+    if (req.body.name.trim().length > 120) return res.status(400).json({ error: 'Workspace ka naam 120 characters ke andar rakho' });
+    const name = req.body.name.trim();
     if (!name) return res.status(400).json({ error: 'Workspace ka naam likho' });
     // Cycle 4 (180): workspace + owner member + audit aik saath, adhoora nahi
     let id;
@@ -450,6 +525,47 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
       db.exec('RELEASE ws_create');
     } catch (e) { db.exec('ROLLBACK TO ws_create'); db.exec('RELEASE ws_create'); throw e; }
     res.status(201).json({ workspace: { id, name, owner_id: req.userId, role: 'owner' } });
+  });
+
+
+  // Basic: workspace rename/delete/leave — pehle ye tha hi nahi, banda phansa rehta tha
+  app.put('/api/workspaces/:id', requireAuth, (req, res) => {
+    const ctx = workspaceFor(req, res, 'owner');
+    if (!ctx) return;
+    const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+    if (!name || name.length > 120) return res.status(400).json({ error: 'Workspace ka naam 1-120 characters rakho' });
+    db.prepare('UPDATE workspaces SET name = ? WHERE id = ?').run(name, ctx.ws.id);
+    audit(db, ctx.ws.id, req.userId, 'workspace.renamed', name);
+    res.json({ ok: true, workspace: { id: ctx.ws.id, name } });
+  });
+
+  app.delete('/api/workspaces/:id', requireAuth, (req, res) => {
+    const ctx = workspaceFor(req, res, 'owner');
+    if (!ctx) return;
+    const mine = db.prepare('SELECT COUNT(*) c FROM workspaces WHERE owner_id = ?').get(req.userId).c;
+    if (mine <= 1) return res.status(400).json({ error: 'Akhri workspace delete nahi hota, pehle doosra banao' });
+    db.exec('SAVEPOINT ws_delete');
+    try {
+      db.prepare('DELETE FROM workspace_members WHERE workspace_id = ?').run(ctx.ws.id);
+      db.prepare('UPDATE posts SET workspace_id = NULL WHERE workspace_id = ?').run(ctx.ws.id);
+      db.prepare('DELETE FROM workspaces WHERE id = ?').run(ctx.ws.id);
+      db.exec('RELEASE ws_delete');
+    } catch (e) { db.exec('ROLLBACK TO ws_delete'); db.exec('RELEASE ws_delete'); throw e; }
+    res.json({ ok: true, deleted: true });
+  });
+
+  app.post('/api/workspaces/:id/leave', requireAuth, (req, res) => {
+    const ctx = workspaceFor(req, res, 'viewer');
+    if (!ctx) return;
+    if (ctx.role === 'owner') {
+      const owners = db.prepare(
+        `SELECT COUNT(*) c FROM workspace_members WHERE workspace_id = ? AND role = 'owner' AND status = 'active'`
+      ).get(ctx.ws.id).c;
+      if (owners <= 1) return res.status(400).json({ error: 'Tum akhri owner ho. Pehle kisi ko owner banao ya workspace delete karo' });
+    }
+    db.prepare('DELETE FROM workspace_members WHERE workspace_id = ? AND user_id = ?').run(ctx.ws.id, req.userId);
+    audit(db, ctx.ws.id, req.userId, 'team.left', ctx.ws.name);
+    res.json({ ok: true, left: true });
   });
 
   app.get('/api/workspaces/:id/members', requireAuth, (req, res) => {
@@ -485,6 +601,11 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
     if (ctx.role === 'admin' && role === 'admin') return res.status(403).json({ error: 'Admin doosra admin nahi bana sakta, owner karega' });
     const existing = db.prepare('SELECT * FROM workspace_members WHERE workspace_id = ? AND email = ?').get(ctx.ws.id, email);
     if (existing && existing.status === 'active') return res.status(409).json({ error: 'Ye banda pehle se team mein hai' });
+    // Cycle 11 (307): admin dobara invite karke invite hue admin/owner
+    // ka role neeche nahi kar sakta
+    if (ctx.role === 'admin' && existing && ['admin', 'owner'].includes(existing.role)) {
+      return res.status(403).json({ error: 'Admin doosray admin ka invite nahi badal sakta, owner karega' });
+    }
     const invitedUser = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
     const token = crypto.randomBytes(24).toString('base64url');
     if (existing) {
@@ -510,9 +631,10 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
   app.post('/api/workspaces/:id/accept', requireAuth, (req, res) => {
     const user = db.prepare('SELECT email FROM users WHERE id = ?').get(req.userId);
     if (!user) return res.status(404).json({ error: 'User nahi mila' });
-    const member = db.prepare(
+    const acceptWsId = strictId(req.params.id);
+    const member = acceptWsId ? db.prepare(
       `SELECT * FROM workspace_members WHERE workspace_id = ? AND email = ? AND status = 'invited'`
-    ).get(Number(req.params.id), user.email);
+    ).get(acceptWsId, user.email) : null;
     if (!member || !req.body.token || hashState(req.body.token) !== member.invite_token_hash) {
       return res.status(400).json({ error: 'Invite token sahi nahi hai ya invite is email ke liye nahi hai' });
     }
@@ -533,7 +655,7 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
     const role = String(req.body.role || '');
     if (!ROLES.includes(role)) return res.status(400).json({ error: 'Role sahi nahi hai' });
     const member = db.prepare('SELECT * FROM workspace_members WHERE id = ? AND workspace_id = ?')
-      .get(Number(req.params.memberId), ctx.ws.id);
+      .get(strictId(req.params.memberId) || -1, ctx.ws.id);
     if (!member) return res.status(404).json({ error: 'Member nahi mila' });
     // Cycle 5: invite wala banda owner nahi banta jab tak join na kar le,
     // warna workspace ka owner_id puranay owner par atka rehta tha
@@ -568,7 +690,7 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
     const ctx = workspaceFor(req, res, 'admin');
     if (!ctx) return;
     const member = db.prepare('SELECT * FROM workspace_members WHERE id = ? AND workspace_id = ?')
-      .get(Number(req.params.memberId), ctx.ws.id);
+      .get(strictId(req.params.memberId) || -1, ctx.ws.id);
     if (!member) return res.status(404).json({ error: 'Member nahi mila' });
     if (member.role === 'owner') return res.status(400).json({ error: 'Owner ko team se nahi nikaal sakte' });
     if (ctx.role === 'admin' && member.role === 'admin') {
@@ -582,12 +704,14 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
   app.get('/api/workspaces/:id/audit', requireAuth, (req, res) => {
     const ctx = workspaceFor(req, res, 'admin');
     if (!ctx) return;
-    const limit = req.query.limit === undefined ? 200 : Number(req.query.limit);
-    const offset = req.query.offset === undefined ? 0 : Number(req.query.offset);
-    if (!Number.isInteger(limit) || limit < 1 || limit > 500
-        || !Number.isInteger(offset) || offset < 0) {
-      return res.status(400).json({ error: 'limit 1-500 aur offset 0 ya zyada ho' });
+    const rawLimit = req.query.limit === undefined ? '200' : req.query.limit;
+    const rawOffset = req.query.offset === undefined ? '0' : req.query.offset;
+    if (typeof rawLimit !== 'string' || typeof rawOffset !== 'string'
+        || !/^\d+$/.test(rawLimit) || !/^\d+$/.test(rawOffset)
+        || Number(rawLimit) < 1 || Number(rawLimit) > 500 || Number(rawOffset) > 1000000000) {
+      return res.status(400).json({ error: 'limit 1-500 aur offset 0 se 1000000000 tak ho' });
     }
+    const limit = Number(rawLimit), offset = Number(rawOffset);
     const total = db.prepare('SELECT COUNT(*) c FROM audit_log WHERE workspace_id = ?').get(ctx.ws.id).c;
     const rows = db.prepare(
       `SELECT a.id, a.action, a.target, a.detail, a.created_at, u.email AS actor_email
