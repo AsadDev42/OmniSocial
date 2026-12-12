@@ -1,5 +1,16 @@
 # OmniSocial — Changelog
 
+## Skills pass — 2026-12-12
+
+- Saari Git skills/MCP check karke relevant implement ki, tafseel
+  SKILLS-APPLIED.md mein (jo relevant nahi, wajah ke saath)
+- Light theme toggle, PWA install + offline, delete Undo, inline
+  validation, composer draft autosave, hash deep links
+- Data safety: kharab localStorage sanitize, storage full par saaf
+  message, clipboard fallback, local date fix, calendar fix
+- OG image PNG 1200x630, Twitter large card, schema featureList
+
+
 ## Final sweep — 2026-12-12
 
 - Security: mukammal XSS escape, safe links (sirf http/https), import
@@ -89,3 +100,14 @@ Website aur SMM tool ke ilawa product ko ready karnay wala saara samaan:
 - Caption templates, best post times, weekly content plan
 - Manual analytics tracker aur AI prompt bank
 - Data browser ke localStorage mein, koi server/login nahi
+
+## Backend (2026-12-12)
+- Node.js + Express API `backend/` mein: auth (scrypt + JWT), posts/accounts/
+  outreach/analytics/library/bio-links CRUD, sync, publish queue
+- SQLite database (node:sqlite), schema migrations ke saath
+- Scheduler worker: ready posts waqt par queue mein, BulkPublish hook
+  (key na ho to copy-paste mode)
+- MCP server: 9 tools (posts, accounts, outreach, analytics, queue)
+- Tool mein optional backend mode: Library se login aur sync,
+  na ho to localStorage pehle ki tarah
+- 8 API tests pass, deploy guide BACKEND.md mein

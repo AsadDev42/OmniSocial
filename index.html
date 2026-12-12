@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#141415">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>OmniSocial Tool — Free Social Media Scheduler</title>
 <meta name="description" content="Open OmniSocial: free social media scheduler with post queue, content calendar, brand outreach and analytics. No login, data stays in your browser.">
@@ -14,6 +14,9 @@
 <meta property="og:description" content="Post queue, calendar and brand outreach in one free file.">
 <meta property="og:url" content="https://asaddev42.github.io/OmniSocial/">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%2319191b'/><circle cx='50' cy='50' r='14' fill='%238b5cf6'/></svg>">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script>try{var th=localStorage.getItem("sm-theme");if(th)document.documentElement.dataset.theme=th}catch(e){}</script>
 <link rel="stylesheet" href="design-tokens.css">
 <style>
   *{box-sizing:border-box;margin:0}
@@ -140,6 +143,13 @@
   @media(max-width:760px){input,select,textarea{font-size:var(--text-read)}}
   @media(forced-colors:active){.panel,.cal{border:1px solid ButtonText}}
   @media print{aside,#toast{display:none}body{background:#fff;color:#000}main{max-width:none}}
+  h1,.pagetitle,.sectitle{text-wrap:balance}.sub,.desc,.text{text-wrap:pretty}
+  .field-error{color:var(--color-danger);font-size:var(--text-sm);margin-top:var(--space-2);min-height:18px}
+  [aria-invalid="true"]{border-color:var(--color-danger)}
+  #toast button{background:none;border:0;color:var(--color-accent-hover);font:inherit;font-weight:var(--weight-semibold);cursor:pointer;padding:0 0 0 var(--space-4);min-height:32px}
+  #toast.action{pointer-events:auto}
+  .themebtn{margin-top:var(--space-4)}
+  @media(max-width:760px){nav{mask-image:linear-gradient(to right,#000 92%,transparent)}}
   @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -165,6 +175,7 @@
   </nav>
   <div class="sidefoot">
     Data is browser mein hai.<br>
+    <button type="button" class="ghost small themebtn" id="theme-toggle" aria-pressed="false">Light theme</button><br>
     <a href="website/index.html">Website</a><br><a href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener">GitHub</a>
   </div>
 </aside>
@@ -213,7 +224,9 @@
           <button type="button" class="ghost" onclick="copyAllPlatforms()">Sab platforms ke liye copy</button>
           <button type="button" class="ghost" onclick="bestTime()">Best time lagao</button>
           <span class="meta-text" id="p-count"></span>
+          <button type="button" class="ghost" id="cancel-edit" hidden onclick="cancelEdit()">Edit cancel karo</button>
         </div>
+        <p class="field-error" id="p-error" role="alert"></p>
         <h3 class="sectitle">Templates</h3>
         <p class="sub" style="margin-bottom:var(--space-3)">Click karo, caption upar aa jayega. Phir apne alfaaz mein badal lena, waisa ka waisa mat bhejna.</p>
         <div class="list" id="templates"></div>
@@ -335,6 +348,21 @@
       <button type="button" class="ghost" onclick="exportData()">Export karo</button>
       <label class="ghost importlabel" style="cursor:pointer;display:inline-flex;align-items:center;min-height:40px;padding:0 var(--space-3);border:1px solid var(--color-border);border-radius:var(--button-radius);color:var(--color-text-secondary)">Import karo<input type="file" accept=".json" style="display:none" onchange="importData(this)"></label>
     </div>
+    <h3 class="sectitle">Backend (optional)</h3>
+    <p class="sub" style="margin-bottom:var(--space-4)">Backend chal raha ho to data server par bhi save ho jata hai, har device se milta hai. Na ho to tool pehle ki tarah sirf is browser mein chalta hai. Backend ka address aur login yahan daalo, phir sync karo.</p>
+    <div class="row" style="margin-bottom:var(--space-3)">
+      <input id="be-url" type="url" inputmode="url" autocomplete="off" aria-label="Backend address" placeholder="Backend address, maslan https://omnisocial.onrender.com" style="flex:2;min-width:220px">
+      <input id="be-email" type="email" autocomplete="username" aria-label="Email" placeholder="Email" style="flex:1;min-width:160px">
+      <input id="be-pass" type="password" autocomplete="current-password" aria-label="Password" placeholder="Password" style="flex:1;min-width:140px">
+    </div>
+    <div class="row">
+      <button type="button" class="ghost" onclick="backendAuth('register')">Account banao</button>
+      <button type="button" class="ghost" onclick="backendAuth('login')">Login karo</button>
+      <button type="button" class="btn" onclick="backendPush()">Data server par bhejo</button>
+      <button type="button" class="ghost" onclick="backendPull()">Server se data lao</button>
+    </div>
+    <p class="sub" id="be-status" role="status" style="margin-top:var(--space-3)"></p>
+
   </section>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -378,7 +406,9 @@ const AGENTS=[
  ["Creative studio","Caption, hook, reel script aur design ideas.","Aadha bana hai","todo","The Agency ke 271 agents lage hain, tool mein aik click wala button baqi hai"],
  ["Growth planner","Haftay ka plan, best times, konsi post kab jaye.","Aadha bana hai","todo","Plan aur best times yahan hain, analytics se seekhna baqi hai"],
  ["Meta ads","Campaigns, budget aur results dekhna.","Abhi plan hai","todo","Connector hai, ad account connect karna baqi hai. Paisa meri approval ke baghair nahi lagega"]];
-const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){localStorage.setItem(k,JSON.stringify(v))}};
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){toast("Save nahi hua, browser storage bhara hai. Library se backup export karke purana data saaf karo");return false}}};
+const localDate=(d=new Date())=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+let uidSeq=0;const uid=()=>Date.now()*1000+(uidSeq++%1000);
 const CONNECT_PLATFORMS=[
  {name:"Instagram",hint:"@asadf_creations aur @pixel_2tech, dono alag connect karo",color:"#e1306c"},
  {name:"LinkedIn",hint:"Apna profile ya company page",color:"#0a66c2"},
@@ -392,11 +422,28 @@ let editId=null,toastTimer=null;
 const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 const safeUrl=u=>{try{const x=new URL(String(u));return(x.protocol==="http:"||x.protocol==="https:")?x.href:""}catch(e){return""}};
 const numId=v=>Number.isFinite(+v)?+v:0;
-function copyText(txt,msg){navigator.clipboard.writeText(txt).then(()=>toast(msg)).catch(()=>toast("Copy nahi hua, khud select karke copy karo"));}
-function toast(msg){
+const _str=(v,n)=>String(v??"").slice(0,n||500);
+const _arr=v=>Array.isArray(v)?v:[];
+posts=_arr(posts).filter(x=>x&&typeof x==="object").map(x=>({id:numId(x.id)||uid(),platform:_str(x.platform,40)||"Instagram",text:_str(x.text,5000),comment:_str(x.comment,1000),media:safeUrl(x.media),date:/^\d{4}-\d{2}-\d{2}$/.test(x.date)?x.date:"",time:_str(x.time,10),status:["draft","review","ready","posted"].includes(x.status)?x.status:"draft",recycle:[7,14,30].includes(+x.recycle)?+x.recycle:0}));
+outreach=_arr(outreach).filter(x=>x&&typeof x==="object").map(x=>({id:numId(x.id)||uid(),brand:_str(x.brand,120),from:_str(x.from,60),date:/^\d{4}-\d{2}-\d{2}$/.test(x.date)?x.date:localDate(),status:["sent","followup","replied"].includes(x.status)?x.status:"sent"}));
+stats=_arr(stats).filter(x=>x&&typeof x==="object").map(x=>({date:_str(x.date,20),platform:_str(x.platform,40),followers:Math.max(0,+x.followers||0),reach:Math.max(0,+x.reach||0)}));
+bio=_arr(bio).filter(x=>x&&typeof x==="object"&&safeUrl(x.url)).map(x=>({name:_str(x.name,120),url:safeUrl(x.url)}));
+if(!notes||typeof notes!=="object"||Array.isArray(notes))notes={};
+if(!connected||typeof connected!=="object"||Array.isArray(connected))connected={};
+function copyText(txt,msg){
+  const done=()=>toast(msg),fail=()=>toast("Copy nahi hua, khud select karke copy karo");
+  if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(txt).then(done).catch(fail);return}
+  const ta=document.createElement("textarea");ta.value=txt;ta.style.position="fixed";ta.style.opacity="0";
+  document.body.appendChild(ta);ta.select();
+  try{document.execCommand("copy")?done():fail()}catch(e){fail()}
+  ta.remove();
+}
+function toast(msg,undoFn){
   const el=document.getElementById("toast");
-  el.textContent=msg;el.classList.add("show");
-  clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),2200);
+  el.textContent=msg;el.classList.add("show");el.classList.toggle("action",!!undoFn);
+  if(undoFn){const b=document.createElement("button");b.type="button";b.textContent="Undo";
+    b.onclick=()=>{undoFn();el.classList.remove("show","action")};el.appendChild(b);}
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show","action"),undoFn?6000:2200);
 }
 function dueCount(){
   return outreach.filter(o=>{
@@ -421,11 +468,14 @@ document.getElementById("nav").addEventListener("click",e=>{
   document.getElementById("s-"+b.dataset.s).classList.add("active");
   if(b.dataset.s==="calendar")renderCal();
   if(b.dataset.s==="dashboard")renderDash();
+  history.replaceState(null,"","#"+b.dataset.s);
 });
+function openSection(name){const b=document.querySelector('nav button[data-s="'+name+'"]');if(b)b.click();}
+window.addEventListener("hashchange",()=>openSection(location.hash.slice(1)));
 
 function postHTML(p){
   return `<div class="item"><div class="main">
-    <div class="meta"><span>${esc(p.platform)}</span><span>${esc(p.date||"date nahi lagi")}${p.time?" "+esc(p.time):""}</span><span class="badge ${esc(p.status)}">${{draft:"Draft",review:"Review mein hai",ready:"Ready",posted:"Posted"}[p.status]||p.status}</span></div>
+    <div class="meta"><span>${esc(p.platform)}</span><span>${esc(p.date||"date nahi lagi")}${p.time?" "+esc(p.time):""}</span>${p.date&&p.date<localDate()&&p.status!=="posted"?'<span class="badge due">Date guzar gayi</span>':""}<span class="badge ${esc(p.status)}">${{draft:"Draft",review:"Review mein hai",ready:"Ready",posted:"Posted"}[p.status]||esc(p.status)}</span></div>
     <div class="text">${esc(p.text)}</div>
     ${p.comment?`<div class="desc" style="margin-top:2px">Pehla comment: ${esc(p.comment)}</div>`:""}
     ${p.recycle?`<div class="desc" style="margin-top:2px">Har ${esc(p.recycle)} din baad dobara chalegi</div>`:""}
@@ -470,20 +520,36 @@ function renderPosts(){
   document.getElementById("posts").innerHTML=list.length?list.map(postHTML).join(""):
     '<div class="empty"><b>Yahan kuch nahi mila.</b> Search badal kar dekho, ya nayi post likho.</div>';
 }
+function fieldError(msg,el){const e=document.getElementById("p-error");e.textContent=msg||"";
+  document.getElementById("p-text").removeAttribute("aria-invalid");
+  document.getElementById("p-media").removeAttribute("aria-invalid");
+  if(el){el.setAttribute("aria-invalid","true");el.focus();}
+  if(msg)toast(msg);}
+function cancelEdit(){editId=null;document.getElementById("cancel-edit").hidden=true;
+  document.getElementById("p-text").value="";fieldError("");updateCount();toast("Edit cancel ho gaya");}
 function addPost(){
-  const text=document.getElementById("p-text").value.trim();
-  if(!text)return toast("Pehle caption likho");
+  const textEl=document.getElementById("p-text"),text=textEl.value.trim();
+  const plat=document.getElementById("p-platform").value,lim=LIMITS[plat]||2200;
+  if(!text)return fieldError("Pehle caption likho, khali post queue mein nahi jayegi.",textEl);
+  if(text.length>lim)return fieldError(plat+" ki limit "+lim.toLocaleString("en")+" characters hai, caption "+(text.length-lim)+" zyada hai. Chhota karo ya platform badlo.",textEl);
+  const mediaEl=document.getElementById("p-media");
+  if(mediaEl.value.trim()&&!safeUrl(mediaEl.value.trim()))return fieldError("Media link http ya https se shuru hona chahiye, warna link kaam nahi karega.",mediaEl);
+  fieldError("");
+  if(!editId&&posts.some(x=>x.text===text&&x.platform===plat)&&!confirm("Yehi caption is platform par pehle se queue mein hai. Phir bhi add kar dein?"))return;
   const data={platform:document.getElementById("p-platform").value,date:document.getElementById("p-date").value,
     time:document.getElementById("p-time").value,status:document.getElementById("p-status").value,
     text:text,media:document.getElementById("p-media").value.trim(),comment:document.getElementById("p-comment").value.trim(),recycle:+document.getElementById("p-recycle").value};
-  if(editId){Object.assign(posts.find(p=>p.id===editId),data);editId=null;toast("Post update ho gayi");}
-  else{posts.push(Object.assign({id:Date.now()},data));toast("Queue mein aa gayi");}
-  store.set("sm-posts",posts);
+  if(editId){const cur=posts.find(p=>p.id===editId);
+    if(cur){Object.assign(cur,data);toast("Post update ho gayi");}else toast("Wo post ab queue mein nahi hai, nayi ban gayi hai"),posts.push(Object.assign({id:uid()},data));
+    editId=null;document.getElementById("cancel-edit").hidden=true;}
+  else{posts.push(Object.assign({id:uid()},data));toast("Queue mein aa gayi");}
+  store.set("sm-posts",posts);try{localStorage.removeItem("sm-composer-draft")}catch(e){}
   document.getElementById("p-text").value="";document.getElementById("p-media").value="";document.getElementById("p-comment").value="";
   updateCount();renderPosts();renderDash();
 }
 function editPost(id){
-  const p=posts.find(x=>x.id===id);editId=id;
+  const p=posts.find(x=>x.id===id);if(!p)return toast("Ye post ab nahi mili");
+  editId=id;document.getElementById("cancel-edit").hidden=false;
   document.getElementById("p-platform").value=p.platform;
   document.getElementById("p-date").value=p.date||"";
   document.getElementById("p-time").value=p.time||"";
@@ -494,41 +560,47 @@ function editPost(id){
   document.getElementById("p-recycle").value=p.recycle||0;
   document.querySelector('[data-s="composer"]').click();updateCount();
 }
-function dupPost(id){const p=posts.find(x=>x.id===id);posts.push(Object.assign({},p,{id:Date.now(),status:"draft"}));store.set("sm-posts",posts);renderPosts();renderDash();toast("Copy ban gayi, draft mein hai");}
-function copyPost(id){const p=posts.find(x=>x.id===id);copyText(p.text+(p.comment?"\n\nPehla comment: "+p.comment:""),"Caption copy ho gaya");}
+function dupPost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("Ye post ab nahi mili");posts.push(Object.assign({},p,{id:uid(),status:"draft"}));store.set("sm-posts",posts);renderPosts();renderDash();toast("Copy ban gayi, draft mein hai");}
+function copyPost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("Ye post ab nahi mili");copyText(p.text+(p.comment?"\n\nPehla comment: "+p.comment:""),"Caption copy ho gaya");}
 function copyAllPlatforms(){
   const t=document.getElementById("p-text").value.trim();if(!t)return toast("Pehle caption likho");
   const out=Object.keys(LIMITS).map(k=>`--- ${k} (${LIMITS[k]} chars) ---\n${t.slice(0,LIMITS[k])}`).join("\n\n");
   copyText(out,"Har platform ke hisaab se copy ho gaya");
 }
-function cycleStatus(id){const p=posts.find(x=>x.id===id);
+function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toast("Ye post ab nahi mili");
   p.status=p.status==="draft"?"review":p.status==="review"?"ready":p.status==="ready"?"posted":"draft";
   if(p.status==="posted"&&p.recycle){const d=new Date(p.date||Date.now());d.setDate(d.getDate()+ +p.recycle);
-    posts.push(Object.assign({},p,{id:Date.now()+1,status:"draft",date:d.toISOString().slice(0,10)}));
-    toast("Posted. Dobara wali copy "+d.toISOString().slice(0,10)+" ke draft mein lag gayi");}
+    posts.push(Object.assign({},p,{id:uid(),status:"draft",date:localDate(d)}));
+    toast("Posted. Dobara wali copy "+localDate(d)+" ke draft mein lag gayi");}
   store.set("sm-posts",posts);renderPosts();renderDash();}
-function recyclePost(id){const p=posts.find(x=>x.id===id);const days=+p.recycle||14;
+function recyclePost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("Ye post ab nahi mili");const days=+p.recycle||14;
   const d=new Date();d.setDate(d.getDate()+days);
-  posts.push(Object.assign({},p,{id:Date.now(),status:"draft",date:d.toISOString().slice(0,10)}));
+  posts.push(Object.assign({},p,{id:uid(),status:"draft",date:localDate(d)}));
   store.set("sm-posts",posts);renderPosts();renderDash();
-  toast("Phir chalane wali copy "+d.toISOString().slice(0,10)+" ke draft mein hai");}
+  toast("Phir chalane wali copy "+localDate(d)+" ke draft mein hai");}
 const BEST={Instagram:"19:30",LinkedIn:"10:00",Facebook:"14:00",YouTube:"18:30",TikTok:"20:00","X (Twitter)":"13:00",Threads:"09:00"};
 function bestTime(){const plat=document.getElementById("p-platform").value;
   document.getElementById("p-time").value=BEST[plat]||"19:00";
   if(!document.getElementById("p-date").value){const d=new Date();d.setDate(d.getDate()+1);
-    document.getElementById("p-date").value=d.toISOString().slice(0,10);}
+    document.getElementById("p-date").value=localDate(d);}
   toast(plat+" ka acha waqt lag gaya, Pakistan time");}
 function bulkAdd(){const lines=document.getElementById("bulk-text").value.split("\n").map(x=>x.trim()).filter(Boolean);
   if(!lines.length)return toast("Pehle posts likho, har line aik post");
-  let n=0;lines.forEach((line,i)=>{const parts=line.split("|").map(x=>x.trim());
+  let n=0,skipped=0;lines.forEach((line,i)=>{const parts=line.split("|").map(x=>x.trim());
     let date="",plat=document.getElementById("p-platform").value,text=line;
     if(parts.length>=3&&/^\d{4}-\d{2}-\d{2}$/.test(parts[0])){date=parts[0];plat=parts[1];text=parts.slice(2).join(" | ");}
     else if(parts.length===2&&/^\d{4}-\d{2}-\d{2}$/.test(parts[0])){date=parts[0];text=parts[1];}
     if(!text)return;
-    posts.push({id:Date.now()+i,platform:plat,date:date,time:BEST[plat]||"",status:date?"ready":"draft",text:text,media:"",comment:"",recycle:0});n++;});
+    if(!LIMITS[plat]){skipped++;return;}
+    if(date&&isNaN(new Date(date+"T00:00:00"))){skipped++;return;}
+    if(text.length>LIMITS[plat]){skipped++;return;}
+    posts.push({id:uid(),platform:plat,date:date,time:BEST[plat]||"",status:date?"ready":"draft",text:text,media:"",comment:"",recycle:0});n++;});
   store.set("sm-posts",posts);document.getElementById("bulk-text").value="";
-  renderPosts();renderDash();toast(n+" posts queue mein aa gayin");}
-function delPost(id){if(!confirm("Ye post delete kar dein?"))return;posts=posts.filter(x=>x.id!==id);store.set("sm-posts",posts);renderPosts();renderDash();toast("Delete ho gayi");}
+  renderPosts();renderDash();toast(n+" posts queue mein aa gayin"+(skipped?", "+skipped+" line skip hui (platform, date ya limit ghalat thi)":""));}
+function delPost(id){const i=posts.findIndex(x=>x.id===id);if(i<0)return;
+  const removed=posts[i];posts.splice(i,1);store.set("sm-posts",posts);renderPosts();renderDash();
+  if(editId===id)cancelEdit();
+  toast("Post delete ho gayi",()=>{posts.splice(Math.min(i,posts.length),0,removed);store.set("sm-posts",posts);renderPosts();renderDash();});}
 
 let calOffset=0;
 function calMove(d){calOffset=d===0?0:calOffset+d;renderCal();}
@@ -537,7 +609,7 @@ function calDay(ds){document.querySelector('[data-s="composer"]').click();
   document.getElementById("p-date").value=ds;
   toast(ds+" ki post likho");}
 function renderCal(){
-  const now=new Date();now.setMonth(now.getMonth()+calOffset);
+  const now=new Date();now.setDate(1);now.setMonth(now.getMonth()+calOffset);
   const y=now.getFullYear(),m=now.getMonth();
   document.getElementById("cal-title").textContent=now.toLocaleString("en",{month:"long",year:"numeric"})+" — jis din post lagi hai, wahan nazar ayegi";
   const first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate(),today=calOffset===0?new Date().getDate():-1;
@@ -546,18 +618,18 @@ function renderCal(){
   for(let d=1;d<=days;d++){
     const ds=y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0");
     const dayPosts=posts.filter(p=>p.date===ds);
-    html+=`<button type="button" class="day ${d===today?"today":""}" aria-label="${ds} ki post banao" onclick="calDay('${ds}')"><div class="dnum">${d}${d===today?" (aaj)":""}</div>${dayPosts.map(p=>`<div class="chip"><b style="color:var(--color-text);font-weight:var(--weight-medium)">${esc(p.platform)}</b> ${esc(p.text.slice(0,28))}…</div>`).join("")}</button>`;
+    html+=`<button type="button" class="day ${d===today?"today":""}" aria-label="${ds} ki post banao" onclick="calDay('${ds}')"><div class="dnum">${d}${d===today?" (aaj)":""}</div>${dayPosts.length?`<div class="chip">${dayPosts.length} post</div>`:""}${dayPosts.slice(0,3).map(p=>`<div class="chip"><b style="color:var(--color-text);font-weight:var(--weight-medium)">${esc(p.platform)}</b> ${esc(p.text.slice(0,28))}…</div>`).join("")}</button>`;
   }
   document.getElementById("cal").innerHTML=html;
 }
 function renderAccounts(){
   document.getElementById("accounts").innerHTML=PLATFORMS.map((p,i)=>`
    <div class="item"><div class="main">
-     <div class="title">${p.name} <span class="meta-text">${p.user}</span></div>
+     <div class="title">${esc(p.name)} <span class="meta-text">${esc(p.user)}</span></div>
      <input aria-label="${p.name} ka note" placeholder="Note likho, followers waghera" value="${esc(notes[i]||"")}" style="margin-top:var(--space-2);max-width:420px"
        onchange="notes[${i}]=this.value;store.set('sm-notes',notes);toast('Note save ho gaya')">
    </div>
-   <div class="acts"><a href="${p.url}" target="_blank" rel="noopener">Kholo</a></div></div>`).join("");
+   <div class="acts"><a href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener noreferrer">Kholo</a></div></div>`).join("");
 }
 function renderConnect(){
   const done=CONNECT_PLATFORMS.filter(p=>connected[p.name]).length;
@@ -570,7 +642,7 @@ function renderConnect(){
      <div class="desc">${p.hint}</div>
    </div>
    <div class="acts" style="align-items:center">
-     <a href="https://app.bulkpublish.com" target="_blank" rel="noopener">BulkPublish par connect karo</a>
+     <a href="https://app.bulkpublish.com" target="_blank" rel="noopener noreferrer">BulkPublish par connect karo</a>
      <label style="font-size:var(--text-base);color:var(--color-text-secondary);cursor:pointer;min-height:32px;display:flex;gap:var(--space-1);align-items:center">
        <input type="checkbox" aria-label="${p.name} connect ho gaya" style="width:auto;min-height:0" ${connected[p.name]?"checked":""}
          onchange="connected['${p.name}']=this.checked;store.set('sm-connected',connected);renderConnect();renderNavCounts()"> ho gaya
@@ -580,7 +652,8 @@ function renderConnect(){
 }
 function addOutreach(){
   const brand=document.getElementById("o-brand").value.trim();if(!brand)return toast("Brand ka naam likho");
-  outreach.push({id:Date.now(),brand:brand,from:document.getElementById("o-from").value,date:new Date().toISOString().slice(0,10),status:"sent"});
+  if(outreach.some(x=>x.brand.toLowerCase()===brand.toLowerCase())&&!confirm("Ye brand pehle se list mein hai. Dobara add kar dein?"))return;
+  outreach.push({id:uid(),brand:brand,from:document.getElementById("o-from").value,date:localDate(),status:"sent"});
   store.set("sm-outreach",outreach);document.getElementById("o-brand").value="";renderOutreach();renderDash();toast("Brand add ho gaya");
 }
 function outreachHTML(o){
@@ -588,7 +661,7 @@ function outreachHTML(o){
   const due=o.status==="sent"&&days>=3?"Follow-up due hai":o.status==="followup"&&days>=7?"Doosra follow-up due hai":"";
   return `<div class="item"><div class="main">
     <div class="meta"><span>${esc(o.from)} se gaya</span><span>${esc(o.date)}</span><span>${days===0?"aaj":days+" din pehle"}</span>
-    <span class="badge ${o.status==="replied"?"posted":"ready"}">${{sent:"DM gaya",followup:"Follow-up gaya",replied:"Jawab aya"}[o.status]||o.status}</span>
+    <span class="badge ${o.status==="replied"?"posted":"ready"}">${{sent:"DM gaya",followup:"Follow-up gaya",replied:"Jawab aya"}[o.status]||esc(o.status)}</span>
     ${due?`<span class="badge due">${due}</span>`:""}</div>
     <div class="text">${esc(o.brand)}</div></div>
   <div class="acts">
@@ -600,26 +673,31 @@ function renderOutreach(){
   el.innerHTML=outreach.length?[...outreach].reverse().map(outreachHTML).join(""):
     '<div class="empty"><b>Abhi koi brand nahi hai.</b> Upar se pehla brand add karo, jisay aaj DM bheja hai.</div>';
 }
-function cycleOutreach(id){const o=outreach.find(x=>x.id===id);o.status=o.status==="sent"?"followup":o.status==="followup"?"replied":"sent";store.set("sm-outreach",outreach);renderOutreach();renderDash();}
-function delOutreach(id){outreach=outreach.filter(x=>x.id!==id);store.set("sm-outreach",outreach);renderOutreach();renderDash();}
+function cycleOutreach(id){const o=outreach.find(x=>x.id===id);if(!o)return;o.status=o.status==="sent"?"followup":o.status==="followup"?"replied":"sent";store.set("sm-outreach",outreach);renderOutreach();renderDash();}
+function delOutreach(id){const i=outreach.findIndex(x=>x.id===id);if(i<0)return;
+  const removed=outreach[i];outreach.splice(i,1);store.set("sm-outreach",outreach);renderOutreach();renderDash();
+  toast("Brand delete ho gaya",()=>{outreach.splice(Math.min(i,outreach.length),0,removed);store.set("sm-outreach",outreach);renderOutreach();renderDash();});}
 function renderStats(){
   const el=document.getElementById("stats");
   if(!stats.length){el.innerHTML='<div class="empty"><b>Abhi koi record nahi.</b> Upar followers likh kar save karo, growth yahin nazar ayegi.</div>';return;}
   const max=Math.max.apply(null,stats.map(s=>+s.followers||0).concat([1]));
   el.innerHTML=[...stats].reverse().map((s,ri)=>{
-    const prev=stats[stats.length-2-ri];
-    const diff=prev&&prev.platform===s.platform?(+s.followers)-(+prev.followers):null;
+    const idx=stats.length-1-ri;
+    const prev=stats.slice(0,idx).reverse().find(x=>x.platform===s.platform);
+    const diff=prev?(+s.followers)-(+prev.followers):null;
     const growth=diff===null?"":diff>0?`, pichlay record se <span class="ok">${diff.toLocaleString("en")} zyada</span>`:diff<0?`, pichlay record se <span style="color:var(--color-danger)">${Math.abs(diff).toLocaleString("en")} kam</span>`:", pichlay record jaisa hi";
     return `<div class="item"><div class="main">
     <div class="meta"><span>${esc(s.date)}</span><span>${esc(s.platform)}</span></div>
     <div class="text"><b style="font-weight:var(--weight-medium)">${Number(s.followers).toLocaleString("en")}</b> followers, reach ${Number(s.reach).toLocaleString("en")}${growth}</div>
-    <div class="bar" aria-hidden="true" style="max-width:420px"><i style="width:${Math.round((+s.followers||0)/max*100)}%"></i></div>
+    <div class="bar" role="img" aria-label="${esc(s.platform)} followers ${Number(s.followers).toLocaleString("en")}" style="max-width:420px"><i style="width:${Math.round((+s.followers||0)/max*100)}%"></i></div>
   </div></div>`;}).join("");
 }
 function addStat(){
   const f=document.getElementById("a-followers").value;
-  if(!f)return toast("Followers likho");
-  stats.push({date:new Date().toISOString().slice(0,10),platform:document.getElementById("a-platform").value,
+  if(f===""||isNaN(+f)||+f<0)return toast("Followers sahi number mein likho, 0 ya zyada");
+  const r=document.getElementById("a-reach").value;
+  if(r!==""&&(isNaN(+r)||+r<0))return toast("Reach sahi number mein likho, 0 ya zyada");
+  stats.push({date:localDate(),platform:document.getElementById("a-platform").value,
     followers:f,reach:document.getElementById("a-reach").value||0});
   store.set("sm-stats",stats);renderStats();toast("Record save ho gaya");
 }
@@ -627,7 +705,7 @@ function renderBio(){const el=document.getElementById("bio-list");
   el.innerHTML=bio.length?bio.map((b,i)=>`<div class="item"><div class="main">
     <div class="title">${esc(b.name)}</div><div class="desc">${safeUrl(b.url)?`<a href="${esc(safeUrl(b.url))}" target="_blank" rel="noopener noreferrer">${esc(b.url)}</a>`:esc(b.url)}</div></div>
     <div class="acts"><button type="button" class="plain" onclick="copyBioLink(${i})">Copy</button>
-    <button type="button" class="plain" onclick="bio.splice(${i},1);store.set('sm-bio',bio);renderBio()">Delete</button></div></div>`).join(""):
+    <button type="button" class="plain" onclick="delBio(${i})">Delete</button></div></div>`).join(""):
     '<div class="empty"><b>Abhi koi link nahi.</b> Portfolio ka link pehle add karo, wahi sab se zyada kaam ata hai.</div>';}
 function addBio(){const name=document.getElementById("bio-name").value.trim(),url=document.getElementById("bio-url").value.trim();
   if(!name||!url)return toast("Naam aur link dono likho");
@@ -635,13 +713,15 @@ function addBio(){const name=document.getElementById("bio-name").value.trim(),ur
   bio.push({name:name,url:url});store.set("sm-bio",bio);
   document.getElementById("bio-name").value="";document.getElementById("bio-url").value="";
   renderBio();toast("Link add ho gaya");}
+function delBio(i){const removed=bio[i];if(!removed)return;bio.splice(i,1);store.set("sm-bio",bio);renderBio();
+  toast("Link delete ho gaya",()=>{bio.splice(Math.min(i,bio.length),0,removed);store.set("sm-bio",bio);renderBio();});}
 function copyBioLink(i){if(bio[i])copyText(bio[i].url,"Link copy ho gaya");}
 function copyBio(){if(!bio.length)return toast("Pehle link add karo");
   copyText(bio.map(b=>b.name+": "+b.url).join("\n"),"Poori list copy ho gayi");}
 function exportData(){
   const a=document.createElement("a");
   a.href=URL.createObjectURL(new Blob([JSON.stringify({posts:posts,notes:notes,stats:stats,outreach:outreach,connected:connected,bio:bio},null,2)],{type:"application/json"}));
-  a.download="omnisocial-backup.json";a.click();toast("Backup download ho gaya");
+  a.download="omnisocial-backup-"+localDate()+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast("Backup download ho gaya");
 }
 function importData(input){
   const file=input.files[0];if(!file)return;
@@ -649,10 +729,11 @@ function importData(input){
   file.text().then(t=>{
     let d;try{d=JSON.parse(t)}catch(e){return toast("Ye backup file sahi nahi hai")}
     if(!d||typeof d!=="object"||Array.isArray(d))return toast("Ye backup file sahi nahi hai");
+    if(!confirm("Import se maujooda data is backup se badal jayega. Pehle Library se export kar lena behtar hai. Import kar dein?"))return;
     const arr=v=>Array.isArray(v)?v.slice(0,5000):[],str=(v,n)=>String(v??"").slice(0,n||500);
     const postStatus=["draft","review","ready","posted"],outStatus=["sent","followup","replied"];
-    posts=arr(d.posts).filter(p=>p&&typeof p==="object").map(p=>({id:numId(p.id)||Date.now()+Math.random(),platform:str(p.platform,40),text:str(p.text,5000),comment:str(p.comment,1000),media:safeUrl(p.media),date:str(p.date,20),time:str(p.time,10),status:postStatus.includes(p.status)?p.status:"draft",recycle:[7,14,30].includes(+p.recycle)?+p.recycle:0}));
-    outreach=arr(d.outreach).filter(o=>o&&typeof o==="object").map(o=>({id:numId(o.id)||Date.now()+Math.random(),brand:str(o.brand,120),from:str(o.from,60),date:str(o.date,20),status:outStatus.includes(o.status)?o.status:"sent"}));
+    posts=arr(d.posts).filter(p=>p&&typeof p==="object").map(p=>({id:uid(),platform:str(p.platform,40),text:str(p.text,5000),comment:str(p.comment,1000),media:safeUrl(p.media),date:str(p.date,20),time:str(p.time,10),status:postStatus.includes(p.status)?p.status:"draft",recycle:[7,14,30].includes(+p.recycle)?+p.recycle:0}));
+    outreach=arr(d.outreach).filter(o=>o&&typeof o==="object").map(o=>({id:uid(),brand:str(o.brand,120),from:str(o.from,60),date:str(o.date,20),status:outStatus.includes(o.status)?o.status:"sent"}));
     stats=arr(d.stats).filter(s=>s&&typeof s==="object").map(s=>({date:str(s.date,20),platform:str(s.platform,40),followers:+s.followers||0,reach:+s.reach||0}));
     bio=arr(d.bio).filter(b=>b&&typeof b==="object"&&safeUrl(b.url)).map(b=>({name:str(b.name,120),url:safeUrl(b.url)}));
     notes={};if(d.notes&&typeof d.notes==="object"&&!Array.isArray(d.notes))Object.keys(d.notes).slice(0,50).forEach(k=>notes[str(k,40)]=str(d.notes[k],500));
@@ -675,24 +756,98 @@ document.getElementById("p-text").addEventListener("input",updateCount);
 document.getElementById("p-platform").addEventListener("change",updateCount);
 document.getElementById("templates").innerHTML=TEMPLATES.map(([n,t])=>
  `<button type="button" class="item clickrow" onclick="document.getElementById('p-text').value=this.dataset.t;updateCount();toast('Template upar aa gaya')" data-t="${esc(t)}">
-  <div class="main"><div class="title">${n}</div><div class="desc">${t}</div></div></button>`).join("");
+  <div class="main"><div class="title">${esc(n)}</div><div class="desc">${esc(t)}</div></div></button>`).join("");
 document.getElementById("tags").innerHTML=TAGSETS.map(([n,t])=>
  `<button type="button" class="item clickrow" onclick="copyText(this.dataset.t,'Hashtags copy ho gaye')" data-t="${esc(t)}">
-  <div class="main"><div class="title">${n}</div><div class="desc">${t}</div></div></button>`).join("");
+  <div class="main"><div class="title">${esc(n)}</div><div class="desc">${esc(t)}</div></div></button>`).join("");
 document.getElementById("prompts").innerHTML=PROMPTS.map(([n,t])=>
  `<button type="button" class="item clickrow" onclick="copyText(this.dataset.t,'Prompt copy ho gaya')" data-t="${esc(t)}">
-  <div class="main"><div class="title">${n}</div><div class="desc">${t}</div></div></button>`).join("");
+  <div class="main"><div class="title">${esc(n)}</div><div class="desc">${esc(t)}</div></div></button>`).join("");
 document.getElementById("week").innerHTML=WEEK.map(([d,t])=>
  `<div class="item"><div class="main" style="display:flex;gap:var(--space-6);align-items:baseline">
-  <span style="width:110px;flex-shrink:0;font-weight:var(--weight-medium)">${d}</span>
-  <span class="desc">${t}</span></div></div>`).join("");
+  <span style="width:110px;flex-shrink:0;font-weight:var(--weight-medium)">${esc(d)}</span>
+  <span class="desc">${esc(t)}</span></div></div>`).join("");
 document.getElementById("agents").innerHTML=AGENTS.map(([n,desc,state,cls,note])=>
  `<div class="item">
-  <div class="main"><div class="title">${n}</div><div class="desc">${desc}</div>
-  <div class="desc" style="margin-top:2px">${note}</div></div>
-  <span class="state ${cls}">${state}</span></div>`).join("");
+  <div class="main"><div class="title">${esc(n)}</div><div class="desc">${esc(desc)}</div>
+  <div class="desc" style="margin-top:2px">${esc(note)}</div></div>
+  <span class="state ${esc(cls)}">${esc(state)}</span></div>`).join("");
+const draftEl=document.getElementById("p-text");
+try{const saved=localStorage.getItem("sm-composer-draft");if(saved&&!draftEl.value){draftEl.value=saved;}}catch(e){}
+draftEl.addEventListener("input",()=>{try{draftEl.value?localStorage.setItem("sm-composer-draft",draftEl.value):localStorage.removeItem("sm-composer-draft")}catch(e){}});
+const themeBtn=document.getElementById("theme-toggle");
+function paintTheme(){const light=document.documentElement.dataset.theme==="light";
+  themeBtn.textContent=light?"Dark theme":"Light theme";themeBtn.setAttribute("aria-pressed",String(light));}
+themeBtn.addEventListener("click",()=>{const next=document.documentElement.dataset.theme==="light"?"dark":"light";
+  document.documentElement.dataset.theme=next;try{localStorage.setItem("sm-theme",next)}catch(e){}paintTheme();});
+paintTheme();
+if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
+
+// ---- Backend mode (optional): URL + login ho to API se sync, warna localStorage ----
+let backend=store.get("sm-backend",{url:"",token:"",email:""});
+function beStatus(msg){const el=document.getElementById("be-status");if(el)el.textContent=msg;}
+function beSave(){store.set("sm-backend",backend);}
+async function beFetch(path,opts){
+  const url=(backend.url||"").replace(/\/$/,"");
+  if(!url)throw new Error("Pehle backend ka address likho");
+  const res=await fetch(url+path,Object.assign({headers:{"Content-Type":"application/json",...(backend.token?{Authorization:"Bearer "+backend.token}:{})}},opts||{}));
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok)throw new Error(data.error||("Server jawab: "+res.status));
+  return data;
+}
+async function backendAuth(mode){
+  backend.url=document.getElementById("be-url").value.trim();
+  backend.email=document.getElementById("be-email").value.trim();
+  const pass=document.getElementById("be-pass").value;
+  if(!backend.url||!backend.email||!pass)return toast("Address, email aur password, teeno likho");
+  try{
+    const data=await beFetch("/api/auth/"+mode,{method:"POST",body:JSON.stringify({email:backend.email,password:pass,name:"Asad Farooq"})});
+    backend.token=data.token;beSave();
+    beStatus("Login ho gaya: "+backend.email+" ("+backend.url+")");
+    toast(mode==="register"?"Account ban gaya, login ho gaya":"Login ho gaya");
+  }catch(e){beStatus("Nahi hua: "+e.message);toast(e.message);}
+}
+async function backendPush(){
+  if(!backend.token)return toast("Pehle login karo");
+  try{
+    const data=await beFetch("/api/sync",{method:"POST",body:JSON.stringify({
+      posts:posts,
+      outreach:outreach.map(o=>({brand:o.brand,from_account:o.from||"",date:o.date||"",status:o.status})),
+      stats:stats,
+      bio:bio,
+      accounts:CONNECT_PLATFORMS.map((p,i)=>({platform:p.name,handle:"",note:notes[i]||"",connected:!!connected[p.name]}))
+    })});
+    beStatus("Server par save ho gaya: "+data.counts.posts+" posts, "+data.counts.outreach+" outreach, "+data.counts.bio+" bio links");
+    toast("Data server par chala gaya");
+  }catch(e){beStatus("Nahi hua: "+e.message);toast(e.message);}
+}
+async function backendPull(){
+  if(!backend.token)return toast("Pehle login karo");
+  if(!confirm("Server wala data is browser ke data ki jagah le lega. Theek hai?"))return;
+  try{
+    const d=await beFetch("/api/sync");
+    posts=(d.posts||[]).map(p=>({id:p.id,platform:p.platform,text:p.text,comment:p.comment||"",media:p.media||"",date:p.date||"",time:p.time||"",status:p.status,recycle:p.recycle||0}));
+    outreach=(d.outreach||[]).map(o=>({id:o.id,brand:o.brand,from:o.from_account||"",date:o.date||"",status:o.status}));
+    stats=(d.stats||[]).map(x=>({date:x.date,platform:x.platform,followers:x.followers,reach:x.reach}));
+    bio=(d.bio||[]).map(b=>({name:b.name,url:b.url}));
+    (d.accounts||[]).forEach(a=>{const i=CONNECT_PLATFORMS.findIndex(p=>p.name===a.platform);
+      if(i>=0){notes[i]=a.note||"";connected[a.platform]=!!a.connected;}});
+    store.set("sm-posts",posts);store.set("sm-outreach",outreach);store.set("sm-stats",stats);
+    store.set("sm-bio",bio);store.set("sm-notes",notes);store.set("sm-connected",connected);
+    renderAll();
+    beStatus("Server se data aa gaya: "+posts.length+" posts, "+outreach.length+" outreach");
+    toast("Server wala data lag gaya");
+  }catch(e){beStatus("Nahi hua: "+e.message);toast(e.message);}
+}
+(function initBackend(){
+  const u=document.getElementById("be-url"),e=document.getElementById("be-email");
+  if(u&&backend.url)u.value=backend.url;
+  if(e&&backend.email)e.value=backend.email;
+  if(backend.token)beStatus("Backend login save hai: "+(backend.email||"")+" ("+backend.url+")");
+})();
 function renderAll(){renderDash();renderPosts();renderAccounts();renderConnect();renderOutreach();renderStats();renderBio();updateCount();}
 renderAll();
+if(location.hash)openSection(location.hash.slice(1));
 </script>
 </body>
 </html>

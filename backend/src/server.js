@@ -1,0 +1,22 @@
+// Entry point: node src/server.js  (ya npm start)
+const fs = require('fs');
+const path = require('path');
+
+// Chhota .env loader, koi dotenv package nahi
+const envFile = path.join(__dirname, '..', '.env');
+if (fs.existsSync(envFile)) {
+  for (const line of fs.readFileSync(envFile, 'utf8').split('\n')) {
+    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+    if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+  }
+}
+
+const { openDb } = require('./db');
+const { createApp } = require('./app');
+const { startScheduler } = require('./scheduler');
+
+const port = Number(process.env.PORT || 3000);
+const db = openDb();
+const app = createApp(db);
+startScheduler(db);
+app.listen(port, () => console.log(`OmniSocial backend chal raha hai: http://localhost:${port}`));

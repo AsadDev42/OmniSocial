@@ -12,6 +12,8 @@ publish/schedule. Data user ke apnay browser mein rehta hai
   features, pricing (free), roadmap
 - **[ONBOARDING.md](ONBOARDING.md)** — naye user ke liye step-by-step:
   account connect, pehli post, schedule, outreach, analytics
+- **[BACKEND.md](BACKEND.md)** — proper backend: API, database, scheduler,
+  MCP server, live karne ke steps
 - **[MCP-CONNECT.md](MCP-CONNECT.md)** — BulkPublish MCP connect ka poora
   flow: free account, OAuth se saaray platforms connect, API key local
   `mcp.json` mein (Git mein kabhi nahi), Muse/Antigravity mein add,
@@ -46,7 +48,7 @@ publish/schedule. Data user ke apnay browser mein rehta hai
 - **Analytics** — followers/reach record aur bar graph
 - **Library** — hashtag bank, AI prompt bank, data export/import backup
 
-Chalana: `index.html` browser mein kholo. Bas.
+Chalana: `index.html` browser mein kholo. Bas. Light/dark theme toggle hai, live honay par phone par install (PWA) bhi ho sakta hai aur offline chalta hai.
 
 ## Website (`website/index.html`)
 
@@ -83,6 +85,8 @@ Poora flow aur test commands [MCP-CONNECT.md](MCP-CONNECT.md) mein hain.
 - `website/index.html` — landing page
 - `PRODUCT.md` — product overview, pricing, roadmap
 - `ONBOARDING.md` — naye user ki guide
+- `BACKEND.md` — backend guide aur deploy steps
+- `backend/` — Express API, SQLite, scheduler, MCP server, tests
 - `MCP-CONNECT.md` — MCP connect ka poora flow
 - `SECURITY.md` — security check aur hadain
 - `FINAL-REPORT.md` — final sweep report
@@ -92,6 +96,8 @@ Poora flow aur test commands [MCP-CONNECT.md](MCP-CONNECT.md) mein hain.
 - `AGENTS.md` — 5 AI agent teams ka plan
 - `MCP-SETUP.md` — MCP options ka comparison
 - `SKILLS-USED.md` — istemal honay walay tools/skills
+- `SKILLS-APPLIED.md` — har skill/MCP ka verdict: kahan implement hui ya kyun nahi
+- `manifest.webmanifest` + `sw.js` — PWA install aur offline cache
 - `mcp.json` — MCP server config template (API key apni local copy mein
   daalni hai, Git par kabhi nahi)
 

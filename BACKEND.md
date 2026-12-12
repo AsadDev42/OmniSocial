@@ -1,0 +1,170 @@
+# OmniSocial Backend
+
+Tool pehle sirf browser mein chalta tha (localStorage). Backend lagne se data
+server par save hota hai, har device se milta hai, scheduler waqt par post
+publish queue mein daalta hai, aur AI ko MCP se posts/accounts/outreach miltay hain.
+
+Backend optional hai. Na chalao to tool pehle ki tarah chalta rahega.
+
+## Kya hai andar
+
+- `backend/` — Node.js + Express API, sirf aik dependency (express)
+- Database: SQLite, Node ke built-in `node:sqlite` se. Koi alag database
+  server nahi, aik file hai: `backend/data/omnisocial.db`
+- Auth: register/login, password scrypt hash, JWT token (7 din)
+- Scheduler: har minute ready posts check, waqt aa jaye to publish queue
+- MCP server: `backend/mcp-server.js`, AI tools ke liye 9 tools
+
+## Apne computer par chalana
+
+Node 22.5 ya us se naya chahiye (node:sqlite ke liye).
+
+```
+cd backend
+npm install
+cp .env.example .env
+```
+
+`.env` mein `JWT_SECRET` daalo. Bananay ka tareeqa:
+
+```
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+Phir:
+
+```
+npm start        # http://localhost:3000
+npm test         # 8 tests
+```
+
+Tool kholo, Library section mein Backend wala hissa hai. Address
+`http://localhost:3000`, email aur password daal kar Account banao, phir
+"Data server par bhejo". Doosray device par login karke "Server se data lao".
+
+## API endpoints (kul 31)
+
+Auth (3):
+
+- `POST /api/auth/register` — account banao, token milta hai
+- `POST /api/auth/login`
+- `GET /api/auth/me`
+
+Har resource par 4 (list, create, update, delete), kul 6 resources = 24:
+
+- `/api/posts` — platform, text, comment, media, date, time, status, recycle
+- `/api/accounts` — platform, handle, note, connected
+- `/api/outreach` — brand, from_account, date, status
+- `/api/analytics` — date, platform, followers, reach
+- `/api/library` — kind (hashtag/prompt/template/note), name, content
+- `/api/bio-links` — name, url, sort
+
+Baqi (4):
+
+- `GET /health`
+- `GET /api/posts/due` — ready posts jin ka waqt aa gaya
+- `GET /api/queue` — publish queue ka haal
+- `GET /api/sync` aur `POST /api/sync` — poora data aik saath load/save
+  (frontend yehi use karta hai)
+
+Har API call par `Authorization: Bearer <token>` lazmi hai, health aur
+auth ke ilawa.
+
+## Scheduler aur publish
+
+Har minute scheduler dekhta hai: ready post ka date/time guzar gaya ho to
+publish queue mein daal deta hai.
+
+- `.env` mein `BULKPUBLISH_API_KEY` ho to BulkPublish se publish ki koshish
+  hoti hai. Publish ho jaye to post `posted` ho jati hai, recycle wali post
+  ki agli copy draft mein lag jati hai.
+- Key na ho to post `copy_paste` state mein jati hai. Matlab waqt aa gaya
+  hai, caption copy karke khud laga do. Queue `GET /api/queue` par dikhti hai.
+
+Sach ye hai ke BulkPublish ka asal publish endpoint account connect honay par
+confirm hoga. Hook tayyar hai, key sirf `.env` se ati hai.
+
+## MCP server (AI ke liye)
+
+```
+cd backend
+node mcp-server.js
+```
+
+Muse / Antigravity / Cursor ki MCP config mein:
+
+```json
+{
+  "mcpServers": {
+    "omnisocial": {
+      "command": "node",
+      "args": ["/path/to/OmniSocial/backend/mcp-server.js"],
+      "env": { "OMNI_USER_ID": "1" }
+    }
+  }
+}
+```
+
+Tools: `list_posts`, `create_post`, `update_post_status`, `delete_post`,
+`list_accounts`, `list_outreach`, `add_outreach`, `analytics_summary`,
+`publish_queue`.
+
+Phir AI se bolo: "kal 9 baje Instagram ke liye ready post bana do" — post
+seedha database mein jayegi, scheduler waqt par utha lega.
+
+## Security
+
+- Password scrypt hash, kabhi plain nahi
+- JWT HS256, secret sirf `.env` mein, code mein koi secret nahi
+- Har query prepared statement, SQL injection band
+- Input validation har field par, `javascript:` walay link reject
+- Rate limit: auth par 20/15 minute, API par 300/minute per IP
+- Security headers, CORS sirf allowlist origins (`CORS_ORIGINS` env)
+- `.env` aur database file `.gitignore` mein, Git mein kabhi nahi jatay
+
+## Live karna (free options)
+
+Asad ke steps sirf ye hain: account banana, repo connect karna, env vars
+daalna. Code tayyar hai.
+
+### Render (sab se asaan, free)
+
+1. render.com par free account, GitHub se connect
+2. New Web Service, repo `AsadDev42/OmniSocial`, Root Directory `backend`
+3. Build: `npm install`, Start: `npm start`
+4. Environment mein `JWT_SECRET` (lambi random string) aur
+   `CORS_ORIGINS=https://asaddev42.github.io` daalo
+5. Deploy. Address milega, maslan `https://omnisocial.onrender.com`
+6. Tool ki Library mein wo address daal kar login/sync karo
+
+Note: Render free par disk temporary hai, restart par SQLite file ur sakti
+hai. Data ka backup tool se export karte rehna, ya neechay wala rasta lo.
+
+### Railway / Fly.io
+
+Dono par repo connect karke `backend` folder deploy hota hai, env vars wohi.
+Fly par volume lag sakta hai, phir SQLite file mehfooz rehti hai:
+`DATABASE_PATH=/data/omnisocial.db` set karo aur volume `/data` par lagao.
+
+### Vercel
+
+Vercel serverless hai, SQLite file wahan nahi tikti. Vercel par sirf
+website/tool rakho, backend Render/Fly par. Ya database Turso (free SQLite
+cloud) par le jao, phir code mein sirf db wala hissa badlega.
+
+### Firebase wala rasta
+
+Flow-sync ki tarah Google Cloud/Firebase bhi ho sakta hai: Cloud Functions
+par yehi Express app, Firestore database ki jagah. Ye alag kaam hai, jab
+chaho to karenge. Abhi ke liye SQLite wala backend sab se halka aur free hai.
+
+## Files
+
+- `backend/src/server.js` — entry, .env load, scheduler start
+- `backend/src/app.js` — saaray endpoints, security, validation
+- `backend/src/db.js` — SQLite schema aur migrations
+- `backend/src/auth.js` — scrypt + JWT
+- `backend/src/scheduler.js` — publish queue worker
+- `backend/mcp-server.js` — MCP tools
+- `backend/test/api.test.js` — 8 tests, `npm test`
+- `backend/.env.example` — saaray env vars ki list

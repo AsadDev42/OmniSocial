@@ -1,0 +1,16 @@
+{
+  "name": "omnisocial-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "OmniSocial backend: Express + SQLite API, scheduler, MCP server",
+  "type": "commonjs",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "mcp": "node mcp-server.js",
+    "test": "node --test test/api.test.js"
+  },
+  "engines": { "node": ">=22.5" },
+  "dependencies": { "express": "^4.19.2" }
+}
