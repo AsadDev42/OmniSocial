@@ -42,3 +42,10 @@ Reproduce with `python scripts/qa_user_journeys.py` and `env -u NODE_USE_ENV_PRO
 - For destinations that cannot be derived from a handle, such as some Facebook Pages, account creation accepts an optional exact HTTPS profile link. The manual queue does not guess a destination when one is missing.
 - The first-run checklist says **Plan a post** and distinguishes a ready draft from automatic delivery.
 - The WhatsApp status check reports an unavailable service before looking at its live/test mode. A loopback address is labeled **Open local dashboard**. This checks the treatment of a readiness response, not operation of a live service.
+
+## Sequential audit, Pass 02: saved account lifecycle
+
+- Renaming or removing an account no longer switches an in-progress or saved draft to a different destination. The original handle is visibly unavailable, and making the draft ready requires an explicit selection.
+- Renaming only the display name keeps the exact stored profile URL. Account editing now also accepts a replacement URL. Changing the handle does not carry the old destination URL to the new handle by default.
+- Removing the last saved account leaves the list empty after reload. The composer does not choose a starter destination on that empty list.
+- Verified locally in Chromium with fictional handles and without contacting any social platform. Re-run with `python scripts/qa_account_lifecycle.py`.

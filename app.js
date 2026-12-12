@@ -516,7 +516,7 @@ function defaultAccountFor(platform){
 const ACCOUNT_PLACEHOLDERS={'Group lagana hai':'No group configured','Account lagana hai':'No account configured','Channel lagana hai':'No channel configured','Server lagana hai':'No server configured','Blog lagana hai':'No blog configured'};
 const accountDisplayName=h=>Object.hasOwn(ACCOUNT_PLACEHOLDERS,h)?ACCOUNT_PLACEHOLDERS[h]:h;
 const isPlaceholderHandle=h=>/lagana hai$/i.test(String(h||"").trim())||["Account","Channel","Group lagana hai"].includes(String(h||"").trim());
-function accountsForPlatform(platform){
+function accountsForPlatform(platform,{withFallback=true}={}){
   const out=[];
   const seenH=new Set();
   const pushH=h=>{const k=String(h||"").trim().normalize("NFC").toLowerCase().replace(/^@+/,""); /* Cycle 21 (558) + Cycle 27 (705) */
@@ -524,7 +524,7 @@ function accountsForPlatform(platform){
   PLATFORMS.filter(x=>basePlatform(x.name)===platform).forEach(x=>{
     pushH(isPlaceholderHandle(x.user)?(PLATFORM_DEFS.find(d=>d.name===platform)||{}).who:x.user);});
   if(typeof connections!=="undefined")connections.filter(c=>c.platform===platform&&c.handle).forEach(c=>pushH(c.handle));
-  if(!out.length)out.push(defaultAccountFor(platform));
+  if(!out.length&&withFallback)out.push(defaultAccountFor(platform));
   return out;
 }
 function sanitizeConnected(v){
@@ -1112,28 +1112,36 @@ function cancelEdit(){
   fieldError("");
   toast(restored?"Edit canceled. Your previous draft was restored.":"Edit canceled.");
 }
+function paintComposerAccountHint(){
+  const sel=document.getElementById("p-account"),hint=document.getElementById("account-hint");
+  if(!sel||!hint)return;
+  hint.textContent=sel.selectedOptions[0]?.dataset.missing==="true"
+    ?"This draft still points to its original account. Select an available account before marking it ready."
+    :!sel.value?"Add or select an account before marking a post ready."
+    :backend.token?"This post uses the selected account.":"This post uses the selected account. Saving an account does not connect it.";
+}
 function renderAccountSelect(keep){
   const sel=document.getElementById("p-account");if(!sel)return;
   const plat=document.getElementById("p-platform").value;
-  const cur=keep||sel.value;
-  const accounts=accountsForPlatform(plat);
+  const samePlatform=sel.dataset.platform===plat;
+  const preservingDraft=samePlatform&&!!sel.value&&(!!editId||draftHasContent(collectComposerDraft()));
+  const chosen=keep||(preservingDraft?sel.value:"");
+  const saved=accountsForPlatform(plat,{withFallback:false});
   // Cycle 10 (285): edit wali post ka account list mein na ho to wo
   // khamoshi se default par nahi badalta, option ban kar rehta hai
-  if(keep&&!accounts.includes(keep))accounts.push(keep);
-  sel.innerHTML=accounts.map(h=>{
-    const connected=isConnectedAccount(plat,h);
-    const starter=STARTER_ACCOUNTS.some(a=>basePlatform(a.name)===plat&&sameAccount(a.user,h));
-    return `<option value="${esc(h)}">${esc(h)}${connected?" — connected":starter?" — starter account":""}</option>`;
-  }).join("");
+  const exact=chosen?saved.find(h=>sameAccount(h,chosen)):undefined;
+  const missing=!!chosen&&!exact;
+  const options=missing?[chosen,...saved]:saved;
   let remembered="";try{remembered=localStorage.getItem("sm-account-"+plat)||""}catch(e){}
-  const samePlatform=sel.dataset.platform===plat;
   sel.dataset.platform=plat;
-  sel.value=accounts.includes(cur)&&(keep||samePlatform)?cur:(accounts.includes(remembered)?remembered:(accounts.includes(defaultAccountFor(plat))?defaultAccountFor(plat):accounts[0]));
-  const hint=document.getElementById("account-hint");
-  if(hint)hint.textContent=accounts.length>1
-    ? plat+": "+accounts.length+" accounts. This post uses the selected account."
-    : "This post uses the selected account.";
-  if(hint&&!backend.token)hint.textContent+=" Check the handle before preparing a post. A saved account is not connected.";
+  sel.innerHTML=options.length?options.map((h,i)=>{
+    const unavailable=missing&&i===0;
+    const connected=!unavailable&&isConnectedAccount(plat,h);
+    const starter=STARTER_ACCOUNTS.some(a=>basePlatform(a.name)===plat&&sameAccount(a.user,h));
+    return `<option value="${esc(h)}"${unavailable?' data-missing="true"':""}>${esc(h)}${unavailable?" — unavailable":connected?" — connected":starter?" — starter account":""}</option>`;
+  }).join(""):'<option value="">No account selected</option>';
+  sel.value=missing?chosen:exact||(saved.includes(remembered)?remembered:(saved.includes(defaultAccountFor(plat))?defaultAccountFor(plat):saved[0]||""));
+  paintComposerAccountHint();
 }
 function renderComposerWorkspace(){
   const sel=document.getElementById("p-workspace");if(!sel)return;
@@ -1200,6 +1208,10 @@ async function addPostInner(){
   if(["ready","posted"].includes(document.getElementById("p-status").value)&&charCount(preserveText(commentEl.value))>commentLim /* Cycle 32 (796) */)return fieldError("Pehla comment "+commentLim.toLocaleString("en")+" characters is too long for "+plat+". Shorten it or save a draft.",commentEl); /* Cycle 29 (738) */
   const statusVal=document.getElementById("p-status").value,dateVal=document.getElementById("p-date").value;
   const timeVal=document.getElementById("p-time").value;
+  const accountEl=document.getElementById("p-account");
+  const keepingPosted=editId&&posts.some(p=>p.id===editId&&p.status==="posted"&&sameAccount(p.account,accountEl.value));
+  if((statusVal==="ready"||(statusVal==="posted"&&!keepingPosted))&&(!accountEl.value||accountEl.selectedOptions[0]?.dataset.missing==="true"))
+    return fieldError("Select an available account before changing the publishing status.",accountEl);
   if(statusVal==="ready"&&!dateVal)return fieldError("Choose a date before marking the post ready.",document.getElementById("p-date"));
   if(statusVal==="posted"&&dateVal&&dateVal>todayInTz((document.getElementById("p-tz")||{}).value))return fieldError("A posted item cannot have a future date. Use Ready to schedule it.",document.getElementById("p-date")); /* Cycle 13 (352) + 15 (399) */
   if(statusVal==="posted"&&dateVal&&timeVal&&validDate(dateVal)&&validTime(timeVal)
@@ -1217,7 +1229,7 @@ async function addPostInner(){
   // kat jati thi; purani edit hoti rehti hai
   if(posts.length>=5000&&!(editId&&posts.some(x=>x.id===editId)))
     return fieldError("The queue is full (5,000 posts). Remove old posts to make room.",textEl);
-  const accountVal=document.getElementById("p-account").value||defaultAccountFor(plat);
+  const accountVal=accountEl.value;
   /* Cycle 30 (756): wahi caption doosray account par duplicate nahi hai */
   if(!editId&&posts.some(x=>x.text===text&&x.platform===plat&&sameAccount(x.account,accountVal))&&!(await askConfirm("This caption is already queued for the same account. Add another copy?")))return;
   const wsVal=document.getElementById("p-workspace").value;
@@ -3468,7 +3480,7 @@ document.getElementById("pv-select").addEventListener("change",e=>{previewPlatfo
 document.getElementById("p-platform").addEventListener("change",()=>{previewPlatform=null;renderAccountSelect();renderPreview();});
 document.getElementById("p-account").addEventListener("change",e=>{
   try{localStorage.setItem("sm-account-"+document.getElementById("p-platform").value,e.target.value)}catch(err){}
-  renderPreview();});
+  paintComposerAccountHint();renderPreview();});
 document.getElementById("p-text").addEventListener("input",updateCount);
 document.getElementById("p-platform").addEventListener("change",updateCount);
 function addCustomItem(){
@@ -4880,7 +4892,7 @@ async function applyTryIt(){
           color:/^#[0-9a-f]{6}$/i.test(c.color||"")?c.color:"#888"}))
         .filter(c=>{const k=basePlatform(c.name)+"|"+normHandle(c.user);
           if(seenAcc.has(k))return false;seenAcc.add(k);return true;});
-      if(cleanList.length)PLATFORMS.splice(0,PLATFORMS.length,...cleanList); /* khali/kharab list asal accounts nahi urati */
+      if(!savedList.length||cleanList.length)PLATFORMS.splice(0,PLATFORMS.length,...cleanList); /* Preserve intentional empty lists, not wholly corrupt lists. */
     }}catch(e){}
   /* Cycle 29 (743): kharab queue slot record screen nahi girata */
   const cleanSlots29=v=>{const out=Array.isArray(v)?[...new Set(v.map(t=>normTime(t)).filter(Boolean))].sort().slice(0,24):[]; /* Cycle 38 (935) */
@@ -4906,7 +4918,7 @@ async function applyTryIt(){
       toast("Account removed.");return;}
     const eb=e.target.closest("[data-edit-account]");
     if(eb){const i=+eb.dataset.editAccount,p=PLATFORMS[i];if(!p)return;
-      const name=await askPrompt("Account ka naam",p.name);if(name===null)return;
+      const name=await askPrompt("Account name",p.name);if(name===null)return;
       const userRaw39=await askPrompt("Handle / username",p.user);if(userRaw39===null)return;
       const user=userRaw39.trim();
       if(!name.trim()||!user.trim()||!hasVisible(name))return toast("Enter a visible name and handle."); /* Cycle 31 (775) */
@@ -4920,11 +4932,19 @@ async function applyTryIt(){
       /* Cycle 15 (407): naam badalne se platform nahi tootta, warna
          sync aur connect dono this account ko pehchante hi nahi thay */
       const platName=basePlatform(p.name);
+      const sameIdentity=sameAccount(p.user,user);
+      const suggestedUrl=sameIdentity?(p.url||""):profileUrl({name:platName,user,url:""});
+      const urlInput=await askPrompt("Exact HTTPS profile URL (optional)",suggestedUrl);
+      if(urlInput===null)return;
+      if(PLATFORMS[i]!==p)return toast("This account no longer exists.");
+      const webUrl=urlInput.trim()?safeUrl(urlInput):"";
+      if(urlInput.trim()&&(!webUrl||!webUrl.startsWith("https:")||webUrl.length>500))
+        return toast("Enter a full HTTPS profile URL, or leave it blank.");
       const prevAcc={name:p.name,user:p.user,url:p.url};
       const oldConnKey=connKey(platName,p.user),wasConnected=!!connected[oldConnKey];
       p.name=name.trim().startsWith(platName)?name.trim():platName+" — "+name.trim();
       p.user=user.trim();
-      p.url=profileUrl({name:p.name,user:p.user,url:""})||"";
+      p.url=webUrl;
       /* Cycle 21 (571): connected nishaan naye handle par jata hai,
          puranay handle par atka nahi rehta */
       if(wasConnected){delete connected[oldConnKey];connected[connKey(platName,p.user)]=true;}
