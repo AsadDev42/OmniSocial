@@ -791,25 +791,46 @@ function renderNavCounts(){
   setCount("nav-composer",draftSaveFault?"Draft not saved":String(draft).trim()?"Draft saved":"");
 }
 
-document.getElementById("nav").addEventListener("click",e=>{
-  const b=e.target.closest("button[data-s]");if(!b)return;
+let currentSection="dashboard";
+function openSection(name,{mode="push",scroll=true}={}){
+  const b=[...document.querySelectorAll("#nav button[data-s]")].find(x=>x.dataset.s===name);
+  if(!b&&name!=="settings")return; /* Cycle 12 (339): never use user input as a selector. */
+  const page=name==="settings"?"library":name;
+  const hash="#"+name;
+  const more=document.getElementById("more-sheet");
+  if(mode!=="route"&&(location.hash!==hash||history.state?.omniMore)){
+    const state={omniSection:name};
+    if(mode==="replace"||history.state?.omniMore)history.replaceState(state,"",hash);
+    else history.pushState(state,"",hash);
+  }
+  if(more?.open&&!history.state?.omniMore)more.close();
+  currentSection=name;
   document.querySelectorAll("nav button").forEach(x=>{x.classList.remove("active");x.removeAttribute("aria-current")});
-  const navItem=b.dataset.s==="connect"?document.querySelector('#nav [data-s="accounts"]'):b;
+  const navItem=name==="settings"?document.getElementById("nav-settings")
+    :name==="connect"?document.querySelector('#nav [data-s="accounts"]'):b;
   if(navItem){navItem.classList.add("active");navItem.setAttribute("aria-current","page");}
   document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));
-  const secEl=document.getElementById("s-"+b.dataset.s);if(secEl)secEl.classList.add("active");
+  const secEl=document.getElementById("s-"+page);if(secEl)secEl.classList.add("active");
   // Cycle 6 (124): sirf khula section render hota hai
   ({dashboard:renderDash,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,
-    accounts:renderAccounts,analytics:renderStats,whatsapp:renderWhatsApp,library:()=>{renderBio();renderMediaLinks();renderCustomItems();renderLibrary();}}[b.dataset.s]||(()=>{}))();
-  if(["outreach","dashboard"].includes(b.dataset.s)&&backend.token)refreshOutreachBlocks();
-  if(b.dataset.s==="whatsapp")checkWhatsApp();
-  if(b.dataset.s==="connect")loadConnections();
-  if(b.dataset.s==="team")loadTeam();
-  if(b.dataset.s==="queue"){loadPublishQueue();loadShareLinks();if(backend.token)refreshWorkspaceOnFocus();}
-  if(b.dataset.s==="composer"){renderComposerWorkspace();renderCustomItems();}
-  syncBottom(b.dataset.s);history.replaceState(null,"","#"+b.dataset.s);window.scrollTo({top:0,behavior:"instant"});
+    accounts:renderAccounts,analytics:renderStats,whatsapp:renderWhatsApp,library:()=>{renderBio();renderMediaLinks();renderCustomItems();renderLibrary();}}[page]||(()=>{}))();
+  if(["outreach","dashboard"].includes(page)&&backend.token)refreshOutreachBlocks();
+  if(page==="whatsapp")checkWhatsApp();
+  if(page==="connect")loadConnections();
+  if(page==="team")loadTeam();
+  if(page==="queue"){loadPublishQueue();loadShareLinks();if(backend.token)refreshWorkspaceOnFocus();}
+  if(page==="composer"){renderComposerWorkspace();renderCustomItems();}
+  syncBottom(name);
+  if(name==="settings")requestAnimationFrame(()=>{
+    if(currentSection!=="settings")return;
+    const target=document.getElementById("backend-anchor");
+    target?.scrollIntoView({block:"start"});target?.focus({preventScroll:true});
+  });
+  else if(scroll)window.scrollTo({top:0,behavior:"instant"});
+}
+document.getElementById("nav").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-s]");if(b)openSection(b.dataset.s);
 });
-function openSection(name){const b=[...document.querySelectorAll("nav button[data-s]")].find(x=>x.dataset.s===name);if(b)b.click();} /* Cycle 12 (339): ghalat hash selector gira nahi sakta */
 let incomingInvite=null;
 const INVITE_LANDING_KEY="sm-invite-landing-v2";
 function inviteServer(raw){
@@ -852,7 +873,7 @@ function paintIncomingInvite(){
       &&!(await askConfirm("Use the invitation’s server in Settings? "+given+" Only enter your password if you trust this address.",{safeDefault:true})))return;
     openSettings();
     if(given)document.getElementById("be-url").value=given;
-    document.getElementById("be-email").focus();
+    requestAnimationFrame(()=>document.getElementById("be-email").focus({preventScroll:true}));
   });
   if(incomingInvite)inviteAction(panel,"Dismiss invitation",()=>{clearIncomingInvite();det.open=false;});
 }
@@ -872,15 +893,26 @@ function applyInviteHash(){
   if(!h.startsWith("#team?"))return false;
   const q=new URLSearchParams(h.slice(6)),suggested=q.get("be");
   const next=inviteContext(q.get("invite_ws"),q.get("invite_token"),suggested,Date.now()+30*60*1000);
-  if(!next||(suggested&&!next.server)){clearIncomingInvite();openSection("team");toast("This invitation link is incomplete or uses an invalid server address.");return true;}
+  if(!next||(suggested&&!next.server)){clearIncomingInvite();openSection("team",{mode:"replace"});toast("This invitation link is incomplete or uses an invalid server address.");return true;}
   incomingInvite=next;
   try{sessionStorage.setItem(INVITE_LANDING_KEY,JSON.stringify(next));}catch(e){}
-  openSection("team");restoreIncomingInvite();
-  history.replaceState(null,"","#team");
+  openSection("team",{mode:"replace"});restoreIncomingInvite();
   toast("Invitation details are ready. Use the intended email and select Join workspace.");
   return true;
 }
-window.addEventListener("hashchange",()=>{if(!applyInviteHash())openSection(location.hash.slice(1));});
+function followSectionLocation(force=false){
+  if(applyInviteHash())return;
+  const request=location.hash.slice(1);
+  const known=request==="settings"||[...document.querySelectorAll("#nav button[data-s]")].some(b=>b.dataset.s===request);
+  const route=known?request:"dashboard";
+  if(force||route!==currentSection)openSection(route,{mode:"route",scroll:!force});
+  const more=document.getElementById("more-sheet");
+  if(history.state?.omniMore&&matchMedia("(max-width:760px)").matches){queueMicrotask(()=>{if(history.state?.omniMore)showMoreSheet();});}
+  else if(more.open)more.close();
+  if(route==="team")restoreIncomingInvite();
+}
+window.addEventListener("popstate",()=>followSectionLocation());
+window.addEventListener("hashchange",()=>followSectionLocation());
 
 let workspaceAssignees=[],assigneeRosterToken="";
 function assignmentMembers(ws){
@@ -2629,12 +2661,16 @@ function refreshAccountDropdowns(){
   if(window.__renderInboxAccount)window.__renderInboxAccount(true);
   if(window.__renderAnalyticsAccount)window.__renderAnalyticsAccount(true);
 }
+let exactAccountSearch=null;
 function renderAccounts(){
   const q=searchFold(((document.getElementById("acc-search")||{}).value||"").trim()); /* Cycle 26 (682) */
   const grp=(document.getElementById("acc-group")||{}).value||"";
   const connF=(document.getElementById("acc-conn")||{}).value||"";
   const groups={video:["Instagram","YouTube","TikTok","Snapchat"],text:["LinkedIn Profile","LinkedIn Page","X (Twitter)","Threads","Reddit","Bluesky","Mastodon","Tumblr","Pinterest","Facebook Page","Facebook Group","Google Business Profile"],chat:["WhatsApp Business","Telegram Channel","Discord"]};
-  const rows=PLATFORMS.map((p,i)=>({p:p,i:i})).filter(({p,i})=>(!q||searchFold(p.name) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||searchFold(p.user) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||searchFold(String(notes[i]||"")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */)
+  if(exactAccountSearch&&q!==searchFold(exactAccountSearch.user))exactAccountSearch=null;
+  const rows=PLATFORMS.map((p,i)=>({p:p,i:i})).filter(({p,i})=>
+    (!exactAccountSearch||(p.name===exactAccountSearch.name&&sameAccount(p.user,exactAccountSearch.user)))
+    &&(!q||searchFold(p.name) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||searchFold(p.user) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||searchFold(String(notes[i]||"")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */)
     &&(!grp||(groups[grp]||[]).includes(basePlatform(p.name)))
     &&matchesConnectionFilter(connF,accountConnectionStatus(basePlatform(p.name),p.user)));
   setCount("acc-count",rows.length+" / "+PLATFORMS.length+" accounts");
@@ -5701,7 +5737,7 @@ function renderAll(){
     library:()=>{renderBio();renderMediaLinks();renderCustomItems();renderLibrary();}}[name]||(()=>{}))();
 }
 renderAll();
-if(location.hash&&!applyInviteHash()){openSection(location.hash.slice(1));if(location.hash==="#team")restoreIncomingInvite();}
+if(location.hash)followSectionLocation(true);
 setInterval(()=>{if(document.hidden||!document.getElementById("s-dashboard").classList.contains("active"))return;
   // Cycle 9 (272): minute wala refresh focus aur khuli history band kar deta tha
   const dash=document.getElementById("s-dashboard");
@@ -5995,7 +6031,14 @@ function syncBottom(name){
     b.classList.toggle("active",active);
     if(active)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");
   });
-  document.getElementById("more-open")?.classList.toggle("active",!bottomButtons.some(b=>b.dataset.s===name));
+  const currentMore=name==="connect"?"accounts":name;
+  const moreSelected=!bottomButtons.some(b=>b.dataset.s===name);
+  const moreToggle=document.getElementById("more-open");
+  moreToggle?.classList.toggle("active",moreSelected);
+  if(moreSelected)moreToggle?.setAttribute("aria-current","location");else moreToggle?.removeAttribute("aria-current");
+  document.querySelectorAll("#more-list [data-more-section]").forEach(item=>{
+    if(item.dataset.moreSection===currentMore)item.setAttribute("aria-current","page");else item.removeAttribute("aria-current");
+  });
   const ready=posts.filter(p=>p.status==="ready").length;
   const bn=document.getElementById("bn-queue");if(bn)bn.textContent=ready?ready+" ready":"";
   const bd=document.getElementById("bn-due");const due=dueCount();
@@ -6006,11 +6049,24 @@ document.querySelectorAll("#bottomnav button[data-s]").forEach(b=>
   b.addEventListener("click",()=>openSection(b.dataset.s)));
 const moreSheet=document.getElementById("more-sheet");
 document.getElementById("more-list").innerHTML=MORE_SECTIONS.map(([s,l])=>
-  `<button type="button" class="cmd-item" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","${escArg(s)}"]'>${l}</button>`).join("")+
+  `<button type="button" class="cmd-item" data-more-section="${esc(s)}" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","${escArg(s)}"]'>${l}</button>`).join("")+
   `<button type="button" class="cmd-item" data-act="closeAndCmd" data-ev="click" data-args='["more-sheet"]'>Search or run an action</button>
-   <button type="button" class="cmd-item" data-act="closeAndSettings" data-ev="click" data-args='["more-sheet"]'>Settings</button>
+   <button type="button" class="cmd-item" data-more-section="settings" data-act="closeAndSettings" data-ev="click" data-args='["more-sheet"]'>Settings</button>
    <button type="button" class="cmd-item" data-act="closeAndTheme" data-ev="click" data-args='["more-sheet"]'>Switch theme</button>`;
-document.getElementById("more-open").addEventListener("click",()=>moreSheet.showModal());
+const moreToggle=document.getElementById("more-open");
+moreToggle.setAttribute("aria-expanded","false");
+function showMoreSheet(){
+  if(!moreSheet.open)moreSheet.showModal();
+  moreToggle.setAttribute("aria-expanded","true");
+}
+moreToggle.addEventListener("click",()=>{
+  if(!history.state?.omniMore)history.pushState({omniSection:currentSection,omniMore:true},"",location.href);
+  showMoreSheet();
+});
+moreSheet.addEventListener("close",()=>{
+  moreToggle.setAttribute("aria-expanded","false");
+  if(history.state?.omniMore)history.back();
+});
 moreSheet.addEventListener("click",e=>{if(e.target===moreSheet)moreSheet.close();});
 syncBottom("dashboard");
 
@@ -6031,7 +6087,12 @@ function cmdData(){
     label:p.platform+" — "+sliceChars(p.text,60) /* Cycle 21 (559) */,sub:STATUS_LABEL[p.status]+(p.date?", "+p.date:""),
     where:"Post",keywords:[p.text,effectiveVariant(p),p.account,assigneeOf(p)?.name].map(x=>String(x||"").slice(0,4000)).join(" "),run:()=>editPost(p.id)}));
   PLATFORMS.forEach((p,i)=>items.push({label:p.name+" "+p.user,where:"Account",
-    run:()=>{openSection("accounts");document.getElementById("acc-search").value=p.name;renderAccounts();}}));
+    run:()=>{
+      document.getElementById("acc-search").value=p.user;
+      document.getElementById("acc-group").value="";document.getElementById("acc-conn").value="";
+      exactAccountSearch={name:p.name,user:p.user};
+      openSection("accounts");document.getElementById("acc-search").focus({preventScroll:true});
+    }}));
   outreach.forEach(o=>items.push({label:o.brand,sub:OUT_LABEL[o.status]+(isDue(o)?", follow-up due":""),
     where:"Brand",run:()=>{openSection("outreach");document.getElementById("o-search").value=o.brand;renderOutreach();}}));
   /* Cycle 36 (890): folded text aik dafa banta hai, har keystroke
@@ -6188,13 +6249,7 @@ function toggleQueueFilter(el){document.body.classList.toggle("qfilter-open");
 function closeDialog(id){const d=document.getElementById(id);if(d)d.close();}
 function closeAndOpen(id,section){closeDialog(id);openSection(section);}
 function closeAndCmd(id){closeDialog(id);openCmd();}
-function openSettings(){
-  openSection("library");
-  requestAnimationFrame(()=>{
-    document.getElementById("backend-anchor")?.scrollIntoView({block:"start"});
-    document.getElementById(backend.token?"backend-anchor":"be-url")?.focus({preventScroll:true});
-  });
-}
+function openSettings(){openSection("settings");}
 function closeAndSettings(id){closeDialog(id);openSettings();}
 function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle").click();}
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}

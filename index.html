@@ -77,7 +77,7 @@
 </aside>
 <header class="app-header" aria-label="Workspace header">
   <div class="shell-brand shell-brand-mobile"><img class="shell-brand-mark" src="icon-192.png" width="26" height="26" alt=""><span>OmniSocial</span></div>
-  <button type="button" id="cmd-open" aria-haspopup="dialog" aria-controls="cmd" aria-keyshortcuts="Control+K Meta+K"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4.5 4.5"/></svg><span class="shell-search-label">Search workspace</span><kbd>Ctrl K</kbd></button>
+  <button type="button" id="cmd-open" aria-label="Search workspace" aria-haspopup="dialog" aria-controls="cmd" aria-keyshortcuts="Control+K Meta+K"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4.5 4.5"/></svg><span class="shell-search-label">Search workspace</span><span class="shell-search-short">Search</span><kbd>Ctrl K</kbd></button>
 </header>
 <main id="main" tabindex="-1">
   <section id="s-dashboard" class="section active">
@@ -197,7 +197,7 @@
         <p class="sub mb3">Insert into the main caption.</p>
         <div class="list" id="templates"></div>
         <h2 class="sectitle">Bulk composer</h2>
-        <p class="sub mb3">Enter one post per line. To set a date and platform, use: <b>2026-12-20 | Instagram | caption</b>. Lines without a date become drafts using the selected platform.</p>
+        <p class="sub mb3">One post per line. Use <b>2026-12-20 | Instagram | caption</b> to schedule. Undated lines become drafts.</p>
         <label class="flabel" for="bulk-text">One post per line</label>
         <textarea id="bulk-text" autocapitalize="off" spellcheck="false" aria-label="Bulk posts, one per line" placeholder="2026-12-20 | Instagram | Before vs after reel&#10;2026-12-21 | LinkedIn | What I learned after five years of editing&#10;This line has no date" class="bulkarea"></textarea>
         <div class="row mt3">
@@ -534,7 +534,7 @@
     </div>
     <div class="list" id="media-list"></div>
     <h2 class="sectitle">Import and export CSV</h2>
-    <p class="sub mb3">Post CSVs exclude Team posts and device files. Imports become personal drafts.</p>
+    <p class="sub mb3">Post CSVs omit Team posts and device files. Imports become personal drafts.</p>
     <div class="row mb4">
       <button type="button" class="ghost" data-act="exportCSV" data-ev="click" data-args='["posts"]'>Export personal posts CSV</button>
       <button type="button" class="ghost" data-act="exportCSV" data-ev="click" data-args='["outreach"]'>Export brands CSV</button>
@@ -609,7 +609,7 @@
 <dialog class="cmd" id="copy-dialog" aria-labelledby="copy-title">
   <div class="sheet-pad">
     <h2 id="copy-title" class="sheet-title">Copy for selected platforms</h2>
-    <p class="sub mb3">Review the text before copying. Any shortened caption is marked.</p>
+    <p class="sub mb3">Review before copying. Shortened captions are marked.</p>
     <div id="copy-options" class="copy-opts"></div>
     <textarea id="copy-preview" readonly aria-label="Text to copy" class="copy-prev"></textarea>
     <div class="row mt4">

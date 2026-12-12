@@ -1,0 +1,78 @@
+from playwright.sync_api import sync_playwright,expect
+from pathlib import Path
+from urllib.parse import urlparse
+import json,os
+root=Path(__file__).resolve().parents[1];URL='http://localhost:8836/'
+seed={'sm-accounts-list':[dict(name='Instagram — Twin account',user=h,url='https://example.invalid/'+h[1:],color='#123456') for h in ('@fixture_alpha','@fixture_beta')],'sm-posts':[dict(id=88,platform='Instagram',account='@fixture_alpha',text='Synthetic exact navigation caption',status='draft')]}
+with sync_playwright() as pw:
+ b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),args=['--no-sandbox','--disable-dev-shm-usage'])
+ for w in (320,390,768,1440):
+  c=b.new_context(viewport={'width':w,'height':880},is_mobile=w<761,has_touch=w<1000,service_workers='block');c.set_default_timeout(4500)
+  c.add_init_script('for(const [k,v] of Object.entries('+json.dumps(seed)+'))if(!localStorage.getItem(k))localStorage.setItem(k,JSON.stringify(v))')
+  external=[];wa=[]
+  def route(r):
+   u=urlparse(r.request.url)
+   if u.netloc=='localhost:4000' and u.path=='/ready':wa.append(u.path);return r.abort()
+   if u.netloc!='localhost:8836':external.append(r.request.url);return r.abort()
+   f=root/(u.path.strip('/') or 'index.html');return r.fulfill(path=f) if f.is_file() else r.fulfill(status=404)
+  c.route('**/*',route)
+  p=c.new_page();p.goto(URL+'#dashboard');l=p.locator
+  mobile=w<761; nav='#bottomnav' if mobile else '#nav'
+  def section(s):expect(l('#s-'+s)).to_have_class('section active')
+  def hit(el):el.tap() if w<1000 else el.click()
+  def go(s):
+   hit(l(nav+f' [data-s="{s}"]'));section(s)
+   expect(l(nav+f' [data-s="{s}"]')).to_have_attribute('aria-current','page')
+  def measures():
+   return p.evaluate('''()=>{const s=document.querySelector('.app-sidebar'),m=document.querySelector('main'),h=document.querySelector('.app-header'),b=document.querySelector('#cmd-open'),r=e=>e.getBoundingClientRect();
+    return {viewport:innerWidth, page:document.documentElement.scrollWidth,main:r(m).width,sidebar:r(s).width,search:r(b).width,searchCenterDelta:(r(b).x+r(b).width/2)-(r(h).x+r(h).width/2),sidebarOverflow:s.scrollHeight-s.clientHeight}}''')
+  snap=measures()
+  for s in ('composer','queue','whatsapp','dashboard'):
+   go(s)
+   assert measures()['page']==w, (w,s,measures())
+  assert wa
+  for s in ('composer','queue'):
+   go(s)
+  p.go_back(wait_until='load')
+  print(w,'after two section switches browser Back:',p.url,'initial widths',snap,flush=True)
+  assert p.url.endswith('#composer');section('composer')
+  p.go_forward();section('queue')
+  assert abs(snap['searchCenterDelta'])<2,snap
+  if w==768:assert snap['sidebar']<=180 and snap['main']>=580,snap
+  p.goto(URL+'#queue');p.reload();section('queue')
+  if mobile:
+   more=l('#more-open');hit(more);d=l('#more-sheet');expect(d).to_be_visible()
+   expect(more).to_have_attribute('aria-expanded','true')
+   p.go_back();section('queue');expect(d).to_be_hidden()
+   expect(more).to_have_attribute('aria-expanded','false')
+   hit(more);hit(d.get_by_role('button',name='Close'));expect(d).to_be_hidden()
+   p.wait_for_function("()=>!history.state?.omniMore")
+   hit(more);p.touchscreen.tap(3,5);expect(d).to_be_hidden()
+   p.wait_for_function("()=>!history.state?.omniMore")
+   hit(more);hit(d.get_by_role('button',name='Calendar'));section('calendar');expect(d).to_be_hidden()
+   expect(more).to_have_attribute('aria-current','location')
+   hit(more);expect(d.get_by_role('button',name='Calendar')).to_have_attribute('aria-current','page')
+   hit(d.get_by_role('button',name='Settings'));section('library')
+   assert p.url.endswith('#settings')
+  else:
+   hit(l('#nav-settings'));section('library');expect(l('#nav-settings')).to_have_attribute('aria-current','page')
+  expect(l('#backend-anchor')).to_be_focused()
+  p.reload();section('library');expect(l('#backend-anchor')).to_be_focused()
+  assert p.url.endswith('#settings')
+  def search(q,select=True):
+   hit(l('#cmd-open'));expect(l('#cmd')).to_be_visible();l('#cmd-input').fill(q)
+   result=l('#cmd-list [role=option]');expect(result.first).to_be_visible()
+   if select:hit(result.first);expect(l('#cmd')).to_be_hidden()
+  search('Synthetic exact navigation caption')
+  section('composer');expect(l('#p-text')).to_have_value('Synthetic exact navigation caption')
+  search('fixture_beta');section('accounts')
+  expect(l('#accounts-list') if l('#accounts-list').count() else l('#s-accounts')).to_contain_text('@fixture_beta')
+  expect(l('#accounts .item')).to_have_count(1)
+  expect(l('#accounts')).not_to_contain_text('@fixture_alpha')
+  assert not external,external
+  if mobile:
+   p.set_viewport_size({'width':w,'height':620});p.goto(URL+'#whatsapp');section('whatsapp')
+   assert l('[data-act=saveWhatsAppUrl]').evaluate("""e=>{e.scrollIntoView({block:'end',behavior:'instant'});const r=e.getBoundingClientRect();
+      return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===e;}""")
+  print(w,'PASS Back/Forward, active state, More dismissal, Settings deep link reload, exact search, compact/centered shell, small-screen touch targets',flush=True)
+  c.close()
