@@ -1,7 +1,10 @@
 # OmniSocial — Saaray Social, Aik Jagah
 
-Instagram, LinkedIn, Facebook, YouTube, TikTok, X aur Threads — saaray
-platform aik hi free product se manage karo. Dark/light design, Roman Urdu
+19 platform types — Instagram, Facebook Page/Group, LinkedIn Profile/Page,
+YouTube, TikTok, X, Threads, Pinterest, Snapchat, WhatsApp Business,
+Telegram, Discord, Reddit, Google Business Profile, Bluesky, Mastodon,
+Tumblr — saaray aik hi free product se manage karo. Har platform ka live
+preview, aik baar connect, marzi se disconnect, aur team roles ke saath. Dark/light design, Roman Urdu
 interface, aur AI agent teams.
 
 Sach pehle: abhi publish copy-paste hai. Post tool mein likho, queue mein
@@ -9,7 +12,7 @@ rakho, waqt par caption copy karke platform par paste kar do. Seedha
 publish/schedule tab hoga jab BulkPublish MCP connect ho jaye (account
 banana Asad ka step hai, MCP-CONNECT.md dekho). Default data user ke apnay
 browser mein rehta hai (localStorage), koi login lazmi nahi, koi paid plan
-nahi. Aik optional backend bhi hai (`backend/`, 32 endpoints, 9 tests) jo
+nahi. Aik optional backend bhi hai (`backend/`, 45 endpoints, 35 tests) jo
 chalao to data server par sync ho jata hai; na chalao to tool pehle ki
 tarah browser mein hi chalta hai (BACKEND.md).
 
@@ -27,6 +30,8 @@ tarah browser mein hi chalta hai (BACKEND.md).
   flow: free account, OAuth se saaray platforms connect, API key local
   `mcp.json` mein (Git mein kabhi nahi), Muse/Antigravity mein add,
   test commands
+- **[COMPLETE-REPORT.md](COMPLETE-REPORT.md)** — poora platform aik
+  jagah: kul counts, recheck, kya fix hua, Asad ke sirf steps
 - **[CHANGELOG.md](CHANGELOG.md)** — v1, v2, website aur ready product pack
 - **[AGENTS.md](AGENTS.md)** — 5 AI agent teams ka plan
 - **[MCP-SETUP.md](MCP-SETUP.md)** — MCP options (BulkPublish, Upload-Post,
@@ -46,8 +51,8 @@ tarah browser mein hi chalta hai (BACKEND.md).
   (draft → ready → posted), delete
 - **Calendar** — mahina view, aaj ka din highlight, posts chips ki
   shakal mein, saath weekly content plan
-- **Accounts** — 10 accounts har platform ke rang walay dot ke saath,
-  aik click mein open, followers/notes save
+- **Accounts** — Asad ke 4 Instagram accounts set up, 19 platform types
+  ki list, aik click mein open, followers/notes save
 - **Connect Accounts** — har platform ka card, BulkPublish par connect
   button, connected/not checklist jo browser mein save hoti hai
 - **Outreach** — brand add karo (@username, kis account se bheja), status
@@ -55,7 +60,10 @@ tarah browser mein hi chalta hai (BACKEND.md).
 - **Agents** — 5 AI agent teams ke cards (Market Research, Growth
   Planner, Creative Studio, Meta Ads, Outreach), poora plan AGENTS.md mein
 - **Analytics** — followers/reach record aur bar graph
-- **Library** — hashtag bank, AI prompt bank, data export/import backup
+- **Team** — workspace, email invite, roles (owner/admin/editor/viewer),
+  approval flow, audit log
+- **Library** — hashtag bank, AI prompt bank, bio links, data export/import
+  backup, backend login/sync
 
 Chalana: `index.html` browser mein kholo. Bas. Light/dark theme toggle hai, live honay par phone par install (PWA) bhi ho sakta hai aur offline chalta hai.
 
@@ -95,8 +103,8 @@ Poora flow aur test commands [MCP-CONNECT.md](MCP-CONNECT.md) mein hain.
 - `PRODUCT.md` — product overview, pricing, roadmap
 - `ONBOARDING.md` — naye user ki guide
 - `BACKEND.md` — backend guide aur deploy steps
-- `backend/` — optional Express API (32 endpoints), SQLite, scheduler,
-  MCP server (9 tools), 9 tests. Na chalao to tool browser mein chalta hai
+- `backend/` — optional Express API (45 endpoints), SQLite, scheduler,
+  MCP server (9 tools), 35 tests. Na chalao to tool browser mein chalta hai
 - `CONNECT-TEAM.md` — aik baar connect, disconnect, team guide
 - `MCP-CONNECT.md` — MCP connect ka poora flow
 - `SECURITY.md` — security check aur hadain

@@ -49,7 +49,7 @@ publish copy-paste hai, yehi sach hai.
   API cache band, duplicate shell entries hatayi
 - Manifest: maskable icons, id, categories, shortcuts
 - `LICENSE` MIT (Asad Farooq)
-- Docs sach: backend optional (32 endpoints, 9 tests), publish abhi
+- Docs sach: backend optional (45 endpoints, 35 tests), publish abhi
   copy-paste, counts har jagah aik jaisay
 
 ## Skills pass — 2026-12-12 (SKILLS-APPLIED.md)

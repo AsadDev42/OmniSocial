@@ -1,5 +1,13 @@
 # OmniSocial — Changelog
 
+## Complete platform recheck — 2026-12-12
+
+- Git se dobara recheck: 19 platforms, live preview, connect/disconnect,
+  team roles, dynamic UX, backend, MCP, design 100 aur SEO 292 checklist
+- Docs ke counts theek: 45 endpoints, 35 tests; BACKEND.md mein
+  connections aur workspaces endpoints ki list add
+- COMPLETE-REPORT.md: kul counts, verify, fix aur Asad ke sirf steps
+
 ## Fix batch D — 2026-12-12
 
 - Design tokens saaf: dead tokens hataye, `--radius-control`,

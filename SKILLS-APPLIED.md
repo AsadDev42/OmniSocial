@@ -75,7 +75,7 @@ AGENTS.md mein waisa hi likha hai.
   nahi chalta. Creative Studio ke liye alag rakhe hain.
 - **Backend MCPs** (Firebase, Supabase, Prisma): ye nahi lagaye. Baad mein
   apna halka optional backend bana (`backend/`, Express + SQLite,
-  32 endpoints, 9 tests) jo sirf tab chalta hai jab user khud chalaye;
+  45 endpoints, 35 tests) jo sirf tab chalta hai jab user khud chalaye;
   default waada wohi hai: koi server/login lazmi nahi, data browser mein.
 - **Paid/API-key MCPs** (Replicate, ElevenLabs, Brave/Tavily/Exa/
   Firecrawl paid tiers): free-only rule. Research browser search se hui.
@@ -140,3 +140,23 @@ AGENTS.md mein waisa hi likha hai.
    workflow file par permission nahi mili. Files local tayyar hain,
    `make-images.py` se dobara bhi ban jati hain. GitHub web par drag-drop
    ya `gh auth login` ke baad aik push se ho jayega
+
+## C) Complete recheck (2026-12-12, baad wala pass)
+
+Git se dobara recheck mein ye naya use/implement verify hua:
+
+- **Connect/team**: BulkPublish/Upload-Post/PostFast MCP table 19
+  platform types ke khilaf dobara check; backend mein encrypted token
+  (AES-256-GCM), refresh hook, disconnect, team roles, approval flow,
+  audit log — 45 endpoints, 35 tests pass.
+- **Live preview + dynamic UX**: UI/UX Pro Max aur Unslop usool par
+  har platform ka preview, command palette, onboarding, drag-drop,
+  live search/counts; clean, messy nahi, AI labels nahi.
+- **The Agency roles** is pass mein: QA (har button/link/handler),
+  Security Engineer (secret scan, token handling), Product Manager
+  (requirements vs asal haal), SEO Specialist (292 checklist),
+  UI Designer (100 design checklist).
+- Video collection aur paid/API MCPs ka verdict waisa hi hai jo
+  section B mein likha hai — scheduler ke andar render nahi hota,
+  paisa approval ke baghair nahi.
+- Poora haal COMPLETE-REPORT.md mein hai.

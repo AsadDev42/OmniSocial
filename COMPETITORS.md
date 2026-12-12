@@ -137,7 +137,7 @@ kamzor hai, aur OmniSocial kahan asal mein jeet sakta hai.
 2. **Aik file, server lazmi nahi.** Postiz self-host mushkil hai, baqi sab
    SaaS hain — account banao, login karo, data un ke paas. OmniSocial file
    kholo aur kaam shuru, data apne browser mein. Optional backend hai
-   (32 endpoints) lekin wo tumhari marzi hai, shart nahi.
+   (45 endpoints) lekin wo tumhari marzi hai, shart nahi.
 3. **Roman Urdu.** Koi competitor Roman Urdu mein nahi hai. Pakistan ke
    freelancer/creator ke liye ye asal farq hai, sajawat nahi.
 4. **Outreach saath hai.** Koi scheduler brand outreach ka hisaab nahi rakhta

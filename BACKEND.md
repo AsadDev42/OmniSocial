@@ -11,7 +11,7 @@ chalta rahega, koi feature band nahi hota. Backend sirf do cheezon ke
 liye hai: data ka sync/backup server par, aur scheduler ki publish queue.
 Publish khud backend bhi nahi karta: BulkPublish key ho to koshish hoti
 hai, na ho to post copy-paste queue mein jati hai (neeche tafseel hai).
-Kul 32 endpoints aur 9 tests hain.
+Kul 45 endpoints aur 35 tests hain.
 
 ## Kya hai andar
 
@@ -42,14 +42,14 @@ Phir:
 
 ```
 npm start        # http://localhost:3000
-npm test         # 9 tests
+npm test         # 35 tests
 ```
 
 Tool kholo, Library section mein Backend wala hissa hai. Address
 `http://localhost:3000`, email aur password daal kar Account banao, phir
 "Data server par bhejo". Doosray device par login karke "Server se data lao".
 
-## API endpoints (kul 32)
+## API endpoints (kul 45)
 
 Auth (3):
 
@@ -73,6 +73,23 @@ Baqi (5):
 - `GET /api/queue` — publish queue ka haal
 - `GET /api/sync` aur `POST /api/sync` — poora data aik saath load/save
   (frontend yehi use karta hai)
+
+Connections (5) — aik baar connect, marzi se disconnect (CONNECT-TEAM.md):
+
+- `GET /api/connections` — saaray connected accounts aur status
+- `POST /api/connections/start` aur `POST /api/connections/complete` —
+  OAuth connect flow, token encrypted save, jawab mein kabhi nahi ata
+- `POST /api/connections/:id/refresh` — token refresh hook
+- `DELETE /api/connections/:id` — disconnect, token foran delete
+
+Team / workspaces (8):
+
+- `POST /api/workspaces`, `GET /api/workspaces`
+- `POST /api/workspaces/:id/invite`, `POST /api/workspaces/:id/accept`
+- `GET /api/workspaces/:id/members`
+- `PUT /api/workspaces/:id/members/:memberId` — role badalna
+- `DELETE /api/workspaces/:id/members/:memberId` — member hatana
+- `GET /api/workspaces/:id/audit` — audit log
 
 Har API call par `Authorization: Bearer <token>` lazmi hai, health aur
 auth ke ilawa.
@@ -173,5 +190,5 @@ chaho to karenge. Abhi ke liye SQLite wala backend sab se halka aur free hai.
 - `backend/src/auth.js` — scrypt + JWT
 - `backend/src/scheduler.js` — publish queue worker
 - `backend/mcp-server.js` — MCP tools
-- `backend/test/api.test.js` — 9 tests, `npm test`
+- `backend/test/` — api.test.js + connect-team.test.js, kul 35 tests, `npm test`
 - `backend/.env.example` — saaray env vars ki list
