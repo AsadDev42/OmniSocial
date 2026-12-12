@@ -194,7 +194,7 @@
       </div>
       <div class="composer-extra">
         <h2 class="sectitle">Templates</h2>
-        <p class="sub mb3">Choose a template to insert it into the caption. Edit it before posting.</p>
+        <p class="sub mb3">Insert into the main caption.</p>
         <div class="list" id="templates"></div>
         <h2 class="sectitle">Bulk composer</h2>
         <p class="sub mb3">Enter one post per line. To set a date and platform, use: <b>2026-12-20 | Instagram | caption</b>. Lines without a date become drafts using the selected platform.</p>
@@ -500,10 +500,10 @@
   </section>
 
   <section id="s-library" class="section">
-    <h2 class="pagetitle">Library</h2><p class="sub">Save reusable content here and copy it when needed.</p>
-    <div class="toolbar"><input id="lib-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search library" placeholder="Search hashtags, prompts or links" data-act="debouncedRender" data-ev="input" data-args='["renderLibrary"]'><span class="resultcount" id="lib-count" role="status"></span></div>
+    <h2 class="pagetitle">Library</h2><p class="sub">Save reusable content.</p>
+    <div class="toolbar"><input id="lib-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search library" placeholder="Search saved items" data-act="debouncedRender" data-ev="input" data-args='["renderLibrary"]'><span class="resultcount" id="lib-count" role="status"></span></div>
     <h2 class="sectitle">Link in bio</h2>
-    <p class="sub mb3">Build a list of links to copy into your bio, captions or client messages.</p>
+    <p class="sub mb3">Copy links to your profile. This does not publish a page.</p>
     <div class="row row-end">
       <div class="grow160"><label class="flabel" for="bio-name">Link name</label>
       <input id="bio-name" required autocapitalize="words" aria-label="Link name" placeholder="Name, e.g. Portfolio"></div>
@@ -514,19 +514,19 @@
     </div>
     <div class="list" id="bio-list"></div>
     <h2 class="sectitle">Create a saved item</h2>
-    <p class="sub mb3">Save a hashtag set or prompt. It will be included in backups.</p>
+    <p class="sub mb3">Saved items are included in backups.</p>
     <div class="row mb4">
-      <select id="custom-kind" aria-label="Item type" class="wauto"><option value="hashtag">Hashtag set</option><option value="prompt">Prompt</option></select>
+      <select id="custom-kind" aria-label="Item type" class="wauto"><option value="hashtag">Hashtag set</option><option value="prompt">Prompt</option><option value="template">Caption template</option></select>
       <input id="custom-name" autocomplete="off" aria-label="Item name" placeholder="Name" class="flex1">
-      <input id="custom-content" autocomplete="off" aria-label="Item text" placeholder="#reels #videoeditor, or prompt text" class="flex2">
+      <textarea id="custom-content" rows="2" aria-label="Item text" placeholder="Tags, prompt or caption" class="flex2"></textarea>
       <button type="button" class="btn" data-act="addCustomItem" data-ev="click">Add</button>
     </div>
     <h2 class="sectitle">Hashtag sets</h2>
     <div class="list" id="tags"></div>
-    <h2 class="sectitle">AI prompts</h2>
+    <h2 class="sectitle">Captions and prompts</h2>
     <div class="list" id="prompts"></div>
     <h2 class="sectitle">Media links</h2>
-    <p class="sub mb3">Save links for future posts. See Composer for each platform’s media requirements.</p>
+    <p class="sub mb3">Save HTTPS links for future posts.</p>
     <div class="row mb4">
       <input id="media-name" autocomplete="off" aria-label="Media name" placeholder="Name, e.g. Reel cover" class="flex1">
       <input id="media-url" type="url" autocomplete="off" aria-label="Media link" placeholder="https://..." class="flex2">

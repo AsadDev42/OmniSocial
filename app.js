@@ -252,7 +252,7 @@ const TAGSETS=[
 const WEEK=[["Monday","Tutorial reel"],["Tuesday","LinkedIn post and design post"],["Wednesday","Before/after reel"],
  ["Thursday","Client result or testimonial"],["Friday","AI video experiment"],["Saturday","Behind the scenes"],["Sunday","Weekly recap and next week’s preview"]];
 const PROMPTS=[
- ["Caption likhwana","Write three short reel captions. Give each a clear opening, a call to action and five relevant hashtags."],
+ ["Caption ideas","Write three short reel captions. Give each a clear opening, a call to action and five relevant hashtags."],
  ["Content ideas","Suggest seven reel ideas for a video editor. Include an opening line for each."],
  ["LinkedIn post","Write a LinkedIn post about my experience in plain English. Keep it brief and end with a question."],
  ["Outreach DM","Write a short English message to this brand. Open with Hello, mention one verified issue and close with a low-pressure invitation."]];
@@ -652,16 +652,24 @@ function toast(msg,undoFn,actionLabel="Undo"){
 /* Cycle 7 (42): browser confirm/prompt ki jagah apna dialog.
    Esc ya bahar click = Cancel. Password wala prompt type=password. */
 let askResolve=null;const askQueue=[];
+function askField(){const multi=document.getElementById("ask-textarea");return multi&&!multi.hidden?multi:document.getElementById("ask-input");}
 function askDialog(msg,withInput,def,type,safeDefault=false){
   // Cycle 8 (237): do dialog aik saath ayein to doosra line mein lagta
   // hai, pehla promise atka nahi rehta
   if(askResolve)return new Promise(resolve=>askQueue.push([msg,withInput,def,type,safeDefault,resolve]));
   return new Promise(resolve=>{
     const dlg=document.getElementById("ask-dialog");
-    const input=document.getElementById("ask-input");
+    const single=document.getElementById("ask-input");
+    let multi=document.getElementById("ask-textarea");
+    if(withInput&&type==="textarea"&&!multi){
+      multi=document.createElement("textarea");multi.id="ask-textarea";multi.rows=5;
+      multi.setAttribute("aria-labelledby","ask-msg");single.after(multi);
+    }
+    if(multi)multi.hidden=!withInput||type!=="textarea";
+    single.hidden=!withInput||type==="textarea";
+    single.type=type==="textarea"?"text":type||"text";
+    const input=askField();
     document.getElementById("ask-msg").textContent=msg;
-    input.hidden=!withInput;
-    input.type=type||"text";
     input.value=def||"";
     askResolve=resolve;
     if(!dlg.open)dlg.showModal();
@@ -677,21 +685,21 @@ function askDone(val){
   if(next)askDialog(...next.slice(0,5)).then(next[5]);
 }
 document.getElementById("ask-ok").addEventListener("click",()=>{
-  const input=document.getElementById("ask-input");
+  const input=askField();
   askDone(input.hidden?true:input.value);
 });
 document.getElementById("ask-cancel").addEventListener("click",()=>{
-  const input=document.getElementById("ask-input");
+  const input=askField();
   askDone(input.hidden?false:null);
 });
 document.getElementById("ask-dialog").addEventListener("cancel",e=>{
   e.preventDefault();
-  const input=document.getElementById("ask-input");
+  const input=askField();
   askDone(input.hidden?false:null);
 });
 document.getElementById("ask-dialog").addEventListener("click",e=>{
   if(e.target===e.currentTarget){
-    const input=document.getElementById("ask-input");
+    const input=askField();
     askDone(input.hidden?false:null);
   }
 });
@@ -726,13 +734,13 @@ document.getElementById("nav").addEventListener("click",e=>{
   const secEl=document.getElementById("s-"+b.dataset.s);if(secEl)secEl.classList.add("active");
   // Cycle 6 (124): sirf khula section render hota hai
   ({dashboard:renderDash,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,
-    accounts:renderAccounts,analytics:renderStats,whatsapp:renderWhatsApp,library:()=>{renderBio();renderLibrary();renderMediaLinks();renderCustomItems();}}[b.dataset.s]||(()=>{}))();
+    accounts:renderAccounts,analytics:renderStats,whatsapp:renderWhatsApp,library:()=>{renderBio();renderMediaLinks();renderCustomItems();renderLibrary();}}[b.dataset.s]||(()=>{}))();
   if(["outreach","dashboard"].includes(b.dataset.s)&&backend.token)refreshOutreachBlocks();
   if(b.dataset.s==="whatsapp")checkWhatsApp();
   if(b.dataset.s==="connect")loadConnections();
   if(b.dataset.s==="team")loadTeam();
   if(b.dataset.s==="queue"){loadPublishQueue();loadShareLinks();if(backend.token)refreshWorkspaceOnFocus();}
-  if(b.dataset.s==="composer")renderComposerWorkspace();
+  if(b.dataset.s==="composer"){renderComposerWorkspace();renderCustomItems();}
   syncBottom(b.dataset.s);history.replaceState(null,"","#"+b.dataset.s);window.scrollTo({top:0,behavior:"instant"});
 });
 function openSection(name){const b=[...document.querySelectorAll("nav button[data-s]")].find(x=>x.dataset.s===name);if(b)b.click();} /* Cycle 12 (339): ghalat hash selector gira nahi sakta */
@@ -1022,7 +1030,7 @@ function movePost(id,dir){
   const visible=manualOrder().filter(p=>lastVisiblePostIds.has(p.id));
   const list=visible.some(p=>p.id===id)?visible:manualOrder();
   const i=list.findIndex(p=>p.id===id);const j=i+dir;
-  if(i<0||j<0||j>=list.length)return toast(dir<0?"This post is already first.":"This post is already last.");
+  if(i<0||j<0||j>=list.length)return toast(dir<0?"This link is already first.":"This link is already last.");
   if(!canEditPost(list[i])||!canEditPost(list[j]))return toast("You cannot move a post past a read-only item.");
   const t=list[i];list[i]=list[j];list[j]=t;
   const saved=list===visible?saveVisibleOrder(list):saveOrder(list);
@@ -4140,7 +4148,7 @@ function renderBio(){const el=document.getElementById("bio-list");
     <button type="button" class="plain" data-act="editBio" data-ev="click" data-args='[${i}]'>Edit</button>
     <button type="button" class="plain" data-act="copyBioLink" data-ev="click" data-args='[${i}]'>Copy</button>
     <button type="button" class="plain" data-act="delBio" data-ev="click" data-args='[${i}]'>Delete</button></div></div>`).join(""):
-    '<div class="empty"><b>No links yet.</b> Add a link above to start your list.</div>')+(bio.length>200?'<div class="empty">Showing 200 of ’+bio.length+’ links.</div>':"");} /* Cycle 34 (853) */
+    '<div class="empty"><b>No links yet.</b> Add a link above to start your list.</div>')+(bio.length>200?`<div class="empty">Showing 200 of ${bio.length} links.</div>`:"");} /* Cycle 34 (853) */
 function addBio(){
   const nameEl=document.getElementById("bio-name"),urlEl=document.getElementById("bio-url");
   const name=nameEl.value.trim(),url=urlEl.value.trim();
@@ -4175,7 +4183,7 @@ async function editBio(i){
   renderBio();renderLibrary();toast("Link updated.");
 }
 function moveBio(i,dir){
-  const j=i+dir;if(j<0||j>=bio.length)return toast(dir<0?"This post is already first.":"This post is already last.");
+  const j=i+dir;if(j<0||j>=bio.length)return toast(dir<0?"This link is already first.":"This link is already last.");
   const before=JSON.parse(JSON.stringify(bio));
   const t=bio[i];bio[i]=bio[j];bio[j]=t;
   bio.forEach((b,k)=>b.sort=k);
@@ -4565,7 +4573,7 @@ function addCustomItem(){
 async function editCustomItem(i){
   const x=customItems[i];if(!x)return;
   const name=await askPrompt("Item name",x.name);if(name===null)return;
-  const content=await askPrompt("Item text",x.content);if(content===null)return;
+  const content=await askPrompt("Item text",x.content,"textarea");if(content===null)return;
   if(!name.trim()||!hasVisible(content))return toast("Enter both a name and some text."); /* Cycle 32 (799) */
   if(hasBadChars(name)||hasBadChars(content))return toast("Remove hidden control characters from the name or text."); /* Cycle 36 (878) */
   if(charCount(name.trim())>120||charCount(preserveText(content))>5000) /* Cycle 18 (490) */return toast("Use at most 120 characters for the name and 5,000 for the text.");
@@ -4577,18 +4585,21 @@ async function editCustomItem(i){
   renderCustomItems();renderLibrary();toast("Item updated.");
 }
 async function editBuiltinItem(kind,idx){
-  const src=kind==="hashtag"?TAGSETS:PROMPTS;
-  const item=src[idx];if(!item)return;
-  let mine=customItems.findIndex(x=>x.kind===kind&&x.name===(item[0]+" (custom)"));
-  if(mine<0){
-    if(customItems.length>=5000)return toast("The saved item list is full (5,000). Remove old items first."); /* Cycle 34 (853) */
-    customItems.push({kind:kind,name:item[0]+" (custom)",content:item[1]});
-    if(!store.set("sm-custom",customItems)){customItems.pop();return;}
-    mine=customItems.length-1;
-    toast("Saved a copy you can edit. The original is unchanged.");
-  }
-  renderCustomItems();renderLibrary();
-  await editCustomItem(mine);
+  const item=(kind==="hashtag"?TAGSETS:PROMPTS)[idx];if(!item)return;
+  const candidate=item[0]+" (custom)";
+  const previous=customItems.findIndex(x=>x.kind===kind&&x.name===candidate);
+  if(previous>=0)return editCustomItem(previous);
+  const input=await askPrompt("Item name",candidate);if(input===null)return;
+  const value=await askPrompt("Item text",item[1],"textarea");if(value===null)return;
+  const name=input.trim(),content=preserveText(value);
+  if(!name||!content)return toast("Enter both a name and some text.");
+  if(hasBadChars(name)||hasBadChars(content))return toast("Remove hidden control characters from the name or text.");
+  if(charCount(name)>120||charCount(content)>5000)return toast("Use at most 120 characters for the name and 5,000 for the text.");
+  if(customItems.some(x=>x.kind===kind&&normSearch(x.name)===normSearch(name)))return toast("A saved item already has that name.");
+  if(customItems.length>=5000)return toast("The saved item list is full (5,000). Remove old items first.");
+  const next=customItems.concat({kind,name,content});
+  if(!store.set("sm-custom",next))return;
+  customItems=next;renderCustomItems();renderLibrary();toast("Copy saved. The example is unchanged.");
 }
 function delCustomItem(i){const removed=customItems[i];if(!removed)return;
   customItems.splice(i,1);
@@ -4599,20 +4610,21 @@ function delCustomItem(i){const removed=customItems[i];if(!removed)return;
 function renderCustomItems(){
   const tagBox=document.getElementById("tags"),promptBox=document.getElementById("prompts");
   if(!tagBox||!promptBox)return;
-  const baseTags=TAGSETS.map(([n,t],i)=>`<div class="item clickrow flexrow"><button type="button" class="plain grow-left" data-act="copyText" data-ev="click" data-args='["$datasetT","Hashtags copy ho gaye"]' data-t="${esc(t)}"><span class="title">${esc(n)}</span><span class="desc dblock">${esc(t)}</span></button><button type="button" class="plain" data-act="editBuiltinItem" data-ev="click" data-args='["hashtag",${i}]'>Edit</button></div>`).join("");
+  const baseTags=TAGSETS.map(([n,t],i)=>`<div class="item clickrow flexrow"><button type="button" class="plain grow-left" data-act="copyText" data-ev="click" data-args='["$datasetT","Hashtags copied."]' data-t="${esc(t)}"><span class="title">${esc(n)}</span><span class="desc dblock">${esc(t)}</span></button><button type="button" class="plain" data-act="editBuiltinItem" data-ev="click" data-args='["hashtag",${i}]'>Edit</button></div>`).join("");
   const basePrompts=PROMPTS.map(([n,t],i)=>`<div class="item clickrow flexrow"><button type="button" class="plain grow-left" data-act="copyText" data-ev="click" data-args='["$datasetT","Prompt copied."]' data-t="${esc(t)}"><span class="title">${esc(n)}</span><span class="desc dblock">${esc(t)}</span></button><button type="button" class="plain" data-act="editBuiltinItem" data-ev="click" data-args='["prompt",${i}]'>Edit</button></div>`).join("");
   const mine=kind=>customItems.map((x,i)=>({x:x,i:i})).filter(({x})=>x.kind===kind).slice(0,200).map(({x,i})=> /* Cycle 34 (853) */
-    `<div class="item clickrow flexrow"><button type="button" class="plain grow-left" data-act="copyText" data-ev="click" data-args='["$datasetT","Copied."]' data-t="${esc(x.content)}"><span class="title">${esc(x.name)} (custom)</span><span class="desc dblock">${esc(x.content)}</span></button><button type="button" class="plain" data-act="editCustomItem" data-ev="click" data-args='[${i}]'>Edit</button><button type="button" class="plain" data-act="delCustomItem" data-ev="click" data-args='[${i}]'>Delete</button></div>`).join("");
+    `<div class="item clickrow flexrow"><button type="button" class="plain grow-left" data-act="copyText" data-ev="click" data-args='["$datasetT","Copied."]' data-t="${esc(x.content)}"><span class="title">${esc(x.name)}</span><span class="desc dblock library-text">${esc(x.content)}</span></button>${x.kind==="template"||x.kind==="hashtag"?`<button type="button" class="plain" data-act="${x.kind==="template"?"useTemplate":"addTagSet"}" data-ev="click" data-args='["$this"]' data-t="${esc(x.content)}">${x.kind==="template"?"Use in Composer":"Add to first comment"}</button>`:""}<button type="button" class="plain" data-act="editCustomItem" data-ev="click" data-args='[${i}]'>Edit</button><button type="button" class="plain" data-act="delCustomItem" data-ev="click" data-args='[${i}]'>Delete</button></div>`).join("");
   tagBox.innerHTML=mine("hashtag")+baseTags;
   promptBox.innerHTML=mine("prompt")+mine("template")+mine("note")+mine("media")+basePrompts; /* Cycle 13 (365) + Cycle 39 (953) */
   const sug=document.getElementById("tag-suggest");
   if(sug)sug.innerHTML=[...customItems.filter(x=>x.kind==="hashtag").slice(0,200) /* Cycle 34 (853) */.map(x=>[x.name+" (custom)",x.content]),...TAGSETS]
-    .map(([n,t])=>`<button type="button" class="chipbtn" data-act="addTagSet" data-ev="click" data-args='["$this"]' data-t="${esc(t)}">${esc(n)}</button>`).join("");
+    .map(([n,t])=>`<button type="button" class="chipbtn" aria-label="Add ${esc(n)} to first comment" data-act="addTagSet" data-ev="click" data-args='["$this"]' data-t="${esc(t)}">${esc(n)}</button>`).join("");
+  renderComposerTemplates();
 }
 function addMediaLink(){
   const name=document.getElementById("media-name").value.trim();
   const url=safeUrl(document.getElementById("media-url").value.trim());
-  if(!name||!url)return toast("Enter a name and a valid HTTPS link.");
+  if(!name||!url.startsWith("https://"))return toast("Enter a name and a valid HTTPS link.");
   if(hasBadChars(name))return toast("Remove hidden control characters from the name."); /* Cycle 36 (878) */
   if(charCount(name)>113||charCount(url)>500) /* Cycle 18 (490) */return toast("Use at most 113 characters for the name and 500 for the link."); /* Cycle 14 (384) */
   const normMedia=u=>{try{const x=new URL(safeUrl(u));return x.protocol+"//"+x.host+x.pathname.replace(/\/$/,"")+x.search+x.hash;}catch(e){return safeUrl(u);}}; /* Cycle 37 (909): bio jaisa duplicate hisaab, path ke harf asal hain */
@@ -4622,11 +4634,16 @@ function addMediaLink(){
   mediaLinks.push({name:name,url:url});
   if(!store.set("sm-media",mediaLinks)){mediaLinks.pop();return;}
   document.getElementById("media-name").value="";document.getElementById("media-url").value="";
-  renderMediaLinks();toast("Media link saved.");}
+  renderMediaLinks();renderLibrary();toast("Media link saved.");}
 function delMediaLink(i){const removed=mediaLinks[i];if(!removed)return;
   mediaLinks.splice(i,1);
   if(!store.set("sm-media",mediaLinks)){mediaLinks.splice(i,0,removed);return;}
-  renderMediaLinks();toast("Media link deleted.");}
+  renderMediaLinks();renderLibrary();
+  toast("Media link deleted.",()=>{
+    if(mediaLinks.some(x=>normSearch(x.name)===normSearch(removed.name)||x.url===removed.url))return;
+    const next=mediaLinks.slice();next.splice(Math.min(i,mediaLinks.length),0,removed);
+    if(store.set("sm-media",next)){mediaLinks=next;renderMediaLinks();renderLibrary();}
+  });}
 function renderMediaLinks(){
   const el=document.getElementById("media-list");if(!el)return;
   const normMedia2=u=>{try{const x=new URL(safeUrl(u));return x.protocol+"//"+x.host+x.pathname.replace(/\/$/,"")+x.search+x.hash;}catch(e){return safeUrl(u);}}; /* Cycle 37 (909) */
@@ -4639,14 +4656,16 @@ function renderMediaLinks(){
     <div class="acts"><button type="button" class="plain" data-act="useMediaInComposer" data-ev="click" data-args='["${escArg(x.url)}"]'>Use in Composer</button><button type="button" class="plain" data-act="copyText" data-ev="click" data-args='["${escArg(x.url)}","Media link copied."]'>Copy</button>
     ${x.post?"":`<button type="button" class="plain" data-act="delMediaLink" data-ev="click" data-args='[${x.i}]'>Delete</button>`}</div></div>`).join("")
     :'<div class="empty"><b>No media links yet.</b> Add a link above.</div>')
-    +(rows.length>200?'<div class="empty">Showing 200 of ’+rows.length+’ media links.</div>':"");
+    +(rows.length>200?`<div class="empty">Showing 200 of ${rows.length} media links.</div>`:"");
 }
 async function useMediaInComposer(url){
+  if(!safeUrl(url).startsWith("https://"))return toast("Composer requires an HTTPS media link.");
   const el=document.getElementById("p-media");
   if(el.value.trim()&&el.value.trim()!==url
-    &&!(await askConfirm("The composer already has media. Replace it with this link?")))return;
+    &&!(await askConfirm("The composer already has media. Replace it with this link?",{safeDefault:true})))return;
   el.value=url;mediaRevision++;localMediaName="";draftMediaNeedsReattach=false;
-  openSection("composer");renderPreview();saveComposerDraft();
+  document.getElementById("p-media-file").value="";
+  openSection("composer");clearChangedComposerFieldError("p-media","remove-media");renderPreview();saveComposerDraft();el.focus();
   toast("Media link added to Composer.");
 }
 const csvCell=v=>{let t=String(v??"");if(/^'?\s*[=+\-@|]/.test(t)||/^'?[\t\r]/.test(t))t="'"+t; /* Cycle 36 (893): | se shuru value bhi spreadsheet formula nahi banti */ /* Cycle 32 (815) */ /* Cycle 17 (457) */
@@ -4877,18 +4896,23 @@ function renderLibrary(){
     const hit=!q||searchFold(el.textContent) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */;
     el.style.display=hit?"":"none";if(hit)shown++;
   });
-  setCount("lib-count",q?plural(shown,"cheez mili","cheezain mili"):"");
+  setCount("lib-count",q?plural(shown,"matching item","matching items"):"");
 }
 async function useTemplate(el){
-  const t=document.getElementById("p-text");
-  if(t.value.trim()&&t.value.trim()!==el.dataset.t.trim()&&
-     !(await askConfirm("Replace your existing caption with this template?")))return;
-  t.value=el.dataset.t;t.dispatchEvent(new Event("input"));updateCount();renderPreview();t.focus();
-  toast("Template inserted. Adapt it before sharing.");
+  const t=document.getElementById("p-text"),caption=el.dataset.t;
+  if(!hasVisible(caption))return;
+  if(t.value.trim()&&t.value!==caption
+    &&!(await askConfirm("Replace the main caption with this template? Platform captions and the first comment will not change.",{safeDefault:true})))return;
+  if(!document.getElementById("s-composer").classList.contains("active"))openSection("composer");
+  t.value=caption;t.dispatchEvent(new Event("input"));updateCount();renderPreview();t.focus();
+  toast("Template added to the main caption.");
 }
-document.getElementById("templates").innerHTML=TEMPLATES.map(([n,t])=>
- `<button type="button" class="item clickrow" data-act="useTemplate" data-ev="click" data-args='["$this"]' data-t="${esc(t)}">
-  <div class="main"><div class="title">${esc(n)}</div><div class="desc">${esc(t)}</div></div></button>`).join("");
+function renderComposerTemplates(){
+  const rows=[...customItems.filter(x=>x.kind==="template").slice(0,200).map(x=>[x.name,x.content]),...TEMPLATES];
+  document.getElementById("templates").innerHTML=rows.map(([n,t])=>
+    `<button type="button" class="item clickrow" data-act="useTemplate" data-ev="click" data-args='["$this"]' data-t="${esc(t)}">
+    <div class="main"><div class="title">${esc(n)}</div><div class="desc library-text">${esc(t)}</div></div></button>`).join("");
+}
 renderCustomItems();renderMediaLinks();
 document.getElementById("week").innerHTML=WEEK.map(([d,t])=>
  `<div class="item"><div class="main week-row">
@@ -5442,7 +5466,7 @@ function renderAll(){
   const name=active?active.id.replace("s-",""):"dashboard";
   ({dashboard:renderDash,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,
     accounts:renderAccounts,connect:renderConnect,team:renderTeam,whatsapp:renderWhatsApp,analytics:renderStats,
-    library:()=>{renderBio();renderLibrary();renderMediaLinks();renderCustomItems();}}[name]||(()=>{}))();
+    library:()=>{renderBio();renderMediaLinks();renderCustomItems();renderLibrary();}}[name]||(()=>{}))();
 }
 renderAll();
 if(location.hash&&!applyInviteHash()){openSection(location.hash.slice(1));if(location.hash==="#team")restoreIncomingInvite();}
@@ -5711,15 +5735,20 @@ function pickPlatform(name){
 }
 fillOutreachFrom();
 function addTagSet(el){
-  const c=document.getElementById("p-comment");
-  const have=new Set(c.value.split(/\s+/).filter(Boolean));
-  const add=el.dataset.t.split(/\s+/).filter(t=>!have.has(t));
-  if(!add.length)return toast("These hashtags are already included.");
-  const joined=(c.value.trim()?c.value.trim()+" ":"")+add.join(" ");
-  const cLim=Math.min(5000,LIMITS[document.getElementById("p-platform").value]||5000); /* Cycle 23 (618) */
-  if(charCount(joined)>cLim)return toast("Pehla comment "+cLim.toLocaleString("en")+" characters. Remove text first."); /* Cycle 15 (416) */
-  c.value=joined;
-  c.dispatchEvent(new Event("input"));renderPreview();toast("Hashtags added.");
+  const c=document.getElementById("p-comment"),flatten=text=>String(text||"").match(/#[\p{L}\p{M}\p{N}_]+/gu)||[];
+  const have=new Set(flatten(c.value).map(t=>t.normalize("NFC").toLowerCase())),add=[];
+  const tags=flatten(el.dataset.t);
+  for(const t of tags){
+    const key=t.normalize("NFC").toLowerCase();
+    if(!have.has(key)){have.add(key);add.push(t);}
+  }
+  if(!add.length)return toast(tags.length?"These hashtags are already in the first comment.":"This set has no hashtags. Add tags starting with #.");
+  const joined=c.value+(c.value&&!/\s$/.test(c.value)?" ":"")+add.join(" ");
+  const cLim=firstCommentLimit(document.getElementById("p-platform").value); /* Cycle 23 (618) */
+  if(charCount(joined)>cLim)return toast("The first comment allows "+cLim.toLocaleString("en")+" characters. Shorten it before adding hashtags."); /* Cycle 15 (416) */
+  if(!document.getElementById("s-composer").classList.contains("active"))openSection("composer");
+  c.value=joined;c.dispatchEvent(new Event("input"));renderPreview();c.focus();
+  toast("Hashtags added to the first comment.");
 }
 renderPlatformChips();renderAccountSelect();renderComposerWorkspace();
 // workspace sirf draft mein rehta hai, agli post par chup chaap nahi lagta
