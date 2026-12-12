@@ -3,7 +3,7 @@
 // prepared statements har jagah
 const express = require('express');
 const crypto = require('crypto');
-const { hashPassword, verifyPassword, signToken, verifyToken, dummyHash } = require('./auth');
+const { hashPasswordAsync, verifyPasswordAsync, signToken, verifyToken, dummyHash } = require('./auth');
 const { karachiNowString, getSchedulerState } = require('./scheduler');
 const { loadKey } = require('./crypto-box');
 const { registerConnectTeam, ensureWorkspace, memberRole, audit, secretUrlOk } = require('./connect-team');
@@ -72,6 +72,25 @@ const RESOURCES = {
 };
 
 const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+// Cycle 10 (274/275): limit/offset aur id par Number() wali narmi khatam.
+// '1e20' offset SQLite par 500 deta tha, '0x1' id record 1 khol deta tha.
+const parsePage = (req, defLimit, maxLimit) => {
+  const rawLimit = req.query.limit === undefined ? String(defLimit) : req.query.limit;
+  const rawOffset = req.query.offset === undefined ? '0' : req.query.offset;
+  if (typeof rawLimit !== 'string' || typeof rawOffset !== 'string'
+      || !/^\d+$/.test(rawLimit) || !/^\d+$/.test(rawOffset)) return null;
+  const limit = Number(rawLimit), offset = Number(rawOffset);
+  if (limit < 1 || limit > maxLimit || offset > 1000000000) return null;
+  return { limit, offset };
+};
+const strictId = (v) => {
+  if (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 1000000000) return v;
+  if (typeof v === 'string' && /^\d+$/.test(v)) {
+    const n = Number(v);
+    if (n >= 1 && n <= 1000000000) return n;
+  }
+  return null;
+};
 
 // Sakht type check: object/number/bool ko string nahi banaya jata, "false" connected nahi,
 // khali string int nahi, whitespace-only required field khali mana jata hai.
@@ -151,8 +170,16 @@ function cleanValue(rule, value) {
   return null;
 }
 
-function validateBody(resourceName, resource, body, partial, existing = null) {
+function validateBody(resourceName, resource, body, partial, existing = null, opts = {}) {
   if (!isPlainObject(body)) return { error: 'Data object ki shakal mein bhejo' };
+  // Cycle 11 (300): typo wala field (workspce_id) chup chaap ignore
+  // nahi hota. Sync ke maloom extra nishaan (id/order waghera) chaltay
+  // hain, provider ke extra field analytics refresh par bhi chaltay hain.
+  if (opts.strictUnknown) {
+    const extraOk = new Set(opts.extraOk || []);
+    const unknown = Object.keys(body).filter((k) => !(k in resource.fields) && !extraOk.has(k));
+    if (unknown.length) return { error: `Ye field nahi chalta: ${unknown.join(', ')}` };
+  }
   const out = {};
   for (const [field, rule] of Object.entries(resource.fields)) {
     const required = rule[2] === true;
@@ -247,7 +274,7 @@ function createApp(db, options = {}) {
     const origin = req.headers.origin;
     if (origin && origins.includes(origin)) {
       res.set({ 'Access-Control-Allow-Origin': origin, Vary: 'Origin' });
-      res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, Idempotency-Key');
       res.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
       res.set('Access-Control-Max-Age', '86400');
     }
@@ -275,13 +302,18 @@ function createApp(db, options = {}) {
   // Purana test/compat: buckets ab database mein hain, ye sirf ginati deta hai
   app.locals.rateLimitCount = () => db.prepare('SELECT COUNT(*) c FROM rate_limits').get().c;
 
-  const rateLimit = (name, max, windowMs) => (req, res, next) => {
+  // 100-user test: sirf IP wali limit office/NAT (aik IP, 100 bande) par
+  // 21st bande ko rok deti thi. Ab asal limit account/user par hai aur IP
+  // par sirf unchi ceiling hai, taake team bhi chale aur brute-force bhi ruke.
+  const rateLimit = (name, max, windowMs, keyFn) => (req, res, next) => {
     const now = Date.now();
-    const key = `${name}:${req.ip}`;
+    const key = `${name}:${keyFn ? keyFn(req) : req.ip}`;
     db.prepare('DELETE FROM rate_limits WHERE key = ? AND ts < ?').run(key, now - windowMs);
-    const rows = db.prepare('SELECT ts FROM rate_limits WHERE key = ? ORDER BY ts').all(key);
-    if (rows.length >= max) {
-      const retryAfter = Math.max(1, Math.ceil((rows[0].ts + windowMs - now) / 1000));
+    // Cycle 11 (299): saari rows (api-ip par 6000 tak) har request par
+    // nahi ati, sirf ginati aur sab se purana waqt ata hai
+    const agg = db.prepare('SELECT COUNT(*) c, MIN(ts) oldest FROM rate_limits WHERE key = ?').get(key);
+    if (agg.c >= max) {
+      const retryAfter = Math.max(1, Math.ceil((agg.oldest + windowMs - now) / 1000));
       res.set('Retry-After', String(retryAfter));
       return res.status(429).json({ error: 'Bohat zyada requests, thodi dair baad try karo', retryAfter });
     }
@@ -290,16 +322,35 @@ function createApp(db, options = {}) {
   };
   // Login/register sakht; /me ka apna alag bucket (page load par bar bar call hota hai,
   // login wali limit kha kar user ko lock nahi karna chahiye)
-  app.use('/api/auth/login', rateLimit('auth', 20, 15 * 60 * 1000));
-  app.use('/api/auth/register', rateLimit('auth', 20, 15 * 60 * 1000));
-  app.use('/api/auth/me', rateLimit('auth-me', 300, 60 * 1000));
-  app.use('/api/workspaces/:id/accept', rateLimit('invite-accept', 20, 15 * 60 * 1000));
-  app.use('/api/auth/forgot-password', rateLimit('auth-reset', 10, 15 * 60 * 1000));
-  app.use('/api/auth/reset-password', rateLimit('auth-reset', 10, 15 * 60 * 1000));
-  app.use('/api/auth/verify-email', rateLimit('auth-verify', 20, 15 * 60 * 1000));
-  app.use('/api/auth/resend-verify', rateLimit('auth-verify', 20, 15 * 60 * 1000)); // Cycle 8 (231): webhook spam rok
-  app.use('/api/share', rateLimit('share-public', 60, 15 * 60 * 1000));
-  app.use('/api', rateLimit('api', 300, 60 * 1000));
+  const emailKey = (req) => `${req.ip}:${String((req.body || {}).email || '').trim().toLowerCase().slice(0, 254)}`;
+  const tokenKey = (req) => `${req.ip}:${crypto.createHash('sha256')
+    .update(String(req.headers.authorization || req.ip)).digest('hex').slice(0, 24)}`;
+  const shareKey = (req) => `${req.ip}:${String(req.path || '').slice(0, 80)}`;
+  app.use('/api/auth/login', rateLimit('auth', 20, 15 * 60 * 1000, emailKey));
+  app.use('/api/auth/register', rateLimit('auth', 20, 15 * 60 * 1000, emailKey));
+  app.use('/api/auth/login', rateLimit('auth-ip', 300, 15 * 60 * 1000));
+  app.use('/api/auth/register', rateLimit('auth-ip', 300, 15 * 60 * 1000));
+  app.use('/api/auth/me', rateLimit('auth-me', 300, 60 * 1000, tokenKey));
+  app.use('/api/auth/me', rateLimit('auth-me-ip', 6000, 60 * 1000));
+  app.use('/api/workspaces/:id/accept', rateLimit('invite-accept', 20, 15 * 60 * 1000, tokenKey));
+  app.use('/api/workspaces/:id/accept', rateLimit('invite-accept-ip', 300, 15 * 60 * 1000));
+  app.use('/api/auth/forgot-password', rateLimit('auth-reset', 10, 15 * 60 * 1000, emailKey));
+  app.use('/api/auth/forgot-password', rateLimit('auth-reset-ip', 100, 15 * 60 * 1000));
+  app.use('/api/auth/reset-password', rateLimit('auth-reset', 10, 15 * 60 * 1000, tokenKey));
+  app.use('/api/auth/reset-password', rateLimit('auth-reset-ip', 100, 15 * 60 * 1000));
+  app.use('/api/auth/verify-email', rateLimit('auth-verify', 20, 15 * 60 * 1000, tokenKey));
+  app.use('/api/auth/verify-email', rateLimit('auth-verify-ip', 300, 15 * 60 * 1000));
+  app.use('/api/auth/resend-verify', rateLimit('auth-verify', 20, 15 * 60 * 1000, tokenKey)); // Cycle 8 (231): webhook spam rok
+  app.use('/api/auth/resend-verify', rateLimit('auth-verify-ip', 300, 15 * 60 * 1000));
+  // Cycle 11 (318): password badalna/account delete par bhi sakht limit,
+  // chori hue token se current password bar bar nahi azmaya jata
+  app.use('/api/auth/change-password', rateLimit('auth-sensitive', 10, 15 * 60 * 1000, tokenKey));
+  app.use('/api/auth/me', (req, res, next) => (req.method === 'DELETE'
+    ? rateLimit('auth-sensitive', 10, 15 * 60 * 1000, tokenKey)(req, res, next) : next()));
+  app.use('/api/share', rateLimit('share-public', 60, 15 * 60 * 1000, shareKey));
+  app.use('/api/share', rateLimit('share-public-ip', 600, 15 * 60 * 1000));
+  app.use('/api', rateLimit('api', 300, 60 * 1000, tokenKey));
+  app.use('/api', rateLimit('api-ip', 6000, 60 * 1000));
 
   const requireAuth = (req, res, next) => {
     const header = req.headers.authorization || '';
@@ -401,17 +452,18 @@ function createApp(db, options = {}) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'Email sahi nahi hai' });
     if (password.length < 8) return res.status(400).json({ error: 'Password kam az kam 8 characters ho' });
     try {
+      const passwordHash = await hashPasswordAsync(password);
       // Cycle 6 (211): user + personal workspace aik saath, adhoora account nahi
       db.exec('SAVEPOINT register_user');
       let user;
       try {
         const info = db.prepare('INSERT INTO users (email, password_hash, name) VALUES (?, ?, ?)')
-          .run(email, hashPassword(password), name);
+          .run(email, passwordHash, name);
         user = { id: Number(info.lastInsertRowid), email, name };
         ensureWorkspace(db, user.id); // personal workspace + owner role
         db.exec('RELEASE register_user');
       } catch (e2) { db.exec('ROLLBACK TO register_user'); db.exec('RELEASE register_user'); throw e2; }
-      await issueAuthToken(user, 'verify');
+      issueAuthToken(user, 'verify').catch(() => {}); // Cycle 11 (318): webhook jawab ko nahi rokta
       res.status(201).json({ user: { ...user, email_verified: false },
         token: signToken({ sub: user.id, tv: 0 }, secret) });
     } catch (e) {
@@ -421,14 +473,14 @@ function createApp(db, options = {}) {
     }
   });
 
-  app.post('/api/auth/login', (req, res) => {
+  app.post('/api/auth/login', async (req, res) => {
     const parsed = parseCredentials(req.body);
     if (parsed.error) return res.status(400).json({ error: parsed.error });
     const { email, password } = parsed;
     const user = db.prepare('SELECT id, email, name, password_hash, token_version, email_verified_at FROM users WHERE email = ?').get(email);
     // User ho ya na ho, dummy hash par bhi scrypt chalta hai: jawab ka waqt aur
     // shakal aik jaisi (timing se email enumeration nahi hoti)
-    const ok = verifyPassword(password, user ? user.password_hash : dummyHash);
+    const ok = await verifyPasswordAsync(password, user ? user.password_hash : dummyHash);
     if (!user || !ok) {
       return res.status(401).json({ error: 'Email ya password ghalat hai' });
     }
@@ -460,7 +512,7 @@ function createApp(db, options = {}) {
     const user = db.prepare('SELECT id, email, email_verified_at FROM users WHERE id = ?').get(req.userId);
     if (!user) return res.status(404).json({ error: 'User nahi mila' });
     if (user.email_verified_at) return res.json({ ok: true, email_verified: true });
-    await issueAuthToken(user, 'verify');
+    issueAuthToken(user, 'verify').catch(() => {});
     res.json({ ok: true, email_verified: false,
       message: 'Verify token bhej diya gaya hai (server par AUTH_WEBHOOK_URL laga ho tab email jayegi)' });
   });
@@ -471,11 +523,14 @@ function createApp(db, options = {}) {
     const email = String((req.body || {}).email || '').trim().toLowerCase();
     const user = email
       ? db.prepare('SELECT id, email FROM users WHERE email = ?').get(email) : null;
-    if (user) await issueAuthToken(user, 'reset');
+    // Cycle 10 (279): webhook ka intezaar jawab ko dheema karke email
+    // ke honay ka ishara deta tha. Token pehle save hota hai, bhejna
+    // peeche chalta hai, jawab dono sooraton mein aik jaisa waqt leta hai.
+    if (user) issueAuthToken(user, 'reset').catch(() => {});
     res.json({ ok: true,
       message: 'Agar is email ka account hai to reset token bhej diya gaya hai. Token 1 ghantay mein expire ho jayega.' });
   });
-  app.post('/api/auth/reset-password', (req, res) => {
+  app.post('/api/auth/reset-password', async (req, res) => {
     const raw = String((req.body || {}).token || '');
     const nextPw = (req.body || {}).new_password;
     if (!raw) return res.status(400).json({ error: 'Reset token lazmi hai' });
@@ -490,7 +545,7 @@ function createApp(db, options = {}) {
     // Naya password lagtay hi puranay saaray token band (token_version)
     db.prepare(`UPDATE users SET password_hash = ?, token_version = token_version + 1,
       reset_token_hash = NULL, reset_expires_at = NULL WHERE id = ?`)
-      .run(hashPassword(nextPw), user.id);
+      .run(await hashPasswordAsync(nextPw), user.id);
     res.json({ ok: true, message: 'Password badal gaya hai, ab naye password se login karo' });
   });
 
@@ -501,18 +556,18 @@ function createApp(db, options = {}) {
     db.prepare('UPDATE users SET token_version = token_version + 1 WHERE id = ?').run(req.userId);
     res.json({ ok: true });
   });
-  app.post('/api/auth/change-password', requireAuth, (req, res) => {
+  app.post('/api/auth/change-password', requireAuth, async (req, res) => {
     const user = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.userId);
     const cur = (req.body || {}).current_password;
     const nextPw = (req.body || {}).new_password;
-    if (!verifyPassword(cur, user.password_hash)) {
+    if (!(await verifyPasswordAsync(cur, user.password_hash))) {
       return res.status(401).json({ error: 'Maujooda password ghalat hai' });
     }
     if (typeof nextPw !== 'string' || nextPw.length < 8 || nextPw.length > PASSWORD_MAX) {
       return res.status(400).json({ error: 'Naya password 8 se 128 characters ho' });
     }
     db.prepare('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?')
-      .run(hashPassword(nextPw), req.userId);
+      .run(await hashPasswordAsync(nextPw), req.userId);
     const tv = db.prepare('SELECT token_version FROM users WHERE id = ?').get(req.userId).token_version;
     res.json({ ok: true, token: signToken({ sub: req.userId, tv }, secret) });
   });
@@ -544,10 +599,10 @@ function createApp(db, options = {}) {
         WHERE m.user_id = ? ORDER BY c.id`),
     });
   });
-  app.delete('/api/auth/me', requireAuth, (req, res) => {
+  app.delete('/api/auth/me', requireAuth, async (req, res) => {
     const user = db.prepare('SELECT id, password_hash FROM users WHERE id = ?').get(req.userId);
     if (!user) return res.status(404).json({ error: 'User nahi mila' });
-    if (!verifyPassword((req.body || {}).password, user.password_hash)) {
+    if (!(await verifyPasswordAsync((req.body || {}).password, user.password_hash))) {
       return res.status(401).json({ error: 'Account delete ke liye sahi password lazmi hai' });
     }
     db.exec('BEGIN');
@@ -598,13 +653,18 @@ function createApp(db, options = {}) {
   // Tab tak data manual record aur backend stats se ata hai.
   const analyticsFilter = (req) => {
     const out = { where: ['user_id = ?'], params: [req.userId], platform: null, days: null };
-    if (req.query.platform) {
-      const platform = normPlatform(String(req.query.platform));
+    if (req.query.platform !== undefined && req.query.platform !== '') {
+      if (typeof req.query.platform !== 'string') return { error: 'Platform sahi nahi hai' };
+      const platform = normPlatform(req.query.platform);
       if (!platform) return { error: 'Platform sahi nahi hai' };
       out.platform = platform;
       out.where.push('platform = ?'); out.params.push(platform);
     }
     if (req.query.days !== undefined && req.query.days !== '' && req.query.days !== 'all') {
+      // Cycle 11 (315): days=['7'] ya '07' Number() se chup chaap nahi banta
+      if (typeof req.query.days !== 'string' || !/^(7|30|90|365)$/.test(req.query.days)) {
+        return { error: 'days 7, 30, 90, 365 ya all ho' };
+      }
       const days = Number(req.query.days);
       if (![7, 30, 90, 365].includes(days)) return { error: 'days 7, 30, 90, 365 ya all ho' };
       out.days = days;
@@ -615,14 +675,18 @@ function createApp(db, options = {}) {
       out.params.push(start.toISOString().slice(0, 10));
     }
     for (const [key, op] of [['from', '>='], ['to', '<=']]) {
-      if (req.query[key]) {
-        const v = String(req.query[key]);
+      if (req.query[key] !== undefined && req.query[key] !== '') {
+        if (typeof req.query[key] !== 'string') return { error: `${key} asal date YYYY-MM-DD ho` };
+        const v = req.query[key];
         const d = new Date(v + 'T00:00:00Z');
         if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || isNaN(d) || d.toISOString().slice(0, 10) !== v) {
           return { error: `${key} asal date YYYY-MM-DD ho` };
         }
         out.where.push(`date ${op} ?`); out.params.push(v);
       }
+    }
+    if (req.query.from && req.query.to && req.query.from > req.query.to) {
+      return { error: 'from ki date to se pehle ho' };
     }
     return out;
   };
@@ -733,7 +797,12 @@ function createApp(db, options = {}) {
         signal: AbortSignal.timeout(15000),
       });
       if (!r.ok) return res.status(502).json({ error: `Analytics source ka jawab: ${r.status}` });
-      payload = await r.json();
+      // Cycle 11 (302): bahar ka jawab be-had bara ho to memory nahi bharti
+      if (typeof r.text === 'function') {
+        const txt = await r.text();
+        if (txt.length > 1000000) return res.status(502).json({ error: 'Analytics source ka jawab bohat bara hai' });
+        payload = JSON.parse(txt);
+      } else payload = await r.json();
     } catch (e) {
       return res.status(502).json({ error: 'Analytics source tak nahi pahuncha' });
     }
@@ -762,11 +831,16 @@ function createApp(db, options = {}) {
       const savedKey = data.platform + (data.account ? ' — ' + data.account : '');
       if (!saved.includes(savedKey)) saved.push(savedKey); // Cycle 8 (246): duplicate ginati nahi
     }
+    if (saved.length) bumpSync(req.userId);
     res.json({ ok: true, live: true, saved, skipped });
   });
 
   // ---- CRUD resources (posts, accounts, outreach, analytics, library, bio-links) ----
+  const bumpSync = (userId) => db.prepare(
+    'UPDATE users SET sync_version = sync_version + 1 WHERE id = ?').run(userId);
   const insertRow = (resource, userId, data) => {
+    // Cycle 11 (297): har insert par bump nahi (sync mein 5000 update
+    // hotay thay). Bump sirf asal personal tabdeeli par, aik dafa.
     const cols = Object.keys(data);
     const info = db.prepare(
       `INSERT INTO ${resource.table} (user_id${cols.length ? ', ' + cols.join(', ') : ''})
@@ -783,12 +857,9 @@ function createApp(db, options = {}) {
     app.get(base, requireAuth, (req, res) => {
       // Issue 73: limit/offset + aam filter/search. Default pehle jaisa
       // (5000 tak) taake purana tool na toote; jawab mein total bhi ata hai.
-      const limitRaw = req.query.limit === undefined ? 5000 : Number(req.query.limit);
-      const offsetRaw = req.query.offset === undefined ? 0 : Number(req.query.offset);
-      if (!Number.isInteger(limitRaw) || limitRaw < 1 || limitRaw > 5000
-          || !Number.isInteger(offsetRaw) || offsetRaw < 0) {
-        return res.status(400).json({ error: 'limit 1-5000 aur offset 0 ya zyada ho' });
-      }
+      const page = parsePage(req, 5000, 5000);
+      if (!page) return res.status(400).json({ error: 'limit 1-5000 aur offset 0 se 1000000000 tak ho' });
+      const limitRaw = page.limit, offsetRaw = page.offset;
       const where = [], params = [];
       if (name === 'posts') {
         where.push(`(user_id = ? OR workspace_id IN
@@ -820,7 +891,7 @@ function createApp(db, options = {}) {
         const q = `%${String(req.query.q).slice(0, 120).replace(/[%_]/g, '')}%`;
         const cols = { posts: ['text', 'platform', 'account'], outreach: ['brand'],
           accounts: ['platform', 'handle'], library: ['name', 'content'],
-          'bio-links': ['name', 'url'], analytics: ['platform', 'date'],
+          'bio-links': ['name', 'url'], analytics: ['platform', 'date', 'account'],
           inbox: ['sender', 'message', 'platform', 'account'] }[name] || [];
         if (cols.length) {
           where.push(`(${cols.map((c) => `${c} LIKE ?`).join(' OR ')})`);
@@ -836,8 +907,28 @@ function createApp(db, options = {}) {
       res.json({ [name]: rows, total, limit: limitRaw, offset: offsetRaw });
     });
     app.post(base, requireAuth, (req, res) => {
-      const { data, error } = validateBody(name, resource, req.body || {}, false);
+      const { data, error } = validateBody(name, resource, req.body || {}, false, null, { strictUnknown: true });
       if (error) return res.status(400).json({ error });
+      // Real-world double click / slow internet retry: wahi
+      // Idempotency-Key dobara aye to wahi record, duplicate nahi
+      const idemKey = String(req.headers['idempotency-key'] || '').trim();
+      if (idemKey.length > 128) return res.status(400).json({ error: 'Idempotency-Key bohat lambi hai' });
+      if (idemKey) {
+        const seen = db.prepare(
+          'SELECT record_id FROM idempotency_keys WHERE user_id = ? AND resource = ? AND key = ?')
+          .get(req.userId, name, idemKey);
+        if (seen) {
+          const row = db.prepare(`SELECT * FROM ${resource.table} WHERE id = ?`).get(seen.record_id);
+          if (row) return res.status(200).json(row);
+          db.prepare('DELETE FROM idempotency_keys WHERE user_id = ? AND resource = ? AND key = ?')
+            .run(req.userId, name, idemKey);
+        }
+      }
+      const rememberIdem = (recordId) => {
+        if (!idemKey) return;
+        db.prepare(`INSERT OR IGNORE INTO idempotency_keys (user_id, resource, key, record_id)
+          VALUES (?, ?, ?, ?)`).run(req.userId, name, idemKey, recordId);
+      };
       if (name === 'posts' && data.workspace_id) {
         // Approval flow: editor draft/review banaye, ready sirf admin/owner approve kare
         const role = memberRole(db, data.workspace_id, req.userId);
@@ -861,19 +952,24 @@ function createApp(db, options = {}) {
           const cols = Object.keys(data);
           db.prepare(`UPDATE stats SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`)
             .run(...cols.map((c) => data[c]), existing.id);
+          bumpSync(req.userId);
+          rememberIdem(existing.id);
           return res.json(db.prepare('SELECT * FROM stats WHERE id = ?').get(existing.id));
         }
       }
       try {
         const row = insertRow(resource, req.userId, data);
+        if (!(name === 'posts' && data.workspace_id)) bumpSync(req.userId);
         if (name === 'posts') {
           db.prepare('UPDATE posts SET author_id = ? WHERE id = ?').run(req.userId, row.id);
           if (data.workspace_id && data.status === 'ready') {
             db.prepare('UPDATE posts SET approved_by = ? WHERE id = ?').run(req.userId, row.id);
             audit(db, data.workspace_id, req.userId, 'post.approved', `post ${row.id}`);
           }
+          rememberIdem(row.id);
           return res.status(201).json(db.prepare('SELECT * FROM posts WHERE id = ?').get(row.id));
         }
+        rememberIdem(row.id);
         res.status(201).json(row);
       } catch (e) {
         if (String(e.message).includes('UNIQUE')) return duplicateReply(res, name);
@@ -881,10 +977,12 @@ function createApp(db, options = {}) {
       }
     });
     app.put(`${base}/:id`, requireAuth, (req, res) => {
+      const recordId = strictId(req.params.id);
+      if (!recordId) return res.status(404).json({ error: 'Record nahi mila' });
       const existing = name === 'posts'
-        ? db.prepare('SELECT * FROM posts WHERE id = ?').get(Number(req.params.id))
+        ? db.prepare('SELECT * FROM posts WHERE id = ?').get(recordId)
         : db.prepare(`SELECT * FROM ${resource.table} WHERE id = ? AND user_id = ?`)
-            .get(Number(req.params.id), req.userId);
+            .get(recordId, req.userId);
       if (!existing) return res.status(404).json({ error: 'Record nahi mila' });
       if (name === 'posts') {
         // Approval bypass rok (issue 68): workspace se nikaalna ya doosray
@@ -913,7 +1011,7 @@ function createApp(db, options = {}) {
           return res.status(404).json({ error: 'Record nahi mila' });
         }
       }
-      const { data, error } = validateBody(name, resource, req.body || {}, true, existing);
+      const { data, error } = validateBody(name, resource, req.body || {}, true, existing, { strictUnknown: true });
       if (error) return res.status(400).json({ error });
       // Cycle 8 (234): outreach brand badal kar duplicate banana PUT par
       // bhi rukta hai, sirf POST par nahi
@@ -953,17 +1051,25 @@ function createApp(db, options = {}) {
         } else {
           db.prepare(
             `UPDATE ${resource.table} SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ? AND user_id = ?`
-          ).run(...cols.map((c) => data[c]), Number(req.params.id), req.userId);
+          ).run(...cols.map((c) => data[c]), recordId, req.userId);
         }
       } catch (e) {
         if (String(e.message).includes('UNIQUE')) return duplicateReply(res, name);
         throw e;
       }
-      res.json(db.prepare(`SELECT * FROM ${resource.table} WHERE id = ?`).get(Number(req.params.id)));
+      // Team post personal sync ka hisa nahi, owner ka version be-wajah
+      // nahi badalta aur doosra device jhoota conflict nahi dekhta
+      if (!(name === 'posts' && existing.workspace_id && data.workspace_id !== null
+          && (data.workspace_id !== undefined ? data.workspace_id : existing.workspace_id))) {
+        bumpSync(existing.user_id);
+      }
+      res.json(db.prepare(`SELECT * FROM ${resource.table} WHERE id = ?`).get(recordId));
     });
     app.delete(`${base}/:id`, requireAuth, (req, res) => {
+      const recordId = strictId(req.params.id);
+      if (!recordId) return res.status(404).json({ error: 'Record nahi mila' });
       if (name === 'posts') {
-        const existing = db.prepare('SELECT * FROM posts WHERE id = ?').get(Number(req.params.id));
+        const existing = db.prepare('SELECT * FROM posts WHERE id = ?').get(recordId);
         if (!existing) return res.status(404).json({ error: 'Record nahi mila' });
         if (existing.workspace_id) {
           const role = memberRole(db, existing.workspace_id, req.userId);
@@ -975,11 +1081,13 @@ function createApp(db, options = {}) {
           return res.status(404).json({ error: 'Record nahi mila' });
         }
         db.prepare('DELETE FROM posts WHERE id = ?').run(existing.id);
+        if (!existing.workspace_id) bumpSync(existing.user_id);
         return res.json({ ok: true });
       }
       const info = db.prepare(`DELETE FROM ${resource.table} WHERE id = ? AND user_id = ?`)
-        .run(Number(req.params.id), req.userId);
+        .run(recordId, req.userId);
       if (!info.changes) return res.status(404).json({ error: 'Record nahi mila' });
+      bumpSync(req.userId);
       res.json({ ok: true });
     });
   }
@@ -988,12 +1096,9 @@ function createApp(db, options = {}) {
   // server chahe kisi bhi timezone mein ho)
   app.get('/api/posts/due', requireAuth, (req, res) => {
     // Cycle 5: due list par bhi limit, jawab kabhi be-had bara nahi
-    const limit = req.query.limit === undefined ? 500 : Number(req.query.limit);
-    const offset = req.query.offset === undefined ? 0 : Number(req.query.offset);
-    if (!Number.isInteger(limit) || limit < 1 || limit > 5000
-        || !Number.isInteger(offset) || offset < 0) {
-      return res.status(400).json({ error: 'limit 1-5000 aur offset 0 ya zyada ho' });
-    }
+    const page = parsePage(req, 500, 5000);
+    if (!page) return res.status(400).json({ error: 'limit 1-5000 aur offset 0 se 1000000000 tak ho' });
+    const limit = page.limit, offset = page.offset;
     // Cycle 7 (220): team workspace ki due posts admin/editor ko bhi
     // dikhti hain, sirf banane walay ko nahi
     const where = `(user_id = ? OR workspace_id IN
@@ -1010,12 +1115,9 @@ function createApp(db, options = {}) {
 
   app.get('/api/queue', requireAuth, (req, res) => {
     // Cycle 4 (183): limit/offset, purani fail row bhi mil sakti hai
-    const limit = req.query.limit === undefined ? 200 : Number(req.query.limit);
-    const offset = req.query.offset === undefined ? 0 : Number(req.query.offset);
-    if (!Number.isInteger(limit) || limit < 1 || limit > 1000
-        || !Number.isInteger(offset) || offset < 0) {
-      return res.status(400).json({ error: 'limit 1-1000 aur offset 0 ya zyada ho' });
-    }
+    const page = parsePage(req, 200, 1000);
+    if (!page) return res.status(400).json({ error: 'limit 1-1000 aur offset 0 se 1000000000 tak ho' });
+    const limit = page.limit, offset = page.offset;
     const where = `q.user_id = ? OR p.workspace_id IN
          (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active')`;
     const total = db.prepare(
@@ -1031,7 +1133,8 @@ function createApp(db, options = {}) {
   // Cycle 4 (179): fail hui post ko dobara line mein lagana. Failed record
   // hat-tay hain, post ready rehti hai, scheduler aglay round mein uthayega.
   app.post('/api/queue/:postId/retry', requireAuth, (req, res) => {
-    const post = db.prepare('SELECT * FROM posts WHERE id = ?').get(Number(req.params.postId));
+    const retryId = strictId(req.params.postId);
+    const post = retryId ? db.prepare('SELECT * FROM posts WHERE id = ?').get(retryId) : null;
     if (!post) return res.status(404).json({ error: 'Post nahi mili' });
     if (post.workspace_id) {
       const role = memberRole(db, post.workspace_id, req.userId);
@@ -1047,6 +1150,14 @@ function createApp(db, options = {}) {
   });
 
   // ---- Sync: frontend ka poora local data aik saath save/load ----
+  const syncVersion = (userId) => {
+    const r = db.prepare('SELECT sync_version FROM users WHERE id = ?').get(userId);
+    return r ? r.sync_version : 0;
+  };
+  const bumpSyncVersion = (userId) => {
+    db.prepare('UPDATE users SET sync_version = sync_version + 1 WHERE id = ?').run(userId);
+    return syncVersion(userId);
+  };
   app.get('/api/sync', requireAuth, (req, res) => {
     const q = (sql) => db.prepare(sql).all(req.userId);
     const parseDates = (row) => {
@@ -1063,6 +1174,7 @@ function createApp(db, options = {}) {
       library: q('SELECT * FROM library_items WHERE user_id = ? ORDER BY sort, id'),
       bio: q('SELECT * FROM bio_links WHERE user_id = ? ORDER BY sort, id'),
       inbox: q('SELECT * FROM inbox_messages WHERE user_id = ? ORDER BY id'),
+      sync_version: syncVersion(req.userId),
     });
   });
 
@@ -1081,7 +1193,23 @@ function createApp(db, options = {}) {
     const errors = [];
     // Cycle 6 (207): ghalat/anjaan key chup chaap ignore nahi hoti,
     // warna typo par data save hue baghair ok mil jata tha
-    const knownKeys = new Set(SYNC_KEYS.map(([k]) => k));
+    const knownKeys = new Set([...SYNC_KEYS.map(([k]) => k), 'base_version']);
+    // 100-user test: doosray device ne beech mein data badal diya ho to
+    // puranay base par push chup chaap us ka data nahi urata, 409 ata hai
+    // aur frontend pehle pull karne ko kehta hai. base_version na bhejo
+    // to purana tareeqa (full replace) waisa hi chalta hai.
+    if (body.base_version !== undefined) {
+      if (!Number.isInteger(body.base_version) || body.base_version < 0) {
+        return res.status(400).json({ error: 'base_version sahi number nahi hai' });
+      }
+      const current = syncVersion(req.userId);
+      if (body.base_version !== current) {
+        return res.status(409).json({
+          error: 'Server par data doosri jagah se badal chuka hai. Pehle Server se lao (pull) karo, phir push karo, warna doosray device ka data ur jayega.',
+          sync_version: current,
+        });
+      }
+    }
     for (const k of Object.keys(body)) {
       if (!knownKeys.has(k)) errors.push({ key: k, error: `${k} sync ka hisa nahi hai` });
     }
@@ -1104,8 +1232,8 @@ function createApp(db, options = {}) {
         if (isPlainObject(item)) {
           item = { ...item };
           if (resourceName === 'posts' && item.sort_order === undefined
-              && Number.isFinite(Number(item.order))) {
-            item.sort_order = Math.max(0, Math.round(Number(item.order)));
+              && typeof item.order === 'number' && Number.isFinite(item.order)) {
+            item.sort_order = Math.max(0, Math.round(item.order));
           }
           if (resourceName === 'outreach') {
             if (item.status_date === undefined && item.statusDate !== undefined) item.status_date = item.statusDate;
@@ -1114,11 +1242,18 @@ function createApp(db, options = {}) {
           if ((resourceName === 'bio-links' || resourceName === 'library')
               && item.sort === undefined) item.sort = index;
         }
-        const { data, error } = validateBody(resourceName, resource, item, false);
+        const { data, error } = validateBody(resourceName, resource, item, false, null,
+          { strictUnknown: true, extraOk: ['id', 'server_id', 'order', 'statusDate', 'statusDates',
+            'from', 'user_id', 'author_id', 'approved_by', 'workspace_name', 'created_at', 'updated_at'] });
         if (error) { errors.push({ key, index, error }); return; }
         // Issue 65: server wali id saath aye to wahi record update hoga
-        const sid = isPlainObject(rawItem) ? Number(rawItem.server_id || rawItem.id) : NaN;
-        if (Number.isInteger(sid) && sid > 0 && sid < 1000000000) data._sync_id = sid;
+        // Cycle 10 (275): id:true ya '0x1' server record 1 par qabza
+        // kar leta tha. Sirf asal integer ya digits wala id chalta hai,
+        // aur local id sirf tab jab server_id na ho aur id chhota ho.
+        const sid = isPlainObject(rawItem)
+          ? strictId(rawItem.server_id !== undefined && rawItem.server_id !== null
+              ? rawItem.server_id : rawItem.id) : null;
+        if (sid) data._sync_id = sid;
         if (resourceName === 'accounts') {
           const dupKey = `${data.platform}\n${data.handle || ''}`;
           if (seenAccounts.has(dupKey)) {
@@ -1215,7 +1350,7 @@ function createApp(db, options = {}) {
       }
       throw e;
     }
-    res.json({ ok: true, counts, errors: [] });
+    res.json({ ok: true, counts, errors: [], sync_version: bumpSyncVersion(req.userId) });
   });
 
 
@@ -1239,7 +1374,8 @@ function createApp(db, options = {}) {
     return row;
   };
   app.post('/api/posts/:id/share', requireAuth, (req, res) => {
-    const post = db.prepare('SELECT * FROM posts WHERE id = ?').get(Number(req.params.id));
+    const sharePostId = strictId(req.params.id);
+    const post = sharePostId ? db.prepare('SELECT * FROM posts WHERE id = ?').get(sharePostId) : null;
     if (!post) return res.status(404).json({ error: 'Post nahi mili' });
     if (post.workspace_id) {
       const role = memberRole(db, post.workspace_id, req.userId);
@@ -1250,8 +1386,16 @@ function createApp(db, options = {}) {
     } else if (post.user_id !== req.userId) {
       return res.status(404).json({ error: 'Post nahi mili' });
     }
-    const daysRaw = Number((req.body || {}).days || 14);
-    const days = Number.isInteger(daysRaw) && daysRaw >= 1 && daysRaw <= 90 ? daysRaw : 14;
+    const daysRaw = (req.body || {}).days === undefined ? 14 : (req.body || {}).days;
+    if (typeof daysRaw !== 'number' || !Number.isInteger(daysRaw) || daysRaw < 1 || daysRaw > 90) {
+      return res.status(400).json({ error: 'days 1 se 90 tak poora number ho' });
+    }
+    const days = daysRaw;
+    // Cycle 11 (316): aik post par be-had share link nahi bantay
+    const activeLinks = db.prepare(
+      'SELECT COUNT(*) c FROM share_links WHERE post_id = ? AND revoked = 0 AND expires_at > ?')
+      .get(post.id, nowIso()).c;
+    if (activeLinks >= 20) return res.status(429).json({ error: 'Is post ke 20 share link pehle se chal rahe hain, purana band karke naya banao' });
     const raw = crypto.randomBytes(32).toString('base64url');
     const expiresAt = expiryIso(days * 24 * 60);
     const info = db.prepare(
@@ -1265,10 +1409,19 @@ function createApp(db, options = {}) {
       note: 'Ye link jis ke paas hai wo post dekh kar comment ya approve kar sakta hai. Link dobara nahi dikhega.' });
   });
   app.delete('/api/share/:id', requireAuth, (req, res) => {
-    const info = db.prepare(
-      'UPDATE share_links SET revoked = 1 WHERE id = ? AND user_id = ? AND revoked = 0')
-      .run(Number(req.params.id), req.userId);
-    if (!info.changes) return res.status(404).json({ error: 'Share link nahi mila' });
+    const shareId = strictId(req.params.id);
+    if (!shareId) return res.status(404).json({ error: 'Share link nahi mila' });
+    // Cycle 11 (296): link banane wala ya team ka admin/owner band kar
+    // sakta hai. Editor chala jaye to us ka link atka nahi rehta.
+    const link = db.prepare(
+      `SELECT s.id, s.user_id, p.workspace_id FROM share_links s
+       JOIN posts p ON p.id = s.post_id WHERE s.id = ? AND s.revoked = 0`).get(shareId);
+    if (!link) return res.status(404).json({ error: 'Share link nahi mila' });
+    const role = link.workspace_id ? memberRole(db, link.workspace_id, req.userId) : null;
+    if (link.user_id !== req.userId && !['admin', 'owner'].includes(role)) {
+      return res.status(404).json({ error: 'Share link nahi mila' });
+    }
+    db.prepare('UPDATE share_links SET revoked = 1 WHERE id = ?').run(shareId);
     res.json({ ok: true, revoked: true });
   });
   app.get('/api/share/:token', (req, res) => {
@@ -1292,8 +1445,12 @@ function createApp(db, options = {}) {
         && !['comment', 'approve', 'changes'].includes(req.body.decision)) {
       return res.status(400).json({ error: 'Decision comment, approve ya changes ho' });
     }
-    const name = String(rawName || '').trim().slice(0, 80);
-    const body = String(rawBody || '').trim().slice(0, 2000);
+    // Cycle 11 (316): lamba naam/comment chup chaap kat-ta nahi, saaf mana hai
+    const name = String(rawName || '').trim();
+    const body = String(rawBody || '').trim();
+    if (name.length > 80 || body.length > 2000) {
+      return res.status(400).json({ error: 'Naam 80 aur comment 2000 characters ke andar rakho' });
+    }
     const decision = (req.body || {}).decision || 'comment';
     if (!body && decision === 'comment') {
       return res.status(400).json({ error: 'Comment likho, ya approve/changes chuno' });
@@ -1307,16 +1464,25 @@ function createApp(db, options = {}) {
     // Approve: date ho to ready (posted wapis nahi ata). Changes: ready
     // post review mein wapis. Personal post par bhi audit record banta hai.
     let postStatus = row.status;
-    if (decision === 'approve' && row.date && ['draft', 'review'].includes(row.status)) {
+    // Cycle 11 (296): editor apna share link bana kar khud approve
+    // karke admin approval bypass nahi kar sakta. Team post ready sirf
+    // tab hoti hai jab link admin/owner ne banaya ho. Faisla phir bhi
+    // record ho jata hai, status waisa rehta hai.
+    const creatorRole = row.workspace_id ? memberRole(db, row.workspace_id, row.user_id) : null;
+    const canApprove = !row.workspace_id || ['admin', 'owner'].includes(creatorRole);
+    let approvedApplied = false;
+    if (decision === 'approve' && canApprove && row.date && ['draft', 'review'].includes(row.status)) {
       db.prepare("UPDATE posts SET status = 'ready' WHERE id = ?").run(row.post_id);
-      postStatus = 'ready';
+      postStatus = 'ready'; approvedApplied = true;
+      if (!row.workspace_id) bumpSync(row.post_user_id);
     } else if (decision === 'changes' && row.status === 'ready') {
       db.prepare("UPDATE posts SET status = 'review', approved_by = NULL WHERE id = ?").run(row.post_id);
       postStatus = 'review';
+      if (!row.workspace_id) bumpSync(row.post_user_id);
     }
     audit(db, row.workspace_id || null, null, 'post.share_' + decision,
       `post ${row.post_id}`, (name ? name + ': ' : '') + body.slice(0, 200));
-    res.status(201).json({ ok: true, decision, post_status: postStatus });
+    res.status(201).json({ ok: true, decision, post_status: postStatus, approved_applied: approvedApplied });
   });
 
   // Social connections + team workspaces (connect-team.js)

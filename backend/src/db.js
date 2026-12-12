@@ -335,6 +335,73 @@ const MIGRATIONS = [
   CREATE UNIQUE INDEX idx_queue_one_queued_per_post
     ON publish_queue(post_id) WHERE state = 'queued';
   `,
+  // 100-user test: do device sync conflict pakarne ke liye har user ka
+  // sync_version. Push par base_version purana ho to 409, data nahi urta.
+  `
+  ALTER TABLE users ADD COLUMN sync_version INTEGER NOT NULL DEFAULT 0;
+  `,
+  // Cycle 11 (306): updated_at second tak tha. Copy-paste ke usi second
+  // mein edit ho to waqt barabar rehta tha aur post dobara line mein
+  // nahi ati thi. Ab millisecond tak ka waqt likhta hai.
+  `
+  DROP TRIGGER IF EXISTS trg_users_updated;
+  CREATE TRIGGER trg_users_updated AFTER UPDATE ON users FOR EACH ROW
+    WHEN NEW.updated_at = OLD.updated_at BEGIN
+    UPDATE users SET updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = NEW.id; END;
+  DROP TRIGGER IF EXISTS trg_posts_updated;
+  CREATE TRIGGER trg_posts_updated AFTER UPDATE ON posts FOR EACH ROW
+    WHEN NEW.updated_at = OLD.updated_at BEGIN
+    UPDATE posts SET updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = NEW.id; END;
+  DROP TRIGGER IF EXISTS trg_accounts_updated;
+  CREATE TRIGGER trg_accounts_updated AFTER UPDATE ON accounts FOR EACH ROW
+    WHEN NEW.updated_at = OLD.updated_at BEGIN
+    UPDATE accounts SET updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = NEW.id; END;
+  DROP TRIGGER IF EXISTS trg_outreach_updated;
+  CREATE TRIGGER trg_outreach_updated AFTER UPDATE ON outreach FOR EACH ROW
+    WHEN NEW.updated_at = OLD.updated_at BEGIN
+    UPDATE outreach SET updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = NEW.id; END;
+  DROP TRIGGER IF EXISTS trg_stats_updated;
+  CREATE TRIGGER trg_stats_updated AFTER UPDATE ON stats FOR EACH ROW
+    WHEN NEW.updated_at = OLD.updated_at BEGIN
+    UPDATE stats SET updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = NEW.id; END;
+  DROP TRIGGER IF EXISTS trg_library_updated;
+  CREATE TRIGGER trg_library_updated AFTER UPDATE ON library_items FOR EACH ROW
+    WHEN NEW.updated_at = OLD.updated_at BEGIN
+    UPDATE library_items SET updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = NEW.id; END;
+  DROP TRIGGER IF EXISTS trg_bio_updated;
+  CREATE TRIGGER trg_bio_updated AFTER UPDATE ON bio_links FOR EACH ROW
+    WHEN NEW.updated_at = OLD.updated_at BEGIN
+    UPDATE bio_links SET updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = NEW.id; END;
+  DROP TRIGGER IF EXISTS trg_queue_updated;
+  CREATE TRIGGER trg_queue_updated AFTER UPDATE ON publish_queue FOR EACH ROW
+    WHEN NEW.updated_at = OLD.updated_at BEGIN
+    UPDATE publish_queue SET updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = NEW.id; END;
+  DROP TRIGGER IF EXISTS trg_workspaces_updated;
+  CREATE TRIGGER trg_workspaces_updated AFTER UPDATE ON workspaces FOR EACH ROW
+    WHEN NEW.updated_at = OLD.updated_at BEGIN
+    UPDATE workspaces SET updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = NEW.id; END;
+  DROP TRIGGER IF EXISTS trg_members_updated;
+  CREATE TRIGGER trg_members_updated AFTER UPDATE ON workspace_members FOR EACH ROW
+    WHEN NEW.updated_at = OLD.updated_at BEGIN
+    UPDATE workspace_members SET updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = NEW.id; END;
+  DROP TRIGGER IF EXISTS trg_connections_updated;
+  CREATE TRIGGER trg_connections_updated AFTER UPDATE ON social_connections FOR EACH ROW
+    WHEN NEW.updated_at = OLD.updated_at BEGIN
+    UPDATE social_connections SET updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = NEW.id; END;
+  `,
+  // Real-world: double click ya slow internet par retry se duplicate
+  // record na bane. Client Idempotency-Key bhejta hai, server pehchan
+  // yaad rakhta hai aur dobara wahi record wapis kar deta hai.
+  `
+  CREATE TABLE idempotency_keys (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    resource TEXT NOT NULL,
+    key TEXT NOT NULL,
+    record_id INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (user_id, resource, key)
+  );
+  `,
 ];
 
 function migrate(db) {

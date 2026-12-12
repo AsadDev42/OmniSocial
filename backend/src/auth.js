@@ -11,6 +11,29 @@ function hashPassword(password) {
 // hai, taake scrypt ka waqt dono sooraton mein aik jaisa lagay
 const dummyHash = hashPassword(crypto.randomBytes(24).toString('hex'));
 
+// 100-user test: scryptSync event loop rokta tha, 20 parallel login
+// serial queue mein 1 second lete thay. API rastay async walay istemal
+// karte hain, sync walay sirf CLI/MCP bootstrap ke liye reh gaye.
+const scryptAsync = (password, salt) => new Promise((resolve, reject) => {
+  crypto.scrypt(password, salt, 64, (err, key) => (err ? reject(err) : resolve(key)));
+});
+async function hashPasswordAsync(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = (await scryptAsync(password, salt)).toString('hex');
+  return `scrypt:${salt}:${hash}`;
+}
+async function verifyPasswordAsync(password, stored) {
+  const pw = typeof password === 'string' ? password : '';
+  const parts = String(stored || '').split(':');
+  if (parts.length !== 3 || parts[0] !== 'scrypt' || !parts[1] || !parts[2]) {
+    await scryptAsync(pw, 'omnisocial-dummy-salt');
+    return false;
+  }
+  const expected = Buffer.from(parts[2], 'hex');
+  const actual = await scryptAsync(pw, parts[1]);
+  return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+}
+
 function verifyPassword(password, stored) {
   const pw = typeof password === 'string' ? password : '';
   const parts = String(stored || '').split(':');
@@ -52,4 +75,4 @@ function verifyToken(token, secret) {
   } catch { return null; }
 }
 
-module.exports = { hashPassword, verifyPassword, signToken, verifyToken, dummyHash };
+module.exports = { hashPassword, verifyPassword, hashPasswordAsync, verifyPasswordAsync, signToken, verifyToken, dummyHash };
