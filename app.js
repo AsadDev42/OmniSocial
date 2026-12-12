@@ -5307,24 +5307,16 @@ async function verifyEmailFlow(btn){
     }catch(e){beStatus("Request failed: "+e.message);toast(e.message);}
   });
 }
-async function backendPush(btn){return withBusy(btn,()=>backendPushInner());}
-async function backendPushInner(){
-  setBackendUrlFromInput(); // Cycle 11 (319): address badla ho to purana server chup chaap nahi chalta
-  if(!backend.token)return toast("Sign in first.");
-  {const scope=(backend.url||"")+"|"+(backend.email||""),owner=localOwnerScope(),total=localDataTotal();
-   if(total>0&&owner!==scope){
-     const prevEmail=owner?owner.split("|").slice(1).join("|"):"";
-     const ownership=prevEmail?"It appears to belong to "+prevEmail+".":"Its owner is unknown.";
-     if(!(await askConfirm("This browser contains "+total+" local items. "+ownership
-       +" Uploading may replace data on the selected server. Download and check the server copy first if you are unsure. Upload anyway?"))){
-       paintSyncBanner();return toast("Sync paused. Review the local data notice first.");}
-     setLocalOwner();
-   }}
-  const syncDoneChunks=[];let syncCurrentChunk=""; /* Cycle 24 (633) */
-  try{
+const personalSyncHash=async txt=>{
+      try{
+        const buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(txt));
+        return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("");
+      }catch(e){let h=5381;for(let i=0;i<txt.length;i++)h=((h<<5)+h+txt.charCodeAt(i))>>>0;return "djb2-"+txt.length+"-"+h;}
+    };
+
+function personalSyncChunks(){
     const personalPosts=posts.filter(p=>!p.workspace_id);
-    const teamCount=posts.length-personalPosts.length;
-    const chunks={
+    return {
       posts:personalPosts.map(p=>{const row=Object.assign({},p,{sort_order:Math.min(100000000,Math.max(0,Math.round(+p.order||0))), /* Cycle 36 (881) */
         /* Cycle 15 (405): local photo server par nahi jati, us
            ki wajah se poora posts sync nahi girta. Photo yahin rehti hai. */
@@ -5355,6 +5347,35 @@ async function backendPushInner(){
           else if(!seenAcc.get(k).note&&row.note)seenAcc.get(k).note=row.note;});
         return [...seenAcc.values()];})()
     };
+}
+let personalSyncInProgress=false;
+function paintSyncRecovery(show){const box=document.getElementById("sync-recovery");if(box)box.hidden=!show;}
+function personalSyncScope(){return backend.url+"|"+backend.email+"|"+backend.token;}
+async function runPersonalSync(btn,work){
+  if(personalSyncInProgress)return toast("Finish the current sync first.");
+  personalSyncInProgress=true;
+  try{return await withBusy(btn,work);}finally{personalSyncInProgress=false;}
+}
+async function backendPush(btn){return runPersonalSync(btn,backendPushInner);}
+async function backendPushInner(){
+  setBackendUrlFromInput(); // Cycle 11 (319): address badla ho to purana server chup chaap nahi chalta
+  if(!backend.token)return toast("Sign in first.");
+  const switched=personalSyncScope(),sessionStillCurrent=()=>switched===personalSyncScope();
+  {const scope=(backend.url||"")+"|"+(backend.email||""),owner=localOwnerScope(),total=localDataTotal();
+   if(total>0&&owner!==scope){
+     const prevEmail=owner?owner.split("|").slice(1).join("|"):"";
+     const ownership=prevEmail?"It appears to belong to "+prevEmail+".":"Its owner is unknown.";
+     if(!(await askConfirm("This browser contains "+total+" local items. "+ownership
+       +" Uploading may replace data on the selected server. Download and check the server copy first if you are unsure. Upload anyway?"))){
+       paintSyncBanner();return toast("Sync paused. Review the local data notice first.");}
+     if(!sessionStillCurrent())return;
+     setLocalOwner();
+   }}
+  const syncDoneChunks=[];let syncCurrentChunk=""; /* Cycle 24 (633) */
+  try{
+    const personalPosts=posts.filter(p=>!p.workspace_id);
+    const teamCount=posts.length-personalPosts.length;
+    const chunks=personalSyncChunks();
     // Issue 66/128: har hisa alag request mein jata hai (bara data bhi
     // chal jata hai), aur jo hisa pichli sync se nahi badla wo dobara
     // nahi jata. Server par absent hisa purana mehfooz rehta hai.
@@ -5369,12 +5390,6 @@ async function backendPushInner(){
     // doosray device ka data chup chaap nahi urega.
     let syncVersion=(allHashes&&allHashes.scope===hashScope&&Number.isInteger(allHashes.version))?allHashes.version:null;
     const saveSyncState=()=>{try{localStorage.setItem("sm-sync-hashes",JSON.stringify({scope:hashScope,map:hashes,version:syncVersion}))}catch(e){}};
-    const hashOf=async txt=>{
-      try{
-        const buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(txt));
-        return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("");
-      }catch(e){let h=5381;for(let i=0;i<txt.length;i++)h=((h<<5)+h+txt.charCodeAt(i))>>>0;return "djb2-"+txt.length+"-"+h;}
-    };
     /* Cycle 23 (621): had se bara hisa pehle hi saaf rukta hai,
        aadha sync ho kar baqi nahi girta */
     const tooBig=Object.entries(chunks).find(([,rows])=>rows.length>5000);
@@ -5384,18 +5399,25 @@ async function backendPushInner(){
     for(const [key,rows] of Object.entries(chunks)){
       syncCurrentChunk=key; /* Cycle 24 (633) */
       const body=JSON.stringify({[key]:rows});
-      const h=await hashOf(body);
-      if(hashes[key]===h){counts[key]=rows.length;skipped++;syncDoneChunks.push(key);continue;}
+      const h=await personalSyncHash(body);
+      if(!sessionStillCurrent())return;
+      if(hashes[key]===h){counts[key]=rows.length;skipped++;continue;}
       const payload=syncVersion===null?{[key]:rows}:{[key]:rows,base_version:syncVersion};
       const data=await beFetch("/api/sync",{method:"POST",body:JSON.stringify(payload)});
+      if(!sessionStillCurrent())return;
       Object.assign(counts,data.counts||{});
       if(Number.isInteger(data.sync_version))syncVersion=data.sync_version;
       hashes[key]=h;
       saveSyncState();
       syncDoneChunks.push(key); /* Cycle 24 (633) */
     }
+    paintSyncRecovery(false);
+    if(!syncDoneChunks.length){
+      const msg="No local changes to upload. No server records were changed.";
+      setSync("on",msg);beStatus(msg);return toast(msg);
+    }
     syncDone("Saved to the server,");
-    beStatus("Saved to the server: "+plural(counts.posts||0,"personal post","personal posts")+", "+plural(counts.outreach||0,"outreach brand","outreach brands")+", "+plural(counts.bio||0,"bio link","bio links")+", "+plural(counts.library||0,"apna set","apnay set")
+    beStatus("Saved to the server: "+plural(counts.posts||0,"personal post","personal posts")+", "+plural(counts.outreach||0,"outreach brand","outreach brands")+", "+plural(counts.bio||0,"bio link","bio links")+", "+plural(counts.library||0,"saved item","saved items")
       +(skipped?". "+skipped+" unchanged sections were not uploaded again.":"")
       +(teamCount?". "+plural(teamCount,"team post","team posts")+" skipped because team content already uses the server approval workflow.":"")
       +(personalPosts.some(p=>/^data:/.test(p.media||""))?". Local photos were not uploaded.":"")
@@ -5403,24 +5425,36 @@ async function backendPushInner(){
     setLocalOwner();paintSyncBanner(true);
     toast("Data uploaded.");
   }catch(e){
+    if(!sessionStillCurrent())return;
+    if(e.status===409){
+      const written=syncDoneChunks.length?"Part of the sync was saved ("+syncDoneChunks.join(", ")+"). ":"";
+      const msg=written+"The server changed. Your local work is still here. Export a backup, then review the server copy before replacing any local data.";
+      paintSyncRecovery(true);setSync("err","Sync paused: a newer server copy exists.");beStatus(msg);return toast(msg);
+    }
     /* Cycle 24 (633): aadha sync save ho gaya ho to sach wahi hai,
        poora fail nahi likha jata */
     if(syncDoneChunks.length){
       const msg="Part of the sync was saved ("+syncDoneChunks.join(", ")
-        +"), "+(syncCurrentChunk||"agla")+" hisay par ruk gaya: "+e.message
+        +"), "+(syncCurrentChunk||"the next section")+" did not upload: "+e.message
         +". Retry to upload the remaining changes.";
       beStatus(msg);toast(msg);
     }else{beStatus("Request failed: "+e.message);toast(e.message);}
   }
 }
-async function backendPull(btn){return withBusy(btn,()=>backendPullInner());}
+async function backendPull(btn){return runPersonalSync(btn,backendPullInner);}
 async function backendPullInner(){
   setBackendUrlFromInput();
   if(!backend.token)return toast("Sign in first.");
+  const scope=personalSyncScope();
   try{
     const d=await beFetch("/api/sync");
+    if(scope!==personalSyncScope())return;
     if(!d||typeof d!=="object"||Array.isArray(d))throw new Error("The server returned invalid data.");
-    const teamPosts=posts.filter(p=>p.workspace_id);
+    const teamPosts=posts.filter(p=>p.workspace_id),localPosts=posts.filter(p=>!p.workspace_id);
+    const before=JSON.stringify(snapshotAll());
+    const mediaKey=p=>JSON.stringify([connKey(p.platform,p.account),p.date||"",p.time||"",p.timezone||"Asia/Karachi",
+      p.text,p.comment||"",Object.entries(p.variants||{}).sort(([a],[b])=>a.localeCompare(b))]);
+    const localMedia=localPosts.filter(p=>/^data:/.test(p.media||""));
     // Cycle 12 (328): server jawab mein jo hisa hai hi nahi (purana
     // backend), wo yahan ka data nahi urata. Sirf aya hua hisa badalta hai.
     const hasPosts=Array.isArray(d.posts),hasOutreach=Array.isArray(d.outreach),
@@ -5429,6 +5463,27 @@ async function backendPullInner(){
     // yahan aye to duplicate nahi banti, server_id bhi saath rehta hai
     const newPersonal=sanitizePosts(_arr(d.posts).filter(x=>x&&!x.workspace_id)
       .map(x=>Object.assign({},x,{server_id:x.id})));
+    const localByKey=new Map(),serverByKey=new Map();
+    for(const [group,map] of [[localPosts,localByKey],[newPersonal,serverByKey]])for(const p of group){
+      const key=mediaKey(p);if(!map.has(key))map.set(key,[]);map.get(key).push(p);
+    }
+    const preservedLocalIds=new Map();let preservedMedia=0;
+    for(const p of newPersonal){
+      const key=mediaKey(p),similar=localByKey.get(key)||[];
+      const matches=similar.filter(x=>x.server_id&&x.server_id===p.server_id);
+      const local=matches.length===1?matches[0]:similar.length===1&&serverByKey.get(key).length===1?similar[0]:null;
+      if(!local)continue;
+      if(!p.media&&/^data:/.test(local.media||"")){p.media=local.media;preservedMedia++;}
+      preservedLocalIds.set(p.id,local.id);
+    }
+    const uniqueIds=new Set(teamPosts.map(p=>p.id));
+    const localRekeys=new Map();
+    for(const p of newPersonal){
+      const old=preservedLocalIds.get(p.id);
+      if(old&&!uniqueIds.has(old))p.id=old;
+      while(uniqueIds.has(p.id))p.id=uid();
+      uniqueIds.add(p.id);if(old)localRekeys.set(old,p.id);
+    }
     const newOutreach=sanitizeOutreach(_arr(d.outreach).map(o=>Object.assign({},o,{from:o.from_account||o.from||""})));
     const newStats=sanitizeStats(d.stats);
     const newBio=sanitizeBio(d.bio);
@@ -5448,10 +5503,19 @@ async function backendPullInner(){
     if(Array.isArray(d.library)&&!d.library.length&&(customItems.length||mediaLinks.length))emptyWarn.push("the server has no saved items or media links; local items will be removed");
     const newInbox=sanitizeInbox(_arr(d.inbox).map(x=>({...x,server_id:x.id,server_scope:backend.url+"|"+backend.email})));
     if(Array.isArray(d.inbox)&&!newInbox.length&&inbox.length)emptyWarn.push("the server has no inbox records; local messages will be removed");
-    if(!(await askConfirm(counts+"\nServer data will replace personal data in this browser."
-      +(teamPosts.length?" Team posts mehfooz rahengi.":"")
-      +(emptyWarn.length?"\nKhayal rahe: "+emptyWarn.join("; ")+".":"")
-      +"\nOK?")))return;
+    const missing=hasPosts?localPosts.filter(p=>!localRekeys.has(p.id)).length:0;
+    const mediaLoss=hasPosts?Math.max(0,localMedia.length-preservedMedia):0;
+    paintSyncRecovery(true);
+    if(!(await askConfirm(counts+"\nThis replaces the local categories returned by the server. This is not a merge. The unsaved Composer draft and Team posts stay here."
+      +(missing?" "+plural(missing,"local post differs or has","local posts differ or have")+" no match and will be replaced.":"")
+      +(mediaLoss?" "+plural(mediaLoss,"device attachment has","device attachments have")+" no matching server post and will be removed from this browser.":"")
+      +(preservedMedia?" "+plural(preservedMedia,"matching device attachment stays","matching device attachments stay")+" here.":"")
+      +(emptyWarn.length?"\nWarning: "+emptyWarn.join("; ")+".":"")
+      +"\nChoose Cancel to keep local changes or export a backup before continuing.",{safeDefault:true}))){
+      beStatus("Download canceled. Local posts and the Composer draft are unchanged. Export a backup before replacing local data.");return;
+    }
+    if(scope!==personalSyncScope()||JSON.stringify(snapshotAll())!==before)
+      return toast("The browser data or sign-in changed. Review the server download again.");
     let newNotes=notes,newConnected=connected,skippedNotes=0;
     if(Array.isArray(d.accounts)){
       newNotes={};newConnected={};
@@ -5468,7 +5532,12 @@ async function backendPullInner(){
       connections.forEach(c=>{newConnected[connKey(c.platform,c.handle)]=c.status==="connected";});
     }
     const snapshot=snapshotAll();
-    if(hasPosts)posts=[...newPersonal,...teamPosts];
+    if(hasPosts){
+      posts=[...newPersonal,...teamPosts];
+      const kept=Object.entries(assignees).filter(([id])=>localRekeys.has(+id))
+        .map(([id,employee])=>[localRekeys.get(+id),employee]);
+      assignees=Object.fromEntries(kept);
+    }
     if(hasOutreach)outreach=newOutreach;
     if(hasStats)stats=newStats;
     if(hasBio)bio=newBio;
@@ -5481,23 +5550,32 @@ async function backendPullInner(){
         .map(x=>({name:x.kind==="media"?String(x.name):String(x.name).slice(7),url:x.content}))); /* Cycle 17 (456) */
       customItems=sanitizeCustom(libRows.filter(x=>!isMedia(x)));
     }
-    if(!saveAll()){restoreAll(snapshot);saveAll();renderAll();
+    if(!saveAll()){restoreAll(snapshot);renderAll();
       beStatus("Server data could not be saved in this browser. The previous data was restored.");
       setSync("err","Could not save. Existing local data is safe.");return;}
     // Cycle 12 (329): sync version tab yaad hota hai jab data asal
     // mein save ho jaye. Pehle save fail honay par bhi naya version
     // lag jata tha aur agla push puranay local data se server ka
     // naya data ura deta tha, 409 bhi nahi ata tha.
-    try{localStorage.setItem("sm-sync-hashes",JSON.stringify({scope:backend.url+"|"+(backend.email||""),map:{},version:Number.isInteger(d.sync_version)?d.sync_version:null}))}catch(e){}
-    resetEditUI();resetComposerSettings();document.getElementById("p-text").value="";
-    clearComposerDraftStorage();paintDraftState();
-    renderAll();renderAccountSelect();
-    syncDone("Server se data aa gaya,");
+    const draft=preEditDraft,activeEdit=editId;
+    if(activeEdit&&hasPosts&&localPosts.some(p=>p.id===activeEdit)){
+      resetEditUI();restoreStashOrClear(draft);
+    }
+    renderAll();renderAccountSelect();paintDraftState();
+    if(Number.isInteger(d.sync_version)){
+      const hashes={};
+      for(const [key,rows] of Object.entries(personalSyncChunks()))if(Array.isArray(d[key]))
+        hashes[key]=await personalSyncHash(JSON.stringify({[key]:rows}));
+      if(scope!==personalSyncScope())return;
+      try{localStorage.setItem("sm-sync-hashes",JSON.stringify({scope:backend.url+"|"+(backend.email||""),map:hashes,version:d.sync_version}));}
+      catch{paintSyncRecovery(true);const msg="Server records were applied, but this browser could not save the sync version. Upload is not confirmed.";beStatus(msg);return toast(msg);}
+    }
+    syncDone("Server data downloaded,");
     beStatus("Downloaded from server: "+plural(newPersonal.length,"personal post","personal posts")+", "+plural(newOutreach.length,"outreach brand","outreach brands")
-      +(teamPosts.length?". "+plural(teamPosts.length,"team post","team posts")+" mehfooz rahin":"")
+      +(teamPosts.length?". "+plural(teamPosts.length,"team post","team posts")+" kept":"")
       +(skippedNotes?". "+plural(skippedNotes,"note","notes")+" skipped because no account matched.":""));
-    setLocalOwner();paintSyncBanner(true);
-    toast("Server data applied.");
+    setLocalOwner();paintSyncBanner(true);paintSyncRecovery(false);
+    toast("Server data applied. The unsaved Composer draft was kept.");
   }catch(e){beStatus("Request failed: "+e.message);toast(e.message);}
 }
 (function initBackend(){

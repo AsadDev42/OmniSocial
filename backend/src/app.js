@@ -2660,7 +2660,8 @@ function createApp(db, options = {}) {
       const current = syncVersion(req.userId);
       if (body.base_version !== current) {
         return res.status(409).json({
-          error: 'Server par data doosri jagah se badal chuka hai. Pehle Server se lao (pull) karo, phir push karo, warna doosray device ka data ur jayega.',
+          error: 'A newer server copy exists. Back up your local changes before reviewing and replacing them.',
+          code: 'sync_conflict',
           sync_version: current,
         });
       }

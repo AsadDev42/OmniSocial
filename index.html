@@ -358,7 +358,7 @@
 
   <section id="s-analytics" class="section">
     <h2 class="pagetitle">Analytics</h2>
-    <p class="sub">Review manual and provider records.</p>
+    <p class="sub">Manual and provider records.</p>
     <div class="an-range" role="group" aria-label="Date range">
       <button type="button" class="chipbtn" data-range="7" aria-pressed="false" data-act="setAnalyticsRange" data-ev="click" data-args='[7]'>7 days</button>
       <button type="button" class="chipbtn" data-range="30" aria-pressed="true" data-act="setAnalyticsRange" data-ev="click" data-args='[30]'>30 days</button>
@@ -579,6 +579,7 @@
       <button type="button" class="ghost" data-act="verifyEmailFlow" data-ev="click" data-args='["$this"]'>Verify email</button>
     </div>
     <p class="sub mt3" id="be-status" role="status"></p>
+    <div id="sync-recovery" hidden><button type="button" class="ghost" data-act="exportData" data-ev="click">Export local backup</button></div>
     <div id="sync-banner" class="sync-banner" hidden>
       <p id="sync-banner-text" role="status"></p>
       <div class="row">

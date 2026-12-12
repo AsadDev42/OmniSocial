@@ -242,9 +242,9 @@ test('Cycle12 342: TRUST_PROXY, encryption key aur DB version sakht hain', () =>
 test('Cycle12 328-330/337-340: tool ke fix mojood hain', () => {
   const root = path.join(__dirname, '..', '..');
   const appJs = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  assert.ok(appJs.includes('hasPosts') && appJs.includes('if(hasPosts)posts='),
+  assert.ok(appJs.includes('hasPosts=Array.isArray(d.posts)') && /if\(hasPosts\)\{\s*posts=\[\.\.\.newPersonal,\.\.\.teamPosts\]/m.test(appJs),
     'pull mein ghayab hisa local data nahi urata');
-  const saveIdx = appJs.indexOf('if(!saveAll()){restoreAll(snapshot);saveAll();renderAll();');
+  const saveIdx = appJs.indexOf('if(!saveAll()){restoreAll(snapshot);renderAll();', appJs.indexOf('async function backendPullInner()'));
   const hashIdx = appJs.indexOf('Cycle 12 (329)');
   assert.ok(saveIdx > 0 && hashIdx > saveIdx, 'sync version save ke baad yaad hota hai');
   assert.ok(appJs.includes('if(next!==prev&&backend.token)'),
