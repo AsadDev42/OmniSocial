@@ -268,5 +268,5 @@ test('Cycle18 tool fixes: sanitize, tareekh, emoji, tartib, search, cache', () =
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   assert.ok(!html.includes('maxlength='), 'emoji maxlength par nahi rukta (490)');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 (500)');
+  assert.ok(sw.includes('omnisocial-v42'), 'cache v40 (500)');
 });

@@ -1,153 +1,154 @@
-# OmniSocial — Saaray Social, Aik Jagah
+# OmniSocial — All Your Social Accounts, One Place
 
 19 platform types — Instagram, Facebook Page/Group, LinkedIn Profile/Page,
 YouTube, TikTok, X, Threads, Pinterest, Snapchat, WhatsApp Business,
 Telegram, Discord, Reddit, Google Business Profile, Bluesky, Mastodon,
-Tumblr — saaray aik hi free product se manage karo. Har platform ka live
-preview, aik baar connect, marzi se disconnect, aur team roles ke saath. Dark/light design aur Roman Urdu
-interface. AI agent teams ka plan website aur AGENTS.md par hai, tool ke andar Agents section nahi hai.
+Tumblr — all managed from one free product. Each platform has a live
+preview, you connect once, you can disconnect whenever you like, and there
+are team roles. It has a dark/light design and a Roman Urdu
+interface. The plan for the AI agent teams is on the website and in AGENTS.md. The tool itself has no Agents section.
 
-Sach pehle: abhi publish copy-paste hai. Post tool mein likho, queue mein
-rakho, waqt par caption copy karke platform par paste kar do. Seedha
-publish/schedule tab hoga jab BulkPublish MCP connect ho jaye (account
-banana Asad ka step hai, MCP-CONNECT.md dekho). Default data user ke apnay
-browser mein rehta hai (localStorage), koi login lazmi nahi, koi paid plan
-nahi. Aik optional backend bhi hai (`backend/`, 70 endpoints, 419 tests) jo
-chalao to data server par sync ho jata hai; na chalao to tool browser
-mein chalta hai, lekin team/workspace, asal connection status, server
-sync, scheduler publish queue aur client share link backend ke baghair
-nahi chaltay (BACKEND.md).
+The honest status first: publishing is copy-paste for now. Write the post in the tool, put it in the queue,
+and at the scheduled time copy the caption and paste it on the platform. Direct
+publish/schedule will work once the BulkPublish MCP is connected (creating
+the account is Asad's step, see MCP-CONNECT.md). By default the data stays in the user's own
+browser (localStorage), no login is required and there is no paid plan.
+There is also an optional backend (`backend/`, 70 endpoints, 419 tests). If you
+run it, data syncs to the server. If you do not, the tool runs in the browser,
+but team/workspace, real connection status, server
+sync, the scheduler publish queue and client share links do not
+work without the backend (BACKEND.md).
 
-## Product pack — kahan se shuru karein
+## Product pack — where to start
 
-- **[PRODUCT.md](PRODUCT.md)** — product overview, kis ke liye hai,
+- **[PRODUCT.md](PRODUCT.md)** — product overview, who it is for,
   features, pricing (free), roadmap
-- **[ONBOARDING.md](ONBOARDING.md)** — naye user ke liye step-by-step:
-  account connect, pehli post, schedule, outreach, analytics
-- **[BACKEND.md](BACKEND.md)** — proper backend: API, database, scheduler,
-  MCP server, live karne ke steps
-- **[CONNECT-TEAM.md](CONNECT-TEAM.md)** — socials aik baar connect, marzi se
-  disconnect, team roles aur approval flow
-- **[MCP-CONNECT.md](MCP-CONNECT.md)** — BulkPublish MCP connect ka poora
-  flow: free account, OAuth se saaray platforms connect, API key local
-  `mcp.json` mein (Git mein kabhi nahi), Muse/Antigravity mein add,
+- **[ONBOARDING.md](ONBOARDING.md)** — step by step for a new user:
+  connect accounts, first post, schedule, outreach, analytics
+- **[BACKEND.md](BACKEND.md)** — the proper backend: API, database, scheduler,
+  MCP server, steps to go live
+- **[CONNECT-TEAM.md](CONNECT-TEAM.md)** — connect socials once, disconnect
+  whenever you like, team roles and approval flow
+- **[MCP-CONNECT.md](MCP-CONNECT.md)** — the full flow to connect the BulkPublish MCP: free account, connect all platforms
+  with OAuth, API key in a local
+  `mcp.json` (never in Git), add it in Muse/Antigravity,
   test commands
-- **[COMPLETE-REPORT.md](COMPLETE-REPORT.md)** — poora platform aik
-  jagah: kul counts, recheck, kya fix hua, Asad ke sirf steps
-- **[CHANGELOG.md](CHANGELOG.md)** — v1, v2, website aur ready product pack
-- **[AGENTS.md](AGENTS.md)** — 5 AI agent teams ka plan
-- **[MCP-SETUP.md](MCP-SETUP.md)** — MCP options (BulkPublish, Upload-Post,
-  PostFast) ka short comparison
-- **[SKILLS-USED.md](SKILLS-USED.md)** — is tool mein istemal honay walay
-  tools/skills
+- **[COMPLETE-REPORT.md](COMPLETE-REPORT.md)** — the whole platform
+  in one place: total counts, recheck, what was fixed, Asad's remaining steps
+- **[CHANGELOG.md](CHANGELOG.md)** — v1, v2, website and the ready product pack
+- **[AGENTS.md](AGENTS.md)** — the plan for the 5 AI agent teams
+- **[MCP-SETUP.md](MCP-SETUP.md)** — a short comparison of the MCP options (BulkPublish, Upload-Post,
+  PostFast)
+- **[SKILLS-USED.md](SKILLS-USED.md)** — the tools/skills used in
+  this tool
 
 ## Tool (`index.html`)
 
-- **Dashboard** — kul posts, ready, drafts aur outreach brands ke stats,
-  agli posts, Pakistan ke best post times
-- **Post Likho (Composer)** — platform, date, time, status, media link,
-  har platform ki character limit warning (X 280, Threads 500,
-  Instagram 2200, LinkedIn 3000), caption templates click par composer
-  mein, aur "Sab Platforms Ke Liye Copy" button
+- **Dashboard** — stats for total posts, ready, drafts and outreach brands,
+  upcoming posts, the best post times for Pakistan
+- **Write a post (Composer)** — platform, date, time, status, media link,
+  a character limit warning for each platform (X 280, Threads 500,
+  Instagram 2200, LinkedIn 3000), caption templates that open
+  in the composer on click, and a "Copy for all platforms" button
 - **Queue** — search, status filter, edit, duplicate, copy, status cycle
   (draft → review → ready → posted), delete
-- **Calendar** — mahina view, aaj ka din highlight, posts chips ki
-  shakal mein, saath weekly content plan
-- **Accounts** — Asad ke 4 Instagram accounts set up, 19 platform types
-  ki list, aik click mein open, followers/notes save
-- **Connect Accounts** — har platform ki saaf row, BulkPublish par connect
-  button, connected/not checklist jo browser mein save hoti hai
-- **Outreach** — brand add karo (@username, kis account se bheja), status
-  sent/followup/followup2/replied/closed, day 3+ aur day 7+ follow-up due warnings
-- **Agent teams** — tool mein Agents section nahi hai. 5 AI agent teams
+- **Calendar** — month view, today highlighted, posts shown as chips,
+  with the weekly content plan beside it
+- **Accounts** — Asad's 4 Instagram accounts set up, a list of the 19 platform types,
+  open any with one click, save followers/notes
+- **Connect Accounts** — a clear row for each platform, a connect
+  button that goes to BulkPublish, and a connected/not connected checklist saved in the browser
+- **Outreach** — add a brand (@username, which account it was sent from), status
+  sent/followup/followup2/replied/closed, follow-up due warnings at day 3+ and day 7+
+- **Agent teams** — the tool has no Agents section. The real status of the 5 AI agent teams
   (Market Research, Growth Planner, Creative Studio, Meta Ads, Outreach)
-  ka asal haal website par hai, poora plan AGENTS.md mein hai
-- **Analytics** — followers/reach record aur bar graph
+  is on the website, and the full plan is in AGENTS.md
+- **Analytics** — followers/reach records and a bar graph
 - **Team** — workspace, email invite, roles (owner/admin/editor/viewer),
   approval flow, audit log
-- **WhatsApp** — `whatsapp-tool/` ka haal aur dashboard ka raasta. Tool
-  alag chalta hai: Meta Cloud API inbox, AI jawab ka draft, chat ke andar
-  shopping, payment jaanch. Detail: **[WHATSAPP-TOOL.md](WHATSAPP-TOOL.md)**
-- **Meri team** — employees add karo (naam, kaam, role), post kisi employee
-  ko do, queue mein employee se filter karo. Ye backend ke baghair browser
-  mein chalta hai. Email invite wala hissa backend login ke saath chalta hai
+- **WhatsApp** — the status of `whatsapp-tool/` and the route to its dashboard. The tool
+  runs separately: Meta Cloud API inbox, AI reply drafts, shopping inside
+  the chat, payment checks. Details: **[WHATSAPP-TOOL.md](WHATSAPP-TOOL.md)**
+- **My team** — add employees (name, job, role), assign a post to an
+  employee, filter the queue by employee. This works in the browser
+  without the backend. The email invite part works with backend login
 - **Library** — hashtag bank, AI prompt bank, bio links, data export/import
   backup, backend login/sync
 
-Chalana: `index.html` browser mein kholo. Bas. Light/dark theme toggle hai, live honay par phone par install (PWA) bhi ho sakta hai aur offline chalta hai.
+To run it: open `index.html` in a browser. That is all. There is a light/dark theme toggle. Once it is live it can also be installed on a phone (PWA) and it works offline.
 
 ## Website (`website/index.html`)
 
 Landing page: hero, platforms, features, 5 AI agent teams, MCP
-integration, free pricing, FAQ. Dark/light design, SEO meta + og tags ke
-saath. Website se tool (`../index.html`) ka link hai.
+integration, free pricing, FAQ. Dark/light design, with SEO meta + og tags.
+The website links to the tool (`../index.html`).
 
-### GitHub Pages par live karna (aik dafa ka step)
+### Going live on GitHub Pages (one-time step)
 
-1. GitHub par repo kholo: https://github.com/AsadDev42/OmniSocial
-2. **Settings** tab par jao
-3. Left menu mein **Pages** par click karo
-4. "Build and deployment" mein Source: **Deploy from a branch**
-5. Branch: **main**, folder: **/ (root)**, phir **Save**
-6. 1-2 minute baad site live hogi:
+1. Open the repo on GitHub: https://github.com/AsadDev42/OmniSocial
+2. Go to the **Settings** tab
+3. Click **Pages** in the left menu
+4. Under "Build and deployment", set Source: **Deploy from a branch**
+5. Set Branch: **main**, folder: **/ (root)**, then **Save**
+6. After 1-2 minutes the site will be live:
    - Tool: https://asaddev42.github.io/OmniSocial/
    - Website: https://asaddev42.github.io/OmniSocial/website/
 
-## MCP — AI assistant se chalana
+## MCP — running it from an AI assistant
 
-1. BulkPublish par free account: https://app.bulkpublish.com
-2. OAuth se Instagram, LinkedIn, Facebook, YouTube, TikTok, X, Threads
-   connect karo (password kabhi kisi tool ko nahi)
-3. API key apni local config mein daalo — repo wali `mcp.json` mein
-   BulkPublish server hai hi nahi (us mein sirf apna OmniSocial,
-   Upload-Post aur PostFast server hain). BulkPublish ka template
-   `mcp.local.json.example` hai: usay `mcp.local.json` naam se copy
-   karke wahan asli key daalo, wo file gitignore mein hai aur Git
-   mein kabhi nahi jayegi
-4. Muse / Antigravity / Cursor mein MCP add karo
-5. Bolo: "kal 9 baje Instagram aur LinkedIn par ye post schedule karo"
+1. Make a free account on BulkPublish: https://app.bulkpublish.com
+2. Connect Instagram, LinkedIn, Facebook, YouTube, TikTok, X, Threads
+   with OAuth (you never give a password to any tool)
+3. Put the API key in your own local config. The repo's `mcp.json` has no
+   BulkPublish server at all (it only has the OmniSocial server of this project,
+   Upload-Post and PostFast). The BulkPublish template
+   is `mcp.local.json.example`: copy it to `mcp.local.json`
+   and put the real key there. That file is in gitignore and will never
+   go into Git
+4. Add the MCP in Muse / Antigravity / Cursor
+5. Say: "Schedule this post for Instagram and LinkedIn tomorrow at 9"
 
-Poora flow aur test commands [MCP-CONNECT.md](MCP-CONNECT.md) mein hain.
+The full flow and test commands are in [MCP-CONNECT.md](MCP-CONNECT.md).
 
 ## Files
 
-- `index.html` + `app.css` + `app.js` + `theme.js` — poora tool (CSS/JS alag, cache ke liye)
+- `index.html` + `app.css` + `app.js` + `theme.js` — the whole tool (CSS/JS separate, for caching)
 - `website/index.html` — landing page
 - `PRODUCT.md` — product overview, pricing, roadmap
-- `ONBOARDING.md` — naye user ki guide
-- `BACKEND.md` — backend guide aur deploy steps
+- `ONBOARDING.md` — guide for a new user
+- `BACKEND.md` — backend guide and deploy steps
 - `backend/` — optional Express API (70 endpoints), SQLite, scheduler,
-  MCP server (14 tools), tests BACKEND.md mein ginay hain. Na chalao to
-  tool browser mein chalta hai, lekin team/sync/share/scheduler band rehtay hain
-- `CONNECT-TEAM.md` — aik baar connect, disconnect, team guide
-- `MCP-CONNECT.md` — MCP connect ka poora flow
-- `SECURITY.md` — security check aur hadain
+  MCP server (14 tools), the tests are counted in BACKEND.md. If you do not run it, the
+  tool runs in the browser, but team/sync/share/scheduler stay off
+- `CONNECT-TEAM.md` — connect once, disconnect, team guide
+- `MCP-CONNECT.md` — the full MCP connect flow
+- `SECURITY.md` — security check and limits
 - `FINAL-REPORT.md` — final sweep report
-- `SEO-CHECK.md` — 292 items SEO verdict
-- `COMPETITORS.md` — 10 competitors ka muqabla, taqat/kamzori, hum kahan jeet saktay hain
+- `SEO-CHECK.md` — SEO verdict on 292 items
+- `COMPETITORS.md` — comparison with 10 competitors, strengths/weaknesses, where we can win
 - `CHANGELOG.md` — v1, v2, website, ready product pack
-- `AGENTS.md` — 5 AI agent teams ka plan
-- `MCP-SETUP.md` — MCP options ka comparison
-- `SKILLS-USED.md` — istemal honay walay tools/skills
-- `SKILLS-APPLIED.md` — har skill/MCP ka verdict: kahan implement hui ya kyun nahi
-- `manifest.webmanifest` + `sw.js` — PWA install aur offline cache
-- `mcp.json` — tracked MCP config: apna OmniSocial, Upload-Post aur
-  PostFast server (koi key nahi). BulkPublish ke liye
-  `mcp.local.json.example` ko `mcp.local.json` copy karke key wahan
-  daalo, wo gitignore mein hai
+- `AGENTS.md` — the plan for the 5 AI agent teams
+- `MCP-SETUP.md` — comparison of the MCP options
+- `SKILLS-USED.md` — the tools/skills used
+- `SKILLS-APPLIED.md` — the verdict on each skill/MCP: where it was implemented or why not
+- `manifest.webmanifest` + `sw.js` — PWA install and offline cache
+- `mcp.json` — tracked MCP config: the OmniSocial server of this project, Upload-Post and
+  PostFast (no keys). For BulkPublish, copy
+  `mcp.local.json.example` to `mcp.local.json` and put the key
+  there. That file is in gitignore
 - `LICENSE` — MIT, Asad Farooq
 
-## Baqi kaam
+## Remaining work
 
-- BulkPublish free account bana kar accounts OAuth se connect karna,
-  phir MCP se seedha publish/schedule hoga (tab tak copy-paste hai;
-  free plan par roz 1 post ki had hai)
-- GitHub Pages on karke website + tool live karna
-- Optional backend live karna ho to Render/Fly deploy (BACKEND.md);
-  tool is ke baghair bhi poora chalta hai
-- Agent teams ko aik aik karke asal automation mein badalna
-  (PRODUCT.md roadmap aur AGENTS.md dekho)
+- Make a free BulkPublish account and connect the accounts with OAuth,
+  then publish/schedule will work directly through the MCP (until then it is copy-paste;
+  the free plan allows 1 post per day)
+- Turn on GitHub Pages to put the website + tool live
+- To take the optional backend live, deploy to Render/Fly (BACKEND.md);
+  the tool also runs fully without it
+- Turn the agent teams into real automation one by one
+  (see the PRODUCT.md roadmap and AGENTS.md)
 
 ## Design System
 
-UI/UX Pro Max + Unslop par bana proper design system: [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), tokens [design-tokens.css](design-tokens.css). Tool aur website dono yehi tokens use karte hain.
+A proper design system built on UI/UX Pro Max + Unslop: [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), tokens in [design-tokens.css](design-tokens.css). The tool and the website both use these same tokens.

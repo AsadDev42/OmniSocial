@@ -166,7 +166,7 @@ test('Cycle14 379/380/394: analytics account aik, mustaqbil latest nahi, zyada r
   try {
     const ref = await call('POST', '/api/analytics/refresh', {}, owner.token);
     assert.strictEqual(ref.status, 200, JSON.stringify(ref.json));
-    assert.ok(ref.json.skipped.some((x) => /100 se zyada/.test(x.error || '')),
+    assert.ok(ref.json.skipped.some((x) => /More than 100 records/.test(x.error || '')),
       'baqi record chup chaap ghayab nahi hue');
   } finally {
     delete process.env.ANALYTICS_API_URL;
@@ -243,5 +243,5 @@ test('Cycle14 382/384-392: tool, MCP aur env fix mojood hain', () => {
   assert.ok(mcp.includes('text_length') && mcp.includes('checkPlatformLimit'), 'MCP jawab had mein, limit jaanch');
   assert.ok(mcp.includes('ensureWorkspace(db, USER_ID)'), 'MCP naya user workspace ke saath');
   assert.ok(env.includes('TOKEN_REFRESH_URL=') && env.includes('OLD_TOKEN_ENCRYPTION_KEY='), 'env example mukammal');
-  assert.ok(sw.includes('omnisocial-v41'), 'cache naya hai');
+  assert.ok(sw.includes('omnisocial-v42'), 'cache naya hai');
 });

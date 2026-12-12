@@ -168,5 +168,5 @@ test('Cycle30 website/css/docs: preview had, touch 44, sach copy', () => {
   const site = fs.readFileSync(path.join(root, 'website', 'index.html'), 'utf8');
   assert.ok(!site.includes('from the Library'), 'section ka asal naam hai');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
+  assert.ok(sw.includes('omnisocial-v42'), 'cache v40 hai');
 });

@@ -11,31 +11,31 @@ function loadKey(explicit, fallbackSecret) {
   if (raw) {
     // Cycle 12 (342): ghalat type ya base64 mein chhupa kachra
     // chup chaap doosri key nahi banata
-    if (typeof raw !== 'string') throw new Error('TOKEN_ENCRYPTION_KEY text mein ho (64 hex chars)');
+    if (typeof raw !== 'string') throw new Error('TOKEN_ENCRYPTION_KEY must be text (64 hex characters)');
     const clean = raw.trim();
     const isHex = /^[0-9a-fA-F]{64}$/.test(clean);
     // Cycle 26 (679): base64 baghair '=' wali shakl bhi chalti hai
     // (docs base64 kehtay hain, '+'/'/' wali key ruk jati thi)
     const isB64 = /^[A-Za-z0-9+/]{43}=$/.test(clean) || /^[A-Za-z0-9+/_-]{43}$/.test(clean);
-    if (!isHex && !isB64) throw new Error('TOKEN_ENCRYPTION_KEY 32 bytes ki ho (64 hex chars)');
+    if (!isHex && !isB64) throw new Error('TOKEN_ENCRYPTION_KEY must be 32 bytes (64 hex characters)');
     const buf = isHex ? Buffer.from(clean, 'hex') : Buffer.from(clean, 'base64url');
-    if (buf.length !== 32) throw new Error('TOKEN_ENCRYPTION_KEY 32 bytes ki ho (64 hex chars)');
+    if (buf.length !== 32) throw new Error('TOKEN_ENCRYPTION_KEY must be 32 bytes (64 hex characters)');
     // Cycle 35 (861): base64 ke aakhri harf ke fazool bits badal
     // kar wahi key doosri shakl mein nahi ati
     if (!isHex && buf.toString('base64url')
         !== clean.replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_')) {
-      throw new Error('TOKEN_ENCRYPTION_KEY 32 bytes ki ho (64 hex chars)');
+      throw new Error('TOKEN_ENCRYPTION_KEY must be 32 bytes (64 hex characters)');
     }
     // Cycle 26 (679): saari zero ya aik hi byte dohrati key asal
     // secret nahi hai, andaza lagana asaan hai
-    if (new Set(buf).size < 8) throw new Error('TOKEN_ENCRYPTION_KEY kamzor hai, random 32 bytes wali key banao');
+    if (new Set(buf).size < 8) throw new Error('TOKEN_ENCRYPTION_KEY is too weak. Generate a random 32-byte key');
     return buf;
   }
   // Issue 88: asal deploy (production) par alag key lazmi hai
   if (process.env.NODE_ENV === 'production') {
-    throw new Error('Production mein TOKEN_ENCRYPTION_KEY lazmi hai, JWT secret se key nahi banegi');
+    throw new Error('TOKEN_ENCRYPTION_KEY is required in production. A key will not be derived from the JWT secret');
   }
-  if (!fallbackSecret) throw new Error('TOKEN_ENCRYPTION_KEY set karo (.env dekho)');
+  if (!fallbackSecret) throw new Error('Set TOKEN_ENCRYPTION_KEY (see .env)');
   return crypto.scryptSync(String(fallbackSecret), 'omnisocial-token-box-v1', 32);
 }
 

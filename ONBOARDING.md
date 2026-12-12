@@ -1,142 +1,142 @@
-# OmniSocial — Onboarding (naye user ke liye)
+# OmniSocial — Onboarding (for new users)
 
-Assalam-o-Alaikum. OmniSocial mein khush amdeed. Ye guide tumhein pehle
-din se chalana sikha degi: account connect, pehli post, schedule,
-outreach aur analytics. Har step chhota hai, kul mila kar 15-20 minute.
+Welcome to OmniSocial. This guide will teach you how to run it from day
+one: connect accounts, first post, schedule,
+outreach and analytics. Each step is short. In total it takes 15-20 minutes.
 
-## Step 0 — Tool kholo (1 minute)
+## Step 0 — Open the tool (1 minute)
 
-1. `index.html` browser mein kholo (ya GitHub Pages wali link jab live ho)
-2. Left sidebar mein saaray sections hain: Aaj ka haal (dashboard),
-   Post likho, Posts ki line (queue), Mahina (calendar), Brands ko DM
-   (outreach), Mere accounts, Connect karo, Number aur growth
-   (analytics), Meri team, Save ki hui cheezain (library). Tool mein
-   Agents section nahi hai, agent teams ka plan website/AGENTS.md par hai
-3. Koi login nahi chahiye. Data tumharay browser mein save hota hai
+1. Open `index.html` in a browser (or use the GitHub Pages link once it is live)
+2. The left sidebar has all the sections: Today (dashboard),
+   Write a post, Queue, Month (calendar), Brand outreach
+   (outreach), My accounts, Connect, Numbers and growth
+   (analytics), My team, Saved items (library). The tool has no
+   Agents section. The agent teams plan is on the website/AGENTS.md
+3. No login is needed. Data is saved in your browser
 
-> Note: browser badlo ya data saath le jana ho to Library se Export kar
-> lo, naye browser mein Import kar do.
+> Note: if you switch browsers or want to take your data with you, Export it
+> from Library and Import it in the new browser.
 
-## Step 1 — Accounts connect karo (5-10 minute, optional)
+## Step 1 — Connect accounts (5-10 minutes, optional)
 
-Connect lazmi nahi hai. Baghair connect bhi post likhna, queue, calendar, outreach aur analytics sab chalta hai, publish copy-paste se hota hai. Connect sirf seedha publish ke liye hai.
+Connecting is not required. Without connecting you can still write posts, use the queue, calendar, outreach and analytics, and publishing is done by copy-paste. Connecting is only for direct publishing.
 
-Asli publish/schedule ke liye accounts BulkPublish (free) se connect
-hotay hain. Poori tafseel MCP-CONNECT.md mein hai, short version ye hai:
+For real publish/schedule, accounts are connected through BulkPublish (free).
+The full detail is in MCP-CONNECT.md. The short version is:
 
-1. Tool mein **Connect Accounts** section kholo
-2. Har platform ke card par **BulkPublish par Connect Karo** button hai,
-   wo tumhein https://app.bulkpublish.com le jayega
-3. Wahan free account banao (email se, card nahi chahiye)
-4. Instagram, LinkedIn, Facebook, YouTube, TikTok, X, Threads aik aik
-   karke OAuth se connect karo — password OmniSocial ko kabhi nahi dena,
-   login sirf platform ki apni screen par hota hai
-5. Wapis OmniSocial ke Connect Accounts section mein aao aur har
-   platform ka checkbox **Connected** ka checkbox laga do, taake checklist
-   save ho jaye
-6. Agar AI assistant (Muse/Antigravity) se bhi chalana hai to
-   MCP-CONNECT.md follow karke API key apni local `mcp.local.json` mein daalo (repo wali `mcp.json` mein BulkPublish hai hi nahi)
+1. Open the **Connect Accounts** section in the tool
+2. Each platform's card has a **Connect on BulkPublish** button.
+   It takes you to https://app.bulkpublish.com
+3. Make a free account there (with email, no card needed)
+4. Connect Instagram, LinkedIn, Facebook, YouTube, TikTok, X, Threads one
+   by one with OAuth. You never give your password to OmniSocial. The
+   login happens only on the platform's own screen
+5. Come back to the Connect Accounts section in OmniSocial and tick the
+   **Connected** checkbox for each platform, so that the checklist
+   is saved
+6. If you also want to run it from an AI assistant (Muse/Antigravity), follow
+   MCP-CONNECT.md and put the API key in your local `mcp.local.json` (the repo's `mcp.json` has no BulkPublish at all)
 
-> Connect kiye baghair bhi tool chalta hai: post likho, queue mein rakho,
-> copy karke khud platform par paste kar do. Abhi yehi asal tareeqa hai.
-> Connect karnay ke baad AI assistant seedha publish/schedule kar sakega.
-> BulkPublish free plan par roz 1 post ki had hai, ye yaad rakho.
+> The tool works without connecting too: write the post, put it in the queue,
+> copy it and paste it on the platform yourself. For now this is the real method.
+> After you connect, the AI assistant will be able to publish/schedule directly.
+> Remember that the BulkPublish free plan allows 1 post per day.
 
-## Step 2 — Pehli post likho (2 minute)
+## Step 2 — Write your first post (2 minutes)
 
-1. Sidebar se **Post Likho** kholo
-2. Platform chuno (masalan Instagram), date aur time set karo
-3. Caption likho — neeche character count aur us platform ki limit
-   nazar ayegi (X 280, Threads 500, Instagram 2200, LinkedIn 3000)
-4. Photo/video ka link hai to media walay box mein daal do
-5. Status **Draft** rakho agar abhi tayyar nahi, **Ready** agar post
-   karnay ke liye tayyar hai
-6. **Queue Mein Daalo** dabao — post save ho gayi
+1. Open **Write a post** from the sidebar
+2. Choose a platform (for example Instagram), and set the date and time
+3. Write the caption. Below it you will see the character count and that
+   platform's limit (X 280, Threads 500, Instagram 2200, LinkedIn 3000)
+4. If you have a photo/video link, put it in the media box
+5. Keep the status as **Draft** if it is not ready yet, or **Ready** if it is ready
+   to post
+6. Press **Add to queue** and the post is saved
 
-Shortcut: neeche caption templates hain (Reel hook, Before / after,
-Client ka result, Tutorial, LinkedIn post, Slots wali post). Kisi par click karo, wo
-composer mein aa jayega, phir apnay hisaab se badal lo.
+Shortcut: caption templates are below (Reel hook, Before / after,
+Client result, Tutorial, LinkedIn post, Slots post). Click one and it will go into the
+composer, then change it as you need.
 
-Sab platforms par aik saath bhejna hai to **Sab Platforms Ke Liye Copy**
-dabao — har platform ki limit ke hisaab se caption copy ho jayega.
+To send to all platforms at once, press **Copy for all platforms**.
+The caption is copied according to each platform's limit.
 
-## Step 3 — Schedule aur calendar (2 minute)
+## Step 3 — Schedule and calendar (2 minutes)
 
-1. Post likhtay waqt date + time dena hi schedule hai
-2. **Calendar** section mein poora mahina nazar aata hai, har din ki
-   posts chips ki shakal mein, aaj ka din highlight hota hai
-3. **Queue** mein search aur status filter se koi bhi post dhundo,
-   edit karo, duplicate karo, ya status badlo (draft → review → ready → posted)
-4. Dashboard par agli posts aur Pakistan ke best post times hamesha
-   nazar aate hain:
+1. Giving a date + time while writing a post is the schedule
+2. The **Calendar** section shows the whole month, with each day's
+   posts as chips, and today is highlighted
+3. In the **Queue**, find any post with search and the status filter,
+   edit it, duplicate it, or change its status (draft → review → ready → posted)
+4. The dashboard always shows the upcoming posts and the best post
+   times for Pakistan:
    - Instagram Reels 7-9 PM, LinkedIn Tue-Thu 9-11 AM,
      Facebook 1-3 PM, YouTube Shorts 6-8 PM, TikTok 7-10 PM,
      X 12-2 PM, Threads 8-10 AM
-5. Weekly content plan bhi Calendar mein hai: Monday tutorial reel,
-   Tuesday LinkedIn + design, Wednesday before/after, waghera
+5. The weekly content plan is also in the Calendar: Monday tutorial reel,
+   Tuesday LinkedIn + design, Wednesday before/after, and so on
 
-MCP connect ho jaye to AI assistant ko bolo: "kal 9 baje Instagram aur
-LinkedIn par ye post schedule karo" — wo BulkPublish se schedule kar dega.
-Tab tak schedule ka matlab hai: post queue/calendar mein tayyar, waqt par
-copy karke khud paste karna hai.
+Once the MCP is connected, tell the AI assistant: "Schedule this post for Instagram and
+LinkedIn tomorrow at 9" and it will schedule it through BulkPublish.
+Until then, schedule means: the post is ready in the queue/calendar, and at the right time you
+copy it and paste it yourself.
 
-## Step 4 — Brand outreach (roz ka kaam)
+## Step 4 — Brand outreach (daily work)
 
-1. **Outreach** section kholo
-2. Brand ka @username likho, kis account se bheja (@pixel_2tech ya
-   @asadf_creations) chuno, **Add Karo** dabao
-3. Status ka matlab:
-   - **sent** — pehla DM bhej diya
-   - **followup** — pehla follow-up bhej diya
-   - **followup2** — doosra follow-up bhej diya
-   - **replied** — brand ne jawab diya
-   - **closed** — baat band, ab follow-up nahi
-4. Tool khud yaad dilata hai: day 3+ par follow-up due, day 7+ par
-   doosra follow-up due. Us ke baad ruk jao
-5. Rules yaad rakho: sirf brands/companies, influencers nahi; DM English
-   mein, "Hello" se shuru, koi double dash nahi; conversation General
-   tab mein rakho, Primary mein nahi
+1. Open the **Outreach** section
+2. Write the brand's @username, choose which account it was sent from (@pixel_2tech or
+   @asadf_creations), and press **Add**
+3. What the statuses mean:
+   - **sent** — the first DM was sent
+   - **followup** — the first follow-up was sent
+   - **followup2** — the second follow-up was sent
+   - **replied** — the brand replied
+   - **closed** — the conversation is over, no more follow-ups
+4. The tool reminds you itself: follow-up is due at day 3+, second
+   follow-up is due at day 7+. After that, stop
+5. Remember the rules: brands/companies only, not influencers; DM in English,
+   start with "Hello", no double dash; keep the conversation in the General
+   tab, not in Primary
 
-## Step 5 — Analytics dekho (haftay mein aik dafa)
+## Step 5 — Check analytics (once a week)
 
-1. **Analytics** section kholo
-2. Platform chuno, followers aur pichlay 7 din ki reach likho, **Save**
-3. Bar graph se growth nazar ayegi ke konsa platform barh raha hai
-4. **Accounts** section mein har account ke followers/note bhi save
-   kar saktay ho
+1. Open the **Analytics** section
+2. Choose a platform, write the followers and the last 7 days of reach, then **Save**
+3. The bar graph shows growth, so you can see which platform is growing
+4. In the **Accounts** section you can also save followers/notes for each
+   account
 
-## Step 6 — Library ka faida uthao
+## Step 6 — Use the Library
 
-- **Hashtag Bank** — video editing, design, Pixel2Tech, AI video,
-  freelance ke ready hashtag sets, click = copy
-- **AI Prompt Bank** — caption writer, content ideas, LinkedIn post,
-  outreach DM ke ready prompts, click = copy
-- **Data Backup** — Export se backup download, Import se wapis
+- **Hashtag Bank** — ready hashtag sets for video editing, design, Pixel2Tech, AI video,
+  freelance, click = copy
+- **AI Prompt Bank** — ready prompts for a caption writer, content ideas, LinkedIn post,
+  outreach DM, click = copy
+- **Data Backup** — download a backup with Export, restore it with Import
 
-## Pehle haftay ka simple plan
+## A simple plan for the first week
 
-- Din 1: accounts connect, checklist tick, pehli post queue mein
-- Din 2-3: weekly plan ke hisaab se 3 posts ready karo
-- Din 4: outreach mein 10 brands add karo
-- Din 7: analytics mein followers/reach likho, haftay ka haal dekho
+- Day 1: connect accounts, tick the checklist, put the first post in the queue
+- Days 2-3: get 3 posts ready according to the weekly plan
+- Day 4: add 10 brands in outreach
+- Day 7: write the followers/reach in analytics, look at the week
 
-## Optional: backend sync (lazmi nahi)
+## Optional: backend sync (not required)
 
-Tool baghair backend ke browser mein chalta hai, lekin team/workspace,
-asal connection status, server sync, scheduler publish queue aur client
-share link backend ke baghair nahi chaltay. Agar data doosray device par
-bhi chahiye to optional backend hai (BACKEND.md): backend chalao/deploy
-karo, phir tool ki Library mein us ka address, email aur password daal
-kar login karo, "Data server par bhejo" se sync ho jayega. Backend band
-ho to tool localStorage par chalta rehta hai, upar walay backend walay
-feature band rehtay hain.
+Without the backend the tool runs in the browser, but team/workspace,
+real connection status, server sync, the scheduler publish queue and client
+share links do not work without the backend. If you want your data on another device
+too, there is an optional backend (BACKEND.md): run/deploy
+the backend, then in the tool's Library enter its address, email and password to
+log in, and "Send data to server" will sync it. If the backend is off,
+the tool keeps running on localStorage, and the backend features above
+stay off.
 
-## Masla ho to
+## If something goes wrong
 
-- Post nazar nahi aa rahi? Queue mein search/filter check karo
-- Data ghayab lag raha hai? Wahi browser use karo jahan pehle tha,
-  ya backup Import karo
-- Publish nahi ho raha? Seedha publish abhi hai hi nahi, copy-paste
-  wala tareeqa use karo. MCP ke liye Connect Accounts checklist aur
-  MCP-CONNECT.md ke steps check karo
-- Kuch aur? README.md aur PRODUCT.md mein poori tafseel hai
+- Can't see a post? Check the search/filter in the Queue
+- Data seems to be missing? Use the same browser where it was before,
+  or Import a backup
+- Publishing is not happening? Direct publish does not exist yet, so use the
+  copy-paste method. For the MCP, check the Connect Accounts checklist and the steps in
+  MCP-CONNECT.md
+- Anything else? README.md and PRODUCT.md have the full detail

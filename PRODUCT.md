@@ -1,51 +1,49 @@
 # OmniSocial — Product Overview
 
-**Saaray social, aik jagah.** OmniSocial aik free social media management
-product hai jahan Instagram, LinkedIn, Facebook, YouTube, TikTok, X aur
-Threads aik hi tool se manage hotay hain: post likhna, schedule, calendar,
-brand outreach aur analytics. AI agent teams ka plan website/AGENTS.md par hai, tool mein Agents section nahi. Dark/light design, Roman Urdu
-interface. Default data user ke apnay browser mein rehta hai; aik optional
-backend bhi hai jo chalao to sync server par ho jata hai. Publish abhi
-copy-paste hai, seedha publish BulkPublish MCP connect honay ke baad hoga.
+**All your social accounts, one place.** OmniSocial is a free social media management
+product where Instagram, LinkedIn, Facebook, YouTube, TikTok, X and
+Threads are managed from one tool: writing posts, scheduling, calendar,
+brand outreach and analytics. The plan for the AI agent teams is on the website/AGENTS.md; the tool has no Agents section. It has a dark/light design and a Roman Urdu
+interface. By default the data stays in the user's own browser; there is an optional
+backend too, and if you run it, sync goes to the server. Publishing is
+copy-paste for now; direct publish will come after the BulkPublish MCP is connected.
 
-## Kis ke liye hai
+## Who it is for
 
-- **Creators aur video editors** jo roz reels/shorts post karte hain aur
-  har platform alag kholne se tang hain
-- **Chhoti agencies** (jaise Pixel2Tech) jo apnay aur brand accounts
-  (@asadf_creations, @pixel_2tech, @candybra.store, @icon.1q) aik jagah
-  se chalati hain
-- **Freelancers** jo apni personal brand aur client outreach dono track
-  karte hain
-- **AI-first users** jo apnay AI assistant (Muse, Antigravity, Cursor) ko
-  MCP ke zariye social accounts se jorna chahte hain aur sirf bol kar
-  post/schedule karwana chahte hain
+- **Creators and video editors** who post reels/shorts every day and
+  are tired of opening each platform separately
+- **Small agencies** (like Pixel2Tech) that run their own and brand accounts
+  (@asadf_creations, @pixel_2tech, @candybra.store, @icon.1q) from one place
+- **Freelancers** who track both their personal brand and client outreach
+- **AI-first users** who want to connect their AI assistant (Muse, Antigravity, Cursor) to
+  their social accounts through MCP and just speak to
+  post/schedule
 
 ## Features
 
 ### Tool (index.html)
-- **Dashboard** — kul posts, ready, drafts, outreach brands, agli posts,
-  Pakistan ke best post times
-- **Post Likho (Composer)** — platform/date/time/status, media link, har
-  platform ki character limit warning (X 280, Threads 500, Instagram 2200,
-  LinkedIn 3000), caption templates, "Sab Platforms Ke Liye Copy"
+- **Dashboard** — total posts, ready, drafts, outreach brands, upcoming posts,
+  the best post times for Pakistan
+- **Write a post (Composer)** — platform/date/time/status, media link, a
+  character limit warning for each platform (X 280, Threads 500, Instagram 2200,
+  LinkedIn 3000), caption templates, "Copy for all platforms"
 - **Queue** — search, status filter, edit, duplicate, copy, status cycle
   (draft → review → ready → posted)
-- **Calendar** — mahina view, aaj highlight, post chips, weekly content plan
-- **Accounts** — 22 account entries set up (4 Instagram samait, 19 platform types), saaf account rows, followers/notes (Cycle 31: rang walay dot nahi)
-- **Connect Accounts** — BulkPublish ke zariye har platform OAuth se connect,
-  connected/not checklist jo browser mein save hoti hai
+- **Calendar** — month view, today highlighted, post chips, weekly content plan
+- **Accounts** — 22 account entries set up (including 4 Instagram, 19 platform types), clear account rows, followers/notes (Cycle 31: no colored dots)
+- **Connect Accounts** — connect each platform with OAuth through BulkPublish,
+  a connected/not connected checklist saved in the browser
 - **Outreach** — brand list, status (sent/followup/followup2/replied/closed),
-  day 3+ aur day 7+ follow-up due warnings
-- **Agent teams** — tool mein Agents section nahi hai; 5 AI agent teams
-  ka asal haal website par hai, poora plan AGENTS.md mein hai
-- **Analytics** — followers/reach record aur bar graph
-- **Meri team** — employees ki list (naam, kaam, role) browser mein, backend
-  ke baghair. Composer mein post kisi employee ko do, queue mein employee se
-  filter karo. Email invite aur approval flow backend login ke saath
-- **WhatsApp** — `whatsapp-tool/` (Meta Cloud API inbox, AI jawab ka draft,
-  chat ke andar shopping, payment jaanch) ka haal aur dashboard. Detail
-  WHATSAPP-TOOL.md mein
+  follow-up due warnings at day 3+ and day 7+
+- **Agent teams** — the tool has no Agents section; the real status of the 5 AI agent teams
+  is on the website, and the full plan is in AGENTS.md
+- **Analytics** — followers/reach records and a bar graph
+- **My team** — a list of employees (name, job, role) in the browser, without the backend.
+  In the composer give a post to an employee, and filter the queue by employee. Email invite and approval flow
+  work with backend login
+- **WhatsApp** — the status and dashboard of `whatsapp-tool/` (Meta Cloud API inbox, AI reply drafts,
+  shopping inside the chat, payment checks). Details are in
+  WHATSAPP-TOOL.md
 - **Library** — hashtag bank, AI prompt bank, data export/import backup
 
 ### Website (website/index.html)
@@ -53,79 +51,79 @@ copy-paste hai, seedha publish BulkPublish MCP connect honay ke baad hoga.
   integration, free pricing, FAQ, SEO meta + og tags, dark/light design
 
 ### MCP integration
-- BulkPublish MCP (free) connect ho jaye to AI assistant seedha post,
-  schedule, analytics aur inbox manage karega — copy-paste tab khatam hoga
-- Abhi account connect nahi hua, is liye aaj publish copy-paste hai.
-  Yehi sach website par bhi likha hai
-- Poora flow MCP-CONNECT.md mein hai
+- Once the BulkPublish MCP (free) is connected, the AI assistant will manage posts,
+  scheduling, analytics and inbox directly — copy-paste will end then
+- The account is not connected yet, so today publishing is copy-paste.
+  The website says the same true thing
+- The full flow is in MCP-CONNECT.md
 
-### Data aur privacy
-- Default koi server nahi, koi login lazmi nahi, data sirf user ke
-  browser (localStorage) mein
-- Optional backend (`backend/`) chalao to login karke data server par
-  sync ho jata hai (endpoints/tests ki ginati BACKEND.md mein hai).
-  Backend band ho ya chalaya hi na ho to tool localStorage par chalta
-  hai, lekin team/workspace, asal connection status, server sync,
-  scheduler publish queue aur client share link band rehtay hain.
-  Team mein sirf workspace posts aur connections share hotay hain;
-  outreach, analytics, inbox aur accounts har user ke personal hain
-- Password kabhi nahi manga jata; accounts BulkPublish ke apnay
-  connect screen se connect hotay hain <!-- Cycle 28 (729) -->
-- API key sirf user ki apni local config mein rehti hai, Git mein kabhi nahi
+### Data and privacy
+- By default there is no server and no login is required; data is only in the user's
+  browser (localStorage)
+- If you run the optional backend (`backend/`), you log in and data
+  syncs to the server (the counts of endpoints/tests are in BACKEND.md).
+  If the backend is off or was never run, the tool runs on localStorage,
+  but team/workspace, real connection status, server sync,
+  the scheduler publish queue and client share links stay off.
+  In a team only workspace posts and connections are shared;
+  outreach, analytics, inbox and accounts are personal to each user
+- A password is never asked for; accounts are connected through BulkPublish's own
+  connect screen <!-- Cycle 28 (729) -->
+- The API key stays only in the user's own local config, never in Git
 
 ## Pricing
 
-**Free.** Poora product muft hai:
-- Tool aur website open source, MIT license (LICENSE file, GitHub repo)
-- BulkPublish ka free plan MCP ke liye hai, lekin us ki had saaf hai:
-  sirf 3 channels connect hotay hain aur roz sirf 1 post publish hoti
-  hai. Is se zyada chahiye to ya doosra free MCP backup (Upload-Post/
-  PostFast) istemal karo, ya copy-paste wala tareeqa; OmniSocial ke
-  liye paid plan lazmi nahi hai
-- Koi paid subscription, koi credit, koi chhupa kharcha nahi
-- Agar koi user apni marzi se kisi service ka paid plan le to wo us ka
-  apna faisla hai, OmniSocial ke liye zaroori nahi
+**Free.** The whole product is free:
+- The tool and website are open source, MIT license (LICENSE file, GitHub repo)
+- BulkPublish's free plan is for the MCP, but its limit is clear:
+  only 3 channels can be connected and only 1 post is published per day.
+  If you need more than that, use another free MCP as a backup (Upload-Post/
+  PostFast), or the copy-paste method; no paid plan is required
+  for OmniSocial
+- No paid subscription, no credits, no hidden costs
+- If a user takes a paid plan of some service by their own choice, that is their
+  own decision, it is not needed for OmniSocial
 
 ## Roadmap
 
-### Ho gaya
+### Done
 - [x] v1 — accounts, post queue, hashtags, templates, best times,
       weekly plan, analytics, AI prompts
 - [x] v2 — dark VIP design, sidebar, dashboard, visual calendar,
       search/edit/duplicate, outreach module, export/import fix.
-      (Agents section tool mein nahi hai, plan website/AGENTS.md par hai)
-- [x] Website — landing page SEO ke saath
+      (The tool has no Agents section, the plan is on the website/AGENTS.md)
+- [x] Website — landing page with SEO
 - [x] Ready product pack — PRODUCT, ONBOARDING, MCP-CONNECT, CHANGELOG,
       Connect Accounts section
 - [x] Optional backend — Express + SQLite, 70 endpoints, scheduler,
-      apna MCP server (14 tools), 419 tests pass; tool mein login/sync,
-      backend na ho to localStorage mode
+      its own MCP server (14 tools), 419 tests pass; login/sync in the tool,
+      localStorage mode if there is no backend
 - [x] Light theme, PWA install + offline, delete undo, inline validation
 
-### Agla step
-- [ ] BulkPublish MCP connect karke asli publish/schedule live karna
-      (user ka free account + OAuth, MCP-CONNECT.md dekho)
-- [ ] GitHub Pages par website + tool live karna
-- [ ] Optional backend deploy karna ho to Render/Fly (BACKEND.md)
-- [ ] Roz 9 baje social trend/competitor scan job (Market Research team)
-- [ ] Tool ke andar aik click par caption/hook generate karna
+### Next step
+- [ ] Connect the BulkPublish MCP and take real publish/schedule live
+      (the user's free account + OAuth, see MCP-CONNECT.md)
+- [ ] Put the website + tool live on GitHub Pages
+- [ ] If you want to deploy the optional backend, use Render/Fly (BACKEND.md)
+- [ ] A daily 9 AM social trend/competitor scan job (Market Research team)
+- [ ] Generate a caption/hook with one click inside the tool
       (Creative Studio team)
-- [ ] Har brand ke liye alag workspace/calendar
-- [ ] Meta Ads account connect aur pehli paused test campaign
-- [ ] WhatsApp/email outreach aur reply tracking auto update
+- [ ] A separate workspace/calendar for each brand
+- [ ] Connect a Meta Ads account and the first paused test campaign
+- [ ] Automatic WhatsApp/email outreach and reply tracking updates
 
-### Baad mein
-- [ ] Unified inbox ka auto-pull (comments/DM khud ana) MCP ke zariye;
-      abhi inbox mein record haath se/MCP data se ata hai, khud nahi khinchta
-- [ ] Analytics live auto aana; abhi manual record hai aur backend ka
-      refresh hook sirf tab kaam karega jab asal live source connect ho
-- [ ] Media library (videos/photos/templates aik jagah)
-- [x] Bulk schedule, evergreen recycle aur CSV import/export (posts aur brands, ban chukay hain)
+### Later
+- [ ] Auto-pull for the unified inbox (comments/DMs arriving by themselves) through MCP;
+      for now the inbox gets records by hand/from MCP data, it does not pull by itself
+- [ ] Live analytics arriving automatically; for now the record is manual and the backend's
+      refresh hook will only work when a real live source is connected
+- [ ] Media library (videos/photos/templates in one place)
+- [x] Bulk schedule, evergreen recycle and CSV import/export (posts and brands, these are built)
 
-## Rules jo product mein built-in hain
+## Rules built into the product
 
-- Free tools only, koi paid subscription nahi
-- Client ki information kabhi istemal nahi, kisi client ko contact nahi
-- Outreach sirf brands/companies ko, influencers ko nahi
-- Paisa kharch ya bahar message bhejna user ki approval se
-- Reports short Roman Urdu bullet points mein
+- Free tools only, no paid subscription
+- Client information is never used, no client is contacted
+- Outreach only to brands/companies, not influencers
+- Spending money or sending messages outside needs the user's approval
+- Reports in short Roman Urdu bullet points

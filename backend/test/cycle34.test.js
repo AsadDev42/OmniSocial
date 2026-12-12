@@ -122,8 +122,8 @@ test('Cycle34 842-845/853/854: tool sanitize, queue, bulk, comment, list cap, CS
   const shownAfter = appJs.indexOf('shownList=list.slice(0,queueShowLimit)', groupSortAt);
   assert.ok(groupSortAt > 0 && shownAfter > groupSortAt, 'shownList group tartib ke baad banta hai');
   assert.ok(appJs.includes('const bulkKey='), 'bulk duplicate date/account dekhta hai');
-  assert.ok(appJs.includes('queue 5,000 posts ki had'), 'bulk had saaf hai');
-  assert.ok(appJs.includes('Pehla comment 5,000 characters se lamba hai'), 'draft comment had hai');
+  assert.ok(appJs.includes('queue is at its 5,000 post limit, delete some posts first'), 'bulk had saaf hai');
+  assert.ok(appJs.includes('The first comment is over 5,000 characters'), 'draft comment had hai');
   assert.ok(appJs.includes('const shownOut=list.slice(0,200)'), 'outreach list cap hai');
   assert.ok(appJs.includes('const shownIn=list.slice(0,200)'), 'inbox list cap hai');
   assert.ok(appJs.includes('const unGuard='), 'CSV guard apostrophe wapis utarta hai');
@@ -224,7 +224,7 @@ test('Cycle34 847/851/852: refresh fractional expiry, pehchan/scopes, share reco
 
 test('Cycle34 849/850/855 docs: cache v40, ginati 390, website preview', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
+  assert.ok(sw.includes('omnisocial-v42'), 'cache v40 hai');
   assert.ok(sw.includes('rel === "website"'), 'website baghair slash offline khulti hai');
   const web = fs.readFileSync(path.join(root, 'website', 'website.js'), 'utf8');
   assert.ok(web.includes('graphemeOver(media,300)'), 'media ginati had par rukti hai');

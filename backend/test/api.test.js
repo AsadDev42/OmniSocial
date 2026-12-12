@@ -347,7 +347,7 @@ test('B: scheduler fetch timeout', async () => {
   try {
     const results = await runOnce(f.db, ownerEnv(f, { BULKPUBLISH_TIMEOUT_MS: '50' }));
     assert.strictEqual(results[0].state, 'failed');
-    assert.match(results[0].detail, /timeout/);
+    assert.match(results[0].detail, /timed out/);
   } finally { global.fetch = realFetch; f.srv.close(); }
 });
 

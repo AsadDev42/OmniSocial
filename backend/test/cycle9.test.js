@@ -51,7 +51,7 @@ test('Cycle9 249/267/268: duplicate attribute nahi, data-act2 hai, SW mein 404 h
   const actions = appJs.match(/const ACTIONS=\{([^}]+)\}/)[1].split(',').map((x) => x.trim());
   assert.strictEqual(new Set(actions).size, actions.length, 'ACTIONS mein duplicate nahi');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('./404.html') && sw.includes('./404.css') && sw.includes('omnisocial-v41'));
+  assert.ok(sw.includes('./404.html') && sw.includes('./404.css') && sw.includes('omnisocial-v42'));
 });
 
 test('Cycle9 251/252/260/261/262/263/264/270/271/272/273: tool walay fix mojood hain', () => {
@@ -60,17 +60,17 @@ test('Cycle9 251/252/260/261/262/263/264/270/271/272/273: tool walay fix mojood 
   assert.ok(appJs.includes('const noAuth=['), 'auth par purana token nahi jata');
   assert.ok(appJs.includes('setBackendUrlFromInput'), 'address badlay to token saaf');
   assert.ok(appJs.includes('backup file se aya address jaanch'), 'import URL jaanch');
-  assert.ok(appJs.includes('Team posts bulk se delete nahi'), 'bulkDelete team skip');
+  assert.ok(appJs.includes('Team posts cannot be deleted in bulk'), 'bulkDelete team skip');
   assert.ok(appJs.includes('server se delete hui team post'), 'merge deleted hatata hai');
   assert.ok(appJs.includes('const clonePost='), 'copy history/variants alag');
   assert.ok(!appJs.includes('text.slice(0,63206)'), 'CSV purani had nahi');
   assert.ok(appJs.includes('\\uFEFF'), 'CSV BOM saaf');
   assert.ok(appJs.includes('.map(csvCell).join'), 'analytics CSV formula rok');
-  assert.ok(appJs.includes('Result server par save nahi hua'), 'team result server par');
+  assert.ok(appJs.includes('Result was not saved to the server'), 'team result server par');
   assert.ok(appJs.includes('["owner","admin","editor","viewer"]'), 'owner transfer UI');
   assert.ok(appJs.includes('details[open]'), 'dashboard refresh focus nahi torta');
   assert.ok(appJs.includes('shareSending'), 'share do click rok');
-  assert.ok(appJs.includes('aur, Queue mein dekho'), 'calendar +N aur');
+  assert.ok(appJs.includes('more, see Queue'), 'calendar +N aur');
 });
 
 test('Cycle9 250: sync pull mein team post duplicate nahi ati', async () => {

@@ -108,7 +108,7 @@ test('Cycle28 717/718: retry sach note, share approve wajah', async () => {
     .run(owner.user.id, post.json.id, karachiToday() + ' 09:00');
   const retry = await call('POST', `/api/queue/${post.json.id}/retry`, {}, owner.token);
   assert.strictEqual(retry.status, 200, JSON.stringify(retry.json));
-  assert.ok(retry.json.note.includes('pehle publish ho chuki'),
+  assert.ok(retry.json.note.includes('was already published'),
     'publish shuda par scheduler ka jhoota wada nahi: ' + retry.json.note);
   const draft = await call('POST', '/api/posts',
     { platform: 'Instagram', text: 'nodate share28', status: 'draft' }, owner.token);
@@ -117,7 +117,7 @@ test('Cycle28 717/718: retry sach note, share approve wajah', async () => {
     { name: 'Client', decision: 'approve' });
   assert.strictEqual(approve.status, 201, JSON.stringify(approve.json));
   assert.strictEqual(approve.json.approved_applied, false);
-  assert.ok(approve.json.note.includes('date nahi'),
+  assert.ok(approve.json.note.includes('has no date'),
     'approve na lagne ki wajah ati hai: ' + approve.json.note);
 });
 
@@ -227,7 +227,7 @@ test('Cycle28 729: docs jhoota OAuth dawa nahi kartay', () => {
 
 test('Cycle28 731: cache v40, docs ginati', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
+  assert.ok(sw.includes('omnisocial-v42'), 'cache v40 hai');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'CHANGELOG.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');

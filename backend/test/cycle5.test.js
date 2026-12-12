@@ -128,7 +128,7 @@ test('Cycle5 189: refresh fetch par timeout signal jata hai', async () => {
 test('Cycle5 88: production mein alag key lazmi, rotate kaam karta hai', () => {
   const oldEnv = process.env.NODE_ENV; const oldKey = process.env.TOKEN_ENCRYPTION_KEY;
   process.env.NODE_ENV = 'production'; delete process.env.TOKEN_ENCRYPTION_KEY;
-  assert.throws(() => loadKey('', 'jwt-secret'), /TOKEN_ENCRYPTION_KEY lazmi/);
+  assert.throws(() => loadKey('', 'jwt-secret'), /TOKEN_ENCRYPTION_KEY is required in production/);
   if (oldEnv === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = oldEnv;
   if (oldKey !== undefined) process.env.TOKEN_ENCRYPTION_KEY = oldKey;
   const k1 = loadKey(crypto.randomBytes(32).toString('hex'));

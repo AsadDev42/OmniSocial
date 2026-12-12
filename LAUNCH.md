@@ -1,193 +1,192 @@
-# OmniSocial — Launch, sirf Asad ke steps
+# OmniSocial — Launch, Asad's steps only
 
-Code tayyar hai. Neeche sirf woh steps hain jo Asad ko khud karne hain,
-tartib se. Har step ke baad **Verify** hai: wo nazar aye to agla step,
-na aye to wahin ruk kar masla batao, agay mat barho.
+The code is ready. Below are only the steps that Asad has to do himself,
+in order. After each step there is a **Verify**: if you see it, go to the next step;
+if you do not, stop there and report the problem, do not go further.
 
-Sach pehle, teen baatein:
+The honest points first, three of them:
 
-- Password, API key aur secret kabhi chat, Git, screenshot ya kisi ko
-  nahi bhejne. Password sirf usi site ki apni screen par likhna hai.
-- BulkPublish free plan ki had hai: **3 channels, roz 1 post**. Saaray
-  accounts aik saath free mein connect nahi hon ge, is liye Step 2 mein
-  pehle sab se zaroori channels chuno. Paid plan lena lazmi nahi hai.
-- Backend optional hai. Step 3 na karo to tool browser mein poora
-  chalta hai, sirf sync, team aur scheduler nahi hon ge.
+- Never send a password, API key or secret in chat, Git, a screenshot or to anyone.
+  Write a password only on that site's own screen.
+- BulkPublish's free plan has a limit: **3 channels, 1 post per day**. All the
+  accounts cannot be connected together for free, so in Step 2
+  choose the most important channels first. Taking a paid plan is not required.
+- The backend is optional. If you skip Step 3, the tool runs fully in the browser,
+  only sync, team and scheduler will not work.
 
-## Step 1 — GitHub Pages on karo
+## Step 1 — Turn on GitHub Pages
 
-1. Repo kholo: https://github.com/AsadDev42/OmniSocial
-2. **Settings** tab, phir left menu mein **Pages**.
-3. "Build and deployment" mein Source: **Deploy from a branch**.
-4. Branch: **main**, folder: **/ (root)**, phir **Save**.
-5. 1-2 minute ruko.
+1. Open the repo: https://github.com/AsadDev42/OmniSocial
+2. Go to the **Settings** tab, then **Pages** in the left menu.
+3. Under "Build and deployment", set Source: **Deploy from a branch**.
+4. Set Branch: **main**, folder: **/ (root)**, then **Save**.
+5. Wait 1-2 minutes.
 
-**Verify:** ye chaaron link khulne chahiyein, 404 nahi ana chahiye:
+**Verify:** all four of these links should open, and none should give a 404:
 
 - Tool: https://asaddev42.github.io/OmniSocial/
 - Website: https://asaddev42.github.io/OmniSocial/website/
 - Help / Privacy / Terms: `.../OmniSocial/help.html`,
   `.../OmniSocial/privacy.html`, `.../OmniSocial/terms.html`
 
-Purana page dikhe to hard refresh karo (Ctrl+Shift+R). Website ke
-footer mein Privacy ke saath **Terms** link bhi nazar ana chahiye.
+If you see an old page, hard refresh (Ctrl+Shift+R). In the website
+footer, a **Terms** link should show up next to Privacy.
 
-## Step 2 — BulkPublish account aur har social aik baar OAuth
+## Step 2 — BulkPublish account and OAuth for each social once
 
-Poora flow `MCP-CONNECT.md` mein hai, khulasa ye hai:
+The full flow is in `MCP-CONNECT.md`. In summary:
 
-1. https://app.bulkpublish.com par **free** account banao. Password
-   khud set karo, card nahi dena, paid plan nahi lena.
-2. Dashboard mein Channels/Accounts mein jao. Free had 3 channels hai,
-   is liye pehle sab se zaroori 3 chuno (maslan main Instagram,
-   Facebook Page, LinkedIn Page). Baqi baad mein, had ke andar.
-3. Har channel par Connect dabao. Platform ki apni login/permission
-   screen khulegi — wahi OAuth hai. Wahan login karke permission do.
-   Password BulkPublish ya OmniSocial ko nahi jata.
-4. Har account sirf **aik baar** connect hota hai. Dobara tab hi
-   mangay ga jab platform khud access khatam kar de.
-5. Sach wali hadain: Facebook Group abhi manual hai, WhatsApp
-   Business sirf message ke liye hai (feed post nahi), Reddit
-   BulkPublish ki list mein confirm nahi hai. Tafseel
-   `CONNECT-TEAM.md` ke table mein hai.
-6. API key Settings/API se lo. Key sirf do jagah jayegi: apni local
-   MCP config, aur Step 3 mein Render ke env vars. Kahin aur nahi.
-7. OmniSocial tool mein **Connect karo** section mein jo channel asal
-   mein connect ho gaya, sirf usi par Connected ka nishaan lagao.
-   Jo connect nahi hua, us par nishaan mat lagao.
+1. Make a **free** account at https://app.bulkpublish.com. Set the password
+   yourself, do not give a card, do not take a paid plan.
+2. Go to Channels/Accounts in the dashboard. The free limit is 3 channels,
+   so choose the 3 most important first (for example the main Instagram,
+   Facebook Page, LinkedIn Page). The rest later, within the limit.
+3. Press Connect on each channel. The platform's own login/permission
+   screen will open — that is the OAuth. Log in there and give permission.
+   The password does not go to BulkPublish or OmniSocial.
+4. Each account is connected only **once**. It will ask again only
+   when the platform itself ends the access.
+5. The honest limits: Facebook Group is manual for now, WhatsApp
+   Business is for messages only (not feed posts), Reddit
+   is not confirmed in BulkPublish's list. The detail is in the table in
+   `CONNECT-TEAM.md`.
+6. Take the API key from Settings/API. The key will go to only two places: your local
+   MCP config, and the Render env vars in Step 3. Nowhere else.
+7. In the OmniSocial tool's **Connect** section, put the Connected mark only
+   on a channel that has really connected.
+   Do not put the mark on one that has not connected.
 
-**Verify:** BulkPublish dashboard mein chunay hue channels connected
-nazar ayen, aur assistant se bolo "mere connected social accounts ki
-list dikhao" — wahi channels anay chahiyein jo tum ne connect kiye.
-List khali aye to pehle dashboard check karo, phir API key local
-config mein sahi lagi hai ya nahi, phir assistant restart karo.
+**Verify:** the chosen channels should show as connected in the BulkPublish dashboard,
+and when you tell the assistant "show me the list of my connected social accounts"
+the channels you connected should come up.
+If the list is empty, first check the dashboard, then whether the API key is placed correctly in the local
+config, then restart the assistant.
 
-## Step 3 — Backend Render par deploy (optional, sync/team/scheduler ke liye)
+## Step 3 — Deploy the backend on Render (optional, for sync/team/scheduler)
 
-1. render.com par free account, GitHub se connect karo.
+1. Make a free account on render.com and connect it with GitHub.
 2. **New Web Service**, repo `AsadDev42/OmniSocial`,
    **Root Directory: `backend`**.
 3. Build command: `npm install` — Start command: `npm start`.
-4. Environment mein pehle ye lazmi vars daalo:
+4. In Environment, first add these required vars:
 
    | Var | Value |
    |---|---|
    | `NODE_ENV` | `production` |
-   | `HOST` | `0.0.0.0` (ye na ho to bahar se backend nahi khulega) |
-   | `JWT_SECRET` | lambi random string, kam az kam 32 characters |
-   | `TOKEN_ENCRYPTION_KEY` | 64 hex characters wali random key. **Kabhi badlo mat**, badli to connected accounts dobara connect mangenge. Password manager mein mehfooz rakho |
+   | `HOST` | `0.0.0.0` (without this the backend will not open from outside) |
+   | `JWT_SECRET` | a long random string, at least 32 characters |
+   | `TOKEN_ENCRYPTION_KEY` | a random key of 64 hex characters. **Never change it**, if it is changed the connected accounts will ask to be connected again. Keep it safe in a password manager |
    | `CORS_ORIGINS` | `https://asaddev42.github.io` |
    | `TRUST_PROXY` | `1` |
 
-   `PORT` Render khud deta hai, wo set mat karo. Secret bananay ka
-   tareeqa `backend/.env.example` mein likha hai.
-5. Deploy karo. Address milega, maslan
+   Render gives `PORT` itself, do not set it. How to make the secrets
+   is written in `backend/.env.example`.
+5. Deploy. You will get an address, for example
    `https://omnisocial.onrender.com`.
-6. Tool kholo, Library mein Backend walay hissay mein wo address,
-   apni email aur password daal kar **Account banao**, phir
-   **Data server par bhejo**.
-7. Ab publish walay vars add karke dobara deploy karo:
+6. Open the tool, and in the Backend part of the Library enter that address,
+   your email and a password, and press **Create account**, then
+   **Send data to server**.
+7. Now add the publish vars and deploy again:
 
    | Var | Value |
    |---|---|
-   | `BULKPUBLISH_API_KEY` | Step 2 wali key, sirf yahan |
-   | `BULKPUBLISH_OWNER_USER_ID` | backend mein tumharay user ki id. Pehla account aam tor par `1` hota hai, lekin andazay se mat daalo — login ke baad assistant se id confirm karwa lo. Ye khali ho to scheduler jaan boojh kar koi post publish nahi karta, sab copy-paste rehta hai |
+   | `BULKPUBLISH_API_KEY` | the key from Step 2, only here |
+   | `BULKPUBLISH_OWNER_USER_ID` | your user's id in the backend. The first account is usually `1`, but do not enter it by guessing — after logging in, have the assistant confirm the id. If this is empty, the scheduler deliberately publishes no post, and everything stays copy-paste |
 
-8. Optional vars, sirf zaroorat ho to: `BULKPUBLISH_API_URL`,
+8. Optional vars, only if needed: `BULKPUBLISH_API_URL`,
    `BULKPUBLISH_CONNECT_URL`, `BULKPUBLISH_REFRESH_URL`,
    `BULKPUBLISH_VERIFY_URL`, `UPLOAD_POST_*`, `ANALYTICS_API_URL`,
    `ANALYTICS_API_KEY`, `AUTH_WEBHOOK_URL`, `AUTH_WEBHOOK_SECRET`.
-   `ALLOW_DIRECT_TOKEN` khali rakho. `OMNI_USER_ID` sirf apne
-   computer ke MCP ke liye hai, Render par nahi chahiye.
-   Poori list `backend/.env.example` mein hai.
-9. Apna aur team ke accounts ban janay ke baad
-   `ALLOW_REGISTRATION=0` kar ke dobara deploy kar do, taake bahar
-   se koi naya account na bana sakay. Note: us ke baad team join
-   sirf un ka hoga jin ka account pehle se bana ho.
+   Keep `ALLOW_DIRECT_TOKEN` empty. `OMNI_USER_ID` is only for the MCP on your own
+   computer, it is not needed on Render.
+   The full list is in `backend/.env.example`.
+9. After your and the team's accounts are made, set
+   `ALLOW_REGISTRATION=0` and deploy again, so that no one from outside
+   can make a new account. Note: after that only people whose account
+   already exists will be able to join the team.
 
-**Verify:** browser mein `https://<tumhara-address>/health` kholo —
-theek jawab ana chahiye. Phir tool mein backend login karke data
-bhejo, doosray browser/device par login karke **Server se data lao**
-— wahi posts nazar ani chahiyein. Connect walay section mein account
-**Connected hai** tab hi lagega jab provider se asal confirm aye;
-sirf OK dabane se connected nahi lagta, pending rehta hai — ye
-jaan boojh kar hai, jhoota connected nahi dikhaya jata.
+**Verify:** open `https://<your-address>/health` in a browser —
+a correct response should come. Then log in to the backend in the tool and send
+the data, log in on another browser/device and press **Get data from server**
+— the same posts should show up. In the Connect section, an account will show
+**Connected** only when real confirmation comes from the provider;
+pressing OK alone does not show connected, it stays pending — this is
+deliberate, a false connected is not shown.
 
-**Had yaad rakho:** Render free par disk temporary hai, restart ya
-redeploy par SQLite database ur sakta hai. Is liye tool se backup
-export karte rehna. Database hamesha mehfooz chahiye to persistent
-disk/volume wala rasta hai (`BACKEND.md` mein Fly wala option),
-wo faisla aur kharcha tumhara hoga.
+**Remember the limit:** on Render free the disk is temporary, and on restart or
+redeploy the SQLite database can be lost. So keep exporting backups
+from the tool. If you always want the database safe, the route is a persistent
+disk/volume (the Fly option in `BACKEND.md`),
+and that decision and cost will be yours.
 
-## Step 4 — Google Search Console aur Bing mein sitemap
+## Step 4 — Sitemap in Google Search Console and Bing
 
-Sitemap ka address:
+The sitemap address:
 `https://asaddev42.github.io/OmniSocial/sitemap.xml`
-(is mein website, help, privacy aur terms hain).
+(it has the website, help, privacy and terms).
 
-1. Google Search Console mein property add karo:
+1. In Google Search Console add the property:
    `https://asaddev42.github.io/OmniSocial/` (URL-prefix).
-2. Verification ka jo tareeqa mile wo poora karo. HTML file ya meta
-   tag wala tareeqa mile to wo code assistant ko de do, file/tag
-   lagana assistant ka kaam hai — lekin wo code koi secret nahi hota,
-   phir bhi sirf assistant ko do, public jagah nahi.
-3. Left menu **Sitemaps** mein `sitemap.xml` likh kar Submit karo.
-4. Bing Webmaster Tools mein **Import from Google Search Console**
-   sab se asaan hai. Na ho to site add karke wahi sitemap submit karo.
+2. Complete whichever verification method you get. If you get the HTML file or meta
+   tag method, give that code to the assistant; putting the file/tag in
+   is the assistant's job — that code is not a secret,
+   but still give it only to the assistant, not on a public place.
+3. In the left menu **Sitemaps**, write `sitemap.xml` and Submit.
+4. In Bing Webmaster Tools, **Import from Google Search Console**
+   is the easiest. If not, add the site and submit the same sitemap.
 
-**Verify:** GSC mein sitemap ka status **Success** aye aur discovered
-pages mein website/help/privacy/terms nazar ayen. Bing mein bhi
-sitemap processed dikhe. Index honay mein kuch din lag saktay hain,
-ye guarantee nahi hai — URL Inspection se har page ka haal dekh
-saktay ho. Tool wala page (`/OmniSocial/`) jaan boojh kar noindex
-hai, wo index nahi hoga, ye ghalti nahi hai.
+**Verify:** the sitemap status in GSC should show **Success** and the discovered
+pages should include website/help/privacy/terms. In Bing the
+sitemap should show as processed. Indexing can take a few days,
+and it is not guaranteed — you can see each page's status with URL Inspection. The tool page (`/OmniSocial/`) is deliberately noindex,
+it will not be indexed, and this is not a mistake.
 
-## Step 5 — Pehli test post
+## Step 5 — First test post
 
-1. Aik aisi post chuno jo asal mein lagani ho, test ke naam par spam
-   nahi. Free had roz 1 post hai, is liye pehli post soch kar lagao.
-2. Tool mein post likho, **exact account** chuno jo Step 2 mein
-   connect hua tha, waqt 10-15 minute aagay rakho, status **ready**
-   karo. Backend chal raha ho to data server par bhej do.
-3. Waqt guzarnay do. Backend scheduler har minute check karta hai.
+1. Choose a post that you really want to publish, not spam in the name of a test.
+   The free limit is 1 post per day, so pick the first post carefully.
+2. In the tool, write the post, choose the **exact account** that was
+   connected in Step 2, set the time 10-15 minutes ahead, and set the status to
+   **ready**. If the backend is running, send the data to the server.
+3. Let the time pass. The backend scheduler checks every minute.
 
-**Verify:** platform par ja kar asal post dekho — sahi account, sahi
-caption, sirf aik dafa lagi ho. Tool ki queue mein post **posted**
-nazar ani chahiye. Agar post copy-paste mein reh jaye to queue mein
-wajah likhi ati hai (key nahi, owner id nahi, ya account connected
-nahi) — wajah parh kar wahi step theek karo, dobara post mat lagao
-warna duplicate ho sakta hai. Backend na ho to yehi test copy-paste
-se karo: caption copy karke khud lagao, status posted kar do.
+**Verify:** go to the platform and look at the real post — the right account, the right
+caption, posted only once. In the tool's queue the post should show
+**posted**. If the post stays in copy-paste, the reason is written in the queue
+(no key, no owner id, or account not
+connected) — read the reason and fix that step, do not post again
+or it may be duplicated. If there is no backend, do this same test with
+copy-paste: copy the caption and post it yourself, set the status to posted.
 
 ## Step 6 — Team invite
 
-Backend login lazmi hai, baghair backend ke team nahi chalti.
+Backend login is required, the team does not work without the backend.
 
-1. Tool mein **Meri team** section kholo. Workspace pehle login par
-   khud ban jata hai.
-2. **Banda add karo** mein us ki email aur role chuno. Naye bande ko
-   pehle **editor** rakho; admin sirf usay do jis par poora bharosa ho.
-3. **Invite karo**. Token sirf aik baar screen par ayega — sirf usi
-   bande ko bhejo (WhatsApp ya email), public jagah nahi. Token
-   7 din mein expire ho jata hai.
-4. Wo banda apni email se backend account bana kar login kare
-   (Step 3 mein registration band kar diya ho to account pehle se
-   bana hona chahiye), Team section mein workspace number aur token
-   daal kar **Team join karo**.
+1. Open the **My team** section in the tool. The workspace is created
+   automatically on the first login.
+2. In **Add member**, enter their email and choose a role. Keep a new person as
+   **editor** first; give admin only to someone you fully trust.
+3. **Invite**. The token will appear on screen only once — send it only to that
+   person (by WhatsApp or email), not in a public place. The token
+   expires in 7 days.
+4. That person makes a backend account with their email and logs in
+   (if you closed registration in Step 3, the account must already
+   exist), then in the Team section enters the workspace number and token and
+   presses **Join team**.
 
-**Verify:** members list mein banda sahi role ke saath nazar aye.
-Phir asal test: editor aik post **review** mein bheje, tum admin/owner
-se usay **ready** karo — editor khud approve nahi kar sakta, backend
-rok deta hai. Kisi ko hatana ho to members list se remove karo,
-access usi waqt band ho jata hai.
+**Verify:** the person should show in the members list with the right role.
+Then the real test: the editor sends a post to **review**, and you make it
+**ready** as admin/owner — an editor cannot approve on their own, the backend
+stops it. To remove someone, remove them from the members list,
+and access closes at that moment.
 
-## Launch ho gaya jab ye sab tick ho jaye
+## Launch is done when all of these are ticked
 
-- [ ] Pages live: tool, website, help, privacy, terms khul rahay hain
-- [ ] BulkPublish free account, zaroori channels OAuth se connected
-- [ ] API key sirf local config aur Render env mein hai, Git mein nahi
-- [ ] (Optional) Render backend `/health` theek, tool se sync ho raha hai
-- [ ] GSC aur Bing mein sitemap Success/processed
-- [ ] Pehli asal post sahi account par, aik dafa, queue mein posted
-- [ ] (Optional) Team member join, editor review → owner ready test pass
-- [ ] Tool se pehla backup export karke mehfooz jagah rakha hai
+- [ ] Pages live: tool, website, help, privacy, terms are opening
+- [ ] BulkPublish free account, the required channels connected with OAuth
+- [ ] The API key is only in the local config and Render env, not in Git
+- [ ] (Optional) Render backend `/health` is fine, syncing with the tool
+- [ ] Sitemap in GSC and Bing is Success/processed
+- [ ] The first real post is on the right account, once, posted in the queue
+- [ ] (Optional) A team member joined, the editor review → owner ready test passed
+- [ ] The first backup exported from the tool and kept in a safe place

@@ -65,7 +65,7 @@ test('Cycle22 573/574: lamba media link mana, Unicode handle aik account', async
   const dupBrand = await call('POST', '/api/outreach', { brand: 'äbrand22' }, owner.token);
   assert.strictEqual(dupBrand.status, 409, 'Unicode brand duplicate rukta hai');
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  assert.ok(app.includes('Media link 500 characters ke andar rakho'), 'composer lamba link rokta hai');
+  assert.ok(app.includes('Keep the media link under 500 characters'), 'composer lamba link rokta hai');
   assert.ok(app.includes('safeUrl(x.url).length<=500'), 'bio link had mein hai');
 });
 
@@ -260,7 +260,7 @@ test('Cycle22 tool/website/docs fixes: 579, 588-593, 596', () => {
   assert.ok(help.includes('og:image:alt'), 'help og image alt hai');
   assert.ok(help.includes('og:site_name'), 'help og site name hai');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v41'), 'cache v40');
+  assert.ok(sw.includes('omnisocial-v42'), 'cache v40');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md', 'REQUIREMENTS.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(text.includes('419 tests') || text.includes('419/419'), f + ' nayi ginati par hai');

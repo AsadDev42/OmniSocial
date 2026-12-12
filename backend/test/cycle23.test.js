@@ -269,13 +269,13 @@ test('Cycle23 tool fixes: 621-624 sync, team page, CSV, queue slot', () => {
     assert.ok(app.includes(`Cycle 23 (${n})`), 'app.js Cycle 23 (' + n + ')');
   }
   assert.ok(app.includes('offset="+offset'), 'team posts pages se ati hain');
-  assert.ok(app.includes('Agla khali queue waqt nahi mila'),
+  assert.ok(app.includes('No free queue time found'),
     'bhara queue waqt chup chaap nahi lagta');
 });
 
 test('Cycle23 625: cache, meta, tokens, docs ginati', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
+  assert.ok(sw.includes('omnisocial-v42'), 'cache v40 hai');
   const help = fs.readFileSync(path.join(root, 'help.html'), 'utf8');
   assert.ok(help.includes('twitter:card') && help.includes('twitter:image:alt'),
     'help twitter meta mukammal hai');

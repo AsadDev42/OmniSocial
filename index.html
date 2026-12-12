@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ur-Latn">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -37,30 +37,30 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<a class="skip" href="#main">Seedha content par jao</a>
+<a class="skip" href="#main">Skip to content</a>
 <aside>
   <div class="logo">OmniSocial</div>
-  <div class="tagline">Apne accounts, aik jagah</div>
-  <button type="button" id="cmd-open" aria-haspopup="dialog">Dhundo ya action karo<span>Ctrl K</span></button>
+  <div class="tagline">Your accounts, in one place</div>
+  <button type="button" id="cmd-open" aria-haspopup="dialog">Search or run an action<span>Ctrl K</span></button>
   <nav id="nav" aria-label="Tool sections">
-    <div class="navgroup">Roz ka kaam</div>
-    <button type="button" data-s="dashboard" class="active" aria-current="page">Aaj ka haal</button>
-    <button type="button" data-s="composer">Post likho<span class="count" id="nav-composer"></span></button>
-    <button type="button" data-s="queue">Posts ki line<span class="count" id="nav-queue"></span></button>
-    <button type="button" data-s="calendar">Mahina<span class="count" id="nav-calendar"></span></button>
-    <button type="button" data-s="outreach">Brands ko DM<span class="count" id="nav-outreach"></span></button>
+    <div class="navgroup">Daily work</div>
+    <button type="button" data-s="dashboard" class="active" aria-current="page">Today</button>
+    <button type="button" data-s="composer">Write a post<span class="count" id="nav-composer"></span></button>
+    <button type="button" data-s="queue">Queue<span class="count" id="nav-queue"></span></button>
+    <button type="button" data-s="calendar">Month<span class="count" id="nav-calendar"></span></button>
+    <button type="button" data-s="outreach">Brand outreach<span class="count" id="nav-outreach"></span></button>
     <button type="button" data-s="whatsapp">WhatsApp<span class="count" id="nav-whatsapp"></span></button>
     <div class="navgroup">Accounts</div>
-    <button type="button" data-s="accounts">Mere accounts<span class="count" id="nav-accounts"></span></button>
-    <button type="button" data-s="connect">Connect karo<span class="count" id="nav-connect"></span></button>
-    <button type="button" data-s="analytics">Number aur growth<span class="count" id="nav-analytics"></span></button>
+    <button type="button" data-s="accounts">My accounts<span class="count" id="nav-accounts"></span></button>
+    <button type="button" data-s="connect">Connect<span class="count" id="nav-connect"></span></button>
+    <button type="button" data-s="analytics">Numbers and growth<span class="count" id="nav-analytics"></span></button>
     <div class="navgroup">System</div>
-    <button type="button" data-s="team">Meri team<span class="count" id="nav-team"></span></button>
-    <button type="button" data-s="library">Save ki hui cheezain<span class="count" id="nav-library"></span></button>
-    <button type="button" id="nav-settings">Settings aur backend login</button>
+    <button type="button" data-s="team">My team<span class="count" id="nav-team"></span></button>
+    <button type="button" data-s="library">Saved items<span class="count" id="nav-library"></span></button>
+    <button type="button" id="nav-settings">Settings and backend login</button>
   </nav>
   <div class="sidefoot">
-    <span id="sync-line" role="status"><span class="syncdot" id="sync-dot"></span><span id="sync-text">Local mode, data is browser mein hai</span></span><br>
+    <span id="sync-line" role="status"><span class="syncdot" id="sync-dot"></span><span id="sync-text">Local mode, data is in this browser</span></span><br>
     <button type="button" class="ghost small themebtn" id="shortcuts-btn" aria-haspopup="dialog">Keyboard shortcuts (?)</button><br>
     <button type="button" class="ghost small themebtn" id="theme-toggle" aria-pressed="false">Light theme</button><br>
     <a href="website/index.html">Website</a><br><a href="help.html">Help</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a><br><a href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener">GitHub</a>
@@ -68,62 +68,62 @@
 </aside>
 <main id="main">
   <section id="s-dashboard" class="section active">
-    <h1 id="dash-title">Aaj ka haal</h1>
+    <h1 id="dash-title">Today</h1>
     <p class="sub" id="dash-sub"></p>
     <div id="onboard"></div>
     <div class="strip" id="dash-stats"></div>
     <div class="dash">
       <div>
-        <h2 class="sectitle">Agli posts</h2>
+        <h2 class="sectitle">Next posts</h2>
         <div class="list" id="dash-next"></div>
-        <h2 class="sectitle">Followers, har platform ka akhri record</h2>
+        <h2 class="sectitle">Followers, latest record per platform</h2>
         <div id="dash-chart"></div>
         <h2 class="sectitle">Follow-up due</h2>
         <div class="list" id="dash-due"></div>
-        <h2 class="sectitle">Outreach ka haal</h2>
+        <h2 class="sectitle">Outreach status</h2>
         <div class="list" id="dash-outreach"></div>
       </div>
       <div class="rail">
         <h2 class="sectitle">Best times, Pakistan</h2>
         <div class="times" id="best-times"></div>
-        <h2 class="sectitle">Yaad rakhna</h2>
+        <h2 class="sectitle">Reminders</h2>
         <div class="times">
-          <div><span>Outreach follow-up</span><b>day 3, phir day 7</b></div>
-          <div><span>DM kis tab mein</span><b>General, Primary nahi</b></div>
-          <div><span>Backup</span><b>Library se export</b></div>
+          <div><span>Outreach follow-up</span><b>day 3, then day 7</b></div>
+          <div><span>Which DM tab</span><b>General, not Primary</b></div>
+          <div><span>Backup</span><b>Export from Saved items</b></div>
         </div>
       </div>
     </div>
   </section>
 
   <section id="s-composer" class="section">
-    <h2 class="pagetitle">Post likho</h2>
-    <p class="sub">Caption likho, platform aur waqt chuno, queue mein daal do. Publish abhi copy-paste hai, MCP lag jaye to seedha jayegi.</p>
+    <h2 class="pagetitle">Write a post</h2>
+    <p class="sub">Write the caption, pick the platform and time, and add it to the queue. Publishing is copy-paste for now. Once MCP is connected, posts will publish directly.</p>
     <div class="composer">
       <div>
         <span class="flabel" id="platform-label">Platform</span>
         <div class="chips" id="platform-chips" role="group" aria-labelledby="platform-label"></div>
-        <div class="field mw420"><label class="flabel" for="p-account">Konsa account</label>
-          <select id="p-account" aria-label="Konsa account, post is par jayegi"></select>
+        <div class="field mw420"><label class="flabel" for="p-account">Which account</label>
+          <select id="p-account" aria-label="Account this post will go to"></select>
           <p class="hintline" id="account-hint"></p></div>
-        <div class="field"><span class="flabel">In platforms par bhi bhejo (cross-post)</span>
+        <div class="field"><span class="flabel">Also send to these platforms (cross-post)</span>
           <div class="chips" id="cross-chips" role="group" aria-label="Cross-post platforms"></div>
-          <p class="hintline">Tick karo to yehi post un platforms ki queue mein bhi ban jayegi. Limit se lambi caption wahan skip hogi aur bata diya jayega.</p></div>
+          <p class="hintline">Tick a platform and the same post is also created in its queue. If the caption is over that platform's limit, it is skipped there and you are told.</p></div>
         <label class="flabel" for="p-text">Caption</label>
-        <textarea id="p-text" aria-label="Caption" spellcheck="true" required placeholder="Misaal: Stop scrolling, ye reel sirf 3 second mein samajh ayegi. Pehli line hook hai, wahi sab se ahem hai."></textarea>
+        <textarea id="p-text" aria-label="Caption" spellcheck="true" required placeholder="Example: Stop scrolling, this reel makes sense in 3 seconds. The first line is the hook, and it matters most."></textarea>
         <div class="charbar" role="progressbar" aria-label="Character limit" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="p-bar-wrap"><i id="p-bar"></i></div>
         <div class="row composer-actions mt4">
-          <button type="button" class="btn" id="add-post-btn" data-act="addPost" data-ev="click">Queue mein daalo</button>
-          <button type="button" class="ghost" data-act="copyAllPlatforms" data-ev="click">Sab platforms ke liye copy</button>
-          <button type="button" class="ghost" data-act="bestTime" data-ev="click">Best time lagao</button>
-          <button type="button" class="ghost" data-act="addUtm" data-ev="click">Link par UTM lagao</button>
-          <button type="button" class="ghost" data-act="hookHelp" data-ev="click">Pehli line behtar karo</button>
+          <button type="button" class="btn" id="add-post-btn" data-act="addPost" data-ev="click">Add to queue</button>
+          <button type="button" class="ghost" data-act="copyAllPlatforms" data-ev="click">Copy for all platforms</button>
+          <button type="button" class="ghost" data-act="bestTime" data-ev="click">Set best time</button>
+          <button type="button" class="ghost" data-act="addUtm" data-ev="click">Add UTM to link</button>
+          <button type="button" class="ghost" data-act="hookHelp" data-ev="click">Improve first line</button>
           <span class="ringwrap"><svg class="ring" id="p-ring" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle class="track" cx="10" cy="10" r="8"></circle><circle class="val" id="p-ring-val" cx="10" cy="10" r="8" stroke-dasharray="50.3" stroke-dashoffset="50.3"></circle></svg><span class="meta-text" id="p-count"></span></span>
           <span class="meta-text" id="draft-state" role="status"></span>
-          <button type="button" class="ghost" id="cancel-edit" hidden data-act="cancelEdit" data-ev="click">Edit cancel karo</button>
+          <button type="button" class="ghost" id="cancel-edit" hidden data-act="cancelEdit" data-ev="click">Cancel edit</button>
         </div>
         <p class="field-error" id="p-error" role="alert"></p>
-        <div id="hook-panel" class="chips" role="group" aria-label="Pehli line ke option"></div>
+        <div id="hook-panel" class="chips" role="group" aria-label="First line options"></div>
         <div class="previewbox" aria-label="Post preview">
           <div class="pv-head"><span class="who" id="pv-who">Preview</span>
             <label class="sr-only" for="pv-select">Preview platform</label><select id="pv-select" aria-label="Preview platform" class="sel-auto"></select>
@@ -136,50 +136,50 @@
       <div class="side">
         <div class="field sr-only" aria-hidden="true"><label class="flabel" for="p-platform">Platform</label>
           <select id="p-platform" tabindex="-1"><option>Instagram</option><option>LinkedIn</option><option>Facebook</option><option>YouTube</option><option>TikTok</option><option>X (Twitter)</option><option>Threads</option></select></div>
-        <div class="field"><label class="flabel" for="p-type">Post ki qism</label>
-          <select id="p-type"><option value="post">Post</option><option value="reel">Reel / Short</option><option value="story">Story</option><option value="carousel">Carousel</option><option value="video">Video (lambi)</option><option value="text">Sirf text</option></select></div>
-        <div class="field"><label class="flabel" for="p-date">Date</label><input type="date" id="p-date" aria-label="Post ki date"></div>
-        <div class="field"><label class="flabel" for="p-time">Time</label><input type="time" id="p-time" step="60" aria-label="Post ka waqt"></div>
+        <div class="field"><label class="flabel" for="p-type">Post type</label>
+          <select id="p-type"><option value="post">Post</option><option value="reel">Reel / Short</option><option value="story">Story</option><option value="carousel">Carousel</option><option value="video">Video (long)</option><option value="text">Text only</option></select></div>
+        <div class="field"><label class="flabel" for="p-date">Date</label><input type="date" id="p-date" aria-label="Post date"></div>
+        <div class="field"><label class="flabel" for="p-time">Time</label><input type="time" id="p-time" step="60" aria-label="Post time"></div>
         <p class="hintline" id="best-hint"></p>
         <div class="field"><label class="flabel" for="p-tz">Timezone</label>
           <select id="p-tz"><option value="Asia/Karachi">Pakistan (Asia/Karachi)</option><option value="Asia/Dubai">Dubai (Asia/Dubai)</option><option value="Europe/London">London</option><option value="America/New_York">New York</option><option value="America/Los_Angeles">Los Angeles</option><option value="UTC">UTC</option></select>
-          <p class="hintline" id="tz-hint">Schedule ka waqt isi timezone mein samjha jayega. Ye tumhari pasand yaad rehti hai, agli post par bhi yehi lagegi.</p></div>
-        <div class="field"><button type="button" class="ghost" id="queue-slot-btn">Agla queue time lagao</button>
+          <p class="hintline" id="tz-hint">The schedule time is read in this timezone. Your choice is remembered and used for the next post too.</p></div>
+        <div class="field"><button type="button" class="ghost" id="queue-slot-btn">Set next queue time</button>
           <p class="hintline" id="slot-hint"></p></div>
-        <div class="field"><label class="flabel" for="p-workspace">Kis ke liye hai</label>
-          <select id="p-workspace" aria-label="Personal post ya team workspace">
-            <option value="">Sirf meri post (personal)</option>
+        <div class="field"><label class="flabel" for="p-workspace">Post for</label>
+          <select id="p-workspace" aria-label="Personal post or team workspace">
+            <option value="">Personal (only me)</option>
           </select>
-          <p class="hintline" id="ws-hint">Team chuno to post approval flow mein jayegi: editor review bhejta hai, admin/owner ready karta hai. Is ke liye backend login lazmi hai.</p></div>
+          <p class="hintline" id="ws-hint">Pick a team and the post goes through approval: an editor sends it for review, an admin or owner marks it ready. This needs a backend login.</p></div>
         <div class="field"><label class="flabel" for="p-status">Status</label>
-          <select id="p-status"><option value="draft">Draft</option><option value="review">Review — client ko dikhana hai</option><option value="ready">Ready</option><option value="posted">Posted</option></select></div>
-        <div class="field"><label class="flabel" for="p-assignee">Kis employee ke paas hai</label>
-          <select id="p-assignee" aria-label="Post kis employee ke paas hai"><option value="">Kisi ko nahi</option></select>
-          <p class="hintline">Meri team mein employee add karo, phir yahan se post usay do.</p></div>
-        <div class="field"><label class="flabel" for="p-media">Photo ya video ka link</label>
-          <input id="p-media-file" type="file" accept="image/*,video/*" aria-label="Phone ya computer se photo video chuno">
-          <p class="hintline">Photo/video yahan se chuno (image 1.5 MB tak save hogi) ya neeche link do.</p>
-          <input id="p-media" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Media link" placeholder="Drive ka link waghera"></div>
-        <div class="field"><label class="flabel" for="p-comment">Pehla comment (hashtags yahan)</label>
-          <input id="p-comment" autocapitalize="off" spellcheck="false" aria-label="Pehla comment, hashtags" placeholder="#videoeditor #reels"><div class="chips" id="tag-suggest" aria-label="Hashtag sets"></div></div>
-        <div class="field"><label class="flabel" for="p-recycle">Dobara chalana hai?</label>
-          <select id="p-recycle"><option value="0">Nahi, aik dafa</option><option value="7">Har 7 din baad</option><option value="14">Har 14 din baad</option><option value="30">Har 30 din baad</option></select></div>
-        <div class="field"><label class="flabel" for="p-variant-x">X ke liye chhoti shakl (marzi hai)</label>
-          <input id="p-variant-x" autocomplete="off" aria-label="X ke liye chhota version" placeholder="Khali chor do to caption kata hua jayega"></div>
-        <div class="field"><label class="flabel" for="p-variant-li">LinkedIn ke liye shakl (marzi hai)</label>
-          <input id="p-variant-li" autocomplete="off" aria-label="LinkedIn ke liye version" placeholder="Wohi baat, kaam walay lehjay mein"></div>
+          <select id="p-status"><option value="draft">Draft</option><option value="review">Review: show to client</option><option value="ready">Ready</option><option value="posted">Posted</option></select></div>
+        <div class="field"><label class="flabel" for="p-assignee">Assigned to</label>
+          <select id="p-assignee" aria-label="Employee this post is assigned to"><option value="">No one</option></select>
+          <p class="hintline">Add an employee in My team, then assign the post here.</p></div>
+        <div class="field"><label class="flabel" for="p-media">Photo or video link</label>
+          <input id="p-media-file" type="file" accept="image/*,video/*" aria-label="Choose a photo or video from your phone or computer">
+          <p class="hintline">Choose a photo or video here (images up to 1.5 MB are saved) or paste a link below.</p>
+          <input id="p-media" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Media link" placeholder="Drive link or similar"></div>
+        <div class="field"><label class="flabel" for="p-comment">First comment (hashtags here)</label>
+          <input id="p-comment" autocapitalize="off" spellcheck="false" aria-label="First comment, hashtags" placeholder="#videoeditor #reels"><div class="chips" id="tag-suggest" aria-label="Hashtag sets"></div></div>
+        <div class="field"><label class="flabel" for="p-recycle">Repeat this post?</label>
+          <select id="p-recycle"><option value="0">No, once only</option><option value="7">Every 7 days</option><option value="14">Every 14 days</option><option value="30">Every 30 days</option></select></div>
+        <div class="field"><label class="flabel" for="p-variant-x">Shorter version for X (optional)</label>
+          <input id="p-variant-x" autocomplete="off" aria-label="Shorter version for X" placeholder="Leave empty and the caption is trimmed"></div>
+        <div class="field"><label class="flabel" for="p-variant-li">Version for LinkedIn (optional)</label>
+          <input id="p-variant-li" autocomplete="off" aria-label="Version for LinkedIn" placeholder="Same message, in a professional tone"></div>
         <p class="hintline" id="media-hint"></p>
       </div>
       <div class="composer-extra">
         <h2 class="sectitle">Templates</h2>
-        <p class="sub mb3">Click karo, caption upar aa jayega. Phir apne alfaaz mein badal lena, waisa ka waisa mat bhejna.</p>
+        <p class="sub mb3">Click a template and it fills the caption above. Then rewrite it in your own words. Do not post it as is.</p>
         <div class="list" id="templates"></div>
-        <h2 class="sectitle">Bohat si posts aik saath</h2>
-        <p class="sub mb3">Har line aik post. Date aur platform chahiye to line is tarah likho: <b>2026-12-20 | Instagram | caption</b>. Baghair date wali line draft ban jayegi, platform upar wala lagega.</p>
-        <label class="flabel" for="bulk-text">Posts, har line aik post</label>
-        <textarea id="bulk-text" autocapitalize="off" spellcheck="false" aria-label="Bohat si posts, har line aik post" placeholder="2026-12-20 | Instagram | Before vs after reel&#10;2026-12-21 | LinkedIn | 5 saal editing mein jo seekha&#10;Ye wali baghair date ke hai" class="bulkarea"></textarea>
+        <h2 class="sectitle">Add many posts at once</h2>
+        <p class="sub mb3">One post per line. To set a date and platform, write the line like this: <b>2026-12-20 | Instagram | caption</b>. A line without a date becomes a draft and uses the platform selected above.</p>
+        <label class="flabel" for="bulk-text">Posts, one per line</label>
+        <textarea id="bulk-text" autocapitalize="off" spellcheck="false" aria-label="Many posts, one per line" placeholder="2026-12-20 | Instagram | Before vs after reel&#10;2026-12-21 | LinkedIn | 5 years of editing: what I learned&#10;This one has no date" class="bulkarea"></textarea>
         <div class="row mt3">
-          <button type="button" class="btn" data-act="bulkAdd" data-ev="click">Saari queue mein daalo</button>
+          <button type="button" class="btn" data-act="bulkAdd" data-ev="click">Add all to queue</button>
           <span class="meta-text" id="bulk-count" role="status"></span>
         </div>
         <div class="skippedlist" id="bulk-skipped" role="status"></div>
@@ -188,129 +188,129 @@
   </section>
 
   <section id="s-queue" class="section">
-    <h2 class="pagetitle">Posts ki line</h2><p class="sub">Jo likha hai, jo ready hai, jo ja chuka hai. Post ko pakar kar upar neeche drag karo, order save ho jayega. Keyboard par post ke saath walay upar/neeche button bhi hain.</p>
+    <h2 class="pagetitle">Queue</h2><p class="sub">What is written, what is ready, and what has gone out. Hold a post and drag it up or down; the order is saved. On a keyboard, use the up and down buttons on each post.</p>
     <button type="button" class="ghost small qfilter-btn" aria-expanded="false" data-act="toggleQueueFilter" data-ev="click" data-args='["$this"]'>Filter</button>
     <div class="toolbar" id="q-toolbar">
-      <input id="q-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Post dhundo" placeholder="Post dhundo ( / )" data-act="debouncedRender" data-ev="input" data-args='["renderPosts"]'>
-      <select id="q-filter" class="sr-only" tabindex="-1" aria-label="Status se filter karo" data-act="renderPosts" data-ev="change"><option value="">Sab status</option><option value="draft">Draft</option><option value="review">Review mein hai</option><option value="ready">Ready</option><option value="posted">Posted</option></select>
-      <select id="q-platform" aria-label="Platform se filter karo" data-act="renderPosts" data-ev="change"><option value="">Sab platforms</option></select>
-      <select id="q-sort" aria-label="Sort karo" data-act="renderPosts" data-ev="change">
-        <option value="date" selected>Date ke hisaab se, din wise</option>
-        <option value="manual">Mera order (drag wala)</option>
-        <option value="new">Nayi post pehle</option>
-        <option value="platform">Platform ke hisaab se</option>
-        <option value="status">Status ke hisaab se</option>
+      <input id="q-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search posts" placeholder="Search posts ( / )" data-act="debouncedRender" data-ev="input" data-args='["renderPosts"]'>
+      <select id="q-filter" class="sr-only" tabindex="-1" aria-label="Filter by status" data-act="renderPosts" data-ev="change"><option value="">All statuses</option><option value="draft">Draft</option><option value="review">In review</option><option value="ready">Ready</option><option value="posted">Posted</option></select>
+      <select id="q-platform" aria-label="Filter by platform" data-act="renderPosts" data-ev="change"><option value="">All platforms</option></select>
+      <select id="q-sort" aria-label="Sort" data-act="renderPosts" data-ev="change">
+        <option value="date" selected>By date, grouped by day</option>
+        <option value="manual">My order (drag)</option>
+        <option value="new">Newest first</option>
+        <option value="platform">By platform</option>
+        <option value="status">By status</option>
       </select>
-      <select id="q-workspace" aria-label="Brand ya team se filter karo" data-act="renderPosts" data-ev="change"><option value="">Sab posts</option><option value="personal">Sirf meri posts</option></select>
-      <select id="q-assignee" aria-label="Employee se filter karo" data-act="renderPosts" data-ev="change" hidden><option value="">Sab employees</option></select>
-      <button type="button" class="ghost small" id="q-recycle-btn" aria-pressed="false" data-act="toggleRecycleOnly" data-ev="click">Dobara chalne wali</button>
+      <select id="q-workspace" aria-label="Filter by brand or team" data-act="renderPosts" data-ev="change"><option value="">All posts</option><option value="personal">Only my posts</option></select>
+      <select id="q-assignee" aria-label="Filter by employee" data-act="renderPosts" data-ev="change" hidden><option value="">All employees</option></select>
+      <button type="button" class="ghost small" id="q-recycle-btn" aria-pressed="false" data-act="toggleRecycleOnly" data-ev="click">Repeating posts</button>
       <span class="resultcount" id="q-count" role="status"></span>
     </div>
     <div class="chips mb4" id="q-chips" role="group" aria-label="Status filter"></div>
-    <div class="bulkbar" id="bulkbar" role="region" aria-label="Selected posts par action"></div>
+    <div class="bulkbar" id="bulkbar" role="region" aria-label="Actions for selected posts"></div>
     <div class="list" id="posts"></div>
     <h2 class="sectitle">Client share links</h2>
-    <p class="sub mb3">Banaye hue links yahan hain. Client comment ya approve kare to khabar yahin ayegi, link revoke bhi yahin se hota hai.</p>
-    <div class="row mb4"><button type="button" class="ghost small" data-act="loadShareLinks" data-ev="click">Dobara load karo</button></div>
+    <p class="sub mb3">Links you have created are listed here. If a client comments or approves, you see it here. You can also revoke a link here.</p>
+    <div class="row mb4"><button type="button" class="ghost small" data-act="loadShareLinks" data-ev="click">Reload</button></div>
     <div class="list" id="share-links-list"></div>
-    <h2 class="sectitle">Publish ka haal</h2>
-    <p class="sub mb3">Backend scheduler ne kis post ko publish kiya, konsi copy-paste mein gayi aur konsi fail hui, wajah ke saath.</p>
+    <h2 class="sectitle">Publish status</h2>
+    <p class="sub mb3">Which posts the backend scheduler published, which went to copy-paste, and which failed, with the reason.</p>
     <div class="list" id="publish-queue"></div>
   </section>
 
   <section id="s-calendar" class="section">
-    <h2 class="pagetitle">Mahina</h2><p class="sub" id="cal-title"></p>
+    <h2 class="pagetitle">Month</h2><p class="sub" id="cal-title"></p>
     <div class="row mb4">
-      <span class="chips" role="group" aria-label="Calendar view"><button type="button" class="chipbtn" id="cal-view-month" aria-pressed="true" data-act="setCalView" data-ev="click" data-args='["month"]'>Mahina</button><button type="button" class="chipbtn" id="cal-view-week" aria-pressed="false" data-act="setCalView" data-ev="click" data-args='["week"]'>Hafta</button></span>
-      <button type="button" class="ghost small" id="cal-prev" data-act="calMove" data-ev="click" data-args='[-1]'>Pichla mahina</button>
-      <button type="button" class="ghost small" id="cal-now" data-act="calMove" data-ev="click" data-args='[0]'>Aaj par wapis</button>
-      <button type="button" class="ghost small" id="cal-next" data-act="calMove" data-ev="click" data-args='[1]'>Agla mahina</button>
-      <select id="cal-workspace" aria-label="Brand ya team se calendar filter karo" data-act="renderCal" data-ev="change"><option value="">Sab posts</option><option value="personal">Sirf meri posts</option></select>
-      <span class="meta-text">din par click karo to us date ki post banti hai. Post ko drag karke doosray din par chhoro to date badal jati hai</span>
+      <span class="chips" role="group" aria-label="Calendar view"><button type="button" class="chipbtn" id="cal-view-month" aria-pressed="true" data-act="setCalView" data-ev="click" data-args='["month"]'>Month</button><button type="button" class="chipbtn" id="cal-view-week" aria-pressed="false" data-act="setCalView" data-ev="click" data-args='["week"]'>Week</button></span>
+      <button type="button" class="ghost small" id="cal-prev" data-act="calMove" data-ev="click" data-args='[-1]'>Previous month</button>
+      <button type="button" class="ghost small" id="cal-now" data-act="calMove" data-ev="click" data-args='[0]'>Back to today</button>
+      <button type="button" class="ghost small" id="cal-next" data-act="calMove" data-ev="click" data-args='[1]'>Next month</button>
+      <select id="cal-workspace" aria-label="Filter calendar by brand or team" data-act="renderCal" data-ev="change"><option value="">All posts</option><option value="personal">Only my posts</option></select>
+      <span class="meta-text">Click a day to create a post for that date. Drag a post onto another day to change its date.</span>
     </div>
     <div class="cal" id="cal"></div>
-    <h2 class="sectitle">Haftay ka plan</h2>
-    <p class="sub mb3">Mera apna routine hai. Jis din kuch na ho, samjho us din edit ka kaam zyada tha.</p>
+    <h2 class="sectitle">Weekly plan</h2>
+    <p class="sub mb3">This is my own routine. On a day with nothing planned, assume there was more editing work.</p>
     <div class="list" id="week"></div>
   </section>
 
   <section id="s-accounts" class="section">
-    <h2 class="pagetitle">Mere accounts</h2>
-    <p class="sub">Har account ke neeche note likh saktay ho, followers ya jo yaad rakhna hai. Note likh kar bahar click karo, save ho jayega. Handle ghalat hai to Edit dabao, apna account add bhi kar saktay ho.</p>
-    <div class="toolbar"><input id="acc-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Account dhundo" placeholder="Account dhundo" data-act="debouncedRender" data-ev="input" data-args='["renderAccounts"]'><select id="acc-group" aria-label="Platform group se filter karo" data-act="renderAccounts" data-ev="change"><option value="">Sab group</option><option value="video">Video walay</option><option value="text">Likhne walay</option><option value="chat">Chat walay</option></select>
-      <select id="acc-conn" aria-label="Connected haal se filter karo" data-act="renderAccounts" data-ev="change"><option value="">Sab haal</option><option value="connected">Connected / nishaan laga</option><option value="disconnected">Abhi nahi</option></select>
+    <h2 class="pagetitle">My accounts</h2>
+    <p class="sub">You can write a note under each account, such as followers or anything to remember. Click outside the note to save it. If a handle is wrong, press Edit. You can also add your own account.</p>
+    <div class="toolbar"><input id="acc-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search accounts" placeholder="Search accounts" data-act="debouncedRender" data-ev="input" data-args='["renderAccounts"]'><select id="acc-group" aria-label="Filter by platform group" data-act="renderAccounts" data-ev="change"><option value="">All groups</option><option value="video">Video</option><option value="text">Text</option><option value="chat">Chat</option></select>
+      <select id="acc-conn" aria-label="Filter by connection status" data-act="renderAccounts" data-ev="change"><option value="">All statuses</option><option value="connected">Connected / ticked</option><option value="disconnected">Not yet</option></select>
       <span class="resultcount" id="acc-count" role="status"></span></div>
-    <div class="row mb4"><button type="button" class="btn" id="add-account-btn">Apna account add karo</button></div>
+    <div class="row mb4"><button type="button" class="btn" id="add-account-btn">Add your account</button></div>
     <div class="list" id="accounts"></div>
   </section>
 
   <section id="s-connect" class="section">
-    <h2 class="pagetitle">Accounts connect karo</h2>
-    <p class="sub">Har account aik baar connect karo, password yahan kabhi nahi dena. Har account ki alag row hai. Tafseel <a href="CONNECT-TEAM.md" target="_blank" rel="noopener noreferrer">connect guide</a> mein hai.</p>
+    <h2 class="pagetitle">Connect accounts</h2>
+    <p class="sub">Connect each account once. Never enter a password here. Each account has its own row. Details are in the <a href="CONNECT-TEAM.md" target="_blank" rel="noopener noreferrer">connect guide</a>.</p>
     <div class="panel mb6">
       <div class="fwmed">BulkPublish</div>
       <div class="desc statusline" id="connect-summary"></div>
       <div class="row">
-        <a class="btn" href="https://app.bulkpublish.com" target="_blank" rel="noopener">BulkPublish kholo</a>
-        <a class="ghost" href="CONNECT-TEAM.md" target="_blank" rel="noopener noreferrer">Connect aur team guide</a>
-        <a class="ghost" href="ONBOARDING.md" target="_blank" rel="noopener noreferrer">Shuruaat ki guide</a>
-        <button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["library"]'>Backend login karo</button>
+        <a class="btn" href="https://app.bulkpublish.com" target="_blank" rel="noopener">Open BulkPublish</a>
+        <a class="ghost" href="CONNECT-TEAM.md" target="_blank" rel="noopener noreferrer">Connect and team guide</a>
+        <a class="ghost" href="ONBOARDING.md" target="_blank" rel="noopener noreferrer">Getting started guide</a>
+        <button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["library"]'>Log in to backend</button>
       </div>
     </div>
     <div class="toolbar">
-      <input id="conn-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Platform dhundo" placeholder="Platform dhundo, maslan Pinterest" data-act="debouncedRender" data-ev="input" data-args='["renderConnect"]'>
-      <select id="conn-filter" aria-label="Connection haal se filter karo" data-act="renderConnect" data-ev="change">
-        <option value="">Sab platforms</option>
-        <option value="connected">Sirf connected</option>
-        <option value="reconnect_needed">Dobara connect walay</option>
-        <option value="disconnected">Abhi connect nahi hue</option>
+      <input id="conn-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search platforms" placeholder="Search platforms, for example Pinterest" data-act="debouncedRender" data-ev="input" data-args='["renderConnect"]'>
+      <select id="conn-filter" aria-label="Filter by connection status" data-act="renderConnect" data-ev="change">
+        <option value="">All platforms</option>
+        <option value="connected">Connected only</option>
+        <option value="reconnect_needed">Need reconnecting</option>
+        <option value="disconnected">Not connected yet</option>
       </select>
       <span class="resultcount" id="conn-count" role="status"></span>
-      <button type="button" class="ghost small" data-act="addAccountConnect" data-ev="click" data-args='["$this"]'>Doosra account add karo</button>
+      <button type="button" class="ghost small" data-act="addAccountConnect" data-ev="click" data-args='["$this"]'>Add another account</button>
     </div>
     <div class="list" id="connect-list"></div>
   </section>
 
   <section id="s-outreach" class="section">
     <h2 class="pagetitle">Brand outreach</h2>
-    <p class="sub">Roz 20 brands, 10 har account se. DM ke teesray din follow-up, us ke chaar din baad doosra, phir ruk jao. Baat cheet General tab mein rakho, Primary mein nahi.</p>
+    <p class="sub">20 brands a day, 10 from each account. Follow up on day 3 after the DM, then again 4 days later, then stop. Keep the conversation in the General tab, not Primary.</p>
     <div class="row row-end">
-      <div class="grow200"><label class="flabel" for="o-brand">Brand ka username</label>
-      <input id="o-brand" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Brand ka username" placeholder="Brand ka @username"></div>
-      <div><label class="flabel" for="o-date">DM ki tareekh</label>
-      <input id="o-date" type="date" aria-label="DM ki tareekh" class="wauto"></div>
-      <div><label class="flabel" for="o-from">Kis account se DM gaya</label>
-      <select id="o-from" aria-label="Kis account se DM gaya" class="wauto"><option>@pixel_2tech</option><option>@asadf_creations</option></select></div>
-      <div class="flex1"><label class="flabel" for="o-issue">Website ka asal masla</label>
-      <input id="o-issue" autocomplete="off" aria-label="Brand ki website ka masla" placeholder="Maslan menu page slow hai"></div>
-      <button type="button" class="btn" data-act="addOutreach" data-ev="click">Add karo</button>
+      <div class="grow200"><label class="flabel" for="o-brand">Brand username</label>
+      <input id="o-brand" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Brand username" placeholder="Brand @username"></div>
+      <div><label class="flabel" for="o-date">DM date</label>
+      <input id="o-date" type="date" aria-label="DM date" class="wauto"></div>
+      <div><label class="flabel" for="o-from">Account the DM was sent from</label>
+      <select id="o-from" aria-label="Account the DM was sent from" class="wauto"><option>@pixel_2tech</option><option>@asadf_creations</option></select></div>
+      <div class="flex1"><label class="flabel" for="o-issue">Real problem on their website</label>
+      <input id="o-issue" autocomplete="off" aria-label="Problem on the brand's website" placeholder="For example, the menu page is slow"></div>
+      <button type="button" class="btn" data-act="addOutreach" data-ev="click">Add</button>
     </div>
     <div class="toolbar">
-      <input id="o-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Brand dhundo" placeholder="Brand dhundo" data-act="debouncedRender" data-ev="input" data-args='["renderOutreach"]'>
-      <select id="o-filter" aria-label="Status se filter karo" data-act="renderOutreach" data-ev="change"><option value="">Sab status</option><option value="due">Sirf follow-up due</option><option value="sent">DM gaya</option><option value="followup">Follow-up 1</option><option value="followup2">Follow-up 2</option><option value="replied">Jawab aa gaya</option><option value="closed">Band</option></select>
-      <select id="o-sort" aria-label="Sort karo" data-act="renderOutreach" data-ev="change"><option value="due">Follow-up due pehle</option><option value="new">Naya pehle</option><option value="old">Purana pehle</option><option value="brand">Brand ke naam se</option></select>
+      <input id="o-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search brands" placeholder="Search brands" data-act="debouncedRender" data-ev="input" data-args='["renderOutreach"]'>
+      <select id="o-filter" aria-label="Filter by status" data-act="renderOutreach" data-ev="change"><option value="">All statuses</option><option value="due">Follow-up due only</option><option value="sent">DM sent</option><option value="followup">Follow-up 1</option><option value="followup2">Follow-up 2</option><option value="replied">Replied</option><option value="closed">Closed</option></select>
+      <select id="o-sort" aria-label="Sort" data-act="renderOutreach" data-ev="change"><option value="due">Follow-up due first</option><option value="new">Newest first</option><option value="old">Oldest first</option><option value="brand">By brand name</option></select>
       <span class="resultcount" id="o-count" role="status"></span>
     </div>
     <div class="list" id="outreach-list"></div>
-    <h2 class="sectitle">Jawab / inbox</h2>
-    <p class="sub mb3">Comments aur DM jo aye hain, yahan likh do. Konsa jawab dena hai, konsa band karna hai, sab aik jagah. Asal apps se khud lanay ke liye account connect hona chahiye, tab tak haath se likha hua yahan rehta hai aur sync bhi hota hai.</p>
+    <h2 class="sectitle">Replies / inbox</h2>
+    <p class="sub mb3">Write down the comments and DMs you received. See which need a reply and which to close, all in one place. Pulling them in automatically from the real apps needs a connected account. Until then, what you type by hand stays here and syncs too.</p>
     <div class="row row-end">
       <div class="grow160"><label class="flabel" for="in-platform">Platform</label>
       <select id="in-platform" aria-label="Inbox platform"></select></div>
-      <div class="grow160"><label class="flabel" for="in-account">Konsa account</label>
-      <select id="in-account" aria-label="Inbox account, message kis account par aya"></select></div>
-      <div class="grow160"><label class="flabel" for="in-sender">Kis ne bheja</label>
-      <input id="in-sender" autocomplete="off" aria-label="Kis ne bheja" placeholder="@brand ya naam"></div>
+      <div class="grow160"><label class="flabel" for="in-account">Which account</label>
+      <select id="in-account" aria-label="Inbox account the message arrived on"></select></div>
+      <div class="grow160"><label class="flabel" for="in-sender">Sent by</label>
+      <input id="in-sender" autocomplete="off" aria-label="Sent by" placeholder="@brand or name"></div>
       <div class="grow2-200"><label class="flabel" for="in-message">Message</label>
-      <input id="in-message" autocomplete="off" aria-label="Message" placeholder="Kya kaha unho ne"></div>
-      <button type="button" class="btn" data-act="addInbox" data-ev="click">Add karo</button>
+      <input id="in-message" autocomplete="off" aria-label="Message" placeholder="What they said"></div>
+      <button type="button" class="btn" data-act="addInbox" data-ev="click">Add</button>
     </div>
     <div class="toolbar">
-      <input id="in-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Inbox mein dhundo" placeholder="Message, banda ya account dhundo" data-act="debouncedRender" data-ev="input" data-args='["renderInbox"]'>
-      <select id="in-filter" aria-label="Inbox status se filter karo" data-act="renderInbox" data-ev="change">
-        <option value="">Sab haal</option><option value="new">Naya</option>
-        <option value="read">Parha</option><option value="replied">Jawab diya</option>
-        <option value="closed">Band</option></select>
+      <input id="in-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search inbox" placeholder="Search message, person or account" data-act="debouncedRender" data-ev="input" data-args='["renderInbox"]'>
+      <select id="in-filter" aria-label="Filter inbox by status" data-act="renderInbox" data-ev="change">
+        <option value="">All statuses</option><option value="new">New</option>
+        <option value="read">Read</option><option value="replied">Replied</option>
+        <option value="closed">Closed</option></select>
       <span class="resultcount" id="in-count" role="status"></span>
     </div>
     <div class="list" id="inbox-list"></div>
@@ -318,45 +318,45 @@
 
 
   <section id="s-analytics" class="section">
-    <h2 class="pagetitle">Number aur growth</h2>
-    <p class="sub">Har platform ka haal aik jagah: followers, reach, engagement, posts aur growth. Abhi number manual record aur backend stats se ata hai. Live number tab ayega jab social accounts MCP/BulkPublish se connect hon ge, us se pehle yahan jhoota number nahi dikhega.</p>
-    <div class="an-range" role="group" aria-label="Waqt ki range">
-      <button type="button" class="chipbtn" data-range="7" aria-pressed="false" data-act="setAnalyticsRange" data-ev="click" data-args='[7]'>7 din</button>
-      <button type="button" class="chipbtn" data-range="30" aria-pressed="true" data-act="setAnalyticsRange" data-ev="click" data-args='[30]'>30 din</button>
-      <button type="button" class="chipbtn" data-range="0" aria-pressed="false" data-act="setAnalyticsRange" data-ev="click" data-args='[0]'>Sab</button>
+    <h2 class="pagetitle">Numbers and growth</h2>
+    <p class="sub">Every platform in one place: followers, reach, engagement, posts and growth. For now the numbers come from manual records and backend stats. Live numbers will appear once social accounts are connected through MCP or BulkPublish. Until then no made-up numbers are shown here.</p>
+    <div class="an-range" role="group" aria-label="Time range">
+      <button type="button" class="chipbtn" data-range="7" aria-pressed="false" data-act="setAnalyticsRange" data-ev="click" data-args='[7]'>7 days</button>
+      <button type="button" class="chipbtn" data-range="30" aria-pressed="true" data-act="setAnalyticsRange" data-ev="click" data-args='[30]'>30 days</button>
+      <button type="button" class="chipbtn" data-range="0" aria-pressed="false" data-act="setAnalyticsRange" data-ev="click" data-args='[0]'>All</button>
       <span class="spacer"></span>
-      <button type="button" class="ghost small" data-act="refreshLiveAnalytics" data-ev="click" data-args='["$this"]'>Live data lao</button>
+      <button type="button" class="ghost small" data-act="refreshLiveAnalytics" data-ev="click" data-args='["$this"]'>Fetch live data</button>
       <button type="button" class="ghost small" data-act="exportAnalyticsCSV" data-ev="click">CSV export</button>
     </div>
     <div class="strip" id="an-totals"></div>
     <div class="an-grid" id="an-cards"></div>
     <div id="an-detail"></div>
-    <h2 class="sectitle">Sab platforms ka muqabla</h2>
+    <h2 class="sectitle">Platform comparison</h2>
     <div class="an-tablewrap" id="an-compare"></div>
-    <h2 class="sectitle">Number likho</h2>
-    <p class="sub">Haftay mein aik dafa har platform ke number likh do. Andazay se behtar hai asal number, chahe chhota hi kyun na ho.</p>
+    <h2 class="sectitle">Enter numbers</h2>
+    <p class="sub">Enter each platform's numbers once a week. Real numbers are better than estimates, even small ones.</p>
     <div class="row row-end6">
       <div><label class="flabel" for="a-platform">Platform</label>
       <select id="a-platform" aria-label="Platform" class="wauto"></select></div>
-      <div><label class="flabel" for="a-date">Tareekh</label>
-      <input id="a-date" type="date" aria-label="Record ki tareekh" class="wauto"></div>
+      <div><label class="flabel" for="a-date">Date</label>
+      <input id="a-date" type="date" aria-label="Record date" class="wauto"></div>
       <div><label class="flabel" for="a-account">Account</label>
-      <select id="a-account" aria-label="Konsa account" class="w170"></select>
-      <p class="hintline">Naya account pehle Mere accounts mein add karo, phir yahan ayega.</p></div>
+      <select id="a-account" aria-label="Which account" class="w170"></select>
+      <p class="hintline">Add a new account in My accounts first, then it shows up here.</p></div>
       <div><label class="flabel" for="a-followers">Followers</label>
       <input id="a-followers" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Followers" placeholder="Followers" class="w130"></div>
-      <div><label class="flabel" for="a-reach">Reach, pichlay 7 din</label>
-      <input id="a-reach" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Reach, pichlay 7 din" placeholder="Reach, 7 din" class="w130"></div>
-      <div><label class="flabel" for="a-engagement">Engagement, pichlay 7 din</label>
-      <input id="a-engagement" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Engagement, pichlay 7 din" placeholder="Likes + comments" class="w140"></div>
-      <div><label class="flabel" for="a-posts">Posts, pichlay 7 din</label>
-      <input id="a-posts" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Posts, pichlay 7 din" placeholder="Posts" class="w110"></div>
+      <div><label class="flabel" for="a-reach">Reach, last 7 days</label>
+      <input id="a-reach" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Reach, last 7 days" placeholder="Reach, 7 days" class="w130"></div>
+      <div><label class="flabel" for="a-engagement">Engagement, last 7 days</label>
+      <input id="a-engagement" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Engagement, last 7 days" placeholder="Likes + comments" class="w140"></div>
+      <div><label class="flabel" for="a-posts">Posts, last 7 days</label>
+      <input id="a-posts" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Posts, last 7 days" placeholder="Posts" class="w110"></div>
       <button type="button" class="btn" data-act="addStat" data-ev="click">Save</button>
     </div>
     <div class="toolbar">
-      <input id="a-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Record dhundo" placeholder="Platform ya date dhundo" data-act="debouncedRender" data-ev="input" data-args='["renderStats"]'>
-      <select id="a-filter" aria-label="Platform se filter karo" data-act="renderStats" data-ev="change"><option value="">Sab platforms</option></select>
-      <select id="a-sort" aria-label="Sort karo" data-act="renderStats" data-ev="change"><option value="new">Naya record pehle</option><option value="followers">Followers zyada pehle</option><option value="reach">Reach zyada pehle</option></select>
+      <input id="a-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search records" placeholder="Search platform or date" data-act="debouncedRender" data-ev="input" data-args='["renderStats"]'>
+      <select id="a-filter" aria-label="Filter by platform" data-act="renderStats" data-ev="change"><option value="">All platforms</option></select>
+      <select id="a-sort" aria-label="Sort" data-act="renderStats" data-ev="change"><option value="new">Newest record first</option><option value="followers">Most followers first</option><option value="reach">Most reach first</option></select>
       <span class="resultcount" id="a-count" role="status"></span>
     </div>
     <div class="list" id="stats"></div>
@@ -367,237 +367,237 @@
     <div class="pagehead">
       <div>
         <h2 class="pagetitle">WhatsApp automation</h2>
-        <p class="sub">Ye alag chalne wala tool hai, online store ke customers ke liye: saaray WhatsApp messages aik inbox mein, AI jawab ka draft banata hai aur tum approve karte ho. Chalane ke liye Node aur Meta ka WhatsApp Business account chahiye.</p>
+        <p class="sub">This is a separate tool for online store customers: all WhatsApp messages in one inbox, AI drafts the replies and you approve them. To run it you need Node and a Meta WhatsApp Business account.</p>
       </div>
-      <a class="btn" id="wa-open" href="http://localhost:4000/" target="_blank" rel="noopener noreferrer">Dashboard kholo</a>
+      <a class="btn" id="wa-open" href="http://localhost:4000/" target="_blank" rel="noopener noreferrer">Open dashboard</a>
     </div>
     <div class="panel mb6">
-      <div class="fwmed">Tool ka haal</div>
-      <div class="desc statusline" id="wa-status" role="status">Abhi check nahi hua.</div>
+      <div class="fwmed">Tool status</div>
+      <div class="desc statusline" id="wa-status" role="status">Not checked yet.</div>
       <div class="row row-end">
-        <div class="grow2-200"><label class="flabel" for="wa-url">Tool ka address</label>
-        <input id="wa-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="WhatsApp tool ka address" placeholder="http://localhost:4000"></div>
-        <button type="button" class="btn" data-act="saveWhatsAppUrl" data-ev="click" data-args='["$this"]'>Save karo aur check karo</button>
-        <button type="button" class="ghost" data-act="checkWhatsApp" data-ev="click" data-args='["$this"]'>Dobara check karo</button>
+        <div class="grow2-200"><label class="flabel" for="wa-url">Tool address</label>
+        <input id="wa-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="WhatsApp tool address" placeholder="http://localhost:4000"></div>
+        <button type="button" class="btn" data-act="saveWhatsAppUrl" data-ev="click" data-args='["$this"]'>Save and check</button>
+        <button type="button" class="ghost" data-act="checkWhatsApp" data-ev="click" data-args='["$this"]'>Check again</button>
       </div>
       <div class="list" id="wa-facts"></div>
     </div>
-    <h2 class="sectitle">Kya kya karta hai</h2>
+    <h2 class="sectitle">What it does</h2>
     <div class="list">
-      <div class="item"><div class="main"><div class="title">Aik inbox, saari chats</div><div class="desc">Customers ke saaray messages aik browser inbox mein, live update ke saath. Phone ka app khula rakhna zaruri nahi.</div></div></div>
-      <div class="item"><div class="main"><div class="title">AI jawab ka draft</div><div class="desc">AI sirf asal store data se jawab banata hai. Draft mode mein har jawab tum approve karte ho, tab jata hai.</div></div></div>
-      <div class="item"><div class="main"><div class="title">Chat ke andar shopping</div><div class="desc">Customer WhatsApp mein hi products dekhta, cart banata aur order likhwata hai. Order tumhare confirm karne ke baad banta hai.</div></div></div>
-      <div class="item"><div class="main"><div class="title">Payment ki jaanch</div><div class="desc">Payment screenshot order se match hota hai (amount aur waqt). Tumhare Approve dabaye baghair koi order nahi banta.</div></div></div>
-      <div class="item"><div class="main"><div class="title">Voice note aur photo</div><div class="desc">Voice note sunta hai aur jawab voice mein bhej sakta hai. Product ki photo catalogue se milata hai.</div></div></div>
-      <div class="item"><div class="main"><div class="title">Insaan ka control</div><div class="desc">Jab tum chat sambhalte ho, us chat mein automation khamosh ho jata hai. Wapis tab chalta hai jab tum chaho.</div></div></div>
-      <div class="item"><div class="main"><div class="title">Roman Urdu</div><div class="desc">Bot ke saaray jawab Roman Urdu mein hain. Customer saaf English likhe to jawab English mein aata hai.</div></div></div>
+      <div class="item"><div class="main"><div class="title">One inbox, all chats</div><div class="desc">All customer messages in one browser inbox, with live updates. You do not need to keep the phone app open.</div></div></div>
+      <div class="item"><div class="main"><div class="title">AI reply drafts</div><div class="desc">The AI writes replies only from real store data. In draft mode you approve each reply before it is sent.</div></div></div>
+      <div class="item"><div class="main"><div class="title">Shopping inside the chat</div><div class="desc">The customer browses products, builds a cart and places an order inside WhatsApp. The order is created after you confirm it.</div></div></div>
+      <div class="item"><div class="main"><div class="title">Payment check</div><div class="desc">The payment screenshot is matched to the order (amount and time). No order is created until you press Approve.</div></div></div>
+      <div class="item"><div class="main"><div class="title">Voice notes and photos</div><div class="desc">It listens to voice notes and can reply by voice. It matches product photos to the catalogue.</div></div></div>
+      <div class="item"><div class="main"><div class="title">Human control</div><div class="desc">When you take over a chat, automation goes quiet in that chat. It starts again when you choose.</div></div></div>
+      <div class="item"><div class="main"><div class="title">Roman Urdu</div><div class="desc">All bot replies are in Roman Urdu. If the customer writes plain English, the reply is in English.</div></div></div>
     </div>
-    <details class="mb4"><summary class="sectitle">Pehli dafa chalane ke steps</summary>
+    <details class="mb4"><summary class="sectitle">Steps to run it the first time</summary>
     <ol class="steps">
-      <li>Terminal mein tool ka folder kholo: <code>cd whatsapp-tool</code></li>
-      <li><code>npm install</code> chalao, phir <code>npm run build</code></li>
-      <li><code>apps/api/.env.example</code> ko <code>apps/api/.env</code> naam se copy karo aur <code>OWNER_EMAIL</code>, <code>OWNER_PASSWORD</code>, <code>JWT_SECRET</code> bharo</li>
-      <li><code>npm start</code> chalao. Dashboard <code>http://localhost:4000</code> par khulta hai</li>
-      <li>Dashboard ke Settings mein WhatsApp number (Meta Cloud API) connect karo</li>
+      <li>Open the tool folder in a terminal: <code>cd whatsapp-tool</code></li>
+      <li>Run <code>npm install</code>, then <code>npm run build</code></li>
+      <li>Copy <code>apps/api/.env.example</code> to <code>apps/api/.env</code> and fill in <code>OWNER_EMAIL</code>, <code>OWNER_PASSWORD</code> and <code>JWT_SECRET</code></li>
+      <li>Run <code>npm start</code>. The dashboard opens at <code>http://localhost:4000</code></li>
+      <li>In the dashboard Settings, connect the WhatsApp number (Meta Cloud API)</li>
     </ol>
     </details>
-    <p class="sub">Jab tak number connect nahi hota, tool Test mode mein chalta hai aur koi asal message nahi jata. Poori detail <code>whatsapp-tool/README.md</code> mein hai.</p>
+    <p class="sub">Until a number is connected, the tool runs in Test mode and no real messages are sent. Full details are in <code>whatsapp-tool/README.md</code>.</p>
   </section>
 
   <section id="s-team" class="section">
     <div class="pagehead">
       <div>
-        <h2 class="pagetitle">Meri team</h2>
-        <p class="sub">Employees ki list likho aur posts un ke naam lagao. Ye list sirf is browser mein rehti hai, aur role sirf yaad ke liye hai: employee ko apna login nahi milta. Jis ko tool mein asal access dena ho, usay neeche email se invite bhejo.</p>
+        <h2 class="pagetitle">My team</h2>
+        <p class="sub">Keep a list of employees and assign posts to them. This list stays only in this browser, and the role is just a reminder: employees do not get their own login. To give someone real access to the tool, send them an email invite below.</p>
       </div>
-      <button type="button" class="btn" id="emp-open" aria-expanded="false" aria-controls="emp-form" data-act="toggleEmployeeForm" data-ev="click">Employee add karo</button>
+      <button type="button" class="btn" id="emp-open" aria-expanded="false" aria-controls="emp-form" data-act="toggleEmployeeForm" data-ev="click">Add employee</button>
     </div>
     <form class="panel mb6" id="emp-form" hidden novalidate>
-      <h2 class="sectitle nomargin">Naya employee</h2>
+      <h2 class="sectitle nomargin">New employee</h2>
       <div class="row row-end mb3">
-        <div class="grow160"><label class="flabel" for="emp-name">Naam</label>
-        <input id="emp-name" required autocomplete="off" autocapitalize="words" aria-label="Employee ka naam" placeholder="Maslan Ali Raza"></div>
-        <div class="grow160"><label class="flabel" for="emp-job">Kaam</label>
-        <input id="emp-job" autocomplete="off" autocapitalize="sentences" aria-label="Employee ka kaam" placeholder="Maslan Video editor"></div>
-        <div class="grow2-200"><label class="flabel" for="emp-email">Email, zaruri nahi</label>
-        <input id="emp-email" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Employee ki email" placeholder="ali@example.com"></div>
-        <div class="grow160"><label class="flabel" for="emp-phone">WhatsApp number, zaruri nahi</label>
-        <input id="emp-phone" type="tel" inputmode="tel" autocomplete="off" aria-label="Employee ka WhatsApp number" placeholder="923001234567"></div>
+        <div class="grow160"><label class="flabel" for="emp-name">Name</label>
+        <input id="emp-name" required autocomplete="off" autocapitalize="words" aria-label="Employee name" placeholder="For example, Ali Raza"></div>
+        <div class="grow160"><label class="flabel" for="emp-job">Job</label>
+        <input id="emp-job" autocomplete="off" autocapitalize="sentences" aria-label="Employee job" placeholder="For example, Video editor"></div>
+        <div class="grow2-200"><label class="flabel" for="emp-email">Email, optional</label>
+        <input id="emp-email" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Employee email" placeholder="ali@example.com"></div>
+        <div class="grow160"><label class="flabel" for="emp-phone">WhatsApp number, optional</label>
+        <input id="emp-phone" type="tel" inputmode="tel" autocomplete="off" aria-label="Employee WhatsApp number" placeholder="923001234567"></div>
       </div>
       <div class="row row-end6">
         <div><label class="flabel" for="emp-role">Role</label>
-        <select id="emp-role" aria-label="Employee ka role" class="wauto">
-          <option value="editor">Editor, post likhega</option>
-          <option value="admin">Admin, approve bhi karega</option>
-          <option value="viewer">Viewer, sirf dekhega</option>
+        <select id="emp-role" aria-label="Employee role" class="wauto">
+          <option value="editor">Editor, writes posts</option>
+          <option value="admin">Admin, also approves</option>
+          <option value="viewer">Viewer, view only</option>
         </select></div>
-        <button type="submit" class="btn" id="emp-save">Employee save karo</button>
+        <button type="submit" class="btn" id="emp-save">Save employee</button>
         <button type="button" class="ghost" data-act="toggleEmployeeForm" data-ev="click" data-args='[false]'>Cancel</button>
       </div>
     </form>
     <h2 class="sectitle" id="emp-title">Employees</h2>
     <div class="list" id="emp-list"></div>
-    <h2 class="sectitle">Online access, email se invite</h2>
-    <p class="sub">Editor post likh kar review mein bhejta hai, admin ya owner approve karke ready karta hai, viewer sirf dekhta hai. Ye hissa backend login ke saath chalta hai, Library mein backend login karo.</p>
+    <h2 class="sectitle">Online access, invite by email</h2>
+    <p class="sub">An editor writes a post and sends it for review, an admin or owner approves it and marks it ready, and a viewer can only view. This part works with a backend login. Log in to the backend in Saved items.</p>
     <div class="panel mb6">
       <div class="fwmed" id="team-ws-name">Workspace</div>
       <div class="desc statusline" id="team-status" role="status"></div>
       <div class="row mb3">
-        <label class="flabel nomargin" for="team-ws-select">Workspace chuno</label>
-        <select id="team-ws-select" aria-label="Workspace chuno" class="sel-ws" data-act="switchWorkspace" data-ev="change" data-args='["$value"]'>
-          <option value="">Backend login ke baad ayega</option>
+        <label class="flabel nomargin" for="team-ws-select">Choose workspace</label>
+        <select id="team-ws-select" aria-label="Choose workspace" class="sel-ws" data-act="switchWorkspace" data-ev="change" data-args='["$value"]'>
+          <option value="">Available after backend login</option>
         </select>
       </div>
       <div class="row">
-        <input id="team-new-ws" required autocapitalize="words" aria-label="Naye workspace ka naam" placeholder="Naya workspace, maslan Pixel2Tech" class="grow200">
-        <button type="button" class="ghost" data-act="createWorkspace" data-ev="click" data-args='["$this"]'>Workspace banao</button>
-        <button type="button" class="ghost" data-act="loadTeam" data-ev="click" data-args='["$this"]'>Dobara load karo</button>
+        <input id="team-new-ws" required autocapitalize="words" aria-label="New workspace name" placeholder="New workspace, for example Pixel2Tech" class="grow200">
+        <button type="button" class="ghost" data-act="createWorkspace" data-ev="click" data-args='["$this"]'>Create workspace</button>
+        <button type="button" class="ghost" data-act="loadTeam" data-ev="click" data-args='["$this"]'>Reload</button>
       </div>
     </div>
-    <h2 class="sectitle">Email se invite bhejo</h2>
+    <h2 class="sectitle">Send invite by email</h2>
     <div class="row mb4">
-      <input id="team-email" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Team member ki email" placeholder="uski email" class="grow2-200">
+      <input id="team-email" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Team member email" placeholder="Their email" class="grow2-200">
       <select id="team-role" aria-label="Role" class="wauto">
-        <option value="editor">Editor, post likhega</option>
-        <option value="admin">Admin, approve bhi karega</option>
-        <option value="viewer">Viewer, sirf dekhega</option>
+        <option value="editor">Editor, writes posts</option>
+        <option value="admin">Admin, also approves</option>
+        <option value="viewer">Viewer, view only</option>
       </select>
-      <button type="button" class="btn" data-act="inviteMember" data-ev="click" data-args='["$this"]'>Invite karo</button>
+      <button type="button" class="btn" data-act="inviteMember" data-ev="click" data-args='["$this"]'>Send invite</button>
     </div>
     <p class="sub mb4" id="team-invite-out" role="status"></p>
-    <details class="accept-invite" id="team-accept-details"><summary>Invite mila hai? Team join karo</summary>
+    <details class="accept-invite" id="team-accept-details"><summary>Got an invite? Join a team</summary>
     <div class="row mb4">
       <input id="team-accept-ws" type="number" min="1" step="1" inputmode="numeric" required aria-label="Workspace number" placeholder="Workspace number" class="w170">
-      <input id="team-accept-token" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Invite token" placeholder="Invite token yahan daalo" class="grow2-200">
-      <button type="button" class="ghost" data-act="acceptInvite" data-ev="click" data-args='["$this"]'>Team join karo</button>
+      <input id="team-accept-token" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Invite token" placeholder="Enter invite token here" class="grow2-200">
+      <button type="button" class="ghost" data-act="acceptInvite" data-ev="click" data-args='["$this"]'>Join team</button>
     </div></details>
     <h2 class="sectitle">Members</h2>
     <div class="row mb4">
-      <button type="button" class="ghost" id="ws-rename-btn">Workspace ka naam badlo</button>
-      <button type="button" class="ghost" id="ws-leave-btn">Team chor do</button>
-      <button type="button" class="ghost" id="ws-delete-btn">Workspace delete karo</button>
+      <button type="button" class="ghost" id="ws-rename-btn">Rename workspace</button>
+      <button type="button" class="ghost" id="ws-leave-btn">Leave team</button>
+      <button type="button" class="ghost" id="ws-delete-btn">Delete workspace</button>
     </div>
     <div class="list" id="team-list"></div>
-    <h2 class="sectitle">Team ka record</h2>
-    <p class="sub mb3">Connect, invite, approve aur role badalne ka record. Ye sirf admin aur owner ko dikhta hai.</p>
+    <h2 class="sectitle">Team log</h2>
+    <p class="sub mb3">A log of connections, invites, approvals and role changes. Only admins and owners can see it.</p>
     <div class="list" id="team-audit"></div>
   </section>
 
   <section id="s-library" class="section">
-    <h2 class="pagetitle">Save ki hui cheezain</h2><p class="sub">Jo cheez baar baar chahiye, wo yahan hai. Click karo, copy ho jayegi.</p>
-    <div class="toolbar"><input id="lib-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Library mein dhundo" placeholder="Hashtag, prompt ya link dhundo" data-act="debouncedRender" data-ev="input" data-args='["renderLibrary"]'><span class="resultcount" id="lib-count" role="status"></span></div>
+    <h2 class="pagetitle">Saved items</h2><p class="sub">Things you need again and again are here. Click one to copy it.</p>
+    <div class="toolbar"><input id="lib-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search saved items" placeholder="Search hashtags, prompts or links" data-act="debouncedRender" data-ev="input" data-args='["renderLibrary"]'><span class="resultcount" id="lib-count" role="status"></span></div>
     <h2 class="sectitle">Link in bio</h2>
-    <p class="sub mb3">Bio mein aik hi link ata hai, is liye apne saaray links ki list yahan banao. Copy karke jahan chaho lagao — caption mein, bio page par, ya client ko bhejo.</p>
+    <p class="sub mb3">A bio only has room for one link, so build a list of all your links here. Copy it and paste it wherever you want: in a caption, on a bio page, or send it to a client.</p>
     <div class="row row-end">
-      <div class="grow160"><label class="flabel" for="bio-name">Link ka naam</label>
-      <input id="bio-name" required autocapitalize="words" aria-label="Link ka naam" placeholder="Naam, maslan Portfolio"></div>
-      <div class="grow2-200"><label class="flabel" for="bio-url">Link ka address</label>
-      <input id="bio-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Link ka address" placeholder="https://..."></div>
-      <button type="button" class="btn" data-act="addBio" data-ev="click">Add karo</button>
-      <button type="button" class="ghost" data-act="copyBio" data-ev="click">Poori list copy</button>
+      <div class="grow160"><label class="flabel" for="bio-name">Link name</label>
+      <input id="bio-name" required autocapitalize="words" aria-label="Link name" placeholder="Name, for example Portfolio"></div>
+      <div class="grow2-200"><label class="flabel" for="bio-url">Link address</label>
+      <input id="bio-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Link address" placeholder="https://..."></div>
+      <button type="button" class="btn" data-act="addBio" data-ev="click">Add</button>
+      <button type="button" class="ghost" data-act="copyBio" data-ev="click">Copy full list</button>
     </div>
     <div class="list" id="bio-list"></div>
-    <h2 class="sectitle">Apna set banao</h2>
-    <p class="sub mb3">Apna hashtag set ya prompt likho, ye tumhara apna rahega aur backup mein bhi jayega.</p>
+    <h2 class="sectitle">Create your own set</h2>
+    <p class="sub mb3">Write your own hashtag set or prompt. It stays yours and is included in the backup.</p>
     <div class="row mb4">
-      <select id="custom-kind" aria-label="Kya banana hai" class="wauto"><option value="hashtag">Hashtag set</option><option value="prompt">Prompt</option></select>
-      <input id="custom-name" autocomplete="off" aria-label="Set ka naam" placeholder="Naam" class="flex1">
-      <input id="custom-content" autocomplete="off" aria-label="Set ka text" placeholder="#reels #videoeditor ya prompt ka text" class="flex2">
-      <button type="button" class="btn" data-act="addCustomItem" data-ev="click">Add karo</button>
+      <select id="custom-kind" aria-label="What to create" class="wauto"><option value="hashtag">Hashtag set</option><option value="prompt">Prompt</option></select>
+      <input id="custom-name" autocomplete="off" aria-label="Set name" placeholder="Name" class="flex1">
+      <input id="custom-content" autocomplete="off" aria-label="Set text" placeholder="#reels #videoeditor or the prompt text" class="flex2">
+      <button type="button" class="btn" data-act="addCustomItem" data-ev="click">Add</button>
     </div>
     <h2 class="sectitle">Hashtag sets</h2>
     <div class="list" id="tags"></div>
     <h2 class="sectitle">AI prompts</h2>
     <div class="list" id="prompts"></div>
     <h2 class="sectitle">Media links</h2>
-    <p class="sub mb3">Photo/video ke link yahan save rakho, post likhte waqt copy kar lo. Har platform ka size composer mein media walay khaanay ke neeche likha ata hai.</p>
+    <p class="sub mb3">Keep photo and video links here and copy them when you write a post. Each platform's size is shown under the media field in the composer.</p>
     <div class="row mb4">
-      <input id="media-name" autocomplete="off" aria-label="Media ka naam" placeholder="Naam, maslan reel cover" class="flex1">
+      <input id="media-name" autocomplete="off" aria-label="Media name" placeholder="Name, for example reel cover" class="flex1">
       <input id="media-url" type="url" autocomplete="off" aria-label="Media link" placeholder="https://..." class="flex2">
-      <button type="button" class="btn" data-act="addMediaLink" data-ev="click">Add karo</button>
+      <button type="button" class="btn" data-act="addMediaLink" data-ev="click">Add</button>
     </div>
     <div class="list" id="media-list"></div>
-    <h2 class="sectitle">CSV ana jana</h2>
-    <p class="sub mb3">Posts aur brands spreadsheet mein le jao ya wahan se lao. Ghalat line skip hogi aur ginati bata di jayegi.</p>
+    <h2 class="sectitle">CSV import and export</h2>
+    <p class="sub mb3">Export posts and brands to a spreadsheet, or import them from one. Invalid lines are skipped and the count is shown.</p>
     <div class="row mb4">
       <button type="button" class="ghost" data-act="exportCSV" data-ev="click" data-args='["posts"]'>Posts CSV export</button>
       <button type="button" class="ghost" data-act="exportCSV" data-ev="click" data-args='["outreach"]'>Brands CSV export</button>
       <label class="ghost importlabel filelabel">Posts CSV import<input type="file" accept=".csv" class="sr-file" data-act="importCSV" data-ev="change" data-args='["$this","posts"]'></label>
       <label class="ghost importlabel filelabel">Brands CSV import<input type="file" accept=".csv" class="sr-file" data-act="importCSV" data-ev="change" data-args='["$this","outreach"]'></label>
     </div>
-    <h2 class="sectitle">Khabar (notification)</h2>
-    <p class="sub mb3">Follow-up due ho ya token expire honay wala ho to browser khabar de. Sirf tumhari ijazat se chalta hai.</p>
-    <div class="row mb4"><button type="button" class="ghost" data-act="enableNotifications" data-ev="click" data-args='["$this"]'>Khabar on karo</button>
+    <h2 class="sectitle">Notifications</h2>
+    <p class="sub mb3">The browser notifies you when a follow-up is due or a token is about to expire. It only works with your permission.</p>
+    <div class="row mb4"><button type="button" class="ghost" data-act="enableNotifications" data-ev="click" data-args='["$this"]'>Turn on notifications</button>
     <span class="meta-text" id="notify-state" role="status"></span></div>
-    <h2 class="sectitle">Queue ke waqt</h2>
-      <p class="sub">Roz kin waqton par post jaye. Composer mein "Agla queue time lagao" dabane se agla khali waqt lag jayega.</p>
-      <div class="row"><input id="slot-times" aria-label="Queue ke waqt, comma se alag" placeholder="09:00, 13:00, 19:00">
-      <button type="button" class="btn" id="slot-save">Waqt save karo</button></div>
+    <h2 class="sectitle">Queue times</h2>
+      <p class="sub">The times of day posts should go out. In the composer, press "Set next queue time" to use the next free time.</p>
+      <div class="row"><input id="slot-times" aria-label="Queue times, separated by commas" placeholder="09:00, 13:00, 19:00">
+      <button type="button" class="btn" id="slot-save">Save times</button></div>
       <h2 class="sectitle">Data backup</h2>
-    <p class="sub mb4">Data is browser mein hai. Browser ka data saaf hua to ye bhi jayega, is liye kabhi kabhi export kar lena. <span id="backup-note" role="status"></span></p>
+    <p class="sub mb4">Your data is in this browser. If browser data is cleared, it goes too, so export a backup now and then. <span id="backup-note" role="status"></span></p>
     <div class="row">
-      <button type="button" class="ghost" data-act="exportData" data-ev="click">Export karo</button>
-      <label class="ghost importlabel filelabel2">Import karo<input type="file" accept=".json" class="sr-file0" data-act="importData" data-ev="change" data-args='["$this"]'></label>
-      <button type="button" class="ghost" id="reset-data-btn">Saara data saaf karo</button>
-      <button type="button" class="ghost" id="delete-account-btn">Backend account delete karo</button>
+      <button type="button" class="ghost" data-act="exportData" data-ev="click">Export</button>
+      <label class="ghost importlabel filelabel2">Import<input type="file" accept=".json" class="sr-file0" data-act="importData" data-ev="change" data-args='["$this"]'></label>
+      <button type="button" class="ghost" id="reset-data-btn">Clear all data</button>
+      <button type="button" class="ghost" id="delete-account-btn">Delete backend account</button>
     </div>
     <h2 class="sectitle" id="backend-anchor">Backend (optional)</h2>
-    <p class="sub mb4">Backend chal raha ho to data server par bhi save ho jata hai, har device se milta hai. Na ho to tool pehle ki tarah sirf is browser mein chalta hai. Backend ka address aur login yahan daalo, phir sync karo.</p>
+    <p class="sub mb4">If a backend is running, your data is also saved on the server and available from every device. If not, the tool works only in this browser as before. Enter the backend address and login here, then sync.</p>
     <div class="row row-end3">
       <div class="grow2-220"><label class="flabel" for="be-url">Backend address</label>
-      <input id="be-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Backend address" placeholder="Backend address, maslan https://omnisocial.onrender.com"></div>
+      <input id="be-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Backend address" placeholder="Backend address, for example https://omnisocial.onrender.com"></div>
       <div class="grow160"><label class="flabel" for="be-email">Email</label>
       <input id="be-email" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" required aria-label="Email" placeholder="Email"></div>
       <div class="grow160"><label class="flabel" for="be-pass">Password</label>
       <input id="be-pass" type="password" autocomplete="current-password" required aria-label="Password" placeholder="Password"></div>
     </div>
     <div class="row">
-      <button type="button" class="ghost" data-act="backendAuth" data-ev="click" data-args='["register","$this"]'>Account banao</button>
-      <button type="button" class="ghost" data-act="backendAuth" data-ev="click" data-args='["login","$this"]'>Login karo</button>
-      <button type="button" class="btn" data-act="backendPush" data-ev="click" data-args='["$this"]'>Data server par bhejo</button>
-      <button type="button" class="ghost" data-act="backendPull" data-ev="click" data-args='["$this"]'>Server se data lao</button>
+      <button type="button" class="ghost" data-act="backendAuth" data-ev="click" data-args='["register","$this"]'>Create account</button>
+      <button type="button" class="ghost" data-act="backendAuth" data-ev="click" data-args='["login","$this"]'>Log in</button>
+      <button type="button" class="btn" data-act="backendPush" data-ev="click" data-args='["$this"]'>Send data to server</button>
+      <button type="button" class="ghost" data-act="backendPull" data-ev="click" data-args='["$this"]'>Get data from server</button>
       <button type="button" class="ghost" data-act="backendLogout" data-ev="click">Backend logout</button>
-      <button type="button" class="ghost" data-act="changePassword" data-ev="click" data-args='["$this"]'>Password badlo</button>
-      <button type="button" class="ghost" data-act="forgotPassword" data-ev="click" data-args='["$this"]'>Password bhool gaya</button>
-      <button type="button" class="ghost" data-act="resetWithToken" data-ev="click" data-args='["$this"]'>Reset token se password lagao</button>
-      <button type="button" class="ghost" data-act="verifyEmailFlow" data-ev="click" data-args='["$this"]'>Email verify karo</button>
+      <button type="button" class="ghost" data-act="changePassword" data-ev="click" data-args='["$this"]'>Change password</button>
+      <button type="button" class="ghost" data-act="forgotPassword" data-ev="click" data-args='["$this"]'>Forgot password</button>
+      <button type="button" class="ghost" data-act="resetWithToken" data-ev="click" data-args='["$this"]'>Set password with reset token</button>
+      <button type="button" class="ghost" data-act="verifyEmailFlow" data-ev="click" data-args='["$this"]'>Verify email</button>
     </div>
     <p class="sub mt3" id="be-status" role="status"></p>
     <div id="sync-banner" class="sync-banner" hidden>
       <p id="sync-banner-text" role="status"></p>
       <div class="row">
-        <button type="button" class="btn" data-act="backendPull" data-ev="click" data-args='["$this"]'>Server se data lao</button>
-        <button type="button" class="ghost" id="sync-clear-btn" data-act="clearLocalForNewUser" data-ev="click">Purana local data saaf karo</button>
-        <button type="button" class="ghost" id="sync-mine-btn" data-act="claimLocalData" data-ev="click">Ye data mera hi hai</button>
+        <button type="button" class="btn" data-act="backendPull" data-ev="click" data-args='["$this"]'>Get data from server</button>
+        <button type="button" class="ghost" id="sync-clear-btn" data-act="clearLocalForNewUser" data-ev="click">Clear old local data</button>
+        <button type="button" class="ghost" id="sync-mine-btn" data-act="claimLocalData" data-ev="click">This data is mine</button>
       </div>
     </div>
 
   </section>
 </main>
-<nav id="bottomnav" aria-label="Roz ka kaam">
-  <button type="button" data-s="dashboard" class="active">Aaj ka haal<span class="bn"></span></button>
-  <button type="button" data-s="composer">Post likho<span class="bn"></span></button>
-  <button type="button" data-s="queue">Posts ki line<span class="bn" id="bn-queue"></span></button>
-  <button type="button" data-s="calendar">Mahina<span class="bn"></span></button>
-  <button type="button" id="more-open" aria-haspopup="dialog">Aur<span class="bn" id="bn-due"></span></button>
+<nav id="bottomnav" aria-label="Daily work">
+  <button type="button" data-s="dashboard" class="active">Today<span class="bn"></span></button>
+  <button type="button" data-s="composer">Write a post<span class="bn"></span></button>
+  <button type="button" data-s="queue">Queue<span class="bn" id="bn-queue"></span></button>
+  <button type="button" data-s="calendar">Month<span class="bn"></span></button>
+  <button type="button" id="more-open" aria-haspopup="dialog">More<span class="bn" id="bn-due"></span></button>
 </nav>
 <dialog class="cmd" id="more-sheet" aria-labelledby="more-title">
-  <div class="row sheet-head"><h2 id="more-title" class="sheet-title">Baqi sections</h2><button type="button" class="ghost small" data-act="closeDialog" data-ev="click" data-args='["more-sheet"]' >Band karo</button></div>
+  <div class="row sheet-head"><h2 id="more-title" class="sheet-title">More sections</h2><button type="button" class="ghost small" data-act="closeDialog" data-ev="click" data-args='["more-sheet"]' >Close</button></div>
   <div class="cmd-list" id="more-list"></div>
 </dialog>
-<dialog class="cmd" id="cmd" aria-label="Dhundo ya action karo">
-  <input id="cmd-input" type="search" role="combobox" aria-expanded="true" aria-controls="cmd-list" aria-autocomplete="list" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Post, account, brand ya action dhundo" aria-label="Dhundo ya action karo">
+<dialog class="cmd" id="cmd" aria-label="Search or run an action">
+  <input id="cmd-input" type="search" role="combobox" aria-expanded="true" aria-controls="cmd-list" aria-autocomplete="list" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Search posts, accounts, brands or actions" aria-label="Search or run an action">
   <div class="cmd-list" id="cmd-list" role="listbox" aria-label="Results"></div>
 </dialog>
 <dialog class="cmd" id="copy-dialog" aria-labelledby="copy-title">
   <div class="sheet-pad">
-    <h2 id="copy-title" class="sheet-title">Kis kis platform ke liye copy karna hai?</h2>
-    <p class="sub mb3">Pehle dekh lo, phir copy karo. Kata hua hissa pehle se bata diya hai.</p>
+    <h2 id="copy-title" class="sheet-title">Which platforms do you want to copy for?</h2>
+    <p class="sub mb3">Check the text first, then copy. Any trimmed part is already marked.</p>
     <div id="copy-options" class="copy-opts"></div>
-    <textarea id="copy-preview" readonly aria-label="Copy honay wala text" class="copy-prev"></textarea>
+    <textarea id="copy-preview" readonly aria-label="Text to be copied" class="copy-prev"></textarea>
     <div class="row mt4">
-      <button type="button" class="btn" data-act="doCopySelected" data-ev="click">Chunay hue copy karo</button>
-      <button type="button" class="ghost" data-act="closeDialog" data-ev="click" data-args='["copy-dialog"]' >Band karo</button>
+      <button type="button" class="btn" data-act="doCopySelected" data-ev="click">Copy selected</button>
+      <button type="button" class="ghost" data-act="closeDialog" data-ev="click" data-args='["copy-dialog"]' >Close</button>
     </div>
   </div>
 </dialog>
@@ -607,23 +607,23 @@
     <input id="ask-input" autocomplete="off" aria-labelledby="ask-msg" hidden>
     <div class="ask-actions">
       <button type="button" class="ghost" id="ask-cancel">Cancel</button>
-      <button type="button" class="btn" id="ask-ok">Theek hai</button>
+      <button type="button" class="btn" id="ask-ok">OK</button>
     </div>
   </div>
 </dialog>
 <dialog class="ask share-view" id="share-dialog" aria-labelledby="share-title">
   <div class="ask-pad">
-    <h2 id="share-title" class="sheet-title">Post dekh lo</h2>
-    <p class="sub mb3" id="share-sub">Ye post tumhein dekhne ke liye bheji gayi hai. Comment likh do ya approve kar do.</p>
+    <h2 id="share-title" class="sheet-title">Review post</h2>
+    <p class="sub mb3" id="share-sub">This post was sent to you for review. Leave a comment or approve it.</p>
     <div id="share-body"></div>
     <div id="share-comments" class="list"></div>
-    <input id="share-name" autocomplete="name" aria-label="Tumhara naam" placeholder="Tumhara naam (optional)">
-    <textarea id="share-comment" aria-label="Comment" placeholder="Comment likho, kya badalna hai ya theek hai"></textarea>
+    <input id="share-name" autocomplete="name" aria-label="Your name" placeholder="Your name (optional)">
+    <textarea id="share-comment" aria-label="Comment" placeholder="Write a comment: what to change, or that it is fine"></textarea>
     <div class="ask-actions">
-      <button type="button" class="ghost" data-act="closeDialog" data-ev="click" data-args='["share-dialog"]' >Band karo</button>
-      <button type="button" class="ghost" data-act="sendShareDecision" data-ev="click" data-args='["changes"]'>Badalna hai</button>
-      <button type="button" class="ghost" data-act="sendShareDecision" data-ev="click" data-args='["comment"]'>Comment bhejo</button>
-      <button type="button" class="btn" data-act="sendShareDecision" data-ev="click" data-args='["approve"]'>Approve karo</button>
+      <button type="button" class="ghost" data-act="closeDialog" data-ev="click" data-args='["share-dialog"]' >Close</button>
+      <button type="button" class="ghost" data-act="sendShareDecision" data-ev="click" data-args='["changes"]'>Request changes</button>
+      <button type="button" class="ghost" data-act="sendShareDecision" data-ev="click" data-args='["comment"]'>Send comment</button>
+      <button type="button" class="btn" data-act="sendShareDecision" data-ev="click" data-args='["approve"]'>Approve</button>
     </div>
   </div>
 </dialog>
@@ -631,22 +631,22 @@
 <dialog id="shortcuts" aria-labelledby="shortcuts-title">
   <h2 id="shortcuts-title">Keyboard shortcuts</h2>
   <table>
-    <tr><td>Ctrl K</td><td>Dhundo ya action karo</td></tr>
-    <tr><td>n</td><td>Nayi post likho</td></tr>
-    <tr><td>/</td><td>Queue mein search</td></tr>
-    <tr><td>d</td><td>Aaj ka haal</td></tr>
-    <tr><td>q</td><td>Posts ki line</td></tr>
+    <tr><td>Ctrl K</td><td>Search or run an action</td></tr>
+    <tr><td>n</td><td>Write a new post</td></tr>
+    <tr><td>/</td><td>Search the queue</td></tr>
+    <tr><td>d</td><td>Today</td></tr>
+    <tr><td>q</td><td>Queue</td></tr>
     <tr><td>c</td><td>Calendar</td></tr>
     <tr><td>o</td><td>Outreach</td></tr>
-    <tr><td>a</td><td>Number aur growth</td></tr>
-    <tr><td>l</td><td>Save ki hui cheezain</td></tr>
-    <tr><td>t</td><td>Theme badlo</td></tr>
-    <tr><td>?</td><td>Ye list kholo ya band karo</td></tr>
-    <tr><td>Esc</td><td>Band karo</td></tr>
+    <tr><td>a</td><td>Numbers and growth</td></tr>
+    <tr><td>l</td><td>Saved items</td></tr>
+    <tr><td>t</td><td>Change theme</td></tr>
+    <tr><td>?</td><td>Open or close this list</td></tr>
+    <tr><td>Esc</td><td>Close</td></tr>
   </table>
-  <p class="small-note">Caption ya kisi khaanay mein likhtay hue shortcuts nahi chaltay, taake typing na rukay.</p>
-  <label class="row checkrow"><input type="checkbox" id="shortcuts-off" class="wauto"> Aik harf walay shortcuts band karo</label>
-  <button type="button" class="btn" id="shortcuts-close">Band karo</button>
+  <p class="small-note">Shortcuts do not work while you type in the caption or any field, so typing is not interrupted.</p>
+  <label class="row checkrow"><input type="checkbox" id="shortcuts-off" class="wauto"> Turn off single-key shortcuts</label>
+  <button type="button" class="btn" id="shortcuts-close">Close</button>
 </dialog>
 
 <script src="app.js" defer></script>

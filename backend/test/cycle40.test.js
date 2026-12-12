@@ -197,7 +197,7 @@ test('Cycle40 975: final report ki ginati purani nahi hai', () => {
 
 test('Cycle40 976: cache v40, docs ginati 419', () => {
   const sw = read('sw.js');
-  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
+  assert.ok(sw.includes('omnisocial-v42'), 'cache v40 hai');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'FLOW-LOGIC.md', 'CHANGELOG.md']) {
     const text = read(f);

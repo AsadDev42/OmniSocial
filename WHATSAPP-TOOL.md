@@ -1,53 +1,52 @@
 # WhatsApp automation tool
 
-OmniSocial ke saath `whatsapp-tool/` folder aata hai. Ye alag chalne wala tool hai
-(apna `package.json`, apni build aur tests) jo business WhatsApp number ko official
-Meta Cloud API se chalata hai. Isay Candy store ke project se liya gaya hai aur OmniSocial
-ke liye adjust kiya gaya hai.
+OmniSocial comes with a `whatsapp-tool/` folder. It is a separately running tool
+(with its own `package.json`, its own build and tests) that runs a business WhatsApp number through the official
+Meta Cloud API. It was taken from the Candy store project and adjusted for OmniSocial.
 
-## OmniSocial ke andar kya hai
+## What is inside OmniSocial
 
-- Tool mein **WhatsApp** section hai (sidebar, Ctrl K, aur mobile ke "Aur" sheet mein).
-- Wo tool ka address yaad rakhta hai (default `http://localhost:4000`) aur `GET /ready` parh kar
-  batata hai: chal raha hai ya nahi, Test mode hai ya Live, database kaisa hai.
-- "Dashboard kholo" button tool ka apna dashboard kholta hai.
-- OmniSocial tool ka koi data apne paas nahi rakhta. Chats, orders aur settings sirf WhatsApp
-  tool ke apne database mein rehte hain.
+- The tool has a **WhatsApp** section (in the sidebar, Ctrl K, and the mobile "More" sheet).
+- It remembers the tool's address (default `http://localhost:4000`) and reads `GET /ready` to
+  tell you: whether it is running, whether it is in Test mode or Live, and what the database is like.
+- The "Open dashboard" button opens the tool's own dashboard.
+- OmniSocial keeps none of the tool's data. Chats, orders and settings stay only in the WhatsApp
+  tool's own database.
 
-## Chalane ke steps
+## Steps to run it
 
 ```bash
 cd whatsapp-tool
 npm install
 npm run build
-cp apps/api/.env.example apps/api/.env   # OWNER_EMAIL, OWNER_PASSWORD, JWT_SECRET bharo
+cp apps/api/.env.example apps/api/.env   # fill in OWNER_EMAIL, OWNER_PASSWORD, JWT_SECRET
 npm start                                # dashboard: http://localhost:4000
 ```
 
-`#` wala password `.env` mein double quotes ke andar likho. Database ke baghair tool memory mein
-chalta hai (restart par data jata hai), asal use ke liye `DATABASE_URL` do.
+Write a password that contains `#` inside double quotes in `.env`. Without a database the tool
+runs in memory (data is lost on restart). For real use, set `DATABASE_URL`.
 
-## Test mode aur Live mode
+## Test mode and Live mode
 
-Jab tak Meta ke credentials nahi lagte, tool **Test mode** mein chalta hai: poora app chalta hai
-lekin koi asal message nahi jata. Dashboard ke Settings mein number connect karo (Phone number ID,
-access token, app secret), phir Meta ke webhook mein dashboard ka Callback URL aur Verify token
-lagao. Poore steps `whatsapp-tool/README.md` aur `whatsapp-tool/docs/DEPLOY.md` mein hain.
+Until Meta credentials are set, the tool runs in **Test mode**: the whole app works
+but no real message is sent. In the dashboard Settings, connect the number (Phone number ID,
+access token, app secret), then put the dashboard's Callback URL and Verify token
+in Meta's webhook. The full steps are in `whatsapp-tool/README.md` and `whatsapp-tool/docs/DEPLOY.md`.
 
-## Hosted OmniSocial se status dikhana
+## Showing status from hosted OmniSocial
 
-Browser sirf wohi cross-origin parhne deta hai jo server allow kare. Tool sirf `GET /health` aur
-`GET /ready` par CORS deta hai (in mein token ya customer data nahi hota), aur sirf localhost ya
-`STATUS_CORS_ORIGINS` mein likhe origin ke liye. Hosted OmniSocial ka address wahan likho, maslan
-`STATUS_CORS_ORIGINS=https://asaddev42.github.io`. Login, inbox, orders aur settings par CORS nahi.
+A browser only lets you read cross-origin what the server allows. The tool gives CORS only on `GET /health` and
+`GET /ready` (these have no token or customer data), and only for localhost or an origin listed in
+`STATUS_CORS_ORIGINS`. Write the address of the hosted OmniSocial there, for example
+`STATUS_CORS_ORIGINS=https://asaddev42.github.io`. Login, inbox, orders and settings have no CORS.
 
-## Ye kya nahi hai
+## What this is not
 
-- GitHub Pages par nahi chalta. Pages sirf OmniSocial ka static tool dikhata hai; WhatsApp tool
-  ko Node server chahiye (apna computer, VPS, Docker, ya Prisma Compute/Render).
-- Store ka connection optional hai. Bina store ke tool test products dikhata hai.
-- `render.yaml` is repo mein nahi hai (wo Candy store ke repo ke root par tha). Render par chalana ho
-  to `whatsapp-tool/Dockerfile` se Docker web service banao.
+- It does not run on GitHub Pages. Pages only shows OmniSocial's static tool; the WhatsApp tool
+  needs a Node server (your own computer, a VPS, Docker, or Prisma Compute/Render).
+- The store connection is optional. Without a store the tool shows test products.
+- `render.yaml` is not in this repo (it was at the root of the Candy store repo). To run on Render,
+  make a Docker web service from `whatsapp-tool/Dockerfile`.
 
 ## Tests
 
@@ -55,5 +54,5 @@ Browser sirf wohi cross-origin parhne deta hai jo server allow kare. Tool sirf `
 cd whatsapp-tool
 npm run typecheck
 npm test        # 198 tests
-npm run smoke   # end-to-end, test mode, koi secret nahi
+npm run smoke   # end-to-end, test mode, no secrets
 ```

@@ -101,7 +101,7 @@ test('Cycle4 54: bohat purani ready post khud publish nahi hoti', async () => {
   });
   const mine = results.find((r) => r.postId === Number(info.lastInsertRowid));
   assert.strictEqual(mine.state, 'copy_paste');
-  assert.match(mine.detail, /purani due/);
+  assert.match(mine.detail, /overdue for/);
 });
 
 test('Cycle4 78: updated_at har table mein, trigger se badalta hai', () => {
@@ -124,7 +124,7 @@ test('Cycle4 89: direct token browser se default band hai', async () => {
   const done = await call('POST', '/api/connections/complete',
     { connection_id: start.json.connection_id, state: start.json.state, access_token: 'browser-token' }, token);
   assert.strictEqual(done.status, 400);
-  assert.match(done.json.error, /Direct token browser se nahi/);
+  assert.match(done.json.error, /Tokens are not accepted directly from the browser/);
   const row = db.prepare('SELECT status, access_token_enc FROM social_connections WHERE id = ?')
     .get(start.json.connection_id);
   assert.notStrictEqual(row.status, 'connected');

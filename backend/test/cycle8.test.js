@@ -151,7 +151,7 @@ test('Cycle8 232/237/238/243/245: CLI had, dialog queue, truncation, save marker
   assert.ok(appJs.includes('askQueue') && appJs.includes('sm-save-marker'));
   assert.ok(appJs.includes('comment:hasVisible(_str(x.comment,5000))'));
   const mcp = fs.readFileSync(path.join(root, 'backend/mcp-server.js'), 'utf8');
-  assert.ok(mcp.includes('OMNI_USER_ID positive integer'));
+  assert.ok(mcp.includes('OMNI_USER_ID must be a positive integer'));
 });
 
 test('Cycle8 229/230: MCP viewer ko email chhupi, result likhna band', async () => {
@@ -180,7 +180,7 @@ test('Cycle8 229/230: MCP viewer ko email chhupi, result likhna band', async () 
   });
   assert.ok(out.includes('•••@x.com'), out);
   assert.ok(!out.includes('owner@x.com'), out);
-  assert.ok(out.includes('result likhne ki ijazat nahi'), out);
+  assert.ok(out.includes('You do not have permission to record results for posts of this team'), out);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 

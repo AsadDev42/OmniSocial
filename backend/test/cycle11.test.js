@@ -190,7 +190,7 @@ test('Cycle11 298/303/304/305/309/310/311/312/319/320/321: tool, website aur SW 
   assert.ok(appJs.includes('Cycle 11 (298)'), 'login par puranay hash saaf hotay hain');
   assert.ok(!appJs.includes('version:Number.isInteger(d.sync_version)?d.sync_version:null}))}catch(e){}\n    loadConnections'),
     'login wala d wala bug gaya');
-  assert.ok(sw.includes('omnisocial-v41') && sw.includes('"./404.html"'), 'SW anjaan rastay par 404');
+  assert.ok(sw.includes('omnisocial-v42') && sw.includes('"./404.html"'), 'SW anjaan rastay par 404');
   assert.ok(sw.includes('self.registration.scope'), 'SW sirf apnay scope ki file cache karta hai');
   assert.ok(webJs.includes('Intl.Segmenter'), 'website emoji aik character ginti hai');
   assert.ok(appJs.includes('charCount(text)>LIMITS[plat]'), 'bulk emoji ginati sahi hai');

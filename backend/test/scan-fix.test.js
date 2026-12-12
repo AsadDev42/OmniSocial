@@ -64,7 +64,7 @@ test('Scan 2: http://[::1] backend address 127.0.0.1 banta hai (CSP IPv6 literal
     'CSP local backend ko ijazat deti hai');
   assert.ok(appJs.includes('replace(/^http:\\/\\/\\[::1\\]/i,"http://127.0.0.1")'),
     'input/import/load par [::1] 127.0.0.1 banta hai');
-  assert.ok(appJs.includes('[::1] ki jagah 127.0.0.1 likho'),
+  assert.ok(appJs.includes('Use 127.0.0.1 instead of [::1]'),
     'purana save shuda address saaf wajah deta hai, gumrah kun error nahi');
 });
 

@@ -121,7 +121,7 @@ test('Cycle29 747/748: purani queue row aur retry sach note', async () => {
   const retry = await call('POST', `/api/queue/${post.json.id}/retry`,
     {}, owner.token);
   assert.strictEqual(retry.status, 200, JSON.stringify(retry.json));
-  assert.ok(retry.json.note.includes('pehle publish ho chuki'),
+  assert.ok(retry.json.note.includes('was already published'),
     'fail entry saaf honay par bhi asal haalat ati hai: ' + retry.json.note);
   const sched = fs.readFileSync(path.join(root, 'backend/src/scheduler.js'), 'utf8');
   assert.ok(sched.includes('postDueKarachi(post)); // Cycle 29 (747)'),
@@ -138,10 +138,10 @@ test('Cycle29 749: share note asal wajah kehta hai', async () => {
   const changes = await call('POST', `/api/share/${share.json.token}/comment`,
     { name: 'Client', decision: 'changes', body: 'badlo' });
   assert.strictEqual(changes.status, 201, JSON.stringify(changes.json));
-  assert.ok(changes.json.note.includes('pehle posted hai'),
+  assert.ok(changes.json.note.includes('is already posted'),
     'posted post par ready wali baat nahi: ' + changes.json.note);
   const appSrc = fs.readFileSync(path.join(root, 'backend/src/app.js'), 'utf8');
-  assert.ok(appSrc.includes('Link bananay wala ab is team mein admin/owner nahi hai'),
+  assert.ok(appSrc.includes('The person who created the link is no longer an admin or owner in this team'),
     'team chhorne walay creator ki wajah sach hai');
 });
 
@@ -172,7 +172,7 @@ test('Cycle29 744/745/751: CSV aur backup round-trip', () => {
 
 test('Cycle29 752: docs, cache aur ginati sach hai', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
+  assert.ok(sw.includes('omnisocial-v42'), 'cache v40 hai');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md',
     'FINAL-REPORT.md', 'REQUIREMENTS.md', 'FLOW-LOGIC.md', 'CHANGELOG.md']) {
     const t = fs.readFileSync(path.join(root, f), 'utf8');
