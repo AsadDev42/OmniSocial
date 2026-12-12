@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Privacy — OmniSocial</title>
+<meta name="description" content="OmniSocial privacy: no account, no tracking, your data stays in your own browser.">
+<link rel="canonical" href="https://asaddev42.github.io/OmniSocial/privacy.html">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%2319191b'/><circle cx='50' cy='50' r='14' fill='%238b5cf6'/></svg>">
+<link rel="stylesheet" href="design-tokens.css">
+<style>
+  *{box-sizing:border-box;margin:0}
+  body{background:var(--color-bg);color:var(--color-text);font-family:var(--font-sans);line-height:1.6;font-size:var(--text-read)}
+  .wrap{max-width:720px;margin:auto;padding:var(--space-12) var(--space-6)}
+  h1{font-size:var(--text-2xl);font-weight:var(--weight-semibold);letter-spacing:-.01em;margin-bottom:var(--space-6)}
+  h2{font-size:var(--text-lg);font-weight:var(--weight-semibold);margin:var(--space-8) 0 var(--space-2)}
+  p{color:var(--color-text-secondary);margin-bottom:var(--space-3)}
+  a{color:var(--color-text)}
+  :focus-visible{outline:none;box-shadow:var(--focus-ring)}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>Privacy</h1>
+  <p>Short version: OmniSocial has no account, no server and no tracking. There is nothing to collect.</p>
+  <h2>Your data</h2>
+  <p>Posts, outreach notes, account notes and analytics records live in your own browser, in localStorage. They never leave your device unless you export a backup file yourself. Clearing your browser data deletes them, so export a backup from the Library now and then.</p>
+  <h2>Passwords</h2>
+  <p>OmniSocial never asks for a social media password. If you connect accounts through an MCP service such as BulkPublish, that connection happens on the platform's own OAuth screen, and the API key stays in your local config file, never in this tool or its code.</p>
+  <h2>Tracking</h2>
+  <p>No analytics, no cookies, no pixels on this site or in the tool.</p>
+  <h2>Contact</h2>
+  <p>Asad Farooq, Pixel2Tech, Lahore. <a href="https://pixel2tech.com" target="_blank" rel="noopener noreferrer">pixel2tech.com</a></p>
+  <p><a href="website/">Back to OmniSocial</a></p>
+</main>
+</body>
+</html>

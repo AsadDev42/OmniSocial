@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>OmniSocial — Free Social Media Scheduler in One File</title>
 <meta name="description" content="OmniSocial is a free social media scheduler: post queue, calendar and brand outreach for Instagram, LinkedIn, YouTube, TikTok, X and Threads. No login, data stays in your browser.">
 <meta name="author" content="Asad Farooq — Pixel2Tech">
@@ -24,7 +26,7 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
 {"@type":"WebSite","@id":"https://asaddev42.github.io/OmniSocial/website/#website","url":"https://asaddev42.github.io/OmniSocial/website/","name":"OmniSocial","inLanguage":"en"},
-{"@type":"SoftwareApplication","@id":"https://asaddev42.github.io/OmniSocial/website/#app","name":"OmniSocial","applicationCategory":"BusinessApplication","operatingSystem":"Web browser","url":"https://asaddev42.github.io/OmniSocial/","description":"Free social media scheduler with post queue, content calendar and brand outreach tracking in one HTML file. Optional MCP publishing.","offers":{"@type":"Offer","price":"0","priceCurrency":"PKR"},"author":{"@type":"Person","name":"Asad Farooq","url":"https://pixel2tech.com"},"isAccessibleForFree":true},
+{"@type":"SoftwareApplication","@id":"https://asaddev42.github.io/OmniSocial/website/#app","name":"OmniSocial","applicationCategory":"BusinessApplication","operatingSystem":"Web browser","url":"https://asaddev42.github.io/OmniSocial/","description":"Free social media scheduler with post queue, content calendar and brand outreach tracking in one HTML file. Optional MCP publishing.","offers":{"@type":"Offer","price":"0","priceCurrency":"PKR"},"author":{"@type":"Person","name":"Asad Farooq","url":"https://pixel2tech.com","sameAs":["https://github.com/AsadDev42","https://pixel2tech.com"]},"sameAs":["https://github.com/AsadDev42/OmniSocial"],"isAccessibleForFree":true},
 {"@type":"FAQPage","mainEntity":[
 {"@type":"Question","name":"Where does my data go?","acceptedAnswer":{"@type":"Answer","text":"Nowhere. Everything sits in your browser localStorage. Export a backup from the Library."}},
 {"@type":"Question","name":"Does it publish directly?","acceptedAnswer":{"@type":"Answer","text":"Not by itself, it is copy-paste. Connect an MCP server such as BulkPublish and direct publishing and scheduling work."}},
@@ -171,7 +173,7 @@
       <p>I am a video editor. Every day I had to handle 4 Instagram accounts, LinkedIn, Facebook, YouTube, TikTok, X and Threads, and every app opened separately. So I built my own free social media scheduler: post queue, content calendar and brand outreach in one place. It worked, so I made it free for everyone.</p>
       <div class="row">
         <a class="btn big" href="../index.html">Open the tool</a>
-        <a class="quiet" href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener">The code is on GitHub</a>
+        <a class="quiet" href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener noreferrer">The code is on GitHub</a>
       </div>
       <div class="small">I am Asad Farooq, from Lahore, and I run Pixel2Tech. There is no login. Your data stays in your browser, not on my server. There is no server.</div>
     </div>
@@ -313,7 +315,7 @@
     <h2>That is it. Open the tool and queue your first post</h2>
     <div class="row">
       <a class="btn big" href="../index.html">Open OmniSocial</a>
-      <a class="quiet" href="https://pixel2tech.com" target="_blank" rel="noopener">pixel2tech.com</a>
+      <a class="quiet" href="https://pixel2tech.com" target="_blank" rel="noopener noreferrer">pixel2tech.com</a>
     </div>
   </div>
 </main>
@@ -322,9 +324,9 @@
   <div class="wrap">
     <span>OmniSocial, a tool by Asad Farooq. Pixel2Tech, Lahore</span>
     <span class="right">
-      <a href="#kaam">Features</a> &nbsp;&nbsp; <a href="#mcp">MCP publishing</a> &nbsp;&nbsp; <a href="#faq">Questions</a> &nbsp;&nbsp; <a href="../index.html">Tool</a> &nbsp;&nbsp;
-      <a href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener">GitHub</a> &nbsp;&nbsp;
-      <a href="https://pixel2tech.com" target="_blank" rel="noopener">pixel2tech.com</a>
+      <a href="#kaam">Features</a> &nbsp;&nbsp; <a href="#mcp">MCP publishing</a> &nbsp;&nbsp; <a href="#faq">Questions</a> &nbsp;&nbsp; <a href="../index.html">Tool</a> &nbsp;&nbsp; <a href="../privacy.html">Privacy</a> &nbsp;&nbsp;
+      <a href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener noreferrer">GitHub</a> &nbsp;&nbsp;
+      <a href="https://pixel2tech.com" target="_blank" rel="noopener noreferrer">pixel2tech.com</a>
     </span>
   </div>
 </footer>

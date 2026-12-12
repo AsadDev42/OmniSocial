@@ -1,5 +1,13 @@
 # OmniSocial — Changelog
 
+## Final sweep — 2026-12-12
+
+- Security: mukammal XSS escape, safe links (sirf http/https), import
+  validation aur sanitization, CSP + referrer meta, SECURITY.md
+- Accessibility: aria-labels, toast aria-live
+- privacy.html page, footer aur sitemap mein link, schema sameAs
+- FINAL-REPORT.md: poora sweep aur baqi Asad ke steps
+
 ## Competitor research ke baad behtariyan — 2026-12-12
 
 10 competitors (Buffer, Later, Hootsuite, Metricool, SocialBee, Publer,

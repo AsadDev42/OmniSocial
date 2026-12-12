@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>OmniSocial Tool — Free Social Media Scheduler</title>
 <meta name="description" content="Open OmniSocial: free social media scheduler with post queue, content calendar, brand outreach and analytics. No login, data stays in your browser.">
 <meta name="robots" content="noindex, follow">
@@ -215,14 +217,14 @@
       <div class="side">
         <div class="field"><label class="flabel" for="p-platform">Platform</label>
           <select id="p-platform"><option>Instagram</option><option>LinkedIn</option><option>Facebook</option><option>YouTube</option><option>TikTok</option><option>X (Twitter)</option><option>Threads</option></select></div>
-        <div class="field"><label class="flabel" for="p-date">Date</label><input type="date" id="p-date"></div>
-        <div class="field"><label class="flabel" for="p-time">Time</label><input type="time" id="p-time"></div>
+        <div class="field"><label class="flabel" for="p-date">Date</label><input type="date" id="p-date" aria-label="Post ki date"></div>
+        <div class="field"><label class="flabel" for="p-time">Time</label><input type="time" id="p-time" aria-label="Post ka waqt"></div>
         <div class="field"><label class="flabel" for="p-status">Status</label>
           <select id="p-status"><option value="draft">Draft</option><option value="review">Review — client ko dikhana hai</option><option value="ready">Ready</option><option value="posted">Posted</option></select></div>
         <div class="field"><label class="flabel" for="p-media">Photo ya video ka link</label>
-          <input id="p-media" placeholder="Drive ka link waghera"></div>
+          <input id="p-media" aria-label="Media link" placeholder="Drive ka link waghera"></div>
         <div class="field"><label class="flabel" for="p-comment">Pehla comment (hashtags yahan)</label>
-          <input id="p-comment" placeholder="#videoeditor #reels"></div>
+          <input id="p-comment" aria-label="Pehla comment, hashtags" placeholder="#videoeditor #reels"></div>
         <div class="field"><label class="flabel" for="p-recycle">Dobara chalana hai?</label>
           <select id="p-recycle"><option value="0">Nahi, aik dafa</option><option value="7">Har 7 din baad</option><option value="14">Har 14 din baad</option><option value="30">Har 30 din baad</option></select></div>
       </div>
@@ -266,8 +268,8 @@
       <div class="desc" id="connect-summary" style="color:var(--color-text-secondary);font-size:var(--text-sm);margin:var(--space-1) 0 var(--space-4)"></div>
       <div class="row">
         <a href="https://app.bulkpublish.com" target="_blank" rel="noopener"><button class="btn">BulkPublish kholo</button></a>
-        <a href="MCP-CONNECT.md" target="_blank"><button class="ghost">MCP guide</button></a>
-        <a href="ONBOARDING.md" target="_blank"><button class="ghost">Shuruaat ki guide</button></a>
+        <a class="ghost" href="MCP-CONNECT.md" target="_blank" rel="noopener noreferrer">MCP guide</a>
+        <a class="ghost" href="ONBOARDING.md" target="_blank" rel="noopener noreferrer">Shuruaat ki guide</a>
       </div>
     </div>
     <div class="list" id="connect-list"></div>
@@ -306,8 +308,8 @@
     <h2>Link in bio</h2>
     <p class="sub" style="margin-bottom:var(--space-3)">Bio mein aik hi link ata hai, is liye apne saaray links ki list yahan banao. Copy karke jahan chaho lagao — caption mein, bio page par, ya client ko bhejo.</p>
     <div class="row" style="margin-bottom:var(--space-4)">
-      <input id="bio-name" placeholder="Naam, maslan Portfolio" style="flex:1;min-width:160px">
-      <input id="bio-url" placeholder="https://..." style="flex:2;min-width:200px">
+      <input id="bio-name" aria-label="Link ka naam" placeholder="Naam, maslan Portfolio" style="flex:1;min-width:160px">
+      <input id="bio-url" aria-label="Link ka address" placeholder="https://..." style="flex:2;min-width:200px">
       <button class="btn" onclick="addBio()">Add karo</button>
       <button class="ghost" onclick="copyBio()">Poori list copy</button>
     </div>
@@ -324,7 +326,7 @@
     </div>
   </section>
 </main>
-<div id="toast" role="status"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 
 <script>
 const PLATFORMS=[
@@ -376,7 +378,9 @@ const CONNECT_PLATFORMS=[
  {name:"Threads",hint:"Apna account",color:"#aaaaaa"}];
 let notes=store.get("sm-notes",{}),posts=store.get("sm-posts",[]),stats=store.get("sm-stats",[]),outreach=store.get("sm-outreach",[]),connected=store.get("sm-connected",{}),bio=store.get("sm-bio",[]);
 let editId=null,toastTimer=null;
-const esc=s=>String(s).replace(/</g,"&lt;").replace(/"/g,"&quot;");
+const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const safeUrl=u=>{try{const x=new URL(String(u));return(x.protocol==="http:"||x.protocol==="https:")?x.href:""}catch(e){return""}};
+const numId=v=>Number.isFinite(+v)?+v:0;
 function toast(msg){
   const el=document.getElementById("toast");
   el.textContent=msg;el.classList.add("show");
@@ -409,18 +413,18 @@ document.getElementById("nav").addEventListener("click",e=>{
 
 function postHTML(p){
   return `<div class="item"><div class="main">
-    <div class="meta"><span>${p.platform}</span><span>${p.date||"date nahi lagi"}${p.time?" "+p.time:""}</span><span class="badge ${p.status}">${{draft:"Draft",review:"Review mein hai",ready:"Ready",posted:"Posted"}[p.status]||p.status}</span></div>
+    <div class="meta"><span>${esc(p.platform)}</span><span>${esc(p.date||"date nahi lagi")}${p.time?" "+esc(p.time):""}</span><span class="badge ${esc(p.status)}">${{draft:"Draft",review:"Review mein hai",ready:"Ready",posted:"Posted"}[p.status]||p.status}</span></div>
     <div class="text">${esc(p.text)}</div>
     ${p.comment?`<div class="desc" style="margin-top:2px">Pehla comment: ${esc(p.comment)}</div>`:""}
-    ${p.recycle?`<div class="desc" style="margin-top:2px">Har ${p.recycle} din baad dobara chalegi</div>`:""}
-    ${p.media?`<div class="meta" style="margin-top:4px">Media: <a href="${esc(p.media)}" target="_blank" rel="noopener">${esc(p.media)}</a></div>`:""}
+    ${p.recycle?`<div class="desc" style="margin-top:2px">Har ${esc(p.recycle)} din baad dobara chalegi</div>`:""}
+    ${safeUrl(p.media)?`<div class="meta" style="margin-top:4px">Media: <a href="${esc(safeUrl(p.media))}" target="_blank" rel="noopener noreferrer">${esc(p.media)}</a></div>`:""}
   </div><div class="acts">
-    <button class="plain" onclick="copyPost(${p.id})">Copy</button>
-    <button class="plain" onclick="editPost(${p.id})">Edit</button>
-    <button class="plain" onclick="dupPost(${p.id})">Duplicate</button>
-    <button class="plain" onclick="recyclePost(${p.id})">Phir chalao</button>
-    <button class="plain" onclick="cycleStatus(${p.id})">Status badlo</button>
-    <button class="plain" onclick="delPost(${p.id})">Delete</button>
+    <button class="plain" onclick="copyPost(${numId(p.id)})">Copy</button>
+    <button class="plain" onclick="editPost(${numId(p.id)})">Edit</button>
+    <button class="plain" onclick="dupPost(${numId(p.id)})">Duplicate</button>
+    <button class="plain" onclick="recyclePost(${numId(p.id)})">Phir chalao</button>
+    <button class="plain" onclick="cycleStatus(${numId(p.id)})">Status badlo</button>
+    <button class="plain" onclick="delPost(${numId(p.id)})">Delete</button>
   </div></div>`;
 }
 function renderDash(){
@@ -530,7 +534,7 @@ function renderCal(){
   for(let d=1;d<=days;d++){
     const ds=y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0");
     const dayPosts=posts.filter(p=>p.date===ds);
-    html+=`<div class="day ${d===today?"today":""}" onclick="calDay('${ds}')"><div class="dnum">${d}${d===today?" (aaj)":""}</div>${dayPosts.map(p=>`<div class="chip"><b style="color:var(--color-text);font-weight:var(--weight-medium)">${p.platform}</b> ${esc(p.text.slice(0,28))}…</div>`).join("")}</div>`;
+    html+=`<div class="day ${d===today?"today":""}" onclick="calDay('${ds}')"><div class="dnum">${d}${d===today?" (aaj)":""}</div>${dayPosts.map(p=>`<div class="chip"><b style="color:var(--color-text);font-weight:var(--weight-medium)">${esc(p.platform)}</b> ${esc(p.text.slice(0,28))}…</div>`).join("")}</div>`;
   }
   document.getElementById("cal").innerHTML=html;
 }
@@ -571,13 +575,13 @@ function outreachHTML(o){
   const days=Math.floor((Date.now()-new Date(o.date))/86400000);
   const due=o.status==="sent"&&days>=3?"Follow-up due hai":o.status==="followup"&&days>=7?"Doosra follow-up due hai":"";
   return `<div class="item"><div class="main">
-    <div class="meta"><span>${o.from} se gaya</span><span>${o.date}</span><span>${days===0?"aaj":days+" din pehle"}</span>
+    <div class="meta"><span>${esc(o.from)} se gaya</span><span>${esc(o.date)}</span><span>${days===0?"aaj":days+" din pehle"}</span>
     <span class="badge ${o.status==="replied"?"posted":"ready"}">${{sent:"DM gaya",followup:"Follow-up gaya",replied:"Jawab aya"}[o.status]||o.status}</span>
     ${due?`<span class="badge due">${due}</span>`:""}</div>
     <div class="text">${esc(o.brand)}</div></div>
   <div class="acts">
-    <button class="plain" onclick="cycleOutreach(${o.id})">Status badlo</button>
-    <button class="plain" onclick="delOutreach(${o.id})">Delete</button></div></div>`;
+    <button class="plain" onclick="cycleOutreach(${numId(o.id)})">Status badlo</button>
+    <button class="plain" onclick="delOutreach(${numId(o.id)})">Delete</button></div></div>`;
 }
 function renderOutreach(){
   const el=document.getElementById("outreach-list");
@@ -595,7 +599,7 @@ function renderStats(){
     const diff=prev&&prev.platform===s.platform?(+s.followers)-(+prev.followers):null;
     const growth=diff===null?"":diff>0?`, pichlay record se <span class="ok">${diff.toLocaleString("en")} zyada</span>`:diff<0?`, pichlay record se <span style="color:var(--color-danger)">${Math.abs(diff).toLocaleString("en")} kam</span>`:", pichlay record jaisa hi";
     return `<div class="item"><div class="main">
-    <div class="meta"><span>${s.date}</span><span>${s.platform}</span></div>
+    <div class="meta"><span>${esc(s.date)}</span><span>${esc(s.platform)}</span></div>
     <div class="text"><b style="font-weight:var(--weight-medium)">${Number(s.followers).toLocaleString("en")}</b> followers, reach ${Number(s.reach).toLocaleString("en")}${growth}</div>
     <div class="bar" style="max-width:420px"><i style="width:${Math.round((+s.followers||0)/max*100)}%"></i></div>
   </div></div>`;}).join("");
@@ -609,15 +613,17 @@ function addStat(){
 }
 function renderBio(){const el=document.getElementById("bio-list");
   el.innerHTML=bio.length?bio.map((b,i)=>`<div class="item"><div class="main">
-    <div class="title">${esc(b.name)}</div><div class="desc"><a href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.url)}</a></div></div>
-    <div class="acts"><button class="plain" onclick="navigator.clipboard.writeText('${esc(b.url)}').then(()=>toast('Link copy ho gaya'))">Copy</button>
+    <div class="title">${esc(b.name)}</div><div class="desc">${safeUrl(b.url)?`<a href="${esc(safeUrl(b.url))}" target="_blank" rel="noopener noreferrer">${esc(b.url)}</a>`:esc(b.url)}</div></div>
+    <div class="acts"><button class="plain" onclick="copyBioLink(${i})">Copy</button>
     <button class="plain" onclick="bio.splice(${i},1);store.set('sm-bio',bio);renderBio()">Delete</button></div></div>`).join(""):
     '<div class="empty"><b>Abhi koi link nahi.</b> Portfolio ka link pehle add karo, wahi sab se zyada kaam ata hai.</div>';}
 function addBio(){const name=document.getElementById("bio-name").value.trim(),url=document.getElementById("bio-url").value.trim();
   if(!name||!url)return toast("Naam aur link dono likho");
+  if(!safeUrl(url))return toast("Link http ya https se shuru hona chahiye");
   bio.push({name:name,url:url});store.set("sm-bio",bio);
   document.getElementById("bio-name").value="";document.getElementById("bio-url").value="";
   renderBio();toast("Link add ho gaya");}
+function copyBioLink(i){if(bio[i])navigator.clipboard.writeText(bio[i].url).then(()=>toast("Link copy ho gaya"));}
 function copyBio(){if(!bio.length)return toast("Pehle link add karo");
   navigator.clipboard.writeText(bio.map(b=>b.name+": "+b.url).join("\n")).then(()=>toast("Poori list copy ho gayi"));}
 function exportData(){
@@ -627,10 +633,22 @@ function exportData(){
 }
 function importData(input){
   const file=input.files[0];if(!file)return;
-  file.text().then(t=>{const d=JSON.parse(t);
-    posts=d.posts||[];notes=d.notes||{};stats=d.stats||[];outreach=d.outreach||[];connected=d.connected||{};bio=d.bio||[];
+  if(file.size>2097152)return toast("File bohat bari hai, 2 MB se chhoti backup file do");
+  file.text().then(t=>{
+    let d;try{d=JSON.parse(t)}catch(e){return toast("Ye backup file sahi nahi hai")}
+    if(!d||typeof d!=="object"||Array.isArray(d))return toast("Ye backup file sahi nahi hai");
+    const arr=v=>Array.isArray(v)?v.slice(0,5000):[],str=(v,n)=>String(v??"").slice(0,n||500);
+    const postStatus=["draft","review","ready","posted"],outStatus=["sent","followup","replied"];
+    posts=arr(d.posts).filter(p=>p&&typeof p==="object").map(p=>({id:numId(p.id)||Date.now()+Math.random(),platform:str(p.platform,40),text:str(p.text,5000),comment:str(p.comment,1000),media:safeUrl(p.media),date:str(p.date,20),time:str(p.time,10),status:postStatus.includes(p.status)?p.status:"draft",recycle:[7,14,30].includes(+p.recycle)?+p.recycle:0}));
+    outreach=arr(d.outreach).filter(o=>o&&typeof o==="object").map(o=>({id:numId(o.id)||Date.now()+Math.random(),brand:str(o.brand,120),from:str(o.from,60),date:str(o.date,20),status:outStatus.includes(o.status)?o.status:"sent"}));
+    stats=arr(d.stats).filter(s=>s&&typeof s==="object").map(s=>({date:str(s.date,20),platform:str(s.platform,40),followers:+s.followers||0,reach:+s.reach||0}));
+    bio=arr(d.bio).filter(b=>b&&typeof b==="object"&&safeUrl(b.url)).map(b=>({name:str(b.name,120),url:safeUrl(b.url)}));
+    notes={};if(d.notes&&typeof d.notes==="object"&&!Array.isArray(d.notes))Object.keys(d.notes).slice(0,50).forEach(k=>notes[str(k,40)]=str(d.notes[k],500));
+    connected={};if(d.connected&&typeof d.connected==="object"&&!Array.isArray(d.connected))CONNECT_PLATFORMS.forEach(p=>connected[p.name]=!!d.connected[p.name]);
     store.set("sm-posts",posts);store.set("sm-notes",notes);store.set("sm-stats",stats);store.set("sm-outreach",outreach);store.set("sm-connected",connected);store.set("sm-bio",bio);
-    renderAll();toast("Data import ho gaya");});
+    renderAll();toast("Data import ho gaya");
+  }).catch(()=>toast("Import nahi ho saka, file dobara check karo"));
+  input.value="";
 }
 function updateCount(){
   const plat=document.getElementById("p-platform").value,lim=LIMITS[plat]||2200,n=document.getElementById("p-text").value.length;
