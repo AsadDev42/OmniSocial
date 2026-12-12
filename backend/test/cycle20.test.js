@@ -189,7 +189,7 @@ test('Cycle20 538/539: sync natural key, editor posted wapis nahi karta', async 
     'naam ke harf farq par duplicate set nahi banta');
   // editor posted ko draft nahi karta
   const team = await call('POST', '/api/posts', { platform: 'Instagram',
-    text: 'posted20', date: karachiToday(), status: 'review', workspace_id: wsId }, editor.token);
+    text: 'posted20', date: karachiToday(), time: '00:00', status: 'review', workspace_id: wsId }, editor.token);
   await call('PUT', `/api/posts/${team.json.id}`, { status: 'ready' }, owner.token);
   await call('PUT', `/api/posts/${team.json.id}`, { status: 'posted' }, owner.token);
   assert.strictEqual((await call('PUT', `/api/posts/${team.json.id}`,

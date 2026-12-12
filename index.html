@@ -210,14 +210,14 @@
   </section>
 
   <section id="s-queue" class="section">
-    <h2 class="pagetitle">Post queue</h2><p class="sub">Ready posts are planned, not published. Reorder posts with the move buttons or drag.</p>
+    <h2 class="pagetitle">Post queue</h2><p class="sub">Ready means planned, not published. Use move buttons or drag.</p>
     <button type="button" class="ghost small qfilter-btn" id="q-filter-toggle" aria-controls="q-toolbar q-chips" aria-expanded="false" data-act="toggleQueueFilter" data-ev="click" data-args='["$this"]'>Filters</button>
     <div class="toolbar" id="q-toolbar">
       <input id="q-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search posts" placeholder="Search posts ( / )" data-act="debouncedRender" data-ev="input" data-args='["renderPosts"]'>
       <select id="q-filter" class="sr-only" tabindex="-1" aria-label="Filter by status" data-act="renderPosts" data-ev="change"><option value="">All statuses</option><option value="draft">Draft</option><option value="review">In review</option><option value="ready">Ready</option><option value="posted">Posted</option></select>
       <select id="q-platform" aria-label="Filter by platform" data-act="renderPosts" data-ev="change"><option value="">All platforms</option></select>
       <select id="q-sort" aria-label="Sort" data-act="renderPosts" data-ev="change">
-        <option value="date" selected>Date</option>
+        <option value="date" selected>Post date</option>
         <option value="manual">Manual order</option>
         <option value="new">Newest first</option>
         <option value="platform">Platform</option>
@@ -688,6 +688,7 @@
 </dialog>
 
 <script src="backend/vendor/x-text.js" defer></script>
+<script src="backend/vendor/post-clock.js" defer></script>
 <script src="app.js" defer></script>
 </body>
 </html>

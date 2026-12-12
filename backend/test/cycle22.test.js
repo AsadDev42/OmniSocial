@@ -268,3 +268,35 @@ test('Cycle22 tool/website/docs fixes: 579, 588-593, 596', () => {
   const sec = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
   assert.ok(sec.includes('cache v40'), 'SECURITY cache v40 kehta hai');
 });
+
+test('DST scheduling refuses nonexistent or repeated times until corrected', async () => {
+  const { classify } = require('../vendor/post-clock');
+  const { duePosts } = require('../src/scheduler');
+  const cases = [
+    ['2026-03-08','02:30','America/New_York','skipped'],
+    ['2026-03-29','01:30','Europe/London','skipped'],
+    ['2026-11-01','01:30','America/New_York','repeated'],
+    ['2026-10-25','01:30','Europe/London','repeated'],
+  ];
+  for (const [date,time,timezone,kind] of cases) {
+    assert.equal(classify(date,time,timezone).kind,kind);
+    const body = { platform:'Instagram', account:'@clock_fixture', text:'Clock check '+date,
+      date,time,timezone,status:'ready' };
+    assert.equal((await call('POST','/api/posts',body,owner.token)).status,400);
+    const draft = await call('POST','/api/posts',{...body,status:'draft'},owner.token);
+    assert.equal(draft.status,201);
+    // Existing rows may predate validation. Keep them out of the worker and due API.
+    db.prepare("UPDATE posts SET status='ready' WHERE id=?").run(draft.json.id);
+    const after = new Date(date+'T20:00:00.000Z');
+    assert.ok(!duePosts(db,{},after).some(p=>p.id===draft.json.id));
+    const due=await call('GET','/api/posts/due',undefined,owner.token);
+    assert.ok(due.json.posts.every(p=>p.id!==draft.json.id));
+  }
+  assert.deepEqual(classify('2026-10-25','01:30','Europe/London').instants.map(ms=>new Date(ms).toISOString()),
+    ['2026-10-25T00:30:00.000Z','2026-10-25T01:30:00.000Z']);
+  const good=await call('POST','/api/posts',{
+    platform:'Instagram', text:'Documented default time', status:'ready', date:'2026-12-30',timezone:'Asia/Karachi'
+  },owner.token);
+  assert.equal(good.status,201);
+  assert.equal(good.json.time,'09:00');
+});

@@ -98,7 +98,7 @@ test('Cycle19 501/506/507/509/516/521: variant, approval, share, order, outreach
   assert.strictEqual(moved.json.status, 'review', 'naye workspace mein dobara approval');
   // posted par approved_by rehta hai
   const ready = await call('POST', '/api/posts', {
-    platform: 'Instagram', text: 'posted19', date: karachiToday(),
+    platform: 'Instagram', text: 'posted19', date: karachiToday(), time: '00:00',
     status: 'ready', workspace_id: wsId,
   }, owner.token);
   const posted = await call('PUT', `/api/posts/${ready.json.id}`,

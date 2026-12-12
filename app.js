@@ -327,32 +327,16 @@ function readComposerVariants(){
 const effectiveVariant=p=>captionChoice(p?.platform,p?.text,p?.variants).text; /* Cycle 32 (797) */ /* Cycle 21 (560) */
 /* Cycle 19 (518): post ka waqt us ke timezone mein hai, tartib/overdue
    asal waqt par hai, sirf date/time wali string par nahi */
-const utcMs29=(y,mo,d,h,mi)=>{const x=new Date(Date.UTC(2000,mo,d,h||0,mi||0));x.setUTCFullYear(y);return x.getTime();}; /* Cycle 29 (732): saal 0099 bhi asal hai */
-const postDueMs=p=>{
-  if(!p||!p.date||!validDate(p.date))return Infinity;
-  const time=validTime(p.time)?p.time:"09:00";
-  const tz=p.timezone||"Asia/Karachi";
-  let guess=Date.parse(p.date+"T"+time+":00Z");
-  try{
-    for(let i=0;i<2;i++){
-      const parts=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:tz,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date(guess)).map(x=>[x.type,x.value]));
-      const asUtc=utcMs29(+parts.year,+parts.month-1,+parts.day,+parts.hour,+parts.minute);
-      const want=Date.parse(p.date+"T"+time+":00Z");
-      guess+=want-asUtc;
-    }
-    /* Cycle 22 (575): DST gap wala waqt aglay asal waqt par jata
-       hai, ghanta peeche nahi girta (backend jaisa hisaab) */
-    const wantMs=Date.parse(p.date+"T"+time+":00Z");
-    const gp=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:tz,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date(guess)).map(x=>[x.type,x.value]));
-    const guessWall=utcMs29(+gp.year,+gp.month-1,+gp.day,+gp.hour,+gp.minute);
-    for(let i=guessWall===wantMs?999:-180;i<=180;i++){
-      const cand=guess+i*60000;
-      const parts=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:tz,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date(cand)).map(x=>[x.type,x.value]));
-      const wall=utcMs29(+parts.year,+parts.month-1,+parts.day,+parts.hour,+parts.minute);
-      if(wall>=wantMs){guess=cand;break;}
-    }
-  }catch(e){}
-  return guess;
+/* Cycle 22 (575): shared clock rules flag ambiguous or skipped local times. */
+const wallClock=p=>p?.date?globalThis.OmniPostClock?.classify(p.date,p.time||"09:00",p.timezone||"Asia/Karachi"):null;
+const clockProblem=p=>p?.date?(globalThis.OmniPostClock?.problem(p.date,p.time||"09:00",p.timezone||"Asia/Karachi")??"Reload the app before scheduling this post."):"";
+const postDueMs=p=>{const result=wallClock(p);return result?.kind==="exact"?result.instants[0]:Infinity;};
+const scheduleLabel=p=>{
+  if(!p.date)return "No date";
+  const tz=p.timezone||"Asia/Karachi",clock=wallClock(p);
+  const minutes=clock?.offsetMinutes;
+  const offset=Number.isInteger(minutes)?` (UTC${minutes>=0?"+":"−"}${String(Math.floor(Math.abs(minutes)/60)).padStart(2,"0")}:${String(Math.abs(minutes)%60).padStart(2,"0")})`:"";
+  return (p.time||"09:00 default")+" · "+tz+offset;
 };
 const isOverduePost=p=>!!(p&&p.date&&p.status!=="posted"&&postDueMs(p)<Date.now());
 const linkLikeAccount=v=>typeof v==="string"&&(/:\/\//.test(v)||/\.(com|net|org|io|social)\//i.test(v)||/^@?www\./i.test(v.trim())); /* Cycle 19 (520) + Cycle 36 (887): www. wala domain handle nahi hai */
@@ -446,7 +430,7 @@ function sanitizePosts(v){const rows=dedupeIds(_arr(v).slice(0,50000) /* Cycle 3
   /* Cycle 27 (692): mustaqbil ki date/time wali posted post import
      par draft rehti hai, warna sync server par girta tha aur
      post waqt se pehle posted dikhti thi. */
-  rows.forEach(x=>{if(x.status==="posted"&&x.date&&(x.date>todayInTz(x.timezone)||(x.time&&postDueMs(x)>Date.now())))x.status="draft";});
+  rows.forEach(x=>{if(x.status==="posted"&&x.date&&(x.date>todayInTz(x.timezone)||(x.time&&!clockProblem(x)&&postDueMs(x)>Date.now())))x.status="draft";});
   /* Cycle 31 (773): ready baghair date ya limit se lambi ready/posted
      import par draft rehti hai, warna poora sync server par girta tha.
      Asal shakl variant ho to wahi gini jati hai. */
@@ -705,7 +689,7 @@ function renderNavCounts(){
   setCount("nav-outreach",due?due+" due":freshInbox?freshInbox+" new":"");
   setCount("nav-connect",connectRows().filter(r=>isConnectedAccount(r.platform,r.handle)).length+" connected"); /* Cycle 21 (563): ginati kul se zyada nahi dikhti */
   /* Cycle 23 (614): upcoming post asal due waqt par hai, device tareekh par nahi */
-  const upcoming=posts.filter(p=>p.status!=="posted"&&p.date&&postDueMs(p)>=Date.now()).length;
+  const upcoming=posts.filter(p=>p.status!=="posted"&&p.date&&!clockProblem(p)&&postDueMs(p)>=Date.now()).length;
   setCount("nav-calendar",upcoming?upcoming+" upcoming":"");
   let draft="";try{const dv2=JSON.parse(localStorage.getItem("sm-composer-draft-v2")||"null");
     draft=dv2&&typeof dv2==="object"?(dv2.text||""):(localStorage.getItem("sm-composer-draft")||"");}catch(e){}
@@ -808,6 +792,7 @@ function postHTML(p,selectable){
   const effText=effectiveVariant(p); /* Cycle 32 (810): card wahi dikhata hai jo publish hogi */
   const shownText=charCount(effText)>600?sliceChars(effText,600)+"… (open Edit or Copy for the full caption)":effText;
   const heldDelivery=isDeliveryHeld(p);
+  const timeNote=p.status==="posted"?"":clockProblem(p);
   const manualReady=p.status==="ready"&&isLocalPersonalPost(p);
   const exactProfile=manualReady?savedPostAccount(p):null;
   const manualRecorded=p.status==="posted"&&isLocalPersonalPost(p);
@@ -825,10 +810,11 @@ function postHTML(p,selectable){
   const changeNote=lastReviewDecision?.what?.startsWith("Changes requested:")?lastReviewDecision.what:"";
   const statusLabel=manualReady?"Mark as posted":p.workspace_id&&p.status==="draft"?"Submit for review":"Change status";
   return `<div class="item${selectable&&selectedPosts.has(p.id)?" selected":""}" data-post-id="${numId(p.id)}">${selectable?`<input type="checkbox" class="pick" aria-label="Select post" ${selectedPosts.has(p.id)?"checked":""} data-act="toggleSelect" data-ev="change" data-args='[${numId(p.id)},"$checked"]'>`:""}${editable?'<span class="draghandle" draggable="true" title="Drag to reorder, or use the move buttons" aria-hidden="true">⠿</span>':""}<div class="main">
-    <div class="meta"><span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post")}</span><span>${esc(p.date||"no date")}${p.time?" "+esc(p.time):""}${p.timezone&&p.timezone!=="Asia/Karachi"?" ("+esc(p.timezone)+")":""}</span>${!heldDelivery&&isOverduePost(p)?'<span class="badge due">Overdue</span>':""}${assigneeChip(p)}<span class="badge ${esc(heldDelivery?"due":p.status)}">${heldDelivery?"Delivery unconfirmed":manualRecorded?"Posted · recorded locally":STATUS_LABEL[p.status]||esc(p.status)}</span></div>
+    <div class="meta"><span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post")}</span><span>${p.date?esc(p.date+" · "+scheduleLabel(p)):"No date"}</span>${!heldDelivery&&isOverduePost(p)?'<span class="badge due">Overdue</span>':""}${assigneeChip(p)}<span class="badge ${esc(heldDelivery||timeNote&&p.status==="ready"?"due":p.status)}">${heldDelivery?"Delivery unconfirmed":timeNote&&p.status==="ready"?"Schedule needs review":manualRecorded?"Posted · recorded locally":STATUS_LABEL[p.status]||esc(p.status)}</span></div>
     <div class="text">${esc(shownText)}</div>
     ${p.comment?`<div class="desc mt2">First comment: ${esc(shownComment)}</div>`:""}
     ${reviewContext?`<p class="desc mt2">${esc(reviewContext)}${p.workspace_id&&assigneeOf(p)?" The displayed assignee is visible only on this device.":""}</p>`:""}
+    ${timeNote?`<p class="desc mt2">${esc(timeNote)}</p>`:""}
     ${heldDelivery?'<p class="desc mt2">Check the original attempt before publishing again. OmniSocial has not confirmed delivery.</p>':""}
     ${changeNote?`<p class="desc mt2">${esc(changeNote)}</p>`:""}
     ${p.recycle?`<div class="desc mt2">Repeats every ${esc(p.recycle)} days</div>`:""}
@@ -1160,12 +1146,18 @@ function clearChangedComposerFieldError(...ids){
   if(composerErrorField&&ids.includes(composerErrorField.id))fieldError("");
 }
 for(const type of ["input","change"]){
-  document.getElementById("s-composer").addEventListener(type,e=>clearChangedComposerFieldError(e.target.id),true);
+  document.getElementById("s-composer").addEventListener(type,e=>{
+    clearChangedComposerFieldError(e.target.id);
+    if(["p-date","p-time","p-tz"].includes(e.target.id)){paintTzHint();renderPreview();}
+  },true);
 }
 function paintTzHint(){
   const el=document.getElementById("tz-hint");if(!el)return;
   const tz=(document.getElementById("p-tz")||{}).value||"Asia/Karachi";
-  el.textContent="Scheduled times use this time zone ("+tz+"). Your choice is saved for the next post.";
+  const date=document.getElementById("p-date").value,time=document.getElementById("p-time").value;
+  const schedule={date,time,timezone:tz};
+  el.textContent=date?(clockProblem(schedule)||("Schedule: "+date+" · "+scheduleLabel(schedule)))
+    :"Scheduled times use "+tz+". If no time is set, Ready posts use 09:00.";
 }
 function resetComposerSettings(){
   draftMediaNeedsReattach=false;
@@ -1414,6 +1406,9 @@ async function addPostInner(){
   if((statusVal==="ready"||(statusVal==="posted"&&!keepingPosted))&&(!accountEl.value||accountEl.selectedOptions[0]?.dataset.missing==="true"))
     return fieldError("Select an available account before changing the publishing status.",accountEl);
   if(statusVal==="ready"&&!dateVal)return fieldError("Choose a date before marking the post ready.",document.getElementById("p-date"));
+  const scheduleInput={date:dateVal,time:timeVal,timezone:document.getElementById("p-tz").value||"Asia/Karachi"};
+  const timeIssue=validDate(dateVal)&&(!timeVal||validTime(timeVal))?clockProblem(scheduleInput):"";
+  if((statusVal==="ready"||(statusVal==="posted"&&timeVal))&&timeIssue)return fieldError(timeIssue,document.getElementById("p-time"));
   if(statusVal==="posted"&&dateVal&&dateVal>todayInTz((document.getElementById("p-tz")||{}).value))return fieldError("A posted item cannot have a future date. Use Ready to schedule it.",document.getElementById("p-date")); /* Cycle 13 (352) + 15 (399) */
   if(statusVal==="posted"&&dateVal&&timeVal&&validDate(dateVal)&&validTime(timeVal)
     &&postDueMs({date:dateVal,time:timeVal,timezone:(document.getElementById("p-tz")||{}).value||"Asia/Karachi"})>Date.now())
@@ -1448,7 +1443,7 @@ async function addPostInner(){
     }
   }
   const assigneeVal=(document.getElementById("p-assignee")||{}).value||"";
-  const data={platform:plat,account:accountVal,date:dateVal,time:timeVal,status:statusVal,
+  const data={platform:plat,account:accountVal,date:dateVal,time:timeVal||(statusVal==="ready"?"09:00":""),status:statusVal,
     text:text,media:dataMediaOk(mediaEl.value.trim())?mediaEl.value.trim():safeUrl(mediaEl.value.trim()), /* Cycle 37 (904): link asal href shakl mein save hota hai, phone photo waisi hi */comment:preserveText(commentEl.value), /* Cycle 32 (796) */recycle:+document.getElementById("p-recycle").value,
     workspace_id:wsId,workspace_name:wsObj?wsObj.name:"",variants:variants,post_type:(document.getElementById("p-type")||{}).value||"post",timezone:(document.getElementById("p-tz")||{}).value||"Asia/Karachi",
     history:editingPost&&Array.isArray(editingPost.history)?editingPost.history.slice():[]};
@@ -1823,6 +1818,7 @@ async function decideTeamReview(id,decision,button){
     const payload={decision};
     if(decision==="approve"){
       if(!p.date||!p.time||!p.account)return toast("Open Review post and choose an account, date and time before approving.");
+      const issue=clockProblem(p);if(issue)return toast(issue);
       const past=postDueMs(p)<=Date.now();
       if(!(await askConfirm("Approve "+label+" for "+p.date+" at "+p.time+" "+p.timezone+"?"+
         (past?" This time has passed. The post will be due immediately.":" The post will be Ready, not Posted."),{safeDefault:true})))return;
@@ -1866,11 +1862,12 @@ async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toa
   if(p.workspace_id&&p.status==="review")return decideTeamReview(id,"approve");
   if(p.status==="posted"&&!(await askConfirm("Move this published post back to draft? Existing repeat copies will not change.")))return;
   if(next==="ready"&&!p.date)return toast("Edit the post and choose a date before marking it ready.");
+  const issue=clockProblem(p);if(issue&&["ready","posted"].includes(next))return toast(issue);
   if(["ready","posted"].includes(next)&&captionLength(p.platform,effectiveVariant(p))>(LIMITS[p.platform]||70000))return toast("The caption is too long for "+p.platform+". Shorten it or add a platform caption before marking it "+STATUS_LABEL[next]+". "); /* Cycle 29 (740) */
   if(["ready","posted"].includes(next)&&charCount(p.comment||"")>Math.min(5000,LIMITS[p.platform]||5000))return toast("The first comment is too long for "+p.platform+". Shorten it before marking the post "+STATUS_LABEL[next]+". "); /* Cycle 28 (722) */
   if(next==="ready"&&postDueMs(p)<=Date.now()&&!(await askConfirm("This time has passed. Marking the post ready makes it due immediately. Continue?")))return; /* Cycle 25 (660) */
   if(next==="posted"&&p.date&&p.date>todayInTz(p.timezone))return toast("This post has a future date. Mark it posted once it is published."); /* Cycle 15 (399) */
-  if(next==="posted"&&p.date&&p.time&&postDueMs(p)>Date.now())return toast("This post is scheduled for a future time. Mark it posted after publication."); /* Cycle 27 (692) */
+  if(next==="posted"&&p.date&&postDueMs(p)>Date.now())return toast("This post is scheduled for a future time. Mark it posted after publication."); /* Cycle 27 (692) */
   if(next==="posted"){
     if(p.server_id&&!p.workspace_id)return toast("This is a synced post. Check its delivery status before recording it as posted.");
     if(isLocalPersonalPost(p)&&!savedPostAccount(p))return toast("Choose an available account in Edit before recording publication.");
@@ -2180,7 +2177,7 @@ function calCell(ds,d,extra){
       ${populated?`<span class="chip chip-count">${countLabel}</span>`:'<span class="addhint">+ Add post</span>'}</button>
     ${populated&&calView==="month"?`<button type="button" class="month-summary" aria-label="${label}. View posts in queue" data-act="openQueueDay" data-ev="click" data-args='["${escArg(ds)}"]'>
       <span class="dnum">${esc(d)}</span><span class="month-count">${dayPosts.length.toLocaleString("en")}</span></button>`:""}
-    ${dayPosts.slice(0,limit).map(p=>`<button type="button" class="chip day-post" draggable="${canDragCalendarPost(p)}" data-post-id="${numId(p.id)}" title="${canDragCalendarPost(p)?"Open post, or drag to change the date":"Open post details"}" aria-label="Open ${esc(p.platform)} post: ${esc(sliceChars(effectiveVariant(p),60))}" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'><b class="cal-plat">${esc(p.platform)}</b>${p.time?" "+esc(p.time):""} ${esc(sliceChars(effectiveVariant(p),28))}${charCount(effectiveVariant(p))>28?"…":""}</button>`).join("")}
+    ${dayPosts.slice(0,limit).map(p=>`<button type="button" class="chip day-post" draggable="${canDragCalendarPost(p)}" data-post-id="${numId(p.id)}" title="${esc(scheduleLabel(p))}" aria-label="Open ${esc(p.platform)} post: ${esc(sliceChars(effectiveVariant(p),60))} · ${esc(scheduleLabel(p))}" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'><b class="cal-plat">${esc(p.platform)}</b> ${esc(p.time||"09:00")} ${esc(sliceChars(effectiveVariant(p),28))}${charCount(effectiveVariant(p))>28?"…":""}</button>`).join("")}
     ${dayPosts.length>limit?`<button type="button" class="chip chip-count day-more" aria-label="View all ${dayPosts.length} posts on ${esc(ds)} in queue" data-act="openQueueDay" data-ev="click" data-args='["${escArg(ds)}"]'>+${dayPosts.length-limit} more</button>`:""}</div>`;
 }
 function renderCal(){
@@ -2201,7 +2198,7 @@ function renderCal(){
     document.getElementById("cal-title").textContent=
       days[0].toLocaleDateString("en",{day:"numeric",month:"long",...(acrossYear?{year:"numeric"}:{})})+" to "+
       days[6].toLocaleDateString("en",{day:"numeric",month:"long",year:"numeric"})+
-      ". Open a post to change its date, or choose an empty day to start one.";
+      ". Dates follow each post’s time zone. Today uses Karachi time.";
     cal.innerHTML=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=>`<div class="head">${d}</div>`).join("")+
       days.map(d=>calCell(localDate(d),d.getDate())).join("");
     wireCalDrag();return;
@@ -2209,7 +2206,7 @@ function renderCal(){
   const kParts=karachiDate().split("-").map(Number); /* Cycle 24 (639) */
   const now=new Date(kParts[0],kParts[1]-1,1);now.setMonth(now.getMonth()+calOffset);
   const y=now.getFullYear(),m=now.getMonth();
-  document.getElementById("cal-title").textContent=now.toLocaleString("en",{month:"long",year:"numeric"})+". Open a post or choose an empty date to start one.";
+  document.getElementById("cal-title").textContent=now.toLocaleString("en",{month:"long",year:"numeric"})+". Dates follow each post’s time zone. Today uses Karachi time.";
   const first=(new Date(y,m,1).getDay()+6)%7,days=new Date(y,m+1,0).getDate(); /* Cycle 14 (388): mahina bhi Monday se, haftay jaisa */
   let html=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=>`<div class="head">${d}</div>`).join("");
   for(let i=0;i<first;i++)html+='<div class="day blank"></div>';
@@ -2236,6 +2233,8 @@ function wireCalDrag(){
       const p=posts.find(x=>x.id===id),target=day.dataset.date;
       if(!canDragCalendarPost(p)||!validDate(target)||p.date===target)return; /* Cycle 10 (283): team/posted dates require explicit editing. */
       const oldDate=p.date,oldStatus=p.status;
+      const issue=clockProblem({...p,date:target});
+      if(oldStatus==="ready"&&issue)return toast(issue);
       if(oldStatus==="ready"&&postDueMs({...p,date:target})<=Date.now()
         &&!(await askConfirm("This time has passed. Moving this ready post makes it due immediately. Change the date?",{safeDefault:true})))return; /* Cycle 28 (730) */
       if(posts.find(x=>x.id===id)!==p||p.date!==oldDate||p.status!==oldStatus)return;
@@ -3988,7 +3987,9 @@ function renderPreview(){
   const mediaEl=document.getElementById("pv-media");mediaEl.hidden=true;mediaEl.textContent="";
   document.getElementById("pv-count").innerHTML=!Number.isFinite(textCount)?"X character count unavailable.":textCount.toLocaleString("en")+" / "+lim.toLocaleString("en")+" characters"+
     (textCount>lim?' <span class="pv-over">'+(textCount-lim).toLocaleString("en")+' over the limit; red text is the overflow</span>':"");
-  document.getElementById("pv-when").textContent=date?("Schedule: "+date+(time?" "+time:"")):"No date";
+  const previewSchedule={date,time,timezone:document.getElementById("p-tz").value||"Asia/Karachi"};
+  document.getElementById("pv-when").textContent=date?("Schedule: "+date+" · "+scheduleLabel(previewSchedule)
+    +(clockProblem(previewSchedule)?" · Check time":"")):"No date";
   document.getElementById("pv-comment").textContent=comment
     ? "First comment: "+commentCount.toLocaleString("en")+" / "+commentMax.toLocaleString("en")+" characters."
       +(commentCount>commentMax?" Over OmniSocial’s first-comment limit.":"")
@@ -4951,7 +4952,8 @@ function bulkPostBlock(p){
   if(!isLocalPersonalPost(p))return "team or synced posts";
   if(p.status!=="ready")return "not Ready";
   if(!savedPostAccount(p))return "missing or unavailable account";
-  if(p.date&&(p.date>todayInTz(p.timezone)||(p.time&&postDueMs(p)>Date.now())))return "scheduled in the future";
+  if(clockProblem(p))return "ambiguous or invalid schedule";
+  if(p.date&&(p.date>todayInTz(p.timezone)||postDueMs(p)>Date.now()))return "scheduled in the future";
   if(captionLength(p.platform,effectiveVariant(p))>(LIMITS[p.platform]||70000))return "over the character limit";
   if(charCount(p.comment||"")>Math.min(5000,LIMITS[p.platform]||5000))return "first comment too long";
   return "";
@@ -4988,7 +4990,7 @@ async function bulkStatus(status){
   }
   const snap=JSON.parse(JSON.stringify(posts));
   let done=0,skipped=0; /* Cycle 25 (660) */
-  const skipWhy={date:0,limit:0,future:0,comment:0,account:0,overdue:0,synced:0}; /* Cycle 17 (472) + Cycle 28 (722) */
+  const skipWhy={date:0,limit:0,future:0,comment:0,account:0,overdue:0,synced:0,time:0}; /* Cycle 17 (472) + Cycle 28 (722) */
   let teamSkipped=0;
   const recycleCopies=[];let recycleFull=0; /* Cycle 37 (910) */
   ids.forEach(id=>{const p=posts.find(x=>x.id===id);
@@ -5003,6 +5005,7 @@ async function bulkStatus(status){
     if((status==="ready"||status==="posted")&&charCount(p.comment||"")>Math.min(5000,LIMITS[p.platform]||5000)){skipped++;skipWhy.comment++;return;} /* Cycle 28 (722) */
     if(status==="posted"&&p.date&&(p.date>todayInTz(p.timezone)||(p.time&&postDueMs(p)>Date.now()))){skipped++;skipWhy.future++;return;} /* Cycle 13 (352) + 15 (399) + Cycle 27 (692) */
     const wasPosted=p.status==="posted";
+    if(status==="ready"&&clockProblem(p)){skipped++;skipWhy.time++;return;}
     if(status==="ready"&&!savedPostAccount(p)){skipped++;skipWhy.account++;return;}
     // An overdue draft requires an explicit decision on the individual post.
     if(status==="ready"&&postDueMs(p)<=Date.now()){skipped++;skipWhy.overdue++;return;} /* Cycle 25 (660) */
@@ -5022,6 +5025,7 @@ async function bulkStatus(status){
   const reasons=[skipWhy.date?skipWhy.date+" missing date":"",skipWhy.limit?skipWhy.limit+" over the character limit":"",
     skipWhy.future?skipWhy.future+" scheduled in the future":"",skipWhy.comment?skipWhy.comment+" first comment too long":"",
     skipWhy.account?skipWhy.account+" missing or unavailable account":"",
+    skipWhy.time?skipWhy.time+" ambiguous or invalid schedule":"",
     skipWhy.overdue?skipWhy.overdue+" overdue; review each post before marking it ready":"",
     skipWhy.synced?skipWhy.synced+" synced; update each post individually":""].filter(Boolean).join(", ");
   if(!done)return toast("No posts changed."+(skipped?" "+plural(skipped,"post","posts")+" skipped ("+reasons+").":"")
@@ -5763,30 +5767,26 @@ async function applyTryIt(){
       const slotTz=(document.getElementById("p-tz")||{}).value||"Asia/Karachi";
       const slotPlat=document.getElementById("p-platform").value;
       const slotAccount=(document.getElementById("p-account")||{}).value||"";
-      const now=new Date(),today=todayInTz(slotTz); /* Cycle 21 (569): kal bhi isi timezone se */
-      const nowTime=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:slotTz,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(now).map(x=>[x.type,x.value]));
-      /* Cycle 23 (624): waqt sirf isi platform/account/timezone ki
-         upcoming post se bhara mana jata hai. All waqt bharay
-         hon to aglay dinon mein khali waqt milta hai, bhara hua
-         waqt chup chaap nahi lagta. */
-      const normH=h=>String(h||"").trim().replace(/^@+/,"").normalize("NFC").toLowerCase(); /* Cycle 27 (705) */
+      const now=Date.now(),today=todayInTz(slotTz); /* Cycle 21 (569) */
+      const taken=new Set(posts.filter(p=>p.date&&p.status!=="posted"&&p.platform===slotPlat&&sameAccount(p.account,slotAccount))
+        .map(p=>postDueMs(p))); /* Cycle 23 (624): reserve exact instants across zones. */
       let date="",time="";
       for(let dayOff=0;dayOff<=14&&!time;dayOff++){
         const ds=addDaysISO(today,dayOff);if(!ds)continue; /* Cycle 33 (832) */
-        const taken=new Set(posts.filter(p=>p.date===ds&&p.time&&p.status!=="posted"
-          &&p.platform===slotPlat&&normH(p.account)===normH(slotAccount)
-          &&(p.timezone||"Asia/Karachi")===slotTz).map(p=>p.time));
-        time=slots.find(t=>!taken.has(t)&&(dayOff>0||t>(nowTime.hour+":"+nowTime.minute)))||"";
+        time=slots.find(t=>{
+          const instant=postDueMs({date:ds,time:t,timezone:slotTz});
+          return Number.isFinite(instant)&&instant>now&&!taken.has(instant);
+        })||"";
         if(time)date=ds;
       }
       if(!time)return toast("No open slot was found. Add time slots in Library or choose a date manually.");
       document.getElementById("p-date").value=date;document.getElementById("p-time").value=time;
-      clearChangedComposerFieldError("p-date","p-time");renderPreview();paintComposerReview();saveComposerDraft();toast("Queue time selected: "+date+" "+time);return;}
+      clearChangedComposerFieldError("p-date","p-time");paintTzHint();renderPreview();paintComposerReview();saveComposerDraft();toast("Queue time selected: "+date+" "+time);return;}
   });
   function renderSlotHint(){
     const slots=cleanSlots29(store.get("sm-queue-slots",null)); /* Cycle 29 (743) */
     const inp=document.getElementById("slot-times");if(inp&&!inp.value)inp.value=slots.join(", ");
-    const hint=document.getElementById("slot-hint");if(hint)hint.textContent="Queue waqt: "+slots.join(", ")+" (change time slots in Library)";
+    const hint=document.getElementById("slot-hint");if(hint)hint.textContent="Queue times: "+slots.join(", ")+" (change time slots in Library)";
   }
   const fileEl=document.getElementById("p-media-file");
   if(fileEl)fileEl.addEventListener("change",async()=>{

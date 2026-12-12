@@ -1,3 +1,4 @@
+const postClock = require("../vendor/post-clock");
 const { parseTweet } = require('../vendor/x-text.js');
 // Scheduler worker: waqt par ready posts publish queue mein, phir publish hook
 // BULKPUBLISH_API_KEY .env mein ho to BulkPublish MCP/API se publish ki koshish,
@@ -146,6 +147,7 @@ function duePosts(db, env = process.env, now = new Date()) {
     const rows = dueQuery(offset);
     if (!rows.length) break;
     for (const post of rows) {
+    if (postClock.problem(post.date, post.time, post.timezone || TIME_ZONE)) continue;
     if (postDueKarachi(post) > karachiNowString(now)) continue; // Cycle 15 (399)
     const cp = db.prepare(
       `SELECT detail, created_at FROM publish_queue
@@ -776,7 +778,7 @@ async function runOnce(db, env = process.env, now = new Date()) {
         results.push({ postId: post.id, state: 'skipped', detail: 'Post ab ready nahi hai' });
         continue;
       }
-      if (!fresh.date || postDueKarachi(fresh) > karachiNowString(now)) { // Cycle 15 (399)
+      if (!fresh.date || postClock.problem(fresh.date, fresh.time, fresh.timezone || TIME_ZONE) || postDueKarachi(fresh) > karachiNowString(now)) { // Cycle 15 (399)
         results.push({ postId: post.id, state: 'skipped', detail: 'Post ka waqt aagay ho gaya hai, abhi publish nahi ki' });
         continue;
       }

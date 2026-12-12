@@ -1,3 +1,4 @@
+const postClock = require("../vendor/post-clock");
 const { parseTweet } = require('../vendor/x-text.js');
 // OmniSocial REST API (Express)
 // Security: headers, CORS allowlist, rate limit, sakht validation (type coercion nahi),
@@ -457,6 +458,13 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
   const merged = { ...(existing || {}), ...out };
   if (resourceName === 'posts' && merged.status === 'ready' && !merged.date) {
     return { error: 'Ready post ke liye date lazmi hai' };
+  }
+  if (resourceName === 'posts' && merged.date
+      && (merged.status === 'ready' || (merged.status === 'posted' && merged.time))) {
+    const issue = postClock.problem(merged.date, merged.time, merged.timezone || 'Asia/Karachi');
+    if (issue) return { error: issue };
+    if (merged.status === 'ready' && !merged.time && (!partial || out.status === 'ready'))
+      out.time = '09:00';
   }
   // Cycle 13 (352): posted ka matlab publish ho chuki hai, mustaqbil
   // ki date wali post posted nahi ho sakti (ready/schedule alag hai)
@@ -2313,6 +2321,7 @@ function createApp(db, options = {}) {
       ).all(req.userId, req.userId, nowStr.slice(0, 10), scan);
       if (!chunk.length) break;
       for (const p of chunk) {
+        if (postClock.problem(p.date, p.time, p.timezone || "Asia/Karachi")) continue;
         const due = postDueKarachi(p);
         if (due > nowStr) continue;
         dueMeta.push({ id: p.id, due });
