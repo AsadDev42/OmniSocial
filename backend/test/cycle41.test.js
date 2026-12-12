@@ -94,6 +94,7 @@ test('WhatsApp section: nav, section, palette, sirf http(s) address', () => {
   assert.strictEqual(cleanWaUrl('ftp://x.com'), '');
   assert.strictEqual(cleanWaUrl('https://user:pass@x.com'), '');
   assert.strictEqual(cleanWaUrl('nonsense'), '');
+  assert.strictEqual(cleanWaUrl('http://192.168.1.5:4000'), '', 'CSP non-local http rokti hai');
 });
 
 test('whatsapp-tool: sirf tracked source, koi .env ya secret nahi', () => {
@@ -120,4 +121,17 @@ test('Employee ko WhatsApp par bhejo: action, menu button, wa.me link', () => {
   assert.ok(app.includes('function sendToEmployee('));
   assert.ok(app.includes('data-act="sendToEmployee"'));
   assert.match(app, /https:\/\/wa\.me\/"\+e\.phone/);
+});
+
+test('backup: employees atomic save, snapshot, employees-only file pehchani jati hai', () => {
+  assert.ok(app.includes('["sm-employees",employees],["sm-assign",assignees]'), 'saveAll mein');
+  assert.ok(app.includes('employees:employees,assignees:assignees}));}'), 'snapshotAll mein');
+  assert.ok(app.includes('"inbox","employees","settings"'), 'known list mein');
+  assert.ok(!app.includes('store.set("sm-employees",employees);\n      const okIds'), 'import save se pehle nahi likhta');
+});
+
+test('template text mein /* comment */ nahi chhapta (queue, calendar, share, outreach, bio, preview)', () => {
+  for (const marker of ['</span> /* Cycle', '/* Cycle 39 (943) */</div></div>', '/* Cycle 30 (764) */   </div>', '/* Cycle 20 (537) */${cm', '/* Cycle 30 (758) */</div>`']) {
+    assert.ok(!app.includes(marker), marker);
+  }
 });

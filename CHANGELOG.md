@@ -22,6 +22,11 @@
   selection ke liye. Sab controls ka radius 8px (pill khatam), panel 14px.
   Sidebar ke counts ek line mein, mobile par roster aur touch targets 44px.
 - Copy: tagline "Apne accounts, aik jagah", FAQ ka password jumla theek.
+- Code-QA ke baad: share-link, outreach, bio aur preview mein bachay hue
+  comment text hataye. Import ab employees ko bhi atomic save karta hai
+  (fail par wapis), sirf employees wali backup file pehchani jati hai,
+  aur assignments tab nahi mitti jab backup mein wo na hon. WhatsApp tool
+  ka http address sirf localhost ke liye, baqi https (CSP ki wajah se).
 
 ## Final pass — BulkPublish contract + SEO audit (2026-12-12 raat)
 

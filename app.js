@@ -565,12 +565,12 @@ const clonePost=p=>Object.assign({},p,{
   variants:p.variants&&typeof p.variants==="object"?Object.assign({},p.variants):{}});
 const addHistory=(p,what)=>{if(!Array.isArray(p.history))p.history=[];p.history.push({at:karachiDate(),what:what});p.history=p.history.slice(-30);}; /* Cycle 23 (614) */
 const nextOrder=()=>Math.min(100000000,posts.reduce((m,x)=>Math.max(m,+x.order||0),-1)+1); /* Cycle 36 (881): order had se aagay ja kar sync nahi girata */
-function snapshotAll(){return JSON.parse(JSON.stringify({posts:posts,outreach:outreach,stats:stats,bio:bio,notes:notes,connected:connected,customItems:customItems,mediaLinks:mediaLinks,inbox:inbox}));}
-function restoreAll(snap){posts=snap.posts;outreach=snap.outreach;stats=snap.stats;bio=snap.bio;notes=snap.notes;connected=snap.connected;if(snap.customItems)customItems=snap.customItems;if(snap.mediaLinks)mediaLinks=snap.mediaLinks;if(snap.inbox)inbox=snap.inbox;}
+function snapshotAll(){return JSON.parse(JSON.stringify({posts:posts,outreach:outreach,stats:stats,bio:bio,notes:notes,connected:connected,customItems:customItems,mediaLinks:mediaLinks,inbox:inbox,employees:employees,assignees:assignees}));}
+function restoreAll(snap){posts=snap.posts;outreach=snap.outreach;stats=snap.stats;bio=snap.bio;notes=snap.notes;connected=snap.connected;if(snap.customItems)customItems=snap.customItems;if(snap.mediaLinks)mediaLinks=snap.mediaLinks;if(snap.inbox)inbox=snap.inbox;if(snap.employees)employees=snap.employees;if(snap.assignees)assignees=snap.assignees;}
 function saveAll(){
   // Cycle 6 (213): pehle temp keys, phir asal. Beech mein fail ho to
   // purana data aadha naya aadha purana nahi banta.
-  const pairs=[["sm-posts",posts],["sm-outreach",outreach],["sm-stats",stats],["sm-bio",bio],["sm-notes",notes],["sm-connected",connected],["sm-custom",customItems],["sm-media",mediaLinks],["sm-inbox",inbox]];
+  const pairs=[["sm-posts",posts],["sm-outreach",outreach],["sm-stats",stats],["sm-bio",bio],["sm-notes",notes],["sm-connected",connected],["sm-custom",customItems],["sm-media",mediaLinks],["sm-inbox",inbox],["sm-employees",employees],["sm-assign",assignees]];
   /* Cycle 23 (616): fail par tmp/marker peeche nahi rehta, aur aadha
      likha gaya data purani shakl par wapis jata hai. Wapis lagana bhi
      fail ho tabhi marker rehta hai taake reload par poora naya data
@@ -1435,7 +1435,7 @@ async function loadShareLinks(){
       const link=r.url||(r.token?location.origin+location.pathname+"?share="+encodeURIComponent(r.token)+"&be="+encodeURIComponent(backend.url):"");
       const latest=comments&&comments.length?comments[comments.length-1]:null;
       return `<div class="item"><div class="main">
-        <div class="meta"><span>${esc((r.post&&r.post.platform)||r.platform||"Post")}${((r.post&&r.post.account)||r.account)?" — "+esc((r.post&&r.post.account)||r.account):""}</span> /* Cycle 20 (525): backend post nested bhejta hai */
+        <div class="meta"><span>${esc((r.post&&r.post.platform)||r.platform||"Post")}${((r.post&&r.post.account)||r.account)?" — "+esc((r.post&&r.post.account)||r.account):""}</span>
         <span class="badge ${revoked||expired?"closed":"posted"}">${state}</span>
         ${r.expires_at?`<span>Expire: ${esc(String(r.expires_at).slice(0,10))}</span>`:""}
         <span>${plural(count,"client jawab","client jawab")}${fresh?", "+fresh+" naya":""}</span></div>
@@ -2088,6 +2088,8 @@ const WA_DEFAULT_URL="http://localhost:4000";
 function cleanWaUrl(v){
   try{const u=new URL(String(v||"").trim());
     if(!/^https?:$/.test(u.protocol)||u.username||u.password)return "";
+    /* CSP sirf https aur localhost ko jane deti hai, baqi http address kabhi nahi chalte */
+    if(u.protocol==="http:"&&!["localhost","127.0.0.1","[::1]"].includes(u.hostname))return "";
     return u.origin;}catch(e){return "";}
 }
 function waUrl(){return cleanWaUrl(store.get("sm-whatsapp-url",""))||WA_DEFAULT_URL;}
@@ -2122,7 +2124,7 @@ async function checkWhatsApp(btn){
 }
 function saveWhatsAppUrl(btn){
   const el=document.getElementById("wa-url"),raw=el.value.trim();
-  if(raw&&!cleanWaUrl(raw)){el.focus();return toast("Address http:// ya https:// se shuru karo, maslan http://localhost:4000");}
+  if(raw&&!cleanWaUrl(raw)){el.focus();return toast("Address https:// se shuru karo, ya localhost ka http://localhost:4000 likho");}
   const clean=raw?cleanWaUrl(raw):"";
   if(!store.set("sm-whatsapp-url",clean))return;
   el.value=clean||WA_DEFAULT_URL;
@@ -2557,7 +2559,7 @@ function outreachHTML(o){
   const due=isDue(o)?(o.status==="sent"?"Follow-up 1 due hai":"Follow-up 2 due hai"):"";
   const badgeCls=o.status==="replied"?"posted":o.status==="closed"?"closed":"ready";
   return `<div class="item"><div class="main">
-    <div class="meta"><span>${o.from?esc(o.from)+" se gaya":"account nahi likha"}</span> /* Cycle 31 (776) */<span>DM: ${esc(o.date)}</span><span>${days===0?"aaj":plural(days,"din pehle","din pehle")}</span>
+    <div class="meta"><span>${o.from?esc(o.from)+" se gaya":"account nahi likha"}</span><span>DM: ${esc(o.date)}</span><span>${days===0?"aaj":plural(days,"din pehle","din pehle")}</span>
     <span class="badge ${badgeCls}">${OUT_LABEL[o.status]||esc(o.status)}</span>
     <span>${esc(OUT_LABEL[o.status]||o.status)}: ${esc(o.statusDate||o.date)}</span>
     ${due?`<span class="badge due">${due}</span>`:""}</div>
@@ -3075,7 +3077,7 @@ async function addStat(){
 }
 function renderBio(){const el=document.getElementById("bio-list");
   el.innerHTML=(bio.length?bio.slice(0,200).map((b,i)=> /* Cycle 34 (853) */`<div class="item"><div class="main">
-    <div class="title">${esc(b.name)}</div><div class="desc">${safeBioUrl(b.url)?`<a href="${esc(safeBioUrl(b.url))}"${/^https?:/.test(safeBioUrl(b.url))?' target="_blank" rel="noopener noreferrer"':""}>${esc(b.url)}</a>`:esc(b.url)} /* Cycle 39 (943) */</div></div>
+    <div class="title">${esc(b.name)}</div><div class="desc">${safeBioUrl(b.url)?`<a href="${esc(safeBioUrl(b.url))}"${/^https?:/.test(safeBioUrl(b.url))?' target="_blank" rel="noopener noreferrer"':""}>${esc(b.url)}</a>`:esc(b.url)}</div></div>
     <div class="acts"><button type="button" class="plain" aria-label="Upar karo" data-act="moveBio" data-ev="click" data-args='[${i},-1]'>↑</button>
     <button type="button" class="plain" aria-label="Neeche karo" data-act="moveBio" data-ev="click" data-args='[${i},1]'>↓</button>
     <button type="button" class="plain" data-act="editBio" data-ev="click" data-args='[${i}]'>Edit</button>
@@ -3162,7 +3164,7 @@ function importData(input){
     let d;try{d=JSON.parse(t)}catch(e){return toast("Ye backup file sahi nahi hai, JSON parha nahi gaya")}
     if(!d||typeof d!=="object"||Array.isArray(d))return toast("Ye backup file sahi nahi hai");
     if(d.version!==undefined&&d.version!==1)return toast("Ye backup nayi version ka hai, pehle tool update karo, import rok diya");
-    const known=["posts","notes","stats","outreach","connected","bio","customItems","mediaLinks","inbox","settings","extra"]; /* Cycle 15 (412) */
+    const known=["posts","notes","stats","outreach","connected","bio","customItems","mediaLinks","inbox","employees","settings","extra"]; /* Cycle 15 (412) */
     if(!known.some(k=>k in d))return toast("Is file mein OmniSocial ka data nahi mila, import rok diya");
     const newPosts=sanitizePosts(d.posts),newOutreach=sanitizeOutreach(d.outreach),
       newStats=sanitizeStats(d.stats),newBio=sanitizeBio(d.bio),
@@ -3190,7 +3192,7 @@ function importData(input){
       +(rawCount(d.inbox)-newInbox.length) /* Cycle 15 (412) */
       +(d.notes&&typeof d.notes==="object"&&!Array.isArray(d.notes)?Math.max(0,noteCount(d.notes)-noteCount(newNotes)):0)
       +(d.connected&&typeof d.connected==="object"&&!Array.isArray(d.connected)?Math.max(0,noteCount(d.connected)-Object.keys(newConnected).length):0); /* Cycle 31 (778) */
-    if(!(await askConfirm(counts+"."+(dropped?" "+plural(dropped,"record","records")+" kharab ya duplicate honay par skip ho jayenge.":"")+" Jo hisa backup mein hai sirf wahi badlega, baqi data waisa rahega. Pehle Library se export kar lena behtar hai. Import kar dein?")))return;
+    if(!(await askConfirm(counts+(dropped?" "+plural(dropped,"record","records")+" kharab ya duplicate honay par skip ho jayenge.":"")+" Jo hisa backup mein hai sirf wahi badlega, baqi data waisa rahega. Pehle Library se export kar lena behtar hai. Import kar dein?")))return;
     const snapshot=snapshotAll();
     // Cycle 10 (292): jo hisa backup mein hai hi nahi, wo yahan ka
     // data nahi urata. Sirf aya hua hisa badalta hai.
@@ -3204,12 +3206,11 @@ function importData(input){
     if(Array.isArray(d.customItems))customItems=newCustom;
     if(Array.isArray(d.mediaLinks))mediaLinks=newMedia;
     if(Array.isArray(d.employees)){
-      employees=sanitizeEmployees(d.employees);store.set("sm-employees",employees);
-      const okIds=new Set(employees.map(e=>e.id));
+      employees=sanitizeEmployees(d.employees);
+      const okIds=new Set(employees.map(e=>e.id)),given=d.assignees&&typeof d.assignees==="object"&&!Array.isArray(d.assignees);
+      const from=given?d.assignees:assignees;
       assignees={};
-      if(d.assignees&&typeof d.assignees==="object"&&!Array.isArray(d.assignees))
-        Object.entries(d.assignees).forEach(([k,v])=>{if(/^\d+$/.test(k)&&okIds.has(+v))assignees[k]=+v;});
-      store.set("sm-assign",assignees);}
+      Object.entries(from).forEach(([k,v])=>{if(/^\d+$/.test(k)&&okIds.has(+v))assignees[k]=+v;});}
     // Cycle 11 (312): settings tab lagti hain jab data save ho jaye.
     // Pehle save fail honay par bhi theme/backend badal jata tha aur
     // token saaf ho jata tha, purana data wapis anay ke bawajood.
@@ -3378,7 +3379,7 @@ function renderPreview(){
       :/\.(png|jpe?g|gif|webp|avif)(\?|#|$)/i.test(media)&&safeUrl(media).startsWith("https://")
       ?`<div class="pv-media-box mt3"><button type="button" class="ghost" data-url="${esc(safeUrl(media))}" data-act="loadMediaPreview" data-ev="click" data-args='["$this"]'>Photo preview load karo (bahar ke server se ayegi)</button></div>`
       :`<div class="pv-media-box mt3">Photo / video<br>${esc(/^data:/.test(media)?"Phone se lagi file, sirf is browser mein hai":media)}</div>`):""}
-    ${comment?`<div class="pv-comment"><b>${esc(chosenAccount)}</b> ${pvTags(sliceChars(comment,500))}${charCount(comment)>500?"…":""}</div>`:""} /* Cycle 30 (764) */
+    ${comment?`<div class="pv-comment"><b>${esc(chosenAccount)}</b> ${pvTags(sliceChars(comment,500))}${charCount(comment)>500?"…":""}</div>`:""}
   </div>`;
   const mediaEl=document.getElementById("pv-media");mediaEl.hidden=true;mediaEl.textContent="";
   document.getElementById("pv-count").innerHTML=textCount.toLocaleString("en")+" / "+lim.toLocaleString("en")+" characters"+
