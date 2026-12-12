@@ -423,7 +423,7 @@ const _arr=v=>Array.isArray(v)?v:[];
    true/"0x10"/"1e3" chup chaap number nahi ban-tay. */
 const _num=v=>{if(typeof v==="number"&&Number.isFinite(v))return v;if(typeof v!=="string")return NaN;const t=v.trim().replace(/,/g,"").replace(/\s+/g,"");const m=/^(-?\d+(?:\.\d+)?)([kKmMbB])?$/.exec(t);if(!m)return NaN;return Number(m[1])*(m[2]?{k:1000,m:1000000,b:1000000000}[m[2].toLowerCase()]:1);}; /* Cycle 39 (946): 1,000 aur 12.5k bhi asal number hain */
 function dedupeIds(list){const seen=new Set();list.forEach(x=>{let id=numId(x.id);if(!id||seen.has(id))id=uid();x.id=id;seen.add(id);});return list;}
-function sanitizePosts(v){const rows=dedupeIds(_arr(v).slice(0,50000) /* Cycle 34 (842): pehle valid 5,000, kharab rows asal ko nahi kaat-tin */.filter(x=>x&&typeof x==="object"&&resolvePlatform(x.platform)&&hasVisible(_str(x.text,70000))) /* Cycle 30 (753) */.map(x=>({id:numId(x.id),platform:resolvePlatform(x.platform), /* Cycle 19 (520): anjaan platform Instagram nahi banta, khali post nahi rehti */text:_str(x.text,70000),comment:hasVisible(_str(x.comment,5000))?_str(x.comment,5000):"" /* Cycle 31 (773) */,media:dataMediaOk(x.media)?x.media.trim():(safeUrl(x.media).length<=500?safeUrl(x.media):"") /* Cycle 22 (573): 500 se lamba link sync gira deta tha */,date:normDate39(x.date) /* Cycle 15 (405) + Cycle 39 (937) */,time:normTime(x.time),status:normEnum38(x.status,Object.keys(STATUS_LABEL),"draft") /* Cycle 38 (922/931) */ /* Cycle 25 (654) */,recycle:normRecycle39(x.recycle) /* Cycle 39 (945) */,order:Number.isFinite(_num(x.order??x.sort_order))?Math.min(100000000,Math.max(0,Math.round(_num(x.order??x.sort_order)))):0 /* Cycle 23 (613) */,account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */, /* Cycle 19 (520) */workspace_id:serverId(x.workspace_id)||null,workspace_name:_str(x.workspace_name,120).trim() /* Cycle 32 (808) */,server_id:serverId(x.server_id)||null,author_id:serverId(x.author_id)||null,user_id:serverId(x.user_id)||null,post_type:normEnum38(x.post_type,["post","reel","story","carousel","video","text"],"post"),timezone:normTz38(x.timezone) /* Cycle 38 (920/931) */, /* Cycle 15 (399) */result_reach:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_reach)||0))),result_saves:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_saves)||0))),result_clicks:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_clicks)||0))),history:(()=>{let h=x.history;if(typeof h==="string"){try{h=JSON.parse(h)}catch(e){h=[]}}return Array.isArray(h)?h.slice(-30).map(e=>e&&typeof e==="object"?{...e,at:normDate39(e.at)}:e).filter(e=>e&&validDate(e.at)&&e.at<=karachiDate() /* Cycle 39 (937) */&&hasVisible(_str(e.what,120))&&typeof e.what==="string"&&e.what.length<=1920).map(e=>({at:e.at,what:_str(e.what,120)})) /* Cycle 33 (821) */:[] /* Cycle 25 (668) + Cycle 30 (763) */})(),variants:(()=>{let v=x.variants;if(typeof v==="string"){try{v=JSON.parse(v)}catch(e){v={}}}return (v&&typeof v==="object"&&!Array.isArray(v))?Object.fromEntries(Object.entries(v).map(([k,val])=>[resolvePlatform(k),val]).filter(([k],i,arr)=>k&&Object.hasOwn(LIMITS,k)&&arr.findIndex(x=>x[0]===k)===i) /* Cycle 25 (654) + Cycle 39 (953): ig wali variant key bhi asal platform hai, pehli jeet-ti hai */.slice(0,19).map(([k,val])=>[k,(typeof val==="string"&&val.length<=LIMITS[k]*16&&hasVisible(_clean(val)))?(k===X_PLATFORM?_clean(val):sliceChars(_clean(val),LIMITS[k])):""]) /* Cycle 33 (821) */ /* Cycle 31 (773): na-dikhne wali variant saaf */ /* Cycle 27 (703): variant mein control/bidi nahi rehta, warna sync girta tha */ /* Cycle 18 (480) */) /* Cycle 15 (404): Facebook wali lambi variant 3000 par nahi kat-ti */:{}})() /* Cycle 12 (340): string wali history/variants bhi utni hi saaf hoti hai jitni object wali */})));
+function sanitizePosts(v){const rows=dedupeIds(_arr(v).slice(0,50000) /* Cycle 34 (842): pehle valid 5,000, kharab rows asal ko nahi kaat-tin */.filter(x=>x&&typeof x==="object"&&resolvePlatform(x.platform)&&hasVisible(_str(x.text,70000))) /* Cycle 30 (753) */.map(x=>({id:numId(x.id),platform:resolvePlatform(x.platform), /* Cycle 19 (520): anjaan platform Instagram nahi banta, khali post nahi rehti */text:_str(x.text,70000),comment:hasVisible(_str(x.comment,5000))?_str(x.comment,5000):"" /* Cycle 31 (773) */,media:dataMediaOk(x.media)?x.media.trim():(safeUrl(x.media).length<=500?safeUrl(x.media):"") /* Cycle 22 (573): 500 se lamba link sync gira deta tha */,date:normDate39(x.date) /* Cycle 15 (405) + Cycle 39 (937) */,time:normTime(x.time),status:normEnum38(x.status,Object.keys(STATUS_LABEL),"draft") /* Cycle 38 (922/931) */ /* Cycle 25 (654) */,recycle:normRecycle39(x.recycle) /* Cycle 39 (945) */,order:Number.isFinite(_num(x.order??x.sort_order))?Math.min(100000000,Math.max(0,Math.round(_num(x.order??x.sort_order)))):0 /* Cycle 23 (613) */,account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */, /* Cycle 19 (520) */workspace_id:serverId(x.workspace_id)||null,assignee_member_id:serverId(x.assignee_member_id)||null,workspace_name:_str(x.workspace_name,120).trim() /* Cycle 32 (808) */,server_id:serverId(x.server_id)||null,author_id:serverId(x.author_id)||null,user_id:serverId(x.user_id)||null,post_type:normEnum38(x.post_type,["post","reel","story","carousel","video","text"],"post"),timezone:normTz38(x.timezone) /* Cycle 38 (920/931) */, /* Cycle 15 (399) */result_reach:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_reach)||0))),result_saves:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_saves)||0))),result_clicks:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_clicks)||0))),history:(()=>{let h=x.history;if(typeof h==="string"){try{h=JSON.parse(h)}catch(e){h=[]}}return Array.isArray(h)?h.slice(-30).map(e=>e&&typeof e==="object"?{...e,at:normDate39(e.at)}:e).filter(e=>e&&validDate(e.at)&&e.at<=karachiDate() /* Cycle 39 (937) */&&hasVisible(_str(e.what,120))&&typeof e.what==="string"&&e.what.length<=1920).map(e=>({at:e.at,what:_str(e.what,120)})) /* Cycle 33 (821) */:[] /* Cycle 25 (668) + Cycle 30 (763) */})(),variants:(()=>{let v=x.variants;if(typeof v==="string"){try{v=JSON.parse(v)}catch(e){v={}}}return (v&&typeof v==="object"&&!Array.isArray(v))?Object.fromEntries(Object.entries(v).map(([k,val])=>[resolvePlatform(k),val]).filter(([k],i,arr)=>k&&Object.hasOwn(LIMITS,k)&&arr.findIndex(x=>x[0]===k)===i) /* Cycle 25 (654) + Cycle 39 (953): ig wali variant key bhi asal platform hai, pehli jeet-ti hai */.slice(0,19).map(([k,val])=>[k,(typeof val==="string"&&val.length<=LIMITS[k]*16&&hasVisible(_clean(val)))?(k===X_PLATFORM?_clean(val):sliceChars(_clean(val),LIMITS[k])):""]) /* Cycle 33 (821) */ /* Cycle 31 (773): na-dikhne wali variant saaf */ /* Cycle 27 (703): variant mein control/bidi nahi rehta, warna sync girta tha */ /* Cycle 18 (480) */) /* Cycle 15 (404): Facebook wali lambi variant 3000 par nahi kat-ti */:{}})() /* Cycle 12 (340): string wali history/variants bhi utni hi saaf hoti hai jitni object wali */})));
   /* Cycle 13 (369): wahi server_id do posts par ho to doosri ka
      server link toot jata hai, warna share/edit ghalat post par jata tha */
   const seenServer=new Set();rows.forEach(x=>{if(x.server_id){if(seenServer.has(x.server_id))x.server_id=null;else seenServer.add(x.server_id);}});
@@ -801,8 +801,84 @@ function applyInviteHash(){
 }
 window.addEventListener("hashchange",()=>{if(!applyInviteHash())openSection(location.hash.slice(1));});
 
-function assigneeOf(p){const e=employees.find(x=>x.id===+assignees[p.id]);return e||null;}
-function assigneeChip(p){const e=assigneeOf(p);return e?`<span class="assignee" title="Assigned to ${esc(e.name)}">${esc(e.name)}</span>`:"";}
+let workspaceAssignees=[],assigneeRosterToken="";
+function assignmentMembers(ws){
+  return backend.token&&backend.token===assigneeRosterToken
+    ?workspaceAssignees.filter(m=>!ws||Number(m.workspace_id)===Number(ws)):[];
+}
+function workspaceAssignee(p){
+  if(!p.workspace_id||!p.assignee_member_id)return null;
+  return assignmentMembers(p.workspace_id).find(m=>Number(m.id)===Number(p.assignee_member_id))
+    ||(backend.token?{id:p.assignee_member_id,name:"Workspace member"}:null);
+}
+function localAssignee(p){return p.workspace_id?null:employees.find(x=>x.id===+assignees[p.id])||null;}
+function assigneeOf(p){return p.workspace_id?workspaceAssignee(p):localAssignee(p);}
+function assigneeChip(p){const e=assigneeOf(p);return e?`<span class="assignee" title="Assigned to ${esc(e.name)}">${esc(e.name)}${e.is_me?" (you)":""}</span>`:"";}
+let pendingAssigneeChoice=null;
+function composerAssigneeScope(){return document.getElementById("p-workspace").value||"";}
+function renderComposerAssignee(choice){
+  const sel=document.getElementById("p-assignee"),ws=composerAssigneeScope();
+  const old=sel.dataset.workspace===ws?sel.value:"";
+  sel.dataset.workspace=ws;
+  if(choice!==undefined)pendingAssigneeChoice={ws,value:String(choice||"")};
+  if(pendingAssigneeChoice?.ws!==ws)pendingAssigneeChoice=null;
+  const desired=pendingAssigneeChoice?.value??old;
+  const values=ws?assignmentMembers(ws).map(e=>({id:Number(e.id),name:e.name+(e.is_me?" (you)":"")}))
+    :employees;
+  sel.innerHTML='<option value="">Unassigned</option>'+values.map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join("");
+  if(values.some(e=>String(e.id)===desired)){sel.value=desired;pendingAssigneeChoice=null;}
+  else if(!ws||assigneeRosterToken===backend.token)pendingAssigneeChoice=null;
+  const p=editId?posts.find(x=>x.id===editId):null;
+  const assignedEdit=ws&&p&&p.workspace_id&&!workspaceManager(ws)&&p.author_id
+    &&p.author_id!==sessionUserId&&p.user_id!==sessionUserId;
+  const unavailable=ws&&(!backend.token||assigneeRosterToken!==backend.token||workspaceRole(ws)==="viewer");
+  sel.disabled=Boolean(assignedEdit||unavailable);
+  const add=document.getElementById("p-add-employee");add.hidden=Boolean(ws);
+  let manage=document.getElementById("p-team-members");
+  if(!manage){manage=document.createElement("button");manage.type="button";manage.className="ghost";manage.id="p-team-members";
+    manage.textContent="View workspace members";manage.addEventListener("click",openAssigneeWorkspace);add.after(manage);}
+  manage.hidden=!ws;
+}
+function openAssigneeWorkspace(){
+  const ws=Number(composerAssigneeScope());if(!ws||!workspaceRole(ws))return;
+  saveComposerDraft();workspaceId=ws;teamMembers=[];
+  try{localStorage.setItem("sm-workspace-id",String(ws));}catch(e){}
+  openSection("team");
+}
+const assigneeFilterKey=()=>"sm-assignee-filter-v2|"+(backend.token?(backend.url+"|"+backend.email):"local");
+function saveAssigneeFilter(value){
+  try{if(value)sessionStorage.setItem(assigneeFilterKey(),value);else sessionStorage.removeItem(assigneeFilterKey());}catch(e){}
+}
+function renderAssigneeFilter(workspace){
+  const el=document.getElementById("q-assignee");if(!el)return;
+  let wanted=el.value;
+  if(!wanted)try{wanted=sessionStorage.getItem(assigneeFilterKey())||"";}catch(e){}
+  const scope=Number(workspace)||0;
+  const includeLocal=!workspace||workspace==="personal";
+  const includeWorkspace=workspace!=="personal"&&!!backend.token;
+  const roster=includeWorkspace?assignmentMembers(scope):[];
+  el.innerHTML='<option value="">All assignees</option><option value="none">Unassigned</option>'+
+    (roster.some(m=>m.is_me)?'<option value="mine">Assigned to me</option>':"")+
+    (includeLocal?employees.map(e=>`<option value="${e.id}">${esc(e.name)} (local)</option>`).join(""):"")+
+    roster.map(m=>`<option value="w:${serverId(m.id)}">${esc(m.name)}${scope?"":" · "+esc(workspaces.find(w=>Number(w.id)===Number(m.workspace_id))?.name||"Workspace")}</option>`).join("");
+  el.value=[...el.options].some(o=>o.value===wanted)?wanted:"";
+  el.hidden=!roster.length&&!(includeLocal&&employees.length);
+}
+function queueMatchesAssignee(post,filter){
+  if(!filter)return true;
+  if(filter==="none")return post.workspace_id?!post.assignee_member_id:!localAssignee(post);
+  if(filter==="mine")return Boolean(workspaceAssignee(post)?.is_me);
+  if(filter.startsWith("w:"))return Boolean(post.workspace_id&&"w:"+post.assignee_member_id===filter);
+  return !post.workspace_id&&String(assignees[post.id]||"")===filter;
+}
+function setQueueAssignee(){
+  saveAssigneeFilter(document.getElementById("q-assignee").value);renderPosts();
+}
+function toggleMyAssignments(){
+  const select=document.getElementById("q-assignee");
+  if(![...select.options].some(o=>o.value==="mine"))return;
+  select.value=select.value==="mine"?"":"mine";setQueueAssignee();
+}
 function setAssignee(postId,empId){
   const key=String(postId),want=empId&&employees.some(x=>x.id===+empId)?+empId:0;
   if(want)assignees[key]=want;else delete assignees[key];
@@ -815,6 +891,7 @@ function canEditPost(p){
   const role=workspaceRole(p.workspace_id);
   if(!p.server_id)return false;
   if(role==="owner"||role==="admin")return true;
+  if(role==="editor"&&["draft","review"].includes(p.status)&&workspaceAssignee(p)?.is_me)return true;
   return role==="editor"&&!!sessionUserId&&[p.author_id,p.user_id].some(id=>Number(id)===sessionUserId);
 }
 function viewPost(p){
@@ -861,6 +938,7 @@ function postHTML(p,selectable){
   const manualRecorded=p.status==="posted"&&isLocalPersonalPost(p);
   const manualUrl=exactProfile?profileUrl(exactProfile):"";
   const editable=canEditPost(p);
+  const manages=editable&&(!p.workspace_id||workspaceManager(p.workspace_id)||[p.author_id,p.user_id].some(id=>Number(id)===sessionUserId));
   const shownComment=p.comment&&charCount(p.comment)>300?sliceChars(p.comment,300)+"…":p.comment;
   const next=p.status==="draft"?"review":p.status==="review"?"ready":p.status==="ready"?"posted":"draft";
   const statusBlock=teamStatusBlock(p,next);
@@ -876,7 +954,7 @@ function postHTML(p,selectable){
     <div class="meta"><span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post")}</span><span>${p.date?esc(p.date+" · "+scheduleLabel(p)):"No date"}</span>${!heldDelivery&&isOverduePost(p)?'<span class="badge due">Overdue</span>':""}${assigneeChip(p)}<span class="badge ${esc(heldDelivery||timeNote&&p.status==="ready"?"due":p.status)}">${heldDelivery?"Delivery unconfirmed":timeNote&&p.status==="ready"?"Schedule needs review":manualRecorded?"Posted · recorded locally":STATUS_LABEL[p.status]||esc(p.status)}</span></div>
     <div class="text">${esc(shownText)}</div>
     ${p.comment?`<div class="desc mt2">First comment: ${esc(shownComment)}</div>`:""}
-    ${reviewContext?`<p class="desc mt2">${esc(reviewContext)}${p.workspace_id&&assigneeOf(p)?" The displayed assignee is visible only on this device.":""}</p>`:""}
+    ${reviewContext?`<p class="desc mt2">${esc(reviewContext)}</p>`:""}
     ${timeNote?`<p class="desc mt2">${esc(timeNote)}</p>`:""}
     ${heldDelivery?'<p class="desc mt2">Check the original attempt before publishing again. OmniSocial has not confirmed delivery.</p>':""}
     ${changeNote?`<p class="desc mt2">${esc(changeNote)}</p>`:""}
@@ -898,15 +976,15 @@ function postHTML(p,selectable){
     ${!statusBlock&&!teamDecision&&!heldDelivery?`<button type="button" class="plain" data-fkey="post-status-${numId(p.id)}" data-act="cycleStatus" data-ev="click" data-args='[${numId(p.id)}]'>${statusLabel}</button>`:""}
     ${editable?`<button type="button" class="plain" aria-haspopup="menu" aria-expanded="false" data-act="toggleMore" data-ev="click" data-args='["$this",${numId(p.id)}]'>More</button>
     <div class="more-menu" role="menu" hidden>
-      <button type="button" data-act="dupPost" data-ev="click" data-args='[${numId(p.id)}]'>Duplicate</button>
-      <button type="button" data-act="recyclePost" data-ev="click" data-args='[${numId(p.id)}]'>Create repeat draft (${esc(p.recycle||14)} days out)</button>
-      ${p.recycle?`<button type="button" data-act="stopPostRepeat" data-ev="click" data-args='[ ${numId(p.id)} ]'>Stop repeats on this post</button>`:""}
-      <button type="button" data-act="sendToEmployee" data-ev="click" data-args='[${numId(p.id)}]'>Open WhatsApp draft for assignee</button>
+      ${manages?`<button type="button" data-act="dupPost" data-ev="click" data-args='[${numId(p.id)}]'>Duplicate</button>`:""}
+      ${manages?`<button type="button" data-act="recyclePost" data-ev="click" data-args='[${numId(p.id)}]'>Create repeat draft (${esc(p.recycle||14)} days out)</button>`:""}
+      ${p.recycle&&manages?`<button type="button" data-act="stopPostRepeat" data-ev="click" data-args='[ ${numId(p.id)} ]'>Stop repeats on this post</button>`:""}
+      ${p.workspace_id?"":`<button type="button" data-act="sendToEmployee" data-ev="click" data-args='[${numId(p.id)}]'>Open WhatsApp draft for assignee</button>`}
       <button type="button" data-act="editPostResult" data-ev="click" data-args='[${numId(p.id)}]'>Record results (reach, saves, clicks)</button>
-      <button type="button" data-act="sharePostLink" data-ev="click" data-args='[${numId(p.id)}]'>Share with client</button>
+      ${manages?`<button type="button" data-act="sharePostLink" data-ev="click" data-args='[${numId(p.id)}]'>Share with client</button>`:""}
       <button type="button" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},-1]'>Move up in queue</button>
       <button type="button" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},1]'>Move down in queue</button>
-      <button type="button" class="danger" data-act="delPost" data-ev="click" data-args='[${numId(p.id)}]'>Delete</button>
+      ${manages?`<button type="button" class="danger" data-act="delPost" data-ev="click" data-args='[${numId(p.id)}]'>Delete</button>`:""}
     </div>`:""}
   </div></div>`;
 }
@@ -1098,6 +1176,7 @@ function renderPosts(){
   // Cycle 10 (284): filter select ke dobara banne ke baad parho, warna
   // ghayab workspace ka purana filter khali list dikhata rehta tha
   const wf=(document.getElementById("q-workspace")||{}).value||"";
+  renderAssigneeFilter(wf);
   const af=(document.getElementById("q-assignee")||{}).value||"";
   const dateBtn=document.getElementById("q-date-clear");
   const dayScope=document.getElementById("q-day-scope");
@@ -1119,7 +1198,7 @@ function renderPosts(){
     (p.history||[]).map(h=>h.what).join("\n")].join("\n"));
   const statusScope=list.filter(p=>(!queueDate||p.date===queueDate)&&(!pf||p.platform===pf)&&(!recycleOnly||p.recycle)
     &&(!wf||(wf==="personal"?!p.workspace_id:String(p.workspace_id)===wf))
-    &&(!af||(af==="none"?!assigneeOf(p):String(assignees[p.id])===af))
+    &&queueMatchesAssignee(p,af)
     &&(!q||postSearch35(p).includes(q)
       ||(qAccount&&searchFold(p.account||"").replace(/^@+/,"").includes(qAccount))));
   list=f?statusScope.filter(p=>p.status===f):statusScope;
@@ -1164,6 +1243,9 @@ function renderPosts(){
   setCount("q-count",list.length===shownList.length
     ?plural(list.length,activeFilters?"matching post":"post",activeFilters?"matching posts":"posts")
     :`Showing ${shownList.length} of ${list.length}${activeFilters?" matching":""} posts`);
+  const mineButton=queueSummaryButton("q-assigned-mine","Assigned to me","ghost small","toggleMyAssignments");
+  mineButton.hidden=![...document.getElementById("q-assignee").options].some(o=>o.value==="mine");
+  mineButton.setAttribute("aria-pressed",String(af==="mine"));
   const stopButton=queueSummaryButton("q-stop-repeating","Stop all local repeats","plain","stopAllRecycle");
   stopButton.hidden=!(recycleOnly&&activeFilters===1&&list.some(isLocalPersonalPost));
   renderQueueChips(statusScope);renderBulkBar();wireQueueDrag();
@@ -1243,11 +1325,12 @@ function resetComposerSettings(){
   // wapis (hint mein saaf likha hai ke ye yaad rehti hai).
   document.getElementById("p-date").value="";document.getElementById("p-time").value="";
   document.getElementById("p-status").value="draft";document.getElementById("p-recycle").value="0";
-  const asEl=document.getElementById("p-assignee");if(asEl)asEl.value="";
+  pendingAssigneeChoice=null;
   document.getElementById("p-media").value="";document.getElementById("p-comment").value="";document.getElementById("p-variant-x").value="";document.getElementById("p-variant-li").value="";document.getElementById("p-variant-li-page").value="";
   const typeEl=document.getElementById("p-type");if(typeEl)typeEl.value="post";
   const fileEl=document.getElementById("p-media-file");if(fileEl)fileEl.value="";
   const wsEl=document.getElementById("p-workspace");if(wsEl)wsEl.value="";
+  renderComposerAssignee("");
   try{localStorage.removeItem("sm-composer-workspace")}catch(e){}
   const tzEl=document.getElementById("p-tz");
   if(tzEl){const pref=store.get("sm-tz","Asia/Karachi");
@@ -1270,7 +1353,7 @@ function collectComposerDraft({forStorage=false}={}){
     comment:v("p-comment"),
     variantX:v("p-variant-x"),variantLi:v("p-variant-li"),variantLiPage:v("p-variant-li-page"),
     type:v("p-type")||"post",tz:v("p-tz")||"Asia/Karachi",
-    workspace:v("p-workspace"),assignee:v("p-assignee"),recycle:v("p-recycle")||"0",
+    workspace:v("p-workspace"),assignee:pendingAssigneeChoice?.ws===v("p-workspace")?pendingAssigneeChoice.value:v("p-assignee"),recycle:v("p-recycle")||"0",
     cross:window.__crossSelection?window.__crossSelection():[],crossAccounts:window.__crossRecipients?window.__crossRecipients():{}};
 }
 function draftHasContent(d){
@@ -1313,7 +1396,7 @@ function applyComposerDraft(d){
     const opt=document.createElement("option");opt.value=String(d.workspace);
     opt.textContent="Team: workspace "+d.workspace;ws.appendChild(opt);}
   set("p-workspace",d.workspace||"");
-  set("p-assignee",employees.some(e=>String(e.id)===String(d.assignee))?String(d.assignee):"");
+  renderComposerAssignee(d.assignee||"");
   set("p-text",d.text||"");set("p-date",d.date||"");set("p-time",d.time||"");
   set("p-status",d.status||"draft");set("p-media",d.media||"");
   draftMediaNeedsReattach=!!d.mediaDropped&&!d.media;
@@ -1405,7 +1488,7 @@ function paintComposerReview(){
     :review?(team?"Submit for review":"Save for local review"):editId?"Save changes":"Add to queue";
   const hint=document.getElementById("p-assignee-hint");
   hint.textContent=team
-    ?"Local assignee only. Team review is visible in the workspace; it does not assign or notify a reviewer."
+    ?"Choose a member of this workspace. They can find the draft under Assigned to me. No notification is sent."
     :review?"Local review is a status saved in this browser. No reviewer is notified.":"Assignments are stored in this browser only.";
 }
 function renderComposerWorkspace(){
@@ -1423,7 +1506,7 @@ function renderComposerWorkspace(){
     : workspaces.length
       ? "Editors submit team posts for review. Admins and owners approve them."
       : "You are signed in. Open Team to load your workspaces.";
-  paintComposerReview();
+  renderComposerAssignee();paintComposerReview();
 }
 let addPostBusy=false,postIdem={key:"",fingerprint:""};
 async function addPost(){
@@ -1518,7 +1601,10 @@ async function addPostInner(){
         (platform===X_PLATFORM?" weighted":"")+" characters or fewer.",document.getElementById(field));
     }
   }
-  const assigneeVal=(document.getElementById("p-assignee")||{}).value||"";
+  const assigneeField=document.getElementById("p-assignee"),assigneeVal=assigneeField.value||"";
+  const rosterReady=!!backend.token&&assigneeRosterToken===backend.token;
+  if(wsId&&pendingAssigneeChoice?.value)
+    return fieldError("Wait for the workspace assignee to load, or reopen this draft.",assigneeField);
   const data={platform:plat,account:accountVal,date:dateVal,time:timeVal||(statusVal==="ready"?"09:00":""),status:statusVal,
     text:text,media:dataMediaOk(mediaEl.value.trim())?mediaEl.value.trim():safeUrl(mediaEl.value.trim()), /* Cycle 37 (904): link asal href shakl mein save hota hai, phone photo waisi hi */comment:preserveText(commentEl.value), /* Cycle 32 (796) */recycle:+document.getElementById("p-recycle").value,
     workspace_id:wsId,workspace_name:wsObj?wsObj.name:"",variants:variants,post_type:(document.getElementById("p-type")||{}).value||"post",timezone:(document.getElementById("p-tz")||{}).value||"Asia/Karachi",
@@ -1552,7 +1638,9 @@ async function addPostInner(){
     try{
       const payload={platform:data.platform,account:data.account,text:data.text,comment:data.comment,
         media:data.media,date:data.date,time:data.time,status:data.status,recycle:data.recycle,post_type:data.post_type,timezone:data.timezone,history:JSON.stringify(data.history),variants:JSON.stringify(data.variants), /* Cycle 15 (399) */
-        workspace_id:wsId,sort_order:editingPost?Math.min(100000000,Math.max(0,Math.round(+editingPost.order||0))):nextOrder()}; /* Cycle 36 (881) */
+        workspace_id:wsId,
+        ...(wsId&&rosterReady&&!assigneeField.disabled?{assignee_member_id:serverId(assigneeVal)||null}:{}),
+        sort_order:editingPost?Math.min(100000000,Math.max(0,Math.round(+editingPost.order||0))):nextOrder()}; /* Cycle 36 (881) */
       // Slow internet par timeout ke baad dobara dabao to server wahi
       // post wapis karega, duplicate nahi banegi. Caption badal jaye to
       // nayi key banti hai.
@@ -1565,12 +1653,12 @@ async function addPostInner(){
         : await beFetch("/api/posts",{method:"POST",body:JSON.stringify(payload),headers:{"Idempotency-Key":postIdem.key}});
       postIdem={key:"",fingerprint:""};
       const localData=Object.assign({},data,{server_id:saved.id,workspace_id:saved.workspace_id||null,
-        workspace_name:wsObj?wsObj.name:(saved.workspace_id?data.workspace_name:""),
+        workspace_name:wsObj?wsObj.name:(saved.workspace_id?data.workspace_name:""),assignee_member_id:serverId(saved.assignee_member_id)||null,
         author_id:serverId(saved.author_id)||editingPost?.author_id||sessionUserId,user_id:serverId(saved.user_id)||editingPost?.user_id||sessionUserId});
       let localPost=editingPost;
       if(editingPost)Object.assign(editingPost,localData);
       else{localPost=Object.assign({id:uid(),order:nextOrder()},localData);posts.push(localPost);}
-      setAssignee(localPost.id,assigneeVal);
+      setAssignee(localPost.id,wsId?"":assigneeVal);
       if(!store.set("sm-posts",posts)){
         // Cycle 10 (286): server par save ho chuki post dobara dabane
         // par nayi nahi banti. Edit mode usi server post par rehta hai,
@@ -1656,7 +1744,7 @@ async function editPost(id){
   document.getElementById("p-media").value=p.media||"";
   document.getElementById("p-comment").value=p.comment||"";
   document.getElementById("p-recycle").value=p.recycle||0;
-  const asEl2=document.getElementById("p-assignee");if(asEl2)asEl2.value=assigneeOf(p)?String(assigneeOf(p).id):"";
+  renderComposerAssignee(p.workspace_id?p.assignee_member_id:localAssignee(p)?.id);
   if(document.getElementById("p-type"))document.getElementById("p-type").value=p.post_type||"post";
   if(document.getElementById("p-tz")&&p.timezone)document.getElementById("p-tz").value=p.timezone;
   document.getElementById("p-variant-x").value=(p.variants&&p.variants["X (Twitter)"])||"";
@@ -1672,7 +1760,7 @@ function dupPost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This p
   posts.push(Object.assign(clonePost(p),{id:uid(),order:nextOrder(),status:"draft",server_id:null,workspace_id:null,workspace_name:""}));
   if(!store.set("sm-posts",posts)){posts.pop();return;}
   renderPosts();renderDash();toast("Duplicate saved as a draft.");}
-function copyPost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This post no longer exists.");const own=effectiveVariant(p);copyText(own+ /* Cycle 19 (501) */ /* Cycle 14 (382): apnay platform ki variant copy hoti hai */(p.comment&&!(p.status==="ready"&&!backend.token&&!p.server_id&&!p.workspace_id)?"\n\nFirst comment: "+p.comment:""),"Caption copied.");}
+function copyPost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This post no longer exists.");const own=effectiveVariant(p);copyText(own+ /* Cycle 19 (501) */ /* Cycle 14 (382): apnay platform ki variant copy hoti hai */(p.comment&&!(p.status==="ready"&&isLocalPersonalPost(p))?"\n\nFirst comment: "+p.comment:""),"Caption copied.");}
 function copyManualComment(id){const p=posts.find(x=>x.id===id);if(p?.comment)copyText(p.comment,"First comment copied.");}
 async function editPostResult(id){
   const p=posts.find(x=>x.id===id);if(!p)return toast("This post no longer exists.");
@@ -2728,7 +2816,7 @@ function toggleEmployeeForm(force){
   if(force===false){if(dialog.open)dialog.close();return;}
   showEmployeeForm();
 }
-function openEmployeeFromComposer(){showEmployeeForm(null,true);}
+function openEmployeeFromComposer(){if(!composerAssigneeScope())showEmployeeForm(null,true);}
 function addEmployee(){
   const nameEl=document.getElementById("emp-name"),jobEl=document.getElementById("emp-job");
   const emailEl=document.getElementById("emp-email"),phoneEl=document.getElementById("emp-phone");
@@ -2785,8 +2873,8 @@ function editEmployee(id){
 }
 function sendToEmployee(id){
   const p=posts.find(x=>x.id===+id);if(!p)return toast("This post no longer exists.");
-  const e=assigneeOf(p);
-  if(!e)return toast("Edit this post and select an assignee first.");
+  const e=localAssignee(p);
+  if(!e)return toast("Choose a local assignee before opening a WhatsApp draft.");
   if(!e.phone)return toast(e.name+" does not have a WhatsApp number. Add one in Team.");
   const cap=effectiveVariant(p),short=charCount(cap)>600?sliceChars(cap,600)+"...":cap;
   const text=["Hi "+e.name+", this post has been assigned to you.","",
@@ -2798,7 +2886,7 @@ function sendToEmployee(id){
 function filterByEmployee(id){
   clearQueueFilters(false);
   openSection("queue");
-  const sel=document.getElementById("q-assignee");if(sel){sel.value=String(id);renderPosts();}
+  const sel=document.getElementById("q-assignee");if(sel){sel.value=String(id);setQueueAssignee();}
 }
 function renderEmployees(){
   /* Hati hui posts ke assign kiye hue ishaaray saaf */
@@ -2806,7 +2894,7 @@ function renderEmployees(){
   const stale=Object.keys(assignees).filter(k=>!live.has(k));
   if(stale.length){stale.forEach(k=>delete assignees[k]);store.set("sm-assign",assignees);}
   const counts={};
-  posts.forEach(p=>{const e=assigneeOf(p);if(!e)return;const c=counts[e.id]||(counts[e.id]={open:0,done:0});if(p.status==="posted")c.done++;else c.open++;});
+  posts.forEach(p=>{const e=localAssignee(p);if(!e)return;const c=counts[e.id]||(counts[e.id]={open:0,done:0});if(p.status==="posted")c.done++;else c.open++;});
   const list=document.getElementById("emp-list");
   if(list){
     list.innerHTML=employees.length?employees.map(e=>{const c=counts[e.id]||{open:0,done:0};return `<div class="item employee-copy" lang="en" data-employee-id="${e.id}"><div class="main">
@@ -2821,12 +2909,8 @@ function renderEmployees(){
       :'<div class="empty employee-copy" lang="en"><b>No team members yet</b> Add your first team member above.</div>';
   }
   const title=document.getElementById("emp-title");if(title)title.textContent="Local team members"+(employees.length?" ("+employees.length+")":"");
-  const opts='<option value="">Unassigned</option>'+employees.map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join("");
-  const pa=document.getElementById("p-assignee");
-  if(pa){const cur=pa.value;pa.innerHTML=opts;pa.value=employees.some(e=>String(e.id)===cur)?cur:"";}
-  const qa=document.getElementById("q-assignee");
-  if(qa){const cur=qa.value;qa.innerHTML='<option value="">All assignees</option><option value="none">Unassigned</option>'+employees.map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join("");
-    qa.value=[...qa.options].some(o=>o.value===cur)?cur:"";qa.hidden=!employees.length;}
+  renderComposerAssignee();
+  renderAssigneeFilter(document.getElementById("q-workspace").value||"");
   const nav=document.getElementById("nav-team");
   if(nav&&!backend.token)nav.textContent=employees.length?employees.length+" members":"";
 }
@@ -2880,6 +2964,8 @@ async function loadWorkspaces(){
   const d=await beFetch("/api/workspaces");
   if(token!==backend.token)return workspaces;
   workspaces=d.workspaces||[];
+  workspaceAssignees=Array.isArray(d.assignment_members)?d.assignment_members:[];
+  assigneeRosterToken=Array.isArray(d.assignment_members)?token:"";
   let saved=null;try{saved=+localStorage.getItem("sm-workspace-id")||null}catch(e){}
   if(!workspaces.some(w=>w.id===workspaceId))
     workspaceId=workspaces.some(w=>w.id===saved)?saved:(workspaces[0]?workspaces[0].id:null);
@@ -2934,7 +3020,7 @@ async function mergeTeamPosts(){
         const x=serverPersonal.get(p.server_id);
         Object.assign(p,{platform:normPlatform(x.platform),account:x.account||"",text:x.text,
           comment:x.comment||"",media:x.media||"",date:x.date||"",time:x.time||"",
-          status:x.status,recycle:x.recycle||0,workspace_id:null,workspace_name:"",
+          status:x.status,recycle:x.recycle||0,workspace_id:null,workspace_name:"",assignee_member_id:null,
           post_type:x.post_type||"post",timezone:x.timezone||"Asia/Karachi",
           history:parseJsonEarly(x.history,[]),variants:parseJsonEarly(x.variants,{}),
           result_reach:+x.result_reach||0,result_saves:+x.result_saves||0,result_clicks:+x.result_clicks||0}); /* Cycle 15 (399) */
@@ -2956,7 +3042,7 @@ async function mergeTeamPosts(){
     serverTeam.forEach(x=>{
       const local={platform:normPlatform(x.platform),account:x.account||"",text:x.text,comment:x.comment||"",
         media:x.media||"",date:x.date||"",time:x.time||"",status:x.status,recycle:x.recycle||0,
-        order:x.sort_order||0,workspace_id:x.workspace_id,workspace_name:wsName(x.workspace_id),server_id:x.id,
+        order:x.sort_order||0,workspace_id:x.workspace_id,workspace_name:wsName(x.workspace_id),server_id:x.id,assignee_member_id:serverId(x.assignee_member_id)||null,
         author_id:serverId(x.author_id)||null,user_id:serverId(x.user_id)||null,
         post_type:x.post_type||"post",timezone:x.timezone||"Asia/Karachi", /* Cycle 15 (399) */
         history:parseJson(x.history,[]),variants:parseJson(x.variants,{}),
@@ -5103,7 +5189,7 @@ function toggleSelect(id,on){on?selectedPosts.add(id):selectedPosts.delete(id);
   const item=document.querySelector('#posts .item[data-post-id="'+id+'"]');
   if(item)item.classList.toggle("selected",on);renderBulkBar();}
 function clearSelect(){selectedPosts.clear();renderPosts();focusQueueSelection();}
-function clearQueueFilters(render=true){queueDate="";document.getElementById("q-search").value="";recycleOnly=false;const qa=document.getElementById("q-assignee");if(qa)qa.value="";const rb=document.getElementById("q-recycle-btn");if(rb)rb.setAttribute("aria-pressed","false");const qw=document.getElementById("q-workspace");if(qw)qw.value="";
+function clearQueueFilters(render=true){saveAssigneeFilter("");queueDate="";document.getElementById("q-search").value="";recycleOnly=false;const qa=document.getElementById("q-assignee");if(qa)qa.value="";const rb=document.getElementById("q-recycle-btn");if(rb)rb.setAttribute("aria-pressed","false");const qw=document.getElementById("q-workspace");if(qw)qw.value="";
   document.getElementById("q-filter").value="";document.getElementById("q-platform").value="";if(render)renderPosts();}
 let bulkPostedPending=false;
 function bulkPostBlock(p){
@@ -5554,7 +5640,7 @@ function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function toggleAllPlatforms(){showAllPlatforms=!showAllPlatforms;renderPlatformChips();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={decideTeamReview,removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,copyManualComment,clearQueueDate,replacePendingInvite,openEmployeeFromComposer,sendToEmployee,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={decideTeamReview,removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta
@@ -5696,7 +5782,7 @@ async function applyTryIt(){
     if(focused)[...box.querySelectorAll("[data-cross]")].find(b=>b.dataset.cross===focused&&!b.disabled)?.focus({preventScroll:true});
     if(focusedAccount)[...targets.querySelectorAll("[data-cross-account]")].find(b=>b.dataset.crossAccount===focusedAccount&&!b.disabled)?.focus({preventScroll:true});
   }
-  for(const field of ["p-workspace","p-status"])document.getElementById(field).addEventListener("change",()=>{renderCross();renderPreview();paintComposerReview();});
+  for(const field of ["p-workspace","p-status"])document.getElementById(field).addEventListener("change",()=>{if(field==="p-workspace"){pendingAssigneeChoice=null;renderComposerAssignee();}renderCross();renderPreview();paintComposerReview();});
   window.__renderCross=renderCross;
   window.__crossSelection=()=>[...crossSel];
   window.__crossRecipients=()=>({...recipients});

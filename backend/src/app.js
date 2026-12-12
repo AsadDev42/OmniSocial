@@ -59,13 +59,19 @@ const rawQueryKeys = (req) => {
 const unknownQuery = (req, allowed) => [...Object.keys(req.query || {}), ...rawQueryKeys(req)]
   .some((k) => !allowed.includes(k)); // Cycle 25 (661)
 
+function eligibleAssignee(db,workspaceId,memberId) {
+  if (!workspaceId || !memberId) return null;
+  return db.prepare(`SELECT id,user_id FROM workspace_members
+    WHERE id=? AND workspace_id=? AND status='active' AND role IN ('owner','admin','editor') AND user_id IS NOT NULL`)
+    .get(memberId,workspaceId) || null;
+}
 const RESOURCES = {
   posts: {
     table: 'posts',
     fields: {
       platform: ['platform', 40, true], account: ['string', 120], text: ['string', 70000, true], comment: ['string', 5000],
       media: ['url', 500], date: ['date', 20], time: ['time', 10],
-      status: ['enum', ['draft', 'review', 'ready', 'posted']], recycle: ['enumNum', [0, 7, 14, 30]], workspace_id: ['int', 1000000000], sort_order: ['int', 100000000],
+      status: ['enum', ['draft', 'review', 'ready', 'posted']], recycle: ['enumNum', [0, 7, 14, 30]], workspace_id: ['int', 1000000000], assignee_member_id: ['int', 1000000000], sort_order: ['int', 100000000],
       // Cycle 15 (399): qism aur timezone asal field hain, sync in par nahi girta
       post_type: ['enum', ['post', 'reel', 'story', 'carousel', 'video', 'text']],
       timezone: ['enum', POST_TIMEZONES],
@@ -425,7 +431,7 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
       if (required && !partial) return { error: `${field} lazmi hai` };
       continue;
     }
-    if (resourceName === 'posts' && field === 'workspace_id'
+    if (resourceName === 'posts' && ['workspace_id','assignee_member_id'].includes(field)
         && (body[field] === null || body[field] === 0)) {
       out[field] = null; continue;
     }
@@ -1965,6 +1971,8 @@ function createApp(db, options = {}) {
           return res.status(403).json({ error: 'Editor post ko review mein bhej sakta hai, ready admin ya owner karega' });
         }
       }
+      if (name==='posts' && data.assignee_member_id && !eligibleAssignee(db,data.workspace_id,data.assignee_member_id))
+        return res.status(400).json({error:'Choose an active editor, admin or owner in this workspace.'});
       // Cycle 14 (377): '@handle' aur 'handle' do account nahi hain
       // Cycle 18 (479): khali handle wala account bhi aik hi banta hai,
       // doosra khali wala duplicate hai
@@ -2044,6 +2052,7 @@ function createApp(db, options = {}) {
         : db.prepare(`SELECT * FROM ${resource.table} WHERE id = ? AND user_id = ?`)
             .get(recordId, req.userId);
       if (!existing) return res.status(404).json({ error: 'Record nahi mila' });
+      let assignedEditor=false;
       if (name === 'posts') {
         // Cycle 14 (378): ghalat type wala workspace_id saaf 400 hai,
         // role jaanch se pehle hi rukta hai
@@ -2085,7 +2094,9 @@ function createApp(db, options = {}) {
             return res.status(403).json({ error: 'Editor approve nahi kar sakta, admin ya owner ready karega' });
           }
           if (role === 'editor' && existing.author_id && existing.author_id !== req.userId && existing.user_id !== req.userId) {
-            return res.status(403).json({ error: 'Editor sirf apni post badal sakta hai' });
+            assignedEditor=!movingIn&&['draft','review'].includes(existing.status)
+              &&eligibleAssignee(db,existing.workspace_id,existing.assignee_member_id)?.user_id===req.userId;
+            if(!assignedEditor)return res.status(403).json({ error: 'Editors can edit their own or assigned drafts.' });
           }
           // Cycle 20 (539): posted post ko draft/review karna editor
           // ka kaam nahi, publish ho chuki post admin/owner hi wapis laye
@@ -2103,6 +2114,15 @@ function createApp(db, options = {}) {
       }
       const { data, error } = validateBody(name, resource, req.body || {}, true, existing, { strictUnknown: true });
       if (error) return res.status(400).json({ error });
+      if (name==='posts') {
+        const target=data.workspace_id===undefined?existing.workspace_id:data.workspace_id;
+        if (assignedEditor && data.assignee_member_id!==undefined
+            && data.assignee_member_id!==existing.assignee_member_id)
+          return res.status(403).json({error:'Only the author or a workspace manager can change this assignment.'});
+        if (data.assignee_member_id && !eligibleAssignee(db,target,data.assignee_member_id))
+          return res.status(400).json({error:'Choose an active editor, admin or owner in this workspace.'});
+        if (target!==existing.workspace_id && data.assignee_member_id===undefined) data.assignee_member_id=null;
+      }
       if (name === 'posts' && data.status === 'posted' && existing.status !== 'posted'
           && pendingDelivery(db, existing.id)) {
         return res.status(409).json({ error: 'Delivery is unconfirmed. Verify the original attempt before recording publication.' });
@@ -2629,7 +2649,7 @@ function createApp(db, options = {}) {
           }
           seenAccounts.add(dupKey);
         }
-        if (resourceName === 'posts') delete data.workspace_id; // sync sirf personal data hai
+        if (resourceName === 'posts') { delete data.workspace_id; delete data.assignee_member_id; } // sync is Personal only
         if (resourceName === 'analytics' && data.platform && data.date) {
           const aKey35 = `${data.platform}\n${syncNorm(data.account)}\n${data.date}`; // Cycle 35 (866)
           const prev35 = analyticsSeen35.get(aKey35);
@@ -2754,7 +2774,7 @@ function createApp(db, options = {}) {
             // delete kiya comment/note server par zinda rehta tha
             for (const [field, rule] of Object.entries(resource.fields)) {
               if (data[field] !== undefined) continue;
-              if (resourceName === 'posts' && field === 'workspace_id') continue;
+              if (resourceName === 'posts' && ['workspace_id','assignee_member_id'].includes(field)) continue;
               data[field] = field === 'history' ? '[]'
                 : field === 'variants' || field === 'status_dates' ? '{}'
                 : rule[0] === 'int' || rule[0] === 'enumNum' || rule[0] === 'bool' ? 0

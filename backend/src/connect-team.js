@@ -987,7 +987,14 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
        JOIN workspace_members m ON m.workspace_id = w.id
        WHERE m.user_id = ? AND m.status = 'active' ORDER BY w.id LIMIT ? OFFSET ?`
     ).all(req.userId, Number(rawLimit), Number(rawOffset));
-    res.json({ workspaces: rows, total, limit: Number(rawLimit),
+    const assignment_members = rows.length ? db.prepare(`SELECT m.id,m.workspace_id,m.role,
+      CASE WHEN m.user_id=? THEN 1 ELSE 0 END AS is_me,
+      COALESCE(NULLIF(TRIM(u.name),''),'Member #'||m.id) AS name
+      FROM workspace_members m JOIN users u ON u.id=m.user_id
+      WHERE m.status='active' AND m.role IN ('owner','admin','editor')
+      AND m.workspace_id IN (${rows.map(()=>'?').join(',')})
+      ORDER BY name,m.id`).all(req.userId,...rows.map(w=>w.id)) : [];
+    res.json({ workspaces: rows, assignment_members, total, limit: Number(rawLimit),
       offset: Number(rawOffset), sharing: SHARING_SACH });
   });
 

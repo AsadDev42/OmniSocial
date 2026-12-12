@@ -172,7 +172,7 @@
           <select id="p-assignee" aria-describedby="p-assignee-hint"><option value="">Unassigned</option></select>
           <div class="employee-assignment">
             <p class="hintline" id="p-assignee-hint">Assignments are stored in this browser only.</p>
-            <button type="button" id="p-add-employee" class="ghost" aria-haspopup="dialog" aria-controls="emp-dialog" data-act="openEmployeeFromComposer" data-ev="click">Add team member</button>
+            <button type="button" id="p-add-employee" class="ghost" aria-haspopup="dialog" aria-controls="emp-dialog" data-act="openEmployeeFromComposer" data-ev="click">Add local assignee</button>
           </div>
         </div>
         <div class="field"><label class="flabel" for="p-media">Media</label>
@@ -224,7 +224,7 @@
         <option value="status">Status</option>
       </select>
       <select id="q-workspace" aria-label="Filter by workspace" data-act="renderPosts" data-ev="change"><option value="">All posts</option><option value="personal">Personal posts</option></select>
-      <select id="q-assignee" aria-label="Filter by assignee" data-act="renderPosts" data-ev="change" hidden><option value="">All assignees</option></select>
+      <select id="q-assignee" aria-label="Filter by assignee" data-act="setQueueAssignee" data-ev="change" hidden><option value="">All assignees</option></select>
       <button type="button" class="ghost small" id="q-recycle-btn" aria-pressed="false" data-act="toggleRecycleOnly" data-ev="click">Repeating posts</button>
     </div>
     <div class="row mb4" id="q-summary"><span class="resultcount" id="q-count" role="status"></span></div>

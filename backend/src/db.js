@@ -464,6 +464,15 @@ const MIGRATIONS = [
   `
   ALTER TABLE workspace_members ADD COLUMN invite_revision TEXT;
   `,
+  `
+  ALTER TABLE posts ADD COLUMN assignee_member_id INTEGER REFERENCES workspace_members(id) ON DELETE SET NULL;
+  CREATE INDEX posts_assigned_member_idx ON posts(assignee_member_id) WHERE assignee_member_id IS NOT NULL;
+  CREATE TRIGGER workspace_assignee_no_viewers AFTER UPDATE OF role,status,workspace_id ON workspace_members
+  WHEN NEW.role='viewer' OR NEW.status<>'active' OR NEW.workspace_id<>OLD.workspace_id
+  BEGIN
+    UPDATE posts SET assignee_member_id=NULL WHERE assignee_member_id=OLD.id;
+  END;
+  `,
 ];
 
 function migrate(db) {

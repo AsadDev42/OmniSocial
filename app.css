@@ -709,3 +709,5 @@ body {
 }
 
 #team-invite-out, #invite-landing-note { overflow-wrap: anywhere; }
+
+#p-add-employee[hidden], #p-team-members[hidden] { display: none; }
