@@ -1,5 +1,27 @@
 # OmniSocial — Changelog
 
+## Pro UX, clean wala — 2026-12-12
+
+- Designer soch: roz ka flow (Dashboard, Post, Queue, Calendar) sab se
+  qareeb, baqi menu mein. Har post par sirf Copy, Edit, Status; baqi
+  action "Aur" menu mein, screen messy nahi
+- Pehli baar 3 qadam onboarding (connect, pehli post, schedule),
+  skip ho sakta hai, ho jaye to khud ghayab
+- Command palette Ctrl+K: section, post, account, brand, action search
+- Composer: platform chips (aam 7 pehle, saaray aik click par), hashtag
+  set aik click par, best time suggestion, draft save indicator,
+  character ring, photo link ka asal preview
+- Queue: din ke hisaab se group (Aaj, Kal, date), status chips counts
+  ke saath, bulk select aur bulk action (ready/posted/draft/copy/delete)
+- Calendar: hafta aur mahina view, aaj highlight, khali din par click
+  se usi date ki post
+- Khali states mein agla qadam button, backend load par skeleton,
+  error par retry button
+- Mobile: bottom nav (Dashboard, Post, Queue, Calendar, Aur),
+  composer bara aur action button angoothay ke paas
+- Website: sticky nav, scroll par section highlight, demo asal
+  clickable (status, calendar din, follow-up)
+
 ## Complete platform recheck — 2026-12-12
 
 - Git se dobara recheck: 19 platforms, live preview, connect/disconnect,
