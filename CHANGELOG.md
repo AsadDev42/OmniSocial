@@ -111,3 +111,18 @@ Website aur SMM tool ke ilawa product ko ready karnay wala saara samaan:
 - Tool mein optional backend mode: Library se login aur sync,
   na ho to localStorage pehle ki tarah
 - 8 API tests pass, deploy guide BACKEND.md mein
+
+## Dynamic / interactive pass
+- Tool: live search har section mein (queue, accounts, outreach, analytics, library),
+  queue mein status/platform filter aur sort (mera order, date, nayi, platform, status)
+- Queue drag-drop order save hota hai, keyboard ke liye Upar/Neeche button bhi
+- Calendar par post drag karke date badalti hai, undo ke saath
+- Composer live preview: Instagram, LinkedIn, X, Threads tabs, limit katne ki jagah
+  saaf dikhti hai, media aur pehla comment bhi preview mein
+- Dashboard: followers chart, follow-up due list, har minute khud refresh
+- Sidebar counts live, backend sync indicator (local, busy, login, error)
+- Keyboard shortcuts: n nayi post, / search, d/q/c/o/a/l sections, t theme, ? list
+- Analytics record delete par undo
+- Website: demo tabs (Queue, Calendar, Outreach), composer try-it preview,
+  pricing mahina/saal toggle ke saath muqabla table, FAQ aik waqt mein aik khulta hai,
+  halka section reveal, reduced-motion par band

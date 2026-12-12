@@ -7,9 +7,10 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>OmniSocial — Free Social Media Scheduler in One File</title>
-<meta name="description" content="OmniSocial is a free social media scheduler: post queue, calendar and brand outreach for Instagram, LinkedIn, YouTube, TikTok, X and Threads. No login, data stays in your browser.">
+<meta name="description" content="Free social media scheduler: post queue, calendar and brand outreach for Instagram, Facebook, LinkedIn, YouTube, TikTok, X and Threads. No login needed.">
 <meta name="author" content="Asad Farooq — Pixel2Tech">
 <meta property="og:type" content="website">
+<meta property="og:locale" content="en_US">
 <meta property="og:title" content="OmniSocial — every social account, one place">
 <meta property="og:description" content="Post queue, calendar and outreach in one light file. I built it for myself, then made it free for everyone.">
 <meta property="og:url" content="https://asaddev42.github.io/OmniSocial/website/">
@@ -29,36 +30,37 @@
 <link rel="sitemap" type="application/xml" href="../sitemap.xml">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
-{"@type":"WebSite","@id":"https://asaddev42.github.io/OmniSocial/website/#website","url":"https://asaddev42.github.io/OmniSocial/website/","name":"OmniSocial","inLanguage":"en"},
-{"@type":"SoftwareApplication","@id":"https://asaddev42.github.io/OmniSocial/website/#app","name":"OmniSocial","applicationCategory":"BusinessApplication","operatingSystem":"Web browser","url":"https://asaddev42.github.io/OmniSocial/","description":"Free social media scheduler with post queue, content calendar and brand outreach tracking in one HTML file. Optional MCP publishing.","offers":{"@type":"Offer","price":"0","priceCurrency":"PKR"},"author":{"@type":"Person","name":"Asad Farooq","url":"https://pixel2tech.com","sameAs":["https://github.com/AsadDev42","https://pixel2tech.com"]},"sameAs":["https://github.com/AsadDev42/OmniSocial"],"isAccessibleForFree":true,"featureList":["Post queue with approval status","Content calendar","Bulk schedule","Evergreen recycle","Brand outreach follow-up tracking","Analytics notes","Hashtag and prompt library","Export and import backup","Optional MCP publishing"],"screenshot":"https://asaddev42.github.io/OmniSocial/website/og.png"},
+{"@type":"WebSite","@id":"https://asaddev42.github.io/OmniSocial/website/#website","url":"https://asaddev42.github.io/OmniSocial/website/","name":"OmniSocial","inLanguage":"en","dateModified":"2026-12-12"},
+{"@type":"SoftwareApplication","@id":"https://asaddev42.github.io/OmniSocial/website/#app","name":"OmniSocial","applicationCategory":"BusinessApplication","operatingSystem":"Any","url":"https://asaddev42.github.io/OmniSocial/","description":"Free social media scheduler with post queue, content calendar and brand outreach tracking in one HTML file. Optional MCP publishing.","offers":{"@type":"Offer","price":"0","priceCurrency":"PKR"},"author":{"@type":"Person","name":"Asad Farooq","url":"https://pixel2tech.com","sameAs":["https://github.com/AsadDev42","https://pixel2tech.com"]},"sameAs":["https://github.com/AsadDev42/OmniSocial"],"isAccessibleForFree":true,"featureList":["Post queue with approval status","Content calendar","Bulk schedule","Evergreen recycle","Brand outreach follow-up tracking","Analytics notes","Hashtag and prompt library","Export and import backup","Optional MCP publishing"],"image":"https://asaddev42.github.io/OmniSocial/website/og.png","dateModified":"2026-12-12"},
 {"@type":"FAQPage","mainEntity":[
-{"@type":"Question","name":"Where does my data go?","acceptedAnswer":{"@type":"Answer","text":"Nowhere. Everything sits in your browser localStorage. Export a backup from the Library."}},
-{"@type":"Question","name":"Does it publish directly?","acceptedAnswer":{"@type":"Answer","text":"Not by itself, it is copy-paste. Connect an MCP server such as BulkPublish and direct publishing and scheduling work."}},
-{"@type":"Question","name":"Do I have to give my password?","acceptedAnswer":{"@type":"Answer","text":"Never. Accounts connect only through official OAuth on the platform's own screen."}},
-{"@type":"Question","name":"Does it work on a phone?","acceptedAnswer":{"@type":"Answer","text":"Yes. On a phone, writing a post and changing status is easy; desktop is best for queue and calendar side by side."}}]}]}
+{"@type":"Question","name":"Where does my data go?","acceptedAnswer":{"@type":"Answer","text":"Nowhere, unless you connect the optional backend yourself. By default everything sits in your browser's localStorage. Clear your browser data and the tool's data goes with it, so export a backup from the Library."}},
+{"@type":"Question","name":"Does it publish directly?","acceptedAnswer":{"@type":"Answer","text":"Not yet, it's copy-paste. Connect MCP and direct publishing and scheduling work. The steps are above."}},
+{"@type":"Question","name":"Do I have to give my password?","acceptedAnswer":{"@type":"Answer","text":"Never. Run from any tool that asks for your Instagram password. Here accounts connect only through official OAuth, and you log in on the platform's own screen."}},
+{"@type":"Question","name":"Does it work on a phone?","acceptedAnswer":{"@type":"Answer","text":"Yes, but honestly the desktop is where it shines, with queue and calendar side by side. On a phone, writing a post and changing status is easy."}},
+{"@type":"Question","name":"Who built this, and why?","acceptedAnswer":{"@type":"Answer","text":"I did, Asad Farooq. I'm a video editor and designer from Lahore, and I run Pixel2Tech. I built it to handle my own 10 accounts. If it helps you, great. If not, the code is on GitHub, build your own."}}]}]}
 </script>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%2319191b'/><circle cx='50' cy='50' r='14' fill='%238b5cf6'/></svg>">
-<script>try{var th=localStorage.getItem("sm-theme");if(th)document.documentElement.dataset.theme=th}catch(e){}</script>
+<script>try{var th=localStorage.getItem("sm-theme");if(th)document.documentElement.dataset.theme=th}catch(e){}document.documentElement.classList.add("js")</script>
 <link rel="stylesheet" href="../design-tokens.css">
 <style>
   *{box-sizing:border-box;margin:0}
   ::selection{background:var(--color-accent);color:#fff}
-  .skip{position:absolute;left:var(--space-4);top:-48px;background:var(--button-primary-bg);color:var(--button-primary-text);padding:var(--space-3) var(--space-4);border-radius:var(--button-radius);z-index:60;text-decoration:none;font-weight:var(--weight-medium)}
+  .skip{min-height:44px;display:inline-flex;align-items:center;position:absolute;left:var(--space-4);top:-48px;background:var(--button-primary-bg);color:var(--button-primary-text);padding:var(--space-3) var(--space-4);border-radius:var(--button-radius);z-index:60;text-decoration:none;font-weight:var(--weight-medium)}
   .skip:focus{top:var(--space-4)}
   html{scroll-behavior:smooth}
   body{background:var(--color-bg);color:var(--color-text);font-family:var(--font-sans);line-height:1.6;font-size:var(--text-read)}
   .wrap{max-width:1080px;margin:auto;padding:0 var(--space-6)}
   header{border-bottom:1px solid var(--color-border)}
   .nav{display:flex;align-items:center;gap:var(--space-6);min-height:60px}
-  .logo{font-size:var(--text-lg);font-weight:var(--weight-semibold);letter-spacing:-.01em;color:var(--color-text);text-decoration:none}
+  .logo{display:inline-flex;align-items:center;min-height:44px;font-size:var(--text-lg);font-weight:var(--weight-semibold);letter-spacing:-.01em;color:var(--color-text);text-decoration:none}
     .nav nav{margin-left:auto;display:flex;gap:var(--space-6);align-items:center}
-  .nav nav a{color:var(--color-text-secondary);text-decoration:none;font-size:var(--text-md);display:inline-flex;align-items:center;min-height:40px}
+  .nav nav a{color:var(--color-text-secondary);text-decoration:none;font-size:var(--text-md);display:inline-flex;align-items:center;min-height:44px}
   .nav nav a:hover{color:var(--color-text)}
-  .btn{display:inline-flex;align-items:center;justify-content:center;text-align:center;min-height:var(--button-height);background:var(--button-primary-bg);color:var(--button-primary-text);border:0;border-radius:var(--button-radius);padding:0 var(--space-5);font-size:var(--text-md);font-weight:var(--weight-medium);text-decoration:none;cursor:pointer;transition:background var(--duration-fast) var(--ease),transform var(--duration-fast) var(--ease)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;text-align:center;min-height:44px;background:var(--button-primary-bg);color:var(--button-primary-text);border:0;border-radius:var(--button-radius);padding:0 var(--space-5);font-size:var(--text-md);font-weight:var(--weight-medium);text-decoration:none;cursor:pointer;transition:background var(--duration-fast) var(--ease),transform var(--duration-fast) var(--ease)}
   .btn:hover{background:var(--button-primary-bg-hover)}
   .btn:active{transform:scale(.98)}
   .btn.big{min-height:var(--button-height-lg);padding:0 var(--space-6);font-size:var(--text-md)}
-  .quiet{color:var(--color-text-secondary);text-decoration:none;font-size:var(--text-md);display:inline-flex;align-items:center;min-height:40px}
+  .quiet{color:var(--color-text-secondary);text-decoration:none;font-size:var(--text-md);display:inline-flex;align-items:center;min-height:44px}
   .quiet:hover{color:var(--color-text);text-decoration:underline}
   :focus-visible{outline:none;box-shadow:var(--focus-ring)}
 
@@ -126,8 +128,11 @@
   .faq{margin-top:var(--space-8);max-width:44rem}
   details{border-bottom:1px solid var(--color-border);padding:var(--space-5) 0}
   details:first-child{border-top:1px solid var(--color-border)}
-  summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weight:var(--weight-medium);font-size:var(--text-lg);list-style:none;line-height:1.4;padding-right:var(--space-8);position:relative}
+  summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:var(--weight-medium);font-size:var(--text-lg);list-style:none;line-height:1.4;padding-right:var(--space-8);position:relative}
   summary::-webkit-details-marker{display:none}
+  summary h3{font-size:inherit;font-weight:inherit;line-height:inherit}
+  .body a,.steps a,details p a{color:var(--color-text);text-underline-offset:3px}
+  .example-label{color:var(--color-text-secondary);font-size:var(--text-sm);padding-top:var(--space-4)}
   summary::after{content:"+";position:absolute;right:0;top:0;color:var(--color-text-secondary);font-weight:var(--weight-regular)}
   details[open] summary::after{content:"–"}
   details p{color:var(--color-text-secondary);font-size:var(--text-read);margin-top:var(--space-3);max-width:40rem;line-height:1.65}
@@ -137,7 +142,7 @@
   .end .row{margin-top:var(--space-8);display:flex;gap:var(--space-5);align-items:center;flex-wrap:wrap}
   footer{border-top:1px solid var(--color-border);padding:var(--space-8) 0 var(--space-12);color:var(--color-text-secondary);font-size:var(--text-base)}
   footer .wrap{display:flex;gap:var(--space-4);flex-wrap:wrap;align-items:baseline}
-  footer a{color:var(--color-text-secondary);text-decoration:none;display:inline-flex;align-items:center;min-height:40px}
+  footer a{color:var(--color-text-secondary);text-decoration:none;display:inline-flex;align-items:center;min-height:44px}
   footer .right{display:flex;gap:var(--space-5);flex-wrap:wrap}
   footer a:hover{color:var(--color-text)}
   footer .right{margin-left:auto}
@@ -159,6 +164,33 @@
     .price{gap:var(--space-5)}
   }
   @media(prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}}
+  /* Interactive demo */
+  .demo-tabs{display:flex;gap:var(--space-2);flex-wrap:wrap;padding:var(--space-4) 0;border-bottom:1px solid var(--color-border)}
+  .demo-tab{background:none;border:1px solid var(--color-border);color:var(--color-text-secondary);border-radius:var(--button-radius);min-height:44px;padding:0 var(--space-4);font:inherit;font-size:var(--text-base);cursor:pointer}
+  .demo-tab[aria-selected="true"]{background:var(--color-surface-raised);color:var(--color-text);border-color:var(--color-border-strong)}
+  .demo-panel[hidden]{display:none}
+  .demo-note{color:var(--color-text-secondary);font-size:var(--text-sm);padding:var(--space-3) 0}
+  .calmini{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;background:var(--color-border);border:1px solid var(--color-border);margin:var(--space-4) 0}
+  .calmini div{background:var(--color-surface);min-height:52px;padding:var(--space-2);font-size:var(--text-sm);color:var(--color-text-secondary)}
+  .calmini div b{color:var(--color-text);font-weight:var(--weight-medium);display:block}
+  .calmini div.today{background:var(--color-surface-raised);color:var(--color-text)}
+  .tryit{margin-top:var(--space-10);border-top:1px solid var(--color-border);padding-top:var(--space-8)}
+  .tryit textarea{width:100%;background:var(--input-bg);border:1px solid var(--color-border);color:var(--color-text);border-radius:var(--input-radius);padding:var(--space-3);font:inherit;font-size:var(--text-read);min-height:96px;resize:vertical}
+  .tryit .pv{margin-top:var(--space-4);border:1px solid var(--color-border);border-radius:var(--card-radius);background:var(--card-bg);padding:var(--space-5)}
+  .tryit .pv .who{font-weight:var(--weight-medium);margin-bottom:var(--space-2)}
+  .tryit .pv .txt{white-space:pre-wrap;word-break:break-word;line-height:1.6;color:var(--color-text)}
+  .tryit .pv .foot{margin-top:var(--space-4);padding-top:var(--space-3);border-top:1px solid var(--color-border);color:var(--color-text-secondary);font-size:var(--text-sm);font-variant-numeric:tabular-nums}
+  .tryit .over{color:var(--color-danger);font-weight:var(--weight-medium)}
+  .billing{display:flex;gap:var(--space-2);margin-top:var(--space-8);align-items:center;flex-wrap:wrap}
+  .compare{width:100%;border-collapse:collapse;margin-top:var(--space-6);font-size:var(--text-read)}
+  .compare th,.compare td{text-align:left;padding:var(--space-3) var(--space-4) var(--space-3) 0;border-bottom:1px solid var(--color-border);vertical-align:top}
+  .compare th{font-weight:var(--weight-medium);color:var(--color-text-secondary);font-size:var(--text-base)}
+  .compare td{color:var(--color-text-secondary)}
+  .compare td:first-child{color:var(--color-text);font-weight:var(--weight-medium)}
+  .compare .num{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--color-text)}
+  .js .reveal{opacity:0;transform:translateY(10px);transition:opacity .45s var(--ease),transform .45s var(--ease)}
+  .js .reveal.in{opacity:1;transform:none}
+  @media(prefers-reduced-motion:reduce){.js .reveal{opacity:1;transform:none}}
   @media(forced-colors:active){.btn,.preview,details{border:1px solid ButtonText}}
   @media print{header .btn,.end{display:none}body{background:#fff;color:#000}.body,.hero p,.rowitem p,.agent p,details p{color:#222}}
 </style>
@@ -169,29 +201,37 @@
   <div class="wrap nav">
     <a class="logo" href="./" aria-label="OmniSocial home">OmniSocial</a>
     <nav aria-label="Website">
-      <a href="#kaam">What is inside</a>
+      <a href="#kaam">What's inside</a>
       <a href="#agents">Agent teams</a>
       <a href="#mcp">MCP</a>
+      <a href="#pricing">Pricing</a>
       <a href="#faq">Questions</a>
-      <button type="button" class="quiet" id="theme-toggle" aria-pressed="false" style="background:none;border:0;cursor:pointer;font:inherit">Light theme</button>
+      <button type="button" class="quiet" id="theme-toggle" aria-label="Switch to light theme" style="background:none;border:0;cursor:pointer;font:inherit">Light theme</button>
       <a class="btn" href="../index.html">Open the tool</a>
     </nav>
   </div>
 </header>
 
-<main class="wrap" id="main">
+<main class="wrap" id="main" tabindex="-1">
   <div class="hero">
     <div>
-      <h1>My 10 social accounts, in one file</h1>
-      <p>I am a video editor. Every day I had to handle 4 Instagram accounts, LinkedIn, Facebook, YouTube, TikTok, X and Threads, and every app opened separately. So I built my own free social media scheduler: post queue, content calendar and brand outreach in one place. It worked, so I made it free for everyone.</p>
+      <h1>A free social media scheduler for my 10 social accounts, in one file</h1>
+      <p>I'm a video editor. Every day I had to handle 4 Instagram accounts, LinkedIn, Facebook, YouTube, TikTok, X and Threads, and every app opened separately. So I built my own free social media scheduler: post queue, content calendar and brand outreach in one place. It worked, so I made it free for everyone.</p>
       <div class="row">
         <a class="btn big" href="../index.html">Open the tool</a>
         <a class="quiet" href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener noreferrer">The code is on GitHub</a>
       </div>
-      <div class="small">I am Asad Farooq, from Lahore, and I run Pixel2Tech. There is no login. Your data stays in your browser, not on my server. There is no server.</div>
+      <div class="small">I'm Asad Farooq, from Lahore, and I run Pixel2Tech. There's no login. Your data stays in your browser, not on my server. I don't run one for this tool.</div>
     </div>
 
-    <div class="preview" role="group" aria-label="A look at the OmniSocial queue">
+    <div class="preview" role="group" aria-label="Interactive demo of the OmniSocial tool, with example data, not live posts">
+      <p class="example-label">Example data: sample posts showing the layout, not a live queue.</p>
+      <div class="demo-tabs" role="tablist" aria-label="Tool demo">
+        <button type="button" class="demo-tab" role="tab" id="tab-queue" aria-controls="panel-queue" aria-selected="true">Queue</button>
+        <button type="button" class="demo-tab" role="tab" id="tab-calendar" aria-controls="panel-calendar" aria-selected="false" tabindex="-1">Calendar</button>
+        <button type="button" class="demo-tab" role="tab" id="tab-outreach" aria-controls="panel-outreach" aria-selected="false" tabindex="-1">Outreach</button>
+      </div>
+      <div class="demo-panel" role="tabpanel" id="panel-queue" aria-labelledby="tab-queue">
       <div class="bar"><b>Queue</b><span>this week</span><span class="right">4 posts, 1 follow-up due</span></div>
       <div class="prow">
         <span class="when">Tue 19:30</span>
@@ -218,11 +258,27 @@
         <div class="what"><b>TikTok</b><span>Behind the scenes: the edit desk, 2 in the morning</span></div>
         <span class="tag posted">Posted</span>
       </div>
+      <p class="demo-note">In the tool you can drag these rows to reorder them, search them, and filter by status or platform.</p>
+      </div>
+      <div class="demo-panel" role="tabpanel" id="panel-calendar" aria-labelledby="tab-calendar" hidden>
+        <div class="bar"><b>Calendar</b><span>this week</span><span class="right">click a day, write that day's post</span></div>
+        <div class="calmini" aria-label="A week on the calendar">
+          <div><b>Mon</b>Tutorial reel</div><div class="today"><b>Tue, today</b>Instagram 19:30</div><div><b>Wed</b>LinkedIn 10:00</div><div><b>Thu</b>Client result</div><div><b>Fri</b>YouTube 18:00</div><div><b>Sat</b>TikTok 20:00</div><div><b>Sun</b>Recap</div>
+        </div>
+        <p class="demo-note">Drag a post to another day and its date changes. That works in the tool, not in this picture of it.</p>
+      </div>
+      <div class="demo-panel" role="tabpanel" id="panel-outreach" aria-labelledby="tab-outreach" hidden>
+        <div class="bar"><b>Outreach</b><span>from @pixel_2tech</span><span class="right">3 follow-ups due</span></div>
+        <div class="prow"><span class="when">3 days ago</span><div class="what"><b>A bakery in Dubai</b><span>DM named the slow menu page on their site</span></div><span class="tag due">Follow-up due</span></div>
+        <div class="prow"><span class="when">7 days ago</span><div class="what"><b>A skincare brand in Lahore</b><span>Second follow-up, then I stop</span></div><span class="tag due">Follow-up due</span></div>
+        <div class="prow"><span class="when">yesterday</span><div class="what"><b>A jewellery shop</b><span>They replied and asked for reel prices</span></div><span class="tag posted">Replied</span></div>
+        <p class="demo-note">Day 3 and day 7 follow-ups show up due on their own. No spreadsheet.</p>
+      </div>
     </div>
   </div>
 
-  <section id="kaam">
-    <h2>What is actually inside the tool</h2>
+  <section id="kaam" class="reveal">
+    <h2>What's actually inside the tool</h2>
     <div class="rows">
       <div class="rowitem">
         <h3>Write a post, put it in the queue</h3>
@@ -230,7 +286,7 @@
       </div>
       <div class="rowitem">
         <h3>Calendar</h3>
-        <p>The whole month sits in front of you, today in a different color. Move forward or back a month, and click any day to create a post for that date. Below it is my own weekly plan: Monday tutorial reel, Tuesday LinkedIn, Friday AI experiment. Change it to fit your week, it is only a starting point.</p>
+        <p>The whole month sits in front of you, today in a different color. Move forward or back a month, and click any day to create a post for that date. Below it is my own weekly plan: Monday tutorial reel, Tuesday LinkedIn, Friday AI experiment. Change it to fit your week, it's only a starting point.</p>
       </div>
       <div class="rowitem">
         <h3>Brand outreach</h3>
@@ -242,11 +298,11 @@
       </div>
       <div class="rowitem">
         <h3>Many posts at once</h3>
-        <p>Paste a whole week of posts in one place, one line per post. Put the date and platform in the line and the post lands ready on the calendar. Other tools charge for bulk posting. Here it is free too.</p>
+        <p>Paste a whole week of posts in one place, one line per post. Put the date and platform in the line and the post lands ready on the calendar. Other tools charge for bulk posting. Here it's free too.</p>
       </div>
       <div class="rowitem">
         <h3>Link in bio and growth numbers</h3>
-        <p>A bio only takes one link, so build your list of links here and copy it wherever you need. In analytics, enter your followers and the change from the last record is right there: up how many, down how many. You type the number by hand. That is a weakness, I am not hiding it.</p>
+        <p>A bio only takes one link, so build your list of links here and copy it wherever you need. In analytics, enter your followers and the change from the last record is right there: up how many, down how many. You type the number by hand. That's a weakness, I'm not hiding it.</p>
       </div>
       <div class="rowitem">
         <h3>Library and backup</h3>
@@ -255,15 +311,33 @@
     </div>
   </section>
 
-  <section id="agents">
+  <div class="tryit reveal">
+    <h2>Try the composer right here</h2>
+    <div class="body"><p>Type a caption and switch platforms. The limit counts as you type, the same way it does in the tool. Nothing you type leaves this page.</p></div>
+    <div class="demo-tabs" role="tablist" aria-label="Preview platform" style="border-bottom:0;padding-bottom:var(--space-3)">
+      <button type="button" class="demo-tab pv-tab" role="tab" data-pv="Instagram" aria-selected="true">Instagram</button>
+      <button type="button" class="demo-tab pv-tab" role="tab" data-pv="LinkedIn" aria-selected="false" tabindex="-1">LinkedIn</button>
+      <button type="button" class="demo-tab pv-tab" role="tab" data-pv="X" aria-selected="false" tabindex="-1">X</button>
+      <button type="button" class="demo-tab pv-tab" role="tab" data-pv="Threads" aria-selected="false" tabindex="-1">Threads</button>
+    </div>
+    <label for="try-text" style="display:block;color:var(--color-text-secondary);font-size:var(--text-base);font-weight:var(--weight-medium);margin-bottom:var(--space-2)">Your caption</label>
+    <textarea id="try-text" placeholder="Before vs after: the color grade on a wedding reel. The first 3 seconds decide if anyone stays.">Before vs after: the color grade on a wedding reel. The first 3 seconds decide if anyone stays.</textarea>
+    <div class="pv" aria-live="polite">
+      <div class="who" id="try-who">Instagram, @pixel_2tech</div>
+      <div class="txt" id="try-body"></div>
+      <div class="foot" id="try-count"></div>
+    </div>
+  </div>
+
+  <section id="agents" class="reveal">
     <h2>Agent teams: what is running, what is not</h2>
     <div class="body">
       <p>I saw a reel about 24 AI marketing agents. The idea was good, so I split it into 5 teams shaped around my work. Below is the honest version: which team actually runs and which is still a plan. No fake claims.</p>
     </div>
     <div class="agents">
       <div class="agent">
-        <div><h3>Outreach</h3><p>Every day 20 brands get an Instagram DM, 10 from @asadf_creations and 10 from @pixel_2tech. Each message names a real problem on that brand's website. No copy-paste pitch.</p></div>
-        <span class="state on">Running</span>
+        <div><h3>Outreach</h3><p>The target is 20 brands a day, 10 from @asadf_creations and 10 from @pixel_2tech, and each message names a real problem on that brand's website. No copy-paste pitch. So far 3 DMs are confirmed delivered, all from @pixel_2tech. Sending from @asadf_creations isn't working yet, so I won't claim the full 20.</p></div>
+        <span class="state half">Partly running</span>
       </div>
       <div class="agent">
         <div><h3>Market research</h3><p>A briefing lands every morning at 9: mail, jobs, and the state of work. Adding a social trend and competitor scan to it is still to do.</p></div>
@@ -274,7 +348,7 @@
         <span class="state half">Half built</span>
       </div>
       <div class="agent">
-        <div><h3>Growth planner</h3><p>The weekly plan and best post times for Pakistan are in the tool. Reading analytics and changing the plan on its own, it cannot do yet. That part I do myself.</p></div>
+        <div><h3>Growth planner</h3><p>The weekly plan and best post times for Pakistan are in the tool. Reading analytics and changing the plan on its own, it can't do yet. That part I do myself.</p></div>
         <span class="state half">Half built</span>
       </div>
       <div class="agent">
@@ -284,13 +358,13 @@
     </div>
   </section>
 
-  <section id="mcp">
+  <section id="mcp" class="reveal">
     <h2>Want direct publishing? Add MCP</h2>
     <div class="body">
-      <p>The truth is, right now you copy the post from the tool and paste it into the app. Direct publishing needs an MCP server. I use BulkPublish, whose free tier covers 15 platforms. You never hand over a password. Accounts connect through OAuth on the platform's own screen.</p>
+      <p>The truth is, right now you copy the post from the tool and paste it into the app. Direct publishing needs an MCP server. The one I've prepared for is <a href="https://app.bulkpublish.com" target="_blank" rel="noopener noreferrer">BulkPublish</a>, whose free tier covers 15 platforms. My own account isn't connected yet, so I can't claim I've published through it. The full step-by-step is in the <a href="https://github.com/AsadDev42/OmniSocial/blob/HEAD/MCP-CONNECT.md" target="_blank" rel="noopener noreferrer">MCP connect guide on GitHub</a>. You never hand over a password. Accounts connect through OAuth on the platform's own screen.</p>
     </div>
     <ol class="steps">
-      <li><b>Create a free BulkPublish account.</b> It does not ask for a card.</li>
+      <li><b>Create a free <a href="https://app.bulkpublish.com" target="_blank" rel="noopener noreferrer">BulkPublish account</a>.</b> It doesn't ask for a card.</li>
       <li><b>Connect your social accounts:</b> Instagram, LinkedIn, Facebook, YouTube, TikTok, X, Threads.</li>
       <li><b>Put the API key in <code>mcp.json</code></b> and add it to Muse or Antigravity. The key stays on your machine. It never goes to Git.</li>
       <li><b>Then just say it.</b> The AI publishes and schedules.</li>
@@ -302,32 +376,47 @@
     </div>
   </section>
 
-  <section id="pricing">
+  <section id="pricing" class="reveal">
     <h2>Price</h2>
     <div class="price">
       <div class="amount">Rs 0</div>
-      <p>The tool is one HTML file. It costs nothing to run, so it costs nothing to use. BulkPublish's free tier is separate, that is their call. If this ever becomes paid, I will write it here first, not hide it.</p>
+      <p>The tool is one HTML file. It costs nothing to run, so it costs nothing to use. BulkPublish's free tier is separate, that's their call. If this ever becomes paid, I'll write it here first, not hide it.</p>
     </div>
     <div class="body">
-      <p>Want the honest comparison? For my 10 accounts Buffer would charge about <b>$60 a month</b>, Later starts at <b>$18.75</b> and limits your posts, Hootsuite does not talk below <b>$99</b>. Those tools publish directly and keep your data in the cloud. On that, they are ahead and I am behind. But none of them tracks brand outreach, none runs in one file, and none is free with no limits. The full comparison is on GitHub in COMPETITORS.md, weaknesses included.</p>
+      <p>Want the honest comparison? Those tools publish directly and keep your data in the cloud. On that, they're ahead and I'm behind. But none of them tracks brand outreach, none runs in one file, and none is free with no limits. The full comparison is on GitHub in <a href="https://github.com/AsadDev42/OmniSocial/blob/HEAD/COMPETITORS.md" target="_blank" rel="noopener noreferrer">COMPETITORS.md</a>, weaknesses included.</p>
     </div>
+    <div class="billing" role="group" aria-label="Billing period">
+      <button type="button" class="demo-tab bill-tab" data-bill="month" aria-pressed="true">Per month</button>
+      <button type="button" class="demo-tab bill-tab" data-bill="year" aria-pressed="false">Per year</button>
+      <span style="color:var(--color-text-secondary);font-size:var(--text-sm)">For my 10 accounts, list prices checked December 2026. A year here is simply 12 months added up, no annual discount counted.</span>
+    </div>
+    <table class="compare">
+      <thead><tr><th scope="col">Tool</th><th scope="col" id="bill-head">Cost per month</th><th scope="col">What you get that I don't have</th></tr></thead>
+      <tbody>
+        <tr><td>OmniSocial</td><td class="num" data-month="Rs 0" data-year="Rs 0">Rs 0</td><td>Nothing. Publishing is copy-paste until you add MCP.</td></tr>
+        <tr><td>Buffer</td><td class="num" data-month="about $60" data-year="about $720">about $60</td><td>Direct publishing, cloud data, approvals on paid plans.</td></tr>
+        <tr><td>Later</td><td class="num" data-month="from $18.75" data-year="from $225">from $18.75</td><td>Visual grid preview, link in bio page. Post limits apply.</td></tr>
+        <tr><td>Hootsuite</td><td class="num" data-month="from $99" data-year="from $1,188">from $99</td><td>Unified inbox and listening, built for teams.</td></tr>
+        <tr><td>Metricool</td><td class="num" data-month="from $20" data-year="from $240">from $20</td><td>Real analytics pulled from the platforms.</td></tr>
+      </tbody>
+    </table>
   </section>
 
-  <section id="faq">
+  <section id="faq" class="reveal">
     <h2>A few questions, straight answers</h2>
     <div class="faq">
-      <details><summary>Where does my data go?</summary><p>Nowhere. Everything sits in your browser's localStorage. Clear your browser data and the tool's data goes with it, so export a backup from the Library. That is a weakness, I am not hiding it.</p></details>
-      <details><summary>Does it publish directly?</summary><p>Not yet, it is copy-paste. Connect MCP and direct publishing and scheduling work. The steps are above, they take five minutes.</p></details>
-      <details><summary>Do I have to give my password?</summary><p>Never. Run from any tool that asks for your Instagram password. Here accounts connect only through official OAuth, and you log in on the platform's own screen.</p></details>
-      <details><summary>Does it work on a phone?</summary><p>Yes, but honestly the desktop is where it shines, with queue and calendar side by side. On a phone, writing a post and changing status is easy.</p></details>
-      <details><summary>Who built this, and why?</summary><p>I did, Asad Farooq. I am a video editor and designer from Lahore, and I run Pixel2Tech. I built it to handle my own 10 accounts. If it helps you, great. If not, the code is on GitHub, build your own.</p></details>
+      <details><summary><h3>Where does my data go?</h3></summary><p>Nowhere, unless you connect the optional backend yourself. By default everything sits in your browser's localStorage. Clear your browser data and the tool's data goes with it, so export a backup from the Library.</p></details>
+      <details><summary><h3>Does it publish directly?</h3></summary><p>Not yet, it's copy-paste. Connect MCP and direct publishing and scheduling work. The steps are above.</p></details>
+      <details><summary><h3>Do I have to give my password?</h3></summary><p>Never. Run from any tool that asks for your Instagram password. Here accounts connect only through official OAuth, and you log in on the platform's own screen.</p></details>
+      <details><summary><h3>Does it work on a phone?</h3></summary><p>Yes, but honestly the desktop is where it shines, with queue and calendar side by side. On a phone, writing a post and changing status is easy.</p></details>
+      <details><summary><h3>Who built this, and why?</h3></summary><p>I did, Asad Farooq. I'm a video editor and designer from Lahore, and I run Pixel2Tech. I built it to handle my own 10 accounts. If it helps you, great. If not, the code is on <a href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener noreferrer">GitHub</a>, build your own.</p></details>
     </div>
   </section>
 
   <div class="end">
-    <h2>That is it. Open the tool and queue your first post</h2>
+    <h2>That's it. Open the tool and queue your first post</h2>
     <div class="row">
-      <a class="btn big" href="../index.html">Open OmniSocial</a>
+      <a class="btn big" href="../index.html">Open the tool</a>
       <a class="quiet" href="https://pixel2tech.com" target="_blank" rel="noopener noreferrer">pixel2tech.com</a>
     </div>
   </div>
@@ -339,8 +428,9 @@
     <span class="right">
       <a href="#kaam">Features</a>
       <a href="#mcp">MCP publishing</a>
+      <a href="#pricing">Pricing</a>
       <a href="#faq">Questions</a>
-      <a href="../index.html">Tool</a>
+      <a href="../index.html">Open the tool</a>
       <a href="../privacy.html">Privacy</a>
       <a href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener noreferrer">GitHub</a>
       <a href="https://pixel2tech.com" target="_blank" rel="noopener noreferrer">pixel2tech.com</a>
@@ -350,10 +440,85 @@
 <script>
 var themeBtn=document.getElementById("theme-toggle");
 function paintTheme(){var light=document.documentElement.dataset.theme==="light";
-  themeBtn.textContent=light?"Dark theme":"Light theme";themeBtn.setAttribute("aria-pressed",String(light));}
+  themeBtn.textContent=light?"Dark theme":"Light theme";themeBtn.setAttribute("aria-label",light?"Switch to dark theme":"Switch to light theme");}
 themeBtn.addEventListener("click",function(){var next=document.documentElement.dataset.theme==="light"?"dark":"light";
   document.documentElement.dataset.theme=next;try{localStorage.setItem("sm-theme",next)}catch(e){}paintTheme();});
 paintTheme();
+document.documentElement.classList.add("js");
+
+function wireTabs(tabs,onPick){
+  tabs.forEach(function(tab,i){
+    tab.addEventListener("click",function(){onPick(tab);});
+    tab.addEventListener("keydown",function(e){
+      var j=null;
+      if(e.key==="ArrowRight")j=(i+1)%tabs.length;
+      else if(e.key==="ArrowLeft")j=(i-1+tabs.length)%tabs.length;
+      else if(e.key==="Home")j=0;
+      else if(e.key==="End")j=tabs.length-1;
+      if(j!==null){e.preventDefault();tabs[j].focus();onPick(tabs[j]);}
+    });
+  });
+}
+var demoTabs=[].slice.call(document.querySelectorAll(".demo-tab[id^='tab-']"));
+wireTabs(demoTabs,function(tab){
+  demoTabs.forEach(function(t){
+    var on=t===tab;
+    t.setAttribute("aria-selected",String(on));
+    t.tabIndex=on?0:-1;
+    document.getElementById(t.getAttribute("aria-controls")).hidden=!on;
+  });
+});
+
+var LIMITS={Instagram:2200,LinkedIn:3000,X:280,Threads:500};
+var WHO={Instagram:"Instagram, @pixel_2tech",LinkedIn:"LinkedIn, Asad Farooq",X:"X, Asad Farooq",Threads:"Threads, @asadf_creations"};
+var pvPlatform="Instagram";
+var tryText=document.getElementById("try-text");
+function escHtml(x){return x.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+function renderTry(){
+  var lim=LIMITS[pvPlatform],text=tryText.value;
+  document.getElementById("try-who").textContent=WHO[pvPlatform];
+  document.getElementById("try-body").innerHTML=text
+    ? escHtml(text.slice(0,lim))+(text.length>lim?' <span class="over">…cut off here on '+pvPlatform+"</span>":"")
+    : '<span style="color:var(--color-text-secondary)">Type something above and it shows up here.</span>';
+  document.getElementById("try-count").innerHTML=text.length.toLocaleString("en")+" / "+lim.toLocaleString("en")+" characters"+
+    (text.length>lim?' <span class="over">'+(text.length-lim)+" over the limit</span>":"");
+}
+var pvTabs=[].slice.call(document.querySelectorAll(".pv-tab"));
+wireTabs(pvTabs,function(tab){
+  pvPlatform=tab.dataset.pv;
+  pvTabs.forEach(function(t){var on=t===tab;t.setAttribute("aria-selected",String(on));t.tabIndex=on?0:-1;});
+  renderTry();
+});
+tryText.addEventListener("input",renderTry);
+renderTry();
+
+var billTabs=[].slice.call(document.querySelectorAll(".bill-tab"));
+billTabs.forEach(function(tab){
+  tab.addEventListener("click",function(){
+    var period=tab.dataset.bill;
+    billTabs.forEach(function(t){t.setAttribute("aria-pressed",String(t===tab));});
+    document.getElementById("bill-head").textContent=period==="year"?"Cost per year":"Cost per month";
+    document.querySelectorAll(".compare .num").forEach(function(cell){
+      cell.textContent=period==="year"?cell.dataset.year:cell.dataset.month;
+    });
+  });
+});
+
+var faqItems=[].slice.call(document.querySelectorAll(".faq details"));
+faqItems.forEach(function(item){
+  item.addEventListener("toggle",function(){
+    if(item.open)faqItems.forEach(function(other){if(other!==item)other.open=false;});
+  });
+});
+
+if("IntersectionObserver" in window&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+  var io=new IntersectionObserver(function(entries){
+    entries.forEach(function(en){if(en.isIntersecting){en.target.classList.add("in");io.unobserve(en.target);}});
+  },{threshold:0.08});
+  document.querySelectorAll(".reveal").forEach(function(el){io.observe(el);});
+}else{
+  document.querySelectorAll(".reveal").forEach(function(el){el.classList.add("in");});
+}
 </script>
 </body>
 </html>
