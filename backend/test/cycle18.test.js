@@ -71,9 +71,14 @@ test('Cycle18 477/478/479/493/494/495/499: export, duplicate, link, media, taree
     { platform: 'TikTok', handle: '' }, owner.token)).status, 201);
   assert.strictEqual((await call('POST', '/api/accounts',
     { platform: 'TikTok', handle: '' }, owner.token)).status, 409, 'doosra khali handle duplicate');
-  assert.strictEqual((await call('POST', '/api/posts',
+  // Cycle 40 (957): profile link se asal account banta hai
+  const profPost = await call('POST', '/api/posts',
     { platform: 'Instagram', text: 'x', account: 'https://instagram.com/pixel' },
-    owner.token)).status, 400, 'profile link account nahi banta');
+    owner.token);
+  assert.strictEqual(profPost.json.account, '@pixel', 'profile link se account banta hai');
+  assert.strictEqual((await call('POST', '/api/posts',
+    { platform: 'Instagram', text: 'x', account: 'https://example.com/pixel' },
+    owner.token)).status, 400, 'anjaan site ka link account nahi banta');
   // media kind ka content asal link ho
   assert.strictEqual((await call('POST', '/api/library',
     { kind: 'media', name: 'kharab18', content: 'link nahi hai' }, owner.token)).status, 400);
@@ -207,7 +212,9 @@ test('Cycle18 486/487: MCP list limit/offset aur outreach link rok', async () =>
   assert.strictEqual(JSON.parse(replies[0].result.content[0].text)[0].handle, '@acc2');
   assert.strictEqual(JSON.parse(replies[1].result.content[0].text)[0].handle, '@acc3');
   assert.strictEqual(JSON.parse(replies[2].result.content[0].text).length, 1);
-  assert.strictEqual(replies[3].result.isError, true, 'link wala brand mana hai');
+  // Cycle 40 (957): profile link se asal brand banta hai
+  assert.notStrictEqual(replies[3].result.isError, true, 'profile link se brand banta hai');
+  assert.strictEqual(JSON.parse(replies[3].result.content[0].text).brand, '@brand18');
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -258,5 +265,5 @@ test('Cycle18 tool fixes: sanitize, tareekh, emoji, tartib, search, cache', () =
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   assert.ok(!html.includes('maxlength='), 'emoji maxlength par nahi rukta (490)');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v28'), 'cache v28 (500)');
+  assert.ok(sw.includes('omnisocial-v40'), 'cache v40 (500)');
 });

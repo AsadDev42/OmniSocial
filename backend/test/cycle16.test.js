@@ -173,7 +173,9 @@ test('Cycle16 429/430/447: MCP link handle, expiry, offset', async () => {
     { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'list_posts',
       arguments: { limit: 1, offset: 1 } } },
   ]);
-  assert.strictEqual(replies[0].result.isError, true, 'link wala account mana hai');
+  // Cycle 40 (957): profile link se asal handle banta hai
+  assert.notStrictEqual(replies[0].result.isError, true, 'profile link se handle banta hai');
+  assert.strictEqual(JSON.parse(replies[0].result.content[0].text).account, '@pixel');
   const accounts = JSON.parse(replies[1].result.content[0].text);
   assert.strictEqual(accounts[0].connected, 0, 'guzri expiry connected nahi');
   const posts = JSON.parse(replies[2].result.content[0].text);
@@ -195,5 +197,5 @@ test('Cycle16 tool fixes: variant limit, password prompt, CSV quote, slots, caps
   assert.ok(app.includes('Cycle 16 (440)'), 'account duplicate edit');
   assert.ok(app.includes('Cycle 16 (441)') && app.includes('Cycle 16 (442)'), 'search wider');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v28'), 'cache v28');
+  assert.ok(sw.includes('omnisocial-v40'), 'cache v40');
 });

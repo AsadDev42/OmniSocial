@@ -4,7 +4,7 @@
 // Chalao: node mcp-server.js   (OMNI_USER_ID env se user select hota hai, default 1)
 require('./src/load-env').loadEnv(); // Cycle 12 (327): .env ka DATABASE_PATH/OMNI_USER_ID yahan bhi lagta hai
 const { openDb } = require('./src/db');
-const { karachiToday, POST_TIMEZONES, zonedToday, postDueKarachi, karachiNowString } = require('./src/scheduler'); // Cycle 15 (399) + Cycle 27 (692)
+const { karachiToday, POST_TIMEZONES, zonedToday, postDueKarachi, karachiNowString, effectiveText } = require('./src/scheduler'); // Cycle 32 (807) // Cycle 15 (399) + Cycle 27 (692)
 
 const db = openDb();
 // Cycle 11 (297): '1e2'/'0x1' Number() se doosra user nahi khulta
@@ -33,7 +33,9 @@ if (!db.prepare('SELECT id FROM users WHERE id = ?').get(USER_ID)) {
   const emailPartsOk = email.length <= 254
     && /^[A-Za-z0-9!#$%&'*+\/=?^_`{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+\/=?^_`{|}~-]+)*@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/.test(email)
     && email.lastIndexOf('@') <= 64
-    && email.slice(email.lastIndexOf('@') + 1).split('.').every((x) => x.length <= 63);
+    && email.slice(email.lastIndexOf('@') + 1).split('.').every((x) => x.length <= 63)
+    && (/^[A-Za-z]{2,63}$/.test(email.split('.').pop())
+      || /^xn--[A-Za-z0-9-]{2,59}$/i.test(email.split('.').pop())); // Cycle 38 (932)
   if (!emailPartsOk) { // Cycle 21 (549)
     console.error('OmniSocial MCP: OMNI_USER_EMAIL sahi email ho');
     process.exit(1);
@@ -96,7 +98,7 @@ const TOOLS = [
   },
   {
     name: 'delete_post',
-    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true }, // Cycle 26 (680): parhna hai ya badalna, client ko saaf pata ho
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false }, // Cycle 26 (680) + Cycle 31 (789): doosri dafa delete par Post nahi mili ata hai, idempotent kehna jhoot tha
     description: 'Post delete karo id se.',
     inputSchema: { type: 'object', additionalProperties: false, properties: { id: { type: 'integer', minimum: 1 } }, required: ['id'] },
   },
@@ -125,7 +127,7 @@ const TOOLS = [
   {
     name: 'analytics_summary',
     annotations: { readOnlyHint: true }, // Cycle 26 (680): parhna hai ya badalna, client ko saaf pata ho
-    description: 'Har platform ka sab se taza record do: followers, reach, engagement, posts, source.',
+    description: 'Har platform+account ka sab se taza record do: followers, reach, engagement, posts, source.', // Cycle 31 (787): 4 Instagram account alag record hain, description sach hai
     inputSchema: { type: 'object', additionalProperties: false, properties: { limit: { type: 'integer', minimum: 1, maximum: 200 }, offset: { type: 'integer', minimum: 0 } } }, // Cycle 19 (515)
   },
   {
@@ -176,13 +178,26 @@ const POST_STATUSES = ['draft', 'review', 'ready', 'posted'];
 const OUTREACH_STATUSES = ['sent', 'followup', 'followup2', 'replied', 'closed'];
 
 const PLATFORMS = ["Instagram", "Facebook Page", "Facebook Group", "LinkedIn Profile", "LinkedIn Page", "YouTube", "TikTok", "X (Twitter)", "Threads", "Pinterest", "Snapchat", "WhatsApp Business", "Telegram Channel", "Discord", "Reddit", "Google Business Profile", "Bluesky", "Mastodon", "Tumblr"];
-const PLATFORM_ALIASES = { facebook: 'Facebook Page', linkedin: 'LinkedIn Profile', x: 'X (Twitter)', twitter: 'X (Twitter)', telegram: 'Telegram Channel', whatsapp: 'WhatsApp Business', googlebusiness: 'Google Business Profile', 'google business': 'Google Business Profile' }; // Cycle 21 (551)
+const PLATFORM_ALIASES = { facebook: 'Facebook Page', fb: 'Facebook Page', linkedin: 'LinkedIn Profile', li: 'LinkedIn Profile', 'linkedin profile': 'LinkedIn Profile', 'linkedin page': 'LinkedIn Page', 'facebook page': 'Facebook Page', 'facebook group': 'Facebook Group', instagram: 'Instagram', ig: 'Instagram', insta: 'Instagram', youtube: 'YouTube', yt: 'YouTube', tiktok: 'TikTok', tt: 'TikTok', x: 'X (Twitter)', twitter: 'X (Twitter)', 'x (twitter)': 'X (Twitter)', threads: 'Threads', pinterest: 'Pinterest', snapchat: 'Snapchat', telegram: 'Telegram Channel', 'telegram channel': 'Telegram Channel', whatsapp: 'WhatsApp Business', 'whatsapp business': 'WhatsApp Business', discord: 'Discord', reddit: 'Reddit', googlebusiness: 'Google Business Profile', 'google business': 'Google Business Profile', 'google business profile': 'Google Business Profile', 'x twitter': 'X (Twitter)', 'you tube': 'YouTube', 'tik tok': 'TikTok', 'whats app': 'WhatsApp Business', 'whats app business': 'WhatsApp Business', 'linked in': 'LinkedIn Profile', 'linked in profile': 'LinkedIn Profile', 'linked in page': 'LinkedIn Page', 'face book': 'Facebook Page', 'face book page': 'Facebook Page', 'face book group': 'Facebook Group', 'fb page': 'Facebook Page', 'fb group': 'Facebook Group', 'li profile': 'LinkedIn Profile', 'li page': 'LinkedIn Page', bluesky: 'Bluesky', mastodon: 'Mastodon', tumblr: 'Tumblr' }; // Cycle 21 (551) + Cycle 37 (897)
 const normPlatform = (v) => { // Cycle 25 (653): constructor alias nahi hai
-  const key = String(v || '').trim().toLowerCase();
-  return PLATFORMS.find((x) => x.toLowerCase() === key)
+  // Cycle 39 (940): @instagram / instagram.com / x.com bhi wahi hai
+  const dom39 = { 'instagram.com': 'instagram', 'facebook.com': 'facebook',
+    'fb.com': 'fb', 'linkedin.com': 'linkedin', 'youtube.com': 'youtube',
+    'youtu.be': 'youtube', 'tiktok.com': 'tiktok', 'x.com': 'x',
+    'twitter.com': 'twitter', 'threads.net': 'threads',
+    'pinterest.com': 'pinterest', 'snapchat.com': 'snapchat',
+    'whatsapp.com': 'whatsapp', 'telegram.org': 'telegram', 't.me': 'telegram',
+    'discord.com': 'discord', 'reddit.com': 'reddit', 'bsky.app': 'bluesky',
+    'mastodon.social': 'mastodon', 'tumblr.com': 'tumblr' };
+  let pre39 = String(v || '').trim().toLowerCase().replace(/^@+/, '').replace(/\.+$/, '');
+  pre39 = pre39.replace(/^https?:\/\//, '').replace(/^www\./, ''); // Cycle 40 (962)
+  if (Object.hasOwn(dom39, pre39.split('/')[0])) pre39 = pre39.split('/')[0];
+  if (Object.hasOwn(dom39, pre39)) pre39 = dom39[pre39];
+  const key = pre39.replace(/[()]/g, ' ').replace(/[\s\-_/]+/g, ' ').trim(); // Cycle 37 (898) + Cycle 38 (918)
+  return PLATFORMS.find((x) => x.toLowerCase().replace(/[()]/g, ' ').replace(/[\s\-_/]+/g, ' ').trim() === key)
     || (Object.hasOwn(PLATFORM_ALIASES, key) ? PLATFORM_ALIASES[key] : null);
 };
-const badChars = (s) => /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u061C\u200B\u200E\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/.test(String(s)); // Cycle 25 (656)
+const badChars = (s) => /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u061C\u200B\u200E\u200F\u202A-\u202E\u2060\u2066-\u2069\u206A-\u206F\uFEFF\uFFF0-\uFFF8\u{E0000}-\u{E007F}]/u.test(String(s)); // Cycle 25 (656)
 const PLATFORM_LIMITS = { Instagram: 2200, 'Facebook Page': 63206, 'Facebook Group': 63206,
   'LinkedIn Profile': 3000, 'LinkedIn Page': 3000, YouTube: 5000, TikTok: 2200,
   'X (Twitter)': 280, Threads: 500, Pinterest: 500, Snapchat: 250,
@@ -199,59 +214,153 @@ function checkPlatformLimit(platform, text, status) {
   }
 }
 // Cycle 22 (580): preview grapheme par kat-ti hai
-const sliceGraphemes = (t, n) => {
+const sliceGraphemes = (t, n) => { // Cycle 33 (819): lazy katai
   const s = String(t || '');
+  if (n <= 0) return '';
   const seg = typeof Intl !== 'undefined' && Intl.Segmenter
     ? new Intl.Segmenter('ur', { granularity: 'grapheme' }) : null;
-  return seg ? [...seg.segment(s)].slice(0, n).map((x) => x.segment).join('')
-    : [...s].slice(0, n).join('');
+  if (!seg) return [...s].slice(0, n).join('');
+  let out = '', c = 0;
+  for (const part of seg.segment(s)) { if (c++ >= n) break; out += part.segment; }
+  return out;
 };
 const graphemeCount = (s) => { // Cycle 17 (467)
   const seg = typeof Intl !== 'undefined' && Intl.Segmenter
     ? new Intl.Segmenter('ur', { granularity: 'grapheme' }) : null;
   return seg ? [...seg.segment(s)].length : [...s].length;
 };
-function reqString(v, max, label) {
-  if (typeof v !== 'string' || !v.trim() || badChars(v) || v.length > max * 16) throw new Error(`${label} lazmi hai, khali ya ajeeb harf wala nahi ho sakta`); // Cycle 25 (656) + Cycle 28 (713)
-  if (graphemeCount(v.trim()) > max) throw new Error(`${label} bohat lamba hai (max ${max})`);
-  return v.trim();
+const hasVisible = (s) => /[^\s\p{M}\u00AD\u180E\u200C\u200D\u2800\u3164\uFE0E\uFE0F\uFFA0\u206A-\u206F\uFFF0-\uFFF8\u{E0000}-\u{E007F}]/u.test(String(s || '')); // Cycle 30 (753)
+function reqString(v, max, label, preserve = false) {
+  if (typeof v !== 'string' || !v.trim() || !hasVisible(v) || badChars(v) || v.length > max * 16) throw new Error(`${label} lazmi hai, khali ya ajeeb harf wala nahi ho sakta`); // Cycle 25 (656) + Cycle 28 (713) + Cycle 30 (753)
+  const out = preserve ? v : v.trim(); // Cycle 31 (780): caption spaces asal hain
+  if (graphemeCount(out) > max) throw new Error(`${label} bohat lamba hai (max ${max})`);
+  return out;
 }
-function optString(v, max, label) {
+function optString(v, max, label, preserve = false) {
   if (v === undefined || v === null || v === '') return '';
   if (typeof v !== 'string' || badChars(v) || v.length > max * 16) throw new Error(`${label} text hona chahiye, ajeeb harf nahi`); // Cycle 25 (656) + Cycle 28 (713)
-  if (graphemeCount(v.trim()) > max) throw new Error(`${label} bohat lamba hai (max ${max})`); // Cycle 17 (467)
-  return v.trim();
+  // Cycle 31 (788): na-dikhne wala comment/account/from yahan bhi
+  // rukta hai, '@' ke peeche sirf ZWJ handle nahi hai.
+  if (v.trim() && !hasVisible(v.trim().replace(/^@+/, ''))) {
+    throw new Error(`${label} mein dikhne wala text likho`);
+  }
+  const out = preserve ? (hasVisible(v) ? v : '') : v.trim(); // Cycle 31 (780)
+  if (graphemeCount(out) > max) throw new Error(`${label} bohat lamba hai (max ${max})`); // Cycle 17 (467)
+  return out;
 }
 function optDate(v, label = 'date') {
   const s = optString(v, 20, label);
   if (!s) return '';
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) throw new Error(`${label} YYYY-MM-DD mein do`);
-  const d = new Date(s + 'T00:00:00Z');
-  if (isNaN(d) || d.toISOString().slice(0, 10) !== s) throw new Error(`${label} asal tareekh nahi hai`);
-  return s;
+  // Cycle 39 (937): 2026-2-3, 3/2/2026, 3 Feb 2026 bhi asal hai
+  const months39 = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
+    jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+  let y, mo, d, m;
+  if ((m = /^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/.exec(s))) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else if ((m = /^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})$/.exec(s))) { d = +m[1]; mo = +m[2]; y = +m[3]; }
+  else if ((m = /^(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\.?\s+(\d{4})$/i.exec(s)) // Cycle 40 (960)
+      && months39[m[2].slice(0, 3).toLowerCase()]) {
+    d = +m[1]; mo = months39[m[2].slice(0, 3).toLowerCase()]; y = +m[3];
+  } else if ((m = /^([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})$/i.exec(s)) // Cycle 40 (960)
+      && months39[m[1].slice(0, 3).toLowerCase()]) {
+    mo = months39[m[1].slice(0, 3).toLowerCase()]; d = +m[2]; y = +m[3];
+  } else throw new Error(`${label} YYYY-MM-DD mein do`);
+  const ds = String(y).padStart(4, '0') + '-' + String(mo).padStart(2, '0')
+    + '-' + String(d).padStart(2, '0');
+  const dt = new Date(ds + 'T00:00:00Z');
+  if (isNaN(dt) || dt.toISOString().slice(0, 10) !== ds) throw new Error(`${label} asal tareekh nahi hai`);
+  return ds;
 }
 function optTime(v) {
   const s = optString(v, 10, 'time');
   if (!s) return '';
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(s)) throw new Error('time HH:MM mein do (00:00 se 23:59)');
-  return s;
+  const named40 = { noon: '12:00', '12 noon': '12:00', midday: '12:00',
+    midnight: '00:00', '12 midnight': '00:00' }[s.toLowerCase().replace(/\s+/g, ' ')];
+  if (named40) return named40; // Cycle 40 (961)
+  const m = /^(\d{1,2})(?:[:.hH]([0-5]\d))?(?::00)?\s*([AaPp])?[Mm]?$/.exec(s); // Cycle 38 (922) + Cycle 39 (938): 9pm, 9.00, 21h00
+  if (!m || (m[2] === undefined && !m[3])) throw new Error('time HH:MM mein do (00:00 se 23:59)');
+  let h = Number(m[1]);
+  if (m[3]) { if (h < 1 || h > 12) throw new Error('time HH:MM mein do (00:00 se 23:59)'); h = h % 12 + (/p/i.test(m[3]) ? 12 : 0); }
+  else if (h > 23) throw new Error('time HH:MM mein do (00:00 se 23:59)');
+  return String(h).padStart(2, '0') + ':' + (m[2] || '00');
 }
 function optStatus(v, allowed, fallback) {
   if (v === undefined || v === null || v === '') return fallback;
-  if (typeof v !== 'string' || !allowed.includes(v)) {
+  // Cycle 37 (903): baray harf/space wala asal status bhi chalta hai
+  const lower = allowed.every((x) => x === x.toLowerCase());
+  let s = typeof v === 'string' ? (lower ? v.trim().toLowerCase() : v.trim()) : '';
+  if (allowed.includes('Asia/Karachi') && typeof v === 'string') { // Cycle 38 (920)
+    const key = v.trim().toLowerCase().replace(/\s*\/\s*/g, '/').replace(/[\s-]+/g, '_');
+    const aliases = { pkt: 'Asia/Karachi', karachi: 'Asia/Karachi', dubai: 'Asia/Dubai',
+      london: 'Europe/London', nyc: 'America/New_York', new_york: 'America/New_York',
+      los_angeles: 'America/Los_Angeles', la: 'America/Los_Angeles', gmt: 'UTC',
+      // Cycle 39 (941): offset wala naam bhi asal timezone hai
+      'utc+5': 'Asia/Karachi', 'utc+05:00': 'Asia/Karachi',
+      'gmt+5': 'Asia/Karachi', pakistan_time: 'Asia/Karachi',
+      'utc+4': 'Asia/Dubai', 'utc+04:00': 'Asia/Dubai', 'utc+0': 'UTC',
+      karachi_pakistan: 'Asia/Karachi', dubai_uae: 'Asia/Dubai', // Cycle 40 (963)
+      london_uk: 'Europe/London', new_york_usa: 'America/New_York',
+      los_angeles_usa: 'America/Los_Angeles' };
+    s = allowed.find((x) => x.toLowerCase() === key
+      || x.toLowerCase().replace('/', '_') === key) || aliases[key] || s; // Cycle 40 (963)
+  }
+  // Cycle 39 (939): follow-up, Bulk Publish, short jaisi shaklein
+  if (!allowed.includes(s)) {
+    const squash39 = (x) => String(x).toLowerCase().replace(/[\s_-]+/g, '');
+    const alias39 = { followup: 'followup', followup1: 'followup',
+      followup2: 'followup2', bulkpublish: 'bulkpublish',
+      uploadpost: 'upload-post', hashtags: 'hashtag', templates: 'template',
+      short: 'reel', shorts: 'reel', photo: 'post', image: 'post',
+      inreview: 'review', scheduled: 'ready', published: 'posted',
+      unread: 'new', done: 'closed',
+      readytopost: 'ready', carouselpost: 'carousel', // Cycle 40 (969)
+      videopost: 'video', storypost: 'story', textpost: 'text',
+      awaitingreview: 'review', manualentry: 'manual' };
+    const hit = allowed.find((x) => squash39(x) === squash39(s))
+      || (alias39[squash39(s)] && allowed.includes(alias39[squash39(s)])
+        ? alias39[squash39(s)] : null);
+    if (hit) s = hit;
+  }
+  if (!allowed.includes(s)) {
     throw new Error(`status sahi nahi hai, in mein se aik do: ${allowed.join(', ')}`);
   }
-  return v;
+  return s;
 }
+// Cycle 40 (957): @@handle aik @ hai, profile link se handle nikalta hai
+const normHandle40 = (v) => {
+  const s = String(v || '').trim();
+  const m = /^(?:https?:\/\/)?(?:www\.)?(?:instagram\.com|facebook\.com|fb\.com|linkedin\.com|youtube\.com|tiktok\.com|x\.com|twitter\.com|threads\.net|pinterest\.com|snapchat\.com|telegram\.org|t\.me|discord\.com|tumblr\.com)\/(?:in\/|company\/|channel\/|c\/)?@?([A-Za-z0-9._-]{1,60})\/?(?:[?#].*)?$/i.exec(s)
+    || /^(?:https?:\/\/)?(?:www\.)?reddit\.com\/(u\/[A-Za-z0-9_-]{1,60})\/?(?:[?#].*)?$/i.exec(s)
+    || /^(?:https?:\/\/)?(?:www\.)?bsky\.app\/profile\/@?([A-Za-z0-9._-]{1,60})\/?(?:[?#].*)?$/i.exec(s);
+  if (m) return m[1].startsWith('u/') ? m[1] : '@' + m[1];
+  return s.replace(/^@{2,}(?=\S)/, '@');
+};
 // Cycle 26 (672): '?', '#' ya beech wala '/' handle nahi hai
-const badHandleShape = (v) => typeof v === 'string' && v.trim() !== ''
-  && (/[?#\\]/.test(v) || (v.includes('/') && !/^u\/[^/]+$/i.test(v.trim())));
+const badHandleShape = (v) => { // Cycle 36 (887) + Cycle 37 (901)
+  if (typeof v !== 'string' || v.trim() === '') return false;
+  const s = v.trim();
+  if (/[?#\\:<>{}|`"]/.test(s)) return true;
+  if (s.includes('/') && !/^u\/[^/]+$/i.test(s)) return true;
+  if ((s.replace(/^@+/, '').match(/@/g) || []).length > 1) return true;
+  return !/\s/.test(s) && /[;&=%()\[\]*!~^,]/.test(s);
+};
 function reqId(v) {
+  // Cycle 40 (968): "12" bhi wahi id hai, 0x wala phir bhi mana hai
+  if (typeof v === 'string' && /^\+?\d+(?:\.0+)?$/.test(v.trim())) v = Number(v.trim());
   if (typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > 1000000000) throw new Error('id positive integer hona chahiye'); // Cycle 12 (336)
   return v;
 }
+const numArg40 = (v) => { // Cycle 40 (958/968): "50", 1,000, 12.5k
+  if (typeof v === 'string') {
+    const t = v.trim().replace(/,/g, '').replace(/\s+/g, '');
+    const m = /^(\d+(?:\.\d+)?)([kKmMbB])?$/.exec(t);
+    if (m) return Number(m[1]) * (m[2]
+      ? { k: 1000, m: 1000000, b: 1000000000 }[m[2].toLowerCase()] : 1);
+  }
+  return v;
+};
 function optOffset(v) { // Cycle 17 (460)
   if (v === undefined || v === null) return 0;
+  v = numArg40(v); // Cycle 40 (968)
   if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 1000000000) {
     throw new Error('offset 0 ya zyada poora number ho');
   }
@@ -259,17 +368,25 @@ function optOffset(v) { // Cycle 17 (460)
 }
 function optLimit(v) {
   if (v === undefined || v === null) return 50;
+  v = numArg40(v); // Cycle 40 (968)
   if (typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > 200) {
     throw new Error('limit 1 se 200 ke darmiyan integer hona chahiye');
   }
   return v;
 }
 function optUrl(v, label = 'media') {
-  const s = optString(v, 500, label);
+  let s = optString(v, 500, label);
+  const md40 = /^\[[^\]]*\]\(([^\s)]+)\)$/.exec(s) // Cycle 40 (964)
+    || /^<([^\s>]+)>$/.exec(s) || /^["']([^\s"']+)["']$/.exec(s);
+  if (md40) s = md40[1];
   if (!s) return '';
   let u;
-  try { u = new URL(s); } catch { throw new Error(`${label} link sahi nahi hai`); }
-  if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password || s.includes('\\')) throw new Error(`${label} link http/https hona chahiye, password wala link nahi`); // Cycle 12 (333) + Cycle 25 (666)
+  const bare = s.startsWith('//') ? 'https:' + s // Cycle 39 (942)
+    : !/^[A-Za-z][A-Za-z0-9+.-]*:(?!\d+(?:[/?#]|$))/.test(s)
+    && /^(?:[A-Za-z0-9-]+\.)+(?:[A-Za-z]{2,}|xn--[A-Za-z0-9-]{2,})(?::\d+)?(?:[/?#].*)?$/.test(s)
+    ? 'https://' + s : s; // Cycle 38 (923)
+  try { u = new URL(bare); } catch { throw new Error(`${label} link sahi nahi hai`); }
+  if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password || s.includes('\\') || u.href.length > 500) throw new Error(`${label} link http/https hona chahiye, password wala link nahi, asal shakl 500 ke andar ho`); // Cycle 12 (333) + Cycle 25 (666) + Cycle 29 (734)
   return u.href; // Cycle 25 (666): asal shakl save hoti hai
 }
 
@@ -288,11 +405,11 @@ const expiryLive = (v) => {
   // Cycle 27 (699): 2026-02-30 asal expiry nahi hai, aagay nahi barhti
   const dm = /^(\d{4})-(\d{2})-(\d{2})/.exec(raw);
   if (!dm) return false;
-  const chk = new Date(Date.UTC(+dm[1], +dm[2] - 1, +dm[3]));
+  const chk = new Date(Date.UTC(2000, +dm[2] - 1, +dm[3])); chk.setUTCFullYear(+dm[1]); // Cycle 29 (732)
   if (chk.getUTCFullYear() !== +dm[1] || chk.getUTCMonth() !== +dm[2] - 1
       || chk.getUTCDate() !== +dm[3]) return false;
   // Cycle 21 (553): sirf tareekh wali expiry bhi asal waqt hai
-  const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw + 'T00:00:00Z'
+  const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw + 'T23:59:59Z' // Cycle 33 (826)
     : raw.replace(' ', 'T') + (/Z$|[+-]\d{2}:?\d{2}$/.test(raw) ? '' : 'Z'));
   return !isNaN(d) && d > new Date();
 };
@@ -306,6 +423,25 @@ function optWorkspaceId(v) {
 function bumpSync(userId) {
   try { db.prepare('UPDATE users SET sync_version = sync_version + 1 WHERE id = ?').run(userId); } catch { /* purani DB */ }
 }
+// Cycle 34 (846): create/update ka jawab bhi list jaisa kata hua
+// hai, poora 70,000 wala caption jawab mein nahi phoolta
+function postOut(r) {
+  if (!r) return r;
+  let parsedVariants = {};
+  try { const v = JSON.parse(r.variants || '{}');
+    if (v && typeof v === 'object' && !Array.isArray(v)) parsedVariants = v; } catch { parsedVariants = {}; }
+  const variants = {}; const variantLengths = {};
+  for (const [k, v] of Object.entries(parsedVariants)) {
+    if (typeof v !== 'string') continue;
+    variants[k] = sliceGraphemes(v, 2000);
+    variantLengths[k] = graphemeCount(v);
+  }
+  const { history, ...rest } = r;
+  return { ...rest, text: sliceGraphemes(r.text, 2000),
+    text_length: graphemeCount(r.text), comment: sliceGraphemes(r.comment, 500),
+    comment_length: graphemeCount(r.comment || ''),
+    variants, variant_lengths: variantLengths };
+}
 function callTool(name, args = {}) {
   if (!args || typeof args !== 'object' || Array.isArray(args)) throw new Error('arguments object hona chahiye');
   // Cycle 10 (280): typo wala argument chup chaap ignore nahi hota.
@@ -314,7 +450,7 @@ function callTool(name, args = {}) {
   if (toolDef) {
     const allowed = Object.keys(toolDef.inputSchema.properties || {});
     const unknown = Object.keys(args).filter((k) => !allowed.includes(k));
-    if (unknown.length) throw new Error(`Ye argument nahi chalta: ${unknown.join(', ')}. Chal sakte hain: ${allowed.join(', ') || 'koi nahi'}`);
+    if (unknown.length) throw new Error(`Ye argument nahi chalta: ${unknown.map((k) => sliceGraphemes(k, 60)).join(', ')}. Chal sakte hain: ${allowed.join(', ') || 'koi nahi'}`); // Cycle 37 (913): lamba naam poora wapis nahi jata
   }
   switch (name) {
     case 'list_posts': {
@@ -325,7 +461,7 @@ function callTool(name, args = {}) {
       // Cycle 14 (390): 200 posts ka poora 70,000 character caption
       // jawab mein nahi ata, pehla hisa aur asal lambai ati hai
       const cols = `id, user_id, platform, account, text,
-        comment, media,
+        comment, media, variants,
         date, time, status, recycle, workspace_id, author_id, approved_by,
         sort_order, result_reach, result_saves, result_clicks, created_at, updated_at,
         post_type, timezone`; // Cycle 15 (399)
@@ -338,11 +474,9 @@ function callTool(name, args = {}) {
       const meta = status
         ? db.prepare(`SELECT id, date, time, timezone FROM posts WHERE ${visible} AND status = ?`).all(USER_ID, USER_ID, status)
         : db.prepare(`SELECT id, date, time, timezone FROM posts WHERE ${visible}`).all(USER_ID, USER_ID);
-      meta.sort((a, b) => {
-        const da = a.date ? postDueKarachi(a) : '9999-12-31 23:59';
-        const dbb = b.date ? postDueKarachi(b) : '9999-12-31 23:59';
-        return da < dbb ? -1 : da > dbb ? 1 : a.id - b.id;
-      });
+      // Cycle 34 (846): due waqt har muqablay mein dobara nahi gina jata
+      meta.forEach((x) => { x._due = x.date ? postDueKarachi(x) : '9999-12-31 23:59'; });
+      meta.sort((a, b) => (a._due < b._due ? -1 : a._due > b._due ? 1 : a.id - b.id));
       const pageIds = meta.slice(offset, offset + limit).map((x) => x.id);
       const byId = new Map();
       if (pageIds.length) {
@@ -350,14 +484,13 @@ function callTool(name, args = {}) {
           .all(...pageIds).forEach((r) => byId.set(r.id, r));
       }
       const rows = pageIds.map((id) => byId.get(id)).filter(Boolean);
-      return rows.map((r) => ({ ...r, text: sliceGraphemes(r.text, 2000),
-        text_length: graphemeCount(r.text), comment: sliceGraphemes(r.comment, 500) })); // Cycle 22 (580)
+      return rows.map(postOut); // Cycle 22 (580) + Cycle 34 (846)
     }
     case 'create_post': {
       const platform = normPlatform(reqString(args.platform, 40, 'platform'));
       if (!platform) throw new Error('platform sahi nahi hai');
-      const text = reqString(args.text, 70000, 'text');
-      const comment = optString(args.comment, 5000, 'comment');
+      const text = reqString(args.text, 70000, 'text', true); // Cycle 31 (780)
+      const comment = optString(args.comment, 5000, 'comment', true); // Cycle 31 (780)
       const media = optUrl(args.media);
       const date = optDate(args.date);
       const time = optTime(args.time);
@@ -373,26 +506,39 @@ function callTool(name, args = {}) {
       }
       // Cycle 13 (352) + Cycle 15 (399): posted ki date post ke
       // apnay timezone mein mustaqbil ki nahi hoti (neeche check hai)
-      const account = optString(args.account, 120, 'account');
+      let account = normHandle40(optString(args.account, 120, 'account')); // Cycle 40 (957)
       // Cycle 16 (429): profile link handle nahi banta, API/tool jaisi rok
       if (/^@+$/.test(account)) throw new Error('account sirf @ nahi ho sakta'); // Cycle 25 (667)
       if (badHandleShape(account)) throw new Error('account sirf username likho, ?, # ya / wala handle nahi chalta'); // Cycle 26 (672)
-      if (/:\/\//.test(account) || /\.(com|net|org|io|social)\//i.test(account)) {
+      if (/:\/\//.test(account) || /\.(com|net|org|io|social)\//i.test(account)
+          || /^@?www\./i.test(account.trim())) { // Cycle 36 (887)
         throw new Error('account sirf username likho, poora profile link nahi');
       }
       // Cycle 26 (681): recycle aur variants MCP par bhi hain,
       // jaisay tool/API mein hain. AI wali post adhoori nahi banti.
-      const recycle = args.recycle === undefined || args.recycle === null ? 0 : args.recycle;
+      // Cycle 39 (945): recycle "7 days" / "weekly" / "none" bhi hai
+      let recycle = args.recycle === undefined || args.recycle === null ? 0 : args.recycle;
+      if (typeof recycle === 'string') {
+        const key = recycle.trim().toLowerCase().replace(/\s+/g, ' ');
+        const m = /^(0|7|14|30)(?:\s*days?)?$/.exec(key)
+          || /^every\s+(7|14|30)\s+days?$/.exec(key);
+        recycle = m ? Number(m[1])
+          : { none: 0, off: 0, never: 0, weekly: 7, fortnightly: 14, monthly: 30,
+              'every week': 7, '1 week': 7, '2 weeks': 14, // Cycle 40 (965)
+              'every month': 30, '1 month': 30 }[key];
+      }
       if (![0, 7, 14, 30].includes(recycle)) throw new Error('recycle 0, 7, 14 ya 30 ho');
       let variants = {};
       if (args.variants !== undefined && args.variants !== null) {
         if (typeof args.variants !== 'object' || Array.isArray(args.variants)) {
           throw new Error('variants platform wise text wala object ho');
         }
-        for (const [k, v] of Object.entries(args.variants)) {
-          if (!Object.hasOwn(PLATFORM_LIMITS, k) || typeof v !== 'string'
-              || badChars(v) || graphemeCount(v) > PLATFORM_LIMITS[k]) {
-            throw new Error('variants sahi nahi hain: har platform ki shakl us ki limit mein ho');
+        for (const [rawK, v] of Object.entries(args.variants)) {
+          const k = normPlatform(rawK); // Cycle 38 (921)
+          if (!k || Object.hasOwn(variants, k) || typeof v !== 'string'
+              || badChars(v) || v.length > PLATFORM_LIMITS[k] * 16 || graphemeCount(v) > PLATFORM_LIMITS[k]
+              || (v.trim() !== '' && !hasVisible(v))) { // Cycle 29 (735) + Cycle 30 (753)
+            throw new Error('variants sahi nahi hain: har platform aik hi dafa, shakl us ki limit mein ho');
           }
           variants[k] = v;
         }
@@ -426,16 +572,21 @@ function callTool(name, args = {}) {
       }
       // Cycle 15 (408): MCP wali post bhi line ke akhir mein lagti
       // hai, sort_order 0 par saari posts aik jagah nahi ghultin
+      // Cycle 35 (872): MCP se bhi 5,000 se zyada nahi banti
+      const postCount35 = workspaceId
+        ? db.prepare('SELECT COUNT(*) AS n FROM posts WHERE workspace_id = ?').get(workspaceId).n
+        : db.prepare('SELECT COUNT(*) AS n FROM posts WHERE user_id = ? AND workspace_id IS NULL').get(USER_ID).n;
+      if (postCount35 >= 5000) throw new Error('5,000 posts ki had poori hai, pehle kuch purani hatao');
       const info = db.prepare(
         `INSERT INTO posts (user_id, platform, account, text, comment, media, date, time, status, workspace_id, author_id, approved_by, post_type, timezone, recycle, variants, sort_order)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                 (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM posts
+                 (SELECT MIN(100000000, COALESCE(MAX(sort_order), -1) + 1) FROM posts -- Cycle 36 (881)
                   WHERE (? IS NOT NULL AND workspace_id = ?)
                      OR (? IS NULL AND user_id = ? AND workspace_id IS NULL)))`
       ).run(USER_ID, platform, account, text, comment, media, finalDate, time, status, workspaceId, USER_ID, approvedBy, postType, timezone, recycle, JSON.stringify(variants),
         workspaceId, workspaceId, workspaceId, USER_ID); // Cycle 21 (555)
       if (!workspaceId) bumpSync(USER_ID);
-      return db.prepare('SELECT * FROM posts WHERE id = ?').get(Number(info.lastInsertRowid));
+      return postOut(db.prepare('SELECT * FROM posts WHERE id = ?').get(Number(info.lastInsertRowid))); // Cycle 34 (846)
     }
     case 'update_post_status': {
       const id = reqId(args.id);
@@ -481,7 +632,7 @@ function callTool(name, args = {}) {
       db.prepare("UPDATE posts SET status = ?, date = ?, approved_by = CASE WHEN ? = 'ready' AND workspace_id IS NOT NULL THEN ? WHEN ? IN ('draft', 'review') THEN NULL ELSE approved_by END, updated_at = datetime('now') WHERE id = ?") // Cycle 19 (507)
         .run(status, postedDate, status, USER_ID, status, id);
       if (!existing.workspace_id) bumpSync(existing.user_id);
-      return db.prepare('SELECT * FROM posts WHERE id = ?').get(id);
+      return postOut(db.prepare('SELECT * FROM posts WHERE id = ?').get(id)); // Cycle 34 (846)
     }
     case 'delete_post': {
       const id = reqId(args.id);
@@ -589,9 +740,9 @@ function callTool(name, args = {}) {
       });
     }
     case 'add_outreach': {
-      const brand = reqString(args.brand, 120, 'brand');
+      const brand = normHandle40(reqString(args.brand, 120, 'brand')); // Cycle 40 (957)
       if (/^@+$/.test(brand)) throw new Error('brand sirf @ nahi ho sakta'); // Cycle 25 (667)
-      const fromAccount = optString(args.from_account, 60, 'from_account');
+      const fromAccount = normHandle40(optString(args.from_account, 60, 'from_account')); // Cycle 40 (957)
       if (/^@+$/.test(fromAccount)) throw new Error('from_account sirf @ nahi ho sakta'); // Cycle 25 (667)
       if (badHandleShape(fromAccount)
           || (brand.trim().startsWith('@') && badHandleShape(brand))) { // Cycle 26 (672/687)
@@ -600,6 +751,7 @@ function callTool(name, args = {}) {
       // Cycle 18 (487): profile link brand/from nahi banta, duplicate
       // jaanch aur follow-up hisaab username par hai
       if (/:\/\//.test(brand) || /\.(com|net|org|io|social)\//i.test(brand)
+          || /^@?www\./i.test(brand.trim()) || /^@?www\./i.test(fromAccount.trim()) // Cycle 36 (887)
           || /:\/\//.test(fromAccount) || /\.(com|net|org|io|social)\//i.test(fromAccount)) {
         throw new Error('brand aur from_account sirf username likho, poora profile link nahi');
       }
@@ -612,6 +764,9 @@ function callTool(name, args = {}) {
       // hisaab ulta kar deti thi
       if (date && date > karachiToday()) throw new Error('Outreach ki tareekh mustaqbil ki nahi ho sakti');
       const statusDate = date || karachiToday(); // Cycle 5: Karachi tareekh, UTC nahi
+      if (db.prepare('SELECT COUNT(*) AS n FROM outreach WHERE user_id = ?').get(USER_ID).n >= 5000) {
+        throw new Error('5,000 brands ki had poori hai, pehle kuch puranay hatao'); // Cycle 35 (872)
+      }
       const info = db.prepare(
         'INSERT INTO outreach (user_id, brand, from_account, date, status, status_date, status_dates) VALUES (?, ?, ?, ?, ?, ?, ?)'
       ).run(USER_ID, brand, fromAccount, statusDate, status, statusDate,
@@ -619,7 +774,11 @@ function callTool(name, args = {}) {
         // due wala hisaab MCP walay record par andaza lagata tha
         JSON.stringify({ sent: statusDate, [status]: statusDate }));
       bumpSync(USER_ID);
-      return db.prepare('SELECT * FROM outreach WHERE id = ?').get(Number(info.lastInsertRowid));
+      const addedOut = db.prepare('SELECT * FROM outreach WHERE id = ?').get(Number(info.lastInsertRowid));
+      // Cycle 35 (864): add ka jawab bhi list jaisa hai,
+      // status_dates string nahi, object ata hai
+      try { return { ...addedOut, status_dates: JSON.parse(addedOut.status_dates || '{}') }; }
+      catch { return { ...addedOut, status_dates: {} }; }
     }
     case 'analytics_summary':
       // Cycle 7 (215): har platform+account ka sab se taza record
@@ -637,9 +796,14 @@ function callTool(name, args = {}) {
       const status = optStatus(args.status, ['new', 'read', 'replied', 'closed'], null);
       const limit = optLimit(args.limit);
       const offset = optOffset(args.offset); // Cycle 17 (460)
-      return status
+      const inboxRows = status
         ? db.prepare('SELECT * FROM inbox_messages WHERE user_id = ? AND status = ? ORDER BY id DESC LIMIT ? OFFSET ?').all(USER_ID, status, limit, offset)
         : db.prepare('SELECT * FROM inbox_messages WHERE user_id = ? ORDER BY id DESC LIMIT ? OFFSET ?').all(USER_ID, limit, offset);
+      // Cycle 33 (828): 200 message ka poora 5,000 wala text jawab
+      // mein nahi ata, pehla hisa aur asal lambai ati hai
+      return inboxRows.map((r) => ({ ...r,
+        message: sliceGraphemes(r.message, 500), message_length: graphemeCount(r.message || ''),
+        reply: sliceGraphemes(r.reply, 500), reply_length: graphemeCount(r.reply || '') }));
     }
     case 'update_post_result': {
       const id = reqId(args.id);
@@ -657,6 +821,7 @@ function callTool(name, args = {}) {
       } else if (existing.user_id !== USER_ID) throw new Error('Post nahi mili');
       const num = (v, label) => {
         if (v === undefined || v === null) return null;
+        v = numArg40(v); // Cycle 40 (958): 1,000 / 12.5k bhi asal number hai
         // Cycle 9 (259): API wali hi had, be-had bara number SQLite par girta tha
         if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 1000000000000) throw new Error(`${label} 0 se 1000000000000 tak poora number ho`);
         return v;
@@ -680,7 +845,7 @@ function callTool(name, args = {}) {
           updated_at = datetime('now') WHERE id = ?`)
         .run(reach, saves, clicks, toReview ? 1 : 0, toReview ? 1 : 0, id);
       if (!existing.workspace_id) bumpSync(existing.user_id);
-      return db.prepare('SELECT * FROM posts WHERE id = ?').get(id);
+      return postOut(db.prepare('SELECT * FROM posts WHERE id = ?').get(id)); // Cycle 34 (846)
     }
     case 'publish_queue': {
       // Cycle 12 (336): poora 70k caption har queue row mein nahi ata
@@ -688,16 +853,17 @@ function callTool(name, args = {}) {
       const limit = args.limit === undefined || args.limit === null ? 50 : optLimit(args.limit);
       const offset = optOffset(args.offset);
       return db.prepare(
-        `SELECT q.id, q.state, q.detail, q.due_at, q.post_id, q.processed_at, p.platform, p.text AS text
+        `SELECT q.id, q.state, q.detail, q.due_at, q.post_id, q.processed_at, p.platform, p.text AS text, p.variants AS variants
          FROM publish_queue q JOIN posts p ON p.id = q.post_id
          WHERE q.user_id = ? OR p.workspace_id IN
            (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active' AND role != 'viewer')
          ORDER BY q.id DESC LIMIT ? OFFSET ?`
       ).all(USER_ID, USER_ID, limit, offset)
-        .map((r) => ({ ...r, text: sliceGraphemes(r.text, 280) })); // Cycle 22 (580)
+        .map((r) => { const eff = effectiveText(r); const { variants, ...rest } = r;
+          return { ...rest, text: sliceGraphemes(eff, 280), text_length: graphemeCount(eff) }; }); // Cycle 22 (580) + Cycle 32 (807)
     }
     default:
-      throw new Error(`Ye tool nahi hai: ${name}`);
+      throw new Error(`Ye tool nahi hai: ${sliceGraphemes(name, 60)}`); // Cycle 37 (913)
   }
 }
 
@@ -716,10 +882,10 @@ function handle(msg) {
   // Cycle 23 (611): envelope asal JSON-RPC 2.0 shakl mein ho.
   // Kharab id/method/params chup chaap aam jawab nahi ban-tay.
   if (msg.jsonrpc !== '2.0'
-      || !(typeof id === 'string' || typeof id === 'number' || id === null)
+      || !(typeof id === 'string' || (typeof id === 'number' && Number.isInteger(id)) || id === null) // Cycle 33 (828): 1.5 wali id JSON-RPC ki asal shakl nahi
       || typeof method !== 'string' || !method) {
     return { jsonrpc: '2.0',
-      id: (typeof id === 'string' || typeof id === 'number') ? id : null,
+      id: (typeof id === 'string' || (typeof id === 'number' && Number.isInteger(id))) ? id : null, // Cycle 33 (828)
       error: { code: -32600, message: 'Request sahi JSON-RPC 2.0 shakl mein ho' } };
   }
   if (params !== undefined
@@ -754,38 +920,56 @@ function handle(msg) {
       const result = callTool(params.name, params.arguments || {});
       return reply({ content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] });
     }
-    return fail(-32601, `Method nahi hai: ${method}`);
+    return fail(-32601, `Method nahi hai: ${sliceGraphemes(method, 60)}`); // Cycle 37 (913)
   } catch (e) {
     return reply({ content: [{ type: 'text', text: `Masla: ${e.message}` }], isError: true });
   }
 }
 
 let buffer = '';
+let discardingOversized = false; // Cycle 32 (806)
 process.stdin.setEncoding('utf8');
+// Cycle 31 (790): aakhri line ke baad newline na ho aur stdin band
+// ho jaye to wo line bhi chalti hai, jawab gum nahi hota.
+function handleLine(rawLine) {
+    if (rawLine.length > 1024 * 1024) {
+      process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Message bohat bara hai' } }) + '\n');
+      return;
+    }
+    const line = rawLine.trim();
+    if (!line) return;
+    let msg;
+    try { msg = JSON.parse(line); } catch {
+      process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'JSON sahi nahi hai' } }) + '\n');
+      return;
+    }
+    const out = handle(msg);
+    if (out) process.stdout.write(JSON.stringify(out) + '\n');
+}
 process.stdin.on('data', (chunk) => {
   buffer += chunk;
+  // Cycle 32 (806): bari line ka baqi hisa naya message nahi banta,
+  // newline tak sab discard hota hai, error sirf aik dafa jata hai.
+  if (discardingOversized) {
+    const nl = buffer.indexOf('\n');
+    if (nl < 0) { buffer = ''; return; }
+    buffer = buffer.slice(nl + 1);
+    discardingOversized = false;
+  }
   // Cycle 10 (281): pehle mukammal lines chalti hain, had har line par
   // hai. Pehle aik bara chunk saari sahi lines bhi ura deta tha.
   let idx;
   while ((idx = buffer.indexOf('\n')) >= 0) {
     const rawLine = buffer.slice(0, idx);
     buffer = buffer.slice(idx + 1);
-    if (rawLine.length > 1024 * 1024) {
-      process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Message bohat bara hai' } }) + '\n');
-      continue;
-    }
-    const line = rawLine.trim();
-    if (!line) continue;
-    let msg;
-    try { msg = JSON.parse(line); } catch {
-      process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'JSON sahi nahi hai' } }) + '\n');
-      continue;
-    }
-    const out = handle(msg);
-    if (out) process.stdout.write(JSON.stringify(out) + '\n');
+    handleLine(rawLine);
   }
   if (buffer.length > 1024 * 1024) {
     process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Message bohat bara hai' } }) + '\n');
     buffer = '';
+    discardingOversized = true;
   }
+});
+process.stdin.on('end', () => {
+  if (buffer && !discardingOversized) { const rest = buffer; buffer = ''; handleLine(rest); } // Cycle 31 (790) + Cycle 32 (806)
 });

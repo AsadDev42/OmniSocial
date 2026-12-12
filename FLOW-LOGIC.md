@@ -228,7 +228,7 @@ Docs ke jhootay/puranay daway jo theek hue:
 - Hosted backend nahi, team/sync/publish ke liye deploy karna parta hai.
 
 ### Verify
-- Backend tests: 287/287 pass (npm test, 2026-12-12 raat).
+- Backend tests: 400/400 pass (npm test, 2026-12-12 raat).
 - Frontend jsdom flow tests: 76/76 pass (draft reload, cross-post, calendar,
   accounts, onboarding, inbox, analytics, invite link, share links, sync).
 - app.js syntax check pass.

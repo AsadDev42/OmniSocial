@@ -200,11 +200,12 @@ test('B: type coercion sakht (whitespace, object text, connected string, analyti
   assert.strictEqual((await call('POST', '/api/posts', { platform: 'Instagram', text: 123 })).status, 400);
   assert.strictEqual((await call('POST', '/api/posts', { platform: 'Instagram', text: 'x', status: 'ready' })).status, 400);
   assert.strictEqual((await call('POST', '/api/posts', { platform: 'Instagram', text: 'x', status: 'ready', date: '' })).status, 400);
-  assert.strictEqual((await call('POST', '/api/accounts', { platform: 'Threads', handle: '@x', connected: 'false' })).status, 400);
-  assert.strictEqual((await call('POST', '/api/accounts', { platform: 'Threads', handle: '@x', connected: 'true' })).status, 400);
+  // Cycle 40 (959): 'false'/'true' ab canonical haal hai, anjaan lafz mana hai
+  assert.strictEqual((await call('POST', '/api/accounts', { platform: 'Threads', handle: '@x', connected: 'false' })).json.connected, 0);
+  assert.strictEqual((await call('POST', '/api/accounts', { platform: 'Threads', handle: '@y', connected: 'maybe' })).status, 400);
   assert.strictEqual((await call('POST', '/api/analytics', {})).status, 400);
   assert.strictEqual((await call('POST', '/api/analytics', { platform: 'Instagram', followers: '' })).status, 400);
-  assert.strictEqual((await call('POST', '/api/analytics', { platform: 'Instagram', followers: '100' })).status, 400);
+  assert.strictEqual((await call('POST', '/api/analytics', { platform: 'Instagram', followers: '100abc' })).status, 400); // Cycle 40 (958): '100' ab asal number hai
   assert.strictEqual((await call('POST', '/api/analytics', { platform: 'Instagram', followers: -5 })).status, 400);
   assert.strictEqual((await call('POST', '/api/analytics', { platform: 'Instagram', followers: 1.5 })).status, 400);
   assert.strictEqual((await call('POST', '/api/analytics', { platform: 'Instagram', followers: 1000000000001 })).status, 400);
@@ -482,7 +483,7 @@ test('B: MCP validation (protocol version, date/time/status/brand/limit integer)
     assert.strictEqual((await callTool(7, 'create_post',
       { platform: '   ', text: 'x' })).result.isError, true);
     assert.strictEqual((await callTool(8, 'list_posts', { limit: 1.5 })).result.isError, true);
-    assert.strictEqual((await callTool(9, 'list_posts', { limit: '10' })).result.isError, true);
+    assert.strictEqual((await callTool(9, 'list_posts', { limit: '10abc' })).result.isError, true); // Cycle 40 (968): '10' ab asal ginati hai
     assert.strictEqual((await callTool(10, 'list_posts', { status: 'hacked' })).result.isError, true);
     assert.strictEqual((await callTool(11, 'list_outreach', { status: 'hacked' })).result.isError, true);
     assert.strictEqual((await callTool(12, 'add_outreach', { brand: '   ' })).result.isError, true);

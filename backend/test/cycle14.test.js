@@ -243,5 +243,5 @@ test('Cycle14 382/384-392: tool, MCP aur env fix mojood hain', () => {
   assert.ok(mcp.includes('text_length') && mcp.includes('checkPlatformLimit'), 'MCP jawab had mein, limit jaanch');
   assert.ok(mcp.includes('ensureWorkspace(db, USER_ID)'), 'MCP naya user workspace ke saath');
   assert.ok(env.includes('TOKEN_REFRESH_URL=') && env.includes('OLD_TOKEN_ENCRYPTION_KEY='), 'env example mukammal');
-  assert.ok(sw.includes('omnisocial-v28'), 'cache naya hai');
+  assert.ok(sw.includes('omnisocial-v40'), 'cache naya hai');
 });

@@ -43,11 +43,19 @@ for (const signal of ['SIGTERM', 'SIGINT']) {
     if (closing) return;
     closing = true;
     if (schedulerTimer) clearInterval(schedulerTimer);
-    const force = setTimeout(() => process.exit(0), 10000);
+    // Cycle 36 (894): keep-alive wali khali connections server ko
+    // 10 second tak latka deti theen aur force-exit DB band kiye
+    // baghair ho jata tha. Khali connection foran band, chalti
+    // request ko waqt milta hai, force par bhi DB pehle band hai.
+    const force = setTimeout(() => {
+      try { db.close(); } catch { /* pehle se band */ }
+      process.exit(0);
+    }, 10000);
     force.unref();
     server.close(() => {
       try { db.close(); } catch { /* pehle se band */ }
       process.exit(0);
     });
+    if (typeof server.closeIdleConnections === 'function') server.closeIdleConnections();
   });
 }

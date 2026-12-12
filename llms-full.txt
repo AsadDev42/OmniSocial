@@ -1,12 +1,12 @@
 # OmniSocial — full text
 
-> Free social media scheduler in one HTML file, built by Asad Farooq (Pixel2Tech, Lahore). Post queue, content calendar, brand outreach tracking, analytics notes, hashtag and prompt library, and export/import backup. No login; by default data stays in the browser. Optional direct publishing through an MCP server such as BulkPublish (OAuth, never passwords).
+> Free social media scheduler in a small set of browser files, built by Asad Farooq (Pixel2Tech, Lahore). Post queue, content calendar, brand outreach tracking, analytics notes, hashtag and prompt library, and export/import backup. No login; by default data stays in the browser. Optional direct publishing through an MCP server such as BulkPublish (OAuth, never passwords).
 
 - Website: https://asaddev42.github.io/OmniSocial/website/
 - Tool: https://asaddev42.github.io/OmniSocial/
 - Code: https://github.com/AsadDev42/OmniSocial
 - Privacy: https://asaddev42.github.io/OmniSocial/privacy.html
-- Price: free (Rs 0), no post or account limits
+- Price: free (Rs 0), no paid tiers; browser storage and a 5,000-record-per-list safety cap still apply
 - Platforms covered: Instagram, Facebook, LinkedIn, YouTube, TikTok, X, Threads
 - Author: Asad Farooq, video editor and designer, Lahore, runs Pixel2Tech (https://pixel2tech.com)
 - Last updated: 12 December 2026
@@ -18,7 +18,7 @@ I'm a video editor. Every day I had to handle 4 Instagram accounts, LinkedIn, Fa
 ## What's inside the tool
 
 ### Write a post, put it in the queue
-Write the caption once. Pick a platform and it counts the character limit as you type. Go past 280 on X and it stops you right there. There are four states: draft, review, ready, posted. Showing a client? Keep it in review, then mark it ready when they approve. Hashtags get their own first-comment field, and the best-time button sets a good time for that platform. A post that works can repeat every 7, 14 or 30 days, and every post carries a date and time so it shows up on the calendar.
+Write the caption once. Pick a platform and it counts the character limit as you type. Go past 280 on X and it shows you right there, and the post cannot be marked ready until it fits. There are four states: draft, review, ready, posted. Showing a client? Keep it in review, then mark it ready when they approve. Hashtags get their own first-comment field, and the best-time button sets a good time for that platform. A post that works can repeat every 7, 14 or 30 days, and every post carries a date and time so it shows up on the calendar.
 
 ### Calendar
 The whole month sits in front of you, today in a different color. Move forward or back a month, and click any day to create a post for that date. Below it is my own weekly plan: Monday tutorial reel, Tuesday LinkedIn, Friday AI experiment. Change it to fit your week, it's only a starting point.
@@ -35,7 +35,7 @@ Paste a whole week of posts in one place, one line per post. Put the date and pl
 ### Link in bio and growth numbers
 A bio only takes one link, so build your list of links here and copy it wherever you need. In analytics, enter your followers and the change from the last record is right there: up how many, down how many. You type the number by hand. That's a weakness, I'm not hiding it.
 
-### Library and backup
+### Saved items and backup
 Hashtag sets and AI prompts copy on click. And because the data lives in your browser, the export button downloads a full backup. Switch browsers, import it, nothing is lost.
 
 ## Agent teams: what's running, what's not
@@ -61,9 +61,9 @@ Example commands: "Schedule this reel on @pixel_2tech tomorrow at 9, take the ca
 
 ## Price
 
-Rs 0. The tool is one HTML file. It costs nothing to run, so it costs nothing to use. BulkPublish's free tier is separate, that's their call. If this ever becomes paid, I'll write it here first, not hide it.
+Rs 0. The tool is a small set of files you open in a browser. It costs nothing to run, so it costs nothing to use. BulkPublish's free tier is separate, that's their call. If this ever becomes paid, I'll write it here first, not hide it.
 
-Want the honest comparison? Those tools publish directly and keep your data in the cloud. On that, they're ahead and I'm behind. But none of them tracks brand outreach, none is this small and local-first, and none is free with no limits. The full comparison is on GitHub in COMPETITORS.md (https://github.com/AsadDev42/OmniSocial/blob/HEAD/COMPETITORS.md), weaknesses included.
+Want the honest comparison? Those tools publish directly and keep your data in the cloud. On that, they're ahead and I'm behind. But none of them tracks brand outreach, none is this small and local-first, and none is free like this. The full comparison is on GitHub in COMPETITORS.md (https://github.com/AsadDev42/OmniSocial/blob/HEAD/COMPETITORS.md), weaknesses included.
 
 Cost comparison for my 10 accounts, list prices checked December 2026 (a year is simply 12 months added up, no annual discount counted):
 
@@ -76,7 +76,7 @@ Cost comparison for my 10 accounts, list prices checked December 2026 (a year is
 ## Questions, straight answers
 
 ### Where does my data go?
-Nowhere, unless you connect the optional backend yourself. By default everything sits in your browser's localStorage. Clear your browser data and the tool's data goes with it, so export a backup from the Library.
+Nowhere, unless you connect the optional backend yourself. By default everything sits in your browser's localStorage. Clear your browser data and the tool's data goes with it, so export a backup from the saved-items section.
 
 ### Does it publish directly?
 Not yet, it's copy-paste. Connect MCP and direct publishing and scheduling work. The steps are above.

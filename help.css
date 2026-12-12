@@ -8,3 +8,5 @@ a{color:var(--color-accent-hover)} .links{display:flex;gap:var(--space-5);flex-w
 .links a{display:inline-flex;align-items:center;min-height:44px}
 :focus-visible{outline:none;box-shadow:var(--focus-ring)}
 @media(forced-colors:active){:focus-visible{outline:2px solid Highlight;outline-offset:2px;box-shadow:none}} /* Cycle 27 (709) */
+.skip{position:absolute;left:var(--space-4);top:-48px;background:var(--button-primary-bg);color:var(--button-primary-text);padding:var(--space-3) var(--space-4);border-radius:var(--button-radius);z-index:60;text-decoration:none;font-weight:var(--weight-medium);min-height:44px;display:inline-flex;align-items:center}
+.skip:focus{top:var(--space-4)}

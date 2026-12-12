@@ -32,7 +32,7 @@ copy-paste hai, seedha publish BulkPublish MCP connect honay ke baad hoga.
 - **Queue** — search, status filter, edit, duplicate, copy, status cycle
   (draft → review → ready → posted)
 - **Calendar** — mahina view, aaj highlight, post chips, weekly content plan
-- **Accounts** — 22 account entries set up (4 Instagram samait, 19 platform types), rang walay platform dots, followers/notes
+- **Accounts** — 22 account entries set up (4 Instagram samait, 19 platform types), saaf account rows, followers/notes (Cycle 31: rang walay dot nahi)
 - **Connect Accounts** — BulkPublish ke zariye har platform OAuth se connect,
   connected/not checklist jo browser mein save hoti hai
 - **Outreach** — brand list, status (sent/followup/followup2/replied/closed),
@@ -92,7 +92,7 @@ copy-paste hai, seedha publish BulkPublish MCP connect honay ke baad hoga.
 - [x] Ready product pack — PRODUCT, ONBOARDING, MCP-CONNECT, CHANGELOG,
       Connect Accounts section
 - [x] Optional backend — Express + SQLite, 70 endpoints, scheduler,
-      apna MCP server (14 tools), 287 tests pass; tool mein login/sync,
+      apna MCP server (14 tools), 400 tests pass; tool mein login/sync,
       backend na ho to localStorage mode
 - [x] Light theme, PWA install + offline, delete undo, inline validation
 

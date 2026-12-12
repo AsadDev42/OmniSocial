@@ -14,7 +14,17 @@ function openDb(file) {
   // Cycle 26 (678): search bhi Unicode par hai. SQLite LIKE sirf
   // ASCII case milata tha, 'äbc' se 'ÄBC' wali post milti hi nahi thi.
   db.function('omni_search', { deterministic: true },
-    (v) => String(v ?? '').normalize('NFC').toLowerCase());
+    // Cycle 32 (811): cafe likhne par café bhi milta hai
+    // Cycle 34 (840): ligature (ﬁ), Greek aakhri sigma (ς), lamba
+    // s (ſ) aur U+036F se bahar walay combining nishan bhi miltay hain
+    (v) => String(v ?? '').normalize('NFKD') /* Cycle 35 (857): fullwidth/circled/roman shaklain bhi milti hain */.replace(/[\p{Mn}\p{Me}]/gu, '')
+      .normalize('NFC').toLowerCase().replace(/ß/g, 'ss').replace(/æ/g, 'ae')
+      .replace(/œ/g, 'oe').replace(/ø/g, 'o').replace(/[đð]/g, 'd')
+      .replace(/ł/g, 'l').replace(/þ/g, 'th').replace(/ŋ/g, 'n')
+      .replace(/ħ/g, 'h').replace(/ŧ/g, 't').replace(/ı/g, 'i')
+      .replace(/ﬀ/g, 'ff').replace(/ﬁ/g, 'fi').replace(/ﬂ/g, 'fl')
+      .replace(/ﬃ/g, 'ffi').replace(/ﬄ/g, 'ffl').replace(/[ﬅﬆ]/g, 'st')
+      .replace(/ς/g, 'σ').replace(/ſ/g, 's')); // Cycle 33 (818)
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;'); // Cycle 8 (242): scheduler+API aik saath likhein to foran SQLITE_BUSY nahi
   migrate(db);
   return db;

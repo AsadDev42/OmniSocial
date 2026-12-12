@@ -220,13 +220,13 @@ test('Cycle21 570 website: caption URL mein nahi jata', () => {
   assert.ok(js.includes('Cycle 21 (570)'), 'wajah likhi hai');
 });
 
-test('Cycle21 572 docs: cache v28 aur test ginati sach hai', () => {
+test('Cycle21 572 docs: cache v40 aur test ginati sach hai', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v28'), 'cache v28');
+  assert.ok(sw.includes('omnisocial-v40'), 'cache v40');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md', 'REQUIREMENTS.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
-    assert.ok(text.includes('295 tests') || text.includes('295/295'), f + ' nayi ginati par hai');
+    assert.ok(text.includes('400 tests') || text.includes('400/400'), f + ' nayi ginati par hai');
   }
   const sec = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
-  assert.ok(sec.includes('cache v28'), 'SECURITY cache v28 kehta hai');
+  assert.ok(sec.includes('cache v40'), 'SECURITY cache v40 kehta hai');
 });

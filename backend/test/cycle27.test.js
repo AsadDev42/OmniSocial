@@ -212,17 +212,17 @@ test('Cycle27 703/704/705/709/710: tool/website nishaan', () => {
   assert.ok(site.includes("provider you choose"), 'sach wali baat likhi hai');
 });
 
-test('Cycle27 711: cache v28, docs ginati', () => {
+test('Cycle27 711: cache v40, docs ginati', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v28'), 'cache v28 hai');
+  assert.ok(sw.includes('omnisocial-v40'), 'cache v40 hai');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'CHANGELOG.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
-    assert.ok(text.includes('295 tests') || text.includes('295/295'),
+    assert.ok(text.includes('400 tests') || text.includes('400/400'),
       f + ' nayi ginati par hai');
   }
   const sec = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
-  assert.ok(sec.includes('cache v28'), 'SECURITY cache v28 kehta hai');
+  assert.ok(sec.includes('cache v40'), 'SECURITY cache v40 kehta hai');
   const issues = fs.readFileSync(path.join(root, 'ISSUES-150.md'), 'utf8');
   assert.ok(issues.includes('Cycle 27: 20 naye (692–711)'), 'issues ginati sach hai');
   assert.ok(issues.includes('Kul fix 709'), 'fix ginati sach hai');

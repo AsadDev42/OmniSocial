@@ -58,7 +58,7 @@ database mein save rehta hai, har device se wahi status milta hai.
 
 ## Saaray platforms, MCP support sach ke saath
 
-Kul 19 platform types tool mein hain: connect card, composer, live preview,
+Kul 19 platform types tool mein hain: connect rows, composer, live preview,
 accounts, analytics aur best time sab mein. Character limit composer ki had
 hai. Kuch jagah asal had post ki qisam par hai, maslan YouTube par ye
 description ki had hai aur title 100 characters ka hai, Snapchat aur

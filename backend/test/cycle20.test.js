@@ -258,12 +258,12 @@ test('Cycle20 tool fixes: timezone, CSV, UTM, copy, result, delete, bulk', () =>
   }
 });
 
-test('Cycle20 548 docs: cache v28 aur test ginati sach hai', () => {
+test('Cycle20 548 docs: cache v40 aur test ginati sach hai', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v28'), 'cache v28');
+  assert.ok(sw.includes('omnisocial-v40'), 'cache v40');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md', 'REQUIREMENTS.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
-    assert.ok(text.includes('295 tests') || text.includes('295/295'), f + ' nayi ginati par hai');
+    assert.ok(text.includes('400 tests') || text.includes('400/400'), f + ' nayi ginati par hai');
   }
   const sec = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
   assert.ok(!sec.includes('cache v2)'), 'SECURITY purana cache nahi kehta');

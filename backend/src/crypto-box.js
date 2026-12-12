@@ -20,6 +20,12 @@ function loadKey(explicit, fallbackSecret) {
     if (!isHex && !isB64) throw new Error('TOKEN_ENCRYPTION_KEY 32 bytes ki ho (64 hex chars)');
     const buf = isHex ? Buffer.from(clean, 'hex') : Buffer.from(clean, 'base64url');
     if (buf.length !== 32) throw new Error('TOKEN_ENCRYPTION_KEY 32 bytes ki ho (64 hex chars)');
+    // Cycle 35 (861): base64 ke aakhri harf ke fazool bits badal
+    // kar wahi key doosri shakl mein nahi ati
+    if (!isHex && buf.toString('base64url')
+        !== clean.replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_')) {
+      throw new Error('TOKEN_ENCRYPTION_KEY 32 bytes ki ho (64 hex chars)');
+    }
     // Cycle 26 (679): saari zero ya aik hi byte dohrati key asal
     // secret nahi hai, andaza lagana asaan hai
     if (new Set(buf).size < 8) throw new Error('TOKEN_ENCRYPTION_KEY kamzor hai, random 32 bytes wali key banao');

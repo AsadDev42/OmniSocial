@@ -883,6 +883,781 @@ Baray fix sach mein: local post/brand/message ke button ab asal id par chaltay h
 - [x] 710. [Copy][BUG] Masla: Website kehti thi accounts sirf official OAuth se connect hotay hain, halanke connect provider (BulkPublish) ke screen se hota hai. Fix: Website/help/privacy/terms sach kehtay hain, password kabhi nahi manga jata. **(Cycle 27 mein fix)**
 - [x] 711. [Docs][IMP] Masla: Shell badalnay par cache purana v26 tha aur test ginati docs mein purani reh jati. Fix: Cache v27 hai, har zinda doc mein test ginati 287 hai. **(Cycle 27 mein fix)**
 
+## Cycle 28 (Agent 28, 2026-12-12)
+- [x] 712. [Backend][BUG] Masla: POST raston par anjaan query chup chaap chal jati thi, connections/start par query se workspace bhi badal jata tha. Fix: Auth, sync, analytics, queue, share, connections aur workspaces sab par anjaan query 400 hai. **(Cycle 28 mein fix)**
+- [x] 713. [Security][BUG] Masla: Aik grapheme mein hazaaron combining nishan ghusa kar lambai ki had paar ho jati thi, password/account/share/tool sab par. Fix: Grapheme had ke saath asal lambai ki had bhi hai, emoji/ZWJ ke liye jagah rakhi hai. **(Cycle 28 mein fix)**
+- [x] 714. [Backend][BUG] Masla: Analytics refresh mein khali duplicate pehle aa kar baad walay asal number walay record ko duplicate bana deta tha. Fix: Duplicate sirf number walay record par lagta hai. **(Cycle 28 mein fix)**
+- [x] 715. [Backend][BUG] Masla: Number baghair analytics record 0 ban kar latest ho jata tha. Fix: Naye record mein kam az kam aik number lazmi hai. **(Cycle 28 mein fix)**
+- [x] 716. [Flows][BUG] Masla: Outreach/inbox ki khali tareekh API par khali rehti thi, tool par aaj ban jati thi, hisaab alag tha. Fix: Backend bhi Karachi aaj ki tareekh aur status tareekhein bhar deta hai. **(Cycle 28 mein fix)**
+- [x] 717. [UX][BUG] Masla: Publish ho chuki ya bohat purani copy-paste post par retry kehta tha scheduler khud uthayega, jo sach nahi tha. Fix: Note asal haal kehta hai, dobara bhejne ka sahi tareeqa bhi. **(Cycle 28 mein fix)**
+- [x] 718. [UX][IMP] Masla: Share approve/changes record ho kar status na badlay to wajah khamoshi mein reh jati thi. Fix: Jawab aur tool dono wajah saaf kehtay hain. **(Cycle 28 mein fix)**
+- [x] 719. [Security][BUG] Masla: Token refresh par provider ki pehchan, platform, handle aur scopes jaanchay baghair lag jatay thay, token ke aas paas jagah bhi save hoti thi. Fix: Refresh par bhi connect wali jaanch hai, doosray account ka token mana hai, scopes save hotay hain. **(Cycle 28 mein fix)**
+- [x] 720. [Backend][BUG] Masla: Publish idempotency pehchan mein connection nahi tha, account khali ho to doosra connection wahi pehchan le sakta tha. Fix: Workspace aur asal account (post ya connection handle) pehchan mein hain, reconnect par bhi wahi pehchan rehti hai. **(Cycle 28 mein fix)**
+- [x] 721. [Backend][BUG] Masla: MCP list_posts tartib date/time string par thi, doosray timezone wali post ghalat jagah ati thi. Fix: Tartib asal due waqt par hai. **(Cycle 28 mein fix)**
+- [x] 722. [Flows][BUG] Masla: Composer caption server ki 70,000 had se lamba ja sakta tha, aur status/bulk/calendar par pehla comment limit baghair ready ho jata tha. Fix: Dono haden har rastay par hain. **(Cycle 28 mein fix)**
+- [x] 723. [Flows][BUG] Masla: Copy mein caption kat-ta tha lekin pehla comment poora lamba chala jata tha. Fix: Copy mein comment bhi platform had par kat-ta hai, warning bhi ati hai. **(Cycle 28 mein fix)**
+- [x] 724. [Flows][BUG] Masla: CSV import sirf @ wala account, ready par lamba pehla comment aur ajeeb harf wali lines le leta tha jo baad mein sync tor-ti theen. Fix: Aisi lines skip hoti hain, ginati mein ati hain. **(Cycle 28 mein fix)**
+- [x] 725. [Flows][BUG] Masla: Link 500 ke andar check ho kar asal href mein 500 se lamba ban jata tha (Unicode/punycode), phir server mana karta tha. Fix: Tool, website aur CSV asal href ki lambai check kartay hain. **(Cycle 28 mein fix)**
+- [x] 726. [Flows][BUG] Masla: Saal 0999 jaisi asal tareekh tool par gir jati thi, backend usay manta tha. Fix: Tareekh jaanch backend jaisi hai, saal chaar hindsay mein likha jata hai. **(Cycle 28 mein fix)**
+- [x] 727. [Security][BUG] Masla: Adhoori base64 wali data photo sahi mani jati thi. Fix: Base64 lambai aur padding ki asal shakl lazmi hai. **(Cycle 28 mein fix)**
+- [x] 728. [Security][BUG] Masla: Backup import mein account overrides ki values aur custom accounts jaanchay baghair save ho jatay thay. Fix: Naam/handle/values ki had aur shakl jaanchi jati hai. **(Cycle 28 mein fix)**
+- [x] 729. [Copy][BUG] Masla: MCP/PRODUCT docs kehtay thay accounts sirf official OAuth se connect hotay hain, halanke connect provider ke screen se hota hai. Fix: Docs sach kehtay hain, password kabhi nahi manga jata. **(Cycle 28 mein fix)**
+- [x] 730. [UX][IMP] Masla: Calendar drag se ready post guzray waqt par baghair poochay foran due ho jati thi. Fix: Drag par bhi pehle poocha jata hai. **(Cycle 28 mein fix)**
+- [x] 731. [Docs][IMP] Masla: Shell badalnay par cache purana v27 tha aur test ginati docs mein purani reh jati. Fix: Cache v28 hai, har zinda doc mein test ginati 295 hai. **(Cycle 28 mein fix)**
+
+- [x] 732. [Backend][BUG] Masla: Saal 0099/0999 wali tareekh timezone badalnay par 9999 ya baghair zero ke ban jati thi, expiry jaanch bhi saal 0-99 ko 1900s samajhti thi. Fix: Backend, MCP aur tool mein asal saal setUTCFullYear se lagta hai, saal chaar hindsay mein likha jata hai. **(Cycle 29 mein fix)**
+- [x] 733. [Security][BUG] Masla: Hazaaron teh wali variants/history JSON par server 500 deta tha. Fix: Stringify fail ho to saaf 400 hai, server nahi girta. **(Cycle 29 mein fix)**
+- [x] 734. [Backend][BUG] Masla: MCP media link 500 ke andar check ho kar asal href mein 500 se lamba ban jata tha, phir tool/sync usay gira deta tha. Fix: MCP bhi asal href ki lambai check karta hai. **(Cycle 29 mein fix)**
+- [x] 735. [Security][BUG] Masla: MCP variant mein hazaaron nishan aik grapheme ban kar ginati ko bohat bhari kar saktay thay. Fix: Variant par asal lambai ki had bhi hai. **(Cycle 29 mein fix)**
+- [x] 736. [Flows][BUG] Masla: Number baghair analytics record import/pull par 0 ban kar latest ho jata tha. Fix: Aisa record gir jata hai, asal 0 likha ho to rehta hai. **(Cycle 29 mein fix)**
+- [x] 737. [Flows][BUG] Masla: Website try-it se 70,000 se lamba caption tool mein chup chaap kat jata tha. Fix: Website wahin saaf rok kar wajah kehti hai. **(Cycle 29 mein fix)**
+- [x] 738. [Flows][BUG] Masla: Composer draft/review ko bhi platform limit se lamba save nahi karne deta tha, backend/MCP/CSV mein ye chalti thi. Fix: Platform had sirf ready/posted par hai, asal 70,000/5,000 had har haal mein hai. **(Cycle 29 mein fix)**
+- [x] 739. [Flows][BUG] Masla: Bulk add mein draft banne wali lambi line bhi skip ho jati thi. Fix: Sirf ready banne wali line par platform had hai, draft save hoti hai. **(Cycle 29 mein fix)**
+- [x] 740. [Flows][BUG] Masla: Status cycle se lambi draft caption check baghair ready/posted ho jati thi, phir sync girta tha. Fix: Caption (variant ho to wahi) limit check hota hai. **(Cycle 29 mein fix)**
+- [x] 741. [Flows][BUG] Masla: Cross-post mein pehla comment doosray platform ki had se lamba chala jata tha. Fix: Aisa platform skip hota hai, wajah bhi ati hai. **(Cycle 29 mein fix)**
+- [x] 742. [Flows][BUG] Masla: Account add/edit mein poora link ya sirf @ handle ban jata tha, kharab/khali saved list asal accounts ura deti thi, duplicate bhi a jatay thay. Fix: Handle ki asal shakl jaanchi jati hai, khali list kuch nahi urati, duplicate girtay hain. **(Cycle 29 mein fix)**
+- [x] 743. [Flows][BUG] Masla: Kharab queue slot record (array na ho) queue screen gira sakta tha. Fix: Slot saaf hotay hain, kharab ho to asal teen waqt atay hain. **(Cycle 29 mein fix)**
+- [x] 744. [Flows][BUG] Masla: Outreach CSV round-trip mein status ki tareekhein ghayab ho jati theen, follow-up hisaab badal jata tha. Fix: status_date aur status_dates jatay aur jaanch kar wapis atay hain. **(Cycle 29 mein fix)**
+- [x] 745. [Flows][BUG] Masla: CSV import caption/comment/note ke kinare walay spaces kaat deta tha. Fix: Ye fields asal shakl mein atay hain, formula wala apostrophe phir bhi utarta hai. **(Cycle 29 mein fix)**
+- [x] 746. [Flows][BUG] Masla: Backend pull par connected nishaan saaf kiye baghair save hotay thay, anjaan platform ginati barha sakta tha. Fix: Pull par bhi connected saaf hota hai. **(Cycle 29 mein fix)**
+- [x] 747. [Backend][BUG] Masla: Queue due_at post ke apne timezone mein tha, retry Karachi waqt se milata tha, doosray timezone wali publish shuda post pehchani nahi jati thi. Fix: Nayi row Karachi due par hai, purani row bhi pehchani jati hai. **(Cycle 29 mein fix)**
+- [x] 748. [UX][BUG] Masla: Retry mein fail entry saaf ho to note hamesha publish line kehta tha, publish shuda/queued haalat dab jati thi. Fix: Note pehle asal haalat kehta hai. **(Cycle 29 mein fix)**
+- [x] 749. [UX][BUG] Masla: Share note team chhorne walay creator ko editor kehta tha, posted post ko ready nahi kehta tha. Fix: Note asal wajah kehta hai. **(Cycle 29 mein fix)**
+- [x] 750. [Security][BUG] Masla: Register naam mein hazaaron nishan aik grapheme ban kar bohat bara naam save ho sakta tha. Fix: Naam par asal lambai ki had hai. **(Cycle 29 mein fix)**
+- [x] 751. [Flows][BUG] Masla: Backup import account overrides ko string samajhta tha, asal {name,user} shakl hamesha ruk jati thi. Fix: Asal shakl jaanch kar wapis ati hai. **(Cycle 29 mein fix)**
+- [x] 752. [Docs][IMP] Masla: Shell badalnay par cache purana v28 tha aur test ginati docs mein purani reh jati. Fix: Cache v29 hai, har zinda doc mein test ginati 303 hai. **(Cycle 29 mein fix)**
+
+## Cycle 30 (Agent 30, 2026-12-12)
+- [x] 753. [Security][BUG] Masla: Sirf ZWJ/ZWNJ/combining nishan wala text dikhta hi nahi tha, phir bhi caption, brand, workspace, naam, share comment aur variant ban jata tha, na-dikhne wali variant platform limit bhi bacha leti thi. Fix: Backend, MCP, tool aur website sab par dikhne wala text lazmi hai, Urdu ZWNJ aur emoji ZWJ waisay hi chaltay hain. **(Cycle 30 mein fix)**
+- [x] 754. [Flows][BUG] Masla: Band brand dobara shuru karne par purani follow-up/jawab tareekhein reh jati theen, nayi DM se pehle ki tareekh sync gira deti thi, aur peeche walay status ka toast aaj ki tareekh kehta tha. Fix: Dobara shuru par sirf nayi sent tareekh rehti hai, toast asal status tareekh kehta hai. **(Cycle 30 mein fix)**
+- [x] 755. [Flows][BUG] Masla: Instagram post/reel/explore link brand @p ya @reel ban jata tha, @handle wala link kachra brand banta tha. Fix: Reserved raste brand nahi bantay, @handle asal handle banta hai. **(Cycle 30 mein fix)**
+- [x] 756. [Flows][BUG] Masla: Duplicate jaanch account nahi dekhti thi, wahi caption doosray Instagram account par composer, CSV, cross-post aur recycle copy mein duplicate lagta tha. Fix: Har duplicate jaanch usi account par hai. **(Cycle 30 mein fix)**
+- [x] 757. [UX][BUG] Masla: Date sort mein queue move/drag manual order chup chaap badal deta tha, screen par kuch nahi hota tha. Fix: Move par pehle Mera order sort lagta hai aur wajah saaf ati hai. **(Cycle 30 mein fix)**
+- [x] 758. [UX][IMP] Masla: Calendar ke +N aur walay button se queue baghair filter khulti thi, us din ki posts dhundni parti theen. Fix: Queue usi din ki tareekh se filter ho kar khulti hai. **(Cycle 30 mein fix)**
+- [x] 759. [Performance][IMP] Masla: 70,000 wala caption aur lamba pehla comment queue/dashboard mein poora chapta tha, mobile sust ho jata tha. Fix: List mein kata hua hissa dikhta hai, poora Edit/Copy mein hai. **(Cycle 30 mein fix)**
+- [x] 760. [Analytics][BUG] Masla: Platform-kul record aur usi platform ke named accounts dono hon to kul followers do dafa ginay jatay thay, tool aur backend dono par. Fix: Named accounts asal ginati hain, kul wala card rehta hai lekin do dafa nahi gina jata. **(Cycle 30 mein fix)**
+- [x] 761. [Backend][BUG] Masla: Analytics summary mein account normalized ho kar @ aur baray harf kho deta tha. Fix: Account asal shakl mein ata hai, normalized key sirf milan ke liye hai. **(Cycle 30 mein fix)**
+- [x] 762. [Backend][BUG] Masla: Ready post par share approve se approved_by badal jata tha lekin sync version nahi barhta tha, doosra device purana haal rakhta tha. Fix: Personal post par approval bhi sync version barhata hai. **(Cycle 30 mein fix)**
+- [x] 763. [Flows][BUG] Masla: Khali history entry {} aur na-dikhne wali history baat save ho jati thi, tool mein khali line dikhti thi. Fix: Backend par tareekh aur dikhne wali baat dono lazmi hain, tool sanitize bhi khali entry girata hai. **(Cycle 30 mein fix)**
+- [x] 764. [Performance][IMP] Masla: Tool aur website preview har key par poora lamba caption segment karte thay, website par bara paste page rok deta tha. Fix: Preview limit+280 tak segment karta hai, website ginati 70,001 par ruk kar sach kehti hai, comment/media display bhi had mein hai. **(Cycle 30 mein fix)**
+- [x] 765. [Copy][BUG] Masla: llms files tool ko one HTML file aur no post/account limits kehti theen, website FAQ ghayab Library section ki taraf bhejti thi. Fix: Copy asal file shakl, 5,000 wali safety had aur saved-items section kehti hai. **(Cycle 30 mein fix)**
+- [x] 766. [Mobile][IMP] Masla: Tablet (coarse pointer, bari screen) par more-menu, sidefoot, item buttons 36-38px thay aur checkbox 18px tha. Fix: Coarse pointer par sab dabane wali cheezain 44px hain, checkbox 24px hai. **(Cycle 30 mein fix)**
+- [x] 767. [UX][BUG] Masla: Hook madad emoji ko aadha kaat deti thi, lambi pehli line poora button ban jati thi, aik option mein em dash tha. Fix: Grapheme par katai, 120 ki had, saaf option. **(Cycle 30 mein fix)**
+- [x] 768. [Flows][IMP] Masla: CSV export team post aur phone wali photo chup chaap chhor deta tha, import par team post personal ban jati thi aur pata nahi chalta tha. Fix: Export toast dono baatain gin kar kehta hai. **(Cycle 30 mein fix)**
+- [x] 769. [Backend][IMP] Masla: Secret URL jaanch IPv6 localhost [::1] ko local nahi manti thi, local webhook/refresh ruk jata tha. Fix: [::1] bhi local hai, bahar wala http ab bhi mana hai. **(Cycle 30 mein fix)**
+- [x] 770. [UX][BUG] Masla: Shortcuts band honay par bhi ? chalta tha, doosray dialog ke upar shortcuts khul jata tha, key dabaye rakhne se baar baar chalta tha. Fix: Band matlab band, dialog ke upar nahi khulta, repeat nahi chalta. **(Cycle 30 mein fix)**
+- [x] 771. [Performance][IMP] Masla: Analytics tafseel chart hazaaron record par hazaaron column bana deta tha. Fix: Chart aakhri 60 record dikhata hai aur kul ginati saaf kehta hai. **(Cycle 30 mein fix)**
+- [x] 772. [Docs][IMP] Masla: Shell badalnay par cache purana v29 tha aur test ginati docs mein purani reh jati. Fix: Cache v30 hai, har zinda doc mein test ginati 310 hai. **(Cycle 30 mein fix)**
+
+## Cycle 31 (Agent 31, 2026-12-12)
+- [x] 773. [Flows][BUG] Masla: Tool import/sanitize par ready post baghair date, limit se lambi ready/posted, na-dikhne wala comment/variant/account reh jata tha aur poora sync server par girta tha, composer bhi na-dikhne wala comment/variant le leta tha. Fix: Aisi post draft rehti hai, na-dikhne wala comment/variant/account saaf hota hai, composer yahin rokta hai. **(Cycle 31 mein fix)**
+- [x] 774. [Analytics][BUG] Masla: Stats record mein number ki jagah true ya "abc" ho to wo 0 ban kar latest record ban jata tha. Fix: Kam az kam aik asal number lazmi hai, asal 0 phir bhi chalta hai. **(Cycle 31 mein fix)**
+- [x] 775. [Flows][BUG] Masla: Media link ka na-dikhne wala naam, connected nishaan mein na-dikhne wala handle, aur account naam/handle mein sirf ZWJ reh jata tha, ginati aur sync dono kharab hotay thay. Fix: Har jagah dikhne wala naam/handle lazmi hai. **(Cycle 31 mein fix)**
+- [x] 776. [Flows][BUG] Masla: Outreach from khali ya kharab ho to @pixel_2tech khud lag jata tha, DM ghalat account ke naam chala jata tha. Fix: Khali from khali rehta hai, list mein "account nahi likha" saaf dikhta hai, CSV par bhi yahi hai. **(Cycle 31 mein fix)**
+- [x] 777. [Flows][BUG] Masla: CSV import na-dikhne wala caption/comment/variant/account le leta tha aur 5,000 ki had se aagay ja kar reload/sync par data kat-ta ya girta tha. Fix: Aisi line skip hoti hai, posts/outreach dono 5,000 par rukte hain. **(Cycle 31 mein fix)**
+- [x] 778. [UX][IMP] Masla: Backup import ki ginati mein inbox, media links, notes aur connected nishaan nahi thay, skip ginati bhi adhoori thi, import andazay se hota tha. Fix: Ginati aur skip dono poori hain. **(Cycle 31 mein fix)**
+- [x] 779. [Backend][BUG] Masla: Backend aur connect par @ ke peeche sirf ZWJ wala account/handle/from/sender chal jata tha, asal account se milan kabhi nahi hota tha. Fix: Dikhne wala handle lazmi hai, space wala page naam phir bhi chalta hai. **(Cycle 31 mein fix)**
+- [x] 780. [Flows][BUG] Masla: CSV caption/comment/note ke kinare walay spaces bachata tha lekin backend sync aur MCP unhein kaat dete thay. Fix: Caption, comment, note, message, reply aur library content asal shakl mein rehtay hain, naam/handle/email trim waisay hi hai. **(Cycle 31 mein fix)**
+- [x] 781. [Backend][BUG] Masla: Outreach aur inbox ki khud lagi tareekh idempotency fingerprint mein thi, aglay din wahi retry alag data lag kar 409 deti thi. Fix: Khud lagi tareekh fingerprint se bahar hai, bheji hui tareekh waisi hi hai. **(Cycle 31 mein fix)**
+- [x] 782. [Backend][BUG] Masla: Library mein @foo aur foo naam walay set tool par alag thay lekin backend sync unhein duplicate keh kar poora sync gira deta tha. Fix: Library/bio naam mein @ asal harf hai, duplicate jaanch naam par hai. **(Cycle 31 mein fix)**
+- [x] 783. [Backend][BUG] Masla: Client share view variant dikhata tha lekin owner ki share-links list asal caption dikhati thi, owner ko client se alag baat nazar ati thi. Fix: Owner list bhi wahi effective shakl dikhati hai. **(Cycle 31 mein fix)**
+- [x] 784. [Analytics][BUG] Masla: Summary ka platformsWithData asal mein accounts gin raha tha, 4 Instagram account 4 platform lagtay thay. Fix: platformsWithData asal platform ginati hai, accountsWithData alag ata hai. **(Cycle 31 mein fix)**
+- [x] 785. [Backend][IMP] Masla: IPv6 localhost [::1] secret URL par chalta tha lekin tool backend address, backup import aur scheduler publish URL par ruk jata tha. Fix: Teeno jagah [::1] local hai, bahar wala http ab bhi mana hai. **(Cycle 31 mein fix)**
+- [x] 786. [Backend][BUG] Masla: Provider jawab mein ok/success/connected ki "false" string nakami nahi mani jati thi, post published lag sakti thi. Fix: "false" string bhi nakami hai, isError "false" kamyabi nahi rokta. Asal BulkPublish contract 70 par confirm hoga. **(Cycle 31 mein fix)**
+- [x] 787. [Docs][IMP] Masla: MCP analytics_summary ki description "har platform" kehti thi halanke jawab har platform+account ka record hai. Fix: Description sach kehti hai. **(Cycle 31 mein fix)**
+- [x] 788. [Backend][BUG] Masla: MCP par na-dikhne wala comment, account aur from_account chal jata tha. Fix: Optional field mein bhi dikhne wala text lazmi hai. **(Cycle 31 mein fix)**
+- [x] 789. [Backend][IMP] Masla: MCP delete_post par idempotentHint true tha halanke doosri dafa delete par "Post nahi mili" error ata hai. Fix: Annotation sach hai, idempotentHint false hai. **(Cycle 31 mein fix)**
+- [x] 790. [Backend][BUG] Masla: MCP ki aakhri JSON line ke baad newline na ho aur stdin band ho jaye to wo line chalti hi nahi thi, client ko jawab nahi milta tha. Fix: Band honay par bachi hui line bhi chalti hai. **(Cycle 31 mein fix)**
+- [x] 791. [UX][BUG] Masla: Website try-it caption khali honay par bhi media/comment ke saath tool khol deti thi aur tool khamoshi se wapis aa jata tha, na-dikhne wala comment bhi ja sakta tha. Fix: Website caption lazmi kehti hai, na-dikhne wala comment rokta hai, tool par aya media/comment gum nahi hota. **(Cycle 31 mein fix)**
+- [x] 792. [Performance][IMP] Masla: Analytics sparkline hazaaron points banati thi, record list saaray record aur dashboard saaray due DOM mein daal deta tha, mobile sust ho jata tha. Fix: Sparkline aakhri 60, record list pehlay 200, dashboard pehlay 20 due, baqi ki ginati saaf hai. **(Cycle 31 mein fix)**
+- [x] 793. [Copy][BUG] Masla: OG image ab bhi "My 10 social accounts, in one file" kehti thi, halanke ginati aur file wali baat dono purani hain. Fix: OG svg, generator aur png "all my social accounts, in one place" par hain. **(Cycle 31 mein fix)**
+- [x] 794. [Design][IMP] Masla: Analytics card par rang wala platform dot reh gaya tha aur docs dots/connect card kehtay thay, design audit ke baad bhi. Fix: Dot aur us ki CSS gayi, naam hi pehchan hai, docs saaf rows kehtay hain. **(Cycle 31 mein fix)**
+- [x] 795. [Docs][IMP] Masla: Shell badalnay par cache purana v30 tha aur test ginati docs mein purani reh jati. Fix: Cache v31 hai, har zinda doc mein test ginati 317 hai. **(Cycle 31 mein fix)**
+
+## Cycle 32 (Agent 32, 2026-12-12)
+
+- [x] 796. [Flows][BUG] Masla: Backend/MCP/CSV caption, comment aur variant ke kinare walay spaces bachata tha lekin tool composer save par unhein kaat deta tha. Fix: Composer asal shakl save karta hai, sirf na-dikhne wala text khali hai, limit bhi asal shakl par hai. **(Cycle 32 mein fix)**
+- [x] 797. [Backend][BUG] Masla: Scheduler effective variant trim karke publish/share karta tha aur na-dikhne wali variant asal caption rok sakti thi. Fix: Dikhne wali variant asal shakl mein jati hai, na-dikhne wali par asal caption hai. **(Cycle 32 mein fix)**
+- [x] 798. [UX][BUG] Masla: Tool preview, copy aur ginati caption/comment/variant trim karti thi, YouTube title emoji ko UTF-16 par aadha kaat sakta tha. Fix: Preview/copy/ginati asal shakl par hain, title grapheme par kat-ta hai. **(Cycle 32 mein fix)**
+- [x] 799. [Flows][BUG] Masla: Outreach note/issue/reply/next action, inbox message/reply aur library content tool form mein trim ho jatay thay. Fix: Dikhne wala text asal shakl mein save hota hai, naam trim waisa hi hai. **(Cycle 32 mein fix)**
+- [x] 800. [Backend][BUG] Masla: Client share comment tool aur backend dono jagah trim ho jata tha. Fix: Naam trim hai, comment asal shakl mein save hota hai. **(Cycle 32 mein fix)**
+- [x] 801. [UX][BUG] Masla: Website try-it pehla comment trim karke tool ko deti thi aur preview media/comment UTF-16 par kaat-ti thi. Fix: Comment asal shakl mein jata hai, preview grapheme par kat-ti hai. **(Cycle 32 mein fix)**
+- [x] 802. [Backend][BUG] Masla: Connect verify par connected:"false" ya success false/"false" connected laga sakta tha. Fix: False-like jawab nakami hai. Asal BulkPublish contract 70 par confirm hoga. **(Cycle 32 mein fix)**
+- [x] 803. [Backend][BUG] Masla: Token refresh par ok/connected/success ki false-like shakl naya token ke saath pass ho sakti thi. Fix: Refresh bhi false-like jawab ko nakami manta hai. **(Cycle 32 mein fix)**
+- [x] 804. [Backend][BUG] Masla: Publish jawab mein published/posted false ya "false" ho to bhi post published lag sakti thi. Fix: Payload, result aur andar wali shakl mein published/posted false-like nakami hai. **(Cycle 32 mein fix)**
+- [x] 805. [Analytics][BUG] Masla: Analytics refresh top-level ya record-level ok/success false wala number bhi save kar deta tha. Fix: Top-level nakami par kuch save nahi, record wali nakami skip aur wajah mein hai. **(Cycle 32 mein fix)**
+- [x] 806. [Backend][BUG] Masla: MCP ki 1 MB se bari line ka baqi hisa aglay chunk mein naya message ban sakta tha. Fix: Newline tak poori bari line discard hoti hai, error aik dafa jata hai, agli asal line chalti hai. **(Cycle 32 mein fix)**
+- [x] 807. [Backend][BUG] Masla: API/MCP publish queue asal caption dikhati thi halanke publish variant hoti thi, kata text ki asal lambai bhi nahi ati thi. Fix: Queue effective shakl aur text_length deti hai. **(Cycle 32 mein fix)**
+- [x] 808. [Flows][BUG] Masla: Sanitize account, workspace, sender, bio/library/media naam ke kinare walay spaces rakhta tha, duplicate aur sync backend se takra sakta tha. Fix: Naam/handle fields trim hain, asal text fields preserve hain. **(Cycle 32 mein fix)**
+- [x] 809. [Accessibility][IMP] Masla: Help page par skip link, main id/tabindex, referrer aur CSP form-action baqi pages jaisay nahi thay. Fix: Help page bhi wahi accessible aur mehfooz shakl mein hai. **(Cycle 32 mein fix)**
+- [x] 810. [UX][BUG] Masla: Queue/dashboard card aur calendar chip asal caption dikhatay thay, publish honay wali variant nahi. Fix: Card aur calendar effective shakl dikhatay hain. **(Cycle 32 mein fix)**
+- [x] 811. [UX][IMP] Masla: Search accent nahi milati thi, cafe likhne par café wala record nahi milta tha. Fix: Tool aur backend search accent fold karti hai. **(Cycle 32 mein fix)**
+- [x] 812. [Backend][IMP] Masla: MCP list_posts comment kaat-ti thi lekin comment_length nahi deti thi aur variants bilkul ghayab thay. Fix: comment_length, variants aur variant_lengths atay hain. **(Cycle 32 mein fix)**
+- [x] 813. [UX][BUG] Masla: Tool/website avatar initials pehla UTF-16 hisa letay thay, emoji ya combining harf aadha dikh sakta tha. Fix: Initials grapheme par bantay hain. **(Cycle 32 mein fix)**
+- [x] 814. [Flows][BUG] Masla: Bulk add aam caption line trim karta tha aur na-dikhne wali line post ban sakti thi. Fix: Aam line asal shakl mein hai, structured line waisi hi hai, na-dikhne wali skip hai. **(Cycle 32 mein fix)**
+- [x] 815. [Flows][BUG] Masla: CSV mein asal '= wala caption wapis import par apostrophe kho deta tha. Fix: Export aisi shakl par bhi hifazati apostrophe lagata hai, roundtrip asal rehta hai. **(Cycle 32 mein fix)**
+
+## Cycle 33 — gehra dobara review (816–835)
+
+- [x] 816. BUG: Provider ka ok:"failed"/"no"/0 ya
+  published:"no" kamyabi samjha jata tha — nakami wala jawab
+  publish/connect/refresh/analytics par post/connected/save kar
+  deta tha. Ab ye har shakl nakami hai, har rastay par.
+  **(Cycle 33 mein fix)**
+- [x] 817. BUG: Tag harf (U+E0000 wale) aur format harf
+  (U+206A, U+FFF0 wale) dikhne wala text ginay jatay thay —
+  sirf invisible caption save ho jati thi. Ab ye har jagah
+  mana hain aur visible nahi ginay jatay.
+  **(Cycle 33 mein fix)**
+- [x] 818. BUG: Search straße ko strasse, øya ko oya, æther ko
+  aether se nahi milati thi, aur sirf combining nishan wali
+  search saari list de deti thi. Ab khaas harf miltay hain aur
+  khali search kuch nahi deti. **(Cycle 33 mein fix)**
+- [x] 819. BUG: Grapheme katai pehle 16 guna lambai kaat-ti thi,
+  16 se zyada nishan wala aik harf aadha kat jata tha. Ab katai
+  lazy hai, poora cluster hamesha rehta hai, tool/website/
+  backend/MCP/scheduler sab par. **(Cycle 33 mein fix)**
+- [x] 820. BUG: Café wala password NFC mein set karne par NFD
+  shakl se login nahi hota tha, aur reset CLI kamzor thi
+  (extra arg, control harf, lambai). Ab dono shaklain chalti
+  hain, purana hash bhi, aur CLI API jaisi sakht hai.
+  **(Cycle 33 mein fix)**
+- [x] 821. BUG: Variant/history mein hazaaron combining nishan
+  raw lambai ki had baghair save ho jatay thay, aur history:""
+  mana thi jabke variants:"" chalti thi. Ab raw had hai aur
+  khali history khali list hai. **(Cycle 33 mein fix)**
+- [x] 822. BUG: Analytics CSV mein account "'=1+1" formula ban
+  sakta tha, apostrophe wali shakl band nahi thi. Ab formula
+  har shakl mein band hai. **(Cycle 33 mein fix)**
+- [x] 823. BUG: Audit list mein workspace.renamed aur team.left
+  raw English naam se atay thay, Roman Urdu label nahi tha.
+  Ab dono ka label hai. **(Cycle 33 mein fix)**
+- [x] 824. BUG: .env loader double-quote ke \n/\" escape aur
+  kai lines wali value (private key) nahi samajhta tha, secret
+  adhoora load hota tha. Ab escape asal harf bantay hain aur
+  multiline value poori ati hai. **(Cycle 33 mein fix)**
+- [x] 825. BUG: JWT mein mustaqbil ka iat, float exp, ghalat
+  typ aur bari tv wali shakl bhi chal jati thi agar signature
+  sahi ho. Ab token ki shakl sakht check hoti hai.
+  **(Cycle 33 mein fix)**
+- [x] 826. BUG: Sirf tareekh wali token expiry (2026-12-20) us
+  din subah hi expire samjhi jati thi, reconnect jaldi mangta
+  tha. Ab expiry us din ke akhir tak hai.
+  **(Cycle 33 mein fix)**
+- [x] 827. IMP: Refresh round mein hazaaron account aik saath
+  refresh hotay thay, scheduler ghanton ruk sakta tha. Ab aik
+  round mein 50, sab se pehle expire honay walay pehle.
+  **(Cycle 33 mein fix)**
+- [x] 828. BUG: MCP fractional id (1.5) bhi chal jati thi aur
+  list_inbox 200 message ka poora text jawab mein deta tha.
+  Ab id integer/string/null hi hai aur inbox kata hua asal
+  lambai ke saath ata hai. **(Cycle 33 mein fix)**
+- [x] 829. IMP: Queue 5,000 post ke card aik saath banati thi,
+  mobile sust ho jata tha. Ab pehli 200 dikhti hain, "Aur 200
+  dikhao" hai, ginati aur selection sach rehti hai.
+  **(Cycle 33 mein fix)**
+- [x] 830. IMP: Sync ki ghaltiyon wala jawab 35,000 errors tak
+  ja sakta tha. Ab pehli 100 aur kul ginati ati hai.
+  **(Cycle 33 mein fix)**
+- [x] 831. BUG: Account delete par email substring se rate
+  limit urti thi — a@x.com delete karne par aa@x.com ki limit
+  bhi ur jati thi. Ab sirf exact email wali key urti hai.
+  **(Cycle 33 mein fix)**
+- [x] 832. BUG: Date hisaab saal 9999 ke baad +010000 wali
+  kharab tareekh banata tha aur 0099 jaisay saal par bhi
+  ghalat tha. Ab addDaysISO sahi hai, had se bahar copy nahi
+  banti aur baat saaf kahi jati hai. **(Cycle 33 mein fix)**
+- [x] 833. IMP: Website ke demo tabs par ArrowUp/Down nahi
+  chalta tha aur price walay button keyboard se nahi chaltay
+  thay. Ab arrow/Home/End sab chalta hai.
+  **(Cycle 33 mein fix)**
+- [x] 834. BUG: Connect verify par provider ka ok:"true" mana
+  tha, baqi raston se ulta. Ab ok:true/1/"true" aur
+  connected:"true" tasdeeq hai, nakami wali shakl phir bhi
+  rukti hai. **(Cycle 33 mein fix)**
+- [x] 835. IMP: Docs/cache/test ginati purani thi. Cache v33
+  hai aur docs mein tests 331 hain. **(Cycle 33 mein fix)**
+
+## Cycle 34 — gehra dobara review (836–855)
+
+- [x] 836. BUG: JWT mein crit extension, mustaqbil ka nbf,
+  negative iat aur 100 saal ki muddat bhi chal jati thi agar
+  signature sahi ho. Ab ye shaklain mana hain, asal 24 ghantay
+  wala token waisa hi chalta hai. **(Cycle 34 mein fix)**
+- [x] 837. BUG: Provider ka plain text "Publish failed",
+  "Unable to publish", "Not published yet" aur content array
+  wali failed shakl kamyabi mani jati thi, jabke ok:1,
+  published:true aur status:published akelay nakami thay. Ab
+  saaf nakami nakami hai aur saaf kamyabi tasdeeq hai. Asal
+  BulkPublish contract phir bhi 70 par confirm hoga.
+  **(Cycle 34 mein fix)**
+- [x] 838. BUG: Sirf word joiner/ZWJ wala na-dikhne wala
+  password register ho jata tha. Ab naya password dikhne walay
+  text ke saath banta hai, API aur reset CLI dono par. Purana
+  aisa password login par chalta rehta hai.
+  **(Cycle 34 mein fix)**
+- [x] 839. BUG: Analytics mein purana account " @Pixel " aur
+  "pixel" do alag card ban kar kul followers do dafa ginta
+  tha, growth bhi nahi ata tha. Ab backend aur tool dono
+  account milan trim karke karte hain. **(Cycle 34 mein fix)**
+- [x] 840. BUG: Search ligature ﬁ ko file, Greek ς ko σ aur
+  U+036F se bahar walay combining nishan wali shakl nahi
+  milati thi, sirf nishan wali search bhi asal lagti thi. Ab
+  ye shaklain milti hain aur sirf nishan wali search khali
+  hai, backend aur tool dono par. **(Cycle 34 mein fix)**
+- [x] 841. BUG: Brand mein example.com/page likhne par tool
+  wahi link wali shakl save kar deta tha, phir poora sync
+  server par gir jata tha. Ab link wali shakl add hi nahi
+  hoti, saaf baat ati hai, "A/B Studio" jaisa naam chalta hai.
+  **(Cycle 34 mein fix)**
+- [x] 842. BUG: Sanitize pehli 5,000 raw rows kaat kar phir
+  kharab rows hatata tha, un ke baad wali asal rows ghayab ho
+  jati theen. Custom/media poori be-had list scan karte thay.
+  Ab scan had mein hai aur pehle valid 5,000 rehte hain, notes
+  aur connected par bhi yahi usool hai.
+  **(Cycle 34 mein fix)**
+- [x] 843. BUG: Queue date grouping mein pehli 200 group
+  tartib se pehle kat jati theen, aik din beech mein kat kar
+  header do dafa aa sakta tha. Ab shown list group tartib ke
+  baad banti hai. **(Cycle 34 mein fix)**
+- [x] 844. BUG: Bulk add duplicate jaanch date/account nahi
+  dekhti thi, wahi caption doosri date par ruk jata tha, aur
+  entries ki had nahi thi. Ab duplicate date/account samait
+  hai, queue 5,000 had saaf kahi jati hai.
+  **(Cycle 34 mein fix)**
+- [x] 845. BUG: Composer mein draft/review ka pehla comment
+  5,000 se lamba save ho jata tha, phir poora sync girta tha.
+  Ab asal 5,000 had har status par hai, platform had ready/
+  posted par waisi hi hai. **(Cycle 34 mein fix)**
+- [x] 846. IMP: MCP create/update ka jawab poora 70,000 wala
+  caption deta tha aur list sort har muqablay mein due waqt
+  dobara ginta tha. Ab jawab list jaisa kata hua asal lambai
+  ke saath hai aur due waqt aik dafa gina jata hai.
+  **(Cycle 34 mein fix)**
+- [x] 847. BUG: Refresh jaanch mustaqbil ke last_checked_at
+  par atak jati thi, expiry se pehle refresh ruk jata tha. Ab
+  mustaqbil wali checked tareekh refresh nahi rokti.
+  **(Cycle 34 mein fix)**
+- [x] 848. BUG: .env loader single-quote wali kai lines ki
+  value adhoori load karta tha. Ab single-quote multiline
+  poori ati hai, escape waisa hi rehta hai.
+  **(Cycle 34 mein fix)**
+- [x] 849. BUG: Offline website baghair slash (website) par
+  404 shell khulta tha aur range jawab cache mein ja kar
+  reject ho sakta tha. Ab website wala rasta website kholta
+  hai, range jawab cache nahi hota aur cache girne par jawab
+  nahi rukta. **(Cycle 34 mein fix)**
+- [x] 850. IMP: Website try-it mein bara media/comment har
+  keystroke par poora gina jata tha aur URL/email ke andar
+  wala # aur #123 hashtag ban jata tha. Ab ginati had par
+  rukti hai aur sirf asal hashtag rang pakarta hai.
+  **(Cycle 34 mein fix)**
+- [x] 851. BUG: Fractional expires_in (0.5) kat kar guzri hui
+  expiry ban jata tha, sirf @/ZWJ wali provider pehchan aur
+  nested scopes bhi chal jatay thay. Ab expiry aglay second
+  par round hoti hai aur kharab pehchan/scopes mana hain.
+  **(Cycle 34 mein fix)**
+- [x] 852. BUG: Share approve pehle se ready post par puranay
+  approver ka record badal deta tha. Ab client ka faisla
+  comment mein record rehta hai, purana approved_by waisa hi
+  rehta hai. **(Cycle 34 mein fix)**
+- [x] 853. IMP: Outreach, inbox, bio aur library 5,000 card
+  aik saath banatay thay aur add par had nahi thi, reload par
+  aakhri record chup chaap ur sakta tha. Ab pehli 200 dikhti
+  hain ginati ke saath aur add par 5,000 had saaf hai.
+  **(Cycle 34 mein fix)**
+- [x] 854. BUG: CSV mein "' =x" jaisi shakl export ke baad
+  wapis import par extra apostrophe le ati thi. Ab guard wala
+  apostrophe hi utarta hai, asal caption waisa hi wapis ata
+  hai. **(Cycle 34 mein fix)**
+- [x] 855. IMP: Docs/cache/test ginati purani thi. Cache v34
+  hai aur docs mein tests 338 hain. **(Cycle 34 mein fix)**
+
+## Cycle 35 — gehra dobara review (856–875)
+
+- [x] 856. BUG: Tool preview mein URL/email ke andar wala #
+  aur #123 hashtag rang pakar leta tha, website wala fix tool
+  mein reh gaya tha aur website lookbehind puranay Safari par
+  poori script gira sakta tha. Ab dono jagah sirf asal hashtag
+  rang pakarta hai, lookbehind bhi nahi hai.
+  **(Cycle 35 mein fix)**
+- [x] 857. IMP: Search fullwidth ＡＢＣ, circled ①, Roman Ⅷ,
+  x² aur µ wali shaklain aam abc/1/viii/x2/μ se nahi milati
+  thi. Ab backend aur tool dono compatibility shaklain bhi
+  milatay hain, sirf nishan wali search khali rehti hai.
+  **(Cycle 35 mein fix)**
+- [x] 858. BUG: Account delete par audit mein email ka hissa
+  badalta tha, a@x.com delete honay par aa@x.com wali entry
+  bhi bigar jati thi. Ab sirf poori email wali jagah badalti
+  hai, doosray banday ka record waisa hi rehta hai.
+  **(Cycle 35 mein fix)**
+- [x] 859. BUG: .env mein "abc\\" wali value par loader band
+  quote pehchanta nahi tha aur agli line bhi value mein kha
+  jata tha. Ab escaped backslash gin kar asal band quote
+  pehchanta hai, agli line apni jagah rehti hai.
+  **(Cycle 35 mein fix)**
+- [x] 860. BUG: JWT ke akhir mein = padding laga kar ya
+  signature ke aakhri harf ke fazool bits badal kar wahi
+  token doosri shakl mein chal jata tha. Ab teeno hissay asal
+  shakl mein honay chahiyein, warna token mana hai.
+  **(Cycle 35 mein fix)**
+- [x] 861. BUG: Encryption key ke aakhri harf ke fazool bits
+  badalne se wahi 32 bytes wali key doosri likhi shakl mein
+  chal jati thi. Ab key asal shakl mein hi chalti hai, hex,
+  base64 aur base64url teeno waisay hi chaltay hain.
+  **(Cycle 35 mein fix)**
+- [x] 862. BUG: Provider ka plain text "Not posted yet",
+  "Publish unsuccessful", "Post rejected", "Account
+  disconnected" aur "not complete" kamyabi mana jata tha. Ab
+  ye saaf nakami hai. Asal BulkPublish contract phir bhi 70
+  par confirm hoga. **(Cycle 35 mein fix)**
+- [x] 863. BUG: Provider verify mein connected:1, sirf
+  success:true ya sirf status:connected wali tasdeeq nahi
+  chalti thi, publish wali shaklon se ulta tha. Ab verify par
+  bhi wahi tasdeeq chalti hai, nakami wali shakl phir bhi
+  rukti hai. **(Cycle 35 mein fix)**
+- [x] 864. BUG: MCP add_outreach ka jawab status_dates ko
+  JSON string mein deta tha jabke list_outreach object deta
+  tha. Ab add ka jawab bhi list jaisa object deta hai.
+  **(Cycle 35 mein fix)**
+- [x] 865. IMP: Website par har naya node anay par poora
+  parent/document dobara scan hota tha, try-it preview ke har
+  keystroke par mobile sust ho sakta tha. Ab sirf naya node
+  aur us ke andar wala hissa dekha jata hai.
+  **(Cycle 35 mein fix)**
+- [x] 866. IMP: Sync duplicate jaanch har row par poori list
+  dobara ghumti thi, 5,000 rows par sust ho jati thi. Ab
+  outreach/library/bio/analytics ki jaanch aik index se hoti
+  hai, analytics mein aakhri record waisa hi jeet-ta hai.
+  **(Cycle 35 mein fix)**
+- [x] 867. IMP: CSV export UTF-8 BOM ke baghair jata tha,
+  Urdu/Arabic text Excel mein bigra hua dikh sakta tha. Ab
+  tool aur backend dono ki CSV BOM se shuru hoti hai, import
+  waisa hi parhta hai. **(Cycle 35 mein fix)**
+- [x] 868. BUG: Space wala page naam (Pixel 2 Tech) backend
+  asal account manta tha lekin tool add/edit par rok deta
+  tha, reload par account ghayab ho sakta tha. Ab tool bhi
+  space wala naam manta hai, link/?/# wali shakl phir bhi
+  mana hai. **(Cycle 35 mein fix)**
+- [x] 869. BUG: Account delete par notes dobara number
+  hotay thay aur ghair-number wali note key chup chaap ur
+  jati thi. Ab sirf number wali keys shift hoti hain, baqi
+  notes waisay hi rehtay hain. **(Cycle 35 mein fix)**
+- [x] 870. BUG: CORS preflight par ijazat na honay wali
+  origin ko bhi 204 milta tha, jawab gumrah-kun tha. Ab
+  ijazat na ho to saaf 403 hai, ijazat wali origin par 204
+  waisa hi hai. **(Cycle 35 mein fix)**
+- [x] 871. BUG: Rate limit mein object/array email sab aik
+  hi bucket mein girti thi, alag kharab requests aik doosray
+  ki limit kha jati theen. Ab sirf asal text email par alag
+  limit lagti hai. **(Cycle 35 mein fix)**
+- [x] 872. BUG: 5,000 records ki had tool/sync par thi lekin
+  API/MCP se 5,001st record ban jata tha, phir pull mein kat
+  kar agla sync usay ura deta tha. Tool par bhi nayi post/
+  copy/cross-post had se aagay ja sakti thi. Ab har jagah
+  had saaf hai, purana record update hota rehta hai.
+  **(Cycle 35 mein fix)**
+- [x] 873. BUG: Reset CLI bohat lambi pipe poori memory mein
+  parhta tha aur lamba password poora segment karta tha. Ab
+  pehli line had tak parhta hai aur 129 gin kar mana kar
+  deta hai, asal password waisa hi chalta hai.
+  **(Cycle 35 mein fix)**
+- [x] 874. IMP: Queue search har post ke har field ko alag
+  fold karti thi, 5,000 posts par sust thi. Ab har post aik
+  dafa fold hoti hai, account wali jaanch waisi hi hai.
+  **(Cycle 35 mein fix)**
+- [x] 875. IMP: Docs/cache/test ginati purani thi. Cache v35
+  hai aur docs mein tests 348 hain. **(Cycle 35 mein fix)**
+
+## Cycle 36 — gehra dobara review (876–895)
+
+- [x] 876. BUG: Website try-it par bohat bara first comment
+  poora segment hota tha, submit par page freeze ho sakta tha.
+  Ab raw lambai pehle rok deti hai. **(Cycle 36 mein fix)**
+- [x] 877. BUG: Website caption/comment mein control/bidi harf
+  tool tak ja kar sync gira deta tha. Ab website par hi saaf
+  rukta hai. **(Cycle 36 mein fix)**
+- [x] 878. BUG: Tool ke composer, bulk, outreach, inbox,
+  analytics, bio, library aur note add/edit rastay control/bidi
+  harf local save kar lete thay; reload par shakl badalti aur
+  sync girta tha. Ab har rasta yahin rokta hai.
+  **(Cycle 36 mein fix)**
+- [x] 879. BUG: normBrand lamba handle/naam chup chaap kaat kar
+  doosra account bana deta tha, aur www. wala domain brand ban
+  jata tha. Ab had se bara ya www. wala saaf rukta hai.
+  **(Cycle 36 mein fix)**
+- [x] 880. BUG: 5,000 posts walay workspace mein personal post
+  PUT se move karne par ginati 5,001 ho jati thi; had sirf
+  bananay par thi. Ab move par bhi had hai.
+  **(Cycle 36 mein fix)**
+- [x] 881. BUG: Max sort_order 100,000,000 ho to API, MCP,
+  scheduler recycle aur tool nayi post ko had se aagay order
+  de dete thay, baad wala sync/pull girta tha. Ab order har
+  jagah had par rukta hai. **(Cycle 36 mein fix)**
+- [x] 882. BUG: Sync mein order 200,000,000 bhejne par poora
+  sync 400 se ruk jata tha; tool cap karta tha, backend nahi.
+  Ab backend bhi cap karta hai. **(Cycle 36 mein fix)**
+- [x] 883. IMP: Share, verify, reset aur invite token ke
+  kinare walay copy-paste spaces sahi token ko bhi mana kar
+  dete thay. Ab token trim hota hai. **(Cycle 36 mein fix)**
+- [x] 884. BUG: Change-password par wahi purana password
+  "naya" ban jata tha, saaray session band ho jatay thay aur
+  badla kuch nahi hota tha. Ab same password mana hai.
+  **(Cycle 36 mein fix)**
+- [x] 885. IMP: Maloom rastay par ghalat method (maslan PATCH
+  /api/posts) 404 deta tha. Ab 405 aur Allow header milta hai,
+  anjaan rasta 404 hi hai. **(Cycle 36 mein fix)**
+- [x] 886. BUG: Library media link kinare walay spaces samait
+  save ho jata tha. Ab asal href shakl save hoti hai, baqi URL
+  fields ki tarah. **(Cycle 36 mein fix)**
+- [x] 887. BUG: www.example.com brand/account aur a:b jaisa
+  colon handle save ho jata tha; dot wala asal handle
+  (@candybra.store) aur space wala page naam chalta rehta hai.
+  Backend, MCP, connect aur tool par aik jaisa rule hai.
+  **(Cycle 36 mein fix)**
+- [x] 888. IMP: Pehli visit par system light theme ho tab bhi
+  default dark ata tha. Ab save shuda pasand jeet-ti hai, warna
+  system ki light pasand ka ehtaram hai.
+  **(Cycle 36 mein fix)**
+- [x] 889. BUG: Media file parhi na jaye to khamoshi rehti thi
+  aur SVG file bhi lag jati thi. Ab error saaf dikhta hai aur
+  SVG mana hai. **(Cycle 36 mein fix)**
+- [x] 890. IMP: Command palette har keystroke par 5,000 label
+  dobara fold karti thi. Ab folded text cache mein aik dafa
+  banta hai. **(Cycle 36 mein fix)**
+- [x] 891. BUG: Analytics refresh record aik aik karke save
+  karta tha; beech mein ghalti par adhoora data reh jata aur
+  async throw server gira deta tha. Ab poora refresh aik
+  transaction hai aur ghalti par saaf 500 ke saath rollback
+  hota hai, kuch save nahi hota. **(Cycle 36 mein fix)**
+- [x] 892. BUG: Sync mein aik jaisi natural pehchan wali do
+  posts hon aur bilkul wahi shakl na mile to pehli row se
+  id/history/share pehchan badal jati thi. Ab sab se qareebi
+  row (time/comment/status tafseel) milti hai.
+  **(Cycle 36 mein fix)**
+- [x] 893. BUG: CSV mein | se shuru honay wali value
+  spreadsheet formula ban sakti thi; tool, backend aur wapis
+  import teeno par rok hai. **(Cycle 36 mein fix)**
+- [x] 894. IMP: Server band honay par keep-alive khali
+  connections 10 second latka deti theen aur force-exit DB
+  band kiye baghair ho jata tha. Ab khali connection foran
+  band hoti hai aur force par bhi DB pehle band hai.
+  **(Cycle 36 mein fix)**
+- [x] 895. IMP: Docs/cache/test ginati purani thi. Cache v36
+  hai aur docs mein tests 360 hain. **(Cycle 36 mein fix)**
+
+## Cycle 37 — gehra dobara review (896–916)
+
+- [x] 896. BUG: Tool mein colon wala handle (`a:b`) account/post
+  mein save ho jata tha, backend sync/connect usay rok deta tha.
+  Ab tool ka rule backend jaisa hai. **(Cycle 37 mein fix)**
+- [x] 897. IMP: Tool ke chhotay platform naam (ig, insta, fb,
+  yt, tt, li) backend API, MCP aur connect par nahi chaltay thay.
+  Ab teeno jagah wahi naam chaltay hain. **(Cycle 37 mein fix)**
+- [x] 898. IMP: Platform naam ke beech zyada space ya tab ho
+  (`Google  Business`) to har jagah mana tha. Ab beech wali
+  khali jagah aik space ban kar asal platform milta hai, anjaan
+  naam phir bhi mana hai. **(Cycle 37 mein fix)**
+- [x] 899. BUG: Number ya aik harf walay TLD wali email
+  (`e@x.123`, `e@x.c`) register aur invite par ban jati thi.
+  Ab asal TLD lazmi hai, punycode chalta hai.
+  **(Cycle 37 mein fix)**
+- [x] 900. BUG: `__proto__` query unknown-filter jaanch se nikal
+  jata tha, kyun ke wo query keys mein ata hi nahi. Ab asal URL
+  ke query naam bhi dekhay jatay hain. **(Cycle 37 mein fix)**
+- [x] 901. BUG: `a;b`, `a&b`, `a=b`, `a%20b`, `a"b`, `a<b`, `a|b`
+  jaisay handle account/brand/connect par save ho jatay thay,
+  profile link aur publish milan toot-ta tha. Ab ajeeb
+  punctuation mana hai; space wala page naam (Candy & Co,
+  Asad's Page, 100% Deals), phone, Mastodon, Reddit aur dot
+  wala handle chaltay hain. **(Cycle 37 mein fix)**
+- [x] 902. BUG: CORS preflight ghalat method (PATCH) aur anjaan
+  rastay par bhi 204 deta tha. Ab sirf asal rastay aur ijazat
+  walay method par 204 hai. **(Cycle 37 mein fix)**
+- [x] 903. IMP: Status filter baray harf/space par sakht tha
+  (`status=DRAFT` par 400), platform filter naram tha. Ab status
+  bhi trim/lowercase par milta hai, anjaan status phir bhi 400
+  hai. **(Cycle 37 mein fix)**
+- [x] 904. BUG: Composer media link jaanch asal href par hoti
+  thi lekin save raw shakl mein hota tha, sync par shakl badal
+  jati thi. Ab link asal href mein save hota hai, phone photo
+  waisi hi rehti hai. **(Cycle 37 mein fix)**
+- [x] 905. BUG: Inbox sender par poora link, `@a:b`, sirf `@`
+  aur na-dikhne wala naam local save ho jata tha, sync girta
+  tha. Account edit aur analytics account par bhi yahi adhoori
+  jaanch thi. Ab teeno backend jaisi jaanch par hain.
+  **(Cycle 37 mein fix)**
+- [x] 906. BUG: Analytics 5,000 had bypass ho sakti thi: usi
+  platform/date ka record ho ya purana editing key ho to doosray
+  account ka naya record 5,001 ban jata tha. Ab had asal naye
+  record par hai, wahi record update hota rehta hai.
+  **(Cycle 37 mein fix)**
+- [x] 907. BUG: Calendar mahina/hafta offset be-had tha, bohat
+  aagay/peeche janay par saal had se bahar aur tareekh kharab
+  shakl mein banti thi. Ab offset had mein rehta hai.
+  **(Cycle 37 mein fix)**
+- [x] 908. IMP: Queue slots save karte waqt ghalat waqt chup
+  chaap gir jata tha, success toast phir bhi ata tha. Ab ghalat
+  waqt saaf bataya jata hai. **(Cycle 37 mein fix)**
+- [x] 909. IMP: Media link duplicate sirf exact string par
+  pakra jata tha, trailing slash/host case wali barabar shakl
+  duplicate ban jati thi. Ab bio jaisa normalized hisaab hai,
+  path ke baray/chhotay harf asal rehtay hain.
+  **(Cycle 37 mein fix)**
+- [x] 910. BUG: Recycle copy 5,000 had se aagay ja sakti thi
+  (post edit, status badalna aur bulk posted, teeno rastay),
+  reload par copy kat jati thi. Ab copy had mein hai aur na
+  banay to saaf bataya jata hai. **(Cycle 37 mein fix)**
+- [x] 911. BUG: CSV mein band na hua quote chup chaap qabool
+  hota tha aur space ke baad wala quoted cell comma par toot
+  jata tha. Ab band na hua quote poora import rokta hai aur
+  space wala quoted cell sahi parhta hai. **(Cycle 37 mein fix)**
+- [x] 912. IMP: Backup se ayi backend email baghair jaanch ke
+  lag jati thi, kati/kharab email bhi. Ab asal shakl ho tabhi
+  lagti hai, warna purani email rehti hai.
+  **(Cycle 37 mein fix)**
+- [x] 913. IMP: MCP error mein bohat lamba method/tool/argument
+  naam poora wapis aa sakta tha. Ab naam had tak kat kar jata
+  hai. **(Cycle 37 mein fix)**
+- [x] 914. BUG: Tumblr underscore/dot walay handle aur Bluesky
+  underscore walay handle par kharab profile link banta tha.
+  Ab aisi shakl par Kholo link hi nahi dikhta.
+  **(Cycle 37 mein fix)**
+- [x] 915. IMP: Website demo mein Tuesday hamesha "today" tha,
+  follow-up ginati aur din aapas mein nahi miltay thay, X limit
+  wali baat sach se zyada thi aur offer mein currency nahi thi.
+  Ab aaj asal din hai aur copy sach hai. **(Cycle 37 mein fix)**
+- [x] 916. IMP: Docs/cache/test ginati purani thi. Cache v37
+  hai aur docs mein tests 370 hain. **(Cycle 37 mein fix)**
+
+## Cycle 38 — gehra dobara review (917–936)
+
+- [x] 917. BUG: Analytics summary/export par `__proto__` query
+  anjaan filter se nikal jata tha, baqi liston par rok thi.
+  Ab asal URL ke query naam yahan bhi dekhay jatay hain.
+  **(Cycle 38 mein fix)**
+- [x] 918. IMP: Platform separator wali shaklein
+  (Google-Business, X/Twitter, fb_page, linked-in-page) tool,
+  backend, connect, MCP aur provider verify par nahi chalti
+  theen. Ab har jagah asal platform banta hai.
+  **(Cycle 38 mein fix)**
+- [x] 919. IMP: Body enum baray harf/space par ruk jata tha:
+  status Draft, post_type Reel, outreach Replied, library
+  Hashtag, analytics Manual, inbox NEW. Ab canonical value
+  save hoti hai, anjaan value phir bhi mana hai.
+  **(Cycle 38 mein fix)**
+- [x] 920. IMP: Timezone asia/karachi, america / new york ya
+  PKT likhne par post ruk jati thi, MCP/tool/CSV par bhi.
+  Ab asal timezone banta hai. **(Cycle 38 mein fix)**
+- [x] 921. IMP: Variant key ig ya google-business ho to poori
+  post ruk jati thi. Ab asal platform key banti hai, aik hi
+  platform do shaklon mein aye to saaf mana hai.
+  **(Cycle 38 mein fix)**
+- [x] 922. IMP: Waqt 9:00 ya 9:00 PM likhne par backend, MCP,
+  tool sanitize aur CSV line ruk jati thi. Ab 09:00 / 21:00
+  shakl mein save hota hai. **(Cycle 38 mein fix)**
+- [x] 923. IMP: www.example.com/x ya example.com/x paste karne
+  par media/bio/library link ruk jata tha, website demo par
+  bhi. Ab https wala asal link banta hai, khali aik lafz
+  domain nahi banta. **(Cycle 38 mein fix)**
+- [x] 924. IMP: Analytics days ALL ya kinare walay space par,
+  from/to space par, aur khali-space status/platform/q filter
+  par list ruk jati thi. Ab khali filter nahi lagta aur q
+  trim ho kar milta hai. **(Cycle 38 mein fix)**
+- [x] 925. IMP: Website demo mein follow-up/calendar day ka
+  chuna hua haal sirf rang se pata chalta tha, screen reader
+  ko nahi. Ab aria-pressed bhi badalta hai.
+  **(Cycle 38 mein fix)**
+- [x] 926. IMP: Role Editor/Viewer aur provider Upload Post /
+  upload_post likhne par invite, role change aur connect ruk
+  jata tha. Ab canonical role/provider banta hai.
+  **(Cycle 38 mein fix)**
+- [x] 927. IMP: Share decision Approve kinare walay space ke
+  saath ruk jata tha. Ab canonical decision record hota hai.
+  **(Cycle 38 mein fix)**
+- [x] 928. IMP: CSV human header (Post Type, First comment,
+  Media link), status/post_type/timezone ki aam shaklein aur
+  recycle 7 days wali line skip ho jati thi. Ab asal field
+  aur canonical value banti hai. **(Cycle 38 mein fix)**
+- [x] 929. IMP: Excel wali semicolon/tab CSV aik hi column ban
+  kar import nahi hoti thi. Ab pehli line se asal delimiter
+  pehchana jata hai, quoted caption nahi toot-ta.
+  **(Cycle 38 mein fix)**
+- [x] 930. BUG: CSV mein band quote ke baad junk (`"abc"x`)
+  chup chaap caption mein ghul jata tha. Ab kharab shakl par
+  poora import rukta hai, kuch aadha nahi ata.
+  **(Cycle 38 mein fix)**
+- [x] 931. IMP: Backup sanitize status/kind/source/statusDates
+  ki baray-harf wali shakl ko default bana deta tha (Ready
+  draft, Replied sent). Ab canonical value rehti hai.
+  **(Cycle 38 mein fix)**
+- [x] 932. BUG: MCP bootstrap email par number/aik-harf TLD
+  chal jata tha, backend par mana tha. Ab wahi asal TLD
+  jaanch hai, punycode chalta hai. **(Cycle 38 mein fix)**
+- [x] 933. BUG: CORS preflight maloom rastay ke ghalat method
+  (/health par POST) aur anjaan header par bhi 204 deta tha.
+  Ab sirf asal route-method aur ijazat walay header par 204
+  hai. **(Cycle 38 mein fix)**
+- [x] 934. IMP: Bulk line mein 20-12-2026, 20/12/2026,
+  20 Dec 2026, date ke saath 9:00 PM, ya platform pehle wali
+  tartib nahi chalti thi. Ab ye sab asal schedule banta hai.
+  **(Cycle 38 mein fix)**
+- [x] 935. IMP: Queue slot 9:00 ya 9:00 PM likhne par ghalat
+  waqt keh kar gir jata tha, backup slot bhi. Ab canonical
+  waqt save hota hai, asal ghalat waqt saaf bataya jata hai.
+  **(Cycle 38 mein fix)**
+- [x] 936. IMP: Docs/cache/test ginati purani thi. Cache v38
+  hai aur docs mein tests 380 hain. **(Cycle 38 mein fix)**
+
+## Cycle 39 — gehra dobara review (937–956)
+
+- [x] 937. IMP: Tareekh 2026-2-3, 3/2/2026, 3 Feb 2026 ya
+  Feb 3, 2026 likhne par backend, MCP, tool backup aur CSV
+  ruk jata tha. Ab asal YYYY-MM-DD banti hai, kharab tareekh
+  phir bhi mana hai. **(Cycle 39 mein fix)**
+- [x] 938. IMP: Waqt 9pm, 9.00, 21h00 ya 21:00:00 likhne par
+  post ruk jati thi. Ab 21:00 / 09:00 shakl mein save hota
+  hai, backend, MCP, tool aur slots par. **(Cycle 39 mein fix)**
+- [x] 939. IMP: Follow-up, Follow-up 2, Bulk Publish, Upload
+  Post, hashtags, templates aur short jaisi aam shaklein
+  enum par ruk jati theen. Ab canonical value save hoti hai.
+  **(Cycle 39 mein fix)**
+- [x] 940. IMP: Platform @instagram, instagram.com, x.com ya
+  threads.net likhne par tool, backend, connect aur MCP ruk
+  jata tha. Ab asal platform banta hai. **(Cycle 39 mein fix)**
+- [x] 941. IMP: Timezone UTC+5, GMT+5, Pakistan Time ya
+  Asia/Karachi (PKT) likhne par post ruk jati thi. Ab asal
+  timezone banta hai. **(Cycle 39 mein fix)**
+- [x] 942. IMP: //example.com/x ya example.com:8080/x paste
+  karne par media/bio/library link ruk jata tha, website demo
+  par bhi. Ab https wala asal link banta hai.
+  **(Cycle 39 mein fix)**
+- [x] 943. IMP: Bio link mein email ya phone number nahi
+  lagta tha, halanke link-in-bio mein ye aam rabta hai. Ab
+  mailto/tel shakl mein save hota hai, media link mein nahi.
+  **(Cycle 39 mein fix)**
+- [x] 944. IMP: Share link ki muddat "7 days", "2 weeks" ya
+  "weekly" likhne par backend ruk jata tha, sirf number
+  chalta tha. Ab asal din ginati banti hai, had waisi hi hai.
+  **(Cycle 39 mein fix)**
+- [x] 945. IMP: Recycle "7 days", "weekly", "every 14 days"
+  ya "none" likhne par backend/MCP/CSV ruk jata tha. Ab asal
+  ginati save hoti hai. **(Cycle 39 mein fix)**
+- [x] 946. IMP: Analytics number 1,000 ya 12.5k likhne par
+  tool form, CSV result aur backup number ruk/gir jata tha.
+  Ab asal poora number banta hai. **(Cycle 39 mein fix)**
+- [x] 947. BUG: Composer hashtag ginati #123 aur link walay
+  # ko bhi hashtag gin-ti thi, pehlay comment walay hashtag
+  gin-ti hi nahi thi. Ab preview jaisa hisaab hai.
+  **(Cycle 39 mein fix)**
+- [x] 948. IMP: UTM www walay ya markdown walay link par
+  nahi lagta tha, band qaus wala link kat jata tha. Ab asal
+  link par UTM lagta hai. **(Cycle 39 mein fix)**
+- [x] 949. IMP: Backend address baghair https
+  (omnisocial.onrender.com), localhost:3000 ya aakhir mein
+  /api samait likhne par login ruk jata tha. Ab asal address
+  banta hai, host ki tasdeeq waisi hi hai.
+  **(Cycle 39 mein fix)**
+- [x] 950. IMP: Queue slots 9am 1pm ya 09:00;13:00 likhne
+  par waqt gir jata tha. Ab har aam shakl asal slot banti
+  hai, 9:00 PM beech se nahi toot-ta. **(Cycle 39 mein fix)**
+- [x] 951. IMP: Bulk line mein kal, tomorrow, Monday ya
+  semicolon wali tartib nahi chalti thi. Ab asal schedule
+  banta hai. **(Cycle 39 mein fix)**
+- [x] 952. IMP: CSV mein Scheduled Date, Channel, Image URL,
+  Content jaisay doosray tools walay header skip ho jatay
+  thay. Ab asal field banta hai. **(Cycle 39 mein fix)**
+- [x] 953. BUG: Backup sanitize mein ig wali variant key
+  gir jati thi aur media kind hashtag ban jata tha. Ab
+  variant asal platform par rehti hai aur media kind mehfooz
+  hai. **(Cycle 39 mein fix)**
+- [x] 954. IMP: Analytics days 30d ya last 30, aur from/to
+  aam tareekh shakl mein likhne par summary ruk jati thi.
+  Ab asal muddat/tareekh banti hai. **(Cycle 39 mein fix)**
+- [x] 955. BUG: Website demo mein posted wali post anay
+  walay din (Saturday) par thi aur calendar par asal tareekh
+  nahi dikhti thi. Ab demo ki tareekhein aaj ke hisaab se
+  hain. **(Cycle 39 mein fix)**
+- [x] 956. IMP: Docs/cache/test ginati purani thi. Cache v39
+  hai aur docs mein tests 390 hain. **(Cycle 39 mein fix)**
+
+## Cycle 40 — gehra dobara review, aakhri cycle (957–976)
+
+- [x] 957. BUG: @@handle waisay hi save ho jata tha aur profile
+  link (instagram.com/naam) handle ki jagah mana tha, is liye
+  connection/post ka milan toot-ta tha. Ab @@ aik @ hai aur
+  maloom platform ke profile link se asal handle banta hai,
+  backend, MCP, connect, tool backup/CSV/connect par.
+  **(Cycle 40 mein fix)**
+- [x] 958. IMP: Backend/MCP par number "1,000" ya "12.5k"
+  likhne par record ruk jata tha, tool par chalta tha. Ab
+  har jagah asal poora number banta hai, aadha number phir
+  bhi mana hai. **(Cycle 40 mein fix)**
+- [x] 959. IMP: Connected haal yes/no/on/off likhne par
+  backend ruk jata tha. Ab canonical 1/0 banta hai.
+  **(Cycle 40 mein fix)**
+- [x] 960. IMP: Tareekh 3rd Feb 2026 ya Feb 3rd, 2026
+  likhne par backend, MCP, tool backup aur CSV ruk jata
+  tha. Ab asal YYYY-MM-DD banti hai. **(Cycle 40 mein fix)**
+- [x] 961. IMP: Waqt noon ya midnight likhne par post ruk
+  jati thi. Ab 12:00 / 00:00 banta hai, backend, MCP, tool
+  aur queue slots par. **(Cycle 40 mein fix)**
+- [x] 962. IMP: Platform ki jagah profile link
+  (https://www.instagram.com/naam) paste karne par tool,
+  backend, connect aur MCP ruk jata tha. Ab asal platform
+  banta hai. **(Cycle 40 mein fix)**
+- [x] 963. IMP: Timezone Asia Karachi ya Karachi, Pakistan
+  likhne par post ruk jati thi. Ab asal timezone banta hai,
+  Dubai, UAE aur London, UK bhi. **(Cycle 40 mein fix)**
+- [x] 964. IMP: Markdown, angle bracket ya quotes wala
+  link paste karne par media/bio/library link ruk jata
+  tha. Ab asal link nikal kar save hota hai.
+  **(Cycle 40 mein fix)**
+- [x] 965. IMP: Recycle every week, 2 weeks ya 1 month
+  likhne par backend/MCP/CSV ruk jata tha. Ab asal ginati
+  save hoti hai. **(Cycle 40 mein fix)**
+- [x] 966. IMP: Share link ki muddat 1 month, 24 hours ya
+  tomorrow likhne par backend ruk jata tha. Ab asal din
+  ginati banti hai, had waisi hi hai. **(Cycle 40 mein fix)**
+- [x] 967. IMP: Analytics days week, month, quarter ya
+  year likhne par summary ruk jati thi. Ab asal muddat
+  (7/30/90/365) banti hai. **(Cycle 40 mein fix)**
+- [x] 968. IMP: Pagination limit kinare walay space, +10
+  ya 10.0 par, aur MCP limit/id string "50" par ruk jata
+  tha. Ab asal ginati banti hai, hex phir bhi mana hai.
+  **(Cycle 40 mein fix)**
+- [x] 969. IMP: Ready to post, carousel post, manual entry
+  aur awaiting review jaisi aam shaklein enum par ruk jati
+  theen. Ab canonical value save hoti hai.
+  **(Cycle 40 mein fix)**
+- [x] 970. IMP: Pipe wali CSV aik hi column ban kar import
+  nahi hoti thi, aur caption_text, social_platform,
+  scheduled_at walay header skip ho jatay thay. Ab asal
+  delimiter aur field banta hai, scheduled_at ka waqt bhi
+  lagta hai. **(Cycle 40 mein fix)**
+- [x] 971. IMP: Bulk line mein 3rd Feb 2026 noon ya
+  Feb 3rd, 2026 wali tartib nahi chalti thi. Ab asal
+  schedule banta hai. **(Cycle 40 mein fix)**
+- [x] 972. IMP: Queue search mein ig, fb, yt, tt ya li
+  likhne par us platform ki posts nahi milti theen. Ab
+  chhota naam bhi asal platform se milta hai.
+  **(Cycle 40 mein fix)**
+- [x] 973. BUG: Website demo ka poora preview live region
+  tha, har keystroke par screen reader ko poora caption
+  dobara sunaya jata tha. Ab sirf character ginati live
+  hai. **(Cycle 40 mein fix)**
+- [x] 974. IMP: Website demo mein markdown/angle wala
+  media link paste karne par tool nahi khulta tha. Ab
+  asal link nikal kar jata hai. **(Cycle 40 mein fix)**
+- [x] 975. BUG: Final report ab bhi Cycle 24 ki ginati
+  (651 issues, 649 fix), 23 markdown files aur lagbhag
+  130 buttons kehta tha, jabke tests 390 thay. Ab asal
+  ginati hai: 976 issues, 974 fix, 27 markdown files,
+  button wala andaza hata diya hai. **(Cycle 40 mein fix)**
+- [x] 976. IMP: Docs/cache/test ginati purani thi. Cache
+  v40 hai aur docs mein tests 400 hain.
+  **(Cycle 40 mein fix)**
+
 ## Ginati (sach wala hisaab)
 
 - Cycle 1: kul 150 — BUG 54, IMP 96. Aspect wise: Design 12, UX 14, Copy 8, AI look 6, Buttons 8, Flows 12, Backend 20, Security 12, SEO 10, Mobile 10, Accessibility 10, Performance 6, Docs 10, Product 12.
@@ -937,3 +1712,62 @@ Baray fix sach mein: local post/brand/message ke button ab asal id par chaltay h
 - Fix hue: Cycle 26 mein 20 (naye se 20: 672–691). Kul fix 689, baqi 2 khulay hain (70, 102). 70 ka asal BulkPublish test Asad ke account ke baad, 102 ka live SEO check Pages on honay ke baad.
 - Cycle 27: 20 naye (692–711) — BUG 17, IMP 3. Kul ab 711 — BUG 512, IMP 199.
 - Fix hue: Cycle 27 mein 20 (naye se 20: 692–711). Kul fix 709, baqi 2 khulay hain (70, 102). 70 ka asal BulkPublish test Asad ke account ke baad, 102 ka live SEO check Pages on honay ke baad.
+- Cycle 28: 20 naye (712–731) — BUG 17, IMP 3. Kul ab 731 — BUG 529, IMP 202.
+- Fix hue: Cycle 28 mein 20 (naye se 20: 712–731). Kul fix 729, baqi 2 khulay hain (70, 102). 70 ka asal BulkPublish test Asad ke account ke baad, 102 ka live SEO check Pages on honay ke baad.
+- Cycle 29: 21 naye (732–752) — BUG 20, IMP 1. Kul ab 752 — BUG 549, IMP 203.
+- Fix hue: Cycle 29 mein 21 (naye se 21: 732–752). Kul fix 750, baqi 2 khulay hain (70, 102). 70 ka asal BulkPublish test Asad ke account ke baad, 102 ka live SEO check Pages on honay ke baad.
+- Cycle 30: 20 naye (753–772) — BUG 12, IMP 8. Kul ab 772 — BUG 561, IMP 211.
+- Fix hue: Cycle 30 mein 20 (naye se 20: 753–772). Kul fix 770, baqi 2 khulay hain (70, 102). 70 ka asal BulkPublish test Asad ke account ke baad, 102 ka live SEO check Pages on honay ke baad.
+- Cycle 31: 23 naye (773–795) — BUG 16, IMP 7. Kul ab 795 — BUG 577, IMP 218.
+- Fix hue: Cycle 31 mein 23 (naye se 23: 773–795). Kul fix 793, baqi 2 khulay hain (70, 102). 70 ka asal BulkPublish test Asad ke account ke baad, 102 ka live SEO check Pages on honay ke baad.
+- Cycle 32: 20 naye (796–815) — BUG 17, IMP 3. Kul ab 815 — BUG 594, IMP 221.
+- Fix hue: Cycle 32 mein 20 (naye se 20: 796–815). Kul fix 813, baqi 2 khulay hain (70, 102). 70 ka asal BulkPublish test Asad ke account ke baad, 102 ka live SEO check Pages on honay ke baad.
+- Cycle 33: 20 naye (816–835) — BUG 15, IMP 5. Kul ab 835 — BUG 609, IMP 226.
+- Fix hue: Cycle 33 mein 20 (naye se 20: 816–835). Kul fix 833, baqi 2 khulay hain (70, 102). 70 ka asal BulkPublish test Asad ke account ke baad, 102 ka live SEO check Pages on honay ke baad.
+- Cycle 34: 20 naye (836–855) — BUG 16, IMP 4. Kul ab 855 — BUG 625, IMP 230.
+- Fix hue: Cycle 34 mein 20 (naye se 20: 836–855). Kul fix 853, baqi 2 khulay hain (70, 102). 70 ka asal BulkPublish test Asad ke account ke baad, 102 ka live SEO check Pages on honay ke baad.
+- Cycle 35: 20 naye (856–875) — BUG 14, IMP 6. Kul ab 875 — BUG 639, IMP 236.
+- Fix hue: Cycle 35 mein 20 (naye se 20: 856–875). Kul fix 873, baqi 2 khulay hain (70, 102). 70 ka asal BulkPublish test Asad ke account ke baad, 102 ka live SEO check Pages on honay ke baad.
+- Cycle 36: 20 naye (876–895) — BUG 14, IMP 6. Kul ab 895 — BUG 653, IMP 242.
+- Fix hue: Cycle 36 mein 20 (naye se 20: 876–895). Kul fix 893, baqi 2 khulay hain (70, 102). 70 ka asal BulkPublish test Asad ke account ke baad, 102 ka live SEO check Pages on honay ke baad.
+- Cycle 37: 21 naye (896–916) — BUG 12, IMP 9. Kul ab 916 — BUG 665, IMP 251.
+- Fix hue: Cycle 37 mein 21 (naye se 21: 896–916). Kul fix 914, baqi 2 khulay hain (70, 102). 70 ka asal BulkPublish test Asad ke account ke baad, 102 ka live SEO check Pages on honay ke baad.
+- Cycle 38: 20 naye (917–936) — BUG 4, IMP 16. Kul ab 936 — BUG 669, IMP 267.
+- Fix hue: Cycle 38 mein 20 (naye se 20: 917–936). Kul fix 934, baqi 2 khulay hain (70, 102). 70 ka asal BulkPublish test Asad ke account ke baad, 102 ka live SEO check Pages on honay ke baad.
+- Cycle 39: 20 naye (937–956) — BUG 3, IMP 17. Kul ab 956 — BUG 672, IMP 284.
+- Fix hue: Cycle 39 mein 20 (naye se 20: 937–956). Kul fix 954, baqi 2 khulay hain (70, 102). 70 ka asal BulkPublish test Asad ke account ke baad, 102 ka live SEO check Pages on honay ke baad.
+- Cycle 40: 20 naye (957–976) — BUG 3, IMP 17. Kul ab 976 — BUG 675, IMP 301.
+- Fix hue: Cycle 40 mein 20 (naye se 20: 957–976). Kul fix 974, baqi 2 khulay hain (70, 102). 70 ka asal BulkPublish test Asad ke account ke baad, 102 ka live SEO check Pages on honay ke baad.
+
+## Final summary — 40 cycles ka hisaab (2026-12-12)
+
+- Kul issues: **976** — BUG 675, IMP 301.
+- Fix hue: **974**. Khulay sirf **2** hain, dono code se band
+  nahi hotay: 70 asal BulkPublish publish test (Asad ka
+  account connect honay ke baad) aur 102 live SEO check
+  (GitHub Pages on honay ke baad). Dono tick nahi kiye gaye.
+- Cycle 1 mein 150 issues thay (design, UX, copy, AI look,
+  buttons, flows, backend, security, SEO, mobile,
+  accessibility, performance, docs, product). Cycle 2–8 mein
+  purani list ke saath naye mil kar kul 248 hue aur khulay
+  sirf 70/102 reh gaye. Cycle 9–40 mein har cycle gehra
+  dobara review hua: har dafa naye asal maslay niklay aur
+  usi cycle mein fix hue, kul 976 tak.
+- Platform ab: tool Roman Urdu (10 sections, 19 platform
+  types, 22 account rows, live preview har platform ka,
+  queue/calendar/bulk/recycle, outreach, inbox, analytics,
+  connect, team roles, library, backup/CSV), website
+  English (demo, try-it preview, pricing muqabla, FAQ,
+  SEO schema/sitemap/robots/llms.txt, privacy/terms/help/404),
+  backend (70 endpoints, auth, scheduler publish queue,
+  encrypted connection tokens, workspaces/team, share link,
+  analytics API + CSV), apna MCP server (14 tools).
+- Tests: **400/400 pass** (npm test). Cache **v40**.
+  JS syntax saari files par saaf hai.
+- Sach jo baqi hai, chhupaya nahi: publish abhi copy-paste
+  hai jab tak BulkPublish connect na ho (70), live analytics
+  manual record hai jab tak asal source connect na ho, inbox
+  auto-pull nahi hai (record haath se/MCP se ata hai), aur
+  website/tool live honay ke baad hi live SEO check hoga
+  (102). Asad ke steps LAUNCH.md mein hain: BulkPublish
+  account + OAuth, GitHub Pages on, chahay to backend deploy.

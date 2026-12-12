@@ -280,9 +280,9 @@ test('Cycle24 647-650: share batch, bulk/calendar sach, CSV duplicate', () => {
   assert.ok(seenAt > 0 && seenAt < pushAt, 'CSV duplicate sahi line par lagta hai');
 });
 
-test('Cycle24 651: cache v28, mask token, docs ginati', () => {
+test('Cycle24 651: cache v40, mask token, docs ginati', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v28'), 'cache v28 hai');
+  assert.ok(sw.includes('omnisocial-v40'), 'cache v40 hai');
   const tokens = fs.readFileSync(path.join(root, 'design-tokens.css'), 'utf8');
   const appCss = fs.readFileSync(path.join(root, 'app.css'), 'utf8');
   assert.ok(tokens.includes('--color-mask'), 'mask token hai');
@@ -291,11 +291,11 @@ test('Cycle24 651: cache v28, mask token, docs ginati', () => {
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'CHANGELOG.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
-    assert.ok(text.includes('295 tests') || text.includes('295/295'),
+    assert.ok(text.includes('400 tests') || text.includes('400/400'),
       f + ' nayi ginati par hai');
   }
   const sec = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
-  assert.ok(sec.includes('cache v28'), 'SECURITY cache v28 kehta hai');
+  assert.ok(sec.includes('cache v40'), 'SECURITY cache v40 kehta hai');
   const issues = fs.readFileSync(path.join(root, 'ISSUES-150.md'), 'utf8');
   assert.ok(issues.includes('Cycle 24: 26 naye (626–651)'), 'issues ginati sach hai');
   assert.ok(issues.includes('Kul fix 649'), 'fix ginati sach hai');

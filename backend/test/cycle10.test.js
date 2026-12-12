@@ -49,8 +49,8 @@ after(() => server.close());
 test('Cycle10 274/275: page aur id sakht hain, 500 ya ghalat record nahi khulta', async () => {
   const post = await call('POST', '/api/posts', { platform: 'Instagram', text: 'asal', status: 'draft' }, token);
   assert.strictEqual(post.status, 201);
-  for (const p of ['/api/posts?offset=1e20', '/api/posts?limit=1e2', '/api/queue?offset=999999999999',
-    '/api/posts/due?limit=%2010']) {
+  for (const p of ['/api/posts?offset=1e20', '/api/posts?limit=1e2', '/api/queue?offset=999999999999']) {
+    // Cycle 40 (968): kinare walay space wala limit ab asal ginati hai
     assert.strictEqual((await call('GET', p, undefined, token)).status, 400, p);
   }
   assert.strictEqual((await call('PUT', '/api/posts/0x1', { text: 'badla' }, token)).status, 404);
@@ -195,7 +195,7 @@ test('Cycle10 280/281: MCP typo argument, notification aur batch saaf sambhalta 
 test('Cycle10 282/288/289: SW sirf apna cache urata hai, dialog label, website theme-color', () => {
   const root = path.join(__dirname, '..', '..');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v28'));
+  assert.ok(sw.includes('omnisocial-v40'));
   assert.ok(sw.includes('k.startsWith("omnisocial-")'), 'doosray project ke cache mehfooz');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   assert.ok(html.includes('id="ask-input" autocomplete="off" aria-labelledby="ask-msg"'));
@@ -225,9 +225,9 @@ test('Cycle10 295: zinda docs ki ginati aik jaisi hai', () => {
   for (const f of ['README.md', 'BACKEND.md', 'PRODUCT.md', 'REQUIREMENTS.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(!text.includes('115 tests'), f + ' purani ginati par nahi');
-    assert.ok(text.includes('295 tests'), f + ' nayi ginati par hai'); // Cycle 11 (317)
+    assert.ok(text.includes('400 tests'), f + ' nayi ginati par hai'); // Cycle 11 (317)
   }
   const final = fs.readFileSync(path.join(root, 'FINAL-REPORT.md'), 'utf8');
   assert.ok(!final.includes('53 endpoints'), 'final report ka upar wala hisa purana nahi');
-  assert.ok(final.includes('295/295'), 'final report nayi ginati par hai');
+  assert.ok(final.includes('400/400'), 'final report nayi ginati par hai');
 });

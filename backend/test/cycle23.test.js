@@ -275,7 +275,7 @@ test('Cycle23 tool fixes: 621-624 sync, team page, CSV, queue slot', () => {
 
 test('Cycle23 625: cache, meta, tokens, docs ginati', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v28'), 'cache v28 hai');
+  assert.ok(sw.includes('omnisocial-v40'), 'cache v40 hai');
   const help = fs.readFileSync(path.join(root, 'help.html'), 'utf8');
   assert.ok(help.includes('twitter:card') && help.includes('twitter:image:alt'),
     'help twitter meta mukammal hai');
@@ -292,7 +292,7 @@ test('Cycle23 625: cache, meta, tokens, docs ginati', () => {
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'CHANGELOG.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
-    assert.ok(text.includes('295 tests') || text.includes('295/295'),
+    assert.ok(text.includes('400 tests') || text.includes('400/400'),
       f + ' nayi ginati par hai');
   }
   const issues = fs.readFileSync(path.join(root, 'ISSUES-150.md'), 'utf8');

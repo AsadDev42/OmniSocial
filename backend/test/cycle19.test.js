@@ -76,9 +76,11 @@ test('Cycle19 501/506/507/509/516/521: variant, approval, share, order, outreach
     brand: '@brand19', date: '2020-01-01', status: 'sent',
     status_date: karachiToday(), status_dates: { sent: karachiToday() },
   }, owner.token)).status, 400);
-  assert.strictEqual((await call('POST', '/api/outreach', {
+  // Cycle 40 (957): profile link se asal from_account banta hai
+  const fromLink = await call('POST', '/api/outreach', {
     brand: '@brand19b', from_account: 'https://instagram.com/pixel',
-  }, owner.token)).status, 400);
+  }, owner.token);
+  assert.strictEqual(fromLink.json.from_account, '@pixel');
   // editor result badlay to ready post review mein wapis
   const team = await call('POST', '/api/posts', {
     platform: 'Instagram', text: 'team19', date: karachiToday(),
@@ -332,11 +334,11 @@ test('Cycle19 tool fixes: variant, timezone tartib, filtered move, sanitize, con
   }
 });
 
-test('Cycle19 523 docs: cache v28 aur test ginati sach hai', () => {
+test('Cycle19 523 docs: cache v40 aur test ginati sach hai', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v28'), 'cache v28');
+  assert.ok(sw.includes('omnisocial-v40'), 'cache v40');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md', 'REQUIREMENTS.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
-    assert.ok(text.includes('295 tests') || text.includes('295/295'), f + ' nayi ginati par hai');
+    assert.ok(text.includes('400 tests') || text.includes('400/400'), f + ' nayi ginati par hai');
   }
 });

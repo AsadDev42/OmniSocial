@@ -122,6 +122,8 @@
   .cal button.day{font:inherit;color:inherit;text-align:left;width:100%}
   .importlabel:focus-within{box-shadow:var(--focus-ring)}
   @media(pointer:coarse){button.small,button.plain,nav button,.chipbtn,.pvtab,#toast button{min-height:44px;min-width:44px}}
+  /* Cycle 30 (766): tablet par bhi har dabane wali cheez 44px hai */
+  @media(pointer:coarse){.more-menu button,.sidefoot .ghost,.sidefoot a,.item .acts .ghost,.item .acts .btn,#best-times .more-times,details.accept-invite summary{min-height:44px}.pick{width:24px;height:24px}.copy-pick{width:24px;height:24px}.draghandle{padding:var(--space-3) var(--space-2)}}
   @media(max-width:760px){input,select,textarea{font-size:var(--text-read)}}
   @media(forced-colors:active){.panel,.cal{border:1px solid ButtonText}:focus-visible{outline:2px solid Highlight;outline-offset:2px;box-shadow:none}} /* Cycle 27 (709): forced colors mein focus nazar aye */
   @media print{aside,#toast{display:none}body{background:var(--color-print-bg);color:var(--color-print-text)}main{max-width:none}}
@@ -330,7 +332,7 @@
   .an-card:hover{border-color:var(--color-border-strong);transform:translateY(-2px)}
   .an-card[aria-pressed="true"]{border-color:var(--color-accent)}
   .an-card .pname{font-weight:var(--weight-medium);font-size:var(--text-base);display:flex;align-items:center;gap:var(--space-2)}
-  .an-card .pdot{width:9px;height:9px;border-radius:50%;flex:0 0 auto}
+  /* Cycle 31 (794): platform rang wala dot nahi, naam hi pehchan hai */
   .an-card .big{font-size:var(--text-2xl);font-weight:var(--weight-medium);font-variant-numeric:tabular-nums;line-height:1.15;margin-top:var(--space-3)}
   .an-card .lbl{color:var(--color-text-secondary);font-size:var(--text-sm)}
   .an-card .mini{display:flex;gap:var(--space-4);flex-wrap:wrap;margin-top:var(--space-3);font-size:var(--text-sm);color:var(--color-text-secondary);font-variant-numeric:tabular-nums}

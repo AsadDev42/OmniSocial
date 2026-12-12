@@ -145,10 +145,10 @@ test('Cycle8 241/242: token alg/sub/exp sakht, busy_timeout laga hai', () => {
 test('Cycle8 232/237/238/243/245: CLI had, dialog queue, truncation, save marker, MCP id jaanch', () => {
   const root = path.join(__dirname, '..', '..');
   const cli = fs.readFileSync(path.join(root, 'backend/src/reset-password.js'), 'utf8');
-  assert.ok(cli.includes('password.length > 128') && cli.includes('reset_token_hash = NULL'));
+  assert.ok(cli.includes('pwLen > 128') && cli.includes('reset_token_hash = NULL'));
   const appJs = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.ok(appJs.includes('askQueue') && appJs.includes('sm-save-marker'));
-  assert.ok(appJs.includes('comment:_str(x.comment,5000)'));
+  assert.ok(appJs.includes('comment:hasVisible(_str(x.comment,5000))'));
   const mcp = fs.readFileSync(path.join(root, 'backend/mcp-server.js'), 'utf8');
   assert.ok(mcp.includes('OMNI_USER_ID positive integer'));
 });

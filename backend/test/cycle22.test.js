@@ -252,7 +252,7 @@ test('Cycle22 tool/website/docs fixes: 579, 588-593, 596', () => {
   for (const n of [573, 575, 576, 579, 585, 588, 589, 590, 591, 592]) {
     assert.ok(app.includes(`Cycle 22 (${n})`), 'app.js Cycle 22 (' + n + ')');
   }
-  assert.ok(app.includes('get(r,"date")>karachiDate()'), 'CSV outreach Karachi tareekh par hai');
+  assert.ok(app.includes('csvOutDate39>karachiDate()'), 'CSV outreach Karachi tareekh par hai');
   assert.ok(app.includes('todayInTz(p.timezone)'), 'recycle/day label timezone par hai');
   const web = fs.readFileSync(path.join(root, 'website', 'website.js'), 'utf8');
   assert.ok(web.includes('Cycle 22 (592)'), 'website lamba comment/media rokta hai');
@@ -260,11 +260,11 @@ test('Cycle22 tool/website/docs fixes: 579, 588-593, 596', () => {
   assert.ok(help.includes('og:image:alt'), 'help og image alt hai');
   assert.ok(help.includes('og:site_name'), 'help og site name hai');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v28'), 'cache v28');
+  assert.ok(sw.includes('omnisocial-v40'), 'cache v40');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md', 'REQUIREMENTS.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
-    assert.ok(text.includes('295 tests') || text.includes('295/295'), f + ' nayi ginati par hai');
+    assert.ok(text.includes('400 tests') || text.includes('400/400'), f + ' nayi ginati par hai');
   }
   const sec = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
-  assert.ok(sec.includes('cache v28'), 'SECURITY cache v28 kehta hai');
+  assert.ok(sec.includes('cache v40'), 'SECURITY cache v40 kehta hai');
 });

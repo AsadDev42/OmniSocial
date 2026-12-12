@@ -4,7 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#141415">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>Help — OmniSocial, free social media scheduler</title>
 <meta name="description" content="How OmniSocial works: write a post, queue it, track brand outreach follow-ups, back up your data, and what the optional backend and MCP publishing do.">
 <link rel="canonical" href="https://asaddev42.github.io/OmniSocial/help.html">
@@ -30,7 +31,8 @@
 <link rel="stylesheet" href="help.css">
 </head>
 <body>
-<main class="wrap">
+<a class="skip" href="#main">Skip to content</a>
+<main class="wrap" id="main" tabindex="-1">
 <h1>Help</h1>
 <p>OmniSocial is a free social media scheduler that runs in your browser. No account by default, and your data stays on your device. Here is the short version of how the work goes.</p>
 <h2>Write and queue a post</h2>

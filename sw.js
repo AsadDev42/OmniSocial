@@ -1,7 +1,7 @@
 /* OmniSocial offline cache: app shell only, no data leaves the browser.
    API requests are never cached and never intercepted: backend data must
    always come fresh from the network (or fail honestly when offline). */
-const CACHE = "omnisocial-v28"; /* Cycle 27: naya shell, purana cache nahi chalega */
+const CACHE = "omnisocial-v40"; /* Cycle 40: naya shell, purana cache nahi chalega */
 /* Shell ki har file aik hi dafa: "./" aur "./website/" directory entries
    duplicate theen (wahi index.html dobara), hata di hain. */
 const SHELL = ["./index.html", "./app.css", "./app.js", "./theme.js", "./design-tokens.css", "./preview.css", "./help.html", "./help.css", "./manifest.webmanifest", "./manifest-light.webmanifest",
@@ -34,9 +34,12 @@ self.addEventListener("fetch", e => {
       const scopePath = new URL(self.registration.scope).pathname;
       const shellPath = SHELL.some(p =>
         url.pathname === scopePath + p.replace("./", ""));
-      if (res.ok && shellPath && !url.search) {
+      // Cycle 34 (849): range jawab (206) cache mein nahi jata,
+      // cache.put gir jaye to bhi jawab nahi rukta
+      if (res.ok && res.status === 200 && shellPath && !url.search
+          && !e.request.headers.get("range")) {
         const copy = res.clone();
-        caches.open(CACHE).then(c => c.put(e.request, copy));
+        caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {});
       }
       return res;
     }).catch(async () => {
@@ -51,7 +54,7 @@ self.addEventListener("fetch", e => {
         const rel = url.pathname.startsWith(scopePath)
           ? url.pathname.slice(scopePath.length) : null;
         const shell = rel === "" || rel === "index.html" ? "./index.html"
-          : rel === "website/" || rel === "website/index.html" ? "./website/index.html"
+          : rel === "website" || rel === "website/" || rel === "website/index.html" ? "./website/index.html" /* Cycle 34 (849) */
           : ["help.html", "privacy.html", "terms.html", "404.html"].includes(rel)
             ? "./" + rel : "./404.html";
         const fallback = await caches.match(shell, { ignoreSearch: true });

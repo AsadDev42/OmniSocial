@@ -14,8 +14,8 @@ function wireTabs(tabs,onPick){
     tab.addEventListener("click",function(){onPick(tab);});
     tab.addEventListener("keydown",function(e){
       var j=null;
-      if(e.key==="ArrowRight")j=(i+1)%tabs.length;
-      else if(e.key==="ArrowLeft")j=(i-1+tabs.length)%tabs.length;
+      if(e.key==="ArrowRight"||e.key==="ArrowDown")j=(i+1)%tabs.length; /* Cycle 33 (833) */
+      else if(e.key==="ArrowLeft"||e.key==="ArrowUp")j=(i-1+tabs.length)%tabs.length;
       else if(e.key==="Home")j=0;
       else if(e.key==="End")j=tabs.length-1;
       if(j!==null){e.preventDefault();tabs[j].focus();onPick(tabs[j]);}
@@ -39,33 +39,54 @@ var trySelect=document.getElementById("try-platform");
 trySelect.innerHTML=PLATFORMS.map(function(p){return '<option>'+p.name+'</option>';}).join("");
 function escHtml(x){return String(x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function avatarTextColor(hex){var mm=/^#([0-9a-f]{6})$/i.exec(String(hex||''));if(!mm)return '#fff';var n=parseInt(mm[1],16),lum=(0.2126*(n>>16&255)+0.7152*(n>>8&255)+0.0722*(n&255))/255;return lum>0.6?'#141415':'#fff';}
-function pvTags(t){return escHtml(t).replace(/(#[\p{L}\p{N}_]+)/gu,'<span class="pv-tag">$1</span>');}
+function sliceGraphemes(t,n){var seg=window.Intl&&Intl.Segmenter?new Intl.Segmenter("en",{granularity:"grapheme"}):null;var str=String(t||"");if(n<=0)return"";if(!seg)return Array.from(str).slice(0,n).join("");var out="",c=0;for(var part of seg.segment(str)){if(c++>=n)break;out+=part.segment;}return out;} /* Cycle 32 (801) + Cycle 33 (819) */
+function graphemeCount(t){var seg=window.Intl&&Intl.Segmenter?new Intl.Segmenter("en",{granularity:"grapheme"}):null;return seg?Array.from(seg.segment(String(t||""))).length:Array.from(String(t||"")).length;} /* Cycle 32 (801) */
+/* Cycle 34 (850): bara paste har keystroke par poora nahi gina jata */
+function graphemeOver(t,n){var seg=window.Intl&&Intl.Segmenter?new Intl.Segmenter("en",{granularity:"grapheme"}):null;var c=0;if(seg){for(var _p of seg.segment(String(t||""))){if(++c>n)return true;}return false;}return Array.from(String(t||"")).length>n;}
+/* Cycle 34 (850): URL/email ke andar wala # aur sirf number wala #123 hashtag nahi hai */
+function pvTags(t){return escHtml(t).replace(/(^|[^\p{L}\p{N}_\/:.;#])(#(?=[\p{L}\p{N}_]*[\p{L}_])[\p{L}\p{N}_]+)/gu,'$1<span class="pv-tag">$2</span>');} /* Cycle 35 (856): lookbehind nahi, purana Safari bhi chalta hai */
 function renderTry(){
   var info=PLATFORMS.find(function(p){return p.name===pvPlatform;})||PLATFORMS[0];
   var lim=info.limit,text=tryText.value;
   var media=document.getElementById("try-media").value.trim();
-  var comment=document.getElementById("try-comment").value.trim();
+  var comment=/[^\s\p{M}\u00AD\u180E\u200C\u200D\u2800\u3164\uFE0E\uFE0F\uFFA0\u206A-\u206F\uFFF0-\uFFF8\u{E0000}-\u{E007F}]/u.test(document.getElementById("try-comment").value)?document.getElementById("try-comment").value:""; /* Cycle 32 (801) */
   // Cycle 11 (304): emoji aik character gina jata hai, tool ki tarah
   var seg=window.Intl&&Intl.Segmenter?new Intl.Segmenter("en",{granularity:"grapheme"}):null;
-  var parts=seg?[].concat.apply([],Array.from(seg.segment(text),function(x){return x.segment;})):Array.from(text);
+  /* Cycle 30 (764): preview limit+280 tak hi segment karta hai,
+     ginati 70,001 par ruk jati hai, bara paste page nahi rokta */
+  var parts=[]; /* Cycle 33 (819): lazy, lamba grapheme aadha nahi */
+  if(seg){for(var _p of seg.segment(text)){if(parts.length>=lim+280)break;parts.push(_p.segment);}}
+  else parts=Array.from(text).slice(0,lim+280);
   var visible=parts.slice(0,lim).join(""),cut=parts.slice(lim,lim+280).join("");
-  var initials=info.who.replace(/^@/,"").split(/[\s._-]+/).filter(Boolean).slice(0,2).map(function(x){return x[0].toUpperCase();}).join("")||"OS";
+  var total=0,overCap=false;
+  if(seg){for(var _s of seg.segment(text)){total++;if(total>70000){overCap=true;break;}}}
+  else{total=Array.from(text).length;overCap=total>70000;}
+  var initials=info.who.replace(/^@/,"").split(/[\s._-]+/).filter(Boolean).slice(0,2).map(function(x){return sliceGraphemes(x,1).toUpperCase();}) /* Cycle 32 (813) */.join("")||"OS";
   document.getElementById("try-card").innerHTML=
     '<div class="pv-profile"><span class="pv-avatar" data-dyn="background:'+escHtml(info.color)+';color:'+avatarTextColor(info.color)+'" aria-hidden="true">'+escHtml(initials)+'</span>'+
     '<span><span class="pv-name">'+escHtml(info.who)+'</span><br><span class="pv-handle">'+escHtml(info.handle)+'</span></span>'+
     '<span class="pv-platform">'+escHtml(info.name)+'</span></div>'+
-    '<div class="txt">'+(text?pvTags(visible)+(cut?'<span class="pv-cut" title="Past the limit">'+pvTags(cut)+(parts.length>lim+280?"…":"")+'</span>':""):'<span class="muted">Type something above and it shows up here.</span>')+'</div>'+
-    (media?'<div class="pv-media-box">Photo / video<br>'+escHtml(media)+'</div>':"")+
-    (comment?'<div class="pv-comment"><b>'+escHtml(info.handle)+'</b> '+pvTags(comment)+'</div>':"");
-  document.getElementById("try-count").innerHTML=parts.length.toLocaleString("en")+" / "+lim.toLocaleString("en")+" characters"+
-    (parts.length>lim?' <span class="over">'+(parts.length-lim).toLocaleString("en")+" over the limit, struck through in red</span>":"");
+    '<div class="txt">'+(text?pvTags(visible)+(cut?'<span class="pv-cut" title="Past the limit">'+pvTags(cut)+(total>lim+280?"…":"")+'</span>':""):'<span class="muted">Type something above and it shows up here.</span>')+'</div>'+
+    (media?'<div class="pv-media-box">Photo / video<br>'+escHtml(sliceGraphemes(media,300))+(graphemeOver(media,300)?"…":"") /* Cycle 34 (850) */ /* Cycle 32 (801) */+'</div>':"")+
+    (comment?'<div class="pv-comment"><b>'+escHtml(info.handle)+'</b> '+pvTags(sliceGraphemes(comment,500))+(graphemeOver(comment,500)?"…":"") /* Cycle 34 (850) */ /* Cycle 32 (801) */+'</div>':"");
+  document.getElementById("try-count").innerHTML=(overCap?"over 70,000":total.toLocaleString("en"))+" / "+lim.toLocaleString("en")+" characters"+
+    (total>lim?' <span class="over">'+(overCap?"far":(total-lim).toLocaleString("en"))+" over the limit, struck through in red</span>":"");
 }
 trySelect.addEventListener("change",function(){pvPlatform=trySelect.value;renderTry();});
 ["try-text","try-media","try-comment"].forEach(function(id){document.getElementById(id).addEventListener("input",renderTry);});
 renderTry();
 
 var billTabs=[].slice.call(document.querySelectorAll(".bill-tab"));
-billTabs.forEach(function(tab){
+billTabs.forEach(function(tab,bi){
+  /* Cycle 33 (833): price walay button bhi arrow/Home/End se chaltay hain */
+  tab.addEventListener("keydown",function(e){
+    var j=null;
+    if(e.key==="ArrowRight"||e.key==="ArrowDown")j=(bi+1)%billTabs.length;
+    else if(e.key==="ArrowLeft"||e.key==="ArrowUp")j=(bi-1+billTabs.length)%billTabs.length;
+    else if(e.key==="Home")j=0;
+    else if(e.key==="End")j=billTabs.length-1;
+    if(j!==null){e.preventDefault();billTabs[j].focus();billTabs[j].click();}
+  });
   tab.addEventListener("click",function(){
     var period=tab.dataset.bill;
     billTabs.forEach(function(t){t.setAttribute("aria-pressed",String(t===tab));});
@@ -119,24 +140,48 @@ document.querySelectorAll("[data-follow]").forEach(function(btn){
     // Cycle 12 (345): ghalti se dab jaye to dobara dabane se wapis
     // due ho jata hai, demo atka nahi rehta
     if(btn.dataset.done){delete btn.dataset.done;btn.textContent="Follow-up due";
-      btn.className="tag tagbtn due";btn.setAttribute("aria-label","Mark follow-up sent");return;}
+      btn.className="tag tagbtn due";btn.setAttribute("aria-pressed","false"); /* Cycle 38 (925) */
+      btn.setAttribute("aria-label","Mark follow-up sent");return;}
     btn.dataset.done="1";btn.textContent="Follow-up sent";
-    btn.className="tag tagbtn posted";
+    btn.className="tag tagbtn posted";btn.setAttribute("aria-pressed","true"); /* Cycle 38 (925) */
     btn.setAttribute("aria-label","Follow-up sent, click to undo");
   });
 });
+/* Cycle 37 (915): demo calendar mein aaj wahi din hai jo asal mein
+   hai, hamesha Tuesday nahi */
+(function(){var names=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+  var todayName=names[new Date().getDay()];
+  document.querySelectorAll(".calmini [data-day]").forEach(function(day){
+    var isToday=day.getAttribute("data-day")===todayName;
+    day.classList.toggle("today",isToday);
+    var b=day.querySelector("b");
+    if(b)b.textContent=day.getAttribute("data-day").slice(0,3)+(isToday?", today":"");
+  });})();
+/* Cycle 39 (955): demo ki tareekhein aaj ke hisaab se hain, guzra
+   hua din posted hai aur anay walay din ready/draft hain */
+document.querySelectorAll("[data-when-offset]").forEach(function(el){
+  var off=Number(el.getAttribute("data-when-offset"))||0;
+  var d=new Date();d.setDate(d.getDate()+off);
+  var names39=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  var label39=off===0?"today":off===1?"tomorrow":off===-1?"yesterday":names39[d.getDay()];
+  el.textContent=label39+" "+el.getAttribute("data-when-time");
+});
 document.querySelectorAll(".calmini [data-day]").forEach(function(day){
   day.addEventListener("click",function(){
-    document.querySelectorAll(".calmini [data-day]").forEach(function(d){d.classList.remove("picked");});
-    day.classList.add("picked");
+    document.querySelectorAll(".calmini [data-day]").forEach(function(d){d.classList.remove("picked");d.setAttribute("aria-pressed","false");}); /* Cycle 38 (925) */
+    day.classList.add("picked");day.setAttribute("aria-pressed","true");
+    var names39=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+    var off39=(names39.indexOf(day.dataset.day)-new Date().getDay()+7)%7;
+    var date39=new Date();date39.setDate(date39.getDate()+off39);
+    var dateText39=date39.toLocaleDateString("en",{day:"numeric",month:"long"});
     document.getElementById("cal-note").textContent=
-      day.dataset.day+" picked. In the tool the composer opens with "+day.dataset.day+"'s date and the platform's best time already set.";
+      day.dataset.day+" picked ("+(off39===0?"today, ":"")+dateText39+"). In the tool the composer opens with that date and the platform's best time already set.";
   });
 });
 /* Dynamic rang data-dyn se lagta hai, inline style nahi (CSP sakht hai) */
 function applyDyn(root){root.querySelectorAll("[data-dyn]").forEach(el=>{el.style.cssText=el.dataset.dyn;el.removeAttribute("data-dyn");});}
 applyDyn(document);
-new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType===1)applyDyn(n.parentNode||document);}))).observe(document.body,{childList:true,subtree:true});
+new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType===1){if(n.dataset&&n.dataset.dyn){n.style.cssText=n.dataset.dyn;n.removeAttribute("data-dyn");}applyDyn(n);}}))).observe(document.body,{childList:true,subtree:true}); /* Cycle 35 (865): har keystroke par poora document scan nahi hota */
 
 
 // Cycle 21 (570): caption URL/query mein nahi jata (server log aur
@@ -152,7 +197,16 @@ document.getElementById("try-form").addEventListener("submit",function(e){
   // same as the tool. X is 280, Facebook allows more.
   var info2=PLATFORMS.find(function(p){return p.name===trySelect.value;})||PLATFORMS[0];
   var commentLim=Math.min(5000,info2.limit);
-  if(gcount(document.getElementById("try-comment").value.trim())>commentLim){
+  // Cycle 29 (737): 70,000 se lamba caption tool mein chup chaap
+  // kat jata tha, yahin saaf rukta hai.
+  if(tryText.value.length>1120000||gcount(tryText.value)>70000){
+    document.getElementById("try-count").textContent="Caption is over 70,000 characters. Shorten it before opening the tool.";
+    return;
+  }
+  /* Cycle 36 (876): bohat bara comment poora segment nahi hota,
+     raw lambai pehle hi rok deti hai, page freeze nahi hota */
+  var commentRaw=document.getElementById("try-comment").value;
+  if(commentRaw.length>commentLim*16||gcount(commentRaw)>commentLim){
     document.getElementById("try-count").textContent="First comment is over "+commentLim.toLocaleString("en")+" characters for "+info2.name+". Shorten it before opening the tool.";
     return;
   }
@@ -163,9 +217,15 @@ document.getElementById("try-form").addEventListener("submit",function(e){
   // Cycle 26 (677): a media link that is not a real http/https
   // link used to vanish silently in the tool. Say so here.
   var mediaVal=document.getElementById("try-media").value.trim();
+  var md40=/^\[[^\]]*\]\(([^\s)]+)\)$/.exec(mediaVal)||/^<([^\s>]+)>$/.exec(mediaVal)||/^["']([^\s"']+)["']$/.exec(mediaVal);
+  if(md40)mediaVal=md40[1]; /* Cycle 40 (974): markdown/angle paste se asal link */
   if(mediaVal){
     var mediaOk=false;
-    try{var mu=new URL(mediaVal);
+    var mediaBare=mediaVal.indexOf("//")===0?"https:"+mediaVal /* Cycle 39 (942) */
+      :(! /^[A-Za-z][A-Za-z0-9+.-]*:(?!\d+(?:[/?#]|$))/.test(mediaVal)
+      &&/^(?:[A-Za-z0-9-]+\.)+(?:[A-Za-z]{2,}|xn--[A-Za-z0-9-]{2,})(?::\d+)?(?:[/?#].*)?$/.test(mediaVal)
+      ?"https://"+mediaVal:mediaVal); /* Cycle 38 (923) */
+    try{var mu=new URL(mediaBare);
       mediaOk=(mu.protocol==="http:"||mu.protocol==="https:")&&!mu.username&&!mu.password&&mediaVal.indexOf("\\")<0&&mu.href.length<=500; /* Cycle 28 (725): asal href ki lambai */
     }catch(err){mediaOk=false;}
     if(!mediaOk){
@@ -173,15 +233,32 @@ document.getElementById("try-form").addEventListener("submit",function(e){
       return;
     }
   }
-  if(!tryText.value.trim()&&!mediaVal&&!document.getElementById("try-comment").value.trim()){
-    document.getElementById("try-count").textContent="Write a caption first, then open it in the tool.";
+  var hasVisible=function(s){return /[^\s\p{M}\u00AD\u180E\u200C\u200D\u2800\u3164\uFE0E\uFE0F\uFFA0\u206A-\u206F\uFFF0-\uFFF8\u{E0000}-\u{E007F}]/u.test(String(s||""));}; /* Cycle 30 (753) */
+  /* Cycle 36 (877): control/bidi harf caption/comment mein tool
+     tak ja kar sync gira deta tha, yahin saaf rukta hai */
+  var hasBadChars=function(s){return /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u061C\u200B\u200E\u200F\u202A-\u202E\u2060\u2066-\u2069\u206A-\u206F\uFEFF\uFFF0-\uFFF8\u{E0000}-\u{E007F}]/u.test(String(s||""));};
+  if(hasBadChars(tryText.value)||hasBadChars(commentRaw)){
+    document.getElementById("try-count").textContent="The caption or first comment has hidden control characters that social platforms reject. Paste it as plain text and try again.";
+    return;
+  }
+  /* Cycle 31 (791): media ya comment akela tool nahi kholta, caption
+     lazmi hai; na-dikhne wala comment bhi yahin rukta hai */
+  if(!hasVisible(tryText.value)){
+    document.getElementById("try-count").textContent="Write a caption with visible text first, then open it in the tool. A media link or first comment on its own is not a post.";
+    tryText.focus();
+    return;
+  }
+  var commentVal=document.getElementById("try-comment").value; /* Cycle 32 (801) */
+  if(commentVal&&!hasVisible(commentVal)){
+    document.getElementById("try-count").textContent="Write the first comment with visible text, or clear it before opening the tool.";
+    document.getElementById("try-comment").focus();
     return;
   }
   try{
     sessionStorage.setItem("sm-try-caption",JSON.stringify({
       platform:trySelect.value,text:tryText.value,
-      media:document.getElementById("try-media").value.trim(),
-      comment:document.getElementById("try-comment").value.trim()}));
+      media:mediaVal?mu.href:"", /* Cycle 38 (923): www wala link asal https shakl mein jata hai */
+      comment:commentVal})); /* Cycle 32 (801) */
   }catch(err){
     document.getElementById("try-count").textContent="This browser would not save the caption for the tool. Copy it and paste it there instead.";
     return;

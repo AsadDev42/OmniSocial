@@ -181,7 +181,7 @@ test('Cycle17 tool fixes: bio, order, search, csv, media kind, bulk wajah', () =
   }
   assert.ok(app.includes('prevBefore'), 'growth range se pehlay record se (471)');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v28'), 'cache v28');
+  assert.ok(sw.includes('omnisocial-v40'), 'cache v40');
   const site = fs.readFileSync(path.join(root, 'website', 'index.html'), 'utf8');
   assert.ok(!site.includes('view-only share link'), 'website share wording sach hai');
 });

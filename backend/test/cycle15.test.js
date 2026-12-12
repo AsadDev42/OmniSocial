@@ -129,7 +129,12 @@ test('Cycle15 402/422: guzri expiry connected nahi, link handle nahi', async () 
   assert.strictEqual(comp.status, 400);
   const link = await call('POST', '/api/connections/start',
     { platform: 'Instagram', handle: 'https://instagram.com/pixel_2tech', provider: 'manual' }, owner.token);
-  assert.strictEqual(link.status, 400, 'poora link handle nahi banta');
+  // Cycle 40 (957): profile link se asal handle banta hai, anjaan site mana hai
+  assert.strictEqual(link.status, 200, 'profile link se handle banta hai');
+  assert.strictEqual(link.json.handle, '@pixel_2tech');
+  const badLink = await call('POST', '/api/connections/start',
+    { platform: 'Instagram', handle: 'https://example.com/pixel', provider: 'manual' }, owner.token);
+  assert.strictEqual(badLink.status, 400, 'anjaan site ka link handle nahi banta');
 });
 
 test('Cycle15 403: refresh par guzri expiry reconnect mangti hai, loop nahi', async () => {
@@ -187,7 +192,7 @@ test('Cycle15 418: CORS origin ke akhir wala slash masla nahi', async () => {
 
 test('Cycle15 404-407/410-412/416/420-423: tool walay fix mojood hain', () => {
   const appJs = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  assert.ok(appJs.includes('sliceChars(typeof val==="string"?_clean(val):"",LIMITS[k])'), 'variant 3000 par nahi kat-ti'); // Cycle 18 (480) + Cycle 27 (703)
+  assert.ok(appJs.includes('sliceChars(_clean(val),LIMITS[k])'), 'variant 3000 par nahi kat-ti'); // Cycle 18 (480) + Cycle 27 (703)
   assert.ok(appJs.includes('doosray platforms ki variant edit mein nahi urti'));
   assert.ok(appJs.includes('phone wali photo reload par nahi urti'));
   assert.ok(appJs.includes('base64 ka poora text preview mein nahi chapta'));
@@ -210,5 +215,5 @@ test('Cycle15 408/413/414: MCP rok, docs ginati, cache naya', () => {
   const backend = fs.readFileSync(path.join(root, 'BACKEND.md'), 'utf8');
   assert.ok(backend.includes('kul 70 endpoints'), 'endpoint ginati sach hai');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v28'), 'naya shell cache');
+  assert.ok(sw.includes('omnisocial-v40'), 'naya shell cache');
 });

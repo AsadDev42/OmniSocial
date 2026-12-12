@@ -55,7 +55,12 @@ test('Cycle26 672/687: handle shakl, brand/sender link', async () => {
   assert.strictEqual(brandName.status, 201, 'naam wala brand chalta hai');
   const sender = await call('POST', '/api/inbox',
     { platform: 'Instagram', sender: 'https://instagram.com/evil', message: 'hi' }, owner.token);
-  assert.strictEqual(sender.status, 400, 'link sender nahi hai');
+  // Cycle 40 (957): profile link se asal sender banta hai
+  assert.strictEqual(sender.status, 201, 'profile link se sender banta hai');
+  assert.strictEqual(sender.json.sender, '@evil');
+  const badSender = await call('POST', '/api/inbox',
+    { platform: 'Instagram', sender: 'https://example.com/evil', message: 'hi' }, owner.token);
+  assert.strictEqual(badSender.status, 400, 'anjaan site ka link sender nahi hai');
   const conn = await call('POST', '/api/connections/start',
     { platform: 'Instagram', handle: '@a/b', provider: 'bulkpublish' }, owner.token);
   assert.strictEqual(conn.status, 400, 'connect handle bhi wahi jaanch');
@@ -166,7 +171,7 @@ test('Cycle26 680/681: MCP annotations, recycle/variants', async () => {
   assert.ok(!replies[1].result.isError, replies[1].result.content[0].text);
   const created = JSON.parse(replies[1].result.content[0].text);
   assert.strictEqual(created.recycle, 7, 'recycle save hai');
-  assert.strictEqual(JSON.parse(created.variants)['X (Twitter)'], 'chhoti shakl',
+  assert.strictEqual(created.variants['X (Twitter)'], 'chhoti shakl', // Cycle 34 (846): variants object hai, list jaisa
     'variant save hai');
   assert.strictEqual(replies[2].result.isError, true, 'MCP handle shakl mana hai');
   assert.strictEqual(replies[3].result.isError, true, 'ghalat recycle mana hai');
@@ -189,17 +194,17 @@ test('Cycle26 677/682/683/684/685/688/690: tool/website nishaan', () => {
   assert.ok(theme.includes('Cycle 26 (690)'), 'theme-color theme ke saath hai');
 });
 
-test('Cycle26 691: cache v28, docs ginati', () => {
+test('Cycle26 691: cache v40, docs ginati', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v28'), 'cache v28 hai');
+  assert.ok(sw.includes('omnisocial-v40'), 'cache v40 hai');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'CHANGELOG.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
-    assert.ok(text.includes('295 tests') || text.includes('295/295'),
+    assert.ok(text.includes('400 tests') || text.includes('400/400'),
       f + ' nayi ginati par hai');
   }
   const sec = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
-  assert.ok(sec.includes('cache v28'), 'SECURITY cache v28 kehta hai');
+  assert.ok(sec.includes('cache v40'), 'SECURITY cache v40 kehta hai');
   const issues = fs.readFileSync(path.join(root, 'ISSUES-150.md'), 'utf8');
   assert.ok(issues.includes('Cycle 26: 20 naye (672–691)'), 'issues ginati sach hai');
   assert.ok(issues.includes('Kul fix 689'), 'fix ginati sach hai');

@@ -12,7 +12,7 @@ rakho, waqt par caption copy karke platform par paste kar do. Seedha
 publish/schedule tab hoga jab BulkPublish MCP connect ho jaye (account
 banana Asad ka step hai, MCP-CONNECT.md dekho). Default data user ke apnay
 browser mein rehta hai (localStorage), koi login lazmi nahi, koi paid plan
-nahi. Aik optional backend bhi hai (`backend/`, 70 endpoints, 287 tests) jo
+nahi. Aik optional backend bhi hai (`backend/`, 70 endpoints, 400 tests) jo
 chalao to data server par sync ho jata hai; na chalao to tool browser
 mein chalta hai, lekin team/workspace, asal connection status, server
 sync, scheduler publish queue aur client share link backend ke baghair
@@ -55,7 +55,7 @@ nahi chaltay (BACKEND.md).
   shakal mein, saath weekly content plan
 - **Accounts** — Asad ke 4 Instagram accounts set up, 19 platform types
   ki list, aik click mein open, followers/notes save
-- **Connect Accounts** — har platform ka card, BulkPublish par connect
+- **Connect Accounts** — har platform ki saaf row, BulkPublish par connect
   button, connected/not checklist jo browser mein save hoti hai
 - **Outreach** — brand add karo (@username, kis account se bheja), status
   sent/followup/followup2/replied/closed, day 3+ aur day 7+ follow-up due warnings

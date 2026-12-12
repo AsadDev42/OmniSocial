@@ -31,9 +31,9 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
 {"@type":"WebSite","@id":"https://asaddev42.github.io/OmniSocial/website/#website","url":"https://asaddev42.github.io/OmniSocial/website/","name":"OmniSocial","inLanguage":"en","dateModified":"2026-12-12"},
-{"@type":"SoftwareApplication","@id":"https://asaddev42.github.io/OmniSocial/website/#app","name":"OmniSocial","applicationCategory":"BusinessApplication","operatingSystem":"Any","url":"https://asaddev42.github.io/OmniSocial/","description":"Free social media scheduler with post queue, content calendar and brand outreach tracking in a small browser tool. Optional MCP publishing.","offers":{"@type":"Offer","price":"0"},"author":{"@type":"Person","name":"Asad Farooq","url":"https://pixel2tech.com","sameAs":["https://github.com/AsadDev42","https://pixel2tech.com"]},"sameAs":["https://github.com/AsadDev42/OmniSocial"],"isAccessibleForFree":true,"featureList":["Post queue with approval status","Content calendar","Bulk schedule","Evergreen recycle","Brand outreach follow-up tracking","Analytics notes","Hashtag and prompt library","Export and import backup","Optional MCP publishing"],"image":"https://asaddev42.github.io/OmniSocial/website/og.png","dateModified":"2026-12-12"},
+{"@type":"SoftwareApplication","@id":"https://asaddev42.github.io/OmniSocial/website/#app","name":"OmniSocial","applicationCategory":"BusinessApplication","operatingSystem":"Any","url":"https://asaddev42.github.io/OmniSocial/","description":"Free social media scheduler with post queue, content calendar and brand outreach tracking in a small browser tool. Optional MCP publishing.","offers":{"@type":"Offer","price":"0","priceCurrency":"PKR"},"author":{"@type":"Person","name":"Asad Farooq","url":"https://pixel2tech.com","sameAs":["https://github.com/AsadDev42","https://pixel2tech.com"]},"sameAs":["https://github.com/AsadDev42/OmniSocial"],"isAccessibleForFree":true,"featureList":["Post queue with approval status","Content calendar","Bulk schedule","Evergreen recycle","Brand outreach follow-up tracking","Analytics notes","Hashtag and prompt library","Export and import backup","Optional MCP publishing"],"image":"https://asaddev42.github.io/OmniSocial/website/og.png","dateModified":"2026-12-12"},
 {"@type":"FAQPage","mainEntity":[
-{"@type":"Question","name":"Where does my data go?","acceptedAnswer":{"@type":"Answer","text":"Nowhere, unless you connect the optional backend yourself. By default everything sits in your browser's localStorage. Clear your browser data and the tool's data goes with it, so export a backup from the Library."}},
+{"@type":"Question","name":"Where does my data go?","acceptedAnswer":{"@type":"Answer","text":"Nowhere, unless you connect the optional backend yourself. By default everything sits in your browser's localStorage. Clear your browser data and the tool's data goes with it, so export a backup from the saved-items section."}},
 {"@type":"Question","name":"Does it publish directly?","acceptedAnswer":{"@type":"Answer","text":"Not yet, it's copy-paste. Direct publishing needs the optional backend plus a connected BulkPublish account, and I have not tested that path on my own account yet. The steps are above."}},
 {"@type":"Question","name":"Do I have to give my password?","acceptedAnswer":{"@type":"Answer","text":"Never. Run from any tool that asks for your Instagram password. Accounts connect through the provider you choose, such as BulkPublish, on that provider's connect screen. OmniSocial itself never asks for your social password."}},
 {"@type":"Question","name":"Does it work on a phone?","acceptedAnswer":{"@type":"Answer","text":"Yes, but honestly the desktop is where it shines, with queue and calendar side by side. On a phone, writing a post and changing status is easy."}},
@@ -87,29 +87,29 @@
         <button type="button" class="demo-tab" role="tab" id="tab-outreach" aria-controls="panel-outreach" aria-selected="false" tabindex="-1">Outreach</button>
       </div>
       <div class="demo-panel" role="tabpanel" id="panel-queue" aria-labelledby="tab-queue">
-      <div class="bar"><b>Queue</b><span>this week</span><span class="right">4 posts, 1 follow-up due</span></div>
+      <div class="bar"><b>Queue</b><span>this week</span><span class="right">4 posts, 3 follow-ups due</span></div>
       <div class="prow">
-        <span class="when">Tue 19:30</span>
+        <span class="when" data-when-offset="1" data-when-time="19:30">Tomorrow 19:30</span>
         <div class="what"><b>Instagram (@pixel_2tech)</b><span>Before vs after: the color grade on a wedding reel, see the difference</span></div>
         <button type="button" class="tag tagbtn ready" data-cycle aria-label="Change status, currently Ready">Ready</button>
       </div>
       <div class="prow">
-        <span class="when">Wed 10:00</span>
+        <span class="when" data-when-offset="2" data-when-time="10:00">In 2 days 10:00</span>
         <div class="what"><b>LinkedIn (Asad Farooq)</b><span>One thing 5 years of editing taught me: the first 3 seconds are everything</span></div>
         <button type="button" class="tag tagbtn draft" data-cycle aria-label="Change status, currently Draft">Draft</button>
       </div>
       <div class="prow">
-        <span class="when">Fri 18:00</span>
+        <span class="when" data-when-offset="4" data-when-time="18:00">In 4 days 18:00</span>
         <div class="what"><b>YouTube Shorts</b><span>AI video experiment: a product shot made with Higgsfield</span></div>
         <button type="button" class="tag tagbtn draft" data-cycle aria-label="Change status, currently Draft">Draft</button>
       </div>
       <div class="prow">
         <span class="when">today</span>
-        <div class="what"><b>Outreach, from @pixel_2tech</b><span>10 brands got a DM yesterday, 3 follow-ups are due today</span></div>
-        <button type="button" class="tag tagbtn due" data-follow aria-label="Mark follow-up sent">Follow-up due</button>
+        <div class="what"><b>Outreach, from @pixel_2tech</b><span>3 brands got a DM three days ago, their follow-ups are due today</span></div>
+        <button type="button" class="tag tagbtn due" data-follow aria-pressed="false" aria-label="Mark follow-up sent">Follow-up due</button>
       </div>
       <div class="prow">
-        <span class="when">Sat 20:00</span>
+        <span class="when" data-when-offset="-1" data-when-time="20:00">Yesterday 20:00</span>
         <div class="what"><b>TikTok</b><span>Behind the scenes: the edit desk, 2 in the morning</span></div>
         <button type="button" class="tag tagbtn posted" data-cycle aria-label="Change status, currently Posted">Posted</button>
       </div>
@@ -118,14 +118,14 @@
       <div class="demo-panel" role="tabpanel" id="panel-calendar" aria-labelledby="tab-calendar" hidden>
         <div class="bar"><b>Calendar</b><span>this week</span><span class="right">click a day, write that day's post</span></div>
         <div class="calmini" aria-label="A week on the calendar">
-          <button type="button" data-day="Monday"><b>Mon</b>Tutorial reel</button><button type="button" class="today" data-day="Tuesday"><b>Tue, today</b>Instagram 19:30</button><button type="button" data-day="Wednesday"><b>Wed</b>LinkedIn 10:00</button><button type="button" data-day="Thursday"><b>Thu</b>Client result</button><button type="button" data-day="Friday"><b>Fri</b>YouTube 18:00</button><button type="button" data-day="Saturday"><b>Sat</b>TikTok 20:00</button><button type="button" data-day="Sunday"><b>Sun</b>Recap</button>
+          <button type="button" aria-pressed="false" data-day="Monday"><b>Mon</b>Tutorial reel</button><button type="button" class="today" aria-pressed="false" data-day="Tuesday"><b>Tue, today</b>Instagram 19:30</button><button type="button" aria-pressed="false" data-day="Wednesday"><b>Wed</b>LinkedIn 10:00</button><button type="button" aria-pressed="false" data-day="Thursday"><b>Thu</b>Client result</button><button type="button" aria-pressed="false" data-day="Friday"><b>Fri</b>YouTube 18:00</button><button type="button" aria-pressed="false" data-day="Saturday"><b>Sat</b>TikTok 20:00</button><button type="button" aria-pressed="false" data-day="Sunday"><b>Sun</b>Recap</button>
         </div>
         <p class="demo-note" id="cal-note">Click a day. In the tool that opens the composer with that date already set, and dragging a post to another day moves it.</p>
       </div>
       <div class="demo-panel" role="tabpanel" id="panel-outreach" aria-labelledby="tab-outreach" hidden>
         <div class="bar"><b>Outreach</b><span>from @pixel_2tech</span><span class="right">3 follow-ups due</span></div>
-        <div class="prow"><span class="when">3 days ago</span><div class="what"><b>Brand A (example)</b><span>DM named one real problem on their website</span></div><button type="button" class="tag tagbtn due" data-follow aria-label="Mark follow-up sent">Follow-up due</button></div>
-        <div class="prow"><span class="when">7 days ago</span><div class="what"><b>Brand B (example)</b><span>Second follow-up, then I stop</span></div><button type="button" class="tag tagbtn due" data-follow aria-label="Mark follow-up sent">Follow-up due</button></div>
+        <div class="prow"><span class="when">3 days ago</span><div class="what"><b>Brand A (example)</b><span>DM named one real problem on their website</span></div><button type="button" class="tag tagbtn due" data-follow aria-pressed="false" aria-label="Mark follow-up sent">Follow-up due</button></div>
+        <div class="prow"><span class="when">7 days ago</span><div class="what"><b>Brand B (example)</b><span>Second follow-up, then I stop</span></div><button type="button" class="tag tagbtn due" data-follow aria-pressed="false" aria-label="Mark follow-up sent">Follow-up due</button></div>
         <div class="prow"><span class="when">yesterday</span><div class="what"><b>Brand C (example)</b><span>They replied, next step written in the note</span></div><span class="tag posted">Replied</span></div>
         <p class="demo-note">Click a due follow-up to mark it sent. Day 3 and day 7 show up due on their own. No spreadsheet.</p>
       </div>
@@ -137,7 +137,7 @@
     <div class="rows">
       <div class="rowitem">
         <h3>Write a post, put it in the queue</h3>
-        <p>Write the caption once. Pick a platform and it counts the character limit as you type. Go past 280 on X and it stops you right there. There are four states, <b>draft, review, ready, posted</b>. Showing a client? With the optional backend running, send them a share link. They see only that post, and comment or approve on that page, no account needed. Then mark it ready. Hashtags get their own first-comment field, and the best-time button sets a good time for that platform. A post that works can repeat every 7, 14 or 30 days, and every post carries a date and time so it shows up on the calendar.</p>
+        <p>Write the caption once. Pick a platform and it counts the character limit as you type. Go past 280 on X and it shows you right there, and the post cannot be marked ready until it fits. There are four states, <b>draft, review, ready, posted</b>. Showing a client? With the optional backend running, send them a share link. They see only that post, and comment or approve on that page, no account needed. Then mark it ready. Hashtags get their own first-comment field, and the best-time button sets a good time for that platform. A post that works can repeat every 7, 14 or 30 days, and every post carries a date and time so it shows up on the calendar.</p>
       </div>
       <div class="rowitem">
         <h3>Calendar</h3>
@@ -160,7 +160,7 @@
         <p>A bio only takes one link, so build your list of links here and copy it wherever you need. In analytics, enter your followers per account and the change from the last record is right there: up how many, down how many. Each posted post can carry its own reach, saves and clicks too. You type the numbers by hand, or the backend can pull them when a live source is connected. That's still a weakness, I'm not hiding it.</p>
       </div>
       <div class="rowitem">
-        <h3>Library and backup</h3>
+        <h3>Saved items and backup</h3>
         <p>Hashtag sets and AI prompts copy on click. And because the data lives in your browser, the <b>export button</b> downloads a full backup. Switch browsers and import it there.</p>
       </div>
     </div>
@@ -177,9 +177,9 @@
     <input id="try-media" type="url" placeholder="Paste a media link to see the media area">
     <label for="try-comment">First comment</label>
     <input id="try-comment" placeholder="#videoeditor #premierepro">
-    <div class="pv" aria-live="polite">
+    <div class="pv"> <!-- Cycle 40 (973): har keystroke par poora preview screen reader ko nahi sunaya jata -->
       <div id="try-card"></div>
-      <div class="foot" id="try-count"></div>
+      <div class="foot" id="try-count" aria-live="polite"></div>
     </div>
     <button type="submit" class="btn">Open this caption in the tool</button>
   </form>
@@ -260,7 +260,7 @@
   <section id="faq" class="reveal">
     <h2>A few questions, straight answers</h2>
     <div class="faq">
-      <details><summary><h3>Where does my data go?</h3></summary><p>Nowhere, unless you connect the optional backend yourself. By default everything sits in your browser's localStorage. Clear your browser data and the tool's data goes with it, so export a backup from the Library.</p></details>
+      <details><summary><h3>Where does my data go?</h3></summary><p>Nowhere, unless you connect the optional backend yourself. By default everything sits in your browser's localStorage. Clear your browser data and the tool's data goes with it, so export a backup from the saved-items section.</p></details>
       <details><summary><h3>Does it publish directly?</h3></summary><p>Not yet, it's copy-paste. Direct publishing needs the optional backend plus a connected BulkPublish account, and I have not tested that path on my own account yet. The steps are above.</p></details>
       <details><summary><h3>Do I have to give my password?</h3></summary><p>Never. Run from any tool that asks for your Instagram password. Accounts connect through the provider you choose, such as BulkPublish, on that provider's connect screen. OmniSocial itself never asks for your social password.</p></details>
       <details><summary><h3>Does it work on a phone?</h3></summary><p>Yes, but honestly the desktop is where it shines, with queue and calendar side by side. On a phone, writing a post and changing status is easy.</p></details>

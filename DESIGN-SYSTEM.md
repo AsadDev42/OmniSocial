@@ -21,7 +21,7 @@ placeholder rang, coarse pointer par 44px heights, aur reduced-motion.
 - **Character:** exact, calm, operator jaisa.
 - **World:** Raat ka studio desk / control room. Graphite neutrals, screen ki
   roshni sirf data par.
-- **Moments:** Calendar aur queue ka asal data, platform ke rang walay dots.
+- **Moments:** Calendar aur queue ka asal data, platform ka naam saaf likha hua (rang walay dot nahi, Cycle 31).
   Chrome quiet rahega, rang sirf content mein.
 - **Signature:** Koi sajawati signature nahi. Pehchan copy ki awaz aur asal data se hai.
   (Pehle status dot + mono counts tha, Asad ne kaha yehi AI pehchan hai, hata diya.)

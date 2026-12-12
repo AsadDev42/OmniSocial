@@ -162,7 +162,7 @@ test('Cycle25 654/657/660/664/670: tool sanitize, ready confirm, CSV, chart', ()
     assert.ok(app.includes(marker), marker + ' tool mein hai');
   }
   assert.ok(app.includes('Object.hasOwn(PLATFORM_ALIASES,k)'), 'constructor platform nahi');
-  assert.ok(app.includes('Object.hasOwn(STATUS_LABEL,x.status)'), 'constructor status nahi');
+  assert.ok(app.includes('normEnum38(x.status,Object.keys(STATUS_LABEL),"draft")'), 'constructor status nahi, Cycle 38 canonical hai');
   assert.ok(app.includes('duplicate header'), 'CSV duplicate header saaf mana hai');
   assert.ok(app.includes('seriesByKey'), 'chart series map se banti hai');
   assert.ok(app.includes('foran due ho jayegi'), 'guzra waqt ready confirm mangta hai');
@@ -180,17 +180,17 @@ test('Cycle25 659/669: website comment had platform wali, review rang alag', () 
   assert.ok(app.includes('Math.min(5000,LIMITS[plat])'), 'tool try comment had bhi wahi hai');
 });
 
-test('Cycle25 671: cache v28, docs ginati', () => {
+test('Cycle25 671: cache v40, docs ginati', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v28'), 'cache v28 hai');
+  assert.ok(sw.includes('omnisocial-v40'), 'cache v40 hai');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'CHANGELOG.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
-    assert.ok(text.includes('295 tests') || text.includes('295/295'),
+    assert.ok(text.includes('400 tests') || text.includes('400/400'),
       f + ' nayi ginati par hai');
   }
   const sec = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
-  assert.ok(sec.includes('cache v28'), 'SECURITY cache v28 kehta hai');
+  assert.ok(sec.includes('cache v40'), 'SECURITY cache v40 kehta hai');
   const issues = fs.readFileSync(path.join(root, 'ISSUES-150.md'), 'utf8');
   assert.ok(issues.includes('Cycle 25: 20 naye (652–671)'), 'issues ginati sach hai');
   assert.ok(issues.includes('Kul fix 669'), 'fix ginati sach hai');

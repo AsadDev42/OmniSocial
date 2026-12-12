@@ -265,7 +265,7 @@ test('Cycle12 331/336/344/345: 404, MCP, docs aur website demo theek hain', () =
     '404 gehray rastay par bhi theek khulta hai');
   const mcp = fs.readFileSync(path.join(root, 'backend', 'mcp-server.js'), 'utf8');
   assert.ok(mcp.includes('v > 1000000000'), 'MCP id ki had hai');
-  assert.ok(mcp.includes('sliceGraphemes(r.text, 280)'), 'queue mein poora caption nahi ata'); // Cycle 22 (580)
+  assert.ok(mcp.includes('sliceGraphemes(eff, 280)'), 'queue mein poora caption nahi ata'); // Cycle 22 (580) + Cycle 32 (807)
   const envExample = fs.readFileSync(path.join(root, 'backend', '.env.example'), 'utf8');
   assert.ok(envExample.includes('UPLOAD_POST_API_KEY') && envExample.includes('BULKPUBLISH_TIMEOUT_MS'),
     '.env.example mein provider keys aur timeout hai');
@@ -274,5 +274,5 @@ test('Cycle12 331/336/344/345: 404, MCP, docs aur website demo theek hain', () =
   const webJs = fs.readFileSync(path.join(root, 'website', 'website.js'), 'utf8');
   assert.ok(webJs.includes('["Review","review"]'), 'website demo mein Review ka apna rang hai');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v28'), 'SW cache naya version hai');
+  assert.ok(sw.includes('omnisocial-v40'), 'SW cache naya version hai');
 });

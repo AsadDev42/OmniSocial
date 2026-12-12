@@ -10,6 +10,23 @@ const crypto = require('crypto');
 const { encryptToken, decryptToken, hashState } = require('./crypto-box');
 
 const PLATFORMS = ["Instagram", "Facebook Page", "Facebook Group", "LinkedIn Profile", "LinkedIn Page", "YouTube", "TikTok", "X (Twitter)", "Threads", "Pinterest", "Snapchat", "WhatsApp Business", "Telegram Channel", "Discord", "Reddit", "Google Business Profile", "Bluesky", "Mastodon", "Tumblr"];
+// Cycle 39 (940): @instagram / instagram.com platform hai aur
+// profile link se asal handle nikalta hai, sirf maloom host se
+const normPlatform39 = (v) => {
+  const dom = { 'instagram.com': 'instagram', 'facebook.com': 'facebook',
+    'fb.com': 'fb', 'linkedin.com': 'linkedin', 'youtube.com': 'youtube',
+    'youtu.be': 'youtube', 'tiktok.com': 'tiktok', 'x.com': 'x',
+    'twitter.com': 'twitter', 'threads.net': 'threads',
+    'pinterest.com': 'pinterest', 'snapchat.com': 'snapchat',
+    'whatsapp.com': 'whatsapp', 'telegram.org': 'telegram', 't.me': 'telegram',
+    'discord.com': 'discord', 'reddit.com': 'reddit', 'bsky.app': 'bluesky',
+    'mastodon.social': 'mastodon', 'tumblr.com': 'tumblr' };
+  let pre = String(v || '').trim().toLowerCase().replace(/^@+/, '').replace(/\.+$/, '');
+  pre = pre.replace(/^https?:\/\//, '').replace(/^www\./, ''); // Cycle 40 (962)
+  if (Object.hasOwn(dom, pre.split('/')[0])) pre = pre.split('/')[0];
+  if (Object.hasOwn(dom, pre)) pre = dom[pre];
+  return pre.replace(/[()]/g, ' ').replace(/[\s\-_/]+/g, ' ').trim();
+};
 const ROLES = ['owner', 'admin', 'editor', 'viewer'];
 const ROLE_RANK = { viewer: 1, editor: 2, admin: 3, owner: 4 };
 const PROVIDERS = ['bulkpublish', 'upload-post', 'manual'];
@@ -20,7 +37,7 @@ const secretUrlOk = (url) => {
   try { const u = new URL(url);
     // Cycle 12 (333): password wala URL secret bhejne ke liye nahi chalta
     return !u.username && !u.password
-      && (u.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(u.hostname));
+      && (u.protocol === 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)); // Cycle 30 (769): IPv6 localhost bhi local hai
   } catch { return false; }
 };
 // Cycle 10 (275): rastay/body wala id '0x1' ya true se record 1 nahi khulta
@@ -69,20 +86,31 @@ const providerEnv = (provider, suffix, env = process.env) =>
   env[`${String(provider).toUpperCase().replace(/-/g, '_')}_${suffix}`] || '';
 
 // Cycle 23 (607): audit ki katayi grapheme par hai, emoji aadha nahi kat-ta
-const sliceGraphemes = (t, n) => {
+const sliceGraphemes = (t, n) => { // Cycle 33 (819): lazy katai
   const s = String(t || '');
+  if (n <= 0) return '';
   const seg = typeof Intl !== 'undefined' && Intl.Segmenter
     ? new Intl.Segmenter('ur', { granularity: 'grapheme' }) : null;
-  return seg ? [...seg.segment(s)].slice(0, n).map((x) => x.segment).join('')
-    : [...s].slice(0, n).join('');
+  if (!seg) return [...s].slice(0, n).join('');
+  let out = '', c = 0;
+  for (const part of seg.segment(s)) { if (c++ >= n) break; out += part.segment; }
+  return out;
 };
 // Cycle 23 (597): invite email par bhi local/domain tukron ki asal had
 const emailShapeOk = (email) => {
   if (typeof email !== 'string' || email.length > 254) return false;
   if (!/^[A-Za-z0-9!#$%&'*+\/=?^_`{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+\/=?^_`{|}~-]+)*@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/.test(email)) return false;
   const at = email.lastIndexOf('@');
-  return at <= 64 && email.slice(at + 1).split('.').every((x) => x.length <= 63);
+  const labels = email.slice(at + 1).split('.');
+  const tld = labels[labels.length - 1]; // Cycle 37 (899): asal TLD lazmi hai
+  return at <= 64 && labels.every((x) => x.length <= 63)
+    && (/^[A-Za-z]{2,63}$/.test(tld) || /^xn--[A-Za-z0-9-]{2,59}$/i.test(tld));
 };
+// Cycle 32 (802/803): "false" string bhi nakami hai, sirf boolean
+// false dekhna kaafi nahi. Asal contract 70 par confirm hoga.
+const providerFalseLike = (v) => v === false || v === 0 // Cycle 33 (816)
+  || (typeof v === 'string'
+    && ['false', 'no', '0', 'failed', 'failure', 'error', 'rejected'].includes(v.trim().toLowerCase()));
 // Cycle 23 (605): provider haalat ayi hai to sirf pehchani kamyabi
 // wali haalat chalti hai; anjaan haalat connected/refreshed nahi hai.
 // Haalat na ho to purani ok wali shakl waisi hi chalti hai (70 khula hai).
@@ -104,6 +132,7 @@ const cleanExternalId = (raw, handle = '') => {
   const s = raw.trim();
   if (!s) return '';
   if (s.length > 200 || badChars(s)) return null; // Cycle 27 (697): control/bidi pehchan nahi hai
+  if (!hasVisible(s.replace(/^@+/, ''))) return null; // Cycle 34 (851): sirf @/ZWJ pehchan nahi hai
   if (/^\d*\.\d+$/.test(s) || /^\d+(\.\d+)?[eE][+-]?\d+$/.test(s)) return null;
   const norm = (x) => String(x || '').trim().replace(/^@+/, '').normalize('NFC').toLowerCase(); // Cycle 26 (676)
   if (handle && norm(s) === norm(handle)) return '';
@@ -113,17 +142,30 @@ const cleanExternalId = (raw, handle = '') => {
 // khali tukray nahi
 const cleanScopes = (raw) => {
   if (raw === undefined || raw === null) return '';
-  const parts = Array.isArray(raw) ? raw.flatMap((x) => String(x).split(/[\s,]+/))
-    : String(raw).split(/[\s,]+/);
+  // Cycle 34 (851): nested array/object String() se scope nahi banta
+  if (typeof raw !== 'string'
+      && !(Array.isArray(raw) && raw.every((x) => typeof x === 'string'))) return null;
+  const parts = Array.isArray(raw) ? raw.flatMap((x) => x.split(/[\s,]+/))
+    : raw.split(/[\s,]+/);
   const out = [...new Set(parts.map((x) => x.trim()).filter(Boolean))].join(' ');
   return out.length <= 500 && !badChars(out) ? out : null; // Cycle 27 (697)
 };
 // Cycle 23 (602): list par anjaan query chup chaap ignore nahi hoti
-const queryKeysOk = (req, allowed) => Object.keys(req.query || {})
-  .every((k) => allowed.includes(k));
+// Cycle 37 (900): '__proto__' query keys mein nahi ata, asal URL bhi dekho
+const queryKeysOk = (req, allowed) => {
+  const url = String((req && (req.originalUrl || req.url)) || '');
+  const q = url.indexOf('?');
+  const raw = q < 0 ? [] : url.slice(q + 1).split('&').filter(Boolean).map((part) => {
+    let k = part.split('=')[0];
+    try { k = decodeURIComponent(k.replace(/\+/g, ' ')); } catch { /* waisi hi */ }
+    return k.split('[')[0];
+  });
+  return [...Object.keys(req.query || {}), ...raw].every((k) => allowed.includes(k));
+};
 // Cycle 25 (656/662): naam/handle mein control/bidi harf nahi,
 // aur typo wala body field chup chaap ignore nahi hota
-const badChars = (s) => /[\u0000-\u001F\u007F-\u009F\u061C\u200B\u200E\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/.test(String(s));
+const badChars = (s) => /[\u0000-\u001F\u007F-\u009F\u061C\u200B\u200E\u200F\u202A-\u202E\u2060\u2066-\u2069\u206A-\u206F\uFEFF\uFFF0-\uFFF8\u{E0000}-\u{E007F}]/u.test(String(s));
+const hasVisible = (s) => /[^\s\p{M}\u00AD\u180E\u200C\u200D\u2800\u3164\uFE0E\uFE0F\uFFA0\u206A-\u206F\uFFF0-\uFFF8\u{E0000}-\u{E007F}]/u.test(String(s || '')); // Cycle 30 (753)
 const unknownBody = (body, allowed) => !body || typeof body !== 'object' || Array.isArray(body)
   || Object.keys(body).some((k) => !allowed.includes(k));
 const badQuery = (res) => res.status(400)
@@ -176,17 +218,21 @@ function parseExpiry(value) {
   // 2 March bana deta tha, expiry chup chaap aagay barh jati thi.
   const dm = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.exec(raw);
   if (!dm) return null;
-  const check = new Date(Date.UTC(+dm[1], +dm[2] - 1, +dm[3]));
+  const check = new Date(Date.UTC(2000, +dm[2] - 1, +dm[3])); check.setUTCFullYear(+dm[1]); // Cycle 29 (732)
   if (check.getUTCFullYear() !== +dm[1] || check.getUTCMonth() !== +dm[2] - 1
       || check.getUTCDate() !== +dm[3]
       || (dm[4] !== undefined && (+dm[4] > 23 || +dm[5] > 59 || +(dm[6] || 0) > 59))) return null;
   // Cycle 21 (553): sirf tareekh (2026-12-20) bhi asal expiry hai,
   // us din ke UTC aghaz par; '2026-12-20Z' bana kar kharab nahi hoti
-  const normalized = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw + 'T00:00:00Z'
+  const normalized = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw + 'T23:59:59Z' // Cycle 33 (826): sirf tareekh wali expiry us din ke akhir tak hai, subah hi reconnect nahi mangti
     : raw.replace(' ', 'T') + (/Z$|[+-]\d{2}:?\d{2}$/.test(raw) ? '' : 'Z');
   const d = new Date(normalized);
   return isNaN(d) ? null : d;
 }
+// Cycle 34 (851): fractional expiry kat kar guzri hui nahi banti,
+// aglay second par round hoti hai
+const expiryString = (d) => new Date(Math.ceil(d.getTime() / 1000) * 1000)
+  .toISOString().slice(0, 19).replace('T', ' ');
 const expiryState = (row) => {
   const exp = parseExpiry(row.token_expires_at);
   if (!exp || row.status !== 'connected') return null;
@@ -294,9 +340,9 @@ async function refreshConnection(db, row, { key, fetchImpl = fetch, env = proces
       const aliases = { facebook: 'Facebook Page', linkedin: 'LinkedIn Profile',
         x: 'X (Twitter)', twitter: 'X (Twitter)', telegram: 'Telegram Channel',
         whatsapp: 'WhatsApp Business', googlebusiness: 'Google Business Profile',
-        'google business': 'Google Business Profile' };
-      const rawP = typeof data.platform === 'string' ? data.platform.trim().toLowerCase() : '';
-      const plat = PLATFORMS.find((x) => x.toLowerCase() === rawP)
+        'google business': 'Google Business Profile', ig: 'Instagram', insta: 'Instagram', fb: 'Facebook Page', yt: 'YouTube', tt: 'TikTok', li: 'LinkedIn Profile', 'x twitter': 'X (Twitter)', 'you tube': 'YouTube', 'tik tok': 'TikTok', 'whats app': 'WhatsApp Business', 'linked in': 'LinkedIn Profile' }; // Cycle 38 (918)
+      const rawP = typeof data.platform === 'string' ? normPlatform39(data.platform) : ''; // Cycle 38 (918) + Cycle 39 (940)
+      const plat = PLATFORMS.find((x) => x.toLowerCase().replace(/[()]/g, ' ').replace(/[\s\-_/]+/g, ' ').trim() === rawP)
         || (Object.hasOwn(aliases, rawP) ? aliases[rawP] : null);
       if (plat !== row.platform) throw new Error('Provider ne doosray platform ka token bheja');
     }
@@ -320,7 +366,8 @@ async function refreshConnection(db, row, { key, fetchImpl = fetch, env = proces
       if (cleanedExt) refreshExternalId = cleanedExt;
     }
     // Cycle 19 (512): status failed/disconnected ya khali token par connected nahi lagta
-    if (!res.ok || data.ok === false || data.connected === false
+    if (!res.ok || providerFalseLike(data.ok) || providerFalseLike(data.connected)
+        || providerFalseLike(data.success) // Cycle 32 (803)
         || !providerStatusOk(data.status) // Cycle 23 (605)
         || typeof data.access_token !== 'string' || !data.access_token.trim()) {
       throw new Error(`Provider jawab: ${res.status}`);
@@ -354,8 +401,8 @@ async function refreshConnection(db, row, { key, fetchImpl = fetch, env = proces
       throw new Error('Provider ne token expiry sahi tareekh mein nahi bheji');
     }
     const expiresAt = Number.isFinite(secs) && secs > 0 && secs <= 10 * 365 * 24 * 3600
-      ? new Date(Date.now() + secs * 1000).toISOString().slice(0, 19).replace('T', ' ')
-      : providerExp ? providerExp.toISOString().slice(0, 19).replace('T', ' ')
+      ? expiryString(new Date(Date.now() + secs * 1000)) // Cycle 34 (851)
+      : providerExp ? expiryString(providerExp)
       : row.token_expires_at;
     // Cycle 15 (403): naya token bhi guzri hui expiry ke saath aye to
     // account connected nahi rehta aur scheduler har minute provider
@@ -423,12 +470,20 @@ async function refreshDueConnections(db, opts = {}) {
     // har minute provider ko nahi marna (expire ho chuka ho to foran)
     if (e.getTime() > Date.now() && r.last_checked_at) {
       const checked = parseExpiry(r.last_checked_at);
-      if (checked && Date.now() - checked.getTime() < 3600 * 1000) return false;
+      // Cycle 34 (847): mustaqbil ka last_checked_at refresh nahi rokta
+      if (checked && checked.getTime() <= Date.now() + 60000
+          && Date.now() - checked.getTime() < 3600 * 1000) return false;
     }
     return true;
   });
+  // Cycle 33 (827): aik round mein 50 se zyada refresh nahi.
+  // Har refresh 15 second tak ja sakta hai; hazaaron account aik
+  // round mein scheduler ko ghanton rok detay thay. Sab se pehle
+  // expire honay walay pehle atay hain, baqi aglay round mein.
+  rows.forEach((r) => { const e = parseExpiry(r.token_expires_at); r._expMs = e ? e.getTime() : 0; }); // Cycle 34 (847)
+  rows.sort((a, b) => a._expMs - b._expMs);
   const results = [];
-  for (const row of rows) results.push({ id: row.id, ...(await refreshConnection(db, row, opts)) });
+  for (const row of rows.slice(0, 50)) results.push({ id: row.id, ...(await refreshConnection(db, row, opts)) });
   return results;
 }
 
@@ -508,32 +563,56 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
       return res.status(400).json({ error: 'Platform, handle aur provider text mein likho' });
     }
     // Cycle 20 (544): posts API ki tarah alias/chhota naam bhi chalta hai
-    const rawPlatform = String(req.body.platform || '').trim();
-    const ALIASES20 = { facebook: 'Facebook Page', linkedin: 'LinkedIn Profile',
-      x: 'X (Twitter)', twitter: 'X (Twitter)', telegram: 'Telegram Channel',
-      whatsapp: 'WhatsApp Business', googlebusiness: 'Google Business Profile', 'google business': 'Google Business Profile' }; // Cycle 21 (551)
-    const platform = PLATFORMS.find((x) => x.toLowerCase() === rawPlatform.toLowerCase())
+    const rawPlatform = normPlatform39(req.body.platform || ''); // Cycle 37 (898) + Cycle 38 (918) + Cycle 39 (940)
+    const ALIASES20 = { facebook: 'Facebook Page', fb: 'Facebook Page', linkedin: 'LinkedIn Profile', li: 'LinkedIn Profile',
+      'linkedin profile': 'LinkedIn Profile', 'linkedin page': 'LinkedIn Page', 'facebook page': 'Facebook Page',
+      'facebook group': 'Facebook Group', instagram: 'Instagram', ig: 'Instagram', insta: 'Instagram',
+      youtube: 'YouTube', yt: 'YouTube', tiktok: 'TikTok', tt: 'TikTok',
+      x: 'X (Twitter)', twitter: 'X (Twitter)', 'x (twitter)': 'X (Twitter)', threads: 'Threads',
+      pinterest: 'Pinterest', snapchat: 'Snapchat', telegram: 'Telegram Channel', 'telegram channel': 'Telegram Channel',
+      whatsapp: 'WhatsApp Business', 'whatsapp business': 'WhatsApp Business', discord: 'Discord', reddit: 'Reddit',
+      googlebusiness: 'Google Business Profile', 'google business': 'Google Business Profile',
+      'google business profile': 'Google Business Profile', 'x twitter': 'X (Twitter)', 'you tube': 'YouTube', 'tik tok': 'TikTok', 'whats app': 'WhatsApp Business', 'whats app business': 'WhatsApp Business', 'linked in': 'LinkedIn Profile', 'linked in profile': 'LinkedIn Profile', 'linked in page': 'LinkedIn Page', 'face book': 'Facebook Page', 'face book page': 'Facebook Page', 'face book group': 'Facebook Group', 'fb page': 'Facebook Page', 'fb group': 'Facebook Group', 'li profile': 'LinkedIn Profile', 'li page': 'LinkedIn Page', bluesky: 'Bluesky', mastodon: 'Mastodon', tumblr: 'Tumblr' }; // Cycle 21 (551) + Cycle 37 (897)
+    const platform = PLATFORMS.find((x) => x.toLowerCase().replace(/[()]/g, ' ').replace(/[\s\-_/]+/g, ' ').trim() === rawPlatform.toLowerCase())
       || (Object.hasOwn(ALIASES20, rawPlatform.toLowerCase()) ? ALIASES20[rawPlatform.toLowerCase()] : rawPlatform); // Cycle 25 (653)
     // Cycle 12 (341): lamba handle chup chaap kat kar doosra account
     // nahi banta, saaf mana hai
     if (gCount(String(req.body.handle || '').trim()) > 120) { // Cycle 22 (594)
       return res.status(400).json({ error: 'Account handle 120 characters ke andar rakho' });
     }
-    const handle = String(req.body.handle || '').trim();
-    const provider = String(req.body.provider || 'bulkpublish').trim().toLowerCase(); // Cycle 20 (544)
+    // Cycle 40 (957): @@handle aik @ hai, profile link se handle nikalta hai
+    let handle = String(req.body.handle || '').trim();
+    const prof40 = /^(?:https?:\/\/)?(?:www\.)?(?:instagram\.com|facebook\.com|fb\.com|linkedin\.com|youtube\.com|tiktok\.com|x\.com|twitter\.com|threads\.net|pinterest\.com|snapchat\.com|telegram\.org|t\.me|discord\.com|tumblr\.com)\/(?:in\/|company\/|channel\/|c\/)?@?([A-Za-z0-9._-]{1,60})\/?(?:[?#].*)?$/i.exec(handle)
+      || /^(?:https?:\/\/)?(?:www\.)?reddit\.com\/(u\/[A-Za-z0-9_-]{1,60})\/?(?:[?#].*)?$/i.exec(handle)
+      || /^(?:https?:\/\/)?(?:www\.)?bsky\.app\/profile\/@?([A-Za-z0-9._-]{1,60})\/?(?:[?#].*)?$/i.exec(handle);
+    if (prof40) handle = prof40[1].startsWith('u/') ? prof40[1] : '@' + prof40[1];
+    else handle = handle.replace(/^@{2,}(?=\S)/, '@');
+    const providerRaw = String(req.body.provider || 'bulkpublish').trim().toLowerCase()
+      .replace(/[\s_]+/g, '-'); // Cycle 20 (544) + Cycle 38 (926)
+    const provider = { 'bulk-publish': 'bulkpublish', bulkpublish: 'bulkpublish',
+      'upload-post': 'upload-post', uploadpost: 'upload-post', manual: 'manual' }[providerRaw] || providerRaw;
     if (!PLATFORMS.includes(platform)) return res.status(400).json({ error: 'Platform sahi nahi hai' });
     if (!PROVIDERS.includes(provider)) return res.status(400).json({ error: 'Provider sahi nahi hai (bulkpublish, upload-post ya manual)' });
-    if (!handle.trim() || /^@+$/.test(handle) || badChars(handle)) return res.status(400).json({ error: 'Account handle asal username likho, sirf @ ya ajeeb harf nahi' }); // Cycle 25 (656/667)
+    // Cycle 31 (779): @ ke peeche sirf ZWJ wala handle asal account
+    // nahi hai. Space wala page naam asal hai, wo chalta hai.
+    if (!handle.trim() || /^@+$/.test(handle) || badChars(handle)
+        || !hasVisible(handle.replace(/^@+/, ''))) return res.status(400).json({ error: 'Account handle asal username likho, sirf @ ya ajeeb harf nahi' }); // Cycle 25 (656/667)
     // Cycle 15 (422): poora profile link handle ki jagah likh dene se
     // connection aisi pehchan par banta tha jo post ke account se
     // kabhi milti hi nahi thi, publish hamesha copy-paste rehta tha
-    if (/:\/\//.test(handle) || /\.(com|net|org|io|social)\//i.test(handle)) {
+    if (/:\/\//.test(handle) || /\.(com|net|org|io|social)\//i.test(handle)
+        || /^@?www\./i.test(handle.trim())) { // Cycle 36 (887)
       return res.status(400).json({ error: 'Handle sirf username likho, poora profile link nahi. Maslan @pixel_2tech' });
     }
     // Cycle 26 (672): '?', '#' ya beech wala '/' handle nahi hai,
     // profile link aur publish milan dono toot jatay thay.
     // Reddit wala 'u/naam' asal shakl hai, wo chalta hai.
-    if (/[?#\\]/.test(handle) || (handle.includes('/') && !/^u\/[^/]+$/i.test(handle))) {
+    // Cycle 37 (901): ajeeb punctuation wala handle asal nahi hai,
+    // space wala page naam chalta hai
+    if (/[?#\\:<>{}|`"]/.test(handle)
+        || (handle.includes('/') && !/^u\/[^/]+$/i.test(handle))
+        || ((handle.replace(/^@+/, '').match(/@/g) || []).length > 1)
+        || (!/\s/.test(handle) && /[;&=%()\[\]*!~^,]/.test(handle))) { // Cycle 36 (887)
       return res.status(400).json({ error: 'Handle sirf username likho, ?, # ya / wala handle nahi chalta. Maslan @pixel_2tech' });
     }
     const state = crypto.randomBytes(24).toString('base64url');
@@ -701,15 +780,24 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
         // Cycle 21 (551): provider alias (facebook/googlebusiness)
         // bheje to wahi asal platform hai, doosra platform nahi
         const providerPlatform = (() => {
-          const raw = String(vdata.platform || '').trim().toLowerCase();
+          const raw = normPlatform39(vdata.platform || ''); // Cycle 38 (918) + Cycle 39 (940)
           const aliases = { facebook: 'Facebook Page', linkedin: 'LinkedIn Profile',
             x: 'X (Twitter)', twitter: 'X (Twitter)', telegram: 'Telegram Channel',
             whatsapp: 'WhatsApp Business', googlebusiness: 'Google Business Profile',
-            'google business': 'Google Business Profile' };
-          return PLATFORMS.find((x) => x.toLowerCase() === raw) || (Object.hasOwn(aliases, raw) ? aliases[raw] : vdata.platform); // Cycle 25 (653)
+            'google business': 'Google Business Profile', ig: 'Instagram', insta: 'Instagram', fb: 'Facebook Page', yt: 'YouTube', tt: 'TikTok', li: 'LinkedIn Profile', 'x twitter': 'X (Twitter)', 'you tube': 'YouTube', 'tik tok': 'TikTok', 'whats app': 'WhatsApp Business', 'linked in': 'LinkedIn Profile' }; // Cycle 38 (918)
+          return PLATFORMS.find((x) => x.toLowerCase().replace(/[()]/g, ' ').replace(/[\s\-_/]+/g, ' ').trim() === raw) || (Object.hasOwn(aliases, raw) ? aliases[raw] : vdata.platform); // Cycle 25 (653)
         })();
         const platformOk = !vdata.platform || providerPlatform === row.platform;
-        if (!vr.ok || vdata.ok !== true || vdata.connected === false
+        const trueLike35 = (v) => v === true || v === 1
+          || (typeof v === 'string' && v.trim().toLowerCase() === 'true');
+        // Cycle 35 (863): connected:1, success:true ya status
+        // connected bhi waisi hi tasdeeq hai jaisi ok wali hai
+        if (!vr.ok || !(trueLike35(vdata.ok) || trueLike35(vdata.connected)
+          || trueLike35(vdata.success)
+          || ['connected', 'active', 'verified', 'live'].includes(
+            String(vdata.status || '').trim().toLowerCase()))
+          || providerFalseLike(vdata.connected) // Cycle 33 (834): ok:'true' bhi asal tasdeeq hai
+            || providerFalseLike(vdata.success) // Cycle 32 (802)
             || !providerStatusOk(vdata.status) // Cycle 23 (605)
             || !handleOk || !platformOk) { // Cycle 19 (512)
           audit(db, row.workspace_id, req.userId, 'connection.unverified', `${row.platform} ${row.handle}`,
@@ -745,8 +833,7 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
         }
         if (typeof vdata.expires_in === 'number' && Number.isFinite(vdata.expires_in)
             && vdata.expires_in > 0 && vdata.expires_in <= 10 * 365 * 24 * 3600) {
-          verifiedExpiresAt = new Date(Date.now() + vdata.expires_in * 1000)
-            .toISOString().slice(0, 19).replace('T', ' ');
+          verifiedExpiresAt = expiryString(new Date(Date.now() + vdata.expires_in * 1000)); // Cycle 34 (851)
         } else if (vdata.token_expires_at) {
           const parsedExp = parseExpiry(vdata.token_expires_at);
           // Cycle 21 (552): kharab expiry chup chaap ghayab nahi hoti
@@ -756,7 +843,7 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
               status: row.status,
             });
           }
-          verifiedExpiresAt = parsedExp.toISOString().slice(0, 19).replace('T', ' ');
+          verifiedExpiresAt = expiryString(parsedExp); // Cycle 34 (851)
         }
         const rawScopes = vdata.scopes;
         // Cycle 22 (577): kharab scopes chup chaap khali nahi hotay
@@ -792,11 +879,11 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
       if (typeof secs !== 'number' || !Number.isFinite(secs) || secs <= 0 || secs > 10 * 365 * 24 * 3600) {
         return res.status(400).json({ error: 'expires_in sahi number nahi hai' });
       }
-      expiresAt = new Date(Date.now() + secs * 1000).toISOString().slice(0, 19).replace('T', ' ');
+      expiresAt = expiryString(new Date(Date.now() + secs * 1000)); // Cycle 34 (851)
     } else if (req.body.token_expires_at) {
       const parsed = parseExpiry(req.body.token_expires_at);
       if (!parsed) return res.status(400).json({ error: 'token_expires_at asal tareekh nahi hai' });
-      expiresAt = parsed.toISOString().slice(0, 19).replace('T', ' ');
+      expiresAt = expiryString(parsed); // Cycle 34 (851)
     }
     // Cycle 27 (700): expiry 10 saal se aagay ho to connected nahi
     // lagta, expires_in wali had har rastay par aik hai.
@@ -911,7 +998,7 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
     // Cycle 12 (341): lamba naam chup chaap nahi kat-ta
     if (gCount(req.body.name.trim()) > 120) return res.status(400).json({ error: 'Workspace ka naam 120 characters ke andar rakho' }); // Cycle 22 (594)
     const name = req.body.name.trim();
-    if (!name || badChars(name)) return res.status(400).json({ error: 'Workspace ka naam saaf likho, ajeeb harf nahi' }); // Cycle 25 (656)
+    if (!name || badChars(name) || !hasVisible(name)) return res.status(400).json({ error: 'Workspace ka naam saaf likho, ajeeb harf nahi' }); // Cycle 25 (656) + Cycle 30 (753)
     // Cycle 4 (180): workspace + owner member + audit aik saath, adhoora nahi
     let id;
     db.exec('SAVEPOINT ws_create');
@@ -937,7 +1024,7 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
     const ctx = workspaceFor(req, res, 'owner');
     if (!ctx) return;
     const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
-    if (!name || gCount(name) > 120 || badChars(name)) return res.status(400).json({ error: 'Workspace ka naam 1-120 characters rakho, ajeeb harf nahi' }); // Cycle 22 (594) + Cycle 25 (656)
+    if (!name || gCount(name) > 120 || badChars(name) || !hasVisible(name)) return res.status(400).json({ error: 'Workspace ka naam 1-120 characters rakho, ajeeb harf nahi' }); // Cycle 22 (594) + Cycle 25 (656) + Cycle 30 (753)
     db.prepare('UPDATE workspaces SET name = ? WHERE id = ?').run(name, ctx.ws.id);
     audit(db, ctx.ws.id, req.userId, 'workspace.renamed', name);
     res.json({ ok: true, workspace: { id: ctx.ws.id, name } });
@@ -1045,7 +1132,8 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
     if (typeof req.body.email !== 'string' || req.body.email.trim().length > 254) return res.status(400).json({ error: 'Email sahi nahi hai' });
     const email = req.body.email.trim().toLowerCase();
     // Cycle 23 (604): role asal text ho, ['editor'] jaisi list nahi
-    const role = req.body.role === undefined ? 'editor' : req.body.role;
+    const role = req.body.role === undefined ? 'editor'
+      : (typeof req.body.role === 'string' ? req.body.role.trim().toLowerCase() : req.body.role); // Cycle 38 (926)
     if (!emailShapeOk(email)) return res.status(400).json({ error: 'Email sahi nahi hai' }); // Cycle 20 (545), Cycle 23 (597)
     if (!ROLES.includes(role) || role === 'owner') return res.status(400).json({ error: 'Role admin, editor ya viewer ho sakta hai' });
     if (ctx.role === 'admin' && role === 'admin') return res.status(403).json({ error: 'Admin doosra admin nahi bana sakta, owner karega' });
@@ -1088,7 +1176,7 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
       `SELECT * FROM workspace_members WHERE workspace_id = ? AND email = ? AND status = 'invited'`
     ).get(acceptWsId, user.email) : null;
     if (!member || typeof req.body.token !== 'string' || req.body.token.length > 200
-        || hashState(req.body.token) !== member.invite_token_hash) { // Cycle 15 (419)
+        || hashState(req.body.token.trim()) !== member.invite_token_hash) { // Cycle 15 (419) + Cycle 36 (883): copy-paste spaces invite nahi tor-tay
       return res.status(400).json({ error: 'Invite token sahi nahi hai ya invite is email ke liye nahi hai' });
     }
     // Cycle 21 (550): expiry hi na ho (purani row) to invite hamesha
@@ -1117,7 +1205,7 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
     if (unknownBody(req.body, ['role'])) return res.status(400).json({ error: 'Ye field nahi chalta, sirf role bhejo' }); // Cycle 25 (662)
     const ctx = workspaceFor(req, res, 'owner');
     if (!ctx) return;
-    const role = req.body.role; // Cycle 23 (604)
+    const role = typeof req.body.role === 'string' ? req.body.role.trim().toLowerCase() : req.body.role; // Cycle 23 (604) + Cycle 38 (926)
     if (typeof role !== 'string' || !ROLES.includes(role)) return res.status(400).json({ error: 'Role sahi nahi hai' });
     const member = db.prepare('SELECT * FROM workspace_members WHERE id = ? AND workspace_id = ?')
       .get(strictId(req.params.memberId) || -1, ctx.ws.id);

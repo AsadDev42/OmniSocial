@@ -11,11 +11,11 @@ mein hai, wahi sach mano.
 
 | | Start (v1, 2026-12-12) | Ab |
 |---|---|---|
-| Tool | Aik HTML file, post likho, queue, calendar, accounts notes, hashtag bank, browser mein data | 10 sections, lagbhag 130 buttons, 19 platforms, har platform ka live preview, drag-drop queue/calendar, bulk schedule, evergreen recycle, approval flow, outreach follow-up, har platform analytics, connect/disconnect, team roles, Ctrl+K, onboarding, light/dark theme, PWA offline |
+| Tool | Aik HTML file, post likho, queue, calendar, accounts notes, hashtag bank, browser mein data | 10 sections, 19 platforms, har platform ka live preview, drag-drop queue/calendar, bulk schedule, evergreen recycle, approval flow, outreach follow-up, har platform analytics, connect/disconnect, team roles, Ctrl+K, onboarding, light/dark theme, PWA offline |
 | Website | Nahi thi | English website, interactive demo, try-it composer live preview, pricing muqabla toggle, FAQ accordion, SEO schema/sitemap/robots/llms.txt, privacy + help + 404 pages |
-| Backend | Nahi tha, sirf copy-paste | Optional Node/Express + SQLite, 70 endpoints, auth, scheduler publish queue, connections encrypted tokens, team/workspaces, analytics API + CSV, apna MCP server 14 tools, 287 tests |
+| Backend | Nahi tha, sirf copy-paste | Optional Node/Express + SQLite, 70 endpoints, auth, scheduler publish queue, connections encrypted tokens, team/workspaces, analytics API + CSV, apna MCP server 14 tools, 400 tests |
 | Design | Dark VIP, generic cards, AI labels | Proper design system (tokens, type scale, 4pt spacing), UI/UX Pro Max + Unslop, Pinterest reference (pill, soft cards, KPI), clean, messy nahi, koi AI label/slop nahi |
-| Docs | README, MCP setup | 23 markdown files: requirements, design system, design checklist 100, SEO check 292, competitors 10, security, QA, skills applied, all-checks, issues list, connect/team, backend, onboarding, product, changelog |
+| Docs | README, MCP setup | 27 markdown files: requirements, design system, design checklist 100, SEO check 292, competitors 10, security, QA, skills applied, all-checks, issues list, connect/team, backend, onboarding, product, changelog |
 
 ## Asad ne jo jo diya, sab check hua (jo baqi hai wo akhir mein saaf hai)
 
@@ -35,7 +35,7 @@ mein hai, wahi sach mano.
 | SEO checklist 292 (Asad wali) | Done 96, partial 38, missing 22, N/A 136. Missing zyada tar live honay ke baad walay hain (GSC/Bing submit, backlinks) |
 | Design checklist 100 | Website 98 done / 2 partial, tool 98 / 2, missing 0. Partial sirf 320px/200% zoom visual check hai, is machine par browser nahi |
 | Security aur har cheez | XSS escape, javascript: links band, import validation, CSP, noopener, encrypted tokens, rate limit, secret scan saaf, koi tracking nahi. SECURITY.md |
-| Proper backend | 70 endpoints, 287 tests pass, scheduler, MCP server, deploy guide BACKEND.md |
+| Proper backend | 70 endpoints, 400 tests pass, scheduler, MCP server, deploy guide BACKEND.md |
 | Requirements aur broken flows, aik aik button/card | REQUIREMENTS.md + QA-REPORT.md: buttons, links, inputs, 15 flows A-to-Z check hue, baad mein har cycle mein dobara |
 | UX basic nahi, pro, clean messy nahi | Onboarding, Ctrl+K, composer chips/preview/ring, queue group + bulk action, calendar hafta/mahina, mobile bottom nav, khali states agla qadam batatay hain |
 | Redesign jahan zaroorat ho | Connect search/filter, dashboard KPI/rail, preview tabs, team, forms card panel, website hero/pricing mobile. Jo saaf tha wahan haath nahi lagaya |
@@ -169,8 +169,8 @@ Code parh kar, tests chala kar aur counts gin kar verify kiya hai.
    bhej sakta. Files repo folder mein tayyar hain.
 
 ## Final update — 2026-12-12 shaam (end-to-end)
-- 40-agent cycle Cycle 24 tak: kul 651 issues list, **649 fix**, sirf 2 khulay — 70 asal BulkPublish test (Asad ke account connect ke baad) aur 102 live SEO check (GitHub Pages on ke baad). Dono code se nahi, Asad ke steps se band honge.
-- Backend: **70 endpoints**, MCP server **14 tools**, tests **287/287 pass**.
+- 40-agent cycle Cycle 40 tak (aakhri): kul 976 issues list, **974 fix**, sirf 2 khulay — 70 asal BulkPublish test (Asad ke account connect ke baad) aur 102 live SEO check (GitHub Pages on ke baad). Dono code se nahi, Asad ke steps se band honge.
+- Backend: **70 endpoints**, MCP server **14 tools**, tests **400/400 pass**.
 - Launch pack tayyar: terms.html, LAUNCH.md (Asad ke steps verify ke saath), sitemap 4 pages, Render HOST fix .env.example mein.
 - Verify: JS syntax 14/14, toota local link 0, secret scan saaf, emoji 0, AI labels 0.
 - End-to-end haal sach mein ye hai: website, tool, backend, apna MCP,

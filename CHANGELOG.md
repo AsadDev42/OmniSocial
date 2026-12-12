@@ -1,5 +1,247 @@
 # OmniSocial — Changelog
 
+## Cycle 40 — 2026-12-12 (aakhri cycle)
+
+- Backend/MCP/connect: @@handle aur profile link se asal handle,
+  number 1,000/12.5k, connected yes/no, tareekh 3rd Feb 2026,
+  waqt noon/midnight, platform profile link, timezone
+  Asia Karachi / Karachi, Pakistan, markdown/angle/quoted link,
+  recycle every week/2 weeks, share 1 month/24 hours, analytics
+  days week/month/quarter/year, pagination aur MCP limit ki
+  aam shaklein canonical banti hain.
+- Tool/website: backup/CSV/connect mein wahi handle shaklein,
+  CSV pipe delimiter aur caption_text/scheduled_at header,
+  bulk line 3rd Feb 2026 noon, queue search ig/fb/yt alias,
+  website preview har keystroke par screen reader ko poora
+  nahi sunaya jata, demo media markdown link bhi chalta hai
+  (cache v40). Final report ki purani Cycle 24 wali ginati
+  asal 976 issues / 974 fix par hai.
+- Tests 400/400. Tafseel ISSUES-150.md Cycle 40 aur aakhir
+  mein 40 cycles ki final summary hai.
+
+## Cycle 39 — 2026-12-12
+
+- Backend/MCP/connect: tareekh (3 Feb 2026, 3/2/2026), waqt
+  (9pm, 9.00, 21h00), enum (follow-up, Bulk Publish, short),
+  platform (@instagram, instagram.com, x.com), timezone
+  (UTC+5, Pakistan Time), recycle (weekly, 7 days) aur share
+  muddat (2 weeks) ki aam shaklein canonical banti hain.
+  // wala aur port wala link asal https banta hai,
+  bio link mein email/phone bhi chalta hai, analytics days
+  30d/last 30 bhi chalta hai.
+- Tool/website: backup/CSV mein wahi shaklein chalti hain,
+  number 1,000/12.5k, hashtag ginati preview jaisi, UTM www
+  walay link par bhi, backend address baghair https aur /api
+  samait, queue slots 9am 1pm, bulk kal/Monday/semicolon,
+  CSV doosray tools walay header, backup variant ig key aur
+  media kind mehfooz, website demo ki tareekhein aaj ke
+  hisaab se hain (cache v39).
+- Tests 390/390. Tafseel ISSUES-150.md Cycle 39 mein hai.
+
+## Cycle 38 — 2026-12-12
+
+- Backend/MCP/connect: analytics summary/export par `__proto__`
+  query bhi rukta hai, platform separator wali shaklein
+  (Google-Business, X/Twitter, fb_page) har jagah chalti hain,
+  enum/timezone/role/provider/share decision baray harf aur
+  kinare walay space par canonical bantay hain, variant key
+  ig/google-business bhi asal platform hai (duplicate mana hai),
+  9:00 PM asal waqt aur www wala link asal https link banta hai,
+  CORS preflight sirf asal route-method/header par 204 hai.
+- Tool/website: CSV human header, semicolon/tab delimiter aur
+  enum/timezone shaklein chalti hain, band quote ke baad junk
+  poora import rokta hai, backup sanitize status/kind/source
+  canonical rakhta hai, bulk line mein aam tareekh/waqt aur
+  platform-first tartib chalti hai, queue slot 9:00 PM bhi
+  chalta hai, website demo pressed haal screen reader ko bhi
+  milta hai (cache v38).
+- Tests 380/380. Tafseel ISSUES-150.md Cycle 38 mein hai.
+
+## Cycle 37 — 2026-12-12
+
+- Backend/MCP/connect: tool walay chhotay platform naam (ig, fb,
+  yt, tt, li) aur beech walay zyada space har jagah chaltay hain,
+  number/aik-harf TLD wali email mana hai (punycode chalta hai),
+  `__proto__` query anjaan filter se nahi nikalta, ajeeb
+  punctuation wala handle mana hai (space wala page naam, phone,
+  Mastodon, Reddit, Bluesky chaltay hain), CORS preflight ghalat
+  method/rastay par 204 nahi deta, status filter baray harf par
+  bhi milta hai, MCP error mein lamba naam poora wapis nahi jata.
+- Tool/website: colon handle tool par bhi mana hai, composer
+  media asal href shakl mein save hota hai, inbox sender/account
+  backend jaisi jaanch par hai, analytics 5,000 had asal naye
+  record par hai, calendar had mein rehta hai, ghalat queue waqt
+  saaf bataya jata hai, media duplicate normalized hai, recycle
+  copy 5,000 se aagay nahi jati, band na hua CSV quote poora
+  import rokta hai, backup email jaanch kar lagti hai,
+  Tumblr/Bluesky kharab profile link nahi banta, website demo
+  mein aaj asal din hai aur ginati/copy sach hai (cache v37).
+- Tests 370/370. Tafseel ISSUES-150.md Cycle 37 mein hai.
+
+## Cycle 36 — 2026-12-12
+
+- Backend/MCP/scheduler: workspace move par bhi 5,000 had hai,
+  sort order har jagah had par rukta hai aur sync ka bara order
+  cap hota hai, token ke copy-paste spaces kaam nahi tor-tay,
+  wahi password dobara naya nahi banta, maloom rastay par
+  ghalat method 405 hai, library media link asal shakl mein
+  save hota hai, www. domain aur colon handle mana hai,
+  analytics refresh poora transaction hai (ghalti par rollback,
+  kuch save nahi), sync qareebi row se pehchan rakhta hai, CSV
+  mein | wali value formula nahi banti, server band honay par
+  khali connection nahi latkati.
+- Tool/website: website bara comment freeze nahi karta aur
+  control/bidi harf yahin rukta hai, tool ke add/edit rastay
+  bhi wahi rok lagatay hain, lamba brand chup chaap nahi
+  kat-ta, pehli visit system light pasand dekhti hai, media
+  file error saaf dikhta hai aur SVG mana hai, command palette
+  fold cache par hai (cache v36).
+- Tests 360/360. Tafseel ISSUES-150.md Cycle 36 mein hai.
+
+## Cycle 35 — 2026-12-12
+
+- Backend/MCP/scheduler: account delete doosri email wali
+  audit nahi bigarta, .env escaped backslash wali value agli
+  line nahi nigalti, JWT/key asal shakl mein hi chaltay hain,
+  publish ki saaf nakami (not posted, unsuccessful,
+  disconnected) kamyabi nahi hai, verify tasdeeq shaklain
+  publish jaisi hain, MCP add_outreach object deta hai, sync
+  duplicate jaanch index se hoti hai, CSV BOM ke saath jati
+  hai, CORS preflight ijazat na ho to 403 hai, rate limit
+  email type dekhti hai, 5,000 had API/MCP/scheduler par bhi
+  hai, reset CLI lambi pipe had mein parhta hai.
+- Tool/website: preview sirf asal hashtag rang pakarta hai
+  aur purana Safari bhi chalta hai, search compatibility
+  shaklain milati hai, website observer sirf naya node
+  dekhta hai, space wala page naam account banta hai, account
+  delete par ghair-number notes rehtay hain, queue search aik
+  fold par hai, nayi post/copy/cross-post 5,000 had mein hai
+  (cache v35).
+- Tests 348/348. Tafseel ISSUES-150.md Cycle 35 mein hai.
+
+## Cycle 34 — 2026-12-12
+
+- Backend/MCP/scheduler: JWT mein crit/mustaqbil nbf/negative
+  iat/lambi muddat mana hai, publish ki saaf nakami (Publish
+  failed, Unable to publish, array wali failed) kamyabi nahi
+  mani jati aur ok:1/published:true tasdeeq hai, na-dikhne wala
+  password naya nahi banta, analytics puranay spaces walay
+  account ko do dafa nahi ginta, search ligature/sigma/combining
+  nishan milati hai, MCP create/update jawab kata hua hai,
+  mustaqbil ka last_checked refresh nahi rokta, fractional
+  expiry guzri hui nahi banti, na-dikhne wali pehchan aur nested
+  scopes mana hain, share approve purana approver nahi badalta,
+  .env single-quote multiline poori ati hai.
+- Tool/website: brand link wali shakl sync nahi girati, sanitize
+  pehle valid 5,000 leta hai, queue din group tartib sahi hai,
+  bulk duplicate date/account dekhta hai aur had saaf hai,
+  draft comment 5,000 had mein hai, outreach/inbox/bio/library
+  pehli 200 dikhatay hain aur add par 5,000 had hai, CSV
+  apostrophe roundtrip asal hai, website preview bara paste
+  poora nahi ginta aur URL wala # hashtag nahi banta, offline
+  website baghair slash bhi khulti hai (cache v34).
+- Tests 338/338. Tafseel ISSUES-150.md Cycle 34 mein hai.
+
+## Cycle 33 — 2026-12-12
+
+- Backend/MCP/scheduler: provider ki nakami har shakl mein
+  (ok:'failed'/'no'/0) publish/connect/refresh/analytics par
+  rukti hai, ok:'true' tasdeeq hai, invisible tag harf caption
+  nahi banta, search straße/øya bhi milati hai aur sirf nishan
+  wali search saari list nahi deti, variant/history raw lambai
+  had mein hai, history:'' khali list hai, analytics CSV formula
+  band hai, password NFC/NFD dono chalta hai, JWT sakht hai,
+  date-only expiry din ke akhir tak hai, refresh round 50 tak
+  hai, MCP fractional id mana hai aur inbox kata hua ata hai,
+  sync errors had mein atay hain, account delete par doosray
+  email ki rate limit nahi urti, .env multiline/escape samajhta
+  hai.
+- Tool/website: grapheme katai lazy hai (lamba cluster aadha
+  nahi kat-ta), audit label poora hai, queue pehli 200 dikhati
+  hai aur "Aur dikhao" hai, date hisaab saal 9999/0099 par sahi
+  hai, website tabs/price keyboard se chaltay hain (cache v33).
+- Tests 331/331. Tafseel ISSUES-150.md Cycle 33 mein hai.
+
+## Cycle 32 — 2026-12-12
+
+- Backend/MCP/scheduler: variant asal shakl mein publish/share
+  hoti hai, share comment preserve hai, connect/refresh/publish/
+  analytics false-like jawab nakami hai, MCP bari line ka suffix
+  nahi chalta, queue effective shakl aur lambai deti hai,
+  list_posts variant/comment lambai deta hai, search accent
+  milati hai.
+- Tool/website: composer, preview, copy, outreach, inbox,
+  library aur bulk asal text rakhtay hain, card/calendar variant
+  dikhatay hain, naam sanitize trim hai, CSV apostrophe roundtrip
+  asal hai, initials grapheme par hain, help page skip link ke
+  saath hai (cache v32).
+- Tests 324/324. Tafseel ISSUES-150.md Cycle 32 mein hai.
+
+## Cycle 31 — 2026-12-12
+
+- Backend/MCP/scheduler: na-dikhne wala handle har rastay par mana
+  hai, caption/comment/note spaces bachtay hain, outreach/inbox
+  retry aglay din bhi wahi record hai, library @foo/foo alag hain,
+  share list variant dikhati hai, platforms ginati asal hai,
+  IPv6 localhost har jagah chalta hai, provider "false" string
+  nakami hai, MCP aakhri line aur annotation sach hain.
+- Tool/website: sanitize ready/posted draft par rakhta hai, stats
+  kharab number latest nahi banta, outreach from ghalat account
+  nahi lagta, CSV had aur dikhne wala text check karta hai, backup
+  ginati poori hai, try-it caption lazmi kehta hai, sparkline/list/
+  due had mein hain, analytics dot gaya, OG copy sach hai
+  (cache v31).
+- Tests 317/317. Tafseel ISSUES-150.md Cycle 31 mein hai.
+
+## Cycle 30 — 2026-12-12
+
+- Backend/MCP: na-dikhne wala text (ZWJ/combining) caption, brand,
+  workspace, naam, share comment aur variant nahi banta, khali
+  history mana hai, analytics kul do dafa nahi gina jata aur
+  account asal shakl mein ata hai, ready approve sync version
+  barhata hai, secret URL IPv6 localhost par chalta hai.
+- Tool/website: band brand dobara shuru par purani tareekhein
+  saaf, Instagram post link brand nahi, duplicate jaanch account
+  par hai, queue move manual sort par hai, calendar +N filter
+  wala hai, lamba caption list mein kata dikhta hai, preview had
+  mein segment karta hai, tablet touch 44px, hook madad grapheme
+  par hai, CSV export jo chhora wo kehta hai, shortcuts band
+  matlab band, analytics chart aakhri 60 par hai, llms copy sach
+  hai (cache v30).
+- Tests 310/310. Tafseel ISSUES-150.md Cycle 30 mein hai.
+
+## Cycle 29 — 2026-12-12
+
+- Backend/MCP: purana saal (0099/0999) timezone aur expiry mein
+  asal hai, gehri JSON 500 nahi deti, MCP media asal href aur
+  variant asal lambai par hai, naam hazaaron nishan nahi leta,
+  queue due Karachi waqt par hai, retry aur share note asal
+  haalat kehtay hain.
+- Tool/website: draft lambi caption/comment save hoti hai,
+  bulk/status/cross-post had sahi jagah hai, website 70,000 se
+  lamba caption rokta hai, number baghair stats 0 nahi banta,
+  account handle aur queue slot saaf hain, CSV status tareekhein
+  aur caption spaces bachtay hain, backup override wapis ata
+  hai (cache v29).
+- Tests 303/303. Tafseel ISSUES-150.md Cycle 29 mein hai.
+
+## Cycle 28 — 2026-12-12
+
+- Backend/MCP/security: POST anjaan query mana hai, grapheme ke
+  saath asal lambai ki had hai, analytics khali duplicate asal
+  record nahi rokta aur number baghair record nahi banta,
+  outreach/inbox tareekh aaj lagti hai, retry aur share jawab
+  asal wajah kehtay hain, refresh par pehchan/platform/scopes
+  jaanchay jatay hain, idempotency connection par hai, MCP
+  tartib asal due waqt par hai.
+- Tool/website/docs: caption aur pehla comment had har rastay
+  par hai, copy mein comment kat-ta hai, CSV kharab lines skip
+  hoti hain, link asal href lambai par hai, purana saal wali
+  tareekh chalti hai, adhoori base64 mana hai, backup account
+  jaanch hai, docs connect ki sach wali baat kehtay hain,
+  calendar drag guzray waqt par poochta hai (cache v28).
+- Tests 295/295. Tafseel ISSUES-150.md Cycle 28 mein hai.
+
 ## Cycle 27 — 2026-12-12
 
 - Backend/MCP/security: posted ka mustaqbil waqt mana hai, summary

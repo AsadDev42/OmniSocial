@@ -225,13 +225,13 @@ test('Cycle32 808/811: sanitize naam trim, backend search accent par hai', () =>
   } finally { d.close(); }
 });
 
-test('Cycle32 docs: cache v36, ginati 360', () => {
+test('Cycle32 docs: cache v40, ginati 390', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v36'), 'cache v36 hai');
+  assert.ok(sw.includes('omnisocial-v40'), 'cache v40 hai');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'FLOW-LOGIC.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
-    assert.ok(text.includes('360'), f + ' nayi ginati par hai');
+    assert.ok(text.includes('400'), f + ' nayi ginati par hai');
   }
-  assert.ok(fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8').includes('cache v36'));
+  assert.ok(fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8').includes('cache v40'));
 });

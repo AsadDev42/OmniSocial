@@ -192,7 +192,7 @@ test('Cycle11 298/303/304/305/309/310/311/312/319/320/321: tool, website aur SW 
   assert.ok(appJs.includes('Cycle 11 (298)'), 'login par puranay hash saaf hotay hain');
   assert.ok(!appJs.includes('version:Number.isInteger(d.sync_version)?d.sync_version:null}))}catch(e){}\n    loadConnections'),
     'login wala d wala bug gaya');
-  assert.ok(sw.includes('omnisocial-v28') && sw.includes('"./404.html"'), 'SW anjaan rastay par 404');
+  assert.ok(sw.includes('omnisocial-v40') && sw.includes('"./404.html"'), 'SW anjaan rastay par 404');
   assert.ok(sw.includes('self.registration.scope'), 'SW sirf apnay scope ki file cache karta hai');
   assert.ok(webJs.includes('Intl.Segmenter'), 'website emoji aik character ginti hai');
   assert.ok(appJs.includes('charCount(text)>LIMITS[plat]'), 'bulk emoji ginati sahi hai');
@@ -215,7 +215,7 @@ test('Cycle11 299/313/314/318: rate limit, server aur CLI sakht hain', () => {
   assert.ok(serverJs.includes('SIGTERM') && serverJs.includes('EADDRINUSE'), 'server saaf band hota hai');
   const loadEnvJs = fs.readFileSync(path.join(root, 'backend', 'src', 'load-env.js'), 'utf8');
   assert.ok(loadEnvJs.includes('replace(/\\r$/, \'\')'), 'CRLF wali .env saaf parhti hai');
-  assert.ok(resetJs.includes('readFileSync(0'), 'password stdin se ata hai, command mein nahi');
+  assert.ok(resetJs.includes('readSync(0'), 'password stdin se ata hai, command mein nahi');
 });
 
 test('Cycle11 302: bahar ke jawab had mein parhay jatay hain', () => {
@@ -230,9 +230,9 @@ test('Cycle11 317: zinda docs ki test ginati asal par hai', () => {
   const root = path.join(__dirname, '..', '..');
   for (const f of ['README.md', 'BACKEND.md', 'PRODUCT.md', 'REQUIREMENTS.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
-    assert.ok(text.includes('295 tests'), f + ' nayi ginati par hai');
+    assert.ok(text.includes('400 tests'), f + ' nayi ginati par hai');
     assert.ok(!text.includes('123 tests'), f + ' purani ginati par nahi');
   }
   const final = fs.readFileSync(path.join(root, 'FINAL-REPORT.md'), 'utf8');
-  assert.ok(final.includes('295/295'), 'final report nayi ginati par hai');
+  assert.ok(final.includes('400/400'), 'final report nayi ginati par hai');
 });

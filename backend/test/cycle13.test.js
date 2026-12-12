@@ -188,7 +188,7 @@ test('Cycle13 355-361/365/371: tool ke flow fix mojood hain', () => {
   }
   assert.ok(appJs.includes('Media: '), 'media link sync hota hai');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v28'), 'cache naya hai');
+  assert.ok(sw.includes('omnisocial-v40'), 'cache naya hai');
 });
 
 test('Cycle13 366/370: website copy sach hai, MCP pehchan saaf hai', () => {

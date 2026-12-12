@@ -45,7 +45,7 @@ Phir:
 
 ```
 npm start        # http://localhost:3000
-npm test         # 287 tests
+npm test         # 400 tests
 # Server default sirf 127.0.0.1 par sunta hai. Reverse proxy ke peeche
 # bahar kholna ho to HOST=0.0.0.0 jaan boojh kar lagao (Cycle 9, 269).
 ```
@@ -295,5 +295,5 @@ chaho to karenge. Abhi ke liye SQLite wala backend sab se halka aur free hai.
 - `backend/src/auth.js` — scrypt + JWT
 - `backend/src/scheduler.js` — publish queue worker
 - `backend/mcp-server.js` — MCP tools
-- `backend/test/` — api, connect-team, analytics, cycle3, cycle4, cycle5, cycle6, cycle7, cycle8, cycle9, cycle10, user100, cycle11, cycle12, cycle13, cycle14, cycle15, cycle16, cycle17, cycle18, cycle19, cycle20, cycle21, cycle22, cycle23, cycle24, cycle25, cycle26, cycle27 aur sach-fixes tests, kul 287 tests, `npm test`
+- `backend/test/` — api, connect-team, analytics, cycle3, cycle4, cycle5, cycle6, cycle7, cycle8, cycle9, cycle10, user100, cycle11, cycle12, cycle13, cycle14, cycle15, cycle16, cycle17, cycle18, cycle19, cycle20, cycle21, cycle22, cycle23, cycle24, cycle25, cycle26, cycle27, cycle28, cycle29, cycle30, cycle31, cycle32, cycle33, cycle34, cycle35, cycle36, cycle37, cycle38, cycle39, cycle40 aur sach-fixes tests, kul 400 tests, `npm test`
 - `backend/.env.example` — saaray env vars ki list
