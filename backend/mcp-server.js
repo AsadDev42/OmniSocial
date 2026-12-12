@@ -544,8 +544,8 @@ function callTool(name, args = {}) {
           variants[k] = v;
         }
       }
-      const ownVariant = variants[platform]
-        || (platform === 'LinkedIn Page' ? variants['LinkedIn Profile'] : '');
+      const ownVariant = hasVisible(variants[platform]) ? variants[platform]
+        : (platform === 'LinkedIn Page' ? variants['LinkedIn Profile'] : '');
       checkPlatformLimit(platform,
         (typeof ownVariant === 'string' && ownVariant.trim()) ? ownVariant : text, status);
       const postType = optStatus(args.post_type,
@@ -612,8 +612,8 @@ function callTool(name, args = {}) {
       if (status === 'ready' && !existing.date) throw new Error('Ready post ke liye pehle date lagao');
       let variantText = '';
       try { const vv = JSON.parse(existing.variants || '{}') || {};
-        variantText = vv[existing.platform]
-          || (existing.platform === 'LinkedIn Page' ? vv['LinkedIn Profile'] : '') || ''; // Cycle 22 (581)
+        variantText = hasVisible(vv[existing.platform]) ? vv[existing.platform]
+          : (existing.platform === 'LinkedIn Page' ? vv['LinkedIn Profile'] : '') || ''; // Cycle 22 (581)
       } catch { variantText = ''; }
       checkPlatformLimit(existing.platform, (variantText && variantText.trim()) ? variantText : existing.text, status); // Cycle 19 (501)
       if (['ready', 'posted'].includes(status) && PLATFORM_LIMITS[existing.platform]

@@ -671,3 +671,14 @@ test('X weighted caption validates at the API and before provider handoff', asyn
     assert.strictEqual(attempts, 0);
   } finally { global.fetch = oldFetch; }
 });
+
+test('LinkedIn Page inherits visible Profile copy only when its own copy is blank', async () => {
+  const { effectiveText } = require('../src/scheduler');
+  const text = 'long main '.repeat(310);
+  const variants = { 'LinkedIn Profile': 'Profile-only caption', 'LinkedIn Page': '  ' };
+  const row = { platform: 'LinkedIn Page', account: 'qa-page', date: '2099-11-18', status: 'ready', text, variants: JSON.stringify(variants) };
+  const accepted = await call('POST', '/api/posts', row);
+  assert.strictEqual(accepted.status, 201, JSON.stringify(accepted.json));
+  assert.strictEqual(effectiveText(row), 'Profile-only caption');
+  assert.strictEqual(effectiveText({ ...row, variants: { ...variants, 'LinkedIn Page': 'Page-only caption' } }), 'Page-only caption');
+});

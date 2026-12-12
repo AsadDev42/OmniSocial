@@ -142,7 +142,7 @@
           <div class="pv-head"><span class="who" id="pv-who">Preview</span>
             <label class="sr-only" for="pv-select">Preview platform</label><select id="pv-select" aria-label="Preview platform" class="sel-auto"></select>
           </div>
-          <div class="pv-body" id="pv-body"></div>
+          <p class="hintline" id="pv-route"></p><div class="pv-body" id="pv-body"></div>
           <div class="pv-media" id="pv-media" hidden></div>
           <div class="pv-foot"><span id="pv-count"></span><span id="pv-when"></span><span id="pv-comment"></span></div>
         </div>
@@ -185,9 +185,11 @@
         <div class="field"><label class="flabel" for="p-recycle">Repeat</label>
           <select id="p-recycle"><option value="0">No repeat</option><option value="7">Every 7 days</option><option value="14">Every 14 days</option><option value="30">Every 30 days</option></select></div>
         <div class="field"><label class="flabel" for="p-variant-x">X caption (optional)</label>
-          <input id="p-variant-x" autocomplete="off" aria-label="X caption" placeholder="Leave blank to use an excerpt"></div>
-        <div class="field"><label class="flabel" for="p-variant-li">LinkedIn caption (optional)</label>
-          <input id="p-variant-li" autocomplete="off" aria-label="LinkedIn caption" placeholder="Adapt your caption for LinkedIn"></div>
+          <input id="p-variant-x" autocomplete="off" placeholder="Uses main caption if blank"></div>
+        <div class="field"><label class="flabel" for="p-variant-li">LinkedIn Profile caption</label>
+          <input id="p-variant-li" placeholder="Uses main caption if blank"></div>
+        <div class="field"><label class="flabel" for="p-variant-li-page">LinkedIn Page caption</label>
+          <input id="p-variant-li-page" placeholder="Uses Profile caption if blank"></div>
         <p class="hintline" id="media-hint"></p>
       </div>
       <div class="composer-extra">

@@ -308,7 +308,23 @@ function captionExcerpt(platform,value,limit){
   return !result||result.weightedLength<=limit?text:text.slice(0,result.validRangeEnd+1);
 }
 function firstCommentLimit(platform){return Math.min(5000,LIMITS[platform]||5000);}
-const effectiveVariant=p=>{const v=p&&p.variants?(p.variants[p.platform]||(p.platform==="LinkedIn Page"?p.variants["LinkedIn Profile"]:"")):"";return (typeof v==="string"&&hasVisible(v))?v:(p?p.text:""); /* Cycle 32 (797) */}; /* Cycle 21 (560) */
+const VARIANT_FIELDS={ [X_PLATFORM]:"p-variant-x","LinkedIn Profile":"p-variant-li","LinkedIn Page":"p-variant-li-page" };
+function captionChoice(platform,main,variants={}){
+  variants=variants||{};
+  const keys=platform==="LinkedIn Page"?[platform,"LinkedIn Profile"]:[platform];
+  const source=keys.find(key=>Object.hasOwn(variants,key)&&typeof variants[key]==="string"&&hasVisible(variants[key]));
+  return {text:source?variants[source]:main||"",source};
+}
+function readComposerVariants(){
+  const variants={...(editId?posts.find(p=>p.id===editId)?.variants:{})};
+  for(const [platform,field] of Object.entries(VARIANT_FIELDS)){
+    const value=preserveText(document.getElementById(field).value);
+    if(hasVisible(value))variants[platform]=value;
+    else delete variants[platform];
+  }
+  return variants;
+}
+const effectiveVariant=p=>captionChoice(p?.platform,p?.text,p?.variants).text; /* Cycle 32 (797) */ /* Cycle 21 (560) */
 /* Cycle 19 (518): post ka waqt us ke timezone mein hai, tartib/overdue
    asal waqt par hai, sirf date/time wali string par nahi */
 const utcMs29=(y,mo,d,h,mi)=>{const x=new Date(Date.UTC(2000,mo,d,h||0,mi||0));x.setUTCFullYear(y);return x.getTime();}; /* Cycle 29 (732): saal 0099 bhi asal hai */
@@ -436,8 +452,7 @@ function sanitizePosts(v){const rows=dedupeIds(_arr(v).slice(0,50000) /* Cycle 3
      Asal shakl variant ho to wahi gini jati hai. */
   rows.forEach(x=>{
     if(!["ready","posted"].includes(x.status))return;
-    const own=x.variants[x.platform]||(x.platform==="LinkedIn Page"?x.variants["LinkedIn Profile"]:"");
-    const eff=(typeof own==="string"&&own.trim())?own:x.text;
+    const eff=effectiveVariant(x);
     if((x.status==="ready"&&!x.date)||(x.platform!==X_PLATFORM||x.status==="ready"&&globalThis.OmniXText)&&captionLength(x.platform,eff)>(LIMITS[x.platform]||70000)
       ||charCount(x.comment||"")>Math.min(5000,LIMITS[x.platform]||5000))x.status="draft";
   });
@@ -1067,7 +1082,7 @@ function resetComposerSettings(){
   document.getElementById("p-date").value="";document.getElementById("p-time").value="";
   document.getElementById("p-status").value="draft";document.getElementById("p-recycle").value="0";
   const asEl=document.getElementById("p-assignee");if(asEl)asEl.value="";
-  document.getElementById("p-media").value="";document.getElementById("p-comment").value="";document.getElementById("p-variant-x").value="";document.getElementById("p-variant-li").value="";
+  document.getElementById("p-media").value="";document.getElementById("p-comment").value="";document.getElementById("p-variant-x").value="";document.getElementById("p-variant-li").value="";document.getElementById("p-variant-li-page").value="";
   const typeEl=document.getElementById("p-type");if(typeEl)typeEl.value="post";
   const fileEl=document.getElementById("p-media-file");if(fileEl)fileEl.value="";
   const wsEl=document.getElementById("p-workspace");if(wsEl)wsEl.value="";
@@ -1091,14 +1106,14 @@ function collectComposerDraft({forStorage=false}={}){
     mediaName:!forStorage&&/^data:/.test(media)?localMediaName:"",
     mediaDropped:(forStorage&&/^data:/.test(media))||(!media&&draftMediaNeedsReattach), /* Cycle 24 (641): phone wali photo draft mein nahi rehti, ye sach saath rehta hai */
     comment:v("p-comment"),
-    variantX:v("p-variant-x"),variantLi:v("p-variant-li"),
+    variantX:v("p-variant-x"),variantLi:v("p-variant-li"),variantLiPage:v("p-variant-li-page"),
     type:v("p-type")||"post",tz:v("p-tz")||"Asia/Karachi",
     workspace:v("p-workspace"),assignee:v("p-assignee"),recycle:v("p-recycle")||"0",
     cross:window.__crossSelection?window.__crossSelection():[]};
 }
 function draftHasContent(d){
   return !!(d&&((d.text||"").trim()||d.date||d.time||d.media||(d.comment||"").trim()
-    ||(d.variantX||"").trim()||(d.variantLi||"").trim()||d.workspace||d.assignee
+    ||(d.variantX||"").trim()||(d.variantLi||"").trim()||(d.variantLiPage||"").trim()||d.workspace||d.assignee
     ||(Array.isArray(d.cross)&&d.cross.length)
     ||d.mediaDropped
     ||(d.status&&d.status!=="draft")||(d.type&&d.type!=="post")
@@ -1142,7 +1157,7 @@ function applyComposerDraft(d){
   draftMediaNeedsReattach=!!d.mediaDropped&&!d.media;
   mediaRevision++;localMediaName=/^data:/.test(d.media||"")?(d.mediaName||""):"";
   set("p-comment",d.comment||"");set("p-variant-x",d.variantX||"");
-  set("p-variant-li",d.variantLi||"");set("p-type",d.type||"post");
+  set("p-variant-li",d.variantLi||"");set("p-variant-li-page",d.variantLiPage||"");set("p-type",d.type||"post");
   if(d.tz)set("p-tz",d.tz);
   set("p-recycle",d.recycle||"0");
   if(window.__setCrossSelection)window.__setCrossSelection(Array.isArray(d.cross)?d.cross:[]);
@@ -1240,14 +1255,14 @@ async function addPostInner(){
   if(hasBadChars(text))return fieldError("Remove hidden control characters from the caption and try again.",textEl);
   if(charCount(text)>70000)return fieldError("Shorten your caption to 70,000 characters or fewer.",textEl); /* Cycle 28 (722) */
   /* Cycle 16 (431): apnay platform ki variant chhoti ho to lamba asal caption rukawat nahi */
-  const ownVariant=preserveText(plat==="X (Twitter)"?document.getElementById("p-variant-x").value
-    :(plat==="LinkedIn Profile"||plat==="LinkedIn Page")?document.getElementById("p-variant-li").value:""); /* Cycle 32 (796) */ /* Cycle 21 (560) */
-  const effective=ownVariant||text;
+  const variants=readComposerVariants(),selectedCaption=captionChoice(plat,text,variants);
+  const effective=selectedCaption.text;
+  const captionField=document.getElementById(VARIANT_FIELDS[selectedCaption.source])||textEl;
   /* Cycle 29 (738): draft/review lambi ho sakti hai, jaisay
      backend/MCP/CSV mein hai; had ready/posted par hai. */
   if(plat===X_PLATFORM&&!globalThis.OmniXText&&["ready","posted"].includes(document.getElementById("p-status").value))
     return fieldError("The X character counter did not load. Reload or save this post as a draft.",textEl);
-  if(["ready","posted"].includes(document.getElementById("p-status").value)&&captionLength(plat,effective)>lim)return fieldError(plat+" allows "+lim.toLocaleString("en")+" characters. Your caption is "+(captionLength(plat,effective)-lim)+" characters over. Shorten it, change platform or save a draft.",textEl);
+  if(["ready","posted"].includes(document.getElementById("p-status").value)&&captionLength(plat,effective)>lim)return fieldError(plat+" allows "+lim.toLocaleString("en")+" characters. Your caption is "+(captionLength(plat,effective)-lim)+" characters over. Shorten it, change platform or save a draft.",captionField);
   const mediaEl=document.getElementById("p-media");
   if(mediaEl.value.trim()&&!safeUrl(mediaEl.value.trim())&&!dataMediaOk(mediaEl.value.trim()))return fieldError("Use an HTTP or HTTPS link, or choose a supported media file within the size limit.",mediaEl); /* Cycle 23 (617) */
   /* Cycle 22 (573): 500 se lamba media link server sync gira deta tha */
@@ -1259,7 +1274,7 @@ async function addPostInner(){
     return fieldError("Enter visible text in First comment, or leave it blank.",commentEl);
   if(hasBadChars(commentEl.value)) /* Cycle 36 (878) */
     return fieldError("Remove hidden control characters from the first comment.",commentEl);
-  for(const vid of ["p-variant-x","p-variant-li"]){
+  for(const vid of Object.values(VARIANT_FIELDS)){
     const vel=document.getElementById(vid);
     if(vel.value.trim()&&!hasVisible(vel.value))
       return fieldError("Enter visible text for the variant, or leave it blank.",vel);
@@ -1302,25 +1317,13 @@ async function addPostInner(){
   const wsId=wsVal?+wsVal:null;
   const wsObj=workspaces.find(w=>w.id===wsId);
   const editingPost=editId?posts.find(x=>x.id===editId):null;
-  const vx=preserveText(document.getElementById("p-variant-x").value),vl=preserveText(document.getElementById("p-variant-li").value); /* Cycle 32 (796) */
-  /* Cycle 15 (404): X/LinkedIn variant limit se lambi ho to yahin
-     saaf mana hai, warna poora sync server par girta tha */
-  if((vx&&captionLength(X_PLATFORM,vx)>280))return fieldError("Shorten the X caption to 280 weighted characters or fewer.",document.getElementById("p-variant-x"));
-  if(charCount(vl)>3000)return fieldError("Shorten the LinkedIn caption to 3,000 characters or fewer.",document.getElementById("p-variant-li"));
-  /* Cycle 15 (404): doosray platforms ki variant edit mein nahi urti */
-  const variants=Object.assign({},editingPost&&editingPost.variants?editingPost.variants:{});
-  if(vx)variants["X (Twitter)"]=vx;else delete variants["X (Twitter)"];
-  /* Cycle 23 (617): Profile aur Page ki alag shaklain edit mein
-     nahi urtin. Field waisa hi ho jaisa khula tha to dono purani
-     shaklain rehti hain; field badla ho tabhi dono par naya lagta hai. */
-  const oldLiProfile=editingPost&&editingPost.variants?editingPost.variants["LinkedIn Profile"]||"":"";
-  const oldLiPage=editingPost&&editingPost.variants?editingPost.variants["LinkedIn Page"]||"":"";
-  const shownLi=oldLiProfile||oldLiPage;
-  if(editingPost&&vl===shownLi){
-    if(oldLiProfile)variants["LinkedIn Profile"]=oldLiProfile;else delete variants["LinkedIn Profile"];
-    if(oldLiPage)variants["LinkedIn Page"]=oldLiPage;else delete variants["LinkedIn Page"];
-  }else if(vl){variants["LinkedIn Profile"]=vl;variants["LinkedIn Page"]=vl;}
-  else{delete variants["LinkedIn Profile"];delete variants["LinkedIn Page"];} /* Cycle 21 (560) */
+  /* Cycle 15 (404): validate each independently editable caption before saving. */
+  for(const [platform,field] of Object.entries(VARIANT_FIELDS)){
+    if(variants[platform]&&captionLength(platform,variants[platform])>LIMITS[platform]){
+      return fieldError("Shorten the "+platform+" caption to "+LIMITS[platform].toLocaleString("en")+
+        (platform===X_PLATFORM?" weighted":"")+" characters or fewer.",document.getElementById(field));
+    }
+  }
   const assigneeVal=(document.getElementById("p-assignee")||{}).value||"";
   const data={platform:plat,account:accountVal,date:dateVal,time:timeVal,status:statusVal,
     text:text,media:dataMediaOk(mediaEl.value.trim())?mediaEl.value.trim():safeUrl(mediaEl.value.trim()), /* Cycle 37 (904): link asal href shakl mein save hota hai, phone photo waisi hi */comment:preserveText(commentEl.value), /* Cycle 32 (796) */recycle:+document.getElementById("p-recycle").value,
@@ -1427,7 +1430,8 @@ async function editPost(id){
   if(document.getElementById("p-type"))document.getElementById("p-type").value=p.post_type||"post";
   if(document.getElementById("p-tz")&&p.timezone)document.getElementById("p-tz").value=p.timezone;
   document.getElementById("p-variant-x").value=(p.variants&&p.variants["X (Twitter)"])||"";
-  document.getElementById("p-variant-li").value=(p.variants&&(p.variants["LinkedIn Profile"]||p.variants["LinkedIn Page"]))||""; /* Cycle 21 (560) */
+  document.getElementById("p-variant-li").value=p.variants?.["LinkedIn Profile"]||"";
+  document.getElementById("p-variant-li-page").value=p.variants?.["LinkedIn Page"]||""; /* Cycle 21 (560) */
   if(window.__clearCrossSelection)window.__clearCrossSelection();
   renderPlatformChips();paintTzHint();
   document.querySelector('[data-s="composer"]').click();updateCount();renderPreview();
@@ -1565,11 +1569,9 @@ async function revokeShareLink(id,btn){
 function copyAllPlatforms(){
   const t=document.getElementById("p-text").value;if(!hasVisible(t))return toast("Enter a caption first."); /* Cycle 32 (798) */
   const box=document.getElementById("copy-options");
-  const copyVariants={"X (Twitter)":preserveText(document.getElementById("p-variant-x").value),
-    "LinkedIn Profile":preserveText(document.getElementById("p-variant-li").value),
-    "LinkedIn Page":preserveText(document.getElementById("p-variant-li").value)};
+  const copyVariants=readComposerVariants();
   box.innerHTML=Object.keys(LIMITS).map(k=>{
-    const cut=captionLength(k,copyVariants[k]||t)>LIMITS[k]; /* Cycle 32 (798) */ /* Cycle 21 (566) */
+    const cut=captionLength(k,captionChoice(k,t,copyVariants).text)>LIMITS[k]; /* Cycle 32 (798) */ /* Cycle 21 (566) */
     const cmCut=charCount(preserveText(document.getElementById("p-comment").value))>Math.min(5000,LIMITS[k]); /* Cycle 32 (798) */ /* Cycle 28 (723) */
     return `<label class="copy-pick-row"><input type="checkbox" class="copy-pick" value="${esc(k)}" checked> ${esc(k)} <span class="meta-text">${LIMITS[k]} chars${cut?", caption will be shortened":""}${cmCut?", first comment will be shortened":""}</span></label>`;}).join("");
   box.querySelectorAll(".copy-pick").forEach(c=>c.addEventListener("change",paintCopyPreview));
@@ -1579,12 +1581,10 @@ function copyAllPlatforms(){
 function copySelectedText(){
   const t=document.getElementById("p-text").value; /* Cycle 32 (798) */
   const cm=preserveText(document.getElementById("p-comment").value);
-  const variants={"X (Twitter)":preserveText(document.getElementById("p-variant-x").value),
-    "LinkedIn Profile":preserveText(document.getElementById("p-variant-li").value),
-    "LinkedIn Page":preserveText(document.getElementById("p-variant-li").value)}; /* Cycle 21 (560) */
+  const variants=readComposerVariants();
   const picks=[...document.querySelectorAll(".copy-pick:checked")].map(c=>c.value);
   /* Cycle 20 (537): share text mein koi comment nahi chhapta */
-  return picks.map(k=>`--- ${k} (${LIMITS[k]} chars) ---\n${captionExcerpt(k,variants[k]||t,LIMITS[k]) /* Cycle 32 (798) */}${cm?"\n\nFirst comment: "+sliceChars(cm,Math.min(5000,LIMITS[k])):""}`).join("\n\n"); /* Cycle 28 (723) */
+  return picks.map(k=>`--- ${k} (${LIMITS[k]} chars) ---\n${captionExcerpt(k,captionChoice(k,t,variants).text,LIMITS[k]) /* Cycle 32 (798) */}${cm?"\n\nFirst comment: "+sliceChars(cm,Math.min(5000,LIMITS[k])):""}`).join("\n\n"); /* Cycle 28 (723) */
 }
 function paintCopyPreview(){document.getElementById("copy-preview").value=copySelectedText();}
 function doCopySelected(){
@@ -3432,9 +3432,7 @@ function importData(input){
 function updateCount(){
   const plat=document.getElementById("p-platform").value,lim=LIMITS[plat]||2200;
   /* Cycle 23 (618): ginati usi shakl par hai jo asal mein jayegi */
-  const ownVar=preserveText(plat==="X (Twitter)"?document.getElementById("p-variant-x").value
-    :(plat==="LinkedIn Profile"||plat==="LinkedIn Page")?document.getElementById("p-variant-li").value:""); /* Cycle 32 (798) */
-  const measured=captionLength(plat,ownVar||document.getElementById("p-text").value);
+  const measured=captionLength(plat,captionChoice(plat,document.getElementById("p-text").value,readComposerVariants()).text);
   const n=Number.isFinite(measured)?measured:0;
   const el=document.getElementById("p-count");
   /* Cycle 39 (947): #123 aur link wala # hashtag nahi hai, pehlay
@@ -3557,15 +3555,18 @@ const MEDIA_SIZES={"Instagram":"1080x1350 photo, 1080x1920 reel","YouTube":"1280
 function renderPreview(){
   const plat=previewPlatform||document.getElementById("p-platform").value;
   const info=pvInfo(plat),lim=info.limit;
-  let text=document.getElementById("p-text").value;
-  // Cycle 14 (382): preview mein bhi wahi shakl jo publish hogi
-  if(plat==="X (Twitter)"&&hasVisible(document.getElementById("p-variant-x").value))text=document.getElementById("p-variant-x").value; /* Cycle 32 (798) */
-  if((plat==="LinkedIn Profile"||plat==="LinkedIn Page")&&hasVisible(document.getElementById("p-variant-li").value))text=document.getElementById("p-variant-li").value; /* Cycle 21 (560) */
+  const choice=captionChoice(plat,document.getElementById("p-text").value,readComposerVariants()),text=choice.text;
   const media=document.getElementById("p-media").value.trim();
   paintComposerMedia(media);
   const comment=preserveText(document.getElementById("p-comment").value); /* Cycle 32 (798) */
   const date=document.getElementById("p-date").value,time=document.getElementById("p-time").value;
   document.getElementById("pv-who").textContent=plat+" preview";
+  const targetPlatform=document.getElementById("p-platform").value;
+  document.getElementById("pv-route").textContent=
+    (plat===targetPlatform?"Queue caption: ":"Preview only. Queue destination: "+targetPlatform+". Showing ")+
+    (choice.source===X_PLATFORM?"X caption":choice.source?choice.source+" caption":"main caption")+
+    (plat==="LinkedIn Page"&&choice.source==="LinkedIn Profile"?" (inherited)":"")+".";
+
   const mh=document.getElementById("media-hint");
   if(mh)mh.textContent=MEDIA_SIZES[plat]?plat+" recommended media size: "+MEDIA_SIZES[plat]+".":"";
   const pvSel=document.getElementById("pv-select");if(pvSel&&pvSel.value!==plat)pvSel.value=plat;
@@ -3629,14 +3630,14 @@ function renderBestTimes(){
 }
 renderBestTimes();
 document.getElementById("pv-select").addEventListener("change",e=>{previewPlatform=e.target.value;renderPreview();});
-["p-text","p-media","p-comment","p-date","p-time","p-variant-x","p-variant-li"].forEach(id=>{
+["p-text","p-media","p-comment","p-date","p-time","p-variant-x","p-variant-li","p-variant-li-page"].forEach(id=>{
   document.getElementById(id).addEventListener("input",renderPreview);
 });
 document.getElementById("p-platform").addEventListener("change",()=>{previewPlatform=null;renderAccountSelect();renderPreview();});
 document.getElementById("p-account").addEventListener("change",e=>{
   try{localStorage.setItem("sm-account-"+document.getElementById("p-platform").value,e.target.value)}catch(err){}
   paintComposerAccountHint();renderPreview();});
-["p-text","p-comment","p-variant-x","p-variant-li"].forEach(id=>document.getElementById(id).addEventListener("input",updateCount));
+["p-text","p-comment","p-variant-x","p-variant-li","p-variant-li-page"].forEach(id=>document.getElementById(id).addEventListener("input",updateCount));
 document.getElementById("p-platform").addEventListener("change",updateCount);
 function addCustomItem(){
   const kind=document.getElementById("custom-kind").value;
@@ -3867,8 +3868,7 @@ function importCSV(input,kind){
         /* Cycle 23 (623): draft/review lambi ho sakti hai; ready/
            posted par asal shakl (variant ho to wahi) limit mein ho */
         const csvStatus=csvStatus38; /* Cycle 38 (928) */
-        const csvVariant=csvVariants[plat]||(plat==="LinkedIn Page"?csvVariants["LinkedIn Profile"]:"");
-        const csvEffective=(typeof csvVariant==="string"&&csvVariant.trim())?csvVariant:text;
+        const csvEffective=captionChoice(plat,text,csvVariants).text;
         if(charCount(text)>70000||charCount(getRaw(r,"comment"))>5000||hasBadChars(text)||hasBadChars(getRaw(r,"comment")) /* Cycle 28 (724) + Cycle 29 (745) */
           ||(["ready","posted"].includes(csvStatus)&&(captionLength(plat,csvEffective)>(LIMITS[plat]||70000)||charCount(getRaw(r,"comment"))>Math.min(5000,LIMITS[plat]||5000)))){skipped++;return;}
         const p={id:uid(),order:nextOrder(),platform:plat,account:normHandle40(get(r,"account"))||defaultAccountFor(plat), /* Cycle 40 (957) */
@@ -3994,7 +3994,7 @@ function paintDraftState(){
     ?"Draft saved at "+new Date(draftSavedAt).toLocaleTimeString("en",{hour:"numeric",minute:"2-digit"})+"."
     :"Draft restored from this device.")+mediaNote:"";
 }
-["p-text","p-media","p-comment","p-date","p-time","p-variant-x","p-variant-li"]
+["p-text","p-media","p-comment","p-date","p-time","p-variant-x","p-variant-li","p-variant-li-page"]
   .forEach(id=>document.getElementById(id).addEventListener("input",()=>{
     if(id==="p-media"){draftMediaNeedsReattach=false;localMediaName="";mediaRevision++;}
     saveComposerDraft();
@@ -5020,7 +5020,7 @@ async function applyTryIt(){
     crossSel.forEach(name=>{
       if(name===data.platform)return;
       const lim=LIMITS[name]||2200;
-      const rawVariant=data.variants?data.variants[name]:"";const txt=(typeof rawVariant==="string"&&rawVariant.trim())?rawVariant:data.text; /* Cycle 19 (501) */
+      const txt=captionChoice(name,data.text,data.variants).text; /* Cycle 19 (501) */
       if(captionLength(name,txt)>lim){skipped.push(name);return;}
       if(charCount(data.comment||"")>Math.min(5000,lim)){skippedComment.push(name);return;} /* Cycle 29 (741) */
       // chuna hua account wahan bhi hai to wohi, warna us platform ka

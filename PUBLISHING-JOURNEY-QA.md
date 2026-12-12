@@ -89,3 +89,9 @@ Reproduce with `python scripts/qa_user_journeys.py` and `env -u NODE_USE_ENV_PRO
 - X captions now use the published weighted rules via the pinned twitter-text parser. The same bundled parser is used by the web app, HTTP API, MCP and scheduler. In tests, 141 emoji exceeded 280, while 256 ASCII characters, a space and a long valid URL fit exactly. The weighted preview keeps the link intact; this is not a live publish test or a guarantee of account-specific limits.
 - Other caption counts and first-comment limits are OmniSocial checks, not live provider approvals. The first-comment field and preview show when text is over the app limit or the preview excerpt is shortened.
 - Bulk status changes explain why selected posts were skipped, even when none changed. Browser checks at 390/1440 verify the same post stays editable as a draft, a corrected first comment can move it to Ready, and no extra post is created. See [X character-count documentation](https://docs.x.com/fundamentals/counting-characters) and [twitter-text source](https://github.com/twitter/twitter-text).
+
+## Sequential audit, Pass 09: platform caption variants
+
+- LinkedIn Profile and LinkedIn Page now have separate caption fields. Editing one no longer overwrites the other. A Page without its own caption inherits the Profile caption; if neither is set it uses the main caption. Preview, limit checks and Queue/Copy resolve this in the same order.
+- X explicitly uses the full main caption when its variant is blank. Switching preview platforms shows which caption is displayed and which destination stays selected for the queue.
+- Chromium 390/1440 checks exercise draft reload, weighted X URLs, exact queue/clipboard output, Profile and Page edits, cancel, and Page inheritance. A local API test also covers blank Page fallback. No provider was contacted.

@@ -207,7 +207,7 @@ test('Cycle21 tool fixes: host tasdeeq, LinkedIn Page, Karachi tareekh, baqi', (
   }
   assert.ok(app.includes('confirmBackendHost("Reset token'), 'reset token se pehle host tasdeeq');
   assert.ok(app.includes('confirmBackendHost("Verify token")'), 'verify token se pehle host tasdeeq');
-  assert.ok(app.includes('variants["LinkedIn Page"]=vl'), 'LinkedIn Page variant bhi lagti hai');
+  assert.ok(app.includes('"LinkedIn Page":"p-variant-li-page"') && app.includes('[platform,"LinkedIn Profile"]'), 'LinkedIn Page variant bhi lagti hai');
   assert.ok(app.includes('p.date=todayInTz(p.timezone)'), 'bulk posted date post ke timezone par');
   assert.ok(!app.includes('p.text.slice(0,28)'), 'calendar emoji nahi kaat-ta');
 });

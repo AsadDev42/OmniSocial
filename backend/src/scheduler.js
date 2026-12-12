@@ -369,7 +369,8 @@ function effectiveText(post) {
     const v = typeof post.variants === 'string' ? JSON.parse(post.variants || '{}') : post.variants;
     // Cycle 22 (581): LinkedIn Page par Profile variant bhi hai
     const own = v && typeof v === 'object'
-      ? (v[post.platform] || (post.platform === 'LinkedIn Page' ? v['LinkedIn Profile'] : '')) : '';
+      ? (hasVisible(v[post.platform]) ? v[post.platform]
+        : (post.platform === 'LinkedIn Page' ? v['LinkedIn Profile'] : '')) : '';
     if (typeof own === 'string' && hasVisible(own)) return own; // Cycle 32 (797): variant asal shakl mein publish/share hoti hai
   } catch { /* kharab variants par asal text */ }
   return post.text;

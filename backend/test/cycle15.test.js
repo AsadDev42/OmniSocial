@@ -193,7 +193,7 @@ test('Cycle15 418: CORS origin ke akhir wala slash masla nahi', async () => {
 test('Cycle15 404-407/410-412/416/420-423: tool walay fix mojood hain', () => {
   const appJs = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.ok(appJs.includes('sliceChars(_clean(val),LIMITS[k])'), 'variant 3000 par nahi kat-ti'); // Cycle 18 (480) + Cycle 27 (703)
-  assert.ok(appJs.includes('doosray platforms ki variant edit mein nahi urti'));
+  assert.ok(appJs.includes('posts.find(p=>p.id===editId)?.variants'));
   assert.ok(appJs.includes('phone wali photo reload par nahi urti'));
   assert.ok(appJs.includes('base64 ka poora text preview mein nahi chapta'));
   assert.ok(appJs.includes("normAcc(x.account)===normAcc(account)"), 'analytics @ grouping');

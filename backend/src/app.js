@@ -711,8 +711,8 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
     if (['ready', 'posted'].includes(merged.status) && merged.platform && LIMITS[merged.platform]) {
       // Cycle 22 (581): LinkedIn Page par Profile wali variant bhi
       // chalti hai, jaisay tool preview/copy mein hai
-      const variantText = variants[merged.platform]
-        || (merged.platform === 'LinkedIn Page' ? variants['LinkedIn Profile'] : '');
+      const variantText = hasVisible(variants[merged.platform]) ? variants[merged.platform]
+        : (merged.platform === 'LinkedIn Page' && hasVisible(variants['LinkedIn Profile']) ? variants['LinkedIn Profile'] : '');
       const effective = (typeof variantText === 'string' && variantText.trim()) ? variantText : (merged.text || ''); // Cycle 19 (501): khali variant asal caption ko limit se nahi bachati
       if (captionCount(merged.platform, effective) > LIMITS[merged.platform]) {
         return { error: `${merged.platform} ki limit ${LIMITS[merged.platform]} characters hai, caption chhota karo ya variant likho` };
