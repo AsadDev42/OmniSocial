@@ -1,5 +1,7 @@
 # OmniSocial — Skills aur MCP Applied
 
+> Purani report hai (2026-12-12). Asal haal ab ISSUES-150.md aur ALL-CHECKS.md mein hai, is file ki ginati purani ho sakti hai.
+
 Tarih: 2026-12-12. Asad ki Git collections ki har skill/MCP ko OmniSocial ke
 khilaf check kiya gaya: jo relevant thi wo asal mein implement hui, jo nahi
 thi us ki wajah likhi hai. Sirf naam nahi lagaya gaya.
@@ -160,3 +162,24 @@ Git se dobara recheck mein ye naya use/implement verify hua:
   section B mein likha hai — scheduler ke andar render nahi hota,
   paisa approval ke baghair nahi.
 - Poora haal COMPLETE-REPORT.md mein hai.
+
+## E) @aiagently "100 Things to Install in Claude" (2026-12-12)
+
+Source: https://www.instagram.com/p/DgvJia0CJHx/ — asal 100 wali list
+comment "100" ke peeche hai, post mein nahi. Is liye list install nahi
+ki; us ki categories ko apni asal installed skills se mila kar
+OmniSocial check kiya. Usool wahi: 100 sab nahi, kaam ki 3-5.
+
+| Category | Asal skill/tool jo use hua | OmniSocial mein haal |
+|---|---|---|
+| Design / frontend | UI/UX Pro Max, Unslop, frontend-design, web-design-guidelines, modern-web-guidance | Design tokens, clean UX, live preview, koi AI label nahi; design checklist 98/100 dono jagah |
+| SEO / marketing | claude-seo, geo-optimizer, competitor skills, humanizer | SEO 292 checklist verdict, schema, sitemap, llms.txt, sach wali English copy |
+| Security | Agency Security Engineer role, secret scan | CSP dono pages, noopener links, encrypted tokens, koi secret repo mein nahi |
+| Testing / browser | Node test suite, QA role har button/handler | Backend tests pass, duplicate id nahi, toota link nahi, har onclick ka function mila |
+| Docs / writing | Humanizer usool, docs pack | 20+ docs, counts sach, roadmap mein jhoota dawa nahi |
+| Automation / MCP | BulkPublish, Upload-Post, PostFast, apna MCP server | Connect aik baar, disconnect marzi se, scheduler, analytics hook tayyar |
+| Video / media | Video collection 105 repos | Scheduler ke andar render nahi hota, verdict section B mein hai |
+
+Is pass mein naya code change zaroorat nahi para: check mein koi toota
+link, duplicate id, missing handler ya secret nahi mila. Jo baqi hai
+wo Asad ke step hain (section D): BulkPublish connect, GitHub Pages.
