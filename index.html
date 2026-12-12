@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#141415">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; media-src 'self' data:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>OmniSocial Tool — Free Social Media Scheduler</title>
 <meta name="description" content="Open OmniSocial: free social media scheduler with post queue, content calendar, brand outreach and analytics. No login, data stays in your browser.">
@@ -177,8 +177,9 @@
         </div>
         <div class="field"><label class="flabel" for="p-media">Media</label>
           <input id="p-media-file" type="file" accept="image/*,video/*" aria-label="Choose media from your device">
-          <p class="hintline">Choose an image up to 1.5 MB, or paste a media link below.</p>
-          <input id="p-media" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Media link" placeholder="https://example.com/media"></div>
+          <p class="hintline">Attach a small image or video (up to 1.5 MB), or paste a media link.</p>
+          <input id="p-media" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Media link" placeholder="https://example.com/media">
+          <div class="row"><span class="meta-text" id="attached-media" role="status"></span><button type="button" class="plain" id="remove-media" hidden data-act="removeComposerMedia" data-ev="click">Remove media</button></div></div>
         <div class="field"><label class="flabel" for="p-comment">First comment or hashtags</label>
           <input id="p-comment" autocapitalize="off" spellcheck="false" aria-label="First comment or hashtags" placeholder="#videoeditor #reels"><div class="chips" id="tag-suggest" aria-label="Hashtag sets"></div></div>
         <div class="field"><label class="flabel" for="p-recycle">Repeat</label>

@@ -8,7 +8,7 @@
 .pv-tag{color:var(--color-accent-hover);font-weight:var(--weight-medium)}
 .pv-cut{color:var(--color-danger);text-decoration:line-through;text-decoration-thickness:2px;background:color-mix(in srgb,var(--color-danger) 12%,transparent)}
 .pv-media-box{aspect-ratio:16/9;display:grid;place-items:center;text-align:center;border-radius:var(--radius-lg);background:var(--color-surface-raised);color:var(--color-text-secondary);padding:var(--space-4);word-break:break-all}
-.pv-media-box img{max-width:100%;max-height:320px;border-radius:var(--radius-md);object-fit:cover}
+.pv-media-box :is(img,video){max-width:100%;max-height:320px;border-radius:var(--radius-md);object-fit:contain}
 .pv-comment{margin-top:var(--space-3);padding-top:var(--space-3);border-top:1px solid var(--color-border);color:var(--color-text-secondary)}
 .pv-comment b{color:var(--color-text)}
 .pv-specific{margin-top:var(--space-3);padding:var(--space-3);border:1px dashed var(--color-border-strong);border-radius:var(--radius-md);color:var(--color-text-secondary);font-size:var(--text-sm);line-height:1.55}

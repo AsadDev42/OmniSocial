@@ -359,6 +359,7 @@ try{if(localStorage.getItem("sm-save-marker")==="1"){
 let notes=store.get("sm-notes",{}),posts=store.get("sm-posts",[]),stats=store.get("sm-stats",[]),outreach=store.get("sm-outreach",[]),connected=store.get("sm-connected",{}),bio=store.get("sm-bio",[]),inbox=store.get("sm-inbox",[]);
 let editId=null,toastTimer=null,preEditDraft=null;
 let draftSaveFault=false,draftSavedAt=0,draftMediaNeedsReattach=false;
+let localMediaName="",mediaRevision=0,checkingMediaRevision=-1;
 /* Employees: team ki list is browser mein rehti hai, backend ki zarurat nahi.
    Post kis employee ko di gayi, wo alag nakshe (post id -> employee id) mein
    hai, taake post ki apni shakl aur server sync na badle. */
@@ -387,6 +388,10 @@ const safeBioUrl=u=>{const raw=String(u||"").trim();const mail39=/^mailto:([^\s@
 /* Cycle 15 (405): phone wali photo reload par nahi urti.
    Cycle 23 (617): phone wali photo/video asal base64 shakl aur had
    mein ho, warna save ke baad reload par chup chaap ur jati thi */
+const LOCAL_MEDIA_EXTENSIONS=Object.freeze({
+  "image/png":"png","image/jpeg":"jpg","image/gif":"gif","image/webp":"webp","image/avif":"avif","image/bmp":"bmp",
+  "video/mp4":"mp4","video/webm":"webm","video/ogg":"ogv","video/quicktime":"mov","video/x-m4v":"m4v"
+});
 const dataMediaOk=v=>{if(typeof v!=="string"||v.length>2100000)return false;const m=/^data:(image|video)\/[a-z0-9.+-]+;base64,([A-Za-z0-9+/]+={0,2})$/i.exec(v.trim());if(!m)return false;const b=m[2];return b.length%4!==1&&(!b.includes("=")||b.length%4===0);}; /* Cycle 28 (727): adhoori base64 photo nahi hai */
 /* Cycle 13 (346): local id uid() se banti hai jo 1 arab se bari
    hoti hai. Pehle numId usay 0 kar deta tha, is liye har local post/
@@ -749,7 +754,8 @@ function postHTML(p,selectable){
     ${manualReady?'<p class="desc mt2">Manual publishing. Copy the caption, publish on the selected platform, then mark it posted here.</p>':""}
     ${(p.result_reach||p.result_saves||p.result_clicks)?`<div class="desc mt2">Result: reach ${Number(p.result_reach||0).toLocaleString("en")}, saves ${Number(p.result_saves||0).toLocaleString("en")}, clicks ${Number(p.result_clicks||0).toLocaleString("en")}</div>`:""}
     ${p.history&&p.history.length?`<details class="desc mt2"><summary>History (${p.history.length})</summary>${p.history.slice().reverse().map(h=>esc(h.at)+" — "+esc(h.what)).join("<br>")}</details>`:""}
-    ${safeUrl(p.media)?`<div class="meta mt2">Media: <a href="${esc(safeUrl(p.media))}" target="_blank" rel="noopener noreferrer">${esc(p.media)}</a></div>`:""}
+    ${safeUrl(p.media)?`<div class="meta mt2"><a href="${esc(safeUrl(p.media))}" target="_blank" rel="noopener noreferrer">Open media link</a></div>`
+      : localMediaExtension(p.media)?`<div class="meta mt2"><span>Media stored in this browser</span><button type="button" class="plain" data-act="downloadPostMedia" data-ev="click" data-args='[${numId(p.id)}]'>Download media</button></div>`:""}
   </div><div class="acts">
     <button type="button" class="plain" aria-label="Move up in queue" title="Move up" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},-1]'>↑</button>
     <button type="button" class="plain" aria-label="Move down in queue" title="Move down" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},1]'>↓</button>
@@ -1044,6 +1050,7 @@ function paintTzHint(){
 }
 function resetComposerSettings(){
   draftMediaNeedsReattach=false;
+  localMediaName="";mediaRevision++;
   // Post save ke baad agli post chup chaap purani setting mein na jaye:
   // qism, workspace aur file reset, timezone sirf yaad wali pasand par
   // wapis (hint mein saaf likha hai ke ye yaad rehti hai).
@@ -1071,6 +1078,7 @@ function collectComposerDraft({forStorage=false}={}){
   return {text:v("p-text"),platform:v("p-platform"),account:v("p-account"),
     date:v("p-date"),time:v("p-time"),status:v("p-status"),
     media:forStorage&&/^data:/.test(media)?"":media,
+    mediaName:!forStorage&&/^data:/.test(media)?localMediaName:"",
     mediaDropped:(forStorage&&/^data:/.test(media))||(!media&&draftMediaNeedsReattach), /* Cycle 24 (641): phone wali photo draft mein nahi rehti, ye sach saath rehta hai */
     comment:v("p-comment"),
     variantX:v("p-variant-x"),variantLi:v("p-variant-li"),
@@ -1122,6 +1130,7 @@ function applyComposerDraft(d){
   set("p-text",d.text||"");set("p-date",d.date||"");set("p-time",d.time||"");
   set("p-status",d.status||"draft");set("p-media",d.media||"");
   draftMediaNeedsReattach=!!d.mediaDropped&&!d.media;
+  mediaRevision++;localMediaName=/^data:/.test(d.media||"")?(d.mediaName||""):"";
   set("p-comment",d.comment||"");set("p-variant-x",d.variantX||"");
   set("p-variant-li",d.variantLi||"");set("p-type",d.type||"post");
   if(d.tz)set("p-tz",d.tz);
@@ -1208,6 +1217,7 @@ async function addPost(){
   // Cycle 11 (319): duplicate confirm khula ho to doosra click doosri
   // post nahi banata
   if(addPostBusy)return;
+  if(checkingMediaRevision===mediaRevision)return toast("Wait for the attached file to finish checking before saving.");
   addPostBusy=true;
   try{await addPostInner();}finally{addPostBusy=false;}
 }
@@ -1310,7 +1320,7 @@ async function addPostInner(){
   if(wsId||(editingPost&&editingPost.server_id)){
     /* Cycle 15 (405): phone wali photo server par nahi jati, team
        post ke liye link lazmi hai, ye pehle saaf batao */
-    if(/^data:/.test(data.media))return fieldError("Uploaded images stay in this browser. Use an HTTPS media link for a team post.",mediaEl);
+    if(/^data:/.test(data.media))return fieldError("Local files stay in this browser. Remove the file and use an HTTPS media link for a team post.",document.getElementById("remove-media"));
     if(!backend.token)return fieldError("Sign in to save a team post, or switch to Personal.",document.getElementById("p-workspace"));
     if(wsObj&&wsObj.role==="viewer")return fieldError("Viewers cannot create posts. Ask an admin to change your role.",document.getElementById("p-workspace"));
     if(wsObj&&wsObj.role==="editor"&&["ready","posted"].includes(data.status))
@@ -1397,6 +1407,7 @@ async function editPost(id){
   document.getElementById("p-time").value=p.time||"";
   document.getElementById("p-status").value=p.status;
   document.getElementById("p-text").value=p.text;
+  mediaRevision++;localMediaName="";
   document.getElementById("p-media").value=p.media||"";
   document.getElementById("p-comment").value=p.comment||"";
   document.getElementById("p-recycle").value=p.recycle||0;
@@ -3459,10 +3470,59 @@ let previewPlatform=null;
 const avatarTextColor=hex=>{const m=/^#([0-9a-f]{6})$/i.exec(String(hex||""));if(!m)return "#fff";
   const n=parseInt(m[1],16),lum=(0.2126*(n>>16&255)+0.7152*(n>>8&255)+0.0722*(n&255))/255;
   return lum>0.6?"#141415":"#fff";};
-function loadMediaPreview(btn){const img=document.createElement("img");img.src=btn.dataset.url;
-  img.alt="Post ki photo ka preview";img.loading="lazy";img.referrerPolicy="no-referrer";
-  img.onerror=()=>btn.replaceWith(document.createTextNode("Could not load the image. Check the link."));
-  btn.replaceWith(img);}
+function localMediaExtension(value){
+  if(!dataMediaOk(value))return "";
+  const mime=value.slice(5,value.indexOf(";")).toLowerCase();
+  return Object.hasOwn(LOCAL_MEDIA_EXTENSIONS,mime)?LOCAL_MEDIA_EXTENSIONS[mime]:"";
+}
+function downloadPostMedia(id){
+  const post=posts.find(p=>p.id===id);
+  const ext=localMediaExtension(post?.media);
+  if(!ext)return toast("No downloadable file is stored for this post.");
+  const link=document.createElement("a");
+  link.href=post.media;link.download="omnisocial-post-"+id+"."+ext;
+  document.body.appendChild(link);link.click();link.remove();
+}
+function paintComposerMedia(value){
+  if(!value) localMediaName="";
+  const local=/^data:/i.test(value);
+  const link=document.getElementById("p-media"),remove=document.getElementById("remove-media");
+  link.hidden=local;
+  remove.hidden=!value&&!draftMediaNeedsReattach;
+  document.getElementById("attached-media").textContent=local
+    ?(localMediaName||(/^data:video\//i.test(value)?"Attached video":"Attached image"))+" • stored in this browser only"
+    :"";
+}
+function removeComposerMedia(){
+  mediaRevision++;localMediaName="";draftMediaNeedsReattach=false;
+  const link=document.getElementById("p-media");
+  link.value="";
+  document.getElementById("p-media-file").value="";
+  clearChangedComposerFieldError("p-media","remove-media");
+  renderPreview();saveComposerDraft();link.focus();toast("Media removed.");
+}
+function loadMediaPreview(btn){
+  const box=btn.closest(".pv-media-box");
+  if(!box||btn.getAttribute("aria-disabled")==="true")return;
+  const source=safeUrl(btn.dataset.url);
+  if(!source.startsWith("https://"))return;
+  let status=box.querySelector('[role="status"]');
+  if(!status){status=document.createElement("p");status.setAttribute("role","status");box.append(status);}
+  box.querySelector("img")?.remove();
+  btn.setAttribute("aria-disabled","true");
+  status.textContent="Loading image preview…";
+  const img=document.createElement("img");
+  img.alt="Post image preview";img.className="pv-img";img.referrerPolicy="no-referrer";
+  img.onload=()=>{
+    btn.removeAttribute("aria-disabled");btn.textContent="Reload image preview";
+    status.textContent="";box.append(img);
+  };
+  img.onerror=()=>{
+    btn.removeAttribute("aria-disabled");btn.textContent="Retry image preview";
+    status.textContent="Could not load the image. Check the link or try again.";
+  };
+  img.src=source;
+}
 const pvInfo=plat=>PLATFORM_DEFS.find(p=>p.name===plat)||PLATFORM_DEFS[0];
 const pvTags=t=>esc(t).replace(/(^|[^\p{L}\p{N}_\/:.;#])(#(?=[\p{L}\p{N}_]*[\p{L}_])[\p{L}\p{N}_]+)/gu,'$1<span class="pv-tag">$2</span>'); /* Cycle 35 (856): URL/email wala # aur #123 hashtag nahi, lookbehind bhi nahi (purana Safari) */
 function pvSpecific(plat,text){
@@ -3486,6 +3546,7 @@ function renderPreview(){
   if(plat==="X (Twitter)"&&hasVisible(document.getElementById("p-variant-x").value))text=document.getElementById("p-variant-x").value; /* Cycle 32 (798) */
   if((plat==="LinkedIn Profile"||plat==="LinkedIn Page")&&hasVisible(document.getElementById("p-variant-li").value))text=document.getElementById("p-variant-li").value; /* Cycle 21 (560) */
   const media=document.getElementById("p-media").value.trim();
+  paintComposerMedia(media);
   const comment=preserveText(document.getElementById("p-comment").value); /* Cycle 32 (798) */
   const date=document.getElementById("p-date").value,time=document.getElementById("p-time").value;
   document.getElementById("pv-who").textContent=plat+" preview";
@@ -3507,7 +3568,9 @@ function renderPreview(){
     <div>${text?pvTags(visible)+(cut?`<span class="pv-cut" title="This section exceeds the character limit.">${pvTags(cut)}${textCount>lim+280?"…":""}</span>`:""):'<span class="placeholder">Write a caption to see the preview.</span>'}</div>
     ${pvSpecific(plat,text)}
     ${media?(/^data:image\//i.test(media)
-      ?`<div class="pv-media-box mt3"><img src="${esc(media)}" alt="Post ki photo ka preview" class="pv-img"></div>` /* Cycle 15 (405): base64 ka poora text preview mein nahi chapta */
+      ?`<div class="pv-media-box mt3"><img src="${esc(media)}" alt="Attached image preview" class="pv-img"></div>` /* Cycle 15 (405): base64 ka poora text preview mein nahi chapta */
+      :/^data:video\//i.test(media)&&localMediaExtension(media)
+      ?`<div class="pv-media-box mt3"><video class="pv-img" controls preload="metadata" aria-label="Attached video preview" src="${esc(media)}"></video></div>`
       :/\.(png|jpe?g|gif|webp|avif)(\?|#|$)/i.test(media)&&safeUrl(media).startsWith("https://")
       ?`<div class="pv-media-box mt3"><button type="button" class="ghost" data-url="${esc(safeUrl(media))}" data-act="loadMediaPreview" data-ev="click" data-args='["$this"]'>Load image preview from its source</button></div>`
       :`<div class="pv-media-box mt3">Photo / video<br>${esc(/^data:/.test(media)?"File stored in this browser only":media)}</div>`):""}
@@ -3642,7 +3705,7 @@ async function useMediaInComposer(url){
   const el=document.getElementById("p-media");
   if(el.value.trim()&&el.value.trim()!==url
     &&!(await askConfirm("The composer already has media. Replace it with this link?")))return;
-  el.value=url;
+  el.value=url;mediaRevision++;localMediaName="";draftMediaNeedsReattach=false;
   openSection("composer");renderPreview();saveComposerDraft();
   toast("Media link added to Composer.");
 }
@@ -3903,7 +3966,7 @@ function paintDraftState(){
 }
 ["p-text","p-media","p-comment","p-date","p-time","p-variant-x","p-variant-li"]
   .forEach(id=>document.getElementById(id).addEventListener("input",()=>{
-    if(id==="p-media")draftMediaNeedsReattach=false;
+    if(id==="p-media"){draftMediaNeedsReattach=false;localMediaName="";mediaRevision++;}
     saveComposerDraft();
   }));
 window.addEventListener("beforeunload",e=>{
@@ -4816,7 +4879,7 @@ function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function toggleAllPlatforms(){showAllPlatforms=!showAllPlatforms;renderPlatformChips();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={discardComposerDraft,openSettings,closeAndSettings,copyManualComment,clearQueueDate,openEmployeeFromComposer,sendToEmployee,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,copyManualComment,clearQueueDate,openEmployeeFromComposer,sendToEmployee,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta
@@ -4882,6 +4945,7 @@ async function applyTryIt(){
   document.getElementById("p-text").value=text;
   document.getElementById("p-comment").value=cleanComment; /* Cycle 31 (791) */
   const cleanMedia=media&&safeUrl(media).length<=500?safeUrl(media):""; /* Cycle 28 (725) */
+  mediaRevision++;localMediaName="";draftMediaNeedsReattach=false;
   document.getElementById("p-media").value=cleanMedia;
   openSection("composer");updateCount();renderPreview();saveComposerDraft();
   document.getElementById("p-text").focus();
@@ -5170,20 +5234,53 @@ async function applyTryIt(){
     const inp=document.getElementById("slot-times");if(inp&&!inp.value)inp.value=slots.join(", ");
     const hint=document.getElementById("slot-hint");if(hint)hint.textContent="Queue waqt: "+slots.join(", ")+" (change time slots in Library)";
   }
-  // 3) Media upload: sirf link tha, phone se photo chunna hi nahi tha
   const fileEl=document.getElementById("p-media-file");
-  if(fileEl)fileEl.addEventListener("change",()=>{
-    const f=fileEl.files&&fileEl.files[0];fileEl.value="";if(!f)return; /* Cycle 16 (438): wahi file dobara chun sakte ho */
-    if(!/^(image|video)\//.test(f.type||"")||/svg/i.test(f.type||""))return toast("Choose a photo or video. SVG files are not supported."); /* Cycle 36 (889) */
+  if(fileEl)fileEl.addEventListener("change",async()=>{
+    const f=fileEl.files?.[0];fileEl.value="";if(!f)return; /* Cycle 16 (438): select the same file again */
+    const revision=++mediaRevision;
+    if(!Object.hasOwn(LOCAL_MEDIA_EXTENSIONS,f.type.toLowerCase()))return toast("Choose a supported image or video. SVG files are not supported."); /* Cycle 36 (889) */
     if(f.size>1500000)return toast("Files over 1.5 MB cannot be saved locally. Paste a media link instead.");
-    const r=new FileReader();
-    r.onload=()=>{document.getElementById("p-media").value=r.result;renderPreview();saveComposerDraft();toast("Image added: "+f.name);};
-    /* Cycle 36 (889): file parhi na jaye to khamoshi nahi, saaf wajah */
-    r.onerror=()=>toast("Could not read the file. Try another image or video.");
-    r.onabort=()=>toast("The upload was interrupted. Try again.");
-    r.readAsDataURL(f);
+    checkingMediaRevision=revision;
+    try{
+      const value=await new Promise((resolve,reject)=>{
+        const r=new FileReader();
+        r.onload=()=>resolve(r.result);r.onerror=reject;r.onabort=reject;r.readAsDataURL(f);
+      });
+      if(revision!==mediaRevision)return;
+      if(!localMediaExtension(value)||!await canPreviewLocalMedia(value)){
+        if(revision===mediaRevision)toast("Could not preview this file. Choose a supported, undamaged file or use a media link.");
+        return;
+      }
+      if(revision!==mediaRevision)return;
+      localMediaName=f.name;draftMediaNeedsReattach=false;
+      document.getElementById("p-media").value=value;
+      clearChangedComposerFieldError("p-media","remove-media");
+      renderPreview();saveComposerDraft();toast("Media attached: "+f.name);
+    }catch(e){
+      if(revision===mediaRevision)toast("Could not read the file. Try another image or video.");
+    }finally{
+      if(revision===checkingMediaRevision)checkingMediaRevision=-1;
+    }
   });
-  // media data URL ko safeUrl rokta tha, is liye addPost check se pehle nahi, preview mein dikhao
+  function canPreviewLocalMedia(value){
+    return new Promise(resolve=>{
+      const video=/^data:video\//i.test(value);
+      const el=document.createElement(video?"video":"img");
+      let finished=false;
+      const finish=ok=>{
+        if(finished)return;
+        finished=true;clearTimeout(timer);el.onerror=el.onload=el.onloadedmetadata=null;
+        el.removeAttribute("src");if(video)el.load();
+        resolve(ok);
+      };
+      const timer=setTimeout(()=>finish(false),8000);
+      el.onerror=()=>finish(false);
+      if(video){
+        el.preload="metadata";el.onloadedmetadata=()=>finish(el.videoWidth>0);
+      }else el.onload=()=>finish(el.naturalWidth>0);
+      el.src=value;
+    });
+  }
   const tz=document.getElementById("p-tz");
   if(tz){let draftTz="";try{const dv2=JSON.parse(localStorage.getItem("sm-composer-draft-v2")||"null");
       if(dv2&&dv2.tz)draftTz=dv2.tz;}catch(e){}

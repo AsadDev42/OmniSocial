@@ -77,3 +77,9 @@ Reproduce with `python scripts/qa_user_journeys.py` and `env -u NODE_USE_ENV_PRO
 - Form errors are linked to the actual invalid field, and an earlier error is removed when that field changes or a time suggestion corrects it. Confirming draft discard starts on **Cancel**; Escape preserves the draft.
 - Keyboard-only navigation in Chromium at 390/1440 exercised Tab, Shift+Tab, Space, Escape, and the command palette, saved one Ready post to the expected account, and left existing queue records untouched on cancel. This is not a full screen-reader or browser compatibility certification.
 - Reference: [W3C modal dialog guidance](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/) and [WCAG focus order](https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html).
+
+## Sequential audit, Pass 07: media validation and manual handoff
+
+- A new local file replaces the previous attachment only after the browser can read and preview it. Damaged, unsupported or oversized files leave the previous file and draft untouched. Local files show a name or type instead of raw data, have a Remove media action, and can be downloaded from the saved personal queue for manual publishing.
+- Explicit HTTPS previews now show an error and a retry on failure. Supported local videos have playback controls. Media saved to a personal queued post stays in that browser; local files on an unsaved draft still require reattachment after reload.
+- Chromium 390/1440 checked valid PNG and WebM fixtures, damaged and oversized file refusal, working and missing HTTPS fixtures, exact bytes downloaded after reloading the queue, and team-mode refusal of a local file before a synthetic workspace write. No live provider upload or format guarantee.
