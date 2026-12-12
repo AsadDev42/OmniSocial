@@ -3,7 +3,7 @@
 **Saaray social, aik jagah.** OmniSocial aik free social media management
 product hai jahan Instagram, LinkedIn, Facebook, YouTube, TikTok, X aur
 Threads aik hi tool se manage hotay hain: post likhna, schedule, calendar,
-brand outreach, analytics aur AI agent teams. Dark/light design, Roman Urdu
+brand outreach aur analytics. AI agent teams ka plan website/AGENTS.md par hai, tool mein Agents section nahi. Dark/light design, Roman Urdu
 interface. Default data user ke apnay browser mein rehta hai; aik optional
 backend bhi hai jo chalao to sync server par ho jata hai. Publish abhi
 copy-paste hai, seedha publish BulkPublish MCP connect honay ke baad hoga.
@@ -30,15 +30,15 @@ copy-paste hai, seedha publish BulkPublish MCP connect honay ke baad hoga.
   platform ki character limit warning (X 280, Threads 500, Instagram 2200,
   LinkedIn 3000), caption templates, "Sab Platforms Ke Liye Copy"
 - **Queue** — search, status filter, edit, duplicate, copy, status cycle
-  (draft → ready → posted)
+  (draft → review → ready → posted)
 - **Calendar** — mahina view, aaj highlight, post chips, weekly content plan
-- **Accounts** — 10 accounts, rang walay platform dots, followers/notes
+- **Accounts** — 22 account entries set up (4 Instagram samait, 19 platform types), rang walay platform dots, followers/notes
 - **Connect Accounts** — BulkPublish ke zariye har platform OAuth se connect,
   connected/not checklist jo browser mein save hoti hai
-- **Outreach** — brand list, status (sent/followup/replied), day 3+ aur
-  day 7+ follow-up due warnings
-- **Agents** — 5 AI agent teams ke cards (Market Research, Growth Planner,
-  Creative Studio, Meta Ads, Outreach), poora plan AGENTS.md mein
+- **Outreach** — brand list, status (sent/followup/followup2/replied/closed),
+  day 3+ aur day 7+ follow-up due warnings
+- **Agent teams** — tool mein Agents section nahi hai; 5 AI agent teams
+  ka asal haal website par hai, poora plan AGENTS.md mein hai
 - **Analytics** — followers/reach record aur bar graph
 - **Library** — hashtag bank, AI prompt bank, data export/import backup
 
@@ -57,17 +57,25 @@ copy-paste hai, seedha publish BulkPublish MCP connect honay ke baad hoga.
 - Default koi server nahi, koi login lazmi nahi, data sirf user ke
   browser (localStorage) mein
 - Optional backend (`backend/`) chalao to login karke data server par
-  sync ho jata hai (68 endpoints, 170 tests, BACKEND.md). Backend band ho
-  ya chalaya hi na ho to tool localStorage par pehle ki tarah chalta hai
-- Password kabhi nahi manga jata; accounts sirf official OAuth se
-  BulkPublish par connect hotay hain
+  sync ho jata hai (endpoints/tests ki ginati BACKEND.md mein hai).
+  Backend band ho ya chalaya hi na ho to tool localStorage par chalta
+  hai, lekin team/workspace, asal connection status, server sync,
+  scheduler publish queue aur client share link band rehtay hain.
+  Team mein sirf workspace posts aur connections share hotay hain;
+  outreach, analytics, inbox aur accounts har user ke personal hain
+- Password kabhi nahi manga jata; accounts BulkPublish ke apnay
+  connect screen se connect hotay hain <!-- Cycle 28 (729) -->
 - API key sirf user ki apni local config mein rehti hai, Git mein kabhi nahi
 
 ## Pricing
 
 **Free.** Poora product muft hai:
 - Tool aur website open source, MIT license (LICENSE file, GitHub repo)
-- BulkPublish ka free plan MCP ke liye kaafi hai
+- BulkPublish ka free plan MCP ke liye hai, lekin us ki had saaf hai:
+  sirf 3 channels connect hotay hain aur roz sirf 1 post publish hoti
+  hai. Is se zyada chahiye to ya doosra free MCP backup (Upload-Post/
+  PostFast) istemal karo, ya copy-paste wala tareeqa; OmniSocial ke
+  liye paid plan lazmi nahi hai
 - Koi paid subscription, koi credit, koi chhupa kharcha nahi
 - Agar koi user apni marzi se kisi service ka paid plan le to wo us ka
   apna faisla hai, OmniSocial ke liye zaroori nahi
@@ -78,13 +86,13 @@ copy-paste hai, seedha publish BulkPublish MCP connect honay ke baad hoga.
 - [x] v1 — accounts, post queue, hashtags, templates, best times,
       weekly plan, analytics, AI prompts
 - [x] v2 — dark VIP design, sidebar, dashboard, visual calendar,
-      search/edit/duplicate, outreach module, agents section,
-      export/import fix
+      search/edit/duplicate, outreach module, export/import fix.
+      (Agents section tool mein nahi hai, plan website/AGENTS.md par hai)
 - [x] Website — landing page SEO ke saath
 - [x] Ready product pack — PRODUCT, ONBOARDING, MCP-CONNECT, CHANGELOG,
       Connect Accounts section
-- [x] Optional backend — Express + SQLite, 68 endpoints, scheduler,
-      apna MCP server (14 tools), 170 tests pass; tool mein login/sync,
+- [x] Optional backend — Express + SQLite, 70 endpoints, scheduler,
+      apna MCP server (14 tools), 287 tests pass; tool mein login/sync,
       backend na ho to localStorage mode
 - [x] Light theme, PWA install + offline, delete undo, inline validation
 
@@ -101,10 +109,12 @@ copy-paste hai, seedha publish BulkPublish MCP connect honay ke baad hoga.
 - [ ] WhatsApp/email outreach aur reply tracking auto update
 
 ### Baad mein
-- [ ] Unified inbox (comments/DM aik jagah) MCP ke zariye
-- [ ] Analytics MCP se auto aana, manual entry khatam
+- [ ] Unified inbox ka auto-pull (comments/DM khud ana) MCP ke zariye;
+      abhi inbox mein record haath se/MCP data se ata hai, khud nahi khinchta
+- [ ] Analytics live auto aana; abhi manual record hai aur backend ka
+      refresh hook sirf tab kaam karega jab asal live source connect ho
 - [ ] Media library (videos/photos/templates aik jagah)
-- [x] Bulk schedule aur evergreen recycle (ban chukay hain; CSV import abhi baqi hai)
+- [x] Bulk schedule, evergreen recycle aur CSV import/export (posts aur brands, ban chukay hain)
 
 ## Rules jo product mein built-in hain
 

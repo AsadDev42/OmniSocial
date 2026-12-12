@@ -16,8 +16,10 @@ hai. Backend na chalao to kuch bhi browser se bahir nahi jata.
   sanitize hota hai (status whitelist, id numeric, lambai ki had, sirf safe links).
   Kharab ya banayi hui backup file se script nahi chal sakta.
 - **Secrets**: repo mein koi API key, password ya token nahi hai.
-  `mcp.json` mein sirf placeholder `YAHAN_APNI_KEY_DAALO` hai. Asli key sirf
-  apni machine ki local copy mein daalo, Git mein kabhi nahi.
+  Tracked `mcp.json` mein koi key hai hi nahi aur BulkPublish server bhi
+  nahi hai (sirf apna OmniSocial, Upload-Post, PostFast). BulkPublish ki
+  asli key sirf `mcp.local.json` mein daalo (`mcp.local.json.example` se
+  copy karke), wo gitignore mein hai, Git mein kabhi nahi jati.
 - **CSP**: dono pages par Content-Security-Policy meta hai, bahir ka script
   aur object band hai, form sirf apni site par submit ho sakta hai.
   Website ka `connect-src 'self'` hai, wo kahin phone nahi karti. Tool ka
@@ -29,7 +31,7 @@ hai. Backend na chalao to kuch bhi browser se bahir nahi jata.
 - **Tracking**: koi analytics, cookie ya pixel nahi.
 - **Load-time sanitize**: purana ya kharab localStorage load par bhi wahi
   whitelist/safe-link check se guzarta hai jo import par lagta hai.
-- **Service worker** (cache v2): sirf apni site ki app-shell files cache
+- **Service worker** (cache v27): sirf apni site ki app-shell files cache
   karta hai (offline ke liye), sirf kamyab (ok) jawab cache hota hai,
   backend API (`/api/`) aur health check kabhi cache nahi hotay aur unhein
   haath bhi nahi lagata, bahir ki request ko bhi nahi. Data kahin nahi bhejta.
@@ -45,7 +47,7 @@ hai. Backend na chalao to kuch bhi browser se bahir nahi jata.
   koi bhi script parh sakta hai; is liye token 1 din mein expire hota
   hai aur Backend logout ya password badalna server par bhi puranay
   saaray token band kar deta hai (token_version). Password bhool jao
-  to server par `node src/reset-password.js email naya-password` chalao.
+  to server par `node src/reset-password.js email` chalao.
 - Har query prepared statement hai, input validation har field par hai,
   rate limit hai (auth 20/15 minute, API 300/minute per IP), CORS sirf
   allowlist origins ko hai.

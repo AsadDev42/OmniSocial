@@ -7,9 +7,11 @@ outreach aur analytics. Har step chhota hai, kul mila kar 15-20 minute.
 ## Step 0 — Tool kholo (1 minute)
 
 1. `index.html` browser mein kholo (ya GitHub Pages wali link jab live ho)
-2. Left sidebar mein saaray sections hain: Dashboard, Post Likho, Queue,
-   Calendar, Accounts, Connect Accounts, Outreach, Agents, Analytics,
-   Library
+2. Left sidebar mein saaray sections hain: Aaj ka haal (dashboard),
+   Post likho, Posts ki line (queue), Mahina (calendar), Brands ko DM
+   (outreach), Mere accounts, Connect karo, Number aur growth
+   (analytics), Meri team, Save ki hui cheezain (library). Tool mein
+   Agents section nahi hai, agent teams ka plan website/AGENTS.md par hai
 3. Koi login nahi chahiye. Data tumharay browser mein save hota hai
 
 > Note: browser badlo ya data saath le jana ho to Library se Export kar
@@ -33,7 +35,7 @@ hotay hain. Poori tafseel MCP-CONNECT.md mein hai, short version ye hai:
    platform ka checkbox **Connected** par tick kar do, taake checklist
    save ho jaye
 6. Agar AI assistant (Muse/Antigravity) se bhi chalana hai to
-   MCP-CONNECT.md follow karke API key apni local `mcp.json` mein daalo
+   MCP-CONNECT.md follow karke API key apni local `mcp.local.json` mein daalo (repo wali `mcp.json` mein BulkPublish hai hi nahi)
 
 > Connect kiye baghair bhi tool chalta hai: post likho, queue mein rakho,
 > copy karke khud platform par paste kar do. Abhi yehi asal tareeqa hai.
@@ -51,8 +53,8 @@ hotay hain. Poori tafseel MCP-CONNECT.md mein hai, short version ye hai:
    karnay ke liye tayyar hai
 6. **Queue Mein Daalo** dabao — post save ho gayi
 
-Shortcut: neeche caption templates hain (Reel Hook, Before/After, Client
-Result, Tutorial, LinkedIn Post, Offer). Kisi par click karo, wo
+Shortcut: neeche caption templates hain (Reel hook, Before / after,
+Client ka result, Tutorial, LinkedIn post, Slots wali post). Kisi par click karo, wo
 composer mein aa jayega, phir apnay hisaab se badal lo.
 
 Sab platforms par aik saath bhejna hai to **Sab Platforms Ke Liye Copy**
@@ -64,7 +66,7 @@ dabao — har platform ki limit ke hisaab se caption copy ho jayega.
 2. **Calendar** section mein poora mahina nazar aata hai, har din ki
    posts chips ki shakal mein, aaj ka din highlight hota hai
 3. **Queue** mein search aur status filter se koi bhi post dhundo,
-   edit karo, duplicate karo, ya status badlo (draft → ready → posted)
+   edit karo, duplicate karo, ya status badlo (draft → review → ready → posted)
 4. Dashboard par agli posts aur Pakistan ke best post times hamesha
    nazar aate hain:
    - Instagram Reels 7-9 PM, LinkedIn Tue-Thu 9-11 AM,
@@ -85,8 +87,10 @@ copy karke khud paste karna hai.
    @asadf_creations) chuno, **Add Karo** dabao
 3. Status ka matlab:
    - **sent** — pehla DM bhej diya
-   - **followup** — follow-up bhej diya
+   - **followup** — pehla follow-up bhej diya
+   - **followup2** — doosra follow-up bhej diya
    - **replied** — brand ne jawab diya
+   - **closed** — baat band, ab follow-up nahi
 4. Tool khud yaad dilata hai: day 3+ par follow-up due, day 7+ par
    doosra follow-up due. Us ke baad ruk jao
 5. Rules yaad rakho: sirf brands/companies, influencers nahi; DM English
@@ -118,11 +122,14 @@ copy karke khud paste karna hai.
 
 ## Optional: backend sync (lazmi nahi)
 
-Tool baghair backend ke poora chalta hai. Agar data doosray device par
+Tool baghair backend ke browser mein chalta hai, lekin team/workspace,
+asal connection status, server sync, scheduler publish queue aur client
+share link backend ke baghair nahi chaltay. Agar data doosray device par
 bhi chahiye to optional backend hai (BACKEND.md): backend chalao/deploy
 karo, phir tool ki Library mein us ka address, email aur password daal
 kar login karo, "Data server par bhejo" se sync ho jayega. Backend band
-ho to tool localStorage par pehle ki tarah chalta rehta hai.
+ho to tool localStorage par chalta rehta hai, upar walay backend walay
+feature band rehtay hain.
 
 ## Masla ho to
 

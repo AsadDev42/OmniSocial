@@ -5,13 +5,16 @@ chalao to data server par save hota hai, har device se milta hai, scheduler
 waqt par post publish queue mein daalta hai, aur AI ko MCP se
 posts/accounts/outreach miltay hain.
 
-Backend bilkul optional hai, product ki shart nahi. Na chalao, deploy na
-karo, ya backend band par jaye — tool pehle ki tarah localStorage par
-chalta rahega, koi feature band nahi hota. Backend sirf do cheezon ke
-liye hai: data ka sync/backup server par, aur scheduler ki publish queue.
+Backend optional hai, lekin sach ye hai ke backend na ho to kuch feature
+band rehtay hain: team/workspace aur approval flow, asal connection
+status/verify, server sync, scheduler publish queue, client share link
+aur backend login. Baghair backend tool localStorage par chalta hai
+(post likhna, queue, calendar, outreach, analytics manual record,
+copy-paste publish), lekin upar walay feature nahi chaltay.
 Publish khud backend bhi nahi karta: BulkPublish key ho to koshish hoti
 hai, na ho to post copy-paste queue mein jati hai (neeche tafseel hai).
-Kul 68 endpoints aur 170 tests hain.
+Kul 70 endpoints hain (ginati neeche hai); tests ki ginati Files walay
+hissay mein hai.
 
 ## Kya hai andar
 
@@ -42,7 +45,7 @@ Phir:
 
 ```
 npm start        # http://localhost:3000
-npm test         # 170 tests
+npm test         # 287 tests
 # Server default sirf 127.0.0.1 par sunta hai. Reverse proxy ke peeche
 # bahar kholna ho to HOST=0.0.0.0 jaan boojh kar lagao (Cycle 9, 269).
 ```
@@ -51,7 +54,12 @@ Tool kholo, Library section mein Backend wala hissa hai. Address
 `http://localhost:3000`, email aur password daal kar Account banao, phir
 "Data server par bhejo". Doosray device par login karke "Server se data lao".
 
-## API endpoints (kul 65, health ke 2 raste samait 66 paths)
+## API endpoints (kul 70 endpoints, health alias samait 71 paths)
+
+Ginati: auth 11 + 7 resources CRUD 28 + analytics extra 3 + baqi 6
+(health, due, queue, queue retry, sync load/save) + connections 5 +
+client share link 6 + team/workspaces 11 = 70. `/api/health` health ka
+alias hai, is liye paths 71 hain.
 
 Auth (11):
 
@@ -65,10 +73,17 @@ Auth (11):
 - `POST /api/auth/change-password`
 - `POST /api/auth/forgot-password` + `POST /api/auth/reset-password` —
   reset token 1 ghanta, aik dafa. Token `AUTH_WEBHOOK_URL` par jata hai
-  (apna email service lagao), API jawab mein kabhi nahi ata, jawab hamesha
-  aam hai taake email hai ya nahi pata na chale
+  (apna email service lagao), API jawab mein kabhi nahi ata. Sach:
+  `AUTH_WEBHOOK_URL` laga hi na ho to jhoota "bhej diya" nahi ata, 503
+  par saaf jawab ata hai ke email service lagi nahi, owner se rabta karo
+  ya owner server par `reset-password` CLI chalaye. Ye jawab sab ko aik
+  jaisa hai, email hai ya nahi ye leak nahi hota. Webhook laga ho aur
+  bhejna fail ho to server log mein ata hai aur jawab mein ishara hai ke
+  email na aye to service ka masla ho sakta hai
 - `POST /api/auth/verify-email` + `POST /api/auth/resend-verify` —
-  register par verify token webhook se jata hai, 24 ghantay mein expire
+  register par verify token webhook se jata hai, 24 ghantay mein expire.
+  Email service na ho to register/resend jawab mein saaf ata hai ke
+  verify email nahi jayegi (resend par 503, webhook fail par 502)
 
 Har resource par 4 (list, create, update, delete), kul 7 resources = 28:
 
@@ -77,22 +92,30 @@ Har resource par 4 (list, create, update, delete), kul 7 resources = 28:
 - `/api/outreach` — brand, from_account, date, status
 - `/api/analytics` — date, platform, followers, reach, engagement, posts_count, source
   - `GET /api/analytics?platform=Instagram&days=30` — platform/range filter (days 7, 30, 90, 365, all)
-  - `GET /api/analytics/summary?days=30` — har platform+account ka haal: latest, growth, engagement %, series, totals
+  - `GET /api/analytics/summary?days=30` — har platform+account ka haal: latest, growth, engagement %, series, totals.
+    Sach: summary `live: false` kehti hai, env set ho to sirf
+    `configured: true` ata hai. Live tab hai jab refresh asal mein kamyab ho
   - `GET /api/analytics/export.csv?platform=&days=` — CSV download
   - `POST /api/analytics/refresh` — live data hook. Sach: live number tab ayega jab social
     accounts MCP/BulkPublish se connect hon aur `.env` mein `ANALYTICS_API_URL` +
     `ANALYTICS_API_KEY` ho. Source ka jawab: `{platforms:[{platform,followers,reach,engagement,posts_count}]}`.
     Connect na ho to `not_connected` jawab ata hai, jhoota number nahi banta
-- `/api/library` — kind (hashtag/prompt/template/note), name, content
+- `/api/library` — kind (hashtag/prompt/template/note/media), name, content
 - `/api/bio-links` — name, url, sort
 - `/api/inbox` — unified inbox: platform, account, sender, message, reply, status (new/read/replied/closed)
 
-Baqi (5):
+Baqi (6):
 
 - `GET /health` — database check ke saath (`/api/health` puranay tool ke liye alias hai)
 - `GET /api/posts/due` — ready posts jin ka waqt aa gaya
 - `GET /api/queue` — publish queue ka haal
-- `GET /api/sync` aur `POST /api/sync` — poora data aik saath load/save
+- `POST /api/queue/:postId/retry` — fail hui ready post dobara publish line mein
+- `GET /api/sync` aur `POST /api/sync` — poora data aik saath load/save.
+  Sach: server par data pehle se ho to push ke saath `base_version`
+  lazmi hai (pull se maujooda `sync_version` lo). Baghair base push,
+  khali array samait, 409 `base_version_required` deti hai aur kuch
+  save/delete nahi hota. Sirf bilkul khali server par pehli push
+  baghair base chalti hai
   (frontend yehi use karta hai). Account ka `platform` asal platform naam hai
   (maslan `Instagram`), pehchan `handle` se alag hoti hai, is liye 4 Instagram
   accounts alag save hotay hain. Post ka `sort_order`, outreach ke saaray
@@ -103,26 +126,46 @@ Connections (5) — aik baar connect, marzi se disconnect (CONNECT-TEAM.md):
 
 - `GET /api/connections` — saaray connected accounts aur status
 - `POST /api/connections/start` aur `POST /api/connections/complete` —
-  OAuth connect flow, token encrypted save, jawab mein kabhi nahi ata
-- `POST /api/connections/:id/refresh` — token refresh hook
+  OAuth connect flow. Complete par provider verify confirm kare tabhi
+  connected lagta hai, warna pending + 409. Token encrypted save,
+  jawab mein kabhi nahi ata
+- `POST /api/connections/:id/refresh` — token refresh. Shart: refresh
+  token hamaray paas ho (direct token mode) aur refresh endpoint set ho.
+  BulkPublish mode mein token/expiry provider ke paas hai, refresh nahi
+  hota aur jawab mein ye saaf ata hai, jhooti "valid hai" tasalli nahi
 - `DELETE /api/connections/:id` — disconnect, token foran delete
 
-Client share link (4):
+Client share link (6):
 
 - `POST /api/posts/:id/share` — sirf dekhne wala link banao (token aik dafa
   milta hai, database mein hash hai, 14 din mein expire)
+- `GET /api/share-links` — owner ko apnay linkon ki list: active/revoked,
+  comment/approve/changes ginati, aakhri comment ka waqt (token kabhi nahi).
+  Team post ke link workspace admin/owner ko bhi dikhtay hain
+- `GET /api/share-links/:id/comments` — us link par aye comment/faislay
+  (sirf link bananay wala ya team admin/owner)
 - `GET /api/share/:token` — public, sirf post aur comments, login nahi
 - `POST /api/share/:token/comment` — client comment/approve/changes
-- `DELETE /api/share/:id` — link band karo
+- `DELETE /api/share/:id` — link band karo (revoke)
 
-Team / workspaces (8):
+Team / workspaces (11):
 
 - `POST /api/workspaces`, `GET /api/workspaces`
+- `PUT /api/workspaces/:id` — naam badalna (owner)
+- `DELETE /api/workspaces/:id` — workspace delete (owner)
+- `POST /api/workspaces/:id/leave` — workspace chhorna; owner jaye to
+  `owner_id` baqi owner par chala jata hai
 - `POST /api/workspaces/:id/invite`, `POST /api/workspaces/:id/accept`
 - `GET /api/workspaces/:id/members`
 - `PUT /api/workspaces/:id/members/:memberId` — role badalna
 - `DELETE /api/workspaces/:id/members/:memberId` — member hatana
 - `GET /api/workspaces/:id/audit` — audit log
+
+Team sharing ka sach: workspace mein sirf posts aur social connections
+share hotay hain. Outreach, analytics, inbox, accounts, library aur
+bio-links har user ke personal hain, team ko nahi dikhtay. API jawab
+mein `sharing` field aur resource list par `scope: personal` ye saaf
+batata hai.
 
 Har API call par `Authorization: Bearer <token>` lazmi hai, health aur
 auth ke ilawa.
@@ -152,8 +195,16 @@ publish queue mein daal deta hai.
 - Key na ho to post `copy_paste` state mein jati hai. Matlab waqt aa gaya
   hai, caption copy karke khud laga do. Queue `GET /api/queue` par dikhti hai.
 
-Sach ye hai ke BulkPublish ka asal publish endpoint account connect honay par
-confirm hoga. Hook tayyar hai, key sirf `.env` se ati hai.
+Sach ye hai ke BulkPublish ka asal publish contract (tool ka naam
+`create_post` aur arguments ki shakal) account connect honay par hi
+confirm hoga, ye payload abhi andaza hai, confirm shuda contract nahi.
+Hook tayyar hai, key sirf `.env` se ati hai. Payload mein platform,
+account, connection se `external_account_id`, `post_type`, timezone,
+text, first comment, media aur idempotency key jata hai. Guzra hua
+waqt `scheduled_at` mein nahi jata, us ki jagah `publish_immediately:
+true` jata hai; mustaqbil ka waqt ho tabhi `scheduled_at` jata hai.
+Provider jawab mein post id/url de to wo publish queue ki detail mein
+save ho jata hai (`provider_post_id` / `provider_post_url`).
 
 ## MCP server (AI ke liye)
 
@@ -176,9 +227,10 @@ Muse / Antigravity / Cursor ki MCP config mein:
 }
 ```
 
-Tools: `list_posts`, `create_post`, `update_post_status`, `delete_post`,
-`list_accounts`, `list_outreach`, `add_outreach`, `analytics_summary`,
-`list_workspaces`, `list_connections`, `list_team_members`, `publish_queue`.
+Tools (kul 14): `list_posts`, `create_post`, `update_post_status`,
+`delete_post`, `list_accounts`, `list_outreach`, `add_outreach`,
+`analytics_summary`, `list_workspaces`, `list_connections`,
+`list_team_members`, `list_inbox`, `update_post_result`, `publish_queue`.
 `list_accounts` asal connections se ata hai (har account alag row).
 Workspace post par approval rule MCP par bhi lagta hai: editor sirf
 draft/review, ready admin/owner karega.
@@ -243,5 +295,5 @@ chaho to karenge. Abhi ke liye SQLite wala backend sab se halka aur free hai.
 - `backend/src/auth.js` — scrypt + JWT
 - `backend/src/scheduler.js` — publish queue worker
 - `backend/mcp-server.js` — MCP tools
-- `backend/test/` — api, connect-team, analytics, cycle3, cycle4, cycle5, cycle6, cycle7, cycle8, cycle9, cycle10, user100, cycle11, cycle12, cycle13 aur cycle14 tests, kul 170 tests, `npm test`
+- `backend/test/` — api, connect-team, analytics, cycle3, cycle4, cycle5, cycle6, cycle7, cycle8, cycle9, cycle10, user100, cycle11, cycle12, cycle13, cycle14, cycle15, cycle16, cycle17, cycle18, cycle19, cycle20, cycle21, cycle22, cycle23, cycle24, cycle25, cycle26, cycle27 aur sach-fixes tests, kul 287 tests, `npm test`
 - `backend/.env.example` — saaray env vars ki list

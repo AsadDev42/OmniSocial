@@ -1,5 +1,5 @@
   *{box-sizing:border-box;margin:0}
-  ::selection{background:var(--color-accent);color:#fff}
+  ::selection{background:var(--color-selection-bg);color:var(--color-selection-text)}
   .skip{position:absolute;left:var(--space-4);top:-48px;background:var(--button-primary-bg);color:var(--button-primary-text);padding:var(--space-3) var(--space-4);border-radius:var(--button-radius);z-index:60;text-decoration:none;font-weight:var(--weight-medium)}
   .skip:focus{top:var(--space-4)}
   body{background:var(--color-bg);color:var(--color-text);font-family:var(--font-sans);display:flex;min-height:100vh;font-size:var(--text-base)}
@@ -123,16 +123,16 @@
   .importlabel:focus-within{box-shadow:var(--focus-ring)}
   @media(pointer:coarse){button.small,button.plain,nav button,.chipbtn,.pvtab,#toast button{min-height:44px;min-width:44px}}
   @media(max-width:760px){input,select,textarea{font-size:var(--text-read)}}
-  @media(forced-colors:active){.panel,.cal{border:1px solid ButtonText}}
-  @media print{aside,#toast{display:none}body{background:#fff;color:#000}main{max-width:none}}
+  @media(forced-colors:active){.panel,.cal{border:1px solid ButtonText}:focus-visible{outline:2px solid Highlight;outline-offset:2px;box-shadow:none}} /* Cycle 27 (709): forced colors mein focus nazar aye */
+  @media print{aside,#toast{display:none}body{background:var(--color-print-bg);color:var(--color-print-text)}main{max-width:none}}
   h1,.pagetitle,.sectitle{text-wrap:balance}.sub,.desc,.text{text-wrap:pretty}
   .field-error{color:var(--color-danger);font-size:var(--text-sm);margin-top:var(--space-2);min-height:18px}
   [aria-invalid="true"]{border-color:var(--color-danger)}
   #toast button{background:none;border:0;color:var(--color-accent-hover);font:inherit;font-weight:var(--weight-semibold);cursor:pointer;padding:0 0 0 var(--space-4);min-height:32px}
   #toast.action{pointer-events:auto}
   .themebtn{margin-top:var(--space-4)}
-  @media(max-width:760px){nav{mask-image:linear-gradient(to right,#000 92%,transparent)}}
-  @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+  @media(max-width:760px){nav{mask-image:linear-gradient(to right,var(--color-mask) 92%,transparent) /* Cycle 24 (651) */}}
+  @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}} /* Cycle 27 (709): fade/pulse bhi band */
   /* Dynamic / interactive layer */
   .syncdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--color-text-secondary);margin-right:var(--space-2);vertical-align:1px}
   .syncdot.on{background:var(--color-success)} .syncdot.busy{background:var(--color-warning)} .syncdot.err{background:var(--color-danger)}
@@ -164,7 +164,7 @@
   .chart .col .v{font-size:var(--text-sm);font-variant-numeric:tabular-nums;color:var(--color-text)}
   .chart .col .k{font-size:var(--text-sm);color:var(--color-text-secondary);text-align:center;word-break:break-word}
   dialog#shortcuts{background:var(--color-surface-deep);color:var(--color-text);border:1px solid var(--color-border-strong);border-radius:var(--radius-lg);padding:var(--space-8);max-width:min(440px,92vw)}
-  dialog#shortcuts::backdrop{background:rgba(0,0,0,.55)}
+  dialog#shortcuts::backdrop{background:var(--color-backdrop)}
   dialog#shortcuts h2{font-size:var(--text-lg);font-weight:var(--weight-medium);margin-bottom:var(--space-4)}
   dialog#shortcuts table{border-collapse:collapse;width:100%;font-size:var(--text-base)}
   dialog#shortcuts td{padding:var(--space-2) 0;border-bottom:1px solid var(--color-border);color:var(--color-text-secondary)}
@@ -231,7 +231,7 @@
   .errbox{padding:var(--space-5) var(--space-2);border-bottom:1px solid var(--color-border);color:var(--color-text-secondary);line-height:1.6}
   .errbox b{color:var(--color-danger);font-weight:var(--weight-medium)}
   dialog.cmd{background:var(--color-surface-deep);color:var(--color-text);border:1px solid var(--color-border-strong);border-radius:var(--radius-lg);padding:0;width:min(560px,94vw);max-height:76vh;box-shadow:var(--shadow-float)}
-  dialog.cmd::backdrop{background:rgba(0,0,0,.55)}
+  dialog.cmd::backdrop{background:var(--color-backdrop)}
   dialog.cmd input{border:0;border-bottom:1px solid var(--color-border);border-radius:0;background:transparent;min-height:52px;font-size:var(--text-md);padding:0 var(--space-5)}
   dialog.cmd input:focus{box-shadow:none}
   .cmd-list{overflow-y:auto;max-height:52vh;padding:var(--space-2)}
@@ -352,7 +352,7 @@
   #connect-list{display:grid;gap:var(--space-2)}
   @media(min-width:980px){#connect-list{grid-template-columns:1fr 1fr}#connect-list .item{height:100%}}
   #connect-list .item{align-items:center}
-  #pv-tabs{mask-image:linear-gradient(to right,#000 94%,transparent)}
+  #pv-tabs{mask-image:linear-gradient(to right,var(--color-mask) 94%,transparent) /* Cycle 24 (651) */}
   .pv-head .who{flex-shrink:0}
   #best-times .more-times{width:100%;text-align:left;background:none;border:0;color:var(--color-accent-hover);font:inherit;font-size:var(--text-sm);cursor:pointer;padding:var(--space-2) 0;min-height:36px}
   details.accept-invite{margin-top:var(--space-8)}
@@ -422,8 +422,8 @@
   /* Cycle 7 (42): apna confirm/prompt dialog, theme ke saath */
   dialog.ask{border:1px solid var(--color-border);border-radius:var(--radius-lg);
     background:var(--color-surface);color:var(--color-text);padding:0;
-    width:min(440px,calc(100vw - 32px));box-shadow:var(--shadow-lg,0 24px 60px rgba(0,0,0,.35))}
-  dialog.ask::backdrop{background:rgba(0,0,0,.45)}
+    width:min(440px,calc(100vw - 32px));box-shadow:var(--shadow-float)}
+  dialog.ask::backdrop{background:var(--color-backdrop-soft)}
   .ask-pad{padding:var(--space-6)}
   .ask-msg{font-size:var(--text-base);line-height:1.6;white-space:pre-line;margin-bottom:var(--space-5)}
   .ask-pad input{width:100%;margin-bottom:var(--space-5)}
@@ -432,3 +432,7 @@
   .share-view textarea{width:100%;min-height:80px;margin-bottom:var(--space-3)}
   .share-view input{width:100%;margin-bottom:var(--space-3)}
 #p-bar{width:0}
+#slot-times{max-width:280px}
+
+  .sync-banner{border:1px solid var(--color-border-strong);border-radius:var(--card-radius);background:var(--color-surface-raised);padding:var(--space-4);margin-top:var(--space-4)}
+  .sync-banner p{color:var(--color-text);margin-bottom:var(--space-3);max-width:44rem}

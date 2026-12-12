@@ -2,7 +2,10 @@
 
 Ye report start se ab tak ka poora hisaab hai. Ginati code, tests aur
 checklists parh kar verify ki gayi hai. Jo cheez abhi sach mein baqi hai,
-wo akhir mein saaf likhi hai, chhupayi nahi.
+wo akhir mein saaf likhi hai, chhupayi nahi. Beech walay hissay jis waqt
+likhay gaye us waqt ki ginati hai (maslan 85 tests wala hissa purana
+hai); asal taaza ginati aur baqi kaam report ke akhir wali sach update
+mein hai, wahi sach mano.
 
 ## Start mein kya tha, ab kya hai
 
@@ -10,11 +13,11 @@ wo akhir mein saaf likhi hai, chhupayi nahi.
 |---|---|---|
 | Tool | Aik HTML file, post likho, queue, calendar, accounts notes, hashtag bank, browser mein data | 10 sections, lagbhag 130 buttons, 19 platforms, har platform ka live preview, drag-drop queue/calendar, bulk schedule, evergreen recycle, approval flow, outreach follow-up, har platform analytics, connect/disconnect, team roles, Ctrl+K, onboarding, light/dark theme, PWA offline |
 | Website | Nahi thi | English website, interactive demo, try-it composer live preview, pricing muqabla toggle, FAQ accordion, SEO schema/sitemap/robots/llms.txt, privacy + help + 404 pages |
-| Backend | Nahi tha, sirf copy-paste | Optional Node/Express + SQLite, 68 endpoints, auth, scheduler publish queue, connections encrypted tokens, team/workspaces, analytics API + CSV, apna MCP server 14 tools, 170 tests |
+| Backend | Nahi tha, sirf copy-paste | Optional Node/Express + SQLite, 70 endpoints, auth, scheduler publish queue, connections encrypted tokens, team/workspaces, analytics API + CSV, apna MCP server 14 tools, 287 tests |
 | Design | Dark VIP, generic cards, AI labels | Proper design system (tokens, type scale, 4pt spacing), UI/UX Pro Max + Unslop, Pinterest reference (pill, soft cards, KPI), clean, messy nahi, koi AI label/slop nahi |
 | Docs | README, MCP setup | 23 markdown files: requirements, design system, design checklist 100, SEO check 292, competitors 10, security, QA, skills applied, all-checks, issues list, connect/team, backend, onboarding, product, changelog |
 
-## Asad ne jo jo diya, sab check hua, kuch missing nahi
+## Asad ne jo jo diya, sab check hua (jo baqi hai wo akhir mein saaf hai)
 
 | Asad ki di hui cheez | Haal |
 |---|---|
@@ -32,7 +35,7 @@ wo akhir mein saaf likhi hai, chhupayi nahi.
 | SEO checklist 292 (Asad wali) | Done 96, partial 38, missing 22, N/A 136. Missing zyada tar live honay ke baad walay hain (GSC/Bing submit, backlinks) |
 | Design checklist 100 | Website 98 done / 2 partial, tool 98 / 2, missing 0. Partial sirf 320px/200% zoom visual check hai, is machine par browser nahi |
 | Security aur har cheez | XSS escape, javascript: links band, import validation, CSP, noopener, encrypted tokens, rate limit, secret scan saaf, koi tracking nahi. SECURITY.md |
-| Proper backend | 68 endpoints, 170 tests pass, scheduler, MCP server, deploy guide BACKEND.md |
+| Proper backend | 70 endpoints, 287 tests pass, scheduler, MCP server, deploy guide BACKEND.md |
 | Requirements aur broken flows, aik aik button/card | REQUIREMENTS.md + QA-REPORT.md: buttons, links, inputs, 15 flows A-to-Z check hue, baad mein har cycle mein dobara |
 | UX basic nahi, pro, clean messy nahi | Onboarding, Ctrl+K, composer chips/preview/ring, queue group + bulk action, calendar hafta/mahina, mobile bottom nav, khali states agla qadam batatay hain |
 | Redesign jahan zaroorat ho | Connect search/filter, dashboard KPI/rail, preview tabs, team, forms card panel, website hero/pricing mobile. Jo saaf tha wahan haath nahi lagaya |
@@ -63,7 +66,7 @@ posts), `video-editing-collection` (105 repos), `muse-tools` (36 folders),
 - **MCP**: BulkPublish MCP (connect/publish ka asal rasta, config
   `mcp.local.json.example` mein, key kabhi git mein nahi),
   Upload-Post MCP aur PostFast MCP (`mcp.json` mein), apna OmniSocial
-  MCP server (12 tools), GitHub MCP (har change push), Chrome DevTools
+  MCP server (14 tools), GitHub MCP (har change push), Chrome DevTools
   MCP tareeqa (browser na honay par Node tests se verify, sach likha hai),
   Filesystem/Git/Fetch/Sequential Thinking/Time reference servers kaam
   ke tareeqay mein.
@@ -106,7 +109,7 @@ ko asal installed skills se mila kar OmniSocial check hua:
 | Design/frontend | UI/UX Pro Max, Unslop, frontend-design, web-design-guidelines | Tokens, clean UX, live preview, design checklist 98/100 |
 | SEO/marketing | claude-seo, geo-optimizer, competitor skills, humanizer | SEO 292 verdict, schema, sitemap, llms.txt, sach wali copy |
 | Security | Agency Security Engineer, secret scan | CSP, noopener, encrypted tokens, koi secret nahi |
-| Testing/browser | Node test suite, QA role | 85/85 tests, duplicate id nahi, toota link nahi, har handler mila |
+| Testing/browser | Node test suite, QA role | Us waqt 85/85 tests thay, ab ginati akhir wali update mein hai. Duplicate id nahi, toota link nahi, har handler mila |
 | Docs/writing | Humanizer usool | 23 docs, counts sach, jhoota dawa nahi |
 | Automation/MCP | BulkPublish, Upload-Post, PostFast, apna MCP | Connect aik baar, disconnect marzi se, scheduler, analytics hook |
 | Video/media | Video collection 105 repos | Scheduler mein render nahi, verdict likha hai |
@@ -129,7 +132,8 @@ Sab se saaf tracked hisaab 40-agent cycle ka hai.
 | Competitors + interactive + connect/team + platforms + analytics + redesign passes | Features asal mein lagay aur un ke flow fix hue, har pass ki report CHANGELOG/docs mein hai |
 | **40-agent cycle (har agent 150 issues)** | **Check ke waqt Cycle 6 tak ho chuka tha: kul 214 issues list hue (95 BUG, 119 IMP), 202 fix, 12 khulay.** Cycle 2 mein 16, Cycle 3 mein 40, Cycle 4 mein 45, Cycle 5 mein 48, Cycle 6 mein 53 fix hue. Cycle aagay chal raha hai, asal taaza haal ISSUES-150.md mein hai |
 
-40-agent cycle ke 12 khulay issue sach mein ye hain: inline styles
+Us waqt (Cycle 6 par) 40-agent cycle ke 12 khulay issue ye thay.
+Baad ke cycles mein in mein se kai band hue, taaza haal akhir mein hai: inline styles
 baqi, ginati wali copy kuch jagah, apna confirm dialog, asal BulkPublish
 publish test (Asad ke account ke baad), email verify, CSP sakht karna,
 live honay ke baad GSC/Bing check, tool file alag CSS/JS mein todna,
@@ -137,9 +141,10 @@ unified inbox, post-wise live analytics, client share link, brand-wise
 calendar. In mein se kai Asad ke connect/live step ke baad hi band
 hongay, baqi cycle ke aglay agents ke liye list mein hain.
 
-## Final verify (is report ke waqt)
+## Final verify (is hissay ke likhnay ke waqt, purani ginati)
 
-- Backend tests: **85/85 pass** (`npm test`)
+- Backend tests: us waqt **85/85 pass** thay (`npm test`). Taaza ginati
+  akhir wali sach update mein hai, ye wali purani hai
 - JS syntax: tool, website, backend saari files, MCP server, sw.js pass
 - Schema JSON-LD parse ok, sitemap XML valid, manifest/mcp.json valid
 - Duplicate id koi nahi, toota local link nahi, emoji zero,
@@ -164,8 +169,16 @@ Code parh kar, tests chala kar aur counts gin kar verify kiya hai.
    bhej sakta. Files repo folder mein tayyar hain.
 
 ## Final update — 2026-12-12 shaam (end-to-end)
-- 40-agent cycle Cycle 10 tak: kul 295 issues list, **293 fix**, sirf 2 khulay — 70 asal BulkPublish test (Asad ke account connect ke baad) aur 102 live SEO check (GitHub Pages on ke baad). Dono code se nahi, Asad ke steps se band honge.
-- Backend: **68 endpoints**, MCP server **14 tools**, tests **170/170 pass**.
+- 40-agent cycle Cycle 24 tak: kul 651 issues list, **649 fix**, sirf 2 khulay — 70 asal BulkPublish test (Asad ke account connect ke baad) aur 102 live SEO check (GitHub Pages on ke baad). Dono code se nahi, Asad ke steps se band honge.
+- Backend: **70 endpoints**, MCP server **14 tools**, tests **287/287 pass**.
 - Launch pack tayyar: terms.html, LAUNCH.md (Asad ke steps verify ke saath), sitemap 4 pages, Render HOST fix .env.example mein.
 - Verify: JS syntax 14/14, toota local link 0, secret scan saaf, emoji 0, AI labels 0.
-- End-to-end haal: website + platform + backend + MCP + team + analytics + inbox + share approval sab complete. Baqi sirf Asad ke steps LAUNCH.md mein hain.
+- End-to-end haal sach mein ye hai: website, tool, backend, apna MCP,
+  team, share approval aur manual analytics banay hue hain, lekin
+  **sab complete nahi hai**. Baqi asal kaam: (1) BulkPublish account
+  connect karke asal publish test — abhi publish copy-paste hai aur
+  backend ka publish contract andaza hai, confirm nahi; (2) live
+  analytics — abhi manual record hai, refresh hook ko asal live source
+  chahiye; (3) inbox auto-pull — comments/DM khud nahi atay, record
+  haath se/MCP data se ata hai; (4) GitHub Pages live + us ke baad SEO
+  check. Asad ke steps LAUNCH.md mein hain.

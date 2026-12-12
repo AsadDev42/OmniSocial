@@ -5,7 +5,7 @@ Idea source: Instagram reel @nodzconnected.ai — "24 AI marketing agents"
 
 OmniSocial ke liye is idea ko 5 teams mein rakha gaya hai. Har team ke neeche
 likha hai ke Asad ke maujooda system mein kya pehle se hai aur kya banana baqi hai.
-Tool ke andar "Agents" section mein yehi 5 teams cards ki shakal mein dikhti hain.
+Sach: tool ke andar "Agents" section nahi hai. Ye 5 teams website par asal haal (kya chal raha hai, kya plan hai) ke saath dikhti hain, aur ye file un ka plan hai.
 
 ## 1. Market Research Agents
 Kaam: roz subah 9 baje trend, competitor aur viral content scan. Aaj kya chal

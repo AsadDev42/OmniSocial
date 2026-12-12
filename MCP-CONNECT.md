@@ -12,14 +12,15 @@ to backup options neeche hain.
 
 **Sab se zaroori rule:** API key sirf tumhari apni local config mein
 rahegi. Key kabhi Git/GitHub mein nahi jayegi, kabhi kisi ko bhejni nahi.
-Password bhi kabhi kisi tool ko nahi dena — accounts sirf official OAuth
-se connect hotay hain.
+Password bhi kabhi kisi tool ko nahi dena — accounts provider
+(BulkPublish) ke apnay connect screen se connect hotay hain, OmniSocial
+password kabhi nahi mangta. <!-- Cycle 28 (729) -->
 
 ## Flow aik nazar mein
 
 1. BulkPublish par free account
 2. OAuth se saaray social accounts connect
-3. API key lo, apni local `mcp.json` mein daalo
+3. API key lo, apni local `mcp.local.json` mein daalo
 4. AI assistant mein MCP add karo
 5. Test command se check karo, phir roz ka kaam shuru
 
@@ -78,27 +79,31 @@ Sach wali baatein:
 3. Key ko kahin public jagah mat likho — na Git mein, na chat mein,
    na screenshot mein
 
-## Step 4 — mcp.json mein key daalo (sirf local)
+## Step 4 — mcp.local.json mein key daalo (sirf local)
 
-Repo mein `mcp.json` pehle se hai, lekin us mein key ki jagah
-`YAHAN_APNI_KEY_DAALO` likha hai. Apni machine par is file ki copy bana
-kar wahan asli key daalo:
+Sach: repo wali tracked `mcp.json` mein BulkPublish server hai hi nahi.
+Us mein sirf teen server hain: apna OmniSocial (`backend/mcp-server.js`),
+Upload-Post aur PostFast, aur koi key nahi hai. BulkPublish ka template
+`mcp.local.json.example` hai. Usay `mcp.local.json` naam se copy karo
+(ye naam gitignore mein hai) aur wahan asli key daalo:
 
 ```json
 {
   "mcpServers": {
     "bulkpublish": {
+      "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@bulkpublish/mcp-server"],
-      "env": { "BULKPUBLISH_API_KEY": "TUMHARI_ASLI_KEY_YAHAN" }
+      "args": ["-y", "@bulkpublish/mcp-server@PIN-EXACT-VERSION"],
+      "env": { "BULKPUBLISH_API_KEY": "YAHAN_APNI_KEY_DAALO" }
     }
   }
 }
 ```
 
-- Ye file sirf tumhari machine par rahegi
-- Agar ye folder Git repo hai to key wali file ko commit kabhi mat karna;
-  repo wali `mcp.json` mein hamesha `YAHAN_APNI_KEY_DAALO` hi rehna chahiye
+- `PIN-EXACT-VERSION` ki jagah asal exact version likho jo tum ne
+  verify kiya ho; baghair version ke npx har dafa naya code chala deta hai
+- Ye file sirf tumhari machine par rahegi, Git mein kabhi nahi jayegi
+- Tracked `mcp.json` mein key kabhi mat daalo
 - Hosted option bhi hai: `https://mcp.bulkpublish.com/mcp` (OAuth wala),
   jahan client support kare wahan ye use kar saktay ho
 
@@ -110,7 +115,7 @@ Backup options (agar BulkPublish kabhi band ho):
 
 ### Muse / Muse
 - MCP settings mein upar wala `bulkpublish` server add karo
-  (command `npx`, args `-y @bulkpublish/mcp-server`, env mein API key)
+  (command `npx`, args `-y @bulkpublish/mcp-server@PIN-EXACT-VERSION` exact version ke saath, env mein API key)
 - Assistant restart karo taake naya MCP load ho jaye
 
 ### Antigravity

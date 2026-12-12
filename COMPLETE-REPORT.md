@@ -1,6 +1,14 @@
 # OmniSocial — Complete Platform Report
 
-> Purani report hai (2026-12-12). Asal haal ab ISSUES-150.md aur ALL-CHECKS.md mein hai, is file ki ginati purani ho sakti hai.
+> **PURANI REPORT — is ki ginati ab sach nahi hai.** Ye 2026-12-12 ke
+> aik puranay recheck ki report hai. Neeche likhay counts (48 endpoints,
+> 53 tests, tool mein 11 sections Agents samait, `mcp.json` mein 4 server)
+> us waqt ke hain aur ab ghalat hain: tool mein Agents section nahi hai,
+> tracked `mcp.json` mein 3 server hain (BulkPublish sirf
+> `mcp.local.json.example` mein hai), aur backend ki asal ginati
+> BACKEND.md mein hai. Asal taaza haal FINAL-REPORT.md, BACKEND.md,
+> ISSUES-150.md aur ALL-CHECKS.md mein dekho, is file ko sirf tareekh
+> samajh kar parho.
 
 Tarih: 2026-12-12. Asad ke kehne par Git se dobara recheck: saari skills,
 MCP, repos aur checklists ke khilaf poora platform dobara parha, jo

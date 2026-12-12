@@ -1,5 +1,9 @@
 # OmniSocial — Saari Checklists, Platforms aur Tools se Check
 
+> Sach note: ye check 2026-12-12 ke aik puranay pass ka hai. Neeche ki
+> ginati (53 tests, 48 endpoints, MCP 12 tools) us waqt ki hai, ab ki
+> nahi. Asal taaza ginati BACKEND.md/FINAL-REPORT.md mein hai.
+
 Tarih: 2026-12-12. Asad ne jo jo platform, tool aur checklist banwayi hai,
 un sab ki list neeche hai. Har aik ke saath likha hai ke OmniSocial ko us
 se kya check kiya gaya aur verdict kya hai. Ye check 40-agent cycle ke
@@ -82,7 +86,7 @@ saath likhi hai, purana number naya bana kar nahi dikhaya.
 | Custom skills (17) | claude-seo, geo-optimizer, ai-visibility-audit, ai-prompt-research, competitive-landscape, competitor-analysis, keyword-clustering, keyword-research, link-prospecting, local-seo, seo-audit, seo-coach, seo-project-setup, seo-report, seo_quality_verification, job_application_runs, the-agency | SEO/GEO/competitor wali OmniSocial par use huin; keyword/local/link wali Pixel2Tech ke liye hain, is chhoti site par N/A; job wali applications ke liye hai |
 | Custom connectors (4) | chrome_devtools, geo_optimizer, google_search_console, openseo | GEO wala use hua; GSC live honay ke baad; baqi Pixel2Tech SEO ke liye |
 | muse-tools (36 folders) | agency-agents, TokenEconomizer, ui-ux-pro-max, unslop, style-dictionary, lucide, radix, mantine, material-ui, ant-design, tailwindcss, storybook, GSAP, motion, three.js, remotion, FFmpeg, whisper, yt-dlp waghera | Design reference walay use hue; video/3D/framework walay is aik-file tool ke liye relevant nahi, wajah SKILLS-APPLIED mein |
-| MCP servers (mcp.json mein 4) | Apna OmniSocial MCP, BulkPublish, Upload-Post, PostFast | Config valid. Asal publish BulkPublish account connect honay ke baad |
+| MCP servers | Tracked `mcp.json` mein 3: apna OmniSocial MCP, Upload-Post, PostFast. BulkPublish sirf `mcp.local.json.example` template mein hai, key local `mcp.local.json` mein jayegi | Config valid. Asal publish BulkPublish account connect honay ke baad |
 | Instagram posts se ayi skills | CodeHype, aiagently, ai.byarsh, sahni.ai, learn.withmeai waghera | Collections mein hain; jo verify nahi huin wo install nahi ki, sach likha hai |
 
 ## Baqi sach mein kya reh gaya

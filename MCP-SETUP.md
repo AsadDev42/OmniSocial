@@ -15,7 +15,7 @@ wo data ke liye hai.
 - 15 platforms, MCP server included, free account: https://app.bulkpublish.com
 - Free plan ki had: 3 channels, roz 1 post (COMPETITORS.md)
 - Hosted MCP: https://mcp.bulkpublish.com/mcp
-- Local: npx -y @bulkpublish/mcp-server
+- Local: npx -y @bulkpublish/mcp-server@PIN-EXACT-VERSION (exact version pin karo, baghair version ke npx har dafa naya code chala deta hai)
 - Tools: create_post, list_channels, upload_media, get_analytics, inbox (DM/comments)
 
 ## Option 2 — Upload-Post MCP
@@ -25,16 +25,18 @@ wo data ke liye hai.
 
 ## Option 3 — PostFast MCP
 - Repo: https://github.com/peturgeorgievv-factory/postfast-mcp
-- Hosted: https://mcp.postfa.st/mcp (OAuth), local: npx -y postfast-mcp
+- Hosted: https://mcp.postfa.st/mcp (OAuth), local: npx -y postfast-mcp@PIN-EXACT-VERSION (exact version pin karo)
 - 11 networks, comments inbox bhi
 
 ## Steps
 1. BulkPublish par free account banao.
 2. Wahan Instagram, LinkedIn, Facebook, YouTube, TikTok, X, Threads connect karo (OAuth, password nahi dena).
-3. API key lo, mcp.json mein daalo (is folder mein ready hai).
-4. Muse / Cursor / Antigravity mein mcp.json add karo.
+3. API key lo, `mcp.local.json.example` ko `mcp.local.json` copy karke
+   key wahan daalo. Tracked `mcp.json` mein BulkPublish server hai hi
+   nahi (us mein apna OmniSocial, Upload-Post aur PostFast hain).
+4. Muse / Cursor / Antigravity mein apni local config add karo.
 5. Phir bolo: "kal 9 baje Instagram aur LinkedIn par ye post schedule karo" — MCP kar dega.
 
 ## Note
-- LinkedIn/Instagram direct API aam user ko nahi milti, is liye ye MCP services beech mein official OAuth se connect karti hain. Yehi sahi aur safe tareeqa hai.
-- Password kabhi kisi tool ko mat do, sirf OAuth connect karo.
+- LinkedIn/Instagram direct API aam user ko nahi milti, is liye ye MCP services beech mein ati hain. Account provider ke apnay connect screen se connect hota hai. <!-- Cycle 28 (729) -->
+- Password kabhi kisi tool ko mat do, provider ke connect screen se connect karo.

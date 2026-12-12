@@ -9,10 +9,19 @@ disconnect karna, aur team add karna.
 2. Connect karo section mein har platform par **Connect karo, aik baar** dabao.
 3. Handle likho, maslan `@pixel_2tech`. BulkPublish ki screen khulegi.
 4. Wahan us platform par aik baar approve kar do. Bas, yehi aik dafa hai.
-5. Wapis OmniSocial mein OK dabao. Status **Connected hai** lag jayega.
+5. Wapis OmniSocial mein OK dabao. Is par backend provider se server-se-server
+   verify karta hai (`BULKPUBLISH_VERIFY_URL` / `UPLOAD_POST_VERIFY_URL`
+   backend `.env` mein set ho tab). Provider confirm kare tabhi status
+   **Connected hai** lagta hai.
 
-Us ke baad bar bar login nahi mangay ga. Connection backend database mein
-save rehta hai, har device se wahi status milta hai.
+Sach wala hisaab: sirf OK dabane se Connected nahi lagta. Verify wala
+rasta set na ho ya provider confirm na kare to connection **pending**
+rehta hai aur API 409 deta hai, jhoota Connected nahi lagta. Backend
+login ke baghair tool mein sirf browser wala nishaan (checklist) lagta
+hai, asal confirm backend se hi hota hai.
+
+Verify ho jaye to bar bar login nahi mangay ga. Connection backend
+database mein save rehta hai, har device se wahi status milta hai.
 
 ## Connection save kaise rehta hai
 
@@ -23,12 +32,19 @@ save rehta hai, har device se wahi status milta hai.
   AES-256-GCM encrypted save hotay hain. Encryption key sirf backend ki
   `.env` mein hai (`TOKEN_ENCRYPTION_KEY`). Token frontend ko kabhi wapis
   nahi bheja jata, Git mein kabhi nahi jata.
-- Token ki expiry date save hoti hai. Expiry qareeb aye to scheduler khud
-  refresh hook chalata hai (`BULKPUBLISH_REFRESH_URL` set ho to) aur naya
-  token encrypted save kar deta hai. Tumhein kuch nahi karna.
-- Refresh na ho sakay ya token expire ho jaye to sirf usi account par
-  **Dobara connect karo** lag jata hai. Baqi accounts chaltay rehtay hain,
-  sab ko dobara login nahi karna parta.
+- Token refresh ki shart saaf hai: refresh tabhi hota hai jab refresh
+  token hamaray paas encrypted save ho (direct token mode) AUR refresh
+  endpoint set ho (`<PROVIDER>_REFRESH_URL` ya `TOKEN_REFRESH_URL`).
+  Dono hon to expiry qareeb anay par scheduler khud refresh karke naya
+  token encrypted save kar deta hai.
+- BulkPublish mode mein token provider ke paas hai, hamaray paas refresh
+  token hai hi nahi, is liye OmniSocial refresh kar hi nahi sakta aur
+  "token valid hai" wali tasalli bhi nahi deta. Expiry/reconnect wahan
+  provider ke paas hai; API jawab mein ye saaf ata hai
+  (`expiry_managed_by: provider`, `refresh_supported: false`).
+- Refresh na ho sakay ya save shuda expiry guzar jaye to sirf usi account
+  par **Dobara connect karo** lag jata hai. Baqi accounts chaltay rehtay
+  hain, sab ko dobara login nahi karna parta.
 
 ## Disconnect, jab marzi ho
 
@@ -113,6 +129,12 @@ Approval flow: editor post likh kar **review** mein bhejta hai. Admin ya
 owner dekh kar **ready** karta hai, tab schedule chalta hai. Editor khud
 approve nahi kar sakta, backend rok deta hai.
 
+Team sharing ka sach: workspace mein sirf **posts aur social connections**
+share hotay hain. Outreach, analytics, inbox, accounts, library aur
+bio-links har user ke **personal** hain, team ko nahi dikhtay (in mein
+workspace_id hai hi nahi). API jawab mein bhi ye saaf ata hai
+(`sharing` field aur resource list par `scope: personal`).
+
 ## Security ka hisaab
 
 - Tokens: encrypted at rest, frontend/Git mein kabhi nahi.
@@ -128,7 +150,8 @@ approve nahi kar sakta, backend rok deta hai.
 ## API ka khulasa
 
 - `POST /api/connections/start` — connect shuru, provider page + state
-- `POST /api/connections/complete` — approve ke baad connection save
+- `POST /api/connections/complete` — provider verify confirm kare tab
+  connected save hota hai, warna pending rehta hai aur 409 ata hai
 - `GET /api/connections` — status list, token kabhi nahi
 - `DELETE /api/connections/:id` — disconnect, token delete
 - `POST /api/connections/:id/refresh` — token refresh hook
@@ -136,5 +159,9 @@ approve nahi kar sakta, backend rok deta hai.
 - `GET /api/workspaces/:id/members` — members list
 - `POST /api/workspaces/:id/invite` — email invite, token aik baar
 - `POST /api/workspaces/:id/accept` — invite token se join
+- `PUT /api/workspaces/:id` — workspace naam badalna (owner)
+- `DELETE /api/workspaces/:id` — workspace delete (owner)
+- `POST /api/workspaces/:id/leave` — workspace chhorna; owner jaye to
+  owner_id baqi owner par chala jata hai
 - `PUT/DELETE /api/workspaces/:id/members/:memberId` — role badalna, hatana
 - `GET /api/workspaces/:id/audit` — audit log

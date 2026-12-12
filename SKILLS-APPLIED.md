@@ -41,7 +41,7 @@ Sources: `mcp-skills-plugins` (top 50 + installed + posts),
 ### MCP aur connectors
 | MCP | Haal |
 |---|---|
-| BulkPublish MCP (hosted `https://mcp.bulkpublish.com/mcp` + local `@bulkpublish/mcp-server`) | `mcp.json` + `MCP-CONNECT.md` mein config tayyar, tool mein Connect Accounts checklist. Account/password Asad ka step hai |
+| BulkPublish MCP (hosted `https://mcp.bulkpublish.com/mcp` + local `@bulkpublish/mcp-server`) | Config `mcp.local.json.example` + `MCP-CONNECT.md` mein tayyar hai; tracked `mcp.json` mein BulkPublish hai hi nahi. Tool mein Connect checklist hai. Account/password Asad ka step hai |
 | Upload-Post MCP (`https://mcp.upload-post.com/mcp`) | `mcp.json` mein doosra option, DM replies ke liye documented |
 | PostFast MCP (`https://mcp.postfa.st/mcp`) | `mcp.json` mein teesra option, approval flow documented |
 | GitHub MCP | Repo par har change push, yehi is product ki delivery hai |
