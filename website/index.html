@@ -229,6 +229,20 @@
   .rowitem,.agent{transition:background var(--duration-fast) var(--ease)}
   details{padding-left:var(--space-4);padding-right:var(--space-4);margin:0 calc(var(--space-4) * -1);border-radius:var(--radius-md)}
   details:hover{background:var(--color-surface)}
+
+  /* Redesign pass (2026-12-12): sirf jo hisa basic/messy tha. */
+  .rowitem,.agent{padding-left:var(--space-4);padding-right:var(--space-4);margin-left:calc(var(--space-4) * -1);margin-right:calc(var(--space-4) * -1);border-radius:var(--radius-md)}
+  .rowitem:hover,.agent:hover{background:var(--color-surface)}
+  .tryit textarea,.tryit select,.tryit input{border-radius:var(--radius-md)}
+  .tryit .pv{box-shadow:var(--shadow-float)}
+  .compare td,.compare th{padding-right:var(--space-5)}
+  @media(max-width:640px){
+    .compare{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
+    .compare th,.compare td{min-width:130px}
+    .compare th:first-child,.compare td:first-child{min-width:110px}
+    .rowitem,.agent{margin-left:0;margin-right:0;padding-left:0;padding-right:0}
+    .rowitem:hover,.agent:hover{background:none}
+  }
 </style>
 </head>
 <body>
@@ -252,7 +266,7 @@
   <div class="hero">
     <div>
       <h1>A free social media scheduler for my 10 social accounts, in one file</h1>
-      <p>I'm a video editor. Every day I had to handle 4 Instagram accounts and a long list of other platforms, and every app opened separately. The tool now covers 19 platform types, from Facebook Groups and LinkedIn Pages to Pinterest, Snapchat, WhatsApp Business, Telegram, Discord, Reddit, Google Business Profile, Bluesky, Mastodon and Tumblr. So I built my own free social media scheduler: post queue, content calendar and brand outreach in one place. It worked, so I made it free for everyone.</p>
+      <p>I'm a video editor with 4 Instagram accounts and a long list of other platforms, and every app opened separately. So I built my own scheduler for all 19 platform types I use, from Facebook Groups and LinkedIn Pages to Pinterest, TikTok and WhatsApp Business. Post queue, content calendar and brand outreach in one place. It worked, so I made it free for everyone.</p>
       <div class="row">
         <a class="btn big" href="../index.html">Open the tool</a>
         <a class="quiet" href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener noreferrer">The code is on GitHub</a>
