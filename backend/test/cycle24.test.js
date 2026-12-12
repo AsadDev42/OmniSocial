@@ -276,7 +276,7 @@ test('Cycle24 647-650: share batch, bulk/calendar sach, CSV duplicate', () => {
   assert.ok(app.includes('postDueMs(p)>Date.now()'),
     'calendar drag guzra waqt ready nahi karta');
   const seenAt = app.indexOf('seenCsv.add(csvKey); /* Cycle 24 (650)');
-  const pushAt = app.indexOf('posts.push(p);added++;');
+  const pushAt = app.indexOf('stage.push(p);', seenAt);
   assert.ok(seenAt > 0 && seenAt < pushAt, 'CSV duplicate sahi line par lagta hai');
 });
 

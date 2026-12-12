@@ -534,9 +534,9 @@
     </div>
     <div class="list" id="media-list"></div>
     <h2 class="sectitle">Import and export CSV</h2>
-    <p class="sub mb3">Transfer posts and brands to or from a spreadsheet. Invalid rows are skipped and counted.</p>
+    <p class="sub mb3">Post CSVs exclude Team posts and device files. Imports become personal drafts.</p>
     <div class="row mb4">
-      <button type="button" class="ghost" data-act="exportCSV" data-ev="click" data-args='["posts"]'>Export posts CSV</button>
+      <button type="button" class="ghost" data-act="exportCSV" data-ev="click" data-args='["posts"]'>Export personal posts CSV</button>
       <button type="button" class="ghost" data-act="exportCSV" data-ev="click" data-args='["outreach"]'>Export brands CSV</button>
       <label class="ghost importlabel filelabel">Import posts CSV<input type="file" accept=".csv" class="sr-file" data-act="importCSV" data-ev="change" data-args='["$this","posts"]'></label>
       <label class="ghost importlabel filelabel">Import brands CSV<input type="file" accept=".csv" class="sr-file" data-act="importCSV" data-ev="change" data-args='["$this","outreach"]'></label>

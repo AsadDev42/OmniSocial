@@ -1463,7 +1463,8 @@ function renderAccountSelect(keep){
   const plat=document.getElementById("p-platform").value;
   const samePlatform=sel.dataset.platform===plat;
   const preservingDraft=samePlatform&&!!sel.value&&(!!editId||draftHasContent(collectComposerDraft()));
-  const chosen=keep||(preservingDraft?sel.value:"");
+  const preserveBlank=keep===""||(keep===undefined&&samePlatform&&sel.dataset.unassigned==="true"&&!sel.value);
+  const chosen=preserveBlank?"":keep||(preservingDraft?sel.value:"");
   const saved=accountsForPlatform(plat,{withFallback:false});
   // Cycle 10 (285): edit wali post ka account list mein na ho to wo
   // khamoshi se default par nahi badalta, option ban kar rehta hai
@@ -1472,13 +1473,14 @@ function renderAccountSelect(keep){
   const options=missing?[chosen,...saved]:saved;
   let remembered="";try{remembered=localStorage.getItem("sm-account-"+plat)||""}catch(e){}
   sel.dataset.platform=plat;
-  sel.innerHTML=options.length?options.map((h,i)=>{
+  sel.dataset.unassigned=String(preserveBlank);
+  sel.innerHTML=(preserveBlank&&options.length?'<option value="">Choose an account</option>':"")+(options.length?options.map((h,i)=>{
     const unavailable=missing&&i===0;
     const status=unavailable?"":accountConnectionStatus(plat,h);
     const starter=STARTER_ACCOUNTS.some(a=>basePlatform(a.name)===plat&&sameAccount(a.user,h));
     return `<option value="${esc(h)}"${unavailable?' data-missing="true"':""}>${esc(h)}${unavailable?" — unavailable":status==="connected"?" — connected":status==="local_mark"?" — marked locally":starter?" — starter account":""}</option>`;
-  }).join(""):'<option value="">No account selected</option>';
-  sel.value=missing?chosen:exact||(saved.includes(remembered)?remembered:(saved.includes(defaultAccountFor(plat))?defaultAccountFor(plat):saved[0]||""));
+  }).join(""):'<option value="">No account selected</option>');
+  sel.value=preserveBlank?"":missing?chosen:exact||(saved.includes(remembered)?remembered:(saved.includes(defaultAccountFor(plat))?defaultAccountFor(plat):saved[0]||""));
   paintComposerAccountHint();
 }
 function paintComposerReview(){
@@ -2041,6 +2043,7 @@ async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toa
   if(p.workspace_id&&p.status==="review")return decideTeamReview(id,"approve");
   if(p.status==="posted"&&!(await askConfirm("Move this published post back to draft? Existing repeat copies will not change.")))return;
   if(next==="ready"&&!p.date)return toast("Edit the post and choose a date before marking it ready.");
+  if(next==="ready"&&isLocalPersonalPost(p)&&!savedPostAccount(p))return toast("Choose an available account in Edit before marking this post ready.");
   const issue=clockProblem(p);if(issue&&["ready","posted"].includes(next))return toast(issue);
   if(["ready","posted"].includes(next)&&captionLength(p.platform,effectiveVariant(p))>(LIMITS[p.platform]||70000))return toast("The caption is too long for "+p.platform+". Shorten it or add a platform caption before marking it "+STATUS_LABEL[next]+". "); /* Cycle 29 (740) */
   if(["ready","posted"].includes(next)&&charCount(p.comment||"")>Math.min(5000,LIMITS[p.platform]||5000))return toast("The first comment is too long for "+p.platform+". Shorten it before marking the post "+STATUS_LABEL[next]+". "); /* Cycle 28 (722) */
@@ -4677,18 +4680,18 @@ function downloadText(name,text,type){
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
 function exportCSV(kind){
   if(kind==="posts"){
+    const personal=posts.filter(p=>!p.workspace_id);
+    if(!personal.length)return toast("No personal posts to export. Team posts are not included.");
     /* Cycle 15 (411): qism, timezone, variant aur result bhi CSV
        mein jatay hain, wapis import par post adhoori nahi banti.
        Phone wali photo CSV mein nahi jati (base64 se file phoolti hai). */
     const rows=[["date","time","platform","account","status","text","comment","media","recycle","post_type","timezone","variants","result_reach","result_saves","result_clicks"],
-      ...posts.map(p=>[p.date,p.time,p.platform,p.account,p.status,p.text,p.comment,/^data:/.test(p.media||"")?"":p.media,p.recycle,p.post_type||"post",p.timezone||"Asia/Karachi",JSON.stringify(p.variants||{}),p.result_reach||0,p.result_saves||0,p.result_clicks||0])];
+      ...personal.map(p=>[p.date,p.time,p.platform,p.account,p.status,p.text,p.comment,/^data:/.test(p.media||"")?"":p.media,p.recycle,p.post_type||"post",p.timezone||"Asia/Karachi",JSON.stringify(p.variants||{}),p.result_reach||0,p.result_saves||0,p.result_clicks||0])];
     downloadText("omnisocial-posts-"+karachiDate()+".csv",rows.map(r=>r.map(csvCell).join(",")).join("\n")+"\n"); /* Cycle 24 (646) */
     /* Cycle 30 (768): jo CSV mein nahi gaya, wo saaf kaha jata hai */
-    const teamN=posts.filter(p=>p.workspace_id).length;
-    const photoN=posts.filter(p=>/^data:/.test(p.media||"")).length;
-    toast(plural(posts.length,"post","posts")+" exported to CSV"
-      +(teamN?". "+plural(teamN,"team post","team posts")+" will become personal posts if imported":"")
-      +(photoN?". "+plural(photoN,"local photo","device photos")+" omitted from CSV. Export a backup to include them.":""));
+    const photoN=personal.filter(p=>/^data:/.test(p.media||"")).length;
+    toast(plural(personal.length,"personal post","personal posts")+" exported. Team posts were not included."
+      +(photoN?" "+plural(photoN,"device attachment","device attachments")+" omitted; use a backup to include them.":""));
   }else{
     /* Cycle 29 (744): status ki tareekhein bhi jatay hain */
     const historyBrands=new Set(outreach.map(o=>outreachKey(o.brand)));
@@ -4697,7 +4700,8 @@ function exportCSV(kind){
       ...allOutreachBlocks().filter(x=>!historyBrands.has(outreachKey(x.brand)))
         .map(x=>[x.brand,"","","","","","","","","","yes","yes"])];
     downloadText("omnisocial-brands-"+karachiDate()+".csv",rows.map(r=>r.map(csvCell).join(",")).join("\n")+"\n"); /* Cycle 24 (646) */
-    toast(plural(outreach.length,"brand","brands")+" exported to CSV");
+    const protectedBrands=allOutreachBlocks().length;
+    toast(plural(outreach.length,"brand history","brand histories")+" and "+plural(protectedBrands,"do-not-contact entry","do-not-contact entries")+" exported.");
   }
 }
 function parseCSV(text){
@@ -4730,7 +4734,7 @@ function parseCSV(text){
 function importCSV(input,kind){
   const file=input.files[0];input.value="";if(!file)return;
   if(file.size>10485760)return toast("Choose a file under 10 MB.");
-  file.text().then(t=>{
+  file.text().then(async t=>{
     const rows=parseCSV(t);
     if(!rows)return toast("The CSV has invalid quotes. Fix the file and try again. Nothing was imported."); /* Cycle 38 (930) */ /* Cycle 37 (911) */
     if(rows.length<2)return toast("The CSV contains no rows after the header.");
@@ -4740,6 +4744,9 @@ function importCSV(input,kind){
        jeet jata tha, doosra data ghayab ho jata tha */
     const dupHead=head.filter((h,i)=>h&&head.indexOf(h)!==i);
     if(dupHead.length)return toast("Duplicate CSV header: "+dupHead[0]+". Keep one of each header and import again.");
+    const required=kind==="posts"?["platform","text"]:["brand"];
+    const absent=required.filter(h=>!head.includes(h));
+    if(absent.length)return toast("Missing CSV column"+(absent.length===1?": ":"s: ")+absent.join(", ")+". Nothing was imported.");
     /* Cycle 26 (683): export par formula rok ke liye laga
        apostrophe wapis import par caption ka hisa nahi banta */
     /* Cycle 34 (854): " '=x" aur "'=x" export par do apostrophe
@@ -4752,24 +4759,25 @@ function importCSV(input,kind){
        asal hain, trim nahi hotay; formula wala ' utar jata hai. */
     const getRaw=(r,name)=>{const i=head.indexOf(name);
       return unGuard(i>=0?String(r[i]||""):"");};
-    let added=0,skipped=0;
+    let added=0,skipped=0,duplicates=0,prevented=0,teamRows=0;
     if(kind==="posts"){
-      const snap=JSON.parse(JSON.stringify(posts));
-      const seenCsv=new Set(posts.map(x=>x.platform+"\n"+x.text+"\n"+(x.date||"")+"\n"+String(x.account||"").trim().replace(/^@+/,"").normalize("NFC").toLowerCase())); /* Cycle 30 (756) */
+      const baseline=JSON.stringify(posts),personal=posts.filter(p=>!p.workspace_id),stage=[],firstOrder=nextOrder();
+      const postCsvKey=(platform,text,date,account,time,zone)=>JSON.stringify([connKey(platform,account),text,date,time,zone]);
+      const seenCsv=new Set(personal.map(x=>postCsvKey(x.platform,x.text,x.date||"",x.account,x.time||"",x.timezone||"Asia/Karachi"))); /* Cycle 30 (756) */
+      let missingAccounts=0,scheduleChecks=0;
       rows.slice(1).forEach(r=>{
         if(r.length>head.length){skipped++;return;} /* Cycle 25 (664): extra column wala data chup chaap nahi urta */
         const text=getRaw(r,"text"),plat=resolvePlatform(get(r,"platform")); /* Cycle 29 (745) */
+        if(["workspace","workspace_id","workspace_name","team","team_id"].some(field=>{const v=get(r,field);return v&&v!=="0";})){teamRows++;return;}
         /* Cycle 31 (777): na-dikhne wala caption/comment/account aur
            5,000 se zyada post import nahi hotay, sync nahi girta */
-        if(posts.length>=5000){skipped++;return;}
+        if(posts.length+stage.length>=5000){skipped++;return;}
         if(!text.trim()||!hasVisible(text)||!plat){skipped++;return;}
         if(getRaw(r,"comment").trim()&&!hasVisible(getRaw(r,"comment"))){skipped++;return;}
         if(invisibleHandle(get(r,"account"))){skipped++;return;}
         // Cycle 14 (389): duplicate, scheduled in the future posted, kharab
         // date/media chup chaap theek nahi hotay, line skip hoti hai
         const csvDate39=get(r,"date")?(normDate39(get(r,"date"))||normDate39(get(r,"date").split(/[ T]/)[0])):""; /* Cycle 39 (937) + Cycle 40 (970): scheduled_at */
-        const csvKey=plat+"\n"+text+"\n"+csvDate39+"\n"+String(get(r,"account")||defaultAccountFor(plat)).trim().replace(/^@+/,"").normalize("NFC").toLowerCase(); /* Cycle 30 (756) */
-        if(seenCsv.has(csvKey)){skipped++;return;}
         if(get(r,"date")&&!csvDate39){skipped++;return;} /* Cycle 39 (937) */
         if(get(r,"media")&&(!safeUrl(get(r,"media"))||safeUrl(get(r,"media")).length>500)){skipped++;return;} /* Cycle 22 (573) + Cycle 28 (725) */
         /* Cycle 15 (411): ghalat status/time/recycle/qism/timezone
@@ -4792,31 +4800,35 @@ function importCSV(input,kind){
             ||Object.entries(csvVariants).some(([k,v])=>!Object.hasOwn(LIMITS,k)||typeof v!=="string"||hasBadChars(v)||captionLength(k,v)>LIMITS[k]||(v.trim()&&!hasVisible(v)))){skipped++;return;} /* Cycle 31 (777) */ /* Cycle 25 (654) + Cycle 28 (724) */} /* Cycle 20 (535): anjaan platform variant nahi */
         const csvNum=n=>{const v=_num(get(r,n));return get(r,n)&&Number.isFinite(v)&&v>=0&&Number.isInteger(v)&&v<=1000000000000?v:(get(r,n)?-1:0);}; /* Cycle 39 (946): 1,000 / 12.5k */
         if(csvNum("result_reach")<0||csvNum("result_saves")<0||csvNum("result_clicks")<0){skipped++;return;}
-        if(csvStatus38==="posted"&&csvDate39&&(csvDate39>todayInTz(csvTz38)
-          ||(csvTime38&&postDueMs({date:csvDate39,time:csvTime38,timezone:csvTz38})>Date.now()))){skipped++;return;} /* Cycle 38 (928) + Cycle 39 (937) */
-        // Cycle 9 (263): purani had (63206/2200) par text chup chaap kat
-        // jata tha, platform over the character limit post bhi ready ban jati thi
-        /* Cycle 23 (623): draft/review lambi ho sakti hai; ready/
-           posted par asal shakl (variant ho to wahi) limit mein ho */
-        const csvStatus=csvStatus38; /* Cycle 38 (928) */
-        const csvEffective=captionChoice(plat,text,csvVariants).text;
-        if(charCount(text)>70000||charCount(getRaw(r,"comment"))>5000||hasBadChars(text)||hasBadChars(getRaw(r,"comment")) /* Cycle 28 (724) + Cycle 29 (745) */
-          ||(["ready","posted"].includes(csvStatus)&&(captionLength(plat,csvEffective)>(LIMITS[plat]||70000)||charCount(getRaw(r,"comment"))>Math.min(5000,LIMITS[plat]||5000)))){skipped++;return;}
-        const p={id:uid(),order:nextOrder(),platform:plat,account:normHandle40(get(r,"account"))||defaultAccountFor(plat), /* Cycle 40 (957) */
+        if(hasBadChars(text)||hasBadChars(getRaw(r,"comment"))||charCount(text)>70000||charCount(getRaw(r,"comment"))>5000){skipped++;return;}
+        const csvAccount=normHandle40(get(r,"account"))||"";
+        const csvKey=postCsvKey(plat,text,csvDate39,csvAccount,csvTime38,csvTz38);
+        if(seenCsv.has(csvKey)){duplicates++;return;}
+        if(!csvAccount)missingAccounts++;
+        if(csvDate39&&clockProblem({date:csvDate39,time:csvTime38,timezone:csvTz38}))scheduleChecks++;
+        const p={id:uid(),order:Math.min(100000000,firstOrder+stage.length),platform:plat,account:csvAccount, /* Cycle 40 (957) */
           date:csvDate39,time:csvTime38, /* Cycle 39 (937) */
-          status:csvStatus38,text:text, /* Cycle 38 (922/928) */
+          status:"draft",text:text, /* Cycle 38 (922/928) */
           comment:getRaw(r,"comment"),media:safeUrl(get(r,"media")), /* Cycle 29 (745) */
           recycle:csvRecycle38,post_type:csvType38,
           timezone:csvTz38, /* Cycle 38 (920/928) */
           result_reach:csvNum("result_reach"),result_saves:csvNum("result_saves"),result_clicks:csvNum("result_clicks"),
-          workspace_id:null,workspace_name:"",server_id:null,history:[{at:karachiDate(),what:"CSV se ayi"}],variants:csvVariants}; /* Cycle 15 (411) */
-        if(p.status==="ready"&&!p.date)p.status="draft";
-        seenCsv.add(csvKey); /* Cycle 24 (650): skip hui line baad wali sahi line ko duplicate nahi banati */
-        posts.push(p);added++;});
-      if(!store.set("sm-posts",posts)){posts=snap;return;}
-      renderPosts();renderDash();
+          workspace_id:null,workspace_name:"",server_id:null,history:[{at:karachiDate(),what:"Imported as draft"+(csvStatus38!=="draft"?" (CSV status: "+STATUS_LABEL[csvStatus38]+")":"")}],variants:csvVariants}; /* Cycle 15 (411) */
+        seenCsv.add(csvKey); /* Cycle 24 (650): only stage a duplicate key after admitting a valid row. */
+        stage.push(p);});
+      if(stage.length){
+        const title="Import "+plural(stage.length,"personal draft","personal drafts")+"? Account, date and caption should be reviewed. Nothing will be sent or marked Posted."
+          +(missingAccounts?" "+plural(missingAccounts,"record has","records have")+" no account.":"")
+          +(scheduleChecks?" "+plural(scheduleChecks,"schedule needs","schedules need")+" review.":"")
+          +(skipped||duplicates||teamRows?" "+plural(skipped+duplicates+teamRows,"row is","rows are")+" excluded (invalid, duplicate or Team).":"");
+        if(!(await askConfirm(title,{safeDefault:true})))return toast("Import canceled. No posts were added.");
+        if(JSON.stringify(posts)!==baseline)return toast("The queue changed. Choose the CSV again to review a fresh import.");
+        const next=[...posts,...stage];if(!store.set("sm-posts",next))return;
+        posts=next;added=stage.length;renderPosts();renderDash();
+      }
     }else{
       const snap=JSON.parse(JSON.stringify(outreach)),csvBlocks=[];
+      const knownBrands=new Set(outreach.map(o=>outreachKey(o.brand)));
       rows.slice(1).forEach(r=>{
         if(r.length>head.length){skipped++;return;} /* Cycle 25 (664): extra column wala data chup chaap nahi urta */
         const brand=normBrand(get(r,"brand"));
@@ -4826,7 +4838,8 @@ function importCSV(input,kind){
           if(!block)skipped++;return;
         }
         if(outreach.length>=5000){skipped++;return;} /* Cycle 31 (777) */
-        if(!brand||outreach.some(o=>normSearch(o.brand)===normSearch(brand))){skipped++;return;} /* Cycle 27 (705) */
+        if(!brand){skipped++;return;}
+        if(knownBrands.has(outreachKey(brand))){duplicates++;return;} /* Cycle 27 (705) */
         const csvOutDate39=get(r,"date")?normDate39(get(r,"date")):"";if(get(r,"date")&&(!csvOutDate39||csvOutDate39>karachiDate())){skipped++;return;} /* Cycle 14 (389) + Cycle 39 (937) */
         const csvOutStatus38=get(r,"status")?normEnum38(get(r,"status"),OUT_ORDER,""):"sent";if(get(r,"status")&&!csvOutStatus38){skipped++;return;} /* Cycle 38 (928) */ /* Cycle 15 (411) */
         if(charCount(brand)>120||(brand.startsWith("@")&&badHandleShape(brand))||charCount(get(r,"from_account"))>60||linkLikeAccount(get(r,"from_account"))||badHandleShape(get(r,"from_account"))||/^@+$/.test(get(r,"from_account"))||invisibleHandle(get(r,"from_account"))||hasBadChars(getRaw(r,"website_issue")) /* Cycle 31 (777) */||hasBadChars(getRaw(r,"note"))||hasBadChars(getRaw(r,"reply"))||hasBadChars(getRaw(r,"next_action"))||charCount(getRaw(r,"website_issue"))>1000 /* Cycle 28 (724) + Cycle 29 (745) */
@@ -4851,20 +4864,30 @@ function importCSV(input,kind){
           ||csvSd39<date||(csvDates[status]&&csvDates[status]!==csvSd39)){skipped++;return;}
           csvDates[status]=csvSd39;} /* Cycle 39 (937) */
         if(!csvDates[status])csvDates[status]=date;
+        let previous="";for(const step of OUT_ORDER){if(csvDates[step]&&csvDates[step]<previous){skipped++;return;}if(csvDates[step])previous=csvDates[step];}
+        knownBrands.add(outreachKey(brand));
         outreach.push({id:uid(),brand:brand,from:get(r,"from_account")||"" /* Cycle 31 (776) */,date:date,
           status:status,statusDate:csvDates[status],statusDates:csvDates,
           website_issue:getRaw(r,"website_issue"),note:getRaw(r,"note"),
           reply:getRaw(r,"reply"),next_action:getRaw(r,"next_action")});
         added++;});
       if(csvBlocks.length){
+        const already=new Set(allOutreachBlocks().map(o=>outreachKey(o.brand)));
         const next=cleanOutreachBlocks([...outreachBlocks,...csvBlocks]);
+        prevented=next.filter(o=>!already.has(outreachKey(o.brand))).length;
         if(!store.set(OUTREACH_BLOCK_KEY,next)){outreach=snap;return toast("Could not save the do-not-contact records. No brand history was imported.");}
         outreachBlocks=next;
       }
-      if(!store.set("sm-outreach",outreach)){outreach=snap;return;}
+      if(added&&!store.set("sm-outreach",outreach)){outreach=snap;
+        if(prevented)toast("No histories imported. "+plural(prevented,"do-not-contact entry was","do-not-contact entries were")+" saved.");
+        return;
+      }
       renderOutreach();renderDash();
     }
-    toast(added+" added"+(skipped?", "+skipped+" invalid or duplicate rows skipped":""));
+    toast(added+" added"+(kind==="posts"?" as personal drafts":(" · "+plural(prevented,"new do-not-contact entry","new do-not-contact entries")))
+      +(skipped?" · "+plural(skipped,"invalid row","invalid rows")+" skipped":"")
+      +(duplicates?" · "+plural(duplicates,"duplicate","duplicates")+" skipped":"")
+      +(teamRows?" · "+plural(teamRows,"Team row","Team rows")+" not imported":""));
   }).catch(()=>toast("Could not read the CSV. Check the file and try again."));
 }
 async function enableNotifications(btn){
