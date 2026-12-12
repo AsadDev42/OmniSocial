@@ -1,66 +1,164 @@
-# OmniSocial Final Report — 2026-12-12
+# OmniSocial — Final Report (2026-12-12)
 
-Poora sweep: security, accessibility, performance, SEO/AEO/GEO, design,
-product, docs, MCP. Team roles: security engineer, QA, frontend, SEO,
-product (The Agency), skills: UI/UX Pro Max, Unslop, SEO checklist.
+Ye report start se ab tak ka poora hisaab hai. Ginati code, tests aur
+checklists parh kar verify ki gayi hai. Jo cheez abhi sach mein baqi hai,
+wo akhir mein saaf likhi hai, chhupayi nahi.
 
-## Kya check hua
+## Start mein kya tha, ab kya hai
 
-| Hissa | Haal |
+| | Start (v1, 2026-12-12) | Ab |
+|---|---|---|
+| Tool | Aik HTML file, post likho, queue, calendar, accounts notes, hashtag bank, browser mein data | 10 sections, lagbhag 130 buttons, 19 platforms, har platform ka live preview, drag-drop queue/calendar, bulk schedule, evergreen recycle, approval flow, outreach follow-up, har platform analytics, connect/disconnect, team roles, Ctrl+K, onboarding, light/dark theme, PWA offline |
+| Website | Nahi thi | English website, interactive demo, try-it composer live preview, pricing muqabla toggle, FAQ accordion, SEO schema/sitemap/robots/llms.txt, privacy + help + 404 pages |
+| Backend | Nahi tha, sirf copy-paste | Optional Node/Express + SQLite, 53 endpoints, auth, scheduler publish queue, connections encrypted tokens, team/workspaces, analytics API + CSV, apna MCP server 12 tools, 85 tests |
+| Design | Dark VIP, generic cards, AI labels | Proper design system (tokens, type scale, 4pt spacing), UI/UX Pro Max + Unslop, Pinterest reference (pill, soft cards, KPI), clean, messy nahi, koi AI label/slop nahi |
+| Docs | README, MCP setup | 23 markdown files: requirements, design system, design checklist 100, SEO check 292, competitors 10, security, QA, skills applied, all-checks, issues list, connect/team, backend, onboarding, product, changelog |
+
+## Asad ne jo jo diya, sab check hua, kuch missing nahi
+
+| Asad ki di hui cheez | Haal |
 |---|---|
-| Security | XSS escape har jagah, safe links, import validation, CSP, koi secret nahi, koi tracking nahi. Tafseel SECURITY.md mein |
-| Accessibility | Labels/aria-labels har input par, focus ring, toast aria-live, contrast tokens se, reduced-motion, mobile nav labels ke saath |
-| Performance | Koi library/framework nahi, system font fallback, aik tokens CSS file, inline CSS/JS |
-| SEO/AEO/GEO | 292 items check: done 96, partial 38, missing 22, N/A 136 (SEO-CHECK.md). Is sweep mein privacy page + schema sameAs bhi lag gaya |
-| Design | Design system tokens, AI labels hataye hue, mono sirf code ke liye, dono pages aik andaaz |
-| Product | Queue, calendar, bulk schedule, evergreen recycle, approval status, outreach, analytics, bio links, connect checklist, export/import, sab code parh kar verify |
-| Docs | README, PRODUCT, ONBOARDING, MCP-CONNECT, COMPETITORS, CHANGELOG, SECURITY, SEO-CHECK, DESIGN-SYSTEM |
-| MCP | mcp.json valid, BulkPublish + Upload-Post + PostFast teeno documented |
+| Saaray social aik jagah manage | 19 platforms: Instagram, Facebook Page/Group, LinkedIn Profile/Page, YouTube, TikTok, X, Threads, Pinterest, Snapchat, WhatsApp Business, Telegram, Discord, Reddit, Google Business, Bluesky, Mastodon, Tumblr |
+| MCP se connect, AI se kaam | BulkPublish (local example config, key git mein nahi), Upload-Post, PostFast, apna OmniSocial MCP server. Connect aik baar, token refresh, marzi se disconnect kabhi bhi |
+| Team add karna | Invite, roles owner/admin/editor/viewer, approval flow, audit log, workspace |
+| Har platform analytics | 19 KPI cards, tafseel chart, muqabla table, 7/30 din filter, CSV export. Live number accounts connect honay ke baad, abhi manual record, jhoota number nahi |
+| Live preview | Har platform ka preview asal app jaisa, limit kata hua laal, website demo mein bhi |
+| Dynamic aur interactive | Live search/filter/sort, drag-drop, live numbers, shortcuts, website demo tabs/try-it/pricing toggle/FAQ |
+| Website English, tool Roman Urdu | Dono waisay hi hain, sach wali copy, jo aadha bana hai aadha likha hai |
+| AI look/labels khatam, real designer audit | Eyebrow, dots, numbering, mono sajawat, gradient, glow, emoji sab hataye. Mono sirf asal code ke liye |
+| Proper design system, UI/UX Pro Max + Unslop | DESIGN-SYSTEM.md + design-tokens.css, dono skills asal repos se parh kar apply |
+| Pinterest design reference | DESIGN-REFERENCE.md: pill buttons/chips, soft cards, KPI cards, calendar day cards liye; masonry, laal rang, tasveer-bhari feed nahi liya, messy hota |
+| 10 competitors ki website | COMPETITORS.md: Buffer, Later, Hootsuite, Metricool, SocialBee, Publer, Postiz, Upload-Post, BulkPublish, PostFast. Seekha hua asal mein laga: bulk, recycle, approval, best time, link in bio, analytics growth |
+| SEO checklist 292 (Asad wali) | Done 96, partial 38, missing 22, N/A 136. Missing zyada tar live honay ke baad walay hain (GSC/Bing submit, backlinks) |
+| Design checklist 100 | Website 98 done / 2 partial, tool 98 / 2, missing 0. Partial sirf 320px/200% zoom visual check hai, is machine par browser nahi |
+| Security aur har cheez | XSS escape, javascript: links band, import validation, CSP, noopener, encrypted tokens, rate limit, secret scan saaf, koi tracking nahi. SECURITY.md |
+| Proper backend | 53 endpoints, 85 tests pass, scheduler, MCP server, deploy guide BACKEND.md |
+| Requirements aur broken flows, aik aik button/card | REQUIREMENTS.md + QA-REPORT.md: buttons, links, inputs, 15 flows A-to-Z check hue, baad mein har cycle mein dobara |
+| UX basic nahi, pro, clean messy nahi | Onboarding, Ctrl+K, composer chips/preview/ring, queue group + bulk action, calendar hafta/mahina, mobile bottom nav, khali states agla qadam batatay hain |
+| Redesign jahan zaroorat ho | Connect search/filter, dashboard KPI/rail, preview tabs, team, forms card panel, website hero/pricing mobile. Jo saaf tha wahan haath nahi lagaya |
+| Git walay MCP, skills, agents | Neeche poori list hai, SKILLS-APPLIED.md mein har aik ka verdict |
+| Last post: 100 Things to Install in Claude | Neeche list hai, mcp-skills-plugins repo mein add, categories se OmniSocial check hua |
 
-## Is sweep mein fix hua
+## Git walay MCP, skills aur agents — list aur istemal
 
-- esc() mukammal hua (& aur ' bhi), pehle sirf < aur " escape hota tha
-- javascript:/data: links ab render nahi hote (media aur bio links)
-- Import validation: size had, type check, har record sanitize, status whitelist
-- Bio copy button ka inline-string injection band, ab function se copy hota hai
-- Platform/date/status/brand fields bhi escape, id hamesha numeric
-- CSP + referrer meta dono pages par, external links rel=noopener noreferrer
-- 6 inputs par aria-label, toast aria-live
-- privacy.html bana, footer aur sitemap mein laga
-- Schema mein sameAs (GitHub, pixel2tech.com)
+Sources jo parhay gaye: `mcp-skills-plugins` (top 50 + installed + saari
+posts), `video-editing-collection` (105 repos), `muse-tools` (36 folders),
+`custom-skills` (17 skills), The Agency (271 agents, 19 divisions).
 
-## Sirf Asad ke step baqi hain
+### Asal mein implement hue
 
-1. BulkPublish free account ka password secure card mein set karna, phir
-   social accounts OAuth connect karna, API key local mcp.json copy mein daalna.
-2. GitHub repo Settings, Pages, branch main on karna. Phir website aur tool live.
-3. Live honay ke baad: GSC + Bing mein sitemap submit, OG image PNG version.
+- **Design skills**: UI/UX Pro Max (tokens, type scale, spacing, states),
+  Unslop (graphite, aik violet accent, AI labels/slop khatam),
+  frontend-design principles (asymmetric hero, operator density),
+  web-design-guidelines (focus, touch target, aria, reduced-motion),
+  modern-web-guidance (PWA, service worker, clipboard fallback),
+  style-dictionary token tareeqa, humanizer copy usool,
+  awesome-design-md shakal. Lucide/Radix/Mantine/Material/Ant reference
+  ke tor par, icon font nahi lagaya taake file halki rahe.
+- **SEO skills**: claude-seo, geo-optimizer, ai-visibility-audit,
+  ai-prompt-research, competitor-analysis, competitive-landscape,
+  keyword-research, keyword-clustering, seo-audit, seo-coach,
+  seo-report, seo-project-setup, seo_quality_verification,
+  link-prospecting (roadmap), local-seo (verdict: software hai, GBP nahi).
+- **MCP**: BulkPublish MCP (connect/publish ka asal rasta, config
+  `mcp.local.json.example` mein, key kabhi git mein nahi),
+  Upload-Post MCP aur PostFast MCP (`mcp.json` mein), apna OmniSocial
+  MCP server (12 tools), GitHub MCP (har change push), Chrome DevTools
+  MCP tareeqa (browser na honay par Node tests se verify, sach likha hai),
+  Filesystem/Git/Fetch/Sequential Thinking/Time reference servers kaam
+  ke tareeqay mein.
+- **Connectors**: Instagram + Instagram Messages (outreach data model,
+  follow-up day 3/7), Meta Business Manager (Meta Ads ka sach wala haal,
+  paisa approval ke baghair nahi), Gmail (follow-up rasta docs mein,
+  tool khud mail nahi bhejta).
+- **The Agency agents (271) ke roles jo lage**: Product Manager,
+  UI Designer, Brand Guardian, Frontend Developer, SEO Specialist,
+  Security Engineer, QA, Copywriter, Social Media Strategist,
+  Growth/Analytics.
+- **Video collection (105 repos) se jo aya**: caption templates, reel
+  hook/shot-list prompts, hashtag sets, Reels/Shorts/TikTok best times,
+  media link field. Render walay tools scheduler ke andar nahi chaltay.
 
-Us ke baad AI ko bol kar publish aur schedule shuru ho jayega. Tab tak
-publish copy-paste hai, yehi sach hai.
+### Relevant nahi thay, wajah SKILLS-APPLIED.md mein hai
 
-## Fix batch D — 2026-12-12
+Video editing MCPs (DaVinci, Premiere, FFmpeg, Whisper, Remotion,
+ComfyUI, Three.js waghera), backend MCPs (Firebase, Supabase, Prisma —
+apna halka backend bana liya), paid/API-key MCPs (free-only rule),
+Figma MCP (koi Figma file nahi), Context7 (koi framework nahi),
+Playwright (machine par browser nahi), Notion/Slack/Google Workspace,
+claude-ads/claude-blog, Superpowers/agent-skills catalogs (usool use
+hue, pack install nahi), TokenEconomizer (coding agent plugin hai),
+job_application_runs (nokriyon ke liye hai), React/Tailwind/Vite
+frameworks (aik-file faida khatam ho jata), aur post wali skills jin ka
+asal repo verify nahi hua (CodeHype 30, aiagently 10, ai.byarsh 48,
+sahni.ai 7) — naam collection mein hain, verify kiye baghair install
+nahi kiya.
 
-- Tokens: dead tokens hataye (84 tokens reh gaye), `--radius-control`,
-  gehra `--color-border-control`, `--color-placeholder`, selection
-  contrast theek, body line-height token, coarse pointer par 44px
-  heights, reduced-motion central (animation + pseudo-elements)
-- Service worker v2: sirf ok jawab cache, offline navigation fallback,
-  API cache band, duplicate shell entries hatayi
-- Manifest: maskable icons, id, categories, shortcuts
-- `LICENSE` MIT (Asad Farooq)
-- Docs sach: backend optional (45 endpoints, 35 tests), publish abhi
-  copy-paste, counts har jagah aik jaisay
+### Last post: @aiagently "100 Things to Install in Claude"
 
-## Skills pass — 2026-12-12 (SKILLS-APPLIED.md)
+Source: https://www.instagram.com/p/DgvJia0CJHx/ — asal 100 wali list
+comment "100" ke peeche hai, post mein nahi, is liye list install nahi
+ki gayi. Post `mcp-skills-plugins` repo mein add hai. Us ki categories
+ko asal installed skills se mila kar OmniSocial check hua:
 
-Asad ki saari Git skills/MCP check huin: relevant asal mein implement,
-baqi wajah ke saath likhi hain. Is pass mein 17 asal issue milay aur fix
-hue: light theme, PWA/offline, delete undo, inline validation, kharab
-localStorage par crash, clipboard file-mode fail, UTC date peeche hona,
-calendar month overflow, bulk ghalat line chup chaap add hona, duplicate
-post/brand, analytics growth ghalat platform se, import baghair confirm,
-edit ke darmiyan delete crash, OG SVG, mobile nav scroll ishara,
-headings wrap, status fallback unescaped. Design checklist ab website
-98/100 done, tool 98/100 done (2 partial sirf visual check ke hain).
-SEO 292 mein done 96, partial 38, missing 22, N/A 136.
+| Category | Asal skill/tool | OmniSocial haal |
+|---|---|---|
+| Design/frontend | UI/UX Pro Max, Unslop, frontend-design, web-design-guidelines | Tokens, clean UX, live preview, design checklist 98/100 |
+| SEO/marketing | claude-seo, geo-optimizer, competitor skills, humanizer | SEO 292 verdict, schema, sitemap, llms.txt, sach wali copy |
+| Security | Agency Security Engineer, secret scan | CSP, noopener, encrypted tokens, koi secret nahi |
+| Testing/browser | Node test suite, QA role | 85/85 tests, duplicate id nahi, toota link nahi, har handler mila |
+| Docs/writing | Humanizer usool | 23 docs, counts sach, jhoota dawa nahi |
+| Automation/MCP | BulkPublish, Upload-Post, PostFast, apna MCP | Connect aik baar, disconnect marzi se, scheduler, analytics hook |
+| Video/media | Video collection 105 repos | Scheduler mein render nahi, verdict likha hai |
+
+## Kul kitne issue fix hue
+
+Har pass ki ginati alag likhi hai. Kuch issue aik se zyada pass mein
+dobara aye hain, is liye in ko jod kar jhooti kul ginati nahi banayi.
+Sab se saaf tracked hisaab 40-agent cycle ka hai.
+
+| Pass | Issue milay / fix hue |
+|---|---|
+| Security sweep | XSS escape adhoora, javascript: links, import baghair check, inline injection, CSP na hona waghera fix |
+| Design audit + unslop passes | AI labels, mono sajawat, cards grid, generic copy, mobile nav, contrast, headings fix |
+| Design checklist 100 | Headings order, clickable div button bane, skip link, aria, contrast, font wala jhoot, mobile input fix. Ab 98/100 dono jagah |
+| SEO checklist 292 | Title/meta/canonical/OG/schema/robots/sitemap/llms/404/privacy fix. Ab done 96, partial 38, missing 22, N/A 136 |
+| QA broken flows | 18 broken milay, sab fix (sync, Threads analytics, mobile theme, ghalat date, scheduler retry waghera) |
+| Skills sweep | 17 asal issue fix (light theme, PWA, undo, validation, crash, date, calendar, duplicate, import waghera) |
+| 50 agents (basic se advance) | Tool mein lagbhag 80 sub-fix, backend sync/auth/scheduler/MCP fix, website ke jhootay daway theek, LICENSE laga |
+| Competitors + interactive + connect/team + platforms + analytics + redesign passes | Features asal mein lagay aur un ke flow fix hue, har pass ki report CHANGELOG/docs mein hai |
+| **40-agent cycle (har agent 150 issues)** | **Check ke waqt Cycle 6 tak ho chuka tha: kul 214 issues list hue (95 BUG, 119 IMP), 202 fix, 12 khulay.** Cycle 2 mein 16, Cycle 3 mein 40, Cycle 4 mein 45, Cycle 5 mein 48, Cycle 6 mein 53 fix hue. Cycle aagay chal raha hai, asal taaza haal ISSUES-150.md mein hai |
+
+40-agent cycle ke 12 khulay issue sach mein ye hain: inline styles
+baqi, ginati wali copy kuch jagah, apna confirm dialog, asal BulkPublish
+publish test (Asad ke account ke baad), email verify, CSP sakht karna,
+live honay ke baad GSC/Bing check, tool file alag CSS/JS mein todna,
+unified inbox, post-wise live analytics, client share link, brand-wise
+calendar. In mein se kai Asad ke connect/live step ke baad hi band
+hongay, baqi cycle ke aglay agents ke liye list mein hain.
+
+## Final verify (is report ke waqt)
+
+- Backend tests: **85/85 pass** (`npm test`)
+- JS syntax: tool, website, backend saari files, MCP server, sw.js pass
+- Schema JSON-LD parse ok, sitemap XML valid, manifest/mcp.json valid
+- Duplicate id koi nahi, toota local link nahi, emoji zero,
+  secret scan saaf
+- Design checklist 98/100 dono jagah, SEO 292 done 96
+
+Sach: asal browser/phone par visual check is machine par nahi ho saka.
+Code parh kar, tests chala kar aur counts gin kar verify kiya hai.
+
+## Baqi sirf Asad ke step
+
+1. BulkPublish free account ka password secure card mein set karna,
+   phir har social par aik baar OAuth approve karna. Us ke baad asal
+   publish, live analytics aur publish test hoga. Tab tak publish
+   copy-paste hai, yehi sach hai.
+2. GitHub repo Settings → Pages → branch main on karna. Phir website
+   aur tool live hongay, us ke baad GSC/Bing sitemap submit hoga.
+3. Backend live karna ho to Render par free deploy (BACKEND.md mein
+   steps hain), env mein JWT_SECRET, TOKEN_ENCRYPTION_KEY aur
+   CORS_ORIGINS daalna. Na karo to tool browser mein chalta hai.
+4. PNG icons/OG image GitHub web se upload, push tool binary nahi
+   bhej sakta. Files repo folder mein tayyar hain.
