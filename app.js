@@ -795,14 +795,19 @@ function teamStatusBlock(p,next){
   if(role==="viewer")return "You have view-only access to this workspace.";
   return "Workspace permissions are not loaded.";
 }
+function savedPostAccount(p){
+  return p.account?PLATFORMS.find(a=>basePlatform(a.name)===p.platform&&sameAccount(a.user,p.account)):null;
+}
+function isLocalPersonalPost(p){return !p.server_id&&!p.workspace_id;}
+const MANUAL_POST_HISTORY="Publication recorded manually";
 function postHTML(p,selectable){
   /* Cycle 30 (759): 70,000 wala caption queue/dashboard mein poora
      nahi chapta, mobile sust ho jata tha. Poora Edit/Copy for details. */
   const effText=effectiveVariant(p); /* Cycle 32 (810): card wahi dikhata hai jo publish hogi */
   const shownText=charCount(effText)>600?sliceChars(effText,600)+"… (open Edit or Copy for the full caption)":effText;
-  const manualReady=p.status==="ready"&&!backend.token&&!p.server_id&&!p.workspace_id;
-  const exactProfile=manualReady&&p.account
-    ? PLATFORMS.find(a=>basePlatform(a.name)===p.platform&&sameAccount(a.user,p.account)) : null;
+  const manualReady=p.status==="ready"&&isLocalPersonalPost(p);
+  const exactProfile=manualReady?savedPostAccount(p):null;
+  const manualRecorded=p.status==="posted"&&isLocalPersonalPost(p);
   const manualUrl=exactProfile?profileUrl(exactProfile):"";
   const editable=canEditPost(p);
   const shownComment=p.comment&&charCount(p.comment)>300?sliceChars(p.comment,300)+"…":p.comment;
@@ -817,13 +822,13 @@ function postHTML(p,selectable){
   const changeNote=lastReviewDecision?.what?.startsWith("Changes requested:")?lastReviewDecision.what:"";
   const statusLabel=manualReady?"Mark as posted":p.workspace_id&&p.status==="draft"?"Submit for review":"Change status";
   return `<div class="item${selectable&&selectedPosts.has(p.id)?" selected":""}" data-post-id="${numId(p.id)}">${selectable?`<input type="checkbox" class="pick" aria-label="Select post" ${selectedPosts.has(p.id)?"checked":""} data-act="toggleSelect" data-ev="change" data-args='[${numId(p.id)},"$checked"]'>`:""}${editable?'<span class="draghandle" draggable="true" title="Drag to reorder, or use the move buttons" aria-hidden="true">⠿</span>':""}<div class="main">
-    <div class="meta"><span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post")}</span><span>${esc(p.date||"no date")}${p.time?" "+esc(p.time):""}${p.timezone&&p.timezone!=="Asia/Karachi"?" ("+esc(p.timezone)+")":""}</span>${isOverduePost(p)?'<span class="badge due">Overdue</span>':""}${assigneeChip(p)}<span class="badge ${esc(p.status)}">${STATUS_LABEL[p.status]||esc(p.status)}</span></div>
+    <div class="meta"><span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post")}</span><span>${esc(p.date||"no date")}${p.time?" "+esc(p.time):""}${p.timezone&&p.timezone!=="Asia/Karachi"?" ("+esc(p.timezone)+")":""}</span>${isOverduePost(p)?'<span class="badge due">Overdue</span>':""}${assigneeChip(p)}<span class="badge ${esc(p.status)}">${manualRecorded?"Posted · recorded locally":STATUS_LABEL[p.status]||esc(p.status)}</span></div>
     <div class="text">${esc(shownText)}</div>
     ${p.comment?`<div class="desc mt2">First comment: ${esc(shownComment)}</div>`:""}
     ${reviewContext?`<p class="desc mt2">${esc(reviewContext)}${p.workspace_id&&assigneeOf(p)?" The displayed assignee is visible only on this device.":""}</p>`:""}
     ${changeNote?`<p class="desc mt2">${esc(changeNote)}</p>`:""}
     ${p.recycle?`<div class="desc mt2">Repeats every ${esc(p.recycle)} days</div>`:""}
-    ${manualReady?'<p class="desc mt2">Manual publishing. Copy the caption, publish on the selected platform, then mark it posted here.</p>':""}
+    ${manualReady?(exactProfile?'<p class="desc mt2">Manual publishing. Copy the caption, publish on the selected account, then record the publication here.</p>':'<p class="desc mt2">Choose an available account in Edit before recording publication.</p>'):""}
     ${(p.result_reach||p.result_saves||p.result_clicks)?`<div class="desc mt2">Result: reach ${Number(p.result_reach||0).toLocaleString("en")}, saves ${Number(p.result_saves||0).toLocaleString("en")}, clicks ${Number(p.result_clicks||0).toLocaleString("en")}</div>`:""}
     ${p.history&&p.history.length?`<details class="desc mt2"><summary>History (${p.history.length})</summary>${p.history.slice().reverse().map(h=>esc(h.at)+" — "+esc(h.what)).join("<br>")}</details>`:""}
     ${safeUrl(p.media)?`<div class="meta mt2"><a href="${esc(safeUrl(p.media))}" target="_blank" rel="noopener noreferrer">Open media link</a></div>`
@@ -1448,7 +1453,7 @@ async function addPostInner(){
   if(correctingPosted&&!(await askConfirm("Correct the recorded publication time from "+
     [editingPost.date,editingPost.time,editingPost.timezone].filter(Boolean).join(" ")+" to "+
     [data.date,data.time,data.timezone].filter(Boolean).join(" ")+"? This changes history only. It does not publish again.",{safeDefault:true})))return;
-  addHistory(data,correctingPosted?"Publication date or time corrected":editId?"Post edited":"Post created ("+STATUS_LABEL[statusVal]+")"); /* Cycle 20 (534) */
+  addHistory(data,correctingPosted?"Publication date or time corrected":data.status==="posted"&&!keepingPosted?MANUAL_POST_HISTORY:editId?"Post edited":"Post created ("+STATUS_LABEL[statusVal]+")"); /* Cycle 20 (534) */
   // Team post: server par jati hai, approval rule wahi lagta hai (issue 50)
   if(wsId||(editingPost&&editingPost.server_id)){
     /* Cycle 15 (405): phone wali photo server par nahi jati, team
@@ -1859,8 +1864,13 @@ async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toa
   if(next==="posted"&&p.date&&p.date>todayInTz(p.timezone))return toast("This post has a future date. Mark it posted once it is published."); /* Cycle 15 (399) */
   if(next==="posted"&&p.date&&p.time&&postDueMs(p)>Date.now())return toast("This post is scheduled for a future time. Mark it posted after publication."); /* Cycle 27 (692) */
   if(next==="posted"){
+    if(p.server_id&&!p.workspace_id)return toast("This is a synced post. Check its delivery status before recording it as posted.");
+    if(isLocalPersonalPost(p)&&!savedPostAccount(p))return toast("Choose an available account in Edit before recording publication.");
+    const beforeConfirm=JSON.stringify(p);
     if(!(await askConfirm(postedConfirmation(p),{safeDefault:true})))return;
-    if(posts.find(x=>x.id===id)!==p||p.status!=="ready")return;
+    if(posts.find(x=>x.id===id)!==p||JSON.stringify(p)!==beforeConfirm
+      ||(isLocalPersonalPost(p)&&!savedPostAccount(p)))
+      return toast("This post changed. Review it before recording publication.");
   }
   if(p.workspace_id&&p.server_id){
     if(!backend.token)return toast("Sign in to change a team post’s status.");
@@ -1879,7 +1889,7 @@ async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toa
       catch(e){toast("Could not undo: "+e.message);}});
   }
   const before=JSON.parse(JSON.stringify(p)),prevStatus=p.status;let recycleCopyId=null;
-  p.status=next;addHistory(p,"Status "+STATUS_LABEL[prevStatus]+" to "+STATUS_LABEL[next]);let note="";
+  p.status=next;addHistory(p,next==="posted"?MANUAL_POST_HISTORY:"Status "+STATUS_LABEL[prevStatus]+" to "+STATUS_LABEL[next]);let note="";
   if(next==="posted"){
     if(!p.date)p.date=todayInTz(p.timezone); /* Cycle 20 (534) */
     if(p.recycle){const target=addDaysISO(todayInTz(p.timezone),+p.recycle); /* Cycle 33 (832) */
@@ -1898,10 +1908,15 @@ async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toa
   // Cycle 12 (337): Undo sirf yehi tabdeeli wapis karta hai. Pehle
   // posts ki list purani lambai par kat jati thi, beech mein bani
   // nayi posts Undo dabane par ur jati theen.
-  toast("Status: "+STATUS_LABEL[next]+note,()=>{
-    const cur=posts.find(x=>x.id===id);if(cur)Object.assign(cur,before);
-    if(recycleCopyId)posts=posts.filter(x=>x.id!==recycleCopyId);
-    if(store.set("sm-posts",posts)){renderPosts();renderDash();}});
+  const recorded=JSON.stringify(p),repeatRecord=recycleCopyId?JSON.stringify(posts.find(x=>x.id===recycleCopyId)):null;
+  toast((next==="posted"?"Publication recorded in OmniSocial.":("Status: "+STATUS_LABEL[next]))+note,()=>{
+    const cur=posts.find(x=>x.id===id);
+    if(!cur||JSON.stringify(cur)!==recorded)return toast("This post has changed. Undo did not overwrite it.");
+    const snapshot=JSON.parse(JSON.stringify(posts));
+    Object.assign(cur,before);
+    if(recycleCopyId)posts=posts.filter(x=>x.id!==recycleCopyId||JSON.stringify(x)!==repeatRecord);
+    if(store.set("sm-posts",posts)){renderPosts();renderDash();}else posts=snapshot;
+  });
 }
 function recyclePost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This post no longer exists.");
   if(posts.length>=5000)return toast("The queue is full (5,000 posts). Remove old posts to make room."); /* Cycle 35 (872) */
@@ -2239,6 +2254,22 @@ function saveNote(i,el){const prev=el.dataset.prev??notes[i]??"";
   notes[i]=el.value;
   if(store.set("sm-notes",notes)){el.dataset.prev=el.value;toast("Note saved.");}
   else{notes[i]=prev;el.value=prev;}}
+function profileMatchesHandle(platform,handle,url){
+  const rules={
+    "Instagram":[["instagram.com","www.instagram.com"],false],
+    "X (Twitter)":[["x.com","www.x.com","twitter.com","www.twitter.com"],false],
+    "TikTok":[["tiktok.com","www.tiktok.com"],true],
+    "Threads":[["threads.net","www.threads.net","threads.com","www.threads.com"],true]
+  };
+  if(!Object.hasOwn(rules,platform))return true;
+  try{
+    const u=new URL(url),[hosts,atPrefix]=rules[platform];
+    const path=u.pathname.split("/").filter(Boolean);
+    const identity=path.length===1?decodeURIComponent(path[0]):"";
+    return u.protocol==="https:"&&!u.username&&!u.password&&!u.port&&hosts.includes(u.hostname)
+      &&!!identity&&identity.startsWith("@")===atPrefix&&sameAccount(identity,handle);
+  }catch(e){return false;}
+}
 function profileUrl(p){
   // Open link asal profile par jaye, warna link hi na dikhe.
   const existing=safeUrl(p.url);
@@ -2247,7 +2278,7 @@ function profileUrl(p){
     "https://www.pinterest.com/","https://www.snapchat.com/","https://business.whatsapp.com/",
     "https://telegram.org/","https://discord.com/","https://www.reddit.com/","https://business.google.com/",
     "https://bsky.app/","https://mastodon.social/","https://www.tumblr.com/"];
-  if(existing&&!generic.includes(existing))return existing;
+  if(existing&&!generic.includes(existing)&&profileMatchesHandle(basePlatform(p.name),p.user,existing))return existing;
   const plat=basePlatform(p.name);
   let h=String(p.user||"").trim().replace(/^@+/,"").replace(/^u\//i,""); /* Cycle 21 (558) */
   if(!h||isPlaceholderHandle(p.user)||/\s/.test(h))return "";
@@ -4872,9 +4903,46 @@ function toggleSelect(id,on){on?selectedPosts.add(id):selectedPosts.delete(id);
 function clearSelect(){selectedPosts.clear();renderPosts();focusQueueSelection();}
 function clearQueueFilters(render=true){queueDate="";document.getElementById("q-search").value="";recycleOnly=false;const qa=document.getElementById("q-assignee");if(qa)qa.value="";const rb=document.getElementById("q-recycle-btn");if(rb)rb.setAttribute("aria-pressed","false");const qw=document.getElementById("q-workspace");if(qw)qw.value="";
   document.getElementById("q-filter").value="";document.getElementById("q-platform").value="";if(render)renderPosts();}
-function bulkStatus(status){
-  const ids=[...selectedPosts].filter(id=>posts.some(p=>p.id===id));
+let bulkPostedPending=false;
+function bulkPostBlock(p){
+  if(!isLocalPersonalPost(p))return "team or synced posts";
+  if(p.status!=="ready")return "not Ready";
+  if(!savedPostAccount(p))return "missing or unavailable account";
+  if(p.date&&(p.date>todayInTz(p.timezone)||(p.time&&postDueMs(p)>Date.now())))return "scheduled in the future";
+  if(captionLength(p.platform,effectiveVariant(p))>(LIMITS[p.platform]||70000))return "over the character limit";
+  if(charCount(p.comment||"")>Math.min(5000,LIMITS[p.platform]||5000))return "first comment too long";
+  return "";
+}
+async function bulkStatus(status){
+  if(bulkPostedPending)return;
+  let ids=[...selectedPosts].filter(id=>posts.some(p=>p.id===id));
   if(!ids.length)return;
+  const pending=posts.filter(p=>ids.includes(p.id));
+  let postedScope="",previousRecords=[];
+  if(status==="posted"){
+    const skip=new Map();
+    const eligible=pending.filter(p=>{const reason=bulkPostBlock(p);
+      if(reason)skip.set(reason,(skip.get(reason)||0)+1);
+      return !reason;
+    });
+    const skippedCount=pending.length-eligible.length;
+    postedScope=skippedCount?" "+plural(skippedCount,"post skipped","posts skipped")+" ("+
+      [...skip].map(([why,n])=>n+" "+why).join(", ")+").":"";
+    if(!eligible.length)return toast("No posts changed."+postedScope);
+    const accounts=[...new Set(eligible.map(p=>p.platform+" ("+p.account+")"))];
+    const destinations=accounts.slice(0,4).join(", ")+(accounts.length>4?" and "+plural(accounts.length-4,"other account","other accounts"):"");
+    const hidden=eligible.filter(p=>!lastVisiblePostIds.has(p.id)).length;
+    previousRecords=eligible.map(p=>[p.id,JSON.stringify(p)]);
+    bulkPostedPending=true;
+    try{
+      if(!(await askConfirm((eligible.length===1?"Has this selected post already been published? ":"Have all "+eligible.length+" selected posts already been published? ")+
+        "Accounts: "+destinations+". This only records status in OmniSocial."+
+        (hidden?" Includes "+plural(hidden,"hidden post","hidden posts")+".":"")+postedScope,{safeDefault:true})))return;
+      if(previousRecords.some(([id,json])=>{const p=posts.find(x=>x.id===id);return !p||!selectedPosts.has(id)||JSON.stringify(p)!==json||bulkPostBlock(p);}))
+        return toast("The selected posts changed. Review the selection and try again.");
+      ids=eligible.map(p=>p.id);
+    }finally{bulkPostedPending=false;}
+  }
   const snap=JSON.parse(JSON.stringify(posts));
   let done=0,skipped=0; /* Cycle 25 (660) */
   const skipWhy={date:0,limit:0,future:0,comment:0,account:0,overdue:0,synced:0}; /* Cycle 17 (472) + Cycle 28 (722) */
@@ -4892,14 +4960,14 @@ function bulkStatus(status){
     if((status==="ready"||status==="posted")&&charCount(p.comment||"")>Math.min(5000,LIMITS[p.platform]||5000)){skipped++;skipWhy.comment++;return;} /* Cycle 28 (722) */
     if(status==="posted"&&p.date&&(p.date>todayInTz(p.timezone)||(p.time&&postDueMs(p)>Date.now()))){skipped++;skipWhy.future++;return;} /* Cycle 13 (352) + 15 (399) + Cycle 27 (692) */
     const wasPosted=p.status==="posted";
-    if(status==="ready"&&(!p.account||!PLATFORMS.some(a=>basePlatform(a.name)===p.platform&&sameAccount(a.user,p.account)))){skipped++;skipWhy.account++;return;}
+    if(status==="ready"&&!savedPostAccount(p)){skipped++;skipWhy.account++;return;}
     // An overdue draft requires an explicit decision on the individual post.
     if(status==="ready"&&postDueMs(p)<=Date.now()){skipped++;skipWhy.overdue++;return;} /* Cycle 25 (660) */
     p.status=status;done++;
     if(status==="posted"&&!p.date)p.date=todayInTz(p.timezone); /* Cycle 21 (564) */
     // Cycle 10 (294): bulk posted par bhi history aur recycle copy
     // waisi hi banti hai jaisi aik post par banti hai
-    addHistory(p,"Bulk status: "+STATUS_LABEL[status]);
+    addHistory(p,status==="posted"?MANUAL_POST_HISTORY:"Bulk status: "+STATUS_LABEL[status]);
     if(status==="posted"&&p.recycle&&!wasPosted){
       const target=addDaysISO(todayInTz(p.timezone),+p.recycle); /* Cycle 33 (832) */
       if(target&&posts.length+recycleCopies.length>=5000)recycleFull++; /* Cycle 37 (910) */
@@ -4918,10 +4986,21 @@ function bulkStatus(status){
   posts.push(...recycleCopies);
   if(!store.set("sm-posts",posts)){posts=snap;return;}
   selectedPosts.clear();renderPosts();renderDash();focusQueueSelection();
-  toast(plural(done,"post","posts")+" marked "+STATUS_LABEL[status].toLowerCase()
+  const afterRecords=status==="posted"?new Map(posts.filter(p=>ids.includes(p.id)).map(p=>[p.id,JSON.stringify(p)])):null;
+  const repeatRecords=new Map(recycleCopies.map(p=>[p.id,JSON.stringify(p)]));
+  toast((status==="posted"?plural(done,"publication recorded","publications recorded")+" in OmniSocial.":plural(done,"post","posts")+" marked "+STATUS_LABEL[status].toLowerCase())
+    +postedScope
     +(skipped?". "+plural(skipped,"post","posts")+" skipped ("+reasons+")":"") /* Cycle 17 (472) */
     +(recycleFull?". Queue is full. "+plural(recycleFull,"recurring copy","recurring copies")+" not created.":"") /* Cycle 37 (910) */
-    +(teamSkipped?". "+plural(teamSkipped,"team post","team posts")+" unchanged. Use workspace review to update their status.":""));}
+    +(teamSkipped?". "+plural(teamSkipped,"team post","team posts")+" unchanged. Use workspace review to update their status.":""),
+    afterRecords?()=>{
+      if([...afterRecords].some(([id,json])=>JSON.stringify(posts.find(p=>p.id===id))!==json))
+        return toast("The posts changed. Undo did not overwrite them.");
+      const beforeUndo=JSON.parse(JSON.stringify(posts));
+      const originals=new Map(previousRecords.map(([id,json])=>[id,JSON.parse(json)]));
+      posts=posts.filter(p=>!repeatRecords.has(p.id)||JSON.stringify(p)!==repeatRecords.get(p.id)).map(p=>originals.get(p.id)||p);
+      if(store.set("sm-posts",posts)){renderPosts();renderDash();}else posts=beforeUndo;
+    }:undefined);}
 function bulkCopy(){
   const sel=posts.filter(p=>selectedPosts.has(p.id));
   if(!sel.length)return;
@@ -5520,13 +5599,14 @@ async function applyTryIt(){
          sync aur connect dono this account ko pehchante hi nahi thay */
       const platName=basePlatform(p.name);
       const sameIdentity=sameAccount(p.user,user);
-      const suggestedUrl=sameIdentity?(p.url||""):profileUrl({name:platName,user,url:""});
+      const suggestedUrl=sameIdentity?profileUrl(p):profileUrl({name:platName,user,url:""});
       const urlInput=await askPrompt("Exact HTTPS profile URL (optional)",suggestedUrl);
       if(urlInput===null)return;
       if(PLATFORMS[i]!==p)return toast("This account no longer exists.");
       const webUrl=urlInput.trim()?safeUrl(urlInput):"";
       if(urlInput.trim()&&(!webUrl||!webUrl.startsWith("https:")||webUrl.length>500))
         return toast("Enter a full HTTPS profile URL, or leave it blank.");
+      if(webUrl&&!profileMatchesHandle(platName,user,webUrl))return toast("The profile URL must match the selected platform and handle.");
       const prevAcc={name:p.name,user:p.user,url:p.url};
       const oldConnKey=connKey(platName,p.user),wasConnected=!!connected[oldConnKey];
       p.name=name.trim().startsWith(platName)?name.trim():platName+" — "+name.trim();
@@ -5567,6 +5647,7 @@ async function applyTryIt(){
         if(raw.trim()){
           const url=safeUrl(raw);
           if(!url||!url.startsWith("https:")||url.length>500)return toast("Enter a full HTTPS profile URL, or leave it blank.");
+          if(!profileMatchesHandle(resolved,user,url))return toast("The profile URL must match the selected platform and handle.");
           acc.url=url;
         }
       }
@@ -5720,6 +5801,8 @@ async function applyTryIt(){
   const platSel=document.getElementById("p-platform");
   if(platSel)platSel.addEventListener("change",renderCross);
   renderCross();renderSlotHint();renderAccounts();refreshAccountDropdowns();
+  if(document.getElementById("s-queue").classList.contains("active"))renderPosts();
+  if(document.getElementById("s-dashboard").classList.contains("active"))renderDash();
   if(!backend.token&&document.getElementById("s-connect").classList.contains("active"))renderConnect();
   if(window.__pendingDraft){applyComposerDraft(window.__pendingDraft);window.__pendingDraft=null;}
   const oDate=document.getElementById("o-date");

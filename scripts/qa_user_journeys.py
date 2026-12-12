@@ -135,9 +135,9 @@ with sync_playwright() as pw:
   expect(card.locator('.badge.ready')).to_have_text('Ready')
   card.get_by_role('button',name='Mark as posted').click()
   p.locator('#ask-ok').click()
-  expect(card.locator('.badge.posted')).to_have_text('Posted')
+  expect(card.locator('.badge.posted')).to_have_text('Posted · recorded locally')
   p.reload(wait_until='load')
-  expect(card.locator('.badge.posted')).to_have_text('Posted')
+  expect(card.locator('.badge.posted')).to_have_text('Posted · recorded locally')
   assert not errors, errors
   c.close()
   print('PASS manual caption and comment handoff, cancel, confirmation and reload',width,flush=True)
