@@ -45,7 +45,7 @@ Dark theme par primary button off-white hai, accent chhoti jagah par rehta hai.
 
 ### Typography
 
-- Family: Inter (sab kuch), JetBrains Mono sirf asal code ke liye. Meta/counts mono nahi hongay.
+- Family: system font stack (koi webfont load nahi hota, file halki rehti hai), mono sirf asal code ke liye. Meta/counts mono nahi hongay.
 - Scale: 12 meta · 13 secondary · 14 body/nav · 15 body bara · 17 card title ·
   20 section · 28 page title / figures · 36 hero mobile · 56 hero desktop.
 - Weights sirf 400, 500, 600. 700–900 mana hai. Hierarchy size aur rang se,
@@ -204,3 +204,9 @@ pehchan ban gaye thay. Audit mein ye mila aur fix hua:
 - Label laganay se pehle poochho: ye maloomat hai ya sajawat? Sajawat hai to hatao
 - Mono font sirf code ke liye. Meta ko mono karna AI design ki sab se bari pehchan hai
 - Numbering, dot, badge tabhi jab woh asal haal bataye, warna saaf text likho
+
+
+## Design checklist pass (2026-12-12)
+
+100 cheezon ki checklist DESIGN-CHECKLIST.md mein hai, website aur tool dono ke verdict ke saath.
+Us pass ke fixes wahi likhay hain. Partial items chhupaye nahi gaye.

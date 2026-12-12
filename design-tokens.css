@@ -3,16 +3,17 @@
    Values follow Unslop tokens: graphite neutral ramp, one accent, 4pt spacing.
    Unslop by Damir Sokolovsky (@heydamir), CC BY 4.0. */
 :root{
+  color-scheme:dark;
   /* ---- Primitive: graphite ramp (dark) ---- */
   --graphite-950:#0f0f10; --graphite-900:#141415; --graphite-850:#19191b;
   --graphite-800:#232325; --graphite-700:#2e2e31;
   --graphite-100:#ededed; --graphite-300:#a1a1a6; --graphite-400:#9d9da4;
   /* ---- Primitive: accent + semantic hues ---- */
   --violet-400:#a78bfa; --violet-500:#8b5cf6; --violet-600:#7c4dff;
-  --green-400:#4cc38a; --amber-400:#e5a13d; --red-400:#e5484d; --blue-300:#93c5fd;
+  --green-400:#4cc38a; --amber-400:#e5a13d; --red-400:#f2555a; --blue-300:#93c5fd;
   /* ---- Primitive: type. Mono sirf asal code ke liye hai, labels/meta ke liye nahi ---- */
-  --font-sans:"Inter",-apple-system,"Segoe UI",Roboto,sans-serif;
-  --font-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --font-sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   --text-xs:12px; --text-sm:13px; --text-base:14px; --text-md:15px;
   --text-lg:17px; --text-read:16px; --text-lead:18px; --text-xl:20px; --text-2xl:28px; --text-3xl:36px;
   --text-display:56px;
@@ -59,4 +60,5 @@
   --input-height:40px;
   --nav-row-height:36px; --nav-radius:8px;
   --badge-radius:var(--radius-sm);
+  --button-accent-bg:var(--violet-600); --button-accent-bg-hover:var(--violet-500);
 }

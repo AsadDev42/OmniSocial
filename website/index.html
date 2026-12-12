@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#141415">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>OmniSocial — Free Social Media Scheduler in One File</title>
@@ -37,6 +38,9 @@
 <link rel="stylesheet" href="../design-tokens.css">
 <style>
   *{box-sizing:border-box;margin:0}
+  ::selection{background:var(--color-accent);color:#fff}
+  .skip{position:absolute;left:var(--space-4);top:-48px;background:var(--button-primary-bg);color:var(--button-primary-text);padding:var(--space-3) var(--space-4);border-radius:var(--button-radius);z-index:60;text-decoration:none;font-weight:var(--weight-medium)}
+  .skip:focus{top:var(--space-4)}
   html{scroll-behavior:smooth}
   body{background:var(--color-bg);color:var(--color-text);font-family:var(--font-sans);line-height:1.6;font-size:var(--text-read)}
   .wrap{max-width:1080px;margin:auto;padding:0 var(--space-6)}
@@ -44,19 +48,19 @@
   .nav{display:flex;align-items:center;gap:var(--space-6);min-height:60px}
   .logo{font-size:var(--text-lg);font-weight:var(--weight-semibold);letter-spacing:-.01em;color:var(--color-text);text-decoration:none}
     .nav nav{margin-left:auto;display:flex;gap:var(--space-6);align-items:center}
-  .nav nav a{color:var(--color-text-secondary);text-decoration:none;font-size:var(--text-md)}
+  .nav nav a{color:var(--color-text-secondary);text-decoration:none;font-size:var(--text-md);display:inline-flex;align-items:center;min-height:40px}
   .nav nav a:hover{color:var(--color-text)}
-  .btn{display:inline-flex;align-items:center;min-height:var(--button-height);background:var(--button-primary-bg);color:var(--button-primary-text);border:0;border-radius:var(--button-radius);padding:0 var(--space-5);font-size:var(--text-md);font-weight:var(--weight-medium);text-decoration:none;cursor:pointer;transition:background var(--duration-fast) var(--ease),transform var(--duration-fast) var(--ease)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;text-align:center;min-height:var(--button-height);background:var(--button-primary-bg);color:var(--button-primary-text);border:0;border-radius:var(--button-radius);padding:0 var(--space-5);font-size:var(--text-md);font-weight:var(--weight-medium);text-decoration:none;cursor:pointer;transition:background var(--duration-fast) var(--ease),transform var(--duration-fast) var(--ease)}
   .btn:hover{background:var(--button-primary-bg-hover)}
   .btn:active{transform:scale(.98)}
   .btn.big{min-height:var(--button-height-lg);padding:0 var(--space-6);font-size:var(--text-md)}
-  .quiet{color:var(--color-text-secondary);text-decoration:none;font-size:var(--text-md)}
+  .quiet{color:var(--color-text-secondary);text-decoration:none;font-size:var(--text-md);display:inline-flex;align-items:center;min-height:40px}
   .quiet:hover{color:var(--color-text);text-decoration:underline}
   :focus-visible{outline:none;box-shadow:var(--focus-ring)}
 
   /* Hero: text left, a look at the real tool on the right */
   .hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:var(--space-12);padding:var(--space-20) 0 var(--space-4);align-items:center}
-  h1{font-size:clamp(36px,5vw,52px);letter-spacing:-.025em;line-height:1.08;font-weight:var(--weight-medium);text-wrap:balance}
+  h1{font-size:clamp(var(--text-3xl),5vw,52px);letter-spacing:-.025em;line-height:1.08;font-weight:var(--weight-medium);text-wrap:balance}
   .hero p{color:var(--color-text-secondary);font-size:var(--text-lead);max-width:34rem;margin:var(--space-6) 0 var(--space-8);line-height:1.6}
   .hero .row{display:flex;gap:var(--space-5);align-items:center;flex-wrap:wrap}
   .hero .small{color:var(--color-text-secondary);font-size:var(--text-base);margin-top:var(--space-6);max-width:32rem;line-height:1.6}
@@ -78,10 +82,10 @@
   .tag.posted{color:var(--color-success)}
   .tag.due{color:var(--color-warning)}
 
-  section{padding:var(--space-24) 0 0}
-  h2{font-size:clamp(26px,3.2vw,34px);letter-spacing:-.02em;font-weight:var(--weight-medium);line-height:1.2;max-width:30ch;text-wrap:balance}
+  section{padding:var(--space-24) 0 0;scroll-margin-top:var(--space-6)}
+  h2{font-size:clamp(var(--text-xl),3.2vw,34px);letter-spacing:-.02em;font-weight:var(--weight-medium);line-height:1.2;max-width:30ch;text-wrap:balance}
   .body{color:var(--color-text-secondary);font-size:var(--text-read);line-height:1.65}
-  .body p{max-width:38rem;margin-top:var(--space-4)}
+  .body p{max-width:38rem;text-wrap:pretty;margin-top:var(--space-4)}
   .body p:first-child{margin-top:var(--space-5)}
   .body b{color:var(--color-text);font-weight:var(--weight-medium)}
 
@@ -112,13 +116,13 @@
   .quote b{color:var(--color-text);font-weight:var(--weight-medium)}
 
   .price{margin-top:var(--space-8);display:flex;gap:var(--space-10);align-items:baseline;flex-wrap:wrap}
-  .price .amount{font-size:56px;font-weight:var(--weight-medium);letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
+  .price .amount{font-size:var(--text-display);font-weight:var(--weight-medium);letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
   .price p{color:var(--color-text-secondary);max-width:30rem;font-size:var(--text-read);line-height:1.65}
 
   .faq{margin-top:var(--space-8);max-width:44rem}
   details{border-bottom:1px solid var(--color-border);padding:var(--space-5) 0}
   details:first-child{border-top:1px solid var(--color-border)}
-  summary{cursor:pointer;font-weight:var(--weight-medium);font-size:var(--text-lg);list-style:none;line-height:1.4;padding-right:var(--space-8);position:relative}
+  summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weight:var(--weight-medium);font-size:var(--text-lg);list-style:none;line-height:1.4;padding-right:var(--space-8);position:relative}
   summary::-webkit-details-marker{display:none}
   summary::after{content:"+";position:absolute;right:0;top:0;color:var(--color-text-secondary);font-weight:var(--weight-regular)}
   details[open] summary::after{content:"–"}
@@ -129,7 +133,8 @@
   .end .row{margin-top:var(--space-8);display:flex;gap:var(--space-5);align-items:center;flex-wrap:wrap}
   footer{border-top:1px solid var(--color-border);padding:var(--space-8) 0 var(--space-12);color:var(--color-text-secondary);font-size:var(--text-base)}
   footer .wrap{display:flex;gap:var(--space-4);flex-wrap:wrap;align-items:baseline}
-  footer a{color:var(--color-text-secondary);text-decoration:none}
+  footer a{color:var(--color-text-secondary);text-decoration:none;display:inline-flex;align-items:center;min-height:40px}
+  footer .right{display:flex;gap:var(--space-5);flex-wrap:wrap}
   footer a:hover{color:var(--color-text)}
   footer .right{margin-left:auto}
   @media(max-width:860px){
@@ -150,13 +155,16 @@
     .price{gap:var(--space-5)}
   }
   @media(prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}}
+  @media(forced-colors:active){.btn,.preview,details{border:1px solid ButtonText}}
+  @media print{header .btn,.end{display:none}body{background:#fff;color:#000}.body,.hero p,.rowitem p,.agent p,details p{color:#222}}
 </style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 <header>
   <div class="wrap nav">
-    <a class="logo" href="#">OmniSocial</a>
-    <nav>
+    <a class="logo" href="./" aria-label="OmniSocial home">OmniSocial</a>
+    <nav aria-label="Website">
       <a href="#kaam">What is inside</a>
       <a href="#agents">Agent teams</a>
       <a href="#mcp">MCP</a>
@@ -166,7 +174,7 @@
   </div>
 </header>
 
-<main class="wrap">
+<main class="wrap" id="main">
   <div class="hero">
     <div>
       <h1>My 10 social accounts, in one file</h1>
@@ -178,7 +186,7 @@
       <div class="small">I am Asad Farooq, from Lahore, and I run Pixel2Tech. There is no login. Your data stays in your browser, not on my server. There is no server.</div>
     </div>
 
-    <div class="preview" aria-label="A look at the OmniSocial queue">
+    <div class="preview" role="group" aria-label="A look at the OmniSocial queue">
       <div class="bar"><b>Queue</b><span>this week</span><span class="right">4 posts, 1 follow-up due</span></div>
       <div class="prow">
         <span class="when">Tue 19:30</span>
@@ -324,7 +332,11 @@
   <div class="wrap">
     <span>OmniSocial, a tool by Asad Farooq. Pixel2Tech, Lahore</span>
     <span class="right">
-      <a href="#kaam">Features</a> &nbsp;&nbsp; <a href="#mcp">MCP publishing</a> &nbsp;&nbsp; <a href="#faq">Questions</a> &nbsp;&nbsp; <a href="../index.html">Tool</a> &nbsp;&nbsp; <a href="../privacy.html">Privacy</a> &nbsp;&nbsp;
+      <a href="#kaam">Features</a>
+      <a href="#mcp">MCP publishing</a>
+      <a href="#faq">Questions</a>
+      <a href="../index.html">Tool</a>
+      <a href="../privacy.html">Privacy</a> &nbsp;&nbsp;
       <a href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener noreferrer">GitHub</a> &nbsp;&nbsp;
       <a href="https://pixel2tech.com" target="_blank" rel="noopener noreferrer">pixel2tech.com</a>
     </span>

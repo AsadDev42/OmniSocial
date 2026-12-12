@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ur-Latn">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#141415">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>OmniSocial Tool — Free Social Media Scheduler</title>
@@ -16,6 +17,9 @@
 <link rel="stylesheet" href="design-tokens.css">
 <style>
   *{box-sizing:border-box;margin:0}
+  ::selection{background:var(--color-accent);color:#fff}
+  .skip{position:absolute;left:var(--space-4);top:-48px;background:var(--button-primary-bg);color:var(--button-primary-text);padding:var(--space-3) var(--space-4);border-radius:var(--button-radius);z-index:60;text-decoration:none;font-weight:var(--weight-medium)}
+  .skip:focus{top:var(--space-4)}
   body{background:var(--color-bg);color:var(--color-text);font-family:var(--font-sans);display:flex;min-height:100vh;font-size:var(--text-base)}
   /* Sidebar: dense, groups ke saath, marketing nahi */
   aside{width:232px;background:var(--color-surface-deep);border-right:1px solid var(--color-border);padding:var(--space-5) var(--space-3);position:sticky;top:0;height:100vh;flex-shrink:0;overflow-y:auto}
@@ -32,8 +36,8 @@
   .sidefoot a{color:var(--color-text-secondary)}
 
   main{flex:1;padding:var(--space-10) var(--space-10) var(--space-16);max-width:1120px;min-width:0}
-  h1{font-size:var(--text-2xl);font-weight:var(--weight-medium);letter-spacing:-.02em;line-height:1.2}
-  h2{font-size:var(--text-lg);font-weight:var(--weight-medium);margin:var(--space-12) 0 var(--space-3)}
+  h1,.pagetitle{font-size:var(--text-2xl);font-weight:var(--weight-medium);letter-spacing:-.02em;line-height:1.2}
+  .sectitle{font-size:var(--text-lg);font-weight:var(--weight-medium);margin:var(--space-12) 0 var(--space-3)}
   .sub{color:var(--color-text-secondary);font-size:var(--text-md);margin:var(--space-2) 0 var(--space-6);line-height:1.6;max-width:44rem}
   .section{display:none}.section.active{display:block}
   a{color:var(--color-accent-hover);font-size:var(--text-base);text-decoration:none}
@@ -46,16 +50,16 @@
   .posted{color:var(--color-success)}
   .due{color:var(--color-warning)}
 
-  input,select,textarea{background:var(--input-bg);border:1px solid var(--color-border);color:var(--color-text);border-radius:var(--input-radius);padding:var(--space-2) var(--space-3);font-size:var(--text-base);font-family:inherit;width:100%;transition:border-color var(--duration-fast) var(--ease)}
+  input,select,textarea{caret-color:var(--color-accent-hover);background:var(--input-bg);border:1px solid var(--color-border);color:var(--color-text);border-radius:var(--input-radius);padding:var(--space-2) var(--space-3);font-size:var(--text-base);font-family:inherit;width:100%;transition:border-color var(--duration-fast) var(--ease)}
   input,select{min-height:40px}
   textarea{min-height:140px;resize:vertical;line-height:var(--leading-body)}
   label.flabel{display:block;color:var(--color-text-secondary);font-size:var(--text-sm);font-weight:var(--weight-medium);margin-bottom:var(--space-2)}
   .row{display:flex;gap:var(--space-2);flex-wrap:wrap;align-items:center}.row>*{width:auto}
-  button.btn{background:var(--button-primary-bg);color:var(--button-primary-text);border:0;border-radius:var(--button-radius);min-height:40px;padding:0 var(--space-4);font-size:var(--text-base);font-weight:var(--weight-medium);font-family:inherit;cursor:pointer;transition:background var(--duration-fast) var(--ease),transform var(--duration-fast) var(--ease)}
+  button.btn,a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;background:var(--button-primary-bg);color:var(--button-primary-text);border:0;border-radius:var(--button-radius);min-height:40px;padding:0 var(--space-4);font-size:var(--text-base);font-weight:var(--weight-medium);font-family:inherit;cursor:pointer;transition:background var(--duration-fast) var(--ease),transform var(--duration-fast) var(--ease)}
   button.btn:hover{background:var(--button-primary-bg-hover)}
   button.btn:active{transform:scale(.98)}
-  button.ghost{background:transparent;color:var(--color-text-secondary);border:1px solid var(--color-border);border-radius:var(--button-radius);min-height:40px;padding:0 var(--space-3);font-size:var(--text-base);font-family:inherit;cursor:pointer;transition:border-color var(--duration-fast) var(--ease),color var(--duration-fast) var(--ease)}
-  button.ghost:hover{border-color:var(--color-border-strong);color:var(--color-text)}
+  button.ghost,a.ghost{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;background:transparent;color:var(--color-text-secondary);border:1px solid var(--color-border);border-radius:var(--button-radius);min-height:40px;padding:0 var(--space-3);font-size:var(--text-base);font-family:inherit;cursor:pointer;transition:border-color var(--duration-fast) var(--ease),color var(--duration-fast) var(--ease)}
+  button.ghost:hover,a.ghost:hover{border-color:var(--color-border-strong);color:var(--color-text)}
   button.small{min-height:32px;padding:0 var(--space-3);font-size:var(--text-sm)}
   button.plain{background:none;border:0;color:var(--color-text-secondary);font-size:var(--text-sm);font-family:inherit;cursor:pointer;min-height:32px;padding:0 var(--space-2);border-radius:var(--radius-sm)}
   button.plain:hover{color:var(--color-text)}
@@ -68,8 +72,7 @@
   .strip .l{color:var(--color-text-secondary);font-size:var(--text-sm);margin-top:var(--space-2)}
   .strip .hot .n{color:var(--color-warning)}
   .dash{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:var(--space-12);margin-top:var(--space-2)}
-  .rail h2{margin-top:var(--space-10)}
-  .rail h2:first-child{margin-top:var(--space-10)}
+  .rail .sectitle{margin-top:var(--space-10)}
   .times{font-size:var(--text-sm);color:var(--color-text-secondary)}
   .times div{display:flex;justify-content:space-between;gap:var(--space-4);padding:var(--space-2) 0;border-bottom:1px solid var(--color-border)}
   .times div:last-child{border-bottom:0}
@@ -130,47 +133,55 @@
     .cal .chip{display:none}
     .strip{gap:var(--space-8)}
   }
+  .clickrow{width:100%;text-align:left;background:none;border-left:0;border-right:0;border-top:0;color:inherit;font:inherit;cursor:pointer}
+  .cal button.day{font:inherit;color:inherit;text-align:left;width:100%}
+  .importlabel:focus-within{box-shadow:var(--focus-ring)}
+  @media(pointer:coarse){button.small,button.plain,nav button{min-height:40px}}
+  @media(max-width:760px){input,select,textarea{font-size:var(--text-read)}}
+  @media(forced-colors:active){.panel,.cal{border:1px solid ButtonText}}
+  @media print{aside,#toast{display:none}body{background:#fff;color:#000}main{max-width:none}}
   @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
+<a class="skip" href="#main">Seedha content par jao</a>
 <aside>
   <div class="logo">OmniSocial</div>
   <div class="tagline">Asad ke accounts, aik jagah</div>
-  <nav id="nav">
+  <nav id="nav" aria-label="Tool sections">
     <div class="navgroup">Roz ka kaam</div>
-    <button data-s="dashboard" class="active">Dashboard</button>
-    <button data-s="composer">Post likho</button>
-    <button data-s="queue">Queue<span class="count" id="nav-queue"></span></button>
-    <button data-s="calendar">Calendar</button>
-    <button data-s="outreach">Outreach<span class="count" id="nav-outreach"></span></button>
+    <button type="button" data-s="dashboard" class="active" aria-current="page">Dashboard</button>
+    <button type="button" data-s="composer">Post likho</button>
+    <button type="button" data-s="queue">Queue<span class="count" id="nav-queue"></span></button>
+    <button type="button" data-s="calendar">Calendar</button>
+    <button type="button" data-s="outreach">Outreach<span class="count" id="nav-outreach"></span></button>
     <div class="navgroup">Accounts</div>
-    <button data-s="accounts">Mere accounts</button>
-    <button data-s="connect">Connect karo<span class="count" id="nav-connect"></span></button>
-    <button data-s="analytics">Analytics</button>
+    <button type="button" data-s="accounts">Mere accounts</button>
+    <button type="button" data-s="connect">Connect karo<span class="count" id="nav-connect"></span></button>
+    <button type="button" data-s="analytics">Analytics</button>
     <div class="navgroup">System</div>
-    <button data-s="agents">Agent teams</button>
-    <button data-s="library">Library</button>
+    <button type="button" data-s="agents">Agent teams</button>
+    <button type="button" data-s="library">Library</button>
   </nav>
   <div class="sidefoot">
     Data is browser mein hai.<br>
     <a href="website/index.html">Website</a><br><a href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener">GitHub</a>
   </div>
 </aside>
-<main>
+<main id="main">
   <section id="s-dashboard" class="section active">
     <h1 id="dash-title">Dashboard</h1>
     <p class="sub" id="dash-sub"></p>
     <div class="strip" id="dash-stats"></div>
     <div class="dash">
       <div>
-        <h2>Agli posts</h2>
+        <h3 class="sectitle">Agli posts</h3>
         <div class="list" id="dash-next"></div>
-        <h2>Outreach ka haal</h2>
+        <h3 class="sectitle">Outreach ka haal</h3>
         <div class="list" id="dash-outreach"></div>
       </div>
       <div class="rail">
-        <h2>Best times, Pakistan</h2>
+        <h3 class="sectitle">Best times, Pakistan</h3>
         <div class="times">
           <div><span>Instagram Reels</span><b>7–9 PM</b></div>
           <div><span>LinkedIn</span><b>Tue–Thu, 9–11 AM</b></div>
@@ -180,7 +191,7 @@
           <div><span>X</span><b>12–2 PM</b></div>
           <div><span>Threads</span><b>8–10 AM</b></div>
         </div>
-        <h2>Yaad rakhna</h2>
+        <h3 class="sectitle">Yaad rakhna</h3>
         <div class="times">
           <div><span>Outreach follow-up</span><b>day 3, phir day 7</b></div>
           <div><span>DM kis tab mein</span><b>General, Primary nahi</b></div>
@@ -191,27 +202,27 @@
   </section>
 
   <section id="s-composer" class="section">
-    <h1>Post likho</h1>
+    <h2 class="pagetitle">Post likho</h2>
     <p class="sub">Caption likho, platform aur waqt chuno, queue mein daal do. Publish abhi copy-paste hai, MCP lag jaye to seedha jayegi.</p>
     <div class="composer">
       <div>
-        <textarea id="p-text" placeholder="Caption yahan likho. Pehli line hook hai, wahi sab se ahem hai."></textarea>
-        <div class="charbar"><i id="p-bar" style="width:0%"></i></div>
+        <textarea id="p-text" aria-label="Caption" spellcheck="true" placeholder="Caption yahan likho. Pehli line hook hai, wahi sab se ahem hai."></textarea>
+        <div class="charbar" role="progressbar" aria-label="Character limit" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="p-bar-wrap"><i id="p-bar" style="width:0%"></i></div>
         <div class="row" style="margin-top:var(--space-4)">
-          <button class="btn" onclick="addPost()">Queue mein daalo</button>
-          <button class="ghost" onclick="copyAllPlatforms()">Sab platforms ke liye copy</button>
-          <button class="ghost" onclick="bestTime()">Best time lagao</button>
+          <button type="button" class="btn" onclick="addPost()">Queue mein daalo</button>
+          <button type="button" class="ghost" onclick="copyAllPlatforms()">Sab platforms ke liye copy</button>
+          <button type="button" class="ghost" onclick="bestTime()">Best time lagao</button>
           <span class="meta-text" id="p-count"></span>
         </div>
-        <h2>Templates</h2>
+        <h3 class="sectitle">Templates</h3>
         <p class="sub" style="margin-bottom:var(--space-3)">Click karo, caption upar aa jayega. Phir apne alfaaz mein badal lena, waisa ka waisa mat bhejna.</p>
         <div class="list" id="templates"></div>
-        <h2>Bohat si posts aik saath</h2>
+        <h3 class="sectitle">Bohat si posts aik saath</h3>
         <p class="sub" style="margin-bottom:var(--space-3)">Har line aik post. Date aur platform chahiye to line is tarah likho: <b>2026-12-20 | Instagram | caption</b>. Baghair date wali line draft ban jayegi, platform upar wala lagega.</p>
-        <textarea id="bulk-text" placeholder="2026-12-20 | Instagram | Before vs after reel&#10;2026-12-21 | LinkedIn | 5 saal editing mein jo seekha&#10;Ye wali baghair date ke hai" style="min-height:110px"></textarea>
+        <textarea id="bulk-text" aria-label="Bohat si posts, har line aik post" placeholder="2026-12-20 | Instagram | Before vs after reel&#10;2026-12-21 | LinkedIn | 5 saal editing mein jo seekha&#10;Ye wali baghair date ke hai" style="min-height:110px"></textarea>
         <div class="row" style="margin-top:var(--space-3)">
-          <button class="btn" onclick="bulkAdd()">Saari queue mein daalo</button>
-          <span class="mono" id="bulk-count"></span>
+          <button type="button" class="btn" onclick="bulkAdd()">Saari queue mein daalo</button>
+          <span class="meta-text" id="bulk-count"></span>
         </div>
       </div>
       <div class="side">
@@ -222,7 +233,7 @@
         <div class="field"><label class="flabel" for="p-status">Status</label>
           <select id="p-status"><option value="draft">Draft</option><option value="review">Review — client ko dikhana hai</option><option value="ready">Ready</option><option value="posted">Posted</option></select></div>
         <div class="field"><label class="flabel" for="p-media">Photo ya video ka link</label>
-          <input id="p-media" aria-label="Media link" placeholder="Drive ka link waghera"></div>
+          <input id="p-media" type="url" inputmode="url" autocomplete="off" aria-label="Media link" placeholder="Drive ka link waghera"></div>
         <div class="field"><label class="flabel" for="p-comment">Pehla comment (hashtags yahan)</label>
           <input id="p-comment" aria-label="Pehla comment, hashtags" placeholder="#videoeditor #reels"></div>
         <div class="field"><label class="flabel" for="p-recycle">Dobara chalana hai?</label>
@@ -232,42 +243,42 @@
   </section>
 
   <section id="s-queue" class="section">
-    <h1>Queue</h1><p class="sub">Jo likha hai, jo ready hai, jo ja chuka hai. Status par click karne se halat badal jati hai.</p>
+    <h2 class="pagetitle">Queue</h2><p class="sub">Jo likha hai, jo ready hai, jo ja chuka hai. Status par click karne se halat badal jati hai.</p>
     <div class="row" style="margin-bottom:var(--space-4)">
-      <input id="q-search" aria-label="Post dhundo" placeholder="Post dhundo" style="flex:1;min-width:200px" oninput="renderPosts()">
+      <input id="q-search" type="search" aria-label="Post dhundo" placeholder="Post dhundo" style="flex:1;min-width:200px" oninput="renderPosts()">
       <select id="q-filter" aria-label="Status se filter karo" onchange="renderPosts()" style="width:auto"><option value="">Sab status</option><option value="draft">Draft</option><option value="review">Review</option><option value="ready">Ready</option><option value="posted">Posted</option></select>
     </div>
     <div class="list" id="posts"></div>
   </section>
 
   <section id="s-calendar" class="section">
-    <h1>Calendar</h1><p class="sub" id="cal-title"></p>
+    <h2 class="pagetitle">Calendar</h2><p class="sub" id="cal-title"></p>
     <div class="row" style="margin-bottom:var(--space-4)">
       <button class="ghost small" onclick="calMove(-1)">Pichla mahina</button>
       <button class="ghost small" onclick="calMove(0)">Is mahinay par wapis</button>
       <button class="ghost small" onclick="calMove(1)">Agla mahina</button>
-      <span class="mono">din par click karo, us date ki post ban jayegi</span>
+      <span class="meta-text">din par click karo, us date ki post ban jayegi</span>
     </div>
     <div class="cal" id="cal"></div>
-    <h2>Haftay ka plan</h2>
+    <h3 class="sectitle">Haftay ka plan</h3>
     <p class="sub" style="margin-bottom:var(--space-3)">Mera apna routine hai. Jis din kuch na ho, samjho us din edit ka kaam zyada tha.</p>
     <div class="list" id="week"></div>
   </section>
 
   <section id="s-accounts" class="section">
-    <h1>Mere accounts</h1>
+    <h2 class="pagetitle">Mere accounts</h2>
     <p class="sub">Har account ke neeche note likh saktay ho, followers ya jo yaad rakhna hai. Likhtay hi save ho jata hai.</p>
     <div class="list" id="accounts"></div>
   </section>
 
   <section id="s-connect" class="section">
-    <h1>Accounts connect karo</h1>
+    <h2 class="pagetitle">Accounts connect karo</h2>
     <p class="sub">Seedha publish karne ke liye accounts BulkPublish se connect hotay hain, free hai. Password yahan kabhi nahi dena, login sirf platform ki apni screen par hota hai. Jo connect ho jaye, us par tick laga do taake hisaab rahe. Poora tareeqa MCP-CONNECT.md mein likha hai.</p>
     <div class="panel" style="margin-bottom:var(--space-6)">
       <div style="font-weight:var(--weight-medium)">BulkPublish</div>
       <div class="desc" id="connect-summary" style="color:var(--color-text-secondary);font-size:var(--text-sm);margin:var(--space-1) 0 var(--space-4)"></div>
       <div class="row">
-        <a href="https://app.bulkpublish.com" target="_blank" rel="noopener"><button class="btn">BulkPublish kholo</button></a>
+        <a class="btn" href="https://app.bulkpublish.com" target="_blank" rel="noopener">BulkPublish kholo</a>
         <a class="ghost" href="MCP-CONNECT.md" target="_blank" rel="noopener noreferrer">MCP guide</a>
         <a class="ghost" href="ONBOARDING.md" target="_blank" rel="noopener noreferrer">Shuruaat ki guide</a>
       </div>
@@ -276,53 +287,53 @@
   </section>
 
   <section id="s-outreach" class="section">
-    <h1>Brand outreach</h1>
+    <h2 class="pagetitle">Brand outreach</h2>
     <p class="sub">Roz 20 brands, 10 har account se. Teesray din follow-up, saatwein din doosra, phir ruk jao. Baat cheet General tab mein rakho, Primary mein nahi.</p>
     <div class="row" style="margin-bottom:var(--space-4)">
-      <input id="o-brand" aria-label="Brand ka username" placeholder="Brand ka @username" style="flex:1;min-width:200px">
+      <input id="o-brand" autocomplete="off" spellcheck="false" aria-label="Brand ka username" placeholder="Brand ka @username" style="flex:1;min-width:200px">
       <select id="o-from" aria-label="Kis account se DM gaya" style="width:auto"><option>@pixel_2tech</option><option>@asadf_creations</option></select>
-      <button class="btn" onclick="addOutreach()">Add karo</button>
+      <button type="button" class="btn" onclick="addOutreach()">Add karo</button>
     </div>
     <div class="list" id="outreach-list"></div>
   </section>
 
   <section id="s-agents" class="section">
-    <h1>Agent teams</h1>
+    <h2 class="pagetitle">Agent teams</h2>
     <p class="sub">24 agents wali reel se idea liya, apne kaam ke hisaab se 5 teams bana leen. Neeche sach likha hai, kya chal raha hai aur kya baqi hai. Poora plan AGENTS.md mein hai.</p>
     <div class="list" id="agents"></div>
   </section>
 
   <section id="s-analytics" class="section">
-    <h1>Analytics</h1><p class="sub">Haftay mein aik dafa followers aur reach likh do. Andazay se behtar hai asal number, chahe chhota hi kyun na ho.</p>
+    <h2 class="pagetitle">Analytics</h2><p class="sub">Haftay mein aik dafa followers aur reach likh do. Andazay se behtar hai asal number, chahe chhota hi kyun na ho.</p>
     <div class="row" style="margin-bottom:var(--space-6)">
       <select id="a-platform" aria-label="Platform" style="width:auto"><option>Instagram</option><option>LinkedIn</option><option>Facebook</option><option>YouTube</option><option>TikTok</option><option>X (Twitter)</option></select>
       <input id="a-followers" type="number" aria-label="Followers" placeholder="Followers" style="width:140px">
       <input id="a-reach" type="number" aria-label="Reach, pichlay 7 din" placeholder="Reach, 7 din" style="width:140px">
-      <button class="btn" onclick="addStat()">Save</button>
+      <button type="button" class="btn" onclick="addStat()">Save</button>
     </div>
     <div class="list" id="stats"></div>
   </section>
 
   <section id="s-library" class="section">
-    <h1>Library</h1><p class="sub">Jo cheez baar baar chahiye, wo yahan hai. Click karo, copy ho jayegi.</p>
-    <h2>Link in bio</h2>
+    <h2 class="pagetitle">Library</h2><p class="sub">Jo cheez baar baar chahiye, wo yahan hai. Click karo, copy ho jayegi.</p>
+    <h3 class="sectitle">Link in bio</h3>
     <p class="sub" style="margin-bottom:var(--space-3)">Bio mein aik hi link ata hai, is liye apne saaray links ki list yahan banao. Copy karke jahan chaho lagao — caption mein, bio page par, ya client ko bhejo.</p>
     <div class="row" style="margin-bottom:var(--space-4)">
       <input id="bio-name" aria-label="Link ka naam" placeholder="Naam, maslan Portfolio" style="flex:1;min-width:160px">
-      <input id="bio-url" aria-label="Link ka address" placeholder="https://..." style="flex:2;min-width:200px">
-      <button class="btn" onclick="addBio()">Add karo</button>
-      <button class="ghost" onclick="copyBio()">Poori list copy</button>
+      <input id="bio-url" type="url" inputmode="url" autocomplete="off" aria-label="Link ka address" placeholder="https://..." style="flex:2;min-width:200px">
+      <button type="button" class="btn" onclick="addBio()">Add karo</button>
+      <button type="button" class="ghost" onclick="copyBio()">Poori list copy</button>
     </div>
     <div class="list" id="bio-list"></div>
-    <h2>Hashtag sets</h2>
+    <h3 class="sectitle">Hashtag sets</h3>
     <div class="list" id="tags"></div>
-    <h2>AI prompts</h2>
+    <h3 class="sectitle">AI prompts</h3>
     <div class="list" id="prompts"></div>
-    <h2>Data backup</h2>
+    <h3 class="sectitle">Data backup</h3>
     <p class="sub" style="margin-bottom:var(--space-4)">Data is browser mein hai. Browser ka data saaf hua to ye bhi jayega, is liye kabhi kabhi export kar lena.</p>
     <div class="row">
-      <button class="ghost" onclick="exportData()">Export karo</button>
-      <label class="ghost" style="cursor:pointer;display:inline-flex;align-items:center;min-height:40px;padding:0 var(--space-3);border:1px solid var(--color-border);border-radius:var(--button-radius);color:var(--color-text-secondary)">Import karo<input type="file" accept=".json" style="display:none" onchange="importData(this)"></label>
+      <button type="button" class="ghost" onclick="exportData()">Export karo</button>
+      <label class="ghost importlabel" style="cursor:pointer;display:inline-flex;align-items:center;min-height:40px;padding:0 var(--space-3);border:1px solid var(--color-border);border-radius:var(--button-radius);color:var(--color-text-secondary)">Import karo<input type="file" accept=".json" style="display:none" onchange="importData(this)"></label>
     </div>
   </section>
 </main>
@@ -381,6 +392,7 @@ let editId=null,toastTimer=null;
 const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 const safeUrl=u=>{try{const x=new URL(String(u));return(x.protocol==="http:"||x.protocol==="https:")?x.href:""}catch(e){return""}};
 const numId=v=>Number.isFinite(+v)?+v:0;
+function copyText(txt,msg){navigator.clipboard.writeText(txt).then(()=>toast(msg)).catch(()=>toast("Copy nahi hua, khud select karke copy karo"));}
 function toast(msg){
   const el=document.getElementById("toast");
   el.textContent=msg;el.classList.add("show");
@@ -403,8 +415,8 @@ function renderNavCounts(){
 
 document.getElementById("nav").addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
-  document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));
-  b.classList.add("active");
+  document.querySelectorAll("nav button").forEach(x=>{x.classList.remove("active");x.removeAttribute("aria-current")});
+  b.classList.add("active");b.setAttribute("aria-current","page");
   document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));
   document.getElementById("s-"+b.dataset.s).classList.add("active");
   if(b.dataset.s==="calendar")renderCal();
@@ -419,12 +431,12 @@ function postHTML(p){
     ${p.recycle?`<div class="desc" style="margin-top:2px">Har ${esc(p.recycle)} din baad dobara chalegi</div>`:""}
     ${safeUrl(p.media)?`<div class="meta" style="margin-top:4px">Media: <a href="${esc(safeUrl(p.media))}" target="_blank" rel="noopener noreferrer">${esc(p.media)}</a></div>`:""}
   </div><div class="acts">
-    <button class="plain" onclick="copyPost(${numId(p.id)})">Copy</button>
-    <button class="plain" onclick="editPost(${numId(p.id)})">Edit</button>
-    <button class="plain" onclick="dupPost(${numId(p.id)})">Duplicate</button>
-    <button class="plain" onclick="recyclePost(${numId(p.id)})">Phir chalao</button>
-    <button class="plain" onclick="cycleStatus(${numId(p.id)})">Status badlo</button>
-    <button class="plain" onclick="delPost(${numId(p.id)})">Delete</button>
+    <button type="button" class="plain" onclick="copyPost(${numId(p.id)})">Copy</button>
+    <button type="button" class="plain" onclick="editPost(${numId(p.id)})">Edit</button>
+    <button type="button" class="plain" onclick="dupPost(${numId(p.id)})">Duplicate</button>
+    <button type="button" class="plain" onclick="recyclePost(${numId(p.id)})">Phir chalao</button>
+    <button type="button" class="plain" onclick="cycleStatus(${numId(p.id)})">Status badlo</button>
+    <button type="button" class="plain" onclick="delPost(${numId(p.id)})">Delete</button>
   </div></div>`;
 }
 function renderDash(){
@@ -483,11 +495,11 @@ function editPost(id){
   document.querySelector('[data-s="composer"]').click();updateCount();
 }
 function dupPost(id){const p=posts.find(x=>x.id===id);posts.push(Object.assign({},p,{id:Date.now(),status:"draft"}));store.set("sm-posts",posts);renderPosts();renderDash();toast("Copy ban gayi, draft mein hai");}
-function copyPost(id){const p=posts.find(x=>x.id===id);navigator.clipboard.writeText(p.text+(p.comment?"\n\nPehla comment: "+p.comment:"")).then(()=>toast("Caption copy ho gaya"));}
+function copyPost(id){const p=posts.find(x=>x.id===id);copyText(p.text+(p.comment?"\n\nPehla comment: "+p.comment:""),"Caption copy ho gaya");}
 function copyAllPlatforms(){
   const t=document.getElementById("p-text").value.trim();if(!t)return toast("Pehle caption likho");
   const out=Object.keys(LIMITS).map(k=>`--- ${k} (${LIMITS[k]} chars) ---\n${t.slice(0,LIMITS[k])}`).join("\n\n");
-  navigator.clipboard.writeText(out).then(()=>toast("Har platform ke hisaab se copy ho gaya"));
+  copyText(out,"Har platform ke hisaab se copy ho gaya");
 }
 function cycleStatus(id){const p=posts.find(x=>x.id===id);
   p.status=p.status==="draft"?"review":p.status==="review"?"ready":p.status==="ready"?"posted":"draft";
@@ -534,7 +546,7 @@ function renderCal(){
   for(let d=1;d<=days;d++){
     const ds=y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0");
     const dayPosts=posts.filter(p=>p.date===ds);
-    html+=`<div class="day ${d===today?"today":""}" onclick="calDay('${ds}')"><div class="dnum">${d}${d===today?" (aaj)":""}</div>${dayPosts.map(p=>`<div class="chip"><b style="color:var(--color-text);font-weight:var(--weight-medium)">${esc(p.platform)}</b> ${esc(p.text.slice(0,28))}…</div>`).join("")}</div>`;
+    html+=`<button type="button" class="day ${d===today?"today":""}" aria-label="${ds} ki post banao" onclick="calDay('${ds}')"><div class="dnum">${d}${d===today?" (aaj)":""}</div>${dayPosts.map(p=>`<div class="chip"><b style="color:var(--color-text);font-weight:var(--weight-medium)">${esc(p.platform)}</b> ${esc(p.text.slice(0,28))}…</div>`).join("")}</button>`;
   }
   document.getElementById("cal").innerHTML=html;
 }
@@ -542,7 +554,7 @@ function renderAccounts(){
   document.getElementById("accounts").innerHTML=PLATFORMS.map((p,i)=>`
    <div class="item"><div class="main">
      <div class="title">${p.name} <span class="meta-text">${p.user}</span></div>
-     <input placeholder="Note likho, followers waghera" value="${esc(notes[i]||"")}" style="margin-top:var(--space-2);max-width:420px"
+     <input aria-label="${p.name} ka note" placeholder="Note likho, followers waghera" value="${esc(notes[i]||"")}" style="margin-top:var(--space-2);max-width:420px"
        onchange="notes[${i}]=this.value;store.set('sm-notes',notes);toast('Note save ho gaya')">
    </div>
    <div class="acts"><a href="${p.url}" target="_blank" rel="noopener">Kholo</a></div></div>`).join("");
@@ -560,7 +572,7 @@ function renderConnect(){
    <div class="acts" style="align-items:center">
      <a href="https://app.bulkpublish.com" target="_blank" rel="noopener">BulkPublish par connect karo</a>
      <label style="font-size:var(--text-base);color:var(--color-text-secondary);cursor:pointer;min-height:32px;display:flex;gap:var(--space-1);align-items:center">
-       <input type="checkbox" style="width:auto;min-height:0" ${connected[p.name]?"checked":""}
+       <input type="checkbox" aria-label="${p.name} connect ho gaya" style="width:auto;min-height:0" ${connected[p.name]?"checked":""}
          onchange="connected['${p.name}']=this.checked;store.set('sm-connected',connected);renderConnect();renderNavCounts()"> ho gaya
      </label>
    </div></div>`).join("");
@@ -580,8 +592,8 @@ function outreachHTML(o){
     ${due?`<span class="badge due">${due}</span>`:""}</div>
     <div class="text">${esc(o.brand)}</div></div>
   <div class="acts">
-    <button class="plain" onclick="cycleOutreach(${numId(o.id)})">Status badlo</button>
-    <button class="plain" onclick="delOutreach(${numId(o.id)})">Delete</button></div></div>`;
+    <button type="button" class="plain" onclick="cycleOutreach(${numId(o.id)})">Status badlo</button>
+    <button type="button" class="plain" onclick="delOutreach(${numId(o.id)})">Delete</button></div></div>`;
 }
 function renderOutreach(){
   const el=document.getElementById("outreach-list");
@@ -601,7 +613,7 @@ function renderStats(){
     return `<div class="item"><div class="main">
     <div class="meta"><span>${esc(s.date)}</span><span>${esc(s.platform)}</span></div>
     <div class="text"><b style="font-weight:var(--weight-medium)">${Number(s.followers).toLocaleString("en")}</b> followers, reach ${Number(s.reach).toLocaleString("en")}${growth}</div>
-    <div class="bar" style="max-width:420px"><i style="width:${Math.round((+s.followers||0)/max*100)}%"></i></div>
+    <div class="bar" aria-hidden="true" style="max-width:420px"><i style="width:${Math.round((+s.followers||0)/max*100)}%"></i></div>
   </div></div>`;}).join("");
 }
 function addStat(){
@@ -614,8 +626,8 @@ function addStat(){
 function renderBio(){const el=document.getElementById("bio-list");
   el.innerHTML=bio.length?bio.map((b,i)=>`<div class="item"><div class="main">
     <div class="title">${esc(b.name)}</div><div class="desc">${safeUrl(b.url)?`<a href="${esc(safeUrl(b.url))}" target="_blank" rel="noopener noreferrer">${esc(b.url)}</a>`:esc(b.url)}</div></div>
-    <div class="acts"><button class="plain" onclick="copyBioLink(${i})">Copy</button>
-    <button class="plain" onclick="bio.splice(${i},1);store.set('sm-bio',bio);renderBio()">Delete</button></div></div>`).join(""):
+    <div class="acts"><button type="button" class="plain" onclick="copyBioLink(${i})">Copy</button>
+    <button type="button" class="plain" onclick="bio.splice(${i},1);store.set('sm-bio',bio);renderBio()">Delete</button></div></div>`).join(""):
     '<div class="empty"><b>Abhi koi link nahi.</b> Portfolio ka link pehle add karo, wahi sab se zyada kaam ata hai.</div>';}
 function addBio(){const name=document.getElementById("bio-name").value.trim(),url=document.getElementById("bio-url").value.trim();
   if(!name||!url)return toast("Naam aur link dono likho");
@@ -623,9 +635,9 @@ function addBio(){const name=document.getElementById("bio-name").value.trim(),ur
   bio.push({name:name,url:url});store.set("sm-bio",bio);
   document.getElementById("bio-name").value="";document.getElementById("bio-url").value="";
   renderBio();toast("Link add ho gaya");}
-function copyBioLink(i){if(bio[i])navigator.clipboard.writeText(bio[i].url).then(()=>toast("Link copy ho gaya"));}
+function copyBioLink(i){if(bio[i])copyText(bio[i].url,"Link copy ho gaya");}
 function copyBio(){if(!bio.length)return toast("Pehle link add karo");
-  navigator.clipboard.writeText(bio.map(b=>b.name+": "+b.url).join("\n")).then(()=>toast("Poori list copy ho gayi"));}
+  copyText(bio.map(b=>b.name+": "+b.url).join("\n"),"Poori list copy ho gayi");}
 function exportData(){
   const a=document.createElement("a");
   a.href=URL.createObjectURL(new Blob([JSON.stringify({posts:posts,notes:notes,stats:stats,outreach:outreach,connected:connected,bio:bio},null,2)],{type:"application/json"}));
@@ -657,19 +669,19 @@ function updateCount(){
   el.style.color=n>lim?"var(--color-danger)":"";
   const bar=document.getElementById("p-bar");
   bar.style.width=Math.min(100,Math.round(n/lim*100))+"%";
-  bar.classList.toggle("over",n>lim);
+  bar.classList.toggle("over",n>lim);document.getElementById("p-bar-wrap").setAttribute("aria-valuenow",Math.min(100,Math.round(n/lim*100)));
 }
 document.getElementById("p-text").addEventListener("input",updateCount);
 document.getElementById("p-platform").addEventListener("change",updateCount);
 document.getElementById("templates").innerHTML=TEMPLATES.map(([n,t])=>
- `<div class="item" style="cursor:pointer" onclick="document.getElementById('p-text').value=this.dataset.t;updateCount();toast('Template upar aa gaya')" data-t="${esc(t)}">
-  <div class="main"><div class="title">${n}</div><div class="desc">${t}</div></div></div>`).join("");
+ `<button type="button" class="item clickrow" onclick="document.getElementById('p-text').value=this.dataset.t;updateCount();toast('Template upar aa gaya')" data-t="${esc(t)}">
+  <div class="main"><div class="title">${n}</div><div class="desc">${t}</div></div></button>`).join("");
 document.getElementById("tags").innerHTML=TAGSETS.map(([n,t])=>
- `<div class="item" style="cursor:pointer" onclick="navigator.clipboard.writeText(this.dataset.t).then(()=>toast('Hashtags copy ho gaye'))" data-t="${esc(t)}">
-  <div class="main"><div class="title">${n}</div><div class="desc">${t}</div></div></div>`).join("");
+ `<button type="button" class="item clickrow" onclick="copyText(this.dataset.t,'Hashtags copy ho gaye')" data-t="${esc(t)}">
+  <div class="main"><div class="title">${n}</div><div class="desc">${t}</div></div></button>`).join("");
 document.getElementById("prompts").innerHTML=PROMPTS.map(([n,t])=>
- `<div class="item" style="cursor:pointer" onclick="navigator.clipboard.writeText(this.dataset.t).then(()=>toast('Prompt copy ho gaya'))" data-t="${esc(t)}">
-  <div class="main"><div class="title">${n}</div><div class="desc">${t}</div></div></div>`).join("");
+ `<button type="button" class="item clickrow" onclick="copyText(this.dataset.t,'Prompt copy ho gaya')" data-t="${esc(t)}">
+  <div class="main"><div class="title">${n}</div><div class="desc">${t}</div></div></button>`).join("");
 document.getElementById("week").innerHTML=WEEK.map(([d,t])=>
  `<div class="item"><div class="main" style="display:flex;gap:var(--space-6);align-items:baseline">
   <span style="width:110px;flex-shrink:0;font-weight:var(--weight-medium)">${d}</span>
