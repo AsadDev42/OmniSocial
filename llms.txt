@@ -1,0 +1,9 @@
+# OmniSocial
+
+> Free social media scheduler in one HTML file, built by Asad Farooq (Pixel2Tech, Lahore). Post queue, content calendar, brand outreach tracking, analytics notes, hashtag and prompt library, export/import backup. No login; data stays in the browser. Optional direct publishing through an MCP server such as BulkPublish (OAuth, never passwords).
+
+- Website: https://asaddev42.github.io/OmniSocial/website/
+- Tool: https://asaddev42.github.io/OmniSocial/
+- Code: https://github.com/AsadDev42/OmniSocial
+- Price: free (Rs 0), no post or account limits
+- Platforms covered: Instagram, LinkedIn, Facebook, YouTube, TikTok, X, Threads
