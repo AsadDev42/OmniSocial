@@ -183,3 +183,15 @@ OmniSocial check kiya. Usool wahi: 100 sab nahi, kaam ki 3-5.
 Is pass mein naya code change zaroorat nahi para: check mein koi toota
 link, duplicate id, missing handler ya secret nahi mila. Jo baqi hai
 wo Asad ke step hain (section D): BulkPublish connect, GitHub Pages.
+
+## F) Dobara check (2026-12-12 raat, Asad ke kehnay par)
+Git collections ki posts/skills dobara mila kar dekhi: mcp-skills-plugins
+(top 50, CodeHype Antigravity, @aiagently repos + 100 Things, @ai.byarsh 48,
+@sahni.ai 7, TokenEconomizer), video-editing-collection (105 repos),
+custom skills (17), The Agency (271). Relevant skills pehle se lagi hui
+mileen (section A/E). Is pass mein aik asal masla mila: backend test ka
+CSV formula marker purana tha (guard mazboot ho chuka tha, test peeche tha),
+test theek kiya. Backend tests 360/360 pass, app.js syntax pass.
+Bahar walay darwazay waisay hi hain: publish/connect/email/live analytics
+asal provider par confirm nahi hue, BulkPublish account connect honay par
+hi test honge. Koi naya dawa nahi jora gaya.
