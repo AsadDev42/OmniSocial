@@ -4,6 +4,11 @@ Chalao: python3 update-sitemap.py  (release se pehle)"""
 import datetime, pathlib
 R = pathlib.Path(__file__).parent
 PAGES = [("website/", "website/index.html", "weekly", "1.0"),
+         ("website/features.html", "website/features.html", "monthly", "0.7"),
+         ("website/publishing.html", "website/publishing.html", "monthly", "0.7"),
+         ("website/pricing.html", "website/pricing.html", "monthly", "0.7"),
+         ("website/roadmap.html", "website/roadmap.html", "monthly", "0.7"),
+         ("website/faq.html", "website/faq.html", "monthly", "0.7"),
          ("help.html", "help.html", "monthly", "0.6"),
          ("privacy.html", "privacy.html", "monthly", "0.3"),
          ("terms.html", "terms.html", "monthly", "0.3")]
