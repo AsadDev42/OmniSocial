@@ -983,6 +983,13 @@ let lastVisiblePostIds=new Set();
 function pruneSelection(){
   [...selectedPosts].forEach(id=>{if(!lastVisiblePostIds.has(id))selectedPosts.delete(id);});
   renderPosts();
+  focusQueueSelection();
+}
+function focusQueueSelection(){
+  const target=document.querySelector("#posts .pick:checked")||document.getElementById("q-count");
+  if(!target)return;
+  if(target.id==="q-count")target.tabIndex=-1;
+  target.focus({preventScroll:true});
 }
 function renderBulkBar(){
   const bar=document.getElementById("bulkbar");if(!bar)return;
@@ -4862,19 +4869,21 @@ document.addEventListener("keydown",e=>{
 function toggleSelect(id,on){on?selectedPosts.add(id):selectedPosts.delete(id);
   const item=document.querySelector('#posts .item[data-post-id="'+id+'"]');
   if(item)item.classList.toggle("selected",on);renderBulkBar();}
-function clearSelect(){selectedPosts.clear();renderPosts();}
+function clearSelect(){selectedPosts.clear();renderPosts();focusQueueSelection();}
 function clearQueueFilters(render=true){queueDate="";document.getElementById("q-search").value="";recycleOnly=false;const qa=document.getElementById("q-assignee");if(qa)qa.value="";const rb=document.getElementById("q-recycle-btn");if(rb)rb.setAttribute("aria-pressed","false");const qw=document.getElementById("q-workspace");if(qw)qw.value="";
   document.getElementById("q-filter").value="";document.getElementById("q-platform").value="";if(render)renderPosts();}
 function bulkStatus(status){
   const ids=[...selectedPosts].filter(id=>posts.some(p=>p.id===id));
   if(!ids.length)return;
   const snap=JSON.parse(JSON.stringify(posts));
-  let done=0,skipped=0,pastReady=0; /* Cycle 25 (660) */
-  const skipWhy={date:0,limit:0,future:0,comment:0}; /* Cycle 17 (472) + Cycle 28 (722) */
+  let done=0,skipped=0; /* Cycle 25 (660) */
+  const skipWhy={date:0,limit:0,future:0,comment:0,account:0,overdue:0,synced:0}; /* Cycle 17 (472) + Cycle 28 (722) */
   let teamSkipped=0;
   const recycleCopies=[];let recycleFull=0; /* Cycle 37 (910) */
   ids.forEach(id=>{const p=posts.find(x=>x.id===id);
     if(p.workspace_id){teamSkipped++;return;}
+    if(p.server_id){skipped++;skipWhy.synced++;return;}
+    if(p.status===status)return;
     if(status==="ready"&&!p.date){skipped++;skipWhy.date++;return;}
     /* Cycle 15 (410): over the character limit post bulk mein ready/posted
        nahi hoti, warna sync aur scheduler dono par girti thi */
@@ -4883,7 +4892,9 @@ function bulkStatus(status){
     if((status==="ready"||status==="posted")&&charCount(p.comment||"")>Math.min(5000,LIMITS[p.platform]||5000)){skipped++;skipWhy.comment++;return;} /* Cycle 28 (722) */
     if(status==="posted"&&p.date&&(p.date>todayInTz(p.timezone)||(p.time&&postDueMs(p)>Date.now()))){skipped++;skipWhy.future++;return;} /* Cycle 13 (352) + 15 (399) + Cycle 27 (692) */
     const wasPosted=p.status==="posted";
-    if(status==="ready"&&postDueMs(p)<=Date.now())pastReady++; /* Cycle 25 (660) */
+    if(status==="ready"&&(!p.account||!PLATFORMS.some(a=>basePlatform(a.name)===p.platform&&sameAccount(a.user,p.account)))){skipped++;skipWhy.account++;return;}
+    // An overdue draft requires an explicit decision on the individual post.
+    if(status==="ready"&&postDueMs(p)<=Date.now()){skipped++;skipWhy.overdue++;return;} /* Cycle 25 (660) */
     p.status=status;done++;
     if(status==="posted"&&!p.date)p.date=todayInTz(p.timezone); /* Cycle 21 (564) */
     // Cycle 10 (294): bulk posted par bhi history aur recycle copy
@@ -4898,44 +4909,49 @@ function bulkStatus(status){
           status:"draft",date:target,server_id:null,workspace_id:null,workspace_name:""}));
     }});
   const reasons=[skipWhy.date?skipWhy.date+" missing date":"",skipWhy.limit?skipWhy.limit+" over the character limit":"",
-    skipWhy.future?skipWhy.future+" scheduled in the future":"",skipWhy.comment?skipWhy.comment+" first comment too long":""].filter(Boolean).join(", ");
+    skipWhy.future?skipWhy.future+" scheduled in the future":"",skipWhy.comment?skipWhy.comment+" first comment too long":"",
+    skipWhy.account?skipWhy.account+" missing or unavailable account":"",
+    skipWhy.overdue?skipWhy.overdue+" overdue; review each post before marking it ready":"",
+    skipWhy.synced?skipWhy.synced+" synced; update each post individually":""].filter(Boolean).join(", ");
   if(!done)return toast("No posts changed."+(skipped?" "+plural(skipped,"post","posts")+" skipped ("+reasons+").":"")
     +(teamSkipped?" Use the approval workflow to change the status of team posts.":""));
   posts.push(...recycleCopies);
   if(!store.set("sm-posts",posts)){posts=snap;return;}
-  selectedPosts.clear();renderPosts();renderDash();
+  selectedPosts.clear();renderPosts();renderDash();focusQueueSelection();
   toast(plural(done,"post","posts")+" marked "+STATUS_LABEL[status].toLowerCase()
     +(skipped?". "+plural(skipped,"post","posts")+" skipped ("+reasons+")":"") /* Cycle 17 (472) */
-    +(pastReady?". "+plural(pastReady,"post","posts")+" already past their scheduled time and due now":"") /* Cycle 25 (660) */
     +(recycleFull?". Queue is full. "+plural(recycleFull,"recurring copy","recurring copies")+" not created.":"") /* Cycle 37 (910) */
     +(teamSkipped?". "+plural(teamSkipped,"team post","team posts")+" unchanged. Use workspace review to update their status.":""));}
 function bulkCopy(){
   const sel=posts.filter(p=>selectedPosts.has(p.id));
   if(!sel.length)return;
-  copyText(sel.map(p=>"--- "+p.platform+(p.date?" "+p.date:"")+" ---\n"+effectiveVariant(p)+ /* Cycle 19 (501) */(p.comment?"\nFirst comment: "+sliceChars(p.comment,Math.min(5000,LIMITS[p.platform]||5000)):"")).join("\n\n"), /* Cycle 15 (410) + Cycle 28 (723) */
-    plural(sel.length,"post","posts")+" copy ho gayin");}
+  copyText(sel.map(p=>"--- "+p.platform+" · "+(p.account||"No account selected")+(p.date?" · "+p.date+(p.time?" "+p.time+" "+p.timezone:""):"")+" ---\n"
+    +effectiveVariant(p)+(p.comment?"\nFirst comment: "+p.comment:"")).join("\n\n"),
+    plural(sel.length,"post copied","posts copied"));}
 async function bulkDelete(){
   const ids=new Set([...selectedPosts].filter(id=>posts.some(p=>p.id===id)));
   if(!ids.size)return;
   // Cycle 9 (260): team post sirf yahan se delete hoti thi, server par
   // reh jati thi aur wapis aa jati thi. Bulk mein team post nahi urti.
   const teamIds=new Set([...ids].filter(id=>{const p=posts.find(x=>x.id===id);return p&&p.workspace_id;}));
-  const personalIds=new Set([...ids].filter(id=>!teamIds.has(id)));
-  if(!personalIds.size)return toast("Delete team posts individually through the workspace.");
+  const syncedIds=new Set([...ids].filter(id=>!teamIds.has(id)&&posts.find(x=>x.id===id)?.server_id));
+  const personalIds=new Set([...ids].filter(id=>!teamIds.has(id)&&!syncedIds.has(id)));
+  if(!personalIds.size)return toast(teamIds.size?"Delete team posts individually through the workspace.":"Delete synced posts individually.");
+  const excluded=(teamIds.size?" "+plural(teamIds.size,"team post","team posts")+" will stay on the server.":"")
+    +(syncedIds.size?" "+plural(syncedIds.size,"synced post","synced posts")+" will stay unchanged.":"");
   const hiddenCount=[...personalIds].filter(id=>!lastVisiblePostIds.has(id)).length;
-  if(!(await askConfirm(plural(personalIds.size,"post","posts")+" delete kar dein?"
+  if(!(await askConfirm("Delete "+plural(personalIds.size,"post","posts")+"?"
     +(hiddenCount?" This also includes "+hiddenCount+" hidden by the current filters.":"")
-    +(teamIds.size?" "+plural(teamIds.size,"team post","team posts")+" will stay on the server.":"")
-    +" Undo is available briefly after deletion.")))return;
+    +excluded+" Undo is available briefly after deletion.",{safeDefault:true})))return;
   const snap=JSON.parse(JSON.stringify(posts));
   const removedPosts=posts.filter(p=>personalIds.has(p.id));
   posts=posts.filter(p=>!personalIds.has(p.id));
   if(!store.set("sm-posts",posts)){posts=snap;return;}
-  selectedPosts.clear();renderPosts();renderDash();
+  selectedPosts.clear();renderPosts();renderDash();focusQueueSelection();
   // Cycle 12 (337): Undo sirf uri hui posts wapis lata hai, beech
   // mein bani nayi posts nahi urtin
   toast(plural(personalIds.size,"post deleted","posts deleted")
-    +(teamIds.size?". "+plural(teamIds.size,"team post","team posts")+" kept on the server.":""),()=>{
+    +(excluded?"."+excluded:""),()=>{
     const have=new Set(posts.map(x=>x.id));
     posts.push(...removedPosts.filter(x=>!have.has(x.id)));
     if(store.set("sm-posts",posts)){renderPosts();renderDash();}});}
