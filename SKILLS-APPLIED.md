@@ -133,3 +133,8 @@ AGENTS.md mein waisa hi likha hai.
 1. BulkPublish password + social accounts OAuth connect, phir MCP publish
 2. GitHub Pages on karna, phir GSC/Bing sitemap submit
 3. 320px aur 200% zoom ka asal browser visual check (code se theek hai)
+4. Teen PNG files (`website/og.png`, `icon-192.png`, `icon-512.png`) repo
+   mein upload karna: yahan ka push tool binary file nahi bhej sakta aur
+   workflow file par permission nahi mili. Files local tayyar hain,
+   `make-images.py` se dobara bhi ban jati hain. GitHub web par drag-drop
+   ya `gh auth login` ke baad aik push se ho jayega
