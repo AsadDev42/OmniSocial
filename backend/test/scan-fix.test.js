@@ -72,7 +72,7 @@ test('Scan 3: add/invite walay khaanon mein Enter bhi wahi kaam karta hai', () =
   const appJs = read('app.js');
   for (const id of ['o-issue', 'in-sender', 'in-message', 'team-new-ws',
     'team-email', 'team-accept-ws', 'team-accept-token', 'custom-name',
-    'custom-content', 'media-name', 'media-url', 'slot-times']) {
+    'media-name', 'media-url', 'slot-times']) {
     assert.ok(appJs.includes(`onEnter("${id}"`), `${id} par Enter chalta hai`);
   }
   assert.ok(appJs.includes('e.key==="Enter"&&!e.repeat'),

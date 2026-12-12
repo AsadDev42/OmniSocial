@@ -279,6 +279,7 @@ function storageError(error){
     :error?.name==="QuotaExceededError"?"Could not save. Browser storage is full. Export a backup before clearing old data."
     :"Could not save. Browser storage is blocked or unavailable.");
 }
+const persistedValue=(key,value)=>key==="sm-posts"&&Array.isArray(value)?value.filter(p=>!p?.workspace_id&&!p?.workspace_name):value;
 const store={
   get(k,d){
     let raw;
@@ -295,7 +296,7 @@ const store={
   },
   set(k,v){
     if(storageRecoveryPending||unreadableStorage.has(k)){storageError();return false;}
-    try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(error){storageError(error);return false;}
+    try{localStorage.setItem(k,JSON.stringify(persistedValue(k,v)));return true;}catch(error){storageError(error);return false;}
   }
 };
 const localDate=(d=new Date())=>String(d.getFullYear()).padStart(4,"0")+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); /* Cycle 28 (726) */
@@ -621,7 +622,10 @@ const isMarkedLocally=(platform,handle)=>!!connected[connKey(platform,handle)];
 const isConnectedAccount=(platform,handle)=>!!backend.token&&!isManualConnection(platform)&&connFor(platform,handle)?.status==="connected";
 const anyConnectedPlatform=platform=>!!backend.token&&!isManualConnection(platform)&&connections.some(c=>c.platform===platform&&c.status==="connected");
 const connectedAccountCount=()=>Object.keys(connected).filter(k=>connected[k]).length;
-posts=sanitizePosts(posts);outreach=sanitizeOutreach(outreach);stats=sanitizeStats(stats);bio=sanitizeBio(bio);inbox=sanitizeInbox(inbox);
+const loadedPosts=sanitizePosts(posts);
+posts=loadedPosts.filter(p=>!p.workspace_id&&!p.workspace_name);
+if(posts.length!==loadedPosts.length)try{localStorage.setItem("sm-posts",JSON.stringify(posts));}catch{}
+outreach=sanitizeOutreach(outreach);stats=sanitizeStats(stats);bio=sanitizeBio(bio);inbox=sanitizeInbox(inbox);
 notes=sanitizeNotes(notes);connected=sanitizeConnected(connected);
 /* Cycle 13 (365): server library ki asal had (naam 120, text 5000,
    kind template/note bhi) yahan kat-ti nahi thi to pull ke baad
@@ -665,7 +669,7 @@ function persistRows(pairs){
   const staged=[];
   try{
     for(const [key,value] of pairs){
-      const old=localStorage.getItem(key),raw=JSON.stringify(value);
+      const old=localStorage.getItem(key),raw=JSON.stringify(persistedValue(key,value));
       if(old!==raw){if(unreadableStorage.has(key))throw new Error("Unreadable storage category");staged.push({key,old,raw});}
     }
   }catch(e){storageError(e);return false;}
@@ -788,7 +792,8 @@ function renderNavCounts(){
   setCount("nav-calendar",upcoming?upcoming+" upcoming":"");
   let draft="";try{const dv2=JSON.parse(localStorage.getItem("sm-composer-draft-v2")||"null");
     draft=dv2&&typeof dv2==="object"?(dv2.text||""):(localStorage.getItem("sm-composer-draft")||"");}catch(e){}
-  setCount("nav-composer",draftSaveFault?"Draft not saved":String(draft).trim()?"Draft saved":"");
+  const teamDraft=document.getElementById("p-workspace")?.value&&document.getElementById("p-text")?.value?.trim();
+  setCount("nav-composer",teamDraft?"Workspace draft not saved":draftSaveFault?"Draft not saved":String(draft).trim()?"Draft saved":"");
 }
 
 let currentSection="dashboard";
@@ -1504,6 +1509,7 @@ function clearComposerDraftStorage(){
 function saveComposerDraft(){
   if(editId)return; // Edits must not overwrite the independent new draft.
   const d=collectComposerDraft({forStorage:true});
+  if(d.workspace){paintDraftState();renderNavCounts();return;}
   if(draftHasContent(d)){
     const savedAt=Date.now();
     try{
@@ -1985,8 +1991,11 @@ async function loadShareLinks(){
     el.innerHTML='<div class="empty"><b>Not signed in.</b> Sign in to your server to share posts and see client feedback.</div>';
     return;
   }
+  const session=backend.url+"|"+backend.token;
+  const isCurrent=()=>session===backend.url+"|"+backend.token;
   try{
     const d=await beFetch("/api/share-links");
+    if(!isCurrent())return;
     const rows=Array.isArray(d)?d:(d.share_links||d.links||d.items||[]);
     let seen={};try{seen=JSON.parse(localStorage.getItem("sm-share-seen")||"{}")}catch(e){}
     let newTotal=0;
@@ -1995,6 +2004,7 @@ async function loadShareLinks(){
     const enriched=[];
     const shareRows=rows.slice(0,50);
     for(let i=0;i<shareRows.length;i+=5){
+      if(!isCurrent())return;
       const batch=await Promise.all(shareRows.slice(i,i+5).map(async r=>{
         let comments=Array.isArray(r.comments)?r.comments:null;
         if(comments===null&&r.id){
@@ -2011,6 +2021,7 @@ async function loadShareLinks(){
            nahi lagta, new replies ghayab nahi hota */
         if(x.r.id&&x.comments!==null)seen[x.r.id]=x.count;});
     }
+    if(!isCurrent())return;
     try{localStorage.setItem("sm-share-seen",JSON.stringify(seen))}catch(e){}
     shareNewsCount=newTotal;
     const decLabel={approve:"Client approved",changes:"Client requested changes",comment:"Client comment"};
@@ -2038,6 +2049,7 @@ async function loadShareLinks(){
       :'<div class="empty"><b>No share links yet.</b> Use Share with client in a post’s More menu.</div>';
     renderNavCounts();
   }catch(e){
+    if(!isCurrent())return;
     el.innerHTML='<div class="empty"><b>Could not load share links.</b> '+esc(e.message)
       +' New links can still be created. Update the server to view links and client feedback.'
       +'<div class="emptyact"><button type="button" class="ghost" data-act="loadShareLinks" data-ev="click">Refresh</button></div></div>';
@@ -3150,14 +3162,15 @@ async function switchWorkspace(id){
 }
 async function mergeTeamPosts(){
   const seq=++loadSeq.merge;
-  if(!backend.token)return;
+  const token=backend.token,server=backend.url;
+  if(!token)return;
   try{
     /* Cycle 23 (622): team posts saari pages se ati hain, pehli
        5,000 ke baad wali ghayab nahi rehti */
     let allServerPosts=[],mergeTotal=0;
     for(let offset=0;;offset+=5000){
       const page=await beFetch("/api/posts?limit=5000&offset="+offset);
-      if(seq!==loadSeq.merge)return;
+      if(seq!==loadSeq.merge||token!==backend.token||server!==backend.url)return;
       const rows=page.posts||[];
       const viewer=serverId(page.viewer_user_id);
       if(viewer)sessionUserId=viewer;
@@ -3217,7 +3230,7 @@ async function mergeTeamPosts(){
       }
       else{posts.push(Object.assign({id:uid()},local));changed=true;}
     });
-    if(changed)store.set("sm-posts",posts);
+    if(changed)store.set("sm-posts",posts); // Persists only Personal posts; shared content stays in session memory.
     if(changed||document.getElementById("s-queue").classList.contains("active")){renderPosts();renderDash();}
   }catch(e){/* team posts na ayen to local queue waisi hi chalti hai */}
 }
@@ -5121,7 +5134,8 @@ document.getElementById("week").innerHTML=WEEK.map(([d,t])=>
   <span class="desc">${esc(t)}</span></div></div>`).join("");
 const draftEl=document.getElementById("p-text");
 try{const dv2=JSON.parse(localStorage.getItem("sm-composer-draft-v2")||"null");
-  if(dv2&&typeof dv2==="object"){window.__pendingDraft=dv2;draftSavedAt=Number(dv2.savedAt)||0;}
+  if(dv2?.workspace){localStorage.removeItem("sm-composer-draft-v2");localStorage.removeItem("sm-composer-draft");}
+  else if(dv2&&typeof dv2==="object"){window.__pendingDraft=dv2;draftSavedAt=Number(dv2.savedAt)||0;}
   else{const saved=localStorage.getItem("sm-composer-draft");
     if(saved&&!draftEl.value)draftEl.value=saved;}}catch(e){}
 function paintDraftState(){
@@ -5130,6 +5144,7 @@ function paintDraftState(){
   const d=collectComposerDraft(),hasDraft=draftHasContent(d);
   if(discard)discard.hidden=!!editId||!hasDraft;
   if(editId){el.textContent="Editing a queued post. Select Save changes to update it.";return;}
+  if(d.workspace&&hasDraft){el.textContent="Unsaved workspace draft. Save it to the workspace before closing this tab.";return;}
   if(draftSaveFault){
     el.textContent="Draft changes could not be saved. Keep this tab open, copy your work, and retry when browser storage is available.";
     return;
@@ -5147,7 +5162,8 @@ function paintDraftState(){
     saveComposerDraft();
   }));
 window.addEventListener("beforeunload",e=>{
-  if(!draftSaveFault&&!/^data:/.test(collectComposerDraft().media)&&!/^data:/.test(preEditDraft?.media||""))return;
+  const draft=collectComposerDraft();
+  if(!draftSaveFault&&!/^data:/.test(draft.media)&&!/^data:/.test(preEditDraft?.media||"")&&!(draft.workspace&&draftHasContent(draft)))return;
   e.preventDefault();e.returnValue=true;
 });
 ["p-platform","p-account","p-status","p-type","p-tz","p-workspace","p-assignee","p-recycle"]
@@ -5180,7 +5196,7 @@ onEnter("team-email",()=>inviteMember());
 {const empForm=document.getElementById("emp-form");if(empForm)empForm.addEventListener("submit",e=>{e.preventDefault();addEmployee();});}
 onEnter("team-accept-ws",()=>acceptInvite());
 onEnter("team-accept-token",()=>acceptInvite());
-onEnter("custom-name",addCustomItem);onEnter("custom-content",addCustomItem);
+onEnter("custom-name",addCustomItem);
 onEnter("media-name",addMediaLink);onEnter("media-url",addMediaLink);
 onEnter("slot-times",()=>document.getElementById("slot-save").click());
 const themeBtn=document.getElementById("theme-toggle");
@@ -5278,7 +5294,41 @@ function syncDone(what){
   const t=new Date().toLocaleTimeString("en",{hour:"numeric",minute:"2-digit"});
   setSync("on",what+" "+t+" par");
 }
-function beSave(){store.set("sm-backend",backend);}
+function beSave(){return store.set("sm-backend",backend);}
+let authEpoch=0;
+function clearWorkspaceSession(){
+  authEpoch++;
+  const composer=collectComposerDraft(),editingTeam=editId&&posts.some(p=>p.id===editId&&p.workspace_id);
+  const personalStash=preEditDraft&&!preEditDraft.workspace?preEditDraft:store.get("sm-composer-draft-v2",null);
+  Object.keys(loadSeq).forEach(key=>loadSeq[key]++);
+  heldDeliveryPosts.clear();shareNewsCount=0;window._lastPublish="";
+  connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];teamOwnerInfo=null;
+  workspaceAssignees=[];assigneeRosterToken="";sessionUserId=null;
+  posts=posts.filter(p=>!p.workspace_id&&!p.workspace_name);
+  try{
+    localStorage.removeItem("sm-workspace-id");
+    const older=JSON.parse(localStorage.getItem("sm-composer-draft-v2")||"null");
+    if(older?.workspace){localStorage.removeItem("sm-composer-draft-v2");localStorage.removeItem("sm-composer-draft");}
+  }catch{}
+  if(editingTeam||composer.workspace){
+    resetEditUI();restoreStashOrClear(personalStash&&!personalStash.workspace?personalStash:null);
+  }else if(preEditDraft?.workspace)preEditDraft=null;
+  for(const id of ["publish-queue","share-links-list","team-invite-out","team-audit"])document.getElementById(id)?.replaceChildren();
+  for(const id of ["cmd","copy-dialog","share-created"])if(document.getElementById(id)?.open)document.getElementById(id).close();
+  document.getElementById("cmd-list")?.replaceChildren();
+  const copy=document.getElementById("copy-preview");if(copy)copy.value="";
+  document.getElementById("share-created")?.remove();
+  cmdCache=null;cmdItems=[];renderConnect();renderTeam();renderComposerWorkspace();
+  renderPosts();renderCal();renderDash();renderMediaLinks();renderNavCounts();paintDraftState();
+}
+window.addEventListener("storage",event=>{
+  if(event.key!=="sm-backend"||!backend.token)return;
+  let change=null;try{change=JSON.parse(event.newValue||"null");}catch{}
+  if(change?.token===backend.token&&change?.email===backend.email&&change?.url===backend.url)return;
+  clearOutgoingInvites(inviteScope());
+  backend.token="";clearWorkspaceSession();syncIdle();paintSyncBanner(true);
+  beStatus("The session changed in another tab. Sign in again to view workspace content.");
+});
 function setBackendUrlFromInput(){
   /* Cycle 39 (949): omnisocial.onrender.com, localhost:3000 aur
      aakhir mein /api wala address bhi asal backend address hai */
@@ -5302,7 +5352,7 @@ function setBackendUrlFromInput(){
     // dono sooraton mein purana token is server raha.
     // Pehle khali karke naya address likhne par token bach jata tha
     // aur naye server ko chala jata tha.
-    backend.token="";sessionUserId=null;connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];
+    backend.token="";clearWorkspaceSession();
     try{localStorage.removeItem("sm-sync-hashes");localStorage.removeItem("sm-backend-host");}catch(e){}
   }
   backend.url=next;
@@ -5320,15 +5370,17 @@ async function beFetch(path,opts){
   // token naye server ko leak ho jata tha.
   const noAuth=["/api/auth/login","/api/auth/register","/api/auth/forgot-password",
     "/api/auth/reset-password","/api/auth/verify-email"].includes(path);
-  const extraHeaders=(opts&&opts.headers)||{};
+  const extraHeaders=(opts&&opts.headers)||{},requestToken=backend.token;
   let res;try{res=await fetch(url+path,Object.assign({},opts||{},{signal:ctrl.signal,headers:{"Content-Type":"application/json",...(backend.token&&!noAuth?{Authorization:"Bearer "+backend.token}:{}),...extraHeaders}}));}
   catch(e){setSync("err","The server is unreachable. Local data is safe.");
     throw new Error(e.name==="AbortError"?"The server did not respond within 30 seconds. Try again.":"The server is unreachable. Check the URL and your internet connection.")}
   finally{clearTimeout(timer)}
   const data=await res.json().catch(()=>({}));
+  if(!noAuth&&path!=="/api/auth/logout"&&(requestToken!==backend.token||url!==(backend.url||"").trim().replace(/\/$/,"")))
+    throw new Error("The server session changed. Try again after signing in.");
   if(!res.ok){
-    if(res.status===401&&backend.token&&!path.startsWith("/api/auth/")){
-      clearOutgoingInvites(inviteScope());heldDeliveryPosts.clear();backend.token="";sessionUserId=null;beSave();connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];
+    if(res.status===401&&requestToken&&requestToken===backend.token&&url===backend.url&&!noAuth){
+      clearOutgoingInvites(inviteScope());backend.token="";clearWorkspaceSession();beSave();
       try{localStorage.setItem("sm-sync-hashes",JSON.stringify({scope:backend.url+"|"+(backend.email||""),map:{},version:null /* Cycle 11 (298): yahan d tha hi nahi, puranay hash saaf nahi hotay thay */}))}catch(e){}
       setSync("err","Your server session expired. Sign in again in Settings.");
       beStatus("Your session expired. Sign in again. Local data is safe.");
@@ -5357,8 +5409,11 @@ async function backendAuthInner(mode){
   if(!backend.url||!email||!pass)return toast("Enter the server URL, email and password.");
   if(!(await confirmBackendHost("Your email and password")))return; /* Cycle 21 (557) */
   try{
+    const epoch=authEpoch,server=backend.url;
     const data=await beFetch("/api/auth/"+mode,{method:"POST",body:JSON.stringify({email,password:pass})});
+    if(epoch!==authEpoch||server!==backend.url)return;
     if(email!==backend.email)clearOutgoingInvites(inviteScope());
+    clearWorkspaceSession();
     backend.email=email;heldDeliveryPosts.clear();backend.token=data.token;sessionUserId=serverId(data.user?.id)||null;const beSaved=store.set("sm-backend",backend);document.getElementById("be-pass").value="";syncDone("Backend connected,");
     if(!beSaved)toast("Signed in, but this browser could not save the session. You will need to sign in again after refreshing.");
     beStatus("Signed in: "+backend.email+" ("+backend.url+"). Use Download server data to get the latest saved version.");
@@ -5372,14 +5427,24 @@ async function backendAuthInner(mode){
   }catch(e){beStatus("Request failed: "+e.message);toast(e.message);}
 }
 async function backendLogout(){
+  const composer=collectComposerDraft();
+  if(!editId&&composer.workspace&&draftHasContent(composer)&&
+    !(await askConfirm("Sign out and discard this unsaved workspace draft? Choose Cancel to save it to the workspace first.",{safeDefault:true})))return;
   clearOutgoingInvites(inviteScope());
-  // Issue 74: server par bhi token band, saaray devices se logout
-  if(backend.token&&backend.url){try{await beFetch("/api/auth/logout",{method:"POST",body:"{}"});}catch(e){}}
-  backend.token="";sessionUserId=null;beSave();connected={};store.set("sm-connected",connected); /* Cycle 14 (387) */
-  try{localStorage.removeItem("sm-sync-hashes")}catch(e){}
-  connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];
+  const remote=backend.token&&backend.url?beFetch("/api/auth/logout",{method:"POST",body:"{}"}).then(()=>true,()=>false):Promise.resolve(true);
+  backend.token="";clearWorkspaceSession();
+  const signedOutRemembered=beSave();
+  if(!signedOutRemembered)try{localStorage.removeItem("sm-backend");}catch{}
+  connected={};store.set("sm-connected",connected); /* Cycle 14 (387) */
+  try{localStorage.removeItem("sm-sync-hashes")}catch{}
   syncIdle();renderConnect();renderTeam();paintSyncBanner(true);
-  beStatus("Signed out. Local data is unchanged.");toast("Signed out.");}
+  beStatus("Signed out. Team content was cleared from this browser view. Personal records remain on this device.");
+  toast("Signed out.");
+  if(!(await remote)&&!backend.token){
+    beStatus("Signed out of this browser view. The server did not confirm that other sessions ended.");
+    if(!signedOutRemembered)toast("The browser could not save sign-out. Close this tab and sign in again before using workspace data.");
+  }
+}
 async function changePassword(btn){
   if(!backend.token)return toast("Sign in to the server first.");
   const cur=await askPrompt("Enter your current password.","","password");if(cur===null)return;
@@ -5395,16 +5460,19 @@ async function changePassword(btn){
 }
 async function forgotPassword(btn){
   setBackendUrlFromInput();
-  backend.email=document.getElementById("be-email").value.trim().toLowerCase(); /* Cycle 21 (568) */
-  if(!backend.url||!backend.email)return toast("Enter the server URL and email to request a reset token.");
-  if(!(await confirmBackendHost("Tumhari email")))return; /* Cycle 21 (557) */
+  const email=document.getElementById("be-email").value.trim().toLowerCase(); /* Cycle 21 (568) */
+  if(!backend.url||!email)return toast("Enter the server URL and email to request a reset token.");
+  if(!(await confirmBackendHost("Your recovery email")))return; /* Cycle 21 (557) */
   return withBusy(btn,async()=>{
     try{
       const d=await beFetch("/api/auth/forgot-password",{method:"POST",
-        body:JSON.stringify({email:backend.email})});
-      beStatus(d.message+" A configured server sends the token by email or webhook. Then select Reset password with token.");
+        body:JSON.stringify({email})});
+      beStatus("If that account exists, follow the configured recovery channel. Then select Reset password with token.");
       toast("If the account exists, a reset token was requested.");
-    }catch(e){beStatus("Request failed: "+e.message);toast(e.message);}
+    }catch(e){
+      const msg=e.status===503?"Password recovery is not configured on this server. No reset message was sent. Contact your server administrator.":e.message;
+      beStatus(msg);toast(msg);
+    }
   });
 }
 async function resetWithToken(btn){
@@ -5421,7 +5489,10 @@ async function resetWithToken(btn){
       const d=await beFetch("/api/auth/reset-password",{method:"POST",
         body:JSON.stringify({token:token.trim(),new_password:next})});
       beStatus(d.message);toast("Password changed. You can now sign in.");
-    }catch(e){beStatus("Request failed: "+e.message);toast(e.message);}
+    }catch(e){
+      const msg=e.status===400?"This reset token is invalid or has expired. Request a new token.":e.message;
+      beStatus(msg);toast(msg);
+    }
   });
 }
 async function verifyEmailFlow(btn){
