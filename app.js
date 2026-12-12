@@ -800,11 +800,14 @@ function savedPostAccount(p){
 }
 function isLocalPersonalPost(p){return !p.server_id&&!p.workspace_id;}
 const MANUAL_POST_HISTORY="Publication recorded manually";
+let heldDeliveryPosts=new Set();
+const isDeliveryHeld=p=>Boolean(p?.server_id&&backend.token&&heldDeliveryPosts.has(Number(p.server_id)));
 function postHTML(p,selectable){
   /* Cycle 30 (759): 70,000 wala caption queue/dashboard mein poora
      nahi chapta, mobile sust ho jata tha. Poora Edit/Copy for details. */
   const effText=effectiveVariant(p); /* Cycle 32 (810): card wahi dikhata hai jo publish hogi */
   const shownText=charCount(effText)>600?sliceChars(effText,600)+"… (open Edit or Copy for the full caption)":effText;
+  const heldDelivery=isDeliveryHeld(p);
   const manualReady=p.status==="ready"&&isLocalPersonalPost(p);
   const exactProfile=manualReady?savedPostAccount(p):null;
   const manualRecorded=p.status==="posted"&&isLocalPersonalPost(p);
@@ -822,10 +825,11 @@ function postHTML(p,selectable){
   const changeNote=lastReviewDecision?.what?.startsWith("Changes requested:")?lastReviewDecision.what:"";
   const statusLabel=manualReady?"Mark as posted":p.workspace_id&&p.status==="draft"?"Submit for review":"Change status";
   return `<div class="item${selectable&&selectedPosts.has(p.id)?" selected":""}" data-post-id="${numId(p.id)}">${selectable?`<input type="checkbox" class="pick" aria-label="Select post" ${selectedPosts.has(p.id)?"checked":""} data-act="toggleSelect" data-ev="change" data-args='[${numId(p.id)},"$checked"]'>`:""}${editable?'<span class="draghandle" draggable="true" title="Drag to reorder, or use the move buttons" aria-hidden="true">⠿</span>':""}<div class="main">
-    <div class="meta"><span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post")}</span><span>${esc(p.date||"no date")}${p.time?" "+esc(p.time):""}${p.timezone&&p.timezone!=="Asia/Karachi"?" ("+esc(p.timezone)+")":""}</span>${isOverduePost(p)?'<span class="badge due">Overdue</span>':""}${assigneeChip(p)}<span class="badge ${esc(p.status)}">${manualRecorded?"Posted · recorded locally":STATUS_LABEL[p.status]||esc(p.status)}</span></div>
+    <div class="meta"><span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post")}</span><span>${esc(p.date||"no date")}${p.time?" "+esc(p.time):""}${p.timezone&&p.timezone!=="Asia/Karachi"?" ("+esc(p.timezone)+")":""}</span>${!heldDelivery&&isOverduePost(p)?'<span class="badge due">Overdue</span>':""}${assigneeChip(p)}<span class="badge ${esc(heldDelivery?"due":p.status)}">${heldDelivery?"Delivery unconfirmed":manualRecorded?"Posted · recorded locally":STATUS_LABEL[p.status]||esc(p.status)}</span></div>
     <div class="text">${esc(shownText)}</div>
     ${p.comment?`<div class="desc mt2">First comment: ${esc(shownComment)}</div>`:""}
     ${reviewContext?`<p class="desc mt2">${esc(reviewContext)}${p.workspace_id&&assigneeOf(p)?" The displayed assignee is visible only on this device.":""}</p>`:""}
+    ${heldDelivery?'<p class="desc mt2">Check the original attempt before publishing again. OmniSocial has not confirmed delivery.</p>':""}
     ${changeNote?`<p class="desc mt2">${esc(changeNote)}</p>`:""}
     ${p.recycle?`<div class="desc mt2">Repeats every ${esc(p.recycle)} days</div>`:""}
     ${manualReady?(exactProfile?'<p class="desc mt2">Manual publishing. Copy the caption, publish on the selected account, then record the publication here.</p>':'<p class="desc mt2">Choose an available account in Edit before recording publication.</p>'):""}
@@ -841,7 +845,8 @@ function postHTML(p,selectable){
     ${manualUrl?`<a class="plain" href="${esc(manualUrl)}" target="_blank" rel="noopener noreferrer">Open account</a>`:manualReady?'<span class="desc">No exact profile link saved</span>':""}
     <button type="button" class="plain" data-act="editPost" data-ev="click" data-args='[${numId(p.id)}]'>${!editable?"View post":p.workspace_id&&p.status==="review"&&!statusBlock?"Review post":"Edit"}</button>
     ${teamDecision?`<button type="button" class="plain" data-act="decideTeamReview" data-ev="click" data-args='[${numId(p.id)},"approve","$this"]'>Approve</button><button type="button" class="plain" data-act="decideTeamReview" data-ev="click" data-args='[${numId(p.id)},"changes","$this"]'>Request changes</button>`:""}
-    ${!statusBlock&&!teamDecision?`<button type="button" class="plain" data-fkey="post-status-${numId(p.id)}" data-act="cycleStatus" data-ev="click" data-args='[${numId(p.id)}]'>${statusLabel}</button>`:""}
+    ${heldDelivery?`<button type="button" class="plain" data-act="viewDeliveryStatus" data-ev="click" data-args='[${serverId(p.server_id)}]'>Review delivery</button>`:""}
+    ${!statusBlock&&!teamDecision&&!heldDelivery?`<button type="button" class="plain" data-fkey="post-status-${numId(p.id)}" data-act="cycleStatus" data-ev="click" data-args='[${numId(p.id)}]'>${statusLabel}</button>`:""}
     ${editable?`<button type="button" class="plain" aria-haspopup="menu" aria-expanded="false" data-act="toggleMore" data-ev="click" data-args='["$this",${numId(p.id)}]'>More</button>
     <div class="more-menu" role="menu" hidden>
       <button type="button" data-act="dupPost" data-ev="click" data-args='[${numId(p.id)}]'>Duplicate</button>
@@ -1447,6 +1452,8 @@ async function addPostInner(){
     text:text,media:dataMediaOk(mediaEl.value.trim())?mediaEl.value.trim():safeUrl(mediaEl.value.trim()), /* Cycle 37 (904): link asal href shakl mein save hota hai, phone photo waisi hi */comment:preserveText(commentEl.value), /* Cycle 32 (796) */recycle:+document.getElementById("p-recycle").value,
     workspace_id:wsId,workspace_name:wsObj?wsObj.name:"",variants:variants,post_type:(document.getElementById("p-type")||{}).value||"post",timezone:(document.getElementById("p-tz")||{}).value||"Asia/Karachi",
     history:editingPost&&Array.isArray(editingPost.history)?editingPost.history.slice():[]};
+  if(data.status==="posted"&&!keepingPosted&&isDeliveryHeld(editingPost))
+    return fieldError("Delivery is unconfirmed. Review the original attempt before recording publication.",document.getElementById("p-status"));
   if(data.status==="posted"&&!data.date)data.date=todayInTz(data.timezone);
   const correctingPosted=keepingPosted&&data.status==="posted"&&editingPost&&
     (editingPost.date!==data.date||editingPost.time!==data.time||editingPost.timezone!==data.timezone);
@@ -1852,6 +1859,7 @@ async function decideTeamReview(id,decision,button){
   }
 }
 async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This post no longer exists.");
+  if(isDeliveryHeld(p))return viewDeliveryStatus(p.server_id);
   const next=p.status==="draft"?"review":p.status==="review"?"ready":p.status==="ready"?"posted":"draft";
   const blocked=teamStatusBlock(p,next);
   if(blocked)return toast(blocked);
@@ -2850,37 +2858,72 @@ async function mergeTeamPosts(){
     if(changed||document.getElementById("s-queue").classList.contains("active")){renderPosts();renderDash();}
   }catch(e){/* team posts na ayen to local queue waisi hi chalti hai */}
 }
-async function loadPublishQueue(){
+async function viewDeliveryStatus(postId){
+  const el=document.getElementById("publish-queue");
+  if(!el||!backend.token||!serverId(postId))return;
+  el.tabIndex=-1;
+  el.scrollIntoView({block:"start"});el.focus({preventScroll:true});
+  await loadPublishQueue(postId);
+}
+async function loadPublishQueue(postId){
   const seq=++loadSeq.queue;
+  const exact=serverId(postId);
   const el=document.getElementById("publish-queue");if(!el)return;
-  if(!backend.token){
+  const token=backend.token;
+  if(!token){
+    heldDeliveryPosts.clear();
     el.innerHTML='<div class="empty"><b>Not signed in.</b> Publish manually, or sign in to your server to see scheduler activity.<div class="emptyact"><button type="button" class="ghost" data-act="openSettings" data-ev="click">Sign in to the server</button></div></div>';
     return;
   }
   try{
-    const d=await beFetch("/api/queue");
-    if(seq!==loadSeq.queue)return;
-    const rows=d.queue||[];
-    const lastPub=rows.find(q=>q.state==="published");
-    window._lastPublish=lastPub?String(lastPub.processed_at||lastPub.due_at||"").slice(0,16):"";
+    const d=await beFetch("/api/queue"+(exact?"?post_id="+exact:""));
+    if(seq!==loadSeq.queue||token!==backend.token)return;
+    const all=Array.isArray(d.queue)?d.queue:[];
+    const rows=exact?all.filter(row=>Number(row.post_id)===exact):all;
+    const verifiedHolds=Array.isArray(d.delivery_holds)?d.delivery_holds.map(Number):[];
+    rows.forEach(row=>{if(row.verification_required)verifiedHolds.push(Number(row.post_id));});
+    if(exact){heldDeliveryPosts.delete(exact);if(verifiedHolds.includes(exact))heldDeliveryPosts.add(exact);}
+    else{
+      heldDeliveryPosts=new Set(verifiedHolds);
+      const lastPub=rows.find(q=>q.state==="published");
+      window._lastPublish=lastPub?String(lastPub.processed_at||lastPub.due_at||"").slice(0,16):"";
+    }
+    preserveFocus(()=>{renderPosts();renderDash();});
     const label={published:"Published",copy_paste:"Manual publishing required",failed:"Failed",queued:"Queued"};
-    el.innerHTML=rows.length?rows.slice(0,20).map(q=>`<div class="item"><div class="main">
-      <div class="meta"><span>${esc(q.platform)}${q.account?" — "+esc(q.account):""}</span><span>${esc(q.due_at||"")}</span>
-      <span class="badge ${q.state==="published"?"posted":q.state==="failed"?"due":"ready"}">${q.verification_required?"Delivery unconfirmed":label[q.state]||esc(q.state)}</span></div>
-      <div class="text">${esc(sliceChars(String(q.text||""),120))}</div>
-      ${q.detail?`<div class="desc">${esc(String(q.detail).replace(/^delivery-verification-required:\s*/, "").replace(/provider_post_id:/g, "Provider post ID:"))}</div>`:""}</div>
-      ${q.state==="failed"&&!q.verification_required?`<div class="acts"><button type="button" class="plain" data-act="retryPublish" data-ev="click" data-args='[${serverId(q.post_id)},"$this"]'>Retry publishing</button></div>`:""}</div>`).join("")
-      :'<div class="empty"><b>Nothing is in the publishing queue.</b> Ready posts appear here when the scheduler processes them.</div>';
+    const back='<div class="row mb4"><button type="button" class="ghost small" data-act="loadPublishQueue" data-ev="click">Show all delivery activity</button></div>';
+    const html=rows.length?rows.slice(0,20).map(q=>{
+      const verification=q.verification_required;
+      const detail=String(q.detail||"").replace(/^delivery-verification-required:\s*/,"");
+      const evidenceId=detail.match(/provider_post_id:\s*([^|\s()]+)/)?.[1];
+      const summary=verification?"Check the original provider record before publishing again.":"";
+      return `<div class="item"><div class="main">
+        <div class="meta"><span class="badge ${verification||q.state==="failed"?"due":q.state==="published"?"posted":"ready"}">${verification?"Delivery unconfirmed":label[q.state]||esc(q.state)}</span><span>${esc(q.due_at||"")}</span></div>
+        <div class="text">Current saved post: ${esc(q.platform)}${q.account?" — "+esc(q.account):""}</div>
+        <div class="desc">${esc(sliceChars(String(q.text||""),120))}</div>
+        ${verification?`<div class="desc">${summary}${evidenceId?" Provider post ID: "+esc(evidenceId):""} The saved post may differ from what was submitted.</div>`
+          :detail?`<div class="desc">${esc(detail.replace(/provider_post_id:/g,"Provider post ID:"))}</div>`:""}</div>
+        ${q.can_retry===true&&q.state==="failed"&&!verification&&!heldDeliveryPosts.has(Number(q.post_id))
+          ?`<div class="acts"><button type="button" class="plain" data-act="retryPublish" data-ev="click" data-args='[${serverId(q.post_id)},"$this"]'>Retry publishing</button></div>`:""}</div>`;
+    }).join(""):'<div class="empty"><b>No delivery activity found.</b> The scheduler has not reported an attempt for this selection.</div>';
+    el.innerHTML=(exact?back:"")+html;
   }catch(e){
-    if(seq!==loadSeq.queue)return;
-    el.innerHTML=errorRow("Could not load publishing status.",e.message,"loadPublishQueue");
+    if(seq!==loadSeq.queue||token!==backend.token)return;
+    el.innerHTML=errorRow("Could not load publishing status.","Refresh to check the latest server activity.","loadPublishQueue");
   }
 }
 async function retryPublish(postId,btn){
+  if(heldDeliveryPosts.has(Number(postId)))return toast("Delivery is unconfirmed. Review the original attempt before publishing again.");
   return withBusy(btn,async()=>{
+    if(!(await askConfirm("Queue another publishing attempt for this post? The scheduler may send it when eligible.",{safeDefault:true})))return;
     try{const d=await beFetch("/api/queue/"+postId+"/retry",{method:"POST",body:"{}"});
-      toast(d.note||"Post queued for another publishing attempt.");await loadPublishQueue(); /* Cycle 15 (415) */
-    }catch(e){toast("Could not queue another attempt: "+e.message);}
+      toast(d.cleared>0?"Post queued for another publishing attempt.":"No new attempt was queued.");await loadPublishQueue();
+    }catch(e){
+      toast(e.status===403?"Only an owner or admin can retry a team post."
+        :e.status===409?"Delivery is unconfirmed. Review the original attempt before publishing again."
+        :e.status===400?"This post is no longer eligible to retry."
+        :"Could not queue another attempt. Refresh publishing status.");
+      await loadPublishQueue();
+    }
   });
 }
 async function loadTeam(btn){if(btn)return withBusy(btn,()=>loadTeam());
@@ -4517,7 +4560,7 @@ async function beFetch(path,opts){
   const data=await res.json().catch(()=>({}));
   if(!res.ok){
     if(res.status===401&&backend.token&&!path.startsWith("/api/auth/")){
-      backend.token="";sessionUserId=null;beSave();connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];
+      heldDeliveryPosts.clear();backend.token="";sessionUserId=null;beSave();connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];
       try{localStorage.setItem("sm-sync-hashes",JSON.stringify({scope:backend.url+"|"+(backend.email||""),map:{},version:null /* Cycle 11 (298): yahan d tha hi nahi, puranay hash saaf nahi hotay thay */}))}catch(e){}
       setSync("err","Your server session expired. Sign in again in Settings.");
       beStatus("Your session expired. Sign in again. Local data is safe.");
@@ -4547,7 +4590,7 @@ async function backendAuthInner(mode){
   if(!(await confirmBackendHost("Your email and password")))return; /* Cycle 21 (557) */
   try{
     const data=await beFetch("/api/auth/"+mode,{method:"POST",body:JSON.stringify({email:backend.email,password:pass})});
-    backend.token=data.token;sessionUserId=serverId(data.user?.id)||null;const beSaved=store.set("sm-backend",backend);document.getElementById("be-pass").value="";syncDone("Backend connected,");
+    heldDeliveryPosts.clear();backend.token=data.token;sessionUserId=serverId(data.user?.id)||null;const beSaved=store.set("sm-backend",backend);document.getElementById("be-pass").value="";syncDone("Backend connected,");
     if(!beSaved)toast("Signed in, but this browser could not save the session. You will need to sign in again after refreshing.");
     beStatus("Signed in: "+backend.email+" ("+backend.url+"). Use Download server data to get the latest saved version.");
     {const scope=backend.url+"|"+backend.email,owner=localOwnerScope();
@@ -5350,7 +5393,7 @@ function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function toggleAllPlatforms(){showAllPlatforms=!showAllPlatforms;renderPlatformChips();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={decideTeamReview,removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,copyManualComment,clearQueueDate,openEmployeeFromComposer,sendToEmployee,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={decideTeamReview,removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,copyManualComment,clearQueueDate,openEmployeeFromComposer,sendToEmployee,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta

@@ -245,3 +245,21 @@ test('Cycle14 382/384-392: tool, MCP aur env fix mojood hain', () => {
   assert.ok(env.includes('TOKEN_REFRESH_URL=') && env.includes('OLD_TOKEN_ENCRYPTION_KEY='), 'env example mukammal');
   assert.ok(sw.includes('omnisocial-v41'), 'cache naya hai');
 });
+
+test('Retry is offered only for the latest eligible attempt to a workspace manager', async () => {
+  const due = karachiToday();
+  const ready = await call('POST','/api/posts',{ platform:'Instagram', text:'Fixture retry one',
+    status:'ready', date:due, time:'09:00', workspace_id:wsId }, owner.token);
+  const draft = await call('POST','/api/posts',{ platform:'Instagram', text:'Fixture retry two',
+    status:'draft', date:due, time:'09:00', workspace_id:wsId }, owner.token);
+  assert.equal(ready.status, 201); assert.equal(draft.status, 201);
+  const add = db.prepare(`INSERT INTO publish_queue (user_id,post_id,due_at,state,detail) VALUES (?,?,?,?,?)`);
+  add.run(owner.user.id, ready.json.id, due+' 08:00', 'failed', 'Older attempt');
+  add.run(owner.user.id, ready.json.id, due+' 09:00', 'failed', 'Definitely unsent');
+  add.run(owner.user.id, draft.json.id, due+' 09:00', 'failed', 'No longer Ready');
+  const get = (id,u) => call('GET',`/api/queue?post_id=${id}`,undefined,u.token);
+  const manager = await get(ready.json.id,owner);
+  assert.deepStrictEqual(manager.json.queue.map(r=>[r.post_id,r.can_retry]),[[ready.json.id,true],[ready.json.id,false]]);
+  assert.deepStrictEqual((await get(ready.json.id,editor)).json.queue.map(r=>r.can_retry),[false,false]);
+  assert.deepStrictEqual((await get(draft.json.id,owner)).json.queue.map(r=>r.can_retry),[false]);
+});

@@ -2094,6 +2094,10 @@ function createApp(db, options = {}) {
       }
       const { data, error } = validateBody(name, resource, req.body || {}, true, existing, { strictUnknown: true });
       if (error) return res.status(400).json({ error });
+      if (name === 'posts' && data.status === 'posted' && existing.status !== 'posted'
+          && pendingDelivery(db, existing.id)) {
+        return res.status(409).json({ error: 'Delivery is unconfirmed. Verify the original attempt before recording publication.' });
+      }
       // Cycle 14 (375): ready post ka content approve karne walay ke
       // ilawa koi admin/owner badlay aur status ready hi rahe to
       // purani approval nayi baat par nahi lagti, post review mein
@@ -2327,27 +2331,54 @@ function createApp(db, options = {}) {
     res.json({ posts: pageRows, total: dueMeta.length, limit, offset });
   });
 
+  function pendingDelivery(db, postId) {
+    return db.prepare(`SELECT 1 FROM publish_queue WHERE post_id = ?
+      AND state IN ('queued','failed') AND detail LIKE ? LIMIT 1`).get(postId, VERIFY_DELIVERY_PREFIX + '%');
+  }
+  function retryAttempts(db, post) {
+    const queued = db.prepare("SELECT 1 FROM publish_queue WHERE post_id = ? AND state = 'queued' LIMIT 1").get(post.id);
+    const latest = db.prepare("SELECT id, state FROM publish_queue WHERE post_id = ? ORDER BY id DESC LIMIT 1").get(post.id);
+    const published = db.prepare("SELECT due_at FROM publish_queue WHERE post_id = ? AND state = 'published' ORDER BY id DESC LIMIT 1").get(post.id);
+    const alreadyPublished = published && post.date
+      && [postDueKarachi(post).slice(0, 16), `${post.date} ${post.time || '09:00'}`]
+        .includes(String(published.due_at || '').slice(0, 16));
+    return { queued, latest, alreadyPublished };
+  }
   app.get('/api/queue', requireAuth, (req, res) => {
-    if (unknownQuery(req, ['limit', 'offset'])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 25 (661)
-    // Cycle 13 (364): queue mein poora 70,000 character caption har
-    // row mein nahi ata (200 rows = bohat bara jawab), pehla hisa kaafi hai
-    // Cycle 4 (183): limit/offset, purani fail row bhi mil sakti hai
+    if (unknownQuery(req, ['limit', 'offset', 'post_id'])) return res.status(400).json({ error: 'Unknown publishing-status filter.' });
+    const postId = req.query.post_id === undefined ? null : strictId(req.query.post_id);
+    if (req.query.post_id !== undefined && !postId) return res.status(400).json({ error: 'Choose a valid post.' });
     const page = parsePage(req, 200, 1000);
-    if (!page) return res.status(400).json({ error: 'limit 1-1000 aur offset 0 se 1000000000 tak ho' });
-    const limit = page.limit, offset = page.offset;
-    const where = `(q.user_id = ? AND p.workspace_id IS NULL) OR p.workspace_id IN
-         (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active' AND role != 'viewer')`; // Cycle 14 (395)
+    if (!page) return res.status(400).json({ error: 'Use a limit of 1–1,000 and a nonnegative offset.' });
+    const { limit, offset } = page;
+    const baseWhere = `((p.user_id = ? AND p.workspace_id IS NULL) OR p.workspace_id IN
+         (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active' AND role != 'viewer'))`;
+    const where = baseWhere + (postId ? ' AND p.id = ?' : '');
+    const args = postId ? [req.userId, req.userId, postId] : [req.userId, req.userId];
     const total = db.prepare(
       `SELECT COUNT(*) c FROM publish_queue q JOIN posts p ON p.id = q.post_id WHERE ${where}`
-    ).get(req.userId, req.userId).c;
+    ).get(...args).c;
+    const delivery_holds = db.prepare(`SELECT DISTINCT q.post_id FROM publish_queue q JOIN posts p ON p.id = q.post_id
+      WHERE ${where} AND q.state IN ('queued','failed') AND q.detail LIKE ?`).all(...args, VERIFY_DELIVERY_PREFIX + '%').map(r => r.post_id);
+    const held = new Set(delivery_holds);
     const rows = db.prepare(
-      `SELECT q.*, p.platform, p.account, p.workspace_id, p.text AS text, p.variants AS variants FROM publish_queue q JOIN posts p ON p.id = q.post_id
+      `SELECT q.*, p.platform, p.account, p.workspace_id, p.status AS post_status, p.date, p.time, p.timezone,
+         p.text AS text, p.variants AS variants FROM publish_queue q JOIN posts p ON p.id = q.post_id
        WHERE ${where} ORDER BY q.id DESC LIMIT ? OFFSET ?`
-    ).all(req.userId, req.userId, limit, offset)
-      .map((r) => { const eff = effectiveText(r); const { variants, ...rest } = r;
-        const verification_required = r.state === 'failed' && needsDeliveryVerification(r.detail);
-        return { ...rest, verification_required, text: sliceGraphemes(eff, 280), text_length: graphemeCount(eff) }; }); // Cycle 22 (580) + Cycle 32 (807): queue wahi shakl dikhati hai jo publish hogi
-    res.json({ queue: rows, total, limit, offset });
+    ).all(...args, limit, offset)
+      .map((r) => {
+        const verification_required = ['queued','failed'].includes(r.state) && needsDeliveryVerification(r.detail);
+        let can_retry = false;
+        if (r.state === 'failed' && r.post_status === 'ready' && !held.has(r.post_id)
+            && (!r.workspace_id || ['owner','admin'].includes(memberRole(db, r.workspace_id, req.userId)))) {
+          const attempt = retryAttempts(db, { ...r, id:r.post_id });
+          can_retry = attempt.latest?.id === r.id && !attempt.queued && !attempt.alreadyPublished;
+        }
+        const eff = effectiveText(r);
+        const { variants, date, time, timezone, ...rest } = r;
+        return { ...rest, verification_required, can_retry, text: sliceGraphemes(eff, 280), text_length: graphemeCount(eff) };
+      });
+    res.json({ queue: rows, total, limit, offset, delivery_holds });
   });
 
   // Cycle 4 (179): fail hui post ko dobara line mein lagana. Failed record
@@ -2367,25 +2398,12 @@ function createApp(db, options = {}) {
       return res.status(404).json({ error: 'Post nahi mili' });
     }
     if (post.status !== 'ready') return res.status(400).json({ error: 'Sirf ready post dobara publish line mein lagti hai' });
-    const uncertain = db.prepare("SELECT 1 FROM publish_queue WHERE post_id = ? AND state = 'failed' AND detail LIKE ? LIMIT 1")
-      .get(post.id, VERIFY_DELIVERY_PREFIX + '%');
-    if (uncertain) return res.status(409).json({ error: 'Delivery is unconfirmed. Check BulkPublish and the social account before creating a new submission.' });
-    const info = db.prepare("DELETE FROM publish_queue WHERE post_id = ? AND state = 'failed'").run(post.id);
-    // Cycle 15 (415): kuch clear hi na hua ho to 'lag gayi' kehna
-    // jhoot tha. Copy-paste wali post guard theek hotay hi khud due
-    // hoti hai, ye saaf batao.
-    const cp = db.prepare("SELECT id FROM publish_queue WHERE post_id = ? AND state = 'copy_paste' ORDER BY id DESC LIMIT 1").get(post.id);
-    // Cycle 28 (717): publish ho chuki ya bohat purani copy-paste
-    // post par 'scheduler khud uthayega' jhoot tha.
-    const published = db.prepare(
-      "SELECT due_at FROM publish_queue WHERE post_id = ? AND state = 'published' ORDER BY id DESC LIMIT 1").get(post.id);
-    // Wahi due waqt publish ho chuka hai; nayi date wali edit
-    // asal mein nayi post hai, us par ye note nahi lagta.
-    const alreadyPublished = published && post.date
-      && [postDueKarachi(post).slice(0, 16),
-        `${post.date} ${post.time || '09:00'}`].includes(String(published.due_at || '').slice(0, 16)); // Cycle 29 (747) purani row bhi
-    const queued = db.prepare(
-      "SELECT id FROM publish_queue WHERE post_id = ? AND state = 'queued' LIMIT 1").get(post.id);
+    if (pendingDelivery(db, post.id))
+      return res.status(409).json({ error: 'Delivery is unconfirmed. Check BulkPublish and the social account before creating a new submission.' });
+    const { queued, latest, alreadyPublished } = retryAttempts(db, post);
+    const info = !queued && !alreadyPublished && latest?.state === 'failed'
+      ? db.prepare("DELETE FROM publish_queue WHERE post_id = ? AND state = 'failed'").run(post.id) : { changes:0 };
+    const cp = latest?.state === 'copy_paste';
     const staleDays = post.date
       ? Math.floor((new Date(karachiNowString().slice(0, 10) + 'T00:00:00Z')
         - new Date(postDueKarachi(post).slice(0, 10) + 'T00:00:00Z')) / 86400000) : 0;

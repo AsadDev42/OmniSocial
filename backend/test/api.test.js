@@ -614,6 +614,12 @@ test('Unconfirmed provider delivery is not retried automatically or from the API
     assert.strictEqual((await runOnce(f.db, env)).length, 0, 'editing does not lift the delivery hold');
     const queue = await f.call('GET', '/api/queue', undefined, f.token);
     assert.strictEqual(queue.json.queue.find(x => x.post_id === id).verification_required, true);
+    assert.ok(queue.json.delivery_holds.includes(id));
+    const scoped = await f.call('GET', `/api/queue?post_id=${id}`, undefined, f.token);
+    assert.deepStrictEqual(scoped.json.queue.map(x => [x.post_id, x.can_retry]), [[id, false]]);
+    const manualRecord = await f.call('PUT', `/api/posts/${id}`, { status:'posted' }, f.token);
+    assert.strictEqual(manualRecord.status, 409);
+    assert.strictEqual(f.db.prepare('SELECT status FROM posts WHERE id = ?').get(id).status, 'ready');
     const retry = await f.call('POST', `/api/queue/${id}/retry`, {}, f.token);
     assert.strictEqual(retry.status, 409);
     assert.strictEqual(publishCalls, 1);
@@ -632,6 +638,11 @@ test('Restart recovery preserves the hold for a provider handoff', async () => {
     VALUES (?, ?, '2026-01-01 09:00', 'queued', ?, datetime('now', '-1 hour'))`)
     .run(f.userId, id, VERIFY_DELIVERY_PREFIX + ' Provider post ID: 555');
   try {
+    const inFlight = await f.call('GET', `/api/queue?post_id=${id}`, undefined, f.token);
+    assert.deepStrictEqual(inFlight.json.delivery_holds, [id]);
+    assert.strictEqual(inFlight.json.queue[0].verification_required, true);
+    assert.strictEqual(inFlight.json.queue[0].can_retry, false);
+    assert.strictEqual((await f.call('POST', `/api/queue/${id}/retry`, {}, f.token)).status, 409);
     assert.deepStrictEqual(await runOnce(f.db, ownerEnv(f)), []);
     assert.deepStrictEqual({ ...f.db.prepare('SELECT state, detail FROM publish_queue WHERE post_id = ?').get(id) },
       { state: 'failed', detail: VERIFY_DELIVERY_PREFIX + ' Provider post ID: 555' });
