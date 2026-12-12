@@ -95,7 +95,7 @@ def run_remote(b,w):
  expect(card).to_contain_text('Waiting for an admin or owner')
  expect(card).to_contain_text('assignee is visible only on this device')
  expect(card.get_by_role('button',name='Change status',exact=True)).to_have_count(0)
- expect(card.get_by_role('button',name='Mark ready',exact=True)).to_have_count(0)
+ expect(card.get_by_role('button',name='Approve',exact=True)).to_have_count(0)
  assert not shared.get('put_writes')
  nav('composer');l('#p-text').fill('Unrelated editor draft')
  nav('queue');card.get_by_role('button',name='Edit',exact=True).click();expect(l('#p-text')).to_have_value('Shared editor review fixture')
@@ -108,7 +108,7 @@ def run_remote(b,w):
  rl('#q-chips').get_by_role('button',name='Review',exact=False).click()
  expect(rv).to_be_visible();expect(rv).to_contain_text('In review')
  expect(rv.locator('.assignee')).to_have_count(0)
- expect(rv.get_by_role('button',name='Mark ready',exact=True)).to_be_visible()
+ expect(rv.get_by_role('button',name='Approve',exact=True)).to_be_visible()
  rv.get_by_role('button',name='Review post',exact=True).click()
  expect(rl('#p-text')).to_have_value('Revised shared caption')
  assert [entry[1].get('status') for entry in shared['put_writes']]==['review']

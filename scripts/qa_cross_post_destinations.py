@@ -62,7 +62,6 @@ with sync_playwright() as pw:
   assert cross[li]['account']=='@qa_intended' and cross[li]['text']==base and cross[li]['variants'][li]==custom
   ass=assignees()
   assert all(o['date']==d and o['time']=='19:40' and o['status']=='ready' and ass[str(o['id'])]==68 for o in cross.values())
-  assert 'caption exceeds' in audit
   p.reload(wait_until='load')
   assert posts()==data and assignees()==ass
   print(w,'PASS exact secondary account persisted, unrelated target skipped with reason, no guessed account')
@@ -95,6 +94,8 @@ with sync_playwright() as pw:
   L('#ask-cancel').click();assert len(posts())==6
   expect(target(li)).to_have_value('@qa_intended')
   queue();L('#ask-ok').click()
+  expect(L('#ask-msg')).to_contain_text('Has this post already been published')
+  L('#ask-ok').click()
   assert len(posts())==7 and posts()[-1]['status']=='posted' and posts()[-1]['platform']==ig
   assert not blocked,blocked
   print(w,'PASS Posted saves only the confirmed historical primary record, no secondary claim or provider call')

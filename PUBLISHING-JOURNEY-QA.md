@@ -108,3 +108,9 @@ Reproduce with `python scripts/qa_user_journeys.py` and `env -u NODE_USE_ENV_PRO
 - Personal review is explicitly browser-local and does not notify a reviewer. Team review uses **Submit for review** and explains that admins and owners find the post in the workspace queue. Named local assignees remain device-only; this is not a hosted reviewer assignment or notification.
 - A successful review save offers **Open post** for that exact record. Team editors see that review is waiting for an admin or owner; the review-row status transition is blocked before a request. A reviewer can open the exact team post for review from the queue.
 - Chromium at 390 and 1440 tested local review and draft restoration, plus submission and editing in a synthetic editor session and opening the same revised record in a second reviewer session. No actual hosted review, alert or publishing action was performed. Owner approval decisions are tested separately.
+
+## Sequential audit, Pass 12: internal review decisions
+
+- Workspace owners and admins now have explicit **Approve** and **Request changes** actions on review cards. Approve confirms the exact destination and schedule, requires the saved account, date and time, and marks the post Ready, not Posted. A time that has passed is called out before confirmation.
+- Request changes records a short feedback note on the same post, moves it to Draft, and includes the decision in workspace history. It does not send a notification. The review decision is applied once on the server; another click or retry cannot add a second approval for the same review state.
+- Composer now asks for confirmation before recording a new Posted status. Browser tests used synthetic owner/admin sessions for failure, retry, feedback and Posted confirmation; a real local API test verified the database state and audit record. No live provider delivery was performed.

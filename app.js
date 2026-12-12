@@ -787,13 +787,17 @@ function postHTML(p,selectable){
   const reviewContext=p.status!=="review"?"":p.workspace_id
     ?"Workspace review. "+(statusBlock||"An admin or owner can review this post and mark it ready.")
     :"Local review marker. No reviewer was notified.";
-  const statusLabel=manualReady?"Mark as posted":p.workspace_id&&p.status==="review"?"Mark ready"
-    :p.workspace_id&&p.status==="draft"?"Submit for review":"Change status";
+  const teamDecision=!!p.workspace_id&&p.status==="review"&&!statusBlock;
+  const lastReviewDecision=p.workspace_id&&p.status==="draft"
+    ?(p.history||[]).slice().reverse().find(h=>h.what?.startsWith("Changes requested:")||h.what==="Approved for publishing"):null;
+  const changeNote=lastReviewDecision?.what?.startsWith("Changes requested:")?lastReviewDecision.what:"";
+  const statusLabel=manualReady?"Mark as posted":p.workspace_id&&p.status==="draft"?"Submit for review":"Change status";
   return `<div class="item${selectable&&selectedPosts.has(p.id)?" selected":""}" data-post-id="${numId(p.id)}">${selectable?`<input type="checkbox" class="pick" aria-label="Select post" ${selectedPosts.has(p.id)?"checked":""} data-act="toggleSelect" data-ev="change" data-args='[${numId(p.id)},"$checked"]'>`:""}<span class="draghandle" draggable="true" title="Drag to reorder, or use the move buttons" aria-hidden="true">⠿</span><div class="main">
     <div class="meta"><span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post")}</span><span>${esc(p.date||"no date")}${p.time?" "+esc(p.time):""}${p.timezone&&p.timezone!=="Asia/Karachi"?" ("+esc(p.timezone)+")":""}</span>${isOverduePost(p)?'<span class="badge due">Overdue</span>':""}${assigneeChip(p)}<span class="badge ${esc(p.status)}">${STATUS_LABEL[p.status]||esc(p.status)}</span></div>
     <div class="text">${esc(shownText)}</div>
     ${p.comment?`<div class="desc mt2">First comment: ${esc(shownComment)}</div>`:""}
     ${reviewContext?`<p class="desc mt2">${esc(reviewContext)}${p.workspace_id&&assigneeOf(p)?" The displayed assignee is visible only on this device.":""}</p>`:""}
+    ${changeNote?`<p class="desc mt2">${esc(changeNote)}</p>`:""}
     ${p.recycle?`<div class="desc mt2">Repeats every ${esc(p.recycle)} days</div>`:""}
     ${manualReady?'<p class="desc mt2">Manual publishing. Copy the caption, publish on the selected platform, then mark it posted here.</p>':""}
     ${(p.result_reach||p.result_saves||p.result_clicks)?`<div class="desc mt2">Result: reach ${Number(p.result_reach||0).toLocaleString("en")}, saves ${Number(p.result_saves||0).toLocaleString("en")}, clicks ${Number(p.result_clicks||0).toLocaleString("en")}</div>`:""}
@@ -807,7 +811,8 @@ function postHTML(p,selectable){
     ${manualReady&&p.comment?`<button type="button" class="plain" data-act="copyManualComment" data-ev="click" data-args='[${numId(p.id)}]'>Copy first comment</button>`:""}
     ${manualUrl?`<a class="plain" href="${esc(manualUrl)}" target="_blank" rel="noopener noreferrer">Open account</a>`:manualReady?'<span class="desc">No exact profile link saved</span>':""}
     <button type="button" class="plain" data-act="editPost" data-ev="click" data-args='[${numId(p.id)}]'>${p.workspace_id&&p.status==="review"&&!statusBlock?"Review post":"Edit"}</button>
-    ${!statusBlock?`<button type="button" class="plain" data-fkey="post-status-${numId(p.id)}" data-act="cycleStatus" data-ev="click" data-args='[${numId(p.id)}]'>${statusLabel}</button>`:""}
+    ${teamDecision?`<button type="button" class="plain" data-act="decideTeamReview" data-ev="click" data-args='[${numId(p.id)},"approve","$this"]'>Approve</button><button type="button" class="plain" data-act="decideTeamReview" data-ev="click" data-args='[${numId(p.id)},"changes","$this"]'>Request changes</button>`:""}
+    ${!statusBlock&&!teamDecision?`<button type="button" class="plain" data-fkey="post-status-${numId(p.id)}" data-act="cycleStatus" data-ev="click" data-args='[${numId(p.id)}]'>${statusLabel}</button>`:""}
     <button type="button" class="plain" aria-haspopup="menu" aria-expanded="false" data-act="toggleMore" data-ev="click" data-args='["$this",${numId(p.id)}]'>More</button>
     <div class="more-menu" role="menu" hidden>
       <button type="button" data-act="dupPost" data-ev="click" data-args='[${numId(p.id)}]'>Duplicate</button>
@@ -1323,7 +1328,7 @@ async function addPostInner(){
   const statusVal=document.getElementById("p-status").value,dateVal=document.getElementById("p-date").value;
   const timeVal=document.getElementById("p-time").value;
   const accountEl=document.getElementById("p-account");
-  const keepingPosted=editId&&posts.some(p=>p.id===editId&&p.status==="posted"&&sameAccount(p.account,accountEl.value));
+  const keepingPosted=editId&&posts.some(p=>p.id===editId&&p.status==="posted"&&p.platform===plat&&sameAccount(p.account,accountEl.value));
   if((statusVal==="ready"||(statusVal==="posted"&&!keepingPosted))&&(!accountEl.value||accountEl.selectedOptions[0]?.dataset.missing==="true"))
     return fieldError("Select an available account before changing the publishing status.",accountEl);
   if(statusVal==="ready"&&!dateVal)return fieldError("Choose a date before marking the post ready.",document.getElementById("p-date"));
@@ -1375,6 +1380,11 @@ async function addPostInner(){
       return fieldError("Editors can submit a post for review. Only an admin or owner can mark it ready.",document.getElementById("p-status"));
     const cross=window.__crossSelection?.()||[];
     if(cross.length&&!await askConfirm("Team posts can only be queued for one account. Save only "+data.platform+" "+data.account+"? No side posts will be saved.",{safeDefault:true}))return;
+    if(wsId&&editingPost?.status==="review"&&data.status==="ready"){
+      if(!data.time)return fieldError("Choose a time before approving this team post.",document.getElementById("p-time"));
+      if(!(await askConfirm("Approve this team post for "+data.platform+" ("+data.account+") on "+data.date+" at "+data.time+" "+data.timezone+"? It will be Ready, not Posted.",{safeDefault:true})))return;
+    }
+    if(data.status==="posted"&&!keepingPosted&&!(await askConfirm(postedConfirmation(data),{safeDefault:true})))return;
     const btn=document.getElementById("add-post-btn");btn.disabled=true;
     try{
       const payload={platform:data.platform,account:data.account,text:data.text,comment:data.comment,
@@ -1420,6 +1430,7 @@ async function addPostInner(){
   const cross=editId?{copies:[],issues:[]}:window.__planCrossPost?.(data)||{copies:[],issues:[]};
   if(cross.issues.length&&!(await askConfirm("Not queued: "+cross.issues.join("; ")+". Save "+
     (cross.copies.length?data.platform+" and the "+cross.copies.length+" eligible side destination(s)": "only "+data.platform+" "+data.account)+"?",{safeDefault:true})))return;
+  if(data.status==="posted"&&!keepingPosted&&!(await askConfirm(postedConfirmation(data),{safeDefault:true})))return;
   const snapshot=JSON.parse(JSON.stringify(posts)),prevEdit=editId,stash=preEditDraft;
   const wasPosted=editId?(posts.find(x=>x.id===editId)||{}).status==="posted":false;
   let msg,savedId;
@@ -1666,10 +1677,65 @@ function hookHelp(){
     el.dispatchEvent(new Event("input"));panel.innerHTML="";el.focus();
     toast("Opening line inserted. Edit it to fit your post.");}));
 }
+function postedConfirmation(p){
+  return "Has this post already been published on "+p.platform+(p.account?" ("+p.account+")":"")+
+    "? This only records the status in OmniSocial.";
+}
+const teamReviewLocks=new Set(),teamReviewNotes=new Map();
+async function decideTeamReview(id,decision,button){
+  const p=posts.find(item=>item.id===id);
+  if(!p?.workspace_id||!p.server_id||p.status!=="review"||!["approve","changes"].includes(decision))return;
+  const blocked=teamStatusBlock(p,"ready");
+  if(blocked)return toast(blocked);
+  const key=p.server_id;
+  if(teamReviewLocks.has(key))return;
+  teamReviewLocks.add(key);
+  if(button)button.setAttribute("aria-busy","true");
+  try{
+    const label=p.platform+(p.account?" ("+p.account+")":"");
+    const payload={decision};
+    if(decision==="approve"){
+      if(!p.date||!p.time||!p.account)return toast("Open Review post and choose an account, date and time before approving.");
+      const past=postDueMs(p)<=Date.now();
+      if(!(await askConfirm("Approve "+label+" for "+p.date+" at "+p.time+" "+p.timezone+"?"+
+        (past?" This time has passed. The post will be due immediately.":" The post will be Ready, not Posted."),{safeDefault:true})))return;
+      payload.confirm_due=past;
+    }else{
+      const note=await askPrompt("What should change on this "+label+" post? Enter up to 100 characters. The post returns to Draft.",teamReviewNotes.get(key)||"");
+      if(note===null)return;
+      payload.note=note.trim();
+      if(!hasVisible(payload.note)||payload.note.length>100||hasBadChars(payload.note))return toast("Enter a short note of 100 characters or fewer.");
+      teamReviewNotes.set(key,payload.note);
+    }
+    const result=await beFetch("/api/posts/"+key+"/review-decision",{method:"POST",body:JSON.stringify(payload)});
+    const next=decision==="approve"?"ready":"draft";
+    if(Number(result.id)!==Number(key)||Number(result.workspace_id)!==Number(p.workspace_id)||result.status!==next){
+      await mergeTeamPosts();
+      return toast("The server did not confirm this review decision. Check the queue before retrying.");
+    }
+    p.status=result.status;
+    try{const h=typeof result.history==="string"?JSON.parse(result.history):result.history;if(Array.isArray(h))p.history=h;}catch(e){}
+    teamReviewNotes.delete(key);
+    const saved=store.set("sm-posts",posts);
+    preserveFocus(()=>{renderPosts();renderDash();});
+    const row=document.querySelector('#posts [data-post-id="'+id+'"]');
+    row?.querySelector('button[data-act="editPost"]')?.focus({preventScroll:true});
+    toast((decision==="approve"?"Approved. The post is Ready, not Posted.":"Changes requested. The draft and feedback are in the workspace queue.")
+      +(saved?"":" This browser could not save its local copy. Refresh to reload from the server."));
+  }catch(e){
+    if(e.status===409)await mergeTeamPosts();
+    toast(e.status===403?"Only a workspace owner or admin can decide this review."
+      :e.status===400||e.status===409?e.message:"Could not save the review decision. Check the queue and try again.");
+  }finally{
+    teamReviewLocks.delete(key);
+    if(button)button.removeAttribute("aria-busy");
+  }
+}
 async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This post no longer exists.");
   const next=p.status==="draft"?"review":p.status==="review"?"ready":p.status==="ready"?"posted":"draft";
   const blocked=teamStatusBlock(p,next);
   if(blocked)return toast(blocked);
+  if(p.workspace_id&&p.status==="review")return decideTeamReview(id,"approve");
   if(p.status==="posted"&&!(await askConfirm("Move this published post back to draft? Existing repeat copies will not change.")))return;
   if(next==="ready"&&!p.date)return toast("Edit the post and choose a date before marking it ready.");
   if(["ready","posted"].includes(next)&&captionLength(p.platform,effectiveVariant(p))>(LIMITS[p.platform]||70000))return toast("The caption is too long for "+p.platform+". Shorten it or add a platform caption before marking it "+STATUS_LABEL[next]+". "); /* Cycle 29 (740) */
@@ -1678,7 +1744,7 @@ async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toa
   if(next==="posted"&&p.date&&p.date>todayInTz(p.timezone))return toast("This post has a future date. Mark it posted once it is published."); /* Cycle 15 (399) */
   if(next==="posted"&&p.date&&p.time&&postDueMs(p)>Date.now())return toast("This post is scheduled for a future time. Mark it posted after publication."); /* Cycle 27 (692) */
   if(next==="posted"){
-    if(!(await askConfirm("Has this post already been published on "+p.platform+(p.account?" ("+p.account+")":"")+"? This only records the status in OmniSocial.")))return;
+    if(!(await askConfirm(postedConfirmation(p),{safeDefault:true})))return;
     if(posts.find(x=>x.id===id)!==p||p.status!=="ready")return;
   }
   if(p.workspace_id&&p.server_id){
@@ -2094,7 +2160,7 @@ function renderAccounts(){
 let connections=[],myRole="",workspaceId=null,teamMembers=[],workspaces=[],auditLog=[];
 let loadSeq={connections:0,team:0,queue:0,merge:0}; /* Cycle 12 (338): purana jawab naye ko nahi dabata */
 // Cycle 11 (321): record mein code nahi, saaf Reply language likha ata hai
-const AUDIT_LABEL={"workspace.created":"Workspace bana","workspace.renamed":"Workspace ka naam badla","team.left":"Member left", /* Cycle 33 (823) */"team.invited":"Invitation created","team.joined":"Team join hui","team.role_changed":"Role badla","team.removed":"Member hata","connection.started":"Connect shuru hua","connection.connected":"Account connect hua","connection.disconnected":"Account disconnect hua","connection.expired":"Token expire hua","connection.reconnect_needed":"Reconnect required","connection.refreshed":"Token refresh hua","connection.refresh_failed":"Token could not be refreshed","connection.unverified":"Connection not confirmed","post.approved":"Post approve hui","post.shared":"Share link bana","post.share_approve":"Client approved","post.share_changes":"Client requested changes","post.share_comment":"Client comment aya"};
+const AUDIT_LABEL={"workspace.created":"Workspace bana","workspace.renamed":"Workspace ka naam badla","team.left":"Member left", /* Cycle 33 (823) */"team.invited":"Invitation created","team.joined":"Team join hui","team.role_changed":"Role badla","team.removed":"Member hata","connection.started":"Connect shuru hua","connection.connected":"Account connect hua","connection.disconnected":"Account disconnect hua","connection.expired":"Token expire hua","connection.reconnect_needed":"Reconnect required","connection.refreshed":"Token refresh hua","connection.refresh_failed":"Token could not be refreshed","connection.unverified":"Connection not confirmed","post.approved":"Post approved","post.changes_requested":"Changes requested","post.shared":"Share link bana","post.share_approve":"Client approved","post.share_changes":"Client requested changes","post.share_comment":"Client comment aya"};
 /* Cycle 13 (358): '@handle' aur 'handle' aik hi account hai */
 const normHandle=h=>String(h||"").trim().replace(/^@+/,"").normalize("NFC").toLowerCase(); /* Cycle 25 (663) */ /* Cycle 21 (558) */
 const connFor=(platform,handle)=>connections.find(c=>c.platform===platform&&normHandle(c.handle)===normHandle(handle));
@@ -4973,7 +5039,7 @@ function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function toggleAllPlatforms(){showAllPlatforms=!showAllPlatforms;renderPlatformChips();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,copyManualComment,clearQueueDate,openEmployeeFromComposer,sendToEmployee,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={decideTeamReview,removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,copyManualComment,clearQueueDate,openEmployeeFromComposer,sendToEmployee,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta

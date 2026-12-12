@@ -191,3 +191,30 @@ test('Cycle2: editor workspace se nikaal kar approval bypass nahi kar sakta (iss
   assert.strictEqual(removed.status, 200, JSON.stringify(removed.json));
   assert.strictEqual(removed.json.workspace_id, null);
 });
+
+test('workspace review decisions transition once and keep change feedback with the draft', async () => {
+  const review = { platform: 'Instagram', account: '@qa_review', text: 'Test review only', status: 'review',
+    date: '2099-06-01', time: '12:00', workspace_id: workspaceId };
+  const draft = await call('POST', '/api/posts', review, ownerToken);
+  assert.strictEqual(draft.status, 201);
+  const go = (post, body, token = ownerToken) => call('POST', `/api/posts/${post.json.id}/review-decision`, body, token);
+  const duplicate = await Promise.all([go(draft, { decision: 'approve' }), go(draft, { decision: 'approve' })]);
+  assert.deepStrictEqual(duplicate.map(x => x.status).sort(), [200, 409]);
+  assert.strictEqual(duplicate.find(x => x.status === 200).json.status, 'ready');
+  assert.strictEqual(db.prepare("SELECT count(*) AS n FROM audit_log WHERE action = 'post.approved' AND target = ?")
+    .get(`post ${draft.json.id}`).n, 1);
+  assert.strictEqual((await call('PUT', `/api/posts/${draft.json.id}`, { status: 'ready' }, ownerToken)).status, 200);
+  assert.strictEqual(db.prepare("SELECT count(*) AS n FROM audit_log WHERE action = 'post.approved' AND target = ?")
+    .get(`post ${draft.json.id}`).n, 1);
+  const missing = await call('POST', '/api/posts', { ...review, account: '', text: 'Missing recipient' }, ownerToken);
+  assert.strictEqual((await go(missing, { decision: 'approve' })).status, 400);
+  const overdue = await call('POST', '/api/posts', { ...review, date: '2001-06-01', text: 'Past review' }, ownerToken);
+  assert.strictEqual((await go(overdue, { decision: 'approve', confirm_due: false })).status, 409);
+  const revise = await call('POST', '/api/posts', { ...review, text: 'Needs revision' }, ownerToken);
+  assert.strictEqual((await go(revise, { decision: 'changes', note: '   ' })).status, 400);
+  const good = await go(revise, { decision: 'changes', note: 'Shorten the introduction.' });
+  assert.strictEqual(good.status, 200);
+  assert.strictEqual(good.json.status, 'draft');
+  assert.strictEqual(good.json.approved_by, null);
+  assert.match(JSON.parse(good.json.history).at(-1).what, /Shorten the introduction/);
+});

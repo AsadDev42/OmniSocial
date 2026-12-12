@@ -2168,7 +2168,9 @@ function createApp(db, options = {}) {
           db.prepare(`UPDATE posts SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`)
             .run(...cols.map((c) => data[c]), existing.id);
           const wsId = data.workspace_id !== undefined ? data.workspace_id : existing.workspace_id;
-          if (wsId && data.status === 'ready') { // Cycle 14 (375): dobara ready bhejna nayi approval hai
+          if (wsId && data.status === 'ready' && (existing.status !== 'ready' || !existing.approved_by ||
+              cols.some(key => key !== 'status' && ['platform','account','text','comment','media','date','time','timezone','variants','post_type','workspace_id']
+                .includes(key) && String(data[key] ?? '') !== String(existing[key] ?? '')))) { // Cycle 14 (375): changed content may be approved again.
             db.prepare('UPDATE posts SET approved_by = ? WHERE id = ?').run(req.userId, existing.id);
             audit(db, wsId, req.userId, 'post.approved', `post ${existing.id}`);
           }
@@ -2224,6 +2226,61 @@ function createApp(db, options = {}) {
 
   // Schedule: ready posts jin ka waqt aa gaya (Asia/Karachi waqt ke hisaab se,
   // server chahe kisi bhi timezone mein ho)
+  app.post('/api/posts/:id/review-decision', requireAuth, (req, res) => {
+    const id = strictId(req.params.id);
+    const body = req.body;
+    if (unknownQuery(req, []) || !body || typeof body !== 'object' || Array.isArray(body)
+        || !['approve', 'changes'].includes(body.decision)
+        || Object.keys(body).some(key => !['decision', 'note', 'confirm_due'].includes(key))
+        || (body.confirm_due !== undefined && typeof body.confirm_due !== 'boolean')) {
+      return res.status(400).json({ error: 'Choose Approve or Request changes.' });
+    }
+    const row = id && db.prepare('SELECT * FROM posts WHERE id = ?').get(id);
+    if (!row?.workspace_id) return res.status(404).json({ error: 'Team post not found.' });
+    const role = memberRole(db, row.workspace_id, req.userId);
+    if (!role) return res.status(404).json({ error: 'Team post not found.' });
+    if (!['owner', 'admin'].includes(role)) {
+      return res.status(403).json({ error: 'Only a workspace owner or admin can decide a review.' });
+    }
+    if (row.status !== 'review') return res.status(409).json({ error: 'This post is no longer in review. Refresh the queue.' });
+    const approving = body.decision === 'approve';
+    const note = typeof body.note === 'string' ? body.note.trim() : '';
+    if (!approving && (!hasVisible(note) || note.length > 100 || badChars(note) || /[\r\n]/.test(note))) {
+      return res.status(400).json({ error: 'Enter a short note of 100 characters or fewer.' });
+    }
+    if (approving) {
+      if (!row.date || !row.time || !hasVisible(row.account)) {
+        return res.status(400).json({ error: 'Choose an account, date and time before approving.' });
+      }
+      const { error } = validateBody('posts', RESOURCES.posts, { status: 'ready' }, true, row, { strictUnknown: true });
+      if (error) return res.status(400).json({ error: 'Check the saved post, including its schedule and caption limits, before approving.' });
+      if (postDueKarachi(row) <= karachiNowString() && body.confirm_due !== true) {
+        return res.status(409).json({ error: 'The time has passed. Review and confirm that this post is due immediately.' });
+      }
+    }
+    let history = [];
+    try { const parsed = JSON.parse(row.history || '[]'); if (Array.isArray(parsed)) history = parsed; } catch {}
+    history = history.slice(-29).concat({ at: karachiNowString().slice(0, 10),
+      what: approving ? 'Approved for publishing' : 'Changes requested: ' + note });
+    const next = approving ? 'ready' : 'draft';
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const changed = db.prepare("UPDATE posts SET status = ?, approved_by = ?, history = ? WHERE id = ? AND workspace_id = ? AND status = 'review'")
+        .run(next, approving ? req.userId : null, JSON.stringify(history), row.id, row.workspace_id);
+      if (!changed.changes) {
+        db.exec('ROLLBACK');
+        return res.status(409).json({ error: 'This post is no longer in review. Refresh the queue.' });
+      }
+      audit(db, row.workspace_id, req.userId, approving ? 'post.approved' : 'post.changes_requested',
+        `post ${row.id}`, approving ? 'Approved from the workspace review queue' : note);
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+    return res.json(db.prepare('SELECT * FROM posts WHERE id = ?').get(row.id));
+  });
+
   app.get('/api/posts/due', requireAuth, (req, res) => {
     if (unknownQuery(req, ['limit', 'offset'])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 25 (661)
     // Cycle 5: due list par bhi limit, jawab kabhi be-had bara nahi
