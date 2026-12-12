@@ -102,3 +102,9 @@ Reproduce with `python scripts/qa_user_journeys.py` and `env -u NODE_USE_ENV_PRO
 - Side posts retain the original main caption and their own resolved override, schedule, status and assignee. The same post at the same time on the same account is skipped; a different time is distinct. A failed write keeps the form and all selected accounts. Side Drafts may retain an over-limit main caption for editing.
 - Facebook Groups are manual; WhatsApp messages are not generic posts. Team and historical Posted records use one account at a time. Existing side selections must be explicitly excluded before such a save; canceling leaves them intact.
 - Chromium 390/1440 checked explicit accounts, missing and over-limit targets, save failure, duplicate time, reload and Posted behavior, plus a synthetic team permission and one-account save. No live publishing or hosted multi-account writes were tested.
+
+## Sequential audit, Pass 11: review handoff
+
+- Personal review is explicitly browser-local and does not notify a reviewer. Team review uses **Submit for review** and explains that admins and owners find the post in the workspace queue. Named local assignees remain device-only; this is not a hosted reviewer assignment or notification.
+- A successful review save offers **Open post** for that exact record. Team editors see that review is waiting for an admin or owner; the review-row status transition is blocked before a request. A reviewer can open the exact team post for review from the queue.
+- Chromium at 390 and 1440 tested local review and draft restoration, plus submission and editing in a synthetic editor session and opening the same revised record in a second reviewer session. No actual hosted review, alert or publishing action was performed. Owner approval decisions are tested separately.

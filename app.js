@@ -628,7 +628,7 @@ function saveAll(){
 function preserveFocus(fn){const a=document.activeElement;const key=a&&a.dataset?a.dataset.fkey:null;fn();
   if(key){const el=document.querySelector('[data-fkey="'+key+'"]');if(el)el.focus({preventScroll:true});}}
 function resetEditUI(){editId=null;preEditDraft=null;const c=document.getElementById("cancel-edit");if(c)c.hidden=true;
-  const b=document.getElementById("add-post-btn");if(b)b.textContent="Add to queue";}
+  paintComposerReview();}
 function copyText(txt,msg){
   const done=()=>toast(msg),fail=()=>toast("Could not copy automatically. Select the text and copy it manually.");
   if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(txt).then(done).catch(fail);return}
@@ -637,10 +637,10 @@ function copyText(txt,msg){
   try{document.execCommand("copy")?done():fail()}catch(e){fail()}
   ta.remove();
 }
-function toast(msg,undoFn){
+function toast(msg,undoFn,actionLabel="Undo"){
   const el=document.getElementById("toast");
   el.textContent=msg;el.classList.add("show");el.classList.toggle("action",!!undoFn);
-  if(undoFn){const b=document.createElement("button");b.type="button";b.textContent="Undo";
+  if(undoFn){const b=document.createElement("button");b.type="button";b.textContent=actionLabel;
     b.onclick=()=>{undoFn();el.classList.remove("show","action")};el.appendChild(b);}
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show","action"),undoFn?15000:2200);
 }
@@ -761,6 +761,17 @@ function setAssignee(postId,empId){
   if(want)assignees[key]=want;else delete assignees[key];
   store.set("sm-assign",assignees);
 }
+function teamStatusBlock(p,next){
+  if(!p.workspace_id)return "";
+  if(!backend.token||!p.server_id)return "Sign in and load this team post before changing its status.";
+  const role=workspaces.find(w=>Number(w.id)===Number(p.workspace_id))?.role;
+  if(role==="owner"||role==="admin")return "";
+  if(role==="editor"&&p.status==="draft"&&next==="review")return "";
+  if(role==="editor"&&p.status==="review")return "Waiting for an admin or owner.";
+  if(role==="editor")return "Only an admin or owner can make this change.";
+  if(role==="viewer")return "You have view-only access to this workspace.";
+  return "Workspace permissions are not loaded.";
+}
 function postHTML(p,selectable){
   /* Cycle 30 (759): 70,000 wala caption queue/dashboard mein poora
      nahi chapta, mobile sust ho jata tha. Poora Edit/Copy for details. */
@@ -771,10 +782,18 @@ function postHTML(p,selectable){
     ? PLATFORMS.find(a=>basePlatform(a.name)===p.platform&&sameAccount(a.user,p.account)) : null;
   const manualUrl=exactProfile?profileUrl(exactProfile):"";
   const shownComment=p.comment&&charCount(p.comment)>300?sliceChars(p.comment,300)+"…":p.comment;
+  const next=p.status==="draft"?"review":p.status==="review"?"ready":p.status==="ready"?"posted":"draft";
+  const statusBlock=teamStatusBlock(p,next);
+  const reviewContext=p.status!=="review"?"":p.workspace_id
+    ?"Workspace review. "+(statusBlock||"An admin or owner can review this post and mark it ready.")
+    :"Local review marker. No reviewer was notified.";
+  const statusLabel=manualReady?"Mark as posted":p.workspace_id&&p.status==="review"?"Mark ready"
+    :p.workspace_id&&p.status==="draft"?"Submit for review":"Change status";
   return `<div class="item${selectable&&selectedPosts.has(p.id)?" selected":""}" data-post-id="${numId(p.id)}">${selectable?`<input type="checkbox" class="pick" aria-label="Select post" ${selectedPosts.has(p.id)?"checked":""} data-act="toggleSelect" data-ev="change" data-args='[${numId(p.id)},"$checked"]'>`:""}<span class="draghandle" draggable="true" title="Drag to reorder, or use the move buttons" aria-hidden="true">⠿</span><div class="main">
     <div class="meta"><span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post")}</span><span>${esc(p.date||"no date")}${p.time?" "+esc(p.time):""}${p.timezone&&p.timezone!=="Asia/Karachi"?" ("+esc(p.timezone)+")":""}</span>${isOverduePost(p)?'<span class="badge due">Overdue</span>':""}${assigneeChip(p)}<span class="badge ${esc(p.status)}">${STATUS_LABEL[p.status]||esc(p.status)}</span></div>
     <div class="text">${esc(shownText)}</div>
     ${p.comment?`<div class="desc mt2">First comment: ${esc(shownComment)}</div>`:""}
+    ${reviewContext?`<p class="desc mt2">${esc(reviewContext)}${p.workspace_id&&assigneeOf(p)?" The displayed assignee is visible only on this device.":""}</p>`:""}
     ${p.recycle?`<div class="desc mt2">Repeats every ${esc(p.recycle)} days</div>`:""}
     ${manualReady?'<p class="desc mt2">Manual publishing. Copy the caption, publish on the selected platform, then mark it posted here.</p>':""}
     ${(p.result_reach||p.result_saves||p.result_clicks)?`<div class="desc mt2">Result: reach ${Number(p.result_reach||0).toLocaleString("en")}, saves ${Number(p.result_saves||0).toLocaleString("en")}, clicks ${Number(p.result_clicks||0).toLocaleString("en")}</div>`:""}
@@ -787,8 +806,8 @@ function postHTML(p,selectable){
     <button type="button" class="plain" data-act="copyPost" data-ev="click" data-args='[${numId(p.id)}]'>${manualReady?"Copy caption":"Copy"}</button>
     ${manualReady&&p.comment?`<button type="button" class="plain" data-act="copyManualComment" data-ev="click" data-args='[${numId(p.id)}]'>Copy first comment</button>`:""}
     ${manualUrl?`<a class="plain" href="${esc(manualUrl)}" target="_blank" rel="noopener noreferrer">Open account</a>`:manualReady?'<span class="desc">No exact profile link saved</span>':""}
-    <button type="button" class="plain" data-act="editPost" data-ev="click" data-args='[${numId(p.id)}]'>Edit</button>
-    <button type="button" class="plain" data-fkey="post-status-${numId(p.id)}" data-act="cycleStatus" data-ev="click" data-args='[${numId(p.id)}]'>${manualReady?"Mark as posted":"Change status"}</button>
+    <button type="button" class="plain" data-act="editPost" data-ev="click" data-args='[${numId(p.id)}]'>${p.workspace_id&&p.status==="review"&&!statusBlock?"Review post":"Edit"}</button>
+    ${!statusBlock?`<button type="button" class="plain" data-fkey="post-status-${numId(p.id)}" data-act="cycleStatus" data-ev="click" data-args='[${numId(p.id)}]'>${statusLabel}</button>`:""}
     <button type="button" class="plain" aria-haspopup="menu" aria-expanded="false" data-act="toggleMore" data-ev="click" data-args='["$this",${numId(p.id)}]'>More</button>
     <div class="more-menu" role="menu" hidden>
       <button type="button" data-act="dupPost" data-ev="click" data-args='[${numId(p.id)}]'>Duplicate</button>
@@ -1162,14 +1181,14 @@ function applyComposerDraft(d){
   set("p-recycle",d.recycle||"0");
   if(window.__setCrossSelection)window.__setCrossSelection(Array.isArray(d.cross)?d.cross:[],d.crossAccounts);
   else{window.__pendingCross=Array.isArray(d.cross)?d.cross:[];window.__pendingCrossAccounts=d.crossAccounts;}
-  paintTzHint();renderPlatformChips();updateCount();renderPreview();paintDraftState();
+  paintTzHint();renderPlatformChips();updateCount();renderPreview();paintDraftState();paintComposerReview();
 }
 function restoreStashOrClear(stash){
   resetComposerSettings();
   if(stash&&draftHasContent(stash)){applyComposerDraft(stash);saveComposerDraft();return true;}
   clearComposerDraftStorage();
   document.getElementById("p-text").value="";
-  updateCount();renderPreview();paintDraftState();renderNavCounts();
+  updateCount();renderPreview();paintDraftState();paintComposerReview();renderNavCounts();
   return false;
 }
 function cancelEdit(){
@@ -1187,7 +1206,7 @@ async function discardComposerDraft(){
   }
   resetComposerSettings();
   const input=document.getElementById("p-text");
-  input.value="";fieldError("");updateCount();renderPreview();paintDraftState();renderNavCounts();
+  input.value="";fieldError("");updateCount();renderPreview();paintDraftState();paintComposerReview();renderNavCounts();
   input.focus();toast("Draft discarded.");
 }
 function paintComposerAccountHint(){
@@ -1221,6 +1240,19 @@ function renderAccountSelect(keep){
   sel.value=missing?chosen:exact||(saved.includes(remembered)?remembered:(saved.includes(defaultAccountFor(plat))?defaultAccountFor(plat):saved[0]||""));
   paintComposerAccountHint();
 }
+function paintComposerReview(){
+  const btn=document.getElementById("add-post-btn"),status=document.getElementById("p-status");
+  if(!btn||!status)return;
+  const team=!!document.getElementById("p-workspace").value;
+  const review=status.value==="review";
+  const prior=editId?posts.find(p=>p.id===editId):null;
+  btn.textContent=editId&&(!review||prior?.status==="review")?"Save changes"
+    :review?(team?"Submit for review":"Save for local review"):editId?"Save changes":"Add to queue";
+  const hint=document.getElementById("p-assignee-hint");
+  hint.textContent=team
+    ?"Local assignee only. Team review is visible in the workspace; it does not assign or notify a reviewer."
+    :review?"Local review is a status saved in this browser. No reviewer is notified.":"Assignments are stored in this browser only.";
+}
 function renderComposerWorkspace(){
   const sel=document.getElementById("p-workspace");if(!sel)return;
   const cur=sel.value;
@@ -1236,6 +1268,7 @@ function renderComposerWorkspace(){
     : workspaces.length
       ? "Editors submit team posts for review. Admins and owners approve them."
       : "You are signed in. Open Team to load your workspaces.";
+  paintComposerReview();
 }
 let addPostBusy=false,postIdem={key:"",fingerprint:""};
 async function addPost(){
@@ -1375,8 +1408,11 @@ async function addPostInner(){
       const teamStash=preEditDraft;resetEditUI();
       const teamRestored=restoreStashOrClear(teamStash);
       renderPosts();renderDash();
-      toast((wsId?"Team post saved ("+STATUS_LABEL[data.status]+")":"Post moved to Personal.")
-        +(teamRestored?". Previous draft restored":""));
+      const reviewSaved=wsId&&data.status==="review";
+      toast((reviewSaved?"Team post saved for review. An admin or owner can find it in the workspace queue."
+        :wsId?"Team post saved ("+STATUS_LABEL[data.status]+")":"Post moved to Personal.")
+        +(teamRestored?" Previous draft restored.":""),
+        reviewSaved?()=>editPost(localPost.id):undefined,"Open post");
     }catch(e){fieldError("Could not save team post: "+e.message);}
     btn.disabled=false;
     return;
@@ -1414,7 +1450,10 @@ async function addPostInner(){
   resetEditUI();
   const restoredDraft=restoreStashOrClear(stash);
   renderPosts();renderDash();
-  toast(msg+(restoredDraft?". Previous draft restored":""));
+  const localReview=data.status==="review";
+  toast(msg+(localReview?" Saved for local review. No reviewer was notified.":"")+
+    (restoredDraft?" Previous draft restored.":""),
+    localReview?()=>editPost(savedId):undefined,"Open post");
 }
 async function editPost(id){
   const p=posts.find(x=>x.id===id);if(!p)return toast("This post no longer exists.");
@@ -1448,7 +1487,7 @@ async function editPost(id){
   document.getElementById("p-variant-li").value=p.variants?.["LinkedIn Profile"]||"";
   document.getElementById("p-variant-li-page").value=p.variants?.["LinkedIn Page"]||""; /* Cycle 21 (560) */
   if(window.__clearCrossSelection)window.__clearCrossSelection();
-  renderPlatformChips();paintTzHint();
+  renderPlatformChips();paintTzHint();paintComposerReview();
   document.querySelector('[data-s="composer"]').click();updateCount();renderPreview();
   document.getElementById("p-text").focus();
 }
@@ -1629,6 +1668,8 @@ function hookHelp(){
 }
 async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This post no longer exists.");
   const next=p.status==="draft"?"review":p.status==="review"?"ready":p.status==="ready"?"posted":"draft";
+  const blocked=teamStatusBlock(p,next);
+  if(blocked)return toast(blocked);
   if(p.status==="posted"&&!(await askConfirm("Move this published post back to draft? Existing repeat copies will not change.")))return;
   if(next==="ready"&&!p.date)return toast("Edit the post and choose a date before marking it ready.");
   if(["ready","posted"].includes(next)&&captionLength(p.platform,effectiveVariant(p))>(LIMITS[p.platform]||70000))return toast("The caption is too long for "+p.platform+". Shorten it or add a platform caption before marking it "+STATUS_LABEL[next]+". "); /* Cycle 29 (740) */
@@ -2460,6 +2501,7 @@ async function loadWorkspaces(){
     if(workspaceId)sel.value=String(workspaceId);
   }
   renderComposerWorkspace();
+  if(document.getElementById("s-queue").classList.contains("active"))preserveFocus(renderPosts);
   return workspaces;
 }
 async function switchWorkspace(id){
@@ -5073,7 +5115,7 @@ async function applyTryIt(){
     if(focused)[...box.querySelectorAll("[data-cross]")].find(b=>b.dataset.cross===focused&&!b.disabled)?.focus({preventScroll:true});
     if(focusedAccount)[...targets.querySelectorAll("[data-cross-account]")].find(b=>b.dataset.crossAccount===focusedAccount&&!b.disabled)?.focus({preventScroll:true});
   }
-  for(const field of ["p-workspace","p-status"])document.getElementById(field).addEventListener("change",()=>{renderCross();renderPreview();});
+  for(const field of ["p-workspace","p-status"])document.getElementById(field).addEventListener("change",()=>{renderCross();renderPreview();paintComposerReview();});
   window.__renderCross=renderCross;
   window.__crossSelection=()=>[...crossSel];
   window.__crossRecipients=()=>({...recipients});
@@ -5317,7 +5359,7 @@ async function applyTryIt(){
       if(!time)return toast("No open slot was found. Add time slots in Library or choose a date manually.");
       document.getElementById("p-date").value=date;document.getElementById("p-time").value=time;
       if(document.getElementById("p-status").value==="draft")document.getElementById("p-status").value="ready";
-      clearChangedComposerFieldError("p-date","p-time");renderPreview();saveComposerDraft();toast("Queue time selected: "+date+" "+time);return;}
+      clearChangedComposerFieldError("p-date","p-time");renderPreview();paintComposerReview();saveComposerDraft();toast("Queue time selected: "+date+" "+time);return;}
   });
   function renderSlotHint(){
     const slots=cleanSlots29(store.get("sm-queue-slots",null)); /* Cycle 29 (743) */
