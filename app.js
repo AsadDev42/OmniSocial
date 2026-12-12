@@ -724,7 +724,7 @@ document.getElementById("nav").addEventListener("click",e=>{
   if(b.dataset.s==="whatsapp")checkWhatsApp();
   if(b.dataset.s==="connect")loadConnections();
   if(b.dataset.s==="team")loadTeam();
-  if(b.dataset.s==="queue"){loadPublishQueue();loadShareLinks();}
+  if(b.dataset.s==="queue"){loadPublishQueue();loadShareLinks();if(backend.token)refreshWorkspaceOnFocus();}
   if(b.dataset.s==="composer")renderComposerWorkspace();
   syncBottom(b.dataset.s);history.replaceState(null,"","#"+b.dataset.s);window.scrollTo({top:0,behavior:"instant"});
 });
@@ -2553,6 +2553,9 @@ function renderAccounts(){
   renderNavCounts();
 }
 let connections=[],myRole="",workspaceId=null,teamMembers=[],workspaces=[],auditLog=[],sessionUserId=null;
+let teamOwnerInfo=null;
+const currentTeamOwner=()=>teamOwnerInfo?.workspace===workspaceId&&teamOwnerInfo?.token===backend.token?teamOwnerInfo:null;
+const onlyWorkspaceOwner=()=>workspaceRole(workspaceId)==="owner"&&currentTeamOwner()?.count===1;
 let loadSeq={connections:0,team:0,queue:0,merge:0}; /* Cycle 12 (338): purana jawab naye ko nahi dabata */
 // Cycle 11 (321): record mein code nahi, saaf Reply language likha ata hai
 const AUDIT_LABEL={"workspace.created":"Workspace bana","workspace.renamed":"Workspace ka naam badla","team.left":"Member left", /* Cycle 33 (823) */"team.invited":"Invitation created","team.joined":"Team join hui","team.role_changed":"Role badla","team.removed":"Member hata","connection.started":"Connect shuru hua","connection.connected":"Account connect hua","connection.disconnected":"Account disconnect hua","connection.expired":"Token expire hua","connection.reconnect_needed":"Reconnect required","connection.refreshed":"Token refresh hua","connection.refresh_failed":"Token could not be refreshed","connection.unverified":"Connection not confirmed","post.approved":"Post approved","post.changes_requested":"Changes requested","post.shared":"Share link bana","post.share_approve":"Client approved","post.share_changes":"Client requested changes","post.share_comment":"Client comment aya"};
@@ -2919,7 +2922,11 @@ function renderTeam(){
   renderEmployees();paintIncomingInvite();paintInviteOut();
   const canManage=workspaceManager(workspaceId),owner=workspaceRole(workspaceId)==="owner";
   for(const id of ["ws-rename-btn","ws-delete-btn"])document.getElementById(id).hidden=!owner;
-  document.getElementById("ws-leave-btn").hidden=!backend.token||!workspaceId;
+  const leave=document.getElementById("ws-leave-btn");
+  leave.hidden=!backend.token||!workspaceId;
+  leave.disabled=onlyWorkspaceOwner();
+  if(leave.disabled)leave.title="Promote another owner before leaving.";
+  else leave.removeAttribute("title");
   const invite=document.querySelector('#s-team [data-act="inviteMember"]');
   if(invite)invite.disabled=!canManage;
   document.getElementById("team-email").disabled=!canManage;
@@ -2935,13 +2942,16 @@ function renderTeam(){
     const au=document.getElementById("team-audit");if(au)au.innerHTML="";
     return;
   }
-  st.textContent="Your role: "+(myRole||"loading")+". Editors submit drafts for review. Admins and owners approve posts.";
+  st.textContent="Your role: "+(myRole||"loading")+". "
+    +(onlyWorkspaceOwner()?"You’re the only owner. Promote another owner before leaving or changing your own role.":"Editors submit drafts for review. Admins and owners approve posts.");
   el.innerHTML=teamMembers.length?teamMembers.map(m=>`<div class="item"><div class="main">
-    <div class="title">${esc(m.name||m.email)} <span class="badge ${m.status==="active"?"posted":"ready"}">${m.status==="active"?"Active":inviteExpired(m.invite_expires_at)?"Expired":"Invited"}</span></div>
+    <div class="title">${esc(m.name||m.email)}${m.status==="active"&&m.role==="owner"&&Number(m.user_id)===currentTeamOwner()?.primary?" · Primary owner":""} <span class="badge ${m.status==="active"?"posted":"ready"}">${m.status==="active"?"Active":inviteExpired(m.invite_expires_at)?"Expired":"Invited"}</span></div>
     <div class="desc">${esc(m.email)} — role: ${esc(m.role)}${m.status!=="active"&&m.invite_expires_at?" — invitation expires: "+esc(String(m.invite_expires_at).slice(0,10)):""}</div></div>
    <div class="acts acts-center">
-    ${myRole==="owner"&&m.status==="active"?`<select aria-label="${esc(m.email)} role" data-act="changeRole" data-ev="change" data-args='[${serverId(m.id)},"$value","$this"]' class="wauto">
+    ${myRole==="owner"&&m.status==="active"?`<select aria-label="${esc(m.email)} role" data-act="changeRole" data-ev="change" data-args='[${serverId(m.id)},"$value","$this"]' class="wauto"${m.role==="owner"&&onlyWorkspaceOwner()?" disabled":""}>
       ${["owner","admin","editor","viewer"].map(r=>`<option value="${r}"${m.role===r?" selected":""}>${r}</option>`).join("")}</select>`:""}
+    ${owner&&m.status==="active"&&m.role==="owner"&&currentTeamOwner()?.primary&&Number(m.user_id)!==currentTeamOwner().primary
+      ?`<button type="button" class="plain" data-act="transferPrimaryOwner" data-ev="click" data-args='[${serverId(m.id)},"$this"]'>Make primary owner</button>`:""}
     ${canManage&&m.status==="invited"&&(owner||m.role!=="admin")?`
       ${cachedInviteFor(m)?`<button type="button" class="plain" data-act="copyPendingInvite" data-ev="click" data-args='["${escArg(m.email)}"]'>Copy invitation link</button>`:""}
       <button type="button" class="plain" data-act="replacePendingInvite" data-ev="click" data-args='[${serverId(m.id)},"$this"]'>Replace link</button>`:""}
@@ -2966,11 +2976,14 @@ async function loadWorkspaces(){
   workspaces=d.workspaces||[];
   workspaceAssignees=Array.isArray(d.assignment_members)?d.assignment_members:[];
   assigneeRosterToken=Array.isArray(d.assignment_members)?token:"";
+  const beforeWs=workspaceId;
   let saved=null;try{saved=+localStorage.getItem("sm-workspace-id")||null}catch(e){}
   if(!workspaces.some(w=>w.id===workspaceId))
     workspaceId=workspaces.some(w=>w.id===saved)?saved:(workspaces[0]?workspaces[0].id:null);
   const cur=workspaces.find(w=>w.id===workspaceId);
-  if(cur)myRole=cur.role;
+  myRole=cur?.role||"";
+  if(beforeWs!==workspaceId){teamOwnerInfo=null;teamMembers=[];auditLog=[];}
+  try{if(workspaceId)localStorage.setItem("sm-workspace-id",String(workspaceId));else localStorage.removeItem("sm-workspace-id");}catch(e){}
   const sel=document.getElementById("team-ws-select");
   if(sel){
     sel.innerHTML=workspaces.map(w=>`<option value="${serverId(w.id)}">${esc(w.name)} (${esc(w.role)})</option>`).join("");
@@ -2981,7 +2994,7 @@ async function loadWorkspaces(){
   return workspaces;
 }
 async function switchWorkspace(id){
-  workspaceId=+id||null;teamMembers=[];paintInviteOut();
+  workspaceId=+id||null;teamOwnerInfo=null;teamMembers=[];paintInviteOut();
   try{workspaceId?localStorage.setItem("sm-workspace-id",String(workspaceId)):localStorage.removeItem("sm-workspace-id")}catch(e){}
   const cur=workspaces.find(w=>w.id===workspaceId);if(cur)myRole=cur.role;
   await loadTeam();await loadConnections();
@@ -3128,23 +3141,25 @@ async function retryPublish(postId,btn){
   });
 }
 async function loadTeam(btn){if(btn)return withBusy(btn,()=>loadTeam());
-  const seq=++loadSeq.team;
+  const seq=++loadSeq.team,token=backend.token;
   if(!backend.token){renderTeam();return;}
   document.getElementById("team-list").innerHTML=skeletonRows();
   document.getElementById("team-invite-out").replaceChildren();
   try{
     await loadWorkspaces();
-    if(seq!==loadSeq.team)return;
+    if(seq!==loadSeq.team||token!==backend.token)return;
     if(!workspaceId)throw new Error("Workspace not found.");
     const askedWs=workspaceId;
     const d=await beFetch("/api/workspaces/"+askedWs+"/members");
-    if(seq!==loadSeq.team||workspaceId!==askedWs)return;
+    if(seq!==loadSeq.team||workspaceId!==askedWs||token!==backend.token)return;
     teamMembers=d.members||[];myRole=d.role||myRole;
+    teamOwnerInfo=Number.isInteger(d.owner_count)&&d.owner_count>0
+      ?{workspace:askedWs,token,count:d.owner_count,primary:serverId(d.workspace?.owner_id)}:null;
     document.getElementById("team-ws-name").textContent=d.workspace.name+" (workspace "+d.workspace.id+")";
     auditLog=[];
     if(myRole==="admin"||myRole==="owner"){
       try{const a=await beFetch("/api/workspaces/"+askedWs+"/audit");
-        if(seq!==loadSeq.team||workspaceId!==askedWs)return;
+        if(seq!==loadSeq.team||workspaceId!==askedWs||token!==backend.token)return;
         auditLog=a.audit||[];}catch(e){if(seq!==loadSeq.team)return;auditLog=[];}
     }
   }catch(e){if(seq!==loadSeq.team)return;renderTeam();
@@ -3153,6 +3168,20 @@ async function loadTeam(btn){if(btn)return withBusy(btn,()=>loadTeam());
   renderTeam();
   mergeTeamPosts();
 }
+let nextWorkspaceRecheck=0,workspaceRecheckBusy=false;
+async function refreshWorkspaceOnFocus(){
+  if(!backend.token||document.visibilityState==="hidden"||document.querySelector("dialog[open]")
+    ||workspaceRecheckBusy||Date.now()<nextWorkspaceRecheck)return;
+  const active=document.querySelector(".section.active")?.id;
+  if(!["s-team","s-queue","s-composer","s-accounts","s-connect"].includes(active))return;
+  nextWorkspaceRecheck=Date.now()+1500;workspaceRecheckBusy=true;
+  try{
+    if(active==="s-team")await loadTeam();
+    else{await loadWorkspaces();await mergeTeamPosts();}
+  }catch(e){}finally{workspaceRecheckBusy=false;}
+}
+window.addEventListener("focus",refreshWorkspaceOnFocus);
+document.addEventListener("visibilitychange",refreshWorkspaceOnFocus);
 async function createWorkspace(btn){return withBusy(btn,()=>createWorkspaceInner());}
 async function createWorkspaceInner(){
   const name=document.getElementById("team-new-ws").value.trim();
@@ -3272,26 +3301,53 @@ async function acceptInviteInner(){
     await loadTeam();await loadConnections();toast("Workspace joined. Your role: "+d.role);
   }catch(e){toast(e.status===400?e.message:"Could not join the workspace. Check your server and try again.");}
 }
+const WORKSPACE_ROLE_LABEL={owner:"Owner",admin:"Admin",editor:"Editor",viewer:"Viewer"};
+const workspaceName=id=>workspaces.find(x=>Number(x.id)===Number(id))?.name||"this workspace";
+function roleChangeImpact(member,role){
+  const impacts=[];
+  if(["owner","admin"].includes(member.role)&&!["owner","admin"].includes(role))
+    impacts.push("Their workspace social connections will be disconnected.");
+  if(member.role!=="viewer"&&role==="viewer")
+    impacts.push("Their assigned posts will be unassigned and their client share links revoked.");
+  if(member.role==="owner"&&role!=="owner"&&Number(member.user_id)===currentTeamOwner()?.primary)
+    impacts.push("Another owner will become primary, which can change server publishing access.");
+  if(role==="owner")impacts.push("They will become a co-owner. The primary owner and publishing account stay unchanged.");
+  return impacts.join(" ");
+}
 async function changeRole(memberId,role,el){
-  if(workspaceRole(workspaceId)!=="owner")return toast("Only a workspace owner can change roles.");
-  // Cycle 9 (271): owner banana UI se mumkin hi nahi tha, backend tayyar tha
-  if(role!=="owner"&&teamMembers.some(m=>m.id===memberId&&m.role==="owner")
-     &&!(await askConfirm("Change this owner to "+role+"? The workspace must retain an owner."))){
-    await loadTeam();return;}
-  if(role==="owner"&&!(await askConfirm("Make this member an owner? You will retain your owner role."))){
-    await loadTeam();return;}
+  const ws=workspaceId,scope=inviteScope(),member=teamMembers.find(m=>m.id===memberId&&m.status==="active");
+  if(el&&member)el.value=member.role;
+  if(workspaceRole(ws)!=="owner"||!member)return toast("Only a workspace owner can change roles.");
+  if(!Object.hasOwn(WORKSPACE_ROLE_LABEL,role)||role===member.role)return;
+  if(member.role==="owner"&&onlyWorkspaceOwner())return toast("Promote another owner before changing the only owner’s role.");
+  const name=member.email||member.name;
+  if(!(await askConfirm("Change "+name+" from "+WORKSPACE_ROLE_LABEL[member.role]+" to "+WORKSPACE_ROLE_LABEL[role]+
+    " in "+workspaceName(ws)+"? "+roleChangeImpact(member,role),{safeDefault:true})))return;
+  if(ws!==workspaceId||scope!==inviteScope()||!teamMembers.includes(member))return toast("The workspace changed. Confirm the member’s current role and try again.");
   if(el)el.disabled=true;
-  try{await beFetch("/api/workspaces/"+workspaceId+"/members/"+memberId,{method:"PUT",body:JSON.stringify({role:role})});
-    await loadTeam();toast("Role updated: "+role);
+  try{
+    await beFetch("/api/workspaces/"+ws+"/members/"+memberId,{method:"PUT",body:JSON.stringify({role,primary:false,from_role:member.role})});
+    await loadTeam();toast(name+" is now "+WORKSPACE_ROLE_LABEL[role]+" in "+workspaceName(ws)+".");
   }catch(e){toast("Could not change role: "+e.message);await loadTeam();}
   finally{if(el)el.disabled=false;}
 }
+async function transferPrimaryOwner(memberId,btn){return withBusy(btn,async()=>{
+  const ws=workspaceId,scope=inviteScope(),member=teamMembers.find(m=>m.id===memberId&&m.role==="owner"&&m.status==="active");
+  if(!member||workspaceRole(ws)!=="owner"||Number(member.user_id)===currentTeamOwner()?.primary)return;
+  if(!(await askConfirm("Make "+(member.email||member.name)+" primary owner of "+workspaceName(ws)+
+    "? Other owners keep their role. This can change which account is authorized for server publishing.",{safeDefault:true})))return;
+  if(ws!==workspaceId||scope!==inviteScope()||!teamMembers.includes(member))return;
+  try{
+    await beFetch("/api/workspaces/"+ws+"/members/"+memberId,{method:"PUT",body:JSON.stringify({role:"owner",primary:true,from_role:"owner"})});
+    await loadTeam();toast("Primary owner changed for "+workspaceName(ws)+".");
+  }catch(e){toast("Could not change the primary owner: "+e.message);}
+});}
 async function removeMember(memberId,email,btn,isInvite){
   const ws=workspaceId,scope=inviteScope();
   const target=teamMembers.find(m=>m.id===memberId);
   if(!target||!workspaceManager(workspaceId)||target.role==="owner"||
     target.role==="admin"&&workspaceRole(workspaceId)!=="owner")return toast("You cannot remove this member.");
-  if(!(await askConfirm(isInvite?email+": cancel the invitation? The link will stop working.":email+": remove this member? They will lose access immediately.",{safeDefault:true})))return;
+  if(!(await askConfirm(isInvite?email+": cancel the invitation? The link will stop working.":email+": remove from "+workspaceName(ws)+"? They will lose access. Their assigned posts will be unassigned, their workspace connections disconnected, and their share links revoked.",{safeDefault:true})))return;
   if(ws!==workspaceId||scope!==inviteScope()||!teamMembers.includes(target))return;
   if(btn)btn.disabled=true;
   try{await beFetch("/api/workspaces/"+workspaceId+"/members/"+memberId,{method:"DELETE"});
@@ -5640,7 +5696,7 @@ function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function toggleAllPlatforms(){showAllPlatforms=!showAllPlatforms;renderPlatformChips();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={decideTeamReview,removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={decideTeamReview,removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta
@@ -5973,21 +6029,25 @@ async function applyTryIt(){
           backendLogout();toast("Account removed.");return;
         }
         if(!workspaceId)return toast("Select a workspace first.");
+        const selectedWs=workspaceId,selectedScope=inviteScope();
         if(e.target.id==="ws-rename-btn"){
           const curWs=workspaces.find(w=>w.id===workspaceId);
           const name=await askPrompt("New workspace name",curWs?curWs.name:"");if(name===null||!name.trim())return; /* Cycle 15 (423) */
           await beFetch("/api/workspaces/"+workspaceId,{method:"PUT",body:JSON.stringify({name:name.trim()})});
           toast("Name updated.");
         }else if(e.target.id==="ws-leave-btn"){
-          if(!(await askConfirm("Leave this workspace? You will need an invitation to rejoin.")))return;
-          await beFetch("/api/workspaces/"+workspaceId+"/leave",{method:"POST",body:"{}"});
-          toast("Team chor di");
+          if(onlyWorkspaceOwner())return toast("Promote another owner before leaving.");
+          if(!(await askConfirm("Leave "+workspaceName(selectedWs)+"? Your assigned posts, workspace connections and share links will be cleared. You’ll need an invitation to rejoin.",{safeDefault:true})))return;
+          if(selectedWs!==workspaceId||selectedScope!==inviteScope())return;
+          await beFetch("/api/workspaces/"+selectedWs+"/leave",{method:"POST",body:"{}"});
+          toast("You left "+workspaceName(selectedWs)+".");
         }else{
           if(!(await askConfirm("Delete this workspace? Members lose access, its social accounts disconnect and its share links stop working. Posts become personal, and ready posts become drafts.")))return; /* Cycle 15 (400/423) */
           await beFetch("/api/workspaces/"+workspaceId,{method:"DELETE"});
           toast("Workspace deleted.");
         }
-        workspaceId=null;await loadTeam();
+        if(e.target.id!=="ws-rename-btn"){workspaceId=null;try{localStorage.removeItem("sm-workspace-id");}catch(e){}}
+        await loadTeam();
       }catch(err){toast(err.message);}
       return;}
     if(e.target.id==="slot-save"){

@@ -1072,7 +1072,7 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
       const owners = db.prepare(
         `SELECT COUNT(*) c FROM workspace_members WHERE workspace_id = ? AND role = 'owner' AND status = 'active'`
       ).get(ctx.ws.id).c;
-      if (owners <= 1) return res.status(400).json({ error: 'Tum akhri owner ho. Pehle kisi ko owner banao ya workspace delete karo' });
+      if (owners <= 1) return res.status(400).json({ error: 'You are the only owner. Promote another owner before leaving.' });
     }
     // Cycle 16 (446): janay walay ke share link bhi band hotay hain
     db.prepare(`UPDATE share_links SET revoked = 1 WHERE user_id = ?
@@ -1126,7 +1126,8 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
         email: m.email ? m.email.replace(/^[^@]+/, '•••') : m.email,
       }));
     }
-    res.json({ workspace: { id: ctx.ws.id, name: ctx.ws.name, owner_id: ctx.ws.owner_id }, role: ctx.role, members, total: totalMembers, limit: Number(rawLimit), offset: Number(rawOffset), sharing: SHARING_SACH }); // Cycle 22 (595)
+    const owner_count = db.prepare("SELECT COUNT(*) n FROM workspace_members WHERE workspace_id=? AND status='active' AND role='owner'").get(ctx.ws.id).n;
+    res.json({ workspace: { id: ctx.ws.id, name: ctx.ws.name, owner_id: ctx.ws.owner_id }, role: ctx.role, members, owner_count, total: totalMembers, limit: Number(rawLimit), offset: Number(rawOffset), sharing: SHARING_SACH }); // Cycle 22 (595)
   });
 
   // Invite by email. Email bhejne ki service lagi nahi hai, is liye invite token
@@ -1212,24 +1213,27 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
 
   app.put('/api/workspaces/:id/members/:memberId', requireAuth, (req, res) => {
     if (!queryKeysOk(req, [])) return badQuery(res); // Cycle 28 (712)
-    if (unknownBody(req.body, ['role'])) return res.status(400).json({ error: 'Ye field nahi chalta, sirf role bhejo' }); // Cycle 25 (662)
+    if (unknownBody(req.body, ['role','primary','from_role']) || (req.body.primary!==undefined && typeof req.body.primary!=='boolean')) return res.status(400).json({ error: 'Ye field nahi chalta, sirf role bhejo' }); // Cycle 25 (662)
     const ctx = workspaceFor(req, res, 'owner');
     if (!ctx) return;
     const role = typeof req.body.role === 'string' ? req.body.role.trim().toLowerCase() : req.body.role; // Cycle 23 (604) + Cycle 38 (926)
-    if (typeof role !== 'string' || !ROLES.includes(role)) return res.status(400).json({ error: 'Role sahi nahi hai' });
+    if (typeof role !== 'string' || !ROLES.includes(role) || (req.body.primary===true && role!=='owner'))
+      return res.status(400).json({ error: 'Choose a valid workspace role.' });
     const member = db.prepare('SELECT * FROM workspace_members WHERE id = ? AND workspace_id = ?')
       .get(strictId(req.params.memberId) || -1, ctx.ws.id);
-    if (!member) return res.status(404).json({ error: 'Member nahi mila' });
+    if (!member) return res.status(404).json({ error: 'Workspace member not found.' });
+    if (req.body.from_role!==undefined && req.body.from_role!==member.role)
+      return res.status(409).json({error:'This member’s role changed. Refresh before making another change.'});
     // Cycle 5: invite wala banda owner nahi banta jab tak join na kar le,
     // warna workspace ka owner_id puranay owner par atka rehta tha
     if (role === 'owner' && member.status !== 'active') {
-      return res.status(400).json({ error: 'Invite wala banda pehle join kare, phir owner bane ga' });
+      return res.status(400).json({ error: 'The member must accept their invitation before becoming an owner.' });
     }
     if (member.role === 'owner' && role !== 'owner') {
       const owners = db.prepare(
         `SELECT COUNT(*) c FROM workspace_members WHERE workspace_id = ? AND role = 'owner' AND status = 'active'`
       ).get(ctx.ws.id).c;
-      if (owners <= 1) return res.status(400).json({ error: 'Akhri owner ko neeche nahi kar sakte, pehle kisi aur ko owner banao' });
+      if (owners <= 1) return res.status(400).json({ error: 'Promote another owner before changing the only owner’s role.' });
     }
     db.prepare('UPDATE workspace_members SET role = ? WHERE id = ?').run(role, member.id);
     // Cycle 18 (496): admin se neeche janay walay ke connect kiye
@@ -1254,13 +1258,15 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
       ).get(ctx.ws.id);
       if (nextOwner) db.prepare('UPDATE workspaces SET owner_id = ? WHERE id = ?').run(nextOwner.user_id, ctx.ws.id);
     }
-    // Cycle 4 (176): naya owner bane to workspace ka owner_id bhi wahi ho,
-    // warna scheduler/BulkPublish guard puranay owner ko dekhta rehta hai.
-    if (role === 'owner' && member.user_id) {
+    // Legacy clients omit primary and historically transfer it. New clients
+    // choose co-owner or primary owner explicitly instead of conflating them.
+    if (role === 'owner' && member.user_id && req.body.primary!==false) {
       db.prepare('UPDATE workspaces SET owner_id = ? WHERE id = ?').run(member.user_id, ctx.ws.id);
     }
-    audit(db, ctx.ws.id, req.userId, 'team.role_changed', member.email, `${member.role} se ${role}`);
-    res.json({ ok: true, member: { id: member.id, email: member.email, role } });
+    audit(db, ctx.ws.id, req.userId, 'team.role_changed', member.email,
+      req.body.primary===true?'Made primary owner':`${member.role} to ${role}`);
+    const owner_id=db.prepare('SELECT owner_id FROM workspaces WHERE id=?').get(ctx.ws.id).owner_id;
+    res.json({ ok: true, owner_id, member: { id: member.id, email: member.email, role } });
   });
 
   app.delete('/api/workspaces/:id/members/:memberId', requireAuth, (req, res) => {
@@ -1269,10 +1275,10 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
     if (!ctx) return;
     const member = db.prepare('SELECT * FROM workspace_members WHERE id = ? AND workspace_id = ?')
       .get(strictId(req.params.memberId) || -1, ctx.ws.id);
-    if (!member) return res.status(404).json({ error: 'Member nahi mila' });
-    if (member.role === 'owner') return res.status(400).json({ error: 'Owner ko team se nahi nikaal sakte' });
+    if (!member) return res.status(404).json({ error: 'Workspace member not found.' });
+    if (member.role === 'owner') return res.status(400).json({ error: 'An owner must change roles or leave voluntarily.' });
     if (ctx.role === 'admin' && member.role === 'admin') {
-      return res.status(403).json({ error: 'Admin doosray admin ko nahi nikaal sakta, owner karega' });
+      return res.status(403).json({ error: 'Only an owner can remove another admin.' });
     }
     if (member.user_id) db.prepare(`UPDATE share_links SET revoked = 1 WHERE user_id = ?
       AND post_id IN (SELECT id FROM posts WHERE workspace_id = ?)`).run(member.user_id, ctx.ws.id); // Cycle 16 (446)
