@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>OmniSocial — Asad ke saaray social accounts, aik file mein</title>
-<meta name="description" content="OmniSocial Asad Farooq ka apna tool hai: Instagram, LinkedIn, Facebook, YouTube, TikTok, X aur Threads ki post queue, calendar aur brand outreach aik jagah. Free hai, data browser mein rehta hai.">
+<title>OmniSocial — all my social accounts, in one file</title>
+<meta name="description" content="OmniSocial is my own tool: post queue, calendar and brand outreach for Instagram, LinkedIn, Facebook, YouTube, TikTok, X and Threads in one place. Free, and your data stays in your browser.">
 <meta name="author" content="Asad Farooq — Pixel2Tech">
 <meta property="og:type" content="website">
-<meta property="og:title" content="OmniSocial — saaray social, aik jagah">
-<meta property="og:description" content="Post queue, calendar aur outreach aik halki si file mein. Asad ne apne liye banaya, sab ke liye free kar diya.">
+<meta property="og:title" content="OmniSocial — every social account, one place">
+<meta property="og:description" content="Post queue, calendar and outreach in one light file. I built it for myself, then made it free for everyone.">
 <meta property="og:url" content="https://asaddev42.github.io/OmniSocial/website/">
 <meta name="twitter:card" content="summary">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%2319191b'/><circle cx='50' cy='50' r='14' fill='%238b5cf6'/></svg>">
@@ -32,14 +32,14 @@
   .quiet:hover{color:var(--color-text);text-decoration:underline}
   :focus-visible{outline:none;box-shadow:var(--focus-ring)}
 
-  /* Hero: text left, asal tool ki jhalak right, neeche tak jaati hui */
+  /* Hero: text left, a look at the real tool on the right */
   .hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:var(--space-12);padding:var(--space-20) 0 var(--space-4);align-items:center}
   h1{font-size:clamp(36px,5vw,52px);letter-spacing:-.025em;line-height:1.08;font-weight:var(--weight-medium);text-wrap:balance}
   .hero p{color:var(--color-text-secondary);font-size:var(--text-lead);max-width:34rem;margin:var(--space-6) 0 var(--space-8);line-height:1.6}
   .hero .row{display:flex;gap:var(--space-5);align-items:center;flex-wrap:wrap}
   .hero .small{color:var(--color-text-secondary);font-size:var(--text-base);margin-top:var(--space-6);max-width:32rem;line-height:1.6}
 
-  /* Tool preview mock — asal queue jaisa, sajawat nahi */
+  /* Tool preview, like the real queue, not decoration */
   .preview{background:var(--color-surface-deep);border:1px solid var(--color-border-strong);border-radius:var(--radius-lg);padding:var(--space-2) var(--space-6) var(--space-3)}
   .preview .bar{display:flex;align-items:baseline;gap:var(--space-3);padding:var(--space-4) 0;border-bottom:1px solid var(--color-border);font-size:var(--text-base);color:var(--color-text-secondary)}
   .preview .bar b{color:var(--color-text);font-weight:var(--weight-medium)}
@@ -63,14 +63,14 @@
   .body p:first-child{margin-top:var(--space-5)}
   .body b{color:var(--color-text);font-weight:var(--weight-medium)}
 
-  /* Features: table jaisi rows, cards nahi */
+  /* Features: table-like rows, no cards */
   .rows{margin-top:var(--space-10);border-top:1px solid var(--color-border)}
   .rowitem{display:grid;grid-template-columns:240px 1fr;gap:var(--space-10);padding:var(--space-6) 0;border-bottom:1px solid var(--color-border)}
   .rowitem h3{font-size:var(--text-lg);font-weight:var(--weight-medium);line-height:1.35}
   .rowitem p{color:var(--color-text-secondary);font-size:var(--text-read);max-width:38rem;line-height:1.65}
   .rowitem p b{color:var(--color-text);font-weight:var(--weight-medium)}
 
-  /* Agents: numbered list, haal ke saath — jo chal raha hai, jo baqi hai */
+  /* Agents: list with honest status */
   .agents{margin-top:var(--space-10)}
   .agent{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:var(--space-10);padding:var(--space-6) 0;border-bottom:1px solid var(--color-border);align-items:baseline}
   .agent:first-child{border-top:1px solid var(--color-border)}
@@ -79,7 +79,7 @@
   .agent .state{font-size:var(--text-base);font-weight:var(--weight-medium);text-align:right}
   .state.on{color:var(--color-success)} .state.half{color:var(--color-warning)} .state.off{color:var(--color-text-muted)}
 
-  /* MCP steps: seedhi list, code ke saath */
+  /* MCP steps: plain list with code */
   .steps{margin-top:var(--space-8);max-width:40rem}
   .steps li{color:var(--color-text-secondary);font-size:var(--text-read);line-height:1.65;margin:0 0 var(--space-4) var(--space-5);padding-left:var(--space-1)}
   .steps b{color:var(--color-text);font-weight:var(--weight-medium)}
@@ -135,11 +135,11 @@
   <div class="wrap nav">
     <a class="logo" href="#">OmniSocial</a>
     <nav>
-      <a href="#kaam">Tool mein kya hai</a>
+      <a href="#kaam">What is inside</a>
       <a href="#agents">Agent teams</a>
       <a href="#mcp">MCP</a>
-      <a href="#faq">Sawal</a>
-      <a class="btn" href="../index.html">Tool kholo</a>
+      <a href="#faq">Questions</a>
+      <a class="btn" href="../index.html">Open the tool</a>
     </nav>
   </div>
 </header>
@@ -147,152 +147,152 @@
 <div class="wrap">
   <div class="hero">
     <div>
-      <h1>Mere 10 social accounts, aik file mein</h1>
-      <p>Main video editor hoon. Roz Instagram ke 4 accounts, LinkedIn, Facebook, YouTube, TikTok, X aur Threads sambhalna parta tha, aur har app alag khulti thi. To main ne apne liye ye tool bana liya: post queue, calendar aur brand outreach aik jagah. Kaam ka laga, to sab ke liye free kar diya.</p>
+      <h1>My 10 social accounts, in one file</h1>
+      <p>I am a video editor. Every day I had to handle 4 Instagram accounts, LinkedIn, Facebook, YouTube, TikTok, X and Threads, and every app opened separately. So I built this tool for myself: post queue, calendar and brand outreach in one place. It worked, so I made it free for everyone.</p>
       <div class="row">
-        <a class="btn big" href="../index.html">Tool kholo</a>
-        <a class="quiet" href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener">Code GitHub par hai</a>
+        <a class="btn big" href="../index.html">Open the tool</a>
+        <a class="quiet" href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener">The code is on GitHub</a>
       </div>
-      <div class="small">Main Asad Farooq hoon, Lahore se, Pixel2Tech chalata hoon. Login nahi hai. Data tumharay browser mein rehta hai, mere server par nahi — server hai hi nahi.</div>
+      <div class="small">I am Asad Farooq, from Lahore, and I run Pixel2Tech. There is no login. Your data stays in your browser, not on my server. There is no server.</div>
     </div>
 
-    <div class="preview" aria-label="OmniSocial queue ki jhalak">
-      <div class="bar"><b>Queue</b><span>is haftay</span><span class="right">4 posts, 1 follow-up due</span></div>
+    <div class="preview" aria-label="A look at the OmniSocial queue">
+      <div class="bar"><b>Queue</b><span>this week</span><span class="right">4 posts, 1 follow-up due</span></div>
       <div class="prow">
         <span class="when">Tue 19:30</span>
-        <div class="what"><b>Instagram (@pixel_2tech)</b><span>Before vs after — wedding reel ka color grade, farq dekho</span></div>
+        <div class="what"><b>Instagram (@pixel_2tech)</b><span>Before vs after: the color grade on a wedding reel, see the difference</span></div>
         <span class="tag ready">Ready</span>
       </div>
       <div class="prow">
         <span class="when">Wed 10:00</span>
-        <div class="what"><b>LinkedIn (Asad Farooq)</b><span>5 saal editing mein aik cheez seekhi: pehle 3 second hi sab kuch hain</span></div>
+        <div class="what"><b>LinkedIn (Asad Farooq)</b><span>One thing 5 years of editing taught me: the first 3 seconds are everything</span></div>
         <span class="tag draft">Draft</span>
       </div>
       <div class="prow">
         <span class="when">Fri 18:00</span>
-        <div class="what"><b>YouTube Shorts</b><span>AI video experiment — Higgsfield se product shot</span></div>
+        <div class="what"><b>YouTube Shorts</b><span>AI video experiment: a product shot made with Higgsfield</span></div>
         <span class="tag draft">Draft</span>
       </div>
       <div class="prow">
-        <span class="when">aaj</span>
-        <div class="what"><b>Outreach, @pixel_2tech se</b><span>Kal 10 brands ko DM gaya tha, 3 ka follow-up aaj due hai</span></div>
+        <span class="when">today</span>
+        <div class="what"><b>Outreach, from @pixel_2tech</b><span>10 brands got a DM yesterday, 3 follow-ups are due today</span></div>
         <span class="tag due">Follow-up due</span>
       </div>
       <div class="prow">
         <span class="when">Sat 20:00</span>
-        <div class="what"><b>TikTok</b><span>Behind the scenes — edit desk, raat 2 baje</span></div>
+        <div class="what"><b>TikTok</b><span>Behind the scenes: the edit desk, 2 in the morning</span></div>
         <span class="tag posted">Posted</span>
       </div>
     </div>
   </div>
 
   <section id="kaam">
-    <h2>Tool ke andar asal mein kya hai</h2>
+    <h2>What is actually inside the tool</h2>
     <div class="rows">
       <div class="rowitem">
-        <h3>Post likho, queue mein daalo</h3>
-        <p>Caption aik dafa likho. Platform chuno to character limit saath saath gin kar dikhata hai — X par 280 se zyada gaya to wahin rok dega. <b>Draft, review, ready, posted</b> chaar halatein hain — client ko dikhana hai to review mein rakho, pasand aye to ready kar do. Hashtags ke liye pehlay comment ki alag jagah hai, aur best time ka button platform ke hisaab se acha waqt khud laga deta hai. Achi post ko har 7, 14 ya 30 din baad dobara chalane ka option bhi hai, aur har post par date aur time lagta hai taake calendar mein nazar aye.</p>
+        <h3>Write a post, put it in the queue</h3>
+        <p>Write the caption once. Pick a platform and it counts the character limit as you type. Go past 280 on X and it stops you right there. There are four states, <b>draft, review, ready, posted</b>. Showing a client? Keep it in review, then mark it ready when they approve. Hashtags get their own first-comment field, and the best-time button sets a good time for that platform. A post that works can repeat every 7, 14 or 30 days, and every post carries a date and time so it shows up on the calendar.</p>
       </div>
       <div class="rowitem">
         <h3>Calendar</h3>
-        <p>Poora mahina samne hota hai, aaj ka din alag rang mein. Mahina aagay peeche kar saktay ho, aur jis din par click karo usi date ki post ban jati hai. Neeche mera apna weekly plan hai: Monday tutorial reel, Tuesday LinkedIn, Friday AI experiment. Tum apna plan apne hisaab se badal saktay ho, ye sirf shuruaat hai.</p>
+        <p>The whole month sits in front of you, today in a different color. Move forward or back a month, and click any day to create a post for that date. Below it is my own weekly plan: Monday tutorial reel, Tuesday LinkedIn, Friday AI experiment. Change it to fit your week, it is only a starting point.</p>
       </div>
       <div class="rowitem">
         <h3>Brand outreach</h3>
-        <p>Ye hissa mere roz ke kaam se aya hai. Kis brand ko, kis account se, kab DM gaya — sab likha rehta hai. <b>Teen din baad follow-up due</b> khud nazar aa jata hai, saat din baad doosra. Us ke baad ruk jana hai, ye bhi system yaad dilata hai.</p>
+        <p>This part came from my daily work. Which brand got a DM, from which account, and when, all written down. <b>The follow-up shows up due after three days</b>, the second after seven. After that you stop, and the system reminds you of that too.</p>
       </div>
       <div class="rowitem">
-        <h3>Accounts aur notes</h3>
-        <p>Mere chaar Instagram accounts (@asadf_creations, @pixel_2tech, @candybra.store, @icon.1q) aur baqi platforms pehle se lage hain. Har account ke neeche note likh saktay ho — followers kitne hain, kya chal raha hai. Note save ho jata hai.</p>
+        <h3>Accounts and notes</h3>
+        <p>My four Instagram accounts (@asadf_creations, @pixel_2tech, @candybra.store, @icon.1q) and the other platforms are already set up. Under each account you can write a note: follower count, what is working. The note saves itself.</p>
       </div>
       <div class="rowitem">
-        <h3>Bohat si posts aik saath</h3>
-        <p>Haftay bhar ki posts aik jagah paste kar do, har line aik post. Date aur platform line mein likh do to post seedha ready ho kar calendar mein lag jati hai. Doosray tools is bulk wali cheez ke paisay letay hain, yahan ye bhi free hai.</p>
+        <h3>Many posts at once</h3>
+        <p>Paste a whole week of posts in one place, one line per post. Put the date and platform in the line and the post lands ready on the calendar. Other tools charge for bulk posting. Here it is free too.</p>
       </div>
       <div class="rowitem">
-        <h3>Link in bio aur growth ka hisaab</h3>
-        <p>Bio mein aik hi link ata hai, to apne saaray links ki list yahan banao aur copy karke jahan chaho lagao. Analytics mein followers likho to pichlay record se farq saaf nazar ata hai — barhay kitne, ghatay kitne. Number haath se likhna parta hai, ye kamzori hai, chhupa nahi raha.</p>
+        <h3>Link in bio and growth numbers</h3>
+        <p>A bio only takes one link, so build your list of links here and copy it wherever you need. In analytics, enter your followers and the change from the last record is right there: up how many, down how many. You type the number by hand. That is a weakness, I am not hiding it.</p>
       </div>
       <div class="rowitem">
-        <h3>Library aur backup</h3>
-        <p>Hashtag sets aur AI prompts click par copy ho jatay hain. Aur kyunke data browser mein hai, <b>export button</b> se poora backup download kar saktay ho. Browser badlo to import kar lo, kuch gum nahi hota.</p>
+        <h3>Library and backup</h3>
+        <p>Hashtag sets and AI prompts copy on click. And because the data lives in your browser, the <b>export button</b> downloads a full backup. Switch browsers, import it, nothing is lost.</p>
       </div>
     </div>
   </section>
 
   <section id="agents">
-    <h2>Agent teams — jo chal raha hai, jo baqi hai</h2>
+    <h2>Agent teams: what is running, what is not</h2>
     <div class="body">
-      <p>Aik reel dekhi thi, 24 AI marketing agents wali. Idea acha laga, to usay apne kaam ke hisaab se 5 teams mein baant liya. Neeche sach likha hai: konsi team asal mein chal rahi hai aur konsi abhi plan hai. Jhootay daway nahi karne.</p>
+      <p>I saw a reel about 24 AI marketing agents. The idea was good, so I split it into 5 teams shaped around my work. Below is the honest version: which team actually runs and which is still a plan. No fake claims.</p>
     </div>
     <div class="agents">
       <div class="agent">
-        <div><h3>Outreach</h3><p>Roz 20 brands ko Instagram DM jata hai, 10 @asadf_creations se aur 10 @pixel_2tech se. Har brand ki website dekh kar us ka asal masla likha jata hai, copy-paste wala message nahi.</p></div>
-        <span class="state on">Chal raha hai</span>
+        <div><h3>Outreach</h3><p>Every day 20 brands get an Instagram DM, 10 from @asadf_creations and 10 from @pixel_2tech. Each message names a real problem on that brand's website. No copy-paste pitch.</p></div>
+        <span class="state on">Running</span>
       </div>
       <div class="agent">
-        <div><h3>Market research</h3><p>Roz subah 9 baje briefing ati hai — mail, jobs aur kaam ka haal. Social trend aur competitor scan is mein jorna baqi hai.</p></div>
-        <span class="state half">Aadha bana hai</span>
+        <div><h3>Market research</h3><p>A briefing lands every morning at 9: mail, jobs, and the state of work. Adding a social trend and competitor scan to it is still to do.</p></div>
+        <span class="state half">Half built</span>
       </div>
       <div class="agent">
-        <div><h3>Creative studio</h3><p>Peeche The Agency ke 271 specialist agents lage hain — designer, copywriter, editor. Caption aur hook abhi bol kar likhwata hoon, tool ke andar aik click wala button baqi hai.</p></div>
-        <span class="state half">Aadha bana hai</span>
+        <div><h3>Creative studio</h3><p>Behind it sit The Agency's 271 specialist agents: designers, copywriters, editors. Captions and hooks I still ask for in chat. A one-click button inside the tool is still to build.</p></div>
+        <span class="state half">Half built</span>
       </div>
       <div class="agent">
-        <div><h3>Growth planner</h3><p>Weekly plan aur Pakistan ke best post times tool mein hain. Analytics dekh kar plan khud badalna abhi nahi ata, wo main khud karta hoon.</p></div>
-        <span class="state half">Aadha bana hai</span>
+        <div><h3>Growth planner</h3><p>The weekly plan and best post times for Pakistan are in the tool. Reading analytics and changing the plan on its own, it cannot do yet. That part I do myself.</p></div>
+        <span class="state half">Half built</span>
       </div>
       <div class="agent">
-        <div><h3>Meta ads</h3><p>Connector mojood hai, ad account connect karna baqi hai. Paisa kharch honay wali koi cheez meri approval ke baghair nahi chalegi, ye rule pakka hai.</p></div>
-        <span class="state off">Abhi plan hai</span>
+        <div><h3>Meta ads</h3><p>The connector exists, connecting the ad account is still to do. Nothing that spends money runs without my approval. That rule is fixed.</p></div>
+        <span class="state off">Still a plan</span>
       </div>
     </div>
   </section>
 
   <section id="mcp">
-    <h2>Seedha publish karna hai to MCP lagao</h2>
+    <h2>Want direct publishing? Add MCP</h2>
     <div class="body">
-      <p>Sach ye hai ke abhi tool se post copy karke app mein paste karna parta hai. Seedha publish chahiye to aik MCP server lagta hai — main BulkPublish use kar raha hoon, free tier mein 15 platforms miltay hain. Password kahin nahi dena, account sirf platform ki apni screen par OAuth se connect hota hai.</p>
+      <p>The truth is, right now you copy the post from the tool and paste it into the app. Direct publishing needs an MCP server. I use BulkPublish, whose free tier covers 15 platforms. You never hand over a password. Accounts connect through OAuth on the platform's own screen.</p>
     </div>
     <ol class="steps">
-      <li><b>BulkPublish par free account banao.</b> Card nahi mangta.</li>
-      <li><b>Apne social accounts connect karo</b> — Instagram, LinkedIn, Facebook, YouTube, TikTok, X, Threads.</li>
-      <li><b>API key <code>mcp.json</code> mein daalo</b> aur Muse ya Antigravity mein add karo. Key sirf tumhari machine par rehti hai, Git par kabhi nahi jati.</li>
-      <li><b>Phir bas bolo.</b> Publish aur schedule AI kar dega.</li>
+      <li><b>Create a free BulkPublish account.</b> It does not ask for a card.</li>
+      <li><b>Connect your social accounts:</b> Instagram, LinkedIn, Facebook, YouTube, TikTok, X, Threads.</li>
+      <li><b>Put the API key in <code>mcp.json</code></b> and add it to Muse or Antigravity. The key stays on your machine. It never goes to Git.</li>
+      <li><b>Then just say it.</b> The AI publishes and schedules.</li>
     </ol>
     <div class="quote">
-      <p>Misal ke tor par, phir tum bas itna kehtay ho:</p>
-      <p><b>“Kal 9 baje @pixel_2tech par ye reel schedule karo, caption queue wali ready post se le lo.”</b></p>
-      <p><b>“Is haftay kis brand ka follow-up due hai?”</b></p>
+      <p>For example, then you just say:</p>
+      <p><b>“Schedule this reel on @pixel_2tech tomorrow at 9, take the caption from the ready post in my queue.”</b></p>
+      <p><b>“Which brand follow-ups are due this week?”</b></p>
     </div>
   </section>
 
   <section id="pricing">
-    <h2>Qeemat</h2>
+    <h2>Price</h2>
     <div class="price">
       <div class="amount">Rs 0</div>
-      <p>Tool aik HTML file hai, chalane ka kharcha hi nahi, to qeemat bhi nahi. BulkPublish ka free tier alag hai, wo un ki marzi hai. Agar kabhi paid hua to pehle yahan likhunga, chhupa kar nahi.</p>
+      <p>The tool is one HTML file. It costs nothing to run, so it costs nothing to use. BulkPublish's free tier is separate, that is their call. If this ever becomes paid, I will write it here first, not hide it.</p>
     </div>
     <div class="body">
-      <p>Muqabla karna hai to sach ye hai: mere 10 accounts ke liye Buffer takreeban <b>$60 mahina</b> lega, Later <b>$18.75</b> se shuru hota hai aur post limit lagata hai, Hootsuite <b>$99</b> se neeche baat hi nahi karta. Wo tools seedha publish kartay hain aur data cloud mein rakhtay hain — is mein wo aagay hain, main peeche hoon. Lekin un mein se koi brand outreach ka hisaab nahi rakhta, koi Roman Urdu mein nahi hai, aur koi aik file mein nahi chalta. Poora muqabla GitHub par COMPETITORS.md mein likha hai, kamzoriyan samait.</p>
+      <p>Want the honest comparison? For my 10 accounts Buffer would charge about <b>$60 a month</b>, Later starts at <b>$18.75</b> and limits your posts, Hootsuite does not talk below <b>$99</b>. Those tools publish directly and keep your data in the cloud. On that, they are ahead and I am behind. But none of them tracks brand outreach, none runs in one file, and none is free with no limits. The full comparison is on GitHub in COMPETITORS.md, weaknesses included.</p>
     </div>
   </section>
 
   <section id="faq">
-    <h2>Kuch sawal, seedhay jawab</h2>
+    <h2>A few questions, straight answers</h2>
     <div class="faq">
-      <details><summary>Mera data kahan jata hai?</summary><p>Kahin nahi. Sab kuch tumharay browser ke localStorage mein hai. Browser ka data saaf karo to tool ka data bhi jayega, is liye Library se backup export kar lena. Ye kamzori hai, main chhupa nahi raha.</p></details>
-      <details><summary>Post seedha publish hota hai?</summary><p>Abhi nahi, copy-paste hai. MCP connect karne ke baad seedha publish aur schedule hoga. Steps upar diye hain, paanch minute lagtay hain.</p></details>
-      <details><summary>Password dena parega?</summary><p>kabhi nahi. Jo tool tumhara Instagram password mangay, us se bhaago. Yahan account sirf official OAuth se connect hota hai, login platform ki apni screen par hota hai.</p></details>
-      <details><summary>Phone par chalega?</summary><p>Haan, lekin sach ye hai ke asal maza desktop par hai jahan queue aur calendar saath nazar atay hain. Phone par post likhna aur status badalna asaan hai.</p></details>
-      <details><summary>Ye banaya kis ne, aur kyun?</summary><p>Main ne, Asad Farooq ne. Video editor aur designer hoon, Lahore se, Pixel2Tech chalata hoon. Apne 10 accounts sambhalne ke liye banaya tha. Tumharay kaam aye to acha, na aye to code GitHub par hai, apna bana lo.</p></details>
+      <details><summary>Where does my data go?</summary><p>Nowhere. Everything sits in your browser's localStorage. Clear your browser data and the tool's data goes with it, so export a backup from the Library. That is a weakness, I am not hiding it.</p></details>
+      <details><summary>Does it publish directly?</summary><p>Not yet, it is copy-paste. Connect MCP and direct publishing and scheduling work. The steps are above, they take five minutes.</p></details>
+      <details><summary>Do I have to give my password?</summary><p>Never. Run from any tool that asks for your Instagram password. Here accounts connect only through official OAuth, and you log in on the platform's own screen.</p></details>
+      <details><summary>Does it work on a phone?</summary><p>Yes, but honestly the desktop is where it shines, with queue and calendar side by side. On a phone, writing a post and changing status is easy.</p></details>
+      <details><summary>Who built this, and why?</summary><p>I did, Asad Farooq. I am a video editor and designer from Lahore, and I run Pixel2Tech. I built it to handle my own 10 accounts. If it helps you, great. If not, the code is on GitHub, build your own.</p></details>
     </div>
   </section>
 
   <div class="end">
-    <h2>Bas, itna hi hai. Tool kholo aur pehli post queue mein daalo</h2>
+    <h2>That is it. Open the tool and queue your first post</h2>
     <div class="row">
-      <a class="btn big" href="../index.html">OmniSocial kholo</a>
+      <a class="btn big" href="../index.html">Open OmniSocial</a>
       <a class="quiet" href="https://pixel2tech.com" target="_blank" rel="noopener">pixel2tech.com</a>
     </div>
   </div>
@@ -300,7 +300,7 @@
 
 <footer>
   <div class="wrap">
-    <span>OmniSocial, Asad Farooq ka tool. Pixel2Tech, Lahore</span>
+    <span>OmniSocial, a tool by Asad Farooq. Pixel2Tech, Lahore</span>
     <span class="right">
       <a href="../index.html">Tool</a> &nbsp;&nbsp;
       <a href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener">GitHub</a> &nbsp;&nbsp;
