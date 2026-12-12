@@ -263,3 +263,27 @@ test('Retry is offered only for the latest eligible attempt to a workspace manag
   assert.deepStrictEqual((await get(ready.json.id,editor)).json.queue.map(r=>r.can_retry),[false,false]);
   assert.deepStrictEqual((await get(draft.json.id,owner)).json.queue.map(r=>r.can_retry),[false]);
 });
+
+test('Server repeat draft and stop stay within the source workspace', async () => {
+  const original=await call('POST','/api/posts',{platform:'Instagram',text:'Team repeat fixture',account:'@scope',
+    time:'19:00',timezone:'Asia/Karachi',recycle:7,workspace_id:wsId},owner.token);
+  assert.equal(original.status,201);
+  const dest=db.prepare("SELECT date(?, '+7 days') d").get(karachiToday()).d;
+  const lookalike=await call('POST','/api/posts',{platform:'Instagram',text:'Team repeat fixture',account:'@scope',
+    date:dest,time:'19:00',timezone:'Asia/Karachi',recycle:7},owner.token);
+  assert.equal(lookalike.status,201);
+  const url=`/api/posts/${original.json.id}/repeat`;
+  assert.equal((await call('POST',url,{action:'draft',date:'2020-01-01'},owner.token)).status,409);
+  const created=await call('POST',url,{action:'draft',date:dest},owner.token);
+  assert.equal(created.status,201);
+  assert.equal(created.json.post.workspace_id,wsId);
+  assert.notEqual(created.json.post.id,lookalike.json.id);
+  assert.equal(created.json.post.status,'draft');
+  const again=await call('POST',url,{action:'draft',date:dest},owner.token);
+  assert.equal(again.status,200);
+  assert.equal(again.json.post.id,created.json.post.id);
+  const stop=await call('POST',url,{action:'stop'},owner.token);
+  assert.equal(stop.status,200);
+  assert.equal(stop.json.post.recycle,0);
+  assert.equal(db.prepare('SELECT recycle FROM posts WHERE id=?').get(created.json.post.id).recycle,7);
+});

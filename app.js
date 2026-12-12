@@ -585,6 +585,21 @@ const clonePost=p=>Object.assign({},p,{
   result_reach:0,result_saves:0,result_clicks:0,
   history:Array.isArray(p.history)?JSON.parse(JSON.stringify(p.history)):[],
   variants:p.variants&&typeof p.variants==="object"?Object.assign({},p.variants):{}});
+function sameRepeatDraft(candidate,source,date){
+  const fields=p=>JSON.stringify(Object.entries(p.variants||{}).filter(([,text])=>text).sort(([a],[b])=>a.localeCompare(b)));
+  return candidate.id!==source.id&&candidate.status==="draft"&&candidate.date===date
+    &&isLocalPersonalPost(candidate)&&isLocalPersonalPost(source)
+    &&candidate.platform===source.platform&&sameAccount(candidate.account,source.account)
+    &&candidate.text===source.text&&(candidate.comment||"")===(source.comment||"")
+    &&(candidate.media||"")===(source.media||"")&&(candidate.time||"09:00")===(source.time||"09:00")
+    &&(candidate.timezone||"Asia/Karachi")===(source.timezone||"Asia/Karachi")
+    &&(candidate.post_type||"post")===(source.post_type||"post")&&fields(candidate)===fields(source);
+}
+function makeLocalRepeat(source,target,order=nextOrder()){
+  const copy=Object.assign(clonePost(source),{id:uid(),order,status:"draft",date:target,
+    server_id:null,workspace_id:null,workspace_name:"",history:[]});
+  addHistory(copy,"Repeat draft created");return copy;
+}
 const addHistory=(p,what)=>{if(!Array.isArray(p.history))p.history=[];p.history.push({at:karachiDate(),what:what});p.history=p.history.slice(-30);}; /* Cycle 23 (614) */
 const nextOrder=()=>Math.min(100000000,posts.reduce((m,x)=>Math.max(m,+x.order||0),-1)+1); /* Cycle 36 (881): order had se aagay ja kar sync nahi girata */
 function snapshotAll(){return JSON.parse(JSON.stringify({posts:posts,outreach:outreach,stats:stats,bio:bio,notes:notes,connected:connected,customItems:customItems,mediaLinks:mediaLinks,inbox:inbox,employees:employees,assignees:assignees}));}
@@ -817,7 +832,7 @@ function postHTML(p,selectable){
     ${timeNote?`<p class="desc mt2">${esc(timeNote)}</p>`:""}
     ${heldDelivery?'<p class="desc mt2">Check the original attempt before publishing again. OmniSocial has not confirmed delivery.</p>':""}
     ${changeNote?`<p class="desc mt2">${esc(changeNote)}</p>`:""}
-    ${p.recycle?`<div class="desc mt2">Repeats every ${esc(p.recycle)} days</div>`:""}
+    ${p.recycle?`<div class="desc mt2">Next repeat draft: ${esc(p.recycle)} days after ${isLocalPersonalPost(p)?"you record publication":"the server confirms publication"}</div>`:""}
     ${manualReady?(exactProfile?'<p class="desc mt2">Manual publishing. Copy the caption, publish on the selected account, then record the publication here.</p>':'<p class="desc mt2">Choose an available account in Edit before recording publication.</p>'):""}
     ${(p.result_reach||p.result_saves||p.result_clicks)?`<div class="desc mt2">Result: reach ${Number(p.result_reach||0).toLocaleString("en")}, saves ${Number(p.result_saves||0).toLocaleString("en")}, clicks ${Number(p.result_clicks||0).toLocaleString("en")}</div>`:""}
     ${p.history&&p.history.length?`<details class="desc mt2"><summary>History (${p.history.length})</summary>${p.history.slice().reverse().map(h=>esc(h.at)+" — "+esc(h.what)).join("<br>")}</details>`:""}
@@ -836,7 +851,8 @@ function postHTML(p,selectable){
     ${editable?`<button type="button" class="plain" aria-haspopup="menu" aria-expanded="false" data-act="toggleMore" data-ev="click" data-args='["$this",${numId(p.id)}]'>More</button>
     <div class="more-menu" role="menu" hidden>
       <button type="button" data-act="dupPost" data-ev="click" data-args='[${numId(p.id)}]'>Duplicate</button>
-      <button type="button" data-act="recyclePost" data-ev="click" data-args='[${numId(p.id)}]'>Repeat post</button>
+      <button type="button" data-act="recyclePost" data-ev="click" data-args='[${numId(p.id)}]'>Create repeat draft (${esc(p.recycle||14)} days out)</button>
+      ${p.recycle?`<button type="button" data-act="stopPostRepeat" data-ev="click" data-args='[ ${numId(p.id)} ]'>Stop repeats on this post</button>`:""}
       <button type="button" data-act="sendToEmployee" data-ev="click" data-args='[${numId(p.id)}]'>Open WhatsApp draft for assignee</button>
       <button type="button" data-act="editPostResult" data-ev="click" data-args='[${numId(p.id)}]'>Record results (reach, saves, clicks)</button>
       <button type="button" data-act="sharePostLink" data-ev="click" data-args='[${numId(p.id)}]'>Share with client</button>
@@ -1100,13 +1116,25 @@ function renderPosts(){
   setCount("q-count",list.length===shownList.length
     ?plural(list.length,activeFilters?"matching post":"post",activeFilters?"matching posts":"posts")
     :`Showing ${shownList.length} of ${list.length}${activeFilters?" matching":""} posts`);
-  const stopButton=queueSummaryButton("q-stop-repeating","Stop all repeating series","plain","stopAllRecycle");
-  stopButton.hidden=!(recycleOnly&&activeFilters===1&&list.length);
+  const stopButton=queueSummaryButton("q-stop-repeating","Stop all local repeats","plain","stopAllRecycle");
+  stopButton.hidden=!(recycleOnly&&activeFilters===1&&list.some(isLocalPersonalPost));
   renderQueueChips(statusScope);renderBulkBar();wireQueueDrag();
 }
 let dragPostId=null,recycleOnly=false;
 function toggleRecycleOnly(){recycleOnly=!recycleOnly;const b=document.getElementById("q-recycle-btn");if(b)b.setAttribute("aria-pressed",String(recycleOnly));renderPosts();}
-async function stopAllRecycle(){const n=posts.filter(p=>p.recycle).length;if(!n)return toast("No repeating posts.");if(!(await askConfirm("Stop all "+n+" repeating posts? Existing posts will be kept.")))return;const snap=JSON.parse(JSON.stringify(posts));posts.forEach(p=>{if(p.recycle){p.recycle=0;addHistory(p,"Repeating series stopped");}});if(!store.set("sm-posts",posts)){posts=snap;return;}renderPosts();renderDash();toast("All repeating series stopped.");}
+async function stopAllRecycle(){
+  const targets=posts.filter(p=>p.recycle&&isLocalPersonalPost(p));
+  if(!targets.length)return toast("No repeating posts stored only in this browser.");
+  if(!(await askConfirm("Stop repeats on "+plural(targets.length,"local post","local posts")+
+    "? Existing drafts and server posts will be kept.",{safeDefault:true})))return;
+  if(targets.some(p=>!posts.includes(p)||!isLocalPersonalPost(p)||!p.recycle))
+    return toast("Posts changed. Review the queue and try again.");
+  const before=JSON.parse(JSON.stringify(posts));
+  targets.forEach(p=>{p.recycle=0;addHistory(p,"Future repeat drafts stopped");});
+  if(!store.set("sm-posts",posts)){posts=before;return;}
+  renderPosts();renderDash();focusQueueSelection();
+  toast("Future repeat drafts stopped on "+plural(targets.length,"local post","local posts")+". Server posts were not changed.");
+}
 function wireQueueDrag(){
   document.querySelectorAll("#posts .item[data-post-id]").forEach(item=>{
     const handle=item.querySelector(".draghandle");
@@ -1539,8 +1567,8 @@ async function addPostInner(){
     /* Cycle 23 (619): agli copy aaj se ginni jati hai, purani date se nahi */
     const target=addDaysISO(todayInTz(data.timezone),data.recycle); /* Cycle 33 (832) */
     if(target&&posts.length<5000 /* Cycle 37 (910): recycle copy bhi had mein hai */
-        &&!posts.some(x=>x.status==="draft"&&x.platform===data.platform&&x.text===data.text&&x.date===target&&sameAccount(x.account,data.account))) /* Cycle 30 (756) */
-      posts.push(Object.assign(clonePost(data),{id:uid(),order:nextOrder(),status:"draft",date:target}));
+        &&!posts.some(x=>sameRepeatDraft(x,data,target))) /* Cycle 30 (756) */
+      {posts.push(makeLocalRepeat(data,target));msg+=" Repeat draft saved for "+target+".";}
     else if(target&&posts.length>=5000)msg=msg+". No repeat copy was made because the queue is full.";
   }
   if(!store.set("sm-posts",posts)){posts=snapshot;editId=prevEdit;renderPosts();renderDash();return;}
@@ -1900,9 +1928,9 @@ async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toa
     if(p.recycle){const target=addDaysISO(todayInTz(p.timezone),+p.recycle); /* Cycle 33 (832) */
       if(!target)note=". The repeat date was out of range. No copy was made.";
       else if(posts.length>=5000)note=". No repeat copy was made because the queue is full."; /* Cycle 37 (910) */
-      else if(posts.some(x=>x.id!==p.id&&x.status==="draft"&&x.platform===p.platform&&x.text===p.text&&x.date===target&&sameAccount(x.account,p.account) /* Cycle 30 (756) */))
+      else if(posts.some(x=>sameRepeatDraft(x,p,target)) /* Cycle 30 (756) */)
         note=". A draft already exists for "+target;
-      else{const copy=Object.assign(clonePost(p),{id:uid(),order:nextOrder(),status:"draft",date:target,server_id:null,workspace_id:null,workspace_name:""});
+      else{const copy=makeLocalRepeat(p,target);
         recycleCopyId=copy.id;posts.push(copy);
         note=". Repeat saved as a draft for "+target;}}
   }
@@ -1923,18 +1951,59 @@ async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toa
     if(store.set("sm-posts",posts)){renderPosts();renderDash();}else posts=snapshot;
   });
 }
-function recyclePost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This post no longer exists.");
-  if(posts.length>=5000)return toast("The queue is full (5,000 posts). Remove old posts to make room."); /* Cycle 35 (872) */
+async function commitServerRepeat(source,action,date){
+  if(!backend.token||!source.server_id||!canEditPost(source))
+    return toast("Sign in with editing access to change repeats on this server post.");
+  const serverPostId=source.server_id;
+  try{
+    const result=await beFetch("/api/posts/"+serverPostId+"/repeat",{method:"POST",body:JSON.stringify({action,...(date?{date}:{})})});
+    const row=result.post;
+    if(!row||!serverId(row.id)||String(row.workspace_id||"")!==String(source.workspace_id||"")
+      ||(action==="stop"?(+row.id!==+serverPostId||Number(row.recycle)!==0):((+row.id===+serverPostId)||row.status!=="draft"||row.date!==date)))
+      return toast("The server did not confirm this repeat change. Refresh before trying again.");
+    const match=posts.find(p=>Number(p.server_id)===Number(row.id));
+    const updated=sanitizePosts([{...row,id:match?.id||uid(),server_id:row.id,order:row.sort_order||0,
+      workspace_name:source.workspace_name||""}])[0];
+    if(!updated)return toast("The server saved the result. Refresh this workspace to see it.");
+    if(match)Object.assign(match,updated);else posts.push(updated);
+    const saved=store.set("sm-posts",posts);
+    renderPosts();renderDash();
+    toast((action==="stop"?"Future repeat drafts stopped on this post. Existing drafts were kept."
+      :result.created?"Repeat draft saved for "+updated.date+" in "+(source.workspace_id?"this workspace.":"your server queue.")
+      :"A matching draft already exists for "+updated.date+". No duplicate was made.")
+      +(saved?"":" Refresh to reload the server copy."));
+  }catch(e){toast(e.status===403?"You do not have permission to change repeats in this workspace."
+    :e.status===409?e.message:"Could not confirm the repeat change. Refresh the queue before trying again.");}
+}
+async function stopPostRepeat(id){
+  const p=posts.find(x=>x.id===id);if(!p?.recycle)return;
+  if(!(await askConfirm("Stop future repeat drafts on this post? Existing drafts will be kept.",{safeDefault:true})))return;
+  if(!posts.includes(p)||!p.recycle)return toast("This post changed. Review it before stopping repeats.");
+  if(!isLocalPersonalPost(p))return commitServerRepeat(p,"stop");
+  const before=JSON.parse(JSON.stringify(p));
+  p.recycle=0;addHistory(p,"Future repeat drafts stopped");
+  if(!store.set("sm-posts",posts)){Object.assign(p,before);return;}
+  renderPosts();renderDash();focusQueueSelection();
+  toast("Future repeat drafts stopped on this post. Existing drafts were kept.");
+}
+async function recyclePost(id){
+  const p=posts.find(x=>x.id===id);if(!p)return toast("This post no longer exists.");
   const days=+p.recycle||14;
-  /* Cycle 22 (588): copy ki tareekh post ke timezone ki aaj se hai */
+  /* Cycle 22 (588): repeat date is relative to today in the source time zone. */
   const target=addDaysISO(todayInTz(p.timezone),days); /* Cycle 33 (832) */
-  if(!target)return toast("The duplicate date is out of range. No copy was made.");
-  if(posts.some(x=>x.id!==p.id&&x.status==="draft"&&x.platform===p.platform&&x.text===p.text&&x.date===target&&sameAccount(x.account,p.account) /* Cycle 30 (756) */))
-    return toast("Yehi copy "+target+" already has a draft. No duplicate was made.");
-  posts.push(Object.assign(clonePost(p),{id:uid(),order:nextOrder(),status:"draft",date:target,server_id:null,workspace_id:null,workspace_name:""}));
+  if(!target)return toast("The repeat date is out of range. No copy was made.");
+  if(!isLocalPersonalPost(p)){
+    if(!(await askConfirm("Create one repeat draft for "+target+" in "+(p.workspace_id?"this workspace":"your server queue")+"? It will not be published.",{safeDefault:true})))return;
+    return commitServerRepeat(p,"draft",target);
+  }
+  if(posts.some(x=>sameRepeatDraft(x,p,target)))
+    return toast("A matching draft already exists for "+target+". No duplicate was made.");
+  if(posts.length>=5000)return toast("The queue is full (5,000 posts). Remove old posts to make room."); /* Cycle 35 (872) */
+  posts.push(makeLocalRepeat(p,target));
   if(!store.set("sm-posts",posts)){posts.pop();return;}
   renderPosts();renderDash();
-  toast("Repeat copy for "+target+" is saved as a draft.");}
+  toast("Repeat draft saved for "+target+". It will not publish automatically.");
+}
 function bestTime(){const plat=document.getElementById("p-platform").value;
   document.getElementById("p-time").value=BEST[plat]||"19:00";
   if(!document.getElementById("p-date").value){
@@ -5017,10 +5086,9 @@ async function bulkStatus(status){
     if(status==="posted"&&p.recycle&&!wasPosted){
       const target=addDaysISO(todayInTz(p.timezone),+p.recycle); /* Cycle 33 (832) */
       if(target&&posts.length+recycleCopies.length>=5000)recycleFull++; /* Cycle 37 (910) */
-      else if(target&&!posts.some(x=>x.id!==p.id&&x.status==="draft"&&x.platform===p.platform&&x.text===p.text&&x.date===target&&sameAccount(x.account,p.account) /* Cycle 30 (756) */)
-          &&!recycleCopies.some(x=>x.platform===p.platform&&x.text===p.text&&x.date===target&&sameAccount(x.account,p.account))) /* Cycle 30 (756) */
-        recycleCopies.push(Object.assign(clonePost(p),{id:uid(),order:nextOrder()+recycleCopies.length,
-          status:"draft",date:target,server_id:null,workspace_id:null,workspace_name:""}));
+      else if(target&&!posts.some(x=>sameRepeatDraft(x,p,target)) /* Cycle 30 (756) */
+          &&!recycleCopies.some(x=>sameRepeatDraft(x,p,target))) /* Cycle 30 (756) */
+        recycleCopies.push(makeLocalRepeat(p,target,nextOrder()+recycleCopies.length));
     }});
   const reasons=[skipWhy.date?skipWhy.date+" missing date":"",skipWhy.limit?skipWhy.limit+" over the character limit":"",
     skipWhy.future?skipWhy.future+" scheduled in the future":"",skipWhy.comment?skipWhy.comment+" first comment too long":"",
@@ -5397,7 +5465,7 @@ function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function toggleAllPlatforms(){showAllPlatforms=!showAllPlatforms;renderPlatformChips();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={decideTeamReview,removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,copyManualComment,clearQueueDate,openEmployeeFromComposer,sendToEmployee,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={decideTeamReview,removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,copyManualComment,clearQueueDate,openEmployeeFromComposer,sendToEmployee,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta

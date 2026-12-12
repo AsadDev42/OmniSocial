@@ -145,7 +145,7 @@ test('Cycle30 tool: outreach restart, normBrand, duplicate account, queue sort',
     'instagram post link brand nahi');
   assert.ok(appJs.includes('sameAccount(x.account,accountVal)'),
     'composer duplicate account par hai');
-  assert.ok(appJs.includes('sameAccount(x.account,p.account)'),
+  assert.ok(appJs.includes('sameAccount(candidate.account,source.account)'),
     'recycle duplicate account par hai');
   assert.ok(appJs.includes('manualSortGate'), 'queue move manual sort par hai');
   assert.ok(appJs.includes('openQueueDay'), 'calendar +N filter wala hai');

@@ -1,3 +1,4 @@
+const { saveRepeatDraft } = require("./repeat-drafts");
 const postClock = require("../vendor/post-clock");
 const { parseTweet } = require('../vendor/x-text.js');
 // OmniSocial REST API (Express)
@@ -2238,6 +2239,38 @@ function createApp(db, options = {}) {
 
   // Schedule: ready posts jin ka waqt aa gaya (Asia/Karachi waqt ke hisaab se,
   // server chahe kisi bhi timezone mein ho)
+  app.post('/api/posts/:id/repeat', requireAuth, (req,res) => {
+    if (unknownQuery(req, []) || unknownBody(req.body, ['action','date'])
+        || !['draft','stop'].includes(req.body?.action)
+        || (req.body?.action==='draft' && !/^\d{4}-\d{2}-\d{2}$/.test(req.body?.date||'')))
+      return res.status(400).json({error:'Choose whether to create a repeat draft or stop future repeats.'});
+    const id = strictId(req.params.id);
+    const source = id?db.prepare('SELECT * FROM posts WHERE id = ?').get(id):null;
+    if (!source) return res.status(404).json({error:'Post not found.'});
+    const role = source.workspace_id ? memberRole(db,source.workspace_id,req.userId) : null;
+    if (source.workspace_id ? !role : source.user_id !== req.userId)
+      return res.status(404).json({error:'Post not found.'});
+    if (source.workspace_id && !['owner','admin'].includes(role)
+        && !(role==='editor'&&(source.author_id===req.userId||source.user_id===req.userId)))
+      return res.status(403).json({error:'Only the author or a workspace manager can change repeats.'});
+    const today=zonedToday(source.timezone);
+    if (req.body.action==='draft') {
+      const result = saveRepeatDraft(db,source,{today,days:Number(source.recycle)||14,author:req.userId,expectedDate:req.body.date});
+      if (result.reason) return res.status(409).json({error:result.reason==='full'?'The queue is full.':result.reason==='changed'?'The repeat date has changed. Refresh before creating the draft.':'Choose a valid repeat date.'});
+      return res.status(result.created?201:200).json(result);
+    }
+    if (db.prepare("SELECT 1 FROM publish_queue WHERE post_id = ? AND state = 'queued'").get(id))
+      return res.status(409).json({error:'A publishing attempt is in progress. Check delivery before changing repeats.'});
+    if (!source.recycle) return res.json({post:source,changed:false});
+    let history=[];
+    try{const h=JSON.parse(source.history||'[]');if(Array.isArray(h))history=h;}catch{}
+    history=history.slice(-29).concat({at:today,what:'Future repeat drafts stopped'});
+    db.prepare(`UPDATE posts SET recycle=0, history=? WHERE id=?`)
+      .run(JSON.stringify(history),id);
+    if(!source.workspace_id)bumpSync(req.userId);
+    return res.json({post:db.prepare('SELECT * FROM posts WHERE id=?').get(id),changed:true});
+  });
+
   app.post('/api/posts/:id/review-decision', requireAuth, (req, res) => {
     const id = strictId(req.params.id);
     const body = req.body;

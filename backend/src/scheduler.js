@@ -1,3 +1,4 @@
+const { saveRepeatDraft } = require("./repeat-drafts");
 const postClock = require("../vendor/post-clock");
 const { parseTweet } = require('../vendor/x-text.js');
 // Scheduler worker: waqt par ready posts publish queue mein, phir publish hook
@@ -843,36 +844,11 @@ async function runOnce(db, env = process.env, now = new Date()) {
         if (!post.workspace_id) {
           try { db.prepare('UPDATE users SET sync_version = sync_version + 1 WHERE id = ?').run(post.user_id); } catch { /* purani DB */ }
         }
-        // Evergreen recycle: agli copy draft mein, tareekh publish walay din
-        // (Asia/Karachi aaj) se ginni jati hai, purani due date se nahi
-        // Cycle 35 (872): 5,000 par recycle copy nahi banti, warna
-        // pull mein kat kar agla sync usay ura deta tha
-        const recycleCount35 = post.workspace_id
-          ? db.prepare('SELECT COUNT(*) AS n FROM posts WHERE workspace_id = ?').get(post.workspace_id).n
-          : db.prepare('SELECT COUNT(*) AS n FROM posts WHERE user_id = ? AND workspace_id IS NULL').get(post.user_id).n;
-        if ([7, 14, 30].includes(post.recycle) && recycleCount35 < 5000) {
-          // Cycle 7 (217): agli copy mein variants aur history bhi jati
-          // hai, pehle X/LinkedIn version kho jata tha
-          let hist = [];
-          // Cycle 12 (343): history object ho to hist.push girta tha
-          // aur publish ho chuki post queue mein failed likhi jati thi
-          try { const parsed = JSON.parse(post.history || '[]');
-            hist = Array.isArray(parsed) ? parsed : []; } catch { hist = []; }
-          hist.push({ at: karachiToday(now), what: 'Recycle copy bani' });
-          db.prepare(
-            `INSERT INTO posts (user_id, platform, account, text, comment, media, date, time, status, recycle,
-                                workspace_id, author_id, sort_order, history, variants, post_type, timezone)
-             VALUES (?, ?, ?, ?, ?, ?, date(?, '+' || ? || ' days'), ?, 'draft', ?, ?, ?,
-                     (SELECT MIN(100000000, COALESCE(MAX(sort_order), -1) + 1) FROM posts -- Cycle 36 (881)
-                      WHERE (? IS NOT NULL AND workspace_id = ?)
-                         OR (? IS NULL AND user_id = ? AND workspace_id IS NULL)), ?, ?, ?, ?)`
-          ).run(post.user_id, post.platform, post.account || '', post.text, post.comment, post.media,
-            zonedToday(post.timezone, now), post.recycle, post.time, post.recycle,
-            post.workspace_id || null, post.author_id || null,
-            post.workspace_id || null, post.workspace_id || null,
-            post.workspace_id || null, post.user_id, /* Cycle 21 (555) */
-            JSON.stringify(hist.slice(-30)), post.variants || '{}',
-            post.post_type || 'post', post.timezone || 'Asia/Karachi'); // Cycle 15 (399)
+        // Generate a draft, never schedule a new send. Scope and dedup are
+        // identical to the explicit repeat action.
+        if ([7,14,30].includes(post.recycle)) {
+          try { saveRepeatDraft(db, post, { today:zonedToday(post.timezone, now), days:post.recycle }); }
+          catch (error) { console.error('Published, but repeat draft could not be saved:',error.message); }
         }
       }
       results.push({ postId: post.id, ...outcome });

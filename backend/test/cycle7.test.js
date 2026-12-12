@@ -233,7 +233,7 @@ test('Cycle7 217/218: recycle copy mein variants, queued claim unique', async ()
     "SELECT * FROM posts WHERE text = 'Recycle wali' AND status = 'draft'").get();
   assert.ok(copy, 'recycle copy bani');
   assert.ok(String(copy.variants).includes('chhoti shakl'), 'variants saath gaye');
-  assert.ok(String(copy.history).includes('Recycle copy bani'));
+  assert.ok(JSON.parse(copy.history).some(h=>h.what==='Repeat draft created'));
   // Aik post ki do queued row nahi banti (claim rok)
   db.prepare("INSERT INTO publish_queue (user_id, post_id, due_at) VALUES (?, ?, ?)")
     .run(userId, copy.id, `${today} 09:00`);

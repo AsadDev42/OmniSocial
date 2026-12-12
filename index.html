@@ -157,7 +157,7 @@
         <p class="hintline" id="best-hint"></p>
         <div class="field"><label class="flabel" for="p-tz">Timezone</label>
           <select id="p-tz"><option value="Asia/Karachi">Pakistan (Asia/Karachi)</option><option value="Asia/Dubai">Dubai (Asia/Dubai)</option><option value="Europe/London">London</option><option value="America/New_York">New York</option><option value="America/Los_Angeles">Los Angeles</option><option value="UTC">UTC</option></select>
-          <p class="hintline" id="tz-hint">This time zone applies to the scheduled date and time. Your choice is saved for the next post.</p></div>
+          <p class="hintline" id="tz-hint">Scheduled times use the selected zone.</p></div>
         <div class="field"><button type="button" class="ghost" id="queue-slot-btn">Use the next open slot</button>
           <p class="hintline" id="slot-hint"></p></div>
         <div class="field"><label class="flabel" for="p-workspace">Workspace</label>
@@ -182,8 +182,8 @@
           <div class="row"><span class="meta-text" id="attached-media" role="status"></span><button type="button" class="plain" id="remove-media" hidden data-act="removeComposerMedia" data-ev="click">Remove media</button></div></div>
         <div class="field"><label class="flabel" for="p-comment">First comment or hashtags</label>
           <input id="p-comment" aria-describedby="first-comment-count" autocapitalize="off" spellcheck="false" aria-label="First comment or hashtags" placeholder="#videoeditor #reels"><p class="hintline" id="first-comment-count"></p><div class="chips" id="tag-suggest" aria-label="Hashtag sets"></div></div>
-        <div class="field"><label class="flabel" for="p-recycle">Repeat</label>
-          <select id="p-recycle"><option value="0">No repeat</option><option value="7">Every 7 days</option><option value="14">Every 14 days</option><option value="30">Every 30 days</option></select></div>
+        <div class="field"><label class="flabel" for="p-recycle">Draft after publishing</label>
+          <select id="p-recycle"><option value="0">No repeat</option><option value="7">After 7 days</option><option value="14">After 14 days</option><option value="30">After 30 days</option></select></div>
         <div class="field"><label class="flabel" for="p-variant-x">X caption (optional)</label>
           <input id="p-variant-x" autocomplete="off" placeholder="Uses main caption if blank"></div>
         <div class="field"><label class="flabel" for="p-variant-li">LinkedIn Profile caption</label>

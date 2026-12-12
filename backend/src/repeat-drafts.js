@@ -1,0 +1,56 @@
+/* Repeat drafts are scoped to the source workspace or to the source owner.
+   The worker and the explicit action share the same duplicate check. */
+function normalizedHandle(value) {
+  return String(value || '').trim().replace(/^@+/, '').normalize('NFC').toLowerCase();
+}
+function variantsKey(value) {
+  let v = value;
+  try { if (typeof v === 'string') v = JSON.parse(v); } catch { v = {}; }
+  return JSON.stringify(Object.entries(v && typeof v === 'object' && !Array.isArray(v) ? v : {})
+    .filter(([,text]) => text).sort(([a],[b]) => a.localeCompare(b)));
+}
+function sameContent(a, b) {
+  return normalizedHandle(a.account) === normalizedHandle(b.account)
+    && a.text === b.text && (a.comment || '') === (b.comment || '')
+    && (a.media || '') === (b.media || '') && (a.time || '09:00') === (b.time || '09:00')
+    && (a.timezone || 'Asia/Karachi') === (b.timezone || 'Asia/Karachi')
+    && (a.post_type || 'post') === (b.post_type || 'post') && variantsKey(a.variants) === variantsKey(b.variants);
+}
+function saveRepeatDraft(db, source, { today, author, days, expectedDate }) {
+  if (![7,14,30].includes(days)) return { reason:'invalid' };
+  const date = db.prepare("SELECT date(?, '+' || ? || ' days') AS d").get(today, days).d;
+  if (!date) return { reason:'invalid' };
+  if (expectedDate!==undefined && expectedDate!==date) return { reason:'changed' };
+  const workspace = source.workspace_id || null;
+  const where = workspace ? 'workspace_id = ?' : 'workspace_id IS NULL AND user_id = ?';
+  const owner = workspace || source.user_id;
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const existing = db.prepare(`SELECT * FROM posts WHERE ${where}
+      AND date = ? AND platform = ? AND status = 'draft' AND id != ? ORDER BY id`)
+      .all(owner,date,source.platform,source.id).find(p=>sameContent(p,source));
+    let result;
+    if (existing) result = { post:existing, created:false };
+    else {
+      const stats = db.prepare(`SELECT COUNT(*) n, COALESCE(MAX(sort_order),-1) last FROM posts WHERE ${where}`).get(owner);
+      if (stats.n >= 5000) result = { reason:'full' };
+      else {
+        const inserted = db.prepare(`INSERT INTO posts (user_id,platform,account,text,comment,media,date,time,status,recycle,
+          workspace_id,author_id,sort_order,history,variants,post_type,timezone)
+          VALUES (?,?,?,?,?,?,?,?,'draft',?,?,?,?,?,?,?,?)`).run(
+          source.user_id,source.platform,source.account||'',source.text,source.comment||'',source.media||'',
+          date,source.time||'',source.recycle||0,workspace,author||source.author_id||source.user_id,
+          Math.min(100000000,stats.last+1),JSON.stringify([{at:today,what:'Repeat draft created'}]),
+          source.variants||'{}',source.post_type||'post',source.timezone||'Asia/Karachi');
+        if (!workspace) db.prepare('UPDATE users SET sync_version = sync_version+1 WHERE id = ?').run(source.user_id);
+        result = { post:db.prepare('SELECT * FROM posts WHERE id = ?').get(inserted.lastInsertRowid), created:true };
+      }
+    }
+    db.exec('COMMIT');
+    return result;
+  } catch(error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+module.exports = { saveRepeatDraft };

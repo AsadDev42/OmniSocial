@@ -70,7 +70,7 @@ with sync_playwright() as pw:
   L('#q-recycle-btn').click()
   expect(L('#q-stop-repeating')).to_be_visible()
   L('#q-stop-repeating').click()
-  expect(p.get_by_role('dialog')).to_contain_text('Stop all 9 repeating posts?')
+  expect(p.get_by_role('dialog')).to_contain_text('Stop repeats on 2 local posts?')
   p.get_by_role('dialog').get_by_role('button',name='Cancel').click()
   L('#q-recycle-btn').click()
   expect(posts).to_have_count(200)

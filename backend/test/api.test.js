@@ -693,3 +693,20 @@ test('LinkedIn Page inherits visible Profile copy only when its own copy is blan
   assert.strictEqual(effectiveText(row), 'Profile-only caption');
   assert.strictEqual(effectiveText({ ...row, variants: { ...variants, 'LinkedIn Page': 'Page-only caption' } }), 'Page-only caption');
 });
+
+test('Confirmed publication reuses an identical repeat draft in the same scope', async () => {
+  const f=await freshApp();
+  const id=seedDuePost(f.db,f.userId,{recycle:7,date:'2026-12-30',text:'Fixture duplicate'});
+  f.db.prepare("UPDATE posts SET timezone='America/New_York', time='02:30', variants=? WHERE id=?")
+    .run(JSON.stringify({'Instagram':'Effective fixture caption'}),id);
+  f.db.prepare("INSERT INTO posts (user_id,platform,account,text,date,time,status,timezone,variants) SELECT user_id,platform,account,text,'2027-01-07',time,'draft',timezone,variants FROM posts WHERE id=?").run(id);
+  const realFetch=global.fetch;global.fetch=bulkpublishFetch();
+  try {
+    const outcomes=await runOnce(f.db,ownerEnv(f),new Date('2026-12-31T16:00:00Z'));
+    assert.equal(outcomes[0].state,'published');
+    const copies=f.db.prepare("SELECT status,date,time,timezone,account,variants FROM posts WHERE text='Fixture duplicate' AND status='draft'").all();
+    assert.equal(copies.length,1);
+    assert.equal(copies[0].date,'2027-01-07');
+    assert.deepEqual(await runOnce(f.db,ownerEnv(f),new Date('2026-12-31T16:01:00Z')),[]);
+  } finally {global.fetch=realFetch;await new Promise(resolve=>f.srv.close(resolve));f.db.close();}
+});
