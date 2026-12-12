@@ -92,6 +92,9 @@ function callTool(name, args = {}) {
       return rows;
     }
     case 'create_post': {
+      if (!str(args.platform, 40).trim() || !str(args.text, 5000).trim()) throw new Error('platform aur text lazmi hain');
+      if (args.date && !/^\d{4}-\d{2}-\d{2}$/.test(args.date)) throw new Error('date YYYY-MM-DD mein do');
+      if (args.media && !/^https?:\/\//.test(args.media)) throw new Error('media link http/https hona chahiye');
       const status = ['draft', 'review', 'ready', 'posted'].includes(args.status) ? args.status : 'draft';
       const info = db.prepare(
         'INSERT INTO posts (user_id, platform, text, comment, media, date, time, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
@@ -100,6 +103,7 @@ function callTool(name, args = {}) {
       return db.prepare('SELECT * FROM posts WHERE id = ?').get(Number(info.lastInsertRowid));
     }
     case 'update_post_status': {
+      if (!['draft', 'review', 'ready', 'posted'].includes(args.status)) throw new Error('status sahi nahi hai');
       const info = db.prepare("UPDATE posts SET status = ?, updated_at = datetime('now') WHERE id = ? AND user_id = ?")
         .run(str(args.status, 20), Number(args.id), USER_ID);
       if (!info.changes) throw new Error('Post nahi mili');

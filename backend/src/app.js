@@ -8,8 +8,8 @@ const RESOURCES = {
   posts: {
     table: 'posts',
     fields: {
-      platform: ['string', 40], text: ['string', 5000], comment: ['string', 1000],
-      media: ['url', 500], date: ['date', 20], time: ['string', 10],
+      platform: ['string', 40, true], text: ['string', 5000, true], comment: ['string', 1000],
+      media: ['url', 500], date: ['date', 20], time: ['time', 10],
       status: ['enum', ['draft', 'review', 'ready', 'posted']], recycle: ['enumNum', [0, 7, 14, 30]],
     },
   },
@@ -47,8 +47,12 @@ function cleanValue(kind, rule, value) {
   if (type === 'string') return String(value).slice(0, arg);
   if (type === 'date') {
     const s = String(value).slice(0, arg);
-    return s === '' || /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null;
+    if (s === '') return s;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+    const d = new Date(s + 'T00:00:00Z');
+    return !isNaN(d) && d.toISOString().slice(0, 10) === s ? s : null;
   }
+  if (type === 'time') { const s = String(value).slice(0, arg); return s === '' || /^([01]\d|2[0-3]):[0-5]\d$/.test(s) ? s : null; }
   if (type === 'url') {
     const s = String(value).slice(0, arg);
     if (s === '') return s;
@@ -249,6 +253,7 @@ function createApp(db, options = {}) {
     try {
       const replace = (key, resourceName) => {
         const resource = RESOURCES[resourceName];
+        if (body[key] === undefined) { counts[key] = db.prepare(`SELECT COUNT(*) c FROM ${resource.table} WHERE user_id = ?`).get(req.userId).c; return; }
         const items = Array.isArray(body[key]) ? body[key].slice(0, 5000) : [];
         db.prepare(`DELETE FROM ${resource.table} WHERE user_id = ?`).run(req.userId);
         let n = 0;
@@ -281,6 +286,7 @@ function createApp(db, options = {}) {
   app.use((req, res) => res.status(404).json({ error: 'Ye rasta nahi hai' }));
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
+    if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Data bohat bara hai' });
     if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'JSON sahi nahi hai' });
     console.error(err);
     res.status(500).json({ error: 'Server par masla aa gaya' });

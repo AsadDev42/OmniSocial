@@ -123,3 +123,14 @@ test('delete', async () => {
   assert.strictEqual((await call('DELETE', `/api/posts/${id}`)).status, 200);
   assert.strictEqual((await call('DELETE', `/api/posts/${id}`)).status, 404);
 });
+
+test('QA fixes: invalid date, empty post, sync absent key preserve', async () => {
+  assert.strictEqual((await call('POST', '/api/posts', { platform: 'Instagram', text: 'x', date: '2026-02-30' })).status, 400);
+  assert.strictEqual((await call('POST', '/api/posts', { platform: '', text: '' })).status, 400);
+  assert.strictEqual((await call('POST', '/api/posts', { platform: 'Instagram', text: 'x', time: '25:99' })).status, 400);
+  const before = await call('GET', '/api/library');
+  const n = before.json.library.length;
+  await call('POST', '/api/sync', { posts: [{ platform: 'Instagram', text: 'only posts' }] });
+  const after = await call('GET', '/api/library');
+  assert.strictEqual(after.json.library.length, n);
+});

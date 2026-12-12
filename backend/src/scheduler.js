@@ -6,7 +6,8 @@ function duePosts(db) {
   return db.prepare(
     `SELECT * FROM posts WHERE status = 'ready' AND date != ''
      AND (date || ' ' || CASE WHEN time = '' THEN '09:00' ELSE time END) <= datetime('now', 'localtime')
-     AND id NOT IN (SELECT post_id FROM publish_queue WHERE state IN ('queued','published','copy_paste'))`
+     AND id NOT IN (SELECT post_id FROM publish_queue WHERE state IN ('queued','published','copy_paste'))
+     AND id NOT IN (SELECT post_id FROM publish_queue WHERE state = 'failed' GROUP BY post_id HAVING COUNT(*) >= 3 OR MAX(processed_at) > datetime('now', '-1 hour'))`
   ).all();
 }
 

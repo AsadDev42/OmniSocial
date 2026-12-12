@@ -123,7 +123,7 @@
   @media(max-width:760px){
     body{flex-direction:column}
     aside{width:auto;height:auto;position:sticky;top:0;z-index:20;padding:var(--space-4) var(--space-4) var(--space-3);border-right:0;border-bottom:1px solid var(--color-border);overflow:visible}
-    .tagline,.navgroup,.sidefoot{display:none}
+    .tagline,.navgroup{display:none}.sidefoot{margin-top:0;padding:0;border-top:0}.sidefoot a,.sidefoot br{display:none}.themebtn{margin-top:var(--space-2)}
     .logo{padding:0 0 var(--space-3)}
     nav{display:flex;gap:var(--space-1);overflow-x:auto;padding-bottom:var(--space-1);scrollbar-width:none}
     nav::-webkit-scrollbar{display:none}
@@ -319,7 +319,7 @@
   <section id="s-analytics" class="section">
     <h2 class="pagetitle">Analytics</h2><p class="sub">Haftay mein aik dafa followers aur reach likh do. Andazay se behtar hai asal number, chahe chhota hi kyun na ho.</p>
     <div class="row" style="margin-bottom:var(--space-6)">
-      <select id="a-platform" aria-label="Platform" style="width:auto"><option>Instagram</option><option>LinkedIn</option><option>Facebook</option><option>YouTube</option><option>TikTok</option><option>X (Twitter)</option></select>
+      <select id="a-platform" aria-label="Platform" style="width:auto"><option>Instagram</option><option>LinkedIn</option><option>Facebook</option><option>YouTube</option><option>TikTok</option><option>X (Twitter)</option><option>Threads</option></select>
       <input id="a-followers" type="number" aria-label="Followers" placeholder="Followers" style="width:140px">
       <input id="a-reach" type="number" aria-label="Reach, pichlay 7 din" placeholder="Reach, 7 din" style="width:140px">
       <button type="button" class="btn" onclick="addStat()">Save</button>
@@ -346,7 +346,7 @@
     <p class="sub" style="margin-bottom:var(--space-4)">Data is browser mein hai. Browser ka data saaf hua to ye bhi jayega, is liye kabhi kabhi export kar lena.</p>
     <div class="row">
       <button type="button" class="ghost" onclick="exportData()">Export karo</button>
-      <label class="ghost importlabel" style="cursor:pointer;display:inline-flex;align-items:center;min-height:40px;padding:0 var(--space-3);border:1px solid var(--color-border);border-radius:var(--button-radius);color:var(--color-text-secondary)">Import karo<input type="file" accept=".json" style="display:none" onchange="importData(this)"></label>
+      <label class="ghost importlabel" style="cursor:pointer;display:inline-flex;align-items:center;min-height:40px;padding:0 var(--space-3);border:1px solid var(--color-border);border-radius:var(--button-radius);color:var(--color-text-secondary)">Import karo<input type="file" accept=".json" style="position:absolute;opacity:0;width:1px;height:1px;min-height:0" onchange="importData(this)"></label>
     </div>
     <h3 class="sectitle">Backend (optional)</h3>
     <p class="sub" style="margin-bottom:var(--space-4)">Backend chal raha ho to data server par bhi save ho jata hai, har device se milta hai. Na ho to tool pehle ki tarah sirf is browser mein chalta hai. Backend ka address aur login yahan daalo, phir sync karo.</p>
@@ -360,6 +360,7 @@
       <button type="button" class="ghost" onclick="backendAuth('login')">Login karo</button>
       <button type="button" class="btn" onclick="backendPush()">Data server par bhejo</button>
       <button type="button" class="ghost" onclick="backendPull()">Server se data lao</button>
+      <button type="button" class="ghost" onclick="backendLogout()">Backend logout</button>
     </div>
     <p class="sub" id="be-status" role="status" style="margin-top:var(--space-3)"></p>
 
@@ -408,6 +409,8 @@ const AGENTS=[
  ["Meta ads","Campaigns, budget aur results dekhna.","Abhi plan hai","todo","Connector hai, ad account connect karna baqi hai. Paisa meri approval ke baghair nahi lagega"]];
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){toast("Save nahi hua, browser storage bhara hai. Library se backup export karke purana data saaf karo");return false}}};
 const localDate=(d=new Date())=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const validDate=v=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(v||""))return false;const d=new Date(v+"T00:00:00");return !isNaN(d)&&localDate(d)===v};
+const normPlatform=v=>{const k=Object.keys(LIMITS).find(x=>x.toLowerCase()===String(v||"").trim().toLowerCase());return k||"Instagram"};
 let uidSeq=0;const uid=()=>Date.now()*1000+(uidSeq++%1000);
 const CONNECT_PLATFORMS=[
  {name:"Instagram",hint:"@asadf_creations aur @pixel_2tech, dono alag connect karo",color:"#e1306c"},
@@ -424,8 +427,8 @@ const safeUrl=u=>{try{const x=new URL(String(u));return(x.protocol==="http:"||x.
 const numId=v=>Number.isFinite(+v)?+v:0;
 const _str=(v,n)=>String(v??"").slice(0,n||500);
 const _arr=v=>Array.isArray(v)?v:[];
-posts=_arr(posts).filter(x=>x&&typeof x==="object").map(x=>({id:numId(x.id)||uid(),platform:_str(x.platform,40)||"Instagram",text:_str(x.text,5000),comment:_str(x.comment,1000),media:safeUrl(x.media),date:/^\d{4}-\d{2}-\d{2}$/.test(x.date)?x.date:"",time:_str(x.time,10),status:["draft","review","ready","posted"].includes(x.status)?x.status:"draft",recycle:[7,14,30].includes(+x.recycle)?+x.recycle:0}));
-outreach=_arr(outreach).filter(x=>x&&typeof x==="object").map(x=>({id:numId(x.id)||uid(),brand:_str(x.brand,120),from:_str(x.from,60),date:/^\d{4}-\d{2}-\d{2}$/.test(x.date)?x.date:localDate(),status:["sent","followup","replied"].includes(x.status)?x.status:"sent"}));
+posts=_arr(posts).filter(x=>x&&typeof x==="object").map(x=>({id:numId(x.id)||uid(),platform:normPlatform(x.platform),text:_str(x.text,5000),comment:_str(x.comment,1000),media:safeUrl(x.media),date:validDate(x.date)?x.date:"",time:/^\d{2}:\d{2}$/.test(x.time||"")?x.time:"",status:["draft","review","ready","posted"].includes(x.status)?x.status:"draft",recycle:[7,14,30].includes(+x.recycle)?+x.recycle:0}));
+outreach=_arr(outreach).filter(x=>x&&typeof x==="object").map(x=>({id:numId(x.id)||uid(),brand:_str(x.brand,120),from:_str(x.from,60),date:validDate(x.date)?x.date:localDate(),status:["sent","followup","replied"].includes(x.status)?x.status:"sent"}));
 stats=_arr(stats).filter(x=>x&&typeof x==="object").map(x=>({date:_str(x.date,20),platform:_str(x.platform,40),followers:Math.max(0,+x.followers||0),reach:Math.max(0,+x.reach||0)}));
 bio=_arr(bio).filter(x=>x&&typeof x==="object"&&safeUrl(x.url)).map(x=>({name:_str(x.name,120),url:safeUrl(x.url)}));
 if(!notes||typeof notes!=="object"||Array.isArray(notes))notes={};
@@ -526,7 +529,7 @@ function fieldError(msg,el){const e=document.getElementById("p-error");e.textCon
   if(el){el.setAttribute("aria-invalid","true");el.focus();}
   if(msg)toast(msg);}
 function cancelEdit(){editId=null;document.getElementById("cancel-edit").hidden=true;
-  document.getElementById("p-text").value="";fieldError("");updateCount();toast("Edit cancel ho gaya");}
+  document.getElementById("p-text").value="";try{localStorage.removeItem("sm-composer-draft")}catch(e){}fieldError("");updateCount();toast("Edit cancel ho gaya");}
 function addPost(){
   const textEl=document.getElementById("p-text"),text=textEl.value.trim();
   const plat=document.getElementById("p-platform").value,lim=LIMITS[plat]||2200;
@@ -534,15 +537,22 @@ function addPost(){
   if(text.length>lim)return fieldError(plat+" ki limit "+lim.toLocaleString("en")+" characters hai, caption "+(text.length-lim)+" zyada hai. Chhota karo ya platform badlo.",textEl);
   const mediaEl=document.getElementById("p-media");
   if(mediaEl.value.trim()&&!safeUrl(mediaEl.value.trim()))return fieldError("Media link http ya https se shuru hona chahiye, warna link kaam nahi karega.",mediaEl);
+  const statusVal=document.getElementById("p-status").value,dateVal=document.getElementById("p-date").value;
+  if(statusVal==="ready"&&!dateVal)return fieldError("Ready post ki date lazmi hai, warna schedule kab chalega?",document.getElementById("p-date"));
+  if(dateVal&&!validDate(dateVal))return fieldError("Date sahi nahi hai.",document.getElementById("p-date"));
   fieldError("");
   if(!editId&&posts.some(x=>x.text===text&&x.platform===plat)&&!confirm("Yehi caption is platform par pehle se queue mein hai. Phir bhi add kar dein?"))return;
   const data={platform:document.getElementById("p-platform").value,date:document.getElementById("p-date").value,
     time:document.getElementById("p-time").value,status:document.getElementById("p-status").value,
     text:text,media:document.getElementById("p-media").value.trim(),comment:document.getElementById("p-comment").value.trim(),recycle:+document.getElementById("p-recycle").value};
+  if(data.status==="posted"&&!data.date)data.date=localDate();
+  const wasPosted=editId?(posts.find(p=>p.id===editId)||{}).status==="posted":false;
   if(editId){const cur=posts.find(p=>p.id===editId);
     if(cur){Object.assign(cur,data);toast("Post update ho gayi");}else toast("Wo post ab queue mein nahi hai, nayi ban gayi hai"),posts.push(Object.assign({id:uid()},data));
     editId=null;document.getElementById("cancel-edit").hidden=true;}
   else{posts.push(Object.assign({id:uid()},data));toast("Queue mein aa gayi");}
+  if(data.status==="posted"&&data.recycle&&!wasPosted){const d=new Date(data.date+"T00:00:00");d.setDate(d.getDate()+data.recycle);
+    posts.push(Object.assign({},data,{id:uid(),status:"draft",date:localDate(d)}));}
   store.set("sm-posts",posts);try{localStorage.removeItem("sm-composer-draft")}catch(e){}
   document.getElementById("p-text").value="";document.getElementById("p-media").value="";document.getElementById("p-comment").value="";
   updateCount();renderPosts();renderDash();
@@ -550,7 +560,7 @@ function addPost(){
 function editPost(id){
   const p=posts.find(x=>x.id===id);if(!p)return toast("Ye post ab nahi mili");
   editId=id;document.getElementById("cancel-edit").hidden=false;
-  document.getElementById("p-platform").value=p.platform;
+  const psel=document.getElementById("p-platform");psel.value=normPlatform(p.platform);
   document.getElementById("p-date").value=p.date||"";
   document.getElementById("p-time").value=p.time||"";
   document.getElementById("p-status").value=p.status;
@@ -564,7 +574,8 @@ function dupPost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("Ye pos
 function copyPost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("Ye post ab nahi mili");copyText(p.text+(p.comment?"\n\nPehla comment: "+p.comment:""),"Caption copy ho gaya");}
 function copyAllPlatforms(){
   const t=document.getElementById("p-text").value.trim();if(!t)return toast("Pehle caption likho");
-  const out=Object.keys(LIMITS).map(k=>`--- ${k} (${LIMITS[k]} chars) ---\n${t.slice(0,LIMITS[k])}`).join("\n\n");
+  const cm=document.getElementById("p-comment").value.trim();
+  const out=Object.keys(LIMITS).map(k=>`--- ${k} (${LIMITS[k]} chars) ---\n${t.slice(0,LIMITS[k])}${cm?"\n\nPehla comment: "+cm:""}`).join("\n\n");
   copyText(out,"Har platform ke hisaab se copy ho gaya");
 }
 function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toast("Ye post ab nahi mili");
@@ -581,7 +592,8 @@ function recyclePost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("Ye
 const BEST={Instagram:"19:30",LinkedIn:"10:00",Facebook:"14:00",YouTube:"18:30",TikTok:"20:00","X (Twitter)":"13:00",Threads:"09:00"};
 function bestTime(){const plat=document.getElementById("p-platform").value;
   document.getElementById("p-time").value=BEST[plat]||"19:00";
-  if(!document.getElementById("p-date").value){const d=new Date();d.setDate(d.getDate()+1);
+  if(!document.getElementById("p-date").value){const d=new Date();const bt=BEST[plat]||"19:00";
+    if(bt<=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"))d.setDate(d.getDate()+1);
     document.getElementById("p-date").value=localDate(d);}
   toast(plat+" ka acha waqt lag gaya, Pakistan time");}
 function bulkAdd(){const lines=document.getElementById("bulk-text").value.split("\n").map(x=>x.trim()).filter(Boolean);
@@ -591,8 +603,8 @@ function bulkAdd(){const lines=document.getElementById("bulk-text").value.split(
     if(parts.length>=3&&/^\d{4}-\d{2}-\d{2}$/.test(parts[0])){date=parts[0];plat=parts[1];text=parts.slice(2).join(" | ");}
     else if(parts.length===2&&/^\d{4}-\d{2}-\d{2}$/.test(parts[0])){date=parts[0];text=parts[1];}
     if(!text)return;
-    if(!LIMITS[plat]){skipped++;return;}
-    if(date&&isNaN(new Date(date+"T00:00:00"))){skipped++;return;}
+    plat=normPlatform(plat);if(parts.length>=3&&!Object.keys(LIMITS).some(x=>x.toLowerCase()===parts[1].toLowerCase())){skipped++;return;}
+    if(date&&!validDate(date)){skipped++;return;}
     if(text.length>LIMITS[plat]){skipped++;return;}
     posts.push({id:uid(),platform:plat,date:date,time:BEST[plat]||"",status:date?"ready":"draft",text:text,media:"",comment:"",recycle:0});n++;});
   store.set("sm-posts",posts);document.getElementById("bulk-text").value="";
@@ -652,7 +664,7 @@ function renderConnect(){
 }
 function addOutreach(){
   const brand=document.getElementById("o-brand").value.trim();if(!brand)return toast("Brand ka naam likho");
-  if(outreach.some(x=>x.brand.toLowerCase()===brand.toLowerCase())&&!confirm("Ye brand pehle se list mein hai. Dobara add kar dein?"))return;
+  if(outreach.some(x=>x.brand.toLowerCase().replace(/^@/,"")===brand.toLowerCase().replace(/^@/,""))&&!confirm("Ye brand pehle se list mein hai. Dobara add kar dein?"))return;
   outreach.push({id:uid(),brand:brand,from:document.getElementById("o-from").value,date:localDate(),status:"sent"});
   store.set("sm-outreach",outreach);document.getElementById("o-brand").value="";renderOutreach();renderDash();toast("Brand add ho gaya");
 }
@@ -673,7 +685,7 @@ function renderOutreach(){
   el.innerHTML=outreach.length?[...outreach].reverse().map(outreachHTML).join(""):
     '<div class="empty"><b>Abhi koi brand nahi hai.</b> Upar se pehla brand add karo, jisay aaj DM bheja hai.</div>';
 }
-function cycleOutreach(id){const o=outreach.find(x=>x.id===id);if(!o)return;o.status=o.status==="sent"?"followup":o.status==="followup"?"replied":"sent";store.set("sm-outreach",outreach);renderOutreach();renderDash();}
+function cycleOutreach(id){const o=outreach.find(x=>x.id===id);if(!o)return;o.status=o.status==="sent"?"followup":o.status==="followup"?"replied":"sent";if(o.status==="sent")o.date=localDate();store.set("sm-outreach",outreach);renderOutreach();renderDash();}
 function delOutreach(id){const i=outreach.findIndex(x=>x.id===id);if(i<0)return;
   const removed=outreach[i];outreach.splice(i,1);store.set("sm-outreach",outreach);renderOutreach();renderDash();
   toast("Brand delete ho gaya",()=>{outreach.splice(Math.min(i,outreach.length),0,removed);store.set("sm-outreach",outreach);renderOutreach();renderDash();});}
@@ -698,7 +710,7 @@ function addStat(){
   const r=document.getElementById("a-reach").value;
   if(r!==""&&(isNaN(+r)||+r<0))return toast("Reach sahi number mein likho, 0 ya zyada");
   stats.push({date:localDate(),platform:document.getElementById("a-platform").value,
-    followers:f,reach:document.getElementById("a-reach").value||0});
+    followers:+f,reach:+(document.getElementById("a-reach").value||0)});document.getElementById("a-followers").value="";document.getElementById("a-reach").value="";
   store.set("sm-stats",stats);renderStats();toast("Record save ho gaya");
 }
 function renderBio(){const el=document.getElementById("bio-list");
@@ -732,9 +744,9 @@ function importData(input){
     if(!confirm("Import se maujooda data is backup se badal jayega. Pehle Library se export kar lena behtar hai. Import kar dein?"))return;
     const arr=v=>Array.isArray(v)?v.slice(0,5000):[],str=(v,n)=>String(v??"").slice(0,n||500);
     const postStatus=["draft","review","ready","posted"],outStatus=["sent","followup","replied"];
-    posts=arr(d.posts).filter(p=>p&&typeof p==="object").map(p=>({id:uid(),platform:str(p.platform,40),text:str(p.text,5000),comment:str(p.comment,1000),media:safeUrl(p.media),date:str(p.date,20),time:str(p.time,10),status:postStatus.includes(p.status)?p.status:"draft",recycle:[7,14,30].includes(+p.recycle)?+p.recycle:0}));
-    outreach=arr(d.outreach).filter(o=>o&&typeof o==="object").map(o=>({id:uid(),brand:str(o.brand,120),from:str(o.from,60),date:str(o.date,20),status:outStatus.includes(o.status)?o.status:"sent"}));
-    stats=arr(d.stats).filter(s=>s&&typeof s==="object").map(s=>({date:str(s.date,20),platform:str(s.platform,40),followers:+s.followers||0,reach:+s.reach||0}));
+    posts=arr(d.posts).filter(p=>p&&typeof p==="object").map(p=>({id:uid(),platform:normPlatform(p.platform),text:str(p.text,5000),comment:str(p.comment,1000),media:safeUrl(p.media),date:validDate(p.date)?p.date:"",time:/^\d{2}:\d{2}$/.test(p.time||"")?p.time:"",status:postStatus.includes(p.status)?p.status:"draft",recycle:[7,14,30].includes(+p.recycle)?+p.recycle:0}));
+    outreach=arr(d.outreach).filter(o=>o&&typeof o==="object").map(o=>({id:uid(),brand:str(o.brand,120),from:str(o.from,60),date:validDate(o.date)?o.date:localDate(),status:outStatus.includes(o.status)?o.status:"sent"}));
+    stats=arr(d.stats).filter(s=>s&&typeof s==="object").map(s=>({date:str(s.date,20),platform:str(s.platform,40),followers:Math.max(0,+s.followers||0),reach:Math.max(0,+s.reach||0)}));
     bio=arr(d.bio).filter(b=>b&&typeof b==="object"&&safeUrl(b.url)).map(b=>({name:str(b.name,120),url:safeUrl(b.url)}));
     notes={};if(d.notes&&typeof d.notes==="object"&&!Array.isArray(d.notes))Object.keys(d.notes).slice(0,50).forEach(k=>notes[str(k,40)]=str(d.notes[k],500));
     connected={};if(d.connected&&typeof d.connected==="object"&&!Array.isArray(d.connected))CONNECT_PLATFORMS.forEach(p=>connected[p.name]=!!d.connected[p.name]);
@@ -755,7 +767,7 @@ function updateCount(){
 document.getElementById("p-text").addEventListener("input",updateCount);
 document.getElementById("p-platform").addEventListener("change",updateCount);
 document.getElementById("templates").innerHTML=TEMPLATES.map(([n,t])=>
- `<button type="button" class="item clickrow" onclick="document.getElementById('p-text').value=this.dataset.t;updateCount();toast('Template upar aa gaya')" data-t="${esc(t)}">
+ `<button type="button" class="item clickrow" onclick="const t=document.getElementById('p-text');t.value=this.dataset.t;t.dispatchEvent(new Event('input'));updateCount();toast('Template upar aa gaya')" data-t="${esc(t)}">
   <div class="main"><div class="title">${esc(n)}</div><div class="desc">${esc(t)}</div></div></button>`).join("");
 document.getElementById("tags").innerHTML=TAGSETS.map(([n,t])=>
  `<button type="button" class="item clickrow" onclick="copyText(this.dataset.t,'Hashtags copy ho gaye')" data-t="${esc(t)}">
@@ -788,9 +800,14 @@ let backend=store.get("sm-backend",{url:"",token:"",email:""});
 function beStatus(msg){const el=document.getElementById("be-status");if(el)el.textContent=msg;}
 function beSave(){store.set("sm-backend",backend);}
 async function beFetch(path,opts){
-  const url=(backend.url||"").replace(/\/$/,"");
+  const url=(backend.url||"").trim().replace(/\/$/,"");
   if(!url)throw new Error("Pehle backend ka address likho");
-  const res=await fetch(url+path,Object.assign({headers:{"Content-Type":"application/json",...(backend.token?{Authorization:"Bearer "+backend.token}:{})}},opts||{}));
+  let parsed;try{parsed=new URL(url)}catch(e){throw new Error("Backend address sahi nahi, https:// se shuru karo")}
+  if(parsed.protocol!=="https:"&&!["localhost","127.0.0.1"].includes(parsed.hostname))throw new Error("Backend address https hona chahiye, warna browser rok dega");
+  const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),30000);
+  let res;try{res=await fetch(url+path,Object.assign({signal:ctrl.signal,headers:{"Content-Type":"application/json",...(backend.token?{Authorization:"Bearer "+backend.token}:{})}},opts||{}));}
+  catch(e){throw new Error(e.name==="AbortError"?"Server ne 30 second mein jawab nahi diya, dobara try karo":"Server tak nahi pahuncha, address aur internet check karo")}
+  finally{clearTimeout(timer)}
   const data=await res.json().catch(()=>({}));
   if(!res.ok)throw new Error(data.error||("Server jawab: "+res.status));
   return data;
@@ -802,11 +819,12 @@ async function backendAuth(mode){
   if(!backend.url||!backend.email||!pass)return toast("Address, email aur password, teeno likho");
   try{
     const data=await beFetch("/api/auth/"+mode,{method:"POST",body:JSON.stringify({email:backend.email,password:pass,name:"Asad Farooq"})});
-    backend.token=data.token;beSave();
+    backend.token=data.token;beSave();document.getElementById("be-pass").value="";
     beStatus("Login ho gaya: "+backend.email+" ("+backend.url+")");
     toast(mode==="register"?"Account ban gaya, login ho gaya":"Login ho gaya");
   }catch(e){beStatus("Nahi hua: "+e.message);toast(e.message);}
 }
+function backendLogout(){backend.token="";beSave();beStatus("Backend logout ho gaya, local data waisa hi hai");toast("Backend logout ho gaya");}
 async function backendPush(){
   if(!backend.token)return toast("Pehle login karo");
   try{
@@ -815,7 +833,7 @@ async function backendPush(){
       outreach:outreach.map(o=>({brand:o.brand,from_account:o.from||"",date:o.date||"",status:o.status})),
       stats:stats,
       bio:bio,
-      accounts:CONNECT_PLATFORMS.map((p,i)=>({platform:p.name,handle:"",note:notes[i]||"",connected:!!connected[p.name]}))
+      accounts:PLATFORMS.map((p,i)=>({platform:p.name,handle:p.user,note:notes[i]||"",connected:!!connected[CONNECT_PLATFORMS.find(c=>p.name.startsWith(c.name))?.name]}))
     })});
     beStatus("Server par save ho gaya: "+data.counts.posts+" posts, "+data.counts.outreach+" outreach, "+data.counts.bio+" bio links");
     toast("Data server par chala gaya");
@@ -826,12 +844,14 @@ async function backendPull(){
   if(!confirm("Server wala data is browser ke data ki jagah le lega. Theek hai?"))return;
   try{
     const d=await beFetch("/api/sync");
-    posts=(d.posts||[]).map(p=>({id:p.id,platform:p.platform,text:p.text,comment:p.comment||"",media:p.media||"",date:p.date||"",time:p.time||"",status:p.status,recycle:p.recycle||0}));
+    posts=(d.posts||[]).map(p=>({id:numId(p.id)||uid(),platform:normPlatform(p.platform),text:_str(p.text,5000),comment:_str(p.comment,1000),media:safeUrl(p.media),date:validDate(p.date)?p.date:"",time:/^\d{2}:\d{2}$/.test(p.time||"")?p.time:"",status:["draft","review","ready","posted"].includes(p.status)?p.status:"draft",recycle:[7,14,30].includes(+p.recycle)?+p.recycle:0}));
     outreach=(d.outreach||[]).map(o=>({id:o.id,brand:o.brand,from:o.from_account||"",date:o.date||"",status:o.status}));
     stats=(d.stats||[]).map(x=>({date:x.date,platform:x.platform,followers:x.followers,reach:x.reach}));
     bio=(d.bio||[]).map(b=>({name:b.name,url:b.url}));
-    (d.accounts||[]).forEach(a=>{const i=CONNECT_PLATFORMS.findIndex(p=>p.name===a.platform);
-      if(i>=0){notes[i]=a.note||"";connected[a.platform]=!!a.connected;}});
+    (d.accounts||[]).forEach(a=>{const i=PLATFORMS.findIndex(p=>p.name===a.platform);
+      if(i>=0)notes[i]=a.note||"";
+      const c=CONNECT_PLATFORMS.find(x=>String(a.platform||"").startsWith(x.name));
+      if(c&&a.connected)connected[c.name]=true;});
     store.set("sm-posts",posts);store.set("sm-outreach",outreach);store.set("sm-stats",stats);
     store.set("sm-bio",bio);store.set("sm-notes",notes);store.set("sm-connected",connected);
     renderAll();
