@@ -3,237 +3,367 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>OmniSocial — Asad</title>
+<title>OmniSocial — Saaray Social, Aik Jagah</title>
 <style>
-  * { box-sizing: border-box; margin: 0; font-family: -apple-system, Segoe UI, Roboto, sans-serif; }
-  body { background: #f6f7f9; color: #16181d; padding: 20px; max-width: 1100px; margin: auto; }
-  h1 { font-size: 26px; margin-bottom: 4px; }
-  .sub { color: #6b7280; margin-bottom: 20px; font-size: 14px; }
-  h2 { font-size: 17px; margin: 26px 0 12px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
-  .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 16px; }
-  .card .plat { font-weight: 700; font-size: 15px; }
-  .card .user { color: #374151; font-size: 14px; margin: 4px 0; }
-  .card a { color: #2563eb; font-size: 13px; text-decoration: none; }
-  .card input { width: 100%; border: 1px solid #e5e7eb; border-radius: 8px; padding: 7px 9px; margin-top: 8px; font-size: 13px; }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; }
-  input, select, textarea { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 12px; font-size: 14px; background: #fff; }
-  textarea { width: 100%; min-height: 90px; resize: vertical; }
-  button { background: #16181d; color: #fff; border: 0; border-radius: 10px; padding: 10px 16px; font-size: 14px; cursor: pointer; }
-  button.ghost { background: #fff; color: #16181d; border: 1px solid #e5e7eb; }
-  button.small { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
-  .post { background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 14px 16px; margin-bottom: 10px; display: flex; gap: 12px; align-items: flex-start; }
-  .post .meta { font-size: 12px; color: #6b7280; margin-bottom: 4px; }
-  .post .text { font-size: 14px; white-space: pre-wrap; flex: 1; }
-  .badge { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 99px; }
-  .draft { background: #fef3c7; color: #92400e; }
-  .ready { background: #dbeafe; color: #1e40af; }
-  .posted { background: #dcfce7; color: #166534; }
-  .tags { display: flex; gap: 8px; flex-wrap: wrap; }
-  .tagset { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px 14px; font-size: 13px; }
-  .tagset b { display: block; margin-bottom: 4px; }
-  .empty { color: #9ca3af; font-size: 14px; padding: 14px; background: #fff; border: 1px dashed #e5e7eb; border-radius: 14px; }
+  :root{--bg:#0b0b10;--panel:#13131b;--panel2:#1a1a26;--border:#262636;--text:#f4f4f8;--muted:#9a9ab0;--accent:#8b5cf6;--accent2:#22c55e;--warn:#f59e0b;--danger:#ef4444;--radius:16px}
+  *{box-sizing:border-box;margin:0;font-family:-apple-system,"Segoe UI",Roboto,Inter,sans-serif}
+  body{background:var(--bg);color:var(--text);display:flex;min-height:100vh}
+  aside{width:220px;background:var(--panel);border-right:1px solid var(--border);padding:22px 14px;position:sticky;top:0;height:100vh;flex-shrink:0}
+  .logo{font-size:22px;font-weight:800;letter-spacing:-.5px;padding:0 10px}.logo span{color:var(--accent)}
+  .tagline{color:var(--muted);font-size:12px;padding:2px 10px 20px}
+  nav button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--muted);padding:11px 12px;border-radius:10px;font-size:14px;cursor:pointer;margin-bottom:2px}
+  nav button:hover{background:var(--panel2);color:var(--text)}
+  nav button.active{background:var(--accent);color:#fff;font-weight:600}
+  main{flex:1;padding:26px;max-width:1150px;min-width:0}
+  h1{font-size:26px;letter-spacing:-.5px}h2{font-size:17px;margin:28px 0 12px}
+  .sub{color:var(--muted);font-size:14px;margin:4px 0 20px;line-height:1.6}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:16px}
+  .stat{font-size:32px;font-weight:800}.statlabel{color:var(--muted);font-size:13px;margin-top:2px}
+  .plat{font-weight:700;font-size:15px;display:flex;align-items:center;gap:8px}
+  .dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+  .user{color:var(--muted);font-size:14px;margin:5px 0;line-height:1.6}
+  a{color:var(--accent);font-size:13px;text-decoration:none}
+  input,select,textarea{background:var(--panel2);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:10px 12px;font-size:14px;width:100%}
+  textarea{min-height:96px;resize:vertical}
+  .row{display:flex;gap:8px;flex-wrap:wrap}.row>*{width:auto}
+  button.btn{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:10px 18px;font-size:14px;font-weight:600;cursor:pointer}
+  button.ghost{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:10px 16px;font-size:14px;cursor:pointer}
+  button.small{padding:6px 10px;font-size:12px;border-radius:8px}
+  .post{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;margin-bottom:10px;display:flex;gap:12px}
+  .post .meta{font-size:12px;color:var(--muted);margin-bottom:4px}
+  .post .text{font-size:14px;white-space:pre-wrap;flex:1;word-break:break-word}
+  .badge{font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px}
+  .draft{background:#3a2c07;color:var(--warn)}.ready{background:#172554;color:#93c5fd}.posted{background:#052e16;color:var(--accent2)}
+  .tagset{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px 14px;font-size:13px;cursor:pointer;color:var(--muted);line-height:1.6}
+  .tagset b{display:block;color:var(--text);margin-bottom:4px}.tagset:hover{border-color:var(--accent)}
+  .empty{color:var(--muted);font-size:14px;padding:18px;background:var(--panel);border:1px dashed var(--border);border-radius:var(--radius)}
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+  .cal .day{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:10px;min-height:96px;font-size:12px;overflow:hidden}
+  .cal .day.today{border-color:var(--accent)}.cal .dnum{font-weight:700;margin-bottom:6px}
+  .cal .chip{background:var(--panel2);border-left:3px solid var(--accent);border-radius:6px;padding:4px 6px;margin-bottom:4px;color:var(--muted);word-break:break-word}
+  .section{display:none}.section.active{display:block}
+  .bar{height:8px;background:var(--panel2);border-radius:99px;overflow:hidden;margin:6px 0 10px}
+  .bar i{display:block;height:100%;background:var(--accent)}
+  .agent .status{font-size:12px;font-weight:700;margin-top:10px}
+  .ok{color:var(--accent2)}.todo{color:var(--warn)}
+  @media(max-width:760px){aside{width:64px;padding:16px 8px}.logo,.tagline{display:none}nav button{font-size:0;text-align:center}nav button::first-letter{font-size:18px}main{padding:16px}.cal .day{min-height:64px;padding:6px}}
 </style>
 </head>
 <body>
-<h1>OmniSocial</h1>
-<p class="sub">LinkedIn, Instagram aur saaray platform — aik jagah. Data isi browser mein save hota hai.</p>
+<aside>
+  <div class="logo">Omni<span>Social</span></div>
+  <div class="tagline">Saaray social, aik jagah</div>
+  <nav id="nav">
+    <button data-s="dashboard" class="active">🏠 Dashboard</button>
+    <button data-s="composer">✍️ Post Likho</button>
+    <button data-s="queue">📋 Queue</button>
+    <button data-s="calendar">📅 Calendar</button>
+    <button data-s="accounts">👤 Accounts</button>
+    <button data-s="outreach">📤 Outreach</button>
+    <button data-s="agents">🤖 Agents</button>
+    <button data-s="analytics">📊 Analytics</button>
+    <button data-s="library">🧰 Library</button>
+  </nav>
+</aside>
+<main>
+  <section id="s-dashboard" class="section active">
+    <h1>Dashboard</h1><p class="sub">Aaj ka haal aik nazar mein.</p>
+    <div class="grid" id="dash-stats"></div>
+    <h2>Agli Posts</h2><div id="dash-next"></div>
+    <h2>Best Post Times (Pakistan)</h2>
+    <div class="card" style="line-height:2;font-size:14px;color:var(--muted)">
+      Instagram Reels <b style="color:var(--text)">7–9 PM</b> · LinkedIn <b style="color:var(--text)">Tue–Thu 9–11 AM</b> · Facebook <b style="color:var(--text)">1–3 PM</b><br>
+      YouTube Shorts <b style="color:var(--text)">6–8 PM</b> · TikTok <b style="color:var(--text)">7–10 PM</b> · X <b style="color:var(--text)">12–2 PM</b> · Threads <b style="color:var(--text)">8–10 AM</b>
+    </div>
+  </section>
 
-<h2>Mere Accounts</h2>
-<div class="grid" id="accounts"></div>
+  <section id="s-composer" class="section">
+    <h1>Post Likho</h1>
+    <p class="sub">Aik dafa likho, har platform ke liye copy karo. MCP connect honay par seedha publish/schedule hoga.</p>
+    <div class="card">
+      <div class="row" style="margin-bottom:10px">
+        <select id="p-platform"><option>Instagram</option><option>LinkedIn</option><option>Facebook</option><option>YouTube</option><option>TikTok</option><option>X (Twitter)</option><option>Threads</option></select>
+        <input type="date" id="p-date"><input type="time" id="p-time">
+        <select id="p-status"><option value="draft">Draft</option><option value="ready">Ready</option><option value="posted">Posted</option></select>
+      </div>
+      <textarea id="p-text" placeholder="Caption yahan likho..."></textarea>
+      <input id="p-media" placeholder="Photo/video ka link (Drive waghera)" style="margin-top:8px">
+      <div class="row" style="margin-top:12px;align-items:center">
+        <button class="btn" onclick="addPost()">Queue Mein Daalo</button>
+        <button class="ghost" onclick="copyAllPlatforms()">Sab Platforms Ke Liye Copy</button>
+        <span id="p-count" style="color:var(--muted);font-size:13px"></span>
+      </div>
+    </div>
+    <h2>Caption Templates (click = composer mein aa jayega)</h2>
+    <div class="grid" id="templates"></div>
+  </section>
 
-<h2>Nayi Post Likho</h2>
-<div class="card">
-  <div class="row" style="margin-bottom:10px">
-    <select id="p-platform">
-      <option>Instagram</option><option>LinkedIn</option><option>Facebook</option>
-      <option>YouTube</option><option>TikTok</option><option>X (Twitter)</option><option>Threads</option>
-    </select>
-    <input type="date" id="p-date">
-    <select id="p-status"><option value="draft">Draft</option><option value="ready">Ready</option><option value="posted">Posted</option></select>
-  </div>
-  <textarea id="p-text" placeholder="Caption yahan likho..."></textarea>
-  <input id="p-media" placeholder="Photo/video ka link (Drive waghera)" style="width:100%;margin-top:8px">
-  <div class="row" style="margin-top:10px">
-    <button onclick="addPost()">Post Queue Mein Daalo</button>
-    <span id="p-count" style="align-self:center;color:#6b7280;font-size:13px"></span>
-  </div>
-</div>
+  <section id="s-queue" class="section">
+    <h1>Post Queue</h1><p class="sub">Draft, ready aur posted — sab yahan.</p>
+    <div class="row" style="margin-bottom:14px">
+      <input id="q-search" placeholder="Post dhundo..." style="flex:1" oninput="renderPosts()">
+      <select id="q-filter" onchange="renderPosts()"><option value="">Sab status</option><option value="draft">Draft</option><option value="ready">Ready</option><option value="posted">Posted</option></select>
+    </div>
+    <div id="posts"></div>
+  </section>
 
-<h2>Post Queue / Calendar</h2>
-<div id="posts"></div>
+  <section id="s-calendar" class="section">
+    <h1>Calendar</h1><p class="sub" id="cal-title"></p>
+    <div class="cal" id="cal"></div>
+    <h2>Weekly Content Plan</h2><div class="grid" id="week"></div>
+  </section>
 
-<h2>Hashtag Bank (click = copy)</h2>
-<div class="tags" id="tags"></div>
+  <section id="s-accounts" class="section">
+    <h1>Mere Accounts</h1>
+    <p class="sub">Har platform aik click mein kholo. Followers/note likho, save ho jayega.</p>
+    <div class="grid" id="accounts"></div>
+  </section>
 
+  <section id="s-outreach" class="section">
+    <h1>Brand Outreach</h1>
+    <p class="sub">Roz 20 brands (10 + 10 dono accounts). Follow-up day 3–4, doosra day 7, phir ruk jao. Conversations General tab mein rakho.</p>
+    <div class="card"><div class="row">
+      <input id="o-brand" placeholder="Brand ka @username" style="flex:1">
+      <select id="o-from"><option>@pixel_2tech</option><option>@asadf_creations</option></select>
+      <button class="btn" onclick="addOutreach()">Add Karo</button>
+    </div></div>
+    <div id="outreach-list" style="margin-top:14px"></div>
+  </section>
 
+  <section id="s-agents" class="section">
+    <h1>AI Agent Teams</h1>
+    <p class="sub">24 AI marketing agents wala idea, OmniSocial ke hisaab se 5 teams mein. Poora plan AGENTS.md mein hai.</p>
+    <div class="grid" id="agents"></div>
+  </section>
 
-<h2>Data Backup</h2>
-<div class="card row">
-  <button class="ghost" onclick="exportData()">Export (backup download)</button>
-  <label class="ghost" style="border:1px solid #e5e7eb;border-radius:10px;padding:10px 16px;cursor:pointer;font-size:14px">
-    Import <input type="file" accept=".json" style="display:none" onchange="importData(this)">
-  </label>
-  <span style="align-self:center;color:#6b7280;font-size:13px">Browser badlo to data saath le jao</span>
-</div>
+  <section id="s-analytics" class="section">
+    <h1>Analytics</h1><p class="sub">Har haftay followers aur reach likho, growth nazar ayegi.</p>
+    <div class="card">
+      <div class="row">
+        <select id="a-platform"><option>Instagram</option><option>LinkedIn</option><option>Facebook</option><option>YouTube</option><option>TikTok</option><option>X (Twitter)</option></select>
+        <input id="a-followers" type="number" placeholder="Followers">
+        <input id="a-reach" type="number" placeholder="Reach (7 din)">
+        <button class="btn" onclick="addStat()">Save</button>
+      </div>
+      <div id="stats" style="margin-top:14px;font-size:14px;line-height:2;color:var(--muted)"></div>
+    </div>
+  </section>
 
-<h2>Caption Templates (click = copy)</h2>
-<div class="tags" id="templates"></div>
-
-<h2>Best Post Times (Pakistan)</h2>
-<div class="card" style="font-size:14px;line-height:1.9">
-  Instagram Reels: 7–9 PM &nbsp;·&nbsp; LinkedIn: Tue–Thu 9–11 AM &nbsp;·&nbsp; Facebook: 1–3 PM<br>
-  YouTube Shorts: 6–8 PM &nbsp;·&nbsp; TikTok: 7–10 PM &nbsp;·&nbsp; X: 12–2 PM &nbsp;·&nbsp; Threads: 8–10 AM
-</div>
-
-<h2>Weekly Content Plan</h2>
-<div class="grid" id="week"></div>
-
-<h2>Analytics Tracker</h2>
-<div class="card">
-  <div class="row">
-    <select id="a-platform"><option>Instagram</option><option>LinkedIn</option><option>Facebook</option><option>YouTube</option><option>TikTok</option><option>X (Twitter)</option></select>
-    <input id="a-followers" type="number" placeholder="Followers">
-    <input id="a-reach" type="number" placeholder="Reach (7 din)">
-    <button onclick="addStat()">Save</button>
-  </div>
-  <div id="stats" style="margin-top:12px;font-size:14px;line-height:1.9"></div>
-</div>
-
-<h2>AI Prompt Bank (click = copy)</h2>
-<div class="tags" id="prompts"></div>
+  <section id="s-library" class="section">
+    <h1>Library</h1><p class="sub">Hashtags, AI prompts aur data backup.</p>
+    <h2>Hashtag Bank (click = copy)</h2><div class="grid" id="tags"></div>
+    <h2>AI Prompt Bank (click = copy)</h2><div class="grid" id="prompts"></div>
+    <h2>Data Backup</h2>
+    <div class="card row">
+      <button class="ghost" onclick="exportData()">Export (backup download)</button>
+      <label class="ghost" style="cursor:pointer">Import<input type="file" accept=".json" style="display:none" onchange="importData(this)"></label>
+      <span style="align-self:center;color:var(--muted);font-size:13px">Browser badlo to data saath le jao</span>
+    </div>
+  </section>
+</main>
 
 <script>
-const PLATFORMS = [
-  { name: "Instagram — Asad", user: "@asadf_creations", url: "https://www.instagram.com/asadf_creations/" },
-  { name: "Instagram — Pixel2Tech", user: "@pixel_2tech", url: "https://www.instagram.com/pixel_2tech/" },
-  { name: "Instagram — Candy", user: "@candybra.store", url: "https://www.instagram.com/candybra.store/" },
-  { name: "Instagram — Iconic", user: "@icon.1q", url: "https://www.instagram.com/icon.1q/" },
-  { name: "LinkedIn", user: "Asad Farooq", url: "https://www.linkedin.com/" },
-  { name: "Facebook", user: "Candy Page", url: "https://www.facebook.com/" },
-  { name: "YouTube", user: "Channel", url: "https://www.youtube.com/" },
-  { name: "TikTok", user: "Account", url: "https://www.tiktok.com/" },
-  { name: "X (Twitter)", user: "Account", url: "https://x.com/" },
-  { name: "Threads", user: "Account", url: "https://www.threads.net/" },
-];
-const TAGSETS = [
-  ["Video Editing", "#videoeditor #videoediting #premierepro #aftereffects #reels #shorts"],
-  ["Design", "#graphicdesign #designer #figma #branding #uiux #designinspiration"],
-  ["Pixel2Tech", "#pixel2tech #digitalagency #webdesign #seo #socialmediamarketing"],
-  ["AI Video", "#aivideo #higgsfield #veo3 #midjourney #aicreator #genai"],
-  ["Freelance", "#freelancer #remotework #videoeditorforhire #contentcreator"],
-];
-const store = {
-  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
-  set(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
-};
-let notes = store.get("sm-notes", {});
-let posts = store.get("sm-posts", []);
+const PLATFORMS=[
+ {name:"Instagram — Asad",user:"@asadf_creations",url:"https://www.instagram.com/asadf_creations/",color:"#e1306c"},
+ {name:"Instagram — Pixel2Tech",user:"@pixel_2tech",url:"https://www.instagram.com/pixel_2tech/",color:"#e1306c"},
+ {name:"Instagram — Candy",user:"@candybra.store",url:"https://www.instagram.com/candybra.store/",color:"#e1306c"},
+ {name:"Instagram — Iconic",user:"@icon.1q",url:"https://www.instagram.com/icon.1q/",color:"#e1306c"},
+ {name:"LinkedIn",user:"Asad Farooq",url:"https://www.linkedin.com/",color:"#0a66c2"},
+ {name:"Facebook",user:"Candy Page",url:"https://www.facebook.com/",color:"#1877f2"},
+ {name:"YouTube",user:"Channel",url:"https://www.youtube.com/",color:"#ff0000"},
+ {name:"TikTok",user:"Account",url:"https://www.tiktok.com/",color:"#69c9d0"},
+ {name:"X (Twitter)",user:"Account",url:"https://x.com/",color:"#e7e9ea"},
+ {name:"Threads",user:"Account",url:"https://www.threads.net/",color:"#aaaaaa"}];
+const LIMITS={Instagram:2200,LinkedIn:3000,Facebook:63206,YouTube:5000,TikTok:2200,"X (Twitter)":280,Threads:500};
+const TEMPLATES=[
+ ["Reel Hook","Stop scrolling. Ye 3 second mein seekho: [topic]. Save karo, kaam ayega."],
+ ["Before / After","Before vs After — farq dekho. Konsa style pasand aya? Comment karo."],
+ ["Client Result","Is brand ke liye hum ne [result] hasil kiya. Apni brand ke liye DM karo."],
+ ["Tutorial","Step 1, 2, 3 — bas itna simple hai. Follow karo roz ki tips ke liye."],
+ ["LinkedIn Post","5 saal video editing mein aik cheez seekhi: [lesson]. Aap ka tajurba kya hai?"],
+ ["Offer","Is haftay sirf 3 slots baqi hain. Reel editing ke liye DM karo."]];
+const TAGSETS=[
+ ["Video Editing","#videoeditor #videoediting #premierepro #aftereffects #reels #shorts"],
+ ["Design","#graphicdesign #designer #figma #branding #uiux #designinspiration"],
+ ["Pixel2Tech","#pixel2tech #digitalagency #webdesign #seo #socialmediamarketing"],
+ ["AI Video","#aivideo #higgsfield #veo3 #midjourney #aicreator #genai"],
+ ["Freelance","#freelancer #remotework #videoeditorforhire #contentcreator"]];
+const WEEK=[["Monday","Tutorial reel"],["Tuesday","LinkedIn post + design post"],["Wednesday","Before/After reel"],
+ ["Thursday","Client result / testimonial"],["Friday","AI video experiment"],["Saturday","Behind the scenes"],["Sunday","Week recap + teaser"]];
+const PROMPTS=[
+ ["Caption Writer","Meri is reel ke liye 3 caption options likho: hook pehli line mein, short, CTA akhir mein, 5 hashtags."],
+ ["Content Ideas","Video editor ke liye is haftay ke 7 reel ideas do, har aik ka hook bhi likho."],
+ ["LinkedIn Post","Mere tajurbay par LinkedIn post likho: simple English, short lines, akhir mein sawal."],
+ ["Outreach DM","Is brand ke liye short English DM likho: Hello se shuru, aik asal masla, soft close, koi double dash nahi."]];
+const AGENTS=[
+ ["🔍 Market Research","Roz 9 baje trend, competitor aur viral content scan. Aaj kya chal raha hai, report dashboard par.","Daily briefing aur Agency ke research agents pehle se hain","Roz 9 baje wali khaas social scan job banana baqi hai"],
+ ["📈 Growth Planner","Haftay ka content plan, best times, konsi post kab aur kis platform par.","Weekly plan aur best times tool mein hain","Analytics se seekh kar plan khud banana baqi hai"],
+ ["🎨 Creative Studio","Ad designer, reel editor aur copywriter agents. Caption, hook aur design ideas aik jagah.","The Agency ke 271 agents aur caption templates mojood hain","Tool ke andar aik click par caption/hook banana baqi hai"],
+ ["📣 Meta Ads","Facebook/Instagram ads banana, budget aur results dekhna, behtar ad suggest karna.","Meta Ads connector mojood hai","Ad account connect aur pehli campaign setup baqi hai"],
+ ["📤 Outreach","Brands ko Instagram DM, WhatsApp aur email outreach, follow-up reminders ke saath.","Roz 20 brands wali outreach job chal rahi hai","WhatsApp/email outreach aur reply tracking jorna baqi hai"]];
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){localStorage.setItem(k,JSON.stringify(v))}};
+let notes=store.get("sm-notes",{}),posts=store.get("sm-posts",[]),stats=store.get("sm-stats",[]),outreach=store.get("sm-outreach",[]);
+let editId=null;
+const esc=s=>String(s).replace(/</g,"&lt;").replace(/"/g,"&quot;");
 
-function renderAccounts() {
-  document.getElementById("accounts").innerHTML = PLATFORMS.map((p, i) => `
-    <div class="card">
-      <div class="plat">${p.name}</div>
-      <div class="user">${p.user}</div>
-      <a href="${p.url}" target="_blank">Open karo ↗</a>
-      <input placeholder="Followers / note likho" value="${(notes[i] || "").replace(/"/g, "&quot;")}"
-        onchange="notes[${i}]=this.value; store.set('sm-notes', notes)">
-    </div>`).join("");
-}
-function renderPosts() {
-  const el = document.getElementById("posts");
-  if (!posts.length) { el.innerHTML = '<div class="empty">Abhi koi post nahi. Upar se pehli post likho.</div>'; return; }
-  const sorted = [...posts].sort((a, b) => (a.date || "9999") < (b.date || "9999") ? -1 : 1);
-  el.innerHTML = sorted.map(p => `
-    <div class="post">
-      <div class="text">
-        <div class="meta">${p.platform} · ${p.date || "date nahi"} <span class="badge ${p.status}">${p.status}</span></div>
-        ${p.text.replace(/</g, "&lt;")}${p.media ? `<div class="meta">Media: <a href="${p.media}" target="_blank">${p.media}</a></div>` : ""}
-      </div>
-      <div class="row" style="flex-direction:column">
-        <button class="small ghost" onclick="copyPost(${p.id})">Copy</button>
-        <button class="small ghost" onclick="cycleStatus(${p.id})">Status</button>
-        <button class="small ghost" onclick="delPost(${p.id})">Delete</button>
-      </div>
-    </div>`).join("");
-}
-function addPost() {
-  const text = document.getElementById("p-text").value.trim();
-  if (!text) return alert("Pehle caption likho");
-  posts.push({
-    id: Date.now(),
-    platform: document.getElementById("p-platform").value,
-    date: document.getElementById("p-date").value,
-    status: document.getElementById("p-status").value,
-    text, media: document.getElementById("p-media").value.trim()
-  });
-  store.set("sm-posts", posts);
-  document.getElementById("p-text").value = ""; document.getElementById("p-media").value = "";
-  renderPosts();
-}
-function copyPost(id) {
-  const p = posts.find(x => x.id === id);
-  navigator.clipboard.writeText(p.text).then(() => alert("Copy ho gaya, platform par paste karo"));
-}
-function cycleStatus(id) {
-  const p = posts.find(x => x.id === id);
-  p.status = p.status === "draft" ? "ready" : p.status === "ready" ? "posted" : "draft";
-  store.set("sm-posts", posts); renderPosts();
-}
-function delPost(id) {
-  if (!confirm("Ye post delete kar dein?")) return;
-  posts = posts.filter(x => x.id !== id);
-  store.set("sm-posts", posts); renderPosts();
-}
-document.getElementById("p-text").addEventListener("input", e => {
-  document.getElementById("p-count").textContent = e.target.value.length + " characters";
+document.getElementById("nav").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));
+  b.classList.add("active");
+  document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));
+  document.getElementById("s-"+b.dataset.s).classList.add("active");
+  if(b.dataset.s==="calendar")renderCal();
+  if(b.dataset.s==="dashboard")renderDash();
 });
-document.getElementById("tags").innerHTML = TAGSETS.map(([name, tags]) => `
-  <div class="tagset" onclick="navigator.clipboard.writeText('${tags}').then(()=>alert('Hashtags copy ho gaye'))" style="cursor:pointer">
-    <b>${name}</b>${tags}
-  </div>`).join("");
-renderAccounts(); renderPosts();
-const TEMPLATES = [
-  ["Reel Hook", "Stop scrolling. Ye 3 second mein seekho: [topic]. Save karo, kaam ayega."],
-  ["Before / After", "Before vs After — farq dekho. Konsa style pasand aya? Comment karo."],
-  ["Client Result", "Is brand ke liye hum ne [result] hasil kiya. Apni brand ke liye DM karo."],
-  ["Tutorial", "Step 1, 2, 3 — bas itna simple hai. Follow karo roz ki tips ke liye."],
-  ["LinkedIn Post", "5 saal video editing mein aik cheez seekhi: [lesson]. Aap ka tajurba kya hai?"],
-  ["Offer", "Is haftay sirf 3 slots baqi hain. Reel editing ke liye DM karo."],
-];
-const WEEK = [
-  ["Monday", "Tutorial reel"], ["Tuesday", "LinkedIn post + design post"],
-  ["Wednesday", "Before/After reel"], ["Thursday", "Client result / testimonial"],
-  ["Friday", "AI video experiment"], ["Saturday", "Behind the scenes"],
-  ["Sunday", "Week recap + next week teaser"],
-];
-const PROMPTS = [
-  ["Caption Writer", "Meri is reel ke liye 3 caption options likho: hook pehli line mein, short, CTA akhir mein, 5 hashtags."],
-  ["Content Ideas", "Video editor ke liye is haftay ke 7 reel ideas do, har aik ka hook bhi likho."],
-  ["LinkedIn Post", "Mere tajurbay par LinkedIn post likho: simple English, short lines, akhir mein sawal."],
-  ["Outreach DM", "Is brand ke liye short English DM likho: Hello se shuru, aik asal masla, soft close, koi double dash nahi."],
-];
-document.getElementById("templates").innerHTML = TEMPLATES.map(([n,t]) =>
-  `<div class="tagset" style="cursor:pointer" onclick="navigator.clipboard.writeText(this.dataset.t).then(()=>alert('Template copy ho gaya'))" data-t="${t}"><b>${n}</b>${t}</div>`).join("");
-document.getElementById("week").innerHTML = WEEK.map(([d,t]) =>
-  `<div class="card"><div class="plat">${d}</div><div class="user">${t}</div></div>`).join("");
-document.getElementById("prompts").innerHTML = PROMPTS.map(([n,t]) =>
-  `<div class="tagset" style="cursor:pointer" onclick="navigator.clipboard.writeText(this.dataset.t).then(()=>alert('Prompt copy ho gaya'))" data-t="${t}"><b>${n}</b>${t}</div>`).join("");
-let stats = store.get("sm-stats", []);
-function renderStats() {
-  document.getElementById("stats").innerHTML = stats.length
-    ? stats.map(s => `${s.date} · ${s.platform}: ${s.followers} followers, reach ${s.reach}`).join("<br>")
-    : "Abhi koi record nahi. Har haftay followers aur reach likho, growth nazar ayegi.";
-}
-function addStat() {
-  stats.push({ date: new Date().toISOString().slice(0,10),
-    platform: document.getElementById("a-platform").value,
-    followers: document.getElementById("a-followers").value || 0,
-    reach: document.getElementById("a-reach").value || 0 });
-  store.set("sm-stats", stats); renderStats();
-}
-renderStats();
 
+function postHTML(p){
+  return `<div class="post"><div class="text">
+    <div class="meta">${p.platform} · ${p.date||"date nahi"} ${p.time||""} <span class="badge ${p.status}">${p.status}</span></div>
+    ${esc(p.text)}${p.media?`<div class="meta">Media: <a href="${esc(p.media)}" target="_blank">${esc(p.media)}</a></div>`:""}
+  </div><div class="row" style="flex-direction:column">
+    <button class="ghost small" onclick="copyPost(${p.id})">Copy</button>
+    <button class="ghost small" onclick="editPost(${p.id})">Edit</button>
+    <button class="ghost small" onclick="dupPost(${p.id})">Duplicate</button>
+    <button class="ghost small" onclick="cycleStatus(${p.id})">Status</button>
+    <button class="ghost small" onclick="delPost(${p.id})">Delete</button>
+  </div></div>`;
+}
+function renderDash(){
+  const counts={draft:0,ready:0,posted:0};
+  posts.forEach(p=>counts[p.status]=(counts[p.status]||0)+1);
+  document.getElementById("dash-stats").innerHTML=`
+    <div class="card"><div class="stat">${posts.length}</div><div class="statlabel">Kul posts</div></div>
+    <div class="card"><div class="stat">${counts.ready}</div><div class="statlabel">Ready to post</div></div>
+    <div class="card"><div class="stat">${counts.draft}</div><div class="statlabel">Drafts</div></div>
+    <div class="card"><div class="stat">${outreach.length}</div><div class="statlabel">Outreach brands</div></div>`;
+  const next=posts.filter(p=>p.status!=="posted").sort((a,b)=>(a.date||"9999")<(b.date||"9999")?-1:1).slice(0,3);
+  document.getElementById("dash-next").innerHTML=next.length?next.map(postHTML).join(""):'<div class="empty">Koi post queue mein nahi. Post Likho se pehli post banao.</div>';
+}
+function renderPosts(){
+  const q=(document.getElementById("q-search").value||"").toLowerCase();
+  const f=document.getElementById("q-filter").value||"";
+  const list=[...posts].sort((a,b)=>(a.date||"9999")<(b.date||"9999")?-1:1)
+    .filter(p=>(!f||p.status===f)&&(!q||p.text.toLowerCase().includes(q)||p.platform.toLowerCase().includes(q)));
+  document.getElementById("posts").innerHTML=list.length?list.map(postHTML).join(""):'<div class="empty">Koi post nahi mili.</div>';
+}
+function addPost(){
+  const text=document.getElementById("p-text").value.trim();
+  if(!text)return alert("Pehle caption likho");
+  const data={platform:document.getElementById("p-platform").value,date:document.getElementById("p-date").value,
+    time:document.getElementById("p-time").value,status:document.getElementById("p-status").value,
+    text:text,media:document.getElementById("p-media").value.trim()};
+  if(editId){Object.assign(posts.find(p=>p.id===editId),data);editId=null;}
+  else posts.push(Object.assign({id:Date.now()},data));
+  store.set("sm-posts",posts);
+  document.getElementById("p-text").value="";document.getElementById("p-media").value="";
+  updateCount();renderPosts();renderDash();alert("Queue mein aa gayi");
+}
+function editPost(id){
+  const p=posts.find(x=>x.id===id);editId=id;
+  document.getElementById("p-platform").value=p.platform;
+  document.getElementById("p-date").value=p.date||"";
+  document.getElementById("p-time").value=p.time||"";
+  document.getElementById("p-status").value=p.status;
+  document.getElementById("p-text").value=p.text;
+  document.getElementById("p-media").value=p.media||"";
+  document.querySelector('[data-s="composer"]').click();updateCount();
+}
+function dupPost(id){const p=posts.find(x=>x.id===id);posts.push(Object.assign({},p,{id:Date.now(),status:"draft"}));store.set("sm-posts",posts);renderPosts();renderDash();}
+function copyPost(id){navigator.clipboard.writeText(posts.find(x=>x.id===id).text).then(()=>alert("Copy ho gaya"));}
+function copyAllPlatforms(){
+  const t=document.getElementById("p-text").value.trim();if(!t)return alert("Pehle caption likho");
+  const out=Object.keys(LIMITS).map(k=>`--- ${k} (${LIMITS[k]} chars) ---\n${t.slice(0,LIMITS[k])}`).join("\n\n");
+  navigator.clipboard.writeText(out).then(()=>alert("Sab platforms ke hisaab se copy ho gaya"));
+}
+function cycleStatus(id){const p=posts.find(x=>x.id===id);p.status=p.status==="draft"?"ready":p.status==="ready"?"posted":"draft";store.set("sm-posts",posts);renderPosts();renderDash();}
+function delPost(id){if(!confirm("Ye post delete kar dein?"))return;posts=posts.filter(x=>x.id!==id);store.set("sm-posts",posts);renderPosts();renderDash();}
+
+function renderCal(){
+  const now=new Date(),y=now.getFullYear(),m=now.getMonth();
+  document.getElementById("cal-title").textContent=now.toLocaleString("en",{month:"long",year:"numeric"});
+  const first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate(),today=now.getDate();
+  let html=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d=>`<div style="color:var(--muted);font-size:12px;text-align:center">${d}</div>`).join("");
+  for(let i=0;i<first;i++)html+="<div></div>";
+  for(let d=1;d<=days;d++){
+    const ds=y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0");
+    const dayPosts=posts.filter(p=>p.date===ds);
+    html+=`<div class="day ${d===today?"today":""}"><div class="dnum">${d}</div>${dayPosts.map(p=>`<div class="chip">${p.platform}: ${esc(p.text.slice(0,28))}…</div>`).join("")}</div>`;
+  }
+  document.getElementById("cal").innerHTML=html;
+}
+function renderAccounts(){
+  document.getElementById("accounts").innerHTML=PLATFORMS.map((p,i)=>`
+   <div class="card"><div class="plat"><span class="dot" style="background:${p.color}"></span>${p.name}</div>
+   <div class="user">${p.user}</div><a href="${p.url}" target="_blank">Open karo ↗</a>
+   <input placeholder="Followers / note" value="${esc(notes[i]||"")}" style="margin-top:10px"
+     onchange="notes[${i}]=this.value;store.set('sm-notes',notes)"></div>`).join("");
+}
+function addOutreach(){
+  const brand=document.getElementById("o-brand").value.trim();if(!brand)return alert("Brand likho");
+  outreach.push({id:Date.now(),brand:brand,from:document.getElementById("o-from").value,date:new Date().toISOString().slice(0,10),status:"sent"});
+  store.set("sm-outreach",outreach);document.getElementById("o-brand").value="";renderOutreach();renderDash();
+}
+function renderOutreach(){
+  const el=document.getElementById("outreach-list");
+  if(!outreach.length){el.innerHTML='<div class="empty">Abhi koi brand nahi. Upar se add karo.</div>';return;}
+  el.innerHTML=[...outreach].reverse().map(o=>{
+    const days=Math.floor((Date.now()-new Date(o.date))/86400000);
+    const due=o.status==="sent"&&days>=3?" · ⚠️ Follow-up due":o.status==="followup"&&days>=7?" · ⚠️ Doosra follow-up due":"";
+    return `<div class="post"><div class="text"><div class="meta">${o.from} · ${o.date} · ${days} din pehle${due}</div>${esc(o.brand)} <span class="badge ${o.status==="replied"?"posted":"ready"}">${o.status}</span></div>
+    <div class="row" style="flex-direction:column">
+      <button class="ghost small" onclick="cycleOutreach(${o.id})">Status</button>
+      <button class="ghost small" onclick="delOutreach(${o.id})">Delete</button></div></div>`;
+  }).join("");
+}
+function cycleOutreach(id){const o=outreach.find(x=>x.id===id);o.status=o.status==="sent"?"followup":o.status==="followup"?"replied":"sent";store.set("sm-outreach",outreach);renderOutreach();}
+function delOutreach(id){outreach=outreach.filter(x=>x.id!==id);store.set("sm-outreach",outreach);renderOutreach();renderDash();}
+function renderStats(){
+  const el=document.getElementById("stats");
+  if(!stats.length){el.textContent="Abhi koi record nahi.";return;}
+  const max=Math.max.apply(null,stats.map(s=>+s.followers||0).concat([1]));
+  el.innerHTML=stats.map(s=>`${s.date} · ${s.platform}: <b style="color:var(--text)">${s.followers}</b> followers, reach ${s.reach}
+    <div class="bar"><i style="width:${Math.round((+s.followers||0)/max*100)}%"></i></div>`).join("");
+}
+function addStat(){
+  stats.push({date:new Date().toISOString().slice(0,10),platform:document.getElementById("a-platform").value,
+    followers:document.getElementById("a-followers").value||0,reach:document.getElementById("a-reach").value||0});
+  store.set("sm-stats",stats);renderStats();
+}
+function exportData(){
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({posts:posts,notes:notes,stats:stats,outreach:outreach},null,2)],{type:"application/json"}));
+  a.download="omnisocial-backup.json";a.click();
+}
+function importData(input){
+  const file=input.files[0];if(!file)return;
+  file.text().then(t=>{const d=JSON.parse(t);
+    posts=d.posts||[];notes=d.notes||{};stats=d.stats||[];outreach=d.outreach||[];
+    store.set("sm-posts",posts);store.set("sm-notes",notes);store.set("sm-stats",stats);store.set("sm-outreach",outreach);
+    renderAll();alert("Data import ho gaya");});
+}
+function updateCount(){
+  const plat=document.getElementById("p-platform").value,lim=LIMITS[plat]||2200,n=document.getElementById("p-text").value.length;
+  const el=document.getElementById("p-count");
+  el.textContent=n+" / "+lim+" characters ("+plat+")"+(n>lim?" — LIMIT SE ZYADA!":"");
+  el.style.color=n>lim?"var(--danger)":"var(--muted)";
+}
+document.getElementById("p-text").addEventListener("input",updateCount);
+document.getElementById("p-platform").addEventListener("change",updateCount);
+document.getElementById("templates").innerHTML=TEMPLATES.map(([n,t])=>
+ `<div class="tagset" onclick="document.getElementById('p-text').value=this.dataset.t;updateCount()" data-t="${esc(t)}"><b>${n}</b>${t}</div>`).join("");
+document.getElementById("tags").innerHTML=TAGSETS.map(([n,t])=>
+ `<div class="tagset" onclick="navigator.clipboard.writeText(this.dataset.t).then(()=>alert('Hashtags copy ho gaye'))" data-t="${esc(t)}"><b>${n}</b>${t}</div>`).join("");
+document.getElementById("prompts").innerHTML=PROMPTS.map(([n,t])=>
+ `<div class="tagset" onclick="navigator.clipboard.writeText(this.dataset.t).then(()=>alert('Prompt copy ho gaya'))" data-t="${esc(t)}"><b>${n}</b>${t}</div>`).join("");
+document.getElementById("week").innerHTML=WEEK.map(([d,t])=>
+ `<div class="card"><div class="plat">${d}</div><div class="user">${t}</div></div>`).join("");
+document.getElementById("agents").innerHTML=AGENTS.map(([n,desc,have,todo])=>
+ `<div class="card agent"><div class="plat">${n}</div><div class="user">${desc}</div>
+  <div class="status ok">✅ Pehle se hai: ${have}</div>
+  <div class="status todo">⏳ Baqi hai: ${todo}</div></div>`).join("");
+function renderAll(){renderDash();renderPosts();renderAccounts();renderOutreach();renderStats();updateCount();}
+renderAll();
 </script>
 </body>
 </html>
