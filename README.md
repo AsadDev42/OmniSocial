@@ -43,3 +43,21 @@ server nahi, koi login nahi.
 - BulkPublish free account bana kar accounts OAuth se connect karna,
   phir MCP se seedha publish/schedule hoga (copy-paste khatam)
 - Agent teams ko aik aik karke asal automation mein badalna (AGENTS.md dekho)
+
+## Website
+
+`website/index.html` — OmniSocial ki landing page (hero, features, 5 AI
+agent teams, MCP integration, platforms, free pricing, FAQ). Dark VIP
+design, SEO meta + og tags ke saath. Website se tool (`../index.html`)
+ka link hai.
+
+### GitHub Pages par live karna (Asad ke liye, aik dafa ka step)
+
+1. GitHub par repo kholo: https://github.com/AsadDev42/OmniSocial
+2. **Settings** tab par jao
+3. Left menu mein **Pages** par click karo
+4. "Build and deployment" mein Source: **Deploy from a branch**
+5. Branch: **main**, folder: **/ (root)**, phir **Save**
+6. 1-2 minute baad site live hogi:
+   - Tool: https://asaddev42.github.io/OmniSocial/
+   - Website: https://asaddev42.github.io/OmniSocial/website/

@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OmniSocial — Saaray Social, Aik Jagah | Free Social Media Manager</title>
+<meta name="description" content="OmniSocial: Instagram, LinkedIn, Facebook, YouTube, TikTok, X aur Threads aik hi tool se manage karo. Post queue, calendar, outreach, analytics aur 5 AI agent teams. Bilkul free, koi login nahi.">
+<meta name="keywords" content="social media manager, OmniSocial, Instagram scheduler, content calendar, brand outreach, AI agents, Pixel2Tech">
+<meta name="author" content="Asad Farooq — Pixel2Tech">
+<meta property="og:type" content="website">
+<meta property="og:title" content="OmniSocial — Saaray Social, Aik Jagah">
+<meta property="og:description" content="Saaray social platform aik tool se: post likho, calendar, outreach, analytics, 5 AI agent teams. Free hai.">
+<meta property="og:url" content="https://asaddev42.github.io/OmniSocial/website/">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="OmniSocial — Saaray Social, Aik Jagah">
+<meta name="twitter:description" content="Free social media manager: queue, calendar, outreach, analytics, AI agent teams.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%238b5cf6'/><text x='50' y='68' font-size='54' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'>O</text></svg>">
+<style>
+  :root{--bg:#0b0b10;--panel:#13131b;--panel2:#1a1a26;--border:#262636;--text:#f4f4f8;--muted:#9a9ab0;--accent:#8b5cf6;--accent2:#22c55e;--radius:16px}
+  *{box-sizing:border-box;margin:0;font-family:-apple-system,"Segoe UI",Roboto,Inter,sans-serif}
+  html{scroll-behavior:smooth}
+  body{background:var(--bg);color:var(--text);line-height:1.6}
+  .wrap{max-width:1120px;margin:auto;padding:0 22px}
+  header{position:sticky;top:0;background:rgba(11,11,16,.88);backdrop-filter:blur(10px);border-bottom:1px solid var(--border);z-index:10}
+  .nav{display:flex;align-items:center;gap:26px;padding:15px 0}
+  .logo{font-size:21px;font-weight:800;letter-spacing:-.5px;color:var(--text);text-decoration:none}
+  .logo span{color:var(--accent)}
+  .nav nav{margin-left:auto;display:flex;gap:22px;align-items:center}
+  .nav nav a{color:var(--muted);text-decoration:none;font-size:14px}
+  .nav nav a:hover{color:var(--text)}
+  .btn{display:inline-block;background:var(--accent);color:#fff;border:0;border-radius:11px;padding:12px 24px;font-size:15px;font-weight:600;text-decoration:none;cursor:pointer}
+  .btn:hover{filter:brightness(1.12)}
+  .btn.ghost{background:var(--panel2);color:var(--text);border:1px solid var(--border)}
+  .btn.small{padding:9px 18px;font-size:14px}
+  .hero{text-align:center;padding:88px 0 70px;background:radial-gradient(720px 340px at 50% -60px,rgba(139,92,246,.28),transparent 70%)}
+  .pill{display:inline-block;background:var(--panel2);border:1px solid var(--border);color:var(--muted);border-radius:99px;padding:5px 15px;font-size:13px;margin-bottom:22px}
+  .pill b{color:var(--accent2)}
+  h1{font-size:clamp(36px,6vw,60px);letter-spacing:-1.5px;line-height:1.08;font-weight:800}
+  h1 .grad{background:linear-gradient(92deg,#a78bfa,#8b5cf6 55%,#22c55e);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero p{color:var(--muted);font-size:18px;max-width:680px;margin:22px auto 32px}
+  .hero .row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+  .stats{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:52px}
+  .stat{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:16px 26px;min-width:150px}
+  .stat b{font-size:26px;display:block}
+  .stat span{color:var(--muted);font-size:13px}
+  section{padding:72px 0}
+  h2{font-size:clamp(26px,4vw,36px);letter-spacing:-.8px;text-align:center}
+  .lead{color:var(--muted);text-align:center;max-width:640px;margin:12px auto 44px;font-size:16px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:24px}
+  .card:hover{border-color:var(--accent)}
+  .icon{font-size:26px;margin-bottom:12px}
+  .card h3{font-size:16px;margin-bottom:7px}
+  .card p{color:var(--muted);font-size:14px}
+  .platforms{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  .plat{background:var(--panel);border:1px solid var(--border);border-radius:99px;padding:9px 20px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}
+  .dot{width:9px;height:9px;border-radius:50%}
+  .steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;counter-reset:step}
+  .step{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:24px}
+  .step::before{counter-increment:step;content:counter(step);display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;margin-bottom:14px}
+  .step h3{font-size:16px;margin-bottom:7px}.step p{color:var(--muted);font-size:14px}
+  code{background:var(--panel2);border:1px solid var(--border);border-radius:6px;padding:2px 7px;font-size:13px;color:#c4b5fd}
+  .price{max-width:440px;margin:auto;text-align:center;background:var(--panel);border:1px solid var(--accent);border-radius:20px;padding:38px 30px}
+  .price .amount{font-size:52px;font-weight:800;letter-spacing:-1px}
+  .price ul{list-style:none;text-align:left;margin:24px 0;color:var(--muted);font-size:15px}
+  .price li{padding:6px 0}.price li::before{content:"✓ ";color:var(--accent2);font-weight:700}
+  details{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:18px 22px;margin-bottom:10px}
+  summary{cursor:pointer;font-weight:600;font-size:15px}
+  details p{color:var(--muted);font-size:14px;margin-top:10px}
+  .cta{text-align:center;background:radial-gradient(640px 300px at 50% 120%,rgba(139,92,246,.25),transparent 70%);border-top:1px solid var(--border)}
+  footer{border-top:1px solid var(--border);padding:34px 0;color:var(--muted);font-size:14px}
+  footer .wrap{display:flex;gap:18px;flex-wrap:wrap;align-items:center}
+  footer a{color:var(--muted);text-decoration:none}footer a:hover{color:var(--text)}
+  footer .right{margin-left:auto}
+  @media(max-width:760px){.nav nav a:not(.btn){display:none}.hero{padding:56px 0 48px}section{padding:52px 0}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap nav">
+    <a class="logo" href="#">Omni<span>Social</span></a>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#agents">AI Agents</a>
+      <a href="#mcp">MCP</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#faq">FAQ</a>
+      <a class="btn small" href="../index.html">Tool Kholo</a>
+    </nav>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="wrap">
+    <div class="pill"><b>●</b> Bilkul free · Koi login nahi · Data tumharay browser mein</div>
+    <h1>Saaray social,<br><span class="grad">aik jagah.</span></h1>
+    <p>Instagram, LinkedIn, Facebook, YouTube, TikTok, X aur Threads — post likho, calendar banao, brands ko outreach karo aur growth dekho. Bina har app kholay, bina paisay diye.</p>
+    <div class="row">
+      <a class="btn" href="../index.html">Abhi Tool Chalao →</a>
+      <a class="btn ghost" href="#features">Features Dekho</a>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>7</b><span>platforms</span></div>
+      <div class="stat"><b>10</b><span>accounts ready</span></div>
+      <div class="stat"><b>5</b><span>AI agent teams</span></div>
+      <div class="stat"><b>Rs 0</b><span>hamesha free</span></div>
+    </div>
+  </div>
+</div>
+
+<section id="platforms" style="padding-top:10px">
+  <div class="wrap">
+    <div class="platforms">
+      <span class="plat"><span class="dot" style="background:#e1306c"></span>Instagram</span>
+      <span class="plat"><span class="dot" style="background:#0a66c2"></span>LinkedIn</span>
+      <span class="plat"><span class="dot" style="background:#1877f2"></span>Facebook</span>
+      <span class="plat"><span class="dot" style="background:#ff0000"></span>YouTube</span>
+      <span class="plat"><span class="dot" style="background:#69c9d0"></span>TikTok</span>
+      <span class="plat"><span class="dot" style="background:#e7e9ea"></span>X (Twitter)</span>
+      <span class="plat"><span class="dot" style="background:#aaaaaa"></span>Threads</span>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <h2>Jo chahiye, sab andar hai</h2>
+    <p class="lead">Buffer aur Later jaisay baray tools ke best features, aik halki si file mein. Koi server nahi, koi subscription nahi.</p>
+    <div class="grid">
+      <div class="card"><div class="icon">🏠</div><h3>Dashboard</h3><p>Kul posts, ready, drafts aur outreach brands — aaj ka haal aik nazar mein, Pakistan ke best post times ke saath.</p></div>
+      <div class="card"><div class="icon">✍️</div><h3>Post Composer</h3><p>Aik dafa likho, har platform ki character limit warning ke saath. Templates click par andar, sab platforms ke liye aik copy.</p></div>
+      <div class="card"><div class="icon">📋</div><h3>Post Queue</h3><p>Draft, ready, posted — search, filter, edit aur duplicate ke saath. Kuch gum nahi hota.</p></div>
+      <div class="card"><div class="icon">📅</div><h3>Visual Calendar</h3><p>Poora mahina aik screen par, aaj ka din highlight, weekly content plan saath.</p></div>
+      <div class="card"><div class="icon">📤</div><h3>Brand Outreach</h3><p>Roz 20 brands wala system: kis account se bheja, status, aur day 3 / day 7 follow-up reminders.</p></div>
+      <div class="card"><div class="icon">📊</div><h3>Analytics</h3><p>Followers aur reach record karo, bar graph mein growth dekho. Andazay nahi, asal number.</p></div>
+      <div class="card"><div class="icon">🧰</div><h3>Library</h3><p>Hashtag bank, AI prompt bank aur data backup export/import — browser badlo, data saath le jao.</p></div>
+      <div class="card"><div class="icon">👤</div><h3>Accounts</h3><p>10 accounts ready: personal, Pixel2Tech, Candy, Iconic aur baqi platforms — aik click mein open.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="agents" style="background:var(--panel);border-top:1px solid var(--border);border-bottom:1px solid var(--border)">
+  <div class="wrap">
+    <h2>5 AI agent teams tumharay saath</h2>
+    <p class="lead">24 AI marketing agents walay idea ko OmniSocial ke hisaab se 5 teams mein rakha hai. Har team ka plan tool ke andar bhi hai.</p>
+    <div class="grid">
+      <div class="card"><div class="icon">🔍</div><h3>1. Market Research</h3><p>Roz subah 9 baje trend, competitor aur viral content scan. Aaj kya chal raha hai, short report mein.</p></div>
+      <div class="card"><div class="icon">🧭</div><h3>2. Growth Planner</h3><p>Haftay ka content plan, best post times, konsi post kab aur kis platform par jaye.</p></div>
+      <div class="card"><div class="icon">🎨</div><h3>3. Creative Studio</h3><p>Ad designer, reel editor aur copywriter agents — plan se creatives tayyar.</p></div>
+      <div class="card"><div class="icon">📣</div><h3>4. Meta Ads</h3><p>Facebook aur Instagram campaigns, budget optimize, saari leads aik jagah.</p></div>
+      <div class="card"><div class="icon">💬</div><h3>5. Outreach</h3><p>WhatsApp, email aur DM outreach — leads ko follow-up, meeting book, sab track.</p></div>
+      <div class="card"><div class="icon">🤖</div><h3>The Agency — 271 agents</h3><p>Peeche 271 specialist agents ki team hai: design, marketing, engineering, sales aur bohat kuch.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="mcp">
+  <div class="wrap">
+    <h2>MCP se asli publish, copy-paste khatam</h2>
+    <p class="lead">Aik hi MCP server saaray platform jorta hai. Password kahin nahi dena, sirf official OAuth connect.</p>
+    <div class="steps">
+      <div class="step"><h3>Free account banao</h3><p>BulkPublish par free account — 15 platforms, MCP included, koi card nahi.</p></div>
+      <div class="step"><h3>Social connect karo</h3><p>Instagram, LinkedIn, Facebook, YouTube, TikTok, X, Threads OAuth se joro.</p></div>
+      <div class="step"><h3>API key lagao</h3><p>Key <code>mcp.json</code> mein daalo aur Muse ya Antigravity mein add karo. Key Git par kabhi nahi jati.</p></div>
+      <div class="step"><h3>Bolo, ho jayega</h3><p>"Kal 9 baje Instagram aur LinkedIn par ye post schedule karo" — MCP kar dega.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="pricing" style="padding-top:10px">
+  <div class="wrap">
+    <h2>Pricing seedhi si hai</h2>
+    <p class="lead">Koi plan nahi, koi trial nahi, koi chhupa charge nahi.</p>
+    <div class="price">
+      <div class="amount">Rs 0</div>
+      <p style="color:var(--muted)">hamesha ke liye free</p>
+      <ul>
+        <li>Saaray 7 platforms, 10 accounts</li>
+        <li>Queue, calendar, outreach, analytics</li>
+        <li>5 AI agent teams ka plan</li>
+        <li>MCP integration (BulkPublish free tier)</li>
+        <li>Data tumharay browser mein, server par nahi</li>
+        <li>Open source — GitHub par code maujood</li>
+      </ul>
+      <a class="btn" href="../index.html" style="width:100%">Free Mein Shuru Karo</a>
+    </div>
+  </div>
+</section>
+
+<section id="faq" style="padding-top:10px">
+  <div class="wrap" style="max-width:760px">
+    <h2>Aksar sawal</h2>
+    <p class="lead"></p>
+    <details><summary>Kya ye waqai free hai?</summary><p>Haan. Tool aik file hai, koi server nahi. Asli publish ke liye BulkPublish ka free tier use hota hai. Koi paid plan lazmi nahi.</p></details>
+    <details><summary>Mera data kahan jata hai?</summary><p>Kahin nahi. Sab kuch tumharay browser ke localStorage mein rehta hai. Backup ke liye Library se export kar saktay ho.</p></details>
+    <details><summary>Post seedha publish hota hai ya copy-paste?</summary><p>Abhi copy-paste hai. MCP connect karne ke baad tool se seedha publish aur schedule hoga — steps upar diye hain.</p></details>
+    <details><summary>Password dena parega?</summary><p>kabhi nahi. Accounts sirf official OAuth se connect hotay hain. Jo tool password mangay, us se bacho.</p></details>
+    <details><summary>Phone par chalega?</summary><p>Haan, design mobile responsive hai. Sidebar chhota ho jata hai, sab features kaam karte hain.</p></details>
+    <details><summary>Ye kis ne banaya?</summary><p>Asad Farooq ne, Pixel2Tech ke liye — video editor aur designer, Lahore se. Apni roz ki social management asaan karne ke liye banaya, sab ke liye free kar diya.</p></details>
+  </div>
+</section>
+
+<section class="cta">
+  <div class="wrap">
+    <h2>Aaj se saaray social aik jagah</h2>
+    <p class="lead">Tool kholo, pehli post likho, queue mein daalo. Bas itna sa hai.</p>
+    <a class="btn" href="../index.html">OmniSocial Kholo →</a>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <a class="logo" href="#" style="font-size:17px">Omni<span>Social</span></a>
+    <span>Asad Farooq · Pixel2Tech</span>
+    <span class="right">
+      <a href="../index.html">Tool</a> &nbsp;·&nbsp;
+      <a href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener">GitHub</a> &nbsp;·&nbsp;
+      <a href="https://pixel2tech.com" target="_blank" rel="noopener">pixel2tech.com</a>
+    </span>
+  </div>
+</footer>
+</body>
+</html>
