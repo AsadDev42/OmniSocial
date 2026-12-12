@@ -222,7 +222,7 @@ test('Cycle31 tool: sanitize, CSV, backup, performance nishaan', () => {
     'Cycle 31 (775)', 'Cycle 31 (776)', 'Cycle 31 (777)',
     'Cycle 31 (778)', 'Cycle 31 (785)', 'Cycle 31 (791)',
     'series.slice(-60)', 'dueList.slice(0,20)', 'rows.slice(0,200)',
-    'account nahi likha', 'newInbox.length',
+    'No account recorded', 'newInbox.length',
   ]) assert.ok(appJs.includes(marker), marker);
   assert.ok(!appJs.includes('class="pdot"'), 'analytics dot gaya');
   const css = fs.readFileSync(path.join(root, 'app.css'), 'utf8');

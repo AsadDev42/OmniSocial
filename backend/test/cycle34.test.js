@@ -122,8 +122,8 @@ test('Cycle34 842-845/853/854: tool sanitize, queue, bulk, comment, list cap, CS
   const shownAfter = appJs.indexOf('shownList=list.slice(0,queueShowLimit)', groupSortAt);
   assert.ok(groupSortAt > 0 && shownAfter > groupSortAt, 'shownList group tartib ke baad banta hai');
   assert.ok(appJs.includes('const bulkKey='), 'bulk duplicate date/account dekhta hai');
-  assert.ok(appJs.includes('queue 5,000 posts ki had'), 'bulk had saaf hai');
-  assert.ok(appJs.includes('Pehla comment 5,000 characters se lamba hai'), 'draft comment had hai');
+  assert.ok(appJs.includes('the queue is full (5,000 posts)'), 'bulk had saaf hai');
+  assert.ok(appJs.includes('Shorten your first comment to 5,000 characters or fewer'), 'draft comment had hai');
   assert.ok(appJs.includes('const shownOut=list.slice(0,200)'), 'outreach list cap hai');
   assert.ok(appJs.includes('const shownIn=list.slice(0,200)'), 'inbox list cap hai');
   assert.ok(appJs.includes('const unGuard='), 'CSV guard apostrophe wapis utarta hai');

@@ -65,7 +65,7 @@ test('Cycle22 573/574: lamba media link mana, Unicode handle aik account', async
   const dupBrand = await call('POST', '/api/outreach', { brand: 'äbrand22' }, owner.token);
   assert.strictEqual(dupBrand.status, 409, 'Unicode brand duplicate rukta hai');
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  assert.ok(app.includes('Media link 500 characters ke andar rakho'), 'composer lamba link rokta hai');
+  assert.ok(app.includes('Use a media link of 500 characters or fewer'), 'composer lamba link rokta hai');
   assert.ok(app.includes('safeUrl(x.url).length<=500'), 'bio link had mein hai');
 });
 

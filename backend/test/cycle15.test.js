@@ -197,7 +197,7 @@ test('Cycle15 404-407/410-412/416/420-423: tool walay fix mojood hain', () => {
   assert.ok(appJs.includes('phone wali photo reload par nahi urti'));
   assert.ok(appJs.includes('base64 ka poora text preview mein nahi chapta'));
   assert.ok(appJs.includes("normAcc(x.account)===normAcc(account)"), 'analytics @ grouping');
-  assert.ok(appJs.includes('aria-label="${esc(p.name)} ka note"'), 'account naam escape hai');
+  assert.ok(appJs.includes('aria-label="${esc(p.name)} note"'), 'account naam escape hai');
   assert.ok(appJs.includes('anjaan platform wala account connect bhi'));
   assert.ok(appJs.includes('effectiveVariant(p)'), 'bulk copy variant'); // Cycle 19 (501)
   assert.ok(appJs.includes('"post_type","timezone","variants"'), 'CSV roundtrip columns');

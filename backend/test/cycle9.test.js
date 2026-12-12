@@ -60,17 +60,17 @@ test('Cycle9 251/252/260/261/262/263/264/270/271/272/273: tool walay fix mojood 
   assert.ok(appJs.includes('const noAuth=['), 'auth par purana token nahi jata');
   assert.ok(appJs.includes('setBackendUrlFromInput'), 'address badlay to token saaf');
   assert.ok(appJs.includes('backup file se aya address jaanch'), 'import URL jaanch');
-  assert.ok(appJs.includes('Team posts bulk se delete nahi'), 'bulkDelete team skip');
+  assert.ok(appJs.includes('Delete team posts individually through the workspace'), 'bulkDelete team skip');
   assert.ok(appJs.includes('server se delete hui team post'), 'merge deleted hatata hai');
   assert.ok(appJs.includes('const clonePost='), 'copy history/variants alag');
   assert.ok(!appJs.includes('text.slice(0,63206)'), 'CSV purani had nahi');
   assert.ok(appJs.includes('\\uFEFF'), 'CSV BOM saaf');
   assert.ok(appJs.includes('.map(csvCell).join'), 'analytics CSV formula rok');
-  assert.ok(appJs.includes('Result server par save nahi hua'), 'team result server par');
+  assert.ok(appJs.includes('Could not save the result to the server'), 'team result server par');
   assert.ok(appJs.includes('["owner","admin","editor","viewer"]'), 'owner transfer UI');
   assert.ok(appJs.includes('details[open]'), 'dashboard refresh focus nahi torta');
   assert.ok(appJs.includes('shareSending'), 'share do click rok');
-  assert.ok(appJs.includes('aur, Queue mein dekho'), 'calendar +N aur');
+  assert.ok(appJs.includes('more in queue'), 'calendar +N aur');
 });
 
 test('Cycle9 250: sync pull mein team post duplicate nahi ati', async () => {

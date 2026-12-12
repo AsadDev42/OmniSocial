@@ -175,7 +175,7 @@ test('Cycle24 632/633: CSV stream, aadha sync sach', async () => {
 
   const tool = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.ok(tool.includes('Cycle 24 (633)'), 'aadha sync wala fix tool mein hai');
-  assert.ok(tool.includes('Aadha sync save ho gaya hai'),
+  assert.ok(tool.includes('Part of the sync was saved'),
     'aadha sync poora fail nahi bataya jata');
   assert.ok(tool.includes('syncDoneChunks.push(key)'),
     'save hue hisay ginay jatay hain');

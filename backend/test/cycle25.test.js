@@ -165,7 +165,7 @@ test('Cycle25 654/657/660/664/670: tool sanitize, ready confirm, CSV, chart', ()
   assert.ok(app.includes('normEnum38(x.status,Object.keys(STATUS_LABEL),"draft")'), 'constructor status nahi, Cycle 38 canonical hai');
   assert.ok(app.includes('duplicate header'), 'CSV duplicate header saaf mana hai');
   assert.ok(app.includes('seriesByKey'), 'chart series map se banti hai');
-  assert.ok(app.includes('foran due ho jayegi'), 'guzra waqt ready confirm mangta hai');
+  assert.ok(app.includes('makes it due immediately'), 'guzra waqt ready confirm mangta hai');
 });
 
 test('Cycle25 659/669: website comment had platform wali, review rang alag', () => {

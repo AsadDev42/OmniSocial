@@ -206,7 +206,7 @@ test('Cycle27 703/704/705/709/710: tool/website nishaan', () => {
   assert.ok(css.includes('animation:none!important'), 'reduced motion par animation band');
   assert.ok(css.includes('forced-colors') && css.includes('outline:2px solid Highlight'),
     'forced colors mein focus nazar ata hai');
-  const site = fs.readFileSync(path.join(root, 'website', 'index.html'), 'utf8');
+  const site = fs.readFileSync(path.join(root, 'website', 'faq.html'), 'utf8');
   assert.ok(!site.includes("only through official OAuth"),
     'website jhoota OAuth dawa nahi karti');
   assert.ok(site.includes("provider you choose"), 'sach wali baat likhi hai');

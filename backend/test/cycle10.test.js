@@ -206,12 +206,12 @@ test('Cycle10 282/288/289: SW sirf apna cache urata hai, dialog label, website t
 test('Cycle10 283-287/290-294: tool walay fix mojood hain', () => {
   const root = path.join(__dirname, '..', '..');
   const appJs = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  assert.ok(appJs.includes('Team post ki date Edit se badlo'), 'calendar drag team rok');
+  assert.ok(appJs.includes('Edit the team post to change its date'), 'calendar drag team rok');
   assert.ok(appJs.includes('ghayab workspace ka purana filter'), 'queue filter taza');
   assert.ok(appJs.includes('edit wali post ka account list mein na ho'), 'edit account mehfooz');
-  assert.ok(appJs.includes('Dobara dabao ge to yehi post update hogi'), 'team save duplicate rok');
+  assert.ok(appJs.includes('Retrying updates the same post'), 'team save duplicate rok');
   assert.ok(appJs.includes('mustaqbil ka ya be-had bara record'), 'analytics sanitize');
-  assert.ok(appJs.includes('aakhri record se'), 'totals ka sach wala label');
+  assert.ok(appJs.includes('from latest records'), 'totals ka sach wala label');
   assert.ok(appJs.includes('timeZone:tzSel'), 'best time post ke timezone se'); // Cycle 20 (533)
   assert.ok(appJs.includes('Intl.Segmenter'), 'emoji aik character');
   assert.ok(appJs.includes('jo hisa backup mein hai hi nahi'), 'import absent hisa nahi urata');
