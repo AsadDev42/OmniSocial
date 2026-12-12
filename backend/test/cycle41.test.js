@@ -88,7 +88,11 @@ test('WhatsApp section: nav, section, palette, sirf http(s) address', () => {
   const start = app.indexOf('function cleanWaUrl(');
   // eslint-disable-next-line no-new-func
   const { cleanWaUrl } = new Function(`${app.slice(start, app.indexOf('function waUrl('))}; return {cleanWaUrl};`)();
-  assert.strictEqual(cleanWaUrl('http://localhost:4000/path?x=1'), 'http://localhost:4000');
+  assert.strictEqual(cleanWaUrl('http://localhost:4000/path?x=1'), '');
+  assert.strictEqual(cleanWaUrl('https://bot.example.com/path#ready'), '');
+  assert.strictEqual(cleanWaUrl('https://bot.example.com/companion/'), 'https://bot.example.com/companion');
+  assert.strictEqual(cleanWaUrl('http://[::1]:4000'), '');
+  assert.strictEqual(cleanWaUrl('http://127.0.0.1:4000/api'), 'http://127.0.0.1:4000/api');
   assert.strictEqual(cleanWaUrl('https://bot.example.com'), 'https://bot.example.com');
   assert.strictEqual(cleanWaUrl('javascript:alert(1)'), '');
   assert.strictEqual(cleanWaUrl('ftp://x.com'), '');
@@ -114,7 +118,7 @@ test('icons aur og images asal mein hain (service worker shell inhi par tikta ha
   for (const f of ['icon-192.png', 'icon-512.png', 'website/og.png', 'privacy-og.png']) {
     assert.ok(fs.existsSync(path.join(root, f)), f);
   }
-  assert.ok(read('sw.js').includes('omnisocial-v41-r19'));
+  assert.ok(read('sw.js').includes('omnisocial-v41-r20'));
 });
 
 test('Employee ko WhatsApp par bhejo: action, menu button, wa.me link', () => {

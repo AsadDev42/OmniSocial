@@ -2741,12 +2741,12 @@ async function disconnectPlatform(name,handle,btn,skipConfirm){
 }
 /* ---- WhatsApp tool (whatsapp-tool folder): alag chalta hai, yahan sirf haal aur raasta ---- */
 const WA_DEFAULT_URL="http://localhost:4000";
+const WA_LOCAL_HOSTS=["localhost","127.0.0.1"];
 function cleanWaUrl(v){
   try{const u=new URL(String(v||"").trim());
-    if(!/^https?:$/.test(u.protocol)||u.username||u.password)return "";
-    /* CSP sirf https aur localhost ko jane deti hai, baqi http address kabhi nahi chalte */
-    if(u.protocol==="http:"&&!["localhost","127.0.0.1","[::1]"].includes(u.hostname))return "";
-    return u.origin;}catch(e){return "";}
+    if(!/^https?:$/.test(u.protocol)||u.username||u.password||u.href.includes("?")||u.href.includes("#"))return "";
+    if(u.protocol==="http:"&&!["localhost","127.0.0.1"].includes(u.hostname))return "";
+    return u.origin+u.pathname.replace(/\/+$/,"");}catch(e){return "";}
 }
 function waUrl(){return cleanWaUrl(store.get("sm-whatsapp-url",""))||WA_DEFAULT_URL;}
 function paintWaStatus(text,facts){
@@ -2758,35 +2758,39 @@ let waCheckSeq=0;
 async function checkWhatsApp(btn){
   const base=waUrl(),seq=++waCheckSeq;
   const open=document.getElementById("wa-open");
-  if(open){open.href=base+"/";open.textContent=new URL(base).hostname==="localhost"?"Open local dashboard":"Open dashboard";}
+  if(open){open.href=base+"/";open.textContent=WA_LOCAL_HOSTS.includes(new URL(base).hostname)?"Open local dashboard":"Open dashboard";}
   paintWaStatus("Checking…");
   if(btn)btn.disabled=true;
   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),5000);
   try{
     const r=await fetch(base+"/ready",{signal:ctl.signal,cache:"no-store"});
-    const d=await r.json();
+    const d=await r.json().catch(()=>null);
     if(seq!==waCheckSeq)return;
-    if(!r.ok||d?.status!=="ready"){
+    if(d?.service!=="whatsapp-automation-tool-api"||!["live","stub"].includes(d.mode)||!["ready","not_ready"].includes(d.status)){
+      paintWaStatus("The address did not return a WhatsApp readiness response. Check the service base URL and try again.");
+      return;
+    }
+    if(!r.ok||d.status!=="ready"){
       paintWaStatus("WhatsApp service is not ready. Check the service and database, then try again.");
       return;
     }
-    const live=d.mode==="live";
+    const live=d.mode==="live",checks=d.checks||{};
+    const warnings=Array.isArray(d.configWarnings)?d.configWarnings.filter(w=>typeof w==="string").slice(0,3):[];
     paintWaStatus(
-      (live?"Running with a live WhatsApp number.":"Running in test mode. No live number is connected, and no messages are sent.")
-        ,
-      [["Mode",live?"Live":"Test mode"],
-       ["Database",({ok:"OK",memory:"In-memory only; restarting clears data",error:"Error"})[d.checks&&d.checks.database]||"Unknown"],
-       ["AI assistant",({fixture:"Sample replies only",live:"Live assistant enabled",off:"Off"})[d.checks&&d.checks.aiMode]||String(d.checks&&d.checks.aiMode||"Unknown")],
-       ["Store",({fixture:"Sample products only",live:"Live store connected"})[d.checks&&d.checks.storeBackend]||String(d.checks&&d.checks.storeBackend||"Unknown")]].concat((d.configWarnings||[]).slice(0,3).map(w=>["Service warning",String(w).slice(0,200)])));
+      live?"Service is ready. Meta Cloud API settings are present; the number and message delivery are not verified.":"Service is ready in test mode. No live WhatsApp messages are sent.",
+      [["Mode",live?"Cloud API configured":"Test mode"],
+       ["Database",({ok:"OK",memory:"In-memory only; restarting clears data",error:"Error"})[checks.database]||"Unknown"],
+       ["AI assistant",({fixture:"Sample replies only",live:"Live assistant configured",off:"Off"})[checks.aiMode]||"Unknown"],
+       ["Store",checks.storeBackend==="fixture"?"Sample products only":(["http","shopify","woocommerce","live"].includes(checks.storeBackend)?"Store configured; availability not checked":"Unknown")],
+       ["Reply approval","Check the reply approval settings in the companion dashboard."]].concat(warnings.map(w=>["Service warning",w.slice(0,200)])));
   }catch(e){
     if(seq!==waCheckSeq)return;
     paintWaStatus("Service unavailable ("+base+"). Check the address and make sure the service is running, then try again.");
   }finally{clearTimeout(timer);if(btn)btn.disabled=false;}
 }
 function saveWhatsAppUrl(btn){
-  const el=document.getElementById("wa-url"),raw=el.value.trim();
-  if(raw&&!cleanWaUrl(raw)){el.focus();return toast("Use an HTTPS URL, or http://localhost:4000 for a local service.");}
-  const clean=raw?cleanWaUrl(raw):"";
+  const el=document.getElementById("wa-url"),raw=el.value.trim(),clean=cleanWaUrl(raw);
+  if(raw&&!clean){el.focus();return toast("Use an HTTPS base URL or local HTTP (localhost or 127.0.0.1), without a login, query or fragment.");}
   if(!store.set("sm-whatsapp-url",clean))return;
   el.value=clean||WA_DEFAULT_URL;
   toast(clean?"Service URL saved.":"Default service URL restored.");
@@ -2797,7 +2801,7 @@ function renderWhatsApp(){
   const el=document.getElementById("wa-url");
   if(el&&document.activeElement!==el)el.value=base;
   const open=document.getElementById("wa-open");
-  if(open){open.href=base+"/";open.textContent=new URL(base).hostname==="localhost"?"Open local dashboard":"Open dashboard";}
+  if(open){open.href=base+"/";open.textContent=WA_LOCAL_HOSTS.includes(new URL(base).hostname)?"Open local dashboard":"Open dashboard";}
 }
 /* ---- Employees: browser mein, backend ke baghair ---- */
 function empRoleOptions(sel){return Object.entries(EMP_ROLES).map(([v,l])=>`<option value="${v}"${v===sel?" selected":""}>${l}</option>`).join("");}
