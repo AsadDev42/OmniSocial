@@ -63,3 +63,10 @@ Reproduce with `python scripts/qa_user_journeys.py` and `env -u NODE_USE_ENV_PRO
 - An expiring connection or an unfinished attempt offers **Reconnect** on the actual account. That action uses the row's exact handle instead of asking users to type it again. Cancellation and rejection leave the working connection in place.
 - A denied disconnect tells users who can manage the connection without displaying untranslated server text. A confirmed disconnect is a server operation, independent of browser-local marks.
 - Chromium at 390 and 1440 pixels checked the local flow and synthetic server responses for cancellation, rejected reconnect, denied and confirmed exact-account disconnect, and a delayed response from a previous workspace. No provider account was contacted, and this does not verify token revocation or live reconnect.
+
+## Sequential audit, Pass 05: draft persistence
+
+- Draft autosave shows the time of the last successful write, not the current time. A storage error leaves the latest text on screen, keeps the previous saved copy and tells users not to reload or close the tab before copying their work.
+- Opening and canceling an edit of an unrelated queued post restores the complete draft, including a local file in the same tab. Local file bytes are not persisted in the browser draft; the composer explains that limitation before and after reload. Media links do persist.
+- Calendar asks before applying a different date to an existing draft. **Discard draft** requires confirmation and does not affect any queued post.
+- Chromium 390/1440 checks cover draft fields, navigation, reload, cancel, a failed write, valid update and tab-only attachment restoration. No hosted persistence or provider actions were tested.

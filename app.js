@@ -358,6 +358,7 @@ try{if(localStorage.getItem("sm-save-marker")==="1"){
   localStorage.removeItem("sm-save-marker");}}catch(e){}
 let notes=store.get("sm-notes",{}),posts=store.get("sm-posts",[]),stats=store.get("sm-stats",[]),outreach=store.get("sm-outreach",[]),connected=store.get("sm-connected",{}),bio=store.get("sm-bio",[]),inbox=store.get("sm-inbox",[]);
 let editId=null,toastTimer=null,preEditDraft=null;
+let draftSaveFault=false,draftSavedAt=0,draftMediaNeedsReattach=false;
 /* Employees: team ki list is browser mein rehti hai, backend ki zarurat nahi.
    Post kis employee ko di gayi, wo alag nakshe (post id -> employee id) mein
    hai, taake post ki apni shakl aur server sync na badle. */
@@ -1022,6 +1023,7 @@ function paintTzHint(){
   el.textContent="Scheduled times use this time zone ("+tz+"). Your choice is saved for the next post.";
 }
 function resetComposerSettings(){
+  draftMediaNeedsReattach=false;
   // Post save ke baad agli post chup chaap purani setting mein na jaye:
   // qism, workspace aur file reset, timezone sirf yaad wali pasand par
   // wapis (hint mein saaf likha hai ke ye yaad rehti hai).
@@ -1043,13 +1045,13 @@ function resetComposerSettings(){
    time, status, media link, comment, variants, qism, timezone,
    workspace aur cross-post. Reload par sab wapis. Edit ke doran
    draft save nahi hota, warna edit asal draft ko kha jati thi. */
-function collectComposerDraft(){
+function collectComposerDraft({forStorage=false}={}){
   const v=id=>{const el=document.getElementById(id);return el?el.value:"";};
   const media=v("p-media");
   return {text:v("p-text"),platform:v("p-platform"),account:v("p-account"),
     date:v("p-date"),time:v("p-time"),status:v("p-status"),
-    media:/^data:/.test(media)?"":media,
-    mediaDropped:/^data:/.test(media), /* Cycle 24 (641): phone wali photo draft mein nahi rehti, ye sach saath rehta hai */
+    media:forStorage&&/^data:/.test(media)?"":media,
+    mediaDropped:(forStorage&&/^data:/.test(media))||(!media&&draftMediaNeedsReattach), /* Cycle 24 (641): phone wali photo draft mein nahi rehti, ye sach saath rehta hai */
     comment:v("p-comment"),
     variantX:v("p-variant-x"),variantLi:v("p-variant-li"),
     type:v("p-type")||"post",tz:v("p-tz")||"Asia/Karachi",
@@ -1065,17 +1067,22 @@ function draftHasContent(d){
     ||(d.recycle&&d.recycle!=="0")));
 }
 function clearComposerDraftStorage(){
-  try{localStorage.removeItem("sm-composer-draft-v2");localStorage.removeItem("sm-composer-draft");}catch(e){}
+  try{
+    localStorage.removeItem("sm-composer-draft");
+    localStorage.removeItem("sm-composer-draft-v2");
+    draftSaveFault=false;draftSavedAt=0;return true;
+  }catch(e){draftSaveFault=true;return false;}
 }
 function saveComposerDraft(){
-  if(editId)return; // edit asal draft ko nahi khati
-  const d=collectComposerDraft();
-  try{
-    if(draftHasContent(d)){
-      localStorage.setItem("sm-composer-draft-v2",JSON.stringify(d));
-      localStorage.setItem("sm-composer-draft",d.text);
-    }else clearComposerDraftStorage();
-  }catch(e){}
+  if(editId)return; // Edits must not overwrite the independent new draft.
+  const d=collectComposerDraft({forStorage:true});
+  if(draftHasContent(d)){
+    const savedAt=Date.now();
+    try{
+      localStorage.setItem("sm-composer-draft-v2",JSON.stringify({...d,savedAt}));
+      draftSavedAt=savedAt;draftSaveFault=false;
+    }catch(e){draftSaveFault=true;}
+  }else clearComposerDraftStorage();
   paintDraftState();renderNavCounts();
 }
 window.__saveComposerDraft=saveComposerDraft;
@@ -1094,6 +1101,7 @@ function applyComposerDraft(d){
   set("p-assignee",employees.some(e=>String(e.id)===String(d.assignee))?String(d.assignee):"");
   set("p-text",d.text||"");set("p-date",d.date||"");set("p-time",d.time||"");
   set("p-status",d.status||"draft");set("p-media",d.media||"");
+  draftMediaNeedsReattach=!!d.mediaDropped&&!d.media;
   set("p-comment",d.comment||"");set("p-variant-x",d.variantX||"");
   set("p-variant-li",d.variantLi||"");set("p-type",d.type||"post");
   if(d.tz)set("p-tz",d.tz);
@@ -1115,6 +1123,17 @@ function cancelEdit(){
   const restored=restoreStashOrClear(stash);
   fieldError("");
   toast(restored?"Edit canceled. Your previous draft was restored.":"Edit canceled.");
+}
+async function discardComposerDraft(){
+  if(editId||!draftHasContent(collectComposerDraft()))return;
+  if(!(await askConfirm("Discard this unsaved post? Posts already in your queue will not change.")))return;
+  if(!clearComposerDraftStorage()){
+    paintDraftState();return toast("Could not discard the draft. Its contents are still here.");
+  }
+  resetComposerSettings();
+  const input=document.getElementById("p-text");
+  input.value="";fieldError("");updateCount();renderPreview();paintDraftState();renderNavCounts();
+  input.focus();toast("Draft discarded.");
 }
 function paintComposerAccountHint(){
   const sel=document.getElementById("p-account"),hint=document.getElementById("account-hint");
@@ -1343,6 +1362,7 @@ async function editPost(id){
   if(!editId)preEditDraft=collectComposerDraft();
   editId=id;document.getElementById("cancel-edit").hidden=false;
   document.getElementById("add-post-btn").textContent="Save changes";
+  draftMediaNeedsReattach=false;paintDraftState();
   document.getElementById("p-platform").value=normPlatform(p.platform);
   renderAccountSelect(p.account||"");
   renderComposerWorkspace();
@@ -1785,18 +1805,23 @@ function calMove(d){
   else calOffset=d===0?0:Math.max(-120,Math.min(120,calOffset+d));
   renderCal();}
 async function calDay(ds){
-  if(editId){
-    if(!(await askConfirm("Discard the current edit and create a post for "+ds+"? Your original post is unchanged and your draft will be restored.")))return;
-    cancelEdit();
-  }
-  /* Cycle 22 (590): guzri date composer ke timezone se hai */
-  if(ds<todayInTz((document.getElementById("p-tz")||{}).value||"Asia/Karachi")&&!(await askConfirm(ds+" has passed. Create a post for that date? Marking it ready makes it due immediately.")))return;
-  document.querySelector('[data-s="composer"]').click();
-  document.getElementById("p-date").value=ds;
-  // Issue 60: pehle se lagi time khud nahi badalti; khali ho tab best time
+  const current=editId?preEditDraft:collectComposerDraft();
+  const hasDraft=draftHasContent(current);
+  const changing=hasDraft&&current.date!==ds;
+  const tz=current?.tz||store.get("sm-tz","Asia/Karachi");
+  /* Cycle 22 (590): use the destination draft's timezone when checking the date. */
+  const past=ds<todayInTz(tz);
+  if(editId&&!(await askConfirm("Leave this edit? The queued post will not change.")))return;
+  if((changing||past)&&!(await askConfirm((changing?"Use "+ds+" for your current draft?":"Create a post for "+ds+"?")+
+    (past?" This date has passed. Marking the post ready makes it due immediately.":""))))return;
+  if(editId)cancelEdit();
+  openSection("composer");
+  const date=document.getElementById("p-date");
+  date.value=ds;
   if(!document.getElementById("p-time").value)bestTime();
-  document.getElementById("p-date").value=ds;renderPreview();saveComposerDraft();
-  toast(ds+" selected for the new post");}
+  date.value=ds;renderPreview();saveComposerDraft();
+  toast(ds+(hasDraft?" selected for your draft.":" selected for the new post."));
+}
 function openCalPost(id){editPost(id);}
 function openQueueDay(ds){
   clearQueueFilters(false);
@@ -3833,19 +3858,35 @@ document.getElementById("week").innerHTML=WEEK.map(([d,t])=>
   <span class="desc">${esc(t)}</span></div></div>`).join("");
 const draftEl=document.getElementById("p-text");
 try{const dv2=JSON.parse(localStorage.getItem("sm-composer-draft-v2")||"null");
-  if(dv2&&typeof dv2==="object")window.__pendingDraft=dv2; // backend banne ke baad lagta hai, neeche
+  if(dv2&&typeof dv2==="object"){window.__pendingDraft=dv2;draftSavedAt=Number(dv2.savedAt)||0;}
   else{const saved=localStorage.getItem("sm-composer-draft");
     if(saved&&!draftEl.value)draftEl.value=saved;}}catch(e){}
 function paintDraftState(){
-  const el=document.getElementById("draft-state");if(!el)return;
-  const curDraft=collectComposerDraft();
-  el.textContent=(draftEl.value.trim()||draftHasContent(curDraft))
-    ?"Draft saved at "+new Date().toLocaleTimeString("en",{hour:"numeric",minute:"2-digit"})
-      +(curDraft.mediaDropped?". Local media is not saved in this draft. Add it again after reloading.":"") /* Cycle 24 (641) */
-    :"";
+  const el=document.getElementById("draft-state"),discard=document.getElementById("discard-draft");
+  if(!el)return;
+  const d=collectComposerDraft(),hasDraft=draftHasContent(d);
+  if(discard)discard.hidden=!!editId||!hasDraft;
+  if(editId){el.textContent="Editing a queued post. Select Save changes to update it.";return;}
+  if(draftSaveFault){
+    el.textContent="Draft changes could not be saved on this device. Keep this tab open and copy your work before reloading.";
+    return;
+  }
+  const mediaNote=/^data:/.test(d.media)
+    ?" The attached file stays in this tab only. Add it again after reloading."
+    :d.mediaDropped?" A local file was not restored. Attach it again.":"";
+  el.textContent=hasDraft?(draftSavedAt
+    ?"Draft saved at "+new Date(draftSavedAt).toLocaleTimeString("en",{hour:"numeric",minute:"2-digit"})+"."
+    :"Draft restored from this device.")+mediaNote:"";
 }
 ["p-text","p-media","p-comment","p-date","p-time","p-variant-x","p-variant-li"]
-  .forEach(id=>document.getElementById(id).addEventListener("input",saveComposerDraft));
+  .forEach(id=>document.getElementById(id).addEventListener("input",()=>{
+    if(id==="p-media")draftMediaNeedsReattach=false;
+    saveComposerDraft();
+  }));
+window.addEventListener("beforeunload",e=>{
+  if(!draftSaveFault&&!/^data:/.test(collectComposerDraft().media)&&!/^data:/.test(preEditDraft?.media||""))return;
+  e.preventDefault();e.returnValue=true;
+});
 ["p-platform","p-account","p-status","p-type","p-tz","p-workspace","p-assignee","p-recycle"]
   .forEach(id=>document.getElementById(id).addEventListener("change",saveComposerDraft));
 paintDraftState();
@@ -4742,7 +4783,7 @@ function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function toggleAllPlatforms(){showAllPlatforms=!showAllPlatforms;renderPlatformChips();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={openSettings,closeAndSettings,copyManualComment,clearQueueDate,openEmployeeFromComposer,sendToEmployee,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={discardComposerDraft,openSettings,closeAndSettings,copyManualComment,clearQueueDate,openEmployeeFromComposer,sendToEmployee,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta
