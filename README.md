@@ -1,57 +1,60 @@
-# OmniSocial v2 — Saaray Social, Aik Jagah
+# OmniSocial — Saaray Social, Aik Jagah
 
 Instagram, LinkedIn, Facebook, YouTube, TikTok, X aur Threads — saaray
-platform aik hi tool se manage karo. Dark VIP design, left sidebar navigation,
-Roman Urdu interface. Data browser mein save hota hai (localStorage), koi
-server nahi, koi login nahi.
+platform aik hi free product se manage karo. Dark VIP design, Roman Urdu
+interface, AI agent teams, aur MCP ke zariye AI assistant se seedha
+publish/schedule. Data user ke apnay browser mein rehta hai
+(localStorage), koi server nahi, koi login nahi, koi paid plan nahi.
 
-## v2 Features
+## Product pack — kahan se shuru karein
+
+- **[PRODUCT.md](PRODUCT.md)** — product overview, kis ke liye hai,
+  features, pricing (free), roadmap
+- **[ONBOARDING.md](ONBOARDING.md)** — naye user ke liye step-by-step:
+  account connect, pehli post, schedule, outreach, analytics
+- **[MCP-CONNECT.md](MCP-CONNECT.md)** — BulkPublish MCP connect ka poora
+  flow: free account, OAuth se saaray platforms connect, API key local
+  `mcp.json` mein (Git mein kabhi nahi), Muse/Antigravity mein add,
+  test commands
+- **[CHANGELOG.md](CHANGELOG.md)** — v1, v2, website aur ready product pack
+- **[AGENTS.md](AGENTS.md)** — 5 AI agent teams ka plan
+- **[MCP-SETUP.md](MCP-SETUP.md)** — MCP options (BulkPublish, Upload-Post,
+  PostFast) ka short comparison
+- **[SKILLS-USED.md](SKILLS-USED.md)** — is tool mein istemal honay walay
+  tools/skills
+
+## Tool (`index.html`)
 
 - **Dashboard** — kul posts, ready, drafts aur outreach brands ke stats,
   agli posts, Pakistan ke best post times
 - **Post Likho (Composer)** — platform, date, time, status, media link,
-  har platform ki character limit warning (X 280, Threads 500, Instagram 2200,
-  LinkedIn 3000), caption templates click par composer mein, aur
-  "Sab Platforms Ke Liye Copy" button
+  har platform ki character limit warning (X 280, Threads 500,
+  Instagram 2200, LinkedIn 3000), caption templates click par composer
+  mein, aur "Sab Platforms Ke Liye Copy" button
 - **Queue** — search, status filter, edit, duplicate, copy, status cycle
   (draft → ready → posted), delete
-- **Calendar** — mahina view, aaj ka din highlight, posts chips ki shakal mein,
-  saath weekly content plan
+- **Calendar** — mahina view, aaj ka din highlight, posts chips ki
+  shakal mein, saath weekly content plan
 - **Accounts** — 10 accounts har platform ke rang walay dot ke saath,
   aik click mein open, followers/notes save
+- **Connect Accounts** — har platform ka card, BulkPublish par connect
+  button, connected/not checklist jo browser mein save hoti hai
 - **Outreach** — brand add karo (@username, kis account se bheja), status
   sent/followup/replied, day 3+ aur day 7+ follow-up due warnings
-- **Agents** — 5 AI agent teams ke cards (Market Research, Growth Planner,
-  Creative Studio, Meta Ads, Outreach), poora plan AGENTS.md mein
+- **Agents** — 5 AI agent teams ke cards (Market Research, Growth
+  Planner, Creative Studio, Meta Ads, Outreach), poora plan AGENTS.md mein
 - **Analytics** — followers/reach record aur bar graph
 - **Library** — hashtag bank, AI prompt bank, data export/import backup
 
-## Files
+Chalana: `index.html` browser mein kholo. Bas.
 
-- `index.html` — poora tool, aik file
-- `AGENTS.md` — 5 AI agent teams ka plan, kya hai aur kya baqi hai
-- `MCP-SETUP.md` — MCP se asli publish/schedule jorna (BulkPublish free)
-- `SKILLS-USED.md` — is tool mein istemal honay walay tools/skills
-- `mcp.json` — MCP server config (API key apni daalni hai, Git par kabhi nahi)
+## Website (`website/index.html`)
 
-## Chalana
+Landing page: hero, platforms, features, 5 AI agent teams, MCP
+integration, free pricing, FAQ. Dark VIP design, SEO meta + og tags ke
+saath. Website se tool (`../index.html`) ka link hai.
 
-`index.html` browser mein kholo. Bas.
-
-## Baqi kaam
-
-- BulkPublish free account bana kar accounts OAuth se connect karna,
-  phir MCP se seedha publish/schedule hoga (copy-paste khatam)
-- Agent teams ko aik aik karke asal automation mein badalna (AGENTS.md dekho)
-
-## Website
-
-`website/index.html` — OmniSocial ki landing page (hero, features, 5 AI
-agent teams, MCP integration, platforms, free pricing, FAQ). Dark VIP
-design, SEO meta + og tags ke saath. Website se tool (`../index.html`)
-ka link hai.
-
-### GitHub Pages par live karna (Asad ke liye, aik dafa ka step)
+### GitHub Pages par live karna (aik dafa ka step)
 
 1. GitHub par repo kholo: https://github.com/AsadDev42/OmniSocial
 2. **Settings** tab par jao
@@ -61,3 +64,37 @@ ka link hai.
 6. 1-2 minute baad site live hogi:
    - Tool: https://asaddev42.github.io/OmniSocial/
    - Website: https://asaddev42.github.io/OmniSocial/website/
+
+## MCP — AI assistant se chalana
+
+1. BulkPublish par free account: https://app.bulkpublish.com
+2. OAuth se Instagram, LinkedIn, Facebook, YouTube, TikTok, X, Threads
+   connect karo (password kabhi kisi tool ko nahi)
+3. API key apni local `mcp.json` mein daalo — repo wali `mcp.json` mein
+   sirf `YAHAN_APNI_KEY_DAALO` hai, asli key Git mein kabhi nahi jayegi
+4. Muse / Antigravity / Cursor mein MCP add karo
+5. Bolo: "kal 9 baje Instagram aur LinkedIn par ye post schedule karo"
+
+Poora flow aur test commands [MCP-CONNECT.md](MCP-CONNECT.md) mein hain.
+
+## Files
+
+- `index.html` — poora tool, aik file
+- `website/index.html` — landing page
+- `PRODUCT.md` — product overview, pricing, roadmap
+- `ONBOARDING.md` — naye user ki guide
+- `MCP-CONNECT.md` — MCP connect ka poora flow
+- `CHANGELOG.md` — v1, v2, website, ready product pack
+- `AGENTS.md` — 5 AI agent teams ka plan
+- `MCP-SETUP.md` — MCP options ka comparison
+- `SKILLS-USED.md` — istemal honay walay tools/skills
+- `mcp.json` — MCP server config template (API key apni local copy mein
+  daalni hai, Git par kabhi nahi)
+
+## Baqi kaam
+
+- BulkPublish free account bana kar accounts OAuth se connect karna,
+  phir MCP se seedha publish/schedule hoga (copy-paste khatam)
+- GitHub Pages on karke website + tool live karna
+- Agent teams ko aik aik karke asal automation mein badalna
+  (PRODUCT.md roadmap aur AGENTS.md dekho)

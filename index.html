@@ -60,6 +60,7 @@
     <button data-s="queue">📋 Queue</button>
     <button data-s="calendar">📅 Calendar</button>
     <button data-s="accounts">👤 Accounts</button>
+    <button data-s="connect">🔗 Connect Accounts</button>
     <button data-s="outreach">📤 Outreach</button>
     <button data-s="agents">🤖 Agents</button>
     <button data-s="analytics">📊 Analytics</button>
@@ -118,6 +119,21 @@
     <h1>Mere Accounts</h1>
     <p class="sub">Har platform aik click mein kholo. Followers/note likho, save ho jayega.</p>
     <div class="grid" id="accounts"></div>
+  </section>
+
+  <section id="s-connect" class="section">
+    <h1>Connect Accounts</h1>
+    <p class="sub">Asli publish/schedule ke liye accounts BulkPublish (free) se OAuth connect karo. Password yahan kabhi nahi dena, login sirf platform ki apni screen par hota hai. Connect ho jaye to neeche checkbox tick kar do, checklist save ho jayegi. Poora flow MCP-CONNECT.md mein hai.</p>
+    <div class="card" style="margin-bottom:14px">
+      <div class="plat">🔗 BulkPublish — aik MCP, saaray social</div>
+      <div class="user" id="connect-summary"></div>
+      <div class="row" style="margin-top:10px">
+        <a href="https://app.bulkpublish.com" target="_blank"><button class="btn">BulkPublish Kholo ↗</button></a>
+        <a href="MCP-CONNECT.md" target="_blank"><button class="ghost">MCP Connect Guide</button></a>
+        <a href="ONBOARDING.md" target="_blank"><button class="ghost">Onboarding Guide</button></a>
+      </div>
+    </div>
+    <div class="grid" id="connect-list"></div>
   </section>
 
   <section id="s-outreach" class="section">
@@ -203,7 +219,15 @@ const AGENTS=[
  ["📣 Meta Ads","Facebook/Instagram ads banana, budget aur results dekhna, behtar ad suggest karna.","Meta Ads connector mojood hai","Ad account connect aur pehli campaign setup baqi hai"],
  ["📤 Outreach","Brands ko Instagram DM, WhatsApp aur email outreach, follow-up reminders ke saath.","Roz 20 brands wali outreach job chal rahi hai","WhatsApp/email outreach aur reply tracking jorna baqi hai"]];
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){localStorage.setItem(k,JSON.stringify(v))}};
-let notes=store.get("sm-notes",{}),posts=store.get("sm-posts",[]),stats=store.get("sm-stats",[]),outreach=store.get("sm-outreach",[]);
+const CONNECT_PLATFORMS=[
+ {name:"Instagram",hint:"@asadf_creations aur @pixel_2tech dono alag connect karo",color:"#e1306c"},
+ {name:"LinkedIn",hint:"Apna profile ya company page",color:"#0a66c2"},
+ {name:"Facebook",hint:"Candy Page / Pixel2Tech page",color:"#1877f2"},
+ {name:"YouTube",hint:"Apna channel",color:"#ff0000"},
+ {name:"TikTok",hint:"Apna account",color:"#69c9d0"},
+ {name:"X (Twitter)",hint:"Apna account",color:"#e7e9ea"},
+ {name:"Threads",hint:"Apna account",color:"#aaaaaa"}];
+let notes=store.get("sm-notes",{}),posts=store.get("sm-posts",[]),stats=store.get("sm-stats",[]),outreach=store.get("sm-outreach",[]),connected=store.get("sm-connected",{});
 let editId=null;
 const esc=s=>String(s).replace(/</g,"&lt;").replace(/"/g,"&quot;");
 
@@ -299,6 +323,23 @@ function renderAccounts(){
    <input placeholder="Followers / note" value="${esc(notes[i]||"")}" style="margin-top:10px"
      onchange="notes[${i}]=this.value;store.set('sm-notes',notes)"></div>`).join("");
 }
+function renderConnect(){
+  const done=CONNECT_PLATFORMS.filter(p=>connected[p.name]).length;
+  document.getElementById("connect-summary").innerHTML=
+    done+" / "+CONNECT_PLATFORMS.length+" platforms connected"+
+    (done===CONNECT_PLATFORMS.length?" — sab tayyar hai, ab AI ko bolo: kal 9 baje post schedule karo 🎉":" — baqi platforms BulkPublish par connect karke yahan tick kar do");
+  document.getElementById("connect-list").innerHTML=CONNECT_PLATFORMS.map(p=>`
+   <div class="card"><div class="plat"><span class="dot" style="background:${p.color}"></span>${p.name}
+   <span class="badge ${connected[p.name]?"posted":"draft"}">${connected[p.name]?"Connected":"Not connected"}</span></div>
+   <div class="user">${p.hint}</div>
+   <div class="row" style="margin-top:10px;align-items:center">
+     <a href="https://app.bulkpublish.com" target="_blank"><button class="btn small">BulkPublish par Connect Karo ↗</button></a>
+     <label style="font-size:13px;color:var(--muted);cursor:pointer">
+       <input type="checkbox" style="width:auto" ${connected[p.name]?"checked":""}
+         onchange="connected['${p.name}']=this.checked;store.set('sm-connected',connected);renderConnect()"> Connected hai
+     </label>
+   </div></div>`).join("");
+}
 function addOutreach(){
   const brand=document.getElementById("o-brand").value.trim();if(!brand)return alert("Brand likho");
   outreach.push({id:Date.now(),brand:brand,from:document.getElementById("o-from").value,date:new Date().toISOString().slice(0,10),status:"sent"});
@@ -332,14 +373,14 @@ function addStat(){
 }
 function exportData(){
   const a=document.createElement("a");
-  a.href=URL.createObjectURL(new Blob([JSON.stringify({posts:posts,notes:notes,stats:stats,outreach:outreach},null,2)],{type:"application/json"}));
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({posts:posts,notes:notes,stats:stats,outreach:outreach,connected:connected},null,2)],{type:"application/json"}));
   a.download="omnisocial-backup.json";a.click();
 }
 function importData(input){
   const file=input.files[0];if(!file)return;
   file.text().then(t=>{const d=JSON.parse(t);
-    posts=d.posts||[];notes=d.notes||{};stats=d.stats||[];outreach=d.outreach||[];
-    store.set("sm-posts",posts);store.set("sm-notes",notes);store.set("sm-stats",stats);store.set("sm-outreach",outreach);
+    posts=d.posts||[];notes=d.notes||{};stats=d.stats||[];outreach=d.outreach||[];connected=d.connected||{};
+    store.set("sm-posts",posts);store.set("sm-notes",notes);store.set("sm-stats",stats);store.set("sm-outreach",outreach);store.set("sm-connected",connected);
     renderAll();alert("Data import ho gaya");});
 }
 function updateCount(){
@@ -362,7 +403,7 @@ document.getElementById("agents").innerHTML=AGENTS.map(([n,desc,have,todo])=>
  `<div class="card agent"><div class="plat">${n}</div><div class="user">${desc}</div>
   <div class="status ok">✅ Pehle se hai: ${have}</div>
   <div class="status todo">⏳ Baqi hai: ${todo}</div></div>`).join("");
-function renderAll(){renderDash();renderPosts();renderAccounts();renderOutreach();renderStats();updateCount();}
+function renderAll(){renderDash();renderPosts();renderAccounts();renderConnect();renderOutreach();renderStats();updateCount();}
 renderAll();
 </script>
 </body>

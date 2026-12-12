@@ -1,0 +1,64 @@
+# OmniSocial — Changelog
+
+## Ready Product Pack — 2026-12-12
+
+Website aur SMM tool ke ilawa product ko ready karnay wala saara samaan:
+
+- `PRODUCT.md` — product overview, kis ke liye hai, features, pricing
+  (free), roadmap
+- `ONBOARDING.md` — naye user ke liye step-by-step guide: account
+  connect, pehli post, schedule, outreach, analytics
+- `MCP-CONNECT.md` — BulkPublish MCP connect ka poora flow: free account,
+  OAuth se saaray platforms connect, API key local `mcp.json` mein
+  (Git mein kabhi nahi), Muse/Antigravity mein add, test commands
+- Tool mein naya **Connect Accounts** section: har platform ka card,
+  BulkPublish par connect button, connected/not checklist jo
+  localStorage (`sm-connected`) mein save hoti hai
+- `CHANGELOG.md` — ye file
+- README final update: product, website, tool, MCP aur onboarding links
+
+## Website — 2026-12-12
+
+- `website/index.html` — landing page: hero, platforms, 8 features,
+  5 AI agent teams, MCP integration ke steps, free pricing, 6 FAQ, footer
+- Dark VIP design: kala background, violet accent, mobile responsive
+- SEO: title, meta description, keywords, og + Twitter tags, favicon
+- Website se tool ka link nav, hero, pricing aur footer mein
+- GitHub Pages par live karnay ke steps README mein
+
+## v2 — 2026-12-12
+
+- Dark VIP design system: kala background (#0b0b10), violet accent
+  (#8b5cf6), left sidebar navigation, mobile responsive
+- Dashboard: kul posts / ready / drafts / outreach brands stats, agli
+  posts, Pakistan ke best post times
+- Composer: platform/date/time/status, media link, har platform ki
+  character limit warning (X 280, Threads 500, Instagram 2200,
+  LinkedIn 3000), caption templates click par composer mein,
+  "Sab Platforms Ke Liye Copy"
+- Queue: search, status filter, edit, duplicate, copy, status cycle
+  (draft → ready → posted), delete
+- Visual calendar: mahina view, aaj highlight, post chips, weekly plan
+- Accounts: 10 accounts rang walay platform dots ke saath, notes save
+- Outreach module: brand add, kis account se, status
+  sent/followup/replied, day 3+ aur day 7+ follow-up due warnings
+- Agents section: 5 AI agent teams ke cards, poora plan `AGENTS.md` mein
+  (Market Research, Growth Planner, Creative Studio, Meta Ads, Outreach)
+- Analytics: followers/reach record aur bar graph
+- Library: hashtag bank, AI prompt bank, export/import backup
+  (v1 ka export/import bug fix, functions ab kaam karte hain)
+- Data localStorage mein: `sm-notes`, `sm-posts`, `sm-stats`,
+  `sm-outreach`
+- `MCP-SETUP.md`, `SKILLS-USED.md` aur `mcp.json` add hue
+
+## v1 — 2026-12-12
+
+- Pehla version: aik hi `index.html`, light theme
+- Account cards: Instagram ke 4 accounts, LinkedIn, Facebook, YouTube,
+  TikTok, X, Threads — aik click mein open
+- Post queue/calendar: caption, date, status (draft/ready/posted),
+  copy karke platform par paste
+- Hashtag bank: video editing, design, Pixel2Tech, AI video, freelance
+- Caption templates, best post times, weekly content plan
+- Manual analytics tracker aur AI prompt bank
+- Data browser ke localStorage mein, koi server/login nahi
