@@ -1067,6 +1067,7 @@ function savedPostAccount(p){
   return p.account?PLATFORMS.find(a=>basePlatform(a.name)===p.platform&&sameAccount(a.user,p.account)):null;
 }
 function isLocalPersonalPost(p){return !p.server_id&&!p.workspace_id;}
+const isMessageOnly=platform=>platform==="WhatsApp Business";
 const MANUAL_POST_HISTORY="Publication recorded manually";
 let heldDeliveryPosts=new Set();
 const isDeliveryHeld=p=>Boolean(p?.server_id&&backend.token&&heldDeliveryPosts.has(Number(p.server_id)));
@@ -2535,12 +2536,13 @@ function bulkAdd(){
   const bulkKey=(plat,date,account,text)=>plat+"\n"+(date||"")+"\n"+String(account||"").trim().replace(/^@+/,"").normalize("NFC").toLowerCase()+"\n"+text;
   const seen=new Set(posts.map(x=>bulkKey(x.platform,x.date,x.account,x.text)));
   const bulkTz0=(document.getElementById("p-tz")||{}).value||"Asia/Karachi";
-  const nowParts0=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:bulkTz0,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date()).map(x=>[x.type,x.value]));
+  const targetPlatform=document.getElementById("p-platform").value;
+  const targetAccount=document.getElementById("p-account").value;
   const skipped=[];const notes=[];let added=0,past=0;
   const today=todayInTz((document.getElementById("p-tz")||{}).value||"Asia/Karachi"); /* Cycle 22 (589) */
   entries.forEach(e=>{
     const parts=e.line.split("|").map(x=>x.trim());
-    let date="",bulkTime="",plat=document.getElementById("p-platform").value,text=e.raw.replace(/\r$/,""),platformRaw=null; /* Cycle 32 (814): aam line asal shakl mein */
+    let date="",bulkTime="",plat=document.getElementById("p-platform").value,text=e.raw.replace(/\r$/,""),platformRaw=null,explicitAccount=null; /* Cycle 32 (814): aam line asal shakl mein */
     /* Cycle 38 (934): 20-12-2026, 20/12/2026, 20 Dec 2026 aur
        date ke saath 9:00 PM bhi asal bulk line hai. Platform
        pehle ya date pehle, dono tartib chalti hain. */
@@ -2593,13 +2595,18 @@ function bulkAdd(){
     }
     const firstDate38=parts39.length>=2?(parseBulkDate38(parts39[0])||relDate39(parts39[0])):null;
     const secondDate38=parts39.length>=3?(parseBulkDate38(parts39[1])||relDate39(parts39[1])):null;
+    const bulkCaption=()=>{
+      const rawAccount=parts39.length>=4?/^account:\s*(.+)$/i.exec(parts39[2]):null;
+      if(rawAccount)explicitAccount=rawAccount[1].trim();
+      return parts39.slice(rawAccount?3:2).join(" | ").trim();
+    };
     if(firstDate38){
       date=firstDate38.date;bulkTime=firstDate38.time;
-      if(parts39.length>=3){platformRaw=parts39[1];text=parts39.slice(2).join(" | ").trim();}
+      if(parts39.length>=3){platformRaw=parts39[1];text=bulkCaption();}
       else text=(parts39[1]||"").trim();
     }else if(secondDate38&&resolvePlatform(parts39[0])){
       platformRaw=parts39[0];date=secondDate38.date;bulkTime=secondDate38.time;
-      text=parts39.slice(2).join(" | ").trim();
+      text=bulkCaption();
     }
     if(!hasVisible(text)){skipped.push({e:e,why:"caption has no visible text"});return;} /* Cycle 32 (814) */
     if(hasBadChars(text)){skipped.push({e:e,why:"caption contains hidden control characters; paste plain text"});return;} /* Cycle 36 (878) */
@@ -2612,17 +2619,30 @@ function bulkAdd(){
         notes.push("Line "+e.lineNo+": used "+plat+" for \""+platformRaw+"\". For a Page, use "+plat.replace("Profile","Page")+".");
     }
     if(posts.length>=5000){skipped.push({e:e,why:"the queue is full (5,000 posts)"});return;} /* Cycle 34 (844) */
-    const bulkAccount=defaultAccountFor(plat);
+    if(isMessageOnly(plat)){
+      skipped.push({e,why:"WhatsApp Business uses messages and templates. Open WhatsApp Automation instead."});return;
+    }
+    const candidates=accountsForPlatform(plat,{withFallback:false}).filter(account=>savedPostAccount({platform:plat,account})&&!isPlaceholderHandle(account));
+    const accountChoice=explicitAccount||(plat===targetPlatform?targetAccount:"");
+    const bulkAccount=accountChoice?candidates.find(account=>sameAccount(account,accountChoice))||""
+      :plat!==targetPlatform&&candidates.length===1?candidates[0]:"";
+    if(!bulkAccount&&(date||explicitAccount)){
+      skipped.push({e,why:"choose a saved "+plat+" account in Compose or include Account: handle in this line"});return;
+    }
     if(seen.has(bulkKey(plat,date,bulkAccount,text))){skipped.push({e:e,why:"duplicate caption for "+plat+" on the same date and account"});return;}
-    /* Cycle 24 (648): guzri date, ya aaj ka guzra best time, ready
-       nahi banta. Post draft rehti hai taake foran overdue na ho. */
-    const bulkPast=!!date&&(date<today||(date===today&&(bulkTime||BEST[plat]||"")<=(nowParts0.hour+":"+nowParts0.minute))); /* Cycle 38 (934) */ /* Cycle 34 (844) */
+    const time=bulkTime||BEST[plat]||"";
+    const schedule={date,time,timezone:bulkTz0};
+    const issue=clockProblem(schedule);
+    if(issue){skipped.push({e,why:issue});return;}
+    /* Cycle 24 (648): past slots are kept as drafts. Use the same
+       absolute time and validation as the single-post composer. */
+    const bulkPast=!!date&&postDueMs(schedule)<=Date.now(); /* Cycle 38 (934) */ /* Cycle 34 (844) */
     /* Cycle 29 (739): draft banne wali lambi line skip nahi hoti,
        sirf ready banne wali par platform had hai. */
     if(charCount(text)>70000||(date&&!bulkPast&&captionLength(plat,text)>LIMITS[plat])){skipped.push({e:e,why:plat+" allows "+LIMITS[plat]+" characters; this entry is "+(captionLength(plat,text)-LIMITS[plat])+" over."});return;}
     if(bulkPast)past++;
     seen.add(bulkKey(plat,date,bulkAccount,text));
-    posts.push({id:uid(),order:nextOrder(),platform:plat,account:bulkAccount,date:date,time:bulkTime||BEST[plat]||"", /* Cycle 38 (934) */status:date&&!bulkPast?"ready":"draft",text:text,media:"",comment:"",recycle:0,workspace_id:null,workspace_name:"",server_id:null,
+    posts.push({id:uid(),order:nextOrder(),platform:plat,account:bulkAccount,date:date,time:time, /* Cycle 38 (934) */status:date&&!bulkPast?"ready":"draft",text:text,media:"",comment:"",recycle:0,workspace_id:null,workspace_name:"",server_id:null,
       /* Cycle 20 (547): bulk post bhi poori shakl mein banti hai */
       post_type:"post",timezone:(document.getElementById("p-tz")||{}).value||"Asia/Karachi",
       history:[{at:karachiDate(),what:"Added by bulk import"}],variants:{},
@@ -6150,6 +6170,7 @@ function clearQueueFilters(render=true){saveAssigneeFilter("");queueDate="";queu
 let bulkPostedPending=false;
 function bulkPostBlock(p){
   if(!isLocalPersonalPost(p))return "team or synced posts";
+  if(isMessageOnly(p.platform))return "WhatsApp messages; use WhatsApp Automation";
   if(p.status!=="ready")return "not Ready";
   if(!savedPostAccount(p))return "missing or unavailable account";
   if(clockProblem(p))return "ambiguous or invalid schedule";
@@ -6190,13 +6211,14 @@ async function bulkStatus(status){
   }
   const snap=JSON.parse(JSON.stringify(posts));
   let done=0,skipped=0; /* Cycle 25 (660) */
-  const skipWhy={date:0,limit:0,future:0,comment:0,account:0,overdue:0,synced:0,time:0}; /* Cycle 17 (472) + Cycle 28 (722) */
+  const skipWhy={date:0,limit:0,future:0,comment:0,account:0,overdue:0,synced:0,time:0,messages:0}; /* Cycle 17 (472) + Cycle 28 (722) */
   let teamSkipped=0;
   const recycleCopies=[];let recycleFull=0; /* Cycle 37 (910) */
   ids.forEach(id=>{const p=posts.find(x=>x.id===id);
     if(p.workspace_id){teamSkipped++;return;}
     if(p.server_id){skipped++;skipWhy.synced++;return;}
     if(p.status===status)return;
+    if(status==="ready"&&isMessageOnly(p.platform)){skipped++;skipWhy.messages++;return;}
     if(status==="ready"&&!p.date){skipped++;skipWhy.date++;return;}
     /* Cycle 15 (410): over the character limit post bulk mein ready/posted
        nahi hoti, warna sync aur scheduler dono par girti thi */
@@ -6226,6 +6248,7 @@ async function bulkStatus(status){
     skipWhy.account?skipWhy.account+" missing or unavailable account":"",
     skipWhy.time?skipWhy.time+" ambiguous or invalid schedule":"",
     skipWhy.overdue?skipWhy.overdue+" overdue; review each post before marking it ready":"",
+    skipWhy.messages?skipWhy.messages+" WhatsApp messages; use WhatsApp Automation":"",
     skipWhy.synced?skipWhy.synced+" synced; update each post individually":""].filter(Boolean).join(", ");
   if(!done)return toast("No posts changed."+(skipped?" "+plural(skipped,"post","posts")+" skipped ("+reasons+").":"")
     +(teamSkipped?" Use the approval workflow to change the status of team posts.":""));
@@ -6748,7 +6771,6 @@ async function applyTryIt(){
     if(backend.token)candidates.push(...connections.filter(c=>c.platform===platform&&c.status==="connected").map(c=>c.handle));
     return candidates.filter((h,i)=>h&&candidates.findIndex(other=>sameAccount(h,other))===i);
   };
-  const isMessageOnly=platform=>platform==="WhatsApp Business";
   const crossRestriction=()=>editId?"Cross-post applies to new posts, not edits."
     :document.getElementById("p-workspace").value?"Team posts use one account at a time."
     :document.getElementById("p-status").value==="posted"?"Posted records are for one account at a time. Choose Draft or Ready to queue side posts.":"";
