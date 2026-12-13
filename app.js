@@ -4674,7 +4674,8 @@ function exportData(){
     try{const v=localStorage.getItem(k);if(v!==null)extra[k]=JSON.parse(v);}catch(e){}});
   const personal=posts.filter(p=>!p.workspace_id);
   const current=editId?preEditDraft:collectComposerDraft();
-  const draft=draftHasContent(current)&&!current.workspace?safeBackupDraft(current):null;
+  const personalDraft=draftHasContent(current)&&!current.workspace?current:store.get("sm-composer-draft-v2",null);
+  const draft=draftHasContent(personalDraft)?safeBackupDraft(personalDraft):null;
   const localIds=new Set(personal.map(x=>String(x.id)));
   const localAssignees=Object.fromEntries(Object.entries(assignees).filter(([id])=>localIds.has(id)));
   const backup={version:1,scope:"personal",exportedAt:new Date().toISOString(),posts:personal.map(personalBackupPost),
@@ -4765,7 +4766,8 @@ function importData(input){
     }
     const liveDraft=editId?preEditDraft:collectComposerDraft();
     let restoredDraft=has("draft")?safeBackupDraft(d.draft):null;
-    if(!draftHasContent(restoredDraft)||liveDraft?.workspace)restoredDraft=null;
+    const draftDeferred=!!liveDraft?.workspace&&draftHasContent(restoredDraft);
+    if(!draftHasContent(restoredDraft)||draftDeferred)restoredDraft=null;
     if(restoredDraft){
       categories.push("1 Composer draft");
       if(draftHasContent(liveDraft))replaced.push("the current Composer draft");
@@ -4774,7 +4776,7 @@ function importData(input){
     const theme=["light","dark"].includes(d.settings?.theme)?d.settings.theme:null;
     const preferences=validateBackupPreferences(d.extra);
     if(theme||Object.keys(preferences).length)categories.push("personal preferences");
-    if(!categories.length)return toast("No restorable personal data found. Nothing was imported.");
+    if(!categories.length)return toast(draftDeferred?"Switch the Composer to Personal, then choose the backup again to restore its draft. Your Team draft has not changed.":"No restorable personal data found. Nothing was imported.");
     const savedState=JSON.stringify(snapshotAll());
     const currentComposer=JSON.stringify(liveDraft);
     const attachmentCount=restoredPosts.filter(p=>/^data:/.test(p.media||"")).length;
@@ -4783,6 +4785,7 @@ function importData(input){
       +(dropped?" "+plural(dropped,"invalid or duplicate record","invalid or duplicate records")+" will be skipped.":"")
       +(attachmentCount?" Includes "+plural(attachmentCount,"device attachment","device attachments")+".":"")
       +(teamIgnored?" "+plural(teamIgnored,"Team post is","Team posts are")+" excluded.":"")
+      +(draftDeferred?" The Personal draft will be skipped. To restore it, cancel and switch the Composer to Personal first.":"")
       +(paused?" "+plural(paused,"queued post returns","queued posts return")+" as drafts.":"")
       +" Unlisted categories and sign-in settings stay unchanged.",{safeDefault:true})))return;
     const snapshot=snapshotAll();
@@ -4820,6 +4823,7 @@ function importData(input){
     }
     renderAll();
     toast("Backup restored."
+      +(draftDeferred?" The Personal draft was skipped; switch the Composer to Personal before restoring it.":"")
       +(changedPrefs?" Reload to apply restored account and schedule preferences.":"")
       +(settingsFailed?" Some preferences could not be saved.":"")
       +(restoredDraft&&draftSaveFault?" Copy the restored draft before closing this tab.":""));
