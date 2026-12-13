@@ -37,11 +37,8 @@
   input,select,textarea{caret-color:var(--color-accent-hover);background:var(--input-bg);border:1px solid var(--color-border-control);color:var(--color-text);border-radius:var(--input-radius);padding:var(--space-2) var(--space-3);font-size:var(--text-base);font-family:inherit;width:100%;transition:border-color var(--duration-fast) var(--ease)}
   input,select{min-height:var(--input-height)}
   textarea{min-height:140px;resize:vertical;line-height:var(--leading-body)}
-  label.flabel{display:block;color:var(--color-text-secondary);font-size:var(--text-sm);font-weight:var(--weight-medium);margin-bottom:var(--space-2)}
+  label.flabel,span.flabel{display:block;color:var(--color-text-secondary);font-size:var(--text-sm);font-weight:var(--weight-medium);margin-bottom:var(--space-2)}
   .row{display:flex;gap:var(--space-2);flex-wrap:wrap;align-items:center}.row>*{width:auto}
-  button.btn,a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;background:var(--button-primary-bg);color:var(--button-primary-text);border:0;border-radius:var(--button-radius);min-height:var(--button-height);padding:0 var(--space-4);font-size:var(--text-base);font-weight:var(--weight-medium);font-family:inherit;cursor:pointer;transition:background var(--duration-fast) var(--ease),transform var(--duration-fast) var(--ease)}
-  button.btn:hover{background:var(--button-primary-bg-hover)}
-  button.btn:active{transform:scale(.98)}
   button.ghost,a.ghost{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;background:transparent;color:var(--color-text-secondary);border:1px solid var(--color-border);border-radius:var(--button-radius);min-height:var(--button-height);padding:0 var(--space-3);font-size:var(--text-base);font-family:inherit;cursor:pointer;transition:border-color var(--duration-fast) var(--ease),color var(--duration-fast) var(--ease)}
   button.ghost:hover,a.ghost:hover{border-color:var(--color-border-strong);color:var(--color-text)}
   button.small{min-height:var(--nav-row-height);padding:0 var(--space-3);font-size:var(--text-sm)}
@@ -185,11 +182,11 @@
   .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   #cmd-open{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);width:calc(100% - var(--space-6));margin:0 var(--space-3) var(--space-4);min-height:38px;padding:0 var(--space-3);background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--button-radius);color:var(--color-text-secondary);font:inherit;font-size:var(--text-base);cursor:pointer;text-align:left}
   #cmd-open:hover{color:var(--color-text);border-color:var(--color-border-strong)}
-  #cmd-open span{font-size:var(--text-sm);border:1px solid var(--color-border-strong);border-radius:var(--radius-sm);padding:1px var(--space-2)}
+
   .onboard{border:1px solid var(--color-border-strong);border-radius:var(--card-radius);padding:var(--space-6);margin-bottom:var(--space-8);background:var(--card-bg)}
   .onboard h2{font-size:var(--text-lg);font-weight:var(--weight-medium);margin-bottom:var(--space-2)}
   .onboard p{color:var(--color-text-secondary);margin-bottom:var(--space-5);max-width:36rem}
-  .onboard ol{list-style:none;display:grid;gap:var(--space-2)}
+  .onboard ol{list-style:none;display:grid;padding:0}
   .onboard li{display:flex;align-items:center;gap:var(--space-4);padding:var(--space-3) 0;border-top:1px solid var(--color-border)}
   .onboard li .step{flex:1;min-width:0}
   .onboard li .step b{font-weight:var(--weight-medium);display:block}
@@ -259,8 +256,6 @@
     #bottomnav button.active{background:var(--color-surface-raised);color:var(--color-text);font-weight:var(--weight-medium)}
     #bottomnav button .bn{display:block;font-size:var(--text-sm);font-variant-numeric:tabular-nums;color:var(--color-warning);min-height:16px}
     #s-composer textarea#p-text{min-height:34vh;font-size:var(--text-read)}
-    .composer-actions{position:sticky;bottom:84px;background:var(--color-bg);padding:var(--space-3) 0;z-index:10}
-    .composer-actions .btn{flex:1;min-height:52px}
     .item .acts button{min-height:44px}
     .cal.week{grid-template-columns:1fr;overflow-x:visible}.cal.week .head{display:none}.cal.week .day{min-height:0}
     dialog.cmd{margin-bottom:auto;margin-top:8vh}
@@ -285,7 +280,6 @@
   .cal .day.blank{background:transparent;border-color:transparent}
   .cal .day.today{border-color:var(--color-accent)}
   .cal .chip{background:var(--color-surface-raised);border-radius:var(--radius-sm);padding:2px var(--space-2)}
-  .previewbox,.panel,.onboard{border-radius:20px}
   .chart .col i{border-radius:6px 6px 0 0}
   @media(max-width:760px){.item{padding:var(--space-4)}.strip>div{min-width:130px;padding:var(--space-4)}}
 
@@ -384,7 +378,6 @@
     #connect-list .item .acts,#s-team .item .acts{justify-content:flex-end;flex-shrink:0}
     /* 112: keyboard ke saath caption tang nahi */
     #s-composer textarea#p-text{min-height:min(34dvh,260px)}
-    .composer-actions{bottom:calc(84px + env(safe-area-inset-bottom))}
   }
   /* Cycle 7 (4): dohraye janay walay inline style ab class hain.
      Sirf dynamic value (bar ki width, platform rang) inline rehti hai. */
@@ -454,7 +447,7 @@ nav button .count{white-space:nowrap}
 nav button{height:auto;min-height:var(--nav-row-height)}
 .list>.conn-group{grid-column:1/-1}
 .toolbar select{min-width:7rem;flex:1 1 7rem}
-.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
 #emp-role{width:100%}
 #s-team .item .acts .plain{min-height:40px;font-size:var(--text-sm)}
 #s-team .item .acts .plain:last-child{color:var(--color-danger)}
@@ -758,3 +751,57 @@ body {
 #cmd-list .cmd-item>span:first-child{min-width:0;overflow-wrap:anywhere}
 #cmd-list .cmd-item .sub2{max-width:100%}
 @media(max-width:390px){#cmd-list .cmd-item{gap:var(--space-2)} .cmd-head #cmd-input{padding-inline:var(--space-3)}}
+
+
+/* Shared workspace patterns: page hierarchy, setup rows, composer and status cards. */
+h1,.pagetitle,.sectitle{font-weight:var(--weight-semibold)}
+:is(button,a).btn{font-size:var(--text-base)}
+#s-dashboard .strip .l{overflow-wrap:anywhere}
+.onboard{padding:var(--space-5);margin-block-end:var(--section-gap);border-color:var(--color-border)}
+.onboard p{margin-block-end:var(--space-3)}
+.onboard li{padding-block:var(--space-3)}
+.onboard .step span{display:block;margin-block-start:var(--space-1)}
+.rail .sectitle,.dash .sectitle{margin-block-start:var(--section-gap)}
+.composer>div{min-inline-size:0}
+.composer-settings-title{font-size:var(--text-lg);font-weight:var(--weight-semibold);margin-block-end:var(--space-4)}
+.composer>.side{background:var(--card-bg);border:1px solid var(--color-border);border-radius:var(--card-radius);padding:var(--surface-gap)}
+.composer-feedback{margin-block-start:var(--space-2);justify-content:space-between}
+.composer-actions{margin-block-start:var(--space-3)}
+.composer-tools{margin-block:var(--space-4);border-block:1px solid var(--color-border)}
+.composer-tools summary{cursor:pointer;min-block-size:var(--control-height);padding-block:var(--space-2);font-weight:var(--weight-medium)}
+.composer-tools[open] .row{padding-block-end:var(--space-3)}
+#s-composer #p-error:empty{margin-block-start:0;min-block-size:0}
+#s-whatsapp .pagehead{margin-block-end:var(--space-4)}
+#s-whatsapp .pagehead .sub{margin-block-end:0}
+#s-whatsapp #wa-facts:empty{display:none}
+@media(max-width:1120px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){
+  #s-composer textarea#p-text{min-block-size:8rem;min-height:8rem}
+  .onboard{padding:var(--surface-gap)}
+  .onboard li{align-items:start;gap:var(--space-2)}
+  .onboard li .step span{max-inline-size:30ch}
+  .app-header .shell-brand-mobile{gap:var(--space-2);min-inline-size:max-content}
+  .app-header .shell-brand-mobile .shell-brand-mark{inline-size:20px;block-size:20px}
+  .app-header #cmd-open{inline-size:min(100%,216px)}
+  .app-header #cmd-open .shell-search-short{font-size:var(--text-base)}
+  .app-header{grid-template-columns:minmax(0,100px) minmax(0,1fr) minmax(0,100px)}
+}
+@media(max-width:420px){.strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:360px){
+  .app-header .shell-brand-mobile span{display:none}
+  .onboard li{flex-wrap:wrap}
+  .onboard li .step{flex-basis:100%}
+}
+
+
+/* Keep the first action and caption legible without crowding the setup fields. */
+.caption-label{margin-block-start:var(--space-4)}
+#s-composer #platform-chips{gap:var(--space-2)}
+#s-composer #p-account{max-inline-size:100%}
+#nav button[aria-current="page"]{font-weight:var(--weight-semibold)}
+#nav .navgroup{font-weight:var(--weight-medium)}
+@media(max-width:760px){
+  #s-composer .sub{margin-block-end:var(--space-4)}
+  #s-composer .composer-actions .btn{flex:1 1 100%}
+  #onboard .row{margin-block-start:var(--space-2)}
+}

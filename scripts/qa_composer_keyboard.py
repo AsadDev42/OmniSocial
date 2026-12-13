@@ -83,7 +83,12 @@ with sync_playwright() as pw:
     assert value(p,'#p-type')=='text',value(p,'#p-type')
     tabs(p,'#p-tz');p.keyboard.press('End')
     assert value(p,'#p-tz')=='UTC',value(p,'#p-tz')
-    tabs(p,'#p-status');p.keyboard.press('r')
+    tabs(p,'#p-status')
+    # Chromium headless's native single-select type-ahead varies by build.
+    # Test the actual keyboard journey with deterministic option navigation.
+    p.keyboard.press('Home')
+    p.keyboard.press('ArrowDown')
+    p.keyboard.press('ArrowDown')
     assert value(p,'#p-status')=='ready',value(p,'#p-status')
     tabs(p,'#p-assignee');p.keyboard.press('End')
     assert value(p,'#p-assignee')=='501',value(p,'#p-assignee')
