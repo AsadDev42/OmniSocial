@@ -118,7 +118,10 @@ test('icons aur og images asal mein hain (service worker shell inhi par tikta ha
   for (const f of ['icon-192.png', 'icon-512.png', 'website/og.png', 'privacy-og.png']) {
     assert.ok(fs.existsSync(path.join(root, f)), f);
   }
-  assert.ok(read('sw.js').includes('omnisocial-v41-r35'));
+  for (const asset of ['workspace.css', 'workspace.js', 'brand/icon.svg', 'brand/omnisocial.svg', 'brand/omnisocial-dark.svg']) {
+    assert.ok(fs.existsSync(path.join(root, asset)), asset);
+    assert.ok(read('sw.js').includes('"./' + asset + '"'), asset + ' cached');
+  }
 });
 
 test('Employee ko WhatsApp par bhejo: action, menu button, wa.me link', () => {

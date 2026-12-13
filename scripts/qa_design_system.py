@@ -58,7 +58,7 @@ with sync_playwright() as playwright:
             if width < 761:
                 page.locator("#more-open").click()
                 sheet = page.locator("#more-sheet")
-                for group in ("Publish", "Audience", "Channels", "Workspace"):
+                for group in ("Planning", "Messaging", "Channels", "Workspace"):
                     expect(sheet.get_by_role("group", name=group, exact=True)).to_be_visible()
                 sheet.get_by_role("button", name="Search or run an action").click()
                 expect(page.locator("#cmd-input")).to_be_focused()

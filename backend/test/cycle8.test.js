@@ -60,12 +60,13 @@ test('Cycle8 82/123: CSP sakht, inline handler/style nahi, CSS/JS alag files', (
   const idx = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const appJs = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.ok(idx.includes('app.css') && idx.includes('app.js') && idx.includes('theme.js'));
-  // Keep the HTML budget bounded after semantic navigation and review controls.
-  assert.ok(idx.length < 63500, 'tool HTML chhota ho gaya: ' + idx.length);
+  // Keep the structural workspace additions within a strict HTML budget.
+  assert.ok(Buffer.byteLength(idx) < 70000, 'app HTML exceeds 70 KB: ' + Buffer.byteLength(idx));
+  assert.ok(idx.includes('href="workspace.css"') && idx.includes('src="workspace.js" defer'));
   assert.ok(!/\bon(click|change|input|focus)="/.test(appJs));
   assert.ok(appJs.includes('data-act') && appJs.includes('const ACTIONS='));
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  for (const f of ['./app.css', './app.js', './theme.js', './website/website.css', './website/website.js']) {
+  for (const f of ['./app.css', './app.js', './workspace.css', './workspace.js', './theme.js', './website/website.css', './website/website.js']) {
     assert.ok(sw.includes(f), 'sw shell ' + f);
   }
 });

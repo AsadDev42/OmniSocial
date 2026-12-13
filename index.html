@@ -35,30 +35,31 @@
 <link rel="stylesheet" href="design-tokens.css">
 <link rel="stylesheet" href="preview.css">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="workspace.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <!-- Navigation icon geometry: lucide-static 1.91.0, ISC; see vendor/design/Lucide-LICENSE.txt. -->
 <aside class="app-sidebar" aria-label="Workspace sidebar">
-  <div class="sidebar-top"><div class="shell-brand"><img class="shell-brand-mark" src="icon-192.png" width="26" height="26" alt=""><span>OmniSocial</span></div>
+  <div class="sidebar-top"><div class="shell-brand"><img class="workspace-wordmark mark-light" src="brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="workspace-wordmark mark-dark" src="brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"><img class="shell-brand-mark workspace-mark-compact" src="brand/icon.svg" width="26" height="26" alt="OmniSocial"></div>
     <button type="button" id="sidebar-toggle" class="plain" aria-controls="nav" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar">
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14"/></svg>
     </button></div>
   <nav id="nav" aria-label="Workspace sections">
     <div class="shell-nav-group" role="group" aria-labelledby="nav-group-work">
-      <div class="navgroup" id="nav-group-work">Publish</div>
+      <div class="navgroup" id="nav-group-work">Planning</div>
       <button type="button" data-s="dashboard" class="active" aria-current="page"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#layout-grid"/></svg><span class="shell-nav-label">Overview</span></button>
       <button type="button" data-s="composer"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#square-pen"/></svg><span class="shell-nav-label">Compose</span><span class="count" id="nav-composer"></span></button>
-      <button type="button" data-s="queue"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#list-ordered"/></svg><span class="shell-nav-label">Post queue</span><span class="count" id="nav-queue"></span></button>
+      <button type="button" data-s="queue"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#list-ordered"/></svg><span class="shell-nav-label">Queue</span><span class="count" id="nav-queue"></span></button>
       <button type="button" data-s="calendar"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#calendar-days"/></svg><span class="shell-nav-label">Calendar</span><span class="count" id="nav-calendar"></span></button>
     </div>
     <div class="shell-nav-group" role="group" aria-labelledby="nav-group-audience">
-      <div class="navgroup" id="nav-group-audience">Audience</div>
+      <div class="navgroup" id="nav-group-audience">Messaging</div>
       <button type="button" data-s="outreach"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#send"/></svg><span class="shell-nav-label">Outreach</span><span class="count" id="nav-outreach"></span></button>
       <button type="button" data-s="whatsapp"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#message-circle"/></svg><span class="shell-nav-label">WhatsApp</span><span class="count" id="nav-whatsapp"></span></button>
     </div>
     <div class="shell-nav-group" role="group" aria-labelledby="nav-group-channels">
-      <div class="navgroup" id="nav-group-channels">Channels</div>
+      <div class="navgroup" id="nav-group-channels">Channels and results</div>
       <button type="button" data-s="accounts"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#contact"/></svg><span class="shell-nav-label">Accounts</span><span class="count" id="nav-accounts"></span></button>
       <button type="button" data-s="connect" hidden>Connections<span class="count" id="nav-connect"></span></button>
       <button type="button" data-s="analytics"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#chart-no-axes-column"/></svg><span class="shell-nav-label">Analytics</span><span class="count" id="nav-analytics"></span></button>
@@ -80,43 +81,54 @@
   </div>
 </aside>
 <header class="app-header" aria-label="Workspace header">
-  <div class="shell-brand shell-brand-mobile"><img class="shell-brand-mark" src="icon-192.png" width="26" height="26" alt=""><span>OmniSocial</span></div>
+  <div class="shell-brand shell-brand-mobile"><img class="workspace-wordmark mark-light" src="brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="workspace-wordmark mark-dark" src="brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"><img class="shell-brand-mark workspace-mark-compact" src="brand/icon.svg" width="26" height="26" alt="OmniSocial"></div>
   <button type="button" id="cmd-open" aria-label="Search workspace" aria-haspopup="dialog" aria-controls="cmd" aria-keyshortcuts="Control+K Meta+K"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#search"/></svg><span class="shell-search-label">Search workspace</span><span class="shell-search-short">Search</span><kbd>Ctrl K</kbd></button>
 </header>
 <main id="main" tabindex="-1">
   <section id="s-dashboard" class="section active">
-    <div class="pagehead"><div><h1 id="dash-title">Overview</h1><p class="sub" id="dash-sub"></p></div>
-      <button class="btn" type="button" data-act="openSection" data-ev="click" data-args='["composer"]'>New post</button></div>
-    <div id="onboard"></div>
-    <div class="strip" id="dash-stats"></div>
-    <div class="dash">
-      <div>
-        <h2 class="sectitle">Upcoming posts</h2>
+    <div class="workspace-intro">
+      <div class="workspace-intro-title"><h1 id="dash-title">Overview</h1><p id="dash-sub" class="sub"></p></div>
+      <button type="button" class="btn" data-act="openSection" data-ev="click" data-args='["composer"]'>New post</button>
+    </div>
+    <div class="workspace-board">
+      <section class="workspace-surface workspace-next" aria-labelledby="next-posts-title">
+        <div class="workspace-surface-head"><div><h2 id="next-posts-title">Next in your queue</h2><p>Reopen a draft or check a planned post.</p></div><button type="button" class="plain" data-queue-view="all">View queue →</button></div>
         <div class="list" id="dash-next"></div>
-        <h2 class="sectitle">Followers by platform</h2>
-        <div id="dash-chart"></div>
-        <h2 class="sectitle">Follow-up due</h2>
-        <div class="list" id="dash-due"></div>
-        <h2 class="sectitle">Outreach status</h2>
-        <div class="list" id="dash-outreach"></div>
-      </div>
-      <div class="rail">
-        <h2 class="sectitle">Suggested posting times (Pakistan)</h2>
-        <div class="times" id="best-times"></div>
-        <h2 class="sectitle">Reminders</h2>
-        <div class="times">
-          <div><span>Outreach follow-up</span><b>3 days, then 4 more</b></div>
-          <div><span>DM tab</span><b>General, not Primary</b></div>
-          <div><span>Backup</span><b>Export from Library</b></div>
+        <div class="workspace-setup" id="onboard"></div>
+      </section>
+      <section class="workspace-surface workspace-actions" aria-labelledby="workspace-actions-title">
+        <div class="workspace-surface-head"><div><h2 id="workspace-actions-title">Pick up where you left off</h2><p>Jump straight to the work that needs you.</p></div></div>
+        <div class="workspace-action-list">
+          <button type="button" data-queue-view="draft"><span><b>Open drafts</b><small>Finish a caption or add a date</small></span><span aria-hidden="true">→</span></button>
+          <button type="button" data-queue-view="review"><span><b>In review</b><small>See posts waiting for a decision</small></span><span aria-hidden="true">→</span></button>
+          <button type="button" data-queue-view="ready"><span><b>Ready to publish</b><small>Ready is not published</small></span><span aria-hidden="true">→</span></button>
+          <button type="button" data-outreach-due><span><b>Follow-ups due</b><small>Record replies and follow-ups</small></span><span aria-hidden="true">→</span></button>
         </div>
-      </div>
+      </section>
+    </div>
+    <section class="workspace-rollup" aria-labelledby="workspace-state-title">
+      <h2 id="workspace-state-title">Workspace at a glance</h2>
+      <div class="strip" id="dash-stats"></div>
+    </section>
+    <div class="workspace-board workspace-secondary">
+      <section class="workspace-surface" aria-labelledby="follow-up-title">
+        <div class="workspace-surface-head"><div><h2 id="follow-up-title">Follow-up due</h2><p>Messages are logged here, not sent automatically.</p></div></div>
+        <div class="list" id="dash-due"></div>
+        <h3 class="sectitle">Outreach status</h3><div class="list" id="dash-outreach"></div>
+      </section>
+      <section class="workspace-surface" aria-labelledby="followers-title">
+        <div class="workspace-surface-head"><div><h2 id="followers-title">Followers by platform</h2></div><button type="button" class="plain" data-act="openSection" data-ev="click" data-args='["analytics"]'>Open analytics</button></div>
+        <div id="dash-chart"></div>
+        <h3 class="sectitle">Suggested posting times (Pakistan)</h3><div class="times" id="best-times"></div>
+        <h3 class="sectitle">Reminders</h3><div class="times"><div><span>Outreach follow-up</span><b>3 days, then 4 more</b></div><div><span>DM tab</span><b>General, not Primary</b></div><div><span>Backup</span><b>Export from Library</b></div></div>
+      </section>
     </div>
   </section>
 
   <section id="s-composer" class="section">
     <div class="pagehead"><div><h2 class="pagetitle">Compose</h2><p class="sub">Draft a post. A connected provider is only needed for automatic publishing.</p></div></div>
     <div class="composer">
-      <div class="composer-main"><h3 class="composer-settings-title">Caption and destinations</h3>
+      <div class="composer-main"><h3 class="composer-settings-title">Write your post</h3>
         <label class="flabel caption-label" for="p-text">Caption</label>
         <textarea id="p-text" aria-label="Caption" spellcheck="true" required placeholder="Write the opening line of your post."></textarea>
         <div class="charbar" role="progressbar" aria-label="Character limit" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="p-bar-wrap"><i id="p-bar"></i></div>
@@ -125,6 +137,14 @@
           <span class="meta-text" id="draft-state" role="status"></span>
       </div>
         <button type="button" class="ghost small composer-review-jump" data-act="focusComposerReview" data-ev="click">Skip to review</button>
+        <div class="field"><label class="flabel" for="p-media">Media</label>
+          <input id="p-media-file" type="file" accept="image/*,video/*" aria-label="Choose media from your device">
+          <p class="hintline">Attach a small image or video (up to 1.5 MB), or paste a media link.</p>
+          <input id="p-media" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Media link" placeholder="https://example.com/media">
+          <div class="row"><span class="meta-text" id="attached-media" role="status"></span><button type="button" class="plain" id="remove-media" hidden data-act="removeComposerMedia" data-ev="click">Remove media</button></div></div>
+        <div class="field"><label class="flabel" for="p-comment">First comment or hashtags</label>
+          <input id="p-comment" aria-describedby="first-comment-count" autocapitalize="off" spellcheck="false" aria-label="First comment or hashtags" placeholder="#videoeditor #reels"><p class="hintline" id="first-comment-count"></p><div class="chips" id="tag-suggest" aria-label="Hashtag sets"></div></div>
+        <h3 class="composer-settings-title workbench-rule">Choose destinations</h3>
         <span class="flabel" id="platform-label">Platform</span>
         <div class="chips" id="platform-chips" role="group" aria-labelledby="platform-label"></div>
         <div class="field mw420"><label class="flabel" for="p-account">Account</label>
@@ -143,6 +163,11 @@
         <div class="field"><span class="flabel">Also queue for</span>
           <div class="chips" id="cross-chips" role="group" aria-label="Cross-post platforms"></div>
           <p class="hintline" id="cross-hint"></p><div id="cross-targets"></div></div>
+      </div>
+      <div class="side">
+        <div class="field sr-only" aria-hidden="true"><label class="flabel" for="p-platform">Platform</label>
+          <select id="p-platform" tabindex="-1"><option>Instagram</option><option>LinkedIn</option><option>Facebook</option><option>YouTube</option><option>TikTok</option><option>X (Twitter)</option><option>Threads</option></select></div>
+        <h3 class="composer-settings-title">Post preview</h3>
         <div class="previewbox" aria-label="Post preview">
           <div class="pv-head"><span class="who" id="pv-who">Preview</span>
             <label class="sr-only" for="pv-select">Preview platform</label><select id="pv-select" aria-label="Preview platform" class="sel-auto"></select>
@@ -151,19 +176,16 @@
           <div class="pv-media" id="pv-media" hidden></div>
           <div class="pv-foot"><span id="pv-count"></span><span id="pv-when"></span><span id="pv-comment"></span></div>
       </div>
-      </div>
-      <div class="side">
-        <div class="field sr-only" aria-hidden="true"><label class="flabel" for="p-platform">Platform</label>
-          <select id="p-platform" tabindex="-1"><option>Instagram</option><option>LinkedIn</option><option>Facebook</option><option>YouTube</option><option>TikTok</option><option>X (Twitter)</option><option>Threads</option></select></div>
-        <h3 class="composer-settings-title">Media and schedule</h3>
+        <h3 class="composer-settings-title">Schedule and review</h3>
 <div class="field" id="wa-compose-next" hidden>
 <p class="hintline">WhatsApp messages and templates are not feed posts. Save a draft here or use WhatsApp Automation.</p>
 <button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["whatsapp"]'>Open WhatsApp Automation</button>
 </div>
         <div class="field"><label class="flabel" for="p-type">Post type</label>
           <select id="p-type"><option value="post">Post</option><option value="reel">Reel / Short</option><option value="story">Story</option><option value="carousel">Carousel</option><option value="video">Long video</option><option value="text">Text only</option></select></div>
-        <div class="field"><label class="flabel" for="p-date">Date</label><input type="date" id="p-date" aria-label="Post date"></div>
+        <div class="workbench-date-pair"><div class="field"><label class="flabel" for="p-date">Date</label><input type="date" id="p-date" aria-label="Post date"></div>
         <div class="field"><label class="flabel" for="p-time">Time</label><input type="time" id="p-time" step="60" aria-label="Post time"></div>
+        </div>
         <div class="field"><button type="button" class="ghost" data-act="bestTime" data-ev="click">Suggest a posting time</button>
         <p class="hintline" id="best-hint"></p></div>
         <div class="field"><label class="flabel" for="p-tz">Timezone</label>
@@ -186,15 +208,9 @@
             <button type="button" id="p-add-employee" class="ghost" aria-haspopup="dialog" aria-controls="emp-dialog" data-act="openEmployeeFromComposer" data-ev="click">Add local assignee</button>
       </div>
       </div>
-        <div class="field"><label class="flabel" for="p-media">Media</label>
-          <input id="p-media-file" type="file" accept="image/*,video/*" aria-label="Choose media from your device">
-          <p class="hintline">Attach a small image or video (up to 1.5 MB), or paste a media link.</p>
-          <input id="p-media" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Media link" placeholder="https://example.com/media">
-          <div class="row"><span class="meta-text" id="attached-media" role="status"></span><button type="button" class="plain" id="remove-media" hidden data-act="removeComposerMedia" data-ev="click">Remove media</button></div></div>
-        <div class="field"><label class="flabel" for="p-comment">First comment or hashtags</label>
-          <input id="p-comment" aria-describedby="first-comment-count" autocapitalize="off" spellcheck="false" aria-label="First comment or hashtags" placeholder="#videoeditor #reels"><p class="hintline" id="first-comment-count"></p><div class="chips" id="tag-suggest" aria-label="Hashtag sets"></div></div>
         <div class="field"><label class="flabel" for="p-recycle">Draft after publishing</label>
           <select id="p-recycle"><option value="0">No repeat</option><option value="7">After 7 days</option><option value="14">After 14 days</option><option value="30">After 30 days</option></select></div>
+        <h3 class="composer-settings-title workbench-rule">Platform-specific captions</h3>
         <div class="field"><label class="flabel" for="p-variant-x">X caption (optional)</label>
           <input id="p-variant-x" autocomplete="off" placeholder="Uses main caption if blank"></div>
         <div class="field"><label class="flabel" for="p-variant-li">LinkedIn Profile caption</label>
@@ -233,7 +249,8 @@
   </section>
 
   <section id="s-queue" class="section">
-    <div class="pagehead"><div><h2 class="pagetitle">Post queue</h2><p class="sub">Ready means planned, not published. Use move buttons or drag.</p></div></div>
+    <div class="pagehead"><div><h2 class="pagetitle">Post queue</h2><p class="sub">Plan, review, and reopen drafts. Ready does not mean published.</p></div></div>
+    <div class="workspace-planner-head"><div class="plan-switch" role="group" aria-label="Planning views"><button type="button" data-plan-view="queue" aria-pressed="true">Queue</button><button type="button" data-plan-view="calendar" aria-pressed="false">Calendar</button><button type="button" data-plan-view="review" aria-pressed="false">In review</button></div><button type="button" class="btn" data-act="openSection" data-ev="click" data-args='["composer"]'>New post</button></div>
     <button type="button" class="ghost small qfilter-btn" id="q-filter-toggle" aria-controls="q-toolbar q-chips" aria-expanded="false" data-act="toggleQueueFilter" data-ev="click" data-args='["$this"]'>Filters</button>
     <div class="toolbar" id="q-toolbar">
       <input id="q-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search posts" placeholder="Search posts ( / )" data-act="debouncedRender" data-ev="input" data-args='["renderPosts"]'>
@@ -266,8 +283,9 @@
 
   <section id="s-calendar" class="section">
     <div class="pagehead"><div><h2 class="pagetitle">Calendar</h2><p class="sub" id="cal-title"></p></div></div>
+    <div class="workspace-planner-head"><div class="plan-switch" role="group" aria-label="Planning views"><button type="button" data-plan-view="queue" aria-pressed="false">Queue</button><button type="button" data-plan-view="calendar" aria-pressed="true">Calendar</button><button type="button" data-plan-view="review" aria-pressed="false">In review</button></div><button type="button" class="btn" data-act="openSection" data-ev="click" data-args='["composer"]'>New post</button></div>
     <div class="row mb4">
-      <span class="chips" role="group" aria-label="Calendar view"><button type="button" class="chipbtn" id="cal-view-month" aria-pressed="true" data-act="setCalView" data-ev="click" data-args='["month"]'>Calendar</button><button type="button" class="chipbtn" id="cal-view-week" aria-pressed="false" data-act="setCalView" data-ev="click" data-args='["week"]'>Week</button></span>
+      <span class="chips" role="group" aria-label="Calendar view"><button type="button" class="chipbtn" id="cal-view-month" aria-pressed="true" data-act="setCalView" data-ev="click" data-args='["month"]'>Month</button><button type="button" class="chipbtn" id="cal-view-week" aria-pressed="false" data-act="setCalView" data-ev="click" data-args='["week"]'>Week</button></span>
       <button type="button" class="ghost small" id="cal-prev" data-act="calMove" data-ev="click" data-args='[-1]'>Previous month</button>
       <button type="button" class="ghost small" id="cal-now" data-act="calMove" data-ev="click" data-args='[0]'>Today</button>
       <button type="button" class="ghost small" id="cal-next" data-act="calMove" data-ev="click" data-args='[1]'>Next month</button>
@@ -282,25 +300,22 @@
 
   <section id="s-accounts" class="section">
     <div class="pagehead">
-      <div>
-        <div class="pagehead"><div><h2 class="pagetitle">Social accounts</h2><p class="sub">Add and organize the accounts you use in posts. Manage provider access and reconnect accounts under Connections.</p></div></div>
-      </div>
+      <div><h2 class="pagetitle">Social accounts</h2><p class="sub">Add and organize the accounts you use in posts. Manage provider access and reconnect accounts under Connections.</p></div>
       <div class="row shell-page-actions">
         <button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["connect"]'>Manage connections</button>
         <button type="button" class="btn" id="add-account-btn">Add account</button>
       </div>
     </div>
-    <div class="toolbar"><input id="acc-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search accounts" placeholder="Search accounts" data-act="debouncedRender" data-ev="input" data-args='["renderAccounts"]'><select id="acc-group" aria-label="Filter by category" data-act="renderAccounts" data-ev="change"><option value="">All categories</option><option value="video">Video</option><option value="text">Text</option><option value="chat">Messaging</option></select>
+    <div class="workspace-form-band account-workbench"><div class="toolbar"><input id="acc-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search accounts" placeholder="Search accounts" data-act="debouncedRender" data-ev="input" data-args='["renderAccounts"]'><select id="acc-group" aria-label="Filter by category" data-act="renderAccounts" data-ev="change"><option value="">All categories</option><option value="video">Video</option><option value="text">Text</option><option value="chat">Messaging</option></select>
       <select id="acc-conn" aria-label="Filter by connection status" data-act="renderAccounts" data-ev="change"><option value="">All statuses</option><option value="connected">Connected</option><option value="local_mark">Marked locally</option><option value="manual">Manual only</option><option value="disconnected">Not connected</option></select>
       <span class="resultcount" id="acc-count" role="status"></span></div>
     <div class="list" id="accounts-list"></div>
-  </section>
+  </div>
+</section>
 
   <section id="s-connect" class="section">
     <div class="pagehead">
-      <div>
-        <div class="pagehead"><div><h2 class="pagetitle">Connections</h2><p class="sub">Sign in through each account’s provider. Do not enter your social account password here.</p></div></div>
-      </div>
+      <div><h2 class="pagetitle">Connections</h2><p class="sub">Sign in through each account’s provider. Do not enter your social account password here.</p></div>
       <div class="row shell-page-actions">
         <button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["accounts"]'>Back to accounts</button>
       </div>
@@ -315,7 +330,7 @@
         <button type="button" class="ghost" data-act="openSettings" data-ev="click" data-args='[true]'>Sign in to the server</button>
       </div>
     </div>
-    <div class="toolbar">
+    <div class="workspace-form-band account-workbench"><div class="toolbar">
       <input id="conn-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search platforms" placeholder="Search platforms, e.g. Pinterest" data-act="debouncedRender" data-ev="input" data-args='["renderConnect"]'>
       <select id="conn-filter" aria-label="Filter by connection status" data-act="renderConnect" data-ev="change">
         <option value="">All platforms</option>
@@ -329,10 +344,13 @@
       <button type="button" class="ghost small" data-act="addAccountConnect" data-ev="click" data-args='["$this"]'>Add another account</button>
     </div>
     <div class="list" id="connect-list"></div>
-  </section>
+  </div>
+</section>
 
 <section id="s-outreach" class="section">
 <div class="pagehead"><div><h2 class="pagetitle">Brand outreach</h2><p class="sub">Log messages you sent elsewhere. Follow up after 3 days, then 4 days after the first follow-up.</p></div></div>
+<div class="workspace-context-links" aria-label="Messaging workflows"><a class="ghost" href="#manual-inbox-title" data-in-page="manual-inbox-title">Go to manual inbox</a><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["whatsapp"]'>WhatsApp automation</button></div>
+<div class="workspace-form-band"><h3>Record a sent message</h3>
 <div class="row row-end">
 <div class="grow200"><label class="flabel" for="o-brand">Brand username</label>
 <input id="o-brand" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Brand username" placeholder="@brand"></div>
@@ -345,6 +363,7 @@
 <input id="o-issue" autocomplete="off" aria-label="Website issue" placeholder="Example: The menu page loads slowly"></div>
 <button type="button" class="btn" data-act="addOutreach" data-ev="click">Record sent message</button>
 </div>
+</div>
 <div class="toolbar">
 <input id="o-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search brands" placeholder="Search brands" data-act="debouncedRender" data-ev="input" data-args='["renderOutreach"]'>
 <select id="o-filter" aria-label="Filter by status" data-act="renderOutreach" data-ev="change"><option value="">All statuses</option><option value="due">Follow-up due</option><option value="sent">Message sent</option><option value="followup">Follow-up 1</option><option value="followup2">Follow-up 2</option><option value="replied">Replied</option><option value="closed">Closed</option></select>
@@ -352,7 +371,7 @@
 <span class="resultcount" id="o-count" role="status"></span>
 </div>
 <div class="list" id="outreach-list"></div>
-<h2 class="sectitle" id="manual-inbox-title">Manual inbox</h2>
+<h2 class="sectitle" id="manual-inbox-title" tabindex="-1">Manual inbox</h2>
 <p class="sub mb3">Log DMs and comments. OmniSocial does not fetch or send them.</p>
 <div class="row row-end">
 <div class="grow160"><label class="flabel" for="in-platform">Platform</label>
@@ -378,7 +397,9 @@
 
 
   <section id="s-analytics" class="section">
-    <div class="pagehead"><div><h2 class="pagetitle">Analytics</h2><p class="sub">Manual and provider records.</p></div></div>
+    <div class="pagehead"><div><h2 class="pagetitle">Analytics</h2><p class="sub">Compare performance and see which figures were recorded manually.</p></div></div>
+    <div class="workspace-context-links"><a class="ghost" href="#record-metrics-title" data-in-page="record-metrics-title">Record metrics</a></div>
+    <div class="workspace-form-band analytics-workbench">
     <div class="an-range" role="group" aria-label="Date range">
       <button type="button" class="chipbtn" data-range="7" aria-pressed="false" data-act="setAnalyticsRange" data-ev="click" data-args='[7]'>7 days</button>
       <button type="button" class="chipbtn" data-range="30" aria-pressed="true" data-act="setAnalyticsRange" data-ev="click" data-args='[30]'>30 days</button>
@@ -391,7 +412,9 @@
     <div id="an-detail"></div>
     <h2 class="sectitle">Platform comparison</h2>
     <div class="an-tablewrap" id="an-compare"></div>
-    <h2 class="sectitle">Record metrics</h2>
+    </div>
+    <div class="workspace-form-band analytics-entry">
+    <h2 class="sectitle" id="record-metrics-title" tabindex="-1">Record metrics</h2>
     <p class="sub">Dates use Karachi time. Leave unknown metrics blank.</p>
     <div class="row row-end6">
       <div><label class="flabel" for="a-platform">Platform</label>
@@ -411,6 +434,7 @@
       <input id="a-posts" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Posts (last 7 days)" placeholder="Posts" class="w110"></div>
       <button type="button" class="btn" data-act="addStat" data-ev="click">Save</button><button type="button" class="ghost" id="a-cancel-edit" data-act="cancelStatEdit" data-ev="click" hidden>Cancel edit</button>
     </div>
+    </div>
     <div class="toolbar">
       <input id="a-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search records" placeholder="Search records" data-act="debouncedRender" data-ev="input" data-args='["renderStats"]'>
       <select id="a-filter" aria-label="Filter by platform" data-act="renderStats" data-ev="change"><option value="">All platforms</option></select>
@@ -424,7 +448,7 @@
 
 
   <section id="s-whatsapp" class="section">
-    <div class="pagehead"><div><h2 class="pagetitle">WhatsApp automation</h2><p class="sub">Manage replies, approvals and orders in the companion inbox.</p></div></div>
+    <div class="pagehead"><div><h2 class="pagetitle">WhatsApp automation</h2><p class="sub">Handle replies, templates and orders in the companion inbox. This is separate from the post queue.</p></div></div>
     <div class="panel wa-setup" data-wa-state="unchecked">
       <div class="wa-setup-head"><div><h3>Connect the companion service</h3>
         <p class="hintline">Live messages require a verified number in Meta WhatsApp Business.</p></div>
@@ -466,15 +490,18 @@
 <div class="pagehead">
 <div>
 <div lang="en" class="employee-copy"><h2 class="pagetitle">Team members</h2>
-<p class="sub">Assign drafts locally, or invite people to an online workspace.</p></div>
+<p class="sub">Keep on-device assignments separate from shared workspace access.</p></div>
 </div>
 <button type="button" class="btn" id="emp-open" lang="en" aria-haspopup="dialog" aria-controls="emp-dialog" aria-describedby="local-assignment-scope" data-act="toggleEmployeeForm" data-ev="click">Add local assignee</button>
 </div>
+<div class="workspace-context-links"><a class="ghost" href="#workspace-access-title" data-in-page="workspace-access-title">Go to workspace access</a></div>
+<div class="team-access-grid">
 <div class="panel team-local"><h2 class="sectitle" id="emp-title" lang="en">Local team members</h2>
 <p id="local-assignment-scope" class="hintline">For assignments on this device. Adding someone here does not give them online access.</p>
 <div class="list" id="emp-list"></div>
 </div>
-<h2 class="sectitle">Workspace access</h2>
+<div class="team-online-panel">
+<h2 class="sectitle" id="workspace-access-title" tabindex="-1">Online workspace access</h2>
 <p class="sub">Editors submit posts for review. Admins and owners can approve them; viewers have read-only access. Sign in to use online workspaces.</p>
 <div class="panel mb6">
 <div class="fwmed" id="team-ws-name">Workspace</div>
@@ -521,10 +548,16 @@
 <h2 class="sectitle">Activity log</h2>
 <p class="sub mb3">Connection, invitation, approval and role changes. Only admins and owners can view this log.</p>
 <div class="list" id="team-audit"></div>
+</div>
+</div>
 </section>
 
   <section id="s-library" class="section">
     <div class="pagehead"><div><h2 class="pagetitle">Library</h2><p class="sub">Save reusable content.</p></div></div>
+    <div class="workspace-context-links" aria-label="Library shortcuts">
+      <a class="ghost" href="#library-backup-title" data-in-page="library-backup-title">Backups</a>
+      <a class="ghost" href="#backend-anchor" data-in-page="backend-anchor">Server settings</a>
+    </div>
     <div class="toolbar"><input id="lib-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search library" placeholder="Search saved items" data-act="debouncedRender" data-ev="input" data-args='["renderLibrary"]'><span class="resultcount" id="lib-count" role="status"></span></div>
     <h2 class="sectitle">Link in bio</h2>
     <p class="sub mb3">Copy links to your profile. No page is published.</p>
@@ -573,7 +606,7 @@
       <p class="sub">Choose your daily posting slots. In Composer, use the next open slot to schedule a post.</p>
       <div class="row"><input id="slot-times" aria-label="Queue times, separated by commas" placeholder="09:00, 13:00, 19:00">
       <button type="button" class="btn" id="slot-save">Save time slots</button></div>
-      <h2 class="sectitle">Data backup</h2>
+      <h2 class="sectitle" id="library-backup-title" tabindex="-1">Data backup</h2>
     <p class="sub mb4">Back up personal records. Team posts and sign-in settings are excluded. <span id="backup-note" role="status"></span></p>
     <div class="row">
       <button type="button" class="ghost" data-act="exportData" data-ev="click">Export backup</button>
@@ -618,15 +651,15 @@
 <nav id="bottomnav" aria-label="Primary navigation">
   <button type="button" data-s="dashboard" class="active" aria-current="page"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#layout-grid"/></svg><span class="shell-bottom-label">Overview</span></button>
   <button type="button" data-s="composer"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#square-pen"/></svg><span class="shell-bottom-label">Compose</span></button>
-  <button type="button" data-s="queue"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#list-ordered"/></svg><span class="shell-bottom-label">Queue</span><span class="bn" id="bn-queue"></span></button>
+  <button type="button" data-s="queue"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#list-ordered"/></svg><span class="shell-bottom-label">Plan</span><span class="bn" id="bn-queue"></span></button>
   <button type="button" data-s="whatsapp"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#message-circle"/></svg><span class="shell-bottom-label">WhatsApp</span></button>
   <button type="button" id="more-open" aria-haspopup="dialog" aria-controls="more-sheet"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#ellipsis"/></svg><span class="shell-bottom-label">More</span><span class="bn" id="bn-due"></span></button>
 </nav>
 <dialog class="cmd" id="more-sheet" aria-labelledby="more-title">
   <div class="row sheet-head"><h2 id="more-title" class="sheet-title">Workspace menu</h2><button type="button" class="ghost small" data-act="closeDialog" data-ev="click" data-args='["more-sheet"]' >Close</button></div>
   <div class="cmd-list" id="more-list">
-    <div class="more-group" role="group" aria-label="Publish"><p>Publish</p><button type="button" class="cmd-item" data-more-section="calendar" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","calendar"]'>Calendar</button></div>
-    <div class="more-group" role="group" aria-label="Audience"><p>Audience</p><button type="button" class="cmd-item" data-more-section="outreach" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","outreach"]'>Outreach</button></div>
+    <div class="more-group" role="group" aria-label="Planning"><p>Planning</p><button type="button" class="cmd-item" data-more-section="calendar" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","calendar"]'>Calendar</button></div>
+    <div class="more-group" role="group" aria-label="Messaging"><p>Messaging</p><button type="button" class="cmd-item" data-more-section="outreach" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","outreach"]'>Outreach</button></div>
     <div class="more-group" role="group" aria-label="Channels"><p>Channels</p>
       <button type="button" class="cmd-item" data-more-section="accounts" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","accounts"]'>Accounts</button>
       <button type="button" class="cmd-item" data-more-section="analytics" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","analytics"]'>Analytics</button></div>
@@ -728,5 +761,6 @@
 <script src="backend/vendor/x-text.js" defer></script>
 <script src="backend/vendor/post-clock.js" defer></script>
 <script src="app.js" defer></script>
+<script src="workspace.js" defer></script>
 </body>
 </html>
