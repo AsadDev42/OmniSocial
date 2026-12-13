@@ -1,5 +1,26 @@
 # OmniSocial — Changelog
 
+## Cycle 42 — responsive redesign, English interface (2026-12-13)
+
+- The whole interface is now English: app, help pages, manifests, docs and
+  backend messages. The WhatsApp bot still replies to customers in Roman
+  Urdu on purpose, and says so in its section.
+- `app.css` was rewritten as one ordered file (base, shell, type, controls,
+  surfaces, sections, overlays, utilities, responsive, accessibility) using
+  layout tokens from `design-tokens.css`: sidebar width, content width,
+  rail widths and page padding. Breakpoints: phone 600, compact 900, narrow
+  laptop 1100, desktop 1440. Documented in DESIGN-SYSTEM.md.
+- Laptop and Mac screens: content is centered with a readable maximum
+  width, the dashboard and composer keep a side rail, and at 1440 and up the
+  rails and the connect list get more room.
+- Phone and tablet: no horizontal scroll on any section at 375 and 768. Queue
+  and team rows wrap their buttons in place, the month calendar shows a dot
+  per day, the stat strip stays in one row on tablets, and tap targets are
+  44px on touch screens.
+- Fixed a layout bug from cycle 41 where row buttons wrapped into a second
+  column and pushed the page wider than the screen on phones.
+- Service worker cache is now `omnisocial-v42`.
+
 ## Cycle 41 — product audit: team, WhatsApp, design (2026-12-13)
 
 - Meri team: Team page par "Employee add karo" ka button aur form

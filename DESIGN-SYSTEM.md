@@ -1,34 +1,34 @@
 # OmniSocial Design System
 
-Do skills par bana hai:
+It is built on two skills:
 
 - **UI/UX Pro Max** (nextlevelbuilder/ui-ux-pro-max-skill, MIT) — design intelligence,
   three-layer tokens (primitive → semantic → component), component states,
   accessibility checks.
-- **Unslop** (heydamir/unslop, Damir Sokolovsky, CC BY 4.0) — AI slop khatam karna:
-  quiet chrome, aik accent, asal hierarchy, whitespace, koi generic gradient/emoji/glow nahi.
+- **Unslop** (heydamir/unslop, Damir Sokolovsky, CC BY 4.0) — removing AI slop:
+  quiet chrome, one accent, real hierarchy, whitespace, no generic gradient/emoji/glow.
 
-Tokens ki asal file: `design-tokens.css` — tool (`index.html`) aur website
-(`website/index.html`) dono yehi use karte hain. Hardcoded rang mana hai.
-Kul 84 tokens hain (dead tokens 2026-12-12 ko hata diye gaye). Usi file
-mein central base rules bhi hain: body line-height, selection rang,
-placeholder rang, coarse pointer par 44px heights, aur reduced-motion.
+The source file for tokens is `design-tokens.css` — the tool (`index.html`) and the website
+(`website/index.html`) both use it. Hardcoded colors are not allowed.
+There are 84 tokens in total (dead tokens were removed on 2026-12-12). The same file
+also holds the central base rules: body line-height, selection color,
+placeholder color, 44px heights on a coarse pointer, and reduced-motion.
 
 ## Direction
 
-- **Product:** Creator aur chhoti agency ke liye saaray social accounts aik jagah
-  manage karna — post, calendar, outreach, analytics.
-- **Character:** exact, calm, operator jaisa.
-- **World:** Raat ka studio desk / control room. Graphite neutrals, screen ki
-  roshni sirf data par.
-- **Moments:** Calendar aur queue ka asal data, platform ka naam saaf likha hua (rang walay dot nahi, Cycle 31).
-  Chrome quiet rahega, rang sirf content mein.
-- **Signature:** Koi sajawati signature nahi. Pehchan copy ki awaz aur asal data se hai.
-  (Pehle status dot + mono counts tha, Asad ne kaha yehi AI pehchan hai, hata diya.)
+- **Product:** managing all social accounts in one place for creators and small agencies
+  — post, calendar, outreach, analytics.
+- **Character:** exact, calm, like an operator.
+- **World:** A studio desk / control room at night. Graphite neutrals, the screen's
+  light only on the data.
+- **Moments:** The real data of the calendar and queue, the platform name written plainly (no colored dots, Cycle 31).
+  The chrome stays quiet, color only in the content.
+- **Signature:** No decorative signature. The identity comes from the voice of the copy and the real data.
+  (Earlier it was a status dot + mono counts; Asad said this is the AI look, so it was removed.)
 
 ## Tokens
 
-### Colors (graphite ramp + aik accent)
+### Colors (graphite ramp + one accent)
 
 | Role | Token | Value |
 |---|---|---|
@@ -37,53 +37,76 @@ placeholder rang, coarse pointer par 44px heights, aur reduced-motion.
 | Card | `--color-surface` | #19191b |
 | Raised / input / active row | `--color-surface-raised` | #232325 |
 | Border (hairline, divider) | `--color-border` | text 8% |
-| Border (control: input/button) | `--color-border-control` | text 40%, raised par 3.4:1 |
-| Placeholder | `--color-placeholder` | #9d9da4, raised par 5.8:1 |
-| Selection | `--color-selection-bg` | #7c4dff, safed text 4.8:1 |
+| Border (control: input/button) | `--color-border-control` | text 40%, 3.4:1 on raised |
+| Placeholder | `--color-placeholder` | #9d9da4, 5.8:1 on raised |
+| Selection | `--color-selection-bg` | #7c4dff, white text 4.8:1 |
 | Text primary | `--color-text` | #ededed |
 | Text secondary | `--color-text-secondary` | #a1a1a6 |
-| Text muted (meta sirf) | `--color-text-muted` | #9d9da4 |
-| Accent (aik hi) | `--color-accent` | #8b5cf6 violet |
-| Success / warning / danger / info | `--color-success` waghera | #4cc38a / #e5a13d / #f2555a / #93c5fd |
+| Text muted (meta only) | `--color-text-muted` | #9d9da4 |
+| Accent (only one) | `--color-accent` | #8b5cf6 violet |
+| Success / warning / danger / info | `--color-success` and so on | #4cc38a / #e5a13d / #f2555a / #93c5fd |
 
-Accent screen ka chand percent hi ho: primary action, selection, aik key number.
-Dark theme par primary button off-white hai, accent chhoti jagah par rehta hai.
+The accent should be only a small percent of the screen: the primary action, selection, one key number.
+On the dark theme the primary button is off-white, and the accent stays in small places.
 
-Light theme wohi semantic tokens use karta hai, values alag hain:
+The light theme uses the same semantic tokens, with different values:
 background #f7f7f5, surface #ffffff, raised #efefec, text #171719,
-secondary #45454c, muted/placeholder #55555e (raised par 6.4:1),
-control border text 48% (raised par 3.2:1), accent/selection #6d28d9
-(safed text 7.1:1).
+secondary #45454c, muted/placeholder #55555e (6.4:1 on raised),
+control border text 48% (3.2:1 on raised), accent/selection #6d28d9
+(white text 7.1:1).
 
 ### Typography
 
-- Family: system font stack (koi webfont load nahi hota, file halki rehti hai), mono sirf asal code ke liye. Meta/counts mono nahi hongay.
-- Scale: 13 secondary/meta · 14 body/nav · 15 body bara · 16 parhne wala
+- Family: system font stack (no webfont is loaded, so the file stays light), mono only for real code. Meta/counts will not be mono.
+- Scale: 13 secondary/meta · 14 body/nav · 15 larger body · 16 reading
   text · 17 card title · 18 lead · 20 section · 28 page title / figures ·
-  36 hero mobile · 56 hero desktop. (12px wala token dead tha, hata diya;
-  sab se chhota text ab 13px hai.)
-- Body line-height `--leading-body` 1.55 hai, tokens file ki central rule
-  se lagta hai.
-- Weights sirf 400, 500, 600. 700–900 mana hai. Hierarchy size aur rang se,
-  weight se nahi.
-- Sentence case har jagah. Uppercase tracked labels mana hain.
-- Numbers `tabular-nums`, aik hi format.
+  36 hero mobile · 56 hero desktop. (The 12px token was dead, so it was removed;
+  the smallest text is now 13px.)
+- Body line-height `--leading-body` is 1.55, applied through the tokens file's
+  central rule.
+- Weights are only 400, 500, 600. 700–900 are not allowed. Hierarchy comes from size and color,
+  not weight.
+- Sentence case everywhere. Uppercase tracked labels are not allowed.
+- Numbers use `tabular-nums`, in one format.
 
 ### Spacing — 4pt scale
 
 4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96 (`--space-1` … `--space-24`).
-Group ke andar space chhota, groups ke darmiyan bara. Nav rows desktop par 36px (coarse pointer par 44px), gap 4px.
-Cards padding 20–24, page edges 24–32, landing sections 80–96.
+Small space inside a group, large space between groups. Nav rows are 36px on desktop (44px on a coarse pointer), gap 4px.
+Card padding 20–24, page edges 24–32, landing sections 80–96.
 
 ### Radius, depth, motion
 
 - Radius: small 6, control 8 (`--radius-control`: button, input, nav row
-  sab yehi), medium 10, card 14. Nested radius = outer − padding.
-  Sab pill nahi hoga.
-- Depth dark theme par surface steps + hairline se, shadow se nahi.
-  Floating cheezon par hi `--shadow-float`.
-- Motion: aik easing `cubic-bezier(0.22,1,0.36,1)`, do durations: hover
-  140ms, menu 200ms. Loop wali animation, bounce, hover-scale mana hai.
+  all use this), medium 10, card 14. Nested radius = outer − padding.
+  Not everything will be a pill.
+- Depth on the dark theme comes from surface steps + hairline, not shadow.
+  `--shadow-float` only for floating things.
+- Motion: one easing `cubic-bezier(0.22,1,0.36,1)`, two durations: hover
+  140ms, menu 200ms. Looping animation, bounce, hover-scale are not allowed.
+
+### Layout and breakpoints
+
+Layout sizes are tokens too, so a screen size changes one value, not many rules.
+
+| Token | Value | Use |
+|---|---|---|
+| `--sidebar-width` | 232px (248px at 1440+) | Left navigation |
+| `--content-max` | 1120px (1240px at 1440+) | Widest the main column grows, centered |
+| `--rail-width` | 300px (340px at 1440+) | Dashboard side column |
+| `--composer-side` | 280px (320px at 1440+) | Composer settings column |
+| `--page-pad-x`, `--page-pad-y` | fluid, 16px to 48px | Page padding |
+| `--hit-target` | 44px | Smallest tap target on touch screens |
+
+| Name | Width | Layout |
+|---|---|---|
+| Phone | up to 600px | Top bar, bottom navigation, one column, month calendar shows a dot per day |
+| Compact | up to 900px | Same shell as phone, tablet portrait, roomier cards |
+| Narrow laptop | up to 1100px | Sidebar stays, dashboard and composer stack to one column |
+| Laptop | 901 to 1439px | The base layout: sidebar, centered content, side rails |
+| Desktop | 1440px and up | Wider content and rails, two-column connect list |
+
+`app.css` is one ordered file: base, shell, type, controls, surfaces, sections, overlays, utilities, responsive, accessibility. New rules go in the matching layer, and every value comes from a token.
 
 ## Components
 
@@ -94,142 +117,142 @@ Cards padding 20–24, page edges 24–32, landing sections 80–96.
 | Card | surface bg, hairline, radius 14 | border strong | — | — |
 | Input | raised bg, control border, placeholder muted | border strong | focus ring | muted text |
 | Nav row | transparent, secondary text | raised bg, primary text | raised bg + accent dot | muted |
-| Status text | rang wala saaf text, 13px medium, background nahi | — | — | — |
+| Status text | plain colored text, 13px medium, no background | — | — | — |
 
-Har interactive cheez par `:focus-visible` ring lazmi hai (`--focus-ring`).
+Every interactive element must have a `:focus-visible` ring (`--focus-ring`).
 
 ## Accessibility
 
-- Body text contrast kam az kam 4.5:1. Muted sirf meta/caption ke liye.
-- Accent par text ho to contrast check karo, warna dark text rakho.
-- Touch target desktop par 40px (`--control-height`), coarse pointer
-  (touch) par 44px: button, input aur nav row teeno. Nav rows desktop
-  dense list mein 36px, touch par 44px.
-- Control border hairline nahi hota: `--color-border-control` gehra hai
-  taake input/button ki pehchan 3:1 se oopar rahe (WCAG 1.4.11).
-- Placeholder parha ja sakay (4.5:1 se oopar) lekin entered text se halka ho.
-- Selection rang par safed text 4.5:1 se oopar ho (dark 4.8:1, light 7.1:1).
-- Rang akela matlab na de: status ke saath text label bhi ho.
-- `prefers-reduced-motion` par transitions aur animations dono band,
-  pseudo-elements samait. Ye rule tokens file mein central hai.
+- Body text contrast at least 4.5:1. Muted only for meta/caption.
+- If there is text on the accent, check the contrast, otherwise keep dark text.
+- Touch target is 40px on desktop (`--control-height`), and 44px on a coarse pointer
+  (touch): button, input and nav row, all three. Nav rows are 36px in a desktop
+  dense list, and 44px on touch.
+- A control border is not a hairline: `--color-border-control` is darker
+  so that the identity of the input/button stays above 3:1 (WCAG 1.4.11).
+- The placeholder should be readable (above 4.5:1) but lighter than entered text.
+- White text on the selection color should be above 4.5:1 (dark 4.8:1, light 7.1:1).
+- Color alone should not carry meaning: a text label goes with the status.
+- On `prefers-reduced-motion`, both transitions and animations are off,
+  including pseudo-elements. This rule is central in the tokens file.
 
 ## Do / Don't (Unslop rules)
 
 **Do**
-- Aik accent, quiet chrome, richness sirf data/content mein.
-- Asal hierarchy: aik bara number, baqi chhota aur muted.
-- Whitespace se grouping dikhao.
-- Icons chahiye hon to aik hi set (Lucide), 16px, stroke 1.5, muted rang.
-- Copy seedhi: product kya karta hai, kis ke liye. Headline par period nahi.
+- One accent, quiet chrome, richness only in data/content.
+- Real hierarchy: one big number, the rest small and muted.
+- Show grouping with whitespace.
+- If you need icons, use one set only (Lucide), 16px, stroke 1.5, muted color.
+- Plain copy: what the product does, who it is for. No period on a headline.
 
 **Don't**
-- Purple-blue gradient, gradient text, glow, radial wash, blobs — mana.
-- Emoji icons/labels mein — mana. Status dot bhi mana, saaf text likho.
-- Har card mein icon, sparkle badge, "New" pill — mana.
-- Hype alfaaz: supercharge, seamless, unlock, magic, game-changing — mana.
-- Exclamation marks interface mein — mana.
-- Har cheez pill radius, har card aik jaisa size — mana, rhythm rakho.
-- Hardcoded hex/px component mein — mana, token use karo.
+- Purple-blue gradient, gradient text, glow, radial wash, blobs — not allowed.
+- Emoji in icons/labels — not allowed. Status dots are not allowed either, write plain text.
+- An icon in every card, a sparkle badge, a "New" pill — not allowed.
+- Hype words: supercharge, seamless, unlock, magic, game-changing — not allowed.
+- Exclamation marks in the interface — not allowed.
+- Pill radius on everything, every card the same size — not allowed, keep a rhythm.
+- Hardcoded hex/px in a component — not allowed, use a token.
 
-## Naya page/component banatay waqt
+## When making a new page/component
 
-1. `design-tokens.css` link karo, apnay rang mat banao.
-2. Spacing sirf scale se, type sirf scale se, weight 400–600.
-3. Pehle audit: gradient, emoji, glow, uppercase label, hype copy hai to hatao.
-4. Focus ring aur contrast check karo, phir ship karo.
+1. Link `design-tokens.css`, do not make your own colors.
+2. Spacing only from the scale, type only from the scale, weight 400–600.
+3. Audit first: if there is a gradient, emoji, glow, uppercase label, or hype copy, remove it.
+4. Check the focus ring and contrast, then ship.
 
-## Unslop checklist — gehri pass (2026-12-12)
+## Unslop checklist — deep pass (2026-12-12)
 
-Asad ne kaha bohat si cheezain AI lag rahi hain. Audit mein ye mila aur hataya gaya:
+Asad said a lot of things look like AI. This is what the audit found and removed:
 
 **Copy**
-- [x] "Jo chahiye, sab andar hai" / "5 AI agent teams tumharay saath" jaisi gol mol headings — ab pehle shakhs mein, Asad ki apni awaz: "Mere 10 social accounts, aik file mein"
-- [x] Buffer/Later se muqabla wala dawa hataya, us ki jagah asal masla likha (10 accounts, har app alag)
-- [x] Jo cheez abhi nahi hai wo saaf likhi: publish copy-paste hai, data browser mein hai aur gum ho sakta hai, Meta ads abhi plan hai
-- [x] Har agent team ka asal haal: chal raha hai / aadha bana hai / abhi plan hai — sab ko "ready" nahi dikhaya
+- [x] Vague headings like "Everything you need is inside" / "5 AI agent teams with you" — now in the first person, in Asad's own voice: "My 10 social accounts, in one file"
+- [x] Removed the claim comparing to Buffer/Later, and wrote the real problem in its place (10 accounts, a separate app for each)
+- [x] What is not there yet is written plainly: publishing is copy-paste, data is in the browser and can be lost, Meta ads is still a plan
+- [x] The real status of each agent team: running / half built / still a plan — not everything shown as "ready"
 
 **Layout**
-- [x] 8 barabar feature cards ki grid hatayi — ab table jaisi rows, har row mein asal misal
-- [x] 6 barabar agent cards hataye — numbered list, haal right side par mono mein
-- [x] 4 barabar MCP step cards hataye — seedhi numbered list aur asal command ki misal
-- [x] Stats row (7 platforms, 10 accounts, 5 teams) hatayi — ye marketing number thay, kaam ke nahi
-- [x] Platform pills ki patti hatayi
-- [x] Pricing card checklist hataya — bari qeemat aur do line ki wazahat reh gayi
-- [x] FAQ ke band dabay hataye — hairline rows, + / – nishan
-- [x] Hero ab asymmetric hai: text left, tool ki asal queue jhalak right, neeche tak jaati hui. Asal post, asal waqt, asal status
+- [x] Removed the grid of 8 equal feature cards — now table-like rows, a real example in each row
+- [x] Removed the 6 equal agent cards — a numbered list, the status on the right side in mono
+- [x] Removed the 4 equal MCP step cards — a plain numbered list and an example of a real command
+- [x] Removed the stats row (7 platforms, 10 accounts, 5 teams) — these were marketing numbers, not useful
+- [x] Removed the strip of platform pills
+- [x] Removed the pricing card checklist — the big price and a two-line explanation are left
+- [x] Removed the closed boxes of the FAQ — hairline rows, + / – marks
+- [x] The hero is now asymmetric: text on the left, a glimpse of the tool's real queue on the right, running down the page. A real post, a real time, a real status
 
 **Tool**
-- [x] 4 barabar stat cards hataye — numbers aik strip mein, follow-up due ho to rang badalta hai
-- [x] Accounts/connect/agents/library ke barabar cards hataye — sab list rows hain, dense operator feel
-- [x] Sidebar mein groups (Roz ka kaam / Accounts / System) aur counts (ready posts, due follow-ups, connected)
-- [x] Dashboard do hison mein: bari queue left, best times ka chhota rail right
-- [x] Composer mein likhne ki jagah bari, settings side par, character bar saath
-- [x] `alert()` hataya, neeche chhota toast ata hai
-- [x] Emoji (⏳) hataya, khali halatein ab batati hain ke agla qadam kya hai
-- [x] Dashboard ka title aaj ki tareekh hai, "Dashboard" nahi, aur sub-line asal haal batati hai
+- [x] Removed the 4 equal stat cards — the numbers are in one strip, and the color changes if a follow-up is due
+- [x] Removed the equal cards of accounts/connect/agents/library — all are list rows, a dense operator feel
+- [x] Groups in the sidebar (Daily work / Accounts / System) and counts (ready posts, due follow-ups, connected)
+- [x] The dashboard in two parts: the big queue on the left, a small rail of best times on the right
+- [x] A large writing area in the composer, settings on the side, the character bar alongside
+- [x] Removed `alert()`, a small toast appears at the bottom
+- [x] Removed the emoji (⏳), empty states now say what the next step is
+- [x] The dashboard title is today's date, not "Dashboard", and the sub-line gives the real status
 
-**Qaida jo yaad rakhna hai**
-- Naya section banatay waqt pehle poochho: kya ye card grid hai? Agar haan, to rows ya list banao
-- Jo feature aadha bana hai, usay aadha hi likho
-- Har dawa ke saath asal misal: asal account, asal waqt, asal number
+**Rule to remember**
+- When making a new section, first ask: is this a card grid? If yes, make rows or a list
+- Write a half-built feature as half-built
+- Every claim comes with a real example: a real account, a real time, a real number
 
 ## Senior designer audit — AI labels pass (2026-12-12)
 
-Asad ki shikayat: "AI labels bhi AI walay hi hotay hain." Matlab slop hatanay ke
-baad jo chhotay mono labels, numbering aur dots reh gaye thay, wohi nayi AI
-pehchan ban gaye thay. Audit mein ye mila aur fix hua:
+Asad's complaint: "AI labels are also the AI kind." This meant that after removing slop, the
+small mono labels, numbering and dots that were left had themselves become the new AI
+look. This is what the audit found and fixed:
 
-**Labels aur sajawat**
-- [x] Hero ke upar mono eyebrow ("Asad Farooq · Lahore · Pixel2Tech") hataya —
-  naam ab hero paragraph aur footer mein aam jumlay mein hai
-- [x] Logo ke saath violet status dot hataya, dono jagah. Wordmark akela hai
-- [x] Platform rang walay dots hataye (website preview, accounts, connect) —
-  platform ka naam pehle se likha tha, dot sirf sajawat tha
-- [x] Agent teams ki 01–05 numbering hatayi, website aur tool dono se.
-  Number koi maloomat nahi de raha tha
-- [x] Feature rows ke neeche mono sub-labels ("composer + queue") hataye
-- [x] Status badges ka tinted background hataya — ab rang wala saaf text hai
-  (Ready / Draft / Follow-up due), dabba nahi
-- [x] Terminal wala quote block (`> kal 9 baje...` mono mein) hataya — ab aam
-  jumlon mein misal hai, jaise banda bolta hai
-- [x] Mono font ab sirf asal code (`mcp.json`) ke liye hai. Meta, counts, dates,
-  status, nav counts sab sans mein hain, numbers tabular-nums se seedhay rehtay hain
-- [x] Signature detail (status dot + mono counts) khatam. Koi signature sajawat
-  nahi hai; pehchan copy ki awaz aur asal data se hai
+**Labels and decoration**
+- [x] Removed the mono eyebrow above the hero ("Asad Farooq · Lahore · Pixel2Tech") —
+  the name is now in ordinary sentences in the hero paragraph and footer
+- [x] Removed the violet status dot next to the logo, in both places. The wordmark stands alone
+- [x] Removed the platform color dots (website preview, accounts, connect) —
+  the platform name was already written, the dot was only decoration
+- [x] Removed the 01–05 numbering of the agent teams, from both the website and the tool.
+  The number gave no information
+- [x] Removed the mono sub-labels under feature rows ("composer + queue")
+- [x] Removed the tinted background of status badges — now plain colored text
+  (Ready / Draft / Follow-up due), not a box
+- [x] Removed the terminal-style quote block (`> schedule for tomorrow at 9...` in mono) — now the example is in ordinary
+  sentences, the way a person would say it
+- [x] Mono font is now only for real code (`mcp.json`). Meta, counts, dates,
+  status, nav counts are all in sans, and numbers stay straight with tabular-nums
+- [x] The signature detail (status dot + mono counts) is gone. There is no signature decoration;
+  the identity comes from the voice of the copy and the real data
 
-**Typography aur parhna**
-- [x] Website body 14px se 16px, hero paragraph 18px, line-height 1.6.
-  Landing page tool jitni dense nahi hoti
-- [x] Headings ke akhir se period hataya, h1/h2 ka measure aur balance theek kiya
-- [x] Muted text halka kiya (#9d9da4), contrast background par 6.8:1
-- [x] Form labels 12px muted se 13px medium secondary hue
+**Typography and reading**
+- [x] Website body from 14px to 16px, hero paragraph 18px, line-height 1.6.
+  A landing page is not as dense as the tool
+- [x] Removed the period at the end of headings, fixed the measure and balance of h1/h2
+- [x] Made muted text lighter (#9d9da4), contrast on the background 6.8:1
+- [x] Form labels from 12px muted to 13px medium secondary
 
 **Consistency, tool vs website**
-- [x] Button aur input radius dono jagah 8px (pehle website 10, tool 6 tha)
-- [x] Tool ke h1/h2 baray kiye taake hierarchy website se mel khaye
-- [x] Status alfaaz har jagah sentence case aur Roman Urdu/English ka aik hi
-  andaaz: Ready, Draft, Posted, DM gaya, Jawab aya, Connected hai
-- [x] Dashboard strip se vanity numbers (posted, kul DM) hataye — sirf ready,
-  follow-up due aur drafts reh gaye, jo aaj ke kaam ke hain
+- [x] Button and input radius is 8px in both places (earlier the website was 10, the tool 6)
+- [x] Made the tool's h1/h2 larger so that the hierarchy matches the website
+- [x] Status words are in sentence case everywhere, with one style of Roman Urdu/English:
+  Ready, Draft, Posted, DM sent, Replied, Connected
+- [x] Removed vanity numbers (posted, total DMs) from the dashboard strip — only ready,
+  follow-up due and drafts are left, which matter for today's work
 
-**Mobile aur accessibility**
-- [x] Tool ka mobile sidebar pehle 52px ki khali patti tha, buttons par text hi
-  nahi tha. Ab upar horizontal nav hai, labels nazar atay hain, scroll hota hai
-- [x] Website mobile par nav links chhupay hue thay aur menu bhi nahi tha.
-  Ab links doosri line mein nazar atay hain
-- [x] Preview rows mobile par stack hoti hain, caption kat-ta nahi
-- [x] Chhotay action buttons ka touch target 32px, nav rows 36px, inputs 40px (baad mein coarse pointer par sab 44px ho gaye, fix batch D)
-- [x] Search, outreach aur analytics inputs par aria-labels lage
-  (placeholder label nahi hota)
-- [x] Calendar mobile par chips chhup jati hain, din aur "aaj" reh jata hai
+**Mobile and accessibility**
+- [x] The tool's mobile sidebar used to be an empty 52px strip, with no text on the buttons.
+  Now there is a horizontal nav on top, the labels are visible, and it scrolls
+- [x] On mobile the website's nav links were hidden and there was no menu either.
+  Now the links show on a second line
+- [x] Preview rows stack on mobile, the caption is not cut off
+- [x] Touch target of small action buttons 32px, nav rows 36px, inputs 40px (later everything became 44px on a coarse pointer, fix batch D)
+- [x] Added aria-labels on the search, outreach and analytics inputs
+  (a placeholder is not a label)
+- [x] On mobile the calendar chips are hidden, leaving the day and "today"
 
-**Qaida jo yaad rakhna hai**
-- Label laganay se pehle poochho: ye maloomat hai ya sajawat? Sajawat hai to hatao
-- Mono font sirf code ke liye. Meta ko mono karna AI design ki sab se bari pehchan hai
-- Numbering, dot, badge tabhi jab woh asal haal bataye, warna saaf text likho
+**Rule to remember**
+- Before adding a label, ask: is this information or decoration? If decoration, remove it
+- Mono font is only for code. Making meta mono is the biggest sign of AI design
+- Numbering, dot, badge only when it tells the real status, otherwise write plain text
 
 
 ## Design checklist pass (2026-12-12)
 
-100 cheezon ki checklist DESIGN-CHECKLIST.md mein hai, website aur tool dono ke verdict ke saath.
-Us pass ke fixes wahi likhay hain. Partial items chhupaye nahi gaye.
+The checklist of 100 things is in DESIGN-CHECKLIST.md, with the verdict for both the website and the tool.
+The fixes of that pass are written there. Partial items were not hidden.
