@@ -115,10 +115,12 @@ test('whatsapp-tool: sirf tracked source, koi .env ya secret nahi', () => {
 });
 
 test('icons aur og images asal mein hain (service worker shell inhi par tikta hai)', () => {
-  for (const f of ['icon-192.png', 'icon-512.png', 'website/og.png', 'privacy-og.png']) {
+  for (const f of ['icon-192.png', 'icon-512.png', 'website/og.png', 'privacy-og.png', 'brand/omnisocial.svg', 'brand/omnisocial-dark.svg', 'brand/icon.svg', 'brand/app-icon.svg']) {
     assert.ok(fs.existsSync(path.join(root, f)), f);
   }
-  assert.ok(read('sw.js').includes('omnisocial-v41-r33'));
+  for (const asset of ['omnisocial.svg', 'omnisocial-dark.svg', 'icon.svg', 'app-icon.svg']) {
+    assert.ok(read('sw.js').includes('"./brand/' + asset + '"'), asset + ' cached');
+  }
 });
 
 test('Employee ko WhatsApp par bhejo: action, menu button, wa.me link', () => {

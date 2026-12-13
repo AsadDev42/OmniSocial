@@ -1,11 +1,11 @@
 /* OmniSocial offline cache: app shell only, no data leaves the browser.
    API requests are never cached and never intercepted: backend data must
    always come fresh from the network (or fail honestly when offline). */
-const CACHE = "omnisocial-v41-r33"; /* Refresh the shared design system and composer shell. */
+const CACHE = "omnisocial-v41-r34"; /* Refresh the approved branding and marketing shell. */
 /* Shell ki har file aik hi dafa: "./" aur "./website/" directory entries
    duplicate theen (wahi index.html dobara), hata di hain. */
 const SHELL = ["./index.html", "./app.css", "./app.js", "./backend/vendor/x-text.js", "./backend/vendor/post-clock.js", "./theme.js", "./design-tokens.css", "./preview.css", "./help.html", "./help.css", "./manifest.webmanifest", "./manifest-light.webmanifest",
-  "./icon-192.png", "./icon-512.png", "./website/index.html", "./website/features.html", "./website/publishing.html", "./website/pricing.html", "./website/roadmap.html", "./website/faq.html", "./website/website.css", "./website/website.js", "./privacy.html", "./privacy.css",
+  "./brand/omnisocial.svg", "./brand/omnisocial-dark.svg", "./brand/icon.svg", "./brand/app-icon.svg", "./icon-192.png", "./icon-512.png", "./website/index.html", "./website/features.html", "./website/publishing.html", "./website/pricing.html", "./website/roadmap.html", "./website/faq.html", "./website/website.css", "./website/website.js", "./privacy.html", "./privacy.css",
   "./404.html", "./404.css", "./terms.html", "./terms.css"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
