@@ -132,7 +132,7 @@ test('Cycle26 679: base64 key baghair pad, kamzor key mana', () => {
   }
   assert.ok(loadKey(b64.replace(/=$/, ''), 'x').equals(raw),
     'base64 baghair pad chalti hai');
-  assert.throws(() => loadKey('00'.repeat(32), 'x'), /too weak/,
+  assert.throws(() => loadKey('00'.repeat(32), 'x'), /kamzor/,
     'zero key mana hai');
   assert.throws(() => createApp(openDb(':memory:'),
     { jwtSecret: 'a'.repeat(40), nodeEnv: 'production' }), /random/,
@@ -196,7 +196,7 @@ test('Cycle26 677/682/683/684/685/688/690: tool/website nishaan', () => {
 
 test('Cycle26 691: cache v40, docs ginati', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v42'), 'cache v40 hai');
+  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'CHANGELOG.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');

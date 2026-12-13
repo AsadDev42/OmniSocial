@@ -36,7 +36,7 @@ var PLATFORMS=[{"name": "Instagram", "limit": 2200, "who": "@pixel_2tech", "hand
 var pvPlatform="Instagram";
 var tryText=document.getElementById("try-text");
 var trySelect=document.getElementById("try-platform");
-trySelect.innerHTML=PLATFORMS.map(function(p){return '<option>'+p.name+'</option>';}).join("");
+if(trySelect)trySelect.innerHTML=PLATFORMS.map(function(p){return '<option>'+p.name+'</option>';}).join("");
 function escHtml(x){return String(x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function avatarTextColor(hex){var mm=/^#([0-9a-f]{6})$/i.exec(String(hex||''));if(!mm)return '#fff';var n=parseInt(mm[1],16),lum=(0.2126*(n>>16&255)+0.7152*(n>>8&255)+0.0722*(n&255))/255;return lum>0.6?'#141415':'#fff';}
 function sliceGraphemes(t,n){var seg=window.Intl&&Intl.Segmenter?new Intl.Segmenter("en",{granularity:"grapheme"}):null;var str=String(t||"");if(n<=0)return"";if(!seg)return Array.from(str).slice(0,n).join("");var out="",c=0;for(var part of seg.segment(str)){if(c++>=n)break;out+=part.segment;}return out;} /* Cycle 32 (801) + Cycle 33 (819) */
@@ -72,9 +72,11 @@ function renderTry(){
   document.getElementById("try-count").innerHTML=(overCap?"over 70,000":total.toLocaleString("en"))+" / "+lim.toLocaleString("en")+" characters"+
     (total>lim?' <span class="over">'+(overCap?"far":(total-lim).toLocaleString("en"))+" over the limit, struck through in red</span>":"");
 }
-trySelect.addEventListener("change",function(){pvPlatform=trySelect.value;renderTry();});
+if(trySelect){
+  trySelect.addEventListener("change",function(){pvPlatform=trySelect.value;renderTry();});
 ["try-text","try-media","try-comment"].forEach(function(id){document.getElementById(id).addEventListener("input",renderTry);});
-renderTry();
+  renderTry();
+}
 
 var billTabs=[].slice.call(document.querySelectorAll(".bill-tab"));
 billTabs.forEach(function(tab,bi){
@@ -113,17 +115,6 @@ if("IntersectionObserver" in window&&!window.matchMedia("(prefers-reduced-motion
   document.querySelectorAll(".reveal").forEach(function(el){el.classList.add("in");});
 }
 
-// Sticky nav scrollspy: jis section mein ho, wahi link saaf nazar aye
-var navLinks=[].slice.call(document.querySelectorAll('.nav nav a[href^="#"]'));
-if("IntersectionObserver" in window){
-  var spy=new IntersectionObserver(function(entries){
-    entries.forEach(function(en){
-      if(en.isIntersecting)navLinks.forEach(function(a){
-        a.classList.toggle("active",a.getAttribute("href")==="#"+en.target.id);});
-    });
-  },{rootMargin:"-30% 0px -60% 0px"});
-  navLinks.forEach(function(a){var el=document.querySelector(a.getAttribute("href"));if(el)spy.observe(el);});
-}
 // Demo asal jaisa: status click se badalta hai
 var CYCLE=[["Draft","draft"],["Review","review"],["Ready","ready"],["Posted","posted"]]; /* Cycle 12 (345): Review ka apna rang hai, Draft wala nahi */
 document.querySelectorAll("[data-cycle]").forEach(function(btn){
@@ -187,7 +178,7 @@ new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType===
 // Cycle 21 (570): caption URL/query mein nahi jata (server log aur
 // browser history mein reh jata tha). Wahi browser ki session
 // storage se tool tak jata hai, server ko kuch nahi bheja jata.
-document.getElementById("try-form").addEventListener("submit",function(e){
+document.getElementById("try-form")?.addEventListener("submit",function(e){
   e.preventDefault();
   // Cycle 22 (592): lamba comment/media link chup chaap kat kar
   // tool nahi jata, yahin saaf rukta hai
@@ -270,4 +261,22 @@ document.getElementById("try-form").addEventListener("submit",function(e){
 // as the tool, so a first visit here also works offline later.
 if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){
   navigator.serviceWorker.register("../sw.js").catch(function(){});
+}
+
+// Keep the mobile panel out of the way once a destination is chosen.
+var mobileMenu=document.querySelector(".mobile-menu");
+if(mobileMenu){
+  mobileMenu.addEventListener("click",function(e){
+    var link=e.target.closest("a");
+    if(!link)return;
+    if(link.getAttribute("href").startsWith("#")){
+      mobileMenu.open=false;
+      mobileMenu.querySelector("summary").focus({preventScroll:true});
+    }
+  });
+  mobileMenu.addEventListener("keydown",function(e){
+    if(e.key!=="Escape"||!mobileMenu.open)return;
+    mobileMenu.open=false;
+    mobileMenu.querySelector("summary").focus({preventScroll:true});
+  });
 }

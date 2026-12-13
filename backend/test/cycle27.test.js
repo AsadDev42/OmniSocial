@@ -145,7 +145,7 @@ test('Cycle27 698/708: anjaan query/body, share approve foran due', async () => 
   assert.strictEqual(approve.status, 201, JSON.stringify(approve.json));
   assert.strictEqual(approve.json.due_immediately, true,
     'guzra waqt approve par foran due saaf ata hai');
-  assert.ok(approve.json.note.includes('due immediately'), 'note bhi ata hai');
+  assert.ok(approve.json.note.includes('foran due'), 'note bhi ata hai');
 });
 
 test('Cycle27 696/692: MCP variant wali asal shakl, posted mustaqbil waqt', async () => {
@@ -206,7 +206,7 @@ test('Cycle27 703/704/705/709/710: tool/website nishaan', () => {
   assert.ok(css.includes('animation:none!important'), 'reduced motion par animation band');
   assert.ok(css.includes('forced-colors') && css.includes('outline:2px solid Highlight'),
     'forced colors mein focus nazar ata hai');
-  const site = fs.readFileSync(path.join(root, 'website', 'index.html'), 'utf8');
+  const site = fs.readFileSync(path.join(root, 'website', 'faq.html'), 'utf8');
   assert.ok(!site.includes("only through official OAuth"),
     'website jhoota OAuth dawa nahi karti');
   assert.ok(site.includes("provider you choose"), 'sach wali baat likhi hai');
@@ -214,7 +214,7 @@ test('Cycle27 703/704/705/709/710: tool/website nishaan', () => {
 
 test('Cycle27 711: cache v40, docs ginati', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v42'), 'cache v40 hai');
+  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'CHANGELOG.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');

@@ -118,11 +118,12 @@
     .mobile-menu a{display:flex;min-height:44px;align-items:center;padding:0 var(--space-3)}
     .hero{grid-template-columns:1fr;gap:var(--space-10);padding-top:var(--space-12)}
     .wrap{padding:0 var(--space-5)}
-    .nav{flex-wrap:wrap;padding:var(--space-3) 0;gap:var(--space-3) var(--space-5)}
-    .nav{flex-wrap:nowrap}
+    .nav{min-width:0;gap:var(--space-3);padding-block:var(--space-2);padding-inline:var(--space-5)}
     .nav nav{margin-left:auto;flex-wrap:nowrap;gap:var(--space-4)}
-    .nav nav a[href^="#"]{display:none}
-    .nav nav a{padding:var(--space-2) 0}
+    .nav nav > a:not(.btn){display:none}
+    .nav nav > a.btn{padding-inline:var(--space-3);white-space:nowrap}
+    .nav .mobile-menu a{display:flex;padding-inline:var(--space-3)}
+    .nav .mobile-menu .menu-open-tool{display:none}
     .preview{padding:var(--space-2) var(--space-5) var(--space-3)}
     .prow{grid-template-columns:minmax(0,1fr) auto;gap:var(--space-1) var(--space-4)}
     .prow .when{grid-column:1/-1}
@@ -199,3 +200,19 @@
 .muted{color:var(--color-text-secondary)}
 .muted-sm{color:var(--color-text-secondary);font-size:var(--text-sm)}
 
+
+@media (max-width:520px){
+  .nav nav > a.btn{display:none}
+  .nav .mobile-menu .menu-open-tool{display:flex}
+}
+
+.nav nav a[aria-current="page"] { color:var(--color-text); box-shadow:inset 0 -2px 0 var(--color-accent); }
+.detail-intro { max-inline-size:48rem; padding-block:var(--space-12) var(--space-6); }
+.detail-intro h1 { margin-block:var(--space-2) var(--space-3); }
+.detail-intro p { max-inline-size:42rem; margin-block-end:var(--space-5); color:var(--color-text-secondary); }
+.detail-page > section { padding-block-start:var(--space-8); }
+.detail-page { padding-block-end:var(--space-16); }
+.site-directory-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap:var(--space-3); }
+.site-directory-card { display:block; border:1px solid var(--color-border); border-radius:var(--card-radius); padding:var(--space-5); background:var(--color-surface); text-decoration:none; color:var(--color-text); }
+.site-directory-card:hover { border-color:var(--color-border-strong); }
+.site-directory-card p { margin-block-start:var(--space-2); color:var(--color-text-secondary); }

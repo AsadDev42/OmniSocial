@@ -122,3 +122,22 @@ test('live refresh: source connect ho to record save, ghalat platform skip', asy
   assert.strictEqual(s.json.live, false);
   assert.strictEqual(s.json.configured, true);
 });
+
+test('CSV can filter exact account, search term and ordering without broadening scope', async () => {
+  for (const row of [
+    {date:daysAgo(1),platform:'Instagram',account:'@qa-Équipe',followers:12,reach:null,engagement:null,posts_count:0},
+    {date:today,platform:'Instagram',account:'@qa-Équipe',followers:13,reach:0,engagement:null,posts_count:null},
+    {date:today,platform:'Instagram',account:'@qa-other',followers:99,reach:43},
+    {date:today,platform:'TikTok',account:'@qa-Équipe',followers:97,reach:55},
+  ]) assert.equal((await call('POST','/api/analytics',row)).status,201);
+  const filter=new URLSearchParams({platform:'Instagram',days:'7',account:'QA-Équipe',q:'equipe',sort:'reach'});
+  const csv=await call('GET','/api/analytics/export.csv?'+filter);
+  assert.equal(csv.status,200);
+  const rows=csv.text.trim().split('\n').slice(1);
+  assert.equal(rows.length,2);
+  assert.match(rows[0],/Instagram,'@qa-Équipe,13,0,,,manual$/);
+  assert.match(rows[1],/Instagram,'@qa-Équipe,12,,,0,manual$/);
+  assert.equal((await call('GET','/api/analytics/export.csv?account=nomatch')).text.trim().split('\n').length,1);
+  assert.equal((await call('GET','/api/analytics/export.csv?sort=invalid')).status,400);
+  assert.equal((await call('GET','/api/analytics/export.csv?account=a&account=b')).status,400);
+});

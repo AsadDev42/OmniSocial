@@ -190,14 +190,14 @@ test('Cycle11 298/303/304/305/309/310/311/312/319/320/321: tool, website aur SW 
   assert.ok(appJs.includes('Cycle 11 (298)'), 'login par puranay hash saaf hotay hain');
   assert.ok(!appJs.includes('version:Number.isInteger(d.sync_version)?d.sync_version:null}))}catch(e){}\n    loadConnections'),
     'login wala d wala bug gaya');
-  assert.ok(sw.includes('omnisocial-v42') && sw.includes('"./404.html"'), 'SW anjaan rastay par 404');
+  assert.ok(sw.includes('omnisocial-v41') && sw.includes('"./404.html"'), 'SW anjaan rastay par 404');
   assert.ok(sw.includes('self.registration.scope'), 'SW sirf apnay scope ki file cache karta hai');
   assert.ok(webJs.includes('Intl.Segmenter'), 'website emoji aik character ginti hai');
-  assert.ok(appJs.includes('charCount(text)>LIMITS[plat]'), 'bulk emoji ginati sahi hai');
+  assert.ok(appJs.includes('captionLength(plat,text)>LIMITS[plat]'), 'bulk emoji ginati sahi hai');
   assert.ok(appJs.includes('window.open("about:blank"'), 'connect screen click ke saath khulti hai');
   assert.ok(appJs.includes('completeList'), 'adhoori team list local post nahi urati');
   assert.ok(appJs.includes('dialog[open]'), 'modal khula ho to shortcut peeche nahi chalta');
-  assert.ok(appJs.includes('applyImportSettings'), 'import settings save ke baad lagti hain');
+  assert.match(appJs, /if\(!saveAll\(\)\)\{restoreAll\(snapshot\);renderAll\(\);return;\}\s*let changedPrefs/);
   assert.ok(appJs.includes('addPostBusy'), 'double click duplicate post nahi banata');
   assert.ok(appJs.includes('prevByIdx') && appJs.includes('cmdCache'), 'analytics aur command palette tez hain');
   assert.ok(appJs.includes('AUDIT_LABEL'), 'audit record Roman Urdu mein hai');

@@ -13,7 +13,7 @@ const port = /^\d+$/.test(rawPort) ? Number(rawPort) : NaN;
 // par sunta hai. Bahar kholna ho to HOST=0.0.0.0 jaan boojh kar lagao
 // (reverse proxy ke peeche aam tor par yehi hota hai).
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
-  console.error('PORT must be a number from 1 to 65535, for example PORT=3000');
+  console.error('PORT 1 se 65535 ke darmiyan number ho, maslan PORT=3000');
   process.exit(1);
 }
 const host = process.env.HOST || '127.0.0.1';
@@ -26,15 +26,15 @@ const tokenKey = loadKey(null, process.env.JWT_SECRET);
 let schedulerTimer = null;
 const server = app.listen(port, host, () => {
   schedulerTimer = startScheduler(db, 60 * 1000, { key: tokenKey });
-  console.log(`OmniSocial backend is running: http://${host}:${port}`);
+  console.log(`OmniSocial backend chal raha hai: http://${host}:${port}`);
 });
 // Cycle 11 (313): port pehle se istemal mein ho to lamba stack nahi,
 // saaf wajah ati hai. Band honay par scheduler aur database saaf
 // band hotay hain, chalti request ko thoda waqt milta hai.
 server.on('error', (err) => {
   console.error(err.code === 'EADDRINUSE'
-    ? `Port ${port} is already in use. Set a different PORT or stop the other server`
-    : `Server failed to start: ${err.message}`);
+    ? `Port ${port} pehle se istemal mein hai, doosra PORT do ya purana server band karo`
+    : `Server nahi chala: ${err.message}`);
   process.exit(1);
 });
 let closing = false;

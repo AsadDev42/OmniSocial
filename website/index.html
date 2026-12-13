@@ -32,15 +32,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
 <link rel="apple-touch-icon" href="../icon-192.png">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@graph":[
-{"@type":"WebSite","@id":"https://asaddev42.github.io/OmniSocial/website/#website","url":"https://asaddev42.github.io/OmniSocial/website/","name":"OmniSocial","inLanguage":"en","dateModified":"2026-12-12"},
-{"@type":"SoftwareApplication","@id":"https://asaddev42.github.io/OmniSocial/website/#app","name":"OmniSocial","applicationCategory":"BusinessApplication","operatingSystem":"Any","url":"https://asaddev42.github.io/OmniSocial/","description":"Free social media scheduler with post queue, content calendar and brand outreach tracking in a small browser tool. Optional MCP publishing.","offers":{"@type":"Offer","price":"0","priceCurrency":"PKR"},"author":{"@type":"Person","name":"Asad Farooq","url":"https://pixel2tech.com","sameAs":["https://github.com/AsadDev42","https://pixel2tech.com"]},"sameAs":["https://github.com/AsadDev42/OmniSocial"],"isAccessibleForFree":true,"featureList":["Post queue with approval status","Live per-platform preview","Content calendar","Bulk schedule","Evergreen recycle","Brand outreach follow-up tracking","Inbox notes for comments and DMs","Client approval share link with the optional backend","Team roles with the optional backend","Analytics notes","Hashtag and prompt library","Export and import backup","Optional MCP publishing"],"image":"https://asaddev42.github.io/OmniSocial/website/og.png","dateModified":"2026-12-12"},
-{"@type":"FAQPage","mainEntity":[
-{"@type":"Question","name":"Where does my data go?","acceptedAnswer":{"@type":"Answer","text":"Nowhere, unless you connect the optional backend yourself. By default everything sits in your browser's localStorage. Clear your browser data and the tool's data goes with it, so export a backup from the saved-items section."}},
-{"@type":"Question","name":"Does it publish directly?","acceptedAnswer":{"@type":"Answer","text":"Not yet, it's copy-paste. Direct publishing needs the optional backend plus a connected BulkPublish account, and I have not tested that path on my own account yet. The steps are above."}},
-{"@type":"Question","name":"Do I have to give my password?","acceptedAnswer":{"@type":"Answer","text":"Never. Stay away from any tool that asks for your Instagram password. Accounts connect through the provider you choose, such as BulkPublish, on that provider's connect screen. OmniSocial itself never asks for your social password."}},
-{"@type":"Question","name":"Does it work on a phone?","acceptedAnswer":{"@type":"Answer","text":"Yes, but honestly the desktop is where it shines, with queue and calendar side by side. On a phone, writing a post and changing status is easy."}},
-{"@type":"Question","name":"Who built this, and why?","acceptedAnswer":{"@type":"Answer","text":"I did, Asad Farooq. I'm a video editor and designer from Lahore, and I run Pixel2Tech. I built it to handle my own accounts across the platforms I use. If it helps you, great. If not, the code is on GitHub, build your own."}}]}]}
+{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://asaddev42.github.io/OmniSocial/website/#website","url":"https://asaddev42.github.io/OmniSocial/website/","name":"OmniSocial","inLanguage":"en","dateModified":"2026-12-12"},{"@type":"SoftwareApplication","@id":"https://asaddev42.github.io/OmniSocial/website/#app","name":"OmniSocial","applicationCategory":"BusinessApplication","operatingSystem":"Any","url":"https://asaddev42.github.io/OmniSocial/","description":"Free social media scheduler with post queue, content calendar and brand outreach tracking in a small browser tool. Optional MCP publishing.","offers":{"@type":"Offer","price":"0","priceCurrency":"PKR"},"author":{"@type":"Person","name":"Asad Farooq","url":"https://pixel2tech.com","sameAs":["https://github.com/AsadDev42","https://pixel2tech.com"]},"sameAs":["https://github.com/AsadDev42/OmniSocial"],"isAccessibleForFree":true,"featureList":["Post queue with approval status","Live per-platform preview","Content calendar","Bulk post planning","Evergreen recycle","Brand outreach follow-up tracking","Inbox notes for comments and DMs","Client approval share link with the optional backend","Team roles with the optional backend","Analytics notes","Hashtag and prompt library","Export and import backup","Optional MCP publishing"],"image":"https://asaddev42.github.io/OmniSocial/website/og.png","dateModified":"2026-12-12"}]}
 </script>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%2319191b'/><circle cx='50' cy='50' r='14' fill='%238b5cf6'/></svg>">
 <script src="../theme.js"></script>
@@ -54,18 +46,12 @@
   <div class="wrap nav">
     <a class="logo" href="./" aria-label="OmniSocial home">OmniSocial</a>
     <nav aria-label="Website">
-      <a href="#features">What's inside</a>
-      <a href="#agents">Agent teams</a>
-      <a href="#mcp">MCP</a>
-      <a href="#pricing">Pricing</a>
-      <a href="#faq">Questions</a>
-      <a href="../help.html">Help</a>
+      <a href="features.html">Features</a><a href="publishing.html">Publishing</a><a href="pricing.html">Pricing</a><a href="roadmap.html">Roadmap</a><a href="faq.html">FAQ</a><a href="../help.html">Help</a>
       <details class="mobile-menu"><summary>Menu</summary>
-        <a href="#features">What's inside</a><a href="#agents">Agent teams</a>
-        <a href="#mcp">MCP</a><a href="#pricing">Pricing</a><a href="#faq">Questions</a>
+        <a href="features.html">Features</a><a href="publishing.html">Publishing</a><a href="pricing.html">Pricing</a><a href="roadmap.html">Roadmap</a><a href="faq.html">FAQ</a><a href="../help.html">Help</a><a class="menu-open-tool" href="../index.html">Open OmniSocial</a>
       </details>
       <button type="button" class="quiet theme-btn" id="theme-toggle" aria-label="Switch to light theme">Light theme</button>
-      <a class="btn" href="../index.html">Open the tool</a>
+      <a class="btn" href="../index.html">Open OmniSocial</a>
     </nav>
   </div>
 </header>
@@ -73,13 +59,13 @@
 <main class="wrap" id="main" tabindex="-1">
   <div class="hero">
     <div>
-      <h1>A free social media scheduler for all my social accounts</h1>
-      <p>I'm a video editor with 4 Instagram accounts and a long list of other platforms, and every app opened separately. So I built my own scheduler for the platforms I use, from Facebook Groups and LinkedIn Pages to Pinterest, TikTok and WhatsApp Business. Post queue, content calendar and brand outreach in one place. It worked, so I made it free for everyone.</p>
+      <h1>Plan social posts across your accounts</h1>
+      <p>Draft captions, preview them by platform, and organize your publishing calendar. Keep outreach and follow-ups in the same workspace.</p>
       <div class="row">
-        <a class="btn big" href="../index.html">Open the tool</a>
-        <a class="quiet" href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener noreferrer">The code is on GitHub</a>
+        <a class="btn big" href="../index.html">Open OmniSocial</a>
+        <a class="quiet" href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener noreferrer">View source on GitHub</a>
       </div>
-      <div class="small">I'm Asad Farooq, from Lahore, and I run Pixel2Tech. There's no login by default. Your data stays in your browser. There is an optional backend in the code if you want team approval and sync, but you run it yourself; I don't run a public server for this tool.</div>
+      <div class="small">No sign-in needed to start. Your drafts stay in this browser unless you connect a backend for shared approvals and sync.</div>
     </div>
 
     <div class="preview" role="group" aria-label="Interactive demo of the OmniSocial tool, with example data, not live posts">
@@ -135,146 +121,44 @@
     </div>
   </div>
 
-  <section id="features" class="reveal"><span id="kaam"></span>
-    <h2>What's actually inside the tool</h2>
-    <div class="rows">
-      <div class="rowitem">
-        <h3>Write a post, put it in the queue</h3>
-        <p>Write the caption once. Pick a platform and it counts the character limit as you type. Go past 280 on X and it shows you right there, and the post cannot be marked ready until it fits. There are four states, <b>draft, review, ready, posted</b>. Showing a client? With the optional backend running, send them a share link. They see only that post, and comment or approve on that page, no account needed. Then mark it ready. Hashtags get their own first-comment field, and the best-time button sets a good time for that platform. A post that works can repeat every 7, 14 or 30 days, and every post carries a date and time so it shows up on the calendar.</p>
-      </div>
-      <div class="rowitem">
-        <h3>Calendar</h3>
-        <p>The whole month sits in front of you, today in a different color. Move forward or back a month, and click any day to create a post for that date. Below it is my own weekly plan: Monday tutorial reel, Tuesday LinkedIn, Friday AI experiment. Change it to fit your week, it's only a starting point.</p>
-      </div>
-      <div class="rowitem">
-        <h3>Brand outreach</h3>
-        <p>This part came from my daily work. Which brand got a DM, from which account, and when, all written down. <b>The follow-up shows up due after three days</b>, the second after seven. After that you stop, and the system reminds you of that too. Comments and DMs you get back go in the inbox below the outreach list, so replies stop living in five different apps. You type them in by hand for now; pulling them in automatically needs the accounts connected first.</p>
-      </div>
-      <div class="rowitem">
-        <h3>Accounts and notes</h3>
-        <p>My four Instagram accounts (@asadf_creations, @pixel_2tech, @candybra.store, @icon.1q) are set up, and the accounts and connect lists cover the platforms I use: Instagram, Facebook Page, Facebook Group, LinkedIn Profile, LinkedIn Page, YouTube, TikTok, X (Twitter), Threads, Pinterest, Snapchat, WhatsApp Business, Telegram Channel, Discord, Reddit, Google Business Profile, Bluesky, Mastodon, Tumblr. Under each account you can write a note: follower count, what is working. The note saves itself.</p>
-      </div>
-      <div class="rowitem">
-        <h3>Many posts at once</h3>
-        <p>Paste a whole week of posts in one place, one line per post. Put the date and platform in the line and the post lands ready on the calendar. Other tools charge for bulk posting. Here it's free too.</p>
-      </div>
-      <div class="rowitem">
-        <h3>Link in bio and growth numbers</h3>
-        <p>A bio only takes one link, so build your list of links here and copy it wherever you need. In analytics, enter your followers per account and the change from the last record is right there: up how many, down how many. Each posted post can carry its own reach, saves and clicks too. You type the numbers by hand, or the backend can pull them when a live source is connected. That's still a weakness, I'm not hiding it.</p>
-      </div>
-      <div class="rowitem">
-        <h3>Saved items and backup</h3>
-        <p>Hashtag sets and AI prompts copy on click. And because the data lives in your browser, the <b>export button</b> downloads a full backup. Switch browsers and import it there.</p>
-      </div>
+
+  <section class="site-directory" aria-labelledby="explore-title">
+    <h2 id="explore-title">Explore OmniSocial</h2>
+    <div class="site-directory-grid">
+      <a class="site-directory-card" id="features" href="features.html"><h3>Features</h3><p>See how OmniSocial handles posts, teammates, calendars, outreach and analytics.</p></a>
+      <a class="site-directory-card" id="mcp" href="publishing.html"><h3>Publishing</h3><p>Understand manual publishing and the optional provider setup.</p></a>
+      <a class="site-directory-card" id="pricing" href="pricing.html"><h3>Pricing</h3><p>Check what is free and which services may have separate costs.</p></a>
+      <a class="site-directory-card" id="agents" href="roadmap.html"><h3>Roadmap</h3><p>See which social workflows are plans rather than live features.</p></a>
+      <a class="site-directory-card" id="faq" href="faq.html"><h3>FAQ</h3><p>Answers about local storage, publishing, mobile use and account connections.</p></a>
     </div>
   </section>
 
   <form class="tryit reveal" id="try-form" action="../index.html#composer" method="get">
-    <h2>Try the composer right here</h2>
-    <div class="body"><p>Type a caption, add media and a first comment, then switch platform and watch the preview change. The preview updates as you type, hashtags show in color, and anything past the limit is struck through in red. When it looks right, open it in the tool and the caption, platform, media link and first comment come with you, ready to schedule. Nothing goes to a server.</p></div>
+    <h2>Try the post editor</h2>
+    <div class="body"><p>Write a caption and check how it looks on each platform. You can carry the caption, selected platform, media link and first comment into the post editor in the same browser tab. This does not publish anything.</p></div>
     <label for="try-platform">Platform</label>
     <select id="try-platform"></select>
     <label for="try-text">Your caption</label>
     <textarea id="try-text" placeholder="Before vs after: the color grade on a wedding reel. The first 3 seconds decide if anyone stays. #videoediting">Before vs after: the color grade on a wedding reel. The first 3 seconds decide if anyone stays. #videoediting #reels</textarea>
     <label for="try-media">Photo or video link</label>
-    <input id="try-media" type="url" placeholder="Paste a media link to see the media area">
+    <input id="try-media" type="text" inputmode="url" placeholder="Paste a media link to see the media area">
     <label for="try-comment">First comment</label>
     <input id="try-comment" placeholder="#videoeditor #premierepro">
     <div class="pv"> <!-- Cycle 40 (973): har keystroke par poora preview screen reader ko nahi sunaya jata -->
       <div id="try-card"></div>
       <div class="foot" id="try-count" aria-live="polite"></div>
     </div>
-    <button type="submit" class="btn">Open this caption in the tool</button>
+    <button type="submit" class="btn">Continue in OmniSocial</button>
   </form>
 
-  <section id="agents" class="reveal">
-    <h2>Agent teams: what's running, what's not</h2>
-    <div class="body">
-      <p>I saw a reel about 24 AI marketing agents. The idea was good, so I split it into 5 teams shaped around my work. Below is the honest version: which team actually runs and which one's still a plan. No fake claims.</p>
-    </div>
-    <div class="agents">
-      <div class="agent">
-        <div><h3>Outreach</h3><p>The target is 20 brands a day, 10 from @asadf_creations and 10 from @pixel_2tech, and each message names a real problem on that brand's website. No copy-paste pitch. So far 3 DMs are confirmed delivered, all from @pixel_2tech. Sending from @asadf_creations isn't working yet, so I won't claim the full 20.</p></div>
-        <span class="state half">Partly running</span>
-      </div>
-      <div class="agent">
-        <div><h3>Market research</h3><p>A briefing lands every morning at 9: mail, jobs, and the state of work. Adding a social trend and competitor scan to it is still to do.</p></div>
-        <span class="state half">Half built</span>
-      </div>
-      <div class="agent">
-        <div><h3>Creative studio</h3><p>Captions and hooks I still ask for in chat, with design and copy help from my agent setup. A one-click button inside the tool is still to build.</p></div>
-        <span class="state half">Half built</span>
-      </div>
-      <div class="agent">
-        <div><h3>Growth planner</h3><p>The weekly plan and best post times for Pakistan are in the tool. Reading analytics and changing the plan on its own, it can't do yet. That part I do myself.</p></div>
-        <span class="state half">Half built</span>
-      </div>
-      <div class="agent">
-        <div><h3>Meta ads</h3><p>The connector exists, connecting the ad account is still to do. Nothing that spends money runs without my approval. That rule is fixed.</p></div>
-        <span class="state off">Still a plan</span>
-      </div>
-    </div>
-  </section>
 
-  <section id="mcp" class="reveal">
-    <h2>Want direct publishing? Add MCP</h2>
-    <div class="body">
-      <p>The truth is, right now you copy the post from the tool and paste it into the app. Direct publishing needs an MCP server. The one I've prepared for is <a href="https://app.bulkpublish.com" target="_blank" rel="noopener noreferrer">BulkPublish</a>, which supports 15 platforms; its free plan is 3 channels and 1 post a day. My own account isn't connected yet, so I can't claim I've published through it. The full step-by-step is in the <a href="https://github.com/AsadDev42/OmniSocial/blob/HEAD/MCP-CONNECT.md" target="_blank" rel="noopener noreferrer">MCP connect guide on GitHub</a>. You never hand over a password. Accounts connect through BulkPublish's own connect screen, not by giving OmniSocial a password.</p>
-    </div>
-    <ol class="steps">
-      <li><b>Create a free <a href="https://app.bulkpublish.com" target="_blank" rel="noopener noreferrer">BulkPublish account</a>.</b> It doesn't ask for a card.</li>
-      <li><b>Connect your social accounts:</b> Instagram, Facebook Page, Facebook Group, LinkedIn Profile, LinkedIn Page, YouTube, TikTok, X (Twitter), Threads, Pinterest, Snapchat, WhatsApp Business, Telegram Channel, Discord, Reddit, Google Business Profile, Bluesky, Mastodon, Tumblr. BulkPublish covers most of them. Facebook Groups are still manual, and WhatsApp Business connects for messages through Upload-Post, not feed posts.</li>
-      <li><b>Put the API key in <code>mcp.json</code></b> and add it to Muse or Antigravity. The key stays on your machine. It never goes to Git.</li>
-      <li><b>Then just say it.</b> The AI publishes and schedules.</li>
-    </ol>
-    <div class="quote">
-      <p>For example, then you just say:</p>
-      <p><b>“Schedule this reel on @pixel_2tech tomorrow at 9, take the caption from the ready post in my queue.”</b></p>
-      <p><b>“Which brand follow-ups are due this week?”</b></p>
-    </div>
-  </section>
 
-  <section id="pricing" class="reveal">
-    <h2>Price</h2>
-    <div class="price">
-      <div class="amount">Rs 0</div>
-      <p>The tool is a small set of files you open in a browser. It costs nothing to run, so it costs nothing to use. BulkPublish's free tier is separate, that's their call. If this ever becomes paid, I'll write it here first, not hide it.</p>
-    </div>
-    <div class="body">
-      <p>Want the honest comparison? Those tools publish directly and keep your data in the cloud. On that, they're ahead and I'm behind. But none of them tracks brand outreach, none is this small and local-first, and none is free like this. The full comparison is on GitHub in <a href="https://github.com/AsadDev42/OmniSocial/blob/HEAD/COMPETITORS.md" target="_blank" rel="noopener noreferrer">COMPETITORS.md</a>, weaknesses included.</p>
-    </div>
-    <div class="billing" role="group" aria-label="Billing period">
-      <button type="button" class="demo-tab bill-tab" data-bill="month" aria-pressed="true">Per month</button>
-      <button type="button" class="demo-tab bill-tab" data-bill="year" aria-pressed="false">Per year</button>
-      <span class="muted-sm">List prices checked 12 December 2026, sources linked in the table. A year here is simply 12 months added up, no annual discount counted.</span>
-    </div>
-    <div class="tablewrap" tabindex="0" role="region" aria-label="Price comparison table, scroll sideways on small screens"><table class="compare">
-      <thead><tr><th scope="col">Tool</th><th scope="col" id="bill-head">Cost per month</th><th scope="col">What you get that I don't have</th></tr></thead>
-      <tbody>
-        <tr><td>OmniSocial</td><td class="num" data-month="Rs 0" data-year="Rs 0">Rs 0</td><td>Nothing. Publishing is copy-paste until you add MCP.</td></tr>
-        <tr><td><a href="https://buffer.com/pricing" target="_blank" rel="noopener noreferrer">Buffer pricing</a></td><td class="num" data-month="about $60" data-year="about $720">about $60</td><td>Direct publishing, cloud data, approvals on paid plans.</td></tr>
-        <tr><td><a href="https://later.com/pricing/" target="_blank" rel="noopener noreferrer">Later pricing</a></td><td class="num" data-month="from $18.75" data-year="from $225">from $18.75</td><td>Visual grid preview, link in bio page. Post limits apply.</td></tr>
-        <tr><td><a href="https://www.hootsuite.com/plans" target="_blank" rel="noopener noreferrer">Hootsuite pricing</a></td><td class="num" data-month="from $99" data-year="from $1,188">from $99</td><td>Unified inbox and listening, built for teams.</td></tr>
-        <tr><td><a href="https://metricool.com/pricing/" target="_blank" rel="noopener noreferrer">Metricool pricing</a></td><td class="num" data-month="from $20" data-year="from $240">from $20</td><td>Real analytics pulled from the platforms.</td></tr>
-      </tbody>
-    </table></div>
-  </section>
 
-  <section id="faq" class="reveal">
-    <h2>A few questions, straight answers</h2>
-    <div class="faq">
-      <details><summary><h3>Where does my data go?</h3></summary><p>Nowhere, unless you connect the optional backend yourself. By default everything sits in your browser's localStorage. Clear your browser data and the tool's data goes with it, so export a backup from the saved-items section.</p></details>
-      <details><summary><h3>Does it publish directly?</h3></summary><p>Not yet, it's copy-paste. Direct publishing needs the optional backend plus a connected BulkPublish account, and I have not tested that path on my own account yet. The steps are above.</p></details>
-      <details><summary><h3>Do I have to give my password?</h3></summary><p>Never. Stay away from any tool that asks for your Instagram password. Accounts connect through the provider you choose, such as BulkPublish, on that provider's connect screen. OmniSocial itself never asks for your social password.</p></details>
-      <details><summary><h3>Does it work on a phone?</h3></summary><p>Yes, but honestly the desktop is where it shines, with queue and calendar side by side. On a phone, writing a post and changing status is easy.</p></details>
-      <details><summary><h3>Who built this, and why?</h3></summary><p>I did, Asad Farooq. I'm a video editor and designer from Lahore, and I run Pixel2Tech. I built it to handle my own accounts across the platforms I use. If it helps you, great. If not, the code is on <a href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener noreferrer">GitHub</a>, build your own.</p></details>
-    </div>
-  </section>
 
   <div class="end">
-    <h2>That's it. Open the tool and queue your first post</h2>
+    <h2>Plan your first post</h2>
     <div class="row">
-      <a class="btn big" href="../index.html">Open the tool</a>
+      <a class="btn big" href="../index.html">Open OmniSocial</a>
       <a class="quiet" href="https://pixel2tech.com" target="_blank" rel="noopener noreferrer">pixel2tech.com</a>
     </div>
   </div>
@@ -282,17 +166,13 @@
 
 <footer>
   <div class="wrap">
-    <span>OmniSocial, a tool by Asad Farooq. Pixel2Tech, Lahore</span>
+    <span>OmniSocial by Asad Farooq</span>
     <span class="right">
-      <a href="#features">Features</a>
-      <a href="#mcp">MCP publishing</a>
-      <a href="#pricing">Pricing</a>
-      <a href="#faq">Questions</a>
-      <a href="../index.html">Open the tool</a>
-      <a href="../privacy.html">Privacy</a>
-      <a href="../terms.html">Terms</a>
+      <a href="features.html">Features</a><a href="publishing.html">Publishing</a>
+      <a href="pricing.html">Pricing</a><a href="roadmap.html">Roadmap</a>
+      <a href="faq.html">FAQ</a><a href="../help.html">Help</a>
+      <a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a>
       <a href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener noreferrer">GitHub</a>
-      <a href="https://pixel2tech.com" target="_blank" rel="noopener noreferrer">pixel2tech.com</a>
     </span>
   </div>
 </footer>

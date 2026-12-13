@@ -1,0 +1,94 @@
+from playwright.sync_api import sync_playwright,expect
+from urllib.parse import urlparse,parse_qs
+from pathlib import Path
+import json,os
+root=Path(__file__).resolve().parents[1]; URL='http://localhost:8814/'; token='synthetic-authorized-client-token'; dead='synthetic-expired-link-from-fixture'
+with sync_playwright() as pw:
+ b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),args=['--no-sandbox','--disable-dev-shm-usage'])
+ for w in (390,1440):
+  state=dict(post=dict(id=101,platform='LinkedIn Page',account='QA Studio',status='review',workspace_id=11,date='2026-12-30',time='17:00',timezone='UTC',text='Main QA caption',variants={'LinkedIn Page':'Exact LinkedIn variant'},comment='Exact first comment',media='https://example.invalid/QA-media.mp4'),published=False,created=0,revoked=False,comments=[])
+  calls=[]; external=[]
+  old='synthetic-authorized-legacy-link'
+  ws=dict(id=11,name='QA studio',role='owner')
+  def route(r):
+   u=urlparse(r.request.url); path=u.path; m=r.request.method
+   if u.netloc!='localhost:8814':external.append(u.geturl());return r.abort()
+   if not path.startswith('/api/'):
+    f=root/(path.strip('/') or 'index.html');return r.fulfill(path=f) if f.is_file() else r.fulfill(status=404)
+   calls.append((m,path))
+   post=state['post']; public=dict(post,text=post['variants']['LinkedIn Page'])
+   if m=='POST' and path=='/api/posts/101/share':
+    assert r.request.post_data_json=={'days':14,'feedback_only':True}
+    state['created']+=1;return r.fulfill(status=201,json=dict(id=5,token=token,expires_at='2026-12-27T18:00:00Z',feedback_only=True))
+   if path==f'/api/share/{dead}' or path.startswith(f'/api/share/{token}') and state['revoked']:
+    return r.fulfill(status=404,json={'error':'Ye link ab kaam nahi karta, naya link mango'})
+   if path==f'/api/share/{old}':return r.fulfill(json=dict(post=public,comments=[],may_change_status=True,approval_due_now=True))
+   if path==f'/api/share/{token}':return r.fulfill(json=dict(post=public,comments=state['comments'],may_change_status=False))
+   if path==f'/api/share/{token}/comment':
+    q=r.request.post_data_json; state['comments'].append(q)
+    decision=q['decision']
+    return r.fulfill(status=201,json=dict(ok=True,decision=decision,post_status=post['status'],approved_applied=False,changes_applied=False))
+   if m=='DELETE' and path=='/api/share/5':state['revoked']=True;return r.fulfill(json={'revoked':True})
+   if path=='/api/share-links':return r.fulfill(json={'share_links':[dict(id=5,post=public,feedback_only=True,expires_at='2026-12-27T18:00:00Z',revoked=state['revoked'],comments=len(state['comments']))] if state['created'] else []})
+   if path=='/api/share-links/5/comments':return r.fulfill(json={'comments':state['comments']})
+   out={'workspaces':[ws]} if path=='/api/workspaces' else {'workspace':ws,'role':'owner','members':[]} if path.endswith('/members') else {'posts':[post],'total':1} if path=='/api/posts' else {'connections':[],'queue':[]}
+   return r.fulfill(json=out)
+  def ctx():
+   c=b.new_context(viewport={'width':w,'height':930},service_workers='block');c.set_default_timeout(4500);c.route('**/*',route);return c
+  c=ctx();c.grant_permissions(['clipboard-read','clipboard-write'])
+  c.add_init_script('localStorage.setItem("sm-backend",'+repr(json.dumps(dict(url=URL.rstrip('/'),token='owner-fixture',email='owner@example.invalid')))+');')
+  p=c.new_page();p.goto(URL+'#queue',wait_until='load')
+  item=p.locator('#posts .item').filter(has_text='Exact LinkedIn variant')
+  item.get_by_role('button',name='More').click();item.get_by_role('button',name='Share with client').click()
+  expect(p.locator('#ask-msg')).to_contain_text('14-day client review link')
+  expect(p.locator('#ask-msg')).to_contain_text('will not schedule or publish')
+  p.locator('#ask-cancel').click();assert state['created']==0
+  item.get_by_role('button',name='More').click();item.get_by_role('button',name='Share with client').click()
+  p.locator('#ask-ok').click()
+  shown=p.locator('#share-created')
+  expect(shown).to_contain_text('Copy it before closing')
+  expect(shown).to_contain_text('Expires 2026-12-27')
+  shown.get_by_role('button',name='Copy link').click()
+  expect(shown.get_by_role('status')).to_contain_text('Share link copied')
+  actual=p.evaluate('navigator.clipboard.readText()')
+  assert parse_qs(urlparse(actual).query)['share']==[token] and state['created']==1
+  shown.get_by_role('button',name='Done').click()
+  expect(shown.locator('input')).to_have_value('')
+  client=ctx();q=client.new_page();q.goto(actual,wait_until='load');dlg=q.locator('#share-dialog')
+  expect(dlg).to_be_visible();expect(dlg).to_contain_text('Exact LinkedIn variant');expect(dlg).to_contain_text('QA Studio');expect(dlg).to_contain_text('17:00 (UTC)');expect(dlg).to_contain_text('Exact first comment')
+  expect(dlg.get_by_role('link',name='https://example.invalid/QA-media.mp4')).to_have_attribute('href',state['post']['media'])
+  dlg.get_by_role('button',name='Send comment').click();expect(q.locator('#share-feedback')).to_contain_text('Enter a comment');assert not state['comments']
+  dlg.get_by_role('textbox',name='Your name').fill('QA Reviewer')
+  dlg.get_by_role('textbox',name='Comment').fill('A synthetic review note')
+  dlg.get_by_role('button',name='Send comment').click();expect(dlg.locator('#share-comments')).to_contain_text('A synthetic review note')
+  expect(dlg).to_contain_text('Queue status: In review')
+  dlg.get_by_role('button',name='Approve').click();expect(dlg.locator('#share-comments')).to_contain_text('Approved by client');assert state['post']['status']=='review'
+  dlg.get_by_role('button',name='Request changes').click()
+  expect(q.locator('#share-feedback')).to_contain_text('Describe what should change')
+  assert len(state['comments'])==2
+  dlg.get_by_role('textbox',name='Comment').fill('Shorten the opening.')
+  dlg.get_by_role('button',name='Request changes').click()
+  expect(dlg.locator('#share-comments')).to_contain_text('Shorten the opening.')
+  assert state['post']['status']=='review' and state['comments'][-1]['body']=='Shorten the opening.'
+  q.goto(actual.replace(token,old),wait_until='load')
+  expect(dlg).to_contain_text('can change the queue status')
+  dlg.get_by_role('button',name='Approve').click()
+  expect(q.locator('#ask-msg')).to_contain_text('due immediately')
+  q.locator('#ask-cancel').click()
+  assert len(state['comments'])==3
+  p.locator('#s-queue').get_by_role('button',name='Refresh',exact=True).click()
+  section=p.locator('#share-links-list');expect(section).to_contain_text('Client requested changes')
+  expect(section).to_contain_text('Queue: In review')
+  expect(section).to_contain_text('Feedback only')
+  expect(section.get_by_role('button',name='Copy link')).to_have_count(0)
+  section.get_by_role('button',name='Revoke').click();p.locator('#ask-cancel').click();assert not state['revoked']
+  section.get_by_role('button',name='Revoke').click();p.locator('#ask-ok').click();expect(section).to_contain_text('Revoked')
+  for url in [actual,actual.replace(token,dead)]:
+   q.goto(url,wait_until='load');expect(dlg).to_contain_text('This link is no longer available')
+   expect(dlg.get_by_role('button',name='Approve')).to_have_count(0)
+   expect(dlg.get_by_role('button',name='Request changes')).to_have_count(0)
+   expect(dlg.get_by_role('button',name='Close')).to_be_focused()
+   expect(dlg).not_to_contain_text('Exact LinkedIn variant')
+  assert not external,external
+  print(w,'PASS consent and single reveal, feedback only, blank reason blocked, legacy warning, revoke and unavailable close-only',flush=True)
+  client.close();c.close()

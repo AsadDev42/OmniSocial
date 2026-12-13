@@ -1,10 +1,13 @@
+const { saveRepeatDraft } = require("./repeat-drafts");
+const postClock = require("../vendor/post-clock");
+const { parseTweet } = require('../vendor/x-text.js');
 // OmniSocial REST API (Express)
 // Security: headers, CORS allowlist, rate limit, sakht validation (type coercion nahi),
 // prepared statements har jagah
 const express = require('express');
 const crypto = require('crypto');
 const { hashPasswordAsync, verifyPasswordAsync, signToken, verifyToken, dummyHash } = require('./auth');
-const { karachiNowString, getSchedulerState, POST_TIMEZONES, zonedToday, postDueKarachi, effectiveText } = require('./scheduler'); // Cycle 15 (399/409)
+const { karachiNowString, getSchedulerState, POST_TIMEZONES, zonedToday, postDueKarachi, effectiveText, VERIFY_DELIVERY_PREFIX, needsDeliveryVerification } = require('./scheduler'); // Cycle 15 (399/409)
 const { loadKey } = require('./crypto-box');
 const { registerConnectTeam, ensureWorkspace, memberRole, audit, secretUrlOk } = require('./connect-team');
 
@@ -56,13 +59,25 @@ const rawQueryKeys = (req) => {
 const unknownQuery = (req, allowed) => [...Object.keys(req.query || {}), ...rawQueryKeys(req)]
   .some((k) => !allowed.includes(k)); // Cycle 25 (661)
 
+function eligibleAssignee(db,workspaceId,memberId) {
+  if (!workspaceId || !memberId) return null;
+  return db.prepare(`SELECT id,user_id FROM workspace_members
+    WHERE id=? AND workspace_id=? AND status='active' AND role IN ('owner','admin','editor') AND user_id IS NOT NULL`)
+    .get(memberId,workspaceId) || null;
+}
+const outreachBrandKey = value => String(value || '').trim().replace(/^@+/, '')
+  .replace(/\s+/g,' ').normalize('NFC').toLowerCase();
+function outreachBlocked(db,userId,brand){
+  return !!db.prepare('SELECT 1 FROM outreach_opt_outs WHERE user_id=? AND brand_key=?')
+    .get(userId,outreachBrandKey(brand));
+}
 const RESOURCES = {
   posts: {
     table: 'posts',
     fields: {
       platform: ['platform', 40, true], account: ['string', 120], text: ['string', 70000, true], comment: ['string', 5000],
       media: ['url', 500], date: ['date', 20], time: ['time', 10],
-      status: ['enum', ['draft', 'review', 'ready', 'posted']], recycle: ['enumNum', [0, 7, 14, 30]], workspace_id: ['int', 1000000000], sort_order: ['int', 100000000],
+      status: ['enum', ['draft', 'review', 'ready', 'posted']], recycle: ['enumNum', [0, 7, 14, 30]], workspace_id: ['int', 1000000000], assignee_member_id: ['int', 1000000000], sort_order: ['int', 100000000],
       // Cycle 15 (399): qism aur timezone asal field hain, sync in par nahi girta
       post_type: ['enum', ['post', 'reel', 'story', 'carousel', 'video', 'text']],
       timezone: ['enum', POST_TIMEZONES],
@@ -105,6 +120,7 @@ const RESOURCES = {
     fields: {
       platform: ['platform', 40], account: ['string', 120], sender: ['string', 120],
       message: ['string', 5000, true], reply: ['string', 5000],
+      message_type: ['enum', ['unknown','dm','comment']], reply_confirmed: ['bool'],
       status: ['enum', ['new', 'read', 'replied', 'closed']], received_at: ['date', 20],
     },
   },
@@ -406,25 +422,28 @@ function cleanValue(rule, value, opts = {}) { // Cycle 31 (780)
 }
 
 function validateBody(resourceName, resource, body, partial, existing = null, opts = {}) {
-  if (!isPlainObject(body)) return { error: 'Send the data as a JSON object' };
+  if (!isPlainObject(body)) return { error: 'Data object ki shakal mein bhejo' };
   // Cycle 11 (300): typo wala field (workspce_id) chup chaap ignore
   // nahi hota. Sync ke maloom extra nishaan (id/order waghera) chaltay
   // hain, provider ke extra field analytics refresh par bhi chaltay hain.
   if (opts.strictUnknown) {
     const extraOk = new Set(opts.extraOk || []);
     const unknown = Object.keys(body).filter((k) => !Object.hasOwn(resource.fields, k) && !extraOk.has(k)); // Cycle 25 (655): constructor/toString bhi anjaan field hai
-    if (unknown.length) return { error: `Unknown field: ${unknown.join(', ')}` };
+    if (unknown.length) return { error: `Ye field nahi chalta: ${unknown.join(', ')}` };
   }
   const out = {};
   for (const [field, rule] of Object.entries(resource.fields)) {
     const required = rule[2] === true;
     if (body[field] === undefined) {
-      if (required && !partial) return { error: `${field} is required` };
+      if (required && !partial) return { error: `${field} lazmi hai` };
       continue;
     }
-    if (resourceName === 'posts' && field === 'workspace_id'
+    if (resourceName === 'posts' && ['workspace_id','assignee_member_id'].includes(field)
         && (body[field] === null || body[field] === 0)) {
       out[field] = null; continue;
+    }
+    if(resourceName==='analytics'&&['reach','engagement','posts_count'].includes(field)&&body[field]===null){
+      out[field]=null;continue;
     }
     const PRESERVE31 = { posts: ['text', 'comment'],
       outreach: ['note', 'website_issue', 'reply', 'next_action'],
@@ -434,14 +453,14 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
     // Cycle 31 (780): preserve field mein na-dikhne wala text bhi
     // mana hai, sirf spaces khali bantay hain.
     if (preserve31 && typeof v === 'string' && v.trim() !== '' && !hasVisible(v)) {
-      return { error: `${field} must contain visible text` };
+      return { error: `${field} mein dikhne wala text likho` };
     }
-    if (v === null) return { error: `${field} is invalid` };
-    if (required && v === '') return { error: `${field} cannot be empty` };
-    if (required && typeof v === 'string' && !hasVisible(v)) return { error: `${field} must contain visible text` }; // Cycle 30 (753)
+    if (v === null) return { error: `${field} sahi nahi hai` };
+    if (required && v === '') return { error: `${field} khali nahi ho sakta` };
+    if (required && typeof v === 'string' && !hasVisible(v)) return { error: `${field} mein dikhne wala text likho` }; // Cycle 30 (753)
     out[field] = v;
   }
-  if (!partial && Object.keys(out).length === 0) return { error: 'Send at least one field. An empty record cannot be created' };
+  if (!partial && Object.keys(out).length === 0) return { error: 'Kuch data bhejo, khali record nahi banta' };
   // Cycle 40 (957): @@handle aik @ hai, aur maloom platform ke
   // profile link se asal handle nikalta hai, warna milan toot-ta tha
   for (const f of ['account', 'handle', 'from_account', 'brand', 'sender']) {
@@ -455,19 +474,26 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
   // Cross-field rules (PUT par existing row se merge karke check)
   const merged = { ...(existing || {}), ...out };
   if (resourceName === 'posts' && merged.status === 'ready' && !merged.date) {
-    return { error: 'A ready post needs a date' };
+    return { error: 'Ready post ke liye date lazmi hai' };
+  }
+  if (resourceName === 'posts' && merged.date
+      && (merged.status === 'ready' || (merged.status === 'posted' && merged.time))) {
+    const issue = postClock.problem(merged.date, merged.time, merged.timezone || 'Asia/Karachi');
+    if (issue) return { error: issue };
+    if (merged.status === 'ready' && !merged.time && (!partial || out.status === 'ready'))
+      out.time = '09:00';
   }
   // Cycle 13 (352): posted ka matlab publish ho chuki hai, mustaqbil
   // ki date wali post posted nahi ho sakti (ready/schedule alag hai)
   if (resourceName === 'posts' && merged.status === 'posted' && merged.date
       && merged.date > zonedToday(merged.timezone)) { // Cycle 15 (399)
-    return { error: 'The date of a posted post cannot be in the future. Mark it ready or schedule it instead' };
+    return { error: 'Posted post ki date mustaqbil ki nahi ho sakti, pehle ready/schedule karo' };
   }
   // Cycle 27 (692): aaj ki date par aagay ka waqt bhi mustaqbil hai.
   // Sirf date dekhne se aaj 23:59 wali post subah hi posted ban jati thi.
   if (resourceName === 'posts' && merged.status === 'posted' && merged.date
       && merged.time && postDueKarachi(merged) > karachiNowString()) {
-    return { error: 'The time of a posted post cannot be in the future. Mark it ready or schedule it instead' };
+    return { error: 'Posted post ka waqt mustaqbil ka nahi ho sakta, pehle ready/schedule karo' };
   }
   // Cycle 22 (576): posted baghair date ke reh jati thi (API/MCP/team
   // tool teeno par), phir pull par local date bhi ur jati thi.
@@ -484,12 +510,12 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
     try { dates = JSON.parse(merged.status_dates || '{}'); } catch { dates = {}; }
     const all = [merged.date, merged.status_date, ...Object.values(dates || {})].filter(Boolean);
     if (all.some((d) => d > today)) {
-      return { error: 'The outreach date cannot be in the future' };
+      return { error: 'Outreach ki tareekh mustaqbil ki nahi ho sakti' };
     }
   }
   // Cycle 17 (466): platform baghair record summary mein dikhta hi nahi tha
   if (resourceName === 'analytics' && !merged.platform) {
-    return { error: 'An analytics record needs a platform' };
+    return { error: 'Analytics record mein platform lazmi hai' };
   }
   // Cycle 18 (499): tareekh baghair analytics record latest/growth ka
   // hisaab kharab karta tha. Na bhejo to aaj (Karachi) lagti hai.
@@ -503,13 +529,13 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
     && (/:\/\//.test(v) || /\.(com|net|org|io|social)\//i.test(v)
       || /^@?www\./i.test(v.trim())); // Cycle 36 (887): www. wala domain handle/brand nahi hai
   if (resourceName === 'outreach' && linkLike(merged.from_account)) {
-    return { error: 'from_account must be a username, not a full profile link' };
+    return { error: 'from_account sirf username likho, poora profile link nahi' };
   } // Cycle 19 (521)
   if (resourceName === 'outreach' && merged.date) {
     let dates = {};
     try { dates = JSON.parse(merged.status_dates || '{}'); } catch { dates = {}; }
     if (dates && dates.sent && dates.sent !== merged.date) {
-      return { error: 'Outreach date and status_dates.sent must match' };
+      return { error: 'Outreach date aur status_dates.sent aik ho' };
     }
   } // Cycle 19 (521)
   // Cycle 25 (667): sirf '@' account/brand nahi hai, milan khali
@@ -517,7 +543,7 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
   const atOnly = (v) => typeof v === 'string' && /^@+$/.test(v.trim());
   if (atOnly(merged.account) || atOnly(merged.handle) || atOnly(merged.sender) // Cycle 27 (706)
       || atOnly(merged.from_account) || atOnly(merged.brand)) {
-    return { error: 'Account or brand cannot be only @. Enter the real name' };
+    return { error: 'Account/brand sirf @ nahi ho sakta, asal naam likho' };
   }
   // Cycle 26 (672): '?', '#' ya beech wala '/' account/handle
   // nahi hai. Profile link toot-ta tha aur publish guard kabhi
@@ -535,7 +561,7 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
   };
   if (badHandleShape(merged.account) || badHandleShape(merged.handle)
       || badHandleShape(merged.from_account)) {
-    return { error: 'Account must be a plain username. Handles with ?, # or / are not allowed' };
+    return { error: 'Account sirf username likho, ?, # ya / wala handle nahi chalta' };
   }
   // Cycle 26 (687): brand/sender naam bhi ho sakta hai (space wala
   // chalta hai), lekin '@' se shuru ho to wo handle hai aur link
@@ -543,7 +569,7 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
   const badNamedHandle = (v) => typeof v === 'string' && v.trim() !== ''
     && (linkLike(v) || (v.trim().startsWith('@') && badHandleShape(v)));
   if (badNamedHandle(merged.brand) || badNamedHandle(merged.sender)) {
-    return { error: 'Brand or sender must be a username or name, not a full profile link' };
+    return { error: 'Brand/sender sirf username ya naam likho, poora profile link nahi' };
   }
   // Cycle 31 (779): '@' ke peeche sirf ZWJ wala account/handle/from/
   // sender/brand/naam dikhta hi nahi. Space wala page naam
@@ -555,7 +581,7 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
       || invisibleHandle(merged.brand)
       || ((resourceName === 'library' || resourceName === 'bio-links')
         && invisibleHandle(merged.name))) {
-    return { error: 'Account, brand and name must contain visible text, not only @ or invisible characters' };
+    return { error: 'Account/brand/naam mein dikhne wala text likho, sirf @ ya na-dikhne walay nishan nahi' };
   }
   // Cycle 26 (673): follow-up ki tareekh DM se pehle nahi hoti.
   // Ulti tartib par due wala hisaab aur list dono ghalat thay.
@@ -568,13 +594,13 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
     for (const k of order) {
       const d = dates && dates[k];
       if (d && prev && d < prev) {
-        return { error: 'Outreach dates must be in order: DM first, then follow-up' };
+        return { error: 'Outreach ki tareekhein tartib mein hon: pehle DM, phir follow-up' };
       }
       if (d) prev = d;
     }
     if (sent && dates && ((dates.replied && dates.replied < sent)
         || (dates.closed && dates.closed < sent))) {
-      return { error: 'The reply or closed date cannot be before the DM date' };
+      return { error: 'Jawab/band honay ki tareekh DM se pehle nahi ho sakti' };
     }
     // Cycle 27 (707): jawab/band follow-up se pehle bhi nahi hota,
     // aur band jawab se pehle nahi hota. Ulti tartib due hisaab
@@ -583,34 +609,42 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
     if (dates && ((dates.replied && lastFollow && dates.replied < lastFollow)
         || (dates.closed && lastFollow && dates.closed < lastFollow)
         || (dates.replied && dates.closed && dates.closed < dates.replied))) {
-      return { error: 'Outreach dates must be in order: DM, follow-up, then reply or closed' };
+      return { error: 'Outreach ki tareekhein tartib mein hon: DM, follow-up, phir jawab/band' };
     }
     if (merged.date && merged.status_date && merged.status_date < merged.date) {
-      return { error: 'status_date cannot be before the DM date' };
+      return { error: 'status_date DM ki tareekh se pehle nahi ho sakti' };
     }
   }
   if ((resourceName === 'posts' && linkLike(merged.account))
       || (resourceName === 'accounts' && linkLike(merged.handle))
       || (resourceName === 'analytics' && linkLike(merged.account))
       || (resourceName === 'inbox' && linkLike(merged.account))) {
-    return { error: 'Account must be a username, not a full profile link' };
+    return { error: 'Account sirf username likho, poora profile link nahi' };
   }
   // Cycle 18 (493): media kind ka content asal link ho, warna pull par
   // tool usay drop kar deta tha aur agla push server data ura deta tha
   if (resourceName === 'library' && merged.kind === 'media') {
     const okUrl = typeof merged.content === 'string' && merged.content.length <= 500
       && cleanValue(['url', 500], merged.content);
-    if (!okUrl) return { error: 'Media must be a valid http or https link' };
+    if (!okUrl) return { error: 'Media link sahi http/https link ho' };
     // Cycle 36 (886): kinare walay spaces samait link save ho jata
     // tha, asal href shakl hi save hoti hai jaisay baqi URL fields
     out.content = cleanValue(['url', 500], merged.content);
     merged.content = out.content;
   }
+  if (resourceName === 'inbox') {
+    if (['dm','comment'].includes(merged.message_type)
+        && (!merged.platform||!hasVisible(merged.account||'')||!hasVisible(merged.sender||'')))
+      return {error:'Choose a receiving account and enter the sender for this DM or comment.'};
+    if (merged.reply_confirmed && (!merged.platform||!hasVisible(merged.account||'')
+        ||!hasVisible(merged.sender||'')||!hasVisible(merged.reply||'')||!['replied','closed'].includes(merged.status)))
+      return {error:'Record a manually sent reply only when the original account, sender and reply are present.'};
+  }
   // Cycle 18 (494): mustaqbil ka inbox message sab se naya ban kar
   // asal naye message daba deta tha
   if (resourceName === 'inbox' && merged.received_at
       && merged.received_at > karachiNowString().slice(0, 10)) {
-    return { error: 'The inbox date cannot be in the future' };
+    return { error: 'Inbox ki tareekh mustaqbil ki nahi ho sakti' };
   }
   // Cycle 18 (495): status_date aur status_dates aik hi baat kahen,
   // warna due hisaab aik tareekh aur list doosri dikhati thi
@@ -619,14 +653,14 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
     try { dates = JSON.parse(merged.status_dates || '{}'); } catch { dates = {}; }
     const st = merged.status || 'sent';
     if (dates && dates[st] && dates[st] !== merged.status_date) {
-      return { error: 'status_date and status_dates must match' };
+      return { error: 'status_date aur status_dates ki tareekh aik ho' };
     }
   }
   // Cycle 9 (265): mustaqbil ka analytics record latest ban kar chart
   // kharab karta tha (live refresh par ye rok pehle se thi, manual/API par nahi)
   if (resourceName === 'analytics' && merged.date
       && merged.date > karachiNowString().slice(0, 10)) {
-    return { error: 'The analytics date cannot be in the future' };
+    return { error: 'Analytics date mustaqbil ki nahi ho sakti' };
   }
   // Cycle 14 (380): '@Pixel' aur 'pixel' aik hi account hai, alag
   // series nahi banti (milan summary/lookup mein @ ke baghair hai,
@@ -645,6 +679,7 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
     const seg = typeof Intl !== 'undefined' && Intl.Segmenter
       ? new Intl.Segmenter('ur', { granularity: 'grapheme' }) : null;
     const count = (t) => seg ? [...seg.segment(String(t || ''))].length : [...String(t || '')].length;
+    const captionCount = (platform, text) => platform === 'X (Twitter)' ? parseTweet(String(text || '')).weightedLength : count(text);
     let variants = {};
     try { variants = JSON.parse(merged.variants || '{}'); } catch { variants = null; }
     // Cycle 38 (921): variant ki key ig, google-business ya
@@ -659,7 +694,7 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
         normalizedVariants[canonical] = v;
       }
       if (variantDup) {
-        return { error: 'Variants are invalid: list each platform only once, using its real name or short name' };
+        return { error: 'Variants sahi nahi hain: har platform aik hi dafa, asal naam ya chhota naam likho' };
       }
       variants = normalizedVariants;
       if (body.variants !== undefined) {
@@ -672,9 +707,9 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
     if (!variants || typeof variants !== 'object' || Array.isArray(variants)
         || Object.keys(variants).length > PLATFORMS.length
         || Object.entries(variants).some(([k, v]) => !Object.hasOwn(LIMITS, k) || typeof v !== 'string'
-          || badChars(v) || v.length > LIMITS[k] * 16 || count(v) > LIMITS[k] // Cycle 33 (821): hazaaron nishan aik grapheme ban kar payload nahi phulata
+          || badChars(v) || v.length > LIMITS[k] * 16 || captionCount(k, v) > LIMITS[k] // Cycle 33 (821): hazaaron nishan aik grapheme ban kar payload nahi phulata
           || (v.trim() !== '' && !hasVisible(v)))) { // Cycle 25 (654/656) + Cycle 30 (753): na-dikhne wali variant limit nahi bachati
-      return { error: 'Variants are invalid: each platform variant must be text within that platform limit' };
+      return { error: 'Variants sahi nahi hain: har platform ki shakl text ho aur us platform ki limit mein ho' };
     }
     let history = [];
     try { history = JSON.parse(merged.history || '[]'); } catch { history = null; }
@@ -695,25 +730,25 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
             || cleanValue(['date', 20], h.at) !== h.at
             || h.at > karachiNowString().slice(0, 10)))
           || (h.what !== undefined && (typeof h.what !== 'string' || badChars(h.what) || h.what.length > 120 * 16 || count(h.what) > 120)))) { // Cycle 33 (821)
-      return { error: 'History is invalid: use a list of entries that each have a date and a note' };
+      return { error: 'History sahi nahi hai: tareekh aur baat wali list ho' };
     }
     if (merged.comment && !hasVisible(merged.comment)) {
-      return { error: 'The first comment must contain visible text' }; // Cycle 30 (753)
+      return { error: 'Pehla comment mein dikhne wala text likho' }; // Cycle 30 (753)
     }
     // Cycle 25 (658): pehla comment ready/posted par platform ki
     // had mein ho, jaisay tool mein hai (X par 5,000 nahi jata)
     if (['ready', 'posted'].includes(merged.status) && merged.platform && LIMITS[merged.platform]
         && count(merged.comment || '') > Math.min(5000, LIMITS[merged.platform])) {
-      return { error: `Keep the first comment within ${Math.min(5000, LIMITS[merged.platform])} characters. It will be cut off on ${merged.platform}` };
+      return { error: `Pehla comment ${Math.min(5000, LIMITS[merged.platform])} characters ke andar rakho, ${merged.platform} par kat jayega` };
     }
     if (['ready', 'posted'].includes(merged.status) && merged.platform && LIMITS[merged.platform]) {
       // Cycle 22 (581): LinkedIn Page par Profile wali variant bhi
       // chalti hai, jaisay tool preview/copy mein hai
-      const variantText = variants[merged.platform]
-        || (merged.platform === 'LinkedIn Page' ? variants['LinkedIn Profile'] : '');
+      const variantText = hasVisible(variants[merged.platform]) ? variants[merged.platform]
+        : (merged.platform === 'LinkedIn Page' && hasVisible(variants['LinkedIn Profile']) ? variants['LinkedIn Profile'] : '');
       const effective = (typeof variantText === 'string' && variantText.trim()) ? variantText : (merged.text || ''); // Cycle 19 (501): khali variant asal caption ko limit se nahi bachati
-      if (count(effective) > LIMITS[merged.platform]) {
-        return { error: `${merged.platform} allows ${LIMITS[merged.platform]} characters. Shorten the caption or write a variant` };
+      if (captionCount(merged.platform, effective) > LIMITS[merged.platform]) {
+        return { error: `${merged.platform} ki limit ${LIMITS[merged.platform]} characters hai, caption chhota karo ya variant likho` };
       }
     }
   }
@@ -722,7 +757,7 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
   if (resourceName === 'analytics' && !partial
       && !['followers', 'reach', 'engagement', 'posts_count']
         .some((k) => out[k] !== undefined)) {
-    return { error: 'An analytics record needs at least one number' };
+    return { error: 'Analytics record mein kam az kam aik number lazmi hai' };
   }
   // Cycle 28 (716): outreach/inbox ki khali tareekh tool par aaj
   // ban jati thi, API par khali reh kar due hisaab se bahar thi.
@@ -767,19 +802,19 @@ function parseTrustProxy(raw) {
     return /^\d+$/.test(prefix) && Number(prefix) <= (family === 4 ? 32 : 128);
   };
   if (parts.length && parts.every(okPart)) return s;
-  throw new Error('TRUST_PROXY is invalid. Use a hop count such as 1, or a list of real IPs or CIDR ranges');
+  throw new Error('TRUST_PROXY sahi nahi hai: 1 jaisi hops ginati ya asal IP/CIDR list do');
 }
 
 function createApp(db, options = {}) {
   const secret = options.jwtSecret || process.env.JWT_SECRET;
-  if (!secret) throw new Error('Set JWT_SECRET (see .env)');
+  if (!secret) throw new Error('JWT_SECRET set karo (.env dekho)');
   const nodeEnv = options.nodeEnv || process.env.NODE_ENV || 'development';
   if (nodeEnv === 'production' && String(secret).length < 32) {
-    throw new Error('In production, JWT_SECRET must be at least 32 characters');
+    throw new Error('Production mein JWT_SECRET kam az kam 32 characters ho');
   }
   // Cycle 26 (679): 32 dafa wahi harf lamba hai, mazboot nahi
   if (nodeEnv === 'production' && new Set(String(secret)).size < 8) {
-    throw new Error('In production, JWT_SECRET must be random. One repeated character is not a secret');
+    throw new Error('Production mein JWT_SECRET random ho, aik hi harf dohrana secret nahi hai');
   }
   const app = express();
   app.disable('x-powered-by');
@@ -847,7 +882,7 @@ function createApp(db, options = {}) {
     if (req.method === 'OPTIONS') {
       if (origin && !origins.includes(origin)) {
         res.set('Vary', 'Origin');
-        return res.status(403).json({ error: 'This origin is not on the allowed list' });
+        return res.status(403).json({ error: 'Ye origin ijazat wali list mein nahi hai' });
       }
       // Cycle 37 (902) + Cycle 38 (933): preflight sirf usi
       // rastay ke asal method aur ijazat walay headers par 204
@@ -856,7 +891,7 @@ function createApp(db, options = {}) {
       const wantHeaders = String(req.headers['access-control-request-headers'] || '')
         .split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
       if (wantHeaders.some((h) => !['content-type', 'authorization', 'idempotency-key'].includes(h))) {
-        return res.status(403).json({ error: 'This header is not on the allowed list' });
+        return res.status(403).json({ error: 'Ye header ijazat wali list mein nahi hai' });
       }
       const pathOnly = (req.path || '').replace(/\/+$/, '') || '/';
       const routeMethods = [
@@ -890,11 +925,11 @@ function createApp(db, options = {}) {
       ];
       const route = routeMethods.find(([re]) => re.test(pathOnly));
       if (!route) {
-        return res.status(404).json({ error: 'Route not found' });
+        return res.status(404).json({ error: 'Ye rasta nahi hai' });
       }
       if (wantMethod && wantMethod !== 'OPTIONS' && !route[1].includes(wantMethod)) {
         res.set('Allow', [...route[1], 'OPTIONS'].join(', '));
-        return res.status(405).json({ error: 'This method is not allowed on this route' });
+        return res.status(405).json({ error: 'Ye method is rastay par nahi chalta' });
       }
       return res.sendStatus(204);
     }
@@ -903,7 +938,7 @@ function createApp(db, options = {}) {
 
   // Scan fix: JSON ke ilawa kisi aur Content-Type par body aye to
   // saaf 415 milta hai. Pehle body chup chaap khali samjhi jati thi
-  // aur jawab "platform is required" jaisa gumrah kun ata tha, asal
+  // aur jawab "platform lazmi hai" jaisa gumrah kun ata tha, asal
   // masla (ghalat Content-Type) pata hi nahi chalta tha. Baghair
   // body wali request (logout waghera) par ye rok nahi hai.
   app.use((req, res, next) => {
@@ -913,7 +948,7 @@ function createApp(db, options = {}) {
     if (!hasBody) return next();
     const ct = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
     if (ct === 'application/json' || /^application\/[a-z0-9.+-]+\+json$/.test(ct)) return next();
-    return res.status(415).json({ error: 'Send the data as JSON with Content-Type application/json' });
+    return res.status(415).json({ error: 'Data JSON mein bhejo, Content-Type application/json rakho' });
   });
 
   // Issue 66: had backup import (10 MB) ke barabar; tool sync hisso mein bhejta hai
@@ -953,7 +988,7 @@ function createApp(db, options = {}) {
     if (agg.c >= max) {
       const retryAfter = Math.max(1, Math.ceil((agg.oldest + windowMs - now) / 1000));
       res.set('Retry-After', String(retryAfter));
-      return res.status(429).json({ error: 'Too many requests. Try again in a little while', retryAfter });
+      return res.status(429).json({ error: 'Bohat zyada requests, thodi dair baad try karo', retryAfter });
     }
     db.prepare('INSERT INTO rate_limits (key, ts) VALUES (?, ?)').run(key, now);
     next();
@@ -1003,12 +1038,12 @@ function createApp(db, options = {}) {
     // Khali token ya ajeeb spacing wala header login nahi kholta.
     const bearer = /^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/i.exec(header);
     const payload = bearer ? verifyToken(bearer[1], secret) : null;
-    if (!payload) return res.status(401).json({ error: 'Login is required' });
+    if (!payload) return res.status(401).json({ error: 'Login lazmi hai' });
     // Cycle 6 (199/74): delete hua user ya logout/password-change ke baad
     // purana token nahi chalta, token_version milna lazmi hai
     const u = db.prepare('SELECT token_version FROM users WHERE id = ?').get(payload.sub);
     if (!u || (payload.tv || 0) !== u.token_version) {
-      return res.status(401).json({ error: 'Your login has expired. Log in again' });
+      return res.status(401).json({ error: 'Login khatam ho gaya hai, dobara login karo' });
     }
     req.userId = payload.sub;
     next();
@@ -1016,7 +1051,7 @@ function createApp(db, options = {}) {
 
   // /health asal rasta hai; /api/health puranay tool ke liye alias hai (issue 64)
   app.get(['/health', '/api/health'], (req, res) => {
-    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown filter in the query. Check the filter name' }); // Cycle 27 (698)
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 27 (698)
     try {
       db.prepare('SELECT 1').get();
       // Issue 167: public health mein sirf haal, andar ki ghalti ki tafseel nahi
@@ -1047,23 +1082,23 @@ function createApp(db, options = {}) {
   const newPwOk = (pw) => typeof pw === 'string' && hasVisible(pw)
     && !badChars(pw) && !/[\u0000-\u001F\u007F-\u009F]/.test(pw);
   const parseCredentials = (body, { withName = false } = {}) => {
-    if (!isPlainObject(body)) return { error: 'The data is invalid' };
+    if (!isPlainObject(body)) return { error: 'Data sahi nahi hai' };
     if (unknownBody(body, withName ? ['email', 'password', 'name'] : ['email', 'password'])) {
-      return { error: 'Unknown field. Send only email/password' + (withName ? '/name' : '') + '' }; // Cycle 25 (662)
+      return { error: 'Ye field nahi chalta, sirf email/password' + (withName ? '/name' : '') + ' bhejo' }; // Cycle 25 (662)
     }
     if (typeof body.email !== 'string' || typeof body.password !== 'string') {
-      return { error: 'Email and password are required' };
+      return { error: 'Email aur password lazmi hain' };
     }
     const email = body.email.trim().toLowerCase();
     const password = body.password;
-    if (email.length > EMAIL_MAX) return { error: 'Email is too long' };
-    if (pwCount(password) > PASSWORD_MAX) return { error: 'Password is too long' };
+    if (email.length > EMAIL_MAX) return { error: 'Email bohat lambi hai' };
+    if (pwCount(password) > PASSWORD_MAX) return { error: 'Password bohat lamba hai' };
     let name = '';
     if (withName && body.name !== undefined) {
       // Cycle 23 (598): naam ki had bhi grapheme par hai
       if (typeof body.name !== 'string' || body.name.length > 1920 || pwCount(body.name.trim()) > 120 // Cycle 29 (750)
           || (body.name.trim() !== '' && !hasVisible(body.name)) // Cycle 30 (753)
-          || badChars(body.name) || /[\r\n\t]/.test(body.name.trim())) return { error: 'Name is invalid' }; // Cycle 25 (656)
+          || badChars(body.name) || /[\r\n\t]/.test(body.name.trim())) return { error: 'Naam sahi nahi hai' }; // Cycle 25 (656)
       name = body.name.trim();
     }
     return { email, password, name };
@@ -1085,9 +1120,9 @@ function createApp(db, options = {}) {
     return url && secretUrlOk(url) ? url : ''; // Cycle 8 (240)
   };
   const authEmailConfigured = () => Boolean(authWebhookUrl());
-  const authEmailMissing = 'This server has no email service set up (AUTH_WEBHOOK_URL), '
-    + 'so the token cannot be sent by email. Contact the server owner. The owner can '
-    + 'reset the password on the server with the reset-password CLI.';
+  const authEmailMissing = 'Is server par email service (AUTH_WEBHOOK_URL) lagi nahi hai, '
+    + 'is liye token email se nahi ja sakta. Server owner se rabta karo; owner server par '
+    + 'reset-password CLI se password reset kar sakta hai.';
   async function sendAuthToken(type, email, token, expiresAt) {
     const url = authWebhookUrl();
     if (!url) return { configured: false, sent: false };
@@ -1104,12 +1139,12 @@ function createApp(db, options = {}) {
       const sent = Boolean(r && r.ok);
       if (!sent && process.env.OMNI_QUIET_LOG !== '1') {
         // Token/email log mein nahi, sirf ye ke bhejna fail hua
-        console.error(`[auth] ${type} token was not delivered to the webhook (response: ${r ? r.status : 'none'})`);
+        console.error(`[auth] ${type} token webhook par nahi gaya (jawab: ${r ? r.status : 'koi nahi'})`);
       }
       return { configured: true, sent };
     } catch (e) {
       if (process.env.OMNI_QUIET_LOG !== '1') {
-        console.error(`[auth] ${type} token was not delivered to the webhook (${e.name || 'error'})`);
+        console.error(`[auth] ${type} token webhook par nahi gaya (${e.name || 'error'})`);
       }
       return { configured: true, sent: false };
     }
@@ -1131,18 +1166,18 @@ function createApp(db, options = {}) {
   }
 
   app.post('/api/auth/register', async (req, res) => {
-    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown filter in the query. Check the filter name' }); // Cycle 28 (712)
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 28 (712)
     // Issue 87: live backend par register band karna ho to ALLOW_REGISTRATION=0
     // (ya createApp option registrationOpen:false). Invite se team join phir
     // bhi un bandon ke liye hai jin ka account pehle se hai.
     const regOpen = options.registrationOpen !== undefined
       ? options.registrationOpen : !['0', 'false', 'no', 'off'].includes(String(process.env.ALLOW_REGISTRATION || '').trim().toLowerCase()); // Cycle 19 (517)
-    if (!regOpen) return res.status(403).json({ error: 'New sign-ups are turned off on this server. Contact the owner.' });
+    if (!regOpen) return res.status(403).json({ error: 'Is server par naya account band hai. Owner se rabta karo.' });
     const parsed = parseCredentials(req.body, { withName: true });
     if (parsed.error) return res.status(400).json({ error: parsed.error });
     const { email, password, name } = parsed;
-    if (!emailShapeOk(email)) return res.status(400).json({ error: 'Email is invalid' }); // Cycle 20 (545), Cycle 23 (597)
-    if (pwCount(password) < 8 || !newPwOk(password)) return res.status(400).json({ error: 'Password must be at least 8 characters and not only spaces' }); // Cycle 25 (665)
+    if (!emailShapeOk(email)) return res.status(400).json({ error: 'Email sahi nahi hai' }); // Cycle 20 (545), Cycle 23 (597)
+    if (pwCount(password) < 8 || !newPwOk(password)) return res.status(400).json({ error: 'Password kam az kam 8 characters ho, sirf spaces na hon' }); // Cycle 25 (665)
     try {
       const passwordHash = await hashPasswordAsync(password);
       // Cycle 6 (211): user + personal workspace aik saath, adhoora account nahi
@@ -1162,18 +1197,18 @@ function createApp(db, options = {}) {
         email_service_configured: emailConfigured,
         email_verify: emailConfigured
           ? { configured: true, status: 'sending',
-              message: 'The verification token is being sent by email or webhook. If it does not arrive, the email service may have a problem. Contact the owner.' }
+              message: 'Verify token email/webhook par bheja ja raha hai. Na aye to email service ka masla ho sakta hai, owner se rabta karo.' }
           : { configured: false, status: 'not_configured',
-              message: 'No email service is set up, so no verification email will be sent. The account works, and email verification will be possible after the owner sets up the email service.' } });
+              message: 'Email service lagi nahi hai, is liye verify email nahi jayegi. Account chalega, email verify owner ke email service lagane ke baad hoga.' } });
     } catch (e) {
       // Issue 80: jawab aam rakho, email pehle se hai ya nahi ye pata na chale
-      if (String(e.message).includes('UNIQUE')) return res.status(409).json({ error: 'The account could not be created. If you already have an account, log in. Otherwise try again in a little while.' });
+      if (String(e.message).includes('UNIQUE')) return res.status(409).json({ error: 'Account nahi ban saka. Agar pehle account hai to login karo, warna thodi dair baad try karo.' });
       throw e;
     }
   });
 
   app.post('/api/auth/login', async (req, res) => {
-    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown filter in the query. Check the filter name' }); // Cycle 28 (712)
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 28 (712)
     const parsed = parseCredentials(req.body);
     if (parsed.error) return res.status(400).json({ error: parsed.error });
     const { email, password } = parsed;
@@ -1182,7 +1217,7 @@ function createApp(db, options = {}) {
     // shakal aik jaisi (timing se email enumeration nahi hoti)
     const ok = await verifyPasswordAsync(password, user ? user.password_hash : dummyHash);
     if (!user || !ok) {
-      return res.status(401).json({ error: 'Email or password is wrong' });
+      return res.status(401).json({ error: 'Email ya password ghalat hai' });
     }
     res.json({ user: { id: user.id, email: user.email, name: user.name,
       email_verified: Boolean(user.email_verified_at) },
@@ -1190,26 +1225,26 @@ function createApp(db, options = {}) {
   });
 
   app.get('/api/auth/me', requireAuth, (req, res) => {
-    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown filter in the query. Check the filter name' }); // Cycle 27 (698)
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 27 (698)
     const user = db.prepare('SELECT id, email, name, created_at, email_verified_at FROM users WHERE id = ?').get(req.userId);
-    if (!user) return res.status(404).json({ error: 'User not found' });
+    if (!user) return res.status(404).json({ error: 'User nahi mila' });
     res.json({ user: { ...user, email_verified: Boolean(user.email_verified_at) } });
   });
 
   // Email verify: token webhook se mila tha, yahan confirm hota hai
   app.post('/api/auth/verify-email', (req, res) => {
-    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown filter in the query. Check the filter name' }); // Cycle 28 (712)
-    if (unknownBody(req.body, ['token'])) return res.status(400).json({ error: 'Unknown field. Send only token' }); // Cycle 25 (662)
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 28 (712)
+    if (unknownBody(req.body, ['token'])) return res.status(400).json({ error: 'Ye field nahi chalta, sirf token bhejo' }); // Cycle 25 (662)
     // Cycle 15 (419): ghalat type ya be-had lamba token saaf 400 hai
     if (typeof (req.body || {}).token !== 'string' || req.body.token.length > 200) {
-      return res.status(400).json({ error: 'The verification token is invalid or has expired. Request a new one' });
+      return res.status(400).json({ error: 'Verify token sahi nahi hai ya expire ho gaya hai, naya mango' });
     }
     const raw = req.body.token.trim(); // Cycle 36 (883): copy-paste ke kinare walay spaces token nahi tor-tay
-    if (!raw) return res.status(400).json({ error: 'Verification token is required' });
+    if (!raw) return res.status(400).json({ error: 'Verify token lazmi hai' });
     const user = db.prepare('SELECT id, verify_expires_at FROM users WHERE verify_token_hash = ?')
       .get(tokenHash(raw));
     if (!user || !user.verify_expires_at || user.verify_expires_at <= nowIso()) {
-      return res.status(400).json({ error: 'The verification token is invalid or has expired. Request a new one' });
+      return res.status(400).json({ error: 'Verify token sahi nahi hai ya expire ho gaya hai, naya mango' });
     }
     // Cycle 24 (628): beech mein naya verify token ban gaya ho to
     // purani koshish usay saaf nahi karti, update token par bandha hai
@@ -1218,15 +1253,15 @@ function createApp(db, options = {}) {
       WHERE id = ? AND verify_token_hash = ? AND verify_expires_at > ?`)
       .run(user.id, tokenHash(raw), nowIso());
     if (!updVerify.changes) {
-      return res.status(400).json({ error: 'The verification token is invalid or has expired. Request a new one' });
+      return res.status(400).json({ error: 'Verify token sahi nahi hai ya expire ho gaya hai, naya mango' });
     }
     res.json({ ok: true, email_verified: true });
   });
   app.post('/api/auth/resend-verify', requireAuth, async (req, res) => {
-    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown filter in the query. Check the filter name' }); // Cycle 28 (712)
-    if (unknownBody(req.body, [])) return res.status(400).json({ error: 'Unknown field' }); // Cycle 25 (662)
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 28 (712)
+    if (unknownBody(req.body, [])) return res.status(400).json({ error: 'Ye field nahi chalta' }); // Cycle 25 (662)
     const user = db.prepare('SELECT id, email, email_verified_at FROM users WHERE id = ?').get(req.userId);
-    if (!user) return res.status(404).json({ error: 'User not found' });
+    if (!user) return res.status(404).json({ error: 'User nahi mila' });
     if (user.email_verified_at) return res.json({ ok: true, email_verified: true });
     if (!authEmailConfigured()) {
       return res.status(503).json({ ok: false, email_verified: false, email_sent: false,
@@ -1234,21 +1269,21 @@ function createApp(db, options = {}) {
     }
     const delivery = await issueAuthToken(user, 'verify');
     if (!delivery.sent) {
-      const msg = 'The verification token did not reach the email service (the webhook did not respond). '
-        + 'Try again in a little while. If it still does not arrive, contact the server owner.';
+      const msg = 'Verify token email service tak nahi gaya (webhook ne jawab nahi diya). '
+        + 'Thodi dair baad try karo, phir bhi na aye to server owner se rabta karo.';
       return res.status(502).json({ ok: false, email_verified: false, email_sent: false,
         email_service_configured: true, error: msg, message: msg });
     }
     res.json({ ok: true, email_verified: false, email_sent: true,
       email_service_configured: true,
-      message: 'The verification token has been sent by email or webhook' });
+      message: 'Verify token email/webhook par bhej diya gaya hai' });
   });
 
   // Password bhool gaya: jawab hamesha aam hai, email hai ya nahi ye
   // pata nahi chalta. Token 1 ghantay mein expire, aik dafa chalta hai.
   app.post('/api/auth/forgot-password', async (req, res) => {
-    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown filter in the query. Check the filter name' }); // Cycle 28 (712)
-    if (unknownBody(req.body, ['email'])) return res.status(400).json({ error: 'Unknown field. Send only email' }); // Cycle 25 (662)
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 28 (712)
+    if (unknownBody(req.body, ['email'])) return res.status(400).json({ error: 'Ye field nahi chalta, sirf email bhejo' }); // Cycle 25 (662)
     // Email service lagi hi na ho to kisi ke liye bhi token nahi ja
     // sakta. Ye sach sab ko aik jaisa milta hai, account hai ya nahi
     // ye is se pata nahi chalta, aur jhoota "bhej diya" bhi nahi jata.
@@ -1271,26 +1306,26 @@ function createApp(db, options = {}) {
     // ka masla ho sakta hai — ye ishara bhi sab ke liye aik jaisa hai.
     if (user) issueAuthToken(user, 'reset').catch(() => {});
     res.json({ ok: true, email_service_configured: true,
-      message: 'If an account exists for this email, a reset token has been sent by email or webhook. '
-        + 'The token expires in 1 hour. If no email arrives, the email service '
-        + 'may not be responding. Contact the server owner.' });
+      message: 'Agar is email ka account hai to reset token email/webhook par bheja gaya hai. '
+        + 'Token 1 ghantay mein expire ho jayega. Email na aye to ho sakta hai email service '
+        + 'jawab na de rahi ho, server owner se rabta karo.' });
   });
   app.post('/api/auth/reset-password', async (req, res) => {
-    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown filter in the query. Check the filter name' }); // Cycle 28 (712)
-    if (unknownBody(req.body, ['token', 'new_password'])) return res.status(400).json({ error: 'Unknown field' }); // Cycle 25 (662)
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 28 (712)
+    if (unknownBody(req.body, ['token', 'new_password'])) return res.status(400).json({ error: 'Ye field nahi chalta' }); // Cycle 25 (662)
     if (typeof (req.body || {}).token !== 'string' || req.body.token.length > 200) { // Cycle 15 (419)
-      return res.status(400).json({ error: 'The reset token is invalid or has expired. Request a new one' });
+      return res.status(400).json({ error: 'Reset token sahi nahi hai ya expire ho gaya hai, naya mango' });
     }
     const raw = req.body.token.trim(); // Cycle 36 (883)
     const nextPw = (req.body || {}).new_password;
-    if (!raw) return res.status(400).json({ error: 'Reset token is required' });
+    if (!raw) return res.status(400).json({ error: 'Reset token lazmi hai' });
     if (typeof nextPw !== 'string' || pwCount(nextPw) < 8 || pwCount(nextPw) > PASSWORD_MAX || !newPwOk(nextPw)) { // Cycle 25 (665)
-      return res.status(400).json({ error: 'New password must be 8 to 128 characters' });
+      return res.status(400).json({ error: 'Naya password 8 se 128 characters ho' });
     }
     const user = db.prepare('SELECT id, reset_expires_at FROM users WHERE reset_token_hash = ?')
       .get(tokenHash(raw));
     if (!user || !user.reset_expires_at || user.reset_expires_at <= nowIso()) {
-      return res.status(400).json({ error: 'The reset token is invalid or has expired. Request a new one' });
+      return res.status(400).json({ error: 'Reset token sahi nahi hai ya expire ho gaya hai, naya mango' });
     }
     // Cycle 12 (324): do reset aik saath ayen to hash ke intezaar mein
     // dono purana token dekh lete thay aur dono chal jatay thay.
@@ -1303,36 +1338,36 @@ function createApp(db, options = {}) {
       WHERE id = ? AND reset_token_hash = ? AND reset_expires_at > ?`)
       .run(hashed, user.id, tokenHash(raw), nowIso());
     if (!upd.changes) {
-      return res.status(400).json({ error: 'The reset token is invalid or has expired. Request a new one' });
+      return res.status(400).json({ error: 'Reset token sahi nahi hai ya expire ho gaya hai, naya mango' });
     }
-    res.json({ ok: true, message: 'Password changed. Log in with the new password' });
+    res.json({ ok: true, message: 'Password badal gaya hai, ab naye password se login karo' });
   });
 
   // Issue 74: logout server par bhi token band karta hai (saaray devices),
   // password badalna bhi puranay token band kar deta hai. Password bhool
   // jao to server par reset-password CLI hai (email service lagi nahi).
   app.post('/api/auth/logout', requireAuth, (req, res) => {
-    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown filter in the query. Check the filter name' }); // Cycle 28 (712)
-    if (unknownBody(req.body, [])) return res.status(400).json({ error: 'Unknown field' }); // Cycle 25 (662)
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 28 (712)
+    if (unknownBody(req.body, [])) return res.status(400).json({ error: 'Ye field nahi chalta' }); // Cycle 25 (662)
     db.prepare('UPDATE users SET token_version = token_version + 1 WHERE id = ?').run(req.userId);
     res.json({ ok: true });
   });
   app.post('/api/auth/change-password', requireAuth, async (req, res) => {
-    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown filter in the query. Check the filter name' }); // Cycle 28 (712)
-    if (unknownBody(req.body, ['current_password', 'new_password'])) return res.status(400).json({ error: 'Unknown field' }); // Cycle 25 (662)
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 28 (712)
+    if (unknownBody(req.body, ['current_password', 'new_password'])) return res.status(400).json({ error: 'Ye field nahi chalta' }); // Cycle 25 (662)
     const user = db.prepare('SELECT password_hash, token_version FROM users WHERE id = ?').get(req.userId);
     const cur = (req.body || {}).current_password;
     const nextPw = (req.body || {}).new_password;
     if (!(await verifyPasswordAsync(cur, user.password_hash))) {
-      return res.status(401).json({ error: 'Current password is wrong' });
+      return res.status(401).json({ error: 'Maujooda password ghalat hai' });
     }
     if (typeof nextPw !== 'string' || pwCount(nextPw) < 8 || pwCount(nextPw) > PASSWORD_MAX || !newPwOk(nextPw)) { // Cycle 25 (665)
-      return res.status(400).json({ error: 'New password must be 8 to 128 characters' });
+      return res.status(400).json({ error: 'Naya password 8 se 128 characters ho' });
     }
     // Cycle 36 (884): wahi purana password "naya" ban kar saaray
     // session band kar deta tha, badla kuch nahi hota tha
     if (nextPw === cur) {
-      return res.status(400).json({ error: 'The new password must differ from the old one' });
+      return res.status(400).json({ error: 'Naya password puranay se alag rakho, wahi password dobara nahi chalta' });
     }
     // Cycle 12 (324): beech mein logout/password badal jaye to ye
     // purani koshish naya token bana kar session zinda nahi karti
@@ -1342,7 +1377,7 @@ function createApp(db, options = {}) {
       WHERE id = ? AND token_version = ? AND password_hash = ?`) // Cycle 23 (601) + Cycle 24 (627): reset token bhi band
       .run(await hashPasswordAsync(nextPw), req.userId, user.token_version, user.password_hash);
     if (!updPw.changes) {
-      return res.status(401).json({ error: 'Your login has expired. Log in again to change the password' });
+      return res.status(401).json({ error: 'Login khatam ho gaya hai, dobara login karke password badlo' });
     }
     const tv = db.prepare('SELECT token_version FROM users WHERE id = ?').get(req.userId).token_version;
     res.json({ ok: true, token: signToken({ sub: req.userId, tv }, secret) });
@@ -1350,9 +1385,9 @@ function createApp(db, options = {}) {
 
   // Issue 90: apna data export aur account delete (password confirm ke saath)
   app.get('/api/auth/export', requireAuth, (req, res) => {
-    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown filter in the query. Check the filter name' }); // Cycle 27 (698)
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 27 (698)
     const user = db.prepare('SELECT id, email, name, created_at FROM users WHERE id = ?').get(req.userId);
-    if (!user) return res.status(404).json({ error: 'User not found' });
+    if (!user) return res.status(404).json({ error: 'User nahi mila' });
     const q = (sql) => db.prepare(sql).all(req.userId);
     res.json({ exported_at: new Date().toISOString(), user,
       posts: db.prepare('SELECT * FROM posts WHERE user_id = ? OR author_id = ? ORDER BY id').all(req.userId, req.userId), // Cycle 18 (478)
@@ -1380,12 +1415,12 @@ function createApp(db, options = {}) {
     });
   });
   app.delete('/api/auth/me', requireAuth, async (req, res) => {
-    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown filter in the query. Check the filter name' }); // Cycle 28 (712)
-    if (unknownBody(req.body, ['password'])) return res.status(400).json({ error: 'Unknown field. Send only password' }); // Cycle 25 (662)
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 28 (712)
+    if (unknownBody(req.body, ['password'])) return res.status(400).json({ error: 'Ye field nahi chalta, sirf password bhejo' }); // Cycle 25 (662)
     const user = db.prepare('SELECT id, email, password_hash FROM users WHERE id = ?').get(req.userId); // Cycle 24 (637)
-    if (!user) return res.status(404).json({ error: 'User not found' });
+    if (!user) return res.status(404).json({ error: 'User nahi mila' });
     if (!(await verifyPasswordAsync((req.body || {}).password, user.password_hash))) {
-      return res.status(401).json({ error: 'The correct password is required to delete the account' });
+      return res.status(401).json({ error: 'Account delete ke liye sahi password lazmi hai' });
     }
     db.exec('BEGIN');
     try {
@@ -1472,15 +1507,15 @@ function createApp(db, options = {}) {
   const analyticsFilter = (req, extraAllowed = []) => {
     const allowedKeys = new Set(['platform', 'days', 'from', 'to', ...extraAllowed]);
     for (const k of [...Object.keys(req.query || {}), ...rawQueryKeys(req)]) { // Cycle 38 (917)
-      if (!allowedKeys.has(k)) return { error: `Unknown filter: ${k}` };
+      if (!allowedKeys.has(k)) return { error: `Ye filter nahi chalta: ${k}` };
     } // Cycle 19 (510): typo wala filter chup chaap poori list nahi deta
     const out = { where: ['user_id = ?', "(date = '' OR date <= ? )"],
       params: [req.userId, karachiNowString().slice(0, 10)], platform: null, days: null };
     // Cycle 14 (394): mustaqbil wala purana record latest nahi banta
     if (req.query.platform !== undefined && String(req.query.platform).trim() !== '') { // Cycle 38 (924)
-      if (typeof req.query.platform !== 'string') return { error: 'Platform is invalid' };
+      if (typeof req.query.platform !== 'string') return { error: 'Platform sahi nahi hai' };
       const platform = normPlatform(req.query.platform);
-      if (!platform) return { error: 'Platform is invalid' };
+      if (!platform) return { error: 'Platform sahi nahi hai' };
       out.platform = platform;
       out.where.push('platform = ?'); out.params.push(platform);
     }
@@ -1499,10 +1534,10 @@ function createApp(db, options = {}) {
     if (daysRaw !== undefined && daysRaw !== '' && daysRaw !== 'all') {
       // Cycle 11 (315): days=['7'] ya '07' Number() se chup chaap nahi banta
       if (typeof daysRaw !== 'string' || !/^(7|30|90|365)$/.test(daysRaw)) {
-        return { error: 'days must be 7, 30, 90, 365 or all' };
+        return { error: 'days 7, 30, 90, 365 ya all ho' };
       }
       const days = Number(daysRaw);
-      if (![7, 30, 90, 365].includes(days)) return { error: 'days must be 7, 30, 90, 365 or all' };
+      if (![7, 30, 90, 365].includes(days)) return { error: 'days 7, 30, 90, 365 ya all ho' };
       out.days = days;
       // Cycle 6 (201): din Karachi ke hisaab se, server UTC ho tab bhi
       const start = new Date(karachiNowString().slice(0, 10) + 'T00:00:00Z');
@@ -1512,16 +1547,16 @@ function createApp(db, options = {}) {
     }
     for (const [key, op] of [['from', '>='], ['to', '<=']]) {
       if (req.query[key] !== undefined && String(req.query[key]).trim() !== '') { // Cycle 38 (924)
-        if (typeof req.query[key] !== 'string') return { error: `${key} must be a real date in YYYY-MM-DD format` };
+        if (typeof req.query[key] !== 'string') return { error: `${key} asal date YYYY-MM-DD ho` };
         const v = normDate39(req.query[key]); // Cycle 39 (937)
         if (!v) {
-          return { error: `${key} must be a real date in YYYY-MM-DD format` };
+          return { error: `${key} asal date YYYY-MM-DD ho` };
         }
         out.where.push(`date ${op} ?`); out.params.push(v);
       }
     }
     if (typeof req.query.from === 'string' && typeof req.query.to === 'string' && normDate39(req.query.from) && normDate39(req.query.to) && normDate39(req.query.from) > normDate39(req.query.to)) { // Cycle 38 (924) + Cycle 39 (937)
-      return { error: 'The from date must not be after the to date' };
+      return { error: 'from ki date to se pehle ho' };
     }
     return out;
   };
@@ -1577,7 +1612,7 @@ function createApp(db, options = {}) {
           growth,
           growthPercent: growth !== null && previous.followers > 0
             ? Math.round((growth / previous.followers) * 1000) / 10 : null,
-          engagementRate: latest && latest.reach > 0
+          engagementRate: latest && latest.reach > 0 && latest.engagement != null
             ? Math.round((latest.engagement / latest.reach) * 1000) / 10 : null,
           // Cycle 4 (185): series aakhri 365 record tak, jawab phoolta nahi
           series: series.slice(-365).map((r) => ({
@@ -1599,35 +1634,61 @@ function createApp(db, options = {}) {
     // liye env laga hai. Asal live tab hai jab POST refresh kamyab ho.
     const analyticsConfigured = Boolean(process.env.ANALYTICS_API_URL
       && process.env.ANALYTICS_API_KEY && secretUrlOk(process.env.ANALYTICS_API_URL));
+    const metricTotal = (metric) => {
+      const recorded=withData.filter(x=>x.latest[metric]!=null);
+      return recorded.length ? recorded.reduce((n,x)=>n+x.latest[metric],0) : null;
+    };
     res.json({
       days: f.days, platform: f.platform,
       live: false,
       configured: analyticsConfigured,
       live_note: analyticsConfigured
-        ? 'A live source is set in the environment, but this summary shows database records. Run POST /api/analytics/refresh for fresh numbers.'
-        : 'Live analytics is not connected. These are manual or database records.',
+        ? 'Live source env mein set hai, lekin ye summary database ke record dikhati hai. Taza number ke liye POST /api/analytics/refresh chalao.'
+        : 'Live analytics connect nahi hai, ye manual/database record hain.',
       totals: {
         // Cycle 31 (784): platforms asal platform ginati hai,
         // accounts alag hai; 4 Instagram account 4 platform nahi.
         platformsWithData: new Set(withData.map((x) => x.platform)).size,
         accountsWithData: withData.length,
         followers: withData.reduce((n, x) => n + x.latest.followers, 0),
-        reach: withData.reduce((n, x) => n + x.latest.reach, 0),
-        engagement: withData.reduce((n, x) => n + x.latest.engagement, 0),
-        posts: withData.reduce((n, x) => n + x.latest.posts_count, 0),
+        reach: metricTotal('reach'),
+        engagement: metricTotal('engagement'),
+        posts: metricTotal('posts_count'),
+        recordedCounts: Object.fromEntries(['reach','engagement','posts_count'].map(k=>[k,withData.filter(x=>x.latest[k]!=null).length])),
       },
       platforms,
     });
   });
 
   app.get('/api/analytics/export.csv', requireAuth, (req, res) => {
-    const f = analyticsFilter(req);
+    const f = analyticsFilter(req, ['account', 'q', 'sort']);
     if (f.error) return res.status(400).json({ error: f.error });
+    const {account,q,sort}=req.query;
+    if(account!==undefined){
+      if(typeof account!=='string'||account.length>120)return res.status(400).json({error:'Enter one account of no more than 120 characters.'});
+      f.where.push('omni_norm(account) = omni_norm(?)'); f.params.push(account.trim());
+    }
+    if(q!==undefined){
+      if(typeof q!=='string'||q.length>120)return res.status(400).json({error:'Enter one search term of no more than 120 characters.'});
+      const search=q.trim();
+      if(search&&!search.normalize('NFKD').replace(/[\p{Mn}\p{Me}]/gu,'').trim())f.where.push('1 = 0');
+      else if(search){
+        const fields=['platform',"CASE WHEN account = '' THEN 'Platform total' ELSE account END",'date','source',
+          "CASE source WHEN 'api' THEN 'Provider record' WHEN 'upload-post' THEN 'Upload-Post record' ELSE source || ' record' END"];
+        f.where.push('('+fields.map(field=>'instr(omni_search('+field+'),omni_search(?)) > 0').join(' OR ')+')');
+        f.params.push(...fields.map(()=>search));
+      }
+    }
+    const orders={new:'date DESC, id DESC',followers:'followers DESC, date DESC, id DESC',
+      reach:'reach DESC NULLS LAST, date DESC, id DESC'};
+    if(sort!==undefined&&(typeof sort!=='string'||!Object.hasOwn(orders,sort)))
+      return res.status(400).json({error:'Choose new, followers or reach as the export order.'});
+    const order=sort===undefined?'date, platform, id':orders[sort];
     // Cycle 22 (587): saari rows memory mein nahi atin, aik aik
     // karke CSV banti hai
     const rowIter = db.prepare(
       `SELECT date, platform, account, followers, reach, engagement, posts_count, source
-       FROM stats WHERE ${f.where.join(' AND ')} ORDER BY date, platform, id`
+       FROM stats WHERE ${f.where.join(' AND ')} ORDER BY ${order}`
     ).iterate(...f.params);
     const cell = (v) => {
       let s = String(v ?? '');
@@ -1656,14 +1717,14 @@ function createApp(db, options = {}) {
   // { platforms: [{ platform, date?, followers, reach?, engagement?, posts_count? }] }
   // Key na ho to jhoota number nahi banta, saaf not_connected jawab ata hai.
   app.post('/api/analytics/refresh', requireAuth, async (req, res) => {
-    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown filter in the query. Check the filter name' }); // Cycle 28 (712)
-    if (unknownBody(req.body, [])) return res.status(400).json({ error: 'Unknown field' }); // Cycle 25 (662)
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 28 (712)
+    if (unknownBody(req.body, [])) return res.status(400).json({ error: 'Ye field nahi chalta' }); // Cycle 25 (662)
     const url = process.env.ANALYTICS_API_URL;
     const key = process.env.ANALYTICS_API_KEY;
     if (!url || !key || !secretUrlOk(url)) { // Cycle 8 (240): key http par nahi jati
       return res.json({
         ok: false, live: false, configured: false, status: 'not_connected',
-        message: 'Live analytics is not connected yet. Connect social accounts through MCP or BulkPublish, then set ANALYTICS_API_URL and ANALYTICS_API_KEY in the backend .env. Until then, the manual records are the real numbers.',
+        message: 'Live analytics abhi connect nahi hai. Social accounts MCP/BulkPublish se connect karo, phir backend .env mein ANALYTICS_API_URL aur ANALYTICS_API_KEY daalo. Tab tak manual record hi asal number hai.',
       });
     }
     const fetchImpl = options.fetchImpl || fetch;
@@ -1674,7 +1735,7 @@ function createApp(db, options = {}) {
         signal: AbortSignal.timeout(15000),
         redirect: 'error', // Cycle 24 (630)
       });
-      if (!r.ok) return res.status(502).json({ error: `Analytics source responded with: ${r.status}` });
+      if (!r.ok) return res.status(502).json({ error: `Analytics source ka jawab: ${r.status}` });
       // Cycle 11 (302) + Cycle 24 (631): jawab stream mein had tak
       // parha jata hai, poora bara jawab pehle memory mein nahi ata
       if (r.body && typeof r.body.getReader === 'function') {
@@ -1683,28 +1744,28 @@ function createApp(db, options = {}) {
           const { done, value } = await reader.read();
           if (done) break;
           total += value.byteLength;
-          if (total > 1000000) { await reader.cancel().catch(() => {}); return res.status(502).json({ error: 'The analytics source response is too large' }); }
+          if (total > 1000000) { await reader.cancel().catch(() => {}); return res.status(502).json({ error: 'Analytics source ka jawab bohat bara hai' }); }
           chunks.push(Buffer.from(value));
         }
         payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
       } else if (typeof r.text === 'function') {
         const txt = await r.text();
-        if (txt.length > 1000000) return res.status(502).json({ error: 'The analytics source response is too large' });
+        if (txt.length > 1000000) return res.status(502).json({ error: 'Analytics source ka jawab bohat bara hai' });
         payload = JSON.parse(txt);
       } else payload = await r.json();
     } catch (e) {
-      return res.status(502).json({ error: 'Could not reach the analytics source' });
+      return res.status(502).json({ error: 'Analytics source tak nahi pahuncha' });
     }
     if (payload && typeof payload === 'object'
         && (providerFalseLike(payload.ok) || providerFalseLike(payload.success))) {
-      return res.status(502).json({ error: 'The analytics source reported a failure. No records were saved' }); // Cycle 32 (805)
+      return res.status(502).json({ error: 'Analytics source ne nakami bheji, koi record save nahi hua' }); // Cycle 32 (805)
     }
     const list = Array.isArray(payload && payload.platforms) ? payload.platforms : null;
-    if (!list) return res.status(502).json({ error: 'The analytics source returned data in an unexpected format' });
+    if (!list) return res.status(502).json({ error: 'Analytics source ka data sahi shakal mein nahi aya' });
     const today = karachiNowString().slice(0, 10);
     const saved = [], skipped = [], seenRefresh = new Set(); // Cycle 16 (444)
     if (list.length > 100) {
-      skipped.push({ platform: '', error: `More than 100 records arrived. The remaining ${list.length - 100} were skipped` });
+      skipped.push({ platform: '', error: `100 se zyada record aye, baqi ${list.length - 100} nahi liye gaye` });
     } // Cycle 14 (379): baqi chup chaap ghayab nahi hotay
     // Cycle 36 (891): poora refresh aik transaction hai, beech
     // mein girne par adhoora data save nahi rehta
@@ -1713,25 +1774,25 @@ function createApp(db, options = {}) {
     for (const item of list.slice(0, 100)) {
       if (item && typeof item === 'object'
           && (providerFalseLike(item.ok) || providerFalseLike(item.success))) {
-        skipped.push({ platform: item.platform, error: 'the source reported a failure for this record' }); continue; // Cycle 32 (805)
+        skipped.push({ platform: item.platform, error: 'source ne is record par nakami bheji' }); continue; // Cycle 32 (805)
       }
       const { data, error } = validateBody('analytics', RESOURCES.analytics,
         { ...(item || {}), date: (item && item.date) || today, source: 'api' }, false);
-      if (error || !data.platform) { skipped.push({ platform: item && item.platform, error: error || 'platform is required' }); continue; }
+      if (error || !data.platform) { skipped.push({ platform: item && item.platform, error: error || 'platform lazmi hai' }); continue; }
       // Cycle 8 (246): mustaqbil ki tareekh wala record latest ban kar
       // chart kharab karta tha, wo skip hota hai
-      if (data.date > today) { skipped.push({ platform: data.platform, error: 'the date is in the future' }); continue; }
+      if (data.date > today) { skipped.push({ platform: data.platform, error: 'date mustaqbil ki hai' }); continue; }
       const refreshKey = `${data.platform}\n${String(data.account || '').replace(/^@+/, '').normalize('NFC').toLowerCase()}\n${data.date}`; // Cycle 26 (676)
       const existing = db.prepare("SELECT id FROM stats WHERE user_id = ? AND platform = ? AND omni_norm(account) = omni_norm(?) AND date = ?")
         .get(req.userId, data.platform, data.account || '', data.date);
       const hasNumbers = ['followers', 'reach', 'engagement', 'posts_count']
-        .some((k) => data[k] !== undefined);
+        .some((k) => data[k] != null);
       if (!hasNumbers) { // Cycle 19 (504): number baghair record source 'api' nahi banta
-        skipped.push({ platform: data.platform, error: 'no numbers received' }); continue;
+        skipped.push({ platform: data.platform, error: 'koi number nahi aya' }); continue;
       }
       // Cycle 28 (714): khali duplicate pehle aa kar baad walay
       // asal record ko duplicate nahi banata.
-      if (seenRefresh.has(refreshKey)) { skipped.push({ platform: data.platform, error: 'the same record arrived twice, kept the first' }); continue; }
+      if (seenRefresh.has(refreshKey)) { skipped.push({ platform: data.platform, error: 'wahi record do dafa aya, pehla rakha' }); continue; }
       seenRefresh.add(refreshKey);
       if (existing) {
         // Cycle 4 (175): source jo field na bheje, purana number waisa rahe, 0 na ho jaye
@@ -1740,7 +1801,7 @@ function createApp(db, options = {}) {
         db.prepare(`UPDATE stats SET followers = ?, reach = ?, engagement = ?, posts_count = ?, source = 'api'
                     WHERE id = ?`).run(pick('followers'), pick('reach'), pick('engagement'), pick('posts_count'), existing.id);
       } else if (db.prepare('SELECT COUNT(*) AS n FROM stats WHERE user_id = ?').get(req.userId).n >= 5000) {
-        skipped.push({ platform: data.platform, error: 'The limit of 5,000 records has been reached' }); continue; // Cycle 35 (872)
+        skipped.push({ platform: data.platform, error: '5,000 records ki had poori hai' }); continue; // Cycle 35 (872)
       } else {
         insertRow(RESOURCES.analytics, req.userId, data);
       }
@@ -1753,11 +1814,11 @@ function createApp(db, options = {}) {
       try { db.exec('ROLLBACK'); } catch { /* pehle se band */ }
       // Async route ka throw Express nahi pakarta, server gir
       // jata tha. Saaf 500 hai aur rollback se kuch save nahi hua.
-      return res.status(500).json({ error: 'Live analytics was not saved. No records were saved. Try again' });
+      return res.status(500).json({ error: 'Live analytics save nahi hua, koi record save nahi hua. Dobara try karo' });
     }
     // Yahan live sach hai: source se abhi asal jawab aya aur save hua
     res.json({ ok: saved.length > 0, live: saved.length > 0, configured: true, saved, skipped,
-      ...(saved.length ? {} : { message: 'The live source returned no valid records. Nothing was saved. Check the skipped reasons.' }) }); // Cycle 19 (504)
+      ...(saved.length ? {} : { message: 'Live source se koi sahi record nahi aya, kuch save nahi hua. Skipped wali wajah dekho.' }) }); // Cycle 19 (504)
   });
 
   // ---- CRUD resources (posts, accounts, outreach, analytics, library, bio-links) ----
@@ -1774,7 +1835,7 @@ function createApp(db, options = {}) {
     return db.prepare(`SELECT * FROM ${resource.table} WHERE id = ?`).get(Number(info.lastInsertRowid));
   };
   const duplicateReply = (res, name) => res.status(409).json({
-    error: name === 'accounts' ? 'This account already exists (same platform and handle)' : 'This record already exists',
+    error: name === 'accounts' ? 'Ye account pehle se hai (same platform aur handle)' : 'Ye record pehle se hai',
   });
 
   for (const [name, resource] of Object.entries(RESOURCES)) {
@@ -1783,7 +1844,7 @@ function createApp(db, options = {}) {
       // Issue 73: limit/offset + aam filter/search. Default pehle jaisa
       // (5000 tak) taake purana tool na toote; jawab mein total bhi ata hai.
       const page = parsePage(req, 5000, 5000);
-      if (!page) return res.status(400).json({ error: 'limit must be 1 to 5000 and offset 0 to 1000000000' });
+      if (!page) return res.status(400).json({ error: 'limit 1-5000 aur offset 0 se 1000000000 tak ho' });
       // Cycle 12 (332): typo wala filter (stats=ready) ya array/object
       // wali value (status[]=ready) chup chaap poori list nahi deti.
       // Sirf maloom filter, sirf text value chalti hai.
@@ -1792,19 +1853,19 @@ function createApp(db, options = {}) {
         ...(['posts', 'accounts'].includes(name) ? ['platform'] : []),
         ...(name === 'analytics' ? ['platform', 'days', 'from', 'to'] : [])]);
       for (const k of rawQueryKeys(req)) { // Cycle 37 (900)
-        if (!allowedQuery.has(k)) return res.status(400).json({ error: `Unknown filter: ${k}` });
+        if (!allowedQuery.has(k)) return res.status(400).json({ error: `Ye filter nahi chalta: ${k}` });
       }
       for (const [k, v] of Object.entries(req.query)) {
-        if (!allowedQuery.has(k)) return res.status(400).json({ error: `Unknown filter: ${k}` });
-        if (typeof v !== 'string') return res.status(400).json({ error: `${k} must be text` });
+        if (!allowedQuery.has(k)) return res.status(400).json({ error: `Ye filter nahi chalta: ${k}` });
+        if (typeof v !== 'string') return res.status(400).json({ error: `${k} text mein likho` });
         if (k === 'q' && v.trim().length > 120) { // Cycle 38 (924)
-          return res.status(400).json({ error: 'q must be 120 characters or fewer' });
+          return res.status(400).json({ error: 'q 120 characters ke andar rakho' });
         }
       }
       const limitRaw = page.limit, offsetRaw = page.offset;
       const where = [], params = [];
       if (name === 'posts') {
-        where.push(`(user_id = ? OR workspace_id IN
+        where.push(`((user_id = ? AND workspace_id IS NULL) OR workspace_id IN
           (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active'))`);
         params.push(req.userId, req.userId);
       } else if (name !== 'analytics') {
@@ -1823,13 +1884,13 @@ function createApp(db, options = {}) {
         // hai, baray harf/kinare walay space asal status milta hai
         const statusFilter = String(req.query.status).trim().toLowerCase();
         if (!allowed.includes(statusFilter)) {
-          return res.status(400).json({ error: 'status is invalid' });
+          return res.status(400).json({ error: 'status sahi nahi hai' });
         }
         where.push('status = ?'); params.push(statusFilter);
       }
       if (req.query.platform && req.query.platform.trim() && ['posts', 'accounts'].includes(name)) { // Cycle 38 (924)
         const platform = normPlatform(req.query.platform);
-        if (!platform) return res.status(400).json({ error: 'Platform is invalid' });
+        if (!platform) return res.status(400).json({ error: 'Platform sahi nahi hai' });
         where.push('platform = ?'); params.push(platform);
       }
       if (req.query.q && req.query.q.trim() && !req.query.q.trim().normalize('NFKD') /* Cycle 35 (857) */.replace(/[\p{Mn}\p{Me}]/gu, '').trim()) { // Cycle 34 (840)
@@ -1862,17 +1923,20 @@ function createApp(db, options = {}) {
       // personal hain, workspace_id in mein hai hi nahi.
       res.json({ [name]: rows, total, limit: limitRaw, offset: offsetRaw,
         scope: name === 'posts' ? 'personal_and_team' : 'personal',
-        ...(name === 'posts' ? {} : { sharing_note:
-          'This data is personal to you and is not shared with the team or workspace. Only workspace posts and connections are shared with a team.' }) });
+        ...(name === 'posts' ? { viewer_user_id: req.userId } : { sharing_note:
+          'Ye data sirf tumhara personal hai, team/workspace mein share nahi hota. Team mein sirf workspace posts aur connections share hotay hain.' }) });
     });
     app.post(base, requireAuth, (req, res) => {
-      if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown filter in the query. Check the filter name' }); // Cycle 27 (698)
+      if (unknownQuery(req, [])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 27 (698)
       const { data, error } = validateBody(name, resource, req.body || {}, false, null, { strictUnknown: true });
       if (error) return res.status(400).json({ error });
+      if (name==='outreach' && !['closed','replied'].includes(data.status)
+          && outreachBlocked(db,req.userId,data.brand))
+        return res.status(409).json({error:'Do not contact: this brand has opted out.'});
       // Real-world double click / slow internet retry: wahi
       // Idempotency-Key dobara aye to wahi record, duplicate nahi
       const idemKey = String(req.headers['idempotency-key'] || '').trim();
-      if (idemKey.length > 128) return res.status(400).json({ error: 'Idempotency-Key is too long' });
+      if (idemKey.length > 128) return res.status(400).json({ error: 'Idempotency-Key bohat lambi hai' });
       // Cycle 12 (323): wahi key alag body par purana record wapis
       // nahi karti, aur team se hatne ke baad purani key se team post
       // dobara nahi milti. Body ka fingerprint aur access dono
@@ -1924,16 +1988,16 @@ function createApp(db, options = {}) {
           .get(req.userId, name, idemKey);
         if (seen) {
           if (seen.fingerprint && seen.fingerprint !== idemFingerprint) {
-            return res.status(409).json({ error: 'This Idempotency-Key was already used with different data. Send a new key' });
+            return res.status(409).json({ error: 'Ye Idempotency-Key pehle alag data ke saath istemal ho chuki hai, nayi key bhejo' });
           }
           const row = db.prepare(`SELECT * FROM ${resource.table} WHERE id = ?`).get(seen.record_id);
           if (row) {
             if (name === 'posts' && row.workspace_id
                 && !memberRole(db, row.workspace_id, req.userId)) {
-              return res.status(403).json({ error: 'You do not have permission to view posts of this team' });
+              return res.status(403).json({ error: 'Is team ki post dekhne ki ijazat nahi hai' });
             }
             if (row.user_id !== req.userId && !(name === 'posts' && row.workspace_id)) {
-              return res.status(404).json({ error: 'Record not found' });
+              return res.status(404).json({ error: 'Record nahi mila' });
             }
             return res.status(200).json(row);
           }
@@ -1949,11 +2013,13 @@ function createApp(db, options = {}) {
       if (name === 'posts' && data.workspace_id) {
         // Approval flow: editor draft/review banaye, ready sirf admin/owner approve kare
         const role = memberRole(db, data.workspace_id, req.userId);
-        if (!role || role === 'viewer') return res.status(403).json({ error: 'You do not have permission to create posts in this team' });
+        if (!role || role === 'viewer') return res.status(403).json({ error: 'Is team mein post banane ki ijazat nahi hai' });
         if (role === 'editor' && ['ready', 'posted'].includes(data.status || 'draft')) {
-          return res.status(403).json({ error: 'An editor can send a post to review. An admin or owner marks it ready' });
+          return res.status(403).json({ error: 'Editor post ko review mein bhej sakta hai, ready admin ya owner karega' });
         }
       }
+      if (name==='posts' && data.assignee_member_id && !eligibleAssignee(db,data.workspace_id,data.assignee_member_id))
+        return res.status(400).json({error:'Choose an active editor, admin or owner in this workspace.'});
       // Cycle 14 (377): '@handle' aur 'handle' do account nahi hain
       // Cycle 18 (479): khali handle wala account bhi aik hi banta hai,
       // doosra khali wala duplicate hai
@@ -1968,7 +2034,7 @@ function createApp(db, options = {}) {
         // Cycle 15 (401): '@brand' aur 'brand' aik hi brand hai
         const dup = db.prepare("SELECT id FROM outreach WHERE user_id = ? AND omni_norm(brand) = omni_norm(?)")
           .get(req.userId, data.brand);
-        if (dup) return res.status(409).json({ error: 'This brand is already in outreach' });
+        if (dup) return res.status(409).json({ error: 'Ye brand outreach mein pehle se hai' });
       }
       // Issue 157: aik platform + aik tareekh = aik hi analytics record,
       // dobara aye to update hota hai, duplicate nahi banta
@@ -2003,7 +2069,7 @@ function createApp(db, options = {}) {
           ? db.prepare('SELECT COUNT(*) AS n FROM posts WHERE user_id = ? AND workspace_id IS NULL').get(req.userId).n
           : db.prepare(`SELECT COUNT(*) AS n FROM ${resource.table} WHERE user_id = ?`).get(req.userId).n;
       if (count35 >= 5000) {
-        return res.status(409).json({ error: 'The limit of 5,000 records has been reached. Delete some old ones first' });
+        return res.status(409).json({ error: '5,000 records ki had poori hai, pehle kuch puranay hatao' });
       }
       try {
         const row = insertRow(resource, req.userId, data);
@@ -2025,21 +2091,22 @@ function createApp(db, options = {}) {
       }
     });
     app.put(`${base}/:id`, requireAuth, (req, res) => {
-      if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown filter in the query. Check the filter name' }); // Cycle 27 (698)
+      if (unknownQuery(req, [])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 27 (698)
       const recordId = strictId(req.params.id);
-      if (!recordId) return res.status(404).json({ error: 'Record not found' });
+      if (!recordId) return res.status(404).json({ error: 'Record nahi mila' });
       const existing = name === 'posts'
         ? db.prepare('SELECT * FROM posts WHERE id = ?').get(recordId)
         : db.prepare(`SELECT * FROM ${resource.table} WHERE id = ? AND user_id = ?`)
             .get(recordId, req.userId);
-      if (!existing) return res.status(404).json({ error: 'Record not found' });
+      if (!existing) return res.status(404).json({ error: 'Record nahi mila' });
+      let assignedEditor=false;
       if (name === 'posts') {
         // Cycle 14 (378): ghalat type wala workspace_id saaf 400 hai,
         // role jaanch se pehle hi rukta hai
         if (req.body && req.body.workspace_id !== undefined
             && req.body.workspace_id !== null && req.body.workspace_id !== 0
             && !strictId(req.body.workspace_id)) {
-          return res.status(400).json({ error: 'workspace_id is invalid' });
+          return res.status(400).json({ error: 'workspace_id sahi nahi hai' });
         }
         // Approval bypass rok (issue 68): workspace se nikaalna ya doosray
         // workspace mein le jana sirf maujooda workspace ka admin/owner karay.
@@ -2048,7 +2115,7 @@ function createApp(db, options = {}) {
         if (existing.workspace_id && req.body && req.body.workspace_id !== undefined
             && (req.body.workspace_id || null) !== existing.workspace_id
             && !['admin', 'owner'].includes(curRole)) {
-          return res.status(403).json({ error: 'Only an admin or owner can move a post out of a workspace or to another one' });
+          return res.status(403).json({ error: 'Workspace se nikaalna ya badalna admin ya owner karega' });
         }
         const targetWs = req.body && req.body.workspace_id !== undefined ? req.body.workspace_id : existing.workspace_id;
         // Cycle 13 (347): doosray ki personal post apni team mein
@@ -2056,11 +2123,11 @@ function createApp(db, options = {}) {
         // bhej kar kisi ki bhi personal post apni team mein le
         // jata tha, asal malik ki list se wo ghayab ho jati thi.
         if (!existing.workspace_id && existing.user_id !== req.userId) {
-          return res.status(404).json({ error: 'Record not found' });
+          return res.status(404).json({ error: 'Record nahi mila' });
         }
         if (targetWs) {
           const role = memberRole(db, targetWs, req.userId);
-          if (!role || role === 'viewer') return res.status(403).json({ error: 'You do not have permission to edit posts of this team' });
+          if (!role || role === 'viewer') return res.status(403).json({ error: 'Is team ki post badalne ki ijazat nahi hai' });
           // Cycle 12 (322): editor apni ready/posted personal post ko
           // sirf workspace_id bhej kar team mein le jata tha, status
           // body mein tha hi nahi is liye approval bypass ho jata tha.
@@ -2071,27 +2138,46 @@ function createApp(db, options = {}) {
             || Number(targetWs) !== Number(existing.workspace_id);
           if (role === 'editor' && ['ready', 'posted'].includes(effectiveStatus || '')
               && (movingIn || (req.body || {}).status !== undefined)) {
-            return res.status(403).json({ error: 'An editor cannot approve. An admin or owner marks the post ready' });
+            return res.status(403).json({ error: 'Editor approve nahi kar sakta, admin ya owner ready karega' });
           }
           if (role === 'editor' && existing.author_id && existing.author_id !== req.userId && existing.user_id !== req.userId) {
-            return res.status(403).json({ error: 'An editor can only edit their own posts' });
+            assignedEditor=!movingIn&&['draft','review'].includes(existing.status)
+              &&eligibleAssignee(db,existing.workspace_id,existing.assignee_member_id)?.user_id===req.userId;
+            if(!assignedEditor)return res.status(403).json({ error: 'Editors can edit their own or assigned drafts.' });
           }
           // Cycle 20 (539): posted post ko draft/review karna editor
           // ka kaam nahi, publish ho chuki post admin/owner hi wapis laye
           if (role === 'editor' && existing.status === 'posted'
               && (req.body || {}).status !== undefined
               && (req.body || {}).status !== 'posted') {
-            return res.status(403).json({ error: 'Only an admin or owner can move a posted post back' });
+            return res.status(403).json({ error: 'Posted post wapis lana admin ya owner karega' });
           }
         } else if (existing.user_id !== req.userId
             && !['admin', 'owner'].includes(curRole)) {
           // Personal post sirf apni; workspace se nikaalna admin/owner kar sakta
           // hai chahe post kisi editor ne banayi ho
-          return res.status(404).json({ error: 'Record not found' });
+          return res.status(404).json({ error: 'Record nahi mila' });
         }
       }
       const { data, error } = validateBody(name, resource, req.body || {}, true, existing, { strictUnknown: true });
       if (error) return res.status(400).json({ error });
+      if (name==='outreach' && (data.status!==undefined||data.brand!==undefined)
+          && !['closed','replied'].includes(data.status??existing.status)
+          && (outreachBlocked(db,req.userId,existing.brand)||outreachBlocked(db,req.userId,data.brand??existing.brand)))
+        return res.status(409).json({error:'Do not contact: this brand has opted out.'});
+      if (name==='posts') {
+        const target=data.workspace_id===undefined?existing.workspace_id:data.workspace_id;
+        if (assignedEditor && data.assignee_member_id!==undefined
+            && data.assignee_member_id!==existing.assignee_member_id)
+          return res.status(403).json({error:'Only the author or a workspace manager can change this assignment.'});
+        if (data.assignee_member_id && !eligibleAssignee(db,target,data.assignee_member_id))
+          return res.status(400).json({error:'Choose an active editor, admin or owner in this workspace.'});
+        if (target!==existing.workspace_id && data.assignee_member_id===undefined) data.assignee_member_id=null;
+      }
+      if (name === 'posts' && data.status === 'posted' && existing.status !== 'posted'
+          && pendingDelivery(db, existing.id)) {
+        return res.status(409).json({ error: 'Delivery is unconfirmed. Verify the original attempt before recording publication.' });
+      }
       // Cycle 14 (375): ready post ka content approve karne walay ke
       // ilawa koi admin/owner badlay aur status ready hi rahe to
       // purani approval nayi baat par nahi lagti, post review mein
@@ -2131,7 +2217,7 @@ function createApp(db, options = {}) {
       if (name === 'outreach' && data.brand !== undefined) {
         const dup = db.prepare("SELECT id FROM outreach WHERE user_id = ? AND omni_norm(brand) = omni_norm(?) AND id != ?") // Cycle 15 (401)
           .get(req.userId, data.brand, existing.id);
-        if (dup) return res.status(409).json({ error: 'This brand is already in outreach' });
+        if (dup) return res.status(409).json({ error: 'Ye brand outreach mein pehle se hai' });
       }
       // Cycle 7 (216): editor ready/posted post ka text badlay to post
       // dobara review mein jati hai, approved_by saaf. Pehle approved
@@ -2156,17 +2242,19 @@ function createApp(db, options = {}) {
           : db.prepare('SELECT COUNT(*) AS n FROM posts WHERE user_id = ? AND workspace_id IS NULL')
               .get(existing.user_id).n;
         if (destCount >= 5000) {
-          return res.status(409).json({ error: 'The limit of 5,000 records has been reached. Delete some old ones first' });
+          return res.status(409).json({ error: '5,000 records ki had poori hai, pehle kuch puranay hatao' });
         }
       }
       const cols = Object.keys(data);
-      if (!cols.length) return res.status(400).json({ error: 'Nothing to update was sent' });
+      if (!cols.length) return res.status(400).json({ error: 'Kuch update karne ko nahi bheja' });
       try {
         if (name === 'posts') {
           db.prepare(`UPDATE posts SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`)
             .run(...cols.map((c) => data[c]), existing.id);
           const wsId = data.workspace_id !== undefined ? data.workspace_id : existing.workspace_id;
-          if (wsId && data.status === 'ready') { // Cycle 14 (375): dobara ready bhejna nayi approval hai
+          if (wsId && data.status === 'ready' && (existing.status !== 'ready' || !existing.approved_by ||
+              cols.some(key => key !== 'status' && ['platform','account','text','comment','media','date','time','timezone','variants','post_type','workspace_id']
+                .includes(key) && String(data[key] ?? '') !== String(existing[key] ?? '')))) { // Cycle 14 (375): changed content may be approved again.
             db.prepare('UPDATE posts SET approved_by = ? WHERE id = ?').run(req.userId, existing.id);
             audit(db, wsId, req.userId, 'post.approved', `post ${existing.id}`);
           }
@@ -2193,20 +2281,20 @@ function createApp(db, options = {}) {
       res.json(db.prepare(`SELECT * FROM ${resource.table} WHERE id = ?`).get(recordId));
     });
     app.delete(`${base}/:id`, requireAuth, (req, res) => {
-      if (unknownQuery(req, []) || unknownBody(req.body, [])) return res.status(400).json({ error: 'Unknown field in the query or body. Check the field name' }); // Cycle 27 (698)
+      if (unknownQuery(req, []) || unknownBody(req.body, [])) return res.status(400).json({ error: 'Query/body mein anjaan field hai, sahi naam likho' }); // Cycle 27 (698)
       const recordId = strictId(req.params.id);
-      if (!recordId) return res.status(404).json({ error: 'Record not found' });
+      if (!recordId) return res.status(404).json({ error: 'Record nahi mila' });
       if (name === 'posts') {
         const existing = db.prepare('SELECT * FROM posts WHERE id = ?').get(recordId);
-        if (!existing) return res.status(404).json({ error: 'Record not found' });
+        if (!existing) return res.status(404).json({ error: 'Record nahi mila' });
         if (existing.workspace_id) {
           const role = memberRole(db, existing.workspace_id, req.userId);
           const mine = existing.author_id === req.userId || existing.user_id === req.userId;
           if (!role || role === 'viewer' || (role === 'editor' && !mine)) {
-            return res.status(403).json({ error: 'You do not have permission to delete this post' });
+            return res.status(403).json({ error: 'Ye post delete karne ki ijazat nahi hai' });
           }
         } else if (existing.user_id !== req.userId) {
-          return res.status(404).json({ error: 'Record not found' });
+          return res.status(404).json({ error: 'Record nahi mila' });
         }
         db.prepare('DELETE FROM posts WHERE id = ?').run(existing.id);
         if (!existing.workspace_id) bumpSync(existing.user_id);
@@ -2214,7 +2302,7 @@ function createApp(db, options = {}) {
       }
       const info = db.prepare(`DELETE FROM ${resource.table} WHERE id = ? AND user_id = ?`)
         .run(recordId, req.userId);
-      if (!info.changes) return res.status(404).json({ error: 'Record not found' });
+      if (!info.changes) return res.status(404).json({ error: 'Record nahi mila' });
       bumpSync(req.userId);
       res.json({ ok: true });
     });
@@ -2222,16 +2310,103 @@ function createApp(db, options = {}) {
 
   // Schedule: ready posts jin ka waqt aa gaya (Asia/Karachi waqt ke hisaab se,
   // server chahe kisi bhi timezone mein ho)
+  app.post('/api/posts/:id/repeat', requireAuth, (req,res) => {
+    if (unknownQuery(req, []) || unknownBody(req.body, ['action','date'])
+        || !['draft','stop'].includes(req.body?.action)
+        || (req.body?.action==='draft' && !/^\d{4}-\d{2}-\d{2}$/.test(req.body?.date||'')))
+      return res.status(400).json({error:'Choose whether to create a repeat draft or stop future repeats.'});
+    const id = strictId(req.params.id);
+    const source = id?db.prepare('SELECT * FROM posts WHERE id = ?').get(id):null;
+    if (!source) return res.status(404).json({error:'Post not found.'});
+    const role = source.workspace_id ? memberRole(db,source.workspace_id,req.userId) : null;
+    if (source.workspace_id ? !role : source.user_id !== req.userId)
+      return res.status(404).json({error:'Post not found.'});
+    if (source.workspace_id && !['owner','admin'].includes(role)
+        && !(role==='editor'&&(source.author_id===req.userId||source.user_id===req.userId)))
+      return res.status(403).json({error:'Only the author or a workspace manager can change repeats.'});
+    const today=zonedToday(source.timezone);
+    if (req.body.action==='draft') {
+      const result = saveRepeatDraft(db,source,{today,days:Number(source.recycle)||14,author:req.userId,expectedDate:req.body.date});
+      if (result.reason) return res.status(409).json({error:result.reason==='full'?'The queue is full.':result.reason==='changed'?'The repeat date has changed. Refresh before creating the draft.':'Choose a valid repeat date.'});
+      return res.status(result.created?201:200).json(result);
+    }
+    if (db.prepare("SELECT 1 FROM publish_queue WHERE post_id = ? AND state = 'queued'").get(id))
+      return res.status(409).json({error:'A publishing attempt is in progress. Check delivery before changing repeats.'});
+    if (!source.recycle) return res.json({post:source,changed:false});
+    let history=[];
+    try{const h=JSON.parse(source.history||'[]');if(Array.isArray(h))history=h;}catch{}
+    history=history.slice(-29).concat({at:today,what:'Future repeat drafts stopped'});
+    db.prepare(`UPDATE posts SET recycle=0, history=? WHERE id=?`)
+      .run(JSON.stringify(history),id);
+    if(!source.workspace_id)bumpSync(req.userId);
+    return res.json({post:db.prepare('SELECT * FROM posts WHERE id=?').get(id),changed:true});
+  });
+
+  app.post('/api/posts/:id/review-decision', requireAuth, (req, res) => {
+    const id = strictId(req.params.id);
+    const body = req.body;
+    if (unknownQuery(req, []) || !body || typeof body !== 'object' || Array.isArray(body)
+        || !['approve', 'changes'].includes(body.decision)
+        || Object.keys(body).some(key => !['decision', 'note', 'confirm_due'].includes(key))
+        || (body.confirm_due !== undefined && typeof body.confirm_due !== 'boolean')) {
+      return res.status(400).json({ error: 'Choose Approve or Request changes.' });
+    }
+    const row = id && db.prepare('SELECT * FROM posts WHERE id = ?').get(id);
+    if (!row?.workspace_id) return res.status(404).json({ error: 'Team post not found.' });
+    const role = memberRole(db, row.workspace_id, req.userId);
+    if (!role) return res.status(404).json({ error: 'Team post not found.' });
+    if (!['owner', 'admin'].includes(role)) {
+      return res.status(403).json({ error: 'Only a workspace owner or admin can decide a review.' });
+    }
+    if (row.status !== 'review') return res.status(409).json({ error: 'This post is no longer in review. Refresh the queue.' });
+    const approving = body.decision === 'approve';
+    const note = typeof body.note === 'string' ? body.note.trim() : '';
+    if (!approving && (!hasVisible(note) || note.length > 100 || badChars(note) || /[\r\n]/.test(note))) {
+      return res.status(400).json({ error: 'Enter a short note of 100 characters or fewer.' });
+    }
+    if (approving) {
+      if (!row.date || !row.time || !hasVisible(row.account)) {
+        return res.status(400).json({ error: 'Choose an account, date and time before approving.' });
+      }
+      const { error } = validateBody('posts', RESOURCES.posts, { status: 'ready' }, true, row, { strictUnknown: true });
+      if (error) return res.status(400).json({ error: 'Check the saved post, including its schedule and caption limits, before approving.' });
+      if (postDueKarachi(row) <= karachiNowString() && body.confirm_due !== true) {
+        return res.status(409).json({ error: 'The time has passed. Review and confirm that this post is due immediately.' });
+      }
+    }
+    let history = [];
+    try { const parsed = JSON.parse(row.history || '[]'); if (Array.isArray(parsed)) history = parsed; } catch {}
+    history = history.slice(-29).concat({ at: karachiNowString().slice(0, 10),
+      what: approving ? 'Approved for publishing' : 'Changes requested: ' + note });
+    const next = approving ? 'ready' : 'draft';
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const changed = db.prepare("UPDATE posts SET status = ?, approved_by = ?, history = ? WHERE id = ? AND workspace_id = ? AND status = 'review'")
+        .run(next, approving ? req.userId : null, JSON.stringify(history), row.id, row.workspace_id);
+      if (!changed.changes) {
+        db.exec('ROLLBACK');
+        return res.status(409).json({ error: 'This post is no longer in review. Refresh the queue.' });
+      }
+      audit(db, row.workspace_id, req.userId, approving ? 'post.approved' : 'post.changes_requested',
+        `post ${row.id}`, approving ? 'Approved from the workspace review queue' : note);
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+    return res.json(db.prepare('SELECT * FROM posts WHERE id = ?').get(row.id));
+  });
+
   app.get('/api/posts/due', requireAuth, (req, res) => {
-    if (unknownQuery(req, ['limit', 'offset'])) return res.status(400).json({ error: 'Unknown filter in the query. Check the filter name' }); // Cycle 25 (661)
+    if (unknownQuery(req, ['limit', 'offset'])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 25 (661)
     // Cycle 5: due list par bhi limit, jawab kabhi be-had bara nahi
     const page = parsePage(req, 500, 5000);
-    if (!page) return res.status(400).json({ error: 'limit must be 1 to 5000 and offset 0 to 1000000000' });
+    if (!page) return res.status(400).json({ error: 'limit 1-5000 aur offset 0 se 1000000000 tak ho' });
     const limit = page.limit, offset = page.offset;
     // Cycle 7 (220): team workspace ki due posts admin/editor ko bhi
     // dikhti hain, sirf banane walay ko nahi
     // Cycle 14 (395): viewer team ki due/queue tafseel nahi dekhta
-    const where = `(user_id = ? OR workspace_id IN
+    const where = `((user_id = ? AND workspace_id IS NULL) OR workspace_id IN
          (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active' AND role != 'viewer'))
        AND status = 'ready' AND date != '' AND date <= ?`;
     // Cycle 15 (399): due waqt post ke timezone se badal kar check hota
@@ -2250,6 +2425,7 @@ function createApp(db, options = {}) {
       ).all(req.userId, req.userId, nowStr.slice(0, 10), scan);
       if (!chunk.length) break;
       for (const p of chunk) {
+        if (postClock.problem(p.date, p.time, p.timezone || "Asia/Karachi")) continue;
         const due = postDueKarachi(p);
         if (due > nowStr) continue;
         dueMeta.push({ id: p.id, due });
@@ -2268,73 +2444,124 @@ function createApp(db, options = {}) {
     res.json({ posts: pageRows, total: dueMeta.length, limit, offset });
   });
 
+  function pendingDelivery(db, postId) {
+    return db.prepare(`SELECT 1 FROM publish_queue WHERE post_id = ?
+      AND state IN ('queued','failed') AND detail LIKE ? LIMIT 1`).get(postId, VERIFY_DELIVERY_PREFIX + '%');
+  }
+  function retryAttempts(db, post) {
+    const queued = db.prepare("SELECT 1 FROM publish_queue WHERE post_id = ? AND state = 'queued' LIMIT 1").get(post.id);
+    const latest = db.prepare("SELECT id, state FROM publish_queue WHERE post_id = ? ORDER BY id DESC LIMIT 1").get(post.id);
+    const published = db.prepare("SELECT due_at FROM publish_queue WHERE post_id = ? AND state = 'published' ORDER BY id DESC LIMIT 1").get(post.id);
+    const alreadyPublished = published && post.date
+      && [postDueKarachi(post).slice(0, 16), `${post.date} ${post.time || '09:00'}`]
+        .includes(String(published.due_at || '').slice(0, 16));
+    return { queued, latest, alreadyPublished };
+  }
   app.get('/api/queue', requireAuth, (req, res) => {
-    if (unknownQuery(req, ['limit', 'offset'])) return res.status(400).json({ error: 'Unknown filter in the query. Check the filter name' }); // Cycle 25 (661)
-    // Cycle 13 (364): queue mein poora 70,000 character caption har
-    // row mein nahi ata (200 rows = bohat bara jawab), pehla hisa kaafi hai
-    // Cycle 4 (183): limit/offset, purani fail row bhi mil sakti hai
+    if (unknownQuery(req, ['limit', 'offset', 'post_id'])) return res.status(400).json({ error: 'Unknown publishing-status filter.' });
+    const postId = req.query.post_id === undefined ? null : strictId(req.query.post_id);
+    if (req.query.post_id !== undefined && !postId) return res.status(400).json({ error: 'Choose a valid post.' });
     const page = parsePage(req, 200, 1000);
-    if (!page) return res.status(400).json({ error: 'limit must be 1 to 1000 and offset 0 to 1000000000' });
-    const limit = page.limit, offset = page.offset;
-    const where = `q.user_id = ? OR p.workspace_id IN
-         (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active' AND role != 'viewer')`; // Cycle 14 (395)
+    if (!page) return res.status(400).json({ error: 'Use a limit of 1–1,000 and a nonnegative offset.' });
+    const { limit, offset } = page;
+    const baseWhere = `((p.user_id = ? AND p.workspace_id IS NULL) OR p.workspace_id IN
+         (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active' AND role != 'viewer'))`;
+    const where = baseWhere + (postId ? ' AND p.id = ?' : '');
+    const args = postId ? [req.userId, req.userId, postId] : [req.userId, req.userId];
     const total = db.prepare(
       `SELECT COUNT(*) c FROM publish_queue q JOIN posts p ON p.id = q.post_id WHERE ${where}`
-    ).get(req.userId, req.userId).c;
+    ).get(...args).c;
+    const delivery_holds = db.prepare(`SELECT DISTINCT q.post_id FROM publish_queue q JOIN posts p ON p.id = q.post_id
+      WHERE ${where} AND q.state IN ('queued','failed') AND q.detail LIKE ?`).all(...args, VERIFY_DELIVERY_PREFIX + '%').map(r => r.post_id);
+    const held = new Set(delivery_holds);
     const rows = db.prepare(
-      `SELECT q.*, p.platform, p.account, p.workspace_id, p.text AS text, p.variants AS variants FROM publish_queue q JOIN posts p ON p.id = q.post_id
+      `SELECT q.*, p.platform, p.account, p.workspace_id, p.status AS post_status, p.date, p.time, p.timezone,
+         p.text AS text, p.variants AS variants FROM publish_queue q JOIN posts p ON p.id = q.post_id
        WHERE ${where} ORDER BY q.id DESC LIMIT ? OFFSET ?`
-    ).all(req.userId, req.userId, limit, offset)
-      .map((r) => { const eff = effectiveText(r); const { variants, ...rest } = r;
-        return { ...rest, text: sliceGraphemes(eff, 280), text_length: graphemeCount(eff) }; }); // Cycle 22 (580) + Cycle 32 (807): queue wahi shakl dikhati hai jo publish hogi
-    res.json({ queue: rows, total, limit, offset });
+    ).all(...args, limit, offset)
+      .map((r) => {
+        const verification_required = ['queued','failed'].includes(r.state) && needsDeliveryVerification(r.detail);
+        let can_retry = false;
+        if (r.state === 'failed' && r.post_status === 'ready' && !held.has(r.post_id)
+            && (!r.workspace_id || ['owner','admin'].includes(memberRole(db, r.workspace_id, req.userId)))) {
+          const attempt = retryAttempts(db, { ...r, id:r.post_id });
+          can_retry = attempt.latest?.id === r.id && !attempt.queued && !attempt.alreadyPublished;
+        }
+        const eff = effectiveText(r);
+        const { variants, date, time, timezone, ...rest } = r;
+        return { ...rest, verification_required, can_retry, text: sliceGraphemes(eff, 280), text_length: graphemeCount(eff) };
+      });
+    res.json({ queue: rows, total, limit, offset, delivery_holds });
   });
 
   // Cycle 4 (179): fail hui post ko dobara line mein lagana. Failed record
   // hat-tay hain, post ready rehti hai, scheduler aglay round mein uthayega.
   app.post('/api/queue/:postId/retry', requireAuth, (req, res) => {
-    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown filter in the query. Check the filter name' }); // Cycle 28 (712)
-    if (unknownBody(req.body, [])) return res.status(400).json({ error: 'Unknown field' }); // Cycle 25 (662)
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 28 (712)
+    if (unknownBody(req.body, [])) return res.status(400).json({ error: 'Ye field nahi chalta' }); // Cycle 25 (662)
     const retryId = strictId(req.params.postId);
     const post = retryId ? db.prepare('SELECT * FROM posts WHERE id = ?').get(retryId) : null;
-    if (!post) return res.status(404).json({ error: 'Post not found' });
+    if (!post) return res.status(404).json({ error: 'Post nahi mili' });
     if (post.workspace_id) {
       const role = memberRole(db, post.workspace_id, req.userId);
       if (!['admin', 'owner'].includes(role)) {
-        return res.status(403).json({ error: 'Only an admin or owner can put a post back in the publish queue' });
+        return res.status(403).json({ error: 'Publish dobara lagana admin ya owner karega' });
       }
     } else if (post.user_id !== req.userId) {
-      return res.status(404).json({ error: 'Post not found' });
+      return res.status(404).json({ error: 'Post nahi mili' });
     }
-    if (post.status !== 'ready') return res.status(400).json({ error: 'Only a ready post can be put back in the publish queue' });
-    const info = db.prepare("DELETE FROM publish_queue WHERE post_id = ? AND state = 'failed'").run(post.id);
-    // Cycle 15 (415): kuch clear hi na hua ho to 'lag gayi' kehna
-    // jhoot tha. Copy-paste wali post guard theek hotay hi khud due
-    // hoti hai, ye saaf batao.
-    const cp = db.prepare("SELECT id FROM publish_queue WHERE post_id = ? AND state = 'copy_paste' ORDER BY id DESC LIMIT 1").get(post.id);
-    // Cycle 28 (717): publish ho chuki ya bohat purani copy-paste
-    // post par 'scheduler khud uthayega' jhoot tha.
-    const published = db.prepare(
-      "SELECT due_at FROM publish_queue WHERE post_id = ? AND state = 'published' ORDER BY id DESC LIMIT 1").get(post.id);
-    // Wahi due waqt publish ho chuka hai; nayi date wali edit
-    // asal mein nayi post hai, us par ye note nahi lagta.
-    const alreadyPublished = published && post.date
-      && [postDueKarachi(post).slice(0, 16),
-        `${post.date} ${post.time || '09:00'}`].includes(String(published.due_at || '').slice(0, 16)); // Cycle 29 (747) purani row bhi
-    const queued = db.prepare(
-      "SELECT id FROM publish_queue WHERE post_id = ? AND state = 'queued' LIMIT 1").get(post.id);
+    if (post.status !== 'ready') return res.status(400).json({ error: 'Sirf ready post dobara publish line mein lagti hai' });
+    if (pendingDelivery(db, post.id))
+      return res.status(409).json({ error: 'Delivery is unconfirmed. Check BulkPublish and the social account before creating a new submission.' });
+    const { queued, latest, alreadyPublished } = retryAttempts(db, post);
+    const info = !queued && !alreadyPublished && latest?.state === 'failed'
+      ? db.prepare("DELETE FROM publish_queue WHERE post_id = ? AND state = 'failed'").run(post.id) : { changes:0 };
+    const cp = latest?.state === 'copy_paste';
     const staleDays = post.date
       ? Math.floor((new Date(karachiNowString().slice(0, 10) + 'T00:00:00Z')
         - new Date(postDueKarachi(post).slice(0, 10) + 'T00:00:00Z')) / 86400000) : 0;
     res.json({ ok: true, cleared: Number(info.changes),
       // Cycle 29 (748): fail entry saaf honay se publish/queued
       // wali asal haalat nahi badalti, note wahi pehle kehta hai.
-      note: alreadyPublished ? 'This post was already published. To send it again, edit it and mark it ready for a new date and time'
-        : queued ? 'This post is already in the publish queue and the scheduler is picking it up'
-        : cp && staleDays > 7 ? 'This post has been overdue for too long and will not publish on its own. Move the date forward and mark it ready again to publish it'
-        : Number(info.changes) ? 'The post was put back in the publish queue'
-        : cp ? 'This post is in copy-paste mode. Once the account is connected or the problem is fixed, it will enter the publish queue by itself. No edit is needed'
-        : 'This post had no failed entry. The scheduler will pick it up when its time comes' });
+      note: alreadyPublished ? 'Ye post pehle publish ho chuki hai. Dobara bhejni hai to post edit karke nayi date/time par ready karo'
+        : queued ? 'Ye post pehle se publish line mein hai, scheduler usay utha raha hai'
+        : cp && staleDays > 7 ? 'Ye post bohat purani due hai, khud publish nahi hogi. Date aagay karke dobara ready karo, phir jayegi'
+        : Number(info.changes) ? 'Post dobara publish line mein lag gayi'
+        : cp ? 'Ye post copy-paste mein hai. Account connect ya masla hal hotay hi khud publish line mein aa jayegi, edit ki zaroorat nahi'
+        : 'Is post ki koi fail entry nahi thi, waqt anay par scheduler khud uthayega' });
+  });
+
+  app.get('/api/outreach/opt-outs', requireAuth, (req,res)=>{
+    if (unknownQuery(req,[])) return res.status(400).json({error:'Unsupported opt-out filter.'});
+    const opt_outs=db.prepare('SELECT brand,created_at FROM outreach_opt_outs WHERE user_id=? ORDER BY brand_key')
+      .all(req.userId);
+    res.json({opt_outs});
+  });
+  app.post('/api/outreach/opt-outs', requireAuth, (req,res)=>{
+    if (unknownQuery(req,[])||unknownBody(req.body,['brand','blocked'])||typeof req.body?.brand!=='string'
+        ||typeof req.body?.blocked!=='boolean')
+      return res.status(400).json({error:'Enter a brand and choose whether to stop contact.'});
+    const brand=req.body.brand.trim().replace(/\s+/g,' '),key=outreachBrandKey(brand);
+    if(!key||graphemeCount(brand)>120||badChars(brand)||/[/:]/.test(brand))
+      return res.status(400).json({error:'Enter a brand name or handle, not a link.'});
+    if(req.body.blocked){
+      const existing=outreachBlocked(db,req.userId,brand);
+      if(!existing&&db.prepare('SELECT COUNT(*) n FROM outreach_opt_outs WHERE user_id=?').get(req.userId).n>=5000)
+        return res.status(409).json({error:'The server do-not-contact list is full.'});
+      db.prepare('INSERT OR IGNORE INTO outreach_opt_outs (user_id,brand_key,brand) VALUES (?,?,?)')
+        .run(req.userId,key,brand);
+      const today=karachiNowString().slice(0,10);
+      const tracked=db.prepare("SELECT id,brand,status_dates FROM outreach WHERE user_id=? AND status IN ('sent','followup','followup2')").all(req.userId);
+      for(const row of tracked){
+        if(outreachBrandKey(row.brand)!==key)continue;
+        let dates={};
+        try{const value=JSON.parse(row.status_dates||'{}');if(isPlainObject(value))dates=value;}catch{}
+        dates.closed=today;
+        db.prepare("UPDATE outreach SET status='closed',status_date=?,status_dates=? WHERE id=?")
+          .run(today,JSON.stringify(dates),row.id);
+      }
+    } else db.prepare('DELETE FROM outreach_opt_outs WHERE user_id=? AND brand_key=?').run(req.userId,key);
+    res.json({ok:true,brand,blocked:req.body.blocked});
   });
 
   // ---- Sync: frontend ka poora local data aik saath save/load ----
@@ -2347,7 +2574,7 @@ function createApp(db, options = {}) {
     return syncVersion(userId);
   };
   app.get('/api/sync', requireAuth, (req, res) => {
-    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown filter in the query. Check the filter name' }); // Cycle 25 (661)
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 25 (661)
     const parseDates = (row) => {
       try { return { ...row, status_dates: JSON.parse(row.status_dates || '{}') }; }
       catch { return { ...row, status_dates: {} }; }
@@ -2387,13 +2614,15 @@ function createApp(db, options = {}) {
   ];
 
   app.post('/api/sync', requireAuth, (req, res) => {
-    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown filter in the query. Check the filter name' }); // Cycle 28 (712)
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 28 (712)
     const body = req.body;
-    if (!isPlainObject(body)) return res.status(400).json({ error: 'Sync data must be an object' });
+    if (!isPlainObject(body)) return res.status(400).json({ error: 'Sync data object hona chahiye' });
 
     // Pehle poori validation, phir delete/insert. Non-array value ya invalid item
     // par kuch bhi wipe/save nahi hota, aur har masla errors mein report hota hai.
     const errors = [];
+    const blockedBrands=new Set(Array.isArray(body.outreach)?db.prepare('SELECT brand_key FROM outreach_opt_outs WHERE user_id=?')
+      .all(req.userId).map(row=>row.brand_key):[]);
     // Cycle 6 (207): ghalat/anjaan key chup chaap ignore nahi hoti,
     // warna typo par data save hue baghair ok mil jata tha
     const knownKeys = new Set([...SYNC_KEYS.map(([k]) => k), 'base_version']);
@@ -2416,9 +2645,9 @@ function createApp(db, options = {}) {
       });
       if (current > 0 || hasRows) {
         return res.status(409).json({
-          error: 'The server already has data, so base_version is required with a push. '
-            + 'Pull from the server first to get the current sync_version, then push. '
-            + 'Pushing without a base could overwrite data from another device, so nothing was saved.',
+          error: 'Server par data pehle se hai, is liye push ke saath base_version lazmi hai. '
+            + 'Pehle Server se lao (pull) karo taake maujooda sync_version milay, phir push karo. '
+            + 'Baghair base ke push se doosray device ka data ur sakta hai, is liye kuch save nahi hua.',
           code: 'base_version_required',
           sync_version: current,
         });
@@ -2426,18 +2655,19 @@ function createApp(db, options = {}) {
     }
     if (body.base_version !== undefined) {
       if (!Number.isInteger(body.base_version) || body.base_version < 0) {
-        return res.status(400).json({ error: 'base_version is not a valid number' });
+        return res.status(400).json({ error: 'base_version sahi number nahi hai' });
       }
       const current = syncVersion(req.userId);
       if (body.base_version !== current) {
         return res.status(409).json({
-          error: 'The data on the server was changed from another place. Pull from the server first, then push. Otherwise data from the other device will be overwritten.',
+          error: 'A newer server copy exists. Back up your local changes before reviewing and replacing them.',
+          code: 'sync_conflict',
           sync_version: current,
         });
       }
     }
     for (const k of Object.keys(body)) {
-      if (!knownKeys.has(k)) errors.push({ key: k, error: `${k} is not part of sync` });
+      if (!knownKeys.has(k)) errors.push({ key: k, error: `${k} sync ka hisa nahi hai` });
     }
     const prepared = {}; // key -> validated data rows (sirf jo keys bheji gayin)
     // Cycle 27 (694): sync duplicate/natural milan bhi NFC par hai,
@@ -2447,11 +2677,11 @@ function createApp(db, options = {}) {
     for (const [key, resourceName] of SYNC_KEYS) {
       if (body[key] === undefined) continue; // absent key = purana data mehfooz
       if (!Array.isArray(body[key])) {
-        errors.push({ key, error: `${key} must be an array. The existing data is unchanged` });
+        errors.push({ key, error: `${key} array hona chahiye, purana data mehfooz hai` });
         continue;
       }
       if (body[key].length > 5000) {
-        errors.push({ key, error: `${key} has more than 5000 items` });
+        errors.push({ key, error: `${key} mein 5000 se zyada items hain` });
         continue;
       }
       const resource = RESOURCES[resourceName];
@@ -2494,19 +2724,19 @@ function createApp(db, options = {}) {
         // Cycle 13 (348): wahi server_id do dafa aye to doosri copy
         // duplicate record ban jati thi. Saaf error, kuch save nahi.
         if (sid && seenSyncIds.has(sid)) {
-          errors.push({ key, index, error: 'The same server record appears twice (duplicate server_id)' });
+          errors.push({ key, index, error: 'Wahi server record do dafa aya hai (duplicate server_id)' });
           return;
         }
         if (sid) { seenSyncIds.add(sid); data._sync_id = sid; }
         if (resourceName === 'accounts') {
           const dupKey = `${data.platform}\n${syncNorm(data.handle)}`; // Cycle 14 (377) + Cycle 27 (694)
           if (seenAccounts.has(dupKey)) {
-            errors.push({ key, index, error: 'Duplicate account (same platform and handle)' });
+            errors.push({ key, index, error: 'Duplicate account (same platform aur handle)' });
             return;
           }
           seenAccounts.add(dupKey);
         }
-        if (resourceName === 'posts') delete data.workspace_id; // sync sirf personal data hai
+        if (resourceName === 'posts') { delete data.workspace_id; delete data.assignee_member_id; } // sync is Personal only
         if (resourceName === 'analytics' && data.platform && data.date) {
           const aKey35 = `${data.platform}\n${syncNorm(data.account)}\n${data.date}`; // Cycle 35 (866)
           const prev35 = analyticsSeen35.get(aKey35);
@@ -2514,9 +2744,14 @@ function createApp(db, options = {}) {
           analyticsSeen35.set(aKey35, data);
         }
         if (resourceName === 'outreach') {
+          if(blockedBrands.has(outreachBrandKey(data.brand)) && !['closed','replied'].includes(data.status)){
+            const today=karachiNowString().slice(0,10);
+            let dates={};try{const parsed=JSON.parse(data.status_dates||'{}');if(isPlainObject(parsed))dates=parsed;}catch{}
+            data.status='closed';data.status_date=today;data.status_dates=JSON.stringify({...dates,closed:today});
+          }
           const dupKey35 = 'outreach\n' + syncNorm(data.brand); // Cycle 35 (866)
           if (seenDup35.has(dupKey35)) {
-            errors.push({ key, index, error: 'Duplicate brand in outreach' });
+            errors.push({ key, index, error: 'Duplicate brand outreach mein hai' });
             return;
           }
           seenDup35.add(dupKey35);
@@ -2527,7 +2762,7 @@ function createApp(db, options = {}) {
         if (resourceName === 'library') {
           const dupKey35 = 'library\n' + data.kind + '\n' + syncNameNorm(data.name); // Cycle 35 (866)
           if (seenDup35.has(dupKey35)) {
-            errors.push({ key, index, error: 'Duplicate library item (same kind and name)' });
+            errors.push({ key, index, error: 'Duplicate library set hai (same kind aur naam)' });
             return;
           }
           seenDup35.add(dupKey35);
@@ -2537,7 +2772,7 @@ function createApp(db, options = {}) {
         if (resourceName === 'bio-links') {
           const dupKey35 = 'bio\n' + bioNorm35(data.url); // Cycle 35 (866)
           if (seenDup35.has(dupKey35)) {
-            errors.push({ key, index, error: 'Duplicate bio link' });
+            errors.push({ key, index, error: 'Duplicate bio link hai' });
             return;
           }
           seenDup35.add(dupKey35);
@@ -2550,7 +2785,7 @@ function createApp(db, options = {}) {
       // Cycle 33 (830): 35,000 ghaltiyon wala jawab nahi jata,
       // pehli 100 aur kul ginati saaf ati hai
       return res.status(400).json({
-        error: 'Some items in the sync are invalid. Nothing was saved and the existing data is unchanged',
+        error: 'Sync mein kuch items sahi nahi hain, kuch save nahi hua aur purana data mehfooz hai',
         errors: errors.slice(0, 100),
         errors_total: errors.length,
         ...(errors.length > 100 ? { errors_truncated: true } : {}),
@@ -2587,7 +2822,7 @@ function createApp(db, options = {}) {
           : resourceName === 'outreach' ? syncNorm(d.brand) // Cycle 15 (401)
           : resourceName === 'accounts' ? `${d.platform}\n${syncNorm(d.handle)}` // Cycle 16 (443)
           : resourceName === 'analytics' ? `${d.platform || ''}\n${syncNorm(d.account)}\n${d.date || ''}`
-          : resourceName === 'inbox' ? `${d.platform || ''}\n${syncNorm(String(d.sender || '').trim())}\n${String(d.message || '').normalize('NFC')}` /* Cycle 21 (556) */
+          : resourceName === 'inbox' ? `${d.platform || ''}\n${syncNorm(d.account)}\n${d.message_type || 'unknown'}\n${syncNorm(String(d.sender || '').trim())}\n${String(d.message || '').normalize('NFC')}` /* Cycle 21 (556) */
           : resourceName === 'bio-links' ? `${syncNameNorm(d.name)}\n${d.url}`
           : resourceName === 'library' ? `${d.kind}\n${syncNameNorm(d.name)}` : null; // Cycle 20 (538) + Cycle 31 (782)
         // Cycle 14 (396): aik jaisi do posts/library items par doosri
@@ -2631,12 +2866,13 @@ function createApp(db, options = {}) {
             // delete kiya comment/note server par zinda rehta tha
             for (const [field, rule] of Object.entries(resource.fields)) {
               if (data[field] !== undefined) continue;
-              if (resourceName === 'posts' && field === 'workspace_id') continue;
+              if (resourceName === 'posts' && ['workspace_id','assignee_member_id'].includes(field)) continue;
               data[field] = field === 'history' ? '[]'
                 : field === 'variants' || field === 'status_dates' ? '{}'
                 : rule[0] === 'int' || rule[0] === 'enumNum' || rule[0] === 'bool' ? 0
                 : field === 'status' ? (resourceName === 'posts' ? 'draft'
                     : resourceName === 'outreach' ? 'sent' : 'new')
+                : field === 'message_type' ? 'unknown'
                 : field === 'kind' ? 'hashtag'
                 : field === 'source' ? 'manual'
                 : field === 'post_type' ? 'post'
@@ -2665,7 +2901,7 @@ function createApp(db, options = {}) {
     } catch (e) {
       db.exec('ROLLBACK');
       if (String(e.message).includes('UNIQUE')) {
-        return res.status(409).json({ error: 'Duplicate record. Nothing was saved', errors: [{ error: e.message }] });
+        return res.status(409).json({ error: 'Duplicate record hai, kuch save nahi hua', errors: [{ error: e.message }] });
       }
       throw e;
     }
@@ -2699,19 +2935,20 @@ function createApp(db, options = {}) {
     return row;
   };
   app.post('/api/posts/:id/share', requireAuth, (req, res) => {
-    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown filter in the query. Check the filter name' }); // Cycle 28 (712)
-    if (unknownBody(req.body, ['days'])) return res.status(400).json({ error: 'Unknown field. Send only days' }); // Cycle 25 (662)
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 28 (712)
+    if (unknownBody(req.body, ['days', 'feedback_only'])) return res.status(400).json({ error: 'Use days and feedback_only for a review link.' });
+    if (req.body?.feedback_only !== undefined && typeof req.body.feedback_only !== 'boolean') return res.status(400).json({ error: 'feedback_only must be true or false.' }); // Cycle 25 (662)
     const sharePostId = strictId(req.params.id);
     const post = sharePostId ? db.prepare('SELECT * FROM posts WHERE id = ?').get(sharePostId) : null;
-    if (!post) return res.status(404).json({ error: 'Post not found' });
+    if (!post) return res.status(404).json({ error: 'Post nahi mili' });
     if (post.workspace_id) {
       const role = memberRole(db, post.workspace_id, req.userId);
       const mine = post.author_id === req.userId || post.user_id === req.userId;
       if (!role || role === 'viewer' || (role === 'editor' && !mine)) {
-        return res.status(403).json({ error: 'You do not have permission to create a share link for this post' });
+        return res.status(403).json({ error: 'Is post ka share link banane ki ijazat nahi hai' });
       }
     } else if (post.user_id !== req.userId) {
-      return res.status(404).json({ error: 'Post not found' });
+      return res.status(404).json({ error: 'Post nahi mili' });
     }
     let daysRaw = (req.body || {}).days === undefined ? 14 : (req.body || {}).days;
     // Cycle 39 (944): "7 days", "2 weeks", "weekly" bhi wahi muddat hai
@@ -2730,69 +2967,75 @@ function createApp(db, options = {}) {
       else if (['tomorrow', 'a day', 'one day', '1 day'].includes(dk39)) daysRaw = 1;
     }
     if (typeof daysRaw !== 'number' || !Number.isInteger(daysRaw) || daysRaw < 1 || daysRaw > 90) {
-      return res.status(400).json({ error: 'days must be a whole number from 1 to 90' });
+      return res.status(400).json({ error: 'days 1 se 90 tak poora number ho' });
     }
     const days = daysRaw;
     // Cycle 11 (316): aik post par be-had share link nahi bantay
     const activeLinks = db.prepare(
       'SELECT COUNT(*) c FROM share_links WHERE post_id = ? AND revoked = 0 AND expires_at > ?')
       .get(post.id, nowIso()).c;
-    if (activeLinks >= 20) return res.status(429).json({ error: 'This post already has 20 active share links. Revoke an old one before creating a new one' });
+    if (activeLinks >= 20) return res.status(429).json({ error: 'Is post ke 20 share link pehle se chal rahe hain, purana band karke naya banao' });
     const raw = crypto.randomBytes(32).toString('base64url');
     const expiresAt = expiryIso(days * 24 * 60);
     const info = db.prepare(
-      'INSERT INTO share_links (post_id, user_id, token_hash, expires_at) VALUES (?, ?, ?, ?)')
-      .run(post.id, req.userId, tokenHash(raw), expiresAt);
+      'INSERT INTO share_links (post_id, user_id, token_hash, expires_at, feedback_only) VALUES (?, ?, ?, ?, ?)')
+      .run(post.id, req.userId, tokenHash(raw), expiresAt, req.body?.feedback_only === true ? 1 : 0);
     if (post.workspace_id) {
       audit(db, post.workspace_id, req.userId, 'post.shared', `post ${post.id}`);
     }
-    res.status(201).json({ id: Number(info.lastInsertRowid), token: raw,
-      expires_at: expiresAt,
-      note: 'Anyone with this link can view the post, comment and approve. The link will not be shown again.' });
+    res.set('Cache-Control', 'no-store').status(201).json({ id: Number(info.lastInsertRowid), token: raw,
+      expires_at: expiresAt, feedback_only: req.body?.feedback_only === true,
+      note: 'Anyone with the link can review this post until the link expires or is revoked. The link is shown only once.' });
   });
   app.delete('/api/share/:id', requireAuth, (req, res) => {
-    if (unknownQuery(req, []) || unknownBody(req.body, [])) return res.status(400).json({ error: 'Unknown field in the query or body' }); // Cycle 27 (698)
+    if (unknownQuery(req, []) || unknownBody(req.body, [])) return res.status(400).json({ error: 'Query/body mein anjaan field hai' }); // Cycle 27 (698)
     const shareId = strictId(req.params.id);
-    if (!shareId) return res.status(404).json({ error: 'Share link not found' });
+    if (!shareId) return res.status(404).json({ error: 'Share link nahi mila' });
     // Cycle 11 (296): link banane wala ya team ka admin/owner band kar
     // sakta hai. Editor chala jaye to us ka link atka nahi rehta.
     const link = db.prepare(
       `SELECT s.id, s.user_id, p.workspace_id FROM share_links s
        JOIN posts p ON p.id = s.post_id WHERE s.id = ? AND s.revoked = 0`).get(shareId);
-    if (!link) return res.status(404).json({ error: 'Share link not found' });
+    if (!link) return res.status(404).json({ error: 'Share link nahi mila' });
     const role = link.workspace_id ? memberRole(db, link.workspace_id, req.userId) : null;
     if (link.user_id !== req.userId && !['admin', 'owner'].includes(role)) {
-      return res.status(404).json({ error: 'Share link not found' });
+      return res.status(404).json({ error: 'Share link nahi mila' });
     }
     db.prepare('UPDATE share_links SET revoked = 1 WHERE id = ?').run(shareId);
     res.json({ ok: true, revoked: true });
   });
+  const shareMayChangePost = (row) => !row.feedback_only && (!row.workspace_id ||
+    ['admin', 'owner'].includes(memberRole(db, row.workspace_id, row.user_id)));
   app.get('/api/share/:token', (req, res) => {
-    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown filter in the query. Check the filter name' }); // Cycle 27 (698)
+    res.set('Cache-Control', 'no-store');
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 27 (698)
     const row = findShare(req.params.token);
-    if (!row) return res.status(404).json({ error: 'This link no longer works. Ask for a new link' });
+    if (!row) return res.status(404).json({ error: 'Ye link ab kaam nahi karta, naya link mango' });
     const comments = db.prepare(
       `SELECT name, body, decision, created_at FROM share_comments
        WHERE share_id = ? ORDER BY id`).all(row.id);
-    res.json({ post: sharePostView(row), expires_at: row.expires_at, comments });
+    res.json({ post: sharePostView(row), expires_at: row.expires_at, comments,
+      may_change_status: shareMayChangePost(row),
+      approval_due_now: Boolean(row.date && postDueKarachi(row) <= karachiNowString()) });
   });
   app.post('/api/share/:token/comment', (req, res) => {
-    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown filter in the query. Check the filter name' }); // Cycle 28 (712)
-    if (unknownBody(req.body, ['name', 'body', 'decision'])) return res.status(400).json({ error: 'Unknown field' }); // Cycle 25 (662)
+    res.set('Cache-Control', 'no-store');
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 28 (712)
+    if (unknownBody(req.body, ['name', 'body', 'decision'])) return res.status(400).json({ error: 'Ye field nahi chalta' }); // Cycle 25 (662)
     const row = findShare(req.params.token);
-    if (!row) return res.status(404).json({ error: 'This link no longer works. Ask for a new link' });
+    if (!row) return res.status(404).json({ error: 'Ye link ab kaam nahi karta, naya link mango' });
     // Cycle 8 (247): ghalat type/decision chup chaap comment nahi banta
     const rawName = (req.body || {}).name, rawBody = (req.body || {}).body;
     if ((rawName !== undefined && typeof rawName !== 'string')
         || (rawBody !== undefined && typeof rawBody !== 'string')) {
-      return res.status(400).json({ error: 'Name and comment must be text' });
+      return res.status(400).json({ error: 'Naam aur comment text mein likho' });
     }
     const decisionRaw = (req.body || {}).decision; // Cycle 38 (927)
     const decisionNorm = typeof decisionRaw === 'string'
       ? decisionRaw.trim().toLowerCase() : decisionRaw;
     if (decisionRaw !== undefined
         && !['comment', 'approve', 'changes'].includes(decisionNorm)) {
-      return res.status(400).json({ error: 'decision must be comment, approve or changes' });
+      return res.status(400).json({ error: 'Decision comment, approve ya changes ho' });
     }
     // Cycle 11 (316): lamba naam/comment chup chaap kat-ta nahi, saaf mana hai
     const name = String(rawName || '').trim();
@@ -2803,21 +3046,21 @@ function createApp(db, options = {}) {
     const gcount = (t) => seg18 ? [...seg18.segment(t)].length : [...t].length;
     if (name.length > 1280 || body.length > 32000 // Cycle 28 (713)
         || gcount(name) > 80 || gcount(body) > 2000 || badChars(name) || badChars(body) || /[\r\n\t]/.test(name)) { // Cycle 25 (656)
-      return res.status(400).json({ error: 'Keep the name within 80 characters and the comment within 2000' });
+      return res.status(400).json({ error: 'Naam 80 aur comment 2000 characters ke andar rakho' });
     }
     const decision = decisionNorm || 'comment'; // Cycle 38 (927)
     if (name && !hasVisible(name)) {
-      return res.status(400).json({ error: 'Name must contain visible text' }); // Cycle 30 (753)
+      return res.status(400).json({ error: 'Naam mein dikhne wala text likho' }); // Cycle 30 (753)
     }
     if (body && !hasVisible(body)) {
-      return res.status(400).json({ error: 'Comment must contain visible text' }); // Cycle 30 (753)
+      return res.status(400).json({ error: 'Comment mein dikhne wala text likho' }); // Cycle 30 (753)
     }
-    if (!body && decision === 'comment') {
-      return res.status(400).json({ error: 'Write a comment, or choose approve or changes' });
+    if (!body && (decision === 'comment' || decision === 'changes')) {
+      return res.status(400).json({ error: decision === 'changes' ? 'Describe what should change before submitting.' : 'Enter a comment first.' });
     }
     const count = db.prepare('SELECT COUNT(*) c FROM share_comments WHERE share_id = ?')
       .get(row.id).c;
-    if (count >= 200) return res.status(429).json({ error: 'This link has too many comments' });
+    if (count >= 200) return res.status(429).json({ error: 'Is link par bohat comment aa gaye hain' });
     db.prepare('INSERT INTO share_comments (share_id, name, body, decision) VALUES (?, ?, ?, ?)')
       .run(row.id, name, body, decision);
     // Cycle 8 (235): approve/changes ka asal asar post par bhi parta hai.
@@ -2829,7 +3072,7 @@ function createApp(db, options = {}) {
     // tab hoti hai jab link admin/owner ne banaya ho. Faisla phir bhi
     // record ho jata hai, status waisa rehta hai.
     const creatorRole = row.workspace_id ? memberRole(db, row.workspace_id, row.user_id) : null;
-    const canApprove = !row.workspace_id || ['admin', 'owner'].includes(creatorRole);
+    const canApprove = shareMayChangePost(row);
     let approvedApplied = false;
     // Cycle 16 (425): share approve platform limit bypass nahi karta
     const fullPost = db.prepare('SELECT * FROM posts WHERE id = ?').get(row.post_id);
@@ -2869,21 +3112,21 @@ function createApp(db, options = {}) {
     // to wajah bhi saaf ati hai, khamoshi nahi.
     let decisionNote = '';
     if (decision === 'approve' && !approvedApplied) {
-      decisionNote = row.status === 'posted' ? 'This post is already posted, so approving did not change its status.'
-        : !canApprove ? (creatorRole ? 'This link was created by an editor. An admin or owner marks a team post ready. The approval was recorded.'
-          : 'The person who created the link is no longer an admin or owner in this team. An admin or owner marks a team post ready. The approval was recorded.') // Cycle 29 (749)
-        : !row.date ? 'The post has no date, so approving did not make it ready. Set a date first.'
-        : 'The post does not yet meet the conditions to be ready (check the limit or date). The approval was recorded.';
+      decisionNote = row.feedback_only ? 'Client approval recorded. The post status is unchanged.' : row.status === 'posted' ? 'Ye post pehle posted hai, approve se status nahi badla.'
+        : !canApprove ? (creatorRole ? 'Ye link editor ne banaya tha, team post ready admin ya owner karega. Approve record ho gaya hai.'
+          : 'Link bananay wala ab is team mein admin/owner nahi hai, team post ready admin ya owner karega. Approve record ho gaya hai.') // Cycle 29 (749)
+        : !row.date ? 'Post ki date nahi lagi, is liye approve par ready nahi hui. Pehle date lagao.'
+        : 'Post abhi ready honay ki shart par poori nahi hai (limit ya date check karo), approve record ho gaya hai.';
     } else if (decision === 'changes' && !changesApplied) {
-      decisionNote = !canApprove
-        ? (creatorRole ? 'This link was created by an editor. An admin or owner changes the status. The change request was recorded.'
-          : 'The person who created the link is no longer an admin or owner in this team. An admin or owner changes the status. The change request was recorded.') // Cycle 29 (749)
-        : row.status === 'posted' ? 'This post is already posted, so its status was not changed. The change request was recorded.'
-        : 'The post was not ready, so its status was not changed. The change request was recorded.';
+      decisionNote = row.feedback_only ? 'Change request recorded. The post status is unchanged.' : !canApprove
+        ? (creatorRole ? 'Ye link editor ne banaya tha, status admin ya owner badlay ga. Badalne wali baat record ho gayi hai.'
+          : 'Link bananay wala ab is team mein admin/owner nahi hai, status admin ya owner badlay ga. Badalne wali baat record ho gayi hai.') // Cycle 29 (749)
+        : row.status === 'posted' ? 'Ye post pehle posted hai, is liye status nahi badla. Badalne wali baat record ho gayi hai.'
+        : 'Post ready nahi thi, is liye status nahi badla. Badalne wali baat record ho gayi hai.';
     }
     res.status(201).json({ ok: true, decision, post_status: postStatus, approved_applied: approvedApplied, changes_applied: changesApplied,
       due_immediately: Boolean(dueImmediately),
-      ...(dueImmediately ? { note: 'The time of this post has passed, so it is due immediately once approved.' }
+      ...(dueImmediately ? { note: 'Is post ka waqt guzar chuka hai, approve honay par ye foran due hai.' }
         : decisionNote ? { note: decisionNote } : {}) }); // Cycle 19 (509)
   });
 
@@ -2896,7 +3139,7 @@ function createApp(db, options = {}) {
     id: row.id, post_id: row.post_id, created_by: row.user_id,
     expires_at: row.expires_at, revoked: Boolean(row.revoked),
     active: !row.revoked && row.expires_at > nowIso(),
-    created_at: row.created_at,
+    created_at: row.created_at, feedback_only: Boolean(row.feedback_only),
     post: { platform: row.platform, account: row.account,
       text: sliceGraphemes(effectiveText(row), 280), status: row.status, // Cycle 22 (580) + Cycle 31 (783): owner bhi wahi shakl dekhta hai jo client ko jati hai
       date: row.date, time: row.time, workspace_id: row.workspace_id },
@@ -2905,7 +3148,7 @@ function createApp(db, options = {}) {
     last_comment_at: row.last_comment_at,
   });
   const shareLinkSelect = `
-    SELECT s.id, s.post_id, s.user_id, s.expires_at, s.revoked, s.created_at,
+    SELECT s.id, s.post_id, s.user_id, s.expires_at, s.revoked, s.created_at, s.feedback_only,
            p.platform, p.account, p.text, p.variants, p.status, p.date, p.time, p.workspace_id,
            (SELECT COUNT(*) FROM share_comments c WHERE c.share_id = s.id) AS comment_count,
            (SELECT COUNT(*) FROM share_comments c WHERE c.share_id = s.id AND c.decision = 'approve') AS approvals,
@@ -2915,9 +3158,9 @@ function createApp(db, options = {}) {
   const canSeeShareLink = (row, userId) => row.user_id === userId
     || (row.workspace_id && ['admin', 'owner'].includes(memberRole(db, row.workspace_id, userId)));
   app.get('/api/share-links', requireAuth, (req, res) => {
-    if (unknownQuery(req, ['limit', 'offset'])) return res.status(400).json({ error: 'Unknown filter in the query. Check the filter name' }); // Cycle 25 (661)
+    if (unknownQuery(req, ['limit', 'offset'])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 25 (661)
     const page = parsePage(req, 200, 1000);
-    if (!page) return res.status(400).json({ error: 'limit must be 1 to 1000 and offset 0 to 1000000000' });
+    if (!page) return res.status(400).json({ error: 'limit 1-1000 aur offset 0 se 1000000000 tak ho' });
     // Cycle 20 (542): saari rows memory mein nahi atin, page SQL se ata hai
     const whereShare = `s.user_id = ? OR p.workspace_id IN
         (SELECT workspace_id FROM workspace_members
@@ -2933,11 +3176,11 @@ function createApp(db, options = {}) {
       total, limit: page.limit, offset: page.offset });
   });
   app.get('/api/share-links/:id/comments', requireAuth, (req, res) => {
-    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown filter in the query. Check the filter name' }); // Cycle 27 (698)
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 27 (698)
     const linkId = strictId(req.params.id);
     const row = linkId ? db.prepare(`${shareLinkSelect} WHERE s.id = ?`).get(linkId) : null;
     if (!row || !canSeeShareLink(row, req.userId)) {
-      return res.status(404).json({ error: 'Share link not found' });
+      return res.status(404).json({ error: 'Share link nahi mila' });
     }
     const comments = db.prepare(
       `SELECT id, name, body, decision, created_at FROM share_comments
@@ -2967,20 +3210,20 @@ function createApp(db, options = {}) {
     if (methods.size && !methods.has(req.method)) {
       if (methods.has('GET')) methods.add('HEAD');
       res.set('Allow', [...methods].sort().join(', '));
-      return res.status(405).json({ error: 'This method is not allowed on this route. See the Allow header' });
+      return res.status(405).json({ error: 'Is rastay par ye method nahi chalta, Allow header dekho' });
     }
-    return res.status(404).json({ error: 'Route not found' });
+    return res.status(404).json({ error: 'Ye rasta nahi hai' });
   });
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
-    if (err.type === 'entity.too.large') return res.status(413).json({ error: 'The data is too large' });
-    if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'The JSON is invalid' });
+    if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Data bohat bara hai' });
+    if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'JSON sahi nahi hai' });
     // Cycle 14 (393): kharab URL encoding jaisi client ghalti 500 nahi hai
     if (Number.isInteger(err.status) && err.status >= 400 && err.status < 500) {
-      return res.status(err.status).json({ error: 'The request is invalid' });
+      return res.status(err.status).json({ error: 'Request sahi nahi hai' });
     }
     console.error(err);
-    res.status(500).json({ error: 'Server error. Try again in a little while' });
+    res.status(500).json({ error: 'Server par masla aa gaya' });
   });
 
   return app;

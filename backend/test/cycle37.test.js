@@ -147,7 +147,7 @@ test('Cycle37 904/905/906/907/908/909/910: tool ke rastay had aur shakl mein hai
     'phone photo waisi hi, link canonical hai');
   assert.ok((appJs.match(/Cycle 37 \(905\)/g) || []).length >= 3,
     'inbox sender/account aur analytics account jaanch hai');
-  assert.ok(appJs.includes('if(existing<0&&stats.length>=5000)'),
+  assert.ok(appJs.includes('if(!old&&!duplicate&&stats.length>=5000)'),
     'analytics had asal naye record par hai');
   assert.ok(appJs.includes('Math.max(-120,Math.min(120,calOffset+d))'),
     'calendar mahina had mein hai');
@@ -166,7 +166,7 @@ test('Cycle37 911/912/914/915: CSV, backup email, profile link, website sach', (
     'band na hua quote poora import rokta hai');
   assert.ok(appJs.includes('else if(c===\'"\'&&cell.trim()==="")'),
     'space ke baad wala quoted cell chalta hai');
-  assert.ok(appJs.includes('Cycle 37 (912)'), 'backup email jaanch kar lagti hai');
+  assert.ok(appJs.includes('Legacy URL/email are ignored'), 'restoring a backup never changes the email');
   assert.ok(appJs.includes('Cycle 37 (914)'), 'Tumblr/Bluesky kharab link nahi banta');
   const website = read('website/index.html');
   const websiteJs = read('website/website.js');
@@ -207,7 +207,7 @@ test('Cycle37 913: MCP error mein lamba naam poora wapis nahi jata', async () =>
 
 test('Cycle37 916: cache v40, docs ginati 390', () => {
   const sw = read('sw.js');
-  assert.ok(sw.includes('omnisocial-v42'), 'cache v40 hai');
+  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'FLOW-LOGIC.md', 'CHANGELOG.md']) {
     const text = read(f);

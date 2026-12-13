@@ -104,9 +104,11 @@ test('Cycle36 881/882: sort order had se aagay nahi jata, sync order cap hai', a
   const row = db.prepare("SELECT sort_order FROM posts WHERE text = 'sync order 36'").get();
   assert.strictEqual(row.sort_order, 100000000);
   const mcp = read('backend/mcp-server.js');
-  const sched = read('backend/src/scheduler.js');
+  const { saveRepeatDraft } = require('../src/repeat-drafts');
   assert.ok(mcp.includes('MIN(100000000'), 'MCP order bhi had mein hai');
-  assert.ok(sched.includes('MIN(100000000'), 'scheduler recycle order bhi had mein hai');
+  const source=db.prepare("SELECT * FROM posts WHERE text='sync order 36'").get();
+  const repeated=saveRepeatDraft(db,source,{today:'2026-12-31',days:7});
+  assert.equal(repeated.post.sort_order,100000000);
 });
 
 test('Cycle36 883: token ke kinare walay spaces kaam nahi tor-tay', async () => {
@@ -261,7 +263,7 @@ test('Cycle36 894/895: server band, cache v40, docs ginati', () => {
   assert.ok(serverJs.includes('closeIdleConnections'),
     'khali keep-alive connection server nahi latkati');
   const sw = read('sw.js');
-  assert.ok(sw.includes('omnisocial-v42'), 'cache v40 hai');
+  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'FLOW-LOGIC.md', 'CHANGELOG.md']) {
     assert.ok(read(f).includes('419'), f + ' nayi ginati par hai');

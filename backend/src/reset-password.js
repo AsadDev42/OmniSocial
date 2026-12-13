@@ -14,7 +14,7 @@ const [email, argPassword, ...extraArgs] = process.argv.slice(2); // Cycle 33 (8
 let password = argPassword;
 if (!password && email) {
   try {
-    process.stderr.write('Enter the new password and press Enter: ');
+    process.stderr.write('Naya password likho aur Enter dabao: ');
     // Cycle 17 (463): terminal par likha password screen par nahi dikhta
     if (process.stdin.isTTY && process.stdin.setRawMode) {
       process.stdin.setRawMode(true);
@@ -80,7 +80,7 @@ if (password) {
 if (!email || extraArgs.length || !password || pwLen < 8 || pwLen > 128
     || password.trim() === '' || /[\u0000-\u001F\u007F-\u009F\u061C\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/u.test(password) // Cycle 34 (838)
     || !/[^\s\p{M}\u00AD\u180E\u200C\u200D\u2800\u3164\uFE0E\uFE0F\uFFA0]/u.test(password)) {
-  console.error('Usage: node src/reset-password.js email, then enter the password (8 to 128 characters)');
+  console.error('Istemaal: node src/reset-password.js email, phir password likho (8 se 128 characters)');
   process.exit(1);
 }
 const db = openDb();
@@ -88,5 +88,5 @@ const info = db.prepare(
   // Cycle 23 (601): CLI reset par verify token bhi band hota hai
   'UPDATE users SET password_hash = ?, token_version = token_version + 1, reset_token_hash = NULL, reset_expires_at = NULL, verify_token_hash = NULL, verify_expires_at = NULL WHERE email = ?'
 ).run(hashPassword(password), email.trim().toLowerCase());
-if (!info.changes) { console.error('No user found with this email'); process.exit(1); }
-console.log('Password changed. Old logins have been signed out.');
+if (!info.changes) { console.error('Ye email wala user nahi mila'); process.exit(1); }
+console.log('Password badal gaya, puranay login band ho gaye.');

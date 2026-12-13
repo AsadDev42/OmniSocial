@@ -78,20 +78,6 @@
   --input-bg:var(--color-surface-raised); --input-radius:var(--radius-control);
   --input-height:var(--control-height);
   --nav-row-height:36px; --nav-radius:var(--radius-control);
-  --control-height-sm:36px; --hit-target:44px; /* touch par har dabane wali cheez kam az kam 44px */
-
-  /* ---- Layout: laptop, Mac aur phone ek hi tokens se chalte hain ----
-     Breakpoints (media query mein var() nahi chalta, is liye yahan likhe hain):
-       phone    max 600px   : aik column, neeche nav
-       compact  max 900px   : tablet portrait, upar bar + neeche nav, aik column
-       laptop   901 - 1439px: sidebar + content (13" MacBook, 1280x800 wagera)
-       desktop  min 1440px  : bara content, chaura rail
-     Content ki chaurai max se zyada nahi barhti aur beech mein rehti hai. */
-  --sidebar-width:232px;
-  --content-max:1120px;
-  --rail-width:300px; --composer-side:280px;
-  --page-pad-x:clamp(var(--space-4),3.5vw,var(--space-12));
-  --page-pad-y:clamp(var(--space-6),3vw,var(--space-10));
 }
 
 /* ---- Light theme: same semantic tokens, daylight values (contrast checked) ---- */

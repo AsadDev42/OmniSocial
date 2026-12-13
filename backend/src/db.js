@@ -457,6 +457,64 @@ const MIGRATIONS = [
     UPDATE library_items SET updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now')
     WHERE id = NEW.id; END;
   `,
+  `
+  ALTER TABLE share_links ADD COLUMN feedback_only INTEGER NOT NULL DEFAULT 0
+    CHECK (feedback_only IN (0, 1));
+  `,
+  `
+  ALTER TABLE workspace_members ADD COLUMN invite_revision TEXT;
+  `,
+  `
+  ALTER TABLE posts ADD COLUMN assignee_member_id INTEGER REFERENCES workspace_members(id) ON DELETE SET NULL;
+  CREATE INDEX posts_assigned_member_idx ON posts(assignee_member_id) WHERE assignee_member_id IS NOT NULL;
+  CREATE TRIGGER workspace_assignee_no_viewers AFTER UPDATE OF role,status,workspace_id ON workspace_members
+  WHEN NEW.role='viewer' OR NEW.status<>'active' OR NEW.workspace_id<>OLD.workspace_id
+  BEGIN
+    UPDATE posts SET assignee_member_id=NULL WHERE assignee_member_id=OLD.id;
+  END;
+  `,
+  `
+  CREATE TABLE outreach_opt_outs (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    brand_key TEXT NOT NULL,
+    brand TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY(user_id,brand_key)
+  );
+  `,
+  `
+  ALTER TABLE inbox_messages ADD COLUMN message_type TEXT NOT NULL DEFAULT 'unknown';
+  ALTER TABLE inbox_messages ADD COLUMN reply_confirmed INTEGER NOT NULL DEFAULT 0;
+  `,
+  `
+  CREATE TABLE stats_nullable (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    date TEXT NOT NULL DEFAULT '',
+    platform TEXT NOT NULL DEFAULT '',
+    followers INTEGER NOT NULL DEFAULT 0,
+    reach INTEGER,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    engagement INTEGER,
+    posts_count INTEGER,
+    source TEXT NOT NULL DEFAULT 'manual'
+      CHECK (source IN ('manual','mcp','bulkpublish','upload-post','postfast','api')),
+    updated_at TEXT NOT NULL DEFAULT '',
+    account TEXT NOT NULL DEFAULT ''
+  );
+  INSERT INTO stats_nullable SELECT id,user_id,date,platform,followers,reach,created_at,
+    engagement,posts_count,source,updated_at,account FROM stats;
+  DROP TABLE stats;
+  ALTER TABLE stats_nullable RENAME TO stats;
+  CREATE INDEX idx_stats_user_platform_date ON stats(user_id,platform,date);
+  CREATE INDEX idx_stats_user_date ON stats(user_id,date);
+  CREATE UNIQUE INDEX idx_stats_user_platform_account_date_unique
+    ON stats(user_id,platform,account,date) WHERE platform <> '' AND date <> '';
+  CREATE TRIGGER trg_stats_updated AFTER UPDATE ON stats FOR EACH ROW
+    WHEN NEW.updated_at = OLD.updated_at BEGIN
+    UPDATE stats SET updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = NEW.id;
+    END;
+  `,
 ];
 
 function migrate(db) {
@@ -464,7 +522,7 @@ function migrate(db) {
   // Cycle 12 (342): nayi DB puranay code par khulay to chup chaap
   // aadha kaam nahi hota, saaf wajah ke saath rukta hai
   if (version > MIGRATIONS.length) {
-    throw new Error(`Database version ${version} is newer than this code (the code understands up to ${MIGRATIONS.length}). Update the code first.`);
+    throw new Error(`Database version ${version} is code se naya hai (code ${MIGRATIONS.length} tak samajhta hai). Pehle code update karo.`);
   }
   for (let i = version; i < MIGRATIONS.length; i++) {
     // Issue 168: analytics duplicate saaf karne wali migration (index 4)
@@ -475,7 +533,7 @@ function migrate(db) {
           `SELECT COUNT(*) c FROM stats WHERE platform != '' AND date != '' AND id NOT IN (
              SELECT MAX(id) FROM stats WHERE platform != '' AND date != ''
              GROUP BY user_id, platform, date)`).get().c;
-        if (dup) console.warn(`[migrate] cleaning up ${dup} duplicate stats records (the last record for each platform and date is kept)`);
+        if (dup) console.warn(`[migrate] stats ke ${dup} duplicate record saaf ho rahe hain (har platform/date ka aakhri record rahega)`);
       } catch { /* stats table na ho to migration khud sambhalegi */ }
     }
     db.exec('BEGIN');

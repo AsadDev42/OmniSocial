@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+const { parseTweet } = require('./vendor/x-text.js');
 // OmniSocial MCP server (stdio, JSON-RPC 2.0)
 // AI tools ko posts/accounts/outreach ka access deta hai, seedha SQLite se.
 // Chalao: node mcp-server.js   (OMNI_USER_ID env se user select hota hai, default 1)
@@ -11,7 +12,7 @@ const db = openDb();
 const rawUserId = String(process.env.OMNI_USER_ID || '1').trim();
 const USER_ID = /^\d+$/.test(rawUserId) ? Number(rawUserId) : NaN;
 if (!Number.isInteger(USER_ID) || USER_ID < 1 || USER_ID > 1000000000) {
-  console.error('OmniSocial MCP: OMNI_USER_ID must be a positive integer, for example OMNI_USER_ID=1');
+  console.error('OmniSocial MCP: OMNI_USER_ID positive integer ho, maslan OMNI_USER_ID=1');
   process.exit(1);
 }
 
@@ -19,9 +20,9 @@ if (!Number.isInteger(USER_ID) || USER_ID < 1 || USER_ID > 1000000000) {
 // Pehli setup ke liye jaan boojh kar OMNI_CREATE_USER=1 lagao, tabhi banta hai.
 if (!db.prepare('SELECT id FROM users WHERE id = ?').get(USER_ID)) {
   if (process.env.OMNI_CREATE_USER !== '1') {
-    console.error(`OmniSocial MCP: no user found for OMNI_USER_ID=${USER_ID}. `
-      + 'Register in the backend first and use the right id, '
-      + 'or set OMNI_CREATE_USER=1 for the first setup.');
+    console.error(`OmniSocial MCP: OMNI_USER_ID=${USER_ID} wala user nahi mila. `
+      + 'Backend mein pehle register karo aur sahi id do, '
+      + 'ya pehli setup ke liye OMNI_CREATE_USER=1 lagao.');
     process.exit(1);
   }
   const crypto = require('crypto');
@@ -37,7 +38,7 @@ if (!db.prepare('SELECT id FROM users WHERE id = ?').get(USER_ID)) {
     && (/^[A-Za-z]{2,63}$/.test(email.split('.').pop())
       || /^xn--[A-Za-z0-9-]{2,59}$/i.test(email.split('.').pop())); // Cycle 38 (932)
   if (!emailPartsOk) { // Cycle 21 (549)
-    console.error('OmniSocial MCP: OMNI_USER_EMAIL must be a valid email');
+    console.error('OmniSocial MCP: OMNI_USER_EMAIL sahi email ho');
     process.exit(1);
   }
   try {
@@ -55,7 +56,7 @@ if (!db.prepare('SELECT id FROM users WHERE id = ?').get(USER_ID)) {
       throw e2;
     }
   } catch (e) {
-    console.error('OmniSocial MCP: the user was not created. The email already exists or the database is unavailable');
+    console.error('OmniSocial MCP: user nahi bana, ye email pehle se hai ya database band hai');
     process.exit(1);
   }
 }
@@ -64,13 +65,13 @@ const TOOLS = [
   {
     name: 'list_posts',
     annotations: { readOnlyHint: true }, // Cycle 26 (680): parhna hai ya badalna, client ko saaf pata ho
-    description: 'List OmniSocial posts. Optional status filter: draft, review, ready, posted.',
+    description: 'OmniSocial ki posts list karo. status filter optional: draft, review, ready, posted.',
     inputSchema: { type: 'object', additionalProperties: false, properties: { status: { type: 'string', enum: ['draft', 'review', 'ready', 'posted'] }, limit: { type: 'integer', minimum: 1, maximum: 200 }, offset: { type: 'integer', minimum: 0 } } },
   },
   {
     name: 'create_post',
     annotations: { readOnlyHint: false, destructiveHint: false }, // Cycle 26 (680): parhna hai ya badalna, client ko saaf pata ho
-    description: 'Create a new post. platform and text are required. Optional: account (which handle), workspace_id, date (YYYY-MM-DD), time (HH:MM), status, comment, media, recycle (0/7/14/30 days), variants (per-platform versions). Workspace posts follow the approval rule: an editor can only use draft or review.',
+    description: 'Nayi post banao. platform, text lazmi; account (konsa handle), workspace_id, date (YYYY-MM-DD), time (HH:MM), status, comment, media, recycle (0/7/14/30 din), variants (platform wise shakl) optional. Workspace post par approval rule lagta hai: editor sirf draft/review.',
     inputSchema: {
       type: 'object', additionalProperties: false,
       properties: {
@@ -89,7 +90,7 @@ const TOOLS = [
   {
     name: 'update_post_status',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true }, // Cycle 26 (680): parhna hai ya badalna, client ko saaf pata ho
-    description: 'Change the status of a post (draft/review/ready/posted).',
+    description: 'Post ka status badlo (draft/review/ready/posted).',
     inputSchema: {
       type: 'object', additionalProperties: false,
       properties: { id: { type: 'integer', minimum: 1 }, status: { type: 'string', enum: ['draft', 'review', 'ready', 'posted'] } },
@@ -99,25 +100,25 @@ const TOOLS = [
   {
     name: 'delete_post',
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false }, // Cycle 26 (680) + Cycle 31 (789): doosri dafa delete par Post nahi mili ata hai, idempotent kehna jhoot tha
-    description: 'Delete a post by id.',
+    description: 'Post delete karo id se.',
     inputSchema: { type: 'object', additionalProperties: false, properties: { id: { type: 'integer', minimum: 1 } }, required: ['id'] },
   },
   {
     name: 'list_accounts',
     annotations: { readOnlyHint: true }, // Cycle 26 (680): parhna hai ya badalna, client ko saaf pata ho
-    description: 'List social accounts and their connected status.',
+    description: 'Social accounts aur un ka connected status list karo.',
     inputSchema: { type: 'object', additionalProperties: false, properties: { limit: { type: 'integer', minimum: 1, maximum: 200 }, offset: { type: 'integer', minimum: 0 } } }, // Cycle 18 (486)
   },
   {
     name: 'list_outreach',
     annotations: { readOnlyHint: true }, // Cycle 26 (680): parhna hai ya badalna, client ko saaf pata ho
-    description: 'List brand outreach. Optional status filter: sent, followup, followup2, replied, closed.',
+    description: 'Brand outreach list karo. status filter optional: sent, followup, followup2, replied, closed.',
     inputSchema: { type: 'object', additionalProperties: false, properties: { status: { type: 'string', enum: ['sent', 'followup', 'followup2', 'replied', 'closed'] }, limit: { type: 'integer', minimum: 1, maximum: 200 }, offset: { type: 'integer', minimum: 0 } } }, // Cycle 17 (460)
   },
   {
     name: 'add_outreach',
     annotations: { readOnlyHint: false, destructiveHint: false }, // Cycle 26 (680): parhna hai ya badalna, client ko saaf pata ho
-    description: 'Add a new brand outreach record.',
+    description: 'Naya brand outreach record add karo.',
     inputSchema: {
       type: 'object', additionalProperties: false,
       properties: { brand: { type: 'string' }, from_account: { type: 'string' }, date: { type: 'string' }, status: { type: 'string', enum: ['sent', 'followup', 'followup2', 'replied', 'closed'] } },
@@ -127,37 +128,37 @@ const TOOLS = [
   {
     name: 'analytics_summary',
     annotations: { readOnlyHint: true }, // Cycle 26 (680): parhna hai ya badalna, client ko saaf pata ho
-    description: 'Return the latest record for each platform and account: followers, reach, engagement, posts, source.', // Cycle 31 (787): 4 Instagram account alag record hain, description sach hai
+    description: 'Har platform+account ka sab se taza record do: followers, reach, engagement, posts, source.', // Cycle 31 (787): 4 Instagram account alag record hain, description sach hai
     inputSchema: { type: 'object', additionalProperties: false, properties: { limit: { type: 'integer', minimum: 1, maximum: 200 }, offset: { type: 'integer', minimum: 0 } } }, // Cycle 19 (515)
   },
   {
     name: 'list_workspaces',
     annotations: { readOnlyHint: true }, // Cycle 26 (680): parhna hai ya badalna, client ko saaf pata ho
-    description: 'List my workspaces and my role in each.',
+    description: 'Mere workspaces aur har aik mein mera role list karo.',
     inputSchema: { type: 'object', additionalProperties: false, properties: { limit: { type: 'integer', minimum: 1, maximum: 200 }, offset: { type: 'integer', minimum: 0 } } }, // Cycle 19 (515)
   },
   {
     name: 'list_connections',
     annotations: { readOnlyHint: true }, // Cycle 26 (680): parhna hai ya badalna, client ko saaf pata ho
-    description: 'List social connections: platform, handle, status, workspace. Tokens are never returned.',
+    description: 'Social connections list karo: platform, handle, status, workspace. Token kabhi nahi ata.',
     inputSchema: { type: 'object', additionalProperties: false, properties: { workspace_id: { type: 'integer', minimum: 1 }, limit: { type: 'integer', minimum: 1, maximum: 200 }, offset: { type: 'integer', minimum: 0 } } }, // Cycle 18 (486)
   },
   {
     name: 'list_team_members',
     annotations: { readOnlyHint: true }, // Cycle 26 (680): parhna hai ya badalna, client ko saaf pata ho
-    description: 'List the members of a workspace and their roles. workspace_id is required.',
+    description: 'Workspace ke members aur un ke role list karo. workspace_id lazmi hai.',
     inputSchema: { type: 'object', additionalProperties: false, properties: { workspace_id: { type: 'integer', minimum: 1 }, limit: { type: 'integer', minimum: 1, maximum: 200 }, offset: { type: 'integer', minimum: 0 } }, required: ['workspace_id'] }, // Cycle 18 (486)
   },
   {
     name: 'list_inbox',
     annotations: { readOnlyHint: true }, // Cycle 26 (680): parhna hai ya badalna, client ko saaf pata ho
-    description: 'List unified inbox messages: comments and DMs entered in the tool. Optional status filter: new, read, replied, closed.',
+    description: 'Unified inbox ke messages list karo: comments/DM jo tool mein likhay gaye. status filter optional: new, read, replied, closed.',
     inputSchema: { type: 'object', additionalProperties: false, properties: { status: { type: 'string', enum: ['new', 'read', 'replied', 'closed'] }, limit: { type: 'integer', minimum: 1, maximum: 200 }, offset: { type: 'integer', minimum: 0 } } }, // Cycle 17 (460)
   },
   {
     name: 'update_post_result',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true }, // Cycle 26 (680): parhna hai ya badalna, client ko saaf pata ho
-    description: 'Record the result of a posted post: reach, saves, clicks (whichever numbers you have).',
+    description: 'Posted post ka result likho: reach, saves, clicks (jo number milein).',
     inputSchema: {
       type: 'object', additionalProperties: false,
       properties: { id: { type: 'integer', minimum: 1 }, reach: { type: 'integer', minimum: 0 },
@@ -168,7 +169,7 @@ const TOOLS = [
   {
     name: 'publish_queue',
     annotations: { readOnlyHint: true }, // Cycle 26 (680): parhna hai ya badalna, client ko saaf pata ho
-    description: 'Publish queue status: what was published, what went to copy-paste, and what failed.',
+    description: 'Publish queue ka haal: kya publish hua, kya copy-paste mein gaya, kya fail.',
     inputSchema: { type: 'object', additionalProperties: false, properties: { limit: { type: 'integer', minimum: 1, maximum: 200 }, offset: { type: 'integer', minimum: 0 } } }, // Cycle 17 (460)
   },
 ];
@@ -208,9 +209,9 @@ function checkPlatformLimit(platform, text, status) {
   if (!['ready', 'posted'].includes(status)) return;
   const seg = typeof Intl !== 'undefined' && Intl.Segmenter
     ? new Intl.Segmenter('ur', { granularity: 'grapheme' }) : null;
-  const n = seg ? [...seg.segment(String(text || ''))].length : [...String(text || '')].length;
+  const n = platform === 'X (Twitter)' ? parseTweet(String(text || '')).weightedLength : (seg ? [...seg.segment(String(text || ''))].length : [...String(text || '')].length);
   if (PLATFORM_LIMITS[platform] && n > PLATFORM_LIMITS[platform]) {
-    throw new Error(`${platform} allows ${PLATFORM_LIMITS[platform]} characters. Shorten the caption`);
+    throw new Error(`${platform} ki limit ${PLATFORM_LIMITS[platform]} characters hai, caption chhota karo`);
   }
 }
 // Cycle 22 (580): preview grapheme par kat-ti hai
@@ -231,21 +232,21 @@ const graphemeCount = (s) => { // Cycle 17 (467)
 };
 const hasVisible = (s) => /[^\s\p{M}\u00AD\u180E\u200C\u200D\u2800\u3164\uFE0E\uFE0F\uFFA0\u206A-\u206F\uFFF0-\uFFF8\u{E0000}-\u{E007F}]/u.test(String(s || '')); // Cycle 30 (753)
 function reqString(v, max, label, preserve = false) {
-  if (typeof v !== 'string' || !v.trim() || !hasVisible(v) || badChars(v) || v.length > max * 16) throw new Error(`${label} is required and cannot be empty or contain unusual characters`); // Cycle 25 (656) + Cycle 28 (713) + Cycle 30 (753)
+  if (typeof v !== 'string' || !v.trim() || !hasVisible(v) || badChars(v) || v.length > max * 16) throw new Error(`${label} lazmi hai, khali ya ajeeb harf wala nahi ho sakta`); // Cycle 25 (656) + Cycle 28 (713) + Cycle 30 (753)
   const out = preserve ? v : v.trim(); // Cycle 31 (780): caption spaces asal hain
-  if (graphemeCount(out) > max) throw new Error(`${label} is too long (max ${max})`);
+  if (graphemeCount(out) > max) throw new Error(`${label} bohat lamba hai (max ${max})`);
   return out;
 }
 function optString(v, max, label, preserve = false) {
   if (v === undefined || v === null || v === '') return '';
-  if (typeof v !== 'string' || badChars(v) || v.length > max * 16) throw new Error(`${label} must be text without unusual characters`); // Cycle 25 (656) + Cycle 28 (713)
+  if (typeof v !== 'string' || badChars(v) || v.length > max * 16) throw new Error(`${label} text hona chahiye, ajeeb harf nahi`); // Cycle 25 (656) + Cycle 28 (713)
   // Cycle 31 (788): na-dikhne wala comment/account/from yahan bhi
   // rukta hai, '@' ke peeche sirf ZWJ handle nahi hai.
   if (v.trim() && !hasVisible(v.trim().replace(/^@+/, ''))) {
-    throw new Error(`${label} must contain visible text`);
+    throw new Error(`${label} mein dikhne wala text likho`);
   }
   const out = preserve ? (hasVisible(v) ? v : '') : v.trim(); // Cycle 31 (780)
-  if (graphemeCount(out) > max) throw new Error(`${label} is too long (max ${max})`); // Cycle 17 (467)
+  if (graphemeCount(out) > max) throw new Error(`${label} bohat lamba hai (max ${max})`); // Cycle 17 (467)
   return out;
 }
 function optDate(v, label = 'date') {
@@ -263,11 +264,11 @@ function optDate(v, label = 'date') {
   } else if ((m = /^([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})$/i.exec(s)) // Cycle 40 (960)
       && months39[m[1].slice(0, 3).toLowerCase()]) {
     mo = months39[m[1].slice(0, 3).toLowerCase()]; d = +m[2]; y = +m[3];
-  } else throw new Error(`${label} must be in YYYY-MM-DD format`);
+  } else throw new Error(`${label} YYYY-MM-DD mein do`);
   const ds = String(y).padStart(4, '0') + '-' + String(mo).padStart(2, '0')
     + '-' + String(d).padStart(2, '0');
   const dt = new Date(ds + 'T00:00:00Z');
-  if (isNaN(dt) || dt.toISOString().slice(0, 10) !== ds) throw new Error(`${label} is not a real date`);
+  if (isNaN(dt) || dt.toISOString().slice(0, 10) !== ds) throw new Error(`${label} asal tareekh nahi hai`);
   return ds;
 }
 function optTime(v) {
@@ -277,10 +278,10 @@ function optTime(v) {
     midnight: '00:00', '12 midnight': '00:00' }[s.toLowerCase().replace(/\s+/g, ' ')];
   if (named40) return named40; // Cycle 40 (961)
   const m = /^(\d{1,2})(?:[:.hH]([0-5]\d))?(?::00)?\s*([AaPp])?[Mm]?$/.exec(s); // Cycle 38 (922) + Cycle 39 (938): 9pm, 9.00, 21h00
-  if (!m || (m[2] === undefined && !m[3])) throw new Error('time must be in HH:MM format (00:00 to 23:59)');
+  if (!m || (m[2] === undefined && !m[3])) throw new Error('time HH:MM mein do (00:00 se 23:59)');
   let h = Number(m[1]);
-  if (m[3]) { if (h < 1 || h > 12) throw new Error('time must be in HH:MM format (00:00 to 23:59)'); h = h % 12 + (/p/i.test(m[3]) ? 12 : 0); }
-  else if (h > 23) throw new Error('time must be in HH:MM format (00:00 to 23:59)');
+  if (m[3]) { if (h < 1 || h > 12) throw new Error('time HH:MM mein do (00:00 se 23:59)'); h = h % 12 + (/p/i.test(m[3]) ? 12 : 0); }
+  else if (h > 23) throw new Error('time HH:MM mein do (00:00 se 23:59)');
   return String(h).padStart(2, '0') + ':' + (m[2] || '00');
 }
 function optStatus(v, allowed, fallback) {
@@ -321,7 +322,7 @@ function optStatus(v, allowed, fallback) {
     if (hit) s = hit;
   }
   if (!allowed.includes(s)) {
-    throw new Error(`status is invalid. Use one of: ${allowed.join(', ')}`);
+    throw new Error(`status sahi nahi hai, in mein se aik do: ${allowed.join(', ')}`);
   }
   return s;
 }
@@ -346,7 +347,7 @@ const badHandleShape = (v) => { // Cycle 36 (887) + Cycle 37 (901)
 function reqId(v) {
   // Cycle 40 (968): "12" bhi wahi id hai, 0x wala phir bhi mana hai
   if (typeof v === 'string' && /^\+?\d+(?:\.0+)?$/.test(v.trim())) v = Number(v.trim());
-  if (typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > 1000000000) throw new Error('id must be a positive integer'); // Cycle 12 (336)
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > 1000000000) throw new Error('id positive integer hona chahiye'); // Cycle 12 (336)
   return v;
 }
 const numArg40 = (v) => { // Cycle 40 (958/968): "50", 1,000, 12.5k
@@ -362,7 +363,7 @@ function optOffset(v) { // Cycle 17 (460)
   if (v === undefined || v === null) return 0;
   v = numArg40(v); // Cycle 40 (968)
   if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 1000000000) {
-    throw new Error('offset must be a whole number, 0 or more');
+    throw new Error('offset 0 ya zyada poora number ho');
   }
   return v;
 }
@@ -370,7 +371,7 @@ function optLimit(v) {
   if (v === undefined || v === null) return 50;
   v = numArg40(v); // Cycle 40 (968)
   if (typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > 200) {
-    throw new Error('limit must be an integer from 1 to 200');
+    throw new Error('limit 1 se 200 ke darmiyan integer hona chahiye');
   }
   return v;
 }
@@ -385,8 +386,8 @@ function optUrl(v, label = 'media') {
     : !/^[A-Za-z][A-Za-z0-9+.-]*:(?!\d+(?:[/?#]|$))/.test(s)
     && /^(?:[A-Za-z0-9-]+\.)+(?:[A-Za-z]{2,}|xn--[A-Za-z0-9-]{2,})(?::\d+)?(?:[/?#].*)?$/.test(s)
     ? 'https://' + s : s; // Cycle 38 (923)
-  try { u = new URL(bare); } catch { throw new Error(`${label} is not a valid link`); }
-  if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password || s.includes('\\') || u.href.length > 500) throw new Error(`${label} must be an http or https link without a password, and under 500 characters in its original form`); // Cycle 12 (333) + Cycle 25 (666) + Cycle 29 (734)
+  try { u = new URL(bare); } catch { throw new Error(`${label} link sahi nahi hai`); }
+  if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password || s.includes('\\') || u.href.length > 500) throw new Error(`${label} link http/https hona chahiye, password wala link nahi, asal shakl 500 ke andar ho`); // Cycle 12 (333) + Cycle 25 (666) + Cycle 29 (734)
   return u.href; // Cycle 25 (666): asal shakl save hoti hai
 }
 
@@ -443,20 +444,20 @@ function postOut(r) {
     variants, variant_lengths: variantLengths };
 }
 function callTool(name, args = {}) {
-  if (!args || typeof args !== 'object' || Array.isArray(args)) throw new Error('arguments must be an object');
+  if (!args || typeof args !== 'object' || Array.isArray(args)) throw new Error('arguments object hona chahiye');
   // Cycle 10 (280): typo wala argument chup chaap ignore nahi hota.
   // workspaceId likhne par post personal ban jati thi, pata bhi nahi chalta tha.
   const toolDef = TOOLS.find((t) => t.name === name);
   if (toolDef) {
     const allowed = Object.keys(toolDef.inputSchema.properties || {});
     const unknown = Object.keys(args).filter((k) => !allowed.includes(k));
-    if (unknown.length) throw new Error(`Unknown argument: ${unknown.map((k) => sliceGraphemes(k, 60)).join(', ')}. Allowed: ${allowed.join(', ') || 'none'}`); // Cycle 37 (913): lamba naam poora wapis nahi jata
+    if (unknown.length) throw new Error(`Ye argument nahi chalta: ${unknown.map((k) => sliceGraphemes(k, 60)).join(', ')}. Chal sakte hain: ${allowed.join(', ') || 'koi nahi'}`); // Cycle 37 (913): lamba naam poora wapis nahi jata
   }
   switch (name) {
     case 'list_posts': {
       const limit = optLimit(args.limit);
       const status = optStatus(args.status, POST_STATUSES, null);
-      const visible = `(user_id = ? OR workspace_id IN
+      const visible = `((user_id = ? AND workspace_id IS NULL) OR workspace_id IN
         (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active'))`;
       // Cycle 14 (390): 200 posts ka poora 70,000 character caption
       // jawab mein nahi ata, pehla hisa aur asal lambai ati hai
@@ -488,31 +489,31 @@ function callTool(name, args = {}) {
     }
     case 'create_post': {
       const platform = normPlatform(reqString(args.platform, 40, 'platform'));
-      if (!platform) throw new Error('platform is invalid');
+      if (!platform) throw new Error('platform sahi nahi hai');
       const text = reqString(args.text, 70000, 'text', true); // Cycle 31 (780)
       const comment = optString(args.comment, 5000, 'comment', true); // Cycle 31 (780)
       const media = optUrl(args.media);
       const date = optDate(args.date);
       const time = optTime(args.time);
       const status = optStatus(args.status, POST_STATUSES, 'draft');
-      if (status === 'ready' && !date) throw new Error('A ready post needs a date');
+      if (status === 'ready' && !date) throw new Error('Ready post ke liye date lazmi hai');
       // Cycle 27 (696): limit asal shakl par hai, neeche variants
       // ke baad check hota hai. Lamba caption + chhoti X variant
       // API/tool par chalti thi, MCP par ruk jati thi.
       // Cycle 25 (658): pehla comment bhi platform had mein ho
       if (['ready', 'posted'].includes(status)
           && graphemeCount(comment) > Math.min(5000, PLATFORM_LIMITS[platform])) {
-        throw new Error(`Keep the first comment within ${Math.min(5000, PLATFORM_LIMITS[platform])} characters`);
+        throw new Error(`Pehla comment ${Math.min(5000, PLATFORM_LIMITS[platform])} characters ke andar rakho`);
       }
       // Cycle 13 (352) + Cycle 15 (399): posted ki date post ke
       // apnay timezone mein mustaqbil ki nahi hoti (neeche check hai)
       let account = normHandle40(optString(args.account, 120, 'account')); // Cycle 40 (957)
       // Cycle 16 (429): profile link handle nahi banta, API/tool jaisi rok
-      if (/^@+$/.test(account)) throw new Error('account cannot be only @'); // Cycle 25 (667)
-      if (badHandleShape(account)) throw new Error('account must be a plain username. Handles with ?, # or / are not allowed'); // Cycle 26 (672)
+      if (/^@+$/.test(account)) throw new Error('account sirf @ nahi ho sakta'); // Cycle 25 (667)
+      if (badHandleShape(account)) throw new Error('account sirf username likho, ?, # ya / wala handle nahi chalta'); // Cycle 26 (672)
       if (/:\/\//.test(account) || /\.(com|net|org|io|social)\//i.test(account)
           || /^@?www\./i.test(account.trim())) { // Cycle 36 (887)
-        throw new Error('account must be a username, not a full profile link');
+        throw new Error('account sirf username likho, poora profile link nahi');
       }
       // Cycle 26 (681): recycle aur variants MCP par bhi hain,
       // jaisay tool/API mein hain. AI wali post adhoori nahi banti.
@@ -527,36 +528,36 @@ function callTool(name, args = {}) {
               'every week': 7, '1 week': 7, '2 weeks': 14, // Cycle 40 (965)
               'every month': 30, '1 month': 30 }[key];
       }
-      if (![0, 7, 14, 30].includes(recycle)) throw new Error('recycle must be 0, 7, 14 or 30');
+      if (![0, 7, 14, 30].includes(recycle)) throw new Error('recycle 0, 7, 14 ya 30 ho');
       let variants = {};
       if (args.variants !== undefined && args.variants !== null) {
         if (typeof args.variants !== 'object' || Array.isArray(args.variants)) {
-          throw new Error('variants must be an object with text for each platform');
+          throw new Error('variants platform wise text wala object ho');
         }
         for (const [rawK, v] of Object.entries(args.variants)) {
           const k = normPlatform(rawK); // Cycle 38 (921)
           if (!k || Object.hasOwn(variants, k) || typeof v !== 'string'
-              || badChars(v) || v.length > PLATFORM_LIMITS[k] * 16 || graphemeCount(v) > PLATFORM_LIMITS[k]
+              || badChars(v) || v.length > PLATFORM_LIMITS[k] * 16 || (k === 'X (Twitter)' ? parseTweet(v).weightedLength : graphemeCount(v)) > PLATFORM_LIMITS[k]
               || (v.trim() !== '' && !hasVisible(v))) { // Cycle 29 (735) + Cycle 30 (753)
-            throw new Error('variants are invalid: list each platform once, and keep each variant within its limit');
+            throw new Error('variants sahi nahi hain: har platform aik hi dafa, shakl us ki limit mein ho');
           }
           variants[k] = v;
         }
       }
-      const ownVariant = variants[platform]
-        || (platform === 'LinkedIn Page' ? variants['LinkedIn Profile'] : '');
+      const ownVariant = hasVisible(variants[platform]) ? variants[platform]
+        : (platform === 'LinkedIn Page' ? variants['LinkedIn Profile'] : '');
       checkPlatformLimit(platform,
         (typeof ownVariant === 'string' && ownVariant.trim()) ? ownVariant : text, status);
       const postType = optStatus(args.post_type,
         ['post', 'reel', 'story', 'carousel', 'video', 'text'], 'post');
       const timezone = optStatus(args.timezone, POST_TIMEZONES, 'Asia/Karachi');
       if (status === 'posted' && date && date > zonedToday(timezone)) {
-        throw new Error('The date of a posted post cannot be in the future');
+        throw new Error('Posted post ki date mustaqbil ki nahi ho sakti');
       }
       // Cycle 27 (692): aaj aagay ka waqt bhi mustaqbil hai
       if (status === 'posted' && date && time
           && postDueKarachi({ date, time, timezone }) > karachiNowString()) {
-        throw new Error('The time of a posted post cannot be in the future');
+        throw new Error('Posted post ka waqt mustaqbil ka nahi ho sakta');
       }
       // Cycle 22 (576): posted baghair date nahi rehti
       const finalDate = status === 'posted' && !date ? zonedToday(timezone) : date;
@@ -564,9 +565,9 @@ function callTool(name, args = {}) {
       let approvedBy = null;
       if (workspaceId) {
         const role = memberRole(workspaceId);
-        if (!role || role === 'viewer') throw new Error('You do not have permission to create posts in this workspace');
+        if (!role || role === 'viewer') throw new Error('Is workspace mein post banane ki ijazat nahi hai');
         if (role === 'editor' && ['ready', 'posted'].includes(status)) {
-          throw new Error('An editor can send a post to review. An admin or owner marks it ready');
+          throw new Error('Editor post ko review mein bhej sakta hai, ready admin ya owner karega');
         }
         if (status === 'ready') approvedBy = USER_ID;
       }
@@ -576,7 +577,7 @@ function callTool(name, args = {}) {
       const postCount35 = workspaceId
         ? db.prepare('SELECT COUNT(*) AS n FROM posts WHERE workspace_id = ?').get(workspaceId).n
         : db.prepare('SELECT COUNT(*) AS n FROM posts WHERE user_id = ? AND workspace_id IS NULL').get(USER_ID).n;
-      if (postCount35 >= 5000) throw new Error('The limit of 5,000 posts has been reached. Delete some old ones first');
+      if (postCount35 >= 5000) throw new Error('5,000 posts ki had poori hai, pehle kuch purani hatao');
       const info = db.prepare(
         `INSERT INTO posts (user_id, platform, account, text, comment, media, date, time, status, workspace_id, author_id, approved_by, post_type, timezone, recycle, variants, sort_order)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
@@ -591,40 +592,40 @@ function callTool(name, args = {}) {
     case 'update_post_status': {
       const id = reqId(args.id);
       const status = optStatus(args.status, POST_STATUSES, null);
-      if (!status) throw new Error('status is required');
+      if (!status) throw new Error('status lazmi hai');
       const existing = db.prepare('SELECT * FROM posts WHERE id = ?').get(id);
-      if (!existing) throw new Error('Post not found');
+      if (!existing) throw new Error('Post nahi mili');
       if (existing.workspace_id) {
         const role = memberRole(existing.workspace_id);
-        if (!role || role === 'viewer') throw new Error('You do not have permission to edit posts of this team');
+        if (!role || role === 'viewer') throw new Error('Is team ki post badalne ki ijazat nahi hai');
         if (role === 'editor' && ['ready', 'posted'].includes(status)) {
-          throw new Error('An editor cannot approve. An admin or owner marks the post ready');
+          throw new Error('Editor approve nahi kar sakta, admin ya owner ready karega');
         }
         if (role === 'editor' && existing.author_id && existing.author_id !== USER_ID && existing.user_id !== USER_ID) {
-          throw new Error('An editor can only edit their own posts');
+          throw new Error('Editor sirf apni post badal sakta hai');
         }
         // Cycle 20 (539): posted post editor wapis draft nahi karta
         if (role === 'editor' && existing.status === 'posted' && status !== 'posted') {
-          throw new Error('Only an admin or owner can move a posted post back');
+          throw new Error('Posted post wapis lana admin ya owner karega');
         }
-      } else if (existing.user_id !== USER_ID) throw new Error('Post not found');
-      if (status === 'ready' && !existing.date) throw new Error('Set a date before marking the post ready');
+      } else if (existing.user_id !== USER_ID) throw new Error('Post nahi mili');
+      if (status === 'ready' && !existing.date) throw new Error('Ready post ke liye pehle date lagao');
       let variantText = '';
       try { const vv = JSON.parse(existing.variants || '{}') || {};
-        variantText = vv[existing.platform]
-          || (existing.platform === 'LinkedIn Page' ? vv['LinkedIn Profile'] : '') || ''; // Cycle 22 (581)
+        variantText = hasVisible(vv[existing.platform]) ? vv[existing.platform]
+          : (existing.platform === 'LinkedIn Page' ? vv['LinkedIn Profile'] : '') || ''; // Cycle 22 (581)
       } catch { variantText = ''; }
       checkPlatformLimit(existing.platform, (variantText && variantText.trim()) ? variantText : existing.text, status); // Cycle 19 (501)
       if (['ready', 'posted'].includes(status) && PLATFORM_LIMITS[existing.platform]
           && graphemeCount(existing.comment || '') > Math.min(5000, PLATFORM_LIMITS[existing.platform])) {
-        throw new Error('The first comment is longer than the platform limit. Shorten it first'); // Cycle 25 (658)
+        throw new Error('Pehla comment platform ki had se lamba hai, pehle chhota karo'); // Cycle 25 (658)
       }
       if (status === 'posted' && existing.date && existing.date > zonedToday(existing.timezone)) { // Cycle 15 (399)
-        throw new Error('The date of a posted post cannot be in the future');
+        throw new Error('Posted post ki date mustaqbil ki nahi ho sakti');
       }
       if (status === 'posted' && existing.date && existing.time
           && postDueKarachi(existing) > karachiNowString()) { // Cycle 27 (692)
-        throw new Error('The time of a posted post cannot be in the future');
+        throw new Error('Posted post ka waqt mustaqbil ka nahi ho sakta');
       }
       // Cycle 22 (576): posted honay par date bhi lagti hai
       const postedDate = status === 'posted' && !existing.date
@@ -637,14 +638,14 @@ function callTool(name, args = {}) {
     case 'delete_post': {
       const id = reqId(args.id);
       const existing = db.prepare('SELECT * FROM posts WHERE id = ?').get(id);
-      if (!existing) throw new Error('Post not found');
+      if (!existing) throw new Error('Post nahi mili');
       if (existing.workspace_id) {
         const role = memberRole(existing.workspace_id);
         const mine = existing.author_id === USER_ID || existing.user_id === USER_ID;
         if (!role || role === 'viewer' || (role === 'editor' && !mine)) {
-          throw new Error('You do not have permission to delete this post');
+          throw new Error('Ye post delete karne ki ijazat nahi hai');
         }
-      } else if (existing.user_id !== USER_ID) throw new Error('Post not found');
+      } else if (existing.user_id !== USER_ID) throw new Error('Post nahi mili');
       db.prepare('DELETE FROM posts WHERE id = ?').run(id);
       if (!existing.workspace_id) bumpSync(existing.user_id);
       return { ok: true };
@@ -714,7 +715,7 @@ function callTool(name, args = {}) {
     case 'list_team_members': {
       const wsId = reqId(args.workspace_id);
       const myRole = memberRole(wsId);
-      if (!myRole) throw new Error('You do not have permission to view the members of this workspace');
+      if (!myRole) throw new Error('Is workspace ke members dekhne ki ijazat nahi hai');
       const rows = db.prepare(
         `SELECT m.id, m.user_id, m.email, m.role, m.status, m.accepted_at, u.name
          FROM workspace_members m LEFT JOIN users u ON u.id = m.user_id
@@ -741,31 +742,34 @@ function callTool(name, args = {}) {
     }
     case 'add_outreach': {
       const brand = normHandle40(reqString(args.brand, 120, 'brand')); // Cycle 40 (957)
-      if (/^@+$/.test(brand)) throw new Error('brand cannot be only @'); // Cycle 25 (667)
+      if (/^@+$/.test(brand)) throw new Error('brand sirf @ nahi ho sakta'); // Cycle 25 (667)
       const fromAccount = normHandle40(optString(args.from_account, 60, 'from_account')); // Cycle 40 (957)
-      if (/^@+$/.test(fromAccount)) throw new Error('from_account cannot be only @'); // Cycle 25 (667)
+      if (/^@+$/.test(fromAccount)) throw new Error('from_account sirf @ nahi ho sakta'); // Cycle 25 (667)
       if (badHandleShape(fromAccount)
           || (brand.trim().startsWith('@') && badHandleShape(brand))) { // Cycle 26 (672/687)
-        throw new Error('brand and from_account must be plain usernames. Handles with ?, # or / are not allowed');
+        throw new Error('brand aur from_account sirf username likho, ?, # ya / wala handle nahi chalta');
       }
       // Cycle 18 (487): profile link brand/from nahi banta, duplicate
       // jaanch aur follow-up hisaab username par hai
       if (/:\/\//.test(brand) || /\.(com|net|org|io|social)\//i.test(brand)
           || /^@?www\./i.test(brand.trim()) || /^@?www\./i.test(fromAccount.trim()) // Cycle 36 (887)
           || /:\/\//.test(fromAccount) || /\.(com|net|org|io|social)\//i.test(fromAccount)) {
-        throw new Error('brand and from_account must be usernames, not full profile links');
+        throw new Error('brand aur from_account sirf username likho, poora profile link nahi');
       }
       const date = optDate(args.date);
       const status = optStatus(args.status, OUTREACH_STATUSES, 'sent');
+      const key=String(brand).trim().replace(/^@+/, '').replace(/\s+/g,' ').normalize('NFC').toLowerCase();
+      if(!['closed','replied'].includes(status)&&db.prepare('SELECT 1 FROM outreach_opt_outs WHERE user_id=? AND brand_key=?').get(USER_ID,key))
+        throw new Error('Do not contact: this brand has opted out.');
       if (db.prepare("SELECT id FROM outreach WHERE user_id = ? AND omni_norm(brand) = omni_norm(?)").get(USER_ID, brand)) { // Cycle 15 (401)
-        throw new Error('This brand is already in outreach');
+        throw new Error('Ye brand outreach mein pehle se hai');
       }
       // Cycle 13 (351): mustaqbil ki outreach tareekh follow-up
       // hisaab ulta kar deti thi
-      if (date && date > karachiToday()) throw new Error('The outreach date cannot be in the future');
+      if (date && date > karachiToday()) throw new Error('Outreach ki tareekh mustaqbil ki nahi ho sakti');
       const statusDate = date || karachiToday(); // Cycle 5: Karachi tareekh, UTC nahi
       if (db.prepare('SELECT COUNT(*) AS n FROM outreach WHERE user_id = ?').get(USER_ID).n >= 5000) {
-        throw new Error('The limit of 5,000 brands has been reached. Delete some old ones first'); // Cycle 35 (872)
+        throw new Error('5,000 brands ki had poori hai, pehle kuch puranay hatao'); // Cycle 35 (872)
       }
       const info = db.prepare(
         'INSERT INTO outreach (user_id, brand, from_account, date, status, status_date, status_dates) VALUES (?, ?, ?, ?, ?, ?, ?)'
@@ -808,26 +812,26 @@ function callTool(name, args = {}) {
     case 'update_post_result': {
       const id = reqId(args.id);
       const existing = db.prepare('SELECT * FROM posts WHERE id = ?').get(id);
-      if (!existing) throw new Error('Post not found');
+      if (!existing) throw new Error('Post nahi mili');
       if (existing.workspace_id) {
         // Cycle 8 (230): viewer sirf dekhta hai, result editor ya upar likhe
         // Cycle 15 (408): editor sirf apni post ka result badalta hai,
         // status wali rok yahan bhi hai, doosray ki post ka number nahi urta
         const role = memberRole(existing.workspace_id);
-        if (!role || role === 'viewer') throw new Error('You do not have permission to record results for posts of this team');
+        if (!role || role === 'viewer') throw new Error('Is team ki post ka result likhne ki ijazat nahi hai');
         if (role === 'editor' && existing.author_id && existing.author_id !== USER_ID && existing.user_id !== USER_ID) {
-          throw new Error('An editor can only record results for their own posts');
+          throw new Error('Editor sirf apni post ka result likh sakta hai');
         }
-      } else if (existing.user_id !== USER_ID) throw new Error('Post not found');
+      } else if (existing.user_id !== USER_ID) throw new Error('Post nahi mili');
       const num = (v, label) => {
         if (v === undefined || v === null) return null;
         v = numArg40(v); // Cycle 40 (958): 1,000 / 12.5k bhi asal number hai
         // Cycle 9 (259): API wali hi had, be-had bara number SQLite par girta tha
-        if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 1000000000000) throw new Error(`${label} must be a whole number from 0 to 1000000000000`);
+        if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 1000000000000) throw new Error(`${label} 0 se 1000000000000 tak poora number ho`);
         return v;
       };
       const reach = num(args.reach, 'reach'), saves = num(args.saves, 'saves'), clicks = num(args.clicks, 'clicks');
-      if (reach === null && saves === null && clicks === null) throw new Error('Provide at least one of reach, saves or clicks');
+      if (reach === null && saves === null && clicks === null) throw new Error('reach, saves ya clicks mein se aik number do');
       // Cycle 22 (578): editor ready team post ka result badlay to
       // post dobara review mein hai, API wala usool MCP par bhi hai
       const resultRole = existing.workspace_id ? memberRole(existing.workspace_id) : null;
@@ -855,7 +859,7 @@ function callTool(name, args = {}) {
       return db.prepare(
         `SELECT q.id, q.state, q.detail, q.due_at, q.post_id, q.processed_at, p.platform, p.text AS text, p.variants AS variants
          FROM publish_queue q JOIN posts p ON p.id = q.post_id
-         WHERE q.user_id = ? OR p.workspace_id IN
+         WHERE (q.user_id = ? AND p.workspace_id IS NULL) OR p.workspace_id IN
            (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active' AND role != 'viewer')
          ORDER BY q.id DESC LIMIT ? OFFSET ?`
       ).all(USER_ID, USER_ID, limit, offset)
@@ -863,7 +867,7 @@ function callTool(name, args = {}) {
           return { ...rest, text: sliceGraphemes(eff, 280), text_length: graphemeCount(eff) }; }); // Cycle 22 (580) + Cycle 32 (807)
     }
     default:
-      throw new Error(`Unknown tool: ${sliceGraphemes(name, 60)}`); // Cycle 37 (913)
+      throw new Error(`Ye tool nahi hai: ${sliceGraphemes(name, 60)}`); // Cycle 37 (913)
   }
 }
 
@@ -873,7 +877,7 @@ function handle(msg) {
   // Cycle 10 (281): batch array ya kharab shakal par saaf invalid
   // request, notification (baghair id) ka jawab kabhi nahi jata.
   if (!msg || typeof msg !== 'object' || Array.isArray(msg)) {
-    return { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Request must be an object' } };
+    return { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Request object hona chahiye' } };
   }
   const { id, method, params } = msg;
   const reply = (result) => ({ jsonrpc: '2.0', id, result });
@@ -886,11 +890,11 @@ function handle(msg) {
       || typeof method !== 'string' || !method) {
     return { jsonrpc: '2.0',
       id: (typeof id === 'string' || (typeof id === 'number' && Number.isInteger(id))) ? id : null, // Cycle 33 (828)
-      error: { code: -32600, message: 'Request must be valid JSON-RPC 2.0' } };
+      error: { code: -32600, message: 'Request sahi JSON-RPC 2.0 shakl mein ho' } };
   }
   if (params !== undefined
       && (!params || typeof params !== 'object' || Array.isArray(params))) {
-    return fail(-32602, 'params must be an object');
+    return fail(-32602, 'Params object honay chahiyein');
   }
   try {
     if (method === 'initialize') {
@@ -909,20 +913,20 @@ function handle(msg) {
     if (method === 'tools/list') return reply({ tools: TOOLS });
     if (method === 'tools/call') {
       if (!params || typeof params.name !== 'string' || !params.name) {
-        return fail(-32602, 'tools/call requires a tool name');
+        return fail(-32602, 'tools/call mein tool ka name lazmi hai');
       }
       // Cycle 23 (611): arguments null/list khali object nahi banta
       if (params.arguments !== undefined
           && (!params.arguments || typeof params.arguments !== 'object'
             || Array.isArray(params.arguments))) {
-        return fail(-32602, 'Tool arguments must be an object');
+        return fail(-32602, 'Tool arguments object honay chahiyein');
       }
       const result = callTool(params.name, params.arguments || {});
       return reply({ content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] });
     }
-    return fail(-32601, `Unknown method: ${sliceGraphemes(method, 60)}`); // Cycle 37 (913)
+    return fail(-32601, `Method nahi hai: ${sliceGraphemes(method, 60)}`); // Cycle 37 (913)
   } catch (e) {
-    return reply({ content: [{ type: 'text', text: `Error: ${e.message}` }], isError: true });
+    return reply({ content: [{ type: 'text', text: `Masla: ${e.message}` }], isError: true });
   }
 }
 
@@ -933,14 +937,14 @@ process.stdin.setEncoding('utf8');
 // ho jaye to wo line bhi chalti hai, jawab gum nahi hota.
 function handleLine(rawLine) {
     if (rawLine.length > 1024 * 1024) {
-      process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'The message is too large' } }) + '\n');
+      process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Message bohat bara hai' } }) + '\n');
       return;
     }
     const line = rawLine.trim();
     if (!line) return;
     let msg;
     try { msg = JSON.parse(line); } catch {
-      process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'The JSON is invalid' } }) + '\n');
+      process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'JSON sahi nahi hai' } }) + '\n');
       return;
     }
     const out = handle(msg);
@@ -965,7 +969,7 @@ process.stdin.on('data', (chunk) => {
     handleLine(rawLine);
   }
   if (buffer.length > 1024 * 1024) {
-    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'The message is too large' } }) + '\n');
+    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Message bohat bara hai' } }) + '\n');
     buffer = '';
     discardingOversized = true;
   }

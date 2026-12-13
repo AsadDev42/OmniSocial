@@ -55,17 +55,17 @@ test('Sach 1: forgot, email service na ho to jhoota bhej-diya nahi, sab ko aik s
   assert.strictEqual(known.status, 503);
   assert.strictEqual(unknown.status, 503);
   assert.strictEqual(known.json.message, unknown.json.message, 'email hai ya nahi, leak nahi');
-  assert.match(known.json.message, /no email service set up/);
-  assert.match(known.json.message, /server owner|reset-password CLI/);
+  assert.match(known.json.message, /email service .* lagi nahi/);
+  assert.match(known.json.message, /owner se rabta|reset-password CLI/);
   assert.strictEqual(known.json.email_sent, false);
-  assert.ok(!/has been sent/.test(known.json.message));
+  assert.ok(!/bhej diya gaya hai/.test(known.json.message));
 });
 
 test('Sach 1: resend-verify, email service na ho to 503 sach', async () => {
   const r = await call('POST', '/api/auth/resend-verify', {}, token);
   assert.strictEqual(r.status, 503);
   assert.strictEqual(r.json.email_sent, false);
-  assert.match(r.json.message, /no email service set up/);
+  assert.match(r.json.message, /email service .* lagi nahi/);
 });
 
 test('Sach 1: webhook fail ho to resend par sach, forgot jawab mein ishara', async () => {
@@ -95,7 +95,7 @@ test('Sach 1: webhook fail ho to resend par sach, forgot jawab mein ishara', asy
     const forgotUnknown = await c2('POST', '/api/auth/forgot-password', { email: 'koi-nahi@test.pk' });
     assert.strictEqual(forgot.status, 200);
     assert.strictEqual(forgot.json.message, forgotUnknown.json.message);
-    assert.match(forgot.json.message, /no email arrives, the email service/i);
+    assert.match(forgot.json.message, /email na aye to .* email service/i);
   } finally { srv.close(); d2.close(); }
 });
 
@@ -244,8 +244,8 @@ test('Sach 6: BulkPublish refresh par jhooti valid tasalli nahi', async () => {
   assert.strictEqual(out.ok, false);
   assert.strictEqual(out.refreshed, false);
   assert.strictEqual(out.expiry_managed_by, 'provider');
-  assert.match(out.note, /held by the provider \(BulkPublish\)/);
-  assert.ok(!/is valid now/.test(out.note));
+  assert.match(out.note, /provider \(BulkPublish\) ke paas hai/);
+  assert.ok(!/abhi valid hai/.test(out.note));
 });
 
 test('Sach 7: analytics summary env par live nahi kehti, configured alag', async () => {
@@ -273,7 +273,7 @@ test('Sach 8: team sharing ka sach API jawab mein saaf hai', async () => {
   assert.ok(ws.json.sharing.personal_only.includes('inbox'));
   const outreach = await call('GET', '/api/outreach', undefined, token);
   assert.strictEqual(outreach.json.scope, 'personal');
-  assert.match(outreach.json.sharing_note, /not shared with the team or workspace/);
+  assert.match(outreach.json.sharing_note, /team\/workspace mein share nahi hota/);
   const posts = await call('GET', '/api/posts', undefined, token);
   assert.strictEqual(posts.json.scope, 'personal_and_team');
 });

@@ -145,7 +145,7 @@ test('Cycle30 tool: outreach restart, normBrand, duplicate account, queue sort',
     'instagram post link brand nahi');
   assert.ok(appJs.includes('sameAccount(x.account,accountVal)'),
     'composer duplicate account par hai');
-  assert.ok(appJs.includes('sameAccount(x.account,p.account)'),
+  assert.ok(appJs.includes('sameAccount(candidate.account,source.account)'),
     'recycle duplicate account par hai');
   assert.ok(appJs.includes('manualSortGate'), 'queue move manual sort par hai');
   assert.ok(appJs.includes('openQueueDay'), 'calendar +N filter wala hai');
@@ -168,5 +168,5 @@ test('Cycle30 website/css/docs: preview had, touch 44, sach copy', () => {
   const site = fs.readFileSync(path.join(root, 'website', 'index.html'), 'utf8');
   assert.ok(!site.includes('from the Library'), 'section ka asal naam hai');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v42'), 'cache v40 hai');
+  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
 });

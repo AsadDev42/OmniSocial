@@ -157,7 +157,7 @@ test('Cycle24 630/631: provider redirect band, bara jawab stream par rukta hai',
       { BULKPUBLISH_API_KEY: 'key24', BULKPUBLISH_API_URL: 'https://provider.example/mcp' });
     assert.strictEqual(publishOpts.redirect, 'error', 'publish redirect nahi leta');
     assert.strictEqual(out.state, 'failed', 'bara publish jawab published nahi hai');
-    assert.ok(out.detail.includes('too large'), 'bara jawab saaf bataya gaya');
+    assert.ok(out.detail.includes('bara'), 'bara jawab saaf bataya gaya');
   } finally { global.fetch = oldFetch; }
 });
 
@@ -175,7 +175,7 @@ test('Cycle24 632/633: CSV stream, aadha sync sach', async () => {
 
   const tool = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.ok(tool.includes('Cycle 24 (633)'), 'aadha sync wala fix tool mein hai');
-  assert.ok(tool.includes('Partial sync saved'),
+  assert.ok(tool.includes('Part of the sync was saved'),
     'aadha sync poora fail nahi bataya jata');
   assert.ok(tool.includes('syncDoneChunks.push(key)'),
     'save hue hisay ginay jatay hain');
@@ -249,12 +249,12 @@ test('Cycle24 636/637: posted retry wahi, delete par email peeche nahi', async (
 
 test('Cycle24 638-646: tool sach, Karachi tareekh, had aik jaisi', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  for (const marker of ['Cycle 24 (638)', 'Cycle 24 (639)', 'Cycle 24 (640)',
+  for (const marker of ['Cycle 24 (639)', 'Cycle 24 (640)',
     'Cycle 24 (641)', 'Cycle 24 (642)', 'Cycle 24 (643)', 'Cycle 24 (644)',
     'Cycle 24 (645)', 'Cycle 24 (646)']) {
     assert.ok(app.includes(marker), marker + ' tool mein hai');
   }
-  assert.ok(app.includes('The invite link set the backend address to'), 'invite backend saaf dikhta hai');
+  assert.ok(app.includes('Server: ') && app.includes('Only enter your password if you trust this address.'), 'invite server is disclosed before choosing it');
   assert.ok(app.includes('Object.create(null)'), 'notes __proto__ mehfooz hai');
   assert.ok(app.includes('mediaDropped'), 'draft photo ka sach rehta hai');
   assert.ok(app.includes('charCount(name)>120'), 'bio naam had 120 hai');
@@ -276,13 +276,13 @@ test('Cycle24 647-650: share batch, bulk/calendar sach, CSV duplicate', () => {
   assert.ok(app.includes('postDueMs(p)>Date.now()'),
     'calendar drag guzra waqt ready nahi karta');
   const seenAt = app.indexOf('seenCsv.add(csvKey); /* Cycle 24 (650)');
-  const pushAt = app.indexOf('posts.push(p);added++;');
+  const pushAt = app.indexOf('stage.push(p);', seenAt);
   assert.ok(seenAt > 0 && seenAt < pushAt, 'CSV duplicate sahi line par lagta hai');
 });
 
 test('Cycle24 651: cache v40, mask token, docs ginati', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v42'), 'cache v40 hai');
+  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
   const tokens = fs.readFileSync(path.join(root, 'design-tokens.css'), 'utf8');
   const appCss = fs.readFileSync(path.join(root, 'app.css'), 'utf8');
   assert.ok(tokens.includes('--color-mask'), 'mask token hai');

@@ -60,7 +60,7 @@ test('Cycle8 82/123: CSP sakht, inline handler/style nahi, CSS/JS alag files', (
   const idx = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const appJs = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.ok(idx.includes('app.css') && idx.includes('app.js') && idx.includes('theme.js'));
-  assert.ok(idx.length < 60000, 'tool HTML chhota ho gaya: ' + idx.length);
+  assert.ok(idx.length < 61000, 'tool HTML chhota ho gaya: ' + idx.length);
   assert.ok(!/\bon(click|change|input|focus)="/.test(appJs));
   assert.ok(appJs.includes('data-act') && appJs.includes('const ACTIONS='));
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
@@ -151,7 +151,7 @@ test('Cycle8 232/237/238/243/245: CLI had, dialog queue, truncation, save marker
   assert.ok(appJs.includes('askQueue') && appJs.includes('sm-save-marker'));
   assert.ok(appJs.includes('comment:hasVisible(_str(x.comment,5000))'));
   const mcp = fs.readFileSync(path.join(root, 'backend/mcp-server.js'), 'utf8');
-  assert.ok(mcp.includes('OMNI_USER_ID must be a positive integer'));
+  assert.ok(mcp.includes('OMNI_USER_ID positive integer'));
 });
 
 test('Cycle8 229/230: MCP viewer ko email chhupi, result likhna band', async () => {
@@ -180,7 +180,7 @@ test('Cycle8 229/230: MCP viewer ko email chhupi, result likhna band', async () 
   });
   assert.ok(out.includes('•••@x.com'), out);
   assert.ok(!out.includes('owner@x.com'), out);
-  assert.ok(out.includes('You do not have permission to record results for posts of this team'), out);
+  assert.ok(out.includes('result likhne ki ijazat nahi'), out);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 

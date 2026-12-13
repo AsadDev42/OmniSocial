@@ -35,8 +35,8 @@
           "type": "image/png"
         }
       ],
-      "name": "Write a post",
-      "short_name": "Write a post",
+      "name": "Compose",
+      "short_name": "Compose",
       "url": "./index.html#composer"
     },
     {
@@ -53,7 +53,7 @@
       "url": "./index.html#queue"
     },
     {
-      "description": "View the month calendar",
+      "description": "View the content calendar",
       "icons": [
         {
           "sizes": "192x192",

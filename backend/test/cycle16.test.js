@@ -197,5 +197,5 @@ test('Cycle16 tool fixes: variant limit, password prompt, CSV quote, slots, caps
   assert.ok(app.includes('Cycle 16 (440)'), 'account duplicate edit');
   assert.ok(app.includes('Cycle 16 (441)') && app.includes('Cycle 16 (442)'), 'search wider');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v42'), 'cache v40');
+  assert.ok(sw.includes('omnisocial-v41'), 'cache v40');
 });

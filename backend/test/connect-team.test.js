@@ -191,3 +191,87 @@ test('Cycle2: editor workspace se nikaal kar approval bypass nahi kar sakta (iss
   assert.strictEqual(removed.status, 200, JSON.stringify(removed.json));
   assert.strictEqual(removed.json.workspace_id, null);
 });
+
+test('workspace review decisions transition once and keep change feedback with the draft', async () => {
+  const review = { platform: 'Instagram', account: '@qa_review', text: 'Test review only', status: 'review',
+    date: '2099-06-01', time: '12:00', workspace_id: workspaceId };
+  const draft = await call('POST', '/api/posts', review, ownerToken);
+  assert.strictEqual(draft.status, 201);
+  const go = (post, body, token = ownerToken) => call('POST', `/api/posts/${post.json.id}/review-decision`, body, token);
+  const duplicate = await Promise.all([go(draft, { decision: 'approve' }), go(draft, { decision: 'approve' })]);
+  assert.deepStrictEqual(duplicate.map(x => x.status).sort(), [200, 409]);
+  assert.strictEqual(duplicate.find(x => x.status === 200).json.status, 'ready');
+  assert.strictEqual(db.prepare("SELECT count(*) AS n FROM audit_log WHERE action = 'post.approved' AND target = ?")
+    .get(`post ${draft.json.id}`).n, 1);
+  assert.strictEqual((await call('PUT', `/api/posts/${draft.json.id}`, { status: 'ready' }, ownerToken)).status, 200);
+  assert.strictEqual(db.prepare("SELECT count(*) AS n FROM audit_log WHERE action = 'post.approved' AND target = ?")
+    .get(`post ${draft.json.id}`).n, 1);
+  const missing = await call('POST', '/api/posts', { ...review, account: '', text: 'Missing recipient' }, ownerToken);
+  assert.strictEqual((await go(missing, { decision: 'approve' })).status, 400);
+  const overdue = await call('POST', '/api/posts', { ...review, date: '2001-06-01', text: 'Past review' }, ownerToken);
+  assert.strictEqual((await go(overdue, { decision: 'approve', confirm_due: false })).status, 409);
+  const revise = await call('POST', '/api/posts', { ...review, text: 'Needs revision' }, ownerToken);
+  assert.strictEqual((await go(revise, { decision: 'changes', note: '   ' })).status, 400);
+  const good = await go(revise, { decision: 'changes', note: 'Shorten the introduction.' });
+  assert.strictEqual(good.status, 200);
+  assert.strictEqual(good.json.status, 'draft');
+  assert.strictEqual(good.json.approved_by, null);
+  assert.match(JSON.parse(good.json.history).at(-1).what, /Shorten the introduction/);
+});
+
+test('workspace post listing identifies the signed-in user and preserves the authored record', async () => {
+  const identity = await call('GET', '/api/auth/me', undefined, ownerToken);
+  assert.strictEqual(identity.status, 200);
+  const authored = await call('POST', '/api/posts', { platform: 'Instagram', account: '@qa_roles', text: 'Authorized draft',
+    status: 'draft', workspace_id: workspaceId }, ownerToken);
+  assert.strictEqual(authored.status, 201);
+  const result = await call('GET', '/api/posts?status=draft', undefined, ownerToken);
+  assert.strictEqual(result.status, 200);
+  assert.strictEqual(result.json.viewer_user_id, identity.json.user.id);
+  const row = result.json.posts.find(post => post.id === authored.json.id);
+  assert.strictEqual(row.author_id, result.json.viewer_user_id);
+  assert.strictEqual(row.workspace_id, workspaceId);
+});
+
+test('feedback-only client review records decisions without changing the publishing queue', async () => {
+  const saved = await call('POST', '/api/posts', { platform: 'Instagram', account: '@qa_review', text: 'Feedback-only review',
+    status: 'review', date: '2001-06-01', time: '12:00', workspace_id: workspaceId }, ownerToken);
+  assert.strictEqual(saved.status, 201);
+  const link = await call('POST', `/api/posts/${saved.json.id}/share`, { days: 14, feedback_only: true }, ownerToken);
+  assert.strictEqual(link.status, 201);
+  assert.strictEqual(link.json.feedback_only, true);
+  const path = `/api/share/${link.json.token}`;
+  assert.strictEqual((await call('GET', path)).json.may_change_status, false);
+  const approval = await call('POST', path + '/comment', { decision: 'approve' });
+  assert.strictEqual(approval.status, 201);
+  assert.strictEqual(approval.json.post_status, 'review');
+  assert.strictEqual(approval.json.approved_applied, false);
+  assert.strictEqual((await call('POST', path + '/comment', { decision: 'changes', body: '  ' })).status, 400);
+  const changes = await call('POST', path + '/comment', { decision: 'changes', body: 'Keep the first shot.' });
+  assert.strictEqual(changes.status, 201);
+  assert.strictEqual(changes.json.changes_applied, false);
+  assert.strictEqual((await call('GET', path)).json.comments.length, 2);
+  assert.strictEqual(db.prepare('SELECT status FROM posts WHERE id=?').get(saved.json.id).status, 'review');
+});
+
+test('Replacing an invitation is explicit and invalidates only its prior revision', async () => {
+  const email='invite-replace@example.invalid';
+  const r=await call('POST','/api/auth/register',{email,password:'synthetic-test-password'});
+  assert.equal(r.status,201);
+  const url=`/api/workspaces/${workspaceId}/invite`;
+  const first=await call('POST',url,{email,role:'viewer',replace:false},ownerToken);
+  assert.equal(first.status,201);
+  assert.equal((await call('POST',url,{email,role:'editor',replace:false},ownerToken)).status,409);
+  const roster=await call('GET',`/api/workspaces/${workspaceId}/members`,undefined,ownerToken);
+  const record=roster.json.members.find(m=>m.email===email);
+  assert.equal(record.invite_revision,first.json.invite_revision);
+  assert.equal(record.invite_token,undefined);
+  assert.equal(record.invite_token_hash,undefined);
+  const second=await call('POST',url,{email,role:'viewer',replace:true},ownerToken);
+  assert.equal(second.status,201);
+  assert.notEqual(first.json.invite_revision,second.json.invite_revision);
+  const accept=`/api/workspaces/${workspaceId}/accept`;
+  assert.equal((await call('POST',accept,{token:first.json.invite_token},r.json.token)).status,400);
+  const accepted=await call('POST',accept,{token:second.json.invite_token},r.json.token);
+  assert.deepEqual(accepted.json,{ok:true,role:'viewer',workspace_id:workspaceId});
+});

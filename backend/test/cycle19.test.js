@@ -98,7 +98,7 @@ test('Cycle19 501/506/507/509/516/521: variant, approval, share, order, outreach
   assert.strictEqual(moved.json.status, 'review', 'naye workspace mein dobara approval');
   // posted par approved_by rehta hai
   const ready = await call('POST', '/api/posts', {
-    platform: 'Instagram', text: 'posted19', date: karachiToday(),
+    platform: 'Instagram', text: 'posted19', date: karachiToday(), time: '00:00',
     status: 'ready', workspace_id: wsId,
   }, owner.token);
   const posted = await call('PUT', `/api/posts/${ready.json.id}`,
@@ -336,7 +336,7 @@ test('Cycle19 tool fixes: variant, timezone tartib, filtered move, sanitize, con
 
 test('Cycle19 523 docs: cache v40 aur test ginati sach hai', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v42'), 'cache v40');
+  assert.ok(sw.includes('omnisocial-v41'), 'cache v40');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md', 'REQUIREMENTS.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(text.includes('419 tests') || text.includes('419/419'), f + ' nayi ginati par hai');

@@ -1,11 +1,11 @@
 /* OmniSocial offline cache: app shell only, no data leaves the browser.
    API requests are never cached and never intercepted: backend data must
    always come fresh from the network (or fail honestly when offline). */
-const CACHE = "omnisocial-v42"; /* Employees, WhatsApp section aur icons ke baad naya shell */
+const CACHE = "omnisocial-v41-r32"; /* Refresh cached workspace draft recovery. */
 /* Shell ki har file aik hi dafa: "./" aur "./website/" directory entries
    duplicate theen (wahi index.html dobara), hata di hain. */
-const SHELL = ["./index.html", "./app.css", "./app.js", "./theme.js", "./design-tokens.css", "./preview.css", "./help.html", "./help.css", "./manifest.webmanifest", "./manifest-light.webmanifest",
-  "./icon-192.png", "./icon-512.png", "./website/index.html", "./website/website.css", "./website/website.js", "./privacy.html", "./privacy.css",
+const SHELL = ["./index.html", "./app.css", "./app.js", "./backend/vendor/x-text.js", "./backend/vendor/post-clock.js", "./theme.js", "./design-tokens.css", "./preview.css", "./help.html", "./help.css", "./manifest.webmanifest", "./manifest-light.webmanifest",
+  "./icon-192.png", "./icon-512.png", "./website/index.html", "./website/features.html", "./website/publishing.html", "./website/pricing.html", "./website/roadmap.html", "./website/faq.html", "./website/website.css", "./website/website.js", "./privacy.html", "./privacy.css",
   "./404.html", "./404.css", "./terms.html", "./terms.css"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -55,7 +55,7 @@ self.addEventListener("fetch", e => {
           ? url.pathname.slice(scopePath.length) : null;
         const shell = rel === "" || rel === "index.html" ? "./index.html"
           : rel === "website" || rel === "website/" || rel === "website/index.html" ? "./website/index.html" /* Cycle 34 (849) */
-          : ["help.html", "privacy.html", "terms.html", "404.html"].includes(rel)
+          : ["website/features.html", "website/publishing.html", "website/pricing.html", "website/roadmap.html", "website/faq.html", "help.html", "privacy.html", "terms.html", "404.html"].includes(rel)
             ? "./" + rel : "./404.html";
         const fallback = await caches.match(shell, { ignoreSearch: true });
         if (fallback) return fallback;

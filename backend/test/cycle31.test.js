@@ -210,7 +210,7 @@ test('Cycle31 787/788/789/790: MCP na-dikhne wala mana, aakhri line chalti hai',
   assert.ok(replies[2].result.content[0].text.includes('  spaces caption  '));
   const del = replies[3].result.tools.find((t) => t.name === 'delete_post');
   const summary = replies[3].result.tools.find((t) => t.name === 'analytics_summary');
-  assert.ok(summary.description.includes('each platform and account'), '787 description sach hai');
+  assert.ok(summary.description.includes('platform+account'), '787 description sach hai');
   assert.strictEqual(del.annotations.idempotentHint, false);
   fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -222,7 +222,7 @@ test('Cycle31 tool: sanitize, CSV, backup, performance nishaan', () => {
     'Cycle 31 (775)', 'Cycle 31 (776)', 'Cycle 31 (777)',
     'Cycle 31 (778)', 'Cycle 31 (785)', 'Cycle 31 (791)',
     'series.slice(-60)', 'dueList.slice(0,20)', 'rows.slice(0,200)',
-    'No account noted', 'newInbox.length',
+    'No account recorded', 'newInbox.length',
   ]) assert.ok(appJs.includes(marker), marker);
   assert.ok(!appJs.includes('class="pdot"'), 'analytics dot gaya');
   const css = fs.readFileSync(path.join(root, 'app.css'), 'utf8');
@@ -238,7 +238,7 @@ test('Cycle31 website/og/docs: sach copy, cache v40, ginati 390', () => {
   assert.ok(!og.includes('one file'), 'one file wala jhoot nahi');
   assert.ok(!og.includes('My 10 social'), 'purani ginati nahi');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v42'), 'cache v40 hai');
+  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'FLOW-LOGIC.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');

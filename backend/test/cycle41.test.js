@@ -25,7 +25,7 @@ test('Team page par Employee add karo ka button aur form hai', () => {
   for (const id of ['emp-form', 'emp-name', 'emp-job', 'emp-email', 'emp-phone', 'emp-role', 'emp-list', 'emp-save']) {
     assert.ok(html.includes(`id="${id}"`), id);
   }
-  assert.match(html, /<form[^>]*id="emp-form"[^>]*hidden/);
+  assert.match(html, /<dialog[^>]*id="emp-dialog"/);
 });
 
 test('employee actions ACTIONS registry mein hain', () => {
@@ -40,7 +40,7 @@ test('post employee ko di ja sakti hai: composer, queue filter, card', () => {
   assert.ok(html.includes('id="q-assignee"'));
   assert.ok(app.includes('assigneeChip(p)'));
   assert.ok(app.includes('function setAssignee('));
-  assert.ok(app.includes('window.__crossPost(data,assigneeVal)'), 'cross-post bhi usi employee ko');
+  assert.ok(app.includes('assigneesWith([savedId,...sideIds],assigneeVal)'), 'cross-post bhi usi employee ko');
 });
 
 test('queue card mein comment ka matn nahi chhapta', () => {
@@ -76,7 +76,7 @@ test('employee safai: ghalat shakl, duplicate id, had', () => {
 });
 
 test('employees backup mein jatay hain aur import par jaanche jatay hain', () => {
-  assert.ok(app.includes('employees:employees,assignees:assignees'), 'export');
+  assert.ok(app.includes('employees:employees,assignees:localAssignees'), 'export');
   assert.ok(app.includes('sanitizeEmployees(d.employees)'), 'import');
   assert.match(app, /okIds\.has\(\+v\)/, 'ghalat employee ki assignment import nahi hoti');
 });
@@ -88,7 +88,11 @@ test('WhatsApp section: nav, section, palette, sirf http(s) address', () => {
   const start = app.indexOf('function cleanWaUrl(');
   // eslint-disable-next-line no-new-func
   const { cleanWaUrl } = new Function(`${app.slice(start, app.indexOf('function waUrl('))}; return {cleanWaUrl};`)();
-  assert.strictEqual(cleanWaUrl('http://localhost:4000/path?x=1'), 'http://localhost:4000');
+  assert.strictEqual(cleanWaUrl('http://localhost:4000/path?x=1'), '');
+  assert.strictEqual(cleanWaUrl('https://bot.example.com/path#ready'), '');
+  assert.strictEqual(cleanWaUrl('https://bot.example.com/companion/'), 'https://bot.example.com/companion');
+  assert.strictEqual(cleanWaUrl('http://[::1]:4000'), '');
+  assert.strictEqual(cleanWaUrl('http://127.0.0.1:4000/api'), 'http://127.0.0.1:4000/api');
   assert.strictEqual(cleanWaUrl('https://bot.example.com'), 'https://bot.example.com');
   assert.strictEqual(cleanWaUrl('javascript:alert(1)'), '');
   assert.strictEqual(cleanWaUrl('ftp://x.com'), '');
@@ -114,7 +118,7 @@ test('icons aur og images asal mein hain (service worker shell inhi par tikta ha
   for (const f of ['icon-192.png', 'icon-512.png', 'website/og.png', 'privacy-og.png']) {
     assert.ok(fs.existsSync(path.join(root, f)), f);
   }
-  assert.ok(read('sw.js').includes('omnisocial-v42'));
+  assert.ok(read('sw.js').includes('omnisocial-v41-r32'));
 });
 
 test('Employee ko WhatsApp par bhejo: action, menu button, wa.me link', () => {
@@ -126,7 +130,7 @@ test('Employee ko WhatsApp par bhejo: action, menu button, wa.me link', () => {
 test('backup: employees atomic save, snapshot, employees-only file pehchani jati hai', () => {
   assert.ok(app.includes('["sm-employees",employees],["sm-assign",assignees]'), 'saveAll mein');
   assert.ok(app.includes('employees:employees,assignees:assignees}));}'), 'snapshotAll mein');
-  assert.ok(app.includes('"inbox","employees","settings"'), 'known list mein');
+  assert.ok(app.includes('"mediaLinks","inbox","employees"'), 'known array categories');
   assert.ok(!app.includes('store.set("sm-employees",employees);\n      const okIds'), 'import save se pehle nahi likhta');
 });
 
