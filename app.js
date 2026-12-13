@@ -723,10 +723,10 @@ function toast(msg,undoFn,actionLabel="Undo"){
    Esc ya bahar click = Cancel. Password wala prompt type=password. */
 let askResolve=null;const askQueue=[];
 function askField(){const multi=document.getElementById("ask-textarea");return multi&&!multi.hidden?multi:document.getElementById("ask-input");}
-function askDialog(msg,withInput,def,type,safeDefault=false){
+function askDialog(msg,withInput,def,type,safeDefault=false,actions={}){
   // Cycle 8 (237): do dialog aik saath ayein to doosra line mein lagta
   // hai, pehla promise atka nahi rehta
-  if(askResolve)return new Promise(resolve=>askQueue.push([msg,withInput,def,type,safeDefault,resolve]));
+  if(askResolve)return new Promise(resolve=>askQueue.push([msg,withInput,def,type,safeDefault,actions,resolve]));
   return new Promise(resolve=>{
     const dlg=document.getElementById("ask-dialog");
     const single=document.getElementById("ask-input");
@@ -740,10 +740,15 @@ function askDialog(msg,withInput,def,type,safeDefault=false){
     single.type=type==="textarea"?"text":type||"text";
     const input=askField();
     document.getElementById("ask-msg").textContent=msg;
+    const link=document.getElementById("ask-link"),ok=document.getElementById("ask-ok");
+    const href=actions.href||"";
+    link.hidden=!href;
+    if(href)link.href=href;else link.removeAttribute("href");
+    ok.textContent=actions.okLabel||"OK";
     input.value=def||"";
     askResolve=resolve;
     if(!dlg.open)dlg.showModal();
-    (withInput?input:document.getElementById(safeDefault?"ask-cancel":"ask-ok")).focus();
+    (withInput?input:href?link:document.getElementById(safeDefault?"ask-cancel":"ask-ok")).focus();
     if(withInput)input.select();
   });
 }
@@ -752,7 +757,7 @@ function askDone(val){
   if(dlg.open)dlg.close();
   if(askResolve){const r=askResolve;askResolve=null;r(val);}
   const next=askQueue.shift();
-  if(next)askDialog(...next.slice(0,5)).then(next[5]);
+  if(next)askDialog(...next.slice(0,6)).then(next[6]);
 }
 document.getElementById("ask-ok").addEventListener("click",()=>{
   const input=askField();
@@ -776,7 +781,7 @@ document.getElementById("ask-dialog").addEventListener("click",e=>{
 document.getElementById("ask-input").addEventListener("keydown",e=>{
   if(e.key==="Enter"){e.preventDefault();askDone(e.target.value);}
 });
-const askConfirm=(msg,{safeDefault=false}={})=>askDialog(msg,false,"","text",safeDefault);
+const askConfirm=(msg,{safeDefault=false,...actions}={})=>askDialog(msg,false,"","text",safeDefault,actions);
 const askPrompt=(msg,def,type)=>askDialog(msg,true,def,type);
 function dueCount(){return outreach.filter(isDue).length;}
 function setCount(id,txt){const el=document.getElementById(id);if(el)el.textContent=txt;}
@@ -2891,20 +2896,14 @@ async function addAccountConnect(btn){
 }
 async function connectPlatform(name,presetHandle,btn,useExactHandle=false){
   if(backend.token&&!workspaceManager(workspaceId))return toast("Only an admin or owner can manage workspace connections.");
-  // Cycle 11 (309): provider ki screen click ke saath khulti hai.
-  // Fetch ke baad window.open mobile browser rok deta tha.
   const provider=connectionProvider(name);
-  /* Cycle 24 (643): manual-only destinations do not open provider setup. */
   if(provider==="manual")return toast(name+" is manual only. Prepare the post here and publish it yourself.");
-  const providerWin=backend.token?window.open("about:blank","_blank"):null;
-  if(providerWin)providerWin.opener=null;
-  const closeWin=()=>{try{if(providerWin&&!providerWin.closed)providerWin.close();}catch(e){}};
   const handleInput=useExactHandle?presetHandle:await askPrompt(name+": enter the account handle, e.g. @example",isPlaceholderHandle(presetHandle)?"":(presetHandle||""));
-  if(handleInput===null){closeWin();return;} // cancel par khali tab bhi band
-  const handle=normHandle40(handleInput.trim()); /* Cycle 40 (957) */
-  if(!handle){closeWin();return toast("Enter a handle so OmniSocial can identify the account.");}
-  if(charCount(handle)>120) /* Cycle 18 (490) */{closeWin();return toast("Use 120 characters or fewer for the handle.");} /* Cycle 12 (341) */
-  if(/:\/\//.test(handle)||/\.(com|net|org|io|social)\//i.test(handle)||badHandleShape(handle)||/^@+$/.test(handle)||invisibleHandle(handle)){closeWin();return toast("Enter a handle such as @example, not a full profile URL.");} /* Cycle 15 (422) + Cycle 37 (901) */
+  if(handleInput===null)return;
+  const handle=normHandle40(handleInput.trim());
+  if(!handle)return toast("Enter a handle so OmniSocial can identify the account.");
+  if(charCount(handle)>120)return toast("Use 120 characters or fewer for the handle.");
+  if(/:\/\//.test(handle)||/\.(com|net|org|io|social)\//i.test(handle)||badHandleShape(handle)||/^@+$/.test(handle)||invisibleHandle(handle))return toast("Enter a handle such as @example, not a full profile URL.");
   if(btn)btn.disabled=true;
   try{
     if(!backend.token){
@@ -2917,18 +2916,25 @@ async function connectPlatform(name,presetHandle,btn,useExactHandle=false){
     }
     if(!workspaceId)await loadWorkspaces();
     const start=await beFetch("/api/connections/start",{method:"POST",body:JSON.stringify({platform:name,handle:handle,provider:provider,workspace_id:workspaceId||undefined})});
-    if(start.connect_url){
-      if(providerWin&&!providerWin.closed)providerWin.location.href=start.connect_url;
-      else window.open(start.connect_url,"_blank","noopener");
-    }else closeWin();
-    if(!(await askConfirm(name+" "+handle+": approve the connection on the provider’s page, then select OK. The server checks the connection before marking it connected."))){
-      toast("Connection was not completed. The previous status is unchanged.");
+    let setupUrl="";
+    try {
+      if(start.connect_url){
+        const url=new URL(start.connect_url);
+        if(url.protocol==="https:"&&!url.username&&!url.password)setupUrl=url.href;
+      }
+    } catch {}
+    if(!setupUrl){
+      await loadConnections();
+      toast("No secure provider setup link is available. Ask your workspace admin to check the server’s provider settings.");
+      return;
+    }
+    if(!(await askConfirm(name+" "+handle+": open the provider setup in a new tab and approve this exact account. Return here to verify the connection.",{href:setupUrl,okLabel:"Verify connection"}))){
+      toast("Connection was not verified. An existing connection stays active.");
       await loadConnections();return;
     }
     await beFetch("/api/connections/complete",{method:"POST",body:JSON.stringify({connection_id:start.connection_id,state:start.state}) /* Cycle 23 (606): handle provider pehchan nahi hai */});
     await loadConnections();toast(handle+" is connected. The provider confirmed it.");
   }catch(e){
-    closeWin();
     const providerName=provider==="bulkpublish"?"BulkPublish":"Upload-Post";
     toast(e.status===409?"Could not confirm the connection for "+handle+" on "+name+". Connect that exact account in "+providerName+", then verify it again."
       :"Could not confirm the connection. Check your server connection and try again.");
