@@ -4259,8 +4259,8 @@ function setAnalyticsRange(days){analyticsRange=days;
 function selectAnalyticsPlatform(name){analyticsPlatform=analyticsPlatform===name?"":name;renderStats();
   const d=document.getElementById("an-detail");if(d&&analyticsPlatform)d.scrollIntoView({behavior:scrollMotion(),block:"nearest"});}
 function statsInRange(){
-  if(!analyticsRange)return stats.slice();
   const today=karachiDate(); /* Cycle 21 (562) */
+  if(!analyticsRange)return stats.filter(x=>x.date<=today);
   const cutStr=addDaysISO(today,-(analyticsRange-1))||"0000-01-01"; /* Cycle 33 (832) */
   return stats.filter(x=>x.date>=cutStr&&x.date<=today);
 }
@@ -4287,7 +4287,8 @@ function sparkline(series,color){
   return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="Followers over time, from ${fmtNum(vals[0])} to ${fmtNum(vals[vals.length-1])}"><polyline points="${pts}" fill="none" stroke="${esc(color||"var(--color-accent)")}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 }
 function renderAnalytics(){
-  const rows=statsInRange();
+  const rows=statsInRange(),today=karachiDate();
+  const datedStats=stats.filter(x=>x.date<=today),futureCount=stats.length-datedStats.length;
   const cardsEl=document.getElementById("an-cards"),totEl=document.getElementById("an-totals"),
         detEl=document.getElementById("an-detail"),cmpEl=document.getElementById("an-compare");
   if(!cardsEl)return;
@@ -4301,17 +4302,17 @@ function renderAnalytics(){
     // Range se purana aakhri record chhupta nahi: accounts saaray
     // records se atay hain, range se bahar wala "purana record" label
     // ke saath dikhta hai.
-    const accounts=[...new Map(stats.filter(x=>x.platform===def.name)
+    const accounts=[...new Map(datedStats.filter(x=>x.platform===def.name)
       .map(x=>[normAcc(x.account),x.account||""])).values()];
     (accounts.length?accounts:[""]).forEach(account=>{
       const series=rows.filter(x=>x.platform===def.name&&normAcc(x.account)===normAcc(account))
         .slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
-      const allSeries=stats.filter(x=>x.platform===def.name&&normAcc(x.account)===normAcc(account))
+      const allSeries=datedStats.filter(x=>x.platform===def.name&&normAcc(x.account)===normAcc(account))
         .slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
       const latest=series[series.length-1]||allSeries[allSeries.length-1]||null;
       const stale=!!(latest&&!series.length);
       const prevBefore=analyticsRange&&series.length
-        ? stats.filter(x=>x.platform===def.name&&normAcc(x.account)===normAcc(account)&&x.date<series[0].date)
+        ? datedStats.filter(x=>x.platform===def.name&&normAcc(x.account)===normAcc(account)&&x.date<series[0].date)
             .slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0) /* Cycle 18 (491) */.slice(-1) : [];
       data.push({def:def,account:account,key:analyticsKey(def.name,account),
         series:series,latest:latest,stale:stale,
@@ -4323,6 +4324,8 @@ function renderAnalytics(){
   const namedPlats=new Set(data.filter(x=>x.latest&&!x.stale&&x.account).map(x=>x.def.name));
   const withData=data.filter(x=>x.latest&&!x.stale&&(x.account||!namedPlats.has(x.def.name)));
   const staleCount=data.filter(x=>x.stale).length;
+  const excludedTotals=data.filter(x=>x.latest&&!x.stale&&!x.account&&namedPlats.has(x.def.name)).map(x=>x.def.name);
+  const scopeLabel=(name,account)=>account?name+" — "+account:name+" — Platform total (all accounts)";
   const total=(key,label)=>{
     const recorded=withData.filter(x=>x.latest[key]!=null);
     const sum=recorded.length?recorded.reduce((n,x)=>n+x.latest[key],0):null;
@@ -4330,7 +4333,9 @@ function renderAnalytics(){
   };
   totEl.innerHTML=total("followers","Followers from latest records")+total("reach","Reach from latest 7-day snapshots")
     +total("engagement","Engagement from latest 7-day snapshots")+total("posts_count","Posts from latest 7-day snapshots")
-    +(staleCount?`<div><div class="n">${staleCount}</div><div class="l">Older records are outside this date range and excluded from totals.</div></div>`:"");
+    +(staleCount?`<div><div class="n">${staleCount}</div><div class="l">Older records are outside this date range and excluded from totals.</div></div>`:"")
+    +(excludedTotals.length?`<div><div class="l">${esc(excludedTotals.join(", "))}: summary totals use saved named accounts only. Platform totals are excluded to avoid double-counting, so coverage may be partial.</div></div>`:"")
+    +(futureCount?`<div><div class="n">${futureCount}</div><div class="l">Future-dated records are excluded from totals and exports. Use Review future-dated records below to correct the dates.</div></div>`:"");
   cardsEl.innerHTML=data.map(({def,account,key,series,latest,growth,stale})=>{
     const sel=analyticsPlatform===key;
     if(!latest)return `<button type="button" class="an-card" aria-pressed="${sel}" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(key)}"]'>
@@ -4338,7 +4343,7 @@ function renderAnalytics(){
       <span class="nodata dblock">No records yet. Select a card and enter the first record below.</span></button>`;
     const rate=metricRate(latest);
     return `<button type="button" class="an-card" aria-pressed="${sel}" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(key)}"]'>
-      <span class="pname">${esc(def.name)}${account?" — "+esc(account):""}</span>
+      <span class="pname">${esc(scopeLabel(def.name,account))}</span>
       <span class="big dblock">${fmtNum(latest.followers)}</span>
       <span class="lbl">followers · ${growthHTML(growth)}</span>
       <span class="mini"><span>Reach <b>${fmtNum(latest.reach)}</b></span><span>Engagement <b>${fmtNum(latest.engagement)}</b>${rate!==null?" ("+rate+"%)":""}</span><span>Posts <b>${fmtNum(latest.posts_count)}</b></span></span>
@@ -4350,14 +4355,14 @@ function renderAnalytics(){
   const chosen=data.find(x=>x.key===analyticsPlatform);
   if(chosen&&chosen.latest&&chosen.stale){
     detEl.innerHTML=`<div class="panel an-detail">
-      <div class="title an-title">${esc(chosen.def.name)}${chosen.account?" — "+esc(chosen.account):""}</div>
+      <div class="title an-title">${esc(scopeLabel(chosen.def.name,chosen.account))}</div>
       <p class="sub an-sub">The record for ${esc(chosen.latest.date)} is outside this range. It reported ${fmtNum(chosen.latest.followers)} followers. Add a record to update the trend.</p>
       <div class="emptyact"><button type="button" class="btn" data-act="focusStatForm" data-ev="click" data-args='["${escArg(chosen.def.name)}","${escArg(chosen.account)}"]'>Add record</button></div></div>`;
   }else if(chosen&&chosen.latest){
     const detailSeries=chosen.series.slice(-60); /* Cycle 30 (771): hazaaron column nahi bantay */
     const max=Math.max.apply(null,detailSeries.map(x=>x.followers).concat([1]));
     detEl.innerHTML=`<div class="panel an-detail">
-      <div class="title an-title">${esc(chosen.def.name)}${chosen.account?" — "+esc(chosen.account):""}</div>
+      <div class="title an-title">${esc(scopeLabel(chosen.def.name,chosen.account))}</div>
       <p class="sub an-sub">${fmtNum(chosen.latest.followers)} followers, ${growthHTML(chosen.growth)}. Reach ${fmtNum(chosen.latest.reach)}, engagement ${fmtNum(chosen.latest.engagement)}, posts ${fmtNum(chosen.latest.posts_count)}.</p>
       ${chosen.series.length>60?`<p class="sub an-sub">The chart shows the latest 60 of ${chosen.series.length} records.</p>`:""}
       <div class="chart" role="img" aria-label="${esc(chosen.def.name)} followers chart: ${detailSeries.map(x=>esc(x.date)+" "+fmtNum(x.followers)).join(", ")}">
@@ -4373,7 +4378,7 @@ function renderAnalytics(){
     <th>Platform</th><th class="num">Followers</th><th class="num">Growth</th><th class="num">Reach</th>
     <th class="num">Engagement</th><th class="num">Engagement %</th><th class="num">Posts</th><th>Last record</th></tr></thead>
     <tbody>${sorted.map(({def,account,key,latest,growth,stale})=>latest?`<tr class="${analyticsPlatform===key?"sel":""}">
-      <td><button type="button" class="plain" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(key)}"]'>${esc(def.name)}${account?" — "+esc(account):""}</button></td>
+      <td><button type="button" class="plain" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(key)}"]'>${esc(scopeLabel(def.name,account))}</button></td>
       <td class="num">${fmtNum(latest.followers)}</td>
       <td class="num">${growth?(growth.diff>0?`<span class="an-up">+${fmtNum(growth.diff)}</span>`:growth.diff<0?`<span class="an-down">-${fmtNum(Math.abs(growth.diff))}</span>`:"0"):"—"}</td>
       <td class="num">${fmtNum(latest.reach)}</td><td class="num">${fmtNum(latest.engagement)}</td>
@@ -4451,9 +4456,12 @@ function renderStats(){
   const el=document.getElementById("stats");
   renderAnalytics();
   const rows=matchingAnalyticsRecords();
+  const today=karachiDate(),future=stats.map((s,idx)=>({s,idx})).filter(({s})=>s.date>today);
   const exportButton=document.querySelector('[data-act="exportAnalyticsCSV"]');
   if(exportButton){exportButton.disabled=!rows.length;exportButton.textContent=rows.length?"Export CSV ("+rows.length+")":"Export CSV";}
-  if(!stats.length){el.innerHTML='<div class="empty"><b>No records yet.</b> Choose a platform or add a record to track growth.<div class="emptyact"><button type="button" class="btn" data-act="focusStatForm" data-ev="click" data-args=\'[\"Instagram\"]\'>Add first record</button></div></div>';setCount("a-count","");renderNavCounts();return;}
+  const futureBox=document.getElementById("analytics-future");
+  futureBox.hidden=!future.length;
+  if(!stats.length){futureBox.replaceChildren();el.innerHTML='<div class="empty"><b>No records yet.</b> Choose a platform or add a record to track growth.<div class="emptyact"><button type="button" class="btn" data-act="focusStatForm" data-ev="click" data-args=\'[\"Instagram\"]\'>Add first record</button></div></div>';setCount("a-count","");renderNavCounts();return;}
   const max=Math.max.apply(null,rows.map(({s})=>s.followers).concat([1]));
   /* Cycle 31 (792): record list pehlay 200, search/filter se baqi */
   const shownRows=rows.slice(0,200);
@@ -4469,7 +4477,7 @@ function renderStats(){
       prevByIdx.set(idx,byKey.get(k)||null);
       byKey.set(k,x);
     });
-  el.innerHTML=shownRows.length?shownRows.map(({s,idx})=>{ /* Cycle 31 (792) */
+  const mainRows=shownRows.length?shownRows.map(({s,idx})=>{ /* Cycle 31 (792) */
     const prev=prevByIdx.get(idx);
     const diff=prev?(+s.followers)-(+prev.followers):null;
     const growth=diff===null?"":diff>0?`, change since last record: <span class="ok">${diff.toLocaleString("en")} more</span>`:diff<0?`, change since last record: <span data-dyn="color:var(--color-danger)">${Math.abs(diff).toLocaleString("en")} fewer</span>`:", no change since the last record";
@@ -4479,6 +4487,9 @@ function renderStats(){
     <div class="bar mw420" role="img" aria-label="${esc(s.platform)} followers ${Number(s.followers).toLocaleString("en")}"><i data-dyn="width:${Math.max(0,Math.min(100,Math.round((+s.followers||0)/max*100)))}%"></i></div>
   </div><div class="acts"><button type="button" class="plain" data-act="editStat" data-ev="click" data-args='[${idx}]'>Edit</button><button type="button" class="plain" data-fkey="stat-del-${idx}" data-act="delStat" data-ev="click" data-args='[${idx}]'>Delete</button></div></div>`;}).join(""):
     '<div class="empty"><b>No matching records.</b> Try changing the date range, search or filters.</div>';
+  const delayed=future.slice(0,50);
+  el.innerHTML=mainRows;
+  futureBox.innerHTML=future.length?`<details class="panel"><summary>Review future-dated records (${future.length})</summary><p class="hintline">These are not included in analytics or CSV exports until their dates are no longer in the future.</p>${delayed.map(({s,idx})=>`<div class="row"><div class="main"><span>${esc(s.date)} · ${esc(s.platform)} · ${esc(s.account||"Platform total")}</span></div><button type="button" class="plain" data-act="editStat" data-ev="click" data-args='[${idx}]'>Edit date</button></div>`).join("")}${future.length>delayed.length?`<p class="hintline">The first 50 are shown.</p>`:""}</details>`:"";
   renderNavCounts();
 }
 function delStat(idx){const removed=stats[idx];if(!removed)return;
