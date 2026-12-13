@@ -271,3 +271,6 @@
  .landing .preview .bar .right{text-align:start}
  .nav .logo .brand-wordmark{inline-size:116px;block-size:auto}
 }
+
+/* Plain navigation links must not override the primary button’s text color. */
+.nav nav > a.btn, .nav nav > a.btn:hover { color:var(--button-primary-text); }
