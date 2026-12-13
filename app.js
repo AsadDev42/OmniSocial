@@ -1510,7 +1510,7 @@ function resetComposerSettings(){
   document.getElementById("p-media").value="";document.getElementById("p-comment").value="";document.getElementById("p-variant-x").value="";document.getElementById("p-variant-li").value="";document.getElementById("p-variant-li-page").value="";
   const typeEl=document.getElementById("p-type");if(typeEl)typeEl.value="post";
   const fileEl=document.getElementById("p-media-file");if(fileEl)fileEl.value="";
-  const wsEl=document.getElementById("p-workspace");if(wsEl)wsEl.value="";
+  const wsEl=document.getElementById("p-workspace");if(wsEl){wsEl.value="";wsEl.dataset.draftScope="";}
   renderComposerAssignee("");
   try{localStorage.removeItem("sm-composer-workspace")}catch(e){}
   const tzEl=document.getElementById("p-tz");
@@ -1546,23 +1546,49 @@ function draftHasContent(d){
     ||(d.recycle&&d.recycle!=="0")));
 }
 const TEAM_DRAFT_KEY="sm-verified-team-draft";
+const TEAM_DRAFT_ACTIVE_KEY=TEAM_DRAFT_KEY+":active";
 let workspaceDraftFault=false,workspaceDraftRestored=false,composerChangedOnPage=false;
 function currentDraftMembership(ws){
   if(!backend.token||assigneeRosterToken!==backend.token||!["owner","admin","editor"].includes(workspaceRole(ws)))return null;
   const member=workspaceAssignees.find(m=>m.is_me&&Number(m.workspace_id)===Number(ws));
   return member?{server:backend.url,email:backend.email,member:member.id}:null;
 }
-function clearWorkspaceDraftStorage(){
-  try{sessionStorage.removeItem(TEAM_DRAFT_KEY);workspaceDraftFault=false;return true;}
-  catch{workspaceDraftFault=true;return false;}
+const teamDraftSlot=ws=>TEAM_DRAFT_KEY+":"+serverId(ws);
+function matchesSavedDraft(saved,ws){
+  const member=currentDraftMembership(ws);
+  return !!member&&String(saved?.draft?.workspace)===String(ws)&&member.server===saved.server
+    &&member.email===saved.email&&member.member===saved.member;
+}
+function readWorkspaceDraft(ws){
+  try{
+    const saved=JSON.parse(sessionStorage.getItem(teamDraftSlot(ws))||sessionStorage.getItem(TEAM_DRAFT_KEY)||"null");
+    return matchesSavedDraft(saved,ws)?saved.draft:null;
+  }catch{return null;}
+}
+function clearWorkspaceDraftStorage(ws){
+  try{
+    if(ws){
+      sessionStorage.removeItem(teamDraftSlot(ws));
+      const recent=JSON.parse(sessionStorage.getItem(TEAM_DRAFT_KEY)||"null");
+      if(String(recent?.draft?.workspace)===String(ws))sessionStorage.removeItem(TEAM_DRAFT_KEY);
+    }else{
+      for(const key of Object.keys(sessionStorage))if(key===TEAM_DRAFT_KEY||key.startsWith(TEAM_DRAFT_KEY+":"))sessionStorage.removeItem(key);
+    }
+    workspaceDraftFault=false;return true;
+  }catch{workspaceDraftFault=true;return false;}
 }
 function loadVerifiedWorkspaceDraft(){
   if(workspaceDraftRestored||composerChangedOnPage||editId||!backend.token||assigneeRosterToken!==backend.token)return;
-  let saved=null;try{saved=JSON.parse(sessionStorage.getItem(TEAM_DRAFT_KEY)||"null");}catch{}
-  const draft=saved?.draft,member=currentDraftMembership(draft?.workspace);
-  if(!draft)return;
-  if(!member||member.server!==saved.server||member.email!==saved.email||member.member!==saved.member){clearWorkspaceDraftStorage();return;}
-  workspaceDraftRestored=true;applyComposerDraft(draft);
+  let active=null,saved=null;
+  try{
+    active=sessionStorage.getItem(TEAM_DRAFT_ACTIVE_KEY);
+    if(active==="")return;
+    saved=JSON.parse((active?sessionStorage.getItem(teamDraftSlot(active)):null)||sessionStorage.getItem(TEAM_DRAFT_KEY)||"null");
+  }catch{}
+  const ws=active||saved?.draft?.workspace;
+  if(!ws)return;
+  if(!matchesSavedDraft(saved,ws)){clearWorkspaceDraftStorage(ws);return;}
+  workspaceDraftRestored=true;applyComposerDraft(saved.draft);
 }
 function clearComposerDraftStorage(){
   try{
@@ -1574,12 +1600,17 @@ function clearComposerDraftStorage(){
 function saveComposerDraft(){
   if(editId)return; // Edits must not overwrite the independent new draft.
   const d=collectComposerDraft({forStorage:true});composerChangedOnPage=true;
+  document.getElementById("p-workspace").dataset.draftScope=d.workspace;
+  try{sessionStorage.setItem(TEAM_DRAFT_ACTIVE_KEY,d.workspace)}catch{}
   if(d.workspace){
     const membership=currentDraftMembership(d.workspace);
     try{
       if(!membership)throw new Error("Workspace has not been verified");
-      if(draftHasContent(d))sessionStorage.setItem(TEAM_DRAFT_KEY,JSON.stringify({...membership,draft:d}));
-      else clearWorkspaceDraftStorage();
+      if(draftHasContent({...d,workspace:""})){
+        const json=JSON.stringify({...membership,draft:d});
+        sessionStorage.setItem(teamDraftSlot(d.workspace),json);
+        sessionStorage.setItem(TEAM_DRAFT_KEY,json);
+      }else if(!clearWorkspaceDraftStorage(d.workspace))throw new Error("Draft could not be cleared");
       workspaceDraftFault=false;
     }catch{workspaceDraftFault=true;}
     paintDraftState();renderNavCounts();return;
@@ -1607,6 +1638,7 @@ function applyComposerDraft(d){
     const opt=document.createElement("option");opt.value=String(d.workspace);
     opt.textContent="Team: workspace "+d.workspace;ws.appendChild(opt);}
   set("p-workspace",d.workspace||"");
+  ws.dataset.draftScope=ws.value;
   renderComposerAssignee(d.assignee||"");
   set("p-text",d.text||"");set("p-date",d.date||"");set("p-time",d.time||"");
   set("p-status",d.status||"draft");set("p-media",d.media||"");
@@ -1619,6 +1651,37 @@ function applyComposerDraft(d){
   if(window.__setCrossSelection)window.__setCrossSelection(Array.isArray(d.cross)?d.cross:[],d.crossAccounts);
   else{window.__pendingCross=Array.isArray(d.cross)?d.cross:[];window.__pendingCrossAccounts=d.crossAccounts;}
   paintTzHint();renderPlatformChips();updateCount();renderPreview();paintDraftState();paintComposerReview();
+}
+function switchComposerDraftScope(){
+  const ws=document.getElementById("p-workspace");
+  const target=ws.value,previous=ws.dataset.draftScope||"";
+  if(editId){ws.dataset.draftScope=target;return;}
+  if(target===previous)return;
+  ws.value=previous;
+  const source=collectComposerDraft();
+  if(draftHasContent({...source,workspace:""})){
+    if(/^data:/.test(source.media)){
+      toast("Remove the local attachment or save this draft to the queue before switching workspaces.");
+      return;
+    }
+    saveComposerDraft();
+    if(previous?workspaceDraftFault:draftSaveFault){
+      toast("This draft could not be saved. Keep this workspace open and copy your work before switching.");
+      return;
+    }
+  }
+  const stored=target?readWorkspaceDraft(target):store.get("sm-composer-draft-v2",null);
+  const draft=stored&&String(stored.workspace||"")===target?stored:null;
+  resetComposerSettings();
+  if(!draft){
+    document.getElementById("p-text").value="";
+    renderAccountSelect("");
+  }
+  applyComposerDraft(draft||{workspace:target,platform:source.platform});
+  try{sessionStorage.setItem(TEAM_DRAFT_ACTIVE_KEY,target)}catch{}
+  composerChangedOnPage=true;
+  renderNavCounts();
+  if(draft)toast(target?"Workspace draft restored.":"Personal draft restored.");
 }
 function restoreStashOrClear(stash){
   resetComposerSettings();
@@ -1638,11 +1701,11 @@ function cancelEdit(){
 async function discardComposerDraft(){
   if(editId||!draftHasContent(collectComposerDraft()))return;
   if(!(await askConfirm("Discard this unsaved post? Posts already in your queue will not change.",{safeDefault:true})))return;
-  const isWorkspace=!!collectComposerDraft().workspace;
-  if(!(isWorkspace?clearWorkspaceDraftStorage():clearComposerDraftStorage())){
+  const workspace=collectComposerDraft().workspace;
+  if(!(workspace?clearWorkspaceDraftStorage(workspace):clearComposerDraftStorage())){
     paintDraftState();return toast("Could not discard the draft. Its contents are still here.");
   }
-  if(isWorkspace){
+  if(workspace){
     restoreStashOrClear(store.get("sm-composer-draft-v2",null));fieldError("");
     document.getElementById("p-text").focus();return toast("Workspace draft discarded.");
   }
@@ -1885,8 +1948,8 @@ async function addPostInner(){
         btn.textContent="Save changes";btn.disabled=false;
         toast("The server saved this post, but local storage failed. Retrying updates the same post.");
         return;}
-      clearWorkspaceDraftStorage();
-      const teamStash=preEditDraft&&!preEditDraft.workspace?preEditDraft:store.get("sm-composer-draft-v2",null);
+      if(!editId&&wsId)clearWorkspaceDraftStorage(wsId);
+      const teamStash=preEditDraft||store.get("sm-composer-draft-v2",null);
       resetEditUI();
       const teamRestored=restoreStashOrClear(teamStash);
       renderPosts();renderDash();
@@ -2571,7 +2634,8 @@ async function calDay(ds){
   openSection("composer");
   if(!hasDraft){
     renderComposerWorkspace();
-    document.getElementById("p-workspace").value=freshWorkspace;
+    const workspaceSelect=document.getElementById("p-workspace");
+    workspaceSelect.value=freshWorkspace;workspaceSelect.dataset.draftScope=workspaceSelect.value;
     paintComposerReview();
     window.__renderCross?.();
   }
@@ -5256,7 +5320,8 @@ window.addEventListener("beforeunload",e=>{
   if(!draftSaveFault&&!/^data:/.test(draft.media)&&!/^data:/.test(preEditDraft?.media||"")&&!(draft.workspace&&draftHasContent(draft)))return;
   e.preventDefault();e.returnValue=true;
 });
-["p-platform","p-account","p-status","p-type","p-tz","p-workspace","p-assignee","p-recycle"]
+document.getElementById("p-workspace").addEventListener("change",switchComposerDraftScope);
+["p-platform","p-account","p-status","p-type","p-tz","p-assignee","p-recycle"]
   .forEach(id=>document.getElementById(id).addEventListener("change",saveComposerDraft));
 paintDraftState();
 document.getElementById("bulk-text").addEventListener("input",updateBulkCount);

@@ -58,9 +58,9 @@ with sync_playwright() as pw:
   expect(L('#p-assignee-hint')).to_contain_text('Assigned to me')
   labels=' '.join(L('#p-assignee option').all_text_contents())
   assert 'QA Local Alex' not in labels and 'pending' not in labels.lower() and viewer.split('@')[0].title() not in labels
-  L('#p-workspace').select_option(str(other));expect(L('#p-assignee')).to_have_value('')
-  L('#p-workspace').select_option(str(ws));expect(L('#p-assignee')).to_have_value('')
-  L('#p-assignee').select_option(str(member_id))
+  L('#p-workspace').select_option(str(other));expect(L('#p-assignee')).to_have_value('');expect(L('#p-text')).to_have_value('')
+  L('#p-workspace').select_option(str(ws));expect(L('#p-assignee')).to_have_value(str(member_id))
+  expect(L('#p-text')).to_have_value('QA Shared assignment exact')
   assert 'QA Shared assignment exact' in p.evaluate("sessionStorage.getItem('sm-verified-team-draft')||''")
   assert 'QA Shared assignment exact' not in p.evaluate("localStorage.getItem('sm-composer-draft-v2')||''")
   p.reload();expect(L('#p-text')).to_have_value('QA Shared assignment exact')

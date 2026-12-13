@@ -82,6 +82,7 @@ with sync_playwright() as p:
         cp.goto(BASE + "#composer")
         expect(cp.locator(f'#p-workspace option[value="{workspace}"]')).to_have_count(1)
         cp.locator("#p-workspace").select_option(str(workspace))
+        cp.locator("#p-account").select_option(index=1)
         cp.locator("#p-text").fill(caption)
         cp.locator("#p-date").fill(DAY)
         cp.locator("#p-time").fill("19:00")
