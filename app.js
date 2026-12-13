@@ -422,7 +422,7 @@ try{
   try{storageRecoveryPending=!!localStorage.getItem("sm-save-marker");}catch{storageReadBlocked=true;}
 }
 let notes=store.get("sm-notes",{}),posts=store.get("sm-posts",[]),stats=store.get("sm-stats",[]),outreach=store.get("sm-outreach",[]),connected=store.get("sm-connected",{}),bio=store.get("sm-bio",[]),inbox=store.get("sm-inbox",[]);
-let editId=null,toastTimer=null,preEditDraft=null;
+let editId=null,toastTimer=null,preEditDraft=null,editBaseline=null;
 let draftSaveFault=false,draftSavedAt=0,draftMediaNeedsReattach=false;
 let localMediaName="",mediaRevision=0,checkingMediaRevision=-1;
 /* Employees: team ki list is browser mein rehti hai, backend ki zarurat nahi.
@@ -702,7 +702,7 @@ function saveAll(){
 }
 function preserveFocus(fn){const a=document.activeElement;const key=a&&a.dataset?a.dataset.fkey:null;fn();
   if(key){const el=document.querySelector('[data-fkey="'+key+'"]');if(el)el.focus({preventScroll:true});}}
-function resetEditUI(){editId=null;preEditDraft=null;const c=document.getElementById("cancel-edit");if(c)c.hidden=true;
+function resetEditUI(){editId=null;preEditDraft=null;editBaseline=null;const c=document.getElementById("cancel-edit");if(c)c.hidden=true;
   paintComposerReview();}
 function copyText(txt,msg){
   const done=()=>toast(msg),fail=()=>toast("Could not copy automatically. Select the text and copy it manually.");
@@ -2067,11 +2067,16 @@ async function addPostInner(){
     (restoredDraft?" Previous draft restored.":"")+(draftSaveFault?" The browser could not update the saved Composer draft.":""),
     localReview?()=>editPost(savedId):undefined,"Open post");
 }
+function composerEditChanged(){
+  return !!editId&&JSON.stringify(collectComposerDraft())!==editBaseline;
+}
 async function editPost(id){
   const p=posts.find(x=>x.id===id);if(!p)return toast("This post no longer exists.");
   if(!canEditPost(p))return viewPost(p);
-  const curText=document.getElementById("p-text").value;
-  if(editId&&editId!==id&&curText.trim()&&!(await askConfirm("Leave the post you are editing and open this one?")))return;
+  if(editId===id){
+    openSection("composer");document.getElementById("p-text").focus();return;
+  }
+  if(composerEditChanged()&&!(await askConfirm("Leave the post you are editing and open this one? Unsaved changes to the current post will be lost.",{safeDefault:true})))return;
   if(!editId)preEditDraft=collectComposerDraft();
   fieldError("");
   editId=id;document.getElementById("cancel-edit").hidden=false;
@@ -2084,7 +2089,7 @@ async function editPost(id){
   if(p.workspace_id&&![...wsSel.options].some(o=>o.value===String(p.workspace_id))){
     const opt=document.createElement("option");opt.value=String(p.workspace_id);
     opt.textContent="Team: "+(p.workspace_name||("workspace "+p.workspace_id));wsSel.appendChild(opt);}
-  wsSel.value=p.workspace_id?String(p.workspace_id):"";
+  wsSel.value=p.workspace_id?String(p.workspace_id):"";wsSel.dataset.draftScope=wsSel.value;
   document.getElementById("p-date").value=p.date||"";
   document.getElementById("p-time").value=p.time||"";
   document.getElementById("p-status").value=p.status;
@@ -2102,6 +2107,7 @@ async function editPost(id){
   if(window.__clearCrossSelection)window.__clearCrossSelection();
   renderPlatformChips();paintTzHint();paintComposerReview();
   document.querySelector('[data-s="composer"]').click();updateCount();renderPreview();
+  editBaseline=JSON.stringify(collectComposerDraft());
   document.getElementById("p-text").focus();
 }
 function dupPost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This post no longer exists.");
@@ -5403,7 +5409,7 @@ function paintDraftState(){
   }));
 window.addEventListener("beforeunload",e=>{
   const draft=collectComposerDraft();
-  if(!personalDraftConflict&&!draftSaveFault&&!/^data:/.test(draft.media)&&!/^data:/.test(preEditDraft?.media||"")&&!(draft.workspace&&draftHasContent(draft)))return;
+  if(!composerEditChanged()&&!personalDraftConflict&&!draftSaveFault&&!/^data:/.test(draft.media)&&!/^data:/.test(preEditDraft?.media||"")&&!(draft.workspace&&draftHasContent(draft)))return;
   e.preventDefault();e.returnValue=true;
 });
 document.getElementById("p-workspace").addEventListener("change",switchComposerDraftScope);
