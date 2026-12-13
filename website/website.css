@@ -224,3 +224,25 @@
   .nav .mobile-menu summary{border-radius:var(--radius-control);font-size:var(--text-md)}
   .nav .mobile-menu[open]{padding:var(--space-2);border:1px solid var(--color-border-strong)}
 }
+
+/* Studio public pages share the workspace's type, surfaces and page grid. */
+.wrap{max-inline-size:var(--studio-wrap);padding-inline:var(--studio-gutter)}
+.hero{gap:clamp(var(--space-5),4vw,var(--space-16));padding-block-start:clamp(var(--space-8),7vw,var(--space-24))}
+.hero h1,.detail-intro h1{font-weight:var(--weight-semibold);letter-spacing:-.038em}
+.hero .preview{background:var(--color-surface);padding-inline:var(--studio-panel-pad)}
+.hero .preview .example-label{font-size:var(--text-sm);margin:0;padding:var(--space-3) 0}
+.hero .preview .bar,.preview .prow{font-size:var(--text-sm)}
+.hero .preview .prow{padding-block:var(--space-2)}
+.hero .preview .what span{overflow-wrap:anywhere}
+.detail-intro{max-inline-size:unset;border-block-end:1px solid var(--studio-rule);padding-block-end:var(--studio-page-gap)}
+.detail-intro p{max-inline-size:var(--studio-reading)}
+.site-directory{padding-block-start:var(--space-12)}
+.site-directory-grid{margin-block-start:var(--space-4)}
+.site-directory-card h3{font-size:var(--text-lg);font-weight:var(--weight-semibold)}
+.site-directory-card{padding:var(--studio-panel-pad)}
+.site-directory-card:hover{background:var(--studio-control-hover)}
+@media(max-width:640px){
+  .hero .preview .prow{padding-inline:var(--space-2);margin-inline:0}
+}
+.nav .logo{gap:var(--space-2)}
+.nav .logo img{display:block;border-radius:var(--radius-sm)}

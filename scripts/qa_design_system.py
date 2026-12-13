@@ -8,10 +8,10 @@ from playwright.sync_api import expect, sync_playwright
 root = Path(__file__).resolve().parents[1]
 domain = "http://localhost:8874"
 app_routes = ["dashboard", "composer", "queue", "calendar", "outreach", "whatsapp",
-              "accounts", "analytics", "team", "library", "settings"]
+              "accounts", "connect", "analytics", "team", "library", "settings"]
 public_routes = ["website/", "website/features.html", "website/publishing.html",
                  "website/pricing.html", "website/roadmap.html", "website/faq.html",
-                 "help.html", "privacy.html", "terms.html"]
+                 "help.html", "privacy.html", "terms.html", "404.html"]
 
 
 def serve(route):
@@ -37,6 +37,26 @@ with sync_playwright() as playwright:
             for path in [*("#" + x for x in app_routes), *public_routes]:
                 page.goto(domain + "/" + path)
                 assert page.evaluate("document.documentElement.scrollWidth") == width, (width, theme, path)
+            page.goto(domain + "/#queue")
+            filter_button = page.locator("#q-filter-toggle")
+            if width < 761:
+                expect(filter_button).to_be_visible()
+                filter_button.click()
+                expect(page.locator("#q-search")).to_be_visible()
+            else:
+                expect(filter_button).to_be_hidden()
+                expect(page.locator("#q-search")).to_be_visible()
+            page.goto(domain + "/#dashboard")
+            page.get_by_role("button", name="New post", exact=True).click()
+            expect(page.locator("#s-composer")).to_be_visible()
+            if width < 761:
+                page.locator("#more-open").click()
+                sheet = page.locator("#more-sheet")
+                for group in ("Publish", "Audience", "Channels", "Workspace"):
+                    expect(sheet.get_by_role("group", name=group)).to_be_visible()
+                sheet.get_by_role("button", name="Search or run an action").click()
+                expect(page.locator("#cmd-input")).to_be_focused()
+                page.keyboard.press("Escape")
             page.goto(domain + "/#composer")
             expect(page.locator("#cancel-edit")).to_be_hidden()
             expect(page.locator("#discard-draft")).to_be_hidden()
@@ -64,12 +84,13 @@ with sync_playwright() as playwright:
                 assert search.evaluate("e => e.getBoundingClientRect().height") >= 44
                 expect(page.get_by_role("navigation", name="Primary navigation")).to_be_visible()
             page.goto(domain + "/website/")
+            page.mouse.move(0, 0)
             site_button = page.locator(".hero .btn")
             assert site_button.evaluate("e => getComputedStyle(e).borderRadius") == radius
-            assert site_button.evaluate("e => getComputedStyle(e).backgroundColor") == color
+            expect(site_button).to_have_css("background-color", color)
             assert page.locator(".skip").evaluate("e => getComputedStyle(e).clipPath") != "none"
             page.keyboard.press("Tab")
             expect(page.locator(".skip")).to_be_focused()
             assert page.locator(".skip").evaluate("e => getComputedStyle(e).clipPath") == "none"
-            print(f"{width}px {theme}: 20 routes, caption, action states and shared controls passed", flush=True)
+            print(f"{width}px {theme}: {len(app_routes)+len(public_routes)} routes, caption, action states and shared controls passed", flush=True)
             context.close()

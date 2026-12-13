@@ -38,32 +38,33 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
+<!-- Navigation icon geometry: lucide-static 1.91.0, ISC; see vendor/design/Lucide-LICENSE.txt. -->
 <aside class="app-sidebar" aria-label="Workspace sidebar">
   <div class="shell-brand"><img class="shell-brand-mark" src="icon-192.png" width="26" height="26" alt=""><span>OmniSocial</span></div>
   <nav id="nav" aria-label="Workspace sections">
     <div class="shell-nav-group" role="group" aria-labelledby="nav-group-work">
       <div class="navgroup" id="nav-group-work">Publish</div>
-      <button type="button" data-s="dashboard" class="active" aria-current="page"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/></svg><span class="shell-nav-label">Overview</span></button>
-      <button type="button" data-s="composer"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6M16 4l4 4M9 15l1-4 8-8a2 2 0 0 1 3 3l-8 8-4 1z"/></svg><span class="shell-nav-label">Compose</span><span class="count" id="nav-composer"></span></button>
-      <button type="button" data-s="queue"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg><span class="shell-nav-label">Post queue</span><span class="count" id="nav-queue"></span></button>
-      <button type="button" data-s="calendar"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 15h2m4 0h2"/></svg><span class="shell-nav-label">Calendar</span><span class="count" id="nav-calendar"></span></button>
+      <button type="button" data-s="dashboard" class="active" aria-current="page"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#layout-grid"/></svg><span class="shell-nav-label">Overview</span></button>
+      <button type="button" data-s="composer"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#square-pen"/></svg><span class="shell-nav-label">Compose</span><span class="count" id="nav-composer"></span></button>
+      <button type="button" data-s="queue"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#list-ordered"/></svg><span class="shell-nav-label">Post queue</span><span class="count" id="nav-queue"></span></button>
+      <button type="button" data-s="calendar"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#calendar-days"/></svg><span class="shell-nav-label">Calendar</span><span class="count" id="nav-calendar"></span></button>
     </div>
     <div class="shell-nav-group" role="group" aria-labelledby="nav-group-audience">
       <div class="navgroup" id="nav-group-audience">Audience</div>
-      <button type="button" data-s="outreach"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m22 3-7 18-4-8-8-4 19-6ZM11 13 22 3"/></svg><span class="shell-nav-label">Outreach</span><span class="count" id="nav-outreach"></span></button>
-      <button type="button" data-s="whatsapp"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 11.5a9 9 0 0 1-9 9c-1.5 0-2.9-.35-4.15-1L3 21l1.5-4.8A9 9 0 1 1 21 11.5Z"/><path d="m9 8-1 1c-.4 2.5 3.4 6.3 6 6l1-1-2-2-1 1-2-2 1-1-2-2Z"/></svg><span class="shell-nav-label">WhatsApp</span><span class="count" id="nav-whatsapp"></span></button>
+      <button type="button" data-s="outreach"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#send"/></svg><span class="shell-nav-label">Outreach</span><span class="count" id="nav-outreach"></span></button>
+      <button type="button" data-s="whatsapp"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#message-circle"/></svg><span class="shell-nav-label">WhatsApp</span><span class="count" id="nav-whatsapp"></span></button>
     </div>
     <div class="shell-nav-group" role="group" aria-labelledby="nav-group-channels">
       <div class="navgroup" id="nav-group-channels">Channels</div>
-      <button type="button" data-s="accounts"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M5.5 16a3.5 3.5 0 0 1 7 0m3-6h3m-3 4h3"/></svg><span class="shell-nav-label">Accounts</span><span class="count" id="nav-accounts"></span></button>
+      <button type="button" data-s="accounts"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#contact"/></svg><span class="shell-nav-label">Accounts</span><span class="count" id="nav-accounts"></span></button>
       <button type="button" data-s="connect" hidden>Connections<span class="count" id="nav-connect"></span></button>
-      <button type="button" data-s="analytics"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 4v16h16M9 16v-4m5 4V8m5 8v-6"/></svg><span class="shell-nav-label">Analytics</span><span class="count" id="nav-analytics"></span></button>
+      <button type="button" data-s="analytics"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#chart-no-axes-column"/></svg><span class="shell-nav-label">Analytics</span><span class="count" id="nav-analytics"></span></button>
     </div>
     <div class="shell-nav-group" role="group" aria-labelledby="nav-group-workspace">
       <div class="navgroup" id="nav-group-workspace">Workspace</div>
-      <button type="button" data-s="team"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3"/><path d="M2.5 20v-2a4 4 0 0 1 4-4h5a4 4 0 0 1 4 4v2M16 5a3 3 0 0 1 0 6m6 9v-2a4 4 0 0 0-4-4"/></svg><span class="shell-nav-label">Team</span><span class="count" id="nav-team"></span></button>
-      <button type="button" data-s="library"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h3v15H4zM9 5h3v15H9zM14 6l3-1 4 14-3 1z"/></svg><span class="shell-nav-label">Library</span><span class="count" id="nav-library"></span></button>
-      <button type="button" id="nav-settings"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="m9.5 3-.7 2.1-2 .9-2-.8L3 8l1.7 1.5L4.5 12 3 13.5l1.8 3 2.1-.5 1.9 1.1.7 2.4h4l.7-2.4 1.9-1.1 2.1.5 1.8-3-1.5-1.5-.2-2.5L20 8l-1.8-2.8-2 .8-2-.9-.7-2.1z"/></svg><span class="shell-nav-label">Settings</span></button>
+      <button type="button" data-s="team"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#users-round"/></svg><span class="shell-nav-label">Team</span><span class="count" id="nav-team"></span></button>
+      <button type="button" data-s="library"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#library-big"/></svg><span class="shell-nav-label">Library</span><span class="count" id="nav-library"></span></button>
+      <button type="button" id="nav-settings"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#settings"/></svg><span class="shell-nav-label">Settings</span></button>
     </div>
   </nav>
   <div class="sidefoot">
@@ -77,12 +78,12 @@
 </aside>
 <header class="app-header" aria-label="Workspace header">
   <div class="shell-brand shell-brand-mobile"><img class="shell-brand-mark" src="icon-192.png" width="26" height="26" alt=""><span>OmniSocial</span></div>
-  <button type="button" id="cmd-open" aria-label="Search workspace" aria-haspopup="dialog" aria-controls="cmd" aria-keyshortcuts="Control+K Meta+K"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4.5 4.5"/></svg><span class="shell-search-label">Search workspace</span><span class="shell-search-short">Search</span><kbd>Ctrl K</kbd></button>
+  <button type="button" id="cmd-open" aria-label="Search workspace" aria-haspopup="dialog" aria-controls="cmd" aria-keyshortcuts="Control+K Meta+K"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#search"/></svg><span class="shell-search-label">Search workspace</span><span class="shell-search-short">Search</span><kbd>Ctrl K</kbd></button>
 </header>
 <main id="main" tabindex="-1">
   <section id="s-dashboard" class="section active">
-    <h1 id="dash-title">Overview</h1>
-    <p class="sub" id="dash-sub"></p>
+    <div class="pagehead"><div><h1 id="dash-title">Overview</h1><p class="sub" id="dash-sub"></p></div>
+      <button class="btn" type="button" data-act="openSection" data-ev="click" data-args='["composer"]'>New post</button></div>
     <div id="onboard"></div>
     <div class="strip" id="dash-stats"></div>
     <div class="dash">
@@ -110,8 +111,7 @@
   </section>
 
   <section id="s-composer" class="section">
-    <h2 class="pagetitle">Compose</h2>
-    <p class="sub">Draft a post. A connected provider is only needed for automatic publishing.</p>
+    <div class="pagehead"><div><h2 class="pagetitle">Compose</h2><p class="sub">Draft a post. A connected provider is only needed for automatic publishing.</p></div></div>
     <div class="composer">
       <div>
         <span class="flabel" id="platform-label">Platform</span>
@@ -218,7 +218,7 @@
   </section>
 
   <section id="s-queue" class="section">
-    <h2 class="pagetitle">Post queue</h2><p class="sub">Ready means planned, not published. Use move buttons or drag.</p>
+    <div class="pagehead"><div><h2 class="pagetitle">Post queue</h2><p class="sub">Ready means planned, not published. Use move buttons or drag.</p></div></div>
     <button type="button" class="ghost small qfilter-btn" id="q-filter-toggle" aria-controls="q-toolbar q-chips" aria-expanded="false" data-act="toggleQueueFilter" data-ev="click" data-args='["$this"]'>Filters</button>
     <div class="toolbar" id="q-toolbar">
       <input id="q-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search posts" placeholder="Search posts ( / )" data-act="debouncedRender" data-ev="input" data-args='["renderPosts"]'>
@@ -250,7 +250,7 @@
   </section>
 
   <section id="s-calendar" class="section">
-    <h2 class="pagetitle">Calendar</h2><p class="sub" id="cal-title"></p>
+    <div class="pagehead"><div><h2 class="pagetitle">Calendar</h2><p class="sub" id="cal-title"></p></div></div>
     <div class="row mb4">
       <span class="chips" role="group" aria-label="Calendar view"><button type="button" class="chipbtn" id="cal-view-month" aria-pressed="true" data-act="setCalView" data-ev="click" data-args='["month"]'>Calendar</button><button type="button" class="chipbtn" id="cal-view-week" aria-pressed="false" data-act="setCalView" data-ev="click" data-args='["week"]'>Week</button></span>
       <button type="button" class="ghost small" id="cal-prev" data-act="calMove" data-ev="click" data-args='[-1]'>Previous month</button>
@@ -268,8 +268,7 @@
   <section id="s-accounts" class="section">
     <div class="pagehead">
       <div>
-        <h2 class="pagetitle">Social accounts</h2>
-        <p class="sub">Add and organize the accounts you use in posts. Manage provider access and reconnect accounts under Connections.</p>
+        <div class="pagehead"><div><h2 class="pagetitle">Social accounts</h2><p class="sub">Add and organize the accounts you use in posts. Manage provider access and reconnect accounts under Connections.</p></div></div>
       </div>
       <div class="row shell-page-actions">
         <button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["connect"]'>Manage connections</button>
@@ -285,8 +284,7 @@
   <section id="s-connect" class="section">
     <div class="pagehead">
       <div>
-        <h2 class="pagetitle">Connections</h2>
-        <p class="sub">Sign in through each account’s provider. Do not enter your social account password here.</p>
+        <div class="pagehead"><div><h2 class="pagetitle">Connections</h2><p class="sub">Sign in through each account’s provider. Do not enter your social account password here.</p></div></div>
       </div>
       <div class="row shell-page-actions">
         <button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["accounts"]'>Back to accounts</button>
@@ -299,7 +297,7 @@
         <a class="btn" href="https://app.bulkpublish.com" target="_blank" rel="noopener">Open BulkPublish</a>
         <a class="ghost" href="CONNECT-TEAM.md" target="_blank" rel="noopener noreferrer">Connections and team guide</a>
         <a class="ghost" href="ONBOARDING.md" target="_blank" rel="noopener noreferrer">Getting started</a>
-        <button type="button" class="ghost" data-act="openSettings" data-ev="click">Sign in to the server</button>
+        <button type="button" class="ghost" data-act="openSettings" data-ev="click" data-args='[true]'>Sign in to the server</button>
       </div>
     </div>
     <div class="toolbar">
@@ -319,8 +317,7 @@
   </section>
 
   <section id="s-outreach" class="section">
-    <h2 class="pagetitle">Brand outreach</h2>
-    <p class="sub">Track sent messages. Follow up after 3 days, then 4 days after the first follow-up.</p>
+    <div class="pagehead"><div><h2 class="pagetitle">Brand outreach</h2><p class="sub">Track sent messages. Follow up after 3 days, then 4 days after the first follow-up.</p></div></div>
     <div class="row row-end">
       <div class="grow200"><label class="flabel" for="o-brand">Brand username</label>
       <input id="o-brand" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Brand username" placeholder="@brand"></div>
@@ -365,8 +362,7 @@
 
 
   <section id="s-analytics" class="section">
-    <h2 class="pagetitle">Analytics</h2>
-    <p class="sub">Manual and provider records.</p>
+    <div class="pagehead"><div><h2 class="pagetitle">Analytics</h2><p class="sub">Manual and provider records.</p></div></div>
     <div class="an-range" role="group" aria-label="Date range">
       <button type="button" class="chipbtn" data-range="7" aria-pressed="false" data-act="setAnalyticsRange" data-ev="click" data-args='[7]'>7 days</button>
       <button type="button" class="chipbtn" data-range="30" aria-pressed="true" data-act="setAnalyticsRange" data-ev="click" data-args='[30]'>30 days</button>
@@ -413,8 +409,7 @@
   <section id="s-whatsapp" class="section">
     <div class="pagehead">
       <div>
-        <h2 class="pagetitle">WhatsApp automation</h2>
-        <p class="sub">A separate inbox. Live messaging needs a Node.js service and Meta WhatsApp Business setup.</p>
+        <div class="pagehead"><div><h2 class="pagetitle">WhatsApp automation</h2><p class="sub">A separate inbox. Live messaging needs a Node.js service and Meta WhatsApp Business setup.</p></div></div>
       </div>
       <a class="btn" id="wa-open" href="http://localhost:4000/" target="_blank" rel="noopener noreferrer">Open dashboard</a>
     </div>
@@ -508,7 +503,7 @@
   </section>
 
   <section id="s-library" class="section">
-    <h2 class="pagetitle">Library</h2><p class="sub">Save reusable content.</p>
+    <div class="pagehead"><div><h2 class="pagetitle">Library</h2><p class="sub">Save reusable content.</p></div></div>
     <div class="toolbar"><input id="lib-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search library" placeholder="Search saved items" data-act="debouncedRender" data-ev="input" data-args='["renderLibrary"]'><span class="resultcount" id="lib-count" role="status"></span></div>
     <h2 class="sectitle">Link in bio</h2>
     <p class="sub mb3">Copy links to your profile. No page is published.</p>
@@ -600,15 +595,26 @@
   </section>
 </main>
 <nav id="bottomnav" aria-label="Primary navigation">
-  <button type="button" data-s="dashboard" class="active" aria-current="page"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/></svg><span class="shell-bottom-label">Overview</span></button>
-  <button type="button" data-s="composer"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6M16 4l4 4M9 15l1-4 8-8a2 2 0 0 1 3 3l-8 8-4 1z"/></svg><span class="shell-bottom-label">Compose</span></button>
-  <button type="button" data-s="queue"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg><span class="shell-bottom-label">Queue</span><span class="bn" id="bn-queue"></span></button>
-  <button type="button" data-s="whatsapp"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 11.5a9 9 0 0 1-9 9c-1.5 0-2.9-.35-4.15-1L3 21l1.5-4.8A9 9 0 1 1 21 11.5Z"/><path d="m9 8-1 1c-.4 2.5 3.4 6.3 6 6l1-1-2-2-1 1-2-2 1-1-2-2Z"/></svg><span class="shell-bottom-label">WhatsApp</span></button>
-  <button type="button" id="more-open" aria-haspopup="dialog" aria-controls="more-sheet"><svg class="shell-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg><span class="shell-bottom-label">More</span><span class="bn" id="bn-due"></span></button>
+  <button type="button" data-s="dashboard" class="active" aria-current="page"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#layout-grid"/></svg><span class="shell-bottom-label">Overview</span></button>
+  <button type="button" data-s="composer"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#square-pen"/></svg><span class="shell-bottom-label">Compose</span></button>
+  <button type="button" data-s="queue"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#list-ordered"/></svg><span class="shell-bottom-label">Queue</span><span class="bn" id="bn-queue"></span></button>
+  <button type="button" data-s="whatsapp"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#message-circle"/></svg><span class="shell-bottom-label">WhatsApp</span></button>
+  <button type="button" id="more-open" aria-haspopup="dialog" aria-controls="more-sheet"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#ellipsis"/></svg><span class="shell-bottom-label">More</span><span class="bn" id="bn-due"></span></button>
 </nav>
 <dialog class="cmd" id="more-sheet" aria-labelledby="more-title">
-  <div class="row sheet-head"><h2 id="more-title" class="sheet-title">More sections</h2><button type="button" class="ghost small" data-act="closeDialog" data-ev="click" data-args='["more-sheet"]' >Close</button></div>
-  <div class="cmd-list" id="more-list"></div>
+  <div class="row sheet-head"><h2 id="more-title" class="sheet-title">Workspace menu</h2><button type="button" class="ghost small" data-act="closeDialog" data-ev="click" data-args='["more-sheet"]' >Close</button></div>
+  <div class="cmd-list" id="more-list">
+    <div class="more-group" role="group" aria-label="Publish"><p>Publish</p><button type="button" class="cmd-item" data-more-section="calendar" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","calendar"]'>Calendar</button></div>
+    <div class="more-group" role="group" aria-label="Audience"><p>Audience</p><button type="button" class="cmd-item" data-more-section="outreach" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","outreach"]'>Outreach</button></div>
+    <div class="more-group" role="group" aria-label="Channels"><p>Channels</p>
+      <button type="button" class="cmd-item" data-more-section="accounts" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","accounts"]'>Accounts</button>
+      <button type="button" class="cmd-item" data-more-section="analytics" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","analytics"]'>Analytics</button></div>
+    <div class="more-group" role="group" aria-label="Workspace"><p>Workspace</p>
+      <button type="button" class="cmd-item" data-more-section="team" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","team"]'>Team</button>
+      <button type="button" class="cmd-item" data-more-section="library" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","library"]'>Library</button>
+      <button type="button" class="cmd-item" data-more-section="settings" data-act="closeAndSettings" data-ev="click" data-args='["more-sheet"]'>Settings</button></div>
+    <div class="more-group more-utilities"><button class="cmd-item" data-act="closeAndCmd" data-ev="click" data-args='["more-sheet"]'>Search or run an action</button><button type="button" class="cmd-item" data-act="closeAndTheme" data-ev="click" data-args='["more-sheet"]'>Switch theme</button></div>
+  </div>
 </dialog>
 <dialog class="cmd" id="cmd" aria-label="Search or run an action">
   <div class="cmd-head"><input id="cmd-input" type="search" role="combobox" aria-expanded="true" aria-controls="cmd-list" aria-autocomplete="list" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Search workspace" aria-label="Search"><button type="button" class="ghost" aria-label="Close search" data-act="closeDialog" data-ev="click" data-args='["cmd"]'>Close</button></div>

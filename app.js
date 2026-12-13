@@ -3134,7 +3134,7 @@ function renderTeam(){
   const st=document.getElementById("team-status");
   if(!backend.token){
     st.textContent="Sign in to an OmniSocial server to manage shared workspaces.";
-    el.innerHTML='<div class="empty"><b>Shared workspaces require sign-in.</b> Open Settings to connect to an OmniSocial server.<div class="emptyact"><button type="button" class="btn" data-act="openSettings" data-ev="click">Sign in to the server</button></div></div>';
+    el.innerHTML='<div class="empty"><b>Shared workspaces require sign-in.</b> Open Settings to connect to an OmniSocial server.<div class="emptyact"><button type="button" class="btn" data-act="openSettings" data-ev="click" data-args="[true]">Sign in to the server</button></div></div>';
     const au=document.getElementById("team-audit");if(au)au.innerHTML="";
     return;
   }
@@ -3283,7 +3283,7 @@ async function loadPublishQueue(postId){
   const token=backend.token;
   if(!token){
     heldDeliveryPosts.clear();
-    el.innerHTML='<div class="empty"><b>Not signed in.</b> Publish manually, or sign in to your server to see scheduler activity.<div class="emptyact"><button type="button" class="ghost" data-act="openSettings" data-ev="click">Sign in to the server</button></div></div>';
+    el.innerHTML='<div class="empty"><b>Not signed in.</b> Publish manually, or sign in to your server to see scheduler activity.<div class="emptyact"><button type="button" class="ghost" data-act="openSettings" data-ev="click" data-args="[true]">Sign in to the server</button></div></div>';
     return;
   }
   try{
@@ -6080,17 +6080,16 @@ function renderOnboard(){
   const realConnected=!!backend.token&&connections.some(c=>c.status==="connected");
   const localMark=!backend.token&&connectedAccountCount()>0;
   const steps=[
-    {done:realConnected,title:"Connect an account",sub:localMark?"You marked an account in this browser. The provider has not confirmed a connection.":"Connect an account through a provider. You can also use OmniSocial without a connection and publish manually.",btn:"Connections",go:"connect"},
+    {done:realConnected,title:"Connect an account",sub:localMark?"Saved locally. The provider hasn’t confirmed a connection.":"Optional when you publish manually.",btn:"Connections",go:"connect"},
     {done:posts.length>0,title:"Compose your first post",sub:"Write a caption and choose a platform to preview it.",btn:"Compose",go:"composer"},
-    {done:posts.some(p=>p.status==="ready"||p.status==="posted"),title:"Plan a post",sub:"Choose a date and time, then mark it ready. In local mode you publish it yourself.",btn:"Open queue",go:"queue"}];
+    {done:posts.some(p=>p.status==="ready"||p.status==="posted"),title:"Plan a post",sub:"Choose a date and time, then mark the post ready.",btn:"Open queue",go:"queue"}];
   if(steps.every(x=>x.done)){box.innerHTML="";return;}
   if(dismissed){box.innerHTML='<p class="hintline">Setup steps are hidden. '
     +'<button type="button" class="plain" data-act="reopenOnboard" data-ev="click">Show setup steps</button></p>';return;}
-  box.innerHTML=`<div class="onboard"><h2>Get started</h2>
-    <p>Connect an account, compose a post and choose when to publish.</p>
+  box.innerHTML=`<div class="onboard"><div class="onboard-head"><h2>Get started</h2><button type="button" class="plain" data-act="skipOnboard" data-ev="click">Skip for now</button></div>
     <ol>${steps.map(x=>`<li class="${x.done?"done":""}"><div class="step"><b>${esc(x.title)}</b><span>${esc(x.sub)}</span></div>
       ${x.done?'<span class="done-mark">Done</span>':`<button type="button" class="ghost small" data-act="openSection" data-ev="click" data-args='["${escArg(x.go)}"]'>${esc(x.btn)}</button>`}</li>`).join("")}</ol>
-    <div class="row mt4"><button type="button" class="plain" data-act="skipOnboard" data-ev="click">Skip for now</button></div></div>`;
+    </div>`;
 }
 function skipOnboard(){try{localStorage.setItem("sm-onboard-done","1")}catch(e){}renderOnboard();}
 function reopenOnboard(){try{localStorage.removeItem("sm-onboard-done")}catch(e){}renderOnboard();}
@@ -6145,8 +6144,6 @@ renderPlatformChips();renderAccountSelect();renderComposerWorkspace();
 // workspace sirf draft mein rehta hai, agli post par chup chaap nahi lagta
 
 // Bottom nav + Aur sheet (mobile par roz ka kaam angoothay ke paas)
-const MORE_SECTIONS=[["calendar","Calendar"],["outreach","Outreach"],["accounts","Accounts"],
-  ["analytics","Analytics"],["team","Team"],["library","Library"]];
 function syncBottom(name){
   const bottomButtons=[...document.querySelectorAll("#bottomnav button[data-s]")];
   bottomButtons.forEach(b=>{
@@ -6171,11 +6168,6 @@ function syncBottom(name){
 document.querySelectorAll("#bottomnav button[data-s]").forEach(b=>
   b.addEventListener("click",event=>visitNavSection(b,event)));
 const moreSheet=document.getElementById("more-sheet");
-document.getElementById("more-list").innerHTML=MORE_SECTIONS.map(([s,l])=>
-  `<button type="button" class="cmd-item" data-more-section="${esc(s)}" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","${escArg(s)}"]'>${l}</button>`).join("")+
-  `<button type="button" class="cmd-item" data-act="closeAndCmd" data-ev="click" data-args='["more-sheet"]'>Search or run an action</button>
-   <button type="button" class="cmd-item" data-more-section="settings" data-act="closeAndSettings" data-ev="click" data-args='["more-sheet"]'>Settings</button>
-   <button type="button" class="cmd-item" data-act="closeAndTheme" data-ev="click" data-args='["more-sheet"]'>Switch theme</button>`;
 const moreToggle=document.getElementById("more-open");
 moreToggle.setAttribute("aria-expanded","false");
 function showMoreSheet(){
@@ -6381,7 +6373,17 @@ function closeAndOpen(id,section){
   if(id==="more-sheet")document.getElementById("main")?.focus({preventScroll:true});
 }
 function closeAndCmd(id){closeDialog(id);openCmd();}
-function openSettings(){openSection("settings");}
+function openSettings(focusSignIn=false){
+  openSection("settings");
+  if(focusSignIn===true)requestAnimationFrame(()=>{
+    if(currentSection!=="settings")return;
+    const input=document.getElementById("be-url");
+    if(input?.getClientRects().length){
+      input.scrollIntoView({block:"center",behavior:"instant"});
+      input.focus({preventScroll:true});
+    }
+  });
+}
 function closeAndSettings(id){closeDialog(id);openSettings();}
 function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle").click();}
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}

@@ -268,3 +268,5 @@ The fixes of that pass are written there. Partial items were not hidden.
 
 Run `CHROMIUM_PATH=… python scripts/qa_design_system.py` for the shared
 app/website control checks across five widths and both themes.
+
+The current platform-wide component and navigation contract is documented in [Studio design system](STUDIO-SYSTEM.md).
