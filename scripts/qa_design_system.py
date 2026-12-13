@@ -46,6 +46,12 @@ with sync_playwright() as playwright:
             else:
                 expect(filter_button).to_be_hidden()
                 expect(page.locator("#q-search")).to_be_visible()
+            ready_chip = page.locator('#q-chips [data-q-status="ready"]')
+            ready_chip.focus()
+            page.keyboard.press("Space")
+            expect(ready_chip).to_be_focused()
+            expect(ready_chip).to_have_attribute("aria-pressed", "true")
+            assert ready_chip.evaluate("e => getComputedStyle(e).boxShadow") != "none"
             page.goto(domain + "/#dashboard")
             page.get_by_role("button", name="New post", exact=True).click()
             expect(page.locator("#s-composer")).to_be_visible()

@@ -1249,8 +1249,16 @@ function renderQueueChips(scope){
   const counts={draft:0,review:0,ready:0,posted:0};scope.forEach(p=>{if(Object.hasOwn(counts,p.status))counts[p.status]++;});
   const cur=document.getElementById("q-filter").value;
   const items=[["","All",scope.length],["ready","Ready",counts.ready],["review","Review",counts.review],["draft","Draft",counts.draft],["posted","Posted",counts.posted]];
-  document.getElementById("q-chips").innerHTML=items.map(([v,l,n])=>
-    `<button type="button" class="chipbtn" aria-pressed="${cur===v}" data-act="setQueueFilter" data-ev="click" data-args='["${escArg(v)}"]'>${l}<span class="n">${n}</span></button>`).join("");
+  const bar=document.getElementById("q-chips");
+  if(!bar.childElementCount){
+    bar.innerHTML=items.map(([v,l])=>
+      `<button type="button" class="chipbtn" data-q-status="${esc(v)}" data-act="setQueueFilter" data-ev="click" data-args='["${escArg(v)}"]'>${l}<span class="n"></span></button>`).join("");
+  }
+  // Keep the same buttons mounted while filters and server counts change.
+  for(const [v,,n] of items){
+    const chip=bar.querySelector('[data-q-status="'+v+'"]');
+    if(chip){chip.setAttribute("aria-pressed",String(cur===v));chip.querySelector(".n").textContent=n;}
+  }
 }
 function setQueueFilter(v){document.getElementById("q-filter").value=v;renderPosts();}
 let lastVisiblePostIds=new Set();
