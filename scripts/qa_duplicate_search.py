@@ -36,11 +36,11 @@ with sync_playwright() as pw:
   expect(l('#p-text')).to_have_value(prefix+' version CHERRYTREE')
   l('#cancel-edit').click()
   go_search('fixture_beta');expect(opts).to_have_count(1);opts.first.click()
-  expect(l('#acc-search')).to_have_value('@fixture_beta');expect(l('#acc-search')).to_be_focused();expect(l('#accounts .item')).to_have_count(1)
+  expect(l('#acc-search')).to_have_value('@fixture_beta');expect(l('#acc-search')).to_be_focused();expect(l('#accounts-list .item')).to_have_count(1)
   go_search('fixture_alpha');account=opts.filter(has_text='Account');account.filter(has_text='Twin account').click()
-  expect(l('#acc-search')).to_have_value('@fixture_alpha');expect(l('#accounts .item')).to_have_count(1)
+  expect(l('#acc-search')).to_have_value('@fixture_alpha');expect(l('#accounts-list .item')).to_have_count(1)
   go_search('does not exist zf3x');expect(opts).to_have_count(0);assert l('#cmd-input').get_attribute('aria-activedescendant') is None
   l('#cmd-input').press('Enter');expect(l('#cmd')).to_be_visible()
   l('#cmd-input').fill('fixture_beta');expect(opts).to_have_count(1);l('#cmd-input').press('Enter')
-  expect(l('#acc-search')).to_have_value('@fixture_beta');expect(l('#accounts .item')).to_have_count(1);assert not external,external
+  expect(l('#acc-search')).to_have_value('@fixture_beta');expect(l('#accounts-list .item')).to_have_count(1);assert not external,external
   print(w,'duplicate caption prefixes distinguished; both exact drafts, exact account, Escape and no-match passed',flush=True)

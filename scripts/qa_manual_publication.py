@@ -98,7 +98,7 @@ with sync_playwright() as pw:
   c,p,calls=setup(b,w);L=p.locator
   if w==1440:L('#nav [data-s=accounts]').click()
   else:L('#more-open').click();L('#more-sheet').get_by_role('button',name='Accounts',exact=True).click()
-  L('#accounts .item').filter(has_text='@qa_manual').get_by_role('button',name='Edit',exact=True).click()
+  L('#accounts-list .item').filter(has_text='@qa_manual').get_by_role('button',name='Edit',exact=True).click()
   expect(L('#ask-msg')).to_have_text('Account name');L('#ask-ok').click()
   expect(L('#ask-msg')).to_contain_text('Handle');L('#ask-ok').click()
   expect(L('#ask-msg')).to_contain_text('Exact HTTPS profile URL')

@@ -25,7 +25,7 @@ with sync_playwright() as pw:
   l('#add-account-btn').click()
   prompt('Instagram','Platform')
   prompt(username,'Handle')
-  row=l('#accounts .item').filter(has_text=username)
+  row=l('#accounts-list .item').filter(has_text=username)
   expect(row).to_have_count(1)
   expect(row.get_by_role('link', name='Open')).to_have_attribute('href','https://www.instagram.com/qa_same_different_social/')
   p.goto(base+'#composer')

@@ -2973,10 +2973,10 @@ function renderAccounts(){
     &&(!grp||(groups[grp]||[]).includes(basePlatform(p.name)))
     &&matchesConnectionFilter(connF,accountConnectionStatus(basePlatform(p.name),p.user)));
   setCount("acc-count",rows.length+" / "+PLATFORMS.length+" accounts");
-  if(!PLATFORMS.length){document.getElementById("accounts").innerHTML=
+  if(!PLATFORMS.length){document.getElementById("accounts-list").innerHTML=
     '<div class="empty"><b>No accounts yet.</b> Use Add account above to get started.</div>';
     renderNavCounts();return;}
-  document.getElementById("accounts").innerHTML=rows.length?rows.map(({p,i})=>`
+  document.getElementById("accounts-list").innerHTML=rows.length?rows.map(({p,i})=>`
    <div class="item"><div class="main">
      <div class="title">${esc(p.name)} <span class="meta-text">${esc(accountDisplayName(p.user))}</span></div>
      <input aria-label="${esc(p.name)} note" placeholder="Add a note" value="${esc(notes[i]||"")}" class="note-input"

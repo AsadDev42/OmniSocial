@@ -67,8 +67,8 @@ with sync_playwright() as pw:
   section('composer');expect(l('#p-text')).to_have_value('Synthetic exact navigation caption')
   search('fixture_beta');section('accounts')
   expect(l('#accounts-list') if l('#accounts-list').count() else l('#s-accounts')).to_contain_text('@fixture_beta')
-  expect(l('#accounts .item')).to_have_count(1)
-  expect(l('#accounts')).not_to_contain_text('@fixture_alpha')
+  expect(l('#accounts-list .item')).to_have_count(1)
+  expect(l('#accounts-list')).not_to_contain_text('@fixture_alpha')
   assert not external,external
   if mobile:
    p.set_viewport_size({'width':w,'height':620});p.goto(URL+'#whatsapp');section('whatsapp')

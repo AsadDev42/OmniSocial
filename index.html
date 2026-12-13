@@ -117,11 +117,6 @@
     <div class="pagehead"><div><h2 class="pagetitle">Compose</h2><p class="sub">Draft a post. A connected provider is only needed for automatic publishing.</p></div></div>
     <div class="composer">
       <div class="composer-main"><h3 class="composer-settings-title">Caption and destinations</h3>
-        <span class="flabel" id="platform-label">Platform</span>
-        <div class="chips" id="platform-chips" role="group" aria-labelledby="platform-label"></div>
-        <div class="field mw420"><label class="flabel" for="p-account">Account</label>
-          <select id="p-account" aria-label="Account for this post"></select>
-          <p class="hintline" id="account-hint"></p><button type="button" class="ghost small" id="composer-add-account">Add account</button></div>
         <label class="flabel caption-label" for="p-text">Caption</label>
         <textarea id="p-text" aria-label="Caption" spellcheck="true" required placeholder="Write the opening line of your post."></textarea>
         <div class="charbar" role="progressbar" aria-label="Character limit" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="p-bar-wrap"><i id="p-bar"></i></div>
@@ -129,6 +124,11 @@
           <span class="ringwrap"><svg class="ring" id="p-ring" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle class="track" cx="10" cy="10" r="8"></circle><circle class="val" id="p-ring-val" cx="10" cy="10" r="8" stroke-dasharray="50.3" stroke-dashoffset="50.3"></circle></svg><span class="meta-text" id="p-count"></span></span>
           <span class="meta-text" id="draft-state" role="status"></span>
       </div>
+        <span class="flabel" id="platform-label">Platform</span>
+        <div class="chips" id="platform-chips" role="group" aria-labelledby="platform-label"></div>
+        <div class="field mw420"><label class="flabel" for="p-account">Account</label>
+          <select id="p-account" aria-label="Account for this post"></select>
+          <p class="hintline" id="account-hint"></p><button type="button" class="ghost small" id="composer-add-account">Add account</button></div>
         <p class="field-error" id="p-error" role="alert"></p>
         <button type="button" class="ghost small composer-review-jump" data-act="focusComposerReview" data-ev="click">Skip to review</button>
         <details class="composer-tools">
@@ -293,7 +293,7 @@
     <div class="toolbar"><input id="acc-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search accounts" placeholder="Search accounts" data-act="debouncedRender" data-ev="input" data-args='["renderAccounts"]'><select id="acc-group" aria-label="Filter by category" data-act="renderAccounts" data-ev="change"><option value="">All categories</option><option value="video">Video</option><option value="text">Text</option><option value="chat">Messaging</option></select>
       <select id="acc-conn" aria-label="Filter by connection status" data-act="renderAccounts" data-ev="change"><option value="">All statuses</option><option value="connected">Connected</option><option value="local_mark">Marked locally</option><option value="manual">Manual only</option><option value="disconnected">Not connected</option></select>
       <span class="resultcount" id="acc-count" role="status"></span></div>
-    <div class="list" id="accounts"></div>
+    <div class="list" id="accounts-list"></div>
   </section>
 
   <section id="s-connect" class="section">
@@ -429,13 +429,13 @@
       <div class="wa-setup-head"><div><h3>Connect the companion service</h3>
         <p class="hintline">Live messages require a verified number in Meta WhatsApp Business.</p></div>
         <div id="wa-ready-action"></div></div>
-      <div class="desc statusline" id="wa-status" role="status">Status not checked.</div>
       <div class="row row-end">
         <div class="grow2-200"><label class="flabel" for="wa-url">Service URL</label>
         <input id="wa-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="WhatsApp service URL" placeholder="http://localhost:4000"></div>
         <button type="button" class="btn" data-act="saveWhatsAppUrl" data-ev="click" data-args='["$this"]'>Save and check</button>
         <button type="button" class="ghost" data-act="checkWhatsApp" data-ev="click" data-args='["$this"]'>Check again</button>
       </div>
+      <div class="desc statusline" id="wa-status" role="status">Status not checked.</div>
       <div class="list" id="wa-facts"></div>
     </div>
     <details class="wa-guide"><summary>Set up the WhatsApp tool</summary>

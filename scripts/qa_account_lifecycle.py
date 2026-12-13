@@ -34,7 +34,7 @@ with sync_playwright() as pw:
     prompt(p,handle,'Handle')
     if url is not None:prompt(p,url,'Exact account profile URL')
   def row(p,handle):
-    return p.locator('#accounts .item').filter(has_text=handle)
+    return p.locator('#accounts-list .item').filter(has_text=handle)
   def savepost(p,handle,text):
     go(p,'composer')
     p.locator('#p-text').fill(text)
@@ -142,13 +142,13 @@ with sync_playwright() as pw:
   p.goto(URL+'#accounts',wait_until='load')
   p.evaluate("""localStorage.setItem('sm-accounts-list',JSON.stringify([{name:'Instagram — QA only',user:'@omni_pass02_only',url:'https://www.instagram.com/omni_pass02_only/',color:'#885599'}]))""")
   p.reload(wait_until='load')
-  expect(p.locator('#accounts .item')).to_have_count(1)
+  expect(p.locator('#accounts-list .item')).to_have_count(1)
   row(p,'@omni_pass02_only').get_by_role('button',name='Delete',exact=True).click()
   prompt(p,None,'Existing posts and outreach')
-  expect(p.locator('#accounts')).to_contain_text('No accounts yet.')
+  expect(p.locator('#accounts-list')).to_contain_text('No accounts yet.')
   assert p.evaluate("JSON.parse(localStorage.getItem('sm-accounts-list'))").__len__()==0
   p.reload(wait_until='load')
-  n=p.locator('#accounts .item').count()
+  n=p.locator('#accounts-list .item').count()
   assert n==0,n
   go(p,'composer')
   expect(p.locator('#p-account')).to_have_value('')

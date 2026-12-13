@@ -484,9 +484,9 @@ dialog.employee-dialog { margin:auto; inline-size:min(560px, calc(100% - var(--s
 }
 
 @media (max-width:760px) {
-  :is(#posts,#dash-next,#accounts) .item { flex-direction:row; flex-wrap:wrap; min-inline-size:0; }
-  :is(#posts,#dash-next,#accounts) .item > .main { flex:1 1 0; min-inline-size:0; overflow-wrap:anywhere; }
-  :is(#posts,#dash-next,#accounts) .item > .acts {
+  :is(#posts,#dash-next,#accounts-list) .item { flex-direction:row; flex-wrap:wrap; min-inline-size:0; }
+  :is(#posts,#dash-next,#accounts-list) .item > .main { flex:1 1 0; min-inline-size:0; overflow-wrap:anywhere; }
+  :is(#posts,#dash-next,#accounts-list) .item > .acts {
     flex:0 1 100%; min-inline-size:0; max-inline-size:100%; justify-content:flex-start;
   }
 }
@@ -989,3 +989,8 @@ h1,.pagetitle,.sectitle{font-weight:var(--weight-semibold)}
 
 #analytics-future { margin-block-end: var(--space-3); }
 #analytics-future summary { min-block-size: 44px; padding-block: var(--space-2); cursor: pointer; }
+
+@media (max-width: 480px) and (max-height: 680px){
+  #s-whatsapp .pagehead { margin-block-end: var(--space-3); }
+  #s-whatsapp .wa-setup { padding: var(--space-3); }
+}
