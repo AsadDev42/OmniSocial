@@ -111,7 +111,7 @@
 
   <section id="s-composer" class="section">
     <h2 class="pagetitle">Compose</h2>
-    <p class="sub">Write a caption and choose an account. Without a connected provider, publish manually.</p>
+    <p class="sub">Draft a post. A connected provider is only needed for automatic publishing.</p>
     <div class="composer">
       <div>
         <span class="flabel" id="platform-label">Platform</span>
@@ -119,42 +119,50 @@
         <div class="field mw420"><label class="flabel" for="p-account">Account</label>
           <select id="p-account" aria-label="Account for this post"></select>
           <p class="hintline" id="account-hint"></p><button type="button" class="ghost small" id="composer-add-account">Add account</button></div>
+        <label class="flabel caption-label" for="p-text">Caption</label>
+        <textarea id="p-text" aria-label="Caption" spellcheck="true" required placeholder="Write the opening line of your post."></textarea>
+        <div class="charbar" role="progressbar" aria-label="Character limit" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="p-bar-wrap"><i id="p-bar"></i></div>
+        <div class="row composer-feedback">
+          <span class="ringwrap"><svg class="ring" id="p-ring" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle class="track" cx="10" cy="10" r="8"></circle><circle class="val" id="p-ring-val" cx="10" cy="10" r="8" stroke-dasharray="50.3" stroke-dashoffset="50.3"></circle></svg><span class="meta-text" id="p-count"></span></span>
+          <span class="meta-text" id="draft-state" role="status"></span>
+      </div>
+        <p class="field-error" id="p-error" role="alert"></p>
+        <div class="row composer-actions">
+          <button type="button" class="btn" id="add-post-btn" data-act="addPost" data-ev="click">Add to queue</button>
+          <button type="button" class="ghost" id="cancel-edit" hidden data-act="cancelEdit" data-ev="click">Cancel editing</button>
+          <button type="button" class="plain" id="discard-draft" hidden data-act="discardComposerDraft" data-ev="click">Discard draft</button>
+      </div>
+        <details class="composer-tools">
+        <summary>Caption tools</summary>
+        <div class="row">
+          <button type="button" class="ghost" data-act="copyAllPlatforms" data-ev="click">Copy for multiple platforms</button>
+          <button type="button" class="ghost" data-act="addUtm" data-ev="click">Add UTM parameters</button>
+          <button type="button" class="ghost" data-act="hookHelp" data-ev="click">Suggest opening lines</button>
+      </div>
+        <div id="hook-panel" class="chips" role="group" aria-label="Opening line suggestions"></div>
+        </details>
         <div class="field"><span class="flabel">Also queue for</span>
           <div class="chips" id="cross-chips" role="group" aria-label="Cross-post platforms"></div>
           <p class="hintline" id="cross-hint"></p><div id="cross-targets"></div></div>
-        <label class="flabel" for="p-text">Caption</label>
-        <textarea id="p-text" aria-label="Caption" spellcheck="true" required placeholder="Write the opening line of your post."></textarea>
-        <div class="charbar" role="progressbar" aria-label="Character limit" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="p-bar-wrap"><i id="p-bar"></i></div>
-        <div class="row composer-actions mt4">
-          <button type="button" class="btn" id="add-post-btn" data-act="addPost" data-ev="click">Add to queue</button>
-          <button type="button" class="ghost" data-act="copyAllPlatforms" data-ev="click">Copy for multiple platforms</button>
-          <button type="button" class="ghost" data-act="bestTime" data-ev="click">Suggest a posting time</button>
-          <button type="button" class="ghost" data-act="addUtm" data-ev="click">Add UTM parameters</button>
-          <button type="button" class="ghost" data-act="hookHelp" data-ev="click">Suggest opening lines</button>
-          <span class="ringwrap"><svg class="ring" id="p-ring" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle class="track" cx="10" cy="10" r="8"></circle><circle class="val" id="p-ring-val" cx="10" cy="10" r="8" stroke-dasharray="50.3" stroke-dashoffset="50.3"></circle></svg><span class="meta-text" id="p-count"></span></span>
-          <span class="meta-text" id="draft-state" role="status"></span>
-          <button type="button" class="plain" id="discard-draft" hidden data-act="discardComposerDraft" data-ev="click">Discard draft</button>
-          <button type="button" class="ghost" id="cancel-edit" hidden data-act="cancelEdit" data-ev="click">Cancel editing</button>
-        </div>
-        <p class="field-error" id="p-error" role="alert"></p>
-        <div id="hook-panel" class="chips" role="group" aria-label="Opening line suggestions"></div>
         <div class="previewbox" aria-label="Post preview">
           <div class="pv-head"><span class="who" id="pv-who">Preview</span>
             <label class="sr-only" for="pv-select">Preview platform</label><select id="pv-select" aria-label="Preview platform" class="sel-auto"></select>
-          </div>
+      </div>
           <p class="hintline" id="pv-route"></p><div class="pv-body" id="pv-body"></div>
           <div class="pv-media" id="pv-media" hidden></div>
           <div class="pv-foot"><span id="pv-count"></span><span id="pv-when"></span><span id="pv-comment"></span></div>
-        </div>
+      </div>
       </div>
       <div class="side">
         <div class="field sr-only" aria-hidden="true"><label class="flabel" for="p-platform">Platform</label>
           <select id="p-platform" tabindex="-1"><option>Instagram</option><option>LinkedIn</option><option>Facebook</option><option>YouTube</option><option>TikTok</option><option>X (Twitter)</option><option>Threads</option></select></div>
+        <h3 class="composer-settings-title">Post settings</h3>
         <div class="field"><label class="flabel" for="p-type">Post type</label>
           <select id="p-type"><option value="post">Post</option><option value="reel">Reel / Short</option><option value="story">Story</option><option value="carousel">Carousel</option><option value="video">Long video</option><option value="text">Text only</option></select></div>
         <div class="field"><label class="flabel" for="p-date">Date</label><input type="date" id="p-date" aria-label="Post date"></div>
         <div class="field"><label class="flabel" for="p-time">Time</label><input type="time" id="p-time" step="60" aria-label="Post time"></div>
-        <p class="hintline" id="best-hint"></p>
+        <div class="field"><button type="button" class="ghost" data-act="bestTime" data-ev="click">Suggest a posting time</button>
+        <p class="hintline" id="best-hint"></p></div>
         <div class="field"><label class="flabel" for="p-tz">Timezone</label>
           <select id="p-tz"><option value="Asia/Karachi">Pakistan (Asia/Karachi)</option><option value="Asia/Dubai">Dubai (Asia/Dubai)</option><option value="Europe/London">London</option><option value="America/New_York">New York</option><option value="America/Los_Angeles">Los Angeles</option><option value="UTC">UTC</option></select>
           <p class="hintline" id="tz-hint">Scheduled times use the selected zone.</p></div>
@@ -162,8 +170,8 @@
           <p class="hintline" id="slot-hint"></p></div>
         <div class="field"><label class="flabel" for="p-workspace">Workspace</label>
           <select id="p-workspace" aria-label="Personal or team workspace">
-            <option value="">Personal</option>
-          </select>
+        <option value="">Personal</option>
+        </select>
           <p class="hintline" id="ws-hint">Team posts require sign-in. Editors submit for review; an admin or owner marks them ready.</p></div>
         <div class="field"><label class="flabel" for="p-status">Status</label>
           <select id="p-status"><option value="draft">Draft</option><option value="review">In review</option><option value="ready">Ready</option><option value="posted">Posted</option></select></div>
@@ -173,8 +181,8 @@
           <div class="employee-assignment">
             <p class="hintline" id="p-assignee-hint">Assignments are stored in this browser only.</p>
             <button type="button" id="p-add-employee" class="ghost" aria-haspopup="dialog" aria-controls="emp-dialog" data-act="openEmployeeFromComposer" data-ev="click">Add local assignee</button>
-          </div>
-        </div>
+      </div>
+      </div>
         <div class="field"><label class="flabel" for="p-media">Media</label>
           <input id="p-media-file" type="file" accept="image/*,video/*" aria-label="Choose media from your device">
           <p class="hintline">Attach a small image or video (up to 1.5 MB), or paste a media link.</p>
@@ -203,7 +211,7 @@
         <div class="row mt3">
           <button type="button" class="btn" data-act="bulkAdd" data-ev="click">Add all to queue</button>
           <span class="meta-text" id="bulk-count" role="status"></span>
-        </div>
+      </div>
         <div class="skippedlist" id="bulk-skipped" role="status"></div>
       </div>
     </div>

@@ -19,9 +19,6 @@
     .nav nav{margin-left:auto;display:flex;gap:var(--space-6);align-items:center}
   .nav nav a{color:var(--color-text-secondary);text-decoration:none;font-size:var(--text-md);display:inline-flex;align-items:center;min-height:44px}
   .nav nav a:hover{color:var(--color-text)}
-  .btn{display:inline-flex;align-items:center;justify-content:center;text-align:center;min-height:44px;background:var(--button-primary-bg);color:var(--button-primary-text);border:0;border-radius:var(--button-radius);padding:0 var(--space-5);font-size:var(--text-md);font-weight:var(--weight-medium);text-decoration:none;cursor:pointer;transition:background var(--duration-fast) var(--ease),transform var(--duration-fast) var(--ease)}
-  .btn:hover{background:var(--button-primary-bg-hover)}
-  .btn:active{transform:scale(.98)}
   .btn.big{min-height:var(--button-height-lg);padding:0 var(--space-6);font-size:var(--text-md)}
   .quiet{color:var(--color-text-secondary);text-decoration:none;font-size:var(--text-md);display:inline-flex;align-items:center;min-height:44px}
   .quiet:hover{color:var(--color-text);text-decoration:underline}
@@ -170,7 +167,6 @@
 
   /* Pinterest reference layer (2026-12-12): soft visual cards, pill actions, board feel.
      Inspiration only, apnay tokens ke andar. Tafseel ../DESIGN-REFERENCE.md mein. */
-  .btn,.demo-tab{border-radius:999px}
   .preview{border-radius:24px;box-shadow:var(--shadow-float)}
   .prow{padding:var(--space-4) var(--space-3);margin:0 calc(var(--space-3) * -1);border-radius:var(--radius-md);transition:background var(--duration-fast) var(--ease)}
   .prow:hover{background:var(--color-surface)}
@@ -216,3 +212,15 @@
 .site-directory-card { display:block; border:1px solid var(--color-border); border-radius:var(--card-radius); padding:var(--space-5); background:var(--color-surface); text-decoration:none; color:var(--color-text); }
 .site-directory-card:hover { border-color:var(--color-border-strong); }
 .site-directory-card p { margin-block-start:var(--space-2); color:var(--color-text-secondary); }
+
+
+/* Shared button and surface geometry, without changing the marketing layout. */
+:is(a,button).btn{font-size:var(--text-md);min-block-size:var(--control-touch)}
+.preview,.tryit .pv{border-radius:var(--card-radius);box-shadow:none}
+.demo-tab,.tryit textarea,.tryit select,.tryit input{border-radius:var(--radius-control)}
+.mobile-menu summary::after{content:none}
+@media(max-width:860px){
+  .nav .mobile-menu{border:0;margin:0;padding:0}
+  .nav .mobile-menu summary{border-radius:var(--radius-control);font-size:var(--text-md)}
+  .nav .mobile-menu[open]{padding:var(--space-2);border:1px solid var(--color-border-strong)}
+}

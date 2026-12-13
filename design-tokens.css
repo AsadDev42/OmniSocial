@@ -95,7 +95,8 @@
   --color-selection-bg:#6d28d9; --color-selection-text:#ffffff;
   --color-accent:#6d28d9; --color-accent-hover:#5b21b6;
   --color-success:#14713f; --color-warning:#92580a; --color-danger:#b4232a; --color-info:#1d4ed8;
-  --button-primary-bg:#6d28d9; --button-primary-text:#ffffff; --button-primary-bg-hover:#5b21b6;
+  --button-primary-bg:var(--color-text); --button-primary-text:var(--color-surface);
+  --button-primary-bg-hover:color-mix(in srgb,var(--color-text) 84%,var(--color-surface));
   --shadow-float:0 8px 24px rgba(20,20,21,.16);
   --color-backdrop:rgba(20,20,21,.45); --color-backdrop-soft:rgba(20,20,21,.35);
 }
@@ -108,7 +109,7 @@ input::placeholder,textarea::placeholder{color:var(--color-placeholder);opacity:
 /* Touch par har control kam az kam 44px: button, input aur nav row teeno.
    Desktop (fine pointer) par dense 40px / nav 36px rehta hai. */
 @media (pointer:coarse){
-  :root{--control-height:44px; --nav-row-height:44px}
+  :root{--control-height:var(--control-touch); --nav-row-height:var(--control-touch)}
 }
 
 /* Reduced motion aik hi jagah: transitions ke saath animations bhi band,
@@ -121,3 +122,21 @@ input::placeholder,textarea::placeholder{color:var(--color-placeholder);opacity:
     scroll-behavior:auto!important;
   }
 }
+
+
+/* Shared control and state foundations. Keep the hidden state stronger than
+   any component layout, and leave live regions in the DOM when empty. */
+[hidden]:not([hidden="until-found"]){display:none!important}
+:root{--control-touch:44px;--surface-gap:var(--space-4);--section-gap:var(--space-8)}
+:is(a,button).btn{
+  box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;
+  min-block-size:var(--button-height);border:1px solid transparent;
+  border-radius:var(--button-radius);padding:var(--space-2) var(--space-4);
+  background:var(--button-primary-bg);color:var(--button-primary-text);
+  font-family:var(--font-sans);font-weight:var(--weight-medium);line-height:1.3;
+  text-align:center;text-decoration:none;cursor:pointer;
+  transition:background var(--duration-fast) var(--ease);
+}
+:is(a,button).btn:not(:disabled):hover{background:var(--button-primary-bg-hover);text-decoration:none}
+a.skip:not(:focus){clip-path:inset(50%);inline-size:1px;block-size:1px;min-block-size:0;padding:0;overflow:hidden;white-space:nowrap}
+@media(forced-colors:active){:is(a,button).btn{border-color:ButtonText}}

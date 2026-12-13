@@ -10,9 +10,9 @@ It is built on two skills:
 
 The source file for tokens is `design-tokens.css` — the tool (`index.html`) and the website
 (`website/index.html`) both use it. Hardcoded colors are not allowed.
-There are 84 tokens in total (dead tokens were removed on 2026-12-12). The same file
-also holds the central base rules: body line-height, selection color,
-placeholder color, 44px heights on a coarse pointer, and reduced-motion.
+The same file owns the shared button, hidden state, skip link, selection,
+placeholder, coarse-pointer heights, and reduced-motion rules. Page CSS
+selects variants and changes layout; it does not redefine the primary button.
 
 ## Direction
 
@@ -47,7 +47,7 @@ placeholder color, 44px heights on a coarse pointer, and reduced-motion.
 | Success / warning / danger / info | `--color-success` and so on | #4cc38a / #e5a13d / #f2555a / #93c5fd |
 
 The accent should be only a small percent of the screen: the primary action, selection, one key number.
-On the dark theme the primary button is off-white, and the accent stays in small places.
+Primary buttons are neutral in both themes: graphite on a light surface, off-white on dark. Violet is reserved for branding, navigation selection, links, and focus.
 
 The light theme uses the same semantic tokens, with different values:
 background #f7f7f5, surface #ffffff, raised #efefec, text #171719,
@@ -112,7 +112,7 @@ Layout sizes are tokens too, so a screen size changes one value, not many rules.
 
 | Component | Default | Hover | Active/selected | Disabled |
 |---|---|---|---|---|
-| Button primary | off-white bg, dark text | white bg | scale .98 | muted bg, muted text |
+| Button primary | neutral high-contrast fill | neutral hover fill | native press | muted fill and text |
 | Button secondary | raised bg, control border | border strong | scale .98 | muted text |
 | Card | surface bg, hairline, radius 14 | border strong | — | — |
 | Input | raised bg, control border, placeholder muted | border strong | focus ring | muted text |
@@ -256,3 +256,15 @@ look. This is what the audit found and fixed:
 
 The checklist of 100 things is in DESIGN-CHECKLIST.md, with the verdict for both the website and the tool.
 The fixes of that pass are written there. Partial items were not hidden.
+
+
+## Verified layout patterns
+
+- **Workspace shell:** one centered search affordance. Desktop sidebar and mobile bottom navigation use the same section labels and active-state logic. The mobile header shows a plain search label, not a keycap inside a button.
+- **Workspace page:** page titles use the same 28px semibold scale. Panels and previews share the 14px surface radius; buttons and inputs use the 8px control radius.
+- **Composer:** choose the account, write the caption, then queue the post. Optional caption actions live under Caption tools, and time suggestions sit next to the scheduling fields. The confirmation and validation flow is unchanged. No fixed action stack can obscure the caption.
+- **Setup:** remove list indentation from setup rows; retain the explanation that manual publishing does not require a provider. Metric cards use five columns where they fit and reflow to three or two without horizontal scrolling.
+- **Pages and status:** marketing shares the same primary button and panel corners; an unfocused skip link cannot peek into the viewport. WhatsApp keeps the service controls together and does not show a blank facts region before a response.
+
+Run `CHROMIUM_PATH=… python scripts/qa_design_system.py` for the shared
+app/website control checks across five widths and both themes.
