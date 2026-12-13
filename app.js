@@ -1530,7 +1530,7 @@ function collectComposerDraft({forStorage=false}={}){
     date:v("p-date"),time:v("p-time"),status:v("p-status"),
     media:forStorage&&/^data:/.test(media)?"":media,
     mediaName:!forStorage&&/^data:/.test(media)?localMediaName:"",
-    mediaDropped:(forStorage&&/^data:/.test(media))||(!media&&draftMediaNeedsReattach), /* Cycle 24 (641): phone wali photo draft mein nahi rehti, ye sach saath rehta hai */
+    mediaDropped:(forStorage&&/^data:/.test(media))||(draftMediaNeedsReattach&&!safeUrl(media.trim())&&!dataMediaOk(media.trim())), /* Cycle 24 (641): phone wali photo draft mein nahi rehti, ye sach saath rehta hai */
     comment:v("p-comment"),
     variantX:v("p-variant-x"),variantLi:v("p-variant-li"),variantLiPage:v("p-variant-li-page"),
     type:v("p-type")||"post",tz:v("p-tz")||"Asia/Karachi",
@@ -1642,7 +1642,7 @@ function applyComposerDraft(d){
   renderComposerAssignee(d.assignee||"");
   set("p-text",d.text||"");set("p-date",d.date||"");set("p-time",d.time||"");
   set("p-status",d.status||"draft");set("p-media",d.media||"");
-  draftMediaNeedsReattach=!!d.mediaDropped&&!d.media;
+  draftMediaNeedsReattach=!!d.mediaDropped&&!safeUrl(d.media||"")&&!dataMediaOk(d.media||"");
   mediaRevision++;localMediaName=/^data:/.test(d.media||"")?(d.mediaName||""):"";
   set("p-comment",d.comment||"");set("p-variant-x",d.variantX||"");
   set("p-variant-li",d.variantLi||"");set("p-variant-li-page",d.variantLiPage||"");set("p-type",d.type||"post");
@@ -1816,6 +1816,7 @@ async function addPostInner(){
     return fieldError("The X character counter did not load. Reload or save this post as a draft.",textEl);
   if(["ready","posted"].includes(document.getElementById("p-status").value)&&captionLength(plat,effective)>lim)return fieldError(plat+" allows "+lim.toLocaleString("en")+" characters. Your caption is "+(captionLength(plat,effective)-lim)+" characters over. Shorten it, change platform or save a draft.",captionField);
   const mediaEl=document.getElementById("p-media");
+  if(draftMediaNeedsReattach&&!mediaEl.value.trim())return fieldError("The attachment was not restored. Reattach the file, paste a media link, or choose Continue without media.",mediaEl);
   if(mediaEl.value.trim()&&!safeUrl(mediaEl.value.trim())&&!dataMediaOk(mediaEl.value.trim()))return fieldError("Use an HTTP or HTTPS link, or choose a supported media file within the size limit.",mediaEl); /* Cycle 23 (617) */
   /* Cycle 22 (573): 500 se lamba media link server sync gira deta tha */
   if(safeUrl(mediaEl.value.trim()).length>500)return fieldError("Use a media link of 500 characters or fewer.",mediaEl); /* Cycle 28 (725): asal href ki lambai hai */
@@ -4766,17 +4767,19 @@ function paintComposerMedia(value){
   const link=document.getElementById("p-media"),remove=document.getElementById("remove-media");
   link.hidden=local;
   remove.hidden=!value&&!draftMediaNeedsReattach;
+  remove.textContent=!value&&draftMediaNeedsReattach?"Continue without media":"Remove media";
   document.getElementById("attached-media").textContent=local
     ?(localMediaName||(/^data:video\//i.test(value)?"Attached video":"Attached image"))+" • stored in this browser only"
-    :"";
+    :!value&&draftMediaNeedsReattach?"Your previous attachment was not restored. Reattach it or add a media link.":"";
 }
 function removeComposerMedia(){
+  const missing=draftMediaNeedsReattach&&!document.getElementById("p-media").value;
   mediaRevision++;localMediaName="";draftMediaNeedsReattach=false;
   const link=document.getElementById("p-media");
   link.value="";
   document.getElementById("p-media-file").value="";
   clearChangedComposerFieldError("p-media","remove-media");
-  renderPreview();saveComposerDraft();link.focus();toast("Media removed.");
+  renderPreview();saveComposerDraft();link.focus();toast(missing?"This post will be saved without media.":"Media removed.");
 }
 function loadMediaPreview(btn){
   const box=btn.closest(".pv-media-box");
@@ -5319,7 +5322,7 @@ function paintDraftState(){
 }
 ["p-text","p-media","p-comment","p-date","p-time","p-variant-x","p-variant-li","p-variant-li-page"]
   .forEach(id=>document.getElementById(id).addEventListener("input",()=>{
-    if(id==="p-media"){draftMediaNeedsReattach=false;localMediaName="";mediaRevision++;}
+    if(id==="p-media"){localMediaName="";mediaRevision++;}
     saveComposerDraft();
   }));
 window.addEventListener("beforeunload",e=>{
