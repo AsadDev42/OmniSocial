@@ -279,9 +279,13 @@ test('Server repeat draft and stop stay within the source workspace', async () =
   assert.equal(created.json.post.workspace_id,wsId);
   assert.notEqual(created.json.post.id,lookalike.json.id);
   assert.equal(created.json.post.status,'draft');
+  const promoted=await call('PUT',`/api/posts/${created.json.post.id}`,{status:'ready'},owner.token);
+  assert.equal(promoted.status,200);
   const again=await call('POST',url,{action:'draft',date:dest},owner.token);
   assert.equal(again.status,200);
   assert.equal(again.json.post.id,created.json.post.id);
+  assert.equal(again.json.post.status,'ready');
+  assert.equal(again.json.created,false);
   const stop=await call('POST',url,{action:'stop'},owner.token);
   assert.equal(stop.status,200);
   assert.equal(stop.json.post.recycle,0);

@@ -647,7 +647,7 @@ const clonePost=p=>Object.assign({},p,{
   variants:p.variants&&typeof p.variants==="object"?Object.assign({},p.variants):{}});
 function sameRepeatDraft(candidate,source,date){
   const fields=p=>JSON.stringify(Object.entries(p.variants||{}).filter(([,text])=>text).sort(([a],[b])=>a.localeCompare(b)));
-  return candidate.id!==source.id&&candidate.status==="draft"&&candidate.date===date
+  return candidate.id!==source.id&&candidate.date===date
     &&isLocalPersonalPost(candidate)&&isLocalPersonalPost(source)
     &&candidate.platform===source.platform&&sameAccount(candidate.account,source.account)
     &&candidate.text===source.text&&(candidate.comment||"")===(source.comment||"")
@@ -2428,7 +2428,7 @@ async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toa
       if(!target)note=". The repeat date was out of range. No copy was made.";
       else if(posts.length>=5000)note=". No repeat copy was made because the queue is full."; /* Cycle 37 (910) */
       else if(posts.some(x=>sameRepeatDraft(x,p,target)) /* Cycle 30 (756) */)
-        note=". A draft already exists for "+target;
+        note=". A matching post already exists for "+target;
       else{const copy=makeLocalRepeat(p,target);
         recycleCopyId=copy.id;posts.push(copy);
         note=". Repeat saved as a draft for "+target;}}
@@ -2458,7 +2458,7 @@ async function commitServerRepeat(source,action,date){
     const result=await beFetch("/api/posts/"+serverPostId+"/repeat",{method:"POST",body:JSON.stringify({action,...(date?{date}:{})})});
     const row=result.post;
     if(!row||!serverId(row.id)||String(row.workspace_id||"")!==String(source.workspace_id||"")
-      ||(action==="stop"?(+row.id!==+serverPostId||Number(row.recycle)!==0):((+row.id===+serverPostId)||row.status!=="draft"||row.date!==date)))
+      ||(action==="stop"?(+row.id!==+serverPostId||Number(row.recycle)!==0):((+row.id===+serverPostId)||!Object.hasOwn(STATUS_LABEL,row.status)||(result.created&&row.status!=="draft")||row.date!==date)))
       return toast("The server did not confirm this repeat change. Refresh before trying again.");
     const match=posts.find(p=>Number(p.server_id)===Number(row.id));
     const updated=sanitizePosts([{...row,id:match?.id||uid(),server_id:row.id,order:row.sort_order||0,
@@ -2469,7 +2469,7 @@ async function commitServerRepeat(source,action,date){
     renderPosts();renderDash();
     toast((action==="stop"?"Future repeat drafts stopped on this post. Existing drafts were kept."
       :result.created?"Repeat draft saved for "+updated.date+" in "+(source.workspace_id?"this workspace.":"your server queue.")
-      :"A matching draft already exists for "+updated.date+". No duplicate was made.")
+      :"A matching post already exists for "+updated.date+". No duplicate was made.")
       +(saved?"":" Refresh to reload the server copy."));
   }catch(e){toast(e.status===403?"You do not have permission to change repeats in this workspace."
     :e.status===409?e.message:"Could not confirm the repeat change. Refresh the queue before trying again.");}
@@ -2496,7 +2496,7 @@ async function recyclePost(id){
     return commitServerRepeat(p,"draft",target);
   }
   if(posts.some(x=>sameRepeatDraft(x,p,target)))
-    return toast("A matching draft already exists for "+target+". No duplicate was made.");
+    return toast("A matching post already exists for "+target+". No duplicate was made.");
   if(posts.length>=5000)return toast("The queue is full (5,000 posts). Remove old posts to make room."); /* Cycle 35 (872) */
   posts.push(makeLocalRepeat(p,target));
   if(!store.set("sm-posts",posts)){posts.pop();return;}
