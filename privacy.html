@@ -41,15 +41,15 @@
 <main class="wrap" id="main" tabindex="-1">
   <h1>Privacy</h1>
   <p class="updated">Last updated: 12 December 2026</p>
-  <p>Short version: by default OmniSocial has no account, no server and no tracking. There's nothing to collect. The one exception is the optional backend, explained below, and it only ever runs if you set it up yourself.</p>
+  <p>The default browser app does not require an account or connect to an OmniSocial backend. Optional server and provider features have separate data flows described below.</p>
   <h2>Your data, by default</h2>
-  <p>Posts, outreach notes, account notes and analytics records live in your own browser, in localStorage. They don't leave your device unless you export a backup file yourself. Clearing your browser data deletes them, so export a backup from the Library now and then.</p>
+  <p>Posts, outreach notes, account notes and analytics records live in your own browser, in localStorage. A backup downloads a file to your device. Opening links, loading an external media preview, or checking a configured companion service contacts that destination. Clearing browser data deletes local records; keep a personal backup if needed.</p>
   <h2>The optional backend</h2>
-  <p>The code includes an optional backend you can run yourself (Node and SQLite, in the <code>backend</code> folder on GitHub). I don't run a public OmniSocial server, and the hosted tool doesn't connect to one on its own. If you run that backend, or connect the tool to a backend someone else runs, then the data you sync is stored on that server, under an account with your email and a hashed password, and whoever runs that server can access its database. Only connect to a backend you trust, ideally your own.</p>
+  <p>The code includes an optional backend you can run yourself (Node and SQLite, in the <code>backend</code> folder on GitHub). The public Pages app does not include a backend and does not connect to one on its own. If you run that backend, or connect the tool to a backend someone else runs, then the data you sync is stored on that server, under an account with your email and a hashed password, and whoever runs that server can access its database. Only connect to a backend you trust, ideally your own.</p>
   <h2>Passwords</h2>
-  <p>OmniSocial never asks for a social media password. If you connect accounts through an MCP service such as BulkPublish, that connection happens on that service's connect screen, and the API key stays in your local config file, never in this tool or its code. Anything you then publish through that service is handled under that service's own privacy policy, not this one.</p>
+  <p>OmniSocial never asks for a social media password. If you connect accounts through an MCP service such as BulkPublish, that connection happens on that service's connect screen, and credentials belong in private provider or backend configuration, not the public app or repository. Anything you then publish through that service is handled under that service's own privacy policy, not this one.</p>
   <h2>Tracking</h2>
-  <p>No analytics, no cookies, no pixels on this site or in the tool. The only thing stored in your browser besides your own tool data is your light or dark theme choice.</p>
+  <p>The default site does not add advertising pixels or tracking cookies. Browser storage also holds preferences such as theme, time zone and queue times. A separately configured server or companion has its own records. Team posts are fetched for the authorized session and excluded from Personal backups.</p>
   <h2>Contact</h2>
   <p>Asad Farooq, Pixel2Tech, Lahore. <a href="https://pixel2tech.com" target="_blank" rel="noopener noreferrer">pixel2tech.com</a></p>
   <p class="links"><a href="index.html">Open the tool</a><a href="website/">Back to the OmniSocial website</a><a href="terms.html">Terms</a><a href="help.html">Help</a></p>

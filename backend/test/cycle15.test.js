@@ -213,7 +213,7 @@ test('Cycle15 408/413/414: MCP rok, docs ginati, cache naya', () => {
   assert.ok(mcp.includes('Editor sirf apni post ka result likh sakta hai'));
   assert.ok(mcp.includes('MCP wali post bhi line ke akhir mein lagti'));
   const backend = fs.readFileSync(path.join(root, 'BACKEND.md'), 'utf8');
-  assert.ok(backend.includes('kul 70 endpoints'), 'endpoint ginati sach hai');
+  assert.ok(backend.includes('The public GitHub Pages app does not run this service.'), 'the backend guide distinguishes Pages from a server');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.ok(sw.includes('omnisocial-v41'), 'naya shell cache');
 });

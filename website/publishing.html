@@ -62,17 +62,17 @@
   <section id="mcp">
     <h2>Optional publishing setup</h2>
     <div class="body">
-      <p>The browser version helps you prepare and copy posts. Direct publishing requires a separately configured backend and a supported, connected provider. Check the <a href="https://github.com/AsadDev42/OmniSocial/blob/HEAD/MCP-CONNECT.md" target="_blank" rel="noopener noreferrer">publishing setup guide</a> before depending on it.</p>
+      <p>The browser version helps you prepare and copy posts. Direct publishing requires a separately configured backend and a supported, connected provider. This release has not verified a real publishing account. Read the <a href="https://github.com/AsadDev42/OmniSocial/blob/HEAD/MCP-CONNECT.md" target="_blank" rel="noopener noreferrer">publishing setup guide</a> before depending on it.</p>
     </div>
     <ol class="steps">
-      <li><b>Create a free <a href="https://app.bulkpublish.com" target="_blank" rel="noopener noreferrer">BulkPublish account</a>.</b> Check the provider's current limits before signing up.</li>
-      <li><b>Connect your social accounts:</b> Instagram, Facebook Page, Facebook Group, LinkedIn Profile, LinkedIn Page, YouTube, TikTok, X (Twitter), Threads, Pinterest, Snapchat, WhatsApp Business, Telegram Channel, Discord, Reddit, Google Business Profile, Bluesky, Mastodon, Tumblr. Check the provider’s supported channels first. Facebook Groups are manual. WhatsApp Business handles messages, not feed posts.</li>
+      <li><b>Check provider support and pricing.</b> Confirm that the provider supports the account and post type you need before signing up.</li>
+      <li><b>Connect the exact supported account.</b> Facebook Groups use manual handoff. WhatsApp Business messaging runs separately from the post queue.</li>
       <li><b>Keep the provider key in your private configuration.</b> Follow the setup guide. Do not put keys in the tracked <code>mcp.json</code> or commit a key to Git.</li>
       <li><b>Verify the connection before scheduling.</b> A ready post in OmniSocial is not proof that it was published.</li>
     </ol>
     <div class="quote">
-      <p>Example requests after configuration:</p>
-      <p><b>“Schedule this reel on @pixel_2tech tomorrow at 9, take the caption from the ready post in my queue.”</b></p>
+      <p>Examples of planning requests:</p>
+      <p><b>“Prepare a reel draft for tomorrow at 9 with this caption.”</b></p>
       <p><b>“Which brand follow-ups are due this week?”</b></p>
     </div>
   </section>
