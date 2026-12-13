@@ -58,7 +58,7 @@ browser data formats, provider boundaries, and existing features.
 | ---: | --- | --- |
 | 01 | Is the visual hierarchy purposeful on first open, not decorative? | Pass after rejection and retest |
 | 02 | Is there one consistent typography, spacing and control system? | Pass, sampled screens |
-| 03 | Do neutral light and dark themes work with color as accent? | Pending |
+| 03 | Do neutral light and dark themes work with color as accent? | Pass after rejection and retest |
 | 04 | Do focus, selected, error, disabled and empty states have meaning? | Pending |
 | 05 | Can dense screens breathe without wasting mobile space? | Pending |
 | 06 | Does the marketing site look like the actual product, and are claims honest? | Pending |
@@ -107,9 +107,12 @@ browser data formats, provider boundaries, and existing features.
 
 ## Results
 
-**2/48 independent passes accepted.** The remaining 46 are pending; this is not an Agency sign-off.
+**3/48 independent passes accepted.** The remaining 45 are pending; this is not an Agency sign-off.
 
 - **Pass 01 / independent first-open design reviewer.** Initial review rejected UI tree `e9d6ea1b7677fa413ccd35efb8004e799fdfdda3` for signed-out Team controls that could not complete a server job, an empty-Queue detour for Plan a post, and an unavailable WhatsApp service presented with a direct dashboard action. A follow-up also rejected a cramped mobile Service URL field. Fixes: show the real sign-in step, route first-time scheduling to Compose, favor WhatsApp setup before dashboard, and stack the URL field above actions. Independent Chromium rechecked the same UI assets at 320 and 390 px: page heading visible on direct and bottom-nav entry; URL usable at 254/324 px; Team local Add and sign-in present; signed-out online controls hidden. Desktop visual review used 1440 px. The title clipping observed in an earlier capture was after disclosure scrolling, not on page entry. UI retest tree `25545001f3078c963d4b56b7a1ee4b5994df243b`, prior to non-UI test-budget and ledger changes. No live WhatsApp delivery verified.
 - Supporting implementation smoke proves a newly created personal draft survives reload and the exact ID opens from Queue and Calendar at 390 and 1440 px. An actual synthetic Add team member action saves across reload. Separate authenticated loopback invitation and assignment scripts verify those paths with distinct roles. Visual check covers 22 pages/routes at five widths in light and dark. The eight prior baseline failures remain open until individually classified and retested.
 
 - **Pass 02 / independent typography, spacing and primary-control reviewer.** Independently ran Chromium on exact UI tree `fcf33baa6e4e9f11ea1aca2e01a11ad367acef90`: Overview, Compose, WhatsApp, public Home and Pricing at 390 and 1440 px in light and dark (20 views, no horizontal overflow). Verified the common system font, 600 heading weight, neutral primary colors, 8 px control corners, 500 action weight, matching mobile page insets and consistent desktop app heading alignment. Larger marketing heroes and buttons were intentional variants. Accepted this sampled scope only; not coverage of every component, final certification or real provider behavior.
+
+- **Pass 03 / independent theme and non-text contrast reviewer.** Rejected dim public preview input borders (1.39:1 light, 1.47:1 dark) and ambiguous selected demo tabs. Reused the actual shared control border and added a distinct accent underline without replacing keyboard focus. Independently retested website CSS blob `5ebe684bf7bf5a1f669f47a520588c02c1c563a9` at 390/1440 in both themes: input border 3.41:1 light / 3.93:1 dark; selected indicator 7.80:1 / 5.76:1 against tab fill. Arrow key selection retained a separate focus ring. Public-to-app theme selection persists on reload. This is sampled, not full accessibility or hosted certification.
+- Separate real loopback finding (not an extra reviewer): direct Calendar entry previously failed to render verified Team workspace and posts after async loading. Refreshed active Calendar after authorized workspace/post reads; existing permissions unchanged. New browser test proves editor submits, owner sees same date/record, owner approves and both see Ready after reload at 390/1440, without publishing. The old fixture-based checks still require individual disposition.

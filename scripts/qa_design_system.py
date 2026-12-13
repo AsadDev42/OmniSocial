@@ -85,6 +85,31 @@ with sync_playwright() as playwright:
                 expect(page.get_by_role("navigation", name="Primary navigation")).to_be_visible()
             page.goto(domain + "/website/")
             page.mouse.move(0, 0)
+            # Visible input boundaries and selected tabs must not rely on decorative lines.
+            contrast = page.evaluate("""() => {
+                const nums = css => css.match(/[0-9.]+/g).map(Number);
+                const lum = color => color.slice(0,3).map(c => {
+                    c /= 255;
+                    return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+                }).reduce((sum,c,i) => sum + c * [.2126,.7152,.0722][i], 0);
+                const contrast = (a,b) => {
+                    const x = lum(a), y = lum(b);
+                    return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);
+                };
+                const body = nums(getComputedStyle(document.body).backgroundColor);
+                const fields = ['#try-platform','#try-text','#try-media'].map(sel => {
+                    const style = getComputedStyle(document.querySelector(sel));
+                    const border = nums(style.borderTopColor), fill = nums(style.backgroundColor);
+                    const alpha = border[3] ?? 1;
+                    const rendered = border.slice(0,3).map((channel,i) => channel * alpha + fill[i] * (1-alpha));
+                    return contrast(rendered,body);
+                });
+                const tab = document.querySelector('.demo-tab[aria-selected=true]');
+                const tabStyle = getComputedStyle(tab);
+                const selected = getComputedStyle(tab,'::after');
+                return {fields, selected: contrast(nums(selected.backgroundColor), nums(tabStyle.backgroundColor))};
+            }""")
+            assert min(contrast["fields"]) >= 3 and contrast["selected"] >= 3, (width, theme, contrast)
             site_button = page.locator(".hero .btn")
             assert site_button.evaluate("e => getComputedStyle(e).borderRadius") == radius
             expect(site_button).to_have_css("background-color", color)
