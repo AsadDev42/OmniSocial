@@ -830,6 +830,7 @@ function openSection(name,{mode="push",scroll=true}={}){
   if(page==="connect")loadConnections();
   if(page==="team")loadTeam();
   if(page==="queue"){loadPublishQueue();loadShareLinks();if(backend.token)refreshWorkspaceOnFocus();}
+  if(page==="calendar"&&backend.token)refreshWorkspaceOnFocus();
   if(page==="composer"){renderComposerWorkspace();renderCustomItems();}
   syncBottom(name);
   if(name==="settings")requestAnimationFrame(()=>{
@@ -3195,6 +3196,7 @@ async function loadWorkspaces(){
   }
   renderComposerWorkspace();loadVerifiedWorkspaceDraft();
   if(document.getElementById("s-queue").classList.contains("active"))preserveFocus(renderPosts);
+  if(document.getElementById("s-calendar").classList.contains("active"))preserveFocus(renderCal);
   return workspaces;
 }
 async function switchWorkspace(id){
@@ -3275,6 +3277,7 @@ async function mergeTeamPosts(){
     });
     if(changed)store.set("sm-posts",posts); // Persists only Personal posts; shared content stays in session memory.
     if(changed||document.getElementById("s-queue").classList.contains("active")){renderPosts();renderDash();}
+    if(changed&&document.getElementById("s-calendar").classList.contains("active"))preserveFocus(renderCal);
   }catch(e){/* team posts na ayen to local queue waisi hi chalti hai */}
 }
 async function viewDeliveryStatus(postId){
@@ -3378,7 +3381,7 @@ async function refreshWorkspaceOnFocus(){
   if(!backend.token||document.visibilityState==="hidden"||document.querySelector("dialog[open]")
     ||workspaceRecheckBusy||Date.now()<nextWorkspaceRecheck)return;
   const active=document.querySelector(".section.active")?.id;
-  if(!["s-team","s-queue","s-composer","s-accounts","s-connect"].includes(active))return;
+  if(!["s-team","s-queue","s-composer","s-accounts","s-connect","s-calendar"].includes(active))return;
   nextWorkspaceRecheck=Date.now()+1500;workspaceRecheckBusy=true;
   try{
     if(active==="s-team")await loadTeam();
