@@ -2189,22 +2189,26 @@ async function sharePostLink(id){
   if(!canEditPost(p))return toast("This workspace post is read-only for your role.");
   const serverId=p.server_id;
   if(!backend.token||!serverId)return toast("Sign in and sync the post to the server before creating a share link.");
-  if(shareCreationInProgress.has(serverId))return;
-  shareCreationInProgress.add(serverId);
+  const epoch=authEpoch,server=backend.url,token=backend.token,lock=epoch+":"+serverId;
+  const current=()=>epoch===authEpoch&&server===backend.url&&token===backend.token;
+  if(shareCreationInProgress.has(lock))return;
+  shareCreationInProgress.add(lock);
   try{
     if(!(await askConfirm("Create a 14-day client review link for "+p.platform+(p.account?" ("+p.account+")":"")+
       "? Anyone with the link can see the caption and media and leave a decision. Client feedback will not schedule or publish the post. The link is shown once.",{safeDefault:true})))return;
+    if(!current())return;
     const d=await beFetch("/api/posts/"+serverId+"/share",{method:"POST",body:JSON.stringify({days:14,feedback_only:true})});
+    if(!current())return;
     if(!d.token||d.feedback_only!==true){
       const unexpectedId=Number(d.id);
       if(Number.isSafeInteger(unexpectedId)&&unexpectedId>0){try{await beFetch("/api/share/"+unexpectedId,{method:"DELETE"});}catch(e){}}
       return toast("The server did not confirm a feedback-only link. Update the server before sharing.");
     }
-    const link=location.origin+location.pathname+"?share="+encodeURIComponent(d.token)+"&be="+encodeURIComponent(backend.url);
+    const link=location.origin+location.pathname+"?share="+encodeURIComponent(d.token)+"&be="+encodeURIComponent(server);
     showCreatedShareLink(link,String(d.expires_at||"").slice(0,10));
     loadShareLinks();
-  }catch(e){toast("Could not create a feedback-only review link. Check your server and try again.");}
-  finally{shareCreationInProgress.delete(serverId);}
+  }catch(e){if(current())toast("Could not create a feedback-only review link. Check your server and try again.");}
+  finally{shareCreationInProgress.delete(lock);}
 }
 let shareNewsCount=0;
 async function loadShareLinks(){
@@ -2278,12 +2282,17 @@ async function loadShareLinks(){
   }
 }
 async function revokeShareLink(id,btn){
+  const epoch=authEpoch,token=backend.token,url=backend.url;
+  const current=()=>epoch===authEpoch&&token===backend.token&&url===backend.url;
+  if(!token)return;
   if(!(await askConfirm("Revoke this link? The client will lose access to the post.")))return;
+  if(!current())return;
   return withBusy(btn,async()=>{
     try{
       await beFetch("/api/share/"+id,{method:"DELETE"}); /* Cycle 20 (525): asal revoke rasta yehi hai */
+      if(!current())return;
       toast("Share link revoked.");await loadShareLinks();
-    }catch(e){toast("Could not revoke the link: "+e.message);}
+    }catch(e){if(current())toast("Could not revoke the link: "+e.message);}
   });
 }
 function copyAllPlatforms(){
