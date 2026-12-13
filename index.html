@@ -156,6 +156,10 @@
         <div class="field sr-only" aria-hidden="true"><label class="flabel" for="p-platform">Platform</label>
           <select id="p-platform" tabindex="-1"><option>Instagram</option><option>LinkedIn</option><option>Facebook</option><option>YouTube</option><option>TikTok</option><option>X (Twitter)</option><option>Threads</option></select></div>
         <h3 class="composer-settings-title">Media and schedule</h3>
+<div class="field" id="wa-compose-next" hidden>
+<p class="hintline">WhatsApp messages and templates are not feed posts. Save a draft here or use WhatsApp Automation.</p>
+<button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["whatsapp"]'>Open WhatsApp Automation</button>
+</div>
         <div class="field"><label class="flabel" for="p-type">Post type</label>
           <select id="p-type"><option value="post">Post</option><option value="reel">Reel / Short</option><option value="story">Story</option><option value="carousel">Carousel</option><option value="video">Long video</option><option value="text">Text only</option></select></div>
         <div class="field"><label class="flabel" for="p-date">Date</label><input type="date" id="p-date" aria-label="Post date"></div>
@@ -200,32 +204,32 @@
         <p class="hintline" id="media-hint"></p>
       </div>
       <div class="composer-review panel" aria-labelledby="composer-review-title">
-        <div><h3 id="composer-review-title" tabindex="-1">Review and save</h3><p class="hintline">Saving to the queue does not publish a post.</p></div>
-        <div class="row composer-actions">
-          <button type="button" class="btn" id="add-post-btn" data-act="addPost" data-ev="click">Add to queue</button>
-          <button type="button" class="ghost" id="cancel-edit" hidden data-act="cancelEdit" data-ev="click">Cancel editing</button>
-          <button type="button" class="plain" id="discard-draft" hidden data-act="discardComposerDraft" data-ev="click">Discard draft</button>
-        </div>
-        <div class="row composer-actions" id="draft-conflict" hidden>
-          <button type="button" class="ghost" id="load-latest-draft" data-act="loadLatestPersonalDraft" data-ev="click">Load saved draft</button>
-          <button type="button" class="plain" id="keep-tab-draft" data-act="keepThisPersonalDraft" data-ev="click">Keep this tab’s draft</button>
-        </div>
-      </div>
-      <div class="composer-extra">
-        <h2 class="sectitle">Templates</h2>
-        <p class="sub mb3">Insert into the main caption.</p>
-        <div class="list" id="templates"></div>
-        <h2 class="sectitle">Bulk composer</h2>
-        <p class="sub mb3">One post per line. Use <b>2026-12-20 | Instagram | caption</b> to schedule in the Composer time zone. To pick a different saved account, use <b>2026-12-20 | Instagram | Account: @handle | caption</b>. Undated lines become drafts.</p>
-        <label class="flabel" for="bulk-text">One post per line</label>
-        <textarea id="bulk-text" autocapitalize="off" spellcheck="false" aria-label="Bulk posts, one per line" placeholder="2026-12-20 | Instagram | Before vs after reel&#10;2026-12-21 | LinkedIn | What I learned after five years of editing&#10;This line has no date" class="bulkarea"></textarea>
-        <div class="row mt3">
-          <button type="button" class="btn" data-act="bulkAdd" data-ev="click">Add all to queue</button>
-          <span class="meta-text" id="bulk-count" role="status"></span>
-      </div>
-        <div class="skippedlist" id="bulk-skipped" role="status"></div>
-      </div>
-    </div>
+<div><h3 id="composer-review-title" tabindex="-1">Review and save</h3><p class="hintline">Saving to the queue does not publish a post.</p></div>
+<div class="row composer-actions">
+<button type="button" class="btn" id="add-post-btn" data-act="addPost" data-ev="click">Add to queue</button>
+<button type="button" class="ghost" id="cancel-edit" hidden data-act="cancelEdit" data-ev="click">Cancel editing</button>
+<button type="button" class="plain" id="discard-draft" hidden data-act="discardComposerDraft" data-ev="click">Discard draft</button>
+</div>
+<div class="row composer-actions" id="draft-conflict" hidden>
+<button type="button" class="ghost" id="load-latest-draft" data-act="loadLatestPersonalDraft" data-ev="click">Load saved draft</button>
+<button type="button" class="plain" id="keep-tab-draft" data-act="keepThisPersonalDraft" data-ev="click">Keep this tab’s draft</button>
+</div>
+</div>
+<div class="composer-extra">
+<h2 class="sectitle">Templates</h2>
+<p class="sub mb3">Insert into the main caption.</p>
+<div class="list" id="templates"></div>
+<h2 class="sectitle">Bulk composer</h2>
+<p class="sub mb3">One post per line. Use <b>2026-12-20 | Instagram | caption</b> to schedule in the Composer time zone. To pick a different saved account, use <b>2026-12-20 | Instagram | Account: @handle | caption</b>. Undated lines become drafts.</p>
+<label class="flabel" for="bulk-text">One post per line</label>
+<textarea id="bulk-text" autocapitalize="off" spellcheck="false" aria-label="Bulk posts, one per line" placeholder="2026-12-20 | Instagram | Before vs after reel&#10;2026-12-21 | LinkedIn | What I learned after five years of editing&#10;This line has no date" class="bulkarea"></textarea>
+<div class="row mt3">
+<button type="button" class="btn" data-act="bulkAdd" data-ev="click">Add all to queue</button>
+<span class="meta-text" id="bulk-count" role="status"></span>
+</div>
+<div class="skippedlist" id="bulk-skipped" role="status"></div>
+</div>
+</div>
   </section>
 
   <section id="s-queue" class="section">

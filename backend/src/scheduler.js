@@ -456,6 +456,9 @@ const normHandle = (v) => String(v || '').trim().normalize('NFC')
   .toLowerCase().replace(/^@+/, '');
 
 async function publishPost(post, env = process.env, opts = {}) {
+  if (post.platform === 'WhatsApp Business') return {
+    state: 'copy_paste', detail: 'WhatsApp Business uses messages and templates. Open WhatsApp Automation. No feed post was sent.',
+  };
   const key = env.BULKPUBLISH_API_KEY;
   if (!key) return { state: 'copy_paste', detail: 'API key nahi hai, copy-paste mode' };
   if (post.platform === 'X (Twitter)' && parseTweet(String(effectiveText(post) || '')).weightedLength > 280) {

@@ -264,6 +264,7 @@ test('BulkPublish mock: mustaqbil post aur unsupported platform copy-paste, koi 
     for (const platform of ['Facebook Group', 'WhatsApp Business', 'Reddit']) {
       const out = await publishPost(duePost({ platform }), m.env, {});
       assert.strictEqual(out.state, 'copy_paste', platform);
+      if (platform === 'WhatsApp Business') assert.match(out.detail, /No feed post was sent/);
     }
     assert.strictEqual(m.requests.length, 0, 'provider ko koi call nahi gayi');
   } finally { await m.close(); }

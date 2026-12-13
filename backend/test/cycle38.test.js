@@ -70,6 +70,15 @@ test('Cycle38 918/919/920: platform separator, enum aur timezone canonical banta
     assert.strictEqual(made.json.platform, want);
     assert.strictEqual(made.json.status, 'draft');
   }
+  const message = await call('POST', '/api/posts', {
+    platform: 'WhatsApp Business', text: 'Message-only boundary', status: 'draft',
+  }, owner.token);
+  assert.equal(message.status, 201);
+  for (const status of ['ready', 'posted']) {
+    const changed = await call('PUT', '/api/posts/' + message.json.id, { status, date: '2099-01-01' }, owner.token);
+    assert.equal(changed.status, 400);
+    assert.match(changed.json.error, /WhatsApp Automation/);
+  }
   const post = await call('POST', '/api/posts',
     { platform: 'Instagram', text: 'enum38', status: 'draft', post_type: ' Reel ', timezone: 'PKT' },
     owner.token);

@@ -473,6 +473,11 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
   }
   // Cross-field rules (PUT par existing row se merge karke check)
   const merged = { ...(existing || {}), ...out };
+  if (resourceName === 'posts' && merged.platform === 'WhatsApp Business'
+      && ['ready', 'posted'].includes(merged.status)
+      && (!existing || merged.status !== existing.status || merged.platform !== existing.platform)) {
+    return { error: 'WhatsApp Business uses messages and templates. Use WhatsApp Automation instead of scheduling a feed post.' };
+  }
   if (resourceName === 'posts' && merged.status === 'ready' && !merged.date) {
     return { error: 'Ready post ke liye date lazmi hai' };
   }
