@@ -98,6 +98,20 @@ with sync_playwright() as p:
         editor_row = cp.locator("#posts .item").filter(has_text=caption)
         expect(editor_row).to_contain_text("In review")
         expect(editor_row.get_by_role("button", name="Approve", exact=True)).to_have_count(0)
+        cp.goto(BASE + "#composer")
+        cp.locator("#p-text").fill("Unrelated personal draft remains separate")
+        cp.goto(BASE + "#queue")
+        editor_row.get_by_role("button", name="Edit", exact=True).click()
+        expect(cp.locator("#p-text")).to_have_value(caption)
+        amended = caption + " amended by editor"
+        cp.locator("#p-text").fill(amended)
+        cp.locator("#add-post-btn").click()
+        expect(cp.locator("#toast")).to_contain_text("Team post saved")
+        expect(cp.locator("#p-text")).to_have_value("Unrelated personal draft remains separate")
+        amended_row = post_with_caption(owner, amended)
+        assert amended_row["id"] == saved["id"] and amended_row["status"] == "review"
+        caption = amended
+        editor_row = cp.locator("#posts .item").filter(has_text=caption)
         reviewer = context(browser, width, owner_email, owner)
         rp = reviewer.new_page()
         month_day(rp, width, "In review")

@@ -6233,9 +6233,34 @@ function cmdData(){
   items.push({label:"Export backup",where:"Action",run:()=>exportData()});
   items.push({label:"Switch theme",where:"Action",run:()=>themeBtn.click()});
   items.push({label:"Settings",where:"Section",run:()=>document.getElementById("nav-settings").click()});
-  posts.slice().sort((a,b)=>b.id-a.id).forEach(p=>items.push({
-    label:p.platform+" — "+sliceChars(p.text,60) /* Cycle 21 (559) */,sub:STATUS_LABEL[p.status]+(p.date?", "+p.date:""),
-    where:"Post",keywords:[p.text,effectiveVariant(p),p.account,assigneeOf(p)?.name].map(x=>String(x||"").slice(0,4000)).join(" "),run:()=>editPost(p.id)}));
+  const postGroups=new Map();
+  const postRows=posts.slice().sort((a,b)=>b.id-a.id).map(p=>{
+    const label=p.platform+" — "+sliceChars(p.text,60);
+    const detail=[p.account||"No account",STATUS_LABEL[p.status],p.date?[p.date,p.time||""].filter(Boolean).join(" "):""].filter(Boolean).join(" · ");
+    const entry={label,sub:detail,where:"Post",
+      keywords:[p.text,effectiveVariant(p),p.account,assigneeOf(p)?.name].map(x=>String(x||"").slice(0,4000)).join(" "),run:()=>editPost(p.id)};
+    const key=JSON.stringify([label,detail]);
+    const group=postGroups.get(key)||[];
+    group.push({entry,caption:Array.from(p.text||""),id:p.id});postGroups.set(key,group);
+    return entry;
+  });
+  // Add a readable caption fragment only when normal search rows collide.
+  for(const group of postGroups.values())if(group.length>1){
+    const first=group[0].caption;
+    let shared=first.length;
+    for(const row of group){
+      let n=0;while(n<shared&&n<row.caption.length&&first[n]===row.caption[n])n++;
+      shared=n;
+    }
+    const fragments=group.map(row=>row.caption.slice(shared,shared+34).join("").trim()||"End of caption");
+    const shownCounts=new Map();
+    for(const fragment of fragments)shownCounts.set(fragment,(shownCounts.get(fragment)||0)+1);
+    group.forEach((row,i)=>{
+      const fragment=fragments[i];
+      row.entry.sub=(shownCounts.get(fragment)>1?"Post "+row.id+" · ":"")+fragment+" · "+row.entry.sub;
+    });
+  }
+  items.push(...postRows);
   PLATFORMS.forEach((p,i)=>items.push({label:p.name+" "+p.user,where:"Account",
     run:()=>{
       document.getElementById("acc-search").value=p.user;
