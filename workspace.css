@@ -79,3 +79,7 @@ html[data-theme="light"] .shell-brand .mark-dark{display:none}
 .analytics-workbench .an-range{margin-block-start:0}
 #library-backup-title{scroll-margin-top:100px}
 @media(max-width:1000px){.team-access-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:460px){
+ .account-workbench .toolbar{display:grid;grid-template-columns:minmax(0,1fr)}
+ .account-workbench .toolbar :is(input,select){inline-size:100%;max-inline-size:100%}
+}
