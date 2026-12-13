@@ -456,65 +456,66 @@
     <p class="sub">The tool runs in test mode and sends no real messages until you connect a number. See <code>whatsapp-tool/README.md</code> for details.</p>
   </section>
 
-  <section id="s-team" class="section">
-    <div class="pagehead">
-      <div>
-        <div lang="en" class="employee-copy"><h2 class="pagetitle">Team members</h2>
-        <p class="sub">Assign drafts locally, or invite people to an online workspace.</p></div>
-      </div>
-      <button type="button" class="btn" id="emp-open" lang="en" aria-haspopup="dialog" aria-controls="emp-dialog" data-act="toggleEmployeeForm" data-ev="click">Add team member</button>
-    </div>
-    <div class="panel team-local"><h2 class="sectitle" id="emp-title" lang="en">Local team members</h2>
-      <p class="hintline">For assignments on this device. Adding someone here does not give them online access.</p>
-      <div class="list" id="emp-list"></div>
-    </div>
-    <h2 class="sectitle">Workspace access</h2>
-    <p class="sub">Editors submit posts for review. Admins and owners can approve them; viewers have read-only access. Sign in to use online workspaces.</p>
-    <div class="panel mb6">
-      <div class="fwmed" id="team-ws-name">Workspace</div>
-      <div class="desc statusline" id="team-status" role="status"></div>
-      <div class="team-server-entry" id="team-server-entry"><button type="button" class="btn" data-act="openSettings" data-ev="click" data-args='[true]'>Sign in to the server</button></div>
-      <div id="team-online-controls" hidden><div class="row mb3">
-        <label class="flabel nomargin" for="team-ws-select">Select a workspace</label>
-        <select id="team-ws-select" aria-label="Select a workspace" class="sel-ws" data-act="switchWorkspace" data-ev="change" data-args='["$value"]'>
-          <option value="">Sign in to load workspaces</option>
-        </select>
-      </div>
-      <div class="row">
-        <input id="team-new-ws" required autocapitalize="words" aria-label="New workspace name" placeholder="Workspace name, e.g. Pixel2Tech" class="grow200">
-        <button type="button" class="ghost" data-act="createWorkspace" data-ev="click" data-args='["$this"]'>Create workspace</button>
-        <button type="button" class="ghost" data-act="loadTeam" data-ev="click" data-args='["$this"]'>Refresh</button>
-      </div>
-      </div>
-    </div>
-    <div id="team-invite-controls" hidden><h2 class="sectitle">Create an invitation link</h2>
-    <div class="row mb4">
-      <input id="team-email" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Team member email" placeholder="Email address" class="grow2-200">
-      <select id="team-role" aria-label="Role" class="wauto">
-        <option value="editor">Editor</option>
-        <option value="admin">Admin</option>
-        <option value="viewer">Viewer</option>
-      </select>
-      <button type="button" class="btn" data-act="inviteMember" data-ev="click" data-args='["$this"]'>Create link</button>
-    </div>
-    <p class="sub mb4" id="team-invite-out" role="status"></p></div>
-    <details class="accept-invite" id="team-accept-details"><summary>Have an invitation? Join a workspace</summary>
-    <div class="row mb4">
-      <input id="team-accept-ws" type="number" min="1" step="1" inputmode="numeric" required aria-label="Workspace number" placeholder="Workspace number" class="w170">
-      <input id="team-accept-token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Invite token" placeholder="Enter invitation token" class="grow2-200">
-      <button type="button" class="ghost" data-act="acceptInvite" data-ev="click" data-args='["$this"]'>Join workspace</button>
-    </div></details>
-    <h2 class="sectitle">Members</h2>
-    <div class="row mb4">
-      <button type="button" class="ghost" id="ws-rename-btn">Rename workspace</button>
-      <button type="button" class="ghost" id="ws-leave-btn">Leave workspace</button>
-      <button type="button" class="ghost" id="ws-delete-btn">Delete workspace</button>
-    </div>
-    <div class="list" id="team-list"></div>
-    <h2 class="sectitle">Activity log</h2>
-    <p class="sub mb3">Connection, invitation, approval and role changes. Only admins and owners can view this log.</p>
-    <div class="list" id="team-audit"></div>
-  </section>
+<section id="s-team" class="section">
+<div class="pagehead">
+<div>
+<div lang="en" class="employee-copy"><h2 class="pagetitle">Team members</h2>
+<p class="sub">Assign drafts locally, or invite people to an online workspace.</p></div>
+</div>
+<button type="button" class="btn" id="emp-open" lang="en" aria-haspopup="dialog" aria-controls="emp-dialog" aria-describedby="local-assignment-scope" data-act="toggleEmployeeForm" data-ev="click">Add local assignee</button>
+</div>
+<div class="panel team-local"><h2 class="sectitle" id="emp-title" lang="en">Local team members</h2>
+<p id="local-assignment-scope" class="hintline">For assignments on this device. Adding someone here does not give them online access.</p>
+<div class="list" id="emp-list"></div>
+</div>
+<h2 class="sectitle">Workspace access</h2>
+<p class="sub">Editors submit posts for review. Admins and owners can approve them; viewers have read-only access. Sign in to use online workspaces.</p>
+<div class="panel mb6">
+<div class="fwmed" id="team-ws-name">Workspace</div>
+<div class="desc statusline" id="team-status" role="status"></div>
+<div class="team-server-entry" id="team-server-entry"><button type="button" class="btn" data-act="openSettings" data-ev="click" data-args='[true]'>Sign in to the server</button></div>
+<div id="team-online-controls" hidden><div class="row mb3">
+<label class="flabel nomargin" for="team-ws-select">Select a workspace</label>
+<select id="team-ws-select" aria-label="Select a workspace" class="sel-ws" data-act="switchWorkspace" data-ev="change" data-args='["$value"]'>
+<option value="">Sign in to load workspaces</option>
+</select>
+</div>
+<div class="row">
+<input id="team-new-ws" required autocapitalize="words" aria-label="New workspace name" placeholder="Workspace name, e.g. Pixel2Tech" class="grow200">
+<button type="button" class="ghost" data-act="createWorkspace" data-ev="click" data-args='["$this"]'>Create workspace</button>
+<button type="button" class="ghost" data-act="loadTeam" data-ev="click" data-args='["$this"]'>Refresh</button>
+</div>
+</div>
+</div>
+<div id="team-invite-controls" hidden><h2 class="sectitle">Invite an online teammate</h2>
+<p class="sub" id="online-invite-scope">Create a link for their email address, then share it yourself. OmniSocial does not send an email.</p>
+<div class="row mb4">
+<input id="team-email" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Team member email" placeholder="Email address" class="grow2-200">
+<select id="team-role" aria-label="Role" class="wauto">
+<option value="editor">Editor</option>
+<option value="admin">Admin</option>
+<option value="viewer">Viewer</option>
+</select>
+<button type="button" class="btn" data-act="inviteMember" data-ev="click" data-args='["$this"]' aria-describedby="online-invite-scope">Create invitation link</button>
+</div>
+<p class="sub mb4" id="team-invite-out" role="status"></p></div>
+<details class="accept-invite" id="team-accept-details"><summary>Have an invitation? Join a workspace</summary>
+<div class="row mb4">
+<input id="team-accept-ws" type="number" min="1" step="1" inputmode="numeric" required aria-label="Workspace number" placeholder="Workspace number" class="w170">
+<input id="team-accept-token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Invite token" placeholder="Enter invitation token" class="grow2-200">
+<button type="button" class="ghost" data-act="acceptInvite" data-ev="click" data-args='["$this"]'>Join workspace</button>
+</div></details>
+<h2 class="sectitle">Members</h2>
+<div class="row mb4">
+<button type="button" class="ghost" id="ws-rename-btn">Rename workspace</button>
+<button type="button" class="ghost" id="ws-leave-btn">Leave workspace</button>
+<button type="button" class="ghost" id="ws-delete-btn">Delete workspace</button>
+</div>
+<div class="list" id="team-list"></div>
+<h2 class="sectitle">Activity log</h2>
+<p class="sub mb3">Connection, invitation, approval and role changes. Only admins and owners can view this log.</p>
+<div class="list" id="team-audit"></div>
+</section>
 
   <section id="s-library" class="section">
     <div class="pagehead"><div><h2 class="pagetitle">Library</h2><p class="sub">Save reusable content.</p></div></div>
@@ -650,7 +651,7 @@
 <dialog class="ask employee-dialog employee-copy" id="emp-dialog" lang="en" aria-labelledby="emp-form-title" aria-describedby="emp-form-hint">
   <form id="emp-form" class="employee-form" novalidate>
     <header>
-      <h2 class="sectitle nomargin" id="emp-form-title">Add team member</h2>
+      <h2 class="sectitle nomargin" id="emp-form-title">Add local assignee</h2>
       <p class="sub" id="emp-form-hint">This does not send an invitation. Details are saved in this browser only.</p>
     </header>
     <div class="employee-fields">

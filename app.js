@@ -3230,7 +3230,7 @@ function showEmployeeForm(employee=null,fromComposer=false){
     const input=document.getElementById("emp-"+key);
     input.value=employee?.[key]??(key==="role"?"editor":"");
   }
-  document.getElementById("emp-form-title").textContent=employee?"Edit team member":"Add team member";
+  document.getElementById("emp-form-title").textContent=employee?"Edit local assignee":"Add local assignee";
   employeeFormError();
   dialog.showModal();
 }
@@ -3271,7 +3271,7 @@ function addEmployee(){
     renderPosts();
     document.querySelector(`[data-employee-id="${person.id}"] [data-act="editEmployee"]`)?.focus();
   }else document.getElementById("emp-open").focus();
-  toast(assign?"Team member added and assigned to this post.":existing?"Team member updated.":"Team member added.");
+  toast(assign?"Local assignee added to this post. No invitation was sent.":existing?"Local assignee updated in this browser.":"Local assignee added in this browser. No invitation was sent.");
 }
 function removeEmployee(id){
   const e=employees.find(x=>x.id===+id);if(!e)return;

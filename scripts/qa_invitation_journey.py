@@ -37,7 +37,7 @@ def toast(p):
 def invite(p,email,role='editor'):
  p.locator('#team-email').fill(email);p.locator('#team-role').select_option(role)
  with p.expect_response(lambda r:r.url.endswith('/invite')) as rr:
-  p.get_by_role('button',name='Create link',exact=True).click()
+  p.get_by_role('button',name='Create invitation link',exact=True).click()
  return rr.value.status
 def row(p,email):
  return p.locator('#team-list .item').filter(has_text=email)
