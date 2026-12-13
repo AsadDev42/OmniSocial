@@ -22,11 +22,20 @@ OmniSocial has one design system for the workspace and the multi-page public sit
 
 ## Journey checkpoints
 
-- **Overview → Compose → Queue → Calendar:** New post opens Compose; choose a platform/account, write, add media or a schedule, and track the same post. Ready and published remain different.
+- **Overview → Compose → Queue → Calendar:** New post opens Compose with the caption first. Select a platform and account, optionally attach media or schedule, then review and save. Queue and Calendar open the same record. Ready is not Posted.
 - **Accounts and Connections → Analytics:** account records and provider connection remain distinct; manual analytics and provider refresh remain available.
-- **Outreach and WhatsApp:** outreach reminders, opt-outs and handoffs remain in place. WhatsApp status checks do not send messages; live delivery is still separately configured.
+- **Outreach and WhatsApp:** record sent outreach only for a saved sending account. WhatsApp stays in messaging: Compose can save a message draft, and WhatsApp Automation handles live messaging once separately configured. Readiness checks do not send a message.
 - **Team → approval → Settings:** local members and hosted invitations remain separate. Signing in, approvals, and provider status still use the existing backend permissions. Settings keeps its existing deep link.
-- **Library → saved content, import and backup:** search, copy, upload/import and recovery controls retain their behavior. No change to storage format.
+- **Library → saved content, import and backup:** exports use the existing version 1 Personal JSON format. A backup includes the separate Personal draft even when Team is active; Team drafts and sign-in settings are excluded.
 - **Public → app handoff:** the try form still hands selected fields to Compose without publishing.
 
-These are design and interaction checks, not proof of hosted provider delivery.
+## Where state lives
+
+| State | Source of truth | What happens when switching or signing out |
+| --- | --- | --- |
+| Personal unfinished Composer draft | Browser `localStorage`, key `sm-composer-draft-v2`. An unresolved edit made in a stale tab is held separately in that tab’s `sessionStorage` under `sm-personal-draft-conflict`. | The newer saved draft is not replaced without explicit confirmation. Personal export takes the active Personal draft, or the saved Personal draft when Team is active. |
+| Team unfinished Composer draft | Membership-scoped browser `sessionStorage` entries under `sm-verified-team-draft:<workspace id>`, with an active-scope marker and a compatibility pointer. These are not saved Team posts. | Restoration checks the current server, signed-in identity, membership and workspace role. Signing out clears Team draft storage. Personal backups never include it. |
+| Saved Team post, approval, role or provider state | Authorized server endpoints in `backend/src/app.js` and `backend/src/connect-team.js`; views and deferred loads are in `app.js`. | Switches and sign-out remove data no longer authorized. A hidden button is not an access-control check. |
+| WhatsApp readiness | Optional companion service in `whatsapp-tool/`; the app reads its `/ready` response. | Test mode, configured live settings and delivery evidence are separate. Opening the companion does not send a message. |
+
+These checks cover design and interaction, not hosted provider delivery.
