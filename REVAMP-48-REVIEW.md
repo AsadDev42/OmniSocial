@@ -65,7 +65,7 @@ browser data formats, provider boundaries, and existing features.
 | 07 | Can a new visitor start a first post without configuring a server? | Pass, signed-out journey |
 | 08 | Do desktop and mobile navigation expose the right jobs and support? | Pass, responsive navigation and support |
 | 09 | Do exact search results open the right existing record? | Pass after rejection and retest |
-| 10 | Do Back/Forward, reload, direct links and active markers agree? | Pending |
+| 10 | Do Back/Forward, reload, direct links and active markers agree? | Pass after rejection and retest |
 | 11 | Are prerequisites and next actions visible rather than dead ends? | Pending |
 | 12 | Does setup distinguish personal drafts, local team and server workspaces? | Pending |
 | 13 | Can users add and select the exact social account they intended? | Pending |
@@ -107,7 +107,7 @@ browser data formats, provider boundaries, and existing features.
 
 ## Results
 
-**9/48 independent passes accepted.** The remaining 39 are pending; this is not an Agency sign-off.
+**10/48 independent passes accepted.** The remaining 38 are pending; this is not an Agency sign-off.
 
 - **Pass 01 / independent first-open design reviewer.** Initial review rejected UI tree `e9d6ea1b7677fa413ccd35efb8004e799fdfdda3` for signed-out Team controls that could not complete a server job, an empty-Queue detour for Plan a post, and an unavailable WhatsApp service presented with a direct dashboard action. A follow-up also rejected a cramped mobile Service URL field. Fixes: show the real sign-in step, route first-time scheduling to Compose, favor WhatsApp setup before dashboard, and stack the URL field above actions. Independent Chromium rechecked the same UI assets at 320 and 390 px: page heading visible on direct and bottom-nav entry; URL usable at 254/324 px; Team local Add and sign-in present; signed-out online controls hidden. Desktop visual review used 1440 px. The title clipping observed in an earlier capture was after disclosure scrolling, not on page entry. UI retest tree `25545001f3078c963d4b56b7a1ee4b5994df243b`, prior to non-UI test-budget and ledger changes. No live WhatsApp delivery verified.
 - Supporting implementation smoke proves a newly created personal draft survives reload and the exact ID opens from Queue and Calendar at 390 and 1440 px. An actual synthetic Add team member action saves across reload. Separate authenticated loopback invitation and assignment scripts verify those paths with distinct roles. Visual check covers 22 pages/routes at five widths in light and dark. The eight prior baseline failures remain open until individually classified and retested.
@@ -132,3 +132,4 @@ browser data formats, provider boundaries, and existing features.
 
 - **Pass 09 / independent exact-search reviewer.** Rejected matching prefixes rendered as identical options at 390 and 1440 px. Post results now expose account, status and date/time and show a different caption fragment where otherwise-identical rows collide; a record reference disambiguates exact fragment matches. Fresh independent Chromium retest on app.js `56f1825fa3966ad1e6e80457715b0c491084bd8c`: both contrasting suffixes open their exact drafts, identical same-account captions show distinct IDs and open the correct first comment, exact twin accounts switch correctly, Escape restores focus, and Enter after no-match cannot run stale results. No external network requests.
 - Extended authenticated editor handoff regression: editor can revise submitted post without overwriting unrelated personal draft; reviewer sees revised exact post, same server ID and Ready after reload following approval. Passed 390/1440. This complements, but does not silently remove, the older handoff fixture check.
+- **Pass 10 / independent browser history reviewer.** Rejected dated Queue filters that bled into earlier history entries and disappeared on reload. Each dated entry now restores its own date and workspace. Independent Chromium retest on app.js `196dfb4b7ac86aa773c029a29d39f263504be7f7` at 390 and 1440 px verified exact IDs on Back/Forward/reload, the original unfiltered Queue, Calendar and Settings deep links, and mobile More dismissal. The permanent regression also verifies that clearing a date changes only the current entry. This used synthetic local data, not a hosted provider.

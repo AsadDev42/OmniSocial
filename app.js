@@ -803,14 +803,17 @@ document.querySelector(".skip").addEventListener("click",event=>{
   const main=document.getElementById("main");
   main.focus({preventScroll:true});main.scrollIntoView({block:"start",behavior:"instant"});
 });
-function openSection(name,{mode="push",scroll=true}={}){
+function openSection(name,{mode="push",scroll=true,queueScope=null}={}){
   const b=[...document.querySelectorAll("#nav button[data-s]")].find(x=>x.dataset.s===name);
   if(!b&&name!=="settings")return; /* Cycle 12 (339): never use user input as a selector. */
   const page=name==="settings"?"library":name;
   const hash="#"+name;
   const more=document.getElementById("more-sheet");
-  if(mode!=="route"&&(location.hash!==hash||history.state?.omniMore)){
-    const state={omniSection:name};
+  if(name==="queue"&&(mode==="route"||queueScope||currentSection!=="queue")){
+    restoreQueueEntry(mode==="route"?history.state?.omniQueue:queueScope);
+  }
+  if(mode!=="route"&&(location.hash!==hash||history.state?.omniMore||queueScope)){
+    const state={omniSection:name,...(name==="queue"&&queueScope?{omniQueue:queueScope}:{})};
     if(mode==="replace"||history.state?.omniMore)history.replaceState(state,"",hash);
     else history.pushState(state,"",hash);
   }
@@ -921,7 +924,7 @@ function followSectionLocation(force=false){
   const request=location.hash.slice(1);
   const known=request==="settings"||[...document.querySelectorAll("#nav button[data-s]")].some(b=>b.dataset.s===request);
   const route=known?request:"dashboard";
-  if(force||route!==currentSection)openSection(route,{mode:"route",scroll:!force});
+  if(force||route!==currentSection||(route==="queue"&&!queueEntryMatches(history.state?.omniQueue)))openSection(route,{mode:"route",scroll:!force});
   const more=document.getElementById("more-sheet");
   if(history.state?.omniMore&&matchMedia("(max-width:760px)").matches){queueMicrotask(()=>{if(history.state?.omniMore)showMoreSheet();});}
   else if(more.open)more.close();
@@ -1288,7 +1291,36 @@ function renderBulkBar(){
     <button type="button" class="ghost small" data-act="bulkDelete" data-ev="click">Delete</button>
     <button type="button" class="plain" data-act="clearSelect" data-ev="click">Clear selection</button>`:"";
 }
-let queueShowLimit=200,queueShowSig="",queueDate=""; /* Cycle 33 (829) */
+let queueShowLimit=200,queueShowSig="",queueDate="",queueEntryWorkspace=null; /* Cycle 33 (829) */
+function queueEntryScope(raw){
+  if(!validDate(raw?.date))return {date:"",workspace:null};
+  const workspace=String(raw.workspace||"");
+  return {date:raw.date,workspace:workspace==="personal"||serverId(workspace)?workspace:""};
+}
+function queueEntryMatches(raw){
+  const scope=queueEntryScope(raw);
+  return queueDate===scope.date&&queueEntryWorkspace===scope.workspace;
+}
+function restoreQueueEntry(raw){
+  const wasDated=!!queueDate;
+  const scope=queueEntryScope(raw);
+  queueDate=scope.date;queueEntryWorkspace=scope.workspace;
+  if(wasDated&&!queueDate)document.getElementById("q-workspace").value="";
+}
+function saveQueueEntry(){
+  if(currentSection!=="queue")return;
+  const state={...history.state,omniSection:"queue"};
+  if(queueDate)state.omniQueue={date:queueDate,workspace:queueEntryWorkspace||""};
+  else delete state.omniQueue;
+  history.replaceState(state,"",location.href);
+}
+function setQueueWorkspace(){
+  if(queueDate){
+    queueEntryWorkspace=document.getElementById("q-workspace").value;
+    saveQueueEntry();
+  }
+  renderPosts();
+}
 function queueSummaryButton(id,label,className,action){
   let button=document.getElementById(id);
   if(!button){
@@ -1314,12 +1346,12 @@ function renderPosts(){
   else if(sort==="status")list.sort((a,b)=>(STATUS_ORDER[a.status]-STATUS_ORDER[b.status])||byDateTime(a,b));
   const wsSel=document.getElementById("q-workspace");
   if(wsSel){const seen=new Map(workspaces.map(w=>[String(w.id),w.name]));posts.forEach(p=>{if(p.workspace_id&&!seen.has(String(p.workspace_id)))seen.set(String(p.workspace_id),p.workspace_name||("workspace "+p.workspace_id));});
-    const cur=wsSel.value;
+    const cur=queueDate&&queueEntryWorkspace!==null?queueEntryWorkspace:wsSel.value;
     wsSel.innerHTML='<option value="">All posts</option><option value="personal">Personal posts</option>'+[...seen].map(([v,l])=>`<option value="${esc(v)}">Team: ${esc(l)}</option>`).join("");
     wsSel.value=[...wsSel.options].some(o=>o.value===cur)?cur:"";}
   // Cycle 10 (284): filter select ke dobara banne ke baad parho, warna
   // ghayab workspace ka purana filter khali list dikhata rehta tha
-  const wf=(document.getElementById("q-workspace")||{}).value||"";
+  const wf=queueDate&&queueEntryWorkspace!==null?queueEntryWorkspace:(wsSel?.value||"");
   renderAssigneeFilter(wf);
   const af=(document.getElementById("q-assignee")||{}).value||"";
   const dateBtn=document.getElementById("q-date-clear");
@@ -1327,7 +1359,7 @@ function renderPosts(){
   dayScope.hidden=!queueDate;
   dateBtn.hidden=!queueDate;
   dateBtn.textContent="Clear date";
-  const scopeLabel=wsSel?.selectedOptions[0]?.textContent||"All posts";
+  const scopeLabel=wf&&wf!==wsSel?.value?"Selected workspace":wsSel?.selectedOptions[0]?.textContent||"All posts";
   dayScope.querySelector("strong").textContent=queueDate?queueDate+" · "+scopeLabel:"";
   const queueSig=[q,f,pf,sort,wf,af,queueDate,recycleOnly].join("|");
   if(queueSig!==queueShowSig){queueShowSig=queueSig;queueShowLimit=200;} /* Cycle 33 (829) */
@@ -2547,16 +2579,12 @@ async function calDay(ds){
 function openCalPost(id){editPost(id);}
 function openQueueDay(ds){
   clearQueueFilters(false);
-  queueDate=ds;
-  const scope=document.getElementById("cal-workspace").value;
-  openSection("queue");
-  const workspace=document.getElementById("q-workspace");
-  if([...workspace.options].some(o=>o.value===scope))workspace.value=scope;
-  renderPosts();
+  const workspace=document.getElementById("cal-workspace").value;
+  openSection("queue",{queueScope:{date:ds,workspace}});
   document.getElementById("q-day-scope").focus();
 }
 function clearQueueDate(){
-  queueDate="";renderPosts();
+  queueDate="";queueEntryWorkspace=null;saveQueueEntry();renderPosts();
   const input=document.getElementById("q-search");
   (input.getClientRects().length?input:document.querySelector("#s-queue .qfilter-btn")).focus();
 }
@@ -5938,8 +5966,8 @@ function toggleSelect(id,on){on?selectedPosts.add(id):selectedPosts.delete(id);
   const item=document.querySelector('#posts .item[data-post-id="'+id+'"]');
   if(item)item.classList.toggle("selected",on);renderBulkBar();}
 function clearSelect(){selectedPosts.clear();renderPosts();focusQueueSelection();}
-function clearQueueFilters(render=true){saveAssigneeFilter("");queueDate="";document.getElementById("q-search").value="";recycleOnly=false;const qa=document.getElementById("q-assignee");if(qa)qa.value="";const rb=document.getElementById("q-recycle-btn");if(rb)rb.setAttribute("aria-pressed","false");const qw=document.getElementById("q-workspace");if(qw)qw.value="";
-  document.getElementById("q-filter").value="";document.getElementById("q-platform").value="";if(render)renderPosts();}
+function clearQueueFilters(render=true){saveAssigneeFilter("");queueDate="";queueEntryWorkspace=null;document.getElementById("q-search").value="";recycleOnly=false;const qa=document.getElementById("q-assignee");if(qa)qa.value="";const rb=document.getElementById("q-recycle-btn");if(rb)rb.setAttribute("aria-pressed","false");const qw=document.getElementById("q-workspace");if(qw)qw.value="";
+  document.getElementById("q-filter").value="";document.getElementById("q-platform").value="";if(render){saveQueueEntry();renderPosts();}}
 let bulkPostedPending=false;
 function bulkPostBlock(p){
   if(!isLocalPersonalPost(p))return "team or synced posts";
@@ -6210,7 +6238,7 @@ function showMoreSheet(){
   moreToggle.setAttribute("aria-expanded","true");
 }
 moreToggle.addEventListener("click",()=>{
-  if(!history.state?.omniMore)history.pushState({omniSection:currentSection,omniMore:true},"",location.href);
+  if(!history.state?.omniMore)history.pushState({...history.state,omniSection:currentSection,omniMore:true},"",location.href);
   showMoreSheet();
 });
 moreSheet.addEventListener("close",()=>{
@@ -6455,7 +6483,7 @@ function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function toggleAllPlatforms(){showAllPlatforms=!showAllPlatforms;renderPlatformChips();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,closeAndShortcuts,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,closeAndShortcuts,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta
