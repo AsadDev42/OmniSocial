@@ -925,8 +925,7 @@ h1,.pagetitle,.sectitle{font-weight:var(--weight-semibold)}
   .composer-review,.composer-review .composer-actions{inline-size:100%}
   #s-whatsapp .wa-setup .row>*,.wa-setup .wa-setup-head>div{min-inline-size:0;max-inline-size:100%}
 }
-#s-composer .composer-review-jump{margin-block-start:var(--space-2)}
-@media(min-width:761px){#s-composer .composer-review-jump{display:none}}
+#s-composer .composer-review-jump{display:flex;margin-block:var(--space-2) var(--space-4)}
 @media(max-width:760px){
   #more-list{max-block-size:calc(min(74dvh, 640px) - var(--space-16));overscroll-behavior:contain}
 }
