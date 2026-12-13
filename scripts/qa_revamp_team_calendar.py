@@ -74,6 +74,8 @@ with sync_playwright() as p:
         workspace = api("GET", "workspaces", token=owner)["workspaces"][0]["id"]
         invite = api("POST", f"workspaces/{workspace}/invite", {"email": editor_email, "role": "editor"}, owner)
         api("POST", f"workspaces/{workspace}/accept", {"token": invite["invite_token"]}, editor)
+        owner_members = api("GET", "workspaces", token=owner)["assignment_members"]
+        reviewer_id = next(m["id"] for m in owner_members if m["workspace_id"] == workspace and m["is_me"])
         caption = f"Real loopback review handoff {width}"
         creator = context(browser, width, editor_email, editor)
         cp = creator.new_page()
@@ -85,11 +87,13 @@ with sync_playwright() as p:
         cp.locator("#p-time").fill("19:00")
         cp.locator("#p-tz").select_option("UTC")
         cp.locator("#p-status").select_option("review")
+        cp.locator("#p-assignee").select_option(str(reviewer_id))
+        expect(cp.locator("#p-assignee-hint")).to_contain_text("No notification is sent")
         expect(cp.locator("#add-post-btn")).to_have_text("Submit for review")
         cp.locator("#add-post-btn").click()
         expect(cp.locator("#toast")).to_contain_text("Team post saved for review")
         saved = post_with_caption(owner, caption)
-        assert saved["status"] == "review" and saved["workspace_id"] == workspace and saved["account"]
+        assert saved["status"] == "review" and saved["workspace_id"] == workspace and saved["account"] and saved["assignee_member_id"] == reviewer_id
         cp.goto(BASE + "#queue")
         editor_row = cp.locator("#posts .item").filter(has_text=caption)
         expect(editor_row).to_contain_text("In review")
@@ -99,6 +103,9 @@ with sync_playwright() as p:
         month_day(rp, width, "In review")
         rp.goto(BASE + "#queue")
         row = rp.locator("#posts .item").filter(has_text=caption)
+        rp.get_by_role("button",name="Assigned to me",exact=True).click()
+        expect(row).to_be_visible()
+        expect(rp.locator("#posts .item")).to_have_count(1)
         row.get_by_role("button", name="Approve", exact=True).click()
         expect(rp.locator("#ask-msg")).to_contain_text("Ready, not Posted")
         rp.locator("#ask-ok").click()
