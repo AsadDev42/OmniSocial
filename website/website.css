@@ -246,3 +246,10 @@
 }
 .nav .logo{gap:var(--space-2)}
 .nav .logo img{display:block;border-radius:var(--radius-sm)}
+
+/* The primary action belongs to each page; the persistent app link is utility. */
+.nav nav > a.btn:not(:hover){background:transparent;color:var(--color-text);border-color:var(--color-border-strong)}
+.nav nav > a.btn:hover{background:var(--color-surface-raised);color:var(--color-text);border-color:var(--color-border-strong)}
+.hero .preview{border-color:var(--color-border);background:var(--card-bg)}
+.hero .preview .demo-tabs{padding-block:var(--space-2);gap:var(--space-1)}
+.hero .small{max-inline-size:48ch}

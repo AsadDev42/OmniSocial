@@ -60,8 +60,8 @@ test('Cycle8 82/123: CSP sakht, inline handler/style nahi, CSS/JS alag files', (
   const idx = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const appJs = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.ok(idx.includes('app.css') && idx.includes('app.js') && idx.includes('theme.js'));
-  // Keep the HTML budget bounded after adding semantic mobile navigation groups.
-  assert.ok(idx.length < 61500, 'tool HTML chhota ho gaya: ' + idx.length);
+  // Keep the HTML budget bounded after semantic navigation and review controls.
+  assert.ok(idx.length < 63500, 'tool HTML chhota ho gaya: ' + idx.length);
   assert.ok(!/\bon(click|change|input|focus)="/.test(appJs));
   assert.ok(appJs.includes('data-act') && appJs.includes('const ACTIONS='));
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');

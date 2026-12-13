@@ -1,0 +1,113 @@
+# OmniSocial revamp: 48-pass release ledger
+
+This is a work queue, not a test result. No pending row is an approval.
+PR #2 stays live until the owner separately approves a tested release.
+The draft branch preserves the existing logo, English UI, multi-page site,
+browser data formats, provider boundaries, and existing features.
+
+## Order and rules
+
+1. **Redesign first.** Reject decorative changes that leave a first action
+   missing. Compare sidebar/menu, task hierarchy, theme and responsive layout
+   on the actual app entry. Keep color neutral, violet for selection and focus.
+2. **Walk the product.** Start with an intent, not a screenshot. Verify
+   visible entry, exact account/workspace, completion and error/recovery.
+   In particular, a first-time user must find Add team member, create a post,
+   see the same record in Queue and Calendar, and understand the WhatsApp
+   companion-service status. Do not weaken role protections to fix stale tests.
+3. **Independent Agency-style review.** Each pass records an independent
+   reviewer or review role, exact commit, scope, expected and observed behavior,
+   evidence, severity, proposed fix, and retest verdict. Separate usability,
+   maker/maintainability, investor, accessibility and failure-first perspectives.
+   A reviewer must reject or block if evidence is missing or a key flow fails.
+   A timeout is not a pass. Never count repeats as new reviewers or describe
+   simulated roles as humans. Allow follow-up within a day for a blocked or
+   rejected pass; don't approve by waiting. Pause launch on any unresolved
+   critical requirement; review release boundaries with the owner.
+4. **Controls.** Use synthetic records and loopback only. Browser-local behavior
+   is not hosted production or real OAuth. No real social/WhatsApp sends, token
+   entry, billing, or payment. Security review is defensive only. Never merge
+   or deploy without separate owner authorization.
+
+## Tools applied or evaluated
+
+- [IBM Carbon layout](https://github.com/carbon-design-system/carbon) and
+  [Lucide](https://github.com/lucide-icons/lucide): version-pinned sources listed
+  in Studio system docs; shared layout/control tokens and local nav sprite.
+- [UI Unslop](https://github.com/heydamir/unslop/blob/main/skills/unslop/SKILL.md)
+  and the [renamed derivative](https://github.com/sickn33/agentic-awesome-skills/blob/main/skills/unslop-ui/SKILL.md):
+  manually applied to grouping, duplicate visual weight and obvious next
+  actions; counted once, no third-party executable.
+- [Unslop writing](https://github.com/Apolotary/unslop-writing/blob/main/SKILL.md):
+  plain English labels and factual service states, not generated promises.
+- [Apple Sidebar guidance](https://developer.apple.com/design/human-interface-guidelines/sidebars):
+  direct navigation and consistent grouping; no visual imitation of a named designer.
+- [Agency Reality Checker](https://github.com/msitarzewski/agency-agents/blob/main/testing/testing-reality-checker.md)
+  and [Evidence Collector](https://github.com/msitarzewski/agency-agents/blob/main/testing/testing-evidence-collector.md):
+  separate implementation from review, reject until evidence, record versioned
+  proof. This is not a claim that a separate human agency reviewed the product.
+- [Owner toolkit catalog](https://github.com/AsadDev42/mcp-skills-plugins):
+  GitHub and Playwright cover this draft. Chrome DevTools, Vercel guidelines,
+  frontend design, and the modern-web references are potential aids, not
+  installed or certified by this run. Private job trackers, paid services,
+  unrelated editing agents and tools requiring credentials are outside scope.
+
+## Passes
+
+| # | Independent review question | Status |
+| ---: | --- | --- |
+| 01 | Is the visual hierarchy purposeful on first open, not decorative? | Pass after rejection and retest |
+| 02 | Is there one consistent typography, spacing and control system? | Pending |
+| 03 | Do neutral light and dark themes work with color as accent? | Pending |
+| 04 | Do focus, selected, error, disabled and empty states have meaning? | Pending |
+| 05 | Can dense screens breathe without wasting mobile space? | Pending |
+| 06 | Does the marketing site look like the actual product, and are claims honest? | Pending |
+| 07 | Can a new visitor start a first post without configuring a server? | Pending |
+| 08 | Do desktop and mobile navigation expose the right jobs and support? | Pending |
+| 09 | Do exact search results open the right existing record? | Pending |
+| 10 | Do Back/Forward, reload, direct links and active markers agree? | Pending |
+| 11 | Are prerequisites and next actions visible rather than dead ends? | Pending |
+| 12 | Does setup distinguish personal drafts, local team and server workspaces? | Pending |
+| 13 | Can users add and select the exact social account they intended? | Pending |
+| 14 | Can users write/edit a post, preview it and confirm the destination? | Pending |
+| 15 | Do media and platform validations protect authors without losing drafts? | Pending |
+| 16 | Does save/reload/recovery preserve the actual draft? | Pending |
+| 17 | Do date, time, timezone and status survive schedule and edit? | Pending |
+| 18 | Does an interrupted edit keep the originally saved post? | Pending |
+| 19 | Do queue filters show honest counts and preserve exact identity? | Pending |
+| 20 | Does the same queued item appear in Calendar month and open correctly? | Pending |
+| 21 | Does the same item appear in Calendar week and move with correct scope? | Pending |
+| 22 | Do bulk and cross-post operations handle per-destination validation? | Pending |
+| 23 | Do repeat drafts preserve schedule and avoid creating duplicates? | Pending |
+| 24 | Do uncertain delivery, manual confirmation and retry stay distinct? | Pending |
+| 25 | Can people add local assignees versus invite an online teammate? | Pending |
+| 26 | Does an editor submit an exact item to their authorized reviewer? | Pending |
+| 27 | Can an authorized reviewer decide and see persisted status and history? | Pending |
+| 28 | Are non-owner/viewer controls honest without leaking other workspace data? | Pending |
+| 29 | Does WhatsApp setup distinguish unavailable, test and reachable service? | Pending |
+| 30 | Are OAuth, hosted and actual delivery limits honest and separately blocked? | Pending |
+| 31 | Do Analytics sources, missing values and CSV match real saved records? | Pending |
+| 32 | Can outreach/inbox users see due work, opt-out and manual reply limits? | Pending |
+| 33 | Do import/export/library links preserve data and permissions? | Pending |
+| 34 | Can a user recover from storage loss, sync conflict or account switch? | Pending |
+| 35 | Are private sessions, files and links handled according to their scope? | Pending |
+| 36 | Do help and public-to-app links land on the intended flows? | Pending |
+| 37 | Is first useful action obvious at 320 and 390 px, not below hidden chrome? | Pending |
+| 38 | Is tablet navigation usable without edge collisions? | Pending |
+| 39 | Are laptop/desktop density and actionable controls consistent? | Pending |
+| 40 | Does keyboard/screen-reader flow provide accessible names and visible focus? | Pending |
+| 41 | Do reduced motion and zoom/reflow hold without lost actions? | Pending |
+| 42 | Is the everyday product responsive with a representative synthetic workload? | Pending |
+| 43 | Product viewer: can a first visitor understand value and use one flow? | Pending |
+| 44 | Maker: can a maintainer explain the component, state and service boundaries? | Pending |
+| 45 | Investor: are readiness, user value and limitations credible from evidence? | Pending |
+| 46 | Failure-first reviewer: try to reject the release against the product brief. | Pending |
+| 47 | Retest all rejected critical flows against the exact chosen candidate. | Pending |
+| 48 | Independent Reality Checker: approve only the proven scope or reject. | Pending |
+
+## Results
+
+**1/48 independent passes accepted.** The remaining 47 are pending; this is not an Agency sign-off.
+
+- **Pass 01 / independent first-open design reviewer.** Initial review rejected UI tree `e9d6ea1b7677fa413ccd35efb8004e799fdfdda3` for signed-out Team controls that could not complete a server job, an empty-Queue detour for Plan a post, and an unavailable WhatsApp service presented with a direct dashboard action. A follow-up also rejected a cramped mobile Service URL field. Fixes: show the real sign-in step, route first-time scheduling to Compose, favor WhatsApp setup before dashboard, and stack the URL field above actions. Independent Chromium rechecked the same UI assets at 320 and 390 px: page heading visible on direct and bottom-nav entry; URL usable at 254/324 px; Team local Add and sign-in present; signed-out online controls hidden. Desktop visual review used 1440 px. The title clipping observed in an earlier capture was after disclosure scrolling, not on page entry. UI retest tree `25545001f3078c963d4b56b7a1ee4b5994df243b`, prior to non-UI test-budget and ledger changes. No live WhatsApp delivery verified.
+- Supporting implementation smoke proves a newly created personal draft survives reload and the exact ID opens from Queue and Calendar at 390 and 1440 px. An actual synthetic Add team member action saves across reload. Separate authenticated loopback invitation and assignment scripts verify those paths with distinct roles. Visual check covers 22 pages/routes at five widths in light and dark. The eight prior baseline failures remain open until individually classified and retested.

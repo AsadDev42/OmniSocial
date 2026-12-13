@@ -887,3 +887,85 @@ h1,.pagetitle,.sectitle{font-weight:var(--weight-semibold)}
 .shell-icon{fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
 /* Mobile filters remain available; desktop already displays the filter bar. */
 @media(min-width:761px){#q-filter-toggle{display:none}}
+
+/* Workflow-first revamp: clear entries, quiet navigation, and one review step. */
+.app-sidebar{padding-inline:var(--space-2);border-inline-end:1px solid var(--studio-rule)}
+.app-sidebar .shell-brand{padding-inline:var(--space-3);min-block-size:var(--button-height-lg)}
+.app-sidebar #nav{padding-inline:var(--space-1)}
+.app-sidebar #nav button{align-items:center;min-block-size:var(--nav-row-height)}
+.app-sidebar #nav .navgroup{color:var(--color-text-muted);padding-inline:var(--space-3)}
+.app-sidebar #nav [aria-current=page]{box-shadow:inset 0 0 0 1px var(--studio-rule)}
+#more-list{display:block;padding:0 var(--space-4) var(--space-4)}
+#more-list .more-group{border:0;border-block-end:1px solid var(--studio-rule);border-radius:0;padding:var(--space-2) 0}
+#more-list .more-group:last-child{border-block-end:0}
+#more-list .more-group .cmd-item{display:flex;text-align:start;text-decoration:none;color:var(--color-text)}
+#more-list .more-group :where(a,button):hover{background:var(--color-surface-raised)}
+#more-list .more-group .cmd-item[aria-current=page]{color:var(--color-accent-hover)}
+#more-list .more-group p{padding-inline:var(--space-2);margin-block-end:var(--space-1)}
+#more-sheet .sheet-head{position:sticky;inset-block-start:0;z-index:1;background:var(--color-surface);border-block-end:1px solid var(--studio-rule)}
+#s-composer .composer-main{border:1px solid var(--studio-rule);border-radius:var(--card-radius);padding:var(--studio-panel-pad);background:var(--card-bg)}
+#s-composer .composer-main .previewbox{margin-block-start:var(--space-4);background:var(--color-bg)}
+.composer-review{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:var(--space-3) var(--space-6);flex-wrap:wrap}
+.composer-review h3,.wa-setup h3{font-size:var(--text-lg);line-height:1.35}
+.composer-review .composer-actions{margin:0}
+.composer-review .hintline{margin-block-end:0}
+.wa-setup{margin-block-end:var(--space-4)}
+.wa-setup-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-3);flex-wrap:wrap;margin-block-end:var(--space-3)}
+.wa-setup #wa-status{padding:var(--space-3);border:1px solid var(--studio-rule);border-radius:var(--radius-control);background:var(--color-bg)}
+.wa-setup[data-wa-state=reachable] #wa-status{border-inline-start:3px solid var(--color-success)}
+.wa-setup[data-wa-state=unavailable] #wa-status{border-inline-start:3px solid var(--color-warning)}
+.wa-guide{margin-block:var(--space-3);padding:var(--space-3);border:1px solid var(--studio-rule);border-radius:var(--card-radius)}
+.wa-guide summary{cursor:pointer;min-block-size:var(--nav-row-height);padding-block:var(--space-2);font-weight:var(--weight-medium)}
+.wa-guide[open]>.list{margin-block-start:var(--space-2)}
+#s-team .team-local .sectitle{margin-block-start:0}
+#s-team .team-local .list{margin-block-start:var(--space-3)}
+.team-server-entry{margin-block:var(--space-3)}
+@media(max-width:760px){
+  #s-composer .composer-main{padding:0;border:0;background:transparent}
+  .composer-review,.composer-review .composer-actions{inline-size:100%}
+  #s-whatsapp .wa-setup .row>*,.wa-setup .wa-setup-head>div{min-inline-size:0;max-inline-size:100%}
+}
+#s-composer .composer-review-jump{margin-block-start:var(--space-2)}
+@media(min-width:761px){#s-composer .composer-review-jump{display:none}}
+@media(max-width:760px){
+  #more-list{max-block-size:calc(min(74dvh, 640px) - var(--space-16));overscroll-behavior:contain}
+}
+
+/* Let the workspace take the width when a long queue or calendar needs it. */
+.sidebar-top{display:flex;align-items:center;justify-content:space-between;margin-block-end:var(--space-4);gap:var(--space-1)}
+.app-sidebar .sidebar-top .shell-brand{padding-inline-start:var(--space-2);min-inline-size:0;margin:0;white-space:nowrap}
+#sidebar-toggle{display:grid;place-items:center;padding:0;flex:none;inline-size:var(--nav-row-height)}
+#sidebar-toggle:hover{background:var(--color-surface-raised)}
+@media(min-width:761px){
+  :root[data-sidebar=compact] body{grid-template-columns:68px minmax(0,1fr)}
+  :root[data-sidebar=compact] .app-sidebar .sidebar-top{flex-direction:column;gap:var(--space-2);margin-block-end:var(--space-3)}
+  :root[data-sidebar=compact] .app-sidebar .shell-brand{padding:0}
+  :root[data-sidebar=compact] .app-sidebar .shell-nav-label,
+  :root[data-sidebar=compact] .app-sidebar .shell-brand span{
+    position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap
+  }
+  :root[data-sidebar=compact] .app-sidebar :is(.count,.navgroup,.sidefoot){display:none}
+  :root[data-sidebar=compact] .app-sidebar #nav button{justify-content:center;padding:0}
+  :root[data-sidebar=compact] .app-sidebar #nav .shell-nav-group + .shell-nav-group{padding-block-start:var(--space-2)}
+}
+
+/* One operational snapshot, not a row of disconnected KPI cards. */
+#dash-stats{gap:0;padding:0;background:var(--color-surface);border:1px solid var(--studio-rule);border-radius:var(--card-radius);margin-block-end:var(--space-4)}
+#dash-stats>div{border:0;border-inline-end:1px solid var(--studio-rule);border-radius:0;background:none;padding:var(--space-4) var(--space-3)}
+#dash-stats>div:last-child{border-inline-end:0}
+#dash-stats .n{font-size:var(--text-xl)}
+#s-dashboard #dash-next .emptyact .btn{background:var(--color-surface-raised);color:var(--color-text);border-color:var(--studio-rule)}
+@media(max-width:1120px){
+  #dash-stats>div{border-block-end:1px solid var(--studio-rule)}
+  #dash-stats>div:nth-child(3n){border-inline-end:0}
+  #dash-stats>div:nth-child(n+4){border-block-end:0}
+}
+@media(max-width:420px){
+  #dash-stats>div:nth-child(n){border-inline-end:1px solid var(--studio-rule);border-block-end:1px solid var(--studio-rule)}
+  #dash-stats>div:nth-child(2n){border-inline-end:0}
+  #dash-stats>div:last-child{grid-column:1/-1;border:0}
+}
+@media(max-width:540px){
+  #s-whatsapp .wa-setup .row>div{flex:1 1 100%;inline-size:100%}
+  #s-whatsapp .wa-setup .row>button{flex:1 1 auto}
+}

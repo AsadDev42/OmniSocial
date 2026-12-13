@@ -53,7 +53,7 @@ with sync_playwright() as playwright:
                 page.locator("#more-open").click()
                 sheet = page.locator("#more-sheet")
                 for group in ("Publish", "Audience", "Channels", "Workspace"):
-                    expect(sheet.get_by_role("group", name=group)).to_be_visible()
+                    expect(sheet.get_by_role("group", name=group, exact=True)).to_be_visible()
                 sheet.get_by_role("button", name="Search or run an action").click()
                 expect(page.locator("#cmd-input")).to_be_focused()
                 page.keyboard.press("Escape")

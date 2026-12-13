@@ -40,7 +40,10 @@
 <a class="skip" href="#main">Skip to content</a>
 <!-- Navigation icon geometry: lucide-static 1.91.0, ISC; see vendor/design/Lucide-LICENSE.txt. -->
 <aside class="app-sidebar" aria-label="Workspace sidebar">
-  <div class="shell-brand"><img class="shell-brand-mark" src="icon-192.png" width="26" height="26" alt=""><span>OmniSocial</span></div>
+  <div class="sidebar-top"><div class="shell-brand"><img class="shell-brand-mark" src="icon-192.png" width="26" height="26" alt=""><span>OmniSocial</span></div>
+    <button type="button" id="sidebar-toggle" class="plain" aria-controls="nav" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14"/></svg>
+    </button></div>
   <nav id="nav" aria-label="Workspace sections">
     <div class="shell-nav-group" role="group" aria-labelledby="nav-group-work">
       <div class="navgroup" id="nav-group-work">Publish</div>
@@ -113,7 +116,7 @@
   <section id="s-composer" class="section">
     <div class="pagehead"><div><h2 class="pagetitle">Compose</h2><p class="sub">Draft a post. A connected provider is only needed for automatic publishing.</p></div></div>
     <div class="composer">
-      <div>
+      <div class="composer-main"><h3 class="composer-settings-title">Caption and destinations</h3>
         <span class="flabel" id="platform-label">Platform</span>
         <div class="chips" id="platform-chips" role="group" aria-labelledby="platform-label"></div>
         <div class="field mw420"><label class="flabel" for="p-account">Account</label>
@@ -127,11 +130,7 @@
           <span class="meta-text" id="draft-state" role="status"></span>
       </div>
         <p class="field-error" id="p-error" role="alert"></p>
-        <div class="row composer-actions">
-          <button type="button" class="btn" id="add-post-btn" data-act="addPost" data-ev="click">Add to queue</button>
-          <button type="button" class="ghost" id="cancel-edit" hidden data-act="cancelEdit" data-ev="click">Cancel editing</button>
-          <button type="button" class="plain" id="discard-draft" hidden data-act="discardComposerDraft" data-ev="click">Discard draft</button>
-      </div>
+        <button type="button" class="ghost small composer-review-jump" data-act="focusComposerReview" data-ev="click">Skip to review</button>
         <details class="composer-tools">
         <summary>Caption tools</summary>
         <div class="row">
@@ -156,7 +155,7 @@
       <div class="side">
         <div class="field sr-only" aria-hidden="true"><label class="flabel" for="p-platform">Platform</label>
           <select id="p-platform" tabindex="-1"><option>Instagram</option><option>LinkedIn</option><option>Facebook</option><option>YouTube</option><option>TikTok</option><option>X (Twitter)</option><option>Threads</option></select></div>
-        <h3 class="composer-settings-title">Post settings</h3>
+        <h3 class="composer-settings-title">Media and schedule</h3>
         <div class="field"><label class="flabel" for="p-type">Post type</label>
           <select id="p-type"><option value="post">Post</option><option value="reel">Reel / Short</option><option value="story">Story</option><option value="carousel">Carousel</option><option value="video">Long video</option><option value="text">Text only</option></select></div>
         <div class="field"><label class="flabel" for="p-date">Date</label><input type="date" id="p-date" aria-label="Post date"></div>
@@ -199,6 +198,14 @@
         <div class="field"><label class="flabel" for="p-variant-li-page">LinkedIn Page caption</label>
           <input id="p-variant-li-page" placeholder="Uses Profile caption if blank"></div>
         <p class="hintline" id="media-hint"></p>
+      </div>
+      <div class="composer-review panel" aria-labelledby="composer-review-title">
+        <div><h3 id="composer-review-title" tabindex="-1">Review and save</h3><p class="hintline">Saving to the queue does not publish a post.</p></div>
+        <div class="row composer-actions">
+          <button type="button" class="btn" id="add-post-btn" data-act="addPost" data-ev="click">Add to queue</button>
+          <button type="button" class="ghost" id="cancel-edit" hidden data-act="cancelEdit" data-ev="click">Cancel editing</button>
+          <button type="button" class="plain" id="discard-draft" hidden data-act="discardComposerDraft" data-ev="click">Discard draft</button>
+        </div>
       </div>
       <div class="composer-extra">
         <h2 class="sectitle">Templates</h2>
@@ -407,14 +414,11 @@
 
 
   <section id="s-whatsapp" class="section">
-    <div class="pagehead">
-      <div>
-        <div class="pagehead"><div><h2 class="pagetitle">WhatsApp automation</h2><p class="sub">A separate inbox. Live messaging needs a Node.js service and Meta WhatsApp Business setup.</p></div></div>
-      </div>
-      <a class="btn" id="wa-open" href="http://localhost:4000/" target="_blank" rel="noopener noreferrer">Open dashboard</a>
-    </div>
-    <div class="panel mb6">
-      <div class="fwmed">Service status</div>
+    <div class="pagehead"><div><h2 class="pagetitle">WhatsApp automation</h2><p class="sub">Manage replies, approvals and orders in the companion inbox.</p></div></div>
+    <div class="panel wa-setup" data-wa-state="unchecked">
+      <div class="wa-setup-head"><div><h3>Connect the companion service</h3>
+        <p class="hintline">Live messages require a verified number in Meta WhatsApp Business.</p></div>
+        <div id="wa-ready-action"></div></div>
       <div class="desc statusline" id="wa-status" role="status">Status not checked.</div>
       <div class="row row-end">
         <div class="grow2-200"><label class="flabel" for="wa-url">Service URL</label>
@@ -424,7 +428,17 @@
       </div>
       <div class="list" id="wa-facts"></div>
     </div>
-    <h2 class="sectitle">What this tool does</h2>
+    <details class="wa-guide"><summary>Set up the WhatsApp tool</summary>
+    <ol class="steps">
+      <li>In a terminal, open the tool folder: <code>cd whatsapp-tool</code></li>
+      <li><code>npm install</code> then run <code>npm run build</code></li>
+      <li><code>apps/api/.env.example</code> to <code>apps/api/.env</code> and set <code>OWNER_EMAIL</code>, <code>OWNER_PASSWORD</code>, <code>JWT_SECRET</code> in that file</li>
+      <li><code>npm start</code> . The dashboard is available at <code>http://localhost:4000</code> .</li>
+      <li>In dashboard settings, connect your WhatsApp number through the Meta Cloud API.</li>
+    </ol>
+    <div id="wa-manual-action"><a class="ghost" id="wa-open" href="http://localhost:4000/" target="_blank" rel="noopener noreferrer">Open dashboard</a></div>
+    </details>
+    <details class="wa-guide"><summary>What the companion inbox can do</summary>
     <div class="list">
       <div class="item"><div class="main"><div class="title">Shared inbox</div><div class="desc">With a live connection, messages appear in the browser inbox.</div></div></div>
       <div class="item"><div class="main"><div class="title">Reply drafts</div><div class="desc">In draft mode, approve replies before they are sent.</div></div></div>
@@ -434,14 +448,6 @@
       <div class="item"><div class="main"><div class="title">Manual takeover</div><div class="desc">Taking over a chat pauses its automation until you resume it.</div></div></div>
       <div class="item"><div class="main"><div class="title">Reply language</div><div class="desc">The separate WhatsApp assistant defaults to Urdu written in Latin script and can reply in English to English messages.</div></div></div>
     </div>
-    <details class="mb4"><summary class="sectitle">Set up the WhatsApp tool</summary>
-    <ol class="steps">
-      <li>In a terminal, open the tool folder: <code>cd whatsapp-tool</code></li>
-      <li><code>npm install</code> then run <code>npm run build</code></li>
-      <li><code>apps/api/.env.example</code> to <code>apps/api/.env</code> and set <code>OWNER_EMAIL</code>, <code>OWNER_PASSWORD</code>, <code>JWT_SECRET</code> in that file</li>
-      <li><code>npm start</code> . The dashboard is available at <code>http://localhost:4000</code> .</li>
-      <li>In dashboard settings, connect your WhatsApp number through the Meta Cloud API.</li>
-    </ol>
     </details>
     <p class="sub">The tool runs in test mode and sends no real messages until you connect a number. See <code>whatsapp-tool/README.md</code> for details.</p>
   </section>
@@ -450,18 +456,21 @@
     <div class="pagehead">
       <div>
         <div lang="en" class="employee-copy"><h2 class="pagetitle">Team members</h2>
-        <p class="sub">Add people and assign posts. This list is stored in this browser only. Use email invitations below to grant online access.</p></div>
+        <p class="sub">Assign drafts locally, or invite people to an online workspace.</p></div>
       </div>
       <button type="button" class="btn" id="emp-open" lang="en" aria-haspopup="dialog" aria-controls="emp-dialog" data-act="toggleEmployeeForm" data-ev="click">Add team member</button>
     </div>
-    <h2 class="sectitle" id="emp-title" lang="en">Local team members</h2>
-    <div class="list" id="emp-list"></div>
-    <h2 class="sectitle">Invite people to the workspace</h2>
+    <div class="panel team-local"><h2 class="sectitle" id="emp-title" lang="en">Local team members</h2>
+      <p class="hintline">For assignments on this device. Adding someone here does not give them online access.</p>
+      <div class="list" id="emp-list"></div>
+    </div>
+    <h2 class="sectitle">Workspace access</h2>
     <p class="sub">Editors submit posts for review. Admins and owners can approve them; viewers have read-only access. Sign in to use online workspaces.</p>
     <div class="panel mb6">
       <div class="fwmed" id="team-ws-name">Workspace</div>
       <div class="desc statusline" id="team-status" role="status"></div>
-      <div class="row mb3">
+      <div class="team-server-entry" id="team-server-entry"><button type="button" class="btn" data-act="openSettings" data-ev="click" data-args='[true]'>Sign in to the server</button></div>
+      <div id="team-online-controls" hidden><div class="row mb3">
         <label class="flabel nomargin" for="team-ws-select">Select a workspace</label>
         <select id="team-ws-select" aria-label="Select a workspace" class="sel-ws" data-act="switchWorkspace" data-ev="change" data-args='["$value"]'>
           <option value="">Sign in to load workspaces</option>
@@ -472,8 +481,9 @@
         <button type="button" class="ghost" data-act="createWorkspace" data-ev="click" data-args='["$this"]'>Create workspace</button>
         <button type="button" class="ghost" data-act="loadTeam" data-ev="click" data-args='["$this"]'>Refresh</button>
       </div>
+      </div>
     </div>
-    <h2 class="sectitle">Create an invitation link</h2>
+    <div id="team-invite-controls" hidden><h2 class="sectitle">Create an invitation link</h2>
     <div class="row mb4">
       <input id="team-email" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Team member email" placeholder="Email address" class="grow2-200">
       <select id="team-role" aria-label="Role" class="wauto">
@@ -483,7 +493,7 @@
       </select>
       <button type="button" class="btn" data-act="inviteMember" data-ev="click" data-args='["$this"]'>Create link</button>
     </div>
-    <p class="sub mb4" id="team-invite-out" role="status"></p>
+    <p class="sub mb4" id="team-invite-out" role="status"></p></div>
     <details class="accept-invite" id="team-accept-details"><summary>Have an invitation? Join a workspace</summary>
     <div class="row mb4">
       <input id="team-accept-ws" type="number" min="1" step="1" inputmode="numeric" required aria-label="Workspace number" placeholder="Workspace number" class="w170">
@@ -613,7 +623,7 @@
       <button type="button" class="cmd-item" data-more-section="team" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","team"]'>Team</button>
       <button type="button" class="cmd-item" data-more-section="library" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","library"]'>Library</button>
       <button type="button" class="cmd-item" data-more-section="settings" data-act="closeAndSettings" data-ev="click" data-args='["more-sheet"]'>Settings</button></div>
-    <div class="more-group more-utilities"><button class="cmd-item" data-act="closeAndCmd" data-ev="click" data-args='["more-sheet"]'>Search or run an action</button><button type="button" class="cmd-item" data-act="closeAndTheme" data-ev="click" data-args='["more-sheet"]'>Switch theme</button></div>
+    <div class="more-group more-utilities" role="group" aria-label="Workspace utilities"><p>Utilities</p><button class="cmd-item" data-act="closeAndCmd" data-ev="click" data-args='["more-sheet"]'>Search or run an action</button><button type="button" class="cmd-item" data-act="closeAndTheme" data-ev="click" data-args='["more-sheet"]'>Switch theme</button><button type="button" class="cmd-item" data-act="closeAndShortcuts" data-ev="click" data-args='["more-sheet"]'>Keyboard shortcuts</button><a class="cmd-item" href="help.html">Help</a><a class="cmd-item" href="website/index.html">Website</a></div>
   </div>
 </dialog>
 <dialog class="cmd" id="cmd" aria-label="Search or run an action">

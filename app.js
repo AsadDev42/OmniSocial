@@ -2934,7 +2934,11 @@ function cleanWaUrl(v){
     return u.origin+u.pathname.replace(/\/+$/,"");}catch(e){return "";}
 }
 function waUrl(){return cleanWaUrl(store.get("sm-whatsapp-url",""))||WA_DEFAULT_URL;}
-function paintWaStatus(text,facts){
+function paintWaStatus(text,facts,state="unavailable"){
+  const panel=document.querySelector(".wa-setup");if(panel)panel.dataset.waState=state;
+  const action=document.getElementById("wa-open");
+  const location=document.getElementById(state==="reachable"?"wa-ready-action":"wa-manual-action");
+  if(action&&location&&action.parentElement!==location)location.append(action);
   const st=document.getElementById("wa-status"),box=document.getElementById("wa-facts");
   if(st)st.textContent=text;
   if(box)box.innerHTML=(facts||[]).length?`<dl class="facts">${facts.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`:"";
@@ -2944,7 +2948,7 @@ async function checkWhatsApp(btn){
   const base=waUrl(),seq=++waCheckSeq;
   const open=document.getElementById("wa-open");
   if(open){open.href=base+"/";open.textContent=WA_LOCAL_HOSTS.includes(new URL(base).hostname)?"Open local dashboard":"Open dashboard";}
-  paintWaStatus("Checking…");
+  paintWaStatus("Checking…",null,"checking");
   if(btn)btn.disabled=true;
   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),5000);
   try{
@@ -2967,7 +2971,7 @@ async function checkWhatsApp(btn){
        ["Database",({ok:"OK",memory:"In-memory only; restarting clears data",error:"Error"})[checks.database]||"Unknown"],
        ["AI assistant",({fixture:"Sample replies only",live:"Live assistant configured",off:"Off"})[checks.aiMode]||"Unknown"],
        ["Store",checks.storeBackend==="fixture"?"Sample products only":(["http","shopify","woocommerce","live"].includes(checks.storeBackend)?"Store configured; availability not checked":"Unknown")],
-       ["Reply approval","Check the reply approval settings in the companion dashboard."]].concat(warnings.map(w=>["Service warning",w.slice(0,200)])));
+       ["Reply approval","Check the reply approval settings in the companion dashboard."]].concat(warnings.map(w=>["Service warning",w.slice(0,200)])),"reachable");
   }catch(e){
     if(seq!==waCheckSeq)return;
     paintWaStatus("Service unavailable ("+base+"). Check the address and make sure the service is running, then try again.");
@@ -3132,9 +3136,13 @@ function renderTeam(){
   if(!owner&&inviteRole.value==="admin")inviteRole.value="editor";
   const el=document.getElementById("team-list");if(!el)return;
   const st=document.getElementById("team-status");
+  const teamEntry=document.getElementById("team-server-entry");
+  if(teamEntry)teamEntry.hidden=!!backend.token;
+  document.getElementById("team-online-controls").hidden=!backend.token;
+  document.getElementById("team-invite-controls").hidden=!canManage;
   if(!backend.token){
     st.textContent="Sign in to an OmniSocial server to manage shared workspaces.";
-    el.innerHTML='<div class="empty"><b>Shared workspaces require sign-in.</b> Open Settings to connect to an OmniSocial server.<div class="emptyact"><button type="button" class="btn" data-act="openSettings" data-ev="click" data-args="[true]">Sign in to the server</button></div></div>';
+    el.innerHTML='<div class="empty"><b>Shared workspaces require sign-in.</b> Once signed in, workspace members will appear here.</div>';
     const au=document.getElementById("team-audit");if(au)au.innerHTML="";
     return;
   }
@@ -5868,6 +5876,22 @@ setInterval(()=>{if(document.hidden||!document.getElementById("s-dashboard").cla
   if(dash.querySelector("details[open]"))return;
   renderDash();},60000);
 const shortcutsDlg=document.getElementById("shortcuts");
+const sidebarToggle=document.getElementById("sidebar-toggle");
+function setCompactSidebar(compact,save=false){
+  document.documentElement.dataset.sidebar=compact?"compact":"expanded";
+  const label=compact?"Expand sidebar":"Collapse sidebar";
+  sidebarToggle.setAttribute("aria-expanded",String(!compact));
+  sidebarToggle.setAttribute("aria-label",label);
+  sidebarToggle.title=label;
+  for(const row of document.querySelectorAll("#nav button")){
+    const title=row.querySelector(".shell-nav-label")?.textContent?.trim();
+    if(title&&compact)row.title=title;
+    else if(title)row.removeAttribute("title");
+  }
+  if(save)try{localStorage.setItem("sm-nav-compact",compact?"1":"0");}catch{}
+}
+try{setCompactSidebar(localStorage.getItem("sm-nav-compact")==="1");}catch{setCompactSidebar(false);}
+sidebarToggle.addEventListener("click",()=>setCompactSidebar(document.documentElement.dataset.sidebar!=="compact",true));
 document.getElementById("shortcuts-btn").addEventListener("click",()=>shortcutsDlg.showModal());
 document.getElementById("shortcuts-close").addEventListener("click",()=>shortcutsDlg.close());
 const shortcutsOff=document.getElementById("shortcuts-off");
@@ -6080,9 +6104,9 @@ function renderOnboard(){
   const realConnected=!!backend.token&&connections.some(c=>c.status==="connected");
   const localMark=!backend.token&&connectedAccountCount()>0;
   const steps=[
-    {done:realConnected,title:"Connect an account",sub:localMark?"Saved locally. The provider hasn’t confirmed a connection.":"Optional when you publish manually.",btn:"Connections",go:"connect"},
     {done:posts.length>0,title:"Compose your first post",sub:"Write a caption and choose a platform to preview it.",btn:"Compose",go:"composer"},
-    {done:posts.some(p=>p.status==="ready"||p.status==="posted"),title:"Plan a post",sub:"Choose a date and time, then mark the post ready.",btn:"Open queue",go:"queue"}];
+    {done:posts.some(p=>p.status==="ready"||p.status==="posted"),title:"Plan a post",sub:"Choose a date and time, then mark the post ready.",btn:posts.length?"Open queue":"Open composer",go:posts.length?"queue":"composer"},
+    {done:realConnected,title:"Connect an account",sub:localMark?"Saved locally. The provider hasn’t confirmed a connection.":"Optional when you publish manually.",btn:"Connections",go:"connect"}];
   if(steps.every(x=>x.done)){box.innerHTML="";return;}
   if(dismissed){box.innerHTML='<p class="hintline">Setup steps are hidden. '
     +'<button type="button" class="plain" data-act="reopenOnboard" data-ev="click">Show setup steps</button></p>';return;}
@@ -6384,12 +6408,18 @@ function openSettings(focusSignIn=false){
     }
   });
 }
+function focusComposerReview(){
+  const title=document.getElementById("composer-review-title");
+  title?.scrollIntoView({block:"center",behavior:"instant"});
+  title?.focus({preventScroll:true});
+}
+function closeAndShortcuts(id){closeDialog(id);shortcutsDlg.showModal();}
 function closeAndSettings(id){closeDialog(id);openSettings();}
 function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle").click();}
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function toggleAllPlatforms(){showAllPlatforms=!showAllPlatforms;renderPlatformChips();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,closeAndShortcuts,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta
