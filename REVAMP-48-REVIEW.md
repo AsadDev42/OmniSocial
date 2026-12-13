@@ -61,7 +61,7 @@ browser data formats, provider boundaries, and existing features.
 | 03 | Do neutral light and dark themes work with color as accent? | Pass after rejection and retest |
 | 04 | Do focus, selected, error, disabled and empty states have meaning? | Pass after rejection and retest |
 | 05 | Can dense screens breathe without wasting mobile space? | Pass after rejection and retest |
-| 06 | Does the marketing site look like the actual product, and are claims honest? | Pending |
+| 06 | Does the marketing site look like the actual product, and are claims honest? | Pass, static site and handoff |
 | 07 | Can a new visitor start a first post without configuring a server? | Pending |
 | 08 | Do desktop and mobile navigation expose the right jobs and support? | Pending |
 | 09 | Do exact search results open the right existing record? | Pending |
@@ -107,7 +107,7 @@ browser data formats, provider boundaries, and existing features.
 
 ## Results
 
-**5/48 independent passes accepted.** The remaining 43 are pending; this is not an Agency sign-off.
+**6/48 independent passes accepted.** The remaining 42 are pending; this is not an Agency sign-off.
 
 - **Pass 01 / independent first-open design reviewer.** Initial review rejected UI tree `e9d6ea1b7677fa413ccd35efb8004e799fdfdda3` for signed-out Team controls that could not complete a server job, an empty-Queue detour for Plan a post, and an unavailable WhatsApp service presented with a direct dashboard action. A follow-up also rejected a cramped mobile Service URL field. Fixes: show the real sign-in step, route first-time scheduling to Compose, favor WhatsApp setup before dashboard, and stack the URL field above actions. Independent Chromium rechecked the same UI assets at 320 and 390 px: page heading visible on direct and bottom-nav entry; URL usable at 254/324 px; Team local Add and sign-in present; signed-out online controls hidden. Desktop visual review used 1440 px. The title clipping observed in an earlier capture was after disclosure scrolling, not on page entry. UI retest tree `25545001f3078c963d4b56b7a1ee4b5994df243b`, prior to non-UI test-budget and ledger changes. No live WhatsApp delivery verified.
 - Supporting implementation smoke proves a newly created personal draft survives reload and the exact ID opens from Queue and Calendar at 390 and 1440 px. An actual synthetic Add team member action saves across reload. Separate authenticated loopback invitation and assignment scripts verify those paths with distinct roles. Visual check covers 22 pages/routes at five widths in light and dark. The eight prior baseline failures remain open until individually classified and retested.
@@ -122,3 +122,5 @@ browser data formats, provider boundaries, and existing features.
 
 - **Pass 05 / independent dense-layout reviewer.** Rejected Calendar chips that showed only platform on 1440 px and obscured caption/time. Moved caption first and time/platform to a separate line; use a two-line caption clamp on desktop. Independently verified app.js `dfad463bb41759c218a566d0658b366e994ba3ce` and final desktop CSS `304f8da5ddce07f8a460775ad32709b274c3705c` using 26 synthetic personal posts, 12 on one day. At 320/390/1440 document width matches; exact Queue editing and Calendar handoff remain. The desktop entry shows a caption lead and time, not the entire caption; longer common prefixes can still truncate. Team local Add dialog usable at all widths. No provider calls.
 - Old month and week Calendar scripts now create Team records in an authenticated in-memory loopback server instead of trusting local forged team rows. Both pass all original date, scope, reopen/edit and confirmation paths at 390/1440, with current real record identity assertions; the separate month-workspace check also passed. Five prior baseline scripts remain open: bulk queue, queue filters, repeat drafts, review handoff, and legacy retry. Run the month/week scripts using the local assignment fixture server; no hosted behavior inferred.
+
+- **Pass 06 / independent marketing-to-product reviewer.** Accepted sampled public wording and the real public-to-app draft handoff. Chromium coverage at 320/390/900/1440: preview tabs, attachment validation, draft entry. Static scope already separates local data, manual posting, supported provider connections, costs, and the companion service. Incorporated nonblocking copy improvements after review: metadata now calls the public tool a planner, Publishing links to WhatsApp with setup prerequisites, and Roadmap uses Planned or Manual tools rather than an unsubstantiated completion fraction. No live OAuth, external sending, or hosted certification.
