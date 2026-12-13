@@ -39,11 +39,11 @@ with sync_playwright() as pw:
   c.add_init_script('localStorage.setItem("sm-backend",'+repr(json.dumps(dict(url=URL.rstrip('/'),token='owner-fixture',email='owner@example.invalid')))+');')
   p=c.new_page();p.goto(URL+'#queue',wait_until='load')
   item=p.locator('#posts .item').filter(has_text='Exact LinkedIn variant')
-  item.get_by_role('button',name='More').click();item.get_by_role('button',name='Share with client').click()
+  item.get_by_role('button',name='More').click();item.get_by_role('menuitem',name='Share with client').click()
   expect(p.locator('#ask-msg')).to_contain_text('14-day client review link')
   expect(p.locator('#ask-msg')).to_contain_text('will not schedule or publish')
   p.locator('#ask-cancel').click();assert state['created']==0
-  item.get_by_role('button',name='More').click();item.get_by_role('button',name='Share with client').click()
+  item.get_by_role('button',name='More').click();item.get_by_role('menuitem',name='Share with client').click()
   p.locator('#ask-ok').click()
   shown=p.locator('#share-created')
   expect(shown).to_contain_text('Copy it before closing')

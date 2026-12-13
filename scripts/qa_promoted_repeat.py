@@ -28,7 +28,7 @@ with sync_playwright() as pw:
   def mark(i):
    item(i).get_by_role('button',name='Mark as posted').click();expect(l('#ask-msg')).to_contain_text('already been published');l('#ask-ok').click()
   def repeat(i):
-   item(i).get_by_role('button',name='More').click();item(i).get_by_role('button',name='Create repeat draft',exact=False).click()
+   item(i).get_by_role('button',name='More').click();item(i).get_by_role('menuitem',name='Create repeat draft',exact=False).click()
   expect(item(1)).to_contain_text('7 days after you record publication')
   mark(1);expect(l('#toast')).to_contain_text('Repeat saved as a draft for 2027-01-07')
   l('#toast').get_by_role('button',name='Undo').click();assert not children(1) and byid(1)['status']=='ready'

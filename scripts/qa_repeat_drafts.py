@@ -43,7 +43,7 @@ with sync_playwright() as pw:
   def mark(i):
    item(i).get_by_role('button',name='Mark as posted').click();expect(l('#ask-msg')).to_contain_text('already been published');l('#ask-ok').click()
   def repeat(i):
-   item(i).get_by_role('button',name='More').click();item(i).get_by_role('button',name='Create repeat draft',exact=False).click()
+   item(i).get_by_role('button',name='More').click();item(i).get_by_role('menuitem',name='Create repeat draft',exact=False).click()
   expect(item(1)).to_contain_text('7 days after you record publication')
   mark(1);expect(l('#toast')).to_contain_text('Repeat saved as a draft for 2027-01-07')
   l('#toast').get_by_role('button',name='Undo').click();assert not children(1) and byid(1)['status']=='ready'
@@ -72,7 +72,7 @@ with sync_playwright() as pw:
   assert all(a['recycle']==0 for a in records() if not a.get('server_id') and not a.get('workspace_id'))
   assert all(a['recycle']==7 for a in records() if a.get('server_id'))
   item(4).get_by_role('button',name='More').click()
-  item(4).get_by_role('button',name='Stop repeats on this post').click()
+  item(4).get_by_role('menuitem',name='Stop repeats on this post').click()
   expect(l('#ask-cancel')).to_be_focused();l('#ask-ok').click()
   expect(l('#toast')).to_contain_text('Existing drafts were kept')
   assert byid(4)['recycle']==0 and children(4)[0]['recycle']==7 and byid(5)['recycle']==7

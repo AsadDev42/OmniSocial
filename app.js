@@ -1124,16 +1124,16 @@ function postHTML(p,selectable){
     ${heldDelivery?`<button type="button" class="plain" data-act="viewDeliveryStatus" data-ev="click" data-args='[${serverId(p.server_id)}]'>Review delivery</button>`:""}
     ${!messageOnly&&!statusBlock&&!teamDecision&&!heldDelivery?`<button type="button" class="plain" data-fkey="post-status-${numId(p.id)}" data-act="cycleStatus" data-ev="click" data-args='[${numId(p.id)}]'>${statusLabel}</button>`:""}
     ${editable?`<button type="button" class="plain" aria-haspopup="menu" aria-expanded="false" data-act="toggleMore" data-ev="click" data-args='["$this",${numId(p.id)}]'>More</button>
-    <div class="more-menu" role="menu" hidden>
-      ${manages?`<button type="button" data-act="dupPost" data-ev="click" data-args='[${numId(p.id)}]'>Duplicate</button>`:""}
-      ${manages?`<button type="button" data-act="recyclePost" data-ev="click" data-args='[${numId(p.id)}]'>Create repeat draft (${esc(p.recycle||14)} days out)</button>`:""}
-      ${p.recycle&&manages?`<button type="button" data-act="stopPostRepeat" data-ev="click" data-args='[ ${numId(p.id)} ]'>Stop repeats on this post</button>`:""}
-      ${p.workspace_id?"":`<button type="button" data-act="sendToEmployee" data-ev="click" data-args='[${numId(p.id)}]'>Open WhatsApp draft for assignee</button>`}
-      <button type="button" data-act="editPostResult" data-ev="click" data-args='[${numId(p.id)}]'>Record results (reach, saves, clicks)</button>
-      ${manages?`<button type="button" data-act="sharePostLink" data-ev="click" data-args='[${numId(p.id)}]'>Share with client</button>`:""}
-      <button type="button" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},-1]'>Move up in queue</button>
-      <button type="button" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},1]'>Move down in queue</button>
-      ${manages?`<button type="button" class="danger" data-act="delPost" data-ev="click" data-args='[${numId(p.id)}]'>Delete</button>`:""}
+    <div class="more-menu" role="menu" aria-label="Post actions" hidden>
+      ${manages?`<button type="button" role="menuitem" tabindex="-1" data-act="dupPost" data-ev="click" data-args='[${numId(p.id)}]'>Duplicate</button>`:""}
+      ${manages?`<button type="button" role="menuitem" tabindex="-1" data-act="recyclePost" data-ev="click" data-args='[${numId(p.id)}]'>Create repeat draft (${esc(p.recycle||14)} days out)</button>`:""}
+      ${p.recycle&&manages?`<button type="button" role="menuitem" tabindex="-1" data-act="stopPostRepeat" data-ev="click" data-args='[ ${numId(p.id)} ]'>Stop repeats on this post</button>`:""}
+      ${p.workspace_id?"":`<button type="button" role="menuitem" tabindex="-1" data-act="sendToEmployee" data-ev="click" data-args='[${numId(p.id)}]'>Open WhatsApp draft for assignee</button>`}
+      <button type="button" role="menuitem" tabindex="-1" data-act="editPostResult" data-ev="click" data-args='[${numId(p.id)}]'>Record results (reach, saves, clicks)</button>
+      ${manages?`<button type="button" role="menuitem" tabindex="-1" data-act="sharePostLink" data-ev="click" data-args='[${numId(p.id)}]'>Share with client</button>`:""}
+      <button type="button" role="menuitem" tabindex="-1" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},-1]'>Move up in queue</button>
+      <button type="button" role="menuitem" tabindex="-1" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},1]'>Move down in queue</button>
+      ${manages?`<button type="button" role="menuitem" tabindex="-1" class="danger" data-act="delPost" data-ev="click" data-args='[${numId(p.id)}]'>Delete</button>`:""}
     </div>`:""}
   </div></div>`;
 }
@@ -6362,18 +6362,24 @@ function toggleMore(btn,id){
   if(!open){const first=menu.querySelector("button");if(first)first.focus();}
 }
 document.addEventListener("click",e=>{
-  if(!e.target.closest(".acts"))closeMoreMenus();
+  const chosen=e.target.closest(".more-menu [role=menuitem]");
+  if(chosen)closeMoreMenus(chosen.closest(".acts")?.querySelector('[aria-haspopup="menu"]'));
+  else if(!e.target.closest(".acts"))closeMoreMenus();
 });
 document.addEventListener("keydown",e=>{
   const menu=document.querySelector(".more-menu:not([hidden])");
   if(!menu)return;
   const btn=menu.parentElement.querySelector('[aria-haspopup="menu"]');
-  const items=[...menu.querySelectorAll("button")];
+  if(document.activeElement!==btn&&!menu.contains(document.activeElement))return;
+  const items=[...menu.querySelectorAll('[role="menuitem"]')];
+  if(!items.length)return;
   const i=items.indexOf(document.activeElement);
   if(e.key==="Escape"){e.preventDefault();closeMoreMenus(btn);}
   else if(e.key==="ArrowDown"){e.preventDefault();items[(i+1)%items.length].focus();}
   else if(e.key==="ArrowUp"){e.preventDefault();items[(i-1+items.length)%items.length].focus();}
-  else if(e.key==="Tab"){closeMoreMenus();}
+  else if(e.key==="Home"){e.preventDefault();items[0].focus();}
+  else if(e.key==="End"){e.preventDefault();items.at(-1).focus();}
+  else if(e.key==="Tab"){closeMoreMenus(btn);}
 });
 function skeletonRows(){return '<div class="skel" aria-hidden="true"><i></i><i></i></div>'.repeat(3)+
   '<p class="sr-only" role="status">Loading</p>';}
