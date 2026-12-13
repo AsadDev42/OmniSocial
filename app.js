@@ -3511,6 +3511,7 @@ async function loadPublishQueue(postId){
   const exact=serverId(postId);
   const el=document.getElementById("publish-queue");if(!el)return;
   const token=backend.token;
+  const back='<div class="row mb4"><button type="button" class="ghost small" data-act="loadPublishQueue" data-ev="click">Show all delivery activity</button></div>';
   if(!token){
     heldDeliveryPosts.clear();
     el.innerHTML='<div class="empty"><b>Not signed in.</b> Publish manually, or sign in to your server to see scheduler activity.<div class="emptyact"><button type="button" class="ghost" data-act="openSettings" data-ev="click" data-args="[true]">Sign in to the server</button></div></div>';
@@ -3531,7 +3532,7 @@ async function loadPublishQueue(postId){
     }
     preserveFocus(()=>{renderPosts();renderDash();});
     const label={published:"Published",copy_paste:"Manual publishing required",failed:"Failed",queued:"Queued"};
-    const back='<div class="row mb4"><button type="button" class="ghost small" data-act="loadPublishQueue" data-ev="click">Show all delivery activity</button></div>';
+
     const html=rows.length?rows.slice(0,20).map(q=>{
       const verification=q.verification_required;
       const detail=String(q.detail||"").replace(/^delivery-verification-required:\s*/,"");
@@ -3544,26 +3545,26 @@ async function loadPublishQueue(postId){
         ${verification?`<div class="desc">${summary}${evidenceId?" Provider post ID: "+esc(evidenceId):""} The saved post may differ from what was submitted.</div>`
           :detail?`<div class="desc">${esc(detail.replace(/provider_post_id:/g,"Provider post ID:"))}</div>`:""}</div>
         ${q.can_retry===true&&q.state==="failed"&&!verification&&!heldDeliveryPosts.has(Number(q.post_id))
-          ?`<div class="acts"><button type="button" class="plain" data-act="retryPublish" data-ev="click" data-args='[${serverId(q.post_id)},"$this"]'>Retry publishing</button></div>`:""}</div>`;
+          ?`<div class="acts"><button type="button" class="plain" data-act="retryPublish" data-ev="click" data-args='[${serverId(q.post_id)},"$this",${exact||0}]'>Retry publishing</button></div>`:""}</div>`;
     }).join(""):'<div class="empty"><b>No delivery activity found.</b> The scheduler has not reported an attempt for this selection.</div>';
     el.innerHTML=(exact?back:"")+html;
   }catch(e){
     if(seq!==loadSeq.queue||token!==backend.token)return;
-    el.innerHTML=errorRow("Could not load publishing status.","Refresh to check the latest server activity.","loadPublishQueue");
+    el.innerHTML=(exact?back:"")+errorRow("Could not load publishing status.",exact?"Try again for this post, or switch back to all delivery activity.":"Refresh to check the latest server activity.","loadPublishQueue",exact?[exact]:null);
   }
 }
-async function retryPublish(postId,btn){
+async function retryPublish(postId,btn,returnScope){
   if(heldDeliveryPosts.has(Number(postId)))return toast("Delivery is unconfirmed. Review the original attempt before publishing again.");
   return withBusy(btn,async()=>{
     if(!(await askConfirm("Queue another publishing attempt for this post? The scheduler may send it when eligible.",{safeDefault:true})))return;
     try{const d=await beFetch("/api/queue/"+postId+"/retry",{method:"POST",body:"{}"});
-      toast(d.cleared>0?"Post queued for another publishing attempt.":"No new attempt was queued.");await loadPublishQueue();
+      toast(d.cleared>0?"Post queued for another publishing attempt.":"No new attempt was queued.");await loadPublishQueue(returnScope);
     }catch(e){
       toast(e.status===403?"Only an owner or admin can retry a team post."
         :e.status===409?"Delivery is unconfirmed. Review the original attempt before publishing again."
         :e.status===400?"This post is no longer eligible to retry."
         :"Could not queue another attempt. Refresh publishing status.");
-      await loadPublishQueue();
+      await loadPublishQueue(returnScope);
     }
   });
 }
@@ -6331,9 +6332,10 @@ document.addEventListener("keydown",e=>{
 });
 function skeletonRows(){return '<div class="skel" aria-hidden="true"><i></i><i></i></div>'.repeat(3)+
   '<p class="sr-only" role="status">Loading</p>';}
-function errorRow(title,msg,retry){
+function errorRow(title,msg,retry,args){
+  const attributes=args?` data-args="${esc(JSON.stringify(args))}"`:"";
   return '<div class="errbox"><b>'+esc(title)+'</b> '+esc(msg)+
-  '<div class="emptyact"><button type="button" class="ghost" data-act="'+esc(retry)+'" data-ev="click">Try again</button></div></div>';}
+  '<div class="emptyact"><button type="button" class="ghost" data-act="'+esc(retry)+'" data-ev="click"'+attributes+'>Try again</button></div></div>';}
 
 // Onboarding: sirf jab kaam baqi ho, phir ghayab
 function renderOnboard(){
