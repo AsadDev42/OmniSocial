@@ -60,15 +60,15 @@
 <main class="wrap marketing-main marketing-home" id="main" tabindex="-1">
 
   <div class="launch">
-    <h1>Know what’s<br class="desktop-break"> going out next.</h1>
-    <p>Draft posts, lay out your publishing calendar and keep track of outreach across your social accounts.</p>
-    <div class="actions"><a class="btn" href="../index.html">Open OmniSocial</a><a class="secondary-action" href="#product-demo">Try the live demo ↓</a></div>
+    <h1>Plan your social posts.</h1>
+    <p>Draft and preview posts, plan your calendar, and keep outreach follow-ups in the same workspace.</p>
+    <div class="actions"><a class="btn" href="../index.html">Open OmniSocial</a><a class="secondary-action" href="#product-demo">Explore the demo ↓</a></div>
     <p class="launch-note">Free in your browser. No sign-in to start. Manual publishing by default.</p>
   </div>
   <div class="workspace-stage">
-    <div class="stage-top"><span>OmniSocial workspace</span><span>Interactive preview</span></div>
+    <div class="stage-top"><span>OmniSocial workspace</span><span>Sample data only</span></div>
     <div id="product-demo" class="preview product-preview" role="group" aria-label="Interactive demo of the OmniSocial tool, with example data, not live posts">
-      <div class="demo-heading"><span>Try the workspace</span><p class="example-label">Sample data only</p></div>
+
       <div class="demo-tabs" role="tablist" aria-label="Tool demo">
         <button type="button" class="demo-tab" role="tab" id="tab-queue" aria-controls="panel-queue" aria-selected="true">Queue</button>
         <button type="button" class="demo-tab" role="tab" id="tab-calendar" aria-controls="panel-calendar" aria-selected="false" tabindex="-1">Calendar</button>
@@ -94,7 +94,7 @@
       <div class="prow">
         <span class="when">today</span>
         <div class="what"><b>Outreach · Studio account</b><span>3 brands got a DM three days ago, their follow-ups are due today</span></div>
-        <button type="button" class="tag tagbtn due" data-follow aria-pressed="false" aria-label="Mark follow-up sent">Follow-up due</button>
+        <button type="button" class="tag tagbtn due" data-follow aria-pressed="false" aria-label="Follow-up due, mark as sent">Follow-up due</button>
       </div>
       <div class="prow">
         <span class="when" data-when-offset="-1" data-when-time="20:00">Yesterday 20:00</span>
@@ -112,21 +112,13 @@
       </div>
       <div class="demo-panel" role="tabpanel" id="panel-outreach" aria-labelledby="tab-outreach" hidden>
         <div class="bar"><b>Outreach</b><span>Studio account</span><span class="right">3 follow-ups due</span></div>
-        <div class="prow"><span class="when">3 days ago</span><div class="what"><b>Brand A (example)</b><span>DM named one real problem on their website</span></div><button type="button" class="tag tagbtn due" data-follow aria-pressed="false" aria-label="Mark follow-up sent">Follow-up due</button></div>
-        <div class="prow"><span class="when">7 days ago</span><div class="what"><b>Brand B (example)</b><span>Second follow-up, then I stop</span></div><button type="button" class="tag tagbtn due" data-follow aria-pressed="false" aria-label="Mark follow-up sent">Follow-up due</button></div>
+        <div class="prow"><span class="when">3 days ago</span><div class="what"><b>Brand A (example)</b><span>DM named one real problem on their website</span></div><button type="button" class="tag tagbtn due" data-follow aria-pressed="false" aria-label="Follow-up due, mark as sent">Follow-up due</button></div>
+        <div class="prow"><span class="when">7 days ago</span><div class="what"><b>Brand B (example)</b><span>Second follow-up, then I stop</span></div><button type="button" class="tag tagbtn due" data-follow aria-pressed="false" aria-label="Follow-up due, mark as sent">Follow-up due</button></div>
         <div class="prow"><span class="when">yesterday</span><div class="what"><b>Brand C (example)</b><span>They replied, next step written in the note</span></div><span class="tag posted">Replied</span></div>
         <p class="demo-note">Click a due follow-up to mark it sent. Day 3 and day 7 show up due on their own. No spreadsheet.</p>
       </div>
     </div>
   </div>
-  <section class="visit-flow" aria-labelledby="daily-title">
-    <header class="section-lead"><h2 id="daily-title">One place for the work before you post.</h2><p>Start with a draft. Set the date. Know what still needs your attention.</p></header>
-    <div class="daily-grid">
-      <article><div class="mini-art composer-art" aria-hidden="true"><i></i><i></i><i></i><i></i></div><h3>Write and preview</h3><p>Check how a caption fits the platform before you copy or schedule it.</p><a href="#try-form">Try the editor →</a></article>
-      <article><div class="mini-art calendar-art" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><h3>Plan the week</h3><p>See dates in Calendar and use the Queue to separate drafts from ready posts.</p><a href="features.html#features">Explore features →</a></article>
-      <article><div class="mini-art follow-art" aria-hidden="true"><i></i><i></i><i></i></div><h3>Follow up on outreach</h3><p>Record who you contacted, which account you used, and when to follow up.</p><a href="features.html#outreach">See the outreach workflow →</a></article>
-    </div>
-  </section>
   <form class="tryit studio-editor" id="try-form" action="../index.html#composer" method="get">
     <h2>Try the post editor</h2>
     <p class="section-copy">Preview a caption, then take it into the app. Nothing is published.</p>
@@ -145,6 +137,18 @@
     </div>
     </div><button type="submit" class="btn">Continue in OmniSocial</button>
   </form>
+
+  <section class="visit-flow" aria-labelledby="daily-title">
+    <div class="section-lead">
+      <h2 id="daily-title">From draft to follow-up.</h2>
+      <p>See what’s ready, what still needs work, and who you need to follow up with.</p>
+    </div>
+    <div class="workflow-index">
+      <article><h3>Write and preview</h3><p>Check how your caption and media look before you publish.</p><a href="#try-form">Open the post editor ↓</a></article>
+      <article><h3>Make a plan</h3><p>Assign dates in Calendar. Use Queue to separate drafts from ready posts.</p><a href="features.html#calendar">See Calendar features →</a></article>
+      <article><h3>Follow up</h3><p>Record who you contacted and when the next message is due.</p><a href="features.html#outreach">See Outreach features →</a></article>
+    </div>
+  </section>
   <section class="feature-paths" aria-label="Explore OmniSocial">
     <div id="features"><h2>Plan with OmniSocial</h2><a href="features.html">See everything you can do →</a></div>
     <div id="mcp"><h2>Publish when you’re ready</h2><a href="publishing.html">Manual and connected publishing →</a></div>
@@ -152,7 +156,7 @@
     <div id="agents"><h2>See what’s planned</h2><a href="roadmap.html">Read the roadmap →</a></div>
     <div id="faq"><h2>Get answers</h2><a href="faq.html">Read the FAQ →</a></div>
   </section>
-  <section class="close-cta"><h2>Give your next post a place to start.</h2><a class="btn" href="../index.html">Open OmniSocial</a></section>
+  <section class="close-cta"><h2>Draft your next post.</h2><a class="btn" href="../index.html">Open OmniSocial</a></section>
 </main>
 
 <footer class="marketing-footer">

@@ -38,7 +38,14 @@ var tryText=document.getElementById("try-text");
 var trySelect=document.getElementById("try-platform");
 if(trySelect)trySelect.innerHTML=PLATFORMS.map(function(p){return '<option>'+p.name+'</option>';}).join("");
 function escHtml(x){return String(x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
-function avatarTextColor(hex){var mm=/^#([0-9a-f]{6})$/i.exec(String(hex||''));if(!mm)return '#fff';var n=parseInt(mm[1],16),lum=(0.2126*(n>>16&255)+0.7152*(n>>8&255)+0.0722*(n&255))/255;return lum>0.6?'#141415':'#fff';}
+function avatarTextColor(hex){
+  var match=/^#([0-9a-f]{6})$/i.exec(String(hex||""));
+  if(!match)return "#fff";
+  var n=parseInt(match[1],16);
+  function channel(value){var c=value/255;return c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);}
+  var l=0.2126*channel(n>>16&255)+0.7152*channel(n>>8&255)+0.0722*channel(n&255);
+  return (l+0.05)/0.05>1.05/(l+0.05)?"#000":"#fff";
+}
 function sliceGraphemes(t,n){var seg=window.Intl&&Intl.Segmenter?new Intl.Segmenter("en",{granularity:"grapheme"}):null;var str=String(t||"");if(n<=0)return"";if(!seg)return Array.from(str).slice(0,n).join("");var out="",c=0;for(var part of seg.segment(str)){if(c++>=n)break;out+=part.segment;}return out;} /* Cycle 32 (801) + Cycle 33 (819) */
 function graphemeCount(t){var seg=window.Intl&&Intl.Segmenter?new Intl.Segmenter("en",{granularity:"grapheme"}):null;return seg?Array.from(seg.segment(String(t||""))).length:Array.from(String(t||"")).length;} /* Cycle 32 (801) */
 /* Cycle 34 (850): bara paste har keystroke par poora nahi gina jata */
@@ -132,7 +139,7 @@ document.querySelectorAll("[data-follow]").forEach(function(btn){
     // due ho jata hai, demo atka nahi rehta
     if(btn.dataset.done){delete btn.dataset.done;btn.textContent="Follow-up due";
       btn.className="tag tagbtn due";btn.setAttribute("aria-pressed","false"); /* Cycle 38 (925) */
-      btn.setAttribute("aria-label","Mark follow-up sent");return;}
+      btn.setAttribute("aria-label","Follow-up due, mark as sent");return;}
     btn.dataset.done="1";btn.textContent="Follow-up sent";
     btn.className="tag tagbtn posted";btn.setAttribute("aria-pressed","true"); /* Cycle 38 (925) */
     btn.setAttribute("aria-label","Follow-up sent, click to undo");
