@@ -1590,11 +1590,67 @@ function loadVerifiedWorkspaceDraft(){
   if(!matchesSavedDraft(saved,ws)){clearWorkspaceDraftStorage(ws);return;}
   workspaceDraftRestored=true;applyComposerDraft(saved.draft);
 }
+const PERSONAL_DRAFT_KEY="sm-composer-draft-v2";
+const PERSONAL_CONFLICT_KEY="sm-personal-draft-conflict";
+let personalDraftBase=null,personalDraftConflict=false;
+function readPersonalDraftRaw(){return localStorage.getItem(PERSONAL_DRAFT_KEY);}
+function capturePersonalDraftConflict(draft){
+  personalDraftConflict=true;
+  if(draft)try{sessionStorage.setItem(PERSONAL_CONFLICT_KEY,JSON.stringify(draft))}catch{}
+}
+function clearPersonalDraftConflict(){
+  personalDraftConflict=false;
+  try{sessionStorage.removeItem(PERSONAL_CONFLICT_KEY)}catch{}
+}
+function personalDraftIsCurrent(draft){
+  if(!personalDraftConflict&&readPersonalDraftRaw()===personalDraftBase)return true;
+  capturePersonalDraftConflict(draft);return false;
+}
+function loadLatestPersonalDraft(){
+  if(editId||collectComposerDraft().workspace)return;
+  try{
+    const raw=readPersonalDraftRaw(),draft=JSON.parse(raw||"null");
+    if(draft?.workspace)throw new Error("Workspace draft is not personal");
+    personalDraftBase=raw;clearPersonalDraftConflict();draftSaveFault=false;
+    draftSavedAt=Number(draft?.savedAt)||0;
+    resetComposerSettings();document.getElementById("p-text").value="";
+    applyComposerDraft(draft||{});
+    fieldError("");document.getElementById("p-text").focus();renderNavCounts();
+    toast(draft?"The saved Personal draft is open.":"There is no saved Personal draft.");
+  }catch{toast("Could not load the saved draft. Your changes are still in this tab.");}
+}
+async function keepThisPersonalDraft(){
+  if(editId||collectComposerDraft().workspace||!personalDraftConflict)return;
+  try{
+    const compared=readPersonalDraftRaw();
+    if(!await askConfirm("Replace the saved Personal draft with the version in this tab?",{safeDefault:true}))return;
+    if(readPersonalDraftRaw()!==compared)return toast("The saved draft changed again. Review it before replacing it.");
+    const draft=collectComposerDraft({forStorage:true});
+    if(draftHasContent(draft)){
+      if(storageRecoveryPending)throw new Error("Pending storage recovery");
+      const savedAt=Date.now(),raw=JSON.stringify({...draft,savedAt});
+      localStorage.setItem(PERSONAL_DRAFT_KEY,raw);
+      personalDraftBase=raw;draftSavedAt=savedAt;draftSaveFault=false;clearPersonalDraftConflict();
+    }else{
+      personalDraftBase=compared;clearPersonalDraftConflict();
+      if(!clearComposerDraftStorage()){capturePersonalDraftConflict(draft);throw new Error("Draft was not removed");}
+    }
+    fieldError("");paintDraftState();renderNavCounts();
+    document.getElementById("p-text").focus();toast("The version from this tab is now the saved draft.");
+  }catch{toast("Could not replace the saved draft. Your changes are still in this tab.");}
+}
+window.addEventListener("storage",event=>{
+  if(event.key!==PERSONAL_DRAFT_KEY&&event.key!==null)return;
+  try{if(readPersonalDraftRaw()!==personalDraftBase)capturePersonalDraftConflict();}
+  catch{draftSaveFault=true;}
+  paintDraftState();
+});
 function clearComposerDraftStorage(){
   try{
+    if(!personalDraftIsCurrent(collectComposerDraft({forStorage:true})))return false;
     localStorage.removeItem("sm-composer-draft");
-    localStorage.removeItem("sm-composer-draft-v2");
-    draftSaveFault=false;draftSavedAt=0;return true;
+    localStorage.removeItem(PERSONAL_DRAFT_KEY);
+    personalDraftBase=null;draftSaveFault=false;draftSavedAt=0;return true;
   }catch(e){draftSaveFault=true;return false;}
 }
 function saveComposerDraft(){
@@ -1619,8 +1675,10 @@ function saveComposerDraft(){
     const savedAt=Date.now();
     try{
       if(storageRecoveryPending)throw new Error("Pending storage recovery");
-      localStorage.setItem("sm-composer-draft-v2",JSON.stringify({...d,savedAt}));
-      draftSavedAt=savedAt;draftSaveFault=false;
+      if(!personalDraftIsCurrent(d)){paintDraftState();return;}
+      const raw=JSON.stringify({...d,savedAt});
+      localStorage.setItem(PERSONAL_DRAFT_KEY,raw);
+      personalDraftBase=raw;draftSavedAt=savedAt;draftSaveFault=false;
     }catch(e){draftSaveFault=true;}
   }else clearComposerDraftStorage();
   paintDraftState();renderNavCounts();
@@ -1665,7 +1723,7 @@ function switchComposerDraftScope(){
       return;
     }
     saveComposerDraft();
-    if(previous?workspaceDraftFault:draftSaveFault){
+    if(previous?workspaceDraftFault:(draftSaveFault||personalDraftConflict)){
       toast("This draft could not be saved. Keep this workspace open and copy your work before switching.");
       return;
     }
@@ -1801,6 +1859,11 @@ async function addPost(){
 async function addPostInner(){
   const textEl=document.getElementById("p-text"),text=textEl.value; /* Cycle 32 (796) */
   const plat=document.getElementById("p-platform").value,lim=LIMITS[plat]||2200;
+  if(!editId&&!document.getElementById("p-workspace").value){
+    try{if(!personalDraftIsCurrent(collectComposerDraft({forStorage:true}))){
+      paintDraftState();return fieldError("Resolve the draft changed in another tab before adding it to the queue.",document.getElementById("load-latest-draft"));
+    }}catch{/* Existing queue storage recovery guards handle unavailable storage. */}
+  }
   if(!hasVisible(text))return fieldError("Enter a caption before adding this post to the queue.",textEl); /* Cycle 30 (753) */
   /* Cycle 36 (878): control/bidi harf local save ho kar reload par
      badal jata tha aur sync girata tha, yahin rukta hai */
@@ -5295,16 +5358,29 @@ document.getElementById("week").innerHTML=WEEK.map(([d,t])=>
   <span class="week-day">${esc(d)}</span>
   <span class="desc">${esc(t)}</span></div></div>`).join("");
 const draftEl=document.getElementById("p-text");
-try{const dv2=JSON.parse(localStorage.getItem("sm-composer-draft-v2")||"null");
-  if(dv2?.workspace){localStorage.removeItem("sm-composer-draft-v2");localStorage.removeItem("sm-composer-draft");}
+try{personalDraftBase=readPersonalDraftRaw();const dv2=JSON.parse(personalDraftBase||"null");
+  if(dv2?.workspace){localStorage.removeItem(PERSONAL_DRAFT_KEY);localStorage.removeItem("sm-composer-draft");personalDraftBase=null;}
   else if(dv2&&typeof dv2==="object"){window.__pendingDraft=dv2;draftSavedAt=Number(dv2.savedAt)||0;}
   else{const saved=localStorage.getItem("sm-composer-draft");
     if(saved&&!draftEl.value)draftEl.value=saved;}}catch(e){}
+try{
+  const attempt=JSON.parse(sessionStorage.getItem(PERSONAL_CONFLICT_KEY)||"null");
+  if(attempt&&!attempt.workspace){
+    personalDraftConflict=true;
+    window.__pendingDraft=attempt;
+  }
+}catch{}
 function paintDraftState(){
   const el=document.getElementById("draft-state"),discard=document.getElementById("discard-draft");
   if(!el)return;
   const d=collectComposerDraft(),hasDraft=draftHasContent(d);
-  if(discard)discard.hidden=!!editId||!hasDraft;
+  const conflict=personalDraftConflict&&!editId&&!d.workspace;
+  document.getElementById("draft-conflict").hidden=!conflict;
+  if(discard)discard.hidden=!!editId||!hasDraft||conflict;
+  if(conflict){
+    el.textContent="The saved Personal draft changed in another tab. This tab has not replaced it.";
+    return;
+  }
   if(editId){el.textContent="Editing a queued post. Select Save changes to update it.";return;}
   if(d.workspace&&hasDraft){el.textContent=workspaceDraftFault
     ?"Workspace draft was not saved. Keep this tab open or save it to the workspace."
@@ -5327,7 +5403,7 @@ function paintDraftState(){
   }));
 window.addEventListener("beforeunload",e=>{
   const draft=collectComposerDraft();
-  if(!draftSaveFault&&!/^data:/.test(draft.media)&&!/^data:/.test(preEditDraft?.media||"")&&!(draft.workspace&&draftHasContent(draft)))return;
+  if(!personalDraftConflict&&!draftSaveFault&&!/^data:/.test(draft.media)&&!/^data:/.test(preEditDraft?.media||"")&&!(draft.workspace&&draftHasContent(draft)))return;
   e.preventDefault();e.returnValue=true;
 });
 document.getElementById("p-workspace").addEventListener("change",switchComposerDraftScope);
@@ -6564,7 +6640,7 @@ function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function toggleAllPlatforms(){showAllPlatforms=!showAllPlatforms;renderPlatformChips();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,closeAndShortcuts,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,closeAndShortcuts,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta

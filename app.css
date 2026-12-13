@@ -983,3 +983,5 @@ h1,.pagetitle,.sectitle{font-weight:var(--weight-semibold)}
     white-space:normal;overflow-wrap:anywhere
   }
 }
+
+#draft-conflict[hidden] { display: none; }
