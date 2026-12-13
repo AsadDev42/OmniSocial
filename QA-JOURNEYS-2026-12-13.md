@@ -45,12 +45,12 @@ Each pass started from the previous verified draft. The review followed the task
 | 37 | Accessibility | Checked keyboard routes, dialog focus, sampled contrast and reduced motion; CSS reflow is not native browser zoom or a screen-reader certification. |
 | 38 | Session privacy | Checked sign-out, account switch, another tab and revoked sessions, and prevented Team caching across sessions. |
 | 39 | Website and docs | Checked nine canonical public pages on the Pages-style mount and clarified what requires a server or provider. |
-| 40 | Final release candidate | Pending the final candidate rerun. |
+| 40 | Final release candidate | Completed: reran the candidate suite and browser journeys; repaired and retested authenticated same-tab Team draft recovery. |
 
 ## Evidence and release limits
 
-- The last pre-release-candidate backend suite on this branch passed 450 tests. Run `npm test --prefix backend` for the current suite and use the focused scripts in `scripts/` for Chromium and loopback checks.
-- The local backend is Express and SQLite. It permits meaningful multi-session and role tests but does not establish real hosted behavior.
+- The release candidate passed all 450 tests in `npm test --prefix backend` and 19 Chromium regression scripts. The nine marketing/help/legal pages were checked at 390px and 1440px, with targeted shell and keyboard checks down to 320px. `scripts/qa_release_candidate.py` exercised a real loopback Pages-style mount, installed the service worker and verified that 28 shell files allowed the app and home page to reopen offline. The app draft and edited post persisted, filtered CSV included only the matching row, and Personal backup contained the exact result.
+- The local backend is Express and SQLite. It permits meaningful multi-session and role tests but does not establish real hosted behavior. Final regression caught the privacy fix preventing Team draft recovery on reload. The current draft restores a Team draft only in its tab after the same editable membership is confirmed; sign-out removes it. Assignment and session privacy reruns passed at 390px and 1440px.
 - Real provider account identity and social publishing, live WhatsApp delivery, recovery email, production data migrations, and browser/assistive-technology coverage outside the tested Chromium journeys remain unverified.
 - Do not describe the public Pages app as an automatically publishing service or a hosted team backend.
 

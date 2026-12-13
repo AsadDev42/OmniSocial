@@ -3,7 +3,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 from urllib.request import Request,urlopen
 import json, os
-root=Path(__file__).resolve().parents[1]; URL='http://127.0.0.1:8829/'
+root=Path(__file__).resolve().parents[1]; URL='http://127.0.0.1:'+os.environ.get('QA_ASSIGNMENT_PORT','8829')+'/'
 def rpc(method,path,data=None,token=None):
  h={'Content-Type':'application/json'}
  if token:h['Authorization']='Bearer '+token
@@ -27,7 +27,7 @@ with sync_playwright() as pw:
    c.add_init_script('if(!localStorage.getItem("sm-backend"))localStorage.setItem("sm-backend",'+repr(json.dumps(dict(url=URL.rstrip('/'),token=t,email=email)))+');')
    def route(r):
     u=urlparse(r.request.url)
-    if u.netloc!='127.0.0.1:8829':denied.append(u.geturl());return r.abort()
+    if u.netloc!=urlparse(URL).netloc:denied.append(u.geturl());return r.abort()
     if u.path.startswith('/api/'):
      if r.request.method in ['POST','PUT','DELETE']:mutations.append((r.request.method,u.path,r.request.post_data_json))
      return r.continue_()
@@ -61,9 +61,12 @@ with sync_playwright() as pw:
   L('#p-workspace').select_option(str(other));expect(L('#p-assignee')).to_have_value('')
   L('#p-workspace').select_option(str(ws));expect(L('#p-assignee')).to_have_value('')
   L('#p-assignee').select_option(str(member_id))
+  assert 'QA Shared assignment exact' in p.evaluate("sessionStorage.getItem('sm-verified-team-draft')||''")
+  assert 'QA Shared assignment exact' not in p.evaluate("localStorage.getItem('sm-composer-draft-v2')||''")
   p.reload();expect(L('#p-text')).to_have_value('QA Shared assignment exact')
   expect(L('#p-assignee')).to_have_value(str(member_id))
   L('#add-post-btn').click();expect(L('#toast')).to_contain_text('Team post saved')
+  assert p.evaluate("sessionStorage.getItem('sm-verified-team-draft')") is None
   p.goto(URL+'#queue');shared=L('#posts .item').filter(has_text='QA Shared assignment exact')
   expect(shared).to_contain_text(active.split('@')[0].title())
   assert any('/api/posts'==u and d.get('text')=='QA Shared assignment exact' and d.get('assignee_member_id')==member_id for _,u,d in mutations)

@@ -7,6 +7,6 @@ The public Pages app does not provide an online team backend. [Run the backend](
 - In **Compose**, choose the workspace. Editors can save drafts and submit for review. Owners and admins decide whether they are Ready; Ready is not a delivery receipt.
 - Viewers can read their permitted workspace content but cannot edit or approve it. A personal client review link is feedback-only and is not a workspace membership.
 
-Team posts return from the server after access is verified. They are not included in personal backups or CSV exports and are removed from the browser view at sign-out. Save unsent Team drafts to the workspace before closing the tab.
+Team posts return from the server after access is verified. They are not included in personal backups or CSV exports and are removed from the browser view at sign-out. An unsent Team draft can reopen in the same tab only after the server confirms the same account and workspace membership. Save it to the workspace before closing the tab or signing out.
 
 Role, invitation, and review journeys were tested against an isolated local server. This is not verification of a hosted deployment, email delivery, or all client devices.

@@ -793,7 +793,7 @@ function renderNavCounts(){
   let draft="";try{const dv2=JSON.parse(localStorage.getItem("sm-composer-draft-v2")||"null");
     draft=dv2&&typeof dv2==="object"?(dv2.text||""):(localStorage.getItem("sm-composer-draft")||"");}catch(e){}
   const teamDraft=document.getElementById("p-workspace")?.value&&document.getElementById("p-text")?.value?.trim();
-  setCount("nav-composer",teamDraft?"Workspace draft not saved":draftSaveFault?"Draft not saved":String(draft).trim()?"Draft saved":"");
+  setCount("nav-composer",teamDraft?(workspaceDraftFault?"Draft not saved":"Draft in this tab"):draftSaveFault?"Draft not saved":String(draft).trim()?"Draft saved":"");
 }
 
 let currentSection="dashboard";
@@ -1499,6 +1499,25 @@ function draftHasContent(d){
     ||(d.status&&d.status!=="draft")||(d.type&&d.type!=="post")
     ||(d.recycle&&d.recycle!=="0")));
 }
+const TEAM_DRAFT_KEY="sm-verified-team-draft";
+let workspaceDraftFault=false,workspaceDraftRestored=false,composerChangedOnPage=false;
+function currentDraftMembership(ws){
+  if(!backend.token||assigneeRosterToken!==backend.token||!["owner","admin","editor"].includes(workspaceRole(ws)))return null;
+  const member=workspaceAssignees.find(m=>m.is_me&&Number(m.workspace_id)===Number(ws));
+  return member?{server:backend.url,email:backend.email,member:member.id}:null;
+}
+function clearWorkspaceDraftStorage(){
+  try{sessionStorage.removeItem(TEAM_DRAFT_KEY);workspaceDraftFault=false;return true;}
+  catch{workspaceDraftFault=true;return false;}
+}
+function loadVerifiedWorkspaceDraft(){
+  if(workspaceDraftRestored||composerChangedOnPage||editId||!backend.token||assigneeRosterToken!==backend.token)return;
+  let saved=null;try{saved=JSON.parse(sessionStorage.getItem(TEAM_DRAFT_KEY)||"null");}catch{}
+  const draft=saved?.draft,member=currentDraftMembership(draft?.workspace);
+  if(!draft)return;
+  if(!member||member.server!==saved.server||member.email!==saved.email||member.member!==saved.member){clearWorkspaceDraftStorage();return;}
+  workspaceDraftRestored=true;applyComposerDraft(draft);
+}
 function clearComposerDraftStorage(){
   try{
     localStorage.removeItem("sm-composer-draft");
@@ -1508,8 +1527,17 @@ function clearComposerDraftStorage(){
 }
 function saveComposerDraft(){
   if(editId)return; // Edits must not overwrite the independent new draft.
-  const d=collectComposerDraft({forStorage:true});
-  if(d.workspace){paintDraftState();renderNavCounts();return;}
+  const d=collectComposerDraft({forStorage:true});composerChangedOnPage=true;
+  if(d.workspace){
+    const membership=currentDraftMembership(d.workspace);
+    try{
+      if(!membership)throw new Error("Workspace has not been verified");
+      if(draftHasContent(d))sessionStorage.setItem(TEAM_DRAFT_KEY,JSON.stringify({...membership,draft:d}));
+      else clearWorkspaceDraftStorage();
+      workspaceDraftFault=false;
+    }catch{workspaceDraftFault=true;}
+    paintDraftState();renderNavCounts();return;
+  }
   if(draftHasContent(d)){
     const savedAt=Date.now();
     try{
@@ -1564,8 +1592,13 @@ function cancelEdit(){
 async function discardComposerDraft(){
   if(editId||!draftHasContent(collectComposerDraft()))return;
   if(!(await askConfirm("Discard this unsaved post? Posts already in your queue will not change.",{safeDefault:true})))return;
-  if(!clearComposerDraftStorage()){
+  const isWorkspace=!!collectComposerDraft().workspace;
+  if(!(isWorkspace?clearWorkspaceDraftStorage():clearComposerDraftStorage())){
     paintDraftState();return toast("Could not discard the draft. Its contents are still here.");
+  }
+  if(isWorkspace){
+    restoreStashOrClear(store.get("sm-composer-draft-v2",null));fieldError("");
+    document.getElementById("p-text").focus();return toast("Workspace draft discarded.");
   }
   resetComposerSettings();
   const input=document.getElementById("p-text");
@@ -1806,7 +1839,9 @@ async function addPostInner(){
         btn.textContent="Save changes";btn.disabled=false;
         toast("The server saved this post, but local storage failed. Retrying updates the same post.");
         return;}
-      const teamStash=preEditDraft;resetEditUI();
+      clearWorkspaceDraftStorage();
+      const teamStash=preEditDraft&&!preEditDraft.workspace?preEditDraft:store.get("sm-composer-draft-v2",null);
+      resetEditUI();
       const teamRestored=restoreStashOrClear(teamStash);
       renderPosts();renderDash();
       const reviewSaved=wsId&&data.status==="review";
@@ -3150,7 +3185,7 @@ async function loadWorkspaces(){
     sel.innerHTML=workspaces.map(w=>`<option value="${serverId(w.id)}">${esc(w.name)} (${esc(w.role)})</option>`).join("");
     if(workspaceId)sel.value=String(workspaceId);
   }
-  renderComposerWorkspace();
+  renderComposerWorkspace();loadVerifiedWorkspaceDraft();
   if(document.getElementById("s-queue").classList.contains("active"))preserveFocus(renderPosts);
   return workspaces;
 }
@@ -5144,7 +5179,9 @@ function paintDraftState(){
   const d=collectComposerDraft(),hasDraft=draftHasContent(d);
   if(discard)discard.hidden=!!editId||!hasDraft;
   if(editId){el.textContent="Editing a queued post. Select Save changes to update it.";return;}
-  if(d.workspace&&hasDraft){el.textContent="Unsaved workspace draft. Save it to the workspace before closing this tab.";return;}
+  if(d.workspace&&hasDraft){el.textContent=workspaceDraftFault
+    ?"Workspace draft was not saved. Keep this tab open or save it to the workspace."
+    :"Workspace draft stays in this tab. Save it to the workspace before closing or signing out.";return;}
   if(draftSaveFault){
     el.textContent="Draft changes could not be saved. Keep this tab open, copy your work, and retry when browser storage is available.";
     return;
@@ -5297,7 +5334,7 @@ function syncDone(what){
 function beSave(){return store.set("sm-backend",backend);}
 let authEpoch=0;
 function clearWorkspaceSession(){
-  authEpoch++;
+  authEpoch++;clearWorkspaceDraftStorage();
   const composer=collectComposerDraft(),editingTeam=editId&&posts.some(p=>p.id===editId&&p.workspace_id);
   const personalStash=preEditDraft&&!preEditDraft.workspace?preEditDraft:store.get("sm-composer-draft-v2",null);
   Object.keys(loadSeq).forEach(key=>loadSeq[key]++);
