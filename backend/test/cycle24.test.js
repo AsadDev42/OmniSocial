@@ -157,7 +157,7 @@ test('Cycle24 630/631: provider redirect band, bara jawab stream par rukta hai',
       { BULKPUBLISH_API_KEY: 'key24', BULKPUBLISH_API_URL: 'https://provider.example/mcp' });
     assert.strictEqual(publishOpts.redirect, 'error', 'publish redirect nahi leta');
     assert.strictEqual(out.state, 'failed', 'bara publish jawab published nahi hai');
-    assert.ok(out.detail.includes('bara'), 'bara jawab saaf bataya gaya');
+    assert.ok(out.detail.includes('too large'), 'bara jawab saaf bataya gaya');
   } finally { global.fetch = oldFetch; }
 });
 

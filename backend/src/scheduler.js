@@ -191,7 +191,7 @@ function recoverStuckQueued(db) {
 // published NAHI mana jata (false published se bachao). SSE (data: ...) bhi samjhta hai.
 function parsePublishResponse(text, { confirmDelivery = false } = {}) {
   const trimmed = String(text || '').trim();
-  if (!trimmed) return { ok: false, detail: 'BulkPublish ka jawab khali aya' };
+  if (!trimmed) return { ok: false, code: 'empty_response', detail: 'BulkPublish returned an empty response.' };
   let payload = null;
   try { payload = JSON.parse(trimmed); } catch {
     const dataLines = trimmed.split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim());
@@ -200,18 +200,18 @@ function parsePublishResponse(text, { confirmDelivery = false } = {}) {
     }
   }
   if (!payload || typeof payload !== 'object') {
-    return { ok: false, detail: 'BulkPublish ka jawab samajh nahi aya, published nahi mana' };
+    return { ok: false, code: 'invalid_response', detail: 'Could not read the BulkPublish response. Publication was not confirmed.' };
   }
   if (payload.error) {
     const msg = payload.error.message || JSON.stringify(payload.error);
-    return { ok: false, detail: `BulkPublish error: ${sliceGraphemes(msg, 300)}` }; // Cycle 23 (607)
+    return { ok: false, code: "provider_error", detail: `BulkPublish error: ${sliceGraphemes(msg, 300)}` }; // Cycle 23 (607)
   }
   const result = payload.result;
   if (result && ((result.isError && !(typeof result.isError === 'string' && result.isError.trim().toLowerCase() === 'false')) || result.error)) { // Cycle 31 (786)
     const contentText = Array.isArray(result.content)
       ? result.content.map((c) => c && c.text).filter(Boolean).join(' ') : '';
     const msg = (result.error && (result.error.message || result.error)) || contentText || 'tool error';
-    return { ok: false, detail: `BulkPublish error: ${sliceGraphemes(msg, 300)}` }; // Cycle 23 (607)
+    return { ok: false, code: "provider_error", detail: `BulkPublish error: ${sliceGraphemes(msg, 300)}` }; // Cycle 23 (607)
   }
   // Cycle 31 (786): "false" string bhi nakami hai, sirf boolean
   // false dekhna kaafi nahi tha. Asal contract 70 par confirm hoga,
@@ -225,7 +225,7 @@ function parsePublishResponse(text, { confirmDelivery = false } = {}) {
   // mana jata tha. Asal result object ya ok/success true lazmi hai.
   if (falseLike(payload.ok) || falseLike(payload.success)
       || falseLike(payload.published) || falseLike(payload.posted)) { // Cycle 32 (804)
-    return { ok: false, detail: 'BulkPublish ne ok:false bheja, published nahi mana' };
+    return { ok: false, detail: 'BulkPublish returned a failure. Publication was not confirmed.' };
   }
   // Cycle 14 (374): result ke andar ok:false / status:failed bhi
   // nakami hai, sirf bahar wala ok dekhna kaafi nahi tha
@@ -233,7 +233,7 @@ function parsePublishResponse(text, { confirmDelivery = false } = {}) {
       && (falseLike(result.ok) || falseLike(result.success)
         || falseLike(result.published) || falseLike(result.posted) // Cycle 32 (804)
         || ['failed', 'error', 'rejected'].includes(String(result.status || '').toLowerCase()))) {
-    return { ok: false, detail: 'BulkPublish ne nakami bheji, published nahi mana' };
+    return { ok: false, detail: 'BulkPublish returned a failure. Publication was not confirmed.' };
   }
   // Cycle 18 (484): scheduled/pending ka matlab publish ho gayi nahi
   // hai. Posted sirf asal publish par lagta hai.
@@ -249,7 +249,7 @@ function parsePublishResponse(text, { confirmDelivery = false } = {}) {
     .filter((o) => o && typeof o === 'object' && !Array.isArray(o));
   if (innerObjs.some((o) => falseLike(o.ok) || falseLike(o.success) || o.error
       || falseLike(o.connected) || falseLike(o.published) || falseLike(o.posted))) { // Cycle 31 (786) + Cycle 32 (804)
-    return { ok: false, detail: 'BulkPublish ne nakami bheji, published nahi mana' };
+    return { ok: false, detail: 'BulkPublish returned a failure. Publication was not confirmed.' };
   }
   // Cycle 24 (634): aik jagah published aur doosri jagah failed/
   // awaiting_review ho to takrao published nahi mana jata. Saaf
@@ -261,7 +261,7 @@ function parsePublishResponse(text, { confirmDelivery = false } = {}) {
   const goodStatuses = ['published', 'posted', 'success', 'succeeded',
     'complete', 'completed', 'done', 'live'];
   if (allStatuses.some((x) => !goodStatuses.includes(x))) {
-    return { ok: false, detail: `BulkPublish ne publish confirm nahi ki (haal: ${allStatuses.find((x) => !goodStatuses.includes(x))}), published nahi mana` };
+    return { ok: false, detail: `BulkPublish did not confirm publication (status: ${allStatuses.find((x) => !goodStatuses.includes(x))}).` };
   }
   const plainTexts = result && Array.isArray(result.content)
     ? result.content.map((c) => c && typeof c.text === 'string' ? c.text.trim() : '')
@@ -286,24 +286,24 @@ function parsePublishResponse(text, { confirmDelivery = false } = {}) {
   if (['scheduled', 'pending', 'queued', 'processing', 'draft', 'cancelled', 'canceled',
     'in_progress', 'not_published', 'unpublished', 'partially_failed', 'partial',
     'failed_to_publish', 'errored', 'rejected', 'failed', 'error'].includes(statusWord)) {
-    return { ok: false, detail: `BulkPublish ne abhi publish nahi ki (haal: ${statusWord}), published nahi mana` };
+    return { ok: false, detail: `BulkPublish has not published the post yet (status: ${statusWord}).` };
   }
   // Cycle 21 (554): anjaan haalat (awaiting_review, blocked waghera)
   // published nahi hai. Haalat ayi hai to sirf pehchani hui kamyabi
   // wali haalat hi published hai; haalat na ho to purani ok/result
   // wali shakl neeche waisi hi chalti hai.
   if (statusWord && !['published', 'posted', 'success', 'succeeded', 'complete', 'completed', 'done', 'live'].includes(statusWord)) {
-    return { ok: false, detail: `BulkPublish ne publish confirm nahi ki (haal: ${statusWord}), published nahi mana` };
+    return { ok: false, detail: `BulkPublish did not confirm publication (status: ${statusWord}).` };
   }
   if (falseLike(payload.connected) || (result && falseLike(result.connected))) { // Cycle 31 (786)
-    return { ok: false, detail: 'BulkPublish ne connected nahi bataya, published nahi mana' };
+    return { ok: false, detail: 'BulkPublish did not confirm the account was connected. Publication was not confirmed.' };
   }
   // Cycle 11 (301): result:[] bhi published mana jata tha, array result nahi hai
   if ((!result || typeof result !== 'object' || Array.isArray(result))
       && !trueLike(payload.ok) && !trueLike(payload.success)
       && !trueLike(payload.published) && !trueLike(payload.posted) // Cycle 34 (837)
       && !goodStatuses.includes(String(payload.status || '').toLowerCase().replace(/[\s-]+/g, '_'))) { // Cycle 31 (786)
-    return { ok: false, detail: 'BulkPublish jawab mein result nahi hai, published nahi mana' };
+    return { ok: false, detail: 'BulkPublish returned no result. Publication was not confirmed.' };
   }
   // Provider post ki pehchan de to wo bhi pakro, taake queue detail
   // mein save ho aur baad mein asal post tak pahuncha ja sakay.
@@ -460,20 +460,20 @@ async function publishPost(post, env = process.env, opts = {}) {
     state: 'copy_paste', detail: 'WhatsApp Business uses messages and templates. Open WhatsApp Automation. No feed post was sent.',
   };
   const key = env.BULKPUBLISH_API_KEY;
-  if (!key) return { state: 'copy_paste', detail: 'API key nahi hai, copy-paste mode' };
+  if (!key) return { state: 'copy_paste', detail: 'No publishing API key is configured. Publish manually.' };
   if (post.platform === 'X (Twitter)' && parseTweet(String(effectiveText(post) || '')).weightedLength > 280) {
     return { state: 'failed', detail: 'The X caption exceeds 280 weighted characters. Shorten it before publishing.' };
   }
   const platform = bulkpublishPlatform(post.platform);
   if (!platform) {
     return { state: 'copy_paste',
-      detail: `${post.platform} BulkPublish par nahi hai, copy-paste mode` };
+      detail: `BulkPublish does not support ${post.platform}. Publish manually.` };
   }
   // Waqt abhi nahi aya to provider par scheduled post nahi banatay:
   // OmniSocial scheduler due honay par khud bhejay ga, warna do jagah
   // schedule hokar post do dafa ja sakti hai.
   if (post.date && postDueKarachi(post) > karachiNowString(opts.now || new Date())) {
-    return { state: 'copy_paste', detail: 'Post ka waqt abhi nahi aya, due honay par publish hogi' };
+    return { state: 'copy_paste', detail: 'The scheduled time has not arrived. No post was sent.' };
   }
   const url = env.BULKPUBLISH_API_URL || 'https://mcp.bulkpublish.com/mcp';
   // Cycle 9 (253): API key http par saaf safar nahi karti (localhost test chalta hai)
@@ -481,7 +481,7 @@ async function publishPost(post, env = process.env, opts = {}) {
   try { const u = new URL(url);
     urlOk = !u.username && !u.password && (u.protocol === 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)); // Cycle 12 (333) + Cycle 31 (785)
   } catch { urlOk = false; }
-  if (!urlOk) return { state: 'failed', detail: 'BULKPUBLISH_API_URL https hona chahiye, key http par nahi bheji' };
+  if (!urlOk) return { state: 'failed', detail: 'BULKPUBLISH_API_URL must use https. The API key was not sent.' };
   // Cycle 23 (609): timeout sirf asal decimal number hai
   const rawTimeout = env.BULKPUBLISH_TIMEOUT_MS;
   const timeoutNum = typeof rawTimeout === 'number' && Number.isInteger(rawTimeout)
@@ -513,7 +513,7 @@ async function publishPost(post, env = process.env, opts = {}) {
         total += value.byteLength;
         if (total > 1000000) {
           await reader.cancel().catch(() => {});
-          throw new Error('BulkPublish ka jawab bohat bara hai, published nahi mana');
+          throw new Error('The BulkPublish response was too large. Publication was not confirmed.');
         }
         chunks.push(Buffer.from(value));
       }
@@ -522,7 +522,7 @@ async function publishPost(post, env = process.env, opts = {}) {
       text = typeof res.text === 'function' ? await res.text()
         : JSON.stringify(await res.json().catch(() => null));
       if (text.length > 1000000) {
-        throw new Error('BulkPublish ka jawab bohat bara hai, published nahi mana');
+        throw new Error('The BulkPublish response was too large. Publication was not confirmed.');
       }
     }
     // Chhoti key (test wali 'k') har lafz mein ghus kar jawab kharab
@@ -540,7 +540,7 @@ async function publishPost(post, env = process.env, opts = {}) {
     const parsed = parsePublishResponse(text);
     // parsePublishResponse publish-confirm par sakht hai; yahan sirf
     // saaf nakami wali shaklain error hain, baqi andar wala object dekho
-    if (/^(BulkPublish error|BulkPublish ka jawab khali|BulkPublish ka jawab samajh)/.test(parsed.detail)) {
+    if (["provider_error", "empty_response", "invalid_response"].includes(parsed.code)) {
       return parsed.detail;
     }
     return null;
@@ -554,14 +554,14 @@ async function publishPost(post, env = process.env, opts = {}) {
     const channels = asChannelArray(mcpInner(listText));
     if (!channels) {
       return { state: 'failed',
-        detail: 'BulkPublish list_channels ka jawab samajh nahi aya, published nahi mana' };
+        detail: 'Could not read the BulkPublish channel list. No post was sent.' };
     }
     const candidates = channels.filter((c) => c && typeof c === 'object'
       && String(c.platform || '').trim().toLowerCase() === platform
       && channelIdOf(c) !== null);
     if (!candidates.length) {
       return { state: 'failed',
-        detail: `BulkPublish mein ${post.platform} ka koi channel nahi mila, pehle wahan account connect karo` };
+        detail: `No BulkPublish channel found for ${post.platform}. Connect the account first.` };
     }
     const extRaw = (opts.connection && opts.connection.external_account_id)
       || post.external_account_id || '';
@@ -576,7 +576,7 @@ async function publishPost(post, env = process.env, opts = {}) {
       if (byHandle.length === 1) channel = byHandle[0];
       else if (byHandle.length > 1) {
         return { state: 'failed',
-          detail: `BulkPublish mein ${post.account} ke kai channel hain, ghalat account par post nahi bheji` };
+          detail: `Several BulkPublish channels match ${post.account}. No post was sent.` };
       }
     }
     if (!channel) {
@@ -589,7 +589,7 @@ async function publishPost(post, env = process.env, opts = {}) {
         channel = candidates[0];
       } else {
         return { state: 'failed',
-          detail: `BulkPublish mein ${post.platform} ka chuna hua account ${post.account || ''} nahi mila, ghalat account par post nahi bheji`.trim() };
+          detail: `The selected ${post.platform} account ${post.account || ''} was not found on BulkPublish. No post was sent.`.trim() };
       }
     }
     const channelId = channelIdOf(channel);
@@ -604,7 +604,7 @@ async function publishPost(post, env = process.env, opts = {}) {
       } catch { mediaUrl = null; }
       if (!mediaUrl) {
         return { state: 'failed',
-          detail: 'Post ki media public URL nahi hai, BulkPublish upload nahi ho saka, published nahi mana' };
+          detail: 'BulkPublish needs a public media URL. No post was sent.' };
       }
       const upText = await callTool('upload_media', { url: mediaUrl });
       const upErr = toolError(upText);
@@ -615,7 +615,7 @@ async function publishPost(post, env = process.env, opts = {}) {
         : typeof rawId === 'string' && /^\d+$/.test(rawId.trim()) ? Number(rawId.trim()) : NaN;
       if (!Number.isSafeInteger(mid) || mid <= 0) {
         return { state: 'failed',
-          detail: 'BulkPublish upload_media se media id nahi mili, published nahi mana' };
+          detail: 'BulkPublish did not return a media ID. No post was sent.' };
       }
       mediaFileIds = [mid];
     }
@@ -652,7 +652,7 @@ async function publishPost(post, env = process.env, opts = {}) {
       ? (created.post && typeof created.post === 'object' ? created.post : created) : null;
     if (createdObj && String(createdObj.approvalStatus || '').toLowerCase() === 'pending') {
       return { state: 'failed',
-        detail: 'BulkPublish post team approval par ruki hai (approvalStatus pending), published nahi mana' };
+        detail: 'BulkPublish is waiting for approval. Publication was not confirmed.' };
     }
     const rawPostId = createdObj
       && (createdObj.postId ?? createdObj.post_id ?? createdObj.id);
@@ -662,7 +662,7 @@ async function publishPost(post, env = process.env, opts = {}) {
           && !/[\u0000-\u001F\u007F]/.test(rawPostId)) ? rawPostId.trim() : null;
     if (providerPostId === null) {
       return { state: 'failed',
-        detail: 'BulkPublish create_post se post id nahi mili, publish nahi ki, published nahi mana' };
+        detail: 'BulkPublish did not return a post ID. No post was sent.' };
     }
 
     // 4) publish_post, phir sakht jaanch: status published jaisi saaf
@@ -698,25 +698,25 @@ async function publishPost(post, env = process.env, opts = {}) {
 // post ka workspace (ya owner ke workspace) mein usi platform/account ki
 // connection connected honi chahiye, warna publish nahi hota.
 function publishGuard(db, post, env) {
-  if (!env.BULKPUBLISH_API_KEY) return { ok: false, detail: 'API key nahi hai, copy-paste mode' };
+  if (!env.BULKPUBLISH_API_KEY) return { ok: false, detail: 'No publishing API key is configured. Publish manually.' };
   if (!bulkpublishPlatform(post.platform)) {
-    return { ok: false, detail: `${post.platform} BulkPublish par nahi hai, copy-paste mode` };
+    return { ok: false, detail: `BulkPublish does not support ${post.platform}. Publish manually.` };
   }
   // Cycle 20 (543): '1e2'/'0x1' Number() se doosra owner nahi banta
   const rawOwner = String(env.BULKPUBLISH_OWNER_USER_ID || '').trim();
   const ownerId = /^\d+$/.test(rawOwner) && Number(rawOwner) >= 1
     && Number(rawOwner) <= 1000000000 ? Number(rawOwner) : null;
-  if (!ownerId) return { ok: false, detail: 'BULKPUBLISH_OWNER_USER_ID set nahi hai, key kis ki hai ye confirm nahi, copy-paste mode' };
+  if (!ownerId) return { ok: false, detail: 'The server has no confirmed owner for the publishing key. Publish manually.' };
   let workspaceIds = [];
   if (post.workspace_id) {
     const ws = db.prepare('SELECT owner_id FROM workspaces WHERE id = ?').get(post.workspace_id);
-    if (!ws || ws.owner_id !== ownerId) return { ok: false, detail: 'Ye workspace BulkPublish key walay owner ka nahi hai, copy-paste mode' };
+    if (!ws || ws.owner_id !== ownerId) return { ok: false, detail: 'This workspace does not belong to the publishing key owner. Publish manually.' };
     workspaceIds = [post.workspace_id];
   } else {
-    if (post.user_id !== ownerId) return { ok: false, detail: 'Ye post BulkPublish key walay account ki nahi hai, copy-paste mode' };
+    if (post.user_id !== ownerId) return { ok: false, detail: 'This post does not belong to the publishing key owner. Publish manually.' };
     workspaceIds = db.prepare('SELECT id FROM workspaces WHERE owner_id = ?').all(ownerId).map((r) => r.id);
   }
-  if (!workspaceIds.length) return { ok: false, detail: 'Owner ka workspace nahi mila, account connection check nahi ho saka, copy-paste mode' };
+  if (!workspaceIds.length) return { ok: false, detail: 'The owner’s workspace was not found. The account could not be verified; publish manually.' };
   const norm = (v) => String(v || '').trim().normalize('NFC').toLowerCase().replace(/^@+/, ''); // Cycle 20 (543) + Cycle 26 (676): Ä ki dono shaklain aik account
   // Cycle 12 (325): sirf BulkPublish wala connection gina jata hai.
   // Manual/Upload-Post se connected account par BulkPublish key se
@@ -742,22 +742,22 @@ function publishGuard(db, post, env) {
       : rawExp.replace(' ', 'T') + (/Z$|[+-]\d{2}:?\d{2}$/.test(rawExp) ? '' : 'Z'));
     return !isNaN(exp) && exp > new Date();
   });
-  if (!live.length) return { ok: false, detail: `${post.platform} ka koi connected account nahi hai, pehle Connect karo, copy-paste mode` };
+  if (!live.length) return { ok: false, detail: `No ${post.platform} account is connected. Connect it first or publish manually.` };
   if (post.account && !live.some((r) => norm(r.handle) === norm(post.account))) {
-    return { ok: false, detail: `${post.platform} ka chuna hua account ${post.account} connected nahi hai, copy-paste mode` };
+    return { ok: false, detail: `The selected ${post.platform} account ${post.account} is not connected. Publish manually.` };
   }
   // Cycle 13 (362): account chuna hi nahi aur us platform ke kai
   // account connected hain to publish kis par jayegi ye saaf nahi.
   // Ghalat account par janay se behtar hai copy-paste mein rukna.
   if (!post.account && new Set(live.map((r) => norm(r.handle))).size > 1) {
-    return { ok: false, detail: `${post.platform} ke kai account connected hain, post mein account chuno phir publish hogi, copy-paste mode` };
+    return { ok: false, detail: `Several ${post.platform} accounts are connected. Select the exact account before publishing.` };
   }
   const candidates = post.account
     ? live.filter((r) => norm(r.handle) === norm(post.account)) : live;
   // Cycle 19 (503): wahi handle do alag provider pehchanon par ho to
   // pehli row andazay se nahi chunti, ghalat account par post ja sakti thi
   if (new Set(candidates.map((r) => String(r.external_account_id || ''))).size > 1) {
-    return { ok: false, detail: `${post.platform} ka ye account do dafa connected hai alag pehchan ke saath, aik disconnect karo phir publish hogi, copy-paste mode` };
+    return { ok: false, detail: `This ${post.platform} account has two connections with different identities. Disconnect the unintended one before publishing.` };
   }
   return { ok: true, connection: candidates[0] };
 }
@@ -779,11 +779,11 @@ async function runOnce(db, env = process.env, now = new Date()) {
       // bhi dobara check karo, aagay saara kaam taza post par hai.
       const fresh = db.prepare('SELECT * FROM posts WHERE id = ?').get(post.id);
       if (!fresh || fresh.status !== 'ready') {
-        results.push({ postId: post.id, state: 'skipped', detail: 'Post ab ready nahi hai' });
+        results.push({ postId: post.id, state: 'skipped', detail: 'The post is no longer Ready.' });
         continue;
       }
       if (!fresh.date || postClock.problem(fresh.date, fresh.time, fresh.timezone || TIME_ZONE) || postDueKarachi(fresh) > karachiNowString(now)) { // Cycle 15 (399)
-        results.push({ postId: post.id, state: 'skipped', detail: 'Post ka waqt aagay ho gaya hai, abhi publish nahi ki' });
+        results.push({ postId: post.id, state: 'skipped', detail: 'The schedule moved to a later time. No post was sent.' });
         continue;
       }
       Object.assign(post, fresh);
@@ -794,7 +794,7 @@ async function runOnce(db, env = process.env, now = new Date()) {
         ).run(post.user_id, post.id, postDueKarachi(post)); // Cycle 29 (747): due_at Karachi waqt hai
       } catch (e) {
         if (String(e.message).includes('UNIQUE')) {
-          results.push({ postId: post.id, state: 'skipped', detail: 'Doosra scheduler pehle hi le gaya' });
+          results.push({ postId: post.id, state: 'skipped', detail: 'Another scheduler already claimed the post.' });
           continue;
         }
         throw e;
@@ -805,7 +805,7 @@ async function runOnce(db, env = process.env, now = new Date()) {
       const staleDays = Math.floor((new Date(karachiToday(now) + 'T00:00:00Z')
         - new Date(postDueKarachi(post).slice(0, 10) + 'T00:00:00Z')) / 86400000);
       const guard = staleDays > 7
-        ? { ok: false, detail: `Ye post ${staleDays} din purani due hai, khud publish nahi ki. Pehle dekh lo, date aagay karke dobara ready karo to jayegi. Copy-paste mode` }
+        ? { ok: false, detail: `This post is ${staleDays} days overdue. Review it and set a new schedule, or publish manually. No post was sent.` }
         : publishGuard(db, post, env);
       const outcome = guard.ok
         ? await publishPost(post, env, { connection: guard.connection, now,
@@ -840,7 +840,7 @@ async function runOnce(db, env = process.env, now = new Date()) {
           // processed_at se peeche ho to due query usay hamesha rokti
           // thi. Post ko abhi chhoo do taake nayi shakl dobara due ho.
           try { db.prepare("UPDATE posts SET updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now', '+1 second') WHERE id = ? AND status = 'ready'").run(post.id); } catch { /* purani DB */ }
-          results.push({ postId: post.id, state: 'published', detail: outcome.detail + ' (post beech mein badal gayi thi, nayi shakl ready hai, recycle copy nahi bani)' }); continue; }
+          results.push({ postId: post.id, state: 'published', detail: outcome.detail + ' The post changed during delivery. Its new version remains Ready; no repeat draft was created.' }); continue; }
         // Cycle 11 (297): scheduler ki tabdeeli par sync_version bhi
         // badhta hai, warna purana device posted post ko ready karke
         // dobara publish kar sakta tha
@@ -856,7 +856,7 @@ async function runOnce(db, env = process.env, now = new Date()) {
       }
       results.push({ postId: post.id, ...outcome });
     } catch (e) {
-      const detail = `Scheduler masla: ${sliceGraphemes(e.message, 400)}`; // Cycle 23 (607)
+      const detail = `Scheduler error: ${sliceGraphemes(e.message, 400)}`; // Cycle 23 (607)
       if (queueId !== null) {
         try {
           db.prepare("UPDATE publish_queue SET state = 'failed', detail = ?, processed_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ?")
@@ -897,8 +897,55 @@ function startScheduler(db, intervalMs = 60 * 1000, tokenOpts = null) {
   return timer;
 }
 
+// Normalize only known messages generated by older scheduler versions.
+// Keep stored records and the delivery-verification prefix unchanged.
+const LEGACY_QUEUE_DETAIL = {
+  "BulkPublish ka jawab khali aya": "BulkPublish returned an empty response.",
+  "BulkPublish ka jawab samajh nahi aya, published nahi mana": "Could not read the BulkPublish response. Publication was not confirmed.",
+  "BulkPublish ne ok:false bheja, published nahi mana": "BulkPublish returned a failure. Publication was not confirmed.",
+  "BulkPublish ne nakami bheji, published nahi mana": "BulkPublish returned a failure. Publication was not confirmed.",
+  "BulkPublish ne connected nahi bataya, published nahi mana": "BulkPublish did not confirm the account was connected. Publication was not confirmed.",
+  "BulkPublish jawab mein result nahi hai, published nahi mana": "BulkPublish returned no result. Publication was not confirmed.",
+  "API key nahi hai, copy-paste mode": "No publishing API key is configured. Publish manually.",
+  "Post ka waqt abhi nahi aya, due honay par publish hogi": "The scheduled time has not arrived. No post was sent.",
+  "BULKPUBLISH_API_URL https hona chahiye, key http par nahi bheji": "BULKPUBLISH_API_URL must use https. The API key was not sent.",
+  "BulkPublish ka jawab bohat bara hai, published nahi mana": "The BulkPublish response was too large. Publication was not confirmed.",
+  "BulkPublish list_channels ka jawab samajh nahi aya, published nahi mana": "Could not read the BulkPublish channel list. No post was sent.",
+  "Post ki media public URL nahi hai, BulkPublish upload nahi ho saka, published nahi mana": "BulkPublish needs a public media URL. No post was sent.",
+  "BulkPublish upload_media se media id nahi mili, published nahi mana": "BulkPublish did not return a media ID. No post was sent.",
+  "BulkPublish post team approval par ruki hai (approvalStatus pending), published nahi mana": "BulkPublish is waiting for approval. Publication was not confirmed.",
+  "BulkPublish create_post se post id nahi mili, publish nahi ki, published nahi mana": "BulkPublish did not return a post ID. No post was sent.",
+  "BULKPUBLISH_OWNER_USER_ID set nahi hai, key kis ki hai ye confirm nahi, copy-paste mode": "The server has no confirmed owner for the publishing key. Publish manually.",
+  "Ye workspace BulkPublish key walay owner ka nahi hai, copy-paste mode": "This workspace does not belong to the publishing key owner. Publish manually.",
+  "Ye post BulkPublish key walay account ki nahi hai, copy-paste mode": "This post does not belong to the publishing key owner. Publish manually.",
+  "Owner ka workspace nahi mila, account connection check nahi ho saka, copy-paste mode": "The owner’s workspace was not found. The account could not be verified; publish manually.",
+  "Post ab ready nahi hai": "The post is no longer Ready.",
+  "Post ka waqt aagay ho gaya hai, abhi publish nahi ki": "The schedule moved to a later time. No post was sent.",
+  "Doosra scheduler pehle hi le gaya": "Another scheduler already claimed the post.",
+  "API key nahi hai": "No publishing API key is configured. Publish manually."
+};
+
+function queueDetailInEnglish(value) {
+  const detail = String(value || '');
+  if (Object.hasOwn(LEGACY_QUEUE_DETAIL, detail)) return LEGACY_QUEUE_DETAIL[detail];
+  if (detail.startsWith(VERIFY_DELIVERY_PREFIX)) {
+    const parts = detail.split(' | ');
+    return parts.map((part, index) => index ? queueDetailInEnglish(part) : part).join(' | ');
+  }
+  if (/^.+ BulkPublish par nahi hai, copy-paste mode$/.test(detail)) return 'BulkPublish does not support this platform. Publish manually.';
+  if (/^.+ connected nahi hai, copy-paste mode$/.test(detail) || /^.+ ka koi connected account nahi hai,/.test(detail))
+    return 'The selected account is not connected. Connect it first or publish manually.';
+  if (/^.+ connected hain, post mein account chuno/.test(detail)) return 'Several accounts are connected. Select the exact account before publishing.';
+  if (/^.+ ka ye account do dafa connected hai/.test(detail)) return 'This account has two connections. Disconnect the unintended one before publishing.';
+  if (/^Ye post \d+ din purani due hai,/.test(detail)) return 'The post is overdue. Review it and set a new schedule, or publish manually. No post was sent.';
+  if (/^BulkPublish ne (publish confirm nahi ki|abhi publish nahi ki) \(haal:/.test(detail)) return 'BulkPublish did not confirm publication.';
+  if (/^BulkPublish mein .+ (nahi mila|ke kai channel hain), /.test(detail)) return 'No exact BulkPublish channel matched. Check the account connection; no post was sent.';
+  if (detail.startsWith('Scheduler masla: ')) return 'Scheduler error: ' + detail.slice('Scheduler masla: '.length);
+  return detail;
+}
+
 module.exports = {
-  duePosts, effectiveText, publishPost, runOnce, startScheduler,
+  queueDetailInEnglish, duePosts, effectiveText, publishPost, runOnce, startScheduler,
   karachiNowString, karachiToday, recoverStuckQueued, parsePublishResponse, publishGuard, getSchedulerState, VERIFY_DELIVERY_PREFIX, needsDeliveryVerification,
   POST_TIMEZONES, zonedToday, postDueKarachi, bulkpublishPlatform, BULKPUBLISH_PLATFORMS,
 };

@@ -7,7 +7,7 @@ const { parseTweet } = require('../vendor/x-text.js');
 const express = require('express');
 const crypto = require('crypto');
 const { hashPasswordAsync, verifyPasswordAsync, signToken, verifyToken, dummyHash } = require('./auth');
-const { karachiNowString, getSchedulerState, POST_TIMEZONES, zonedToday, postDueKarachi, effectiveText, VERIFY_DELIVERY_PREFIX, needsDeliveryVerification } = require('./scheduler'); // Cycle 15 (399/409)
+const { karachiNowString, getSchedulerState, POST_TIMEZONES, zonedToday, postDueKarachi, effectiveText, VERIFY_DELIVERY_PREFIX, needsDeliveryVerification, queueDetailInEnglish } = require('./scheduler'); // Cycle 15 (399/409)
 const { loadKey } = require('./crypto-box');
 const { registerConnectTeam, ensureWorkspace, memberRole, audit, secretUrlOk } = require('./connect-team');
 
@@ -2494,7 +2494,7 @@ function createApp(db, options = {}) {
         }
         const eff = effectiveText(r);
         const { variants, date, time, timezone, ...rest } = r;
-        return { ...rest, verification_required, can_retry, text: sliceGraphemes(eff, 280), text_length: graphemeCount(eff) };
+        return { ...rest, detail: queueDetailInEnglish(r.detail), verification_required, can_retry, text: sliceGraphemes(eff, 280), text_length: graphemeCount(eff) };
       });
     res.json({ queue: rows, total, limit, offset, delivery_holds });
   });
@@ -2515,7 +2515,7 @@ function createApp(db, options = {}) {
     } else if (post.user_id !== req.userId) {
       return res.status(404).json({ error: 'Post nahi mili' });
     }
-    if (post.status !== 'ready') return res.status(400).json({ error: 'Sirf ready post dobara publish line mein lagti hai' });
+    if (post.status !== 'ready') return res.status(400).json({ error: 'Only Ready posts can be queued for another publishing attempt.' });
     if (pendingDelivery(db, post.id))
       return res.status(409).json({ error: 'Delivery is unconfirmed. Check BulkPublish and the social account before creating a new submission.' });
     const { queued, latest, alreadyPublished } = retryAttempts(db, post);

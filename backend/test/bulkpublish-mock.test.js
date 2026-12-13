@@ -140,8 +140,8 @@ test('BulkPublish mock: JSON-RPC error, isError, khali jawab, HTTP error', async
     ['isError publish par', happyHandlers({
       publish_post: (b) => rpc(b.id, { isError: true,
         content: [{ type: 'text', text: 'limit khatam' }] }) }), /limit khatam/],
-    ['khali jawab list par', happyHandlers({ list_channels: '' }), /khali/],
-    ['samajh na anay wala jawab', happyHandlers({ list_channels: 'not json at all' }), /samajh nahi aya/],
+    ['khali jawab list par', happyHandlers({ list_channels: '' }), /empty response/],
+    ['samajh na anay wala jawab', happyHandlers({ list_channels: 'not json at all' }), /Could not read/],
     ['HTTP 401', happyHandlers({ list_channels: { status: 401, body: 'unauthorized' } }), /401/],
     ['HTTP 500 publish par', happyHandlers({
       publish_post: { status: 500, body: 'server gaya' } }), /500/],
@@ -206,7 +206,7 @@ test('BulkPublish mock: timeout aur bara jawab', async () => {
   try {
     const out = await publishPost(duePost(), big.env, {});
     assert.strictEqual(out.state, 'failed');
-    assert.match(out.detail, /bara hai/);
+    assert.match(out.detail, /too large/);
   } finally { await big.close(); }
 });
 
@@ -251,7 +251,7 @@ test('BulkPublish mock: channel match — ghalat account par kabhi nahi', async 
   try {
     const out = await publishPost(duePost(), m2.env, {});
     assert.strictEqual(out.state, 'failed');
-    assert.match(out.detail, /channel nahi mila/);
+    assert.match(out.detail, /No BulkPublish channel found/);
   } finally { await m2.close(); }
 });
 

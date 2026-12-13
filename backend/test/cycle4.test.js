@@ -77,7 +77,7 @@ test('Cycle4 65: sync id aur publish queue history mehfooz', async () => {
   assert.strictEqual(first.status, 200);
   const loaded = await call('GET', '/api/sync', undefined, token);
   const postId = loaded.json.posts[0].id;
-  db.prepare("INSERT INTO publish_queue (user_id, post_id, due_at, state, detail) VALUES (?, ?, ?, 'copy_paste', 'purani history')")
+  db.prepare("INSERT INTO publish_queue (user_id, post_id, due_at, state, detail) VALUES (?, ?, ?, 'copy_paste', 'API key nahi hai, copy-paste mode')")
     .run(userId, postId, `${yesterday()} 09:00`);
   const second = await call('POST', '/api/sync', {
     posts: [{ id: postId, platform: 'Instagram', account: '@pixel_2tech', text: 'Sync wali post badli hui', date: yesterday(), time: '10:00', status: 'ready' }],
@@ -89,7 +89,10 @@ test('Cycle4 65: sync id aur publish queue history mehfooz', async () => {
   assert.strictEqual(again.json.posts[0].text, 'Sync wali post badli hui');
   const queue = db.prepare('SELECT * FROM publish_queue WHERE post_id = ?').all(postId);
   assert.strictEqual(queue.length, 1, 'queue history nahi urni chahiye');
-  assert.strictEqual(queue[0].detail, 'purani history');
+  assert.strictEqual(queue[0].detail, 'API key nahi hai, copy-paste mode');
+  const visible=await call('GET', '/api/queue?post_id='+postId, undefined, token);
+  assert.strictEqual(visible.status, 200);
+  assert.strictEqual(visible.json.queue[0].detail, 'No publishing API key is configured. Publish manually.');
 });
 
 test('Cycle4 54: bohat purani ready post khud publish nahi hoti', async () => {
@@ -101,7 +104,7 @@ test('Cycle4 54: bohat purani ready post khud publish nahi hoti', async () => {
   });
   const mine = results.find((r) => r.postId === Number(info.lastInsertRowid));
   assert.strictEqual(mine.state, 'copy_paste');
-  assert.match(mine.detail, /purani due/);
+  assert.match(mine.detail, /days overdue/);
 });
 
 test('Cycle4 78: updated_at har table mein, trigger se badalta hai', () => {
