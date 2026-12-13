@@ -36,10 +36,11 @@
 <link rel="stylesheet" href="../design-tokens.css">
 <link rel="stylesheet" href="../preview.css">
 <link rel="stylesheet" href="website.css">
+<link rel="stylesheet" href="marketing.css">
 </head>
-<body>
+<body class="marketing page-roadmap">
 <a class="skip" href="#main">Skip to content</a>
-<header>
+<header class="marketing-header">
   <div class="wrap nav">
     <a class="logo" href="./" aria-label="OmniSocial home"><img class="brand-wordmark brand-art-light" src="../brand/omnisocial.svg" width="138" height="27" alt=""><img class="brand-wordmark brand-art-dark" src="../brand/omnisocial-dark.svg" width="138" height="27" alt=""></a>
     <nav aria-label="Website">
@@ -52,43 +53,11 @@
     </nav>
   </div>
 </header>
-<main class="wrap detail-page" id="main" tabindex="-1">
-  <div class="detail-intro">
-    <a class="quiet" href="./">OmniSocial home</a>
-    <h1>Roadmap</h1>
-    <p>See what OmniSocial can do today and where agent support is still a plan.</p>
-    <a class="btn" href="../index.html">Open OmniSocial</a>
-  </div>
-  <section id="agents">
-    <h2>What’s planned</h2>
-    <div class="body">
-      <p>These are planned workflows, not an agent console inside OmniSocial.</p>
-    </div>
-    <div class="agents">
-      <div class="agent">
-        <div><h3>Outreach</h3><p>OmniSocial records outreach and follow-up dates. Sending messages from the app and pulling in replies are not available by default.</p></div>
-        <span class="state half">Partly running</span>
-      </div>
-      <div class="agent">
-        <div><h3>Market research</h3><p>Social trend and competitor scans are not available inside OmniSocial.</p></div>
-        <span class="state half">Not available yet</span>
-      </div>
-      <div class="agent">
-        <div><h3>Creative studio</h3><p>Draft and preview captions in OmniSocial. Automatic generation inside the editor is not available.</p></div>
-        <span class="state half">Not available yet</span>
-      </div>
-      <div class="agent">
-        <div><h3>Growth planner</h3><p>Use the weekly plan and suggested posting times. Analytics do not update the plan automatically.</p></div>
-        <span class="state half">Not available yet</span>
-      </div>
-      <div class="agent">
-        <div><h3>Meta ads</h3><p>Meta ad management is not available in this release.</p></div>
-        <span class="state off">Still a plan</span>
-      </div>
-    </div>
-  </section>
+<main class="wrap marketing-main marketing-roadmap" id="main" tabindex="-1">
+<div class="page-lead"><nav class="crumb" aria-label="Breadcrumb"><a href="./">OmniSocial</a><span aria-hidden="true">/</span><span aria-current="page">Roadmap</span></nav><h1>What works today. What’s still planned.</h1><p>The roadmap describes ideas and current limits. It isn’t a promise of release dates.</p></div>
+ <section id="agents" class="roadmap-layout"><div class="roadmap-current"><h2>Available now</h2><ul><li>Caption drafting and previews</li><li>Calendar, Queue and suggested posting times</li><li>Manual outreach notes and follow-up dates</li></ul><a class="btn" href="../index.html">Open OmniSocial</a></div><div class="roadmap-next"><h2>What’s planned</h2><p>These are proposed workflows, not a live agent console.</p><article><h3>Outreach</h3><p>OmniSocial records outreach and follow-up dates. Sending messages from the app and pulling in replies are not available by default.</p></article><article><h3>Market research</h3><p>Social trend and competitor scans are not available inside OmniSocial.</p></article><article><h3>Creative studio</h3><p>Draft and preview captions in OmniSocial. Automatic generation inside the editor is not available.</p></article><article><h3>Growth planner</h3><p>Use the weekly plan and suggested posting times. Analytics do not update the plan automatically.</p></article><article><h3>Meta ads</h3><p>Meta ad management is not available in this release.</p></article></div></section>
 </main>
-<footer>
+<footer class="marketing-footer">
   <div class="wrap">
     <span>OmniSocial by Asad Farooq</span>
     <span class="right">

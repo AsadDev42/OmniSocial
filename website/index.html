@@ -39,10 +39,11 @@
 <link rel="stylesheet" href="../design-tokens.css">
 <link rel="stylesheet" href="../preview.css">
 <link rel="stylesheet" href="website.css">
+<link rel="stylesheet" href="marketing.css">
 </head>
-<body>
+<body class="marketing page-home">
 <a class="skip" href="#main">Skip to content</a>
-<header>
+<header class="marketing-header">
   <div class="wrap nav">
     <a class="logo" href="./" aria-label="OmniSocial home"><img class="brand-wordmark brand-art-light" src="../brand/omnisocial.svg" width="138" height="27" alt=""><img class="brand-wordmark brand-art-dark" src="../brand/omnisocial-dark.svg" width="138" height="27" alt=""></a>
     <nav aria-label="Website">
@@ -56,18 +57,16 @@
   </div>
 </header>
 
-<main class="wrap landing" id="main" tabindex="-1">
-  <div class="hero">
-    <div class="hero-copy">
-      <h1>Plan your social content in one place.</h1>
-      <p>Draft posts, preview each platform and see what’s next on your calendar. Track outreach follow-ups alongside your content.</p>
-      <div class="row">
-        <a class="btn big" href="../index.html">Open OmniSocial</a>
-        <a class="quiet demo-link" href="#product-demo">Explore the demo <span aria-hidden="true">↓</span></a>
-      </div>
-      <div class="small">Free to start in your browser. No sign-in required. Publishing is manual by default.</div>
-    </div>
+<main class="wrap marketing-main marketing-home" id="main" tabindex="-1">
 
+  <div class="launch">
+    <h1>Know what’s<br class="desktop-break"> going out next.</h1>
+    <p>Draft posts, lay out your publishing calendar and keep track of outreach across your social accounts.</p>
+    <div class="actions"><a class="btn" href="../index.html">Open OmniSocial</a><a class="secondary-action" href="#product-demo">Try the live demo ↓</a></div>
+    <p class="launch-note">Free in your browser. No sign-in to start. Manual publishing by default.</p>
+  </div>
+  <div class="workspace-stage">
+    <div class="stage-top"><span>OmniSocial workspace</span><span>Interactive preview</span></div>
     <div id="product-demo" class="preview product-preview" role="group" aria-label="Interactive demo of the OmniSocial tool, with example data, not live posts">
       <div class="demo-heading"><span>Try the workspace</span><p class="example-label">Sample data only</p></div>
       <div class="demo-tabs" role="tablist" aria-label="Tool demo">
@@ -120,23 +119,17 @@
       </div>
     </div>
   </div>
-
-
-  <section class="workflow" aria-labelledby="workflow-title">
-    <div class="section-heading">
-      <h2 id="workflow-title">From idea to published post</h2>
-      <p>Draft first, plan the week, and publish when you’re ready.</p>
-    </div>
-    <div class="workflow-grid">
-      <article><h3>Draft and preview</h3><p>Write once, then check how your caption and media look on each selected platform.</p><a href="#try-form">Try the post editor <span aria-hidden="true">↗</span></a></article>
-      <article><h3>Plan the week</h3><p>Pick dates in Calendar and use Queue to see which posts are still drafts or ready.</p><a href="features.html">Explore the features <span aria-hidden="true">↗</span></a></article>
-      <article><h3>Publish on your terms</h3><p>Copy to the platform yourself, or configure a supported provider for connected publishing.</p><a href="publishing.html">See publishing options <span aria-hidden="true">↗</span></a></article>
+  <section class="visit-flow" aria-labelledby="daily-title">
+    <header class="section-lead"><h2 id="daily-title">One place for the work before you post.</h2><p>Start with a draft. Set the date. Know what still needs your attention.</p></header>
+    <div class="daily-grid">
+      <article><div class="mini-art composer-art" aria-hidden="true"><i></i><i></i><i></i><i></i></div><h3>Write and preview</h3><p>Check how a caption fits the platform before you copy or schedule it.</p><a href="#try-form">Try the editor →</a></article>
+      <article><div class="mini-art calendar-art" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><h3>Plan the week</h3><p>See dates in Calendar and use the Queue to separate drafts from ready posts.</p><a href="features.html#features">Explore features →</a></article>
+      <article><div class="mini-art follow-art" aria-hidden="true"><i></i><i></i><i></i></div><h3>Follow up on outreach</h3><p>Record who you contacted, which account you used, and when to follow up.</p><a href="features.html#outreach">See the outreach workflow →</a></article>
     </div>
   </section>
-
-  <form class="tryit reveal" id="try-form" action="../index.html#composer" method="get">
+  <form class="tryit studio-editor" id="try-form" action="../index.html#composer" method="get">
     <h2>Try the post editor</h2>
-    <div class="body"><p>Write a caption and check how it looks on each platform. You can carry the caption, selected platform, media link and first comment into the post editor in the same browser tab. This does not publish anything.</p></div>
+    <p class="section-copy">Preview a caption, then take it into the app. Nothing is published.</p>
     <div class="editor-layout"><div class="editor-fields">
     <label for="try-platform">Platform</label>
     <select id="try-platform"></select>
@@ -152,32 +145,17 @@
     </div>
     </div><button type="submit" class="btn">Continue in OmniSocial</button>
   </form>
-
-
-
-
-
-  <section class="site-directory utility-directory" aria-labelledby="explore-title">
-    <h2 id="explore-title">Explore OmniSocial</h2>
-    <div class="site-directory-grid">
-      <a class="site-directory-card" id="features" href="features.html"><h3>Features</h3><p>See how OmniSocial handles posts, teammates, calendars, outreach and analytics.</p></a>
-      <a class="site-directory-card" id="mcp" href="publishing.html"><h3>Publishing</h3><p>Understand manual publishing and the optional provider setup.</p></a>
-      <a class="site-directory-card" id="pricing" href="pricing.html"><h3>Pricing</h3><p>Check what is free and which services may have separate costs.</p></a>
-      <a class="site-directory-card" id="agents" href="roadmap.html"><h3>Roadmap</h3><p>See which social workflows are plans rather than live features.</p></a>
-      <a class="site-directory-card" id="faq" href="faq.html"><h3>FAQ</h3><p>Answers about local storage, publishing, mobile use and account connections.</p></a>
-    </div>
+  <section class="feature-paths" aria-label="Explore OmniSocial">
+    <div id="features"><h2>Plan with OmniSocial</h2><a href="features.html">See everything you can do →</a></div>
+    <div id="mcp"><h2>Publish when you’re ready</h2><a href="publishing.html">Manual and connected publishing →</a></div>
+    <div id="pricing"><h2>Know what’s included</h2><a href="pricing.html">Free tools and optional costs →</a></div>
+    <div id="agents"><h2>See what’s planned</h2><a href="roadmap.html">Read the roadmap →</a></div>
+    <div id="faq"><h2>Get answers</h2><a href="faq.html">Read the FAQ →</a></div>
   </section>
-
-  <div class="end">
-    <h2>Plan your first post</h2>
-    <div class="row">
-      <a class="btn big" href="../index.html">Open OmniSocial</a>
-      <a class="quiet" href="publishing.html">How publishing works</a>
-    </div>
-  </div>
+  <section class="close-cta"><h2>Give your next post a place to start.</h2><a class="btn" href="../index.html">Open OmniSocial</a></section>
 </main>
 
-<footer>
+<footer class="marketing-footer">
   <div class="wrap">
     <span>OmniSocial by Asad Farooq</span>
     <span class="right">

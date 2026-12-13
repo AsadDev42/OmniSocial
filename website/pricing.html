@@ -36,10 +36,11 @@
 <link rel="stylesheet" href="../design-tokens.css">
 <link rel="stylesheet" href="../preview.css">
 <link rel="stylesheet" href="website.css">
+<link rel="stylesheet" href="marketing.css">
 </head>
-<body>
+<body class="marketing page-pricing">
 <a class="skip" href="#main">Skip to content</a>
-<header>
+<header class="marketing-header">
   <div class="wrap nav">
     <a class="logo" href="./" aria-label="OmniSocial home"><img class="brand-wordmark brand-art-light" src="../brand/omnisocial.svg" width="138" height="27" alt=""><img class="brand-wordmark brand-art-dark" src="../brand/omnisocial-dark.svg" width="138" height="27" alt=""></a>
     <nav aria-label="Website">
@@ -52,34 +53,20 @@
     </nav>
   </div>
 </header>
-<main class="wrap detail-page" id="main" tabindex="-1">
-  <div class="detail-intro">
-    <a class="quiet" href="./">OmniSocial home</a>
-    <h1>OmniSocial pricing</h1>
-    <p>The browser workspace is free. Hosting and third-party services are separate.</p>
-    <a class="btn" href="../index.html">Open OmniSocial</a>
-  </div>
-  <section id="pricing">
-    <h2>Price</h2>
-    <div class="price">
-      <div class="amount">Free</div>
-      <p>The browser version is free. A third-party publishing service or hosting for your own backend may have separate costs.</p>
-    </div>
-    <div class="body">
-      <p>OmniSocial keeps data in your browser by default. Compare it with cloud tools if you need built-in publishing or a shared inbox. See the <a href="https://github.com/AsadDev42/OmniSocial/blob/HEAD/COMPETITORS.md" target="_blank" rel="noopener noreferrer">comparison notes</a>.</p>
-    </div>
-    <div class="body">
-      <p>There is no OmniSocial checkout. If you need a hosted service or provider, review its current prices, billing period, account limits, and features before choosing.</p>
-      <ul>
+<main class="wrap marketing-main marketing-pricing" id="main" tabindex="-1">
+<div class="page-lead"><nav class="crumb" aria-label="Breadcrumb"><a href="./">OmniSocial</a><span aria-hidden="true">/</span><span aria-current="page">Pricing</span></nav><h1>Free to plan. Know what costs extra.</h1><p>There’s no OmniSocial checkout. Choose whether you need anything beyond the free browser workspace.</p></div>
+ <section class="price-layout" id="pricing" aria-label="Free workspace and optional costs">
+  <article class="price-primary"><h2>Browser workspace</h2><strong>Free</strong><p>No OmniSocial account or provider required to get started.</p><ul><li>Drafts, calendar and post previews</li><li>Manual publishing handoff</li><li>Outreach notes, reusable items and backups</li></ul><a class="btn" href="../index.html">Open OmniSocial</a></article>
+  <article class="price-secondary"><h2>Optional services</h2><p>Hosting, connected publishing providers or a shared inbox service may come with separate costs. These aren’t OmniSocial plans.</p><ul><li>Check whether the provider supports your accounts.</li><li>Confirm fees, limits and billing period before signing up.</li></ul><a href="publishing.html">Compare publishing methods →</a></article>
+ </section>
+ <section class="detail-grid"><div><h2>Comparing cloud tools?</h2><p>See the <a href="https://github.com/AsadDev42/OmniSocial/blob/HEAD/COMPETITORS.md" target="_blank" rel="noopener noreferrer">comparison notes</a> and check prices direct.</p></div><div class="external-prices"><ul>
         <li><a href="https://buffer.com/pricing" target="_blank" rel="noopener noreferrer">Buffer</a></li>
         <li><a href="https://later.com/pricing/" target="_blank" rel="noopener noreferrer">Later</a></li>
         <li><a href="https://www.hootsuite.com/plans" target="_blank" rel="noopener noreferrer">Hootsuite</a></li>
         <li><a href="https://metricool.com/pricing/" target="_blank" rel="noopener noreferrer">Metricool</a></li>
-      </ul>
-    </div>
-  </section>
+      </ul></div></section>
 </main>
-<footer>
+<footer class="marketing-footer">
   <div class="wrap">
     <span>OmniSocial by Asad Farooq</span>
     <span class="right">
