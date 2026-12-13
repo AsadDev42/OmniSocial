@@ -969,3 +969,17 @@ h1,.pagetitle,.sectitle{font-weight:var(--weight-semibold)}
   #s-whatsapp .wa-setup .row>div{flex:1 1 100%;inline-size:100%}
   #s-whatsapp .wa-setup .row>button{flex:1 1 auto}
 }
+
+/* Calendar entries lead with recognizable content, not the platform name. */
+.cal .day-post{inline-size:100%;text-align:start}
+.cal .day-post :is(.cal-caption,.cal-post-meta){
+  display:block;max-inline-size:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+}
+.cal .day-post .cal-caption{color:var(--color-text);font-weight:var(--weight-medium)}
+.cal .day-post .cal-post-meta{font-size:var(--text-sm);font-variant-numeric:tabular-nums}
+@media(min-width:761px){
+  .cal .day-post .cal-caption{
+    display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+    white-space:normal;overflow-wrap:anywhere
+  }
+}
