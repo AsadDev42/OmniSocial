@@ -2745,6 +2745,22 @@ function calCell(ds,d,extra){
   const byStatus=Object.create(null);dayPosts.forEach(p=>{const status=STATUS_LABEL[p.status]||p.status;byStatus[status]=(byStatus[status]||0)+1;});
   const statusText=Object.entries(byStatus).map(([status,count])=>count+" "+status).join(", ");
   const populated=dayPosts.length>0,limit=calView==="week"?5:3,countLabel=plural(dayPosts.length,"post","posts");
+  const chipKey=p=>JSON.stringify([p.platform,p.time||"09:00",searchFold(sliceChars(effectiveVariant(p),32))]);
+  const groups=new Map();
+  for(const post of dayPosts){
+    const k=chipKey(post),group=groups.get(k)||[];
+    group.push(post);groups.set(k,group);
+  }
+  const chip=p=>{
+    const caption=effectiveVariant(p),short=sliceChars(caption,60),schedule=scheduleLabel(p);
+    const peers=groups.get(chipKey(p));
+    const account=p.account?accountDisplayName(p.account):"No account";
+    const repeated=peers.filter(other=>searchFold(accountDisplayName(other.account||"No account"))===searchFold(account)).length>1;
+    const ref=repeated||charCount(account)>18?"#"+numId(p.id):"";
+    const identity=peers.length>1?[ref,account].filter(Boolean).join(" · "):"";
+    return `<button type="button" class="chip day-post" draggable="${canDragCalendarPost(p)}" data-post-id="${numId(p.id)}" title="${esc(identity?schedule+" · "+identity:schedule)}" aria-label="Open ${esc(p.platform)} post: ${esc(short)} · ${esc(schedule)}${identity?" · "+esc(identity):""}" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'><span class="cal-caption">${esc(short)}${charCount(caption)>60?"…":""}</span><span class="cal-post-meta">${esc(p.time||"09:00")} · <b class="cal-plat">${esc(p.platform)}</b></span>${identity?'<span class="cal-post-identity">'+esc(identity)+'</span>':""}</button>`;
+  };
+
   const weekday=calView==="week"?new Date(ds+"T12:00:00Z").toLocaleDateString("en",{weekday:"long",timeZone:"UTC"}):"";
   const label=esc((weekday?weekday+", ":"")+ds+(today?", today":"")+", "+countLabel+(populated?", "+statusText:""));
   return `<div class="day ${today?"today":""}${populated?" populated":""}" data-date="${ds}">
@@ -2753,7 +2769,7 @@ function calCell(ds,d,extra){
       ${populated?`<span class="chip chip-count">${countLabel}</span>`:'<span class="addhint">+ Add post</span>'}</button>
     ${populated&&calView==="month"?`<button type="button" class="month-summary" aria-label="${label}. View posts in queue" data-act="openQueueDay" data-ev="click" data-args='["${escArg(ds)}"]'>
       <span class="dnum">${esc(d)}</span><span class="month-count">${dayPosts.length.toLocaleString("en")}</span></button>`:""}
-    ${dayPosts.slice(0,limit).map(p=>`<button type="button" class="chip day-post" draggable="${canDragCalendarPost(p)}" data-post-id="${numId(p.id)}" title="${esc(scheduleLabel(p))}" aria-label="Open ${esc(p.platform)} post: ${esc(sliceChars(effectiveVariant(p),60))} · ${esc(scheduleLabel(p))}" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'><span class="cal-caption">${esc(sliceChars(effectiveVariant(p),60))}${charCount(effectiveVariant(p))>60?"…":""}</span><span class="cal-post-meta">${esc(p.time||"09:00")} · <b class="cal-plat">${esc(p.platform)}</b></span></button>`).join("")}
+    ${dayPosts.slice(0,limit).map(chip).join("")}
     ${dayPosts.length>limit?`<button type="button" class="chip chip-count day-more" aria-label="View all ${dayPosts.length} posts on ${esc(ds)} in queue" data-act="openQueueDay" data-ev="click" data-args='["${escArg(ds)}"]'>+${dayPosts.length-limit} more</button>`:""}</div>`;
 }
 function renderCal(){
