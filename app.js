@@ -2612,7 +2612,7 @@ function calMove(d){
   renderCal();}
 async function calDay(ds){
   const current=editId?preEditDraft:collectComposerDraft();
-  const hasDraft=draftHasContent(current);
+  const hasDraft=draftHasContent({...current,workspace:""});
   const scope=document.getElementById("cal-workspace").value;
   const draftWorkspace=current?.workspace||"";
   const selectedWorkspace=scope==="personal"?"":scope;
@@ -2620,19 +2620,26 @@ async function calDay(ds){
   if(!hasDraft&&freshWorkspace&&!["owner","admin","editor"].includes(workspaceRole(freshWorkspace))){
     return toast("You cannot create a post in this workspace. Choose Personal or a workspace where you can edit.");
   }
-  const changing=hasDraft&&current.date!==ds;
+  const savedDestination=!hasDraft&&freshWorkspace!==draftWorkspace
+    ?(freshWorkspace?readWorkspaceDraft(freshWorkspace):store.get("sm-composer-draft-v2",null)):null;
+  const targetDraft=savedDestination&&String(savedDestination.workspace||"")===freshWorkspace?savedDestination:null;
+  const destination=hasDraft?current:targetDraft;
+  const changing=!!destination&&destination.date!==ds;
   const scopeDiff=hasDraft&&!!scope&&selectedWorkspace!==draftWorkspace;
-  const tz=current?.tz||store.get("sm-tz","Asia/Karachi");
+  const tz=destination?.tz||store.get("sm-tz","Asia/Karachi");
   /* Cycle 22 (590): use the destination draft's timezone when checking the date. */
   const past=ds<todayInTz(tz);
   if(editId&&!(await askConfirm("Leave this edit? The queued post will not change.")))return;
-  const destinationLabel=workspaces.find(w=>String(w.id)===draftWorkspace)?.name||(draftWorkspace?"workspace "+draftWorkspace:"Personal");
-  if((changing||past||scopeDiff)&&!(await askConfirm((hasDraft?"Use "+ds+" for your current draft?":"Create a post for "+ds+"?")+
+  const destinationLabel=workspaces.find(w=>String(w.id)===freshWorkspace)?.name||(freshWorkspace?"workspace "+freshWorkspace:"Personal");
+  const action=targetDraft?"Open your saved draft in "+destinationLabel+" and use "+ds+"? Its content will stay unchanged."
+    :hasDraft?"Use "+ds+" for your current draft?":"Create a post for "+ds+"?";
+  if((changing||past||scopeDiff)&&!(await askConfirm(action+
     (scopeDiff?" Your draft will stay in "+destinationLabel+".":"")+
     (past?" This date has passed. Marking the post ready makes it due immediately.":""),{safeDefault:true})))return;
   if(editId)cancelEdit();
   openSection("composer");
-  if(!hasDraft){
+  if(targetDraft)applyComposerDraft(targetDraft);
+  else if(!hasDraft){
     renderComposerWorkspace();
     const workspaceSelect=document.getElementById("p-workspace");
     workspaceSelect.value=freshWorkspace;workspaceSelect.dataset.draftScope=workspaceSelect.value;
