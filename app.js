@@ -2934,12 +2934,17 @@ function profileUrl(p){
       :/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$/.test(h)?"https://bsky.app/profile/"+enc+".bsky.social":"")};
   return map[plat]||"";
 }
+function savedOutreachAccounts(){
+  return [...new Map(PLATFORMS.filter(x=>x.user&&!isPlaceholderHandle(x.user))
+    .map(x=>[searchFold(x.user).replace(/^@+/,""),x.user])).values()];
+}
 function fillOutreachFrom(){
   const el=document.getElementById("o-from");if(!el)return;
-  const cur=el.value;
-  const users=[...new Set(PLATFORMS.map(x=>x.user).filter(u=>u&&!isPlaceholderHandle(u)))];
-  el.innerHTML=(users.length?users:["@pixel_2tech"]).map(u=>`<option>${esc(u)}</option>`).join("");
-  if(users.includes(cur))el.value=cur;
+  const cur=el.value,users=savedOutreachAccounts();
+  el.innerHTML='<option value="">'+(users.length?"Choose an account":"No saved accounts")+'</option>'
+    +users.map(u=>`<option value="${esc(u)}">${esc(u)}</option>`).join("");
+  el.value=users.includes(cur)?cur:"";
+  document.getElementById("o-open-accounts").hidden=users.length>0;
 }
 function refreshAccountDropdowns(){
   renderAccountSelect();fillOutreachFrom();window.__renderCross?.();
@@ -3927,7 +3932,13 @@ async function addOutreach(){
   if(brand.startsWith("@")&&badHandleShape(brand))return toast("Enter a brand name or a valid @handle."); /* Cycle 37 (901) */
   if(hasBadChars(brandEl.value)||hasBadChars(document.getElementById("o-issue").value)) /* Cycle 36 (878) */
     return toast("Remove hidden control characters or paste plain text.");
+  const from=document.getElementById("o-from"),sender=from.value;
+  if(!savedOutreachAccounts().includes(sender)){
+    from.focus();return toast("Choose a saved sending account before recording a message.");
+  }
   if(!await allowOutreachStatus(brand))return;
+  if(sender!==from.value||!savedOutreachAccounts().includes(sender))
+    return toast("The sending account changed. Choose the correct account and try again.");
   // Cycle 7 (225): duplicate brand add nahi hota. Pehle confirm par
   // add ho jata tha, phir backend sync poora ruk jata tha.
   if(outreach.some(x=>normSearch(normBrand(x.brand))===normSearch(brand))) /* Cycle 27 (705) */
@@ -3936,14 +3947,14 @@ async function addOutreach(){
   const today=(dateEl&&dateEl.value)||karachiDate();
   if(!validDate(today)||today>karachiDate())return toast("Enter today’s date or an earlier message date."); /* Cycle 21 (562) */
   if(outreach.length>=5000)return toast("The brand list is full (5,000). Remove old entries first."); /* Cycle 34 (853) */
-  outreach.push({id:uid(),brand:brand,from:document.getElementById("o-from").value,
+  outreach.push({id:uid(),brand:brand,from:sender,
     date:today,status:"sent",statusDate:today,statusDates:{sent:today},
     website_issue:preserveText(document.getElementById("o-issue").value),note:"",reply:"",next_action:""}); /* Cycle 32 (799) */
   if(!store.set("sm-outreach",outreach)){outreach.pop();return;}
   brandEl.value="";document.getElementById("o-issue").value="";
   if(dateEl)dateEl.value=karachiDate();
   renderOutreach();renderDash();brandEl.focus();
-  toast(brand+" added and marked Message sent.");
+  toast("Sent message recorded for "+brand+". OmniSocial did not send it.");
 }
 function outreachHTML(o){
   const days=daysSince(o.date);

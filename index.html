@@ -331,49 +331,50 @@
     <div class="list" id="connect-list"></div>
   </section>
 
-  <section id="s-outreach" class="section">
-    <div class="pagehead"><div><h2 class="pagetitle">Brand outreach</h2><p class="sub">Track sent messages. Follow up after 3 days, then 4 days after the first follow-up.</p></div></div>
-    <div class="row row-end">
-      <div class="grow200"><label class="flabel" for="o-brand">Brand username</label>
-      <input id="o-brand" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Brand username" placeholder="@brand"></div>
-      <div><label class="flabel" for="o-date">Message date</label>
-      <input id="o-date" type="date" aria-label="Message date" class="wauto"></div>
-      <div><label class="flabel" for="o-from">Sending account</label>
-      <select id="o-from" aria-label="Sending account" class="wauto"><option>@pixel_2tech</option><option>@asadf_creations</option></select></div>
-      <div class="flex1"><label class="flabel" for="o-issue">Website issue</label>
-      <input id="o-issue" autocomplete="off" aria-label="Website issue" placeholder="Example: The menu page loads slowly"></div>
-      <button type="button" class="btn" data-act="addOutreach" data-ev="click">Add</button>
-    </div>
-    <div class="toolbar">
-      <input id="o-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search brands" placeholder="Search brands" data-act="debouncedRender" data-ev="input" data-args='["renderOutreach"]'>
-      <select id="o-filter" aria-label="Filter by status" data-act="renderOutreach" data-ev="change"><option value="">All statuses</option><option value="due">Follow-up due</option><option value="sent">Message sent</option><option value="followup">Follow-up 1</option><option value="followup2">Follow-up 2</option><option value="replied">Replied</option><option value="closed">Closed</option></select>
-      <select id="o-sort" aria-label="Sort" data-act="renderOutreach" data-ev="change"><option value="due">Follow-up due first</option><option value="new">Newest first</option><option value="old">Oldest first</option><option value="brand">Brand name</option></select>
-      <span class="resultcount" id="o-count" role="status"></span>
-    </div>
-    <div class="list" id="outreach-list"></div>
-    <h2 class="sectitle" id="manual-inbox-title">Manual inbox</h2>
-    <p class="sub mb3">Log DMs and comments. OmniSocial does not fetch or send them.</p>
-    <div class="row row-end">
-      <div class="grow160"><label class="flabel" for="in-platform">Platform</label>
-      <select id="in-platform" aria-label="Inbox platform"></select></div>
-      <div class="grow160"><label class="flabel" for="in-account">Account</label>
-      <select id="in-account" aria-label="Receiving account"></select></div>
-      <div class="grow160"><label class="flabel" for="in-sender">Sender</label>
-      <input id="in-sender" autocomplete="off" aria-label="Sender" placeholder="@brand or name"></div>
-      <div class="grow2-200"><label class="flabel" for="in-message">Message</label>
-      <input id="in-message" autocomplete="off" aria-label="Message" placeholder="Enter the message"></div>
-      <button type="button" class="btn" data-act="addInbox" data-ev="click">Add</button>
-    </div>
-    <div class="toolbar">
-      <input id="in-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search inbox" placeholder="Search messages, senders or accounts" data-act="debouncedRender" data-ev="input" data-args='["renderInbox"]'>
-      <select id="in-filter" aria-label="Filter inbox by status" data-act="renderInbox" data-ev="change">
-        <option value="">All statuses</option><option value="new">New</option>
-        <option value="read">Read</option><option value="replied">Reply recorded</option>
-        <option value="closed">Closed</option></select>
-      <span class="resultcount" id="in-count" role="status"></span>
-    </div>
-    <div class="list" id="inbox-list"></div>
-  </section>
+<section id="s-outreach" class="section">
+<div class="pagehead"><div><h2 class="pagetitle">Brand outreach</h2><p class="sub">Log messages you sent elsewhere. Follow up after 3 days, then 4 days after the first follow-up.</p></div></div>
+<div class="row row-end">
+<div class="grow200"><label class="flabel" for="o-brand">Brand username</label>
+<input id="o-brand" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Brand username" placeholder="@brand"></div>
+<div><label class="flabel" for="o-date">Message date</label>
+<input id="o-date" type="date" aria-label="Message date" class="wauto"></div>
+<div><label class="flabel" for="o-from">Sending account</label>
+<select id="o-from" aria-label="Sending account" class="wauto"><option value="">Choose an account</option></select>
+<button type="button" class="plain" id="o-open-accounts" hidden data-act="openSection" data-ev="click" data-args='["accounts"]'>Add a sending account</button></div>
+<div class="flex1"><label class="flabel" for="o-issue">Website issue</label>
+<input id="o-issue" autocomplete="off" aria-label="Website issue" placeholder="Example: The menu page loads slowly"></div>
+<button type="button" class="btn" data-act="addOutreach" data-ev="click">Record sent message</button>
+</div>
+<div class="toolbar">
+<input id="o-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search brands" placeholder="Search brands" data-act="debouncedRender" data-ev="input" data-args='["renderOutreach"]'>
+<select id="o-filter" aria-label="Filter by status" data-act="renderOutreach" data-ev="change"><option value="">All statuses</option><option value="due">Follow-up due</option><option value="sent">Message sent</option><option value="followup">Follow-up 1</option><option value="followup2">Follow-up 2</option><option value="replied">Replied</option><option value="closed">Closed</option></select>
+<select id="o-sort" aria-label="Sort" data-act="renderOutreach" data-ev="change"><option value="due">Follow-up due first</option><option value="new">Newest first</option><option value="old">Oldest first</option><option value="brand">Brand name</option></select>
+<span class="resultcount" id="o-count" role="status"></span>
+</div>
+<div class="list" id="outreach-list"></div>
+<h2 class="sectitle" id="manual-inbox-title">Manual inbox</h2>
+<p class="sub mb3">Log DMs and comments. OmniSocial does not fetch or send them.</p>
+<div class="row row-end">
+<div class="grow160"><label class="flabel" for="in-platform">Platform</label>
+<select id="in-platform" aria-label="Inbox platform"></select></div>
+<div class="grow160"><label class="flabel" for="in-account">Account</label>
+<select id="in-account" aria-label="Receiving account"></select></div>
+<div class="grow160"><label class="flabel" for="in-sender">Sender</label>
+<input id="in-sender" autocomplete="off" aria-label="Sender" placeholder="@brand or name"></div>
+<div class="grow2-200"><label class="flabel" for="in-message">Message</label>
+<input id="in-message" autocomplete="off" aria-label="Message" placeholder="Enter the message"></div>
+<button type="button" class="btn" data-act="addInbox" data-ev="click">Add</button>
+</div>
+<div class="toolbar">
+<input id="in-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search inbox" placeholder="Search messages, senders or accounts" data-act="debouncedRender" data-ev="input" data-args='["renderInbox"]'>
+<select id="in-filter" aria-label="Filter inbox by status" data-act="renderInbox" data-ev="change">
+<option value="">All statuses</option><option value="new">New</option>
+<option value="read">Read</option><option value="replied">Reply recorded</option>
+<option value="closed">Closed</option></select>
+<span class="resultcount" id="in-count" role="status"></span>
+</div>
+<div class="list" id="inbox-list"></div>
+</section>
 
 
   <section id="s-analytics" class="section">
