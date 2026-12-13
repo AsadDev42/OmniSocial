@@ -140,3 +140,8 @@ input::placeholder,textarea::placeholder{color:var(--color-placeholder);opacity:
 :is(a,button).btn:not(:disabled):hover{background:var(--button-primary-bg-hover);text-decoration:none}
 a.skip:not(:focus){clip-path:inset(50%);inline-size:1px;block-size:1px;min-block-size:0;padding:0;overflow:hidden;white-space:nowrap}
 @media(forced-colors:active){:is(a,button).btn{border-color:ButtonText}}
+
+/* The approved OmniSocial wordmark, with the same outline in both themes. */
+.brand-wordmark { display:block; flex:none; max-inline-size:100%; }
+html:not([data-theme="light"]) .brand-art-light,
+html[data-theme="light"] .brand-art-dark { display:none; }

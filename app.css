@@ -805,3 +805,9 @@ h1,.pagetitle,.sectitle{font-weight:var(--weight-semibold)}
   #s-composer .composer-actions .btn{flex:1 1 100%}
   #onboard .row{margin-block-start:var(--space-2)}
 }
+
+.shell-brand .brand-compact { display:none; }
+@media (max-width:360px) {
+  .app-header .shell-brand-mobile .brand-wordmark { display:none; }
+  .app-header .shell-brand-mobile .brand-compact { display:block; flex:none; }
+}

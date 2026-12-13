@@ -34,17 +34,18 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://asaddev42.github.io/OmniSocial/website/#website","url":"https://asaddev42.github.io/OmniSocial/website/","name":"OmniSocial","inLanguage":"en","dateModified":"2026-12-12"},{"@type":"SoftwareApplication","@id":"https://asaddev42.github.io/OmniSocial/website/#app","name":"OmniSocial","applicationCategory":"BusinessApplication","operatingSystem":"Any","url":"https://asaddev42.github.io/OmniSocial/","description":"Free social media scheduler with post queue, content calendar and brand outreach tracking in a small browser tool. Optional MCP publishing.","offers":{"@type":"Offer","price":"0","priceCurrency":"PKR"},"author":{"@type":"Person","name":"Asad Farooq","url":"https://pixel2tech.com","sameAs":["https://github.com/AsadDev42","https://pixel2tech.com"]},"sameAs":["https://github.com/AsadDev42/OmniSocial"],"isAccessibleForFree":true,"featureList":["Post queue with approval status","Live per-platform preview","Content calendar","Bulk post planning","Evergreen recycle","Brand outreach follow-up tracking","Inbox notes for comments and DMs","Client approval share link with the optional backend","Team roles with the optional backend","Analytics notes","Hashtag and prompt library","Export and import backup","Optional MCP publishing"],"image":"https://asaddev42.github.io/OmniSocial/website/og.png","dateModified":"2026-12-12"}]}
 </script>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%2319191b'/><circle cx='50' cy='50' r='14' fill='%238b5cf6'/></svg>">
+<link rel="icon" type="image/svg+xml" href="../brand/app-icon.svg">
 <script src="../theme.js"></script>
 <link rel="stylesheet" href="../design-tokens.css">
 <link rel="stylesheet" href="../preview.css">
 <link rel="stylesheet" href="website.css">
+<link rel="stylesheet" href="marketing.css">
 </head>
-<body>
+<body class="marketing page-home">
 <a class="skip" href="#main">Skip to content</a>
-<header>
+<header class="marketing-header">
   <div class="wrap nav">
-    <a class="logo" href="./" aria-label="OmniSocial home">OmniSocial</a>
+    <a class="logo" href="./" aria-label="OmniSocial home"><img class="brand-wordmark brand-art-light" src="../brand/omnisocial.svg" width="138" height="27" alt=""><img class="brand-wordmark brand-art-dark" src="../brand/omnisocial-dark.svg" width="138" height="27" alt=""></a>
     <nav aria-label="Website">
       <a href="features.html">Features</a><a href="publishing.html">Publishing</a><a href="pricing.html">Pricing</a><a href="roadmap.html">Roadmap</a><a href="faq.html">FAQ</a><a href="../help.html">Help</a>
       <details class="mobile-menu"><summary>Menu</summary>
@@ -56,20 +57,18 @@
   </div>
 </header>
 
-<main class="wrap" id="main" tabindex="-1">
-  <div class="hero">
-    <div>
-      <h1>Plan social posts across your accounts</h1>
-      <p>Draft captions, preview them by platform, and organize your publishing calendar. Keep outreach and follow-ups in the same workspace.</p>
-      <div class="row">
-        <a class="btn big" href="../index.html">Open OmniSocial</a>
-        <a class="quiet" href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener noreferrer">View source on GitHub</a>
-      </div>
-      <div class="small">No sign-in needed to start. Your drafts stay in this browser unless you connect a backend for shared approvals and sync.</div>
-    </div>
+<main class="wrap marketing-main marketing-home" id="main" tabindex="-1">
 
-    <div class="preview" role="group" aria-label="Interactive demo of the OmniSocial tool, with example data, not live posts">
-      <p class="example-label">Example data: sample posts showing the layout, not a live queue.</p>
+  <div class="launch">
+    <h1>Plan your social posts.</h1>
+    <p>Draft and preview posts, plan your calendar, and keep outreach follow-ups in the same workspace.</p>
+    <div class="actions"><a class="btn" href="../index.html">Open OmniSocial</a><a class="secondary-action" href="#product-demo">Explore the demo ↓</a></div>
+    <p class="launch-note">Free in your browser. No sign-in to start. Manual publishing by default.</p>
+  </div>
+  <div class="workspace-stage">
+    <div class="stage-top"><span>OmniSocial workspace</span><span>Sample data only</span></div>
+    <div id="product-demo" class="preview product-preview" role="group" aria-label="Interactive demo of the OmniSocial tool, with example data, not live posts">
+
       <div class="demo-tabs" role="tablist" aria-label="Tool demo">
         <button type="button" class="demo-tab" role="tab" id="tab-queue" aria-controls="panel-queue" aria-selected="true">Queue</button>
         <button type="button" class="demo-tab" role="tab" id="tab-calendar" aria-controls="panel-calendar" aria-selected="false" tabindex="-1">Calendar</button>
@@ -79,12 +78,12 @@
       <div class="bar"><b>Queue</b><span>this week</span><span class="right">4 posts, 3 follow-ups due</span></div>
       <div class="prow">
         <span class="when" data-when-offset="1" data-when-time="19:30">Tomorrow 19:30</span>
-        <div class="what"><b>Instagram (@pixel_2tech)</b><span>Before vs after: the color grade on a wedding reel, see the difference</span></div>
+        <div class="what"><b>Instagram · Studio account</b><span>Before vs after: the color grade on a wedding reel, see the difference</span></div>
         <button type="button" class="tag tagbtn ready" data-cycle aria-label="Change status, currently Ready">Ready</button>
       </div>
       <div class="prow">
         <span class="when" data-when-offset="2" data-when-time="10:00">In 2 days 10:00</span>
-        <div class="what"><b>LinkedIn (Asad Farooq)</b><span>One thing 5 years of editing taught me: the first 3 seconds are everything</span></div>
+        <div class="what"><b>LinkedIn · Studio page</b><span>One thing 5 years of editing taught me: the first 3 seconds are everything</span></div>
         <button type="button" class="tag tagbtn draft" data-cycle aria-label="Change status, currently Draft">Draft</button>
       </div>
       <div class="prow">
@@ -94,8 +93,8 @@
       </div>
       <div class="prow">
         <span class="when">today</span>
-        <div class="what"><b>Outreach, from @pixel_2tech</b><span>3 brands got a DM three days ago, their follow-ups are due today</span></div>
-        <button type="button" class="tag tagbtn due" data-follow aria-pressed="false" aria-label="Mark follow-up sent">Follow-up due</button>
+        <div class="what"><b>Outreach · Studio account</b><span>3 brands got a DM three days ago, their follow-ups are due today</span></div>
+        <button type="button" class="tag tagbtn due" data-follow aria-pressed="false" aria-label="Follow-up due, mark as sent">Follow-up due</button>
       </div>
       <div class="prow">
         <span class="when" data-when-offset="-1" data-when-time="20:00">Yesterday 20:00</span>
@@ -112,30 +111,18 @@
         <p class="demo-note" id="cal-note">Click a day. In the tool that opens the composer with that date already set, and dragging a post to another day moves it.</p>
       </div>
       <div class="demo-panel" role="tabpanel" id="panel-outreach" aria-labelledby="tab-outreach" hidden>
-        <div class="bar"><b>Outreach</b><span>from @pixel_2tech</span><span class="right">3 follow-ups due</span></div>
-        <div class="prow"><span class="when">3 days ago</span><div class="what"><b>Brand A (example)</b><span>DM named one real problem on their website</span></div><button type="button" class="tag tagbtn due" data-follow aria-pressed="false" aria-label="Mark follow-up sent">Follow-up due</button></div>
-        <div class="prow"><span class="when">7 days ago</span><div class="what"><b>Brand B (example)</b><span>Second follow-up, then I stop</span></div><button type="button" class="tag tagbtn due" data-follow aria-pressed="false" aria-label="Mark follow-up sent">Follow-up due</button></div>
+        <div class="bar"><b>Outreach</b><span>Studio account</span><span class="right">3 follow-ups due</span></div>
+        <div class="prow"><span class="when">3 days ago</span><div class="what"><b>Brand A (example)</b><span>DM named one real problem on their website</span></div><button type="button" class="tag tagbtn due" data-follow aria-pressed="false" aria-label="Follow-up due, mark as sent">Follow-up due</button></div>
+        <div class="prow"><span class="when">7 days ago</span><div class="what"><b>Brand B (example)</b><span>Second follow-up, then I stop</span></div><button type="button" class="tag tagbtn due" data-follow aria-pressed="false" aria-label="Follow-up due, mark as sent">Follow-up due</button></div>
         <div class="prow"><span class="when">yesterday</span><div class="what"><b>Brand C (example)</b><span>They replied, next step written in the note</span></div><span class="tag posted">Replied</span></div>
         <p class="demo-note">Click a due follow-up to mark it sent. Day 3 and day 7 show up due on their own. No spreadsheet.</p>
       </div>
     </div>
   </div>
-
-
-  <section class="site-directory" aria-labelledby="explore-title">
-    <h2 id="explore-title">Explore OmniSocial</h2>
-    <div class="site-directory-grid">
-      <a class="site-directory-card" id="features" href="features.html"><h3>Features</h3><p>See how OmniSocial handles posts, teammates, calendars, outreach and analytics.</p></a>
-      <a class="site-directory-card" id="mcp" href="publishing.html"><h3>Publishing</h3><p>Understand manual publishing and the optional provider setup.</p></a>
-      <a class="site-directory-card" id="pricing" href="pricing.html"><h3>Pricing</h3><p>Check what is free and which services may have separate costs.</p></a>
-      <a class="site-directory-card" id="agents" href="roadmap.html"><h3>Roadmap</h3><p>See which social workflows are plans rather than live features.</p></a>
-      <a class="site-directory-card" id="faq" href="faq.html"><h3>FAQ</h3><p>Answers about local storage, publishing, mobile use and account connections.</p></a>
-    </div>
-  </section>
-
-  <form class="tryit reveal" id="try-form" action="../index.html#composer" method="get">
+  <form class="tryit studio-editor" id="try-form" action="../index.html#composer" method="get">
     <h2>Try the post editor</h2>
-    <div class="body"><p>Write a caption and check how it looks on each platform. You can carry the caption, selected platform, media link and first comment into the post editor in the same browser tab. This does not publish anything.</p></div>
+    <p class="section-copy">Preview a caption, then take it into the app. Nothing is published.</p>
+    <div class="editor-layout"><div class="editor-fields">
     <label for="try-platform">Platform</label>
     <select id="try-platform"></select>
     <label for="try-text">Your caption</label>
@@ -144,27 +131,35 @@
     <input id="try-media" type="text" inputmode="url" placeholder="Paste a media link to see the media area">
     <label for="try-comment">First comment</label>
     <input id="try-comment" placeholder="#videoeditor #premierepro">
-    <div class="pv"> <!-- Cycle 40 (973): har keystroke par poora preview screen reader ko nahi sunaya jata -->
+    </div><div class="pv"> <!-- Cycle 40 (973): har keystroke par poora preview screen reader ko nahi sunaya jata -->
       <div id="try-card"></div>
       <div class="foot" id="try-count" aria-live="polite"></div>
     </div>
-    <button type="submit" class="btn">Continue in OmniSocial</button>
+    </div><button type="submit" class="btn">Continue in OmniSocial</button>
   </form>
 
-
-
-
-
-  <div class="end">
-    <h2>Plan your first post</h2>
-    <div class="row">
-      <a class="btn big" href="../index.html">Open OmniSocial</a>
-      <a class="quiet" href="https://pixel2tech.com" target="_blank" rel="noopener noreferrer">pixel2tech.com</a>
+  <section class="visit-flow" aria-labelledby="daily-title">
+    <div class="section-lead">
+      <h2 id="daily-title">From draft to follow-up.</h2>
+      <p>See what’s ready, what still needs work, and who you need to follow up with.</p>
     </div>
-  </div>
+    <div class="workflow-index">
+      <article><h3>Write and preview</h3><p>Check how your caption and media look before you publish.</p><a href="#try-form">Open the post editor ↓</a></article>
+      <article><h3>Make a plan</h3><p>Assign dates in Calendar. Use Queue to separate drafts from ready posts.</p><a href="features.html#calendar">See Calendar features →</a></article>
+      <article><h3>Follow up</h3><p>Record who you contacted and when the next message is due.</p><a href="features.html#outreach">See Outreach features →</a></article>
+    </div>
+  </section>
+  <section class="feature-paths" aria-label="Explore OmniSocial">
+    <div id="features"><h2>Plan with OmniSocial</h2><a href="features.html">See everything you can do →</a></div>
+    <div id="mcp"><h2>Publish when you’re ready</h2><a href="publishing.html">Manual and connected publishing →</a></div>
+    <div id="pricing"><h2>Know what’s included</h2><a href="pricing.html">Free tools and optional costs →</a></div>
+    <div id="agents"><h2>See what’s planned</h2><a href="roadmap.html">Read the roadmap →</a></div>
+    <div id="faq"><h2>Get answers</h2><a href="faq.html">Read the FAQ →</a></div>
+  </section>
+  <section class="close-cta"><h2>Draft your next post.</h2><a class="btn" href="../index.html">Open OmniSocial</a></section>
 </main>
 
-<footer>
+<footer class="marketing-footer">
   <div class="wrap">
     <span>OmniSocial by Asad Farooq</span>
     <span class="right">

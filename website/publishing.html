@@ -31,17 +31,18 @@
 <link rel="alternate" type="text/plain" href="../llms.txt" title="OmniSocial summary for language models">
 <link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
 <link rel="apple-touch-icon" href="../icon-192.png">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%2319191b'/><circle cx='50' cy='50' r='14' fill='%238b5cf6'/></svg>">
+<link rel="icon" type="image/svg+xml" href="../brand/app-icon.svg">
 <script src="../theme.js"></script>
 <link rel="stylesheet" href="../design-tokens.css">
 <link rel="stylesheet" href="../preview.css">
 <link rel="stylesheet" href="website.css">
+<link rel="stylesheet" href="marketing.css">
 </head>
-<body>
+<body class="marketing page-publishing">
 <a class="skip" href="#main">Skip to content</a>
-<header>
+<header class="marketing-header">
   <div class="wrap nav">
-    <a class="logo" href="./" aria-label="OmniSocial home">OmniSocial</a>
+    <a class="logo" href="./" aria-label="OmniSocial home"><img class="brand-wordmark brand-art-light" src="../brand/omnisocial.svg" width="138" height="27" alt=""><img class="brand-wordmark brand-art-dark" src="../brand/omnisocial-dark.svg" width="138" height="27" alt=""></a>
     <nav aria-label="Website">
       <a href="features.html">Features</a><a href="publishing.html" aria-current="page">Publishing</a><a href="pricing.html">Pricing</a><a href="roadmap.html">Roadmap</a><a href="faq.html">FAQ</a><a href="../help.html">Help</a>
       <details class="mobile-menu"><summary>Menu</summary>
@@ -52,32 +53,26 @@
     </nav>
   </div>
 </header>
-<main class="wrap detail-page" id="main" tabindex="-1">
-  <div class="detail-intro">
-    <a class="quiet" href="./">OmniSocial home</a>
-    <h1>How publishing works</h1>
-    <p>Plan in OmniSocial. Publish manually, or configure a supported provider separately.</p>
-    <a class="btn" href="../index.html">Open OmniSocial</a>
-  </div>
-  <section id="mcp">
-    <h2>Optional publishing setup</h2>
-    <div class="body">
-      <p>The browser version helps you prepare and copy posts. Direct publishing requires a separately configured backend and a supported, connected provider. This release has not verified a real publishing account. Read the <a href="https://github.com/AsadDev42/OmniSocial/blob/HEAD/MCP-CONNECT.md" target="_blank" rel="noopener noreferrer">publishing setup guide</a> before depending on it.</p>
-    </div>
-    <ol class="steps">
+<main class="wrap marketing-main marketing-publishing" id="main" tabindex="-1">
+<div class="page-lead"><h1>Prepare here. Publish your way.</h1><p>Choose a manual handoff, or set up connected publishing with a compatible provider.</p></div>
+ <section class="publish-options" aria-label="Publishing methods">
+  <article><h2>Publish manually</h2><p>Get your post ready in OmniSocial. Copy the caption, open the platform and publish it yourself. No provider setup is needed.</p><a class="btn" href="../index.html">Open OmniSocial</a></article>
+  <article><h2>Use a connected provider</h2><p>Configure a backend and a compatible provider for the account and post type you need.</p><a class="secondary-action" href="#mcp">See the setup steps ↓</a></article>
+ </section>
+ <section id="mcp" class="detail-grid"><div><h2>Before you connect</h2><p>This release has not verified a real publishing account. <a href="https://github.com/AsadDev42/OmniSocial/blob/HEAD/MCP-CONNECT.md" target="_blank" rel="noopener noreferrer">Read the publishing setup guide</a> before relying on connected publishing.</p></div><div><ol class="steps">
       <li><b>Check provider support and pricing.</b> Confirm that the provider supports the account and post type you need before signing up.</li>
       <li><b>Connect the exact supported account.</b> Facebook Groups use manual handoff. WhatsApp Business messaging runs separately from the post queue.</li>
       <li><b>Keep the provider key in your private configuration.</b> Follow the setup guide. Do not put keys in the tracked <code>mcp.json</code> or commit a key to Git.</li>
       <li><b>Verify the connection before scheduling.</b> A ready post in OmniSocial is not proof that it was published.</li>
-    </ol>
-    <div class="quote">
+    </ol></div></section>
+ <section class="plain-callout"><h2>WhatsApp is a separate workflow.</h2><p>WhatsApp Business uses messages or templates, not scheduled feed posts. Facebook Groups use manual handoff.</p></section>
+<div class="quote">
       <p>Examples of planning requests:</p>
       <p><b>“Prepare a reel draft for tomorrow at 9 with this caption.”</b></p>
       <p><b>“Which brand follow-ups are due this week?”</b></p>
     </div>
-  </section>
 </main>
-<footer>
+<footer class="marketing-footer">
   <div class="wrap">
     <span>OmniSocial by Asad Farooq</span>
     <span class="right">

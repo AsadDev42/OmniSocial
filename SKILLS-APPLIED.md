@@ -195,3 +195,13 @@ test theek kiya. Backend tests 360/360 pass, app.js syntax pass.
 Bahar walay darwazay waisay hi hain: publish/connect/email/live analytics
 asal provider par confirm nahi hue, BulkPublish account connect honay par
 hi test honge. Koi naya dawa nahi jora gaya.
+
+## Marketing redesign follow-up — 2026-12-13
+
+- [Google Gemini Frontend Design](https://github.com/google-gemini/demolab/blob/482f4ef68d6faf4daca4443aca7a63d073f8f21d/skills/gemini-frontend-design/SKILL.md): applied as a read-only playbook. The opening now leads straight into the functional workspace preview and editor. Replaced repeated mini-cards with a flat workflow index and feature rows; removed pre-heading labels. No Gemini model was invoked.
+- [Chrome Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance): applied the CSS, color, semantic controls, and responsive text guidance. Kept native disclosures and keyboard behavior rather than adding a component runtime. No dependency was added to the website.
+- [Google DESIGN.md specification](https://github.com/google-labs-code/design.md): added `website/DESIGN.md` with palette roles, type, spacing, and interaction guidance. The approved wordmark is unchanged.
+- [Chrome DevTools accessibility debugging](https://github.com/ChromeDevTools/chrome-devtools-mcp/tree/main/skills/a11y-debugging): used its test criteria with local Chromium and the Chrome DevTools Protocol; this does not imply an MCP integration.
+- [Instagram reference](https://www.instagram.com/reel/Dg43qZMvsVB/): reviewed the public reel. The caption offers a complete six-item list in reply to a comment; no comment or message was sent. Only independently verified resources are credited. No external Stitch project was run.
+
+Review evidence: all six pages at 320, 390, and 1440px in light and dark (36 renders), including landmarks and reduced motion, plus six keyboard-driven demo-to-Compose handoffs. The homepage mobile Lighthouse accessibility audit initially found avatar contrast and a follow-up action label mismatch; corrected both and reran it (100 on this automated check, not a full accessibility certification). The DESIGN.md linter reported zero errors or warnings.
