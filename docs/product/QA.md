@@ -28,3 +28,7 @@ Baseline: draft PR #3 at `5dfcc7e0e8fe42dcbeb8bd71aca04252fcf57af4`. This round 
 - Review empty and populated screens, long content, both themes, narrow screens and keyboard navigation. Reject decorative variation that shifts controls, obscures status, or changes a familiar action.
 - If creative audio treatment is implemented, compare untreated and treated output at comparable loudness on phone speakers and headphones. Check intelligibility, caption accuracy and a usable Clean option. Verify that Calls and Inbox never get simulated background audio and that AI disclosure and human handoff remain clear.
 - Record verdicts and evidence per surface. This checklist is an acceptance requirement, not a record of executed QA.
+
+## Bento layout review (planned)
+
+Use the [Overview acceptance cases](UI.md#bento-layout-overview-first). Track this as not run until the actual layout is exercised. Reject if any previously reachable workflow, keyboard sequence, or mobile layout regresses.
