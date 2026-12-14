@@ -1,3 +1,4 @@
+const { bindAnalyticsFixture } = require('./analytics-fixture');
 // Cycle 4 tests: 54/65/73/78/87/89/90/165/167/175/176/179
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
@@ -77,7 +78,7 @@ test('Cycle4 65: sync id aur publish queue history mehfooz', async () => {
   assert.strictEqual(first.status, 200);
   const loaded = await call('GET', '/api/sync', undefined, token);
   const postId = loaded.json.posts[0].id;
-  db.prepare("INSERT INTO publish_queue (user_id, post_id, due_at, state, detail) VALUES (?, ?, ?, 'copy_paste', 'purani history')")
+  db.prepare("INSERT INTO publish_queue (user_id, post_id, due_at, state, detail) VALUES (?, ?, ?, 'copy_paste', 'API key nahi hai, copy-paste mode')")
     .run(userId, postId, `${yesterday()} 09:00`);
   const second = await call('POST', '/api/sync', {
     posts: [{ id: postId, platform: 'Instagram', account: '@pixel_2tech', text: 'Sync wali post badli hui', date: yesterday(), time: '10:00', status: 'ready' }],
@@ -89,7 +90,10 @@ test('Cycle4 65: sync id aur publish queue history mehfooz', async () => {
   assert.strictEqual(again.json.posts[0].text, 'Sync wali post badli hui');
   const queue = db.prepare('SELECT * FROM publish_queue WHERE post_id = ?').all(postId);
   assert.strictEqual(queue.length, 1, 'queue history nahi urni chahiye');
-  assert.strictEqual(queue[0].detail, 'purani history');
+  assert.strictEqual(queue[0].detail, 'API key nahi hai, copy-paste mode');
+  const visible=await call('GET', '/api/queue?post_id='+postId, undefined, token);
+  assert.strictEqual(visible.status, 200);
+  assert.strictEqual(visible.json.queue[0].detail, 'No publishing API key is configured. Publish manually.');
 });
 
 test('Cycle4 54: bohat purani ready post khud publish nahi hoti', async () => {
@@ -101,7 +105,7 @@ test('Cycle4 54: bohat purani ready post khud publish nahi hoti', async () => {
   });
   const mine = results.find((r) => r.postId === Number(info.lastInsertRowid));
   assert.strictEqual(mine.state, 'copy_paste');
-  assert.match(mine.detail, /purani due/);
+  assert.match(mine.detail, /days overdue/);
 });
 
 test('Cycle4 78: updated_at har table mein, trigger se badalta hai', () => {
@@ -151,8 +155,9 @@ test('Cycle4 175: analytics refresh missing field par purana number nahi urata',
   process.env.ANALYTICS_API_KEY = 'test';
   const today = new Date().toISOString().slice(0, 10);
   await call('POST', '/api/analytics',
-    { platform: 'YouTube', date: today, followers: 500, reach: 900, engagement: 40, posts_count: 3 }, token);
+    { platform: 'YouTube', date: today, followers: 500, reach: 900, engagement: 40, posts_count: 3, source: 'api' }, token);
   analyticsPayload = { platforms: [{ platform: 'YouTube', date: today, followers: 550 }] };
+  bindAnalyticsFixture(db, token);
   const r = await call('POST', '/api/analytics/refresh', {}, token);
   assert.strictEqual(r.json.ok, true);
   const rows = await call('GET', '/api/analytics?platform=YouTube', undefined, token);
@@ -198,6 +203,10 @@ test('Cycle4 87+90: register band option, export saaf, delete password ke saath'
       body: JSON.stringify({ email: 'band@test.pk', password: 'password123' }),
     });
     assert.strictEqual(res.status, 403);
+    const payload = await res.json();
+    assert.strictEqual(payload.code, 'registration_closed');
+    assert.match(payload.error, /sign in with an existing account or contact the workspace administrator/i);
+    assert.strictEqual(closedDb.prepare('SELECT count(*) AS n FROM users').get().n, 0);
   } finally { srv.close(); }
 
   const exp = await call('GET', '/api/auth/export', undefined, token);

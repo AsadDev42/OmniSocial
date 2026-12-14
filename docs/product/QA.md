@@ -1,0 +1,69 @@
+# Product and technical QA
+
+Baseline: draft PR #3 at `5dfcc7e0e8fe42dcbeb8bd71aca04252fcf57af4`. This round exercised local app assets and disposable loopback databases. No provider post, DM, email, phone call, or ad spend. Severity drives next implementation, not the number of green tests.
+
+| Finding | Product verdict / evidence | Next action |
+|---|---|---|
+| UI-01: dropdown arrow and value padding | Fixed in this draft. The new Chromium test rejected the baseline at 320px (OS arrow; 12px value padding with no shared reserve). Revised controls passed at 320/390/768/1024/1440 in light and dark, with 29 visible controls per configuration, keyboard value changes and native fallback in forced colors. | Reuse the shared rule. Safari and actual 200% browser zoom still need separate verification. |
+| UI-02: pending invitation actions widen phone viewport | Fixed in this draft. On baseline 390px, all three buttons in a populated row pushed the viewport to 395px. With the fix, the original two-workspace browser journey passed at 390 and 1440 including replacement, wrong-account rejection, cancel and reuse rejection. | Keep populated layouts in the invite regression; empty page screenshots missed it. |
+| MSG-01: “Shared inbox” implies permissions the app has not implemented | Corrected product copy. Readiness and draft-only handoff passed at 390 and 1440. Main app checks companion readiness; companion supports owner-only threads and replies. No team assignment or shared inbox access. | Build workspace-authorized receive → assign → reply → receipt, then explicit human pause/resume. Do not share the owner login or relax the boundary. |
+| PUB-01: Carousel selection does not offer real carousel media | Blocked in product. File input and saved record carry a single asset. | Add a backward-compatible asset collection with preview/reorder, required upload and validation against channel capability. |
+| PUB-02: caption-only Reel saved Ready | Reproduced in real Chromium at 390 and 1440. Both exact-channel sample posts with a shared image link and Calendar/Queue reload work; the missing-media case also saved Ready when it should not. | Enforce readiness consistently in Compose, Queue and approvals, API and scheduler. Leave incomplete drafts editable. |
+| ACC-01: unsupported free-text entry and first-run sample accounts | Platform selection fixed: Accounts starts with a required choice from 19 types; Compose keeps its current platform. Rechecked local save, reload, cancel, duplicate, and same-handle Instagram/TikTok identity. Clean first run still shows sample accounts and a default starter handle. | Separate examples from own accounts in a dedicated onboarding change. Connection still requires a separate provider step. |
+| ANA-01: manual analytics vs live refresh gap | Local manual metrics and matching CSV verified at 390 and 1440. A signed-out click only gives a setup toast; source shows that server result does not refresh the current chart or table in place. | Account/date/provider-scoped refresh with timestamp and an actionable setup entry; keep unknown different from zero. |
+| TEAM-01: first-time invited user on closed-registration server | Partial. Existing account invite and role worked locally; a new recipient on a closed server has no self-service path and some API errors surface in Roman Urdu. | Give a clear recovery/contact-owner path. Translate surfaced errors without weakening role enforcement. |
+| DELIVERY-01: provider and retry status | Not certified. Backend scheduler's legacy unnamed destination fallback needs an exact-account test. Repeat, bulk and filter fixtures still need authorized team records. | Verify exact accounts, revoked/expired connections, unknown results and targeted retries in authenticated staging. |
+| EXP-01: AI DMs/voice, ads, sites, funnels, competitor suggestions | Required; not implemented. Strict planning spec is documentation, not a running feature. | Build in stages and reject any new navigation that ends at a nonfunctional control. |
+
+## Technical evidence
+
+- Core backend: 451/451 local tests after excluding localhost, IPv4 and IPv6 loopback from the environment proxy; initial run was 450/451 (IPv6 fetch hit proxy). No backend, API or schema edits for this batch.
+- Original shared design regression: 22 routes at five widths and in both themes. WhatsApp readiness/boundary checks use synthetic responses and never send.
+- Separate baseline checks: 16 selected Team backend tests; 198 companion tests and 55 stub smoke checks. These are not live provider results. Seven existing publishing/analytics scripts passed; three old fixture assumptions remain open. No need to sum overlapping tests.
+- Independent release review remains open; earlier 48-pass work is tracked separately. Browser checks this round were Chromium, not Safari or a physical device.
+
+## Human-touch review, after core flow acceptance
+
+- Ask a new creator to complete a real journey without coaching. Can they predict the outcome from the labels, explain what happened, and recover from an error? Reject copy that sounds friendly but hides the failure or next step.
+- Review empty and populated screens, long content, both themes, narrow screens and keyboard navigation. Reject decorative variation that shifts controls, obscures status, or changes a familiar action.
+- If creative audio treatment is implemented, compare untreated and treated output at comparable loudness on phone speakers and headphones. Check intelligibility, caption accuracy and a usable Clean option. Verify that Calls and Inbox never get simulated background audio and that AI disclosure and human handoff remain clear.
+- Record verdicts and evidence per surface. This checklist is an acceptance requirement, not a record of executed QA.
+
+## Bento layout review (planned)
+
+Use the [Overview acceptance cases](UI.md#bento-layout-overview-first). Track this as not run until the actual layout is exercised. Reject if any previously reachable workflow, keyboard sequence, or mobile layout regresses.
+
+## Dec 14: pre-release technical tools
+
+Owner reference: [@baqar.dev's reel](https://www.instagram.com/reel/Dg5Kf_tBDqY/). Runs below used draft commit `7730111a59371107ffdeed098146cc77e3bf80c5`. No production traffic, provider messages, or credential validation.
+
+| Tool | What ran | Result and limit |
+|---|---|---|
+| [Autocannon](https://github.com/mcollina/autocannon) 8.0.0 | Loopback GET /health, disposable SQLite instance, scheduler off. Warm-up at 10 HTTP connections, then 100 connections. | At 100 connections: 103,472 HTTP 2xx responses in 11.03 s, zero HTTP failures/timeouts and p99 21 ms. This is a health-endpoint benchmark, not 100 people posting, uploading, or using Inbox. Measure representative authorized staging journeys before making a capacity claim. |
+| [Lighthouse](https://developer.chrome.com/docs/lighthouse/overview) 12.8.2 | Mobile simulation on the local Overview, with a separate repeat without the load run. | Initial performance 71/100; isolated repeat 80/100, LCP 5.0 s. Automated accessibility 100 in both, not a full accessibility pass. The largest element in the initial audit was the Overview subtitle. Investigate first render, stylesheet blocking and content hydration; recheck production separately. |
+| [Gitleaks](https://github.com/gitleaks/gitleaks) 8.26.0 | Redacted Git history and tracked-tree scans. | Scan completed; manual classification remains required. An automated match does not prove a live credential. Keep raw values and detailed findings out of the public repo. Rotate confirmed exposed credentials and prevent recurrence before calling the security check clear. |
+
+These supplement, not replace, first-time user journeys, permissions, real-provider verification, and the independent rejection review.
+
+### Dec 14 follow-up: Gitleaks match triage
+
+A second redacted history scan on `d2d513a0f5811af1916b5c9bb5e2fb91dbbcb41d` reproduced 28 matches. Reviewed each matched line and its use in the source at the matching commit: 26 synthetic test or loopback QA values, one browser session-storage key, and one generated index metadata match. No production credential was identified among these matches. No real calls or token validation were attempted, no secret values were published, and no broad rule suppression was added. This does not cover deployment environment variables, private provider settings, issue text, external logs or accounts.
+
+
+### Overview Bento: local browser evidence
+- `CHROMIUM_PATH=/tmp/chromium python scripts/qa_workspace_views.py` exercises 320, 390, 768, 1024 and 1440px in both themes with synthetic empty and populated workspaces. It checks overflow, content-width track selection, keyboard order from New post to View queue, original record editing, the three Planner filters, follow-ups and Analytics.
+- The baseline places the already-existing controls in separate global-width grids and repeats the follow-up destination in the priority shortcuts. The new Overview measures its available width, leaves a full-width rollup, and offers one dedicated due follow-up shortcut. No provider was called.
+- Actual desktop 200% browser zoom and hosted role-specific verification were not run for this slice; viewport-width coverage is not equivalent to either.
+
+### Integrated requirements-first pass
+
+- Backend: 455 passed, 0 failed. Six OpenSpec changes passed strict validation: Reel, Carousel (design only), Overview, invite recovery, guarded analytics and growth workspace (planning only).
+- Local browser: Overview and workspace design regressions passed at 320/390/768/1024/1440 in both themes. Reel, Team invite, and Analytics CSV journeys were exercised at 390 and 1440. Accounts lifecycle passed including visible sample labelling, add/reload, and unchanged exact-account behavior. No real provider or off-device hosted connection was exercised.
+- Mobile Lighthouse on the integrated local Overview: performance 81 and automated accessibility 100, LCP 4.9 s. This is a lab result, not a confirmed speed improvement or complete accessibility sign-off.
+- Guarded Analytics browser replay used synthetic provider responses at 390 and 1440px. Legacy no-POST, scoped chart/CSV refresh, manual record preservation and expired-session recovery passed. One authenticated seeded mobile Analytics state widened to 469px at a 390px device width. The overflow is open; it is not evidence that the mobile Analytics layout is cleared.
+
+### In-app WhatsApp read path
+
+Run `CHROMIUM_PATH=/path/to/chromium python scripts/qa_whatsapp_in_app_inbox.py` after installing the backend and companion dependencies and building `@wat/shared`. This starts both actual applications on loopback and injects a synthetic event through the companion's inbound handler. It does not intercept Inbox API responses or contact a WhatsApp provider.
+
+Product exit criteria beyond this test: configure the actual workspace and WhatsApp installation in staging, receive a real test message, allow team assignment and scoped replies without silently resuming the bot, and verify provider receipts in the same thread. The draft does not meet those criteria yet.

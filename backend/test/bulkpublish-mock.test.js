@@ -69,17 +69,17 @@ const duePost = (over = {}) => ({
   id: 1, user_id: 1, platform: 'Instagram', account: '@pixel_2tech',
   text: 'Assalam o alaikum', comment: '#pixel2tech', media: '',
   date: '2020-01-01', time: '09:00', timezone: 'Asia/Karachi',
-  post_type: 'reel', variants: '{}', ...over,
+  post_type: 'post', variants: '{}', ...over,
 });
 
 test('BulkPublish mock: poora success flow, asal contract args ke saath', async () => {
   const m = await mockMcp(happyHandlers());
   try {
-    const out = await publishPost(duePost(), m.env,
+    const out = await publishPost(duePost({ post_type: 'reel', media: 'https://example.com/reel.mp4' }), m.env,
       { connection: { handle: '@pixel_2tech', external_account_id: '' } });
     assert.strictEqual(out.state, 'published', JSON.stringify(out));
     assert.strictEqual(out.provider_post_id, '555');
-    assert.deepStrictEqual(m.tools(), ['list_channels', 'create_post', 'publish_post']);
+    assert.deepStrictEqual(m.tools(), ['list_channels', 'upload_media', 'create_post', 'publish_post']);
     // Headers: Bearer key + Streamable HTTP Accept
     assert.strictEqual(m.requests[0].headers.authorization, `Bearer ${KEY}`);
     assert.match(m.requests[0].headers.accept, /text\/event-stream/);
@@ -107,7 +107,7 @@ test('BulkPublish mock: media pehle upload, phir mediaFileIds', async () => {
   const m = await mockMcp(happyHandlers());
   try {
     const out = await publishPost(
-      duePost({ media: 'https://example.com/reel.mp4', comment: '' }), m.env, {});
+      duePost({ post_type: 'reel', media: 'https://example.com/reel.mp4', comment: '' }), m.env, {});
     assert.strictEqual(out.state, 'published', JSON.stringify(out));
     assert.deepStrictEqual(m.tools(),
       ['list_channels', 'upload_media', 'create_post', 'publish_post']);
@@ -140,8 +140,8 @@ test('BulkPublish mock: JSON-RPC error, isError, khali jawab, HTTP error', async
     ['isError publish par', happyHandlers({
       publish_post: (b) => rpc(b.id, { isError: true,
         content: [{ type: 'text', text: 'limit khatam' }] }) }), /limit khatam/],
-    ['khali jawab list par', happyHandlers({ list_channels: '' }), /khali/],
-    ['samajh na anay wala jawab', happyHandlers({ list_channels: 'not json at all' }), /samajh nahi aya/],
+    ['khali jawab list par', happyHandlers({ list_channels: '' }), /empty response/],
+    ['samajh na anay wala jawab', happyHandlers({ list_channels: 'not json at all' }), /Could not read/],
     ['HTTP 401', happyHandlers({ list_channels: { status: 401, body: 'unauthorized' } }), /401/],
     ['HTTP 500 publish par', happyHandlers({
       publish_post: { status: 500, body: 'server gaya' } }), /500/],
@@ -206,7 +206,7 @@ test('BulkPublish mock: timeout aur bara jawab', async () => {
   try {
     const out = await publishPost(duePost(), big.env, {});
     assert.strictEqual(out.state, 'failed');
-    assert.match(out.detail, /bara hai/);
+    assert.match(out.detail, /too large/);
   } finally { await big.close(); }
 });
 
@@ -251,7 +251,7 @@ test('BulkPublish mock: channel match — ghalat account par kabhi nahi', async 
   try {
     const out = await publishPost(duePost(), m2.env, {});
     assert.strictEqual(out.state, 'failed');
-    assert.match(out.detail, /channel nahi mila/);
+    assert.match(out.detail, /No BulkPublish channel found/);
   } finally { await m2.close(); }
 });
 
@@ -264,6 +264,7 @@ test('BulkPublish mock: mustaqbil post aur unsupported platform copy-paste, koi 
     for (const platform of ['Facebook Group', 'WhatsApp Business', 'Reddit']) {
       const out = await publishPost(duePost({ platform }), m.env, {});
       assert.strictEqual(out.state, 'copy_paste', platform);
+      if (platform === 'WhatsApp Business') assert.match(out.detail, /No feed post was sent/);
     }
     assert.strictEqual(m.requests.length, 0, 'provider ko koi call nahi gayi');
   } finally { await m.close(); }

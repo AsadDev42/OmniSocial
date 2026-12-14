@@ -1,0 +1,3 @@
+# Reel readiness implementation
+
+Creator path: Compose → choose Reel / Short → attach video or save anything as Draft → reopen and mark Ready → Queue → provider validation. Reviewers can request changes without video but cannot approve a missing/video-mismatched attachment. Existing posts and caption must survive rejection. Reuse current media error styling and focus; no new buttons or layout. Contract: one scalar media field remains, public video link required for hosted work, scheduler must not send an invalid old record. Verify this logic with unit/worker checks and browser journey before release.

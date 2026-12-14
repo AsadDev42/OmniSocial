@@ -27,7 +27,7 @@ function saveRepeatDraft(db, source, { today, author, days, expectedDate }) {
   db.exec('BEGIN IMMEDIATE');
   try {
     const existing = db.prepare(`SELECT * FROM posts WHERE ${where}
-      AND date = ? AND platform = ? AND status = 'draft' AND id != ? ORDER BY id`)
+      AND date = ? AND platform = ? AND id != ? ORDER BY id`)
       .all(owner,date,source.platform,source.id).find(p=>sameContent(p,source));
     let result;
     if (existing) result = { post:existing, created:false };

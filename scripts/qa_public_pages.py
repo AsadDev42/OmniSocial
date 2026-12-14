@@ -1,4 +1,4 @@
-import os
+import os, struct
 from playwright.sync_api import sync_playwright,expect
 from pathlib import Path
 from urllib.parse import urlparse,unquote
@@ -28,6 +28,12 @@ with sync_playwright() as pw:
    heading=p.locator('main h1').inner_text()
    canonical=L('link[rel=canonical]').get_attribute('href')
    assert canonical==base+target,(canonical,target)
+   if target.startswith('website/'):
+    for meta in ('meta[property="og:image:alt"]','meta[name="twitter:image:alt"]'):
+     expect(L(meta)).to_have_attribute('content','OmniSocial: Plan your social posts in one workspace. Free browser workspace with no sign-in required to start.')
+    expect(L('meta[property="og:image"]')).to_have_attribute('content',base+'website/og.png')
+    expect(L('meta[name="twitter:image"]')).to_have_attribute('content',base+'website/og.png')
+
    anchors=L('a[href]').evaluate_all("(nodes)=>nodes.map(e=>[e.textContent.trim(),e.href])")
    for label,href in anchors:
     u=urlparse(href)
@@ -75,3 +81,7 @@ locs=[e.text for e in ET.parse(root/'sitemap.xml').findall('sm:url/sm:loc',ns)]
 assert locs==[base+x for x in routes],locs
 assert 'Sitemap: '+base+'sitemap.xml' in (root/'robots.txt').read_text()
 print('sitemap matches 9 local routes and robots path; app root deliberately noindex',flush=True)
+png=(root/'website/og.png').read_bytes()
+assert png.startswith(b"\x89PNG\r\n\x1a\n") and struct.unpack(">II",png[16:24])==(1200,630)
+og=(root/'website/og.svg').read_text()
+assert 'Plan your social posts' in og and 'No sign-in required to start.' in og and 'free social media scheduler' not in og.lower()

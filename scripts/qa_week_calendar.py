@@ -1,24 +1,39 @@
 from playwright.sync_api import sync_playwright,expect
 from urllib.parse import urlparse
+from urllib.request import Request,urlopen
 from pathlib import Path
 from datetime import datetime,timezone
 import json,os,re
-root=Path(__file__).resolve().parents[1]; URL='http://localhost:8816/'
+root=Path(__file__).resolve().parents[1]; URL='http://127.0.0.1:'+os.environ.get('QA_ASSIGNMENT_PORT','8831')+'/'
 seed=[]
 def add(i,d,s='draft',ws=None,account='@qa_primary',server=None,time=None):
  seed.append(dict(id=i,platform='Instagram',account=account,status=s,date=d,time=time or f'18:{i%60:02}',timezone='UTC',text=f'Exact synthetic January card {i}',workspace_id=ws,workspace_name='Synthetic studio' if ws else '',server_id=server))
 for i in range(11,17):add(i,'2027-01-01',ws=11,server=i+100)
 add(20,'2027-01-01');add(21,'2027-01-02','ready');add(22,'2026-12-31','posted');add(23,'2027-01-03','draft',account='')
-prefs={'sm-posts':seed,'sm-accounts-list':[dict(name='Instagram — QA',user='@qa_primary',url='https://www.instagram.com/qa_primary/',color='#123456')]}
+prefs={'sm-posts':[x for x in seed if not x['workspace_id']],'sm-accounts-list':[dict(name='Instagram — QA',user='@qa_primary',url='https://www.instagram.com/qa_primary/',color='#123456')]}
+def api(method,path,payload=None,token=None):
+ headers={'Content-Type':'application/json'}
+ if token:headers['Authorization']='Bearer '+token
+ req=Request(URL+'api/'+path,data=json.dumps(payload).encode() if payload is not None else None,method=method,headers=headers)
+ with urlopen(req,timeout=5) as res:return json.load(res)
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),args=['--no-sandbox','--disable-dev-shm-usage'])
  for w in (390,1440):
+  email=f'week-calendar-{w}@example.invalid'
+  token=api('POST','auth/register',{'email':email,'password':'Synthetic-week-calendar-only-16','name':'Week calendar fixture'})['token']
+  ws=api('GET','workspaces',token=token)['workspaces'][0]['id']
+  for original in seed:
+   if original['workspace_id']:
+    stored={k:original[k] for k in ('platform','account','status','date','time','timezone','text')}
+    api('POST','posts',{**stored,'workspace_id':ws},token)
+  profile={**prefs,'sm-backend':{'url':URL.rstrip('/'),'token':token,'email':email}}
   c=b.new_context(viewport={'width':w,'height':930},service_workers='block',timezone_id='America/Los_Angeles',is_mobile=w==390,has_touch=w==390)
-  c.add_init_script('for(const [k,v] of Object.entries('+json.dumps(prefs)+')) if(!localStorage.getItem(k))localStorage.setItem(k,JSON.stringify(v))')
+  c.add_init_script('for(const [k,v] of Object.entries('+json.dumps(profile)+')) if(!localStorage.getItem(k))localStorage.setItem(k,JSON.stringify(v))')
   external=[]
   def route(r):
    u=urlparse(r.request.url)
-   if u.netloc!='localhost:8816':external.append(u.geturl());return r.abort()
+   if u.netloc!=urlparse(URL).netloc:external.append(u.geturl());return r.abort()
+   if u.path.startswith('/api/'):return r.continue_()
    f=root/(u.path.strip('/') or 'index.html');return r.fulfill(path=f) if f.is_file() else r.fulfill(status=404)
   c.route('**/*',route)
   p=c.new_page();p.set_default_timeout(4500);p.clock.set_fixed_time(datetime(2026,12,31,22,tzinfo=timezone.utc));p.goto(URL+'#calendar',wait_until='load');l=p.locator
@@ -36,10 +51,19 @@ with sync_playwright() as pw:
   l('#cal-next').click();l('#cal-next').click();expect(l('#cal-title')).to_contain_text('January 4 to January 10, 2027')
   l('#cal-now').click();expect(l('#cal .today')).to_have_attribute('data-date','2027-01-01')
   first=day('2027-01-01');expect(first.locator('.daybtn')).to_contain_text('7 posts')
-  l('#cal-workspace').select_option('11');expect(first.locator('.daybtn')).to_contain_text('6 posts')
+  l('#cal-workspace').select_option(str(ws));expect(first.locator('.daybtn')).to_contain_text('6 posts')
   expect(first.locator('.day-post')).to_have_count(5);expect(first.locator('.day-more')).to_contain_text('+1 more')
-  expect(card(11)).to_have_attribute('draggable','false');first.locator('.day-more').click()
-  assert l('#posts .item[data-post-id]').evaluate_all('(e)=>e.map(x=>+x.dataset.postId).sort((a,b)=>a-b)')==list(range(11,17))
+  first_card=first.get_by_role('button',name=re.compile(r'Open Instagram post: Exact synthetic January card 11'))
+  expect(first_card).to_have_attribute('draggable','false')
+  expect(first_card.locator('.cal-caption')).to_have_text('Exact synthetic January card 11')
+  assert first_card.evaluate("""e => e.querySelector('.cal-caption').getBoundingClientRect().bottom
+                                  <= e.querySelector('.cal-post-meta').getBoundingClientRect().top""")
+  first.locator('.day-more').click()
+  scoped=l('#posts .item[data-post-id]')
+  expect(scoped).to_have_count(6)
+  for i in range(11,17):
+   expect(scoped.filter(has_text=f'Exact synthetic January card {i}')).to_have_count(1)
+  expect(scoped.filter(has_text='Exact synthetic January card 20')).to_have_count(0)
   p.goto(URL+'#calendar',wait_until='load')
   if not l('#cal').evaluate('e=>e.classList.contains("week")'):l('#cal-view-week').click()
   l('#cal-workspace').select_option('personal')

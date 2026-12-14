@@ -1,3 +1,4 @@
+const { bindAnalyticsFixture } = require('./analytics-fixture');
 // Sach fixes tests: jhoota jawab nahi, flow asal mein complete hai.
 // 1 forgot/verify email service na ho to sach, webhook fail par bhi ishara
 // 2 sync base_version lazmi jab server par data ho
@@ -179,8 +180,8 @@ test('Sach 5: publish payload aur provider id/url queue detail mein', async () =
     VALUES (1, 1, 'bulkpublish', 'Instagram', '@pixel_2tech', 'ig-ext-9', 'connected')`).run();
   const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
   const info = d2.prepare(`INSERT INTO posts
-    (user_id, platform, account, text, date, time, status, post_type, timezone)
-    VALUES (1, 'Instagram', '@pixel_2tech', 'Reel wali post', ?, '09:00', 'ready', 'reel', 'Asia/Karachi')`)
+    (user_id, platform, account, text, date, time, status, post_type, timezone, media)
+    VALUES (1, 'Instagram', '@pixel_2tech', 'Reel wali post', ?, '09:00', 'ready', 'reel', 'Asia/Karachi', 'https://example.invalid/reel.mp4')`)
     .run(yesterday);
   const postId = Number(info.lastInsertRowid);
   const realFetch = global.fetch;
@@ -191,6 +192,7 @@ test('Sach 5: publish payload aur provider id/url queue detail mein', async () =
     const name = body.params.name;
     const obj = name === 'list_channels'
       ? [{ channelId: 41, platform: 'instagram', handle: '@pixel_2tech' }]
+      : name === 'upload_media' ? { id: 456 }
       : name === 'create_post' ? { id: 123, status: 'draft' }
       : { id: 123, status: 'published', url: 'https://instagram.com/p/abc' };
     return { ok: true, status: 200, text: async () => JSON.stringify({
@@ -202,8 +204,9 @@ test('Sach 5: publish payload aur provider id/url queue detail mein', async () =
     const results = await runOnce(d2, { BULKPUBLISH_API_KEY: 'k', BULKPUBLISH_OWNER_USER_ID: '1' });
     assert.ok(results.some((r) => r.postId === postId && r.state === 'published'), JSON.stringify(results));
     assert.deepStrictEqual(sentBodies.map((b) => b.params.name),
-      ['list_channels', 'create_post', 'publish_post']);
-    const args = sentBodies[1].params.arguments;
+      ['list_channels', 'upload_media', 'create_post', 'publish_post']);
+    const args = sentBodies[2].params.arguments;
+    assert.deepStrictEqual(args.mediaFileIds, [456]);
     assert.strictEqual(args.postFormat, 'reel');
     assert.deepStrictEqual(args.postTypeOverrides, { instagram: 'reel' });
     assert.deepStrictEqual(args.channels, [{ channelId: 41, platform: 'instagram' }]);
@@ -211,7 +214,7 @@ test('Sach 5: publish payload aur provider id/url queue detail mein', async () =
     assert.strictEqual(args.scheduled_at, undefined, 'purana field nahi bheja');
     assert.strictEqual(args.publish_immediately, undefined);
     assert.strictEqual(args.external_account_id, undefined);
-    assert.deepStrictEqual(sentBodies[2].params.arguments, { postId: 123 });
+    assert.deepStrictEqual(sentBodies[3].params.arguments, { postId: 123 });
     const queue = d2.prepare('SELECT detail FROM publish_queue WHERE post_id = ? ORDER BY id DESC').get(postId);
     assert.match(queue.detail, /provider_post_id: 123/);
     assert.match(queue.detail, /provider_post_url: https:\/\/instagram\.com\/p\/abc/);
@@ -252,6 +255,7 @@ test('Sach 7: analytics summary env par live nahi kehti, configured alag', async
   process.env.ANALYTICS_API_URL = 'https://analytics.example.test/feed';
   process.env.ANALYTICS_API_KEY = 'test-key';
   try {
+    bindAnalyticsFixture(db, token);
     const s = await call('GET', '/api/analytics/summary', undefined, token);
     assert.strictEqual(s.json.live, false);
     assert.strictEqual(s.json.configured, true);

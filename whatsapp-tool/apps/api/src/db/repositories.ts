@@ -58,7 +58,7 @@ export interface ConversationRepository {
   findById(id: string): Promise<Conversation | null>;
   findByWaId(waId: string): Promise<Conversation | null>;
   /** Newest activity first. */
-  list(): Promise<Conversation[]>;
+  list(limit?: number): Promise<Conversation[]>;
   update(id: string, patch: ConversationPatch): Promise<Conversation | null>;
 }
 
@@ -70,7 +70,7 @@ export interface MessageRepository {
   createIfAbsent(message: WhatsAppMessage): Promise<{ message: WhatsAppMessage; created: boolean }>;
   findById(id: string): Promise<WhatsAppMessage | null>;
   /** Oldest first, as a chat thread reads. */
-  listByConversation(conversationId: string): Promise<WhatsAppMessage[]>;
+  listByConversation(conversationId: string, latestLimit?: number): Promise<WhatsAppMessage[]>;
   updateStatus(id: string, status: MessageStatus): Promise<WhatsAppMessage | null>;
 }
 

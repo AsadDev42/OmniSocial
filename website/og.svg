@@ -1,1 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630"><rect width="1200" height="630" fill="#19191b"/><circle cx="120" cy="140" r="34" fill="#8b5cf6"/><text x="180" y="158" font-family="Arial,sans-serif" font-size="54" fill="#f5f5f4">OmniSocial</text><text x="120" y="300" font-family="Arial,sans-serif" font-size="64" fill="#f5f5f4">All my social accounts,</text><text x="120" y="380" font-family="Arial,sans-serif" font-size="64" fill="#f5f5f4">in one place.</text><text x="120" y="470" font-family="Arial,sans-serif" font-size="30" fill="#a8a29e">Free social media scheduler. No login.</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title description">
+  <title id="title">OmniSocial: Plan your social posts in one workspace</title>
+  <desc id="description">A free browser workspace. No sign-in required to start.</desc>
+  <rect width="1200" height="630" fill="#19191b"/>
+  <image x="105" y="99" width="64" height="64" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAIAAADdvvtQAAACK0lEQVR42u3dwY3CMBRFUWLRhJU1ldARhdARldAMW4RQFigkzn/nbEeaRXzzSWaEPfU+n+BXzSVAQAgIASEgEBACQkAICASEgBAQAgIBISAEhIBAQAgIASEgBAQCQkAICAGBgBAQAkJAICAEhIAQEAgIASEgBISAQEAICAEhIBAQAkJACAgEhIAQEAICASEgBISAQEAICAEhIAQEAkJACAgBgYAQEAJCQPDF2SX4cLs+F356f1xcondT77OrsByNmAS0cjoyEtAK6cgoNKB10wnPqKnnKL9cQMXryWyoqUdDAhpuUXMaaurRkIAGXciEhpp6NCSgoRevdkP+G4+Ahr/vCw8hEwgBHeGOrzqETCAEdJB7veQQMoEQEAJCQJ4zEh+DTCAEhIAQEAICASEgBISAIC6gwb+dXu/L8yYQAkJACMhzRuLuQSYQAjrCvV518zITCAENf8cX3jvRBEJAY9/3tbduLT6Bdl+88hv/1v8I23EJE7aNjngG2mUhQzYdT3mI3ng5c7asD3oL22xRow48yHqN32Bp047LiPs70F8XOPCwFcc9SUdADpwTkCMvBeTQXQGBtzAEhIAQEAgIASEgBAQCQkAICAGBgBAQAkJACAgEhIAQEAICASEgBISAQEAICAEhIBAQAkJACAgBgYAQEAJCQCAgBISAEBAICAEhIAQEAkJACAgBgYAQEAJCQAgIBISAEBACAgEhIASEgEBACAgBISAQECt4AbNeZ3ukEvORAAAAAElFTkSuQmCC"/>
+  <g font-family="Arial, sans-serif" fill="#f5f5f4">
+    <text x="189" y="143" font-size="42" font-weight="600">OmniSocial</text>
+    <text x="105" y="309" font-size="70" font-weight="600">Plan your social posts</text>
+    <text x="105" y="392" font-size="70" font-weight="600">in one workspace.</text>
+    <text x="105" y="489" font-size="28" fill="#b6b3bd">Free browser workspace. No sign-in required to start.</text>
+  </g>
+</svg>

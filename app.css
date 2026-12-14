@@ -484,9 +484,9 @@ dialog.employee-dialog { margin:auto; inline-size:min(560px, calc(100% - var(--s
 }
 
 @media (max-width:760px) {
-  :is(#posts,#dash-next,#accounts) .item { flex-direction:row; flex-wrap:wrap; min-inline-size:0; }
-  :is(#posts,#dash-next,#accounts) .item > .main { flex:1 1 0; min-inline-size:0; overflow-wrap:anywhere; }
-  :is(#posts,#dash-next,#accounts) .item > .acts {
+  :is(#posts,#dash-next,#accounts-list) .item { flex-direction:row; flex-wrap:wrap; min-inline-size:0; }
+  :is(#posts,#dash-next,#accounts-list) .item > .main { flex:1 1 0; min-inline-size:0; overflow-wrap:anywhere; }
+  :is(#posts,#dash-next,#accounts-list) .item > .acts {
     flex:0 1 100%; min-inline-size:0; max-inline-size:100%; justify-content:flex-start;
   }
 }
@@ -804,4 +804,192 @@ h1,.pagetitle,.sectitle{font-weight:var(--weight-semibold)}
   #s-composer .sub{margin-block-end:var(--space-4)}
   #s-composer .composer-actions .btn{flex:1 1 100%}
   #onboard .row{margin-block-start:var(--space-2)}
+}
+
+/* Studio workspace: apply the same page and component families to every route. */
+.app-sidebar{background:var(--studio-shell);padding-block-start:var(--space-4)}
+.app-sidebar .shell-brand{margin-block-end:var(--space-4)}
+.app-sidebar #nav .navgroup{padding-block-end:var(--space-1)}
+.app-sidebar #nav .shell-nav-group + .shell-nav-group{
+  border-block-start:1px solid var(--studio-rule);padding-block-start:var(--space-3);margin-block-start:var(--space-3)
+}
+#nav button[aria-current=page]{background:var(--studio-control-hover)}
+#nav button[aria-current=page]::before{inset-inline-start:var(--space-1)}
+.app-header{background:var(--studio-shell)}
+.app-header + main{
+  max-inline-size:var(--studio-wrap);
+  padding-inline:var(--studio-gutter);
+  padding-block-start:var(--studio-page-gap);
+}
+.section > .pagehead{
+  align-items:center;gap:var(--space-3) var(--space-6);
+  padding-block-end:var(--space-5);margin-block-end:var(--space-5);
+  border-block-end:1px solid var(--studio-rule)
+}
+.section > .pagehead > div:first-child{min-inline-size:0;flex:1 1 18rem}
+.section > .pagehead .sub{margin-block:var(--space-2) 0;max-inline-size:var(--studio-reading)}
+.section > .pagehead :is(h1,.pagetitle){font-size:var(--studio-heading);line-height:1.15;letter-spacing:-.027em;text-wrap:initial}
+.section .sectitle{margin-block-start:var(--section-gap)}
+.section > .pagehead :is(a,button).btn{margin:0}
+.section :is(.panel,.previewbox,.onboard,.an-card,.an-detail,.chart,.rail .times){
+  border-radius:var(--card-radius);border-color:var(--studio-rule);padding:var(--studio-panel-pad)
+}
+.section .item:hover{transform:none}
+.section .list .item{border-radius:var(--radius-md)}
+.section .empty{
+  background:var(--color-surface);border:1px solid var(--studio-rule);
+  border-radius:var(--card-radius);padding:var(--studio-panel-pad);
+  text-align:start;
+}
+.section .empty b{color:var(--color-text)}
+.section :is(input,select,textarea):not([type=checkbox],[type=radio],[type=range]){background:var(--studio-control)}
+.section :is(input,select,textarea):not([type=checkbox],[type=radio],[type=range]):disabled{background:var(--color-surface-raised)}
+.section label.flabel,.section span.flabel{color:var(--color-text);font-weight:var(--weight-medium)}
+.section .toolbar{padding:var(--space-2);border:1px solid var(--studio-rule);border-radius:var(--card-radius);background:var(--color-surface)}
+.section .toolbar > *{max-inline-size:100%}
+.section .strip .n{font-weight:var(--weight-semibold)}
+.section .strip > div{border-radius:var(--card-radius)}
+#s-dashboard .onboard{margin-block-end:var(--space-4)}
+#s-dashboard .onboard ol{grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-4)}
+#s-dashboard .onboard li{display:flex;flex-direction:column;align-items:flex-start;row-gap:var(--space-3)}
+#s-dashboard .onboard li .step{flex:1}
+#s-composer .composer{gap:var(--space-6)}
+#s-composer .composer > .side{padding:var(--studio-panel-pad)}
+#s-composer .composer-tools[open]{padding-block-end:var(--space-2)}
+#s-calendar .cal .day.today{box-shadow:inset 0 0 0 1px var(--color-accent)}
+#s-calendar .cal .day{background:var(--color-surface)}
+#s-calendar .cal .day.blank{background:transparent}
+#s-calendar .cal .day:hover{background:var(--color-surface-raised)}
+#s-whatsapp .pagehead{margin-block-end:var(--space-5)}
+#more-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-3);padding:var(--space-3)}
+#more-list .more-group{border:1px solid var(--studio-rule);border-radius:var(--radius-md);min-inline-size:0;padding:var(--space-2)}
+#more-list .more-group p{color:var(--color-text-muted);font-size:var(--text-sm);padding:var(--space-1) var(--space-2)}
+#more-list .more-group .cmd-item{inline-size:100%;border-radius:var(--radius-control);border:0;white-space:normal}
+#more-list .more-utilities{grid-column:1/-1}
+@media(max-width:1120px){
+  #s-dashboard .onboard ol{grid-template-columns:1fr;gap:0}
+  #s-dashboard .onboard li{display:flex;flex-direction:row;align-items:center}
+}
+@media(max-width:760px){
+  #bottomnav{background:var(--studio-shell)}
+  #bottomnav button[aria-current]{background:var(--color-surface-raised);color:var(--color-text)}
+  .section > .pagehead{padding-block-end:var(--space-4);margin-block-end:var(--space-4)}
+  .section > .pagehead > div:first-child{flex-basis:100%}
+  #s-dashboard .onboard li{align-items:start}
+}
+@media(max-width:360px){#s-dashboard .onboard li .step{flex:1 1 100%}}
+.onboard-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);margin-block-end:var(--space-3)}
+.onboard-head h2{margin:0}
+.onboard-head button{flex:none}
+@media(min-width:761px){
+  .app-sidebar #nav .shell-nav-group + .shell-nav-group{margin-block-start:var(--space-2);padding-block-start:var(--space-2)}
+}
+.shell-icon{fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+/* Mobile filters remain available; desktop already displays the filter bar. */
+@media(min-width:761px){#q-filter-toggle{display:none}}
+
+/* Workflow-first revamp: clear entries, quiet navigation, and one review step. */
+.app-sidebar{padding-inline:var(--space-2);border-inline-end:1px solid var(--studio-rule)}
+.app-sidebar .shell-brand{padding-inline:var(--space-3);min-block-size:var(--button-height-lg)}
+.app-sidebar #nav{padding-inline:var(--space-1)}
+.app-sidebar #nav button{align-items:center;min-block-size:var(--nav-row-height)}
+.app-sidebar #nav .navgroup{color:var(--color-text-muted);padding-inline:var(--space-3)}
+.app-sidebar #nav [aria-current=page]{box-shadow:inset 0 0 0 1px var(--studio-rule)}
+#more-list{display:block;padding:0 var(--space-4) var(--space-4)}
+#more-list .more-group{border:0;border-block-end:1px solid var(--studio-rule);border-radius:0;padding:var(--space-2) 0}
+#more-list .more-group:last-child{border-block-end:0}
+#more-list .more-group .cmd-item{display:flex;text-align:start;text-decoration:none;color:var(--color-text)}
+#more-list .more-group :where(a,button):hover{background:var(--color-surface-raised)}
+#more-list .more-group .cmd-item[aria-current=page]{color:var(--color-accent-hover)}
+#more-list .more-group p{padding-inline:var(--space-2);margin-block-end:var(--space-1)}
+#more-sheet .sheet-head{position:sticky;inset-block-start:0;z-index:1;background:var(--color-surface);border-block-end:1px solid var(--studio-rule)}
+#s-composer .composer-main{border:1px solid var(--studio-rule);border-radius:var(--card-radius);padding:var(--studio-panel-pad);background:var(--card-bg)}
+#s-composer .composer-main .previewbox{margin-block-start:var(--space-4);background:var(--color-bg)}
+.composer-review{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:var(--space-3) var(--space-6);flex-wrap:wrap}
+.composer-review h3,.wa-setup h3{font-size:var(--text-lg);line-height:1.35}
+.composer-review .composer-actions{margin:0}
+.composer-review .hintline{margin-block-end:0}
+.wa-setup{margin-block-end:var(--space-4)}
+.wa-setup-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-3);flex-wrap:wrap;margin-block-end:var(--space-3)}
+.wa-setup #wa-status{padding:var(--space-3);border:1px solid var(--studio-rule);border-radius:var(--radius-control);background:var(--color-bg)}
+.wa-setup[data-wa-state=reachable] #wa-status{border-inline-start:3px solid var(--color-success)}
+.wa-setup[data-wa-state=unavailable] #wa-status{border-inline-start:3px solid var(--color-warning)}
+.wa-guide{margin-block:var(--space-3);padding:var(--space-3);border:1px solid var(--studio-rule);border-radius:var(--card-radius)}
+.wa-guide summary{cursor:pointer;min-block-size:var(--nav-row-height);padding-block:var(--space-2);font-weight:var(--weight-medium)}
+.wa-guide[open]>.list{margin-block-start:var(--space-2)}
+#s-team .team-local .sectitle{margin-block-start:0}
+#s-team .team-local .list{margin-block-start:var(--space-3)}
+.team-server-entry{margin-block:var(--space-3)}
+@media(max-width:760px){
+  #s-composer .composer-main{padding:0;border:0;background:transparent}
+  .composer-review,.composer-review .composer-actions{inline-size:100%}
+  #s-whatsapp .wa-setup .row>*,.wa-setup .wa-setup-head>div{min-inline-size:0;max-inline-size:100%}
+}
+#s-composer .composer-review-jump{display:flex;margin-block:var(--space-2) var(--space-4)}
+@media(max-width:760px){
+  #more-list{max-block-size:calc(min(74dvh, 640px) - var(--space-16));overscroll-behavior:contain}
+}
+
+/* Let the workspace take the width when a long queue or calendar needs it. */
+.sidebar-top{display:flex;align-items:center;justify-content:space-between;margin-block-end:var(--space-4);gap:var(--space-1)}
+.app-sidebar .sidebar-top .shell-brand{padding-inline-start:var(--space-2);min-inline-size:0;margin:0;white-space:nowrap}
+#sidebar-toggle{display:grid;place-items:center;padding:0;flex:none;inline-size:var(--nav-row-height)}
+#sidebar-toggle:hover{background:var(--color-surface-raised)}
+@media(min-width:761px){
+  :root[data-sidebar=compact] body{grid-template-columns:68px minmax(0,1fr)}
+  :root[data-sidebar=compact] .app-sidebar .sidebar-top{flex-direction:column;gap:var(--space-2);margin-block-end:var(--space-3)}
+  :root[data-sidebar=compact] .app-sidebar .shell-brand{padding:0}
+  :root[data-sidebar=compact] .app-sidebar .shell-nav-label,
+  :root[data-sidebar=compact] .app-sidebar .shell-brand span{
+    position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap
+  }
+  :root[data-sidebar=compact] .app-sidebar :is(.count,.navgroup,.sidefoot){display:none}
+  :root[data-sidebar=compact] .app-sidebar #nav button{justify-content:center;padding:0}
+  :root[data-sidebar=compact] .app-sidebar #nav .shell-nav-group + .shell-nav-group{padding-block-start:var(--space-2)}
+}
+
+/* One operational snapshot, not a row of disconnected KPI cards. */
+#dash-stats{gap:0;padding:0;background:var(--color-surface);border:1px solid var(--studio-rule);border-radius:var(--card-radius);margin-block-end:var(--space-4)}
+#dash-stats>div{border:0;border-inline-end:1px solid var(--studio-rule);border-radius:0;background:none;padding:var(--space-4) var(--space-3)}
+#dash-stats>div:last-child{border-inline-end:0}
+#dash-stats .n{font-size:var(--text-xl)}
+#s-dashboard #dash-next .emptyact .btn{background:var(--color-surface-raised);color:var(--color-text);border-color:var(--studio-rule)}
+@media(max-width:1120px){
+  #dash-stats>div{border-block-end:1px solid var(--studio-rule)}
+  #dash-stats>div:nth-child(3n){border-inline-end:0}
+  #dash-stats>div:nth-child(n+4){border-block-end:0}
+}
+@media(max-width:420px){
+  #dash-stats>div:nth-child(n){border-inline-end:1px solid var(--studio-rule);border-block-end:1px solid var(--studio-rule)}
+  #dash-stats>div:nth-child(2n){border-inline-end:0}
+  #dash-stats>div:last-child{grid-column:1/-1;border:0}
+}
+@media(max-width:540px){
+  #s-whatsapp .wa-setup .row>div{flex:1 1 100%;inline-size:100%}
+  #s-whatsapp .wa-setup .row>button{flex:1 1 auto}
+}
+
+/* Calendar entries lead with recognizable content, not the platform name. */
+.cal .day-post{inline-size:100%;text-align:start}
+.cal .day-post :is(.cal-caption,.cal-post-meta,.cal-post-identity){
+  display:block;max-inline-size:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+}
+.cal .day-post .cal-caption{color:var(--color-text);font-weight:var(--weight-medium)}
+.cal .day-post .cal-post-identity{font-size:var(--text-sm);font-weight:var(--weight-medium)}
+.cal .day-post .cal-post-meta{font-size:var(--text-sm);font-variant-numeric:tabular-nums}
+@media(min-width:761px){
+  .cal .day-post .cal-caption{
+    display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+    white-space:normal;overflow-wrap:anywhere
+  }
+}
+
+#draft-conflict[hidden] { display: none; }
+
+#analytics-future { margin-block-end: var(--space-3); }
+#analytics-future summary { min-block-size: 44px; padding-block: var(--space-2); cursor: pointer; }
+
+@media (max-width: 480px) and (max-height: 680px){
+  #s-whatsapp .pagehead { margin-block-end: var(--space-3); }
+  #s-whatsapp .wa-setup { padding: var(--space-3); }
 }

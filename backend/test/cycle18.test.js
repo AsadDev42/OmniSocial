@@ -168,7 +168,7 @@ test('Cycle18 484/485: scheduled published nahi, qism/timezone create_post mein 
       variants: '{}', timezone: 'Asia/Karachi', post_type: 'post' };
     const dueOptions = { now: new Date(basePost.date + 'T12:00:00Z') };
     await publishPost(basePost, process.env, dueOptions);
-    await publishPost({ ...basePost, post_type: 'reel' }, process.env, dueOptions);
+    await publishPost({ ...basePost, post_type: 'reel', media: 'https://example.com/reel.mp4' }, process.env, dueOptions);
     await publishPost({ ...basePost, timezone: 'Asia/Dubai' }, process.env, dueOptions);
     const creates = bodies.filter((b) => b.params.name === 'create_post')
       .map((b) => b.params.arguments);

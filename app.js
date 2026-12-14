@@ -422,7 +422,7 @@ try{
   try{storageRecoveryPending=!!localStorage.getItem("sm-save-marker");}catch{storageReadBlocked=true;}
 }
 let notes=store.get("sm-notes",{}),posts=store.get("sm-posts",[]),stats=store.get("sm-stats",[]),outreach=store.get("sm-outreach",[]),connected=store.get("sm-connected",{}),bio=store.get("sm-bio",[]),inbox=store.get("sm-inbox",[]);
-let editId=null,toastTimer=null,preEditDraft=null;
+let editId=null,toastTimer=null,preEditDraft=null,editBaseline=null;
 let draftSaveFault=false,draftSavedAt=0,draftMediaNeedsReattach=false;
 let localMediaName="",mediaRevision=0,checkingMediaRevision=-1;
 /* Employees: team ki list is browser mein rehti hai, backend ki zarurat nahi.
@@ -647,7 +647,7 @@ const clonePost=p=>Object.assign({},p,{
   variants:p.variants&&typeof p.variants==="object"?Object.assign({},p.variants):{}});
 function sameRepeatDraft(candidate,source,date){
   const fields=p=>JSON.stringify(Object.entries(p.variants||{}).filter(([,text])=>text).sort(([a],[b])=>a.localeCompare(b)));
-  return candidate.id!==source.id&&candidate.status==="draft"&&candidate.date===date
+  return candidate.id!==source.id&&candidate.date===date
     &&isLocalPersonalPost(candidate)&&isLocalPersonalPost(source)
     &&candidate.platform===source.platform&&sameAccount(candidate.account,source.account)
     &&candidate.text===source.text&&(candidate.comment||"")===(source.comment||"")
@@ -702,7 +702,7 @@ function saveAll(){
 }
 function preserveFocus(fn){const a=document.activeElement;const key=a&&a.dataset?a.dataset.fkey:null;fn();
   if(key){const el=document.querySelector('[data-fkey="'+key+'"]');if(el)el.focus({preventScroll:true});}}
-function resetEditUI(){editId=null;preEditDraft=null;const c=document.getElementById("cancel-edit");if(c)c.hidden=true;
+function resetEditUI(){editId=null;preEditDraft=null;editBaseline=null;const c=document.getElementById("cancel-edit");if(c)c.hidden=true;
   paintComposerReview();}
 function copyText(txt,msg){
   const done=()=>toast(msg),fail=()=>toast("Could not copy automatically. Select the text and copy it manually.");
@@ -722,29 +722,39 @@ function toast(msg,undoFn,actionLabel="Undo"){
 /* Cycle 7 (42): browser confirm/prompt ki jagah apna dialog.
    Esc ya bahar click = Cancel. Password wala prompt type=password. */
 let askResolve=null;const askQueue=[];
-function askField(){const multi=document.getElementById("ask-textarea");return multi&&!multi.hidden?multi:document.getElementById("ask-input");}
-function askDialog(msg,withInput,def,type,safeDefault=false){
+function askField(){const picker=document.getElementById("ask-select");if(picker&&!picker.hidden)return picker;const multi=document.getElementById("ask-textarea");return multi&&!multi.hidden?multi:document.getElementById("ask-input");}
+function askDialog(msg,withInput,def,type,safeDefault=false,actions={}){
   // Cycle 8 (237): do dialog aik saath ayein to doosra line mein lagta
   // hai, pehla promise atka nahi rehta
-  if(askResolve)return new Promise(resolve=>askQueue.push([msg,withInput,def,type,safeDefault,resolve]));
+  if(askResolve)return new Promise(resolve=>askQueue.push([msg,withInput,def,type,safeDefault,actions,resolve]));
   return new Promise(resolve=>{
     const dlg=document.getElementById("ask-dialog");
     const single=document.getElementById("ask-input");
+    const picker=document.getElementById("ask-select");
+    const choosing=withInput&&type==="select";
+    picker.hidden=!choosing;
+    if(choosing)picker.replaceChildren(new Option("Choose platform",""), ...actions.choices.map(name=>new Option(name,name)));
     let multi=document.getElementById("ask-textarea");
     if(withInput&&type==="textarea"&&!multi){
       multi=document.createElement("textarea");multi.id="ask-textarea";multi.rows=5;
       multi.setAttribute("aria-labelledby","ask-msg");single.after(multi);
     }
     if(multi)multi.hidden=!withInput||type!=="textarea";
-    single.hidden=!withInput||type==="textarea";
-    single.type=type==="textarea"?"text":type||"text";
+    single.hidden=!withInput||type==="textarea"||choosing;
+    single.type=type==="textarea"||choosing?"text":type||"text";
     const input=askField();
     document.getElementById("ask-msg").textContent=msg;
+    const link=document.getElementById("ask-link"),ok=document.getElementById("ask-ok");
+    const href=actions.href||"";
+    link.hidden=!href;
+    if(href)link.href=href;else link.removeAttribute("href");
+    ok.textContent=actions.okLabel||"OK";
     input.value=def||"";
+    ok.disabled=choosing&&!input.value;
     askResolve=resolve;
     if(!dlg.open)dlg.showModal();
-    (withInput?input:document.getElementById(safeDefault?"ask-cancel":"ask-ok")).focus();
-    if(withInput)input.select();
+    (withInput?input:href?link:document.getElementById(safeDefault?"ask-cancel":"ask-ok")).focus();
+    if(withInput&&!choosing)input.select();
   });
 }
 function askDone(val){
@@ -752,11 +762,14 @@ function askDone(val){
   if(dlg.open)dlg.close();
   if(askResolve){const r=askResolve;askResolve=null;r(val);}
   const next=askQueue.shift();
-  if(next)askDialog(...next.slice(0,5)).then(next[5]);
+  if(next)askDialog(...next.slice(0,6)).then(next[6]);
 }
 document.getElementById("ask-ok").addEventListener("click",()=>{
   const input=askField();
   askDone(input.hidden?true:input.value);
+});
+document.getElementById("ask-select").addEventListener("change",event=>{
+  document.getElementById("ask-ok").disabled=!event.target.value;
 });
 document.getElementById("ask-cancel").addEventListener("click",()=>{
   const input=askField();
@@ -776,8 +789,9 @@ document.getElementById("ask-dialog").addEventListener("click",e=>{
 document.getElementById("ask-input").addEventListener("keydown",e=>{
   if(e.key==="Enter"){e.preventDefault();askDone(e.target.value);}
 });
-const askConfirm=(msg,{safeDefault=false}={})=>askDialog(msg,false,"","text",safeDefault);
+const askConfirm=(msg,{safeDefault=false,...actions}={})=>askDialog(msg,false,"","text",safeDefault,actions);
 const askPrompt=(msg,def,type)=>askDialog(msg,true,def,type);
+const askChoice=(msg,def,choices)=>askDialog(msg,true,def,"select",false,{choices,okLabel:"Continue"});
 function dueCount(){return outreach.filter(isDue).length;}
 function setCount(id,txt){const el=document.getElementById(id);if(el)el.textContent=txt;}
 function renderNavCounts(){
@@ -803,14 +817,17 @@ document.querySelector(".skip").addEventListener("click",event=>{
   const main=document.getElementById("main");
   main.focus({preventScroll:true});main.scrollIntoView({block:"start",behavior:"instant"});
 });
-function openSection(name,{mode="push",scroll=true}={}){
+function openSection(name,{mode="push",scroll=true,queueScope=null}={}){
   const b=[...document.querySelectorAll("#nav button[data-s]")].find(x=>x.dataset.s===name);
   if(!b&&name!=="settings")return; /* Cycle 12 (339): never use user input as a selector. */
   const page=name==="settings"?"library":name;
   const hash="#"+name;
   const more=document.getElementById("more-sheet");
-  if(mode!=="route"&&(location.hash!==hash||history.state?.omniMore)){
-    const state={omniSection:name};
+  if(name==="queue"&&(mode==="route"||queueScope||currentSection!=="queue")){
+    restoreQueueEntry(mode==="route"?history.state?.omniQueue:queueScope);
+  }
+  if(mode!=="route"&&(location.hash!==hash||history.state?.omniMore||queueScope)){
+    const state={omniSection:name,...(name==="queue"&&queueScope?{omniQueue:queueScope}:{})};
     if(mode==="replace"||history.state?.omniMore)history.replaceState(state,"",hash);
     else history.pushState(state,"",hash);
   }
@@ -826,10 +843,12 @@ function openSection(name,{mode="push",scroll=true}={}){
   ({dashboard:renderDash,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,
     accounts:renderAccounts,analytics:renderStats,whatsapp:renderWhatsApp,library:()=>{renderBio();renderMediaLinks();renderCustomItems();renderLibrary();}}[page]||(()=>{}))();
   if(["outreach","dashboard"].includes(page)&&backend.token)refreshOutreachBlocks();
-  if(page==="whatsapp")checkWhatsApp();
+  if(page==="whatsapp"){checkWhatsApp();window.OmniWhatsAppInbox?.enter();}
+  else window.OmniWhatsAppInbox?.leave();
   if(page==="connect")loadConnections();
   if(page==="team")loadTeam();
   if(page==="queue"){loadPublishQueue();loadShareLinks();if(backend.token)refreshWorkspaceOnFocus();}
+  if(page==="calendar"&&backend.token)refreshWorkspaceOnFocus();
   if(page==="composer"){renderComposerWorkspace();renderCustomItems();}
   syncBottom(name);
   if(name==="settings")requestAnimationFrame(()=>{
@@ -882,6 +901,11 @@ function paintIncomingInvite(){
     (incomingInvite?.server?"Server: "+incomingInvite.server+". ":"")+
     (current?"Signed in as "+current+". Use the email named on the invitation.":"Sign in or create an account using the email named on the invitation.");
   panel.appendChild(info);
+  if(incomingInvite&&!current){
+    const recovery=document.createElement("p");recovery.className="sub";
+    recovery.textContent="If this server does not allow account creation and you do not already have an account, contact the person who invited you to arrange access. Keep this invitation link so you can return after signing in.";
+    panel.appendChild(recovery);
+  }
   inviteAction(panel,current?"Use another account":"Sign in or create account",async()=>{
     const given=incomingInvite?.server;
     if(given&&given!==inviteServer(backend.url)
@@ -920,7 +944,7 @@ function followSectionLocation(force=false){
   const request=location.hash.slice(1);
   const known=request==="settings"||[...document.querySelectorAll("#nav button[data-s]")].some(b=>b.dataset.s===request);
   const route=known?request:"dashboard";
-  if(force||route!==currentSection)openSection(route,{mode:"route",scroll:!force});
+  if(force||route!==currentSection||(route==="queue"&&!queueEntryMatches(history.state?.omniQueue)))openSection(route,{mode:"route",scroll:!force});
   const more=document.getElementById("more-sheet");
   if(history.state?.omniMore&&matchMedia("(max-width:760px)").matches){queueMicrotask(()=>{if(history.state?.omniMore)showMoreSheet();});}
   else if(more.open)more.close();
@@ -1042,6 +1066,10 @@ function viewPost(p){
   if(!dialog.open)dialog.showModal();
   dialog.querySelector("button").focus();
 }
+function readyMediaIssue(post,{local=!post.workspace_id&&!post.server_id}={}){
+  return globalThis.OmniPostMedia?.readinessIssue(post,{local}) ??
+    (post.post_type==="reel"?"Video requirements did not load. Reload or keep this post as a draft.":"");
+}
 function teamStatusBlock(p,next){
   if(!p.workspace_id)return "";
   if(!backend.token||!p.server_id)return "Sign in and load this team post before changing its status.";
@@ -1058,6 +1086,9 @@ function savedPostAccount(p){
   return p.account?PLATFORMS.find(a=>basePlatform(a.name)===p.platform&&sameAccount(a.user,p.account)):null;
 }
 function isLocalPersonalPost(p){return !p.server_id&&!p.workspace_id;}
+const isMessageOnly=platform=>platform==="WhatsApp Business";
+const WHATSAPP_DRAFT_ONLY="WhatsApp uses messages and templates. Save this as a draft or open WhatsApp Automation.";
+const waComposerLink=`<button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["whatsapp"]'>Open WhatsApp Automation</button>`;
 const MANUAL_POST_HISTORY="Publication recorded manually";
 let heldDeliveryPosts=new Set();
 const isDeliveryHeld=p=>Boolean(p?.server_id&&backend.token&&heldDeliveryPosts.has(Number(p.server_id)));
@@ -1068,7 +1099,8 @@ function postHTML(p,selectable){
   const shownText=charCount(effText)>600?sliceChars(effText,600)+"… (open Edit or Copy for the full caption)":effText;
   const heldDelivery=isDeliveryHeld(p);
   const timeNote=p.status==="posted"?"":clockProblem(p);
-  const manualReady=p.status==="ready"&&isLocalPersonalPost(p);
+  const messageOnly=isMessageOnly(p.platform);
+  const manualReady=!messageOnly&&p.status==="ready"&&isLocalPersonalPost(p);
   const exactProfile=manualReady?savedPostAccount(p):null;
   const manualRecorded=p.status==="posted"&&isLocalPersonalPost(p);
   const manualUrl=exactProfile?profileUrl(exactProfile):"";
@@ -1077,7 +1109,7 @@ function postHTML(p,selectable){
   const shownComment=p.comment&&charCount(p.comment)>300?sliceChars(p.comment,300)+"…":p.comment;
   const next=p.status==="draft"?"review":p.status==="review"?"ready":p.status==="ready"?"posted":"draft";
   const statusBlock=teamStatusBlock(p,next);
-  const reviewContext=p.status!=="review"?"":p.workspace_id
+  const reviewContext=messageOnly?WHATSAPP_DRAFT_ONLY:p.status!=="review"?"":p.workspace_id
     ?"Workspace review. "+(statusBlock||"An admin or owner can review this post and mark it ready.")
     :"Local review marker. No reviewer was notified.";
   const teamDecision=!!p.workspace_id&&p.status==="review"&&!statusBlock;
@@ -1086,7 +1118,7 @@ function postHTML(p,selectable){
   const changeNote=lastReviewDecision?.what?.startsWith("Changes requested:")?lastReviewDecision.what:"";
   const statusLabel=manualReady?"Mark as posted":p.workspace_id&&p.status==="draft"?"Submit for review":"Change status";
   return `<div class="item${selectable&&selectedPosts.has(p.id)?" selected":""}" data-post-id="${numId(p.id)}">${selectable?`<input type="checkbox" class="pick" aria-label="Select post" ${selectedPosts.has(p.id)?"checked":""} data-act="toggleSelect" data-ev="change" data-args='[${numId(p.id)},"$checked"]'>`:""}${editable?'<span class="draghandle" draggable="true" title="Drag to reorder, or use the move buttons" aria-hidden="true">⠿</span>':""}<div class="main">
-    <div class="meta"><span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post")}</span><span>${p.date?esc(p.date+" · "+scheduleLabel(p)):"No date"}</span>${!heldDelivery&&isOverduePost(p)?'<span class="badge due">Overdue</span>':""}${assigneeChip(p)}<span class="badge ${esc(heldDelivery||timeNote&&p.status==="ready"?"due":p.status)}">${heldDelivery?"Delivery unconfirmed":timeNote&&p.status==="ready"?"Schedule needs review":manualRecorded?"Posted · recorded locally":STATUS_LABEL[p.status]||esc(p.status)}</span></div>
+    <div class="meta"><span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc(messageOnly?"Message":({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post"))}</span><span>${p.date?esc(p.date+" · "+scheduleLabel(p)):"No date"}</span>${!heldDelivery&&isOverduePost(p)?'<span class="badge due">Overdue</span>':""}${assigneeChip(p)}<span class="badge ${esc(heldDelivery||timeNote&&p.status==="ready"?"due":p.status)}">${heldDelivery?"Delivery unconfirmed":messageOnly&&p.status!=="posted"?(p.status==="draft"?"Message draft":"Messaging only"):timeNote&&p.status==="ready"?"Schedule needs review":manualRecorded?"Posted · recorded locally":STATUS_LABEL[p.status]||esc(p.status)}</span></div>
     <div class="text">${esc(shownText)}</div>
     ${p.comment?`<div class="desc mt2">First comment: ${esc(shownComment)}</div>`:""}
     ${reviewContext?`<p class="desc mt2">${esc(reviewContext)}</p>`:""}
@@ -1096,7 +1128,7 @@ function postHTML(p,selectable){
     ${p.recycle?`<div class="desc mt2">Next repeat draft: ${esc(p.recycle)} days after ${isLocalPersonalPost(p)?"you record publication":"the server confirms publication"}</div>`:""}
     ${manualReady?(exactProfile?'<p class="desc mt2">Manual publishing. Copy the caption, publish on the selected account, then record the publication here.</p>':'<p class="desc mt2">Choose an available account in Edit before recording publication.</p>'):""}
     ${(p.result_reach||p.result_saves||p.result_clicks)?`<div class="desc mt2">Result: reach ${Number(p.result_reach||0).toLocaleString("en")}, saves ${Number(p.result_saves||0).toLocaleString("en")}, clicks ${Number(p.result_clicks||0).toLocaleString("en")}</div>`:""}
-    ${p.history&&p.history.length?`<details class="desc mt2"><summary>History (${p.history.length})</summary>${p.history.slice().reverse().map(h=>esc(h.at)+" — "+esc(h.what)).join("<br>")}</details>`:""}
+    ${p.history&&p.history.length?`<details class="desc mt2"><summary>History (${p.history.length})</summary>${p.history.slice().reverse().map(h=>esc(h.at)+" — "+esc(String(h.what||"").replace(/^Result likha: reach /,"Results recorded: reach "))).join("<br>")}</details>`:""}
     ${safeUrl(p.media)?`<div class="meta mt2"><a href="${esc(safeUrl(p.media))}" target="_blank" rel="noopener noreferrer">Open media link</a></div>`
       : localMediaExtension(p.media)?`<div class="meta mt2"><span>Media stored in this browser</span><button type="button" class="plain" data-act="downloadPostMedia" data-ev="click" data-args='[${numId(p.id)}]'>Download media</button></div>`:""}
   </div><div class="acts">
@@ -1106,20 +1138,21 @@ function postHTML(p,selectable){
     ${manualReady&&p.comment?`<button type="button" class="plain" data-act="copyManualComment" data-ev="click" data-args='[${numId(p.id)}]'>Copy first comment</button>`:""}
     ${manualUrl?`<a class="plain" href="${esc(manualUrl)}" target="_blank" rel="noopener noreferrer">Open account</a>`:manualReady?'<span class="desc">No exact profile link saved</span>':""}
     <button type="button" class="plain" data-act="editPost" data-ev="click" data-args='[${numId(p.id)}]'>${!editable?"View post":p.workspace_id&&p.status==="review"&&!statusBlock?"Review post":"Edit"}</button>
-    ${teamDecision?`<button type="button" class="plain" data-act="decideTeamReview" data-ev="click" data-args='[${numId(p.id)},"approve","$this"]'>Approve</button><button type="button" class="plain" data-act="decideTeamReview" data-ev="click" data-args='[${numId(p.id)},"changes","$this"]'>Request changes</button>`:""}
+    ${messageOnly?waComposerLink:""}
+    ${teamDecision?`${messageOnly?"":`<button type="button" class="plain" data-act="decideTeamReview" data-ev="click" data-args='[${numId(p.id)},"approve","$this"]'>Approve</button>`}<button type="button" class="plain" data-act="decideTeamReview" data-ev="click" data-args='[${numId(p.id)},"changes","$this"]'>Request changes</button>`:""}
     ${heldDelivery?`<button type="button" class="plain" data-act="viewDeliveryStatus" data-ev="click" data-args='[${serverId(p.server_id)}]'>Review delivery</button>`:""}
-    ${!statusBlock&&!teamDecision&&!heldDelivery?`<button type="button" class="plain" data-fkey="post-status-${numId(p.id)}" data-act="cycleStatus" data-ev="click" data-args='[${numId(p.id)}]'>${statusLabel}</button>`:""}
+    ${!messageOnly&&!statusBlock&&!teamDecision&&!heldDelivery?`<button type="button" class="plain" data-fkey="post-status-${numId(p.id)}" data-act="cycleStatus" data-ev="click" data-args='[${numId(p.id)}]'>${statusLabel}</button>`:""}
     ${editable?`<button type="button" class="plain" aria-haspopup="menu" aria-expanded="false" data-act="toggleMore" data-ev="click" data-args='["$this",${numId(p.id)}]'>More</button>
-    <div class="more-menu" role="menu" hidden>
-      ${manages?`<button type="button" data-act="dupPost" data-ev="click" data-args='[${numId(p.id)}]'>Duplicate</button>`:""}
-      ${manages?`<button type="button" data-act="recyclePost" data-ev="click" data-args='[${numId(p.id)}]'>Create repeat draft (${esc(p.recycle||14)} days out)</button>`:""}
-      ${p.recycle&&manages?`<button type="button" data-act="stopPostRepeat" data-ev="click" data-args='[ ${numId(p.id)} ]'>Stop repeats on this post</button>`:""}
-      ${p.workspace_id?"":`<button type="button" data-act="sendToEmployee" data-ev="click" data-args='[${numId(p.id)}]'>Open WhatsApp draft for assignee</button>`}
-      <button type="button" data-act="editPostResult" data-ev="click" data-args='[${numId(p.id)}]'>Record results (reach, saves, clicks)</button>
-      ${manages?`<button type="button" data-act="sharePostLink" data-ev="click" data-args='[${numId(p.id)}]'>Share with client</button>`:""}
-      <button type="button" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},-1]'>Move up in queue</button>
-      <button type="button" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},1]'>Move down in queue</button>
-      ${manages?`<button type="button" class="danger" data-act="delPost" data-ev="click" data-args='[${numId(p.id)}]'>Delete</button>`:""}
+    <div class="more-menu" role="menu" aria-label="Post actions" hidden>
+      ${manages?`<button type="button" role="menuitem" tabindex="-1" data-act="dupPost" data-ev="click" data-args='[${numId(p.id)}]'>Duplicate</button>`:""}
+      ${manages?`<button type="button" role="menuitem" tabindex="-1" data-act="recyclePost" data-ev="click" data-args='[${numId(p.id)}]'>Create repeat draft (${esc(p.recycle||14)} days out)</button>`:""}
+      ${p.recycle&&manages?`<button type="button" role="menuitem" tabindex="-1" data-act="stopPostRepeat" data-ev="click" data-args='[ ${numId(p.id)} ]'>Stop repeats on this post</button>`:""}
+      ${p.workspace_id?"":`<button type="button" role="menuitem" tabindex="-1" data-act="sendToEmployee" data-ev="click" data-args='[${numId(p.id)}]'>Open WhatsApp draft for assignee</button>`}
+      <button type="button" role="menuitem" tabindex="-1" data-act="editPostResult" data-ev="click" data-args='[${numId(p.id)}]'>Record results (reach, saves, clicks)</button>
+      ${manages?`<button type="button" role="menuitem" tabindex="-1" data-act="sharePostLink" data-ev="click" data-args='[${numId(p.id)}]'>Share with client</button>`:""}
+      <button type="button" role="menuitem" tabindex="-1" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},-1]'>Move up in queue</button>
+      <button type="button" role="menuitem" tabindex="-1" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},1]'>Move down in queue</button>
+      ${manages?`<button type="button" role="menuitem" tabindex="-1" class="danger" data-act="delPost" data-ev="click" data-args='[${numId(p.id)}]'>Delete</button>`:""}
     </div>`:""}
   </div></div>`;
 }
@@ -1172,7 +1205,6 @@ function reorderPost(dragId,targetId){
   renderPosts();renderDash();if(saved)toast("Order saved.");
 }
 function renderDash(){
-  const now=new Date();
   document.getElementById("dash-title").textContent="Overview";
   const counts={draft:0,review:0,ready:0,posted:0};
   posts.forEach(p=>counts[p.status]=(counts[p.status]||0)+1);
@@ -1191,11 +1223,13 @@ function renderDash(){
     <div class="${connections.some(c=>c.status==="reconnect_needed")?"hot":""}"><div class="n">${backend.token?connections.filter(c=>c.status==="connected").length:connectedAccountCount()}</div><div class="l">${backend.token?(connections.some(c=>c.status==="reconnect_needed")?"Accounts connected; some need reconnecting":"Connected accounts"):"Accounts marked locally"}</div></div>`;
   const next=posts.filter(p=>p.status!=="posted").sort((a,b)=>(postDueMs(a)-postDueMs(b))||(a.id-b.id)).slice(0,4); /* Cycle 18 (491) + Cycle 19 (518) */
   document.getElementById("dash-next").innerHTML=next.length?next.map(postHTML).join(""):
-    '<div class="empty"><b>No posts yet.</b> Compose your first post.<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args=\'[\"composer\"]\'>Compose</button></div></div>';
+    posts.length?'<div class="empty"><b>No open posts.</b> View the queue to find posts you’ve already published.</div>':
+    '<div class="empty"><b>No posts yet.</b> Select New post to write a caption and preview it for a platform.</div>';
   const dueList=outreach.filter(isDue).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.id-b.id); /* Cycle 18 (491) */
   /* Cycle 31 (792): dashboard par pehlay 20 due, baqi outreach mein */
-  document.getElementById("dash-due").innerHTML=dueList.length?dueList.slice(0,20).map(outreachHTML).join("")+(dueList.length>20?'<div class="empty">Aur '+(dueList.length-20)+' more follow-ups are due. See Outreach.</div>':""):
+  document.getElementById("dash-due").innerHTML=dueList.length?dueList.slice(0,20).map(outreachHTML).join("")+(dueList.length>20?'<div class="empty">'+(dueList.length-20)+' more follow-ups are due. Open follow-ups due to see them.</div>':""):
     '<div class="empty"><b>No follow-ups due.</b> Follow-ups due on day 3 appear here.</div>';
+  document.getElementById("overview-analytics-source").textContent=stats.length?"Based on the latest saved record for each account.":"";
   renderChart("dash-chart");
   const recent=[...outreach].sort((a,b)=>{const ka=a.statusDate||a.date,kb=b.statusDate||b.date;return kb>ka?1:kb<ka?-1:b.id-a.id;}).slice(0,4); /* Cycle 18 (491) */
   document.getElementById("dash-outreach").innerHTML=recent.length?recent.map(outreachHTML).join(""):
@@ -1248,8 +1282,16 @@ function renderQueueChips(scope){
   const counts={draft:0,review:0,ready:0,posted:0};scope.forEach(p=>{if(Object.hasOwn(counts,p.status))counts[p.status]++;});
   const cur=document.getElementById("q-filter").value;
   const items=[["","All",scope.length],["ready","Ready",counts.ready],["review","Review",counts.review],["draft","Draft",counts.draft],["posted","Posted",counts.posted]];
-  document.getElementById("q-chips").innerHTML=items.map(([v,l,n])=>
-    `<button type="button" class="chipbtn" aria-pressed="${cur===v}" data-act="setQueueFilter" data-ev="click" data-args='["${escArg(v)}"]'>${l}<span class="n">${n}</span></button>`).join("");
+  const bar=document.getElementById("q-chips");
+  if(!bar.childElementCount){
+    bar.innerHTML=items.map(([v,l])=>
+      `<button type="button" class="chipbtn" data-q-status="${esc(v)}" data-act="setQueueFilter" data-ev="click" data-args='["${escArg(v)}"]'>${l}<span class="n"></span></button>`).join("");
+  }
+  // Keep the same buttons mounted while filters and server counts change.
+  for(const [v,,n] of items){
+    const chip=bar.querySelector('[data-q-status="'+v+'"]');
+    if(chip){chip.setAttribute("aria-pressed",String(cur===v));chip.querySelector(".n").textContent=n;}
+  }
 }
 function setQueueFilter(v){document.getElementById("q-filter").value=v;renderPosts();}
 let lastVisiblePostIds=new Set();
@@ -1279,7 +1321,36 @@ function renderBulkBar(){
     <button type="button" class="ghost small" data-act="bulkDelete" data-ev="click">Delete</button>
     <button type="button" class="plain" data-act="clearSelect" data-ev="click">Clear selection</button>`:"";
 }
-let queueShowLimit=200,queueShowSig="",queueDate=""; /* Cycle 33 (829) */
+let queueShowLimit=200,queueShowSig="",queueDate="",queueEntryWorkspace=null; /* Cycle 33 (829) */
+function queueEntryScope(raw){
+  if(!validDate(raw?.date))return {date:"",workspace:null};
+  const workspace=String(raw.workspace||"");
+  return {date:raw.date,workspace:workspace==="personal"||serverId(workspace)?workspace:""};
+}
+function queueEntryMatches(raw){
+  const scope=queueEntryScope(raw);
+  return queueDate===scope.date&&queueEntryWorkspace===scope.workspace;
+}
+function restoreQueueEntry(raw){
+  const wasDated=!!queueDate;
+  const scope=queueEntryScope(raw);
+  queueDate=scope.date;queueEntryWorkspace=scope.workspace;
+  if(wasDated&&!queueDate)document.getElementById("q-workspace").value="";
+}
+function saveQueueEntry(){
+  if(currentSection!=="queue")return;
+  const state={...history.state,omniSection:"queue"};
+  if(queueDate)state.omniQueue={date:queueDate,workspace:queueEntryWorkspace||""};
+  else delete state.omniQueue;
+  history.replaceState(state,"",location.href);
+}
+function setQueueWorkspace(){
+  if(queueDate){
+    queueEntryWorkspace=document.getElementById("q-workspace").value;
+    saveQueueEntry();
+  }
+  renderPosts();
+}
 function queueSummaryButton(id,label,className,action){
   let button=document.getElementById(id);
   if(!button){
@@ -1305,12 +1376,12 @@ function renderPosts(){
   else if(sort==="status")list.sort((a,b)=>(STATUS_ORDER[a.status]-STATUS_ORDER[b.status])||byDateTime(a,b));
   const wsSel=document.getElementById("q-workspace");
   if(wsSel){const seen=new Map(workspaces.map(w=>[String(w.id),w.name]));posts.forEach(p=>{if(p.workspace_id&&!seen.has(String(p.workspace_id)))seen.set(String(p.workspace_id),p.workspace_name||("workspace "+p.workspace_id));});
-    const cur=wsSel.value;
+    const cur=queueDate&&queueEntryWorkspace!==null?queueEntryWorkspace:wsSel.value;
     wsSel.innerHTML='<option value="">All posts</option><option value="personal">Personal posts</option>'+[...seen].map(([v,l])=>`<option value="${esc(v)}">Team: ${esc(l)}</option>`).join("");
     wsSel.value=[...wsSel.options].some(o=>o.value===cur)?cur:"";}
   // Cycle 10 (284): filter select ke dobara banne ke baad parho, warna
   // ghayab workspace ka purana filter khali list dikhata rehta tha
-  const wf=(document.getElementById("q-workspace")||{}).value||"";
+  const wf=queueDate&&queueEntryWorkspace!==null?queueEntryWorkspace:(wsSel?.value||"");
   renderAssigneeFilter(wf);
   const af=(document.getElementById("q-assignee")||{}).value||"";
   const dateBtn=document.getElementById("q-date-clear");
@@ -1318,7 +1389,7 @@ function renderPosts(){
   dayScope.hidden=!queueDate;
   dateBtn.hidden=!queueDate;
   dateBtn.textContent="Clear date";
-  const scopeLabel=wsSel?.selectedOptions[0]?.textContent||"All posts";
+  const scopeLabel=wf&&wf!==wsSel?.value?"Selected workspace":wsSel?.selectedOptions[0]?.textContent||"All posts";
   dayScope.querySelector("strong").textContent=queueDate?queueDate+" · "+scopeLabel:"";
   const queueSig=[q,f,pf,sort,wf,af,queueDate,recycleOnly].join("|");
   if(queueSig!==queueShowSig){queueShowSig=queueSig;queueShowLimit=200;} /* Cycle 33 (829) */
@@ -1464,7 +1535,7 @@ function resetComposerSettings(){
   document.getElementById("p-media").value="";document.getElementById("p-comment").value="";document.getElementById("p-variant-x").value="";document.getElementById("p-variant-li").value="";document.getElementById("p-variant-li-page").value="";
   const typeEl=document.getElementById("p-type");if(typeEl)typeEl.value="post";
   const fileEl=document.getElementById("p-media-file");if(fileEl)fileEl.value="";
-  const wsEl=document.getElementById("p-workspace");if(wsEl)wsEl.value="";
+  const wsEl=document.getElementById("p-workspace");if(wsEl){wsEl.value="";wsEl.dataset.draftScope="";}
   renderComposerAssignee("");
   try{localStorage.removeItem("sm-composer-workspace")}catch(e){}
   const tzEl=document.getElementById("p-tz");
@@ -1484,7 +1555,7 @@ function collectComposerDraft({forStorage=false}={}){
     date:v("p-date"),time:v("p-time"),status:v("p-status"),
     media:forStorage&&/^data:/.test(media)?"":media,
     mediaName:!forStorage&&/^data:/.test(media)?localMediaName:"",
-    mediaDropped:(forStorage&&/^data:/.test(media))||(!media&&draftMediaNeedsReattach), /* Cycle 24 (641): phone wali photo draft mein nahi rehti, ye sach saath rehta hai */
+    mediaDropped:(forStorage&&/^data:/.test(media))||(draftMediaNeedsReattach&&!safeUrl(media.trim())&&!dataMediaOk(media.trim())), /* Cycle 24 (641): phone wali photo draft mein nahi rehti, ye sach saath rehta hai */
     comment:v("p-comment"),
     variantX:v("p-variant-x"),variantLi:v("p-variant-li"),variantLiPage:v("p-variant-li-page"),
     type:v("p-type")||"post",tz:v("p-tz")||"Asia/Karachi",
@@ -1500,40 +1571,127 @@ function draftHasContent(d){
     ||(d.recycle&&d.recycle!=="0")));
 }
 const TEAM_DRAFT_KEY="sm-verified-team-draft";
+const TEAM_DRAFT_ACTIVE_KEY=TEAM_DRAFT_KEY+":active";
 let workspaceDraftFault=false,workspaceDraftRestored=false,composerChangedOnPage=false;
 function currentDraftMembership(ws){
   if(!backend.token||assigneeRosterToken!==backend.token||!["owner","admin","editor"].includes(workspaceRole(ws)))return null;
   const member=workspaceAssignees.find(m=>m.is_me&&Number(m.workspace_id)===Number(ws));
   return member?{server:backend.url,email:backend.email,member:member.id}:null;
 }
-function clearWorkspaceDraftStorage(){
-  try{sessionStorage.removeItem(TEAM_DRAFT_KEY);workspaceDraftFault=false;return true;}
-  catch{workspaceDraftFault=true;return false;}
+const teamDraftSlot=ws=>TEAM_DRAFT_KEY+":"+serverId(ws);
+function matchesSavedDraft(saved,ws){
+  const member=currentDraftMembership(ws);
+  return !!member&&String(saved?.draft?.workspace)===String(ws)&&member.server===saved.server
+    &&member.email===saved.email&&member.member===saved.member;
+}
+function readWorkspaceDraft(ws){
+  try{
+    const saved=JSON.parse(sessionStorage.getItem(teamDraftSlot(ws))||sessionStorage.getItem(TEAM_DRAFT_KEY)||"null");
+    return matchesSavedDraft(saved,ws)?saved.draft:null;
+  }catch{return null;}
+}
+function clearWorkspaceDraftStorage(ws){
+  try{
+    if(ws){
+      sessionStorage.removeItem(teamDraftSlot(ws));
+      const recent=JSON.parse(sessionStorage.getItem(TEAM_DRAFT_KEY)||"null");
+      if(String(recent?.draft?.workspace)===String(ws))sessionStorage.removeItem(TEAM_DRAFT_KEY);
+    }else{
+      for(const key of Object.keys(sessionStorage))if(key===TEAM_DRAFT_KEY||key.startsWith(TEAM_DRAFT_KEY+":"))sessionStorage.removeItem(key);
+    }
+    workspaceDraftFault=false;return true;
+  }catch{workspaceDraftFault=true;return false;}
 }
 function loadVerifiedWorkspaceDraft(){
   if(workspaceDraftRestored||composerChangedOnPage||editId||!backend.token||assigneeRosterToken!==backend.token)return;
-  let saved=null;try{saved=JSON.parse(sessionStorage.getItem(TEAM_DRAFT_KEY)||"null");}catch{}
-  const draft=saved?.draft,member=currentDraftMembership(draft?.workspace);
-  if(!draft)return;
-  if(!member||member.server!==saved.server||member.email!==saved.email||member.member!==saved.member){clearWorkspaceDraftStorage();return;}
-  workspaceDraftRestored=true;applyComposerDraft(draft);
+  let active=null,saved=null;
+  try{
+    active=sessionStorage.getItem(TEAM_DRAFT_ACTIVE_KEY);
+    if(active==="")return;
+    saved=JSON.parse((active?sessionStorage.getItem(teamDraftSlot(active)):null)||sessionStorage.getItem(TEAM_DRAFT_KEY)||"null");
+  }catch{}
+  const ws=active||saved?.draft?.workspace;
+  if(!ws)return;
+  if(!matchesSavedDraft(saved,ws)){clearWorkspaceDraftStorage(ws);return;}
+  workspaceDraftRestored=true;applyComposerDraft(saved.draft);
 }
+const PERSONAL_DRAFT_KEY="sm-composer-draft-v2";
+const PERSONAL_CONFLICT_KEY="sm-personal-draft-conflict";
+let personalDraftBase=null,personalDraftConflict=false;
+function readPersonalDraftRaw(){return localStorage.getItem(PERSONAL_DRAFT_KEY);}
+function capturePersonalDraftConflict(draft){
+  personalDraftConflict=true;
+  if(draft)try{sessionStorage.setItem(PERSONAL_CONFLICT_KEY,JSON.stringify(draft))}catch{}
+}
+function clearPersonalDraftConflict(){
+  personalDraftConflict=false;
+  try{sessionStorage.removeItem(PERSONAL_CONFLICT_KEY)}catch{}
+}
+function personalDraftIsCurrent(draft){
+  if(!personalDraftConflict&&readPersonalDraftRaw()===personalDraftBase)return true;
+  capturePersonalDraftConflict(draft);return false;
+}
+function loadLatestPersonalDraft(){
+  if(editId||collectComposerDraft().workspace)return;
+  try{
+    const raw=readPersonalDraftRaw(),draft=JSON.parse(raw||"null");
+    if(draft?.workspace)throw new Error("Workspace draft is not personal");
+    personalDraftBase=raw;clearPersonalDraftConflict();draftSaveFault=false;
+    draftSavedAt=Number(draft?.savedAt)||0;
+    resetComposerSettings();document.getElementById("p-text").value="";
+    applyComposerDraft(draft||{});
+    fieldError("");document.getElementById("p-text").focus();renderNavCounts();
+    toast(draft?"The saved Personal draft is open.":"There is no saved Personal draft.");
+  }catch{toast("Could not load the saved draft. Your changes are still in this tab.");}
+}
+async function keepThisPersonalDraft(){
+  if(editId||collectComposerDraft().workspace||!personalDraftConflict)return;
+  try{
+    const compared=readPersonalDraftRaw();
+    if(!await askConfirm("Replace the saved Personal draft with the version in this tab?",{safeDefault:true}))return;
+    if(readPersonalDraftRaw()!==compared)return toast("The saved draft changed again. Review it before replacing it.");
+    const draft=collectComposerDraft({forStorage:true});
+    if(draftHasContent(draft)){
+      if(storageRecoveryPending)throw new Error("Pending storage recovery");
+      const savedAt=Date.now(),raw=JSON.stringify({...draft,savedAt});
+      localStorage.setItem(PERSONAL_DRAFT_KEY,raw);
+      personalDraftBase=raw;draftSavedAt=savedAt;draftSaveFault=false;clearPersonalDraftConflict();
+    }else{
+      personalDraftBase=compared;clearPersonalDraftConflict();
+      if(!clearComposerDraftStorage()){capturePersonalDraftConflict(draft);throw new Error("Draft was not removed");}
+    }
+    fieldError("");paintDraftState();renderNavCounts();
+    document.getElementById("p-text").focus();toast("The version from this tab is now the saved draft.");
+  }catch{toast("Could not replace the saved draft. Your changes are still in this tab.");}
+}
+window.addEventListener("storage",event=>{
+  if(event.key!==PERSONAL_DRAFT_KEY&&event.key!==null)return;
+  try{if(readPersonalDraftRaw()!==personalDraftBase)capturePersonalDraftConflict();}
+  catch{draftSaveFault=true;}
+  paintDraftState();
+});
 function clearComposerDraftStorage(){
   try{
+    if(!personalDraftIsCurrent(collectComposerDraft({forStorage:true})))return false;
     localStorage.removeItem("sm-composer-draft");
-    localStorage.removeItem("sm-composer-draft-v2");
-    draftSaveFault=false;draftSavedAt=0;return true;
+    localStorage.removeItem(PERSONAL_DRAFT_KEY);
+    personalDraftBase=null;draftSaveFault=false;draftSavedAt=0;return true;
   }catch(e){draftSaveFault=true;return false;}
 }
 function saveComposerDraft(){
   if(editId)return; // Edits must not overwrite the independent new draft.
   const d=collectComposerDraft({forStorage:true});composerChangedOnPage=true;
+  document.getElementById("p-workspace").dataset.draftScope=d.workspace;
+  try{sessionStorage.setItem(TEAM_DRAFT_ACTIVE_KEY,d.workspace)}catch{}
   if(d.workspace){
     const membership=currentDraftMembership(d.workspace);
     try{
       if(!membership)throw new Error("Workspace has not been verified");
-      if(draftHasContent(d))sessionStorage.setItem(TEAM_DRAFT_KEY,JSON.stringify({...membership,draft:d}));
-      else clearWorkspaceDraftStorage();
+      if(draftHasContent({...d,workspace:""})){
+        const json=JSON.stringify({...membership,draft:d});
+        sessionStorage.setItem(teamDraftSlot(d.workspace),json);
+        sessionStorage.setItem(TEAM_DRAFT_KEY,json);
+      }else if(!clearWorkspaceDraftStorage(d.workspace))throw new Error("Draft could not be cleared");
       workspaceDraftFault=false;
     }catch{workspaceDraftFault=true;}
     paintDraftState();renderNavCounts();return;
@@ -1542,8 +1700,10 @@ function saveComposerDraft(){
     const savedAt=Date.now();
     try{
       if(storageRecoveryPending)throw new Error("Pending storage recovery");
-      localStorage.setItem("sm-composer-draft-v2",JSON.stringify({...d,savedAt}));
-      draftSavedAt=savedAt;draftSaveFault=false;
+      if(!personalDraftIsCurrent(d)){paintDraftState();return;}
+      const raw=JSON.stringify({...d,savedAt});
+      localStorage.setItem(PERSONAL_DRAFT_KEY,raw);
+      personalDraftBase=raw;draftSavedAt=savedAt;draftSaveFault=false;
     }catch(e){draftSaveFault=true;}
   }else clearComposerDraftStorage();
   paintDraftState();renderNavCounts();
@@ -1561,10 +1721,11 @@ function applyComposerDraft(d){
     const opt=document.createElement("option");opt.value=String(d.workspace);
     opt.textContent="Team: workspace "+d.workspace;ws.appendChild(opt);}
   set("p-workspace",d.workspace||"");
+  ws.dataset.draftScope=ws.value;
   renderComposerAssignee(d.assignee||"");
   set("p-text",d.text||"");set("p-date",d.date||"");set("p-time",d.time||"");
   set("p-status",d.status||"draft");set("p-media",d.media||"");
-  draftMediaNeedsReattach=!!d.mediaDropped&&!d.media;
+  draftMediaNeedsReattach=!!d.mediaDropped&&!safeUrl(d.media||"")&&!dataMediaOk(d.media||"");
   mediaRevision++;localMediaName=/^data:/.test(d.media||"")?(d.mediaName||""):"";
   set("p-comment",d.comment||"");set("p-variant-x",d.variantX||"");
   set("p-variant-li",d.variantLi||"");set("p-variant-li-page",d.variantLiPage||"");set("p-type",d.type||"post");
@@ -1573,6 +1734,37 @@ function applyComposerDraft(d){
   if(window.__setCrossSelection)window.__setCrossSelection(Array.isArray(d.cross)?d.cross:[],d.crossAccounts);
   else{window.__pendingCross=Array.isArray(d.cross)?d.cross:[];window.__pendingCrossAccounts=d.crossAccounts;}
   paintTzHint();renderPlatformChips();updateCount();renderPreview();paintDraftState();paintComposerReview();
+}
+function switchComposerDraftScope(){
+  const ws=document.getElementById("p-workspace");
+  const target=ws.value,previous=ws.dataset.draftScope||"";
+  if(editId){ws.dataset.draftScope=target;return;}
+  if(target===previous)return;
+  ws.value=previous;
+  const source=collectComposerDraft();
+  if(draftHasContent({...source,workspace:""})){
+    if(/^data:/.test(source.media)){
+      toast("Remove the local attachment or save this draft to the queue before switching workspaces.");
+      return;
+    }
+    saveComposerDraft();
+    if(previous?workspaceDraftFault:(draftSaveFault||personalDraftConflict)){
+      toast("This draft could not be saved. Keep this workspace open and copy your work before switching.");
+      return;
+    }
+  }
+  const stored=target?readWorkspaceDraft(target):store.get("sm-composer-draft-v2",null);
+  const draft=stored&&String(stored.workspace||"")===target?stored:null;
+  resetComposerSettings();
+  if(!draft){
+    document.getElementById("p-text").value="";
+    renderAccountSelect("");
+  }
+  applyComposerDraft(draft||{workspace:target,platform:source.platform});
+  try{sessionStorage.setItem(TEAM_DRAFT_ACTIVE_KEY,target)}catch{}
+  composerChangedOnPage=true;
+  renderNavCounts();
+  if(draft)toast(target?"Workspace draft restored.":"Personal draft restored.");
 }
 function restoreStashOrClear(stash){
   resetComposerSettings();
@@ -1592,11 +1784,11 @@ function cancelEdit(){
 async function discardComposerDraft(){
   if(editId||!draftHasContent(collectComposerDraft()))return;
   if(!(await askConfirm("Discard this unsaved post? Posts already in your queue will not change.",{safeDefault:true})))return;
-  const isWorkspace=!!collectComposerDraft().workspace;
-  if(!(isWorkspace?clearWorkspaceDraftStorage():clearComposerDraftStorage())){
+  const workspace=collectComposerDraft().workspace;
+  if(!(workspace?clearWorkspaceDraftStorage(workspace):clearComposerDraftStorage())){
     paintDraftState();return toast("Could not discard the draft. Its contents are still here.");
   }
-  if(isWorkspace){
+  if(workspace){
     restoreStashOrClear(store.get("sm-composer-draft-v2",null));fieldError("");
     document.getElementById("p-text").focus();return toast("Workspace draft discarded.");
   }
@@ -1643,10 +1835,12 @@ function paintComposerReview(){
   if(!btn||!status)return;
   const workspace=document.getElementById("p-workspace");
   const team=!!workspace.value,role=workspaceRole(workspace.value);
+  const messageOnly=isMessageOnly(document.getElementById("p-platform").value);
+  document.getElementById("wa-compose-next").hidden=!messageOnly;
   const locked=team&&!["owner","admin","editor"].includes(role);
   btn.disabled=locked;
   status.disabled=locked;
-  for(const option of status.options)option.disabled=role==="editor"&&["ready","posted"].includes(option.value);
+  for(const option of status.options)option.disabled=(messageOnly&&option.value!=="draft")||(role==="editor"&&["ready","posted"].includes(option.value));
   const source=editId?posts.find(p=>p.id===editId):null;
   for(const option of workspace.options)option.disabled=!!source?.workspace_id&&!workspaceManager(source.workspace_id)&&Number(option.value)!==Number(source.workspace_id);
   const wsHint=document.getElementById("ws-hint");
@@ -1656,7 +1850,7 @@ function paintComposerReview(){
   else wsHint.textContent=backend.token?"Personal posts are separate from shared workspaces.":"Sign in to use a team workspace. Until then, posts are personal.";
   const review=status.value==="review";
   const prior=editId?posts.find(p=>p.id===editId):null;
-  btn.textContent=editId&&(!review||prior?.status==="review")?"Save changes"
+  btn.textContent=messageOnly?"Save message draft":editId&&(!review||prior?.status==="review")?"Save changes"
     :review?(team?"Submit for review":"Save for local review"):editId?"Save changes":"Add to queue";
   const hint=document.getElementById("p-assignee-hint");
   hint.textContent=team
@@ -1692,6 +1886,12 @@ async function addPost(){
 async function addPostInner(){
   const textEl=document.getElementById("p-text"),text=textEl.value; /* Cycle 32 (796) */
   const plat=document.getElementById("p-platform").value,lim=LIMITS[plat]||2200;
+  if(!editId&&!document.getElementById("p-workspace").value){
+    try{if(!personalDraftIsCurrent(collectComposerDraft({forStorage:true}))){
+      paintDraftState();return fieldError("Resolve the draft changed in another tab before adding it to the queue.",document.getElementById("load-latest-draft"));
+    }}catch{/* Existing queue storage recovery guards handle unavailable storage. */}
+  }
+  if(isMessageOnly(plat)&&document.getElementById("p-status").value!=="draft")return fieldError(WHATSAPP_DRAFT_ONLY,document.getElementById("p-status"));
   if(!hasVisible(text))return fieldError("Enter a caption before adding this post to the queue.",textEl); /* Cycle 30 (753) */
   /* Cycle 36 (878): control/bidi harf local save ho kar reload par
      badal jata tha aur sync girata tha, yahin rukta hai */
@@ -1707,9 +1907,15 @@ async function addPostInner(){
     return fieldError("The X character counter did not load. Reload or save this post as a draft.",textEl);
   if(["ready","posted"].includes(document.getElementById("p-status").value)&&captionLength(plat,effective)>lim)return fieldError(plat+" allows "+lim.toLocaleString("en")+" characters. Your caption is "+(captionLength(plat,effective)-lim)+" characters over. Shorten it, change platform or save a draft.",captionField);
   const mediaEl=document.getElementById("p-media");
+  if(draftMediaNeedsReattach&&!mediaEl.value.trim())return fieldError("The attachment was not restored. Reattach the file, paste a media link, or choose Continue without media.",mediaEl);
   if(mediaEl.value.trim()&&!safeUrl(mediaEl.value.trim())&&!dataMediaOk(mediaEl.value.trim()))return fieldError("Use an HTTP or HTTPS link, or choose a supported media file within the size limit.",mediaEl); /* Cycle 23 (617) */
   /* Cycle 22 (573): 500 se lamba media link server sync gira deta tha */
   if(safeUrl(mediaEl.value.trim()).length>500)return fieldError("Use a media link of 500 characters or fewer.",mediaEl); /* Cycle 28 (725): asal href ki lambai hai */
+  if(document.getElementById("p-status").value==="ready"){
+    const issue=readyMediaIssue({post_type:document.getElementById("p-type").value,media:mediaEl.value},
+      {local:!document.getElementById("p-workspace").value&&!posts.find(p=>p.id===editId)?.server_id});
+    if(issue)return fieldError(issue,mediaEl.hidden?document.getElementById("p-media-file"):mediaEl);
+  }
   const commentEl=document.getElementById("p-comment");
   /* Cycle 31 (773): na-dikhne wala comment/variant yahin rukta hai,
      warna team save/sync server par girta tha */
@@ -1839,8 +2045,8 @@ async function addPostInner(){
         btn.textContent="Save changes";btn.disabled=false;
         toast("The server saved this post, but local storage failed. Retrying updates the same post.");
         return;}
-      clearWorkspaceDraftStorage();
-      const teamStash=preEditDraft&&!preEditDraft.workspace?preEditDraft:store.get("sm-composer-draft-v2",null);
+      if(!editId&&wsId)clearWorkspaceDraftStorage(wsId);
+      const teamStash=preEditDraft||store.get("sm-composer-draft-v2",null);
       resetEditUI();
       const teamRestored=restoreStashOrClear(teamStash);
       renderPosts();renderDash();
@@ -1862,7 +2068,7 @@ async function addPostInner(){
   let msg,savedId;
   if(editId){const cur=posts.find(x=>x.id===editId);
     if(cur){Object.assign(cur,data);savedId=cur.id;msg="Post updated.";}else{const np=Object.assign({id:uid(),order:nextOrder()},data);posts.push(np);savedId=np.id;msg="The original post was gone. A new copy was saved.";}}
-  else{const np=Object.assign({id:uid(),order:nextOrder()},data);posts.push(np);savedId=np.id;msg="Added to queue.";}
+  else{const np=Object.assign({id:uid(),order:nextOrder()},data);posts.push(np);savedId=np.id;msg=isMessageOnly(plat)?"WhatsApp message draft saved. No message was sent.":"Added to queue.";}
   const sideIds=[];
   for(const copy of cross.copies){
     const id=uid();
@@ -1894,11 +2100,16 @@ async function addPostInner(){
     (restoredDraft?" Previous draft restored.":"")+(draftSaveFault?" The browser could not update the saved Composer draft.":""),
     localReview?()=>editPost(savedId):undefined,"Open post");
 }
+function composerEditChanged(){
+  return !!editId&&JSON.stringify(collectComposerDraft())!==editBaseline;
+}
 async function editPost(id){
   const p=posts.find(x=>x.id===id);if(!p)return toast("This post no longer exists.");
   if(!canEditPost(p))return viewPost(p);
-  const curText=document.getElementById("p-text").value;
-  if(editId&&editId!==id&&curText.trim()&&!(await askConfirm("Leave the post you are editing and open this one?")))return;
+  if(editId===id){
+    openSection("composer");document.getElementById("p-text").focus();return;
+  }
+  if(composerEditChanged()&&!(await askConfirm("Leave the post you are editing and open this one? Unsaved changes to the current post will be lost.",{safeDefault:true})))return;
   if(!editId)preEditDraft=collectComposerDraft();
   fieldError("");
   editId=id;document.getElementById("cancel-edit").hidden=false;
@@ -1911,7 +2122,7 @@ async function editPost(id){
   if(p.workspace_id&&![...wsSel.options].some(o=>o.value===String(p.workspace_id))){
     const opt=document.createElement("option");opt.value=String(p.workspace_id);
     opt.textContent="Team: "+(p.workspace_name||("workspace "+p.workspace_id));wsSel.appendChild(opt);}
-  wsSel.value=p.workspace_id?String(p.workspace_id):"";
+  wsSel.value=p.workspace_id?String(p.workspace_id):"";wsSel.dataset.draftScope=wsSel.value;
   document.getElementById("p-date").value=p.date||"";
   document.getElementById("p-time").value=p.time||"";
   document.getElementById("p-status").value=p.status;
@@ -1929,6 +2140,7 @@ async function editPost(id){
   if(window.__clearCrossSelection)window.__clearCrossSelection();
   renderPlatformChips();paintTzHint();paintComposerReview();
   document.querySelector('[data-s="composer"]').click();updateCount();renderPreview();
+  editBaseline=JSON.stringify(collectComposerDraft());
   document.getElementById("p-text").focus();
 }
 function dupPost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This post no longer exists.");
@@ -1947,9 +2159,9 @@ async function editPostResult(id){
     if(!/^\d+$/.test(v.trim()))return -1;
     return +v.trim();
   };
-  const reach=await askNum("Reach kitni ayi",p.result_reach);if(reach===null)return;
-  const saves=await askNum("Saves kitne aye",p.result_saves);if(saves===null)return;
-  const clicks=await askNum("Clicks kitne aye",p.result_clicks);if(clicks===null)return;
+  const reach=await askNum("Reach",p.result_reach);if(reach===null)return;
+  const saves=await askNum("Saves",p.result_saves);if(saves===null)return;
+  const clicks=await askNum("Clicks",p.result_clicks);if(clicks===null)return;
   if(reach<0||saves<0||clicks<0)return toast("Enter a whole number of zero or more.");
   if(reach>1000000000000||saves>1000000000000||clicks>1000000000000)
     return toast("This number is too large. Check it and try again.");
@@ -1958,7 +2170,7 @@ async function editPostResult(id){
   if(p.workspace_id&&p.server_id){
     if(!backend.token)return toast("Sign in to record results for a team post.");
     const teamHist=[...(Array.isArray(p.history)?p.history:[]),
-      {at:karachiDate(),what:"Result likha: reach "+reach+", saves "+saves+", clicks "+clicks}].slice(-30);
+      {at:karachiDate(),what:"Results recorded: reach "+reach+", saves "+saves+", clicks "+clicks}].slice(-30);
     try{await beFetch("/api/posts/"+p.server_id,{method:"PUT",
       body:JSON.stringify({result_reach:reach,result_saves:saves,result_clicks:clicks,
         history:JSON.stringify(teamHist)})}); /* Cycle 20 (540): history bhi server jati hai */
@@ -1967,7 +2179,7 @@ async function editPostResult(id){
   }
   const before={r:p.result_reach,s:p.result_saves,c:p.result_clicks};
   p.result_reach=reach;p.result_saves=saves;p.result_clicks=clicks;
-  if(!(p.workspace_id&&p.server_id))addHistory(p,"Result likha: reach "+reach+", saves "+saves+", clicks "+clicks);
+  if(!(p.workspace_id&&p.server_id))addHistory(p,"Results recorded: reach "+reach+", saves "+saves+", clicks "+clicks);
   if(!store.set("sm-posts",posts)){
     /* Cycle 20 (540): team post server par badal chuki hai, local
        purana number wapis lagana jhoot hai. Personal par wapis lagta hai. */
@@ -2002,22 +2214,26 @@ async function sharePostLink(id){
   if(!canEditPost(p))return toast("This workspace post is read-only for your role.");
   const serverId=p.server_id;
   if(!backend.token||!serverId)return toast("Sign in and sync the post to the server before creating a share link.");
-  if(shareCreationInProgress.has(serverId))return;
-  shareCreationInProgress.add(serverId);
+  const epoch=authEpoch,server=backend.url,token=backend.token,lock=epoch+":"+serverId;
+  const current=()=>epoch===authEpoch&&server===backend.url&&token===backend.token;
+  if(shareCreationInProgress.has(lock))return;
+  shareCreationInProgress.add(lock);
   try{
     if(!(await askConfirm("Create a 14-day client review link for "+p.platform+(p.account?" ("+p.account+")":"")+
       "? Anyone with the link can see the caption and media and leave a decision. Client feedback will not schedule or publish the post. The link is shown once.",{safeDefault:true})))return;
+    if(!current())return;
     const d=await beFetch("/api/posts/"+serverId+"/share",{method:"POST",body:JSON.stringify({days:14,feedback_only:true})});
+    if(!current())return;
     if(!d.token||d.feedback_only!==true){
       const unexpectedId=Number(d.id);
       if(Number.isSafeInteger(unexpectedId)&&unexpectedId>0){try{await beFetch("/api/share/"+unexpectedId,{method:"DELETE"});}catch(e){}}
       return toast("The server did not confirm a feedback-only link. Update the server before sharing.");
     }
-    const link=location.origin+location.pathname+"?share="+encodeURIComponent(d.token)+"&be="+encodeURIComponent(backend.url);
+    const link=location.origin+location.pathname+"?share="+encodeURIComponent(d.token)+"&be="+encodeURIComponent(server);
     showCreatedShareLink(link,String(d.expires_at||"").slice(0,10));
     loadShareLinks();
-  }catch(e){toast("Could not create a feedback-only review link. Check your server and try again.");}
-  finally{shareCreationInProgress.delete(serverId);}
+  }catch(e){if(current())toast("Could not create a feedback-only review link. Check your server and try again.");}
+  finally{shareCreationInProgress.delete(lock);}
 }
 let shareNewsCount=0;
 async function loadShareLinks(){
@@ -2091,12 +2307,17 @@ async function loadShareLinks(){
   }
 }
 async function revokeShareLink(id,btn){
+  const epoch=authEpoch,token=backend.token,url=backend.url;
+  const current=()=>epoch===authEpoch&&token===backend.token&&url===backend.url;
+  if(!token)return;
   if(!(await askConfirm("Revoke this link? The client will lose access to the post.")))return;
+  if(!current())return;
   return withBusy(btn,async()=>{
     try{
       await beFetch("/api/share/"+id,{method:"DELETE"}); /* Cycle 20 (525): asal revoke rasta yehi hai */
+      if(!current())return;
       toast("Share link revoked.");await loadShareLinks();
-    }catch(e){toast("Could not revoke the link: "+e.message);}
+    }catch(e){if(current())toast("Could not revoke the link: "+e.message);}
   });
 }
 function copyAllPlatforms(){
@@ -2153,6 +2374,7 @@ const teamReviewLocks=new Set(),teamReviewNotes=new Map();
 async function decideTeamReview(id,decision,button){
   const p=posts.find(item=>item.id===id);
   if(!p?.workspace_id||!p.server_id||p.status!=="review"||!["approve","changes"].includes(decision))return;
+  if(decision==="approve"&&isMessageOnly(p.platform))return toast(WHATSAPP_DRAFT_ONLY);
   const blocked=teamStatusBlock(p,"ready");
   if(blocked)return toast(blocked);
   const key=p.server_id;
@@ -2163,6 +2385,7 @@ async function decideTeamReview(id,decision,button){
     const label=p.platform+(p.account?" ("+p.account+")":"");
     const payload={decision};
     if(decision==="approve"){
+      const mediaIssue=readyMediaIssue(p);if(mediaIssue)return toast(mediaIssue);
       if(!p.date||!p.time||!p.account)return toast("Open Review post and choose an account, date and time before approving.");
       const issue=clockProblem(p);if(issue)return toast(issue);
       const past=postDueMs(p)<=Date.now();
@@ -2201,12 +2424,14 @@ async function decideTeamReview(id,decision,button){
   }
 }
 async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This post no longer exists.");
+  if(isMessageOnly(p.platform))return toast(WHATSAPP_DRAFT_ONLY);
   if(isDeliveryHeld(p))return viewDeliveryStatus(p.server_id);
   const next=p.status==="draft"?"review":p.status==="review"?"ready":p.status==="ready"?"posted":"draft";
   const blocked=teamStatusBlock(p,next);
   if(blocked)return toast(blocked);
   if(p.workspace_id&&p.status==="review")return decideTeamReview(id,"approve");
   if(p.status==="posted"&&!(await askConfirm("Move this published post back to draft? Existing repeat copies will not change.")))return;
+  if(next==="ready"){const mediaIssue=readyMediaIssue(p);if(mediaIssue)return toast(mediaIssue);}
   if(next==="ready"&&!p.date)return toast("Edit the post and choose a date before marking it ready.");
   if(next==="ready"&&isLocalPersonalPost(p)&&!savedPostAccount(p))return toast("Choose an available account in Edit before marking this post ready.");
   const issue=clockProblem(p);if(issue&&["ready","posted"].includes(next))return toast(issue);
@@ -2248,7 +2473,7 @@ async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toa
       if(!target)note=". The repeat date was out of range. No copy was made.";
       else if(posts.length>=5000)note=". No repeat copy was made because the queue is full."; /* Cycle 37 (910) */
       else if(posts.some(x=>sameRepeatDraft(x,p,target)) /* Cycle 30 (756) */)
-        note=". A draft already exists for "+target;
+        note=". A matching post already exists for "+target;
       else{const copy=makeLocalRepeat(p,target);
         recycleCopyId=copy.id;posts.push(copy);
         note=". Repeat saved as a draft for "+target;}}
@@ -2278,7 +2503,7 @@ async function commitServerRepeat(source,action,date){
     const result=await beFetch("/api/posts/"+serverPostId+"/repeat",{method:"POST",body:JSON.stringify({action,...(date?{date}:{})})});
     const row=result.post;
     if(!row||!serverId(row.id)||String(row.workspace_id||"")!==String(source.workspace_id||"")
-      ||(action==="stop"?(+row.id!==+serverPostId||Number(row.recycle)!==0):((+row.id===+serverPostId)||row.status!=="draft"||row.date!==date)))
+      ||(action==="stop"?(+row.id!==+serverPostId||Number(row.recycle)!==0):((+row.id===+serverPostId)||!Object.hasOwn(STATUS_LABEL,row.status)||(result.created&&row.status!=="draft")||row.date!==date)))
       return toast("The server did not confirm this repeat change. Refresh before trying again.");
     const match=posts.find(p=>Number(p.server_id)===Number(row.id));
     const updated=sanitizePosts([{...row,id:match?.id||uid(),server_id:row.id,order:row.sort_order||0,
@@ -2289,7 +2514,7 @@ async function commitServerRepeat(source,action,date){
     renderPosts();renderDash();
     toast((action==="stop"?"Future repeat drafts stopped on this post. Existing drafts were kept."
       :result.created?"Repeat draft saved for "+updated.date+" in "+(source.workspace_id?"this workspace.":"your server queue.")
-      :"A matching draft already exists for "+updated.date+". No duplicate was made.")
+      :"A matching post already exists for "+updated.date+". No duplicate was made.")
       +(saved?"":" Refresh to reload the server copy."));
   }catch(e){toast(e.status===403?"You do not have permission to change repeats in this workspace."
     :e.status===409?e.message:"Could not confirm the repeat change. Refresh the queue before trying again.");}
@@ -2316,7 +2541,7 @@ async function recyclePost(id){
     return commitServerRepeat(p,"draft",target);
   }
   if(posts.some(x=>sameRepeatDraft(x,p,target)))
-    return toast("A matching draft already exists for "+target+". No duplicate was made.");
+    return toast("A matching post already exists for "+target+". No duplicate was made.");
   if(posts.length>=5000)return toast("The queue is full (5,000 posts). Remove old posts to make room."); /* Cycle 35 (872) */
   posts.push(makeLocalRepeat(p,target));
   if(!store.set("sm-posts",posts)){posts.pop();return;}
@@ -2356,12 +2581,13 @@ function bulkAdd(){
   const bulkKey=(plat,date,account,text)=>plat+"\n"+(date||"")+"\n"+String(account||"").trim().replace(/^@+/,"").normalize("NFC").toLowerCase()+"\n"+text;
   const seen=new Set(posts.map(x=>bulkKey(x.platform,x.date,x.account,x.text)));
   const bulkTz0=(document.getElementById("p-tz")||{}).value||"Asia/Karachi";
-  const nowParts0=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:bulkTz0,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date()).map(x=>[x.type,x.value]));
+  const targetPlatform=document.getElementById("p-platform").value;
+  const targetAccount=document.getElementById("p-account").value;
   const skipped=[];const notes=[];let added=0,past=0;
   const today=todayInTz((document.getElementById("p-tz")||{}).value||"Asia/Karachi"); /* Cycle 22 (589) */
   entries.forEach(e=>{
     const parts=e.line.split("|").map(x=>x.trim());
-    let date="",bulkTime="",plat=document.getElementById("p-platform").value,text=e.raw.replace(/\r$/,""),platformRaw=null; /* Cycle 32 (814): aam line asal shakl mein */
+    let date="",bulkTime="",plat=document.getElementById("p-platform").value,text=e.raw.replace(/\r$/,""),platformRaw=null,explicitAccount=null; /* Cycle 32 (814): aam line asal shakl mein */
     /* Cycle 38 (934): 20-12-2026, 20/12/2026, 20 Dec 2026 aur
        date ke saath 9:00 PM bhi asal bulk line hai. Platform
        pehle ya date pehle, dono tartib chalti hain. */
@@ -2414,13 +2640,18 @@ function bulkAdd(){
     }
     const firstDate38=parts39.length>=2?(parseBulkDate38(parts39[0])||relDate39(parts39[0])):null;
     const secondDate38=parts39.length>=3?(parseBulkDate38(parts39[1])||relDate39(parts39[1])):null;
+    const bulkCaption=()=>{
+      const rawAccount=parts39.length>=4?/^account:\s*(.+)$/i.exec(parts39[2]):null;
+      if(rawAccount)explicitAccount=rawAccount[1].trim();
+      return parts39.slice(rawAccount?3:2).join(" | ").trim();
+    };
     if(firstDate38){
       date=firstDate38.date;bulkTime=firstDate38.time;
-      if(parts39.length>=3){platformRaw=parts39[1];text=parts39.slice(2).join(" | ").trim();}
+      if(parts39.length>=3){platformRaw=parts39[1];text=bulkCaption();}
       else text=(parts39[1]||"").trim();
     }else if(secondDate38&&resolvePlatform(parts39[0])){
       platformRaw=parts39[0];date=secondDate38.date;bulkTime=secondDate38.time;
-      text=parts39.slice(2).join(" | ").trim();
+      text=bulkCaption();
     }
     if(!hasVisible(text)){skipped.push({e:e,why:"caption has no visible text"});return;} /* Cycle 32 (814) */
     if(hasBadChars(text)){skipped.push({e:e,why:"caption contains hidden control characters; paste plain text"});return;} /* Cycle 36 (878) */
@@ -2433,17 +2664,30 @@ function bulkAdd(){
         notes.push("Line "+e.lineNo+": used "+plat+" for \""+platformRaw+"\". For a Page, use "+plat.replace("Profile","Page")+".");
     }
     if(posts.length>=5000){skipped.push({e:e,why:"the queue is full (5,000 posts)"});return;} /* Cycle 34 (844) */
-    const bulkAccount=defaultAccountFor(plat);
+    if(isMessageOnly(plat)){
+      skipped.push({e,why:"WhatsApp Business uses messages and templates. Open WhatsApp Automation instead."});return;
+    }
+    const candidates=accountsForPlatform(plat,{withFallback:false}).filter(account=>savedPostAccount({platform:plat,account})&&!isPlaceholderHandle(account));
+    const accountChoice=explicitAccount||(plat===targetPlatform?targetAccount:"");
+    const bulkAccount=accountChoice?candidates.find(account=>sameAccount(account,accountChoice))||""
+      :plat!==targetPlatform&&candidates.length===1?candidates[0]:"";
+    if(!bulkAccount&&(date||explicitAccount)){
+      skipped.push({e,why:"choose a saved "+plat+" account in Compose or include Account: handle in this line"});return;
+    }
     if(seen.has(bulkKey(plat,date,bulkAccount,text))){skipped.push({e:e,why:"duplicate caption for "+plat+" on the same date and account"});return;}
-    /* Cycle 24 (648): guzri date, ya aaj ka guzra best time, ready
-       nahi banta. Post draft rehti hai taake foran overdue na ho. */
-    const bulkPast=!!date&&(date<today||(date===today&&(bulkTime||BEST[plat]||"")<=(nowParts0.hour+":"+nowParts0.minute))); /* Cycle 38 (934) */ /* Cycle 34 (844) */
+    const time=bulkTime||BEST[plat]||"";
+    const schedule={date,time,timezone:bulkTz0};
+    const issue=clockProblem(schedule);
+    if(issue){skipped.push({e,why:issue});return;}
+    /* Cycle 24 (648): past slots are kept as drafts. Use the same
+       absolute time and validation as the single-post composer. */
+    const bulkPast=!!date&&postDueMs(schedule)<=Date.now(); /* Cycle 38 (934) */ /* Cycle 34 (844) */
     /* Cycle 29 (739): draft banne wali lambi line skip nahi hoti,
        sirf ready banne wali par platform had hai. */
     if(charCount(text)>70000||(date&&!bulkPast&&captionLength(plat,text)>LIMITS[plat])){skipped.push({e:e,why:plat+" allows "+LIMITS[plat]+" characters; this entry is "+(captionLength(plat,text)-LIMITS[plat])+" over."});return;}
     if(bulkPast)past++;
     seen.add(bulkKey(plat,date,bulkAccount,text));
-    posts.push({id:uid(),order:nextOrder(),platform:plat,account:bulkAccount,date:date,time:bulkTime||BEST[plat]||"", /* Cycle 38 (934) */status:date&&!bulkPast?"ready":"draft",text:text,media:"",comment:"",recycle:0,workspace_id:null,workspace_name:"",server_id:null,
+    posts.push({id:uid(),order:nextOrder(),platform:plat,account:bulkAccount,date:date,time:time, /* Cycle 38 (934) */status:date&&!bulkPast?"ready":"draft",text:text,media:"",comment:"",recycle:0,workspace_id:null,workspace_name:"",server_id:null,
       /* Cycle 20 (547): bulk post bhi poori shakl mein banti hai */
       post_type:"post",timezone:(document.getElementById("p-tz")||{}).value||"Asia/Karachi",
       history:[{at:karachiDate(),what:"Added by bulk import"}],variants:{},
@@ -2503,7 +2747,7 @@ function calMove(d){
   renderCal();}
 async function calDay(ds){
   const current=editId?preEditDraft:collectComposerDraft();
-  const hasDraft=draftHasContent(current);
+  const hasDraft=draftHasContent({...current,workspace:""});
   const scope=document.getElementById("cal-workspace").value;
   const draftWorkspace=current?.workspace||"";
   const selectedWorkspace=scope==="personal"?"":scope;
@@ -2511,21 +2755,29 @@ async function calDay(ds){
   if(!hasDraft&&freshWorkspace&&!["owner","admin","editor"].includes(workspaceRole(freshWorkspace))){
     return toast("You cannot create a post in this workspace. Choose Personal or a workspace where you can edit.");
   }
-  const changing=hasDraft&&current.date!==ds;
+  const savedDestination=!hasDraft&&freshWorkspace!==draftWorkspace
+    ?(freshWorkspace?readWorkspaceDraft(freshWorkspace):store.get("sm-composer-draft-v2",null)):null;
+  const targetDraft=savedDestination&&String(savedDestination.workspace||"")===freshWorkspace?savedDestination:null;
+  const destination=hasDraft?current:targetDraft;
+  const changing=!!destination&&destination.date!==ds;
   const scopeDiff=hasDraft&&!!scope&&selectedWorkspace!==draftWorkspace;
-  const tz=current?.tz||store.get("sm-tz","Asia/Karachi");
+  const tz=destination?.tz||store.get("sm-tz","Asia/Karachi");
   /* Cycle 22 (590): use the destination draft's timezone when checking the date. */
   const past=ds<todayInTz(tz);
   if(editId&&!(await askConfirm("Leave this edit? The queued post will not change.")))return;
-  const destinationLabel=workspaces.find(w=>String(w.id)===draftWorkspace)?.name||(draftWorkspace?"workspace "+draftWorkspace:"Personal");
-  if((changing||past||scopeDiff)&&!(await askConfirm((hasDraft?"Use "+ds+" for your current draft?":"Create a post for "+ds+"?")+
+  const destinationLabel=workspaces.find(w=>String(w.id)===freshWorkspace)?.name||(freshWorkspace?"workspace "+freshWorkspace:"Personal");
+  const action=targetDraft?"Open your saved draft in "+destinationLabel+" and use "+ds+"? Its content will stay unchanged."
+    :hasDraft?"Use "+ds+" for your current draft?":"Create a post for "+ds+"?";
+  if((changing||past||scopeDiff)&&!(await askConfirm(action+
     (scopeDiff?" Your draft will stay in "+destinationLabel+".":"")+
     (past?" This date has passed. Marking the post ready makes it due immediately.":""),{safeDefault:true})))return;
   if(editId)cancelEdit();
   openSection("composer");
-  if(!hasDraft){
+  if(targetDraft)applyComposerDraft(targetDraft);
+  else if(!hasDraft){
     renderComposerWorkspace();
-    document.getElementById("p-workspace").value=freshWorkspace;
+    const workspaceSelect=document.getElementById("p-workspace");
+    workspaceSelect.value=freshWorkspace;workspaceSelect.dataset.draftScope=workspaceSelect.value;
     paintComposerReview();
     window.__renderCross?.();
   }
@@ -2538,16 +2790,12 @@ async function calDay(ds){
 function openCalPost(id){editPost(id);}
 function openQueueDay(ds){
   clearQueueFilters(false);
-  queueDate=ds;
-  const scope=document.getElementById("cal-workspace").value;
-  openSection("queue");
-  const workspace=document.getElementById("q-workspace");
-  if([...workspace.options].some(o=>o.value===scope))workspace.value=scope;
-  renderPosts();
+  const workspace=document.getElementById("cal-workspace").value;
+  openSection("queue",{queueScope:{date:ds,workspace}});
   document.getElementById("q-day-scope").focus();
 }
 function clearQueueDate(){
-  queueDate="";renderPosts();
+  queueDate="";queueEntryWorkspace=null;saveQueueEntry();renderPosts();
   const input=document.getElementById("q-search");
   (input.getClientRects().length?input:document.querySelector("#s-queue .qfilter-btn")).focus();
 }
@@ -2562,6 +2810,22 @@ function calCell(ds,d,extra){
   const byStatus=Object.create(null);dayPosts.forEach(p=>{const status=STATUS_LABEL[p.status]||p.status;byStatus[status]=(byStatus[status]||0)+1;});
   const statusText=Object.entries(byStatus).map(([status,count])=>count+" "+status).join(", ");
   const populated=dayPosts.length>0,limit=calView==="week"?5:3,countLabel=plural(dayPosts.length,"post","posts");
+  const chipKey=p=>JSON.stringify([p.platform,p.time||"09:00",searchFold(sliceChars(effectiveVariant(p),32))]);
+  const groups=new Map();
+  for(const post of dayPosts){
+    const k=chipKey(post),group=groups.get(k)||[];
+    group.push(post);groups.set(k,group);
+  }
+  const chip=p=>{
+    const caption=effectiveVariant(p),short=sliceChars(caption,60),schedule=scheduleLabel(p);
+    const peers=groups.get(chipKey(p));
+    const account=p.account?accountDisplayName(p.account):"No account";
+    const repeated=peers.filter(other=>searchFold(accountDisplayName(other.account||"No account"))===searchFold(account)).length>1;
+    const ref=repeated||charCount(account)>18?"#"+numId(p.id):"";
+    const identity=peers.length>1?[ref,account].filter(Boolean).join(" · "):"";
+    return `<button type="button" class="chip day-post" draggable="${canDragCalendarPost(p)}" data-post-id="${numId(p.id)}" title="${esc(identity?schedule+" · "+identity:schedule)}" aria-label="Open ${esc(p.platform)} post: ${esc(short)} · ${esc(schedule)}${identity?" · "+esc(identity):""}" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'><span class="cal-caption">${esc(short)}${charCount(caption)>60?"…":""}</span><span class="cal-post-meta">${esc(p.time||"09:00")} · <b class="cal-plat">${esc(p.platform)}</b></span>${identity?'<span class="cal-post-identity">'+esc(identity)+'</span>':""}</button>`;
+  };
+
   const weekday=calView==="week"?new Date(ds+"T12:00:00Z").toLocaleDateString("en",{weekday:"long",timeZone:"UTC"}):"";
   const label=esc((weekday?weekday+", ":"")+ds+(today?", today":"")+", "+countLabel+(populated?", "+statusText:""));
   return `<div class="day ${today?"today":""}${populated?" populated":""}" data-date="${ds}">
@@ -2570,7 +2834,7 @@ function calCell(ds,d,extra){
       ${populated?`<span class="chip chip-count">${countLabel}</span>`:'<span class="addhint">+ Add post</span>'}</button>
     ${populated&&calView==="month"?`<button type="button" class="month-summary" aria-label="${label}. View posts in queue" data-act="openQueueDay" data-ev="click" data-args='["${escArg(ds)}"]'>
       <span class="dnum">${esc(d)}</span><span class="month-count">${dayPosts.length.toLocaleString("en")}</span></button>`:""}
-    ${dayPosts.slice(0,limit).map(p=>`<button type="button" class="chip day-post" draggable="${canDragCalendarPost(p)}" data-post-id="${numId(p.id)}" title="${esc(scheduleLabel(p))}" aria-label="Open ${esc(p.platform)} post: ${esc(sliceChars(effectiveVariant(p),60))} · ${esc(scheduleLabel(p))}" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'><b class="cal-plat">${esc(p.platform)}</b> ${esc(p.time||"09:00")} ${esc(sliceChars(effectiveVariant(p),28))}${charCount(effectiveVariant(p))>28?"…":""}</button>`).join("")}
+    ${dayPosts.slice(0,limit).map(chip).join("")}
     ${dayPosts.length>limit?`<button type="button" class="chip chip-count day-more" aria-label="View all ${dayPosts.length} posts on ${esc(ds)} in queue" data-act="openQueueDay" data-ev="click" data-args='["${escArg(ds)}"]'>+${dayPosts.length-limit} more</button>`:""}</div>`;
 }
 function renderCal(){
@@ -2706,12 +2970,17 @@ function profileUrl(p){
       :/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$/.test(h)?"https://bsky.app/profile/"+enc+".bsky.social":"")};
   return map[plat]||"";
 }
+function savedOutreachAccounts(){
+  return [...new Map(PLATFORMS.filter(x=>x.user&&!isPlaceholderHandle(x.user))
+    .map(x=>[searchFold(x.user).replace(/^@+/,""),x.user])).values()];
+}
 function fillOutreachFrom(){
   const el=document.getElementById("o-from");if(!el)return;
-  const cur=el.value;
-  const users=[...new Set(PLATFORMS.map(x=>x.user).filter(u=>u&&!isPlaceholderHandle(u)))];
-  el.innerHTML=(users.length?users:["@pixel_2tech"]).map(u=>`<option>${esc(u)}</option>`).join("");
-  if(users.includes(cur))el.value=cur;
+  const cur=el.value,users=savedOutreachAccounts();
+  el.innerHTML='<option value="">'+(users.length?"Choose an account":"No saved accounts")+'</option>'
+    +users.map(u=>`<option value="${esc(u)}">${esc(u)}</option>`).join("");
+  el.value=users.includes(cur)?cur:"";
+  document.getElementById("o-open-accounts").hidden=users.length>0;
 }
 function refreshAccountDropdowns(){
   renderAccountSelect();fillOutreachFrom();window.__renderCross?.();
@@ -2719,7 +2988,13 @@ function refreshAccountDropdowns(){
   if(window.__renderAnalyticsAccount)window.__renderAnalyticsAccount(true);
 }
 let exactAccountSearch=null;
+function isUnconnectedStarterAccount(account){
+  return STARTER_ACCOUNTS.some(starter=>starter.name===account.name&&sameAccount(starter.user,account.user))
+    &&accountConnectionStatus(basePlatform(account.name),account.user)!=="connected";
+}
 function renderAccounts(){
+  const starterNote=document.getElementById("account-sample-note");
+  if(starterNote)starterNote.hidden=!PLATFORMS.some(isUnconnectedStarterAccount);
   const q=searchFold(((document.getElementById("acc-search")||{}).value||"").trim()); /* Cycle 26 (682) */
   const grp=(document.getElementById("acc-group")||{}).value||"";
   const connF=(document.getElementById("acc-conn")||{}).value||"";
@@ -2731,12 +3006,12 @@ function renderAccounts(){
     &&(!grp||(groups[grp]||[]).includes(basePlatform(p.name)))
     &&matchesConnectionFilter(connF,accountConnectionStatus(basePlatform(p.name),p.user)));
   setCount("acc-count",rows.length+" / "+PLATFORMS.length+" accounts");
-  if(!PLATFORMS.length){document.getElementById("accounts").innerHTML=
+  if(!PLATFORMS.length){document.getElementById("accounts-list").innerHTML=
     '<div class="empty"><b>No accounts yet.</b> Use Add account above to get started.</div>';
     renderNavCounts();return;}
-  document.getElementById("accounts").innerHTML=rows.length?rows.map(({p,i})=>`
+  document.getElementById("accounts-list").innerHTML=rows.length?rows.map(({p,i})=>`
    <div class="item"><div class="main">
-     <div class="title">${esc(p.name)} <span class="meta-text">${esc(accountDisplayName(p.user))}</span></div>
+     <div class="title">${esc(p.name)} <span class="meta-text">${esc(accountDisplayName(p.user))}</span>${isUnconnectedStarterAccount(p)?' <span class="meta-text">· Sample account</span>':""}</div>
      <input aria-label="${esc(p.name)} note" placeholder="Add a note" value="${esc(notes[i]||"")}" class="note-input"
        data-act="saveNote" data-ev="change" data-args='[${i},"$this"]' data-act2="rememberPrev" data-ev2="focus" data-args2='["$this"]'>
    </div>
@@ -2750,7 +3025,7 @@ const currentTeamOwner=()=>teamOwnerInfo?.workspace===workspaceId&&teamOwnerInfo
 const onlyWorkspaceOwner=()=>workspaceRole(workspaceId)==="owner"&&currentTeamOwner()?.count===1;
 let loadSeq={connections:0,team:0,queue:0,merge:0}; /* Cycle 12 (338): purana jawab naye ko nahi dabata */
 // Cycle 11 (321): record mein code nahi, saaf Reply language likha ata hai
-const AUDIT_LABEL={"workspace.created":"Workspace bana","workspace.renamed":"Workspace ka naam badla","team.left":"Member left", /* Cycle 33 (823) */"team.invited":"Invitation created","team.joined":"Team join hui","team.role_changed":"Role badla","team.removed":"Member hata","connection.started":"Connect shuru hua","connection.connected":"Account connect hua","connection.disconnected":"Account disconnect hua","connection.expired":"Token expire hua","connection.reconnect_needed":"Reconnect required","connection.refreshed":"Token refresh hua","connection.refresh_failed":"Token could not be refreshed","connection.unverified":"Connection not confirmed","post.approved":"Post approved","post.changes_requested":"Changes requested","post.shared":"Share link bana","post.share_approve":"Client approved","post.share_changes":"Client requested changes","post.share_comment":"Client comment aya"};
+const AUDIT_LABEL={"workspace.created":"Workspace created","workspace.renamed":"Workspace renamed","team.left":"Member left", /* Cycle 33 (823) */"team.invited":"Invitation created","team.joined":"Member joined","team.role_changed":"Role changed","team.removed":"Member removed","connection.started":"Connection started","connection.connected":"Account connected","connection.disconnected":"Account disconnected","connection.expired":"Token expired","connection.reconnect_needed":"Reconnect required","connection.refreshed":"Token refreshed","connection.refresh_failed":"Token could not be refreshed","connection.unverified":"Connection not confirmed","post.approved":"Post approved","post.changes_requested":"Changes requested","post.shared":"Share link created","post.share_approve":"Client approved","post.share_changes":"Client requested changes","post.share_comment":"Client commented"};
 /* Cycle 13 (358): '@handle' aur 'handle' aik hi account hai */
 const normHandle=h=>String(h||"").trim().replace(/^@+/,"").normalize("NFC").toLowerCase(); /* Cycle 25 (663) */ /* Cycle 21 (558) */
 const connFor=(platform,handle)=>connections.find(c=>c.platform===platform&&normHandle(c.handle)===normHandle(handle));
@@ -2854,20 +3129,14 @@ async function addAccountConnect(btn){
 }
 async function connectPlatform(name,presetHandle,btn,useExactHandle=false){
   if(backend.token&&!workspaceManager(workspaceId))return toast("Only an admin or owner can manage workspace connections.");
-  // Cycle 11 (309): provider ki screen click ke saath khulti hai.
-  // Fetch ke baad window.open mobile browser rok deta tha.
   const provider=connectionProvider(name);
-  /* Cycle 24 (643): manual-only destinations do not open provider setup. */
   if(provider==="manual")return toast(name+" is manual only. Prepare the post here and publish it yourself.");
-  const providerWin=backend.token?window.open("about:blank","_blank"):null;
-  if(providerWin)providerWin.opener=null;
-  const closeWin=()=>{try{if(providerWin&&!providerWin.closed)providerWin.close();}catch(e){}};
   const handleInput=useExactHandle?presetHandle:await askPrompt(name+": enter the account handle, e.g. @example",isPlaceholderHandle(presetHandle)?"":(presetHandle||""));
-  if(handleInput===null){closeWin();return;} // cancel par khali tab bhi band
-  const handle=normHandle40(handleInput.trim()); /* Cycle 40 (957) */
-  if(!handle){closeWin();return toast("Enter a handle so OmniSocial can identify the account.");}
-  if(charCount(handle)>120) /* Cycle 18 (490) */{closeWin();return toast("Use 120 characters or fewer for the handle.");} /* Cycle 12 (341) */
-  if(/:\/\//.test(handle)||/\.(com|net|org|io|social)\//i.test(handle)||badHandleShape(handle)||/^@+$/.test(handle)||invisibleHandle(handle)){closeWin();return toast("Enter a handle such as @example, not a full profile URL.");} /* Cycle 15 (422) + Cycle 37 (901) */
+  if(handleInput===null)return;
+  const handle=normHandle40(handleInput.trim());
+  if(!handle)return toast("Enter a handle so OmniSocial can identify the account.");
+  if(charCount(handle)>120)return toast("Use 120 characters or fewer for the handle.");
+  if(/:\/\//.test(handle)||/\.(com|net|org|io|social)\//i.test(handle)||badHandleShape(handle)||/^@+$/.test(handle)||invisibleHandle(handle))return toast("Enter a handle such as @example, not a full profile URL.");
   if(btn)btn.disabled=true;
   try{
     if(!backend.token){
@@ -2880,18 +3149,25 @@ async function connectPlatform(name,presetHandle,btn,useExactHandle=false){
     }
     if(!workspaceId)await loadWorkspaces();
     const start=await beFetch("/api/connections/start",{method:"POST",body:JSON.stringify({platform:name,handle:handle,provider:provider,workspace_id:workspaceId||undefined})});
-    if(start.connect_url){
-      if(providerWin&&!providerWin.closed)providerWin.location.href=start.connect_url;
-      else window.open(start.connect_url,"_blank","noopener");
-    }else closeWin();
-    if(!(await askConfirm(name+" "+handle+": approve the connection on the provider’s page, then select OK. The server checks the connection before marking it connected."))){
-      toast("Connection was not completed. The previous status is unchanged.");
+    let setupUrl="";
+    try {
+      if(start.connect_url){
+        const url=new URL(start.connect_url);
+        if(url.protocol==="https:"&&!url.username&&!url.password)setupUrl=url.href;
+      }
+    } catch {}
+    if(!setupUrl){
+      await loadConnections();
+      toast("No secure provider setup link is available. Ask your workspace admin to check the server’s provider settings.");
+      return;
+    }
+    if(!(await askConfirm(name+" "+handle+": open the provider setup in a new tab and approve this exact account. Return here to verify the connection.",{href:setupUrl,okLabel:"Verify connection"}))){
+      toast("Connection was not verified. An existing connection stays active.");
       await loadConnections();return;
     }
     await beFetch("/api/connections/complete",{method:"POST",body:JSON.stringify({connection_id:start.connection_id,state:start.state}) /* Cycle 23 (606): handle provider pehchan nahi hai */});
     await loadConnections();toast(handle+" is connected. The provider confirmed it.");
   }catch(e){
-    closeWin();
     const providerName=provider==="bulkpublish"?"BulkPublish":"Upload-Post";
     toast(e.status===409?"Could not confirm the connection for "+handle+" on "+name+". Connect that exact account in "+providerName+", then verify it again."
       :"Could not confirm the connection. Check your server connection and try again.");
@@ -2934,7 +3210,11 @@ function cleanWaUrl(v){
     return u.origin+u.pathname.replace(/\/+$/,"");}catch(e){return "";}
 }
 function waUrl(){return cleanWaUrl(store.get("sm-whatsapp-url",""))||WA_DEFAULT_URL;}
-function paintWaStatus(text,facts){
+function paintWaStatus(text,facts,state="unavailable"){
+  const panel=document.querySelector(".wa-setup");if(panel)panel.dataset.waState=state;
+  const action=document.getElementById("wa-open");
+  const location=document.getElementById(state==="reachable"?"wa-ready-action":"wa-manual-action");
+  if(action&&location&&action.parentElement!==location)location.append(action);
   const st=document.getElementById("wa-status"),box=document.getElementById("wa-facts");
   if(st)st.textContent=text;
   if(box)box.innerHTML=(facts||[]).length?`<dl class="facts">${facts.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`:"";
@@ -2944,7 +3224,7 @@ async function checkWhatsApp(btn){
   const base=waUrl(),seq=++waCheckSeq;
   const open=document.getElementById("wa-open");
   if(open){open.href=base+"/";open.textContent=WA_LOCAL_HOSTS.includes(new URL(base).hostname)?"Open local dashboard":"Open dashboard";}
-  paintWaStatus("Checking…");
+  paintWaStatus("Checking…",null,"checking");
   if(btn)btn.disabled=true;
   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),5000);
   try{
@@ -2967,7 +3247,7 @@ async function checkWhatsApp(btn){
        ["Database",({ok:"OK",memory:"In-memory only; restarting clears data",error:"Error"})[checks.database]||"Unknown"],
        ["AI assistant",({fixture:"Sample replies only",live:"Live assistant configured",off:"Off"})[checks.aiMode]||"Unknown"],
        ["Store",checks.storeBackend==="fixture"?"Sample products only":(["http","shopify","woocommerce","live"].includes(checks.storeBackend)?"Store configured; availability not checked":"Unknown")],
-       ["Reply approval","Check the reply approval settings in the companion dashboard."]].concat(warnings.map(w=>["Service warning",w.slice(0,200)])));
+       ["Reply approval","Check the reply approval settings in the companion dashboard."]].concat(warnings.map(w=>["Service warning",w.slice(0,200)])),"reachable");
   }catch(e){
     if(seq!==waCheckSeq)return;
     paintWaStatus("Service unavailable ("+base+"). Check the address and make sure the service is running, then try again.");
@@ -3006,7 +3286,7 @@ function showEmployeeForm(employee=null,fromComposer=false){
     const input=document.getElementById("emp-"+key);
     input.value=employee?.[key]??(key==="role"?"editor":"");
   }
-  document.getElementById("emp-form-title").textContent=employee?"Edit team member":"Add team member";
+  document.getElementById("emp-form-title").textContent=employee?"Edit local assignee":"Add local assignee";
   employeeFormError();
   dialog.showModal();
 }
@@ -3047,7 +3327,7 @@ function addEmployee(){
     renderPosts();
     document.querySelector(`[data-employee-id="${person.id}"] [data-act="editEmployee"]`)?.focus();
   }else document.getElementById("emp-open").focus();
-  toast(assign?"Team member added and assigned to this post.":existing?"Team member updated.":"Team member added.");
+  toast(assign?"Local assignee added to this post. No invitation was sent.":existing?"Local assignee updated in this browser.":"Local assignee added in this browser. No invitation was sent.");
 }
 function removeEmployee(id){
   const e=employees.find(x=>x.id===+id);if(!e)return;
@@ -3132,9 +3412,13 @@ function renderTeam(){
   if(!owner&&inviteRole.value==="admin")inviteRole.value="editor";
   const el=document.getElementById("team-list");if(!el)return;
   const st=document.getElementById("team-status");
+  const teamEntry=document.getElementById("team-server-entry");
+  if(teamEntry)teamEntry.hidden=!!backend.token;
+  document.getElementById("team-online-controls").hidden=!backend.token;
+  document.getElementById("team-invite-controls").hidden=!canManage;
   if(!backend.token){
     st.textContent="Sign in to an OmniSocial server to manage shared workspaces.";
-    el.innerHTML='<div class="empty"><b>Shared workspaces require sign-in.</b> Open Settings to connect to an OmniSocial server.<div class="emptyact"><button type="button" class="btn" data-act="openSettings" data-ev="click">Sign in to the server</button></div></div>';
+    el.innerHTML='<div class="empty"><b>Shared workspaces require sign-in.</b> Once signed in, workspace members will appear here.</div>';
     const au=document.getElementById("team-audit");if(au)au.innerHTML="";
     return;
   }
@@ -3187,13 +3471,16 @@ async function loadWorkspaces(){
   }
   renderComposerWorkspace();loadVerifiedWorkspaceDraft();
   if(document.getElementById("s-queue").classList.contains("active"))preserveFocus(renderPosts);
+  if(document.getElementById("s-calendar").classList.contains("active"))preserveFocus(renderCal);
   return workspaces;
 }
 async function switchWorkspace(id){
+  window.OmniWhatsAppInbox?.leave();
   workspaceId=+id||null;teamOwnerInfo=null;teamMembers=[];paintInviteOut();
   try{workspaceId?localStorage.setItem("sm-workspace-id",String(workspaceId)):localStorage.removeItem("sm-workspace-id")}catch(e){}
   const cur=workspaces.find(w=>w.id===workspaceId);if(cur)myRole=cur.role;
   await loadTeam();await loadConnections();
+  if(document.getElementById("s-whatsapp")?.classList.contains("active"))void window.OmniWhatsAppInbox?.enter();
 }
 async function mergeTeamPosts(){
   const seq=++loadSeq.merge;
@@ -3267,6 +3554,7 @@ async function mergeTeamPosts(){
     });
     if(changed)store.set("sm-posts",posts); // Persists only Personal posts; shared content stays in session memory.
     if(changed||document.getElementById("s-queue").classList.contains("active")){renderPosts();renderDash();}
+    if(changed&&document.getElementById("s-calendar").classList.contains("active"))preserveFocus(renderCal);
   }catch(e){/* team posts na ayen to local queue waisi hi chalti hai */}
 }
 async function viewDeliveryStatus(postId){
@@ -3281,9 +3569,10 @@ async function loadPublishQueue(postId){
   const exact=serverId(postId);
   const el=document.getElementById("publish-queue");if(!el)return;
   const token=backend.token;
+  const back='<div class="row mb4"><button type="button" class="ghost small" data-act="loadPublishQueue" data-ev="click">Show all delivery activity</button></div>';
   if(!token){
     heldDeliveryPosts.clear();
-    el.innerHTML='<div class="empty"><b>Not signed in.</b> Publish manually, or sign in to your server to see scheduler activity.<div class="emptyact"><button type="button" class="ghost" data-act="openSettings" data-ev="click">Sign in to the server</button></div></div>';
+    el.innerHTML='<div class="empty"><b>Not signed in.</b> Publish manually, or sign in to your server to see scheduler activity.<div class="emptyact"><button type="button" class="ghost" data-act="openSettings" data-ev="click" data-args="[true]">Sign in to the server</button></div></div>';
     return;
   }
   try{
@@ -3301,7 +3590,7 @@ async function loadPublishQueue(postId){
     }
     preserveFocus(()=>{renderPosts();renderDash();});
     const label={published:"Published",copy_paste:"Manual publishing required",failed:"Failed",queued:"Queued"};
-    const back='<div class="row mb4"><button type="button" class="ghost small" data-act="loadPublishQueue" data-ev="click">Show all delivery activity</button></div>';
+
     const html=rows.length?rows.slice(0,20).map(q=>{
       const verification=q.verification_required;
       const detail=String(q.detail||"").replace(/^delivery-verification-required:\s*/,"");
@@ -3314,26 +3603,26 @@ async function loadPublishQueue(postId){
         ${verification?`<div class="desc">${summary}${evidenceId?" Provider post ID: "+esc(evidenceId):""} The saved post may differ from what was submitted.</div>`
           :detail?`<div class="desc">${esc(detail.replace(/provider_post_id:/g,"Provider post ID:"))}</div>`:""}</div>
         ${q.can_retry===true&&q.state==="failed"&&!verification&&!heldDeliveryPosts.has(Number(q.post_id))
-          ?`<div class="acts"><button type="button" class="plain" data-act="retryPublish" data-ev="click" data-args='[${serverId(q.post_id)},"$this"]'>Retry publishing</button></div>`:""}</div>`;
+          ?`<div class="acts"><button type="button" class="plain" data-act="retryPublish" data-ev="click" data-args='[${serverId(q.post_id)},"$this",${exact||0}]'>Retry publishing</button></div>`:""}</div>`;
     }).join(""):'<div class="empty"><b>No delivery activity found.</b> The scheduler has not reported an attempt for this selection.</div>';
     el.innerHTML=(exact?back:"")+html;
   }catch(e){
     if(seq!==loadSeq.queue||token!==backend.token)return;
-    el.innerHTML=errorRow("Could not load publishing status.","Refresh to check the latest server activity.","loadPublishQueue");
+    el.innerHTML=(exact?back:"")+errorRow("Could not load publishing status.",exact?"Try again for this post, or switch back to all delivery activity.":"Refresh to check the latest server activity.","loadPublishQueue",exact?[exact]:null);
   }
 }
-async function retryPublish(postId,btn){
+async function retryPublish(postId,btn,returnScope){
   if(heldDeliveryPosts.has(Number(postId)))return toast("Delivery is unconfirmed. Review the original attempt before publishing again.");
   return withBusy(btn,async()=>{
     if(!(await askConfirm("Queue another publishing attempt for this post? The scheduler may send it when eligible.",{safeDefault:true})))return;
     try{const d=await beFetch("/api/queue/"+postId+"/retry",{method:"POST",body:"{}"});
-      toast(d.cleared>0?"Post queued for another publishing attempt.":"No new attempt was queued.");await loadPublishQueue();
+      toast(d.cleared>0?"Post queued for another publishing attempt.":"No new attempt was queued.");await loadPublishQueue(returnScope);
     }catch(e){
       toast(e.status===403?"Only an owner or admin can retry a team post."
         :e.status===409?"Delivery is unconfirmed. Review the original attempt before publishing again."
         :e.status===400?"This post is no longer eligible to retry."
         :"Could not queue another attempt. Refresh publishing status.");
-      await loadPublishQueue();
+      await loadPublishQueue(returnScope);
     }
   });
 }
@@ -3370,7 +3659,7 @@ async function refreshWorkspaceOnFocus(){
   if(!backend.token||document.visibilityState==="hidden"||document.querySelector("dialog[open]")
     ||workspaceRecheckBusy||Date.now()<nextWorkspaceRecheck)return;
   const active=document.querySelector(".section.active")?.id;
-  if(!["s-team","s-queue","s-composer","s-accounts","s-connect"].includes(active))return;
+  if(!["s-team","s-queue","s-composer","s-accounts","s-connect","s-calendar"].includes(active))return;
   nextWorkspaceRecheck=Date.now()+1500;workspaceRecheckBusy=true;
   try{
     if(active==="s-team")await loadTeam();
@@ -3684,10 +3973,16 @@ async function addOutreach(){
   if(!brand)return toast(/\/|:\/\//.test(brandEl.value)?"Enter a brand name or handle, not a profile URL.":"Enter the brand name."); /* Cycle 34 (841) */
   if(charCount(brand)>120||charCount(preserveText(document.getElementById("o-issue").value))>1000 /* Cycle 32 (799) */) /* Cycle 18 (490) */
     return toast("Use at most 120 characters for the brand and 1,000 for the website issue."); /* Cycle 14 (384) */
-  if(brand.startsWith("@")&&badHandleShape(brand))return toast("Brand sirf @handle ya naam likho, ajeeb nishan wala handle nahi chalta"); /* Cycle 37 (901) */
+  if(brand.startsWith("@")&&badHandleShape(brand))return toast("Enter a brand name or a valid @handle."); /* Cycle 37 (901) */
   if(hasBadChars(brandEl.value)||hasBadChars(document.getElementById("o-issue").value)) /* Cycle 36 (878) */
     return toast("Remove hidden control characters or paste plain text.");
+  const from=document.getElementById("o-from"),sender=from.value;
+  if(!savedOutreachAccounts().includes(sender)){
+    from.focus();return toast("Choose a saved sending account before recording a message.");
+  }
   if(!await allowOutreachStatus(brand))return;
+  if(sender!==from.value||!savedOutreachAccounts().includes(sender))
+    return toast("The sending account changed. Choose the correct account and try again.");
   // Cycle 7 (225): duplicate brand add nahi hota. Pehle confirm par
   // add ho jata tha, phir backend sync poora ruk jata tha.
   if(outreach.some(x=>normSearch(normBrand(x.brand))===normSearch(brand))) /* Cycle 27 (705) */
@@ -3696,14 +3991,14 @@ async function addOutreach(){
   const today=(dateEl&&dateEl.value)||karachiDate();
   if(!validDate(today)||today>karachiDate())return toast("Enter today’s date or an earlier message date."); /* Cycle 21 (562) */
   if(outreach.length>=5000)return toast("The brand list is full (5,000). Remove old entries first."); /* Cycle 34 (853) */
-  outreach.push({id:uid(),brand:brand,from:document.getElementById("o-from").value,
+  outreach.push({id:uid(),brand:brand,from:sender,
     date:today,status:"sent",statusDate:today,statusDates:{sent:today},
     website_issue:preserveText(document.getElementById("o-issue").value),note:"",reply:"",next_action:""}); /* Cycle 32 (799) */
   if(!store.set("sm-outreach",outreach)){outreach.pop();return;}
   brandEl.value="";document.getElementById("o-issue").value="";
   if(dateEl)dateEl.value=karachiDate();
   renderOutreach();renderDash();brandEl.focus();
-  toast(brand+" added and marked Message sent.");
+  toast("Sent message recorded for "+brand+". OmniSocial did not send it.");
 }
 function outreachHTML(o){
   const days=daysSince(o.date);
@@ -4019,8 +4314,8 @@ function setAnalyticsRange(days){analyticsRange=days;
 function selectAnalyticsPlatform(name){analyticsPlatform=analyticsPlatform===name?"":name;renderStats();
   const d=document.getElementById("an-detail");if(d&&analyticsPlatform)d.scrollIntoView({behavior:scrollMotion(),block:"nearest"});}
 function statsInRange(){
-  if(!analyticsRange)return stats.slice();
   const today=karachiDate(); /* Cycle 21 (562) */
+  if(!analyticsRange)return stats.filter(x=>x.date<=today);
   const cutStr=addDaysISO(today,-(analyticsRange-1))||"0000-01-01"; /* Cycle 33 (832) */
   return stats.filter(x=>x.date>=cutStr&&x.date<=today);
 }
@@ -4047,7 +4342,8 @@ function sparkline(series,color){
   return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="Followers over time, from ${fmtNum(vals[0])} to ${fmtNum(vals[vals.length-1])}"><polyline points="${pts}" fill="none" stroke="${esc(color||"var(--color-accent)")}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 }
 function renderAnalytics(){
-  const rows=statsInRange();
+  const rows=statsInRange(),today=karachiDate();
+  const datedStats=stats.filter(x=>x.date<=today),futureCount=stats.length-datedStats.length;
   const cardsEl=document.getElementById("an-cards"),totEl=document.getElementById("an-totals"),
         detEl=document.getElementById("an-detail"),cmpEl=document.getElementById("an-compare");
   if(!cardsEl)return;
@@ -4061,17 +4357,17 @@ function renderAnalytics(){
     // Range se purana aakhri record chhupta nahi: accounts saaray
     // records se atay hain, range se bahar wala "purana record" label
     // ke saath dikhta hai.
-    const accounts=[...new Map(stats.filter(x=>x.platform===def.name)
+    const accounts=[...new Map(datedStats.filter(x=>x.platform===def.name)
       .map(x=>[normAcc(x.account),x.account||""])).values()];
     (accounts.length?accounts:[""]).forEach(account=>{
       const series=rows.filter(x=>x.platform===def.name&&normAcc(x.account)===normAcc(account))
         .slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
-      const allSeries=stats.filter(x=>x.platform===def.name&&normAcc(x.account)===normAcc(account))
+      const allSeries=datedStats.filter(x=>x.platform===def.name&&normAcc(x.account)===normAcc(account))
         .slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
       const latest=series[series.length-1]||allSeries[allSeries.length-1]||null;
       const stale=!!(latest&&!series.length);
       const prevBefore=analyticsRange&&series.length
-        ? stats.filter(x=>x.platform===def.name&&normAcc(x.account)===normAcc(account)&&x.date<series[0].date)
+        ? datedStats.filter(x=>x.platform===def.name&&normAcc(x.account)===normAcc(account)&&x.date<series[0].date)
             .slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0) /* Cycle 18 (491) */.slice(-1) : [];
       data.push({def:def,account:account,key:analyticsKey(def.name,account),
         series:series,latest:latest,stale:stale,
@@ -4083,6 +4379,8 @@ function renderAnalytics(){
   const namedPlats=new Set(data.filter(x=>x.latest&&!x.stale&&x.account).map(x=>x.def.name));
   const withData=data.filter(x=>x.latest&&!x.stale&&(x.account||!namedPlats.has(x.def.name)));
   const staleCount=data.filter(x=>x.stale).length;
+  const excludedTotals=data.filter(x=>x.latest&&!x.stale&&!x.account&&namedPlats.has(x.def.name)).map(x=>x.def.name);
+  const scopeLabel=(name,account)=>account?name+" — "+account:name+" — Platform total (all accounts)";
   const total=(key,label)=>{
     const recorded=withData.filter(x=>x.latest[key]!=null);
     const sum=recorded.length?recorded.reduce((n,x)=>n+x.latest[key],0):null;
@@ -4090,7 +4388,9 @@ function renderAnalytics(){
   };
   totEl.innerHTML=total("followers","Followers from latest records")+total("reach","Reach from latest 7-day snapshots")
     +total("engagement","Engagement from latest 7-day snapshots")+total("posts_count","Posts from latest 7-day snapshots")
-    +(staleCount?`<div><div class="n">${staleCount}</div><div class="l">Older records are outside this date range and excluded from totals.</div></div>`:"");
+    +(staleCount?`<div><div class="n">${staleCount}</div><div class="l">Older records are outside this date range and excluded from totals.</div></div>`:"")
+    +(excludedTotals.length?`<div><div class="l">${esc(excludedTotals.join(", "))}: summary totals use saved named accounts only. Platform totals are excluded to avoid double-counting, so coverage may be partial.</div></div>`:"")
+    +(futureCount?`<div><div class="n">${futureCount}</div><div class="l">Future-dated records are excluded from totals and exports. Use Review future-dated records below to correct the dates.</div></div>`:"");
   cardsEl.innerHTML=data.map(({def,account,key,series,latest,growth,stale})=>{
     const sel=analyticsPlatform===key;
     if(!latest)return `<button type="button" class="an-card" aria-pressed="${sel}" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(key)}"]'>
@@ -4098,7 +4398,7 @@ function renderAnalytics(){
       <span class="nodata dblock">No records yet. Select a card and enter the first record below.</span></button>`;
     const rate=metricRate(latest);
     return `<button type="button" class="an-card" aria-pressed="${sel}" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(key)}"]'>
-      <span class="pname">${esc(def.name)}${account?" — "+esc(account):""}</span>
+      <span class="pname">${esc(scopeLabel(def.name,account))}</span>
       <span class="big dblock">${fmtNum(latest.followers)}</span>
       <span class="lbl">followers · ${growthHTML(growth)}</span>
       <span class="mini"><span>Reach <b>${fmtNum(latest.reach)}</b></span><span>Engagement <b>${fmtNum(latest.engagement)}</b>${rate!==null?" ("+rate+"%)":""}</span><span>Posts <b>${fmtNum(latest.posts_count)}</b></span></span>
@@ -4110,14 +4410,14 @@ function renderAnalytics(){
   const chosen=data.find(x=>x.key===analyticsPlatform);
   if(chosen&&chosen.latest&&chosen.stale){
     detEl.innerHTML=`<div class="panel an-detail">
-      <div class="title an-title">${esc(chosen.def.name)}${chosen.account?" — "+esc(chosen.account):""}</div>
+      <div class="title an-title">${esc(scopeLabel(chosen.def.name,chosen.account))}</div>
       <p class="sub an-sub">The record for ${esc(chosen.latest.date)} is outside this range. It reported ${fmtNum(chosen.latest.followers)} followers. Add a record to update the trend.</p>
       <div class="emptyact"><button type="button" class="btn" data-act="focusStatForm" data-ev="click" data-args='["${escArg(chosen.def.name)}","${escArg(chosen.account)}"]'>Add record</button></div></div>`;
   }else if(chosen&&chosen.latest){
     const detailSeries=chosen.series.slice(-60); /* Cycle 30 (771): hazaaron column nahi bantay */
     const max=Math.max.apply(null,detailSeries.map(x=>x.followers).concat([1]));
     detEl.innerHTML=`<div class="panel an-detail">
-      <div class="title an-title">${esc(chosen.def.name)}${chosen.account?" — "+esc(chosen.account):""}</div>
+      <div class="title an-title">${esc(scopeLabel(chosen.def.name,chosen.account))}</div>
       <p class="sub an-sub">${fmtNum(chosen.latest.followers)} followers, ${growthHTML(chosen.growth)}. Reach ${fmtNum(chosen.latest.reach)}, engagement ${fmtNum(chosen.latest.engagement)}, posts ${fmtNum(chosen.latest.posts_count)}.</p>
       ${chosen.series.length>60?`<p class="sub an-sub">The chart shows the latest 60 of ${chosen.series.length} records.</p>`:""}
       <div class="chart" role="img" aria-label="${esc(chosen.def.name)} followers chart: ${detailSeries.map(x=>esc(x.date)+" "+fmtNum(x.followers)).join(", ")}">
@@ -4133,7 +4433,7 @@ function renderAnalytics(){
     <th>Platform</th><th class="num">Followers</th><th class="num">Growth</th><th class="num">Reach</th>
     <th class="num">Engagement</th><th class="num">Engagement %</th><th class="num">Posts</th><th>Last record</th></tr></thead>
     <tbody>${sorted.map(({def,account,key,latest,growth,stale})=>latest?`<tr class="${analyticsPlatform===key?"sel":""}">
-      <td><button type="button" class="plain" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(key)}"]'>${esc(def.name)}${account?" — "+esc(account):""}</button></td>
+      <td><button type="button" class="plain" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(key)}"]'>${esc(scopeLabel(def.name,account))}</button></td>
       <td class="num">${fmtNum(latest.followers)}</td>
       <td class="num">${growth?(growth.diff>0?`<span class="an-up">+${fmtNum(growth.diff)}</span>`:growth.diff<0?`<span class="an-down">-${fmtNum(Math.abs(growth.diff))}</span>`:"0"):"—"}</td>
       <td class="num">${fmtNum(latest.reach)}</td><td class="num">${fmtNum(latest.engagement)}</td>
@@ -4198,22 +4498,67 @@ function exportAnalyticsCSV(){
 }
 async function refreshLiveAnalytics(btn){return withBusy(btn,()=>refreshLiveAnalyticsInner());}
 async function refreshLiveAnalyticsInner(){
-  if(typeof backend==="undefined"||!backend.token)
-    return toast("Sign in and connect a provider to request live results. Until then, enter records manually.");
+  const status=document.getElementById("analytics-refresh-status");
+  const message=document.getElementById("analytics-refresh-message");
+  const show=(value)=>{status.hidden=false;message.textContent=value;};
+  if(!backend.token) return show("Sign in in Settings and check Connections. You can record metrics manually while live analytics is unavailable.");
+  const {url,token,email}=backend;
+  const scope=(url||"")+"|"+(email||"");
+  const sameSession=()=>backend.url===url&&backend.token===token&&backend.email===email;
+  const ownerMatches=()=>!localDataTotal()||localOwnerScope()===scope;
+  if(!ownerMatches()) return show("This browser’s records aren’t confirmed for this account. Review local data in Settings before refreshing.");
+  show("Checking your analytics connection…");
   try{
+    // A legacy server must never receive an unscoped refresh from this UI.
+    const capability=await beFetch("/api/analytics/summary?days=7");
+    if(!sameSession())return;
+    if(!capability.configured||capability.refresh_scope!=="verified_owner")
+      return show("No live analytics source is connected to this verified account. Check Connections or record metrics manually.");
     const data=await beFetch("/api/analytics/refresh",{method:"POST",body:"{}"});
-    if(!data.ok){toast(data.status==="not_connected"?"No live analytics provider is configured. You can still enter records manually.":(data.message||"No provider results were saved."));return;}
-    toast("Provider records saved on your server: "+(data.saved||[]).join(", ")+". Use Settings to download them to this browser.");
-  }catch(e){toast(e.message);}
+    if(!sameSession())return;
+    if(!data.ok||!Array.isArray(data.records))
+      return show("No new analytics records were saved. Check Connections or keep recording metrics manually.");
+    if(!ownerMatches()) return show("Server records were saved, but the browser data changed accounts. Nothing was merged.");
+    const byKey=new Map(stats.map(row=>[statRecordKey(row),row]));
+    let merged=0, kept=0;
+    for(const record of data.records.slice(0,100)){
+      const [row]=sanitizeStats([record?.row]);
+      if(!row||row.source!=="api")continue;
+      const key=statRecordKey(row), current=byKey.get(key);
+      if(current){
+        const [previous]=sanitizeStats([record.previous]);
+        if(editingStat===current||current.source!=="api"||!previous||
+            JSON.stringify(current)!==JSON.stringify(previous)){kept++;continue;}
+      }else if(byKey.size>=5000){kept++;continue;}
+      byKey.set(key,row);merged++;
+    }
+    if(merged){
+      const next=[...byKey.values()];
+      if(!store.set("sm-stats",next)) return show("Server refreshed, but this browser could not save the results. Local records were not replaced.");
+      stats=next;setLocalOwner();renderStats();renderDash();
+    }
+    show((merged?plural(merged,"live record","live records")+" updated in Analytics.":"No local records were replaced.")+
+      (kept?" Existing local records were kept.":"")+
+      (data.skipped?.length?" The server skipped some records.":""));
+  }catch(error){
+    const expired=backend.url===url&&backend.email===email&&!backend.token&&error.analyticsSessionExpired===true;
+    if(!sameSession()&&!expired)return;
+    show(error.status===401||expired
+      ?"Your session expired. Sign in again in Settings. Local records are unchanged."
+      :"Live refresh could not finish. Try again or check Connections. Local records are unchanged.");
+  }
 }
 
 function renderStats(){
   const el=document.getElementById("stats");
   renderAnalytics();
   const rows=matchingAnalyticsRecords();
+  const today=karachiDate(),future=stats.map((s,idx)=>({s,idx})).filter(({s})=>s.date>today);
   const exportButton=document.querySelector('[data-act="exportAnalyticsCSV"]');
   if(exportButton){exportButton.disabled=!rows.length;exportButton.textContent=rows.length?"Export CSV ("+rows.length+")":"Export CSV";}
-  if(!stats.length){el.innerHTML='<div class="empty"><b>No records yet.</b> Choose a platform or add a record to track growth.<div class="emptyact"><button type="button" class="btn" data-act="focusStatForm" data-ev="click" data-args=\'[\"Instagram\"]\'>Add first record</button></div></div>';setCount("a-count","");renderNavCounts();return;}
+  const futureBox=document.getElementById("analytics-future");
+  futureBox.hidden=!future.length;
+  if(!stats.length){futureBox.replaceChildren();el.innerHTML='<div class="empty"><b>No records yet.</b> Choose a platform or add a record to track growth.<div class="emptyact"><button type="button" class="btn" data-act="focusStatForm" data-ev="click" data-args=\'[\"Instagram\"]\'>Add first record</button></div></div>';setCount("a-count","");renderNavCounts();return;}
   const max=Math.max.apply(null,rows.map(({s})=>s.followers).concat([1]));
   /* Cycle 31 (792): record list pehlay 200, search/filter se baqi */
   const shownRows=rows.slice(0,200);
@@ -4229,7 +4574,7 @@ function renderStats(){
       prevByIdx.set(idx,byKey.get(k)||null);
       byKey.set(k,x);
     });
-  el.innerHTML=shownRows.length?shownRows.map(({s,idx})=>{ /* Cycle 31 (792) */
+  const mainRows=shownRows.length?shownRows.map(({s,idx})=>{ /* Cycle 31 (792) */
     const prev=prevByIdx.get(idx);
     const diff=prev?(+s.followers)-(+prev.followers):null;
     const growth=diff===null?"":diff>0?`, change since last record: <span class="ok">${diff.toLocaleString("en")} more</span>`:diff<0?`, change since last record: <span data-dyn="color:var(--color-danger)">${Math.abs(diff).toLocaleString("en")} fewer</span>`:", no change since the last record";
@@ -4239,6 +4584,9 @@ function renderStats(){
     <div class="bar mw420" role="img" aria-label="${esc(s.platform)} followers ${Number(s.followers).toLocaleString("en")}"><i data-dyn="width:${Math.max(0,Math.min(100,Math.round((+s.followers||0)/max*100)))}%"></i></div>
   </div><div class="acts"><button type="button" class="plain" data-act="editStat" data-ev="click" data-args='[${idx}]'>Edit</button><button type="button" class="plain" data-fkey="stat-del-${idx}" data-act="delStat" data-ev="click" data-args='[${idx}]'>Delete</button></div></div>`;}).join(""):
     '<div class="empty"><b>No matching records.</b> Try changing the date range, search or filters.</div>';
+  const delayed=future.slice(0,50);
+  el.innerHTML=mainRows;
+  futureBox.innerHTML=future.length?`<details class="panel"><summary>Review future-dated records (${future.length})</summary><p class="hintline">These are not included in analytics or CSV exports until their dates are no longer in the future.</p>${delayed.map(({s,idx})=>`<div class="row"><div class="main"><span>${esc(s.date)} · ${esc(s.platform)} · ${esc(s.account||"Platform total")}</span></div><button type="button" class="plain" data-act="editStat" data-ev="click" data-args='[${idx}]'>Edit date</button></div>`).join("")}${future.length>delayed.length?`<p class="hintline">The first 50 are shown.</p>`:""}</details>`:"";
   renderNavCounts();
 }
 function delStat(idx){const removed=stats[idx];if(!removed)return;
@@ -4412,7 +4760,8 @@ function exportData(){
     try{const v=localStorage.getItem(k);if(v!==null)extra[k]=JSON.parse(v);}catch(e){}});
   const personal=posts.filter(p=>!p.workspace_id);
   const current=editId?preEditDraft:collectComposerDraft();
-  const draft=draftHasContent(current)&&!current.workspace?safeBackupDraft(current):null;
+  const personalDraft=draftHasContent(current)&&!current.workspace?current:store.get("sm-composer-draft-v2",null);
+  const draft=draftHasContent(personalDraft)?safeBackupDraft(personalDraft):null;
   const localIds=new Set(personal.map(x=>String(x.id)));
   const localAssignees=Object.fromEntries(Object.entries(assignees).filter(([id])=>localIds.has(id)));
   const backup={version:1,scope:"personal",exportedAt:new Date().toISOString(),posts:personal.map(personalBackupPost),
@@ -4503,7 +4852,8 @@ function importData(input){
     }
     const liveDraft=editId?preEditDraft:collectComposerDraft();
     let restoredDraft=has("draft")?safeBackupDraft(d.draft):null;
-    if(!draftHasContent(restoredDraft)||liveDraft?.workspace)restoredDraft=null;
+    const draftDeferred=!!liveDraft?.workspace&&draftHasContent(restoredDraft);
+    if(!draftHasContent(restoredDraft)||draftDeferred)restoredDraft=null;
     if(restoredDraft){
       categories.push("1 Composer draft");
       if(draftHasContent(liveDraft))replaced.push("the current Composer draft");
@@ -4512,7 +4862,7 @@ function importData(input){
     const theme=["light","dark"].includes(d.settings?.theme)?d.settings.theme:null;
     const preferences=validateBackupPreferences(d.extra);
     if(theme||Object.keys(preferences).length)categories.push("personal preferences");
-    if(!categories.length)return toast("No restorable personal data found. Nothing was imported.");
+    if(!categories.length)return toast(draftDeferred?"Switch the Composer to Personal, then choose the backup again to restore its draft. Your Team draft has not changed.":"No restorable personal data found. Nothing was imported.");
     const savedState=JSON.stringify(snapshotAll());
     const currentComposer=JSON.stringify(liveDraft);
     const attachmentCount=restoredPosts.filter(p=>/^data:/.test(p.media||"")).length;
@@ -4521,6 +4871,7 @@ function importData(input){
       +(dropped?" "+plural(dropped,"invalid or duplicate record","invalid or duplicate records")+" will be skipped.":"")
       +(attachmentCount?" Includes "+plural(attachmentCount,"device attachment","device attachments")+".":"")
       +(teamIgnored?" "+plural(teamIgnored,"Team post is","Team posts are")+" excluded.":"")
+      +(draftDeferred?" The Personal draft will be skipped. To restore it, cancel and switch the Composer to Personal first.":"")
       +(paused?" "+plural(paused,"queued post returns","queued posts return")+" as drafts.":"")
       +" Unlisted categories and sign-in settings stay unchanged.",{safeDefault:true})))return;
     const snapshot=snapshotAll();
@@ -4558,6 +4909,7 @@ function importData(input){
     }
     renderAll();
     toast("Backup restored."
+      +(draftDeferred?" The Personal draft was skipped; switch the Composer to Personal before restoring it.":"")
       +(changedPrefs?" Reload to apply restored account and schedule preferences.":"")
       +(settingsFailed?" Some preferences could not be saved.":"")
       +(restoredDraft&&draftSaveFault?" Copy the restored draft before closing this tab.":""));
@@ -4642,17 +4994,19 @@ function paintComposerMedia(value){
   const link=document.getElementById("p-media"),remove=document.getElementById("remove-media");
   link.hidden=local;
   remove.hidden=!value&&!draftMediaNeedsReattach;
+  remove.textContent=!value&&draftMediaNeedsReattach?"Continue without media":"Remove media";
   document.getElementById("attached-media").textContent=local
     ?(localMediaName||(/^data:video\//i.test(value)?"Attached video":"Attached image"))+" • stored in this browser only"
-    :"";
+    :!value&&draftMediaNeedsReattach?"Your previous attachment was not restored. Reattach it or add a media link.":"";
 }
 function removeComposerMedia(){
+  const missing=draftMediaNeedsReattach&&!document.getElementById("p-media").value;
   mediaRevision++;localMediaName="";draftMediaNeedsReattach=false;
   const link=document.getElementById("p-media");
   link.value="";
   document.getElementById("p-media-file").value="";
   clearChangedComposerFieldError("p-media","remove-media");
-  renderPreview();saveComposerDraft();link.focus();toast("Media removed.");
+  renderPreview();saveComposerDraft();link.focus();toast(missing?"This post will be saved without media.":"Media removed.");
 }
 function loadMediaPreview(btn){
   const box=btn.closest(".pv-media-box");
@@ -4680,18 +5034,19 @@ const pvInfo=plat=>PLATFORM_DEFS.find(p=>p.name===plat)||PLATFORM_DEFS[0];
 const pvTags=t=>esc(t).replace(/(^|[^\p{L}\p{N}_\/:.;#])(#(?=[\p{L}\p{N}_]*[\p{L}_])[\p{L}\p{N}_]+)/gu,'$1<span class="pv-tag">$2</span>'); /* Cycle 35 (856): URL/email wala # aur #123 hashtag nahi, lookbehind bhi nahi (purana Safari) */
 function pvSpecific(plat,text){
   const first=(text||"").split("\n")[0]||"";
-  const map={"YouTube":"<b>Title:</b> "+esc(sliceChars(first,100)||"pehli line title banegi") /* Cycle 32 (798) */+"<br>Use a 1280 × 720 thumbnail and a title under 100 characters.",
+  const map={"YouTube":"<b>Title:</b> "+esc(sliceChars(first,100)||"The first line will be used as the title.") /* Cycle 32 (798) */+"<br>Use a 1280 × 720 thumbnail and a title under 100 characters.",
     "Pinterest":"<b>Board:</b> Choose the destination board in Pinterest.<br>Suggested image size: 1000 × 1500 (2:3).",
     "Reddit":"<b>Subreddit:</b> Choose the subreddit in Reddit and follow its rules.",
     "Instagram":"<b>Photo/Reel:</b> Use 1080 × 1350 for photos or 1080 × 1920 for reels. You can put hashtags in the first comment.",
     "TikTok":"<b>Video:</b> Use 1080 × 1920 for vertical video. Make the point clear in the first two seconds.",
     "LinkedIn Profile":"<b>Tone:</b> Lead with the point, then share the details.",
     "X (Twitter)":"<b>Short caption:</b> Use 280 weighted characters or fewer. Links and some characters count differently.",
-    "WhatsApp Business":"<b>Status/Broadcast:</b> 1080x1920 status, broadcast mein har members ko alag jata hai."};
+    "WhatsApp Business":"<b>WhatsApp:</b> Use WhatsApp Automation for messages and templates. This is not a feed preview."};
   return map[plat]?'<div class="pv-specific">'+map[plat]+"</div>":"";
 }
 const MEDIA_SIZES={"Instagram":"1080x1350 photo, 1080x1920 reel","YouTube":"1280x720 thumbnail, video 1920x1080","TikTok":"1080x1920 video","Pinterest":"1000x1500 pin","LinkedIn Profile":"1200x627 photo","Facebook Page":"1200x630 photo","X (Twitter)":"1600x900 photo"};
 function renderPreview(){
+  paintComposerReview();
   const plat=previewPlatform||document.getElementById("p-platform").value;
   const info=pvInfo(plat),lim=info.limit;
   const choice=captionChoice(plat,document.getElementById("p-text").value,readComposerVariants()),text=choice.text;
@@ -4778,7 +5133,7 @@ document.getElementById("pv-select").addEventListener("change",e=>{previewPlatfo
 ["p-text","p-media","p-comment","p-date","p-time","p-variant-x","p-variant-li","p-variant-li-page"].forEach(id=>{
   document.getElementById(id).addEventListener("input",renderPreview);
 });
-document.getElementById("p-platform").addEventListener("change",()=>{previewPlatform=null;renderAccountSelect();renderPreview();});
+document.getElementById("p-platform").addEventListener("change",()=>{previewPlatform=null;renderAccountSelect();renderPreview();paintComposerReview();});
 document.getElementById("p-account").addEventListener("change",e=>{
   try{localStorage.setItem("sm-account-"+document.getElementById("p-platform").value,e.target.value)}catch(err){}
   paintComposerAccountHint();renderPreview();});
@@ -5168,16 +5523,29 @@ document.getElementById("week").innerHTML=WEEK.map(([d,t])=>
   <span class="week-day">${esc(d)}</span>
   <span class="desc">${esc(t)}</span></div></div>`).join("");
 const draftEl=document.getElementById("p-text");
-try{const dv2=JSON.parse(localStorage.getItem("sm-composer-draft-v2")||"null");
-  if(dv2?.workspace){localStorage.removeItem("sm-composer-draft-v2");localStorage.removeItem("sm-composer-draft");}
+try{personalDraftBase=readPersonalDraftRaw();const dv2=JSON.parse(personalDraftBase||"null");
+  if(dv2?.workspace){localStorage.removeItem(PERSONAL_DRAFT_KEY);localStorage.removeItem("sm-composer-draft");personalDraftBase=null;}
   else if(dv2&&typeof dv2==="object"){window.__pendingDraft=dv2;draftSavedAt=Number(dv2.savedAt)||0;}
   else{const saved=localStorage.getItem("sm-composer-draft");
     if(saved&&!draftEl.value)draftEl.value=saved;}}catch(e){}
+try{
+  const attempt=JSON.parse(sessionStorage.getItem(PERSONAL_CONFLICT_KEY)||"null");
+  if(attempt&&!attempt.workspace){
+    personalDraftConflict=true;
+    window.__pendingDraft=attempt;
+  }
+}catch{}
 function paintDraftState(){
   const el=document.getElementById("draft-state"),discard=document.getElementById("discard-draft");
   if(!el)return;
   const d=collectComposerDraft(),hasDraft=draftHasContent(d);
-  if(discard)discard.hidden=!!editId||!hasDraft;
+  const conflict=personalDraftConflict&&!editId&&!d.workspace;
+  document.getElementById("draft-conflict").hidden=!conflict;
+  if(discard)discard.hidden=!!editId||!hasDraft||conflict;
+  if(conflict){
+    el.textContent="The saved Personal draft changed in another tab. This tab has not replaced it.";
+    return;
+  }
   if(editId){el.textContent="Editing a queued post. Select Save changes to update it.";return;}
   if(d.workspace&&hasDraft){el.textContent=workspaceDraftFault
     ?"Workspace draft was not saved. Keep this tab open or save it to the workspace."
@@ -5195,15 +5563,16 @@ function paintDraftState(){
 }
 ["p-text","p-media","p-comment","p-date","p-time","p-variant-x","p-variant-li","p-variant-li-page"]
   .forEach(id=>document.getElementById(id).addEventListener("input",()=>{
-    if(id==="p-media"){draftMediaNeedsReattach=false;localMediaName="";mediaRevision++;}
+    if(id==="p-media"){localMediaName="";mediaRevision++;}
     saveComposerDraft();
   }));
 window.addEventListener("beforeunload",e=>{
   const draft=collectComposerDraft();
-  if(!draftSaveFault&&!/^data:/.test(draft.media)&&!/^data:/.test(preEditDraft?.media||"")&&!(draft.workspace&&draftHasContent(draft)))return;
+  if(!composerEditChanged()&&!personalDraftConflict&&!draftSaveFault&&!/^data:/.test(draft.media)&&!/^data:/.test(preEditDraft?.media||"")&&!(draft.workspace&&draftHasContent(draft)))return;
   e.preventDefault();e.returnValue=true;
 });
-["p-platform","p-account","p-status","p-type","p-tz","p-workspace","p-assignee","p-recycle"]
+document.getElementById("p-workspace").addEventListener("change",switchComposerDraftScope);
+["p-platform","p-account","p-status","p-type","p-tz","p-assignee","p-recycle"]
   .forEach(id=>document.getElementById(id).addEventListener("change",saveComposerDraft));
 paintDraftState();
 document.getElementById("bulk-text").addEventListener("input",updateBulkCount);
@@ -5314,9 +5683,9 @@ async function clearLocalForNewUser(){
   setTimeout(()=>location.reload(),700);
 }
 async function claimLocalData(){
-  if(!(await askConfirm("Pakka ye local data isi account ("+(backend.email||"")+") ka hai? Phir push bina rok ke chalega.")))return;
+  if(!(await askConfirm("Assign this browser’s local data to "+(backend.email||"")+"? You can then upload it to this account.")))return;
   setLocalOwner();paintSyncBanner();
-  toast("OK, ye data isi account ka mana jayega");
+  toast("Local data assigned to this account.");
 }
 function setSync(state,msg){
   const dot=document.getElementById("sync-dot"),txt=document.getElementById("sync-text");
@@ -5329,11 +5698,12 @@ function syncIdle(){
 }
 function syncDone(what){
   const t=new Date().toLocaleTimeString("en",{hour:"numeric",minute:"2-digit"});
-  setSync("on",what+" "+t+" par");
+  setSync("on",what+" at "+t);
 }
 function beSave(){return store.set("sm-backend",backend);}
 let authEpoch=0;
 function clearWorkspaceSession(){
+  window.OmniWhatsAppInbox?.leave();
   authEpoch++;clearWorkspaceDraftStorage();
   const composer=collectComposerDraft(),editingTeam=editId&&posts.some(p=>p.id===editId&&p.workspace_id);
   const personalStash=preEditDraft&&!preEditDraft.workspace?preEditDraft:store.get("sm-composer-draft-v2",null);
@@ -5357,6 +5727,7 @@ function clearWorkspaceSession(){
   document.getElementById("share-created")?.remove();
   cmdCache=null;cmdItems=[];renderConnect();renderTeam();renderComposerWorkspace();
   renderPosts();renderCal();renderDash();renderMediaLinks();renderNavCounts();paintDraftState();
+  if(currentSection==="whatsapp")window.OmniWhatsAppInbox?.enter();
 }
 window.addEventListener("storage",event=>{
   if(event.key!=="sm-backend"||!backend.token)return;
@@ -5422,9 +5793,9 @@ async function beFetch(path,opts){
       setSync("err","Your server session expired. Sign in again in Settings.");
       beStatus("Your session expired. Sign in again. Local data is safe.");
       renderConnect();renderTeam();renderComposerWorkspace();
-      throw new Error("Your session expired. Sign in again.");
+      throw Object.assign(new Error("Your session expired. Sign in again."),{status:401,analyticsSessionExpired:true});
     }
-    setSync("err","The server rejected the request. See Settings for details.");throw Object.assign(new Error(data.error||("Server response: "+res.status)),{status:res.status});
+    setSync("err","The server rejected the request. See Settings for details.");throw Object.assign(new Error(data.error||("Server response: "+res.status)),{status:res.status,code:data.code});
   }
   return data;
 }
@@ -5461,7 +5832,12 @@ async function backendAuthInner(mode){
     try{localStorage.setItem("sm-sync-hashes",JSON.stringify({scope:backend.url+"|"+(backend.email||""),map:{},version:null}))}catch(e){}
     loadConnections();loadTeam();refreshOutreachBlocks();
     toast(mode==="register"?"Account created and signed in.":"Signed in.");
-  }catch(e){beStatus("Request failed: "+e.message);toast(e.message);}
+  }catch(e){
+    const hint=mode==="register"&&e.code==="registration_closed"&&incomingInvite
+      ?"Account creation is disabled on this server. If you do not have an account, contact the person who invited you. Keep your invitation link and return after you have access."
+      :e.message;
+    beStatus("Request failed: "+hint);toast(hint);
+  }
 }
 async function backendLogout(){
   const composer=collectComposerDraft();
@@ -5868,6 +6244,22 @@ setInterval(()=>{if(document.hidden||!document.getElementById("s-dashboard").cla
   if(dash.querySelector("details[open]"))return;
   renderDash();},60000);
 const shortcutsDlg=document.getElementById("shortcuts");
+const sidebarToggle=document.getElementById("sidebar-toggle");
+function setCompactSidebar(compact,save=false){
+  document.documentElement.dataset.sidebar=compact?"compact":"expanded";
+  const label=compact?"Expand sidebar":"Collapse sidebar";
+  sidebarToggle.setAttribute("aria-expanded",String(!compact));
+  sidebarToggle.setAttribute("aria-label",label);
+  sidebarToggle.title=label;
+  for(const row of document.querySelectorAll("#nav button")){
+    const title=row.querySelector(".shell-nav-label")?.textContent?.trim();
+    if(title&&compact)row.title=title;
+    else if(title)row.removeAttribute("title");
+  }
+  if(save)try{localStorage.setItem("sm-nav-compact",compact?"1":"0");}catch{}
+}
+try{setCompactSidebar(localStorage.getItem("sm-nav-compact")==="1");}catch{setCompactSidebar(false);}
+sidebarToggle.addEventListener("click",()=>setCompactSidebar(document.documentElement.dataset.sidebar!=="compact",true));
 document.getElementById("shortcuts-btn").addEventListener("click",()=>shortcutsDlg.showModal());
 document.getElementById("shortcuts-close").addEventListener("click",()=>shortcutsDlg.close());
 const shortcutsOff=document.getElementById("shortcuts-off");
@@ -5903,11 +6295,12 @@ function toggleSelect(id,on){on?selectedPosts.add(id):selectedPosts.delete(id);
   const item=document.querySelector('#posts .item[data-post-id="'+id+'"]');
   if(item)item.classList.toggle("selected",on);renderBulkBar();}
 function clearSelect(){selectedPosts.clear();renderPosts();focusQueueSelection();}
-function clearQueueFilters(render=true){saveAssigneeFilter("");queueDate="";document.getElementById("q-search").value="";recycleOnly=false;const qa=document.getElementById("q-assignee");if(qa)qa.value="";const rb=document.getElementById("q-recycle-btn");if(rb)rb.setAttribute("aria-pressed","false");const qw=document.getElementById("q-workspace");if(qw)qw.value="";
-  document.getElementById("q-filter").value="";document.getElementById("q-platform").value="";if(render)renderPosts();}
+function clearQueueFilters(render=true){saveAssigneeFilter("");queueDate="";queueEntryWorkspace=null;document.getElementById("q-search").value="";recycleOnly=false;const qa=document.getElementById("q-assignee");if(qa)qa.value="";const rb=document.getElementById("q-recycle-btn");if(rb)rb.setAttribute("aria-pressed","false");const qw=document.getElementById("q-workspace");if(qw)qw.value="";
+  document.getElementById("q-filter").value="";document.getElementById("q-platform").value="";if(render){saveQueueEntry();renderPosts();}}
 let bulkPostedPending=false;
 function bulkPostBlock(p){
   if(!isLocalPersonalPost(p))return "team or synced posts";
+  if(isMessageOnly(p.platform))return "WhatsApp messages; use WhatsApp Automation";
   if(p.status!=="ready")return "not Ready";
   if(!savedPostAccount(p))return "missing or unavailable account";
   if(clockProblem(p))return "ambiguous or invalid schedule";
@@ -5948,13 +6341,15 @@ async function bulkStatus(status){
   }
   const snap=JSON.parse(JSON.stringify(posts));
   let done=0,skipped=0; /* Cycle 25 (660) */
-  const skipWhy={date:0,limit:0,future:0,comment:0,account:0,overdue:0,synced:0,time:0}; /* Cycle 17 (472) + Cycle 28 (722) */
+  const skipWhy={date:0,limit:0,future:0,comment:0,account:0,overdue:0,synced:0,time:0,messages:0,media:0}; /* Cycle 17 (472) + Cycle 28 (722) */
   let teamSkipped=0;
   const recycleCopies=[];let recycleFull=0; /* Cycle 37 (910) */
   ids.forEach(id=>{const p=posts.find(x=>x.id===id);
     if(p.workspace_id){teamSkipped++;return;}
     if(p.server_id){skipped++;skipWhy.synced++;return;}
     if(p.status===status)return;
+    if(status==="ready"&&isMessageOnly(p.platform)){skipped++;skipWhy.messages++;return;}
+    if(status==="ready"&&readyMediaIssue(p)){skipped++;skipWhy.media++;return;}
     if(status==="ready"&&!p.date){skipped++;skipWhy.date++;return;}
     /* Cycle 15 (410): over the character limit post bulk mein ready/posted
        nahi hoti, warna sync aur scheduler dono par girti thi */
@@ -5984,6 +6379,8 @@ async function bulkStatus(status){
     skipWhy.account?skipWhy.account+" missing or unavailable account":"",
     skipWhy.time?skipWhy.time+" ambiguous or invalid schedule":"",
     skipWhy.overdue?skipWhy.overdue+" overdue; review each post before marking it ready":"",
+    skipWhy.messages?skipWhy.messages+" WhatsApp messages; use WhatsApp Automation":"",
+    skipWhy.media?skipWhy.media+" Reels or Shorts need a video; open Edit":"",
     skipWhy.synced?skipWhy.synced+" synced; update each post individually":""].filter(Boolean).join(", ");
   if(!done)return toast("No posts changed."+(skipped?" "+plural(skipped,"post","posts")+" skipped ("+reasons+").":"")
     +(teamSkipped?" Use the approval workflow to change the status of team posts.":""));
@@ -6051,24 +6448,31 @@ function toggleMore(btn,id){
   if(!open){const first=menu.querySelector("button");if(first)first.focus();}
 }
 document.addEventListener("click",e=>{
-  if(!e.target.closest(".acts"))closeMoreMenus();
+  const chosen=e.target.closest(".more-menu [role=menuitem]");
+  if(chosen)closeMoreMenus(chosen.closest(".acts")?.querySelector('[aria-haspopup="menu"]'));
+  else if(!e.target.closest(".acts"))closeMoreMenus();
 });
 document.addEventListener("keydown",e=>{
   const menu=document.querySelector(".more-menu:not([hidden])");
   if(!menu)return;
   const btn=menu.parentElement.querySelector('[aria-haspopup="menu"]');
-  const items=[...menu.querySelectorAll("button")];
+  if(document.activeElement!==btn&&!menu.contains(document.activeElement))return;
+  const items=[...menu.querySelectorAll('[role="menuitem"]')];
+  if(!items.length)return;
   const i=items.indexOf(document.activeElement);
   if(e.key==="Escape"){e.preventDefault();closeMoreMenus(btn);}
   else if(e.key==="ArrowDown"){e.preventDefault();items[(i+1)%items.length].focus();}
   else if(e.key==="ArrowUp"){e.preventDefault();items[(i-1+items.length)%items.length].focus();}
-  else if(e.key==="Tab"){closeMoreMenus();}
+  else if(e.key==="Home"){e.preventDefault();items[0].focus();}
+  else if(e.key==="End"){e.preventDefault();items.at(-1).focus();}
+  else if(e.key==="Tab"){closeMoreMenus(btn);}
 });
 function skeletonRows(){return '<div class="skel" aria-hidden="true"><i></i><i></i></div>'.repeat(3)+
   '<p class="sr-only" role="status">Loading</p>';}
-function errorRow(title,msg,retry){
+function errorRow(title,msg,retry,args){
+  const attributes=args?` data-args="${esc(JSON.stringify(args))}"`:"";
   return '<div class="errbox"><b>'+esc(title)+'</b> '+esc(msg)+
-  '<div class="emptyact"><button type="button" class="ghost" data-act="'+esc(retry)+'" data-ev="click">Try again</button></div></div>';}
+  '<div class="emptyact"><button type="button" class="ghost" data-act="'+esc(retry)+'" data-ev="click"'+attributes+'>Try again</button></div></div>';}
 
 // Onboarding: sirf jab kaam baqi ho, phir ghayab
 function renderOnboard(){
@@ -6080,17 +6484,16 @@ function renderOnboard(){
   const realConnected=!!backend.token&&connections.some(c=>c.status==="connected");
   const localMark=!backend.token&&connectedAccountCount()>0;
   const steps=[
-    {done:realConnected,title:"Connect an account",sub:localMark?"You marked an account in this browser. The provider has not confirmed a connection.":"Connect an account through a provider. You can also use OmniSocial without a connection and publish manually.",btn:"Connections",go:"connect"},
     {done:posts.length>0,title:"Compose your first post",sub:"Write a caption and choose a platform to preview it.",btn:"Compose",go:"composer"},
-    {done:posts.some(p=>p.status==="ready"||p.status==="posted"),title:"Plan a post",sub:"Choose a date and time, then mark it ready. In local mode you publish it yourself.",btn:"Open queue",go:"queue"}];
+    {done:posts.some(p=>p.status==="ready"||p.status==="posted"),title:"Plan a post",sub:"Choose a date and time, then mark the post ready.",btn:posts.length?"Open queue":"Open composer",go:posts.length?"queue":"composer"},
+    {done:realConnected,title:"Connect an account",sub:localMark?"Saved locally. The provider hasn’t confirmed a connection.":"Optional when you publish manually.",btn:"Connections",go:"connect"}];
   if(steps.every(x=>x.done)){box.innerHTML="";return;}
   if(dismissed){box.innerHTML='<p class="hintline">Setup steps are hidden. '
     +'<button type="button" class="plain" data-act="reopenOnboard" data-ev="click">Show setup steps</button></p>';return;}
-  box.innerHTML=`<div class="onboard"><h2>Get started</h2>
-    <p>Connect an account, compose a post and choose when to publish.</p>
+  box.innerHTML=`<div class="onboard"><div class="onboard-head"><h2>Get started</h2><button type="button" class="plain" data-act="skipOnboard" data-ev="click">Skip for now</button></div>
     <ol>${steps.map(x=>`<li class="${x.done?"done":""}"><div class="step"><b>${esc(x.title)}</b><span>${esc(x.sub)}</span></div>
       ${x.done?'<span class="done-mark">Done</span>':`<button type="button" class="ghost small" data-act="openSection" data-ev="click" data-args='["${escArg(x.go)}"]'>${esc(x.btn)}</button>`}</li>`).join("")}</ol>
-    <div class="row mt4"><button type="button" class="plain" data-act="skipOnboard" data-ev="click">Skip for now</button></div></div>`;
+    </div>`;
 }
 function skipOnboard(){try{localStorage.setItem("sm-onboard-done","1")}catch(e){}renderOnboard();}
 function reopenOnboard(){try{localStorage.removeItem("sm-onboard-done")}catch(e){}renderOnboard();}
@@ -6145,8 +6548,6 @@ renderPlatformChips();renderAccountSelect();renderComposerWorkspace();
 // workspace sirf draft mein rehta hai, agli post par chup chaap nahi lagta
 
 // Bottom nav + Aur sheet (mobile par roz ka kaam angoothay ke paas)
-const MORE_SECTIONS=[["calendar","Calendar"],["outreach","Outreach"],["accounts","Accounts"],
-  ["analytics","Analytics"],["team","Team"],["library","Library"]];
 function syncBottom(name){
   const bottomButtons=[...document.querySelectorAll("#bottomnav button[data-s]")];
   bottomButtons.forEach(b=>{
@@ -6171,11 +6572,6 @@ function syncBottom(name){
 document.querySelectorAll("#bottomnav button[data-s]").forEach(b=>
   b.addEventListener("click",event=>visitNavSection(b,event)));
 const moreSheet=document.getElementById("more-sheet");
-document.getElementById("more-list").innerHTML=MORE_SECTIONS.map(([s,l])=>
-  `<button type="button" class="cmd-item" data-more-section="${esc(s)}" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","${escArg(s)}"]'>${l}</button>`).join("")+
-  `<button type="button" class="cmd-item" data-act="closeAndCmd" data-ev="click" data-args='["more-sheet"]'>Search or run an action</button>
-   <button type="button" class="cmd-item" data-more-section="settings" data-act="closeAndSettings" data-ev="click" data-args='["more-sheet"]'>Settings</button>
-   <button type="button" class="cmd-item" data-act="closeAndTheme" data-ev="click" data-args='["more-sheet"]'>Switch theme</button>`;
 const moreToggle=document.getElementById("more-open");
 moreToggle.setAttribute("aria-expanded","false");
 function showMoreSheet(){
@@ -6183,7 +6579,7 @@ function showMoreSheet(){
   moreToggle.setAttribute("aria-expanded","true");
 }
 moreToggle.addEventListener("click",()=>{
-  if(!history.state?.omniMore)history.pushState({omniSection:currentSection,omniMore:true},"",location.href);
+  if(!history.state?.omniMore)history.pushState({...history.state,omniSection:currentSection,omniMore:true},"",location.href);
   showMoreSheet();
 });
 moreSheet.addEventListener("close",()=>{
@@ -6206,9 +6602,34 @@ function cmdData(){
   items.push({label:"Export backup",where:"Action",run:()=>exportData()});
   items.push({label:"Switch theme",where:"Action",run:()=>themeBtn.click()});
   items.push({label:"Settings",where:"Section",run:()=>document.getElementById("nav-settings").click()});
-  posts.slice().sort((a,b)=>b.id-a.id).forEach(p=>items.push({
-    label:p.platform+" — "+sliceChars(p.text,60) /* Cycle 21 (559) */,sub:STATUS_LABEL[p.status]+(p.date?", "+p.date:""),
-    where:"Post",keywords:[p.text,effectiveVariant(p),p.account,assigneeOf(p)?.name].map(x=>String(x||"").slice(0,4000)).join(" "),run:()=>editPost(p.id)}));
+  const postGroups=new Map();
+  const postRows=posts.slice().sort((a,b)=>b.id-a.id).map(p=>{
+    const label=p.platform+" — "+sliceChars(p.text,60);
+    const detail=[p.account||"No account",STATUS_LABEL[p.status],p.date?[p.date,p.time||""].filter(Boolean).join(" "):""].filter(Boolean).join(" · ");
+    const entry={label,sub:detail,where:"Post",
+      keywords:[p.text,effectiveVariant(p),p.account,assigneeOf(p)?.name].map(x=>String(x||"").slice(0,4000)).join(" "),run:()=>editPost(p.id)};
+    const key=JSON.stringify([label,detail]);
+    const group=postGroups.get(key)||[];
+    group.push({entry,caption:Array.from(p.text||""),id:p.id});postGroups.set(key,group);
+    return entry;
+  });
+  // Add a readable caption fragment only when normal search rows collide.
+  for(const group of postGroups.values())if(group.length>1){
+    const first=group[0].caption;
+    let shared=first.length;
+    for(const row of group){
+      let n=0;while(n<shared&&n<row.caption.length&&first[n]===row.caption[n])n++;
+      shared=n;
+    }
+    const fragments=group.map(row=>row.caption.slice(shared,shared+34).join("").trim()||"End of caption");
+    const shownCounts=new Map();
+    for(const fragment of fragments)shownCounts.set(fragment,(shownCounts.get(fragment)||0)+1);
+    group.forEach((row,i)=>{
+      const fragment=fragments[i];
+      row.entry.sub=(shownCounts.get(fragment)>1?"Post "+row.id+" · ":"")+fragment+" · "+row.entry.sub;
+    });
+  }
+  items.push(...postRows);
   PLATFORMS.forEach((p,i)=>items.push({label:p.name+" "+p.user,where:"Account",
     run:()=>{
       document.getElementById("acc-search").value=p.user;
@@ -6381,13 +6802,29 @@ function closeAndOpen(id,section){
   if(id==="more-sheet")document.getElementById("main")?.focus({preventScroll:true});
 }
 function closeAndCmd(id){closeDialog(id);openCmd();}
-function openSettings(){openSection("settings");}
+function openSettings(focusSignIn=false){
+  openSection("settings");
+  if(focusSignIn===true)requestAnimationFrame(()=>{
+    if(currentSection!=="settings")return;
+    const input=document.getElementById("be-url");
+    if(input?.getClientRects().length){
+      input.scrollIntoView({block:"center",behavior:"instant"});
+      input.focus({preventScroll:true});
+    }
+  });
+}
+function focusComposerReview(){
+  const title=document.getElementById("composer-review-title");
+  title?.scrollIntoView({block:"center",behavior:"instant"});
+  title?.focus({preventScroll:true});
+}
+function closeAndShortcuts(id){closeDialog(id);shortcutsDlg.showModal();}
 function closeAndSettings(id){closeDialog(id);openSettings();}
 function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle").click();}
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function toggleAllPlatforms(){showAllPlatforms=!showAllPlatforms;renderPlatformChips();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,closeAndShortcuts,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta
@@ -6473,7 +6910,6 @@ async function applyTryIt(){
     if(backend.token)candidates.push(...connections.filter(c=>c.platform===platform&&c.status==="connected").map(c=>c.handle));
     return candidates.filter((h,i)=>h&&candidates.findIndex(other=>sameAccount(h,other))===i);
   };
-  const isMessageOnly=platform=>platform==="WhatsApp Business";
   const crossRestriction=()=>editId?"Cross-post applies to new posts, not edits."
     :document.getElementById("p-workspace").value?"Team posts use one account at a time."
     :document.getElementById("p-status").value==="posted"?"Posted records are for one account at a time. Choose Draft or Ready to queue side posts.":"";
@@ -6662,7 +7098,7 @@ async function applyTryIt(){
       renderAccounts();renderConnect();refreshAccountDropdowns();toast("Account updated.");return;}
     if(e.target.closest("#add-account-btn,#composer-add-account")){
       const fromComposer=!!e.target.closest("#composer-add-account");
-      const plat=await askPrompt("Platform name, e.g. Instagram",fromComposer?document.getElementById("p-platform").value:"Instagram");if(plat===null)return;
+      const plat=await askChoice("Choose a platform",fromComposer?document.getElementById("p-platform").value:"",PLATFORM_DEFS.map(d=>d.name));if(!plat)return;
       const userRaw39=await askPrompt("Handle or username, e.g. @yourbrand","");if(userRaw39===null)return;
       const user=userRaw39.trim();
       if(!plat.trim()||!user.trim())return toast("Enter both a platform and a handle.");

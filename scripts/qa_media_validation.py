@@ -100,8 +100,10 @@ with sync_playwright() as pw:
   seed={'sm-backend':{'url':'http://localhost:8794','token':'local-fixture','email':'owner@example.invalid'}}
   c.add_init_script('for(const [k,v] of Object.entries('+json.dumps(seed)+')) localStorage.setItem(k,JSON.stringify(v));')
   p=c.new_page();p.set_default_timeout(4500);p.goto(base+'#composer',wait_until='load');L=p.locator
-  L('#p-text').fill('Shared fixture media only')
+  L('#p-text').fill('Personal fixture stays separate')
   L('#p-workspace').select_option('1')
+  expect(L('#p-text')).to_have_value('')
+  L('#p-text').fill('Shared fixture media only')
   L('#p-media-file').set_input_files(dict(name='fixture.png',mimeType='image/png',buffer=good))
   expect(L('#p-media')).to_have_value(re.compile('^data:'))
   L('#add-post-btn').click()
@@ -112,5 +114,6 @@ with sync_playwright() as pw:
   L('#remove-media').click();L('#p-media').fill('https://media.example.invalid/good.png');L('#add-post-btn').click()
   expect(L('#toast')).to_contain_text('Team post saved')
   assert len(saved)==1 and saved[0]['media']=='https://media.example.invalid/good.png' and saved[0]['workspace_id']==1
+  expect(L('#p-text')).to_have_value('Personal fixture stays separate')
   print(w,'PASS team fixture blocks local attachment before API, preserves caption/photo, submits exact HTTPS URL to fake hosted workspace only.',flush=True)
   c.close()

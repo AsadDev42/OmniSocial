@@ -37,7 +37,7 @@ def toast(p):
 def invite(p,email,role='editor'):
  p.locator('#team-email').fill(email);p.locator('#team-role').select_option(role)
  with p.expect_response(lambda r:r.url.endswith('/invite')) as rr:
-  p.get_by_role('button',name='Create link',exact=True).click()
+  p.get_by_role('button',name='Create invitation link',exact=True).click()
  return rr.value.status
 def row(p,email):
  return p.locator('#team-list .item').filter(has_text=email)
@@ -88,6 +88,7 @@ with sync_playwright() as pw:
   expect(q.locator('#team-accept-details')).to_have_attribute('open','')
   expect(q.locator('#team-status')).to_contain_text('Sign in')
   expect(q.locator('#team-accept-details').get_by_role('button',name='Sign in or create account')).to_be_visible()
+  expect(q.locator('#invite-landing-note')).to_contain_text('contact the person who invited you')
   q.reload();expect(q.locator('#team-accept-ws')).to_have_value(a)
   expect(q.locator('#team-accept-token')).to_have_attribute('type','password')
   assert 'invite_token' not in q.url

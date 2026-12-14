@@ -215,10 +215,11 @@ class PgConversations implements ConversationRepository {
     return rows.length > 0 ? mapConversation(rows[0]) : null;
   }
 
-  async list(): Promise<Conversation[]> {
+  async list(limit?: number): Promise<Conversation[]> {
     const { rows } = await this.exec.query(
       `SELECT id, wa_id, display_name, state, bot_muted, last_message_at, unread_count
-       FROM conversations ORDER BY last_message_at DESC`,
+       FROM conversations ORDER BY last_message_at DESC, id ASC LIMIT $1`,
+      [limit ?? null],
     );
     return rows.map(mapConversation);
   }
@@ -289,13 +290,15 @@ class PgMessages implements MessageRepository {
     return rows.length > 0 ? mapMessage(rows[0]) : null;
   }
 
-  async listByConversation(conversationId: string): Promise<WhatsAppMessage[]> {
+  async listByConversation(conversationId: string, latestLimit?: number): Promise<WhatsAppMessage[]> {
     const { rows } = await this.exec.query(
       `SELECT id, conversation_id, direction, kind, body, media_id, mime_type, filename, status, created_at
-       FROM messages WHERE conversation_id = $1 ORDER BY created_at ASC`,
-      [conversationId],
+       FROM messages WHERE conversation_id = $1
+       ORDER BY created_at ${latestLimit === undefined ? "ASC" : "DESC"}, id ${latestLimit === undefined ? "ASC" : "DESC"}
+       LIMIT $2`,
+      [conversationId, latestLimit ?? null],
     );
-    return rows.map(mapMessage);
+    return (latestLimit === undefined ? rows : rows.reverse()).map(mapMessage);
   }
 
   async updateStatus(id: string, status: MessageStatus): Promise<WhatsAppMessage | null> {

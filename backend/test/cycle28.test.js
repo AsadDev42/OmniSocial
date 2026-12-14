@@ -1,3 +1,4 @@
+const { bindAnalyticsFixture } = require('./analytics-fixture');
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -81,6 +82,7 @@ test('Cycle28 714/715/716: analytics khali record, outreach/inbox tareekh', asyn
     { platform: 'Instagram', account: '@dup28' },
     { platform: 'Instagram', account: '@dup28', followers: 10 },
   ] };
+  bindAnalyticsFixture(db, owner.token);
   const refresh = await call('POST', '/api/analytics/refresh', {}, owner.token);
   assert.strictEqual(refresh.status, 200, JSON.stringify(refresh.json));
   assert.strictEqual(refresh.json.saved.length, 1,

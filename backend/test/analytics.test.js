@@ -1,10 +1,11 @@
+const { bindAnalyticsFixture } = require('./analytics-fixture');
 // Analytics tests: har platform summary, filter, CSV, live hook (not connected + mock source)
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 const { openDb } = require('../src/db');
 const { createApp } = require('../src/app');
 
-let server, base, token, db;
+let server, base, token, db, feedCalls=0;
 const today = new Date().toISOString().slice(0, 10);
 const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
 
@@ -12,11 +13,11 @@ before(async () => {
   db = openDb(':memory:');
   const app = createApp(db, {
     jwtSecret: 'test-secret',
-    fetchImpl: async () => ({
+    fetchImpl: async () => (feedCalls++, {
       ok: true,
       json: async () => ({
         platforms: [
-          { platform: 'Instagram', followers: 6500, reach: 9000, engagement: 450, posts_count: 4 },
+          { platform: 'Instagram', date: today, followers: 6500, reach: 9000, engagement: 450, posts_count: 4 },
           { platform: 'Ghalat Platform', followers: 10 },
         ],
       }),
@@ -32,10 +33,10 @@ before(async () => {
 });
 after(() => { server.close(); delete process.env.ANALYTICS_API_URL; delete process.env.ANALYTICS_API_KEY; });
 
-const call = async (method, path, body) => {
+const call = async (method, path, body, actor=token) => {
   const res = await fetch(base + path, {
     method,
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${actor}` },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await res.text();
@@ -111,9 +112,12 @@ test('live refresh: connect na ho to sach wala jawab, jhoota number nahi', async
 test('live refresh: source connect ho to record save, ghalat platform skip', async () => {
   process.env.ANALYTICS_API_URL = 'https://analytics.example.test/feed';
   process.env.ANALYTICS_API_KEY = 'test-key';
+  bindAnalyticsFixture(db, token);
+  db.prepare("UPDATE stats SET source = 'api' WHERE user_id = ? AND platform = 'Instagram' AND date = ?").run(Number(process.env.ANALYTICS_OWNER_USER_ID), today);
   const r = await call('POST', '/api/analytics/refresh', {});
   assert.strictEqual(r.json.ok, true);
   assert.deepStrictEqual(r.json.saved, ['Instagram']);
+  assert.equal(r.json.records[0].row.followers, 6500);
   assert.strictEqual(r.json.skipped.length, 1);
   const s = await call('GET', '/api/analytics/summary?platform=Instagram');
   assert.strictEqual(s.json.platforms[0].latest.followers, 6500);
@@ -140,4 +144,35 @@ test('CSV can filter exact account, search term and ordering without broadening 
   assert.equal((await call('GET','/api/analytics/export.csv?account=nomatch')).text.trim().split('\n').length,1);
   assert.equal((await call('GET','/api/analytics/export.csv?sort=invalid')).status,400);
   assert.equal((await call('GET','/api/analytics/export.csv?account=a&account=b')).status,400);
+});
+
+test('global provider must never reach distinct unbound users or overwrite manual metrics', async () => {
+  const second = await call('POST', '/api/auth/register', { email:'second-analytics@example.test', password:'password123' });
+  assert.equal(second.status, 201);
+  const third = await call('POST', '/api/auth/register', { email:'third-analytics@example.test', password:'password123' });
+  assert.equal(third.status, 201);
+  delete process.env.ANALYTICS_OWNER_USER_ID;
+  const calls = feedCalls;
+  const rowCount = db.prepare('SELECT count(*) AS n FROM stats');
+  const before = rowCount.get().n;
+  for (const actor of [second.json.token, third.json.token]) {
+    const refresh = await call('POST', '/api/analytics/refresh', {}, actor);
+    assert.equal(refresh.json.status, 'not_connected');
+    assert.equal(refresh.json.records, undefined);
+    assert.equal((await call('GET', '/api/analytics/summary', undefined, actor)).json.configured, false);
+  }
+  assert.equal(feedCalls, calls);
+  assert.equal(rowCount.get().n, before);
+  process.env.ANALYTICS_OWNER_USER_ID=String(second.json.user.id);
+  assert.equal((await call('POST', '/api/analytics/refresh', {}, second.json.token)).json.status, 'not_connected', 'bound but unverified remains blocked');
+  bindAnalyticsFixture(db, second.json.token);
+  const manual = await call('POST','/api/analytics',{date:today,platform:'Instagram',followers:14},second.json.token);
+  assert.equal(manual.status,201);
+  const refresh = await call('POST','/api/analytics/refresh',{},second.json.token);
+  assert.equal(refresh.json.ok,false,'manual metric must be preserved');
+  assert.deepEqual(refresh.json.records,[]);
+  assert.equal(feedCalls,calls+1);
+  assert.equal((await call('GET','/api/analytics?platform=Instagram',undefined,second.json.token)).json.analytics[0].followers,14);
+  assert.equal((await call('POST','/api/analytics/refresh',{},third.json.token)).json.status,'not_connected');
+  assert.equal(feedCalls,calls+1);
 });

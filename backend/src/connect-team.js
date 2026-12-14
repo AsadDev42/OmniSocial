@@ -189,13 +189,13 @@ function ensureWorkspace(db, userId) {
   if (existing) return existing;
   const user = db.prepare('SELECT email, name FROM users WHERE id = ?').get(userId);
   const info = db.prepare('INSERT INTO workspaces (name, owner_id) VALUES (?, ?)')
-    .run('Meri team', userId);
+    .run('My workspace', userId);
   const workspaceId = Number(info.lastInsertRowid);
   db.prepare(
     `INSERT INTO workspace_members (workspace_id, user_id, email, role, status, accepted_at)
      VALUES (?, ?, ?, 'owner', 'active', datetime('now'))`
   ).run(workspaceId, userId, user ? user.email : '');
-  audit(db, workspaceId, userId, 'workspace.created', 'Meri team');
+  audit(db, workspaceId, userId, 'workspace.created', 'My workspace');
   return db.prepare('SELECT * FROM workspaces WHERE id = ?').get(workspaceId);
 }
 

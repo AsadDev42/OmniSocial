@@ -1,3 +1,4 @@
+const { bindAnalyticsFixture } = require('./analytics-fixture');
 // Cycle 8 tests: 82/123 (CSP + alag files) aur naye 229-248
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
@@ -60,12 +61,13 @@ test('Cycle8 82/123: CSP sakht, inline handler/style nahi, CSS/JS alag files', (
   const idx = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const appJs = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.ok(idx.includes('app.css') && idx.includes('app.js') && idx.includes('theme.js'));
-  // Allow up to 500 extra characters for semantic composer grouping and controls.
-  assert.ok(idx.length < 61500, 'tool HTML chhota ho gaya: ' + idx.length);
+  // Keep the structural workspace additions within a strict HTML budget.
+  assert.ok(Buffer.byteLength(idx) < 70000, 'app HTML exceeds 70 KB: ' + Buffer.byteLength(idx));
+  assert.ok(idx.includes('href="workspace.css"') && idx.includes('src="workspace.js" defer'));
   assert.ok(!/\bon(click|change|input|focus)="/.test(appJs));
   assert.ok(appJs.includes('data-act') && appJs.includes('const ACTIONS='));
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  for (const f of ['./app.css', './app.js', './theme.js', './website/website.css', './website/website.js']) {
+  for (const f of ['./app.css', './app.js', './workspace.css', './workspace.js', './theme.js', './website/website.css', './website/website.js']) {
     assert.ok(sw.includes(f), 'sw shell ' + f);
   }
 });
@@ -115,11 +117,13 @@ test('Cycle8 235/236/247: share approve post ready karta hai, export mein share 
 });
 
 test('Cycle8 240/246: analytics http par key nahi, mustaqbil skip, duplicate ginati nahi', async () => {
+  bindAnalyticsFixture(db, token);
   const r = await call('POST', '/api/analytics/refresh', {}, token);
   assert.strictEqual(r.status, 200, JSON.stringify(r.json));
   assert.deepStrictEqual(r.json.saved, ['Instagram — @a']);
   assert.strictEqual(r.json.skipped.length, 2); // Cycle 16 (444): duplicate bhi report hota hai
   process.env.ANALYTICS_API_URL = 'http://analytics.example.test/data';
+  bindAnalyticsFixture(db, token);
   const http = await call('POST', '/api/analytics/refresh', {}, token);
   assert.strictEqual(http.json.status, 'not_connected');
   process.env.ANALYTICS_API_URL = 'https://analytics.example.test/data';

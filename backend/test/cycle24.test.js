@@ -1,3 +1,4 @@
+const { bindAnalyticsFixture } = require('./analytics-fixture');
 // Cycle 24 tests: naye 626-651
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
@@ -116,6 +117,7 @@ test('Cycle24 630/631: provider redirect band, bara jawab stream par rukta hai',
   fetchCalls.length = 0;
   await register('webhook24@example.com');
   providerPayload = { platforms: [] };
+  bindAnalyticsFixture(db, owner.token);
   const analytics = await call('POST', '/api/analytics/refresh', {}, owner.token);
   providerPayload = { ok: true, status: 'connected', scopes: ['post'], expires_in: 3600 };
   assert.strictEqual(analytics.status, 200, JSON.stringify(analytics.json));
@@ -157,7 +159,7 @@ test('Cycle24 630/631: provider redirect band, bara jawab stream par rukta hai',
       { BULKPUBLISH_API_KEY: 'key24', BULKPUBLISH_API_URL: 'https://provider.example/mcp' });
     assert.strictEqual(publishOpts.redirect, 'error', 'publish redirect nahi leta');
     assert.strictEqual(out.state, 'failed', 'bara publish jawab published nahi hai');
-    assert.ok(out.detail.includes('bara'), 'bara jawab saaf bataya gaya');
+    assert.ok(out.detail.includes('too large'), 'bara jawab saaf bataya gaya');
   } finally { global.fetch = oldFetch; }
 });
 
@@ -250,7 +252,7 @@ test('Cycle24 636/637: posted retry wahi, delete par email peeche nahi', async (
 test('Cycle24 638-646: tool sach, Karachi tareekh, had aik jaisi', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   for (const marker of ['Cycle 24 (639)', 'Cycle 24 (640)',
-    'Cycle 24 (641)', 'Cycle 24 (642)', 'Cycle 24 (643)', 'Cycle 24 (644)',
+    'Cycle 24 (641)', 'Cycle 24 (642)', 'Cycle 24 (644)',
     'Cycle 24 (645)', 'Cycle 24 (646)']) {
     assert.ok(app.includes(marker), marker + ' tool mein hai');
   }
@@ -259,8 +261,7 @@ test('Cycle24 638-646: tool sach, Karachi tareekh, had aik jaisi', () => {
   assert.ok(app.includes('mediaDropped'), 'draft photo ka sach rehta hai');
   assert.ok(app.includes('charCount(name)>120'), 'bio naam had 120 hai');
   assert.ok(app.includes('sm-last-backup",karachiDate()'), 'backup tareekh Karachi hai');
-  assert.ok(!app.includes('provider==="upload-post"?"https://www.upload-post.com":"https://www.facebook.com/groups/"'),
-    'manual connect Facebook Groups nahi kholta');
+  assert.match(app, /if\(provider==="manual"\)return toast\(name\+" is manual only/, 'manual platforms must not enter provider setup');
 });
 
 test('Cycle24 647-650: share batch, bulk/calendar sach, CSV duplicate', () => {

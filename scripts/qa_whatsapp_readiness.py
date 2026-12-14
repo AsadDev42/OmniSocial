@@ -25,8 +25,15 @@ with sync_playwright() as pw:
   c.route('**/*',route);p=c.new_page();p.on('console',lambda msg:errors.append(msg.text) if msg.type=='error' else None)
   p.goto(URL+'#whatsapp');l=p.locator;st=l('#wa-status');field=l('#wa-url');link=l('#wa-open')
   expect(field).to_have_value('http://localhost:4000')
+  if w==390:
+   assert field.evaluate('e=>e.getBoundingClientRect().width>=250')
+   assert field.evaluate('e=>e.getBoundingClientRect().bottom<=e.closest(".row").querySelector("button").getBoundingClientRect().top')
   expect(st).to_contain_text('Service unavailable')
   expect(link).to_have_attribute('href','http://localhost:4000/')
+  expect(link).to_be_hidden()
+  l('summary').get_by_text('Set up the WhatsApp tool',exact=True).click()
+  expect(link).to_be_visible()
+  l('summary').get_by_text('Set up the WhatsApp tool',exact=True).click()
   assert calls==['http://localhost:4000/ready']
   save=l('[data-act=saveWhatsAppUrl]');again=l('[data-act=checkWhatsApp]')
   for bad in ('ftp://localhost:4000','http://example.invalid','https://qa:fake@localhost:4088',
@@ -38,6 +45,7 @@ with sync_playwright() as pw:
   expect(link).to_have_attribute('href','https://localhost:4088/companion/')
   assert calls[-1]=='https://localhost:4088/companion/ready'
   mode[0]='stub';again.click();expect(st).to_contain_text('ready in test mode')
+  expect(l('#wa-ready-action #wa-open')).to_be_visible()
   expect(l('#wa-facts')).to_contain_text('Sample replies only')
   p.reload();expect(field).to_have_value('https://localhost:4088/companion');expect(st).to_contain_text('ready in test mode')
   assert calls[-1]=='https://localhost:4088/companion/ready'

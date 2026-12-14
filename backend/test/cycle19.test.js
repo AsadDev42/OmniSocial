@@ -1,3 +1,4 @@
+const { bindAnalyticsFixture } = require('./analytics-fixture');
 // Cycle 19 tests: naye 501-524
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
@@ -167,6 +168,7 @@ test('Cycle19 504/505/510/517/524: analytics sach, search/order, filter, registe
   process.env.ANALYTICS_API_URL = 'https://analytics.example/data';
   process.env.ANALYTICS_API_KEY = 'test-key-19';
   try {
+    bindAnalyticsFixture(db, owner.token);
     const refresh = await call('POST', '/api/analytics/refresh', {}, owner.token);
     assert.strictEqual(refresh.json.live, false, 'number baghair live nahi');
     assert.strictEqual(refresh.json.ok, false);

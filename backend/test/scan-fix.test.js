@@ -129,3 +129,29 @@ test('Scan 6: service worker shell ki har file asal mein hai, cache naya hai', (
     assert.ok(fs.existsSync(path.join(root, m[1])), `shell file hai: ${m[1]}`);
   }
 });
+
+function assertPublishingStatusContract(layers) {
+  const allowed = ['draft', 'review', 'ready', 'posted'].sort();
+  for (const [name, statuses] of Object.entries(layers)) {
+    assert.deepStrictEqual([...statuses].sort(), allowed, name + ' publishing status vocabulary');
+  }
+}
+
+test('OpenSpec: Compose, posts API, and SQLite share the publishing status contract', () => {
+  const ui = read('index.html');
+  const compose = /<select id="p-status">([\s\S]*?)<\/select>/.exec(ui)?.[1];
+  const api = /status:\s*\[\s*'enum'\s*,\s*\[([^\]]+)\]\s*\]/.exec(read('backend/src/app.js'))?.[1];
+  const sqlite = /CHECK\s*\(status IN \(([^)]+)\)\)/.exec(read('backend/src/db.js'))?.[1];
+  const quoted = source => [...(source || '').matchAll(/'([a-z]+)'/g)].map(match => match[1]);
+  const layers = {
+    Compose: [...(compose || '').matchAll(/value="([a-z]+)"/g)].map(match => match[1]),
+    API: quoted(api),
+    SQLite: quoted(sqlite),
+  };
+  assertPublishingStatusContract(layers);
+  assert.match(ui, /id="s-queue"[\s\S]+?Ready does not mean published\./);
+  for (const layer of Object.keys(layers)) {
+    const drift = { ...layers, [layer]: layers[layer].filter(status => status !== 'review') };
+    assert.throws(() => assertPublishingStatusContract(drift), new RegExp(layer + ' publishing status vocabulary'));
+  }
+});

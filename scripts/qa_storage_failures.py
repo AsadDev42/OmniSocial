@@ -59,10 +59,10 @@ with sync_playwright() as pw:
   assert json.loads(local(p,'sm-assign'))[str(new['id'])]==23
   nav(p,'queue');target=L('#posts .item').filter(has_text='Original draft queue')
   act(target.get_by_role('button',name='More',exact=True))
-  setfault(p,{'keys':['sm-posts']});act(target.get_by_role('button',name='Delete',exact=True))
+  setfault(p,{'keys':['sm-posts']});act(target.get_by_role('menuitem',name='Delete',exact=True))
   expect(toast(p)).to_contain_text('Could not save');expect(target).to_be_visible()
   setfault(p,{})
-  act(target.get_by_role('button',name='More',exact=True));act(target.get_by_role('button',name='Delete',exact=True))
+  act(target.get_by_role('button',name='More',exact=True));act(target.get_by_role('menuitem',name='Delete',exact=True))
   expect(target).to_have_count(0);assert len(pstate(p))==1
   setfault(p,{'keys':['sm-posts']});act(toast(p).get_by_role('button',name='Undo'))
   expect(toast(p)).to_contain_text('Could not restore the post')

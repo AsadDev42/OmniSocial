@@ -30,11 +30,17 @@ with sync_playwright() as pw:
     p.locator('#ask-ok').click()
   def add(p,platform,handle,url=None):
     p.locator('#add-account-btn').click()
-    prompt(p,platform,'Platform')
+    picker=p.locator('#ask-select')
+    expect(picker).to_be_visible()
+    expect(picker).to_have_value('')
+    expect(p.locator('#ask-ok')).to_be_disabled()
+    assert len(picker.locator('option').all_text_contents()) == 20
+    picker.select_option(platform)
+    p.get_by_role('button',name='Continue',exact=True).click()
     prompt(p,handle,'Handle')
     if url is not None:prompt(p,url,'Exact account profile URL')
   def row(p,handle):
-    return p.locator('#accounts .item').filter(has_text=handle)
+    return p.locator('#accounts-list .item').filter(has_text=handle)
   def savepost(p,handle,text):
     go(p,'composer')
     p.locator('#p-text').fill(text)
@@ -42,8 +48,11 @@ with sync_playwright() as pw:
     p.locator('#add-post-btn').click()
   c,p,err=page()
   p.goto(URL+'#accounts',wait_until='load')
+  expect(p.locator('#account-sample-note')).to_be_visible()
+  expect(row(p,'@pixel_2tech')).to_contain_text('Sample account')
   add(p,'LinkedIn Profile','Audit Person','https://www.linkedin.com/in/omnisocial-audit-only/')
   r=row(p,'Audit Person');expect(r).to_have_count(1)
+  expect(r).not_to_contain_text('Sample account')
   expect(r.get_by_role('link',name='Open',exact=True)).to_have_attribute('href','https://www.linkedin.com/in/omnisocial-audit-only/')
   p.reload(wait_until='load')
   expect(r.get_by_role('link',name='Open',exact=True)).to_have_attribute('href','https://www.linkedin.com/in/omnisocial-audit-only/')
@@ -142,13 +151,13 @@ with sync_playwright() as pw:
   p.goto(URL+'#accounts',wait_until='load')
   p.evaluate("""localStorage.setItem('sm-accounts-list',JSON.stringify([{name:'Instagram — QA only',user:'@omni_pass02_only',url:'https://www.instagram.com/omni_pass02_only/',color:'#885599'}]))""")
   p.reload(wait_until='load')
-  expect(p.locator('#accounts .item')).to_have_count(1)
+  expect(p.locator('#accounts-list .item')).to_have_count(1)
   row(p,'@omni_pass02_only').get_by_role('button',name='Delete',exact=True).click()
   prompt(p,None,'Existing posts and outreach')
-  expect(p.locator('#accounts')).to_contain_text('No accounts yet.')
+  expect(p.locator('#accounts-list')).to_contain_text('No accounts yet.')
   assert p.evaluate("JSON.parse(localStorage.getItem('sm-accounts-list'))").__len__()==0
   p.reload(wait_until='load')
-  n=p.locator('#accounts .item').count()
+  n=p.locator('#accounts-list .item').count()
   assert n==0,n
   go(p,'composer')
   expect(p.locator('#p-account')).to_have_value('')

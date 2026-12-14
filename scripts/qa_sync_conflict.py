@@ -69,7 +69,7 @@ with sync_playwright() as pw:
  n=len(ar);press(command(A,'backendPush'));expect(A.locator('#toast')).to_contain_text('No local changes to upload');assert len(ar)==n
  print('PASS no-op wording and zero POSTs',flush=True)
  save(A,'Fixture A partial new')
- A.goto(URL+'#outreach');A.locator('#o-brand').fill('@fictional_partial34');press(A.locator('[data-act=addOutreach]'))
+ A.goto(URL+'#outreach');A.locator('#o-brand').fill('@fictional_partial34');A.locator('#o-from').select_option('@pixel_2tech');press(A.locator('[data-act=addOutreach]'))
  settings(A);ai[0]=True
  with A.expect_response(lambda r:r.url.endswith('/api/sync') and r.status==409) as part:press(command(A,'backendPush'))
  expect(A.locator('#be-status')).to_contain_text('Part of the sync was saved (posts)')

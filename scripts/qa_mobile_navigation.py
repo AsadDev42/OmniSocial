@@ -50,7 +50,8 @@ with sync_playwright() as pw:
    hit(more);p.touchscreen.tap(3,5);expect(d).to_be_hidden()
    p.wait_for_function("()=>!history.state?.omniMore")
    hit(more);hit(d.get_by_role('button',name='Calendar'));section('calendar');expect(d).to_be_hidden()
-   expect(more).to_have_attribute('aria-current','location')
+   expect(l('#bottomnav [data-s=queue]')).to_have_attribute('aria-current','location')
+   expect(more).not_to_have_attribute('aria-current','location')
    hit(more);expect(d.get_by_role('button',name='Calendar')).to_have_attribute('aria-current','page')
    hit(d.get_by_role('button',name='Settings'));section('library')
    assert p.url.endswith('#settings')
@@ -67,8 +68,8 @@ with sync_playwright() as pw:
   section('composer');expect(l('#p-text')).to_have_value('Synthetic exact navigation caption')
   search('fixture_beta');section('accounts')
   expect(l('#accounts-list') if l('#accounts-list').count() else l('#s-accounts')).to_contain_text('@fixture_beta')
-  expect(l('#accounts .item')).to_have_count(1)
-  expect(l('#accounts')).not_to_contain_text('@fixture_alpha')
+  expect(l('#accounts-list .item')).to_have_count(1)
+  expect(l('#accounts-list')).not_to_contain_text('@fixture_alpha')
   assert not external,external
   if mobile:
    p.set_viewport_size({'width':w,'height':620});p.goto(URL+'#whatsapp');section('whatsapp')

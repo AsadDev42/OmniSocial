@@ -1,3 +1,4 @@
+const { bindAnalyticsFixture } = require('./analytics-fixture');
 // Cycle 14 tests: naye 372-397
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
@@ -164,6 +165,7 @@ test('Cycle14 379/380/394: analytics account aik, mustaqbil latest nahi, zyada r
   process.env.ANALYTICS_API_URL = 'https://example.com/analytics';
   process.env.ANALYTICS_API_KEY = 'test-key';
   try {
+    bindAnalyticsFixture(db, owner.token);
     const ref = await call('POST', '/api/analytics/refresh', {}, owner.token);
     assert.strictEqual(ref.status, 200, JSON.stringify(ref.json));
     assert.ok(ref.json.skipped.some((x) => /100 se zyada/.test(x.error || '')),
@@ -279,9 +281,13 @@ test('Server repeat draft and stop stay within the source workspace', async () =
   assert.equal(created.json.post.workspace_id,wsId);
   assert.notEqual(created.json.post.id,lookalike.json.id);
   assert.equal(created.json.post.status,'draft');
+  const promoted=await call('PUT',`/api/posts/${created.json.post.id}`,{status:'ready'},owner.token);
+  assert.equal(promoted.status,200);
   const again=await call('POST',url,{action:'draft',date:dest},owner.token);
   assert.equal(again.status,200);
   assert.equal(again.json.post.id,created.json.post.id);
+  assert.equal(again.json.post.status,'ready');
+  assert.equal(again.json.created,false);
   const stop=await call('POST',url,{action:'stop'},owner.token);
   assert.equal(stop.status,200);
   assert.equal(stop.json.post.recycle,0);
