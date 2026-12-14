@@ -1,0 +1,1 @@
+{"name":"omnisocial-product-workflow","private":true,"scripts":{"spec":"openspec"},"devDependencies":{"@fission-ai/openspec":"2.4.1"}}

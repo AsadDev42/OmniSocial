@@ -379,7 +379,7 @@ test('B: stuck queued recovery + copy_paste baad mein key se publish', async () 
 
 test('B: recycle date publish walay din (Karachi aaj) se', async () => {
   const f = await freshApp();
-  seedDuePost(f.db, f.userId, { recycle: 7 });
+  seedDuePost(f.db, f.userId, { recycle: 7, date: '2026-12-12' });
   const realFetch = global.fetch;
   global.fetch = bulkpublishFetch();
   try {

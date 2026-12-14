@@ -1,5 +1,9 @@
 # OmniSocial — AI Agent Teams Plan
 
+## Product development gate
+
+Before changing user flows, app UI, API contracts, or storage, follow [the project workflow](tools/product-workflow/README.md): Superpowers plan, UI/UX Pro Max review where applicable, OpenSpec proposal and strict validation, then incremental implementation and end-to-end verification. Preserve existing features and record local versus hosted evidence separately.
+
 Idea source: Instagram reel @nodzconnected.ai — "24 AI marketing agents"
 (Market Research, Growth Planner, Creative Studio, Meta Ads, Outreach teams).
 
