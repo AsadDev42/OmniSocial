@@ -722,7 +722,7 @@ function toast(msg,undoFn,actionLabel="Undo"){
 /* Cycle 7 (42): browser confirm/prompt ki jagah apna dialog.
    Esc ya bahar click = Cancel. Password wala prompt type=password. */
 let askResolve=null;const askQueue=[];
-function askField(){const multi=document.getElementById("ask-textarea");return multi&&!multi.hidden?multi:document.getElementById("ask-input");}
+function askField(){const picker=document.getElementById("ask-select");if(picker&&!picker.hidden)return picker;const multi=document.getElementById("ask-textarea");return multi&&!multi.hidden?multi:document.getElementById("ask-input");}
 function askDialog(msg,withInput,def,type,safeDefault=false,actions={}){
   // Cycle 8 (237): do dialog aik saath ayein to doosra line mein lagta
   // hai, pehla promise atka nahi rehta
@@ -730,14 +730,18 @@ function askDialog(msg,withInput,def,type,safeDefault=false,actions={}){
   return new Promise(resolve=>{
     const dlg=document.getElementById("ask-dialog");
     const single=document.getElementById("ask-input");
+    const picker=document.getElementById("ask-select");
+    const choosing=withInput&&type==="select";
+    picker.hidden=!choosing;
+    if(choosing)picker.replaceChildren(new Option("Choose platform",""), ...actions.choices.map(name=>new Option(name,name)));
     let multi=document.getElementById("ask-textarea");
     if(withInput&&type==="textarea"&&!multi){
       multi=document.createElement("textarea");multi.id="ask-textarea";multi.rows=5;
       multi.setAttribute("aria-labelledby","ask-msg");single.after(multi);
     }
     if(multi)multi.hidden=!withInput||type!=="textarea";
-    single.hidden=!withInput||type==="textarea";
-    single.type=type==="textarea"?"text":type||"text";
+    single.hidden=!withInput||type==="textarea"||choosing;
+    single.type=type==="textarea"||choosing?"text":type||"text";
     const input=askField();
     document.getElementById("ask-msg").textContent=msg;
     const link=document.getElementById("ask-link"),ok=document.getElementById("ask-ok");
@@ -746,10 +750,11 @@ function askDialog(msg,withInput,def,type,safeDefault=false,actions={}){
     if(href)link.href=href;else link.removeAttribute("href");
     ok.textContent=actions.okLabel||"OK";
     input.value=def||"";
+    ok.disabled=choosing&&!input.value;
     askResolve=resolve;
     if(!dlg.open)dlg.showModal();
     (withInput?input:href?link:document.getElementById(safeDefault?"ask-cancel":"ask-ok")).focus();
-    if(withInput)input.select();
+    if(withInput&&!choosing)input.select();
   });
 }
 function askDone(val){
@@ -762,6 +767,9 @@ function askDone(val){
 document.getElementById("ask-ok").addEventListener("click",()=>{
   const input=askField();
   askDone(input.hidden?true:input.value);
+});
+document.getElementById("ask-select").addEventListener("change",event=>{
+  document.getElementById("ask-ok").disabled=!event.target.value;
 });
 document.getElementById("ask-cancel").addEventListener("click",()=>{
   const input=askField();
@@ -783,6 +791,7 @@ document.getElementById("ask-input").addEventListener("keydown",e=>{
 });
 const askConfirm=(msg,{safeDefault=false,...actions}={})=>askDialog(msg,false,"","text",safeDefault,actions);
 const askPrompt=(msg,def,type)=>askDialog(msg,true,def,type);
+const askChoice=(msg,def,choices)=>askDialog(msg,true,def,"select",false,{choices,okLabel:"Continue"});
 function dueCount(){return outreach.filter(isDue).length;}
 function setCount(id,txt){const el=document.getElementById(id);if(el)el.textContent=txt;}
 function renderNavCounts(){
@@ -7012,7 +7021,7 @@ async function applyTryIt(){
       renderAccounts();renderConnect();refreshAccountDropdowns();toast("Account updated.");return;}
     if(e.target.closest("#add-account-btn,#composer-add-account")){
       const fromComposer=!!e.target.closest("#composer-add-account");
-      const plat=await askPrompt("Platform name, e.g. Instagram",fromComposer?document.getElementById("p-platform").value:"Instagram");if(plat===null)return;
+      const plat=await askChoice("Choose a platform",fromComposer?document.getElementById("p-platform").value:"",PLATFORM_DEFS.map(d=>d.name));if(!plat)return;
       const userRaw39=await askPrompt("Handle or username, e.g. @yourbrand","");if(userRaw39===null)return;
       const user=userRaw39.trim();
       if(!plat.trim()||!user.trim())return toast("Enter both a platform and a handle.");

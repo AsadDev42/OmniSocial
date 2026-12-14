@@ -31,7 +31,7 @@ with sync_playwright() as pw:
   if w==1440:L('#nav [data-s=accounts]').click()
   else:
    L('#more-open').click();L('#more-sheet').get_by_role('button',name='Accounts',exact=True).click()
-  L('#add-account-btn').click();L('#ask-input').fill('Instagram');L('#ask-ok').click()
+  L('#add-account-btn').click();L('#ask-select').select_option('Instagram');L('#ask-ok').click()
   L('#ask-input').fill('@pass03qa');L('#ask-ok').click()
   if L('#ask-dialog').is_visible():L('#ask-ok').click()
   expect(L('#accounts-list')).to_contain_text('@pass03qa')

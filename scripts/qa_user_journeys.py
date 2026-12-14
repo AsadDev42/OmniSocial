@@ -209,7 +209,8 @@ with sync_playwright() as pw:
   p.locator('#composer-add-account').click()
   def answer(value):
    expect(p.locator('#ask-dialog')).to_be_visible()
-   p.locator('#ask-input').fill(value)
+   if p.locator('#ask-select').is_visible():p.locator('#ask-select').select_option(value)
+   else:p.locator('#ask-input').fill(value)
    p.locator('#ask-ok').click()
   answer('Facebook Page')
   answer('QA test page')

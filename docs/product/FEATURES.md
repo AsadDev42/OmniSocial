@@ -4,7 +4,7 @@ An item stays partial until the named actor can complete the basic action and ve
 
 | Area | Essential actions and outcomes | Current disposition |
 |---|---|---|
-| Accounts | Add and choose a supported platform/account; connect provider once; reconnect and disconnect. | Local add/selection works; platform entry uses free text. Live OAuth, refresh and per-platform scope not independently certified in this pass. |
+| Accounts | Add and choose a supported platform/account; connect provider once; reconnect and disconnect. | Local add/selection works with a supported-platform picker. Starter accounts remain separate onboarding work. Live OAuth, refresh and per-platform scope not independently certified in this pass. |
 | Compose and media | Upload or link media; preview each exact account; save a draft; see platform-specific warnings; schedule or submit once valid. | Single asset and selected previews available. Multi-asset carousel and prevention of incomplete Ready media are open. |
 | Planner and delivery | Filter Queue/Calendar/Review, reopen same post, see status per destination, recover from partial delivery without duplicates. | Local single-asset journey works; provider path and historical authenticated fixture replacements open. Ready does not mean Published. |
 | Analytics | Show source, account and range; refresh figures directly and retain history; export comparable rows. | Local manual entry/CSV works. Connected refresh does not update visible dashboard records in place. |

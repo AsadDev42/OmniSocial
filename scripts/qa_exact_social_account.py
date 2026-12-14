@@ -18,12 +18,14 @@ with sync_playwright() as pw:
   def prompt(value=None,text=None):
    dia=l('#ask-dialog');expect(dia).to_be_visible()
    if text:expect(l('#ask-msg')).to_contain_text(text)
-   if value is not None:l('#ask-input').fill(value)
+   if value is not None:
+    if l('#ask-select').is_visible():l('#ask-select').select_option(value)
+    else:l('#ask-input').fill(value)
    l('#ask-ok').click()
   username='@qa_same_different_social'
   p.goto(base+'#accounts')
   l('#add-account-btn').click()
-  prompt('Instagram','Platform')
+  prompt('Instagram','platform')
   prompt(username,'Handle')
   row=l('#accounts-list .item').filter(has_text=username)
   expect(row).to_have_count(1)
@@ -35,7 +37,7 @@ with sync_playwright() as pw:
   l('#add-post-btn').click()
   expect(l('#toast')).to_contain_text('Added to queue')
   l('#composer-add-account').click()
-  prompt('TikTok','Platform')
+  prompt('TikTok','platform')
   prompt(username,'Handle')
   expect(l('#p-platform')).to_have_value('TikTok')
   expect(l('#p-account')).to_have_value(username)

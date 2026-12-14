@@ -9,3 +9,9 @@ Test from a clean browser and as a distinct workspace teammate. The product outc
 5. WhatsApp: connect, receive an inbound message, assign it, reply in its thread, track delivery and hand off automation. Verify workspace scoping; no real recipient involved in local QA.
 6. Shared UI: inventory each route, test basic discoverability and states, then fix primitives. First regression: native dropdowns across routes with a reserved value area and inset arrow; test mouse/keyboard, themes and forced colors.
 7. Close with an independent rejection review. Keep live, local, fixture-only, blocked, and not run distinct. Ship no unrelated marketing or logo changes.
+
+### Account picker implementation chunk
+
+1. Change the browser account lifecycle test to require a blank native platform select from Accounts; reproduce the baseline failure before changing the dialog.
+2. In `index.html` and `app.js`, extend the native prompt with a select populated by the existing platform definitions. Only the Add account action uses it. Do not modify registration or provider state.
+3. Update existing account browser fixtures to choose a value instead of entering free text. Check cancel/no-op, invalid empty state, local registration, exact selection and draft survival.

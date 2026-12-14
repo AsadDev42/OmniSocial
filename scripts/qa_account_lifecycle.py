@@ -30,7 +30,13 @@ with sync_playwright() as pw:
     p.locator('#ask-ok').click()
   def add(p,platform,handle,url=None):
     p.locator('#add-account-btn').click()
-    prompt(p,platform,'Platform')
+    picker=p.locator('#ask-select')
+    expect(picker).to_be_visible()
+    expect(picker).to_have_value('')
+    expect(p.locator('#ask-ok')).to_be_disabled()
+    assert len(picker.locator('option').all_text_contents()) == 20
+    picker.select_option(platform)
+    p.get_by_role('button',name='Continue',exact=True).click()
     prompt(p,handle,'Handle')
     if url is not None:prompt(p,url,'Exact account profile URL')
   def row(p,handle):
