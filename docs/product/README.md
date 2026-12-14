@@ -1,6 +1,6 @@
 # OmniSocial product handbook
 
-Start here before changing OmniSocial. The product's marketing website and approved logo are out of scope for workspace redesign.
+Start here before changing OmniSocial. Keep the marketing website's copy and layout and the owner's approved rounded L+dot logo geometry untouched unless the owner approves changes. The final theme-aware logo and matching favicons are synced across the app, website, and support pages (see [FEEDBACK](FEEDBACK.md)).
 
 | Document | Use it for |
 |---|---|
@@ -11,9 +11,12 @@ Start here before changing OmniSocial. The product's marketing website and appro
 | [FEATURES](FEATURES.md) | Existing and planned functionality, essential actions and completion checks |
 | [FLOWS](FLOWS.md) | Start-to-finish workflows grouped by job |
 | [UI](UI.md) | Shared primitives, navigation and state rules |
-| [Human touch](HUMAN-TOUCH.md) | Natural English, visual direction, and optional creative audio treatment |
+| [Human touch](HUMAN-TOUCH.md) | Natural English (`/humanizer` copy standard), Two-Layer QA rules, visual direction, and paused creative audio notes |
 | [SKILLS](SKILLS.md) | Skills used, what they changed, and verification limits |
 | [COMPETITORS](COMPETITORS.md) | Direct competitors, specialist references, and product decisions |
+| [BUFFER PARITY](BUFFER-PARITY.md) | Complete feature-by-feature parity audit for Buffer (`buffer.com`) and `buffer.so` (multi-location scheduling), disk status, and `$0/mo` build plan |
+| [POSTIZ PARITY](POSTIZ-PARITY.md) | Complete 30-channel, AI Agents/MCP/CLI, and feature-by-feature parity audit for Postiz (`postiz.com`), disk status, and `$0/mo` build plan |
+| [DEEP RESEARCH (2026-12-14)](DEEP-RESEARCH-2026-12-14.md) | Pre-Wave-1 baseline research: competitive teardown, disk parity audit, `$0/mo` architecture, and P0/P1/P2 roadmap (post-Wave-1 fixes such as `v26.0`, companion write routes, and 100 MB local media are tracked in [PROGRESS](PROGRESS.md)) |
 | [QA](QA.md) | Evidence register: product, technical and independent rejection criteria |
 
 Existing [acceptance matrix](../../STUDIO-FLOW-REQUIREMENTS.md), [design tokens and components](../../STUDIO-SYSTEM.md), [review ledger](../../REVAMP-48-REVIEW.md), [capability list](../../REQUIREMENTS.md), [platform rules](../../FLOW-LOGIC.md) and [OpenSpec](../../openspec/) remain useful references. Do not overwrite earlier QA evidence with new counts. Update this index and the relevant product/QA/spec files in the same PR as any behavior change. If two documents disagree, reconcile against the latest owner feedback and the current code, and record what is **required** separately from what is **implemented**.

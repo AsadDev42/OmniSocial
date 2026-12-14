@@ -1,0 +1,1309 @@
+// Phase 2+: Unified Contacts CRM — merges leads from Sites/Funnels, Outreach,
+// Manual Inbox, WhatsApp Inbox, Campaigns, and CSV imports with Kanban Opportunities
+// Pipeline, deal values, UTM/campaign attribution, activity timeline, and DNC opt-out.
+(() => {
+  "use strict";
+  const KEY = "sm-contacts";
+  const MAX_CONTACTS = 2000;
+  const MAX_CSV_BYTES = 5 * 1024 * 1024;
+  const STAGES = [
+    { id: "lead", label: "Lead", colLabel: "Lead", cls: "accent" },
+    { id: "qualified", label: "Qualified", colLabel: "Qualified", cls: "warn" },
+    { id: "proposal", label: "Proposal", colLabel: "Proposal", cls: "accent" },
+    { id: "customer", label: "Customer", colLabel: "Customer", cls: "ok" },
+    { id: "opted_out", label: "Opted out", colLabel: "Opted out (DNC)", cls: "danger" }
+  ];
+  const STAGE_ALIASES = {
+    lead: "lead",
+    newlead: "lead",
+    new: "lead",
+    prospect: "lead",
+    qualified: "qualified",
+    sql: "qualified",
+    mql: "qualified",
+    proposal: "proposal",
+    negotiation: "proposal",
+    quote: "proposal",
+    customer: "customer",
+    won: "customer",
+    closedwon: "customer",
+    client: "customer",
+    optedout: "opted_out",
+    optout: "opted_out",
+    dnc: "opted_out",
+    donotcontact: "opted_out",
+    unsubscribed: "opted_out"
+  };
+  const CSV_HEADERS = [
+    "name",
+    "email",
+    "phone",
+    "handle",
+    "channel",
+    "stage",
+    "deal_value",
+    "utm_source",
+    "utm_campaign",
+    "funnel_name",
+    "source",
+    "opted_out",
+    "tags",
+    "owner",
+    "created_at",
+    "updated_at"
+  ];
+  const CSV_HEADER_MAP = {
+    name: "name",
+    fullname: "name",
+    contactname: "name",
+    contact: "name",
+    leadname: "name",
+    lead: "name",
+    firstname: "firstName",
+    fname: "firstName",
+    givenname: "firstName",
+    lastname: "lastName",
+    lname: "lastName",
+    surname: "lastName",
+    familyname: "lastName",
+    email: "email",
+    emailaddress: "email",
+    mail: "email",
+    phone: "phone",
+    whatsapp: "phone",
+    phonenumber: "phone",
+    mobile: "phone",
+    tel: "phone",
+    telephone: "phone",
+    handle: "handle",
+    socialhandle: "handle",
+    username: "handle",
+    instagram: "handle",
+    ig: "handle",
+    ighandle: "handle",
+    channel: "channel",
+    platform: "channel",
+    primarychannel: "channel",
+    stage: "stage",
+    pipelinestage: "stage",
+    dealstage: "stage",
+    status: "stage",
+    dealvalue: "dealValue",
+    deal: "dealValue",
+    value: "dealValue",
+    amount: "dealValue",
+    revenue: "dealValue",
+    dealusd: "dealValue",
+    valueusd: "dealValue",
+    budget: "dealValue",
+    utmsource: "utmSource",
+    utmsrc: "utmSource",
+    utmcampaign: "utmCampaign",
+    campaign: "utmCampaign",
+    campaignname: "utmCampaign",
+    funnelname: "funnelName",
+    funnel: "funnelName",
+    site: "funnelName",
+    sitename: "funnelName",
+    landingpage: "funnelName",
+    source: "source",
+    leadsource: "source",
+    optedout: "optedOut",
+    dnc: "optedOut",
+    donotcontact: "optedOut",
+    unsubscribed: "optedOut",
+    tags: "tags",
+    tag: "tags",
+    labels: "tags",
+    label: "tags",
+    owner: "owner",
+    assignee: "owner",
+    note: "note",
+    notes: "note"
+  };
+
+  const USD_WHOLE = new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0
+  });
+  const USD_CENTS = new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+
+  const $ = id => document.getElementById(id);
+  const escH = s => String(s ?? "").replace(/[&<>"']/g, c => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[c]));
+  const uid = () => "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const norm = s => String(s || "").trim().toLowerCase().replace(/^@+/, "");
+  const phoneDigits = s => String(s || "").replace(/\D+/g, "");
+  const notify = msg => {
+    if (typeof toast === "function") toast(msg);
+  };
+
+  let contacts = [];
+  let selectedId = "";
+  let activeView = "list";
+  let dragContactId = "";
+  let lastImportStatus = "";
+
+  function normalizeStage(raw, optedOut) {
+    if (optedOut) return "opted_out";
+    const key = String(raw || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "");
+    return STAGE_ALIASES[key] || "lead";
+  }
+
+  function parseDealValue(raw) {
+    if (raw === null || raw === undefined) return null;
+    if (typeof raw === "number") {
+      if (!Number.isFinite(raw) || raw < 0 || raw > 1e12) return undefined;
+      return Math.round(raw * 100) / 100;
+    }
+    const cleaned = String(raw).trim().replace(/^\$\s*/, "").replace(/,/g, "");
+    if (cleaned === "" || cleaned === "—" || cleaned === "-") return null;
+    if (!/^\d+(?:\.\d+)?$/.test(cleaned)) return undefined;
+    const n = Number(cleaned);
+    if (!Number.isFinite(n) || n < 0 || n > 1e12) return undefined;
+    return Math.round(n * 100) / 100;
+  }
+
+  function parseBool(raw) {
+    if (typeof raw === "boolean") return raw;
+    const key = String(raw || "").trim().toLowerCase();
+    return ["true", "1", "yes", "y", "dnc", "opted_out", "opted out"].includes(key);
+  }
+
+  function formatUsd(val, forceCents = false) {
+    if (val === null || val === undefined || val === "") return "—";
+    const n = Number(val);
+    if (!Number.isFinite(n)) return "—";
+    return forceCents || !Number.isInteger(n) ? USD_CENTS.format(n) : USD_WHOLE.format(n);
+  }
+
+  function hasFractionalDeals(list) {
+    return list.some(c => c.dealValue !== null && Number.isFinite(c.dealValue) && !Number.isInteger(c.dealValue));
+  }
+
+  function normalizeContact(raw) {
+    if (!raw || typeof raw !== "object" || !raw.id) return null;
+    const opted = Boolean(raw.optedOut || raw.stage === "opted_out");
+    const stage = normalizeStage(raw.stage, opted);
+    const dealParsed = parseDealValue(raw.dealValue);
+    return {
+      ...raw,
+      id: String(raw.id),
+      name: String(raw.name || raw.handle || raw.email || raw.phone || "Contact").trim(),
+      email: String(raw.email || "").trim(),
+      phone: String(raw.phone || "").trim(),
+      handle: String(raw.handle || "").trim(),
+      channel: String(raw.channel || "Instagram").trim(),
+      source: String(raw.source || "Manual").trim(),
+      stage,
+      optedOut: stage === "opted_out",
+      dealValue: dealParsed === undefined ? null : dealParsed,
+      utmSource: String(raw.utmSource || "").trim(),
+      utmCampaign: String(raw.utmCampaign || "").trim(),
+      funnelName: String(raw.funnelName || "").trim(),
+      tags: Array.isArray(raw.tags) ? raw.tags.map(t => String(t || "").trim()).filter(Boolean) : [],
+      owner: String(raw.owner || "").trim(),
+      createdAt: raw.createdAt || new Date().toISOString(),
+      updatedAt: raw.updatedAt || raw.createdAt || new Date().toISOString(),
+      timeline: Array.isArray(raw.timeline) ? raw.timeline.slice(0, 100) : []
+    };
+  }
+
+  function load() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(KEY) || "[]");
+      contacts = Array.isArray(raw) ? raw.map(normalizeContact).filter(Boolean) : [];
+    } catch {
+      contacts = [];
+    }
+    return contacts;
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(contacts.slice(0, MAX_CONTACTS)));
+      return true;
+    } catch {
+      notify("Browser storage is full. Export a backup and delete old entries to make room.");
+      return false;
+    }
+  }
+
+  function extractUtmFromText(rawText) {
+    if (!rawText || typeof rawText !== "string") return { utmSource: "", utmCampaign: "" };
+    const urlMatch = rawText.match(/https?:\/\/[^\s"'<>]+/i);
+    const candidate = urlMatch
+      ? urlMatch[0]
+      : (rawText.includes("utm_") ? "https://example.invalid/?" + rawText.replace(/^[?#]+/, "") : "");
+    if (!candidate) return { utmSource: "", utmCampaign: "" };
+    try {
+      const params = new URL(candidate).searchParams;
+      return {
+        utmSource: String(params.get("utm_source") || "").trim(),
+        utmCampaign: String(params.get("utm_campaign") || "").trim()
+      };
+    } catch {
+      return { utmSource: "", utmCampaign: "" };
+    }
+  }
+
+  function extractAttribution(payload) {
+    const p = payload && typeof payload === "object" ? payload : {};
+    const attr = p.attribution && typeof p.attribution === "object" ? p.attribution : {};
+    const fromUrl = extractUtmFromText(p.url || p.landingUrl || p.note || "");
+
+    let utmSource = String(
+      p.utmSource ?? p.utm_source ?? attr.utmSource ?? attr.utm_source ?? fromUrl.utmSource ?? ""
+    ).trim();
+    let utmCampaign = String(
+      p.utmCampaign ?? p.utm_campaign ?? p.campaignName ?? p.campaign ?? attr.utmCampaign ?? attr.utm_campaign ?? fromUrl.utmCampaign ?? ""
+    ).trim();
+    let funnelName = String(
+      p.funnelName ?? p.funnel_name ?? p.funnel ?? p.siteName ?? p.projectName ?? attr.funnelName ?? attr.funnel_name ?? ""
+    ).trim();
+
+    const src = String(p.source || "").trim();
+    const ch = String(p.channel || "").trim();
+    const isManualSrc = !src || /^manual\b/i.test(src) || /^csv\b/i.test(src);
+
+    if (!funnelName && !isManualSrc && (ch === "Website / Funnel" || src.includes("›"))) {
+      funnelName = src;
+    }
+    if (!utmSource && !isManualSrc) {
+      const srcLow = src.toLowerCase();
+      if (ch === "Website / Funnel" || src.includes("›")) {
+        const tagList = Array.isArray(p.tags) ? p.tags.map(t => String(t || "").toLowerCase()) : [];
+        utmSource = tagList.includes("bio") || tagList.includes("link-in-bio") ? "link_in_bio" : "site_funnel";
+      } else if (srcLow.includes("outreach")) {
+        utmSource = "outreach";
+      } else if (srcLow.includes("ai dm") || srcLow.includes("campaign") || srcLow.includes("flow")) {
+        utmSource = "campaign_dm";
+      }
+    }
+    return { utmSource, utmCampaign, funnelName };
+  }
+
+  function findExisting(payload) {
+    const keyEmail = norm(payload.email);
+    const keyHandle = norm(payload.handle);
+    const keyPhone = phoneDigits(payload.phone);
+    const keyName = norm(payload.name);
+    const keyChannel = norm(payload.channel);
+    const hasUniqueKey = Boolean(keyEmail || keyHandle || keyPhone.length >= 7);
+    return contacts.find(c =>
+      (keyEmail && norm(c.email) === keyEmail) ||
+      (keyHandle && norm(c.handle) === keyHandle) ||
+      (keyPhone.length >= 7 && phoneDigits(c.phone) === keyPhone) ||
+      (!hasUniqueKey && keyName && norm(c.name) === keyName && (!keyChannel || norm(c.channel) === keyChannel))
+    );
+  }
+
+  function upsert(payload, opts = {}) {
+    if (!opts.skipLoad) load();
+    const p = payload && typeof payload === "object" ? payload : {};
+    const existing = findExisting(p);
+    const now = new Date().toISOString();
+    const event = p.note ? { at: now, source: p.source || "Workspace", text: String(p.note) } : null;
+    const rawDeal = p.dealValue ?? p.deal_value ?? p.value ?? p.amount;
+    const parsedDeal = parseDealValue(rawDeal);
+    const dealValue = parsedDeal === undefined ? null : parsedDeal;
+    const attr = extractAttribution(p);
+
+    if (existing) {
+      if (p.name && !existing.name) existing.name = String(p.name).trim();
+      if (p.email && !existing.email) existing.email = String(p.email).trim();
+      if (p.phone && !existing.phone) existing.phone = String(p.phone).trim();
+      if (p.handle && !existing.handle) existing.handle = String(p.handle).trim();
+      if (p.channel && !existing.channel) existing.channel = String(p.channel).trim();
+      if (dealValue !== null && existing.dealValue === null) existing.dealValue = dealValue;
+      if (attr.utmSource && !existing.utmSource) existing.utmSource = attr.utmSource;
+      if (attr.utmCampaign && !existing.utmCampaign) existing.utmCampaign = attr.utmCampaign;
+      if (attr.funnelName && !existing.funnelName) existing.funnelName = attr.funnelName;
+      if (p.owner && !existing.owner) existing.owner = String(p.owner).trim();
+      if (p.optedOut || normalizeStage(p.stage, false) === "opted_out") {
+        existing.optedOut = true;
+        existing.stage = "opted_out";
+      }
+      if (Array.isArray(p.tags)) {
+        const merged = new Set([...(existing.tags || []), ...p.tags.map(t => String(t || "").trim()).filter(Boolean)]);
+        existing.tags = [...merged];
+      }
+      if (event) existing.timeline = [event, ...(existing.timeline || [])].slice(0, 100);
+      existing.updatedAt = now;
+      if (!opts.silent) {
+        save();
+        render();
+      }
+      return existing;
+    }
+
+    const optedOut = Boolean(p.optedOut || normalizeStage(p.stage, false) === "opted_out");
+    const stage = normalizeStage(p.stage, optedOut);
+    const created = {
+      id: uid(),
+      name: String(p.name || p.handle || p.email || p.phone || "Contact").trim(),
+      email: String(p.email || "").trim(),
+      phone: String(p.phone || "").trim(),
+      handle: String(p.handle || "").trim(),
+      channel: String(p.channel || "Instagram").trim(),
+      source: String(p.source || "Manual").trim(),
+      stage,
+      optedOut: stage === "opted_out",
+      dealValue,
+      utmSource: attr.utmSource,
+      utmCampaign: attr.utmCampaign,
+      funnelName: attr.funnelName,
+      tags: Array.isArray(p.tags) ? p.tags.map(t => String(t || "").trim()).filter(Boolean) : [],
+      owner: String(p.owner || "").trim(),
+      createdAt: now,
+      updatedAt: now,
+      timeline: event ? [event] : [{ at: now, source: p.source || "Manual", text: "Added to Contacts" }]
+    };
+    contacts.unshift(created);
+    if (!opts.silent) {
+      save();
+      selectedId = created.id;
+      render();
+    }
+    return created;
+  }
+
+  function syncFromWorkspace() {
+    load();
+    let imported = 0;
+    let scanned = 0;
+    let optOutSet = new Set();
+    try {
+      const rawOpt = JSON.parse(localStorage.getItem("sm-outreach-opt-outs") || "[]");
+      if (Array.isArray(rawOpt)) {
+        optOutSet = new Set(rawOpt.map(x => norm(typeof x === "string" ? x : x?.brand)).filter(Boolean));
+      }
+    } catch {}
+
+    try {
+      const out = JSON.parse(localStorage.getItem("sm-outreach") || "[]");
+      if (Array.isArray(out)) {
+        for (const o of out) {
+          if (!o || !o.brand) continue;
+          scanned++;
+          const before = contacts.length;
+          const isDnc = optOutSet.has(norm(o.brand));
+          const issueText = o.website_issue || o.issue || "";
+          const fromAccount = o.from_account || o.from || "";
+          upsert({
+            name: o.brand,
+            handle: o.brand,
+            channel: "Instagram",
+            source: "Brand outreach",
+            stage: isDnc ? "opted_out" : (o.status === "replied" ? "qualified" : "lead"),
+            optedOut: isDnc,
+            dealValue: o.dealValue ?? o.value ?? null,
+            utmSource: o.utmSource || o.utm_source || "outreach",
+            utmCampaign: o.utmCampaign || o.utm_campaign || (fromAccount ? "outreach-" + norm(fromAccount) : ""),
+            funnelName: o.funnelName || o.funnel_name || "",
+            tags: ["outreach", o.status || "sent"],
+            note: "Outreach (" + (o.status || "sent") + ")" + (issueText ? ": " + issueText : "")
+          }, { silent: true, skipLoad: true });
+          if (contacts.length > before) imported++;
+        }
+      }
+    } catch {}
+
+    try {
+      const inb = JSON.parse(localStorage.getItem("sm-inbox") || "[]");
+      if (Array.isArray(inb)) {
+        for (const m of inb) {
+          if (!m || !m.sender) continue;
+          scanned++;
+          const before = contacts.length;
+          upsert({
+            name: m.sender,
+            handle: String(m.sender).startsWith("@") ? m.sender : "",
+            channel: m.platform || "Instagram",
+            source: "Manual inbox",
+            stage: "lead",
+            utmSource: m.utmSource || m.utm_source || norm(m.platform || "instagram"),
+            utmCampaign: m.utmCampaign || m.utm_campaign || (m.message_type ? "inbox-" + norm(m.message_type) : ""),
+            funnelName: m.funnelName || m.funnel_name || "",
+            tags: ["inbox", m.message_type || "dm"],
+            note: (m.message_type === "comment" ? "Comment: " : "DM: ") + String(m.message || "").slice(0, 180)
+          }, { silent: true, skipLoad: true });
+          if (contacts.length > before) imported++;
+        }
+      }
+    } catch {}
+
+    save();
+    render();
+    if (!scanned) notify("Nothing in Outreach or Manual Inbox to sync yet");
+    else notify(imported
+      ? "Synced " + imported + " new " + (imported === 1 ? "contact" : "contacts") + " from Outreach and Manual Inbox"
+      : "Everything from Outreach and Manual Inbox is already in Contacts");
+  }
+
+  function stageInfo(id) {
+    return STAGES.find(s => s.id === id) || STAGES[0];
+  }
+
+  function fmtDate(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? "" : d.toLocaleString("en", { dateStyle: "medium", timeStyle: "short" });
+  }
+
+  function moveStage(id, nextStage, originLabel = "Pipeline") {
+    const c = contacts.find(x => x.id === id);
+    if (!c) return false;
+    const target = normalizeStage(nextStage, nextStage === "opted_out");
+    if (c.stage === target) return false;
+    const wasOptedOut = Boolean(c.optedOut || c.stage === "opted_out");
+    const now = new Date().toISOString();
+    c.stage = target;
+    c.optedOut = target === "opted_out";
+    let noteText = "Moved to " + stageInfo(target).label;
+    let noteSource = originLabel;
+    if (target === "opted_out") {
+      noteSource = "Compliance";
+      noteText = "Marked as opted out (do-not-contact)";
+    } else if (wasOptedOut) {
+      noteSource = "Compliance";
+      noteText = "Removed opt-out and moved to " + stageInfo(target).label;
+    }
+    c.timeline = [{ at: now, source: noteSource, text: noteText }, ...(c.timeline || [])].slice(0, 100);
+    c.updatedAt = now;
+    selectedId = c.id;
+    save();
+    render();
+    notify("Moved " + c.name + " to " + stageInfo(target).label);
+    return true;
+  }
+
+  function csvEscape(value) {
+    if (value === null || value === undefined) return "";
+    const str = String(value);
+    if (/[",\r\n]/.test(str)) {
+      return '"' + str.replace(/"/g, '""') + '"';
+    }
+    return str;
+  }
+
+  function exportCsv() {
+    load();
+    if (!contacts.length) {
+      notify("No contacts to export yet");
+      return "";
+    }
+    const lines = [CSV_HEADERS.map(csvEscape).join(",")];
+    for (const c of contacts) {
+      const row = [
+        c.name,
+        c.email,
+        c.phone,
+        c.handle,
+        c.channel,
+        c.stage,
+        c.dealValue !== null && Number.isFinite(c.dealValue) ? String(c.dealValue) : "",
+        c.utmSource,
+        c.utmCampaign,
+        c.funnelName,
+        c.source,
+        c.optedOut ? "true" : "false",
+        (c.tags || []).join(", "),
+        c.owner,
+        c.createdAt,
+        c.updatedAt
+      ];
+      lines.push(row.map(csvEscape).join(","));
+    }
+    const csv = lines.join("\r\n") + "\r\n";
+    if (typeof Blob === "function" && typeof URL === "function" && typeof URL.createObjectURL === "function") {
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "omnisocial-contacts-" + new Date().toISOString().slice(0, 10) + ".csv";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }
+    notify("Exported " + contacts.length + " " + (contacts.length === 1 ? "contact" : "contacts") + " to CSV");
+    return csv;
+  }
+
+  function parseCsv(text) {
+    const clean = String(text || "").replace(/^\uFEFF/, "");
+    const rows = [];
+    let row = [];
+    let field = "";
+    let inQuotes = false;
+
+    for (let i = 0; i < clean.length; i++) {
+      const ch = clean[i];
+      if (inQuotes) {
+        if (ch === '"') {
+          if (clean[i + 1] === '"') {
+            field += '"';
+            i++;
+          } else {
+            inQuotes = false;
+          }
+        } else {
+          field += ch;
+        }
+      } else if (ch === '"') {
+        if (field === "") {
+          inQuotes = true;
+        } else {
+          field += ch;
+        }
+      } else if (ch === ",") {
+        row.push(field);
+        field = "";
+      } else if (ch === "\r" || ch === "\n") {
+        if (ch === "\r" && clean[i + 1] === "\n") i++;
+        row.push(field);
+        field = "";
+        if (row.some(cell => cell.trim() !== "")) rows.push(row);
+        row = [];
+      } else {
+        field += ch;
+      }
+    }
+    row.push(field);
+    if (row.some(cell => cell.trim() !== "")) rows.push(row);
+    return rows;
+  }
+
+  function setImportStatus(msg) {
+    lastImportStatus = String(msg || "");
+    const el = $("crm-import-status");
+    if (el) {
+      el.textContent = lastImportStatus;
+      el.hidden = !lastImportStatus;
+    }
+  }
+
+  function importCsvText(csvText) {
+    const rows = parseCsv(csvText);
+    if (!rows.length) {
+      const msg = "This CSV file is empty";
+      setImportStatus(msg);
+      notify(msg);
+      return { ok: false, added: 0, merged: 0, skipped: 0, message: msg };
+    }
+    if (rows.length < 2) {
+      const msg = "This CSV only has headers and no contact rows";
+      setImportStatus(msg);
+      notify(msg);
+      return { ok: false, added: 0, merged: 0, skipped: 0, message: msg };
+    }
+
+    const colMap = rows[0].map(h => {
+      const key = String(h || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "");
+      return CSV_HEADER_MAP[key] || "";
+    });
+    const hasIdentityCol = colMap.some(k => ["name", "firstName", "email", "phone", "handle"].includes(k));
+    if (!hasIdentityCol) {
+      const msg = "Couldn't find any contact columns. Include at least one column for name, email, phone, or handle.";
+      setImportStatus(msg);
+      notify(msg);
+      return { ok: false, added: 0, merged: 0, skipped: rows.length - 1, message: msg };
+    }
+
+    load();
+    let added = 0;
+    let merged = 0;
+    let skipped = 0;
+    let capped = 0;
+
+    for (let r = 1; r < rows.length; r++) {
+      const cells = rows[r];
+      const rec = {};
+      for (let c = 0; c < colMap.length; c++) {
+        const field = colMap[c];
+        if (!field) continue;
+        const val = String(cells[c] ?? "").trim();
+        if (val && !rec[field]) rec[field] = val;
+      }
+      const combinedName = rec.name || [rec.firstName, rec.lastName].filter(Boolean).join(" ").trim();
+      const email = rec.email || "";
+      const phone = rec.phone || "";
+      const handle = rec.handle || "";
+      if (!combinedName && !email && !phone && !handle) {
+        skipped++;
+        continue;
+      }
+
+      const rawDeal = parseDealValue(rec.dealValue);
+      const optedOut = parseBool(rec.optedOut) || normalizeStage(rec.stage, false) === "opted_out";
+      const stage = normalizeStage(rec.stage, optedOut);
+      const tags = rec.tags ? rec.tags.split(/[,;|]/).map(t => t.trim()).filter(Boolean) : [];
+      const payload = {
+        name: combinedName || handle || email || phone,
+        email,
+        phone,
+        handle,
+        channel: rec.channel || "Instagram",
+        source: rec.source || "CSV import",
+        stage,
+        optedOut,
+        dealValue: rawDeal === undefined ? null : rawDeal,
+        utmSource: rec.utmSource || "",
+        utmCampaign: rec.utmCampaign || "",
+        funnelName: rec.funnelName || "",
+        tags,
+        owner: rec.owner || "",
+        note: rec.note || "Imported from CSV"
+      };
+
+      const existing = findExisting(payload);
+      if (existing) {
+        upsert(payload, { silent: true, skipLoad: true });
+        merged++;
+      } else if (contacts.length >= MAX_CONTACTS) {
+        capped++;
+        skipped++;
+      } else {
+        upsert(payload, { silent: true, skipLoad: true });
+        added++;
+      }
+    }
+
+    if (added > 0 || merged > 0) {
+      save();
+      if (!selectedId && contacts[0]) selectedId = contacts[0].id;
+      render();
+    }
+
+    const parts = [];
+    if (added) parts.push(added + " added");
+    if (merged) parts.push(merged + " merged");
+    if (skipped) parts.push(skipped + " skipped");
+    if (capped) parts.push("reached the 2,000-contact limit");
+    const msg = (added || merged ? "CSV imported: " : "No contacts imported: ") + parts.join(", ");
+    setImportStatus(msg);
+    notify(msg);
+    return { ok: added > 0 || merged > 0, added, merged, skipped, message: msg };
+  }
+
+  function readStoredNames(storageKey) {
+    try {
+      const raw = JSON.parse(localStorage.getItem(storageKey) || "[]");
+      if (!Array.isArray(raw)) return [];
+      const names = [];
+      for (const item of raw) {
+        const n = String(item?.name || "").trim();
+        if (n && !names.includes(n)) names.push(n);
+      }
+      return names.slice(0, 50);
+    } catch {
+      return [];
+    }
+  }
+
+  function refreshAttributionDatalists() {
+    const funnelList = $("crm-funnel-list");
+    if (funnelList) {
+      const names = new Set(readStoredNames("sm-sites"));
+      for (const c of contacts) {
+        if (c.funnelName) names.add(c.funnelName);
+      }
+      funnelList.innerHTML = [...names].map(n => `<option value="${escH(n)}"></option>`).join("");
+    }
+    const campList = $("crm-campaign-list");
+    if (campList) {
+      const names = new Set(readStoredNames("sm-campaigns"));
+      for (const c of contacts) {
+        if (c.utmCampaign) names.add(c.utmCampaign);
+      }
+      campList.innerHTML = [...names].map(n => `<option value="${escH(n)}"></option>`).join("");
+    }
+  }
+
+  function renderAttributionBadges(c) {
+    const items = [];
+    if (c.utmSource) items.push(`<span title="UTM source">${escH(c.utmSource)}</span>`);
+    if (c.utmCampaign) items.push(`<span title="UTM campaign">${escH(c.utmCampaign)}</span>`);
+    if (c.funnelName) items.push(`<span title="Funnel">${escH(c.funnelName)}</span>`);
+    if (!items.length) {
+      items.push(`<span title="Source">${escH(c.source || c.channel)}</span>`);
+    }
+    return items.join("");
+  }
+
+  function setView(view) {
+    activeView = view === "pipeline" ? "pipeline" : "list";
+    syncViewControls();
+    render();
+  }
+
+  function syncViewControls() {
+    const toggle = $("crm-view-toggle");
+    if (toggle) {
+      toggle.querySelectorAll("[data-crm-view]").forEach(btn => {
+        const on = btn.dataset.crmView === activeView;
+        btn.setAttribute("aria-pressed", String(on));
+        btn.classList.toggle("is-active", on);
+      });
+    }
+    const pipeWrap = $("crm-pipeline-wrap");
+    const listCard = $("crm-list-card");
+    const workspace = $("crm-workspace");
+    if (pipeWrap) pipeWrap.hidden = activeView !== "pipeline";
+    if (listCard) listCard.hidden = activeView !== "list";
+    if (workspace) workspace.classList.toggle("mod-split", activeView === "list");
+  }
+
+  function clearFilters() {
+    if ($("crm-search")) $("crm-search").value = "";
+    if ($("crm-stage-filter")) $("crm-stage-filter").value = "";
+    render();
+    $("crm-search")?.focus();
+  }
+
+  function mount() {
+    const sec = $("s-contacts");
+    if (!sec || $("crm-mounted")) return;
+    sec.innerHTML = `
+      <div id="crm-mounted">
+        <div class="pagehead">
+          <div>
+            <h2 class="pagetitle">Contacts</h2>
+            <p class="sub">Track leads and customers from Sites &amp; Funnels, Outreach, Manual Inbox, and WhatsApp. Saved in this browser only.</p>
+          </div>
+          <div class="row shell-page-actions">
+            <button type="button" class="ghost" id="crm-sync-btn">Sync Outreach &amp; Inbox</button>
+            <button type="button" class="ghost" id="crm-import-btn">Import CSV</button>
+            <input type="file" id="crm-import-file" accept=".csv,text/csv" class="sr-file" aria-label="Import contacts CSV">
+            <button type="button" class="ghost" id="crm-export-btn">Export CSV</button>
+          </div>
+        </div>
+        <div class="crm-view-toggle mb4" id="crm-view-toggle" role="group" aria-label="Contacts view">
+          <button type="button" id="crm-view-list" data-crm-view="list" aria-pressed="true" class="is-active">List</button>
+          <button type="button" id="crm-view-pipeline" data-crm-view="pipeline" aria-pressed="false">Pipeline</button>
+        </div>
+        <p class="hintline mb4" id="crm-import-status" role="status" hidden></p>
+        <div class="mod-kpi-strip" id="crm-kpis"></div>
+        <form class="workspace-form-band" id="crm-add-form" novalidate>
+          <h3>Add contact</h3>
+          <div class="mod-form-grid">
+            <div><label class="flabel" for="crm-name">Name</label><input id="crm-name" placeholder="Amina Khan" required></div>
+            <div><label class="flabel" for="crm-email">Email</label><input id="crm-email" type="email" placeholder="name@brand.com"></div>
+            <div><label class="flabel" for="crm-phone">Phone / WhatsApp</label><input id="crm-phone" type="tel" placeholder="+92 300 5550192"></div>
+            <div><label class="flabel" for="crm-handle">Social handle</label><input id="crm-handle" placeholder="@aminakhan"></div>
+            <div><label class="flabel" for="crm-channel">Primary channel</label>
+              <select id="crm-channel"><option>Instagram</option><option>WhatsApp Business</option><option>Facebook Page</option><option>LinkedIn Profile</option><option>TikTok</option><option>YouTube</option><option>Website / Funnel</option></select>
+            </div>
+            <div><label class="flabel" for="crm-stage">Pipeline stage</label>
+              <select id="crm-stage">${STAGES.map(s => `<option value="${s.id}">${escH(s.label)}</option>`).join("")}</select>
+            </div>
+            <div><label class="flabel" for="crm-deal-value">Deal value (USD)</label><input id="crm-deal-value" type="number" min="0" step="0.01" inputmode="decimal" placeholder="1200"></div>
+            <div><label class="flabel" for="crm-utm-source">UTM source</label><input id="crm-utm-source" placeholder="instagram"></div>
+            <div><label class="flabel" for="crm-utm-campaign">UTM campaign</label><input id="crm-utm-campaign" list="crm-campaign-list" placeholder="q1-launch"></div>
+            <div><label class="flabel" for="crm-funnel">Funnel / site</label><input id="crm-funnel" list="crm-funnel-list" placeholder="Lead Magnet Funnel"></div>
+            <div><label class="flabel" for="crm-tags">Tags</label><input id="crm-tags" placeholder="agency, hot-lead"></div>
+          </div>
+          <datalist id="crm-campaign-list"></datalist>
+          <datalist id="crm-funnel-list"></datalist>
+          <div class="row mt3">
+            <button type="submit" class="btn">Save contact</button>
+          </div>
+        </form>
+        <div class="toolbar">
+          <input id="crm-search" type="search" placeholder="Search contacts, UTMs, or tags" aria-label="Search contacts">
+          <select id="crm-stage-filter" aria-label="Filter contacts by stage">
+            <option value="">All stages</option>
+            ${STAGES.map(s => `<option value="${s.id}">${escH(s.label)}</option>`).join("")}
+          </select>
+          <span class="resultcount" id="crm-count" role="status"></span>
+        </div>
+        <div id="crm-pipeline-wrap" class="mb4" hidden>
+          <div id="crm-pipeline-empty" hidden></div>
+          <div class="crm-kanban" id="crm-kanban" role="region" aria-label="Contact pipeline"></div>
+        </div>
+        <div class="mod-split" id="crm-workspace">
+          <div class="mod-card" id="crm-list-card">
+            <div class="mod-card-head"><h3>Directory</h3></div>
+            <div class="list" id="crm-list"></div>
+          </div>
+          <div class="mod-card" id="crm-detail"></div>
+        </div>
+      </div>
+    `;
+
+    $("crm-sync-btn").addEventListener("click", syncFromWorkspace);
+    $("crm-export-btn").addEventListener("click", exportCsv);
+    $("crm-import-btn").addEventListener("click", () => $("crm-import-file")?.click());
+    $("crm-import-file").addEventListener("change", e => {
+      const file = e.target.files?.[0];
+      e.target.value = "";
+      if (!file) return;
+      if (file.size > MAX_CSV_BYTES) {
+        const msg = "This CSV is over the 5 MB limit. Split it into smaller files and import each one.";
+        setImportStatus(msg);
+        notify(msg);
+        return;
+      }
+      const reader = new FileReader();
+      reader.addEventListener("load", () => importCsvText(String(reader.result || "")));
+      reader.addEventListener("error", () => {
+        const msg = "Couldn't read that CSV file";
+        setImportStatus(msg);
+        notify(msg);
+      });
+      reader.readAsText(file);
+    });
+
+    $("crm-view-toggle").addEventListener("click", e => {
+      const btn = e.target.closest("[data-crm-view]");
+      if (btn) setView(btn.dataset.crmView);
+    });
+    $("crm-view-toggle").addEventListener("keydown", e => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      e.preventDefault();
+      const next = activeView === "list" ? "pipeline" : "list";
+      setView(next);
+      $(next === "pipeline" ? "crm-view-pipeline" : "crm-view-list")?.focus();
+    });
+
+    $("crm-search").addEventListener("input", render);
+    $("crm-stage-filter").addEventListener("change", render);
+
+    $("crm-add-form").addEventListener("submit", e => {
+      e.preventDefault();
+      const name = $("crm-name").value.trim();
+      const email = $("crm-email").value.trim();
+      const phone = $("crm-phone").value.trim();
+      const handle = $("crm-handle").value.trim();
+      if (!name && !email && !handle && !phone) {
+        $("crm-name")?.focus();
+        return notify("Add at least a name, email, phone number, or handle");
+      }
+      const dealValue = parseDealValue($("crm-deal-value").value);
+      if (dealValue === undefined) {
+        $("crm-deal-value")?.focus();
+        return notify("Enter 0 or more for the deal value, or leave it blank");
+      }
+      const stage = $("crm-stage").value || "lead";
+      const tags = $("crm-tags").value.split(",").map(t => t.trim()).filter(Boolean);
+      upsert({
+        name: name || handle || email || phone,
+        email,
+        phone,
+        handle,
+        channel: $("crm-channel").value,
+        source: "Manual entry",
+        stage,
+        optedOut: stage === "opted_out",
+        dealValue,
+        utmSource: $("crm-utm-source").value.trim(),
+        utmCampaign: $("crm-utm-campaign").value.trim(),
+        funnelName: $("crm-funnel").value.trim(),
+        tags
+      });
+      $("crm-add-form").reset();
+      notify("Contact saved");
+    });
+
+    $("crm-list").addEventListener("click", e => {
+      if (e.target.closest("#crm-clear-filters")) {
+        clearFilters();
+        return;
+      }
+      const btn = e.target.closest("[data-crm-select]");
+      if (btn) {
+        selectedId = btn.dataset.crmSelect;
+        render();
+      }
+    });
+
+    $("crm-pipeline-empty").addEventListener("click", e => {
+      if (e.target.closest("#crm-clear-filters-board")) clearFilters();
+    });
+
+    const kanban = $("crm-kanban");
+    kanban.addEventListener("click", e => {
+      const stepBtn = e.target.closest("[data-crm-step]");
+      if (stepBtn) {
+        const parts = stepBtn.dataset.crmStep.split(":");
+        const id = parts[0];
+        const delta = Number(parts[1]);
+        const c = contacts.find(x => x.id === id);
+        if (!c) return;
+        const idx = STAGES.findIndex(s => s.id === c.stage);
+        const next = STAGES[idx + delta];
+        if (next) moveStage(c.id, next.id, "Pipeline board");
+        return;
+      }
+      const selBtn = e.target.closest("[data-crm-select]");
+      if (selBtn) {
+        selectedId = selBtn.dataset.crmSelect;
+        render();
+        return;
+      }
+      if (e.target.closest("select, button, input, textarea")) return;
+      const card = e.target.closest("[data-crm-card]");
+      if (card) {
+        selectedId = card.dataset.crmCard;
+        render();
+      }
+    });
+
+    kanban.addEventListener("change", e => {
+      const sel = e.target.closest("[data-crm-move]");
+      if (sel) moveStage(sel.dataset.crmMove, sel.value, "Pipeline board");
+    });
+
+    kanban.addEventListener("dragstart", e => {
+      if (e.target.closest("select, button, input, textarea")) {
+        e.preventDefault();
+        return;
+      }
+      const card = e.target.closest("[data-crm-card]");
+      if (!card) return;
+      dragContactId = card.dataset.crmCard || "";
+      card.classList.add("is-dragging");
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", dragContactId);
+      }
+    });
+
+    kanban.addEventListener("dragover", e => {
+      const col = e.target.closest("[data-crm-col]");
+      if (!col) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+      kanban.querySelectorAll("[data-crm-col].is-dragover").forEach(el => {
+        if (el !== col) el.classList.remove("is-dragover");
+      });
+      col.classList.add("is-dragover");
+    });
+
+    kanban.addEventListener("dragleave", e => {
+      const col = e.target.closest("[data-crm-col]");
+      if (col && !col.contains(e.relatedTarget)) col.classList.remove("is-dragover");
+    });
+
+    kanban.addEventListener("drop", e => {
+      const col = e.target.closest("[data-crm-col]");
+      kanban.querySelectorAll(".is-dragover").forEach(el => el.classList.remove("is-dragover"));
+      if (!col) return;
+      e.preventDefault();
+      const id = dragContactId || e.dataTransfer?.getData("text/plain") || "";
+      dragContactId = "";
+      if (id && col.dataset.crmCol) moveStage(id, col.dataset.crmCol, "Pipeline board");
+    });
+
+    kanban.addEventListener("dragend", () => {
+      dragContactId = "";
+      kanban.querySelectorAll(".is-dragging, .is-dragover").forEach(el => {
+        el.classList.remove("is-dragging");
+        el.classList.remove("is-dragover");
+      });
+    });
+
+    $("crm-detail").addEventListener("click", async e => {
+      const c = contacts.find(x => x.id === selectedId);
+      if (!c) return;
+      if (e.target.closest("#crm-toggle-optout")) {
+        c.optedOut = !c.optedOut;
+        c.stage = c.optedOut ? "opted_out" : "lead";
+        const now = new Date().toISOString();
+        c.timeline = [
+          { at: now, source: "Compliance", text: c.optedOut ? "Marked as opted out (do-not-contact)" : "Removed opt-out" },
+          ...(c.timeline || [])
+        ].slice(0, 100);
+        c.updatedAt = now;
+        save();
+        render();
+        notify(c.optedOut ? "Marked as opted out (DNC)" : "Removed opt-out and moved back to Lead");
+      } else if (e.target.closest("#crm-delete-btn")) {
+        const ok = typeof askConfirm === "function"
+          ? await askConfirm(`Delete "${c.name}" and their activity timeline from Contacts?`, { safeDefault: true })
+          : true;
+        if (!ok) return;
+        contacts = contacts.filter(x => x.id !== c.id);
+        selectedId = contacts[0]?.id || "";
+        save();
+        render();
+        notify("Contact deleted");
+      }
+    });
+
+    $("crm-detail").addEventListener("change", e => {
+      const c = contacts.find(x => x.id === selectedId);
+      if (!c) return;
+      if (e.target.id === "crm-detail-stage") {
+        moveStage(c.id, e.target.value, "Pipeline");
+      }
+    });
+
+    $("crm-detail").addEventListener("submit", e => {
+      const c = contacts.find(x => x.id === selectedId);
+      if (!c) return;
+      if (e.target.id === "crm-edit-form") {
+        e.preventDefault();
+        const dealValue = parseDealValue($("crm-detail-deal")?.value);
+        if (dealValue === undefined) {
+          $("crm-detail-deal")?.focus();
+          return notify("Enter 0 or more for the deal value, or leave it blank");
+        }
+        const prevDeal = c.dealValue;
+        const nextHandle = ($("crm-detail-handle")?.value || "").trim();
+        const nextEmail = ($("crm-detail-email")?.value || "").trim();
+        const nextPhone = ($("crm-detail-phone")?.value || "").trim();
+        const nextUtmSource = ($("crm-detail-utm-source")?.value || "").trim();
+        const nextUtmCampaign = ($("crm-detail-utm-campaign")?.value || "").trim();
+        const nextFunnel = ($("crm-detail-funnel")?.value || "").trim();
+        const nextTags = ($("crm-detail-tags")?.value || "").split(",").map(t => t.trim()).filter(Boolean);
+
+        const changes = [];
+        if (prevDeal !== dealValue) {
+          changes.push("deal value " + formatUsd(dealValue, dealValue !== null && !Number.isInteger(dealValue)));
+        }
+        if (c.utmSource !== nextUtmSource || c.utmCampaign !== nextUtmCampaign || c.funnelName !== nextFunnel) {
+          changes.push("attribution");
+        }
+        c.handle = nextHandle;
+        c.email = nextEmail;
+        c.phone = nextPhone;
+        c.dealValue = dealValue;
+        c.utmSource = nextUtmSource;
+        c.utmCampaign = nextUtmCampaign;
+        c.funnelName = nextFunnel;
+        c.tags = nextTags;
+        const now = new Date().toISOString();
+        c.updatedAt = now;
+        if (changes.length) {
+          c.timeline = [
+            { at: now, source: "Details", text: "Updated " + changes.join(" and ") },
+            ...(c.timeline || [])
+          ].slice(0, 100);
+        }
+        save();
+        render();
+        notify("Contact details saved");
+        return;
+      }
+
+      if (e.target.id === "crm-note-form") {
+        e.preventDefault();
+        const input = $("crm-note-input");
+        if (!input || !input.value.trim()) return;
+        const now = new Date().toISOString();
+        c.timeline = [{ at: now, source: "Note", text: input.value.trim() }, ...(c.timeline || [])].slice(0, 100);
+        c.updatedAt = now;
+        save();
+        render();
+        notify("Note added");
+      }
+    });
+  }
+
+  function renderKanban(filtered, total, useCents) {
+    const emptyBox = $("crm-pipeline-empty");
+    if (emptyBox) {
+      if (total > 0 && !filtered.length) {
+        emptyBox.hidden = false;
+        emptyBox.innerHTML = '<div class="empty mb4"><b>No matching contacts.</b> Try a different search or stage filter.<div class="emptyact"><button type="button" class="ghost small" id="crm-clear-filters-board">Clear filters</button></div></div>';
+      } else {
+        emptyBox.hidden = true;
+        emptyBox.innerHTML = "";
+      }
+    }
+
+    const kanban = $("crm-kanban");
+    if (!kanban) return;
+    kanban.innerHTML = STAGES.map((st, stageIdx) => {
+      const colItems = filtered.filter(c => c.stage === st.id);
+      const valued = colItems.filter(c => c.dealValue !== null && Number.isFinite(c.dealValue));
+      const colSum = valued.reduce((acc, c) => acc + c.dealValue, 0);
+      const colTotalText = colItems.length + " · " + (valued.length ? formatUsd(colSum, useCents) : "—");
+      const prevSt = stageIdx > 0 ? STAGES[stageIdx - 1] : null;
+      const nextSt = stageIdx < STAGES.length - 1 ? STAGES[stageIdx + 1] : null;
+
+      return `
+        <section class="crm-col" data-crm-col="${st.id}" aria-label="${escH(st.colLabel)} column">
+          <div class="crm-col-head">
+            <h4>${escH(st.colLabel)}</h4>
+            <span class="crm-col-total">${escH(colTotalText)}</span>
+          </div>
+          ${colItems.length ? colItems.map(c => {
+            const isSel = c.id === selectedId;
+            const identity = [c.handle, c.phone, c.email].filter(Boolean).slice(0, 2).join(" · ") || c.channel;
+            return `
+              <article class="crm-deal-card${isSel ? " is-selected" : ""}" draggable="true" data-crm-card="${escH(c.id)}" data-crm-stage="${escH(c.stage)}">
+                <div class="meta">
+                  <b>${escH(c.name)}</b>
+                  <span class="crm-deal-value">${escH(formatUsd(c.dealValue, useCents))}</span>
+                </div>
+                <div class="desc">${escH(identity)}</div>
+                <div class="crm-utm-row">${renderAttributionBadges(c)}</div>
+                <select data-crm-move="${escH(c.id)}" aria-label="Pipeline stage for ${escH(c.name)}">
+                  ${STAGES.map(opt => `<option value="${opt.id}"${c.stage === opt.id ? " selected" : ""}>${escH(opt.label)}</option>`).join("")}
+                </select>
+                <div class="row">
+                  <button type="button" class="ghost small" data-crm-step="${escH(c.id)}:-1" aria-label="${prevSt ? "Move " + escH(c.name) + " to " + escH(prevSt.label) : "No previous stage"}"${prevSt ? "" : " disabled"}>Back</button>
+                  <button type="button" class="ghost small" data-crm-step="${escH(c.id)}:1" aria-label="${nextSt ? "Move " + escH(c.name) + " to " + escH(nextSt.label) : "No next stage"}"${nextSt ? "" : " disabled"}>Next</button>
+                  <button type="button" class="plain" data-crm-select="${escH(c.id)}" aria-pressed="${isSel}">${isSel ? "Viewing" : "Details"}</button>
+                </div>
+              </article>
+            `;
+          }).join("") : `<p class="hintline">No contacts</p>`}
+        </section>
+      `;
+    }).join("");
+  }
+
+  function render() {
+    mount();
+    load();
+    syncViewControls();
+    refreshAttributionDatalists();
+
+    const navCount = $("nav-contacts");
+    if (navCount) navCount.textContent = contacts.length ? String(contacts.length) : "";
+    const sec = $("s-contacts");
+    if (!sec || !$("crm-kpis")) return;
+
+    const statusEl = $("crm-import-status");
+    if (statusEl) {
+      statusEl.textContent = lastImportStatus;
+      statusEl.hidden = !lastImportStatus;
+    }
+
+    const useCents = hasFractionalDeals(contacts);
+    const total = contacts.length;
+    const activeValued = contacts.filter(c => !c.optedOut && c.stage !== "opted_out" && c.dealValue !== null && Number.isFinite(c.dealValue));
+    const activePipelineSum = activeValued.reduce((acc, c) => acc + c.dealValue, 0);
+    const activePipelineText = activeValued.length ? formatUsd(activePipelineSum, useCents) : "—";
+    const qualified = contacts.filter(c => c.stage === "qualified" || c.stage === "proposal" || c.stage === "customer").length;
+    const opted = contacts.filter(c => c.optedOut || c.stage === "opted_out").length;
+
+    $("crm-kpis").innerHTML = `
+      <div class="mod-kpi"><div class="mod-kpi-val">${total}</div><div class="mod-kpi-lbl">Total contacts</div></div>
+      <div class="mod-kpi"><div class="mod-kpi-val">${escH(activePipelineText)}</div><div class="mod-kpi-lbl">Active pipeline</div></div>
+      <div class="mod-kpi"><div class="mod-kpi-val">${qualified}</div><div class="mod-kpi-lbl">Qualified &amp; customers</div></div>
+      <div class="mod-kpi"><div class="mod-kpi-val">${opted}</div><div class="mod-kpi-lbl">Opted out (DNC)</div></div>
+    `;
+
+    const q = ($("crm-search")?.value || "").trim().toLowerCase();
+    const st = $("crm-stage-filter")?.value || "";
+    const filtered = contacts.filter(c => {
+      if (st && c.stage !== st) return false;
+      if (!q) return true;
+      return [
+        c.name,
+        c.email,
+        c.phone,
+        c.handle,
+        c.channel,
+        c.source,
+        c.utmSource,
+        c.utmCampaign,
+        c.funnelName,
+        ...(c.tags || [])
+      ].join(" ").toLowerCase().includes(q);
+    });
+    $("crm-count").textContent = (filtered.length === total ? total : filtered.length + " of " + total) + " " + (total === 1 ? "contact" : "contacts");
+
+    const active = contacts.find(c => c.id === selectedId) || filtered[0] || null;
+    if (active) selectedId = active.id;
+
+    if (!filtered.length) {
+      $("crm-list").innerHTML = total === 0
+        ? '<div class="empty"><b>No contacts yet.</b> Add someone above, import a CSV, or sync leads from Outreach, Manual Inbox, and Sites &amp; Funnels.</div>'
+        : '<div class="empty"><b>No matching contacts.</b> Try a different search or stage filter.<div class="emptyact"><button type="button" class="ghost small" id="crm-clear-filters">Clear filters</button></div></div>';
+    } else {
+      $("crm-list").innerHTML = filtered.map(c => {
+        const s = stageInfo(c.stage);
+        const isActive = c.id === selectedId;
+        const hasAttrib = Boolean(c.utmSource || c.utmCampaign || c.funnelName);
+        return `<div class="item${isActive ? " selected" : ""}"><div class="main">
+          <div class="meta"><b>${escH(c.name)}</b><span class="mod-badge ${s.cls}">${escH(s.label)}</span><span>${escH(c.channel)}</span><span class="crm-deal-value">${escH(formatUsd(c.dealValue, useCents))}</span></div>
+          <div class="desc">${escH([c.handle, c.email, c.phone].filter(Boolean).join(" · ") || c.source)}</div>
+          ${hasAttrib ? `<div class="crm-utm-row mt2">${renderAttributionBadges(c)}</div>` : ""}
+        </div><div class="acts"><button type="button" class="ghost small" data-crm-select="${escH(c.id)}" aria-pressed="${isActive}">${isActive ? "Viewing" : "Open"}</button></div></div>`;
+      }).join("");
+    }
+
+    renderKanban(filtered, total, useCents);
+
+    window.OmniOverviewGrowth?.refresh();
+    if (!active) {
+      $("crm-detail").innerHTML = '<div class="empty"><b>Select a contact</b> to view or edit their details, deal value, and notes.</div>';
+      return;
+    }
+
+    const stInfo = stageInfo(active.stage);
+    $("crm-detail").innerHTML = `
+      <div class="mod-card-head">
+        <div>
+          <h3>${escH(active.name)}</h3>
+          <p class="hintline">${escH([active.channel, "Source: " + active.source].join(" · "))}</p>
+        </div>
+        <div class="row">
+          <span class="crm-deal-value">${escH(formatUsd(active.dealValue, useCents))}</span>
+          <span class="mod-badge ${stInfo.cls}">${escH(stInfo.label)}</span>
+        </div>
+      </div>
+      <div class="crm-utm-row mb4">${renderAttributionBadges(active)}</div>
+      <form id="crm-edit-form" novalidate>
+        <div class="mod-form-grid">
+          <div><label class="flabel" for="crm-detail-handle">Handle</label><input id="crm-detail-handle" value="${escH(active.handle)}" placeholder="—"></div>
+          <div><label class="flabel" for="crm-detail-email">Email</label><input id="crm-detail-email" type="email" value="${escH(active.email)}" placeholder="—"></div>
+          <div><label class="flabel" for="crm-detail-phone">Phone / WhatsApp</label><input id="crm-detail-phone" type="tel" value="${escH(active.phone)}" placeholder="—"></div>
+          <div>
+            <label class="flabel" for="crm-detail-stage">Pipeline stage</label>
+            <select id="crm-detail-stage">${STAGES.map(s => `<option value="${s.id}"${active.stage === s.id ? " selected" : ""}>${escH(s.label)}</option>`).join("")}</select>
+          </div>
+          <div><label class="flabel" for="crm-detail-deal">Deal value (USD)</label><input id="crm-detail-deal" type="number" min="0" step="0.01" inputmode="decimal" value="${active.dealValue !== null && Number.isFinite(active.dealValue) ? escH(active.dealValue) : ""}" placeholder="—"></div>
+          <div><label class="flabel" for="crm-detail-utm-source">UTM source</label><input id="crm-detail-utm-source" value="${escH(active.utmSource)}" placeholder="—"></div>
+          <div><label class="flabel" for="crm-detail-utm-campaign">UTM campaign</label><input id="crm-detail-utm-campaign" list="crm-campaign-list" value="${escH(active.utmCampaign)}" placeholder="—"></div>
+          <div><label class="flabel" for="crm-detail-funnel">Funnel / site</label><input id="crm-detail-funnel" list="crm-funnel-list" value="${escH(active.funnelName)}" placeholder="—"></div>
+          <div><label class="flabel" for="crm-detail-tags">Tags</label><input id="crm-detail-tags" value="${escH((active.tags || []).join(", "))}" placeholder="agency, hot-lead"></div>
+        </div>
+        ${active.tags?.length ? `<div class="row mt3">${active.tags.map(t => `<span class="mod-badge">${escH(t)}</span>`).join("")}</div>` : ""}
+        <div class="row mt3">
+          <button type="submit" class="btn small" id="crm-save-detail-btn">Save details</button>
+          <button type="button" class="ghost small" id="crm-toggle-optout">${active.optedOut ? "Remove opt-out" : "Mark opted out (DNC)"}</button>
+          <button type="button" class="plain" id="crm-delete-btn">Delete contact</button>
+        </div>
+      </form>
+      <form class="row mt4" id="crm-note-form">
+        <input id="crm-note-input" class="flex1" placeholder="Add a call note, reply summary, or next step" aria-label="Add a note">
+        <button type="submit" class="btn">Add note</button>
+      </form>
+      <h4 class="sectitle">Activity timeline (${(active.timeline || []).length})</h4>
+      <ul class="mod-timeline">
+        ${(active.timeline || []).map(ev => `<li><div class="mod-timeline-meta">${escH(ev.source)} · ${escH(fmtDate(ev.at))}</div><div>${escH(ev.text)}</div></li>`).join("")}
+      </ul>
+    `;
+  }
+
+  window.OmniContacts = {
+    load,
+    upsert,
+    render,
+    syncFromWorkspace,
+    exportCsv,
+    importCsvText,
+    setView,
+    moveStage
+  };
+  render();
+})();

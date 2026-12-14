@@ -53,13 +53,6 @@
     if (event.detail === 0 || !control.getClientRects().length) get("main").focus({ preventScroll: true });
     syncViews();
   });
-  // Move the existing Inbox shortcut rather than adding a second one.
-  const inboxShortcut = document.querySelector("#s-outreach .pagehead button.plain");
-  const messagingLinks = document.querySelector("#s-outreach .workspace-context-links");
-  if (inboxShortcut && messagingLinks) {
-    inboxShortcut.className = "ghost";
-    messagingLinks.prepend(inboxShortcut);
-  }
   const viewObserver = new MutationObserver(syncViews);
   for (const id of ["s-queue", "s-calendar"]) viewObserver.observe(get(id), { attributes: true, attributeFilter: ["class"] });
   viewObserver.observe(get("q-chips"), { childList: true });

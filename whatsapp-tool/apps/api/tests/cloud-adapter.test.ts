@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import type { AppConfig } from "../src/config/env";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { loadConfig, type AppConfig } from "../src/config/env";
 import { CloudApiAdapter } from "../src/whatsapp/cloud-api.adapter";
 
 const TOKEN = "test-token-not-real";
@@ -19,7 +19,7 @@ function makeConfig(): AppConfig {
       businessAccountId: "987",
       verifyToken: "verify-me",
       appSecret: "app-secret",
-      graphVersion: "v21.0",
+      graphVersion: "v26.0",
     },
     store: { apiBaseUrl: "", apiKey: "", name: "Test Store", deliveryFee: 200, freeDeliveryAbove: 3000 },
     hardening: {
@@ -78,7 +78,7 @@ describe("CloudApiAdapter payload building", () => {
     const result = await adapter.sendText({ to: "923001234567", body: "Hello from the store" });
     expect(result.messageId).toBe("wamid.SENT1");
     expect(calls).toHaveLength(1);
-    expect(calls[0].url).toBe("https://graph.facebook.com/v21.0/1234567890/messages");
+    expect(calls[0].url).toBe("https://graph.facebook.com/v26.0/1234567890/messages");
     expect(calls[0].headers.Authorization).toBe(`Bearer ${TOKEN}`);
     expect(calls[0].body).toEqual({
       messaging_product: "whatsapp",
@@ -178,5 +178,17 @@ describe("CloudApiAdapter payload building", () => {
     const { fetchFn } = fakeFetch(okSend);
     const adapter = new CloudApiAdapter(makeConfig(), fetchFn);
     await expect(adapter.sendImage({ to: "923001234567" })).rejects.toThrow(/mediaId or mediaUrl/);
+  });
+});
+
+describe("WHATSAPP_GRAPH_VERSION config default", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("defaults to v26.0 when unset and honors explicit env overrides", () => {
+    vi.stubEnv("WHATSAPP_GRAPH_VERSION", "");
+    expect(loadConfig().whatsapp.graphVersion).toBe("v26.0");
+
+    vi.stubEnv("WHATSAPP_GRAPH_VERSION", "v27.0");
+    expect(loadConfig().whatsapp.graphVersion).toBe("v27.0");
   });
 });

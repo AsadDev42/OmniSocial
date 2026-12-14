@@ -1,0 +1,1051 @@
+// Phase 4: Sites & Funnels Builder — multi-page websites, multi-step funnels with
+// A/B step variants, 1-click Link-in-Bio micro-site generator, visual block editor,
+// isolated custom HTML/CSS/JS preview (sandboxed iframe), live Desktop/Tablet/Mobile
+// preview, working exported forms, test-lead attribution to Contacts CRM, and
+// immutable version publishing with rollback.
+(() => {
+  "use strict";
+  const KEY = "sm-sites";
+  const BIO_PROJECT_ID = "site-link-in-bio";
+  const $ = id => document.getElementById(id);
+  const escH = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+
+  const BLOCK_LABELS = {
+    hero: "Hero",
+    features: "Features",
+    proof: "Proof",
+    pricing: "Pricing",
+    faq: "FAQ",
+    form: "Lead form",
+    cta: "Call to action",
+    "bio-profile": "Bio header",
+    "bio-links": "Bio links",
+    "bio-posts": "Recent posts"
+  };
+
+  const STANDARD_BLOCK_TYPES = ["hero", "features", "proof", "pricing", "faq", "form", "cta"];
+  const BIO_BLOCK_TYPES = ["bio-profile", "bio-links", "bio-posts", "form", "proof", "cta"];
+
+  const BLOCK_DEFAULTS = {
+    hero: () => ({ id: uid("b"), type: "hero", heading: "Turn viewers into booked clients", body: "Weekly short-form edits, clear flat pricing, and steady turnaround times.", cta: "Book a call" }),
+    features: () => ({ id: uid("b"), type: "features", heading: "What's included", body: "Short-form video editing | Weekly content calendar | Direct WhatsApp review" }),
+    proof: () => ({ id: uid("b"), type: "proof", heading: "What clients say", body: "\"We finally stick to a weekly posting schedule without spending Sundays editing.\" — Studio Client" }),
+    pricing: () => ({ id: uid("b"), type: "pricing", heading: "Monthly retainer — $750/mo", body: "12 short-form videos | 4 carousels | Monthly review | Cancel anytime", cta: "Get started" }),
+    faq: () => ({ id: uid("b"), type: "faq", heading: "Common questions", body: "How fast is turnaround? 48 hours for standard edits. | Do I approve before posting? Always." }),
+    form: () => ({ id: uid("b"), type: "form", heading: "Ask for a free review", body: "Share your handle and what you're working on. We'll reply within one business day.", cta: "Send request", formAction: "" }),
+    cta: () => ({ id: uid("b"), type: "cta", heading: "Book a spot for this month", body: "Grab an open spot and we'll map out your schedule.", cta: "Reserve a spot" }),
+    "bio-profile": () => ({ id: uid("b"), type: "bio-profile", heading: "Your Studio", handle: "@yourstudio", body: "Short-form video, social content, and quick booking links." }),
+    "bio-links": () => ({ id: uid("b"), type: "bio-links", heading: "Links", body: "Book a quick call | https://cal.example.com/intro\nPortfolio and recent work | https://portfolio.example.com\nEmail us | mailto:hello@studio.example" }),
+    "bio-posts": () => ({ id: uid("b"), type: "bio-posts", heading: "Recent posts", body: "Instagram | 2026-12-14 | Behind the scenes of how we plan a week of short videos" })
+  };
+
+  function safeExternalUrl(raw) {
+    const t = String(raw || "").trim();
+    if (!t || t.includes("\\")) return "";
+    const mail = /^mailto:([^\s@]+@[^\s@]+\.[A-Za-z]{2,})$/i.exec(t) || /^([^\s@]+@[^\s@]+\.[A-Za-z]{2,})$/.exec(t);
+    if (mail) return "mailto:" + mail[1].toLowerCase();
+    const tel = /^tel:(\+?[0-9][0-9\s-]{5,18}[0-9])$/i.exec(t) || /^(\+[0-9][0-9\s-]{5,18}[0-9])$/.exec(t);
+    if (tel) return "tel:" + tel[1].replace(/[\s-]/g, "");
+    try {
+      const bare = !/^[A-Za-z][A-Za-z0-9+.-]*:/.test(t) && /^(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}(?:[/?#].*)?$/.test(t) ? "https://" + t : t;
+      const u = new URL(bare);
+      return (u.protocol === "https:" || u.protocol === "http:") && !u.username && !u.password ? u.href : "";
+    } catch { return ""; }
+  }
+
+  function safeFormActionUrl(raw) {
+    const t = String(raw || "").trim();
+    if (!t || t.includes("\\")) return "";
+    const mail = /^mailto:([^\s@]+@[^\s@]+\.[A-Za-z]{2,})$/i.exec(t) || /^([^\s@]+@[^\s@]+\.[A-Za-z]{2,})$/.exec(t);
+    if (mail) return "mailto:" + mail[1].toLowerCase();
+    try {
+      const u = new URL(t);
+      return (u.protocol === "https:" || u.protocol === "http:") && !u.username && !u.password ? u.href : "";
+    } catch { return ""; }
+  }
+
+  function readSavedBioLinks() {
+    try {
+      const raw = JSON.parse(localStorage.getItem("sm-bio") || "[]");
+      if (!Array.isArray(raw)) return [];
+      return raw
+        .filter(x => x && typeof x === "object" && String(x.name || "").trim() && safeExternalUrl(x.url))
+        .sort((a, b) => (Number(a.sort) || 0) - (Number(b.sort) || 0))
+        .slice(0, 24)
+        .map(x => ({
+          name: String(x.name).replace(/[\r\n|]+/g, " ").trim().slice(0, 100),
+          url: safeExternalUrl(x.url)
+        }));
+    } catch { return []; }
+  }
+
+  function readRecentPosts() {
+    try {
+      const raw = JSON.parse(localStorage.getItem("sm-posts") || "[]");
+      if (!Array.isArray(raw)) return [];
+      const rank = { posted: 0, ready: 1, review: 2, draft: 3 };
+      return raw
+        .filter(p => p && typeof p === "object" && String(p.text || "").trim())
+        .slice()
+        .sort((a, b) => {
+          const da = String(a.date || ""), db = String(b.date || "");
+          if (da !== db) return db.localeCompare(da);
+          return (rank[a.status] ?? 4) - (rank[b.status] ?? 4);
+        })
+        .slice(0, 4)
+        .map(p => {
+          const mediaRaw = typeof p.media === "string" ? p.media.trim() : "";
+          const safeMedia = /^https:\/\//i.test(mediaRaw) || (/^data:image\/(png|jpeg|webp|gif);base64,/i.test(mediaRaw) && mediaRaw.length <= 45000)
+            ? mediaRaw : "";
+          return {
+            platform: String(p.platform || "Post").replace(/[\r\n|]+/g, " ").trim().slice(0, 40),
+            date: String(p.date || "").replace(/[\r\n|]+/g, " ").trim().slice(0, 20),
+            text: String(p.text || "").replace(/[\r\n|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 110),
+            account: String(p.account || "").trim().slice(0, 60),
+            media: safeMedia
+          };
+        });
+    } catch { return []; }
+  }
+
+  function isRealHandle(h) {
+    const s = String(h || "").trim();
+    return Boolean(s && !/lagana hai$/i.test(s) && !["Account", "Channel"].includes(s));
+  }
+
+  function projectKindLabel(kind) {
+    if (kind === "funnel") return "Funnel";
+    if (kind === "bio") return "Link in Bio";
+    return "Website";
+  }
+
+  function cloneBlocks(list) {
+    return (Array.isArray(list) ? list : []).map(b => ({ ...JSON.parse(JSON.stringify(b)), id: uid("b") }));
+  }
+
+  function ensureAb(pg) {
+    if (!pg.ab || typeof pg.ab !== "object") {
+      pg.ab = { active: "A", variantB: null, notes: { A: "", B: "" }, leads: { A: pg.leads || 0, B: 0 } };
+    }
+    if (pg.ab.active !== "B") pg.ab.active = "A";
+    if (!pg.ab.notes || typeof pg.ab.notes !== "object") pg.ab.notes = { A: "", B: "" };
+    if (!pg.ab.leads || typeof pg.ab.leads !== "object") pg.ab.leads = { A: pg.leads || 0, B: 0 };
+    return pg.ab;
+  }
+
+  function getActiveVariant(proj, pg) {
+    if (proj?.kind === "funnel" && pg?.ab && pg.ab.active === "B" && Array.isArray(pg.ab.variantB)) return "B";
+    return "A";
+  }
+
+  function getEditableBlocks(proj, pg) {
+    if (!pg) return [];
+    if (getActiveVariant(proj, pg) === "B") return pg.ab.variantB;
+    if (!Array.isArray(pg.blocks)) pg.blocks = [];
+    return pg.blocks;
+  }
+
+  function summarizeVariant(blocks) {
+    const list = Array.isArray(blocks) ? blocks : [];
+    const hero = list.find(b => b.type === "hero") || list[0];
+    const ctaBlk = list.find(b => b.cta) || list.find(b => b.type === "form");
+    const price = list.find(b => b.type === "pricing");
+    return {
+      heading: (hero?.heading || "").trim() || "—",
+      cta: (ctaBlk?.cta || "").trim() || "—",
+      offer: (price?.heading || "").trim() || "—"
+    };
+  }
+
+  function defaultProjects() {
+    return [
+      {
+        id: "site-starter-funnel",
+        name: "Lead Magnet Funnel",
+        kind: "funnel",
+        domain: "",
+        accent: "#6d28d9",
+        versions: [],
+        pages: [
+          {
+            id: "pg-optin", title: "Opt-in Step", slug: "opt-in", seoDesc: "Get our free social content checklist",
+            mode: "visual", leads: 0,
+            blocks: [BLOCK_DEFAULTS.hero(), BLOCK_DEFAULTS.features(), BLOCK_DEFAULTS.form()],
+            customHtml: "<section class=\"custom-hero\"><h1>Custom HTML preview</h1><p>Runs in its own sandbox, separate from your workspace data.</p></section>",
+            customCss: ".custom-hero{padding:48px 24px;text-align:center;font-family:system-ui;background:#171717;color:#ededed;border-radius:16px;}",
+            customJs: ""
+          },
+          {
+            id: "pg-thanks", title: "Thank You Step", slug: "thank-you", seoDesc: "Confirmation and next steps",
+            mode: "visual", leads: 0,
+            blocks: [
+              { id: uid("b"), type: "hero", heading: "You're on the list", body: "We got your details. Pick a time to chat or browse our recent work below.", cta: "See recent work" },
+              BLOCK_DEFAULTS.proof()
+            ],
+            customHtml: "", customCss: "", customJs: ""
+          }
+        ]
+      }
+    ];
+  }
+
+  let projects = [];
+  let activeProjId = "";
+  let activePageId = "";
+  let viewport = "desktop"; // desktop | tablet | mobile
+  let abCompare = false;
+
+  function load() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(KEY) || "null");
+      projects = Array.isArray(raw) && raw.length ? raw : defaultProjects();
+    } catch { projects = defaultProjects(); }
+    if (!projects.some(p => p.id === activeProjId)) activeProjId = projects[0]?.id || "";
+    const proj = currentProject();
+    if (proj && !proj.pages.some(pg => pg.id === activePageId)) activePageId = proj.pages[0]?.id || "";
+    return projects;
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(projects)); } catch {}
+  }
+  function currentProject() { return projects.find(p => p.id === activeProjId) || projects[0] || null; }
+  function currentPage() {
+    const p = currentProject();
+    return p ? (p.pages.find(pg => pg.id === activePageId) || p.pages[0] || null) : null;
+  }
+
+  function compilePageHtml(proj, pg, forExport = false) {
+    const cssHref = new URL("site-preview.css", location.href).href;
+    const safeHref = raw => {
+      const t = String(raw || "").trim();
+      if (!t || t.includes("\\")) return "";
+      const mail = /^mailto:([^\s@]+@[^\s@]+\.[A-Za-z]{2,})$/i.exec(t) || /^([^\s@]+@[^\s@]+\.[A-Za-z]{2,})$/.exec(t);
+      if (mail) return "mailto:" + mail[1].toLowerCase();
+      const tel = /^tel:(\+?[0-9][0-9\s-]{5,18}[0-9])$/i.exec(t) || /^(\+[0-9][0-9\s-]{5,18}[0-9])$/.exec(t);
+      if (tel) return "tel:" + tel[1].replace(/[\s-]/g, "");
+      try {
+        const bare = !/^[A-Za-z][A-Za-z0-9+.-]*:/.test(t) && /^(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}(?:[/?#].*)?$/.test(t) ? "https://" + t : t;
+        const u = new URL(bare);
+        return (u.protocol === "https:" || u.protocol === "http:") && !u.username && !u.password ? u.href : "";
+      } catch { return ""; }
+    };
+    const safeAction = raw => {
+      const t = String(raw || "").trim();
+      if (!t || t.includes("\\")) return "";
+      const mail = /^mailto:([^\s@]+@[^\s@]+\.[A-Za-z]{2,})$/i.exec(t) || /^([^\s@]+@[^\s@]+\.[A-Za-z]{2,})$/.exec(t);
+      if (mail) return "mailto:" + mail[1].toLowerCase();
+      try {
+        const u = new URL(t);
+        return (u.protocol === "https:" || u.protocol === "http:") && !u.username && !u.password ? u.href : "";
+      } catch { return ""; }
+    };
+    const safeImg = raw => {
+      const t = String(raw || "").trim();
+      if (!t || t.includes("\\")) return "";
+      if (/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(t) && t.length <= 60000) return t;
+      try {
+        const u = new URL(t);
+        return u.protocol === "https:" && !u.username && !u.password ? u.href : "";
+      } catch { return ""; }
+    };
+    const hostLabel = href => {
+      if (href.startsWith("mailto:")) return href.slice(7);
+      if (href.startsWith("tel:")) return href.slice(4);
+      try { return new URL(href).hostname.replace(/^www\./, ""); } catch { return ""; }
+    };
+    const monogram = name => {
+      const words = String(name || "OS").trim().split(/\s+/).filter(Boolean);
+      const chars = words.length >= 2 ? words[0][0] + words[1][0] : String(words[0] || "OS").slice(0, 2);
+      return chars.toUpperCase();
+    };
+
+    if (pg.mode === "code") {
+      if (forExport) {
+        return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escH(pg.title)}</title><meta name="description" content="${escH(pg.seoDesc || "")}"><style>${pg.customCss || ""}</style></head><body>${pg.customHtml || "<p>Add HTML in the editor to see your page here.</p>"}${pg.customJs ? `<script>${pg.customJs.replace(/<\/script>/gi, "<\\/script>")}<\/script>` : ""}</body></html>`;
+      }
+      const safeCustomHtml = String(pg.customHtml || "")
+        .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
+        .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "")
+        .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+        .replace(/\s+style\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+        .trim();
+      return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escH(pg.title)}</title><link rel="stylesheet" href="${escH(cssHref)}"></head><body>${safeCustomHtml || '<div class="s-empty-preview">Paste or write HTML in the editor to preview it here.</div>'}</body></html>`;
+    }
+
+    const isBio = proj.kind === "bio";
+    const hasVariantB = proj.kind === "funnel" && pg.ab && Array.isArray(pg.ab.variantB);
+    const activeVariant = hasVariantB && pg.ab.active === "B" ? "B" : "A";
+    const activeBlocks = activeVariant === "B" ? pg.ab.variantB : (pg.blocks || []);
+
+    const navHtml = isBio
+      ? ""
+      : (proj.kind === "website" && (proj.pages || []).length > 1
+        ? `<nav class="s-nav"><strong>${escH(proj.name)}</strong><div>${proj.pages.map(x => `<a href="#${escH(x.slug)}"${x.id === pg.id ? ' class="on"' : ""}>${escH(x.title)}</a>`).join("")}</div></nav>`
+        : `<header class="s-nav"><strong>${escH(proj.name)}</strong><span class="s-step">${escH(pg.title)}${hasVariantB ? " · Variant " + activeVariant : ""}</span></header>`);
+
+    const firstFormIdx = activeBlocks.findIndex(b => b.type === "form");
+    const blocksHtml = activeBlocks.map((b, bIdx) => {
+      if (b.type === "bio-profile") {
+        const displayName = String(b.heading || proj.name || "Your Studio").trim();
+        const handle = String(b.handle || "").trim();
+        return `<header class="s-bio-profile"><div class="s-bio-avatar" aria-hidden="true">${escH(monogram(displayName))}</div><h1>${escH(displayName)}</h1>${handle ? `<span class="s-bio-handle">${escH(handle)}</span>` : ""}${b.body ? `<p>${escH(b.body)}</p>` : ""}</header>`;
+      }
+      if (b.type === "bio-links") {
+        const rows = String(b.body || "").split(/\r?\n/).map(line => {
+          const trimmed = line.trim();
+          if (!trimmed) return null;
+          const idx = trimmed.indexOf("|");
+          const label = idx >= 0 ? trimmed.slice(0, idx).trim() : trimmed;
+          const url = idx >= 0 ? safeHref(trimmed.slice(idx + 1).trim()) : safeHref(trimmed);
+          return label && url ? { label, url } : null;
+        }).filter(Boolean);
+        return `<section class="s-sec">${b.heading ? `<h2>${escH(b.heading)}</h2>` : ""}${rows.length ? `<div class="s-bio-stack">${rows.map(r => {
+          const isExternal = r.url.startsWith("http://") || r.url.startsWith("https://");
+          const host = hostLabel(r.url);
+          return `<a class="s-bio-link" href="${escH(r.url)}"${isExternal ? ' target="_blank" rel="noopener noreferrer"' : ""}><span class="s-bio-link-main"><span>${escH(r.label)}</span>${host ? `<span class="s-bio-link-host">${escH(host)}</span>` : ""}</span><span class="s-bio-arrow" aria-hidden="true">↗</span></a>`;
+        }).join("")}</div>` : '<div class="s-bio-empty">Add links in the editor, one per line as Label | URL.</div>'}</section>`;
+      }
+      if (b.type === "bio-posts") {
+        const items = String(b.body || "").split(/\r?\n/).map(line => {
+          const parts = line.split("|").map(x => x.trim());
+          if (!parts[0] && !parts[2]) return null;
+          const platform = parts.length >= 2 ? parts[0] : "Update";
+          const date = parts.length >= 3 ? parts[1] : "";
+          const text = parts.length >= 3 ? parts[2] : (parts[1] || parts[0]);
+          const img = parts.length >= 4 ? safeImg(parts[3]) : "";
+          return text ? { platform, date, text, img } : null;
+        }).filter(Boolean);
+        return `<section class="s-sec">${b.heading ? `<h2>${escH(b.heading)}</h2>` : ""}${items.length ? `<div class="s-bio-posts">${items.map(it => `<article class="s-bio-post-card">${it.img ? `<img class="s-bio-post-img" src="${escH(it.img)}" alt="${escH(it.platform)} preview" loading="lazy">` : ""}<div class="s-bio-post-meta"><span class="s-bio-post-plat">${escH(it.platform)}</span>${it.date ? `<span>${escH(it.date)}</span>` : ""}</div><p class="s-bio-post-text">${escH(it.text)}</p></article>`).join("")}</div>` : '<div class="s-bio-empty">No recent posts added yet.</div>'}</section>`;
+      }
+      if (b.type === "hero") {
+        return `<section class="s-hero"><h1>${escH(b.heading)}</h1><p>${escH(b.body)}</p>${b.cta ? `<a class="s-btn" href="#lead-form">${escH(b.cta)}</a>` : ""}</section>`;
+      }
+      if (b.type === "features" || b.type === "faq") {
+        const parts = String(b.body || "").split("|").map(x => x.trim()).filter(Boolean);
+        return `<section class="s-sec"><h2>${escH(b.heading)}</h2><div class="s-grid">${parts.map(pt => `<div class="s-card">${escH(pt)}</div>`).join("")}</div></section>`;
+      }
+      if (b.type === "proof") {
+        return `<section class="s-sec s-quote"><h2>${escH(b.heading)}</h2><blockquote>${escH(b.body)}</blockquote></section>`;
+      }
+      if (b.type === "pricing") {
+        const perks = String(b.body || "").split("|").map(x => x.trim()).filter(Boolean);
+        return `<section class="s-sec"><div class="s-price"><h2>${escH(b.heading)}</h2><ul>${perks.map(pt => `<li>${escH(pt)}</li>`).join("")}</ul>${b.cta ? `<a class="s-btn" href="#lead-form">${escH(b.cta)}</a>` : ""}</div></section>`;
+      }
+      if (b.type === "form") {
+        const actionUrl = safeAction(b.formAction);
+        const isMailto = actionUrl.startsWith("mailto:");
+        const fieldId = "lf-" + String(b.id || bIdx).replace(/[^a-z0-9_-]/gi, "");
+        const secIdAttr = bIdx === firstFormIdx ? ' id="lead-form"' : "";
+        if (forExport) {
+          const actionAttr = actionUrl ? ` action="${escH(actionUrl)}"` : "";
+          const encAttr = isMailto ? ' enctype="text/plain"' : "";
+          const hiddenMeta = !isMailto
+            ? `<input type="hidden" name="source_project" value="${escH(proj.name)}"><input type="hidden" name="source_page" value="${escH(pg.title)}">${hasVariantB ? `<input type="hidden" name="variant" value="${escH(activeVariant)}">` : ""}`
+            : "";
+          const footerNote = actionUrl
+            ? `<small>Sends directly to ${escH(hostLabel(actionUrl))}.</small>`
+            : `<small>Add a Formspree, webhook, or mailto: URL to this form to receive live replies.</small>`;
+          return `<section class="s-sec"${secIdAttr}><form class="s-form"${actionAttr} method="POST"${encAttr}><h2>${escH(b.heading)}</h2><p>${escH(b.body)}</p>${hiddenMeta}<label class="s-field" for="${escH(fieldId)}-name"><span class="s-field-lbl">Name</span><input id="${escH(fieldId)}-name" type="text" name="name" placeholder="Your name" autocomplete="name" required></label><label class="s-field" for="${escH(fieldId)}-contact"><span class="s-field-lbl">Email or WhatsApp</span><input id="${escH(fieldId)}-contact" type="text" name="contact" placeholder="Email or WhatsApp" autocomplete="email" required></label><button type="submit">${escH(b.cta || "Submit")}</button>${footerNote}</form></section>`;
+        }
+        const previewNote = actionUrl
+          ? `Exported pages send replies to ${hostLabel(actionUrl)}. Use Test lead capture below to try saving to Contacts.`
+          : "Preview only. Add a form destination URL before exporting, or use Test lead capture below to try saving to Contacts.";
+        return `<section class="s-sec"${secIdAttr}><div class="s-form" role="region" aria-label="Lead form preview"><h2>${escH(b.heading)}</h2><p>${escH(b.body)}</p><label class="s-field" for="${escH(fieldId)}-name"><span class="s-field-lbl">Name</span><input id="${escH(fieldId)}-name" type="text" placeholder="Your name" autocomplete="off"></label><label class="s-field" for="${escH(fieldId)}-contact"><span class="s-field-lbl">Email or WhatsApp</span><input id="${escH(fieldId)}-contact" type="text" placeholder="Email or WhatsApp" autocomplete="off"></label><button type="button">${escH(b.cta || "Submit")}</button><small>${escH(previewNote)}</small></div></section>`;
+      }
+      return `<section class="s-sec s-cta"><h2>${escH(b.heading)}</h2><p>${escH(b.body)}</p>${b.cta ? `<a class="s-btn" href="#lead-form">${escH(b.cta)}</a>` : ""}</section>`;
+    }).join("");
+
+    const bodyTag = isBio ? '<body class="s-page-bio">' : "<body>";
+
+    if (forExport) {
+      const accent = /^#[0-9a-f]{6}$/i.test(proj.accent || "") ? proj.accent : "#6d28d9";
+      const exportCss = `*,*::before,*::after{box-sizing:border-box;margin:0}body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#fafafa;color:#171717;font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased;overflow-wrap:anywhere}:focus-visible{outline:2px solid ${accent};outline-offset:2px}.s-nav{display:flex;justify-content:space-between;align-items:center;padding:16px 24px;background:#ffffff;border-bottom:1px solid rgba(23,23,23,.08);flex-wrap:wrap;gap:8px 16px}.s-nav>div{display:flex;flex-wrap:wrap;align-items:center;gap:16px}.s-nav strong{font-size:15px;font-weight:600;color:#171717}.s-nav a{color:#525252;text-decoration:none;font-size:14px;padding:4px 0}.s-nav a:hover{color:#171717}.s-nav a.on{color:${accent};font-weight:500;box-shadow:inset 0 -2px 0 ${accent}}.s-step{font-size:12px;font-weight:500;color:#4c1d95;background:#f5f3ff;border:1px solid rgba(91,33,182,.16);padding:4px 8px;border-radius:6px;font-variant-numeric:tabular-nums}.s-hero{padding:48px 24px 32px;text-align:center;max-width:720px;margin:0 auto}.s-hero h1{font-size:clamp(28px,4.5vw,44px);font-weight:500;line-height:1.12;letter-spacing:-0.02em;color:#171717;margin-bottom:16px;text-wrap:balance}.s-hero p{color:#525252;font-size:16px;line-height:1.55;max-width:56ch;margin:0 auto 24px}.s-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:12px 20px;border:1px solid transparent;border-radius:8px;background:${accent};color:#ffffff;text-decoration:none;font-weight:500;font-size:14px;cursor:pointer}.s-sec{max-width:784px;margin:0 auto;padding:24px}.s-sec h2{font-size:20px;font-weight:500;line-height:1.3;color:#171717;margin-bottom:16px}.s-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}.s-card{background:#ffffff;border:1px solid rgba(23,23,23,.10);border-radius:12px;padding:16px;font-size:14px;color:#171717;box-shadow:0 1px 2px rgba(23,23,23,.05)}.s-quote blockquote{background:#ffffff;border:1px solid rgba(23,23,23,.10);border-left:3px solid ${accent};padding:20px 24px;border-radius:12px;color:#262626;font-size:15px;line-height:1.6}.s-price,.s-form{background:#ffffff;border:1px solid rgba(23,23,23,.10);border-radius:16px;padding:24px;box-shadow:0 1px 2px rgba(23,23,23,.05)}.s-price{font-variant-numeric:tabular-nums}.s-price ul{margin:0 0 20px 20px;color:#404040;font-size:14px;line-height:1.6}.s-price li{margin-bottom:8px}.s-form{display:grid;gap:12px}.s-form h2{margin-bottom:0}.s-form p{font-size:14px;color:#525252}.s-field{display:grid;gap:4px}.s-field-lbl{font-size:13px;font-weight:500;color:#171717}.s-form input{width:100%;min-height:44px;padding:12px;border:1px solid rgba(23,23,23,.26);border-radius:8px;font:inherit;font-size:14px;color:#171717;background:#ffffff}.s-form button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:12px 20px;border:1px solid transparent;border-radius:8px;background:${accent};color:#ffffff;font:inherit;font-weight:500;font-size:14px;cursor:pointer}.s-form small{color:#525252;font-size:13px}.s-cta{text-align:center;background:#171717;color:#ededed;border-radius:16px;margin:24px auto 32px;max-width:min(736px,calc(100% - 32px));padding:32px 24px}.s-cta h2{color:#ededed;margin-bottom:8px}.s-cta p{color:#c4c4c9;margin:0 auto 20px;max-width:52ch}.s-cta .s-btn{background:#ededed;color:#171717}body.s-page-bio{padding:16px 0 40px}body.s-page-bio .s-sec{max-width:480px;padding:16px}body.s-page-bio .s-sec h2{font-size:16px;margin-bottom:12px}.s-bio-profile{max-width:480px;margin:0 auto;padding:24px 16px 16px;text-align:center;display:grid;justify-items:center;gap:8px}.s-bio-avatar{width:56px;height:56px;border-radius:16px;background:#171717;color:#ffffff;font-size:18px;font-weight:600;display:grid;place-items:center}.s-bio-profile h1{font-size:24px;font-weight:600;line-height:1.2;color:#171717}.s-bio-handle{font-size:14px;color:#525252}.s-bio-profile p{font-size:14px;color:#525252;max-width:38ch}.s-bio-stack{display:grid;gap:12px}.s-bio-link{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:12px 16px;background:#ffffff;border:1px solid rgba(23,23,23,.14);border-radius:12px;color:#171717;text-decoration:none;font-size:15px;font-weight:500}.s-bio-link-main{min-width:0;display:grid;gap:2px}.s-bio-link-host{font-size:12px;font-weight:400;color:#666666}.s-bio-arrow{color:${accent};font-size:15px;flex:none}.s-bio-posts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.s-bio-post-card{background:#ffffff;border:1px solid rgba(23,23,23,.10);border-radius:12px;padding:12px;display:grid;gap:8px;align-content:start}.s-bio-post-img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:6px;display:block;background:#f4f4f5}.s-bio-post-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;color:#525252;font-variant-numeric:tabular-nums}.s-bio-post-plat{font-weight:500;color:#4c1d95;background:#f5f3ff;padding:2px 8px;border-radius:4px}.s-bio-post-text{font-size:13px;line-height:1.45;color:#171717}.s-bio-empty{font-size:14px;color:#525252;padding:16px;border:1px dashed rgba(23,23,23,.18);border-radius:12px;background:#ffffff;text-align:center}@media(max-width:480px){.s-nav{padding:12px 16px}.s-hero{padding:32px 16px 24px}.s-sec{padding:16px}.s-price,.s-form{padding:16px}.s-cta{padding:24px 16px;margin:16px auto 24px}}@media(max-width:340px){.s-bio-posts{grid-template-columns:minmax(0,1fr)}}`;
+      return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escH(pg.title)} — ${escH(proj.name)}</title><meta name="description" content="${escH(pg.seoDesc || "")}"><style>${exportCss}</style></head>${bodyTag}${navHtml}${blocksHtml}</body></html>`;
+    }
+    return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escH(pg.title)} — ${escH(proj.name)}</title><link rel="stylesheet" href="${escH(cssHref)}"></head>${bodyTag}${navHtml}${blocksHtml}</body></html>`;
+  }
+
+  function paintPreview() {
+    const frame = $("site-preview-frame");
+    const proj = currentProject(), pg = currentPage();
+    if (!frame || !proj || !pg) return;
+    frame.srcdoc = compilePageHtml(proj, pg, false);
+    frame.className = "site-preview-frame" + (viewport === "tablet" ? " vp-tablet" : viewport === "mobile" ? " vp-mobile" : "");
+    const sec = $("s-sites");
+    if (sec) {
+      sec.querySelectorAll("[data-site-vp]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.siteVp === viewport)));
+    }
+  }
+
+  function updateAbSummaryInPlace(proj, pg) {
+    if (!proj || !pg || proj.kind !== "funnel") return;
+    const sumA = summarizeVariant(pg.blocks);
+    const sumB = summarizeVariant(pg.ab?.variantB);
+    const map = {
+      "ab-sum-heading-A": sumA.heading,
+      "ab-sum-cta-A": sumA.cta,
+      "ab-sum-offer-A": sumA.offer,
+      "ab-sum-heading-B": sumB.heading,
+      "ab-sum-cta-B": sumB.cta,
+      "ab-sum-offer-B": sumB.offer
+    };
+    Object.entries(map).forEach(([id, val]) => {
+      const el = $(id);
+      if (el) el.textContent = val;
+    });
+  }
+
+  function generateLinkInBio() {
+    load();
+    const savedLinks = readSavedBioLinks();
+    const recentPosts = readRecentPosts();
+    const firstHandle = recentPosts.map(p => p.account).find(isRealHandle) || "@yourstudio";
+    const derivedName = firstHandle.startsWith("@")
+      ? firstHandle.slice(1).replace(/[._-]+/g, " ").replace(/\b\w/g, c => c.toUpperCase())
+      : firstHandle;
+
+    const linksBody = savedLinks.length
+      ? savedLinks.map(l => l.name + " | " + l.url).join("\n")
+      : "Book a quick call | https://cal.example.com/intro\nPortfolio and recent work | https://portfolio.example.com\nEmail us | mailto:hello@studio.example";
+
+    const postsBody = recentPosts
+      .map(p => [p.platform, p.date || "Recent", p.text, p.media].filter((x, i) => i < 3 || Boolean(x)).join(" | "))
+      .join("\n");
+
+    let bioProj = projects.find(p => p.id === BIO_PROJECT_ID || p.kind === "bio");
+    if (bioProj) {
+      const pg = bioProj.pages[0] || { id: uid("pg"), title: "Bio Page", slug: "bio", seoDesc: "Links, recent posts, and quick contact", mode: "visual", leads: 0, blocks: [], customHtml: "", customCss: "", customJs: "" };
+      if (!bioProj.pages.length) bioProj.pages.push(pg);
+      const existingProfile = (pg.blocks || []).find(b => b.type === "bio-profile");
+      const existingForm = (pg.blocks || []).find(b => b.type === "form");
+      const existingLinks = (pg.blocks || []).find(b => b.type === "bio-links");
+
+      const nextBlocks = [
+        existingProfile || { id: uid("b"), type: "bio-profile", heading: derivedName || "Your Studio", handle: firstHandle, body: "Short-form video, social content, and quick booking links." },
+        { id: existingLinks?.id || uid("b"), type: "bio-links", heading: existingLinks?.heading || "Links", body: savedLinks.length ? linksBody : (existingLinks?.body || linksBody) }
+      ];
+      if (postsBody) {
+        nextBlocks.push({ id: uid("b"), type: "bio-posts", heading: "Recent posts", body: postsBody });
+      }
+      nextBlocks.push(existingForm || { id: uid("b"), type: "form", heading: "Stay in touch", body: "Drop your email or WhatsApp for collaborations or updates.", cta: "Send message", formAction: "" });
+
+      pg.mode = "visual";
+      pg.blocks = nextBlocks;
+      activeProjId = bioProj.id;
+      activePageId = pg.id;
+    } else {
+      const blocks = [
+        { id: uid("b"), type: "bio-profile", heading: derivedName || "Your Studio", handle: firstHandle, body: "Short-form video, social content, and quick booking links." },
+        { id: uid("b"), type: "bio-links", heading: "Links", body: linksBody }
+      ];
+      if (postsBody) {
+        blocks.push({ id: uid("b"), type: "bio-posts", heading: "Recent posts", body: postsBody });
+      }
+      blocks.push({ id: uid("b"), type: "form", heading: "Stay in touch", body: "Drop your email or WhatsApp for collaborations or updates.", cta: "Send message", formAction: "" });
+
+      bioProj = {
+        id: BIO_PROJECT_ID,
+        name: "Link in Bio",
+        kind: "bio",
+        domain: "",
+        accent: "#6d28d9",
+        versions: [],
+        pages: [
+          {
+            id: "pg-bio-main",
+            title: "Bio Page",
+            slug: "bio",
+            seoDesc: "Links, recent posts, and quick contact",
+            mode: "visual",
+            leads: 0,
+            blocks,
+            customHtml: "",
+            customCss: "",
+            customJs: ""
+          }
+        ]
+      };
+      projects.unshift(bioProj);
+      activeProjId = bioProj.id;
+      activePageId = bioProj.pages[0].id;
+    }
+
+    viewport = "mobile";
+    save();
+    render();
+    if (typeof toast === "function") {
+      if (savedLinks.length) {
+        toast("Updated Link in Bio with " + savedLinks.length + " link" + (savedLinks.length === 1 ? "" : "s") + (recentPosts.length ? " and " + recentPosts.length + " recent post" + (recentPosts.length === 1 ? "" : "s") : ""));
+      } else {
+        toast("Created a starter Link in Bio page. Add your own links in Library anytime.");
+      }
+    }
+    return bioProj;
+  }
+
+  function mount() {
+    const sec = $("s-sites");
+    if (!sec || $("sites-mounted")) return;
+    sec.innerHTML = `
+      <div id="sites-mounted">
+        <div class="pagehead">
+          <div>
+            <h2 class="pagetitle">Sites & Funnels</h2>
+            <p class="sub">Build websites, funnels, and Link in Bio pages in this browser. Download standalone HTML to host anywhere, or send test leads to Contacts.</p>
+          </div>
+          <div class="row shell-page-actions">
+            <button type="button" class="ghost" id="site-new-website">+ New website</button>
+            <button type="button" class="btn" id="site-new-funnel">+ New funnel</button>
+          </div>
+        </div>
+        <div class="mod-notice"><b>Safe preview, local drafts:</b> Custom code runs in a sandboxed preview that can't read your workspace data. Changes here stay separate from your public site and brand logo.</div>
+        <div class="bio-gen-bar" id="site-bio-gen-bar">
+          <div>
+            <strong>Link in Bio page</strong>
+            <p class="hintline" id="site-bio-gen-meta">Pull your saved bio links and recent posts into a mobile page</p>
+          </div>
+          <div class="row">
+            <button type="button" class="btn small" id="site-gen-bio-btn">Build Link in Bio</button>
+            <button type="button" class="ghost small" id="site-open-bio-lib">Edit bio links</button>
+          </div>
+        </div>
+        <div class="toolbar">
+          <select id="site-project-select" aria-label="Select site or funnel"></select>
+          <select id="site-page-select" aria-label="Select page or funnel step"></select>
+          <button type="button" class="ghost small" id="site-add-page">+ Add page / step</button>
+          <button type="button" class="ghost small" id="site-publish-btn">Save version</button>
+          <button type="button" class="ghost small" id="site-download-btn">Download HTML</button>
+          <button type="button" class="plain" id="site-delete-proj">Delete project</button>
+        </div>
+        <div class="mod-split">
+          <div class="mod-card" id="site-editor-pane"></div>
+          <div>
+            <div class="site-preview-shell">
+              <div class="site-preview-bar">
+                <div class="mod-tabs nomargin" role="group" aria-label="Preview viewport">
+                  <button type="button" data-site-vp="desktop" aria-pressed="true">Desktop</button>
+                  <button type="button" data-site-vp="tablet" aria-pressed="false">Tablet</button>
+                  <button type="button" data-site-vp="mobile" aria-pressed="false">Mobile</button>
+                </div>
+                <span class="mod-badge" id="site-mode-badge">Visual blocks</span>
+              </div>
+              <div class="site-preview-stage">
+                <iframe id="site-preview-frame" class="site-preview-frame" title="Site or funnel live preview" sandbox="allow-scripts"></iframe>
+              </div>
+            </div>
+            <form class="mod-card mt4" id="site-test-lead-form" novalidate>
+              <div class="mod-card-head">
+                <div><h3>Test lead capture</h3><p class="hintline">Send a sample lead to see how this page and its UTM tags show up in Contacts</p></div>
+                <span class="mod-badge accent" id="site-lead-count">0 leads</span>
+              </div>
+              <div class="mod-form-grid">
+                <div><label class="flabel" for="sl-name">Lead name</label><input id="sl-name" placeholder="Sara Ahmed" required></div>
+                <div><label class="flabel" for="sl-email">Email</label><input id="sl-email" type="email" placeholder="sara@brand.example"></div>
+                <div><label class="flabel" for="sl-phone">WhatsApp / Phone</label><input id="sl-phone" placeholder="+92 300 5550101"></div>
+                <div><label class="flabel" for="sl-utm-source">UTM source (optional)</label><input id="sl-utm-source" placeholder="instagram"></div>
+                <div><label class="flabel" for="sl-utm-campaign">UTM campaign (optional)</label><input id="sl-utm-campaign" placeholder="spring-offer"></div>
+              </div>
+              <div class="row mt3">
+                <button type="submit" class="btn">Send test lead</button>
+                <button type="button" class="ghost small" id="sl-open-contacts">Open Contacts</button>
+              </div>
+            </form>
+            <div class="mod-card mt4" id="site-versions-card"></div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    $("site-gen-bio-btn").addEventListener("click", generateLinkInBio);
+    $("site-open-bio-lib").addEventListener("click", () => {
+      if (typeof openSection === "function") openSection("library");
+      setTimeout(() => $("bio-name")?.focus(), 40);
+    });
+
+    $("site-new-website").addEventListener("click", () => {
+      const p = {
+        id: uid("site"), name: "Website " + (projects.length + 1), kind: "website", domain: "", accent: "#6d28d9", versions: [],
+        pages: [
+          { id: uid("pg"), title: "Home", slug: "home", seoDesc: "Studio homepage", mode: "visual", leads: 0, blocks: [BLOCK_DEFAULTS.hero(), BLOCK_DEFAULTS.features(), BLOCK_DEFAULTS.proof(), BLOCK_DEFAULTS.cta()], customHtml: "", customCss: "", customJs: "" },
+          { id: uid("pg"), title: "Services", slug: "services", seoDesc: "Services and pricing", mode: "visual", leads: 0, blocks: [BLOCK_DEFAULTS.pricing(), BLOCK_DEFAULTS.faq()], customHtml: "", customCss: "", customJs: "" },
+          { id: uid("pg"), title: "Contact", slug: "contact", seoDesc: "Get in touch", mode: "visual", leads: 0, blocks: [BLOCK_DEFAULTS.form()], customHtml: "", customCss: "", customJs: "" }
+        ]
+      };
+      projects.unshift(p); activeProjId = p.id; activePageId = p.pages[0].id;
+      abCompare = false;
+      save(); render(); toast("Created a new website");
+    });
+
+    $("site-new-funnel").addEventListener("click", () => {
+      const p = {
+        id: uid("fun"), name: "Offer funnel " + (projects.length + 1), kind: "funnel", domain: "", accent: "#6d28d9", versions: [],
+        pages: [
+          { id: uid("pg"), title: "Step 1: Opt-in", slug: "step-1", seoDesc: "Opt-in landing page", mode: "visual", leads: 0, blocks: [BLOCK_DEFAULTS.hero(), BLOCK_DEFAULTS.form()], customHtml: "", customCss: "", customJs: "" },
+          { id: uid("pg"), title: "Step 2: Offer", slug: "step-2", seoDesc: "Offer details", mode: "visual", leads: 0, blocks: [BLOCK_DEFAULTS.pricing(), BLOCK_DEFAULTS.proof()], customHtml: "", customCss: "", customJs: "" },
+          { id: uid("pg"), title: "Step 3: Thank You", slug: "step-3", seoDesc: "Confirmation", mode: "visual", leads: 0, blocks: [BLOCK_DEFAULTS.cta()], customHtml: "", customCss: "", customJs: "" }
+        ]
+      };
+      projects.unshift(p); activeProjId = p.id; activePageId = p.pages[0].id;
+      abCompare = false;
+      save(); render(); toast("Created a 3-step funnel");
+    });
+
+    $("site-project-select").addEventListener("change", e => {
+      activeProjId = e.target.value;
+      const p = currentProject();
+      activePageId = p?.pages[0]?.id || "";
+      if (p?.kind === "bio") viewport = "mobile";
+      abCompare = false;
+      render();
+    });
+    $("site-page-select").addEventListener("change", e => { activePageId = e.target.value; render(); });
+
+    $("site-add-page").addEventListener("click", () => {
+      const proj = currentProject();
+      if (!proj) return;
+      const n = proj.pages.length + 1;
+      const pg = {
+        id: uid("pg"),
+        title: proj.kind === "funnel" ? "Step " + n : "Page " + n,
+        slug: (proj.kind === "funnel" ? "step-" : "page-") + n,
+        seoDesc: "", mode: "visual", leads: 0, blocks: [BLOCK_DEFAULTS.hero()], customHtml: "", customCss: "", customJs: ""
+      };
+      proj.pages.push(pg); activePageId = pg.id;
+      save(); render(); toast("Added " + pg.title);
+    });
+
+    $("site-publish-btn").addEventListener("click", () => {
+      const proj = currentProject(), pg = currentPage();
+      if (!proj || !pg) return;
+      const activeVar = getActiveVariant(proj, pg);
+      const hasB = proj.kind === "funnel" && Array.isArray(pg.ab?.variantB);
+      const pageWord = proj.pages.length === 1 ? "page" : "pages";
+      const ver = {
+        id: uid("v"),
+        num: (proj.versions?.length || 0) + 1,
+        at: new Date().toISOString(),
+        note: "Saved " + proj.pages.length + " " + pageWord + " (" + (pg.mode === "code" ? "custom code" : "visual blocks") + (hasB ? ", Variant " + activeVar : "") + ")",
+        snapshot: JSON.parse(JSON.stringify(proj.pages))
+      };
+      proj.versions = [ver, ...(proj.versions || [])].slice(0, 20);
+      save(); render();
+      toast("Saved version v" + ver.num + " in this browser. You can restore it anytime.");
+    });
+
+    $("site-download-btn").addEventListener("click", () => {
+      const proj = currentProject(), pg = currentPage();
+      if (!proj || !pg) return;
+      const activeVar = getActiveVariant(proj, pg);
+      const html = compilePageHtml(proj, pg, true);
+      const filename = (pg.slug || "page") + (activeVar === "B" ? "-variant-b" : "") + ".html";
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+      a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      toast("Downloaded " + filename);
+    });
+
+    $("site-delete-proj").addEventListener("click", async () => {
+      if (projects.length <= 1) return toast("Keep at least one project, or start a new one first.");
+      const proj = currentProject();
+      const ok = typeof askConfirm === "function"
+        ? await askConfirm(`Delete "${proj?.name || "this project"}" and its saved versions?`, { safeDefault: true })
+        : true;
+      if (!ok) return;
+      projects = projects.filter(p => p.id !== activeProjId);
+      activeProjId = projects[0].id; activePageId = projects[0].pages[0]?.id || "";
+      abCompare = false;
+      save(); render(); toast("Project deleted");
+    });
+
+    sec.addEventListener("click", e => {
+      const vpBtn = e.target.closest("[data-site-vp]");
+      if (vpBtn) {
+        viewport = vpBtn.dataset.siteVp;
+        paintPreview();
+        return;
+      }
+      const modeBtn = e.target.closest("[data-site-mode]");
+      if (modeBtn) {
+        const pg = currentPage(); if (!pg) return;
+        pg.mode = modeBtn.dataset.siteMode;
+        save(); render();
+        return;
+      }
+      const abSel = e.target.closest("[data-ab-select]");
+      if (abSel) {
+        const proj = currentProject(), pg = currentPage();
+        if (!proj || !pg || proj.kind !== "funnel") return;
+        const ab = ensureAb(pg);
+        const nextVar = abSel.dataset.abSelect === "B" ? "B" : "A";
+        if (nextVar === "B" && !Array.isArray(ab.variantB)) {
+          ab.variantB = cloneBlocks(pg.blocks);
+          toast("Created Variant B from Variant A");
+        }
+        ab.active = nextVar;
+        save(); render();
+        return;
+      }
+      if (e.target.closest("[data-ab-clone]")) {
+        const proj = currentProject(), pg = currentPage();
+        if (!proj || !pg || proj.kind !== "funnel") return;
+        const ab = ensureAb(pg);
+        ab.variantB = cloneBlocks(pg.blocks);
+        ab.active = "B";
+        abCompare = true;
+        save(); render();
+        toast("Copied Variant A to Variant B for comparison");
+        return;
+      }
+      if (e.target.closest("[data-ab-compare]")) {
+        const proj = currentProject(), pg = currentPage();
+        if (!proj || !pg || proj.kind !== "funnel") return;
+        const ab = ensureAb(pg);
+        if (!Array.isArray(ab.variantB)) {
+          ab.variantB = cloneBlocks(pg.blocks);
+        }
+        abCompare = !abCompare;
+        save(); render();
+        return;
+      }
+      if (e.target.closest("[data-ab-promote]")) {
+        const proj = currentProject(), pg = currentPage();
+        if (!proj || !pg || proj.kind !== "funnel" || !Array.isArray(pg.ab?.variantB)) return;
+        pg.blocks = cloneBlocks(pg.ab.variantB);
+        pg.ab.active = "A";
+        save(); render();
+        toast("Variant B is now Variant A");
+        return;
+      }
+      const addBlk = e.target.closest("[data-add-block]");
+      if (addBlk) {
+        const proj = currentProject(), pg = currentPage();
+        if (!proj || !pg) return;
+        const factory = BLOCK_DEFAULTS[addBlk.dataset.addBlock];
+        if (factory) {
+          getEditableBlocks(proj, pg).push(factory());
+          save(); render();
+        }
+        return;
+      }
+      const mvBlk = e.target.closest("[data-blk-move]");
+      if (mvBlk) {
+        const proj = currentProject(), pg = currentPage();
+        if (!proj || !pg) return;
+        const blocks = getEditableBlocks(proj, pg);
+        const [iS, dS] = mvBlk.dataset.blkMove.split(":");
+        const i = Number(iS), j = i + Number(dS);
+        if (j >= 0 && j < blocks.length) {
+          const tmp = blocks[i]; blocks[i] = blocks[j]; blocks[j] = tmp;
+          save(); render();
+        }
+        return;
+      }
+      const delBlk = e.target.closest("[data-blk-del]");
+      if (delBlk) {
+        const proj = currentProject(), pg = currentPage();
+        if (!proj || !pg) return;
+        getEditableBlocks(proj, pg).splice(Number(delBlk.dataset.blkDel), 1);
+        save(); render();
+        return;
+      }
+      const restoreBtn = e.target.closest("[data-ver-restore]");
+      if (restoreBtn) {
+        const proj = currentProject(); if (!proj) return;
+        const ver = (proj.versions || []).find(v => v.id === restoreBtn.dataset.verRestore);
+        if (!ver) return;
+        proj.pages = JSON.parse(JSON.stringify(ver.snapshot));
+        activePageId = proj.pages[0]?.id || "";
+        save(); render();
+        toast("Restored v" + ver.num);
+      }
+    });
+
+    $("site-editor-pane").addEventListener("input", e => {
+      const proj = currentProject(), pg = currentPage();
+      if (!proj || !pg) return;
+      const t = e.target;
+      if (t.id === "se-proj-name") {
+        proj.name = t.value;
+        const opt = $("site-project-select")?.selectedOptions?.[0];
+        if (opt) opt.textContent = (proj.name || "Untitled") + " (" + projectKindLabel(proj.kind) + ")";
+      } else if (t.id === "se-domain") {
+        proj.domain = t.value;
+      } else if (t.id === "se-page-title") {
+        pg.title = t.value;
+        const opt = $("site-page-select")?.selectedOptions?.[0];
+        if (opt) opt.textContent = (pg.title || "Untitled") + " (/" + (pg.slug || "") + ")";
+      } else if (t.id === "se-page-slug") {
+        pg.slug = t.value.toLowerCase().replace(/[^a-z0-9-]+/g, "-");
+        const opt = $("site-page-select")?.selectedOptions?.[0];
+        if (opt) opt.textContent = (pg.title || "Untitled") + " (/" + (pg.slug || "") + ")";
+      } else if (t.id === "se-seo-desc") pg.seoDesc = t.value;
+      else if (t.id === "se-custom-html") pg.customHtml = t.value;
+      else if (t.id === "se-custom-css") pg.customCss = t.value;
+      else if (t.id === "se-custom-js") pg.customJs = t.value;
+      else if (t.dataset.abNote) {
+        const ab = ensureAb(pg);
+        ab.notes[t.dataset.abNote === "B" ? "B" : "A"] = t.value;
+      } else if (t.dataset.blkIdx !== undefined) {
+        const blocks = getEditableBlocks(proj, pg);
+        const b = blocks[Number(t.dataset.blkIdx)];
+        if (b && t.dataset.blkField) {
+          b[t.dataset.blkField] = t.value;
+          if (t.dataset.blkField === "formAction") {
+            const hint = $("form-action-hint-" + t.dataset.blkIdx);
+            if (hint) {
+              const rawVal = t.value.trim();
+              const valid = safeFormActionUrl(rawVal);
+              hint.textContent = valid
+                ? "Exported pages will send form replies to this address."
+                : rawVal
+                  ? "Use an https://, http://, or mailto: address so exported forms can send replies."
+                  : "Optional. Leave blank to export the form without a live destination.";
+            }
+          }
+          updateAbSummaryInPlace(proj, pg);
+        }
+      }
+      save();
+      paintPreview();
+    });
+
+    $("site-test-lead-form").addEventListener("submit", e => {
+      e.preventDefault();
+      const proj = currentProject(), pg = currentPage();
+      const name = $("sl-name").value.trim(), email = $("sl-email").value.trim(), phone = $("sl-phone").value.trim();
+      const utmSource = ($("sl-utm-source")?.value || "").trim();
+      const utmCampaign = ($("sl-utm-campaign")?.value || "").trim();
+      if (!name && !email && !phone) return toast("Add a name, email, or phone number first.");
+      const activeVar = getActiveVariant(proj, pg);
+      const hasB = proj?.kind === "funnel" && Array.isArray(pg?.ab?.variantB);
+      if (pg) {
+        pg.leads = (pg.leads || 0) + 1;
+        if (proj?.kind === "funnel" && pg.ab) {
+          const ab = ensureAb(pg);
+          ab.leads[activeVar] = (ab.leads[activeVar] || 0) + 1;
+        }
+        save();
+      }
+      if (window.OmniContacts) {
+        const resolvedSource = utmSource || (proj?.kind === "bio" ? "link-in-bio" : proj?.kind || "funnel");
+        const resolvedCampaign = utmCampaign || (pg?.slug || "page");
+        const variantLabel = hasB ? " · Variant " + activeVar : "";
+        const tags = [proj?.kind || "funnel", pg?.slug || "page"];
+        if (hasB) tags.push("variant-" + activeVar.toLowerCase());
+        if (utmSource) tags.push("utm:" + utmSource);
+        window.OmniContacts.upsert({
+          name: name || email || phone, email, phone,
+          channel: "Website / Funnel",
+          source: (proj?.name || "Site") + " › " + (pg?.title || "Page") + variantLabel,
+          stage: "lead",
+          tags,
+          utmSource: resolvedSource,
+          utmCampaign: resolvedCampaign,
+          funnelName: proj?.name || "",
+          note: "Test lead from " + (proj?.name || "Site") + " (" + (pg?.title || "Page") + variantLabel + ") · source: " + resolvedSource + ", campaign: " + resolvedCampaign
+        });
+      }
+      $("site-test-lead-form").reset();
+      render();
+      toast("Test lead saved to Contacts");
+    });
+    $("sl-open-contacts").addEventListener("click", () => { if (typeof openSection === "function") openSection("contacts"); });
+  }
+
+  function render() {
+    mount();
+    load();
+    const navCount = $("nav-sites");
+    if (navCount) navCount.textContent = projects.length ? String(projects.length) : "";
+    const proj = currentProject(), pg = currentPage();
+    if (!proj || !pg || !$("site-editor-pane")) return;
+
+    const savedBioCount = readSavedBioLinks().length;
+    const recentPostCount = readRecentPosts().length;
+    const bioMeta = $("site-bio-gen-meta");
+    if (bioMeta) {
+      if (savedBioCount || recentPostCount) {
+        bioMeta.textContent = savedBioCount + " saved bio link" + (savedBioCount === 1 ? "" : "s") + " · " + recentPostCount + " recent post" + (recentPostCount === 1 ? "" : "s") + " ready to pull in";
+      } else {
+        bioMeta.textContent = "No bio links in Library yet · builds a starter mobile page you can edit";
+      }
+    }
+
+    const activeVar = getActiveVariant(proj, pg);
+    const hasVariantB = proj.kind === "funnel" && Array.isArray(pg.ab?.variantB);
+    const editableBlocks = getEditableBlocks(proj, pg);
+    const addableBlockTypes = proj.kind === "bio" ? BIO_BLOCK_TYPES : STANDARD_BLOCK_TYPES;
+
+    $("site-project-select").innerHTML = projects.map(p => `<option value="${escH(p.id)}"${p.id === proj.id ? " selected" : ""}>${escH(p.name)} (${projectKindLabel(p.kind)})</option>`).join("");
+    $("site-page-select").innerHTML = proj.pages.map(x => `<option value="${escH(x.id)}"${x.id === pg.id ? " selected" : ""}>${escH(x.title)} (/${escH(x.slug)})</option>`).join("");
+    $("site-mode-badge").textContent = (pg.mode === "code" ? "Custom code (sandboxed)" : "Visual blocks") + (hasVariantB ? " · Variant " + activeVar : "");
+    $("site-lead-count").textContent = (pg.leads || 0) + " lead" + ((pg.leads || 0) === 1 ? "" : "s");
+
+    let abSectionHtml = "";
+    if (proj.kind === "funnel" && pg.mode !== "code") {
+      const sumA = summarizeVariant(pg.blocks);
+      const sumB = summarizeVariant(pg.ab?.variantB);
+      const leadsA = pg.ab?.leads?.A ?? (pg.leads || 0);
+      const leadsB = pg.ab?.leads?.B ?? 0;
+      const noteA = pg.ab?.notes?.A || "";
+      const noteB = pg.ab?.notes?.B || "";
+      abSectionHtml = `
+        <div class="ab-variant-bar" id="site-ab-bar">
+          <div class="row" role="group" aria-label="Funnel step A/B variant">
+            <button type="button" class="ghost small" data-ab-select="A" aria-pressed="${activeVar === "A"}">Variant A</button>
+            <button type="button" class="ghost small" data-ab-select="B" aria-pressed="${activeVar === "B"}">Variant B${hasVariantB ? "" : " (new)"}</button>
+          </div>
+          <div class="row">
+            <button type="button" class="ghost small" data-ab-clone>Copy A → B</button>
+            <button type="button" class="ghost small" data-ab-compare aria-pressed="${abCompare && hasVariantB}">Compare A / B</button>
+          </div>
+        </div>
+        ${abCompare && hasVariantB ? `
+          <div class="mod-grid-2 mb4" id="site-ab-compare">
+            <div class="site-block-item">
+              <div class="site-block-head">
+                <span class="mod-badge${activeVar === "A" ? " accent" : ""}">Variant A${activeVar === "A" ? " · Editing" : ""}</span>
+                <span class="meta-text">${leadsA} test lead${leadsA === 1 ? "" : "s"}</span>
+              </div>
+              <div class="desc"><b>Headline:</b> <span id="ab-sum-heading-A">${escH(sumA.heading)}</span></div>
+              <div class="desc"><b>CTA:</b> <span id="ab-sum-cta-A">${escH(sumA.cta)}</span></div>
+              <div class="desc"><b>Offer:</b> <span id="ab-sum-offer-A">${escH(sumA.offer)}</span></div>
+              <div>
+                <label class="flabel" for="se-ab-note-a">Test notes (Variant A)</label>
+                <input id="se-ab-note-a" data-ab-note="A" value="${escH(noteA)}" placeholder="14 clicks, 3 replies from Instagram bio">
+              </div>
+              ${activeVar !== "A" ? `<div class="row"><button type="button" class="ghost small" data-ab-select="A">Edit Variant A</button></div>` : ""}
+            </div>
+            <div class="site-block-item">
+              <div class="site-block-head">
+                <span class="mod-badge${activeVar === "B" ? " accent" : ""}">Variant B${activeVar === "B" ? " · Editing" : ""}</span>
+                <span class="meta-text">${leadsB} test lead${leadsB === 1 ? "" : "s"}</span>
+              </div>
+              <div class="desc"><b>Headline:</b> <span id="ab-sum-heading-B">${escH(sumB.heading)}</span></div>
+              <div class="desc"><b>CTA:</b> <span id="ab-sum-cta-B">${escH(sumB.cta)}</span></div>
+              <div class="desc"><b>Offer:</b> <span id="ab-sum-offer-B">${escH(sumB.offer)}</span></div>
+              <div>
+                <label class="flabel" for="se-ab-note-b">Test notes (Variant B)</label>
+                <input id="se-ab-note-b" data-ab-note="B" value="${escH(noteB)}" placeholder="Shorter headline got more replies">
+              </div>
+              <div class="row">
+                ${activeVar !== "B" ? `<button type="button" class="ghost small" data-ab-select="B">Edit Variant B</button>` : ""}
+                <button type="button" class="ghost small" data-ab-promote>Use B as Variant A</button>
+              </div>
+            </div>
+          </div>
+        ` : hasVariantB ? `
+          <div class="field mb4">
+            <label class="flabel" for="se-ab-note-active">Test notes (Variant ${activeVar})</label>
+            <input id="se-ab-note-active" data-ab-note="${activeVar}" value="${escH(activeVar === "B" ? noteB : noteA)}" placeholder="Jot down what worked for Variant ${activeVar} (saved in this browser)">
+          </div>
+        ` : ""}
+      `;
+    }
+
+    const editorTitle = proj.kind === "funnel"
+      ? "Funnel step editor"
+      : proj.kind === "bio"
+        ? "Link in Bio editor"
+        : "Page editor";
+
+    const editorHtml = `
+      <div class="mod-card-head">
+        <h3>${editorTitle}</h3>
+        <div class="mod-tabs nomargin" role="group" aria-label="Builder mode">
+          <button type="button" data-site-mode="visual" aria-pressed="${pg.mode !== "code"}">Visual blocks</button>
+          <button type="button" data-site-mode="code" aria-pressed="${pg.mode === "code"}">Custom code</button>
+        </div>
+      </div>
+      ${abSectionHtml}
+      <div class="mod-form-grid mb4">
+        <div><label class="flabel" for="se-proj-name">Project name</label><input id="se-proj-name" value="${escH(proj.name)}"></div>
+        <div><label class="flabel" for="se-page-title">Page / step title</label><input id="se-page-title" value="${escH(pg.title)}"></div>
+        <div><label class="flabel" for="se-page-slug">URL slug</label><input id="se-page-slug" value="${escH(pg.slug)}"></div>
+        <div><label class="flabel" for="se-domain">Custom domain (optional)</label><input id="se-domain" value="${escH(proj.domain || "")}" placeholder="offers.yourdomain.com"></div>
+      </div>
+      <div class="field"><label class="flabel" for="se-seo-desc">Search description</label><input id="se-seo-desc" value="${escH(pg.seoDesc || "")}" placeholder="Short summary for search results"></div>
+      ${pg.mode === "code" ? `
+        <div class="field"><label class="flabel" for="se-custom-html">Custom HTML (previewed in a sandbox, included in export)</label><textarea id="se-custom-html" class="site-code-area">${escH(pg.customHtml || "")}</textarea></div>
+        <div class="field"><label class="flabel" for="se-custom-css">Custom CSS (included in exported HTML; preview uses default styles)</label><textarea id="se-custom-css" class="site-code-area">${escH(pg.customCss || "")}</textarea></div>
+        <div class="field"><label class="flabel" for="se-custom-js">Custom JS (included in exported HTML only; doesn't run in preview)</label><textarea id="se-custom-js" class="site-code-area">${escH(pg.customJs || "")}</textarea></div>
+      ` : `
+        <div class="row mb4">
+          <span class="meta-text">Add block${hasVariantB ? " (" + activeVar + ")" : ""}:</span>
+          ${addableBlockTypes.map(k => `<button type="button" class="ghost small" data-add-block="${k}">+ ${escH(BLOCK_LABELS[k] || k)}</button>`).join("")}
+        </div>
+        <div class="list">
+          ${editableBlocks.length ? editableBlocks.map((b, idx) => {
+            const label = BLOCK_LABELS[b.type] || b.type;
+            const bodyPlaceholder = b.type === "bio-links"
+              ? "One link per line: Label | https://..."
+              : b.type === "bio-posts"
+                ? "One post per line: Platform | Date | Text"
+                : b.type === "bio-profile"
+                  ? "Short 1-2 line bio"
+                  : (b.type === "features" || b.type === "pricing" || b.type === "faq")
+                    ? "Separate items with |"
+                    : "Body text";
+            const formActionRaw = String(b.formAction || "").trim();
+            const formActionValid = safeFormActionUrl(formActionRaw);
+            const formHint = formActionValid
+              ? "Exported pages will send form replies to this address."
+              : formActionRaw
+                ? "Use an https://, http://, or mailto: address so exported forms can send replies."
+                : "Optional. Leave blank to export the form without a live destination.";
+            return `
+            <div class="site-block-item">
+              <div class="site-block-head">
+                <span class="mod-badge accent">${escH(label)}</span>
+                <div class="row">
+                  <button type="button" class="plain" data-blk-move="${idx}:-1" aria-label="Move ${escH(label)} block up"${idx === 0 ? " disabled" : ""}>↑</button>
+                  <button type="button" class="plain" data-blk-move="${idx}:1" aria-label="Move ${escH(label)} block down"${idx === editableBlocks.length - 1 ? " disabled" : ""}>↓</button>
+                  <button type="button" class="plain" data-blk-del="${idx}" aria-label="Remove ${escH(label)} block">Remove</button>
+                </div>
+              </div>
+              <input data-blk-idx="${idx}" data-blk-field="heading" value="${escH(b.heading || "")}" placeholder="${b.type === "bio-profile" ? "Display name or studio" : "Section heading"}" aria-label="${escH(label)} block ${idx + 1} heading">
+              ${b.type === "bio-profile" ? `<input data-blk-idx="${idx}" data-blk-field="handle" value="${escH(b.handle || "")}" placeholder="@yourhandle" aria-label="${escH(label)} block ${idx + 1} profile handle">` : ""}
+              <textarea data-blk-idx="${idx}" data-blk-field="body" aria-label="${escH(label)} block ${idx + 1} content" placeholder="${bodyPlaceholder}">${escH(b.body || "")}</textarea>
+              ${b.type === "bio-links" ? '<p class="hintline">One link per line: Label | URL (https://, mailto:, or tel:)</p>' : ""}
+              ${b.type === "bio-posts" ? '<p class="hintline">One post per line: Platform | Date | Text (add | image URL if needed)</p>' : ""}
+              ${"cta" in b ? `<input data-blk-idx="${idx}" data-blk-field="cta" value="${escH(b.cta || "")}" placeholder="Button label (optional)" aria-label="${escH(label)} block ${idx + 1} button label">` : ""}
+              ${b.type === "form" ? `
+                <div>
+                  <label class="flabel" for="se-form-action-${idx}">Form destination URL (optional: Formspree, webhook, or mailto:)</label>
+                  <input id="se-form-action-${idx}" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" data-blk-idx="${idx}" data-blk-field="formAction" value="${escH(b.formAction || "")}" placeholder="https://formspree.io/f/your-id or mailto:hello@domain.com">
+                  <p class="hintline" id="form-action-hint-${idx}">${escH(formHint)}</p>
+                </div>
+              ` : ""}
+            </div>
+          `;
+          }).join("") : '<div class="empty"><b>This page is empty.</b> Pick a block above to start building.</div>'}
+        </div>
+      `}
+    `;
+    $("site-editor-pane").innerHTML = editorHtml;
+
+    const vers = proj.versions || [];
+    $("site-versions-card").innerHTML = `
+      <div class="mod-card-head">
+        <div><h3>Saved versions & domain</h3><p class="hintline">${proj.domain ? `Domain note: <b>${escH(proj.domain)}</b>. After downloading HTML, upload it to your host and point your DNS there.` : "No domain added yet. Download the HTML to host it yourself, or save versions in this browser."}</p></div>
+        <span class="mod-badge">${vers.length} version${vers.length === 1 ? "" : "s"}</span>
+      </div>
+      ${vers.length
+        ? `<div class="list">${vers.map(v => `<div class="item"><div class="main"><div class="meta"><b>v${v.num}</b><span>${escH(new Date(v.at).toLocaleString("en", { dateStyle: "medium", timeStyle: "short" }))}</span></div><div class="desc">${escH(v.note)}</div></div><div class="acts"><button type="button" class="ghost small" data-ver-restore="${escH(v.id)}">Restore</button></div></div>`).join("")}</div>`
+        : '<p class="hintline">Click <b>Save version</b> above to keep a local copy you can restore anytime</p>'}
+    `;
+    paintPreview();
+    window.OmniOverviewGrowth?.refresh();
+  }
+
+  window.OmniSites = {
+    load,
+    render,
+    generateLinkInBio,
+    listProjects: () => load().map(p => ({ id: p.id, name: p.name, kind: p.kind }))
+  };
+  render();
+})();

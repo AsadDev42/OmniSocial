@@ -35,7 +35,7 @@ function makeConfig(): AppConfig {
     redisUrl: "",
     jwtSecret: "test-secret",
     owner: { email: "owner@example.com", password: "correct horse battery" },
-    whatsapp: { token: "", phoneNumberId: "", businessAccountId: "", verifyToken: "", appSecret: "", graphVersion: "v21.0" },
+    whatsapp: { token: "", phoneNumberId: "", businessAccountId: "", verifyToken: "", appSecret: "", graphVersion: "v26.0" },
     store: { apiBaseUrl: "", apiKey: "", name: "Test Store", deliveryFee: 200, freeDeliveryAbove: 3000, allowPrivateHosts: false },
     ai: {
       mode: "fixture",
@@ -66,7 +66,7 @@ function makeConfig(): AppConfig {
 
 /**
  * A store with an admin panel: it takes orders, can refuse them, and reports
- * the status someone set there (`inner.orderStatuses`), like candycb does.
+ * the status someone set there (`inner.orderStatuses`), like a real store panel does.
  */
 class PanelStore implements StoreBackendClient {
   readonly kind = "custom";

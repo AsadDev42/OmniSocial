@@ -46,4 +46,18 @@
   <symbol id="ellipsis" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1" />
   <circle cx="19" cy="12" r="1" />
   <circle cx="5" cy="12" r="1" /></symbol>
+  <symbol id="user-check" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+  <circle cx="9" cy="7" r="4" />
+  <polyline points="16 11 18 13 22 9" /></symbol>
+  <symbol id="radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" />
+  <circle cx="12" cy="12" r="5" />
+  <circle cx="12" cy="12" r="1.5" />
+  <path d="M12 12 18.5 5.5" /></symbol>
+  <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" />
+  <path d="M3.6 9h16.8" />
+  <path d="M3.6 15h16.8" />
+  <path d="M12 3a13 13 0 0 1 0 18" />
+  <path d="M12 3a13 13 0 0 0 0 18" /></symbol>
+  <symbol id="megaphone" viewBox="0 0 24 24"><path d="m3 11 18-5v12L3 13v-2Z" />
+  <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" /></symbol>
 </svg>

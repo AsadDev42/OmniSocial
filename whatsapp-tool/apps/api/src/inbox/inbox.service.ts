@@ -117,8 +117,17 @@ export class InboxService {
     return this.repos.messages.listByConversation(conversationId);
   }
 
+  /** Active WhatsApp engine name ("stub" in dry-run/local safe mode, "cloud-api" when live). */
+  get engineName(): string {
+    return this.whatsapp.name;
+  }
+
   /** Sends an owner reply through the engine adapter and stores it. */
-  async sendMessage(conversationId: string, body: string): Promise<WhatsAppMessage | null> {
+  async sendMessage(
+    conversationId: string,
+    body: string,
+    options?: { preserveBotMuted?: boolean },
+  ): Promise<WhatsAppMessage | null> {
     const conversation = await this.repos.conversations.findById(conversationId);
     if (!conversation) return null;
     const result = await this.whatsapp.sendText({ to: conversation.waId, body });
@@ -132,11 +141,53 @@ export class InboxService {
       timestamp: new Date().toISOString(),
     };
     const { message: stored } = await this.repos.messages.createIfAbsent(message);
+    const keepMuted = Boolean(options?.preserveBotMuted && conversation.botMuted);
     const updated = await this.repos.conversations.update(conversation.id, {
       lastMessageAt: message.timestamp,
-      state: "awaiting_customer",
-      // An owner-side reply ends a takeover: automation may resume.
-      ...(conversation.botMuted ? { botMuted: false } : {}),
+      state: keepMuted ? "handed_to_owner" : "awaiting_customer",
+      // An owner-side reply ends a takeover unless the caller explicitly preserves mute.
+      ...(!keepMuted && conversation.botMuted ? { botMuted: false } : {}),
+    });
+    this.events.broadcast({ type: "message.created", payload: stored });
+    if (updated) this.events.broadcast({ type: "conversation.updated", payload: updated });
+    return stored;
+  }
+
+  /** Sends a template reply through the engine adapter and stores it in thread history. */
+  async sendTemplateMessage(
+    conversationId: string,
+    input: {
+      templateName: string;
+      languageCode?: string;
+      parameters?: string[];
+      body?: string;
+      preserveBotMuted?: boolean;
+    },
+  ): Promise<WhatsAppMessage | null> {
+    const conversation = await this.repos.conversations.findById(conversationId);
+    if (!conversation) return null;
+    const result = await this.whatsapp.sendTemplate({
+      to: conversation.waId,
+      templateName: input.templateName,
+      languageCode: input.languageCode ?? "en",
+      parameters: input.parameters,
+    });
+    const storedBody = input.body?.trim() || `[template:${input.templateName}]`;
+    const message: WhatsAppMessage = {
+      id: result.messageId,
+      conversationId: conversation.id,
+      direction: "outbound",
+      kind: "text",
+      body: storedBody,
+      status: "sent",
+      timestamp: new Date().toISOString(),
+    };
+    const { message: stored } = await this.repos.messages.createIfAbsent(message);
+    const keepMuted = Boolean(input.preserveBotMuted && conversation.botMuted);
+    const updated = await this.repos.conversations.update(conversation.id, {
+      lastMessageAt: message.timestamp,
+      state: keepMuted ? "handed_to_owner" : "awaiting_customer",
+      ...(!keepMuted && conversation.botMuted ? { botMuted: false } : {}),
     });
     this.events.broadcast({ type: "message.created", payload: stored });
     if (updated) this.events.broadcast({ type: "conversation.updated", payload: updated });

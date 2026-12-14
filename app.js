@@ -350,6 +350,51 @@ function captionExcerpt(platform,value,limit){
 }
 function firstCommentLimit(platform){return Math.min(5000,LIMITS[platform]||5000);}
 const VARIANT_FIELDS={ [X_PLATFORM]:"p-variant-x","LinkedIn Profile":"p-variant-li","LinkedIn Page":"p-variant-li-page" };
+let extraVariantsCache={};
+function variantFieldFor(platform){
+  if(Object.hasOwn(VARIANT_FIELDS,platform))return document.getElementById(VARIANT_FIELDS[platform]);
+  const box=document.getElementById("p-variants-extra");
+  if(!box)return null;
+  return [...box.querySelectorAll("textarea[data-variant-platform]")].find(el=>el.dataset.variantPlatform===platform)||null;
+}
+function renderExtraVariants(prefill){
+  const box=document.getElementById("p-variants-extra");if(!box)return;
+  if(prefill&&typeof prefill==="object"){
+    extraVariantsCache={};
+    for(const [k,val] of Object.entries(prefill)){
+      if(Object.hasOwn(LIMITS,k)&&!Object.hasOwn(VARIANT_FIELDS,k)&&typeof val==="string"&&hasVisible(val))extraVariantsCache[k]=val;
+    }
+  }else{
+    box.querySelectorAll("textarea[data-variant-platform]").forEach(el=>{
+      const plat=el.dataset.variantPlatform;
+      if(hasVisible(el.value))extraVariantsCache[plat]=el.value;
+      else delete extraVariantsCache[plat];
+    });
+  }
+  const primary=document.getElementById("p-platform")?.value||"";
+  const cross=window.__crossSelection?window.__crossSelection():[];
+  const wanted=[];
+  const add=p=>{if(p&&Object.hasOwn(LIMITS,p)&&!Object.hasOwn(VARIANT_FIELDS,p)&&!wanted.includes(p))wanted.push(p);};
+  if(cross.length)add(primary);
+  cross.forEach(add);
+  Object.keys(extraVariantsCache).forEach(add);
+  const current=[...box.querySelectorAll("textarea[data-variant-platform]")].map(el=>el.dataset.variantPlatform);
+  if(current.length===wanted.length&&current.every((p,i)=>p===wanted[i])){
+    if(prefill){
+      box.querySelectorAll("textarea[data-variant-platform]").forEach(el=>{
+        el.value=extraVariantsCache[el.dataset.variantPlatform]||"";
+      });
+    }
+    return;
+  }
+  box.innerHTML=wanted.map(plat=>{
+    const id="p-var-"+plat.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+    return `<div class="field" data-variant-wrap="${esc(plat)}"><label class="flabel" for="${esc(id)}">${esc(plat)} caption</label><textarea id="${esc(id)}" rows="2" data-variant-platform="${esc(plat)}" placeholder="Uses main caption if blank"></textarea></div>`;
+  }).join("");
+  box.querySelectorAll("textarea[data-variant-platform]").forEach(el=>{
+    el.value=extraVariantsCache[el.dataset.variantPlatform]||"";
+  });
+}
 function captionChoice(platform,main,variants={}){
   variants=variants||{};
   const keys=platform==="LinkedIn Page"?[platform,"LinkedIn Profile"]:[platform];
@@ -362,6 +407,16 @@ function readComposerVariants(){
     const value=preserveText(document.getElementById(field).value);
     if(hasVisible(value))variants[platform]=value;
     else delete variants[platform];
+  }
+  const box=document.getElementById("p-variants-extra");
+  if(box){
+    box.querySelectorAll("textarea[data-variant-platform]").forEach(el=>{
+      const plat=el.dataset.variantPlatform;
+      if(!Object.hasOwn(LIMITS,plat))return;
+      const value=preserveText(el.value);
+      if(hasVisible(value))variants[plat]=value;
+      else delete variants[plat];
+    });
   }
   return variants;
 }
@@ -707,7 +762,7 @@ function resetEditUI(){editId=null;preEditDraft=null;editBaseline=null;const c=d
 function copyText(txt,msg){
   const done=()=>toast(msg),fail=()=>toast("Could not copy automatically. Select the text and copy it manually.");
   if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(txt).then(done).catch(fail);return}
-  const ta=document.createElement("textarea");ta.value=txt;ta.style.position="fixed";ta.style.opacity="0";
+  const ta=document.createElement("textarea");ta.value=txt;ta.className="sr-only";
   document.body.appendChild(ta);ta.select();
   try{document.execCommand("copy")?done():fail()}catch(e){fail()}
   ta.remove();
@@ -716,7 +771,7 @@ function toast(msg,undoFn,actionLabel="Undo"){
   const el=document.getElementById("toast");
   el.textContent=msg;el.classList.add("show");el.classList.toggle("action",!!undoFn);
   if(undoFn){const b=document.createElement("button");b.type="button";b.textContent=actionLabel;
-    b.onclick=()=>{el.classList.remove("show","action");undoFn()};el.appendChild(b);}
+    b.addEventListener("click",()=>{el.classList.remove("show","action");undoFn();});el.appendChild(b);}
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show","action"),undoFn?15000:2200);
 }
 /* Cycle 7 (42): browser confirm/prompt ki jagah apna dialog.
@@ -841,7 +896,9 @@ function openSection(name,{mode="push",scroll=true,queueScope=null}={}){
   const secEl=document.getElementById("s-"+page);if(secEl)secEl.classList.add("active");
   // Cycle 6 (124): sirf khula section render hota hai
   ({dashboard:renderDash,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,
-    accounts:renderAccounts,analytics:renderStats,whatsapp:renderWhatsApp,library:()=>{renderBio();renderMediaLinks();renderCustomItems();renderLibrary();}}[page]||(()=>{}))();
+    contacts:()=>window.OmniContacts?.render(),competitors:()=>window.OmniCompetitors?.render(),
+    sites:()=>window.OmniSites?.render(),campaigns:()=>window.OmniCampaigns?.render(),
+    accounts:renderAccounts,analytics:renderStats,whatsapp:renderWhatsApp,library:()=>{renderBio();renderMediaLinks();renderCustomItems();renderLibrary();window.OmniComposerMedia?.refreshLibrary();}}[page]||(()=>{}))();
   if(["outreach","dashboard"].includes(page)&&backend.token)refreshOutreachBlocks();
   if(page==="whatsapp"){checkWhatsApp();window.OmniWhatsAppInbox?.enter();}
   else window.OmniWhatsAppInbox?.leave();
@@ -1056,9 +1113,11 @@ function canEditPost(p){
 function viewPost(p){
   let dialog=document.getElementById("readonly-post");
   if(!dialog){
-    dialog=document.createElement("dialog");dialog.id="readonly-post";dialog.className="employee-dialog";dialog.setAttribute("aria-label","Read-only post");
-    dialog.innerHTML='<h2 class="sectitle">Read-only post</h2><p class="desc" data-post-meta></p><label class="flabel">Caption<textarea readonly data-post-caption></textarea></label><p class="desc" data-post-comment></p><div class="ask-actions"><button type="button" class="btn">Close</button></div>';
-    dialog.querySelector("button").addEventListener("click",()=>dialog.close());document.body.append(dialog);
+    dialog=document.createElement("dialog");dialog.id="readonly-post";dialog.className="ask employee-dialog";dialog.setAttribute("aria-label","Read-only post");
+    dialog.innerHTML='<div class="ask-pad"><h2 class="sheet-title">Read-only post</h2><p class="desc" data-post-meta></p><label class="flabel">Caption<textarea readonly data-post-caption></textarea></label><p class="desc" data-post-comment></p><div class="ask-actions"><button type="button" class="btn">Close</button></div></div>';
+    dialog.querySelector("button").addEventListener("click",()=>dialog.close());
+    dialog.addEventListener("click",e=>{if(e.target===dialog)dialog.close();});
+    document.body.append(dialog);
   }
   dialog.querySelector("[data-post-meta]").textContent=[p.platform,p.account,p.date,p.time,STATUS_LABEL[p.status]].filter(Boolean).join(" · ");
   dialog.querySelector("[data-post-caption]").value=effectiveVariant(p);
@@ -1117,7 +1176,7 @@ function postHTML(p,selectable){
     ?(p.history||[]).slice().reverse().find(h=>h.what?.startsWith("Changes requested:")||h.what==="Approved for publishing"):null;
   const changeNote=lastReviewDecision?.what?.startsWith("Changes requested:")?lastReviewDecision.what:"";
   const statusLabel=manualReady?"Mark as posted":p.workspace_id&&p.status==="draft"?"Submit for review":"Change status";
-  return `<div class="item${selectable&&selectedPosts.has(p.id)?" selected":""}" data-post-id="${numId(p.id)}">${selectable?`<input type="checkbox" class="pick" aria-label="Select post" ${selectedPosts.has(p.id)?"checked":""} data-act="toggleSelect" data-ev="change" data-args='[${numId(p.id)},"$checked"]'>`:""}${editable?'<span class="draghandle" draggable="true" title="Drag to reorder, or use the move buttons" aria-hidden="true">⠿</span>':""}<div class="main">
+  return `<div class="item${selectable&&selectedPosts.has(p.id)?" selected":""}" data-post-id="${numId(p.id)}">${selectable?`<input type="checkbox" class="pick" aria-label="Select post" ${selectedPosts.has(p.id)?"checked":""} data-act="toggleSelect" data-ev="change" data-args='[${numId(p.id)},"$checked"]'>`:""}${selectable&&editable?'<span class="draghandle" draggable="true" title="Drag to reorder, or use the move buttons" aria-hidden="true">⠿</span>':""}<div class="main">
     <div class="meta"><span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc(messageOnly?"Message":({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post"))}</span><span>${p.date?esc(p.date+" · "+scheduleLabel(p)):"No date"}</span>${!heldDelivery&&isOverduePost(p)?'<span class="badge due">Overdue</span>':""}${assigneeChip(p)}<span class="badge ${esc(heldDelivery||timeNote&&p.status==="ready"?"due":p.status)}">${heldDelivery?"Delivery unconfirmed":messageOnly&&p.status!=="posted"?(p.status==="draft"?"Message draft":"Messaging only"):timeNote&&p.status==="ready"?"Schedule needs review":manualRecorded?"Posted · recorded locally":STATUS_LABEL[p.status]||esc(p.status)}</span></div>
     <div class="text">${esc(shownText)}</div>
     ${p.comment?`<div class="desc mt2">First comment: ${esc(shownComment)}</div>`:""}
@@ -1129,6 +1188,7 @@ function postHTML(p,selectable){
     ${manualReady?(exactProfile?'<p class="desc mt2">Manual publishing. Copy the caption, publish on the selected account, then record the publication here.</p>':'<p class="desc mt2">Choose an available account in Edit before recording publication.</p>'):""}
     ${(p.result_reach||p.result_saves||p.result_clicks)?`<div class="desc mt2">Result: reach ${Number(p.result_reach||0).toLocaleString("en")}, saves ${Number(p.result_saves||0).toLocaleString("en")}, clicks ${Number(p.result_clicks||0).toLocaleString("en")}</div>`:""}
     ${p.history&&p.history.length?`<details class="desc mt2"><summary>History (${p.history.length})</summary>${p.history.slice().reverse().map(h=>esc(h.at)+" — "+esc(String(h.what||"").replace(/^Result likha: reach /,"Results recorded: reach "))).join("<br>")}</details>`:""}
+    ${(/^data:image\//i.test(p.media||"")||(Array.isArray(p.media_items)&&p.media_items.length))?`<div class="q-thumb-row">${/^data:image\//i.test(p.media||"")?`<img class="q-thumb" src="${esc(p.media)}" alt="Post media thumbnail">`:""}${Array.isArray(p.media_items)&&p.media_items.length>1?`<span class="q-media-pill">${p.media_items.length} carousel slides</span>`:""}</div>`:""}
     ${safeUrl(p.media)?`<div class="meta mt2"><a href="${esc(safeUrl(p.media))}" target="_blank" rel="noopener noreferrer">Open media link</a></div>`
       : localMediaExtension(p.media)?`<div class="meta mt2"><span>Media stored in this browser</span><button type="button" class="plain" data-act="downloadPostMedia" data-ev="click" data-args='[${numId(p.id)}]'>Download media</button></div>`:""}
   </div><div class="acts">
@@ -1183,7 +1243,7 @@ function movePost(id,dir){
   const visible=manualOrder().filter(p=>lastVisiblePostIds.has(p.id));
   const list=visible.some(p=>p.id===id)?visible:manualOrder();
   const i=list.findIndex(p=>p.id===id);const j=i+dir;
-  if(i<0||j<0||j>=list.length)return toast(dir<0?"This link is already first.":"This link is already last.");
+  if(i<0||j<0||j>=list.length)return toast(dir<0?"This post is already first.":"This post is already last.");
   if(!canEditPost(list[i])||!canEditPost(list[j]))return toast("You cannot move a post past a read-only item.");
   const t=list[i];list[i]=list[j];list[j]=t;
   const saved=list===visible?saveVisibleOrder(list):saveOrder(list);
@@ -1216,13 +1276,13 @@ function renderDash(){
     posts.length?"Queue: "+plural(posts.length,"post","posts")+". None marked ready.":
     "The queue is empty. Compose your first post.");
   document.getElementById("dash-stats").innerHTML=`
-    <div><div class="n">${counts.ready}</div><div class="l">${counts.ready===1?"Ready post":"Ready posts"}</div></div>
-    <div class="${due?"hot":""}"><div class="n">${due}</div><div class="l">Follow-ups due</div></div>
-    <div><div class="n">${counts.draft}</div><div class="l">${counts.draft===1?"Draft":"Drafts"}</div></div>
-    <div><div class="n">${counts.review}</div><div class="l">In review</div></div>
-    <div class="${connections.some(c=>c.status==="reconnect_needed")?"hot":""}"><div class="n">${backend.token?connections.filter(c=>c.status==="connected").length:connectedAccountCount()}</div><div class="l">${backend.token?(connections.some(c=>c.status==="reconnect_needed")?"Accounts connected; some need reconnecting":"Connected accounts"):"Accounts marked locally"}</div></div>`;
+    <div><div class="n">${counts.ready.toLocaleString("en")}</div><div class="l">${counts.ready===1?"Ready post":"Ready posts"}</div></div>
+    <div class="${due?"hot":""}"><div class="n">${due.toLocaleString("en")}</div><div class="l">Follow-ups due</div></div>
+    <div><div class="n">${counts.draft.toLocaleString("en")}</div><div class="l">${counts.draft===1?"Draft":"Drafts"}</div></div>
+    <div><div class="n">${counts.review.toLocaleString("en")}</div><div class="l">In review</div></div>
+    <div class="${connections.some(c=>c.status==="reconnect_needed")?"hot":""}"><div class="n">${(backend.token?connections.filter(c=>c.status==="connected").length:connectedAccountCount()).toLocaleString("en")}</div><div class="l">${backend.token?(connections.some(c=>c.status==="reconnect_needed")?"Connected · reconnect needed":"Connected accounts"):"Accounts marked locally"}</div></div>`;
   const next=posts.filter(p=>p.status!=="posted").sort((a,b)=>(postDueMs(a)-postDueMs(b))||(a.id-b.id)).slice(0,4); /* Cycle 18 (491) + Cycle 19 (518) */
-  document.getElementById("dash-next").innerHTML=next.length?next.map(postHTML).join(""):
+  document.getElementById("dash-next").innerHTML=next.length?next.map(p=>postHTML(p,false)).join(""):
     posts.length?'<div class="empty"><b>No open posts.</b> View the queue to find posts you’ve already published.</div>':
     '<div class="empty"><b>No posts yet.</b> Select New post to write a caption and preview it for a platform.</div>';
   const dueList=outreach.filter(isDue).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.id-b.id); /* Cycle 18 (491) */
@@ -1261,11 +1321,15 @@ function renderChart(elId){
     const prev=series.length>1?series[series.length-2]:null;
     return prev?x.followers-prev.followers:null;});
   const max=Math.max.apply(null,growth.map(g=>Math.abs(g||0)).concat([1]));
+  const topGain=Math.max.apply(null,growth.filter(g=>g!==null&&g>0).concat([0]));
   el.innerHTML='<div class="chart" role="img" aria-label="Followers growth chart: '+rows.map((x,i)=>esc(x.platform)+" "+Number(x.followers).toLocaleString("en")+(growth[i]===null?", add another record to see growth":", change since last record: "+growth[i])).join(", ")+'">'+
-    rows.map((x,i)=>'<div class="col"><span class="v">'+(growth[i]===null?"—":(growth[i]>0?"+":"")+Number(growth[i]).toLocaleString("en"))+'</span><i data-dyn="height:'+Math.max(3,Math.round(Math.abs(growth[i]||0)/max*88))+'px'+(growth[i]<0?';background:var(--color-danger)':'')+'"></i><span class="k">'+esc(x.platform)+(x.account?'<br>'+esc(x.account):'')+'<br>'+Number(x.followers).toLocaleString("en")+' followers</span></div>').join("")+"</div>"
+    rows.map((x,i)=>{
+      const bg=growth[i]<0?"var(--color-danger)":(growth[i]>0&&growth[i]===topGain?"var(--color-accent)":"var(--color-text-muted)");
+      return '<div class="col"><span class="v">'+(growth[i]===null?"—":(growth[i]>0?"+":"")+Number(growth[i]).toLocaleString("en"))+'</span><i data-dyn="height:'+Math.max(4,Math.round(Math.abs(growth[i]||0)/max*88))+'px;background:'+bg+'"></i><span class="k">'+esc(x.platform)+(x.account?'<br>'+esc(x.account):'')+'<br>'+Number(x.followers).toLocaleString("en")+' followers</span></div>';
+    }).join("")+"</div>"
     +'<p class="hintline">Bars show change since each account’s previous record. Totals are listed below.</p>'
     +'<details class="chartdata"><summary>View chart data</summary><table><thead><tr><th>Platform</th><th>Followers</th><th>Growth</th><th>Date</th></tr></thead><tbody>'
-    +rows.map((x,i)=>'<tr><td>'+esc(x.platform)+'</td><td>'+Number(x.followers).toLocaleString("en")+'</td><td>'+(growth[i]===null?"—":growth[i])+'</td><td>'+esc(x.date||"")+'</td></tr>').join("")
+    +rows.map((x,i)=>'<tr><td>'+esc(x.platform)+'</td><td>'+Number(x.followers).toLocaleString("en")+'</td><td>'+(growth[i]===null?"—":(growth[i]>0?"+":"")+Number(growth[i]).toLocaleString("en"))+'</td><td>'+esc(x.date||"")+'</td></tr>').join("")
     +'</tbody></table></details>';
 }
 const STATUS_ORDER={ready:0,review:1,draft:2,posted:3};
@@ -1416,8 +1480,8 @@ function renderPosts(){
   let moreHtml=pageMore(shownList.length,list.length);
   if(!list.length){
     document.getElementById("posts").innerHTML=!posts.length?
-      '<div class="empty"><b>The queue is empty.</b> Compose your first post.<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args=\'[\"composer\"]\'>Compose</button></div></div>':
-      '<div class="empty"><b>No results match these filters.</b> Clear the filters to see other posts.</div>';
+      '<div class="empty"><b>The queue is empty</b> Compose your first post.<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args=\'[\"composer\"]\'>Compose</button></div></div>':
+      '<div class="empty"><b>No results match these filters</b> Clear the filters to see other posts.<div class="emptyact"><button type="button" class="ghost" data-act="clearQueueFilters" data-ev="click">Clear filters</button></div></div>';
   }else if(sort==="date"){
     /* Cycle 23 (615): aik hi din wali posts timezone ki wajah se
        beech mein kat kar do dafa header nahi banati. Pehle guzri
@@ -1477,12 +1541,12 @@ function wireQueueDrag(){
     if(handle){
       handle.addEventListener("dragstart",e=>{dragPostId=+item.dataset.postId;item.classList.add("dragging");
         try{e.dataTransfer.setData("text/plain",String(dragPostId));e.dataTransfer.effectAllowed="move";}catch(err){}});
-      handle.addEventListener("dragend",()=>{item.classList.remove("dragging");
+      handle.addEventListener("dragend",()=>{dragPostId=null;item.classList.remove("dragging");
         document.querySelectorAll("#posts .dragover").forEach(x=>x.classList.remove("dragover"));});
     }
     item.addEventListener("dragover",e=>{if(dragPostId===null)return;e.preventDefault();
       document.querySelectorAll("#posts .dragover").forEach(x=>x.classList.remove("dragover"));item.classList.add("dragover");});
-    item.addEventListener("dragleave",()=>item.classList.remove("dragover"));
+    item.addEventListener("dragleave",e=>{if(!item.contains(e.relatedTarget))item.classList.remove("dragover");});
     item.addEventListener("drop",e=>{e.preventDefault();item.classList.remove("dragover");
       const id=dragPostId;dragPostId=null;if(id!==null)reorderPost(id,+item.dataset.postId);});
   });
@@ -1533,8 +1597,10 @@ function resetComposerSettings(){
   document.getElementById("p-status").value="draft";document.getElementById("p-recycle").value="0";
   pendingAssigneeChoice=null;
   document.getElementById("p-media").value="";document.getElementById("p-comment").value="";document.getElementById("p-variant-x").value="";document.getElementById("p-variant-li").value="";document.getElementById("p-variant-li-page").value="";
+  extraVariantsCache={};renderExtraVariants({});
   const typeEl=document.getElementById("p-type");if(typeEl)typeEl.value="post";
   const fileEl=document.getElementById("p-media-file");if(fileEl)fileEl.value="";
+  if(window.OmniComposerMedia)window.OmniComposerMedia.clear();
   const wsEl=document.getElementById("p-workspace");if(wsEl){wsEl.value="";wsEl.dataset.draftScope="";}
   renderComposerAssignee("");
   try{localStorage.removeItem("sm-composer-workspace")}catch(e){}
@@ -1558,13 +1624,16 @@ function collectComposerDraft({forStorage=false}={}){
     mediaDropped:(forStorage&&/^data:/.test(media))||(draftMediaNeedsReattach&&!safeUrl(media.trim())&&!dataMediaOk(media.trim())), /* Cycle 24 (641): phone wali photo draft mein nahi rehti, ye sach saath rehta hai */
     comment:v("p-comment"),
     variantX:v("p-variant-x"),variantLi:v("p-variant-li"),variantLiPage:v("p-variant-li-page"),
+    variants:Object.fromEntries(Object.entries(readComposerVariants()).filter(([k])=>!Object.hasOwn(VARIANT_FIELDS,k))),
     type:v("p-type")||"post",tz:v("p-tz")||"Asia/Karachi",
     workspace:v("p-workspace"),assignee:pendingAssigneeChoice?.ws===v("p-workspace")?pendingAssigneeChoice.value:v("p-assignee"),recycle:v("p-recycle")||"0",
     cross:window.__crossSelection?window.__crossSelection():[],crossAccounts:window.__crossRecipients?window.__crossRecipients():{}};
 }
 function draftHasContent(d){
   return !!(d&&((d.text||"").trim()||d.date||d.time||d.media||(d.comment||"").trim()
-    ||(d.variantX||"").trim()||(d.variantLi||"").trim()||(d.variantLiPage||"").trim()||d.workspace||d.assignee
+    ||(d.variantX||"").trim()||(d.variantLi||"").trim()||(d.variantLiPage||"").trim()
+    ||(d.variants&&Object.values(d.variants).some(v=>typeof v==="string"&&v.trim()))
+    ||d.workspace||d.assignee
     ||(Array.isArray(d.cross)&&d.cross.length)
     ||d.mediaDropped
     ||(d.status&&d.status!=="draft")||(d.type&&d.type!=="post")
@@ -1733,6 +1802,7 @@ function applyComposerDraft(d){
   set("p-recycle",d.recycle||"0");
   if(window.__setCrossSelection)window.__setCrossSelection(Array.isArray(d.cross)?d.cross:[],d.crossAccounts);
   else{window.__pendingCross=Array.isArray(d.cross)?d.cross:[];window.__pendingCrossAccounts=d.crossAccounts;}
+  renderExtraVariants(d.variants||{});
   paintTzHint();renderPlatformChips();updateCount();renderPreview();paintDraftState();paintComposerReview();
 }
 function switchComposerDraftScope(){
@@ -1900,7 +1970,7 @@ async function addPostInner(){
   /* Cycle 16 (431): apnay platform ki variant chhoti ho to lamba asal caption rukawat nahi */
   const variants=readComposerVariants(),selectedCaption=captionChoice(plat,text,variants);
   const effective=selectedCaption.text;
-  const captionField=document.getElementById(VARIANT_FIELDS[selectedCaption.source])||textEl;
+  const captionField=variantFieldFor(selectedCaption.source)||textEl;
   /* Cycle 29 (738): draft/review lambi ho sakti hai, jaisay
      backend/MCP/CSV mein hai; had ready/posted par hai. */
   if(plat===X_PLATFORM&&!globalThis.OmniXText&&["ready","posted"].includes(document.getElementById("p-status").value))
@@ -1923,8 +1993,8 @@ async function addPostInner(){
     return fieldError("Enter visible text in First comment, or leave it blank.",commentEl);
   if(hasBadChars(commentEl.value)) /* Cycle 36 (878) */
     return fieldError("Remove hidden control characters from the first comment.",commentEl);
-  for(const vid of Object.values(VARIANT_FIELDS)){
-    const vel=document.getElementById(vid);
+  for(const vel of [...Object.values(VARIANT_FIELDS).map(vid=>document.getElementById(vid)),...document.querySelectorAll("#p-variants-extra textarea[data-variant-platform]")]){
+    if(!vel)continue;
     if(vel.value.trim()&&!hasVisible(vel.value))
       return fieldError("Enter visible text for the variant, or leave it blank.",vel);
     if(hasBadChars(vel.value)) /* Cycle 36 (878) */
@@ -1973,18 +2043,21 @@ async function addPostInner(){
   if(wsId&&(!wsObj||!["editor","admin","owner"].includes(wsObj.role)))
     return fieldError("Choose a workspace where you can edit posts.",document.getElementById("p-workspace"));
   /* Cycle 15 (404): validate each independently editable caption before saving. */
-  for(const [platform,field] of Object.entries(VARIANT_FIELDS)){
-    if(variants[platform]&&captionLength(platform,variants[platform])>LIMITS[platform]){
+  for(const [platform,val] of Object.entries(variants)){
+    if(val&&Object.hasOwn(LIMITS,platform)&&captionLength(platform,val)>LIMITS[platform]){
       return fieldError("Shorten the "+platform+" caption to "+LIMITS[platform].toLocaleString("en")+
-        (platform===X_PLATFORM?" weighted":"")+" characters or fewer.",document.getElementById(field));
+        (platform===X_PLATFORM?" weighted":"")+" characters or fewer.",variantFieldFor(platform)||textEl);
     }
   }
   const assigneeField=document.getElementById("p-assignee"),assigneeVal=assigneeField.value||"";
   const rosterReady=!!backend.token&&assigneeRosterToken===backend.token;
   if(wsId&&pendingAssigneeChoice?.value)
     return fieldError("Wait for the workspace assignee to load, or reopen this draft.",assigneeField);
+  const carouselItems=window.OmniComposerMedia?.getItems()||[];
   const data={platform:plat,account:accountVal,date:dateVal,time:timeVal||(statusVal==="ready"?"09:00":""),status:statusVal,
-    text:text,media:dataMediaOk(mediaEl.value.trim())?mediaEl.value.trim():safeUrl(mediaEl.value.trim()), /* Cycle 37 (904): link asal href shakl mein save hota hai, phone photo waisi hi */comment:preserveText(commentEl.value), /* Cycle 32 (796) */recycle:+document.getElementById("p-recycle").value,
+    text:text,media:dataMediaOk(mediaEl.value.trim())?mediaEl.value.trim():safeUrl(mediaEl.value.trim()), /* Cycle 37 (904): link asal href shakl mein save hota hai, phone photo waisi hi */
+    ...(carouselItems.length>1?{media_items:carouselItems}:{}),
+    comment:preserveText(commentEl.value), /* Cycle 32 (796) */recycle:+document.getElementById("p-recycle").value,
     workspace_id:wsId,workspace_name:wsObj?wsObj.name:"",variants:variants,post_type:(document.getElementById("p-type")||{}).value||"post",timezone:(document.getElementById("p-tz")||{}).value||"Asia/Karachi",
     history:editingPost&&Array.isArray(editingPost.history)?editingPost.history.slice():[]};
   if(data.status==="posted"&&!keepingPosted&&isDeliveryHeld(editingPost))
@@ -2085,7 +2158,7 @@ async function addPostInner(){
     if(target&&posts.length<5000 /* Cycle 37 (910): recycle copy bhi had mein hai */
         &&!posts.some(x=>sameRepeatDraft(x,data,target))) /* Cycle 30 (756) */
       {posts.push(makeLocalRepeat(data,target));msg+=" Repeat draft saved for "+target+".";}
-    else if(target&&posts.length>=5000)msg=msg+". No repeat copy was made because the queue is full.";
+    else if(target&&posts.length>=5000)msg+=" No repeat copy was made because the queue is full.";
   }
   const nextAssignments=assigneesWith([savedId,...sideIds],assigneeVal);
   const saved=JSON.stringify(nextAssignments)===JSON.stringify(assignees)
@@ -2129,6 +2202,11 @@ async function editPost(id){
   document.getElementById("p-text").value=p.text;
   mediaRevision++;localMediaName="";
   document.getElementById("p-media").value=p.media||"";
+  if(window.OmniComposerMedia){
+    if(Array.isArray(p.media_items)&&p.media_items.length)window.OmniComposerMedia.setItems(p.media_items);
+    else if(p.media)window.OmniComposerMedia.syncSingle(p.media,"Attached media");
+    else window.OmniComposerMedia.clear();
+  }
   document.getElementById("p-comment").value=p.comment||"";
   document.getElementById("p-recycle").value=p.recycle||0;
   renderComposerAssignee(p.workspace_id?p.assignee_member_id:localAssignee(p)?.id);
@@ -2138,6 +2216,7 @@ async function editPost(id){
   document.getElementById("p-variant-li").value=p.variants?.["LinkedIn Profile"]||"";
   document.getElementById("p-variant-li-page").value=p.variants?.["LinkedIn Page"]||""; /* Cycle 21 (560) */
   if(window.__clearCrossSelection)window.__clearCrossSelection();
+  renderExtraVariants(p.variants||{});
   renderPlatformChips();paintTzHint();paintComposerReview();
   document.querySelector('[data-s="composer"]').click();updateCount();renderPreview();
   editBaseline=JSON.stringify(collectComposerDraft());
@@ -2193,9 +2272,10 @@ function showCreatedShareLink(link,expiry){
   if(!dlg){
     dlg=document.createElement("dialog");dlg.id="share-created";dlg.className="ask";
     dlg.setAttribute("aria-labelledby","share-created-title");
-    dlg.innerHTML='<div class="ask-pad"><h2 id="share-created-title">Client review link</h2><p class="sub" data-link-scope></p><input readonly aria-label="Client review link"><p role="status" data-copy-result></p><div class="ask-actions"><button type="button" class="ghost" data-link-done>Done</button><button type="button" class="btn" data-link-copy>Copy link</button></div></div>';
+    dlg.innerHTML='<div class="ask-pad"><h2 id="share-created-title" class="sheet-title">Client review link</h2><p class="sub" data-link-scope></p><input readonly aria-label="Client review link"><p role="status" class="meta-text" data-copy-result></p><div class="ask-actions"><button type="button" class="ghost" data-link-done>Done</button><button type="button" class="btn" data-link-copy>Copy link</button></div></div>';
     const input=dlg.querySelector("input"),status=dlg.querySelector("[data-copy-result]");
     dlg.querySelector("[data-link-done]").addEventListener("click",()=>dlg.close());
+    dlg.addEventListener("click",e=>{if(e.target===dlg)dlg.close();});
     dlg.querySelector("[data-link-copy]").addEventListener("click",async()=>{
       try{await navigator.clipboard.writeText(input.value);status.textContent="Share link copied.";}
       catch(e){input.select();status.textContent="Could not copy automatically. Copy the selected link manually.";}
@@ -2238,8 +2318,10 @@ async function sharePostLink(id){
 let shareNewsCount=0;
 async function loadShareLinks(){
   const el=document.getElementById("share-links-list");if(!el)return;
+  const refreshRow=document.getElementById("share-refresh-row");
+  if(refreshRow)refreshRow.hidden=!backend.token;
   if(!backend.token){
-    el.innerHTML='<div class="empty"><b>Not signed in.</b> Sign in to your server to share posts and see client feedback.</div>';
+    el.innerHTML='<div class="empty"><b>Not signed in</b> Sign in to your server to share posts and see client feedback.<div class="emptyact"><button type="button" class="ghost" data-act="openSettings" data-ev="click" data-args="[true]">Sign in to the server</button></div></div>';
     return;
   }
   const session=backend.url+"|"+backend.token;
@@ -2357,7 +2439,7 @@ function hookHelp(){
   const rest=t.split("\n").slice(1).join("\n");
   const firstParts=charParts(first);
   const lowerFirst=firstParts.length?firstParts[0].toLowerCase()+firstParts.slice(1).join(""):first;
-  const options=[first+".", "Ruko, "+lowerFirst+".",
+  const options=[first+".", "Wait — "+lowerFirst+".",
     first+", here is how it works."];
   const panel=document.getElementById("hook-panel");
   panel.innerHTML=options.map((o,i)=>`<button type="button" class="chipbtn" data-i="${i}">${esc(o)}</button>`).join("");
@@ -2435,8 +2517,8 @@ async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toa
   if(next==="ready"&&!p.date)return toast("Edit the post and choose a date before marking it ready.");
   if(next==="ready"&&isLocalPersonalPost(p)&&!savedPostAccount(p))return toast("Choose an available account in Edit before marking this post ready.");
   const issue=clockProblem(p);if(issue&&["ready","posted"].includes(next))return toast(issue);
-  if(["ready","posted"].includes(next)&&captionLength(p.platform,effectiveVariant(p))>(LIMITS[p.platform]||70000))return toast("The caption is too long for "+p.platform+". Shorten it or add a platform caption before marking it "+STATUS_LABEL[next]+". "); /* Cycle 29 (740) */
-  if(["ready","posted"].includes(next)&&charCount(p.comment||"")>Math.min(5000,LIMITS[p.platform]||5000))return toast("The first comment is too long for "+p.platform+". Shorten it before marking the post "+STATUS_LABEL[next]+". "); /* Cycle 28 (722) */
+  if(["ready","posted"].includes(next)&&captionLength(p.platform,effectiveVariant(p))>(LIMITS[p.platform]||70000))return toast("The caption is too long for "+p.platform+". Shorten it or add a platform caption before marking it "+STATUS_LABEL[next]+"."); /* Cycle 29 (740) */
+  if(["ready","posted"].includes(next)&&charCount(p.comment||"")>Math.min(5000,LIMITS[p.platform]||5000))return toast("The first comment is too long for "+p.platform+". Shorten it before marking the post "+STATUS_LABEL[next]+"."); /* Cycle 28 (722) */
   if(next==="ready"&&postDueMs(p)<=Date.now()&&!(await askConfirm("This time has passed. Marking the post ready makes it due immediately. Continue?")))return; /* Cycle 25 (660) */
   if(next==="posted"&&p.date&&p.date>todayInTz(p.timezone))return toast("This post has a future date. Mark it posted once it is published."); /* Cycle 15 (399) */
   if(next==="posted"&&p.date&&postDueMs(p)>Date.now())return toast("This post is scheduled for a future time. Mark it posted after publication."); /* Cycle 27 (692) */
@@ -2470,13 +2552,13 @@ async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toa
   if(next==="posted"){
     if(!p.date)p.date=todayInTz(p.timezone); /* Cycle 20 (534) */
     if(p.recycle){const target=addDaysISO(todayInTz(p.timezone),+p.recycle); /* Cycle 33 (832) */
-      if(!target)note=". The repeat date was out of range. No copy was made.";
-      else if(posts.length>=5000)note=". No repeat copy was made because the queue is full."; /* Cycle 37 (910) */
+      if(!target)note="The repeat date was out of range. No copy was made.";
+      else if(posts.length>=5000)note="No repeat copy was made because the queue is full."; /* Cycle 37 (910) */
       else if(posts.some(x=>sameRepeatDraft(x,p,target)) /* Cycle 30 (756) */)
-        note=". A matching post already exists for "+target;
+        note="A matching post already exists for "+target+".";
       else{const copy=makeLocalRepeat(p,target);
         recycleCopyId=copy.id;posts.push(copy);
-        note=". Repeat saved as a draft for "+target;}}
+        note="Repeat saved as a draft for "+target+".";}}
   }
   if(!store.set("sm-posts",posts)){Object.assign(p,before);
     if(recycleCopyId)posts=posts.filter(x=>x.id!==recycleCopyId);return;}
@@ -2486,7 +2568,8 @@ async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toa
   // posts ki list purani lambai par kat jati thi, beech mein bani
   // nayi posts Undo dabane par ur jati theen.
   const recorded=JSON.stringify(p),repeatRecord=recycleCopyId?JSON.stringify(posts.find(x=>x.id===recycleCopyId)):null;
-  toast((next==="posted"?"Publication recorded in OmniSocial.":("Status: "+STATUS_LABEL[next]))+note,()=>{
+  const baseToast=next==="posted"?"Publication recorded in OmniSocial.":("Status: "+STATUS_LABEL[next]);
+  toast(note?(baseToast+(baseToast.endsWith(".")?" ":". ")+note):baseToast,()=>{
     const cur=posts.find(x=>x.id===id);
     if(!cur||JSON.stringify(cur)!==recorded)return toast("This post has changed. Undo did not overwrite it.");
     const snapshot=JSON.parse(JSON.stringify(posts));
@@ -2823,7 +2906,10 @@ function calCell(ds,d,extra){
     const repeated=peers.filter(other=>searchFold(accountDisplayName(other.account||"No account"))===searchFold(account)).length>1;
     const ref=repeated||charCount(account)>18?"#"+numId(p.id):"";
     const identity=peers.length>1?[ref,account].filter(Boolean).join(" · "):"";
-    return `<button type="button" class="chip day-post" draggable="${canDragCalendarPost(p)}" data-post-id="${numId(p.id)}" title="${esc(identity?schedule+" · "+identity:schedule)}" aria-label="Open ${esc(p.platform)} post: ${esc(short)} · ${esc(schedule)}${identity?" · "+esc(identity):""}" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'><span class="cal-caption">${esc(short)}${charCount(caption)>60?"…":""}</span><span class="cal-post-meta">${esc(p.time||"09:00")} · <b class="cal-plat">${esc(p.platform)}</b></span>${identity?'<span class="cal-post-identity">'+esc(identity)+'</span>':""}</button>`;
+    const mediaTag=Array.isArray(p.media_items)&&p.media_items.length>1?`<span class="cal-media-tag">${p.media_items.length} slides</span>`
+      :/^data:video\//i.test(p.media||"")?'<span class="cal-media-tag">Vid</span>'
+      :(p.media?'<span class="cal-media-tag">Img</span>':"");
+    return `<button type="button" class="chip day-post" draggable="${canDragCalendarPost(p)}" data-post-id="${numId(p.id)}" title="${esc(identity?schedule+" · "+identity:schedule)}" aria-label="Open ${esc(p.platform)} post: ${esc(short)} · ${esc(schedule)}${identity?" · "+esc(identity):""}" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'><span class="cal-caption">${esc(short)}${charCount(caption)>60?"…":""}</span><span class="cal-post-meta"><span class="cal-status ${esc(p.status)}" aria-hidden="true"></span>${esc(p.time||"09:00")} · <b class="cal-plat">${esc(p.platform)}</b>${mediaTag}</span>${identity?'<span class="cal-post-identity">'+esc(identity)+'</span>':""}</button>`;
   };
 
   const weekday=calView==="week"?new Date(ds+"T12:00:00Z").toLocaleDateString("en",{weekday:"long",timeZone:"UTC"}):"";
@@ -2884,7 +2970,7 @@ function wireCalDrag(){
   });
   document.querySelectorAll("#cal .day[data-date]").forEach(day=>{
     day.addEventListener("dragover",e=>{if(dragCalId===null)return;e.preventDefault();day.classList.add("dragover");});
-    day.addEventListener("dragleave",()=>day.classList.remove("dragover"));
+    day.addEventListener("dragleave",e=>{if(!day.contains(e.relatedTarget))day.classList.remove("dragover");});
     day.addEventListener("drop",async e=>{e.preventDefault();day.classList.remove("dragover"); /* Cycle 28 (730) */
       const id=dragCalId;dragCalId=null;if(id===null)return;
       const p=posts.find(x=>x.id===id),target=day.dataset.date;
@@ -2970,6 +3056,8 @@ function profileUrl(p){
       :/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$/.test(h)?"https://bsky.app/profile/"+enc+".bsky.social":"")};
   return map[plat]||"";
 }
+window.profileUrl=profileUrl;
+window.exactProfileUrl=profileUrl;
 function savedOutreachAccounts(){
   return [...new Map(PLATFORMS.filter(x=>x.user&&!isPlaceholderHandle(x.user))
     .map(x=>[searchFold(x.user).replace(/^@+/,""),x.user])).values()];
@@ -2992,6 +3080,7 @@ function isUnconnectedStarterAccount(account){
   return STARTER_ACCOUNTS.some(starter=>starter.name===account.name&&sameAccount(starter.user,account.user))
     &&accountConnectionStatus(basePlatform(account.name),account.user)!=="connected";
 }
+window.isUnconnectedStarterAccount=isUnconnectedStarterAccount;
 function renderAccounts(){
   const starterNote=document.getElementById("account-sample-note");
   if(starterNote)starterNote.hidden=!PLATFORMS.some(isUnconnectedStarterAccount);
@@ -3002,21 +3091,24 @@ function renderAccounts(){
   if(exactAccountSearch&&q!==searchFold(exactAccountSearch.user))exactAccountSearch=null;
   const rows=PLATFORMS.map((p,i)=>({p:p,i:i})).filter(({p,i})=>
     (!exactAccountSearch||(p.name===exactAccountSearch.name&&sameAccount(p.user,exactAccountSearch.user)))
-    &&(!q||searchFold(p.name) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||searchFold(p.user) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||searchFold(String(notes[i]||"")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */)
+    &&(!q||searchFold(p.name) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||searchFold(p.user) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||searchFold(accountDisplayName(p.user)).includes(q)||searchFold(String(notes[i]||"")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */)
     &&(!grp||(groups[grp]||[]).includes(basePlatform(p.name)))
     &&matchesConnectionFilter(connF,accountConnectionStatus(basePlatform(p.name),p.user)));
   setCount("acc-count",rows.length+" / "+PLATFORMS.length+" accounts");
   if(!PLATFORMS.length){document.getElementById("accounts-list").innerHTML=
     '<div class="empty"><b>No accounts yet.</b> Use Add account above to get started.</div>';
     renderNavCounts();return;}
-  document.getElementById("accounts-list").innerHTML=rows.length?rows.map(({p,i})=>`
+  const accStatusLabel={connected:"Connected",local_mark:"Marked locally",manual:"Manual only",reconnect_needed:"Reconnect required",pending:"Connection incomplete",disconnected:"Not connected"};
+  document.getElementById("accounts-list").innerHTML=rows.length?rows.map(({p,i})=>{
+    const st=accountConnectionStatus(basePlatform(p.name),p.user);
+    return `
    <div class="item"><div class="main">
-     <div class="title">${esc(p.name)} <span class="meta-text">${esc(accountDisplayName(p.user))}</span>${isUnconnectedStarterAccount(p)?' <span class="meta-text">· Sample account</span>':""}</div>
+     <div class="title">${esc(p.name)} <span class="meta-text">${esc(accountDisplayName(p.user))}</span>${isUnconnectedStarterAccount(p)?' <span class="meta-text">· Sample account</span>':""} <span class="badge ${st==="connected"?"posted":st==="reconnect_needed"?"due":"draft"}">${accStatusLabel[st]||esc(st)}</span></div>
      <input aria-label="${esc(p.name)} note" placeholder="Add a note" value="${esc(notes[i]||"")}" class="note-input"
        data-act="saveNote" data-ev="change" data-args='[${i},"$this"]' data-act2="rememberPrev" data-ev2="focus" data-args2='["$this"]'>
    </div>
-   <div class="acts"><button type="button" class="ghost small" data-edit-account="${i}">Edit</button><button type="button" class="ghost small" data-delete-account="${i}">Delete</button>${profileUrl(p)?`<a href="${esc(profileUrl(p))}" target="_blank" rel="noopener noreferrer">Open</a>`:""}</div></div>`).join(""):
-   '<div class="empty"><b>No matching accounts.</b> Try a different search.</div>';
+   <div class="acts acts-center"><button type="button" class="ghost small" data-edit-account="${i}">Edit</button><button type="button" class="ghost small danger-text" data-delete-account="${i}">Delete</button>${profileUrl(p)?`<a class="ghost small" aria-label="Open ${esc(p.name)} profile" href="${esc(profileUrl(p))}" target="_blank" rel="noopener noreferrer">Open</a>`:""}</div></div>`;}).join(""):
+   '<div class="empty"><b>No matching accounts</b> Try a different search.</div>';
   renderNavCounts();
 }
 let connections=[],myRole="",workspaceId=null,teamMembers=[],workspaces=[],auditLog=[],sessionUserId=null;
@@ -3091,7 +3183,7 @@ function renderConnect(){
           : action("connectPlatform",backend.token?"Connect account":"Mark locally");
     const head=st!==lastGroup?`<div class="conn-group">${groupLabel[st]||esc(st)}</div>`:"";lastGroup=st;
     return head+`<div class="item"><div class="main">
-     <div class="title">${esc(r.label)} <span class="meta-text">${esc(accountDisplayName(r.handle))}</span> <span class="badge ${st==="connected"?"posted":st==="reconnect_needed"?"due":"draft"}">${label[st]||esc(st)}</span>${c&&c.pending_reconnect?' <span class="badge ready">Reconnect unfinished; the previous connection is still active</span>':""}${c&&c.expiry_state==="expiring_soon"?' <span class="badge due">Token expires soon. Reconnect.</span>':""}</div>
+     <div class="title">${esc(r.label)} <span class="meta-text">${esc(accountDisplayName(r.handle))}</span> <span class="badge ${st==="connected"?"posted":st==="reconnect_needed"?"due":"draft"}">${label[st]||esc(st)}</span>${c&&c.pending_reconnect?' <span class="badge ready">Reconnect unfinished; the previous connection is still active</span>':""}${c&&c.expiry_state==="expiring_soon"?' <span class="badge due">Token expiring</span>':""}</div>
      <div class="desc">${esc(info.hint||"")} — MCP: ${esc(info.mcp||"")}${c&&c.connected_at?" — connected: "+esc(String(c.connected_at).slice(0,10)):""}${c&&c.token_expires_at?" — token expires: "+esc(String(c.token_expires_at).slice(0,10)):""}</div>
    </div><div class="acts acts-center">${acts}</div></div>`;}).join("")
     :'<div class="empty"><b>No matching accounts.</b> Change the search or select All platforms.</div>';
@@ -3270,7 +3362,11 @@ function renderWhatsApp(){
 }
 /* ---- Employees: browser mein, backend ke baghair ---- */
 function empRoleOptions(sel){return Object.entries(EMP_ROLES).map(([v,l])=>`<option value="${v}"${v===sel?" selected":""}>${l}</option>`).join("");}
-let employeeEditingId=null, employeeFromComposer=false;
+let employeeEditingId=null, employeeFromComposer=false, empOpener=null, empSavedClose=false;
+{const empDlg=document.getElementById("emp-dialog");if(empDlg){
+  empDlg.addEventListener("click",e=>{if(e.target===empDlg)empDlg.close();});
+  empDlg.addEventListener("close",()=>{const back=empSavedClose?null:empOpener;empOpener=null;empSavedClose=false;if(back&&back.isConnected)back.focus({preventScroll:true});});
+}}
 function employeeFormError(message="",field){
   const err=document.getElementById("emp-error");
   err.textContent=message;err.hidden=!message;
@@ -3280,6 +3376,8 @@ function employeeFormError(message="",field){
 function showEmployeeForm(employee=null,fromComposer=false){
   const dialog=document.getElementById("emp-dialog");
   if(dialog.open)return;
+  empOpener=document.activeElement instanceof HTMLElement?document.activeElement:null;
+  empSavedClose=false;
   employeeEditingId=employee?.id??null;
   employeeFromComposer=fromComposer;
   for(const key of ["name","job","email","phone","role"]){
@@ -3318,6 +3416,7 @@ function addEmployee(){
   if(!store.set("sm-employees",next))return employeeFormError("Could not save these details. Try again.");
   employees=next;
   const assign=employeeFromComposer;
+  empSavedClose=true;
   document.getElementById("emp-dialog").close();
   renderEmployees();
   if(assign){
@@ -3383,9 +3482,9 @@ function renderEmployees(){
         <select aria-label="${esc(e.name)} role" data-act="changeEmployeeRole" data-ev="change" data-args='[${e.id},"$value"]' class="wauto">${empRoleOptions(e.role)}</select>
         <button type="button" class="plain" data-act="filterByEmployee" data-ev="click" data-args='[${e.id}]'>View posts</button>
         <button type="button" class="plain" data-act="editEmployee" data-ev="click" data-args='[${e.id}]'>Edit</button>
-        <button type="button" class="plain" data-act="removeEmployee" data-ev="click" data-args='[${e.id}]'>Remove</button>
+        <button type="button" class="plain danger-text" data-act="removeEmployee" data-ev="click" data-args='[${e.id}]'>Remove</button>
       </div></div>`;}).join("")
-      :'<div class="empty employee-copy" lang="en"><b>No team members yet</b> Add your first team member above.</div>';
+      :'<div class="empty employee-copy" lang="en"><b>No team members yet.</b> Add your first team member above.</div>';
   }
   const title=document.getElementById("emp-title");if(title)title.textContent="Local team members"+(employees.length?" ("+employees.length+")":"");
   renderComposerAssignee();
@@ -3403,6 +3502,10 @@ function renderTeam(){
   leave.disabled=onlyWorkspaceOwner();
   if(leave.disabled)leave.title="Promote another owner before leaving.";
   else leave.removeAttribute("title");
+  const wsActions=document.getElementById("ws-actions");
+  if(wsActions)wsActions.hidden=!owner&&leave.hidden;
+  const auditWrap=document.getElementById("team-audit-wrap");
+  if(auditWrap)auditWrap.hidden=!backend.token;
   const invite=document.querySelector('#s-team [data-act="inviteMember"]');
   if(invite)invite.disabled=!canManage;
   document.getElementById("team-email").disabled=!canManage;
@@ -3418,33 +3521,33 @@ function renderTeam(){
   document.getElementById("team-invite-controls").hidden=!canManage;
   if(!backend.token){
     st.textContent="Sign in to an OmniSocial server to manage shared workspaces.";
-    el.innerHTML='<div class="empty"><b>Shared workspaces require sign-in.</b> Once signed in, workspace members will appear here.</div>';
+    el.innerHTML='<div class="empty"><b>Shared workspaces require sign-in</b> Once signed in, workspace members will appear here.</div>';
     const au=document.getElementById("team-audit");if(au)au.innerHTML="";
     return;
   }
-  st.textContent="Your role: "+(myRole||"loading")+". "
+  st.textContent="Your role: "+(WORKSPACE_ROLE_LABEL[myRole]||myRole||"loading")+". "
     +(onlyWorkspaceOwner()?"You’re the only owner. Promote another owner before leaving or changing your own role.":"Editors submit drafts for review. Admins and owners approve posts.");
   el.innerHTML=teamMembers.length?teamMembers.map(m=>`<div class="item"><div class="main">
     <div class="title">${esc(m.name||m.email)}${m.status==="active"&&m.role==="owner"&&Number(m.user_id)===currentTeamOwner()?.primary?" · Primary owner":""} <span class="badge ${m.status==="active"?"posted":"ready"}">${m.status==="active"?"Active":inviteExpired(m.invite_expires_at)?"Expired":"Invited"}</span></div>
-    <div class="desc">${esc(m.email)} — role: ${esc(m.role)}${m.status!=="active"&&m.invite_expires_at?" — invitation expires: "+esc(String(m.invite_expires_at).slice(0,10)):""}</div></div>
+    <div class="desc">${esc(m.email)} — role: ${esc(WORKSPACE_ROLE_LABEL[m.role]||m.role)}${m.status!=="active"&&m.invite_expires_at?" — invitation expires: "+esc(String(m.invite_expires_at).slice(0,10)):""}</div></div>
    <div class="acts acts-center">
     ${myRole==="owner"&&m.status==="active"?`<select aria-label="${esc(m.email)} role" data-act="changeRole" data-ev="change" data-args='[${serverId(m.id)},"$value","$this"]' class="wauto"${m.role==="owner"&&onlyWorkspaceOwner()?" disabled":""}>
-      ${["owner","admin","editor","viewer"].map(r=>`<option value="${r}"${m.role===r?" selected":""}>${r}</option>`).join("")}</select>`:""}
+      ${["owner","admin","editor","viewer"].map(r=>`<option value="${r}"${m.role===r?" selected":""}>${WORKSPACE_ROLE_LABEL[r]||r}</option>`).join("")}</select>`:""}
     ${owner&&m.status==="active"&&m.role==="owner"&&currentTeamOwner()?.primary&&Number(m.user_id)!==currentTeamOwner().primary
       ?`<button type="button" class="plain" data-act="transferPrimaryOwner" data-ev="click" data-args='[${serverId(m.id)},"$this"]'>Make primary owner</button>`:""}
     ${canManage&&m.status==="invited"&&(owner||m.role!=="admin")?`
       ${cachedInviteFor(m)?`<button type="button" class="plain" data-act="copyPendingInvite" data-ev="click" data-args='["${escArg(m.email)}"]'>Copy invitation link</button>`:""}
       <button type="button" class="plain" data-act="replacePendingInvite" data-ev="click" data-args='[${serverId(m.id)},"$this"]'>Replace link</button>`:""}
-    ${m.role!=="owner"&&(owner||canManage&&m.role!=="admin")?`<button type="button" class="plain" data-act="removeMember" data-ev="click" data-args='[${serverId(m.id)},"${escArg(m.email)}","$this",${m.status!=="active"}]'>${m.status!=="active"?"Cancel invitation":"Remove"}</button>`:""}
+    ${m.role!=="owner"&&(owner||canManage&&m.role!=="admin")?`<button type="button" class="plain danger-text" data-act="removeMember" data-ev="click" data-args='[${serverId(m.id)},"${escArg(m.email)}","$this",${m.status!=="active"}]'>${m.status!=="active"?"Cancel invitation":"Remove"}</button>`:""}
    </div></div>`).join("")
-   :'<div class="empty"><b>You are the only member.</b> Invite your first team member above.</div>';
+   :'<div class="empty"><b>You are the only member</b> Invite your first team member above.</div>';
   const nav=document.getElementById("nav-team");
   if(nav)nav.textContent=teamMembers.filter(m=>m.status==="active").length?teamMembers.filter(m=>m.status==="active").length+" members":"";
   const au=document.getElementById("team-audit");
   if(au)au.innerHTML=auditLog.length?auditLog.slice(0,30).map(a=>`<div class="item"><div class="main">
-    <div class="title">${esc(AUDIT_LABEL[a.action]||a.action)} <span class="meta-text">${esc(String(a.created_at||"").slice(0,16))}</span></div>
+    <div class="title">${esc(AUDIT_LABEL[a.action]||a.action)} <span class="meta-text">${esc(String(a.created_at||"").slice(0,16).replace("T"," "))}</span></div>
     <div class="desc">${esc(a.actor_email||"")} — ${esc(a.target||"")}${a.detail?" — "+esc(a.detail):""}</div></div></div>`).join("")
-    :'<div class="empty"><b>No team activity.</b> '+(myRole==="admin"||myRole==="owner"?"Connections, invitations and approvals will appear here.":"Only admins and owners can view this log.")+'</div>';
+    :'<div class="empty"><b>No team activity</b> '+(myRole==="admin"||myRole==="owner"?"Connections, invitations and approvals will appear here.":"Only admins and owners can view this log.")+'</div>';
   renderComposerWorkspace();
 
 }
@@ -3466,7 +3569,7 @@ async function loadWorkspaces(){
   try{if(workspaceId)localStorage.setItem("sm-workspace-id",String(workspaceId));else localStorage.removeItem("sm-workspace-id");}catch(e){}
   const sel=document.getElementById("team-ws-select");
   if(sel){
-    sel.innerHTML=workspaces.map(w=>`<option value="${serverId(w.id)}">${esc(w.name)} (${esc(w.role)})</option>`).join("");
+    sel.innerHTML=workspaces.map(w=>`<option value="${serverId(w.id)}">${esc(w.name)} (${esc(WORKSPACE_ROLE_LABEL[w.role]||w.role)})</option>`).join("");
     if(workspaceId)sel.value=String(workspaceId);
   }
   renderComposerWorkspace();loadVerifiedWorkspaceDraft();
@@ -3906,7 +4009,36 @@ function renderOutreachBlocks(){
   section.innerHTML='<summary>Do not contact ('+rows.length+')</summary>'+
     '<p class="sub">These stops apply across sending accounts and stay in place if you delete a brand record.</p>'+
     '<button type="button" class="ghost small" data-act="blockOutreachByName" data-ev="click">Add a do-not-contact brand</button>'+
-    rows.map(({brand})=>`<div class="row mt2"><span>${esc(brand)}</span><button type="button" class="plain" data-act="setOutreachBlock" data-ev="click" data-args='["${escArg(brand)}",false]'>Remove stop for ${esc(brand)}</button></div>`).join("");
+    (rows.length?rows.map(({brand})=>`<div class="opt-out-row"><span>${esc(brand)}</span><button type="button" class="plain" data-act="setOutreachBlock" data-ev="click" data-args='["${escArg(brand)}",false]'>Remove stop for ${esc(brand)}</button></div>`).join("")
+      :'<p class="hintline mt3">No brands on the do-not-contact list</p>');
+}
+function focusOutreachBlocks(){
+  const section=document.getElementById("outreach-opt-outs");
+  if(!section)return;
+  section.open=true;
+  section.scrollIntoView({behavior:scrollMotion(),block:"nearest"});
+  section.querySelector("summary")?.focus({preventScroll:true});
+}
+function clearOutreachFilters(){
+  const s=document.getElementById("o-search"),f=document.getElementById("o-filter");
+  if(s)s.value="";if(f)f.value="";
+  renderOutreach();
+}
+function saveOutreachToContacts(id){
+  const o=outreach.find(x=>x.id===id);if(!o)return toast("This brand no longer exists.");
+  if(!window.OmniContacts?.upsert)return toast("Contacts CRM is not available.");
+  const blocked=isOutreachBlocked(o.brand);
+  window.OmniContacts.upsert({
+    name:o.brand,
+    handle:o.brand.startsWith("@")?o.brand:"",
+    channel:"Instagram",
+    source:"Outreach",
+    stage:blocked?"opted_out":(o.status==="replied"?"qualified":"lead"),
+    optedOut:blocked,
+    tags:["outreach",o.status],
+    note:[o.website_issue?"Website issue: "+o.website_issue:"",o.note?"Note: "+o.note:"",o.reply?"Reply: "+o.reply:""].filter(Boolean).join(" | ")
+  });
+  toast("Saved "+o.brand+" to Contacts"+(blocked?" (Do not contact)":"")+".");
 }
 function closeBlockedHistory(brand){
   const key=outreachKey(brand);
@@ -3970,7 +4102,7 @@ async function setOutreachBlock(value,blocked){
 async function addOutreach(){
   const brandEl=document.getElementById("o-brand");
   const brand=normBrand(brandEl.value);
-  if(!brand)return toast(/\/|:\/\//.test(brandEl.value)?"Enter a brand name or handle, not a profile URL.":"Enter the brand name."); /* Cycle 34 (841) */
+  if(!brand){brandEl.focus();return toast(/\/|:\/\//.test(brandEl.value)?"Enter a brand name or handle, not a profile URL.":"Enter the brand name.");} /* Cycle 34 (841) */
   if(charCount(brand)>120||charCount(preserveText(document.getElementById("o-issue").value))>1000 /* Cycle 32 (799) */) /* Cycle 18 (490) */
     return toast("Use at most 120 characters for the brand and 1,000 for the website issue."); /* Cycle 14 (384) */
   if(brand.startsWith("@")&&badHandleShape(brand))return toast("Enter a brand name or a valid @handle."); /* Cycle 37 (901) */
@@ -4006,24 +4138,26 @@ function outreachHTML(o){
   const dueText=due?(o.status==="sent"?"First follow-up":"Second follow-up")+" · "+
     (due<today?"Overdue":due===today?"Due today":"Upcoming")+" · "+due:"";
   const badgeCls=o.status==="replied"?"posted":o.status==="closed"?"closed":"ready";
+  const showStatusDate=o.status!=="sent"||(o.statusDate&&o.statusDate!==o.date);
   return `<div class="item"><div class="main">
     <div class="meta"><span>${o.from?esc(o.from):"No account recorded"}</span><span>DM: ${esc(o.date)}</span><span>${days===0?"Today":plural(days,"day ago","days ago")}</span>
     <span class="badge ${badgeCls}">${OUT_LABEL[o.status]||esc(o.status)}</span>
-    <span>${esc(OUT_LABEL[o.status]||o.status)}: ${esc(o.statusDate||o.date)}</span>
-    ${blocked?'<span class="badge closed">Do not contact</span>':due?`<span class="badge ${isDue(o)?"due":"ready"}">${dueText}</span>`:""}</div>
+    ${showStatusDate?`<span>${esc(OUT_LABEL[o.status]||o.status)}: ${esc(o.statusDate||o.date)}</span>`:""}
+    ${blocked?'<span class="badge blocked">Do not contact</span>':due?`<span class="badge ${isDue(o)?"due":"ready"}">${dueText}</span>`:""}</div>
     <div class="text">${esc(o.brand)}</div>
     ${o.website_issue?`<div class="desc mt2">Website issue: ${esc(o.website_issue)}</div>`:""}
     ${o.note?`<div class="desc mt2">Note: ${esc(o.note)}</div>`:""}
     ${o.reply?`<div class="desc mt2">Reply: ${esc(o.reply)}</div>`:""}
     ${o.next_action?`<div class="desc mt2">Next step: ${esc(o.next_action)}</div>`:""}</div>
-  <div class="acts">
+  <div class="acts acts-center">
     <select aria-label="${esc(o.brand)} status"${blocked?" disabled":""} data-fkey="out-status-${numId(o.id)}" data-act="setOutreachStatus" data-ev="change" data-args='[${numId(o.id)},"$value"]' class="wauto">
       ${OUT_ORDER.map(k=>`<option value="${k}"${o.status===k?" selected":""}>${OUT_LABEL[k]}</option>`).join("")}
     </select>
     <button type="button" class="plain" data-act="editOutreachDate" data-ev="click" data-args='[${numId(o.id)}]'>Change message date</button>
-    ${blocked?"":`<button type="button" class="plain" data-act="setOutreachBlock" data-ev="click" data-args='["${escArg(o.brand)}",true]'>Do not contact</button>`}
+    ${blocked?'<button type="button" class="plain" data-act="focusOutreachBlocks" data-ev="click">Manage stop</button>':`<button type="button" class="plain" data-act="setOutreachBlock" data-ev="click" data-args='["${escArg(o.brand)}",true]'>Do not contact</button>`}
     <button type="button" class="plain" data-act="editOutreachNote" data-ev="click" data-args='[${numId(o.id)}]'>Add a note</button>
-    <button type="button" class="plain" data-fkey="out-del-${numId(o.id)}" data-act="delOutreach" data-ev="click" data-args='[${numId(o.id)}]'>Delete</button></div></div>`;
+    <button type="button" class="plain" data-act="saveOutreachToContacts" data-ev="click" data-args='[${numId(o.id)}]'>Save to Contacts</button>
+    <button type="button" class="plain danger-text" data-fkey="out-del-${numId(o.id)}" data-act="delOutreach" data-ev="click" data-args='[${numId(o.id)}]'>Delete</button></div></div>`;
 }
 function renderOutreach(){
   const el=document.getElementById("outreach-list");
@@ -4038,10 +4172,10 @@ function renderOutreach(){
   else if(sort==="brand")list.sort((a,b)=>a.brand.localeCompare(b.brand)||a.id-b.id); /* Cycle 18 (491) */
   else list.sort((a,b)=>(outreachDueDate(a)||"9999").localeCompare(outreachDueDate(b)||"9999")||b.id-a.id);
   const shownOut=list.slice(0,200); /* Cycle 34 (853): 5,000 card mobile par nahi bantay */
-  setCount("o-count",shownOut.length+" / "+plural(outreach.length,"brand","brands")+" shown"+(list.length>shownOut.length?"; CSV includes all matching records":""));
+  setCount("o-count",shownOut.length+" / "+plural(outreach.length,"brand","brands")+" shown"+(list.length>shownOut.length?"; export CSV from Library for all records":""));
   el.innerHTML=list.length?shownOut.map(outreachHTML).join(""):
-    outreach.length?'<div class="empty"><b>No results match these filters.</b> Clear search or select All statuses.</div>':
-    '<div class="empty"><b>No brands yet.</b> Add a brand you contacted above.</div>';
+    outreach.length?'<div class="empty"><b>No results match these filters</b> Clear search or select All statuses.<div class="emptyact"><button type="button" class="ghost" data-act="clearOutreachFilters" data-ev="click">Clear filters</button></div></div>':
+    '<div class="empty"><b>No brands yet</b> Add a brand you contacted above.</div>';
   renderOutreachBlocks();renderInbox();
 }
 async function editOutreachNote(id){const o=outreach.find(x=>x.id===id);if(!o)return;
@@ -4122,7 +4256,7 @@ async function editOutreachDate(id){
   if(o.status==="sent")o.statusDate=ds;
   if(!store.set("sm-outreach",outreach)){Object.assign(o,before);return;}
   renderOutreach();renderDash();
-  toast(o.brand+" ki DM tareekh "+ds+" updated. Follow-ups use this date.");
+  toast("Message date updated to "+ds+" for "+o.brand+". Follow-ups use this date.");
 }
 function delOutreach(id){const i=outreach.findIndex(x=>x.id===id);if(i<0)return;
   const removed=outreach[i];outreach.splice(i,1);
@@ -4170,15 +4304,17 @@ function ensureInboxControls(){
   const date=document.createElement("div");date.className="grow160";
   date.innerHTML='<label class="flabel" for="in-date">Received date</label><input type="date" id="in-date">';
   sender.parentElement.before(date);
-  date.querySelector("input").value=karachiDate();
-  const setup=document.createElement("button");setup.type="button";setup.className="plain";
+  const inDate=date.querySelector("input");inDate.max=karachiDate();inDate.value=karachiDate();
+  const setup=document.createElement("button");setup.type="button";setup.className="plain inbox-manage-accounts";
   setup.textContent="Manage receiving accounts";setup.addEventListener("click",()=>openSection("accounts"));
   document.getElementById("in-account").after(setup);
   const filter=document.createElement("select");filter.id="in-account-filter";filter.setAttribute("aria-label","Filter by receiving account");
   filter.addEventListener("change",renderInbox);document.getElementById("in-filter").after(filter);
-  const jump=document.createElement("button");jump.type="button";jump.className="plain";
+  const jump=document.createElement("button");jump.type="button";
   jump.textContent="Go to manual inbox";jump.addEventListener("click",jumpManualInbox);
-  document.querySelector("#s-outreach .pagetitle").after(jump);
+  const ctxLinks=document.querySelector("#s-outreach .workspace-context-links");
+  if(ctxLinks){jump.className="ghost";ctxLinks.prepend(jump);}
+  else{jump.className="plain";document.querySelector("#s-outreach .pagetitle").after(jump);}
 }
 function addInbox(){
   ensureInboxControls();
@@ -4203,9 +4339,32 @@ function addInbox(){
   msgEl.value="";senderEl.value="";
   renderInbox();renderNavCounts();toast("Added to the manual inbox.");
 }
+function clearInboxFilters(){
+  const s=document.getElementById("in-search"),f=document.getElementById("in-filter"),a=document.getElementById("in-account-filter");
+  if(s)s.value="";if(f)f.value="";if(a)a.value="";
+  renderInbox();
+}
+function saveInboxToContacts(id){
+  const x=inbox.find(y=>y.id===id);if(!x)return toast("This message no longer exists.");
+  if(!window.OmniContacts?.upsert)return toast("Contacts CRM is not available.");
+  const sender=String(x.sender||"").trim()||"Inbox contact";
+  const blocked=isOutreachBlocked(sender);
+  window.OmniContacts.upsert({
+    name:sender,
+    handle:sender.startsWith("@")?sender:"",
+    channel:x.platform||"Instagram",
+    source:"Manual inbox",
+    stage:blocked?"opted_out":"lead",
+    optedOut:blocked,
+    tags:["inbox",x.message_type||"dm"],
+    note:(x.message_type==="comment"?"Comment: ":"DM: ")+String(x.message||"").slice(0,180)
+  });
+  toast("Saved "+sender+" to Contacts"+(blocked?" (Do not contact)":"")+".");
+}
 function renderInbox(){
   const el=document.getElementById("inbox-list");if(!el)return;
   ensureInboxControls();
+  const inDateEl=document.getElementById("in-date");if(inDateEl)inDateEl.max=karachiDate();
   const select=document.getElementById("in-account-filter"),old=select.value;
   const accounts=new Map(inbox.filter(x=>x.account).map(x=>[inboxReceivingKey(x),x.platform+" · "+x.account]));
   select.innerHTML='<option value="">All receiving accounts</option>'+[...accounts].sort((a,b)=>a[1].localeCompare(b[1]))
@@ -4220,23 +4379,25 @@ function renderInbox(){
   const fresh=inbox.filter(x=>x.status==="new").length;
   const shownIn=list.slice(0,200); /* Cycle 34 (853) */
   setCount("in-count",shownIn.length+" / "+plural(inbox.length,"message","messages")
-    +(fresh?", "+fresh+" new":"")+(list.length>shownIn.length?"; CSV includes all matching records":""));
+    +(fresh?", "+fresh+" new":"")+(list.length>shownIn.length?"; showing first 200":""));
   el.innerHTML=list.length?shownIn.map(x=>`<div class="item" data-inbox-id="${numId(x.id)}"><div class="main">
     <div class="meta"><span>${esc(x.platform)}${x.account?" — "+esc(x.account):" — account not recorded"}</span>${x.sender?`<span>${esc(x.sender)}</span>`:""}
     <span>${esc(INBOX_TYPES[x.message_type]||"Unspecified")}</span><span>${esc(x.received_at)}</span>
-    <span class="badge ${x.reply_confirmed?"posted":x.status==="closed"?"closed":"ready"}">${inboxLabel(x)}</span></div>
+    <span class="badge ${x.reply_confirmed?"posted":x.status==="replied"&&!x.reply_confirmed?"due":x.status==="closed"?"closed":"ready"}">${inboxLabel(x)}</span></div>
     <div class="text">${esc(x.message)}</div>
     ${x.reply?`<div class="desc mt2">${x.reply_confirmed?"Reply recorded as sent":"Reply draft"}: ${esc(x.reply)}</div>`:""}</div>
-    <div class="acts">
+    <div class="acts acts-center">
       <button type="button" class="plain" data-act="cycleInbox" data-ev="click" data-args='[${numId(x.id)}]'>${x.status==="new"?"Mark read":x.status==="closed"?"Reopen":"Close"}</button>
       ${!x.reply_confirmed?`<button type="button" class="plain" data-act="replyInbox" data-ev="click" data-args='[${numId(x.id)}]'>${x.reply?"Edit reply draft":"Write reply draft"}</button>`:""}
       ${x.reply?`<button type="button" class="plain" data-act="copyInboxReply" data-ev="click" data-args='[${numId(x.id)}]'>Copy reply</button>`:""}
       ${x.reply&&!x.reply_confirmed&&x.account&&x.sender?`<button type="button" class="plain" data-act="recordInboxReply" data-ev="click" data-args='[${numId(x.id)}]'>Record as sent</button>`:""}
+      ${x.platform==="WhatsApp Business"?'<button type="button" class="plain" data-act="openSection" data-ev="click" data-args=\'["whatsapp"]\'>Open WhatsApp</button>':""}
+      <button type="button" class="plain" data-act="saveInboxToContacts" data-ev="click" data-args='[${numId(x.id)}]'>Save to Contacts</button>
       <button type="button" class="plain" data-act="editInboxAccount" data-ev="click" data-args='[${numId(x.id)}]'>Change account</button>
-      <button type="button" class="plain" data-act="delInbox" data-ev="click" data-args='[${numId(x.id)}]'>Delete</button>
+      <button type="button" class="plain danger-text" data-act="delInbox" data-ev="click" data-args='[${numId(x.id)}]'>Delete</button>
     </div></div>`).join("")
-    :inbox.length?'<div class="empty"><b>No results match these filters.</b> Try a different account or status.</div>'
-    :'<div class="empty"><b>The manual inbox is empty.</b> Log a comment or direct message to track it.</div>';
+    :inbox.length?'<div class="empty"><b>No results match these filters</b> Try a different account or status.<div class="emptyact"><button type="button" class="ghost" data-act="clearInboxFilters" data-ev="click">Clear filters</button></div></div>'
+    :'<div class="empty"><b>The manual inbox is empty</b> Log a comment or direct message to track it.</div>';
 }
 function cycleInbox(id){
   const x=inbox.find(y=>y.id===id);if(!x)return;
@@ -4327,7 +4488,7 @@ function growthOf(series){
   return {diff:diff,pct:prev.followers>0?Math.round(diff/prev.followers*1000)/10:null};
 }
 function growthHTML(g){
-  if(!g)return '<span class="lbl">add another record to see growth</span>';
+  if(!g)return '<span class="lbl">Add another record to see growth</span>';
   if(g.diff>0)return `<span class="an-up">+${fmtNum(g.diff)}${g.pct!==null?" ("+g.pct+"%)":""}</span> since the last record`;
   if(g.diff<0)return `<span class="an-down">-${fmtNum(Math.abs(g.diff))}${g.pct!==null?" ("+g.pct+"%)":""}</span> since the last record`;
   return "No change since the last record";
@@ -4402,12 +4563,13 @@ function renderAnalytics(){
       <span class="big dblock">${fmtNum(latest.followers)}</span>
       <span class="lbl">followers · ${growthHTML(growth)}</span>
       <span class="mini"><span>Reach <b>${fmtNum(latest.reach)}</b></span><span>Engagement <b>${fmtNum(latest.engagement)}</b>${rate!==null?" ("+rate+"%)":""}</span><span>Posts <b>${fmtNum(latest.posts_count)}</b></span></span>
-      ${sparkline(series,def.color)}
+      ${sparkline(series,"var(--color-accent)")}
       <span class="lbl lbl-block">${stale?"Record before the selected date range: ":"Latest record "}${esc(latest.date)} · ${esc(analyticsSource(latest.source))}${stale?". Add a new record to update this view.":""}</span>
     </button>`;
   }).join("");
   // Tafseel: chuna hua platform, waqt ke saath chart
-  const chosen=data.find(x=>x.key===analyticsPlatform);
+  const topRecorded=data.filter(x=>x.latest&&!x.stale).sort((a,b)=>b.latest.followers-a.latest.followers)[0]||data.find(x=>x.latest)||null;
+  const chosen=data.find(x=>x.key===analyticsPlatform)||topRecorded;
   if(chosen&&chosen.latest&&chosen.stale){
     detEl.innerHTML=`<div class="panel an-detail">
       <div class="title an-title">${esc(scopeLabel(chosen.def.name,chosen.account))}</div>
@@ -4421,18 +4583,18 @@ function renderAnalytics(){
       <p class="sub an-sub">${fmtNum(chosen.latest.followers)} followers, ${growthHTML(chosen.growth)}. Reach ${fmtNum(chosen.latest.reach)}, engagement ${fmtNum(chosen.latest.engagement)}, posts ${fmtNum(chosen.latest.posts_count)}.</p>
       ${chosen.series.length>60?`<p class="sub an-sub">The chart shows the latest 60 of ${chosen.series.length} records.</p>`:""}
       <div class="chart" role="img" aria-label="${esc(chosen.def.name)} followers chart: ${detailSeries.map(x=>esc(x.date)+" "+fmtNum(x.followers)).join(", ")}">
-      ${detailSeries.map(x=>`<div class="col"><span class="v">${fmtNum(x.followers)}</span><i data-dyn="height:${Math.max(3,Math.round(x.followers/max*88))}px;background:${esc(chosen.def.color)}"></i><span class="k">${esc(x.date.slice(5))}</span></div>`).join("")}
+      ${detailSeries.map((x,idx)=>`<div class="col"><span class="v">${fmtNum(x.followers)}</span><i data-dyn="height:${Math.max(4,Math.round(x.followers/max*88))}px;background:${idx===detailSeries.length-1?"var(--color-accent)":"var(--color-text-muted)"}"></i><span class="k">${esc(x.date.slice(5))}</span></div>`).join("")}
       </div></div>`;
   }else if(chosen){
-    detEl.innerHTML=`<div class="empty an-detail"><b>${esc(chosen.def.name)} has no records yet.</b> Add a record to see its chart.
+    detEl.innerHTML=`<div class="empty an-detail"><b>${esc(chosen.def.name)} has no records yet</b> Add a record to see its chart.
       <div class="emptyact"><button type="button" class="btn" data-act="focusStatForm" data-ev="click" data-args='["${escArg(chosen.def.name)}","${escArg(chosen.account)}"]'>Add first record</button></div></div>`;
   }else detEl.innerHTML="";
   // Muqabla table: followers ke hisaab se
   const sorted=data.slice().sort((a,b)=>(b.latest?b.latest.followers:-1)-(a.latest?a.latest.followers:-1));
-  cmpEl.innerHTML=data.some(x=>x.latest)?`<table class="an-table"><thead><tr>
-    <th>Platform</th><th class="num">Followers</th><th class="num">Growth</th><th class="num">Reach</th>
-    <th class="num">Engagement</th><th class="num">Engagement %</th><th class="num">Posts</th><th>Last record</th></tr></thead>
-    <tbody>${sorted.map(({def,account,key,latest,growth,stale})=>latest?`<tr class="${analyticsPlatform===key?"sel":""}">
+  cmpEl.innerHTML=data.some(x=>x.latest)?`<table class="an-table"><caption class="sr-only">Platform analytics comparison</caption><thead><tr>
+    <th scope="col">Platform</th><th scope="col" class="num">Followers</th><th scope="col" class="num">Growth</th><th scope="col" class="num">Reach</th>
+    <th scope="col" class="num">Engagement</th><th scope="col" class="num">Engagement %</th><th scope="col" class="num">Posts</th><th scope="col">Last record</th></tr></thead>
+    <tbody>${sorted.map(({def,account,key,latest,growth,stale})=>latest?`<tr class="${analyticsPlatform===key?"sel":""}" aria-selected="${analyticsPlatform===key}">
       <td><button type="button" class="plain" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(key)}"]'>${esc(scopeLabel(def.name,account))}</button></td>
       <td class="num">${fmtNum(latest.followers)}</td>
       <td class="num">${growth?(growth.diff>0?`<span class="an-up">+${fmtNum(growth.diff)}</span>`:growth.diff<0?`<span class="an-down">-${fmtNum(Math.abs(growth.diff))}</span>`:"0"):"—"}</td>
@@ -4577,7 +4739,7 @@ function renderStats(){
   const mainRows=shownRows.length?shownRows.map(({s,idx})=>{ /* Cycle 31 (792) */
     const prev=prevByIdx.get(idx);
     const diff=prev?(+s.followers)-(+prev.followers):null;
-    const growth=diff===null?"":diff>0?`, change since last record: <span class="ok">${diff.toLocaleString("en")} more</span>`:diff<0?`, change since last record: <span data-dyn="color:var(--color-danger)">${Math.abs(diff).toLocaleString("en")} fewer</span>`:", no change since the last record";
+    const growth=diff===null?"":diff>0?`, change since last record: <span class="ok">${diff.toLocaleString("en")} more</span>`:diff<0?`, change since last record: <span class="an-down">${Math.abs(diff).toLocaleString("en")} fewer</span>`:", no change since the last record";
     return `<div class="item"><div class="main">
     <div class="meta"><span>${esc(s.date)}</span><span>${esc(s.platform)}</span><span>${esc(s.account||"Platform total")}</span><span>${esc(analyticsSource(s.source))}</span></div>
     <div class="text"><b class="fwmed">${Number(s.followers).toLocaleString("en")}</b> followers, reach ${fmtNum(s.reach)}, engagement ${fmtNum(s.engagement)}, posts ${fmtNum(s.posts_count)}${growth}</div>
@@ -4669,14 +4831,15 @@ async function addStat(){
 }
 
 function renderBio(){const el=document.getElementById("bio-list");
+  const copyBtn=document.getElementById("copy-bio-btn");if(copyBtn)copyBtn.disabled=!bio.length;
   el.innerHTML=(bio.length?bio.slice(0,200).map((b,i)=> /* Cycle 34 (853) */`<div class="item"><div class="main">
     <div class="title">${esc(b.name)}</div><div class="desc">${safeBioUrl(b.url)?`<a href="${esc(safeBioUrl(b.url))}"${/^https?:/.test(safeBioUrl(b.url))?' target="_blank" rel="noopener noreferrer"':""}>${esc(b.url)}</a>`:esc(b.url)}</div></div>
-    <div class="acts"><button type="button" class="plain" aria-label="Move up" data-act="moveBio" data-ev="click" data-args='[${i},-1]'>↑</button>
-    <button type="button" class="plain" aria-label="Move down" data-act="moveBio" data-ev="click" data-args='[${i},1]'>↓</button>
+    <div class="acts"><button type="button" class="plain" aria-label="Move up" data-fkey="bio-up-${i}"${i===0?" disabled":""} data-act="moveBio" data-ev="click" data-args='[${i},-1]'>↑</button>
+    <button type="button" class="plain" aria-label="Move down" data-fkey="bio-dn-${i}"${i===bio.length-1?" disabled":""} data-act="moveBio" data-ev="click" data-args='[${i},1]'>↓</button>
     <button type="button" class="plain" data-act="editBio" data-ev="click" data-args='[${i}]'>Edit</button>
     <button type="button" class="plain" data-act="copyBioLink" data-ev="click" data-args='[${i}]'>Copy</button>
-    <button type="button" class="plain" data-act="delBio" data-ev="click" data-args='[${i}]'>Delete</button></div></div>`).join(""):
-    '<div class="empty"><b>No links yet.</b> Add a link above to start your list.</div>')+(bio.length>200?`<div class="empty">Showing 200 of ${bio.length} links.</div>`:"");} /* Cycle 34 (853) */
+    <button type="button" class="plain danger-text" data-act="delBio" data-ev="click" data-args='[${i}]'>Delete</button></div></div>`).join(""):
+    '<div class="empty"><b>No links yet</b> Add a link above to start your list.</div>')+(bio.length>200?`<div class="empty">Showing 200 of ${bio.length} links.</div>`:"");} /* Cycle 34 (853) */
 function addBio(){
   const nameEl=document.getElementById("bio-name"),urlEl=document.getElementById("bio-url");
   const name=nameEl.value.trim(),url=urlEl.value.trim();
@@ -4732,7 +4895,7 @@ function copyBio(){
   const rows=bio.map(b=>({name:b.name,url:safeBioUrl(b.url)})).filter(b=>b.url); /* Cycle 39 (943) */
   if(!rows.length)return toast("Add a valid link first.");
   copyText(rows.map(b=>b.name+": "+b.url).join("\n"),
-    "All links copied."+(rows.length<bio.length?". "+plural(bio.length-rows.length,"invalid link","invalid links")+" skipped":""));
+    "All links copied."+(rows.length<bio.length?" "+plural(bio.length-rows.length,"invalid link","invalid links")+" skipped.":""));
 }
 function personalBackupPost(p){
   const {server_id,workspace_id,workspace_name,assignee_member_id,author_id,user_id,...local}=p;
@@ -4748,7 +4911,10 @@ function safeBackupDraft(value){
     date:normDate39(value.date),time:normTime(value.time),status:"draft",
     media:media.length<=500?media:"",mediaDropped:!!value.mediaDropped||/^data:/.test(String(value.media||"")),
     comment:plain(value.comment,5000),variantX:plain(value.variantX,70000),variantLi:plain(value.variantLi,70000),
-    variantLiPage:plain(value.variantLiPage,70000),type:normEnum38(value.type,["post","reel","story","carousel","video","text"],"post"),
+    variantLiPage:plain(value.variantLiPage,70000),
+    variants:(value.variants&&typeof value.variants==="object"&&!Array.isArray(value.variants))
+      ?Object.fromEntries(Object.entries(value.variants).map(([k,val])=>[resolvePlatform(k),plain(val,70000)]).filter(([k,val])=>k&&!Object.hasOwn(VARIANT_FIELDS,k)&&hasVisible(val)).slice(0,19)):{},
+    type:normEnum38(value.type,["post","reel","story","carousel","video","text"],"post"),
     tz:normTz38(value.tz),workspace:"",assignee:"",recycle:String(normRecycle39(value.recycle)),
     cross,crossAccounts:Object.fromEntries(cross.map(plat=>[plat,account(value.crossAccounts?.[plat])]))};
 }
@@ -4756,7 +4922,8 @@ function exportData(){
   const a=document.createElement("a");
   let theme="";try{theme=localStorage.getItem("sm-theme")||""}catch(e){}
   /* Cycle 15 (412): personal account list and scheduling preferences survive a backup. */
-  const extra={};["sm-custom-accounts","sm-account-overrides","sm-accounts-list","sm-queue-slots","sm-tz"].forEach(k=>{
+  const extra={};["sm-custom-accounts","sm-account-overrides","sm-accounts-list","sm-queue-slots","sm-tz",
+    "sm-contacts","sm-competitors","sm-competitors-meta","sm-sites","sm-campaigns","sm-ai-dm","sm-media-library","sm-wa-local-threads"].forEach(k=>{
     try{const v=localStorage.getItem(k);if(v!==null)extra[k]=JSON.parse(v);}catch(e){}});
   const personal=posts.filter(p=>!p.workspace_id);
   const current=editId?preEditDraft:collectComposerDraft();
@@ -4787,7 +4954,15 @@ function validateBackupPreferences(extra){
            purani jaanch string maang kar sab rok deti thi. */
         "sm-account-overrides":v=>v&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length<=100&&Object.entries(v).every(([k,val])=>/^\d+$/.test(k)&&val&&typeof val==="object"&&typeof val.name==="string"&&typeof val.user==="string"&&hasVisible(val.name)&&!invisibleHandle(val.user)&&charCount(val.name)<=120&&charCount(val.user)<=120&&!!val.user.trim() /* Cycle 31 (775) */&&!hasBadChars(val.name)&&!hasBadChars(val.user)),
         "sm-queue-slots":v=>Array.isArray(v)&&v.length<=24&&v.every(t=>normTime(t)), /* Cycle 38 (935) */
-        "sm-tz":v=>typeof v==="string"&&normTz38(v)&&["asia/karachi","asia_karachi","karachi_pakistan","asia/dubai","asia_dubai","dubai_uae" /* Cycle 40 (963) */,"europe/london","america/new_york","america/los_angeles","utc","pkt","karachi","dubai","london","nyc","new_york","los_angeles","la","gmt","utc+5","utc+05:00","gmt+5","pakistan_time","utc+4","utc+04:00","utc+0"] /* Cycle 39 (941) */.includes(v.trim().toLowerCase().replace(/\s*\/\s*/g,"/").replace(/[\s-]+/g,"_"))}; /* Cycle 38 (920) */
+        "sm-tz":v=>typeof v==="string"&&normTz38(v)&&["asia/karachi","asia_karachi","karachi_pakistan","asia/dubai","asia_dubai","dubai_uae" /* Cycle 40 (963) */,"europe/london","america/new_york","america/los_angeles","utc","pkt","karachi","dubai","london","nyc","new_york","los_angeles","la","gmt","utc+5","utc+05:00","gmt+5","pakistan_time","utc+4","utc+04:00","utc+0"] /* Cycle 39 (941) */.includes(v.trim().toLowerCase().replace(/\s*\/\s*/g,"/").replace(/[\s-]+/g,"_")),
+        "sm-contacts":v=>Array.isArray(v)&&v.length<=2000,
+        "sm-competitors":v=>Array.isArray(v)&&v.length<=200,
+        "sm-competitors-meta":v=>!!v&&typeof v==="object"&&!Array.isArray(v),
+        "sm-sites":v=>Array.isArray(v)&&v.length<=100,
+        "sm-campaigns":v=>Array.isArray(v)&&v.length<=200,
+        "sm-ai-dm":v=>!!v&&typeof v==="object"&&!Array.isArray(v),
+        "sm-media-library":v=>Array.isArray(v)&&v.length<=40,
+        "sm-wa-local-threads":v=>Array.isArray(v)&&v.length<=200}; /* Cycle 38 (920) */
   return Object.fromEntries(Object.entries(extra||{}).filter(([k,value])=>Object.hasOwn(okExtra,k)&&okExtra[k](value))
     .map(([k,value])=>[k,k==="sm-queue-slots"?[...new Set(value.map(t=>normTime(t)))].sort():k==="sm-tz"?normTz38(value):value]));
 }
@@ -4926,10 +5101,10 @@ function updateCount(){
   const tagCount=([document.getElementById("p-text").value,document.getElementById("p-comment").value].join("\n")
     .match(/(^|[^\p{L}\p{N}_\/:.;#])(#(?=[\p{L}\p{N}_]*[\p{L}_])[\p{L}\p{N}_]+)/gmu)||[]).length;
   el.textContent=!Number.isFinite(measured)?"X character count unavailable.":n.toLocaleString("en")+" / "+lim.toLocaleString("en")+(plat===X_PLATFORM?" weighted characters, ":" characters, ")+plat+(tagCount?", "+tagCount+" hashtags":"")+(n>lim?". Shorten the caption to fit the limit.":"");
-  el.style.color=n>lim?"var(--color-danger)":"";
+  el.classList.toggle("danger-text",n>lim);
   const c=charCount(preserveText(document.getElementById("p-comment").value)),max=firstCommentLimit(plat);
   const commentCount=document.getElementById("first-comment-count");
-  if(commentCount)commentCount.textContent=c.toLocaleString("en")+" / "+max.toLocaleString("en")+" first-comment characters (OmniSocial limit)"+(c>max?". Shorten the first comment before marking Ready.":".");
+  if(commentCount)commentCount.textContent=c.toLocaleString("en")+" / "+max.toLocaleString("en")+" first-comment characters (OmniSocial limit)"+(c>max?". Shorten the first comment before marking Ready.":"");
   const bar=document.getElementById("p-bar");
   bar.style.width=Math.min(100,Math.round(n/lim*100))+"%";
   bar.classList.toggle("over",n>lim);const meter=document.getElementById("p-bar-wrap");
@@ -4996,7 +5171,7 @@ function paintComposerMedia(value){
   remove.hidden=!value&&!draftMediaNeedsReattach;
   remove.textContent=!value&&draftMediaNeedsReattach?"Continue without media":"Remove media";
   document.getElementById("attached-media").textContent=local
-    ?(localMediaName||(/^data:video\//i.test(value)?"Attached video":"Attached image"))+" • stored in this browser only"
+    ?(localMediaName||(/^data:video\//i.test(value)?"Attached video":"Attached image"))+" · stored in this browser only"
     :!value&&draftMediaNeedsReattach?"Your previous attachment was not restored. Reattach it or add a media link.":"";
 }
 function removeComposerMedia(){
@@ -5005,6 +5180,7 @@ function removeComposerMedia(){
   const link=document.getElementById("p-media");
   link.value="";
   document.getElementById("p-media-file").value="";
+  if(window.OmniComposerMedia)window.OmniComposerMedia.clear();
   clearChangedComposerFieldError("p-media","remove-media");
   renderPreview();saveComposerDraft();link.focus();toast(missing?"This post will be saved without media.":"Media removed.");
 }
@@ -5016,13 +5192,14 @@ function loadMediaPreview(btn){
   let status=box.querySelector('[role="status"]');
   if(!status){status=document.createElement("p");status.setAttribute("role","status");box.append(status);}
   box.querySelector("img")?.remove();
+  box.classList.remove("pv-media-loaded");
   btn.setAttribute("aria-disabled","true");
   status.textContent="Loading image preview…";
   const img=document.createElement("img");
   img.alt="Post image preview";img.className="pv-img";img.referrerPolicy="no-referrer";
   img.onload=()=>{
     btn.removeAttribute("aria-disabled");btn.textContent="Reload image preview";
-    status.textContent="";box.append(img);
+    status.textContent="";box.classList.add("pv-media-loaded");box.prepend(img);
   };
   img.onerror=()=>{
     btn.removeAttribute("aria-disabled");btn.textContent="Retry image preview";
@@ -5032,6 +5209,134 @@ function loadMediaPreview(btn){
 }
 const pvInfo=plat=>PLATFORM_DEFS.find(p=>p.name===plat)||PLATFORM_DEFS[0];
 const pvTags=t=>esc(t).replace(/(^|[^\p{L}\p{N}_\/:.;#])(#(?=[\p{L}\p{N}_]*[\p{L}_])[\p{L}\p{N}_]+)/gu,'$1<span class="pv-tag">$2</span>'); /* Cycle 35 (856): URL/email wala # aur #123 hashtag nahi, lookbehind bhi nahi (purana Safari) */
+const PV_SVG={
+  heart:'<svg class="pv-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.4 4.9 13.5a4.8 4.8 0 0 1 6.8-6.8L12 7l.3-.3a4.8 4.8 0 0 1 6.8 6.8z"/></svg>',
+  comment:'<svg class="pv-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.5 7.5L3 20.5l1.6-4.9A8.5 8.5 0 1 1 21 11.5Z"/></svg>',
+  share:'<svg class="pv-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 3 11 14"/><path d="M22 3 15 21l-4-7-7-4z"/></svg>',
+  shareCurved:'<svg class="pv-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l7 7-7 7v-4.5C8.5 14.5 5 16.5 3 20c.8-5.5 4.2-10 11-10.5z"/></svg>',
+  bookmark:'<svg class="pv-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',
+  thumbUp:'<svg class="pv-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11v9H4v-9z"/><path d="M7 11l4-7a2 2 0 0 1 3 1.7V10h5.2a2 2 0 0 1 1.9 2.5l-1.3 5.5a2 2 0 0 1-1.9 1.5H7"/></svg>',
+  thumbDown:'<svg class="pv-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 13V4h3v9z"/><path d="M17 13l-4 7a2 2 0 0 1-3-1.7V14H4.8a2 2 0 0 1-1.9-2.5l1.3-5.5A2 2 0 0 1 6.1 4.5H17"/></svg>',
+  repost:'<svg class="pv-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>',
+  views:'<svg class="pv-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11"/><path d="M10 20V4"/><path d="M15 20v-7"/><path d="M20 20v-11"/></svg>',
+  globe:'<svg class="pv-ico pv-ico-xs" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/></svg>',
+  users:'<svg class="pv-ico pv-ico-xs" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 19a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14a5 5 0 0 1 5 5"/></svg>',
+  dotsH:'<svg class="pv-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.7" fill="currentColor" stroke="none"/></svg>',
+  dotsV:'<svg class="pv-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.7" fill="currentColor" stroke="none"/></svg>',
+  music:'<svg class="pv-ico pv-ico-xs" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>',
+  checkDouble:'<svg class="pv-ico pv-ico-xs" viewBox="0 0 24 24" aria-hidden="true"><path d="m2 13 4 4L15 8"/><path d="m9 13 4 4 9-9"/></svg>',
+  up:'<svg class="pv-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 4 13h5v7h6v-7h5z"/></svg>',
+  down:'<svg class="pv-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20 4 11h5V4h6v7h5z"/></svg>',
+  eye:'<svg class="pv-ico pv-ico-xs" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.7"/></svg>',
+  star:'<svg class="pv-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/></svg>',
+  upload:'<svg class="pv-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>'
+};
+const PV_SLUGS={
+  "Instagram":"instagram","Facebook Page":"facebook","Facebook Group":"facebook-group",
+  "LinkedIn Profile":"linkedin","LinkedIn Page":"linkedin-page","YouTube":"youtube",
+  "TikTok":"tiktok","X (Twitter)":"x","Threads":"threads","Pinterest":"pinterest",
+  "Snapchat":"snapchat","WhatsApp Business":"whatsapp","Telegram Channel":"telegram",
+  "Discord":"discord","Reddit":"reddit","Google Business Profile":"gbp",
+  "Bluesky":"bluesky","Mastodon":"mastodon","Tumblr":"tumblr"
+};
+function pvPlatformSpec(plat,postType,chosenAccount,info,connNote,hasDate){
+  const slug=PV_SLUGS[plat]||"generic";
+  const when=hasDate?"Scheduled":"Just now";
+  const isStory=postType==="story"&&["instagram","facebook","facebook-group","snapchat"].includes(slug);
+  const isReel=postType==="reel"&&["instagram","facebook","facebook-group","youtube","tiktok"].includes(slug);
+  const isVertical=slug==="tiktok"||slug==="snapchat"||isStory||isReel;
+  const isCarousel=postType==="carousel"&&!isVertical;
+  const act=(ico,label)=>`<span class="pv-act">${PV_SVG[ico]}${label?`<span>${label}</span>`:""}</span>`;
+  let metaHtml="",rightHtml=`<span class="pv-more" aria-hidden="true">${PV_SVG.dotsH}</span>`,actionsHtml="",railHtml="",topBarHtml="",bottomExtraHtml="";
+  if(slug==="instagram"){
+    metaHtml=`${isReel?"Reel · ":isStory?"Story · ":isCarousel?"Carousel · ":""}${when}${esc(connNote)}`;
+    if(isStory){
+      topBarHtml=`<div class="pv-story-bars" aria-hidden="true"><span class="pv-story-seg pv-story-seg-on"></span><span class="pv-story-seg"></span><span class="pv-story-seg"></span></div>`;
+      actionsHtml=`<div class="pv-actions pv-actions-story" aria-hidden="true"><span class="pv-story-reply">Send message</span>${act("heart","")}${act("share","")}</div>`;
+    }else if(isReel){
+      rightHtml=`<span class="pv-pill-follow" aria-hidden="true">Follow</span>`;
+      railHtml=`<div class="pv-vrail" aria-hidden="true">${act("heart","Like")}${act("comment","Comment")}${act("share","Share")}${act("dotsH","")}</div>`;
+      bottomExtraHtml=`<div class="pv-audio-bar" aria-hidden="true">${PV_SVG.music}<span>Original audio</span></div>`;
+    }else{
+      actionsHtml=`<div class="pv-actions pv-actions-ig" aria-hidden="true"><span class="pv-act-group">${act("heart","")}${act("comment","")}${act("share","")}</span>${act("bookmark","")}</div>`;
+    }
+  }else if(slug==="facebook"||slug==="facebook-group"){
+    const scope=slug==="facebook-group"?`Group · ${when} · ${PV_SVG.users}`:`${when} · ${PV_SVG.globe}`;
+    metaHtml=`${scope}${esc(connNote)}`;
+    if(isStory){
+      topBarHtml=`<div class="pv-story-bars" aria-hidden="true"><span class="pv-story-seg pv-story-seg-on"></span><span class="pv-story-seg"></span></div>`;
+      actionsHtml=`<div class="pv-actions pv-actions-story" aria-hidden="true"><span class="pv-story-reply">Send message</span>${act("thumbUp","")}${act("heart","")}</div>`;
+    }else if(isReel){
+      rightHtml=`<span class="pv-pill-follow" aria-hidden="true">Follow</span>`;
+      railHtml=`<div class="pv-vrail" aria-hidden="true">${act("thumbUp","Like")}${act("comment","Comment")}${act("shareCurved","Share")}${act("dotsH","")}</div>`;
+    }else{
+      actionsHtml=`<div class="pv-actions pv-actions-bar pv-actions-3" aria-hidden="true">${act("thumbUp","Like")}${act("comment","Comment")}${act("shareCurved","Share")}</div>`;
+    }
+  }else if(slug==="linkedin"||slug==="linkedin-page"){
+    metaHtml=`${slug==="linkedin-page"?"Company":"Profile"} · ${when} · ${PV_SVG.globe}${esc(connNote)}`;
+    rightHtml=`<span class="pv-li-follow" aria-hidden="true">+ Follow</span>`;
+    actionsHtml=`<div class="pv-actions pv-actions-bar pv-actions-4" aria-hidden="true">${act("thumbUp","Like")}${act("comment","Comment")}${act("repost","Repost")}${act("share","Send")}</div>`;
+  }else if(slug==="youtube"){
+    metaHtml=`${isReel?"Shorts":postType==="video"?"Video":"Channel"} · ${when}${esc(connNote)}`;
+    if(isReel){
+      rightHtml=`<span class="pv-yt-sub" aria-hidden="true">Subscribe</span>`;
+      railHtml=`<div class="pv-vrail" aria-hidden="true">${act("thumbUp","Like")}${act("thumbDown","Dislike")}${act("comment","Comment")}${act("shareCurved","Share")}</div>`;
+    }else{
+      rightHtml=`<span class="pv-more" aria-hidden="true">${PV_SVG.dotsV}</span>`;
+      actionsHtml=`<div class="pv-actions pv-actions-chips" aria-hidden="true"><span class="pv-chip-act">${PV_SVG.thumbUp}<span>Like</span></span><span class="pv-chip-act">${PV_SVG.shareCurved}<span>Share</span></span><span class="pv-chip-act">${PV_SVG.bookmark}<span>Save</span></span></div>`;
+    }
+  }else if(slug==="tiktok"){
+    metaHtml=`${postType==="carousel"?"Photo mode":"For You"} · ${when}${esc(connNote)}`;
+    rightHtml=`<span class="pv-pill-follow" aria-hidden="true">Follow</span>`;
+    railHtml=`<div class="pv-vrail" aria-hidden="true">${act("heart","Like")}${act("comment","Comment")}${act("bookmark","Save")}${act("shareCurved","Share")}<span class="pv-disc" aria-hidden="true">${PV_SVG.music}</span></div>`;
+    bottomExtraHtml=`<div class="pv-audio-bar" aria-hidden="true">${PV_SVG.music}<span>Original sound — ${esc(chosenAccount)}</span></div>`;
+  }else if(slug==="x"){
+    const handleStr=chosenAccount.startsWith("@")?when:`@${chosenAccount.toLowerCase().replace(/[^a-z0-9_]+/g,"")} · ${when}`;
+    metaHtml=`${esc(handleStr)}${esc(connNote)}`;
+    actionsHtml=`<div class="pv-actions pv-actions-icons" aria-hidden="true">${act("comment","")}${act("repost","")}${act("heart","")}${act("views","")}<span class="pv-act-group">${act("bookmark","")}${act("upload","")}</span></div>`;
+  }else if(slug==="threads"){
+    metaHtml=`${when}${esc(connNote)}`;
+    actionsHtml=`<div class="pv-actions pv-actions-threads" aria-hidden="true">${act("heart","")}${act("comment","")}${act("repost","")}${act("share","")}</div>`;
+  }else if(slug==="pinterest"){
+    metaHtml=`Pin preview${esc(connNote)}`;
+    actionsHtml=`<div class="pv-actions pv-actions-pin" aria-hidden="true"><span class="pv-pin-save">Save</span><span class="pv-act-group">${act("upload","")}${act("dotsH","")}</span></div>`;
+  }else if(slug==="snapchat"){
+    metaHtml=`Public Story · ${when}${esc(connNote)}`;
+    actionsHtml=`<div class="pv-actions pv-actions-story" aria-hidden="true"><span class="pv-story-reply">Send a chat</span>${act("share","")}</div>`;
+  }else if(slug==="whatsapp"){
+    metaHtml=`Business Account${esc(connNote)}`;
+    rightHtml=`<span class="pv-more" aria-hidden="true">${PV_SVG.dotsV}</span>`;
+    bottomExtraHtml=`<div class="pv-chat-stamp" aria-hidden="true"><span>${when}</span>${PV_SVG.checkDouble}</div>`;
+  }else if(slug==="telegram"){
+    metaHtml=`Channel${esc(connNote)}`;
+    rightHtml=`<span class="pv-more" aria-hidden="true">${PV_SVG.dotsV}</span>`;
+    bottomExtraHtml=`<div class="pv-chat-stamp" aria-hidden="true">${PV_SVG.eye}<span>${when}</span></div>`;
+  }else if(slug==="discord"){
+    metaHtml=`Today · ${when}${esc(connNote)}`;
+    rightHtml=`<span class="pv-dc-tag" aria-hidden="true">APP</span>`;
+    actionsHtml=`<div class="pv-actions pv-actions-chips" aria-hidden="true"><span class="pv-chip-act">${PV_SVG.comment}<span>Reply</span></span><span class="pv-chip-act">${PV_SVG.shareCurved}<span>Forward</span></span></div>`;
+  }else if(slug==="reddit"){
+    metaHtml=`r/community · ${when}${esc(connNote)}`;
+    actionsHtml=`<div class="pv-actions pv-actions-chips" aria-hidden="true"><span class="pv-chip-act">${PV_SVG.up}<span>Vote</span>${PV_SVG.down}</span><span class="pv-chip-act">${PV_SVG.comment}<span>Comment</span></span><span class="pv-chip-act">${PV_SVG.shareCurved}<span>Share</span></span></div>`;
+  }else if(slug==="gbp"){
+    metaHtml=`Business update · ${when}${esc(connNote)}`;
+    rightHtml=`<span class="pv-more" aria-hidden="true">${PV_SVG.dotsV}</span>`;
+    actionsHtml=`<div class="pv-actions pv-actions-gbp" aria-hidden="true"><span class="pv-gbp-cta">Learn more</span>${act("shareCurved","Share")}</div>`;
+  }else if(slug==="bluesky"){
+    metaHtml=`${when}${esc(connNote)}`;
+    actionsHtml=`<div class="pv-actions pv-actions-icons" aria-hidden="true">${act("comment","")}${act("repost","")}${act("heart","")}${act("dotsH","")}</div>`;
+  }else if(slug==="mastodon"){
+    metaHtml=`Public · ${when}${esc(connNote)}`;
+    actionsHtml=`<div class="pv-actions pv-actions-icons" aria-hidden="true">${act("comment","")}${act("repost","")}${act("star","")}${act("bookmark","")}${act("dotsH","")}</div>`;
+  }else if(slug==="tumblr"){
+    metaHtml=`${when}${esc(connNote)}`;
+    rightHtml=`<span class="pv-li-follow" aria-hidden="true">Follow</span>`;
+    actionsHtml=`<div class="pv-actions pv-actions-icons" aria-hidden="true">${act("upload","")}${act("comment","")}${act("repost","")}${act("heart","")}</div>`;
+  }else{
+    metaHtml=`${esc(plat)}${esc(connNote)}`;
+  }
+  return {slug,isVertical,isStory,isReel,isCarousel,metaHtml,rightHtml,actionsHtml,railHtml,topBarHtml,bottomExtraHtml};
+}
 function pvSpecific(plat,text){
   const first=(text||"").split("\n")[0]||"";
   const map={"YouTube":"<b>Title:</b> "+esc(sliceChars(first,100)||"The first line will be used as the title.") /* Cycle 32 (798) */+"<br>Use a 1280 × 720 thumbnail and a title under 100 characters.",
@@ -5048,6 +5353,7 @@ const MEDIA_SIZES={"Instagram":"1080x1350 photo, 1080x1920 reel","YouTube":"1280
 function renderPreview(){
   paintComposerReview();
   const plat=previewPlatform||document.getElementById("p-platform").value;
+  const postType=document.getElementById("p-type")?.value||"post";
   const info=pvInfo(plat),lim=info.limit;
   const choice=captionChoice(plat,document.getElementById("p-text").value,readComposerVariants()),text=choice.text;
   const media=document.getElementById("p-media").value.trim();
@@ -5086,22 +5392,39 @@ function renderPreview(){
   const chosenAccount=plat===document.getElementById("p-platform").value
     ? (document.getElementById("p-account").value||info.who) : sideAccount||info.who;
   const initials=chosenAccount.replace(/^@+/,"") /* Cycle 21 (558) */.split(/[\s._-]+/).filter(Boolean).slice(0,2).map(x=>firstGrapheme(x).toUpperCase()) /* Cycle 32 (813) */.join("")||"OS";
-  document.getElementById("pv-body").innerHTML=`<div class="pv-card">
-    <div class="pv-profile"><span class="pv-avatar" data-dyn="background:${esc(info.color)};color:${avatarTextColor(info.color)}" aria-hidden="true">${esc(initials)}</span>
-      <span><span class="pv-name">${esc(chosenAccount)}</span><br><span class="pv-handle">${esc(plat)}${isConnectedAccount(plat,chosenAccount)?" — connected":accountConnectionStatus(plat,chosenAccount)==="local_mark"?" — marked locally":""}</span></span>
-      <span class="pv-platform">${esc(plat)}</span></div>
-    <div>${text?pvTags(visible)+(cut?`<span class="pv-cut" title="This section exceeds the character limit.">${pvTags(cut)}${previewOmitted?"…":""}</span>`:""):'<span class="placeholder">Write a caption to see the preview.</span>'}</div>
-    ${pvSpecific(plat,text)}
-    ${media?(/^data:image\//i.test(media)
-      ?`<div class="pv-media-box mt3"><img src="${esc(media)}" alt="Attached image preview" class="pv-img"></div>` /* Cycle 15 (405): base64 ka poora text preview mein nahi chapta */
-      :/^data:video\//i.test(media)&&localMediaExtension(media)
-      ?`<div class="pv-media-box mt3"><video class="pv-img" controls preload="metadata" aria-label="Attached video preview" src="${esc(media)}"></video></div>`
-      :/\.(png|jpe?g|gif|webp|avif)(\?|#|$)/i.test(media)&&safeUrl(media).startsWith("https://")
-      ?`<div class="pv-media-box mt3"><button type="button" class="ghost" data-url="${esc(safeUrl(media))}" data-act="loadMediaPreview" data-ev="click" data-args='["$this"]'>Load image preview from its source</button></div>`
-      :`<div class="pv-media-box mt3">Photo / video<br>${esc(/^data:/.test(media)?"File stored in this browser only":media)}</div>`):""}
-    ${comment?`<div class="pv-comment"><b>${esc(chosenAccount)}</b> ${pvTags(sliceChars(comment,500))}${charCount(comment)>500?"…":""}</div>`:""}
-  </div>`;
-  const mediaEl=document.getElementById("pv-media");mediaEl.hidden=true;mediaEl.textContent="";
+  const connNote=isConnectedAccount(plat,chosenAccount)?" — connected":accountConnectionStatus(plat,chosenAccount)==="local_mark"?" — marked locally":"";
+  const spec=pvPlatformSpec(plat,postType,chosenAccount,info,connNote,Boolean(date));
+  const slideState=window.OmniComposerMedia?.activeSlide();
+  const activeMedia=slideState&&slideState.total>1&&slideState.item?.src?slideState.item.src:media;
+  const slideTotal=slideState&&slideState.total>1?slideState.total:0;
+  const slideIdx=slideState?slideState.index:0;
+  const isBlobMedia=activeMedia&&/^blob:/i.test(activeMedia);
+  const isImgMedia=activeMedia&&(/^data:image\//i.test(activeMedia)||(isBlobMedia&&slideState?.item?.kind!=="video"));
+  const isVidMedia=activeMedia&&((/^data:video\//i.test(activeMedia)&&localMediaExtension(activeMedia))||(isBlobMedia&&slideState?.item?.kind==="video")||(/\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i.test(activeMedia)&&safeUrl(activeMedia).startsWith("https://")));
+  const isRemoteImg=activeMedia&&/\.(png|jpe?g|gif|webp|avif)(\?|#|$)/i.test(activeMedia)&&safeUrl(activeMedia).startsWith("https://");
+  const showCarouselChrome=slideTotal>1||spec.isCarousel;
+  const dotTotal=slideTotal>1?slideTotal:3;
+  const mediaOverlay=isImgMedia?(
+    showCarouselChrome?`<span class="pv-carousel-pill" aria-hidden="true">${slideIdx+1}/${dotTotal}</span>${slideTotal>1?'<span class="pv-carousel-nav"><button type="button" data-pv-slide-step="-1" aria-label="Previous slide">‹</button><button type="button" data-pv-slide-step="1" aria-label="Next slide">›</button></span>':""}<span class="pv-carousel-dots" aria-hidden="true">${Array.from({length:dotTotal},(_,i)=>`<i class="${i===slideIdx?"on":""}"${slideTotal>1?` data-pv-slide-dot="${i}"`:""}></i>`).join("")}</span>`:
+    spec.slug==="youtube"&&!spec.isVertical?`<span class="pv-yt-badge" aria-hidden="true">${postType==="video"?"HD":"Video"}</span>`:
+    spec.slug==="pinterest"?`<span class="pv-pin-badge" aria-hidden="true">Save</span>`:""
+  ):"";
+  const mediaHtml=!activeMedia?"":isImgMedia
+    ?`<div class="pv-media-box pv-media-asset"><img src="${esc(activeMedia)}" alt="Attached image preview" class="pv-img">${mediaOverlay}</div>` /* Cycle 15 (405): base64 ka poora text preview mein nahi chapta */
+    :isVidMedia
+    ?`<div class="pv-media-box pv-media-video"><video class="pv-img" controls preload="metadata" aria-label="Attached video preview" src="${esc(activeMedia)}"></video></div>`
+    :isRemoteImg
+    ?`<div class="pv-media-box pv-media-remote"><button type="button" class="ghost pv-remote-btn" data-url="${esc(safeUrl(activeMedia))}" data-act="loadMediaPreview" data-ev="click" data-args='["$this"]'>Load image preview from its source</button></div>`
+    :`<div class="pv-media-box pv-media-placeholder"><span class="pv-media-label">Photo / video</span><span class="pv-media-ref">${esc(/^data:/.test(activeMedia)?"File stored in this browser only":activeMedia)}</span></div>`;
+  const captionInner=text?pvTags(visible)+(cut?`<span class="pv-cut" title="This section exceeds the character limit.">${pvTags(cut)}${previewOmitted?"…":""}</span>`:""):'<span class="placeholder">Write a caption to see the preview</span>';
+  const cardCls=["pv-card","pv-native","pv-plat-"+spec.slug,spec.isVertical?"pv-vertical":"",spec.isStory?"pv-story":"",spec.isReel?"pv-reel":"",spec.isCarousel?"pv-carousel":"",isImgMedia?"pv-has-img":"",isVidMedia?"pv-has-vid":"",isRemoteImg?"pv-has-remote":"",media?"pv-has-media":"pv-no-media"].filter(Boolean).join(" ");
+  const pvAvatarPalette={"facebook":"#1466d6","facebook-group":"#1466d6","instagram":"#c13584","youtube":"#cc0000","whatsapp":"#075e54"};
+  const avBg=pvAvatarPalette[spec.slug]||info.color;
+  const profileInner=`<span class="pv-avatar-wrap"><span class="pv-avatar" data-dyn="background:${esc(avBg)};color:${avatarTextColor(avBg)}" aria-hidden="true">${esc(initials)}</span></span><span class="pv-identity"><span class="pv-name">${esc(chosenAccount)}</span><span class="pv-handle">${spec.metaHtml}</span></span>${spec.rightHtml}`;
+  const commentHtml=comment?`<div class="pv-comment"><b>${esc(chosenAccount)}</b> ${pvTags(sliceChars(comment,500))}${charCount(comment)>500?"…":""}</div>`:"";
+  /* Keep .pv-profile as child 1 and .pv-caption as child 2 (div:nth-child(2)) for contract compatibility. */
+  document.getElementById("pv-body").innerHTML=`<div class="${cardCls}" data-platform="${esc(plat)}" data-post-type="${esc(postType)}"><div class="pv-profile">${profileInner}</div><div class="pv-caption">${captionInner}</div>${spec.topBarHtml}${mediaHtml}${spec.railHtml}${spec.bottomExtraHtml}${spec.actionsHtml}${commentHtml}</div>${pvSpecific(plat,text)}`;
+  const mediaEl=document.getElementById("pv-media");if(mediaEl){mediaEl.hidden=true;mediaEl.textContent="";}
   document.getElementById("pv-count").innerHTML=!Number.isFinite(textCount)?"X character count unavailable.":textCount.toLocaleString("en")+" / "+lim.toLocaleString("en")+" characters"+
     (textCount>lim?' <span class="pv-over">'+(textCount-lim).toLocaleString("en")+' over the limit; red text is the overflow</span>':"");
   const previewSchedule={date,time,timezone:document.getElementById("p-tz").value||"Asia/Karachi"};
@@ -5126,14 +5449,23 @@ function renderBestTimes(){
   const sorted=PLATFORM_DEFS.slice().sort((a,b)=>(anyConnectedPlatform(b.name)?1:0)-(anyConnectedPlatform(a.name)?1:0));
   const rows=showAllTimes?sorted:sorted.slice(0,7);
   el.innerHTML=rows.map(p=>`<div><span>${esc(p.name)}${anyConnectedPlatform(p.name)?" — connected":""}</span><b>${esc(p.bestLabel)}</b></div>`).join("")
-    +(PLATFORM_DEFS.length>7?`<button type="button" class="more-times" data-act="toggleAllTimes" data-ev="click">${showAllTimes?"Show fewer":"Baqi "+(PLATFORM_DEFS.length-7)+" platforms ke waqt bhi dikhao"}</button>`:"");
+    +(PLATFORM_DEFS.length>7?`<button type="button" class="more-times" data-act="toggleAllTimes" data-ev="click">${showAllTimes?"Show fewer":"Show "+(PLATFORM_DEFS.length-7)+" more platforms"}</button>`:"");
 }
 renderBestTimes();
 document.getElementById("pv-select").addEventListener("change",e=>{previewPlatform=e.target.value;renderPreview();});
+document.getElementById("p-type")?.addEventListener("change",renderPreview);
 ["p-text","p-media","p-comment","p-date","p-time","p-variant-x","p-variant-li","p-variant-li-page"].forEach(id=>{
   document.getElementById(id).addEventListener("input",renderPreview);
 });
-document.getElementById("p-platform").addEventListener("change",()=>{previewPlatform=null;renderAccountSelect();renderPreview();paintComposerReview();});
+document.getElementById("p-platform").addEventListener("change",()=>{previewPlatform=null;renderAccountSelect();renderExtraVariants();renderPreview();paintComposerReview();});
+document.getElementById("p-variants-extra")?.addEventListener("input",e=>{
+  const el=e.target.closest("textarea[data-variant-platform]");
+  if(!el)return;
+  const plat=el.dataset.variantPlatform;
+  if(hasVisible(el.value))extraVariantsCache[plat]=el.value;
+  else delete extraVariantsCache[plat];
+  updateCount();renderPreview();saveComposerDraft();
+});
 document.getElementById("p-account").addEventListener("change",e=>{
   try{localStorage.setItem("sm-account-"+document.getElementById("p-platform").value,e.target.value)}catch(err){}
   paintComposerAccountHint();renderPreview();});
@@ -5494,11 +5826,11 @@ function renderLibrary(){
   let shown=0;
   document.querySelectorAll("#tags .clickrow, #prompts .clickrow").forEach(el=>{
     const hit=!q||searchFold(el.textContent) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */;
-    el.style.display=hit?"":"none";if(hit)shown++;
+    el.hidden=!hit;if(hit)shown++;
   });
-  document.querySelectorAll("#bio-list .item, #media-list .item").forEach(el=>{ /* Cycle 15 (420) */
+  document.querySelectorAll("#bio-list .item, #media-list .item, #lib-media-assets .media-lib-card").forEach(el=>{ /* Cycle 15 (420) */
     const hit=!q||searchFold(el.textContent) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */;
-    el.style.display=hit?"":"none";if(hit)shown++;
+    el.hidden=!hit;if(hit)shown++;
   });
   setCount("lib-count",q?plural(shown,"matching item","matching items"):"");
 }
@@ -5610,9 +5942,9 @@ function paintTheme(){const light=document.documentElement.dataset.theme==="ligh
   themeBtn.textContent=light?"Switch to dark theme":"Switch to light theme";themeBtn.setAttribute("aria-pressed",String(light));
   const meta=document.querySelector('meta[name="theme-color"]');
   if(meta)meta.setAttribute("content",light?"#f7f7f5":"#141415");
-  // Issue 6: favicon aur manifest bhi theme ke saath badaltay hain
+  // Issue 6: favicon (theme-aware SVG) aur manifest bhi theme ke saath badaltay hain
   const fav=document.getElementById("favicon");
-  if(fav)fav.href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='"+(light?"%23f7f7f5":"%2319191b")+"'/><circle cx='50' cy='50' r='14' fill='%238b5cf6'/></svg>";
+  if(fav&&fav.getAttribute("href")!=="favicon.svg")fav.setAttribute("href","favicon.svg");
   const man=document.getElementById("manifest-link");
   if(man)man.href=light?"manifest-light.webmanifest":"manifest.webmanifest";}
 themeBtn.addEventListener("click",()=>{const next=document.documentElement.dataset.theme==="light"?"dark":"light";
@@ -5693,6 +6025,9 @@ function setSync(state,msg){
   if(txt)txt.textContent=msg;
 }
 function syncIdle(){
+  const signinBtn=document.getElementById("be-signin-btn"),pushBtn=document.getElementById("be-push-btn");
+  if(signinBtn)signinBtn.className=backend.token?"ghost":"btn";
+  if(pushBtn)pushBtn.className=backend.token?"btn":"ghost";
   if(backend.token&&backend.url)setSync("on","Backend connected: "+(backend.email||"")+". Download the latest data from Library.");
   else setSync("","Local mode. Data stays in this browser.");
 }
@@ -5822,7 +6157,7 @@ async function backendAuthInner(mode){
     if(epoch!==authEpoch||server!==backend.url)return;
     if(email!==backend.email)clearOutgoingInvites(inviteScope());
     clearWorkspaceSession();
-    backend.email=email;heldDeliveryPosts.clear();backend.token=data.token;sessionUserId=serverId(data.user?.id)||null;const beSaved=store.set("sm-backend",backend);document.getElementById("be-pass").value="";syncDone("Backend connected,");
+    backend.email=email;heldDeliveryPosts.clear();backend.token=data.token;sessionUserId=serverId(data.user?.id)||null;const beSaved=store.set("sm-backend",backend);document.getElementById("be-pass").value="";syncIdle();syncDone("Backend connected");
     if(!beSaved)toast("Signed in, but this browser could not save the session. You will need to sign in again after refreshing.");
     beStatus("Signed in: "+backend.email+" ("+backend.url+"). Use Download server data to get the latest saved version.");
     {const scope=backend.url+"|"+backend.email,owner=localOwnerScope();
@@ -6038,12 +6373,14 @@ async function backendPushInner(){
       const msg="No local changes to upload. No server records were changed.";
       setSync("on",msg);beStatus(msg);return toast(msg);
     }
-    syncDone("Saved to the server,");
-    beStatus("Saved to the server: "+plural(counts.posts||0,"personal post","personal posts")+", "+plural(counts.outreach||0,"outreach brand","outreach brands")+", "+plural(counts.bio||0,"bio link","bio links")+", "+plural(counts.library||0,"saved item","saved items")
-      +(skipped?". "+skipped+" unchanged sections were not uploaded again.":"")
-      +(teamCount?". "+plural(teamCount,"team post","team posts")+" skipped because team content already uses the server approval workflow.":"")
-      +(personalPosts.some(p=>/^data:/.test(p.media||""))?". Local photos were not uploaded.":"")
-      +". Your theme is included in backups, not server sync."); /* Cycle 15 (405) */
+    syncDone("Saved to the server");
+    beStatus([
+      "Saved to the server: "+plural(counts.posts||0,"personal post","personal posts")+", "+plural(counts.outreach||0,"outreach brand","outreach brands")+", "+plural(counts.bio||0,"bio link","bio links")+", "+plural(counts.library||0,"saved item","saved items")+".",
+      skipped?skipped+" unchanged sections were not uploaded again.":"",
+      teamCount?plural(teamCount,"team post","team posts")+" skipped because team content already uses the server approval workflow.":"",
+      personalPosts.some(p=>/^data:/.test(p.media||""))?"Local photos were not uploaded.":"",
+      "Your theme is included in backups, not server sync."
+    ].filter(Boolean).join(" ")); /* Cycle 15 (405) */
     setLocalOwner();paintSyncBanner(true);
     toast("Data uploaded.");
   }catch(e){
@@ -6193,10 +6530,12 @@ async function backendPullInner(){
       try{localStorage.setItem("sm-sync-hashes",JSON.stringify({scope:backend.url+"|"+(backend.email||""),map:hashes,version:d.sync_version}));}
       catch{paintSyncRecovery(true);const msg="Server records were applied, but this browser could not save the sync version. Upload is not confirmed.";beStatus(msg);return toast(msg);}
     }
-    syncDone("Server data downloaded,");
-    beStatus("Downloaded from server: "+plural(newPersonal.length,"personal post","personal posts")+", "+plural(newOutreach.length,"outreach brand","outreach brands")
-      +(teamPosts.length?". "+plural(teamPosts.length,"team post","team posts")+" kept":"")
-      +(skippedNotes?". "+plural(skippedNotes,"note","notes")+" skipped because no account matched.":""));
+    syncDone("Server data downloaded");
+    beStatus([
+      "Downloaded from server: "+plural(newPersonal.length,"personal post","personal posts")+", "+plural(newOutreach.length,"outreach brand","outreach brands")+".",
+      teamPosts.length?plural(teamPosts.length,"team post","team posts")+" kept.":"",
+      skippedNotes?plural(skippedNotes,"note","notes")+" skipped because no account matched.":""
+    ].filter(Boolean).join(" "));
     setLocalOwner();paintSyncBanner(true);paintSyncRecovery(false);
     toast("Server data applied. The unsaved Composer draft was kept.");
   }catch(e){beStatus("Request failed: "+e.message);toast(e.message);}
@@ -6219,7 +6558,7 @@ async function backendPullInner(){
     healthBusy=true;
     fetch(backend.url.trim().replace(/\/+$/,"")+"/health",{signal:AbortSignal.timeout(10000)}).then(r=>{
       if(r.ok){const t=document.getElementById("sync-text");
-        if(t&&/jawab nahi|nahi pahuncha/.test(t.textContent))syncIdle();}
+        if(t&&/unreachable|not responding/i.test(t.textContent))syncIdle();}
       else setSync("err","The server is not responding.");})
     .catch(()=>setSync("err","The server is unreachable. Local data is safe."))
     .finally(()=>{healthBusy=false;});
@@ -6262,6 +6601,8 @@ try{setCompactSidebar(localStorage.getItem("sm-nav-compact")==="1");}catch{setCo
 sidebarToggle.addEventListener("click",()=>setCompactSidebar(document.documentElement.dataset.sidebar!=="compact",true));
 document.getElementById("shortcuts-btn").addEventListener("click",()=>shortcutsDlg.showModal());
 document.getElementById("shortcuts-close").addEventListener("click",()=>shortcutsDlg.close());
+shortcutsDlg.addEventListener("click",e=>{if(e.target===shortcutsDlg)shortcutsDlg.close();});
+{const copyDlg=document.getElementById("copy-dialog");if(copyDlg)copyDlg.addEventListener("click",e=>{if(e.target===copyDlg)copyDlg.close();});}
 const shortcutsOff=document.getElementById("shortcuts-off");
 try{shortcutsOff.checked=localStorage.getItem("sm-shortcuts-off")==="1"}catch(e){}
 shortcutsOff.addEventListener("change",()=>{try{shortcutsOff.checked?localStorage.setItem("sm-shortcuts-off","1"):localStorage.removeItem("sm-shortcuts-off")}catch(e){}});
@@ -6477,24 +6818,28 @@ function errorRow(title,msg,retry,args){
 // Onboarding: sirf jab kaam baqi ho, phir ghayab
 function renderOnboard(){
   const box=document.getElementById("onboard");if(!box)return;
-  let dismissed=false;try{dismissed=localStorage.getItem("sm-onboard-done")==="1"}catch(e){}
+  let dismissed=false,manualChosen=false;
+  try{dismissed=localStorage.getItem("sm-onboard-done")==="1";manualChosen=localStorage.getItem("sm-onboard-manual")==="1";}catch(e){}
   // Issue 22/164: local nishaan asal connection nahi. Backend mode mein
   // provider-confirmed connection par done; local mein qadam nishaan ke
   // saath bhi khula rehta hai aur sach likha ata hai.
   const realConnected=!!backend.token&&connections.some(c=>c.status==="connected");
   const localMark=!backend.token&&connectedAccountCount()>0;
+  const step3Done=realConnected||(!backend.token&&manualChosen);
   const steps=[
-    {done:posts.length>0,title:"Compose your first post",sub:"Write a caption and choose a platform to preview it.",btn:"Compose",go:"composer"},
-    {done:posts.some(p=>p.status==="ready"||p.status==="posted"),title:"Plan a post",sub:"Choose a date and time, then mark the post ready.",btn:posts.length?"Open queue":"Open composer",go:posts.length?"queue":"composer"},
-    {done:realConnected,title:"Connect an account",sub:localMark?"Saved locally. The provider hasn’t confirmed a connection.":"Optional when you publish manually.",btn:"Connections",go:"connect"}];
+    {done:posts.length>0,title:"Compose your first post",sub:"Write a caption and choose a platform to preview it",btn:"Compose",go:"composer"},
+    {done:posts.some(p=>p.status==="ready"||p.status==="posted"),title:"Plan a post",sub:"Choose a date and time, then mark the post ready",btn:posts.length?"Open queue":"Open composer",go:posts.length?"queue":"composer"},
+    {done:step3Done,manual:!realConnected&&manualChosen,title:"Connect an account",sub:manualChosen&&!backend.token?"Manual · local only":localMark?"Saved locally. The provider hasn’t confirmed a connection":"Optional when you publish manually",btn:"Connections",go:"connect",allowManual:!backend.token&&!step3Done}];
   if(steps.every(x=>x.done)){box.innerHTML="";return;}
   if(dismissed){box.innerHTML='<p class="hintline">Setup steps are hidden. '
     +'<button type="button" class="plain" data-act="reopenOnboard" data-ev="click">Show setup steps</button></p>';return;}
-  box.innerHTML=`<div class="onboard"><div class="onboard-head"><h2>Get started</h2><button type="button" class="plain" data-act="skipOnboard" data-ev="click">Skip for now</button></div>
+  const doneCount=steps.filter(x=>x.done).length;
+  box.innerHTML=`<div class="onboard"><div class="onboard-head"><h2>Get started</h2><span class="meta-text">${doneCount} of 3</span><button type="button" class="plain" data-act="skipOnboard" data-ev="click">Skip for now</button></div>
     <ol>${steps.map(x=>`<li class="${x.done?"done":""}"><div class="step"><b>${esc(x.title)}</b><span>${esc(x.sub)}</span></div>
-      ${x.done?'<span class="done-mark">Done</span>':`<button type="button" class="ghost small" data-act="openSection" data-ev="click" data-args='["${escArg(x.go)}"]'>${esc(x.btn)}</button>`}</li>`).join("")}</ol>
+      ${x.done?`<span class="done-mark">${x.manual?"Manual · local only":"Done"}</span>`:`<div class="row"><button type="button" class="ghost small" data-act="openSection" data-ev="click" data-args='["${escArg(x.go)}"]'>${esc(x.btn)}</button>${x.allowManual?'<button type="button" class="plain" data-act="chooseManualPublishing" data-ev="click">Use manual publishing</button>':""}</div>`}</li>`).join("")}</ol>
     </div>`;
 }
+function chooseManualPublishing(){try{localStorage.setItem("sm-onboard-manual","1");}catch(e){}renderOnboard();toast("Manual publishing selected. Posts stay in this browser until you publish them.");}
 function skipOnboard(){try{localStorage.setItem("sm-onboard-done","1")}catch(e){}renderOnboard();}
 function reopenOnboard(){try{localStorage.removeItem("sm-onboard-done")}catch(e){}renderOnboard();}
 
@@ -6523,7 +6868,7 @@ function pickPlatform(name){
   const sel=document.getElementById("p-platform");sel.value=name;
   try{const r=[name,...JSON.parse(localStorage.getItem("sm-recent-platforms")||"[]").filter(x=>x!==name)].slice(0,4);
     localStorage.setItem("sm-recent-platforms",JSON.stringify(r));}catch(e){}
-  previewPlatform=null;renderAccountSelect();updateCount();renderPreview();renderPlatformChips();
+  previewPlatform=null;renderAccountSelect();renderExtraVariants();updateCount();renderPreview();renderPlatformChips();
   if(window.__renderCross)window.__renderCross();
   saveComposerDraft();
 }
@@ -6595,8 +6940,9 @@ let cmdItems=[],cmdActive=0,cmdCache=null; // Cycle 11 (320): har harf par poori
 function cmdData(){
   const items=[];
   [["dashboard","Overview"],["composer","Compose a post"],["queue","Post queue"],["calendar","Calendar"],
-   ["outreach","Outreach"],["accounts","Social accounts"],["connect","Connect accounts"],
-   ["analytics","Analytics"],["team","Team"],["whatsapp","WhatsApp automation"],["library","Library"]]
+   ["contacts","Contacts CRM"],["outreach","Outreach"],["accounts","Social accounts"],["connect","Connect accounts"],
+   ["analytics","Analytics"],["competitors","Competitor intelligence"],["sites","Sites & Funnels"],
+   ["campaigns","Campaigns & AI Assistant"],["team","Team"],["whatsapp","WhatsApp automation"],["library","Library"]]
    .forEach(([s,l])=>items.push({label:l,where:"Section",run:()=>openSection(s)}));
   items.push({label:"Suggest a posting time",where:"Action",run:()=>{openSection("composer");bestTime();}});
   items.push({label:"Export backup",where:"Action",run:()=>exportData()});
@@ -6630,7 +6976,8 @@ function cmdData(){
     });
   }
   items.push(...postRows);
-  PLATFORMS.forEach((p,i)=>items.push({label:p.name+" "+p.user,where:"Account",
+  PLATFORMS.forEach((p,i)=>items.push({label:p.name+" "+accountDisplayName(p.user),where:"Account",
+    keywords:p.user,
     run:()=>{
       document.getElementById("acc-search").value=p.user;
       document.getElementById("acc-group").value="";document.getElementById("acc-conn").value="";
@@ -6655,7 +7002,7 @@ function renderCmd(){
       <span>${esc(x.label)}${x.sub?`<span class="sub2">${esc(x.sub)}</span>`:""}</span>
       <span class="where">${esc(x.where)}</span></button>`).join("")
     :'<div class="cmd-empty" role="presentation">No results. Try a post, brand or section name.</div>';
-  setCount("cmd-status",cmdItems.length?plural(cmdItems.length,"result","results"):"No results.");
+  setCount("cmd-status",cmdItems.length?plural(cmdItems.length,"result","results"):"No results");
   cmdList.querySelectorAll(".cmd-item").forEach(b=>b.addEventListener("click",()=>runCmd(+b.dataset.i)));
   if(cmdItems.length)cmdInput.setAttribute("aria-activedescendant","cmd-opt-"+cmdActive);
   else cmdInput.removeAttribute("aria-activedescendant");
@@ -6674,7 +7021,12 @@ cmdInput.addEventListener("keydown",e=>{
     e.preventDefault();
     if(!cmdItems.length)return;
     cmdActive=Math.min(cmdItems.length-1,Math.max(0,cmdActive+(e.key==="ArrowDown"?1:-1)));
-    renderCmd();
+    cmdList.querySelectorAll(".cmd-item").forEach((b,i)=>{
+      const on=i===cmdActive;
+      b.classList.toggle("active",on);
+      b.setAttribute("aria-selected",String(on));
+    });
+    cmdInput.setAttribute("aria-activedescendant","cmd-opt-"+cmdActive);
     document.getElementById("cmd-opt-"+cmdActive)?.scrollIntoView({block:"nearest"});
   }
   else if(e.key==="Enter"){e.preventDefault();runCmd(cmdActive);}
@@ -6824,7 +7176,7 @@ function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function toggleAllPlatforms(){showAllPlatforms=!showAllPlatforms;renderPlatformChips();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,closeAndShortcuts,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,closeAndShortcuts,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta
@@ -6904,6 +7256,8 @@ async function applyTryIt(){
 (function(){
   // Keep exact secondary recipients separate from the primary account.
   const crossSel=new Set(),recipients=Object.create(null);
+  let showAllCross=false;
+  const COMMON_CROSS=[...COMMON_PLATFORMS,"Facebook Group","WhatsApp Business"];
   const isCrossPlatform=name=>typeof name==="string"&&Object.hasOwn(LIMITS,name);
   const availableRecipients=platform=>{
     const candidates=PLATFORMS.filter(row=>basePlatform(row.name)===platform&&!isPlaceholderHandle(row.user)).map(row=>row.user);
@@ -6931,38 +7285,46 @@ async function applyTryIt(){
     const cur=document.getElementById("p-platform").value,restriction=crossRestriction();
     const active=document.activeElement;
     const focused=box.contains(active)?active.dataset.cross:"";
+    const focusedToggle=box.contains(active)&&active.dataset.crossToggle==="1";
     const focusedAccount=targets.contains(active)?active.dataset.crossAccount:"";
     crossSel.delete(cur);delete recipients[cur];
     document.getElementById("cross-hint").textContent=restriction||
       "Choose an account for each side post. WhatsApp messages are separate.";
-    box.innerHTML=PLATFORM_DEFS.map(p=>{
+    const visibleCross=showAllCross?PLATFORM_DEFS:PLATFORM_DEFS.filter(p=>COMMON_CROSS.includes(p.name)||crossSel.has(p.name)||p.name===cur);
+    box.innerHTML=visibleCross.map(p=>{
       const on=crossSel.has(p.name),same=p.name===cur,disabled=same||!!restriction||isMessageOnly(p.name);
       return `<button type="button" class="chipbtn" aria-pressed="${on}" ${disabled?"disabled":""} data-cross="${esc(p.name)}">${esc(p.name)}${same?" (selected above)":isMessageOnly(p.name)?" (messages only)":""}</button>`;
-    }).join("");
+    }).join("")+`<button type="button" class="chipbtn" aria-expanded="${showAllCross}" data-cross-toggle="1">${showAllCross?"Show fewer":"All "+PLATFORM_DEFS.length}</button>`;
     box.querySelectorAll("[data-cross]").forEach(b=>b.addEventListener("click",()=>{
       const name=b.dataset.cross;
       if(crossSel.has(name)){crossSel.delete(name);delete recipients[name];}
       else crossSel.add(name);
       renderCross();renderPreview();saveComposerDraft();
     }));
+    box.querySelector("[data-cross-toggle]")?.addEventListener("click",()=>{
+      showAllCross=!showAllCross;renderCross();
+    });
     targets.innerHTML=[...crossSel].map(name=>{
       const options=availableRecipients(name);
       const selected=options.find(h=>sameAccount(h,recipients[name]));
       const old=recipients[name];
       const isStarter=h=>STARTER_ACCOUNTS.some(a=>basePlatform(a.name)===name&&sameAccount(a.user,h));
-      const optionsHtml=options.map(h=>`<option value="${esc(h)}"${h===selected?" selected":""}>${esc(h)}${isStarter(h)?" (starter account)":""}</option>`).join("");
-      const missing=old&&!selected?`<option value="" selected disabled>${esc(old)} (unavailable)</option>`:"";
-      return `<div class="field"><label class="flabel">${esc(name)} account
-        <select aria-label="${esc(name)} account" data-cross-account="${esc(name)}" ${restriction||isMessageOnly(name)?"disabled":""}>
-          <option value="">${options.length?"Choose an account":"No account available"}</option>${missing}${optionsHtml}</select></label>
-        ${!options.length?`<button type="button" class="plain" data-act="openSection" data-ev="click" data-args='["accounts"]'>Open Accounts</button>`:""}
-        ${name==="Facebook Group"?'<p class="hintline">Manual publishing only.</p>':""}</div>`;
+      const optionsHtml=options.map(h=>`<option value="${esc(h)}"${h===selected?" selected":""}>${esc(accountDisplayName(h))}${isStarter(h)?" (starter account)":""}</option>`).join("");
+      const missing=old&&!selected?`<option value="" selected disabled>${esc(accountDisplayName(old))} (unavailable)</option>`:"";
+      const cid="cross-acc-"+name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+      return `<div class="field"><label class="flabel" for="${esc(cid)}">${esc(name)} account</label>
+        <select id="${esc(cid)}" aria-label="${esc(name)} account" data-cross-account="${esc(name)}" ${restriction||isMessageOnly(name)?"disabled":""}>
+          <option value="">${options.length?"Choose an account":"No account available"}</option>${missing}${optionsHtml}</select>
+        ${!options.length?`<button type="button" class="plain" data-act="openSection" data-ev="click" data-args='["accounts"]'>Open accounts</button>`:""}
+        ${name==="Facebook Group"?'<p class="hintline">Manual publishing only</p>':""}</div>`;
     }).join("");
     targets.querySelectorAll("[data-cross-account]").forEach(sel=>sel.addEventListener("change",()=>{
       if(sel.value)recipients[sel.dataset.crossAccount]=sel.value;else delete recipients[sel.dataset.crossAccount];
       renderPreview();saveComposerDraft();
     }));
+    renderExtraVariants();
     if(focused)[...box.querySelectorAll("[data-cross]")].find(b=>b.dataset.cross===focused&&!b.disabled)?.focus({preventScroll:true});
+    else if(focusedToggle)box.querySelector("[data-cross-toggle]")?.focus({preventScroll:true});
     if(focusedAccount)[...targets.querySelectorAll("[data-cross-account]")].find(b=>b.dataset.crossAccount===focusedAccount&&!b.disabled)?.focus({preventScroll:true});
   }
   for(const field of ["p-workspace","p-status"])document.getElementById(field).addEventListener("change",()=>{if(field==="p-workspace"){pendingAssigneeChoice=null;renderComposerAssignee();}renderCross();renderPreview();paintComposerReview();});
@@ -7003,6 +7365,7 @@ async function applyTryIt(){
   const validHandle29=h=>{const s=String(h||"").trim();
     return !!s&&charCount(s)<=120&&!hasBadChars(s)&&!!normHandle(s)&&!invisibleHandle(s) /* Cycle 31 (775) */
       &&!/^(https?:|www\.)/i.test(s)&&!badHandleShape(s);}; /* Cycle 35 (868) + Cycle 37 (896/901) */
+  window.validHandle29=validHandle29;
   const overrides=store.get("sm-account-overrides",{});
   const customAccounts=store.get("sm-custom-accounts",[]);
   /* Cycle 15 (407): kharab/anjaan account record list aur sync
@@ -7041,7 +7404,7 @@ async function applyTryIt(){
   document.addEventListener("click",async e=>{
     const db=e.target.closest("[data-delete-account]");
     if(db){const i=+db.dataset.deleteAccount,p=PLATFORMS[i];if(!p)return;
-      if(!(await askConfirm("Remove "+p.name+" ("+p.user+")? Existing posts and outreach keep this handle. Only the account list will change.")))return;
+      if(!(await askConfirm("Remove "+p.name+" ("+accountDisplayName(p.user)+")? Existing posts and outreach keep this handle. Only the account list will change.")))return;
       const oldNotes=notes,oldConnected=Object.assign({},connected);
       const removed=PLATFORMS.splice(i,1)[0];
       const newNotes={};Object.entries(notes).forEach(([k,v])=>{const idx=/^\d+$/.test(k)?+k:NaN; /* Cycle 35 (869): ghair-number note key delete par nahi urti */
@@ -7058,7 +7421,7 @@ async function applyTryIt(){
     const eb=e.target.closest("[data-edit-account]");
     if(eb){const i=+eb.dataset.editAccount,p=PLATFORMS[i];if(!p)return;
       const name=await askPrompt("Account name",p.name);if(name===null)return;
-      const userRaw39=await askPrompt("Handle / username",p.user);if(userRaw39===null)return;
+      const userRaw39=await askPrompt("Handle / username",isPlaceholderHandle(p.user)?"":p.user);if(userRaw39===null)return;
       const user=userRaw39.trim();
       if(!name.trim()||!user.trim()||!hasVisible(name))return toast("Enter a visible name and handle."); /* Cycle 31 (775) */
       if(charCount(name.trim())>80||charCount(user.trim())>120) /* Cycle 18 (490) */return toast("Use at most 80 characters for the name and 120 for the handle.");
@@ -7150,7 +7513,7 @@ async function applyTryIt(){
       if(!backend.token)return toast("Sign in to the server first.");
       try{
         if(e.target.id==="delete-account-btn"){
-          const pass=await askPrompt("Enter your password to delete ththis account.","","password"); /* Cycle 16 (432) */if(pass===null)return;
+          const pass=await askPrompt("Enter your password to delete this account.","","password"); /* Cycle 16 (432) */if(pass===null)return;
           if(!(await askConfirm("Permanently delete your server account and its server data?")))return;
           await beFetch("/api/auth/me",{method:"DELETE",body:JSON.stringify({password:pass})});
           backendLogout();toast("Account removed.");return;
@@ -7190,7 +7553,7 @@ async function applyTryIt(){
       if(!store.set("sm-queue-slots",v))return;
       renderSlotHint();
       toast("Queue time slots saved."+(badParts.length?" Invalid times were not saved: "+badParts.slice(0,5).join(", "):"")
-        +(parts.filter(x=>normTime(x)).length>24?". Sirf pehle 24 waqt save hue":""));return;}
+        +(parts.filter(x=>normTime(x)).length>24?". Only the first 24 time slots were saved.":""));return;}
     if(e.target.id==="queue-slot-btn"){
       const slots=cleanSlots29(store.get("sm-queue-slots",null)); /* Cycle 29 (743) */
       if(!slots.length)return toast("Set queue time slots in Library first.");
@@ -7238,6 +7601,7 @@ async function applyTryIt(){
       if(revision!==mediaRevision)return;
       localMediaName=f.name;draftMediaNeedsReattach=false;
       document.getElementById("p-media").value=value;
+      if(window.OmniComposerMedia)window.OmniComposerMedia.syncSingle(value,f.name);
       clearChangedComposerFieldError("p-media","remove-media");
       renderPreview();saveComposerDraft();toast("Media attached: "+f.name);
     }catch(e){
@@ -7279,6 +7643,6 @@ async function applyTryIt(){
   if(!backend.token&&document.getElementById("s-connect").classList.contains("active"))renderConnect();
   if(window.__pendingDraft){applyComposerDraft(window.__pendingDraft);window.__pendingDraft=null;}
   const oDate=document.getElementById("o-date");
-  if(oDate&&!oDate.value)oDate.value=karachiDate(); /* Cycle 21 (562) */
+  if(oDate){oDate.max=karachiDate();if(!oDate.value)oDate.value=karachiDate();} /* Cycle 21 (562) */
   applyTryIt();
 })();

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#141415">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; media-src 'self' data:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>OmniSocial Tool — Free Social Media Scheduler</title>
 <meta name="description" content="Open OmniSocial: free social media scheduler with post queue, content calendar, brand outreach and analytics. No login, data stays in your browser.">
@@ -26,198 +26,207 @@
 <meta name="twitter:description" content="Post queue, calendar and brand outreach in one small free tool. No install, no login by default.">
 <meta name="twitter:image" content="https://asaddev42.github.io/OmniSocial/website/og.png">
 <meta name="twitter:image:alt" content="OmniSocial, free social media scheduler">
-<link rel="icon" id="favicon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%2319191b'/><circle cx='50' cy='50' r='14' fill='%238b5cf6'/></svg>">
 <link rel="manifest" id="manifest-link" href="manifest.webmanifest">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="icon" id="favicon" type="image/svg+xml" href="favicon.svg">
 <script src="theme.js"></script>
 <link rel="stylesheet" href="design-tokens.css">
 <link rel="stylesheet" href="preview.css">
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="workspace.css">
+<link rel="stylesheet" href="modules.css">
+<link rel="stylesheet" href="shell-chrome.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <!-- Navigation icon geometry: lucide-static 1.91.0, ISC; see vendor/design/Lucide-LICENSE.txt. -->
 <aside class="app-sidebar" aria-label="Workspace sidebar">
-  <div class="sidebar-top"><div class="shell-brand"><img class="workspace-wordmark mark-light" src="brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="workspace-wordmark mark-dark" src="brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"><img class="shell-brand-mark workspace-mark-compact" src="brand/icon.svg" width="26" height="26" alt="OmniSocial"></div>
-    <button type="button" id="sidebar-toggle" class="plain" aria-controls="nav" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar">
-      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14"/></svg>
-    </button></div>
-  <nav id="nav" aria-label="Workspace sections">
-    <div class="shell-nav-group" role="group" aria-labelledby="nav-group-work">
-      <div class="navgroup" id="nav-group-work">Planning</div>
-      <button type="button" data-s="dashboard" class="active" aria-current="page"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#layout-grid"/></svg><span class="shell-nav-label">Overview</span></button>
-      <button type="button" data-s="composer"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#square-pen"/></svg><span class="shell-nav-label">Compose</span><span class="count" id="nav-composer"></span></button>
-      <button type="button" data-s="queue"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#list-ordered"/></svg><span class="shell-nav-label">Queue</span><span class="count" id="nav-queue"></span></button>
-      <button type="button" data-s="calendar"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#calendar-days"/></svg><span class="shell-nav-label">Calendar</span><span class="count" id="nav-calendar"></span></button>
-    </div>
-    <div class="shell-nav-group" role="group" aria-labelledby="nav-group-audience">
-      <div class="navgroup" id="nav-group-audience">Messaging</div>
-      <button type="button" data-s="outreach"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#send"/></svg><span class="shell-nav-label">Outreach</span><span class="count" id="nav-outreach"></span></button>
-      <button type="button" data-s="whatsapp"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#message-circle"/></svg><span class="shell-nav-label">WhatsApp</span><span class="count" id="nav-whatsapp"></span></button>
-    </div>
-    <div class="shell-nav-group" role="group" aria-labelledby="nav-group-channels">
-      <div class="navgroup" id="nav-group-channels">Channels and results</div>
-      <button type="button" data-s="accounts"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#contact"/></svg><span class="shell-nav-label">Accounts</span><span class="count" id="nav-accounts"></span></button>
-      <button type="button" data-s="connect" hidden>Connections<span class="count" id="nav-connect"></span></button>
-      <button type="button" data-s="analytics"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#chart-no-axes-column"/></svg><span class="shell-nav-label">Analytics</span><span class="count" id="nav-analytics"></span></button>
-    </div>
-    <div class="shell-nav-group" role="group" aria-labelledby="nav-group-workspace">
-      <div class="navgroup" id="nav-group-workspace">Workspace</div>
-      <button type="button" data-s="team"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#users-round"/></svg><span class="shell-nav-label">Team</span><span class="count" id="nav-team"></span></button>
-      <button type="button" data-s="library"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#library-big"/></svg><span class="shell-nav-label">Library</span><span class="count" id="nav-library"></span></button>
-      <button type="button" id="nav-settings"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#settings"/></svg><span class="shell-nav-label">Settings</span></button>
-    </div>
-  </nav>
-  <div class="sidefoot">
-    <span id="sync-line" role="status"><span class="syncdot" id="sync-dot"></span><span id="sync-text">Local mode. Data stays in this browser.</span></span>
-    <div class="shell-utilities">
-      <button type="button" class="ghost small themebtn" id="shortcuts-btn" aria-haspopup="dialog">Keyboard shortcuts (?)</button>
-      <button type="button" class="ghost small themebtn" id="theme-toggle" aria-pressed="false">Light theme</button>
-    </div>
-    <div class="shell-links"><a href="website/index.html">Website</a><a href="help.html">Help</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener">GitHub</a></div>
-  </div>
+<div class="sidebar-top"><div class="shell-brand"><img class="workspace-wordmark mark-light" src="brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="workspace-wordmark mark-dark" src="brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"><img class="shell-brand-mark workspace-mark-compact mark-light" src="brand/icon-light.svg" width="26" height="26" alt="OmniSocial"><img class="shell-brand-mark workspace-mark-compact mark-dark" src="brand/icon-dark.svg" width="26" height="26" alt="OmniSocial"></div>
+<button type="button" id="sidebar-toggle" class="plain" aria-controls="nav" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar">
+<svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14"/></svg>
+</button></div>
+<nav id="nav" aria-label="Workspace sections">
+<div class="shell-nav-group" role="group" aria-labelledby="nav-group-work">
+<div class="navgroup" id="nav-group-work">Planning</div>
+<button type="button" data-s="dashboard" class="active" aria-current="page"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#layout-grid"/></svg><span class="shell-nav-label">Overview</span></button>
+<button type="button" data-s="composer"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#square-pen"/></svg><span class="shell-nav-label">Compose</span><span class="count" id="nav-composer"></span></button>
+<button type="button" data-s="queue"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#list-ordered"/></svg><span class="shell-nav-label">Queue</span><span class="count" id="nav-queue"></span></button>
+<button type="button" data-s="calendar"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#calendar-days"/></svg><span class="shell-nav-label">Calendar</span><span class="count" id="nav-calendar"></span></button>
+</div>
+<div class="shell-nav-group" role="group" aria-labelledby="nav-group-audience">
+<div class="navgroup" id="nav-group-audience">Messaging</div>
+<button type="button" data-s="contacts"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#user-check"/></svg><span class="shell-nav-label">Contacts</span><span class="count" id="nav-contacts"></span></button>
+<button type="button" data-s="outreach"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#send"/></svg><span class="shell-nav-label">Outreach</span><span class="count" id="nav-outreach"></span></button>
+<button type="button" data-s="whatsapp"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#message-circle"/></svg><span class="shell-nav-label">WhatsApp</span><span class="count" id="nav-whatsapp"></span></button>
+</div>
+<div class="shell-nav-group" role="group" aria-labelledby="nav-group-channels">
+<div class="navgroup" id="nav-group-channels">Channels and results</div>
+<button type="button" data-s="accounts"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#contact"/></svg><span class="shell-nav-label">Accounts</span><span class="count" id="nav-accounts"></span></button>
+<button type="button" data-s="connect" hidden>Connections<span class="count" id="nav-connect"></span></button>
+<button type="button" data-s="analytics"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#chart-no-axes-column"/></svg><span class="shell-nav-label">Analytics</span><span class="count" id="nav-analytics"></span></button>
+<button type="button" data-s="competitors"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#radar"/></svg><span class="shell-nav-label">Competitors</span><span class="count" id="nav-competitors"></span></button>
+</div>
+<div class="shell-nav-group" role="group" aria-labelledby="nav-group-growth">
+<div class="navgroup" id="nav-group-growth">Growth</div>
+<button type="button" data-s="sites"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#globe"/></svg><span class="shell-nav-label">Sites &amp; Funnels</span><span class="count" id="nav-sites"></span></button>
+<button type="button" data-s="campaigns"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#megaphone"/></svg><span class="shell-nav-label">Campaigns &amp; AI</span><span class="count" id="nav-campaigns"></span></button>
+</div>
+<div class="shell-nav-group" role="group" aria-labelledby="nav-group-workspace">
+<div class="navgroup" id="nav-group-workspace">Workspace</div>
+<button type="button" data-s="team"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#users-round"/></svg><span class="shell-nav-label">Team</span><span class="count" id="nav-team"></span></button>
+<button type="button" data-s="library"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#library-big"/></svg><span class="shell-nav-label">Library</span><span class="count" id="nav-library"></span></button>
+<button type="button" id="nav-settings"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#settings"/></svg><span class="shell-nav-label">Settings</span></button>
+</div>
+</nav>
+<div class="sidefoot">
+<span id="sync-line" role="status"><span class="syncdot" id="sync-dot"></span><span id="sync-text">Local mode. Data stays in this browser.</span></span>
+<div class="shell-utilities">
+<button type="button" class="ghost small themebtn" id="shortcuts-btn" aria-haspopup="dialog">Keyboard shortcuts (?)</button>
+<button type="button" class="ghost small themebtn" id="theme-toggle" aria-pressed="false">Light theme</button>
+</div>
+<div class="shell-links"><a href="website/index.html">Website</a><a href="help.html">Help</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener">GitHub</a></div>
+</div>
 </aside>
 <header class="app-header" aria-label="Workspace header">
-  <div class="shell-brand shell-brand-mobile"><img class="workspace-wordmark mark-light" src="brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="workspace-wordmark mark-dark" src="brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"><img class="shell-brand-mark workspace-mark-compact" src="brand/icon.svg" width="26" height="26" alt="OmniSocial"></div>
-  <button type="button" id="cmd-open" aria-label="Search workspace" aria-haspopup="dialog" aria-controls="cmd" aria-keyshortcuts="Control+K Meta+K"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#search"/></svg><span class="shell-search-label">Search workspace</span><span class="shell-search-short">Search</span><kbd>Ctrl K</kbd></button>
+<div class="shell-brand shell-brand-mobile"><img class="workspace-wordmark mark-light" src="brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="workspace-wordmark mark-dark" src="brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"><img class="shell-brand-mark workspace-mark-compact mark-light" src="brand/icon-light.svg" width="26" height="26" alt="OmniSocial"><img class="shell-brand-mark workspace-mark-compact mark-dark" src="brand/icon-dark.svg" width="26" height="26" alt="OmniSocial"></div>
+<button type="button" id="cmd-open" aria-label="Search workspace" aria-haspopup="dialog" aria-controls="cmd" aria-keyshortcuts="Control+K Meta+K"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#search"/></svg><span class="shell-search-label">Search workspace</span><span class="shell-search-short">Search</span><kbd>Ctrl K</kbd></button>
 </header>
 <main id="main" tabindex="-1">
-  <section id="s-dashboard" class="section active">
-    <div class="workspace-intro">
-      <div class="workspace-intro-title"><h1 id="dash-title">Overview</h1><p id="dash-sub" class="sub"></p></div>
-      <button type="button" class="btn" data-act="openSection" data-ev="click" data-args='["composer"]'>New post</button>
-    </div>
-    <div class="overview-grid">
-      <section class="workspace-surface workspace-next" aria-labelledby="next-posts-title">
-        <div class="workspace-surface-head"><div><h2 id="next-posts-title">Next in your queue</h2><p>Open a draft or review an upcoming post.</p></div><button type="button" class="plain" data-queue-view="all">View queue</button></div>
-        <div class="list" id="dash-next"></div>
-        <div class="workspace-setup" id="onboard"></div>
-      </section>
-      <section class="workspace-surface workspace-actions" aria-labelledby="workspace-actions-title">
-        <div class="workspace-surface-head"><div><h2 id="workspace-actions-title">Pick up where you left off</h2></div></div>
-        <div class="workspace-action-list">
-          <button type="button" data-queue-view="draft"><span><b>Open drafts</b><small>Finish a caption or add a date</small></span><span aria-hidden="true">→</span></button>
-          <button type="button" data-queue-view="review"><span><b>In review</b><small>See posts waiting for a decision</small></span><span aria-hidden="true">→</span></button>
-          <button type="button" data-queue-view="ready"><span><b>Ready to publish</b><small>Find posts marked ready</small></span><span aria-hidden="true">→</span></button>
-        </div>
-      </section>
-      <section class="workspace-rollup" aria-labelledby="workspace-state-title">
-        <h2 id="workspace-state-title">Workspace at a glance</h2>
-        <div class="strip" id="dash-stats"></div>
-      </section>
-      <section class="workspace-surface workspace-secondary" aria-labelledby="follow-up-title">
-        <div class="workspace-surface-head"><div><h2 id="follow-up-title">Follow-ups due</h2><p>Track who to contact next. No messages are sent automatically.</p></div><button type="button" class="plain" data-outreach-due>Open follow-ups due</button></div>
-        <div class="list" id="dash-due"></div>
-        <h3 class="sectitle">Outreach status</h3><div class="list" id="dash-outreach"></div>
-      </section>
-      <section class="workspace-surface workspace-secondary" aria-labelledby="followers-title">
-        <div class="workspace-surface-head"><div><h2 id="followers-title">Followers by platform</h2><p id="overview-analytics-source"></p></div><button type="button" class="plain" data-act="openSection" data-ev="click" data-args='["analytics"]'>Open analytics</button></div>
-        <div id="dash-chart"></div>
-        <h3 class="sectitle">Suggested posting times (Pakistan)</h3><div class="times" id="best-times"></div>
-        <h3 class="sectitle">Reminders</h3><div class="times"><div><span>Outreach follow-up</span><b>3 days, then 4 more</b></div><div><span>DM tab</span><b>General, not Primary</b></div><div><span>Backup</span><b>Export from Library</b></div></div>
-      </section>
-    </div>
-  </section>
-
-  <section id="s-composer" class="section">
-    <div class="pagehead"><div><h2 class="pagetitle">Compose</h2><p class="sub">Draft a post. A connected provider is only needed for automatic publishing.</p></div></div>
-    <div class="composer">
-      <div class="composer-main"><h3 class="composer-settings-title">Write your post</h3>
-        <label class="flabel caption-label" for="p-text">Caption</label>
-        <textarea id="p-text" aria-label="Caption" spellcheck="true" required placeholder="Write the opening line of your post."></textarea>
-        <div class="charbar" role="progressbar" aria-label="Character limit" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="p-bar-wrap"><i id="p-bar"></i></div>
-        <div class="row composer-feedback">
-          <span class="ringwrap"><svg class="ring" id="p-ring" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle class="track" cx="10" cy="10" r="8"></circle><circle class="val" id="p-ring-val" cx="10" cy="10" r="8" stroke-dasharray="50.3" stroke-dashoffset="50.3"></circle></svg><span class="meta-text" id="p-count"></span></span>
-          <span class="meta-text" id="draft-state" role="status"></span>
-      </div>
-        <button type="button" class="ghost small composer-review-jump" data-act="focusComposerReview" data-ev="click">Skip to review</button>
-        <div class="field"><label class="flabel" for="p-media">Media</label>
-          <input id="p-media-file" type="file" accept="image/*,video/*" aria-label="Choose media from your device">
-          <p class="hintline">Attach a small image or video (up to 1.5 MB), or paste a media link.</p>
-          <input id="p-media" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Media link" placeholder="https://example.com/media">
-          <div class="row"><span class="meta-text" id="attached-media" role="status"></span><button type="button" class="plain" id="remove-media" hidden data-act="removeComposerMedia" data-ev="click">Remove media</button></div></div>
-        <div class="field"><label class="flabel" for="p-comment">First comment or hashtags</label>
-          <input id="p-comment" aria-describedby="first-comment-count" autocapitalize="off" spellcheck="false" aria-label="First comment or hashtags" placeholder="#videoeditor #reels"><p class="hintline" id="first-comment-count"></p><div class="chips" id="tag-suggest" aria-label="Hashtag sets"></div></div>
-        <h3 class="composer-settings-title workbench-rule">Choose destinations</h3>
-        <span class="flabel" id="platform-label">Platform</span>
-        <div class="chips" id="platform-chips" role="group" aria-labelledby="platform-label"></div>
-        <div class="field mw420"><label class="flabel" for="p-account">Account</label>
-          <select id="p-account" aria-label="Account for this post"></select>
-          <p class="hintline" id="account-hint"></p><button type="button" class="ghost small" id="composer-add-account">Add account</button></div>
-        <p class="field-error" id="p-error" role="alert"></p>
-        <details class="composer-tools">
-        <summary>Caption tools</summary>
-        <div class="row">
-          <button type="button" class="ghost" data-act="copyAllPlatforms" data-ev="click">Copy for multiple platforms</button>
-          <button type="button" class="ghost" data-act="addUtm" data-ev="click">Add UTM parameters</button>
-          <button type="button" class="ghost" data-act="hookHelp" data-ev="click">Suggest opening lines</button>
-      </div>
-        <div id="hook-panel" class="chips" role="group" aria-label="Opening line suggestions"></div>
-        </details>
-        <div class="field"><span class="flabel">Also queue for</span>
-          <div class="chips" id="cross-chips" role="group" aria-label="Cross-post platforms"></div>
-          <p class="hintline" id="cross-hint"></p><div id="cross-targets"></div></div>
-      </div>
-      <div class="side">
-        <div class="field sr-only" aria-hidden="true"><label class="flabel" for="p-platform">Platform</label>
-          <select id="p-platform" tabindex="-1"><option>Instagram</option><option>LinkedIn</option><option>Facebook</option><option>YouTube</option><option>TikTok</option><option>X (Twitter)</option><option>Threads</option></select></div>
-        <h3 class="composer-settings-title">Post preview</h3>
-        <div class="previewbox" aria-label="Post preview">
-          <div class="pv-head"><span class="who" id="pv-who">Preview</span>
-            <label class="sr-only" for="pv-select">Preview platform</label><select id="pv-select" aria-label="Preview platform" class="sel-auto"></select>
-      </div>
-          <p class="hintline" id="pv-route"></p><div class="pv-body" id="pv-body"></div>
-          <div class="pv-media" id="pv-media" hidden></div>
-          <div class="pv-foot"><span id="pv-count"></span><span id="pv-when"></span><span id="pv-comment"></span></div>
-      </div>
-        <h3 class="composer-settings-title">Schedule and review</h3>
+<section id="s-dashboard" class="section active">
+<div class="workspace-intro">
+<div class="workspace-intro-title"><h1 id="dash-title">Overview</h1><p id="dash-sub" class="sub"></p></div>
+<button type="button" class="btn" data-act="openSection" data-ev="click" data-args='["composer"]'>New post</button>
+</div>
+<div class="overview-grid">
+<section class="workspace-surface workspace-next" aria-labelledby="next-posts-title">
+<div class="workspace-surface-head"><div><h2 id="next-posts-title">Next in your queue</h2><p>Open a draft or review an upcoming post</p></div><button type="button" class="plain" data-queue-view="all">View queue</button></div>
+<div class="list" id="dash-next"></div>
+</section>
+<section class="workspace-surface workspace-actions" aria-labelledby="workspace-actions-title">
+<div class="workspace-surface-head"><div><h2 id="workspace-actions-title">Pick up where you left off</h2></div></div>
+<div class="workspace-action-list">
+<button type="button" data-queue-view="draft"><span><b>Open drafts</b><small>Finish a caption or add a date</small></span><span aria-hidden="true">→</span></button>
+<button type="button" data-queue-view="review"><span><b>In review</b><small>See posts waiting for a decision</small></span><span aria-hidden="true">→</span></button>
+<button type="button" data-queue-view="ready"><span><b>Ready to publish</b><small>Find posts marked ready</small></span><span aria-hidden="true">→</span></button>
+</div>
+</section>
+<div class="workspace-setup" id="onboard"></div>
+<section class="workspace-rollup" aria-labelledby="workspace-state-title">
+<h2 id="workspace-state-title">Workspace at a glance</h2>
+<div class="strip" id="dash-stats"></div>
+</section>
+<section class="workspace-surface workspace-secondary" aria-labelledby="follow-up-title">
+<div class="workspace-surface-head"><div><h2 id="follow-up-title">Follow-ups due</h2><p>Track who to contact next. No messages are sent automatically.</p></div><button type="button" class="plain" data-outreach-due>Open follow-ups due</button></div>
+<div class="list" id="dash-due"></div>
+<h3 class="sectitle">Outreach status</h3><div class="list" id="dash-outreach"></div>
+</section>
+<section class="workspace-surface workspace-secondary" aria-labelledby="followers-title">
+<div class="workspace-surface-head"><div><h2 id="followers-title">Followers by platform</h2><p id="overview-analytics-source"></p></div><button type="button" class="plain" data-act="openSection" data-ev="click" data-args='["analytics"]'>Open analytics</button></div>
+<div id="dash-chart"></div>
+<h3 class="sectitle">Suggested posting times (Pakistan)</h3><div class="times" id="best-times"></div>
+<h3 class="sectitle">Reminders</h3><div class="times"><div><span>Outreach follow-up</span><b>3 days, then 4 more</b></div><div><span>DM tab</span><b>General, not Primary</b></div><div><span>Backup</span><b>Export from Library</b></div></div>
+</section>
+</div>
+</section>
+<section id="s-composer" class="section">
+<div class="pagehead"><div><h2 class="pagetitle">Compose</h2><p class="sub">Draft a post. A connected provider is only needed for automatic publishing.</p></div></div>
+<div class="composer">
+<div class="composer-main"><h3 class="composer-settings-title">Write your post</h3>
+<label class="flabel caption-label" for="p-text">Caption</label>
+<textarea id="p-text" spellcheck="true" required placeholder="Write the opening line of your post"></textarea>
+<div class="charbar" role="progressbar" aria-label="Character limit" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="p-bar-wrap"><i id="p-bar"></i></div>
+<div class="row composer-feedback">
+<span class="meta-text" id="p-count"></span>
+<span class="meta-text" id="draft-state" role="status"></span>
+</div>
+<button type="button" class="ghost small composer-review-jump" data-act="focusComposerReview" data-ev="click">Skip to review</button>
+<div class="field"><span class="flabel">Media</span>
+<input id="p-media-file" type="file" accept="image/*,video/*" aria-label="Choose media from your device">
+<p class="hintline">Attach an image or video (saved in this browser), or paste a media link</p>
+<input id="p-media" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Media link" placeholder="https://example.com/media">
+<div class="row"><span class="meta-text" id="attached-media" role="status"></span><button type="button" class="plain" id="remove-media" hidden data-act="removeComposerMedia" data-ev="click">Remove media</button></div>
+<p class="hintline" id="media-hint"></p></div>
+<div class="field"><label class="flabel" for="p-comment">First comment or hashtags</label>
+<input id="p-comment" aria-describedby="first-comment-count" autocapitalize="off" spellcheck="false" placeholder="#videoeditor #reels"><p class="hintline" id="first-comment-count"></p><div class="chips" id="tag-suggest" aria-label="Hashtag sets"></div></div>
+<h3 class="composer-settings-title workbench-rule">Choose destinations</h3>
+<span class="flabel" id="platform-label">Platform</span>
+<div class="chips" id="platform-chips" role="group" aria-labelledby="platform-label"></div>
+<div class="field mw420"><label class="flabel" for="p-account">Account</label>
+<select id="p-account" aria-label="Account for this post"></select>
+<p class="hintline" id="account-hint"></p><button type="button" class="ghost small" id="composer-add-account">Add account</button></div>
+<p class="field-error" id="p-error" role="alert"></p>
+<details class="composer-tools">
+<summary>Caption tools</summary>
+<div class="row">
+<button type="button" class="ghost" data-act="copyAllPlatforms" data-ev="click">Copy for multiple platforms</button>
+<button type="button" class="ghost" data-act="addUtm" data-ev="click">Add UTM parameters</button>
+<button type="button" class="ghost" data-act="hookHelp" data-ev="click">Suggest opening lines</button>
+</div>
+<div id="hook-panel" class="chips" role="group" aria-label="Opening line suggestions"></div>
+</details>
+<div class="field"><span class="flabel">Also queue for</span>
+<div class="chips" id="cross-chips" role="group" aria-label="Cross-post platforms"></div>
+<p class="hintline" id="cross-hint"></p><div id="cross-targets"></div></div>
+<h3 class="composer-settings-title workbench-rule">Platform-specific captions</h3>
+<div class="field"><label class="flabel" for="p-variant-x">X caption</label>
+<input id="p-variant-x" autocomplete="off" placeholder="Uses main caption if blank"></div>
+<div class="field"><label class="flabel" for="p-variant-li">LinkedIn Profile caption</label>
+<input id="p-variant-li" autocomplete="off" placeholder="Uses main caption if blank"></div>
+<div class="field"><label class="flabel" for="p-variant-li-page">LinkedIn Page caption</label>
+<input id="p-variant-li-page" autocomplete="off" placeholder="Uses Profile caption if blank"></div>
+<div id="p-variants-extra"></div>
+</div>
+<div class="side">
+<div class="field sr-only" aria-hidden="true"><label class="flabel" for="p-platform">Platform</label>
+<select id="p-platform" tabindex="-1"><option>Instagram</option><option>LinkedIn</option><option>Facebook</option><option>YouTube</option><option>TikTok</option><option>X (Twitter)</option><option>Threads</option></select></div>
+<div class="previewbox" aria-label="Post preview">
+<div class="pv-head"><h3 class="who" id="pv-who">Preview</h3>
+<label class="sr-only" for="pv-select">Preview platform</label><select id="pv-select" class="sel-auto"></select>
+</div>
+<p class="hintline" id="pv-route"></p><div class="pv-body" id="pv-body"></div>
+<div class="pv-foot"><span id="pv-count"></span><span id="pv-when"></span><span id="pv-comment"></span></div>
+</div>
+<h3 class="composer-settings-title">Schedule and review</h3>
 <div class="field" id="wa-compose-next" hidden>
 <p class="hintline">WhatsApp messages and templates are not feed posts. Save a draft here or use WhatsApp Automation.</p>
 <button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["whatsapp"]'>Open WhatsApp Automation</button>
 </div>
-        <div class="field"><label class="flabel" for="p-type">Post type</label>
-          <select id="p-type"><option value="post">Post</option><option value="reel">Reel / Short</option><option value="story">Story</option><option value="carousel">Carousel</option><option value="video">Long video</option><option value="text">Text only</option></select></div>
-        <div class="workbench-date-pair"><div class="field"><label class="flabel" for="p-date">Date</label><input type="date" id="p-date" aria-label="Post date"></div>
-        <div class="field"><label class="flabel" for="p-time">Time</label><input type="time" id="p-time" step="60" aria-label="Post time"></div>
-        </div>
-        <div class="field"><button type="button" class="ghost" data-act="bestTime" data-ev="click">Suggest a posting time</button>
-        <p class="hintline" id="best-hint"></p></div>
-        <div class="field"><label class="flabel" for="p-tz">Timezone</label>
-          <select id="p-tz"><option value="Asia/Karachi">Pakistan (Asia/Karachi)</option><option value="Asia/Dubai">Dubai (Asia/Dubai)</option><option value="Europe/London">London</option><option value="America/New_York">New York</option><option value="America/Los_Angeles">Los Angeles</option><option value="UTC">UTC</option></select>
-          <p class="hintline" id="tz-hint">Scheduled times use the selected zone.</p></div>
-        <div class="field"><button type="button" class="ghost" id="queue-slot-btn">Use the next open slot</button>
-          <p class="hintline" id="slot-hint"></p></div>
-        <div class="field"><label class="flabel" for="p-workspace">Workspace</label>
-          <select id="p-workspace" aria-label="Personal or team workspace">
-        <option value="">Personal</option>
-        </select>
-          <p class="hintline" id="ws-hint">Team posts require sign-in. Editors submit for review; an admin or owner marks them ready.</p></div>
-        <div class="field"><label class="flabel" for="p-status">Status</label>
-          <select id="p-status"><option value="draft">Draft</option><option value="review">In review</option><option value="ready">Ready</option><option value="posted">Posted</option></select></div>
-        <div class="field employee-copy" lang="en">
-          <label class="flabel" for="p-assignee">Assignee</label>
-          <select id="p-assignee" aria-describedby="p-assignee-hint"><option value="">Unassigned</option></select>
-          <div class="employee-assignment">
-            <p class="hintline" id="p-assignee-hint">Assignments are stored in this browser only.</p>
-            <button type="button" id="p-add-employee" class="ghost" aria-haspopup="dialog" aria-controls="emp-dialog" data-act="openEmployeeFromComposer" data-ev="click">Add local assignee</button>
-      </div>
-      </div>
-        <div class="field"><label class="flabel" for="p-recycle">Draft after publishing</label>
-          <select id="p-recycle"><option value="0">No repeat</option><option value="7">After 7 days</option><option value="14">After 14 days</option><option value="30">After 30 days</option></select></div>
-        <h3 class="composer-settings-title workbench-rule">Platform-specific captions</h3>
-        <div class="field"><label class="flabel" for="p-variant-x">X caption (optional)</label>
-          <input id="p-variant-x" autocomplete="off" placeholder="Uses main caption if blank"></div>
-        <div class="field"><label class="flabel" for="p-variant-li">LinkedIn Profile caption</label>
-          <input id="p-variant-li" placeholder="Uses main caption if blank"></div>
-        <div class="field"><label class="flabel" for="p-variant-li-page">LinkedIn Page caption</label>
-          <input id="p-variant-li-page" placeholder="Uses Profile caption if blank"></div>
-        <p class="hintline" id="media-hint"></p>
-      </div>
-      <div class="composer-review panel" aria-labelledby="composer-review-title">
-<div><h3 id="composer-review-title" tabindex="-1">Review and save</h3><p class="hintline">Saving to the queue does not publish a post.</p></div>
+<div class="field"><label class="flabel" for="p-type">Post type</label>
+<select id="p-type"><option value="post">Post</option><option value="reel">Reel / Short</option><option value="story">Story</option><option value="carousel">Carousel</option><option value="video">Long video</option><option value="text">Text only</option></select></div>
+<div class="workbench-date-pair"><div class="field"><label class="flabel" for="p-date">Date</label><input type="date" id="p-date" aria-label="Post date"></div>
+<div class="field"><label class="flabel" for="p-time">Time</label><input type="time" id="p-time" step="60" aria-label="Post time"></div>
+</div>
+<div class="field"><button type="button" class="ghost" data-act="bestTime" data-ev="click">Suggest a posting time</button>
+<p class="hintline" id="best-hint"></p></div>
+<div class="field"><label class="flabel" for="p-tz">Time zone</label>
+<select id="p-tz"><option value="Asia/Karachi">Pakistan (Asia/Karachi)</option><option value="Asia/Dubai">Dubai (Asia/Dubai)</option><option value="Europe/London">London</option><option value="America/New_York">New York</option><option value="America/Los_Angeles">Los Angeles</option><option value="UTC">UTC</option></select>
+<p class="hintline" id="tz-hint">Scheduled times use the selected zone</p></div>
+<div class="field"><button type="button" class="ghost" id="queue-slot-btn">Use the next open slot</button>
+<p class="hintline" id="slot-hint"></p></div>
+<div class="field"><label class="flabel" for="p-workspace">Workspace</label>
+<select id="p-workspace" aria-label="Personal or team workspace">
+<option value="">Personal</option>
+</select>
+<p class="hintline" id="ws-hint">Team posts require sign-in. Editors submit for review; an admin or owner marks them ready.</p></div>
+<div class="field"><label class="flabel" for="p-status">Status</label>
+<select id="p-status"><option value="draft">Draft</option><option value="review">In review</option><option value="ready">Ready</option><option value="posted">Posted</option></select></div>
+<div class="field employee-copy" lang="en">
+<label class="flabel" for="p-assignee">Assignee</label>
+<select id="p-assignee" aria-describedby="p-assignee-hint"><option value="">Unassigned</option></select>
+<div class="employee-assignment">
+<p class="hintline" id="p-assignee-hint">Assignments are stored in this browser only</p>
+<button type="button" id="p-add-employee" class="ghost" aria-haspopup="dialog" aria-controls="emp-dialog" data-act="openEmployeeFromComposer" data-ev="click">Add local assignee</button>
+</div>
+</div>
+<div class="field"><label class="flabel" for="p-recycle">Repeat draft after publishing</label>
+<select id="p-recycle"><option value="0">No repeat</option><option value="7">After 7 days</option><option value="14">After 14 days</option><option value="30">After 30 days</option></select></div>
+</div>
+<div class="composer-review panel" aria-labelledby="composer-review-title">
+<div><h3 id="composer-review-title" tabindex="-1">Review and save</h3><p class="hintline">Saving to the queue does not publish a post</p></div>
 <div class="row composer-actions">
 <button type="button" class="btn" id="add-post-btn" data-act="addPost" data-ev="click">Add to queue</button>
 <button type="button" class="ghost" id="cancel-edit" hidden data-act="cancelEdit" data-ev="click">Cancel editing</button>
@@ -230,7 +239,7 @@
 </div>
 <div class="composer-extra">
 <h2 class="sectitle">Templates</h2>
-<p class="sub mb3">Insert into the main caption.</p>
+<p class="sub mb3">Insert into the main caption</p>
 <div class="list" id="templates"></div>
 <h2 class="sectitle">Bulk composer</h2>
 <p class="sub mb3">One post per line. Use <b>2026-12-20 | Instagram | caption</b> to schedule in the Composer time zone. To pick a different saved account, use <b>2026-12-20 | Instagram | Account: @handle | caption</b>. Undated lines become drafts.</p>
@@ -243,128 +252,123 @@
 <div class="skippedlist" id="bulk-skipped" role="status"></div>
 </div>
 </div>
-  </section>
-
-  <section id="s-queue" class="section">
-    <div class="pagehead"><div><h2 class="pagetitle">Post queue</h2><p class="sub">Plan, review, and reopen drafts. Ready does not mean published.</p></div></div>
-    <div class="workspace-planner-head"><div class="plan-switch" role="group" aria-label="Planning views"><button type="button" data-plan-view="queue" aria-pressed="true">Queue</button><button type="button" data-plan-view="calendar" aria-pressed="false">Calendar</button><button type="button" data-plan-view="review" aria-pressed="false">In review</button></div><button type="button" class="btn" data-act="openSection" data-ev="click" data-args='["composer"]'>New post</button></div>
-    <button type="button" class="ghost small qfilter-btn" id="q-filter-toggle" aria-controls="q-toolbar q-chips" aria-expanded="false" data-act="toggleQueueFilter" data-ev="click" data-args='["$this"]'>Filters</button>
-    <div class="toolbar" id="q-toolbar">
-      <input id="q-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search posts" placeholder="Search posts ( / )" data-act="debouncedRender" data-ev="input" data-args='["renderPosts"]'>
-      <select id="q-filter" class="sr-only" tabindex="-1" aria-label="Filter by status" data-act="renderPosts" data-ev="change"><option value="">All statuses</option><option value="draft">Draft</option><option value="review">In review</option><option value="ready">Ready</option><option value="posted">Posted</option></select>
-      <select id="q-platform" aria-label="Filter by platform" data-act="renderPosts" data-ev="change"><option value="">All platforms</option></select>
-      <select id="q-sort" aria-label="Sort" data-act="renderPosts" data-ev="change">
-        <option value="date" selected>Post date</option>
-        <option value="manual">Manual order</option>
-        <option value="new">Newest first</option>
-        <option value="platform">Platform</option>
-        <option value="status">Status</option>
-      </select>
-      <select id="q-workspace" aria-label="Filter by workspace" data-act="setQueueWorkspace" data-ev="change"><option value="">All posts</option><option value="personal">Personal posts</option></select>
-      <select id="q-assignee" aria-label="Filter by assignee" data-act="setQueueAssignee" data-ev="change" hidden><option value="">All assignees</option></select>
-      <button type="button" class="ghost small" id="q-recycle-btn" aria-pressed="false" data-act="toggleRecycleOnly" data-ev="click">Repeating posts</button>
-    </div>
-    <div class="row mb4" id="q-summary"><span class="resultcount" id="q-count" role="status"></span></div>
-    <div class="row mb4" id="q-day-scope" tabindex="-1" hidden><strong></strong><button type="button" class="ghost small" id="q-date-clear" data-act="clearQueueDate" data-ev="click">Clear date</button></div>
-    <div class="chips mb4" id="q-chips" role="group" aria-label="Status filter"></div>
-    <div class="bulkbar" id="bulkbar" role="region" aria-label="Actions for selected posts"></div>
-    <div class="list" id="posts"></div>
-    <h2 class="sectitle">Client share links</h2>
-    <p class="sub mb3">See client comments and approvals or revoke a share link.</p>
-    <div class="row mb4"><button type="button" class="ghost small" data-act="loadShareLinks" data-ev="click">Refresh</button></div>
-    <div class="list" id="share-links-list"></div>
-    <h2 class="sectitle">Publishing status</h2>
-    <p class="sub mb3">See which posts the server published, which need manual publishing and why a post failed.</p>
-    <div class="list" id="publish-queue"></div>
-  </section>
-
-  <section id="s-calendar" class="section">
-    <div class="pagehead"><div><h2 class="pagetitle">Calendar</h2><p class="sub" id="cal-title"></p></div></div>
-    <div class="workspace-planner-head"><div class="plan-switch" role="group" aria-label="Planning views"><button type="button" data-plan-view="queue" aria-pressed="false">Queue</button><button type="button" data-plan-view="calendar" aria-pressed="true">Calendar</button><button type="button" data-plan-view="review" aria-pressed="false">In review</button></div><button type="button" class="btn" data-act="openSection" data-ev="click" data-args='["composer"]'>New post</button></div>
-    <div class="row mb4">
-      <span class="chips" role="group" aria-label="Calendar view"><button type="button" class="chipbtn" id="cal-view-month" aria-pressed="true" data-act="setCalView" data-ev="click" data-args='["month"]'>Month</button><button type="button" class="chipbtn" id="cal-view-week" aria-pressed="false" data-act="setCalView" data-ev="click" data-args='["week"]'>Week</button></span>
-      <button type="button" class="ghost small" id="cal-prev" data-act="calMove" data-ev="click" data-args='[-1]'>Previous month</button>
-      <button type="button" class="ghost small" id="cal-now" data-act="calMove" data-ev="click" data-args='[0]'>Today</button>
-      <button type="button" class="ghost small" id="cal-next" data-act="calMove" data-ev="click" data-args='[1]'>Next month</button>
-      <select id="cal-workspace" aria-label="Filter calendar by workspace" data-act="renderCal" data-ev="change"><option value="">All posts</option><option value="personal">Personal posts</option></select>
-      <span class="meta-text">Select an empty date to plan a post.</span>
-    </div>
-    <div class="cal" id="cal"></div>
-    <h2 class="sectitle">Weekly plan</h2>
-    <p class="sub mb3">Sample weekly plan.</p>
-    <div class="list" id="week"></div>
-  </section>
-
-  <section id="s-accounts" class="section">
-    <div class="pagehead">
-      <div><h2 class="pagetitle">Social accounts</h2><p class="sub">Add and organize the accounts you use in posts. Manage provider access and reconnect accounts under Connections.</p></div>
-      <div class="row shell-page-actions">
-        <button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["connect"]'>Manage connections</button>
-        <button type="button" class="btn" id="add-account-btn">Add account</button>
-      </div>
-    </div>
-    <p class="hintline" id="account-sample-note" hidden>Sample accounts let you explore without connecting anything. Use <strong>Add account</strong> to save your own handle, then open Connections to set up provider access.</p>
-    <div class="workspace-form-band account-workbench"><div class="toolbar"><input id="acc-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search accounts" placeholder="Search accounts" data-act="debouncedRender" data-ev="input" data-args='["renderAccounts"]'><select id="acc-group" aria-label="Filter by category" data-act="renderAccounts" data-ev="change"><option value="">All categories</option><option value="video">Video</option><option value="text">Text</option><option value="chat">Messaging</option></select>
-      <select id="acc-conn" aria-label="Filter by connection status" data-act="renderAccounts" data-ev="change"><option value="">All statuses</option><option value="connected">Connected</option><option value="local_mark">Marked locally</option><option value="manual">Manual only</option><option value="disconnected">Not connected</option></select>
-      <span class="resultcount" id="acc-count" role="status"></span></div>
-    <div class="list" id="accounts-list"></div>
-  </div>
 </section>
-
-  <section id="s-connect" class="section">
-    <div class="pagehead">
-      <div><h2 class="pagetitle">Connections</h2><p class="sub">Sign in through each account’s provider. Do not enter your social account password here.</p></div>
-      <div class="row shell-page-actions">
-        <button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["accounts"]'>Back to accounts</button>
-      </div>
-    </div>
-    <div class="panel mb6">
-      <div class="fwmed">BulkPublish</div>
-      <div class="desc statusline" id="connect-summary"></div>
-      <div class="row">
-        <a class="btn" href="https://app.bulkpublish.com" target="_blank" rel="noopener">Open BulkPublish</a>
-        <a class="ghost" href="CONNECT-TEAM.md" target="_blank" rel="noopener noreferrer">Connections and team guide</a>
-        <a class="ghost" href="ONBOARDING.md" target="_blank" rel="noopener noreferrer">Getting started</a>
-        <button type="button" class="ghost" data-act="openSettings" data-ev="click" data-args='[true]'>Sign in to the server</button>
-      </div>
-    </div>
-    <div class="workspace-form-band account-workbench"><div class="toolbar">
-      <input id="conn-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search platforms" placeholder="Search platforms, e.g. Pinterest" data-act="debouncedRender" data-ev="input" data-args='["renderConnect"]'>
-      <select id="conn-filter" aria-label="Filter by connection status" data-act="renderConnect" data-ev="change">
-        <option value="">All platforms</option>
-        <option value="connected">Connected</option>
-        <option value="local_mark">Marked locally</option>
-        <option value="manual">Manual only</option>
-        <option value="reconnect_needed">Reconnect required</option>
-        <option value="disconnected">Not connected</option>
-      </select>
-      <span class="resultcount" id="conn-count" role="status"></span>
-      <button type="button" class="ghost small" data-act="addAccountConnect" data-ev="click" data-args='["$this"]'>Add another account</button>
-    </div>
-    <div class="list" id="connect-list"></div>
-  </div>
+<section id="s-queue" class="section">
+<div class="pagehead"><div><h2 class="pagetitle">Post queue</h2><p class="sub">Plan, review, and reopen drafts. Ready does not mean published.</p></div></div>
+<div class="workspace-planner-head"><div class="plan-switch" role="group" aria-label="Planning views"><button type="button" data-plan-view="queue" aria-pressed="true">Queue</button><button type="button" data-plan-view="calendar" aria-pressed="false">Calendar</button><button type="button" data-plan-view="review" aria-pressed="false">In review</button></div><button type="button" class="btn" data-act="openSection" data-ev="click" data-args='["composer"]'>New post</button></div>
+<button type="button" class="ghost small qfilter-btn" id="q-filter-toggle" aria-controls="q-toolbar q-chips" aria-expanded="false" data-act="toggleQueueFilter" data-ev="click" data-args='["$this"]'>Filters</button>
+<div class="toolbar" id="q-toolbar">
+<input id="q-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search posts" placeholder="Search posts" data-act="debouncedRender" data-ev="input" data-args='["renderPosts"]'>
+<select id="q-filter" class="sr-only" tabindex="-1" aria-label="Filter by status" data-act="renderPosts" data-ev="change"><option value="">All statuses</option><option value="draft">Draft</option><option value="review">In review</option><option value="ready">Ready</option><option value="posted">Posted</option></select>
+<select id="q-platform" aria-label="Filter by platform" data-act="renderPosts" data-ev="change"><option value="">All platforms</option></select>
+<select id="q-sort" aria-label="Sort" data-act="renderPosts" data-ev="change">
+<option value="date" selected>Post date</option>
+<option value="manual">Manual order</option>
+<option value="new">Newest first</option>
+<option value="platform">Platform</option>
+<option value="status">Status</option>
+</select>
+<select id="q-workspace" aria-label="Filter by workspace" data-act="setQueueWorkspace" data-ev="change"><option value="">All posts</option><option value="personal">Personal posts</option></select>
+<select id="q-assignee" aria-label="Filter by assignee" data-act="setQueueAssignee" data-ev="change" hidden><option value="">All assignees</option></select>
+<button type="button" class="ghost small" id="q-recycle-btn" aria-pressed="false" data-act="toggleRecycleOnly" data-ev="click">Repeating posts</button>
+</div>
+<div class="chips mb4" id="q-chips" role="group" aria-label="Status filter"></div>
+<div class="row mb4" id="q-summary"><span class="resultcount" id="q-count" role="status"></span></div>
+<div class="row mb4" id="q-day-scope" tabindex="-1" hidden><strong></strong><button type="button" class="ghost small" id="q-date-clear" data-act="clearQueueDate" data-ev="click">Clear date</button></div>
+<div class="bulkbar" id="bulkbar" role="region" aria-label="Actions for selected posts"></div>
+<div class="list" id="posts"></div>
+<h2 class="sectitle">Client share links</h2>
+<p class="sub mb3">See client comments and approvals or revoke a share link</p>
+<div class="row mb4" id="share-refresh-row"><button type="button" class="ghost small" data-act="loadShareLinks" data-ev="click">Refresh</button></div>
+<div class="list" id="share-links-list"></div>
+<h2 class="sectitle">Publishing status</h2>
+<p class="sub mb3">See which posts the server published, which need manual publishing and why a post failed</p>
+<div class="list" id="publish-queue"></div>
 </section>
-
+<section id="s-calendar" class="section">
+<div class="pagehead"><div><h2 class="pagetitle">Calendar</h2><p class="sub" id="cal-title"></p></div></div>
+<div class="workspace-planner-head"><div class="plan-switch" role="group" aria-label="Planning views"><button type="button" data-plan-view="queue" aria-pressed="false">Queue</button><button type="button" data-plan-view="calendar" aria-pressed="true">Calendar</button><button type="button" data-plan-view="review" aria-pressed="false">In review</button></div><button type="button" class="btn" data-act="openSection" data-ev="click" data-args='["composer"]'>New post</button></div>
+<div class="row mb4">
+<span class="chips" role="group" aria-label="Calendar view"><button type="button" class="chipbtn" id="cal-view-month" aria-pressed="true" data-act="setCalView" data-ev="click" data-args='["month"]'>Month</button><button type="button" class="chipbtn" id="cal-view-week" aria-pressed="false" data-act="setCalView" data-ev="click" data-args='["week"]'>Week</button></span>
+<button type="button" class="ghost small" id="cal-prev" data-act="calMove" data-ev="click" data-args='[-1]'>Previous month</button>
+<button type="button" class="ghost small" id="cal-now" data-act="calMove" data-ev="click" data-args='[0]'>Today</button>
+<button type="button" class="ghost small" id="cal-next" data-act="calMove" data-ev="click" data-args='[1]'>Next month</button>
+<select id="cal-workspace" aria-label="Filter calendar by workspace" data-act="renderCal" data-ev="change"><option value="">All posts</option><option value="personal">Personal posts</option></select>
+<span class="meta-text">Select an empty date to plan a post</span>
+</div>
+<div class="cal" id="cal"></div>
+<h2 class="sectitle">Weekly plan</h2>
+<p class="sub mb3">Sample weekly plan</p>
+<div class="list" id="week"></div>
+</section>
+<section id="s-accounts" class="section">
+<div class="pagehead">
+<div><h2 class="pagetitle">Social accounts</h2><p class="sub">Add and organize the accounts you use in posts. Manage provider access and reconnect accounts under Connections.</p></div>
+<div class="row shell-page-actions">
+<button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["connect"]'>Manage connections</button>
+<button type="button" class="btn" id="add-account-btn">Add account</button>
+</div>
+</div>
+<p class="hintline" id="account-sample-note" hidden>Sample accounts let you explore without connecting anything. Use <strong>Add account</strong> to save your own handle, then open Connections to set up provider access.</p>
+<div class="workspace-form-band account-workbench"><div class="toolbar"><input id="acc-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search accounts" placeholder="Search accounts" data-act="debouncedRender" data-ev="input" data-args='["renderAccounts"]'><select id="acc-group" aria-label="Filter by category" data-act="renderAccounts" data-ev="change"><option value="">All categories</option><option value="video">Video</option><option value="text">Text</option><option value="chat">Messaging</option></select>
+<select id="acc-conn" aria-label="Filter by connection status" data-act="renderAccounts" data-ev="change"><option value="">All statuses</option><option value="connected">Connected</option><option value="local_mark">Marked locally</option><option value="manual">Manual only</option><option value="disconnected">Not connected</option></select>
+<span class="resultcount" id="acc-count" role="status"></span></div>
+<div class="list" id="accounts-list"></div>
+</div>
+</section>
+<section id="s-connect" class="section">
+<div class="pagehead">
+<div><h2 class="pagetitle">Connections</h2><p class="sub">Sign in through each account’s provider. Do not enter your social account password here.</p></div>
+<div class="row shell-page-actions">
+<button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["accounts"]'>Back to accounts</button>
+</div>
+</div>
+<div class="panel mb6">
+<div class="fwmed">BulkPublish</div>
+<div class="desc statusline" id="connect-summary"></div>
+<div class="row">
+<a class="btn" href="https://app.bulkpublish.com" target="_blank" rel="noopener">Open BulkPublish</a>
+<a class="ghost" href="CONNECT-TEAM.md" target="_blank" rel="noopener noreferrer">Connections and team guide</a>
+<a class="ghost" href="ONBOARDING.md" target="_blank" rel="noopener noreferrer">Getting started</a>
+<button type="button" class="ghost" data-act="openSettings" data-ev="click" data-args='[true]'>Sign in to the server</button>
+</div>
+</div>
+<div class="workspace-form-band account-workbench"><div class="toolbar">
+<input id="conn-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search platforms" placeholder="Search platforms" data-act="debouncedRender" data-ev="input" data-args='["renderConnect"]'>
+<select id="conn-filter" aria-label="Filter by connection status" data-act="renderConnect" data-ev="change">
+<option value="">All platforms</option>
+<option value="connected">Connected</option>
+<option value="local_mark">Marked locally</option>
+<option value="manual">Manual only</option>
+<option value="reconnect_needed">Reconnect required</option>
+<option value="disconnected">Not connected</option>
+</select>
+<span class="resultcount" id="conn-count" role="status"></span>
+<button type="button" class="ghost small" data-act="addAccountConnect" data-ev="click" data-args='["$this"]'>Add another account</button>
+</div>
+<div class="list" id="connect-list"></div>
+</div>
+</section>
 <section id="s-outreach" class="section">
 <div class="pagehead"><div><h2 class="pagetitle">Brand outreach</h2><p class="sub">Log messages you sent elsewhere. Follow up after 3 days, then 4 days after the first follow-up.</p></div></div>
-<div class="workspace-context-links" aria-label="Messaging workflows"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["whatsapp"]'>WhatsApp automation</button></div>
+<div class="workspace-context-links" aria-label="Messaging workflows"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["whatsapp"]'>WhatsApp automation</button><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["contacts"]'>Contacts</button></div>
 <div class="workspace-form-band"><h3>Record a sent message</h3>
 <div class="row row-end">
 <div class="grow200"><label class="flabel" for="o-brand">Brand username</label>
-<input id="o-brand" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Brand username" placeholder="@brand"></div>
+<input id="o-brand" autocomplete="off" autocapitalize="off" spellcheck="false" required placeholder="@brand"></div>
 <div><label class="flabel" for="o-date">Message date</label>
-<input id="o-date" type="date" aria-label="Message date" class="wauto"></div>
+<input id="o-date" type="date" class="wauto"></div>
 <div><label class="flabel" for="o-from">Sending account</label>
-<select id="o-from" aria-label="Sending account" class="wauto"><option value="">Choose an account</option></select>
+<select id="o-from" class="wauto"><option value="">Choose an account</option></select>
 <button type="button" class="plain" id="o-open-accounts" hidden data-act="openSection" data-ev="click" data-args='["accounts"]'>Add a sending account</button></div>
 <div class="flex1"><label class="flabel" for="o-issue">Website issue</label>
-<input id="o-issue" autocomplete="off" aria-label="Website issue" placeholder="Example: The menu page loads slowly"></div>
+<input id="o-issue" autocomplete="off" placeholder="e.g. Slow menu page"></div>
 <button type="button" class="btn" data-act="addOutreach" data-ev="click">Record sent message</button>
 </div>
 </div>
 <div class="toolbar">
 <input id="o-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search brands" placeholder="Search brands" data-act="debouncedRender" data-ev="input" data-args='["renderOutreach"]'>
-<select id="o-filter" aria-label="Filter by status" data-act="renderOutreach" data-ev="change"><option value="">All statuses</option><option value="due">Follow-up due</option><option value="sent">Message sent</option><option value="followup">Follow-up 1</option><option value="followup2">Follow-up 2</option><option value="replied">Replied</option><option value="closed">Closed</option></select>
+<select id="o-filter" aria-label="Filter by status" data-act="renderOutreach" data-ev="change"><option value="">All statuses</option><option value="due">Follow-up due</option><option value="sent">Message sent</option><option value="followup">Follow-up 1</option><option value="followup2">Follow-up 2</option><option value="replied">Replied</option><option value="closed">Closed</option><option value="blocked">Do not contact</option></select>
 <select id="o-sort" aria-label="Sort" data-act="renderOutreach" data-ev="change"><option value="due">Follow-up due first</option><option value="new">Newest first</option><option value="old">Oldest first</option><option value="brand">Brand name</option></select>
 <span class="resultcount" id="o-count" role="status"></span>
 </div>
@@ -374,16 +378,16 @@
 <div class="row row-end">
 <div class="grow160"><label class="flabel" for="in-platform">Platform</label>
 <select id="in-platform" aria-label="Inbox platform"></select></div>
-<div class="grow160"><label class="flabel" for="in-account">Account</label>
-<select id="in-account" aria-label="Receiving account"></select></div>
+<div class="grow160"><label class="flabel" for="in-account">Receiving account</label>
+<select id="in-account"></select></div>
 <div class="grow160"><label class="flabel" for="in-sender">Sender</label>
-<input id="in-sender" autocomplete="off" aria-label="Sender" placeholder="@brand or name"></div>
+<input id="in-sender" autocomplete="off" placeholder="@brand or name"></div>
 <div class="grow2-200"><label class="flabel" for="in-message">Message</label>
-<input id="in-message" autocomplete="off" aria-label="Message" placeholder="Enter the message"></div>
-<button type="button" class="btn" data-act="addInbox" data-ev="click">Add</button>
+<input id="in-message" autocomplete="off" placeholder="Paste message"></div>
+<button type="button" class="btn" data-act="addInbox" data-ev="click">Log message</button>
 </div>
 <div class="toolbar">
-<input id="in-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search inbox" placeholder="Search messages, senders or accounts" data-act="debouncedRender" data-ev="input" data-args='["renderInbox"]'>
+<input id="in-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search inbox" placeholder="Search inbox" data-act="debouncedRender" data-ev="input" data-args='["renderInbox"]'>
 <select id="in-filter" aria-label="Filter inbox by status" data-act="renderInbox" data-ev="change">
 <option value="">All statuses</option><option value="new">New</option>
 <option value="read">Read</option><option value="replied">Reply recorded</option>
@@ -392,112 +396,107 @@
 </div>
 <div class="list" id="inbox-list"></div>
 </section>
-
-
-  <section id="s-analytics" class="section">
-    <div class="pagehead"><div><h2 class="pagetitle">Analytics</h2><p class="sub">Compare performance and see which figures were recorded manually.</p></div></div>
-    <div class="workspace-context-links"><a class="ghost" href="#record-metrics-title" data-in-page="record-metrics-title">Record metrics</a></div>
-    <div class="workspace-form-band analytics-workbench">
-    <div class="an-range" role="group" aria-label="Date range">
-      <button type="button" class="chipbtn" data-range="7" aria-pressed="false" data-act="setAnalyticsRange" data-ev="click" data-args='[7]'>7 days</button>
-      <button type="button" class="chipbtn" data-range="30" aria-pressed="true" data-act="setAnalyticsRange" data-ev="click" data-args='[30]'>30 days</button>
-      <button type="button" class="chipbtn" data-range="0" aria-pressed="false" data-act="setAnalyticsRange" data-ev="click" data-args='[0]'>All time</button>
-      <span class="spacer"></span>
-      <button type="button" class="ghost small" data-act="refreshLiveAnalytics" data-ev="click" data-args='["$this"]'>Refresh live data</button>
-    </div>
-    <div id="analytics-refresh-status" class="workspace-form-band" hidden>
-      <p id="analytics-refresh-message" class="sub" role="status" aria-live="polite"></p>
-      <div class="workspace-context-links">
-        <button type="button" class="ghost small" data-act="openSection" data-ev="click" data-args='["connect"]'>Open Connections</button>
-        <button type="button" class="ghost small" data-act="openSettings" data-ev="click" data-args='[true]'>Open Settings</button>
-        <a class="ghost small" href="#record-metrics-title" data-in-page="record-metrics-title">Record metrics manually</a>
-      </div>
-    </div>
-    <div class="strip" id="an-totals"></div>
-    <div class="an-grid" id="an-cards"></div>
-    <div id="an-detail"></div>
-    <h2 class="sectitle">Platform comparison</h2>
-    <div class="an-tablewrap" id="an-compare"></div>
-    </div>
-    <div class="workspace-form-band analytics-entry">
-    <h2 class="sectitle" id="record-metrics-title" tabindex="-1">Record metrics</h2>
-    <p class="sub">Dates use Karachi time. Leave unknown metrics blank.</p>
-    <div class="row row-end6">
-      <div><label class="flabel" for="a-platform">Platform</label>
-      <select id="a-platform" aria-label="Platform" class="wauto"></select></div>
-      <div><label class="flabel" for="a-date">Date</label>
-      <input id="a-date" type="date" aria-label="Record date" class="wauto"></div>
-      <div><label class="flabel" for="a-account">Account</label>
-      <select id="a-account" aria-label="Account" class="w170"></select>
-      <p class="hintline">Manage accounts in Social accounts.</p></div>
-      <div><label class="flabel" for="a-followers">Followers</label>
-      <input id="a-followers" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Followers" placeholder="Followers" class="w130"></div>
-      <div><label class="flabel" for="a-reach">Reach (last 7 days)</label>
-      <input id="a-reach" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Reach (last 7 days)" placeholder="Reach (7 days)" class="w130"></div>
-      <div><label class="flabel" for="a-engagement">Engagement (last 7 days)</label>
-      <input id="a-engagement" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Engagement (last 7 days)" placeholder="Likes + comments" class="w140"></div>
-      <div><label class="flabel" for="a-posts">Posts (last 7 days)</label>
-      <input id="a-posts" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Posts (last 7 days)" placeholder="Posts" class="w110"></div>
-      <button type="button" class="btn" data-act="addStat" data-ev="click">Save</button><button type="button" class="ghost" id="a-cancel-edit" data-act="cancelStatEdit" data-ev="click" hidden>Cancel edit</button>
-    </div>
-    </div>
-    <div class="toolbar">
-      <input id="a-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search records" placeholder="Search records" data-act="debouncedRender" data-ev="input" data-args='["renderStats"]'>
-      <select id="a-filter" aria-label="Filter by platform" data-act="renderStats" data-ev="change"><option value="">All platforms</option></select>
-      <select id="a-sort" aria-label="Sort" data-act="renderStats" data-ev="change"><option value="new">Newest records first</option><option value="followers">Most followers first</option><option value="reach">Highest reach first</option></select>
-      <button type="button" class="ghost small" data-act="exportAnalyticsCSV" data-ev="click" disabled>Export CSV</button>
-      <span class="resultcount" id="a-count" role="status"></span>
-    </div>
-    <div id="analytics-future" hidden></div>
-    <div class="list" id="stats"></div>
-  </section>
-
-
-  <section id="s-whatsapp" class="section">
-    <div class="pagehead"><div><h2 class="pagetitle">WhatsApp</h2><p class="sub">Read conversations in your workspace. Manage the connection and automation below.</p></div></div>
-    <div id="wa-inbox-mount"></div>
-    <div class="panel wa-setup" data-wa-state="unchecked">
-      <div class="wa-setup-head"><div><h3>Connect the companion service</h3>
-        <p class="hintline">Live messages require a verified number in Meta WhatsApp Business.</p></div>
-        <div id="wa-ready-action"></div></div>
-      <div class="row row-end">
-        <div class="grow2-200"><label class="flabel" for="wa-url">Service URL</label>
-        <input id="wa-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="WhatsApp service URL" placeholder="http://localhost:4000"></div>
-        <button type="button" class="btn" data-act="saveWhatsAppUrl" data-ev="click" data-args='["$this"]'>Save and check</button>
-        <button type="button" class="ghost" data-act="checkWhatsApp" data-ev="click" data-args='["$this"]'>Check again</button>
-      </div>
-      <div class="desc statusline" id="wa-status" role="status">Status not checked.</div>
-      <div class="list" id="wa-facts"></div>
-    </div>
-    <details class="wa-guide"><summary>Set up the WhatsApp tool</summary>
-    <ol class="steps">
-      <li>In a terminal, open the tool folder: <code>cd whatsapp-tool</code></li>
-      <li><code>npm install</code> then run <code>npm run build</code></li>
-      <li><code>apps/api/.env.example</code> to <code>apps/api/.env</code> and set <code>OWNER_EMAIL</code>, <code>OWNER_PASSWORD</code>, <code>JWT_SECRET</code> in that file</li>
-      <li><code>npm start</code> . The dashboard is available at <code>http://localhost:4000</code> .</li>
-      <li>In dashboard settings, connect your WhatsApp number through the Meta Cloud API.</li>
-    </ol>
-    <div id="wa-manual-action"><a class="ghost" id="wa-open" href="http://localhost:4000/" target="_blank" rel="noopener noreferrer">Open dashboard</a></div>
-    </details>
-    <details class="wa-guide"><summary>What the companion inbox can do</summary>
-    <div class="list">
-      <div class="item"><div class="main"><div class="title">Owner inbox</div><div class="desc">A configured workspace can read conversations above. Use the companion dashboard to reply, manage orders, or change automation.</div></div></div>
-      <div class="item"><div class="main"><div class="title">Reply drafts</div><div class="desc">In draft mode, approve replies before they are sent.</div></div></div>
-      <div class="item"><div class="main"><div class="title">Shopping in chat</div><div class="desc">Customers can browse products and build a cart in WhatsApp. Orders require your confirmation.</div></div></div>
-      <div class="item"><div class="main"><div class="title">Payment review</div><div class="desc">Compare the payment screenshot against the order amount and time. Orders require approval.</div></div></div>
-      <div class="item"><div class="main"><div class="title">Voice notes and photos</div><div class="desc">Review voice notes and match photos to your catalog.</div></div></div>
-      <div class="item"><div class="main"><div class="title">Manual takeover</div><div class="desc">Taking over a chat pauses automation. Sending a manual reply or choosing to resume starts automation again.</div></div></div>
-      <div class="item"><div class="main"><div class="title">Reply language</div><div class="desc">The separate WhatsApp assistant defaults to Urdu written in Latin script and can reply in English to English messages.</div></div></div>
-    </div>
-    </details>
-    <p class="sub">The tool runs in test mode and sends no real messages until you connect a number. See <code>whatsapp-tool/README.md</code> for details.</p>
-  </section>
-
+<section id="s-analytics" class="section">
+<div class="pagehead"><div><h2 class="pagetitle">Analytics</h2><p class="sub">Compare performance and see which figures were recorded manually</p></div></div>
+<div class="workspace-context-links"><a class="ghost" href="#record-metrics-title" data-in-page="record-metrics-title">Record metrics</a></div>
+<div class="workspace-form-band analytics-workbench">
+<div class="an-range" role="group" aria-label="Date range">
+<button type="button" class="chipbtn" data-range="7" aria-pressed="false" data-act="setAnalyticsRange" data-ev="click" data-args='[7]'>7 days</button>
+<button type="button" class="chipbtn" data-range="30" aria-pressed="true" data-act="setAnalyticsRange" data-ev="click" data-args='[30]'>30 days</button>
+<button type="button" class="chipbtn" data-range="0" aria-pressed="false" data-act="setAnalyticsRange" data-ev="click" data-args='[0]'>All time</button>
+<span class="spacer"></span>
+<button type="button" class="ghost small" data-act="refreshLiveAnalytics" data-ev="click" data-args='["$this"]'>Refresh live data</button>
+</div>
+<div id="analytics-refresh-status" class="workspace-form-band" hidden>
+<p id="analytics-refresh-message" class="sub" role="status" aria-live="polite"></p>
+<div class="workspace-context-links">
+<button type="button" class="ghost small" data-act="openSection" data-ev="click" data-args='["connect"]'>Open connections</button>
+<button type="button" class="ghost small" data-act="openSettings" data-ev="click" data-args='[true]'>Open settings</button>
+<a class="ghost small" href="#record-metrics-title" data-in-page="record-metrics-title">Record metrics manually</a>
+</div>
+</div>
+<div class="strip" id="an-totals"></div>
+<div class="an-grid" id="an-cards"></div>
+<div id="an-detail"></div>
+<h2 class="sectitle">Platform comparison</h2>
+<div class="an-tablewrap" id="an-compare"></div>
+</div>
+<div class="workspace-form-band analytics-entry">
+<h2 class="sectitle" id="record-metrics-title" tabindex="-1">Record metrics</h2>
+<p class="sub">Dates use Karachi time. Leave unknown metrics blank.</p>
+<div class="row row-end6">
+<div><label class="flabel" for="a-platform">Platform</label>
+<select id="a-platform" class="wauto"></select></div>
+<div><label class="flabel" for="a-date">Date</label>
+<input id="a-date" type="date" aria-label="Record date" class="wauto"></div>
+<div><label class="flabel" for="a-account">Account</label>
+<select id="a-account" class="w170"></select>
+<p class="hintline">Manage accounts in Social accounts</p></div>
+<div><label class="flabel" for="a-followers">Followers</label>
+<input id="a-followers" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" required placeholder="Followers" class="w130"></div>
+<div><label class="flabel" for="a-reach">Reach (7d)</label>
+<input id="a-reach" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Reach (7d)" class="w130"></div>
+<div><label class="flabel" for="a-engagement">Engagement (7d)</label>
+<input id="a-engagement" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Likes + comments" class="w140"></div>
+<div><label class="flabel" for="a-posts">Posts (7d)</label>
+<input id="a-posts" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Posts" class="w110"></div>
+<button type="button" class="btn" data-act="addStat" data-ev="click">Save</button><button type="button" class="ghost" id="a-cancel-edit" data-act="cancelStatEdit" data-ev="click" hidden>Cancel edit</button>
+</div>
+</div>
+<div class="toolbar">
+<input id="a-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search records" placeholder="Search records" data-act="debouncedRender" data-ev="input" data-args='["renderStats"]'>
+<select id="a-filter" aria-label="Filter by platform" data-act="renderStats" data-ev="change"><option value="">All platforms</option></select>
+<select id="a-sort" aria-label="Sort" data-act="renderStats" data-ev="change"><option value="new">Newest records first</option><option value="followers">Most followers first</option><option value="reach">Highest reach first</option></select>
+<button type="button" class="ghost small" data-act="exportAnalyticsCSV" data-ev="click" disabled>Export CSV</button>
+<span class="resultcount" id="a-count" role="status"></span>
+</div>
+<div id="analytics-future" hidden></div>
+<div class="list" id="stats"></div>
+</section>
+<section id="s-whatsapp" class="section">
+<div class="pagehead"><div><h2 class="pagetitle">WhatsApp</h2><p class="sub">Read conversations in your workspace. Manage the connection and automation below.</p></div></div>
+<div id="wa-inbox-mount"></div>
+<div class="panel wa-setup" data-wa-state="unchecked">
+<div class="wa-setup-head"><div><h3>Connect the companion service</h3>
+<p class="hintline">Live messages require a verified number in Meta WhatsApp Business</p></div>
+<div id="wa-ready-action"></div></div>
+<div class="row row-end">
+<div class="grow2-200"><label class="flabel" for="wa-url">Service URL</label>
+<input id="wa-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="WhatsApp service URL" placeholder="http://localhost:4000"></div>
+<button type="button" class="btn" data-act="saveWhatsAppUrl" data-ev="click" data-args='["$this"]'>Save and check</button>
+<button type="button" class="ghost" data-act="checkWhatsApp" data-ev="click" data-args='["$this"]'>Check again</button>
+</div>
+<div class="desc statusline" id="wa-status" role="status">Status not checked</div>
+<div class="list" id="wa-facts"></div>
+</div>
+<details class="wa-guide"><summary>Set up the WhatsApp tool</summary>
+<ol class="steps">
+<li>In a terminal, open the tool folder: <code>cd whatsapp-tool</code></li>
+<li><code>npm install</code> then run <code>npm run build</code></li>
+<li>Copy <code>apps/api/.env.example</code> to <code>apps/api/.env</code> and set <code>OWNER_EMAIL</code>, <code>OWNER_PASSWORD</code>, <code>JWT_SECRET</code> in that file</li>
+<li><code>npm start</code>. The dashboard is available at <code>http://localhost:4000</code>.</li>
+<li>In dashboard settings, connect your WhatsApp number through the Meta Cloud API.</li>
+</ol>
+<div id="wa-manual-action"><a class="ghost" id="wa-open" href="http://localhost:4000/" target="_blank" rel="noopener noreferrer">Open dashboard</a></div>
+</details>
+<details class="wa-guide"><summary>What the companion inbox can do</summary>
+<div class="list">
+<div class="item"><div class="main"><div class="title">Owner inbox</div><div class="desc">A configured workspace can read conversations above. Use the companion dashboard to reply, manage orders, or change automation.</div></div></div>
+<div class="item"><div class="main"><div class="title">Reply drafts</div><div class="desc">In draft mode, approve replies before they are sent.</div></div></div>
+<div class="item"><div class="main"><div class="title">Shopping in chat</div><div class="desc">Customers can browse products and build a cart in WhatsApp. Orders require your confirmation.</div></div></div>
+<div class="item"><div class="main"><div class="title">Payment review</div><div class="desc">Compare the payment screenshot against the order amount and time. Orders require approval.</div></div></div>
+<div class="item"><div class="main"><div class="title">Voice notes and photos</div><div class="desc">Review voice notes and match photos to your catalog.</div></div></div>
+<div class="item"><div class="main"><div class="title">Manual takeover</div><div class="desc">Taking over a chat pauses automation. Sending a manual reply or choosing to resume starts automation again.</div></div></div>
+<div class="item"><div class="main"><div class="title">Reply language</div><div class="desc">The separate WhatsApp assistant defaults to Urdu written in Latin script and can reply in English to English messages.</div></div></div>
+</div>
+</details>
+<p class="sub">The tool runs in test mode and sends no real messages until you connect a number. See <code>whatsapp-tool/README.md</code> for details.</p>
+</section>
 <section id="s-team" class="section">
 <div class="pagehead">
 <div>
 <div lang="en" class="employee-copy"><h2 class="pagetitle">Team members</h2>
-<p class="sub">Keep on-device assignments separate from shared workspace access.</p></div>
+<p class="sub">Keep on-device assignments separate from shared workspace access</p></div>
 </div>
 <button type="button" class="btn" id="emp-open" lang="en" aria-haspopup="dialog" aria-controls="emp-dialog" aria-describedby="local-assignment-scope" data-act="toggleEmployeeForm" data-ev="click">Add local assignee</button>
 </div>
@@ -516,12 +515,12 @@
 <div class="team-server-entry" id="team-server-entry"><button type="button" class="btn" data-act="openSettings" data-ev="click" data-args='[true]'>Sign in to the server</button></div>
 <div id="team-online-controls" hidden><div class="row mb3">
 <label class="flabel nomargin" for="team-ws-select">Select a workspace</label>
-<select id="team-ws-select" aria-label="Select a workspace" class="sel-ws" data-act="switchWorkspace" data-ev="change" data-args='["$value"]'>
+<select id="team-ws-select" class="sel-ws" data-act="switchWorkspace" data-ev="change" data-args='["$value"]'>
 <option value="">Sign in to load workspaces</option>
 </select>
 </div>
 <div class="row">
-<input id="team-new-ws" required autocapitalize="words" aria-label="New workspace name" placeholder="Workspace name, e.g. Pixel2Tech" class="grow200">
+<input id="team-new-ws" required autocapitalize="words" aria-label="New workspace name" placeholder="Workspace name" class="grow200">
 <button type="button" class="ghost" data-act="createWorkspace" data-ev="click" data-args='["$this"]'>Create workspace</button>
 <button type="button" class="ghost" data-act="loadTeam" data-ev="click" data-args='["$this"]'>Refresh</button>
 </div>
@@ -546,231 +545,248 @@
 <button type="button" class="ghost" data-act="acceptInvite" data-ev="click" data-args='["$this"]'>Join workspace</button>
 </div></details>
 <h2 class="sectitle">Members</h2>
-<div class="row mb4">
+<div class="row mb4" id="ws-actions">
 <button type="button" class="ghost" id="ws-rename-btn">Rename workspace</button>
 <button type="button" class="ghost" id="ws-leave-btn">Leave workspace</button>
-<button type="button" class="ghost" id="ws-delete-btn">Delete workspace</button>
+<button type="button" class="ghost danger-text" id="ws-delete-btn">Delete workspace</button>
 </div>
 <div class="list" id="team-list"></div>
+<div id="team-audit-wrap">
 <h2 class="sectitle">Activity log</h2>
 <p class="sub mb3">Connection, invitation, approval and role changes. Only admins and owners can view this log.</p>
 <div class="list" id="team-audit"></div>
 </div>
 </div>
+</div>
 </section>
-
-  <section id="s-library" class="section">
-    <div class="pagehead"><div><h2 class="pagetitle">Library</h2><p class="sub">Save reusable content.</p></div></div>
-    <div class="workspace-context-links" aria-label="Library shortcuts">
-      <a class="ghost" href="#library-backup-title" data-in-page="library-backup-title">Backups</a>
-      <a class="ghost" href="#backend-anchor" data-in-page="backend-anchor">Server settings</a>
-    </div>
-    <div class="toolbar"><input id="lib-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search library" placeholder="Search saved items" data-act="debouncedRender" data-ev="input" data-args='["renderLibrary"]'><span class="resultcount" id="lib-count" role="status"></span></div>
-    <h2 class="sectitle">Link in bio</h2>
-    <p class="sub mb3">Copy links to your profile. No page is published.</p>
-    <div class="row row-end">
-      <div class="grow160"><label class="flabel" for="bio-name">Link name</label>
-      <input id="bio-name" required autocapitalize="words" aria-label="Link name" placeholder="Name, e.g. Portfolio"></div>
-      <div class="grow2-200"><label class="flabel" for="bio-url">Link URL</label>
-      <input id="bio-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Link URL" placeholder="https://..."></div>
-      <button type="button" class="btn" data-act="addBio" data-ev="click">Add</button>
-      <button type="button" class="ghost" data-act="copyBio" data-ev="click">Copy all links</button>
-    </div>
-    <div class="list" id="bio-list"></div>
-    <h2 class="sectitle">Create a saved item</h2>
-    <p class="sub mb3">Backups include saved items.</p>
-    <div class="row mb4">
-      <select id="custom-kind" aria-label="Item type" class="wauto"><option value="hashtag">Hashtag set</option><option value="prompt">Prompt</option><option value="template">Caption template</option></select>
-      <input id="custom-name" autocomplete="off" aria-label="Item name" placeholder="Name" class="flex1">
-      <textarea id="custom-content" rows="2" aria-label="Item text" placeholder="Tags, prompt or caption" class="flex2"></textarea>
-      <button type="button" class="btn" data-act="addCustomItem" data-ev="click">Add</button>
-    </div>
-    <h2 class="sectitle">Hashtag sets</h2>
-    <div class="list" id="tags"></div>
-    <h2 class="sectitle">Captions and prompts</h2>
-    <div class="list" id="prompts"></div>
-    <h2 class="sectitle">Media links</h2>
-    <p class="sub mb3">Save HTTPS links for future posts.</p>
-    <div class="row mb4">
-      <input id="media-name" autocomplete="off" aria-label="Media name" placeholder="Name, e.g. Reel cover" class="flex1">
-      <input id="media-url" type="url" autocomplete="off" aria-label="Media link" placeholder="https://..." class="flex2">
-      <button type="button" class="btn" data-act="addMediaLink" data-ev="click">Add</button>
-    </div>
-    <div class="list" id="media-list"></div>
-    <h2 class="sectitle">Import and export CSV</h2>
-    <p class="sub mb3">Post CSVs omit Team posts and device files. Imports become personal drafts.</p>
-    <div class="row mb4">
-      <button type="button" class="ghost" data-act="exportCSV" data-ev="click" data-args='["posts"]'>Export personal posts CSV</button>
-      <button type="button" class="ghost" data-act="exportCSV" data-ev="click" data-args='["outreach"]'>Export brands CSV</button>
-      <label class="ghost importlabel filelabel">Import posts CSV<input type="file" accept=".csv" class="sr-file" data-act="importCSV" data-ev="change" data-args='["$this","posts"]'></label>
-      <label class="ghost importlabel filelabel">Import brands CSV<input type="file" accept=".csv" class="sr-file" data-act="importCSV" data-ev="change" data-args='["$this","outreach"]'></label>
-    </div>
-    <h2 class="sectitle">Notifications</h2>
-    <p class="sub mb3">Allow browser notifications for follow-ups and expiring connections.</p>
-    <div class="row mb4"><button type="button" class="ghost" data-act="enableNotifications" data-ev="click" data-args='["$this"]'>Enable notifications</button>
-    <span class="meta-text" id="notify-state" role="status"></span></div>
-    <h2 class="sectitle">Queue time slots</h2>
-      <p class="sub">Choose your daily posting slots. In Composer, use the next open slot to schedule a post.</p>
-      <div class="row"><input id="slot-times" aria-label="Queue times, separated by commas" placeholder="09:00, 13:00, 19:00">
-      <button type="button" class="btn" id="slot-save">Save time slots</button></div>
-      <h2 class="sectitle" id="library-backup-title" tabindex="-1">Data backup</h2>
-    <p class="sub mb4">Back up personal records. Team posts and sign-in settings are excluded. <span id="backup-note" role="status"></span></p>
-    <div class="row">
-      <button type="button" class="ghost" data-act="exportData" data-ev="click">Export backup</button>
-      <label class="ghost importlabel filelabel2">Import backup<input type="file" accept=".json" class="sr-file0" data-act="importData" data-ev="change" data-args='["$this"]'></label>
-      <button type="button" class="ghost" id="reset-data-btn">Clear local data</button>
-      <button type="button" class="ghost" id="delete-account-btn">Delete server account</button>
-    </div>
-    <h2 class="sectitle" id="backend-anchor" tabindex="-1">Server settings</h2>
-    <p class="sub mb4">Sign in to a running OmniSocial server to sync across devices. Otherwise, data stays in this browser.</p>
-    <div class="row row-end3">
-      <div class="grow2-220"><label class="flabel" for="be-url">Backend address</label>
-      <input id="be-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Backend address" placeholder="Server URL, e.g. https://omnisocial.onrender.com"></div>
-      <div class="grow160"><label class="flabel" for="be-email">Email</label>
-      <input id="be-email" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" required aria-label="Email" placeholder="Email"></div>
-      <div class="grow160"><label class="flabel" for="be-pass">Password</label>
-      <input id="be-pass" type="password" autocomplete="current-password" required aria-label="Password" placeholder="Password"></div>
-    </div>
-    <div class="row">
-      <button type="button" class="ghost" data-act="backendAuth" data-ev="click" data-args='["register","$this"]'>Create account</button>
-      <button type="button" class="ghost" data-act="backendAuth" data-ev="click" data-args='["login","$this"]'>Sign in</button>
-      <button type="button" class="btn" data-act="backendPush" data-ev="click" data-args='["$this"]'>Upload local data</button>
-      <button type="button" class="ghost" data-act="backendPull" data-ev="click" data-args='["$this"]'>Download server data</button>
-      <button type="button" class="ghost" data-act="backendLogout" data-ev="click">Sign out</button>
-      <button type="button" class="ghost" data-act="changePassword" data-ev="click" data-args='["$this"]'>Change password</button>
-      <button type="button" class="ghost" data-act="forgotPassword" data-ev="click" data-args='["$this"]'>Forgot password</button>
-      <button type="button" class="ghost" data-act="resetWithToken" data-ev="click" data-args='["$this"]'>Reset password with token</button>
-      <button type="button" class="ghost" data-act="verifyEmailFlow" data-ev="click" data-args='["$this"]'>Verify email</button>
-    </div>
-    <p class="sub mt3" id="be-status" role="status"></p>
-    <div id="sync-recovery" hidden><button type="button" class="ghost" data-act="exportData" data-ev="click">Export local backup</button></div>
-    <div id="sync-banner" class="sync-banner" hidden>
-      <p id="sync-banner-text" role="status"></p>
-      <div class="row">
-        <button type="button" class="btn" data-act="backendPull" data-ev="click" data-args='["$this"]'>Download server data</button>
-        <button type="button" class="ghost" id="sync-clear-btn" data-act="clearLocalForNewUser" data-ev="click">Clear old local data</button>
-        <button type="button" class="ghost" id="sync-mine-btn" data-act="claimLocalData" data-ev="click">This local data belongs to me</button>
-      </div>
-    </div>
-
-  </section>
+<section id="s-library" class="section">
+<div class="pagehead"><div><h2 class="pagetitle">Library</h2><p class="sub">Save reusable content</p></div></div>
+<div class="workspace-context-links" aria-label="Library shortcuts">
+<a class="ghost" href="#library-backup-title" data-in-page="library-backup-title">Backups</a>
+<a class="ghost" href="#backend-anchor" data-in-page="backend-anchor">Server settings</a>
+</div>
+<div class="toolbar"><input id="lib-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search library" placeholder="Search saved items" data-act="debouncedRender" data-ev="input" data-args='["renderLibrary"]'><span class="resultcount" id="lib-count" role="status"></span></div>
+<h2 class="sectitle">Link in bio</h2>
+<p class="sub mb3">Copy links to your profile. No page is published.</p>
+<div class="row row-end">
+<div class="grow160"><label class="flabel" for="bio-name">Link name</label>
+<input id="bio-name" required autocapitalize="words" placeholder="Name, e.g. Portfolio"></div>
+<div class="grow2-200"><label class="flabel" for="bio-url">Link URL</label>
+<input id="bio-url" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" required placeholder="https://, email or phone"></div>
+<button type="button" class="btn" data-act="addBio" data-ev="click">Add</button>
+<button type="button" class="ghost" id="copy-bio-btn" data-act="copyBio" data-ev="click">Copy all links</button>
+</div>
+<div class="list" id="bio-list"></div>
+<h2 class="sectitle">Create a saved item</h2>
+<p class="sub mb3">Backups include saved items</p>
+<div class="row mb4">
+<select id="custom-kind" aria-label="Item type" class="wauto"><option value="hashtag">Hashtag set</option><option value="prompt">Prompt</option><option value="template">Caption template</option></select>
+<input id="custom-name" autocomplete="off" aria-label="Item name" placeholder="Name" class="flex1">
+<textarea id="custom-content" rows="2" aria-label="Item text" placeholder="Tags, prompt or caption" class="flex2"></textarea>
+<button type="button" class="btn" data-act="addCustomItem" data-ev="click">Add</button>
+</div>
+<h2 class="sectitle">Hashtag sets</h2>
+<div class="list" id="tags"></div>
+<h2 class="sectitle">Captions and prompts</h2>
+<div class="list" id="prompts"></div>
+<h2 class="sectitle">Media links</h2>
+<p class="sub mb3">Save HTTPS links for future posts</p>
+<div class="row mb4">
+<input id="media-name" autocomplete="off" aria-label="Media name" placeholder="Name, e.g. Reel cover" class="flex1">
+<input id="media-url" type="url" autocomplete="off" aria-label="Media link" placeholder="https://..." class="flex2">
+<button type="button" class="btn" data-act="addMediaLink" data-ev="click">Add</button>
+</div>
+<div class="list" id="media-list"></div>
+<h2 class="sectitle">Import and export CSV</h2>
+<p class="sub mb3">Post CSVs omit Team posts and device files. Imports become personal drafts.</p>
+<div class="row mb4">
+<button type="button" class="ghost" data-act="exportCSV" data-ev="click" data-args='["posts"]'>Export personal posts CSV</button>
+<button type="button" class="ghost" data-act="exportCSV" data-ev="click" data-args='["outreach"]'>Export brands CSV</button>
+<label class="ghost importlabel filelabel">Import posts CSV<input type="file" accept=".csv" class="sr-file" data-act="importCSV" data-ev="change" data-args='["$this","posts"]'></label>
+<label class="ghost importlabel filelabel">Import brands CSV<input type="file" accept=".csv" class="sr-file" data-act="importCSV" data-ev="change" data-args='["$this","outreach"]'></label>
+</div>
+<h2 class="sectitle">Notifications</h2>
+<p class="sub mb3">Allow browser notifications for follow-ups and expiring connections</p>
+<div class="row mb4"><button type="button" class="ghost" data-act="enableNotifications" data-ev="click" data-args='["$this"]'>Enable notifications</button>
+<span class="meta-text" id="notify-state" role="status"></span></div>
+<h2 class="sectitle">Queue time slots</h2>
+<p class="sub">Choose your daily posting slots. In Composer, use the next open slot to schedule a post.</p>
+<div class="row"><input id="slot-times" aria-label="Queue times, separated by commas" placeholder="09:00, 13:00, 19:00">
+<button type="button" class="btn" id="slot-save">Save time slots</button></div>
+<h2 class="sectitle" id="library-backup-title" tabindex="-1">Data backup</h2>
+<p class="sub mb4">Back up personal records. Team posts and sign-in settings are excluded. <span id="backup-note" role="status"></span></p>
+<div class="row">
+<button type="button" class="ghost" data-act="exportData" data-ev="click">Export backup</button>
+<label class="ghost importlabel filelabel2">Import backup<input type="file" accept=".json" class="sr-file0" data-act="importData" data-ev="change" data-args='["$this"]'></label>
+<button type="button" class="ghost danger-text" id="reset-data-btn">Clear local data</button>
+<button type="button" class="ghost danger-text" id="delete-account-btn">Delete server account</button>
+</div>
+<h2 class="sectitle" id="backend-anchor" tabindex="-1">Server settings</h2>
+<p class="sub mb4">Sign in to a running OmniSocial server to sync across devices. Otherwise, data stays in this browser.</p>
+<div class="row row-end3">
+<div class="grow2-220"><label class="flabel" for="be-url">Backend address</label>
+<input id="be-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" required placeholder="Server URL, e.g. https://omnisocial.onrender.com"></div>
+<div class="grow160"><label class="flabel" for="be-email">Email</label>
+<input id="be-email" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" required placeholder="Email"></div>
+<div class="grow160"><label class="flabel" for="be-pass">Password</label>
+<input id="be-pass" type="password" autocomplete="current-password" required placeholder="Password"></div>
+</div>
+<div class="row">
+<button type="button" class="ghost" data-act="backendAuth" data-ev="click" data-args='["register","$this"]'>Create account</button>
+<button type="button" class="btn" id="be-signin-btn" data-act="backendAuth" data-ev="click" data-args='["login","$this"]'>Sign in</button>
+<button type="button" class="ghost" id="be-push-btn" data-act="backendPush" data-ev="click" data-args='["$this"]'>Upload local data</button>
+<button type="button" class="ghost" data-act="backendPull" data-ev="click" data-args='["$this"]'>Download server data</button>
+<button type="button" class="ghost" data-act="backendLogout" data-ev="click">Sign out</button>
+<button type="button" class="ghost" data-act="changePassword" data-ev="click" data-args='["$this"]'>Change password</button>
+<button type="button" class="ghost" data-act="forgotPassword" data-ev="click" data-args='["$this"]'>Forgot password</button>
+<button type="button" class="ghost" data-act="resetWithToken" data-ev="click" data-args='["$this"]'>Reset password with token</button>
+<button type="button" class="ghost" data-act="verifyEmailFlow" data-ev="click" data-args='["$this"]'>Verify email</button>
+</div>
+<p class="sub mt3" id="be-status" role="status"></p>
+<div id="sync-recovery" hidden><button type="button" class="ghost" data-act="exportData" data-ev="click">Export local backup</button></div>
+<div id="sync-banner" class="sync-banner" hidden>
+<p id="sync-banner-text" role="status"></p>
+<div class="row">
+<button type="button" class="btn" data-act="backendPull" data-ev="click" data-args='["$this"]'>Download server data</button>
+<button type="button" class="ghost" id="sync-clear-btn" data-act="clearLocalForNewUser" data-ev="click">Clear old local data</button>
+<button type="button" class="ghost" id="sync-mine-btn" data-act="claimLocalData" data-ev="click">This local data belongs to me</button>
+</div>
+</div>
+</section>
+<section id="s-contacts" class="section"></section>
+<section id="s-competitors" class="section"></section>
+<section id="s-sites" class="section"></section>
+<section id="s-campaigns" class="section"></section>
 </main>
 <nav id="bottomnav" aria-label="Primary navigation">
-  <button type="button" data-s="dashboard" class="active" aria-current="page"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#layout-grid"/></svg><span class="shell-bottom-label">Overview</span></button>
-  <button type="button" data-s="composer"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#square-pen"/></svg><span class="shell-bottom-label">Compose</span></button>
-  <button type="button" data-s="queue"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#list-ordered"/></svg><span class="shell-bottom-label">Plan</span><span class="bn" id="bn-queue"></span></button>
-  <button type="button" data-s="whatsapp"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#message-circle"/></svg><span class="shell-bottom-label">WhatsApp</span></button>
-  <button type="button" id="more-open" aria-haspopup="dialog" aria-controls="more-sheet"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#ellipsis"/></svg><span class="shell-bottom-label">More</span><span class="bn" id="bn-due"></span></button>
+<button type="button" data-s="dashboard" class="active" aria-current="page"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#layout-grid"/></svg><span class="shell-bottom-label">Overview</span></button>
+<button type="button" data-s="composer"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#square-pen"/></svg><span class="shell-bottom-label">Compose</span></button>
+<button type="button" data-s="queue"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#list-ordered"/></svg><span class="shell-bottom-label">Plan</span><span class="bn" id="bn-queue"></span></button>
+<button type="button" data-s="whatsapp"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#message-circle"/></svg><span class="shell-bottom-label">WhatsApp</span></button>
+<button type="button" id="more-open" aria-haspopup="dialog" aria-controls="more-sheet"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#ellipsis"/></svg><span class="shell-bottom-label">More</span><span class="bn" id="bn-due"></span></button>
 </nav>
 <dialog class="cmd" id="more-sheet" aria-labelledby="more-title">
-  <div class="row sheet-head"><h2 id="more-title" class="sheet-title">Workspace menu</h2><button type="button" class="ghost small" data-act="closeDialog" data-ev="click" data-args='["more-sheet"]' >Close</button></div>
-  <div class="cmd-list" id="more-list">
-    <div class="more-group" role="group" aria-label="Planning"><p>Planning</p><button type="button" class="cmd-item" data-more-section="calendar" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","calendar"]'>Calendar</button></div>
-    <div class="more-group" role="group" aria-label="Messaging"><p>Messaging</p><button type="button" class="cmd-item" data-more-section="outreach" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","outreach"]'>Outreach</button></div>
-    <div class="more-group" role="group" aria-label="Channels"><p>Channels</p>
-      <button type="button" class="cmd-item" data-more-section="accounts" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","accounts"]'>Accounts</button>
-      <button type="button" class="cmd-item" data-more-section="analytics" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","analytics"]'>Analytics</button></div>
-    <div class="more-group" role="group" aria-label="Workspace"><p>Workspace</p>
-      <button type="button" class="cmd-item" data-more-section="team" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","team"]'>Team</button>
-      <button type="button" class="cmd-item" data-more-section="library" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","library"]'>Library</button>
-      <button type="button" class="cmd-item" data-more-section="settings" data-act="closeAndSettings" data-ev="click" data-args='["more-sheet"]'>Settings</button></div>
-    <div class="more-group more-utilities" role="group" aria-label="Workspace utilities"><p>Utilities</p><button class="cmd-item" data-act="closeAndCmd" data-ev="click" data-args='["more-sheet"]'>Search or run an action</button><button type="button" class="cmd-item" data-act="closeAndTheme" data-ev="click" data-args='["more-sheet"]'>Switch theme</button><button type="button" class="cmd-item" data-act="closeAndShortcuts" data-ev="click" data-args='["more-sheet"]'>Keyboard shortcuts</button><a class="cmd-item" href="help.html">Help</a><a class="cmd-item" href="website/index.html">Website</a></div>
-  </div>
+<div class="row sheet-head"><h2 id="more-title" class="sheet-title">Workspace menu</h2><button type="button" class="ghost small" data-act="closeDialog" data-ev="click" data-args='["more-sheet"]'>Close</button></div>
+<div class="cmd-list" id="more-list">
+<div class="more-group" role="group" aria-label="Planning"><p>Planning</p><button type="button" class="cmd-item" data-more-section="calendar" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","calendar"]'>Calendar</button></div>
+<div class="more-group" role="group" aria-label="Messaging"><p>Messaging</p>
+<button type="button" class="cmd-item" data-more-section="contacts" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","contacts"]'>Contacts</button>
+<button type="button" class="cmd-item" data-more-section="outreach" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","outreach"]'>Outreach</button></div>
+<div class="more-group" role="group" aria-label="Channels"><p>Channels</p>
+<button type="button" class="cmd-item" data-more-section="accounts" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","accounts"]'>Accounts</button>
+<button type="button" class="cmd-item" data-more-section="analytics" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","analytics"]'>Analytics</button>
+<button type="button" class="cmd-item" data-more-section="competitors" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","competitors"]'>Competitors</button></div>
+<div class="more-group" role="group" aria-label="Growth"><p>Growth</p>
+<button type="button" class="cmd-item" data-more-section="sites" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","sites"]'>Sites &amp; Funnels</button>
+<button type="button" class="cmd-item" data-more-section="campaigns" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","campaigns"]'>Campaigns &amp; AI</button></div>
+<div class="more-group" role="group" aria-label="Workspace"><p>Workspace</p>
+<button type="button" class="cmd-item" data-more-section="team" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","team"]'>Team</button>
+<button type="button" class="cmd-item" data-more-section="library" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","library"]'>Library</button>
+<button type="button" class="cmd-item" data-more-section="settings" data-act="closeAndSettings" data-ev="click" data-args='["more-sheet"]'>Settings</button></div>
+<div class="more-group more-utilities" role="group" aria-label="Workspace utilities"><p>Utilities</p><button type="button" class="cmd-item" data-act="closeAndCmd" data-ev="click" data-args='["more-sheet"]'>Search or run an action</button><button type="button" class="cmd-item" data-act="closeAndTheme" data-ev="click" data-args='["more-sheet"]'>Switch theme</button><button type="button" class="cmd-item" data-act="closeAndShortcuts" data-ev="click" data-args='["more-sheet"]'>Keyboard shortcuts</button><a class="cmd-item" href="help.html">Help</a><a class="cmd-item" href="website/index.html">Website</a></div>
+</div>
 </dialog>
 <dialog class="cmd" id="cmd" aria-label="Search or run an action">
-  <div class="cmd-head"><input id="cmd-input" type="search" role="combobox" aria-expanded="true" aria-controls="cmd-list" aria-autocomplete="list" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Search workspace" aria-label="Search"><button type="button" class="ghost" aria-label="Close search" data-act="closeDialog" data-ev="click" data-args='["cmd"]'>Close</button></div>
-  <span class="sr-only" id="cmd-status" role="status"></span>
-  <div class="cmd-list" id="cmd-list" role="listbox" aria-label="Results"></div>
+<div class="cmd-head"><input id="cmd-input" type="search" role="combobox" aria-expanded="true" aria-controls="cmd-list" aria-autocomplete="list" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Search workspace" aria-label="Search"><button type="button" class="ghost" aria-label="Close search" data-act="closeDialog" data-ev="click" data-args='["cmd"]'>Close</button></div>
+<span class="sr-only" id="cmd-status" role="status"></span>
+<div class="cmd-list" id="cmd-list" role="listbox" aria-label="Results"></div>
 </dialog>
 <dialog class="cmd" id="copy-dialog" aria-labelledby="copy-title">
-  <div class="sheet-pad">
-    <h2 id="copy-title" class="sheet-title">Copy for selected platforms</h2>
-    <p class="sub mb3">Review before copying. Shortened captions are marked.</p>
-    <div id="copy-options" class="copy-opts"></div>
-    <textarea id="copy-preview" readonly aria-label="Text to copy" class="copy-prev"></textarea>
-    <div class="row mt4">
-      <button type="button" class="btn" data-act="doCopySelected" data-ev="click">Copy selected</button>
-      <button type="button" class="ghost" data-act="closeDialog" data-ev="click" data-args='["copy-dialog"]' >Close</button>
-    </div>
-  </div>
+<div class="sheet-pad">
+<h2 id="copy-title" class="sheet-title">Copy for selected platforms</h2>
+<p class="sub mb3">Review before copying. Shortened captions are marked.</p>
+<div id="copy-options" class="copy-opts"></div>
+<textarea id="copy-preview" readonly aria-label="Text to copy" class="copy-prev"></textarea>
+<div class="ask-actions">
+<button type="button" class="ghost" data-act="closeDialog" data-ev="click" data-args='["copy-dialog"]'>Close</button>
+<button type="button" class="btn" data-act="doCopySelected" data-ev="click">Copy selected</button>
+</div>
+</div>
 </dialog>
 <dialog class="ask employee-dialog employee-copy" id="emp-dialog" lang="en" aria-labelledby="emp-form-title" aria-describedby="emp-form-hint">
-  <form id="emp-form" class="employee-form" novalidate>
-    <header>
-      <h2 class="sectitle nomargin" id="emp-form-title">Add local assignee</h2>
-      <p class="sub" id="emp-form-hint">This does not send an invitation. Details are saved in this browser only.</p>
-    </header>
-    <div class="employee-fields">
-      <div><label class="flabel" for="emp-name">Name</label><input id="emp-name" dir="auto" required autocomplete="off" autofocus></div>
-      <div><label class="flabel" for="emp-job">Job title (optional)</label><input id="emp-job" dir="auto" autocomplete="off"></div>
-      <div><label class="flabel" for="emp-email">Email (optional)</label><input id="emp-email" dir="ltr" type="email" autocomplete="off" spellcheck="false"></div>
-      <div><label class="flabel" for="emp-phone">WhatsApp number (optional)</label><input id="emp-phone" dir="ltr" type="tel" inputmode="tel" autocomplete="off"></div>
-      <div><label class="flabel" for="emp-role">Role (for reference only)</label><select id="emp-role"><option value="editor">Editor</option><option value="admin">Admin</option><option value="viewer">Viewer</option></select></div>
-    </div>
-    <p id="emp-error" class="employee-error" role="alert" hidden></p>
-    <footer class="employee-form-actions">
-      <button type="submit" class="btn" id="emp-save">Save</button>
-      <button type="button" class="ghost" data-act="toggleEmployeeForm" data-ev="click" data-args='[false]'>Cancel</button>
-    </footer>
-  </form>
+<form id="emp-form" class="employee-form" novalidate>
+<header>
+<h2 class="sectitle nomargin" id="emp-form-title">Add local assignee</h2>
+<p class="sub" id="emp-form-hint">This does not send an invitation. Details are saved in this browser only.</p>
+</header>
+<div class="employee-fields">
+<div><label class="flabel" for="emp-name">Name</label><input id="emp-name" dir="auto" required autocomplete="off" autofocus></div>
+<div><label class="flabel" for="emp-job">Job title (optional)</label><input id="emp-job" dir="auto" autocomplete="off"></div>
+<div><label class="flabel" for="emp-email">Email (optional)</label><input id="emp-email" dir="ltr" type="email" autocomplete="off" spellcheck="false"></div>
+<div><label class="flabel" for="emp-phone">WhatsApp number (optional)</label><input id="emp-phone" dir="ltr" type="tel" inputmode="tel" autocomplete="off"></div>
+<div><label class="flabel" for="emp-role">Role (for reference only)</label><select id="emp-role"><option value="editor">Editor</option><option value="admin">Admin</option><option value="viewer">Viewer</option></select></div>
+</div>
+<p id="emp-error" class="employee-error" role="alert" hidden></p>
+<footer class="employee-form-actions">
+<button type="button" class="ghost" data-act="toggleEmployeeForm" data-ev="click" data-args='[false]'>Cancel</button>
+<button type="submit" class="btn" id="emp-save">Save</button>
+</footer>
+</form>
 </dialog>
-
 <dialog class="ask" id="ask-dialog" aria-labelledby="ask-msg">
-  <div class="ask-pad">
-    <p class="ask-msg" id="ask-msg"></p>
-    <a id="ask-link" target="_blank" rel="noopener noreferrer" hidden>Open provider setup</a>
-    <input id="ask-input" autocomplete="off" aria-labelledby="ask-msg" hidden>
-    <select id="ask-select" aria-labelledby="ask-msg" hidden></select>
-    <div class="ask-actions">
-      <button type="button" class="ghost" id="ask-cancel">Cancel</button>
-      <button type="button" class="btn" id="ask-ok">OK</button>
-    </div>
-  </div>
+<div class="ask-pad">
+<p class="ask-msg" id="ask-msg"></p>
+<a id="ask-link" target="_blank" rel="noopener noreferrer" hidden>Open provider setup</a>
+<input id="ask-input" autocomplete="off" aria-labelledby="ask-msg" hidden>
+<select id="ask-select" aria-labelledby="ask-msg" hidden></select>
+<div class="ask-actions">
+<button type="button" class="ghost" id="ask-cancel">Cancel</button>
+<button type="button" class="btn" id="ask-ok">OK</button>
+</div>
+</div>
 </dialog>
 <dialog class="ask share-view" id="share-dialog" aria-labelledby="share-title">
-  <div class="ask-pad">
-    <h2 id="share-title" class="sheet-title">Review post</h2>
-    <p class="sub mb3" id="share-sub">Leave feedback, request changes or approve this post.</p>
-    <div id="share-body"></div>
-    <div id="share-comments" class="list"></div>
-    <input id="share-name" autocomplete="name" aria-label="Your name" placeholder="Your name (optional)">
-    <textarea id="share-comment" aria-label="Comment" placeholder="Describe what should change" aria-describedby="share-feedback"></textarea>
-    <p id="share-feedback" role="status"></p>
-    <div class="ask-actions">
-      <button type="button" class="ghost" data-act="closeDialog" data-ev="click" data-args='["share-dialog"]' >Close</button>
-      <button type="button" class="ghost" data-act="sendShareDecision" data-ev="click" data-args='["changes"]'>Request changes</button>
-      <button type="button" class="ghost" data-act="sendShareDecision" data-ev="click" data-args='["comment"]'>Send comment</button>
-      <button type="button" class="btn" data-act="sendShareDecision" data-ev="click" data-args='["approve"]'>Approve</button>
-    </div>
-  </div>
+<div class="ask-pad">
+<h2 id="share-title" class="sheet-title">Review post</h2>
+<p class="sub mb3" id="share-sub">Leave feedback, request changes or approve this post</p>
+<div id="share-body"></div>
+<div id="share-comments" class="list"></div>
+<input id="share-name" autocomplete="name" aria-label="Your name" placeholder="Your name (optional)">
+<textarea id="share-comment" aria-label="Comment" placeholder="Describe what should change" aria-describedby="share-feedback"></textarea>
+<p id="share-feedback" role="status"></p>
+<div class="ask-actions">
+<button type="button" class="ghost" data-act="closeDialog" data-ev="click" data-args='["share-dialog"]'>Close</button>
+<button type="button" class="ghost" data-act="sendShareDecision" data-ev="click" data-args='["changes"]'>Request changes</button>
+<button type="button" class="ghost" data-act="sendShareDecision" data-ev="click" data-args='["comment"]'>Send comment</button>
+<button type="button" class="btn" data-act="sendShareDecision" data-ev="click" data-args='["approve"]'>Approve</button>
+</div>
+</div>
 </dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="shortcuts" aria-labelledby="shortcuts-title">
-  <h2 id="shortcuts-title">Keyboard shortcuts</h2>
-  <table>
-    <tr><td>Ctrl K</td><td>Search or run an action</td></tr>
-    <tr><td>n</td><td>Compose a post</td></tr>
-    <tr><td>/</td><td>Search queue</td></tr>
-    <tr><td>d</td><td>Overview</td></tr>
-    <tr><td>q</td><td>Post queue</td></tr>
-    <tr><td>c</td><td>Calendar</td></tr>
-    <tr><td>o</td><td>Outreach</td></tr>
-    <tr><td>a</td><td>Analytics</td></tr>
-    <tr><td>l</td><td>Library</td></tr>
-    <tr><td>t</td><td>Switch theme</td></tr>
-    <tr><td>?</td><td>Toggle shortcut list</td></tr>
-    <tr><td>Esc</td><td>Close</td></tr>
-  </table>
-  <p class="small-note">Shortcuts are disabled while you type in a field.</p>
-  <label class="row checkrow"><input type="checkbox" id="shortcuts-off" class="wauto"> Disable single-key shortcuts</label>
-  <button type="button" class="btn" id="shortcuts-close">Close</button>
+<h2 id="shortcuts-title">Keyboard shortcuts</h2>
+<table>
+<thead><tr><th scope="col">Key</th><th scope="col">Action</th></tr></thead>
+<tbody>
+<tr><td><kbd>Ctrl K</kbd></td><td>Search or run an action</td></tr>
+<tr><td><kbd>n</kbd></td><td>Compose a post</td></tr>
+<tr><td><kbd>/</kbd></td><td>Search queue</td></tr>
+<tr><td><kbd>d</kbd></td><td>Overview</td></tr>
+<tr><td><kbd>q</kbd></td><td>Post queue</td></tr>
+<tr><td><kbd>c</kbd></td><td>Calendar</td></tr>
+<tr><td><kbd>o</kbd></td><td>Outreach</td></tr>
+<tr><td><kbd>a</kbd></td><td>Analytics</td></tr>
+<tr><td><kbd>l</kbd></td><td>Library</td></tr>
+<tr><td><kbd>t</kbd></td><td>Switch theme</td></tr>
+<tr><td><kbd>?</kbd></td><td>Toggle shortcut list</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>Close</td></tr>
+</tbody>
+</table>
+<p class="small-note">Shortcuts are disabled while you type in a field</p>
+<label class="row checkrow"><input type="checkbox" id="shortcuts-off" class="wauto"> Disable single-key shortcuts</label>
+<div class="ask-actions"><button type="button" class="btn" id="shortcuts-close">Close</button></div>
 </dialog>
-
 <script src="backend/vendor/x-text.js" defer></script>
 <script src="backend/vendor/post-clock.js" defer></script>
 <script src="backend/vendor/post-media.js" defer></script>
 <script src="app.js" defer></script>
 <script src="workspace.js" defer></script>
 <script src="whatsapp-inbox.js" defer></script>
+<script src="composer-media.js" defer></script>
+<script src="contacts-crm.js" defer></script>
+<script src="competitors.js" defer></script>
+<script src="sites-funnels.js" defer></script>
+<script src="campaigns-ai.js" defer></script>
+<script src="shell-chrome.js" defer></script>
 </body>
 </html>

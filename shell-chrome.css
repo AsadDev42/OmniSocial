@@ -1,0 +1,1172 @@
+/* Shell chrome layer: top-right header controls (Notifications + Profile)
+   and compact, hairline-structured sidebar footer (.sidefoot).
+   Strict CSP compliant (external CSS only; uses shared design-tokens.css). */
+
+:root {
+  --shell-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --shell-dur: 160ms;
+  --shell-pop-dur: 180ms;
+  --shell-border: rgba(237, 237, 237, 0.08);
+  --shell-border-hover: rgba(237, 237, 237, 0.14);
+  --shell-popover-border: rgba(237, 237, 237, 0.10);
+  --shell-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --shell-control-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --shell-popover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+:root[data-theme="light"] {
+  --shell-border: rgba(20, 20, 21, 0.08);
+  --shell-border-hover: rgba(20, 20, 21, 0.16);
+  --shell-popover-border: rgba(20, 20, 21, 0.10);
+  --shell-highlight: none;
+  --shell-control-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shell-popover-shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 8px 24px rgba(0, 0, 0, 0.06);
+}
+
+/* ---- Header layout: balanced 3-column desktop bar, responsive mobile bar ---- */
+header.app-header {
+  z-index: 35;
+  grid-template-columns: minmax(148px, 1fr) minmax(240px, 440px) minmax(148px, 1fr);
+  gap: 12px;
+}
+
+header.app-header #cmd-open {
+  grid-column: 2;
+  justify-self: center;
+  inline-size: 100%;
+  min-block-size: 36px;
+}
+
+.shell-header-actions {
+  grid-column: 3;
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.shell-popover-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* ---- Notification bell button ---- */
+.shell-icon-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 36px;
+  block-size: 36px;
+  padding: 0;
+  border-radius: var(--radius-control);
+  background-color: var(--color-surface);
+  border: 1px solid var(--shell-border);
+  box-shadow: var(--shell-control-shadow);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  flex: none;
+  transition: background-color var(--shell-dur) var(--shell-ease),
+    border-color var(--shell-dur) var(--shell-ease),
+    color var(--shell-dur) var(--shell-ease),
+    transform var(--shell-dur) var(--shell-ease);
+}
+
+.shell-icon-btn:hover,
+.shell-icon-btn[aria-expanded="true"] {
+  background-color: var(--color-surface-raised);
+  border-color: var(--shell-border-hover);
+  box-shadow: var(--shell-highlight);
+  color: var(--color-text);
+}
+
+.shell-icon-btn:active {
+  transform: scale(0.98);
+}
+
+.shell-icon-btn:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.shell-icon-btn svg {
+  display: block;
+  flex: none;
+}
+
+.shell-notif-badge {
+  position: absolute;
+  inset-block-start: -4px;
+  inset-inline-end: -4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 16px;
+  block-size: 16px;
+  padding: 0 4px;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-selection-bg);
+  color: var(--color-selection-text);
+  font-size: 11px;
+  font-weight: var(--weight-semibold);
+  line-height: 1.25;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px var(--studio-shell);
+  pointer-events: none;
+}
+
+.shell-notif-badge[hidden] {
+  display: none;
+}
+
+/* ---- User Profile trigger ---- */
+.shell-profile-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  block-size: 36px;
+  padding: 0 8px;
+  border-radius: var(--radius-control);
+  background-color: var(--color-surface);
+  border: 1px solid var(--shell-border);
+  box-shadow: var(--shell-control-shadow);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  line-height: 1.35;
+  cursor: pointer;
+  min-inline-size: 0;
+  transition: background-color var(--shell-dur) var(--shell-ease),
+    border-color var(--shell-dur) var(--shell-ease),
+    color var(--shell-dur) var(--shell-ease),
+    transform var(--shell-dur) var(--shell-ease);
+}
+
+.shell-profile-btn:hover,
+.shell-profile-btn[aria-expanded="true"] {
+  background-color: var(--color-surface-raised);
+  border-color: var(--shell-border-hover);
+  box-shadow: var(--shell-highlight);
+}
+
+.shell-profile-btn:active {
+  transform: scale(0.98);
+}
+
+.shell-profile-btn:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.shell-avatar {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 24px;
+  block-size: 24px;
+  border-radius: 50%;
+  background-color: color-mix(in srgb, var(--color-accent) 16%, var(--color-surface-raised));
+  border: 1px solid color-mix(in srgb, var(--color-accent) 32%, transparent);
+  color: var(--color-text);
+  font-size: 11px;
+  font-weight: var(--weight-semibold);
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  flex: none;
+}
+
+.shell-avatar.is-signed-in {
+  background-color: var(--color-selection-bg);
+  border-color: transparent;
+  color: var(--color-selection-text);
+}
+
+.shell-avatar-lg {
+  inline-size: 36px;
+  block-size: 36px;
+  font-size: var(--text-sm);
+}
+
+.shell-avatar-dot {
+  position: absolute;
+  inset-inline-end: -2px;
+  inset-block-end: -2px;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background-color: var(--color-text-muted);
+  border: 2px solid var(--color-surface);
+}
+
+.shell-avatar-dot.on { background-color: var(--color-success); }
+.shell-avatar-dot.busy { background-color: var(--color-warning); }
+.shell-avatar-dot.err { background-color: var(--color-danger); }
+
+.shell-profile-name {
+  max-inline-size: 112px;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text);
+}
+
+.shell-profile-chevron {
+  display: block;
+  flex: none;
+  color: var(--color-text-muted);
+  transition: transform var(--shell-dur) var(--shell-ease),
+    color var(--shell-dur) var(--shell-ease);
+}
+
+.shell-profile-btn[aria-expanded="true"] .shell-profile-chevron {
+  transform: rotate(180deg);
+  color: var(--color-text);
+}
+
+/* ---- Shared popover panel (outer 12px, inner padding 4px, inner rows 8px) ---- */
+.shell-popover {
+  position: absolute;
+  inset-block-start: calc(100% + 8px);
+  inset-inline-end: 0;
+  z-index: 45;
+  background-color: var(--color-surface);
+  border: 1px solid var(--shell-popover-border);
+  border-radius: 12px;
+  box-shadow: var(--shell-popover-shadow);
+  color: var(--color-text);
+  overflow: hidden;
+  transform-origin: top right;
+  animation: shellPopIn var(--shell-pop-dur) var(--shell-ease);
+}
+
+@keyframes shellPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.shell-popover-notif {
+  inline-size: min(376px, calc(100vw - 24px));
+}
+
+.shell-popover-profile {
+  inline-size: min(296px, calc(100vw - 24px));
+}
+
+.shell-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+  border-block-end: 1px solid var(--shell-border);
+}
+
+.shell-popover-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.shell-popover-title {
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  line-height: 1.3;
+  color: var(--color-text);
+}
+
+.shell-popover-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 20px;
+  block-size: 20px;
+  padding: 0 4px;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface-raised);
+  border: 1px solid var(--shell-border);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: var(--weight-medium);
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.shell-mark-read-btn {
+  appearance: none;
+  border: 0;
+  background-color: transparent;
+  color: var(--color-accent-hover);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: var(--weight-medium);
+  line-height: 1.3;
+  padding: 4px 8px;
+  min-block-size: 28px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--shell-dur) var(--shell-ease),
+    color var(--shell-dur) var(--shell-ease),
+    opacity var(--shell-dur) var(--shell-ease);
+}
+
+.shell-mark-read-btn:hover:not(:disabled) {
+  background-color: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+.shell-mark-read-btn:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.shell-mark-read-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ---- Notifications list & items ---- */
+.shell-notif-list {
+  list-style: none;
+  margin: 0;
+  max-block-size: min(384px, calc(100dvh - 176px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.shell-notif-list > li {
+  margin: 0;
+  padding: 0;
+}
+
+.shell-notif-item {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+  inline-size: 100%;
+  padding: 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background-color: transparent;
+  color: var(--color-text);
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--shell-dur) var(--shell-ease),
+    border-color var(--shell-dur) var(--shell-ease),
+    opacity var(--shell-dur) var(--shell-ease);
+}
+
+.shell-notif-item:hover {
+  background-color: var(--color-surface-raised);
+  border-color: var(--shell-border);
+  box-shadow: var(--shell-highlight);
+}
+
+.shell-notif-item:focus-visible {
+  background-color: var(--color-surface-raised);
+  border-color: var(--shell-border);
+  box-shadow: var(--focus-ring);
+}
+
+.shell-notif-item.is-read {
+  opacity: 1;
+}
+
+.shell-notif-item.is-read .shell-notif-title {
+  color: var(--color-text-secondary);
+  font-weight: var(--weight-regular);
+}
+
+.shell-notif-dot {
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  margin-block-start: 8px;
+  background-color: var(--color-accent);
+}
+
+.shell-notif-item.is-read .shell-notif-dot {
+  background-color: transparent;
+  border: 1px solid var(--shell-border-hover);
+}
+
+.shell-notif-body {
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.shell-notif-top {
+  display: flex;
+  align-items: center;
+  min-block-size: 24px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.shell-notif-tag {
+  display: inline-flex;
+  align-items: center;
+  block-size: 24px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: var(--weight-medium);
+  line-height: 1.3;
+  background-color: var(--color-surface-raised);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--shell-border);
+}
+
+.shell-notif-tag.is-danger {
+  background-color: color-mix(in srgb, var(--color-danger) 8%, var(--color-surface));
+  border-color: color-mix(in srgb, var(--color-danger) 28%, transparent);
+  color: color-mix(in srgb, var(--color-danger) 78%, var(--color-text));
+}
+
+:root[data-theme="light"] .shell-notif-tag.is-danger {
+  color: var(--color-danger);
+}
+
+.shell-notif-tag.is-warn {
+  background-color: color-mix(in srgb, var(--color-warning) 8%, var(--color-surface));
+  border-color: color-mix(in srgb, var(--color-warning) 28%, transparent);
+  color: var(--color-warning);
+}
+
+.shell-notif-tag.is-accent {
+  background-color: color-mix(in srgb, var(--color-accent) 8%, var(--color-surface));
+  border-color: color-mix(in srgb, var(--color-accent) 28%, transparent);
+  color: var(--color-accent-hover);
+}
+
+.shell-notif-tag.is-info {
+  background-color: color-mix(in srgb, var(--color-info) 8%, var(--color-surface));
+  border-color: color-mix(in srgb, var(--color-info) 28%, transparent);
+  color: var(--color-info);
+}
+
+.shell-notif-meta {
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.shell-notif-title {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  line-height: 1.35;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.shell-notif-detail {
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.shell-notif-arrow {
+  color: var(--color-text-muted);
+  margin-block-start: 4px;
+  flex: none;
+  opacity: 0.65;
+  transition: transform var(--shell-dur) var(--shell-ease),
+    opacity var(--shell-dur) var(--shell-ease),
+    color var(--shell-dur) var(--shell-ease);
+}
+
+.shell-notif-item:hover .shell-notif-arrow {
+  opacity: 1;
+  color: var(--color-text);
+  transform: translateX(2px);
+}
+
+.shell-notif-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  padding: 32px 24px;
+}
+
+.shell-notif-empty-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 36px;
+  block-size: 36px;
+  border-radius: var(--radius-control);
+  background-color: color-mix(in srgb, var(--color-success) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-success) 24%, transparent);
+  color: var(--color-success);
+  margin-block-end: 4px;
+}
+
+.shell-notif-empty strong {
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  line-height: 1.35;
+  color: var(--color-text);
+}
+
+.shell-notif-empty p {
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+  max-inline-size: 28ch;
+}
+
+.shell-notif-foot {
+  padding: 8px 16px;
+  border-block-start: 1px solid var(--shell-border);
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* ---- Profile & Workspace Popover ---- */
+.shell-profile-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-block-end: 1px solid var(--shell-border);
+}
+
+.shell-profile-meta {
+  min-inline-size: 0;
+  flex: 1 1 auto;
+}
+
+.shell-profile-primary {
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  line-height: 1.35;
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shell-profile-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block-start: 4px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--color-text-secondary);
+  min-inline-size: 0;
+}
+
+.shell-profile-status .syncdot {
+  flex: none;
+  margin: 0;
+  inline-size: 8px;
+  block-size: 8px;
+}
+
+.shell-profile-status-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shell-menu-group {
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.shell-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  inline-size: 100%;
+  min-block-size: 36px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background-color: transparent;
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: var(--text-base);
+  font-weight: var(--weight-regular);
+  line-height: 1.35;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--shell-dur) var(--shell-ease),
+    color var(--shell-dur) var(--shell-ease);
+}
+
+.shell-menu-item:hover {
+  background-color: var(--color-surface-raised);
+  box-shadow: var(--shell-highlight);
+}
+
+.shell-menu-item:focus-visible {
+  background-color: var(--color-surface-raised);
+  box-shadow: var(--focus-ring);
+}
+
+.shell-menu-item svg {
+  flex: none;
+  color: var(--color-text-secondary);
+  transition: color var(--shell-dur) var(--shell-ease);
+}
+
+.shell-menu-item:hover svg,
+.shell-menu-item:focus-visible svg {
+  color: var(--color-text);
+}
+
+.shell-menu-item-label {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shell-menu-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-inline-size: 20px;
+  block-size: 20px;
+  padding: 0 4px;
+  border-radius: 4px;
+  border: 1px solid var(--shell-border-hover);
+  background-color: var(--color-surface-raised);
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: var(--weight-medium);
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.shell-menu-sep {
+  border: 0;
+  block-size: 1px;
+  background-color: var(--shell-border);
+  margin: 4px 8px;
+}
+
+.shell-menu-links {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 8px 16px;
+  border-block-start: 1px solid var(--shell-border);
+  background-color: color-mix(in srgb, var(--color-surface-raised) 45%, var(--color-surface));
+}
+
+.shell-menu-links a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 24px;
+  padding: 0;
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  text-decoration: none;
+  transition: color var(--shell-dur) var(--shell-ease);
+}
+
+.shell-menu-links a:hover {
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.shell-link-sep {
+  flex: none;
+  color: var(--color-text-muted);
+  opacity: 0.45;
+  font-size: 11px;
+  line-height: 1.35;
+  user-select: none;
+  pointer-events: none;
+}
+
+/* ---- Sidebar Footer (.sidefoot): high-specificity base so workspace.css never overrides ---- */
+aside.app-sidebar > .sidefoot {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 12px 4px 0;
+  border-block-start: 1px solid var(--shell-border);
+  background-color: var(--studio-shell);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+aside.app-sidebar > .sidefoot #sync-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  inline-size: 100%;
+  min-inline-size: 0;
+  block-size: 32px;
+  min-block-size: 32px;
+  margin: 0;
+  padding: 0 8px;
+  border-radius: var(--radius-control);
+  background-color: var(--color-surface);
+  border: 1px solid var(--shell-border);
+  box-shadow: var(--shell-control-shadow);
+  font-size: 12px;
+  font-weight: var(--weight-regular);
+  line-height: 1.35;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+aside.app-sidebar > .sidefoot #sync-line #sync-dot {
+  flex: none;
+  inline-size: 8px;
+  block-size: 8px;
+  margin: 0;
+}
+
+aside.app-sidebar > .sidefoot #sync-line #sync-text {
+  display: block;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.35;
+}
+
+/* 2-column segmented utility bar (Shortcuts + Light/Dark): exact 32px height, 8px outer radius */
+aside.app-sidebar > .sidefoot > .shell-utilities {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  inline-size: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+aside.app-sidebar > .sidefoot > .shell-utilities button.ghost.small.themebtn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 0;
+  gap: 4px;
+  min-inline-size: 0;
+  block-size: 32px;
+  min-block-size: 32px;
+  padding: 0 8px;
+  margin: 0;
+  border: 1px solid var(--shell-border);
+  border-radius: 0;
+  background-color: var(--color-surface);
+  box-shadow: var(--shell-control-shadow);
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: var(--weight-medium);
+  line-height: 1.35;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--shell-dur) var(--shell-ease),
+    border-color var(--shell-dur) var(--shell-ease),
+    color var(--shell-dur) var(--shell-ease),
+    transform var(--shell-dur) var(--shell-ease);
+}
+
+aside.app-sidebar > .sidefoot > .shell-utilities button.ghost.small.themebtn:first-child {
+  border-start-start-radius: var(--radius-control);
+  border-end-start-radius: var(--radius-control);
+}
+
+aside.app-sidebar > .sidefoot > .shell-utilities button.ghost.small.themebtn:last-child {
+  margin-inline-start: -1px;
+  border-start-end-radius: var(--radius-control);
+  border-end-end-radius: var(--radius-control);
+}
+
+aside.app-sidebar > .sidefoot > .shell-utilities button.ghost.small.themebtn:hover {
+  z-index: 1;
+  background-color: var(--color-surface-raised);
+  border-color: var(--shell-border-hover);
+  box-shadow: var(--shell-highlight);
+  color: var(--color-text);
+}
+
+aside.app-sidebar > .sidefoot > .shell-utilities button.ghost.small.themebtn:active {
+  transform: scale(0.98);
+}
+
+aside.app-sidebar > .sidefoot > .shell-utilities button.ghost.small.themebtn:focus-visible {
+  z-index: 2;
+  box-shadow: var(--focus-ring);
+}
+
+.shell-util-icon {
+  display: block;
+  flex: none;
+}
+
+.shell-util-label {
+  min-inline-size: 0;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Single-row quiet muted utility links */
+aside.app-sidebar > .sidefoot > .shell-links {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0;
+  margin: 0;
+  padding: 8px 0 0;
+  border-block-start: 1px solid var(--shell-border);
+}
+
+aside.app-sidebar > .sidefoot > .shell-links a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 24px;
+  padding: 0;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: var(--weight-regular);
+  line-height: 1.35;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  text-decoration: none;
+  transition: color var(--shell-dur) var(--shell-ease);
+}
+
+aside.app-sidebar > .sidefoot > .shell-links a:hover {
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+/* ---- Desktop sidebar independent scrolling & compact (68px) state ---- */
+@media (min-width: 761px) {
+  aside.app-sidebar {
+    overflow: hidden;
+    padding: 16px 8px 12px;
+  }
+
+  aside.app-sidebar .sidebar-top {
+    flex: 0 0 auto;
+    margin-block-end: 12px;
+  }
+
+  aside.app-sidebar #nav {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    padding: 0 4px 12px;
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+
+  aside.app-sidebar #nav:hover,
+  aside.app-sidebar #nav:focus-within {
+    scrollbar-color: var(--shell-border-hover) transparent;
+  }
+
+  aside.app-sidebar #nav::-webkit-scrollbar {
+    inline-size: 4px;
+  }
+
+  aside.app-sidebar #nav::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  aside.app-sidebar #nav::-webkit-scrollbar-thumb {
+    background: transparent;
+    border-radius: 999px;
+  }
+
+  aside.app-sidebar #nav:hover::-webkit-scrollbar-thumb,
+  aside.app-sidebar #nav:focus-within::-webkit-scrollbar-thumb {
+    background: var(--shell-border-hover);
+  }
+
+  /* Collapsed compact sidebar (68px): centered icon-only footer stack */
+  :root[data-sidebar="compact"] aside.app-sidebar > .sidefoot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 0 0;
+  }
+
+  :root[data-sidebar="compact"] aside.app-sidebar > .sidefoot #sync-line {
+    inline-size: 36px;
+    block-size: 36px;
+    min-block-size: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  :root[data-sidebar="compact"] aside.app-sidebar > .sidefoot #sync-text,
+  :root[data-sidebar="compact"] aside.app-sidebar > .sidefoot .shell-util-label {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  :root[data-sidebar="compact"] aside.app-sidebar > .sidefoot > .shell-utilities {
+    flex-direction: column;
+    inline-size: 36px;
+  }
+
+  :root[data-sidebar="compact"] aside.app-sidebar > .sidefoot > .shell-utilities button.ghost.small.themebtn {
+    flex: none;
+    inline-size: 36px;
+    block-size: 36px;
+    min-block-size: 36px;
+    padding: 0;
+  }
+
+  :root[data-sidebar="compact"] aside.app-sidebar > .sidefoot > .shell-utilities button.ghost.small.themebtn:first-child {
+    border-radius: var(--radius-control) var(--radius-control) 0 0;
+  }
+
+  :root[data-sidebar="compact"] aside.app-sidebar > .sidefoot > .shell-utilities button.ghost.small.themebtn:last-child {
+    margin-inline-start: 0;
+    margin-block-start: -1px;
+    border-radius: 0 0 var(--radius-control) var(--radius-control);
+  }
+
+  :root[data-sidebar="compact"] aside.app-sidebar > .sidefoot > .shell-links {
+    display: none;
+  }
+}
+
+/* ---- Responsive adjustments ---- */
+@media (min-width: 761px) and (max-width: 1000px) {
+  header.app-header {
+    grid-template-columns: minmax(96px, 1fr) minmax(180px, 340px) minmax(96px, 1fr);
+    padding-inline: 16px;
+  }
+
+  .shell-profile-name {
+    display: none;
+  }
+
+  .shell-profile-btn {
+    padding: 0 8px 0 4px;
+    gap: 4px;
+  }
+
+  aside.app-sidebar > .sidefoot > .shell-utilities button.ghost.small.themebtn {
+    padding: 0 4px;
+  }
+
+  aside.app-sidebar > .sidefoot > .shell-utilities button.ghost.small.themebtn:first-child {
+    flex: 1.25 1 0;
+  }
+
+  aside.app-sidebar > .sidefoot > .shell-utilities button.ghost.small.themebtn:last-child {
+    flex: 1 1 0;
+  }
+
+  aside.app-sidebar > .sidefoot > .shell-links {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 8px;
+  }
+
+  aside.app-sidebar > .sidefoot > .shell-links .shell-link-sep {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  header.app-header {
+    display: grid;
+    grid-template-columns: minmax(132px, 1fr) minmax(136px, 220px) minmax(132px, 1fr);
+    align-items: center;
+    gap: 8px;
+    min-block-size: 60px;
+    padding: 8px 12px;
+  }
+
+  header.app-header .shell-brand-mobile {
+    grid-column: 1;
+    min-inline-size: 0;
+  }
+
+  header.app-header #cmd-open {
+    grid-column: 2;
+    inline-size: 100%;
+    max-inline-size: 220px;
+    justify-self: center;
+    min-block-size: 44px;
+    padding-inline: 8px;
+  }
+
+  .shell-header-actions {
+    grid-column: 3;
+    justify-self: end;
+    gap: 8px;
+  }
+
+  .shell-icon-btn,
+  .shell-profile-btn {
+    block-size: 44px;
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+
+  .shell-icon-btn {
+    inline-size: 44px;
+  }
+
+  .shell-profile-name {
+    display: none;
+  }
+
+  .shell-profile-btn {
+    padding: 0 8px 0 4px;
+    gap: 4px;
+  }
+}
+
+@media (max-width: 520px) {
+  header.app-header {
+    grid-template-columns: minmax(96px, 1fr) minmax(136px, 220px) minmax(96px, 1fr);
+  }
+
+  .shell-profile-chevron {
+    display: none;
+  }
+
+  .shell-profile-btn {
+    padding: 0;
+    inline-size: 44px;
+    justify-content: center;
+  }
+
+  .shell-popover {
+    position: fixed;
+    inset-block-start: 64px;
+    inset-inline: 12px;
+    inline-size: auto;
+    max-block-size: calc(100dvh - 80px);
+    overflow-y: auto;
+  }
+
+  .shell-notif-list {
+    max-block-size: calc(100dvh - 176px);
+  }
+}
+
+@media (max-width: 360px) {
+  header.app-header {
+    grid-template-columns: minmax(96px, 1fr) minmax(112px, 220px) minmax(96px, 1fr);
+  }
+}
+
+@media (pointer: coarse) {
+  header.app-header #cmd-open,
+  .shell-icon-btn,
+  .shell-profile-btn,
+  .shell-menu-item,
+  .shell-mark-read-btn {
+    min-block-size: 44px;
+  }
+
+  .shell-icon-btn,
+  .shell-profile-btn {
+    block-size: 44px;
+    min-inline-size: 44px;
+  }
+
+  .shell-icon-btn {
+    inline-size: 44px;
+  }
+
+  aside.app-sidebar > .sidefoot > .shell-utilities button.ghost.small.themebtn {
+    block-size: 44px;
+    min-block-size: 44px;
+  }
+
+  aside.app-sidebar > .sidefoot > .shell-links a,
+  .shell-menu-links a {
+    min-block-size: 44px;
+  }
+}
+
+@media (forced-colors: active) {
+  .shell-popover {
+    border: 1px solid ButtonText;
+    box-shadow: none;
+  }
+
+  .shell-icon-btn:focus-visible,
+  .shell-profile-btn:focus-visible,
+  .shell-menu-item:focus-visible,
+  .shell-notif-item:focus-visible,
+  .shell-mark-read-btn:focus-visible,
+  aside.app-sidebar > .sidefoot > .shell-utilities button.ghost.small.themebtn:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+    box-shadow: none;
+  }
+}
+
+@media print {
+  .shell-header-actions,
+  .shell-popover {
+    display: none;
+  }
+}

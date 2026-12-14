@@ -67,3 +67,20 @@ A second redacted history scan on `d2d513a0f5811af1916b5c9bb5e2fb91dbbcb41d` rep
 Run `CHROMIUM_PATH=/path/to/chromium python scripts/qa_whatsapp_in_app_inbox.py` after installing the backend and companion dependencies and building `@wat/shared`. This starts both actual applications on loopback and injects a synthetic event through the companion's inbound handler. It does not intercept Inbox API responses or contact a WhatsApp provider.
 
 Product exit criteria beyond this test: configure the actual workspace and WhatsApp installation in staging, receive a real test message, allow team assignment and scoped replies without silently resuming the bot, and verify provider receipts in the same thread. The draft does not meet those criteria yet.
+
+## Dec 15: Two-Layer QA pass (local workspace, backend, companion, and website)
+
+Local verification against `http://localhost:4173/`, the Node backend test suite, `whatsapp-tool`, and the marketing website (`website/*`). No live social provider publish, WhatsApp delivery, ad spend, or production staging connection was exercised in this pass.
+
+### Product QA verdict
+
+- **Live Chromium Owner-Style Product QA (`http://localhost:4173/`):** 10/10 real owner journeys passed with 0 `pageerror`, 0 CSP violations, and 0 console errors.
+- **Mobile layout follow-up caught and fixed:** the `390x844` mobile check flagged a 20px horizontal overflow on `#campaigns`; fixed in the paired `modules.css` and `campaigns-ai.js` pass (re-verify at `390px` and `320px` once that edit lands).
+- **Marketing website (`website/*`) live CDP pass:** passed across 11 viewports (`320`, `390`, `560`, `768`, `861`, `900`, `960`, `1024`, `1048`, `1280`, and `1440px`) in dark and light themes with 0 JS errors, 0 horizontal overflow across all 6 pages, anchored `.mobile-menu`, 2-column mobile `.calmini`, single-row `861–1280px` desktop nav, `scroll-margin-top: 76px`, working `#favicon` light/dark toggle, high-contrast light-mode X avatar, and working `#try-form` handoff to Compose.
+
+### Technical QA verdict
+
+- **JS syntax checks:** 11/11 workspace and website JS files passed `node --check`.
+- **Backend contract tests:** 67/67 passed (strict CSP, DOM contracts, platform modules, WhatsApp write routes, and direct publishers).
+- **`whatsapp-tool` companion suite:** 205/205 Vitest tests passed (15/15 test files, `v26.0` default Graph version, `/reply` and `/takeover` write bridge).
+- **Remaining boundaries (not cleared by local QA):** hosted OAuth/Meta staging credentials and live delivery receipts, physical Safari/iOS and 200% browser zoom checks, and running `git rm -r --cached graphify-out` before pushing so tracked generated artifacts stay out of the remote repository.

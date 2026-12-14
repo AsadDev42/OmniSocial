@@ -1,7 +1,14 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { openDb } = require('../src/db');
+const {
+  openDb,
+  normalizeHandle,
+  normalizeSearchText,
+  buildSearchNorm,
+  inspectNormShadowSchema,
+  ensureNormShadowColumns,
+} = require('../src/db');
 const { createApp } = require('../src/app');
 
 test('WhatsApp read gateway binds login, role, workspace, installation and response fields', async () => {
@@ -69,4 +76,284 @@ test('WhatsApp read gateway binds login, role, workspace, installation and respo
     };
     assert.equal((await rpc(inbox, users.editor.token)).status, 403);
   } finally { await new Promise(done => server.close(done)); db.close(); }
+});
+
+test('WhatsApp write gateway enforces roles on assign, human takeover, and reply receipt', async () => {
+  const db = openDb(':memory:');
+  const sent = [];
+  const key = 'fixture-whatsapp-read-only-key-32chars';
+  const app = createApp(db, {
+    jwtSecret: 'whatsapp-write-fixture',
+    whatsappInboxEnv: {
+      OMNI_WHATSAPP_WORKSPACE_ID: '1', OMNI_WHATSAPP_INSTALLATION_ID: 'fixture-installation',
+      OMNI_WHATSAPP_SERVICE_URL: 'https://companion.invalid', OMNI_WHATSAPP_SERVICE_KEY: key
+    },
+    whatsappInboxFetch: async (url, opts) => {
+      if (opts.method === 'POST') {
+        sent.push({ url, opts, body: JSON.parse(opts.body) });
+        if (url.endsWith('/takeover')) {
+          const parsed = JSON.parse(opts.body);
+          return Response.json({ ok: true, conversationId: 'thread-1', botMuted: parsed.botMuted });
+        }
+        return Response.json({ id: 'wa_sent_1', status: 'sent', timestamp: '2026-12-14T18:00:00Z' });
+      }
+      if (url.endsWith('/messages')) {
+        return Response.json({ messages: [{ id: 'm1', conversationId: 'thread-1', direction: 'inbound', body: 'Hello' }] });
+      }
+      return Response.json({ conversations: [{ id: 'thread-1', displayName: 'Client A' }] });
+    }
+  });
+  const server = await new Promise(done => { const s = app.listen(0, '127.0.0.1', () => done(s)); });
+  const rpc = (path, token, body) => fetch('http://127.0.0.1:' + server.address().port + '/api/' + path, {
+    method: body !== undefined ? 'POST' : 'GET',
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {})
+  });
+  try {
+    const owner = await (await rpc('auth/register', null, { email: 'owner-w@example.invalid', password: 'Synthetic-Password-41' })).json();
+    const viewer = await (await rpc('auth/register', null, { email: 'viewer-w@example.invalid', password: 'Synthetic-Password-41' })).json();
+    const inv = await (await rpc('workspaces/1/invite', owner.token, { email: 'viewer-w@example.invalid', role: 'viewer' })).json();
+    await rpc('workspaces/1/accept', viewer.token, { token: inv.invite_token });
+    const base = 'workspaces/1/whatsapp/inbox/thread-1';
+    assert.equal((await rpc(base + '/assign', viewer.token, { assignee: 'Ali' })).status, 403);
+    assert.equal((await rpc(base + '/takeover', viewer.token, { paused: true })).status, 403);
+    assert.equal((await rpc(base + '/reply', viewer.token, { body: 'Hi' })).status, 403);
+    const assigned = await rpc(base + '/assign', owner.token, { assignee: 'Ayesha' });
+    assert.equal(assigned.status, 200);
+    assert.equal((await assigned.json()).assignee, 'Ayesha');
+    const paused = await rpc(base + '/takeover', owner.token, { paused: true });
+    assert.equal(paused.status, 200);
+    const pausedBody = await paused.json();
+    assert.equal(pausedBody.humanTakeover, true);
+    assert.equal(pausedBody.companionSynced, true);
+    const listAfter = await (await rpc('workspaces/1/whatsapp/inbox', owner.token)).json();
+    assert.equal(listAfter.conversations[0].assignee, 'Ayesha');
+    assert.equal(listAfter.conversations[0].humanTakeover, true);
+    const badReply = await rpc(base + '/reply', owner.token, { body: '   ' });
+    assert.equal(badReply.status, 400);
+    const okReply = await rpc(base + '/reply', owner.token, { body: 'We have your project update ready.', mode: 'text' });
+    assert.equal(okReply.status, 201);
+    const receipt = await okReply.json();
+    assert.equal(receipt.status, 'sent');
+    const takeoverPosts = sent.filter((c) => c.url.endsWith('/takeover'));
+    const replyPosts = sent.filter((c) => c.url.endsWith('/reply'));
+    assert.equal(takeoverPosts.length, 1);
+    assert.deepEqual(takeoverPosts[0].body, {
+      botMuted: true,
+      reason: 'human_takeover',
+      updatedBy: owner.user.id,
+    });
+    assert.equal(replyPosts.length, 1);
+    assert.equal(replyPosts[0].body.body, 'We have your project update ready.');
+  } finally { await new Promise(done => server.close(done)); db.close(); }
+});
+
+test('WhatsApp takeover forwards botMuted to companion, handles 404/405/offline gracefully, and preserves roles & inbox deepEqual', async () => {
+  const db = openDb(':memory:');
+  const calls = [];
+  const key = 'fixture-whatsapp-takeover-sync-key-32c';
+  let takeoverHandler = (url, opts) => {
+    const body = JSON.parse(opts.body);
+    return Response.json({ ok: true, conversationId: 'thread-sync', botMuted: body.botMuted });
+  };
+  const app = createApp(db, {
+    jwtSecret: 'whatsapp-takeover-sync-fixture',
+    whatsappInboxEnv: {
+      OMNI_WHATSAPP_WORKSPACE_ID: '1',
+      OMNI_WHATSAPP_INSTALLATION_ID: 'inst-takeover',
+      OMNI_WHATSAPP_SERVICE_URL: 'https://companion.invalid',
+      OMNI_WHATSAPP_SERVICE_KEY: key,
+    },
+    whatsappInboxFetch: async (url, opts) => {
+      calls.push({ url, opts });
+      if (opts.method === 'POST' && url.endsWith('/takeover')) {
+        return takeoverHandler(url, opts);
+      }
+      return Response.json({ conversations: [{ id: 'thread-sync', displayName: 'Sync Client' }] });
+    },
+  });
+  const server = await new Promise((done) => { const s = app.listen(0, '127.0.0.1', () => done(s)); });
+  const rpc = (path, token, body) => fetch('http://127.0.0.1:' + server.address().port + '/api/' + path, {
+    method: body !== undefined ? 'POST' : 'GET',
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  });
+  try {
+    const users = {};
+    for (const role of ['owner', 'admin', 'editor', 'viewer']) {
+      const email = role + '-tk@example.invalid';
+      const reg = await rpc('auth/register', null, { email, password: 'Synthetic-Password-41' });
+      assert.equal(reg.status, 201);
+      users[role] = await reg.json();
+      if (role !== 'owner') {
+        const inv = await rpc('workspaces/1/invite', users.owner.token, { email, role });
+        assert.equal(inv.status, 201);
+        const acc = await rpc('workspaces/1/accept', users[role].token, { token: (await inv.json()).invite_token });
+        assert.equal(acc.status, 200);
+      }
+    }
+
+    // Before any thread meta exists, GET /inbox keeps exact deepEqual shape with no extra keys
+    const initialList = await rpc('workspaces/1/whatsapp/inbox', users.owner.token);
+    assert.equal(initialList.status, 200);
+    assert.deepEqual(await initialList.json(), {
+      conversations: [{ id: 'thread-sync', displayName: 'Sync Client' }],
+    });
+
+    const base = 'workspaces/1/whatsapp/inbox/thread-sync/takeover';
+
+    // Viewer is blocked with 403 and triggers no companion call or DB write
+    const viewerRes = await rpc(base, users.viewer.token, { paused: true });
+    assert.equal(viewerRes.status, 403);
+    assert.equal((await viewerRes.json()).code, 'whatsapp_forbidden');
+    assert.equal(calls.filter((c) => c.opts.method === 'POST').length, 0);
+
+    // Editor takeover forwards botMuted: true, custom reason, updatedBy, and exact auth headers
+    const editorRes = await rpc(base, users.editor.token, { paused: true, reason: 'Billing escalation' });
+    assert.equal(editorRes.status, 200);
+    const editorBody = await editorRes.json();
+    assert.equal(editorBody.humanTakeover, true);
+    assert.equal(editorBody.companionSynced, true);
+    const tkCall1 = calls.find((c) => c.opts.method === 'POST');
+    assert.equal(tkCall1.url, 'https://companion.invalid/internal/omni-inbox/conversations/thread-sync/takeover');
+    assert.equal(tkCall1.opts.redirect, 'error');
+    assert.equal(tkCall1.opts.headers.Authorization, 'Bearer ' + key);
+    assert.equal(tkCall1.opts.headers['X-Omni-Workspace-Id'], '1');
+    assert.equal(tkCall1.opts.headers['X-Omni-Installation-Id'], 'inst-takeover');
+    assert.deepEqual(JSON.parse(tkCall1.opts.body), {
+      botMuted: true,
+      reason: 'Billing escalation',
+      updatedBy: users.editor.user.id,
+    });
+
+    // Admin resume forwards botMuted: false
+    const adminRes = await rpc(base, users.admin.token, { paused: false });
+    assert.equal(adminRes.status, 200);
+    const adminBody = await adminRes.json();
+    assert.equal(adminBody.humanTakeover, false);
+    assert.equal(adminBody.companionSynced, true);
+    const tkCalls = calls.filter((c) => c.opts.method === 'POST');
+    assert.deepEqual(JSON.parse(tkCalls[1].opts.body), {
+      botMuted: false,
+      reason: 'automation_resumed',
+      updatedBy: users.admin.user.id,
+    });
+
+    // Companion returns 404 -> local SQLite still updates and response reports companionSynced: false
+    takeoverHandler = () => new Response('', { status: 404 });
+    const res404 = await rpc(base, users.owner.token, { paused: true });
+    assert.equal(res404.status, 200);
+    const body404 = await res404.json();
+    assert.equal(body404.humanTakeover, true);
+    assert.equal(body404.companionSynced, false);
+    assert.equal(
+      db.prepare('SELECT human_takeover FROM whatsapp_thread_meta WHERE workspace_id=1 AND conversation_id=?').get('thread-sync').human_takeover,
+      1
+    );
+
+    // Companion returns 405 Method Not Allowed -> local fallback still succeeds
+    takeoverHandler = () => new Response(JSON.stringify({ error: 'Method not allowed.' }), { status: 405 });
+    const res405 = await rpc(base, users.owner.token, { paused: false });
+    assert.equal(res405.status, 200);
+    const body405 = await res405.json();
+    assert.equal(body405.humanTakeover, false);
+    assert.equal(body405.companionSynced, false);
+    assert.equal(
+      db.prepare('SELECT human_takeover FROM whatsapp_thread_meta WHERE workspace_id=1 AND conversation_id=?').get('thread-sync').human_takeover,
+      0
+    );
+
+    // Companion offline / network failure -> local fallback still succeeds with companionSynced: false
+    takeoverHandler = () => { throw new Error('ECONNREFUSED'); };
+    const resOffline = await rpc(base, users.editor.token, { paused: true });
+    assert.equal(resOffline.status, 200);
+    const bodyOffline = await resOffline.json();
+    assert.equal(bodyOffline.humanTakeover, true);
+    assert.equal(bodyOffline.companionSynced, false);
+    assert.equal(
+      db.prepare('SELECT human_takeover FROM whatsapp_thread_meta WHERE workspace_id=1 AND conversation_id=?').get('thread-sync').human_takeover,
+      1
+    );
+
+    // Mid-flight role revocation rejects with 403 and does not overwrite SQLite state
+    takeoverHandler = () => {
+      db.prepare("UPDATE workspace_members SET role='viewer' WHERE workspace_id=1 AND user_id=?").run(users.editor.user.id);
+      return Response.json({ ok: true, conversationId: 'thread-sync', botMuted: false });
+    };
+    const revokedRes = await rpc(base, users.editor.token, { paused: false });
+    assert.equal(revokedRes.status, 403);
+    assert.equal((await revokedRes.json()).code, 'whatsapp_forbidden');
+    assert.equal(
+      db.prepare('SELECT human_takeover FROM whatsapp_thread_meta WHERE workspace_id=1 AND conversation_id=?').get('thread-sync').human_takeover,
+      1
+    );
+  } finally {
+    await new Promise((done) => server.close(done));
+    db.close();
+  }
+});
+
+test('db.js exports pure JS normalizers matching SQLite UDFs and idempotent shadow-column migration helper', () => {
+  const db = openDb(':memory:');
+  try {
+    // Parity between pure JS helpers and registered SQLite omni_norm / omni_search functions
+    for (const sample of ['@ÄBC', 'A\u0308bc', '  @@Pixel_2Tech  ', '', null, undefined]) {
+      const sqlVal = db.prepare('SELECT omni_norm(?) AS v').get(sample ?? null).v;
+      assert.equal(normalizeHandle(sample), sqlVal);
+    }
+    for (const sample of ['café', 'ﬁle ς ſ', 'ß æ œ ø đ ð ł þ ŋ ħ ŧ ı', 'ＡＢＣ ① Ⅷ x² µ', '', null]) {
+      const sqlVal = db.prepare('SELECT omni_search(?) AS v').get(sample ?? null).v;
+      assert.equal(normalizeSearchText(sample), sqlVal);
+    }
+    assert.equal(buildSearchNorm({ text: 'Café ﬁle', platform: 'Instagram' }, ['text', 'platform']), 'cafe file\ninstagram');
+
+    // Default openDb leaves local SQLite schema untouched until opt-in shadow migration runs
+    const beforeCheck = inspectNormShadowSchema(db);
+    assert.equal(beforeCheck.ready, false);
+    assert.ok(beforeCheck.missingColumns.includes('posts.search_norm'));
+    assert.ok(beforeCheck.missingColumns.includes('accounts.handle_norm'));
+    assert.ok(beforeCheck.missingIndexes.includes('idx_posts_search_norm'));
+
+    // Seed rows and verify first migration adds columns, indexes, and backfills via pure JS
+    db.prepare("INSERT INTO users (id, email, password_hash, name) VALUES (1, 'norm@example.invalid', 'x', 'Norm')").run();
+    db.prepare("INSERT INTO workspaces (id, name, owner_id) VALUES (1, 'WS', 1)").run();
+    db.prepare("INSERT INTO posts (user_id, platform, account, text) VALUES (1, 'Instagram', '@ÄBC', 'Café ﬁle ＡＢＣ')").run();
+    db.prepare("INSERT INTO accounts (user_id, platform, handle, note) VALUES (1, 'Instagram', '@@ÄBC', 'Main')").run();
+    db.prepare("INSERT INTO outreach (user_id, brand, note) VALUES (1, '@Brand_Ä', 'Follow up café')").run();
+    db.prepare("INSERT INTO stats (user_id, date, platform, account, followers) VALUES (1, '2026-12-14', 'Instagram', '@ÄBC', 100)").run();
+    db.prepare("INSERT INTO social_connections (workspace_id, platform, handle) VALUES (1, 'Instagram', '@ÄBC')").run();
+
+    const first = ensureNormShadowColumns(db);
+    assert.equal(first.ready, true);
+    assert.ok(first.appliedColumns.includes('posts.search_norm'));
+    assert.ok(first.appliedColumns.includes('accounts.handle_norm'));
+    assert.ok(first.appliedIndexes.includes('idx_posts_search_norm'));
+    assert.equal(first.backfilledRows, 5);
+
+    const postRow = db.prepare('SELECT account_norm, search_norm FROM posts WHERE user_id = 1').get();
+    assert.equal(postRow.account_norm, 'äbc');
+    assert.ok(postRow.search_norm.includes('cafe file abc'));
+    assert.equal(db.prepare('SELECT handle_norm FROM accounts WHERE user_id = 1').get().handle_norm, 'äbc');
+    assert.equal(db.prepare('SELECT brand_norm FROM outreach WHERE user_id = 1').get().brand_norm, 'brand_ä');
+    assert.equal(db.prepare('SELECT account_norm FROM stats WHERE user_id = 1').get().account_norm, 'äbc');
+    assert.equal(db.prepare('SELECT handle_norm FROM social_connections WHERE workspace_id = 1').get().handle_norm, 'äbc');
+
+    // Second invocation is a 100% idempotent no-op
+    const second = ensureNormShadowColumns(db);
+    assert.equal(second.ready, true);
+    assert.deepEqual(second.appliedColumns, []);
+    assert.deepEqual(second.appliedIndexes, []);
+    assert.equal(second.backfilledRows, 0);
+    assert.equal(inspectNormShadowSchema(db).ready, true);
+  } finally {
+    db.close();
+  }
+
+  // Opt-in flag on openDb initializes shadow columns immediately
+  const optDb = openDb(':memory:', { enableNormShadowColumns: true });
+  try {
+    assert.equal(inspectNormShadowSchema(optDb).ready, true);
+  } finally {
+    optDb.close();
+  }
 });

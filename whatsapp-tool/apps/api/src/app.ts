@@ -278,7 +278,7 @@ export function buildApp(deps: AppDeps): BuiltApp {
   app.use("/auth", authRouter(auth, deps.repos));
   app.use("/webhooks", webhookLimiter);
   app.use(whatsappRouter(whatsapp, inbox)); // serves /webhooks/whatsapp
-  app.use("/internal/omni-inbox", apiLimiter, omniInboxRouter(deps.repos));
+  app.use("/internal/omni-inbox", apiLimiter, omniInboxRouter(deps.repos, process.env, inbox));
   app.use("/inbox", apiLimiter, inboxRouter(auth, inbox));
   app.use("/store", apiLimiter, storeRouter(auth, store, deps.config, deps.repos));
   app.use("/ai", apiLimiter, aiRouter(auth, assistant, payments, deps.repos));

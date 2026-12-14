@@ -4,7 +4,7 @@ Status: Design direction and review criteria only. Apply after the module's core
 
 ## Where consistency ends and character starts
 
-Keep typography roles, spacing, focus, keyboard and touch behavior, status semantics, and repeated actions consistent. A Save button should mean the same thing everywhere. Allow variety in genuine thumbnails, editorial examples, content layout according to the job, and useful empty-state guidance. Use existing neutral surfaces and violet accent; do not add random offsets, fake metrics, ornamental badges, or stock “AI dashboard” embellishments. Keep the approved logo and public website unchanged.
+Keep typography roles, spacing, focus, keyboard and touch behavior, status semantics, and repeated actions consistent. A Save button should mean the same thing everywhere. Allow variety in real thumbnails, editorial examples, content layout suited to the job, and useful empty-state guidance. Use the existing Graphite surfaces and violet accent; skip random offsets, fake metrics, ornamental badges, and stock “AI dashboard” embellishments. Keep the owner's approved rounded L+dot logo and matching theme-aware favicons consistent across the app, marketing site, and support pages, and leave the marketing site's copy and layout untouched unless the owner approves changes.
 
 ## Pinterest: what to borrow and what to leave
 
@@ -21,16 +21,33 @@ These references describe Pinterest's documented workflows, not an audit of a si
 | Inbox, only if the human handoff works | “Take over” / “Resume automation” | “Activate human mode” |
 | Analytics with no source data | “No data yet. Connect an account or add a manual record.” | Empty charts with invented numbers |
 
-Examples are proposed wording, not claims that the underlying actions have shipped.
+Examples are proposed wording, not claims that every underlying hosted action has shipped.
+
+## `/humanizer` natural copy standard
+
+Grounded in `blader/humanizer` and Wikipedia's *Signs of AI writing*, every label, helper line, empty state, toast, and product doc should read like plain, grounded human English:
+
+- **Cut AI filler and hype:** Avoid stiff or generic phrasing such as *seamlessly*, *leverage*, *unlock*, *elevate*, *streamline*, *comprehensive*, *robust*, *empower*, *delve*, *effortlessly*, or *actionable insights*. Say directly what the control does.
+- **Drop robotic structures:** Cut *not-X-but-Y* contrasts, forced rule-of-three lists, staged openers and closers, and excessive em-dashes.
+- **Keep it short and natural:** Use everyday verbs and natural contractions (*don't*, *you're*, *isn't*) where they read better.
+- **Skip visual noise in copy:** No exclamation marks (`!`), no emojis in UI chrome, and no trailing periods on short buttons or labels.
+- **Tell the truth about state:** State plainly when something stays in this browser vs. when a hosted connection is active. Show `—` for missing numbers instead of `0`. Never imply that *Ready* means *Published*.
+- **Respect locked contracts:** Never rename DOM IDs, localStorage keys, CSS classes, or exact status strings checked by automated tests during a copy pass.
+- **4-step check:** Mark AI tells -> Draft a plain rewrite keeping every fact -> Check no facts or contracts were lost -> Refine.
 
 ## Voice and sound
 
-**Deferred by the owner (Dec 14).** The notes below preserve the direction for later review. Do not implement audio or connect a provider in the current batch. ElevenLabs was an example, not a selected or configured provider.
+**Status (Dec 15): Still ON HOLD per the Dec 14 owner decision.** Unpausing a local `$0` Voice Lab waits for the owner's `/grill-me` confirmation. Do not connect a paid provider, start a subscription, or ship audio or phone-agent code in the current batch. ElevenLabs remains an illustrative example for later discussion, not a selected provider.
 
 - **Uploaded recordings:** retain natural breaths, pauses and room tone unless the creator opts into cleanup; preview the result and keep the original. Don't automatically flatten delivery or scrub every trace of the setting.
 - **Generated creative exports:** default to clean, intelligible speech. Consider a separate, reversible, opt-in ambience layer only when the creator intends a setting. A parked-car scene might use a little enclosed reflection and distant traffic; an outdoor scene might use quiet birds or street sound. Preview and bypass the treatment. Do not fake an actual location, live recording, or human speaker.
 - **Customer calls and Inbox:** use clear speech, natural phrasing, reasonable pauses, and real interruption/handoff behavior. No simulated ambience, fake human cues, voice impersonation, or suppression of AI disclosure. Keep agent identification, consent and opt-out in the applicable flows.
 
-## Review order
+## Two-Layer QA standard and review order
 
-First verify the core journey and data. Then review a small set of real screens and one end-to-end journey for copy, creative texture, accessible interactions and truthful status. Record the result separately from automated checks in [QA](QA.md). Reject any flourish that makes the job slower, obscures a state, or reduces clarity.
+Every feature wave and release goes through **two separate QA layers** — passing one never waives the other:
+
+1. **Product QA (real owner flows first):** Walk the real job from its visible starting button to completion and reload (`Compose`, `Queue`, `Calendar`, `Accounts`, `WhatsApp`, `Contacts`, `Competitors`, `Sites & Funnels`, `Campaigns & AI`, `Team`, `Library`, `Settings`). Confirm every core button is present, forms save and reopen cleanly, empty and error states make sense, and local vs. hosted status is honest.
+2. **Technical QA (design, code, and contracts):** Check shared tokens, 4px spacing rhythm, dark/light contrast (`>= 4.5:1`), strict CSP (zero inline `style=`/`on*=`/`<style>`/`<script>`), DOM/API/storage contracts, security and secrets hygiene, keyboard focus, reduced motion, forced colors, and responsive layouts (`320px`–`1440px` plus `200%` zoom).
+
+Review copy, creative texture, and accessible interactions on real screens once the core journey works. Record Product QA and Technical QA verdicts separately in [QA](QA.md), and reject any flourish that slows the job down, hides a state, or blurs clarity.

@@ -1,11 +1,11 @@
 /* OmniSocial offline cache: app shell only, no data leaves the browser.
    API requests are never cached and never intercepted: backend data must
    always come fresh from the network (or fail honestly when offline). */
-const CACHE = "omnisocial-v41-r41"; /* Refresh the Studio design system and navigation. */
+const CACHE = "omnisocial-v41-r49"; /* Wave-2 unslop polish, P1 core features, and network-first freshness. */
 /* Shell ki har file aik hi dafa: "./" aur "./website/" directory entries
    duplicate theen (wahi index.html dobara), hata di hain. */
-const SHELL = ["./index.html", "./app.css", "./app.js", "./workspace.css", "./workspace.js", "./whatsapp-inbox.js", "./brand/icon.svg", "./brand/omnisocial.svg", "./brand/omnisocial-dark.svg", "./backend/vendor/x-text.js", "./backend/vendor/post-clock.js", "./backend/vendor/post-media.js", "./theme.js", "./design-tokens.css", "./vendor/design/lucide-nav.svg", "./preview.css", "./help.html", "./help.css", "./manifest.webmanifest", "./manifest-light.webmanifest",
-  "./icon-192.png", "./icon-512.png", "./website/index.html", "./website/features.html", "./website/publishing.html", "./website/pricing.html", "./website/roadmap.html", "./website/faq.html", "./website/website.css", "./website/website.js", "./privacy.html", "./privacy.css",
+const SHELL = ["./index.html", "./app.css", "./app.js", "./workspace.css", "./workspace.js", "./modules.css", "./shell-chrome.css", "./shell-chrome.js", "./site-preview.css", "./whatsapp-inbox.js", "./composer-media.js", "./contacts-crm.js", "./competitors.js", "./sites-funnels.js", "./campaigns-ai.js", "./favicon.svg", "./favicon.ico", "./favicon-32x32.png", "./apple-touch-icon.png", "./brand/icon.svg", "./brand/icon-light.svg", "./brand/icon-dark.svg", "./brand/omnisocial.svg", "./brand/omnisocial-dark.svg", "./backend/vendor/x-text.js", "./backend/vendor/post-clock.js", "./backend/vendor/post-media.js", "./theme.js", "./design-tokens.css", "./vendor/design/lucide-nav.svg", "./preview.css", "./help.html", "./help.css", "./manifest.webmanifest", "./manifest-light.webmanifest",
+  "./icon-192.png", "./icon-512.png", "./icon-192-light.png", "./icon-512-light.png", "./website/index.html", "./website/features.html", "./website/publishing.html", "./website/pricing.html", "./website/roadmap.html", "./website/faq.html", "./website/website.css", "./website/website.js", "./privacy.html", "./privacy.css",
   "./404.html", "./404.css", "./terms.html", "./terms.css"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -24,22 +24,27 @@ self.addEventListener("fetch", e => {
   if (url.origin !== location.origin) return;
   /* Backend API aur health check: cache band, seedha network. */
   if (url.pathname.includes("/api/") || url.pathname.endsWith("/health")) return;
+  const scopePath = new URL(self.registration.scope).pathname;
+  const isRoot = url.pathname === scopePath;
+  const shellPath = isRoot || SHELL.some(p =>
+    url.pathname === scopePath + p.replace("./", ""));
+  const hasRange = Boolean(e.request.headers.get("range"));
+  const freshReq = shellPath && !url.search && !hasRange
+    ? fetch(e.request.url, { cache: "no-cache", credentials: "same-origin" })
+    : fetch(e.request);
   e.respondWith(
-    fetch(e.request).then(res => {
+    freshReq.then(res => {
       /* Cycle 6 (210): sirf shell wali files cache hoti hain, har URL
          cache mein jama nahi hota. Query wali request bhi cache nahi. */
       // Cycle 11 (303): sirf apnay scope ki shell files cache hoti hain.
       // Pehle doosray project ki /index.html bhi naam milne par cache
       // ho jati thi, kyun ke jaanch sirf akhir ke naam par thi.
-      const scopePath = new URL(self.registration.scope).pathname;
-      const shellPath = SHELL.some(p =>
-        url.pathname === scopePath + p.replace("./", ""));
       // Cycle 34 (849): range jawab (206) cache mein nahi jata,
       // cache.put gir jaye to bhi jawab nahi rukta
-      if (res.ok && res.status === 200 && shellPath && !url.search
-          && !e.request.headers.get("range")) {
+      if (res.ok && res.status === 200 && shellPath && !url.search && !hasRange) {
         const copy = res.clone();
-        caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {});
+        const cacheKey = isRoot ? "./index.html" : e.request;
+        caches.open(CACHE).then(c => c.put(cacheKey, copy)).catch(() => {});
       }
       return res;
     }).catch(async () => {

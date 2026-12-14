@@ -50,20 +50,40 @@ const select = (row, text, bool = [], numbers = []) => {
 const allowedMessage = (row, id) => row && typeof row.id === 'string' && row.id.length > 0 &&
   row.conversationId === id && ['inbound', 'outbound'].includes(row.direction);
 
+function ensureMetaTable(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS whatsapp_thread_meta (
+      workspace_id INTEGER NOT NULL,
+      conversation_id TEXT NOT NULL,
+      assignee TEXT NOT NULL DEFAULT '',
+      human_takeover INTEGER NOT NULL DEFAULT 0,
+      updated_by INTEGER,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (workspace_id, conversation_id)
+    )
+  `);
+}
+
 function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch }) {
+  ensureMetaTable(db);
   const binding = config(env);
-  async function read(req, res) {
+  const guard = (req, res, { needConversation = false } = {}) => {
     res.set('Cache-Control', 'no-store');
     const { id, conversationId } = req.params;
-    const reject = (status, code, error) => res.status(status).json({ code, error });
+    const reject = (status, code, error) => { res.status(status).json({ code, error }); return null; };
     const canRead = () => READ_ROLES.has(memberRole(db, Number(id), req.userId));
-    const forbidden = () => reject(403, 'whatsapp_forbidden', 'Your workspace role cannot open this inbox.');
-    const unavailable = () => reject(503, 'whatsapp_unavailable', 'WhatsApp inbox is not configured for this workspace.');
-    const missing = () => reject(404, 'whatsapp_not_found', 'WhatsApp conversation not found.');
-    const unreachable = () => reject(502, 'whatsapp_unreachable', 'The WhatsApp service did not return the inbox. Try again.');
-    if (!/^[1-9]\d{0,14}$/.test(id) || !canRead()) return forbidden();
-    if (!binding || binding.workspace !== id) return unavailable();
-    if (conversationId !== undefined && !ID.test(conversationId)) return missing();
+    if (!/^[1-9]\d{0,14}$/.test(id) || !canRead()) return reject(403, 'whatsapp_forbidden', 'Your workspace role cannot open this inbox.');
+    if (!binding || binding.workspace !== id) return reject(503, 'whatsapp_unavailable', 'WhatsApp inbox is not configured for this workspace.');
+    if ((needConversation || conversationId !== undefined) && !ID.test(conversationId || '')) {
+      return reject(404, 'whatsapp_not_found', 'WhatsApp conversation not found.');
+    }
+    return { id, wsNum: Number(id), conversationId, canRead, reject };
+  };
+
+  async function read(req, res) {
+    const ctx = guard(req, res);
+    if (!ctx) return;
+    const { wsNum, conversationId, canRead, reject } = ctx;
     const path = '/internal/omni-inbox/conversations' + (conversationId ? '/' + conversationId + '/messages' : '');
     try {
       const upstream = await fetchImpl(binding.origin + path, {
@@ -75,27 +95,175 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
           'X-Omni-Installation-Id': binding.installation,
         },
       });
-      if (upstream.status === 404 && conversationId) return canRead() ? missing() : forbidden();
-      if (!upstream.ok) return canRead() ? unreachable() : forbidden();
+      if (upstream.status === 404 && conversationId) return canRead() ? reject(404, 'whatsapp_not_found', 'WhatsApp conversation not found.') : reject(403, 'whatsapp_forbidden', 'Your workspace role cannot open this inbox.');
+      if (!upstream.ok) return canRead() ? reject(502, 'whatsapp_unreachable', 'The WhatsApp service did not return the inbox. Try again.') : reject(403, 'whatsapp_forbidden', 'Your workspace role cannot open this inbox.');
       const payload = await readJson(upstream);
       const field = conversationId ? 'messages' : 'conversations';
-      if (!Array.isArray(payload?.[field])) return canRead() ? unreachable() : forbidden();
-      if (!canRead()) return forbidden();
+      if (!Array.isArray(payload?.[field])) return canRead() ? reject(502, 'whatsapp_unreachable', 'The WhatsApp service did not return the inbox. Try again.') : reject(403, 'whatsapp_forbidden', 'Your workspace role cannot open this inbox.');
+      if (!canRead()) return reject(403, 'whatsapp_forbidden', 'Your workspace role cannot open this inbox.');
+      const metaMap = new Map();
+      if (!conversationId) {
+        const metaRows = db.prepare('SELECT conversation_id, assignee, human_takeover FROM whatsapp_thread_meta WHERE workspace_id=?').all(wsNum);
+        for (const m of metaRows) metaMap.set(m.conversation_id, m);
+      }
       const rows = payload[field].map((row) => {
         if (conversationId) {
           if (!allowedMessage(row, conversationId)) throw new Error('Invalid message');
           return select(row, ['id', 'conversationId', 'direction', 'kind', 'body', 'status', 'timestamp']);
         }
         if (!row || typeof row.id !== 'string' || !ID.test(row.id)) throw new Error('Invalid conversation');
-        return select(row, ['id', 'displayName', 'state', 'lastMessageAt'], ['botMuted'], ['unreadCount']);
+        const out = select(row, ['id', 'displayName', 'state', 'lastMessageAt'], ['botMuted'], ['unreadCount']);
+        const saved = metaMap.get(row.id);
+        if (saved) {
+          if (saved.assignee) out.assignee = saved.assignee;
+          if (saved.human_takeover) out.humanTakeover = true;
+        }
+        return out;
       });
+      if (conversationId) {
+        const saved = db.prepare('SELECT assignee, human_takeover FROM whatsapp_thread_meta WHERE workspace_id=? AND conversation_id=?').get(wsNum, conversationId);
+        if (saved && (saved.assignee || saved.human_takeover)) {
+          return res.json({ messages: rows, meta: { assignee: saved.assignee || '', humanTakeover: Boolean(saved.human_takeover) } });
+        }
+      }
       return res.json({ [field]: rows });
     } catch {
-      return canRead() ? unreachable() : forbidden();
+      return canRead() ? reject(502, 'whatsapp_unreachable', 'The WhatsApp service did not return the inbox. Try again.') : reject(403, 'whatsapp_forbidden', 'Your workspace role cannot open this inbox.');
     }
   }
+
+  function assign(req, res) {
+    const ctx = guard(req, res, { needConversation: true });
+    if (!ctx) return;
+    const raw = req.body && typeof req.body.assignee === 'string' ? req.body.assignee.trim() : '';
+    if (raw.length > 120) return ctx.reject(400, 'invalid_assignee', 'Assignee name must be 120 characters or fewer.');
+    const now = new Date().toISOString();
+    const existing = db.prepare('SELECT human_takeover FROM whatsapp_thread_meta WHERE workspace_id=? AND conversation_id=?').get(ctx.wsNum, ctx.conversationId);
+    const paused = existing ? existing.human_takeover : 0;
+    db.prepare(`
+      INSERT INTO whatsapp_thread_meta (workspace_id, conversation_id, assignee, human_takeover, updated_by, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(workspace_id, conversation_id) DO UPDATE SET assignee=excluded.assignee, updated_by=excluded.updated_by, updated_at=excluded.updated_at
+    `).run(ctx.wsNum, ctx.conversationId, raw, paused, req.userId, now);
+    return res.json({ conversationId: ctx.conversationId, assignee: raw, humanTakeover: Boolean(paused), updatedAt: now });
+  }
+
+  async function takeover(req, res) {
+    const ctx = guard(req, res, { needConversation: true });
+    if (!ctx) return;
+    if (!req.body || typeof req.body.paused !== 'boolean') {
+      return ctx.reject(400, 'invalid_takeover', 'Specify paused as true (take over) or false (resume automation).');
+    }
+    const humanTakeover = req.body.paused;
+    const paused = humanTakeover ? 1 : 0;
+    const rawReason = typeof req.body.reason === 'string'
+      ? req.body.reason.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 240)
+      : '';
+    const reason = rawReason || (humanTakeover ? 'human_takeover' : 'automation_resumed');
+    let companionSynced = false;
+    if (binding && binding.origin) {
+      try {
+        const upstream = await fetchImpl(binding.origin + '/internal/omni-inbox/conversations/' + ctx.conversationId + '/takeover', {
+          method: 'POST',
+          redirect: 'error',
+          signal: AbortSignal.timeout(7000),
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            Authorization: 'Bearer ' + binding.key,
+            'X-Omni-Workspace-Id': binding.workspace,
+            'X-Omni-Installation-Id': binding.installation,
+          },
+          body: JSON.stringify({
+            botMuted: Boolean(humanTakeover),
+            reason,
+            updatedBy: req.userId,
+          }),
+        });
+        if (!ctx.canRead()) {
+          if (upstream?.body) await upstream.body.cancel().catch(() => {});
+          return ctx.reject(403, 'whatsapp_forbidden', 'Your workspace role cannot update takeover in this inbox.');
+        }
+        if (upstream && upstream.ok) {
+          try {
+            const payload = await readJson(upstream);
+            companionSynced = payload?.ok !== false;
+          } catch {
+            companionSynced = true;
+          }
+        } else if (upstream?.body) {
+          await upstream.body.cancel().catch(() => {});
+        }
+      } catch {
+        if (!ctx.canRead()) {
+          return ctx.reject(403, 'whatsapp_forbidden', 'Your workspace role cannot update takeover in this inbox.');
+        }
+        companionSynced = false;
+      }
+    }
+    const now = new Date().toISOString();
+    const existing = db.prepare('SELECT assignee FROM whatsapp_thread_meta WHERE workspace_id=? AND conversation_id=?').get(ctx.wsNum, ctx.conversationId);
+    const assignee = existing ? existing.assignee : '';
+    db.prepare(`
+      INSERT INTO whatsapp_thread_meta (workspace_id, conversation_id, assignee, human_takeover, updated_by, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(workspace_id, conversation_id) DO UPDATE SET human_takeover=excluded.human_takeover, updated_by=excluded.updated_by, updated_at=excluded.updated_at
+    `).run(ctx.wsNum, ctx.conversationId, assignee, paused, req.userId, now);
+    return res.json({
+      conversationId: ctx.conversationId,
+      assignee,
+      humanTakeover: Boolean(paused),
+      companionSynced,
+      updatedAt: now,
+    });
+  }
+
+  async function reply(req, res) {
+    const ctx = guard(req, res, { needConversation: true });
+    if (!ctx) return;
+    const body = req.body && typeof req.body.body === 'string' ? req.body.body.trim() : '';
+    const mode = req.body && req.body.mode === 'template' ? 'template' : 'text';
+    const templateName = req.body && typeof req.body.templateName === 'string' ? req.body.templateName.trim().slice(0, 80) : '';
+    if (!body || body.length > 4096) {
+      return ctx.reject(400, 'invalid_reply', 'Enter a reply between 1 and 4,096 characters.');
+    }
+    try {
+      const upstream = await fetchImpl(binding.origin + '/internal/omni-inbox/conversations/' + ctx.conversationId + '/reply', {
+        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(7000),
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + binding.key,
+          'X-Omni-Workspace-Id': binding.workspace,
+          'X-Omni-Installation-Id': binding.installation,
+        },
+        body: JSON.stringify({ body, mode, ...(templateName ? { templateName } : {}) }),
+      });
+      if (!ctx.canRead()) return ctx.reject(403, 'whatsapp_forbidden', 'Your workspace role cannot reply in this inbox.');
+      if (upstream.status === 404) return ctx.reject(404, 'whatsapp_not_found', 'WhatsApp conversation not found.');
+      if (!upstream.ok) return ctx.reject(502, 'whatsapp_reply_failed', 'WhatsApp companion rejected or could not send this reply.');
+      const payload = await readJson(upstream);
+      const receipt = select(payload || {}, ['id', 'status', 'timestamp']);
+      return res.status(201).json({
+        conversationId: ctx.conversationId,
+        mode,
+        body,
+        status: receipt.status || 'queued',
+        id: receipt.id || ('msg_' + Date.now()),
+        timestamp: receipt.timestamp || new Date().toISOString(),
+      });
+    } catch {
+      return ctx.canRead()
+        ? ctx.reject(502, 'whatsapp_reply_failed', 'Could not reach the WhatsApp companion to send this reply.')
+        : ctx.reject(403, 'whatsapp_forbidden', 'Your workspace role cannot reply in this inbox.');
+    }
+  }
+
   const root = '/api/workspaces/:id/whatsapp/inbox';
   app.get(root, requireAuth, read);
   app.get(root + '/:conversationId', requireAuth, read);
+  app.post(root + '/:conversationId/assign', requireAuth, assign);
+  app.post(root + '/:conversationId/takeover', requireAuth, takeover);
+  app.post(root + '/:conversationId/reply', requireAuth, reply);
 }
 module.exports = { registerWhatsAppInbox };

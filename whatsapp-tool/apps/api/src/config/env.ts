@@ -105,7 +105,7 @@ export function loadConfig(): AppConfig {
       businessAccountId: read("WHATSAPP_BUSINESS_ACCOUNT_ID"),
       verifyToken: read("WHATSAPP_VERIFY_TOKEN"),
       appSecret: read("WHATSAPP_APP_SECRET"),
-      graphVersion: read("WHATSAPP_GRAPH_VERSION", "v21.0"),
+      graphVersion: read("WHATSAPP_GRAPH_VERSION", "v26.0"),
     },
     store: {
       apiBaseUrl: read("STORE_API_BASE_URL"),

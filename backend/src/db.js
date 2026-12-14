@@ -3,30 +3,143 @@ const { DatabaseSync } = require('node:sqlite');
 const fs = require('fs');
 const path = require('path');
 
-function openDb(file) {
+// Portable pure JS Unicode normalizers shared by local SQLite functions
+// (omni_norm / omni_search) and shadow-column writers for Cloudflare D1,
+// Turso LibSQL, and Neon Postgres (which do not support JS db.function).
+function normalizeHandle(v) {
+  // Cycle 22 (574) + Cycle 25 (663): '@ÄBC' aur 'äbc' (NFC) aik hi account
+  return String(v ?? '').trim().replace(/^@+/, '').normalize('NFC').toLowerCase();
+}
+
+function normalizeSearchText(v) {
+  // Cycle 26 (678) + Cycle 32 (811) + Cycle 33 (818) + Cycle 34 (840) + Cycle 35 (857):
+  // fullwidth/circled/roman compatibility forms, combining marks, ligatures, final sigma, long s
+  return String(v ?? '')
+    .normalize('NFKD')
+    .replace(/[\p{Mn}\p{Me}]/gu, '')
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/ß/g, 'ss')
+    .replace(/æ/g, 'ae')
+    .replace(/œ/g, 'oe')
+    .replace(/ø/g, 'o')
+    .replace(/[đð]/g, 'd')
+    .replace(/ł/g, 'l')
+    .replace(/þ/g, 'th')
+    .replace(/ŋ/g, 'n')
+    .replace(/ħ/g, 'h')
+    .replace(/ŧ/g, 't')
+    .replace(/ı/g, 'i')
+    .replace(/ﬀ/g, 'ff')
+    .replace(/ﬁ/g, 'fi')
+    .replace(/ﬂ/g, 'fl')
+    .replace(/ﬃ/g, 'ffi')
+    .replace(/ﬄ/g, 'ffl')
+    .replace(/[ﬅﬆ]/g, 'st')
+    .replace(/ς/g, 'σ')
+    .replace(/ſ/g, 's');
+}
+
+function buildSearchNorm(record, fields) {
+  if (!record || typeof record !== 'object' || !Array.isArray(fields)) return '';
+  const parts = [];
+  for (const field of fields) {
+    const norm = normalizeSearchText(record[field] ?? '').trim();
+    if (norm) parts.push(norm);
+  }
+  return parts.join('\n');
+}
+
+// Declarative shadow-column & index blueprint for D1/Turso/Neon portability.
+// Kept optional via ensureNormShadowColumns(db) so local SQLite SELECT * / sync
+// contracts remain untouched until hosted SQL portability is enabled.
+const SHADOW_NORM_SPEC = Object.freeze([
+  Object.freeze({
+    table: 'posts',
+    handleColumns: Object.freeze([Object.freeze({ source: 'account', shadow: 'account_norm' })]),
+    searchFields: Object.freeze(['text', 'platform', 'account', 'comment', 'media', 'date', 'time', 'status', 'post_type', 'timezone', 'history', 'variants']),
+    indexes: Object.freeze([
+      Object.freeze({ name: 'idx_posts_account_norm', sql: 'CREATE INDEX IF NOT EXISTS idx_posts_account_norm ON posts(user_id, platform, account_norm)' }),
+      Object.freeze({ name: 'idx_posts_search_norm', sql: 'CREATE INDEX IF NOT EXISTS idx_posts_search_norm ON posts(user_id, search_norm)' }),
+    ]),
+  }),
+  Object.freeze({
+    table: 'accounts',
+    handleColumns: Object.freeze([Object.freeze({ source: 'handle', shadow: 'handle_norm' })]),
+    searchFields: Object.freeze(['platform', 'handle', 'note']),
+    indexes: Object.freeze([
+      Object.freeze({ name: 'idx_accounts_handle_norm', sql: 'CREATE INDEX IF NOT EXISTS idx_accounts_handle_norm ON accounts(user_id, platform, handle_norm)' }),
+      Object.freeze({ name: 'idx_accounts_search_norm', sql: 'CREATE INDEX IF NOT EXISTS idx_accounts_search_norm ON accounts(user_id, search_norm)' }),
+    ]),
+  }),
+  Object.freeze({
+    table: 'outreach',
+    handleColumns: Object.freeze([Object.freeze({ source: 'brand', shadow: 'brand_norm' })]),
+    searchFields: Object.freeze(['brand', 'from_account', 'date', 'status', 'status_date', 'note', 'website_issue', 'reply', 'next_action']),
+    indexes: Object.freeze([
+      Object.freeze({ name: 'idx_outreach_brand_norm', sql: 'CREATE INDEX IF NOT EXISTS idx_outreach_brand_norm ON outreach(user_id, brand_norm)' }),
+      Object.freeze({ name: 'idx_outreach_search_norm', sql: 'CREATE INDEX IF NOT EXISTS idx_outreach_search_norm ON outreach(user_id, search_norm)' }),
+    ]),
+  }),
+  Object.freeze({
+    table: 'stats',
+    handleColumns: Object.freeze([Object.freeze({ source: 'account', shadow: 'account_norm' })]),
+    searchFields: Object.freeze(['platform', 'date', 'account', 'source']),
+    indexes: Object.freeze([
+      Object.freeze({ name: 'idx_stats_account_norm', sql: 'CREATE INDEX IF NOT EXISTS idx_stats_account_norm ON stats(user_id, platform, account_norm, date)' }),
+      Object.freeze({ name: 'idx_stats_search_norm', sql: 'CREATE INDEX IF NOT EXISTS idx_stats_search_norm ON stats(user_id, search_norm)' }),
+    ]),
+  }),
+  Object.freeze({
+    table: 'social_connections',
+    handleColumns: Object.freeze([Object.freeze({ source: 'handle', shadow: 'handle_norm' })]),
+    searchFields: Object.freeze([]),
+    indexes: Object.freeze([
+      Object.freeze({ name: 'idx_connections_handle_norm', sql: 'CREATE INDEX IF NOT EXISTS idx_connections_handle_norm ON social_connections(workspace_id, platform, handle_norm)' }),
+    ]),
+  }),
+  Object.freeze({
+    table: 'library_items',
+    handleColumns: Object.freeze([]),
+    searchFields: Object.freeze(['kind', 'name', 'content']),
+    indexes: Object.freeze([
+      Object.freeze({ name: 'idx_library_search_norm', sql: 'CREATE INDEX IF NOT EXISTS idx_library_search_norm ON library_items(user_id, search_norm)' }),
+    ]),
+  }),
+  Object.freeze({
+    table: 'bio_links',
+    handleColumns: Object.freeze([]),
+    searchFields: Object.freeze(['name', 'url']),
+    indexes: Object.freeze([
+      Object.freeze({ name: 'idx_bio_search_norm', sql: 'CREATE INDEX IF NOT EXISTS idx_bio_search_norm ON bio_links(user_id, search_norm)' }),
+    ]),
+  }),
+  Object.freeze({
+    table: 'inbox_messages',
+    handleColumns: Object.freeze([]),
+    searchFields: Object.freeze(['sender', 'message', 'reply', 'platform', 'account', 'status', 'received_at']),
+    indexes: Object.freeze([
+      Object.freeze({ name: 'idx_inbox_search_norm', sql: 'CREATE INDEX IF NOT EXISTS idx_inbox_search_norm ON inbox_messages(user_id, search_norm)' }),
+    ]),
+  }),
+]);
+
+function openDb(file, options = {}) {
   const dbPath = file || process.env.DATABASE_PATH || path.join(__dirname, '..', 'data', 'omnisocial.db');
   if (dbPath !== ':memory:') fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   const db = new DatabaseSync(dbPath);
   // Cycle 22 (574): SQLite lower() sirf ASCII hai, '@ÄBC' aur 'äbc'
   // alag account ban jatay thay. Milan JS wala hai, har jagah aik.
-  db.function('omni_norm', { deterministic: true },
-    (v) => String(v ?? '').trim().replace(/^@+/, '').normalize('NFC').toLowerCase()); // Cycle 25 (663): Ä ki dono shaklain aik account
+  db.function('omni_norm', { deterministic: true }, normalizeHandle); // Cycle 25 (663): Ä ki dono shaklain aik account
   // Cycle 26 (678): search bhi Unicode par hai. SQLite LIKE sirf
   // ASCII case milata tha, 'äbc' se 'ÄBC' wali post milti hi nahi thi.
-  db.function('omni_search', { deterministic: true },
-    // Cycle 32 (811): cafe likhne par café bhi milta hai
-    // Cycle 34 (840): ligature (ﬁ), Greek aakhri sigma (ς), lamba
-    // s (ſ) aur U+036F se bahar walay combining nishan bhi miltay hain
-    (v) => String(v ?? '').normalize('NFKD') /* Cycle 35 (857): fullwidth/circled/roman shaklain bhi milti hain */.replace(/[\p{Mn}\p{Me}]/gu, '')
-      .normalize('NFC').toLowerCase().replace(/ß/g, 'ss').replace(/æ/g, 'ae')
-      .replace(/œ/g, 'oe').replace(/ø/g, 'o').replace(/[đð]/g, 'd')
-      .replace(/ł/g, 'l').replace(/þ/g, 'th').replace(/ŋ/g, 'n')
-      .replace(/ħ/g, 'h').replace(/ŧ/g, 't').replace(/ı/g, 'i')
-      .replace(/ﬀ/g, 'ff').replace(/ﬁ/g, 'fi').replace(/ﬂ/g, 'fl')
-      .replace(/ﬃ/g, 'ffi').replace(/ﬄ/g, 'ffl').replace(/[ﬅﬆ]/g, 'st')
-      .replace(/ς/g, 'σ').replace(/ſ/g, 's')); // Cycle 33 (818)
+  // Cycle 32 (811), Cycle 33 (818), Cycle 34 (840), Cycle 35 (857)
+  db.function('omni_search', { deterministic: true }, normalizeSearchText);
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;'); // Cycle 8 (242): scheduler+API aik saath likhein to foran SQLITE_BUSY nahi
   migrate(db);
+  if (options && options.enableNormShadowColumns === true) {
+    ensureNormShadowColumns(db);
+  }
   return db;
 }
 
@@ -548,4 +661,117 @@ function migrate(db) {
   }
 }
 
-module.exports = { openDb, MIGRATIONS };
+function expectedShadowColumns(spec) {
+  const cols = spec.handleColumns.map((h) => h.shadow);
+  if (spec.searchFields.length > 0) cols.push('search_norm');
+  return cols;
+}
+
+function inspectNormShadowSchema(db) {
+  const missingColumns = [];
+  const missingIndexes = [];
+  const tables = {};
+  for (const spec of SHADOW_NORM_SPEC) {
+    const existingCols = new Set(db.prepare(`PRAGMA table_info(${spec.table})`).all().map((r) => r.name));
+    const existingIdxs = new Set(db.prepare(`PRAGMA index_list(${spec.table})`).all().map((r) => r.name));
+    const wantedCols = expectedShadowColumns(spec);
+    const wantedIdxs = spec.indexes.map((idx) => idx.name);
+    const tableMissingCols = wantedCols.filter((c) => !existingCols.has(c));
+    const tableMissingIdxs = wantedIdxs.filter((n) => !existingIdxs.has(n));
+    for (const c of tableMissingCols) missingColumns.push(`${spec.table}.${c}`);
+    for (const n of tableMissingIdxs) missingIndexes.push(n);
+    tables[spec.table] = {
+      presentColumns: wantedCols.filter((c) => existingCols.has(c)),
+      missingColumns: tableMissingCols,
+      presentIndexes: wantedIdxs.filter((n) => existingIdxs.has(n)),
+      missingIndexes: tableMissingIdxs,
+    };
+  }
+  return {
+    ready: missingColumns.length === 0 && missingIndexes.length === 0,
+    missingColumns,
+    missingIndexes,
+    tables,
+  };
+}
+
+// Idempotent optional migration helper preparing shadow columns (handle_norm,
+// brand_norm, account_norm, search_norm) and indexes for D1/Turso/Neon migration.
+// Safe to invoke multiple times; backfills using pure JS normalizers only.
+function ensureNormShadowColumns(db, { backfill = true } = {}) {
+  const appliedColumns = [];
+  const appliedIndexes = [];
+  let backfilledRows = 0;
+
+  db.exec('SAVEPOINT omni_norm_shadow');
+  try {
+    for (const spec of SHADOW_NORM_SPEC) {
+      const existingCols = new Set(db.prepare(`PRAGMA table_info(${spec.table})`).all().map((r) => r.name));
+      const shadowCols = expectedShadowColumns(spec);
+      for (const col of shadowCols) {
+        if (!existingCols.has(col)) {
+          db.exec(`ALTER TABLE ${spec.table} ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
+          appliedColumns.push(`${spec.table}.${col}`);
+        }
+      }
+      const existingIdxs = new Set(db.prepare(`PRAGMA index_list(${spec.table})`).all().map((r) => r.name));
+      for (const idx of spec.indexes) {
+        if (!existingIdxs.has(idx.name)) {
+          db.exec(idx.sql);
+          appliedIndexes.push(idx.name);
+        }
+      }
+      if (backfill && shadowCols.length > 0) {
+        const selectCols = [...new Set([
+          'id',
+          ...spec.handleColumns.map((h) => h.source),
+          ...spec.searchFields,
+          ...shadowCols,
+        ])];
+        const rows = db.prepare(`SELECT ${selectCols.join(', ')} FROM ${spec.table}`).all();
+        if (rows.length > 0) {
+          const updateStmt = db.prepare(
+            `UPDATE ${spec.table} SET ${shadowCols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`
+          );
+          for (const row of rows) {
+            const nextValues = {};
+            for (const h of spec.handleColumns) {
+              nextValues[h.shadow] = normalizeHandle(row[h.source]);
+            }
+            if (spec.searchFields.length > 0) {
+              nextValues.search_norm = buildSearchNorm(row, spec.searchFields);
+            }
+            const changed = shadowCols.some((c) => String(row[c] ?? '') !== nextValues[c]);
+            if (changed) {
+              updateStmt.run(...shadowCols.map((c) => nextValues[c]), row.id);
+              backfilledRows++;
+            }
+          }
+        }
+      }
+    }
+    db.exec('RELEASE SAVEPOINT omni_norm_shadow');
+  } catch (e) {
+    try { db.exec('ROLLBACK TO SAVEPOINT omni_norm_shadow'); } catch { /* ignore */ }
+    try { db.exec('RELEASE SAVEPOINT omni_norm_shadow'); } catch { /* ignore */ }
+    throw e;
+  }
+
+  return {
+    appliedColumns,
+    appliedIndexes,
+    backfilledRows,
+    ready: inspectNormShadowSchema(db).ready,
+  };
+}
+
+module.exports = {
+  openDb,
+  MIGRATIONS,
+  normalizeHandle,
+  normalizeSearchText,
+  buildSearchNorm,
+  SHADOW_NORM_SPEC,
+  inspectNormShadowSchema,
+  ensureNormShadowColumns,
+};

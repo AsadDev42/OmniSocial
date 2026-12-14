@@ -33,7 +33,7 @@ function makeConfig(): AppConfig {
       businessAccountId: "",
       verifyToken: "",
       appSecret: "",
-      graphVersion: "v21.0",
+      graphVersion: "v26.0",
     },
     store: { apiBaseUrl: "", apiKey: "", name: "Test Store", deliveryFee: 200, freeDeliveryAbove: 3000 },
     ai: {

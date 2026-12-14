@@ -25,7 +25,7 @@ function makeConfig(): AppConfig {
     redisUrl: "",
     jwtSecret: "test-secret-for-settings",
     owner: { email: "owner@example.com", password: "correct horse battery" },
-    whatsapp: { token: "", phoneNumberId: "", businessAccountId: "", verifyToken: "", appSecret: "", graphVersion: "v21.0" },
+    whatsapp: { token: "", phoneNumberId: "", businessAccountId: "", verifyToken: "", appSecret: "", graphVersion: "v26.0" },
     store: { apiBaseUrl: "", apiKey: "", name: "Test Store", deliveryFee: 200, freeDeliveryAbove: 3000, allowPrivateHosts: false },
     ai: {
       mode: "fixture",

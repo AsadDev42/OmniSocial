@@ -12,3 +12,8 @@
   .links a{display:inline-flex;align-items:center;min-height:44px}
   :focus-visible{outline:none;box-shadow:var(--focus-ring)}
 @media(forced-colors:active){:focus-visible{outline:2px solid Highlight;outline-offset:2px;box-shadow:none}} /* Cycle 27 (709) */
+.page-brand{display:inline-flex;align-items:center;min-height:44px;margin-bottom:var(--space-4);text-decoration:none}
+.page-brand img{display:block;inline-size:131px;block-size:auto}
+html:not([data-theme="light"]) .page-brand .mark-light,
+html[data-theme="light"] .page-brand .mark-dark{display:none}
+@media print{html .page-brand .mark-dark{display:none}html .page-brand .mark-light{display:block}}

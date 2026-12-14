@@ -38,8 +38,9 @@ if (-not $saved) {
 
 npx prisma deploy module.ts --yes
 if ($LASTEXITCODE -eq 0) {
+  $dashboardUrl = if ($env:PRISMA_COMPUTE_URL) { $env:PRISMA_COMPUTE_URL } else { "https://your-deployment.prisma.build" }
   Write-Host ""
-  Write-Host "Done. Log in at https://vuo6va956c9sewwe8qrod45i.sin.prisma.build with the email from OWNER_EMAIL and the password you just typed." -ForegroundColor Green
+  Write-Host "Done. Log in at $dashboardUrl with the email from OWNER_EMAIL and the password you just typed." -ForegroundColor Green
 } else {
   Write-Host "The password was saved but the deploy failed. Run:  npx prisma deploy module.ts --yes" -ForegroundColor Yellow
 }

@@ -10,13 +10,13 @@
     {
       "purpose": "any maskable",
       "sizes": "192x192",
-      "src": "icon-192.png",
+      "src": "icon-192-light.png",
       "type": "image/png"
     },
     {
       "purpose": "any maskable",
       "sizes": "512x512",
-      "src": "icon-512.png",
+      "src": "icon-512-light.png",
       "type": "image/png"
     }
   ],
@@ -31,7 +31,7 @@
       "icons": [
         {
           "sizes": "192x192",
-          "src": "icon-192.png",
+          "src": "icon-192-light.png",
           "type": "image/png"
         }
       ],
@@ -44,7 +44,7 @@
       "icons": [
         {
           "sizes": "192x192",
-          "src": "icon-192.png",
+          "src": "icon-192-light.png",
           "type": "image/png"
         }
       ],
@@ -57,7 +57,7 @@
       "icons": [
         {
           "sizes": "192x192",
-          "src": "icon-192.png",
+          "src": "icon-192-light.png",
           "type": "image/png"
         }
       ],

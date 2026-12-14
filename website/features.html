@@ -29,9 +29,11 @@
 <meta name="twitter:image:alt" content="OmniSocial: Plan your social posts in one workspace. Free browser workspace with no sign-in required to start.">
 <link rel="sitemap" type="application/xml" href="../sitemap.xml">
 <link rel="alternate" type="text/plain" href="../llms.txt" title="OmniSocial summary for language models">
+<link rel="icon" href="../favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
-<link rel="apple-touch-icon" href="../icon-192.png">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%2319191b'/><circle cx='50' cy='50' r='14' fill='%238b5cf6'/></svg>">
+<link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
+<link rel="icon" id="favicon" type="image/svg+xml" href="../favicon.svg">
 <script src="../theme.js"></script>
 <link rel="stylesheet" href="../design-tokens.css">
 <link rel="stylesheet" href="../preview.css">
@@ -41,11 +43,11 @@
 <a class="skip" href="#main">Skip to content</a>
 <header>
   <div class="wrap nav">
-    <a class="logo" href="./" aria-label="OmniSocial home"><img src="../icon-192.png" width="24" height="24" alt=""><span>OmniSocial</span></a>
+    <a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a>
     <nav aria-label="Website">
       <a href="features.html" aria-current="page">Features</a><a href="publishing.html">Publishing</a><a href="pricing.html">Pricing</a><a href="roadmap.html">Roadmap</a><a href="faq.html">FAQ</a><a href="../help.html">Help</a>
       <details class="mobile-menu"><summary>Menu</summary>
-        <a href="features.html" aria-current="page">Features</a><a href="publishing.html">Publishing</a><a href="pricing.html">Pricing</a><a href="roadmap.html">Roadmap</a><a href="faq.html">FAQ</a><a href="../help.html">Help</a><a class="menu-open-tool" href="../index.html">Open OmniSocial</a>
+        <div class="mobile-menu-panel"><a href="features.html" aria-current="page">Features</a><a href="publishing.html">Publishing</a><a href="pricing.html">Pricing</a><a href="roadmap.html">Roadmap</a><a href="faq.html">FAQ</a><a href="../help.html">Help</a><a class="menu-open-tool" href="../index.html">Open OmniSocial</a></div>
       </details>
       <button type="button" class="quiet theme-btn" id="theme-toggle" aria-label="Switch to light theme">Light theme</button>
       <a class="btn" href="../index.html">Open OmniSocial</a>
@@ -59,39 +61,39 @@
     <p>Write a post, hand it off, and see what goes out next.</p>
     <a class="btn" href="./#try-form">Try the post editor</a>
   </div>
-  <section id="features"><span id="kaam"></span>
+  <section id="features">
     <div class="rows">
       <div class="rowitem">
-        <h3>Write and queue posts</h3>
-        <p>Write a caption, select an account and check the platform preview. Add a date to place the post on the calendar. Move it from draft to ready when it is approved. Client review links require the optional backend. Recurring posts create a new draft for review.</p>
+        <h3>Write, preview, and queue posts</h3>
+        <p>Draft captions, upload local photos or video up to 100 MB in your browser's Media Library (IndexedDB and OPFS), build up to 10-slide Carousels, and check native previews across 19 platforms plus an Instagram 3x3 feed grid. Add a date to place posts on the calendar and move them from draft to review to ready. Client approval links require the optional backend, and recurring posts create a fresh draft for review.</p>
       </div>
       <div class="rowitem">
-        <h3>Calendar</h3>
-        <p>See what is planned for the month or week. Select a day to start a post with that date, open an existing post to edit it, or move it to another day.</p>
+        <h3>Calendar and bulk planning</h3>
+        <p>See what's planned by month or week, select a day to open Compose with that date set, drag local posts to another day, or add several posts at once in bulk mode before reviewing them in the queue.</p>
       </div>
       <div class="rowitem">
-        <h3>Brand outreach</h3>
-        <p>Record who you contacted, which account you used, and when to follow up. Add replies and comments by hand. OmniSocial does not send those messages or pull replies into this view automatically.</p>
+        <h3>Shared WhatsApp inbox and brand outreach</h3>
+        <p>Manage WhatsApp threads locally with triage filters, teammate assignment, internal notes, saved replies, a 24-hour customer service window timer, and human takeover controls. Track brand outreach DMs and day-3 or day-7 follow-ups in the same workspace. Sending live WhatsApp messages requires the companion backend and a Meta WhatsApp Business number; social outreach DMs are logged by hand.</p>
       </div>
       <div class="rowitem">
-        <h3>Accounts and notes</h3>
-        <p>Keep a list of accounts and notes by platform. A saved handle is a planning record, not a confirmed connection. Use Connections to check the status of an account you have linked through a provider.</p>
+        <h3>Contacts CRM and Kanban pipeline</h3>
+        <p>Merge leads from outreach, WhatsApp, site forms, and CSV imports into one Contacts workspace with a Kanban pipeline (Lead, Qualified, Proposal, Customer), deal values, source tags, activity notes, and a strict Do-Not-Contact opt-out state. Stored locally in your browser unless you sync to a backend.</p>
       </div>
       <div class="rowitem">
-        <h3>Many posts at once</h3>
-        <p>Add several posts at once, one per line. Include the date and platform, then review the resulting entries on your calendar.</p>
+        <h3>Competitor intelligence and playbook</h3>
+        <p>Track accounts in your niche, log posting pace and hook notes, compare metrics side by side without turning missing numbers into zeroes, and run a live public Bluesky profile lookup directly in the browser. Turn gaps into Compose drafts in one click. YouTube, Instagram Business Discovery, and Meta Ad Library connectors require your own API key or hosted Meta sign-in.</p>
       </div>
       <div class="rowitem">
-        <h3>Link in bio and growth numbers</h3>
-        <p>Collect links for your bio and track account performance over time. Enter figures manually unless a live analytics source is connected. A missing figure is not a zero.</p>
+        <h3>Sites, funnels, and link in bio</h3>
+        <p>Build multi-page sites, multi-step funnels with A/B step variants, or a link-in-bio page using visual blocks or a sandboxed custom HTML/CSS/JS preview. Check desktop, tablet, and mobile widths, send test form leads straight into Contacts, roll back saved versions, and export standalone HTML to host wherever you like.</p>
       </div>
       <div class="rowitem">
-        <h3>Assign work to a teammate</h3>
-        <p>Add and assign a teammate inside the post editor. This is saved in your current browser. Account invitations and shared approvals use the optional backend.</p>
+        <h3>Campaigns, ads drafts, and AI DM flows</h3>
+        <p>Draft paid campaign briefs with creative previews and an owner spend-approval gate before anything can run, and design draft-first comment-to-DM flows with hard opt-out and human-escalation rules. Everything runs locally as drafts by default, with optional local Ollama or your own API key for reply drafts. No ad budget is spent and no live DM goes out on its own.</p>
       </div>
       <div class="rowitem">
-        <h3>Saved items and backup</h3>
-        <p>Keep reusable hashtag sets and prompts in the library. Export a backup before clearing your browser data or switching devices.</p>
+        <h3>Accounts, analytics, team, and backup</h3>
+        <p>Keep account planning records, manual growth stats (showing — for missing figures instead of 0), teammate assignments, reusable hashtag and prompt libraries, and JSON/CSV backups in one place. Everything stays in this browser by default; account invitations, shared approvals, and provider connections use the optional backend.</p>
       </div>
     </div>
   </section>

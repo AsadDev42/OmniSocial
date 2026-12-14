@@ -1,16 +1,16 @@
 # Workspace UI rules
 
-Use the approved wordmark, neutral surfaces, restrained violet, [Studio components](../../STUDIO-SYSTEM.md) and [tokens](../../design-tokens.css). Never introduce an unrelated marketing redesign.
+Use the final approved theme-aware rounded L+dot wordmark/icon and matching favicons (`#b99aff`/`#f5f3f8` dark, `#743FE4`/`#19171f` light), neutral Graphite surfaces, restrained violet accent, [Studio components](../../STUDIO-SYSTEM.md) and [tokens](../../design-tokens.css). Leave the marketing website's copy and layout untouched unless the owner approves changes.
 
 - Shared controls: native single-selects, one 12px chevron inset and 36px end reserve; maintain centered icons, accessible names, visible keyboard focus and native forced-colors styling. Use a picker for a known finite set instead of unvalidated free text. Use one action-row wrapping pattern when its contents are longer than the panel.
 - Place the most common action at the point of work. Label actual outcomes: New post, Upload media, Create invitation link, Assign conversation. State why an action is unavailable and how to complete it.
 - Match inputs, tab/selected states, icon baselines, borders, type, spacing and feedback across sections. Avoid badge clutter and decorative typography. Do not remove working navigation to make the panel look smaller.
 - Verify 320, 390, tablet and laptop/desktop in both themes, phone touch, populated and empty states, long names, focus order, and actual 200% browser zoom separately from merely resizing. Test reduced motion and forced colors; report Safari or device testing separately.
-- Proposed sections as new flows land: Publish, Inbox, Analytics (with Competitors), Campaigns, Sites, Team/Settings. Keep Accounts easy to reach and retain shortcuts/routes. No new sidebar entry before there is something real to do.
+- Current workspace navigation (`index.html`) ships 5 sidebar groups with independent `#nav` scroll: **Planning** (Overview, Compose, Queue, Calendar), **Messaging** (Contacts, Outreach, WhatsApp), **Channels and results** (Accounts, Analytics, Competitors), **Growth** (Sites & Funnels, Campaigns & AI), and **Workspace** (Team, Library, Settings). Owner-approved top-right header chrome (`shell-chrome.js`/`shell-chrome.css`) adds live Notifications (`#header-notif-*`) and User Profile/Workspace (`#header-profile-*`) popovers alongside a compact `.sidefoot` (`#sync-line` single-line badge, segmented `Shortcuts` + theme toggle, and `·`-separated utility links), with Wave-2 WCAG `>= 4.5:1` read/tag contrast, WAI-ARIA list/region roles, `focusout` dismissal, centered `#cmd-open`, and `44px` mobile touch targets on disk; final Wave-2/Wave-3 browser Product QA is pending. Keep Accounts easy to reach, retain shortcuts and routes, and add no new sidebar entry before there is real work behind it.
 
 ## Human touch without inconsistency
 
-Use the same control labels, spacing, focus and state behavior for the same job. Give individual surfaces character through the content they show, examples they can truthfully offer, and hierarchy that reflects the task. See [Human touch](HUMAN-TOUCH.md) for copy examples and which areas may vary.
+Use the same control labels, spacing, focus and state behavior for the same job. Give individual surfaces character through the real content they show, honest examples, and hierarchy matched to the task. Follow the `/humanizer` natural copy standard and Two-Layer QA rules in [Human touch](HUMAN-TOUCH.md).
 
 ## Bento layout: Overview first
 

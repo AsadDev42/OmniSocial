@@ -1,0 +1,3624 @@
+// Composer Media, IndexedDB/OPFS Persistence, Multi-Slide Carousel,
+// Reusable Media Library, Instagram 3x3 Visual Feed Grid Preview, and Quick Add Account.
+(() => {
+  "use strict";
+
+  const LIB_KEY = "sm-media-library";
+  const DB_NAME = "omnisocial-media-v1";
+  const DB_VERSION = 1;
+  const STORE_BLOBS = "blobs";
+  const STORE_DRAFTS = "drafts";
+  const OPFS_DIR = "omnisocial-media";
+  const DRAFT_SLIDES_KEY = "composer-slides";
+
+  const MAX_SLIDES = 10;
+  const MAX_BYTES = 100 * 1024 * 1024; // 100 MB per file (1080p Reels/Shorts & HD Carousels)
+  const INLINE_FALLBACK_MAX = 250 * 1024; // 250 KB tiny asset inline fallback
+  const THUMB_MAX_CHARS = 120 * 1024; // <= 120 KB JPEG canvas thumbnail data URL
+  const SMALL_VIDEO_DATA_MAX = 1500000; // <= 1.5 MB fallback data URL when blob: CSP is absent
+  const MAX_LIBRARY_ITEMS = 40;
+  const MAX_OBJECT_URLS = 48;
+
+  const $ = id => document.getElementById(id);
+
+  let slides = []; // [{ id, assetId, name, src, thumbSrc, blobUrl, kind, mime, size, width, height, duration, storage }]
+  let activeIdx = 0;
+
+  let dbPromise = null;
+  let opfsSupported = null;
+  let persistChecked = false;
+  let storagePersisted = null;
+
+  let gridFilter = "all"; // "all" | "instagram"
+  let gridShowAll = false;
+  let selectedGridKey = "";
+  let gridRefreshTimer = null;
+
+  const objectUrls = new Map(); // assetId -> blob: URL (LRU-bounded)
+
+  const escH = s => String(s ?? "").replace(/[&<>"']/g, c => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[c]));
+
+  const uid = () => "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+  function notify(msg) {
+    if (typeof toast === "function") toast(msg);
+  }
+
+  function formatBytes(bytes) {
+    const n = Number(bytes) || 0;
+    if (n < 1024) return n + " B";
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
+    if (n < 1024 * 1024 * 1024) return (n / (1024 * 1024)).toFixed(1) + " MB";
+    return (n / (1024 * 1024 * 1024)).toFixed(2) + " GB";
+  }
+
+  function formatDuration(sec) {
+    const n = Number(sec);
+    if (!Number.isFinite(n) || n <= 0) return "";
+    const total = Math.round(n);
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    return m + ":" + String(s).padStart(2, "0");
+  }
+
+  function thumbFingerprint(str) {
+    const s = String(str || "");
+    if (!s) return "";
+    const sample = s.length > 1024 ? s.slice(0, 512) + s.slice(-512) : s;
+    let h = 5381;
+    for (let i = 0; i < sample.length; i++) {
+      h = ((h << 5) + h + sample.charCodeAt(i)) >>> 0;
+    }
+    return s.length + ":" + h.toString(36);
+  }
+
+  function kindOf(src, mime) {
+    const m = String(mime || "").toLowerCase();
+    if (m.startsWith("video/")) return "video";
+    if (m.startsWith("image/")) return "image";
+    const s = String(src || "");
+    if (/^data:video\//i.test(s) || /\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i.test(s)) return "video";
+    if (/^data:image\//i.test(s) || /\.(png|jpe?g|gif|webp|avif|bmp)(\?|#|$)/i.test(s)) return "image";
+    return "link";
+  }
+
+  function isSafeHttpsImage(url) {
+    const u = String(url || "").trim();
+    return /^https:\/\//i.test(u) && /\.(png|jpe?g|gif|webp|avif)(\?|#|$)/i.test(u);
+  }
+
+  function isEditingQueuedPost() {
+    const cancel = $("cancel-edit");
+    return Boolean(cancel && !cancel.hidden);
+  }
+
+  function cspAllowsBlob(directive) {
+    try {
+      const meta = document.querySelector('meta[http-equiv="Content-Security-Policy"]');
+      if (!meta) return true;
+      const content = meta.getAttribute("content") || "";
+      const re = new RegExp("(?:^|;)\\s*" + directive + "\\s+([^;]+)", "i");
+      const match = re.exec(content);
+      if (match) return /\bblob:/i.test(match[1]);
+      const fallback = /(?:^|;)\s*default-src\s+([^;]+)/i.exec(content);
+      return fallback ? /\bblob:/i.test(fallback[1]) : true;
+    } catch {
+      return false;
+    }
+  }
+
+  function mimeAllowed(file) {
+    const type = String(file?.type || "").toLowerCase();
+    if (typeof LOCAL_MEDIA_EXTENSIONS === "object" && LOCAL_MEDIA_EXTENSIONS) {
+      return Object.hasOwn(LOCAL_MEDIA_EXTENSIONS, type);
+    }
+    return /^(image\/(png|jpeg|webp|gif|avif|bmp)|video\/(mp4|webm|ogg|quicktime|x-m4v))$/i.test(type);
+  }
+
+  function shortExtFromMime(mime, fallbackKind) {
+    const m = String(mime || "").toLowerCase();
+    if (typeof LOCAL_MEDIA_EXTENSIONS === "object" && LOCAL_MEDIA_EXTENSIONS && Object.hasOwn(LOCAL_MEDIA_EXTENSIONS, m)) {
+      return LOCAL_MEDIA_EXTENSIONS[m].toUpperCase();
+    }
+    const sub = m.split("/")[1] || "";
+    if (sub) return sub.replace(/^x-/, "").replace("quicktime", "mov").replace("jpeg", "jpg").toUpperCase();
+    return fallbackKind === "video" ? "VIDEO" : "IMG";
+  }
+
+  // ---- Managed Object URL Lifecycle ----
+  function registerObjectUrl(assetId, blob) {
+    if (!assetId || !blob || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") return "";
+    if (objectUrls.has(assetId)) {
+      const existing = objectUrls.get(assetId);
+      objectUrls.delete(assetId);
+      objectUrls.set(assetId, existing);
+      return existing;
+    }
+    let url = "";
+    try {
+      url = URL.createObjectURL(blob);
+    } catch {
+      return "";
+    }
+    objectUrls.set(assetId, url);
+    if (objectUrls.size > MAX_OBJECT_URLS) {
+      const oldestKey = objectUrls.keys().next().value;
+      if (oldestKey && oldestKey !== assetId && !slides.some(s => s.assetId === oldestKey)) {
+        revokeObjectUrl(oldestKey);
+      }
+    }
+    return url;
+  }
+
+  function revokeObjectUrl(assetId) {
+    if (!assetId || !objectUrls.has(assetId)) return;
+    const url = objectUrls.get(assetId);
+    objectUrls.delete(assetId);
+    try { URL.revokeObjectURL(url); } catch {}
+  }
+
+  function revokeAllObjectUrls() {
+    for (const url of objectUrls.values()) {
+      try { URL.revokeObjectURL(url); } catch {}
+    }
+    objectUrls.clear();
+  }
+
+  window.addEventListener("pagehide", revokeAllObjectUrls);
+
+  // ---- IndexedDB (omnisocial-media-v1) + OPFS Engine ----
+  async function requestDurableStorage() {
+    if (persistChecked) return storagePersisted;
+    persistChecked = true;
+    try {
+      if (typeof navigator !== "undefined" && navigator.storage) {
+        if (typeof navigator.storage.persisted === "function") {
+          const already = await navigator.storage.persisted();
+          if (already) {
+            storagePersisted = true;
+            return true;
+          }
+        }
+        if (typeof navigator.storage.persist === "function") {
+          storagePersisted = Boolean(await navigator.storage.persist());
+          return storagePersisted;
+        }
+      }
+    } catch {
+      storagePersisted = false;
+    }
+    return storagePersisted;
+  }
+
+  async function getOpfsDir() {
+    if (opfsSupported === false) return null;
+    if (typeof navigator === "undefined" || !navigator.storage || typeof navigator.storage.getDirectory !== "function") {
+      opfsSupported = false;
+      return null;
+    }
+    try {
+      const root = await navigator.storage.getDirectory();
+      if (!root || typeof root.getDirectoryHandle !== "function") {
+        opfsSupported = false;
+        return null;
+      }
+      const dir = await root.getDirectoryHandle(OPFS_DIR, { create: true });
+      opfsSupported = true;
+      return dir;
+    } catch {
+      opfsSupported = false;
+      return null;
+    }
+  }
+
+  async function writeOpfsBlob(opfsName, blob) {
+    const dir = await getOpfsDir();
+    if (!dir || !opfsName || !blob) return false;
+    try {
+      const fh = await dir.getFileHandle(opfsName, { create: true });
+      if (typeof fh.createWritable !== "function") return false;
+      const writable = await fh.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async function readOpfsBlob(opfsName) {
+    const dir = await getOpfsDir();
+    if (!dir || !opfsName) return null;
+    try {
+      const fh = await dir.getFileHandle(opfsName);
+      return await fh.getFile();
+    } catch {
+      return null;
+    }
+  }
+
+  async function deleteOpfsBlob(opfsName) {
+    const dir = await getOpfsDir();
+    if (!dir || !opfsName) return;
+    try {
+      await dir.removeEntry(opfsName);
+    } catch {}
+  }
+
+  function openMediaDb() {
+    if (dbPromise) return dbPromise;
+    if (typeof indexedDB === "undefined") return Promise.resolve(null);
+    dbPromise = new Promise(resolve => {
+      try {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(STORE_BLOBS)) {
+            db.createObjectStore(STORE_BLOBS, { keyPath: "id" });
+          }
+          if (!db.objectStoreNames.contains(STORE_DRAFTS)) {
+            db.createObjectStore(STORE_DRAFTS, { keyPath: "key" });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => { dbPromise = null; resolve(null); };
+        req.onblocked = () => resolve(null);
+      } catch {
+        dbPromise = null;
+        resolve(null);
+      }
+    });
+    return dbPromise;
+  }
+
+  async function idbPut(storeName, value) {
+    const db = await openMediaDb();
+    if (!db) return false;
+    return new Promise(resolve => {
+      try {
+        const tx = db.transaction(storeName, "readwrite");
+        tx.objectStore(storeName).put(value);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+        tx.onabort = () => resolve(false);
+      } catch {
+        resolve(false);
+      }
+    });
+  }
+
+  async function idbGet(storeName, key) {
+    const db = await openMediaDb();
+    if (!db || !key) return null;
+    return new Promise(resolve => {
+      try {
+        const tx = db.transaction(storeName, "readonly");
+        const req = tx.objectStore(storeName).get(key);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      } catch {
+        resolve(null);
+      }
+    });
+  }
+
+  async function idbDelete(storeName, key) {
+    const db = await openMediaDb();
+    if (!db || !key) return false;
+    return new Promise(resolve => {
+      try {
+        const tx = db.transaction(storeName, "readwrite");
+        tx.objectStore(storeName).delete(key);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      } catch {
+        resolve(false);
+      }
+    });
+  }
+
+  async function idbGetAll(storeName) {
+    const db = await openMediaDb();
+    if (!db) return [];
+    return new Promise(resolve => {
+      try {
+        const tx = db.transaction(storeName, "readonly");
+        const req = tx.objectStore(storeName).getAll();
+        req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+        req.onerror = () => resolve([]);
+      } catch {
+        resolve([]);
+      }
+    });
+  }
+
+  async function storeBinaryAsset(file, extraMeta) {
+    void requestDurableStorage();
+    const assetId = extraMeta?.assetId || ("asset_" + uid());
+    const opfsName = assetId + ".bin";
+    let storage = "memory";
+    let wroteOpfs = false;
+
+    wroteOpfs = await writeOpfsBlob(opfsName, file);
+    const baseRecord = {
+      id: assetId,
+      name: extraMeta?.name || file.name || "Uploaded media",
+      kind: extraMeta?.kind || kindOf("", file.type),
+      mime: String(file.type || ""),
+      size: Number(file.size) || 0,
+      width: Number(extraMeta?.width) || 0,
+      height: Number(extraMeta?.height) || 0,
+      duration: Number(extraMeta?.duration) || 0,
+      thumbSrc: String(extraMeta?.thumbSrc || ""),
+      thumbKey: thumbFingerprint(extraMeta?.thumbSrc || ""),
+      opfsName: wroteOpfs ? opfsName : "",
+      storage: wroteOpfs ? "opfs" : "idb",
+      blob: wroteOpfs ? null : file,
+      createdAt: new Date().toISOString()
+    };
+
+    const savedIdb = await idbPut(STORE_BLOBS, baseRecord);
+    if (wroteOpfs && savedIdb) {
+      storage = "opfs";
+    } else if (savedIdb) {
+      storage = "idb";
+    } else if (wroteOpfs) {
+      storage = "opfs";
+    } else {
+      storage = "memory";
+    }
+
+    const blobUrl = registerObjectUrl(assetId, file);
+    return { assetId, storage, blobUrl };
+  }
+
+  async function resolveAssetBlob(assetId) {
+    if (!assetId) return null;
+    const rec = await idbGet(STORE_BLOBS, assetId);
+    if (!rec) return null;
+    if (rec.storage === "opfs" && rec.opfsName) {
+      const opfsFile = await readOpfsBlob(rec.opfsName);
+      if (opfsFile) return opfsFile;
+    }
+    if (rec.blob instanceof Blob) return rec.blob;
+    return null;
+  }
+
+  async function resolveObjectUrl(assetId) {
+    if (!assetId) return "";
+    if (objectUrls.has(assetId)) return objectUrls.get(assetId);
+    const blob = await resolveAssetBlob(assetId);
+    if (!blob) return "";
+    return registerObjectUrl(assetId, blob);
+  }
+
+  async function deleteAssetBinary(assetId) {
+    if (!assetId) return;
+    revokeObjectUrl(assetId);
+    const rec = await idbGet(STORE_BLOBS, assetId);
+    if (rec?.opfsName) await deleteOpfsBlob(rec.opfsName);
+    await idbDelete(STORE_BLOBS, assetId);
+  }
+
+  async function findAssetByThumbKey(thumbKey) {
+    if (!thumbKey) return null;
+    const all = await idbGetAll(STORE_BLOBS);
+    return all.find(rec => rec && rec.thumbKey === thumbKey) || null;
+  }
+
+  function getSavedPostsList() {
+    if (typeof posts !== "undefined" && Array.isArray(posts)) return posts;
+    try {
+      const raw = JSON.parse(localStorage.getItem("sm-posts") || "[]");
+      return Array.isArray(raw) ? raw : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function isAssetReferencedElsewhere(assetId, ignoreLibId) {
+    if (!assetId) return false;
+    if (slides.some(s => s.assetId === assetId)) return true;
+    const lib = loadLibrary();
+    if (lib.some(x => x.id !== ignoreLibId && x.assetId === assetId)) return true;
+    const allPosts = getSavedPostsList();
+    return allPosts.some(p =>
+      Array.isArray(p?.media_items) && p.media_items.some(m => m && m.assetId === assetId)
+    );
+  }
+
+  // ---- Quota Measurement & Honest Indicator ----
+  async function getQuotaInfo() {
+    const records = await idbGetAll(STORE_BLOBS);
+    let usedBytes = 0;
+    let opfsCount = 0;
+    let idbCount = 0;
+    for (const r of records) {
+      if (!r) continue;
+      usedBytes += Number(r.size) || (r.blob && r.blob.size) || 0;
+      if (r.storage === "opfs") opfsCount++;
+      else idbCount++;
+    }
+    const lib = loadLibrary();
+    let legacyBytes = 0;
+    for (const item of lib) {
+      if (!item.assetId && typeof item.src === "string" && /^data:/i.test(item.src)) {
+        legacyBytes += Math.round(item.src.length * 0.75);
+      }
+    }
+    usedBytes += legacyBytes;
+
+    let browserUsageBytes = 0;
+    let quotaBytes = 0;
+    try {
+      if (typeof navigator !== "undefined" && navigator.storage && typeof navigator.storage.estimate === "function") {
+        const est = await navigator.storage.estimate();
+        browserUsageBytes = Number(est?.usage) || 0;
+        quotaBytes = Number(est?.quota) || 0;
+      }
+    } catch {}
+
+    if (opfsSupported === null) {
+      opfsSupported = Boolean(
+        typeof navigator !== "undefined" &&
+        navigator.storage &&
+        typeof navigator.storage.getDirectory === "function"
+      );
+    }
+
+    const engine = opfsSupported ? "IndexedDB/OPFS" : (typeof indexedDB !== "undefined" ? "IndexedDB" : "Browser storage");
+    return {
+      usedBytes,
+      assetCount: records.length,
+      opfsCount,
+      idbCount,
+      browserUsageBytes,
+      quotaBytes,
+      engine,
+      persisted: storagePersisted
+    };
+  }
+
+  async function updateQuotaBars() {
+    const bars = document.querySelectorAll("[data-media-quota]");
+    if (!bars.length) return;
+    const info = await getQuotaInfo();
+    const usedLabel = formatBytes(info.usedBytes);
+    const fileLabel = info.assetCount
+      ? " · " + info.assetCount + " " + (info.assetCount === 1 ? "file" : "files")
+      : "";
+    const quotaSuffix = info.quotaBytes > 0
+      ? " · " + formatBytes(info.quotaBytes) + " available"
+      : "";
+    const pct = info.quotaBytes > 0
+      ? Math.min(100, Math.max(info.usedBytes > 0 ? 1 : 0, Math.round((info.usedBytes / info.quotaBytes) * 100)))
+      : 0;
+
+    bars.forEach(bar => {
+      const labelEl = bar.querySelector("[data-quota-label]");
+      if (labelEl) {
+        labelEl.innerHTML =
+          "Saved in this browser · <b>" + escH(usedLabel) + "</b> used" +
+          escH(fileLabel + quotaSuffix);
+      }
+      const prog = bar.querySelector("progress");
+      if (prog) {
+        prog.max = 100;
+        prog.value = pct;
+        prog.hidden = info.quotaBytes <= 0;
+      }
+    });
+  }
+
+  // ---- Canvas JPEG Thumbnail Generation (<= 120 KB, CSP-safe) ----
+  function readAsDataUrl(blob) {
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(String(r.result || ""));
+      r.onerror = () => reject(new Error("Read failed"));
+      r.onabort = () => reject(new Error("Read aborted"));
+      r.readAsDataURL(blob);
+    });
+  }
+
+  function canvasToJpegWithinLimit(canvas, maxChars) {
+    const limit = maxChars || THUMB_MAX_CHARS;
+    const qualities = [0.8, 0.68, 0.56, 0.44, 0.34];
+    for (const q of qualities) {
+      try {
+        const out = canvas.toDataURL("image/jpeg", q);
+        if (out && out.length <= limit) return out;
+      } catch {
+        break;
+      }
+    }
+    try {
+      const small = document.createElement("canvas");
+      const scale = Math.min(1, 420 / Math.max(canvas.width || 1, canvas.height || 1));
+      small.width = Math.max(1, Math.round((canvas.width || 1) * scale));
+      small.height = Math.max(1, Math.round((canvas.height || 1) * scale));
+      const ctx = small.getContext("2d");
+      if (ctx) {
+        ctx.drawImage(canvas, 0, 0, small.width, small.height);
+        const out = small.toDataURL("image/jpeg", 0.55);
+        small.width = 0;
+        small.height = 0;
+        return out;
+      }
+    } catch {}
+    return "";
+  }
+
+  function makePlaceholderPoster(name, mime, size, kind, durationSec) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 480;
+    canvas.height = 360;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return "";
+    ctx.fillStyle = "#19191b";
+    ctx.fillRect(0, 0, 480, 360);
+    ctx.strokeStyle = "#2e2e32";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(12, 12, 456, 336);
+
+    // Subtle accent bar at top
+    ctx.fillStyle = "#8b5cf6";
+    ctx.fillRect(24, 24, 56, 4);
+
+    if (kind === "video") {
+      // Flat play triangle inside neutral circle
+      ctx.fillStyle = "#232325";
+      ctx.beginPath();
+      ctx.arc(240, 152, 36, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#3f3f46";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = "#ededed";
+      ctx.beginPath();
+      ctx.moveTo(229, 136);
+      ctx.lineTo(257, 152);
+      ctx.lineTo(229, 168);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      ctx.strokeStyle = "#a1a1a6";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(204, 124, 72, 54);
+      ctx.beginPath();
+      ctx.arc(224, 142, 6, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(208, 174);
+      ctx.lineTo(232, 150);
+      ctx.lineTo(250, 166);
+      ctx.lineTo(260, 156);
+      ctx.lineTo(272, 174);
+      ctx.stroke();
+    }
+
+    const dur = formatDuration(durationSec);
+    const meta = [shortExtFromMime(mime, kind), formatBytes(size), dur].filter(Boolean).join(" · ");
+    ctx.fillStyle = "#a1a1a6";
+    ctx.font = "500 15px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(meta, 240, 224);
+
+    const rawName = String(name || (kind === "video" ? "Local video" : "Local image"));
+    const shortName = rawName.length > 36 ? rawName.slice(0, 33) + "..." : rawName;
+    ctx.fillStyle = "#ededed";
+    ctx.font = "500 16px system-ui, -apple-system, sans-serif";
+    ctx.fillText(shortName, 240, 256);
+
+    ctx.fillStyle = "#85858b";
+    ctx.font = "400 13px system-ui, -apple-system, sans-serif";
+    ctx.fillText("Saved in this browser", 240, 290);
+
+    const out = canvas.toDataURL("image/jpeg", 0.76);
+    canvas.width = 0;
+    canvas.height = 0;
+    return out;
+  }
+
+  function decodeImageViaElement(src) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      let done = false;
+      const finish = (ok, val) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        img.onload = img.onerror = null;
+        if (ok) resolve(val);
+        else reject(val || new Error("Image decode failed"));
+      };
+      const timer = setTimeout(() => finish(false, new Error("Image timeout")), 8000);
+      img.onload = () => {
+        if (img.naturalWidth > 0) finish(true, img);
+        else finish(false, new Error("Zero dimensions"));
+      };
+      img.onerror = () => finish(false, new Error("Image error"));
+      img.src = src;
+    });
+  }
+
+  async function generateImageThumb(file, blobUrl, maxEdge) {
+    const targetEdge = maxEdge || 720;
+    const isAnimatedOrAlphaTiny =
+      file.size <= 90 * 1024 && /^(image\/gif|image\/png|image\/webp)$/i.test(file.type || "");
+
+    // Prefer createImageBitmap: decodes blobs of any size directly without touching img-src blob: CSP
+    if (typeof createImageBitmap === "function") {
+      let bitmap = null;
+      try {
+        bitmap = await createImageBitmap(file);
+        const w = bitmap.width || 0;
+        const h = bitmap.height || 0;
+        if (w <= 0 || h <= 0) throw new Error("Invalid image");
+        if (isAnimatedOrAlphaTiny) {
+          const direct = await readAsDataUrl(file);
+          if (direct.length <= THUMB_MAX_CHARS) {
+            return { thumbSrc: direct, width: w, height: h };
+          }
+        }
+        const scale = Math.min(1, targetEdge / Math.max(w, h));
+        const cw = Math.max(1, Math.round(w * scale));
+        const ch = Math.max(1, Math.round(h * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = cw;
+        canvas.height = ch;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) throw new Error("Canvas unavailable");
+        ctx.fillStyle = "#141415";
+        ctx.fillRect(0, 0, cw, ch);
+        ctx.drawImage(bitmap, 0, 0, cw, ch);
+        const thumbSrc = canvasToJpegWithinLimit(canvas, THUMB_MAX_CHARS);
+        canvas.width = 0;
+        canvas.height = 0;
+        if (!thumbSrc) throw new Error("Thumb export failed");
+        return { thumbSrc, width: w, height: h };
+      } catch {
+        // Fall through to safe fallback below
+      } finally {
+        if (bitmap && typeof bitmap.close === "function") {
+          try { bitmap.close(); } catch {}
+        }
+      }
+    }
+
+    // Fallback for small images (< 250 KB) via data URL (allowed under every CSP)
+    if (file.size <= INLINE_FALLBACK_MAX) {
+      try {
+        const dataUrl = await readAsDataUrl(file);
+        const img = await decodeImageViaElement(dataUrl);
+        const w = img.naturalWidth;
+        const h = img.naturalHeight;
+        if (dataUrl.length <= THUMB_MAX_CHARS) {
+          return { thumbSrc: dataUrl, width: w, height: h };
+        }
+        const scale = Math.min(1, targetEdge / Math.max(w, h));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(w * scale));
+        canvas.height = Math.max(1, Math.round(h * scale));
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.fillStyle = "#141415";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const thumbSrc = canvasToJpegWithinLimit(canvas, THUMB_MAX_CHARS);
+          canvas.width = 0;
+          canvas.height = 0;
+          if (thumbSrc) return { thumbSrc, width: w, height: h };
+        }
+        return { thumbSrc: dataUrl, width: w, height: h };
+      } catch {
+        return null;
+      }
+    }
+
+    // Fallback when blob: img-src is explicitly allowed by CSP
+    if (blobUrl && cspAllowsBlob("img-src")) {
+      try {
+        const img = await decodeImageViaElement(blobUrl);
+        const w = img.naturalWidth;
+        const h = img.naturalHeight;
+        const scale = Math.min(1, targetEdge / Math.max(w, h));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(w * scale));
+        canvas.height = Math.max(1, Math.round(h * scale));
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.fillStyle = "#141415";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const thumbSrc = canvasToJpegWithinLimit(canvas, THUMB_MAX_CHARS);
+          canvas.width = 0;
+          canvas.height = 0;
+          if (thumbSrc) return { thumbSrc, width: w, height: h };
+        }
+      } catch {
+        return null;
+      }
+    }
+
+    return null;
+  }
+
+  function extractVideoFrame(src) {
+    return new Promise(resolve => {
+      const video = document.createElement("video");
+      video.muted = true;
+      video.playsInline = true;
+      video.preload = "metadata";
+      let done = false;
+
+      const finish = result => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        video.onloadedmetadata = video.onloadeddata = video.onseeked = video.onerror = null;
+        video.removeAttribute("src");
+        try { video.load(); } catch {}
+        resolve(result);
+      };
+
+      const capture = () => {
+        const w = video.videoWidth || 0;
+        const h = video.videoHeight || 0;
+        const duration = Number.isFinite(video.duration) ? video.duration : 0;
+        if (w <= 0 || h <= 0) return finish(null);
+        try {
+          const scale = Math.min(1, 640 / Math.max(w, h));
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(w * scale));
+          canvas.height = Math.max(1, Math.round(h * scale));
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return finish({ thumbSrc: "", width: w, height: h, duration });
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const thumbSrc = canvasToJpegWithinLimit(canvas, THUMB_MAX_CHARS);
+          canvas.width = 0;
+          canvas.height = 0;
+          finish({ thumbSrc, width: w, height: h, duration });
+        } catch {
+          finish({ thumbSrc: "", width: w, height: h, duration });
+        }
+      };
+
+      const timer = setTimeout(() => finish(null), 6000);
+      video.onerror = () => finish(null);
+      video.onloadedmetadata = () => {
+        if (video.videoWidth <= 0) return finish(null);
+        const seekTo = Number.isFinite(video.duration) && video.duration > 0.4
+          ? Math.min(0.5, video.duration * 0.2)
+          : 0;
+        if (seekTo > 0) {
+          video.onseeked = capture;
+          try { video.currentTime = seekTo; } catch { capture(); }
+        } else if (video.readyState >= 2) {
+          capture();
+        } else {
+          video.onloadeddata = capture;
+        }
+      };
+      video.src = src;
+    });
+  }
+
+  async function generateVideoThumb(file, blobUrl) {
+    let inlineVideoDataUrl = "";
+    let probeSrc = "";
+    if (blobUrl && cspAllowsBlob("media-src")) {
+      probeSrc = blobUrl;
+    } else if (file.size <= SMALL_VIDEO_DATA_MAX) {
+      try {
+        inlineVideoDataUrl = await readAsDataUrl(file);
+        probeSrc = inlineVideoDataUrl;
+      } catch {
+        inlineVideoDataUrl = "";
+      }
+    }
+
+    if (probeSrc) {
+      const frame = await extractVideoFrame(probeSrc);
+      if (frame && frame.width > 0) {
+        const poster = frame.thumbSrc || makePlaceholderPoster(file.name, file.type, file.size, "video", frame.duration);
+        return {
+          thumbSrc: poster,
+          inlineVideoDataUrl,
+          width: frame.width,
+          height: frame.height,
+          duration: frame.duration
+        };
+      }
+      // If small inline video failed browser decode, reject damaged file
+      if (inlineVideoDataUrl && !cspAllowsBlob("media-src")) {
+        return null;
+      }
+    }
+
+    // Large video (> 1.5 MB) while media-src does not yet allow blob: or unsupported codec frame capture
+    const poster = makePlaceholderPoster(file.name, file.type, file.size, "video", 0);
+    return {
+      thumbSrc: poster,
+      inlineVideoDataUrl: "",
+      width: 0,
+      height: 0,
+      duration: 0
+    };
+  }
+
+  async function ingestMediaFile(file, opts) {
+    if (!file) return null;
+    if (!mimeAllowed(file)) {
+      notify("Choose a supported image or video. SVG files aren't supported.");
+      return null;
+    }
+    if (!file.size || file.size <= 0) {
+      notify("That file is empty. Pick another image or video.");
+      return null;
+    }
+    if (file.size > MAX_BYTES) {
+      notify("Files over 100 MB can't be saved in this browser. Compress the file or paste an HTTPS link instead.");
+      return null;
+    }
+
+    const kind = kindOf("", file.type);
+    const assetId = "asset_" + uid();
+    const previewBlobUrl = registerObjectUrl(assetId, file);
+    const maxEdge = opts?.isMultiSlide ? 560 : 720;
+
+    let thumbSrc = "";
+    let width = 0;
+    let height = 0;
+    let duration = 0;
+    let primarySrc = "";
+
+    if (kind === "image") {
+      const res = await generateImageThumb(file, previewBlobUrl, maxEdge);
+      if (!res || !res.thumbSrc) {
+        revokeObjectUrl(assetId);
+        notify("Could not preview this file" + (file.name ? " (" + file.name + ")" : "") + ". Try another image.");
+        return null;
+      }
+      thumbSrc = res.thumbSrc;
+      width = res.width;
+      height = res.height;
+      primarySrc = thumbSrc;
+    } else if (kind === "video") {
+      const res = await generateVideoThumb(file, previewBlobUrl);
+      if (!res || !res.thumbSrc) {
+        revokeObjectUrl(assetId);
+        notify("Could not preview this file" + (file.name ? " (" + file.name + ")" : "") + ". Try another video.");
+        return null;
+      }
+      thumbSrc = res.thumbSrc;
+      width = res.width;
+      height = res.height;
+      duration = res.duration;
+      // Preserve native data:video/... for small <= 1.5 MB videos so app.js Reel Ready check works under any CSP
+      primarySrc = res.inlineVideoDataUrl || thumbSrc;
+    } else {
+      revokeObjectUrl(assetId);
+      notify("Choose a supported image or video");
+      return null;
+    }
+
+    const stored = await storeBinaryAsset(file, {
+      assetId,
+      name: file.name || "Uploaded media",
+      kind,
+      width,
+      height,
+      duration,
+      thumbSrc
+    });
+
+    if (stored.storage === "memory") {
+      notify("Browser storage isn't available right now. Your file stays attached until you close this tab.");
+    }
+
+    void updateQuotaBars();
+
+    return {
+      id: uid(),
+      assetId: stored.assetId,
+      name: file.name || "Uploaded media",
+      src: primarySrc,
+      thumbSrc,
+      blobUrl: stored.blobUrl,
+      kind,
+      mime: String(file.type || ""),
+      size: Number(file.size) || 0,
+      width,
+      height,
+      duration,
+      storage: stored.storage
+    };
+  }
+
+  // ---- Media Library Metadata (lightweight in localStorage, full binaries in OPFS/IDB) ----
+  function loadLibrary() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(LIB_KEY) || "[]");
+      return Array.isArray(raw) ? raw.filter(x => x && typeof x.src === "string") : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function compactLibraryItem(item) {
+    const src = String(item.thumbSrc || item.src || "");
+    const out = {
+      id: item.id || uid(),
+      name: String(item.name || "Saved media").slice(0, 120),
+      src,
+      kind: item.kind || kindOf(src, item.mime),
+      savedAt: item.savedAt || new Date().toISOString()
+    };
+    if (item.assetId) out.assetId = String(item.assetId);
+    if (item.mime) out.mime = String(item.mime);
+    if (item.size) out.size = Number(item.size) || 0;
+    if (item.width) out.width = Number(item.width) || 0;
+    if (item.height) out.height = Number(item.height) || 0;
+    if (item.duration) out.duration = Number(item.duration) || 0;
+    if (item.storage) out.storage = String(item.storage);
+    return out;
+  }
+
+  function saveLibrary(items) {
+    const compacted = (Array.isArray(items) ? items : [])
+      .filter(x => x && typeof (x.thumbSrc || x.src) === "string" && (x.thumbSrc || x.src))
+      .slice(0, MAX_LIBRARY_ITEMS)
+      .map(compactLibraryItem);
+    try {
+      localStorage.setItem(LIB_KEY, JSON.stringify(compacted));
+      return true;
+    } catch {
+      notify("Browser storage is full. Delete a few older files from your library first.");
+      return false;
+    }
+  }
+
+  // ---- Draft Slide Persistence Across Reloads (IndexedDB drafts store) ----
+  function serializeSlideLight(s) {
+    const thumb = s.thumbSrc || s.src || "";
+    const out = {
+      id: s.id || uid(),
+      name: s.name || "Slide",
+      src: thumb,
+      kind: s.kind || kindOf(thumb, s.mime)
+    };
+    if (s.assetId) out.assetId = s.assetId;
+    if (s.mime) out.mime = s.mime;
+    if (s.size) out.size = Number(s.size) || 0;
+    if (s.width) out.width = Number(s.width) || 0;
+    if (s.height) out.height = Number(s.height) || 0;
+    if (s.duration) out.duration = Number(s.duration) || 0;
+    if (s.storage) out.storage = s.storage;
+    return out;
+  }
+
+  async function persistDraftSlides() {
+    if (isEditingQueuedPost()) return;
+    if (!slides.length) {
+      await idbDelete(STORE_DRAFTS, DRAFT_SLIDES_KEY);
+      return;
+    }
+    const payload = {
+      key: DRAFT_SLIDES_KEY,
+      activeIdx,
+      items: slides.map(serializeSlideLight),
+      updatedAt: Date.now()
+    };
+    await idbPut(STORE_DRAFTS, payload);
+  }
+
+  async function hydrateSlideBinaries(list) {
+    let changed = false;
+    for (const s of list) {
+      if (!s) continue;
+      if (!s.assetId && s.src && /^data:image\//i.test(s.src)) {
+        const matched = await findAssetByThumbKey(thumbFingerprint(s.src));
+        if (matched) {
+          s.assetId = matched.id;
+          s.kind = matched.kind || s.kind;
+          s.mime = matched.mime || s.mime || "";
+          s.size = Number(matched.size) || s.size || 0;
+          s.width = Number(matched.width) || s.width || 0;
+          s.height = Number(matched.height) || s.height || 0;
+          s.duration = Number(matched.duration) || s.duration || 0;
+          s.storage = matched.storage || s.storage || "idb";
+          if (!s.name || s.name === "Attached media" || s.name === "Media") {
+            s.name = matched.name || s.name;
+          }
+          changed = true;
+        }
+      }
+      if (s.assetId && !s.blobUrl) {
+        const url = await resolveObjectUrl(s.assetId);
+        if (url) {
+          s.blobUrl = url;
+          changed = true;
+        }
+      }
+    }
+    if (changed) {
+      renderCarouselStrip();
+      syncAttachedMediaNote();
+      void enhancePreviewMedia();
+      scheduleGridRefresh();
+    }
+  }
+
+  async function restoreDraftSlides() {
+    if (isEditingQueuedPost() || slides.length) return;
+    const mediaInput = $("p-media");
+    if (mediaInput && mediaInput.value.trim()) return;
+    const saved = await idbGet(STORE_DRAFTS, DRAFT_SLIDES_KEY);
+    if (!saved || !Array.isArray(saved.items) || !saved.items.length) return;
+    if (isEditingQueuedPost() || slides.length || (mediaInput && mediaInput.value.trim())) return;
+
+    const restored = [];
+    for (const raw of saved.items.slice(0, MAX_SLIDES)) {
+      if (!raw || !raw.src) continue;
+      let blobUrl = "";
+      if (raw.assetId) {
+        blobUrl = await resolveObjectUrl(raw.assetId);
+      }
+      restored.push({
+        id: raw.id || uid(),
+        assetId: raw.assetId || "",
+        name: raw.name || "Slide",
+        src: raw.src,
+        thumbSrc: raw.src,
+        blobUrl,
+        kind: raw.kind || kindOf(raw.src, raw.mime),
+        mime: raw.mime || "",
+        size: Number(raw.size) || 0,
+        width: Number(raw.width) || 0,
+        height: Number(raw.height) || 0,
+        duration: Number(raw.duration) || 0,
+        storage: raw.storage || (raw.assetId ? "idb" : "")
+      });
+    }
+    if (!restored.length) return;
+    slides = restored;
+    activeIdx = Math.min(Math.max(0, Number(saved.activeIdx) || 0), slides.length - 1);
+    if (mediaInput) mediaInput.value = slides[0].src;
+    if (typeof localMediaName !== "undefined") {
+      try { localMediaName = slides[0].name; } catch {}
+    }
+    const typeEl = $("p-type");
+    if (slides.length >= 2 && typeEl && typeEl.value === "post") {
+      typeEl.value = "carousel";
+    }
+    renderCarouselStrip();
+    if (typeof renderPreview === "function") renderPreview();
+    syncAttachedMediaNote();
+    void enhancePreviewMedia();
+    scheduleGridRefresh();
+  }
+
+  async function downloadFullAsset(assetId, fallbackSrc, fallbackName) {
+    let href = "";
+    let shouldRevoke = false;
+    if (assetId) {
+      const blob = await resolveAssetBlob(assetId);
+      if (blob) {
+        href = URL.createObjectURL(blob);
+        shouldRevoke = true;
+      }
+    }
+    if (!href && fallbackSrc && /^data:/i.test(fallbackSrc)) {
+      href = fallbackSrc;
+    }
+    if (!href) {
+      notify("The original file isn't saved in this browser anymore");
+      return;
+    }
+    const a = document.createElement("a");
+    a.href = href;
+    a.download = String(fallbackName || "omnisocial-media").replace(/[\\/:*?"<>|]+/g, "-");
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    if (shouldRevoke) setTimeout(() => { try { URL.revokeObjectURL(href); } catch {} }, 5000);
+  }
+
+  // ---- Attached Media Note & Preview Enhancement ----
+  function storageBadgeText(storage) {
+    if (storage === "memory") return "this tab only";
+    return "saved in this browser";
+  }
+
+  function syncAttachedMediaNote() {
+    const note = $("attached-media");
+    const dlBtn = $("media-download-original");
+    const current = slides[activeIdx] || slides[0] || null;
+
+    if (dlBtn) {
+      dlBtn.hidden = !(current && current.assetId);
+    }
+    if (!note || !slides.length) return;
+
+    let text = "";
+    if (slides.length >= 2) {
+      const anyLocal = slides.some(s => Boolean(s.assetId) || /^data:/i.test(s.src));
+      const totalSize = slides.reduce((sum, s) => sum + (Number(s.size) || 0), 0);
+      const localNote = slides.some(s => s.storage === "memory")
+        ? "this tab only"
+        : "saved in this browser";
+      text = slides.length + " slides · Previewing slide " + (activeIdx + 1) +
+        (totalSize > 0 ? " · " + formatBytes(totalSize) : "") +
+        (anyLocal ? " · " + localNote : "");
+    } else if (current && current.assetId) {
+      const parts = [current.name];
+      if (current.size > 0) parts.push(formatBytes(current.size));
+      if (current.kind === "video" && current.duration > 0) parts.push(formatDuration(current.duration));
+      text = parts.join(" · ") + " · " + storageBadgeText(current.storage);
+    }
+
+    if (text && note.textContent !== text) {
+      note.textContent = text;
+    }
+  }
+
+  async function enhancePreviewMedia() {
+    const pvBody = $("pv-body");
+    if (!pvBody || !slides.length) return;
+    const active = slides[activeIdx] || slides[0];
+    if (!active || !active.assetId) return;
+    const box = pvBody.querySelector(".pv-media-box");
+    if (!box) return;
+
+    const wantsVideo = active.kind === "video" && cspAllowsBlob("media-src");
+    const wantsFullImg = active.kind === "image" && cspAllowsBlob("img-src");
+    if (!wantsVideo && !wantsFullImg) return;
+
+    const key = active.assetId + ":" + activeIdx + ":" + slides.length + ":" + (wantsVideo ? "v" : "i");
+    if (box.dataset.omniEnhanced === key) return;
+
+    const blobUrl = active.blobUrl || (await resolveObjectUrl(active.assetId));
+    if (!blobUrl) return;
+    active.blobUrl = blobUrl;
+
+    // Re-check box is still current in DOM after async resolution
+    const liveBox = $("pv-body")?.querySelector(".pv-media-box");
+    if (!liveBox || liveBox.dataset.omniEnhanced === key) return;
+    liveBox.dataset.omniEnhanced = key;
+
+    if (wantsVideo) {
+      const existingVid = liveBox.querySelector("video.pv-img");
+      if (existingVid) {
+        if (existingVid.src !== blobUrl) existingVid.src = blobUrl;
+        return;
+      }
+      const existingImg = liveBox.querySelector("img.pv-img");
+      const vid = document.createElement("video");
+      vid.className = "pv-img";
+      vid.controls = true;
+      vid.preload = "metadata";
+      vid.playsInline = true;
+      vid.setAttribute("aria-label", "Video preview: " + active.name);
+      if (active.thumbSrc && /^data:image\//i.test(active.thumbSrc)) {
+        vid.poster = active.thumbSrc;
+      }
+      vid.src = blobUrl;
+      liveBox.classList.remove("pv-media-asset");
+      liveBox.classList.add("pv-media-video");
+      if (existingImg) existingImg.replaceWith(vid);
+      else liveBox.prepend(vid);
+    } else if (wantsFullImg) {
+      const existingImg = liveBox.querySelector("img.pv-img");
+      if (existingImg && existingImg.src !== blobUrl) {
+        const fallbackThumb = active.thumbSrc || active.src;
+        existingImg.addEventListener("error", () => {
+          if (fallbackThumb && existingImg.src !== fallbackThumb) {
+            existingImg.src = fallbackThumb;
+          }
+        }, { once: true });
+        existingImg.src = blobUrl;
+      }
+    }
+  }
+
+  function syncPrimaryMedia() {
+    const mediaInput = $("p-media");
+    if (!mediaInput) return;
+    if (slides.length) {
+      if (activeIdx >= slides.length) activeIdx = slides.length - 1;
+      if (activeIdx < 0) activeIdx = 0;
+      mediaInput.value = slides[0].src;
+      if (typeof localMediaName !== "undefined") {
+        try { localMediaName = slides[activeIdx]?.name || slides[0].name || ""; } catch {}
+      }
+      const typeEl = $("p-type");
+      if (slides.length >= 2 && typeEl && typeEl.value === "post") {
+        typeEl.value = "carousel";
+      }
+    }
+    renderCarouselStrip();
+    if (typeof renderPreview === "function") renderPreview();
+    syncAttachedMediaNote();
+    void enhancePreviewMedia();
+    if (typeof saveComposerDraft === "function") saveComposerDraft();
+    void persistDraftSlides();
+    scheduleGridRefresh();
+  }
+
+  async function addFiles(fileList, append = false) {
+    const files = [...(fileList || [])];
+    if (!files.length) return;
+    const mediaInput = $("p-media");
+    if (append && !slides.length && mediaInput && mediaInput.value.trim()) {
+      const curVal = mediaInput.value.trim();
+      slides.push({
+        id: uid(),
+        assetId: "",
+        name: "Slide 1",
+        src: curVal,
+        thumbSrc: curVal,
+        blobUrl: "",
+        kind: kindOf(curVal),
+        mime: "",
+        size: 0,
+        storage: ""
+      });
+    }
+
+    if (!append && files.length === 1) {
+      const item = await ingestMediaFile(files[0], { isMultiSlide: false });
+      if (!item) return;
+      slides = [item];
+      activeIdx = 0;
+      syncPrimaryMedia();
+      notify("Attached " + item.name);
+      return;
+    }
+
+    let added = 0;
+    const isMulti = slides.length > 0 || files.length > 1;
+    for (const f of files) {
+      if (slides.length >= MAX_SLIDES) {
+        notify("Carousels can hold up to " + MAX_SLIDES + " slides");
+        break;
+      }
+      const item = await ingestMediaFile(f, { isMultiSlide: isMulti });
+      if (item) {
+        slides.push(item);
+        added++;
+      }
+    }
+    if (added) {
+      activeIdx = slides.length - 1;
+      syncPrimaryMedia();
+      notify(added === 1 ? "Added slide (" + slides.length + " total)" : "Added " + added + " slides");
+    }
+  }
+
+  // ---- Carousel Strip & Media Library Renderers ----
+  function renderMediaThumbMarkup(item, altText) {
+    const thumb = item.thumbSrc || item.src || "";
+    const isDataImg = /^data:image\//i.test(thumb);
+    const isDataVid = /^data:video\//i.test(thumb);
+    const allowBlobImg = cspAllowsBlob("img-src");
+    const allowBlobVid = cspAllowsBlob("media-src");
+
+    if (item.kind === "video") {
+      if (isDataImg) {
+        return `<img src="${escH(thumb)}" alt="${escH(altText)}">`;
+      }
+      if (isDataVid) {
+        return `<video src="${escH(thumb)}" muted preload="metadata"></video>`;
+      }
+      if (allowBlobVid && item.blobUrl) {
+        return `<video src="${escH(item.blobUrl)}" muted preload="metadata"></video>`;
+      }
+      return `<span class="meta-text">Video</span>`;
+    }
+    if (item.kind === "image") {
+      const imgSrc = (allowBlobImg && item.blobUrl) ? item.blobUrl : thumb;
+      if (imgSrc) return `<img src="${escH(imgSrc)}" alt="${escH(altText)}">`;
+    }
+    return `<span class="meta-text">Link</span>`;
+  }
+
+  function renderCarouselStrip() {
+    const strip = $("carousel-strip");
+    if (!strip) return;
+    const saveBtn = $("media-save-lib");
+    const mediaVal = $("p-media")?.value.trim() || "";
+    if (saveBtn) saveBtn.hidden = !mediaVal && !slides.length;
+    if (slides.length < 2) {
+      strip.hidden = true;
+      strip.replaceChildren();
+      return;
+    }
+    strip.hidden = false;
+    strip.innerHTML = slides.map((s, idx) => `
+      <div class="carousel-slide${idx === activeIdx ? " is-active" : ""}" data-slide-idx="${idx}">
+        <button type="button" class="carousel-thumb" data-slide-select="${idx}" aria-pressed="${idx === activeIdx}" aria-label="Preview slide ${idx + 1} of ${slides.length}: ${escH(s.name)}" title="Preview slide ${idx + 1}: ${escH(s.name)}">
+          ${renderMediaThumbMarkup(s, "Slide " + (idx + 1) + ": " + s.name)}
+          <span class="carousel-index" aria-hidden="true">${idx + 1}/${slides.length}</span>
+        </button>
+        <div class="carousel-slide-bar">
+          <button type="button" class="ghost" data-slide-move="${idx}:-1" aria-label="Move slide ${idx + 1} left"${idx === 0 ? " disabled" : ""}>←</button>
+          <button type="button" class="ghost" data-slide-move="${idx}:1" aria-label="Move slide ${idx + 1} right"${idx === slides.length - 1 ? " disabled" : ""}>→</button>
+          <button type="button" class="ghost" data-slide-del="${idx}" aria-label="Remove slide ${idx + 1}">×</button>
+        </div>
+      </div>
+    `).join("");
+  }
+
+  function formatAssetMetaLine(item) {
+    const parts = [];
+    if (item.mime || item.kind) parts.push(shortExtFromMime(item.mime, item.kind));
+    if (item.size > 0) parts.push(formatBytes(item.size));
+    if (item.kind === "video" && item.duration > 0) parts.push(formatDuration(item.duration));
+    return parts.join(" · ");
+  }
+
+  function renderMediaLibraryTray() {
+    const tray = $("media-lib-tray");
+    if (!tray || tray.hidden) return;
+    const lib = loadLibrary();
+    if (!lib.length) {
+      tray.innerHTML = '<p class="hintline">Nothing saved yet. Attach an image or video, then choose Save to library to reuse it in other posts.</p>';
+      return;
+    }
+    tray.innerHTML = `<div class="media-lib-grid">${lib.map(item => {
+      const meta = formatAssetMetaLine(item);
+      return `
+      <div class="media-lib-card">
+        ${renderMediaThumbMarkup(item, item.name)}
+        <div class="media-lib-card-meta">
+          <span class="media-lib-card-name" title="${escH(item.name)}">${escH(item.name)}</span>
+          ${meta ? `<span class="meta-text">${escH(meta)}</span>` : ""}
+          <div class="media-lib-card-acts">
+            <button type="button" class="ghost" data-lib-use="${escH(item.id)}">Use</button>
+            <button type="button" class="ghost" data-lib-add="${escH(item.id)}">Add slide</button>
+            <button type="button" class="plain" data-lib-del="${escH(item.id)}" aria-label="Delete ${escH(item.name)}">×</button>
+          </div>
+        </div>
+      </div>`;
+    }).join("")}</div>`;
+  }
+
+  function renderLibrarySectionAssets() {
+    const mount = $("lib-media-assets");
+    if (!mount) return;
+    const lib = loadLibrary();
+    if (!lib.length) {
+      mount.innerHTML = '<div class="empty"><b>No saved media yet.</b> Upload files here, or save an image or video from Compose to reuse it later.</div>';
+      return;
+    }
+    mount.innerHTML = `<div class="media-lib-grid">${lib.map(item => {
+      const meta = formatAssetMetaLine(item);
+      return `
+      <div class="media-lib-card">
+        ${renderMediaThumbMarkup(item, item.name)}
+        <div class="media-lib-card-meta">
+          <span class="media-lib-card-name" title="${escH(item.name)}">${escH(item.name)}</span>
+          ${meta ? `<span class="meta-text">${escH(meta)}</span>` : ""}
+          <div class="media-lib-card-acts">
+            <button type="button" class="ghost" data-lib-compose="${escH(item.id)}">Use in Compose</button>
+            ${item.assetId ? `<button type="button" class="ghost" data-lib-dl="${escH(item.id)}">Download</button>` : ""}
+            <button type="button" class="plain" data-lib-del="${escH(item.id)}" aria-label="Delete ${escH(item.name)}">Delete</button>
+          </div>
+        </div>
+      </div>`;
+    }).join("")}</div>`;
+  }
+
+  async function slideFromLibraryItem(item) {
+    let blobUrl = "";
+    if (item.assetId) {
+      blobUrl = await resolveObjectUrl(item.assetId);
+    }
+    return {
+      id: uid(),
+      assetId: item.assetId || "",
+      name: item.name || "Saved media",
+      src: item.src,
+      thumbSrc: item.src,
+      blobUrl,
+      kind: item.kind || kindOf(item.src, item.mime),
+      mime: item.mime || "",
+      size: Number(item.size) || 0,
+      width: Number(item.width) || 0,
+      height: Number(item.height) || 0,
+      duration: Number(item.duration) || 0,
+      storage: item.storage || (item.assetId ? "idb" : "")
+    };
+  }
+
+  async function removeLibraryItem(itemId) {
+    const lib = loadLibrary();
+    const target = lib.find(x => x.id === itemId);
+    const next = lib.filter(x => x.id !== itemId);
+    saveLibrary(next);
+    if (target?.assetId && !isAssetReferencedElsewhere(target.assetId, itemId)) {
+      await deleteAssetBinary(target.assetId);
+    }
+    renderMediaLibraryTray();
+    renderLibrarySectionAssets();
+    void updateQuotaBars();
+    notify("Removed from your library");
+  }
+
+  // ---- Instagram 3x3 Visual Feed Grid Preview ----
+  const SHORT_PLATFORMS = {
+    "Instagram": "IG",
+    "Facebook Page": "FB Page",
+    "Facebook Group": "FB Group",
+    "LinkedIn Profile": "LinkedIn",
+    "LinkedIn Page": "LI Page",
+    "YouTube": "YT",
+    "TikTok": "TikTok",
+    "X (Twitter)": "X",
+    "Threads": "Threads",
+    "Pinterest": "Pin",
+    "Snapchat": "Snap",
+    "WhatsApp Business": "WA",
+    "Telegram Channel": "Telegram",
+    "Discord": "Discord",
+    "Reddit": "Reddit",
+    "Google Business Profile": "GBP",
+    "Bluesky": "Bluesky",
+    "Mastodon": "Mastodon",
+    "Tumblr": "Tumblr"
+  };
+
+  function shortPlatform(name) {
+    return SHORT_PLATFORMS[name] || String(name || "Post");
+  }
+
+  function formatGridDate(ds, status) {
+    if (!ds) return status === "draft" ? "Draft" : "No date";
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ds));
+    if (!m) return String(ds);
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const mo = months[Number(m[2]) - 1] || m[2];
+    return mo + " " + Number(m[3]);
+  }
+
+  function extractThumbFromPost(p) {
+    const firstSlide = Array.isArray(p.media_items) && p.media_items.length ? p.media_items[0] : null;
+    const candidate = firstSlide?.src || p.media || "";
+    if (/^data:image\//i.test(candidate)) return candidate;
+    if (isSafeHttpsImage(candidate)) return candidate;
+    return "";
+  }
+
+  function postFormatTag(postType, slideCount, mediaSrc) {
+    if (slideCount > 1) return slideCount + " slides";
+    if (postType === "carousel") return "Carousel";
+    if (postType === "reel") return "Reel";
+    if (postType === "story") return "Story";
+    if (postType === "video" || /^data:video\//i.test(mediaSrc || "")) return "Video";
+    return "";
+  }
+
+  function statusTextFor(status) {
+    if (typeof STATUS_LABEL === "object" && STATUS_LABEL && STATUS_LABEL[status]) {
+      return STATUS_LABEL[status];
+    }
+    return { draft: "Draft", review: "In review", ready: "Ready", posted: "Posted" }[status] || String(status || "Draft");
+  }
+
+  function collectGridTiles(filterMode) {
+    const allPosts = getSavedPostsList();
+    const editing = isEditingQueuedPost();
+    const draftText = ($("p-text")?.value || "").trim();
+    const draftPlat = $("p-platform")?.value || "Instagram";
+    const draftAcc = $("p-account")?.value || "";
+    const draftDate = $("p-date")?.value || "";
+    const draftTime = $("p-time")?.value || "";
+    const draftStatus = $("p-status")?.value || "draft";
+    const draftType = $("p-type")?.value || "post";
+    const draftMediaVal = ($("p-media")?.value || "").trim();
+    const hasDraft = Boolean(draftText || draftMediaVal || slides.length);
+
+    const tiles = [];
+
+    if (hasDraft && !editing) {
+      const lead = slides[activeIdx] || slides[0] || null;
+      const thumb = (lead && /^data:image\//i.test(lead.thumbSrc || lead.src || ""))
+        ? (lead.thumbSrc || lead.src)
+        : (/^data:image\//i.test(draftMediaVal) || isSafeHttpsImage(draftMediaVal) ? draftMediaVal : "");
+      const mediaInfoParts = [];
+      if (slides.length > 1) mediaInfoParts.push(slides.length + " slides");
+      else if (lead?.kind === "video") mediaInfoParts.push("Video");
+      else if (thumb) mediaInfoParts.push("Image");
+      if (lead?.size > 0) mediaInfoParts.push(formatBytes(lead.size));
+
+      tiles.push({
+        key: "draft-current",
+        isDraft: true,
+        postId: null,
+        platform: draftPlat,
+        platformShort: shortPlatform(draftPlat),
+        account: draftAcc,
+        status: draftStatus,
+        statusLabel: "Current draft",
+        date: draftDate,
+        time: draftTime,
+        dateLabel: draftDate ? formatGridDate(draftDate, draftStatus) : "Draft",
+        formatTag: postFormatTag(draftType, slides.length, draftMediaVal),
+        thumb,
+        alt: "Current draft preview for " + draftPlat,
+        caption: draftText,
+        snippet: draftText ? (draftText.length > 72 ? draftText.slice(0, 72) + "..." : draftText) : "Untitled draft",
+        mediaInfo: mediaInfoParts.join(" · ")
+      });
+    }
+
+    // Sort queued/scheduled posts in Instagram profile feed order:
+    // upcoming/scheduled newest first, then undated drafts, then posted newest first
+    const rankGroup = p => {
+      if (p.status === "posted") return 2;
+      return p.date ? 0 : 1;
+    };
+    const sorted = [...allPosts].sort((a, b) => {
+      const ga = rankGroup(a), gb = rankGroup(b);
+      if (ga !== gb) return ga - gb;
+      const da = (a.date || "") + " " + (a.time || "00:00");
+      const db = (b.date || "") + " " + (b.time || "00:00");
+      if (da !== db) return db.localeCompare(da);
+      return (Number(b.id) || 0) - (Number(a.id) || 0);
+    });
+
+    const editingId = editing && typeof editId !== "undefined" && editId ? Number(editId) : 0;
+
+    for (const p of sorted) {
+      if (!p || typeof p !== "object") continue;
+      const isLiveEdit = editingId > 0 && Number(p.id) === editingId;
+      const platVal = isLiveEdit ? draftPlat : (p.platform || "Instagram");
+      const accVal = isLiveEdit ? draftAcc : (p.account || "");
+      const statusVal = isLiveEdit ? draftStatus : (p.status || "draft");
+      const dateVal = isLiveEdit ? draftDate : (p.date || "");
+      const timeVal = isLiveEdit ? draftTime : (p.time || "");
+      const typeVal = isLiveEdit ? draftType : (p.post_type || "post");
+      const mediaVal = isLiveEdit ? draftMediaVal : (p.media || "");
+      const slideCount = isLiveEdit ? slides.length : (Array.isArray(p.media_items) ? p.media_items.length : 0);
+      const leadEdit = isLiveEdit ? (slides[activeIdx] || slides[0] || null) : null;
+      const thumb = isLiveEdit
+        ? ((leadEdit && /^data:image\//i.test(leadEdit.thumbSrc || leadEdit.src || ""))
+          ? (leadEdit.thumbSrc || leadEdit.src)
+          : (/^data:image\//i.test(draftMediaVal) || isSafeHttpsImage(draftMediaVal) ? draftMediaVal : ""))
+        : extractThumbFromPost(p);
+      const caption = isLiveEdit ? draftText : String(p.text || "").trim();
+      const mediaInfoParts = [];
+      if (slideCount > 1) mediaInfoParts.push(slideCount + " slides");
+      else if (typeVal === "reel" || typeVal === "video" || /^data:video\//i.test(mediaVal)) mediaInfoParts.push("Video");
+      else if (thumb) mediaInfoParts.push("Image");
+      else if (mediaVal) mediaInfoParts.push("Media link");
+      if (leadEdit?.size > 0) mediaInfoParts.push(formatBytes(leadEdit.size));
+
+      tiles.push({
+        key: "post-" + String(p.id),
+        isDraft: false,
+        postId: Number(p.id) || 0,
+        platform: platVal,
+        platformShort: shortPlatform(platVal),
+        account: accVal,
+        status: statusVal,
+        statusLabel: isLiveEdit ? "Editing · " + statusTextFor(statusVal) : statusTextFor(statusVal),
+        date: dateVal,
+        time: timeVal,
+        dateLabel: formatGridDate(dateVal, statusVal),
+        formatTag: postFormatTag(typeVal, slideCount, mediaVal),
+        thumb,
+        alt: platVal + " post thumbnail",
+        caption,
+        snippet: caption ? (caption.length > 72 ? caption.slice(0, 72) + "..." : caption) : "No caption",
+        mediaInfo: mediaInfoParts.join(" · ")
+      });
+    }
+
+    if (filterMode === "instagram") {
+      return tiles.filter(t => t.platform === "Instagram");
+    }
+    return tiles;
+  }
+
+  function renderIgGridPanel(panel) {
+    if (!panel || panel.hidden) return;
+    const allTiles = collectGridTiles(gridFilter);
+    const totalCount = allTiles.length;
+    const visibleTiles = gridShowAll ? allTiles : allTiles.slice(0, 9);
+
+    if (selectedGridKey && !allTiles.some(t => t.key === selectedGridKey)) {
+      selectedGridKey = "";
+    }
+    const selectedTile = selectedGridKey ? allTiles.find(t => t.key === selectedGridKey) : null;
+
+    const headHtml = `
+      <div class="mod-card-head">
+        <div>
+          <h3>3×3 feed preview</h3>
+          <p class="hintline">Your draft and queued posts, laid out like an Instagram grid (${totalCount} ${totalCount === 1 ? "post" : "posts"})</p>
+        </div>
+        <div class="row">
+          <button type="button" class="ghost small" data-ig-filter="all" aria-pressed="${gridFilter === "all"}">All platforms</button>
+          <button type="button" class="ghost small" data-ig-filter="instagram" aria-pressed="${gridFilter === "instagram"}">Instagram only</button>
+        </div>
+      </div>
+    `;
+
+    let bodyHtml = "";
+    if (!visibleTiles.length) {
+      bodyHtml = `<div class="empty"><b>Nothing in the grid yet.</b> ${gridFilter === "instagram"
+        ? "Switch to All platforms or start an Instagram post to see how your grid will look."
+        : "Write a post or attach media to see how your grid will look."}</div>`;
+    } else {
+      const cells = visibleTiles.map(tile => {
+        const isSel = tile.key === selectedGridKey;
+        const label = [
+          tile.isDraft ? "Current draft" : tile.statusLabel,
+          tile.platform,
+          tile.formatTag,
+          tile.dateLabel,
+          tile.snippet
+        ].filter(Boolean).join(" · ");
+
+        if (tile.thumb) {
+          return `
+            <button type="button" class="ig-grid-cell${isSel ? " is-active" : ""}" data-ig-tile="${escH(tile.key)}" aria-pressed="${isSel}" aria-label="${escH(label)}">
+              <img src="${escH(tile.thumb)}" alt="${escH(tile.alt)}">
+              <span>${escH(tile.platformShort)}${tile.formatTag ? " · " + escH(tile.formatTag) : ""} · ${escH(tile.dateLabel)}</span>
+            </button>`;
+        }
+        return `
+          <button type="button" class="ig-grid-cell${isSel ? " is-active" : ""}" data-ig-tile="${escH(tile.key)}" aria-pressed="${isSel}" aria-label="${escH(label)}">
+            <strong>${escH(tile.platformShort)}${tile.formatTag ? " · " + escH(tile.formatTag) : ""}</strong>
+            <span>${escH(tile.snippet)}</span>
+            <span class="meta-text">${escH(tile.dateLabel)}</span>
+          </button>`;
+      }).join("");
+
+      const moreBar = totalCount > 9
+        ? `<div class="row mt2">
+            <span class="meta-text">Showing ${visibleTiles.length} of ${totalCount} posts</span>
+            <button type="button" class="plain" data-ig-more>${gridShowAll ? "Show top 9" : "Show all " + totalCount}</button>
+          </div>`
+        : "";
+
+      bodyHtml = `<div class="ig-grid-3x3" role="region" aria-label="3 by 3 feed preview">${cells}</div>${moreBar}`;
+    }
+
+    let inspectorHtml = "";
+    if (selectedTile) {
+      const metaBits = [
+        selectedTile.statusLabel,
+        selectedTile.date ? selectedTile.date + (selectedTile.time ? " " + selectedTile.time : "") : "No date",
+        selectedTile.formatTag,
+        selectedTile.mediaInfo
+      ].filter(Boolean).join(" · ");
+
+      inspectorHtml = `
+        <div class="mod-card mt3" data-ig-inspector>
+          <div class="mod-card-head">
+            <div>
+              <strong>${escH(selectedTile.platform)}${selectedTile.account ? " — " + escH(selectedTile.account) : ""}</strong>
+              <p class="hintline">${escH(metaBits)}</p>
+            </div>
+            <div class="row">
+              ${selectedTile.isDraft
+                ? '<button type="button" class="ghost small" data-ig-focus-compose>Edit draft</button>'
+                : `<button type="button" class="ghost small" data-ig-edit-post="${selectedTile.postId}">Edit in Compose</button>`}
+              <button type="button" class="plain" data-ig-close-inspector>Close</button>
+            </div>
+          </div>
+          <p class="desc">${escH(selectedTile.caption || "No caption yet")}</p>
+        </div>
+      `;
+    }
+
+    panel.innerHTML = headHtml + bodyHtml + inspectorHtml;
+  }
+
+  function refreshOpenGridPanels() {
+    document.querySelectorAll("[data-ig-grid-panel]").forEach(panel => {
+      if (!panel.hidden) renderIgGridPanel(panel);
+    });
+  }
+
+  function scheduleGridRefresh() {
+    clearTimeout(gridRefreshTimer);
+    gridRefreshTimer = setTimeout(refreshOpenGridPanels, 120);
+  }
+
+  function toggleGridPanel(btn) {
+    const panelId = btn.getAttribute("aria-controls");
+    const panel = panelId ? $(panelId) : null;
+    if (!panel) return;
+    const willOpen = panel.hidden;
+    panel.hidden = !willOpen;
+    btn.setAttribute("aria-expanded", String(willOpen));
+    btn.setAttribute("aria-pressed", String(willOpen));
+    btn.classList.toggle("is-active", willOpen);
+    if (willOpen) renderIgGridPanel(panel);
+  }
+
+  function mountQueueAndCalendarGrids() {
+    // Queue 3x3 Grid Preview toggle + panel
+    const qSummary = $("q-summary");
+    const postsEl = $("posts");
+    if (qSummary && postsEl && !$("queue-ig-grid-toggle")) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.id = "queue-ig-grid-toggle";
+      btn.className = "ig-grid-toggle";
+      btn.setAttribute("aria-expanded", "false");
+      btn.setAttribute("aria-pressed", "false");
+      btn.setAttribute("aria-controls", "queue-ig-grid-panel");
+      btn.textContent = "3×3 grid preview";
+      qSummary.appendChild(btn);
+
+      const panel = document.createElement("div");
+      panel.id = "queue-ig-grid-panel";
+      panel.className = "mod-card mb4";
+      panel.dataset.igGridPanel = "queue";
+      panel.hidden = true;
+      postsEl.before(panel);
+    }
+
+    // Calendar 3x3 Grid Preview toggle + panel
+    const calWs = $("cal-workspace");
+    const calEl = $("cal");
+    if (calWs && calEl && !$("cal-ig-grid-toggle")) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.id = "cal-ig-grid-toggle";
+      btn.className = "ig-grid-toggle";
+      btn.setAttribute("aria-expanded", "false");
+      btn.setAttribute("aria-pressed", "false");
+      btn.setAttribute("aria-controls", "cal-ig-grid-panel");
+      btn.textContent = "3×3 grid preview";
+      calWs.after(btn);
+
+      const panel = document.createElement("div");
+      panel.id = "cal-ig-grid-panel";
+      panel.className = "mod-card mb4";
+      panel.dataset.igGridPanel = "calendar";
+      panel.hidden = true;
+      calEl.before(panel);
+    }
+  }
+
+  // ---- Composer Dropzone Mount ----
+  function mountComposerDropzone() {
+    const fileEl = $("p-media-file");
+    if (!fileEl || $("media-dropzone")) return;
+    const field = fileEl.closest(".field");
+    if (!field) return;
+
+    // Keep the media hint plain and honest about the 100 MB local browser storage limit
+    const legacyHint = field.querySelector("p.hintline");
+    if (legacyHint && /1\.5\s*MB|IndexedDB\/OPFS/i.test(legacyHint.textContent || "")) {
+      legacyHint.textContent = "Add images or videos up to 100 MB each (saved in this browser), or paste an HTTPS link";
+    }
+
+    const zone = document.createElement("div");
+    zone.id = "media-dropzone";
+    zone.className = "media-dropzone";
+    zone.innerHTML = `
+      <div class="media-dropzone-head">
+        <span class="media-dropzone-title">Drop images or videos here — up to 100 MB each, up to 10 slides</span>
+        <div class="media-dropzone-actions">
+          <input id="p-carousel-files" type="file" accept="image/*,video/*" multiple hidden aria-label="Add carousel slides">
+          <button type="button" class="ghost small" id="media-add-slides">Add carousel slides</button>
+          <button type="button" class="ghost small" id="media-pick-lib" aria-expanded="false">Media library</button>
+          <button type="button" class="ghost small" id="media-save-lib" hidden>Save to library</button>
+          <button type="button" class="ig-grid-toggle" id="composer-ig-grid-toggle" aria-expanded="false" aria-pressed="false" aria-controls="composer-ig-grid-panel">3×3 grid preview</button>
+        </div>
+      </div>
+    `;
+    fileEl.before(zone);
+    zone.appendChild(fileEl);
+
+    const quotaBar = document.createElement("div");
+    quotaBar.id = "composer-media-quota";
+    quotaBar.className = "media-quota-bar";
+    quotaBar.dataset.mediaQuota = "composer";
+    quotaBar.setAttribute("role", "status");
+    quotaBar.setAttribute("aria-live", "polite");
+    quotaBar.innerHTML = '<span data-quota-label>Saved in this browser · <b>0 B</b> used</span><progress max="100" value="0" aria-label="Browser media storage used" hidden></progress>';
+    zone.appendChild(quotaBar);
+
+    const strip = document.createElement("div");
+    strip.id = "carousel-strip";
+    strip.className = "carousel-strip";
+    strip.hidden = true;
+    zone.appendChild(strip);
+
+    const tray = document.createElement("div");
+    tray.id = "media-lib-tray";
+    tray.className = "media-lib-tray";
+    tray.hidden = true;
+    zone.appendChild(tray);
+
+    const gridPanel = document.createElement("div");
+    gridPanel.id = "composer-ig-grid-panel";
+    gridPanel.className = "mod-card mt3";
+    gridPanel.dataset.igGridPanel = "composer";
+    gridPanel.hidden = true;
+    zone.appendChild(gridPanel);
+
+    // Optional download original button next to #remove-media for full OPFS/IDB files
+    const removeBtn = $("remove-media");
+    if (removeBtn && !$("media-download-original")) {
+      const dlBtn = document.createElement("button");
+      dlBtn.type = "button";
+      dlBtn.id = "media-download-original";
+      dlBtn.className = "plain";
+      dlBtn.hidden = true;
+      dlBtn.textContent = "Download original";
+      removeBtn.before(dlBtn);
+      dlBtn.addEventListener("click", () => {
+        const cur = slides[activeIdx] || slides[0];
+        if (cur) void downloadFullAsset(cur.assetId, cur.src, cur.name);
+      });
+    }
+
+    // Capture-phase interception on #p-media-file lifts app.js's legacy 1.5 MB limit to 100 MB via OPFS/IDB
+    zone.addEventListener("change", e => {
+      if (e.target !== fileEl) return;
+      const files = fileEl.files ? [...fileEl.files] : [];
+      if (!files.length) return;
+      e.stopImmediatePropagation();
+      e.stopPropagation();
+      fileEl.value = "";
+      void addFiles(files, false);
+    }, true);
+
+    // Drag & drop events
+    zone.addEventListener("dragover", e => {
+      e.preventDefault();
+      zone.classList.add("is-dragover");
+    });
+    zone.addEventListener("dragleave", e => {
+      if (!zone.contains(e.relatedTarget)) zone.classList.remove("is-dragover");
+    });
+    zone.addEventListener("drop", e => {
+      e.preventDefault();
+      zone.classList.remove("is-dragover");
+      const files = e.dataTransfer?.files;
+      if (files && files.length) {
+        void addFiles(files, slides.length > 0 || Boolean($("p-media")?.value.trim()));
+      }
+    });
+
+    // Multi-slide picker
+    $("media-add-slides").addEventListener("click", () => $("p-carousel-files").click());
+    $("p-carousel-files").addEventListener("change", e => {
+      const files = e.target.files;
+      if (files && files.length) void addFiles(files, true);
+      e.target.value = "";
+    });
+
+    // Save current media to reusable library (stores light metadata + <= 120 KB thumb, binary stays in OPFS/IDB)
+    $("media-save-lib").addEventListener("click", () => {
+      const fallbackName = typeof localMediaName === "string" && localMediaName
+        ? localMediaName
+        : "Saved media " + new Date().toLocaleDateString("en");
+      const mediaVal = $("p-media")?.value.trim() || "";
+      const current = slides[activeIdx] || (mediaVal ? {
+        id: uid(),
+        assetId: "",
+        name: fallbackName,
+        src: mediaVal,
+        thumbSrc: mediaVal,
+        kind: kindOf(mediaVal),
+        mime: "",
+        size: 0,
+        storage: ""
+      } : null);
+      if (!current) return;
+      const lib = loadLibrary();
+      const thumbOrSrc = current.thumbSrc || current.src;
+      if (lib.some(x => (current.assetId && x.assetId === current.assetId) || x.src === thumbOrSrc)) {
+        notify("Already in your library");
+        return;
+      }
+      lib.unshift({
+        id: uid(),
+        assetId: current.assetId || "",
+        name: current.name,
+        src: thumbOrSrc,
+        thumbSrc: thumbOrSrc,
+        kind: current.kind,
+        mime: current.mime || "",
+        size: Number(current.size) || 0,
+        width: Number(current.width) || 0,
+        height: Number(current.height) || 0,
+        duration: Number(current.duration) || 0,
+        storage: current.storage || "",
+        savedAt: new Date().toISOString()
+      });
+      if (saveLibrary(lib)) {
+        renderMediaLibraryTray();
+        renderLibrarySectionAssets();
+        void updateQuotaBars();
+        notify("Saved to your library");
+      }
+    });
+
+    // Toggle library tray
+    $("media-pick-lib").addEventListener("click", () => {
+      const nextHidden = !tray.hidden;
+      tray.hidden = nextHidden;
+      $("media-pick-lib").setAttribute("aria-expanded", String(!nextHidden));
+      if (!nextHidden) renderMediaLibraryTray();
+    });
+
+    // Slide strip actions
+    strip.addEventListener("click", e => {
+      const sel = e.target.closest("[data-slide-select]");
+      if (sel) {
+        activeIdx = Number(sel.dataset.slideSelect) || 0;
+        renderCarouselStrip();
+        if (typeof renderPreview === "function") renderPreview();
+        syncAttachedMediaNote();
+        void enhancePreviewMedia();
+        void persistDraftSlides();
+        scheduleGridRefresh();
+        return;
+      }
+      const mv = e.target.closest("[data-slide-move]");
+      if (mv) {
+        const [iStr, dStr] = mv.dataset.slideMove.split(":");
+        const i = Number(iStr);
+        const j = i + Number(dStr);
+        if (j >= 0 && j < slides.length) {
+          const tmp = slides[i];
+          slides[i] = slides[j];
+          slides[j] = tmp;
+          activeIdx = j;
+          syncPrimaryMedia();
+        }
+        return;
+      }
+      const del = e.target.closest("[data-slide-del]");
+      if (del) {
+        const i = Number(del.dataset.slideDel);
+        slides.splice(i, 1);
+        if (activeIdx >= slides.length) activeIdx = Math.max(0, slides.length - 1);
+        if (!slides.length && $("p-media")) $("p-media").value = "";
+        syncPrimaryMedia();
+      }
+    });
+
+    // Media library tray actions
+    tray.addEventListener("click", async e => {
+      const useBtn = e.target.closest("[data-lib-use]");
+      const addBtn = e.target.closest("[data-lib-add]");
+      const delBtn = e.target.closest("[data-lib-del]");
+      const lib = loadLibrary();
+      if (useBtn) {
+        const item = lib.find(x => x.id === useBtn.dataset.libUse);
+        if (!item) return;
+        const slide = await slideFromLibraryItem(item);
+        slides = [slide];
+        activeIdx = 0;
+        syncPrimaryMedia();
+        notify("Attached from your library");
+      } else if (addBtn) {
+        const item = lib.find(x => x.id === addBtn.dataset.libAdd);
+        if (!item) return;
+        const mediaInput = $("p-media");
+        if (!slides.length && mediaInput?.value.trim()) {
+          const existing = mediaInput.value.trim();
+          slides.push({
+            id: uid(),
+            assetId: "",
+            name: "Slide 1",
+            src: existing,
+            thumbSrc: existing,
+            blobUrl: "",
+            kind: kindOf(existing),
+            mime: "",
+            size: 0,
+            storage: ""
+          });
+        }
+        if (slides.length >= MAX_SLIDES) {
+          notify("Carousels can hold up to " + MAX_SLIDES + " slides");
+          return;
+        }
+        const slide = await slideFromLibraryItem(item);
+        slides.push(slide);
+        activeIdx = slides.length - 1;
+        syncPrimaryMedia();
+        notify("Added slide from your library");
+      } else if (delBtn) {
+        await removeLibraryItem(delBtn.dataset.libDel);
+      }
+    });
+
+    // Keep slides in sync when URL changes via native input
+    $("p-media")?.addEventListener("input", () => {
+      const val = $("p-media").value.trim();
+      if (!val) {
+        slides = [];
+        activeIdx = 0;
+      } else if (slides.length <= 1) {
+        slides = [{
+          id: uid(),
+          assetId: "",
+          name: "Media",
+          src: val,
+          thumbSrc: val,
+          blobUrl: "",
+          kind: kindOf(val),
+          mime: "",
+          size: 0,
+          storage: ""
+        }];
+        activeIdx = 0;
+      } else {
+        slides[0].src = val;
+        slides[0].thumbSrc = val;
+        slides[0].assetId = "";
+        slides[0].blobUrl = "";
+        slides[0].kind = kindOf(val);
+      }
+      renderCarouselStrip();
+      syncAttachedMediaNote();
+      void persistDraftSlides();
+      scheduleGridRefresh();
+    });
+
+    // Keep attached-media note & preview video/image upgrade synced after app.js renderPreview() runs
+    const pvBody = $("pv-body");
+    if (pvBody && typeof MutationObserver === "function") {
+      new MutationObserver(() => {
+        if (!slides.length) return;
+        syncAttachedMediaNote();
+        void enhancePreviewMedia();
+      }).observe(pvBody, { childList: true });
+    }
+
+    // Keep open 3x3 grids live when Composer text/date/platform/type change
+    const composerSec = $("s-composer");
+    if (composerSec) {
+      composerSec.addEventListener("input", scheduleGridRefresh);
+      composerSec.addEventListener("change", scheduleGridRefresh);
+    }
+
+    // Keep open 3x3 grids live when Queue posts list updates
+    const postsEl = $("posts");
+    if (postsEl && typeof MutationObserver === "function") {
+      new MutationObserver(scheduleGridRefresh).observe(postsEl, { childList: true });
+    }
+  }
+
+  // ---- Library Section Saved Media Assets ----
+  function mountLibrarySectionAssets() {
+    const libSec = $("s-library");
+    if (!libSec || $("lib-media-assets")) return;
+    const backupHeading = $("library-backup-title");
+    const box = document.createElement("div");
+    box.className = "workspace-form-band";
+    box.innerHTML = `
+      <div class="mod-card-head">
+        <div>
+          <h3>Saved media</h3>
+          <p class="hintline">Images and videos saved in this browser for reuse, up to 100 MB each</p>
+        </div>
+        <div>
+          <input id="lib-upload-input" type="file" accept="image/*,video/*" multiple hidden aria-label="Upload media to library">
+          <button type="button" class="ghost small" id="lib-upload-btn">Upload media</button>
+        </div>
+      </div>
+      <div class="media-quota-bar mb3" data-media-quota="library" role="status" aria-live="polite">
+        <span data-quota-label>Saved in this browser · <b>0 B</b> used</span>
+        <progress max="100" value="0" aria-label="Browser media storage used" hidden></progress>
+      </div>
+      <div id="lib-media-assets"></div>
+    `;
+    if (backupHeading) backupHeading.before(box);
+    else libSec.appendChild(box);
+
+    $("lib-upload-btn").addEventListener("click", () => $("lib-upload-input").click());
+    $("lib-upload-input").addEventListener("change", async e => {
+      const files = [...(e.target.files || [])];
+      e.target.value = "";
+      if (!files.length) return;
+      const lib = loadLibrary();
+      let added = 0;
+      for (const f of files) {
+        const item = await ingestMediaFile(f, { isMultiSlide: false });
+        if (item) {
+          lib.unshift({
+            id: uid(),
+            assetId: item.assetId,
+            name: item.name,
+            src: item.thumbSrc,
+            thumbSrc: item.thumbSrc,
+            kind: item.kind,
+            mime: item.mime,
+            size: item.size,
+            width: item.width,
+            height: item.height,
+            duration: item.duration,
+            storage: item.storage,
+            savedAt: new Date().toISOString()
+          });
+          added++;
+        }
+      }
+      if (added && saveLibrary(lib)) {
+        renderLibrarySectionAssets();
+        renderMediaLibraryTray();
+        void updateQuotaBars();
+        notify("Saved " + added + (added === 1 ? " file" : " files") + " to your library");
+      }
+    });
+
+    box.addEventListener("click", async e => {
+      const useBtn = e.target.closest("[data-lib-compose]");
+      const dlBtn = e.target.closest("[data-lib-dl]");
+      const delBtn = e.target.closest("[data-lib-del]");
+      const lib = loadLibrary();
+      if (useBtn) {
+        const item = lib.find(x => x.id === useBtn.dataset.libCompose);
+        if (!item) return;
+        const slide = await slideFromLibraryItem(item);
+        slides = [slide];
+        activeIdx = 0;
+        syncPrimaryMedia();
+        if (typeof openSection === "function") openSection("composer");
+        notify("Attached in Compose");
+      } else if (dlBtn) {
+        const item = lib.find(x => x.id === dlBtn.dataset.libDl);
+        if (item) await downloadFullAsset(item.assetId, item.src, item.name);
+      } else if (delBtn) {
+        await removeLibraryItem(delBtn.dataset.libDel);
+      }
+    });
+
+    renderLibrarySectionAssets();
+  }
+
+  // ---- Quick Add Account (1-step bar on Social accounts) ----
+  function mountQuickAddAccount() {
+    const sec = $("s-accounts");
+    if (!sec || $("quick-account-form")) return;
+    const workbench = sec.querySelector(".account-workbench");
+    if (!workbench) return;
+
+    const band = document.createElement("form");
+    band.id = "quick-account-form";
+    band.className = "workspace-form-band quick-account-band";
+    band.noValidate = true;
+    const opts = (typeof PLATFORM_DEFS !== "undefined" ? PLATFORM_DEFS : [])
+      .map(d => `<option value="${escH(d.name)}">${escH(d.name)}</option>`).join("");
+    band.innerHTML = `
+      <h3>Quick add account</h3>
+      <div class="quick-account-grid">
+        <div>
+          <label class="flabel" for="qa-platform">Platform</label>
+          <select id="qa-platform" required><option value="">Choose platform</option>${opts}</select>
+        </div>
+        <div>
+          <label class="flabel" for="qa-handle">Handle or username</label>
+          <input id="qa-handle" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="@yourbrand" required>
+        </div>
+        <div>
+          <label class="flabel" for="qa-url">Profile URL (optional)</label>
+          <input id="qa-url" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://...">
+        </div>
+        <div class="quick-account-actions">
+          <button type="submit" class="ghost">Save account</button>
+          <button type="button" class="plain" id="qa-clear-samples">Remove sample accounts</button>
+        </div>
+      </div>
+    `;
+    workbench.before(band);
+
+    const safeBasePlat = name => (typeof basePlatform === "function" ? basePlatform(name) : String(name || "").split(" — ")[0]);
+    const safeNormHandle = h => (typeof normHandle === "function" ? normHandle(h) : String(h || "").trim().replace(/^@+/, "").toLowerCase());
+    const isStarterSample = acc => {
+      if (!acc || typeof acc !== "object") return false;
+      if (typeof window.isUnconnectedStarterAccount === "function") return Boolean(window.isUnconnectedStarterAccount(acc));
+      return Boolean(acc.starter || acc.sample);
+    };
+    const isValidQuickHandle = h => {
+      const s = String(h || "").trim();
+      if (!s || s.length > 120 || !safeNormHandle(s)) return false;
+      if (/^(https?:|www\.)/i.test(s) || /^@+$/.test(s)) return false;
+      if (typeof hasBadChars === "function" && hasBadChars(s)) return false;
+      if (typeof invisibleHandle === "function" && invisibleHandle(s)) return false;
+      if (typeof badHandleShape === "function" && badHandleShape(s)) return false;
+      return true;
+    };
+    const syncClearSamplesVisibility = () => {
+      const btn = $("qa-clear-samples");
+      if (!btn) return;
+      const list = typeof PLATFORMS !== "undefined" && Array.isArray(PLATFORMS) ? PLATFORMS : [];
+      btn.hidden = !list.some(isStarterSample);
+    };
+
+    syncClearSamplesVisibility();
+    const accListEl = $("accounts-list");
+    if (accListEl && typeof MutationObserver === "function") {
+      new MutationObserver(syncClearSamplesVisibility).observe(accListEl, { childList: true });
+    }
+
+    band.addEventListener("submit", e => {
+      e.preventDefault();
+      const plat = $("qa-platform").value.trim();
+      const user = $("qa-handle").value.trim();
+      const urlVal = $("qa-url").value.trim();
+      if (!plat) { $("qa-platform").focus(); return notify("Choose a platform first"); }
+      if (!user) { $("qa-handle").focus(); return notify("Enter a handle or username"); }
+      if (typeof resolvePlatform === "function" && !resolvePlatform(plat)) return notify("Choose a supported platform");
+      if (!isValidQuickHandle(user)) return notify("Enter a handle like @yourbrand, not a link or bare @");
+      const resolved = typeof resolvePlatform === "function" ? resolvePlatform(plat) : plat;
+      if (typeof PLATFORMS !== "undefined" && PLATFORMS.some(p => safeBasePlat(p.name) === resolved && safeNormHandle(p.user) === safeNormHandle(user))) {
+        return notify("That account is already in your list");
+      }
+      if (urlVal && !/^https:\/\//i.test(urlVal)) return notify("Profile links need to start with https:// (or leave this blank)");
+      const def = (typeof PLATFORM_DEFS !== "undefined" ? PLATFORM_DEFS : []).find(d => d.name === resolved) || (typeof PLATFORM_DEFS !== "undefined" ? PLATFORM_DEFS[0] : null);
+      const labelSlug = user.replace(/^@+/, "");
+      const candidate = {
+        name: labelSlug ? resolved + " — " + labelSlug : resolved,
+        user,
+        url: urlVal || "",
+        color: def?.color || "#8b5cf6"
+      };
+      if (!candidate.url && typeof window.profileUrl === "function") {
+        candidate.url = window.profileUrl(candidate) || "";
+      }
+      if (typeof PLATFORMS !== "undefined") {
+        PLATFORMS.push(candidate);
+        try { localStorage.setItem("sm-accounts-list", JSON.stringify(PLATFORMS)); } catch {}
+      }
+      $("qa-handle").value = "";
+      $("qa-url").value = "";
+      if (typeof renderAccounts === "function") renderAccounts();
+      if (typeof renderConnect === "function") renderConnect();
+      if (typeof refreshAccountDropdowns === "function") refreshAccountDropdowns();
+      syncClearSamplesVisibility();
+      notify("Saved " + resolved + " (" + user + ")");
+    });
+
+    $("qa-clear-samples").addEventListener("click", () => {
+      if (typeof PLATFORMS === "undefined") return;
+      const before = PLATFORMS.length;
+      const kept = PLATFORMS.filter(p => !isStarterSample(p));
+      if (kept.length === before) {
+        syncClearSamplesVisibility();
+        return notify("No sample accounts left to remove");
+      }
+      PLATFORMS.splice(0, PLATFORMS.length, ...kept);
+      try { localStorage.setItem("sm-accounts-list", JSON.stringify(PLATFORMS)); } catch {}
+      if (typeof renderAccounts === "function") renderAccounts();
+      if (typeof renderConnect === "function") renderConnect();
+      if (typeof refreshAccountDropdowns === "function") refreshAccountDropdowns();
+      syncClearSamplesVisibility();
+      notify("Removed " + (before - kept.length) + " sample " + (before - kept.length === 1 ? "account" : "accounts"));
+    });
+  }
+
+  // ---- Delegated Click Handlers (Preview Carousel Nav + IG 3x3 Grid Preview) ----
+  document.addEventListener("click", e => {
+    const prev = e.target.closest("[data-pv-slide-step]");
+    if (prev) {
+      if (!slides.length) return;
+      const delta = Number(prev.dataset.pvSlideStep) || 0;
+      activeIdx = (activeIdx + delta + slides.length) % slides.length;
+      renderCarouselStrip();
+      if (typeof renderPreview === "function") renderPreview();
+      syncAttachedMediaNote();
+      void enhancePreviewMedia();
+      return;
+    }
+    const dot = e.target.closest("[data-pv-slide-dot]");
+    if (dot) {
+      const idx = Number(dot.dataset.pvSlideDot);
+      if (idx >= 0 && idx < slides.length) {
+        activeIdx = idx;
+        renderCarouselStrip();
+        if (typeof renderPreview === "function") renderPreview();
+        syncAttachedMediaNote();
+        void enhancePreviewMedia();
+      }
+      return;
+    }
+
+    const gridToggle = e.target.closest(".ig-grid-toggle");
+    if (gridToggle) {
+      toggleGridPanel(gridToggle);
+      return;
+    }
+
+    const filterBtn = e.target.closest("[data-ig-filter]");
+    if (filterBtn) {
+      gridFilter = filterBtn.dataset.igFilter === "instagram" ? "instagram" : "all";
+      gridShowAll = false;
+      refreshOpenGridPanels();
+      return;
+    }
+
+    const moreBtn = e.target.closest("[data-ig-more]");
+    if (moreBtn) {
+      gridShowAll = !gridShowAll;
+      refreshOpenGridPanels();
+      return;
+    }
+
+    const tileBtn = e.target.closest("[data-ig-tile]");
+    if (tileBtn) {
+      const key = tileBtn.dataset.igTile || "";
+      selectedGridKey = selectedGridKey === key ? "" : key;
+      refreshOpenGridPanels();
+      return;
+    }
+
+    const closeInsp = e.target.closest("[data-ig-close-inspector]");
+    if (closeInsp) {
+      selectedGridKey = "";
+      refreshOpenGridPanels();
+      return;
+    }
+
+    const focusCompose = e.target.closest("[data-ig-focus-compose]");
+    if (focusCompose) {
+      if (typeof openSection === "function") openSection("composer");
+      $("p-text")?.focus();
+      return;
+    }
+
+    const editTileBtn = e.target.closest("[data-ig-edit-post]");
+    if (editTileBtn) {
+      const id = Number(editTileBtn.dataset.igEditPost) || 0;
+      if (id && typeof editPost === "function") void editPost(id);
+    }
+  });
+
+  // ---- Buffer & Postiz Creator Parity: Ideas Board, Posting Streak, Signatures & Auto-UTM ----
+  const IDEAS_KEY = "sm-ideas";
+  const MAX_IDEAS = 200;
+  const IDEA_STAGES = [
+    { id: "unassigned", label: "Unassigned" },
+    { id: "todo", label: "To do" },
+    { id: "in_progress", label: "In progress" },
+    { id: "ready", label: "Ready" }
+  ];
+  const IDEA_STAGE_MAP = Object.fromEntries(IDEA_STAGES.map(s => [s.id, s]));
+
+  const STREAK_GOAL_KEY = "sm-streak-goal";
+  const DEFAULT_WEEKLY_GOAL = 3;
+  const MIN_WEEKLY_GOAL = 1;
+  const MAX_WEEKLY_GOAL = 50;
+
+  const SIG_KEY = "sm-signatures";
+  const MAX_SIGNATURES = 50;
+
+  const UTM_SOURCE_SLUGS = {
+    "Instagram": "instagram",
+    "Facebook Page": "facebook",
+    "Facebook Group": "facebook-group",
+    "LinkedIn Profile": "linkedin",
+    "LinkedIn Page": "linkedin-page",
+    "YouTube": "youtube",
+    "TikTok": "tiktok",
+    "X (Twitter)": "x",
+    "Threads": "threads",
+    "Pinterest": "pinterest",
+    "Snapchat": "snapchat",
+    "WhatsApp Business": "whatsapp",
+    "Telegram Channel": "telegram",
+    "Discord": "discord",
+    "Reddit": "reddit",
+    "Google Business Profile": "google-business",
+    "Bluesky": "bluesky",
+    "Mastodon": "mastodon",
+    "Tumblr": "tumblr"
+  };
+
+  let paritySeq = 0;
+  const nextParityId = prefix =>
+    prefix + Date.now().toString(36) + (++paritySeq).toString(36) + Math.random().toString(36).slice(2, 5);
+
+  function availablePlatformNames() {
+    if (typeof PLATFORM_DEFS !== "undefined" && Array.isArray(PLATFORM_DEFS) && PLATFORM_DEFS.length) {
+      return PLATFORM_DEFS.map(d => d.name).filter(Boolean);
+    }
+    return [
+      "Instagram",
+      "LinkedIn Profile",
+      "Facebook Page",
+      "YouTube",
+      "TikTok",
+      "X (Twitter)",
+      "Threads",
+      "Bluesky",
+      "Mastodon"
+    ];
+  }
+
+  function platformOptionsMarkup(emptyLabel) {
+    const names = availablePlatformNames();
+    return `<option value="">${escH(emptyLabel)}</option>` +
+      names.map(n => `<option value="${escH(n)}">${escH(n)}</option>`).join("");
+  }
+
+  function platformUtmSlug(name) {
+    if (name && Object.hasOwn(UTM_SOURCE_SLUGS, name)) return UTM_SOURCE_SLUGS[name];
+    return String(name || "social")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "social";
+  }
+
+  function isValidIsoDate(ds) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(ds || ""))) return false;
+    const d = new Date(ds + "T00:00:00Z");
+    return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === ds;
+  }
+
+  function todayIso() {
+    if (typeof karachiDate === "function") {
+      try {
+        const kd = karachiDate();
+        if (isValidIsoDate(kd)) return kd;
+      } catch {}
+    }
+    const now = new Date();
+    return String(now.getFullYear()).padStart(4, "0") + "-" +
+      String(now.getMonth() + 1).padStart(2, "0") + "-" +
+      String(now.getDate()).padStart(2, "0");
+  }
+
+  function addDaysIso(ds, deltaDays) {
+    if (!isValidIsoDate(ds)) return "";
+    const parts = ds.split("-").map(Number);
+    const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + deltaDays));
+    if (Number.isNaN(dt.getTime())) return "";
+    return dt.toISOString().slice(0, 10);
+  }
+
+  function shortDateLabel(ds) {
+    if (!isValidIsoDate(ds)) return "";
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const parts = ds.split("-").map(Number);
+    return (months[parts[1] - 1] || "") + " " + parts[2];
+  }
+
+  function syncComposerTextChange(textEl) {
+    if (!textEl) return;
+    textEl.dispatchEvent(new Event("input", { bubbles: true }));
+    if (typeof updateCount === "function") updateCount();
+    if (typeof renderPreview === "function") renderPreview();
+    if (typeof saveComposerDraft === "function") saveComposerDraft();
+    scheduleGridRefresh();
+  }
+
+  function notifyWithUndo(msg, undoFn) {
+    if (typeof toast === "function") {
+      toast(msg, typeof undoFn === "function" ? undoFn : undefined, "Undo");
+    } else {
+      notify(msg);
+    }
+  }
+
+  // ---- 1. Buffer-Style Ideas Board (sm-ideas, mounted inside #s-library) ----
+  function normalizeIdeaStage(raw) {
+    const k = String(raw || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+    if (Object.hasOwn(IDEA_STAGE_MAP, k)) return k;
+    return "unassigned";
+  }
+
+  function loadIdeas() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(IDEAS_KEY) || "[]");
+      if (!Array.isArray(raw)) return [];
+      return raw
+        .filter(x => x && typeof x === "object" && typeof x.title === "string" && x.title.trim())
+        .slice(0, MAX_IDEAS)
+        .map(x => ({
+          id: typeof x.id === "string" && x.id.trim() ? x.id.trim() : nextParityId("idea_"),
+          title: x.title.trim().slice(0, 160),
+          channel: typeof x.channel === "string" ? x.channel.trim().slice(0, 80) : "",
+          notes: typeof x.notes === "string" ? x.notes.trim().slice(0, 2000) : "",
+          stage: normalizeIdeaStage(x.stage),
+          createdAt: typeof x.createdAt === "string" ? x.createdAt : new Date().toISOString(),
+          updatedAt: typeof x.updatedAt === "string" ? x.updatedAt : new Date().toISOString()
+        }));
+    } catch {
+      return [];
+    }
+  }
+
+  function saveIdeas(list) {
+    const clean = (Array.isArray(list) ? list : [])
+      .filter(x => x && typeof x.title === "string" && x.title.trim())
+      .slice(0, MAX_IDEAS)
+      .map(x => ({
+        id: x.id || nextParityId("idea_"),
+        title: x.title.trim().slice(0, 160),
+        channel: String(x.channel || "").trim().slice(0, 80),
+        notes: String(x.notes || "").trim().slice(0, 2000),
+        stage: normalizeIdeaStage(x.stage),
+        createdAt: x.createdAt || new Date().toISOString(),
+        updatedAt: x.updatedAt || new Date().toISOString()
+      }));
+    try {
+      localStorage.setItem(IDEAS_KEY, JSON.stringify(clean));
+      return true;
+    } catch {
+      notify("Browser storage is full. Delete an older idea or export a backup first.");
+      return false;
+    }
+  }
+
+  function renderIdeasBoard() {
+    const board = $("ideas-board");
+    if (!board) return;
+    const all = loadIdeas();
+    const rawQuery = ($("lib-search")?.value || "").trim().toLowerCase();
+    const filtered = rawQuery
+      ? all.filter(item => {
+          const stageLbl = IDEA_STAGE_MAP[item.stage]?.label || "";
+          return [item.title, item.channel, item.notes, stageLbl].join(" ").toLowerCase().includes(rawQuery);
+        })
+      : all;
+
+    const countEl = $("ideas-total-count");
+    if (countEl) {
+      if (rawQuery) {
+        countEl.textContent = filtered.length + " of " + all.length + " " + (all.length === 1 ? "idea" : "ideas");
+      } else {
+        countEl.textContent = all.length + " " + (all.length === 1 ? "idea" : "ideas");
+      }
+    }
+
+    board.innerHTML = IDEA_STAGES.map((stage, stageIdx) => {
+      const colItems = filtered.filter(item => item.stage === stage.id);
+      const cardsHtml = colItems.length
+        ? colItems.map(idea => {
+            const stageOpts = IDEA_STAGES.map(opt =>
+              `<option value="${opt.id}"${opt.id === idea.stage ? " selected" : ""}>${escH(opt.label)}</option>`
+            ).join("");
+            return `
+              <article class="idea-card" data-idea-id="${escH(idea.id)}">
+                <div class="meta">
+                  <b>${escH(idea.title)}</b>
+                  ${idea.channel ? `<span class="mod-badge accent">${escH(idea.channel)}</span>` : ""}
+                </div>
+                ${idea.notes ? `<p class="desc">${escH(idea.notes)}</p>` : ""}
+                <div class="row">
+                  <select data-idea-stage-select="${escH(idea.id)}" aria-label="Stage for ${escH(idea.title)}">${stageOpts}</select>
+                </div>
+                <div class="row">
+                  <button type="button" class="ghost small" data-idea-move="${escH(idea.id)}:-1" aria-label="Move ${escH(idea.title)} to previous stage"${stageIdx === 0 ? " disabled" : ""}>←</button>
+                  <button type="button" class="ghost small" data-idea-move="${escH(idea.id)}:1" aria-label="Move ${escH(idea.title)} to next stage"${stageIdx === IDEA_STAGES.length - 1 ? " disabled" : ""}>→</button>
+                  <button type="button" class="ghost small" data-idea-to-post="${escH(idea.id)}">Turn into post</button>
+                  <button type="button" class="plain danger-text" data-idea-del="${escH(idea.id)}" aria-label="Delete ${escH(idea.title)}">Delete</button>
+                </div>
+              </article>
+            `;
+          }).join("")
+        : `<p class="hintline">${rawQuery ? "No matching ideas" : "No ideas here yet"}</p>`;
+
+      return `
+        <div class="idea-col" data-idea-stage="${stage.id}">
+          <div class="idea-col-head">
+            <h4>${escH(stage.label)}</h4>
+            <span class="mod-badge">${colItems.length}</span>
+          </div>
+          ${cardsHtml}
+        </div>
+      `;
+    }).join("");
+  }
+
+  function turnIdeaIntoPost(idea) {
+    if (!idea) return;
+    const textEl = $("p-text");
+    const platEl = $("p-platform");
+    if (!textEl) return;
+
+    if (isEditingQueuedPost() && typeof cancelEdit === "function") {
+      cancelEdit();
+    }
+
+    const prevText = textEl.value;
+    const prevPlat = platEl ? platEl.value : "";
+
+    let targetPlat = "";
+    if (idea.channel) {
+      targetPlat = typeof resolvePlatform === "function" ? (resolvePlatform(idea.channel) || "") : idea.channel;
+    }
+    if (targetPlat && platEl) {
+      const hasOpt = [...platEl.options].some(o => o.value === targetPlat);
+      if (hasOpt) {
+        if (typeof pickPlatform === "function") {
+          pickPlatform(targetPlat);
+        } else {
+          platEl.value = targetPlat;
+          platEl.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      }
+    }
+
+    const draftText = idea.notes ? (idea.title + "\n\n" + idea.notes) : idea.title;
+    textEl.value = draftText;
+    syncComposerTextChange(textEl);
+    syncUtmSourceDefault(false);
+    renderSignaturesList();
+
+    if (typeof openSection === "function") {
+      openSection("composer");
+    }
+    textEl.focus();
+    try {
+      textEl.setSelectionRange(draftText.length, draftText.length);
+    } catch {}
+
+    if (prevText && prevText !== draftText) {
+      notifyWithUndo("Idea loaded in Compose", () => {
+        if (prevPlat && platEl) {
+          if (typeof pickPlatform === "function") pickPlatform(prevPlat);
+          else platEl.value = prevPlat;
+        }
+        textEl.value = prevText;
+        syncComposerTextChange(textEl);
+        syncUtmSourceDefault(false);
+        renderSignaturesList();
+      });
+    } else {
+      notify("Idea loaded in Compose");
+    }
+  }
+
+  function mountIdeasBoard() {
+    const libSec = $("s-library");
+    if (!libSec || $("ideas-board-band")) return;
+
+    const band = document.createElement("div");
+    band.id = "ideas-board-band";
+    band.className = "workspace-form-band";
+    const stageOptions = IDEA_STAGES.map(s => `<option value="${s.id}">${escH(s.label)}</option>`).join("");
+    band.innerHTML = `
+      <div class="mod-card-head">
+        <div>
+          <h3>Ideas board</h3>
+          <p class="hintline">Save post ideas in this browser, move them across stages, and send any idea straight to Compose</p>
+        </div>
+        <span class="mod-badge" id="ideas-total-count">0 ideas</span>
+      </div>
+      <form id="idea-add-form" class="mb4" novalidate>
+        <div class="mod-form-grid">
+          <div>
+            <label class="flabel" for="idea-title">Idea title</label>
+            <input id="idea-title" autocomplete="off" maxlength="160" placeholder="Opening hook or post topic" required>
+          </div>
+          <div>
+            <label class="flabel" for="idea-channel">Channel tag</label>
+            <select id="idea-channel">${platformOptionsMarkup("Any channel")}</select>
+          </div>
+          <div>
+            <label class="flabel" for="idea-stage">Stage</label>
+            <select id="idea-stage">${stageOptions}</select>
+          </div>
+          <div>
+            <label class="flabel" for="idea-notes">Notes</label>
+            <input id="idea-notes" autocomplete="off" maxlength="2000" placeholder="Key points, angle, or rough lines">
+          </div>
+        </div>
+        <div class="row mt3">
+          <button type="submit" class="btn small" id="idea-add-btn">Add idea</button>
+        </div>
+      </form>
+      <div class="ideas-board" id="ideas-board" role="region" aria-label="Content ideas board"></div>
+    `;
+
+    const toolbar = libSec.querySelector(".toolbar");
+    const backupHeading = $("library-backup-title");
+    if (toolbar) toolbar.after(band);
+    else if (backupHeading) backupHeading.before(band);
+    else libSec.appendChild(band);
+
+    $("idea-add-form").addEventListener("submit", e => {
+      e.preventDefault();
+      const titleEl = $("idea-title");
+      const channelEl = $("idea-channel");
+      const stageEl = $("idea-stage");
+      const notesEl = $("idea-notes");
+      const title = (titleEl?.value || "").trim();
+      if (!title) {
+        titleEl?.focus();
+        notify("Enter an idea title first");
+        return;
+      }
+      const list = loadIdeas();
+      if (list.length >= MAX_IDEAS) {
+        notify("Ideas board is full (200 ideas). Delete an older idea first");
+        return;
+      }
+      const nowIso = new Date().toISOString();
+      const stage = normalizeIdeaStage(stageEl?.value);
+      list.unshift({
+        id: nextParityId("idea_"),
+        title: title.slice(0, 160),
+        channel: (channelEl?.value || "").trim(),
+        notes: (notesEl?.value || "").trim().slice(0, 2000),
+        stage,
+        createdAt: nowIso,
+        updatedAt: nowIso
+      });
+      if (saveIdeas(list)) {
+        if (titleEl) titleEl.value = "";
+        if (notesEl) notesEl.value = "";
+        renderIdeasBoard();
+        titleEl?.focus();
+        notify("Saved idea to " + (IDEA_STAGE_MAP[stage]?.label || "Unassigned"));
+      }
+    });
+
+    const boardEl = $("ideas-board");
+    boardEl.addEventListener("change", e => {
+      const sel = e.target.closest("[data-idea-stage-select]");
+      if (!sel) return;
+      const id = sel.dataset.ideaStageSelect;
+      const nextStage = normalizeIdeaStage(sel.value);
+      const list = loadIdeas();
+      const target = list.find(x => x.id === id);
+      if (!target || target.stage === nextStage) return;
+      target.stage = nextStage;
+      target.updatedAt = new Date().toISOString();
+      if (saveIdeas(list)) {
+        renderIdeasBoard();
+        notify("Moved idea to " + (IDEA_STAGE_MAP[nextStage]?.label || nextStage));
+      }
+    });
+
+    boardEl.addEventListener("click", e => {
+      const moveBtn = e.target.closest("[data-idea-move]");
+      if (moveBtn) {
+        const [id, dirStr] = String(moveBtn.dataset.ideaMove || "").split(":");
+        const delta = Number(dirStr) || 0;
+        const list = loadIdeas();
+        const target = list.find(x => x.id === id);
+        if (!target) return;
+        const curIdx = IDEA_STAGES.findIndex(s => s.id === target.stage);
+        const nextIdx = curIdx + delta;
+        if (nextIdx < 0 || nextIdx >= IDEA_STAGES.length) return;
+        target.stage = IDEA_STAGES[nextIdx].id;
+        target.updatedAt = new Date().toISOString();
+        if (saveIdeas(list)) {
+          renderIdeasBoard();
+          notify("Moved idea to " + IDEA_STAGES[nextIdx].label);
+        }
+        return;
+      }
+
+      const postBtn = e.target.closest("[data-idea-to-post]");
+      if (postBtn) {
+        const id = postBtn.dataset.ideaToPost;
+        const target = loadIdeas().find(x => x.id === id);
+        if (target) turnIdeaIntoPost(target);
+        return;
+      }
+
+      const delBtn = e.target.closest("[data-idea-del]");
+      if (delBtn) {
+        const id = delBtn.dataset.ideaDel;
+        const list = loadIdeas();
+        const idx = list.findIndex(x => x.id === id);
+        if (idx < 0) return;
+        const removed = list[idx];
+        const next = list.filter(x => x.id !== id);
+        if (saveIdeas(next)) {
+          renderIdeasBoard();
+          notifyWithUndo("Idea deleted", () => {
+            const cur = loadIdeas();
+            if (cur.some(x => x.id === removed.id)) return;
+            cur.splice(Math.min(idx, cur.length), 0, removed);
+            if (saveIdeas(cur)) renderIdeasBoard();
+          });
+        }
+      }
+    });
+
+    const libSearch = $("lib-search");
+    if (libSearch) {
+      libSearch.addEventListener("input", renderIdeasBoard);
+    }
+
+    renderIdeasBoard();
+  }
+
+  // ---- 2. Buffer-Style Posting Streak & Weekly Habit Goal (sm-streak-goal, mounted inside #s-dashboard) ----
+  function clampWeeklyGoal(raw) {
+    const n = Number.parseInt(String(raw ?? ""), 10);
+    if (!Number.isFinite(n)) return DEFAULT_WEEKLY_GOAL;
+    return Math.min(MAX_WEEKLY_GOAL, Math.max(MIN_WEEKLY_GOAL, n));
+  }
+
+  function loadStreakGoal() {
+    try {
+      const raw = localStorage.getItem(STREAK_GOAL_KEY);
+      if (raw === null || raw === "") return DEFAULT_WEEKLY_GOAL;
+      const parsed = JSON.parse(raw);
+      if (typeof parsed === "number" || typeof parsed === "string") return clampWeeklyGoal(parsed);
+      if (parsed && typeof parsed === "object" && parsed.weeklyGoal !== undefined) {
+        return clampWeeklyGoal(parsed.weeklyGoal);
+      }
+      return DEFAULT_WEEKLY_GOAL;
+    } catch {
+      return DEFAULT_WEEKLY_GOAL;
+    }
+  }
+
+  function saveStreakGoal(val) {
+    const clean = clampWeeklyGoal(val);
+    try {
+      localStorage.setItem(STREAK_GOAL_KEY, String(clean));
+      return clean;
+    } catch {
+      notify("Could not save weekly goal in browser storage");
+      return null;
+    }
+  }
+
+  function computeStreakStats() {
+    const allPosts = getSavedPostsList();
+    const goal = loadStreakGoal();
+    const today = todayIso();
+    const parts = today.split("-").map(Number);
+    const todayUtc = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+    const mondayOffset = (todayUtc.getUTCDay() + 6) % 7;
+    const weekStart = addDaysIso(today, -mondayOffset);
+    const weekEnd = addDaysIso(weekStart, 6);
+
+    const activePosts = allPosts.filter(
+      p => p && (p.status === "posted" || p.status === "ready") && isValidIsoDate(p.date)
+    );
+    const totalPosted = allPosts.filter(p => p && p.status === "posted").length;
+    const weekPosts = activePosts.filter(p => p.date >= weekStart && p.date <= weekEnd);
+    const weekCount = weekPosts.length;
+    const weekPosted = weekPosts.filter(p => p.status === "posted").length;
+    const weekReady = weekPosts.filter(p => p.status === "ready").length;
+
+    const activeDates = new Set(activePosts.map(p => p.date));
+    const yesterday = addDaysIso(today, -1);
+
+    let currentStreak = 0;
+    let cursor = activeDates.has(today) ? today : (activeDates.has(yesterday) ? yesterday : "");
+    while (cursor && activeDates.has(cursor)) {
+      currentStreak++;
+      cursor = addDaysIso(cursor, -1);
+    }
+
+    const sortedDates = [...activeDates].sort();
+    let bestStreak = 0;
+    let run = 0;
+    let prevDate = "";
+    for (const ds of sortedDates) {
+      if (prevDate && addDaysIso(prevDate, 1) === ds) {
+        run++;
+      } else {
+        run = 1;
+      }
+      if (run > bestStreak) bestStreak = run;
+      prevDate = ds;
+    }
+
+    const hasAnyRealActivity = activePosts.length > 0 || totalPosted > 0;
+    let statusLabel = "Not started";
+    let statusCls = "";
+    let summary = "No Ready or Posted items yet. Mark a dated post Ready or Posted to start tracking";
+
+    if (hasAnyRealActivity) {
+      if (weekCount >= goal) {
+        statusLabel = "Goal met";
+        statusCls = "ok";
+        summary = weekCount + " of " + goal + " this week (" + weekPosted + " posted, " + weekReady + " ready)";
+      } else if (weekCount > 0) {
+        statusLabel = "In progress";
+        statusCls = "accent";
+        const remaining = goal - weekCount;
+        summary = weekCount + " of " + goal + " this week (" + remaining + " more to reach your goal)";
+      } else {
+        statusLabel = "0 this week";
+        statusCls = "warn";
+        summary = "0 of " + goal + " this week. Mark a dated post Ready or Posted to stay on pace";
+      }
+    }
+
+    return {
+      goal,
+      today,
+      weekStart,
+      weekEnd,
+      weekRangeLabel: shortDateLabel(weekStart) + " – " + shortDateLabel(weekEnd),
+      weekCount,
+      weekPosted,
+      weekReady,
+      totalPosted,
+      currentStreak,
+      bestStreak,
+      hasAnyRealActivity,
+      statusLabel,
+      statusCls,
+      summary
+    };
+  }
+
+  function renderPostingStreak() {
+    const strip = $("streak-strip");
+    if (!strip) return;
+    const stats = computeStreakStats();
+
+    const badge = $("streak-status-badge");
+    if (badge) {
+      badge.className = "mod-badge" + (stats.statusCls ? " " + stats.statusCls : "");
+      badge.textContent = stats.statusLabel;
+    }
+
+    const weeklyVal = $("streak-weekly-val");
+    if (weeklyVal) weeklyVal.textContent = stats.weekCount + " / " + stats.goal;
+    const weeklyLbl = $("streak-weekly-lbl");
+    if (weeklyLbl) weeklyLbl.textContent = "This week (" + stats.weekRangeLabel + ")";
+
+    const daysVal = $("streak-days-val");
+    if (daysVal) {
+      daysVal.textContent = stats.currentStreak
+        ? stats.currentStreak + (stats.currentStreak === 1 ? " day" : " days")
+        : "0";
+    }
+
+    const bestVal = $("streak-best-val");
+    if (bestVal) {
+      bestVal.textContent = stats.bestStreak
+        ? stats.bestStreak + (stats.bestStreak === 1 ? " day" : " days")
+        : "—";
+    }
+
+    const postedVal = $("streak-posted-val");
+    if (postedVal) {
+      postedVal.textContent = stats.hasAnyRealActivity ? String(stats.totalPosted) : "—";
+    }
+
+    const summaryEl = $("streak-goal-summary");
+    if (summaryEl) summaryEl.textContent = stats.summary;
+
+    const prog = $("streak-progress");
+    if (prog) {
+      prog.max = stats.goal;
+      prog.value = Math.min(stats.weekCount, stats.goal);
+    }
+
+    const goalInput = $("streak-goal-input");
+    if (goalInput && document.activeElement !== goalInput) {
+      goalInput.value = String(stats.goal);
+    }
+  }
+
+  function mountPostingStreak() {
+    const dash = $("s-dashboard") || $("overview");
+    if (!dash || $("overview-streak-card")) return;
+
+    const card = document.createElement("section");
+    card.id = "overview-streak-card";
+    card.className = "workspace-surface workspace-rollup";
+    card.setAttribute("aria-labelledby", "overview-streak-title");
+    card.innerHTML = `
+      <div class="workspace-surface-head">
+        <div>
+          <h2 id="overview-streak-title">Posting streak</h2>
+          <p>Tracks real dated Ready and Posted items from your queue</p>
+        </div>
+        <span class="mod-badge" id="streak-status-badge">Not started</span>
+      </div>
+      <div class="streak-strip mod-kpi-strip" id="streak-strip" role="region" aria-label="Posting streak and weekly habit goal">
+        <div class="mod-kpi">
+          <div class="mod-kpi-val" id="streak-weekly-val">0 / 3</div>
+          <div class="mod-kpi-lbl" id="streak-weekly-lbl">This week</div>
+        </div>
+        <div class="mod-kpi">
+          <div class="mod-kpi-val" id="streak-days-val">0</div>
+          <div class="mod-kpi-lbl">Consecutive active days</div>
+        </div>
+        <div class="mod-kpi">
+          <div class="mod-kpi-val" id="streak-best-val">—</div>
+          <div class="mod-kpi-lbl">Longest active run</div>
+        </div>
+        <div class="mod-kpi">
+          <div class="mod-kpi-val" id="streak-posted-val">—</div>
+          <div class="mod-kpi-lbl">Recorded posted</div>
+        </div>
+      </div>
+      <div class="media-quota-bar mt3" id="streak-goal-bar">
+        <span id="streak-goal-summary">No Ready or Posted items yet</span>
+        <progress id="streak-progress" max="3" value="0" aria-label="Weekly posting goal progress"></progress>
+        <form class="row" id="streak-goal-form" novalidate>
+          <label class="meta-text" for="streak-goal-input">Weekly goal</label>
+          <input id="streak-goal-input" type="number" min="${MIN_WEEKLY_GOAL}" max="${MAX_WEEKLY_GOAL}" step="1" inputmode="numeric" value="${DEFAULT_WEEKLY_GOAL}" aria-label="Weekly posting goal">
+          <button type="submit" class="ghost small" id="streak-goal-save">Save goal</button>
+        </form>
+      </div>
+    `;
+
+    const grid = dash.querySelector(".overview-grid");
+    const rollup = grid?.querySelector(".workspace-rollup");
+    if (grid && rollup) rollup.before(card);
+    else if (grid) grid.appendChild(card);
+    else dash.appendChild(card);
+
+    const commitGoal = announceAlways => {
+      const inp = $("streak-goal-input");
+      if (!inp) return;
+      const prevGoal = loadStreakGoal();
+      const saved = saveStreakGoal(inp.value);
+      if (saved !== null) {
+        inp.value = String(saved);
+        renderPostingStreak();
+        if (announceAlways || saved !== prevGoal) {
+          notify("Weekly goal saved: " + saved + (saved === 1 ? " post per week" : " posts per week"));
+        }
+      }
+    };
+
+    $("streak-goal-form").addEventListener("submit", e => {
+      e.preventDefault();
+      commitGoal(true);
+    });
+    $("streak-goal-input").addEventListener("change", () => commitGoal(false));
+
+    const dashStats = $("dash-stats");
+    if (dashStats && typeof MutationObserver === "function") {
+      new MutationObserver(renderPostingStreak).observe(dashStats, { childList: true });
+    }
+
+    renderPostingStreak();
+  }
+
+  // ---- 3. Postiz Reusable Signatures (sm-signatures) + Auto-UTM Link Builder (mounted inside #s-composer) ----
+  let utmSourceTouched = false;
+  let lastAutoUtmSource = "";
+
+  function loadSignatures() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(SIG_KEY) || "[]");
+      if (!Array.isArray(raw)) return [];
+      return raw
+        .filter(x => x && typeof x === "object" && typeof x.name === "string" && x.name.trim() && typeof x.body === "string" && x.body.trim())
+        .slice(0, MAX_SIGNATURES)
+        .map(x => ({
+          id: typeof x.id === "string" && x.id.trim() ? x.id.trim() : nextParityId("sig_"),
+          name: x.name.trim().slice(0, 80),
+          channel: typeof x.channel === "string" ? x.channel.trim().slice(0, 80) : "",
+          body: x.body.trim().slice(0, 1000),
+          createdAt: typeof x.createdAt === "string" ? x.createdAt : new Date().toISOString()
+        }));
+    } catch {
+      return [];
+    }
+  }
+
+  function saveSignatures(list) {
+    const clean = (Array.isArray(list) ? list : [])
+      .filter(x => x && typeof x.name === "string" && x.name.trim() && typeof x.body === "string" && x.body.trim())
+      .slice(0, MAX_SIGNATURES)
+      .map(x => ({
+        id: x.id || nextParityId("sig_"),
+        name: x.name.trim().slice(0, 80),
+        channel: String(x.channel || "").trim().slice(0, 80),
+        body: x.body.trim().slice(0, 1000),
+        createdAt: x.createdAt || new Date().toISOString()
+      }));
+    try {
+      localStorage.setItem(SIG_KEY, JSON.stringify(clean));
+      return true;
+    } catch {
+      notify("Browser storage is full. Delete an older signature first.");
+      return false;
+    }
+  }
+
+  function cleanUtmParam(raw) {
+    return String(raw || "")
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, "-")
+      .replace(/[^a-z0-9._-]+/g, "")
+      .slice(0, 120);
+  }
+
+  function buildUtmUrl(rawUrl, source, medium, campaign) {
+    const trimmed = String(rawUrl || "").trim();
+    if (!trimmed) return { ok: false, url: "", error: "" };
+    if (/\\/.test(trimmed)) {
+      return { ok: false, url: "", error: "Enter a valid http or https URL without backslashes" };
+    }
+    const candidate = /^[a-z][a-z0-9+.-]*:/i.test(trimmed)
+      ? trimmed
+      : (/^(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?(?:[/?#].*)?$/i.test(trimmed) ? "https://" + trimmed : trimmed);
+
+    let parsed;
+    try {
+      parsed = new URL(candidate);
+    } catch {
+      return { ok: false, url: "", error: "Enter a valid URL such as https://example.com/offer" };
+    }
+    if ((parsed.protocol !== "https:" && parsed.protocol !== "http:") || parsed.username || parsed.password) {
+      return { ok: false, url: "", error: "Use a standard http or https link without credentials" };
+    }
+
+    const src = cleanUtmParam(source);
+    const med = cleanUtmParam(medium);
+    const cmp = cleanUtmParam(campaign);
+    if (src) parsed.searchParams.set("utm_source", src);
+    else parsed.searchParams.delete("utm_source");
+    if (med) parsed.searchParams.set("utm_medium", med);
+    else parsed.searchParams.delete("utm_medium");
+    if (cmp) parsed.searchParams.set("utm_campaign", cmp);
+    else parsed.searchParams.delete("utm_campaign");
+
+    return { ok: true, url: parsed.toString(), error: "" };
+  }
+
+  function currentComposerPlatform() {
+    return $("p-platform")?.value || "Instagram";
+  }
+
+  function syncUtmSourceDefault(force) {
+    const srcEl = $("utm-source");
+    if (!srcEl) return;
+    const autoSlug = platformUtmSlug(currentComposerPlatform());
+    const cur = srcEl.value.trim();
+    if (force || !utmSourceTouched || !cur || cur === lastAutoUtmSource) {
+      srcEl.value = autoSlug;
+      utmSourceTouched = false;
+    }
+    lastAutoUtmSource = autoSlug;
+    updateUtmPreview();
+  }
+
+  function updateUtmPreview() {
+    const preview = $("utm-preview");
+    const copyBtn = $("utm-copy-btn");
+    if (!preview) return;
+    const res = buildUtmUrl(
+      $("utm-url")?.value || "",
+      $("utm-source")?.value || "",
+      $("utm-medium")?.value || "",
+      $("utm-campaign")?.value || ""
+    );
+    if (res.ok) {
+      preview.textContent = res.url;
+      preview.classList.remove("danger-text");
+      if (copyBtn) copyBtn.disabled = false;
+    } else if (res.error) {
+      preview.textContent = res.error;
+      preview.classList.add("danger-text");
+      if (copyBtn) copyBtn.disabled = true;
+    } else {
+      preview.textContent = "Enter a destination URL above to preview the tagged link";
+      preview.classList.remove("danger-text");
+      if (copyBtn) copyBtn.disabled = true;
+    }
+  }
+
+  function renderSignaturesList() {
+    const listEl = $("sig-list");
+    const countBadge = $("sig-count-badge");
+    const summaryBadge = $("sig-utm-badge");
+    if (!listEl) return;
+
+    const all = loadSignatures();
+    const curPlat = currentComposerPlatform();
+
+    if (countBadge) {
+      countBadge.textContent = all.length + " saved";
+    }
+    if (summaryBadge) {
+      summaryBadge.textContent = all.length + " saved";
+    }
+
+    if (!all.length) {
+      listEl.innerHTML = '<p class="hintline">No saved signatures yet. Add a channel or global sign-off below.</p>';
+      return;
+    }
+
+    const sorted = [...all].sort((a, b) => {
+      const rank = item => (item.channel === curPlat ? 0 : item.channel === "" ? 1 : 2);
+      return rank(a) - rank(b);
+    });
+
+    listEl.innerHTML = sorted.map(sig => {
+      const isCurrent = Boolean(sig.channel && sig.channel === curPlat);
+      const scopeLabel = sig.channel ? sig.channel : "Global";
+      return `
+        <div class="item" data-sig-id="${escH(sig.id)}">
+          <div class="main">
+            <div class="title">
+              <span>${escH(sig.name)}</span>
+              <span class="mod-badge${isCurrent ? " accent" : ""}">${escH(scopeLabel)}</span>
+            </div>
+            <div class="desc library-text">${escH(sig.body)}</div>
+          </div>
+          <div class="acts">
+            <button type="button" class="ghost small" data-sig-insert="${escH(sig.id)}">Insert signature</button>
+            <button type="button" class="plain danger-text" data-sig-del="${escH(sig.id)}" aria-label="Delete signature ${escH(sig.name)}">Delete</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function insertSignatureIntoComposer(sig) {
+    const textEl = $("p-text");
+    if (!textEl || !sig) return;
+    const prev = textEl.value;
+    const trimmedPrev = prev.trimEnd();
+    if (trimmedPrev.endsWith(sig.body)) {
+      notify("That signature is already at the end of your caption");
+      return;
+    }
+    const next = trimmedPrev ? (trimmedPrev + "\n\n" + sig.body) : sig.body;
+    textEl.value = next;
+    syncComposerTextChange(textEl);
+    textEl.focus();
+    try {
+      textEl.setSelectionRange(next.length, next.length);
+    } catch {}
+    notifyWithUndo("Inserted signature: " + sig.name, () => {
+      textEl.value = prev;
+      syncComposerTextChange(textEl);
+    });
+  }
+
+  function mountSignaturesAndUtm() {
+    const composerSec = $("s-composer");
+    if (!composerSec || $("sig-utm-bar")) return;
+    const composerMain = composerSec.querySelector(".composer-main");
+    if (!composerMain) return;
+
+    const bar = document.createElement("details");
+    bar.id = "sig-utm-bar";
+    bar.className = "sig-utm-bar";
+    bar.innerHTML = `
+      <summary id="sig-utm-summary"><span>Signatures and UTM link builder</span><span class="meta-text" id="sig-utm-badge"></span></summary>
+      <div class="sig-utm-body mt2">
+        <div class="mod-card mb3" id="sig-panel">
+          <div class="mod-card-head">
+            <div>
+              <h4>Reusable signatures</h4>
+              <p class="hintline">Save reusable channel or global footers in this browser and append them to your caption</p>
+            </div>
+            <span class="mod-badge" id="sig-count-badge">0 saved</span>
+          </div>
+          <div class="list mb3" id="sig-list"></div>
+          <form id="sig-add-form" novalidate>
+            <div class="mod-form-grid">
+              <div>
+                <label class="flabel" for="sig-name">Signature name</label>
+                <input id="sig-name" autocomplete="off" maxlength="80" placeholder="Newsletter CTA or agency footer" required>
+              </div>
+              <div>
+                <label class="flabel" for="sig-channel">Channel</label>
+                <select id="sig-channel">${platformOptionsMarkup("Global (all channels)")}</select>
+              </div>
+            </div>
+            <div class="mt2">
+              <label class="flabel" for="sig-body">Sign-off text</label>
+              <textarea id="sig-body" rows="2" maxlength="1000" placeholder="Write the footer, CTA, or link you reuse across posts" required></textarea>
+            </div>
+            <div class="row mt2">
+              <button type="submit" class="ghost small" id="sig-save-btn">Save signature</button>
+            </div>
+          </form>
+        </div>
+        <div class="mod-card" id="utm-panel">
+          <div class="mod-card-head">
+            <div>
+              <h4>Auto-UTM link builder</h4>
+              <p class="hintline">Tag a link with your active platform as the default source and insert it into the caption</p>
+            </div>
+          </div>
+          <form id="utm-builder-form" novalidate>
+            <div class="mod-form-grid">
+              <div>
+                <label class="flabel" for="utm-url">Destination URL</label>
+                <input id="utm-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://example.com/offer">
+              </div>
+              <div>
+                <label class="flabel" for="utm-source">utm_source</label>
+                <input id="utm-source" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="instagram">
+              </div>
+              <div>
+                <label class="flabel" for="utm-medium">utm_medium</label>
+                <input id="utm-medium" autocomplete="off" autocapitalize="off" spellcheck="false" value="social" placeholder="social">
+              </div>
+              <div>
+                <label class="flabel" for="utm-campaign">utm_campaign</label>
+                <input id="utm-campaign" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="spring-launch">
+              </div>
+            </div>
+            <p class="desc mt2" id="utm-preview" role="status" aria-live="polite">Enter a destination URL above to preview the tagged link</p>
+            <div class="row mt2">
+              <button type="submit" class="btn small" id="utm-insert-btn">Insert link</button>
+              <button type="button" class="ghost small" id="utm-copy-btn" disabled>Copy link</button>
+              <button type="button" class="plain" id="utm-reset-btn">Clear</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+
+    const reviewJump = composerMain.querySelector(".composer-review-jump");
+    const feedback = composerMain.querySelector(".composer-feedback");
+    if (reviewJump) reviewJump.after(bar);
+    else if (feedback) feedback.after(bar);
+    else composerMain.appendChild(bar);
+
+    $("sig-add-form").addEventListener("submit", e => {
+      e.preventDefault();
+      const nameEl = $("sig-name");
+      const channelEl = $("sig-channel");
+      const bodyEl = $("sig-body");
+      const name = (nameEl?.value || "").trim();
+      const body = (bodyEl?.value || "").trim();
+      if (!name) {
+        nameEl?.focus();
+        notify("Enter a signature name first");
+        return;
+      }
+      if (!body) {
+        bodyEl?.focus();
+        notify("Enter the sign-off text first");
+        return;
+      }
+      const list = loadSignatures();
+      if (list.length >= MAX_SIGNATURES) {
+        notify("Signature list is full (50 saved). Delete an older signature first");
+        return;
+      }
+      list.unshift({
+        id: nextParityId("sig_"),
+        name: name.slice(0, 80),
+        channel: (channelEl?.value || "").trim(),
+        body: body.slice(0, 1000),
+        createdAt: new Date().toISOString()
+      });
+      if (saveSignatures(list)) {
+        if (nameEl) nameEl.value = "";
+        if (bodyEl) bodyEl.value = "";
+        renderSignaturesList();
+        notify("Saved signature: " + name);
+      }
+    });
+
+    $("sig-list").addEventListener("click", e => {
+      const insertBtn = e.target.closest("[data-sig-insert]");
+      if (insertBtn) {
+        const sig = loadSignatures().find(x => x.id === insertBtn.dataset.sigInsert);
+        if (sig) insertSignatureIntoComposer(sig);
+        return;
+      }
+      const delBtn = e.target.closest("[data-sig-del]");
+      if (delBtn) {
+        const id = delBtn.dataset.sigDel;
+        const list = loadSignatures();
+        const idx = list.findIndex(x => x.id === id);
+        if (idx < 0) return;
+        const removed = list[idx];
+        const next = list.filter(x => x.id !== id);
+        if (saveSignatures(next)) {
+          renderSignaturesList();
+          notifyWithUndo("Signature deleted", () => {
+            const cur = loadSignatures();
+            if (cur.some(x => x.id === removed.id)) return;
+            cur.splice(Math.min(idx, cur.length), 0, removed);
+            if (saveSignatures(cur)) renderSignaturesList();
+          });
+        }
+      }
+    });
+
+    $("utm-source").addEventListener("input", () => {
+      const val = $("utm-source").value.trim();
+      utmSourceTouched = Boolean(val && val !== lastAutoUtmSource);
+      updateUtmPreview();
+    });
+    for (const id of ["utm-url", "utm-medium", "utm-campaign"]) {
+      $(id)?.addEventListener("input", updateUtmPreview);
+    }
+
+    $("utm-builder-form").addEventListener("submit", e => {
+      e.preventDefault();
+      const rawUrl = ($("utm-url")?.value || "").trim();
+      const res = buildUtmUrl(
+        rawUrl,
+        $("utm-source")?.value || "",
+        $("utm-medium")?.value || "",
+        $("utm-campaign")?.value || ""
+      );
+      if (!res.ok) {
+        $("utm-url")?.focus();
+        notify(res.error || "Enter a valid URL starting with https://");
+        return;
+      }
+      const textEl = $("p-text");
+      if (!textEl) return;
+      const prev = textEl.value;
+      let next;
+      if (rawUrl && prev.includes(rawUrl)) {
+        next = prev.replace(rawUrl, res.url);
+      } else {
+        next = prev ? (/\s$/.test(prev) ? prev + res.url : prev + "\n" + res.url) : res.url;
+      }
+      textEl.value = next;
+      syncComposerTextChange(textEl);
+      textEl.focus();
+      try {
+        textEl.setSelectionRange(next.length, next.length);
+      } catch {}
+      notifyWithUndo("Inserted tagged link into caption", () => {
+        textEl.value = prev;
+        syncComposerTextChange(textEl);
+      });
+    });
+
+    $("utm-copy-btn").addEventListener("click", () => {
+      const res = buildUtmUrl(
+        $("utm-url")?.value || "",
+        $("utm-source")?.value || "",
+        $("utm-medium")?.value || "",
+        $("utm-campaign")?.value || ""
+      );
+      if (!res.ok) {
+        notify(res.error || "Enter a valid URL first");
+        return;
+      }
+      if (typeof copyText === "function") {
+        copyText(res.url, "Tagged link copied");
+      } else if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(res.url)
+          .then(() => notify("Tagged link copied"))
+          .catch(() => notify("Could not copy link automatically"));
+      }
+    });
+
+    $("utm-reset-btn").addEventListener("click", () => {
+      if ($("utm-url")) $("utm-url").value = "";
+      if ($("utm-campaign")) $("utm-campaign").value = "";
+      if ($("utm-medium")) $("utm-medium").value = "social";
+      utmSourceTouched = false;
+      syncUtmSourceDefault(true);
+      $("utm-url")?.focus();
+    });
+
+    // Keep utm_source default and signature ordering synced when platform changes
+    $("p-platform")?.addEventListener("change", () => {
+      syncUtmSourceDefault(false);
+      renderSignaturesList();
+    });
+    const chipsEl = $("platform-chips");
+    if (chipsEl && typeof MutationObserver === "function") {
+      new MutationObserver(() => {
+        syncUtmSourceDefault(false);
+        renderSignaturesList();
+      }).observe(chipsEl, { childList: true });
+    }
+
+    syncUtmSourceDefault(true);
+    renderSignaturesList();
+  }
+
+  window.addEventListener("storage", e => {
+    if (!e || e.key === null || e.key === IDEAS_KEY) renderIdeasBoard();
+    if (!e || e.key === null || e.key === "sm-posts" || e.key === STREAK_GOAL_KEY) renderPostingStreak();
+    if (!e || e.key === null || e.key === SIG_KEY) renderSignaturesList();
+  });
+
+  // ---- Public Module Contract ----
+  window.OmniComposerMedia = {
+    getItems: () => slides.map(serializeSlideLight),
+    setItems: items => {
+      slides = Array.isArray(items)
+        ? items.filter(x => x && typeof x.src === "string" && x.src).slice(0, MAX_SLIDES).map((x, i) => ({
+            id: x.id || uid(),
+            assetId: x.assetId || "",
+            name: x.name || "Slide " + (i + 1),
+            src: x.src,
+            thumbSrc: x.thumbSrc || x.src,
+            blobUrl: "",
+            kind: x.kind || kindOf(x.src, x.mime),
+            mime: x.mime || "",
+            size: Number(x.size) || 0,
+            width: Number(x.width) || 0,
+            height: Number(x.height) || 0,
+            duration: Number(x.duration) || 0,
+            storage: x.storage || ""
+          }))
+        : [];
+      activeIdx = 0;
+      renderCarouselStrip();
+      syncAttachedMediaNote();
+      void hydrateSlideBinaries(slides);
+      scheduleGridRefresh();
+    },
+    syncSingle: (src, name) => {
+      if (!src) {
+        slides = [];
+        activeIdx = 0;
+      } else {
+        slides = [{
+          id: uid(),
+          assetId: "",
+          name: name || "Uploaded media",
+          src,
+          thumbSrc: src,
+          blobUrl: "",
+          kind: kindOf(src),
+          mime: "",
+          size: 0,
+          storage: ""
+        }];
+        activeIdx = 0;
+      }
+      renderCarouselStrip();
+      syncAttachedMediaNote();
+      if (slides.length) void hydrateSlideBinaries(slides);
+      scheduleGridRefresh();
+    },
+    clear: () => {
+      slides = [];
+      activeIdx = 0;
+      renderCarouselStrip();
+      const dlBtn = $("media-download-original");
+      if (dlBtn) dlBtn.hidden = true;
+      if (!isEditingQueuedPost()) void idbDelete(STORE_DRAFTS, DRAFT_SLIDES_KEY);
+      scheduleGridRefresh();
+    },
+    activeSlide: () => slides.length ? { item: slides[activeIdx] || slides[0], index: activeIdx, total: slides.length } : null,
+    loadLibrary,
+    saveLibrary,
+    refreshLibrary: () => {
+      renderMediaLibraryTray();
+      renderLibrarySectionAssets();
+      renderIdeasBoard();
+      void updateQuotaBars();
+    },
+    getQuotaInfo,
+    resolveAssetUrl: resolveObjectUrl,
+    refreshGrid: refreshOpenGridPanels,
+    loadIdeas,
+    saveIdeas,
+    refreshIdeas: renderIdeasBoard,
+    loadStreakGoal,
+    saveStreakGoal,
+    computeStreakStats,
+    refreshStreak: renderPostingStreak,
+    loadSignatures,
+    saveSignatures,
+    refreshSignatures: renderSignaturesList,
+    buildUtmUrl
+  };
+
+  mountComposerDropzone();
+  mountLibrarySectionAssets();
+  mountQuickAddAccount();
+  mountQueueAndCalendarGrids();
+  mountIdeasBoard();
+  mountPostingStreak();
+  mountSignaturesAndUtm();
+  void updateQuotaBars();
+  void restoreDraftSlides();
+})();
