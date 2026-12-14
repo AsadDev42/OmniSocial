@@ -716,7 +716,18 @@ body {
   #inbox-list .acts { width: 100%; justify-content: flex-start; }
 }
 
-@media(max-width:520px){#s-analytics .an-range{flex-wrap:wrap} #s-analytics>.row>div{min-width:0;flex:1 1 135px} #s-analytics>.row :is(input,select){max-width:100%} #stats .item{flex-wrap:wrap} #stats .item .main{min-width:0;flex:1 1 100%} #stats .item .acts{flex-wrap:wrap}}
+/* Analytics records may contain long, unbroken handles. The comparison
+   table scrolls independently; the rest of the page must fit the viewport. */
+#s-analytics #stats{grid-template-columns:minmax(0,1fr)}
+#s-analytics :is(.an-card,#an-detail,#stats .main){min-inline-size:0;overflow-wrap:anywhere}
+#s-analytics #stats .main{max-inline-size:100%}
+#s-analytics .an-card .spark{max-inline-size:100%}
+@media(max-width:520px){
+  #s-analytics .analytics-entry>.row>div{min-inline-size:0;flex:1 1 135px}
+  #s-analytics .analytics-entry>.row :is(input,select){max-inline-size:100%}
+  #s-analytics #stats .item{display:grid;grid-template-columns:minmax(0,1fr)}
+  #s-analytics #stats .acts{flex-wrap:wrap;justify-content:flex-start}
+}
 
 .library-text{white-space:pre-wrap;overflow-wrap:anywhere}
 #s-library .item .desc{overflow-wrap:anywhere}
