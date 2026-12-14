@@ -83,3 +83,46 @@ html[data-theme="light"] .shell-brand .mark-dark{display:none}
  .account-workbench .toolbar{display:grid;grid-template-columns:minmax(0,1fr)}
  .account-workbench .toolbar :is(input,select){inline-size:100%;max-inline-size:100%}
 }
+
+/* Keep native select interactions, but give every chevron the same inset. */
+:root{
+ --select-chevron-inset:var(--space-3);
+ --select-chevron-size:var(--space-4);
+ --select-chevron-space:calc(var(--select-chevron-inset) + var(--select-chevron-size) + var(--space-2));
+ --select-chevron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23b8b8ba' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+:root[data-theme="light"]{
+ --select-chevron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23555559' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+body select:not([multiple]):not([size]:not([size="1"])){
+ appearance:none;
+ background-image:var(--select-chevron);
+ background-position:right var(--select-chevron-inset) center;
+ background-repeat:no-repeat;
+ background-size:var(--select-chevron-size) var(--select-chevron-size);
+ padding-inline-end:var(--select-chevron-space);
+ text-overflow:ellipsis;
+ min-inline-size:0;
+}
+body select:disabled:not([multiple]):not([size]:not([size="1"])){
+ background-image:var(--select-chevron);
+}
+@media(forced-colors:active){
+ body select:not([multiple]):not([size]:not([size="1"])),
+ body select:disabled:not([multiple]):not([size]:not([size="1"])){
+  appearance:auto;
+  background-image:none;
+  padding-inline-end:var(--space-3);
+ }
+}
+@media(min-width:521px){
+ body .toolbar select:not([multiple]):not([size]:not([size="1"])){min-inline-size:7rem}
+}
+
+/* Pending invitations can have three actions. Keep them in the row at
+   phone widths and clear sticky navigation when keyboard or click scrolls. */
+@media(max-width:520px){
+ #s-team #team-list .item{display:grid;grid-template-columns:minmax(0,1fr);align-items:start}
+ #s-team #team-list .item > .acts{min-width:0;max-width:100%;flex-shrink:1;justify-content:flex-start}
+ #s-team #team-list .item .acts button{scroll-margin-block:110px}
+}

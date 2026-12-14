@@ -1,5 +1,7 @@
 # OmniSocial
 
+Product scope, owner feedback, design rules and current QA: [Product handbook](docs/product/README.md).
+
 OmniSocial is a workspace for drafting social posts, planning a calendar, recording outreach, and tracking metrics. The browser app is free and does not require an account. It provides platform-specific editing and preview formats, not a verified connection to every platform.
 
 - [Open the public browser app](https://asaddev42.github.io/OmniSocial/)

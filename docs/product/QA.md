@@ -1,0 +1,23 @@
+# Product and technical QA
+
+Baseline: draft PR #3 at `5dfcc7e0e8fe42dcbeb8bd71aca04252fcf57af4`. This round exercised local app assets and disposable loopback databases. No provider post, DM, email, phone call, or ad spend. Severity drives next implementation, not the number of green tests.
+
+| Finding | Product verdict / evidence | Next action |
+|---|---|---|
+| UI-01: dropdown arrow and value padding | Fixed in this draft. The new Chromium test rejected the baseline at 320px (OS arrow; 12px value padding with no shared reserve). Revised controls passed at 320/390/768/1024/1440 in light and dark, with 29 visible controls per configuration, keyboard value changes and native fallback in forced colors. | Reuse the shared rule. Safari and actual 200% browser zoom still need separate verification. |
+| UI-02: pending invitation actions widen phone viewport | Fixed in this draft. On baseline 390px, all three buttons in a populated row pushed the viewport to 395px. With the fix, the original two-workspace browser journey passed at 390 and 1440 including replacement, wrong-account rejection, cancel and reuse rejection. | Keep populated layouts in the invite regression; empty page screenshots missed it. |
+| MSG-01: “Shared inbox” implies permissions the app has not implemented | Corrected product copy. Readiness and draft-only handoff passed at 390 and 1440. Main app checks companion readiness; companion supports owner-only threads and replies. No team assignment or shared inbox access. | Build workspace-authorized receive → assign → reply → receipt, then explicit human pause/resume. Do not share the owner login or relax the boundary. |
+| PUB-01: Carousel selection does not offer real carousel media | Blocked in product. File input and saved record carry a single asset. | Add a backward-compatible asset collection with preview/reorder, required upload and validation against channel capability. |
+| PUB-02: caption-only Reel saved Ready | Reproduced in real Chromium at 390 and 1440. Both exact-channel sample posts with a shared image link and Calendar/Queue reload work; the missing-media case also saved Ready when it should not. | Enforce readiness consistently in Compose, Queue and approvals, API and scheduler. Leave incomplete drafts editable. |
+| ACC-01: account onboarding starts with seeded handles and free-text platform selection | Partial. Clean baseline showed sample accounts and a default starter handle. Synthetic Instagram/Threads accounts could be added and chosen correctly later. | Separate examples from own accounts. Provide a supported platform picker and clear connect vs save-manually states. |
+| ANA-01: manual analytics vs live refresh gap | Local manual metrics and matching CSV verified at 390 and 1440. A signed-out click only gives a setup toast; source shows that server result does not refresh the current chart or table in place. | Account/date/provider-scoped refresh with timestamp and an actionable setup entry; keep unknown different from zero. |
+| TEAM-01: first-time invited user on closed-registration server | Partial. Existing account invite and role worked locally; a new recipient on a closed server has no self-service path and some API errors surface in Roman Urdu. | Give a clear recovery/contact-owner path. Translate surfaced errors without weakening role enforcement. |
+| DELIVERY-01: provider and retry status | Not certified. Backend scheduler's legacy unnamed destination fallback needs an exact-account test. Repeat, bulk and filter fixtures still need authorized team records. | Verify exact accounts, revoked/expired connections, unknown results and targeted retries in authenticated staging. |
+| EXP-01: AI DMs/voice, ads, sites, funnels, competitor suggestions | Required; not implemented. Strict planning spec is documentation, not a running feature. | Build in stages and reject any new navigation that ends at a nonfunctional control. |
+
+## Technical evidence
+
+- Core backend: 451/451 local tests after excluding localhost, IPv4 and IPv6 loopback from the environment proxy; initial run was 450/451 (IPv6 fetch hit proxy). No backend, API or schema edits for this batch.
+- Original shared design regression: 22 routes at five widths and in both themes. WhatsApp readiness/boundary checks use synthetic responses and never send.
+- Separate baseline checks: 16 selected Team backend tests; 198 companion tests and 55 stub smoke checks. These are not live provider results. Seven existing publishing/analytics scripts passed; three old fixture assumptions remain open. No need to sum overlapping tests.
+- Independent release review remains open; earlier 48-pass work is tracked separately. Browser checks this round were Chromium, not Safari or a physical device.
