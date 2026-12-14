@@ -1,3 +1,4 @@
+const { bindAnalyticsFixture } = require('./analytics-fixture');
 // Cycle 4 tests: 54/65/73/78/87/89/90/165/167/175/176/179
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
@@ -154,8 +155,9 @@ test('Cycle4 175: analytics refresh missing field par purana number nahi urata',
   process.env.ANALYTICS_API_KEY = 'test';
   const today = new Date().toISOString().slice(0, 10);
   await call('POST', '/api/analytics',
-    { platform: 'YouTube', date: today, followers: 500, reach: 900, engagement: 40, posts_count: 3 }, token);
+    { platform: 'YouTube', date: today, followers: 500, reach: 900, engagement: 40, posts_count: 3, source: 'api' }, token);
   analyticsPayload = { platforms: [{ platform: 'YouTube', date: today, followers: 550 }] };
+  bindAnalyticsFixture(db, token);
   const r = await call('POST', '/api/analytics/refresh', {}, token);
   assert.strictEqual(r.json.ok, true);
   const rows = await call('GET', '/api/analytics?platform=YouTube', undefined, token);
@@ -201,6 +203,10 @@ test('Cycle4 87+90: register band option, export saaf, delete password ke saath'
       body: JSON.stringify({ email: 'band@test.pk', password: 'password123' }),
     });
     assert.strictEqual(res.status, 403);
+    const payload = await res.json();
+    assert.strictEqual(payload.code, 'registration_closed');
+    assert.match(payload.error, /sign in with an existing account or contact the workspace administrator/i);
+    assert.strictEqual(closedDb.prepare('SELECT count(*) AS n FROM users').get().n, 0);
   } finally { srv.close(); }
 
   const exp = await call('GET', '/api/auth/export', undefined, token);

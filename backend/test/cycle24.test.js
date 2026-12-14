@@ -1,3 +1,4 @@
+const { bindAnalyticsFixture } = require('./analytics-fixture');
 // Cycle 24 tests: naye 626-651
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
@@ -116,6 +117,7 @@ test('Cycle24 630/631: provider redirect band, bara jawab stream par rukta hai',
   fetchCalls.length = 0;
   await register('webhook24@example.com');
   providerPayload = { platforms: [] };
+  bindAnalyticsFixture(db, owner.token);
   const analytics = await call('POST', '/api/analytics/refresh', {}, owner.token);
   providerPayload = { ok: true, status: 'connected', scopes: ['post'], expires_in: 3600 };
   assert.strictEqual(analytics.status, 200, JSON.stringify(analytics.json));

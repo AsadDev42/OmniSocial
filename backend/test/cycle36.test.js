@@ -1,3 +1,4 @@
+const { bindAnalyticsFixture } = require('./analytics-fixture');
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -206,6 +207,7 @@ test('Cycle36 891: analytics refresh adhoora save nahi rehta', async () => {
     { platform: 'Instagram', account: '@ok36', followers: 10 },
     { platform: 'Instagram', account: 'boom36', followers: 20 },
   ] };
+  bindAnalyticsFixture(db, owner.token);
   const res = await call('POST', '/api/analytics/refresh', {}, owner.token);
   assert.strictEqual(res.status, 500, 'beech wali ghalti saaf girti hai');
   const saved = db.prepare("SELECT COUNT(*) n FROM stats WHERE account = '@ok36'").get().n;
@@ -214,6 +216,7 @@ test('Cycle36 891: analytics refresh adhoora save nahi rehta', async () => {
   analyticsPayload = { platforms: [
     { platform: 'Instagram', account: '@ok36', followers: 10 },
   ] };
+  bindAnalyticsFixture(db, owner.token);
   const ok = await call('POST', '/api/analytics/refresh', {}, owner.token);
   assert.strictEqual(ok.status, 200, JSON.stringify(ok.json));
   assert.strictEqual(ok.json.saved.length, 1, 'sahi refresh save hota hai');

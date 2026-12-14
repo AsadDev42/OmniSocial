@@ -8,7 +8,17 @@
 .workspace-intro h1{font-size:clamp(1.85rem,3.3vw,3.1rem);letter-spacing:-.06em;line-height:1.06}
 .workspace-intro .sub{margin:.6rem 0 0}
 .workspace-intro .btn,.workspace-planner-head .btn{min-block-size:44px}
-.workspace-board{display:grid;grid-template-columns:minmax(0,1.58fr) minmax(0,1fr);gap:var(--space-4);align-items:start}
+#s-dashboard{container-type:inline-size}
+.overview-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-4);align-items:start}
+.overview-grid > *{min-inline-size:0}
+.overview-grid .workspace-rollup{grid-column:1/-1}
+@container (min-width: 47rem){
+  .overview-grid{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)}
+  .overview-grid > .workspace-actions{background:var(--color-surface-raised)}
+}
+.overview-grid :is(.workspace-surface-head,.item,.chartdata){overflow-wrap:anywhere}
+.overview-grid .chartdata{overflow-x:auto}
+.overview-grid .workspace-action-list{display:block}
 .workspace-surface{min-inline-size:0;border:1px solid var(--color-border);border-radius:var(--radius-lg);padding:clamp(.95rem,2.2vw,1.5rem);background:var(--color-surface)}
 .workspace-surface-head{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:var(--space-2) var(--space-4);margin-block-end:var(--space-3)}
 .workspace-surface-head h2,.workspace-rollup h2{font-size:var(--text-lg);font-weight:var(--weight-semibold);letter-spacing:-.025em;line-height:1.2}
@@ -23,7 +33,8 @@
 .workspace-action-list b,.workspace-action-list small{display:block}
 .workspace-action-list b{font-weight:var(--weight-semibold)}
 .workspace-action-list button > span:last-child{color:var(--color-accent);font-size:var(--text-lg)}
-.workspace-rollup{margin-block:var(--space-6)}
+.workspace-rollup{margin-block:var(--space-2) 0}
+.overview-grid #dash-stats{margin-block-end:0}
 .workspace-rollup h2{margin-block:0 var(--space-3)}
 .workspace-secondary :is(.sectitle,.times){margin-block-start:var(--space-4)}
 .workspace-secondary .times{min-inline-size:0}
@@ -42,8 +53,7 @@
 .workspace-form-band{background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);padding:clamp(.9rem,2.1vw,1.45rem);margin-block:var(--space-3) var(--space-4)}
 .workspace-form-band h3{font-size:var(--text-lg);margin-block-end:var(--space-3)}
 :is(#workspace-access-title,#manual-inbox-title,#record-metrics-title){scroll-margin-top:100px}
-@media(max-width:950px){.workspace-board{grid-template-columns:minmax(0,1fr)}.workspace-action-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--space-4)}.workspace-action-list button:last-child{border-block-end:1px solid var(--color-border)}}
-@media(max-width:520px){.workspace-action-list{grid-template-columns:minmax(0,1fr)}.workspace-planner-head .btn{inline-size:auto}.plan-switch button{min-block-size:44px}.workspace-board{gap:var(--space-3)}}
+@media(max-width:520px){.workspace-planner-head .btn{inline-size:auto}.plan-switch button{min-block-size:44px}.overview-grid{gap:var(--space-3)}}
 @media(max-width:360px){.workspace-planner-head .btn{inline-size:100%}}
 .workspace-wordmark{display:block;flex:none;inline-size:131px;block-size:auto}
 .shell-brand .workspace-mark-compact{display:none}

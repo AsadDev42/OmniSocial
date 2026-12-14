@@ -1,5 +1,6 @@
 const { saveRepeatDraft } = require("./repeat-drafts");
 const postClock = require("../vendor/post-clock");
+const { readinessIssue } = require("../vendor/post-media");
 const { parseTweet } = require('../vendor/x-text.js');
 // OmniSocial REST API (Express)
 // Security: headers, CORS allowlist, rate limit, sakht validation (type coercion nahi),
@@ -477,6 +478,10 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
       && ['ready', 'posted'].includes(merged.status)
       && (!existing || merged.status !== existing.status || merged.platform !== existing.platform)) {
     return { error: 'WhatsApp Business uses messages and templates. Use WhatsApp Automation instead of scheduling a feed post.' };
+  }
+  if (resourceName === 'posts' && merged.status === 'ready') {
+    const issue = readinessIssue(merged);
+    if (issue) return { error: issue };
   }
   if (resourceName === 'posts' && merged.status === 'ready' && !merged.date) {
     return { error: 'Ready post ke liye date lazmi hai' };
@@ -1177,7 +1182,7 @@ function createApp(db, options = {}) {
     // bhi un bandon ke liye hai jin ka account pehle se hai.
     const regOpen = options.registrationOpen !== undefined
       ? options.registrationOpen : !['0', 'false', 'no', 'off'].includes(String(process.env.ALLOW_REGISTRATION || '').trim().toLowerCase()); // Cycle 19 (517)
-    if (!regOpen) return res.status(403).json({ error: 'Is server par naya account band hai. Owner se rabta karo.' });
+    if (!regOpen) return res.status(403).json({ code: 'registration_closed', error: 'Account creation is disabled on this server. Sign in with an existing account or contact the workspace administrator.' });
     const parsed = parseCredentials(req.body, { withName: true });
     if (parsed.error) return res.status(400).json({ error: parsed.error });
     const { email, password, name } = parsed;
@@ -1637,8 +1642,7 @@ function createApp(db, options = {}) {
     // Summary khud bahar se kuch nahi laati, is liye live hamesha
     // false hai; configured sirf ye batata hai ke refresh hook ke
     // liye env laga hai. Asal live tab hai jab POST refresh kamyab ho.
-    const analyticsConfigured = Boolean(process.env.ANALYTICS_API_URL
-      && process.env.ANALYTICS_API_KEY && secretUrlOk(process.env.ANALYTICS_API_URL));
+    const analyticsConfigured = Boolean(analyticsSourceFor(req.userId));
     const metricTotal = (metric) => {
       const recorded=withData.filter(x=>x.latest[metric]!=null);
       return recorded.length ? recorded.reduce((n,x)=>n+x.latest[metric],0) : null;
@@ -1647,6 +1651,7 @@ function createApp(db, options = {}) {
       days: f.days, platform: f.platform,
       live: false,
       configured: analyticsConfigured,
+      refresh_scope: analyticsConfigured ? "verified_owner" : null,
       live_note: analyticsConfigured
         ? 'Live source env mein set hai, lekin ye summary database ke record dikhati hai. Taza number ke liye POST /api/analytics/refresh chalao.'
         : 'Live analytics connect nahi hai, ye manual/database record hain.',
@@ -1721,17 +1726,27 @@ function createApp(db, options = {}) {
   // par GET hota hai (Bearer ANALYTICS_API_KEY). Jawab ki shakal:
   // { platforms: [{ platform, date?, followers, reach?, engagement?, posts_count? }] }
   // Key na ho to jhoota number nahi banta, saaf not_connected jawab ata hai.
+  function analyticsSourceFor(userId) {
+    const owner = String(process.env.ANALYTICS_OWNER_USER_ID || '').trim();
+    const url = process.env.ANALYTICS_API_URL;
+    const key = process.env.ANALYTICS_API_KEY;
+    if (!/^[1-9][0-9]*$/.test(owner) || owner !== String(userId) ||
+        !url || !key || !secretUrlOk(url)) return null;
+    const verified = db.prepare('SELECT email_verified_at FROM users WHERE id = ?').get(userId);
+    return verified?.email_verified_at ? { url, key } : null;
+  }
+
   app.post('/api/analytics/refresh', requireAuth, async (req, res) => {
     if (unknownQuery(req, [])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 28 (712)
     if (unknownBody(req.body, [])) return res.status(400).json({ error: 'Ye field nahi chalta' }); // Cycle 25 (662)
-    const url = process.env.ANALYTICS_API_URL;
-    const key = process.env.ANALYTICS_API_KEY;
-    if (!url || !key || !secretUrlOk(url)) { // Cycle 8 (240): key http par nahi jati
+    const source = analyticsSourceFor(req.userId);
+    if (!source) {
       return res.json({
         ok: false, live: false, configured: false, status: 'not_connected',
-        message: 'Live analytics abhi connect nahi hai. Social accounts MCP/BulkPublish se connect karo, phir backend .env mein ANALYTICS_API_URL aur ANALYTICS_API_KEY daalo. Tab tak manual record hi asal number hai.',
+        message: 'No live analytics source is connected to this verified account. Manual metrics remain available.',
       });
     }
+    const { url, key } = source;
     const fetchImpl = options.fetchImpl || fetch;
     let payload;
     try {
@@ -1761,6 +1776,10 @@ function createApp(db, options = {}) {
     } catch (e) {
       return res.status(502).json({ error: 'Analytics source tak nahi pahuncha' });
     }
+    const stillAuthorized = analyticsSourceFor(req.userId);
+    if (!stillAuthorized || stillAuthorized.url !== url || stillAuthorized.key !== key) {
+      return res.json({ ok: false, live: false, configured: false, status: 'not_connected' });
+    }
     if (payload && typeof payload === 'object'
         && (providerFalseLike(payload.ok) || providerFalseLike(payload.success))) {
       return res.status(502).json({ error: 'Analytics source ne nakami bheji, koi record save nahi hua' }); // Cycle 32 (805)
@@ -1768,7 +1787,7 @@ function createApp(db, options = {}) {
     const list = Array.isArray(payload && payload.platforms) ? payload.platforms : null;
     if (!list) return res.status(502).json({ error: 'Analytics source ka data sahi shakal mein nahi aya' });
     const today = karachiNowString().slice(0, 10);
-    const saved = [], skipped = [], seenRefresh = new Set(); // Cycle 16 (444)
+    const saved = [], skipped = [], records = [], seenRefresh = new Set(); // Cycle 16 (444)
     if (list.length > 100) {
       skipped.push({ platform: '', error: `100 se zyada record aye, baqi ${list.length - 100} nahi liye gaye` });
     } // Cycle 14 (379): baqi chup chaap ghayab nahi hotay
@@ -1799,17 +1818,26 @@ function createApp(db, options = {}) {
       // asal record ko duplicate nahi banata.
       if (seenRefresh.has(refreshKey)) { skipped.push({ platform: data.platform, error: 'wahi record do dafa aya, pehla rakha' }); continue; }
       seenRefresh.add(refreshKey);
+      const fields = 'date, platform, account, followers, reach, engagement, posts_count, source';
+      const previous = existing ? db.prepare(`SELECT ${fields} FROM stats WHERE id = ? AND user_id = ?`).get(existing.id, req.userId) : null;
+      if (previous && previous.source !== 'api') {
+        skipped.push({ platform: data.platform, error: 'An existing non-provider record was kept.' });
+        continue;
+      }
       if (existing) {
         // Cycle 4 (175): source jo field na bheje, purana number waisa rahe, 0 na ho jaye
         const cur = db.prepare('SELECT * FROM stats WHERE id = ?').get(existing.id);
         const pick = (k) => (data[k] !== undefined ? data[k] : cur[k]);
         db.prepare(`UPDATE stats SET followers = ?, reach = ?, engagement = ?, posts_count = ?, source = 'api'
-                    WHERE id = ?`).run(pick('followers'), pick('reach'), pick('engagement'), pick('posts_count'), existing.id);
+                    WHERE id = ? AND user_id = ?`).run(pick('followers'), pick('reach'), pick('engagement'), pick('posts_count'), existing.id, req.userId);
       } else if (db.prepare('SELECT COUNT(*) AS n FROM stats WHERE user_id = ?').get(req.userId).n >= 5000) {
         skipped.push({ platform: data.platform, error: '5,000 records ki had poori hai' }); continue; // Cycle 35 (872)
       } else {
         insertRow(RESOURCES.analytics, req.userId, data);
       }
+      const persisted = db.prepare(`SELECT ${fields} FROM stats WHERE user_id = ? AND platform = ? AND omni_norm(account) = omni_norm(?) AND date = ?`)
+        .get(req.userId, data.platform, data.account || '', data.date);
+      if (persisted) records.push({ previous, row: persisted });
       const savedKey = data.platform + (data.account ? ' — ' + data.account : '');
       if (!saved.includes(savedKey)) saved.push(savedKey); // Cycle 8 (246): duplicate ginati nahi
     }
@@ -1822,7 +1850,7 @@ function createApp(db, options = {}) {
       return res.status(500).json({ error: 'Live analytics save nahi hua, koi record save nahi hua. Dobara try karo' });
     }
     // Yahan live sach hai: source se abhi asal jawab aya aur save hua
-    res.json({ ok: saved.length > 0, live: saved.length > 0, configured: true, saved, skipped,
+    res.json({ ok: saved.length > 0, live: saved.length > 0, configured: true, saved, skipped, records,
       ...(saved.length ? {} : { message: 'Live source se koi sahi record nahi aya, kuch save nahi hua. Skipped wali wajah dekho.' }) }); // Cycle 19 (504)
   });
 
@@ -2516,6 +2544,8 @@ function createApp(db, options = {}) {
       return res.status(404).json({ error: 'Post nahi mili' });
     }
     if (post.status !== 'ready') return res.status(400).json({ error: 'Only Ready posts can be queued for another publishing attempt.' });
+    const mediaIssue = readinessIssue(post);
+    if (mediaIssue) return res.status(400).json({ error: mediaIssue });
     if (pendingDelivery(db, post.id))
       return res.status(409).json({ error: 'Delivery is unconfirmed. Check BulkPublish and the social account before creating a new submission.' });
     const { queued, latest, alreadyPublished } = retryAttempts(db, post);

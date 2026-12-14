@@ -7,6 +7,7 @@ Start here before changing OmniSocial. The product's marketing website and appro
 | [PROGRESS](PROGRESS.md) | What's fixed, what was run, blockers and next work |
 | [FEEDBACK](FEEDBACK.md) | Owner decisions and corrections, including superseded directions |
 | [REQUIREMENTS](REQUIREMENTS.md) | Product scope, constraints and delivery order |
+| [BUILD PLAN](BUILD-PLAN.md) | Owner requirements mapped to current journeys, acceptance gates, and release order |
 | [FEATURES](FEATURES.md) | Existing and planned functionality, essential actions and completion checks |
 | [FLOWS](FLOWS.md) | Start-to-finish workflows grouped by job |
 | [UI](UI.md) | Shared primitives, navigation and state rules |

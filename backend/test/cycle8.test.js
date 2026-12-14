@@ -1,3 +1,4 @@
+const { bindAnalyticsFixture } = require('./analytics-fixture');
 // Cycle 8 tests: 82/123 (CSP + alag files) aur naye 229-248
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
@@ -116,11 +117,13 @@ test('Cycle8 235/236/247: share approve post ready karta hai, export mein share 
 });
 
 test('Cycle8 240/246: analytics http par key nahi, mustaqbil skip, duplicate ginati nahi', async () => {
+  bindAnalyticsFixture(db, token);
   const r = await call('POST', '/api/analytics/refresh', {}, token);
   assert.strictEqual(r.status, 200, JSON.stringify(r.json));
   assert.deepStrictEqual(r.json.saved, ['Instagram — @a']);
   assert.strictEqual(r.json.skipped.length, 2); // Cycle 16 (444): duplicate bhi report hota hai
   process.env.ANALYTICS_API_URL = 'http://analytics.example.test/data';
+  bindAnalyticsFixture(db, token);
   const http = await call('POST', '/api/analytics/refresh', {}, token);
   assert.strictEqual(http.json.status, 'not_connected');
   process.env.ANALYTICS_API_URL = 'https://analytics.example.test/data';

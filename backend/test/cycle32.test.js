@@ -1,3 +1,4 @@
+const { bindAnalyticsFixture } = require('./analytics-fixture');
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -124,12 +125,14 @@ test('Cycle32 802/803/804/805: provider false-like har jagah nakami hai', async 
     { platform: 'Instagram', account: '@bad32', followers: 10, ok: false },
     { platform: 'TikTok', account: '@good32', followers: 20, success: 'true' },
   ] };
+  bindAnalyticsFixture(db, owner.token);
   const refresh = await call('POST', '/api/analytics/refresh', {}, owner.token);
   assert.strictEqual(refresh.status, 200, JSON.stringify(refresh.json));
   assert.deepStrictEqual(refresh.json.saved, ['TikTok — @good32']);
   assert.strictEqual(refresh.json.skipped.length, 1);
   analyticsPayload = { ok: 'false', platforms: [
     { platform: 'Instagram', account: '@top32', followers: 99 }] };
+  bindAnalyticsFixture(db, owner.token);
   const top = await call('POST', '/api/analytics/refresh', {}, owner.token);
   assert.strictEqual(top.status, 502, 'top-level false par record save nahi');
 });

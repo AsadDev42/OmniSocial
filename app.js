@@ -900,6 +900,11 @@ function paintIncomingInvite(){
     (incomingInvite?.server?"Server: "+incomingInvite.server+". ":"")+
     (current?"Signed in as "+current+". Use the email named on the invitation.":"Sign in or create an account using the email named on the invitation.");
   panel.appendChild(info);
+  if(incomingInvite&&!current){
+    const recovery=document.createElement("p");recovery.className="sub";
+    recovery.textContent="If this server does not allow account creation and you do not already have an account, contact the person who invited you to arrange access. Keep this invitation link so you can return after signing in.";
+    panel.appendChild(recovery);
+  }
   inviteAction(panel,current?"Use another account":"Sign in or create account",async()=>{
     const given=incomingInvite?.server;
     if(given&&given!==inviteServer(backend.url)
@@ -1060,6 +1065,10 @@ function viewPost(p){
   if(!dialog.open)dialog.showModal();
   dialog.querySelector("button").focus();
 }
+function readyMediaIssue(post,{local=!post.workspace_id&&!post.server_id}={}){
+  return globalThis.OmniPostMedia?.readinessIssue(post,{local}) ??
+    (post.post_type==="reel"?"Video requirements did not load. Reload or keep this post as a draft.":"");
+}
 function teamStatusBlock(p,next){
   if(!p.workspace_id)return "";
   if(!backend.token||!p.server_id)return "Sign in and load this team post before changing its status.";
@@ -1195,7 +1204,6 @@ function reorderPost(dragId,targetId){
   renderPosts();renderDash();if(saved)toast("Order saved.");
 }
 function renderDash(){
-  const now=new Date();
   document.getElementById("dash-title").textContent="Overview";
   const counts={draft:0,review:0,ready:0,posted:0};
   posts.forEach(p=>counts[p.status]=(counts[p.status]||0)+1);
@@ -1214,11 +1222,13 @@ function renderDash(){
     <div class="${connections.some(c=>c.status==="reconnect_needed")?"hot":""}"><div class="n">${backend.token?connections.filter(c=>c.status==="connected").length:connectedAccountCount()}</div><div class="l">${backend.token?(connections.some(c=>c.status==="reconnect_needed")?"Accounts connected; some need reconnecting":"Connected accounts"):"Accounts marked locally"}</div></div>`;
   const next=posts.filter(p=>p.status!=="posted").sort((a,b)=>(postDueMs(a)-postDueMs(b))||(a.id-b.id)).slice(0,4); /* Cycle 18 (491) + Cycle 19 (518) */
   document.getElementById("dash-next").innerHTML=next.length?next.map(postHTML).join(""):
-    '<div class="empty"><b>No posts yet.</b> Compose your first post.<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args=\'[\"composer\"]\'>Compose</button></div></div>';
+    posts.length?'<div class="empty"><b>No open posts.</b> View the queue to find posts you’ve already published.</div>':
+    '<div class="empty"><b>No posts yet.</b> Select New post to write a caption and preview it for a platform.</div>';
   const dueList=outreach.filter(isDue).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.id-b.id); /* Cycle 18 (491) */
   /* Cycle 31 (792): dashboard par pehlay 20 due, baqi outreach mein */
-  document.getElementById("dash-due").innerHTML=dueList.length?dueList.slice(0,20).map(outreachHTML).join("")+(dueList.length>20?'<div class="empty">Aur '+(dueList.length-20)+' more follow-ups are due. See Outreach.</div>':""):
+  document.getElementById("dash-due").innerHTML=dueList.length?dueList.slice(0,20).map(outreachHTML).join("")+(dueList.length>20?'<div class="empty">'+(dueList.length-20)+' more follow-ups are due. Open follow-ups due to see them.</div>':""):
     '<div class="empty"><b>No follow-ups due.</b> Follow-ups due on day 3 appear here.</div>';
+  document.getElementById("overview-analytics-source").textContent=stats.length?"Based on the latest saved record for each account.":"";
   renderChart("dash-chart");
   const recent=[...outreach].sort((a,b)=>{const ka=a.statusDate||a.date,kb=b.statusDate||b.date;return kb>ka?1:kb<ka?-1:b.id-a.id;}).slice(0,4); /* Cycle 18 (491) */
   document.getElementById("dash-outreach").innerHTML=recent.length?recent.map(outreachHTML).join(""):
@@ -1900,6 +1910,11 @@ async function addPostInner(){
   if(mediaEl.value.trim()&&!safeUrl(mediaEl.value.trim())&&!dataMediaOk(mediaEl.value.trim()))return fieldError("Use an HTTP or HTTPS link, or choose a supported media file within the size limit.",mediaEl); /* Cycle 23 (617) */
   /* Cycle 22 (573): 500 se lamba media link server sync gira deta tha */
   if(safeUrl(mediaEl.value.trim()).length>500)return fieldError("Use a media link of 500 characters or fewer.",mediaEl); /* Cycle 28 (725): asal href ki lambai hai */
+  if(document.getElementById("p-status").value==="ready"){
+    const issue=readyMediaIssue({post_type:document.getElementById("p-type").value,media:mediaEl.value},
+      {local:!document.getElementById("p-workspace").value&&!posts.find(p=>p.id===editId)?.server_id});
+    if(issue)return fieldError(issue,mediaEl.hidden?document.getElementById("p-media-file"):mediaEl);
+  }
   const commentEl=document.getElementById("p-comment");
   /* Cycle 31 (773): na-dikhne wala comment/variant yahin rukta hai,
      warna team save/sync server par girta tha */
@@ -2369,6 +2384,7 @@ async function decideTeamReview(id,decision,button){
     const label=p.platform+(p.account?" ("+p.account+")":"");
     const payload={decision};
     if(decision==="approve"){
+      const mediaIssue=readyMediaIssue(p);if(mediaIssue)return toast(mediaIssue);
       if(!p.date||!p.time||!p.account)return toast("Open Review post and choose an account, date and time before approving.");
       const issue=clockProblem(p);if(issue)return toast(issue);
       const past=postDueMs(p)<=Date.now();
@@ -2414,6 +2430,7 @@ async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toa
   if(blocked)return toast(blocked);
   if(p.workspace_id&&p.status==="review")return decideTeamReview(id,"approve");
   if(p.status==="posted"&&!(await askConfirm("Move this published post back to draft? Existing repeat copies will not change.")))return;
+  if(next==="ready"){const mediaIssue=readyMediaIssue(p);if(mediaIssue)return toast(mediaIssue);}
   if(next==="ready"&&!p.date)return toast("Edit the post and choose a date before marking it ready.");
   if(next==="ready"&&isLocalPersonalPost(p)&&!savedPostAccount(p))return toast("Choose an available account in Edit before marking this post ready.");
   const issue=clockProblem(p);if(issue&&["ready","posted"].includes(next))return toast(issue);
@@ -2970,7 +2987,13 @@ function refreshAccountDropdowns(){
   if(window.__renderAnalyticsAccount)window.__renderAnalyticsAccount(true);
 }
 let exactAccountSearch=null;
+function isUnconnectedStarterAccount(account){
+  return STARTER_ACCOUNTS.some(starter=>starter.name===account.name&&sameAccount(starter.user,account.user))
+    &&accountConnectionStatus(basePlatform(account.name),account.user)!=="connected";
+}
 function renderAccounts(){
+  const starterNote=document.getElementById("account-sample-note");
+  if(starterNote)starterNote.hidden=!PLATFORMS.some(isUnconnectedStarterAccount);
   const q=searchFold(((document.getElementById("acc-search")||{}).value||"").trim()); /* Cycle 26 (682) */
   const grp=(document.getElementById("acc-group")||{}).value||"";
   const connF=(document.getElementById("acc-conn")||{}).value||"";
@@ -2987,7 +3010,7 @@ function renderAccounts(){
     renderNavCounts();return;}
   document.getElementById("accounts-list").innerHTML=rows.length?rows.map(({p,i})=>`
    <div class="item"><div class="main">
-     <div class="title">${esc(p.name)} <span class="meta-text">${esc(accountDisplayName(p.user))}</span></div>
+     <div class="title">${esc(p.name)} <span class="meta-text">${esc(accountDisplayName(p.user))}</span>${isUnconnectedStarterAccount(p)?' <span class="meta-text">· Sample account</span>':""}</div>
      <input aria-label="${esc(p.name)} note" placeholder="Add a note" value="${esc(notes[i]||"")}" class="note-input"
        data-act="saveNote" data-ev="change" data-args='[${i},"$this"]' data-act2="rememberPrev" data-ev2="focus" data-args2='["$this"]'>
    </div>
@@ -4472,13 +4495,55 @@ function exportAnalyticsCSV(){
 }
 async function refreshLiveAnalytics(btn){return withBusy(btn,()=>refreshLiveAnalyticsInner());}
 async function refreshLiveAnalyticsInner(){
-  if(typeof backend==="undefined"||!backend.token)
-    return toast("Sign in and connect a provider to request live results. Until then, enter records manually.");
+  const status=document.getElementById("analytics-refresh-status");
+  const message=document.getElementById("analytics-refresh-message");
+  const show=(value)=>{status.hidden=false;message.textContent=value;};
+  if(!backend.token) return show("Sign in in Settings and check Connections. You can record metrics manually while live analytics is unavailable.");
+  const {url,token,email}=backend;
+  const scope=(url||"")+"|"+(email||"");
+  const sameSession=()=>backend.url===url&&backend.token===token&&backend.email===email;
+  const ownerMatches=()=>!localDataTotal()||localOwnerScope()===scope;
+  if(!ownerMatches()) return show("This browser’s records aren’t confirmed for this account. Review local data in Settings before refreshing.");
+  show("Checking your analytics connection…");
   try{
+    // A legacy server must never receive an unscoped refresh from this UI.
+    const capability=await beFetch("/api/analytics/summary?days=7");
+    if(!sameSession())return;
+    if(!capability.configured||capability.refresh_scope!=="verified_owner")
+      return show("No live analytics source is connected to this verified account. Check Connections or record metrics manually.");
     const data=await beFetch("/api/analytics/refresh",{method:"POST",body:"{}"});
-    if(!data.ok){toast(data.status==="not_connected"?"No live analytics provider is configured. You can still enter records manually.":(data.message||"No provider results were saved."));return;}
-    toast("Provider records saved on your server: "+(data.saved||[]).join(", ")+". Use Settings to download them to this browser.");
-  }catch(e){toast(e.message);}
+    if(!sameSession())return;
+    if(!data.ok||!Array.isArray(data.records))
+      return show("No new analytics records were saved. Check Connections or keep recording metrics manually.");
+    if(!ownerMatches()) return show("Server records were saved, but the browser data changed accounts. Nothing was merged.");
+    const byKey=new Map(stats.map(row=>[statRecordKey(row),row]));
+    let merged=0, kept=0;
+    for(const record of data.records.slice(0,100)){
+      const [row]=sanitizeStats([record?.row]);
+      if(!row||row.source!=="api")continue;
+      const key=statRecordKey(row), current=byKey.get(key);
+      if(current){
+        const [previous]=sanitizeStats([record.previous]);
+        if(editingStat===current||current.source!=="api"||!previous||
+            JSON.stringify(current)!==JSON.stringify(previous)){kept++;continue;}
+      }else if(byKey.size>=5000){kept++;continue;}
+      byKey.set(key,row);merged++;
+    }
+    if(merged){
+      const next=[...byKey.values()];
+      if(!store.set("sm-stats",next)) return show("Server refreshed, but this browser could not save the results. Local records were not replaced.");
+      stats=next;setLocalOwner();renderStats();renderDash();
+    }
+    show((merged?plural(merged,"live record","live records")+" updated in Analytics.":"No local records were replaced.")+
+      (kept?" Existing local records were kept.":"")+
+      (data.skipped?.length?" The server skipped some records.":""));
+  }catch(error){
+    const expired=backend.url===url&&backend.email===email&&!backend.token&&error.analyticsSessionExpired===true;
+    if(!sameSession()&&!expired)return;
+    show(error.status===401||expired
+      ?"Your session expired. Sign in again in Settings. Local records are unchanged."
+      :"Live refresh could not finish. Try again or check Connections. Local records are unchanged.");
+  }
 }
 
 function renderStats(){
@@ -5723,9 +5788,9 @@ async function beFetch(path,opts){
       setSync("err","Your server session expired. Sign in again in Settings.");
       beStatus("Your session expired. Sign in again. Local data is safe.");
       renderConnect();renderTeam();renderComposerWorkspace();
-      throw new Error("Your session expired. Sign in again.");
+      throw Object.assign(new Error("Your session expired. Sign in again."),{status:401,analyticsSessionExpired:true});
     }
-    setSync("err","The server rejected the request. See Settings for details.");throw Object.assign(new Error(data.error||("Server response: "+res.status)),{status:res.status});
+    setSync("err","The server rejected the request. See Settings for details.");throw Object.assign(new Error(data.error||("Server response: "+res.status)),{status:res.status,code:data.code});
   }
   return data;
 }
@@ -5762,7 +5827,12 @@ async function backendAuthInner(mode){
     try{localStorage.setItem("sm-sync-hashes",JSON.stringify({scope:backend.url+"|"+(backend.email||""),map:{},version:null}))}catch(e){}
     loadConnections();loadTeam();refreshOutreachBlocks();
     toast(mode==="register"?"Account created and signed in.":"Signed in.");
-  }catch(e){beStatus("Request failed: "+e.message);toast(e.message);}
+  }catch(e){
+    const hint=mode==="register"&&e.code==="registration_closed"&&incomingInvite
+      ?"Account creation is disabled on this server. If you do not have an account, contact the person who invited you. Keep your invitation link and return after you have access."
+      :e.message;
+    beStatus("Request failed: "+hint);toast(hint);
+  }
 }
 async function backendLogout(){
   const composer=collectComposerDraft();
@@ -6266,7 +6336,7 @@ async function bulkStatus(status){
   }
   const snap=JSON.parse(JSON.stringify(posts));
   let done=0,skipped=0; /* Cycle 25 (660) */
-  const skipWhy={date:0,limit:0,future:0,comment:0,account:0,overdue:0,synced:0,time:0,messages:0}; /* Cycle 17 (472) + Cycle 28 (722) */
+  const skipWhy={date:0,limit:0,future:0,comment:0,account:0,overdue:0,synced:0,time:0,messages:0,media:0}; /* Cycle 17 (472) + Cycle 28 (722) */
   let teamSkipped=0;
   const recycleCopies=[];let recycleFull=0; /* Cycle 37 (910) */
   ids.forEach(id=>{const p=posts.find(x=>x.id===id);
@@ -6274,6 +6344,7 @@ async function bulkStatus(status){
     if(p.server_id){skipped++;skipWhy.synced++;return;}
     if(p.status===status)return;
     if(status==="ready"&&isMessageOnly(p.platform)){skipped++;skipWhy.messages++;return;}
+    if(status==="ready"&&readyMediaIssue(p)){skipped++;skipWhy.media++;return;}
     if(status==="ready"&&!p.date){skipped++;skipWhy.date++;return;}
     /* Cycle 15 (410): over the character limit post bulk mein ready/posted
        nahi hoti, warna sync aur scheduler dono par girti thi */
@@ -6304,6 +6375,7 @@ async function bulkStatus(status){
     skipWhy.time?skipWhy.time+" ambiguous or invalid schedule":"",
     skipWhy.overdue?skipWhy.overdue+" overdue; review each post before marking it ready":"",
     skipWhy.messages?skipWhy.messages+" WhatsApp messages; use WhatsApp Automation":"",
+    skipWhy.media?skipWhy.media+" Reels or Shorts need a video; open Edit":"",
     skipWhy.synced?skipWhy.synced+" synced; update each post individually":""].filter(Boolean).join(", ");
   if(!done)return toast("No posts changed."+(skipped?" "+plural(skipped,"post","posts")+" skipped ("+reasons+").":"")
     +(teamSkipped?" Use the approval workflow to change the status of team posts.":""));

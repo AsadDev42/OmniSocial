@@ -90,34 +90,31 @@
       <div class="workspace-intro-title"><h1 id="dash-title">Overview</h1><p id="dash-sub" class="sub"></p></div>
       <button type="button" class="btn" data-act="openSection" data-ev="click" data-args='["composer"]'>New post</button>
     </div>
-    <div class="workspace-board">
+    <div class="overview-grid">
       <section class="workspace-surface workspace-next" aria-labelledby="next-posts-title">
-        <div class="workspace-surface-head"><div><h2 id="next-posts-title">Next in your queue</h2><p>Reopen a draft or check a planned post.</p></div><button type="button" class="plain" data-queue-view="all">View queue →</button></div>
+        <div class="workspace-surface-head"><div><h2 id="next-posts-title">Next in your queue</h2><p>Open a draft or review an upcoming post.</p></div><button type="button" class="plain" data-queue-view="all">View queue</button></div>
         <div class="list" id="dash-next"></div>
         <div class="workspace-setup" id="onboard"></div>
       </section>
       <section class="workspace-surface workspace-actions" aria-labelledby="workspace-actions-title">
-        <div class="workspace-surface-head"><div><h2 id="workspace-actions-title">Pick up where you left off</h2><p>Jump straight to the work that needs you.</p></div></div>
+        <div class="workspace-surface-head"><div><h2 id="workspace-actions-title">Pick up where you left off</h2></div></div>
         <div class="workspace-action-list">
           <button type="button" data-queue-view="draft"><span><b>Open drafts</b><small>Finish a caption or add a date</small></span><span aria-hidden="true">→</span></button>
           <button type="button" data-queue-view="review"><span><b>In review</b><small>See posts waiting for a decision</small></span><span aria-hidden="true">→</span></button>
-          <button type="button" data-queue-view="ready"><span><b>Ready to publish</b><small>Ready is not published</small></span><span aria-hidden="true">→</span></button>
-          <button type="button" data-outreach-due><span><b>Follow-ups due</b><small>Record replies and follow-ups</small></span><span aria-hidden="true">→</span></button>
+          <button type="button" data-queue-view="ready"><span><b>Ready to publish</b><small>Find posts marked ready</small></span><span aria-hidden="true">→</span></button>
         </div>
       </section>
-    </div>
-    <section class="workspace-rollup" aria-labelledby="workspace-state-title">
-      <h2 id="workspace-state-title">Workspace at a glance</h2>
-      <div class="strip" id="dash-stats"></div>
-    </section>
-    <div class="workspace-board workspace-secondary">
-      <section class="workspace-surface" aria-labelledby="follow-up-title">
-        <div class="workspace-surface-head"><div><h2 id="follow-up-title">Follow-up due</h2><p>Messages are logged here, not sent automatically.</p></div></div>
+      <section class="workspace-rollup" aria-labelledby="workspace-state-title">
+        <h2 id="workspace-state-title">Workspace at a glance</h2>
+        <div class="strip" id="dash-stats"></div>
+      </section>
+      <section class="workspace-surface workspace-secondary" aria-labelledby="follow-up-title">
+        <div class="workspace-surface-head"><div><h2 id="follow-up-title">Follow-ups due</h2><p>Track who to contact next. No messages are sent automatically.</p></div><button type="button" class="plain" data-outreach-due>Open follow-ups due</button></div>
         <div class="list" id="dash-due"></div>
         <h3 class="sectitle">Outreach status</h3><div class="list" id="dash-outreach"></div>
       </section>
-      <section class="workspace-surface" aria-labelledby="followers-title">
-        <div class="workspace-surface-head"><div><h2 id="followers-title">Followers by platform</h2></div><button type="button" class="plain" data-act="openSection" data-ev="click" data-args='["analytics"]'>Open analytics</button></div>
+      <section class="workspace-surface workspace-secondary" aria-labelledby="followers-title">
+        <div class="workspace-surface-head"><div><h2 id="followers-title">Followers by platform</h2><p id="overview-analytics-source"></p></div><button type="button" class="plain" data-act="openSection" data-ev="click" data-args='["analytics"]'>Open analytics</button></div>
         <div id="dash-chart"></div>
         <h3 class="sectitle">Suggested posting times (Pakistan)</h3><div class="times" id="best-times"></div>
         <h3 class="sectitle">Reminders</h3><div class="times"><div><span>Outreach follow-up</span><b>3 days, then 4 more</b></div><div><span>DM tab</span><b>General, not Primary</b></div><div><span>Backup</span><b>Export from Library</b></div></div>
@@ -306,6 +303,7 @@
         <button type="button" class="btn" id="add-account-btn">Add account</button>
       </div>
     </div>
+    <p class="hintline" id="account-sample-note" hidden>Sample accounts let you explore without connecting anything. Use <strong>Add account</strong> to save your own handle, then open Connections to set up provider access.</p>
     <div class="workspace-form-band account-workbench"><div class="toolbar"><input id="acc-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search accounts" placeholder="Search accounts" data-act="debouncedRender" data-ev="input" data-args='["renderAccounts"]'><select id="acc-group" aria-label="Filter by category" data-act="renderAccounts" data-ev="change"><option value="">All categories</option><option value="video">Video</option><option value="text">Text</option><option value="chat">Messaging</option></select>
       <select id="acc-conn" aria-label="Filter by connection status" data-act="renderAccounts" data-ev="change"><option value="">All statuses</option><option value="connected">Connected</option><option value="local_mark">Marked locally</option><option value="manual">Manual only</option><option value="disconnected">Not connected</option></select>
       <span class="resultcount" id="acc-count" role="status"></span></div>
@@ -406,6 +404,14 @@
       <button type="button" class="chipbtn" data-range="0" aria-pressed="false" data-act="setAnalyticsRange" data-ev="click" data-args='[0]'>All time</button>
       <span class="spacer"></span>
       <button type="button" class="ghost small" data-act="refreshLiveAnalytics" data-ev="click" data-args='["$this"]'>Refresh live data</button>
+    </div>
+    <div id="analytics-refresh-status" class="workspace-form-band" hidden>
+      <p id="analytics-refresh-message" class="sub" role="status" aria-live="polite"></p>
+      <div class="workspace-context-links">
+        <button type="button" class="ghost small" data-act="openSection" data-ev="click" data-args='["connect"]'>Open Connections</button>
+        <button type="button" class="ghost small" data-act="openSettings" data-ev="click" data-args='[true]'>Open Settings</button>
+        <a class="ghost small" href="#record-metrics-title" data-in-page="record-metrics-title">Record metrics manually</a>
+      </div>
     </div>
     <div class="strip" id="an-totals"></div>
     <div class="an-grid" id="an-cards"></div>
@@ -761,6 +767,7 @@
 
 <script src="backend/vendor/x-text.js" defer></script>
 <script src="backend/vendor/post-clock.js" defer></script>
+<script src="backend/vendor/post-media.js" defer></script>
 <script src="app.js" defer></script>
 <script src="workspace.js" defer></script>
 </body>

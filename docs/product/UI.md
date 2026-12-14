@@ -14,7 +14,7 @@ Use the same control labels, spacing, focus and state behavior for the same job.
 
 ## Bento layout: Overview first
 
-**Status: proposed; not implemented.** Use mixed-size panels to show which work matters most. Keep the approved logo, neutral surfaces, restrained violet accent, and familiar controls. Do not apply the pattern to Compose, Planner, Inbox threads, settings, or other sequential and dense workspaces.
+**Status: implemented on Overview, verified locally.** Use mixed-size panels to show which work matters most. Keep the approved logo, neutral surfaces, restrained violet accent, and familiar controls. Do not apply the pattern to Compose, Planner, Inbox threads, settings, or other sequential and dense workspaces.
 
 ```text
 Wide                         Phone (one column)

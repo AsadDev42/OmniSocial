@@ -88,6 +88,7 @@ with sync_playwright() as pw:
   expect(q.locator('#team-accept-details')).to_have_attribute('open','')
   expect(q.locator('#team-status')).to_contain_text('Sign in')
   expect(q.locator('#team-accept-details').get_by_role('button',name='Sign in or create account')).to_be_visible()
+  expect(q.locator('#invite-landing-note')).to_contain_text('contact the person who invited you')
   q.reload();expect(q.locator('#team-accept-ws')).to_have_value(a)
   expect(q.locator('#team-accept-token')).to_have_attribute('type','password')
   assert 'invite_token' not in q.url

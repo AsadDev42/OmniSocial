@@ -25,6 +25,8 @@ Examples are proposed wording, not claims that the underlying actions have shipp
 
 ## Voice and sound
 
+**Deferred by the owner (Dec 14).** The notes below preserve the direction for later review. Do not implement audio or connect a provider in the current batch. ElevenLabs was an example, not a selected or configured provider.
+
 - **Uploaded recordings:** retain natural breaths, pauses and room tone unless the creator opts into cleanup; preview the result and keep the original. Don't automatically flatten delivery or scrub every trace of the setting.
 - **Generated creative exports:** default to clean, intelligible speech. Consider a separate, reversible, opt-in ambience layer only when the creator intends a setting. A parked-car scene might use a little enclosed reflection and distant traffic; an outdoor scene might use quiet birds or street sound. Preview and bypass the treatment. Do not fake an actual location, live recording, or human speaker.
 - **Customer calls and Inbox:** use clear speech, natural phrasing, reasonable pauses, and real interruption/handoff behavior. No simulated ambience, fake human cues, voice impersonation, or suppression of AI disclosure. Keep agent identification, consent and opt-out in the applicable flows.

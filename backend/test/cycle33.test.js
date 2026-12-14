@@ -1,3 +1,4 @@
+const { bindAnalyticsFixture } = require('./analytics-fixture');
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -75,6 +76,7 @@ test('Cycle33 816/834: provider nakami har shakl mein, ok true-string tasdeeq ha
   assert.strictEqual(complete.status, 200, 'ok:"true" par connected laga: ' + JSON.stringify(complete.json));
 
   analyticsPayload = { ok: 'failed', platforms: [{ platform: 'Instagram', followers: 9 }] };
+  bindAnalyticsFixture(db, owner.token);
   const refresh = await call('POST', '/api/analytics/refresh', {}, owner.token);
   assert.strictEqual(refresh.status, 502, 'analytics ok:failed par kuch save nahi');
 });

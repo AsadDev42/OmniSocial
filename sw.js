@@ -1,10 +1,10 @@
 /* OmniSocial offline cache: app shell only, no data leaves the browser.
    API requests are never cached and never intercepted: backend data must
    always come fresh from the network (or fail honestly when offline). */
-const CACHE = "omnisocial-v41-r39"; /* Refresh the Studio design system and navigation. */
+const CACHE = "omnisocial-v41-r40"; /* Refresh the Studio design system and navigation. */
 /* Shell ki har file aik hi dafa: "./" aur "./website/" directory entries
    duplicate theen (wahi index.html dobara), hata di hain. */
-const SHELL = ["./index.html", "./app.css", "./app.js", "./workspace.css", "./workspace.js", "./brand/icon.svg", "./brand/omnisocial.svg", "./brand/omnisocial-dark.svg", "./backend/vendor/x-text.js", "./backend/vendor/post-clock.js", "./theme.js", "./design-tokens.css", "./vendor/design/lucide-nav.svg", "./preview.css", "./help.html", "./help.css", "./manifest.webmanifest", "./manifest-light.webmanifest",
+const SHELL = ["./index.html", "./app.css", "./app.js", "./workspace.css", "./workspace.js", "./brand/icon.svg", "./brand/omnisocial.svg", "./brand/omnisocial-dark.svg", "./backend/vendor/x-text.js", "./backend/vendor/post-clock.js", "./backend/vendor/post-media.js", "./theme.js", "./design-tokens.css", "./vendor/design/lucide-nav.svg", "./preview.css", "./help.html", "./help.css", "./manifest.webmanifest", "./manifest-light.webmanifest",
   "./icon-192.png", "./icon-512.png", "./website/index.html", "./website/features.html", "./website/publishing.html", "./website/pricing.html", "./website/roadmap.html", "./website/faq.html", "./website/website.css", "./website/website.js", "./privacy.html", "./privacy.css",
   "./404.html", "./404.css", "./terms.html", "./terms.css"];
 self.addEventListener("install", e => {

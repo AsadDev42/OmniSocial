@@ -69,17 +69,17 @@ const duePost = (over = {}) => ({
   id: 1, user_id: 1, platform: 'Instagram', account: '@pixel_2tech',
   text: 'Assalam o alaikum', comment: '#pixel2tech', media: '',
   date: '2020-01-01', time: '09:00', timezone: 'Asia/Karachi',
-  post_type: 'reel', variants: '{}', ...over,
+  post_type: 'post', variants: '{}', ...over,
 });
 
 test('BulkPublish mock: poora success flow, asal contract args ke saath', async () => {
   const m = await mockMcp(happyHandlers());
   try {
-    const out = await publishPost(duePost(), m.env,
+    const out = await publishPost(duePost({ post_type: 'reel', media: 'https://example.com/reel.mp4' }), m.env,
       { connection: { handle: '@pixel_2tech', external_account_id: '' } });
     assert.strictEqual(out.state, 'published', JSON.stringify(out));
     assert.strictEqual(out.provider_post_id, '555');
-    assert.deepStrictEqual(m.tools(), ['list_channels', 'create_post', 'publish_post']);
+    assert.deepStrictEqual(m.tools(), ['list_channels', 'upload_media', 'create_post', 'publish_post']);
     // Headers: Bearer key + Streamable HTTP Accept
     assert.strictEqual(m.requests[0].headers.authorization, `Bearer ${KEY}`);
     assert.match(m.requests[0].headers.accept, /text\/event-stream/);
@@ -107,7 +107,7 @@ test('BulkPublish mock: media pehle upload, phir mediaFileIds', async () => {
   const m = await mockMcp(happyHandlers());
   try {
     const out = await publishPost(
-      duePost({ media: 'https://example.com/reel.mp4', comment: '' }), m.env, {});
+      duePost({ post_type: 'reel', media: 'https://example.com/reel.mp4', comment: '' }), m.env, {});
     assert.strictEqual(out.state, 'published', JSON.stringify(out));
     assert.deepStrictEqual(m.tools(),
       ['list_channels', 'upload_media', 'create_post', 'publish_post']);

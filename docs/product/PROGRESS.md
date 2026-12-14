@@ -15,4 +15,15 @@ Update this file after each batch. Mark each module fixed, partial, blocked or n
 ## Dec 14: Human-touch design direction
 
 - **Documented:** owner feedback, Pinterest interaction references, natural English UI examples and acceptance checks in [Human touch](HUMAN-TOUCH.md).
-- **Planned, not implemented:** final copy and visual craft review after each core flow is usable; optional audio treatment for creative exports only. No change to production voice calls, generated audio, logo or website.
+- **Planned, not implemented:** final copy and visual craft review after each core flow is usable; audio and voice work deferred by the owner. No change to production voice calls, generated audio, logo or website.
+
+
+## Dec 14: Requirements-first implementation batch
+
+See the [module build plan](BUILD-PLAN.md) for the sequence and product acceptance criteria. Draft work only; no hosted release or real provider calls.
+
+- **Publishing:** Compose, Queue and server validation now require video before a Reel or Short can become Ready. The scheduler also refuses invalid examples. Incomplete drafts remain editable. Chromium exercised missing/image-only media, reopen, bulk and individual Ready actions, and a direct video link at 390 and 1440px. A URL-format check is not a delivery test.
+- **Overview:** Bento prioritizes the actual queue and shortcuts; notes and totals stay below. Chromium exercised populated and empty workspaces at five widths in both themes and checked the real destinations. No marketing-site or logo changes.
+- **First-run and invites:** Accounts labels untouched starter examples; newly added accounts are distinct. Browser account lifecycle and invitation journeys were exercised. Closed registration now offers recovery instructions without bypassing account setup.
+- **Analytics:** Provider refresh is guarded by the verified source owner. Manual records remain intact. The unscoped legacy route no longer receives the browser's refresh; distinct-user backend checks cover the new boundary. No live provider verification.
+- **Security and deferred work:** Reviewed the 28 redacted scanner matches from the prior branch; no production credential was identified among them. [Ordered Carousel media](../../openspec/changes/carousel-media-assets/proposal.md) is an implementation contract, not an upload feature yet. Shared WhatsApp, hosted publishing, full sample isolation, and growth modules remain open. Voice and audio are on hold.

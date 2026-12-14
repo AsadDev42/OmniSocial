@@ -44,3 +44,19 @@ Owner reference: [@baqar.dev's reel](https://www.instagram.com/reel/Dg5Kf_tBDqY/
 | [Gitleaks](https://github.com/gitleaks/gitleaks) 8.26.0 | Redacted Git history and tracked-tree scans. | Scan completed; manual classification remains required. An automated match does not prove a live credential. Keep raw values and detailed findings out of the public repo. Rotate confirmed exposed credentials and prevent recurrence before calling the security check clear. |
 
 These supplement, not replace, first-time user journeys, permissions, real-provider verification, and the independent rejection review.
+
+### Dec 14 follow-up: Gitleaks match triage
+
+A second redacted history scan on `d2d513a0f5811af1916b5c9bb5e2fb91dbbcb41d` reproduced 28 matches. Reviewed each matched line and its use in the source at the matching commit: 26 synthetic test or loopback QA values, one browser session-storage key, and one generated index metadata match. No production credential was identified among these matches. No real calls or token validation were attempted, no secret values were published, and no broad rule suppression was added. This does not cover deployment environment variables, private provider settings, issue text, external logs or accounts.
+
+
+### Overview Bento: local browser evidence
+- `CHROMIUM_PATH=/tmp/chromium python scripts/qa_workspace_views.py` exercises 320, 390, 768, 1024 and 1440px in both themes with synthetic empty and populated workspaces. It checks overflow, content-width track selection, keyboard order from New post to View queue, original record editing, the three Planner filters, follow-ups and Analytics.
+- The baseline places the already-existing controls in separate global-width grids and repeats the follow-up destination in the priority shortcuts. The new Overview measures its available width, leaves a full-width rollup, and offers one dedicated due follow-up shortcut. No provider was called.
+- Actual desktop 200% browser zoom and hosted role-specific verification were not run for this slice; viewport-width coverage is not equivalent to either.
+
+### Integrated requirements-first pass
+
+- Backend: 455 passed, 0 failed. Six OpenSpec changes passed strict validation: Reel, Carousel (design only), Overview, invite recovery, guarded analytics and growth workspace (planning only).
+- Local browser: Overview and workspace design regressions passed at 320/390/768/1024/1440 in both themes. Reel, Team invite, and Analytics CSV journeys were exercised at 390 and 1440. Accounts lifecycle passed including visible sample labelling, add/reload, and unchanged exact-account behavior. No real provider or off-device hosted connection was exercised.
+- Mobile Lighthouse on the integrated local Overview: performance 81 and automated accessibility 100, LCP 4.9 s. This is a lab result, not a confirmed speed improvement or complete accessibility sign-off.

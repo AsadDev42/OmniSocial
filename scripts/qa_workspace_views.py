@@ -26,12 +26,12 @@ def post(id, status):
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"),
                                args=["--no-sandbox", "--disable-dev-shm-usage"])
-    for width in (320,390,1440):
+    for width in (320,390,768,1024,1440):
         for theme in ("light","dark"):
             c = browser.new_context(viewport={"width":width,"height":920},color_scheme=theme,
                                     service_workers="block", reduced_motion="reduce")
             c.route("**/*", serve)
-            c.add_init_script('if (!localStorage.getItem("sm-posts")) localStorage.setItem("sm-posts", JSON.stringify('+json.dumps([post(i,k) for i,k in enumerate(["draft","review","ready"],1)])+'));')
+            c.add_init_script('if (!localStorage.getItem("sm-posts")) localStorage.setItem("sm-posts", JSON.stringify('+json.dumps([post(i,k) for i,k in enumerate(["draft","review","ready"],1)] + [dict(post(4,"draft"),text="X"*1000)])+'));')
             page = c.new_page()
             page.clock.set_fixed_time(datetime(2027,1,4,12,tzinfo=timezone.utc))
             errors=[]
@@ -43,9 +43,31 @@ with sync_playwright() as p:
                 assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), (width,theme,route)
             page.goto(BASE+"#dashboard")
             expect(page.locator("#dash-title")).to_have_text("Overview")
+            grid = page.locator(".overview-grid")
+            assert grid.evaluate("el => getComputedStyle(el).gridTemplateColumns.split(' ').length") == (2 if grid.bounding_box()["width"] >= 752 else 1)
+            expect(page.locator("#s-dashboard [data-outreach-due]")).to_have_count(1)
+            new_post = page.locator("#s-dashboard").get_by_role("button",name="New post",exact=True)
+            new_post.focus()
+            page.keyboard.press("Tab")
+            expect(page.get_by_role("button",name="View queue",exact=True)).to_be_focused()
+            page.keyboard.press("Enter")
+            expect(page.locator("#q-filter")).to_have_value("")
+            page.goto(BASE+"#dashboard")
+            page.locator('#dash-next [data-post-id="1"]').get_by_role("button",name="Edit",exact=True).click()
+            expect(page.locator("#p-text")).to_have_value("Test draft post")
+            page.goto(BASE+"#dashboard")
+            page.get_by_role("button",name="Ready to publish",exact=False).click()
+            expect(page.locator("#q-filter")).to_have_value("ready")
+            page.goto(BASE+"#dashboard")
+            page.get_by_role("button",name="In review",exact=False).click()
+            expect(page.locator("#q-filter")).to_have_value("review")
+            page.goto(BASE+"#dashboard")
+            page.get_by_role("button",name="Open analytics",exact=True).click()
+            expect(page.locator("#s-analytics")).to_be_visible()
+            page.goto(BASE+"#dashboard")
             page.get_by_role("button",name="Open drafts",exact=False).click()
             expect(page.locator("#q-filter")).to_have_value("draft")
-            expect(page.locator("#posts [data-post-id]")).to_have_count(1)
+            expect(page.locator("#posts [data-post-id]")).to_have_count(2)
             expect(page.locator("#posts")).to_contain_text("Test draft post")
             page.locator('#s-queue [data-plan-view="review"]').click()
             expect(page.locator("#q-filter")).to_have_value("review")
@@ -60,7 +82,7 @@ with sync_playwright() as p:
             expect(page.locator('#cal [data-date="2027-01-06"]').first).to_be_visible()
             page.locator('#s-calendar [data-plan-view="queue"]').click()
             expect(page.locator("#q-filter")).to_have_value("")
-            expect(page.locator("#posts [data-post-id]")).to_have_count(3)
+            expect(page.locator("#posts [data-post-id]")).to_have_count(4)
             page.goto(BASE+"#dashboard")
             page.get_by_role("button",name="Follow-ups due",exact=False).click()
             expect(page.locator("#o-filter")).to_have_value("due")
@@ -77,4 +99,18 @@ with sync_playwright() as p:
             expect(page.locator("#record-metrics-title")).to_be_focused()
             assert not errors,errors
             print(f"{width}px {theme}: planner, review, overview routing, outreach, WhatsApp and metrics reached")
+            c.close()
+
+    for width in (320,390,768,1024,1440):
+        for theme in ("light","dark"):
+            c = browser.new_context(viewport={"width":width,"height":900}, color_scheme=theme, service_workers="block")
+            c.route("**/*", serve)
+            c.add_init_script('localStorage.setItem("sm-posts", "[]");')
+            page = c.new_page()
+            page.goto(BASE+"#dashboard")
+            expect(page.locator("#dash-next")).to_contain_text("No posts yet.")
+            expect(page.locator("#dash-next [data-post-id]")).to_have_count(0)
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            page.locator("#s-dashboard").get_by_role("button",name="New post",exact=True).click()
+            expect(page.locator("#p-text")).to_be_visible()
             c.close()
