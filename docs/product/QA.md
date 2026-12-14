@@ -32,3 +32,15 @@ Baseline: draft PR #3 at `5dfcc7e0e8fe42dcbeb8bd71aca04252fcf57af4`. This round 
 ## Bento layout review (planned)
 
 Use the [Overview acceptance cases](UI.md#bento-layout-overview-first). Track this as not run until the actual layout is exercised. Reject if any previously reachable workflow, keyboard sequence, or mobile layout regresses.
+
+## Dec 14: pre-release technical tools
+
+Owner reference: [@baqar.dev's reel](https://www.instagram.com/reel/Dg5Kf_tBDqY/). Runs below used draft commit `7730111a59371107ffdeed098146cc77e3bf80c5`. No production traffic, provider messages, or credential validation.
+
+| Tool | What ran | Result and limit |
+|---|---|---|
+| [Autocannon](https://github.com/mcollina/autocannon) 8.0.0 | Loopback GET /health, disposable SQLite instance, scheduler off. Warm-up at 10 HTTP connections, then 100 connections. | At 100 connections: 103,472 HTTP 2xx responses in 11.03 s, zero HTTP failures/timeouts and p99 21 ms. This is a health-endpoint benchmark, not 100 people posting, uploading, or using Inbox. Measure representative authorized staging journeys before making a capacity claim. |
+| [Lighthouse](https://developer.chrome.com/docs/lighthouse/overview) 12.8.2 | Mobile simulation on the local Overview, with a separate repeat without the load run. | Initial performance 71/100; isolated repeat 80/100, LCP 5.0 s. Automated accessibility 100 in both, not a full accessibility pass. The largest element in the initial audit was the Overview subtitle. Investigate first render, stylesheet blocking and content hydration; recheck production separately. |
+| [Gitleaks](https://github.com/gitleaks/gitleaks) 8.26.0 | Redacted Git history and tracked-tree scans. | Scan completed; manual classification remains required. An automated match does not prove a live credential. Keep raw values and detailed findings out of the public repo. Rotate confirmed exposed credentials and prevent recurrence before calling the security check clear. |
+
+These supplement, not replace, first-time user journeys, permissions, real-provider verification, and the independent rejection review.
