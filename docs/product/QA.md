@@ -21,3 +21,10 @@ Baseline: draft PR #3 at `5dfcc7e0e8fe42dcbeb8bd71aca04252fcf57af4`. This round 
 - Original shared design regression: 22 routes at five widths and in both themes. WhatsApp readiness/boundary checks use synthetic responses and never send.
 - Separate baseline checks: 16 selected Team backend tests; 198 companion tests and 55 stub smoke checks. These are not live provider results. Seven existing publishing/analytics scripts passed; three old fixture assumptions remain open. No need to sum overlapping tests.
 - Independent release review remains open; earlier 48-pass work is tracked separately. Browser checks this round were Chromium, not Safari or a physical device.
+
+## Human-touch review, after core flow acceptance
+
+- Ask a new creator to complete a real journey without coaching. Can they predict the outcome from the labels, explain what happened, and recover from an error? Reject copy that sounds friendly but hides the failure or next step.
+- Review empty and populated screens, long content, both themes, narrow screens and keyboard navigation. Reject decorative variation that shifts controls, obscures status, or changes a familiar action.
+- If creative audio treatment is implemented, compare untreated and treated output at comparable loudness on phone speakers and headphones. Check intelligibility, caption accuracy and a usable Clean option. Verify that Calls and Inbox never get simulated background audio and that AI disclosure and human handoff remain clear.
+- Record verdicts and evidence per surface. This checklist is an acceptance requirement, not a record of executed QA.

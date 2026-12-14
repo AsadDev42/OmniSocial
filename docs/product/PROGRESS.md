@@ -11,3 +11,8 @@ This batch targets the existing workspace, not the approved logo or marketing we
 - **Next implementation:** finish media upload → per-destination preview → Ready gate, followed by separating first-run example accounts from own accounts. Test recreate/edit, cross-channel and server paths before touching delivery. Next separately build the shared WhatsApp journey from the authorized inbox to a reply receipt, not another dashboard link.
 
 Update this file after each batch. Mark each module fixed, partial, blocked or not started, list tests actually run, and do not mark an entire release ready from local-only evidence.
+
+## Dec 14: Human-touch design direction
+
+- **Documented:** owner feedback, Pinterest interaction references, natural English UI examples and acceptance checks in [Human touch](HUMAN-TOUCH.md).
+- **Planned, not implemented:** final copy and visual craft review after each core flow is usable; optional audio treatment for creative exports only. No change to production voice calls, generated audio, logo or website.

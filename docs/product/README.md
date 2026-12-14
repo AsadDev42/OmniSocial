@@ -10,6 +10,7 @@ Start here before changing OmniSocial. The product's marketing website and appro
 | [FEATURES](FEATURES.md) | Existing and planned functionality, essential actions and completion checks |
 | [FLOWS](FLOWS.md) | Start-to-finish workflows grouped by job |
 | [UI](UI.md) | Shared primitives, navigation and state rules |
+| [Human touch](HUMAN-TOUCH.md) | Natural English, visual direction, and optional creative audio treatment |
 | [SKILLS](SKILLS.md) | Skills used, what they changed, and verification limits |
 | [COMPETITORS](COMPETITORS.md) | Direct competitors, specialist references, and product decisions |
 | [QA](QA.md) | Evidence register: product, technical and independent rejection criteria |
