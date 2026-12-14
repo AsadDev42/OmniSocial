@@ -10,6 +10,7 @@ const crypto = require('crypto');
 const { hashPasswordAsync, verifyPasswordAsync, signToken, verifyToken, dummyHash } = require('./auth');
 const { karachiNowString, getSchedulerState, POST_TIMEZONES, zonedToday, postDueKarachi, effectiveText, VERIFY_DELIVERY_PREFIX, needsDeliveryVerification, queueDetailInEnglish } = require('./scheduler'); // Cycle 15 (399/409)
 const { loadKey } = require('./crypto-box');
+const { registerWhatsAppInbox } = require('./whatsapp-inbox');
 const { registerConnectTeam, ensureWorkspace, memberRole, audit, secretUrlOk } = require('./connect-team');
 
 const PLATFORMS = ["Instagram", "Facebook Page", "Facebook Group", "LinkedIn Profile", "LinkedIn Page", "YouTube", "TikTok", "X (Twitter)", "Threads", "Pinterest", "Snapchat", "WhatsApp Business", "Telegram Channel", "Discord", "Reddit", "Google Business Profile", "Bluesky", "Mastodon", "Tumblr"];
@@ -3222,6 +3223,8 @@ function createApp(db, options = {}) {
        WHERE share_id = ? ORDER BY id`).all(row.id);
     res.json({ share_link: shareLinkView(row), comments });
   });
+
+  registerWhatsAppInbox(app, db, { requireAuth, env: options.whatsappInboxEnv, fetchImpl: options.whatsappInboxFetch });
 
   // Social connections + team workspaces (connect-team.js)
   registerConnectTeam(app, db, {

@@ -144,10 +144,11 @@ class MemoryConversations implements ConversationRepository {
     return id ? this.findById(id) : null;
   }
 
-  async list(): Promise<Conversation[]> {
-    return [...this.byId.values()]
+  async list(limit?: number): Promise<Conversation[]> {
+    const rows = [...this.byId.values()]
       .map((c) => ({ ...c }))
-      .sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt));
+      .sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt) || a.id.localeCompare(b.id));
+    return rows.slice(0, limit);
   }
 
   async update(id: string, patch: ConversationPatch): Promise<Conversation | null> {
@@ -175,11 +176,12 @@ class MemoryMessages implements MessageRepository {
     return message ? { ...message } : null;
   }
 
-  async listByConversation(conversationId: string): Promise<WhatsAppMessage[]> {
-    return [...this.byId.values()]
+  async listByConversation(conversationId: string, latestLimit?: number): Promise<WhatsAppMessage[]> {
+    const rows = [...this.byId.values()]
       .filter((m) => m.conversationId === conversationId)
       .map((m) => ({ ...m }))
-      .sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+      .sort((a, b) => a.timestamp.localeCompare(b.timestamp) || a.id.localeCompare(b.id));
+    return latestLimit === undefined ? rows : rows.slice(Math.max(0, rows.length - latestLimit));
   }
 
   async updateStatus(id: string, status: MessageStatus): Promise<WhatsAppMessage | null> {

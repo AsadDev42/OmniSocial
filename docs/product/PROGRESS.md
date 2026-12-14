@@ -6,7 +6,7 @@ This batch targets the existing workspace, not the approved logo or marketing we
 
 - **Fixed:** shared dropdown spacing and forced-colors fallback; populated mobile Team invitation actions; corrected WhatsApp copy to distinguish the owner companion from a real team inbox; Accounts and Compose now show a native picker for all 19 supported platforms.
 - **Verified locally:** exact cross-channel preview; same record after Queue and Calendar reload; manual analytics/CSV; two-session team invitations and independent assignment; WhatsApp draft handoff without sending.
-- **Open product blockers:** multi-asset upload, required media for Ready, first-run account onboarding, live analytics on screen, closed-registration invite journey, shared WhatsApp team access, hosted provider credentials/delivery, and legacy fixture review.
+- **Open product blockers:** multi-asset upload, required media for Ready, first-run account onboarding, live analytics on screen, closed-registration invite journey, shared WhatsApp assignment and reply, hosted provider credentials/delivery, and legacy fixture review.
 - **Requirements added, not shipped:** GoHighLevel-class campaign/ads, funnel and website builders with custom-code mode, AI DMs and voice agents, and account-triggered competitor discovery. [Growth OpenSpec proposal](../../openspec/changes/plan-growth-workspace/proposal.md).
 - **Next implementation:** finish media upload → per-destination preview → Ready gate, followed by separating first-run example accounts from own accounts. Test recreate/edit, cross-channel and server paths before touching delivery. Next separately build the shared WhatsApp journey from the authorized inbox to a reply receipt, not another dashboard link.
 
@@ -27,3 +27,7 @@ See the [module build plan](BUILD-PLAN.md) for the sequence and product acceptan
 - **First-run and invites:** Accounts labels untouched starter examples; newly added accounts are distinct. Browser account lifecycle and invitation journeys were exercised. Closed registration now offers recovery instructions without bypassing account setup.
 - **Analytics:** Provider refresh is guarded by the verified source owner. Manual records remain intact. The unscoped legacy route no longer receives the browser's refresh; distinct-user backend checks cover the new boundary. No live provider verification.
 - **Security and deferred work:** Reviewed the 28 redacted scanner matches from the prior branch; no production credential was identified among them. [Ordered Carousel media](../../openspec/changes/carousel-media-assets/proposal.md) is an implementation contract, not an upload feature yet. Shared WhatsApp, hosted publishing, full sample isolation, and growth modules remain open. Voice and audio are on hold.
+
+### WhatsApp Inbox in the platform
+
+The existing WhatsApp screen now opens with an in-app conversation list and thread. The backend binds one configured companion installation to one workspace and checks active member roles before serving customer data. The inbox is read-only; team assignment, manual replies and takeover remain open, and a hosted WhatsApp number has not been verified. The marketing site and approved logo are unchanged.

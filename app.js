@@ -843,7 +843,8 @@ function openSection(name,{mode="push",scroll=true,queueScope=null}={}){
   ({dashboard:renderDash,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,
     accounts:renderAccounts,analytics:renderStats,whatsapp:renderWhatsApp,library:()=>{renderBio();renderMediaLinks();renderCustomItems();renderLibrary();}}[page]||(()=>{}))();
   if(["outreach","dashboard"].includes(page)&&backend.token)refreshOutreachBlocks();
-  if(page==="whatsapp")checkWhatsApp();
+  if(page==="whatsapp"){checkWhatsApp();window.OmniWhatsAppInbox?.enter();}
+  else window.OmniWhatsAppInbox?.leave();
   if(page==="connect")loadConnections();
   if(page==="team")loadTeam();
   if(page==="queue"){loadPublishQueue();loadShareLinks();if(backend.token)refreshWorkspaceOnFocus();}
@@ -3474,10 +3475,12 @@ async function loadWorkspaces(){
   return workspaces;
 }
 async function switchWorkspace(id){
+  window.OmniWhatsAppInbox?.leave();
   workspaceId=+id||null;teamOwnerInfo=null;teamMembers=[];paintInviteOut();
   try{workspaceId?localStorage.setItem("sm-workspace-id",String(workspaceId)):localStorage.removeItem("sm-workspace-id")}catch(e){}
   const cur=workspaces.find(w=>w.id===workspaceId);if(cur)myRole=cur.role;
   await loadTeam();await loadConnections();
+  if(document.getElementById("s-whatsapp")?.classList.contains("active"))void window.OmniWhatsAppInbox?.enter();
 }
 async function mergeTeamPosts(){
   const seq=++loadSeq.merge;
@@ -5700,6 +5703,7 @@ function syncDone(what){
 function beSave(){return store.set("sm-backend",backend);}
 let authEpoch=0;
 function clearWorkspaceSession(){
+  window.OmniWhatsAppInbox?.leave();
   authEpoch++;clearWorkspaceDraftStorage();
   const composer=collectComposerDraft(),editingTeam=editId&&posts.some(p=>p.id===editId&&p.workspace_id);
   const personalStash=preEditDraft&&!preEditDraft.workspace?preEditDraft:store.get("sm-composer-draft-v2",null);
@@ -5723,6 +5727,7 @@ function clearWorkspaceSession(){
   document.getElementById("share-created")?.remove();
   cmdCache=null;cmdItems=[];renderConnect();renderTeam();renderComposerWorkspace();
   renderPosts();renderCal();renderDash();renderMediaLinks();renderNavCounts();paintDraftState();
+  if(currentSection==="whatsapp")window.OmniWhatsAppInbox?.enter();
 }
 window.addEventListener("storage",event=>{
   if(event.key!=="sm-backend"||!backend.token)return;

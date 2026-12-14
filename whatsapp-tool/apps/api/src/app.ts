@@ -30,6 +30,7 @@ import { CheckoutFlowService } from "./store/checkout.flow";
 import type { Repositories } from "./db/repositories";
 import { InboxService } from "./inbox/inbox.service";
 import { inboxRouter } from "./inbox/inbox.routes";
+import { omniInboxRouter } from "./inbox/omni-inbox.routes";
 import { EventHub } from "./ws/event-hub";
 import { AssistantService } from "./ai/assistant";
 import { PaymentsService } from "./ai/payments.service";
@@ -277,6 +278,7 @@ export function buildApp(deps: AppDeps): BuiltApp {
   app.use("/auth", authRouter(auth, deps.repos));
   app.use("/webhooks", webhookLimiter);
   app.use(whatsappRouter(whatsapp, inbox)); // serves /webhooks/whatsapp
+  app.use("/internal/omni-inbox", apiLimiter, omniInboxRouter(deps.repos));
   app.use("/inbox", apiLimiter, inboxRouter(auth, inbox));
   app.use("/store", apiLimiter, storeRouter(auth, store, deps.config, deps.repos));
   app.use("/ai", apiLimiter, aiRouter(auth, assistant, payments, deps.repos));

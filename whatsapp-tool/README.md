@@ -325,3 +325,27 @@ structured app that can be split later.
    photo matching, payment verification with the mandatory human gate.
 5. **Hardening (done):** this release. Rate limits, monitoring endpoints,
    audit log, backups, config validation, takeover hard stop, docs.
+
+### Optional same-app OmniSocial inbox (read-only)
+
+Only enable the companion bridge on a deployment and database dedicated to
+**one** OmniSocial workspace. The WhatsApp database is not multi-tenant. Do not
+reuse or repoint a database to a different workspace or share its service secret.
+Set matching server-side values on both services:
+
+- `OMNI_WHATSAPP_SERVICE_KEY`: an independently generated random key (e.g. 64 hex
+  characters). Never reuse the owner password/JWT secret or expose it to web code.
+- `OMNI_WHATSAPP_WORKSPACE_ID`: the assigned positive numeric workspace ID.
+- `OMNI_WHATSAPP_INSTALLATION_ID`: a unique identifier for this deployment.
+
+The bridge requires `Authorization: Bearer …`, `X-Omni-Workspace-Id`, and
+`X-Omni-Installation-Id` on each request, and returns no rows without the
+configured credentials and exact identity match. Use HTTPS outside local tests.
+
+- `GET /internal/omni-inbox/conversations` returns `{ conversations }` (100 newest).
+- `GET /internal/omni-inbox/conversations/:id/messages` returns `{ messages }`
+  (100 latest in chronological order).
+
+No phone-number or attachment metadata is returned. Message bodies are plain
+text and limited to 4,096 characters; render as text, not HTML. The bridge
+does not send, mark read, or alter bot takeover; it does not add browser CORS.

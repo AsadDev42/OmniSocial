@@ -454,7 +454,8 @@
 
 
   <section id="s-whatsapp" class="section">
-    <div class="pagehead"><div><h2 class="pagetitle">WhatsApp automation</h2><p class="sub">The separate owner dashboard handles replies, templates and orders. OmniSocial team members cannot view or answer these conversations from here.</p></div></div>
+    <div class="pagehead"><div><h2 class="pagetitle">WhatsApp</h2><p class="sub">Read conversations in your workspace. Manage the connection and automation below.</p></div></div>
+    <div id="wa-inbox-mount"></div>
     <div class="panel wa-setup" data-wa-state="unchecked">
       <div class="wa-setup-head"><div><h3>Connect the companion service</h3>
         <p class="hintline">Live messages require a verified number in Meta WhatsApp Business.</p></div>
@@ -480,7 +481,7 @@
     </details>
     <details class="wa-guide"><summary>What the companion inbox can do</summary>
     <div class="list">
-      <div class="item"><div class="main"><div class="title">Owner inbox</div><div class="desc">With a live connection, incoming messages appear in the companion dashboard. It does not currently share access with OmniSocial teams.</div></div></div>
+      <div class="item"><div class="main"><div class="title">Owner inbox</div><div class="desc">A configured workspace can read conversations above. Use the companion dashboard to reply, manage orders, or change automation.</div></div></div>
       <div class="item"><div class="main"><div class="title">Reply drafts</div><div class="desc">In draft mode, approve replies before they are sent.</div></div></div>
       <div class="item"><div class="main"><div class="title">Shopping in chat</div><div class="desc">Customers can browse products and build a cart in WhatsApp. Orders require your confirmation.</div></div></div>
       <div class="item"><div class="main"><div class="title">Payment review</div><div class="desc">Compare the payment screenshot against the order amount and time. Orders require approval.</div></div></div>
@@ -770,5 +771,6 @@
 <script src="backend/vendor/post-media.js" defer></script>
 <script src="app.js" defer></script>
 <script src="workspace.js" defer></script>
+<script src="whatsapp-inbox.js" defer></script>
 </body>
 </html>

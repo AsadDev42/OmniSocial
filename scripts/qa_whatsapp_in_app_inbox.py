@@ -1,0 +1,114 @@
+"""Two real loopback servers; the only synthetic input is an inbound customer event."""
+from pathlib import Path
+from subprocess import Popen, PIPE
+from urllib.parse import urlparse
+from urllib.request import Request, urlopen
+import json
+import os
+
+from playwright.sync_api import sync_playwright, expect
+
+root = Path(__file__).resolve().parents[1]
+password = "Synthetic-Inbox-QA-41"
+env = dict(os.environ, NO_PROXY="127.0.0.1,localhost", no_proxy="127.0.0.1,localhost", NODE_USE_ENV_PROXY="0")
+env.pop("NODE_OPTIONS", None)
+proc = Popen(
+    ["node", "--import", "./whatsapp-tool/node_modules/tsx/dist/loader.mjs",
+     "whatsapp-tool/apps/api/tests/run-omni-inbox-browser-fixture.ts"],
+    cwd=root, env=env, stdin=PIPE, stdout=PIPE, text=True, bufsize=1
+)
+
+def wait_line(prefix):
+    for line in proc.stdout:
+        if line.startswith(prefix):
+            return line.strip().removeprefix(prefix)
+    raise RuntimeError("Inbox fixture terminated before " + prefix)
+
+try:
+    port = wait_line("INBOX_FIXTURE_PORT=")
+    base = "http://127.0.0.1:" + port
+    def post(path, payload, token=None):
+        headers = {"Content-Type": "application/json"}
+        if token:
+            headers["Authorization"] = "Bearer " + token
+        with urlopen(Request(base + "/api/" + path, data=json.dumps(payload).encode(), headers=headers), timeout=5) as response:
+            return json.load(response)
+    users = {}
+    for role in ("owner", "editor", "viewer"):
+        email = role + "@example.invalid"
+        users[role] = post("auth/register", {"name": role, "email": email, "password": password})
+        if role != "owner":
+            invite = post("workspaces/1/invite", {"email": email, "role": role}, users["owner"]["token"])
+            post("workspaces/1/accept", {"token": invite["invite_token"]}, users[role]["token"])
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"), args=["--no-sandbox", "--disable-dev-shm-usage"])
+        for width, role in ((390, "editor"), (1440, "owner"), (1440, "viewer")):
+            ctx = browser.new_context(viewport={"width": width, "height": 950}, is_mobile=width == 390, has_touch=width == 390, service_workers="block")
+            calls = []
+            def route(r):
+                url = urlparse(r.request.url)
+                if url.netloc != "127.0.0.1:" + port:
+                    return r.abort()
+                if url.path.startswith("/api/"):
+                    if "/whatsapp/inbox" in url.path:
+                        calls.append((r.request.method, url.path))
+                    return r.continue_()
+                f = root / (url.path.strip("/") or "index.html")
+                return r.fulfill(path=f) if f.is_file() else r.fulfill(status=404)
+            ctx.route("**/*", route)
+            p = ctx.new_page()
+            p.set_default_timeout(6500)
+            status = p.locator("#wa-inbox-status")
+            picker = p.locator("#wa-inbox-workspace")
+            thread = p.locator("#wa-inbox-thread")
+            p.goto(base + "/#whatsapp")
+            expect(status).to_contain_text("Sign in to view")
+            assert not calls
+            p.locator("#wa-inbox-signin").click()
+            p.locator("#be-url").fill(base)
+            p.locator("#be-email").fill(role + "@example.invalid")
+            p.locator("#be-pass").fill(password)
+            with p.expect_response(lambda r: r.url.endswith("/api/auth/login")) as login:
+                p.get_by_role("button", name="Sign in", exact=True).click()
+                if p.locator("#ask-dialog").is_visible():
+                    p.locator("#ask-ok").click()
+            assert login.value.status == 200
+            p.wait_for_function("() => !!JSON.parse(localStorage.getItem('sm-backend')||'{}').token")
+            p.goto(base + "/#whatsapp")
+            p.reload()
+            expect(picker.locator("option[value='1']")).to_have_count(1)
+            picker.select_option("1")
+            if role != "viewer":
+                if role == "editor":
+                    expect(status).to_contain_text("No WhatsApp conversations yet")
+                    proc.stdin.write("seed\n")
+                    proc.stdin.flush()
+                    wait_line("INBOX_SEEDED")
+                    p.locator("#wa-inbox-refresh").click()
+                p.get_by_role("button", name="Browser QA contact", exact=False).click()
+                expect(thread).to_contain_text("<strong>Can I get an update?</strong>")
+                expect(thread).to_contain_text("Received")
+                expect(thread.locator("strong")).to_have_count(0)
+                assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                assert not p.evaluate("JSON.stringify(localStorage).includes('Can I get an update?')")
+                if role == "editor":
+                    picker.select_option("2")
+                    expect(status).to_contain_text("isn’t connected to this workspace")
+                    expect(thread).to_be_empty()
+                    expect(p.get_by_role("button", name="Browser QA contact", exact=False)).to_have_count(0)
+                    picker.select_option("1")
+                    p.get_by_role("button", name="Browser QA contact", exact=False).click()
+                    expect(thread).to_contain_text("Can I get an update?")
+                p.evaluate("openSection('dashboard')")
+                expect(thread).to_be_empty()
+            else:
+                expect(status).to_contain_text("don’t have access")
+                expect(thread).to_be_empty()
+                assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert calls and all(method == "GET" for method, _ in calls)
+            print(width, role, "PASS real local Inbox HTTP", flush=True)
+            ctx.close()
+finally:
+    proc.terminate()
+    proc.wait(timeout=10)

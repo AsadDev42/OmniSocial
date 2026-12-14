@@ -61,3 +61,9 @@ A second redacted history scan on `d2d513a0f5811af1916b5c9bb5e2fb91dbbcb41d` rep
 - Local browser: Overview and workspace design regressions passed at 320/390/768/1024/1440 in both themes. Reel, Team invite, and Analytics CSV journeys were exercised at 390 and 1440. Accounts lifecycle passed including visible sample labelling, add/reload, and unchanged exact-account behavior. No real provider or off-device hosted connection was exercised.
 - Mobile Lighthouse on the integrated local Overview: performance 81 and automated accessibility 100, LCP 4.9 s. This is a lab result, not a confirmed speed improvement or complete accessibility sign-off.
 - Guarded Analytics browser replay used synthetic provider responses at 390 and 1440px. Legacy no-POST, scoped chart/CSV refresh, manual record preservation and expired-session recovery passed. One authenticated seeded mobile Analytics state widened to 469px at a 390px device width. The overflow is open; it is not evidence that the mobile Analytics layout is cleared.
+
+### In-app WhatsApp read path
+
+Run `CHROMIUM_PATH=/path/to/chromium python scripts/qa_whatsapp_in_app_inbox.py` after installing the backend and companion dependencies and building `@wat/shared`. This starts both actual applications on loopback and injects a synthetic event through the companion's inbound handler. It does not intercept Inbox API responses or contact a WhatsApp provider.
+
+Product exit criteria beyond this test: configure the actual workspace and WhatsApp installation in staging, receive a real test message, allow team assignment and scoped replies without silently resuming the bot, and verify provider receipts in the same thread. The draft does not meet those criteria yet.

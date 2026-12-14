@@ -25,3 +25,7 @@ A creator should be able to connect an account once, select the exact destinatio
 4. Run Product QA first from a real UI entry point, including missing basic actions like Upload media. Then run technical checks for persistence, compatibility, permissions, accessibility, keyboard and mobile layouts; label synthetic and provider-backed results separately.
 5. For each completed release slice, require an independent rejection review with real evidence. Use owner, operator, creator, investor and failure-seeking perspectives across the review program. Track new passes separately from older runs; never use historical counts or automated scripts as newly completed independent passes.
 6. Update the [feedback log](FEEDBACK.md), [progress](PROGRESS.md), and [QA evidence](QA.md) together. No production-ready sign-off without authorized hosted evidence for the provider and workflows being released.
+
+### Shared WhatsApp next gate
+
+Keep the working Inbox entry in OmniSocial. The read path is separate from the write contract: agree assignment ownership and roles, manual reply and bot takeover behavior, provider-window/template rules, and receipt persistence before adding a send action. Test authorized and unauthorized team members against a real staging number before claiming the entire workflow is ready.
