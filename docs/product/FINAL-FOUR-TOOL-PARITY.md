@@ -109,3 +109,7 @@ The existing Playbook comparison, CSV and Composer draft handoff now share the e
 ### Dec 15 PUB-05 scoped Calendar feed preview
 
 Calendar now owns the feed preview; Compose and Queue link into it. The preview scopes posts to one workspace, platform and account, omits Instagram Stories and maintains the existing Calendar scheduling and Compose edit paths. [Browser evidence](QA-CALENDAR-FEED-GRID.md). Provider-sourced feed and direct grid reordering are not claimed.
+
+### Dec 15 PUB-01 queue slot conflict scope
+
+Composer's next queue time now isolates Personal and Team schedule conflicts for the exact platform and account, and excludes the saved post currently being edited. The loopback Week journey checks both workspaces with the same handle. This is a suggested time, not a reservation or automatic delivery. Per-channel slot templates, queue pause and real duplicate-free provider delivery stay open.
