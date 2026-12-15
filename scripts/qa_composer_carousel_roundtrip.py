@@ -32,6 +32,7 @@ with sync_playwright() as pw:
             return request.fulfill(path=path) if path.is_file() else request.fulfill(status=404)
 
         context.route('**/*', route)
+        context.add_init_script('''if (!localStorage.getItem('sm-accounts-list')) localStorage.setItem('sm-accounts-list',JSON.stringify([{name:'Instagram',user:'@composer_test'},{name:'LinkedIn Profile',user:'@carousel_test'}]));''')
         page = context.new_page()
         page.set_default_timeout(7000)
         page.goto(base + '#composer', wait_until='load')

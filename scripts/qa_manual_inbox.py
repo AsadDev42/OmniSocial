@@ -35,11 +35,13 @@ with sync_playwright() as pw:
   add(p,'  ');expect(L('#toast')).to_contain_text('Enter the message')
   add(p,'Unknown recipient and sender','', '')
   expect(L('#toast')).to_contain_text('Choose the exact receiving account')
-  add(p,'Unknown sender','', '@pixel_2tech');expect(L('#toast')).to_contain_text('Enter the sender')
+  expect(L('#in-account option')).to_have_count(1)
   assert not read(p)
   c.close()
   seed={'sm-accounts-list':[dict(name='Instagram — Synthetic Alpha',user='@alpha'),dict(name='Instagram — Synthetic Beta',user='@beta')]}
   c,p,requests=setup(b,w,seed);L=p.locator
+  add(p,'Unknown sender','', '@alpha');expect(L('#toast')).to_contain_text('Enter the sender')
+  assert not read(p)
   add(p,'Same synthetic incoming text','@same','@alpha')
   L('#in-type').select_option('comment')
   add(p,'Same synthetic incoming text','@same','@beta')
@@ -88,6 +90,23 @@ with sync_playwright() as pw:
   L('#toast').get_by_role('button',name='Undo').click();expect(bb).to_be_visible()
   p.reload();expect(bb).to_be_visible()
   assert not requests
+  p.get_by_role('button',name='Go to manual inbox',exact=True).click()
+  expect(p).to_have_url(base+'#inbox')
+  expect(L('#manual-inbox-title')).to_be_focused()
+  p.reload()
+  expect(L('#manual-inbox-title')).to_be_focused()
+  p.get_by_role('button',name='Go to workspace WhatsApp conversations').click()
+  expect(p).to_have_url(base+'#whatsapp')
+  expect(L('#wa-inbox-title')).to_be_visible()
+  p.get_by_role('button',name='Go to Manual inbox',exact=True).click()
+  expect(p).to_have_url(base+'#inbox')
+  expect(L('#manual-inbox-title')).to_be_focused()
+  p.go_back()
+  expect(L('#wa-inbox-title')).to_be_visible()
+  p.go_back()
+  expect(L('#manual-inbox-title')).to_be_focused()
+  # Only the existing loopback companion status probe may be attempted; all external requests are blocked above.
+  assert set(requests) <= {'localhost:4000'}, requests
   print(w,'PASS account and sender required, DM/comment, isolated account filters, readable mobile actions, draft/copy/closed record and explicit reopen, reload and Undo',flush=True)
   c.close()
  b.close()

@@ -15,5 +15,13 @@
     } catch {}
     return local ? issue : 'A Reel or Short needs a direct MP4, MOV, M4V or WebM link before it can be marked Ready on the server.';
   }
-  return { readinessIssue };
+  function automatedDeliveryIssue(post) {
+    // The legacy delivery payload contains one media link only. Until a
+    // provider is verified with an authorized ordered manifest, fail closed.
+    if (String(post.post_type || '').trim().toLowerCase() === 'carousel') {
+      return 'Automatic carousel publishing is not available. Publish manually from the original files, with all slides in order.';
+    }
+    return readinessIssue(post);
+  }
+  return { readinessIssue, automatedDeliveryIssue };
 });

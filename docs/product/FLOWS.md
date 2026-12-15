@@ -53,3 +53,7 @@ Dec 15. A workspace manager opens Queue, chooses More and Share with client, con
 - Scheduler → BulkPublish channel discovery → exact verified ID or explicit provider handle/username → create/submit. A lone platform match, a missing identity, or a display-name-only match stops before submission.
 - WhatsApp reply → matching companion receipt → known draft/test, accepted, or delivered/read state. A test reply survives reload as "Test reply (not sent)" and does not count toward live usage. Unconfirmed receipts direct the operator to refresh before retrying.
 - Campaigns → AI Agents & MCP → enter the actual local account ID before copying configuration. Public Guides → MCP and automation explains the optional local data server separately from the publishing provider. Changelog reports released browser features and links to the actual merged work.
+
+## First-run accounts and Inbox
+
+A fresh local planner starts with no accounts. After Add account, the saved identity is available in Compose across reload. The direct `#inbox` route opens manual records, with a separate route to WhatsApp. The two sources are not a unified provider inbox. A legacy Carousel without the full asset set cannot use automatic delivery.

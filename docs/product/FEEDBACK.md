@@ -54,3 +54,7 @@ Dec 15. Continued from PR #5 without touching Calendar or replacing the marketin
 - Dec 15. Keep working through verified chunks in order and report progress without waiting for redundant approval. Publish checked changes when the owner requests it, while accurately marking live provider gaps and leaving Calendar unchanged.
 
 Dec 15. Continued from the public release without waiting for routine confirmation. Do not infer a publishing account from a single platform match or describe test/stub output as customer delivery. Publish the browser-facing changes separately from changes that require a hosted service.
+
+## Basics and one home
+
+Do not seed a new creator with the owner’s accounts. Keep manual records and WhatsApp distinguishable until there is a verified unified provider inbox. Do not present an incomplete Carousel as publishable.

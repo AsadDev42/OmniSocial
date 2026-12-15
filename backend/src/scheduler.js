@@ -1,6 +1,6 @@
 const { saveRepeatDraft } = require("./repeat-drafts");
 const postClock = require("../vendor/post-clock");
-const { readinessIssue } = require("../vendor/post-media");
+const { automatedDeliveryIssue } = require("../vendor/post-media");
 const { parseTweet } = require('../vendor/x-text.js');
 // Scheduler worker: waqt par ready posts publish queue mein, phir publish hook
 // BULKPUBLISH_API_KEY .env mein ho to BulkPublish MCP/API se publish ki koshish,
@@ -457,7 +457,7 @@ const normHandle = (v) => String(v || '').trim().normalize('NFC')
   .toLowerCase().replace(/^@+/, '');
 
 async function publishPost(post, env = process.env, opts = {}) {
-  const mediaIssue = readinessIssue(post);
+  const mediaIssue = automatedDeliveryIssue(post);
   if (mediaIssue) return { state: "failed", detail: mediaIssue + " No post was sent." };
   if (post.platform === 'WhatsApp Business') return {
     state: 'copy_paste', detail: 'WhatsApp Business uses messages and templates. Open WhatsApp Automation. No feed post was sent.',
@@ -626,15 +626,15 @@ async function publishPost(post, env = process.env, opts = {}) {
     if (mediaFileIds) args.mediaFileIds = mediaFileIds;
     if (post.comment) args.platformSpecific = { _firstComment: post.comment };
     const ptype = String(post.post_type || 'post').toLowerCase();
-    if (['reel', 'story', 'carousel', 'video'].includes(ptype)) {
+    if (['reel', 'story', 'video'].includes(ptype)) {
       args.postFormat = ptype;
       // postTypeOverrides sirf wahan jahan docs mein wo value hai
       const overrides = {
-        instagram: { reel: 'reel', story: 'story', carousel: 'carousel', video: 'feed_video' },
-        facebook: { reel: 'reel', story: 'story', carousel: 'carousel', video: 'video' },
+        instagram: { reel: 'reel', story: 'story', video: 'feed_video' },
+        facebook: { reel: 'reel', story: 'story', video: 'video' },
         snapchat: { story: 'story' },
         tiktok: { video: 'video' }, youtube: { video: 'video' },
-        x: { video: 'video' }, threads: { video: 'video', carousel: 'carousel' },
+        x: { video: 'video' }, threads: { video: 'video' },
       };
       const ov = overrides[platform] && overrides[platform][ptype];
       if (ov) args.postTypeOverrides = { [platform]: ov };
@@ -802,7 +802,7 @@ async function runOnce(db, env = process.env, now = new Date()) {
       const guard = staleDays > 7
         ? { ok: false, detail: `This post is ${staleDays} days overdue. Review it and set a new schedule, or publish manually. No post was sent.` }
         : publishGuard(db, post, env);
-      const mediaIssue = readinessIssue(post);
+      const mediaIssue = automatedDeliveryIssue(post);
       const outcome = mediaIssue ? { state: "failed", detail: mediaIssue + " No post was sent." } : guard.ok
         ? await publishPost(post, env, { connection: guard.connection, now,
             onDeliveryAttempt: (detail) => {
