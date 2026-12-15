@@ -48,6 +48,7 @@
   button.plain:hover,a.plain:hover{color:var(--color-text);text-decoration:none}
   button:disabled,input:disabled,select:disabled,textarea:disabled{opacity:.5;cursor:not-allowed}
   :focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
+  main[tabindex="-1"]:focus,main[tabindex="-1"]:focus-visible{outline:none;box-shadow:none}
 
   /* Dashboard: numbers aik line mein, phir do hisay — bara queue, chhota rail */
   .strip{display:flex;gap:var(--space-12);flex-wrap:wrap;padding:var(--space-6) 0;border-top:1px solid var(--color-border);border-bottom:1px solid var(--color-border)}
@@ -268,7 +269,7 @@
     aside nav,.sidefoot{display:none}
     main{padding-bottom:104px}
     #toast{bottom:calc(76px + env(safe-area-inset-bottom));max-width:calc(100vw - 32px)}
-    #bottomnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--color-surface-deep);border-top:1px solid var(--color-border-strong);padding:var(--space-2) var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom))}
+    #bottomnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--color-surface-deep);border-top:1px solid var(--color-border-strong);padding:7px var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom))}
     #bottomnav button{flex:1;background:none;border:0;color:var(--color-text-secondary);font:inherit;font-size:var(--text-sm);min-height:52px;border-radius:var(--radius-control);cursor:pointer;padding:var(--space-1);transition:background-color var(--duration-fast) var(--ease),color var(--duration-fast) var(--ease)}
     #bottomnav button.active{background:var(--color-surface-raised);color:var(--color-text);font-weight:var(--weight-medium)}
     #bottomnav button .bn{display:block;font-size:var(--text-sm);font-variant-numeric:tabular-nums;color:var(--color-warning);min-height:16px}
@@ -591,7 +592,7 @@ body {
   grid-template-columns:minmax(0,1fr) minmax(0,440px) minmax(0,1fr);
   align-items:center;
   min-block-size:64px;
-  padding:var(--space-2) var(--space-6);
+  padding:14px var(--space-6) 13px;
   border-block-end:1px solid var(--color-border);
   background:var(--color-bg);
 }
@@ -797,7 +798,7 @@ body {
 
 
 /* Shared workspace patterns: page hierarchy, setup rows, composer and status cards. */
-h1,.pagetitle,.sectitle{font-weight:var(--weight-semibold)}
+h1,.pagetitle,.sectitle{font-weight:var(--weight-medium)}
 :is(button,a).btn{font-size:var(--text-base)}
 #s-dashboard .strip .l{overflow-wrap:anywhere}
 .onboard{padding:var(--space-5);margin-block-end:var(--section-gap);border-color:var(--color-border)}
@@ -806,7 +807,7 @@ h1,.pagetitle,.sectitle{font-weight:var(--weight-semibold)}
 .onboard .step span{display:block;margin-block-start:var(--space-1)}
 .rail .sectitle,.dash .sectitle{margin-block-start:var(--section-gap)}
 .composer>div{min-inline-size:0}
-.composer-settings-title{font-size:var(--text-lg);font-weight:var(--weight-semibold);margin-block-end:var(--space-4)}
+.composer-settings-title{font-size:var(--text-lg);font-weight:var(--weight-medium);margin-block-end:var(--space-4)}
 .composer>.side{background:var(--card-bg);border:1px solid var(--color-border);border-radius:var(--card-radius);padding:var(--surface-gap)}
 .composer-feedback{margin-block-start:var(--space-2);justify-content:space-between}
 .composer-actions{margin-block-start:var(--space-3)}
@@ -841,7 +842,7 @@ h1,.pagetitle,.sectitle{font-weight:var(--weight-semibold)}
 .caption-label{margin-block-start:var(--space-4)}
 #s-composer #platform-chips{gap:var(--space-2)}
 #s-composer #p-account{max-inline-size:100%}
-#nav button[aria-current="page"]{font-weight:var(--weight-semibold)}
+#nav button[aria-current="page"]{font-weight:var(--weight-medium)}
 #nav .navgroup{font-weight:var(--weight-medium)}
 @media(max-width:760px){
   #s-composer .sub{margin-block-end:var(--space-4)}
@@ -889,9 +890,9 @@ h1,.pagetitle,.sectitle{font-weight:var(--weight-semibold)}
 .section :is(input,select,textarea):not([type=checkbox],[type=radio],[type=range]){background-color:var(--studio-control)}
 .section :is(input,select,textarea):not([type=checkbox],[type=radio],[type=range]):disabled{background-color:var(--color-surface-raised)}
 .section label.flabel,.section span.flabel{color:var(--color-text);font-weight:var(--weight-medium)}
-.section .toolbar{padding:var(--space-2);border:1px solid var(--studio-rule);border-radius:var(--card-radius);background-color:var(--color-surface)}
+.section .toolbar{padding:var(--space-2);border:1px solid var(--studio-rule);border-radius:calc(var(--radius-control) + var(--space-2));background-color:var(--color-surface)}
 .section .toolbar > *{max-inline-size:100%}
-.section .strip .n{font-weight:var(--weight-semibold)}
+.section .strip .n{font-weight:var(--weight-medium)}
 .section .strip > div{border-radius:var(--card-radius)}
 #s-dashboard .onboard{margin-block-end:var(--space-4)}
 #s-dashboard .onboard ol{grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-4)}
@@ -925,7 +926,7 @@ h1,.pagetitle,.sectitle{font-weight:var(--weight-semibold)}
 .onboard-head h2{margin:0}
 .onboard-head button{flex:none}
 @media(min-width:761px){
-  .app-sidebar #nav .shell-nav-group + .shell-nav-group{margin-block-start:var(--space-3);padding-block-start:var(--space-3)}
+  .app-sidebar #nav .shell-nav-group + .shell-nav-group{margin-block-start:var(--space-2);padding-block-start:var(--space-3)}
   .app-sidebar #nav .navgroup{padding-block-end:var(--space-2)}
 }
 .shell-icon{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
@@ -934,7 +935,7 @@ h1,.pagetitle,.sectitle{font-weight:var(--weight-semibold)}
 
 /* Workflow-first revamp: clear entries, quiet navigation, and one review step. */
 .app-sidebar{padding-inline:var(--space-2);border-inline-end:1px solid var(--studio-rule)}
-.app-sidebar .shell-brand{padding-inline:var(--space-3);min-block-size:var(--button-height-lg)}
+.app-sidebar .shell-brand{padding-inline:var(--space-3);min-block-size:var(--nav-row-height)}
 .app-sidebar #nav{padding-inline:var(--space-1)}
 .app-sidebar #nav button{align-items:center;min-block-size:var(--nav-row-height)}
 .app-sidebar #nav .navgroup{color:var(--color-text-muted);padding-inline:var(--space-3)}
