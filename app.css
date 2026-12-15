@@ -367,6 +367,7 @@
   .an-table tr.sel td:first-child,.an-table tr[aria-selected="true"] td:first-child{box-shadow:inset 2px 0 0 var(--color-accent)}
   .an-table tr.sel button.plain,.an-table tr[aria-selected="true"] button.plain{color:var(--color-accent-hover)}
   .an-table button.plain{padding:0;font-size:var(--text-base);color:var(--color-text);font-weight:var(--weight-medium);border-radius:var(--radius-control)}
+  .an-table td:first-child button.plain{max-inline-size:clamp(12rem,24vw,22rem);text-align:start;white-space:normal;overflow-wrap:anywhere}
   @media(max-width:760px){.an-grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}.an-card{padding:var(--space-4)}}
 
   /* Requirements redesign (2026-12-12): 19 platforms ke hisaab se tartib */

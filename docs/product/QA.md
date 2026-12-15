@@ -179,3 +179,9 @@ Run scripts/qa_hosted_carousel_originals.py against real disposable loopback SQL
 
 - The owner is told before creating a link that private Team slides are not shared. The created-link dialog and signed-out review show the same limit. The link can still show the caption, first comment and a separate media link.
 - Verify with a signed-out loopback browser: see the caption and the limitation, confirm the response contains no private slide names or files, record caption approval, and confirm the Queue status stays In review. Team access and original downloads are unchanged.
+
+### Authenticated Analytics comparison on mobile
+
+- Re-ran the old page-overflow report with 28 synthetic manual snapshots synced through the real loopback backend. On this head, the page already fit 320px and 390px in both themes; do not claim the old page spill was reproduced.
+- Found a narrower usability gap: the comparison was not explicitly in the keyboard Tab order and long account names made the table 1,182px wide in this fixture. The named comparison region can now receive Tab focus and scroll with arrow keys; names wrap without clipping. The same table measured 752px on both tested mobile widths, without widening the page.
+- Verified at 320px, 390px and 1440px in dark and light themes: account selection, editable record, filtered CSV and manual source labels. Existing long-name and Analytics scope journeys are checked separately. No provider metrics were fetched.

@@ -4893,7 +4893,16 @@ function renderAnalytics(){
   }else detEl.innerHTML="";
   // Muqabla table: followers ke hisaab se
   const sorted=data.slice().sort((a,b)=>(b.latest?b.latest.followers:-1)-(a.latest?a.latest.followers:-1));
-  cmpEl.innerHTML=data.some(x=>x.latest)?`<table class="an-table"><caption class="sr-only">Platform analytics comparison</caption><thead><tr>
+  const hasComparison=data.some(x=>x.latest);
+  const comparisonHint=document.getElementById("analytics-comparison-hint");
+  if(comparisonHint)comparisonHint.hidden=!hasComparison;
+  if(hasComparison&&comparisonHint){
+    cmpEl.tabIndex=0;
+    cmpEl.setAttribute("role","region");
+    cmpEl.setAttribute("aria-labelledby","analytics-comparison-title");
+    cmpEl.setAttribute("aria-describedby",comparisonHint.id);
+  }else for(const attr of ["tabindex","role","aria-labelledby","aria-describedby"])cmpEl.removeAttribute(attr);
+  cmpEl.innerHTML=hasComparison?`<table class="an-table"><caption class="sr-only">Platform analytics comparison</caption><thead><tr>
     <th scope="col">Platform</th><th scope="col" class="num">Followers</th><th scope="col" class="num">Growth</th><th scope="col" class="num">Reach</th>
     <th scope="col" class="num">Engagement</th><th scope="col" class="num">Engagement %</th><th scope="col" class="num">Posts</th><th scope="col">Last record</th></tr></thead>
     <tbody>${sorted.map(({def,account,key,latest,growth,stale})=>latest?`<tr class="${analyticsPlatform===key?"sel":""}">
