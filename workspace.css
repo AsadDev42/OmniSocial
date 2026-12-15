@@ -368,3 +368,26 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
  #s-composer .post-destination{grid-template-columns:minmax(0,1fr) auto}
  .post-destination .field:first-child{grid-column:1/-1}
 }
+
+/* Membership and device-only assignment have separate scopes. */
+#s-team{container-type:inline-size}
+#s-team .team-access-grid{grid-template-columns:minmax(0,1fr)}
+#s-team .team-local{min-width:0;margin:0;padding:var(--studio-panel-pad)}
+#s-team .team-local h2{margin-top:0}
+#emp-open{margin-block:var(--space-3);min-height:44px}
+#s-team .row>*{max-inline-size:100%;min-width:0}
+#s-team :is(.item,.sub,.statusline,.desc,.title){overflow-wrap:anywhere}
+#team-invite-controls,.accept-invite,#team-audit-wrap{padding-block:var(--space-3);border-block-start:1px solid var(--color-border)}
+#team-invite-controls .sectitle{margin-top:0}
+#team-audit-wrap summary,.accept-invite summary{font-weight:600;cursor:pointer;padding-block:var(--space-3)}
+#s-team .pending-invite{background:var(--color-surface-raised);border:1px solid var(--color-border);border-radius:var(--radius-lg);padding:var(--space-4)}
+#invite-landing-note button{margin-block-start:var(--space-2)}
+@container(min-width:56rem){
+ #s-team .team-access-grid{grid-template-columns:minmax(0,1.85fr) minmax(0,1fr)}
+}
+@container(max-width:38rem){
+ #s-team .team-online-panel .row:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr)}
+ #s-team .team-online-panel .row>*{width:100%;min-height:44px}
+ #s-team .team-online-panel .row label{min-height:auto}
+ #team-list .item{flex-wrap:wrap}
+}

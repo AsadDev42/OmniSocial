@@ -39,3 +39,4 @@ The backend write routes (`POST /assign`, `/takeover` forwarding `botMuted`, and
 - [ ] Continue remaining module interiors, parity checks, website, sequential QA and release evidence. Keep review status open until these pass.
 Dec 15. Isolated connection lifecycle verified with a fixture. Still required: hosted verification, multiple providers, workspace isolation, role-specific availability, expiry and queue transitions outside Compose.
 Dec 15. Individual and bulk Queue promotion with a simulated provider passed. Test team decisions under multiple roles and real provider delivery separately.
+Dec 15. Verified Team invitation return and the Owner, Editor, Viewer and Admin control matrix in isolated Chrome sessions. Next verify a shared post through editor submission, owner review and reload.

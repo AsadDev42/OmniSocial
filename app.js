@@ -998,6 +998,11 @@ function paintIncomingInvite(){
   const det=document.getElementById("team-accept-details");
   let panel=document.getElementById("invite-landing-note");
   if(!panel){panel=document.createElement("div");panel.id="invite-landing-note";det.appendChild(panel);}
+  det.classList.toggle("pending-invite",!!incomingInvite);
+  det.querySelector("summary").textContent=incomingInvite?"Join the invited workspace":"Have an invitation? Join a workspace";
+  const joinButton=det.querySelector('[data-act="acceptInvite"]');
+  joinButton.hidden=!!incomingInvite&&!backend.token;
+  det.querySelector(".row").hidden=!!incomingInvite&&!backend.token;
   panel.replaceChildren();
   const info=document.createElement("p");info.className="sub";
   const current=backend.token?backend.email:"";
@@ -1026,10 +1031,17 @@ function restoreIncomingInvite(){
       if(d)incomingInvite=inviteContext(d.ws,d.token,d.server,d.until);}catch(e){}
   }
   if(!incomingInvite)return;
+  if(incomingInvite.until<=Date.now()){clearIncomingInvite();return;}
   document.getElementById("team-accept-ws").value=incomingInvite.ws;
   document.getElementById("team-accept-token").value=incomingInvite.token;
   document.getElementById("team-accept-details").open=true;
   paintIncomingInvite();
+  requestAnimationFrame(()=>{
+    if(currentSection!=="team"||!incomingInvite)return;
+    const target=document.getElementById("team-accept-details");
+    target.scrollIntoView({block:"center"});
+    target.querySelector("summary").focus({preventScroll:true});
+  });
 }
 function applyInviteHash(){
   const h=location.hash||"";
@@ -3639,7 +3651,7 @@ function renderTeam(){
   const wsActions=document.getElementById("ws-actions");
   if(wsActions)wsActions.hidden=!owner&&leave.hidden;
   const auditWrap=document.getElementById("team-audit-wrap");
-  if(auditWrap)auditWrap.hidden=!backend.token;
+  if(auditWrap)auditWrap.hidden=!canManage;
   const invite=document.querySelector('#s-team [data-act="inviteMember"]');
   if(invite)invite.disabled=!canManage;
   document.getElementById("team-email").disabled=!canManage;
@@ -3961,7 +3973,7 @@ function paintInviteOut(){
     .sort((a,b)=>b.link.saved_at-a.link.saved_at)[0];
   if(chosen){
     out.textContent="Invitation ready for "+chosen.member.email+" ("+chosen.member.role+"). No email was sent. ";
-    inviteAction(out,"Copy invitation link",()=>copyPendingInvite(chosen.member.email));
+    out.append("Copy the link from their member row.");
   }else if(pending.length)out.textContent="No current invitation link is saved in this tab. Use Replace link if you need a new one.";
 }
 async function copyPendingInvite(email){
@@ -4020,7 +4032,7 @@ async function acceptInviteInner(){
     if(scope!==inviteScope())return;
     if(!d.ok||Number(d.workspace_id)!==Number(wsId))return toast("The server did not confirm the requested workspace.");
     workspaceId=+wsId;try{localStorage.setItem("sm-workspace-id",String(workspaceId))}catch(e){}
-    clearIncomingInvite();history.replaceState(null,"","#team");
+    clearIncomingInvite();document.getElementById("team-accept-details").open=false;history.replaceState(null,"","#team");
     await loadTeam();await loadConnections();toast("Workspace joined. Your role: "+d.role);
   }catch(e){toast(e.status===400?e.message:"Could not join the workspace. Check your server and try again.");}
 }
@@ -6300,11 +6312,18 @@ async function backendAuthInner(mode){
     paintSyncBanner();
     connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];connected={};store.set("sm-connected",connected); /* Cycle 14 (387): puranay account ke nishaan naye par nahi */
     try{localStorage.setItem("sm-sync-hashes",JSON.stringify({scope:backend.url+"|"+(backend.email||""),map:{},version:null}))}catch(e){}
-    if(currentSection==="settings"&&document.getElementById("s-settings").dataset.setup&&!incomingInvite){
+    if(currentSection==="settings"&&!incomingInvite)restoreIncomingInvite();
+    if(currentSection==="settings"&&incomingInvite&&incomingInvite.until>Date.now()
+        &&(!incomingInvite.server||incomingInvite.server===inviteServer(backend.url))){
+      openSection("team");
+      restoreIncomingInvite();
+      loadConnections();
+    }else if(currentSection==="settings"&&document.getElementById("s-settings").dataset.setup){
       openSection("connect");
       document.getElementById("channel-profile").open=true;
     }else loadConnections();
-    loadTeam();refreshOutreachBlocks();
+    if(currentSection!=="team")loadTeam();
+    refreshOutreachBlocks();
     toast(mode==="register"?"Account created and signed in.":"Signed in.");
   }catch(e){
     const hint=mode==="register"&&e.code==="registration_closed"&&incomingInvite

@@ -523,19 +523,15 @@
 <div class="pagehead">
 <div>
 <div lang="en" class="employee-copy"><h2 class="pagetitle">Team members</h2>
-<p class="sub">Keep on-device assignments separate from shared workspace access</p></div>
+<p class="sub">Manage workspace access and assign work on this device.</p></div>
 </div>
-<button type="button" class="btn" id="emp-open" lang="en" aria-haspopup="dialog" aria-controls="emp-dialog" aria-describedby="local-assignment-scope" data-act="toggleEmployeeForm" data-ev="click">Add local assignee</button>
+
 </div>
-<div class="workspace-context-links"><a class="ghost" href="#workspace-access-title" data-in-page="workspace-access-title">Go to workspace access</a></div>
+
 <div class="team-access-grid">
-<div class="panel team-local"><h2 class="sectitle" id="emp-title" lang="en">Local team members</h2>
-<p id="local-assignment-scope" class="hintline">For assignments on this device. Adding someone here does not give them online access.</p>
-<div class="list" id="emp-list"></div>
-</div>
 <div class="team-online-panel">
-<h2 class="sectitle" id="workspace-access-title" tabindex="-1">Online workspace access</h2>
-<p class="sub">Editors submit posts for review. Admins and owners can approve them; viewers have read-only access. Sign in to use online workspaces.</p>
+<h2 class="sectitle" id="workspace-access-title" tabindex="-1">Workspace access</h2>
+<p class="sub">Editors submit posts for review. Admins and owners approve them. Viewers can read posts.</p>
 <div class="panel mb6">
 <div class="fwmed" id="team-ws-name">Workspace</div>
 <div class="desc statusline" id="team-status" role="status"></div>
@@ -553,7 +549,13 @@
 </div>
 </div>
 </div>
-<div id="team-invite-controls" hidden><h2 class="sectitle">Invite an online teammate</h2>
+<details class="accept-invite" id="team-accept-details"><summary>Have an invitation? Join a workspace</summary>
+<div class="row mb4">
+<input id="team-accept-ws" type="number" min="1" step="1" inputmode="numeric" required aria-label="Workspace number" placeholder="Workspace number" class="w170">
+<input id="team-accept-token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Invite token" placeholder="Enter invitation token" class="grow2-200">
+<button type="button" class="ghost" data-act="acceptInvite" data-ev="click" data-args='["$this"]'>Join workspace</button>
+</div></details>
+<div id="team-invite-controls" hidden><h2 class="sectitle">Invite a teammate</h2>
 <p class="sub" id="online-invite-scope">Create a link for their email address, then share it yourself. OmniSocial does not send an email.</p>
 <div class="row mb4">
 <input id="team-email" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Team member email" placeholder="Email address" class="grow2-200">
@@ -565,12 +567,6 @@
 <button type="button" class="btn" data-act="inviteMember" data-ev="click" data-args='["$this"]' aria-describedby="online-invite-scope">Create invitation link</button>
 </div>
 <p class="sub mb4" id="team-invite-out" role="status"></p></div>
-<details class="accept-invite" id="team-accept-details"><summary>Have an invitation? Join a workspace</summary>
-<div class="row mb4">
-<input id="team-accept-ws" type="number" min="1" step="1" inputmode="numeric" required aria-label="Workspace number" placeholder="Workspace number" class="w170">
-<input id="team-accept-token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Invite token" placeholder="Enter invitation token" class="grow2-200">
-<button type="button" class="ghost" data-act="acceptInvite" data-ev="click" data-args='["$this"]'>Join workspace</button>
-</div></details>
 <h2 class="sectitle">Members</h2>
 <div class="row mb4" id="ws-actions">
 <button type="button" class="ghost" id="ws-rename-btn">Rename workspace</button>
@@ -578,11 +574,16 @@
 <button type="button" class="ghost danger-text" id="ws-delete-btn">Delete workspace</button>
 </div>
 <div class="list" id="team-list"></div>
-<div id="team-audit-wrap">
-<h2 class="sectitle">Activity log</h2>
+<details id="team-audit-wrap">
+<summary>Activity log</summary>
 <p class="sub mb3">Connection, invitation, approval and role changes. Only admins and owners can view this log.</p>
 <div class="list" id="team-audit"></div>
+</details>
 </div>
+<div class="panel team-local"><h2 class="sectitle" id="emp-title" lang="en">Local assignments</h2>
+<p id="local-assignment-scope" class="hintline">For assignments on this device. Adding someone here does not give them online access.</p>
+<button type="button" class="ghost" id="emp-open" lang="en" aria-haspopup="dialog" aria-controls="emp-dialog" aria-describedby="local-assignment-scope" data-act="toggleEmployeeForm" data-ev="click">Add local assignee</button>
+<div class="list" id="emp-list"></div>
 </div>
 </div>
 </section>
