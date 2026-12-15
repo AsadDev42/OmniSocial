@@ -649,6 +649,7 @@ function accountsForPlatform(platform,{withFallback=true}={}){
   const pushH=h=>{const k=String(h||"").trim().normalize("NFC").toLowerCase().replace(/^@+/,""); /* Cycle 21 (558) + Cycle 27 (705) */
     if(h&&k&&!seenH.has(k)){seenH.add(k);out.push(h);}};
   PLATFORMS.filter(x=>basePlatform(x.name)===platform).forEach(x=>{
+    if(backend.token&&(isPlaceholderHandle(x.user)||isUnconnectedStarterAccount(x)))return;
     pushH(isPlaceholderHandle(x.user)?(PLATFORM_DEFS.find(d=>d.name===platform)||{}).who:x.user);});
   if(typeof connections!=="undefined")connections.filter(c=>c.platform===platform&&c.handle).forEach(c=>pushH(c.handle));
   if(!out.length&&withFallback)out.push(defaultAccountFor(platform));
@@ -2084,6 +2085,9 @@ async function addPostInner(){
   const statusVal=document.getElementById("p-status").value,dateVal=document.getElementById("p-date").value;
   const timeVal=document.getElementById("p-time").value;
   const accountEl=document.getElementById("p-account");
+  if(statusVal==="review"&&document.getElementById("p-workspace").value&&
+      (!accountEl.value||accountEl.selectedOptions[0]?.dataset.missing==="true"))
+    return fieldError("Choose an account before submitting for team review, or save a draft.",accountEl);
   const keepingPosted=editId&&posts.some(p=>p.id===editId&&p.status==="posted"&&p.platform===plat&&sameAccount(p.account,accountEl.value));
   if((statusVal==="ready"||(statusVal==="posted"&&!keepingPosted))&&(!accountEl.value||accountEl.selectedOptions[0]?.dataset.missing==="true"))
     return fieldError("Select an available account before changing the publishing status.",accountEl);
@@ -2544,6 +2548,7 @@ async function decideTeamReview(id,decision,button){
     const label=p.platform+(p.account?" ("+p.account+")":"");
     const payload={decision};
     if(decision==="approve"){
+      if(!p.account)return toast("Open Review post and choose an account before approving.");
       if(!canUseReadyAccount(p.platform,p.account,p.workspace_id))return toast("Open the matching workspace and connect this account before approving.");
       const mediaIssue=readyMediaIssue(p);if(mediaIssue)return toast(mediaIssue);
       if(!p.date||!p.time||!p.account)return toast("Open Review post and choose an account, date and time before approving.");
@@ -2589,6 +2594,8 @@ async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toa
   const next=p.status==="draft"?"review":p.status==="review"?"ready":p.status==="ready"?"posted":"draft";
   const blocked=teamStatusBlock(p,next);
   if(blocked)return toast(blocked);
+  if(p.workspace_id&&next==="review"&&!p.account)
+    return toast("Edit this draft and choose an account before submitting for team review.");
   if(p.workspace_id&&p.status==="review")return decideTeamReview(id,"approve");
   if(p.status==="posted"&&!(await askConfirm("Move this published post back to draft? Existing repeat copies will not change.")))return;
   if(next==="ready"&&!canUseReadyAccount(p.platform,p.account,p.workspace_id))return toast("Connect this account in its workspace before marking the post ready.");
@@ -5535,8 +5542,8 @@ function renderPreview(){
     cut=sliceChars(overflow,280);previewOmitted=overflow.length>cut.length;
   }
   const commentCount=charCount(comment),commentMax=firstCommentLimit(plat);
-  const chosenAccount=plat===document.getElementById("p-platform").value
-    ? (document.getElementById("p-account").value||info.who) : sideAccount||info.who;
+  const chosenAccount=(plat===document.getElementById("p-platform").value
+    ? document.getElementById("p-account").value : sideAccount)||(backend.token?"No account selected":info.who);
   const initials=chosenAccount.replace(/^@+/,"") /* Cycle 21 (558) */.split(/[\s._-]+/).filter(Boolean).slice(0,2).map(x=>firstGrapheme(x).toUpperCase()) /* Cycle 32 (813) */.join("")||"OS";
   const connNote=isConnectedAccount(plat,chosenAccount)?" — connected":accountConnectionStatus(plat,chosenAccount)==="local_mark"?" — marked locally":"";
   const spec=pvPlatformSpec(plat,postType,chosenAccount,info,connNote,Boolean(date));
@@ -7430,7 +7437,8 @@ async function applyTryIt(){
   const COMMON_CROSS=[...COMMON_PLATFORMS,"Facebook Group","WhatsApp Business"];
   const isCrossPlatform=name=>typeof name==="string"&&Object.hasOwn(LIMITS,name);
   const availableRecipients=platform=>{
-    const candidates=PLATFORMS.filter(row=>basePlatform(row.name)===platform&&!isPlaceholderHandle(row.user)).map(row=>row.user);
+    const candidates=PLATFORMS.filter(row=>basePlatform(row.name)===platform&&!isPlaceholderHandle(row.user)
+      &&(!backend.token||!isUnconnectedStarterAccount(row))).map(row=>row.user);
     if(backend.token)candidates.push(...connections.filter(c=>c.platform===platform&&c.status==="connected").map(c=>c.handle));
     return candidates.filter((h,i)=>h&&candidates.findIndex(other=>sameAccount(h,other))===i);
   };

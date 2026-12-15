@@ -42,3 +42,4 @@ Calendar preservation check, Dec 15. Keep the existing phone date-to-Queue path 
 Dec 15. Applied the requested complete navigation journey to the connection handoff. Each confirmed account must be visible in Accounts and selectable in Compose. Sample handles must not appear as verified connections.
 Dec 15. Full-flow review found that Queue required a duplicate local record after server connection. Keep a confirmed server-only account usable across Compose and Queue while preserving the original local planner.
 Dec 15. Applied the complete-flow requirement to Team. Preserve explicit invitation acceptance and separate local assignment from workspace membership. Do not imply that creating a link sends email.
+Dec 15. Following the end-to-end navigation requirement, preserve caption text on an incomplete review and keep placeholder identities out of signed-in destinations and previews. Calendar layout remains unchanged.
