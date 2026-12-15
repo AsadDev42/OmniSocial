@@ -1004,7 +1004,8 @@ function openSection(name,{mode="push",scroll=true,queueScope=null}={}){
   if(page==="team")loadTeam();
   if(page==="queue"){loadPublishQueue();loadShareLinks();if(backend.token)refreshWorkspaceOnFocus();}
   if(page==="calendar"&&backend.token)refreshWorkspaceOnFocus();
-  if(page==="composer"){syncPlatformPicker();renderComposerWorkspace();renderCustomItems();}
+  if(page==="composer"){syncPlatformPicker();renderComposerWorkspace();renderCustomItems();window.__queueTimeHint?.();}
+  if(page==="settings")window.__queueTimeSettings?.();
   syncBottom(name);
   if(name==="settings")requestAnimationFrame(()=>{
     if(currentSection!=="settings")return;
@@ -2046,7 +2047,7 @@ function renderAccountSelect(keep){
     return `<option value="${esc(h)}"${unavailable?' data-missing="true"':""}>${esc(h)}${unavailable?" — unavailable":status==="connected"?" — connected":status==="local_mark"?" — marked locally":starter?" — starter account":""}</option>`;
   }).join(""):'<option value="">No account selected</option>');
   sel.value=preserveBlank?"":missing?chosen:exact||(verified|| (saved.includes(remembered)?remembered:(saved.includes(defaultAccountFor(plat))?defaultAccountFor(plat):saved[0]||"")));
-  paintComposerAccountHint();
+  paintComposerAccountHint();window.__queueTimeHint?.();
 }
 function paintComposerReview(){
   const btn=document.getElementById("add-post-btn"),status=document.getElementById("p-status");
@@ -5167,11 +5168,28 @@ function safeBackupDraft(value){
     tz:normTz38(value.tz),workspace:"",assignee:"",recycle:String(normRecycle39(value.recycle)),
     cross,crossAccounts:Object.fromEntries(cross.map(plat=>[plat,account(value.crossAccounts?.[plat])]))};
 }
+const ACCOUNT_QUEUE_TIMES_KEY="sm-account-queue-times";
+function cleanAccountQueueTimes(value){
+  if(!Array.isArray(value))return [];
+  const seen=new Set(),result=[];
+  for(const entry of value.slice(0,100)){
+    if(!entry||typeof entry.platform!=="string"||typeof entry.account!=="string")continue;
+    const platform=resolvePlatform(entry.platform),account=entry.account.trim();
+    if(!platform||!account||charCount(account)>120||!hasVisible(account)||hasBadChars(account)
+      ||linkLikeAccount(account)||badHandleShape(account)||invisibleHandle(account)||/^@+$/.test(account)||isPlaceholderHandle(account))continue;
+    if(!Array.isArray(entry.slots)||!entry.slots.length||entry.slots.length>24||entry.slots.some(t=>typeof t!=="string"||!normTime(t)))continue;
+    const key=connKey(platform,account);
+    if(seen.has(key))continue;
+    seen.add(key);
+    result.push({platform,account,slots:[...new Set(entry.slots.map(normTime))].sort()});
+  }
+  return result;
+}
 function exportData(){
   const a=document.createElement("a");
   let theme="";try{theme=localStorage.getItem("sm-theme")||""}catch(e){}
   /* Cycle 15 (412): personal account list and scheduling preferences survive a backup. */
-  const extra={};["sm-custom-accounts","sm-account-overrides","sm-accounts-list","sm-queue-slots","sm-tz",
+  const extra={};["sm-custom-accounts","sm-account-overrides","sm-accounts-list","sm-queue-slots","sm-account-queue-times","sm-tz",
     "sm-contacts","sm-competitors","sm-competitors-meta","sm-sites","sm-campaigns","sm-ai-dm","sm-media-library","sm-wa-local-threads"].forEach(k=>{
     try{const v=localStorage.getItem(k);if(v!==null)extra[k]=JSON.parse(v);}catch(e){}});
   const personal=posts.filter(p=>!p.workspace_id);
@@ -5202,6 +5220,7 @@ function validateBackupPreferences(extra){
         /* Cycle 29 (751): override asal mein {name,user} hota hai,
            purani jaanch string maang kar sab rok deti thi. */
         "sm-account-overrides":v=>v&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length<=100&&Object.entries(v).every(([k,val])=>/^\d+$/.test(k)&&val&&typeof val==="object"&&typeof val.name==="string"&&typeof val.user==="string"&&hasVisible(val.name)&&!invisibleHandle(val.user)&&charCount(val.name)<=120&&charCount(val.user)<=120&&!!val.user.trim() /* Cycle 31 (775) */&&!hasBadChars(val.name)&&!hasBadChars(val.user)),
+        "sm-account-queue-times":v=>Array.isArray(v)&&v.length<=100&&(!v.length||cleanAccountQueueTimes(v).length>0),
         "sm-queue-slots":v=>Array.isArray(v)&&v.length<=24&&v.every(t=>normTime(t)), /* Cycle 38 (935) */
         "sm-tz":v=>typeof v==="string"&&normTz38(v)&&["asia/karachi","asia_karachi","karachi_pakistan","asia/dubai","asia_dubai","dubai_uae" /* Cycle 40 (963) */,"europe/london","america/new_york","america/los_angeles","utc","pkt","karachi","dubai","london","nyc","new_york","los_angeles","la","gmt","utc+5","utc+05:00","gmt+5","pakistan_time","utc+4","utc+04:00","utc+0"] /* Cycle 39 (941) */.includes(v.trim().toLowerCase().replace(/\s*\/\s*/g,"/").replace(/[\s-]+/g,"_")),
         "sm-contacts":v=>Array.isArray(v)&&v.length<=2000,
@@ -5213,11 +5232,11 @@ function validateBackupPreferences(extra){
         "sm-media-library":v=>Array.isArray(v)&&v.length<=40,
         "sm-wa-local-threads":v=>Array.isArray(v)&&v.length<=200}; /* Cycle 38 (920) */
   return Object.fromEntries(Object.entries(extra||{}).filter(([k,value])=>Object.hasOwn(okExtra,k)&&okExtra[k](value))
-    .map(([k,value])=>[k,k==="sm-queue-slots"?[...new Set(value.map(t=>normTime(t)))].sort():k==="sm-tz"?normTz38(value):value]));
+    .map(([k,value])=>[k,k==="sm-account-queue-times"?cleanAccountQueueTimes(value):k==="sm-queue-slots"?[...new Set(value.map(t=>normTime(t)))].sort():k==="sm-tz"?normTz38(value):value]));
 }
 const BACKUP_EXTRA_LABELS={
   "sm-custom-accounts":"custom accounts","sm-account-overrides":"account overrides",
-  "sm-accounts-list":"saved accounts","sm-queue-slots":"queue time slots","sm-tz":"posting time zone",
+  "sm-accounts-list":"saved accounts","sm-queue-slots":"queue time slots","sm-account-queue-times":"Personal account queue times","sm-tz":"posting time zone",
   "sm-contacts":"Contacts","sm-competitors":"competitor records","sm-competitors-meta":"competitor settings",
   "sm-sites":"Sites and Funnels","sm-campaigns":"campaign drafts","sm-ai-dm":"AI drafting settings",
   "sm-media-library":"media library records","sm-wa-local-threads":"local WhatsApp conversations"
@@ -7954,13 +7973,28 @@ async function applyTryIt(){
       const badParts=parts.filter(x=>!normTime(x)); /* Cycle 37 (908) + Cycle 38 (935) */
       const v=[...new Set(parts.map(x=>normTime(x)).filter(Boolean))].sort().slice(0,24); /* Cycle 16 (437): 99:99 nahi chalta */
       if(!v.length)return toast("Enter times in this format: 09:00, 13:00, 19:00.");
-      if(!store.set("sm-queue-slots",v))return;
-      renderSlotHint();
+      const key=document.getElementById("slot-scope").value;
+      if(key){
+        const account=queueTimeAccounts().get(key);
+        if(!account)return toast("Choose an available Personal account.");
+        const others=readAccountQueueTimes().filter(entry=>connKey(entry.platform,entry.account)!==key);
+        if(others.length>=100)return toast("Remove an account schedule before adding a new one.");
+        if(!store.set(ACCOUNT_QUEUE_TIMES_KEY,[...others,{...account,slots:v}]))return;
+      }else if(!store.set("sm-queue-slots",v))return;
+      renderSlotSettings(true);renderSlotHint();
       toast("Queue time slots saved."+(badParts.length?" Invalid times were not saved: "+badParts.slice(0,5).join(", "):"")
         +(parts.filter(x=>normTime(x)).length>24?". Only the first 24 time slots were saved.":""));return;}
+    if(e.target.id==="slot-default"){
+      const key=document.getElementById("slot-scope").value;
+      if(!key||!queueTimeAccounts().has(key))return;
+      const entries=readAccountQueueTimes().filter(entry=>connKey(entry.platform,entry.account)!==key);
+      if(!store.set(ACCOUNT_QUEUE_TIMES_KEY,entries))return;
+      renderSlotSettings(true);renderSlotHint();
+      toast("This account now uses the default queue times.");
+      document.getElementById("slot-scope").focus();
+      return;
+    }
     if(e.target.id==="queue-slot-btn"){
-      const slots=cleanSlots29(store.get("sm-queue-slots",null)); /* Cycle 29 (743) */
-      if(!slots.length)return toast("Set queue time slots in Settings first.");
       const slotTz=(document.getElementById("p-tz")||{}).value||"Asia/Karachi";
       const slotPlat=document.getElementById("p-platform").value;
       const accountField=document.getElementById("p-account");
@@ -7970,6 +8004,7 @@ async function applyTryIt(){
         return toast("Choose an account to find its next queue time.");
       }
       const slotWorkspace=composerAssigneeScope();
+      const {slots}=queueTimePlan(slotPlat,slotAccount,slotWorkspace);
       const now=Date.now(),today=todayInTz(slotTz); /* Cycle 21 (569): use the selected time zone for the current date. */
       // Suggestions are scoped to the selected destination and workspace, not global reservations.
       const taken=new Set(posts.filter(p=>p.id!==editId&&p.date&&p.status!=="posted"
@@ -7988,11 +8023,57 @@ async function applyTryIt(){
       document.getElementById("p-date").value=date;document.getElementById("p-time").value=time;
       clearChangedComposerFieldError("p-date","p-time");paintTzHint();renderPreview();paintComposerReview();saveComposerDraft();toast("Queue time selected: "+date+" "+time);return;}
   });
-  function renderSlotHint(){
-    const slots=cleanSlots29(store.get("sm-queue-slots",null)); /* Cycle 29 (743) */
-    const inp=document.getElementById("slot-times");if(inp&&!inp.value)inp.value=slots.join(", ");
-    const hint=document.getElementById("slot-hint");if(hint)hint.textContent="Queue times: "+slots.join(", ")+" (change time slots in Settings)";
+  const readAccountQueueTimes=()=>cleanAccountQueueTimes(store.get(ACCOUNT_QUEUE_TIMES_KEY,[]));
+  function queueTimeAccounts(){
+    const options=new Map();
+    for(const item of PLATFORMS){
+      const platform=resolvePlatform(basePlatform(item.name)),account=item.user;
+      if(!platform||!account||isPlaceholderHandle(account)||isUnconnectedStarterAccount(item))continue;
+      const key=connKey(platform,account);
+      if(!options.has(key))options.set(key,{platform,account});
+    }
+    return options;
   }
+  function queueTimePlan(platform,account,workspace){
+    const key=connKey(platform,account);
+    const custom=!workspace&&account&&queueTimeAccounts().has(key)
+      ?readAccountQueueTimes().find(entry=>connKey(entry.platform,entry.account)===key):null;
+    return {custom,slots:custom?.slots||cleanSlots29(store.get("sm-queue-slots",null))}; /* Cycle 29 (743) */
+  }
+  function renderSlotSettings(force=false){
+    const sel=document.getElementById("slot-scope"),input=document.getElementById("slot-times");
+    const options=queueTimeAccounts(),cur=options.has(sel.value)?sel.value:"";
+    sel.replaceChildren(new Option("Default for this browser",""),
+      ...[...options].map(([key,entry])=>new Option(entry.platform+" · "+entry.account,key)));
+    sel.value=cur;
+    const entry=options.get(cur),plan=queueTimePlan(entry?.platform,entry?.account,"");
+    if(force||input.dataset.scope!==cur||!input.dataset.loaded){input.value=plan.slots.join(", ");input.dataset.scope=cur;input.dataset.loaded="1";}
+    document.getElementById("slot-default").hidden=!plan.custom;
+    document.getElementById("slot-source").textContent=cur
+      ?plan.custom?"These times apply only to this Personal account.":"Uses the default times. Save here to override them."
+      :"Used by accounts without an override and by Team Composer on this browser.";
+  }
+  function renderSlotHint(){
+    const platform=document.getElementById("p-platform").value,account=document.getElementById("p-account").value;
+    const workspace=composerAssigneeScope(),tz=document.getElementById("p-tz");
+    const plan=queueTimePlan(platform,account,workspace);
+    const hint=document.getElementById("slot-hint");
+    if(hint)hint.textContent=(plan.custom?"Account times":workspace?"Browser default for Team":"Default times")
+      +": "+plan.slots.join(", ")+" · "+(tz.selectedOptions[0]?.textContent||tz.value)+". Manage in Settings.";
+  }
+  window.__queueTimeHint=renderSlotHint;
+  window.__queueTimeSettings=renderSlotSettings;
+  document.getElementById("slot-scope").addEventListener("change",()=>renderSlotSettings(true));
+  document.getElementById("s-composer").addEventListener("change",e=>{
+    if(["p-account","p-platform","p-workspace","p-tz"].includes(e.target.id))renderSlotHint();
+  });
+  window.addEventListener("storage",e=>{
+    if(e.key==="sm-queue-slots"||e.key===ACCOUNT_QUEUE_TIMES_KEY){
+      renderSlotHint();
+      const input=document.getElementById("slot-times");
+      if(document.activeElement!==input)renderSlotSettings(true);
+    }
+  });
   const fileEl=document.getElementById("p-media-file");
   if(fileEl)fileEl.addEventListener("change",async()=>{
     const f=fileEl.files?.[0];fileEl.value="";if(!f)return; /* Cycle 16 (438): select the same file again */
@@ -8049,7 +8130,7 @@ async function applyTryIt(){
     paintTzHint();}
   const platSel=document.getElementById("p-platform");
   if(platSel)platSel.addEventListener("change",renderCross);
-  renderCross();renderSlotHint();renderAccounts();refreshAccountDropdowns();
+  renderCross();renderSlotSettings();renderSlotHint();renderAccounts();refreshAccountDropdowns();
   if(document.getElementById("s-queue").classList.contains("active"))renderPosts();
   if(document.getElementById("s-dashboard").classList.contains("active"))renderDash();
   if(!backend.token&&document.getElementById("s-connect").classList.contains("active"))renderConnect();

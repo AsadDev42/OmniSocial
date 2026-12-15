@@ -677,9 +677,13 @@
 <div class="row mb4"><button type="button" class="ghost" data-act="enableNotifications" data-ev="click" data-args='["$this"]'>Enable notifications</button>
 <span class="meta-text" id="notify-state" role="status"></span></div>
 <h2 class="sectitle">Queue time slots</h2>
-<p class="sub">Choose your daily posting slots. In Composer, use the next open slot to schedule a post.</p>
-<div class="row"><input id="slot-times" aria-label="Queue times, separated by commas" placeholder="09:00, 13:00, 19:00">
-<button type="button" class="btn" id="slot-save">Save time slots</button></div>
+<p class="sub">Set daily times for this browser. Personal accounts can use their own times. Composer uses the draft’s time zone and suggests a slot without publishing.</p>
+<div class="field"><label class="flabel" for="slot-scope">Posting schedule</label>
+<select id="slot-scope"><option value="">Default for this browser</option></select></div>
+<div class="row"><input id="slot-times" aria-label="Queue times, separated by commas" aria-describedby="slot-source" placeholder="09:00, 13:00, 19:00">
+<button type="button" class="btn" id="slot-save">Save time slots</button>
+<button type="button" class="ghost" id="slot-default" hidden>Use default times</button></div>
+<p class="hintline" id="slot-source" role="status"></p>
 </section>
 <section class="workspace-surface settings-data">
 <h2 class="sectitle" id="library-backup-title" tabindex="-1">Data backup</h2>
