@@ -124,7 +124,7 @@ test('team carousel reference order and revision round-trip without affecting sc
   assert.equal(decision.body.approved_applied, false);
   assert.equal(decision.body.post_status, 'review');
   assert.equal(decision.body.due_immediately, false);
-  assert.match(decision.body.note, /stays in review/);
+  assert.match(decision.body.note, /status is unchanged/);
   assert.equal((await request('POST', post + '/repeat', { action:'draft', date:'2090-12-19' }, owner)).status, 409);
   assert.equal((await request('DELETE', post, undefined, owner)).status, 409);
   const old = (await request('GET', '/api/posts', undefined, owner)).body.posts.find(p => p.id === newPost.body.id);

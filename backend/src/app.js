@@ -3159,7 +3159,7 @@ function createApp(db, options = {}) {
     let decisionNote = '';
     if (decision === 'approve' && !approvedApplied) {
       decisionNote = row.feedback_only ? 'Client approval recorded. The post status is unchanged.'
-        : hasCarouselReferences(db, row.post_id) ? 'Client approval recorded. The carousel stays in review; hosted slides are not enabled for publishing.'
+        : hasCarouselReferences(db, row.post_id) ? 'Client approval recorded. The post status is unchanged; hosted carousel slides are not enabled for publishing.'
         : row.status === 'posted' ? 'Ye post pehle posted hai, approve se status nahi badla.'
         : !canApprove ? (creatorRole ? 'Ye link editor ne banaya tha, team post ready admin ya owner karega. Approve record ho gaya hai.'
           : 'Link bananay wala ab is team mein admin/owner nahi hai, team post ready admin ya owner karega. Approve record ho gaya hai.') // Cycle 29 (749)
