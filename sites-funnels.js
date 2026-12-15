@@ -506,6 +506,61 @@
     return bioProj;
   }
 
+  function formDestination(raw) {
+    const url = safeFormActionUrl(raw);
+    if (!url) return String(raw || "").trim()
+      ? { kind: "disabled", label: "Invalid address", hint: "This form will be disabled. Enter an HTTPS address or an email address." }
+      : { kind: "disabled", label: "No destination", hint: "Leave blank to disable submissions in the exported page." };
+    if (url.startsWith("mailto:")) return {
+      kind: "email", label: "Email draft", hint: "Opens the visitor’s email app. They still need to send the draft."
+    };
+    const secure = url.startsWith("https:");
+    return {
+      kind: "web", label: secure ? "HTTPS form" : "HTTP form · not encrypted",
+      hint: secure ? "The form will submit to this URL. Delivery hasn’t been tested."
+        : "HTTP sends contact details without encryption. Use HTTPS before sharing."
+    };
+  }
+
+  function reviewSiteForms(proj) {
+    const counts = { disabled: 0, email: 0, web: 0, custom: 0 };
+    const rows = [];
+    proj.pages.forEach((page, pageIndex) => {
+      const title = "Page " + (pageIndex + 1) + ": " + (page.title || "Untitled");
+      if (page.mode === "code") {
+        counts.custom++;
+        rows.push(`<li>${escH(title)} · Custom code not checked</li>`);
+        return;
+      }
+      const variant = getActiveVariant(proj, page);
+      const version = proj.kind === "funnel" && Array.isArray(page.ab?.variantB) ? " · Variant " + variant : "";
+      const blocks = variant === "B" ? page.ab.variantB : page.blocks;
+      let formNumber = 0;
+      if (!Array.isArray(blocks)) return;
+      blocks.forEach((block, index) => {
+        if (block.type !== "form") return;
+        const { kind, label } = formDestination(block.formAction);
+        counts[kind]++;
+        const name = escH(title + version + " · Form " + (++formNumber));
+        rows.push(`<li><div class="row">
+          <span>${name} · ${label}</span>
+          <button type="button" class="ghost" data-form-page="${pageIndex}" data-form-block="${index}"
+            aria-label="Edit destination for ${name}">Edit destination</button>
+        </div></li>`);
+      });
+    });
+    const review = $("site-form-review");
+    review.hidden = !rows.length;
+    const summary = [
+      counts.disabled && counts.disabled + " disabled",
+      counts.web && counts.web + " web " + (counts.web === 1 ? "address" : "addresses"),
+      counts.email && counts.email + " email draft" + (counts.email === 1 ? "" : "s"),
+      counts.custom && counts.custom + " unchecked " + (counts.custom === 1 ? "page" : "pages")
+    ].filter(Boolean).join(" · ");
+    review.querySelector("summary").textContent = "Project forms: " + summary;
+    review.querySelector("ul").innerHTML = rows.join("");
+  }
+
   function mount() {
     const sec = $("s-sites");
     if (!sec || $("sites-mounted")) return;
@@ -541,6 +596,11 @@
           <button type="button" class="ghost small" id="site-download-project">Download project ZIP</button>
           <button type="button" class="plain" id="site-delete-proj">Delete project</button>
         </div>
+        <details class="composer-tools" id="site-form-review" hidden>
+          <summary></summary>
+          <p class="hintline">The ZIP includes every page’s active version. HTML includes only the selected page. This check reads addresses without testing delivery.</p>
+          <ul class="mod-timeline"></ul>
+        </details>
         <div class="mod-split">
           <div class="mod-card" id="site-editor-pane"></div>
           <div>
@@ -623,6 +683,24 @@
       render();
     });
     $("site-page-select").addEventListener("change", e => { activePageId = e.target.value; render(); });
+
+    $("site-form-review").addEventListener("click", e => {
+      const edit = e.target.closest("[data-form-page]");
+      if (!edit) return;
+      const page = currentProject()?.pages[Number(edit.dataset.formPage)];
+      if (!page) return;
+      try {
+        if (localStorage.getItem(KEY) !== siteSnapshot) return toast("Sites changed in another tab. Reload before editing.");
+      } catch { return toast("Browser storage is unavailable. Copy your changes before reloading."); }
+      if (page.id !== activePageId) {
+        if ($("site-form-review").dataset.unsaved) return toast("Copy your unsaved changes before switching pages.");
+        activePageId = page.id;
+        render();
+      }
+      const field = $("se-form-action-" + edit.dataset.formBlock);
+      field?.focus({ preventScroll: true });
+      field?.scrollIntoView({ block: "center" });
+    });
 
     $("site-add-page").addEventListener("click", () => {
       const proj = currentProject();
@@ -715,7 +793,7 @@
           "Open index.html or upload all the HTML files together to your static host.",
           "Visual pages link to matching local files. Custom HTML pages keep their own links and code.",
           "The package contains the active variant of each funnel step, not an A/B router.",
-          "Configured visual forms submit to their own destinations. Unconfigured forms do not submit.",
+          "Visual forms use the configured web address or open an email draft. Disabled forms cannot submit. Delivery is not verified.",
           "This export does not deploy a website, connect Contacts, or include a hosted service.",
           "", "Pages:", ...proj.pages.map(pg => filenames.get(pg.id) + " — " + pg.title)
         ].join("\n"));
@@ -885,20 +963,18 @@
           b[t.dataset.blkField] = t.value;
           if (t.dataset.blkField === "formAction") {
             const hint = $("form-action-hint-" + t.dataset.blkIdx);
-            if (hint) {
-              const rawVal = t.value.trim();
-              const valid = safeFormActionUrl(rawVal);
-              hint.textContent = valid
-                ? "Exported pages will send form replies to this address."
-                : rawVal
-                  ? "Use an https://, http://, or mailto: address so exported forms can send replies."
-                  : "Leave blank to export a non-submitting form.";
-            }
+            if (hint) hint.textContent = formDestination(t.value).hint;
           }
           updateAbSummaryInPlace(proj, pg);
         }
       }
-      save();
+      const saved = save();
+      const review = $("site-form-review");
+      if (!saved) {
+        if (!review.dataset.unsaved) toast("Edits not saved. Free up browser storage and edit again before leaving.");
+        review.dataset.unsaved = "true";
+      } else delete review.dataset.unsaved;
+      if (t.id === "se-page-title" || t.dataset.blkField === "formAction") reviewSiteForms(proj);
       paintPreview();
     });
 
@@ -985,6 +1061,8 @@
     $("site-project-select").innerHTML = projects.map(p => `<option value="${escH(p.id)}"${p.id === proj.id ? " selected" : ""}>${escH(p.name)} (${projectKindLabel(p.kind)})</option>`).join("");
     $("site-page-select").innerHTML = proj.pages.map(x => `<option value="${escH(x.id)}"${x.id === pg.id ? " selected" : ""}>${escH(x.title)} (/${escH(x.slug)})</option>`).join("");
     $("site-mode-badge").textContent = (pg.mode === "code" ? "Custom code (sandboxed)" : "Visual blocks") + (hasVariantB ? " · Variant " + activeVar : "");
+    delete $("site-form-review").dataset.unsaved;
+    reviewSiteForms(proj);
     const tests = siteTestCount(pg.leads);
     $("site-lead-count").textContent = tests + " test" + (tests === 1 ? "" : "s");
     const canTest = pg.mode !== "code" && editableBlocks.some(b => b.type === "form");
@@ -1096,13 +1174,6 @@
                   : (b.type === "features" || b.type === "pricing" || b.type === "faq")
                     ? "Separate items with |"
                     : "Body text";
-            const formActionRaw = String(b.formAction || "").trim();
-            const formActionValid = safeFormActionUrl(formActionRaw);
-            const formHint = formActionValid
-              ? "Exported pages will send form replies to this address."
-              : formActionRaw
-                ? "Use an https://, http://, or mailto: address so exported forms can send replies."
-                : "Leave blank to export a non-submitting form.";
             return `
             <div class="site-block-item">
               <div class="site-block-head">
@@ -1122,8 +1193,8 @@
               ${b.type === "form" ? `
                 <div>
                   <label class="flabel" for="se-form-action-${idx}">Form destination URL (optional: Formspree, webhook, or mailto:)</label>
-                  <input id="se-form-action-${idx}" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" data-blk-idx="${idx}" data-blk-field="formAction" value="${escH(b.formAction || "")}" placeholder="https://formspree.io/f/your-id or mailto:hello@domain.com">
-                  <p class="hintline" id="form-action-hint-${idx}">${escH(formHint)}</p>
+                  <input id="se-form-action-${idx}" aria-describedby="form-action-hint-${idx}" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" data-blk-idx="${idx}" data-blk-field="formAction" value="${escH(b.formAction || "")}" placeholder="https://formspree.io/f/your-id or mailto:hello@domain.com">
+                  <p class="hintline" id="form-action-hint-${idx}">${escH(formDestination(b.formAction).hint)}</p>
                 </div>
               ` : ""}
             </div>

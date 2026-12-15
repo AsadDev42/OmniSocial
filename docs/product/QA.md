@@ -143,3 +143,9 @@ Dec 15: Settings backup and restore now disclose that IndexedDB/OPFS originals a
 
 ### Manual Carousel handoff
 The Compose → Queue browser journey checks exact ordered original downloads and unchanged post status, including an edit that leaves one slide and returns to the single-file control. The journey does not establish hosted storage or provider delivery.
+
+### Dec 16 parallel batch acceptance
+
+Product checks use synthetic browser records for the actual Settings, Competitors, and Sites & Funnels entry points. Check weekday-specific time selection and backup restore, manual citation persistence and export, and form destination review plus jump-to-edit. Keep 320/390/1440 viewport evidence wherever the individual runner covers it.
+
+Technical checks are separate: strict OpenSpec changes, app syntax, backend suite, neighbouring flow regressions, and release artifact checks. Public Pages is the browser app; deployed provider and Team acceptance stay open.

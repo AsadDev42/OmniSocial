@@ -147,3 +147,13 @@ This is a count of the bounded browser release slices on the continuation branch
 | Restrict Personal suggestions to selected days | This release's weekday browser check, `scripts/qa_personal_posting_days.py` |
 
 The [four-tool register](FINAL-FOUR-TOOL-PARITY.md) has **21 broader capability tracks**; its complete acceptance is still open on each. Completed slices contribute to some of those tracks but do not close a track or a full product QA gate. In particular, provider publish/reply, fully deployed Team workflows, and provider-backed analytics or monitoring still need live evidence. Parallel [PR #22](https://github.com/AsadDev42/OmniSocial/pull/22) is not counted as a live slice, and [draft #11](https://github.com/AsadDev42/OmniSocial/pull/11) is not a deployment.
+
+### Dec 16: parallel continuation batch
+
+| Slice | Outcome |
+|---|---|
+| Distinct Personal weekday times | The selected weekday can use its own times or the account's usual times; Team remains independent. |
+| Public competitor observation evidence | Explicit link and observed date stay attached to the manual record and its exported evidence. Citing a URL does not verify delivery or engagement. |
+| Forms review before a site/funnel download | See which forms are disabled, which use web destinations or email drafts, and which custom-code pages were not inspected. Jump to the exact destination field. |
+
+These are three browser slices, not the closure of a parity track. No real publish, hosted backend deployment, or external form delivery is certified.
