@@ -43,7 +43,7 @@ try:
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"), args=["--no-sandbox", "--disable-dev-shm-usage"])
-        for width, role in ((390, "editor"), (1440, "owner"), (1440, "viewer")):
+        for width, role, assigned in ((390, "editor", False), (1440, "owner", False), (390, "editor", True), (1440, "viewer", False)):
             ctx = browser.new_context(viewport={"width": width, "height": 950}, is_mobile=width == 390, has_touch=width == 390, service_workers="block")
             calls = []
             def route(r):
@@ -80,7 +80,7 @@ try:
             expect(picker.locator("option[value='1']")).to_have_count(1)
             picker.select_option("1")
             if role != "viewer":
-                if role == "editor":
+                if role == "editor" and not assigned:
                     expect(status).to_contain_text("No WhatsApp conversations yet")
                     proc.stdin.write("seed\n")
                     proc.stdin.flush()
@@ -90,7 +90,20 @@ try:
                 expect(thread).to_contain_text("<strong>Can I get an update?</strong>")
                 expect(thread).to_contain_text("Received")
                 expect(thread.locator("strong")).to_have_count(0)
+                if assigned:
+                    p.locator('[data-triage="mine"]').click()
+                    expect(p.get_by_role("button", name="Browser QA contact", exact=False)).to_be_visible()
+                    expect(p.locator("#wa-assign-select option:checked")).to_have_text("editor (you)")
+                    p.locator('[data-triage="all"]').click()
                 if role == "owner":
+                    pa = p.locator("#wa-assign-select")
+                    expect(pa).to_be_enabled()
+                    expect(pa.locator("option").filter(has_text="viewer")).to_have_count(0)
+                    expect(pa.locator("option").filter(has_text="@")).to_have_count(0)
+                    with p.expect_response(lambda r: r.url.endswith("/assign")) as response:
+                        pa.select_option(label="editor")
+                    assert response.value.status == 200
+                    expect(p.get_by_role("button", name="Browser QA contact", exact=False)).to_contain_text("Assigned: editor")
                     p.locator("#wa-reply-text").fill("Synthetic dry-run receipt")
                     p.locator("#wa-reply-send-btn").click()
                     expect(thread).to_contain_text("Test reply (not sent)")
@@ -127,7 +140,7 @@ try:
                 expect(thread).to_be_empty()
                 assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
             writes = [(method, path) for method, path in calls if method != "GET"]
-            assert calls and (not writes if role == "viewer" else len(writes) == (3 if role == "owner" else 2) and sum(path.endswith("/takeover") for _, path in writes) == 2 and sum(path.endswith("/reply") for _, path in writes) == (1 if role == "owner" else 0))
+            assert calls and (not writes if role == "viewer" else len(writes) == (4 if role == "owner" else 2) and sum(path.endswith("/takeover") for _, path in writes) == 2 and sum(path.endswith("/reply") for _, path in writes) == (1 if role == "owner" else 0))
             print(width, role, "PASS real local Inbox HTTP", flush=True)
             ctx.close()
 finally:

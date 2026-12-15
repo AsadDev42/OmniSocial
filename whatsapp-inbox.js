@@ -208,6 +208,9 @@
 
   let epoch = 0, threadEpoch = 0, rows = [], selected = "", localMode = false;
   let activeMeta = { assignee: "", humanTakeover: false, resolved: false };
+  let assignees = null;
+  let assignRequest = null;
+  let assignmentThreadReady = false;
   let triageFilter = "all";
   let searchQuery = "";
   let savedReplies = [];
@@ -683,9 +686,10 @@
   }
 
   function isAssignedToMe(row) {
+    if (!localMode) return row?.assigneeState === "active" &&
+      Boolean(assignees?.some(m => m.isMe && m.id === row.assigneeMemberId));
     const assignee = String(row?.assignee || "").trim().toLowerCase();
-    if (!assignee) return false;
-    return getCurrentUserLabels().has(assignee);
+    return Boolean(assignee) && getCurrentUserLabels().has(assignee);
   }
 
   function matchesTriage(row, filterId) {
@@ -730,6 +734,25 @@
   }
 
   function fillAssigneeOptions(currentVal = "") {
+    if (!localMode) {
+      assignSel.replaceChildren();
+      const ready = Array.isArray(assignees);
+      const current = activeMeta.assigneeMemberId;
+      assignSel.disabled = !ready || !assignmentThreadReady || assignRequest?.epoch === epoch;
+      const unavailable = currentVal && !assignees?.some(m => m.id === current);
+      assignSel.append(new Option(ready ? "Unassigned" : "Refresh inbox for teammates", ""));
+      if (unavailable) {
+        const legacy = new Option(currentVal + (current ? " (inactive)" : " (previous assignment)"), "previous");
+        legacy.disabled = true;
+        assignSel.append(legacy);
+      }
+      for (const member of assignees || []) {
+        assignSel.append(new Option(member.label + (member.isMe ? " (you)" : ""), String(member.id)));
+      }
+      assignSel.value = unavailable ? "previous" : (current ? String(current) : "");
+      return;
+    }
+    assignSel.disabled = false;
     const names = new Set();
     try {
       const emps = JSON.parse(localStorage.getItem("sm-employees") || "[]");
@@ -930,7 +953,8 @@
       button.dataset.conversation = row.id;
       button.append(node("strong", name(row)));
       if (isRowResolved(row)) button.append(node("span", "Resolved", "mod-badge ok"));
-      if (row.assignee) button.append(node("span", "Assigned: " + row.assignee, "mod-badge accent"));
+      if (row.assignee) button.append(node("span", "Assigned: " + row.assignee +
+        (row.assigneeState === "inactive" ? " (inactive)" : ""), "mod-badge accent"));
       if (row.humanTakeover) button.append(node("span", "Human takeover", "mod-badge warn"));
       const csw = computeCsw(row);
       if (csw.shortLabel) {
@@ -984,8 +1008,11 @@
     const ctx = auth(), seq = ++threadEpoch, path = route() + "/" + encodeURIComponent(row.id);
     thread.replaceChildren();
     threadState.textContent = "Loading conversation…";
+    assignmentThreadReady = false;
     activeMeta = {
       assignee: row.assignee || "",
+      assigneeMemberId: row.assigneeMemberId || null,
+      assigneeState: row.assigneeState || null,
       humanTakeover: Boolean(row.humanTakeover),
       resolved
     };
@@ -1001,11 +1028,14 @@
       if (data.meta) {
         activeMeta = {
           assignee: data.meta.assignee || "",
+          assigneeMemberId: data.meta.assigneeMemberId || null,
+          assigneeState: data.meta.assigneeState || null,
           humanTakeover: Boolean(row.botMuted),
           resolved: isRowResolved(row)
         };
       }
       renderMessages(messages, row.id);
+      assignmentThreadReady = true;
       paintThreadBar();
       renderConversationList();
     } catch (error) {
@@ -1026,11 +1056,14 @@
     newLocalBtn.hidden = true;
     const ctx = auth(), seq = ++epoch, path = route();
     clear();
+    assignees = null;
     status.textContent = "Loading WhatsApp inbox…";
     try {
       const data = await beFetch(path);
       if (seq !== epoch || !authorized(ctx)) return;
       if (!Array.isArray(data.conversations)) throw new Error("Inbox response unavailable");
+      assignees = Array.isArray(data.assignees) ? data.assignees.filter(m =>
+        Number.isSafeInteger(m?.id) && m.id > 0 && typeof m.label === "string") : null;
       rows = data.conversations.filter(r => r && idOk(r.id));
       if (!rows.length) {
         status.textContent = "No WhatsApp conversations yet. New messages will show up here when you refresh.";
@@ -1185,18 +1218,35 @@
       notify(assignee ? "Assigned to " + assignee : "Conversation unassigned");
       return;
     }
+    if (!assignees || assignSel.disabled || assignee === "previous") return;
+    const memberId = assignee ? Number(assignee) : null;
+    if (memberId !== null && !assignees.some(m => m.id === memberId)) return;
+    const request = { epoch, thread: selected, ctx: auth() };
+    const stillHere = () => !localMode && request.epoch === epoch && authorized(request.ctx);
+    assignRequest = request;
+    assignSel.disabled = true;
     try {
-      const data = await beFetch(route() + "/" + encodeURIComponent(selected) + "/assign", {
-        method: "POST", body: JSON.stringify({ assignee })
+      const data = await beFetch(route() + "/" + encodeURIComponent(request.thread) + "/assign", {
+        method: "POST", body: JSON.stringify({ memberId })
       });
-      activeMeta.assignee = data.assignee || "";
-      const row = rows.find(r => r.id === selected);
-      if (row) row.assignee = activeMeta.assignee;
+      if (!stillHere()) return;
+      if (data.conversationId !== request.thread || data.assigneeMemberId !== memberId) {
+        throw new Error("Assignment not confirmed. Refresh the inbox.");
+      }
+      const updated = { assignee: data.assignee || "", assigneeMemberId: memberId,
+        assigneeState: data.assigneeState || null };
+      const row = rows.find(r => r.id === request.thread);
+      if (row) Object.assign(row, updated);
+      if (selected === request.thread) {
+        Object.assign(activeMeta, updated);
+        notify(updated.assignee ? "Assigned to " + updated.assignee : "Conversation unassigned");
+      }
       renderConversationList();
-      notify(activeMeta.assignee ? "Assigned to " + activeMeta.assignee : "Conversation unassigned");
     } catch (e) {
-      notify(e?.message || "Couldn't update the assignee");
-      assignSel.value = activeMeta.assignee;
+      if (stillHere() && selected === request.thread) notify(e?.message || "Couldn't update the assignee");
+    } finally {
+      if (assignRequest === request) assignRequest = null;
+      if (stillHere() && selected) fillAssigneeOptions(activeMeta.assignee);
     }
   });
 

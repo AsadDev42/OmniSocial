@@ -320,6 +320,12 @@ test('app.js exports & validates all new personal backup keys and keeps WhatsApp
 
 test('backend/src/whatsapp-inbox.js write endpoints (/assign, /takeover, /reply) enforce workspace roles, validation, and revocation', async (t) => {
   const db = openDb(':memory:');
+  db.exec(`CREATE TABLE whatsapp_thread_meta (
+    workspace_id INTEGER NOT NULL, conversation_id TEXT NOT NULL,
+    assignee TEXT NOT NULL DEFAULT '', human_takeover INTEGER NOT NULL DEFAULT 0,
+    updated_by INTEGER, updated_at TEXT NOT NULL, PRIMARY KEY (workspace_id, conversation_id)
+  );
+  INSERT INTO whatsapp_thread_meta VALUES(1,'thread-9','Migrated label',0,NULL,'2026-12-14');`);
   const upstreamCalls = [];
   let replyHandler = (_url, opts) => Response.json({
     ok: true, conversationId: 'thread-9', mode: JSON.parse(opts.body).mode,
@@ -375,7 +381,7 @@ test('backend/src/whatsapp-inbox.js write endpoints (/assign, /takeover, /reply)
   const users = {};
   for (const role of ['owner', 'admin', 'editor', 'viewer', 'outsider']) {
     const email = `${role}-pm@example.invalid`;
-    const reg = await rpc('auth/register', null, { email, password: 'Synthetic-Password-42' });
+    const reg = await rpc('auth/register', null, { email, name: ['admin','editor'].includes(role) ? 'Sana' : role, password: 'Synthetic-Password-42' });
     assert.equal(reg.status, 201);
     users[role] = await reg.json();
     if (['admin', 'editor', 'viewer'].includes(role)) {
@@ -410,9 +416,9 @@ test('backend/src/whatsapp-inbox.js write endpoints (/assign, /takeover, /reply)
     }
   }
   assert.equal(upstreamCalls.length, 0, 'Forbidden roles never trigger upstream fetch');
-  assert.equal(
-    db.prepare('SELECT COUNT(*) AS n FROM whatsapp_thread_meta').get().n,
-    0,
+  assert.deepEqual(
+    db.prepare('SELECT conversation_id, assignee, human_takeover FROM whatsapp_thread_meta').all().map(row => ({ ...row })),
+    [{ conversation_id: 'thread-9', assignee: 'Migrated label', human_takeover: 0 }],
     'Forbidden roles never mutate whatsapp_thread_meta'
   );
 
@@ -433,19 +439,41 @@ test('backend/src/whatsapp-inbox.js write endpoints (/assign, /takeover, /reply)
   }
 
   // 5. Allowed roles (owner, admin, editor) succeed and preserve cross-fields
-  const adminAssign = await rpc(base + '/assign', users.admin.token, { assignee: '  Sana  ' });
+  const migrated = (await (await rpc(base, users.owner.token)).json()).meta;
+  assert.deepEqual(migrated, { assignee: 'Migrated label', assigneeState: 'legacy', humanTakeover: false });
+  const pendingInvite = await rpc('workspaces/1/invite', users.owner.token, { email: 'pending@example.invalid', role: 'editor' });
+  assert.equal(pendingInvite.status, 201);
+  const directory = (await (await rpc('workspaces/1/whatsapp/inbox', users.editor.token)).json()).assignees;
+  const memberId = directory.find(m => m.isMe).id;
+  const memberLabel = directory.find(m => m.isMe).label;
+  const candidates = directory.filter(m => m.label.startsWith('Sana'));
+  assert.equal(candidates.length, 2);
+  assert.equal(new Set(candidates.map(m => m.label)).size, 2);
+  assert.equal(directory.length, 3, 'no viewer, pending invite, or other-workspace member');
+  assert.ok(directory.every(m => !Object.hasOwn(m, 'email') && !m.label.includes('@')));
+  const excluded = db.prepare("SELECT id FROM workspace_members WHERE role='viewer' OR status='invited' OR workspace_id<>1").all();
+  for (const row of excluded) assert.equal((await rpc(base + '/assign', users.owner.token, { memberId: row.id })).status, 409);
+  const adminAssign = await rpc(base + '/assign', users.admin.token, { memberId });
   assert.equal(adminAssign.status, 200);
   assert.equal(adminAssign.headers.get('cache-control'), 'no-store');
-  assert.equal((await adminAssign.json()).assignee, 'Sana');
+  assert.equal((await adminAssign.json()).assignee, memberLabel);
 
   const editorTakeover = await rpc(base + '/takeover', users.editor.token, { paused: true });
   assert.equal(editorTakeover.status, 200);
   const takeoverBody = await editorTakeover.json();
-  assert.equal(takeoverBody.assignee, 'Sana', 'takeover preserves existing assignee');
+  assert.equal(takeoverBody.assignee, memberLabel, 'takeover preserves existing assignee');
   assert.equal(takeoverBody.humanTakeover, true);
 
   const threadRead = await (await rpc(base, users.owner.token)).json();
-  assert.deepEqual(threadRead.meta, { assignee: 'Sana', humanTakeover: true });
+  assert.deepEqual(threadRead.meta, { assignee: memberLabel, assigneeMemberId: memberId, assigneeState: 'active', humanTakeover: true });
+  db.prepare("UPDATE workspace_members SET role='viewer' WHERE id=?").run(memberId);
+  assert.equal((await rpc(base + '/assign', users.owner.token, { memberId })).status, 409);
+  assert.equal((await (await rpc(base, users.owner.token)).json()).meta.assigneeState, 'inactive');
+  db.prepare("UPDATE workspace_members SET role='editor' WHERE id=?").run(memberId);
+  db.prepare("UPDATE whatsapp_thread_meta SET assignee_member_id=NULL,assignee='Old label' WHERE conversation_id='thread-9'").run();
+  assert.deepEqual((await (await rpc(base, users.owner.token)).json()).meta, {
+    assignee: 'Old label', assigneeState: 'legacy', humanTakeover: true,
+  });
 
   // Input validation boundaries
   assert.equal((await rpc(base + '/assign', users.owner.token, { assignee: 'x'.repeat(121) })).status, 400);

@@ -16,3 +16,9 @@ The current hosted assignment control still uses browser-local `sm-employees`, t
 Next acceptance: owner assigns an active editor from an independent browser, editor finds the thread under Mine after reload, same-name teammates are distinguishable, pending/viewer/removed/non-workspace users cannot be selected for a new assignment, and legacy assignment labels remain visible without falsely attributing ownership. Keep local demo data separate, enforce writes on the server, and check workspace/thread switch while a write is pending.
 
 Meta staging, provider delivery/reply windows, and hosted production deployment are open. This is not full Product QA.
+
+## Assignment follow-up
+
+- The app now gets eligible teammates from the authenticated Inbox response. Fresh owner browser: choose Editor from the picker. Fresh editor browser at 390px: reload and find that same conversation under Mine. Viewer still sees no team conversation.
+- Two same-name teammates have distinct options. API tests cover pending, viewer, out-of-workspace and no-longer-eligible members; prohibited assignments do not change the stored conversation. The migration retains old assignment labels without treating them as a logged-in teammate's assignment. Unassignment doesn't change takeover.
+- Existing dry-run transport and the desktop/mobile browser-local draft regression still pass. The signed-in route ran against two local services with a stub vendor adapter; this does not verify live Meta delivery or production rollout.
