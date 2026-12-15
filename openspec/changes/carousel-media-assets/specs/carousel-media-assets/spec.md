@@ -35,3 +35,7 @@ OmniSocial SHALL validate every ordered asset against each exact destination's f
 #### Scenario: Workspace authorization
 - **WHEN** a user without access to the workspace or an asset requests its bytes or attempts promotion
 - **THEN** the server denies the action without exposing asset data or changing post state
+
+#### Scenario: Local Queue manual handoff
+- **WHEN** an operator opens a saved local Carousel in Queue
+- **THEN** they see its slides in order, can download each saved original or open its saved link, and an unavailable original is never substituted with a preview. Handoff does not change status or call a publishing provider.

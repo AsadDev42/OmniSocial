@@ -1267,6 +1267,28 @@ const waComposerLink=`<button type="button" class="ghost" data-act="openSection"
 const MANUAL_POST_HISTORY="Publication recorded manually";
 let heldDeliveryPosts=new Set();
 const isDeliveryHeld=p=>Boolean(p?.server_id&&backend.token&&heldDeliveryPosts.has(Number(p.server_id)));
+function queueCarouselHandoff(p){
+  if(p.post_type!=="carousel"||!isLocalPersonalPost(p)||!Array.isArray(p.media_items)||p.media_items.length<2)return "";
+  const slides=p.media_items;
+  return `<details class="desc mt2"><summary>Open carousel media (${slides.length})</summary>
+    <p>Use these slides in order. Nothing is posted from this list.</p>
+    <ol class="queue-carousel-assets">${slides.map((item,index)=>{
+      const name=esc(item.name);
+      const href=item.assetId?"":safeUrl(item.src);
+      const action=item.assetId||localMediaExtension(item.src)
+        ?`<button type="button" class="plain" data-act="downloadQueueSlide" data-ev="click" data-args='[${numId(p.id)},${index}]'>Download slide ${index+1}</button>`
+        :href?`<a class="plain" href="${esc(href)}" target="_blank" rel="noopener noreferrer">Open slide ${index+1} link</a>`
+        :"<span>File unavailable</span>";
+      return `<li><span>${name}</span> ${action}</li>`;
+    }).join("")}</ol></details>`;
+}
+function downloadQueueSlide(id,index){
+  const post=posts.find(p=>p.id===id&&p.post_type==="carousel"&&isLocalPersonalPost(p));
+  const item=post?.media_items?.[index];
+  if(!item||(!item.assetId&&!localMediaExtension(item.src))||!window.OmniComposerMedia?.downloadFullAsset)
+    return toast("No downloadable file is saved for this slide.");
+  return window.OmniComposerMedia.downloadFullAsset(item.assetId,item.src,item.name);
+}
 function postHTML(p,selectable){
   /* Cycle 30 (759): 70,000 wala caption queue/dashboard mein poora
      nahi chapta, mobile sust ho jata tha. Poora Edit/Copy for details. */
@@ -1291,6 +1313,7 @@ function postHTML(p,selectable){
   const lastReviewDecision=p.workspace_id&&p.status==="draft"
     ?(p.history||[]).slice().reverse().find(h=>h.what?.startsWith("Changes requested:")||h.what==="Approved for publishing"):null;
   const changeNote=lastReviewDecision?.what?.startsWith("Changes requested:")?lastReviewDecision.what:"";
+  const carouselHandoff=selectable?queueCarouselHandoff(p):"";
   const statusLabel=manualReady?"Mark as posted":p.workspace_id&&p.status==="draft"?"Submit for review":"Change status";
   return `<div class="item${selectable&&selectedPosts.has(p.id)?" selected":""}" data-post-id="${numId(p.id)}">${selectable?`<input type="checkbox" class="pick" aria-label="Select post" ${selectedPosts.has(p.id)?"checked":""} data-act="toggleSelect" data-ev="change" data-args='[${numId(p.id)},"$checked"]'>`:""}${selectable&&editable?'<span class="draghandle" draggable="true" title="Drag to reorder, or use the move buttons" aria-hidden="true">⠿</span>':""}<div class="main">
     <div class="meta"><span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc(messageOnly?"Message":({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post"))}</span><span>${p.date?esc(p.date+" · "+scheduleLabel(p)):"No date"}</span>${!heldDelivery&&isOverduePost(p)?'<span class="badge due">Overdue</span>':""}${assigneeChip(p)}<span class="badge ${esc(heldDelivery||timeNote&&p.status==="ready"?"due":p.status)}">${heldDelivery?"Delivery unconfirmed":messageOnly&&p.status!=="posted"?(p.status==="draft"?"Message draft":"Messaging only"):timeNote&&p.status==="ready"?"Schedule needs review":manualRecorded?"Posted · recorded locally":STATUS_LABEL[p.status]||esc(p.status)}</span></div>
@@ -1305,8 +1328,8 @@ function postHTML(p,selectable){
     ${(p.result_reach||p.result_saves||p.result_clicks)?`<div class="desc mt2">Result: reach ${Number(p.result_reach||0).toLocaleString("en")}, saves ${Number(p.result_saves||0).toLocaleString("en")}, clicks ${Number(p.result_clicks||0).toLocaleString("en")}</div>`:""}
     ${p.history&&p.history.length?`<details class="desc mt2"><summary>History (${p.history.length})</summary>${p.history.slice().reverse().map(h=>esc(h.at)+" — "+esc(String(h.what||"").replace(/^Result likha: reach /,"Results recorded: reach "))).join("<br>")}</details>`:""}
     ${(/^data:image\//i.test(p.media||"")||(Array.isArray(p.media_items)&&p.media_items.length))?`<div class="q-thumb-row">${/^data:image\//i.test(p.media||"")?`<img class="q-thumb" src="${esc(p.media)}" alt="Post media thumbnail">`:""}${Array.isArray(p.media_items)&&p.media_items.length>1?`<span class="q-media-pill">${p.media_items.length} carousel slides</span>`:""}</div>`:""}
-    ${safeUrl(p.media)?`<div class="meta mt2"><a href="${esc(safeUrl(p.media))}" target="_blank" rel="noopener noreferrer">Open media link</a></div>`
-      : localMediaExtension(p.media)?`<div class="meta mt2"><span>Media stored in this browser</span><button type="button" class="plain" data-act="downloadPostMedia" data-ev="click" data-args='[${numId(p.id)}]'>Download media</button></div>`:""}
+    ${carouselHandoff|| (safeUrl(p.media)?`<div class="meta mt2"><a href="${esc(safeUrl(p.media))}" target="_blank" rel="noopener noreferrer">Open media link</a></div>`
+      : localMediaExtension(p.media)?`<div class="meta mt2"><span>Media stored in this browser</span><button type="button" class="plain" data-act="downloadPostMedia" data-ev="click" data-args='[${numId(p.id)}]'>Download media</button></div>`:"")}
   </div><div class="acts">
     ${editable?`<button type="button" class="plain" aria-label="Move up in queue" title="Move up" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},-1]'>↑</button>
     <button type="button" class="plain" aria-label="Move down in queue" title="Move down" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},1]'>↓</button>`:""}
@@ -7476,7 +7499,7 @@ function closeAndSettings(id){closeDialog(id);openSettings();}
 function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle").click();}
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,closeAndShortcuts,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,openShareView,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,downloadQueueSlide,discardComposerDraft,openSettings,closeAndSettings,closeAndShortcuts,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,openShareView,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta
