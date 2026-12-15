@@ -82,6 +82,11 @@ with sync_playwright() as pw:
             assert Path(slide.value.path()).read_bytes() == image(name, colour)['buffer']
         assert page.evaluate("id=>JSON.parse(localStorage.getItem('sm-posts')).find(p=>p.id===id).status", row_before['id']) == row_before['status']
         assert page.evaluate('document.documentElement.scrollWidth') <= width
+        page.goto(base+'#dashboard')
+        overview_card = loc(f"#dash-next .item[data-post-id='{row_before['id']}']")
+        expect(overview_card.get_by_role('button', name='Download media', exact=True)).to_have_count(0)
+        overview_card.get_by_role('link', name='See Carousel slides in Queue').click()
+        expect(page).to_have_url(base+'#queue')
         card.get_by_role('button', name='Edit', exact=True).click()
         expect(loc('#carousel-strip [data-slide-select]')).to_have_count(2)
         expect(loc('#carousel-strip [data-slide-select]').nth(0)).to_have_attribute('aria-label', 'Preview slide 1 of 2: first.png')

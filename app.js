@@ -1267,8 +1267,8 @@ const waComposerLink=`<button type="button" class="ghost" data-act="openSection"
 const MANUAL_POST_HISTORY="Publication recorded manually";
 let heldDeliveryPosts=new Set();
 const isDeliveryHeld=p=>Boolean(p?.server_id&&backend.token&&heldDeliveryPosts.has(Number(p.server_id)));
+const hasQueueCarousel=p=>p.post_type==="carousel"&&isLocalPersonalPost(p)&&Array.isArray(p.media_items)&&p.media_items.length>=2;
 function queueCarouselHandoff(p){
-  if(p.post_type!=="carousel"||!isLocalPersonalPost(p)||!Array.isArray(p.media_items)||p.media_items.length<2)return "";
   const slides=p.media_items;
   return `<details class="desc mt2"><summary>Open carousel media (${slides.length})</summary>
     <p>Use these slides in order. Nothing is posted from this list.</p>
@@ -1313,7 +1313,8 @@ function postHTML(p,selectable){
   const lastReviewDecision=p.workspace_id&&p.status==="draft"
     ?(p.history||[]).slice().reverse().find(h=>h.what?.startsWith("Changes requested:")||h.what==="Approved for publishing"):null;
   const changeNote=lastReviewDecision?.what?.startsWith("Changes requested:")?lastReviewDecision.what:"";
-  const carouselHandoff=selectable?queueCarouselHandoff(p):"";
+  const carouselHandoff=hasQueueCarousel(p)?(selectable?queueCarouselHandoff(p):
+    '<p class="desc mt2"><a href="#queue">See Carousel slides in Queue</a></p>'):"";
   const statusLabel=manualReady?"Mark as posted":p.workspace_id&&p.status==="draft"?"Submit for review":"Change status";
   return `<div class="item${selectable&&selectedPosts.has(p.id)?" selected":""}" data-post-id="${numId(p.id)}">${selectable?`<input type="checkbox" class="pick" aria-label="Select post" ${selectedPosts.has(p.id)?"checked":""} data-act="toggleSelect" data-ev="change" data-args='[${numId(p.id)},"$checked"]'>`:""}${selectable&&editable?'<span class="draghandle" draggable="true" title="Drag to reorder, or use the move buttons" aria-hidden="true">⠿</span>':""}<div class="main">
     <div class="meta"><span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc(messageOnly?"Message":({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post"))}</span><span>${p.date?esc(p.date+" · "+scheduleLabel(p)):"No date"}</span>${!heldDelivery&&isOverduePost(p)?'<span class="badge due">Overdue</span>':""}${assigneeChip(p)}<span class="badge ${esc(heldDelivery||timeNote&&p.status==="ready"?"due":p.status)}">${heldDelivery?"Delivery unconfirmed":messageOnly&&p.status!=="posted"?(p.status==="draft"?"Message draft":"Messaging only"):timeNote&&p.status==="ready"?"Schedule needs review":manualRecorded?"Posted · recorded locally":STATUS_LABEL[p.status]||esc(p.status)}</span></div>
