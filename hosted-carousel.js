@@ -2,6 +2,7 @@
 (() => {
   "use strict";
   const perFile = 512 * 1024, perDraft = 2 * 1024 * 1024, maxItems = 10;
+  const backupFormat = "omnisocial-team-carousel", backupLimit = 3 * 1024 * 1024;
   const formats = new Set(["image/png", "image/jpeg"]);
   let active;
   function node(tag, text, cls) {
@@ -23,6 +24,59 @@
       reader.addEventListener("error", reject, {once:true});
       reader.readAsDataURL(file);
     });
+  }
+  const digest = async buffer => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", buffer)),
+    byte => byte.toString(16).padStart(2,"0")).join("");
+  const keys = (obj, wanted) => !!obj && typeof obj === "object" && !Array.isArray(obj) &&
+    Object.keys(obj).length === wanted.length && wanted.every(key => Object.hasOwn(obj,key));
+  function reference(value) {
+    if (typeof value !== "string" || value.length > 1200 || !value.toLowerCase().startsWith("https://") ||
+        /[\s\\?#]/u.test(value)) throw new Error("The backup contains an invalid slide link.");
+    const url = new URL(value), host = url.hostname.replace(/\.$/, "");
+    if (url.username || url.password || url.port || !host.includes(".") || /^[\d.]+$/.test(host) ||
+        /\.(localhost|local|internal|lan|home|onion)$/i.test(host) || url.href.length > 1200)
+      throw new Error("The backup contains an invalid slide link.");
+    return url.href;
+  }
+  async function parseBackup(file) {
+    if (!file.size || file.size > backupLimit) throw new Error("Choose a slide backup smaller than 3 MiB.");
+    let data;
+    try { data = JSON.parse(await file.text()); }
+    catch { throw new Error("This file is not a readable slide backup."); }
+    if (!keys(data, ["format","version","slides"]) || data.format !== backupFormat || data.version !== 1 ||
+        !Array.isArray(data.slides) || data.slides.length < 2 || data.slides.length > maxItems)
+      throw new Error("Choose an OmniSocial slide backup with 2–10 slides.");
+    const restored = [];
+    let total = 0;
+    for (const item of data.slides) {
+      if (typeof item?.name !== "string" || item.name.length > 120 || !item.name.trim() ||
+          /[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(item.name) ||
+          !["image","video"].includes(item.kind))
+        throw new Error("A slide in this backup has an invalid label or format.");
+      const base = {id:"slide_" + crypto.randomUUID(), name:item.name.trim(), kind:item.kind};
+      if (keys(item, ["name","kind","url"])) {
+        restored.push({...base, url:reference(item.url)});
+      } else {
+        const original = item.original;
+        if (!keys(item, ["name","kind","original"]) || item.kind !== "image" ||
+            !keys(original, ["content_type","data_base64","sha256"]) || !formats.has(original.content_type) ||
+            typeof original.data_base64 !== "string" || original.data_base64.length > Math.ceil(perFile/3)*4 ||
+            typeof original.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(original.sha256))
+          throw new Error("The backup contains an unsupported original file.");
+        let binary;
+        try { binary = atob(original.data_base64); }
+        catch { throw new Error("The backup contains unreadable image data."); }
+        const size = binary.length;
+        total += size;
+        if (!size || size > perFile || total > perDraft || btoa(binary) !== original.data_base64)
+          throw new Error("The backup exceeds the original file limits or contains invalid image data.");
+        const bytes = Uint8Array.from(binary, ch => ch.charCodeAt(0));
+        if (await digest(bytes) !== original.sha256)
+          throw new Error("A slide did not match its backup checksum. No slides were changed.");
+        restored.push({...base, size, original:{content_type:original.content_type,data_base64:original.data_base64}});
+      }
+    }
+    return restored;
   }
   function open({postId, mayEdit, session, request, confirmDiscard}) {
     if (active?.open) return;
@@ -53,9 +107,22 @@
     const label = node("label", "Add original images", "flabel");
     label.htmlFor = input.id;
     tools.append(label, input, node("p", "PNG or JPEG, up to 512 KiB and 12 megapixels each (8,192 pixels per side), and 2 MiB total. Save 2–10 slides, or remove them all.", "hintline"));
+    const backup = node("details", "", "field");
+    backup.append(node("summary", "Slide backup"));
+    const downloadBackup = button("Download slide backup", () => void exportBackup());
+    const restoreFile = node("input");
+    restoreFile.type = "file";
+    restoreFile.id = "hosted-carousel-restore";
+    restoreFile.accept = ".json,application/json";
+    const restoreLabel = node("label", "Restore slides from backup", "flabel");
+    restoreLabel.htmlFor = restoreFile.id;
+    const restoreTools = node("div", "", "field");
+    restoreTools.append(restoreLabel, restoreFile);
+    backup.append(node("p", "The file contains saved originals and links in order. Keep it private. Captions, approvals and sign-in details are not included.", "hintline"),
+      downloadBackup, restoreTools);
     actions.append(reload, close, save);
     const box = node("div", "", "ask-pad");
-    box.append(title, hint, status, list, tools, actions);
+    box.append(title, hint, status, list, tools, backup, actions);
     dialog.append(box);
     document.body.append(dialog);
     let items = [], revision = 0, loaded = false, busy = false, dirty = false, requestGeneration = 0;
@@ -112,6 +179,9 @@
       list.replaceChildren();
       tools.hidden = !mayEdit;
       input.disabled = !loaded || busy;
+      downloadBackup.disabled = !loaded || dirty || busy || items.length < 2;
+      restoreTools.hidden = !mayEdit;
+      restoreFile.disabled = !loaded || busy;
       reload.disabled = busy;
       save.hidden = !mayEdit;
       save.disabled = !loaded || !dirty || busy || items.length === 1 || !validTotal();
@@ -239,6 +309,60 @@
         setTimeout(() => URL.revokeObjectURL(url), 5000);
       } catch (error) { if (current()) setStatus(error.message); }
     }
+    async function exportBackup() {
+      if (!current() || downloadBackup.disabled) return;
+      busy = true; render(); setStatus("Preparing saved slide backup…");
+      try {
+        const exported = [];
+        let totalBytes = 0;
+        for (const item of items) {
+          if (!current()) return;
+          if (savedKey(item)) {
+            const size = item.original.size_bytes;
+            totalBytes += size;
+            if (!Number.isSafeInteger(size) || size < 1 || size > perFile || totalBytes > perDraft)
+              throw new Error("A saved original is above the backup limit.");
+            const blob = await fetchOriginal(item);
+            const sha256 = await digest(await blob.arrayBuffer());
+            exported.push({name:item.name,kind:"image",original:{
+              content_type:blob.type,data_base64:await readFile(blob),sha256
+            }});
+          } else {
+            exported.push({name:item.name,kind:item.kind,url:reference(item.url)});
+          }
+        }
+        if (!current()) return;
+        // No mixed-revision backups if someone edits while files are downloading.
+        const latest = await request(path,{cache:"no-store",redirect:"error"});
+        if (!current()) return;
+        if (latest?.revision !== revision) throw new Error("The saved slides changed. Reload them before downloading a backup.");
+        const blob = new Blob([JSON.stringify({format:backupFormat,version:1,slides:exported})],{type:"application/json"});
+        if (blob.size > backupLimit) throw new Error("The slide backup is too large.");
+        const url = URL.createObjectURL(blob), a = node("a");
+        a.href = url; a.download = "omnisocial-carousel-slides.json";
+        document.body.append(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        setStatus("Slide backup downloaded. Keep this file private.");
+      } catch (error) { setStatus(error.message || "Could not back up saved slides."); }
+      finally { finish(); }
+    }
+    restoreFile.addEventListener("change", async () => {
+      const file = restoreFile.files?.[0];
+      restoreFile.value = "";
+      if (!file || !current() || !mayEdit || !loaded || busy) return;
+      busy = true; render();
+      try {
+        const restored = await parseBackup(file);
+        if (!current()) return;
+        const ok = await confirmDiscard("Load " + restored.length +
+          " slides from this file? This replaces the slide selection in this window. Nothing on the server changes until you save.");
+        if (!ok || !current()) return;
+        releasePreview();
+        items = restored; dirty = true;
+        setStatus("Backup loaded. Review the slide order, then choose Save carousel media. Nothing was published.");
+      } catch (error) { setStatus(error.message || "Could not read the slide backup."); }
+      finally { finish(); }
+    });
     input.addEventListener("change", async () => {
       if (!current() || busy || !mayEdit) return;
       const files = [...input.files];

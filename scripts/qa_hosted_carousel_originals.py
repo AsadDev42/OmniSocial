@@ -1,5 +1,5 @@
 """Queue → select, reorder, save, reopen and download from a second browser with real loopback SQLite/auth."""
-import json, os, subprocess
+import base64, hashlib, json, os, subprocess
 from io import BytesIO
 from pathlib import Path
 from urllib.parse import urlparse
@@ -142,6 +142,87 @@ try:
                 b.get_by_role('button',name='Download slide '+str(index)).click()
             assert downloaded.value.suggested_filename == asset['name']
             assert Path(downloaded.value.path()).read_bytes() == asset['buffer']
+        b.locator('summary').filter(has_text='Slide backup').click()
+        expect(b.get_by_label('Restore slides from backup')).to_be_hidden()
+        with second.expect_download() as download_pack:
+            b.get_by_role('button',name='Download slide backup').click()
+        package_bytes = Path(download_pack.value.path()).read_bytes()
+        package = json.loads(package_bytes)
+        assert set(package)=={'format','version','slides'} and package['version']==1
+        assert fixture['viewer']['token'].encode() not in package_bytes and fixture['owner']['token'].encode() not in package_bytes
+        assert b'Carousel originals browser fixture' not in package_bytes
+        assert [e['name'] for e in package['slides']]==['closing.png','opening.png']
+        for slide, asset in zip(package['slides'],reversed(assets)):
+            assert base64.b64decode(slide['original']['data_base64'])==asset['buffer']
+            assert slide['original']['sha256']==hashlib.sha256(asset['buffer']).hexdigest()
+        a.locator('summary').filter(has_text='Slide backup').click()
+        a.get_by_role('button',name='Remove closing.png').click()
+        a.get_by_role('button',name='Remove opening.png').click()
+        a.get_by_role('button',name='Save carousel media').click()
+        expect(a.get_by_role('status')).to_have_text('Carousel media saved. Nothing was published.')
+        assert a.locator('ol li').count()==0
+        importer=a.get_by_label('Restore slides from backup')
+        def upload(content):
+            importer.set_input_files(dict(name='omnisocial-carousel-slides.json',mimeType='application/json',buffer=content))
+        package['slides'][0]['original']['sha256']='0'*64
+        upload(json.dumps(package).encode())
+        expect(a.get_by_role('status')).to_contain_text('did not match its backup checksum')
+        expect(a.locator('ol li')).to_have_count(0)
+        upload(package_bytes)
+        expect(first.locator('#ask-msg')).to_contain_text('Nothing on the server changes until you save')
+        first.locator('#ask-cancel').click()
+        expect(a.locator('ol li')).to_have_count(0)
+        upload(package_bytes)
+        expect(first.locator('#ask-msg')).to_contain_text('Load 2 slides')
+        first.locator('#ask-ok').click()
+        expect(a.get_by_role('status')).to_contain_text('Review the slide order')
+        expect(a.get_by_role('button',name='Download slide backup')).to_be_disabled()
+        expect(a.locator('ol li').nth(0)).to_contain_text('closing.png')
+        b.get_by_role('button',name='Reload slides').click()
+        expect(b.get_by_role('status')).to_have_text('No saved slides yet.')
+        with first.expect_response(lambda r:r.url.endswith('/carousel-references') and r.request.method=='PUT' and r.ok):
+            a.get_by_role('button',name='Save carousel media').click()
+        expect(a.get_by_role('status')).to_contain_text('Nothing was published')
+        second.reload()
+        second_card.get_by_role('button',name='Team carousel media').click()
+        expect(b.get_by_role('status')).to_have_text('2 saved slides.')
+        for index, asset in enumerate(reversed(assets),1):
+            with second.expect_download() as downloaded:
+                b.get_by_role('button',name='Download slide '+str(index)).click()
+            assert Path(downloaded.value.path()).read_bytes()==asset['buffer']
+        print('Portable backup: Viewer export, checksum/cancel recovery, Owner save and independent-browser exact bytes; no credentials or caption and no publication.',flush=True)
+        saved_api=base+'/api/posts/'+str(fixture['postId'])+'/carousel-references'
+        headers={'Authorization':'Bearer '+fixture['owner']['token']}
+        current_manifest=first.request.get(saved_api,headers=headers).json()
+        existing_image=current_manifest['items'][0]
+        stable_url='https://media.example.invalid/launch-slide.png'
+        good=first.request.put(saved_api,headers=headers,data={
+            'version':1,'revision':current_manifest['revision'],'items':[
+                dict(id=existing_image['id'],name=existing_image['name'],kind='image',
+                     original=existing_image['original']),
+                dict(id='reference_001',name='Linked reference',kind='image',url=stable_url),
+            ]})
+        assert good.ok,good.text()
+        expect(b.get_by_role('status')).to_have_text('2 saved slides.')
+        b.get_by_role('button',name='Reload slides').click()
+        expect(b.get_by_role('link',name='Open slide 2 link')).to_have_attribute('href',stable_url)
+        b.locator('summary').filter(has_text='Slide backup').click()
+        remote_fetches=[]
+        second.on('request',lambda r:remote_fetches.append(r.url) if 'media.example.invalid' in r.url else None)
+        with second.expect_download() as mixed:
+            b.get_by_role('button',name='Download slide backup').click()
+        mixed_bytes=Path(mixed.value.path()).read_bytes()
+        mixed_package=json.loads(mixed_bytes)
+        assert mixed_package['slides'][1]=={'name':'Linked reference','kind':'image','url':stable_url}
+        assert not remote_fetches
+        a.get_by_role('button',name='Reload slides').click()
+        expect(a.get_by_role('link',name='Open slide 2 link')).to_have_attribute('href',stable_url)
+        mixed_package['slides'][1]['url']=stable_url+'?signed=not-a-portable-link'
+        upload(json.dumps(mixed_package).encode())
+        expect(a.get_by_role('status')).to_contain_text('invalid slide link')
+        expect(a.get_by_role('link',name='Open slide 2 link')).to_have_attribute('href',stable_url)
+        print('A saved HTTPS reference survives backup without a web request; a nonportable signed reference is rejected.',flush=True)
+
         b.get_by_role('button',name='Close',exact=True).click()
         expect(second_card.locator('.badge.draft')).to_have_text('Draft')
         print('Owner mobile → reject interrupted file, recover, reorder, save, reload; independent Viewer desktop → exact originals in order; stale writer did not overwrite; post stayed Draft.')
