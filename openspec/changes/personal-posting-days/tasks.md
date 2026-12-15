@@ -1,0 +1,3 @@
+- [x] Add accessible Personal weekday selection in the existing Settings editor.
+- [x] Preserve older schedules and restrict suggestions in the draft time zone.
+- [x] Verify occupied slots, week rollover, independent accounts and backup recovery.

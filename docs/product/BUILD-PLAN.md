@@ -65,3 +65,5 @@ Check clean-browser Accounts → Compose → add → reload; manual Inbox → Wh
 Dec 15: Settings backup and restore now disclose that IndexedDB/OPFS originals are excluded; saved previews and links may transfer. Clean-browser restore and cancellation verified at 390/1440. Portable original bytes and hosted multi-device assets remain open.
 
 **Publishing parity checkpoint (Dec 16):** daily Personal account queue templates landed in Settings; shared Team templates, weekday schedules, and provider delivery are follow-on items. See the PUB-01 evidence in the parity register.
+
+**Publishing parity follow-on (Dec 16):** one set of Personal account times can now be restricted to chosen weekdays. Per-weekday time sets, shared Team templates, and provider delivery are still separate work.
