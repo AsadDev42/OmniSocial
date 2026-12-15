@@ -149,3 +149,7 @@ The two Calendar/Composer fixes were brought into the hosted Carousel candidate 
 The Library import now shows line-by-line draft previews and excluded-row reasons. It preserves physical line numbers after blank or quoted multiline text, and refuses a pending import when another tab changes stored posts. Accepted rows still become only Personal drafts. QA script: `scripts/qa_post_csv_preview.py`; existing post and brands CSV evidence: `scripts/qa_post_outreach_csv.py`.
 
 The same caption and destination at one exact instant are recognized as duplicates even when imported in different time zones. Different accounts and genuinely different instants remain importable; ambiguous schedules retain their wall-clock fields for review.
+
+### Dec 16: Personal account queue times
+
+Settings now lets a saved Personal account use its own daily slot times or return to the browser default. Composer shows which schedule it uses, with the draft time zone, and still only suggests a time. The validated preferences are included in Personal backup export/restore. Team Composer uses the browser default, not a teammate's Personal override.

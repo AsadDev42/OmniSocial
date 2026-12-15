@@ -66,3 +66,5 @@ In Queue, open the saved Carousel media list and get each slide in the displayed
 ### Team Carousel originals
 
 Team Queue → Team carousel media → select PNG/JPEG originals → order → save → reopen from another authorized browser and download. A Viewer can download but not edit. Upload and download never change Draft/Review status.
+
+**Queue time suggestions.** Settings owns the browser default and Personal account overrides. In Composer, choose the account and time zone, then use Next queue time. The result fills date and time only. Team uses the browser default, and this does not send the post or change its approval state.

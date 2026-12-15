@@ -73,3 +73,5 @@ The scoped Team Carousel original path is integrated in draft PR #11. Preserve l
 Team Carousel portable JSON recovery is verified per post on isolated browsers; it is not a whole-workspace backup. Keep private images out of the public client link. A hosted restart and restore, larger files, video and provider publishing still need separate evidence.
 
 The local Ads planner's next gate is a truthful draft, approval, results and recovery round trip. A local approval is not approval from a hosted workspace owner and does not contact an ad provider. Keep live Meta Inbox, hosted account sync, real provider publishing and the final four-tool parity exercise separate from this QA.
+
+**Publishing parity checkpoint (Dec 16):** daily Personal account queue templates landed in Settings; shared Team templates, weekday schedules, and provider delivery are follow-on items. See the PUB-01 evidence in the parity register.

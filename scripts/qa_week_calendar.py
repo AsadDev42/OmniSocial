@@ -93,7 +93,17 @@ with sync_playwright() as pw:
   l('#p-account').select_option('@qa_primary')
   l('#queue-slot-btn').click()
   expect(l('#p-time')).to_have_value('18:11')  # Team's 18:11 is not a Personal conflict.
-  print(w,"PASS exact workspace slot isolation and current edit exclusion",flush=True)
+  p.evaluate("""() => localStorage.setItem('sm-account-queue-times', JSON.stringify([
+    {platform:'Instagram',account:'@qa_primary',slots:['20:00']}]))""")
+  l('#queue-slot-btn').click()
+  expect(l('#p-time')).to_have_value('20:00')
+  l('#p-workspace').select_option(str(ws))
+  l('#p-account').select_option('@qa_primary')
+  expect(l('#slot-hint')).to_contain_text('Browser default for Team')
+  l('#queue-slot-btn').click()
+  expect(l('#p-time')).to_have_value('18:20')
+  p.evaluate("localStorage.removeItem('sm-account-queue-times')")
+  print(w,"PASS exact workspace isolation, current edit exclusion and no Personal override in Team",flush=True)
   expect(l('#p-status')).to_have_value('draft')
   p.evaluate("location.hash='calendar'")
   l('#cal-workspace').select_option(str(ws))
