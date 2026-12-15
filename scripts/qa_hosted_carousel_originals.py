@@ -85,7 +85,15 @@ try:
         expect(a.get_by_role('button',name='Download slide 1')).to_have_count(0)
         a.get_by_role('button',name='Remove interrupted.png').click()
         chooser.set_input_files(assets[1])
+        a.get_by_role('button',name='Preview opening.png',exact=True).press('Enter')
+        opening = a.get_by_role('img',name='Slide 1: opening.png')
+        expect(opening).to_be_visible()
+        assert opening.evaluate("img => img.decode().then(() => img.naturalWidth)") == 64
+        a.get_by_role('button',name='Preview closing.png',exact=True).click()
+        expect(opening).to_have_count(0)
+        expect(a.get_by_role('img',name='Slide 2: closing.png')).to_be_visible()
         a.get_by_role('button',name='Move up closing.png').click()
+        expect(a.get_by_role('img',name='Slide 1: closing.png')).to_be_visible()
         expect(a.locator('ol li').nth(0)).to_contain_text('closing.png')
         a.get_by_role('button',name='Save carousel media').click()
         expect(a.get_by_role('status')).to_have_text('Carousel media saved. Nothing was published.')
@@ -108,6 +116,21 @@ try:
         expect(b.get_by_role('status')).to_have_text('2 saved slides.')
         expect(b.get_by_role('button',name='Save carousel media')).to_be_hidden()
         expect(b.get_by_label('Add original images')).to_be_hidden()
+        with second.expect_response(lambda r: r.url.endswith('/original') and r.request.method == 'GET' and r.ok) as original:
+            b.get_by_role('button',name='Preview closing.png',exact=True).click()
+        assert original.value.headers['content-type'] == 'image/png'
+        archived = b.get_by_role('img',name='Slide 1: closing.png')
+        expect(archived).to_be_visible()
+        assert archived.evaluate("""async img => {
+            await img.decode();
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 1;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, 1, 1);
+            return [...ctx.getImageData(0, 0, 1, 1).data];
+        }""") == [128, 0, 128, 255]
+        b.get_by_role('button',name='Hide preview for closing.png',exact=True).press('Enter')
+        expect(archived).to_have_count(0)
         for index, asset in enumerate(reversed(assets),1):
             expect(b.locator('ol li').nth(index-1)).to_contain_text(asset['name'])
             with second.expect_download() as downloaded:

@@ -59,6 +59,7 @@
     dialog.append(box);
     document.body.append(dialog);
     let items = [], revision = 0, loaded = false, busy = false, dirty = false, requestGeneration = 0;
+    let preview;
     const openNow = () => active === dialog && dialog.open;
     const current = () => openNow() && session() === sid;
     async function attemptClose() {
@@ -70,6 +71,7 @@
       if (!openNow()) return;
       busy = false;
       if (!current()) {
+        releasePreview();
         items = []; dirty = false; loaded = false;
         status.textContent = "The server session changed. Close this view and open it again after signing in.";
       }
@@ -78,6 +80,32 @@
     const setStatus = message => { if (current()) status.textContent = message; };
     const savedKey = (item) => item.original && !item.original.data_base64;
     const validTotal = () => items.reduce((total,item) => total + (item.size || item.original?.size_bytes || 0), 0) <= perDraft;
+    function releasePreview() {
+      if (preview?.objectURL) URL.revokeObjectURL(preview.objectURL);
+      preview = undefined;
+    }
+    async function togglePreview(item) {
+      if (!current() || busy) return;
+      const wasOpen = preview?.id === item.id;
+      releasePreview();
+      if (wasOpen) { render(); return; }
+      const selection = preview = {id:item.id};
+      if (!savedKey(item)) {
+        selection.src = "data:" + item.original.content_type + ";base64," + item.original.data_base64;
+        render();
+        return;
+      }
+      render();
+      try {
+        const blob = await fetchOriginal(item);
+        if (!current() || preview !== selection) return;
+        selection.src = selection.objectURL = URL.createObjectURL(blob);
+      } catch {
+        if (!current() || preview !== selection) return;
+        selection.error = true;
+      }
+      render();
+    }
     function render() {
       const focused = document.activeElement;
       const focusKey = focused?.dataset?.carouselFocus;
@@ -92,6 +120,34 @@
         const row = node("li");
         row.append(node("strong", item.name));
         const rowActions = node("div", "", "row");
+        let panel;
+        if (item.original) {
+          const expanded = preview?.id === item.id;
+          const previewBtn = button(expanded ? "Hide preview" : "Preview", () => void togglePreview(item));
+          previewBtn.setAttribute("aria-label", (expanded ? "Hide preview for " : "Preview ") + item.name);
+          previewBtn.setAttribute("aria-expanded", String(expanded));
+          previewBtn.dataset.carouselFocus = "preview:" + item.id;
+          previewBtn.disabled = busy;
+          rowActions.append(previewBtn);
+          if (expanded) {
+            panel = node("div", "", "team-carousel-preview");
+            panel.id = "team-carousel-preview-" + item.id;
+            previewBtn.setAttribute("aria-controls", panel.id);
+            if (preview.src) {
+              const image = node("img");
+              image.alt = "Slide " + (index+1) + ": " + item.name;
+              image.addEventListener("error", () => {
+                if (panel.isConnected) panel.replaceChildren(node("p", "Preview unavailable. Try a readable PNG or JPEG.", "hintline"));
+              }, {once:true});
+              image.src = preview.src;
+              panel.append(image);
+            } else {
+              const message = node("p", preview.error ? "Preview unavailable. Try opening the slide again." : "Loading preview…", "hintline");
+              message.setAttribute("role", "status");
+              panel.append(message);
+            }
+          }
+        }
         if (savedKey(item)) rowActions.append(button("Download slide " + (index+1), () => void download(item)));
         else if (item.original) row.append(node("p", "New file, not saved yet", "hintline"));
         else if (typeof item.url === "string" && item.url.startsWith("https://")) {
@@ -110,6 +166,7 @@
           const down = button("Move down", () => reorder(1), "plain");
           const remove = button("Remove", () => {
             if (!current() || busy) return;
+            if (preview?.id === item.id) releasePreview();
             items.splice(index,1); dirty = true; render();
             setStatus(items.length === 1 ? "Add another slide or remove the last one before saving." : "Slide removed. Save to keep this change.");
           },"plain");
@@ -120,7 +177,9 @@
           }
           rowActions.append(up,down,remove);
         }
-        row.append(rowActions); list.append(row);
+        row.append(rowActions);
+        if (panel) row.append(panel);
+        list.append(row);
       }
       const restore = [...list.querySelectorAll("[data-carousel-focus]")].find(el => el.dataset.carouselFocus === focusKey);
       if (restore && !restore.disabled) restore.focus();
@@ -128,11 +187,12 @@
     }
     function apply(data) {
       if (!Number.isInteger(data?.revision) || !Array.isArray(data.items)) throw new Error("The server did not return a saved carousel.");
+      releasePreview();
       items = data.items; revision = data.revision; loaded = true; dirty = false;
       setStatus(items.length === 0 ? "No saved slides yet." : items.length + " saved slides.");
     }
     async function load() {
-      const gen = ++requestGeneration; busy = true; loaded = false; render(); setStatus("Loading saved slides…");
+      const gen = ++requestGeneration; releasePreview(); busy = true; loaded = false; render(); setStatus("Loading saved slides…");
       try {
         const data = await request(path, {cache:"no-store", redirect:"error"});
         if (current() && gen === requestGeneration) apply(data);
@@ -161,13 +221,18 @@
           : error.message);
       } finally { finish(); }
     }
+    async function fetchOriginal(item) {
+      const blob = await request(path + "/" + encodeURIComponent(item.id) + "/original",
+        {cache:"no-store", redirect:"error"}, "blob");
+      if (blob.type !== item.original.content_type || !formats.has(blob.type) ||
+          blob.size !== item.original.size_bytes) throw new Error("The server did not return the saved original.");
+      return blob;
+    }
     async function download(item) {
       if (!current()) return;
       try {
-        const blob = await request(path + "/" + encodeURIComponent(item.id) + "/original",
-          {cache:"no-store", redirect:"error"}, "blob");
+        const blob = await fetchOriginal(item);
         if (!current()) return;
-        if (!formats.has(blob.type) || blob.size !== item.original.size_bytes) throw new Error("The server did not return the saved original.");
         const url = URL.createObjectURL(blob), a = node("a");
         a.href = url; a.download = (item.name || "carousel-image").replace(/[\\/:*?"<>|]+/g, "-");
         document.body.append(a); a.click(); a.remove();
@@ -199,7 +264,7 @@
       finally { finish(); }
     });
     dialog.addEventListener("cancel", event => { event.preventDefault(); void attemptClose(); });
-    dialog.addEventListener("close", () => { if (active === dialog) active = null; dialog.remove(); });
+    dialog.addEventListener("close", () => { releasePreview(); if (active === dialog) active = null; dialog.remove(); });
     dialog.showModal();
     void load();
   }

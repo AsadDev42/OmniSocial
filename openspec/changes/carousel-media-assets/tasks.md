@@ -19,3 +19,4 @@
 - [ ] Keep each real provider combination unverified until explicitly authorized staged testing returns provider evidence. Do not treat mock, manual or local QA as publication proof.
 
 - [x] Verify Queue-based Team PNG/JPEG original upload, reorder, stale-session save refusal, reload, and exact-byte download as a Viewer in an independent browser. The optional hosted backend is not deployed by this change.
+- [x] Preview one selected or saved private original in the existing Team Queue dialog. Reordering keeps the preview with its slide, and saved preview uses the authorized download route without automatically fetching external reference links.
