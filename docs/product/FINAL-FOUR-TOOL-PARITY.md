@@ -113,3 +113,9 @@ Calendar now owns the feed preview; Compose and Queue link into it. The preview 
 ### Dec 15 PUB-01 queue slot conflict scope
 
 Composer's next queue time now isolates Personal and Team schedule conflicts for the exact platform and account, and excludes the saved post currently being edited. The loopback Week journey checks both workspaces with the same handle. This is a suggested time, not a reservation or automatic delivery. Per-channel slot templates, queue pause and real duplicate-free provider delivery stay open.
+
+### Dec 16 PUB-02: CSV draft preview and diagnostics
+
+The Personal Library import now previews platform, account, proposed date/time/time zone and caption before saving anything. It identifies excluded physical lines even in files with multiline fields. Queue changes while reviewing require a fresh import. The workflow remains Personal draft-only; Team import, editable column mapping, and automatic provider scheduling are not verified or included. Design references: [Buffer bulk upload review](https://support.buffer.com/en-us/articles/how-to-upload-posts-in-bulk-to-buffer-cTIhl4mv6H) and [Metricool row-specific diagnostics](https://help.metricool.com/common-troubleshooting-when-importing-csv-into-metricool-m2lcv).
+
+A follow-up verifies equivalent UTC and Karachi times deduplicate without merging another account or a one-minute difference. This is import identity, not a provider delivery guarantee.

@@ -634,6 +634,7 @@
 <label class="ghost importlabel filelabel">Import posts CSV<input type="file" accept=".csv" class="sr-file" data-act="importCSV" data-ev="change" data-args='["$this","posts"]'></label>
 <label class="ghost importlabel filelabel">Import brands CSV<input type="file" accept=".csv" class="sr-file" data-act="importCSV" data-ev="change" data-args='["$this","outreach"]'></label>
 </div>
+<div id="post-csv-review" hidden></div>
 </div>
 </section>
 <section class="section" id="s-settings" data-signed-in="false" aria-labelledby="settings-title">
@@ -770,6 +771,7 @@
 <dialog class="ask" id="ask-dialog" aria-labelledby="ask-msg">
 <div class="ask-pad">
 <p class="ask-msg" id="ask-msg"></p>
+<div id="ask-details" hidden></div>
 <a id="ask-link" target="_blank" rel="noopener noreferrer" hidden>Open provider setup</a>
 <input id="ask-input" autocomplete="off" aria-labelledby="ask-msg" hidden>
 <select id="ask-select" aria-labelledby="ask-msg" hidden></select>

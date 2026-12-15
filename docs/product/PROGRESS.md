@@ -143,3 +143,9 @@ One feed grid remains in Calendar. Compose and Queue link to it; cross-brand til
 The suggestion no longer skips a valid time because the same handle is scheduled in another workspace or because the operator is editing the same post. Chromium 390/1440 verified the same handle across Personal and Team and unchanged Draft status with real loopback post data. The fixture provides only the connection gate; provider publishing was not exercised.
 
 The two Calendar/Composer fixes were brought into the hosted Carousel candidate without deploying it or changing provider behaviour. Existing hosted media release checks still apply.
+
+### Dec 16: Personal posts CSV review
+
+The Library import now shows line-by-line draft previews and excluded-row reasons. It preserves physical line numbers after blank or quoted multiline text, and refuses a pending import when another tab changes stored posts. Accepted rows still become only Personal drafts. QA script: `scripts/qa_post_csv_preview.py`; existing post and brands CSV evidence: `scripts/qa_post_outreach_csv.py`.
+
+The same caption and destination at one exact instant are recognized as duplicates even when imported in different time zones. Different accounts and genuinely different instants remain importable; ambiguous schedules retain their wall-clock fields for review.
