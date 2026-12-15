@@ -12,7 +12,7 @@ def setup(b,w,seed=None):
   return r.fulfill(path=f) if f.is_file() else r.fulfill(status=404)
  c.route('**/*',route)
  if seed:c.add_init_script('for(const [k,v] of Object.entries('+json.dumps(seed)+')) if(!localStorage.getItem(k)) localStorage.setItem(k,JSON.stringify(v));')
- p=c.new_page();p.set_default_timeout(5000);p.goto(base+'#library')
+ p=c.new_page();p.set_default_timeout(5000);p.goto(base+'#settings')
  return c,p,requests
 from datetime import date,timedelta
 png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jGioAAAAASUVORK5CYII='
@@ -54,7 +54,7 @@ with sync_playwright() as pw:
   c,p,requests=setup(b,w,seed);L=p.locator
   nav(p,'composer');L('#p-text').fill('Unsaved source caption draft');expect(L('#p-text')).to_have_value('Unsaved source caption draft')
   p.wait_for_timeout(600);assert 'Unsaved source caption draft' in str(get(p,'sm-composer-draft-v2',''))
-  nav(p,'library');d=backup(p)
+  nav(p,'settings');d=backup(p)
   assert len(d['posts'])==2 and all('server_id' not in x and 'workspace_id' not in x for x in d['posts'])
   assert 'Confidential fictional team cache' not in json.dumps(d)
   assert d['draft']['text']=='Unsaved source caption draft' and d['draft']['status']=='draft'
@@ -64,12 +64,19 @@ with sync_playwright() as pw:
   assert not requests
   c.close()
   c,p,requests=setup(b,w,{'sm-bio':[dict(name='Prior target link',url='https://target.invalid/',sort=0)],'sm-outreach-opt-outs':[dict(brand='PriorOptOut')],'sm-accounts-list':[dict(name='Instagram — Prior account',user='@prior')]})
-  L=p.locator;nav(p,'composer');L('#p-text').fill('Unsaved target should survive');p.wait_for_timeout(700);nav(p,'library')
+  L=p.locator;nav(p,'composer');L('#p-text').fill('Unsaved target should survive');p.wait_for_timeout(700);nav(p,'settings')
   assert 'Unsaved target' in str(get(p,'sm-composer-draft-v2',''))
   prior=get(p,'sm-bio')
   for bad,label in [(b'{','JSON could not be read'),({'version':99,'bio':[]},'requires a newer'),({'version':1},'No restorable personal data'),({'version':1,'connected':[]},'Invalid backup category'),({'version':1,'posts':[{}]},'No valid personal posts')]:
    upload(p,bad);expect(L('#toast')).to_contain_text(label)
    assert get(p,'sm-bio')==prior and 'Unsaved target' in str(get(p,'sm-composer-draft-v2',''))
+  expect(L('#backup-note').locator('..')).to_contain_text('full-resolution files stored on this device are excluded')
+  browser_only=post(811,'Device-only carousel originals',post_type='carousel',media_items=[
+   dict(id='one',name='First',src=png,assetId='original_first',storage='idb',kind='image'),
+   dict(id='two',name='Second',src=png,assetId='original_second',storage='opfs',kind='image')])
+  upload(p,{'version':1,'posts':[browser_only]})
+  assert 'Full-resolution files stored on the original device are not included' in dialog(p,False)
+  assert not any(row['id']==811 for row in get(p,'sm-posts',[]))
   upload(p,{'version':1,'bio':[]});dialog(p,False)
   assert get(p,'sm-bio')==prior and 'Unsaved target' in str(get(p,'sm-composer-draft-v2',''))
   upload(p,{'version':1,'outreachOptOuts':[{'brand':'SecondOptOut'}]});msg=dialog(p,True)
@@ -93,7 +100,7 @@ with sync_playwright() as pw:
   assert get(p,'sm-queue-slots')==['11:30','17:15'] and get(p,'sm-stats')[0]['reach']==0
   nav(p,'composer');expect(L('#p-text')).to_have_value('Unsaved source caption draft')
   nav(p,'queue');expect(L('#posts').get_by_text('Confidential fictional team cache')).to_have_count(0)
-  nav(p,'library');upload(p,{'version':1,'extra':{'sm-accounts-list':[]}});dialog(p,True)
+  nav(p,'settings');upload(p,{'version':1,'extra':{'sm-accounts-list':[]}});dialog(p,True)
   expect(L('#toast')).to_contain_text('Backup restored')
   assert p.evaluate('JSON.parse(localStorage.getItem("sm-accounts-list"))')==[]
   assert 'Unsaved source' in str(get(p,'sm-composer-draft-v2',''))
