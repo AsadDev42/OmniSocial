@@ -19,8 +19,8 @@ with sync_playwright() as pw:
    f=root/(u.path.strip('/') or 'index.html');return r.fulfill(path=f) if f.is_file() else r.fulfill(status=404)
   c.route('**/*',route);p=c.new_page();p.clock.set_fixed_time(datetime(2026,12,13,10,tzinfo=timezone.utc))
   p.goto(app+'/#composer');l=p.locator
-  l('#platform-chips').get_by_role('button',name='All 19',exact=True).click()
-  l('#platform-chips').get_by_role('button',name='WhatsApp Business',exact=True).click()
+  if l('#entry-manual').is_visible(): l('#entry-manual').click()
+  l('#p-platform').select_option('WhatsApp Business')
   expect(l('#pv-body')).to_contain_text('not a feed preview')
   expect(l('#p-status option[value=ready]')).to_be_disabled()
   expect(l('#p-status option[value=posted]')).to_be_disabled()
