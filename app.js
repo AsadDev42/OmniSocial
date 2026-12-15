@@ -7265,6 +7265,15 @@ async function openShareView(){
       ?shareCtx.mayChange?"This link can change the queue status. Review the effect before confirming a decision."
         :"Feedback only. Your decision does not schedule or publish this post."
       :"Comment only. The server has not confirmed the review permissions.";
+    const expiry=Date.parse(d.expires_at);
+    if(Number.isFinite(expiry)){
+      const expires=document.createElement("time");
+      expires.dateTime=new Date(expiry).toISOString();
+      expires.textContent="Link expires "+new Intl.DateTimeFormat("en",{
+        day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"
+      }).format(expiry);
+      document.getElementById("share-sub").appendChild(expires);
+    }
     document.getElementById("share-body").innerHTML=
       `<div class="pv-card"><div class="meta"><span>${esc(p.platform||"")}${p.account?" — "+esc(p.account):""}</span>`
       +`<span>${esc(p.date||"")}${p.time?" "+esc(p.time):""}${p.timezone&&p.timezone!=="Asia/Karachi"?" ("+esc(p.timezone)+")":""}</span></div>` /* Cycle 15 (409) */

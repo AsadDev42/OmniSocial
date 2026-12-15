@@ -370,6 +370,12 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 }
 
 /* Membership and device-only assignment have separate scopes. */
+#share-sub time{display:block;margin-block-start:var(--space-2);font-size:var(--text-sm);font-variant-numeric:tabular-nums}
+#share-dialog :is(.text,.desc,.meta){overflow-wrap:anywhere}
+@media(max-width:520px){
+ #share-dialog .ask-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-2)}
+ #share-dialog .ask-actions button{min-height:44px;white-space:normal;min-width:0}
+}
 #s-team{container-type:inline-size}
 #s-team .team-access-grid{grid-template-columns:minmax(0,1fr)}
 #s-team .team-local{min-width:0;margin:0;padding:var(--studio-panel-pad)}

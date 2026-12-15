@@ -1,0 +1,2 @@
+# Review link plan
+Exercise a new link with an anonymous browser, leave a comment and approve, verify Queue remains In review, revoke and reload. Issue a second link and expire the isolated database fixture. Check active and expired screens on mobile and desktop. Keep provider, API, storage, calendar and authentication unchanged. Use the existing share dialog and server expiry without treating a browser clock as authority. Revert the presentation change to roll back.

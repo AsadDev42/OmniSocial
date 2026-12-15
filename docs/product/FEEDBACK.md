@@ -43,3 +43,4 @@ Dec 15. Applied the requested complete navigation journey to the connection hand
 Dec 15. Full-flow review found that Queue required a duplicate local record after server connection. Keep a confirmed server-only account usable across Compose and Queue while preserving the original local planner.
 Dec 15. Applied the complete-flow requirement to Team. Preserve explicit invitation acceptance and separate local assignment from workspace membership. Do not imply that creating a link sends email.
 Dec 15. Following the end-to-end navigation requirement, preserve caption text on an incomplete review and keep placeholder identities out of signed-in destinations and previews. Calendar layout remains unchanged.
+Dec 15. Applied the full-journey requirement to anonymous client review. A client decision must be visibly distinct from permission to schedule or publish.

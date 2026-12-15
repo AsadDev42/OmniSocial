@@ -82,3 +82,4 @@ Dec 15. Server sessions filter unconfirmed starter accounts. Connections uses a 
 Dec 15. Queue promotion now recognizes server-only connections and checks workspace scope. Team approval and Composer share the browser-side connection check. No API or database changes.
 Dec 15. Moved shared access above local assignments on phones. Removed the duplicate copy action and hid the management-only activity log for Editors and Viewers. Fixed the return to Team after invitation sign-in, including a Settings reload.
 Dec 15. Fixed missing review destinations in Composer and Queue. Removed unconfirmed starter handles from signed-in platform choices, preview fallback and cross-post recipients. Team tests now exercise the shared post lifecycle.
+Dec 15. Client review displays expiry in the browser time zone and wraps mobile actions. A third isolated guest browser verified the feedback-only handoff, the manager response view and two unavailable-link paths.
