@@ -120,6 +120,7 @@ test('team carousel reference order and revision round-trip without affecting sc
   const preview = await request('GET', publicPath);
   assert.equal(preview.status, 200);
   assert.equal(preview.body.may_change_status, false);
+  assert.equal(preview.body.carousel_slides_private, true);
   assert.doesNotMatch(JSON.stringify(preview.body), /opening\.png|end\.webm/);
   const decision = await request('POST', publicPath + '/comment', { decision:'approve' });
   assert.equal(decision.status, 201);

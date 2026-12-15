@@ -3062,6 +3062,7 @@ function createApp(db, options = {}) {
       `SELECT name, body, decision, created_at FROM share_comments
        WHERE share_id = ? ORDER BY id`).all(row.id);
     res.json({ post: sharePostView(row), expires_at: row.expires_at, comments,
+      ...(row.workspace_id && row.post_type === 'carousel' ? { carousel_slides_private: true } : {}),
       may_change_status: shareMayChangePost(row),
       approval_due_now: Boolean(row.date && postDueKarachi(row) <= karachiNowString()) });
   });

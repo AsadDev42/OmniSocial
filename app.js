@@ -2471,7 +2471,7 @@ async function editPostResult(id){
   renderPosts();renderDash();toast("Result saved.");
 }
 const shareCreationInProgress=new Set();
-function showCreatedShareLink(link,expiry){
+function showCreatedShareLink(link,expiry,{privateSlides=false}={}){
   let dlg=document.getElementById("share-created");
   if(!dlg){
     dlg=document.createElement("dialog");dlg.id="share-created";dlg.className="ask";
@@ -2493,7 +2493,9 @@ function showCreatedShareLink(link,expiry){
     document.body.append(dlg);
   }
   const input=dlg.querySelector("input");
-  dlg.querySelector("[data-link-scope]").textContent="Expires "+expiry+". Anyone with the link can review this post. Copy it before closing; it will not be shown again.";
+  dlg.querySelector("[data-link-scope]").textContent="Expires "+expiry+". "+(privateSlides
+    ?"Anyone with the link can leave feedback, but Team Carousel slides are not shared. "
+    :"Anyone with the link can review this post. ")+"Copy it before closing; it will not be shown again.";
   input.value=link;
   if(!dlg.open)dlg.showModal();
   input.focus();input.select();
@@ -2508,8 +2510,12 @@ async function sharePostLink(id){
   if(shareCreationInProgress.has(lock))return;
   shareCreationInProgress.add(lock);
   try{
+    const privateSlides=!!p.workspace_id&&p.post_type==="carousel";
+    const reviewScope=privateSlides
+      ?"Anyone with the link can review the caption, first comment and any separate media link. The Team Carousel slides stay private."
+      :"Anyone with the link can see the caption and media and leave a decision.";
     if(!(await askConfirm("Create a 14-day client review link for "+p.platform+(p.account?" ("+p.account+")":"")+
-      "? Anyone with the link can see the caption and media and leave a decision. Client feedback will not schedule or publish the post. The link is shown once.",{safeDefault:true})))return;
+      "? "+reviewScope+" Client feedback will not schedule or publish the post. The link is shown once.",{safeDefault:true})))return;
     if(!current())return;
     const d=await beFetch("/api/posts/"+serverId+"/share",{method:"POST",body:JSON.stringify({days:14,feedback_only:true})});
     if(!current())return;
@@ -2519,7 +2525,7 @@ async function sharePostLink(id){
       return toast("The server did not confirm a feedback-only link. Update the server before sharing.");
     }
     const link=location.origin+location.pathname+"?share="+encodeURIComponent(d.token)+"&be="+encodeURIComponent(server);
-    showCreatedShareLink(link,String(d.expires_at||"").slice(0,10));
+    showCreatedShareLink(link,String(d.expires_at||"").slice(0,10),{privateSlides});
     loadShareLinks();
   }catch(e){if(current())toast("Could not create a feedback-only review link. Check your server and try again.");}
   finally{shareCreationInProgress.delete(lock);}
@@ -7469,6 +7475,7 @@ async function openShareView(){
       +`<span>${esc(p.date||"")}${p.time?" "+esc(p.time):""}${p.timezone&&p.timezone!=="Asia/Karachi"?" ("+esc(p.timezone)+")":""}</span></div>` /* Cycle 15 (409) */
       +`<p class="desc">Queue status: ${esc(STATUS_LABEL[p.status]||"Not available")}</p><div class="text">${esc(p.text||"")}</div>`
       +(p.comment?`<div class="desc mt2">First comment: ${esc(p.comment)}</div>`:"")
+      +(d.carousel_slides_private===true?'<p class="desc mt2">Team Carousel slides are not included in this link.</p>':"")
       +(safeUrl(p.media)?`<div class="desc mt2">Media: <a href="${esc(safeUrl(p.media))}" target="_blank" rel="noopener noreferrer">${esc(p.media)}</a></div>`:"")
       +`</div>`;
     const dec={approve:"Approved by client",changes:"Changes requested",comment:"Comment"};

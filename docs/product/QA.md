@@ -174,3 +174,8 @@ Run scripts/qa_hosted_carousel_originals.py against real disposable loopback SQL
 - After: Compose names the Team limit before attachment and uses **Save draft and add slides** to open that exact draft’s **Team carousel media** dialog under Queue. Queue is still the only shared uploader. Review supports inspection and Request changes, without a Ready confirmation.
 - Verify on the real loopback app and SQLite at 390px and 1440px with synthetic Editor and Owner sessions, including a previous Queue filter that would hide the newly created draft. Exercise attachment, persistence, feedback, and ordinary Team posts. Personal Carousel retains its original file workflow. This is not hosted or provider QA.
 - The older mocked team decision browser script lacks a connected-account fixture and stops at onboarding on the unchanged parent too. Do not count it as a passing run.
+
+### Client review disclosure for Team Carousels
+
+- The owner is told before creating a link that private Team slides are not shared. The created-link dialog and signed-out review show the same limit. The link can still show the caption, first comment and a separate media link.
+- Verify with a signed-out loopback browser: see the caption and the limitation, confirm the response contains no private slide names or files, record caption approval, and confirm the Queue status stays In review. Team access and original downloads are unchanged.
