@@ -223,7 +223,7 @@
     return p ? (p.pages.find(pg => pg.id === activePageId) || p.pages[0] || null) : null;
   }
 
-  function compilePageHtml(proj, pg, forExport = false) {
+  function compilePageHtml(proj, pg, forExport = false, exportPaths = null) {
     const cssHref = new URL("site-preview.css", location.href).href;
     const safeHref = raw => {
       const t = String(raw || "").trim();
@@ -276,13 +276,32 @@
     const activeVariant = hasVariantB && pg.ab.active === "B" ? "B" : "A";
     const activeBlocks = activeVariant === "B" ? pg.ab.variantB : (pg.blocks || []);
 
+    const firstFormIdx = activeBlocks.findIndex(b => b.type === "form");
+    const firstExportForm = exportPaths && (proj.pages || []).find(page => {
+      if (page.mode === "code") return false;
+      const blocks = proj.kind === "funnel" && page.ab?.active === "B" && Array.isArray(page.ab.variantB)
+        ? page.ab.variantB : (page.blocks || []);
+      return blocks.some(block => block.type === "form" && safeFormActionUrl(block.formAction));
+    });
+    const hasCurrentForm = activeBlocks.some(block => block.type === "form" && safeFormActionUrl(block.formAction));
+    const leadHref = !forExport
+      ? (firstFormIdx >= 0 ? "#lead-form" : "")
+      : hasCurrentForm ? "#lead-form"
+      : firstExportForm ? exportPaths.get(firstExportForm.id) + "#lead-form" : "";
+    const ctaLink = label => label && leadHref ? `<a class="s-btn" href="${escH(leadHref)}">${escH(label)}</a>` : "";
+
+    const showNavigation = (proj.pages || []).length > 1 && (exportPaths || (!forExport && proj.kind === "website"));
     const navHtml = isBio
       ? ""
-      : (proj.kind === "website" && (proj.pages || []).length > 1
-        ? `<nav class="s-nav"><strong>${escH(proj.name)}</strong><div>${proj.pages.map(x => `<a href="#${escH(x.slug)}"${x.id === pg.id ? ' class="on"' : ""}>${escH(x.title)}</a>`).join("")}</div></nav>`
-        : `<header class="s-nav"><strong>${escH(proj.name)}</strong><span class="s-step">${escH(pg.title)}${hasVariantB ? " · Variant " + activeVariant : ""}</span></header>`);
+      : showNavigation
+        ? `<nav class="s-nav" aria-label="Project pages"><strong>${escH(proj.name)}</strong><div>${proj.pages.map(x => {
+          const isCurrent = x.id === pg.id;
+          return exportPaths
+            ? `<a href="${escH(exportPaths.get(x.id))}"${isCurrent ? ' class="on" aria-current="page"' : ""}>${escH(x.title)}</a>`
+            : `<span${isCurrent ? ' class="on" aria-current="page"' : ""}>${escH(x.title)}</span>`;
+        }).join("")}</div></nav>`
+        : `<header class="s-nav"><strong>${escH(proj.name)}</strong><span class="s-step">${escH(pg.title)}${hasVariantB ? " · Variant " + activeVariant : ""}</span></header>`;
 
-    const firstFormIdx = activeBlocks.findIndex(b => b.type === "form");
     const blocksHtml = activeBlocks.map((b, bIdx) => {
       if (b.type === "bio-profile") {
         const displayName = String(b.heading || proj.name || "Your Studio").trim();
@@ -317,7 +336,7 @@
         return `<section class="s-sec">${b.heading ? `<h2>${escH(b.heading)}</h2>` : ""}${items.length ? `<div class="s-bio-posts">${items.map(it => `<article class="s-bio-post-card">${it.img ? `<img class="s-bio-post-img" src="${escH(it.img)}" alt="${escH(it.platform)} preview" loading="lazy">` : ""}<div class="s-bio-post-meta"><span class="s-bio-post-plat">${escH(it.platform)}</span>${it.date ? `<span>${escH(it.date)}</span>` : ""}</div><p class="s-bio-post-text">${escH(it.text)}</p></article>`).join("")}</div>` : '<div class="s-bio-empty">No recent posts added yet.</div>'}</section>`;
       }
       if (b.type === "hero") {
-        return `<section class="s-hero"><h1>${escH(b.heading)}</h1><p>${escH(b.body)}</p>${b.cta ? `<a class="s-btn" href="#lead-form">${escH(b.cta)}</a>` : ""}</section>`;
+        return `<section class="s-hero"><h1>${escH(b.heading)}</h1><p>${escH(b.body)}</p>${ctaLink(b.cta)}</section>`;
       }
       if (b.type === "features" || b.type === "faq") {
         const parts = String(b.body || "").split("|").map(x => x.trim()).filter(Boolean);
@@ -328,13 +347,16 @@
       }
       if (b.type === "pricing") {
         const perks = String(b.body || "").split("|").map(x => x.trim()).filter(Boolean);
-        return `<section class="s-sec"><div class="s-price"><h2>${escH(b.heading)}</h2><ul>${perks.map(pt => `<li>${escH(pt)}</li>`).join("")}</ul>${b.cta ? `<a class="s-btn" href="#lead-form">${escH(b.cta)}</a>` : ""}</div></section>`;
+        return `<section class="s-sec"><div class="s-price"><h2>${escH(b.heading)}</h2><ul>${perks.map(pt => `<li>${escH(pt)}</li>`).join("")}</ul>${ctaLink(b.cta)}</div></section>`;
       }
       if (b.type === "form") {
         const actionUrl = safeFormActionUrl(b.formAction);
         const isMailto = actionUrl.startsWith("mailto:");
         const fieldId = "lf-" + String(b.id || bIdx).replace(/[^a-z0-9_-]/gi, "");
-        const secIdAttr = bIdx === firstFormIdx ? ' id="lead-form"' : "";
+        const linkTarget = forExport
+          ? activeBlocks.findIndex(block => block.type === "form" && safeFormActionUrl(block.formAction))
+          : firstFormIdx;
+        const secIdAttr = bIdx === linkTarget ? ' id="lead-form"' : "";
         if (forExport && actionUrl) {
           const actionAttr = ` action="${escH(actionUrl)}"`;
           const encAttr = isMailto ? ' enctype="text/plain"' : "";
@@ -353,7 +375,7 @@
             : "Preview only. Add a destination before exporting a working form.";
         return `<section class="s-sec"${secIdAttr}><div class="s-form" role="region" aria-label="${forExport ? "Lead form unavailable" : "Lead form preview"}"><h2>${escH(b.heading)}</h2><p>${escH(b.body)}</p><label class="s-field" for="${escH(fieldId)}-name"><span class="s-field-lbl">Name</span><input id="${escH(fieldId)}-name" type="text" placeholder="Your name" disabled></label><label class="s-field" for="${escH(fieldId)}-contact"><span class="s-field-lbl">Email or WhatsApp</span><input id="${escH(fieldId)}-contact" type="text" placeholder="Email or WhatsApp" disabled></label><button type="button" disabled>${escH(b.cta || "Submit")}</button><small>${escH(note)}</small></div></section>`;
       }
-      return `<section class="s-sec s-cta"><h2>${escH(b.heading)}</h2><p>${escH(b.body)}</p>${b.cta ? `<a class="s-btn" href="#lead-form">${escH(b.cta)}</a>` : ""}</section>`;
+      return `<section class="s-sec s-cta"><h2>${escH(b.heading)}</h2><p>${escH(b.body)}</p>${ctaLink(b.cta)}</section>`;
     }).join("");
 
     const bodyTag = isBio ? '<body class="s-page-bio">' : "<body>";
@@ -516,6 +538,7 @@
           <button type="button" class="ghost small" id="site-add-page">+ Add page / step</button>
           <button type="button" class="ghost small" id="site-publish-btn">Save version</button>
           <button type="button" class="ghost small" id="site-download-btn">Download HTML</button>
+          <button type="button" class="ghost small" id="site-download-project">Download project ZIP</button>
           <button type="button" class="plain" id="site-delete-proj">Delete project</button>
         </div>
         <div class="mod-split">
@@ -651,6 +674,61 @@
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       toast("Downloaded " + filename);
+    });
+
+    $("site-download-project").addEventListener("click", () => {
+      const proj = currentProject();
+      if (!proj?.pages?.length) return;
+      if (typeof window.fflate?.zipSync !== "function") {
+        return toast("ZIP export isn’t available. Reload this page or download an individual HTML page.");
+      }
+      if (proj.pages.length > 100 || new Set(proj.pages.map(pg => pg.id)).size !== proj.pages.length) {
+        return toast("The project couldn’t be packaged. Use individual HTML downloads for oversized or inconsistent projects.");
+      }
+      const safeName = (value, fallback) => String(value || "")
+        .toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64) || fallback;
+      const filenames = new Map();
+      const used = new Set(["index.html"]);
+      proj.pages.forEach((pg, index) => {
+        if (!index) {
+          filenames.set(pg.id, "index.html");
+          return;
+        }
+        let base = safeName(pg.slug || pg.title, "page");
+        if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/.test(base)) base = "page-" + base;
+        let name = base + ".html";
+        for (let suffix = 2; used.has(name); suffix++) name = base + "-" + suffix + ".html";
+        used.add(name);
+        filenames.set(pg.id, name);
+      });
+      const encoder = new TextEncoder();
+      const entries = Object.create(null);
+      try {
+        let bytes = 0;
+        for (const pg of proj.pages) {
+          const data = encoder.encode(compilePageHtml(proj, pg, true, filenames));
+          bytes += data.byteLength;
+          if (bytes > 12 * 1024 * 1024) return toast("This project exceeds the 12 MB export limit. Download individual HTML pages instead.");
+          entries[filenames.get(pg.id)] = data;
+        }
+        entries["README.txt"] = encoder.encode([
+          "Open index.html or upload all the HTML files together to your static host.",
+          "Visual pages link to matching local files. Custom HTML pages keep their own links and code.",
+          "The package contains the active variant of each funnel step, not an A/B router.",
+          "Configured visual forms submit to their own destinations. Unconfigured forms do not submit.",
+          "This export does not deploy a website, connect Contacts, or include a hosted service.",
+          "", "Pages:", ...proj.pages.map(pg => filenames.get(pg.id) + " — " + pg.title)
+        ].join("\n"));
+        const zip = window.fflate.zipSync(entries, { level: 0 });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([zip], { type: "application/zip" }));
+        a.download = safeName(proj.name, "site") + ".zip";
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        toast("Project ZIP downloaded. Start with index.html.");
+      } catch {
+        toast("The project ZIP couldn’t be created. Your drafts weren’t changed.");
+      }
     });
 
     $("site-delete-proj").addEventListener("click", async () => {

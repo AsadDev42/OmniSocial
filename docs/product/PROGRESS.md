@@ -130,3 +130,7 @@ The Flow Builder reports storage failures and stale tabs instead of claiming a s
 ### Local lead tests and exported visual forms
 
 Supersedes the earlier test-lead-to-CRM path: test details are not written to Contacts or project data. The local page and variant test counters update only after a successful write. Exported forms without destinations cannot submit; configured form submission was verified using an isolated local endpoint. [Browser evidence](QA-SITE-LEAD-BOUNDARY.md).
+
+### Linked website and funnel download
+
+Download project ZIP produces a static index and linked HTML companions. This preserves the active funnel variants, does not upload or alter drafts, and does not launch an A/B experiment or a hosted website. [Browser evidence](QA-SITE-PROJECT-EXPORT.md).

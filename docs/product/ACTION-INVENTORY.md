@@ -357,6 +357,7 @@ Every single entry in `const ACTIONS` (`app.js:7179`, **164 entries**), every st
 | Viewport & Editor mode switchers (`[data-site-vp]` desktop/tablet/mobile, `[data-site-mode]` visual/code) | `sites-funnels.js:527-529`, `664-670`, `959-960` | Sites & Funnels (`#s-sites`) | None | **Clean** |
 | Funnel A/B variants (`[data-ab-select]`, `[data-ab-clone]`, `[data-ab-compare]`, `[data-ab-promote]`) | `sites-funnels.js:677-713`, `898-936` | Sites & Funnels (`#s-sites`) | None | **Clean** |
 | Visual block builder (`[data-add-block]`, `[data-blk-move]`, `[data-blk-del]`, `#site-editor-pane`) | `sites-funnels.js:722-766`, `978`, `1004-1006` | Sites & Funnels (`#s-sites`) | None | **Clean** |
+| Download full static project ZIP (`#site-download-project`) | `sites-funnels.js` | Sites & Funnels (`#s-sites`) | Active variants; linked offline HTML | **Verified locally** |
 | Run lead test (`#site-test-lead-form`) | `sites-funnels.js` | Sites & Funnels (`#s-sites`), visual lead forms only | Local page and variant counters; no Contacts write or external request | **Verified locally** |
 
 ### 3.13 Campaigns & AI (`#s-campaigns`)
