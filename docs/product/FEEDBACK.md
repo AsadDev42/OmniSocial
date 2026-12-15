@@ -66,3 +66,7 @@ The owner asked to continue existing work, keep Git and the flow, plan and feedb
 ### Dec 16: Three focused chunks in one batch
 
 The owner requested three separate coding chunks in parallel with GPT-6.3 Astra and extra reasoning, with a consolidated final report. Keep the main release review independent, leave parallel CSV PR #22 untouched, and preserve the existing Calendar layout.
+
+### Dec 16: Requirements first and final brand lock
+
+The owner reaffirmed that the final OmniSocial logo is not to change and asked that earlier written and voice feedback govern the next revamp. Start with verified requirements, four-tool gaps and A–Z flows, then implement features, rebuild navigation, redesign app interiors, and lastly redesign the separate website. Preserve the Calendar layout and final logo and favicons throughout. The owner prefers GPT-6.3 Astra with extra-high reasoning for the work, where model choice is available.

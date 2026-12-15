@@ -1,0 +1,3 @@
+- [x] Pin the logo and icon assets from the approved baseline.
+- [x] Check active app, home and support markup for approved dark/light wordmarks and local favicons.
+- [x] Require the gate before each redesign release.

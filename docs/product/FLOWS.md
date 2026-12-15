@@ -72,3 +72,10 @@ In Queue, open the saved Carousel media list and get each slide in the displayed
 **Record competitor evidence.** Add a source URL and the observation date together. The card, comparison evidence, and export distinguish cited manual observations from uncited notes; a cited link is not a verified provider feed.
 
 **Review forms before export.** Sites & Funnels shows how visible forms in each active export variant will behave. Open Project forms, then Edit destination to reach the right page and field. No live submission, deployment, or CRM write is performed by the review.
+
+## Navigation migration boundary
+The [current revamp flow sequence](REVAMP-ROADMAP.md) keeps connection ownership, exact post/destination identity, approvals, message receipts, and the Calendar layout stable. Rebuild navigation only against the mapped journeys; keep aliases and back/reload behavior tested.
+
+**WhatsApp reply review.** On an authorized companion conversation, check the verified latest inbound timestamp and draft/send state. When the free-form window is closed or unknown, save a draft; do not offer a bypass. A saved snippet with a template name does not verify Meta approval, opt-in or price. Local previews never send. See [Meta business policy](https://business.whatsapp.com/policy).
+
+**Exchange two draft slots.** In Calendar → feed inspector, choose a future Personal Instagram draft and another eligible draft for the same account and time zone. Confirm both displayed times. The same saved drafts keep their status and media; Queue and Calendar show the swapped times. Cancel, storage failure, stale writes and unsafe schedules change neither. Undo is available only while the saved queue remains unchanged.
