@@ -842,6 +842,9 @@ function askDialog(msg,withInput,def,type,safeDefault=false,actions={}){
     single.type=type==="textarea"||choosing?"text":type||"text";
     const input=askField();
     document.getElementById("ask-msg").textContent=msg;
+    const detail=document.getElementById("ask-details");
+    detail.replaceChildren(...(actions.details?[actions.details]:[]));
+    detail.hidden=!actions.details;
     const link=document.getElementById("ask-link"),ok=document.getElementById("ask-ok");
     const href=actions.href||"";
     link.hidden=!href;
@@ -858,6 +861,7 @@ function askDialog(msg,withInput,def,type,safeDefault=false,actions={}){
 function askDone(val){
   const dlg=document.getElementById("ask-dialog");
   if(dlg.open)dlg.close();
+  document.getElementById("ask-details").replaceChildren();
   if(askResolve){const r=askResolve;askResolve=null;r(val);}
   const next=askQueue.shift();
   if(next)askDialog(...next.slice(0,6)).then(next[6]);
@@ -5907,25 +5911,71 @@ function parseCSV(text){
   const firstLine=text.split("\n").find(x=>x.trim())||"";
   const countDelim=d=>{let n=0,q=false;for(let i=0;i<firstLine.length;i++){const c=firstLine[i];if(c==='"'){if(q&&firstLine[i+1]==='"')i++;else q=!q;}else if(!q&&c===d)n++;}return n;};
   const delim=[",",";","\t","|"].sort((a,b)=>countDelim(b)-countDelim(a))[0]; /* Cycle 40 (970): pipe wali CSV bhi asal hai */
-  const rows=[];let row=[],cell="",quoted=false,afterQuote=false;
+  const rows=[];let row=[],cell="",quoted=false,afterQuote=false,line=1,rowStart=1;
+  const finishRow=()=>{row.push(cell);row.sourceLine=rowStart;rows.push(row);row=[];cell="";afterQuote=false;};
   for(let i=0;i<text.length;i++){const c=text[i];
+    if(c==="\n")line++;
     if(quoted){if(c==='"'){if(text[i+1]==='"'){cell+='"';i++;}else{quoted=false;afterQuote=true;}}else cell+=c;}
     /* Cycle 37 (911): cell se pehle walay space ke baad quote bhi
        quoted cell hai, caption comma par nahi toot-ta */
     else if(c==='"'&&cell.trim()===""){cell="";quoted=true;}
-    else if(afterQuote&&(c===" "||c==="\t")){/* band quote ke baad walay space caption nahi hain */}
+    else if(afterQuote&&(c===" "||(c==="\t"&&delim!=="\t"))){/* band quote ke baad walay space caption nahi hain */}
     else if(c===delim){row.push(cell);cell="";afterQuote=false;}
-    else if(c==="\n"){row.push(cell);rows.push(row);row=[];cell="";afterQuote=false;}
+    else if(c==="\n"){finishRow();rowStart=line;}
     /* Cycle 38 (930): "abc"x ya "abc" "def" kharab CSV hai,
        chup chaap abc x nahi banta, poora import rukta hai */
     else if(afterQuote)return null;
     else{cell+=c;afterQuote=false;}} /* Cycle 16 (436): beech wala quote caption ka hisa hai */
   if(quoted)return null; /* Cycle 37 (911): band na hua quote poori file kharab hai, aadha import nahi */
-  if(cell||row.length){row.push(cell);rows.push(row);}
+  if(cell||row.length)finishRow();
   return rows.filter(r=>r.some(c=>String(c).trim()));
+}
+function buildPostCsvReview(items){
+  const section=document.createElement("section");
+  section.className="csv-review";
+  const heading=document.createElement("h3");
+  heading.textContent="Review CSV rows";
+  const group=document.createElement("ol");
+  group.className="csv-review-rows";
+  const controls=document.createElement("div");
+  controls.className="row";
+  const prev=document.createElement("button"), next=document.createElement("button");
+  const pageNote=document.createElement("span");
+  pageNote.setAttribute("aria-live","polite");
+  pageNote.className="meta-text";
+  for(const button of [prev,next]){button.type="button";button.className="ghost small";}
+  prev.textContent="Previous rows";next.textContent="Next rows";
+  const pageSize=8;
+  let page=0;
+  function paint(){
+    const start=page*pageSize,end=Math.min(start+pageSize,items.length);
+    pageNote.textContent=(start+1)+"–"+end+" of "+items.length+" rows";
+    prev.disabled=page===0;next.disabled=end>=items.length;
+    group.replaceChildren(...items.slice(start,end).map(item=>{
+      const row=document.createElement("li"),label=document.createElement("strong"),detail=document.createElement("span");
+      label.textContent="Line "+item.line+" · "+item.result;
+      detail.textContent=item.reason;
+      row.append(label,detail);
+      if(item.caption){
+        const caption=document.createElement("p");
+        caption.textContent=item.caption;
+        row.append(caption);
+      }
+      return row;
+    }));
+  }
+  prev.addEventListener("click",()=>{page--;paint();if(prev.disabled)next.focus();});
+  next.addEventListener("click",()=>{page++;paint();if(next.disabled)prev.focus();});
+  controls.append(prev,pageNote,next);
+  section.append(heading,group);
+  if(items.length>pageSize)section.append(controls);
+  paint();
+  return section;
 }
 function importCSV(input,kind){
   const file=input.files[0];input.value="";if(!file)return;
+  const outcome=kind==="posts"?document.getElementById("post-csv-review"):null;
+  if(outcome){outcome.hidden=true;outcome.replaceChildren();}
   if(file.size>10485760)return toast("Choose a file under 10 MB.");
   file.text().then(async t=>{
     const rows=parseCSV(t);
@@ -5955,50 +6005,67 @@ function importCSV(input,kind){
     let added=0,skipped=0,duplicates=0,prevented=0,teamRows=0;
     if(kind==="posts"){
       const baseline=JSON.stringify(posts),personal=posts.filter(p=>!p.workspace_id),stage=[],firstOrder=nextOrder();
+      const storedBaseline=localStorage.getItem("sm-posts"),rowReview=[];
+      const issue=(row,result,reason)=>rowReview.push({line:row.sourceLine,result,reason});
+      function publishReview(){
+        outcome.hidden=false;outcome.replaceChildren(buildPostCsvReview(rowReview));
+      }
       const postCsvKey=(platform,text,date,account,time,zone)=>JSON.stringify([connKey(platform,account),text,date,time,zone]);
       const seenCsv=new Set(personal.map(x=>postCsvKey(x.platform,x.text,x.date||"",x.account,x.time||"",x.timezone||"Asia/Karachi"))); /* Cycle 30 (756) */
       let missingAccounts=0,scheduleChecks=0;
       rows.slice(1).forEach(r=>{
-        if(r.length>head.length){skipped++;return;} /* Cycle 25 (664): extra column wala data chup chaap nahi urta */
+        const invalid=reason=>{skipped++;issue(r,"Not imported",reason);};
+        if(r.length>head.length){invalid("This row has more fields than the header. Quote captions containing commas.");return;} /* Cycle 25 (664): extra column wala data chup chaap nahi urta */
         const text=getRaw(r,"text"),plat=resolvePlatform(get(r,"platform")); /* Cycle 29 (745) */
-        if(["workspace","workspace_id","workspace_name","team","team_id"].some(field=>{const v=get(r,field);return v&&v!=="0";})){teamRows++;return;}
+        if(["workspace","workspace_id","workspace_name","team","team_id"].some(field=>{const v=get(r,field);return v&&v!=="0";})){teamRows++;issue(r,"Not imported","Team rows cannot be imported into Personal.");return;}
         /* Cycle 31 (777): na-dikhne wala caption/comment/account aur
            5,000 se zyada post import nahi hotay, sync nahi girta */
-        if(posts.length+stage.length>=5000){skipped++;return;}
-        if(!text.trim()||!hasVisible(text)||!plat){skipped++;return;}
-        if(getRaw(r,"comment").trim()&&!hasVisible(getRaw(r,"comment"))){skipped++;return;}
-        if(invisibleHandle(get(r,"account"))){skipped++;return;}
+        if(posts.length+stage.length>=5000){invalid("The workspace has reached the 5,000-post import limit.");return;}
+        if(!text.trim()||!hasVisible(text)||!plat){invalid("Add a visible caption and choose a supported platform.");return;}
+        if(getRaw(r,"comment").trim()&&!hasVisible(getRaw(r,"comment"))){invalid("The first comment contains no visible text.");return;}
+        if(invisibleHandle(get(r,"account"))){invalid("Remove invisible characters from the account.");return;}
         // Cycle 14 (389): duplicate, scheduled in the future posted, kharab
         // date/media chup chaap theek nahi hotay, line skip hoti hai
         const csvDate39=get(r,"date")?(normDate39(get(r,"date"))||normDate39(get(r,"date").split(/[ T]/)[0])):""; /* Cycle 39 (937) + Cycle 40 (970): scheduled_at */
-        if(get(r,"date")&&!csvDate39){skipped++;return;} /* Cycle 39 (937) */
-        if(get(r,"media")&&(!safeUrl(get(r,"media"))||safeUrl(get(r,"media")).length>500)){skipped++;return;} /* Cycle 22 (573) + Cycle 28 (725) */
+        if(get(r,"date")&&!csvDate39){invalid("Use a valid date, such as 2027-01-18.");return;} /* Cycle 39 (937) */
+        if(get(r,"media")&&(!safeUrl(get(r,"media"))||safeUrl(get(r,"media")).length>500)){invalid("Use a valid media link of 500 characters or fewer.");return;} /* Cycle 22 (573) + Cycle 28 (725) */
         /* Cycle 15 (411): ghalat status/time/recycle/qism/timezone
            chup chaap theek nahi hotay, line skip hoti hai */
-        const csvStatus38=get(r,"status")?normEnum38(get(r,"status"),Object.keys(STATUS_LABEL),""):"draft";if(get(r,"status")&&!csvStatus38){skipped++;return;} /* Cycle 38 (928) */ /* Cycle 25 (654) */
-        const csvTime38=get(r,"time")?normTime(get(r,"time")):(get(r,"date")&&get(r,"date").split(/[ T]/)[1]?normTime(get(r,"date").split(/[ T]/)[1]):"");if(get(r,"time")&&!csvTime38){skipped++;return;} /* Cycle 38 (922) + Cycle 40 (970) */
+        const csvStatus38=get(r,"status")?normEnum38(get(r,"status"),Object.keys(STATUS_LABEL),""):"draft";if(get(r,"status")&&!csvStatus38){invalid("Use Draft, Review, Ready or Posted in the status column. All accepted rows import as Draft.");return;} /* Cycle 38 (928) */ /* Cycle 25 (654) */
+        const embeddedTime=get(r,"date").match(/^\d{4}-\d{2}-\d{2}[ T](.*)$/i)?.[1]||"";
+        // Do not reinterpret a UTC or offset timestamp as the workspace's wall clock.
+        if(/[zZ]$|[+-]\d{2}:?\d{2}$/.test(embeddedTime)){invalid("Put the local date and time in separate columns and specify the time zone, for example UTC.");return;}
+        const csvTime38=get(r,"time")?normTime(get(r,"time")):normTime(embeddedTime);
+        if((get(r,"time")||embeddedTime)&&!csvTime38){invalid("Enter a valid time, such as 14:30.");return;} /* Cycle 38 (922) + Cycle 40 (970) */
         /* Cycle 23 (623): recycle saaf number ho, account grapheme par */
-        const csvRecycle38=normRecycle39(get(r,"recycle"));if(get(r,"recycle")&&!/^(0|7|14|30)(\s*days?)?$|^every\s+(7|14|30)\s+days?$|^(none|off|never|no|weekly|fortnightly|monthly|every week|1 week|2 weeks|every month|1 month)$/i /* Cycle 40 (965) */.test(get(r,"recycle").trim())){skipped++;return;} /* Cycle 38 (928) + Cycle 39 (945) */
-        if(charCount(normHandle40(get(r,"account")))>120||linkLikeAccount(normHandle40(get(r,"account")))||badHandleShape(normHandle40(get(r,"account")))||/^@+$/.test(normHandle40(get(r,"account")))){skipped++;return;} /* Cycle 40 (957) */ /* Cycle 20 (535) + Cycle 26 (672) + Cycle 28 (724) */
-        const csvType38=get(r,"post_type")?normEnum38(get(r,"post_type"),["post","reel","story","carousel","video","text"],""):"post";if(get(r,"post_type")&&!csvType38){skipped++;return;} /* Cycle 38 (928) */
+        const csvRecycle38=normRecycle39(get(r,"recycle"));if(get(r,"recycle")&&!/^(0|7|14|30)(\s*days?)?$|^every\s+(7|14|30)\s+days?$|^(none|off|never|no|weekly|fortnightly|monthly|every week|1 week|2 weeks|every month|1 month)$/i /* Cycle 40 (965) */.test(get(r,"recycle").trim())){invalid("Use 0, 7, 14 or 30 days for recycling.");return;} /* Cycle 38 (928) + Cycle 39 (945) */
+        if(charCount(normHandle40(get(r,"account")))>120||linkLikeAccount(normHandle40(get(r,"account")))||badHandleShape(normHandle40(get(r,"account")))||/^@+$/.test(normHandle40(get(r,"account")))){invalid("Use a valid account handle of 120 characters or fewer.");return;} /* Cycle 40 (957) */ /* Cycle 20 (535) + Cycle 26 (672) + Cycle 28 (724) */
+        const csvType38=get(r,"post_type")?normEnum38(get(r,"post_type"),["post","reel","story","carousel","video","text"],""):"post";if(get(r,"post_type")&&!csvType38){invalid("Choose a supported post type, such as post, reel or carousel.");return;} /* Cycle 38 (928) */
         const csvTz38=get(r,"timezone")?normTz38(get(r,"timezone")):"Asia/Karachi";
-        if(get(r,"timezone")&&!["asia/karachi","asia/dubai","europe/london","america/new_york","america/los_angeles","utc","pkt","karachi","dubai","london","nyc","new_york","los_angeles","la","gmt","utc+5","utc+05:00","gmt+5","pakistan_time","utc+4","utc+04:00","utc+0"] /* Cycle 39 (941) */.includes(get(r,"timezone").trim().toLowerCase().replace(/\s*\/\s*/g,"/").replace(/[\s-]+/g,"_"))){skipped++;return;} /* Cycle 38 (920/928) */
+        if(get(r,"timezone")&&!["asia/karachi","asia/dubai","europe/london","america/new_york","america/los_angeles","utc","pkt","karachi","dubai","london","nyc","new_york","los_angeles","la","gmt","utc+5","utc+05:00","gmt+5","pakistan_time","utc+4","utc+04:00","utc+0"] /* Cycle 39 (941) */.includes(get(r,"timezone").trim().toLowerCase().replace(/\s*\/\s*/g,"/").replace(/[\s-]+/g,"_"))){invalid("Choose a supported time zone, such as UTC or Europe/London.");return;} /* Cycle 38 (920/928) */
         let csvVariants={};
-        if(get(r,"variants")){try{csvVariants=JSON.parse(get(r,"variants"));}catch(e){skipped++;return;}
+        if(get(r,"variants")){try{csvVariants=JSON.parse(get(r,"variants"));}catch(e){invalid("Check the variants column: it must contain valid JSON.");return;}
           if(csvVariants&&typeof csvVariants==="object"&&!Array.isArray(csvVariants)){
             const nv38={};let dup38=false;
             for(const [rk,rv] of Object.entries(csvVariants)){const ck=resolvePlatform(rk);if(!ck||Object.hasOwn(nv38,ck)){dup38=true;break;}nv38[ck]=rv;}
             csvVariants=dup38?null:nv38; /* Cycle 38 (921) */}
           if(!csvVariants||typeof csvVariants!=="object"||Array.isArray(csvVariants)
-            ||Object.entries(csvVariants).some(([k,v])=>!Object.hasOwn(LIMITS,k)||typeof v!=="string"||hasBadChars(v)||captionLength(k,v)>LIMITS[k]||(v.trim()&&!hasVisible(v)))){skipped++;return;} /* Cycle 31 (777) */ /* Cycle 25 (654) + Cycle 28 (724) */} /* Cycle 20 (535): anjaan platform variant nahi */
+            ||Object.entries(csvVariants).some(([k,v])=>!Object.hasOwn(LIMITS,k)||typeof v!=="string"||hasBadChars(v)||captionLength(k,v)>LIMITS[k]||(v.trim()&&!hasVisible(v)))){invalid("Fix the variant platform or caption. Each variant needs a supported platform and caption within its limit.");return;} /* Cycle 31 (777) */ /* Cycle 25 (654) + Cycle 28 (724) */} /* Cycle 20 (535): anjaan platform variant nahi */
         const csvNum=n=>{const v=_num(get(r,n));return get(r,n)&&Number.isFinite(v)&&v>=0&&Number.isInteger(v)&&v<=1000000000000?v:(get(r,n)?-1:0);}; /* Cycle 39 (946): 1,000 / 12.5k */
-        if(csvNum("result_reach")<0||csvNum("result_saves")<0||csvNum("result_clicks")<0){skipped++;return;}
-        if(hasBadChars(text)||hasBadChars(getRaw(r,"comment"))||charCount(text)>70000||charCount(getRaw(r,"comment"))>5000){skipped++;return;}
+        if(csvNum("result_reach")<0||csvNum("result_saves")<0||csvNum("result_clicks")<0){invalid("Use non-negative whole numbers in the result columns.");return;}
+        if(hasBadChars(text)||hasBadChars(getRaw(r,"comment"))||charCount(text)>70000||charCount(getRaw(r,"comment"))>5000){invalid("Check the caption and comment for unsupported characters or excess length.");return;}
         const csvAccount=normHandle40(get(r,"account"))||"";
         const csvKey=postCsvKey(plat,text,csvDate39,csvAccount,csvTime38,csvTz38);
-        if(seenCsv.has(csvKey)){duplicates++;return;}
+        if(seenCsv.has(csvKey)){duplicates++;issue(r,"Duplicate","The same destination, caption and time are already in the queue or this file.");return;}
         if(!csvAccount)missingAccounts++;
-        if(csvDate39&&clockProblem({date:csvDate39,time:csvTime38,timezone:csvTz38}))scheduleChecks++;
+        const clockIssue=csvDate39?clockProblem({date:csvDate39,time:csvTime38,timezone:csvTz38}):"";
+        if(clockIssue)scheduleChecks++;
+        issue(r,"Draft",[
+          plat+(csvAccount?" · "+csvAccount:" · No account"),
+          csvDate39?csvDate39+" "+(csvTime38||"09:00 (default)")+" · "+csvTz38:"No date",
+          clockIssue?"Time needs review: "+clockIssue:""
+        ].filter(Boolean).join(" · "));
+        rowReview[rowReview.length-1].caption=Array.from(text.slice(0,245)).slice(0,120).join("")+(text.length>120?"…":"");
         const p={id:uid(),order:Math.min(100000000,firstOrder+stage.length),platform:plat,account:csvAccount, /* Cycle 40 (957) */
           date:csvDate39,time:csvTime38, /* Cycle 39 (937) */
           status:"draft",text:text, /* Cycle 38 (922/928) */
@@ -6014,11 +6081,16 @@ function importCSV(input,kind){
           +(missingAccounts?" "+plural(missingAccounts,"record has","records have")+" no account.":"")
           +(scheduleChecks?" "+plural(scheduleChecks,"schedule needs","schedules need")+" review.":"")
           +(skipped||duplicates||teamRows?" "+plural(skipped+duplicates+teamRows,"row is","rows are")+" excluded (invalid, duplicate or Team).":"");
-        if(!(await askConfirm(title,{safeDefault:true})))return toast("Import canceled. No posts were added.");
-        if(JSON.stringify(posts)!==baseline)return toast("The queue changed. Choose the CSV again to review a fresh import.");
+        if(!(await askConfirm(title,{safeDefault:true,okLabel:"Import drafts",details:buildPostCsvReview(rowReview)}))){
+          publishReview();return toast("Import canceled. No posts were added.");
+        }
+        if(JSON.stringify(posts)!==baseline||localStorage.getItem("sm-posts")!==storedBaseline){
+          publishReview();return toast("The queue changed. Reload and choose the CSV again to review a fresh import.");
+        }
         const next=[...posts,...stage];if(!store.set("sm-posts",next))return;
         posts=next;added=stage.length;renderPosts();renderDash();
       }
+      publishReview();
     }else{
       const snap=JSON.parse(JSON.stringify(outreach)),csvBlocks=[];
       const knownBrands=new Set(outreach.map(o=>outreachKey(o.brand)));
