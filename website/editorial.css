@@ -85,6 +85,41 @@ html[data-theme="light"] .editorial-footer .logo .mark-dark{display:none}
 .intro-copy .row .quiet{text-decoration:underline;text-underline-offset:.24em}
 @media(max-width:520px){
  .intro-copy h1 br{display:none}
+ .marketing-home #home-title br{display:initial}
  .editorial-header .nav .theme-btn{display:grid;place-items:center;inline-size:44px;min-block-size:44px;overflow:visible}
  .editorial-header .nav .theme-btn::before{line-height:1}
 }
+
+
+/* Homepage only. Text stays in the original reading order and takes up its final space. */
+.marketing-home .home-motion-word{display:inline-block}
+.marketing-home [data-home-marker]{position:relative;isolation:isolate}
+.marketing-home [data-home-marker]::after{
+  content:"";position:absolute;z-index:-1;pointer-events:none;
+  inset-inline:-.035em;inset-block-end:.01em;block-size:.15em;border-radius:2px;
+  background:var(--color-accent);opacity:.38;transform-origin:left center;
+}
+@media (prefers-reduced-motion:no-preference) and (scripting:enabled){
+  .marketing-home .home-motion-word{
+    --word-delay:0ms;
+    animation:home-word-rise 380ms var(--ease) var(--word-delay) 1 both;
+  }
+  .marketing-home .home-motion-word:nth-of-type(2){--word-delay:30ms}
+  .marketing-home .home-motion-word:nth-of-type(3){--word-delay:60ms}
+  .marketing-home .home-motion-word:nth-of-type(4){--word-delay:90ms}
+  .marketing-home .home-motion-word:nth-of-type(5){--word-delay:120ms}
+  .marketing-home .home-motion-word:nth-of-type(6){--word-delay:150ms}
+  .marketing-home .home-motion-word:nth-of-type(7){--word-delay:180ms}
+  .marketing-home [data-home-marker]::after{
+    animation:home-marker-sweep 230ms var(--ease) 390ms 1 both;
+  }
+  .marketing-home [data-home-reveal].home-revealed{
+    animation:home-heading-in 245ms var(--ease) 1 both;
+  }
+}
+@keyframes home-word-rise{
+  from{transform:translateY(.14em);clip-path:inset(34% -12% -20%);opacity:.66}
+  to{transform:none;clip-path:none;opacity:1}
+}
+@keyframes home-marker-sweep{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes home-heading-in{from{transform:translateY(6px);opacity:.78}to{transform:none;opacity:1}}
