@@ -22,11 +22,11 @@
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="OmniSocial: Plan your social posts in one workspace. Free browser workspace with no sign-in required to start.">
+<meta property="og:image:alt" content="OmniSocial week calendar in the browser app, with example social posts.">
 <meta name="twitter:title" content="OmniSocial — Free Social Media Planner">
 <meta name="twitter:description" content="Plan posts and track outreach without signing in. Drafts stay in your browser by default.">
 <meta name="twitter:image" content="https://asaddev42.github.io/OmniSocial/website/og.png">
-<meta name="twitter:image:alt" content="OmniSocial: Plan your social posts in one workspace. Free browser workspace with no sign-in required to start.">
+<meta name="twitter:image:alt" content="OmniSocial week calendar in the browser app, with example social posts.">
 <link rel="sitemap" type="application/xml" href="../sitemap.xml">
 <link rel="alternate" type="text/plain" href="../llms.txt" title="OmniSocial summary for language models">
 <link rel="icon" href="../favicon.ico" sizes="48x48">
@@ -35,41 +35,53 @@
 <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
 <link rel="icon" id="favicon" type="image/svg+xml" href="../favicon.svg">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://asaddev42.github.io/OmniSocial/website/#website","url":"https://asaddev42.github.io/OmniSocial/website/","name":"OmniSocial","inLanguage":"en","dateModified":"2026-12-15"},{"@type":"SoftwareApplication","@id":"https://asaddev42.github.io/OmniSocial/website/#app","name":"OmniSocial","applicationCategory":"BusinessApplication","operatingSystem":"Any","url":"https://asaddev42.github.io/OmniSocial/","description":"Free social media planner with post queue, content calendar and brand outreach tracking in your browser. Direct publishing requires a configured server and supported provider.","offers":{"@type":"Offer","price":"0","priceCurrency":"PKR"},"author":{"@type":"Person","name":"Asad Farooq","url":"https://pixel2tech.com","sameAs":["https://github.com/AsadDev42","https://pixel2tech.com"]},"sameAs":["https://github.com/AsadDev42/OmniSocial"],"isAccessibleForFree":true,"featureList":["Post queue with approval status","19-platform native previews","Multi-slide carousels and local 100 MB media library","Content calendar and bulk post planning","Evergreen recycle drafts","Shared WhatsApp inbox workspace","Contacts CRM with Kanban pipeline and opt-out rules","Brand outreach follow-up tracking","Competitor intelligence and improvement playbook","Sites and funnels builder with link in bio and HTML export","Campaigns and ad drafts with owner spend approval gate","Draft-first comment-to-DM and AI DM flow builder","Client approval share links and team roles with the optional backend","Manual analytics notes and hashtag/prompt library","Export and import backup","Optional MCP and Tier-1 direct publishing backend groundwork"],"image":"https://asaddev42.github.io/OmniSocial/website/og.png","dateModified":"2026-12-15"}]}
+{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://asaddev42.github.io/OmniSocial/website/#website","url":"https://asaddev42.github.io/OmniSocial/website/","name":"OmniSocial","inLanguage":"en","dateModified":"2026-12-15"},{"@type":"SoftwareApplication","@id":"https://asaddev42.github.io/OmniSocial/website/#app","name":"OmniSocial","applicationCategory":"BusinessApplication","operatingSystem":"Any","url":"https://asaddev42.github.io/OmniSocial/","description":"Free social media planner with post queue, content calendar and brand outreach tracking in your browser. Direct publishing requires a configured server and supported provider.","offers":{"@type":"Offer","price":"0","priceCurrency":"PKR"},"author":{"@type":"Person","name":"Asad Farooq","url":"https://pixel2tech.com","sameAs":["https://github.com/AsadDev42","https://pixel2tech.com"]},"sameAs":["https://github.com/AsadDev42/OmniSocial"],"isAccessibleForFree":true,"featureList":["Platform-specific caption previews","Post queue and content calendar","Local media and carousel drafting","Brand outreach follow-up tracker","Manual analytics records and CSV export","Optional authenticated workspaces and provider publishing"],"image":"https://asaddev42.github.io/OmniSocial/website/og.png","dateModified":"2026-12-15"}]}
 </script>
 <script src="../theme.js"></script>
 <link rel="stylesheet" href="../design-tokens.css">
 <link rel="stylesheet" href="../preview.css">
 <link rel="stylesheet" href="website.css">
+<link rel="stylesheet" href="editorial.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header>
-  <div class="wrap nav">
-    <a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a>
-    <nav aria-label="Website">
-      <a href="features.html">Features</a><a href="publishing.html">Publishing</a><a href="pricing.html">Pricing</a><a href="roadmap.html">Roadmap</a><a href="faq.html">FAQ</a><a href="../help.html">Help</a>
-      <details class="mobile-menu"><summary>Menu</summary>
-        <div class="mobile-menu-panel"><a href="features.html">Features</a><a href="publishing.html">Publishing</a><a href="pricing.html">Pricing</a><a href="roadmap.html">Roadmap</a><a href="faq.html">FAQ</a><a href="../help.html">Help</a><a class="menu-open-tool" href="../index.html">Open OmniSocial</a></div>
-      </details>
-      <button type="button" class="quiet theme-btn" id="theme-toggle" aria-label="Switch to light theme">Light theme</button>
-      <a class="btn" href="../index.html">Open OmniSocial</a>
-    </nav>
+<header class="editorial-header"><div class="wrap nav">
+<a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a>
+<nav aria-label="Website">
+<div class="desktop-links"><a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="compare.html">Compare</a><a href="pricing.html">Pricing</a><details class="site-dropdown"><summary>Resources</summary><div><a href="publishing.html">Publishing guide</a><a href="automation.html">MCP and automation</a><a href="roadmap.html">Roadmap</a><a href="changelog.html">Changelog</a><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div></details></div>
+<details class="mobile-menu"><summary>Menu</summary><div class="mobile-menu-panel"><a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="compare.html">Compare</a><a href="pricing.html">Pricing</a><a href="publishing.html">Publishing guide</a><a href="automation.html">MCP and automation</a><a href="roadmap.html">Roadmap</a><a href="changelog.html">Changelog</a><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div></details>
+<button type="button" class="quiet theme-btn" id="theme-toggle" aria-label="Switch to light theme">Light theme</button>
+<a class="btn editorial-open" href="../index.html" aria-label="Open OmniSocial">Open <span>OmniSocial</span><span class="open-short">app</span></a>
+</nav>
+</div></header>
+
+<main class="wrap marketing-home" id="main" tabindex="-1">
+  <section class="home-intro" aria-labelledby="home-title">
+  <div class="intro-copy">
+    <h1 id="home-title">Plan your social week. <br>See what’s ready.</h1>
+    <p>Write posts, preview each platform, and see what’s due in one calendar. Keep brand follow-ups beside the work, not in another spreadsheet.</p>
+    <div class="row"><a class="btn big" href="../index.html">Open OmniSocial</a><a class="quiet" href="#try-form">Try the post editor</a></div>
+    <p class="small">Free to start. No account needed for the browser workspace.</p>
   </div>
-</header>
-
-<main class="wrap" id="main" tabindex="-1">
-  <div class="hero">
-    <div>
-      <h1>Plan social posts across your accounts</h1>
-      <p>Draft captions, preview them by platform, and organize your publishing calendar. Keep outreach and follow-ups in the same workspace.</p>
-      <div class="row">
-        <a class="btn big" href="../index.html">Open OmniSocial</a>
-        <a class="quiet" href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener noreferrer">View source on GitHub</a>
-      </div>
-      <div class="small">No sign-in needed to start. Your drafts stay in this browser unless you connect a backend for shared approvals and sync.</div>
+  <figure class="proof-shot home-proof"><picture><source media="(max-width: 520px)" srcset="screens/calendar-mobile.webp" width="390" height="760"><img src="screens/calendar.webp" width="1280" height="900" alt="OmniSocial calendar with draft and ready posts placed on dates" fetchpriority="high" decoding="async"></picture><figcaption>Calendar in the running browser app. Example data.</figcaption></figure>
+  </section>
+  <section class="home-workflows" aria-labelledby="features">
+    <div class="section-lede"><h2 id="features">From a rough caption to a plan you can hand off</h2><p>Start with the part of your week you already do by hand.</p></div>
+    <div class="workflow-split">
+      <div><h3>Write once. Check the details by platform.</h3><p>See the caption, first comment, and character count before you save. Keep photos and carousel drafts on this device when you are working without a server.</p><a class="text-link" href="features.html">Explore the editor</a></div>
+      <figure class="proof-shot "><img src="screens/composer.webp" width="1280" height="900" alt="OmniSocial Compose showing a caption and an Instagram preview" loading="lazy" decoding="async"><figcaption>Compose in the running browser app. Example data.</figcaption></figure>
     </div>
-
+    <div class="workflow-split flipped">
+      <figure class="proof-shot "><img src="screens/outreach.webp" width="1280" height="900" alt="OmniSocial outreach list showing reply and follow-up states" loading="lazy" decoding="async"><figcaption>Outreach tracker in the running browser app. Example data.</figcaption></figure>
+      <div><h3>Keep follow-ups next to your posts.</h3><p>See which conversations need a reply and which brands are due a follow-up. Outreach is tracked here; OmniSocial does not send those DMs for you.</p><a class="text-link" href="features.html">Explore outreach and reporting</a></div>
+    </div>
+  </section>
+  <section class="home-boundary" aria-labelledby="setup-title">
+    <div><h2 id="setup-title">Start here. Connect only when you need to.</h2><p>Use the browser workspace for planning, previews, and manual records. Shared workspaces and supported automatic publishing need a configured server. Messaging and analytics depend on the connected provider.</p></div>
+    <div class="boundary-links"><a href="platforms.html">Check social platforms</a><a href="compare.html">Compare tools</a><a href="publishing.html">Understand publishing</a><a href="pricing.html" id="pricing">See what is free</a></div>
+  </section>
+  <section class="home-demo" aria-labelledby="demo-title">
+    <h2 id="demo-title">Explore a sample workweek</h2><p>Try the queue, calendar and outreach controls without touching real posts.</p>
     <div class="preview" role="group" aria-label="Interactive demo of the OmniSocial tool, with example data, not live posts">
       <p class="example-label">Example data: sample posts showing the layout, not a live queue.</p>
       <div class="demo-tabs" role="tablist" aria-label="Tool demo">
@@ -81,22 +93,22 @@
       <div class="bar"><b>Queue</b><span>this week</span><span class="right">4 posts, 3 follow-ups due</span></div>
       <div class="prow">
         <span class="when" data-when-offset="1" data-when-time="19:30">Tomorrow 19:30</span>
-        <div class="what"><b>Instagram (@pixel_2tech)</b><span>Before vs after: the color grade on a wedding reel, see the difference</span></div>
+        <div class="what"><b>Instagram (@northline_studio)</b><span>Before vs after: the color grade on a wedding reel, see the difference</span></div>
         <button type="button" class="tag tagbtn ready" data-cycle aria-label="Change status, currently Ready">Ready</button>
       </div>
       <div class="prow">
         <span class="when" data-when-offset="2" data-when-time="10:00">In 2 days 10:00</span>
-        <div class="what"><b>LinkedIn (Asad Farooq)</b><span>One thing 5 years of editing taught me: the first 3 seconds are everything</span></div>
+        <div class="what"><b>LinkedIn (Northline Studio)</b><span>One thing 5 years of editing taught me: the first 3 seconds are everything</span></div>
         <button type="button" class="tag tagbtn draft" data-cycle aria-label="Change status, currently Draft">Draft</button>
       </div>
       <div class="prow">
         <span class="when" data-when-offset="4" data-when-time="18:00">In 4 days 18:00</span>
-        <div class="what"><b>YouTube Shorts</b><span>AI video experiment: a product shot made with Higgsfield</span></div>
+        <div class="what"><b>YouTube Shorts</b><span>AI video experiment: a simple tabletop product shot</span></div>
         <button type="button" class="tag tagbtn draft" data-cycle aria-label="Change status, currently Draft">Draft</button>
       </div>
       <div class="prow">
         <span class="when">today</span>
-        <div class="what"><b>Outreach, from @pixel_2tech</b><span>3 brands got a DM three days ago, their follow-ups are due today</span></div>
+        <div class="what"><b>Outreach, from @northline_studio</b><span>3 brands got a DM three days ago, their follow-ups are due today</span></div>
         <button type="button" class="tag tagbtn due" data-follow aria-pressed="false" aria-label="Mark follow-up sent">Follow-up due</button>
       </div>
       <div class="prow">
@@ -114,31 +126,15 @@
         <p class="demo-note" id="cal-note">Click a day. In the tool that opens the composer with that date already set, and dragging a post to another day moves it.</p>
       </div>
       <div class="demo-panel" role="tabpanel" id="panel-outreach" aria-labelledby="tab-outreach" hidden>
-        <div class="bar"><b>Outreach</b><span>from @pixel_2tech</span><span class="right">3 follow-ups due</span></div>
+        <div class="bar"><b>Outreach</b><span>from @northline_studio</span><span class="right">3 follow-ups due</span></div>
         <div class="prow"><span class="when">3 days ago</span><div class="what"><b>Brand A (example)</b><span>DM named one real problem on their website</span></div><button type="button" class="tag tagbtn due" data-follow aria-pressed="false" aria-label="Mark follow-up sent">Follow-up due</button></div>
         <div class="prow"><span class="when">7 days ago</span><div class="what"><b>Brand B (example)</b><span>Second follow-up, then I stop</span></div><button type="button" class="tag tagbtn due" data-follow aria-pressed="false" aria-label="Mark follow-up sent">Follow-up due</button></div>
         <div class="prow"><span class="when">yesterday</span><div class="what"><b>Brand C (example)</b><span>They replied, next step written in the note</span></div><span class="tag posted">Replied</span></div>
         <p class="demo-note">Click a due follow-up to mark it sent. Day 3 and day 7 show up due on their own. No spreadsheet.</p>
       </div>
     </div>
-  </div>
-
-
-  <section class="site-directory" aria-labelledby="explore-title">
-    <h2 id="explore-title">Explore OmniSocial</h2>
-    <div class="site-directory-grid">
-      <a class="site-directory-card" id="features" href="features.html"><h3>Features</h3><p>See how OmniSocial handles posts, teammates, calendars, outreach and analytics.</p></a>
-      <a class="site-directory-card" href="platforms.html"><h3>Platforms</h3><p>See which destinations need manual publishing, a provider, or a separate messaging workflow.</p></a>
-      <a class="site-directory-card" href="compare.html"><h3>Compare</h3><p>Choose a planner based on publishing, messaging, reporting, or funnels.</p></a>
-      <a class="site-directory-card" href="publishing.html"><h3>Publishing</h3><p>Understand manual publishing and the optional provider setup.</p></a>
-      <a class="site-directory-card" id="mcp" href="automation.html"><h3>MCP and automation</h3><p>Set up local assistant access and see which actions read or change records.</p></a>
-      <a class="site-directory-card" href="changelog.html"><h3>Changelog</h3><p>Read what changed and what has been verified.</p></a>
-      <a class="site-directory-card" id="pricing" href="pricing.html"><h3>Pricing</h3><p>Check what is free and which services may have separate costs.</p></a>
-      <a class="site-directory-card" id="agents" href="roadmap.html"><h3>Roadmap</h3><p>See which social workflows are plans rather than live features.</p></a>
-      <a class="site-directory-card" id="faq" href="faq.html"><h3>FAQ</h3><p>Answers about local storage, publishing, mobile use and account connections.</p></a>
-    </div>
   </section>
-
+  <div class="home-resource-links"><a id="mcp" href="automation.html">MCP and automation</a><a id="agents" href="roadmap.html">Roadmap</a><a id="faq" href="faq.html">FAQ</a><a href="changelog.html">Changelog</a></div>
   <form class="tryit reveal" id="try-form" action="../index.html#composer" method="get">
     <h2>Try the post editor</h2>
     <div class="body"><p>Write a caption and check how it looks on each platform. You can carry the caption, selected platform, media link and first comment into the post editor in the same browser tab. This does not publish anything.</p></div>
@@ -170,18 +166,13 @@
   </div>
 </main>
 
-<footer>
-  <div class="wrap">
-    <span>OmniSocial by Asad Farooq</span>
-    <span class="right">
-      <a href="features.html">Features</a><a href="publishing.html">Publishing</a><a href="platforms.html">Platforms</a><a href="compare.html">Compare</a><a href="automation.html">MCP and automation</a><a href="changelog.html">Changelog</a>
-      <a href="pricing.html">Pricing</a><a href="roadmap.html">Roadmap</a>
-      <a href="faq.html">FAQ</a><a href="../help.html">Help</a>
-      <a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a>
-      <a href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener noreferrer">GitHub</a>
-    </span>
-  </div>
-</footer>
+<footer class="editorial-footer"><div class="wrap">
+<div class="footer-brand"><a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a><p>A browser-first social planner by Asad Farooq.</p>
+<a href="https://github.com/AsadDev42/OmniSocial" rel="noopener noreferrer">View source on GitHub</a></div>
+<div class="footer-group"><h2>Product</h2><a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="compare.html">Compare</a><a href="pricing.html">Pricing</a><a href="publishing.html">Publishing guide</a></div>
+<div class="footer-group"><h2>Resources</h2><a href="automation.html">MCP and automation</a><a href="roadmap.html">Roadmap</a><a href="changelog.html">Changelog</a><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div>
+<div class="footer-group"><h2>Policies</h2><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a></div>
+</div></footer>
 <script src="website.js" defer></script>
 </body>
 </html>

@@ -8,8 +8,8 @@ from playwright.sync_api import expect, sync_playwright
 root=Path(__file__).resolve().parents[1]
 base="https://asaddev42.github.io/OmniSocial/"
 target=base+"website/compare.html"
-names={"buffer","postly","metricool","highlevel"}
-domains={"support.buffer.com","postly.ai","help.metricool.com","help.gohighlevel.com"}
+names={"buffer","later","hootsuite","postly","metricool","highlevel"}
+domains={"support.buffer.com","later.com","www.hootsuite.com","postly.ai","help.metricool.com","help.gohighlevel.com"}
 assert target in [x.text for x in ElementTree.parse(root/"sitemap.xml").findall(".//{*}loc")]
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"),args=["--no-sandbox"])
