@@ -28,7 +28,10 @@ const root=path.resolve(__dirname,'..');
    if(process.env.QA_SHOTS)await page.screenshot({path:'../entry-'+width+'-'+theme+'.png'});
   }
   await page.click('#entry-start');
-  await page.waitForSelector('#be-url:visible');
+  await page.waitForSelector('#s-settings.active #be-url:visible');
+  assert.equal(await page.isVisible('#lib-media-assets'),false);
+  await checkWidth();
+  if(process.env.QA_SHOTS)await page.screenshot({path:'../settings-'+width+'.png'});
   assert.equal(await page.locator('#lib-search').isVisible(),false);
   for(const section of ['composer','analytics','whatsapp','competitors','queue','calendar','campaigns']){
    await page.goto('http://localhost:8799/#'+section);
@@ -69,6 +72,24 @@ const root=path.resolve(__dirname,'..');
    assert.equal(after,"s-"+id);
    rows.push('| '+[width,id,after.slice(2),controls.join(' · ')||'—'].join(' | ')+' |');
   }
+  const bar=width===390?'#bottomnav':'#nav';
+  const calendar=page.locator(bar+' [data-s=calendar]');
+  await calendar.click();
+  await page.waitForSelector('#s-calendar.active');
+  if(width===390){
+   await page.click('#more-open');
+   await page.click('[data-more-section=settings]');
+  }else await page.click('#nav-settings');
+  await page.waitForSelector('#s-settings.active');
+  await page.goBack();
+  await page.waitForSelector('#s-calendar.active');
+  await page.reload();
+  await page.waitForSelector('#s-calendar.active');
+  assert.equal(await calendar.getAttribute('aria-current'),'page');
+  await page.goto('http://localhost:8799/#library');
+  await page.waitForSelector('#s-library.active');
+  assert.equal(await page.locator('#s-library #lib-media-assets').count(),1);
+  assert.equal(await page.isVisible('#be-url'),false);
   await page.goto('http://localhost:8799/#connect');
   await page.click('#channel-profile summary');
   await page.waitForSelector('#channel-options input');

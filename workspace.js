@@ -10,14 +10,6 @@
       const pressed = String(control.dataset.planView === current);
       if (control.getAttribute("aria-pressed") !== pressed) control.setAttribute("aria-pressed", pressed);
     });
-    // Calendar is a Planning view, not an active item in the mobile More menu.
-    if (calendar) {
-      const plan = document.querySelector('#bottomnav button[data-s="queue"]');
-      plan?.classList.add("active");
-      plan?.setAttribute("aria-current", "location");
-      get("more-open")?.classList.remove("active");
-      get("more-open")?.removeAttribute("aria-current");
-    }
   };
   function openQueue(status) {
     openSection("queue");

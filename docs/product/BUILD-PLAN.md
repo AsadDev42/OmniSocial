@@ -29,3 +29,11 @@ A creator should be able to connect an account once, select the exact destinatio
 ### Shared WhatsApp next gate
 
 The backend write routes (`POST /assign`, `/takeover` forwarding `botMuted`, and `/reply` for text/template), the updated `/takeover` assertion in `backend/test/platform-modules.test.js:466`, and the companion `v26.0` bridge (`POST /internal/omni-inbox/conversations/:id/reply` and `/takeover`) are on disk, with companion tests (`205/205` Vitest) and `typecheck` (`0` errors) passing. The next release gates are: (1) execute the full Wave-2/Wave-3 backend Node suite plus a real loopback integration test booting both `backend/` and `whatsapp-tool/` together without mocked `fetchImpl` (verifying reply receipts, `botMuted` persistence, and role guards), (2) complete the final Wave-2/Wave-3 browser Product QA pass on the CSW timer, 1,000-msg meter, triage bar, Saved Replies, and whisper notes, and (3) test authorized and unauthorized team members against a real Meta Cloud API staging number before claiming production readiness.
+
+## 2026-12-15 — navigation and flow review
+
+- [x] Verify new-browser entry, local planner, 19 channel preferences and caption hint on reload.
+- [x] Separate Settings from Library, remove duplicated utilities, preserve Calendar interior and test mobile Back and reload.
+- [ ] Verify draft to queue to existing Calendar and back, including edit and data persistence.
+- [ ] Verify invite, account switching, connection expiry, restricted destinations and server/provider handoffs.
+- [ ] Continue remaining module interiors, parity checks, website, sequential QA and release evidence. Keep review status open until these pass.

@@ -73,3 +73,7 @@ The existing WhatsApp screen now opens with an in-app conversation list and thre
 
 Added a shared setup screen for fresh data routes, Settings access, an explicit local planner, and a queue-first Overview. Prior local records remain accessible. Team and invitation recovery stay reachable. Local planning is a compatibility exception to the strict lock request. Provider sessions require a connected row. No API or database change. Live session, individual platform gating and hosted verification are pending.
 Optional per-tab preferences are available in Connections. Role and topic inform the caption placeholder. Preferred channels sort first within their status group. No account is connected by this preference.
+
+## Dec 15 — navigation rebuild
+
+Replaced the Library alias with dedicated Settings. Consolidated navigation and mobile utilities, gave Calendar its own mobile shortcut, and retained WhatsApp in Conversations. Restored the selected bottom tab after reload. Kept the Calendar interior unchanged. Changed the test harness to wait for MCP subprocess shutdown before deleting test databases on Windows and accept CRLF in ignore-file checks.

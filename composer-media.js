@@ -2104,7 +2104,7 @@
   function mountLibrarySectionAssets() {
     const libSec = $("s-library");
     if (!libSec || $("lib-media-assets")) return;
-    const backupHeading = $("library-backup-title");
+
     const box = document.createElement("div");
     box.className = "workspace-form-band";
     box.innerHTML = `
@@ -2124,8 +2124,7 @@
       </div>
       <div id="lib-media-assets"></div>
     `;
-    if (backupHeading) backupHeading.before(box);
-    else libSec.appendChild(box);
+    libSec.appendChild(box);
 
     $("lib-upload-btn").addEventListener("click", () => $("lib-upload-input").click());
     $("lib-upload-input").addEventListener("change", async e => {
@@ -2726,9 +2725,9 @@
     `;
 
     const toolbar = libSec.querySelector(".toolbar");
-    const backupHeading = $("library-backup-title");
+
     if (toolbar) toolbar.after(band);
-    else if (backupHeading) backupHeading.before(band);
+
     else libSec.appendChild(band);
 
     $("idea-add-form").addEventListener("submit", e => {

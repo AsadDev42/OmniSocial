@@ -190,7 +190,7 @@ test('Cycle9 259: MCP outreach sent tareekh aur result had', async () => {
     child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call',
       params: { name: 'update_post_result',
         arguments: { id: Number(post.lastInsertRowid), reach: 10000000000000 } } }) + '\n');
-    setTimeout(() => { child.kill(); resolve(buf); }, 1200);
+    setTimeout(() => { if(child.exitCode!==null||child.signalCode!==null)return resolve(buf); child.once("close",()=>resolve(buf)); child.kill(); }, 1200);
   });
   assert.ok(out.includes('sent') && out.includes('followup'), out);
   assert.ok(out.includes('1000000000000'), out);

@@ -878,7 +878,18 @@ function needsWorkspaceSetup(name){
   if(localDataTotal()||store.get("sm-composer-draft-v2",null)?.text)return false;
   try{return localStorage.getItem("sm-onboard-manual")!=="1";}catch{return true;}
 }
+function paintRouteLocks(){
+  const locked=needsWorkspaceSetup("composer");
+  document.querySelectorAll("#nav [data-s],#more-list [data-more-section],#bottomnav [data-s]").forEach(item=>{
+    const key=item.dataset.s||item.dataset.moreSection;
+    const gated=locked&&!["settings","accounts","team","connect"].includes(key);
+    item.toggleAttribute("data-needs-setup",gated);
+    if(gated)item.setAttribute("aria-description","Connect your accounts to continue");
+    else item.removeAttribute("aria-description");
+  });
+}
 function refreshWorkspaceEntry(){
+  paintRouteLocks();
   const gate=document.getElementById("s-entry");
   if(needsWorkspaceSetup(currentSection)!==gate.classList.contains("active")){
     openSection(currentSection,{mode:"route",scroll:false});
@@ -886,7 +897,7 @@ function refreshWorkspaceEntry(){
 }
 document.getElementById("entry-start").addEventListener("click",()=>{
   if(backend.token)openSection("connect");
-  else {openSettings(true);document.getElementById("s-library").dataset.setup="true";}
+  else {openSettings(true);document.getElementById("s-settings").dataset.setup="true";}
 });
 document.getElementById("entry-manual").addEventListener("click",()=>{
   if(backend.token)return;
@@ -897,9 +908,9 @@ document.getElementById("entry-manual").addEventListener("click",()=>{
 function openSection(name,{mode="push",scroll=true,queueScope=null}={}){
   const b=[...document.querySelectorAll("#nav button[data-s]")].find(x=>x.dataset.s===name);
   if(!b&&name!=="settings")return; /* Cycle 12 (339): never use user input as a selector. */
-  const page=needsWorkspaceSetup(name)?"entry":name==="settings"?"library":name;
-  document.getElementById("library-content").hidden=name==="settings";
-  delete document.getElementById("s-library").dataset.setup;
+  const page=needsWorkspaceSetup(name)?"entry":name;
+  paintRouteLocks();
+  delete document.getElementById("s-settings").dataset.setup;
   if(page==="entry"){
     const entry=document.getElementById("s-entry");
     entry.dataset.signedIn=String(!!backend.token);
@@ -944,7 +955,7 @@ function openSection(name,{mode="push",scroll=true,queueScope=null}={}){
   syncBottom(name);
   if(name==="settings")requestAnimationFrame(()=>{
     if(currentSection!=="settings")return;
-    const target=document.getElementById("backend-anchor");
+    const target=document.getElementById("settings-title");
     target?.scrollIntoView({block:"start"});target?.focus({preventScroll:true});
   });
   else if(scroll)window.scrollTo({top:0,behavior:"instant"});
@@ -3188,7 +3199,7 @@ function channelPreferences(){
   try{value=JSON.parse(sessionStorage.getItem(channelScope()));}catch{}
   return {
     role:["agency","brand","creator"].includes(value?.role)?value.role:"creator",
-    topic:typeof value?.topic==="string"?value.topic.slice(0,64):"",
+    topic:typeof value?.topic==="string"?sliceChars(value.topic,64):"",
     channels:new Set(Array.isArray(value?.channels)?value.channels:[])
   };
 }
@@ -3215,7 +3226,7 @@ channelForm.addEventListener("submit",event=>{
   const feedback=document.getElementById("profile-feedback");
   try{
     sessionStorage.setItem(channelScope(),JSON.stringify({
-      role:data.get("role"),topic:data.get("topic").trim().slice(0,64),channels:data.getAll("channel")
+      role:data.get("role"),topic:sliceChars(data.get("topic").trim(),64),channels:data.getAll("channel")
     }));
   }catch{feedback.textContent="Browser storage is unavailable. Preferences were not saved.";return;}
   renderConnect();
@@ -6109,10 +6120,11 @@ function setSync(state,msg){
   if(txt)txt.textContent=msg;
 }
 function syncIdle(){
+  document.getElementById("s-settings").dataset.signedIn=String(!!backend.token);
   const signinBtn=document.getElementById("be-signin-btn"),pushBtn=document.getElementById("be-push-btn");
   if(signinBtn)signinBtn.className=backend.token?"ghost":"btn";
   if(pushBtn)pushBtn.className=backend.token?"btn":"ghost";
-  if(backend.token&&backend.url)setSync("on","Backend connected: "+(backend.email||"")+". Download the latest data from Library.");
+  if(backend.token&&backend.url)setSync("on","Backend connected: "+(backend.email||"")+". Download the latest data from Settings.");
   else setSync("","Local mode. Data stays in this browser.");
 }
 function syncDone(what){
@@ -6249,7 +6261,7 @@ async function backendAuthInner(mode){
     paintSyncBanner();
     connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];connected={};store.set("sm-connected",connected); /* Cycle 14 (387): puranay account ke nishaan naye par nahi */
     try{localStorage.setItem("sm-sync-hashes",JSON.stringify({scope:backend.url+"|"+(backend.email||""),map:{},version:null}))}catch(e){}
-    if(currentSection==="settings"&&document.getElementById("s-library").dataset.setup&&!incomingInvite){
+    if(currentSection==="settings"&&document.getElementById("s-settings").dataset.setup&&!incomingInvite){
       openSection("connect");
       document.getElementById("channel-profile").open=true;
     }else loadConnections();
@@ -6983,6 +6995,20 @@ renderPlatformChips();renderAccountSelect();renderComposerWorkspace();
 // workspace sirf draft mein rehta hai, agli post par chup chaap nahi lagta
 
 // Bottom nav + Aur sheet (mobile par roz ka kaam angoothay ke paas)
+// Use the same icons for the same destinations on both navigation surfaces.
+document.querySelectorAll("#bottomnav [data-s]").forEach(item=>{
+  const icon=document.querySelector('#nav [data-s="'+item.dataset.s+'"] svg');
+  if(icon)item.prepend(icon.cloneNode(true));
+});
+const moreIcon=document.createElementNS("http://www.w3.org/2000/svg","svg");
+moreIcon.setAttribute("class","shell-icon");
+moreIcon.setAttribute("aria-hidden","true");
+moreIcon.setAttribute("width","18");
+moreIcon.setAttribute("height","18");
+const dots=document.createElementNS(moreIcon.namespaceURI,"use");
+dots.setAttribute("href","vendor/design/lucide-nav.svg#ellipsis");
+moreIcon.append(dots);
+document.getElementById("more-open").prepend(moreIcon);
 function syncBottom(name){
   const bottomButtons=[...document.querySelectorAll("#bottomnav button[data-s]")];
   bottomButtons.forEach(b=>{
@@ -7022,7 +7048,7 @@ moreSheet.addEventListener("close",()=>{
   if(history.state?.omniMore)history.back();
 });
 moreSheet.addEventListener("click",e=>{if(e.target===moreSheet)moreSheet.close();});
-syncBottom("dashboard");
+syncBottom(currentSection);
 
 // Command palette Ctrl+K
 const cmdDlg=document.getElementById("cmd"),cmdInput=document.getElementById("cmd-input"),cmdList=document.getElementById("cmd-list");
