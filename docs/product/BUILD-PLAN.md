@@ -37,3 +37,4 @@ The backend write routes (`POST /assign`, `/takeover` forwarding `botMuted`, and
 - [x] Verify draft to queue to existing Calendar and back, including edit and data persistence.
 - [ ] Verify invite, account switching, connection expiry, restricted destinations and server/provider handoffs.
 - [ ] Continue remaining module interiors, parity checks, website, sequential QA and release evidence. Keep review status open until these pass.
+Dec 15. Isolated connection lifecycle verified with a fixture. Still required: hosted verification, multiple providers, workspace isolation, role-specific availability, expiry and queue transitions outside Compose.

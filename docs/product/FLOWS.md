@@ -22,3 +22,4 @@ Use these from a clean account and independent second session. Each arrow has to
 ## 2026-12-15 — publishing journey
 
 In Compose choose the platform and account first. Write a caption, compare the main preview, set a date and time, and save a draft. Reload Queue and open Calendar. Desktop opens a post directly. On phones select the date count and edit from the scoped Queue. After saving verify one post retains the same ID, date and time.
+Dec 15. Register through Settings, open Connections, choose a platform and enter its handle. Confirm at the provider and return for verification. A confirmed row exposes Overview and an optional Team link for managers. Accounts includes server-only rows and a confirmed count. Removing the last connection restores the setup prompt for signed-in users.

@@ -850,6 +850,8 @@ const askChoice=(msg,def,choices)=>askDialog(msg,true,def,"select",false,{choice
 function dueCount(){return outreach.filter(isDue).length;}
 function setCount(id,txt){const el=document.getElementById(id);if(el)el.textContent=txt;}
 function renderNavCounts(){
+  const confirmed=backend.token?connections.filter(c=>c.status==="connected").length:0;
+  setCount("nav-accounts",confirmed?confirmed+" connected":"");
   const freshInbox=inbox.filter(x=>x.status==="new").length;
   const ready=posts.filter(p=>p.status==="ready").length;
   setCount("nav-queue",ready?ready+" ready":"");
@@ -1927,7 +1929,10 @@ function renderAccountSelect(keep){
   const preservingDraft=samePlatform&&!!sel.value&&(!!editId||draftHasContent(collectComposerDraft()));
   const preserveBlank=keep===""||(keep===undefined&&samePlatform&&sel.dataset.unassigned==="true"&&!sel.value);
   const chosen=preserveBlank?"":keep||(preservingDraft?sel.value:"");
-  const saved=accountsForPlatform(plat,{withFallback:false});
+  const saved=accountsForPlatform(plat,{withFallback:false}).filter(h=>!backend.token||
+    accountConnectionStatus(plat,h)==="connected"||
+    !STARTER_ACCOUNTS.some(a=>basePlatform(a.name)===plat&&sameAccount(a.user,h)));
+  const verified=saved.find(h=>accountConnectionStatus(plat,h)==="connected");
   // Cycle 10 (285): edit wali post ka account list mein na ho to wo
   // khamoshi se default par nahi badalta, option ban kar rehta hai
   const exact=chosen?saved.find(h=>sameAccount(h,chosen)):undefined;
@@ -1942,7 +1947,7 @@ function renderAccountSelect(keep){
     const starter=STARTER_ACCOUNTS.some(a=>basePlatform(a.name)===plat&&sameAccount(a.user,h));
     return `<option value="${esc(h)}"${unavailable?' data-missing="true"':""}>${esc(h)}${unavailable?" — unavailable":status==="connected"?" — connected":status==="local_mark"?" — marked locally":starter?" — starter account":""}</option>`;
   }).join(""):'<option value="">No account selected</option>');
-  sel.value=preserveBlank?"":missing?chosen:exact||(saved.includes(remembered)?remembered:(saved.includes(defaultAccountFor(plat))?defaultAccountFor(plat):saved[0]||""));
+  sel.value=preserveBlank?"":missing?chosen:exact||(verified|| (saved.includes(remembered)?remembered:(saved.includes(defaultAccountFor(plat))?defaultAccountFor(plat):saved[0]||"")));
   paintComposerAccountHint();
 }
 function paintComposerReview(){
@@ -2061,6 +2066,8 @@ async function addPostInner(){
   const keepingPosted=editId&&posts.some(p=>p.id===editId&&p.status==="posted"&&p.platform===plat&&sameAccount(p.account,accountEl.value));
   if((statusVal==="ready"||(statusVal==="posted"&&!keepingPosted))&&(!accountEl.value||accountEl.selectedOptions[0]?.dataset.missing==="true"))
     return fieldError("Select an available account before changing the publishing status.",accountEl);
+  if(statusVal==="ready"&&backend.token&&!isManualConnection(plat)&&accountConnectionStatus(plat,accountEl.value)!=="connected")
+    return fieldError("Connect this account in Accounts before marking the post ready. You can still save a draft.",accountEl);
   if(statusVal==="ready"&&!dateVal)return fieldError("Choose a date before marking the post ready.",document.getElementById("p-date"));
   const scheduleInput={date:dateVal,time:timeVal,timezone:document.getElementById("p-tz").value||"Asia/Karachi"};
   const timeIssue=validDate(dateVal)&&(!timeVal||validTime(timeVal))?clockProblem(scheduleInput):"";
@@ -3132,24 +3139,33 @@ function isUnconnectedStarterAccount(account){
 window.isUnconnectedStarterAccount=isUnconnectedStarterAccount;
 function renderAccounts(){
   const starterNote=document.getElementById("account-sample-note");
-  if(starterNote)starterNote.hidden=!PLATFORMS.some(isUnconnectedStarterAccount);
+  if(starterNote)starterNote.hidden=!!backend.token||!PLATFORMS.some(isUnconnectedStarterAccount);
   const q=searchFold(((document.getElementById("acc-search")||{}).value||"").trim()); /* Cycle 26 (682) */
   const grp=(document.getElementById("acc-group")||{}).value||"";
   const connF=(document.getElementById("acc-conn")||{}).value||"";
   const groups={video:["Instagram","YouTube","TikTok","Snapchat"],text:["LinkedIn Profile","LinkedIn Page","X (Twitter)","Threads","Reddit","Bluesky","Mastodon","Tumblr","Pinterest","Facebook Page","Facebook Group","Google Business Profile"],chat:["WhatsApp Business","Telegram Channel","Discord"]};
   if(exactAccountSearch&&q!==searchFold(exactAccountSearch.user))exactAccountSearch=null;
-  const rows=PLATFORMS.map((p,i)=>({p:p,i:i})).filter(({p,i})=>
+  const available=PLATFORMS.map((p,i)=>({p,i})).filter(({p})=>!backend.token||!isUnconnectedStarterAccount(p));
+  // Server channels have no local list index. Never route them through local note or delete handlers.
+  if(backend.token)for(const c of connections){
+    if(!c.handle||available.some(({p})=>basePlatform(p.name)===c.platform&&sameAccount(p.user,c.handle)))continue;
+    available.push({p:{name:c.platform,user:c.handle},i:null});
+  }
+  const rows=available.filter(({p,i})=>
     (!exactAccountSearch||(p.name===exactAccountSearch.name&&sameAccount(p.user,exactAccountSearch.user)))
     &&(!q||searchFold(p.name) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||searchFold(p.user) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||searchFold(accountDisplayName(p.user)).includes(q)||searchFold(String(notes[i]||"")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */)
     &&(!grp||(groups[grp]||[]).includes(basePlatform(p.name)))
     &&matchesConnectionFilter(connF,accountConnectionStatus(basePlatform(p.name),p.user)));
-  setCount("acc-count",rows.length+" / "+PLATFORMS.length+" accounts");
-  if(!PLATFORMS.length){document.getElementById("accounts-list").innerHTML=
+  setCount("acc-count",rows.length+" / "+available.length+" accounts");
+  if(!available.length){document.getElementById("accounts-list").innerHTML=
     '<div class="empty"><b>No accounts yet.</b> Use Add account above to get started.</div>';
     renderNavCounts();return;}
   const accStatusLabel={connected:"Connected",local_mark:"Marked locally",manual:"Manual only",reconnect_needed:"Reconnect required",pending:"Connection incomplete",disconnected:"Not connected"};
   document.getElementById("accounts-list").innerHTML=rows.length?rows.map(({p,i})=>{
     const st=accountConnectionStatus(basePlatform(p.name),p.user);
+    if(i===null)return `<div class="item"><div class="main"><div class="title">${esc(p.name)} <span class="meta-text">${esc(accountDisplayName(p.user))}</span>
+      <span class="badge ${st==="connected"?"posted":"draft"}">${esc(accStatusLabel[st]||"Not connected")}</span></div>
+      <div class="desc">Workspace account · Manage access in Connections</div></div></div>`;
     return `
    <div class="item"><div class="main">
      <div class="title">${esc(p.name)} <span class="meta-text">${esc(accountDisplayName(p.user))}</span>${isUnconnectedStarterAccount(p)?' <span class="meta-text">· Sample account</span>':""} <span class="badge ${st==="connected"?"posted":st==="reconnect_needed"?"due":"draft"}">${accStatusLabel[st]||esc(st)}</span></div>
@@ -3171,7 +3187,7 @@ const AUDIT_LABEL={"workspace.created":"Workspace created","workspace.renamed":"
 const normHandle=h=>String(h||"").trim().replace(/^@+/,"").normalize("NFC").toLowerCase(); /* Cycle 25 (663) */ /* Cycle 21 (558) */
 const connFor=(platform,handle)=>connections.find(c=>c.platform===platform&&normHandle(c.handle)===normHandle(handle));
 function connectRows(){
-  const rows=PLATFORMS.map(p=>({platform:basePlatform(p.name),handle:p.user,label:p.name}));
+  const rows=PLATFORMS.filter(p=>!backend.token||!isUnconnectedStarterAccount(p)).map(p=>({platform:basePlatform(p.name),handle:p.user,label:p.name}));
   connections.forEach(c=>{
     if(!rows.some(r=>r.platform===c.platform&&normHandle(r.handle)===normHandle(c.handle)))
       rows.push({platform:c.platform,handle:c.handle,label:c.platform});
@@ -3238,7 +3254,15 @@ function renderConnect(){
   loadChannelForm(profile);
   const canManage=!backend.token||workspaceManager(workspaceId);
   const add=document.querySelector('#s-connect [data-act="addAccountConnect"]');
-  if(add)add.hidden=!canManage;
+  if(add){
+    add.hidden=!canManage;
+    add.textContent=backend.token?"Connect account":"Mark local account";
+    add.className=backend.token&&!connections.some(c=>c.status==="connected")?"btn":"ghost small";
+  }
+  document.querySelector('#s-connect [data-act="openSettings"]').hidden=!!backend.token;
+  const next=document.getElementById("connection-next");
+  next.hidden=!backend.token||!connections.some(c=>c.status==="connected");
+  next.lastElementChild.hidden=!canManage;
   const allRows=connectRows();
   const done=allRows.filter(r=>connStatus(r)===(backend.token?"connected":"local_mark")).length;
   const need=allRows.filter(r=>connStatus(r)==="reconnect_needed").length;
@@ -3281,7 +3305,7 @@ function renderConnect(){
      <div class="title">${esc(r.label)} <span class="meta-text">${esc(accountDisplayName(r.handle))}</span> <span class="badge ${st==="connected"?"posted":st==="reconnect_needed"?"due":"draft"}">${label[st]||esc(st)}</span>${c&&c.pending_reconnect?' <span class="badge ready">Reconnect unfinished; the previous connection is still active</span>':""}${c&&c.expiry_state==="expiring_soon"?' <span class="badge due">Token expiring</span>':""}</div>
      <div class="desc">${esc(info.hint||"")} — MCP: ${esc(info.mcp||"")}${c&&c.connected_at?" — connected: "+esc(String(c.connected_at).slice(0,10)):""}${c&&c.token_expires_at?" — token expires: "+esc(String(c.token_expires_at).slice(0,10)):""}</div>
    </div><div class="acts acts-center">${acts}</div></div>`;}).join("")
-    :'<div class="empty"><b>No matching accounts.</b> Change the search or select All platforms.</div>';
+    :!allRows.length?'<div class="empty"><b>No connections yet.</b> An owner or admin can connect a channel above.</div>':'<div class="empty"><b>No matching accounts.</b> Change the search or select All platforms.</div>';
   renderNavCounts();renderBestTimes();
 }
 async function loadConnections(){
@@ -3301,14 +3325,18 @@ async function loadConnections(){
     document.getElementById("connect-list").innerHTML=errorRow("Could not load connections.",e.message,"loadConnections");
     return;}
   renderConnect();renderAccountSelect();
+  if(currentSection==="accounts")renderAccounts();
 }
 async function addAccountConnect(btn){
   if(backend.token&&!workspaceManager(workspaceId))return toast("Only an admin or owner can manage workspace connections.");
-  const platInput=await askPrompt("Enter a platform such as Instagram or TikTok.","");
+  const priorities=channelPreferences().channels;
+  const choices=PLATFORM_DEFS.map(p=>p.name).sort((a,b)=>Number(priorities.has(b))-Number(priorities.has(a)));
+  const platInput=await askChoice("Choose a platform","",choices);
   if(platInput===null)return;
   const plat=resolvePlatform(platInput);
   if(!plat)return toast("Choose a platform from the list.");
-  const handleInput=await askPrompt(plat+": enter another account handle","");
+  if(isManualConnection(plat))return toast(plat+" supports manual publishing only.");
+  const handleInput=await askPrompt(plat+": enter your account handle","");
   if(handleInput===null)return;
   const handle=handleInput.trim();
   if(!handle)return toast("Enter a handle.");
@@ -7455,6 +7483,9 @@ async function applyTryIt(){
       if(isMessageOnly(name)){issues.push(name+" is for messages, not queue posts");continue;}
       const account=availableRecipients(name).find(handle=>sameAccount(handle,recipients[name]));
       if(!account){issues.push(name+" needs an available account");continue;}
+      if(data.status==="ready"&&backend.token&&!isManualConnection(name)&&accountConnectionStatus(name,account)!=="connected"){
+        issues.push(name+" needs a confirmed connection");continue;
+      }
       const caption=captionChoice(name,data.text,data.variants).text;
       if(data.status==="ready"&&captionLength(name,caption)>LIMITS[name]){
         issues.push(name+" caption exceeds the limit");continue;

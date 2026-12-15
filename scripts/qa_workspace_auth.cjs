@@ -5,7 +5,12 @@ const root=path.resolve(__dirname,'..');
  const {openDb}=require('../backend/src/db');
  const {createApp}=require('../backend/src/app');
  const db=openDb(':memory:');
- const app=createApp(db,{jwtSecret:require('node:crypto').randomBytes(32).toString('hex')});
+ process.env.BULKPUBLISH_VERIFY_URL='https://provider.example/verify';
+ const app=createApp(db,{
+  encryptionKey:require('node:crypto').randomBytes(32).toString('hex'),
+  allowDirectToken:true,
+  fetchImpl:async()=>({ok:true,status:200,json:async()=>({ok:true,handle:'@qa_channel'})}),
+  jwtSecret:require('node:crypto').randomBytes(32).toString('hex')});
  const server=app.listen(0);
  await new Promise(resolve=>server.once('listening',resolve));
  const browser=await chromium.launch({channel:'chrome'});
@@ -19,8 +24,15 @@ const root=path.resolve(__dirname,'..');
    const u=new URL(route.request().url());
    if(u.origin==='http://localhost:8799'&&u.pathname.startsWith('/api/')){
     const req=route.request();
+    let body=req.postData()||undefined;
+    // Inject a fixture only into the in-memory server. No provider request leaves this test.
+    if(u.pathname==='/api/connections/complete'){
+     const payload=JSON.parse(body);
+     assert.ok(!payload.access_token);
+     body=JSON.stringify({...payload,access_token:'fixture-only',external_account_id:'channel-'+width,expires_in:3600});
+    }
     const response=await fetch('http://127.0.0.1:'+server.address().port+u.pathname+u.search,{
-      method:req.method(),headers:req.headers(),body:req.postData()||undefined
+      method:req.method(),headers:req.headers(),body
     });
     return route.fulfill({status:response.status,contentType:'application/json',body:await response.text()});
    }
@@ -48,13 +60,43 @@ const root=path.resolve(__dirname,'..');
   await page.waitForSelector('#s-entry[data-signed-in=true].active');
   await page.click('#entry-start');
   await page.waitForSelector('#s-connect.active');
+  await page.waitForSelector('#connect-list .empty');
+  assert.equal(await page.isVisible('#connection-next'),false);
+  await page.click('[data-act=addAccountConnect]');
+  await page.selectOption('#ask-select','Instagram');
+  await page.click('#ask-ok');
+  await page.fill('#ask-input','@qa_channel');
+  await page.click('#ask-ok');
+  await page.waitForSelector('#ask-link:visible');
+  await page.click('#ask-ok');
+  await page.waitForSelector('#connection-next:visible');
+  await page.goto('http://localhost:8799/#accounts');
+  await page.waitForSelector('#accounts-list .item');
+  assert.equal(await page.locator('#accounts-list .item').count(),1);
+  assert.match(await page.innerText('#accounts-list'),/qa_channel/);
+  assert.equal(await page.innerText('#nav-accounts'),'1 connected');
+  await page.goto('http://localhost:8799/#connect');
+  await page.click('#connection-next button:first-child');
+  await page.waitForSelector('#s-dashboard.active');
+  await page.goto('http://localhost:8799/#composer');
+  await page.reload();
+  await page.waitForSelector('#s-composer.active');
+  await page.selectOption('#p-platform','Instagram');
+  assert.match(await page.inputValue('#p-account'),/^@?qa_channel$/);
+  assert.equal(await page.locator('#p-account option').count(),1);
+  await page.goto('http://localhost:8799/#connect');
+  await page.click('#connect-list [data-act=disconnectPlatform]');
+  await page.click('#ask-ok');
+  await page.waitForSelector('#connection-next',{state:'hidden'});
+  await page.goto('http://localhost:8799/#composer');
+  await page.waitForSelector('#s-entry.active');
   await page.goto('http://localhost:8799/#settings');
   await page.click('[data-act=backendLogout]');
   await page.waitForSelector('#s-settings[data-signed-in=false]');
   await page.goto('http://localhost:8799/#dashboard');
   await page.waitForSelector('#entry-manual:visible');
   assert.deepEqual(errors,[]);
-  console.log(width,'register, setup, lock, reload and logout passed');
+  console.log(width,'register, simulated provider, unlock, reload, disconnect, relock and logout passed');
   await page.close();
  }
  } finally {await browser.close();server.close();db.close()}

@@ -39,3 +39,4 @@ This is the cumulative OmniSocial decision log, scoped to the product; no person
 - Update FLOWS.md, BUILD-PLAN.md, FEEDBACK.md, PROGRESS.md and QA.md alongside each increment. Publish verified increments to GitHub. Reserve ready-to-review status for a completed platform review.
 - Calendar is a direct mobile destination. WhatsApp remains available in More. Prior references to Plan as the mobile Calendar parent are superseded.
 Calendar preservation check, Dec 15. Keep the existing phone date-to-Queue path and desktop post-to-editor path. Reconcile both against the same saved record when changing Compose.
+Dec 15. Applied the requested complete navigation journey to the connection handoff. Each confirmed account must be visible in Accounts and selectable in Compose. Sample handles must not appear as verified connections.
