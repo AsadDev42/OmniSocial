@@ -84,3 +84,13 @@ Local verification against `http://localhost:4173/`, the Node backend test suite
 - **Backend contract tests:** 67/67 passed (strict CSP, DOM contracts, platform modules, WhatsApp write routes, and direct publishers).
 - **`whatsapp-tool` companion suite:** 205/205 Vitest tests passed (15/15 test files, `v26.0` default Graph version, `/reply` and `/takeover` write bridge).
 - **Remaining boundaries (not cleared by local QA):** hosted OAuth/Meta staging credentials and live delivery receipts, physical Safari/iOS and 200% browser zoom checks, and running `git rm -r --cached graphify-out` before pushing so tracked generated artifacts stay out of the remote repository.
+
+## 2026-12-15 — first-run navigation baseline
+
+At GitHub main 15c48f0, node scripts/qa_action_inventory.cjs (Playwright with Chrome) opened 15 sections at 1440 and 390 px and asserted the active destination after each reload. 30/30 passed without page exceptions. Local request interception served repository files and an empty service worker. Offline behavior, actual provider delivery and hosted authentication were outside this check. See [control inventory](ACTIONS.md).
+
+Connections is a child of Accounts. Overview New post and Compose both open Compose. Queue and Calendar also expose New post. Keep creation in Compose and evaluate shortcuts separately from repeated mutations. A fresh visitor can reach Compose, Queue and Analytics before connection. This fails the requested connect-first journey. The Library shows several Add controls that need contextual review. This inventory excludes modal-only actions, populated records, role-specific actions and global Settings.
+
+## Dec 15 — entry regression check
+
+Chrome at 390 and 1440 px passed seven gated direct routes per width plus sign-in settings, explicit local planning, and 15 section visits and reloads per width. Both themes checked for horizontal overflow on entry and Overview. ACTIONS.md now describes local planner mode. Node API tests encountered EACCES connecting to the local test server, including analytics. These tests do not establish provider or hosted behavior.

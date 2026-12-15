@@ -872,10 +872,42 @@ document.querySelector(".skip").addEventListener("click",event=>{
   const main=document.getElementById("main");
   main.focus({preventScroll:true});main.scrollIntoView({block:"start",behavior:"instant"});
 });
+function needsWorkspaceSetup(name){
+  if(["settings","accounts","connect","team"].includes(name))return false;
+  if(backend.token)return !connections.some(c=>c.status==="connected");
+  if(localDataTotal()||store.get("sm-composer-draft-v2",null)?.text)return false;
+  try{return localStorage.getItem("sm-onboard-manual")!=="1";}catch{return true;}
+}
+function refreshWorkspaceEntry(){
+  const gate=document.getElementById("s-entry");
+  if(needsWorkspaceSetup(currentSection)!==gate.classList.contains("active")){
+    openSection(currentSection,{mode:"route",scroll:false});
+  }
+}
+document.getElementById("entry-start").addEventListener("click",()=>{
+  if(backend.token)openSection("connect");else openSettings(true);
+});
+document.getElementById("entry-manual").addEventListener("click",()=>{
+  if(backend.token)return;
+  chooseManualPublishing();
+  refreshWorkspaceEntry();
+  document.getElementById("main").focus({preventScroll:true});
+});
 function openSection(name,{mode="push",scroll=true,queueScope=null}={}){
   const b=[...document.querySelectorAll("#nav button[data-s]")].find(x=>x.dataset.s===name);
   if(!b&&name!=="settings")return; /* Cycle 12 (339): never use user input as a selector. */
-  const page=name==="settings"?"library":name;
+  const page=needsWorkspaceSetup(name)?"entry":name==="settings"?"library":name;
+  document.getElementById("library-content").hidden=name==="settings";
+  if(page==="entry"){
+    const entry=document.getElementById("s-entry");
+    entry.dataset.signedIn=String(!!backend.token);
+    document.getElementById("entry-context").textContent=b.querySelector(".shell-nav-label")?.textContent||"Workspace";
+    document.getElementById("entry-local").hidden=!!backend.token;
+    document.getElementById("entry-start").textContent=backend.token?"Connect your accounts":"Sign in or create account";
+    document.getElementById("entry-description").textContent=backend.token?
+      "Connect one channel to start. Only channels confirmed by their provider can publish directly.":
+      "Sign in to your workspace, then connect one social account to start planning posts and tracking results.";
+  }
   const hash="#"+name;
   const more=document.getElementById("more-sheet");
   if(name==="queue"&&(mode==="route"||queueScope||currentSection!=="queue")){
@@ -1287,13 +1319,13 @@ function renderDash(){
     '<div class="empty"><b>No posts yet.</b> Select New post to write a caption and preview it for a platform.</div>';
   const dueList=outreach.filter(isDue).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.id-b.id); /* Cycle 18 (491) */
   /* Cycle 31 (792): dashboard par pehlay 20 due, baqi outreach mein */
-  document.getElementById("dash-due").innerHTML=dueList.length?dueList.slice(0,20).map(outreachHTML).join("")+(dueList.length>20?'<div class="empty">'+(dueList.length-20)+' more follow-ups are due. Open follow-ups due to see them.</div>':""):
+  document.getElementById("dash-due").innerHTML=dueList.length?dueList.slice(0,20).map(outreachHTML).join("")+(dueList.length>20?'<div class="empty">'+(dueList.length-20)+' more follow-ups are due. Select View due to see them.</div>':""):
     '<div class="empty"><b>No follow-ups due.</b> Follow-ups due on day 3 appear here.</div>';
   document.getElementById("overview-analytics-source").textContent=stats.length?"Based on the latest saved record for each account.":"";
   renderChart("dash-chart");
-  const recent=[...outreach].sort((a,b)=>{const ka=a.statusDate||a.date,kb=b.statusDate||b.date;return kb>ka?1:kb<ka?-1:b.id-a.id;}).slice(0,4); /* Cycle 18 (491) */
+  const recent=outreach.filter(item=>!isDue(item)).sort((a,b)=>{const ka=a.statusDate||a.date,kb=b.statusDate||b.date;return kb>ka?1:kb<ka?-1:b.id-a.id;}).slice(0,4); /* Cycle 18 (491) */
   document.getElementById("dash-outreach").innerHTML=recent.length?recent.map(outreachHTML).join(""):
-    '<div class="empty"><b>No brands yet.</b> Add brands you have contacted.<div class="emptyact"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args=\'[\"outreach\"]\'>Add brand</button></div></div>';
+    '<div class="empty"><b>No other conversations.</b> Add a brand when you contact someone new.<div class="emptyact"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args=\'[\"outreach\"]\'>Add brand</button></div></div>';
   renderOnboard();renderNavCounts();
 }
 function latestStats(){
@@ -3143,6 +3175,7 @@ const connStatus=row=>accountConnectionStatus(row.platform,row.handle);
 const matchesConnectionFilter=(filter,status)=>!filter||filter===status||
   (filter==="disconnected"&&status==="pending");
 function renderConnect(){
+  refreshWorkspaceEntry();
   const canManage=!backend.token||workspaceManager(workspaceId);
   const add=document.querySelector('#s-connect [data-act="addAccountConnect"]');
   if(add)add.hidden=!canManage;
@@ -3579,7 +3612,7 @@ async function loadWorkspaces(){
 }
 async function switchWorkspace(id){
   window.OmniWhatsAppInbox?.leave();
-  workspaceId=+id||null;teamOwnerInfo=null;teamMembers=[];paintInviteOut();
+  connections=[];loadSeq.connections++;workspaceId=+id||null;refreshWorkspaceEntry();teamOwnerInfo=null;teamMembers=[];paintInviteOut();
   try{workspaceId?localStorage.setItem("sm-workspace-id",String(workspaceId)):localStorage.removeItem("sm-workspace-id")}catch(e){}
   const cur=workspaces.find(w=>w.id===workspaceId);if(cur)myRole=cur.role;
   await loadTeam();await loadConnections();
@@ -6565,6 +6598,7 @@ async function backendPullInner(){
   }},120000);
 })();
 function renderAll(){
+  refreshWorkspaceEntry();
   updateStorageNotice();
   // Cycle 6 (124): saaray section har dafa nahi bante, sirf khula wala
   renderBackupNote();renderNavCounts();updateCount();renderPreview();updateBulkCount();renderEmployees();
@@ -6575,7 +6609,7 @@ function renderAll(){
     library:()=>{renderBio();renderMediaLinks();renderCustomItems();renderLibrary();}}[name]||(()=>{}))();
 }
 renderAll();
-if(location.hash)followSectionLocation(true);
+followSectionLocation(true);
 setInterval(()=>{if(document.hidden||!document.getElementById("s-dashboard").classList.contains("active"))return;
   // Cycle 9 (272): minute wala refresh focus aur khuli history band kar deta tha
   const dash=document.getElementById("s-dashboard");
@@ -6826,6 +6860,7 @@ function renderOnboard(){
   const realConnected=!!backend.token&&connections.some(c=>c.status==="connected");
   const localMark=!backend.token&&connectedAccountCount()>0;
   const step3Done=realConnected||(!backend.token&&manualChosen);
+  if(step3Done){box.innerHTML="";return;}
   const steps=[
     {done:posts.length>0,title:"Compose your first post",sub:"Write a caption and choose a platform to preview it",btn:"Compose",go:"composer"},
     {done:posts.some(p=>p.status==="ready"||p.status==="posted"),title:"Plan a post",sub:"Choose a date and time, then mark the post ready",btn:posts.length?"Open queue":"Open composer",go:posts.length?"queue":"composer"},

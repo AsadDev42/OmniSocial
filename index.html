@@ -7,7 +7,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>OmniSocial Tool — Free Social Media Scheduler</title>
-<meta name="description" content="Open OmniSocial: free social media scheduler with post queue, content calendar, brand outreach and analytics. No login, data stays in your browser.">
+<meta name="description" content="Open OmniSocial: free social media scheduler with post queue, content calendar, brand outreach and analytics. Plan locally or sign in to connect accounts.">
 <meta name="robots" content="noindex, follow">
 <link rel="canonical" href="https://asaddev42.github.io/OmniSocial/website/">
 <meta property="og:title" content="OmniSocial — Free Social Media Scheduler">
@@ -96,39 +96,62 @@
 <button type="button" id="cmd-open" aria-label="Search workspace" aria-haspopup="dialog" aria-controls="cmd" aria-keyshortcuts="Control+K Meta+K"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#search"/></svg><span class="shell-search-label">Search workspace</span><span class="shell-search-short">Search</span><kbd>Ctrl K</kbd></button>
 </header>
 <main id="main" tabindex="-1">
+<section id="s-entry" class="section" aria-labelledby="entry-title">
+<div class="entry-layout">
+<div class="entry-copy">
+<p id="entry-context" class="meta-text"></p>
+<h1 id="entry-title" tabindex="-1">Connect your accounts</h1>
+<p class="sub" id="entry-description">Sign in to your workspace, then connect one social account to start planning posts and tracking results.</p>
+<div class="row">
+<button type="button" class="btn" id="entry-start">Sign in or create account</button>
+<a class="ghost" href="help.html">Setup guide</a>
+</div>
+</div>
+<ol class="entry-steps">
+<li><b>Sign in</b><span>Use your OmniSocial workspace.</span></li>
+<li><b>Connect a channel</b><span>Approve access with the provider. Add more channels one at a time.</span></li>
+<li><b>Invite teammates</b><span>Optional. You can work on your own.</span></li>
+</ol>
+<div id="entry-local"><div><b>Planning offline?</b><p class="sub">Keep drafts in this browser. Publish manually and enter metrics yourself.</p></div>
+<button class="ghost" type="button" id="entry-manual">Use local planner</button></div>
+</div>
+</section>
 <section id="s-dashboard" class="section active">
 <div class="workspace-intro">
 <div class="workspace-intro-title"><h1 id="dash-title">Overview</h1><p id="dash-sub" class="sub"></p></div>
 <button type="button" class="btn" data-act="openSection" data-ev="click" data-args='["composer"]'>New post</button>
 </div>
 <div class="overview-grid">
+
 <section class="workspace-surface workspace-next" aria-labelledby="next-posts-title">
 <div class="workspace-surface-head"><div><h2 id="next-posts-title">Next in your queue</h2><p>Open a draft or review an upcoming post</p></div><button type="button" class="plain" data-queue-view="all">View queue</button></div>
 <div class="list" id="dash-next"></div>
 </section>
 <section class="workspace-surface workspace-actions" aria-labelledby="workspace-actions-title">
-<div class="workspace-surface-head"><div><h2 id="workspace-actions-title">Pick up where you left off</h2></div></div>
+<div class="workspace-surface-head"><div><h2 id="workspace-actions-title">Post status</h2></div></div>
 <div class="workspace-action-list">
 <button type="button" data-queue-view="draft"><span><b>Open drafts</b><small>Finish a caption or add a date</small></span><span aria-hidden="true">→</span></button>
 <button type="button" data-queue-view="review"><span><b>In review</b><small>See posts waiting for a decision</small></span><span aria-hidden="true">→</span></button>
 <button type="button" data-queue-view="ready"><span><b>Ready to publish</b><small>Find posts marked ready</small></span><span aria-hidden="true">→</span></button>
 </div>
 </section>
-<div class="workspace-setup" id="onboard"></div>
 <section class="workspace-rollup" aria-labelledby="workspace-state-title">
 <h2 id="workspace-state-title">Workspace at a glance</h2>
 <div class="strip" id="dash-stats"></div>
 </section>
+<div class="workspace-setup" id="onboard"></div>
+
 <section class="workspace-surface workspace-secondary" aria-labelledby="follow-up-title">
-<div class="workspace-surface-head"><div><h2 id="follow-up-title">Follow-ups due</h2><p>Track who to contact next. No messages are sent automatically.</p></div><button type="button" class="plain" data-outreach-due>Open follow-ups due</button></div>
+<div class="workspace-surface-head"><div><h2 id="follow-up-title">Follow-ups due</h2><p>Review conversations that need a reply.</p></div><button type="button" class="plain" data-outreach-due>View due</button></div>
 <div class="list" id="dash-due"></div>
 <h3 class="sectitle">Outreach status</h3><div class="list" id="dash-outreach"></div>
 </section>
 <section class="workspace-surface workspace-secondary" aria-labelledby="followers-title">
 <div class="workspace-surface-head"><div><h2 id="followers-title">Followers by platform</h2><p id="overview-analytics-source"></p></div><button type="button" class="plain" data-act="openSection" data-ev="click" data-args='["analytics"]'>Open analytics</button></div>
 <div id="dash-chart"></div>
-<h3 class="sectitle">Suggested posting times (Pakistan)</h3><div class="times" id="best-times"></div>
-<h3 class="sectitle">Reminders</h3><div class="times"><div><span>Outreach follow-up</span><b>3 days, then 4 more</b></div><div><span>DM tab</span><b>General, not Primary</b></div><div><span>Backup</span><b>Export from Library</b></div></div>
+</section>
+<section class="workspace-surface workspace-times"><div class="workspace-surface-head"><h2>Suggested posting times</h2><p>Pakistan time · General guidance</p></div><div class="times" id="best-times"></div>
+
 </section>
 </div>
 </section>
@@ -560,6 +583,7 @@
 </div>
 </section>
 <section id="s-library" class="section">
+<div id="library-content">
 <div class="pagehead"><div><h2 class="pagetitle">Library</h2><p class="sub">Save reusable content</p></div></div>
 <div class="workspace-context-links" aria-label="Library shortcuts">
 <a class="ghost" href="#library-backup-title" data-in-page="library-backup-title">Backups</a>
@@ -613,6 +637,7 @@
 <p class="sub">Choose your daily posting slots. In Composer, use the next open slot to schedule a post.</p>
 <div class="row"><input id="slot-times" aria-label="Queue times, separated by commas" placeholder="09:00, 13:00, 19:00">
 <button type="button" class="btn" id="slot-save">Save time slots</button></div>
+</div>
 <h2 class="sectitle" id="library-backup-title" tabindex="-1">Data backup</h2>
 <p class="sub mb4">Back up personal records. Team posts and sign-in settings are excluded. <span id="backup-note" role="status"></span></p>
 <div class="row">

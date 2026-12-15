@@ -3020,7 +3020,7 @@
       <div class="workspace-surface-head">
         <div>
           <h2 id="overview-streak-title">Posting streak</h2>
-          <p>Tracks real dated Ready and Posted items from your queue</p>
+          <p>Based on dated posts marked Ready or Posted</p>
         </div>
         <span class="mod-badge" id="streak-status-badge">Not started</span>
       </div>
@@ -3039,7 +3039,7 @@
         </div>
         <div class="mod-kpi">
           <div class="mod-kpi-val" id="streak-posted-val">—</div>
-          <div class="mod-kpi-lbl">Recorded posted</div>
+          <div class="mod-kpi-lbl">Posts marked as posted</div>
         </div>
       </div>
       <div class="media-quota-bar mt3" id="streak-goal-bar">
@@ -3055,7 +3055,7 @@
 
     const grid = dash.querySelector(".overview-grid");
     const rollup = grid?.querySelector(".workspace-rollup");
-    if (grid && rollup) rollup.before(card);
+    if (grid && rollup) rollup.after(card);
     else if (grid) grid.appendChild(card);
     else dash.appendChild(card);
 
