@@ -94,9 +94,10 @@ with sync_playwright() as pw:
   l('#queue-slot-btn').click()
   expect(l('#p-time')).to_have_value('18:11')  # Team's 18:11 is not a Personal conflict.
   p.evaluate("""() => localStorage.setItem('sm-account-queue-times', JSON.stringify([
-    {platform:'Instagram',account:'@qa_primary',slots:['20:00']}]))""")
+    {platform:'Instagram',account:'@qa_primary',slots:['20:00'],days:[0]}]))""")
   l('#queue-slot-btn').click()
   expect(l('#p-time')).to_have_value('20:00')
+  expect(l('#p-date')).to_have_value('2027-01-03')
   l('#p-workspace').select_option(str(ws))
   l('#p-account').select_option('@qa_primary')
   expect(l('#slot-hint')).to_contain_text('Browser default for Team')

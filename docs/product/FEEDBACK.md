@@ -58,3 +58,7 @@ Dec 15. Continued from the public release without waiting for routine confirmati
 ## Basics and one home
 
 Do not seed a new creator with the owner’s accounts. Keep manual records and WhatsApp distinguishable until there is a verified unified provider inbox. Do not present an incomplete Carousel as publishable.
+
+### Dec 16: Continue in parallel without duplicating work
+
+The owner asked to continue existing work, keep Git and the flow, plan and feedback notes current, avoid duplicating parallel work, and report completed versus remaining chunks in the final update. Preserve Calendar. Keep provider and hosted release proof separate from verified browser-only fixes.

@@ -123,3 +123,5 @@ A follow-up verifies equivalent UTC and Karachi times deduplicate without mergin
 ### Dec 16 PUB-01: Personal queue times by account
 
 The Settings form now supports daily overrides by platform and saved Personal account, plus reset to the browser default. Composer applies the selected draft time zone and exact workspace conflict check without changing readiness. Verified at 390/1440, including backup restore and Team isolation. Unlike [Buffer's per-channel posting schedules](https://support.buffer.com/articles/setting-up-your-timezones-and-posting-schedules-P4iSag90Fl), this release does not include weekday schedules, shared Team settings, auto-queue, or live delivery.
+
+**Daily slots on selected days:** the same Personal time set can now recur on selected weekdays in the draft time zone. Distinct time sets per weekday, shared Team schedules, and automatic delivery remain open.
