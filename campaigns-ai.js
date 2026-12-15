@@ -169,7 +169,7 @@
   let activeTab = "ads"; // ads | aidm | mcp
   let mcpFilter = "all";
   let mcpServerPath = "backend/mcp-server.js";
-  let mcpUserId = "1";
+  let mcpUserId = "";
   let sandboxReqSeq = 0;
   let simReqSeq = 0;
   let providerTestSeq = 0;
@@ -696,7 +696,7 @@
       if (copyBtn) {
         const [clientId, variant] = String(copyBtn.dataset.mcpCopy || "").split(":");
         const client = buildMcpClients().find(c => c.id === clientId);
-        if (!client) return;
+        if (!client?.snippet) return;
         const payload = variant === "cli" && client.cliSnippet ? client.cliSnippet : client.snippet;
         copyMcpSnippet(payload, copyBtn, variant === "cli" ? "CLI command copied" : `${client.title} config copied`);
       }
@@ -1622,7 +1622,7 @@
     const rawPath = String(mcpServerPath || "").trim().replace(/[\r\n]/g, "");
     const serverPath = rawPath || "backend/mcp-server.js";
     const rawId = String(mcpUserId || "").trim();
-    const userId = /^\d+$/.test(rawId) && Number(rawId) >= 1 ? rawId : "1";
+    const userId = /^\d+$/.test(rawId) && Number(rawId) >= 1 && Number(rawId) <= 1000000000 ? rawId : null;
     return { serverPath, userId };
   }
 
@@ -1720,7 +1720,7 @@
         badge: "Codex local · ChatGPT needs HTTPS",
         badgeCls: "accent",
         target: "~/.codex/config.toml",
-        desc: "Codex CLI connects locally over stdio right now. Web ChatGPT custom connectors require a hosted HTTPS backend once deployed.",
+        desc: "Codex CLI connects locally over stdio right now. The local stdio snippets do not connect web ChatGPT.",
         snippet: codexToml,
         note: "Zero paid relay or OmniSocial subscription required for local Codex usage."
       },
@@ -1735,7 +1735,7 @@
         snippet: cliAndWebhookSnippet,
         note: "Store OMNI_API_TOKEN in n8n or Make credentials. Never hardcode real tokens in workflow exports."
       }
-    ];
+    ].map(client => userId ? client : { ...client, snippet: null, cliSnippet: null });
   }
 
   function copyMcpSnippet(text, btn, okMsg) {
@@ -1762,12 +1762,18 @@
     const grid = $("mcp-hub-cards");
     if (!grid) return;
     const clients = buildMcpClients();
+    const valid = getSafeMcpSettings().userId !== null;
+    const idInput = $("mcp-userid-input");
+    if (idInput) idInput.setAttribute("aria-invalid", String(!valid));
+    const status = $("mcp-userid-status");
+    if (status) status.textContent = valid ? "" : "Enter your local account ID (1 through 1,000,000,000) to show configuration.";
     if (filterWrap) {
       filterWrap.querySelectorAll("[data-mcp-filter]").forEach(btn => {
         const on = (btn.dataset.mcpFilter || "all") === mcpFilter;
         btn.setAttribute("aria-pressed", String(on));
       });
     }
+    if (!valid) { grid.replaceChildren(); return; }
     const visible = mcpFilter === "all" ? clients : clients.filter(c => c.id === mcpFilter);
     grid.innerHTML = visible.map(c => `
       <article class="mcp-card" data-mcp-client="${escH(c.id)}">
@@ -1797,7 +1803,7 @@
     const clients = buildMcpClients();
     pane.innerHTML = `
       <div id="mcp-hub-root">
-        <div class="mod-notice"><b>Built-in local MCP server:</b> OmniSocial runs directly against your local <code>backend/mcp-server.js</code> (14 stdio JSON-RPC tools) with zero paid subscription required. Local desktop agents connect right away; remote web agents need a hosted HTTPS backend. <b>Voice notes and audio call agents remain paused and on hold per owner request.</b></div>
+        <div class="mod-notice"><b>Built-in local MCP server:</b> OmniSocial runs directly against your local <code>backend/mcp-server.js</code> (14 stdio JSON-RPC tools) with zero paid subscription required. Desktop clients can use local stdio once the backend and account are set up. This catalog does not configure a hosted MCP endpoint. <b>Voice notes and audio call agents remain paused and on hold per owner request.</b></div>
 
         <div class="mod-card mb4">
           <div class="mod-card-head">
@@ -1818,7 +1824,8 @@
             </div>
             <div>
               <label class="flabel" for="mcp-userid-input">OMNI_USER_ID (local account ID)</label>
-              <input id="mcp-userid-input" value="${escH(mcpUserId)}" inputmode="numeric" placeholder="1" autocomplete="off">
+              <input id="mcp-userid-input" aria-describedby="mcp-userid-status" value="${escH(mcpUserId)}" inputmode="numeric" placeholder="Enter account ID" autocomplete="off">
+              <p class="hintline" id="mcp-userid-status" role="status"></p>
             </div>
           </div>
 

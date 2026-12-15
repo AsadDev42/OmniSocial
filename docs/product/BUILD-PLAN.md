@@ -54,3 +54,6 @@ Settings backup, Competitors handoff, separately authorized WhatsApp control, an
 
 ### Dec 15 comparison and evidence follow-up
 The Compare route and Overview account provenance close these scoped checks only. The public build can be released at the owner's direction as a verified browser preview; no live provider, connected inbox, paid action, or full-product release sign-off is inferred. Remaining modules, real staging credentials and the final UAT matrix stay separate.
+
+### Dec 15 after PR #5
+The scoped completion package adds precise provider account selection, WhatsApp receipt truth, explicit local MCP account selection, and MCP/Changelog marketing pages. Hosted deployment of the Node scheduler and companion remains a separate coordinated step. Finish the real staging account checks, signed-in unified Meta inbox, hosted carousel persistence, language rollout, and complete product acceptance before declaring the entire platform done.

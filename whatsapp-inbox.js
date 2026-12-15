@@ -197,7 +197,10 @@
     local_preview: "Local preview (not sent)",
     template_preview: "Local template preview (not sent)",
     queued: "Queued",
-    sent: "Sent",
+    accepted: "Accepted by WhatsApp (delivery not confirmed)",
+    sent: "Accepted by WhatsApp (delivery not confirmed)",
+    dry_run: "Test reply (not sent)",
+    unconfirmed: "Delivery unconfirmed",
     delivered: "Delivered",
     read: "Read",
     failed: "Failed"
@@ -407,7 +410,7 @@
     let changed = false;
     for (const m of messages) {
       if (!m || m.direction !== "outbound") continue;
-      if (m.mode === "template" || m.status === "draft" || m.status === "failed") continue;
+      if (m.mode === "template" || !["accepted","sent","delivered","read"].includes(m.status)) continue;
       if (isoMonthKey(m.timestamp) !== meter.month) continue;
       if (recordServiceMessage(m.id, false, m.timestamp)) changed = true;
     }
@@ -1466,14 +1469,14 @@
       const receipt = await beFetch(route() + "/" + encodeURIComponent(selected) + "/reply", {
         method: "POST", body: JSON.stringify({ body, mode, templateName: tplSel.value })
       });
-      if (mode === "text") {
-        recordServiceMessage(receipt?.id || uid("srv"), false, receipt?.timestamp || new Date().toISOString());
+      if (mode === "text" && !receipt.dryRun && ["accepted","delivered","read"].includes(receipt.status)) {
+        recordServiceMessage(receipt.id, false, receipt.timestamp);
         renderServiceMeter();
       }
       saveServerDraft(selected, "");
       replyText.value = "";
       if (row) await showThread(row, false);
-      notify("Reply " + (receipt.status || "sent"));
+      notify(receipt.dryRun ? "Test reply recorded. No WhatsApp message was sent." : (receipts[receipt.status] || "Reply outcome unconfirmed"));
     } catch (e) {
       notify(e?.message || "Couldn't send that reply");
     }

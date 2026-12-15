@@ -35,7 +35,7 @@ async function main() {
     await repos.conversations.update(chat.id, { botMuted: true });
     await companion.inbox.handleInbound({
       messageId: "fixture-message", kind: "text", from, profileName,
-      body: "<strong>Can I get an update?</strong>", timestamp: 1780000000
+      body: "<strong>Can I get an update?</strong>", timestamp: Math.floor(Date.now()/1000)
     });
     console.log("INBOX_SEEDED");
   });

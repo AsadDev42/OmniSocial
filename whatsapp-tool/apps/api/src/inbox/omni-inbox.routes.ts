@@ -238,7 +238,8 @@ export function omniInboxRouter(
     }
     const rows = await repos.messages.listByConversation(id, 100);
     res.json({ messages: rows.map(({ id, conversationId, direction, kind, body, status, timestamp }) => ({
-      id, conversationId, direction, kind, body: safeText(body, MAX_REPLY_BODY), status, timestamp,
+      id, conversationId, direction, kind, body: safeText(body, MAX_REPLY_BODY),
+      status: direction === "outbound" && /^(stub-msg-|dryrun-)/.test(id) ? "dry_run" : status, timestamp,
     })) });
   }));
   router.all("/conversations/:id/messages", (_req, res) => {
@@ -325,7 +326,7 @@ export function omniInboxRouter(
       mode: parsed.mode,
       ...(parsed.mode === "template" ? { templateName: parsed.templateName } : {}),
       body: safeText(stored.body, MAX_REPLY_BODY) ?? "",
-      status: stored.status,
+      status: dryRun ? "dry_run" : stored.status === "sent" ? "accepted" : stored.status,
       timestamp: stored.timestamp,
       dryRun,
       engine,

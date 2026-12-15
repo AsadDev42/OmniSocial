@@ -81,6 +81,7 @@ test('WhatsApp read gateway binds login, role, workspace, installation and respo
 test('WhatsApp write gateway enforces roles on assign, human takeover, and reply receipt', async () => {
   const db = openDb(':memory:');
   const sent = [];
+  let fixture = { ok: true, conversationId: 'thread-1', mode: 'text', id: 'wa_sent_1', status: 'sent', timestamp: '2026-12-14T18:00:00Z', dryRun: false, engine: 'cloud-api' };
   const key = 'fixture-whatsapp-read-only-key-32chars';
   const app = createApp(db, {
     jwtSecret: 'whatsapp-write-fixture',
@@ -95,7 +96,7 @@ test('WhatsApp write gateway enforces roles on assign, human takeover, and reply
           const parsed = JSON.parse(opts.body);
           return Response.json({ ok: true, conversationId: 'thread-1', botMuted: parsed.botMuted });
         }
-        return Response.json({ id: 'wa_sent_1', status: 'sent', timestamp: '2026-12-14T18:00:00Z' });
+        return Response.json(fixture);
       }
       if (url.endsWith('/messages')) {
         return Response.json({ messages: [{ id: 'm1', conversationId: 'thread-1', direction: 'inbound', body: 'Hello' }] });
@@ -134,7 +135,7 @@ test('WhatsApp write gateway enforces roles on assign, human takeover, and reply
     const okReply = await rpc(base + '/reply', owner.token, { body: 'We have your project update ready.', mode: 'text' });
     assert.equal(okReply.status, 201);
     const receipt = await okReply.json();
-    assert.equal(receipt.status, 'sent');
+    assert.equal(receipt.status, 'accepted');
     const takeoverPosts = sent.filter((c) => c.url.endsWith('/takeover'));
     const replyPosts = sent.filter((c) => c.url.endsWith('/reply'));
     assert.equal(takeoverPosts.length, 1);
@@ -145,6 +146,22 @@ test('WhatsApp write gateway enforces roles on assign, human takeover, and reply
     });
     assert.equal(replyPosts.length, 1);
     assert.equal(replyPosts[0].body.body, 'We have your project update ready.');
+    for (const status of ['queued', 'delivered', 'read', 'failed']) {
+      fixture.status = status;
+      const response = await rpc(base + '/reply', owner.token, { body: 'Fixture' });
+      assert.equal((await response.json()).status, status);
+    }
+    fixture = { ...fixture, id: 'stub-msg-1', status: 'sent', dryRun: true, engine: 'stub' };
+    const dry = await rpc(base + '/reply', owner.token, { body: 'Dry fixture' });
+    assert.equal((await dry.json()).status, 'dry_run');
+    for (const invalid of [{}, { ...fixture, conversationId: 'other' }, { ...fixture, dryRun: false, engine: 'cloud-api' }]) {
+      fixture = invalid;
+      const response = await rpc(base + '/reply', owner.token, { body: 'Ambiguous response' });
+      assert.equal(response.status, 502);
+      const data = await response.json();
+      assert.equal(data.code, 'whatsapp_reply_unconfirmed');
+      assert.equal(data.id, undefined);
+    }
   } finally { await new Promise(done => server.close(done)); db.close(); }
 });
 

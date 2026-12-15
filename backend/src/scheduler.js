@@ -573,9 +573,10 @@ async function publishPost(post, env = process.env, opts = {}) {
       || (opts.connection && opts.connection.handle) || '');
     let channel = (extId && candidates.find((c) => channelIdOf(c) === extId)) || null;
     if (!channel && wantHandle) {
-      const byHandle = candidates.filter((c) => [c.handle, c.username,
-        c.name, c.displayName, c.accountName, c.account]
-        .some((h) => h && normHandle(h) === wantHandle));
+      // Display labels can be shared or changed. Only an explicit provider
+      // handle/username or the previously verified channel ID establishes the destination.
+      const byHandle = candidates.filter((c) => [c.handle, c.username]
+        .some((h) => typeof h === 'string' && h && normHandle(h) === wantHandle));
       if (byHandle.length === 1) channel = byHandle[0];
       else if (byHandle.length > 1) {
         return { state: 'failed',
@@ -583,17 +584,8 @@ async function publishPost(post, env = process.env, opts = {}) {
       }
     }
     if (!channel) {
-      if (candidates.length === 1 && !wantHandle) channel = candidates[0];
-      else if (candidates.length === 1 && wantHandle
-          && !candidates.some((c) => c.handle || c.username || c.name)) {
-        // Jawab mein handle wala field hi nahi aya aur is platform ka
-        // aik hi channel hai: wahi hai. Handle aya ho aur match na ho
-        // to neeche ruk jatay hain, ghalat account par nahi jatay.
-        channel = candidates[0];
-      } else {
-        return { state: 'failed',
-          detail: `The selected ${post.platform} account ${post.account || ''} was not found on BulkPublish. No post was sent.`.trim() };
-      }
+      return { state: 'failed',
+        detail: `The selected ${post.platform} account ${post.account || ''} was not found on BulkPublish. No post was sent.`.trim() };
     }
     const channelId = channelIdOf(channel);
 

@@ -255,6 +255,23 @@ test('BulkPublish mock: channel match — ghalat account par kabhi nahi', async 
   } finally { await m2.close(); }
 });
 
+test('BulkPublish mock: single channel without exact identity never reaches submission', async () => {
+  for (const [channel, account] of [
+    [{ channelId: 11, platform: 'instagram' }, '@selected'],
+    [{ channelId: 11, platform: 'instagram', displayName: '@other' }, '@selected'],
+    [{ channelId: 11, platform: 'instagram', handle: '@other', displayName: '@selected' }, '@selected'],
+    [{ channelId: 11, platform: 'instagram', handle: '@other' }, ''],
+  ]) {
+    const m = await mockMcp(happyHandlers({ list_channels: b => toolJson(b.id, [channel]) }));
+    try {
+      const out = await publishPost(duePost({ account }), m.env, {});
+      assert.strictEqual(out.state, 'failed');
+      assert.match(out.detail, /No post was sent/);
+      assert.deepStrictEqual(m.tools(), ['list_channels']);
+    } finally { await m.close(); }
+  }
+});
+
 test('BulkPublish mock: mustaqbil post aur unsupported platform copy-paste, koi call nahi', async () => {
   const m = await mockMcp(happyHandlers());
   try {

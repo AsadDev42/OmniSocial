@@ -47,6 +47,9 @@ const select = (row, text, bool = [], numbers = []) => {
   for (const key of numbers) if (Number.isSafeInteger(row[key]) && row[key] >= 0) projected[key] = row[key];
   return projected;
 };
+const dryRunId = id => /^(stub-msg-|dryrun-)/.test(id);
+const outboundStatus = new Set(['queued','accepted','sent','delivered','read','failed']);
+const normalizeStatus = status => status === 'sent' ? 'accepted' : status;
 const allowedMessage = (row, id) => row && typeof row.id === 'string' && row.id.length > 0 &&
   row.conversationId === id && ['inbound', 'outbound'].includes(row.direction);
 
@@ -109,7 +112,10 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
       const rows = payload[field].map((row) => {
         if (conversationId) {
           if (!allowedMessage(row, conversationId)) throw new Error('Invalid message');
-          return select(row, ['id', 'conversationId', 'direction', 'kind', 'body', 'status', 'timestamp']);
+          const message = select(row, ['id', 'conversationId', 'direction', 'kind', 'body', 'status', 'timestamp']);
+          if (row.direction === 'outbound') message.status = dryRunId(row.id) || row.status === 'dry_run'
+            ? 'dry_run' : outboundStatus.has(row.status) ? normalizeStatus(row.status) : 'unconfirmed';
+          return message;
         }
         if (!row || typeof row.id !== 'string' || !ID.test(row.id)) throw new Error('Invalid conversation');
         const out = select(row, ['id', 'displayName', 'state', 'lastMessageAt'], ['botMuted'], ['unreadCount']);
@@ -244,18 +250,23 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
       if (upstream.status === 404) return ctx.reject(404, 'whatsapp_not_found', 'WhatsApp conversation not found.');
       if (!upstream.ok) return ctx.reject(502, 'whatsapp_reply_failed', 'WhatsApp companion rejected or could not send this reply.');
       const payload = await readJson(upstream);
-      const receipt = select(payload || {}, ['id', 'status', 'timestamp']);
+      if (!ctx.canRead()) return ctx.reject(403, 'whatsapp_forbidden', 'Your workspace role cannot reply in this inbox.');
+      const valid = payload?.ok === true && payload.conversationId === ctx.conversationId
+        && payload.mode === mode && typeof payload.id === 'string' && payload.id.trim().length > 0
+        && typeof payload.timestamp === 'string' && Number.isFinite(Date.parse(payload.timestamp))
+        && typeof payload.dryRun === 'boolean' && typeof payload.engine === 'string'
+        && payload.engine.length > 0 && payload.dryRun === (payload.engine !== 'cloud-api')
+        && (payload.dryRun || (!dryRunId(payload.id) && outboundStatus.has(payload.status)));
+      if (!valid) return ctx.reject(502, 'whatsapp_reply_unconfirmed',
+        'The companion did not confirm what happened to the reply. Refresh the conversation before trying again.');
       return res.status(201).json({
-        conversationId: ctx.conversationId,
-        mode,
-        body,
-        status: receipt.status || 'queued',
-        id: receipt.id || ('msg_' + Date.now()),
-        timestamp: receipt.timestamp || new Date().toISOString(),
+        conversationId: ctx.conversationId, mode, body, dryRun: payload.dryRun,
+        status: payload.dryRun ? 'dry_run' : normalizeStatus(payload.status),
+        id: payload.id, timestamp: payload.timestamp,
       });
     } catch {
       return ctx.canRead()
-        ? ctx.reject(502, 'whatsapp_reply_failed', 'Could not reach the WhatsApp companion to send this reply.')
+        ? ctx.reject(502, 'whatsapp_reply_failed', 'Reply outcome unconfirmed. Refresh the conversation before trying again.')
         : ctx.reject(403, 'whatsapp_forbidden', 'Your workspace role cannot reply in this inbox.');
     }
   }

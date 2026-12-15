@@ -1,42 +1,13 @@
-# MCP Setup — all socials through one MCP
+# OmniSocial MCP setup
 
-There is no need to build a separate MCP for each platform. One MCP server manages all the platforms
-(Instagram, LinkedIn, Facebook, YouTube, TikTok, X, Threads).
-You only connect the accounts, and the rest (post/schedule/analytics) happens through the MCP.
+The public browser planner stores its data in that browser. Its data is not exposed to an MCP client. The optional [backend](BACKEND.md) has a separate local stdio server in `backend/mcp-server.js`, operating on the configured SQLite database as the configured OmniSocial user. Do not share the service with an untrusted client or use another user's database or identity.
 
-The status right now: no MCP is connected, publishing is copy-paste.
-The three options below are ready, and making an account and connecting it
-is Asad's step (the full flow is in MCP-CONNECT.md). Besides these, there is also the MCP server of the
-optional backend (`backend/mcp-server.js`, 14 tools),
-which serves posts/accounts/outreach from the database; it does not publish,
-it is for data.
+1. Install the backend dependencies and register your own user in the backend first. Set the correct database path and a dedicated `OMNI_USER_ID` in private local configuration. Check the identity instead of relying on the process's default numeric ID.
+2. Point a trusted stdio-compatible MCP client at the local Node script. Launch it with the same database configuration as the backend. Never check keys, tokens, or a private SQLite file into Git or expose them in a prompt or screenshot.
+3. Start by listing workspaces and drafts. `list_posts`, `list_workspaces`, and `publish_queue` read existing records. `create_post` writes a record. Check each tool's effect and the exact workspace before approving a write.
 
-## Option 1 — BulkPublish (FREE, recommended)
-- 15 platforms, MCP server included, free account: https://app.bulkpublish.com
-- Free plan limit: 3 channels, 1 post per day (COMPETITORS.md)
-- Hosted MCP: https://mcp.bulkpublish.com/mcp
-- Local: npx -y @bulkpublish/mcp-server@PIN-EXACT-VERSION (pin the exact version, without a version npx runs new code every time)
-- Tools: create_post, list_channels, upload_media, get_analytics, inbox (DM/comments)
+## Separate provider publishing
 
-## Option 2 — Upload-Post MCP
-- Repo: https://github.com/Upload-Post/upload-post-mcp
-- Hosted: https://mcp.upload-post.com/mcp (OAuth)
-- TikTok, Instagram, YouTube, LinkedIn, Facebook, X, Threads + Instagram DM replies
+The built-in MCP is a data interface, not a guarantee of social delivery. The browser planner supports manual handoff. Optional provider publishing requires a configured backend, verified connection and supported platform/post type. Use the provider's own connect screen, never share the social account password. If using a third-party MCP package, verify the source and pin an exact reviewed version.
 
-## Option 3 — PostFast MCP
-- Repo: https://github.com/peturgeorgievv-factory/postfast-mcp
-- Hosted: https://mcp.postfa.st/mcp (OAuth), local: npx -y postfast-mcp@PIN-EXACT-VERSION (pin the exact version)
-- 11 networks, comments inbox too
-
-## Steps
-1. Make a free account on BulkPublish.
-2. Connect Instagram, LinkedIn, Facebook, YouTube, TikTok, X, Threads there (OAuth, do not give a password).
-3. Take the API key, copy `mcp.local.json.example` to `mcp.local.json` and put
-   the key there. The tracked `mcp.json` has no BulkPublish server
-   at all (it has the OmniSocial server of this project, Upload-Post and PostFast).
-4. Add your local config in Muse / Cursor / Antigravity.
-5. Then say: "Schedule this post for Instagram and LinkedIn tomorrow at 9" — the MCP will do it.
-
-## Note
-- Direct LinkedIn/Instagram APIs are not available to ordinary users, which is why these MCP services come in between. The account is connected through the provider's own connect screen. <!-- Cycle 28 (729) -->
-- Never give a password to any tool, connect through the provider's connect screen.
+Use [optional publishing setup](MCP-CONNECT.md) and [platform capability notes](website/platforms.html) for the current distinction. Read the provider's own documentation before assuming any free allowance or feature. An assistant saving, reviewing, or marking a post Ready does not prove that a provider accepted or published it.

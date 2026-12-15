@@ -95,3 +95,6 @@ The local restore no longer overwrites another tab's newer Contacts write during
 
 ### Dec 15 — Compare and analytics provenance
 The public Compare route uses official product/help links for Buffer, Postly, Metricool, and HighLevel, with scope-specific OmniSocial caveats. Overview exposes the account and record source so two rows for the same social platform remain distinguishable. See QA for the 11-route browser/sitemap check and the account/CSV reconciliation.
+
+### Dec 15 — launch guides and delivery truth
+The scheduler refuses an unverifiable channel instead of guessing. WhatsApp receipt handling now separates test runs, accepted responses, unconfirmed results, and delivery states; the synthetic stub reply remains marked not sent on reload. The MCP generator no longer guesses local account 1. The English website adds actual MCP setup and dated release notes in the existing look. No real social or Meta delivery was exercised, and the browser site does not deploy the Node scheduler or WhatsApp companion.
