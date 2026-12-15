@@ -27,6 +27,7 @@ with sync_playwright() as pw:
             return r.fulfill(path=f) if f.is_file() else r.fulfill(status=404)
         cx.route('**/*',route)
         page=cx.new_page()
+        page.set_default_timeout(7000)
         l=page.locator
         page.goto(BASE+'#team')
         expect(l('#emp-title')).to_contain_text('Local team members')
@@ -37,6 +38,7 @@ with sync_playwright() as pw:
         expect(l('#emp-list')).to_contain_text('QA Local Assignee')
         page.goto(BASE+'#composer')
         expect(l('#p-workspace option')).to_have_count(1)
+        if l("#entry-manual").is_visible(): l("#entry-manual").click()
         personal='Personal independent draft — do not replace'
         team='Shared-workspace independent draft — not for Personal'
         l('#p-text').fill(personal)
@@ -56,7 +58,7 @@ with sync_playwright() as pw:
         assert orig==personal
         assert page.evaluate('JSON.parse(sessionStorage.getItem("sm-verified-team-draft")).draft.text')==team
         assert not made
-        page.goto(BASE+'#library')
+        page.goto(BASE+'#settings')
         with page.expect_download() as export:
             page.get_by_role('button',name='Export backup').click()
         backup=json.loads(Path(export.value.path()).read_text())
@@ -70,7 +72,7 @@ with sync_playwright() as pw:
         assert page.evaluate('JSON.parse(sessionStorage.getItem("sm-verified-team-draft")).draft.text')==team
         page.goto(BASE+'#composer')
         l('#p-workspace').select_option('')
-        page.goto(BASE+'#library')
+        page.goto(BASE+'#settings')
         l('[data-act="importData"]').set_input_files(file)
         expect(l('#ask-msg')).to_contain_text('Restore 1 Composer draft')
         expect(l('#ask-cancel')).to_be_focused()
