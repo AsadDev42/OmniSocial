@@ -39,3 +39,9 @@ Dec 15. A workspace manager opens Queue, chooses More and Share with client, con
 - Outreach → Manual Inbox: recording that a reply was already sent does not reopen a closed record. The Closed filter still shows it after reload; only explicit Reopen changes its state. This log never sends a message.
 - Campaigns → AI DM assistant: built-in rules make no model request; Ollama is optional and loopback only after opt-out and escalation checks. Keyed cloud mode stays unavailable until server-side setup exists. The old browser key container is cleared without reading it; do not enter provider keys in the browser.
 - Sites & Funnels: Save version creates the next version number even when the oldest snapshot drops from the 20-item history. Restore keeps the active editor page if it exists in the chosen version. Browser storage failures do not discard current edits or advertise a successful restore.
+
+### PR #5 continuation: explicit write scope and capability boundaries
+- Settings → Import backup lists affected module categories. A cross-tab change during confirmation stops the restore before writes. An accepted partial restore only updates the listed core categories and required assignment dependencies.
+- Competitors → Create post draft asks before replacing current Compose input. A saved-post edit is protected; observed evidence and illustrative suggestions are distinct. A historical destination is not a saved account.
+- Signed-in WhatsApp → Inbox uses the separately authorized WhatsApp companion, not the publishing-account gate. Manual takeover confirmation is required from that companion for the selected thread before reporting success. Local previews cannot change live automation.
+- Public website → Platforms shows the 19 supported planning destinations, a genuine Accounts image with synthetic rows, and the separate prerequisites for provider delivery, manual handoff and WhatsApp messaging.

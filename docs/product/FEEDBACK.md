@@ -49,3 +49,5 @@ Dec 15. Resumed the existing Work plan from PR #5. Tested follow-ups were added 
 
 Dec 15. Continued the same PR from the last checked work. Preserved Calendar and the approved theme. Applied the owner's browser-secret boundary to AI drafting, and kept Library replacement and manual Inbox status changes explicit rather than silent.
 - Sites rollback follows the same no-silent-data-loss rule: retain the selected page and do not show success on a rejected browser storage write.
+
+Dec 15. Continued from PR #5 without touching Calendar or replacing the marketing template. Added a real product visual to the Platforms page, meaningful account evidence instead of demo statistics, and explicit restore/automation outcomes instead of silent or premature success.

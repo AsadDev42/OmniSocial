@@ -303,6 +303,8 @@
     }
   }
 
+  const isStarter = item => item?.starter === true || /^Starter benchmark\b/i.test(String(item?.source || ""));
+
   function normalizeItem(x) {
     if (!x || typeof x !== "object" || !x.id) return null;
     const note = String(x.topHookNote ?? x.hook ?? "").trim().slice(0, 500);
@@ -321,7 +323,8 @@
       topHookNote: note,
       contentPillars: parsePillars(x.contentPillars),
       source: String(x.source || "Manual public note").trim(),
-      checkedAt: String(x.checkedAt || "").trim()
+      starter: isStarter(x),
+      checkedAt: isStarter(x) ? "" : String(x.checkedAt || "").trim()
     };
   }
 
@@ -379,7 +382,6 @@
           platform: plat,
           accounts: [],
           accountSet: new Set(),
-          connectedCount: 0,
           postsCount: 0,
           draftCount: 0,
           reviewCount: 0,
@@ -402,62 +404,27 @@
       return byPlatform.get(plat);
     };
 
-    const addAccount = (rawPlat, rawHandle, isConnected) => {
+    const addAccount = (rawPlat, rawHandle) => {
       const plat = resolvePlatformSafe(rawPlat);
       const handle = String(rawHandle || "").trim();
       if (!plat || isPlaceholderAccountHandle(handle)) return;
       const bucket = ensure(plat);
       const key = normalizeHandleKey(handle);
-      if (!key) return;
-      if (bucket.accountSet.has(key)) {
-        if (isConnected) {
-          const hit = bucket.accounts.find(a => normalizeHandleKey(a.handle) === key);
-          if (hit && !hit.connected) {
-            hit.connected = true;
-            bucket.connectedCount++;
-          }
-        }
-        return;
-      }
+      if (!key || bucket.accountSet.has(key)) return;
       bucket.accountSet.add(key);
-      bucket.accounts.push({ handle, connected: Boolean(isConnected) });
-      if (isConnected) bucket.connectedCount++;
+      bucket.accounts.push({ handle });
     };
 
-    // 1. Accounts: read sm-accounts (if stored), sm-accounts-list / live PLATFORMS, sm-custom-accounts, and sm-connected
-    const smAccounts = readStorageJson("sm-accounts", null);
-    if (Array.isArray(smAccounts)) {
-      for (const acc of smAccounts) {
-        if (!acc || typeof acc !== "object") continue;
-        const pName = acc.platform || (typeof basePlatform === "function" ? basePlatform(acc.name) : String(acc.name || "").split(" — ")[0]);
-        addAccount(pName, acc.handle ?? acc.user ?? acc.username, Boolean(acc.connected));
+    // Use the current Accounts roster, not cached marks or historical post destinations.
+    if (typeof PLATFORMS !== "undefined" && Array.isArray(PLATFORMS)) {
+      for (const acc of PLATFORMS) {
+        if (typeof isUnconnectedStarterAccount === "function" && isUnconnectedStarterAccount(acc)) continue;
+        addAccount(acc.platform || basePlatform(acc.name), acc.user);
       }
     }
-    const savedAccountsList = readStorageJson("sm-accounts-list", null);
-    const baseAccounts = Array.isArray(savedAccountsList)
-      ? savedAccountsList
-      : (typeof PLATFORMS !== "undefined" && Array.isArray(PLATFORMS) ? PLATFORMS : []);
-    for (const acc of baseAccounts) {
-      if (!acc || typeof acc !== "object") continue;
-      const pName = acc.platform || (typeof basePlatform === "function" ? basePlatform(acc.name) : String(acc.name || "").split(" — ")[0]);
-      addAccount(pName, acc.handle ?? acc.user, false);
-    }
-    const customAccounts = readStorageJson("sm-custom-accounts", []);
-    if (Array.isArray(customAccounts)) {
-      for (const acc of customAccounts) {
-        if (!acc || typeof acc !== "object") continue;
-        const pName = acc.platform || (typeof basePlatform === "function" ? basePlatform(acc.name) : String(acc.name || "").split(" — ")[0]);
-        addAccount(pName, acc.handle ?? acc.user, false);
-      }
-    }
-    const connectedMap = readStorageJson("sm-connected", {});
-    if (connectedMap && typeof connectedMap === "object" && !Array.isArray(connectedMap)) {
-      for (const [key, val] of Object.entries(connectedMap)) {
-        if (!val) continue;
-        const sep = key.indexOf("|");
-        if (sep > 0) {
-          addAccount(key.slice(0, sep), key.slice(sep + 1), true);
-        }
+    if (typeof connections !== "undefined" && typeof isConnectedAccount === "function") {
+      for (const acc of connections) {
+        if (isConnectedAccount(acc.platform, acc.handle)) addAccount(acc.platform, acc.handle);
       }
     }
 
@@ -493,9 +460,6 @@
 
       const caption = String(p.text || "").trim();
       if (caption) bucket.texts.push(caption.toLowerCase());
-      if (p.account && !isPlaceholderAccountHandle(p.account)) {
-        addAccount(plat, p.account, false);
-      }
 
       if (p.date) {
         const delta = diffDaysIso(p.date, today);
@@ -514,7 +478,7 @@
       for (const s of rawStats) {
         if (!s || typeof s !== "object" || !s.platform) continue;
         const dStr = String(s.date || "").trim();
-        if (dStr && dStr > today) continue;
+        if (parseIsoDateUtc(dStr) === null || dStr > today) continue;
         const plat = resolvePlatformSafe(s.platform);
         if (!plat) continue;
         if (!statsByPlat.has(plat)) statsByPlat.set(plat, []);
@@ -574,7 +538,6 @@
         platform,
         accountName: "Your account",
         accounts: [],
-        connectedCount: 0,
         followers: null,
         reach: null,
         engagement: null,
@@ -856,12 +819,12 @@
           ? "Your pace (" + fmtPace(own.weeklyPace) + ") matches or beats tracked competitors (" + fmtPace(maxCadence) + "). "
           : "")
           + (leadHook
-            ? "Publish your own proof-backed counter-take to " + leadComp.name + "'s hook."
+            ? "Publish your own proof-backed counter-take to " + (leadHookObj?.comp || leadComp).name + "'s hook."
             : "Log a top hook note or weekly cadence on " + leadComp.name + " below to spot narrower gaps.");
       }
 
       const id = "pb-" + plat.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-      const draftText = buildCounterDraft(plat, topFormat, leadComp, focusPillar, leadHook);
+      const draftText = buildCounterDraft(plat, topFormat, leadHookObj?.comp || leadComp, focusPillar, leadHook);
       const channelAccountLabel = own.accounts.length
         ? own.accounts[0].handle + (own.accounts.length > 1 ? " +" + (own.accounts.length - 1) : "")
         : "No saved account";
@@ -890,7 +853,7 @@
           platform: plat,
           format: topFormat,
           draftText,
-          sourceLabel: leadComp.name,
+          sourceLabel: (leadHookObj?.comp || leadComp).name,
           pillars: focusPillar ? [focusPillar] : allPillars.slice(0, 3)
         }
       });
@@ -899,48 +862,57 @@
     return entries;
   }
 
-  function sendDraftToCompose(platform, format, hookText, sourceName, pillars, opts) {
-    const isCounter = Boolean(opts && opts.counterPost);
+  async function sendDraftToCompose(platform, format, hookText, sourceName, pillars, opts) {
+    const isCounter = Boolean(opts?.counterPost);
     const platEl = $("p-platform");
-    const typeEl = $("p-type");
     const textEl = $("p-text");
-    if (platEl && [...platEl.options].some(o => o.value === platform)) {
-      if (typeof pickPlatform === "function") {
-        pickPlatform(platform);
-      } else {
-        platEl.value = platform;
-        platEl.dispatchEvent(new Event("change"));
+    if (!textEl || !platEl || ![...platEl.options].some(o => o.value === platform)) {
+      return toast("This platform is not available in Compose.");
+    }
+    if (needsWorkspaceSetup("composer")) {
+      openSection("composer");
+      return toast("Set up Compose first, then return to the Competitors page to use this idea.");
+    }
+    if (editId) {
+      openSection("composer");
+      textEl.focus();
+      return toast("Finish or cancel the queued post edit before opening a competitor draft. Your edit is unchanged.");
+    }
+
+    const current = collectComposerDraft();
+    if (current.workspace && !currentDraftMembership(current.workspace)) {
+      return toast("Choose Personal or a workspace where you can edit before opening this draft.");
+    }
+    if (draftHasContent({ ...current, workspace: "" })) {
+      const label = current.workspace ? "workspace" : "Personal";
+      const ok = await askConfirm(
+        "Replace your current " + label + " draft with this competitor idea? Existing caption, media, schedule and post settings will be cleared. Posts in the queue will not change.",
+        { safeDefault: true, okLabel: "Replace draft" }
+      );
+      if (!ok) return;
+      if (editId || JSON.stringify(collectComposerDraft()) !== JSON.stringify(current)) {
+        return toast("Your draft changed while the confirmation was open. Review it and try again.");
+      }
+      if (current.workspace && !currentDraftMembership(current.workspace)) {
+        return toast("Your workspace access changed. Your draft was not replaced.");
       }
     }
-    if (typeEl) {
-      typeEl.value = FORMAT_TO_TYPE[format] || "post";
-      typeEl.dispatchEvent(new Event("change"));
-    }
-    if (textEl) {
+
+    let body = String(hookText || "").trim();
+    if (!isCounter) {
       const cleanPillars = parsePillars(pillars);
-      const limit = (typeof LIMITS !== "undefined" && LIMITS && Number.isFinite(LIMITS[platform]))
-        ? LIMITS[platform]
-        : 2200;
-      let body = String(hookText || "").trim();
-      if (!isCounter) {
-        const pillarBlock = cleanPillars.length ? "\n\nContent pillars: " + cleanPillars.join(", ") : "";
-        const tail = "\n\n[Add your own proof, example, and closing question — reference: " + sourceName + "]";
-        if (body.length + pillarBlock.length + tail.length <= limit) {
-          body = body + pillarBlock + tail;
-        } else if (body.length + tail.length <= limit) {
-          body = body + tail;
-        }
-      }
-      textEl.value = body;
-      textEl.dispatchEvent(new Event("input"));
+      const limit = Number.isFinite(LIMITS[platform]) ? LIMITS[platform] : 2200;
+      const pillarBlock = cleanPillars.length ? "\n\nContent pillars: " + cleanPillars.join(", ") : "";
+      const tail = "\n\n[Add your own proof, example, and closing question — reference: " + sourceName + "]";
+      if (body.length + pillarBlock.length + tail.length <= limit) body += pillarBlock + tail;
+      else if (body.length + tail.length <= limit) body += tail;
     }
-    if (typeof openSection === "function") openSection("composer");
-    textEl?.focus();
-    if (typeof toast === "function") {
-      toast(isCounter
-        ? "Counter-post draft opened in Compose for " + platform + "."
-        : "Draft opened in Compose for " + platform + ".");
-    }
+    resetComposerSettings();
+    applyComposerDraft({ platform, type: FORMAT_TO_TYPE[format] || "post", text: body, workspace: current.workspace });
+    openSection("composer");
+    saveComposerDraft();
+    textEl.focus();
+    toast((isCounter ? "Counter-post idea" : "Competitor idea") + " opened as an unscheduled draft for " + platform + ".");
   }
 
   function renderBskyResult() {
@@ -1080,7 +1052,6 @@
     ];
     const rows = [header.join(",")];
     const platforms = [...new Set(shown.map(x => x.platform))];
-    const today = todayIso();
     for (const plat of platforms) {
       const own = ownSnapshot(plat, signals);
       rows.push([
@@ -1095,11 +1066,11 @@
         "—",
         "Workspace analytics and queue",
         "",
-        own.statDate || today
+        own.statDate || "—"
       ].map(csvCell).join(","));
       for (const c of shown.filter(x => x.platform === plat)) {
         rows.push([
-          "competitor",
+          isStarter(c) ? "starter_example" : "competitor",
           c.name,
           c.handle,
           c.platform,
@@ -1119,13 +1090,13 @@
     const a = document.createElement("a");
     const slug = pf ? "-" + pf.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") : "";
     a.href = URL.createObjectURL(blob);
-    a.download = "omnisocial-competitors" + slug + "-" + today + ".csv";
+    a.download = "omnisocial-competitors" + slug + "-" + todayIso() + ".csv";
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     if (typeof toast === "function") {
-      toast("Exported " + shown.length + " tracked competitor" + (shown.length === 1 ? "" : "s") + " as CSV.");
+      toast("Competitor records and any saved examples exported as CSV.");
     }
   }
 
@@ -1473,13 +1444,14 @@
           hook: s.hook,
           topHookNote: s.hook,
           contentPillars: parsePillars(s.contentPillars),
-          source: "Starter benchmark (" + meta.niche + ") — replace with a real handle",
-          checkedAt: todayIso()
+          source: "Starter benchmark (" + meta.niche + ") — example only",
+          starter: true,
+          checkedAt: ""
         });
         meta.dismissed = [...new Set([...meta.dismissed, s.id])];
         save(); render();
         (sec.querySelector("[data-sug-accept]") || $("comp-reset-sug"))?.focus();
-        toast("Benchmark added. Swap in a real handle when you're ready.");
+        toast("Example saved for inspiration. Add a real account separately to compare competitors.");
       } else if (dis) {
         meta.dismissed = [...new Set([...meta.dismissed, dis.dataset.sugDismiss])];
         save(); render();
@@ -1512,6 +1484,8 @@
     const scopeEl = $("comp-playbook-scope");
     if (!box) return;
     playbookDrafts = new Map();
+    const showExamples = shown.some(isStarter);
+    shown = shown.filter(c => !isStarter(c));
 
     if (scopeEl) {
       if (pf) {
@@ -1523,7 +1497,9 @@
     }
 
     if (!shown.length) {
-      if (items.length === 0) {
+      if (showExamples) {
+        box.innerHTML = '<div class="empty"><b>Add a real competitor to build your playbook.</b> Starter examples aren’t observed competitor activity. You can still turn them into draft ideas below.</div>';
+      } else if (items.length === 0) {
         const activeList = [...signals.activePlatforms];
         const wsSummary = signals.totalPosts > 0 || signals.savedAccountsCount > 0
           ? " Your workspace has " + pluralWord(signals.totalPosts, "queued post", "queued posts")
@@ -1531,7 +1507,7 @@
             + (activeList.length ? " (" + activeList.slice(0, 3).join(", ") + (activeList.length > 3 ? " +" + (activeList.length - 3) + " more" : "") + ")" : "")
             + "."
           : " You have no posts queued yet.";
-        box.innerHTML = `<div class="empty"><b>Add a competitor to build your playbook.</b>${escH(wsSummary)} Accept a starter benchmark or track a real competitor below to compare pace, formats, and hooks side by side.</div>`;
+        box.innerHTML = `<div class="empty"><b>Add a competitor to build your playbook.</b>${escH(wsSummary)} Track a real competitor below to compare pace, formats, and hooks side by side.</div>`;
       } else {
         const own = ownSnapshot(pf, signals);
         const ownNote = own.postsCount > 0
@@ -1547,7 +1523,7 @@
       playbookDrafts.set(entry.id, entry.draftPlan);
     }
 
-    const trackedPlatSet = new Set(items.map(x => x.platform));
+    const trackedPlatSet = new Set(items.filter(x => !isStarter(x)).map(x => x.platform));
     const untrackedActive = !pf
       ? [...signals.activePlatforms].filter(p => !trackedPlatSet.has(p))
       : [];
@@ -1646,7 +1622,9 @@
 
     const pf = $("comp-filter-plat")?.value || "";
     const shown = pf ? items.filter(x => x.platform === pf) : items;
-    $("comp-count").textContent = shown.length + " tracked";
+    const observed = shown.filter(c => !isStarter(c));
+    const examples = shown.length - observed.length;
+    $("comp-count").textContent = observed.length + " tracked" + (examples ? " · " + pluralWord(examples, "example", "examples") : "");
     const exportBtn = $("comp-export-csv");
     if (exportBtn) {
       exportBtn.disabled = shown.length === 0;
@@ -1655,13 +1633,13 @@
 
     renderPlaybook(shown, pf, signals);
 
-    // Side-by-side comparison table
-    if (!shown.length) {
-      $("comp-table-wrap").innerHTML = items.length === 0
-        ? '<div class="empty"><b>No competitors tracked yet.</b> Accept a starter benchmark or add a real competitor above to compare side by side.</div>'
+    // Examples remain available as draft prompts, not side-by-side evidence.
+    if (!observed.length) {
+      $("comp-table-wrap").innerHTML = !pf || examples
+        ? '<div class="empty"><b>No observed competitors in this view.</b> Add a real competitor to compare side by side.</div>'
         : `<div class="empty"><b>No tracked competitors on ${escH(pf)}.</b><div class="emptyact"><button type="button" class="ghost small" id="comp-clear-plat">Show all platforms</button></div></div>`;
     } else {
-      const platforms = [...new Set(shown.map(x => x.platform))];
+      const platforms = [...new Set(observed.map(x => x.platform))];
       let rowsHtml = "";
       for (const plat of platforms) {
         const own = ownSnapshot(plat, signals);
@@ -1669,8 +1647,8 @@
           ? own.posts7d + "/wk · " + own.postsCount + " queued"
           : own.postsCount + " queued";
         const ownFormatLabel = own.primaryFormat || "No posts yet";
-        rowsHtml += `<tr><td><b>You (${escH(own.accountName)})</b></td><td>${escH(plat)}</td><td class="num">${fmtCount(own.followers)}</td><td class="num">${escH(ownVolumeLabel)}</td><td>${escH(ownFormatLabel)}</td><td class="meta-text">—</td><td class="meta-text">${escH(own.statDate || "Today")}</td></tr>`;
-        for (const c of shown.filter(x => x.platform === plat)) {
+        rowsHtml += `<tr><td><b>You (${escH(own.accountName)})</b></td><td>${escH(plat)}</td><td class="num">${fmtCount(own.followers)}</td><td class="num">${escH(ownVolumeLabel)}</td><td>${escH(ownFormatLabel)}</td><td class="meta-text">—</td><td class="meta-text">${escH(own.statDate || "—")}</td></tr>`;
+        for (const c of observed.filter(x => x.platform === plat)) {
           const cadenceLabel = c.cadence !== null && Number.isFinite(c.cadence) ? c.cadence + "/wk" : "—";
           const pillarSummary = c.contentPillars.length ? escH(c.contentPillars.join(", ")) : "—";
           rowsHtml += `<tr><td>${escH(c.name)} <span class="meta-text">${escH(c.handle)}</span></td><td>${escH(c.platform)}</td><td class="num">${fmtCount(c.followers)}</td><td class="num">${cadenceLabel}</td><td>${escH(c.format)}</td><td>${pillarSummary}</td><td class="meta-text">${escH(c.checkedAt || "—")}</td></tr>`;
@@ -1718,7 +1696,7 @@
                 <div class="meta"><b>${escH(c.name)}</b><span>${escH(c.handle)}</span><span class="mod-badge accent">${escH(c.platform)}</span><span class="mod-badge">${escH(c.format)}</span></div>
                 ${pillarsHtml}
                 ${hookNote ? `<div class="text mt2">${escH(hookNote)}</div>` : ""}
-                <div class="desc mt2">Source: ${escH(c.source)} · Checked ${escH(c.checkedAt || "—")}${c.url ? ` · <a href="${escH(c.url)}" target="_blank" rel="noopener noreferrer">Open public profile</a>` : ""}</div>
+                <div class="desc mt2">Source: ${escH(c.source)} · ${isStarter(c) ? "Not observed" : "Checked " + escH(c.checkedAt || "—")}${c.url ? ` · <a href="${escH(c.url)}" target="_blank" rel="noopener noreferrer">Open public profile</a>` : ""}</div>
                 ${editFormHtml}
               </div>
               <div class="acts">

@@ -48,3 +48,6 @@ Verified the four bounded follow-ups in Analytics/navigation, Contacts, local Wh
 
 ### Dec 15 next local module gate
 Complete proven local Library reuse, Manual Inbox closed/reopen, draft-only model boundaries, and Sites version recovery before expanding provider integrations. Next independent gates: durable backup/restore and cross-device media, source-backed analytics and competitor data, hosted unified Inbox and lead delivery, server-side cloud drafting, and public website/product acceptance. Leave Calendar unchanged.
+
+### Dec 15 boundary continuation
+Settings backup, Competitors handoff, separately authorized WhatsApp control, and the public Platforms reference are the current draft scope. The website still needs Compare and any remaining required public pages. Keep real Meta/provider delivery, hosted persistence and product UAT explicitly open. An exact companion acknowledgement in a local fixture is not a live WhatsApp receipt.

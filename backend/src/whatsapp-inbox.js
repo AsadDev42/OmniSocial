@@ -113,10 +113,10 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
         }
         if (!row || typeof row.id !== 'string' || !ID.test(row.id)) throw new Error('Invalid conversation');
         const out = select(row, ['id', 'displayName', 'state', 'lastMessageAt'], ['botMuted'], ['unreadCount']);
+        if (row.botMuted === true) out.humanTakeover = true;
         const saved = metaMap.get(row.id);
         if (saved) {
           if (saved.assignee) out.assignee = saved.assignee;
-          if (saved.human_takeover) out.humanTakeover = true;
         }
         return out;
       });
@@ -185,12 +185,10 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
           return ctx.reject(403, 'whatsapp_forbidden', 'Your workspace role cannot update takeover in this inbox.');
         }
         if (upstream && upstream.ok) {
-          try {
-            const payload = await readJson(upstream);
-            companionSynced = payload?.ok !== false;
-          } catch {
-            companionSynced = true;
-          }
+          const payload = await readJson(upstream);
+          companionSynced = payload?.ok === true
+            && payload.conversationId === ctx.conversationId
+            && payload.botMuted === humanTakeover;
         } else if (upstream?.body) {
           await upstream.body.cancel().catch(() => {});
         }
@@ -201,6 +199,9 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
         companionSynced = false;
       }
     }
+    if (!ctx.canRead()) return ctx.reject(403, 'whatsapp_forbidden', 'Your workspace role cannot update takeover in this inbox.');
+    if (!companionSynced) return ctx.reject(502, 'whatsapp_takeover_unconfirmed',
+      'The companion did not confirm the automation change. Refresh the inbox before trying again.');
     const now = new Date().toISOString();
     const existing = db.prepare('SELECT assignee FROM whatsapp_thread_meta WHERE workspace_id=? AND conversation_id=?').get(ctx.wsNum, ctx.conversationId);
     const assignee = existing ? existing.assignee : '';

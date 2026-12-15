@@ -322,6 +322,7 @@ test('backend/src/whatsapp-inbox.js write endpoints (/assign, /takeover, /reply)
   const db = openDb(':memory:');
   const upstreamCalls = [];
   let replyHandler = () => Response.json({ id: 'wa_msg_1', status: 'sent', timestamp: '2026-12-14T18:30:00Z' });
+  let companionMuted = false;
   const serviceKey = 'platform-modules-whatsapp-key-32chars';
 
   const app = createApp(db, {
@@ -334,6 +335,10 @@ test('backend/src/whatsapp-inbox.js write endpoints (/assign, /takeover, /reply)
     },
     whatsappInboxFetch: async (url, opts) => {
       upstreamCalls.push({ url, opts });
+      if (opts.method === 'POST' && url.endsWith('/takeover')) {
+        companionMuted = JSON.parse(opts.body).botMuted;
+        return Response.json({ ok: true, conversationId: 'thread-9', botMuted: companionMuted });
+      }
       if (opts.method === 'POST') return replyHandler(url, opts);
       if (url.endsWith('/messages')) {
         return Response.json({
@@ -341,7 +346,7 @@ test('backend/src/whatsapp-inbox.js write endpoints (/assign, /takeover, /reply)
         });
       }
       return Response.json({
-        conversations: [{ id: 'thread-9', displayName: 'Client Nine' }],
+        conversations: [{ id: 'thread-9', displayName: 'Client Nine', botMuted: companionMuted }],
       });
     },
   });

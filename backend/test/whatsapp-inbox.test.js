@@ -100,7 +100,7 @@ test('WhatsApp write gateway enforces roles on assign, human takeover, and reply
       if (url.endsWith('/messages')) {
         return Response.json({ messages: [{ id: 'm1', conversationId: 'thread-1', direction: 'inbound', body: 'Hello' }] });
       }
-      return Response.json({ conversations: [{ id: 'thread-1', displayName: 'Client A' }] });
+      return Response.json({ conversations: [{ id: 'thread-1', displayName: 'Client A', botMuted: true }] });
     }
   });
   const server = await new Promise(done => { const s = app.listen(0, '127.0.0.1', () => done(s)); });
@@ -152,6 +152,7 @@ test('WhatsApp takeover forwards botMuted to companion, handles 404/405/offline 
   const db = openDb(':memory:');
   const calls = [];
   const key = 'fixture-whatsapp-takeover-sync-key-32c';
+  let providerMuted = false;
   let takeoverHandler = (url, opts) => {
     const body = JSON.parse(opts.body);
     return Response.json({ ok: true, conversationId: 'thread-sync', botMuted: body.botMuted });
@@ -169,7 +170,7 @@ test('WhatsApp takeover forwards botMuted to companion, handles 404/405/offline 
       if (opts.method === 'POST' && url.endsWith('/takeover')) {
         return takeoverHandler(url, opts);
       }
-      return Response.json({ conversations: [{ id: 'thread-sync', displayName: 'Sync Client' }] });
+      return Response.json({ conversations: [{ id: 'thread-sync', displayName: 'Sync Client', botMuted: providerMuted }] });
     },
   });
   const server = await new Promise((done) => { const s = app.listen(0, '127.0.0.1', () => done(s)); });
@@ -197,7 +198,7 @@ test('WhatsApp takeover forwards botMuted to companion, handles 404/405/offline 
     const initialList = await rpc('workspaces/1/whatsapp/inbox', users.owner.token);
     assert.equal(initialList.status, 200);
     assert.deepEqual(await initialList.json(), {
-      conversations: [{ id: 'thread-sync', displayName: 'Sync Client' }],
+      conversations: [{ id: 'thread-sync', displayName: 'Sync Client', botMuted: false }],
     });
 
     const base = 'workspaces/1/whatsapp/inbox/thread-sync/takeover';
@@ -239,41 +240,26 @@ test('WhatsApp takeover forwards botMuted to companion, handles 404/405/offline 
       updatedBy: users.admin.user.id,
     });
 
-    // Companion returns 404 -> local SQLite still updates and response reports companionSynced: false
-    takeoverHandler = () => new Response('', { status: 404 });
-    const res404 = await rpc(base, users.owner.token, { paused: true });
-    assert.equal(res404.status, 200);
-    const body404 = await res404.json();
-    assert.equal(body404.humanTakeover, true);
-    assert.equal(body404.companionSynced, false);
-    assert.equal(
-      db.prepare('SELECT human_takeover FROM whatsapp_thread_meta WHERE workspace_id=1 AND conversation_id=?').get('thread-sync').human_takeover,
-      1
-    );
+    // HTTP success alone is not an acknowledgement; role-safe reads can recover.
+    for (const handler of [
+      () => new Response('', { status: 404 }),
+      () => new Response('', { status: 405 }),
+      () => Response.json({ ok: true, conversationId: 'different', botMuted: true }),
+      () => Response.json({ ok: true, conversationId: 'thread-sync', botMuted: false }),
+      () => new Response('not JSON', { status: 200 }),
+      () => { throw new Error('ECONNREFUSED'); }
+    ]) {
+      takeoverHandler = handler;
+      const failed = await rpc(base, users.owner.token, { paused: true });
+      assert.equal(failed.status, 502);
+      assert.equal((await failed.json()).code, 'whatsapp_takeover_unconfirmed');
+      assert.equal(db.prepare('SELECT human_takeover FROM whatsapp_thread_meta WHERE workspace_id=1 AND conversation_id=?').get('thread-sync').human_takeover, 0);
+    }
 
-    // Companion returns 405 Method Not Allowed -> local fallback still succeeds
-    takeoverHandler = () => new Response(JSON.stringify({ error: 'Method not allowed.' }), { status: 405 });
-    const res405 = await rpc(base, users.owner.token, { paused: false });
-    assert.equal(res405.status, 200);
-    const body405 = await res405.json();
-    assert.equal(body405.humanTakeover, false);
-    assert.equal(body405.companionSynced, false);
-    assert.equal(
-      db.prepare('SELECT human_takeover FROM whatsapp_thread_meta WHERE workspace_id=1 AND conversation_id=?').get('thread-sync').human_takeover,
-      0
-    );
-
-    // Companion offline / network failure -> local fallback still succeeds with companionSynced: false
-    takeoverHandler = () => { throw new Error('ECONNREFUSED'); };
-    const resOffline = await rpc(base, users.editor.token, { paused: true });
-    assert.equal(resOffline.status, 200);
-    const bodyOffline = await resOffline.json();
-    assert.equal(bodyOffline.humanTakeover, true);
-    assert.equal(bodyOffline.companionSynced, false);
-    assert.equal(
-      db.prepare('SELECT human_takeover FROM whatsapp_thread_meta WHERE workspace_id=1 AND conversation_id=?').get('thread-sync').human_takeover,
-      1
-    );
+    // A supervisor can change the real bot state directly in the companion.
+    providerMuted = true;
+    const fresh = await rpc('workspaces/1/whatsapp/inbox', users.owner.token);
+    assert.equal((await fresh.json()).conversations[0].humanTakeover, true);
 
     // Mid-flight role revocation rejects with 403 and does not overwrite SQLite state
     takeoverHandler = () => {
@@ -285,7 +271,7 @@ test('WhatsApp takeover forwards botMuted to companion, handles 404/405/offline 
     assert.equal((await revokedRes.json()).code, 'whatsapp_forbidden');
     assert.equal(
       db.prepare('SELECT human_takeover FROM whatsapp_thread_meta WHERE workspace_id=1 AND conversation_id=?').get('thread-sync').human_takeover,
-      1
+      0
     );
   } finally {
     await new Promise((done) => server.close(done));

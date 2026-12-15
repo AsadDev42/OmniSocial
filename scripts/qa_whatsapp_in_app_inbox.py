@@ -63,9 +63,9 @@ try:
             picker = p.locator("#wa-inbox-workspace")
             thread = p.locator("#wa-inbox-thread")
             p.goto(base + "/#whatsapp")
-            expect(status).to_contain_text("Sign in to view")
+            expect(p.locator("#entry-start")).to_be_visible()
             assert not calls
-            p.locator("#wa-inbox-signin").click()
+            p.locator("#entry-start").click()
             p.locator("#be-url").fill(base)
             p.locator("#be-email").fill(role + "@example.invalid")
             p.locator("#be-pass").fill(password)
@@ -90,6 +90,15 @@ try:
                 expect(thread).to_contain_text("<strong>Can I get an update?</strong>")
                 expect(thread).to_contain_text("Received")
                 expect(thread.locator("strong")).to_have_count(0)
+                takeover = p.locator("#wa-takeover-btn")
+                expect(takeover).to_have_text("Resume automation")
+                takeover.click()
+                expect(takeover).to_have_text("Take over")
+                takeover.click()
+                expect(takeover).to_have_text("Resume automation")
+                p.locator("#wa-inbox-refresh").click()
+                expect(p.get_by_role("button", name="Browser QA contact", exact=False)).to_be_visible()
+
                 assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
                 assert not p.evaluate("JSON.stringify(localStorage).includes('Can I get an update?')")
                 if role == "editor":
@@ -106,7 +115,8 @@ try:
                 expect(status).to_contain_text("don’t have access")
                 expect(thread).to_be_empty()
                 assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
-            assert calls and all(method == "GET" for method, _ in calls)
+            writes = [(method, path) for method, path in calls if method != "GET"]
+            assert calls and (not writes if role == "viewer" else len(writes) == 2 and all(path.endswith("/takeover") for _, path in writes))
             print(width, role, "PASS real local Inbox HTTP", flush=True)
             ctx.close()
 finally:

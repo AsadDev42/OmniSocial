@@ -876,6 +876,7 @@ document.querySelector(".skip").addEventListener("click",event=>{
   main.focus({preventScroll:true});main.scrollIntoView({block:"start",behavior:"instant"});
 });
 function needsWorkspaceSetup(name){
+  if(name==="whatsapp"&&backend.token)return false;
   if(["settings","accounts","connect","team"].includes(name))return false;
   if(backend.token)return !connections.some(c=>c.status==="connected");
   if(localDataTotal()||store.get("sm-composer-draft-v2",null)?.text)return false;
@@ -885,7 +886,7 @@ function paintRouteLocks(){
   const locked=needsWorkspaceSetup("composer");
   document.querySelectorAll("#nav [data-s],#more-list [data-more-section],#bottomnav [data-s]").forEach(item=>{
     const key=item.dataset.s||item.dataset.moreSection;
-    const gated=locked&&!["settings","accounts","team","connect"].includes(key);
+    const gated=locked&&!(key==="whatsapp"&&backend.token)&&!["settings","accounts","team","connect"].includes(key);
     item.toggleAttribute("data-needs-setup",gated);
     if(gated)item.setAttribute("aria-description","Connect your accounts to continue");
     else item.removeAttribute("aria-description");
@@ -5137,6 +5138,16 @@ function validateBackupPreferences(extra){
   return Object.fromEntries(Object.entries(extra||{}).filter(([k,value])=>Object.hasOwn(okExtra,k)&&okExtra[k](value))
     .map(([k,value])=>[k,k==="sm-queue-slots"?[...new Set(value.map(t=>normTime(t)))].sort():k==="sm-tz"?normTz38(value):value]));
 }
+const BACKUP_EXTRA_LABELS={
+  "sm-custom-accounts":"custom accounts","sm-account-overrides":"account overrides",
+  "sm-accounts-list":"saved accounts","sm-queue-slots":"queue time slots","sm-tz":"posting time zone",
+  "sm-contacts":"Contacts","sm-competitors":"competitor records","sm-competitors-meta":"competitor settings",
+  "sm-sites":"Sites and Funnels","sm-campaigns":"campaign drafts","sm-ai-dm":"AI drafting settings",
+  "sm-media-library":"media library records","sm-wa-local-threads":"local WhatsApp conversations"
+};
+function readBackupBaseline(keys){
+  return JSON.stringify(keys.map(k=>localStorage.getItem(k)));
+}
 function importData(input){
   const file=input.files[0];input.value="";
   if(!file)return;
@@ -5207,7 +5218,17 @@ function importData(input){
     // Cycle 13 (360): The backup file is not a source of trusted server addresses or identity. Legacy URL/email are ignored.
     const theme=["light","dark"].includes(d.settings?.theme)?d.settings.theme:null;
     const preferences=validateBackupPreferences(d.extra);
-    if(theme||Object.keys(preferences).length)categories.push("personal preferences");
+    const prefKeys=Object.keys(preferences);
+    const observedKeys=[...STORAGE_DATA_KEYS,...prefKeys,...(theme?["sm-theme"]:[])];
+    let storageBaseline;
+    try{
+      storageBaseline=readBackupBaseline(observedKeys);
+      for(const key of prefKeys){
+        categories.push(BACKUP_EXTRA_LABELS[key]);
+        if(localStorage.getItem(key)!==null)replaced.push(BACKUP_EXTRA_LABELS[key]);
+      }
+      if(theme){categories.push("theme");if(localStorage.getItem("sm-theme")!==null)replaced.push("theme");}
+    }catch(error){storageError(error);return;}
     if(!categories.length)return toast(draftDeferred?"Switch the Composer to Personal, then choose the backup again to restore its draft. Your Team draft has not changed.":"No restorable personal data found. Nothing was imported.");
     const savedState=JSON.stringify(snapshotAll());
     const currentComposer=JSON.stringify(liveDraft);
@@ -5221,7 +5242,10 @@ function importData(input){
       +(paused?" "+plural(paused,"queued post returns","queued posts return")+" as drafts.":"")
       +" Unlisted categories and sign-in settings stay unchanged.",{safeDefault:true})))return;
     const snapshot=snapshotAll();
-    if(JSON.stringify(snapshot)!==savedState||JSON.stringify(editId?preEditDraft:collectComposerDraft())!==currentComposer)
+    let storageUnchanged;
+    try{storageUnchanged=readBackupBaseline(observedKeys)===storageBaseline;}
+    catch(error){storageError(error);return;}
+    if(!storageUnchanged||JSON.stringify(snapshot)!==savedState||JSON.stringify(editId?preEditDraft:collectComposerDraft())!==currentComposer)
       return toast("Local data changed while this backup was open. Choose the file again to review.");
     // Only categories explicitly present are replaced. Opt-outs merge, never remove protection.
     if(has("posts")&&(!teamIgnored||personalRows.length))posts=[...team,...restoredPosts];
@@ -5241,7 +5265,17 @@ function importData(input){
       assignees={};
       Object.entries(from).forEach(([k,v])=>{const id=importedIds.get(k)||k;if(ids.has(id)&&okIds.has(+v))assignees[id]=+v;});
     }
-    if(!saveAll()){restoreAll(snapshot);renderAll();return;}
+    const coreWrites=[
+      ["posts","sm-posts",posts],["outreach","sm-outreach",outreach],
+      ["outreachOptOuts",OUTREACH_BLOCK_KEY,outreachBlocks],["stats","sm-stats",stats],
+      ["bio","sm-bio",bio],["notes","sm-notes",notes],["connected","sm-connected",connected],
+      ["customItems","sm-custom",customItems],["mediaLinks","sm-media",mediaLinks],
+      ["inbox","sm-inbox",inbox],["employees","sm-employees",employees]
+    ].filter(([category])=>has(category)&&!(category==="posts"&&teamIgnored&&!personalRows.length))
+      .map(([,key,value])=>[key,value]);
+    if(has("employees")||has("assignees")||(has("posts")&&(!teamIgnored||personalRows.length)))
+      coreWrites.push(["sm-assign",assignees]);
+    if(!persistRows(coreWrites)){restoreAll(snapshot);renderAll();return;}
     let changedPrefs=false,settingsFailed=false;
     if(theme){try{localStorage.setItem("sm-theme",theme);document.documentElement.dataset.theme=theme;paintTheme();}catch{settingsFailed=true;}}
     for(const [k,value] of Object.entries(preferences)){
@@ -5256,7 +5290,7 @@ function importData(input){
     renderAll();
     toast("Backup restored."
       +(draftDeferred?" The Personal draft was skipped; switch the Composer to Personal before restoring it.":"")
-      +(changedPrefs?" Reload to apply restored account and schedule preferences.":"")
+      +(changedPrefs?" Reload to apply all restored workspace data and preferences.":"")
       +(settingsFailed?" Some preferences could not be saved.":"")
       +(restoredDraft&&draftSaveFault?" Copy the restored draft before closing this tab.":""));
   }).catch(()=>toast("Could not import the file. Check it and try again."));

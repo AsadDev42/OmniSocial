@@ -89,3 +89,6 @@ Completed four scoped fixes on the draft: narrow-header and keyboard Analytics n
 
 ### Dec 15 — continued local workspace journeys
 Verified Library attachment replacement and restoration, Manual Inbox closed-state behavior, and the AI DM assistant's browser-secret and loopback boundary. The browser no longer offers provider password fields; Groq and Cloudflare are labelled as needing future server setup. Runtime evidence is in QA. These are local workflow checks, not live social messaging, cloud AI certification, or launch clearance.
+
+### Dec 15 — restore, competitor evidence, WhatsApp and website
+The local restore no longer overwrites another tab's newer Contacts write during confirmation. Competitors protects existing work and treats demo suggestions as examples, not evidence. Hosted-style WhatsApp controls now require a positive companion acknowledgement and do not depend on a publishing account. The draft public Platforms route uses the existing site template and an optimized real Accounts screenshot with synthetic entries. No live provider delivery, deployment, or comprehensive release clearance.

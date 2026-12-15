@@ -998,7 +998,7 @@
       if (data.meta) {
         activeMeta = {
           assignee: data.meta.assignee || "",
-          humanTakeover: Boolean(data.meta.humanTakeover),
+          humanTakeover: Boolean(row.botMuted),
           resolved: isRowResolved(row)
         };
       }
@@ -1199,6 +1199,7 @@
 
   takeoverBtn.addEventListener("click", async () => {
     if (!selected) return;
+    if (takeoverBtn.disabled) return;
     const nextPaused = !activeMeta.humanTakeover;
     if (localMode) {
       const row = rows.find(r => r.id === selected);
@@ -1206,21 +1207,26 @@
       activeMeta.humanTakeover = nextPaused;
       paintThreadBar();
       renderConversationList();
-      notify(nextPaused ? "You took over — bot replies are paused" : "Automation resumed");
+      notify(nextPaused ? "Takeover marked in this demo. No live automation changed." : "Takeover cleared in this demo. No live automation changed.");
       return;
     }
+    const ctx = auth(), threadId = selected;
+    takeoverBtn.disabled = true;
     try {
-      const data = await beFetch(route() + "/" + encodeURIComponent(selected) + "/takeover", {
+      const data = await beFetch(route() + "/" + encodeURIComponent(threadId) + "/takeover", {
         method: "POST", body: JSON.stringify({ paused: nextPaused })
       });
+      if (!authorized(ctx) || selected !== threadId) return;
       activeMeta.humanTakeover = Boolean(data.humanTakeover);
       const row = rows.find(r => r.id === selected);
-      if (row) row.humanTakeover = activeMeta.humanTakeover;
+      if (row) row.humanTakeover = row.botMuted = activeMeta.humanTakeover;
       paintThreadBar();
       renderConversationList();
       notify(activeMeta.humanTakeover ? "You took over — bot replies are paused" : "Automation resumed");
     } catch (e) {
-      notify(e?.message || "Couldn't update takeover status");
+      if (authorized(ctx) && selected === threadId) notify(e?.message || "Couldn't update takeover status");
+    } finally {
+      takeoverBtn.disabled = false;
     }
   });
 
