@@ -62,3 +62,7 @@ Dec 15: Settings backup and restore now disclose that IndexedDB/OPFS originals a
 
 ### Manual Carousel handoff
 In Queue, open the saved Carousel media list and get each slide in the displayed order. Downloads and saved links do not change status or contact a publishing provider. If the original is missing, reattach it in Compose; the preview is not a replacement. Ordinary single-file posts keep their existing action.
+
+### Team Carousel originals
+
+Team Queue → Team carousel media → select PNG/JPEG originals → order → save → reopen from another authorized browser and download. A Viewer can download but not edit. Upload and download never change Draft/Review status.

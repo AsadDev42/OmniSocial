@@ -39,3 +39,7 @@ OmniSocial SHALL validate every ordered asset against each exact destination's f
 #### Scenario: Local Queue manual handoff
 - **WHEN** an operator opens a saved local Carousel in Queue
 - **THEN** they see its slides in order, can download each saved original or open its saved link, and an unavailable original is never substituted with a preview. Handoff does not change status or call a publishing provider.
+
+#### Scenario: Reopen saved Team originals from Queue
+- **WHEN** an authorized editor selects supported images for a saved Team Carousel and saves them
+- **THEN** a second authorized session can open that Carousel in Queue and download the same files in the saved order. A stale save does not overwrite newer slides, and the action neither changes post status nor contacts a provider.

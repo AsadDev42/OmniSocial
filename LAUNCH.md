@@ -62,62 +62,22 @@ the channels you connected should come up.
 If the list is empty, first check the dashboard, then whether the API key is placed correctly in the local
 config, then restart the assistant.
 
-## Step 3 — Deploy the backend on Render (optional, for sync/team/scheduler)
+## Step 3 — Verify a durable backend before enabling shared workspaces
 
-1. Make a free account on render.com and connect it with GitHub.
-2. **New Web Service**, repo `AsadDev42/OmniSocial`,
-   **Root Directory: `backend`**.
-3. Build command: `npm install` — Start command: `npm start`.
-4. In Environment, first add these required vars:
+GitHub Pages runs the browser app, not the Node.js backend. The demo can stay
+live without a backend. Do not send workspace data or originals to a temporary
+disk. [Render Free web services](https://render.com/docs/free) erase local
+files on restart, redeploy and spin-down; the [persistent-disk option](https://render.com/docs/disks)
+is not free. Do not sign up for a paid plan as part of this launch.
 
-   | Var | Value |
-   |---|---|
-   | `NODE_ENV` | `production` |
-   | `HOST` | `0.0.0.0` (without this the backend will not open from outside) |
-   | `JWT_SECRET` | a long random string, at least 32 characters |
-   | `TOKEN_ENCRYPTION_KEY` | a random key of 64 hex characters. **Never change it**, if it is changed the connected accounts will ask to be connected again. Keep it safe in a password manager |
-   | `CORS_ORIGINS` | `https://asaddev42.github.io` |
-   | `TRUST_PROXY` | `1` |
-
-   Render gives `PORT` itself, do not set it. How to make the secrets
-   is written in `backend/.env.example`.
-5. Deploy. You will get an address, for example
-   `https://omnisocial.onrender.com`.
-6. Open the tool, and in the Backend part of the Library enter that address,
-   your email and a password, and press **Create account**, then
-   **Send data to server**.
-7. Now add the publish vars and deploy again:
-
-   | Var | Value |
-   |---|---|
-   | `BULKPUBLISH_API_KEY` | the key from Step 2, only here |
-   | `BULKPUBLISH_OWNER_USER_ID` | your user's id in the backend. The first account is usually `1`, but do not enter it by guessing — after logging in, have the assistant confirm the id. If this is empty, the scheduler deliberately publishes no post, and everything stays copy-paste |
-
-8. Optional vars, only if needed: `BULKPUBLISH_API_URL`,
-   `BULKPUBLISH_CONNECT_URL`, `BULKPUBLISH_REFRESH_URL`,
-   `BULKPUBLISH_VERIFY_URL`, `UPLOAD_POST_*`, `ANALYTICS_API_URL`,
-   `ANALYTICS_API_KEY`, `AUTH_WEBHOOK_URL`, `AUTH_WEBHOOK_SECRET`.
-   Keep `ALLOW_DIRECT_TOKEN` empty. `OMNI_USER_ID` is only for the MCP on your own
-   computer, it is not needed on Render.
-   The full list is in `backend/.env.example`.
-9. After your and the team's accounts are made, set
-   `ALLOW_REGISTRATION=0` and deploy again, so that no one from outside
-   can make a new account. Note: after that only people whose account
-   already exists will be able to join the team.
-
-**Verify:** open `https://<your-address>/health` in a browser —
-a correct response should come. Then log in to the backend in the tool and send
-the data, log in on another browser/device and press **Get data from server**
-— the same posts should show up. In the Connect section, an account will show
-**Connected** only when real confirmation comes from the provider;
-pressing OK alone does not show connected, it stays pending — this is
-deliberate, a false connected is not shown.
-
-**Remember the limit:** on Render free the disk is temporary, and on restart or
-redeploy the SQLite database can be lost. So keep exporting backups
-from the tool. If you always want the database safe, the route is a persistent
-disk/volume (the Fly option in `BACKEND.md`),
-and that decision and cost will be yours.
+Use a trusted host with a writable persistent volume and follow the
+[backend release checklist](BACKEND.md#team-carousel-release-checklist).
+Use **Settings → Server settings** to point a test browser at the staging
+HTTPS URL. Verify upload, reload, Viewer download, restart and restore with
+fictional workspace data before moving any workspace across. A healthy
+endpoint alone does not prove persistence. Keep provider credentials unset
+until the storage and permission checks pass; live publishing requires a
+separate provider test.
 
 ## Step 4 — Sitemap in Google Search Console and Bing
 

@@ -367,6 +367,7 @@
   .an-table tr.sel td:first-child,.an-table tr[aria-selected="true"] td:first-child{box-shadow:inset 2px 0 0 var(--color-accent)}
   .an-table tr.sel button.plain,.an-table tr[aria-selected="true"] button.plain{color:var(--color-accent-hover)}
   .an-table button.plain{padding:0;font-size:var(--text-base);color:var(--color-text);font-weight:var(--weight-medium);border-radius:var(--radius-control)}
+  .an-table td:first-child button.plain{max-inline-size:clamp(12rem,24vw,22rem);text-align:start;white-space:normal;overflow-wrap:anywhere}
   @media(max-width:760px){.an-grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}.an-card{padding:var(--space-4)}}
 
   /* Requirements redesign (2026-12-12): 19 platforms ke hisaab se tartib */
@@ -1068,3 +1069,13 @@ h1,.pagetitle,.sectitle{font-weight:var(--weight-medium)}
 
 .queue-carousel-assets { overflow-wrap: anywhere; padding-inline-start: var(--space-5, 20px); }
 .queue-carousel-assets li + li { margin-block-start: var(--space-1, 4px); }
+.team-carousel-preview { margin-block: var(--space-2); }
+.team-carousel-preview img { display: block; max-inline-size: 100%; max-block-size: 220px; object-fit: contain; border-radius: var(--radius-control); }
+
+/* Shared Carousel originals are attached in the saved Queue draft, not the local picker. */
+.team-carousel-media .media-dropzone-head,
+.team-carousel-media #p-media-file,
+.team-carousel-media #composer-media-quota,
+.team-carousel-media #media-lib-tray,
+.team-carousel-media #composer-ig-grid-panel { display: none; }
+.team-carousel-media .media-dropzone:not(:has(.carousel-strip:not([hidden]))) { display: none; }

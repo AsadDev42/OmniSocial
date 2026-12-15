@@ -143,3 +143,69 @@ Dec 15: Settings backup and restore now disclose that IndexedDB/OPFS originals a
 
 ### Manual Carousel handoff
 The Compose → Queue browser journey checks exact ordered original downloads and unchanged post status, including an edit that leaves one slide and returns to the single-file control. The journey does not establish hosted storage or provider delivery.
+
+### Team Carousel originals
+
+Run scripts/qa_hosted_carousel_originals.py against real disposable loopback SQLite/auth. Verify owner mobile selection/reorder/save/reload, stale writer refusal, Viewer desktop exact downloaded bytes and no post status change. No live provider or hosted deployment is implied.
+
+### Team Carousel originals: file validation and test discovery
+
+- Product check: a PNG or JPEG that is unreadable or exceeds the image dimensions is rejected before save. The editor can remove and replace it without changing the saved carousel. This is a decoding check, not malware scanning.
+- Browser acceptance: an interrupted PNG is rejected at 390px; replacing it lets the owner reorder, save, and reload. A separate Viewer at 1440px downloads byte-identical originals in order. A stale writer at 768px cannot overwrite the current revision. The post stays Draft.
+- Backend test discovery includes the direct-publisher and MCP setup tests previously skipped by the static list. Only `*.test.js` files are counted, not fixture helpers. Real loopback and the optional in-process suite remain distinct from hosted or provider verification.
+- Not ready for a hosted release until the deployment runtime is verified with the pinned decoder and persistent SQLite storage. Larger images, video and external publishing remain outside this chunk.
+- Team Carousel in-place preview: mobile keyboard can open a selected PNG; switching preview shows only one image, and reordering updates its slide number. Viewer preview after reload uses the authorized original endpoint; closing it removes the image. External HTTPS references still open only on an explicit link click.
+
+### Local release-process check: Team Carousel
+
+- `npm run smoke:carousel-release` starts the normal entry point in production
+  mode with synthetic users and no provider configuration. On Linux x64
+  (Node 22.13.0 and 24.24.0, Sharp 0.35.6/libvips 8.18.8), saved order and exact bytes
+  survived both process restart and snapshot restore. Viewer downloads
+  stayed read-only, unauthenticated and unrelated sessions were denied,
+  allowed-origin CORS worked, and the post remained Draft.
+- Replaced the Render Free launch path for shared data. Its temporary disk
+  does not preserve the database or originals. Live HTTPS, mounted storage,
+  and backup/restore at the actual host are still release gates.
+
+### Team Carousel first-draft journey
+
+- Before: Compose advertised the local multi-file picker for Team Carousel, then rejected those files on save. An ordinary draft toast did not identify its Queue uploader. The review card offered Approve even when this format could not go Ready.
+- After: Compose names the Team limit before attachment and uses **Save draft and add slides** to open that exact draft’s **Team carousel media** dialog under Queue. Queue is still the only shared uploader. Review supports inspection and Request changes, without a Ready confirmation.
+- Verify on the real loopback app and SQLite at 390px and 1440px with synthetic Editor and Owner sessions, including a previous Queue filter that would hide the newly created draft. Exercise attachment, persistence, feedback, and ordinary Team posts. Personal Carousel retains its original file workflow. This is not hosted or provider QA.
+- The older mocked team decision browser script lacks a connected-account fixture and stops at onboarding on the unchanged parent too. Do not count it as a passing run.
+
+### Client review disclosure for Team Carousels
+
+- The owner is told before creating a link that private Team slides are not shared. The created-link dialog and signed-out review show the same limit. The link can still show the caption, first comment and a separate media link.
+- Verify with a signed-out loopback browser: see the caption and the limitation, confirm the response contains no private slide names or files, record caption approval, and confirm the Queue status stays In review. Team access and original downloads are unchanged.
+
+### Authenticated Analytics comparison on mobile
+
+- Re-ran the old page-overflow report with 28 synthetic manual snapshots synced through the real loopback backend. On this head, the page already fit 320px and 390px in both themes; do not claim the old page spill was reproduced.
+- Found a narrower usability gap: the comparison was not explicitly in the keyboard Tab order and long account names made the table 1,182px wide in this fixture. The named comparison region can now receive Tab focus and scroll with arrow keys; names wrap without clipping. The same table measured 752px on both tested mobile widths, without widening the page.
+- Verified at 320px, 390px and 1440px in dark and light themes: account selection, editable record, filtered CSV and manual source labels. Existing long-name and Analytics scope journeys are checked separately. No provider metrics were fetched.
+
+### Server settings: one download and local ownership recovery
+
+- Fresh and switched sessions previously rendered two identical Download server data actions. The ownership warning now points to the single normal control and makes Export local backup available before download.
+- With a known different local owner, a routine upload no longer offers to send the previous account's records. Local ownership can still be assigned consciously, without sending anything, in its own confirmation. Cancel stays the safe default.
+- Tested in Chromium at 390px and 1440px with a real loopback backend, separate synthetic owners and an intentionally interrupted download. Local backup, cancellation, retry, ownership confirmation and the confirmed replacement were exercised; no sync write to the server occurred in this journey.
+
+### Personal sync: saved account list
+
+- Saved social accounts used to be omitted from the ownership warning and a successful download only updated notes on handles already in the browser. The restored list now commits with the other browser categories, with old custom profile metadata preserved only for the same known owner. Incompatible or incomplete cross-account snapshots are rejected before replacement.
+- Verified an account-only mismatch at 390px and a saved account plus draft at 1440px. No sync upload occurred, backup contained the old handle, and the replacement handle and its note survived reload. Account restoration is not provider authorization.
+
+### Team invite recovery: new users and two tabs
+
+- Open registration: a new synthetic account creates its login and joins from
+  the invitation on real loopback SQLite. A second tab still gets a rejected
+  acceptance for the consumed token; the app verifies existing membership
+  separately and opens the appropriate workspace without redeeming again.
+- Closed registration: a new synthetic user gets an explicit owner-assisted
+  recovery notice that survives reload in their tab. The password does not
+  remain in the form, the invitation remains available, and nothing retries
+  automatically. A pre-existing account can sign in and accept as usual.
+- Verified these four combinations at 390px and 1440px, without changing the
+  server registration policy, triggering mail, or testing a provider.

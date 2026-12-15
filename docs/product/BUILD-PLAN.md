@@ -63,3 +63,13 @@ The scoped completion package adds precise provider account selection, WhatsApp 
 Check clean-browser Accounts → Compose → add → reload; manual Inbox → WhatsApp → back; and rejection of incomplete Carousel media before delivery. Preserve previous account lists, Calendar, the existing theme, and draft media. Remaining chunks: hosted Carousel asset round trip and real provider Inbox replies.
 
 Dec 15: Settings backup and restore now disclose that IndexedDB/OPFS originals are excluded; saved previews and links may transfer. Clean-browser restore and cancellation verified at 390/1440. Portable original bytes and hosted multi-device assets remain open.
+
+### Team Carousel originals
+
+The scoped Team Carousel original path is integrated in draft PR #11. Preserve local Compose and Calendar. Still needed: deployed hosted proof, larger files and video, portable binary backup, and separately validated provider delivery.
+
+### Dec 15 release candidate and remaining gates
+
+Team Carousel portable JSON recovery is verified per post on isolated browsers; it is not a whole-workspace backup. Keep private images out of the public client link. A hosted restart and restore, larger files, video and provider publishing still need separate evidence.
+
+The local Ads planner's next gate is a truthful draft, approval, results and recovery round trip. A local approval is not approval from a hosted workspace owner and does not contact an ad provider. Keep live Meta Inbox, hosted account sync, real provider publishing and the final four-tool parity exercise separate from this QA.

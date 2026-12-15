@@ -106,3 +106,31 @@ Implementation: empty fresh Accounts, direct manual Inbox route, and a guard aga
 Dec 15: Settings backup and restore now disclose that IndexedDB/OPFS originals are excluded; saved previews and links may transfer. Clean-browser restore and cancellation verified at 390/1440. Portable original bytes and hosted multi-device assets remain open.
 
 Dec 15: Library Download original must return exact original bytes. After metadata-only restore, the same action reports an unavailable original instead of downloading a preview with the original name.
+
+### Team Carousel originals
+
+Draft PR #11 now includes bounded Team PNG/JPEG byte storage and a Queue tool. This is not deployed and does not enable automatic Carousel delivery.
+
+### Local Ads planner
+
+Campaign changes no longer report success when browser storage fails. A stale tab cannot overwrite the newer saved list, and the 200-item limit no longer evicts an old campaign. Local spend-cap approval is labelled as planning only. No ad connection, launch, spend, or hosted approval was added.
+
+### Offline marketing presentation
+
+Public redesign styling and screenshots now survive a dropped connection after initial setup. The core app does not require successful download of every public screenshot to install. See [offline browser QA](QA-OFFLINE-WEBSITE.md). No release or external connection.
+
+### DM simulation and real Contacts
+
+The AI DM sandbox and multi-turn Flow Builder now preview test outcomes without writing Contacts. Trigger, lead capture, STOP, handoff and late model responses were tested at mobile and desktop widths. Existing contacts are untouched; no migration or external message. [Evidence](QA-DM-SIMULATION-ISOLATION.md).
+
+### DM draft save and recovery
+
+The Flow Builder reports storage failures and stale tabs instead of claiming a save. Provider tests do not save configuration. Reset and deletion require confirmation, and a new flow cannot silently exceed the existing local limit. [Browser evidence](QA-DM-FLOW-SAVE.md).
+
+### Local lead tests and exported visual forms
+
+Supersedes the earlier test-lead-to-CRM path: test details are not written to Contacts or project data. The local page and variant test counters update only after a successful write. Exported forms without destinations cannot submit; configured form submission was verified using an isolated local endpoint. [Browser evidence](QA-SITE-LEAD-BOUNDARY.md).
+
+### Linked website and funnel download
+
+Download project ZIP produces a static index and linked HTML companions. This preserves the active funnel variants, does not upload or alter drafts, and does not launch an A/B experiment or a hosted website. [Browser evidence](QA-SITE-PROJECT-EXPORT.md).

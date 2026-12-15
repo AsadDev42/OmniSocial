@@ -278,7 +278,7 @@ const PROMPTS=[
  ["LinkedIn post","Write a LinkedIn post about my experience in plain English. Keep it brief and end with a question."],
  ["Outreach DM","Write a short English message to this brand. Open with Hello, mention one verified issue and close with a low-pressure invitation."]];
 const _debTimers={};function debouncedRender(fn){clearTimeout(_debTimers[fn]);_debTimers[fn]=setTimeout(()=>window[fn]&&window[fn](),180);}
-const STORAGE_DATA_KEYS=["sm-posts","sm-outreach","sm-outreach-opt-outs","sm-stats","sm-bio","sm-notes","sm-connected","sm-custom","sm-media","sm-inbox","sm-employees","sm-assign"];
+const STORAGE_DATA_KEYS=["sm-posts","sm-outreach","sm-outreach-opt-outs","sm-stats","sm-bio","sm-notes","sm-connected","sm-custom","sm-media","sm-inbox","sm-employees","sm-assign","sm-accounts-list"];
 let storageRecoveryPending=false,storageReadBlocked=false,storageRecovered=false;
 const unreadableStorage=new Set();
 const STORAGE_MAP_KEYS=new Set(["sm-notes","sm-connected","sm-assign"]);
@@ -793,10 +793,10 @@ function persistRows(pairs){
   try{localStorage.removeItem("sm-save-marker");clean();return true;}
   catch(error){storageRecoveryPending=true;storageError(error);return false;}
 }
-function saveAll(){
+function saveAll(extraRows=[]){
   /* Cycle 6 (213) + Cycle 23 (616): journal only changed records, use consistent startup recovery. */
   const pairs=[["sm-posts",posts],["sm-outreach",outreach],[OUTREACH_BLOCK_KEY,outreachBlocks],["sm-stats",stats],["sm-bio",bio],["sm-notes",notes],["sm-connected",connected],["sm-custom",customItems],["sm-media",mediaLinks],["sm-inbox",inbox],["sm-employees",employees],["sm-assign",assignees]];
-  return persistRows(pairs);
+  return persistRows([...pairs,...extraRows]);
 }
 function preserveFocus(fn){const a=document.activeElement;const key=a&&a.dataset?a.dataset.fkey:null;fn();
   if(key){const el=document.querySelector('[data-fkey="'+key+'"]');if(el)el.focus({preventScroll:true});}}
@@ -1028,9 +1028,9 @@ function inviteServer(raw){
     return u.origin+u.pathname.replace(/\/+$/,"").replace(/\/api$/i,"");
   }catch(e){return "";}
 }
-function inviteContext(ws,token,server,until){
+function inviteContext(ws,token,server,until,registrationClosed=false){
   return serverId(ws)&&typeof token==="string"&&/^[A-Za-z0-9_-]{8,200}$/.test(token)
-    &&Number(until)>Date.now()?{ws:serverId(ws),token,server:inviteServer(server),until:Number(until)}:null;
+    &&Number(until)>Date.now()?{ws:serverId(ws),token,server:inviteServer(server),until:Number(until),registrationClosed:registrationClosed===true}:null;
 }
 function inviteAction(area,label,handler){
   const button=document.createElement("button");button.type="button";button.className="ghost small";
@@ -1042,7 +1042,16 @@ function clearIncomingInvite(){
   for(const id of ["team-accept-ws","team-accept-token"])document.getElementById(id).value="";
   paintIncomingInvite();
 }
+function paintInviteRegistration(){
+  const notice=document.getElementById("invite-registration-note"),register=document.getElementById("be-register-btn");
+  if(!notice||!register)return;
+  const closed=!!incomingInvite?.registrationClosed&&!!incomingInvite.server&&
+    incomingInvite.server===inviteServer(document.getElementById("be-url").value);
+  notice.hidden=!closed;
+  register.textContent=closed?"Retry account creation":"Create account";
+}
 function paintIncomingInvite(){
+  paintInviteRegistration();
   const det=document.getElementById("team-accept-details");
   let panel=document.getElementById("invite-landing-note");
   if(!panel){panel=document.createElement("div");panel.id="invite-landing-note";det.appendChild(panel);}
@@ -1056,19 +1065,20 @@ function paintIncomingInvite(){
   const current=backend.token?backend.email:"";
   info.textContent=(incomingInvite?"Invitation for workspace "+incomingInvite.ws+". ":"")+
     (incomingInvite?.server?"Server: "+incomingInvite.server+". ":"")+
-    (current?"Signed in as "+current+". Use the email named on the invitation.":"Sign in or create an account using the email named on the invitation.");
+    (current?"Signed in as "+current+". Use the email named on the invitation.":incomingInvite?.registrationClosed?"Sign in with the email named on the invitation. Account creation on this server was closed.":"Sign in or create an account using the email named on the invitation.");
   panel.appendChild(info);
   if(incomingInvite&&!current){
     const recovery=document.createElement("p");recovery.className="sub";
     recovery.textContent="If this server does not allow account creation and you do not already have an account, contact the person who invited you to arrange access. Keep this invitation link so you can return after signing in.";
     panel.appendChild(recovery);
   }
-  inviteAction(panel,current?"Use another account":"Sign in or create account",async()=>{
+  inviteAction(panel,current?"Use another account":incomingInvite?.registrationClosed?"Sign in to invited account":"Sign in or create account",async()=>{
     const given=incomingInvite?.server;
     if(given&&given!==inviteServer(backend.url)
       &&!(await askConfirm("Use the invitation’s server in Settings? "+given+" Only enter your password if you trust this address.",{safeDefault:true})))return;
     openSettings();
     if(given)document.getElementById("be-url").value=given;
+    paintInviteRegistration();
     requestAnimationFrame(()=>document.getElementById("be-email").focus({preventScroll:true}));
   });
   if(incomingInvite)inviteAction(panel,"Dismiss invitation",()=>{clearIncomingInvite();det.open=false;});
@@ -1076,13 +1086,16 @@ function paintIncomingInvite(){
 function restoreIncomingInvite(){
   if(!incomingInvite){
     try{const d=JSON.parse(sessionStorage.getItem(INVITE_LANDING_KEY)||"null");
-      if(d)incomingInvite=inviteContext(d.ws,d.token,d.server,d.until);}catch(e){}
+      if(d)incomingInvite=inviteContext(d.ws,d.token,d.server,d.until,d.registrationClosed);}catch(e){}
   }
   if(!incomingInvite)return;
   if(incomingInvite.until<=Date.now()){clearIncomingInvite();return;}
   document.getElementById("team-accept-ws").value=incomingInvite.ws;
   document.getElementById("team-accept-token").value=incomingInvite.token;
   document.getElementById("team-accept-details").open=true;
+  const inviteAddress=document.getElementById("be-url");
+  if(currentSection==="settings"&&!backend.token&&incomingInvite.registrationClosed&&
+    incomingInvite.server&&inviteAddress&&!inviteAddress.value.trim())inviteAddress.value=incomingInvite.server;
   paintIncomingInvite();
   requestAnimationFrame(()=>{
     if(currentSection!=="team"||!incomingInvite)return;
@@ -1095,7 +1108,9 @@ function applyInviteHash(){
   const h=location.hash||"";
   if(!h.startsWith("#team?"))return false;
   const q=new URLSearchParams(h.slice(6)),suggested=q.get("be");
-  const next=inviteContext(q.get("invite_ws"),q.get("invite_token"),suggested,Date.now()+30*60*1000);
+  const sameLink=incomingInvite?.token===q.get("invite_token")&&String(incomingInvite.ws)===q.get("invite_ws")&&
+    incomingInvite.server===inviteServer(suggested);
+  const next=inviteContext(q.get("invite_ws"),q.get("invite_token"),suggested,Date.now()+30*60*1000,sameLink&&incomingInvite.registrationClosed);
   if(!next||(suggested&&!next.server)){clearIncomingInvite();openSection("team",{mode:"replace"});toast("This invitation link is incomplete or uses an invalid server address.");return true;}
   incomingInvite=next;
   try{sessionStorage.setItem(INVITE_LANDING_KEY,JSON.stringify(next));}catch(e){}
@@ -1112,7 +1127,8 @@ function followSectionLocation(force=false){
   const more=document.getElementById("more-sheet");
   if(history.state?.omniMore&&matchMedia("(max-width:760px)").matches){queueMicrotask(()=>{if(history.state?.omniMore)showMoreSheet();});}
   else if(more.open)more.close();
-  if(route==="team")restoreIncomingInvite();
+  if(route==="team"||route==="settings")restoreIncomingInvite();
+  if(route==="settings")paintInviteRegistration();
 }
 window.addEventListener("popstate",()=>followSectionLocation());
 window.addEventListener("hashchange",()=>followSectionLocation());
@@ -1289,6 +1305,17 @@ function downloadQueueSlide(id,index){
     return toast("No downloadable file is saved for this slide.");
   return window.OmniComposerMedia.downloadFullAsset(item.assetId,item.src,item.name);
 }
+function openHostedCarousel(id){
+  const post=posts.find(p=>p.id===id);
+  if(!post?.server_id||!post.workspace_id||post.post_type!=="carousel"||!backend.token||!workspaceRole(post.workspace_id))return;
+  window.OmniHostedCarousel?.open({
+    postId:post.server_id,
+    mayEdit:canEditPost(post)&&["draft","review"].includes(post.status),
+    session:personalSyncScope,
+    request:beFetch,
+    confirmDiscard:message=>askConfirm(message,{safeDefault:true}),
+  });
+}
 function postHTML(p,selectable){
   /* Cycle 30 (759): 70,000 wala caption queue/dashboard mein poora
      nahi chapta, mobile sust ho jata tha. Poora Edit/Copy for details. */
@@ -1306,8 +1333,9 @@ function postHTML(p,selectable){
   const shownComment=p.comment&&charCount(p.comment)>300?sliceChars(p.comment,300)+"…":p.comment;
   const next=p.status==="draft"?"review":p.status==="review"?"ready":p.status==="ready"?"posted":"draft";
   const statusBlock=teamStatusBlock(p,next);
+  const teamCarousel=!!p.workspace_id&&p.post_type==="carousel";
   const reviewContext=messageOnly?WHATSAPP_DRAFT_ONLY:p.status!=="review"?"":p.workspace_id
-    ?"Workspace review. "+(statusBlock||"An admin or owner can review this post and mark it ready.")
+    ?"Workspace review. "+(statusBlock||(teamCarousel?"Review the shared slides and request changes here. Automatic publishing is not available.":"An admin or owner can review this post and mark it ready."))
     :"Local review marker. No reviewer was notified.";
   const teamDecision=!!p.workspace_id&&p.status==="review"&&!statusBlock;
   const lastReviewDecision=p.workspace_id&&p.status==="draft"
@@ -1338,8 +1366,9 @@ function postHTML(p,selectable){
     ${manualReady&&p.comment?`<button type="button" class="plain" data-act="copyManualComment" data-ev="click" data-args='[${numId(p.id)}]'>Copy first comment</button>`:""}
     ${manualUrl?`<a class="plain" href="${esc(manualUrl)}" target="_blank" rel="noopener noreferrer">Open account</a>`:manualReady?'<span class="desc">No exact profile link saved</span>':""}
     <button type="button" class="plain" data-act="editPost" data-ev="click" data-args='[${numId(p.id)}]'>${!editable?"View post":p.workspace_id&&p.status==="review"&&!statusBlock?"Review post":"Edit"}</button>
+    ${selectable&&p.workspace_id&&p.server_id&&p.post_type==="carousel"&&workspaceRole(p.workspace_id)?`<button type="button" class="plain" aria-haspopup="dialog" data-act="openHostedCarousel" data-ev="click" data-args='[${numId(p.id)}]'>Team carousel media</button>`:""}
     ${messageOnly?waComposerLink:""}
-    ${teamDecision?`${messageOnly?"":`<button type="button" class="plain" data-act="decideTeamReview" data-ev="click" data-args='[${numId(p.id)},"approve","$this"]'>Approve</button>`}<button type="button" class="plain" data-act="decideTeamReview" data-ev="click" data-args='[${numId(p.id)},"changes","$this"]'>Request changes</button>`:""}
+    ${teamDecision?`${messageOnly||teamCarousel?"":`<button type="button" class="plain" data-act="decideTeamReview" data-ev="click" data-args='[${numId(p.id)},"approve","$this"]'>Approve</button>`}<button type="button" class="plain" data-act="decideTeamReview" data-ev="click" data-args='[${numId(p.id)},"changes","$this"]'>Request changes</button>`:""}
     ${heldDelivery?`<button type="button" class="plain" data-act="viewDeliveryStatus" data-ev="click" data-args='[${serverId(p.server_id)}]'>Review delivery</button>`:""}
     ${!messageOnly&&!statusBlock&&!teamDecision&&!heldDelivery?`<button type="button" class="plain" data-fkey="post-status-${numId(p.id)}" data-act="cycleStatus" data-ev="click" data-args='[${numId(p.id)}]'>${statusLabel}</button>`:""}
     ${editable?`<button type="button" class="plain" aria-haspopup="menu" aria-expanded="false" data-act="toggleMore" data-ev="click" data-args='["$this",${numId(p.id)}]'>More</button>
@@ -1728,7 +1757,7 @@ function paintTzHint(){
   el.textContent=date?(clockProblem(schedule)||("Schedule: "+date+" · "+scheduleLabel(schedule)))
     :"Scheduled times use "+tz+". If no time is set, Ready posts use 09:00.";
 }
-function resetComposerSettings(){
+function resetComposerSettings({keepDraftSlides=false}={}){
   draftMediaNeedsReattach=false;
   localMediaName="";mediaRevision++;
   // Post save ke baad agli post chup chaap purani setting mein na jaye:
@@ -1741,7 +1770,7 @@ function resetComposerSettings(){
   extraVariantsCache={};renderExtraVariants({});
   const typeEl=document.getElementById("p-type");if(typeEl)typeEl.value="post";
   const fileEl=document.getElementById("p-media-file");if(fileEl)fileEl.value="";
-  if(window.OmniComposerMedia)window.OmniComposerMedia.clear();
+  if(window.OmniComposerMedia)window.OmniComposerMedia.clear({keepDraftSlides});
   const wsEl=document.getElementById("p-workspace");if(wsEl){wsEl.value="";wsEl.dataset.draftScope="";}
   renderComposerAssignee("");
   try{localStorage.removeItem("sm-composer-workspace")}catch(e){}
@@ -1978,8 +2007,14 @@ function switchComposerDraftScope(){
   if(draft)toast(target?"Workspace draft restored.":"Personal draft restored.");
 }
 function restoreStashOrClear(stash){
-  resetComposerSettings();
-  if(stash&&draftHasContent(stash)){applyComposerDraft(stash);saveComposerDraft();return true;}
+  const restoreSlides=!stash?.workspace&&stash?.draftSlides?.items?.length;
+  resetComposerSettings({keepDraftSlides:Boolean(restoreSlides)});
+  if(stash&&draftHasContent(stash)){
+    applyComposerDraft(stash);
+    if(restoreSlides)window.OmniComposerMedia?.restoreDraftState(stash.draftSlides);
+    saveComposerDraft();
+    return true;
+  }
   clearComposerDraftStorage();
   document.getElementById("p-text").value="";
   updateCount();renderPreview();paintDraftState();paintComposerReview();renderNavCounts();
@@ -2049,13 +2084,29 @@ function paintComposerReview(){
   if(!btn||!status)return;
   const workspace=document.getElementById("p-workspace");
   const team=!!workspace.value,role=workspaceRole(workspace.value);
+  const teamCarousel=team&&document.getElementById("p-type").value==="carousel";
+  const newTeamCarousel=teamCarousel&&!editId;
+  const source=editId?posts.find(p=>p.id===editId):null;
+  const carouselHelp=document.getElementById("team-carousel-help");
+  document.getElementById("composer-media-field")?.classList.toggle("team-carousel-media",teamCarousel);
+  const localMediaHelp=document.getElementById("personal-media-hint");
+  if(localMediaHelp)localMediaHelp.hidden=teamCarousel;
+  if(carouselHelp){
+    carouselHelp.hidden=!teamCarousel;
+    if(teamCarousel)carouselHelp.textContent=newTeamCarousel
+      ?"Save a team draft, then add 2–10 PNG or JPEG slides in Queue. You can preview and download them; automatic publishing is not available."
+      :"Add, reorder, or preview shared slides in Queue → Team carousel media. Automatic publishing is not available.";
+  }
+  if(newTeamCarousel)status.value="draft";
   const messageOnly=isMessageOnly(document.getElementById("p-platform").value);
   document.getElementById("wa-compose-next").hidden=!messageOnly;
   const locked=team&&!["owner","admin","editor"].includes(role);
   btn.disabled=locked;
   status.disabled=locked;
-  for(const option of status.options)option.disabled=(messageOnly&&option.value!=="draft")||(role==="editor"&&["ready","posted"].includes(option.value));
-  const source=editId?posts.find(p=>p.id===editId):null;
+  for(const option of status.options)option.disabled=(messageOnly&&option.value!=="draft")||
+    (newTeamCarousel&&option.value!=="draft")||
+    (teamCarousel&&["ready","posted"].includes(option.value)&&option.value!==source?.status)||
+    (role==="editor"&&["ready","posted"].includes(option.value));
   for(const option of workspace.options)option.disabled=!!source?.workspace_id&&!workspaceManager(source.workspace_id)&&Number(option.value)!==Number(source.workspace_id);
   const wsHint=document.getElementById("ws-hint");
   if(locked)wsHint.textContent=role==="viewer"?"You have view-only access. Choose Personal or a workspace where you can edit.":"Workspace permissions are not loaded. Choose Personal or check Team.";
@@ -2064,7 +2115,7 @@ function paintComposerReview(){
   else wsHint.textContent=backend.token?"Personal posts are separate from shared workspaces.":"Sign in to use a team workspace. Until then, posts are personal.";
   const review=status.value==="review";
   const prior=editId?posts.find(p=>p.id===editId):null;
-  btn.textContent=messageOnly?"Save message draft":editId&&(!review||prior?.status==="review")?"Save changes"
+  btn.textContent=messageOnly?"Save message draft":newTeamCarousel?"Save draft and add slides":editId&&(!review||prior?.status==="review")?"Save changes"
     :review?(team?"Submit for review":"Save for local review"):editId?"Save changes":"Add to queue";
   const hint=document.getElementById("p-assignee-hint");
   hint.textContent=team
@@ -2207,6 +2258,12 @@ async function addPostInner(){
   if(wsId&&pendingAssigneeChoice?.value)
     return fieldError("Wait for the workspace assignee to load, or reopen this draft.",assigneeField);
   const carouselItems=window.OmniComposerMedia?.getItems()||[];
+  const teamCarousel=!!wsId&&document.getElementById("p-type").value==="carousel";
+  const startTeamCarousel=teamCarousel&&!editingPost;
+  if(startTeamCarousel&&statusVal!=="draft")
+    return fieldError("Save this Team Carousel as Draft and add its slides before team review.",document.getElementById("p-status"));
+  if(teamCarousel&&(carouselItems.length>1||/^data:/i.test(mediaEl.value.trim())||carouselItems.some(item=>item.assetId)))
+    return fieldError("These files are stored in this browser. Switch to Personal to keep them here, or remove them and add shared copies in Queue.",document.getElementById("remove-media").hidden?document.getElementById("p-workspace"):document.getElementById("remove-media"));
   if(carouselItems.length>1&&(wsId||editingPost?.server_id))
     return fieldError("This workspace or synced post supports one media link. Keep one slide, or start a new Personal draft to keep all slides on this device.",document.getElementById("media-add-slides"));
   const data={platform:plat,account:accountVal,date:dateVal,time:timeVal||(statusVal==="ready"?"09:00":""),status:statusVal,
@@ -2240,7 +2297,7 @@ async function addPostInner(){
       if(!(await askConfirm("Approve this team post for "+data.platform+" ("+data.account+") on "+data.date+" at "+data.time+" "+data.timezone+"? It will be Ready, not Posted.",{safeDefault:true})))return;
     }
     if(data.status==="posted"&&!keepingPosted&&!(await askConfirm(postedConfirmation(data),{safeDefault:true})))return;
-    const btn=document.getElementById("add-post-btn");btn.disabled=true;
+    const btn=document.getElementById("add-post-btn"),saveScope=personalSyncScope();btn.disabled=true;
     try{
       const payload={platform:data.platform,account:data.account,text:data.text,comment:data.comment,
         media:data.media,date:data.date,time:data.time,status:data.status,recycle:data.recycle,post_type:data.post_type,timezone:data.timezone,history:JSON.stringify(data.history),variants:JSON.stringify(data.variants), /* Cycle 15 (399) */
@@ -2279,7 +2336,21 @@ async function addPostInner(){
       const teamRestored=restoreStashOrClear(teamStash);
       renderPosts();renderDash();
       const reviewSaved=wsId&&data.status==="review";
-      toast((reviewSaved?"Team post saved for review. An admin or owner can find it in the workspace queue."
+      if(startTeamCarousel&&saveScope===personalSyncScope()&&currentSection==="composer"){
+        openSection("queue");
+        const selector='#posts [data-post-id="'+numId(localPost.id)+'"] button[data-act="openHostedCarousel"]';
+        let entry=document.querySelector(selector);
+        if(!entry){
+          clearQueueFilters(false);
+          document.getElementById("q-workspace").value=String(wsId);
+          document.getElementById("q-sort").value="new";
+          saveQueueEntry();renderPosts();
+          entry=document.querySelector(selector);
+        }
+        entry?.focus();
+        openHostedCarousel(localPost.id);
+        toast("Team draft saved. Add shared slides to this draft.");
+      }else toast((reviewSaved?"Team post saved for review. An admin or owner can find it in the workspace queue."
         :wsId?"Team post saved ("+STATUS_LABEL[data.status]+")":"Post moved to Personal.")
         +(teamRestored?" Previous draft restored.":"")+(assigneeSaved?"":" The local assignment was not saved."),
         reviewSaved?()=>editPost(localPost.id):undefined,"Open post");
@@ -2338,7 +2409,10 @@ async function editPost(id){
     openSection("composer");document.getElementById("p-text").focus();return;
   }
   if(composerEditChanged()&&!(await askConfirm("Leave the post you are editing and open this one? Unsaved changes to the current post will be lost.",{safeDefault:true})))return;
-  if(!editId)preEditDraft=collectComposerDraft();
+  if(!editId){
+    preEditDraft=collectComposerDraft();
+    if(!preEditDraft.workspace)preEditDraft.draftSlides=window.OmniComposerMedia?.captureDraftState();
+  }
   fieldError("");
   editId=id;document.getElementById("cancel-edit").hidden=false;
   document.getElementById("add-post-btn").textContent="Save changes";
@@ -2422,7 +2496,7 @@ async function editPostResult(id){
   renderPosts();renderDash();toast("Result saved.");
 }
 const shareCreationInProgress=new Set();
-function showCreatedShareLink(link,expiry){
+function showCreatedShareLink(link,expiry,{privateSlides=false}={}){
   let dlg=document.getElementById("share-created");
   if(!dlg){
     dlg=document.createElement("dialog");dlg.id="share-created";dlg.className="ask";
@@ -2444,7 +2518,9 @@ function showCreatedShareLink(link,expiry){
     document.body.append(dlg);
   }
   const input=dlg.querySelector("input");
-  dlg.querySelector("[data-link-scope]").textContent="Expires "+expiry+". Anyone with the link can review this post. Copy it before closing; it will not be shown again.";
+  dlg.querySelector("[data-link-scope]").textContent="Expires "+expiry+". "+(privateSlides
+    ?"Anyone with the link can leave feedback, but Team Carousel slides are not shared. "
+    :"Anyone with the link can review this post. ")+"Copy it before closing; it will not be shown again.";
   input.value=link;
   if(!dlg.open)dlg.showModal();
   input.focus();input.select();
@@ -2459,8 +2535,12 @@ async function sharePostLink(id){
   if(shareCreationInProgress.has(lock))return;
   shareCreationInProgress.add(lock);
   try{
+    const privateSlides=!!p.workspace_id&&p.post_type==="carousel";
+    const reviewScope=privateSlides
+      ?"Anyone with the link can review the caption, first comment and any separate media link. The Team Carousel slides stay private."
+      :"Anyone with the link can see the caption and media and leave a decision.";
     if(!(await askConfirm("Create a 14-day client review link for "+p.platform+(p.account?" ("+p.account+")":"")+
-      "? Anyone with the link can see the caption and media and leave a decision. Client feedback will not schedule or publish the post. The link is shown once.",{safeDefault:true})))return;
+      "? "+reviewScope+" Client feedback will not schedule or publish the post. The link is shown once.",{safeDefault:true})))return;
     if(!current())return;
     const d=await beFetch("/api/posts/"+serverId+"/share",{method:"POST",body:JSON.stringify({days:14,feedback_only:true})});
     if(!current())return;
@@ -2470,7 +2550,7 @@ async function sharePostLink(id){
       return toast("The server did not confirm a feedback-only link. Update the server before sharing.");
     }
     const link=location.origin+location.pathname+"?share="+encodeURIComponent(d.token)+"&be="+encodeURIComponent(server);
-    showCreatedShareLink(link,String(d.expires_at||"").slice(0,10));
+    showCreatedShareLink(link,String(d.expires_at||"").slice(0,10),{privateSlides});
     loadShareLinks();
   }catch(e){if(current())toast("Could not create a feedback-only review link. Check your server and try again.");}
   finally{shareCreationInProgress.delete(lock);}
@@ -2617,6 +2697,7 @@ async function decideTeamReview(id,decision,button){
   const p=posts.find(item=>item.id===id);
   if(!p?.workspace_id||!p.server_id||p.status!=="review"||!["approve","changes"].includes(decision))return;
   if(decision==="approve"&&isMessageOnly(p.platform))return toast(WHATSAPP_DRAFT_ONLY);
+  if(decision==="approve"&&p.post_type==="carousel")return toast("Team Carousels cannot be marked ready for automatic publishing.");
   const blocked=teamStatusBlock(p,"ready");
   if(blocked)return toast(blocked);
   const key=p.server_id;
@@ -3810,6 +3891,7 @@ async function loadWorkspaces(){
   return workspaces;
 }
 async function switchWorkspace(id){
+  window.OmniHostedCarousel?.leave();
   window.OmniWhatsAppInbox?.leave();
   connections=[];loadSeq.connections++;workspaceId=+id||null;refreshWorkspaceEntry();teamOwnerInfo=null;teamMembers=[];paintInviteOut();
   try{workspaceId?localStorage.setItem("sm-workspace-id",String(workspaceId)):localStorage.removeItem("sm-workspace-id")}catch(e){}
@@ -4112,15 +4194,36 @@ async function acceptInviteInner(){
   if(!backend.token)return toast("Sign in or create an account with the intended email first.");
   if(incomingInvite?.server&&incomingInvite.server!==inviteServer(backend.url))
     return toast("This invitation is for a different server. Use the server shown in the invitation.");
-  const scope=inviteScope();
+  const scope=personalSyncScope(),epoch=authEpoch;
+  const isCurrent=()=>scope===personalSyncScope()&&epoch===authEpoch&&
+    document.getElementById("team-accept-ws").value.trim()===wsId&&
+    document.getElementById("team-accept-token").value.trim()===token;
+  const openJoinedWorkspace=async (role,already)=>{
+    clearIncomingInvite();document.getElementById("team-accept-details").open=false;
+    if(currentSection==="team")history.replaceState(null,"","#team");
+    await switchWorkspace(wsId);
+    if(scope===personalSyncScope()&&epoch===authEpoch)
+      toast((already?"You are already a member of this workspace.":"Workspace joined.")+" Your role: "+role);
+  };
   try{
     const d=await beFetch("/api/workspaces/"+wsId+"/accept",{method:"POST",body:JSON.stringify({token})});
-    if(scope!==inviteScope())return;
+    if(!isCurrent())return;
     if(!d.ok||Number(d.workspace_id)!==Number(wsId))return toast("The server did not confirm the requested workspace.");
-    workspaceId=+wsId;try{localStorage.setItem("sm-workspace-id",String(workspaceId))}catch(e){}
-    clearIncomingInvite();document.getElementById("team-accept-details").open=false;history.replaceState(null,"","#team");
-    await loadTeam();await loadConnections();toast("Workspace joined. Your role: "+d.role);
-  }catch(e){toast(e.status===400?e.message:"Could not join the workspace. Check your server and try again.");}
+    await openJoinedWorkspace(d.role,false);
+  }catch(e){
+    if(!isCurrent())return;
+    if(e.status===400){
+      try{
+        // An invitation redeemed in another tab must stay invalid. Only open
+        // the workspace if the current account independently has membership.
+        const d=await beFetch("/api/workspaces");
+        if(!isCurrent())return;
+        const membership=(d.workspaces||[]).find(w=>Number(w.id)===Number(wsId)&&["owner","admin","editor","viewer"].includes(w.role));
+        if(membership){await openJoinedWorkspace(membership.role,true);return;}
+      }catch{}
+    }
+    if(isCurrent())toast(e.status===400?e.message:"Could not join the workspace. Check your server and try again.");
+  }
 }
 const WORKSPACE_ROLE_LABEL={owner:"Owner",admin:"Admin",editor:"Editor",viewer:"Viewer"};
 const workspaceName=id=>workspaces.find(x=>Number(x.id)===Number(id))?.name||"this workspace";
@@ -4836,7 +4939,16 @@ function renderAnalytics(){
   }else detEl.innerHTML="";
   // Muqabla table: followers ke hisaab se
   const sorted=data.slice().sort((a,b)=>(b.latest?b.latest.followers:-1)-(a.latest?a.latest.followers:-1));
-  cmpEl.innerHTML=data.some(x=>x.latest)?`<table class="an-table"><caption class="sr-only">Platform analytics comparison</caption><thead><tr>
+  const hasComparison=data.some(x=>x.latest);
+  const comparisonHint=document.getElementById("analytics-comparison-hint");
+  if(comparisonHint)comparisonHint.hidden=!hasComparison;
+  if(hasComparison&&comparisonHint){
+    cmpEl.tabIndex=0;
+    cmpEl.setAttribute("role","region");
+    cmpEl.setAttribute("aria-labelledby","analytics-comparison-title");
+    cmpEl.setAttribute("aria-describedby",comparisonHint.id);
+  }else for(const attr of ["tabindex","role","aria-labelledby","aria-describedby"])cmpEl.removeAttribute(attr);
+  cmpEl.innerHTML=hasComparison?`<table class="an-table"><caption class="sr-only">Platform analytics comparison</caption><thead><tr>
     <th scope="col">Platform</th><th scope="col" class="num">Followers</th><th scope="col" class="num">Growth</th><th scope="col" class="num">Reach</th>
     <th scope="col" class="num">Engagement</th><th scope="col" class="num">Engagement %</th><th scope="col" class="num">Posts</th><th scope="col">Last record</th></tr></thead>
     <tbody>${sorted.map(({def,account,key,latest,growth,stale})=>latest?`<tr class="${analyticsPlatform===key?"sel":""}">
@@ -5447,7 +5559,7 @@ function paintComposerMedia(value){
   if(!value) localMediaName="";
   const local=/^data:/i.test(value);
   const link=document.getElementById("p-media"),remove=document.getElementById("remove-media");
-  link.hidden=local;
+  link.hidden=local||(!value&&document.getElementById("composer-media-field")?.classList.contains("team-carousel-media"));
   remove.hidden=!value&&!draftMediaNeedsReattach;
   remove.textContent=!value&&draftMediaNeedsReattach?"Continue without media":"Remove media";
   document.getElementById("attached-media").textContent=local
@@ -5462,7 +5574,7 @@ function removeComposerMedia(){
   document.getElementById("p-media-file").value="";
   if(window.OmniComposerMedia)window.OmniComposerMedia.clear();
   clearChangedComposerFieldError("p-media","remove-media");
-  renderPreview();saveComposerDraft();link.focus();toast(missing?"This post will be saved without media.":"Media removed.");
+  renderPreview();saveComposerDraft();(link.hidden?document.getElementById("team-carousel-help"):link)?.focus();toast(missing?"This post will be saved without media.":"Media removed.");
 }
 function loadMediaPreview(btn){
   const box=btn.closest(".pv-media-box");
@@ -6251,7 +6363,7 @@ async function withBusy(btn,fn){
 function beStatus(msg){const el=document.getElementById("be-status");if(el)el.textContent=msg;}
 function localDataTotal(){
   return posts.filter(p=>!p.workspace_id).length+outreach.length+stats.length
-    +bio.length+inbox.length+customItems.length+mediaLinks.length;
+    +bio.length+inbox.length+customItems.length+mediaLinks.length+personalSyncAccounts().length;
 }
 function localOwnerScope(){
   try{return localStorage.getItem("sm-local-owner")||""}catch(e){return "";}
@@ -6261,32 +6373,25 @@ function setLocalOwner(){
 }
 function paintSyncBanner(hide){
   const box=document.getElementById("sync-banner");if(!box)return;
-  if(hide||!backend.token){box.hidden=true;return;}
   const scope=(backend.url||"")+"|"+(backend.email||"");
   const owner=localOwnerScope(),total=localDataTotal();
+  const needsReview=!!backend.token&&total>0&&owner!==scope;
+  box.hidden=!!hide||!needsReview;
+  if(box.hidden)return;
   const txt=document.getElementById("sync-banner-text");
-  const clearBtn=document.getElementById("sync-clear-btn");
-  const mineBtn=document.getElementById("sync-mine-btn");
-  box.hidden=false;
-  if(total>0&&owner&&owner!==scope){
-    const prevEmail=owner.split("|").slice(1).join("|")||"another user";
-    txt.textContent="This browser contains "+total+" local items for "+prevEmail+". Upload is paused. Downloading server data replaces the local copy. You can also clear the local data or confirm that it belongs to you.";
-    if(clearBtn)clearBtn.hidden=false;
-    if(mineBtn)mineBtn.hidden=false;
-  }else if(total>0&&!owner){
-    txt.textContent="Signed in. The local data may be out of date or belong to another account ("
-      +total+" items). Check the server copy before syncing. You will be asked to confirm an upload.";
-    if(clearBtn)clearBtn.hidden=false;
-    if(mineBtn)mineBtn.hidden=false;
-  }else{
-    txt.textContent="Signed in. Download server data to get the latest saved version.";
-    if(clearBtn)clearBtn.hidden=true;
-    if(mineBtn)mineBtn.hidden=true;
-  }
+  const prevEmail=owner?owner.split("|").slice(1).join("|"):"";
+  txt.textContent=owner
+    ?"This browser contains "+total+" local items for "+(prevEmail||"another account")+
+      ". Upload is paused until you confirm ownership. Export a local backup before replacing these items with Download server data."
+    :"This browser contains "+total+" local items whose owner is unknown. Export a local backup and review the server copy before syncing.";
+  paintSyncRecovery(true);
 }
 async function clearLocalForNewUser(){
-  const total=localDataTotal();
-  if(!(await askConfirm("Clear the existing local data ("+total+" items)? You will stay signed in. Export a backup first if you need one. The page will reload.")))return;
+  if(!backend.token)return;
+  const scope=personalSyncScope(),total=localDataTotal(),owner=localOwnerScope();
+  if(!(await askConfirm("Clear the existing local data ("+total+" items)? You will stay signed in. Export a backup first if you need one. The page will reload.",{safeDefault:true})))return;
+  if(scope!==personalSyncScope()||owner!==localOwnerScope()||total!==localDataTotal())
+    return toast("The account or local data changed. Review it before clearing anything.");
   const keep=new Set(["sm-backend","sm-backend-host","sm-theme","sm-tz"]);
   Object.keys(localStorage).filter(k=>k.startsWith("sm-")&&!keep.has(k))
     .forEach(k=>localStorage.removeItem(k));
@@ -6295,9 +6400,16 @@ async function clearLocalForNewUser(){
   setTimeout(()=>location.reload(),700);
 }
 async function claimLocalData(){
-  if(!(await askConfirm("Assign this browser’s local data to "+(backend.email||"")+"? You can then upload it to this account.")))return;
-  setLocalOwner();paintSyncBanner();
-  toast("Local data assigned to this account.");
+  if(!backend.token)return;
+  const scope=personalSyncScope(),total=localDataTotal(),owner=localOwnerScope();
+  if(!(await askConfirm("Confirm that the "+total+" local items belong to "+backend.email+"? This does not upload or replace anything.",{safeDefault:true})))return;
+  if(scope!==personalSyncScope()||owner!==localOwnerScope()||total!==localDataTotal())
+    return toast("The account or local data changed. Review it before assigning ownership.");
+  setLocalOwner();
+  if(localOwnerScope()!==backend.url+"|"+backend.email)
+    return toast("This browser could not save ownership. No data was uploaded.");
+  paintSyncBanner();
+  toast("Local ownership saved. Nothing was uploaded.");
 }
 function setSync(state,msg){
   const dot=document.getElementById("sync-dot"),txt=document.getElementById("sync-text");
@@ -6318,7 +6430,9 @@ function syncDone(what){
 }
 function beSave(){return store.set("sm-backend",backend);}
 let authEpoch=0;
+document.getElementById("be-url").addEventListener("input",paintInviteRegistration);
 function clearWorkspaceSession(){
+  window.OmniHostedCarousel?.leave();
   window.OmniWhatsAppInbox?.leave();
   authEpoch++;clearWorkspaceDraftStorage();
   const composer=collectComposerDraft(),editingTeam=editId&&posts.some(p=>p.id===editId&&p.workspace_id);
@@ -6381,7 +6495,7 @@ function setBackendUrlFromInput(){
   }
   backend.url=next;
 }
-async function beFetch(path,opts){
+async function beFetch(path,opts,responseType="json"){
   const url=(backend.url||"").trim().replace(/\/$/,"");
   if(!url)throw new Error("Enter the server URL first.");
   let parsed;try{parsed=new URL(url)}catch(e){throw new Error("Enter a valid HTTPS server URL.")}
@@ -6399,7 +6513,7 @@ async function beFetch(path,opts){
   catch(e){setSync("err","The server is unreachable. Local data is safe.");
     throw new Error(e.name==="AbortError"?"The server did not respond within 30 seconds. Try again.":"The server is unreachable. Check the URL and your internet connection.")}
   finally{clearTimeout(timer)}
-  const data=await res.json().catch(()=>({}));
+  const data=res.ok&&responseType==="blob"?await res.blob():await res.json().catch(()=>({}));
   if(!noAuth&&path!=="/api/auth/logout"&&(requestToken!==backend.token||url!==(backend.url||"").trim().replace(/\/$/,"")))
     throw new Error("The server session changed. Try again after signing in.");
   if(!res.ok){
@@ -6429,6 +6543,7 @@ async function backendAuth(mode,btn){return withBusy(btn,()=>backendAuthInner(mo
 async function backendAuthInner(mode){
   setBackendUrlFromInput();
   const email=document.getElementById("be-email").value.trim().toLowerCase(); /* Cycle 21 (568) */
+  const inviteAtSubmit=incomingInvite,authAtSubmit=authEpoch,serverAtSubmit=inviteServer(backend.url);
   const pass=document.getElementById("be-pass").value;
   if(!backend.url||!email||!pass)return toast("Enter the server URL, email and password.");
   if(!(await confirmBackendHost("Your email and password")))return; /* Cycle 21 (557) */
@@ -6460,9 +6575,16 @@ async function backendAuthInner(mode){
     refreshOutreachBlocks();
     toast(mode==="register"?"Account created and signed in.":"Signed in.");
   }catch(e){
-    const hint=mode==="register"&&e.code==="registration_closed"&&incomingInvite
-      ?"Account creation is disabled on this server. If you do not have an account, contact the person who invited you. Keep your invitation link and return after you have access."
-      :e.message;
+    if(authAtSubmit!==authEpoch||serverAtSubmit!==inviteServer(backend.url))return;
+    const closed=mode==="register"&&e.code==="registration_closed"&&inviteAtSubmit&&
+      inviteAtSubmit===incomingInvite&&incomingInvite.server===serverAtSubmit;
+    if(closed){
+      incomingInvite.registrationClosed=true;
+      try{sessionStorage.setItem(INVITE_LANDING_KEY,JSON.stringify(incomingInvite));}catch(e){}
+      document.getElementById("be-pass").value="";
+      paintIncomingInvite();
+    }
+    const hint=closed?"Account creation is closed on this server. Your invitation is still saved in this tab.":e.message;
     beStatus("Request failed: "+hint);toast(hint);
   }
 }
@@ -6563,6 +6685,39 @@ const personalSyncHash=async txt=>{
       }catch(e){let h=5381;for(let i=0;i<txt.length;i++)h=((h<<5)+h+txt.charCodeAt(i))>>>0;return "djb2-"+txt.length+"-"+h;}
     };
 
+function personalSyncAccounts(){
+  const seen=new Map();
+  PLATFORMS.forEach((account,i)=>{
+    const platform=basePlatform(account.name),note=notes[i]||"";
+    // Legacy starter examples are not personal data unless the user made a note or linked the channel.
+    if(!note.trim()&&(isPlaceholderHandle(account.user)||isUnconnectedStarterAccount(account)))return;
+    const key=connKey(platform,account.user);
+    const row={platform,handle:account.user,note,connected:isConnectedAccount(platform,account.user)};
+    if(!seen.has(key))seen.set(key,row);
+    else if(!seen.get(key).note&&row.note)seen.get(key).note=row.note;
+  });
+  return [...seen.values()];
+}
+function prepareServerAccounts(rows,retainLocalLabels){
+  if(rows.length>100)throw new Error("The server has more than 100 social accounts. No browser data was replaced.");
+  const previous=new Map(retainLocalLabels?PLATFORMS.map(a=>[connKey(basePlatform(a.name),a.user),a]):[]);
+  const list=[],serverNotes={},serverMarks={},seen=new Set();
+  for(const row of rows){
+    const platform=resolvePlatform(row?.platform),handle=typeof row?.handle==="string"?row.handle.trim():"";
+    if(!platform||!window.validHandle29?.(handle)||seen.has(connKey(platform,handle)))
+      throw new Error("The server sent an invalid or duplicate social account. No browser data was replaced.");
+    const key=connKey(platform,handle),local=previous.get(key);
+    seen.add(key);
+    list.push({
+      name:local?.name||platform+" — "+sliceChars(handle.replace(/^@+/,""),42),
+      user:handle,url:local?.url||"",color:local?.color||PLATFORM_DEFS.find(def=>def.name===platform)?.color||"#888",
+    });
+    serverNotes[list.length-1]=_str(row.note,500);
+    if(row.connected===true||row.connected===1)serverMarks[key]=true;
+  }
+  connections.forEach(c=>{serverMarks[connKey(c.platform,c.handle)]=c.status==="connected";});
+  return {list,serverNotes,serverMarks:sanitizeConnected(serverMarks)}; /* Cycle 29 (746) */
+}
 function personalSyncChunks(){
     const personalPosts=posts.filter(p=>!p.workspace_id);
     return {
@@ -6585,16 +6740,7 @@ function personalSyncChunks(){
         message:x.message,reply:x.reply||"",status:x.status,received_at:x.received_at||"",message_type:x.message_type||"unknown",reply_confirmed:!!x.reply_confirmed,
         ...(x.server_id&&x.server_scope===backend.url+"|"+backend.email?{server_id:x.server_id}:{})})),
       /* Cycle 17 (473): '@handle'/'handle' duplicate account sync nahi girata */
-      accounts:(()=>{const seenAcc=new Map();
-        PLATFORMS.forEach((p,i)=>{const base=basePlatform(p.name);
-          /* Cycle 23 (621): "Account lagana hai" jaisa placeholder
-             asal account ban kar server nahi jata */
-          if(isPlaceholderHandle(p.user)&&!(notes[i]||"").trim())return;
-          const k=base+"\n"+String(p.user||"").trim().replace(/^@+/,"") /* Cycle 34 (839) */.normalize("NFC").toLowerCase(); /* Cycle 27 (705) */
-          const row={platform:base,handle:p.user,note:notes[i]||"",connected:isConnectedAccount(base,p.user)};
-          if(!seenAcc.has(k))seenAcc.set(k,row);
-          else if(!seenAcc.get(k).note&&row.note)seenAcc.get(k).note=row.note;});
-        return [...seenAcc.values()];})()
+      accounts:personalSyncAccounts()
     };
 }
 let personalSyncInProgress=false;
@@ -6618,13 +6764,18 @@ async function backendPushInner(){
   const switched=personalSyncScope(),sessionStillCurrent=()=>switched===personalSyncScope();
   {const scope=(backend.url||"")+"|"+(backend.email||""),owner=localOwnerScope(),total=localDataTotal();
    if(total>0&&owner!==scope){
-     const prevEmail=owner?owner.split("|").slice(1).join("|"):"";
-     const ownership=prevEmail?"It appears to belong to "+prevEmail+".":"Its owner is unknown.";
-     if(!(await askConfirm("This browser contains "+total+" local items. "+ownership
-       +" Uploading may replace data on the selected server. Download and check the server copy first if you are unsure. Upload anyway?"))){
-       paintSyncBanner();return toast("Sync paused. Review the local data notice first.");}
-     if(!sessionStillCurrent())return;
+     paintSyncBanner();
+     if(owner){
+       document.getElementById("sync-mine-btn")?.focus();
+       const message="Upload paused. The local data belongs to another account. Review the local data notice first.";
+       beStatus(message);return toast(message);
+     }
+     if(!(await askConfirm("This browser contains "+total+" local items with no known owner."
+       +" Uploading may replace data on the selected server. Download and check the server copy first if you are unsure. Upload anyway?",{safeDefault:true}))){
+       return toast("Sync paused. Review the local data notice first.");}
+     if(!sessionStillCurrent()||localOwnerScope()!==owner||localDataTotal()!==total)return;
      setLocalOwner();
+     if(localOwnerScope()!==scope)return toast("This browser could not save ownership. No data was uploaded.");
    }}
   if(protectLocalCarouselSync())return;
   const syncDoneChunks=[];let syncCurrentChunk=""; /* Cycle 24 (633) */
@@ -6710,7 +6861,12 @@ async function backendPullInner(){
     if(scope!==personalSyncScope())return;
     if(!d||typeof d!=="object"||Array.isArray(d))throw new Error("The server returned invalid data.");
     const teamPosts=posts.filter(p=>p.workspace_id),localPosts=posts.filter(p=>!p.workspace_id);
-    const before=JSON.stringify(snapshotAll());
+    const owner=localOwnerScope(),knownDifferentOwner=!!owner&&owner!==backend.url+"|"+backend.email;
+    if(knownDifferentOwner&&["posts","accounts","outreach","stats","library","bio","inbox"].some(key=>!Array.isArray(d[key])))
+      throw new Error("This server did not return every personal data category. The previous account’s browser data was kept.");
+    const before=JSON.stringify([snapshotAll(),PLATFORMS,owner]);
+    const currentAccountRows=personalSyncAccounts();
+    const restoredAccounts=Array.isArray(d.accounts)?prepareServerAccounts(d.accounts,owner===backend.url+"|"+backend.email):null;
     const mediaKey=p=>JSON.stringify([connKey(p.platform,p.account),p.date||"",p.time||"",p.timezone||"Asia/Karachi",
       p.text,p.comment||"",Object.entries(p.variants||{}).sort(([a],[b])=>a.localeCompare(b))]);
     const localMedia=localPosts.filter(p=>/^data:/.test(p.media||""));
@@ -6732,7 +6888,7 @@ async function backendPullInner(){
       const matches=similar.filter(x=>x.server_id&&x.server_id===p.server_id);
       const local=matches.length===1?matches[0]:similar.length===1&&serverByKey.get(key).length===1?similar[0]:null;
       if(!local)continue;
-      if(!p.media&&/^data:/.test(local.media||"")){p.media=local.media;preservedMedia++;}
+      if(!knownDifferentOwner&&!p.media&&/^data:/.test(local.media||"")){p.media=local.media;preservedMedia++;}
       preservedLocalIds.set(p.id,local.id);
     }
     const uniqueIds=new Set(teamPosts.map(p=>p.id));
@@ -6749,16 +6905,19 @@ async function backendPullInner(){
     const counts="On server: "+plural(newPersonal.length,"personal post","personal posts")+", "
       +plural(newOutreach.length,"outreach brand","outreach brands")+", "
       +plural(newStats.length,"analytics record","analytics records")+", "
-      +plural(newBio.length,"bio link","bio links")+".\n"
+      +plural(newBio.length,"bio link","bio links")
+      +(restoredAccounts?", "+plural(restoredAccounts.list.length,"saved social account","saved social accounts"):"")+".\n"
       +"In this browser: "+plural(posts.filter(p=>!p.workspace_id).length,"personal post","personal posts")+", "
       +plural(outreach.length,"outreach brand","outreach brands")+", "
       +plural(stats.length,"analytics record","analytics records")+", "
-      +plural(bio.length,"bio link","bio links")+".";
+      +plural(bio.length,"bio link","bio links")+", "+plural(currentAccountRows.length,"saved social account","saved social accounts")+".";
     const emptyWarn=[];
     if(hasPosts&&!newPersonal.length&&posts.some(p=>!p.workspace_id))emptyWarn.push("the server has no personal posts; local posts will be removed");
     if(hasOutreach&&!newOutreach.length&&outreach.length)emptyWarn.push("the server has no outreach records; local brands will be removed");
     if(hasBio&&!newBio.length&&bio.length)emptyWarn.push("the server has no profile links; local links will be removed");
     if(hasStats&&!newStats.length&&stats.length)emptyWarn.push("the server has no analytics; local records will be removed");
+    if(restoredAccounts&&!restoredAccounts.list.length&&currentAccountRows.length)
+      emptyWarn.push("the server has no saved social accounts; browser account entries will be removed");
     if(Array.isArray(d.library)&&!d.library.length&&(customItems.length||mediaLinks.length))emptyWarn.push("the server has no saved items or media links; local items will be removed");
     const newInbox=sanitizeInbox(_arr(d.inbox).map(x=>({...x,server_id:x.id,server_scope:backend.url+"|"+backend.email})));
     if(Array.isArray(d.inbox)&&!newInbox.length&&inbox.length)emptyWarn.push("the server has no inbox records; local messages will be removed");
@@ -6773,23 +6932,8 @@ async function backendPullInner(){
       +"\nChoose Cancel to keep local changes or export a backup before continuing.",{safeDefault:true}))){
       beStatus("Download canceled. Local posts and the Composer draft are unchanged. Export a backup before replacing local data.");return;
     }
-    if(scope!==personalSyncScope()||JSON.stringify(snapshotAll())!==before)
+    if(scope!==personalSyncScope()||JSON.stringify([snapshotAll(),PLATFORMS,localOwnerScope()])!==before)
       return toast("The browser data or sign-in changed. Review the server download again.");
-    let newNotes=notes,newConnected=connected,skippedNotes=0;
-    if(Array.isArray(d.accounts)){
-      newNotes={};newConnected={};
-      d.accounts.forEach(a=>{
-        if(!a||typeof a!=="object")return;
-        /* Cycle 23 (621): note ka milan @ aur baray chhotay harf par nahi rukta */
-        const normH=h=>String(h||"").trim().replace(/^@+/,"").normalize("NFC").toLowerCase(); /* Cycle 27 (705) */
-        const j=PLATFORMS.findIndex(x=>basePlatform(x.name)===a.platform&&normH(x.user)===normH(a.handle));
-        if(j>=0)newNotes[j]=_str(a.note,500);
-        else if(a.note)skippedNotes++;
-        if(a.connected)newConnected[connKey(a.platform,a.handle)]=true;
-      });
-      // Asal connections ka haal accounts wali purani nishaan se upar hai
-      connections.forEach(c=>{newConnected[connKey(c.platform,c.handle)]=c.status==="connected";});
-    }
     const snapshot=snapshotAll();
     if(hasPosts){
       posts=[...newPersonal,...teamPosts];
@@ -6800,7 +6944,7 @@ async function backendPullInner(){
     if(hasOutreach)outreach=newOutreach;
     if(hasStats)stats=newStats;
     if(hasBio)bio=newBio;
-    notes=newNotes;connected=sanitizeConnected(newConnected); /* Cycle 29 (746) */
+    if(restoredAccounts){notes=restoredAccounts.serverNotes;connected=restoredAccounts.serverMarks;}
     if(Array.isArray(d.inbox))inbox=newInbox;
     if(Array.isArray(d.library)){
       const libRows=d.library.filter(x=>x&&typeof x==="object");
@@ -6809,7 +6953,7 @@ async function backendPullInner(){
         .map(x=>({name:x.kind==="media"?String(x.name):String(x.name).slice(7),url:x.content}))); /* Cycle 17 (456) */
       customItems=sanitizeCustom(libRows.filter(x=>!isMedia(x)));
     }
-    if(!saveAll()){restoreAll(snapshot);renderAll();
+    if(!saveAll(restoredAccounts?[["sm-accounts-list",restoredAccounts.list]]:[])){restoreAll(snapshot);renderAll();
       const message=storageRecoveryPending?"Local storage was interrupted. Reload after restoring storage access to recover the staged data."
         :"Server data could not be saved in this browser. The previous data was restored.";
       beStatus(message);setSync("err",message);return;}
@@ -6817,6 +6961,7 @@ async function backendPullInner(){
     // mein save ho jaye. Pehle save fail honay par bhi naya version
     // lag jata tha aur agla push puranay local data se server ka
     // naya data ura deta tha, 409 bhi nahi ata tha.
+    if(restoredAccounts)PLATFORMS.splice(0,PLATFORMS.length,...restoredAccounts.list);
     const draft=preEditDraft,activeEdit=editId;
     if(activeEdit&&hasPosts&&localPosts.some(p=>p.id===activeEdit)){
       resetEditUI();restoreStashOrClear(draft);
@@ -6834,7 +6979,7 @@ async function backendPullInner(){
     beStatus([
       "Downloaded from server: "+plural(newPersonal.length,"personal post","personal posts")+", "+plural(newOutreach.length,"outreach brand","outreach brands")+".",
       teamPosts.length?plural(teamPosts.length,"team post","team posts")+" kept.":"",
-      skippedNotes?plural(skippedNotes,"note","notes")+" skipped because no account matched.":""
+      restoredAccounts?plural(restoredAccounts.list.length,"saved social account","saved social accounts")+" restored.":""
     ].filter(Boolean).join(" "));
     setLocalOwner();paintSyncBanner(true);paintSyncRecovery(false);
     toast("Server data applied. The unsaved Composer draft was kept.");
@@ -7417,6 +7562,7 @@ async function openShareView(){
       +`<span>${esc(p.date||"")}${p.time?" "+esc(p.time):""}${p.timezone&&p.timezone!=="Asia/Karachi"?" ("+esc(p.timezone)+")":""}</span></div>` /* Cycle 15 (409) */
       +`<p class="desc">Queue status: ${esc(STATUS_LABEL[p.status]||"Not available")}</p><div class="text">${esc(p.text||"")}</div>`
       +(p.comment?`<div class="desc mt2">First comment: ${esc(p.comment)}</div>`:"")
+      +(d.carousel_slides_private===true?'<p class="desc mt2">Team Carousel slides are not included in this link.</p>':"")
       +(safeUrl(p.media)?`<div class="desc mt2">Media: <a href="${esc(safeUrl(p.media))}" target="_blank" rel="noopener noreferrer">${esc(p.media)}</a></div>`:"")
       +`</div>`;
     const dec={approve:"Approved by client",changes:"Changes requested",comment:"Comment"};
@@ -7500,7 +7646,7 @@ function closeAndSettings(id){closeDialog(id);openSettings();}
 function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle").click();}
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,downloadQueueSlide,discardComposerDraft,openSettings,closeAndSettings,closeAndShortcuts,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,openShareView,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,downloadQueueSlide,openHostedCarousel,discardComposerDraft,openSettings,closeAndSettings,closeAndShortcuts,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,openShareView,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta

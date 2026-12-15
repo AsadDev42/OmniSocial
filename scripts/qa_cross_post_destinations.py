@@ -25,6 +25,7 @@ with sync_playwright() as pw:
   ctx.route('**/*',assets)
   p=ctx.new_page();p.set_default_timeout(5000);L=p.locator
   p.goto(URL+'#composer',wait_until='load')
+  if L("#entry-manual").is_visible(): L("#entry-manual").click()
   def item(s):return L(f'#cross-chips [data-cross="{s}"]')
   def posts():return p.evaluate("JSON.parse(localStorage.getItem('sm-posts')||'[]')")
   def draft(txt,day,status='ready'):
@@ -99,5 +100,26 @@ with sync_playwright() as pw:
   assert len(posts())==7 and posts()[-1]['status']=='posted' and posts()[-1]['platform']==ig
   assert not blocked,blocked
   print(w,'PASS Posted saves only the confirmed historical primary record, no secondary claim or provider call')
+  nav = lambda section: L(('#bottomnav' if w < 500 else '#nav') + f' [data-s="{section}"]').click()
+  nav('composer')
+  draft('Synthetic Instagram main for Threads round-trip', d2, 'draft')
+  item(th).click(); target(th).select_option('@qa_threads')
+  customized = 'Threads-only caption with its own text'
+  extra = L('#p-variants-extra textarea[data-variant-platform="Threads"]')
+  extra.fill(customized)
+  L('#pv-select').select_option(th)
+  expect(L('#pv-body')).to_contain_text(customized)
+  p.reload(wait_until='load')
+  expect(extra).to_have_value(customized)
+  expect(target(th)).to_have_value('@qa_threads')
+  queue()
+  saved = [o for o in posts() if o.get('variants',{}).get(th)==customized and o['platform']==th]
+  assert len(saved)==1 and saved[0]['account']=='@qa_threads',saved
+  nav('queue')
+  child = L(f'#posts .item[data-post-id="{saved[0]["id"]}"]')
+  expect(child).to_contain_text(customized)
+  child.get_by_role('button',name='Edit',exact=True).click()
+  expect(extra).to_have_value(customized)
+  print(w,'PASS dynamic Threads caption and exact account survive preview, reload, queue and edit')
   ctx.close()
  b.close()
