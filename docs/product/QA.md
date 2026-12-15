@@ -140,3 +140,6 @@ Dec 15. Chrome 390 and 1440 px with temporary SQLite passed owner, editor and an
 Use `scripts/qa_first_run_account_isolation.py` and `scripts/qa_manual_inbox.py` for clean-browser Accounts and Inbox, and `backend/test/carousel-delivery-gate.test.js` for incomplete media. Local browser and server tests do not verify live provider connections or delivery.
 
 Dec 15: Settings backup and restore now disclose that IndexedDB/OPFS originals are excluded; saved previews and links may transfer. Clean-browser restore and cancellation verified at 390/1440. Portable original bytes and hosted multi-device assets remain open.
+
+### Manual Carousel handoff
+The Compose → Queue browser journey checks exact ordered original downloads and unchanged post status, including an edit that leaves one slide and returns to the single-file control. The journey does not establish hosted storage or provider delivery.

@@ -1065,3 +1065,6 @@ h1,.pagetitle,.sectitle{font-weight:var(--weight-medium)}
   outline-offset:2px;
   box-shadow:inset 0 0 0 1px var(--studio-rule),var(--focus-ring);
 }
+
+.queue-carousel-assets { overflow-wrap: anywhere; padding-inline-start: var(--space-5, 20px); }
+.queue-carousel-assets li + li { margin-block-start: var(--space-1, 4px); }

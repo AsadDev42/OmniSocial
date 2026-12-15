@@ -59,3 +59,6 @@ Dec 15. A workspace manager opens Queue, chooses More and Share with client, con
 A fresh local planner starts with no accounts. After Add account, the saved identity is available in Compose across reload. The direct `#inbox` route opens manual records, with a separate route to WhatsApp. The two sources are not a unified provider inbox. A legacy Carousel without the full asset set cannot use automatic delivery.
 
 Dec 15: Settings backup and restore now disclose that IndexedDB/OPFS originals are excluded; saved previews and links may transfer. Clean-browser restore and cancellation verified at 390/1440. Portable original bytes and hosted multi-device assets remain open.
+
+### Manual Carousel handoff
+In Queue, open the saved Carousel media list and get each slide in the displayed order. Downloads and saved links do not change status or contact a publishing provider. If the original is missing, reattach it in Compose; the preview is not a replacement. Ordinary single-file posts keep their existing action.

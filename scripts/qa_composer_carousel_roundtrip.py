@@ -70,6 +70,23 @@ with sync_playwright() as pw:
         expect(side_card).to_contain_text(side_caption)
         expect(side_card).to_contain_text('2 carousel slides')
         expect(card).to_contain_text('2 carousel slides')
+        expect(card.get_by_role('button', name='Download media', exact=True)).to_have_count(0)
+        carousel = card.locator('details').filter(has_text='Open carousel media')
+        carousel.locator('summary').press('Enter')
+        expect(carousel.locator('ol li')).to_have_count(2)
+        for i, (name, colour) in enumerate((('first.png', 'red'), ('second.png', 'blue')), start=1):
+            expect(carousel.locator('ol li').nth(i - 1)).to_contain_text(name)
+            with page.expect_download() as slide:
+                carousel.get_by_role('button', name=f'Download slide {i}', exact=True).click()
+            assert slide.value.suggested_filename == name
+            assert Path(slide.value.path()).read_bytes() == image(name, colour)['buffer']
+        assert page.evaluate("id=>JSON.parse(localStorage.getItem('sm-posts')).find(p=>p.id===id).status", row_before['id']) == row_before['status']
+        assert page.evaluate('document.documentElement.scrollWidth') <= width
+        page.goto(base+'#dashboard')
+        overview_card = loc(f"#dash-next .item[data-post-id='{row_before['id']}']")
+        expect(overview_card.get_by_role('button', name='Download media', exact=True)).to_have_count(0)
+        overview_card.get_by_role('link', name='See Carousel slides in Queue').click()
+        expect(page).to_have_url(base+'#queue')
         card.get_by_role('button', name='Edit', exact=True).click()
         expect(loc('#carousel-strip [data-slide-select]')).to_have_count(2)
         expect(loc('#carousel-strip [data-slide-select]').nth(0)).to_have_attribute('aria-label', 'Preview slide 1 of 2: first.png')
@@ -91,6 +108,7 @@ with sync_playwright() as pw:
         page.reload(wait_until='load')
         loc(f'{nav} [data-s="queue"]').click()
         expect(card).not_to_contain_text('2 carousel slides')
+        expect(card.get_by_text('Open carousel media', exact=False)).to_have_count(0)
         expect(side_card).to_contain_text('2 carousel slides')
         # Supply only an in-memory, fictional signed-in state. The guard must
         # return before contacting any personal sync endpoint.
@@ -105,6 +123,6 @@ with sync_playwright() as pw:
         expect(loc('#toast')).to_contain_text('Sync paused: multi-slide Personal posts')
         assert page.evaluate("() => JSON.parse(localStorage.getItem('sm-posts')).some(p=>p.media_items?.length===2)")
         assert not foreign, foreign
-        print(f'{width}px: local Queue carousel count, both destinations keep exact slides/variants through reload and save; one-slide edit is isolated', flush=True)
+        print(f'{width}px: local Queue carousel count, ordered original downloads match bytes and do not post; both destinations retain media on reload; one-slide edit is isolated', flush=True)
         context.close()
     browser.close()

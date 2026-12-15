@@ -3603,6 +3603,7 @@
     },
     getQuotaInfo,
     resolveAssetUrl: resolveObjectUrl,
+    downloadFullAsset,
     refreshGrid: refreshOpenGridPanels,
     loadIdeas,
     saveIdeas,
