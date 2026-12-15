@@ -62,3 +62,7 @@ Do not seed a new creator with the owner’s accounts. Keep manual records and W
 ### Dec 16: Continue in parallel without duplicating work
 
 The owner asked to continue existing work, keep Git and the flow, plan and feedback notes current, avoid duplicating parallel work, and report completed versus remaining chunks in the final update. Preserve Calendar. Keep provider and hosted release proof separate from verified browser-only fixes.
+
+### Dec 16: Three focused chunks in one batch
+
+The owner requested three separate coding chunks in parallel with GPT-6.3 Astra and extra reasoning, with a consolidated final report. Keep the main release review independent, leave parallel CSV PR #22 untouched, and preserve the existing Calendar layout.

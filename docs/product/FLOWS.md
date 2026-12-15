@@ -70,3 +70,9 @@ Team Queue → Team carousel media → select PNG/JPEG originals → order → s
 **Queue time suggestions.** Settings owns the browser default and Personal account overrides. In Composer, choose the account and time zone, then use Next queue time. The result fills date and time only. Team uses the browser default, and this does not send the post or change its approval state.
 
 **Personal posting days.** In Settings → Queue time slots, choose a saved Personal account and select the days the account uses. In Compose, the suggested date follows the draft's time zone. Other accounts keep their own rules; this does not move scheduled posts.
+
+**Different queue times by day.** In a Personal account schedule, select days, then expand Different times by day. A blank field uses the account's usual times. Compose suggests a free time under the draft's own time zone and does not change saved posts or readiness.
+
+**Record competitor evidence.** Add a source URL and the observation date together. The card, comparison evidence, and export distinguish cited manual observations from uncited notes; a cited link is not a verified provider feed.
+
+**Review forms before export.** Sites & Funnels shows how visible forms in each active export variant will behave. Open Project forms, then Edit destination to reach the right page and field. No live submission, deployment, or CRM write is performed by the review.

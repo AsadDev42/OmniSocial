@@ -209,3 +209,8 @@ Run scripts/qa_hosted_carousel_originals.py against real disposable loopback SQL
   automatically. A pre-existing account can sign in and accept as usual.
 - Verified these four combinations at 390px and 1440px, without changing the
   server registration policy, triggering mail, or testing a provider.
+### Dec 16 parallel batch acceptance
+
+Product checks use synthetic browser records for the actual Settings, Competitors, and Sites & Funnels entry points. Check weekday-specific time selection and backup restore, manual citation persistence and export, and form destination review plus jump-to-edit. Keep 320/390/1440 viewport evidence wherever the individual runner covers it.
+
+Technical checks are separate: strict OpenSpec changes, app syntax, backend suite, neighbouring flow regressions, and release artifact checks. Public Pages is the browser app; deployed provider and Team acceptance stay open.

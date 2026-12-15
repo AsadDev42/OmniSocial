@@ -77,3 +77,8 @@ The local Ads planner's next gate is a truthful draft, approval, results and rec
 **Publishing parity checkpoint (Dec 16):** daily Personal account queue templates landed in Settings; shared Team templates, weekday schedules, and provider delivery are follow-on items. See the PUB-01 evidence in the parity register.
 
 **Publishing parity follow-on (Dec 16):** one set of Personal account times can now be restricted to chosen weekdays. Per-weekday time sets, shared Team templates, and provider delivery are still separate work.
+
+### Dec 16 parallel continuation
+- Personal scheduling: distinct time sets on selected weekdays, respecting exact account and draft time zone. Shared Team templates and provider delivery still need separate work.
+- Competitor observation evidence: explicit public source and observation date for manual records. No automatic scraping, invented numbers, or private competitor metrics.
+- Sites & Funnels: project-wide form destination review before file export. Hosted submissions and lead delivery still require separate proof.
