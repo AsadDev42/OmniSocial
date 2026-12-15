@@ -8,3 +8,18 @@ Today `posts.media` and the delivery fingerprint are scalar, and BulkPublish upl
 5. Capability is per exact account and route: manual, adapter-supported, or unsupported. The inspector previews each selected destination using its limits and capabilities. Manual handoff exposes every asset in order and never creates an automatic job. Automated delivery remains off for each unverified adapter/format combination. For supported adapters, preflight each item and use all items in correct order as one provider submission; if upload of any item fails, stop before submit. A missing response after submit remains unconfirmed and must not auto-retry.
 ## Risks / Trade-offs
 Do not infer a MIME type or a provider limit from a filename. Upload overhead, stale links, and old clients can lead to silent loss; versioned references, bounded transfer and fail-closed compatibility address these independently. A deliberate whole-manifest write remains distinct from deletion or reordering of one member.
+
+
+## Implemented persistence slice
+`GET /api/posts/:id/carousel-references` and `PUT` use `{version: 1, revision, items}`.
+Each item is `{id, name, kind, url}`; a save sends the entire ordered array with
+the last loaded revision. A mismatch returns 409 without replacing the manifest.
+Two to ten references are required, or an explicit empty array clears the manifest.
+The API accepts stable credential-free HTTPS URLs with no query or fragment;
+it never fetches them, verifies their bytes or MIME, or grants access at the origin.
+This is team draft/review storage only. Legacy scalar post responses and the
+Personal sync snapshot do not include these records. An older client cannot
+move, replace destination or scalar media, delete, or promote a post while
+nonempty references are attached. Clear the manifest explicitly first.
+Publication is blocked; lifecycle management for private hosted assets, client UI,
+backup/export of this data, and ordered provider delivery remain separate gates.

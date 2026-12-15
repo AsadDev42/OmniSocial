@@ -628,6 +628,27 @@ const MIGRATIONS = [
     UPDATE stats SET updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = NEW.id;
     END;
   `,
+  `
+  CREATE TABLE post_carousel_references (
+    post_id INTEGER PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE,
+    manifest_version INTEGER NOT NULL DEFAULT 1 CHECK (manifest_version = 1),
+    revision INTEGER NOT NULL CHECK (revision BETWEEN 1 AND 2147483647),
+    references_json TEXT NOT NULL
+      CHECK (length(references_json) <= 16000 AND json_valid(references_json)
+        AND json_type(references_json) = 'array'
+        AND (json_array_length(references_json) = 0 OR json_array_length(references_json) BETWEEN 2 AND 10))
+  );
+  CREATE TRIGGER keep_carousel_references_with_draft BEFORE UPDATE
+    OF workspace_id, status, post_type, media, platform, account ON posts
+    WHEN EXISTS (SELECT 1 FROM post_carousel_references WHERE post_id = OLD.id AND references_json <> '[]')
+      AND (NEW.workspace_id IS NOT OLD.workspace_id
+        OR NEW.status NOT IN ('draft', 'review')
+        OR NEW.post_type IS NOT OLD.post_type OR NEW.media IS NOT OLD.media
+        OR NEW.platform IS NOT OLD.platform OR NEW.account IS NOT OLD.account)
+  BEGIN
+    SELECT RAISE(ABORT, 'omni_carousel_reference_conflict');
+  END;
+  `,
 ];
 
 function migrate(db) {

@@ -1,4 +1,5 @@
 ## 1. Contract and migration
+- [x] Add a draft/review-only, workspace-scoped HTTPS reference manifest endpoint with ordered items, optimistic revisions, additive migration, and legacy scalar/snapshot preservation. Test no outbound fetch, re-open, stale writes, and team role boundaries. This does not verify referenced bytes or authorize publication.
 - [ ] Add additive manifest storage and schema validation with account-bound capabilities. Preserve legacy scalar CRUD and backups; test idempotent migration and stale-client rejection.
 - [ ] Add authorized hosted storage and atomic manifest revisions. Verify cross-workspace denial, quota/incomplete writes, missing signed links, and old snapshots without manifest support.
 

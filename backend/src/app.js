@@ -11,6 +11,7 @@ const { hashPasswordAsync, verifyPasswordAsync, signToken, verifyToken, dummyHas
 const { karachiNowString, getSchedulerState, POST_TIMEZONES, zonedToday, postDueKarachi, effectiveText, VERIFY_DELIVERY_PREFIX, needsDeliveryVerification, queueDetailInEnglish } = require('./scheduler'); // Cycle 15 (399/409)
 const { loadKey } = require('./crypto-box');
 const { registerWhatsAppInbox } = require('./whatsapp-inbox');
+const { registerCarouselReferences, hasCarouselReferences, CONFLICT: CAROUSEL_CONFLICT } = require('./carousel-references');
 const { registerConnectTeam, ensureWorkspace, memberRole, audit, secretUrlOk } = require('./connect-team');
 
 const PLATFORMS = ["Instagram", "Facebook Page", "Facebook Group", "LinkedIn Profile", "LinkedIn Page", "YouTube", "TikTok", "X (Twitter)", "Threads", "Pinterest", "Snapchat", "WhatsApp Business", "Telegram Channel", "Discord", "Reddit", "Google Business Profile", "Bluesky", "Mastodon", "Tumblr"];
@@ -915,6 +916,7 @@ function createApp(db, options = {}) {
         [/^\/api\/(?:posts|accounts|outreach|analytics|library|inbox|bio-links)$/, ['GET', 'POST']],
         [/^\/api\/posts\/due$/, ['GET']],
         [/^\/api\/posts\/[^/]+\/share$/, ['POST']],
+        [/^\/api\/posts\/[^/]+\/carousel-references$/, ['GET', 'PUT']],
         [/^\/api\/(?:posts|accounts|outreach|analytics|library|inbox|bio-links)\/[^/]+$/, ['PUT', 'DELETE']],
         [/^\/api\/queue$/, ['GET']],
         [/^\/api\/queue\/[^/]+\/retry$/, ['POST']],
@@ -2330,7 +2332,9 @@ function createApp(db, options = {}) {
         } else if (existing.user_id !== req.userId) {
           return res.status(404).json({ error: 'Record nahi mila' });
         }
-        db.prepare('DELETE FROM posts WHERE id = ?').run(existing.id);
+        const deleted = db.prepare(`DELETE FROM posts WHERE id = ? AND NOT EXISTS (
+          SELECT 1 FROM post_carousel_references WHERE post_id = posts.id AND references_json <> '[]')`).run(existing.id);
+        if (!deleted.changes) return res.status(409).json({ error: CAROUSEL_CONFLICT });
         if (!existing.workspace_id) bumpSync(existing.user_id);
         return res.json({ ok: true });
       }
@@ -2361,6 +2365,8 @@ function createApp(db, options = {}) {
     const today=zonedToday(source.timezone);
     if (req.body.action==='draft') {
       const result = saveRepeatDraft(db,source,{today,days:Number(source.recycle)||14,author:req.userId,expectedDate:req.body.date});
+      if (result.reason === 'carousel')
+        return res.status(409).json({ error: 'Repeat drafts containing hosted carousel references are not supported.' });
       if (result.reason) return res.status(409).json({error:result.reason==='full'?'The queue is full.':result.reason==='changed'?'The repeat date has changed. Refresh before creating the draft.':'Choose a valid repeat date.'});
       return res.status(result.created?201:200).json(result);
     }
@@ -2399,6 +2405,7 @@ function createApp(db, options = {}) {
       return res.status(400).json({ error: 'Enter a short note of 100 characters or fewer.' });
     }
     if (approving) {
+      if (hasCarouselReferences(db, id)) return res.status(409).json({ error: CAROUSEL_CONFLICT });
       if (!row.date || !row.time || !hasVisible(row.account)) {
         return res.status(400).json({ error: 'Choose an account, date and time before approving.' });
       }
@@ -3040,7 +3047,7 @@ function createApp(db, options = {}) {
     db.prepare('UPDATE share_links SET revoked = 1 WHERE id = ?').run(shareId);
     res.json({ ok: true, revoked: true });
   });
-  const shareMayChangePost = (row) => !row.feedback_only && (!row.workspace_id ||
+  const shareMayChangePost = (row) => !row.feedback_only && !hasCarouselReferences(db, row.post_id) && (!row.workspace_id ||
     ['admin', 'owner'].includes(memberRole(db, row.workspace_id, row.user_id)));
   app.get('/api/share/:token', (req, res) => {
     res.set('Cache-Control', 'no-store');
@@ -3128,10 +3135,13 @@ function createApp(db, options = {}) {
     if (decision === 'approve' && canApprove && approveOk && row.date && ['draft', 'review'].includes(row.status)) {
       // Cycle 13 (350): approve ka record bhi lagta hai. Team post
       // par link banane wala admin/owner, personal par malik khud.
-      db.prepare("UPDATE posts SET status = 'ready', approved_by = ? WHERE id = ?")
+      const promotion = db.prepare(`UPDATE posts SET status = 'ready', approved_by = ? WHERE id = ?
+        AND NOT EXISTS (SELECT 1 FROM post_carousel_references WHERE post_id = posts.id AND references_json <> '[]')`)
         .run(row.workspace_id ? row.user_id : row.post_user_id, row.post_id);
-      postStatus = 'ready'; approvedApplied = true;
-      if (!row.workspace_id) bumpSync(row.post_user_id);
+      if (promotion.changes) {
+        postStatus = 'ready'; approvedApplied = true;
+        if (!row.workspace_id) bumpSync(row.post_user_id);
+      }
     } else if (decision === 'changes' && canApprove && row.status === 'ready') { // Cycle 14 (376): editor ke link se ready post review mein nahi girti
       db.prepare("UPDATE posts SET status = 'review', approved_by = NULL WHERE id = ?").run(row.post_id);
       postStatus = 'review'; changesApplied = true;
@@ -3148,7 +3158,9 @@ function createApp(db, options = {}) {
     // to wajah bhi saaf ati hai, khamoshi nahi.
     let decisionNote = '';
     if (decision === 'approve' && !approvedApplied) {
-      decisionNote = row.feedback_only ? 'Client approval recorded. The post status is unchanged.' : row.status === 'posted' ? 'Ye post pehle posted hai, approve se status nahi badla.'
+      decisionNote = row.feedback_only ? 'Client approval recorded. The post status is unchanged.'
+        : hasCarouselReferences(db, row.post_id) ? 'Client approval recorded. The carousel stays in review; hosted slides are not enabled for publishing.'
+        : row.status === 'posted' ? 'Ye post pehle posted hai, approve se status nahi badla.'
         : !canApprove ? (creatorRole ? 'Ye link editor ne banaya tha, team post ready admin ya owner karega. Approve record ho gaya hai.'
           : 'Link bananay wala ab is team mein admin/owner nahi hai, team post ready admin ya owner karega. Approve record ho gaya hai.') // Cycle 29 (749)
         : !row.date ? 'Post ki date nahi lagi, is liye approve par ready nahi hui. Pehle date lagao.'
@@ -3224,6 +3236,12 @@ function createApp(db, options = {}) {
     res.json({ share_link: shareLinkView(row), comments });
   });
 
+  registerCarouselReferences(app, db, {
+    requireAuth, strictId, unknownQuery, memberRole,
+    mayEdit: (post, role, userId) => ['admin', 'owner'].includes(role) || (role === 'editor' &&
+      (post.author_id === userId || post.user_id === userId ||
+        eligibleAssignee(db, post.workspace_id, post.assignee_member_id)?.user_id === userId)),
+  });
   registerWhatsAppInbox(app, db, { requireAuth, env: options.whatsappInboxEnv, fetchImpl: options.whatsappInboxFetch });
 
   // Social connections + team workspaces (connect-team.js)
@@ -3254,6 +3272,7 @@ function createApp(db, options = {}) {
   });
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
+    if (err.message === 'omni_carousel_reference_conflict') return res.status(409).json({ error: CAROUSEL_CONFLICT });
     if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Data bohat bara hai' });
     if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'JSON sahi nahi hai' });
     // Cycle 14 (393): kharab URL encoding jaisi client ghalti 500 nahi hai
