@@ -122,6 +122,16 @@ A follow-up verifies equivalent UTC and Karachi times deduplicate without mergin
 
 ### Dec 16 PUB-01: Personal queue times by account
 
-The Settings form now supports daily overrides by platform and saved Personal account, plus reset to the browser default. Composer applies the selected draft time zone and exact workspace conflict check without changing readiness. Verified at 390/1440, including backup restore and Team isolation. Unlike [Buffer's per-channel posting schedules](https://support.buffer.com/articles/setting-up-your-timezones-and-posting-schedules-P4iSag90Fl), this release does not include weekday schedules, shared Team settings, auto-queue, or live delivery.
+The Settings form now supports daily overrides by platform and saved Personal account, plus reset to the browser default. Composer applies the selected draft time zone and exact workspace conflict check without changing readiness. Verified at 390/1440, including backup restore and Team isolation. Unlike [Buffer's per-channel posting schedules](https://support.buffer.com/articles/setting-up-your-timezones-and-posting-schedules-P4iSag90Fl), this release originally did not include weekday schedules, shared Team settings, auto-queue, or live delivery.
 
-**Daily slots on selected days:** the same Personal time set can now recur on selected weekdays in the draft time zone. Distinct time sets per weekday, shared Team schedules, and automatic delivery remain open.
+**Daily slots on selected days:** the same Personal time set can now recur on selected weekdays in the draft time zone. [PR #25](https://github.com/AsadDev42/OmniSocial/pull/25) subsequently verified distinct Personal time sets per weekday. Shared Team schedules, queue pause and automatic delivery remain open.
+
+
+## Dec 16 four-tool source recheck and A–Z release map
+
+Follow [the current revamp release sequence](REVAMP-ROADMAP.md). [Buffer and Later](REVAMP-BUFFER-LATER.md) and [Hootsuite and Metricool](REVAMP-HOOTSUITE-METRICOOL.md) expand the 21 existing tracks with eligibility, source links and acceptance. These are not separate duplicate tracks or a certification that competitor accounts were logged in and exercised.
+
+### First feature increments from the new map
+
+- **PUB-05:** two eligible future Personal Instagram drafts for the exact same account can exchange their planned times from the existing Calendar feed inspector. Confirm both times first, then undo if the queue has not changed. Other accounts, invalid/ambiguous times, ready/synced/team posts and real delivery are outside this action. No Calendar layout changes.
+- **INBOX-01/02:** WhatsApp browser eligibility checks the latest verifiable inbound customer timestamp. Closed/unknown windows and unverified templates remain non-sending; in-window test receipts are labelled as test results. This replaces an unsupported quota claim, not a provider or backend certification.

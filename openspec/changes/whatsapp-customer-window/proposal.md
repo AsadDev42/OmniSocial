@@ -1,0 +1,4 @@
+## Why
+The browser presents a 1,000/month service-message quota and charges after it that are not supported by [Meta pricing](https://business.whatsapp.com/products/platform-pricing). The [messaging policy](https://business.whatsapp.com/policy) ties regular replies to the latest customer message, not an allowance.
+## What Changes
+Replace the quota with a local preview count and a factual reply-window explanation. Refuse regular companion requests outside a verifiable 24-hour customer window. A snippet name cannot establish template approval, price, or authorization; keep draft and local template previews. Preserve existing workspace and role gates, in-window regular reply route and test receipts. No API, schema, automation, or companion change. Browser restrictions are not server-side enforcement.

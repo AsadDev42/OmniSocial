@@ -1,9 +1,12 @@
 # OmniSocial product handbook
 
-Start here before changing OmniSocial. Keep the marketing website's copy and layout and the owner's approved rounded L+dot logo geometry untouched unless the owner approves changes. The final theme-aware logo and matching favicons are synced across the app, website, and support pages (see [FEEDBACK](FEEDBACK.md)).
+Start with the [current A–Z revamp plan](REVAMP-ROADMAP.md) and the [owner flow blueprint](OWNER-FLOW-BLUEPRINT.md). The public website is redesigned only after the platform workflows and navigation are ready. The approved OmniSocial logo and favicons are final and stay unchanged.
 
 | Document | Use it for |
 |---|---|
+| [REVAMP ROADMAP](REVAMP-ROADMAP.md) | Current order of work, protected decisions and release gates |
+| [OWNER FLOW BLUEPRINT](OWNER-FLOW-BLUEPRINT.md) | Ten user journeys, canonical routes and the first navigation repair |
+| [FOUR-TOOL PARITY](FINAL-FOUR-TOOL-PARITY.md) | Verified competition evidence and 21 open capability tracks |
 | [PROGRESS](PROGRESS.md) | What's fixed, what was run, blockers and next work |
 | [FEEDBACK](FEEDBACK.md) | Owner decisions and corrections, including superseded directions |
 | [REQUIREMENTS](REQUIREMENTS.md) | Product scope, constraints and delivery order |

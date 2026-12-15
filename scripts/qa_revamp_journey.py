@@ -33,8 +33,14 @@ with sync_playwright() as p:
             expect(pg.get_by_role("button", name="Expand sidebar")).to_be_visible()
             assert pg.locator(".app-sidebar").evaluate("e=>e.getBoundingClientRect().width") <= 70
             pg.get_by_role("button", name="Expand sidebar").click()
-        pg.get_by_role("button", name="Open composer", exact=True).click()
-        expect(pg.locator("#s-composer")).to_be_visible()
+        expect(pg.locator("#s-entry")).to_be_visible()
+        pg.get_by_role("button", name="Use local planner", exact=True).click()
+        pg.goto(base + "#accounts")
+        expect(pg.locator("#accounts-list")).to_contain_text("No accounts yet")
+        pg.locator("#qa-platform").select_option("Instagram")
+        pg.locator("#qa-handle").fill("@fixture_revamp")
+        pg.get_by_role("button", name="Save account", exact=True).click()
+        expect(pg.locator("#accounts-list")).to_contain_text("@fixture_revamp")
         pg.goto(base + "#dashboard")
         pg.get_by_role("button", name="New post", exact=True).click()
         caption = "Studio review exact draft from the actual composer"
@@ -43,7 +49,7 @@ with sync_playwright() as p:
         pg.locator("#p-time").fill("18:25")
         pg.locator("#p-tz").select_option("UTC")
         account = pg.locator("#p-account").input_value()
-        assert account
+        assert account=="@fixture_revamp"
         if width < 761:
             pg.get_by_role("button", name="Skip to review").click()
             expect(pg.locator("#composer-review-title")).to_be_focused()
