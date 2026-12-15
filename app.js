@@ -500,7 +500,7 @@ function sanitizeEmployees(v){
 let employees=sanitizeEmployees(store.get("sm-employees",[]));
 let assignees=(()=>{const v=store.get("sm-assign",{});return v&&typeof v==="object"&&!Array.isArray(v)?v:{};})();
 const selectedPosts=new Set();
-let showAllPlatforms=false;
+
 const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 const escArg=s=>esc(JSON.stringify(String(s??"")).slice(1,-1));
 const safeUrl=u=>{try{let raw=String(u||"").trim();const md40=/^\[[^\]]*\]\(([^\s)]+)\)$/.exec(raw)||/^<([^\s>]+)>$/.exec(raw)||/^["']([^\s"']+)["']$/.exec(raw);if(md40)raw=md40[1]; /* Cycle 40 (964) */const bare=raw.startsWith("//")?"https:"+raw:(! /^[A-Za-z][A-Za-z0-9+.-]*:(?!\d+(?:[/?#]|$))/.test(raw)&&/^(?:[A-Za-z0-9-]+\.)+(?:[A-Za-z]{2,}|xn--[A-Za-z0-9-]{2,})(?::\d+)?(?:[/?#].*)?$/.test(raw)?"https://"+raw:raw);const x=new URL(bare);return((x.protocol==="http:"||x.protocol==="https:")&&!x.username&&!x.password&&!raw.includes("\\"))?x.href:""}catch(e){return""}}; /* Cycle 38 (923) + Cycle 39 (942): //example.com/x, example.com:8080/x */ /* Cycle 12 (333): password wala link nahi chalta */
@@ -951,7 +951,7 @@ function openSection(name,{mode="push",scroll=true,queueScope=null}={}){
   if(page==="team")loadTeam();
   if(page==="queue"){loadPublishQueue();loadShareLinks();if(backend.token)refreshWorkspaceOnFocus();}
   if(page==="calendar"&&backend.token)refreshWorkspaceOnFocus();
-  if(page==="composer"){renderComposerWorkspace();renderCustomItems();}
+  if(page==="composer"){syncPlatformPicker();renderComposerWorkspace();renderCustomItems();}
   syncBottom(name);
   if(name==="settings")requestAnimationFrame(()=>{
     if(currentSection!=="settings")return;
@@ -1848,7 +1848,7 @@ function applyComposerDraft(d){
   if(window.__setCrossSelection)window.__setCrossSelection(Array.isArray(d.cross)?d.cross:[],d.crossAccounts);
   else{window.__pendingCross=Array.isArray(d.cross)?d.cross:[];window.__pendingCrossAccounts=d.crossAccounts;}
   renderExtraVariants(d.variants||{});
-  paintTzHint();renderPlatformChips();updateCount();renderPreview();paintDraftState();paintComposerReview();
+  paintTzHint();syncPlatformPicker();updateCount();renderPreview();paintDraftState();paintComposerReview();
 }
 function switchComposerDraftScope(){
   const ws=document.getElementById("p-workspace");
@@ -2266,7 +2266,7 @@ async function editPost(id){
   document.getElementById("p-variant-li-page").value=p.variants?.["LinkedIn Page"]||""; /* Cycle 21 (560) */
   if(window.__clearCrossSelection)window.__clearCrossSelection();
   renderExtraVariants(p.variants||{});
-  renderPlatformChips();paintTzHint();paintComposerReview();
+  syncPlatformPicker();paintTzHint();paintComposerReview();
   document.querySelector('[data-s="composer"]').click();updateCount();renderPreview();
   editBaseline=JSON.stringify(collectComposerDraft());
   document.getElementById("p-text").focus();
@@ -5209,7 +5209,7 @@ function updateCount(){
   if(ring&&rv){rv.style.strokeDashoffset=String(50.3*(1-Math.min(1,n/lim)));ring.classList.toggle("over",n>lim);}
   const info=pvInfo(plat),hint=document.getElementById("best-hint");
   if(hint)hint.textContent=plat+" suggested posting time: "+info.bestLabel+" (Pakistan time). This is a suggestion. Adjust it using your own analytics.";
-  try{renderPlatformChips()}catch(e){}
+  try{syncPlatformPicker()}catch(e){}
 }
 async function addUtm(){const el=document.getElementById("p-text");
   /* Cycle 39 (948): www wala, markdown wala aur band qaus wala
@@ -5552,7 +5552,7 @@ document.getElementById("p-type")?.addEventListener("change",renderPreview);
 ["p-text","p-media","p-comment","p-date","p-time","p-variant-x","p-variant-li","p-variant-li-page"].forEach(id=>{
   document.getElementById(id).addEventListener("input",renderPreview);
 });
-document.getElementById("p-platform").addEventListener("change",()=>{previewPlatform=null;renderAccountSelect();renderExtraVariants();renderPreview();paintComposerReview();});
+document.getElementById("p-platform").addEventListener("change",event=>{pickPlatform(event.target.value);paintComposerReview();});
 document.getElementById("p-variants-extra")?.addEventListener("input",e=>{
   const el=e.target.closest("textarea[data-variant-platform]");
   if(!el)return;
@@ -6947,30 +6947,27 @@ function reopenOnboard(){try{localStorage.removeItem("sm-onboard-done")}catch(e)
 
 // Composer platform chips: aam platform pehle, baqi "Saaray" ke peeche
 const COMMON_PLATFORMS=["Instagram","LinkedIn Profile","Facebook Page","YouTube","TikTok","X (Twitter)","Threads"];
-function renderPlatformChips(){
-  const box=document.getElementById("platform-chips");if(!box)return;
-  const active=box.contains(document.activeElement)?document.activeElement:null;
-  const previousChoices=new Set([...box.querySelectorAll('[data-act="pickPlatform"]')].map(btn=>btn.dataset.args));
-  const cur=document.getElementById("p-platform").value;
-  let recent=[];try{recent=JSON.parse(localStorage.getItem("sm-recent-platforms")||"[]")}catch(e){}
-  const names=showAllPlatforms?PLATFORM_DEFS.map(p=>p.name)
-    :[...new Set([...recent.filter(n=>PLATFORM_DEFS.some(p=>p.name===n)),...COMMON_PLATFORMS,cur])].slice(0,9);
-  box.innerHTML=names.map(n=>`<button type="button" class="chipbtn" aria-pressed="${n===cur}" data-act="pickPlatform" data-ev="click" data-args='["${escArg(n)}"]'>${esc(n)}</button>`).join("")+
-    `<button type="button" class="chipbtn" aria-expanded="${showAllPlatforms}" data-act="toggleAllPlatforms" data-ev="click">${showAllPlatforms?"Show fewer":"All "+PLATFORM_DEFS.length}</button>`;
-  if(active){
-    const choices=[...box.querySelectorAll('[data-act="pickPlatform"]')];
-    const toggle=box.querySelector('[data-act="toggleAllPlatforms"]');
-    const next=active.dataset.act==="toggleAllPlatforms"
-      ? (showAllPlatforms?choices.find(btn=>!previousChoices.has(btn.dataset.args)):null)||toggle
-      : choices.find(btn=>btn.dataset.args===active.dataset.args)||toggle;
-    next?.focus({preventScroll:next===toggle||active.dataset.act==="pickPlatform"});
+function syncPlatformPicker(){
+  const select=document.getElementById("p-platform");
+  const preferred=channelPreferences().channels;
+  const connected=new Set(connections.filter(c=>c.status==="connected").map(c=>c.platform));
+  const rank=name=>connected.has(name)?0:preferred.has(name)?1:2;
+  const names=PLATFORM_DEFS.map(p=>p.name).sort((a,b)=>rank(a)-rank(b));
+  if(names.some((n,i)=>select.options[i]?.value!==n)){
+    const selected=select.value;
+    select.replaceChildren(...names.map(name=>new Option(name,name)));
+    select.value=selected;
+  }
+  if(select.dataset.previous!==select.value){
+    select.dataset.previous=select.value;
+    select.dispatchEvent(new Event("destinationchange"));
   }
 }
 function pickPlatform(name){
   const sel=document.getElementById("p-platform");sel.value=name;
   try{const r=[name,...JSON.parse(localStorage.getItem("sm-recent-platforms")||"[]").filter(x=>x!==name)].slice(0,4);
     localStorage.setItem("sm-recent-platforms",JSON.stringify(r));}catch(e){}
-  previewPlatform=null;renderAccountSelect();renderExtraVariants();updateCount();renderPreview();renderPlatformChips();
+  previewPlatform=null;renderAccountSelect();renderExtraVariants();updateCount();renderPreview();syncPlatformPicker();
   if(window.__renderCross)window.__renderCross();
   saveComposerDraft();
 }
@@ -6991,7 +6988,7 @@ function addTagSet(el){
   c.value=joined;c.dispatchEvent(new Event("input"));renderPreview();c.focus();
   toast("Hashtags added to the first comment.");
 }
-renderPlatformChips();renderAccountSelect();renderComposerWorkspace();
+syncPlatformPicker();renderAccountSelect();renderComposerWorkspace();
 // workspace sirf draft mein rehta hai, agli post par chup chaap nahi lagta
 
 // Bottom nav + Aur sheet (mobile par roz ka kaam angoothay ke paas)
@@ -7290,9 +7287,8 @@ function closeAndShortcuts(id){closeDialog(id);shortcutsDlg.showModal();}
 function closeAndSettings(id){closeDialog(id);openSettings();}
 function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle").click();}
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
-function toggleAllPlatforms(){showAllPlatforms=!showAllPlatforms;renderPlatformChips();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,closeAndShortcuts,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,closeAndShortcuts,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta
@@ -7353,7 +7349,7 @@ async function applyTryIt(){
     &&!(await askConfirm("Replace your current draft with the sample caption from the website?"))){
     openSection("composer");return;}
   if(plat)document.getElementById("p-platform").value=plat;
-  renderAccountSelect();renderPlatformChips();
+  renderAccountSelect();syncPlatformPicker();
   if(window.__renderCross)window.__renderCross();
   document.getElementById("p-text").value=text;
   document.getElementById("p-comment").value=cleanComment; /* Cycle 31 (791) */
@@ -7672,7 +7668,7 @@ async function applyTryIt(){
         +(parts.filter(x=>normTime(x)).length>24?". Only the first 24 time slots were saved.":""));return;}
     if(e.target.id==="queue-slot-btn"){
       const slots=cleanSlots29(store.get("sm-queue-slots",null)); /* Cycle 29 (743) */
-      if(!slots.length)return toast("Set queue time slots in Library first.");
+      if(!slots.length)return toast("Set queue time slots in Settings first.");
       const slotTz=(document.getElementById("p-tz")||{}).value||"Asia/Karachi";
       const slotPlat=document.getElementById("p-platform").value;
       const slotAccount=(document.getElementById("p-account")||{}).value||"";
@@ -7688,14 +7684,14 @@ async function applyTryIt(){
         })||"";
         if(time)date=ds;
       }
-      if(!time)return toast("No open slot was found. Add time slots in Library or choose a date manually.");
+      if(!time)return toast("No open slot was found. Add time slots in Settings or choose a date manually.");
       document.getElementById("p-date").value=date;document.getElementById("p-time").value=time;
       clearChangedComposerFieldError("p-date","p-time");paintTzHint();renderPreview();paintComposerReview();saveComposerDraft();toast("Queue time selected: "+date+" "+time);return;}
   });
   function renderSlotHint(){
     const slots=cleanSlots29(store.get("sm-queue-slots",null)); /* Cycle 29 (743) */
     const inp=document.getElementById("slot-times");if(inp&&!inp.value)inp.value=slots.join(", ");
-    const hint=document.getElementById("slot-hint");if(hint)hint.textContent="Queue times: "+slots.join(", ")+" (change time slots in Library)";
+    const hint=document.getElementById("slot-hint");if(hint)hint.textContent="Queue times: "+slots.join(", ")+" (change time slots in Settings)";
   }
   const fileEl=document.getElementById("p-media-file");
   if(fileEl)fileEl.addEventListener("change",async()=>{

@@ -3508,13 +3508,10 @@
       syncUtmSourceDefault(false);
       renderSignaturesList();
     });
-    const chipsEl = $("platform-chips");
-    if (chipsEl && typeof MutationObserver === "function") {
-      new MutationObserver(() => {
-        syncUtmSourceDefault(false);
-        renderSignaturesList();
-      }).observe(chipsEl, { childList: true });
-    }
+    $("p-platform")?.addEventListener("destinationchange", () => {
+      syncUtmSourceDefault(false);
+      renderSignaturesList();
+    });
 
     syncUtmSourceDefault(true);
     renderSignaturesList();

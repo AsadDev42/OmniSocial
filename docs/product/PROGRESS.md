@@ -77,3 +77,4 @@ Optional per-tab preferences are available in Connections. Role and topic inform
 ## Dec 15 — navigation rebuild
 
 Replaced the Library alias with dedicated Settings. Consolidated navigation and mobile utilities, gave Calendar its own mobile shortcut, and retained WhatsApp in Conversations. Restored the selected bottom tab after reload. Kept the Calendar interior unchanged. Changed the test harness to wait for MCP subprocess shutdown before deleting test databases on Windows and accept CRLF in ignore-file checks.
+Dec 15. Composer now starts with the native 19-platform picker and account selector. Connected and preferred channels are prioritized. Date and time slot instructions point to Settings. Calendar interior remains unchanged.

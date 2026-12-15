@@ -34,6 +34,6 @@ The backend write routes (`POST /assign`, `/takeover` forwarding `botMuted`, and
 
 - [x] Verify new-browser entry, local planner, 19 channel preferences and caption hint on reload.
 - [x] Separate Settings from Library, remove duplicated utilities, preserve Calendar interior and test mobile Back and reload.
-- [ ] Verify draft to queue to existing Calendar and back, including edit and data persistence.
+- [x] Verify draft to queue to existing Calendar and back, including edit and data persistence.
 - [ ] Verify invite, account switching, connection expiry, restricted destinations and server/provider handoffs.
 - [ ] Continue remaining module interiors, parity checks, website, sequential QA and release evidence. Keep review status open until these pass.

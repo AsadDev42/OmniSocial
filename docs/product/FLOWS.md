@@ -18,3 +18,7 @@ Use these from a clean account and independent second session. Each arrow has to
 3. On phones use Overview, Compose, Queue, Calendar or More. More follows desktop groups and excludes direct destinations. Open Calendar, then Settings, then Back. Calendar must be active even after reload.
 4. Settings owns sign-in and sync, notifications, queue slots, personal backup, restore and deletion. Library owns reusable content, saved media, links and CSV tools. Profile links to the backup section. Profile also owns theme, shortcuts and support links.
 5. Still to test with provider credentials: sign-in to connection, loss of the last channel, joining an invited workspace, role changes and provider delivery.
+
+## 2026-12-15 — publishing journey
+
+In Compose choose the platform and account first. Write a caption, compare the main preview, set a date and time, and save a draft. Reload Queue and open Calendar. Desktop opens a post directly. On phones select the date count and edit from the scoped Queue. After saving verify one post retains the same ID, date and time.

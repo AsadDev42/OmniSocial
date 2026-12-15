@@ -153,9 +153,13 @@
 </div>
 </section>
 <section id="s-composer" class="section">
-<div class="pagehead"><div><h2 class="pagetitle">Compose</h2><p class="sub">Draft a post. A connected provider is only needed for automatic publishing.</p></div></div>
+<div class="pagehead"><div><h2 class="pagetitle">Compose</h2><p class="sub">Choose an account, write your caption and check the preview.</p></div></div>
 <div class="composer">
-<div class="composer-main"><h3 class="composer-settings-title">Write your post</h3>
+<div class="composer-main"><div class="post-destination"><div class="field"><label class="flabel" for="p-platform">Platform</label><select id="p-platform"><option>Instagram</option></select></div><div class="field mw420"><label class="flabel" for="p-account">Account</label>
+<select id="p-account" aria-label="Account for this post"></select>
+</div>
+<p class="field-error" id="p-error" role="alert"></p>
+<button type="button" class="ghost small" id="composer-add-account">Add account</button><p class="hintline" id="account-hint"></p></div><h3 class="composer-settings-title">Write your post</h3>
 <label class="flabel caption-label" for="p-text">Caption</label>
 <textarea id="p-text" spellcheck="true" required placeholder="Write the opening line of your post"></textarea>
 <div class="charbar" role="progressbar" aria-label="Character limit" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="p-bar-wrap"><i id="p-bar"></i></div>
@@ -172,13 +176,6 @@
 <p class="hintline" id="media-hint"></p></div>
 <div class="field"><label class="flabel" for="p-comment">First comment or hashtags</label>
 <input id="p-comment" aria-describedby="first-comment-count" autocapitalize="off" spellcheck="false" placeholder="#videoeditor #reels"><p class="hintline" id="first-comment-count"></p><div class="chips" id="tag-suggest" aria-label="Hashtag sets"></div></div>
-<h3 class="composer-settings-title workbench-rule">Choose destinations</h3>
-<span class="flabel" id="platform-label">Platform</span>
-<div class="chips" id="platform-chips" role="group" aria-labelledby="platform-label"></div>
-<div class="field mw420"><label class="flabel" for="p-account">Account</label>
-<select id="p-account" aria-label="Account for this post"></select>
-<p class="hintline" id="account-hint"></p><button type="button" class="ghost small" id="composer-add-account">Add account</button></div>
-<p class="field-error" id="p-error" role="alert"></p>
 <details class="composer-tools">
 <summary>Caption tools</summary>
 <div class="row">
@@ -188,7 +185,7 @@
 </div>
 <div id="hook-panel" class="chips" role="group" aria-label="Opening line suggestions"></div>
 </details>
-<div class="field"><span class="flabel">Also queue for</span>
+<div class="field"><span class="flabel">Additional platforms</span>
 <div class="chips" id="cross-chips" role="group" aria-label="Cross-post platforms"></div>
 <p class="hintline" id="cross-hint"></p><div id="cross-targets"></div></div>
 <h3 class="composer-settings-title workbench-rule">Platform-specific captions</h3>
@@ -201,8 +198,7 @@
 <div id="p-variants-extra"></div>
 </div>
 <div class="side">
-<div class="field sr-only" aria-hidden="true"><label class="flabel" for="p-platform">Platform</label>
-<select id="p-platform" tabindex="-1"><option>Instagram</option><option>LinkedIn</option><option>Facebook</option><option>YouTube</option><option>TikTok</option><option>X (Twitter)</option><option>Threads</option></select></div>
+
 <div class="previewbox" aria-label="Post preview">
 <div class="pv-head"><h3 class="who" id="pv-who">Preview</h3>
 <label class="sr-only" for="pv-select">Preview platform</label><select id="pv-select" class="sel-auto"></select>
