@@ -1890,7 +1890,7 @@
     const tiles = [
       { sec: "contacts", title: "Contacts CRM", meta: crm.length ? `${crm.length} contact${crm.length === 1 ? "" : "s"}` : "No contacts yet" },
       { sec: "competitors", title: "Competitors", meta: comps.length ? `${comps.length} tracked` : "Review benchmarks" },
-      { sec: "sites", title: "Sites & Funnels", meta: `${sites.length} project${sites.length === 1 ? "" : "s"} · ${siteLeads} lead${siteLeads === 1 ? "" : "s"}` },
+      { sec: "sites", title: "Sites & Funnels", meta: `${sites.length} project${sites.length === 1 ? "" : "s"} · ${siteLeads} lead test${siteLeads === 1 ? "" : "s"}` },
       { sec: "campaigns", title: "Campaigns & AI", meta: pendingCamps ? `${pendingCamps} waiting for approval` : (camps.length ? `${camps.length} campaign${camps.length === 1 ? "" : "s"}` : "Draft ads & DM flows") },
       { sec: "whatsapp", title: "WhatsApp Inbox", meta: waThreads.length ? `${waThreads.length} local thread${waThreads.length === 1 ? "" : "s"}` : "Open shared inbox" }
     ];

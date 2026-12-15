@@ -126,3 +126,7 @@ The AI DM sandbox and multi-turn Flow Builder now preview test outcomes without 
 ### DM draft save and recovery
 
 The Flow Builder reports storage failures and stale tabs instead of claiming a save. Provider tests do not save configuration. Reset and deletion require confirmation, and a new flow cannot silently exceed the existing local limit. [Browser evidence](QA-DM-FLOW-SAVE.md).
+
+### Local lead tests and exported visual forms
+
+Supersedes the earlier test-lead-to-CRM path: test details are not written to Contacts or project data. The local page and variant test counters update only after a successful write. Exported forms without destinations cannot submit; configured form submission was verified using an isolated local endpoint. [Browser evidence](QA-SITE-LEAD-BOUNDARY.md).

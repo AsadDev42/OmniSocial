@@ -1,11 +1,12 @@
 // Phase 4: Sites & Funnels Builder — multi-page websites, multi-step funnels with
 // A/B step variants, 1-click Link-in-Bio micro-site generator, visual block editor,
 // isolated custom HTML/CSS/JS preview (sandboxed iframe), live Desktop/Tablet/Mobile
-// preview, working exported forms, test-lead attribution to Contacts CRM, and
+// preview, working exported forms, local-only lead and attribution tests, and
 // immutable version publishing with rollback.
 (() => {
   "use strict";
   const KEY = "sm-sites";
+  let siteSnapshot;
   const BIO_PROJECT_ID = "site-link-in-bio";
   const $ = id => document.getElementById(id);
   const escH = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -198,16 +199,23 @@
 
   function load() {
     try {
-      const raw = JSON.parse(localStorage.getItem(KEY) || "null");
+      siteSnapshot = localStorage.getItem(KEY);
+      const raw = JSON.parse(siteSnapshot || "null");
+      if (raw !== null && !Array.isArray(raw)) throw new Error("Invalid site data");
       projects = Array.isArray(raw) && raw.length ? raw : defaultProjects();
-    } catch { projects = defaultProjects(); }
+    } catch { projects = defaultProjects(); siteSnapshot = undefined; }
     if (!projects.some(p => p.id === activeProjId)) activeProjId = projects[0]?.id || "";
     const proj = currentProject();
     if (proj && !proj.pages.some(pg => pg.id === activePageId)) activePageId = proj.pages[0]?.id || "";
     return projects;
   }
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(projects)); return true; } catch { return false; }
+    try {
+      const json = JSON.stringify(projects);
+      localStorage.setItem(KEY, json);
+      siteSnapshot = json;
+      return true;
+    } catch { return false; }
   }
   function currentProject() { return projects.find(p => p.id === activeProjId) || projects[0] || null; }
   function currentPage() {
@@ -227,16 +235,6 @@
       try {
         const bare = !/^[A-Za-z][A-Za-z0-9+.-]*:/.test(t) && /^(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}(?:[/?#].*)?$/.test(t) ? "https://" + t : t;
         const u = new URL(bare);
-        return (u.protocol === "https:" || u.protocol === "http:") && !u.username && !u.password ? u.href : "";
-      } catch { return ""; }
-    };
-    const safeAction = raw => {
-      const t = String(raw || "").trim();
-      if (!t || t.includes("\\")) return "";
-      const mail = /^mailto:([^\s@]+@[^\s@]+\.[A-Za-z]{2,})$/i.exec(t) || /^([^\s@]+@[^\s@]+\.[A-Za-z]{2,})$/.exec(t);
-      if (mail) return "mailto:" + mail[1].toLowerCase();
-      try {
-        const u = new URL(t);
         return (u.protocol === "https:" || u.protocol === "http:") && !u.username && !u.password ? u.href : "";
       } catch { return ""; }
     };
@@ -333,25 +331,27 @@
         return `<section class="s-sec"><div class="s-price"><h2>${escH(b.heading)}</h2><ul>${perks.map(pt => `<li>${escH(pt)}</li>`).join("")}</ul>${b.cta ? `<a class="s-btn" href="#lead-form">${escH(b.cta)}</a>` : ""}</div></section>`;
       }
       if (b.type === "form") {
-        const actionUrl = safeAction(b.formAction);
+        const actionUrl = safeFormActionUrl(b.formAction);
         const isMailto = actionUrl.startsWith("mailto:");
         const fieldId = "lf-" + String(b.id || bIdx).replace(/[^a-z0-9_-]/gi, "");
         const secIdAttr = bIdx === firstFormIdx ? ' id="lead-form"' : "";
-        if (forExport) {
-          const actionAttr = actionUrl ? ` action="${escH(actionUrl)}"` : "";
+        if (forExport && actionUrl) {
+          const actionAttr = ` action="${escH(actionUrl)}"`;
           const encAttr = isMailto ? ' enctype="text/plain"' : "";
           const hiddenMeta = !isMailto
             ? `<input type="hidden" name="source_project" value="${escH(proj.name)}"><input type="hidden" name="source_page" value="${escH(pg.title)}">${hasVariantB ? `<input type="hidden" name="variant" value="${escH(activeVariant)}">` : ""}`
             : "";
-          const footerNote = actionUrl
-            ? `<small>Sends directly to ${escH(hostLabel(actionUrl))}.</small>`
-            : `<small>Add a Formspree, webhook, or mailto: URL to this form to receive live replies.</small>`;
+          const footerNote = isMailto
+            ? `<small>Opens your email app. Review the draft before you send it.</small>`
+            : `<small>Sends directly to ${escH(hostLabel(actionUrl))}.</small>`;
           return `<section class="s-sec"${secIdAttr}><form class="s-form"${actionAttr} method="POST"${encAttr}><h2>${escH(b.heading)}</h2><p>${escH(b.body)}</p>${hiddenMeta}<label class="s-field" for="${escH(fieldId)}-name"><span class="s-field-lbl">Name</span><input id="${escH(fieldId)}-name" type="text" name="name" placeholder="Your name" autocomplete="name" required></label><label class="s-field" for="${escH(fieldId)}-contact"><span class="s-field-lbl">Email or WhatsApp</span><input id="${escH(fieldId)}-contact" type="text" name="contact" placeholder="Email or WhatsApp" autocomplete="email" required></label><button type="submit">${escH(b.cta || "Submit")}</button>${footerNote}</form></section>`;
         }
-        const previewNote = actionUrl
-          ? `Exported pages send replies to ${hostLabel(actionUrl)}. Use Test lead capture below to try saving to Contacts.`
-          : "Preview only. Add a form destination URL before exporting, or use Test lead capture below to try saving to Contacts.";
-        return `<section class="s-sec"${secIdAttr}><div class="s-form" role="region" aria-label="Lead form preview"><h2>${escH(b.heading)}</h2><p>${escH(b.body)}</p><label class="s-field" for="${escH(fieldId)}-name"><span class="s-field-lbl">Name</span><input id="${escH(fieldId)}-name" type="text" placeholder="Your name" autocomplete="off"></label><label class="s-field" for="${escH(fieldId)}-contact"><span class="s-field-lbl">Email or WhatsApp</span><input id="${escH(fieldId)}-contact" type="text" placeholder="Email or WhatsApp" autocomplete="off"></label><button type="button">${escH(b.cta || "Submit")}</button><small>${escH(previewNote)}</small></div></section>`;
+        const note = forExport
+          ? "This form is not accepting submissions."
+          : actionUrl
+            ? `Preview only. The exported form uses ${hostLabel(actionUrl)}. Use Test lead capture to check this page without sending anything.`
+            : "Preview only. Add a destination before exporting a working form.";
+        return `<section class="s-sec"${secIdAttr}><div class="s-form" role="region" aria-label="${forExport ? "Lead form unavailable" : "Lead form preview"}"><h2>${escH(b.heading)}</h2><p>${escH(b.body)}</p><label class="s-field" for="${escH(fieldId)}-name"><span class="s-field-lbl">Name</span><input id="${escH(fieldId)}-name" type="text" placeholder="Your name" disabled></label><label class="s-field" for="${escH(fieldId)}-contact"><span class="s-field-lbl">Email or WhatsApp</span><input id="${escH(fieldId)}-contact" type="text" placeholder="Email or WhatsApp" disabled></label><button type="button" disabled>${escH(b.cta || "Submit")}</button><small>${escH(note)}</small></div></section>`;
       }
       return `<section class="s-sec s-cta"><h2>${escH(b.heading)}</h2><p>${escH(b.body)}</p>${b.cta ? `<a class="s-btn" href="#lead-form">${escH(b.cta)}</a>` : ""}</section>`;
     }).join("");
@@ -492,7 +492,7 @@
         <div class="pagehead">
           <div>
             <h2 class="pagetitle">Sites & Funnels</h2>
-            <p class="sub">Build websites, funnels, and Link in Bio pages in this browser. Download standalone HTML to host anywhere, or send test leads to Contacts.</p>
+            <p class="sub">Build websites, funnels, and Link in Bio pages in this browser. Download standalone HTML to host anywhere, or run a local lead test without sending anything.</p>
           </div>
           <div class="row shell-page-actions">
             <button type="button" class="ghost" id="site-new-website">+ New website</button>
@@ -536,20 +536,20 @@
             </div>
             <form class="mod-card mt4" id="site-test-lead-form" novalidate>
               <div class="mod-card-head">
-                <div><h3>Test lead capture</h3><p class="hintline">Send a sample lead to see how this page and its UTM tags show up in Contacts</p></div>
-                <span class="mod-badge accent" id="site-lead-count">0 leads</span>
+                <div><h3>Test lead capture</h3><p class="hintline">Use fictional details to check page, variant and attribution. Only the test count is saved.</p></div>
+                <span class="mod-badge accent" id="site-lead-count">0 tests</span>
               </div>
               <div class="mod-form-grid">
-                <div><label class="flabel" for="sl-name">Lead name</label><input id="sl-name" placeholder="Sara Ahmed" required></div>
+                <div><label class="flabel" for="sl-name">Lead name (optional)</label><input id="sl-name" placeholder="Sample name"></div>
                 <div><label class="flabel" for="sl-email">Email</label><input id="sl-email" type="email" placeholder="sara@brand.example"></div>
                 <div><label class="flabel" for="sl-phone">WhatsApp / Phone</label><input id="sl-phone" placeholder="+92 300 5550101"></div>
                 <div><label class="flabel" for="sl-utm-source">UTM source (optional)</label><input id="sl-utm-source" placeholder="instagram"></div>
                 <div><label class="flabel" for="sl-utm-campaign">UTM campaign (optional)</label><input id="sl-utm-campaign" placeholder="spring-offer"></div>
               </div>
               <div class="row mt3">
-                <button type="submit" class="btn">Send test lead</button>
-                <button type="button" class="ghost small" id="sl-open-contacts">Open Contacts</button>
+                <button type="submit" class="btn" id="sl-submit">Run lead test</button>
               </div>
+              <p class="hintline" id="sl-status" role="status" aria-live="polite"></p>
             </form>
             <div class="mod-card mt4" id="site-versions-card"></div>
           </div>
@@ -814,7 +814,7 @@
                 ? "Exported pages will send form replies to this address."
                 : rawVal
                   ? "Use an https://, http://, or mailto: address so exported forms can send replies."
-                  : "Optional. Leave blank to export the form without a live destination.";
+                  : "Leave blank to export a non-submitting form.";
             }
           }
           updateAbSummaryInPlace(proj, pg);
@@ -827,44 +827,57 @@
     $("site-test-lead-form").addEventListener("submit", e => {
       e.preventDefault();
       const proj = currentProject(), pg = currentPage();
-      const name = $("sl-name").value.trim(), email = $("sl-email").value.trim(), phone = $("sl-phone").value.trim();
-      const utmSource = ($("sl-utm-source")?.value || "").trim();
-      const utmCampaign = ($("sl-utm-campaign")?.value || "").trim();
-      if (!name && !email && !phone) return toast("Add a name, email, or phone number first.");
-      const activeVar = getActiveVariant(proj, pg);
-      const hasB = proj?.kind === "funnel" && Array.isArray(pg?.ab?.variantB);
-      if (pg) {
-        pg.leads = (pg.leads || 0) + 1;
-        if (proj?.kind === "funnel" && pg.ab) {
-          const ab = ensureAb(pg);
-          ab.leads[activeVar] = (ab.leads[activeVar] || 0) + 1;
-        }
-        save();
+      const status = $("sl-status");
+      const fail = text => { status.textContent = text; };
+      if (!proj || !pg || pg.mode === "code" || !getEditableBlocks(proj, pg).some(b => b.type === "form")) {
+        return fail("Add a visual Lead form to this page or variant to run a test.");
       }
-      if (window.OmniContacts) {
-        const resolvedSource = utmSource || (proj?.kind === "bio" ? "link-in-bio" : proj?.kind || "funnel");
-        const resolvedCampaign = utmCampaign || (pg?.slug || "page");
-        const variantLabel = hasB ? " · Variant " + activeVar : "";
-        const tags = [proj?.kind || "funnel", pg?.slug || "page"];
-        if (hasB) tags.push("variant-" + activeVar.toLowerCase());
-        if (utmSource) tags.push("utm:" + utmSource);
-        window.OmniContacts.upsert({
-          name: name || email || phone, email, phone,
-          channel: "Website / Funnel",
-          source: (proj?.name || "Site") + " › " + (pg?.title || "Page") + variantLabel,
-          stage: "lead",
-          tags,
-          utmSource: resolvedSource,
-          utmCampaign: resolvedCampaign,
-          funnelName: proj?.name || "",
-          note: "Test lead from " + (proj?.name || "Site") + " (" + (pg?.title || "Page") + variantLabel + ") · source: " + resolvedSource + ", campaign: " + resolvedCampaign
-        });
+      const emailField = $("sl-email"), phoneField = $("sl-phone");
+      const email = emailField.value.trim(), phone = phoneField.value.trim();
+      if (!email && !phone) {
+        emailField.focus();
+        return fail("Enter a test email address or phone number.");
+      }
+      if (email && !emailField.validity.valid) {
+        emailField.focus();
+        return fail("Enter a valid test email address.");
+      }
+      if (phone && (!/^\+?[\d\s().-]+$/.test(phone) || !/^\d{7,15}$/.test(phone.replace(/\D/g, "")))) {
+        phoneField.focus();
+        return fail("Enter a test phone number with 7 to 15 digits.");
+      }
+      try {
+        if (siteSnapshot === undefined) return fail("Site data couldn’t be loaded. Reload before testing.");
+        if (localStorage.getItem(KEY) !== siteSnapshot) {
+          return fail("Sites changed in another tab. Copy any unsaved edits, then reload before testing.");
+        }
+      } catch {
+        return fail("Browser storage is unavailable. Nothing was saved.");
+      }
+
+      const variant = getActiveVariant(proj, pg);
+      const source = $("sl-utm-source").value.trim() || (proj.kind === "bio" ? "link-in-bio" : proj.kind || "site");
+      const campaign = $("sl-utm-campaign").value.trim() || pg.slug || "page";
+      const previous = pg.leads;
+      const previousAb = pg.ab ? structuredClone(pg.ab) : pg.ab;
+      // Keep the existing counter schema for project exports; no test identities are stored.
+      const ab = proj.kind === "funnel" ? ensureAb(pg) : null;
+      pg.leads = siteTestCount(previous) + 1;
+      if (ab) ab.leads[variant] = siteTestCount(ab.leads[variant]) + 1;
+      if (!save()) {
+        pg.leads = previous;
+        if (previousAb === undefined) delete pg.ab; else pg.ab = previousAb;
+        return fail("Test count wasn’t saved. Check browser storage and try again.");
       }
       $("site-test-lead-form").reset();
       render();
-      toast("Test lead saved to Contacts");
+      const variantNote = proj.kind === "funnel" ? " · Variant " + variant : "";
+      status.textContent = `Test recorded for ${pg.title}${variantNote} · ${source} / ${campaign}. No contact was saved and nothing was sent.`;
     });
-    $("sl-open-contacts").addEventListener("click", () => { if (typeof openSection === "function") openSection("contacts"); });
+  }
+
+  function siteTestCount(value) {
+    return Number.isSafeInteger(value) && value >= 0 ? value : 0;
   }
 
   function render() {
@@ -894,7 +907,11 @@
     $("site-project-select").innerHTML = projects.map(p => `<option value="${escH(p.id)}"${p.id === proj.id ? " selected" : ""}>${escH(p.name)} (${projectKindLabel(p.kind)})</option>`).join("");
     $("site-page-select").innerHTML = proj.pages.map(x => `<option value="${escH(x.id)}"${x.id === pg.id ? " selected" : ""}>${escH(x.title)} (/${escH(x.slug)})</option>`).join("");
     $("site-mode-badge").textContent = (pg.mode === "code" ? "Custom code (sandboxed)" : "Visual blocks") + (hasVariantB ? " · Variant " + activeVar : "");
-    $("site-lead-count").textContent = (pg.leads || 0) + " lead" + ((pg.leads || 0) === 1 ? "" : "s");
+    const tests = siteTestCount(pg.leads);
+    $("site-lead-count").textContent = tests + " test" + (tests === 1 ? "" : "s");
+    const canTest = pg.mode !== "code" && editableBlocks.some(b => b.type === "form");
+    $("sl-submit").disabled = !canTest;
+    $("sl-status").textContent = canTest ? "" : "Add a visual Lead form to this page or variant to run a test.";
 
     let abSectionHtml = "";
     if (proj.kind === "funnel" && pg.mode !== "code") {
@@ -1007,7 +1024,7 @@
               ? "Exported pages will send form replies to this address."
               : formActionRaw
                 ? "Use an https://, http://, or mailto: address so exported forms can send replies."
-                : "Optional. Leave blank to export the form without a live destination.";
+                : "Leave blank to export a non-submitting form.";
             return `
             <div class="site-block-item">
               <div class="site-block-head">
