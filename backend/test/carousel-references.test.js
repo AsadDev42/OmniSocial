@@ -20,7 +20,8 @@ test('last additive migration reopens old scalar rows unchanged and is idempoten
   const id = fixture.prepare("INSERT INTO posts (user_id,text,platform,media) VALUES (1,'Legacy','Instagram','https://media.example.invalid/legacy.png')").run().lastInsertRowid;
   const oldRecord = fixture.prepare('SELECT * FROM posts WHERE id=?').get(id);
   fixture.exec(`DROP TRIGGER keep_carousel_references_with_draft;
-    DROP TABLE post_carousel_references; PRAGMA user_version = ${MIGRATIONS.length - 1};`);
+    DROP TABLE post_carousel_originals;
+    DROP TABLE post_carousel_references; PRAGMA user_version = ${MIGRATIONS.length - 2};`);
   fixture.close();
   for (let n = 0; n < 2; n++) {
     const restored = openDb(file);
@@ -145,5 +146,105 @@ test('team carousel reference order and revision round-trip without affecting sc
   assert.equal((await request('DELETE', post, undefined, owner)).status, 200);
   assert.equal((await request('GET', endpoint, undefined, second)).status, 404);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM post_carousel_references').get().n, 0);
+  assert.equal(outside.mock.callCount(), 0);
+});
+
+test('private hosted originals reopen byte-for-byte in a second authenticated session', async t => {
+  const folder = mkdtempSync(path.join(tmpdir(), 'omni-originals-roundtrip-'));
+  const file = path.join(folder, 'fixture.sqlite');
+  let db = openDb(file);
+  let server;
+  const stop = async () => {
+    if (!server) return;
+    const active = server;
+    server = null;
+    await new Promise(resolve => active.close(resolve));
+    db.close();
+  };
+  const start = async () => {
+    server = await new Promise(resolve => {
+      const active = createApp(db, { jwtSecret: 'test-secret' }).listen(0, '127.0.0.1', () => resolve(active));
+    });
+  };
+  await start();
+  t.after(async () => { await stop(); rmSync(folder, { recursive: true, force: true }); });
+  const fetchLocal = globalThis.fetch.bind(globalThis);
+  const outside = t.mock.method(globalThis, 'fetch', async () => { throw new Error('Unexpected outbound call'); });
+  const call = (method, url, body, token, headers = {}) => fetchLocal('http://127.0.0.1:' + server.address().port + url, {
+    method, body: body === undefined ? undefined : JSON.stringify(body),
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...headers },
+  });
+  const login = async name => {
+    const email = name + '@example.invalid';
+    const response = await call('POST', '/api/auth/login', { email, password });
+    assert.equal(response.status, 200);
+    return (await response.json()).token;
+  };
+  for (const name of ['owner', 'viewer', 'outsider']) {
+    assert.equal((await call('POST', '/api/auth/register', { name, email: name + '@example.invalid', password })).status, 201);
+  }
+  const owner = await login('owner');
+  const outsider = await login('outsider');
+  const workspace = db.prepare("SELECT w.id FROM workspaces w JOIN users u ON w.owner_id = u.id WHERE u.email='owner@example.invalid'").get().id;
+  db.prepare(`INSERT INTO workspace_members (workspace_id,user_id,email,role,status)
+    SELECT ?,id,email,'viewer','active' FROM users WHERE email='viewer@example.invalid'`).run(workspace);
+  const created = await call('POST', '/api/posts', {
+    workspace_id: workspace, platform: 'Instagram', account: '@fixture', text: 'Originals', status: 'draft', post_type: 'carousel',
+    date: '2090-12-12', time: '12:30', timezone: 'UTC',
+  }, owner);
+  assert.equal(created.status, 201);
+  const postId = (await created.json()).id;
+  const post = '/api/posts/' + postId;
+  const endpoint = post + '/carousel-references';
+  const originalPath = endpoint + '/slide-a/original';
+  const bytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aG+QAAAAASUVORK5CYII=', 'base64');
+  const uploaded = { id: 'slide-a', name: 'Local original', kind: 'image', original: { content_type: 'image/png', data_base64: bytes.toString('base64') } };
+  const saved = { ...uploaded, original: { content_type: 'image/png', size_bytes: bytes.length } };
+  for (const original of [saved.original, { ...uploaded.original, content_type: 'image/jpeg' },
+    { ...uploaded.original, data_base64: Buffer.alloc(512 * 1024 + 1).toString('base64') }]) {
+    assert.equal((await call('PUT', endpoint, dto(0, [{ ...uploaded, original }, webm]), owner)).status, 400);
+  }
+  assert.equal((await call('PUT', endpoint, dto(0, [uploaded, webm]), outsider)).status, 404);
+  const first = await call('PUT', endpoint, dto(0, [uploaded, webm]), owner);
+  assert.equal(first.status, 200);
+  assert.deepEqual(await first.json(), dto(1, [saved, webm]));
+  assert.equal((await call('GET', originalPath, undefined, outsider)).status, 404);
+  assert.equal((await call('GET', originalPath)).status, 401);
+  assert.equal((await call('OPTIONS', originalPath, undefined, undefined, {
+    Origin: 'https://asaddev42.github.io', 'Access-Control-Request-Method': 'GET', 'Access-Control-Request-Headers': 'authorization',
+  })).status, 204);
+
+  await stop();
+  db = openDb(file);
+  await start();
+  const second = await login('owner');
+  const viewer = await login('viewer');
+  assert.deepEqual(await (await call('GET', endpoint, undefined, second)).json(), dto(1, [saved, webm]));
+  const reopened = await call('GET', originalPath, undefined, viewer, { Origin: 'https://asaddev42.github.io' });
+  assert.equal(reopened.status, 200);
+  assert.equal(reopened.headers.get('access-control-allow-origin'), 'https://asaddev42.github.io');
+  assert.equal(reopened.headers.get('content-type'), 'image/png');
+  assert.equal(reopened.headers.get('cache-control'), 'private, no-store');
+  assert.equal(reopened.headers.get('content-disposition'), 'attachment');
+  assert.deepEqual(Buffer.from(await reopened.arrayBuffer()), bytes);
+  assert.equal((await call('PUT', endpoint, dto(1, []), viewer)).status, 403);
+  const reordered = await call('PUT', endpoint, dto(1, [webm, saved]), second);
+  assert.equal(reordered.status, 200);
+  assert.deepEqual(await reordered.json(), dto(2, [webm, saved]));
+  const concurrent = await Promise.all([
+    call('PUT', endpoint, dto(2, [saved, webm]), owner),
+    call('PUT', endpoint, dto(2, [webm, saved]), second),
+  ]);
+  assert.deepEqual(concurrent.map(r => r.status).sort(), [200, 409]);
+  assert.equal((await call('PUT', post, { status: 'ready' }, owner)).status, 409);
+  const share = await (await call('POST', post + '/share', { days: 1 }, owner)).json();
+  for (const [endpoint, token] of [['/api/posts', owner], ['/api/sync', owner], ['/api/share/' + share.token, undefined]]) {
+    const response = await call('GET', endpoint, undefined, token);
+    assert.equal(response.status, 200, await response.clone().text());
+    assert.doesNotMatch(await response.text(), /data_base64|slide-a|Local original|size_bytes/);
+  }
+  assert.equal((await call('PUT', endpoint, dto(3, [png, webm]), owner)).status, 200);
+  assert.equal((await call('GET', originalPath, undefined, second)).status, 404);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM post_carousel_originals').get().n, 0);
   assert.equal(outside.mock.callCount(), 0);
 });

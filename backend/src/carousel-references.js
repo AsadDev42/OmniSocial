@@ -4,6 +4,25 @@ const { isIP } = require('node:net');
 
 const MAX_ITEMS = 10;
 const VERSION = 1;
+const MAX_ORIGINAL_BYTES = 512 * 1024;
+const MAX_DRAFT_BYTES = 2 * 1024 * 1024;
+const MAX_WORKSPACE_BYTES = 32 * 1024 * 1024;
+const PNG = Buffer.from('89504e470d0a1a0a', 'hex');
+
+function originalBytes(original) {
+  const data = original.data_base64;
+  if (typeof data !== 'string' || data.length > Math.ceil(MAX_ORIGINAL_BYTES / 3) * 4 ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return null;
+  const bytes = Buffer.from(data, 'base64');
+  if (!bytes.length || bytes.length > MAX_ORIGINAL_BYTES || bytes.toString('base64') !== data) return null;
+  // A format sanity check, not an image decoder or malware scanner.
+  if (original.content_type === 'image/png' && bytes.length > 33 &&
+      bytes.subarray(0, 8).equals(PNG) && bytes.toString('ascii', 12, 16) === 'IHDR') return bytes;
+  if (original.content_type === 'image/jpeg' && bytes.length > 8 &&
+      bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255 &&
+      bytes.at(-2) === 255 && bytes.at(-1) === 217) return bytes;
+  return null;
+}
 const CONFLICT = 'This post has saved carousel slides. Clear the saved slides before changing its destination or media, moving, deleting, or publishing it.';
 const token = /^[a-zA-Z0-9_-]{1,64}$/;
 const visible = /[^\s\p{Cf}]/u;
@@ -32,17 +51,39 @@ function parseReplacement(body) {
       !Array.isArray(body.items) || body.items.length === 1 || body.items.length > MAX_ITEMS) return null;
   const ids = new Set();
   const items = [];
+  const uploads = new Map();
+  let totalBytes = 0;
   for (const item of body.items) {
-    if (!exactKeys(item, ['id', 'name', 'kind', 'url']) || typeof item.id !== 'string' ||
+    if (!plain(item) || typeof item.id !== 'string' ||
         !token.test(item.id) || ids.has(item.id) || !['image', 'video'].includes(item.kind) ||
         typeof item.name !== 'string' || item.name.length > 120 || !visible.test(item.name) ||
         controls.test(item.name)) return null;
-    const url = referenceUrl(item.url);
-    if (!url) return null;
     ids.add(item.id);
-    items.push({ id: item.id, kind: item.kind, name: item.name.trim(), url });
+    const base = { id: item.id, kind: item.kind, name: item.name.trim() };
+    if (exactKeys(item, ['id', 'name', 'kind', 'url'])) {
+      const url = referenceUrl(item.url);
+      if (!url) return null;
+      items.push({ ...base, url });
+      continue;
+    }
+    if (!exactKeys(item, ['id', 'name', 'kind', 'original']) || item.kind !== 'image') return null;
+    const original = item.original;
+    if (!plain(original) || !['image/png', 'image/jpeg'].includes(original.content_type)) return null;
+    let size;
+    if (exactKeys(original, ['content_type', 'data_base64'])) {
+      const bytes = originalBytes(original);
+      if (!bytes) return null;
+      uploads.set(item.id, bytes);
+      size = bytes.length;
+    } else if (exactKeys(original, ['content_type', 'size_bytes']) &&
+          Number.isInteger(original.size_bytes) && original.size_bytes > 0 && original.size_bytes <= MAX_ORIGINAL_BYTES) {
+      size = original.size_bytes;
+    } else return null;
+    totalBytes += size;
+    if (totalBytes > MAX_DRAFT_BYTES) return null;
+    items.push({ ...base, original: { content_type: original.content_type, size_bytes: size } });
   }
-  return { revision: body.revision, items };
+  return { revision: body.revision, items, uploads, totalBytes };
 }
 
 function readReferences(db, postId) {
@@ -77,6 +118,22 @@ function registerCarouselReferences(app, db, { requireAuth, strictId, unknownQue
     if (post) res.set('Cache-Control', 'no-store').json(readReferences(db, post.id));
   });
 
+  app.get(route + '/:itemId/original', requireAuth, (req, res) => {
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Originals do not accept query filters.' });
+    const post = access(req, res, false);
+    if (!post) return;
+    const row = token.test(req.params.itemId) && db.prepare(
+      'SELECT content_type, bytes FROM post_carousel_originals WHERE post_id = ? AND item_id = ?',
+    ).get(post.id, req.params.itemId);
+    if (!row) return res.status(404).json({ error: 'Carousel original not found.' });
+    return res.set({
+      'Content-Type': row.content_type,
+      'Cache-Control': 'private, no-store',
+      'Content-Disposition': 'attachment',
+      'X-Content-Type-Options': 'nosniff',
+    }).send(Buffer.from(row.bytes));
+  });
+
   app.put(route, requireAuth, (req, res) => {
     if (unknownQuery(req, [])) return res.status(400).json({ error: 'These references do not accept query filters.' });
     // Serialize any other writer before verifying access, phase, and revision.
@@ -92,17 +149,50 @@ function registerCarouselReferences(app, db, { requireAuth, strictId, unknownQue
       const input = parseReplacement(req.body);
       if (!input) {
         db.exec('ROLLBACK');
-        return res.status(400).json({ error: 'Provide version 1, the current revision, and either no slides or 2–10 unique slides with stable HTTPS references.' });
+        return res.status(400).json({ error: 'Provide version 1, the current revision, and either no slides or 2–10 unique slides with stable HTTPS links or PNG/JPEG originals (512 KiB each, 2 MiB total).' });
       }
       const current = readReferences(db, post.id);
       if (input.revision !== current.revision) {
         db.exec('ROLLBACK');
         return res.status(409).json({ error: 'The carousel changed. Reload its references before replacing them.', revision: current.revision });
       }
+      const previous = new Map(db.prepare(`SELECT item_id, content_type, length(bytes) AS size_bytes
+        FROM post_carousel_originals WHERE post_id = ?`).all(post.id).map(row => [row.item_id, row]));
+      const originalIds = new Set();
+      for (const item of input.items) {
+        if (!item.original) continue;
+        originalIds.add(item.id);
+        if (input.uploads.has(item.id)) continue;
+        const prior = previous.get(item.id);
+        if (!prior || prior.content_type !== item.original.content_type || prior.size_bytes !== item.original.size_bytes) {
+          db.exec('ROLLBACK');
+          return res.status(400).json({ error: 'An existing original must match the same saved slide. Reload the carousel before saving.' });
+        }
+      }
+      if (input.totalBytes) {
+        const other = db.prepare(`SELECT COALESCE(SUM(length(o.bytes)),0) AS n
+          FROM post_carousel_originals o JOIN posts p ON p.id = o.post_id WHERE p.workspace_id = ? AND p.id <> ?`)
+          .get(post.workspace_id, post.id).n;
+        const before = Array.from(previous.values()).reduce((sum, row) => sum + row.size_bytes, 0);
+        if (input.totalBytes > before && other + input.totalBytes > MAX_WORKSPACE_BYTES) {
+          db.exec('ROLLBACK');
+          return res.status(413).json({ error: 'Saved carousel originals have reached the 32 MiB workspace limit.' });
+        }
+      }
       updated = { version: VERSION, revision: current.revision + 1, items: input.items };
       db.prepare(`INSERT INTO post_carousel_references (post_id, revision, references_json) VALUES (?, ?, ?)
         ON CONFLICT(post_id) DO UPDATE SET revision = excluded.revision, references_json = excluded.references_json`)
         .run(post.id, updated.revision, JSON.stringify(updated.items));
+      const putOriginal = db.prepare(`INSERT INTO post_carousel_originals (post_id, item_id, content_type, bytes)
+        VALUES (?, ?, ?, ?) ON CONFLICT(post_id, item_id) DO UPDATE
+        SET content_type = excluded.content_type, bytes = excluded.bytes`);
+      const deleteOriginal = db.prepare('DELETE FROM post_carousel_originals WHERE post_id = ? AND item_id = ?');
+      for (const item of input.items) {
+        if (input.uploads.has(item.id)) putOriginal.run(post.id, item.id, item.original.content_type, input.uploads.get(item.id));
+      }
+      for (const priorId of previous.keys()) {
+        if (!originalIds.has(priorId)) deleteOriginal.run(post.id, priorId);
+      }
       db.exec('COMMIT');
     } catch (error) {
       db.exec('ROLLBACK');

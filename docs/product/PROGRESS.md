@@ -106,3 +106,7 @@ Implementation: empty fresh Accounts, direct manual Inbox route, and a guard aga
 Dec 15: Settings backup and restore now disclose that IndexedDB/OPFS originals are excluded; saved previews and links may transfer. Clean-browser restore and cancellation verified at 390/1440. Portable original bytes and hosted multi-device assets remain open.
 
 Dec 15: Library Download original must return exact original bytes. After metadata-only restore, the same action reports an unavailable original instead of downloading a preview with the original name.
+
+### Team Carousel originals
+
+Draft PR #11 now includes bounded Team PNG/JPEG byte storage and a Queue tool. This is not deployed and does not enable automatic Carousel delivery.

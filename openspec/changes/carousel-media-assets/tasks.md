@@ -3,6 +3,8 @@
 - [ ] Add additive manifest storage and schema validation with account-bound capabilities. Preserve legacy scalar CRUD and backups; test idempotent migration and stale-client rejection.
 - [ ] Add authorized hosted storage and atomic manifest revisions. Verify cross-workspace denial, quota/incomplete writes, missing signed links, and old snapshots without manifest support.
 
+- [x] Extend the draft manifest to atomically save and reopen bounded private PNG/JPEG originals on SQLite. Verify exact bytes after restart with authenticated sessions, role denial, stale revision, removal, and no legacy/share projection. This is not a backup/export or provider release.
+
 ## 2. Local workflows
 - [ ] Wire Compose add/reorder/remove, accessible list controls and destination preview. Persist browser bytes in IndexedDB; show storage mode, byte caps and partial-write recovery.
 - [ ] From Overview at 390/1440 px: open Compose, select Carousel and an exact synthetic account, attach 3 files, reorder 3→1, preview, save, reload, reopen from Queue and Calendar; compare identifiers and ordered bytes. Exercise keyboard reorder, failed storage and 2nd-device hosted reopen.
@@ -13,3 +15,5 @@
 - [ ] Verify unsupported destinations are explained before Ready, manual download exports all assets in order, and manual action never starts an adapter job.
 - [ ] Add a default-deny adapter capability matrix, atomic ordered upload-to-submit contract, failed-middle-asset and unknown-submission fixtures, exact-account routing and stale/revoked-reference tests.
 - [ ] Keep each real provider combination unverified until explicitly authorized staged testing returns provider evidence. Do not treat mock, manual or local QA as publication proof.
+
+- [x] Verify Queue-based Team PNG/JPEG original upload, reorder, stale-session save refusal, reload, and exact-byte download as a Viewer in an independent browser. The optional hosted backend is not deployed by this change.

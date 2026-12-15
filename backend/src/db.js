@@ -649,6 +649,15 @@ const MIGRATIONS = [
     SELECT RAISE(ABORT, 'omni_carousel_reference_conflict');
   END;
   `,
+  `
+  CREATE TABLE post_carousel_originals (
+    post_id INTEGER NOT NULL REFERENCES post_carousel_references(post_id) ON DELETE CASCADE,
+    item_id TEXT NOT NULL CHECK (length(item_id) BETWEEN 1 AND 64),
+    content_type TEXT NOT NULL CHECK (content_type IN ('image/png', 'image/jpeg')),
+    bytes BLOB NOT NULL CHECK (typeof(bytes) = 'blob' AND length(bytes) BETWEEN 1 AND 524288),
+    PRIMARY KEY (post_id, item_id)
+  );
+  `,
 ];
 
 function migrate(db) {

@@ -143,3 +143,7 @@ Dec 15: Settings backup and restore now disclose that IndexedDB/OPFS originals a
 
 ### Manual Carousel handoff
 The Compose → Queue browser journey checks exact ordered original downloads and unchanged post status, including an edit that leaves one slide and returns to the single-file control. The journey does not establish hosted storage or provider delivery.
+
+### Team Carousel originals
+
+Run scripts/qa_hosted_carousel_originals.py against real disposable loopback SQLite/auth. Verify owner mobile selection/reorder/save/reload, stale writer refusal, Viewer desktop exact downloaded bytes and no post status change. No live provider or hosted deployment is implied.

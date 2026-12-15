@@ -917,6 +917,7 @@ function createApp(db, options = {}) {
         [/^\/api\/posts\/due$/, ['GET']],
         [/^\/api\/posts\/[^/]+\/share$/, ['POST']],
         [/^\/api\/posts\/[^/]+\/carousel-references$/, ['GET', 'PUT']],
+        [/^\/api\/posts\/[^/]+\/carousel-references\/[^/]+\/original$/, ['GET']],
         [/^\/api\/(?:posts|accounts|outreach|analytics|library|inbox|bio-links)\/[^/]+$/, ['PUT', 'DELETE']],
         [/^\/api\/queue$/, ['GET']],
         [/^\/api\/queue\/[^/]+\/retry$/, ['POST']],
@@ -965,6 +966,9 @@ function createApp(db, options = {}) {
   });
 
   // Issue 66: had backup import (10 MB) ke barabar; tool sync hisso mein bhejta hai
+  app.put('/api/posts/:id/carousel-references', express.json({
+    limit: '3mb', inflate: false, type: ['application/json', 'application/*+json'],
+  }));
   app.use(express.json({ limit: '10mb',
     type: ['application/json', 'application/*+json'] })); // Scan fix: +json wala Content-Type bhi asal mein parha jata hai
   // Cycle 8 (244): JSON null/array body par req.body.x crash (500) nahi,
