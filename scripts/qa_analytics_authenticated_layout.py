@@ -61,7 +61,7 @@ try:
                 context.route("**/*",lambda route:route.continue_() if urlsplit(route.request.url).netloc==urlsplit(base).netloc else route.abort())
                 page=context.new_page()
                 page.goto(base+"/#settings")
-                download=page.locator("button.ghost[data-act=backendPull]")
+                download=page.get_by_role("button",name="Download server data",exact=True)
                 expect(download).to_have_count(1)
                 download.click()
                 expect(page.locator("#ask-msg")).to_contain_text("28 analytics records")

@@ -654,7 +654,7 @@
 <button type="button" class="ghost" data-act="backendAuth" data-ev="click" data-args='["register","$this"]'>Create account</button>
 <button type="button" class="btn" id="be-signin-btn" data-act="backendAuth" data-ev="click" data-args='["login","$this"]'>Sign in</button>
 <button type="button" class="ghost" id="be-push-btn" data-act="backendPush" data-ev="click" data-args='["$this"]'>Upload local data</button>
-<button type="button" class="ghost" data-act="backendPull" data-ev="click" data-args='["$this"]'>Download server data</button>
+<button type="button" class="ghost" id="be-pull-btn" data-act="backendPull" data-ev="click" data-args='["$this"]'>Download server data</button>
 <button type="button" class="ghost" data-act="backendLogout" data-ev="click">Sign out</button>
 <button type="button" class="ghost" data-act="changePassword" data-ev="click" data-args='["$this"]'>Change password</button>
 <button type="button" class="ghost" data-act="forgotPassword" data-ev="click" data-args='["$this"]'>Forgot password</button>
@@ -666,7 +666,6 @@
 <div id="sync-banner" class="sync-banner" hidden>
 <p id="sync-banner-text" role="status"></p>
 <div class="row">
-<button type="button" class="btn" data-act="backendPull" data-ev="click" data-args='["$this"]'>Download server data</button>
 <button type="button" class="ghost" id="sync-clear-btn" data-act="clearLocalForNewUser" data-ev="click">Clear old local data</button>
 <button type="button" class="ghost" id="sync-mine-btn" data-act="claimLocalData" data-ev="click">This local data belongs to me</button>
 </div>

@@ -185,3 +185,9 @@ Run scripts/qa_hosted_carousel_originals.py against real disposable loopback SQL
 - Re-ran the old page-overflow report with 28 synthetic manual snapshots synced through the real loopback backend. On this head, the page already fit 320px and 390px in both themes; do not claim the old page spill was reproduced.
 - Found a narrower usability gap: the comparison was not explicitly in the keyboard Tab order and long account names made the table 1,182px wide in this fixture. The named comparison region can now receive Tab focus and scroll with arrow keys; names wrap without clipping. The same table measured 752px on both tested mobile widths, without widening the page.
 - Verified at 320px, 390px and 1440px in dark and light themes: account selection, editable record, filtered CSV and manual source labels. Existing long-name and Analytics scope journeys are checked separately. No provider metrics were fetched.
+
+### Server settings: one download and local ownership recovery
+
+- Fresh and switched sessions previously rendered two identical Download server data actions. The ownership warning now points to the single normal control and makes Export local backup available before download.
+- With a known different local owner, a routine upload no longer offers to send the previous account's records. Local ownership can still be assigned consciously, without sending anything, in its own confirmation. Cancel stays the safe default.
+- Tested in Chromium at 390px and 1440px with a real loopback backend, separate synthetic owners and an intentionally interrupted download. Local backup, cancellation, retry, ownership confirmation and the confirmed replacement were exercised; no sync write to the server occurred in this journey.

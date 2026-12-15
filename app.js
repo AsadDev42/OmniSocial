@@ -6327,32 +6327,25 @@ function setLocalOwner(){
 }
 function paintSyncBanner(hide){
   const box=document.getElementById("sync-banner");if(!box)return;
-  if(hide||!backend.token){box.hidden=true;return;}
   const scope=(backend.url||"")+"|"+(backend.email||"");
   const owner=localOwnerScope(),total=localDataTotal();
+  const needsReview=!!backend.token&&total>0&&owner!==scope;
+  box.hidden=!!hide||!needsReview;
+  if(box.hidden)return;
   const txt=document.getElementById("sync-banner-text");
-  const clearBtn=document.getElementById("sync-clear-btn");
-  const mineBtn=document.getElementById("sync-mine-btn");
-  box.hidden=false;
-  if(total>0&&owner&&owner!==scope){
-    const prevEmail=owner.split("|").slice(1).join("|")||"another user";
-    txt.textContent="This browser contains "+total+" local items for "+prevEmail+". Upload is paused. Downloading server data replaces the local copy. You can also clear the local data or confirm that it belongs to you.";
-    if(clearBtn)clearBtn.hidden=false;
-    if(mineBtn)mineBtn.hidden=false;
-  }else if(total>0&&!owner){
-    txt.textContent="Signed in. The local data may be out of date or belong to another account ("
-      +total+" items). Check the server copy before syncing. You will be asked to confirm an upload.";
-    if(clearBtn)clearBtn.hidden=false;
-    if(mineBtn)mineBtn.hidden=false;
-  }else{
-    txt.textContent="Signed in. Download server data to get the latest saved version.";
-    if(clearBtn)clearBtn.hidden=true;
-    if(mineBtn)mineBtn.hidden=true;
-  }
+  const prevEmail=owner?owner.split("|").slice(1).join("|"):"";
+  txt.textContent=owner
+    ?"This browser contains "+total+" local items for "+(prevEmail||"another account")+
+      ". Upload is paused until you confirm ownership. Export a local backup before replacing these items with Download server data."
+    :"This browser contains "+total+" local items whose owner is unknown. Export a local backup and review the server copy before syncing.";
+  paintSyncRecovery(true);
 }
 async function clearLocalForNewUser(){
-  const total=localDataTotal();
-  if(!(await askConfirm("Clear the existing local data ("+total+" items)? You will stay signed in. Export a backup first if you need one. The page will reload.")))return;
+  if(!backend.token)return;
+  const scope=personalSyncScope(),total=localDataTotal(),owner=localOwnerScope();
+  if(!(await askConfirm("Clear the existing local data ("+total+" items)? You will stay signed in. Export a backup first if you need one. The page will reload.",{safeDefault:true})))return;
+  if(scope!==personalSyncScope()||owner!==localOwnerScope()||total!==localDataTotal())
+    return toast("The account or local data changed. Review it before clearing anything.");
   const keep=new Set(["sm-backend","sm-backend-host","sm-theme","sm-tz"]);
   Object.keys(localStorage).filter(k=>k.startsWith("sm-")&&!keep.has(k))
     .forEach(k=>localStorage.removeItem(k));
@@ -6361,9 +6354,16 @@ async function clearLocalForNewUser(){
   setTimeout(()=>location.reload(),700);
 }
 async function claimLocalData(){
-  if(!(await askConfirm("Assign this browser’s local data to "+(backend.email||"")+"? You can then upload it to this account.")))return;
-  setLocalOwner();paintSyncBanner();
-  toast("Local data assigned to this account.");
+  if(!backend.token)return;
+  const scope=personalSyncScope(),total=localDataTotal(),owner=localOwnerScope();
+  if(!(await askConfirm("Confirm that the "+total+" local items belong to "+backend.email+"? This does not upload or replace anything.",{safeDefault:true})))return;
+  if(scope!==personalSyncScope()||owner!==localOwnerScope()||total!==localDataTotal())
+    return toast("The account or local data changed. Review it before assigning ownership.");
+  setLocalOwner();
+  if(localOwnerScope()!==backend.url+"|"+backend.email)
+    return toast("This browser could not save ownership. No data was uploaded.");
+  paintSyncBanner();
+  toast("Local ownership saved. Nothing was uploaded.");
 }
 function setSync(state,msg){
   const dot=document.getElementById("sync-dot"),txt=document.getElementById("sync-text");
@@ -6685,13 +6685,18 @@ async function backendPushInner(){
   const switched=personalSyncScope(),sessionStillCurrent=()=>switched===personalSyncScope();
   {const scope=(backend.url||"")+"|"+(backend.email||""),owner=localOwnerScope(),total=localDataTotal();
    if(total>0&&owner!==scope){
-     const prevEmail=owner?owner.split("|").slice(1).join("|"):"";
-     const ownership=prevEmail?"It appears to belong to "+prevEmail+".":"Its owner is unknown.";
-     if(!(await askConfirm("This browser contains "+total+" local items. "+ownership
-       +" Uploading may replace data on the selected server. Download and check the server copy first if you are unsure. Upload anyway?"))){
-       paintSyncBanner();return toast("Sync paused. Review the local data notice first.");}
-     if(!sessionStillCurrent())return;
+     paintSyncBanner();
+     if(owner){
+       document.getElementById("sync-mine-btn")?.focus();
+       const message="Upload paused. The local data belongs to another account. Review the local data notice first.";
+       beStatus(message);return toast(message);
+     }
+     if(!(await askConfirm("This browser contains "+total+" local items with no known owner."
+       +" Uploading may replace data on the selected server. Download and check the server copy first if you are unsure. Upload anyway?",{safeDefault:true}))){
+       return toast("Sync paused. Review the local data notice first.");}
+     if(!sessionStillCurrent()||localOwnerScope()!==owner||localDataTotal()!==total)return;
      setLocalOwner();
+     if(localOwnerScope()!==scope)return toast("This browser could not save ownership. No data was uploaded.");
    }}
   if(protectLocalCarouselSync())return;
   const syncDoneChunks=[];let syncCurrentChunk=""; /* Cycle 24 (633) */
