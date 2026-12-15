@@ -8,8 +8,8 @@ def local(path):
  if not path.startswith(prefix):return None
  f=root/unquote(path[len(prefix):])
  return f/'index.html' if f.is_dir() else f
-routes=['website/','website/features.html','website/publishing.html','website/pricing.html','website/roadmap.html','website/faq.html','help.html','privacy.html','terms.html']
-navpairs=[('Features',routes[1]),('Publishing',routes[2]),('Pricing',routes[3]),('Roadmap',routes[4]),('FAQ',routes[5]),('Help',routes[6])]
+routes=['website/','website/features.html','website/publishing.html','website/platforms.html','website/compare.html','website/pricing.html','website/roadmap.html','website/faq.html','help.html','privacy.html','terms.html']
+navpairs=[('Features','website/features.html'),('Publishing','website/publishing.html'),('Pricing','website/pricing.html'),('Roadmap','website/roadmap.html'),('FAQ','website/faq.html'),('Help','help.html')]
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),args=['--no-sandbox','--disable-dev-shm-usage'])
  for w in (390,1440):
@@ -80,7 +80,7 @@ ns={'sm':'http://www.sitemaps.org/schemas/sitemap/0.9'}
 locs=[e.text for e in ET.parse(root/'sitemap.xml').findall('sm:url/sm:loc',ns)]
 assert locs==[base+x for x in routes],locs
 assert 'Sitemap: '+base+'sitemap.xml' in (root/'robots.txt').read_text()
-print('sitemap matches 9 local routes and robots path; app root deliberately noindex',flush=True)
+print('sitemap matches 11 local routes and robots path; app root deliberately noindex',flush=True)
 png=(root/'website/og.png').read_bytes()
 assert png.startswith(b"\x89PNG\r\n\x1a\n") and struct.unpack(">II",png[16:24])==(1200,630)
 og=(root/'website/og.svg').read_text()

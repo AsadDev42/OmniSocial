@@ -11,6 +11,7 @@ Start here before changing OmniSocial. Keep the marketing website's copy and lay
 | [FEATURES](FEATURES.md) | Existing and planned functionality, essential actions and completion checks |
 | [FLOWS](FLOWS.md) | Start-to-finish workflows grouped by job |
 | [UI](UI.md) | Shared primitives, navigation and state rules |
+| [ACTION INVENTORY](ACTION-INVENTORY.md) | Complete frontend action inventory, 3-group IA spine, No-Repeat Rule violation register, and state transition locks |
 | [Human touch](HUMAN-TOUCH.md) | Natural English (`/humanizer` copy standard), Two-Layer QA rules, visual direction, and paused creative audio notes |
 | [SKILLS](SKILLS.md) | Skills used, what they changed, and verification limits |
 | [COMPETITORS](COMPETITORS.md) | Direct competitors, specialist references, and product decisions |
@@ -20,3 +21,5 @@ Start here before changing OmniSocial. Keep the marketing website's copy and lay
 | [QA](QA.md) | Evidence register: product, technical and independent rejection criteria |
 
 Existing [acceptance matrix](../../STUDIO-FLOW-REQUIREMENTS.md), [design tokens and components](../../STUDIO-SYSTEM.md), [review ledger](../../REVAMP-48-REVIEW.md), [capability list](../../REQUIREMENTS.md), [platform rules](../../FLOW-LOGIC.md) and [OpenSpec](../../openspec/) remain useful references. Do not overwrite earlier QA evidence with new counts. Update this index and the relevant product/QA/spec files in the same PR as any behavior change. If two documents disagree, reconcile against the latest owner feedback and the current code, and record what is **required** separately from what is **implemented**.
+
+[First-run action inventory](ACTIONS.md) covers desktop and mobile navigation.

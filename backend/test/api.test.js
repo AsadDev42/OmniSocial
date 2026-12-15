@@ -488,8 +488,12 @@ test('B: MCP validation (protocol version, date/time/status/brand/limit integer)
     const okOutreach = await callTool(16, 'add_outreach', { brand: 'Brand', date: '2026-12-12' });
     assert.notStrictEqual(okOutreach.result.isError, true);
   } finally {
-    child.stdin.end();
-    child.kill();
+    if(child.exitCode===null&&child.signalCode===null){
+      const closed=new Promise(resolve=>child.once("close",resolve));
+      child.stdin.end();
+      child.kill();
+      await closed;
+    }
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
@@ -504,7 +508,7 @@ test('B: mcp.json omnisocial server + type http, .gitignore secrets', () => {
   for (const gi of [path.join(root, '.gitignore'), path.join(root, 'backend', '.gitignore')]) {
     const content = fs.readFileSync(gi, 'utf8');
     for (const pattern of ['mcp.local.json', '.env*', '*.pem', '*.key']) {
-      assert.ok(content.split('\n').includes(pattern), `${gi} mein ${pattern} nahi hai`);
+      assert.ok(content.split(/\r?\n/).includes(pattern), `${gi} mein ${pattern} nahi hai`);
     }
   }
 });

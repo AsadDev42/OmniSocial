@@ -2104,7 +2104,7 @@
   function mountLibrarySectionAssets() {
     const libSec = $("s-library");
     if (!libSec || $("lib-media-assets")) return;
-    const backupHeading = $("library-backup-title");
+
     const box = document.createElement("div");
     box.className = "workspace-form-band";
     box.innerHTML = `
@@ -2124,8 +2124,7 @@
       </div>
       <div id="lib-media-assets"></div>
     `;
-    if (backupHeading) backupHeading.before(box);
-    else libSec.appendChild(box);
+    libSec.appendChild(box);
 
     $("lib-upload-btn").addEventListener("click", () => $("lib-upload-input").click());
     $("lib-upload-input").addEventListener("change", async e => {
@@ -2170,13 +2169,20 @@
       const lib = loadLibrary();
       if (useBtn) {
         const item = lib.find(x => x.id === useBtn.dataset.libCompose);
-        if (!item) return;
-        const slide = await slideFromLibraryItem(item);
-        slides = [slide];
-        activeIdx = 0;
-        syncPrimaryMedia();
-        if (typeof openSection === "function") openSection("composer");
-        notify("Attached in Compose");
+        if (!item || useBtn.disabled) return;
+        useBtn.disabled = true;
+        try {
+          if ((slides.length || $("p-media")?.value.trim()) &&
+              !(await askConfirm("Replace the current attachment or slides in Compose with this file? Your caption will stay unchanged.", { safeDefault: true }))) return;
+          const slide = await slideFromLibraryItem(item);
+          slides = [slide];
+          activeIdx = 0;
+          syncPrimaryMedia();
+          if (typeof openSection === "function") openSection("composer");
+          notify("Attached in Compose");
+        } finally {
+          useBtn.disabled = false;
+        }
       } else if (dlBtn) {
         const item = lib.find(x => x.id === dlBtn.dataset.libDl);
         if (item) await downloadFullAsset(item.assetId, item.src, item.name);
@@ -2726,9 +2732,9 @@
     `;
 
     const toolbar = libSec.querySelector(".toolbar");
-    const backupHeading = $("library-backup-title");
+
     if (toolbar) toolbar.after(band);
-    else if (backupHeading) backupHeading.before(band);
+
     else libSec.appendChild(band);
 
     $("idea-add-form").addEventListener("submit", e => {
@@ -3020,7 +3026,7 @@
       <div class="workspace-surface-head">
         <div>
           <h2 id="overview-streak-title">Posting streak</h2>
-          <p>Tracks real dated Ready and Posted items from your queue</p>
+          <p>Based on dated posts marked Ready or Posted</p>
         </div>
         <span class="mod-badge" id="streak-status-badge">Not started</span>
       </div>
@@ -3039,7 +3045,7 @@
         </div>
         <div class="mod-kpi">
           <div class="mod-kpi-val" id="streak-posted-val">—</div>
-          <div class="mod-kpi-lbl">Recorded posted</div>
+          <div class="mod-kpi-lbl">Posts marked as posted</div>
         </div>
       </div>
       <div class="media-quota-bar mt3" id="streak-goal-bar">
@@ -3055,7 +3061,7 @@
 
     const grid = dash.querySelector(".overview-grid");
     const rollup = grid?.querySelector(".workspace-rollup");
-    if (grid && rollup) rollup.before(card);
+    if (grid && rollup) rollup.after(card);
     else if (grid) grid.appendChild(card);
     else dash.appendChild(card);
 
@@ -3509,13 +3515,10 @@
       syncUtmSourceDefault(false);
       renderSignaturesList();
     });
-    const chipsEl = $("platform-chips");
-    if (chipsEl && typeof MutationObserver === "function") {
-      new MutationObserver(() => {
-        syncUtmSourceDefault(false);
-        renderSignaturesList();
-      }).observe(chipsEl, { childList: true });
-    }
+    $("p-platform")?.addEventListener("destinationchange", () => {
+      syncUtmSourceDefault(false);
+      renderSignaturesList();
+    });
 
     syncUtmSourceDefault(true);
     renderSignaturesList();

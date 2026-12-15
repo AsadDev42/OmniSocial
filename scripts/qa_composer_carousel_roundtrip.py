@@ -1,0 +1,109 @@
+"""Local Compose carousel attachments must survive Queue, reload, and Edit."""
+import os
+from io import BytesIO
+from pathlib import Path
+from urllib.parse import urlparse
+
+from PIL import Image
+from playwright.sync_api import expect, sync_playwright
+
+root = Path(__file__).resolve().parents[1]
+base = 'http://localhost:8794/'
+
+
+def image(name, color):
+    with BytesIO() as buf:
+        Image.new('RGB', (32, 24), color).save(buf, format='PNG')
+        return dict(name=name, mimeType='image/png', buffer=buf.getvalue())
+
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'), args=['--no-sandbox', '--disable-dev-shm-usage'])
+    for width in (390, 1440):
+        context = browser.new_context(viewport=dict(width=width, height=930), is_mobile=width < 500, has_touch=width < 500, service_workers='block')
+        foreign = []
+
+        def route(request):
+            url = urlparse(request.request.url)
+            if url.netloc != 'localhost:8794':
+                foreign.append(url.geturl())
+                return request.abort()
+            path = root / (url.path.strip('/') or 'index.html')
+            return request.fulfill(path=path) if path.is_file() else request.fulfill(status=404)
+
+        context.route('**/*', route)
+        page = context.new_page()
+        page.set_default_timeout(7000)
+        page.goto(base + '#composer', wait_until='load')
+        loc = page.locator
+        nav = '#bottomnav' if width < 500 else '#nav'
+        loc(f'{nav} [data-s="composer"]').click()
+        if loc('#entry-manual').is_visible():
+            loc('#entry-manual').click()
+        caption = f'Sample carousel round-trip at {width}px'
+        loc('#p-text').fill(caption)
+        loc('#p-type').select_option('carousel')
+        loc('#p-carousel-files').set_input_files([image('first.png', 'red'), image('second.png', 'blue')])
+        expect(loc('#carousel-strip [data-slide-select]')).to_have_count(2)
+        # Add a second destination and an independent caption while reusing the slides.
+        loc('#cross-chips [data-cross="LinkedIn Profile"]').click()
+        destination = loc('#cross-targets [data-cross-account="LinkedIn Profile"]')
+        destination.select_option(index=1)
+        side_caption = f'LinkedIn carousel variant {width}px'
+        loc('#p-variant-li').fill(side_caption)
+        loc('#add-post-btn').click()
+        expect(loc('#toast')).to_contain_text('1 side post')
+        rows_before = page.evaluate("caption=>JSON.parse(localStorage.getItem('sm-posts')).filter(post=>post.text===caption)", caption)
+        assert len(rows_before) == 2, rows_before
+        row_before = next(item for item in rows_before if item['platform'] == 'Instagram')
+        side_before = next(item for item in rows_before if item['platform'] == 'LinkedIn Profile')
+        assert side_before['media_items'] == row_before['media_items']
+        assert side_before['variants']['LinkedIn Profile'] == side_caption
+        assert [slide['name'] for slide in row_before['media_items']] == ['first.png', 'second.png']
+
+        page.reload(wait_until='load')
+        nav = '#bottomnav' if width < 500 else '#nav'
+        loc(f'{nav} [data-s="queue"]').click()
+        card = loc(f"#posts .item[data-post-id='{row_before['id']}']")
+        side_card = loc(f"#posts .item[data-post-id='{side_before['id']}']")
+        expect(side_card).to_contain_text(side_caption)
+        expect(side_card).to_contain_text('2 carousel slides')
+        expect(card).to_contain_text('2 carousel slides')
+        card.get_by_role('button', name='Edit', exact=True).click()
+        expect(loc('#carousel-strip [data-slide-select]')).to_have_count(2)
+        expect(loc('#carousel-strip [data-slide-select]').nth(0)).to_have_attribute('aria-label', 'Preview slide 1 of 2: first.png')
+        expect(loc('#carousel-strip [data-slide-select]').nth(1)).to_have_attribute('aria-label', 'Preview slide 2 of 2: second.png')
+        loc('#p-text').fill(caption + ' edited')
+        loc('#add-post-btn').click()
+        expect(loc('#toast')).to_contain_text('Post updated')
+        row_after = page.evaluate("id=>JSON.parse(localStorage.getItem('sm-posts')).find(post=>post.id===id)", row_before['id'])
+        assert row_after['text'] == caption + ' edited'
+        assert row_after['media_items'] == row_before['media_items'], (row_after, row_before)
+        # Reducing one copy to one slide must not leave the old carousel strip or
+        # mutate the separate destination's post.
+        loc(f'{nav} [data-s="queue"]').click()
+        card.get_by_role('button', name='Edit', exact=True).click()
+        loc('#carousel-strip [data-slide-del="1"]').click()
+        expect(loc('#carousel-strip [data-slide-select]')).to_have_count(0)
+        loc('#add-post-btn').click()
+        expect(loc('#toast')).to_contain_text('Post updated')
+        page.reload(wait_until='load')
+        loc(f'{nav} [data-s="queue"]').click()
+        expect(card).not_to_contain_text('2 carousel slides')
+        expect(side_card).to_contain_text('2 carousel slides')
+        # Supply only an in-memory, fictional signed-in state. The guard must
+        # return before contacting any personal sync endpoint.
+        page.evaluate("""() => {
+          backend.url = location.origin;
+          backend.token = 'isolated-demo-session';
+          document.querySelector('#be-url').value=location.origin;
+        }""")
+        page.evaluate("backendPushInner()")
+        expect(loc('#toast')).to_contain_text('Sync paused: multi-slide Personal posts')
+        page.evaluate("backendPullInner()")
+        expect(loc('#toast')).to_contain_text('Sync paused: multi-slide Personal posts')
+        assert page.evaluate("() => JSON.parse(localStorage.getItem('sm-posts')).some(p=>p.media_items?.length===2)")
+        assert not foreign, foreign
+        print(f'{width}px: local Queue carousel count, both destinations keep exact slides/variants through reload and save; one-slide edit is isolated', flush=True)
+        context.close()
+    browser.close()

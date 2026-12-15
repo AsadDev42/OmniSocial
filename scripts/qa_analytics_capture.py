@@ -13,6 +13,9 @@ def setup(b,w,seed=None):
  c.route('**/*',route)
  if seed:c.add_init_script('for(const [k,v] of Object.entries('+json.dumps(seed)+')) if(!localStorage.getItem(k)) localStorage.setItem(k,JSON.stringify(v));')
  p=c.new_page();p.set_default_timeout(5000);p.goto(base+'#analytics')
+ if p.locator('#entry-manual').is_visible():
+  p.locator('#entry-manual').click();p.goto(base+'#analytics')
+ expect(p.locator('#s-analytics')).to_be_visible()
  return c,p,requests
 from datetime import datetime,timezone
 def action(el):

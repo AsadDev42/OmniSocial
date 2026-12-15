@@ -1110,9 +1110,9 @@ aside.app-sidebar > .sidefoot > .shell-links a:hover {
   }
 }
 
-@media (max-width: 360px) {
+@media (max-width: 380px) {
   header.app-header {
-    grid-template-columns: minmax(96px, 1fr) minmax(112px, 220px) minmax(96px, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 96px;
   }
 }
 
@@ -1169,4 +1169,35 @@ aside.app-sidebar > .sidefoot > .shell-links a:hover {
   .shell-popover {
     display: none;
   }
+}
+
+/* Shared route cues and workspace preferences */
+.app-sidebar .sidefoot [hidden]{display:none!important}
+#cmd-open{border-radius:999px}
+#nav [data-needs-setup] .count{display:none}
+:is(#nav,#more-list) [data-needs-setup]::after{
+ content:"";width:12px;height:10px;box-sizing:border-box;border:1.5px solid currentColor;
+ border-radius:2px;margin-inline-start:auto;flex:none;opacity:.72;
+ background:linear-gradient(currentColor,currentColor) center/2px 4px no-repeat;
+ box-shadow:0 -5px 0 -2px var(--color-surface),0 -6px 0 -1px currentColor;
+}
+:root[data-sidebar="compact"] #nav [data-needs-setup]::after{display:none}
+#s-settings{container-type:inline-size}
+.settings-layout{display:grid;gap:var(--space-4);grid-template-columns:minmax(0,1fr)}
+.settings-layout .sectitle:first-child{margin-top:0}
+.settings-layout .row{flex-wrap:wrap;gap:var(--space-3)}
+.settings-layout .row>*{max-width:100%;min-width:0}
+.settings-layout :is(.btn,.ghost){min-height:44px;white-space:normal}
+.settings-layout .sub{overflow-wrap:anywhere}
+.settings-account{grid-column:1/-1}
+.settings-account #be-signin-btn{order:-1}
+.settings-data .danger-text{margin-block-start:var(--space-2)}
+@container(min-width:48rem){.settings-layout{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#more-list .cmd-item{min-height:44px}
+#more-list [aria-current="page"]{background:var(--color-surface-raised);font-weight:600}
+#s-settings[data-signed-in="false"] .settings-account :is(#be-push-btn,[data-act="backendPull"],[data-act="backendLogout"],[data-act="changePassword"]){display:none}
+@container(max-width:42rem){
+ .settings-account .row-end3{display:grid;grid-template-columns:minmax(0,1fr)}
+ .settings-account .row-end3>div{width:100%}
+ .settings-account .row-end3 input{width:100%;min-height:44px}
 }

@@ -485,7 +485,7 @@
         </button>
         <button type="button" class="shell-menu-item" role="menuitem" data-profile-act="export">
           ${ICONS.download}
-          <span class="shell-menu-item-label">Export personal backup</span>
+          <span class="shell-menu-item-label">Backups and data</span>
         </button>
       </div>
       <div class="shell-menu-links" aria-label="OmniSocial links">
@@ -620,7 +620,8 @@
         } else if (act === "shortcuts") {
           $("shortcuts-btn")?.click();
         } else if (act === "export") {
-          if (typeof exportData === "function") exportData();
+          openSection("settings");
+          requestAnimationFrame(()=>{const target=$("library-backup-title");target?.scrollIntoView({block:"center"});target?.focus({preventScroll:true});});
         }
         return;
       }

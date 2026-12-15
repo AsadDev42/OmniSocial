@@ -10,3 +10,41 @@ Use these from a clean account and independent second session. Each arrow has to
 - **Build and capture:** Sites → choose Funnel or Website → add steps/pages, navigation/form → preview mobile and desktop → submit synthetic lead → find it in Contacts → review and publish an immutable version to a verified domain → observe attributed conversions or restore previous version. Custom code previews run isolated from workspace credentials, cannot silently publish, and have a safe way back to the visual builder.
 - **Run ads:** Campaign → choose provider/ad account → pick objective, landing page, creative, budget/timezone → preview and approve → publish only within approved spend → show provider review/active/failure honestly → pause and attribute conversion. A preview never spends.
 - **Use a voice/DM agent:** Connect a channel or phone number → choose scope, identity disclosure, knowledge and human escalation → test without reaching real customers → choose suggestive/approved auto mode → use consent and opt-out gates before eligible outbound activity → show thread/call outcome and audit. Human takeover has priority, and no voice cloning is assumed.
+
+## 2026-12-15 — entry and navigation
+
+1. A fresh data route shows Connect your accounts. Sign in or create account opens Settings. After successful setup authentication, Connections offers optional role, topic and channel preferences. Local planner is a separate browser-only path. Existing local records remain available.
+2. Daily work groups Overview, Compose, Queue, Calendar and Library. Conversations groups Contacts, Outreach and WhatsApp. Growth groups Analytics, Competitors, Campaigns & AI and Sites & Funnels. Workspace contains Accounts, Team and Settings. Connections remains inside Accounts.
+3. On phones use Overview, Compose, Queue, Calendar or More. More follows desktop groups and excludes direct destinations. Open Calendar, then Settings, then Back. Calendar must be active even after reload.
+4. Settings owns sign-in and sync, notifications, queue slots, personal backup, restore and deletion. Library owns reusable content, saved media, links and CSV tools. Profile links to the backup section. Profile also owns theme, shortcuts and support links.
+5. Still to test with provider credentials: sign-in to connection, loss of the last channel, joining an invited workspace, role changes and provider delivery.
+
+## 2026-12-15 — publishing journey
+
+In Compose choose the platform and account first. Write a caption, compare the main preview, set a date and time, and save a draft. Reload Queue and open Calendar. Desktop opens a post directly. On phones select the date count and edit from the scoped Queue. After saving verify one post retains the same ID, date and time.
+Dec 15. Register through Settings, open Connections, choose a platform and enter its handle. Confirm at the provider and return for verification. A confirmed row exposes Overview and an optional Team link for managers. Accounts includes server-only rows and a confirmed count. Removing the last connection restores the setup prompt for signed-in users.
+Queue, Dec 15. For a personal draft under a signed-in session, move Draft to Review to Ready with the confirmed account. Reload, select the post, move it back to Draft and bulk mark Ready. A disconnected or different workspace handle must not qualify. Signing out retains the existing personal draft on this device.
+Dec 15. Team shows shared workspace access before local assignments. An owner creates an invitation and copies the link from the member row. The guest confirms the server, registers or signs in, returns to Team and explicitly selects Join workspace. Role changes take effect when the guest reloads.
+Dec 15. In a shared workspace select a destination before submitting for review. The owner can request changes with a note, the editor resubmits from Queue, and the owner approves. Both see one Ready post after reload. Incomplete posts can remain drafts. Queue and Compose require a destination to submit.
+Dec 15. A workspace manager opens Queue, chooses More and Share with client, confirms feedback-only access, then copies the one-time link. A guest can comment or approve without login. The manager still decides queue readiness. Revoke a link from Queue. If it expires during review, the next server check clears the post and asks for a new link.
+
+### PR #5 continuation: selection and recovery
+- Analytics: enter via the explicit local planner when signed out; choose an account by card or comparison row; keyboard selection stays on that control when results repaint. Record and export from the existing Analytics screen. Keep horizontal scrolling inside the comparison table, not the workspace.
+- Contacts: set stage or search → select from matching contacts only → clear filters to restore all records. A no-match result shows no editable contact.
+- WhatsApp local mode: open a thread → write → Save draft → reopen that same thread to resume. A different conversation starts with its own draft or a blank form. Saving does not add a timeline message or trigger delivery.
+- Anonymous client review: open link → if retrieval fails temporarily, retry without showing decision controls → record feedback → if refresh then fails, show that the submitted decision was saved instead of asking for a second submission. Expired/revoked links still show no post.
+
+### PR #5 continuation: reuse and local-only drafts
+- Library → Use in Compose: if there is already an attachment, confirm replacement; cancel keeps the original and remains in Library. Confirm replaces the attachment, not the caption. A stored local file can be restored in the same browser.
+- Outreach → Manual Inbox: recording that a reply was already sent does not reopen a closed record. The Closed filter still shows it after reload; only explicit Reopen changes its state. This log never sends a message.
+- Campaigns → AI DM assistant: built-in rules make no model request; Ollama is optional and loopback only after opt-out and escalation checks. Keyed cloud mode stays unavailable until server-side setup exists. The old browser key container is cleared without reading it; do not enter provider keys in the browser.
+- Sites & Funnels: Save version creates the next version number even when the oldest snapshot drops from the 20-item history. Restore keeps the active editor page if it exists in the chosen version. Browser storage failures do not discard current edits or advertise a successful restore.
+
+### PR #5 continuation: explicit write scope and capability boundaries
+- Settings → Import backup lists affected module categories. A cross-tab change during confirmation stops the restore before writes. An accepted partial restore only updates the listed core categories and required assignment dependencies.
+- Competitors → Create post draft asks before replacing current Compose input. A saved-post edit is protected; observed evidence and illustrative suggestions are distinct. A historical destination is not a saved account.
+- Signed-in WhatsApp → Inbox uses the separately authorized WhatsApp companion, not the publishing-account gate. Manual takeover confirmation is required from that companion for the selected thread before reporting success. Local previews cannot change live automation.
+- Public website → Platforms shows the 19 supported planning destinations, a genuine Accounts image with synthetic rows, and the separate prerequisites for provider delivery, manual handoff and WhatsApp messaging.
+- Public website → Compare → Platforms → Accounts: learn where the product fits before opening it. Source-linked comparisons describe jobs, not quotes or unsupported feature parity.
+- Overview → View chart data: each bar/table row keeps the exact account or platform-total scope and the source of its saved analytics record.
+- Personal local Carousel → standalone Queue records → reload and edit retains ordered assets and per-destination captions. Linked destination posts can be edited independently. The current server schema cannot carry local multi-slide attachments; the app pauses personal browser sync while such posts are present rather than silently sending or replacing partial records.

@@ -181,7 +181,7 @@ test('Cycle8 229/230: MCP viewer ko email chhupi, result likhna band', async () 
       params: { name: 'list_team_members', arguments: { workspace_id: 1 } } }) + '\n');
     child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call',
       params: { name: 'update_post_result', arguments: { id: Number(post.lastInsertRowid), reach: 10 } } }) + '\n');
-    setTimeout(() => { child.kill(); resolve(buf); }, 1200);
+    setTimeout(() => { if(child.exitCode!==null||child.signalCode!==null)return resolve(buf); child.once("close",()=>resolve(buf)); child.kill(); }, 1200);
   });
   assert.ok(out.includes('•••@x.com'), out);
   assert.ok(!out.includes('owner@x.com'), out);

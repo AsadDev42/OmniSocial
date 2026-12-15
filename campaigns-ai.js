@@ -4,7 +4,7 @@
   "use strict";
   const CAMP_KEY = "sm-campaigns";
   const AI_KEY = "sm-ai-dm";
-  const AI_KEYS_KEY = "sm-ai-dm-keys";
+  const LEGACY_AI_KEYS_KEY = "sm-ai-dm-keys";
   const $ = id => document.getElementById(id);
   const escH = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const escRe = s => String(s ?? "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -34,11 +34,13 @@
       short: "Ollama local"
     },
     groq: {
-      label: "Groq free tier (your API key)",
-      short: "Groq (your key)"
+      label: "Groq (server setup required)",
+      requiresServer: true,
+      short: "Groq"
     },
     cloudflare: {
-      label: "Cloudflare Workers AI (your token)",
+      label: "Cloudflare Workers AI (server setup required)",
+      requiresServer: true,
       short: "Cloudflare AI"
     }
   };
@@ -101,10 +103,7 @@
     return {
       provider: "local",
       ollamaUrl: "http://localhost:11434/v1",
-      ollamaModel: "llama3.2:3b",
-      groqModel: "llama-3.1-8b-instant",
-      cfAccountId: "",
-      cfModel: "@cf/meta/llama-3.1-8b-instruct"
+      ollamaModel: "llama3.2:3b"
     };
   }
 
@@ -166,7 +165,7 @@
 
   let campaigns = [];
   let aiConfig = defaultAiConfig();
-  let llmKeys = { groqKey: "", cfToken: "" };
+  let legacyCredentialCleanupFailed = false;
   let activeTab = "ads"; // ads | aidm | mcp
   let mcpFilter = "all";
   let mcpServerPath = "backend/mcp-server.js";
@@ -232,18 +231,10 @@
     if (!$("ai-llm-provider")) return;
     const p = $("ai-llm-provider").value;
     aiConfig.llm = {
-      provider: Object.hasOwn(LLM_PROVIDERS, p) ? p : "local",
+      provider: p === "ollama" ? "ollama" : "local",
       ollamaUrl: ($("ai-ollama-url")?.value || "http://localhost:11434/v1").trim(),
-      ollamaModel: ($("ai-ollama-model")?.value || "llama3.2:3b").trim(),
-      groqModel: ($("ai-groq-model")?.value || "llama-3.1-8b-instant").trim(),
-      cfAccountId: ($("ai-cf-account")?.value || "").trim(),
-      cfModel: ($("ai-cf-model")?.value || "@cf/meta/llama-3.1-8b-instruct").trim()
+      ollamaModel: ($("ai-ollama-model")?.value || "llama3.2:3b").trim()
     };
-    // Preserve saved keys when the password field is left blank on Save.
-    const nextGroqKey = ($("ai-groq-key")?.value || "").trim();
-    if (nextGroqKey) llmKeys.groqKey = nextGroqKey;
-    const nextCfToken = ($("ai-cf-token")?.value || "").trim();
-    if (nextCfToken) llmKeys.cfToken = nextCfToken;
   }
 
   function parseOptNonNeg(raw) {
@@ -274,25 +265,18 @@
           activeFlowId: flows.some(f => f.id === rawAi.activeFlowId) ? rawAi.activeFlowId : flows[0].id,
           llm: {
             ...defaultLlmConfig(),
-            ...rawLlm,
-            provider: Object.hasOwn(LLM_PROVIDERS, rawLlm.provider) ? rawLlm.provider : "local"
+            provider: rawLlm.provider === "ollama" ? "ollama" : "local",
+            ollamaUrl: String(rawLlm.ollamaUrl || defaultLlmConfig().ollamaUrl),
+            ollamaModel: String(rawLlm.ollamaModel || defaultLlmConfig().ollamaModel)
           }
         };
       } else {
         aiConfig = defaultAiConfig();
       }
     } catch { aiConfig = defaultAiConfig(); }
-    try {
-      const rawKeys = JSON.parse(localStorage.getItem(AI_KEYS_KEY) || "null");
-      if (rawKeys && typeof rawKeys === "object" && !Array.isArray(rawKeys)) {
-        llmKeys = {
-          groqKey: String(rawKeys.groqKey || ""),
-          cfToken: String(rawKeys.cfToken || "")
-        };
-      } else {
-        llmKeys = { groqKey: "", cfToken: "" };
-      }
-    } catch { llmKeys = { groqKey: "", cfToken: "" }; }
+    // The old prototype's key container is retired. Remove it without reading it.
+    try { localStorage.removeItem(LEGACY_AI_KEYS_KEY); legacyCredentialCleanupFailed = false; }
+    catch { legacyCredentialCleanupFailed = true; }
     if (!aiConfig.flows.some(f => f.id === flowSim.flowId)) {
       flowSim = createFreshSim(aiConfig.activeFlowId);
     }
@@ -302,7 +286,6 @@
     try {
       localStorage.setItem(CAMP_KEY, JSON.stringify(campaigns.slice(0, 200)));
       localStorage.setItem(AI_KEY, JSON.stringify(aiConfig));
-      localStorage.setItem(AI_KEYS_KEY, JSON.stringify(llmKeys));
     } catch {}
   }
 
@@ -425,18 +408,15 @@
     return { utmSource, utmCampaign, funnelName, linkedCampaignName: linked?.name || "" };
   }
 
-  function sanitizeProviderUrl(raw, allowLocalhost) {
-    const s = String(raw || "").trim().replace(/\/+$/, "");
-    if (!s) return "";
+  function sanitizeProviderUrl(raw) {
     try {
-      const u = new URL(s);
-      if (u.username || u.password) return "";
-      if (u.protocol === "https:") return u.origin + u.pathname.replace(/\/+$/, "");
-      if (allowLocalhost && u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1")) {
-        return u.origin + u.pathname.replace(/\/+$/, "");
-      }
-    } catch {}
-    return "";
+      const u = new URL(String(raw || "").trim());
+      if (u.protocol !== "http:" || !["localhost", "127.0.0.1"].includes(u.hostname) ||
+          u.username || u.password || u.search || u.hash) return "";
+      const path = u.pathname.replace(/\/+$/, "");
+      if (!["/v1", "/v1/chat/completions"].includes(path)) return "";
+      return u.origin + path;
+    } catch { return ""; }
   }
 
   async function requestProviderDraft({ incoming, channel, contextNote, baseReply }) {
@@ -453,7 +433,7 @@
     }
     const cfg = aiConfig.llm || defaultLlmConfig();
     const mode = cfg.provider || "local";
-    if (mode === "local") {
+    if (mode !== "ollama") {
       return {
         ok: true,
         fallback: false,
@@ -483,45 +463,18 @@
     let providerLabel = LLM_PROVIDERS[mode]?.short || mode;
 
     if (mode === "ollama") {
-      const base = sanitizeProviderUrl(cfg.ollamaUrl || "http://localhost:11434/v1", true);
+      const base = sanitizeProviderUrl(cfg.ollamaUrl || "http://localhost:11434/v1");
       if (!base) {
         return {
           ok: false,
           fallback: true,
           providerLabel,
-          reason: "Ollama URL isn't valid. Use http://localhost:11434/v1 or an HTTPS address without embedded credentials. Used a local rule draft instead.",
+          reason: "Ollama needs a loopback URL on this computer, such as http://localhost:11434/v1. Used a built-in rule draft instead.",
           reply: baseReply
         };
       }
       endpoint = base.endsWith("/chat/completions") ? base : `${base}/chat/completions`;
       model = cfg.ollamaModel || "llama3.2:3b";
-    } else if (mode === "groq") {
-      if (!llmKeys.groqKey) {
-        return {
-          ok: false,
-          fallback: true,
-          providerLabel,
-          reason: "No Groq API key saved in this browser. Used a local rule draft instead.",
-          reply: baseReply
-        };
-      }
-      endpoint = "https://api.groq.com/openai/v1/chat/completions";
-      headers.Authorization = `Bearer ${llmKeys.groqKey}`;
-      model = cfg.groqModel || "llama-3.1-8b-instant";
-    } else if (mode === "cloudflare") {
-      const acc = String(cfg.cfAccountId || "").trim();
-      if (!/^[a-f0-9]{16,64}$/i.test(acc) || !llmKeys.cfToken) {
-        return {
-          ok: false,
-          fallback: true,
-          providerLabel,
-          reason: "Add a valid Cloudflare Account ID and browser-local API token first. Used a local rule draft instead.",
-          reply: baseReply
-        };
-      }
-      endpoint = `https://api.cloudflare.com/client/v4/accounts/${acc}/ai/v1/chat/completions`;
-      headers.Authorization = `Bearer ${llmKeys.cfToken}`;
-      model = cfg.cfModel || "@cf/meta/llama-3.1-8b-instruct";
     }
 
     const ctrl = typeof AbortController === "function" ? new AbortController() : null;
@@ -575,11 +528,7 @@
       };
     } catch {
       if (timer) clearTimeout(timer);
-      const hint = mode === "ollama"
-        ? `Couldn't reach Ollama at ${cfg.ollamaUrl || "http://localhost:11434/v1"}. Make sure it's running locally. Used a local rule draft instead.`
-        : mode === "cloudflare"
-          ? "Couldn't reach Cloudflare Workers AI directly from this browser (usually CORS or network). Try a Workers proxy or local Ollama. Used a local rule draft instead."
-          : `Couldn't reach ${providerLabel} (network or browser CORS). Used a local rule draft instead.`;
+      const hint = "Could not reach Ollama on this computer. Make sure it is running locally. Used a built-in rule draft instead.";
       return {
         ok: false,
         fallback: true,
@@ -922,16 +871,8 @@
     const toggle = (id, show) => { const el = $(id); if (el) el.hidden = !show; };
     toggle("ai-llm-local-fields", mode === "local");
     toggle("ai-llm-ollama-fields", mode === "ollama");
-    toggle("ai-llm-groq-fields", mode === "groq");
-    toggle("ai-llm-cf-fields", mode === "cloudflare");
     const badge = $("ai-llm-mode-badge");
     if (badge) badge.textContent = LLM_PROVIDERS[mode]?.short || "Local rules";
-    const groqInput = $("ai-groq-key");
-    if (groqInput) groqInput.placeholder = llmKeys.groqKey ? "Saved locally — paste to replace" : "gsk_...";
-    const cfInput = $("ai-cf-token");
-    if (cfInput) cfInput.placeholder = llmKeys.cfToken ? "Saved locally — paste to replace" : "Workers AI token";
-    const clearBtn = $("ai-llm-clear-keys");
-    if (clearBtn) clearBtn.hidden = !(llmKeys.groqKey || llmKeys.cfToken);
   }
 
   function paintPublicReplyHint() {
@@ -951,7 +892,6 @@
     const firstKw = splitList(flow.keywords)[0]?.toUpperCase() || "PRICE";
     const optListPreview = getOptOutList().slice(0, 6).map(w => w.toUpperCase()).join(", ");
     const escListPreview = getEscalateList().slice(0, 6).join(", ");
-    const hasKeys = Boolean(llmKeys.groqKey || llmKeys.cfToken);
 
     pane.innerHTML = `
       <div class="mod-notice"><b>Consent, disclosure &amp; voice status:</b> AI DM Assistant and Comment-to-DM flows run draft-first in this browser. Opt-out words stop replies before any action or model call, and escalation words pause automation for a human teammate. <b>Voice notes and audio call agents remain paused and on hold per owner request.</b></div>
@@ -1110,7 +1050,7 @@
         <div class="mod-card-head">
           <div>
             <h3>Optional free LLM drafting</h3>
-            <p class="hintline">No paid subscriptions. Draft locally with built-in rules, Ollama on your computer, or your own free-tier key</p>
+            <p class="hintline">Draft with built-in rules or Ollama on this computer. Both are optional for drafting.</p>
           </div>
           <span class="mod-badge" id="ai-llm-mode-badge">${escH(LLM_PROVIDERS[llm.provider]?.short || "Local rules")}</span>
         </div>
@@ -1120,7 +1060,7 @@
             <div>
               <label class="flabel" for="ai-llm-provider">Drafting engine</label>
               <select id="ai-llm-provider">
-                ${Object.entries(LLM_PROVIDERS).map(([k, v]) => `<option value="${escH(k)}"${llm.provider === k ? " selected" : ""}>${escH(v.label)}</option>`).join("")}
+                ${Object.entries(LLM_PROVIDERS).map(([k, v]) => `<option value="${escH(k)}"${llm.provider === k ? " selected" : ""}${v.requiresServer ? " disabled" : ""}>${escH(v.label)}</option>`).join("")}
               </select>
             </div>
           </div>
@@ -1140,43 +1080,18 @@
             </div>
           </div>
 
-          <div id="ai-llm-groq-fields" class="mod-form-grid mt3"${llm.provider === "groq" ? "" : " hidden"}>
-            <div>
-              <label class="flabel" for="ai-groq-model">Groq free model</label>
-              <input id="ai-groq-model" value="${escH(llm.groqModel)}" placeholder="llama-3.1-8b-instant">
-            </div>
-            <div>
-              <label class="flabel" for="ai-groq-key">Groq API key (saved in this browser only)</label>
-              <input id="ai-groq-key" type="password" autocomplete="off" value="" placeholder="${llmKeys.groqKey ? "Saved locally — paste to replace" : "gsk_..."}">
-            </div>
-          </div>
-
-          <div id="ai-llm-cf-fields" class="mod-form-grid mt3"${llm.provider === "cloudflare" ? "" : " hidden"}>
-            <div>
-              <label class="flabel" for="ai-cf-account">Cloudflare Account ID</label>
-              <input id="ai-cf-account" autocomplete="off" value="${escH(llm.cfAccountId)}" placeholder="32-char account ID">
-            </div>
-            <div>
-              <label class="flabel" for="ai-cf-model">Workers AI model</label>
-              <input id="ai-cf-model" value="${escH(llm.cfModel)}" placeholder="@cf/meta/llama-3.1-8b-instruct">
-            </div>
-            <div>
-              <label class="flabel" for="ai-cf-token">Cloudflare API token (saved in this browser only)</label>
-              <input id="ai-cf-token" type="password" autocomplete="off" value="" placeholder="${llmKeys.cfToken ? "Saved locally — paste to replace" : "Workers AI token"}">
-            </div>
-          </div>
-
+          <p class="desc mt3">Groq and Cloudflare Workers AI are unavailable until server-side setup is added. Do not paste API keys into the browser.</p>
+          ${legacyCredentialCleanupFailed ? '<p class="desc mt3" role="status">This browser blocked clearing old key storage. Clear saved site data or revoke the old provider key.</p>' : ""}
           <div class="row mt3">
             <button type="submit" class="btn" id="ai-llm-save">Save provider settings</button>
             <button type="button" class="ghost small" id="ai-llm-test">Test draft</button>
-            <button type="button" class="plain" id="ai-llm-clear-keys"${hasKeys ? "" : " hidden"}>Clear saved keys</button>
           </div>
         </form>
 
         <div id="ai-llm-status" role="region" aria-live="polite" aria-label="LLM provider test result"></div>
 
         <div class="ai-privacy-note">
-          <b>Privacy and safety:</b> Don't send private customer DMs or personal details to the Gemini API Free Tier, since Google's free-tier terms allow human review and training on submitted prompts. Opt-out words (STOP, UNSUBSCRIBE, NO) and escalation triggers (refund, human, urgent, angry) always run before any model call, so blocked or escalated messages never leave your browser. Saved keys stay in this browser only, aren't included in JSON backups, and aren't sent to OmniSocial servers.
+          <b>Privacy and safety:</b> Use fictional inputs when testing. Built-in rules make no model requests; Ollama sends inputs only to the local service you select. Opt-out and human-escalation messages skip both.
         </div>
       </div>
 
@@ -1537,7 +1452,7 @@
       runFlowTurn(`${kw} please, can you share details for our brand?`);
     });
     $("flow-sim-t2")?.addEventListener("click", () => {
-      runFlowTurn("Sure, send it to nadia@northstarstudio.co or +92 300 4128890");
+      runFlowTurn("Sure, send it to qa@example.invalid or +1 555 010 0101");
     });
     $("flow-sim-t3-stop")?.addEventListener("click", () => {
       runFlowTurn("STOP");
@@ -1556,19 +1471,8 @@
       e.preventDefault();
       syncLlmFromForm();
       save();
-      if ($("ai-groq-key")) $("ai-groq-key").value = "";
-      if ($("ai-cf-token")) $("ai-cf-token").value = "";
       paintProviderFieldVisibility();
       toast("Provider settings saved in this browser");
-    });
-
-    $("ai-llm-clear-keys")?.addEventListener("click", () => {
-      llmKeys = { groqKey: "", cfToken: "" };
-      if ($("ai-groq-key")) $("ai-groq-key").value = "";
-      if ($("ai-cf-token")) $("ai-cf-token").value = "";
-      save();
-      paintProviderFieldVisibility();
-      toast("Saved API keys cleared");
     });
 
     $("ai-llm-test")?.addEventListener("click", async () => {
@@ -1576,8 +1480,6 @@
       syncFlowFromForm();
       syncLlmFromForm();
       save();
-      if ($("ai-groq-key")) $("ai-groq-key").value = "";
-      if ($("ai-cf-token")) $("ai-cf-token").value = "";
       paintProviderFieldVisibility();
       const statusBox = $("ai-llm-status");
       if (!statusBox) return;

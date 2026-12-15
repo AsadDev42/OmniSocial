@@ -182,7 +182,7 @@ test('Cycle10 280/281: MCP typo argument, notification aur batch saaf sambhalta 
     child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call',
       params: { name: 'create_post', arguments: { platform: 'Instagram', text: 'hi', workspaceId: 1 } } }) + '\n');
     child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'ping' }) + '\n');
-    setTimeout(() => { child.kill(); resolve(buf); }, 1200);
+    setTimeout(() => { if(child.exitCode!==null||child.signalCode!==null)return resolve(buf); child.once("close",()=>resolve(buf)); child.kill(); }, 1200);
   });
   const lines = out.trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
   assert.strictEqual(lines.length, 3, out);

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#141415">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Platforms | OmniSocial</title>
+<meta name="description" content="See where you can plan posts, what needs a provider, and which destinations use manual handoff or messaging.">
+<meta name="author" content="Asad Farooq — Pixel2Tech">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Platforms | OmniSocial">
+<meta property="og:description" content="See where you can plan posts, what needs a provider, and which destinations use manual handoff or messaging.">
+<meta property="og:url" content="https://asaddev42.github.io/OmniSocial/website/platforms.html">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<link rel="canonical" href="https://asaddev42.github.io/OmniSocial/website/platforms.html">
+<meta property="og:site_name" content="OmniSocial">
+<meta property="og:image" content="https://asaddev42.github.io/OmniSocial/website/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="OmniSocial: Plan your social posts in one workspace. Free browser workspace with no sign-in required to start.">
+<meta name="twitter:title" content="Platforms | OmniSocial">
+<meta name="twitter:description" content="See where you can plan posts, what needs a provider, and which destinations use manual handoff or messaging.">
+<meta name="twitter:image" content="https://asaddev42.github.io/OmniSocial/website/og.png">
+<meta name="twitter:image:alt" content="OmniSocial: Plan your social posts in one workspace. Free browser workspace with no sign-in required to start.">
+<link rel="sitemap" type="application/xml" href="../sitemap.xml">
+<link rel="alternate" type="text/plain" href="../llms.txt" title="OmniSocial summary for language models">
+<link rel="icon" href="../favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
+<link rel="icon" id="favicon" type="image/svg+xml" href="../favicon.svg">
+<script src="../theme.js"></script>
+<link rel="stylesheet" href="../design-tokens.css">
+<link rel="stylesheet" href="../preview.css">
+<link rel="stylesheet" href="website.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <div class="wrap nav">
+    <a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a>
+    <nav aria-label="Website">
+      <a href="features.html">Features</a><a href="publishing.html">Publishing</a><a href="pricing.html">Pricing</a><a href="roadmap.html">Roadmap</a><a href="faq.html">FAQ</a><a href="../help.html">Help</a>
+      <details class="mobile-menu"><summary>Menu</summary>
+        <div class="mobile-menu-panel"><a href="features.html">Features</a><a href="publishing.html">Publishing</a><a href="pricing.html">Pricing</a><a href="roadmap.html">Roadmap</a><a href="faq.html">FAQ</a><a href="../help.html">Help</a><a class="menu-open-tool" href="../index.html">Open OmniSocial</a></div>
+      </details>
+      <button type="button" class="quiet theme-btn" id="theme-toggle" aria-label="Switch to light theme">Light theme</button>
+      <a class="btn" href="../index.html">Open OmniSocial</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap detail-page" id="main" tabindex="-1">
+  <div class="detail-intro">
+    <a class="quiet" href="./">OmniSocial home</a>
+    <h1>Social platforms</h1>
+    <p>Plan content for 19 destinations. Saving a handle or previewing a post does not connect an account or send anything.</p>
+    <a class="btn" href="../index.html#accounts">Open Social accounts</a>
+    <figure class="platform-account-example">
+      <img src="platform-accounts.webp" width="870" height="700" loading="lazy" decoding="async" alt="OmniSocial Social accounts with two example accounts marked Not connected">
+      <figcaption>Actual Social accounts screen with fictional accounts. Neither account is connected.</figcaption>
+    </figure>
+  </div>
+  <section aria-labelledby="provider-platforms">
+    <h2 id="provider-platforms">Use a publishing provider or post manually</h2>
+    <div class="body">
+      <p>Direct delivery requires a configured backend, the exact verified account, and provider support for your post type. No live delivery was verified for this release. If these requirements aren't met, use the manual handoff.</p>
+    </div>
+    <ul class="steps">
+      <li><b>Meta and short video:</b> <span data-platform>Instagram</span>, <span data-platform>Facebook Page</span>, <span data-platform>Threads</span>, <span data-platform>TikTok</span>, <span data-platform>YouTube</span>, <span data-platform>Snapchat</span>.</li>
+      <li><b>Other supported planning destinations:</b> <span data-platform>LinkedIn Profile</span>, <span data-platform>LinkedIn Page</span>, <span data-platform>Pinterest</span>, <span data-platform>Google Business Profile</span>, <span data-platform>Tumblr</span>.</li>
+      <li><b>Additional destinations:</b> <span data-platform>Bluesky</span>, <span data-platform>Mastodon</span>, <span data-platform>Telegram Channel</span>, and <span data-platform>Discord</span>. The repository also has separate code for direct publishing adapters; that code is not automatically active in the browser or scheduler.</li>
+    </ul>
+  </section>
+  <section aria-labelledby="manual-platforms">
+    <h2 id="manual-platforms">Manual handoff and messaging</h2>
+    <ul class="steps">
+      <li><b><span data-platform>Facebook Group</span> and <span data-platform>Reddit</span>:</b> prepare the content here and publish it yourself. The current scheduler has no delivery route for these destinations.</li>
+      <li><b><span data-platform>X (Twitter)</span>:</b> use manual handoff unless you have verified provider support and any applicable charges.</li>
+      <li><b><span data-platform>WhatsApp Business</span>:</b> use the <a href="../index.html#whatsapp">messaging workspace</a>, not the feed queue. Live messages require the companion backend and a Meta WhatsApp Business number.</li>
+    </ul>
+    <p class="body"><a href="publishing.html">Read how publishing works</a> before connecting an account.</p>
+  </section>
+</main>
+<footer>
+  <div class="wrap">
+    <span>OmniSocial by Asad Farooq</span>
+    <span class="right">
+      <a href="features.html">Features</a><a href="publishing.html">Publishing</a><a href="platforms.html" aria-current="page">Platforms</a><a href="compare.html">Compare</a>
+      <a href="pricing.html">Pricing</a><a href="roadmap.html">Roadmap</a>
+      <a href="faq.html">FAQ</a><a href="../help.html">Help</a>
+      <a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a>
+      <a href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </span>
+  </div>
+</footer>
+<script src="website.js" defer></script>
+</body>
+</html>

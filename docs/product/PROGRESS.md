@@ -64,3 +64,34 @@ The existing WhatsApp screen now opens with an in-app conversation list and thre
   - **Wave-3 owner upgrades in progress:** "You vs. Competitors — Improvement Playbook" Plus Feature + `/humanizer` copy pass in `competitors.js` (3-column comparison of your real `sm-posts`/`sm-accounts`/`sm-stats` signals vs. tracked competitors with concrete next moves and 1-click *Draft counter-post* handoff), remaining `/humanizer` pass on `sites-funnels.js` and `campaigns-ai.js`, pre-push security/Git hygiene cleanup (`.gitignore` hardening, untracking `graphify-out/`, synthetic Telegram token fixture in `direct-publishers.test.js`, removing private deploy URL/client name leaks in `whatsapp-tool/deploy/`, and BYO key DOM hardening in `campaigns-ai.js`), and the Dec 15 global Agent Skills wave targeting `~/.agents/skills/` (external git clones hit command-approval timeouts in worker sessions and remain pending user-approved install outside `repo/`).
   - **Final Two-Layer QA verification pass (pending):** Run **Product QA** (walking real owner flows and buttons end to end in Chromium across desktop/mobile and both themes) AND **Technical QA** (full Node backend test suite, `whatsapp-tool` Vitest, Playwright/Chromium contract suites, and pre-push secrets/Git hygiene gate) before claiming Wave-2/Wave-3 verified.
   - **Post-push & hosted staging gates:** Dynamic 19-platform caption variant JS wiring (`#p-variants-extra` container is in `index.html:182`), wiring `direct-publishers.js` into `scheduler.js`, real loopback integration test booting both `backend/` and `whatsapp-tool/` without mocked `fetchImpl`, hosted DB tables/sync for growth modules, live OAuth/Meta staging verification (`Ready` still does not mean `Published`), and **Voice & audio remain ON HOLD per the Dec 14 decision** (pending the owner's `/grill-me` confirmation on unpausing a local `$0` Voice Lab).
+
+## Dec 15 — revamp intake
+
+[First-run navigation inventory](ACTIONS.md) and [QA boundaries](QA.md). The new owner specification requires connect-first onboarding despite existing no-login metadata. Preserve local data during any migration. Next inventory global Settings, dialogs and populated role-specific controls before locking storage, API and MCP behavior. No runtime changes or deployment in this pass.
+
+## Dec 15 — connect-first entry and Overview
+
+Added a shared setup screen for fresh data routes, Settings access, an explicit local planner, and a queue-first Overview. Prior local records remain accessible. Team and invitation recovery stay reachable. Local planning is a compatibility exception to the strict lock request. Provider sessions require a connected row. No API or database change. Live session, individual platform gating and hosted verification are pending.
+Optional per-tab preferences are available in Connections. Role and topic inform the caption placeholder. Preferred channels sort first within their status group. No account is connected by this preference.
+
+## Dec 15 — navigation rebuild
+
+Replaced the Library alias with dedicated Settings. Consolidated navigation and mobile utilities, gave Calendar its own mobile shortcut, and retained WhatsApp in Conversations. Restored the selected bottom tab after reload. Kept the Calendar interior unchanged. Changed the test harness to wait for MCP subprocess shutdown before deleting test databases on Windows and accept CRLF in ignore-file checks.
+Dec 15. Composer now starts with the native 19-platform picker and account selector. Connected and preferred channels are prioritized. Date and time slot instructions point to Settings. Calendar interior remains unchanged.
+Dec 15. Server sessions filter unconfirmed starter accounts. Connections uses a platform picker. Server-only handles appear in Accounts without local delete controls. Compose checks Ready on primary and cross-post destinations. Team and Overview are reachable on confirmation.
+Dec 15. Queue promotion now recognizes server-only connections and checks workspace scope. Team approval and Composer share the browser-side connection check. No API or database changes.
+Dec 15. Moved shared access above local assignments on phones. Removed the duplicate copy action and hid the management-only activity log for Editors and Viewers. Fixed the return to Team after invitation sign-in, including a Settings reload.
+Dec 15. Fixed missing review destinations in Composer and Queue. Removed unconfirmed starter handles from signed-in platform choices, preview fallback and cross-post recipients. Team tests now exercise the shared post lifecycle.
+Dec 15. Client review displays expiry in the browser time zone and wraps mobile actions. A third isolated guest browser verified the feedback-only handoff, the manager response view and two unavailable-link paths.
+
+### Dec 15 — PR #5 continuation
+Completed four scoped fixes on the draft: narrow-header and keyboard Analytics navigation, Contacts filter ownership, local WhatsApp draft isolation, and anonymous client-review recovery after temporary service errors. Separate Chromium journey coverage and the unchanged Calendar boundary are listed in QA. Full product acceptance and hosted integration remain open; no merge or release.
+
+### Dec 15 — continued local workspace journeys
+Verified Library attachment replacement and restoration, Manual Inbox closed-state behavior, and the AI DM assistant's browser-secret and loopback boundary. The browser no longer offers provider password fields; Groq and Cloudflare are labelled as needing future server setup. Runtime evidence is in QA. These are local workflow checks, not live social messaging, cloud AI certification, or launch clearance.
+
+### Dec 15 — restore, competitor evidence, WhatsApp and website
+The local restore no longer overwrites another tab's newer Contacts write during confirmation. Competitors protects existing work and treats demo suggestions as examples, not evidence. Hosted-style WhatsApp controls now require a positive companion acknowledgement and do not depend on a publishing account. The draft public Platforms route uses the existing site template and an optimized real Accounts screenshot with synthetic entries. No live provider delivery, deployment, or comprehensive release clearance.
+
+### Dec 15 — Compare and analytics provenance
+The public Compare route uses official product/help links for Buffer, Postly, Metricool, and HighLevel, with scope-specific OmniSocial caveats. Overview exposes the account and record source so two rows for the same social platform remain distinguishable. See QA for the 11-route browser/sitemap check and the account/CSV reconciliation.

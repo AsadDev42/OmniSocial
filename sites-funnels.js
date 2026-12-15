@@ -207,7 +207,7 @@
     return projects;
   }
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(projects)); } catch {}
+    try { localStorage.setItem(KEY, JSON.stringify(projects)); return true; } catch { return false; }
   }
   function currentProject() { return projects.find(p => p.id === activeProjId) || projects[0] || null; }
   function currentPage() {
@@ -621,15 +621,21 @@
       const activeVar = getActiveVariant(proj, pg);
       const hasB = proj.kind === "funnel" && Array.isArray(pg.ab?.variantB);
       const pageWord = proj.pages.length === 1 ? "page" : "pages";
+      const previousVersions = proj.versions || [];
+      const lastNumber = previousVersions.reduce((max, v) => Number.isSafeInteger(v.num) ? Math.max(max, v.num) : max, 0);
       const ver = {
         id: uid("v"),
-        num: (proj.versions?.length || 0) + 1,
+        num: lastNumber + 1,
         at: new Date().toISOString(),
         note: "Saved " + proj.pages.length + " " + pageWord + " (" + (pg.mode === "code" ? "custom code" : "visual blocks") + (hasB ? ", Variant " + activeVar : "") + ")",
         snapshot: JSON.parse(JSON.stringify(proj.pages))
       };
-      proj.versions = [ver, ...(proj.versions || [])].slice(0, 20);
-      save(); render();
+      proj.versions = [ver, ...previousVersions].slice(0, 20);
+      if (!save()) {
+        proj.versions = previousVersions;
+        return toast("Version not saved. Browser storage is unavailable or full.");
+      }
+      render();
       toast("Saved version v" + ver.num + " in this browser. You can restore it anytime.");
     });
 
@@ -756,9 +762,15 @@
         const proj = currentProject(); if (!proj) return;
         const ver = (proj.versions || []).find(v => v.id === restoreBtn.dataset.verRestore);
         if (!ver) return;
+        const previousPages = proj.pages;
         proj.pages = JSON.parse(JSON.stringify(ver.snapshot));
-        activePageId = proj.pages[0]?.id || "";
-        save(); render();
+        if (!save()) {
+          proj.pages = previousPages;
+          return toast("Version not restored. Browser storage is unavailable or full.");
+        }
+        if (!proj.pages.some(page => page.id === activePageId)) activePageId = proj.pages[0]?.id || "";
+        render();
+        $("site-page-select").focus();
         toast("Restored v" + ver.num);
       }
     });

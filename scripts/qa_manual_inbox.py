@@ -4,7 +4,7 @@ from urllib.parse import urlparse
 import json, os
 root=Path(__file__).resolve().parents[1]; base='http://localhost:8794/'
 def setup(b,w,seed=None):
- c=b.new_context(viewport={'width':w,'height':900},is_mobile=w==390,has_touch=w==390,permissions=['clipboard-read','clipboard-write'],service_workers='block'); requests=[]
+ c=b.new_context(viewport={'width':w,'height':900},is_mobile=w==390,has_touch=w==390,permissions=['clipboard-read','clipboard-write']); requests=[]
  def route(r):
   u=urlparse(r.request.url)
   if u.netloc!='localhost:8794':requests.append(u.netloc);return r.abort()
@@ -13,6 +13,7 @@ def setup(b,w,seed=None):
  c.route('**/*',route)
  if seed:c.add_init_script('for(const [k,v] of Object.entries('+json.dumps(seed)+')) if(!localStorage.getItem(k)) localStorage.setItem(k,JSON.stringify(v));')
  p=c.new_page();p.set_default_timeout(5000);p.goto(base+'#outreach')
+ p.locator('#entry-manual').click()
  return c,p,requests
 def add(p,msg,sender=None,account=None):
  L=p.locator
@@ -65,8 +66,18 @@ with sync_playwright() as pw:
   expect(L('#ask-msg')).to_contain_text('Instagram (@beta)')
   expect(L('#ask-cancel')).to_be_focused();p.keyboard.press('Enter')
   expect(bb.locator('.badge')).to_have_text('Reply draft saved')
+  bb.get_by_role('button',name='Close',exact=True).click()
+  L('#in-filter').select_option('closed')
   bb.get_by_role('button',name='Record as sent').click();L('#ask-ok').click()
+  expect(bb.locator('.badge')).to_have_text('Closed')
+  expect(bb).to_contain_text('Reply recorded as sent')
+  p.reload()
+  L('#in-filter').select_option('closed')
+  expect(bb.locator('.badge')).to_have_text('Closed')
+  bb.get_by_role('button',name='Reopen').click();expect(bb).to_have_count(0)
+  L('#in-filter').select_option('replied')
   expect(bb.locator('.badge')).to_have_text('Reply recorded')
+  L('#in-filter').select_option('')
   expect(bb).to_contain_text('Reply recorded as sent')
   assert next(x for x in read(p) if x['account']=='@beta')['reply_confirmed']
   a.get_by_role('button',name='Change account').click();L('#ask-input').fill('@notSavedAnywhere');L('#ask-ok').click()
@@ -77,6 +88,6 @@ with sync_playwright() as pw:
   L('#toast').get_by_role('button',name='Undo').click();expect(bb).to_be_visible()
   p.reload();expect(bb).to_be_visible()
   assert not requests
-  print(w,'PASS account and sender required, DM/comment, isolated account filters, readable mobile actions, draft/copy/explicit record, reload and Undo',flush=True)
+  print(w,'PASS account and sender required, DM/comment, isolated account filters, readable mobile actions, draft/copy/closed record and explicit reopen, reload and Undo',flush=True)
   c.close()
  b.close()
