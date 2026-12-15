@@ -62,3 +62,5 @@ Dec 15: Settings backup and restore now disclose that IndexedDB/OPFS originals a
 
 ### Manual Carousel handoff
 In Queue, open the saved Carousel media list and get each slide in the displayed order. Downloads and saved links do not change status or contact a publishing provider. If the original is missing, reattach it in Compose; the preview is not a replacement. Ordinary single-file posts keep their existing action.
+
+**Queue time suggestions.** Settings owns the browser default and Personal account overrides. In Composer, choose the account and time zone, then use Next queue time. The result fills date and time only. Team uses the browser default, and this does not send the post or change its approval state.

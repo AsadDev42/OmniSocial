@@ -1,0 +1,3 @@
+- [x] Keep a single Settings form for the default and exact Personal account schedules.
+- [x] Surface the source of Composer's suggestions and the chosen time zone.
+- [x] Verify isolation, saving, resetting, backup, reload and neighbouring Calendar behaviour.

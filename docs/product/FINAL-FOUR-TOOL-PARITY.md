@@ -119,3 +119,7 @@ Composer's next queue time now isolates Personal and Team schedule conflicts for
 The Personal Library import now previews platform, account, proposed date/time/time zone and caption before saving anything. It identifies excluded physical lines even in files with multiline fields. Queue changes while reviewing require a fresh import. The workflow remains Personal draft-only; Team import, editable column mapping, and automatic provider scheduling are not verified or included. Design references: [Buffer bulk upload review](https://support.buffer.com/en-us/articles/how-to-upload-posts-in-bulk-to-buffer-cTIhl4mv6H) and [Metricool row-specific diagnostics](https://help.metricool.com/common-troubleshooting-when-importing-csv-into-metricool-m2lcv).
 
 A follow-up verifies equivalent UTC and Karachi times deduplicate without merging another account or a one-minute difference. This is import identity, not a provider delivery guarantee.
+
+### Dec 16 PUB-01: Personal queue times by account
+
+The Settings form now supports daily overrides by platform and saved Personal account, plus reset to the browser default. Composer applies the selected draft time zone and exact workspace conflict check without changing readiness. Verified at 390/1440, including backup restore and Team isolation. Unlike [Buffer's per-channel posting schedules](https://support.buffer.com/articles/setting-up-your-timezones-and-posting-schedules-P4iSag90Fl), this release does not include weekday schedules, shared Team settings, auto-queue, or live delivery.
