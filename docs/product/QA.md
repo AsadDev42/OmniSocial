@@ -196,3 +196,16 @@ Run scripts/qa_hosted_carousel_originals.py against real disposable loopback SQL
 
 - Saved social accounts used to be omitted from the ownership warning and a successful download only updated notes on handles already in the browser. The restored list now commits with the other browser categories, with old custom profile metadata preserved only for the same known owner. Incompatible or incomplete cross-account snapshots are rejected before replacement.
 - Verified an account-only mismatch at 390px and a saved account plus draft at 1440px. No sync upload occurred, backup contained the old handle, and the replacement handle and its note survived reload. Account restoration is not provider authorization.
+
+### Team invite recovery: new users and two tabs
+
+- Open registration: a new synthetic account creates its login and joins from
+  the invitation on real loopback SQLite. A second tab still gets a rejected
+  acceptance for the consumed token; the app verifies existing membership
+  separately and opens the appropriate workspace without redeeming again.
+- Closed registration: a new synthetic user gets an explicit owner-assisted
+  recovery notice that survives reload in their tab. The password does not
+  remain in the form, the invitation remains available, and nothing retries
+  automatically. A pre-existing account can sign in and accept as usual.
+- Verified these four combinations at 390px and 1440px, without changing the
+  server registration policy, triggering mail, or testing a provider.

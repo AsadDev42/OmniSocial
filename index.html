@@ -651,7 +651,7 @@
 <input id="be-pass" type="password" autocomplete="current-password" required placeholder="Password"></div>
 </div>
 <div class="row">
-<button type="button" class="ghost" data-act="backendAuth" data-ev="click" data-args='["register","$this"]'>Create account</button>
+<button type="button" class="ghost" id="be-register-btn" data-act="backendAuth" data-ev="click" data-args='["register","$this"]'>Create account</button>
 <button type="button" class="btn" id="be-signin-btn" data-act="backendAuth" data-ev="click" data-args='["login","$this"]'>Sign in</button>
 <button type="button" class="ghost" id="be-push-btn" data-act="backendPush" data-ev="click" data-args='["$this"]'>Upload local data</button>
 <button type="button" class="ghost" id="be-pull-btn" data-act="backendPull" data-ev="click" data-args='["$this"]'>Download server data</button>
@@ -662,6 +662,7 @@
 <button type="button" class="ghost" data-act="verifyEmailFlow" data-ev="click" data-args='["$this"]'>Verify email</button>
 </div>
 <p class="sub mt3" id="be-status" role="status"></p>
+<p class="sub" id="invite-registration-note" hidden>Account creation is closed on this server. Sign in with the invited email if you already have an account. Otherwise, contact the person who invited you to arrange access. This tab still has your invitation.</p>
 <div id="sync-recovery" hidden><button type="button" class="ghost" data-act="exportData" data-ev="click">Export local backup</button></div>
 <div id="sync-banner" class="sync-banner" hidden>
 <p id="sync-banner-text" role="status"></p>

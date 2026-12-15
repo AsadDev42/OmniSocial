@@ -1028,9 +1028,9 @@ function inviteServer(raw){
     return u.origin+u.pathname.replace(/\/+$/,"").replace(/\/api$/i,"");
   }catch(e){return "";}
 }
-function inviteContext(ws,token,server,until){
+function inviteContext(ws,token,server,until,registrationClosed=false){
   return serverId(ws)&&typeof token==="string"&&/^[A-Za-z0-9_-]{8,200}$/.test(token)
-    &&Number(until)>Date.now()?{ws:serverId(ws),token,server:inviteServer(server),until:Number(until)}:null;
+    &&Number(until)>Date.now()?{ws:serverId(ws),token,server:inviteServer(server),until:Number(until),registrationClosed:registrationClosed===true}:null;
 }
 function inviteAction(area,label,handler){
   const button=document.createElement("button");button.type="button";button.className="ghost small";
@@ -1042,7 +1042,16 @@ function clearIncomingInvite(){
   for(const id of ["team-accept-ws","team-accept-token"])document.getElementById(id).value="";
   paintIncomingInvite();
 }
+function paintInviteRegistration(){
+  const notice=document.getElementById("invite-registration-note"),register=document.getElementById("be-register-btn");
+  if(!notice||!register)return;
+  const closed=!!incomingInvite?.registrationClosed&&!!incomingInvite.server&&
+    incomingInvite.server===inviteServer(document.getElementById("be-url").value);
+  notice.hidden=!closed;
+  register.textContent=closed?"Retry account creation":"Create account";
+}
 function paintIncomingInvite(){
+  paintInviteRegistration();
   const det=document.getElementById("team-accept-details");
   let panel=document.getElementById("invite-landing-note");
   if(!panel){panel=document.createElement("div");panel.id="invite-landing-note";det.appendChild(panel);}
@@ -1056,19 +1065,20 @@ function paintIncomingInvite(){
   const current=backend.token?backend.email:"";
   info.textContent=(incomingInvite?"Invitation for workspace "+incomingInvite.ws+". ":"")+
     (incomingInvite?.server?"Server: "+incomingInvite.server+". ":"")+
-    (current?"Signed in as "+current+". Use the email named on the invitation.":"Sign in or create an account using the email named on the invitation.");
+    (current?"Signed in as "+current+". Use the email named on the invitation.":incomingInvite?.registrationClosed?"Sign in with the email named on the invitation. Account creation on this server was closed.":"Sign in or create an account using the email named on the invitation.");
   panel.appendChild(info);
   if(incomingInvite&&!current){
     const recovery=document.createElement("p");recovery.className="sub";
     recovery.textContent="If this server does not allow account creation and you do not already have an account, contact the person who invited you to arrange access. Keep this invitation link so you can return after signing in.";
     panel.appendChild(recovery);
   }
-  inviteAction(panel,current?"Use another account":"Sign in or create account",async()=>{
+  inviteAction(panel,current?"Use another account":incomingInvite?.registrationClosed?"Sign in to invited account":"Sign in or create account",async()=>{
     const given=incomingInvite?.server;
     if(given&&given!==inviteServer(backend.url)
       &&!(await askConfirm("Use the invitation’s server in Settings? "+given+" Only enter your password if you trust this address.",{safeDefault:true})))return;
     openSettings();
     if(given)document.getElementById("be-url").value=given;
+    paintInviteRegistration();
     requestAnimationFrame(()=>document.getElementById("be-email").focus({preventScroll:true}));
   });
   if(incomingInvite)inviteAction(panel,"Dismiss invitation",()=>{clearIncomingInvite();det.open=false;});
@@ -1076,13 +1086,16 @@ function paintIncomingInvite(){
 function restoreIncomingInvite(){
   if(!incomingInvite){
     try{const d=JSON.parse(sessionStorage.getItem(INVITE_LANDING_KEY)||"null");
-      if(d)incomingInvite=inviteContext(d.ws,d.token,d.server,d.until);}catch(e){}
+      if(d)incomingInvite=inviteContext(d.ws,d.token,d.server,d.until,d.registrationClosed);}catch(e){}
   }
   if(!incomingInvite)return;
   if(incomingInvite.until<=Date.now()){clearIncomingInvite();return;}
   document.getElementById("team-accept-ws").value=incomingInvite.ws;
   document.getElementById("team-accept-token").value=incomingInvite.token;
   document.getElementById("team-accept-details").open=true;
+  const inviteAddress=document.getElementById("be-url");
+  if(currentSection==="settings"&&!backend.token&&incomingInvite.registrationClosed&&
+    incomingInvite.server&&inviteAddress&&!inviteAddress.value.trim())inviteAddress.value=incomingInvite.server;
   paintIncomingInvite();
   requestAnimationFrame(()=>{
     if(currentSection!=="team"||!incomingInvite)return;
@@ -1095,7 +1108,9 @@ function applyInviteHash(){
   const h=location.hash||"";
   if(!h.startsWith("#team?"))return false;
   const q=new URLSearchParams(h.slice(6)),suggested=q.get("be");
-  const next=inviteContext(q.get("invite_ws"),q.get("invite_token"),suggested,Date.now()+30*60*1000);
+  const sameLink=incomingInvite?.token===q.get("invite_token")&&String(incomingInvite.ws)===q.get("invite_ws")&&
+    incomingInvite.server===inviteServer(suggested);
+  const next=inviteContext(q.get("invite_ws"),q.get("invite_token"),suggested,Date.now()+30*60*1000,sameLink&&incomingInvite.registrationClosed);
   if(!next||(suggested&&!next.server)){clearIncomingInvite();openSection("team",{mode:"replace"});toast("This invitation link is incomplete or uses an invalid server address.");return true;}
   incomingInvite=next;
   try{sessionStorage.setItem(INVITE_LANDING_KEY,JSON.stringify(next));}catch(e){}
@@ -1112,7 +1127,8 @@ function followSectionLocation(force=false){
   const more=document.getElementById("more-sheet");
   if(history.state?.omniMore&&matchMedia("(max-width:760px)").matches){queueMicrotask(()=>{if(history.state?.omniMore)showMoreSheet();});}
   else if(more.open)more.close();
-  if(route==="team")restoreIncomingInvite();
+  if(route==="team"||route==="settings")restoreIncomingInvite();
+  if(route==="settings")paintInviteRegistration();
 }
 window.addEventListener("popstate",()=>followSectionLocation());
 window.addEventListener("hashchange",()=>followSectionLocation());
@@ -4169,15 +4185,36 @@ async function acceptInviteInner(){
   if(!backend.token)return toast("Sign in or create an account with the intended email first.");
   if(incomingInvite?.server&&incomingInvite.server!==inviteServer(backend.url))
     return toast("This invitation is for a different server. Use the server shown in the invitation.");
-  const scope=inviteScope();
+  const scope=personalSyncScope(),epoch=authEpoch;
+  const isCurrent=()=>scope===personalSyncScope()&&epoch===authEpoch&&
+    document.getElementById("team-accept-ws").value.trim()===wsId&&
+    document.getElementById("team-accept-token").value.trim()===token;
+  const openJoinedWorkspace=async (role,already)=>{
+    clearIncomingInvite();document.getElementById("team-accept-details").open=false;
+    if(currentSection==="team")history.replaceState(null,"","#team");
+    await switchWorkspace(wsId);
+    if(scope===personalSyncScope()&&epoch===authEpoch)
+      toast((already?"You are already a member of this workspace.":"Workspace joined.")+" Your role: "+role);
+  };
   try{
     const d=await beFetch("/api/workspaces/"+wsId+"/accept",{method:"POST",body:JSON.stringify({token})});
-    if(scope!==inviteScope())return;
+    if(!isCurrent())return;
     if(!d.ok||Number(d.workspace_id)!==Number(wsId))return toast("The server did not confirm the requested workspace.");
-    workspaceId=+wsId;try{localStorage.setItem("sm-workspace-id",String(workspaceId))}catch(e){}
-    clearIncomingInvite();document.getElementById("team-accept-details").open=false;history.replaceState(null,"","#team");
-    await loadTeam();await loadConnections();toast("Workspace joined. Your role: "+d.role);
-  }catch(e){toast(e.status===400?e.message:"Could not join the workspace. Check your server and try again.");}
+    await openJoinedWorkspace(d.role,false);
+  }catch(e){
+    if(!isCurrent())return;
+    if(e.status===400){
+      try{
+        // An invitation redeemed in another tab must stay invalid. Only open
+        // the workspace if the current account independently has membership.
+        const d=await beFetch("/api/workspaces");
+        if(!isCurrent())return;
+        const membership=(d.workspaces||[]).find(w=>Number(w.id)===Number(wsId)&&["owner","admin","editor","viewer"].includes(w.role));
+        if(membership){await openJoinedWorkspace(membership.role,true);return;}
+      }catch{}
+    }
+    if(isCurrent())toast(e.status===400?e.message:"Could not join the workspace. Check your server and try again.");
+  }
 }
 const WORKSPACE_ROLE_LABEL={owner:"Owner",admin:"Admin",editor:"Editor",viewer:"Viewer"};
 const workspaceName=id=>workspaces.find(x=>Number(x.id)===Number(id))?.name||"this workspace";
@@ -6384,6 +6421,7 @@ function syncDone(what){
 }
 function beSave(){return store.set("sm-backend",backend);}
 let authEpoch=0;
+document.getElementById("be-url").addEventListener("input",paintInviteRegistration);
 function clearWorkspaceSession(){
   window.OmniHostedCarousel?.leave();
   window.OmniWhatsAppInbox?.leave();
@@ -6496,6 +6534,7 @@ async function backendAuth(mode,btn){return withBusy(btn,()=>backendAuthInner(mo
 async function backendAuthInner(mode){
   setBackendUrlFromInput();
   const email=document.getElementById("be-email").value.trim().toLowerCase(); /* Cycle 21 (568) */
+  const inviteAtSubmit=incomingInvite,authAtSubmit=authEpoch,serverAtSubmit=inviteServer(backend.url);
   const pass=document.getElementById("be-pass").value;
   if(!backend.url||!email||!pass)return toast("Enter the server URL, email and password.");
   if(!(await confirmBackendHost("Your email and password")))return; /* Cycle 21 (557) */
@@ -6527,9 +6566,16 @@ async function backendAuthInner(mode){
     refreshOutreachBlocks();
     toast(mode==="register"?"Account created and signed in.":"Signed in.");
   }catch(e){
-    const hint=mode==="register"&&e.code==="registration_closed"&&incomingInvite
-      ?"Account creation is disabled on this server. If you do not have an account, contact the person who invited you. Keep your invitation link and return after you have access."
-      :e.message;
+    if(authAtSubmit!==authEpoch||serverAtSubmit!==inviteServer(backend.url))return;
+    const closed=mode==="register"&&e.code==="registration_closed"&&inviteAtSubmit&&
+      inviteAtSubmit===incomingInvite&&incomingInvite.server===serverAtSubmit;
+    if(closed){
+      incomingInvite.registrationClosed=true;
+      try{sessionStorage.setItem(INVITE_LANDING_KEY,JSON.stringify(incomingInvite));}catch(e){}
+      document.getElementById("be-pass").value="";
+      paintIncomingInvite();
+    }
+    const hint=closed?"Account creation is closed on this server. Your invitation is still saved in this tab.":e.message;
     beStatus("Request failed: "+hint);toast(hint);
   }
 }
