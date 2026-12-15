@@ -5281,6 +5281,8 @@ function safeBackupDraft(value){
     cross,crossAccounts:Object.fromEntries(cross.map(plat=>[plat,account(value.crossAccounts?.[plat])]))};
 }
 const ACCOUNT_QUEUE_TIMES_KEY="sm-account-queue-times";
+const QUEUE_WEEKDAYS=[[1,"Mon","Monday"],[2,"Tue","Tuesday"],[3,"Wed","Wednesday"],[4,"Thu","Thursday"],
+  [5,"Fri","Friday"],[6,"Sat","Saturday"],[0,"Sun","Sunday"]];
 function cleanAccountQueueTimes(value){
   if(!Array.isArray(value))return [];
   const seen=new Set(),result=[];
@@ -5290,10 +5292,13 @@ function cleanAccountQueueTimes(value){
     if(!platform||!account||charCount(account)>120||!hasVisible(account)||hasBadChars(account)
       ||linkLikeAccount(account)||badHandleShape(account)||invisibleHandle(account)||/^@+$/.test(account)||isPlaceholderHandle(account))continue;
     if(!Array.isArray(entry.slots)||!entry.slots.length||entry.slots.length>24||entry.slots.some(t=>typeof t!=="string"||!normTime(t)))continue;
+    if(entry.days!==undefined&&(!Array.isArray(entry.days)||!entry.days.length||entry.days.length>7
+      ||entry.days.some(day=>!Number.isInteger(day)||day<0||day>6)))continue;
+    const days=entry.days===undefined?null:QUEUE_WEEKDAYS.map(([day])=>day).filter(day=>entry.days.includes(day));
     const key=connKey(platform,account);
     if(seen.has(key))continue;
     seen.add(key);
-    result.push({platform,account,slots:[...new Set(entry.slots.map(normTime))].sort()});
+    result.push({platform,account,slots:[...new Set(entry.slots.map(normTime))].sort(),...(days&&days.length<7?{days}:{})});
   }
   return result;
 }
@@ -8123,9 +8128,14 @@ async function applyTryIt(){
       if(key){
         const account=queueTimeAccounts().get(key);
         if(!account)return toast("Choose an available Personal account.");
+        const days=[...queueDays.querySelectorAll("input:checked")].map(input=>Number(input.value));
+        if(!days.length){
+          queueDays.querySelector("input").focus();
+          return toast("Choose at least one posting day.");
+        }
         const others=readAccountQueueTimes().filter(entry=>connKey(entry.platform,entry.account)!==key);
         if(others.length>=100)return toast("Remove an account schedule before adding a new one.");
-        if(!store.set(ACCOUNT_QUEUE_TIMES_KEY,[...others,{...account,slots:v}]))return;
+        if(!store.set(ACCOUNT_QUEUE_TIMES_KEY,[...others,{...account,slots:v,...(days.length<7?{days}:{})}]))return;
       }else if(!store.set("sm-queue-slots",v))return;
       renderSlotSettings(true);renderSlotHint();
       toast("Queue time slots saved."+(badParts.length?" Invalid times were not saved: "+badParts.slice(0,5).join(", "):"")
@@ -8150,7 +8160,7 @@ async function applyTryIt(){
         return toast("Choose an account to find its next queue time.");
       }
       const slotWorkspace=composerAssigneeScope();
-      const {slots}=queueTimePlan(slotPlat,slotAccount,slotWorkspace);
+      const {slots,custom}=queueTimePlan(slotPlat,slotAccount,slotWorkspace);
       const now=Date.now(),today=todayInTz(slotTz); /* Cycle 21 (569): use the selected time zone for the current date. */
       // Suggestions are scoped to the selected destination and workspace, not global reservations.
       const taken=new Set(posts.filter(p=>p.id!==editId&&p.date&&p.status!=="posted"
@@ -8159,6 +8169,9 @@ async function applyTryIt(){
       let date="",time="";
       for(let dayOff=0;dayOff<=14&&!time;dayOff++){
         const ds=addDaysISO(today,dayOff);if(!ds)continue; /* Cycle 33 (832) */
+        // ds already denotes the date in the draft time zone. UTC here reads its weekday
+        // without allowing the browser's locale to shift the calendar date.
+        if(custom?.days&&!custom.days.includes(new Date(ds+"T00:00:00Z").getUTCDay()))continue;
         time=slots.find(t=>{
           const instant=postDueMs({date:ds,time:t,timezone:slotTz});
           return Number.isFinite(instant)&&instant>now&&!taken.has(instant);
@@ -8169,6 +8182,23 @@ async function applyTryIt(){
       document.getElementById("p-date").value=date;document.getElementById("p-time").value=time;
       clearChangedComposerFieldError("p-date","p-time");paintTzHint();renderPreview();paintComposerReview();saveComposerDraft();toast("Queue time selected: "+date+" "+time);return;}
   });
+  const queueDays=document.createElement("fieldset");
+  queueDays.className="queue-weekdays";
+  queueDays.id="slot-days";
+  queueDays.hidden=true;
+  const legend=document.createElement("legend");
+  legend.textContent="Posting days";
+  const dayOptions=document.createElement("div");
+  dayOptions.className="queue-weekday-options";
+  for(const [day,short,name] of QUEUE_WEEKDAYS){
+    const label=document.createElement("label"),checkbox=document.createElement("input");
+    checkbox.type="checkbox";checkbox.value=String(day);
+    checkbox.setAttribute("aria-label",name);
+    label.append(checkbox,document.createTextNode(short));
+    dayOptions.append(label);
+  }
+  queueDays.append(legend,dayOptions);
+  document.getElementById("slot-source").before(queueDays);
   const readAccountQueueTimes=()=>cleanAccountQueueTimes(store.get(ACCOUNT_QUEUE_TIMES_KEY,[]));
   function queueTimeAccounts(){
     const options=new Map();
@@ -8193,7 +8223,13 @@ async function applyTryIt(){
       ...[...options].map(([key,entry])=>new Option(entry.platform+" · "+entry.account,key)));
     sel.value=cur;
     const entry=options.get(cur),plan=queueTimePlan(entry?.platform,entry?.account,"");
-    if(force||input.dataset.scope!==cur||!input.dataset.loaded){input.value=plan.slots.join(", ");input.dataset.scope=cur;input.dataset.loaded="1";}
+    queueDays.hidden=!entry;
+    if(force||input.dataset.scope!==cur||!input.dataset.loaded){
+      input.value=plan.slots.join(", ");input.dataset.scope=cur;input.dataset.loaded="1";
+      for(const checkbox of queueDays.querySelectorAll("input")){
+        checkbox.checked=!plan.custom?.days||plan.custom.days.includes(Number(checkbox.value));
+      }
+    }
     document.getElementById("slot-default").hidden=!plan.custom;
     document.getElementById("slot-source").textContent=cur
       ?plan.custom?"These times apply only to this Personal account.":"Uses the default times. Save here to override them."
@@ -8205,7 +8241,8 @@ async function applyTryIt(){
     const plan=queueTimePlan(platform,account,workspace);
     const hint=document.getElementById("slot-hint");
     if(hint)hint.textContent=(plan.custom?"Account times":workspace?"Browser default for Team":"Default times")
-      +": "+plan.slots.join(", ")+" · "+(tz.selectedOptions[0]?.textContent||tz.value)+". Manage in Settings.";
+      +": "+plan.slots.join(", ")+(plan.custom?.days?" · "+QUEUE_WEEKDAYS.filter(([day])=>plan.custom.days.includes(day)).map(([,short])=>short).join(", "):"")
+      +" · "+(tz.selectedOptions[0]?.textContent||tz.value)+". Manage in Settings.";
   }
   window.__queueTimeHint=renderSlotHint;
   window.__queueTimeSettings=renderSlotSettings;
@@ -8217,7 +8254,7 @@ async function applyTryIt(){
     if(e.key==="sm-queue-slots"||e.key===ACCOUNT_QUEUE_TIMES_KEY){
       renderSlotHint();
       const input=document.getElementById("slot-times");
-      if(document.activeElement!==input)renderSlotSettings(true);
+      if(document.activeElement!==input&&!queueDays.contains(document.activeElement))renderSlotSettings(true);
     }
   });
   const fileEl=document.getElementById("p-media-file");

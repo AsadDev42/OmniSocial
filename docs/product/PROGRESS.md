@@ -153,3 +153,26 @@ The same caption and destination at one exact instant are recognized as duplicat
 ### Dec 16: Personal account queue times
 
 Settings now lets a saved Personal account use its own daily slot times or return to the browser default. Composer shows which schedule it uses, with the draft time zone, and still only suggests a time. The validated preferences are included in Personal backup export/restore. Team Composer uses the browser default, not a teammate's Personal override.
+
+### Dec 16: Personal posting days
+
+Personal queue suggestions now skip excluded weekdays in the draft time zone. All-days schedules remain unchanged. Tests cover a UTC date boundary, an occupied time, another account, and backup/reset/restore. This does not publish or change a scheduled post.
+
+## Redesign continuation: counting releases without inflating parity
+
+This is a count of the bounded browser release slices on the continuation branch of work, not a count of every historic edit or every platform requirement. A fix, cleanup, and hosted cherry-pick are not three slices.
+
+| Slice | Evidence |
+|---|---|
+| Multi-page marketing redesign | [#12](https://github.com/AsadDev42/OmniSocial/pull/12) |
+| Homepage text motion | [#13](https://github.com/AsadDev42/OmniSocial/pull/13) |
+| Browser-only planner and site export fixes | [#14](https://github.com/AsadDev42/OmniSocial/pull/14) |
+| Competitor comparison account scope | [#15](https://github.com/AsadDev42/OmniSocial/pull/15) |
+| One Calendar feed preview | [#16](https://github.com/AsadDev42/OmniSocial/pull/16) |
+| Exact workspace queue slot suggestions | [#17](https://github.com/AsadDev42/OmniSocial/pull/17), regression annotation follow-up [#18](https://github.com/AsadDev42/OmniSocial/pull/18) |
+| Personal CSV preview and row diagnostics | [#19](https://github.com/AsadDev42/OmniSocial/pull/19) |
+| Equivalent timestamps recognized as duplicates | [#20](https://github.com/AsadDev42/OmniSocial/pull/20) |
+| Personal account daily queue times | [#23](https://github.com/AsadDev42/OmniSocial/pull/23) |
+| Restrict Personal suggestions to selected days | This release's weekday browser check, `scripts/qa_personal_posting_days.py` |
+
+The [four-tool register](FINAL-FOUR-TOOL-PARITY.md) has **21 broader capability tracks**; its complete acceptance is still open on each. Completed slices contribute to some of those tracks but do not close a track or a full product QA gate. In particular, provider publish/reply, fully deployed Team workflows, and provider-backed analytics or monitoring still need live evidence. Parallel [PR #22](https://github.com/AsadDev42/OmniSocial/pull/22) is not counted as a live slice, and [draft #11](https://github.com/AsadDev42/OmniSocial/pull/11) is not a deployment.
