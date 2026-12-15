@@ -1,0 +1,5 @@
+## Design
+
+Keep the single Track a competitor form and inline notes editor at #competitors. Add visibly labelled, optional paired fields with local date and URL checks. Reject future dates, invalid links, credentials in links, half-pairs and unsafe restored values. Links open only on user action, without a referrer or opener. No page is fetched, scored or vouched for.
+
+Store evidenceUrl and observedAt separately from url and checkedAt in sm-competitors. Existing records remain usable without a citation; source labels and legacy save dates are not inferred to be observations. Do not promote a starter to an observation. A failed write must not reset the form, announce success or evict older records. Current Personal JSON export and restore already transport the local competitor array. CSV adds two fields without changing the meaning of existing columns. No API, server persistence, MCP contract, auth, sharing, schema migration, draft payload or Calendar change. No rollback migration is required; older clients cannot preserve unknown fields on re-save.

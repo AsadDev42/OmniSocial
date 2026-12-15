@@ -305,17 +305,81 @@
 
   const isStarter = item => item?.starter === true || /^Starter benchmark\b/i.test(String(item?.source || ""));
 
+  function publicLink(raw) {
+    if (typeof raw !== "string") return "";
+    const value = raw.trim();
+    if (!/^https:\/\/[^/?#]/i.test(value) || /[\s\\\u0000-\u001f\u007f]/.test(value)) return "";
+    try {
+      const url = new URL(value);
+      return url.hostname && !url.username && !url.password ? value : "";
+    } catch { return ""; }
+  }
+
+  function validObservationDate(value) {
+    return typeof value === "string" && value === value.trim()
+      && parseIsoDateUtc(value) !== null && value <= todayIso();
+  }
+
+  function evidenceFields(prefix, c = {}) {
+    if (isStarter(c)) return "";
+    const id = escH(prefix);
+    return `
+      <p class="hintline mt3" id="${id}-hint">Optional: link to a public post and record the day you saw it. Links aren’t verified.</p>
+      <div class="mod-form-grid mt2">
+        <div>
+          <label class="flabel" for="${id}-source">Public source URL</label>
+          <input type="url" name="evidenceUrl" id="${id}-source" value="${escH(c.evidenceUrl)}" placeholder="https://…" aria-describedby="${id}-hint ${id}-source-error">
+          <p class="field-error" hidden id="${id}-source-error" role="alert"></p>
+        </div>
+        <div>
+          <label class="flabel" for="${id}-date">Observed on</label>
+          <input type="date" name="observedAt" id="${id}-date" value="${escH(c.observedAt)}" max="${todayIso()}" aria-describedby="${id}-hint ${id}-date-error">
+          <p class="field-error" hidden id="${id}-date-error" role="alert"></p>
+        </div>
+      </div>`;
+  }
+
+  function readEvidence(form, focusError = true) {
+    const source = form.elements.namedItem("evidenceUrl");
+    const date = form.elements.namedItem("observedAt");
+    if (!source || !date) return {};
+    const evidenceUrl = source.value.trim(), observedAt = date.value;
+    let invalid;
+    function mark(field, message) {
+      field.setAttribute("aria-invalid", message ? "true" : "false");
+      const error = $(field.id + "-error");
+      error.hidden = !message;
+      error.textContent = message;
+      if (message && !invalid) invalid = field;
+    }
+    mark(source, evidenceUrl && !publicLink(evidenceUrl) ? "Use a complete HTTPS link without login details."
+      : !evidenceUrl && observedAt ? "Add the public source link or clear the date." : "");
+    mark(date, date.validity.badInput || (observedAt && !validObservationDate(observedAt))
+      ? "Choose a valid date no later than today."
+      : evidenceUrl && !observedAt ? "Add the day you saw this source." : "");
+    if (!invalid) return { evidenceUrl, observedAt };
+    if (focusError) invalid.focus();
+    return null;
+  }
+
+  function citation(c) {
+    const record = escH(c.source) + (c.checkedAt ? " · Recorded " + escH(c.checkedAt) : "");
+    if (!c.evidenceUrl) return record + " · No citation";
+    return record + ` · <a data-comp-evidence href="${escH(c.evidenceUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Open public source for ${escH(c.name)} in a new tab">Public source</a> · Observed ${escH(c.observedAt)}`;
+  }
+
   function normalizeItem(x) {
     if (!x || typeof x !== "object" || !x.id) return null;
     const note = String(x.topHookNote ?? x.hook ?? "").trim().slice(0, 500);
-    const url = String(x.url || "").trim();
-    const safeProfileUrl = /^https:\/\//i.test(url) ? url : "";
+    const evidenceUrl = !isStarter(x) && validObservationDate(x.observedAt) ? publicLink(x.evidenceUrl) : "";
     return {
       id: String(x.id),
       name: String(x.name || "").trim(),
       platform: String(x.platform || "Instagram").trim(),
       handle: String(x.handle || "").trim(),
-      url: safeProfileUrl,
+      url: publicLink(x.url),
+      evidenceUrl,
+      observedAt: evidenceUrl ? x.observedAt : "",
       followers: parseOptionalMetric(x.followers),
       cadence: parseOptionalMetric(x.cadence, 100),
       format: String(x.format || "Post").trim(),
@@ -365,11 +429,29 @@
     } catch {}
   }
 
-  function save() {
+  function saveItems(next) {
+    if (next.length > 200) {
+      toast("Competitor not saved. Remove a record before adding another. This browser holds up to 200.");
+      return false;
+    }
     try {
-      localStorage.setItem(KEY, JSON.stringify(items.slice(0, 200)));
+      localStorage.setItem(KEY, JSON.stringify(next));
+      items = next;
+      return true;
+    } catch {
+      toast("Changes not saved. Check browser storage and try again.");
+      return false;
+    }
+  }
+
+  function saveMeta() {
+    try {
       localStorage.setItem(META_KEY, JSON.stringify(meta));
-    } catch {}
+      return true;
+    } catch {
+      toast("Preferences not saved. Check browser storage and try again.");
+      return false;
+    }
   }
 
   // ---- Read honest local workspace signals (sm-posts, sm-accounts / accounts list, sm-stats) ----
@@ -835,6 +917,7 @@
         accounts: own.accounts,
         account: own.focusAccount,
         metricsProvenance,
+        competitors: comps,
         gapLabel,
         gapBadgeCls,
         ownBadge,
@@ -1070,7 +1153,9 @@
       "top_hook_note",
       "source",
       "public_url",
-      "checked_at"
+      "checked_at",
+      "evidence_url",
+      "observed_at"
     ];
     const rows = [header.join(",")];
     const platforms = [...new Set(shown.map(x => x.platform))];
@@ -1088,7 +1173,9 @@
         "—",
         own.statSource || "Queue only; no Analytics for this scope",
         "",
-        own.statDate || "—"
+        own.statDate || "—",
+        "",
+        ""
       ].map(csvCell).join(","));
       for (const c of shown.filter(x => x.platform === plat)) {
         rows.push([
@@ -1103,7 +1190,9 @@
           c.topHookNote || "—",
           c.source || "Manual public note",
           c.url || "",
-          c.checkedAt || "—"
+          c.checkedAt || "—",
+          c.evidenceUrl,
+          c.observedAt
         ].map(csvCell).join(","));
       }
     }
@@ -1201,14 +1290,17 @@
             <div><label class="flabel" for="comp-platform">Platform</label><select id="comp-platform">${platOpts}</select></div>
             <div><label class="flabel" for="comp-handle">Public handle</label><input id="comp-handle" placeholder="@handle" required></div>
             <div><label class="flabel" for="comp-url">Public profile URL (optional)</label><input id="comp-url" type="url" placeholder="https://instagram.com/..."></div>
-            <div><label class="flabel" for="comp-followers">Followers (if known)</label><input id="comp-followers" type="number" min="0" placeholder="Leave blank if unknown"></div>
-            <div><label class="flabel" for="comp-cadence">Posts per week (if known)</label><input id="comp-cadence" type="number" min="0" max="100" placeholder="Leave blank if unknown"></div>
+          </div>
+          <div class="mod-form-grid mt3">
+            <div><label class="flabel" for="comp-followers">Followers (if known)</label><input id="comp-followers" type="number" min="0" placeholder="Unknown"></div>
+            <div><label class="flabel" for="comp-cadence">Posts per week (if known)</label><input id="comp-cadence" type="number" min="0" max="100" placeholder="Unknown"></div>
             <div><label class="flabel" for="comp-format">Main format</label>
               <select id="comp-format"><option>Reel / Short</option><option>Carousel</option><option>Post</option><option>Long video</option><option>Story</option><option>Text only</option></select>
             </div>
-            <div><label class="flabel" for="comp-pillars">Content pillars (comma-separated)</label><input id="comp-pillars" placeholder="Before/after edits, Case studies, Workflows"></div>
-            <div><label class="flabel" for="comp-hook">Hook note or angle</label><input id="comp-hook" placeholder="What opening angle works well for them?"></div>
+            <div><label class="flabel" for="comp-pillars">Pillars (use commas)</label><input id="comp-pillars" placeholder="Edits, case studies"></div>
+            <div><label class="flabel" for="comp-hook">Hook note or angle</label><input id="comp-hook" placeholder="What drew you in?"></div>
           </div>
+          ${evidenceFields("comp-evidence")}
           <div class="row mt3"><button type="submit" class="btn">Add competitor</button></div>
         </form>
         <div class="mod-card mb4">
@@ -1228,7 +1320,7 @@
           <div class="mod-card-head">
             <div>
               <h3>Tracked competitors and notes</h3>
-              <p class="hintline">Keep pillars and hook notes updated per account, then choose <b>Create post draft</b> to open an editable draft in Compose.</p>
+              <p class="hintline">Edit each account’s notes and sources here. These records stay in this browser unless you export them.</p>
             </div>
             <span class="resultcount" id="comp-count" role="status"></span>
           </div>
@@ -1237,7 +1329,14 @@
       </div>
     `;
 
-    $("comp-niche").addEventListener("change", e => { meta.niche = e.target.value; save(); render(); });
+    sec.addEventListener("focusout", e => {
+      // Submitting validates both fields. Do not move the button between a pointer press and release.
+      if (e.relatedTarget?.matches('button[type="submit"]')) return;
+      if (e.target.matches('input[name="evidenceUrl"], input[name="observedAt"]')) {
+        readEvidence(e.target.form, false);
+      }
+    });
+    $("comp-niche").addEventListener("change", e => { meta.niche = e.target.value; saveMeta(); render(); });
     $("comp-reset-sug").addEventListener("click", () => {
       const bankIds = new Set((SUGGESTION_BANK[meta.niche] || []).map(s => s.id));
       const hadDismissed = meta.dismissed.some(id => bankIds.has(id));
@@ -1245,7 +1344,8 @@
         return toast("All suggestions for this niche are already shown.");
       }
       meta.dismissed = [];
-      save(); render();
+      if (!saveMeta()) return;
+      render();
       toast("Dismissed suggestions restored.");
     });
     $("comp-filter-plat").addEventListener("change", render);
@@ -1265,6 +1365,9 @@
     };
     $("comp-handle").addEventListener("input", clearPendingIfEdited);
     $("comp-platform").addEventListener("change", clearPendingIfEdited);
+    for (const id of ["comp-url", "comp-followers"]) {
+      $(id).addEventListener("input", () => { pendingApiSource = null; });
+    }
 
     $("comp-add-form").addEventListener("submit", e => {
       e.preventDefault();
@@ -1273,7 +1376,9 @@
       if (!name) { $("comp-name").focus(); return toast("Enter both a name and a handle."); }
       if (!handle) { $("comp-handle").focus(); return toast("Enter both a name and a handle."); }
       const url = $("comp-url").value.trim();
-      if (url && !/^https:\/\//i.test(url)) { $("comp-url").focus(); return toast("Profile URL needs to start with https://, or stay blank."); }
+      if (url && !publicLink(url)) { $("comp-url").focus(); return toast("Use an HTTPS profile link without login details, or leave it blank."); }
+      const evidence = readEvidence(e.currentTarget);
+      if (!evidence) return;
       const fRaw = $("comp-followers").value.trim();
       const cRaw = $("comp-cadence").value.trim();
       const followers = fRaw === "" ? null : Number(fRaw);
@@ -1292,12 +1397,13 @@
         && normalizeHandleKey(pendingApiSource.handle) === normalizeHandleKey(handle)
         ? pendingApiSource.source
         : "Manual public note";
-      items.unshift({
+      if (!saveItems([{
         id: uid(),
         name,
         platform,
         handle,
         url,
+        ...evidence,
         followers,
         cadence,
         format: $("comp-format").value,
@@ -1306,10 +1412,12 @@
         contentPillars,
         source: matchedSource,
         checkedAt: todayIso()
-      });
+      }, ...items])) return;
       pendingApiSource = null;
-      save();
       $("comp-add-form").reset();
+      if ($("comp-filter-plat").value && $("comp-filter-plat").value !== platform) {
+        $("comp-filter-plat").value = platform;
+      }
       render();
       toast("Added " + name + " to your tracked list.");
     });
@@ -1335,16 +1443,20 @@
       if (cadence !== null && (!Number.isFinite(cadence) || cadence < 0 || cadence > 100)) {
         cadEl?.focus(); return toast("Posts per week must be between 0 and 100, or left blank.");
       }
+      const evidence = readEvidence(form);
+      if (!evidence) return;
       const metricsChanged = c.followers !== followers || c.cadence !== cadence;
       const note = (hookEl?.value || "").trim().slice(0, 500);
-      c.contentPillars = parsePillars(pillarsEl?.value || "");
-      c.topHookNote = note;
-      c.hook = note;
-      c.followers = followers;
-      c.cadence = cadence;
-      if (metricsChanged) c.checkedAt = todayIso();
+      const revised = {
+        ...c, ...evidence, followers, cadence, hook: note, topHookNote: note,
+        contentPillars: parsePillars(pillarsEl?.value || "")
+      };
+      if (metricsChanged && !isStarter(c)) {
+        revised.checkedAt = todayIso();
+        revised.source = "Manual public note";
+      }
+      if (!saveItems(items.map(item => item === c ? revised : item))) return;
       editingId = "";
-      save();
       render();
       sec.querySelector(`[data-comp-edit="${CSS.escape(id)}"]`)?.focus();
       toast("Saved notes for " + c.name + ".");
@@ -1399,6 +1511,9 @@
         }
         $("comp-handle").value = p.handle;
         $("comp-url").value = p.url;
+        $("comp-evidence-source").value = "";
+        $("comp-evidence-date").value = "";
+        readEvidence($("comp-add-form"), false);
         $("comp-followers").value = p.followers !== null ? String(p.followers) : "";
         $("comp-cadence").value = "";
         $("comp-format").value = "Post";
@@ -1413,15 +1528,15 @@
         const targetKey = normalizeHandleKey(p.handle);
         const existing = items.find(x => x.platform === "Bluesky" && normalizeHandleKey(x.handle) === targetKey);
         if (existing) {
-          existing.name = p.displayName || existing.name;
-          existing.url = p.url;
-          existing.followers = p.followers;
-          existing.source = p.source;
-          existing.checkedAt = todayIso();
-          save(); render();
-          toast("Updated " + existing.name + " from Bluesky.");
+          const updated = {
+            ...existing, name: p.displayName || existing.name, url: p.url,
+            followers: p.followers, source: p.source, checkedAt: todayIso()
+          };
+          if (!saveItems(items.map(item => item === existing ? updated : item))) return;
+          render();
+          toast("Updated " + updated.name + " from Bluesky.");
         } else {
-          items.unshift({
+          if (!saveItems([{
             id: uid(),
             name: p.displayName,
             platform: "Bluesky",
@@ -1435,8 +1550,8 @@
             contentPillars: [],
             source: p.source,
             checkedAt: todayIso()
-          });
-          save(); render();
+          }, ...items])) return;
+          render();
           toast("Added " + p.displayName + " from Bluesky.");
         }
         return;
@@ -1466,7 +1581,7 @@
       if (acc) {
         const s = listSugs.find(x => x.id === acc.dataset.sugAccept);
         if (!s) return;
-        items.unshift({
+        if (!saveItems([{
           id: uid(),
           name: s.name,
           platform: s.platform,
@@ -1481,14 +1596,16 @@
           source: "Starter benchmark (" + meta.niche + ") — example only",
           starter: true,
           checkedAt: ""
-        });
+        }, ...items])) return;
         meta.dismissed = [...new Set([...meta.dismissed, s.id])];
-        save(); render();
+        const savedPreference = saveMeta();
+        render();
+        if (!savedPreference) return;
         (sec.querySelector("[data-sug-accept]") || $("comp-reset-sug"))?.focus();
         toast("Example saved for inspiration. Add a real account separately to compare competitors.");
       } else if (dis) {
         meta.dismissed = [...new Set([...meta.dismissed, dis.dataset.sugDismiss])];
-        save(); render();
+        saveMeta(); render();
         (sec.querySelector("[data-sug-accept]") || $("comp-reset-sug"))?.focus();
       } else if (draft) {
         const c = items.find(x => x.id === draft.dataset.compDraft);
@@ -1498,9 +1615,9 @@
       } else if (del) {
         const delId = del.dataset.compDel;
         const removed = items.find(x => x.id === delId);
-        items = items.filter(x => x.id !== delId);
+        if (!saveItems(items.filter(x => x.id !== delId))) return;
         if (editingId === delId) editingId = "";
-        save(); render();
+        render();
         (sec.querySelector("[data-comp-draft]") || $("comp-name"))?.focus();
         toast(removed ? "Removed " + removed.name + "." : "Competitor removed.");
       }
@@ -1563,6 +1680,10 @@
       : [];
 
     const cardsHtml = entries.map((entry, idx) => {
+      const citations = entry.competitors.map(c =>
+        `<div class="hintline">${escH(c.name)} (${escH(c.handle)}) · ${citation(c)}</div>`).join("");
+      const references = entry.competitors.length === 1 ? citations
+        : `<details><summary>Sources (${entry.competitors.filter(c => c.evidenceUrl).length} of ${entry.competitors.length} cited)</summary>${citations}</details>`;
       const shownPillars = entry.compPillars.slice(0, 6);
       const extraPillars = entry.compPillars.length - shownPillars.length;
       const pillarsHtml = shownPillars.length
@@ -1596,6 +1717,7 @@
               ${pillarsHtml}
               ${entry.compHookLine ? `<p class="desc">${escH(entry.compHookLine)}</p>` : ""}
               <div class="meta-text">${escH(entry.compMetricsLine)}</div>
+              ${references}
             </div>
             <div class="comp-api-card">
               <div class="meta">
@@ -1687,10 +1809,10 @@
         for (const c of observed.filter(x => x.platform === plat)) {
           const cadenceLabel = c.cadence !== null && Number.isFinite(c.cadence) ? c.cadence + "/wk" : "—";
           const pillarSummary = c.contentPillars.length ? escH(c.contentPillars.join(", ")) : "—";
-          rowsHtml += `<tr><td>${escH(c.name)} <span class="meta-text">${escH(c.handle)}</span></td><td>${escH(c.platform)}</td><td class="num">${fmtCount(c.followers)}</td><td class="num">${cadenceLabel}</td><td>${escH(c.format)}</td><td>${pillarSummary}</td><td class="meta-text">${escH(c.checkedAt || "—")}</td></tr>`;
+          rowsHtml += `<tr><td>${escH(c.name)} <span class="meta-text">${escH(c.handle)}</span></td><td>${escH(c.platform)}</td><td class="num">${fmtCount(c.followers)}</td><td class="num">${cadenceLabel}</td><td>${escH(c.format)}</td><td>${pillarSummary}</td><td class="meta-text">${citation(c)}</td></tr>`;
         }
       }
-      $("comp-table-wrap").innerHTML = `<table class="mod-table"><caption class="sr-only">Side-by-side channel comparison</caption><thead><tr><th scope="col">Account</th><th scope="col">Platform</th><th scope="col" class="num">Followers</th><th scope="col" class="num">Cadence / Volume</th><th scope="col">Main format</th><th scope="col">Content pillars</th><th scope="col">Checked</th></tr></thead><tbody>${rowsHtml}</tbody></table>`;
+      $("comp-table-wrap").innerHTML = `<table class="mod-table"><caption class="sr-only">Side-by-side channel comparison</caption><thead><tr><th scope="col">Account</th><th scope="col">Platform</th><th scope="col" class="num">Followers</th><th scope="col" class="num">Cadence / Volume</th><th scope="col">Main format</th><th scope="col">Content pillars</th><th scope="col">Source and date</th></tr></thead><tbody>${rowsHtml}</tbody></table>`;
     }
 
     $("comp-list").innerHTML = shown.length
@@ -1704,22 +1826,23 @@
             <form class="mt3" data-comp-edit-form="${escH(c.id)}" novalidate>
               <div class="mod-form-grid">
                 <div>
-                  <label class="flabel" for="comp-edit-pillars-${escH(c.id)}">Content pillars (comma-separated)</label>
-                  <input id="comp-edit-pillars-${escH(c.id)}" name="pillars" value="${escH(c.contentPillars.join(", "))}" placeholder="Before/after edits, Case studies, Workflows">
+                  <label class="flabel" for="comp-edit-pillars-${escH(c.id)}">Pillars (use commas)</label>
+                  <input id="comp-edit-pillars-${escH(c.id)}" name="pillars" value="${escH(c.contentPillars.join(", "))}" placeholder="Edits, case studies">
                 </div>
                 <div>
                   <label class="flabel" for="comp-edit-hook-${escH(c.id)}">Hook note</label>
-                  <input id="comp-edit-hook-${escH(c.id)}" name="topHookNote" value="${escH(hookNote)}" placeholder="What angle works well for them?">
+                  <input id="comp-edit-hook-${escH(c.id)}" name="topHookNote" value="${escH(hookNote)}" placeholder="What drew you in?">
                 </div>
                 <div>
                   <label class="flabel" for="comp-edit-followers-${escH(c.id)}">Followers (if known)</label>
-                  <input id="comp-edit-followers-${escH(c.id)}" name="followers" type="number" min="0" value="${c.followers !== null && Number.isFinite(c.followers) ? escH(String(c.followers)) : ""}" placeholder="Leave blank if unknown">
+                  <input id="comp-edit-followers-${escH(c.id)}" name="followers" type="number" min="0" value="${c.followers !== null && Number.isFinite(c.followers) ? escH(String(c.followers)) : ""}" placeholder="Unknown">
                 </div>
                 <div>
                   <label class="flabel" for="comp-edit-cadence-${escH(c.id)}">Posts per week (if known)</label>
-                  <input id="comp-edit-cadence-${escH(c.id)}" name="cadence" type="number" min="0" max="100" value="${c.cadence !== null && Number.isFinite(c.cadence) ? escH(String(c.cadence)) : ""}" placeholder="Leave blank if unknown">
+                  <input id="comp-edit-cadence-${escH(c.id)}" name="cadence" type="number" min="0" max="100" value="${c.cadence !== null && Number.isFinite(c.cadence) ? escH(String(c.cadence)) : ""}" placeholder="Unknown">
                 </div>
               </div>
+              ${evidenceFields("comp-edit-evidence", c)}
               <div class="row mt3">
                 <button type="submit" class="btn">Save notes</button>
                 <button type="button" class="plain" data-comp-edit-cancel>Cancel</button>
@@ -1732,12 +1855,12 @@
                 <div class="meta"><b>${escH(c.name)}</b><span>${escH(c.handle)}</span><span class="mod-badge accent">${escH(c.platform)}</span><span class="mod-badge">${escH(c.format)}</span></div>
                 ${pillarsHtml}
                 ${hookNote ? `<div class="text mt2">${escH(hookNote)}</div>` : ""}
-                <div class="desc mt2">Source: ${escH(c.source)} · ${isStarter(c) ? "Not observed" : "Checked " + escH(c.checkedAt || "—")}${c.url ? ` · <a href="${escH(c.url)}" target="_blank" rel="noopener noreferrer">Open public profile</a>` : ""}</div>
+                <div class="desc mt2">${isStarter(c) ? escH(c.source) + " · Not observed" : citation(c)}${c.url ? ` · <a href="${escH(c.url)}" target="_blank" rel="noopener noreferrer">Open public profile</a>` : ""}</div>
                 ${editFormHtml}
               </div>
               <div class="acts">
                 <button type="button" class="btn" data-comp-draft="${escH(c.id)}" aria-label="Create post draft from ${escH(c.name)}">Create post draft</button>
-                <button type="button" class="ghost small" data-comp-edit="${escH(c.id)}" aria-expanded="${isEditing ? "true" : "false"}" aria-label="${isEditing ? "Close editor for" : "Edit pillars and hook for"} ${escH(c.name)}">${isEditing ? "Close editor" : "Edit pillars & hook"}</button>
+                <button type="button" class="ghost small" data-comp-edit="${escH(c.id)}" aria-expanded="${isEditing ? "true" : "false"}" aria-label="${isEditing ? "Close editor for" : "Edit notes and sources for"} ${escH(c.name)}">${isEditing ? "Close editor" : "Edit notes & sources"}</button>
                 <button type="button" class="plain" data-comp-del="${escH(c.id)}" aria-label="Remove ${escH(c.name)}">Remove</button>
               </div>
             </div>
