@@ -44,7 +44,7 @@ with sync_playwright() as pw:
   assert p.evaluate('navigator.clipboard.readText()')==main
   print(w,'PASS switched preview does not affect main destination or queue/copy; all three inputs persisted on reload',flush=True)
   nav('composer')
-  L('#platform-chips').get_by_role('button',name='X (Twitter)',exact=True).click()
+  L('#p-platform').select_option('X (Twitter)')
   L('#p-account').select_option('@qa_x_variant')
   variant('#p-text','X main only fallback caption')
   variant('#p-variant-x',x)
