@@ -9,7 +9,7 @@ def local(path):
  f=root/unquote(path[len(prefix):])
  return f/'index.html' if f.is_dir() else f
 routes=['website/','website/features.html','website/publishing.html','website/platforms.html','website/compare.html','website/automation.html','website/changelog.html','website/pricing.html','website/roadmap.html','website/faq.html','help.html','privacy.html','terms.html']
-navpairs=[('Features','website/features.html'),('Publishing','website/publishing.html'),('Pricing','website/pricing.html'),('Roadmap','website/roadmap.html'),('FAQ','website/faq.html'),('Help','help.html')]
+navpairs=[('Features','website/features.html'),('Publishing guide','website/publishing.html'),('Pricing','website/pricing.html'),('Roadmap','website/roadmap.html'),('FAQ','website/faq.html'),('Help center','help.html')]
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),args=['--no-sandbox','--disable-dev-shm-usage'])
  for w in (390,1440):
@@ -47,7 +47,10 @@ with sync_playwright() as pw:
     d=L('.mobile-menu')
     d.locator('summary').click()
     link=d.get_by_role('link',name=label,exact=True)
-   else:link=L('header').get_by_role('link',name=label,exact=True)
+   else:
+    link=L('header').get_by_role('link',name=label,exact=True)
+    if label in ('Publishing guide','Roadmap','FAQ','Help center'):
+     L('header .site-dropdown summary').click()
    link.click();p.wait_for_url(base+path)
    if path!='help.html':
     assert L('header a[aria-current="page"]').filter(has_text=label).count()>0

@@ -38,29 +38,26 @@
 <link rel="stylesheet" href="../design-tokens.css">
 <link rel="stylesheet" href="../preview.css">
 <link rel="stylesheet" href="website.css">
+<link rel="stylesheet" href="editorial.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header>
-  <div class="wrap nav">
-    <a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a>
-    <nav aria-label="Website">
-      <a href="features.html">Features</a><a href="publishing.html">Publishing</a><a href="pricing.html" aria-current="page">Pricing</a><a href="roadmap.html">Roadmap</a><a href="faq.html">FAQ</a><a href="../help.html">Help</a>
-      <details class="mobile-menu"><summary>Menu</summary>
-        <div class="mobile-menu-panel"><a href="features.html">Features</a><a href="publishing.html">Publishing</a><a href="pricing.html" aria-current="page">Pricing</a><a href="roadmap.html">Roadmap</a><a href="faq.html">FAQ</a><a href="../help.html">Help</a><a class="menu-open-tool" href="../index.html">Open OmniSocial</a></div>
-      </details>
-      <button type="button" class="quiet theme-btn" id="theme-toggle" aria-label="Switch to light theme">Light theme</button>
-      <a class="btn" href="../index.html">Open OmniSocial</a>
-    </nav>
-  </div>
-</header>
+<header class="editorial-header"><div class="wrap nav">
+<a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a>
+<nav aria-label="Website">
+<div class="desktop-links"><a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="compare.html">Compare</a><a href="pricing.html" aria-current="page">Pricing</a><details class="site-dropdown"><summary>Resources</summary><div><a href="publishing.html">Publishing guide</a><a href="automation.html">MCP and automation</a><a href="roadmap.html">Roadmap</a><a href="changelog.html">Changelog</a><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div></details></div>
+<details class="mobile-menu"><summary>Menu</summary><div class="mobile-menu-panel"><a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="compare.html">Compare</a><a href="pricing.html" aria-current="page">Pricing</a><a href="publishing.html">Publishing guide</a><a href="automation.html">MCP and automation</a><a href="roadmap.html">Roadmap</a><a href="changelog.html">Changelog</a><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div></details>
+<button type="button" class="quiet theme-btn" id="theme-toggle" aria-label="Switch to light theme">Light theme</button>
+<a class="btn editorial-open" href="../index.html" aria-label="Open OmniSocial">Open <span>OmniSocial</span><span class="open-short">app</span></a>
+</nav>
+</div></header>
 <main class="wrap detail-page" id="main" tabindex="-1">
-  <div class="detail-intro">
+  <div class="detail-intro"><div class="detail-copy">
     <a class="quiet" href="./">OmniSocial home</a>
     <h1>OmniSocial pricing</h1>
     <p>The browser workspace is free. Hosting and third-party services are separate.</p>
     <a class="btn" href="../index.html">Open OmniSocial</a>
-  </div>
+  </div><figure class="proof-shot detail-shot"><img src="screens/workspace.webp" width="1280" height="900" alt="Free browser workspace" loading="lazy" decoding="async"><figcaption>The browser workspace opens without an account. Example data.</figcaption></figure></div>
   <section id="pricing">
     <h2>Price</h2>
     <div class="price">
@@ -81,18 +78,13 @@
     </div>
   </section>
 </main>
-<footer>
-  <div class="wrap">
-    <span>OmniSocial by Asad Farooq</span>
-    <span class="right">
-      <a href="features.html">Features</a><a href="publishing.html">Publishing</a><a href="platforms.html">Platforms</a><a href="compare.html">Compare</a><a href="automation.html">MCP and automation</a><a href="changelog.html">Changelog</a>
-      <a href="pricing.html">Pricing</a><a href="roadmap.html">Roadmap</a>
-      <a href="faq.html">FAQ</a><a href="../help.html">Help</a>
-      <a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a>
-      <a href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener noreferrer">GitHub</a>
-    </span>
-  </div>
-</footer>
+<footer class="editorial-footer"><div class="wrap">
+<div class="footer-brand"><a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a><p>A browser-first social planner by Asad Farooq.</p>
+<a href="https://github.com/AsadDev42/OmniSocial" rel="noopener noreferrer">View source on GitHub</a></div>
+<div class="footer-group"><h2>Product</h2><a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="compare.html">Compare</a><a href="pricing.html">Pricing</a><a href="publishing.html">Publishing guide</a></div>
+<div class="footer-group"><h2>Resources</h2><a href="automation.html">MCP and automation</a><a href="roadmap.html">Roadmap</a><a href="changelog.html">Changelog</a><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div>
+<div class="footer-group"><h2>Policies</h2><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a></div>
+</div></footer>
 <script src="website.js" defer></script>
 </body>
 </html>
