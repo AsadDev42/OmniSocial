@@ -1,6 +1,6 @@
 const { saveRepeatDraft } = require("./repeat-drafts");
 const postClock = require("../vendor/post-clock");
-const { readinessIssue } = require("../vendor/post-media");
+const { readinessIssue, automatedDeliveryIssue } = require("../vendor/post-media");
 const { parseTweet } = require('../vendor/x-text.js');
 // OmniSocial REST API (Express)
 // Security: headers, CORS allowlist, rate limit, sakht validation (type coercion nahi),
@@ -2545,7 +2545,7 @@ function createApp(db, options = {}) {
       return res.status(404).json({ error: 'Post nahi mili' });
     }
     if (post.status !== 'ready') return res.status(400).json({ error: 'Only Ready posts can be queued for another publishing attempt.' });
-    const mediaIssue = readinessIssue(post);
+    const mediaIssue = automatedDeliveryIssue(post);
     if (mediaIssue) return res.status(400).json({ error: mediaIssue });
     if (pendingDelivery(db, post.id))
       return res.status(409).json({ error: 'Delivery is unconfirmed. Check BulkPublish and the social account before creating a new submission.' });

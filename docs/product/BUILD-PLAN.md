@@ -57,3 +57,7 @@ The Compare route and Overview account provenance close these scoped checks only
 
 ### Dec 15 after PR #5
 The scoped completion package adds precise provider account selection, WhatsApp receipt truth, explicit local MCP account selection, and MCP/Changelog marketing pages. Hosted deployment of the Node scheduler and companion remains a separate coordinated step. Finish the real staging account checks, signed-in unified Meta inbox, hosted carousel persistence, language rollout, and complete product acceptance before declaring the entire platform done.
+
+## Release slice after verified delivery
+
+Check clean-browser Accounts → Compose → add → reload; manual Inbox → WhatsApp → back; and rejection of incomplete Carousel media before delivery. Preserve previous account lists, Calendar, the existing theme, and draft media. Remaining chunks: hosted Carousel asset round trip and real provider Inbox replies.

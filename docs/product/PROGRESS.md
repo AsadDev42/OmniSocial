@@ -98,3 +98,7 @@ The public Compare route uses official product/help links for Buffer, Postly, Me
 
 ### Dec 15 — launch guides and delivery truth
 The scheduler refuses an unverifiable channel instead of guessing. WhatsApp receipt handling now separates test runs, accepted responses, unconfirmed results, and delivery states; the synthetic stub reply remains marked not sent on reload. The MCP generator no longer guesses local account 1. The English website adds actual MCP setup and dated release notes in the existing look. No real social or Meta delivery was exercised, and the browser site does not deploy the Node scheduler or WhatsApp companion.
+
+## First-run and Inbox release slice
+
+Implementation: empty fresh Accounts, direct manual Inbox route, and a guard against partial automatic Carousel delivery. Hosted Carousel uploads and native unified Inbox are still open.

@@ -8,6 +8,7 @@
 - [ ] Verify backup/export → clean-browser import preserves bytes/order, while metadata-only import, old scalar backups and old CSV cannot create Ready carousels. Test removal/undo, repeated drafts and second-destination copy.
 
 ## 3. Handoff and release gates
+- [x] Block legacy scalar carousels before automatic provider calls, including scheduled work and retry. Confirm rejected attempts leave saved caption, scalar media and status intact; this does not enable hosted carousel manifests or automated delivery.
 - [ ] Verify unsupported destinations are explained before Ready, manual download exports all assets in order, and manual action never starts an adapter job.
 - [ ] Add a default-deny adapter capability matrix, atomic ordered upload-to-submit contract, failed-middle-asset and unknown-submission fixtures, exact-account routing and stale/revoked-reference tests.
 - [ ] Keep each real provider combination unverified until explicitly authorized staged testing returns provider evidence. Do not treat mock, manual or local QA as publication proof.

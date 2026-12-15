@@ -134,3 +134,7 @@ Dec 15. Chrome 390 and 1440 px with temporary SQLite passed owner, editor and an
 - 495/495 isolated backend and 22/22 strict OpenSpec checks passed. Provider fixtures used explicit channel identities and verified no create/publish submission for missing or mismatched identities; formerly permissive synthetic positive fixtures were updated to name their exact accounts. No provider credentials or traffic.
 - Local Chromium 390/1440: the MCP setup requires a valid explicit account ID and the 14 displayed tools/read-only annotations match the local stdio server. The two-service WhatsApp inbox exercise verified editor/owner/viewer boundaries and the stub reply's not-sent label after reload. Companion receipt tests also verify dry-run shape. This is not Meta delivery.
 - 13 public route and sitemap checks at 390/1440, plus the two new guides, images and both themes at 320/390/861/1440. The browser screenshot uses an empty local account field; no credentials are shown. No Calendar change.
+
+## First-run and Inbox release checks
+
+Use `scripts/qa_first_run_account_isolation.py` and `scripts/qa_manual_inbox.py` for clean-browser Accounts and Inbox, and `backend/test/carousel-delivery-gate.test.js` for incomplete media. Local browser and server tests do not verify live provider connections or delivery.

@@ -22,6 +22,27 @@ const PLATFORMS=[
  {name:"Mastodon",user:"Account lagana hai",url:"https://mastodon.social/",color:"#6364ff"},
  {name:"Tumblr",user:"Blog lagana hai",url:"https://www.tumblr.com/",color:"#36465d"}];
 const STARTER_ACCOUNTS=PLATFORMS.map(({name,user})=>({name,user}));
+// Preserve old account indexes only when an existing browser has legacy data.
+// Brand-new workspaces start with an explicit empty list, never owner examples.
+const legacyStarterDefaults=(()=>{
+  let legacy=false;
+  try{
+    const saved=localStorage.getItem("sm-accounts-list");
+    const marker=localStorage.getItem("sm-account-seed-v1");
+    if(saved===null&&marker!== "empty"){
+      legacy=["sm-notes","sm-connected","sm-posts","sm-account-overrides","sm-custom-accounts"].some(key=>{
+        const raw=localStorage.getItem(key);
+        if(raw===null)return false;
+        try{const data=JSON.parse(raw);return !!data&&typeof data==="object"&&Object.keys(data).length>0;}
+        catch{return true;} // Retain legacy indexes if old account data needs recovery.
+      });
+      if(!legacy)localStorage.setItem("sm-account-seed-v1","empty");
+    }
+  }catch{legacy=false;}
+  if(!legacy)PLATFORMS.splice(0,PLATFORMS.length);
+  return legacy;
+})();
+
 const PLATFORM_DEFS=[
  {
   "name": "Instagram",
@@ -657,9 +678,9 @@ const connKey=(platform,handle)=>platform+"|"+String(handle||"").trim().replace(
 const basePlatform=name=>String(name||"").split(" — ")[0];
 function defaultAccountFor(platform){
   const rows=PLATFORMS.filter(x=>basePlatform(x.name)===platform);
-  if(platform==="Instagram")return "@pixel_2tech";
+  if(legacyStarterDefaults&&platform==="Instagram")return "@pixel_2tech";
   if(rows.length&&!isPlaceholderHandle(rows[0].user))return rows[0].user;
-  const def=PLATFORM_DEFS.find(x=>x.name===platform);return def?def.who:"";
+  const def=legacyStarterDefaults?PLATFORM_DEFS.find(x=>x.name===platform):null;return def?def.who:"";
 }
 const ACCOUNT_PLACEHOLDERS={'Group lagana hai':'No group configured','Account lagana hai':'No account configured','Channel lagana hai':'No channel configured','Server lagana hai':'No server configured','Blog lagana hai':'No blog configured'};
 const accountDisplayName=h=>Object.hasOwn(ACCOUNT_PLACEHOLDERS,h)?ACCOUNT_PLACEHOLDERS[h]:h;
@@ -673,7 +694,7 @@ function accountsForPlatform(platform,{withFallback=true}={}){
     if(backend.token&&(isPlaceholderHandle(x.user)||isUnconnectedStarterAccount(x)))return;
     pushH(isPlaceholderHandle(x.user)?(PLATFORM_DEFS.find(d=>d.name===platform)||{}).who:x.user);});
   if(typeof connections!=="undefined")connections.filter(c=>c.platform===platform&&c.handle).forEach(c=>pushH(c.handle));
-  if(!out.length&&withFallback)out.push(defaultAccountFor(platform));
+  if(!out.length&&withFallback)pushH(defaultAccountFor(platform));
   return out;
 }
 function sanitizeConnected(v){
@@ -889,7 +910,7 @@ function renderNavCounts(){
   setCount("nav-composer",teamDraft?(workspaceDraftFault?"Draft not saved":"Draft in this tab"):draftSaveFault?"Draft not saved":String(draft).trim()?"Draft saved":"");
 }
 
-let currentSection="dashboard";
+let currentSection="dashboard", manualInboxRoute=false;
 const scrollMotion=()=>matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth";
 document.querySelector(".skip").addEventListener("click",event=>{
   event.preventDefault();
@@ -917,7 +938,7 @@ function refreshWorkspaceEntry(){
   paintRouteLocks();
   const gate=document.getElementById("s-entry");
   if(needsWorkspaceSetup(currentSection)!==gate.classList.contains("active")){
-    openSection(currentSection,{mode:"route",scroll:false});
+    openSection(manualInboxRoute?"inbox":currentSection,{mode:"route",scroll:false});
   }
 }
 document.getElementById("entry-start").addEventListener("click",()=>{
@@ -931,6 +952,8 @@ document.getElementById("entry-manual").addEventListener("click",()=>{
   document.getElementById("main").focus({preventScroll:true});
 });
 function openSection(name,{mode="push",scroll=true,queueScope=null}={}){
+  const toInbox=name==="inbox";
+  if(toInbox)name="outreach";
   const b=[...document.querySelectorAll("#nav button[data-s]")].find(x=>x.dataset.s===name);
   if(!b&&name!=="settings")return; /* Cycle 12 (339): never use user input as a selector. */
   const page=needsWorkspaceSetup(name)?"entry":name;
@@ -946,7 +969,7 @@ function openSection(name,{mode="push",scroll=true,queueScope=null}={}){
       "Connect one channel to start. Only channels confirmed by their provider can publish directly.":
       "Sign in to your workspace, then connect one social account to start planning posts and tracking results.";
   }
-  const hash="#"+name;
+  const hash=toInbox?"#inbox":"#"+name;
   const more=document.getElementById("more-sheet");
   if(name==="queue"&&(mode==="route"||queueScope||currentSection!=="queue")){
     restoreQueueEntry(mode==="route"?history.state?.omniQueue:queueScope);
@@ -958,6 +981,7 @@ function openSection(name,{mode="push",scroll=true,queueScope=null}={}){
   }
   if(more?.open&&!history.state?.omniMore)more.close();
   currentSection=name;
+  manualInboxRoute=toInbox;
   document.querySelectorAll("nav button").forEach(x=>{x.classList.remove("active");x.removeAttribute("aria-current")});
   const navItem=name==="settings"?document.getElementById("nav-settings")
     :name==="connect"?document.querySelector('#nav [data-s="accounts"]'):b;
@@ -983,6 +1007,7 @@ function openSection(name,{mode="push",scroll=true,queueScope=null}={}){
     const target=document.getElementById("settings-title");
     target?.scrollIntoView({block:"start"});target?.focus({preventScroll:true});
   });
+  else if(toInbox&&page==="outreach")requestAnimationFrame(()=>{if(manualInboxRoute&&!needsWorkspaceSetup("outreach"))jumpManualInbox();});
   else if(scroll)window.scrollTo({top:0,behavior:"instant"});
 }
 function visitNavSection(button,event){
@@ -1081,9 +1106,9 @@ function applyInviteHash(){
 function followSectionLocation(force=false){
   if(applyInviteHash())return;
   const request=location.hash.slice(1);
-  const known=request==="settings"||[...document.querySelectorAll("#nav button[data-s]")].some(b=>b.dataset.s===request);
+  const known=request==="settings"||request==="inbox"||[...document.querySelectorAll("#nav button[data-s]")].some(b=>b.dataset.s===request);
   const route=known?request:"dashboard";
-  if(force||route!==currentSection||(route==="queue"&&!queueEntryMatches(history.state?.omniQueue)))openSection(route,{mode:"route",scroll:!force});
+  if(force||(route==="inbox")!==manualInboxRoute||(route!=="inbox"&&route!==currentSection)||(route==="queue"&&!queueEntryMatches(history.state?.omniQueue)))openSection(route,{mode:"route",scroll:!force});
   const more=document.getElementById("more-sheet");
   if(history.state?.omniMore&&matchMedia("(max-width:760px)").matches){queueMicrotask(()=>{if(history.state?.omniMore)showMoreSheet();});}
   else if(more.open)more.close();
@@ -4494,7 +4519,7 @@ function ensureInboxControls(){
   const filter=document.createElement("select");filter.id="in-account-filter";filter.setAttribute("aria-label","Filter by receiving account");
   filter.addEventListener("change",renderInbox);document.getElementById("in-filter").after(filter);
   const jump=document.createElement("button");jump.type="button";
-  jump.textContent="Go to manual inbox";jump.addEventListener("click",jumpManualInbox);
+  jump.textContent="Go to manual inbox";jump.addEventListener("click",()=>openSection("inbox"));
   const ctxLinks=document.querySelector("#s-outreach .workspace-context-links");
   if(ctxLinks){jump.className="ghost";ctxLinks.prepend(jump);}
   else{jump.className="plain";document.querySelector("#s-outreach .pagetitle").after(jump);}
@@ -5619,7 +5644,7 @@ function renderPreview(){
   }
   const commentCount=charCount(comment),commentMax=firstCommentLimit(plat);
   const chosenAccount=(plat===document.getElementById("p-platform").value
-    ? document.getElementById("p-account").value : sideAccount)||(backend.token?"No account selected":info.who);
+    ? document.getElementById("p-account").value : sideAccount)||"No account selected";
   const initials=chosenAccount.replace(/^@+/,"") /* Cycle 21 (558) */.split(/[\s._-]+/).filter(Boolean).slice(0,2).map(x=>firstGrapheme(x).toUpperCase()) /* Cycle 32 (813) */.join("")||"OS";
   const connNote=isConnectedAccount(plat,chosenAccount)?" — connected":accountConnectionStatus(plat,chosenAccount)==="local_mark"?" — marked locally":"";
   const spec=pvPlatformSpec(plat,postType,chosenAccount,info,connNote,Boolean(date));
