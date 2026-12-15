@@ -1,2 +1,3 @@
 # Design
 Use the existing route dispatcher, including history and direct hashes. Use existing backend token plus current connections, never local marks. Keep manual browser mode explicit using sm-onboard-manual and retain local drafts. Do not widen API, MCP, team permissions, provider scope or change database schema. The gate is presentation only. Use Studio tokens, visible focus, stacked controls on mobile and test sticky nav clearance. Reverting UI changes requires no data migration. Do not change client review or invitation links.
+Test optional setup using Chrome. Save a topic, role and channel, reload, inspect order and verify an untouched empty caption. Recheck deep links and both themes.

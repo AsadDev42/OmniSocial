@@ -69,6 +69,22 @@ const root=path.resolve(__dirname,'..');
    assert.equal(after,"s-"+id);
    rows.push('| '+[width,id,after.slice(2),controls.join(' · ')||'—'].join(' | ')+' |');
   }
+  await page.goto('http://localhost:8799/#connect');
+  await page.click('#channel-profile summary');
+  await page.waitForSelector('#channel-options input');
+  assert.equal(await page.locator('#channel-options input').count(),19);
+  await page.selectOption('#channel-form select','brand');
+  await page.fill('#channel-form input[name=topic]','photography');
+  await page.check('#channel-options input[value=Instagram]');
+  await page.click('#channel-form button');
+  await checkWidth();
+  await page.reload();
+  await page.waitForSelector('#connect-list .item');
+  assert.match(await page.locator('#connect-list .item').first().innerText(),/Instagram/);
+  await page.goto('http://localhost:8799/#composer');
+  await page.waitForSelector('#p-text');
+  assert.equal(await page.inputValue('#p-text'),'');
+  assert.equal(await page.getAttribute('#p-text','placeholder'),'Answer a customer question about photography');
   assert.deepEqual(errors,[]);
   await page.close();
  }

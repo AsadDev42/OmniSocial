@@ -348,3 +348,13 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
  #dash-stats.strip{grid-template-columns:repeat(2,minmax(0,1fr))}
  #dash-stats.strip>div:last-child{grid-column:1/-1;flex-direction:row-reverse;align-items:center}
 }
+#channel-profile{margin-bottom:var(--space-5);border-bottom:1px solid var(--color-border);padding-bottom:var(--space-4)}
+#channel-profile summary{font-size:var(--text-lg);font-weight:600;cursor:pointer;padding-block:var(--space-2)}
+#channel-form{display:grid;gap:var(--space-4);margin-top:var(--space-4)}
+.profile-fields,#channel-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:var(--space-3)}
+.profile-fields label{display:grid;gap:var(--space-2);min-width:0}
+#channel-form fieldset{border:none;min-width:0;padding:0}
+#channel-form legend{margin-bottom:var(--space-2)}
+#channel-options{grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:var(--space-1)}
+#channel-options label{display:flex;align-items:center;gap:var(--space-2);min-height:44px;cursor:pointer}
+#channel-options input{width:1rem;height:1rem;accent-color:var(--color-accent)}

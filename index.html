@@ -347,7 +347,20 @@
 </div>
 </div>
 <div class="panel mb6">
-<div class="fwmed">BulkPublish</div>
+<details id="channel-profile">
+<summary>Personalize your workspace</summary>
+<form id="channel-form">
+<div class="profile-fields">
+<label>Who are you posting for?
+<select name="role"><option value="creator">My audience</option><option value="brand">My brand</option><option value="agency">Agency clients</option></select></label>
+<label>What do you post about?
+<input name="topic" maxlength="64" placeholder="For example, product photography"></label>
+</div>
+<fieldset><legend>Show these channels first</legend><div id="channel-options"></div></fieldset>
+<div class="row"><button type="submit" class="btn">Save preferences</button><span class="meta-text" id="profile-feedback" role="status">Optional · Saved in this tab only</span></div>
+</form>
+</details>
+<div class="fwmed">Channel access</div>
 <div class="desc statusline" id="connect-summary"></div>
 <div class="row">
 <a class="btn" href="https://app.bulkpublish.com" target="_blank" rel="noopener">Open BulkPublish</a>

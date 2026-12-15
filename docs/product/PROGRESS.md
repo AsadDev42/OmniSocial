@@ -72,3 +72,4 @@ The existing WhatsApp screen now opens with an in-app conversation list and thre
 ## Dec 15 — connect-first entry and Overview
 
 Added a shared setup screen for fresh data routes, Settings access, an explicit local planner, and a queue-first Overview. Prior local records remain accessible. Team and invitation recovery stay reachable. Local planning is a compatibility exception to the strict lock request. Provider sessions require a connected row. No API or database change. Live session, individual platform gating and hosted verification are pending.
+Optional per-tab preferences are available in Connections. Role and topic inform the caption placeholder. Preferred channels sort first within their status group. No account is connected by this preference.

@@ -10,3 +10,9 @@ The workspace SHALL distinguish provider-confirmed access from explicit local pl
 #### Scenario: Daily work
 - **WHEN** a user opens an active workspace
 - **THEN** show the queue, status filters and follow-ups with accurate empty states
+
+### Requirement: Useful setup choices
+The app SHALL use optional setup answers to personalize channel order and the caption prompt.
+#### Scenario: Planning content
+- **WHEN** a user saves a role, topic and preferred channels
+- **THEN** channels within the same status prioritize those preferences and the caption hint reflects the saved topic after reload without inserting text

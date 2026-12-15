@@ -885,7 +885,8 @@ function refreshWorkspaceEntry(){
   }
 }
 document.getElementById("entry-start").addEventListener("click",()=>{
-  if(backend.token)openSection("connect");else openSettings(true);
+  if(backend.token)openSection("connect");
+  else {openSettings(true);document.getElementById("s-library").dataset.setup="true";}
 });
 document.getElementById("entry-manual").addEventListener("click",()=>{
   if(backend.token)return;
@@ -898,6 +899,7 @@ function openSection(name,{mode="push",scroll=true,queueScope=null}={}){
   if(!b&&name!=="settings")return; /* Cycle 12 (339): never use user input as a selector. */
   const page=needsWorkspaceSetup(name)?"entry":name==="settings"?"library":name;
   document.getElementById("library-content").hidden=name==="settings";
+  delete document.getElementById("s-library").dataset.setup;
   if(page==="entry"){
     const entry=document.getElementById("s-entry");
     entry.dataset.signedIn=String(!!backend.token);
@@ -1960,6 +1962,10 @@ function paintComposerReview(){
     :review?"Local review is a status saved in this browser. No reviewer is notified.":"Assignments are stored in this browser only.";
 }
 function renderComposerWorkspace(){
+  const profile=channelPreferences();
+  const prompts={creator:"Share a lesson about ",brand:"Answer a customer question about ",agency:"Describe a client result related to "};
+  document.getElementById("p-text").placeholder=profile.topic?
+    prompts[profile.role]+profile.topic:"Write the opening line of your post";
   const sel=document.getElementById("p-workspace");if(!sel)return;
   const cur=sel.value;
   sel.innerHTML='<option value="">Personal</option>'+
@@ -3174,8 +3180,51 @@ const accountConnectionStatus=(platform,handle)=>{
 const connStatus=row=>accountConnectionStatus(row.platform,row.handle);
 const matchesConnectionFilter=(filter,status)=>!filter||filter===status||
   (filter==="disconnected"&&status==="pending");
+function channelScope(){
+  return JSON.stringify(["sm-channel-preferences",backend.token?backend.url:"local",backend.token?backend.email:"",workspaceId]);
+}
+function channelPreferences(){
+  let value;
+  try{value=JSON.parse(sessionStorage.getItem(channelScope()));}catch{}
+  return {
+    role:["agency","brand","creator"].includes(value?.role)?value.role:"creator",
+    topic:typeof value?.topic==="string"?value.topic.slice(0,64):"",
+    channels:new Set(Array.isArray(value?.channels)?value.channels:[])
+  };
+}
+const channelForm=document.getElementById("channel-form");
+let loadedChannelScope="";
+function loadChannelForm(profile){
+  const scope=channelScope();
+  if(scope===loadedChannelScope)return;
+  loadedChannelScope=scope;
+  channelForm.elements.namedItem("role").value=profile.role;
+  channelForm.elements.namedItem("topic").value=profile.topic;
+  document.getElementById("channel-options").replaceChildren(...PLATFORM_DEFS.map(({name})=>{
+    const label=document.createElement("label"),input=document.createElement("input");
+    input.type="checkbox";input.name="channel";input.value=name;input.checked=profile.channels.has(name);
+    label.append(input,name);
+    return label;
+  }));
+  document.getElementById("profile-feedback").textContent="Optional · Saved in this tab only";
+}
+channelForm.addEventListener("submit",event=>{
+  event.preventDefault();
+  if(loadedChannelScope!==channelScope()){renderConnect();return;}
+  const data=new FormData(channelForm);
+  const feedback=document.getElementById("profile-feedback");
+  try{
+    sessionStorage.setItem(channelScope(),JSON.stringify({
+      role:data.get("role"),topic:data.get("topic").trim().slice(0,64),channels:data.getAll("channel")
+    }));
+  }catch{feedback.textContent="Browser storage is unavailable. Preferences were not saved.";return;}
+  renderConnect();
+  feedback.textContent="Saved for this tab. Preferred channels appear first within each status.";
+});
 function renderConnect(){
   refreshWorkspaceEntry();
+  const profile=channelPreferences();
+  loadChannelForm(profile);
   const canManage=!backend.token||workspaceManager(workspaceId);
   const add=document.querySelector('#s-connect [data-act="addAccountConnect"]');
   if(add)add.hidden=!canManage;
@@ -3195,7 +3244,9 @@ function renderConnect(){
     .filter(r=>{const c=connFor(r.platform,r.handle);const info=PLATFORM_DEFS.find(x=>x.name===r.platform)||{};
       return (!q||searchFold([r.platform,r.handle,r.label,connStatus(r),label[connStatus(r)]||"",c?c.provider:"",info.hint||"",info.mcp||""].join(" ")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */) /* Cycle 18 (492) */
       &&matchesConnectionFilter(f,connStatus(r));})
-    .slice().sort((a,b)=>rank[connStatus(a)]-rank[connStatus(b)]||a.platform.localeCompare(b.platform)||a.handle.localeCompare(b.handle));
+    .slice().sort((a,b)=>rank[connStatus(a)]-rank[connStatus(b)]||
+      Number(profile.channels.has(b.platform))-Number(profile.channels.has(a.platform))||
+      a.platform.localeCompare(b.platform)||a.handle.localeCompare(b.handle));
   const cc=document.getElementById("conn-count");if(cc)cc.textContent=rows.length+" / "+allRows.length+" accounts";
   const groupLabel=label;
   let lastGroup=null;
@@ -6198,7 +6249,11 @@ async function backendAuthInner(mode){
     paintSyncBanner();
     connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];connected={};store.set("sm-connected",connected); /* Cycle 14 (387): puranay account ke nishaan naye par nahi */
     try{localStorage.setItem("sm-sync-hashes",JSON.stringify({scope:backend.url+"|"+(backend.email||""),map:{},version:null}))}catch(e){}
-    loadConnections();loadTeam();refreshOutreachBlocks();
+    if(currentSection==="settings"&&document.getElementById("s-library").dataset.setup&&!incomingInvite){
+      openSection("connect");
+      document.getElementById("channel-profile").open=true;
+    }else loadConnections();
+    loadTeam();refreshOutreachBlocks();
     toast(mode==="register"?"Account created and signed in.":"Signed in.");
   }catch(e){
     const hint=mode==="register"&&e.code==="registration_closed"&&incomingInvite

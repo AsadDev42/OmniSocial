@@ -94,3 +94,4 @@ Connections is a child of Accounts. Overview New post and Compose both open Comp
 ## Dec 15 — entry regression check
 
 Chrome at 390 and 1440 px passed seven gated direct routes per width plus sign-in settings, explicit local planning, and 15 section visits and reloads per width. Both themes checked for horizontal overflow on entry and Overview. ACTIONS.md now describes local planner mode. Node API tests encountered EACCES connecting to the local test server, including analytics. These tests do not establish provider or hosted behavior.
+Preferences follow-up: both widths passed 19 choices, preferred Instagram order after reload, brand and topic caption hint, untouched caption value and no page overflow. Tested local mode. The sign-in redirect still needs a live server check.
