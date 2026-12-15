@@ -1,5 +1,6 @@
 """Exercise Gallery → Compose replacement using an isolated browser and a synthetic file."""
 import base64
+import json
 import os
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -35,6 +36,22 @@ with sync_playwright() as pw:
         page.goto(ORIGIN + '#library')
         page.locator('#lib-upload-input').set_input_files(dict(name='replacement.png', mimeType='image/png', buffer=PNG))
         use = page.locator('[data-lib-compose]')
+        with page.expect_download() as saved:
+            page.get_by_role('button', name='Download original').click()
+        assert Path(saved.value.path()).read_bytes() == PNG
+        metadata = page.evaluate("JSON.parse(localStorage.getItem('sm-media-library'))")
+        restored = browser.new_context(viewport={'width': width, 'height': 900}, service_workers='block')
+        restored.route('**/*', intercept)
+        restored.add_init_script("localStorage.setItem('sm-onboard-manual','1');localStorage.setItem('sm-media-library'," + json.dumps(json.dumps(metadata)) + ")")
+        another_device = restored.new_page()
+        another_device.set_default_timeout(5000)
+        another_device.goto(ORIGIN + '#library')
+        downloaded = []
+        another_device.on('download', lambda item: downloaded.append(item))
+        another_device.get_by_role('button', name='Download original').click()
+        expect(another_device.locator('#toast')).to_contain_text("The saved preview is not the original")
+        assert not downloaded
+        restored.close()
         expect(use).to_be_visible()
         use.click()
         expect(page.locator('#ask-dialog')).to_be_visible(timeout=1500)

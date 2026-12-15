@@ -17,3 +17,7 @@ Settings SHALL disclose that a JSON backup does not contain originals stored sep
 #### Scenario: Restore includes original-media references
 - **WHEN** a backup includes a local Carousel or Library entry referring to a device-stored original
 - **THEN** confirmation explains that saved previews and links can transfer but the original files are not included.
+
+#### Scenario: Download an original after a metadata-only restore
+- **WHEN** an original file is no longer present on the device but a saved preview is present
+- **THEN** downloading the original reports it as unavailable and does not silently substitute the preview.

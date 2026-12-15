@@ -1110,10 +1110,12 @@
     let shouldRevoke = false;
     if (assetId) {
       const blob = await resolveAssetBlob(assetId);
-      if (blob) {
-        href = URL.createObjectURL(blob);
-        shouldRevoke = true;
+      if (!blob) {
+        notify("The original file isn't saved in this browser. The saved preview is not the original.");
+        return;
       }
+      href = URL.createObjectURL(blob);
+      shouldRevoke = true;
     }
     if (!href && fallbackSrc && /^data:/i.test(fallbackSrc)) {
       href = fallbackSrc;
@@ -1408,7 +1410,7 @@
           ${meta ? `<span class="meta-text">${escH(meta)}</span>` : ""}
           <div class="media-lib-card-acts">
             <button type="button" class="ghost" data-lib-compose="${escH(item.id)}">Use in Compose</button>
-            ${item.assetId ? `<button type="button" class="ghost" data-lib-dl="${escH(item.id)}">Download</button>` : ""}
+            ${item.assetId ? `<button type="button" class="ghost" data-lib-dl="${escH(item.id)}">Download original</button>` : ""}
             <button type="button" class="plain" data-lib-del="${escH(item.id)}" aria-label="Delete ${escH(item.name)}">Delete</button>
           </div>
         </div>

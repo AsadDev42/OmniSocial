@@ -104,3 +104,5 @@ The scheduler refuses an unverifiable channel instead of guessing. WhatsApp rece
 Implementation: empty fresh Accounts, direct manual Inbox route, and a guard against partial automatic Carousel delivery. Hosted Carousel uploads and native unified Inbox are still open.
 
 Dec 15: Settings backup and restore now disclose that IndexedDB/OPFS originals are excluded; saved previews and links may transfer. Clean-browser restore and cancellation verified at 390/1440. Portable original bytes and hosted multi-device assets remain open.
+
+Dec 15: Library Download original must return exact original bytes. After metadata-only restore, the same action reports an unavailable original instead of downloading a preview with the original name.
