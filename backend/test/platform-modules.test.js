@@ -119,8 +119,10 @@ test('Platform UI templates obey strict CSP (zero inline style=/onclick= violati
   );
 
   const compileSrc = extractFunction(sitesCode, 'function compilePageHtml(', 'function paintPreview(');
+  const actionSrc = extractFunction(sitesCode, 'function safeFormActionUrl(', 'function readSavedBioLinks(');
   const escH = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const { compilePageHtml } = new Function('escH', 'location', `${compileSrc}; return { compilePageHtml };`)(
+  const { compilePageHtml } = new Function('escH', 'location', `${actionSrc}
+${compileSrc}; return { compilePageHtml };`)(
     escH,
     { href: 'http://localhost:4173/' }
   );
@@ -184,6 +186,9 @@ test('Platform UI templates obey strict CSP (zero inline style=/onclick= violati
   const exportedVisual = compilePageHtml(visualProj, visualProj.pages[0], true);
   assert.match(exportedVisual, /<style>[\s\S]+<\/style>/, 'Standalone visual export bundles CSS in <style>');
   assert.ok(exportedVisual.includes('Studio &lt;Preview&gt;'), 'Standalone export escapes project title');
+  assert.doesNotMatch(exportedVisual, /<form\b/, 'Export without a destination does not submit to the current page');
+  visualProj.pages[0].blocks.find(b => b.type === 'form').formAction = 'https://lead.example.invalid/submit';
+  assert.match(compilePageHtml(visualProj, visualProj.pages[0], true), /<form[^>]*action="https:\/\/lead.example.invalid\/submit"[^>]*method="POST"/);
 });
 
 test('vendor/design/lucide-nav.svg defines all 4 new nav icons and every sprite icon referenced by index.html', () => {

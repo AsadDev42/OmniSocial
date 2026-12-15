@@ -3,7 +3,11 @@
 (() => {
   "use strict";
   const CAMP_KEY = "sm-campaigns";
+  const CAMPAIGN_LIMIT = 200;
+  let campaignSnapshot;
   const AI_KEY = "sm-ai-dm";
+  const FLOW_LIMIT = 30;
+  let aiSnapshot;
   const LEGACY_AI_KEYS_KEY = "sm-ai-dm-keys";
   const $ = id => document.getElementById(id);
   const escH = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -48,7 +52,7 @@
   const STATUS_META = {
     draft: { label: "Draft", cls: "" },
     pending_approval: { label: "Waiting for spend approval", cls: "warn" },
-    approved: { label: "Approved · ready to connect", cls: "ok" },
+    approved: { label: "Approved locally", cls: "ok" },
     paused: { label: "Paused", cls: "danger" }
   };
 
@@ -185,8 +189,6 @@
       assignedTo: "",
       capturedEmail: "",
       capturedPhone: "",
-      crmSynced: false,
-      crmLastNote: "",
       events: []
     };
   }
@@ -246,15 +248,21 @@
 
   function load() {
     try {
-      const raw = JSON.parse(localStorage.getItem(CAMP_KEY) || "[]");
+      campaignSnapshot = localStorage.getItem(CAMP_KEY);
+      const raw = JSON.parse(campaignSnapshot || "[]");
+      if (!Array.isArray(raw)) throw new Error("Invalid campaign list");
       campaigns = Array.isArray(raw) ? raw.filter(x => x && x.id) : [];
-    } catch { campaigns = []; }
+    } catch { campaigns = []; campaignSnapshot = undefined; }
     try {
-      const rawAi = JSON.parse(localStorage.getItem(AI_KEY) || "null");
-      if (rawAi && typeof rawAi === "object" && !Array.isArray(rawAi)) {
+      aiSnapshot = localStorage.getItem(AI_KEY);
+      const rawAi = JSON.parse(aiSnapshot || "null");
+      if (rawAi !== null && (typeof rawAi !== "object" || Array.isArray(rawAi))) {
+        throw new Error("Invalid local playbook");
+      }
+      if (rawAi) {
         const defs = defaultAiConfig();
         const flows = Array.isArray(rawAi.flows) && rawAi.flows.length
-          ? rawAi.flows.slice(0, 30).map((f, i) => normalizeFlow(f, i))
+          ? rawAi.flows.map((f, i) => normalizeFlow(f, i))
           : defs.flows;
         const rawLlm = rawAi.llm && typeof rawAi.llm === "object" && !Array.isArray(rawAi.llm) ? rawAi.llm : {};
         aiConfig = {
@@ -273,7 +281,7 @@
       } else {
         aiConfig = defaultAiConfig();
       }
-    } catch { aiConfig = defaultAiConfig(); }
+    } catch { aiConfig = defaultAiConfig(); aiSnapshot = undefined; }
     // The old prototype's key container is retired. Remove it without reading it.
     try { localStorage.removeItem(LEGACY_AI_KEYS_KEY); legacyCredentialCleanupFailed = false; }
     catch { legacyCredentialCleanupFailed = true; }
@@ -282,11 +290,64 @@
     }
   }
 
-  function save() {
+  function reportAiSaveFailure(message) {
+    const status = $("dm-save-status");
+    if (status) status.textContent = message;
+    toast(message);
+    return false;
+  }
+
+  function saveAiConfig() {
     try {
-      localStorage.setItem(CAMP_KEY, JSON.stringify(campaigns.slice(0, 200)));
-      localStorage.setItem(AI_KEY, JSON.stringify(aiConfig));
-    } catch {}
+      if (aiSnapshot === undefined) {
+        return reportAiSaveFailure("DM settings weren’t loaded. Reload and check browser storage before retrying.");
+      }
+      if (localStorage.getItem(AI_KEY) !== aiSnapshot) {
+        return reportAiSaveFailure("DM settings changed in another tab. Copy any unsaved edits, then reload to review the latest version.");
+      }
+      const json = JSON.stringify(aiConfig);
+      localStorage.setItem(AI_KEY, json);
+      aiSnapshot = json;
+      const status = $("dm-save-status");
+      if (status) status.textContent = "";
+      return true;
+    } catch {
+      return reportAiSaveFailure("DM changes weren’t saved. Check browser storage and try again.");
+    }
+  }
+
+  function changeAiConfig(edit) {
+    const before = structuredClone(aiConfig);
+    edit();
+    if (saveAiConfig()) return true;
+    aiConfig = before;
+    return false;
+  }
+
+  function saveCampaigns(next, message) {
+    const status = $("campaign-save-status");
+    const fail = text => { if (status) status.textContent = text; };
+    if (next.length > CAMPAIGN_LIMIT && next.length > campaigns.length) {
+      return fail("Campaign limit reached. Delete a campaign before saving this draft.");
+    }
+    try {
+      if (campaignSnapshot === undefined) {
+        return fail("Campaigns could not be loaded. Reload and check browser storage before retrying.");
+      }
+      if (localStorage.getItem(CAMP_KEY) !== campaignSnapshot) {
+        return fail("Campaigns changed in another tab. Copy any unsaved text, then reload to review the latest list.");
+      }
+      const json = JSON.stringify(next);
+      localStorage.setItem(CAMP_KEY, json);
+      campaignSnapshot = json;
+    } catch {
+      return fail("Campaign change wasn’t saved. Check browser storage and try again.");
+    }
+    campaigns = next;
+    renderAdsPane();
+    updateNavAndOverview();
+    const savedStatus = $("campaign-save-status");
+    if (savedStatus) savedStatus.textContent = message;
   }
 
   function matchesSafetyWord(cleanText, word) {
@@ -332,7 +393,7 @@
         keyword: optHit,
         badge: "Opt-out honored · Blocked",
         badgeCls: "danger",
-        reason: `Matched opt-out word "${optHit}". Automated replies are turned off, no model was called, and this contact is marked Do-Not-Contact in Contacts.`,
+        reason: `Matched opt-out word "${optHit}". The simulation blocks replies. No model was called and no contact changed.`,
         reply: ""
       };
     }
@@ -343,9 +404,9 @@
         outcome: "escalated",
         keyword: escHit,
         assignee: who,
-        badge: "Handed off to human",
+        badge: "Handoff preview",
         badgeCls: "warn",
-        reason: `Matched escalation word "${escHit}". Automation is paused, no model was called, and this thread goes to ${who}.`,
+        reason: `Matched escalation word "${escHit}". The simulation pauses replies and shows ${who} as the assignee. Nobody was notified and no model was called.`,
         reply: "Thanks for flagging this. I've passed your message to our team so a person can review it and reply shortly."
       };
     }
@@ -371,7 +432,7 @@
         outcome: "draft_ready",
         badge: "Draft ready · FAQ matched",
         badgeCls: "ok",
-        reason: `Matched FAQ entry (${match.keywords}). Saved as a draft only — nothing sends without a connected channel.`,
+        reason: `Matched FAQ entry (${match.keywords}). Preview only. Nothing was saved or sent.`,
         reply: appendDisclosure(match.answer)
       };
     }
@@ -623,19 +684,18 @@
         const c = campaigns.find(x => x.id === id);
         if (!c) return;
         if (act === "submit") {
-          c.status = "pending_approval";
-          save(); renderAdsPane(); updateNavAndOverview(); toast("Submitted for owner spend approval");
+          if (c.status !== "draft") return;
+          saveCampaigns(campaigns.map(row => row === c ? { ...c, status: "pending_approval" } : row), "Draft marked for spend-cap review in this browser.");
         } else if (act === "approve") {
           const ok = typeof askConfirm === "function"
-            ? await askConfirm(`Approve "${c.name}" on ${c.channel} with a daily cap of ${c.currency} ${c.dailyBudget}/day?\n\nThis only records your approval in this browser. No money is spent until you connect a verified ad account.`, { safeDefault: true })
+            ? await askConfirm(`Approve "${c.name}" on ${c.channel} with a daily cap of ${c.currency} ${c.dailyBudget}/day?\n\nThis only records your approval in this browser. This planner cannot launch ads or spend money.`, { safeDefault: true })
             : true;
           if (!ok) return;
-          c.status = "approved";
-          c.approvedAt = new Date().toISOString();
-          save(); renderAdsPane(); updateNavAndOverview(); toast("Spend cap approved. Connect an ad account before running live");
+          if (!campaigns.includes(c) || !["pending_approval", "paused"].includes(c.status)) return;
+          saveCampaigns(campaigns.map(row => row === c ? { ...c, status: "approved", approvedAt: new Date().toISOString() } : row), "Spend cap recorded in this browser. Nothing was launched.");
         } else if (act === "pause") {
-          c.status = "paused";
-          save(); renderAdsPane(); updateNavAndOverview(); toast("Campaign paused");
+          if (c.status !== "approved") return;
+          saveCampaigns(campaigns.map(row => row === c ? { ...c, status: "paused" } : row), "Local campaign plan paused.");
         } else if (act === "results") {
           const spendRaw = typeof askPrompt === "function" ? await askPrompt("Recorded spend (" + c.currency + ") — leave blank if unknown", c.spend ?? "") : null;
           if (spendRaw === null) return;
@@ -649,17 +709,15 @@
           if (leadsRaw === null) return;
           const leads = parseOptNonNeg(leadsRaw);
           if (leads === undefined) return toast("Leads must be 0 or higher, or leave it blank");
-          c.spend = spend;
-          c.clicks = clicks;
-          c.leads = leads;
-          save(); renderAdsPane(); updateNavAndOverview(); toast("Campaign numbers saved");
+          if (!campaigns.includes(c)) return;
+          saveCampaigns(campaigns.map(row => row === c ? { ...c, spend, clicks, leads } : row), "Campaign results saved in this browser.");
         } else if (act === "delete") {
           const ok = typeof askConfirm === "function"
             ? await askConfirm(`Delete campaign "${c.name}"?`, { safeDefault: true })
             : true;
           if (!ok) return;
-          campaigns = campaigns.filter(x => x.id !== id);
-          save(); renderAdsPane(); updateNavAndOverview(); toast("Campaign deleted");
+          if (!campaigns.includes(c)) return;
+          saveCampaigns(campaigns.filter(row => row !== c), "Local campaign deleted.");
         }
         return;
       }
@@ -668,8 +726,10 @@
         syncAiConfigFromForm();
         syncFlowFromForm();
         syncLlmFromForm();
-        aiConfig.faqs = (aiConfig.faqs || []).filter(f => f.id !== delFaq.dataset.faqDel);
-        save(); renderAiDmPane(); toast("FAQ entry removed");
+        if (!changeAiConfig(() => {
+          aiConfig.faqs = (aiConfig.faqs || []).filter(f => f.id !== delFaq.dataset.faqDel);
+        })) return;
+        renderAiDmPane(); toast("FAQ entry removed");
         return;
       }
       const selectFlowBtn = e.target.closest("[data-flow-select]");
@@ -677,13 +737,10 @@
         syncAiConfigFromForm();
         syncFlowFromForm();
         syncLlmFromForm();
-        aiConfig.activeFlowId = selectFlowBtn.dataset.flowSelect;
+        if (aiConfig.activeFlowId === selectFlowBtn.dataset.flowSelect) return;
+        if (!changeAiConfig(() => { aiConfig.activeFlowId = selectFlowBtn.dataset.flowSelect; })) return;
         flowSim = createFreshSim(aiConfig.activeFlowId);
-        save(); renderAiDmPane();
-        return;
-      }
-      if (e.target.closest("[data-open-contacts]")) {
-        if (typeof openSection === "function") openSection("contacts");
+        renderAiDmPane();
         return;
       }
       const filterBtn = e.target.closest("[data-mcp-filter]");
@@ -714,11 +771,12 @@
     const funnels = window.OmniSites ? window.OmniSites.listProjects() : [];
 
     pane.innerHTML = `
-      <div class="mod-notice"><b>Spend protection:</b> No campaign can spend money without your approval and a connected ad account (Meta Ads or Google Ads). Previews and approvals in this browser never charge anything.</div>
+      <div class="mod-notice"><b>Planning only:</b> Record a spend cap and review it in this browser. This planner does not connect ad accounts, launch campaigns, or move money.</div>
+      <p class="hintline" id="campaign-save-status" role="status" aria-live="polite"></p>
       <div class="mod-kpi-strip">
         <div class="mod-kpi"><div class="mod-kpi-val">${total}</div><div class="mod-kpi-lbl">Campaigns</div></div>
         <div class="mod-kpi"><div class="mod-kpi-val">${pending}</div><div class="mod-kpi-lbl">Waiting for approval</div></div>
-        <div class="mod-kpi"><div class="mod-kpi-val">${approved}</div><div class="mod-kpi-lbl">Approved · ready</div></div>
+        <div class="mod-kpi"><div class="mod-kpi-val">${approved}</div><div class="mod-kpi-lbl">Approved locally</div></div>
         <div class="mod-kpi"><div class="mod-kpi-val">${hasLeads ? totalLeads : "—"}</div><div class="mod-kpi-lbl">Recorded leads</div></div>
       </div>
       <div class="mod-split mb4">
@@ -765,13 +823,13 @@
               <div class="desc mt2">Objective: ${escH(c.objective)}${c.audience ? " · Audience: " + escH(c.audience) : ""}${c.funnelName ? " · Funnel: " + escH(c.funnelName) : ""}</div>
               <div class="desc mt2">Spend: ${Number.isFinite(c.spend) ? escH(c.currency + " " + c.spend) : "—"} · Clicks: ${Number.isFinite(c.clicks) ? c.clicks : "—"} · Leads: ${Number.isFinite(c.leads) ? c.leads : "—"} · CPL: ${cpl === "—" ? "—" : escH(c.currency + " " + cpl)}</div>
             </div><div class="acts">
-              ${c.status === "draft" ? `<button type="button" class="ghost small" data-camp-act="${escH(c.id)}:submit">Submit for approval</button>` : ""}
-              ${c.status === "pending_approval" || c.status === "paused" ? `<button type="button" class="btn" data-camp-act="${escH(c.id)}:approve">Approve spend</button>` : ""}
+              ${c.status === "draft" ? `<button type="button" class="ghost small" data-camp-act="${escH(c.id)}:submit">Mark for review</button>` : ""}
+              ${c.status === "pending_approval" || c.status === "paused" ? `<button type="button" class="btn" data-camp-act="${escH(c.id)}:approve">Record local approval</button>` : ""}
               ${c.status === "approved" ? `<button type="button" class="ghost small" data-camp-act="${escH(c.id)}:pause">Pause</button>` : ""}
               <button type="button" class="plain" data-camp-act="${escH(c.id)}:results">Record results</button>
               <button type="button" class="plain" data-camp-act="${escH(c.id)}:delete">Delete</button>
             </div></div>`;
-          }).join("") : '<div class="empty"><b>No campaigns yet.</b> Create a draft above, check the preview, and send it through owner spend approval.</div>'}
+          }).join("") : '<div class="empty"><b>No campaigns yet.</b> Create a draft above, check the preview, and record a local spend cap.</div>'}
         </div>
       </div>
     `;
@@ -789,7 +847,7 @@
       if (!Number.isFinite(budget) || budget <= 0) { $("cm-budget").focus(); return toast("Enter a daily budget cap above 0"); }
       const funnelSel = $("cm-funnel");
       const funnelName = funnelSel.value ? funnelSel.selectedOptions[0].textContent : "";
-      campaigns.unshift({
+      const draft = {
         id: uid("cmp"),
         name,
         channel: $("cm-channel").value,
@@ -805,15 +863,15 @@
         status: "draft",
         spend: null, clicks: null, leads: null,
         createdAt: new Date().toISOString()
-      });
-      save(); renderAdsPane(); updateNavAndOverview(); toast("Campaign draft saved");
+      };
+      saveCampaigns([draft, ...campaigns], "Campaign draft saved in this browser.");
     });
   }
 
   function simStatusMeta(status) {
     if (status === "opted_out") return { label: "Blocked · Do-Not-Contact", cls: "danger" };
-    if (status === "escalated") return { label: "Paused · Assigned to human", cls: "warn" };
-    if (status === "lead_captured") return { label: "Lead saved to Contacts", cls: "ok" };
+    if (status === "escalated") return { label: "Handoff preview", cls: "warn" };
+    if (status === "lead_captured") return { label: "Lead capture preview", cls: "ok" };
     if (status === "awaiting_lead") return { label: "Waiting for contact info", cls: "accent" };
     if (status === "active") return { label: "Draft active", cls: "ok" };
     return { label: "Ready · Local test", cls: "" };
@@ -822,7 +880,6 @@
   function paintFlowSim() {
     const threadEl = $("flow-sim-thread");
     const statusEl = $("flow-sim-status-badge");
-    const crmBar = $("flow-sim-crm-bar");
     if (!threadEl) return;
 
     const meta = simStatusMeta(flowSim.status);
@@ -831,23 +888,10 @@
       statusEl.textContent = meta.label;
     }
 
-    if (crmBar) {
-      if (flowSim.crmSynced) {
-        crmBar.hidden = false;
-        crmBar.innerHTML = `
-          <span class="meta-text">${escH(flowSim.crmLastNote || "Saved to Contacts")}</span>
-          <button type="button" class="ghost small" data-open-contacts="1">Open Contacts</button>
-        `;
-      } else {
-        crmBar.hidden = true;
-        crmBar.innerHTML = "";
-      }
-    }
-
     if (!flowSim.events.length) {
       const flow = getActiveFlow();
       const firstKey = splitList(flow.keywords)[0]?.toUpperCase() || "PRICE";
-      threadEl.innerHTML = `<li class="desc"><b>No turns tested yet.</b> Try the 3-step sequence above (trigger "${escH(firstKey)}", share an email or phone, then test STOP or escalation), or type any message below. Nothing leaves this browser.</li>`;
+      threadEl.innerHTML = `<li class="desc"><b>No turns tested yet.</b> Try the 3-step sequence above (trigger "${escH(firstKey)}", share an email or phone, then test STOP or escalation), or type any message below. Nothing is sent to a social account or saved to Contacts.</li>`;
       return;
     }
 
@@ -896,6 +940,7 @@
     pane.innerHTML = `
       <div class="mod-notice"><b>Consent, disclosure &amp; voice status:</b> AI DM Assistant and Comment-to-DM flows run draft-first in this browser. Opt-out words stop replies before any action or model call, and escalation words pause automation for a human teammate. <b>Voice notes and audio call agents remain paused and on hold per owner request.</b></div>
 
+      <p class="hintline" id="dm-save-status" role="status" aria-live="polite"></p>
       <div class="mod-split mb4">
         <form class="mod-card" id="flow-builder-form" novalidate>
           <div class="mod-card-head">
@@ -955,8 +1000,8 @@
                 <h4>Step 2 · Safety check</h4>
                 <span class="mod-badge warn">Always first</span>
               </div>
-              <p class="desc"><b>Opt-out:</b> ${escH(optListPreview)} marks the contact Do-Not-Contact in Contacts and sends no reply.</p>
-              <p class="desc"><b>Human handoff:</b> ${escH(escListPreview)} pauses automation right away and assigns a teammate.</p>
+              <p class="desc"><b>Opt-out:</b> ${escH(optListPreview)} blocks replies in the test thread. Contacts do not change.</p>
+              <p class="desc"><b>Human handoff:</b> ${escH(escListPreview)} pauses the test thread and shows who would take over.</p>
               <div class="field">
                 <label class="flabel" for="flow-assignee">Escalation assignee</label>
                 <input id="flow-assignee" value="${escH(flow.assignee)}" placeholder="Sales team or teammate name">
@@ -983,7 +1028,7 @@
               <div class="row">
                 <label class="copy-pick-row">
                   <input type="checkbox" class="copy-pick" id="flow-capture-enabled"${flow.captureLead ? " checked" : ""}>
-                  <span>Ask for contact info (saves email or phone to Contacts)</span>
+                  <span>Ask for contact info in the draft</span>
                 </label>
               </div>
               <div class="mod-form-grid">
@@ -1010,7 +1055,7 @@
           <div class="mod-card-head">
             <div>
               <h3>Multi-turn flow test</h3>
-              <p class="hintline">Walk through a 3-turn chat (comment trigger, contact info, then STOP or escalation) with local Contacts sync</p>
+              <p class="hintline">Test a trigger, contact details, and STOP or escalation. The test does not change Contacts or send messages.</p>
             </div>
             <span class="mod-badge" id="flow-sim-status-badge">Ready · Local test</span>
           </div>
@@ -1032,7 +1077,6 @@
             <button type="button" class="ghost small" id="flow-sim-t3-esc">3b. Escalate urgent</button>
           </div>
 
-          <div class="row mt3" id="flow-sim-crm-bar" hidden></div>
 
           <ul class="mod-timeline" id="flow-sim-thread" role="region" aria-live="polite" aria-label="Multi-turn test transcript"></ul>
 
@@ -1159,12 +1203,16 @@
       syncAiConfigFromForm();
       syncFlowFromForm();
       syncLlmFromForm();
-      save();
+      if (!saveAiConfig()) return;
       renderAiDmPane();
       toast("Flow draft saved");
     });
 
     $("flow-new-btn")?.addEventListener("click", () => {
+      if (aiConfig.flows.length >= FLOW_LIMIT) {
+        reportAiSaveFailure("Flow limit reached. You can edit existing drafts or remove one to make room.");
+        return;
+      }
       syncAiConfigFromForm();
       syncFlowFromForm();
       syncLlmFromForm();
@@ -1181,44 +1229,50 @@
         leadTag: "custom-flow",
         utmCampaign: "ig-custom-flow"
       });
-      aiConfig.flows.push(created);
-      aiConfig.activeFlowId = created.id;
+      if (!changeAiConfig(() => {
+        aiConfig.flows.push(created);
+        aiConfig.activeFlowId = created.id;
+      })) return;
       flowSim = createFreshSim(created.id);
-      save();
       renderAiDmPane();
       $("flow-name")?.focus();
       toast("New flow added");
     });
 
-    $("flow-reset-starters")?.addEventListener("click", () => {
+    $("flow-reset-starters")?.addEventListener("click", async () => {
+      if (!await askConfirm("Restore the starter flows? This replaces all saved and custom flow drafts on this device.", {
+        safeDefault: true, okLabel: "Restore starters"
+      })) return;
       syncAiConfigFromForm();
       syncLlmFromForm();
-      aiConfig.flows = defaultFlows();
-      aiConfig.activeFlowId = aiConfig.flows[0].id;
+      if (!changeAiConfig(() => {
+        aiConfig.flows = defaultFlows();
+        aiConfig.activeFlowId = aiConfig.flows[0].id;
+      })) return;
       flowSim = createFreshSim(aiConfig.activeFlowId);
-      save();
       renderAiDmPane();
       toast("Starter flows restored");
     });
 
-    $("flow-delete-btn")?.addEventListener("click", () => {
+    $("flow-delete-btn")?.addEventListener("click", async () => {
       if ((aiConfig.flows || []).length <= 1) return;
+      const current = getActiveFlow();
+      if (!await askConfirm(`Delete "${$("flow-name").value.trim() || current.name}" from local drafts?`, {
+        safeDefault: true, okLabel: "Delete flow"
+      })) return;
+      if (getActiveFlow().id !== current.id) return;
       syncAiConfigFromForm();
       syncLlmFromForm();
-      const curId = getActiveFlow().id;
-      aiConfig.flows = aiConfig.flows.filter(f => f.id !== curId);
-      aiConfig.activeFlowId = aiConfig.flows[0].id;
+      if (!changeAiConfig(() => {
+        aiConfig.flows = aiConfig.flows.filter(f => f.id !== current.id);
+        aiConfig.activeFlowId = aiConfig.flows[0].id;
+      })) return;
       flowSim = createFreshSim(aiConfig.activeFlowId);
-      save();
       renderAiDmPane();
       toast("Flow removed");
     });
 
     // ---- Multi-turn Flow Simulator ----
-    $("flow-sim-handle")?.addEventListener("input", e => {
-      flowSim.handle = e.target.value.trim() || "@nadia.studio";
-    });
-
     $("flow-sim-reset")?.addEventListener("click", () => {
       const keepHandle = $("flow-sim-handle")?.value.trim() || "@nadia.studio";
       flowSim = createFreshSim(getActiveFlow().id);
@@ -1237,7 +1291,16 @@
       syncFlowFromForm();
       syncLlmFromForm();
       const flow = getActiveFlow();
-      const handle = ($("flow-sim-handle")?.value || flowSim.handle || "@nadia.studio").trim();
+      const handle = $("flow-sim-handle")?.value.trim() || "@nadia.studio";
+      if (flowSim.handle.toLowerCase() !== handle.toLowerCase() || flowSim.flowId !== flow.id) {
+        flowSim = createFreshSim(flow.id);
+      }
+      const run = flowSim;
+      const reqId = ++simReqSeq;
+      if (run.pendingDraft) {
+        run.pendingDraft.reason = "Local draft preview. A newer test message superseded the model request.";
+        run.pendingDraft = null;
+      }
       flowSim.handle = handle;
       flowSim.flowId = flow.id;
       flowSim.turnCount += 1;
@@ -1257,7 +1320,7 @@
           turn,
           badge: "Blocked · Do-Not-Contact",
           badgeCls: "danger",
-          reason: "This contact is marked Do-Not-Contact in Contacts. No reply was drafted and no model was called."
+          reason: "This test thread opted out. No reply was drafted and no model was called."
         });
         paintFlowSim();
         return;
@@ -1269,7 +1332,7 @@
           turn,
           badge: "Automation paused",
           badgeCls: "warn",
-          reason: `Automation stays paused while assigned to ${flowSim.assignedTo || flow.assignee}. A teammate handles replies from here.`
+          reason: `The test thread stays paused. It shows ${flowSim.assignedTo || flow.assignee} as the proposed assignee.`
         });
         paintFlowSim();
         return;
@@ -1279,28 +1342,10 @@
       const safety = checkSafetyGate(incoming, flow.assignee);
       if (safety?.outcome === "blocked_optout") {
         flowSim.status = "opted_out";
-        window.OmniContacts?.upsert({
-          name: flowSim.capturedEmail ? flowSim.capturedEmail.split("@")[0] : handle,
-          handle,
-          email: flowSim.capturedEmail,
-          phone: flowSim.capturedPhone,
-          channel: flow.channel,
-          source: "DM Flow Opt-out · " + flow.name,
-          optedOut: true,
-          stage: "opted_out",
-          tags: dedupeList(["opted-out", "dnc", flow.leadTag]),
-          utmSource: attr.utmSource,
-          utmCampaign: attr.utmCampaign,
-          funnelName: attr.funnelName,
-          note: `Opt-out word "${safety.keyword}" in flow "${flow.name}": ${incoming}`
-        });
-        updateNavAndOverview();
-        flowSim.crmSynced = true;
-        flowSim.crmLastNote = `${handle} marked Do-Not-Contact in Contacts`;
         flowSim.events.push({
           actor: "Step 2 · Safety check",
           turn,
-          badge: "Do-Not-Contact saved · No reply",
+          badge: "Test opt-out · No reply",
           badgeCls: "danger",
           reason: safety.reason
         });
@@ -1311,28 +1356,10 @@
       if (safety?.outcome === "escalated") {
         flowSim.status = "escalated";
         flowSim.assignedTo = flow.assignee || "Support owner";
-        window.OmniContacts?.upsert({
-          name: flowSim.capturedEmail ? flowSim.capturedEmail.split("@")[0] : handle,
-          handle,
-          email: flowSim.capturedEmail,
-          phone: flowSim.capturedPhone,
-          channel: flow.channel,
-          source: "DM Flow Escalation · " + flow.name,
-          stage: "qualified",
-          owner: flowSim.assignedTo,
-          tags: dedupeList(["escalated", "human-takeover", flow.leadTag]),
-          utmSource: attr.utmSource,
-          utmCampaign: attr.utmCampaign,
-          funnelName: attr.funnelName,
-          note: `Escalated (${safety.keyword}) in flow "${flow.name}" — assigned to ${flowSim.assignedTo}: ${incoming}`
-        });
-        updateNavAndOverview();
-        flowSim.crmSynced = true;
-        flowSim.crmLastNote = `Automation paused and assigned to ${flowSim.assignedTo} in Contacts`;
         flowSim.events.push({
           actor: "Step 2 · Safety check",
           turn,
-          badge: `Paused · Assigned to ${flowSim.assignedTo}`,
+          badge: `Handoff preview: ${flowSim.assignedTo}`,
           badgeCls: "warn",
           reason: safety.reason,
           text: safety.reply
@@ -1342,7 +1369,8 @@
       }
 
       // Check for Lead Capture (email or phone) on follow-up turn.
-      const lead = extractLeadContact(incoming);
+      const lead = flow.captureLead && ["awaiting_lead", "lead_captured"].includes(flowSim.status)
+        ? extractLeadContact(incoming) : {};
       if (lead.email || lead.phone) {
         if (lead.email) flowSim.capturedEmail = lead.email;
         if (lead.phone) flowSim.capturedPhone = lead.phone;
@@ -1352,32 +1380,15 @@
           "comment-to-dm",
           attr.utmCampaign ? "utm:" + attr.utmCampaign : ""
         ]);
-        window.OmniContacts?.upsert({
-          name: handle.replace(/^@+/, "") || (lead.email ? lead.email.split("@")[0] : "Flow Lead"),
-          handle,
-          email: flowSim.capturedEmail,
-          phone: flowSim.capturedPhone,
-          channel: flow.channel,
-          source: "Comment-to-DM Flow · " + flow.name,
-          stage: flow.id === "flow-booking" ? "qualified" : "lead",
-          tags,
-          utmSource: attr.utmSource,
-          utmCampaign: attr.utmCampaign,
-          funnelName: attr.funnelName,
-          note: `Lead captured via "${flow.name}" (${attr.utmSource} / ${attr.utmCampaign}): ${incoming}`
-        });
-        updateNavAndOverview();
-        flowSim.crmSynced = true;
         const capturedBits = [flowSim.capturedEmail, flowSim.capturedPhone].filter(Boolean).join(" · ");
-        flowSim.crmLastNote = `Saved ${capturedBits} to Contacts · UTM ${attr.utmCampaign}`;
         flowSim.events.push({
-          actor: "Step 3 · Lead saved",
+          actor: "Step 3 · Lead capture preview",
           channel: "Private DM",
           turn,
-          badge: "Lead saved · UTM tagged",
+          badge: "Test lead · Not saved",
           badgeCls: "ok",
-          reason: `Saved ${capturedBits} to Contacts with tags [${tags.join(", ")}] and UTM "${attr.utmSource} / ${attr.utmCampaign}".`,
-          text: appendDisclosure("Got it, we saved your details for our team and will follow up shortly. Reply STOP anytime to opt out.")
+          reason: `Would capture ${capturedBits} with tags [${tags.join(", ")}] and UTM "${attr.utmSource} / ${attr.utmCampaign}". Contacts were not changed.`,
+          text: appendDisclosure("Thanks for sharing your details. Reply STOP anytime to opt out.")
         });
         paintFlowSim();
         return;
@@ -1406,8 +1417,8 @@
         paintFlowSim();
 
         if ((aiConfig.llm?.provider || "local") === "ollama") {
-          const reqId = ++simReqSeq;
           evObj.reason = "Passed safety check. Asking local Ollama for a draft...";
+          run.pendingDraft = evObj;
           paintFlowSim();
           const draftRes = await requestProviderDraft({
             incoming,
@@ -1415,7 +1426,8 @@
             contextNote: `Flow "${flow.name}" triggered by "${triggerHit}". Base message: ${flow.dmMessage}${flow.captureLead && flow.leadPrompt ? " Lead ask: " + flow.leadPrompt : ""}`,
             baseReply
           });
-          if (reqId !== simReqSeq) return;
+          if (reqId !== simReqSeq || flowSim !== run) return;
+          run.pendingDraft = null;
           evObj.badge = draftRes.ok ? `Matched · ${draftRes.providerLabel}` : "Matched · Local fallback";
           evObj.reason = draftRes.reason;
           evObj.text = draftRes.reply;
@@ -1470,7 +1482,7 @@
     $("ai-llm-form")?.addEventListener("submit", e => {
       e.preventDefault();
       syncLlmFromForm();
-      save();
+      if (!saveAiConfig()) return;
       paintProviderFieldVisibility();
       toast("Provider settings saved in this browser");
     });
@@ -1479,10 +1491,10 @@
       syncAiConfigFromForm();
       syncFlowFromForm();
       syncLlmFromForm();
-      save();
       paintProviderFieldVisibility();
       const statusBox = $("ai-llm-status");
       if (!statusBox) return;
+      const reqId = ++providerTestSeq;
       const sampleMsg = $("ai-test-msg")?.value.trim() || "What are your monthly pricing packages for edited reels?";
       const baseEval = evaluateDmSandbox(sampleMsg);
 
@@ -1496,7 +1508,6 @@
         return;
       }
 
-      const reqId = ++providerTestSeq;
       const mode = aiConfig.llm?.provider || "local";
       statusBox.innerHTML = `<div class="sandbox-result"><p class="desc">Testing ${escH(LLM_PROVIDERS[mode]?.short || mode)} draft...</p></div>`;
       const res = await requestProviderDraft({
@@ -1505,7 +1516,7 @@
         contextNote: "Playbook test sample",
         baseReply: baseEval.reply
       });
-      if (reqId !== providerTestSeq) return;
+      if (reqId !== providerTestSeq || $("ai-llm-status") !== statusBox) return;
       const badgeCls = res.ok && !res.fallback ? "ok" : "warn";
       const badgeText = res.ok && !res.fallback ? `${res.providerLabel} · Draft ready` : `${res.providerLabel} · Local fallback`;
       statusBox.innerHTML = `
@@ -1523,7 +1534,7 @@
       syncAiConfigFromForm();
       syncFlowFromForm();
       syncLlmFromForm();
-      save();
+      if (!saveAiConfig()) return;
       renderAiDmPane();
       toast("DM playbook saved");
     });
@@ -1537,11 +1548,11 @@
       syncAiConfigFromForm();
       syncFlowFromForm();
       syncLlmFromForm();
-      aiConfig.faqs.push({ id: uid("faq"), keywords: k, answer: a });
-      save(); renderAiDmPane(); toast("FAQ entry added");
+      if (!changeAiConfig(() => { aiConfig.faqs.push({ id: uid("faq"), keywords: k, answer: a }); })) return;
+      renderAiDmPane(); toast("FAQ entry added");
     });
 
-    function paintSandboxResult(incoming, res, engineNote) {
+    function paintSandboxResult(res, engineNote) {
       $("ai-sandbox-out").innerHTML = `
         <div class="sandbox-result">
           <div class="meta"><span class="mod-badge ${res.badgeCls}">${escH(res.badge)}</span><span class="meta-text">${escH(aiConfig.channel)}${engineNote ? " · " + escH(engineNote) : ""}</span></div>
@@ -1549,36 +1560,13 @@
           ${res.reply ? `<div class="mod-card"><b>Suggested draft:</b><p class="sandbox-reply-text">${escH(res.reply)}</p></div>
             <div class="row">
               <button type="button" class="ghost small" id="ai-copy-reply">Copy draft</button>
-              <button type="button" class="ghost small" id="ai-log-crm">Save to Contacts</button>
-            </div>` : `<div class="row"><button type="button" class="ghost small" id="ai-mark-optout-crm">Record opt-out in Contacts</button></div>`}
+            </div>` : ""}
         </div>
       `;
       $("ai-copy-reply")?.addEventListener("click", () => {
         navigator.clipboard?.writeText(res.reply).then(() => toast("Draft copied")).catch(() => toast("Couldn't copy draft"));
       });
-      $("ai-log-crm")?.addEventListener("click", () => {
-        window.OmniContacts?.upsert({
-          name: "DM Sandbox Lead", channel: aiConfig.channel, source: "AI DM Sandbox",
-          stage: res.outcome === "escalated" ? "qualified" : "lead",
-          tags: ["ai-dm", res.outcome],
-          utmSource: channelToUtmSource(aiConfig.channel),
-          utmCampaign: "ai-dm-sandbox",
-          note: "Customer: " + incoming + " | Drafted: " + res.reply
-        });
-        updateNavAndOverview();
-        toast("Saved to Contacts");
-      });
-      $("ai-mark-optout-crm")?.addEventListener("click", () => {
-        window.OmniContacts?.upsert({
-          name: "Opted-out Contact", channel: aiConfig.channel, source: "AI DM Opt-out",
-          optedOut: true, tags: ["opted-out"],
-          utmSource: channelToUtmSource(aiConfig.channel),
-          utmCampaign: "ai-dm-optout",
-          note: "Opt-out triggered by message: " + incoming
-        });
-        updateNavAndOverview();
-        toast("Opt-out saved in Contacts");
-      });
+
     }
 
     async function runTest(sampleText) {
@@ -1587,21 +1575,21 @@
       if (!incoming) { $("ai-test-msg")?.focus(); return toast("Enter a test message first"); }
       syncAiConfigFromForm();
       syncLlmFromForm();
+      const reqId = ++sandboxReqSeq;
+      const resultPanel = $("ai-sandbox-out");
       const res = evaluateDmSandbox(incoming);
       const isGateHit = res.outcome === "blocked_optout" || res.outcome === "escalated";
-      paintSandboxResult(incoming, res, isGateHit ? "Model skipped by safety check" : "Local rules");
+      paintSandboxResult(res, isGateHit ? "Model skipped by safety check" : "Local rules");
 
       if (!isGateHit && (aiConfig.llm?.provider || "local") === "ollama") {
-        const reqId = ++sandboxReqSeq;
         const draftRes = await requestProviderDraft({
           incoming,
           channel: aiConfig.channel,
           contextNote: "Interactive DM sandbox",
           baseReply: res.reply
         });
-        if (reqId !== sandboxReqSeq) return;
+        if (reqId !== sandboxReqSeq || $("ai-sandbox-out") !== resultPanel) return;
         paintSandboxResult(
-          incoming,
           {
             ...res,
             reason: draftRes.reason,
@@ -1902,7 +1890,7 @@
     const tiles = [
       { sec: "contacts", title: "Contacts CRM", meta: crm.length ? `${crm.length} contact${crm.length === 1 ? "" : "s"}` : "No contacts yet" },
       { sec: "competitors", title: "Competitors", meta: comps.length ? `${comps.length} tracked` : "Review benchmarks" },
-      { sec: "sites", title: "Sites & Funnels", meta: `${sites.length} project${sites.length === 1 ? "" : "s"} · ${siteLeads} lead${siteLeads === 1 ? "" : "s"}` },
+      { sec: "sites", title: "Sites & Funnels", meta: `${sites.length} project${sites.length === 1 ? "" : "s"} · ${siteLeads} lead test${siteLeads === 1 ? "" : "s"}` },
       { sec: "campaigns", title: "Campaigns & AI", meta: pendingCamps ? `${pendingCamps} waiting for approval` : (camps.length ? `${camps.length} campaign${camps.length === 1 ? "" : "s"}` : "Draft ads & DM flows") },
       { sec: "whatsapp", title: "WhatsApp Inbox", meta: waThreads.length ? `${waThreads.length} local thread${waThreads.length === 1 ? "" : "s"}` : "Open shared inbox" }
     ];
