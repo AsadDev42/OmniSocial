@@ -285,3 +285,19 @@ if(mobileMenu){
     mobileMenu.querySelector("summary").focus({preventScroll:true});
   });
 }
+
+
+// Only headings animate. Main content is never hidden while waiting for the observer.
+(function(){
+  var home=document.querySelector(".marketing-home");
+  if(!home||!window.IntersectionObserver||!window.matchMedia||
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  var observer=new IntersectionObserver(function(entries){
+    entries.forEach(function(entry){
+      if(!entry.isIntersecting)return;
+      entry.target.classList.add("home-revealed");
+      observer.unobserve(entry.target);
+    });
+  },{threshold:.35});
+  home.querySelectorAll("[data-home-reveal]").forEach(function(heading){observer.observe(heading);});
+})();

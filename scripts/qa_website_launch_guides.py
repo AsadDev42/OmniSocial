@@ -26,7 +26,7 @@ with sync_playwright() as pw:
             target=base+"website/"+file
             assert target in sitemap
             assert p.goto(base+"website/").ok
-            p.locator("main .site-directory-card").filter(has_text=title).click()
+            p.locator("main").get_by_role("link",name=title,exact=True).click()
             p.wait_for_url(target)
             expect(p.get_by_role("heading",name=title,exact=True)).to_be_visible()
             expect(p.locator('link[rel=canonical]')).to_have_attribute("href",target)
