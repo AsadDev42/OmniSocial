@@ -29,8 +29,7 @@ backup/export of this data, and ordered provider delivery remain separate gates.
 The existing version 1 Team manifest accepts either a stable HTTPS slide or an
 image slide with `original: {content_type, data_base64}`. It accepts PNG and
 JPEG only, up to 512 KiB each and 2 MiB total decoded per draft; originals have
-a 32 MiB logical workspace cap. The payload limit is 3 MB. File signatures are
-checked, not full image decoding or malware scanning. Upload and manifest
+a 32 MiB logical workspace cap. The payload limit is 3 MB. New originals must fully decode as the claimed PNG/JPEG within 12 megapixels and 8,192 pixels per side. The server checks at most two upload requests at once, decodes slides sequentially outside any database write transaction, then rechecks authorization and revision before storage. Busy requests return 503 with Retry-After. Existing originals are not rewritten or retroactively scanned. This is not malware scanning. Upload and manifest
 revision are one SQLite transaction. The response carries `original:
 {content_type, size_bytes}` without bytes or a public URL. Clients can echo
 this metadata to retain the saved bytes with the same existing slide ID in the

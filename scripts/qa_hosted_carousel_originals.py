@@ -77,6 +77,13 @@ try:
         chooser=a.get_by_label('Add original images')
         chooser.set_input_files(assets[0])
         expect(a.get_by_role('button',name='Save carousel media')).to_be_disabled()
+        damaged = dict(name='interrupted.png', mimeType='image/png', buffer=assets[1]['buffer'][:40])
+        chooser.set_input_files(damaged)
+        a.get_by_role('button',name='Save carousel media').click()
+        expect(a.get_by_role('status')).to_contain_text('must be a readable PNG or JPEG')
+        expect(a.locator('ol li').nth(0)).to_contain_text('opening.png')
+        expect(a.get_by_role('button',name='Download slide 1')).to_have_count(0)
+        a.get_by_role('button',name='Remove interrupted.png').click()
         chooser.set_input_files(assets[1])
         a.get_by_role('button',name='Move up closing.png').click()
         expect(a.locator('ol li').nth(0)).to_contain_text('closing.png')
@@ -109,7 +116,7 @@ try:
             assert Path(downloaded.value.path()).read_bytes() == asset['buffer']
         b.get_by_role('button',name='Close',exact=True).click()
         expect(second_card.locator('.badge.draft')).to_have_text('Draft')
-        print('Owner mobile → select, reorder, save, reload; independent Viewer desktop → exact originals in order; stale writer did not overwrite; post stayed Draft.')
+        print('Owner mobile → reject interrupted file, recover, reorder, save, reload; independent Viewer desktop → exact originals in order; stale writer did not overwrite; post stayed Draft.')
         local.close();remote.close();browser.close()
 finally:
     runner.terminate()

@@ -147,3 +147,10 @@ The Compose → Queue browser journey checks exact ordered original downloads an
 ### Team Carousel originals
 
 Run scripts/qa_hosted_carousel_originals.py against real disposable loopback SQLite/auth. Verify owner mobile selection/reorder/save/reload, stale writer refusal, Viewer desktop exact downloaded bytes and no post status change. No live provider or hosted deployment is implied.
+
+### Team Carousel originals: file validation and test discovery
+
+- Product check: a PNG or JPEG that is unreadable or exceeds the image dimensions is rejected before save. The editor can remove and replace it without changing the saved carousel. This is a decoding check, not malware scanning.
+- Browser acceptance: an interrupted PNG is rejected at 390px; replacing it lets the owner reorder, save, and reload. A separate Viewer at 1440px downloads byte-identical originals in order. A stale writer at 768px cannot overwrite the current revision. The post stays Draft.
+- Backend test discovery includes the direct-publisher and MCP setup tests previously skipped by the static list. Only `*.test.js` files are counted, not fixture helpers. Real loopback and the optional in-process suite remain distinct from hosted or provider verification.
+- Not ready for a hosted release until the deployment runtime is verified with the pinned decoder and persistent SQLite storage. Larger images, video and external publishing remain outside this chunk.

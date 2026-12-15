@@ -1,12 +1,16 @@
 'use strict';
 
 const { isIP } = require('node:net');
+const sharp = require('sharp');
 
 const MAX_ITEMS = 10;
 const VERSION = 1;
 const MAX_ORIGINAL_BYTES = 512 * 1024;
 const MAX_DRAFT_BYTES = 2 * 1024 * 1024;
 const MAX_WORKSPACE_BYTES = 32 * 1024 * 1024;
+const MAX_ORIGINAL_PIXELS = 12_000_000;
+const MAX_ORIGINAL_SIDE = 8192;
+const MAX_PARALLEL_DECODES = 2;
 const PNG = Buffer.from('89504e470d0a1a0a', 'hex');
 
 function originalBytes(original) {
@@ -15,7 +19,7 @@ function originalBytes(original) {
       !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return null;
   const bytes = Buffer.from(data, 'base64');
   if (!bytes.length || bytes.length > MAX_ORIGINAL_BYTES || bytes.toString('base64') !== data) return null;
-  // A format sanity check, not an image decoder or malware scanner.
+  // Cheap format rejection before invoking the native image decoder.
   if (original.content_type === 'image/png' && bytes.length > 33 &&
       bytes.subarray(0, 8).equals(PNG) && bytes.toString('ascii', 12, 16) === 'IHDR') return bytes;
   if (original.content_type === 'image/jpeg' && bytes.length > 8 &&
@@ -23,6 +27,24 @@ function originalBytes(original) {
       bytes.at(-2) === 255 && bytes.at(-1) === 217) return bytes;
   return null;
 }
+async function isDecodableOriginal(bytes, contentType) {
+  try {
+    const image = sharp(bytes, {
+      failOn: 'warning', limitInputPixels: MAX_ORIGINAL_PIXELS, limitInputChannels: 4,
+    });
+    const { format, width, height, pages } = await image.metadata();
+    if (format !== (contentType === 'image/png' ? 'png' : 'jpeg') ||
+        !width || !height || width > MAX_ORIGINAL_SIDE || height > MAX_ORIGINAL_SIDE ||
+        width * height > MAX_ORIGINAL_PIXELS || (pages || 1) !== 1) return false;
+    // metadata() reads headers only; materializing all pixels checks the image data.
+    // Never use the decoded output as the original: keep the exact approved bytes.
+    await image.raw({ depth: 'uchar' }).toBuffer();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const CONFLICT = 'This post has saved carousel slides. Clear the saved slides before changing its destination or media, moving, deleting, or publishing it.';
 const token = /^[a-zA-Z0-9_-]{1,64}$/;
 const visible = /[^\s\p{Cf}]/u;
@@ -111,6 +133,7 @@ function registerCarouselReferences(app, db, { requireAuth, strictId, unknownQue
     return post;
   }
 
+  let activeDecodes = 0;
   const route = '/api/posts/:id/carousel-references';
   app.get(route, requireAuth, (req, res) => {
     if (unknownQuery(req, [])) return res.status(400).json({ error: 'These references do not accept query filters.' });
@@ -134,9 +157,46 @@ function registerCarouselReferences(app, db, { requireAuth, strictId, unknownQue
     }).send(Buffer.from(row.bytes));
   });
 
-  app.put(route, requireAuth, (req, res) => {
+  app.put(route, requireAuth, (req, res, next) => {
+    replace(req, res).catch(next);
+  });
+
+  async function replace(req, res) {
     if (unknownQuery(req, [])) return res.status(400).json({ error: 'These references do not accept query filters.' });
-    // Serialize any other writer before verifying access, phase, and revision.
+    const snapshot = access(req, res, true);
+    if (!snapshot) return;
+    if (!['draft', 'review'].includes(snapshot.status)) {
+      return res.status(409).json({ error: 'Only team drafts and reviews can store carousel references.' });
+    }
+    const input = parseReplacement(req.body);
+    if (!input) {
+      return res.status(400).json({ error: 'Provide version 1, the current revision, and either no slides or 2–10 unique slides with stable HTTPS links or PNG/JPEG originals (512 KiB each, 2 MiB total).' });
+    }
+    if (input.uploads.size) {
+      const revision = readReferences(db, snapshot.id).revision;
+      if (input.revision !== revision) {
+        return res.status(409).json({ error: 'The carousel changed. Reload its references before replacing them.', revision });
+      }
+      if (activeDecodes >= MAX_PARALLEL_DECODES) {
+        return res.set('Retry-After', '1').status(503).json({ error: 'Image checking is busy. Try saving again in a moment.' });
+      }
+      activeDecodes++;
+      try {
+        for (const item of input.items) {
+          const bytes = input.uploads.get(item.id);
+          if (bytes && !(await isDecodableOriginal(bytes, item.original.content_type))) {
+            return res.status(400).json({
+              error: 'An original must be a readable PNG or JPEG, no more than 12 megapixels and 8,192 pixels on either side.',
+              item_id: item.id,
+            });
+          }
+        }
+      } finally {
+        activeDecodes--;
+      }
+    }
+    // Never await the decoder inside the SQLite write transaction. After decoding,
+    // recheck phase, permission, and revision under the lock before storing bytes.
     db.exec('BEGIN IMMEDIATE');
     let updated;
     try {
@@ -145,11 +205,6 @@ function registerCarouselReferences(app, db, { requireAuth, strictId, unknownQue
       if (!['draft', 'review'].includes(post.status)) {
         db.exec('ROLLBACK');
         return res.status(409).json({ error: 'Only team drafts and reviews can store carousel references.' });
-      }
-      const input = parseReplacement(req.body);
-      if (!input) {
-        db.exec('ROLLBACK');
-        return res.status(400).json({ error: 'Provide version 1, the current revision, and either no slides or 2–10 unique slides with stable HTTPS links or PNG/JPEG originals (512 KiB each, 2 MiB total).' });
       }
       const current = readReferences(db, post.id);
       if (input.revision !== current.revision) {
@@ -199,7 +254,7 @@ function registerCarouselReferences(app, db, { requireAuth, strictId, unknownQue
       throw error;
     }
     res.set('Cache-Control', 'no-store').json(updated);
-  });
+  }
 }
 
 module.exports = { registerCarouselReferences, hasCarouselReferences, CONFLICT };

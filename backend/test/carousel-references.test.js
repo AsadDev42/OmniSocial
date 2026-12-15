@@ -1,3 +1,4 @@
+const sharp = require('sharp');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { mkdtempSync, rmSync } = require('node:fs');
@@ -197,13 +198,26 @@ test('private hosted originals reopen byte-for-byte in a second authenticated se
   const post = '/api/posts/' + postId;
   const endpoint = post + '/carousel-references';
   const originalPath = endpoint + '/slide-a/original';
-  const bytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aG+QAAAAASUVORK5CYII=', 'base64');
+  const image = (width, height) => sharp({ create: { width, height, channels: 3, background: '#253687' } });
+  const bytes = await image(30, 30).png().toBuffer();
   const uploaded = { id: 'slide-a', name: 'Local original', kind: 'image', original: { content_type: 'image/png', data_base64: bytes.toString('base64') } };
   const saved = { ...uploaded, original: { content_type: 'image/png', size_bytes: bytes.length } };
   for (const original of [saved.original, { ...uploaded.original, content_type: 'image/jpeg' },
     { ...uploaded.original, data_base64: Buffer.alloc(512 * 1024 + 1).toString('base64') }]) {
     assert.equal((await call('PUT', endpoint, dto(0, [{ ...uploaded, original }, webm]), owner)).status, 400);
   }
+  for (const invalid of [
+    bytes.subarray(0, 40), // ordinary interrupted file: valid PNG header, incomplete image
+    await image(4000, 3200).png().toBuffer(), // genuine PNG above the pixel limit
+    await image(8193, 20).png().toBuffer(), // genuine PNG above the per-side limit
+  ]) {
+    const response = await call('PUT', endpoint, dto(0, [
+      { ...uploaded, original: { ...uploaded.original, data_base64: invalid.toString('base64') } }, webm,
+    ]), owner);
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).item_id, 'slide-a');
+  }
+  assert.deepEqual(await (await call('GET', endpoint, undefined, owner)).json(), dto(0, []));
   assert.equal((await call('PUT', endpoint, dto(0, [uploaded, webm]), outsider)).status, 404);
   const first = await call('PUT', endpoint, dto(0, [uploaded, webm]), owner);
   assert.equal(first.status, 200);
@@ -246,5 +260,13 @@ test('private hosted originals reopen byte-for-byte in a second authenticated se
   assert.equal((await call('PUT', endpoint, dto(3, [png, webm]), owner)).status, 200);
   assert.equal((await call('GET', originalPath, undefined, second)).status, 404);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM post_carousel_originals').get().n, 0);
+  const jpeg = await image(45, 24).jpeg().toBuffer();
+  const jpegUpload = {
+    ...uploaded, original: { content_type: 'image/jpeg', data_base64: jpeg.toString('base64') },
+  };
+  assert.equal((await call('PUT', endpoint, dto(4, [jpegUpload, webm]), second)).status, 200);
+  const jpegDownload = await call('GET', originalPath, undefined, viewer);
+  assert.equal(jpegDownload.headers.get('content-type'), 'image/jpeg');
+  assert.deepEqual(Buffer.from(await jpegDownload.arrayBuffer()), jpeg);
   assert.equal(outside.mock.callCount(), 0);
 });

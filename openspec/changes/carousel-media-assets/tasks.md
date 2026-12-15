@@ -5,6 +5,8 @@
 
 - [x] Extend the draft manifest to atomically save and reopen bounded private PNG/JPEG originals on SQLite. Verify exact bytes after restart with authenticated sessions, role denial, stale revision, removal, and no legacy/share projection. This is not a backup/export or provider release.
 
+- [x] Decode new hosted PNG/JPEG originals within explicit pixel and dimension bounds before committing. Verify corrupt and oversized images are rejected without changing the manifest; valid PNG and JPEG bytes remain exact.
+
 ## 2. Local workflows
 - [ ] Wire Compose add/reorder/remove, accessible list controls and destination preview. Persist browser bytes in IndexedDB; show storage mode, byte caps and partial-write recovery.
 - [ ] From Overview at 390/1440 px: open Compose, select Carousel and an exact synthetic account, attach 3 files, reorder 3→1, preview, save, reload, reopen from Queue and Calendar; compare identifiers and ordered bytes. Exercise keyboard reorder, failed storage and 2nd-device hosted reopen.

@@ -52,7 +52,7 @@
     input.multiple = true;
     const label = node("label", "Add original images", "flabel");
     label.htmlFor = input.id;
-    tools.append(label, input, node("p", "PNG or JPEG, up to 512 KiB each and 2 MiB total. Save 2–10 slides, or remove them all.", "hintline"));
+    tools.append(label, input, node("p", "PNG or JPEG, up to 512 KiB and 12 megapixels each (8,192 pixels per side), and 2 MiB total. Save 2–10 slides, or remove them all.", "hintline"));
     actions.append(reload, close, save);
     const box = node("div", "", "ask-pad");
     box.append(title, hint, status, list, tools, actions);
