@@ -533,7 +533,28 @@ const _arr=v=>Array.isArray(v)?v:[];
    true/"0x10"/"1e3" chup chaap number nahi ban-tay. */
 const _num=v=>{if(typeof v==="number"&&Number.isFinite(v))return v;if(typeof v!=="string")return NaN;const t=v.trim().replace(/,/g,"").replace(/\s+/g,"");const m=/^(-?\d+(?:\.\d+)?)([kKmMbB])?$/.exec(t);if(!m)return NaN;return Number(m[1])*(m[2]?{k:1000,m:1000000,b:1000000000}[m[2].toLowerCase()]:1);}; /* Cycle 39 (946): 1,000 aur 12.5k bhi asal number hain */
 function dedupeIds(list){const seen=new Set();list.forEach(x=>{let id=numId(x.id);if(!id||seen.has(id))id=uid();x.id=id;seen.add(id);});return list;}
-function sanitizePosts(v){const rows=dedupeIds(_arr(v).slice(0,50000) /* Cycle 34 (842): pehle valid 5,000, kharab rows asal ko nahi kaat-tin */.filter(x=>x&&typeof x==="object"&&resolvePlatform(x.platform)&&hasVisible(_str(x.text,70000))) /* Cycle 30 (753) */.map(x=>({id:numId(x.id),platform:resolvePlatform(x.platform), /* Cycle 19 (520): anjaan platform Instagram nahi banta, khali post nahi rehti */text:_str(x.text,70000),comment:hasVisible(_str(x.comment,5000))?_str(x.comment,5000):"" /* Cycle 31 (773) */,media:dataMediaOk(x.media)?x.media.trim():(safeUrl(x.media).length<=500?safeUrl(x.media):"") /* Cycle 22 (573): 500 se lamba link sync gira deta tha */,date:normDate39(x.date) /* Cycle 15 (405) + Cycle 39 (937) */,time:normTime(x.time),status:normEnum38(x.status,Object.keys(STATUS_LABEL),"draft") /* Cycle 38 (922/931) */ /* Cycle 25 (654) */,recycle:normRecycle39(x.recycle) /* Cycle 39 (945) */,order:Number.isFinite(_num(x.order??x.sort_order))?Math.min(100000000,Math.max(0,Math.round(_num(x.order??x.sort_order)))):0 /* Cycle 23 (613) */,account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */, /* Cycle 19 (520) */workspace_id:serverId(x.workspace_id)||null,assignee_member_id:serverId(x.assignee_member_id)||null,workspace_name:_str(x.workspace_name,120).trim() /* Cycle 32 (808) */,server_id:serverId(x.server_id)||null,author_id:serverId(x.author_id)||null,user_id:serverId(x.user_id)||null,post_type:normEnum38(x.post_type,["post","reel","story","carousel","video","text"],"post"),timezone:normTz38(x.timezone) /* Cycle 38 (920/931) */, /* Cycle 15 (399) */result_reach:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_reach)||0))),result_saves:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_saves)||0))),result_clicks:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_clicks)||0))),history:(()=>{let h=x.history;if(typeof h==="string"){try{h=JSON.parse(h)}catch(e){h=[]}}return Array.isArray(h)?h.slice(-30).map(e=>e&&typeof e==="object"?{...e,at:normDate39(e.at)}:e).filter(e=>e&&validDate(e.at)&&e.at<=karachiDate() /* Cycle 39 (937) */&&hasVisible(_str(e.what,120))&&typeof e.what==="string"&&e.what.length<=1920).map(e=>({at:e.at,what:_str(e.what,120)})) /* Cycle 33 (821) */:[] /* Cycle 25 (668) + Cycle 30 (763) */})(),variants:(()=>{let v=x.variants;if(typeof v==="string"){try{v=JSON.parse(v)}catch(e){v={}}}return (v&&typeof v==="object"&&!Array.isArray(v))?Object.fromEntries(Object.entries(v).map(([k,val])=>[resolvePlatform(k),val]).filter(([k],i,arr)=>k&&Object.hasOwn(LIMITS,k)&&arr.findIndex(x=>x[0]===k)===i) /* Cycle 25 (654) + Cycle 39 (953): ig wali variant key bhi asal platform hai, pehli jeet-ti hai */.slice(0,19).map(([k,val])=>[k,(typeof val==="string"&&val.length<=LIMITS[k]*16&&hasVisible(_clean(val)))?(k===X_PLATFORM?_clean(val):sliceChars(_clean(val),LIMITS[k])):""]) /* Cycle 33 (821) */ /* Cycle 31 (773): na-dikhne wali variant saaf */ /* Cycle 27 (703): variant mein control/bidi nahi rehta, warna sync girta tha */ /* Cycle 18 (480) */) /* Cycle 15 (404): Facebook wali lambi variant 3000 par nahi kat-ti */:{}})() /* Cycle 12 (340): string wali history/variants bhi utni hi saaf hoti hai jitni object wali */})));
+// Preserve local carousel order and storage references without trusting raw URLs or fields.
+function localCarouselState(post){
+  if(serverId(post.workspace_id)||serverId(post.server_id)||!Array.isArray(post.media_items))return {};
+  const items=post.media_items.slice(0,10).flatMap((slide,i)=>{
+    if(!slide||typeof slide.src!=="string")return [];
+    const raw=slide.src.trim();
+    const src=dataMediaOk(raw)?raw:safeUrl(raw);
+    if(!src||(!src.startsWith("data:")&&src.length>2100))return [];
+    const validId=value=>typeof value==="string"&&/^[a-z0-9_-]{1,110}$/i.test(value);
+    const item={id:validId(slide.id)?slide.id:"slide-"+(i+1),name:_str(slide.name,240).trim()||"Slide "+(i+1),
+      src,kind:["image","video","link"].includes(slide.kind)?slide.kind:"link"};
+    if(validId(slide.assetId))item.assetId=slide.assetId;
+    if(typeof slide.mime==="string"&&/^(?:image|video)\/[a-z0-9.+-]{1,60}$/i.test(slide.mime))item.mime=slide.mime;
+    if(item.assetId&&["idb","opfs"].includes(slide.storage))item.storage=slide.storage;
+    for(const key of ["size","width","height","duration"]){
+      if(typeof slide[key]==="number"&&Number.isFinite(slide[key])&&slide[key]>0&&slide[key]<=100*1024*1024)item[key]=slide[key];
+    }
+    return [item];
+  });
+  return items.length?{media_items:items}:{};
+}
+function sanitizePosts(v){const rows=dedupeIds(_arr(v).slice(0,50000) /* Cycle 34 (842): pehle valid 5,000, kharab rows asal ko nahi kaat-tin */.filter(x=>x&&typeof x==="object"&&resolvePlatform(x.platform)&&hasVisible(_str(x.text,70000))) /* Cycle 30 (753) */.map(x=>({...localCarouselState(x),id:numId(x.id),platform:resolvePlatform(x.platform), /* Cycle 19 (520): anjaan platform Instagram nahi banta, khali post nahi rehti */text:_str(x.text,70000),comment:hasVisible(_str(x.comment,5000))?_str(x.comment,5000):"" /* Cycle 31 (773) */,media:dataMediaOk(x.media)?x.media.trim():(safeUrl(x.media).length<=500?safeUrl(x.media):"") /* Cycle 22 (573): 500 se lamba link sync gira deta tha */,date:normDate39(x.date) /* Cycle 15 (405) + Cycle 39 (937) */,time:normTime(x.time),status:normEnum38(x.status,Object.keys(STATUS_LABEL),"draft") /* Cycle 38 (922/931) */ /* Cycle 25 (654) */,recycle:normRecycle39(x.recycle) /* Cycle 39 (945) */,order:Number.isFinite(_num(x.order??x.sort_order))?Math.min(100000000,Math.max(0,Math.round(_num(x.order??x.sort_order)))):0 /* Cycle 23 (613) */,account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */, /* Cycle 19 (520) */workspace_id:serverId(x.workspace_id)||null,assignee_member_id:serverId(x.assignee_member_id)||null,workspace_name:_str(x.workspace_name,120).trim() /* Cycle 32 (808) */,server_id:serverId(x.server_id)||null,author_id:serverId(x.author_id)||null,user_id:serverId(x.user_id)||null,post_type:normEnum38(x.post_type,["post","reel","story","carousel","video","text"],"post"),timezone:normTz38(x.timezone) /* Cycle 38 (920/931) */, /* Cycle 15 (399) */result_reach:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_reach)||0))),result_saves:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_saves)||0))),result_clicks:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_clicks)||0))),history:(()=>{let h=x.history;if(typeof h==="string"){try{h=JSON.parse(h)}catch(e){h=[]}}return Array.isArray(h)?h.slice(-30).map(e=>e&&typeof e==="object"?{...e,at:normDate39(e.at)}:e).filter(e=>e&&validDate(e.at)&&e.at<=karachiDate() /* Cycle 39 (937) */&&hasVisible(_str(e.what,120))&&typeof e.what==="string"&&e.what.length<=1920).map(e=>({at:e.at,what:_str(e.what,120)})) /* Cycle 33 (821) */:[] /* Cycle 25 (668) + Cycle 30 (763) */})(),variants:(()=>{let v=x.variants;if(typeof v==="string"){try{v=JSON.parse(v)}catch(e){v={}}}return (v&&typeof v==="object"&&!Array.isArray(v))?Object.fromEntries(Object.entries(v).map(([k,val])=>[resolvePlatform(k),val]).filter(([k],i,arr)=>k&&Object.hasOwn(LIMITS,k)&&arr.findIndex(x=>x[0]===k)===i) /* Cycle 25 (654) + Cycle 39 (953): ig wali variant key bhi asal platform hai, pehli jeet-ti hai */.slice(0,19).map(([k,val])=>[k,(typeof val==="string"&&val.length<=LIMITS[k]*16&&hasVisible(_clean(val)))?(k===X_PLATFORM?_clean(val):sliceChars(_clean(val),LIMITS[k])):""]) /* Cycle 33 (821) */ /* Cycle 31 (773): na-dikhne wali variant saaf */ /* Cycle 27 (703): variant mein control/bidi nahi rehta, warna sync girta tha */ /* Cycle 18 (480) */) /* Cycle 15 (404): Facebook wali lambi variant 3000 par nahi kat-ti */:{}})() /* Cycle 12 (340): string wali history/variants bhi utni hi saaf hoti hai jitni object wali */})));
   /* Cycle 13 (369): wahi server_id do posts par ho to doosri ka
      server link toot jata hai, warna share/edit ghalat post par jata tha */
   const seenServer=new Set();rows.forEach(x=>{if(x.server_id){if(seenServer.has(x.server_id))x.server_id=null;else seenServer.add(x.server_id);}});
@@ -1392,14 +1413,15 @@ function renderChart(elId){
     return prev?x.followers-prev.followers:null;});
   const max=Math.max.apply(null,growth.map(g=>Math.abs(g||0)).concat([1]));
   const topGain=Math.max.apply(null,growth.filter(g=>g!==null&&g>0).concat([0]));
-  el.innerHTML='<div class="chart" role="img" aria-label="Followers growth chart: '+rows.map((x,i)=>esc(x.platform)+" "+Number(x.followers).toLocaleString("en")+(growth[i]===null?", add another record to see growth":", change since last record: "+growth[i])).join(", ")+'">'+
+  const chartScope=x=>x.platform+" — "+(x.account||"Platform total (all accounts)");
+  el.innerHTML='<div class="chart" role="img" aria-label="Followers growth chart: '+rows.map((x,i)=>esc(chartScope(x))+", "+Number(x.followers).toLocaleString("en")+" followers, "+esc(analyticsSource(x.source))+(growth[i]===null?", add another record to see growth":", change since last record: "+growth[i])).join(", ")+'">'+
     rows.map((x,i)=>{
       const bg=growth[i]<0?"var(--color-danger)":(growth[i]>0&&growth[i]===topGain?"var(--color-accent)":"var(--color-text-muted)");
       return '<div class="col"><span class="v">'+(growth[i]===null?"—":(growth[i]>0?"+":"")+Number(growth[i]).toLocaleString("en"))+'</span><i data-dyn="height:'+Math.max(4,Math.round(Math.abs(growth[i]||0)/max*88))+'px;background:'+bg+'"></i><span class="k">'+esc(x.platform)+(x.account?'<br>'+esc(x.account):'')+'<br>'+Number(x.followers).toLocaleString("en")+' followers</span></div>';
     }).join("")+"</div>"
     +'<p class="hintline">Bars show change since each account’s previous record. Totals are listed below.</p>'
-    +'<details class="chartdata"><summary>View chart data</summary><table><thead><tr><th>Platform</th><th>Followers</th><th>Growth</th><th>Date</th></tr></thead><tbody>'
-    +rows.map((x,i)=>'<tr><td>'+esc(x.platform)+'</td><td>'+Number(x.followers).toLocaleString("en")+'</td><td>'+(growth[i]===null?"—":(growth[i]>0?"+":"")+Number(growth[i]).toLocaleString("en"))+'</td><td>'+esc(x.date||"")+'</td></tr>').join("")
+    +'<details class="chartdata"><summary>View chart data</summary><table><thead><tr><th scope="col">Platform and account</th><th scope="col">Followers</th><th scope="col">Growth</th><th scope="col">Date</th><th scope="col">Source</th></tr></thead><tbody>'
+    +rows.map((x,i)=>'<tr><th scope="row">'+esc(chartScope(x))+'</th><td>'+Number(x.followers).toLocaleString("en")+'</td><td>'+(growth[i]===null?"—":(growth[i]>0?"+":"")+Number(growth[i]).toLocaleString("en"))+'</td><td>'+esc(x.date||"")+'</td><td>'+esc(analyticsSource(x.source))+'</td></tr>').join("")
     +'</tbody></table></details>';
 }
 const STATUS_ORDER={ready:0,review:1,draft:2,posted:3};
@@ -2136,9 +2158,11 @@ async function addPostInner(){
   if(wsId&&pendingAssigneeChoice?.value)
     return fieldError("Wait for the workspace assignee to load, or reopen this draft.",assigneeField);
   const carouselItems=window.OmniComposerMedia?.getItems()||[];
+  if(carouselItems.length>1&&(wsId||editingPost?.server_id))
+    return fieldError("This workspace or synced post supports one media link. Keep one slide, or start a new Personal draft to keep all slides on this device.",document.getElementById("media-add-slides"));
   const data={platform:plat,account:accountVal,date:dateVal,time:timeVal||(statusVal==="ready"?"09:00":""),status:statusVal,
     text:text,media:dataMediaOk(mediaEl.value.trim())?mediaEl.value.trim():safeUrl(mediaEl.value.trim()), /* Cycle 37 (904): link asal href shakl mein save hota hai, phone photo waisi hi */
-    ...(carouselItems.length>1?{media_items:carouselItems}:{}),
+    ...(carouselItems.length>1||editingPost?.media_items?.length?{media_items:carouselItems.length>1?carouselItems:[]}:{}),
     comment:preserveText(commentEl.value), /* Cycle 32 (796) */recycle:+document.getElementById("p-recycle").value,
     workspace_id:wsId,workspace_name:wsObj?wsObj.name:"",variants:variants,post_type:(document.getElementById("p-type")||{}).value||"post",timezone:(document.getElementById("p-tz")||{}).value||"Asia/Karachi",
     history:editingPost&&Array.isArray(editingPost.history)?editingPost.history.slice():[]};
@@ -6496,7 +6520,7 @@ function personalSyncChunks(){
            ki wajah se poora posts sync nahi girta. Photo yahin rehti hai. */
         media:/^data:/.test(p.media||"")?"":(p.media||""),
         history:JSON.stringify(p.history||[]),variants:JSON.stringify(p.variants||{})});
-        delete row.id;delete row.order;delete row.workspace_name;return row;}),
+        delete row.id;delete row.order;delete row.workspace_name;delete row.media_items;return row;}),
       outreach:outreach.map(o=>({brand:o.brand,from_account:o.from||"",date:o.date||"",status:o.status,
         status_date:o.statusDate||o.date||"",status_dates:o.statusDates||{},
         note:o.note||"",website_issue:o.website_issue||"",reply:o.reply||"",next_action:o.next_action||""})),
@@ -6530,10 +6554,16 @@ async function runPersonalSync(btn,work){
   personalSyncInProgress=true;
   try{return await withBusy(btn,work);}finally{personalSyncInProgress=false;}
 }
+function protectLocalCarouselSync(){
+  if(!posts.some(p=>!p.workspace_id&&p.media_items?.length>1))return false;
+  const message="Sync paused: multi-slide Personal posts stay on this device. No local posts or server data changed.";
+  beStatus(message);toast(message);return true;
+}
 async function backendPush(btn){return runPersonalSync(btn,backendPushInner);}
 async function backendPushInner(){
   setBackendUrlFromInput(); // Cycle 11 (319): address badla ho to purana server chup chaap nahi chalta
   if(!backend.token)return toast("Sign in first.");
+  if(protectLocalCarouselSync())return;
   const switched=personalSyncScope(),sessionStillCurrent=()=>switched===personalSyncScope();
   {const scope=(backend.url||"")+"|"+(backend.email||""),owner=localOwnerScope(),total=localDataTotal();
    if(total>0&&owner!==scope){
@@ -6545,6 +6575,7 @@ async function backendPushInner(){
      if(!sessionStillCurrent())return;
      setLocalOwner();
    }}
+  if(protectLocalCarouselSync())return;
   const syncDoneChunks=[];let syncCurrentChunk=""; /* Cycle 24 (633) */
   try{
     const personalPosts=posts.filter(p=>!p.workspace_id);
@@ -6621,6 +6652,7 @@ async function backendPull(btn){return runPersonalSync(btn,backendPullInner);}
 async function backendPullInner(){
   setBackendUrlFromInput();
   if(!backend.token)return toast("Sign in first.");
+  if(protectLocalCarouselSync())return;
   const scope=personalSyncScope();
   try{
     const d=await beFetch("/api/sync");

@@ -92,3 +92,6 @@ Verified Library attachment replacement and restoration, Manual Inbox closed-sta
 
 ### Dec 15 — restore, competitor evidence, WhatsApp and website
 The local restore no longer overwrites another tab's newer Contacts write during confirmation. Competitors protects existing work and treats demo suggestions as examples, not evidence. Hosted-style WhatsApp controls now require a positive companion acknowledgement and do not depend on a publishing account. The draft public Platforms route uses the existing site template and an optimized real Accounts screenshot with synthetic entries. No live provider delivery, deployment, or comprehensive release clearance.
+
+### Dec 15 — Compare and analytics provenance
+The public Compare route uses official product/help links for Buffer, Postly, Metricool, and HighLevel, with scope-specific OmniSocial caveats. Overview exposes the account and record source so two rows for the same social platform remain distinguishable. See QA for the 11-route browser/sitemap check and the account/CSV reconciliation.

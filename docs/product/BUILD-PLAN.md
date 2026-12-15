@@ -51,3 +51,6 @@ Complete proven local Library reuse, Manual Inbox closed/reopen, draft-only mode
 
 ### Dec 15 boundary continuation
 Settings backup, Competitors handoff, separately authorized WhatsApp control, and the public Platforms reference are the current draft scope. The website still needs Compare and any remaining required public pages. Keep real Meta/provider delivery, hosted persistence and product UAT explicitly open. An exact companion acknowledgement in a local fixture is not a live WhatsApp receipt.
+
+### Dec 15 comparison and evidence follow-up
+The Compare route and Overview account provenance close these scoped checks only. The public build can be released at the owner's direction as a verified browser preview; no live provider, connected inbox, paid action, or full-product release sign-off is inferred. Remaining modules, real staging credentials and the final UAT matrix stay separate.

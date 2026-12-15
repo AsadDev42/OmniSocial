@@ -51,3 +51,4 @@ Dec 15. Continued the same PR from the last checked work. Preserved Calendar and
 - Sites rollback follows the same no-silent-data-loss rule: retain the selected page and do not show success on a rejected browser storage write.
 
 Dec 15. Continued from PR #5 without touching Calendar or replacing the marketing template. Added a real product visual to the Platforms page, meaningful account evidence instead of demo statistics, and explicit restore/automation outcomes instead of silent or premature success.
+- Dec 15. Keep working through verified chunks in order and report progress without waiting for redundant approval. Publish checked changes when the owner requests it, while accurately marking live provider gaps and leaving Calendar unchanged.
