@@ -22,7 +22,9 @@ with sync_playwright() as pw:
     f=root/(u.path.strip('/') or 'index.html');return r.fulfill(path=f) if f.is_file() else r.fulfill(status=404)
    c.route('**/*',route)
    if seed:c.add_init_script('for(const [k,v] of Object.entries('+json.dumps(seed)+'))if(!localStorage.getItem(k))localStorage.setItem(k,JSON.stringify(v));')
-   p=c.new_page();p.clock.set_fixed_time(datetime(2026,12,15,12,tzinfo=timezone.utc));p.goto(URL+'#library');return c,p
+   p=c.new_page();p.clock.set_fixed_time(datetime(2026,12,15,12,tzinfo=timezone.utc));p.goto(URL+'#library');
+   if p.locator('#entry-manual').is_visible():p.locator('#entry-manual').click()
+   expect(p.locator('#s-library')).to_be_visible();return c,p
   def export(p,verb):
    with p.expect_download() as r:p.get_by_role('button',name=verb).press('Enter')
    f=Path(r.value.path()).read_bytes();assert f.startswith(b'\xef\xbb\xbf');return f

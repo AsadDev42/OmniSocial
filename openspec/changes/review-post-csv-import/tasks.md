@@ -1,0 +1,3 @@
+- [x] Keep physical source line references through blank and quoted multiline rows.
+- [x] Preview exact destination, date, time zone, caption and row-specific diagnostics without modifying the queue.
+- [x] Verify cancel, duplicate rows, zero accepted rows, paging, reload, concurrent change and unchanged brands CSV.
