@@ -40,3 +40,4 @@ This is the cumulative OmniSocial decision log, scoped to the product; no person
 - Calendar is a direct mobile destination. WhatsApp remains available in More. Prior references to Plan as the mobile Calendar parent are superseded.
 Calendar preservation check, Dec 15. Keep the existing phone date-to-Queue path and desktop post-to-editor path. Reconcile both against the same saved record when changing Compose.
 Dec 15. Applied the requested complete navigation journey to the connection handoff. Each confirmed account must be visible in Accounts and selectable in Compose. Sample handles must not appear as verified connections.
+Dec 15. Full-flow review found that Queue required a duplicate local record after server connection. Keep a confirmed server-only account usable across Compose and Queue while preserving the original local planner.

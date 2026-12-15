@@ -1188,6 +1188,15 @@ function teamStatusBlock(p,next){
   if(role==="viewer")return "You have view-only access to this workspace.";
   return "Workspace permissions are not loaded.";
 }
+function canUseReadyAccount(platform,handle,scope=null){
+  if(!backend.token||isManualConnection(platform))return true;
+  if(scope&&Number(scope)!==Number(workspaceId))return false;
+  return !!handle&&accountConnectionStatus(platform,handle)==="connected";
+}
+function queueAccountAvailable(p){
+  if(!canUseReadyAccount(p.platform,p.account,p.workspace_id))return false;
+  return !!savedPostAccount(p)||!!(backend.token&&connFor(p.platform,p.account)?.status==="connected");
+}
 function savedPostAccount(p){
   return p.account?PLATFORMS.find(a=>basePlatform(a.name)===p.platform&&sameAccount(a.user,p.account)):null;
 }
@@ -2066,7 +2075,7 @@ async function addPostInner(){
   const keepingPosted=editId&&posts.some(p=>p.id===editId&&p.status==="posted"&&p.platform===plat&&sameAccount(p.account,accountEl.value));
   if((statusVal==="ready"||(statusVal==="posted"&&!keepingPosted))&&(!accountEl.value||accountEl.selectedOptions[0]?.dataset.missing==="true"))
     return fieldError("Select an available account before changing the publishing status.",accountEl);
-  if(statusVal==="ready"&&backend.token&&!isManualConnection(plat)&&accountConnectionStatus(plat,accountEl.value)!=="connected")
+  if(statusVal==="ready"&&!canUseReadyAccount(plat,accountEl.value,document.getElementById("p-workspace").value))
     return fieldError("Connect this account in Accounts before marking the post ready. You can still save a draft.",accountEl);
   if(statusVal==="ready"&&!dateVal)return fieldError("Choose a date before marking the post ready.",document.getElementById("p-date"));
   const scheduleInput={date:dateVal,time:timeVal,timezone:document.getElementById("p-tz").value||"Asia/Karachi"};
@@ -2523,6 +2532,7 @@ async function decideTeamReview(id,decision,button){
     const label=p.platform+(p.account?" ("+p.account+")":"");
     const payload={decision};
     if(decision==="approve"){
+      if(!canUseReadyAccount(p.platform,p.account,p.workspace_id))return toast("Open the matching workspace and connect this account before approving.");
       const mediaIssue=readyMediaIssue(p);if(mediaIssue)return toast(mediaIssue);
       if(!p.date||!p.time||!p.account)return toast("Open Review post and choose an account, date and time before approving.");
       const issue=clockProblem(p);if(issue)return toast(issue);
@@ -2569,9 +2579,10 @@ async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toa
   if(blocked)return toast(blocked);
   if(p.workspace_id&&p.status==="review")return decideTeamReview(id,"approve");
   if(p.status==="posted"&&!(await askConfirm("Move this published post back to draft? Existing repeat copies will not change.")))return;
+  if(next==="ready"&&!canUseReadyAccount(p.platform,p.account,p.workspace_id))return toast("Connect this account in its workspace before marking the post ready.");
   if(next==="ready"){const mediaIssue=readyMediaIssue(p);if(mediaIssue)return toast(mediaIssue);}
   if(next==="ready"&&!p.date)return toast("Edit the post and choose a date before marking it ready.");
-  if(next==="ready"&&isLocalPersonalPost(p)&&!savedPostAccount(p))return toast("Choose an available account in Edit before marking this post ready.");
+  if(next==="ready"&&isLocalPersonalPost(p)&&!queueAccountAvailable(p))return toast("Choose an available account in Edit before marking this post ready.");
   const issue=clockProblem(p);if(issue&&["ready","posted"].includes(next))return toast(issue);
   if(["ready","posted"].includes(next)&&captionLength(p.platform,effectiveVariant(p))>(LIMITS[p.platform]||70000))return toast("The caption is too long for "+p.platform+". Shorten it or add a platform caption before marking it "+STATUS_LABEL[next]+"."); /* Cycle 29 (740) */
   if(["ready","posted"].includes(next)&&charCount(p.comment||"")>Math.min(5000,LIMITS[p.platform]||5000))return toast("The first comment is too long for "+p.platform+". Shorten it before marking the post "+STATUS_LABEL[next]+"."); /* Cycle 28 (722) */
@@ -2580,11 +2591,11 @@ async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toa
   if(next==="posted"&&p.date&&postDueMs(p)>Date.now())return toast("This post is scheduled for a future time. Mark it posted after publication."); /* Cycle 27 (692) */
   if(next==="posted"){
     if(p.server_id&&!p.workspace_id)return toast("This is a synced post. Check its delivery status before recording it as posted.");
-    if(isLocalPersonalPost(p)&&!savedPostAccount(p))return toast("Choose an available account in Edit before recording publication.");
+    if(isLocalPersonalPost(p)&&!queueAccountAvailable(p))return toast("Choose an available account in Edit before recording publication.");
     const beforeConfirm=JSON.stringify(p);
     if(!(await askConfirm(postedConfirmation(p),{safeDefault:true})))return;
     if(posts.find(x=>x.id===id)!==p||JSON.stringify(p)!==beforeConfirm
-      ||(isLocalPersonalPost(p)&&!savedPostAccount(p)))
+      ||(isLocalPersonalPost(p)&&!queueAccountAvailable(p)))
       return toast("This post changed. Review it before recording publication.");
   }
   if(p.workspace_id&&p.server_id){
@@ -6772,7 +6783,7 @@ function bulkPostBlock(p){
   if(!isLocalPersonalPost(p))return "team or synced posts";
   if(isMessageOnly(p.platform))return "WhatsApp messages; use WhatsApp Automation";
   if(p.status!=="ready")return "not Ready";
-  if(!savedPostAccount(p))return "missing or unavailable account";
+  if(!queueAccountAvailable(p))return "missing or unavailable account";
   if(clockProblem(p))return "ambiguous or invalid schedule";
   if(p.date&&(p.date>todayInTz(p.timezone)||postDueMs(p)>Date.now()))return "scheduled in the future";
   if(captionLength(p.platform,effectiveVariant(p))>(LIMITS[p.platform]||70000))return "over the character limit";
@@ -6829,7 +6840,7 @@ async function bulkStatus(status){
     if(status==="posted"&&p.date&&(p.date>todayInTz(p.timezone)||(p.time&&postDueMs(p)>Date.now()))){skipped++;skipWhy.future++;return;} /* Cycle 13 (352) + 15 (399) + Cycle 27 (692) */
     const wasPosted=p.status==="posted";
     if(status==="ready"&&clockProblem(p)){skipped++;skipWhy.time++;return;}
-    if(status==="ready"&&!savedPostAccount(p)){skipped++;skipWhy.account++;return;}
+    if(status==="ready"&&!queueAccountAvailable(p)){skipped++;skipWhy.account++;return;}
     // An overdue draft requires an explicit decision on the individual post.
     if(status==="ready"&&postDueMs(p)<=Date.now()){skipped++;skipWhy.overdue++;return;} /* Cycle 25 (660) */
     p.status=status;done++;
@@ -7483,7 +7494,7 @@ async function applyTryIt(){
       if(isMessageOnly(name)){issues.push(name+" is for messages, not queue posts");continue;}
       const account=availableRecipients(name).find(handle=>sameAccount(handle,recipients[name]));
       if(!account){issues.push(name+" needs an available account");continue;}
-      if(data.status==="ready"&&backend.token&&!isManualConnection(name)&&accountConnectionStatus(name,account)!=="connected"){
+      if(data.status==="ready"&&!canUseReadyAccount(name,account)){
         issues.push(name+" needs a confirmed connection");continue;
       }
       const caption=captionChoice(name,data.text,data.variants).text;
