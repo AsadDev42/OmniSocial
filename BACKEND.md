@@ -4,7 +4,9 @@ The browser app runs without this service. Run the Node.js backend for authentic
 
 ## Local setup
 
-Requires Node.js 22.5 or later and npm. In the repo:
+Requires npm and Node.js 22.13+ on the 22.x line, or Node.js 24+.
+Earlier 22.x releases require an SQLite flag and lack the SQLite function API
+used by this app. In the repo:
 
 ```sh
 cd backend
@@ -21,3 +23,38 @@ Use `backend/.env.example` as the configuration reference. Keep the secret, prov
 - Team roles and invitations are described in the [workspace guide](CONNECT-TEAM.md). Read the [optional publishing guide](MCP-CONNECT.md) before adding a provider. The [WhatsApp companion](WHATSAPP-TOOL.md) runs separately.
 
 Before any existing hosted deployment, back up the SQLite database and verify migrations on staging. Configured keys, a passing health check, and isolated test fixtures do not prove live delivery or production readiness.
+
+## Team Carousel release checklist
+
+1. **Verify the machine.** Use a supported Node.js version (the release smoke
+   was exercised on Node 22.13.0 and 24.24.0 on Linux x64). From `backend/` run
+   `npm ci --omit=dev`; do not omit the platform's optional Sharp binaries.
+   Run `npm run smoke:carousel-release` on the intended runtime. It boots the
+   actual server in production mode with a disposable SQLite database,
+   verifies restart and a consistent SQLite snapshot restored to a second
+   database, and checks Viewer permissions and ordered original downloads.
+   It does not read the real `.env`, connect providers, or test a hosted URL.
+2. **Verify durable storage.** Set `DATABASE_PATH` to an absolute path on a
+   mounted, writable persistent volume. Keep the SQLite database and its WAL
+   and SHM files on that same volume. Use a single writer service unless the
+   storage and concurrency architecture has been tested separately.
+   Browser JSON exports do **not** back up Team Carousel original files.
+3. **Configure safe staging.** Run with `NODE_ENV=production`, HTTPS at the
+   host or trusted proxy, explicit `CORS_ORIGINS`, and stable JWT and token
+   encryption secrets. Keep secrets in protected configuration. Keep
+   provider, email and WhatsApp credentials unset during this check. Create
+   the test users while registration is open, then close registration if
+   staging is invite-only. Use synthetic data only.
+4. **Run the hosted product journey.** Verify allowed-origin access from
+   **Settings → Server settings**, then use separate Owner and Viewer
+   sessions. In **Queue → Team carousel media**, upload two images, reorder
+   and save. Preview and download both as Viewer. An unrelated workspace
+   must not see the manifest or originals. Restart the actual hosted service,
+   sign in again, and compare slide order and downloaded bytes. Confirm the
+   post stays Draft and requires a separate publication verification.
+5. **Prove a real restore.** Take a consistent SQLite snapshot using the
+   SQLite backup API or `VACUUM INTO`, not a raw copy of a live database.
+   Keep an encrypted off-host copy and protect the runtime secrets separately.
+   Restore into an isolated service, never over the running database, and
+   repeat the Viewer test. Document the rollback window and validated
+   restore steps before deploying to production.

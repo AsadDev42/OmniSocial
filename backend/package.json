@@ -11,10 +11,11 @@
     "mcp": "node mcp-server.js",
     "test": "node scripts/run-tests.cjs",
     "test:user100": "OMNI_QUIET_LOG=1 node scripts/user100.js",
-    "test:isolated": "node scripts/run-tests.cjs --isolated"
+    "test:isolated": "node scripts/run-tests.cjs --isolated",
+    "smoke:carousel-release": "node scripts/smoke-carousel-release.cjs"
   },
   "engines": {
-    "node": ">=22.5"
+    "node": "^22.13.0 || >=24.0.0"
   },
   "dependencies": {
     "express": "^4.19.2",

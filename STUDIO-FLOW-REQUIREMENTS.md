@@ -39,7 +39,7 @@ no feature, data format, or route is intentionally removed.
 
 ## Reproduce the local acceptance checks
 
-Use Node.js 22.5 or later, the backend dependencies, Python Playwright and a matching Chromium executable. Run from the repository root. Set an explicit port for the loopback server and each script that reads it; their individual defaults are not all the same. Use only synthetic accounts and data.
+Use Node.js 22.13+ on the 22.x line, or Node.js 24+, the backend dependencies, Python Playwright and a matching Chromium executable. Run from the repository root. Set an explicit port for the loopback server and each script that reads it; their individual defaults are not all the same. Use only synthetic accounts and data.
 
 For static browser checks, the scripts serve their own fixture via request interception:
 

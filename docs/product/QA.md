@@ -155,3 +155,15 @@ Run scripts/qa_hosted_carousel_originals.py against real disposable loopback SQL
 - Backend test discovery includes the direct-publisher and MCP setup tests previously skipped by the static list. Only `*.test.js` files are counted, not fixture helpers. Real loopback and the optional in-process suite remain distinct from hosted or provider verification.
 - Not ready for a hosted release until the deployment runtime is verified with the pinned decoder and persistent SQLite storage. Larger images, video and external publishing remain outside this chunk.
 - Team Carousel in-place preview: mobile keyboard can open a selected PNG; switching preview shows only one image, and reordering updates its slide number. Viewer preview after reload uses the authorized original endpoint; closing it removes the image. External HTTPS references still open only on an explicit link click.
+
+### Local release-process check: Team Carousel
+
+- `npm run smoke:carousel-release` starts the normal entry point in production
+  mode with synthetic users and no provider configuration. On Linux x64
+  (Node 22.13.0 and 24.24.0, Sharp 0.35.6/libvips 8.18.8), saved order and exact bytes
+  survived both process restart and snapshot restore. Viewer downloads
+  stayed read-only, unauthenticated and unrelated sessions were denied,
+  allowed-origin CORS worked, and the post remained Draft.
+- Replaced the Render Free launch path for shared data. Its temporary disk
+  does not preserve the database or originals. Live HTTPS, mounted storage,
+  and backup/restore at the actual host are still release gates.
