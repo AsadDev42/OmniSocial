@@ -5286,6 +5286,8 @@ function importData(input){
       +(replaced.length?" This replaces "+replaced.join(", ")+".":"")
       +(dropped?" "+plural(dropped,"invalid or duplicate record","invalid or duplicate records")+" will be skipped.":"")
       +(attachmentCount?" Includes "+plural(attachmentCount,"device attachment","device attachments")+".":"")
+      +((restoredPosts.some(post=>post.media_items?.some(item=>item.assetId))||preferences["sm-media-library"]?.some(item=>item?.assetId))
+        ?" Full-resolution files stored on the original device are not included. Only saved previews and links can transfer.":"")
       +(teamIgnored?" "+plural(teamIgnored,"Team post is","Team posts are")+" excluded.":"")
       +(draftDeferred?" The Personal draft will be skipped. To restore it, cancel and switch the Composer to Personal first.":"")
       +(paused?" "+plural(paused,"queued post returns","queued posts return")+" as drafts.":"")

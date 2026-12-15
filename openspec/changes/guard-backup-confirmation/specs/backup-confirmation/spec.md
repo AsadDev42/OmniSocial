@@ -10,3 +10,10 @@ Restore SHALL name the module categories it will replace, SHALL refuse confirmat
 #### Scenario: Partial backup
 - **WHEN** a backup contains Contacts and no bio links
 - **THEN** Contacts are restored after confirmation without touching bio links, even if they are newer than this tab's in-memory copy.
+
+### Requirement: Device media portability disclosure
+Settings SHALL disclose that a JSON backup does not contain originals stored separately on the device.
+
+#### Scenario: Restore includes original-media references
+- **WHEN** a backup includes a local Carousel or Library entry referring to a device-stored original
+- **THEN** confirmation explains that saved previews and links can transfer but the original files are not included.
