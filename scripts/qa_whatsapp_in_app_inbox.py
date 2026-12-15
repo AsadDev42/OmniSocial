@@ -90,6 +90,17 @@ try:
                 expect(thread).to_contain_text("<strong>Can I get an update?</strong>")
                 expect(thread).to_contain_text("Received")
                 expect(thread.locator("strong")).to_have_count(0)
+                if role == "owner":
+                    p.locator("#wa-reply-text").fill("Synthetic dry-run receipt")
+                    p.locator("#wa-reply-send-btn").click()
+                    expect(thread).to_contain_text("Test reply (not sent)")
+                    p.reload()
+                    expect(picker.locator("option[value='1']")).to_have_count(1)
+                    picker.select_option("1")
+                    p.get_by_role("button", name="Browser QA contact", exact=False).click()
+                    expect(thread).to_contain_text("Test reply (not sent)")
+                    assert "stub-msg-" not in p.evaluate("localStorage.getItem('sm-wa-service-meter') || ''")
+
                 takeover = p.locator("#wa-takeover-btn")
                 expect(takeover).to_have_text("Resume automation")
                 takeover.click()
@@ -116,7 +127,7 @@ try:
                 expect(thread).to_be_empty()
                 assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
             writes = [(method, path) for method, path in calls if method != "GET"]
-            assert calls and (not writes if role == "viewer" else len(writes) == 2 and all(path.endswith("/takeover") for _, path in writes))
+            assert calls and (not writes if role == "viewer" else len(writes) == (3 if role == "owner" else 2) and sum(path.endswith("/takeover") for _, path in writes) == 2 and sum(path.endswith("/reply") for _, path in writes) == (1 if role == "owner" else 0))
             print(width, role, "PASS real local Inbox HTTP", flush=True)
             ctx.close()
 finally:

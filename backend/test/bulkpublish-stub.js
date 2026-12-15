@@ -1,11 +1,18 @@
-// Test stub: BulkPublish MCP ka sahi contract wala jawab har tool par.
-// list_channels -> channels, create_post -> draft id, publish_post ->
-// published. Handle field jaan boojh kar nahi hai (asal shakl confirm
-// nahi), har platform ka aik hi channel hai.
+// Synthetic provider replies for scheduler tests. Named positive fixtures
+// describe exact test identities. Missing/mismatched identities are tested
+// separately and must never be inferred from a single same-platform channel.
 const PLATFORM_KEYS = ['instagram', 'facebook', 'linkedin', 'youtube',
   'tiktok', 'x', 'threads', 'pinterest', 'snapchat', 'telegram',
   'discord', 'gmb', 'bluesky', 'mastodon', 'tumblr'];
-const CHANNELS = PLATFORM_KEYS.map((platform, i) => ({ channelId: 100 + i, platform }));
+const CHANNELS = [
+  ...PLATFORM_KEYS.map((platform, i) => ({
+    channelId: 100 + i, platform,
+    ...(platform === 'instagram' ? { handle: '@pixel_2tech' }
+      : platform === 'tiktok' ? { handle: '@edit20' } : {}),
+  })),
+  { channelId: 151, platform: 'instagram', handle: '@x' },
+  { channelId: 152, platform: 'instagram', handle: '@pixel' },
+];
 
 function bulkpublishResponse(body) {
   const name = body && body.params && body.params.name;

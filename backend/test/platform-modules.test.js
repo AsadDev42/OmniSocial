@@ -321,7 +321,10 @@ test('app.js exports & validates all new personal backup keys and keeps WhatsApp
 test('backend/src/whatsapp-inbox.js write endpoints (/assign, /takeover, /reply) enforce workspace roles, validation, and revocation', async (t) => {
   const db = openDb(':memory:');
   const upstreamCalls = [];
-  let replyHandler = () => Response.json({ id: 'wa_msg_1', status: 'sent', timestamp: '2026-12-14T18:30:00Z' });
+  let replyHandler = (_url, opts) => Response.json({
+    ok: true, conversationId: 'thread-9', mode: JSON.parse(opts.body).mode,
+    id: 'wa_msg_1', status: 'sent', timestamp: '2026-12-14T18:30:00Z', dryRun: false, engine: 'cloud-api',
+  });
   let companionMuted = false;
   const serviceKey = 'platform-modules-whatsapp-key-32chars';
 
@@ -466,7 +469,8 @@ test('backend/src/whatsapp-inbox.js write endpoints (/assign, /takeover, /reply)
   assert.equal(tplReply.status, 201);
   const receipt = await tplReply.json();
   assert.equal(receipt.mode, 'template');
-  assert.equal(receipt.status, 'sent');
+  assert.equal(receipt.status, 'accepted');
+  assert.equal(receipt.dryRun, false);
   assert.equal(receipt.id, 'wa_msg_1');
   const takeoverCalls = upstreamCalls.filter((c) => c.opts.method === 'POST' && c.url.endsWith('/takeover'));
   assert.equal(takeoverCalls.length, 2, 'pause and resume both forward POST /takeover to companion');

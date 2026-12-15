@@ -191,7 +191,7 @@ describe("OmniSocial companion inbox (real HTTP)", () => {
         kind: "text",
         mode: "text",
         body: "Thanks for reaching out!",
-        status: "sent",
+        status: "dry_run",
         timestamp: expect.any(String),
         dryRun: true,
         engine: "stub",
@@ -217,7 +217,7 @@ describe("OmniSocial companion inbox (real HTTP)", () => {
         mode: "template",
         templateName: "follow_up_check_in",
         body: "Hi! Checking in on your request.",
-        status: "sent",
+        status: "dry_run",
         dryRun: true,
         engine: "stub",
       });
@@ -233,7 +233,7 @@ describe("OmniSocial companion inbox (real HTTP)", () => {
         mode: "template",
         templateName: "order_ready",
         body: "[template:order_ready]",
-        status: "sent",
+        status: "dry_run",
       });
 
       expect(stub.sent).toEqual([
@@ -244,6 +244,7 @@ describe("OmniSocial companion inbox (real HTTP)", () => {
       ]);
 
       const { messages } = await (await req(`${path}/${id}/messages`)).json();
+      expect(messages.every((m: { status: string }) => m.status === "dry_run")).toBe(true);
       expect(messages.map((m: { id: string; direction: string; body: string }) => [m.id, m.direction, m.body])).toEqual([
         ["stub-msg-1", "outbound", "Thanks for reaching out!"],
         ["stub-msg-2", "outbound", "Sending details now."],
@@ -288,7 +289,7 @@ describe("OmniSocial companion inbox (real HTTP)", () => {
           id: "wamid.LIVE1",
           dryRun: false,
           engine: "cloud-api",
-          status: "sent",
+          status: "accepted",
         });
         expect(graphCalls[0].url).toBe("https://graph.facebook.com/v26.0/10987654321/messages");
 

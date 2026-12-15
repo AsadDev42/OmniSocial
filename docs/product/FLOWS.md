@@ -48,3 +48,8 @@ Dec 15. A workspace manager opens Queue, chooses More and Share with client, con
 - Public website → Compare → Platforms → Accounts: learn where the product fits before opening it. Source-linked comparisons describe jobs, not quotes or unsupported feature parity.
 - Overview → View chart data: each bar/table row keeps the exact account or platform-total scope and the source of its saved analytics record.
 - Personal local Carousel → standalone Queue records → reload and edit retains ordered assets and per-destination captions. Linked destination posts can be edited independently. The current server schema cannot carry local multi-slide attachments; the app pauses personal browser sync while such posts are present rather than silently sending or replacing partial records.
+
+### Exact delivery acknowledgement and launch guides
+- Scheduler → BulkPublish channel discovery → exact verified ID or explicit provider handle/username → create/submit. A lone platform match, a missing identity, or a display-name-only match stops before submission.
+- WhatsApp reply → matching companion receipt → known draft/test, accepted, or delivered/read state. A test reply survives reload as "Test reply (not sent)" and does not count toward live usage. Unconfirmed receipts direct the operator to refresh before retrying.
+- Campaigns → AI Agents & MCP → enter the actual local account ID before copying configuration. Public Guides → MCP and automation explains the optional local data server separately from the publishing provider. Changelog reports released browser features and links to the actual merged work.
