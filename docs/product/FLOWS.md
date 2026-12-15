@@ -33,3 +33,9 @@ Dec 15. A workspace manager opens Queue, chooses More and Share with client, con
 - Contacts: set stage or search → select from matching contacts only → clear filters to restore all records. A no-match result shows no editable contact.
 - WhatsApp local mode: open a thread → write → Save draft → reopen that same thread to resume. A different conversation starts with its own draft or a blank form. Saving does not add a timeline message or trigger delivery.
 - Anonymous client review: open link → if retrieval fails temporarily, retry without showing decision controls → record feedback → if refresh then fails, show that the submitted decision was saved instead of asking for a second submission. Expired/revoked links still show no post.
+
+### PR #5 continuation: reuse and local-only drafts
+- Library → Use in Compose: if there is already an attachment, confirm replacement; cancel keeps the original and remains in Library. Confirm replaces the attachment, not the caption. A stored local file can be restored in the same browser.
+- Outreach → Manual Inbox: recording that a reply was already sent does not reopen a closed record. The Closed filter still shows it after reload; only explicit Reopen changes its state. This log never sends a message.
+- Campaigns → AI DM assistant: built-in rules make no model request; Ollama is optional and loopback only after opt-out and escalation checks. Keyed cloud mode stays unavailable until server-side setup exists. The old browser key container is cleared without reading it; do not enter provider keys in the browser.
+- Sites & Funnels: Save version creates the next version number even when the oldest snapshot drops from the 20-item history. Restore keeps the active editor page if it exists in the chosen version. Browser storage failures do not discard current edits or advertise a successful restore.

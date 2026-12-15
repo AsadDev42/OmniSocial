@@ -46,3 +46,6 @@ Dec 15. Following the end-to-end navigation requirement, preserve caption text o
 Dec 15. Applied the full-journey requirement to anonymous client review. A client decision must be visibly distinct from permission to schedule or publish.
 
 Dec 15. Resumed the existing Work plan from PR #5. Tested follow-ups were added to the same draft while preserving Calendar, and linked workflow, plan, feedback and QA records distinguish checked fixes from open release gates.
+
+Dec 15. Continued the same PR from the last checked work. Preserved Calendar and the approved theme. Applied the owner's browser-secret boundary to AI drafting, and kept Library replacement and manual Inbox status changes explicit rather than silent.
+- Sites rollback follows the same no-silent-data-loss rule: retain the selected page and do not show success on a rejected browser storage write.

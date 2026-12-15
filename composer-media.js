@@ -2169,13 +2169,20 @@
       const lib = loadLibrary();
       if (useBtn) {
         const item = lib.find(x => x.id === useBtn.dataset.libCompose);
-        if (!item) return;
-        const slide = await slideFromLibraryItem(item);
-        slides = [slide];
-        activeIdx = 0;
-        syncPrimaryMedia();
-        if (typeof openSection === "function") openSection("composer");
-        notify("Attached in Compose");
+        if (!item || useBtn.disabled) return;
+        useBtn.disabled = true;
+        try {
+          if ((slides.length || $("p-media")?.value.trim()) &&
+              !(await askConfirm("Replace the current attachment or slides in Compose with this file? Your caption will stay unchanged.", { safeDefault: true }))) return;
+          const slide = await slideFromLibraryItem(item);
+          slides = [slide];
+          activeIdx = 0;
+          syncPrimaryMedia();
+          if (typeof openSection === "function") openSection("composer");
+          notify("Attached in Compose");
+        } finally {
+          useBtn.disabled = false;
+        }
       } else if (dlBtn) {
         const item = lib.find(x => x.id === dlBtn.dataset.libDl);
         if (item) await downloadFullAsset(item.assetId, item.src, item.name);

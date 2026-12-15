@@ -4541,7 +4541,7 @@ function renderInbox(){
   el.innerHTML=list.length?shownIn.map(x=>`<div class="item" data-inbox-id="${numId(x.id)}"><div class="main">
     <div class="meta"><span>${esc(x.platform)}${x.account?" — "+esc(x.account):" — account not recorded"}</span>${x.sender?`<span>${esc(x.sender)}</span>`:""}
     <span>${esc(INBOX_TYPES[x.message_type]||"Unspecified")}</span><span>${esc(x.received_at)}</span>
-    <span class="badge ${x.reply_confirmed?"posted":x.status==="replied"&&!x.reply_confirmed?"due":x.status==="closed"?"closed":"ready"}">${inboxLabel(x)}</span></div>
+    <span class="badge ${x.status==="closed"?"closed":x.reply_confirmed?"posted":x.status==="replied"?"due":"ready"}">${inboxLabel(x)}</span></div>
     <div class="text">${esc(x.message)}</div>
     ${x.reply?`<div class="desc mt2">${x.reply_confirmed?"Reply recorded as sent":"Reply draft"}: ${esc(x.reply)}</div>`:""}</div>
     <div class="acts acts-center">
@@ -4591,7 +4591,8 @@ async function recordInboxReply(id){
   const before=JSON.stringify(x);
   if(!(await askConfirm("Have you already sent this reply to "+x.sender+" on "+x.platform+" ("+x.account+")? This only updates the record. OmniSocial will not send it.",{safeDefault:true})))return;
   if(!inbox.includes(x)||JSON.stringify(x)!==before)return toast("The reply changed. Check it before recording.");
-  x.status="replied";x.reply_confirmed=true;
+  if(x.status!=="closed")x.status="replied";
+  x.reply_confirmed=true;
   if(!store.set("sm-inbox",inbox)){Object.assign(x,JSON.parse(before));return;}
   renderInbox();renderNavCounts();toast("Marked as sent manually. Delivery was not verified.");
 }

@@ -86,3 +86,6 @@ Dec 15. Client review displays expiry in the browser time zone and wraps mobile 
 
 ### Dec 15 — PR #5 continuation
 Completed four scoped fixes on the draft: narrow-header and keyboard Analytics navigation, Contacts filter ownership, local WhatsApp draft isolation, and anonymous client-review recovery after temporary service errors. Separate Chromium journey coverage and the unchanged Calendar boundary are listed in QA. Full product acceptance and hosted integration remain open; no merge or release.
+
+### Dec 15 — continued local workspace journeys
+Verified Library attachment replacement and restoration, Manual Inbox closed-state behavior, and the AI DM assistant's browser-secret and loopback boundary. The browser no longer offers provider password fields; Groq and Cloudflare are labelled as needing future server setup. Runtime evidence is in QA. These are local workflow checks, not live social messaging, cloud AI certification, or launch clearance.

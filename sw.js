@@ -1,7 +1,7 @@
 /* OmniSocial offline cache: app shell only, no data leaves the browser.
    API requests are never cached and never intercepted: backend data must
    always come fresh from the network (or fail honestly when offline). */
-const CACHE = "omnisocial-v41-r53"; /* Full platform modules, Buffer/Postiz parity, unslop & humanizer polish, network-first shell. */
+const CACHE = "omnisocial-v41-r54"; /* Full platform modules, Buffer/Postiz parity, unslop & humanizer polish, network-first shell. */
 /* Shell ki har file aik hi dafa: "./" aur "./website/" directory entries
    duplicate theen (wahi index.html dobara), hata di hain. */
 const SHELL = ["./index.html", "./app.css", "./app.js", "./workspace.css", "./workspace.js", "./modules.css", "./shell-chrome.css", "./shell-chrome.js", "./site-preview.css", "./whatsapp-inbox.js", "./composer-media.js", "./contacts-crm.js", "./competitors.js", "./sites-funnels.js", "./campaigns-ai.js", "./favicon.svg", "./favicon.ico", "./favicon-32x32.png", "./apple-touch-icon.png", "./brand/icon.svg", "./brand/icon-light.svg", "./brand/icon-dark.svg", "./brand/omnisocial.svg", "./brand/omnisocial-dark.svg", "./backend/vendor/x-text.js", "./backend/vendor/post-clock.js", "./backend/vendor/post-media.js", "./theme.js", "./design-tokens.css", "./vendor/design/lucide-nav.svg", "./preview.css", "./help.html", "./help.css", "./manifest.webmanifest", "./manifest-light.webmanifest",
