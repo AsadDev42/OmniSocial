@@ -1757,7 +1757,7 @@ function paintTzHint(){
   el.textContent=date?(clockProblem(schedule)||("Schedule: "+date+" · "+scheduleLabel(schedule)))
     :"Scheduled times use "+tz+". If no time is set, Ready posts use 09:00.";
 }
-function resetComposerSettings(){
+function resetComposerSettings({keepDraftSlides=false}={}){
   draftMediaNeedsReattach=false;
   localMediaName="";mediaRevision++;
   // Post save ke baad agli post chup chaap purani setting mein na jaye:
@@ -1770,7 +1770,7 @@ function resetComposerSettings(){
   extraVariantsCache={};renderExtraVariants({});
   const typeEl=document.getElementById("p-type");if(typeEl)typeEl.value="post";
   const fileEl=document.getElementById("p-media-file");if(fileEl)fileEl.value="";
-  if(window.OmniComposerMedia)window.OmniComposerMedia.clear();
+  if(window.OmniComposerMedia)window.OmniComposerMedia.clear({keepDraftSlides});
   const wsEl=document.getElementById("p-workspace");if(wsEl){wsEl.value="";wsEl.dataset.draftScope="";}
   renderComposerAssignee("");
   try{localStorage.removeItem("sm-composer-workspace")}catch(e){}
@@ -2007,8 +2007,14 @@ function switchComposerDraftScope(){
   if(draft)toast(target?"Workspace draft restored.":"Personal draft restored.");
 }
 function restoreStashOrClear(stash){
-  resetComposerSettings();
-  if(stash&&draftHasContent(stash)){applyComposerDraft(stash);saveComposerDraft();return true;}
+  const restoreSlides=!stash?.workspace&&stash?.draftSlides?.items?.length;
+  resetComposerSettings({keepDraftSlides:Boolean(restoreSlides)});
+  if(stash&&draftHasContent(stash)){
+    applyComposerDraft(stash);
+    if(restoreSlides)window.OmniComposerMedia?.restoreDraftState(stash.draftSlides);
+    saveComposerDraft();
+    return true;
+  }
   clearComposerDraftStorage();
   document.getElementById("p-text").value="";
   updateCount();renderPreview();paintDraftState();paintComposerReview();renderNavCounts();
@@ -2403,7 +2409,10 @@ async function editPost(id){
     openSection("composer");document.getElementById("p-text").focus();return;
   }
   if(composerEditChanged()&&!(await askConfirm("Leave the post you are editing and open this one? Unsaved changes to the current post will be lost.",{safeDefault:true})))return;
-  if(!editId)preEditDraft=collectComposerDraft();
+  if(!editId){
+    preEditDraft=collectComposerDraft();
+    if(!preEditDraft.workspace)preEditDraft.draftSlides=window.OmniComposerMedia?.captureDraftState();
+  }
   fieldError("");
   editId=id;document.getElementById("cancel-edit").hidden=false;
   document.getElementById("add-post-btn").textContent="Save changes";
