@@ -33,6 +33,10 @@ with sync_playwright() as pw:
   def route(r):
    u=urlparse(r.request.url)
    if u.netloc!=urlparse(URL).netloc:external.append(u.geturl());return r.abort()
+   # Seed the connection gate only. All workspace and post data uses the real loopback API.
+   if u.path == '/api/connections':
+    return r.fulfill(json={'workspace_id':ws,'role':'owner','connections':[
+     {'platform':'Instagram','status':'connected','provider':'fixture-only','handle':'@qa_primary'}]})
    if u.path.startswith('/api/'):return r.continue_()
    f=root/(u.path.strip('/') or 'index.html');return r.fulfill(path=f) if f.is_file() else r.fulfill(status=404)
   c.route('**/*',route)
@@ -58,6 +62,19 @@ with sync_playwright() as pw:
   expect(first_card.locator('.cal-caption')).to_have_text('Exact synthetic January card 11')
   assert first_card.evaluate("""e => e.querySelector('.cal-caption').getBoundingClientRect().bottom
                                   <= e.querySelector('.cal-post-meta').getBoundingClientRect().top""")
+  l('#cal-ig-grid-toggle').click()
+  feed=l('#cal-ig-grid-panel')
+  feed.get_by_label('Preview account').select_option(label='Instagram · @qa_primary')
+  tiles=feed.locator('[data-ig-tile]')
+  expect(tiles).to_have_count(6)
+  assert all(t for t in tiles.evaluate_all("(tiles)=>tiles.map(t=>!t.getAttribute('aria-label').includes('January card 20'))"))
+  l('#cal-workspace').select_option('personal')
+  expect(tiles).to_have_count(0)
+  feed.get_by_label('Preview account').select_option(label='Instagram · @qa_primary')
+  expect(tiles).to_have_count(3)
+  expect(tiles.filter(has_text='Exact synthetic January card 11')).to_have_count(0)
+  l('#cal-ig-grid-toggle').click()
+  l('#cal-workspace').select_option(str(ws))
   first.locator('.day-more').click()
   scoped=l('#posts .item[data-post-id]')
   expect(scoped).to_have_count(6)
