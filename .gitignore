@@ -32,3 +32,4 @@ skills-lock.json
 *.jks
 .DS_Store
 Thumbs.db
+.vercel/

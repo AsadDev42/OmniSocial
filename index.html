@@ -98,14 +98,14 @@
 <div class="entry-copy">
 <p id="entry-context" class="meta-text"></p>
 <h1 id="entry-title" tabindex="-1">Connect your accounts</h1>
-<p class="sub" id="entry-description">Sign in and connect a channel to start planning posts.</p>
+<p class="sub" id="entry-description">Sign in and connect a channel to start planning posts</p>
 <div class="row">
 <button type="button" class="btn" id="entry-start">Sign in or create account</button>
 <a class="ghost" href="help.html">Setup guide</a>
 </div>
 </div>
 <ol class="entry-steps">
-<li><b>Sign in</b><span>Use your OmniSocial workspace.</span></li>
+<li><b>Sign in</b><span>Use your OmniSocial workspace</span></li>
 <li><b>Connect a channel</b><span>Approve access with the provider. Add more channels one at a time.</span></li>
 <li><b>Invite teammates</b><span>Optional. You can work on your own.</span></li>
 </ol>
@@ -139,7 +139,7 @@
 <div class="workspace-setup" id="onboard"></div>
 
 <section class="workspace-surface workspace-secondary" aria-labelledby="follow-up-title">
-<div class="workspace-surface-head"><div><h2 id="follow-up-title">Follow-ups due</h2><p>Review conversations that need a reply.</p></div><button type="button" class="plain" data-outreach-due>View due</button></div>
+<div class="workspace-surface-head"><div><h2 id="follow-up-title">Follow-ups due</h2><p>Review conversations that need a reply</p></div><button type="button" class="plain" data-outreach-due>View due</button></div>
 <div class="list" id="dash-due"></div>
 <h3 class="sectitle">Outreach status</h3><div class="list" id="dash-outreach"></div>
 </section>
@@ -153,13 +153,12 @@
 </div>
 </section>
 <section id="s-composer" class="section">
-<div class="pagehead"><div><h2 class="pagetitle">Compose</h2><p class="sub">Choose an account, write your caption and check the preview.</p></div></div>
+<div class="pagehead"><div><h1 class="pagetitle">Compose</h1><p class="sub">Choose an account, write your caption and check the preview</p></div></div>
 <div class="composer">
 <div class="composer-main"><div class="post-destination"><div class="field"><label class="flabel" for="p-platform">Platform</label><select id="p-platform"><option>Instagram</option></select></div><div class="field mw420"><label class="flabel" for="p-account">Account</label>
 <select id="p-account" aria-label="Account for this post"></select>
 </div>
-<p class="field-error" id="p-error" role="alert"></p>
-<button type="button" class="ghost small" id="composer-add-account">Add account</button><p class="hintline" id="account-hint"></p></div><h3 class="composer-settings-title">Write your post</h3>
+<button type="button" class="ghost small" id="composer-add-account">Add account</button><p class="field-error" id="p-error" role="alert"></p><p class="hintline" id="account-hint"></p></div><h3 class="composer-settings-title">Write your post</h3>
 <label class="flabel caption-label" for="p-text">Caption</label>
 <textarea id="p-text" spellcheck="true" required placeholder="Write the opening line of your post"></textarea>
 <div class="charbar" role="progressbar" aria-label="Character limit" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="p-bar-wrap"><i id="p-bar"></i></div>
@@ -270,7 +269,7 @@
 </div>
 </section>
 <section id="s-queue" class="section">
-<div class="pagehead"><div><h2 class="pagetitle">Post queue</h2><p class="sub">Plan, review, and reopen drafts. Ready does not mean published.</p></div></div>
+<div class="pagehead"><div><h1 class="pagetitle">Post queue</h1><p class="sub">Plan, review, and reopen drafts. Ready does not mean published.</p></div></div>
 <div class="workspace-planner-head"><div class="plan-switch" role="group" aria-label="Planning views"><button type="button" data-plan-view="queue" aria-pressed="true">Queue</button><button type="button" data-plan-view="calendar" aria-pressed="false">Calendar</button><button type="button" data-plan-view="review" aria-pressed="false">In review</button></div><button type="button" class="btn" data-act="openSection" data-ev="click" data-args='["composer"]'>New post</button></div>
 <button type="button" class="ghost small qfilter-btn" id="q-filter-toggle" aria-controls="q-toolbar q-chips" aria-expanded="false" data-act="toggleQueueFilter" data-ev="click" data-args='["$this"]'>Filters</button>
 <div class="toolbar" id="q-toolbar">
@@ -302,7 +301,7 @@
 <div class="list" id="publish-queue"></div>
 </section>
 <section id="s-calendar" class="section">
-<div class="pagehead"><div><h2 class="pagetitle">Calendar</h2><p class="sub" id="cal-title"></p></div></div>
+<div class="pagehead"><div><h1 class="pagetitle">Calendar</h1><p class="sub" id="cal-title"></p></div></div>
 <div class="workspace-planner-head"><div class="plan-switch" role="group" aria-label="Planning views"><button type="button" data-plan-view="queue" aria-pressed="false">Queue</button><button type="button" data-plan-view="calendar" aria-pressed="true">Calendar</button><button type="button" data-plan-view="review" aria-pressed="false">In review</button></div><button type="button" class="btn" data-act="openSection" data-ev="click" data-args='["composer"]'>New post</button></div>
 <div class="row mb4">
 <span class="chips" role="group" aria-label="Calendar view"><button type="button" class="chipbtn" id="cal-view-month" aria-pressed="true" data-act="setCalView" data-ev="click" data-args='["month"]'>Month</button><button type="button" class="chipbtn" id="cal-view-week" aria-pressed="false" data-act="setCalView" data-ev="click" data-args='["week"]'>Week</button></span>
@@ -319,7 +318,7 @@
 </section>
 <section id="s-accounts" class="section">
 <div class="pagehead">
-<div><h2 class="pagetitle">Social accounts</h2><p class="sub">Add and organize the accounts you use in posts. Manage provider access and reconnect accounts under Connections.</p></div>
+<div><h1 class="pagetitle">Social accounts</h1><p class="sub">Add and organize the accounts you use in posts. Manage provider access and reconnect accounts under Connections.</p></div>
 <div class="row shell-page-actions">
 <button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["connect"]'>Manage connections</button>
 <button type="button" class="btn" id="add-account-btn">Add account</button>
@@ -334,7 +333,7 @@
 </section>
 <section id="s-connect" class="section">
 <div class="pagehead">
-<div><h2 class="pagetitle">Connections</h2><p class="sub">Sign in through each account’s provider. Do not enter your social account password here.</p></div>
+<div><h1 class="pagetitle">Connections</h1><p class="sub">Sign in through each account’s provider. Do not enter your social account password here.</p></div>
 <div class="row shell-page-actions">
 <button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["accounts"]'>Back to accounts</button>
 </div>
@@ -377,7 +376,7 @@
 </div>
 </section>
 <section id="s-outreach" class="section">
-<div class="pagehead"><div><h2 class="pagetitle">Brand outreach</h2><p class="sub">Log messages you sent elsewhere. Follow up after 3 days, then 4 days after the first follow-up.</p></div></div>
+<div class="pagehead"><div><h1 class="pagetitle">Brand outreach</h1><p class="sub">Log messages you sent elsewhere. Follow up after 3 days, then 4 days after the first follow-up.</p></div></div>
 <div class="workspace-context-links" aria-label="Messaging workflows"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["whatsapp"]'>WhatsApp automation</button><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["contacts"]'>Contacts</button></div>
 <div class="workspace-form-band"><h3>Record a sent message</h3>
 <div class="row row-end">
@@ -424,7 +423,7 @@
 <div class="list" id="inbox-list"></div>
 </section>
 <section id="s-analytics" class="section">
-<div class="pagehead"><div><h2 class="pagetitle">Analytics</h2><p class="sub">Compare performance and see which figures were recorded manually</p></div></div>
+<div class="pagehead"><div><h1 class="pagetitle">Analytics</h1><p class="sub">Compare performance and see which figures were recorded manually</p></div></div>
 <div class="workspace-context-links"><a class="ghost" href="#record-metrics-title" data-in-page="record-metrics-title">Record metrics</a></div>
 <div class="workspace-form-band analytics-workbench">
 <div class="an-range" role="group" aria-label="Date range">
@@ -481,7 +480,7 @@
 <div class="list" id="stats"></div>
 </section>
 <section id="s-whatsapp" class="section">
-<div class="pagehead"><div><h2 class="pagetitle">WhatsApp</h2><p class="sub">Read conversations in your workspace. Manage the connection and automation below.</p></div></div>
+<div class="pagehead"><div><h1 class="pagetitle">WhatsApp</h1><p class="sub">Read conversations in your workspace. Manage the connection and automation below.</p></div></div>
 <div id="wa-inbox-mount"></div>
 <div class="panel wa-setup" data-wa-state="unchecked">
 <div class="wa-setup-head"><div><h3>Connect the companion service</h3>
@@ -522,7 +521,7 @@
 <section id="s-team" class="section">
 <div class="pagehead">
 <div>
-<div lang="en" class="employee-copy"><h2 class="pagetitle">Team members</h2>
+<div lang="en" class="employee-copy"><h1 class="pagetitle">Team members</h1>
 <p class="sub">Manage workspace access and assign work on this device.</p></div>
 </div>
 
@@ -589,7 +588,7 @@
 </section>
 <section id="s-library" class="section">
 <div id="library-content">
-<div class="pagehead"><div><h2 class="pagetitle">Library</h2><p class="sub">Save reusable content</p></div></div>
+<div class="pagehead"><div><h1 class="pagetitle">Library</h1><p class="sub">Save reusable content</p></div></div>
 
 <div class="toolbar"><input id="lib-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search library" placeholder="Search saved items" data-act="debouncedRender" data-ev="input" data-args='["renderLibrary"]'><span class="resultcount" id="lib-count" role="status"></span></div>
 <h2 class="sectitle">Link in bio</h2>
@@ -634,7 +633,7 @@
 </div>
 </section>
 <section class="section" id="s-settings" data-signed-in="false" aria-labelledby="settings-title">
-<div class="pagehead"><div><h1 class="pagetitle" id="settings-title" tabindex="-1">Settings</h1><p class="sub">Manage sign-in, scheduling and personal data.</p></div></div>
+<div class="pagehead"><div><h1 class="pagetitle" id="settings-title" tabindex="-1">Settings</h1><p class="sub">Manage sign-in, scheduling and personal data</p></div></div>
 <div class="settings-layout">
 <section class="workspace-surface settings-account">
 <h2 class="sectitle" id="backend-anchor" tabindex="-1">Account and sync</h2>
