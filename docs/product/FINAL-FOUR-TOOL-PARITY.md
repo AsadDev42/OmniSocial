@@ -105,3 +105,7 @@ storage, and consent constraints. Reuse cannot substitute for product QA.
 ### Dec 15 DATA-02 scoped release evidence
 
 The existing Playbook comparison, CSV and Composer draft handoff now share the exact saved owned account or an explicit platform total. Missing records are not substituted. [Synthetic browser evidence](QA-COMPETITOR-ACCOUNT-SCOPE.md). Automatic discovery, comparable provider-backed evidence and measured post outcomes remain open; this does not close DATA-02 for real providers.
+
+### Dec 15 PUB-05 scoped Calendar feed preview
+
+Calendar now owns the feed preview; Compose and Queue link into it. The preview scopes posts to one workspace, platform and account, omits Instagram Stories and maintains the existing Calendar scheduling and Compose edit paths. [Browser evidence](QA-CALENDAR-FEED-GRID.md). Provider-sourced feed and direct grid reordering are not claimed.
