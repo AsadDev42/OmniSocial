@@ -1255,6 +1255,7 @@
   }
 
   async function addFiles(fileList, append = false) {
+    if ($("composer-media-field")?.classList.contains("team-carousel-media")) return;
     const files = [...(fileList || [])];
     if (!files.length) return;
     const mediaInput = $("p-media");

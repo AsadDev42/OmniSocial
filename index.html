@@ -167,9 +167,10 @@
 <span class="meta-text" id="draft-state" role="status"></span>
 </div>
 <button type="button" class="ghost small composer-review-jump" data-act="focusComposerReview" data-ev="click">Skip to review</button>
-<div class="field"><span class="flabel">Media</span>
+<div class="field" id="composer-media-field"><span class="flabel">Media</span>
 <input id="p-media-file" type="file" accept="image/*,video/*" aria-label="Choose media from your device">
-<p class="hintline">Attach an image or video (saved in this browser), or paste a media link</p>
+<p class="hintline" id="personal-media-hint">Attach an image or video (saved in this browser), or paste a media link</p>
+<p class="hintline" id="team-carousel-help" tabindex="-1" hidden></p>
 <input id="p-media" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Media link" placeholder="https://example.com/media">
 <div class="row"><span class="meta-text" id="attached-media" role="status"></span><button type="button" class="plain" id="remove-media" hidden data-act="removeComposerMedia" data-ev="click">Remove media</button></div>
 <p class="hintline" id="media-hint"></p></div>

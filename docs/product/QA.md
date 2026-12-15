@@ -167,3 +167,10 @@ Run scripts/qa_hosted_carousel_originals.py against real disposable loopback SQL
 - Replaced the Render Free launch path for shared data. Its temporary disk
   does not preserve the database or originals. Live HTTPS, mounted storage,
   and backup/restore at the actual host are still release gates.
+
+### Team Carousel first-draft journey
+
+- Before: Compose advertised the local multi-file picker for Team Carousel, then rejected those files on save. An ordinary draft toast did not identify its Queue uploader. The review card offered Approve even when this format could not go Ready.
+- After: Compose names the Team limit before attachment and uses **Save draft and add slides** to open that exact draft’s **Team carousel media** dialog under Queue. Queue is still the only shared uploader. Review supports inspection and Request changes, without a Ready confirmation.
+- Verify on the real loopback app and SQLite at 390px and 1440px with synthetic Editor and Owner sessions, including a previous Queue filter that would hide the newly created draft. Exercise attachment, persistence, feedback, and ordinary Team posts. Personal Carousel retains its original file workflow. This is not hosted or provider QA.
+- The older mocked team decision browser script lacks a connected-account fixture and stops at onboarding on the unchanged parent too. Do not count it as a passing run.

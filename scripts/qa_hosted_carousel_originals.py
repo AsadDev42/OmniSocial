@@ -26,17 +26,20 @@ const server=app.listen(0,'127.0.0.1',async()=>{
     }
     const ownerEmail='originals-owner@example.invalid';
     const viewerEmail='originals-viewer@example.invalid';
+    const editorEmail='originals-editor@example.invalid';
     const owner=await call('/api/auth/register',{name:'Owner',email:ownerEmail,password});
+    const editor=await call('/api/auth/register',{name:'Editor',email:editorEmail,password});
     await call('/api/auth/register',{name:'Viewer',email:viewerEmail,password});
     const viewer=await call('/api/auth/login',{email:viewerEmail,password});
     const ownerId=db.prepare('SELECT id FROM users WHERE email=?').get(ownerEmail).id;
     const viewerId=db.prepare('SELECT id FROM users WHERE email=?').get(viewerEmail).id;
     const workspace=db.prepare('SELECT id FROM workspaces WHERE owner_id=?').get(ownerId).id;
     db.prepare("INSERT INTO workspace_members(workspace_id,user_id,email,role,status) VALUES (?,?,?,'viewer','active')").run(workspace,viewerId,viewerEmail);
+    db.prepare("INSERT INTO workspace_members(workspace_id,user_id,email,role,status) VALUES (?,?,?,'editor','active')").run(workspace,editor.user.id,editorEmail);
     db.prepare("INSERT INTO social_connections(workspace_id,platform,handle,status) VALUES (?,'Instagram','@synthetic','connected')").run(workspace);
     const post=await call('/api/posts',{workspace_id:workspace,platform:'Instagram',account:'@synthetic',
       text:'Carousel originals browser fixture',status:'draft',post_type:'carousel'},owner.token);
-    process.stdout.write('FIXTURE '+JSON.stringify({url,workspace,postId:post.id,owner:{token:owner.token,email:ownerEmail},viewer:{token:viewer.token,email:viewerEmail}})+'\n');
+    process.stdout.write('FIXTURE '+JSON.stringify({url,workspace,postId:post.id,owner:{token:owner.token,email:ownerEmail},viewer:{token:viewer.token,email:viewerEmail},editor:{token:editor.token,email:editorEmail}})+'\n');
   } catch(err) { console.error(err); process.exit(1); }
 });
 """
@@ -54,14 +57,16 @@ try:
     base = fixture['url']
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'), args=['--no-sandbox','--disable-dev-shm-usage'])
-        def visit(role, width):
+        def visit(role, width, route='queue', open_fixture=True):
             c = browser.new_context(viewport={'width':width,'height':930}, service_workers='block')
             c.add_init_script('localStorage.setItem("sm-backend",'+json.dumps(json.dumps({**fixture[role],'url':base}))+');'
                               'localStorage.setItem("sm-workspace-id",'+json.dumps(str(fixture['workspace']))+');')
             c.route('**/*',lambda route:route.continue_() if urlparse(route.request.url).netloc==urlparse(base).netloc else route.abort())
             page=c.new_page()
             page.set_default_timeout(8000)
-            page.goto(base+'/#queue')
+            page.goto(base+'/#'+route)
+            if not open_fixture:
+                return c, page
             card = page.locator('#posts .item').filter(has_text='Carousel originals browser fixture')
             expect(card).to_be_visible()
             card.get_by_role('button', name='Team carousel media').click()
@@ -140,6 +145,79 @@ try:
         b.get_by_role('button',name='Close',exact=True).click()
         expect(second_card.locator('.badge.draft')).to_have_text('Draft')
         print('Owner mobile → reject interrupted file, recover, reorder, save, reload; independent Viewer desktop → exact originals in order; stale writer did not overwrite; post stayed Draft.')
+        # Exercise the full product entry point, not just a post seeded into Queue.
+        for width, role in [(390,'editor'), (1440,'owner')]:
+            account, compose = visit(role,width,'composer',False)
+            composer = compose.locator('#s-composer')
+            expect(composer).to_be_visible()
+            if width == 390:
+                compose.get_by_role('button',name='Queue',exact=True).click()
+                compose.get_by_role('button',name='Filters',exact=True).click()
+                compose.locator('#q-chips [data-q-status="ready"]').click()
+                compose.get_by_role('button',name='Compose',exact=True).click()
+            compose.locator('#p-workspace').select_option(str(fixture['workspace']))
+            compose.locator('#p-platform').select_option('Instagram')
+            compose.locator('#p-type').select_option('carousel')
+            expect(compose.get_by_text('Save a team draft, then add 2–10',exact=False)).to_be_visible()
+            expect(compose.locator('#media-add-slides')).to_be_hidden()
+            expect(compose.locator('#p-media-file')).to_be_hidden()
+            compose.locator('#p-account').select_option('@synthetic')
+            expect(compose.locator('#p-account')).to_have_value('@synthetic')
+            caption = 'Carousel created in Compose at '+str(width)
+            composer.get_by_role('textbox',name='Caption',exact=True).fill(caption)
+            composer.get_by_role('button',name='Save draft and add slides').click()
+            media = compose.get_by_role('dialog',name='Team carousel media')
+            expect(media).to_be_visible()
+            expect(compose).to_have_url(base+'/#queue')
+            expect(media.get_by_role('status')).to_have_text('No saved slides yet.')
+            media.get_by_label('Add original images').set_input_files(assets)
+            media.get_by_role('button',name='Save carousel media').click()
+            expect(media.get_by_role('status')).to_have_text('Carousel media saved. Nothing was published.')
+            media.get_by_role('button',name='Close',exact=True).click()
+            card = compose.locator('#posts .item').filter(has_text=caption)
+            expect(card).to_have_count(1)
+            expect(card.locator('.badge.draft')).to_have_text('Draft')
+            card.get_by_role('button',name='Submit for review',exact=True).click()
+            expect(card.locator('.badge.review').filter(has_text='In review')).to_be_visible()
+            if role == 'owner':
+                expect(card.get_by_role('button',name='Approve',exact=True)).to_have_count(0)
+                expect(card.get_by_text('Automatic publishing is not available.',exact=False)).to_be_visible()
+                card.get_by_role('button',name='Request changes').click()
+                compose.locator('#ask-input').fill('Move the closing image first')
+                compose.locator('#ask-ok').click()
+                expect(card.locator('.badge.draft')).to_have_text('Draft')
+                expect(card.get_by_text('Changes requested: Move the closing image first',exact=True)).to_be_visible()
+            compose.reload()
+            card.get_by_role('button',name='Team carousel media').click()
+            expect(media.get_by_role('status')).to_have_text('2 saved slides.')
+            media.get_by_role('button',name='Close',exact=True).click()
+            # Changing format leaves the regular compose path and picker intact.
+            compose.get_by_role('button',name='Compose',exact=True).click()
+            compose.locator('#p-workspace').select_option(str(fixture['workspace']))
+            compose.locator('#p-type').select_option('post')
+            expect(compose.get_by_role('button',name='Add to queue',exact=True)).to_be_visible()
+            expect(compose.locator('#p-media-file')).to_be_visible()
+            composer.get_by_role('textbox',name='Caption',exact=True).fill('Regular Team post at '+str(width))
+            compose.get_by_role('button',name='Add to queue',exact=True).click()
+            expect(compose.get_by_role('dialog',name='Team carousel media')).to_have_count(0)
+            expect(compose.locator('#toast')).to_contain_text('Team post saved')
+            if role == 'owner':
+                compose.get_by_role('button',name='Queue',exact=True).click()
+                regular = compose.locator('#posts .item').filter(has_text='Regular Team post at '+str(width))
+                regular.get_by_role('button',name='Edit',exact=True).click()
+                compose.locator('#p-account').select_option('@synthetic')
+                compose.locator('#p-date').fill('2090-12-12')
+                compose.locator('#p-time').fill('12:30')
+                compose.locator('#p-status').select_option('review')
+                composer.get_by_role('button',name='Submit for review',exact=True).click()
+                expect(compose.locator('#toast')).to_contain_text('Team post saved for review')
+                compose.get_by_role('button',name='Queue',exact=True).click()
+                regular.get_by_role('button',name='Approve',exact=True).click()
+                expect(compose.locator('#ask-msg')).to_contain_text('Ready, not Posted')
+                compose.locator('#ask-ok').click()
+                expect(regular.locator('.badge.ready')).to_have_text('Ready')
+            account.close()
+        print('Compose → save exact Team draft → Queue attachment → submit for review; reviewer feedback, regression with regular Team post, no publication.')
         local.close();remote.close();browser.close()
 finally:
     runner.terminate()

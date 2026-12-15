@@ -1317,8 +1317,9 @@ function postHTML(p,selectable){
   const shownComment=p.comment&&charCount(p.comment)>300?sliceChars(p.comment,300)+"…":p.comment;
   const next=p.status==="draft"?"review":p.status==="review"?"ready":p.status==="ready"?"posted":"draft";
   const statusBlock=teamStatusBlock(p,next);
+  const teamCarousel=!!p.workspace_id&&p.post_type==="carousel";
   const reviewContext=messageOnly?WHATSAPP_DRAFT_ONLY:p.status!=="review"?"":p.workspace_id
-    ?"Workspace review. "+(statusBlock||"An admin or owner can review this post and mark it ready.")
+    ?"Workspace review. "+(statusBlock||(teamCarousel?"Review the shared slides and request changes here. Automatic publishing is not available.":"An admin or owner can review this post and mark it ready."))
     :"Local review marker. No reviewer was notified.";
   const teamDecision=!!p.workspace_id&&p.status==="review"&&!statusBlock;
   const lastReviewDecision=p.workspace_id&&p.status==="draft"
@@ -1351,7 +1352,7 @@ function postHTML(p,selectable){
     <button type="button" class="plain" data-act="editPost" data-ev="click" data-args='[${numId(p.id)}]'>${!editable?"View post":p.workspace_id&&p.status==="review"&&!statusBlock?"Review post":"Edit"}</button>
     ${selectable&&p.workspace_id&&p.server_id&&p.post_type==="carousel"&&workspaceRole(p.workspace_id)?`<button type="button" class="plain" aria-haspopup="dialog" data-act="openHostedCarousel" data-ev="click" data-args='[${numId(p.id)}]'>Team carousel media</button>`:""}
     ${messageOnly?waComposerLink:""}
-    ${teamDecision?`${messageOnly?"":`<button type="button" class="plain" data-act="decideTeamReview" data-ev="click" data-args='[${numId(p.id)},"approve","$this"]'>Approve</button>`}<button type="button" class="plain" data-act="decideTeamReview" data-ev="click" data-args='[${numId(p.id)},"changes","$this"]'>Request changes</button>`:""}
+    ${teamDecision?`${messageOnly||teamCarousel?"":`<button type="button" class="plain" data-act="decideTeamReview" data-ev="click" data-args='[${numId(p.id)},"approve","$this"]'>Approve</button>`}<button type="button" class="plain" data-act="decideTeamReview" data-ev="click" data-args='[${numId(p.id)},"changes","$this"]'>Request changes</button>`:""}
     ${heldDelivery?`<button type="button" class="plain" data-act="viewDeliveryStatus" data-ev="click" data-args='[${serverId(p.server_id)}]'>Review delivery</button>`:""}
     ${!messageOnly&&!statusBlock&&!teamDecision&&!heldDelivery?`<button type="button" class="plain" data-fkey="post-status-${numId(p.id)}" data-act="cycleStatus" data-ev="click" data-args='[${numId(p.id)}]'>${statusLabel}</button>`:""}
     ${editable?`<button type="button" class="plain" aria-haspopup="menu" aria-expanded="false" data-act="toggleMore" data-ev="click" data-args='["$this",${numId(p.id)}]'>More</button>
@@ -2061,13 +2062,29 @@ function paintComposerReview(){
   if(!btn||!status)return;
   const workspace=document.getElementById("p-workspace");
   const team=!!workspace.value,role=workspaceRole(workspace.value);
+  const teamCarousel=team&&document.getElementById("p-type").value==="carousel";
+  const newTeamCarousel=teamCarousel&&!editId;
+  const source=editId?posts.find(p=>p.id===editId):null;
+  const carouselHelp=document.getElementById("team-carousel-help");
+  document.getElementById("composer-media-field")?.classList.toggle("team-carousel-media",teamCarousel);
+  const localMediaHelp=document.getElementById("personal-media-hint");
+  if(localMediaHelp)localMediaHelp.hidden=teamCarousel;
+  if(carouselHelp){
+    carouselHelp.hidden=!teamCarousel;
+    if(teamCarousel)carouselHelp.textContent=newTeamCarousel
+      ?"Save a team draft, then add 2–10 PNG or JPEG slides in Queue. You can preview and download them; automatic publishing is not available."
+      :"Add, reorder, or preview shared slides in Queue → Team carousel media. Automatic publishing is not available.";
+  }
+  if(newTeamCarousel)status.value="draft";
   const messageOnly=isMessageOnly(document.getElementById("p-platform").value);
   document.getElementById("wa-compose-next").hidden=!messageOnly;
   const locked=team&&!["owner","admin","editor"].includes(role);
   btn.disabled=locked;
   status.disabled=locked;
-  for(const option of status.options)option.disabled=(messageOnly&&option.value!=="draft")||(role==="editor"&&["ready","posted"].includes(option.value));
-  const source=editId?posts.find(p=>p.id===editId):null;
+  for(const option of status.options)option.disabled=(messageOnly&&option.value!=="draft")||
+    (newTeamCarousel&&option.value!=="draft")||
+    (teamCarousel&&["ready","posted"].includes(option.value)&&option.value!==source?.status)||
+    (role==="editor"&&["ready","posted"].includes(option.value));
   for(const option of workspace.options)option.disabled=!!source?.workspace_id&&!workspaceManager(source.workspace_id)&&Number(option.value)!==Number(source.workspace_id);
   const wsHint=document.getElementById("ws-hint");
   if(locked)wsHint.textContent=role==="viewer"?"You have view-only access. Choose Personal or a workspace where you can edit.":"Workspace permissions are not loaded. Choose Personal or check Team.";
@@ -2076,7 +2093,7 @@ function paintComposerReview(){
   else wsHint.textContent=backend.token?"Personal posts are separate from shared workspaces.":"Sign in to use a team workspace. Until then, posts are personal.";
   const review=status.value==="review";
   const prior=editId?posts.find(p=>p.id===editId):null;
-  btn.textContent=messageOnly?"Save message draft":editId&&(!review||prior?.status==="review")?"Save changes"
+  btn.textContent=messageOnly?"Save message draft":newTeamCarousel?"Save draft and add slides":editId&&(!review||prior?.status==="review")?"Save changes"
     :review?(team?"Submit for review":"Save for local review"):editId?"Save changes":"Add to queue";
   const hint=document.getElementById("p-assignee-hint");
   hint.textContent=team
@@ -2219,6 +2236,12 @@ async function addPostInner(){
   if(wsId&&pendingAssigneeChoice?.value)
     return fieldError("Wait for the workspace assignee to load, or reopen this draft.",assigneeField);
   const carouselItems=window.OmniComposerMedia?.getItems()||[];
+  const teamCarousel=!!wsId&&document.getElementById("p-type").value==="carousel";
+  const startTeamCarousel=teamCarousel&&!editingPost;
+  if(startTeamCarousel&&statusVal!=="draft")
+    return fieldError("Save this Team Carousel as Draft and add its slides before team review.",document.getElementById("p-status"));
+  if(teamCarousel&&(carouselItems.length>1||/^data:/i.test(mediaEl.value.trim())||carouselItems.some(item=>item.assetId)))
+    return fieldError("These files are stored in this browser. Switch to Personal to keep them here, or remove them and add shared copies in Queue.",document.getElementById("remove-media").hidden?document.getElementById("p-workspace"):document.getElementById("remove-media"));
   if(carouselItems.length>1&&(wsId||editingPost?.server_id))
     return fieldError("This workspace or synced post supports one media link. Keep one slide, or start a new Personal draft to keep all slides on this device.",document.getElementById("media-add-slides"));
   const data={platform:plat,account:accountVal,date:dateVal,time:timeVal||(statusVal==="ready"?"09:00":""),status:statusVal,
@@ -2252,7 +2275,7 @@ async function addPostInner(){
       if(!(await askConfirm("Approve this team post for "+data.platform+" ("+data.account+") on "+data.date+" at "+data.time+" "+data.timezone+"? It will be Ready, not Posted.",{safeDefault:true})))return;
     }
     if(data.status==="posted"&&!keepingPosted&&!(await askConfirm(postedConfirmation(data),{safeDefault:true})))return;
-    const btn=document.getElementById("add-post-btn");btn.disabled=true;
+    const btn=document.getElementById("add-post-btn"),saveScope=personalSyncScope();btn.disabled=true;
     try{
       const payload={platform:data.platform,account:data.account,text:data.text,comment:data.comment,
         media:data.media,date:data.date,time:data.time,status:data.status,recycle:data.recycle,post_type:data.post_type,timezone:data.timezone,history:JSON.stringify(data.history),variants:JSON.stringify(data.variants), /* Cycle 15 (399) */
@@ -2291,7 +2314,21 @@ async function addPostInner(){
       const teamRestored=restoreStashOrClear(teamStash);
       renderPosts();renderDash();
       const reviewSaved=wsId&&data.status==="review";
-      toast((reviewSaved?"Team post saved for review. An admin or owner can find it in the workspace queue."
+      if(startTeamCarousel&&saveScope===personalSyncScope()&&currentSection==="composer"){
+        openSection("queue");
+        const selector='#posts [data-post-id="'+numId(localPost.id)+'"] button[data-act="openHostedCarousel"]';
+        let entry=document.querySelector(selector);
+        if(!entry){
+          clearQueueFilters(false);
+          document.getElementById("q-workspace").value=String(wsId);
+          document.getElementById("q-sort").value="new";
+          saveQueueEntry();renderPosts();
+          entry=document.querySelector(selector);
+        }
+        entry?.focus();
+        openHostedCarousel(localPost.id);
+        toast("Team draft saved. Add shared slides to this draft.");
+      }else toast((reviewSaved?"Team post saved for review. An admin or owner can find it in the workspace queue."
         :wsId?"Team post saved ("+STATUS_LABEL[data.status]+")":"Post moved to Personal.")
         +(teamRestored?" Previous draft restored.":"")+(assigneeSaved?"":" The local assignment was not saved."),
         reviewSaved?()=>editPost(localPost.id):undefined,"Open post");
@@ -2629,6 +2666,7 @@ async function decideTeamReview(id,decision,button){
   const p=posts.find(item=>item.id===id);
   if(!p?.workspace_id||!p.server_id||p.status!=="review"||!["approve","changes"].includes(decision))return;
   if(decision==="approve"&&isMessageOnly(p.platform))return toast(WHATSAPP_DRAFT_ONLY);
+  if(decision==="approve"&&p.post_type==="carousel")return toast("Team Carousels cannot be marked ready for automatic publishing.");
   const blocked=teamStatusBlock(p,"ready");
   if(blocked)return toast(blocked);
   const key=p.server_id;
@@ -5460,7 +5498,7 @@ function paintComposerMedia(value){
   if(!value) localMediaName="";
   const local=/^data:/i.test(value);
   const link=document.getElementById("p-media"),remove=document.getElementById("remove-media");
-  link.hidden=local;
+  link.hidden=local||(!value&&document.getElementById("composer-media-field")?.classList.contains("team-carousel-media"));
   remove.hidden=!value&&!draftMediaNeedsReattach;
   remove.textContent=!value&&draftMediaNeedsReattach?"Continue without media":"Remove media";
   document.getElementById("attached-media").textContent=local
@@ -5475,7 +5513,7 @@ function removeComposerMedia(){
   document.getElementById("p-media-file").value="";
   if(window.OmniComposerMedia)window.OmniComposerMedia.clear();
   clearChangedComposerFieldError("p-media","remove-media");
-  renderPreview();saveComposerDraft();link.focus();toast(missing?"This post will be saved without media.":"Media removed.");
+  renderPreview();saveComposerDraft();(link.hidden?document.getElementById("team-carousel-help"):link)?.focus();toast(missing?"This post will be saved without media.":"Media removed.");
 }
 function loadMediaPreview(btn){
   const box=btn.closest(".pv-media-box");

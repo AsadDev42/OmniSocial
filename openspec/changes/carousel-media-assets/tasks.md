@@ -20,3 +20,5 @@
 
 - [x] Verify Queue-based Team PNG/JPEG original upload, reorder, stale-session save refusal, reload, and exact-byte download as a Viewer in an independent browser. The optional hosted backend is not deployed by this change.
 - [x] Preview one selected or saved private original in the existing Team Queue dialog. Reordering keeps the preview with its slide, and saved preview uses the authorized download route without automatically fetching external reference links.
+- [x] New Team Carousel drafts go from Compose directly to that draft’s existing Queue media dialog. Offer no second uploader in Compose; explain the shared-versus-local media boundary before save. Verify the correct post after a conflicting Queue filter, reopen after reload, and preserve Personal multi-slide and ordinary Team-post review.
+- [x] Team Carousel review supports slide inspection and feedback, not Ready or automatic publishing. Do not offer Approve for this format; keep Request changes available for authorized reviewers.
