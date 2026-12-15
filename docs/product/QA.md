@@ -214,3 +214,11 @@ Run scripts/qa_hosted_carousel_originals.py against real disposable loopback SQL
 Product checks use synthetic browser records for the actual Settings, Competitors, and Sites & Funnels entry points. Check weekday-specific time selection and backup restore, manual citation persistence and export, and form destination review plus jump-to-edit. Keep 320/390/1440 viewport evidence wherever the individual runner covers it.
 
 Technical checks are separate: strict OpenSpec changes, app syntax, backend suite, neighbouring flow regressions, and release artifact checks. Public Pages is the browser app; deployed provider and Team acceptance stay open.
+
+### Dec 16: protected identity before rollout
+
+Run `python3 scripts/qa_approved_identity.py` before merging redesigns. It compares 13 approved assets byte-for-byte and checks use of the identity on 15 app, marketing and support pages and both install manifests. This is a brand-preservation check, not a visual or product-wide QA pass.
+
+Baseline review also re-ran the hidden/visible entry points on current mobile navigation. The guard expects Calendar as a direct mobile destination, WhatsApp in More, and Settings on its own deep link. The independent Inbox route check reproduced an existing issue: the #inbox hash selects Outreach and is absent from command search. That is a tracked navigation failure, not a cosmetic change in this batch.
+
+The refreshed first-run operator fixture creates its own account before Compose, then matches the same saved Draft through Queue, Month and Week and verifies a local assignee after reload (390/1440px). The navigation fixture now exercises direct Calendar, More/WhatsApp, Settings focus, search and Back/Forward (320/390/768/1440px). These regressions do not certify hosted sign-up, invitations or delivery.

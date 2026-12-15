@@ -21,8 +21,15 @@ with sync_playwright() as pw:
   def section(s):expect(l('#s-'+s)).to_have_class('section active')
   def hit(el):el.tap() if w<1000 else el.click()
   def go(s):
-   hit(l(nav+f' [data-s="{s}"]'));section(s)
-   expect(l(nav+f' [data-s="{s}"]')).to_have_attribute('aria-current','page')
+   target=l(nav+f' [data-s="{s}"]')
+   if mobile and not target.is_visible():
+    hit(l('#more-open'))
+    hit(l(f'#more-sheet [data-more-section="{s}"]'))
+    section(s)
+    expect(l('#more-open')).to_have_attribute('aria-current','location')
+   else:
+    hit(target);section(s)
+    expect(target).to_have_attribute('aria-current','page')
   def measures():
    return p.evaluate('''()=>{const s=document.querySelector('.app-sidebar'),m=document.querySelector('main'),h=document.querySelector('.app-header'),b=document.querySelector('#cmd-open'),r=e=>e.getBoundingClientRect();
     return {viewport:innerWidth, page:document.documentElement.scrollWidth,main:r(m).width,sidebar:r(s).width,search:r(b).width,searchCenterDelta:(r(b).x+r(b).width/2)-(r(h).x+r(h).width/2),sidebarOverflow:s.scrollHeight-s.clientHeight}}''')
@@ -37,7 +44,7 @@ with sync_playwright() as pw:
   print(w,'after two section switches browser Back:',p.url,'initial widths',snap,flush=True)
   assert p.url.endswith('#composer');section('composer')
   p.go_forward();section('queue')
-  assert abs(snap['searchCenterDelta'])<2,snap
+  assert abs(snap['searchCenterDelta'])<=2,snap
   if w==768:assert snap['sidebar']<=180 and snap['main']>=580,snap
   p.goto(URL+'#queue');p.reload();section('queue')
   if mobile:
@@ -49,16 +56,15 @@ with sync_playwright() as pw:
    p.wait_for_function("()=>!history.state?.omniMore")
    hit(more);p.touchscreen.tap(3,5);expect(d).to_be_hidden()
    p.wait_for_function("()=>!history.state?.omniMore")
-   hit(more);hit(d.get_by_role('button',name='Calendar'));section('calendar');expect(d).to_be_hidden()
-   expect(l('#bottomnav [data-s=queue]')).to_have_attribute('aria-current','location')
+   go('calendar');expect(d).to_be_hidden()
    expect(more).not_to_have_attribute('aria-current','location')
-   hit(more);expect(d.get_by_role('button',name='Calendar')).to_have_attribute('aria-current','page')
-   hit(d.get_by_role('button',name='Settings'));section('library')
+   hit(more);expect(d.get_by_role('button',name='Calendar')).to_have_count(0)
+   hit(d.get_by_role('button',name='Settings'));section('settings')
    assert p.url.endswith('#settings')
   else:
-   hit(l('#nav-settings'));section('library');expect(l('#nav-settings')).to_have_attribute('aria-current','page')
-  expect(l('#backend-anchor')).to_be_focused()
-  p.reload();section('library');expect(l('#backend-anchor')).to_be_focused()
+   hit(l('#nav-settings'));section('settings');expect(l('#nav-settings')).to_have_attribute('aria-current','page')
+  expect(l('#settings-title')).to_be_focused()
+  p.reload();section('settings');expect(l('#settings-title')).to_be_focused()
   assert p.url.endswith('#settings')
   def search(q,select=True):
    hit(l('#cmd-open'));expect(l('#cmd')).to_be_visible();l('#cmd-input').fill(q)

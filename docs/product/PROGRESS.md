@@ -186,3 +186,10 @@ The [four-tool register](FINAL-FOUR-TOOL-PARITY.md) has **21 broader capability 
 | Forms review before a site/funnel download | See which forms are disabled, which use web destinations or email drafts, and which custom-code pages were not inspected. Jump to the exact destination field. |
 
 These are three browser slices, not the closure of a parity track. No real publish, hosted backend deployment, or external form delivery is certified.
+
+### Dec 16: Requirements-first continuation
+The [A–Z revamp plan](REVAMP-ROADMAP.md) records release dependencies, protected decisions, and acceptance. The approved identity baseline is captured with a reproducible gate. The 13 public slices and 21 open capability tracks remain separate totals; planning and logo QA do not count as new finished parity features.
+
+WhatsApp browser policy correction: the older monthly “1,000 free” meter and “try anyway” path are superseded. A displayed reply window requires a verifiable latest customer message. Closed/unknown windows and unverified templates remain draft or local preview only. The browser gate does not certify the companion, a live transport receipt or pricing.
+
+The first two implementation slices from the new map are the bounded Personal Instagram draft-time swap in the Calendar feed inspector, and the WhatsApp browser window/template guard. Neither changes Calendar layout, logo, campaign sending or the public marketing layout. The independent Inbox entry, shared provider flows, tab redesign and new website remain separate upcoming work.

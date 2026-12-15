@@ -1,5 +1,5 @@
 // Shared WhatsApp Inbox: workspace-scoped threads with unified triage & search,
-// 24h CSW countdown, Oct 2026 monthly free service-message meter, billable template guard,
+// 24h customer reply window, local previews,
 // editable saved replies, internal team whisper notes, human takeover/resume, and local workspace mode.
 (() => {
   "use strict";
@@ -7,12 +7,10 @@
   const LOCAL_KEY = "sm-wa-local-threads";
   const SAVED_REPLIES_KEY = "sm-wa-saved-replies";
   const THREAD_META_KEY = "sm-wa-thread-meta";
-  const SERVICE_METER_KEY = "sm-wa-service-meter";
   const SERVER_DRAFT_KEY = "sm-wa-server-drafts";
 
   const CSW_WINDOW_MS = 24 * 60 * 60 * 1000;
   const CSW_WARN_MS = 2 * 60 * 60 * 1000;
-  const MONTHLY_FREE_SERVICE_LIMIT = 1000;
 
   const DEFAULT_SAVED_REPLIES = [
     {
@@ -69,13 +67,7 @@
         <button type="button" class="ghost" id="wa-inbox-signin" data-act="openSettings" data-ev="click">Open sign-in settings</button>
         <button type="button" class="ghost" id="wa-inbox-new-local" hidden>+ Add test conversation</button>
       </div>
-      <div class="wa-thread-bar mt3" id="wa-meter-wrap" hidden>
-        <span class="meta-text" id="wa-meter-label">0 / 1,000 free service messages/mo</span>
-        <span class="meta-text" id="wa-meter-scope">Local estimate · Oct 2026 Meta tier · Resets monthly</span>
-        <div class="wa-meter-bar" id="wa-meter-bar" role="progressbar" aria-label="Monthly free WhatsApp service messages" aria-valuemin="0" aria-valuemax="1000" aria-valuenow="0">
-          <span class="wa-meter-fill ok" id="wa-meter-fill"></span>
-        </div>
-      </div>
+      <p class="hintline" id="wa-meter-wrap" hidden></p>
       <div class="wa-triage-bar" id="wa-triage-bar" role="region" aria-label="Filter and search conversations" hidden>
         <div class="row" id="wa-triage-buttons" role="group" aria-label="Triage filters">
           <button type="button" class="wa-triage-btn is-active" data-triage="all" aria-pressed="true"><span>All</span><span class="meta-text" data-triage-count="all">0</span></button>
@@ -116,7 +108,7 @@
             </div>
           </div>
           <form class="wa-reply-box" id="wa-reply-form" hidden>
-            <div class="mod-notice" id="wa-billing-guard" role="note" hidden></div>
+            <div class="mod-notice" id="wa-billing-guard" role="status" hidden></div>
             <div class="wa-reply-row">
               <select id="wa-template-select" aria-label="Reply mode or template"></select>
               <span class="meta-text" id="wa-reply-mode-hint">Connect the WhatsApp companion to send live replies</span>
@@ -124,7 +116,7 @@
             <textarea id="wa-reply-text" placeholder="Reply to this customer" aria-label="WhatsApp reply message"></textarea>
             <div class="wa-reply-row">
               <button type="button" class="ghost small" id="wa-reply-draft-btn">Save draft</button>
-              <button type="submit" class="btn" id="wa-reply-send-btn">Send reply</button>
+              <button type="submit" class="btn" id="wa-reply-send-btn" aria-describedby="wa-billing-guard wa-reply-mode-hint" disabled>Send reply</button>
             </div>
           </form>
           <div class="wa-saved-replies" id="wa-saved-replies" hidden>
@@ -173,8 +165,7 @@
   const replyForm = $("wa-reply-form"), tplSel = $("wa-template-select"), replyText = $("wa-reply-text");
   const replyDraftBtn = $("wa-reply-draft-btn"), replyHint = $("wa-reply-mode-hint");
   const billingGuard = $("wa-billing-guard");
-  const meterWrap = $("wa-meter-wrap"), meterLabel = $("wa-meter-label"), meterScope = $("wa-meter-scope");
-  const meterBar = $("wa-meter-bar"), meterFill = $("wa-meter-fill");
+  const meterWrap = $("wa-meter-wrap"), sendButton = $("wa-reply-send-btn");
   const triageBar = $("wa-triage-bar"), triageButtonsWrap = $("wa-triage-buttons"), searchInput = $("wa-inbox-search");
   const whisperBox = $("wa-whisper-box"), whisperScope = $("wa-whisper-scope");
   const whisperInput = $("wa-whisper-input"), whisperAddBtn = $("wa-whisper-add-btn");
@@ -215,7 +206,8 @@
   let searchQuery = "";
   let savedReplies = [];
   let threadMetaMap = {};
-  let serviceMeter = null;
+  let loadedThread = null;
+  const pendingReplies = new Set();
   let cswTimer = 0;
   const messagesCache = new Map();
 
@@ -237,28 +229,24 @@
   };
   const name = row => row.displayName || "WhatsApp contact";
 
-  function currentMonthKey(d = new Date()) {
-    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
-  }
-  function isoMonthKey(iso) {
-    if (!iso) return "";
-    const d = new Date(iso);
-    return Number.isNaN(d.getTime()) ? "" : currentMonthKey(d);
-  }
-
   function loadServerDrafts() {
     try {
       const raw = JSON.parse(sessionStorage.getItem(SERVER_DRAFT_KEY) || "{}");
       return raw && typeof raw === "object" ? raw : {};
     } catch { return {}; }
   }
+  // One tab may switch between workspaces, servers and users. Never infer the
+  // owner of a legacy unscoped draft or downgrade a template to a regular reply.
+  const draftKey = id => JSON.stringify([backend.url, backend.email, picker.value, id]);
   function saveServerDraft(convId, text) {
     try {
       const all = loadServerDrafts();
-      if (text) all[convId] = text;
-      else delete all[convId];
+      const key = draftKey(convId);
+      if (text) all[key] = { body: text, templateName: tplSel.value };
+      else delete all[key];
       sessionStorage.setItem(SERVER_DRAFT_KEY, JSON.stringify(all));
-    } catch {}
+      return true;
+    } catch { return false; }
   }
 
   function loadSavedReplies() {
@@ -355,91 +343,16 @@
     return next;
   }
 
-  function loadServiceMeter() {
-    const month = currentMonthKey();
-    try {
-      const raw = JSON.parse(localStorage.getItem(SERVICE_METER_KEY) || "null");
-      if (raw && typeof raw === "object" && raw.month === month) {
-        return {
-          month,
-          localCount: Number.isSafeInteger(raw.localCount) && raw.localCount >= 0 ? raw.localCount : 0,
-          serverCount: Number.isSafeInteger(raw.serverCount) && raw.serverCount >= 0 ? raw.serverCount : 0,
-          countedIds: Array.isArray(raw.countedIds) ? raw.countedIds.filter(x => typeof x === "string").slice(-1500) : []
-        };
-      }
-    } catch {}
-    return { month, localCount: 0, serverCount: 0, countedIds: [] };
-  }
-  function saveServiceMeter() {
-    if (!serviceMeter) return;
-    try { localStorage.setItem(SERVICE_METER_KEY, JSON.stringify(serviceMeter)); } catch {}
-  }
-  function ensureFreshMeter() {
-    const month = currentMonthKey();
-    if (!serviceMeter || serviceMeter.month !== month) {
-      serviceMeter = loadServiceMeter();
-      saveServiceMeter();
+  // A browser can count its own previews, not provider usage, fees or another workspace's messages.
+  function paintReplyContext() {
+    if (!localMode) {
+      meterWrap.textContent = "Regular replies are available for 24 hours after the latest customer message. Check any provider fees separately.";
+      return;
     }
-    return serviceMeter;
-  }
-  function recordServiceMessage(msgId, isLocal, timestamp) {
-    const meter = ensureFreshMeter();
-    if (timestamp && isoMonthKey(timestamp) !== meter.month) return false;
-    const key = (isLocal ? "L:" : "S:") + String(msgId || uid("svc"));
-    if (meter.countedIds.includes(key)) return false;
-    meter.countedIds.push(key);
-    if (meter.countedIds.length > 1500) meter.countedIds = meter.countedIds.slice(-1500);
-    if (isLocal) meter.localCount += 1;
-    else meter.serverCount += 1;
-    saveServiceMeter();
-    return true;
-  }
-  function reconcileLocalMeter(threads) {
-    const meter = ensureFreshMeter();
-    let changed = false;
-    for (const r of threads) {
-      if (!r || !Array.isArray(r.messages)) continue;
-      for (const m of r.messages) {
-        if (!m || m.direction !== "outbound") continue;
-        if (m.status === "draft" || m.status === "template_preview" || m.mode === "template") continue;
-        if (isoMonthKey(m.timestamp) !== meter.month) continue;
-        if (recordServiceMessage(m.id, true, m.timestamp)) changed = true;
-      }
-    }
-    if (changed) renderServiceMeter();
-  }
-  function reconcileServerMessages(messages) {
-    const meter = ensureFreshMeter();
-    let changed = false;
-    for (const m of messages) {
-      if (!m || m.direction !== "outbound") continue;
-      if (m.mode === "template" || !["accepted","sent","delivered","read"].includes(m.status)) continue;
-      if (isoMonthKey(m.timestamp) !== meter.month) continue;
-      if (recordServiceMessage(m.id, false, m.timestamp)) changed = true;
-    }
-    if (changed) renderServiceMeter();
-  }
-  function activeServiceCount() {
-    const meter = ensureFreshMeter();
-    return localMode ? meter.localCount : meter.serverCount;
-  }
-  function renderServiceMeter() {
-    const count = activeServiceCount();
-    const pct = Math.min(100, (count / MONTHLY_FREE_SERVICE_LIMIT) * 100);
-    const visualPct = count > 0 ? Math.max(2, Math.round(pct * 10) / 10) : 0;
-    const prefix = localMode ? "Local estimate" : "Workspace estimate";
-
-    meterLabel.textContent = count.toLocaleString("en") + " / 1,000 free service messages/mo";
-    if (count >= MONTHLY_FREE_SERVICE_LIMIT) {
-      meterScope.textContent = prefix + " · Free limit reached — extra replies bill at Meta's utility rate";
-    } else if (count >= 800) {
-      meterScope.textContent = prefix + " · Nearing the 1,000/mo free limit (Oct 2026 Meta tier)";
-    } else {
-      meterScope.textContent = prefix + " · Oct 2026 Meta tier · Resets monthly";
-    }
-    meterBar.setAttribute("aria-valuenow", String(count));
-    meterFill.className = "wa-meter-fill " + (count >= MONTHLY_FREE_SERVICE_LIMIT ? "is-over" : count >= 800 ? "is-warn" : "ok");
-    meterFill.style.width = visualPct + "%";
+    const previews = rows.reduce((n, row) => n + (Array.isArray(row.messages)
+      ? row.messages.filter(m => m?.direction === "outbound" &&
+          ["local_preview", "template_preview"].includes(m.status)).length : 0), 0);
+    meterWrap.textContent = previews + (previews === 1 ? " local preview" : " local previews") + " · Nothing sent";
   }
 
   function syncLocalButton() {
@@ -489,41 +402,33 @@
 
   function computeCsw(row, explicitMessages = null) {
     const messages = explicitMessages !== null ? explicitMessages : getThreadMessages(row);
-    let lastInboundMs = NaN;
+    const now = Date.now();
+    let lastInboundMs = -Infinity;
     if (Array.isArray(messages)) {
       for (const m of messages) {
-        if (!m || m.direction !== "inbound" || !m.timestamp) continue;
-        const ms = Date.parse(m.timestamp);
-        if (Number.isFinite(ms) && (!Number.isFinite(lastInboundMs) || ms > lastInboundMs)) {
-          lastInboundMs = ms;
+        if (m?.direction !== "inbound" || m.conversationId !== row.id) continue;
+        // The companion returns ISO timestamps. An offset-less, future or invalid timestamp
+        // cannot establish a customer window. An outgoing message never restarts it.
+        const ms = typeof m.timestamp === "string" && /T.*(?:Z|[+-]\d\d:\d\d)$/i.test(m.timestamp)
+          ? Date.parse(m.timestamp) : NaN;
+        if (!Number.isFinite(ms) || ms > now) {
+          lastInboundMs = NaN;
+          break;
         }
+        lastInboundMs = Math.max(lastInboundMs, ms);
       }
     }
-    if (!Number.isFinite(lastInboundMs) && row && row.lastInboundAt) {
-      const ms = Date.parse(row.lastInboundAt);
-      if (Number.isFinite(ms)) lastInboundMs = ms;
-    }
-
     if (!Number.isFinite(lastInboundMs)) {
-      if (Array.isArray(messages)) {
-        return {
-          state: "closed",
-          remainingMs: 0,
-          shortLabel: "24h closed",
-          pillLabel: localMode ? "24h window closed · No customer message yet · Local estimate" : "24h window closed · No customer message yet",
-          pillCls: "is-closed"
-        };
-      }
       return {
         state: "unknown",
         remainingMs: null,
         shortLabel: "",
-        pillLabel: "24h window · Open thread to check",
+        pillLabel: Array.isArray(messages) ? "24h window unverified" : "24h window · Open thread to check",
         pillCls: ""
       };
     }
 
-    const remainingMs = (lastInboundMs + CSW_WINDOW_MS) - Date.now();
+    const remainingMs = lastInboundMs + CSW_WINDOW_MS - now;
     if (remainingMs > 0) {
       const totalMinutes = Math.ceil(remainingMs / 60000);
       const hours = Math.floor(totalMinutes / 60);
@@ -564,7 +469,7 @@
       seenNames.add(item.templateName);
       const opt = document.createElement("option");
       opt.value = item.templateName;
-      opt.textContent = "Template: " + item.title + " (billable)";
+      opt.textContent = "Template: " + item.title + " (draft only)";
       tplSel.append(opt);
     }
     tplSel.value = seenNames.has(prev) ? prev : "";
@@ -610,40 +515,36 @@
     srList.append(frag);
   }
 
-  function paintBillingGuard() {
-    if (!selected) {
-      billingGuard.hidden = true;
-      billingGuard.textContent = "";
-      return;
-    }
+  // The companion does not attest to approved templates, customer opt-in or owner approval.
+  // A saved snippet is therefore a draft, not authorization for a template request.
+  function currentThread(row) {
+    return loadedThread && loadedThread.row === row && loadedThread.path === route() &&
+      authorized(loadedThread.auth);
+  }
+
+  function paintReplyGuard() {
     const row = rows.find(r => r.id === selected);
     const csw = computeCsw(row);
-    const tplName = tplSel.value;
-    const count = activeServiceCount();
-
-    if (tplName) {
-      billingGuard.hidden = false;
-      billingGuard.textContent = localMode
-        ? "Meta charges per delivered template (" + tplName + "), and live sends need owner approval. In local mode this only saves a preview — nothing is sent."
-        : "Meta charges per delivered template (" + tplName + "), and live sends need owner approval first.";
-      return;
+    let reason = "";
+    if (tplSel.value) {
+      reason = localMode
+        ? "Template preview only. A saved snippet does not verify Meta approval."
+        : "Save this template as a draft. Approval and opt-in are unverified here. Approved templates may have fees.";
+    } else if (csw.state === "closed") {
+      reason = "The 24-hour reply window closed. Wait for a new customer message or use an approved template through your provider.";
+    } else if (csw.state === "unknown") {
+      reason = "We cannot verify the last customer message. Refresh the conversation or save a draft.";
     }
-    if (csw.state === "closed") {
-      billingGuard.hidden = false;
-      billingGuard.textContent = localMode
-        ? "The 24-hour reply window has closed. Outside 24 hours, Meta only allows a pre-approved billable template with owner approval. In local mode this only saves a preview."
-        : "The 24-hour reply window has closed. To message this contact now, choose an approved billable Meta template — owner approval is needed before sending.";
-      return;
+    if (!localMode && !currentThread(row)) {
+      reason = "Open the conversation again to verify workspace access and the reply window.";
     }
-    if (count >= MONTHLY_FREE_SERVICE_LIMIT) {
-      billingGuard.hidden = false;
-      billingGuard.textContent = localMode
-        ? "This local estimate has hit 1,000 free service messages for the month. Live messages past that limit bill at Meta's utility rate and need owner approval."
-        : "You've reached 1,000 free service messages this month. Extra replies bill at Meta's utility rate and need owner approval before sending.";
-      return;
-    }
-    billingGuard.hidden = true;
-    billingGuard.textContent = "";
+    const key = route() + "/" + selected;
+    const busy = !localMode && pendingReplies.has(key);
+    sendButton.disabled = !row || (!localMode && (!!reason || busy));
+    sendButton.textContent = localMode ? "Save preview" : busy ? "Sending…" : "Send reply";
+    billingGuard.hidden = !reason;
+    billingGuard.textContent = reason;
+    return !sendButton.disabled;
   }
 
   function paintCswPill() {
@@ -802,9 +703,9 @@
       : "Never sent to the customer · Saved in this browser";
     replyHint.textContent = localMode
       ? "Local mode — replies stay in this browser and aren't sent on WhatsApp"
-      : "Sends through your connected WhatsApp companion";
+      : "The companion reports the reply status. Test replies are not sent.";
     paintCswPill();
-    paintBillingGuard();
+    paintReplyGuard();
   }
 
   function startCswTicker() {
@@ -813,7 +714,7 @@
       if (!page.classList.contains("active") || grid.hidden) return;
       if (selected) {
         paintCswPill();
-        paintBillingGuard();
+        paintReplyGuard();
       }
       renderConversationList();
     }, 60000);
@@ -827,6 +728,7 @@
 
   function resetThread(message = "Select a conversation") {
     threadEpoch++;
+    loadedThread = null;
     selected = "";
     activeMeta = { assignee: "", humanTakeover: false, resolved: false };
     thread.replaceChildren();
@@ -975,7 +877,7 @@
   }
 
   async function showThread(row, focus = false) {
-    if (!idOk(row.id) || !rows.some(x => x.id === row.id)) return;
+    if (!idOk(row.id) || !rows.includes(row)) return;
     const switched = selected !== row.id;
     selected = row.id;
     if (switched) {
@@ -1007,6 +909,8 @@
     }
     const ctx = auth(), seq = ++threadEpoch, path = route() + "/" + encodeURIComponent(row.id);
     thread.replaceChildren();
+    loadedThread = null;
+    messagesCache.delete(row.id);
     threadState.textContent = "Loading conversation…";
     assignmentThreadReady = false;
     activeMeta = {
@@ -1016,7 +920,13 @@
       humanTakeover: Boolean(row.humanTakeover),
       resolved
     };
-    replyText.value = loadServerDrafts()[row.id] || "";
+    const draft = loadServerDrafts()[draftKey(row.id)];
+    replyText.value = typeof draft?.body === "string" ? draft.body : "";
+    if (draft?.templateName && typeof draft.templateName === "string" &&
+        !Array.from(tplSel.options).some(option => option.value === draft.templateName)) {
+      tplSel.add(new Option("Saved template (draft only)", draft.templateName));
+    }
+    tplSel.value = draft?.templateName || "";
     paintThreadBar();
     try {
       const data = await beFetch(path);
@@ -1024,7 +934,7 @@
       if (!Array.isArray(data.messages)) throw new Error("Inbox response unavailable");
       const messages = data.messages.filter(m => m?.conversationId === row.id);
       messagesCache.set(row.id, messages);
-      reconcileServerMessages(messages);
+      loadedThread = { row, auth: ctx, path: route() };
       if (data.meta) {
         activeMeta = {
           assignee: data.meta.assignee || "",
@@ -1072,7 +982,7 @@
       meterWrap.hidden = false;
       triageBar.hidden = false;
       grid.hidden = false;
-      renderServiceMeter();
+      paintReplyContext();
       renderConversationList();
       startCswTicker();
       status.textContent = rows.length + (rows.length === 1 ? " conversation" : " conversations");
@@ -1093,13 +1003,12 @@
     clear();
     rows = loadLocalThreads();
     saveLocalThreads(rows);
-    reconcileLocalMeter(rows);
     newLocalBtn.hidden = false;
     meterWrap.hidden = false;
     triageBar.hidden = false;
     grid.hidden = false;
     status.textContent = "Local inbox mode — saved in this browser only. Try assigning teammates, human takeover, and drafts without sending live WhatsApp messages.";
-    renderServiceMeter();
+    paintReplyContext();
     renderConversationList();
     startCswTicker();
     if (rows[0]) void showThread(rows[0]);
@@ -1144,10 +1053,9 @@
     await fetchList();
   }
 
-  // Initialization for saved replies, thread meta, and service meter
+  // Initialization for saved replies and thread meta
   threadMetaMap = loadThreadMeta();
   savedReplies = loadSavedReplies();
-  serviceMeter = loadServiceMeter();
   renderSavedReplies();
 
   // Triage filter and live search events
@@ -1382,7 +1290,7 @@
     ];
     persistSavedReplies(next);
     renderSavedReplies();
-    paintBillingGuard();
+    paintReplyGuard();
     srTitle.value = "";
     srTpl.value = "";
     srBody.value = "";
@@ -1392,7 +1300,7 @@
   srRestoreBtn.addEventListener("click", () => {
     persistSavedReplies(DEFAULT_SAVED_REPLIES.map(item => ({ ...item })));
     renderSavedReplies();
-    paintBillingGuard();
+    paintReplyGuard();
     notify("Default replies restored");
   });
   srList.addEventListener("click", e => {
@@ -1409,7 +1317,7 @@
       if (csw.state === "closed" && item.templateName) {
         tplSel.value = item.templateName;
       }
-      paintBillingGuard();
+      paintReplyGuard();
       replyText.focus();
       notify("Inserted " + item.title);
       return;
@@ -1424,7 +1332,7 @@
         tplSel.value = "";
       }
       renderSavedReplies();
-      paintBillingGuard();
+      paintReplyGuard();
       notify("Saved reply removed");
     }
   });
@@ -1432,7 +1340,7 @@
   tplSel.addEventListener("change", () => {
     const found = savedReplies.find(t => t.templateName && t.templateName === tplSel.value);
     if (found && found.body) replyText.value = found.body;
-    paintBillingGuard();
+    paintReplyGuard();
   });
 
   async function submitReply(asDraft) {
@@ -1441,35 +1349,19 @@
     if (!body) { replyText.focus(); notify("Write a reply first"); return; }
     const mode = tplSel.value ? "template" : "text";
     const row = rows.find(r => r.id === selected);
-    const csw = computeCsw(row);
-    const meterCount = activeServiceCount();
+    if (!row) return;
 
     if (!localMode && asDraft) {
-      saveServerDraft(selected, body);
-      notify("Draft saved for this session — not sent");
+      if (!currentThread(row)) return notify("Reopen the conversation before saving.");
+      notify(saveServerDraft(selected, body) ? "Draft saved for this session — not sent" : "Could not save the draft. Copy your text before leaving.");
       return;
     }
 
-    // Billable template / outside-24h / over-allowance guard
-    const needsBillableGuard = !asDraft && (mode === "template" || csw.state === "closed" || meterCount >= MONTHLY_FREE_SERVICE_LIMIT);
-    if (needsBillableGuard) {
-      paintBillingGuard();
-      if (!localMode && typeof askConfirm === "function") {
-        let promptMsg = "";
-        if (mode === "template") {
-          promptMsg = "Meta bills per delivered message for template \"" + tplSel.value + "\", and live sends need owner approval. Send this through your connected companion?";
-        } else if (csw.state === "closed") {
-          promptMsg = "The 24-hour reply window looks closed. Meta blocks regular replies after 24 hours unless you use an approved billable template. Try sending anyway?";
-        } else {
-          promptMsg = "You've reached 1,000 free service messages this month. Extra replies may bill at Meta's utility rate and need owner approval. Send this reply?";
-        }
-        const ok = await askConfirm(promptMsg, { safeDefault: true });
-        if (!ok) return;
-      }
-    }
+    // Recompute on the actual click or keyboard submit, not just the one-minute display tick.
+    paintCswPill();
+    if (!asDraft && !paintReplyGuard()) return;
 
     if (localMode) {
-      if (!row) return;
       if (asDraft) {
         row.draft = { body, templateName: tplSel.value };
         saveLocalThreads(rows);
@@ -1496,39 +1388,47 @@
       row.unreadCount = 0;
       row.humanTakeover = true;
       activeMeta.humanTakeover = true;
-      if (mode === "text") {
-        recordServiceMessage(entryId, true, now);
-        renderServiceMeter();
-      }
+      paintReplyContext();
       saveLocalThreads(rows);
       renderMessages(row.messages, selected);
       paintThreadBar();
       renderConversationList();
       replyText.value = "";
-      if (isTemplatePreview) {
-        notify("Template preview saved locally — nothing was sent. Live template sends are billed by Meta and need owner approval.");
-      } else if (csw.state === "closed") {
-        notify("Preview saved locally — nothing was sent. Outside 24 hours, live sends need an approved billable Meta template.");
-      } else {
-        notify("Preview saved locally — connect the WhatsApp companion to send live replies");
-      }
+      notify(isTemplatePreview ? "Template preview saved locally. Nothing was sent." : "Preview saved locally. Nothing was sent.");
       return;
     }
 
+    const path = route() + "/" + encodeURIComponent(row.id);
+    const opened = loadedThread;
+    pendingReplies.add(path);
+    sendButton.disabled = true;
+    sendButton.textContent = "Sending…";
     try {
-      const receipt = await beFetch(route() + "/" + encodeURIComponent(selected) + "/reply", {
+      const receipt = await beFetch(path + "/reply", {
         method: "POST", body: JSON.stringify({ body, mode, templateName: tplSel.value })
       });
-      if (mode === "text" && !receipt.dryRun && ["accepted","delivered","read"].includes(receipt.status)) {
-        recordServiceMessage(receipt.id, false, receipt.timestamp);
-        renderServiceMeter();
+      if (opened !== loadedThread || !currentThread(row)) return;
+      if (receipt?.conversationId !== row.id || receipt.mode !== mode ||
+          typeof receipt.dryRun !== "boolean" || (!receipt.dryRun &&
+          !["queued", "accepted", "sent", "delivered", "read"].includes(receipt.status))) {
+        notify("Reply not confirmed. Refresh the conversation before trying again.");
+        return;
       }
-      saveServerDraft(selected, "");
-      replyText.value = "";
-      if (row) await showThread(row, false);
-      notify(receipt.dryRun ? "Test reply recorded. No WhatsApp message was sent." : (receipts[receipt.status] || "Reply outcome unconfirmed"));
+      if (replyText.value.trim() === body && !tplSel.value) {
+        saveServerDraft(row.id, "");
+        replyText.value = "";
+        await showThread(row, false);
+      }
+      if (!localMode && selected === row.id && rows.includes(row) && authorized(opened.auth)) {
+        notify(receipt.dryRun ? "Test reply recorded. No WhatsApp message was sent." : receipts[receipt.status]);
+      }
     } catch (e) {
-      notify(e?.message || "Couldn't send that reply");
+      if (opened === loadedThread && authorized(opened.auth)) {
+        notify(e?.message || "Reply not confirmed. Refresh the conversation before trying again.");
+      }
+    } finally {
+      pendingReplies.delete(path);
+      if (selected) paintReplyGuard();
     }
   }
 
