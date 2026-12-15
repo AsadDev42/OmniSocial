@@ -110,3 +110,7 @@ Dec 15: Library Download original must return exact original bytes. After metada
 ### Team Carousel originals
 
 Draft PR #11 now includes bounded Team PNG/JPEG byte storage and a Queue tool. This is not deployed and does not enable automatic Carousel delivery.
+
+### Local Ads planner
+
+Campaign changes no longer report success when browser storage fails. A stale tab cannot overwrite the newer saved list, and the 200-item limit no longer evicts an old campaign. Local spend-cap approval is labelled as planning only. No ad connection, launch, spend, or hosted approval was added.

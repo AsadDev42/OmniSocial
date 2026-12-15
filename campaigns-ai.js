@@ -3,6 +3,8 @@
 (() => {
   "use strict";
   const CAMP_KEY = "sm-campaigns";
+  const CAMPAIGN_LIMIT = 200;
+  let campaignSnapshot;
   const AI_KEY = "sm-ai-dm";
   const LEGACY_AI_KEYS_KEY = "sm-ai-dm-keys";
   const $ = id => document.getElementById(id);
@@ -48,7 +50,7 @@
   const STATUS_META = {
     draft: { label: "Draft", cls: "" },
     pending_approval: { label: "Waiting for spend approval", cls: "warn" },
-    approved: { label: "Approved · ready to connect", cls: "ok" },
+    approved: { label: "Approved locally", cls: "ok" },
     paused: { label: "Paused", cls: "danger" }
   };
 
@@ -246,9 +248,11 @@
 
   function load() {
     try {
-      const raw = JSON.parse(localStorage.getItem(CAMP_KEY) || "[]");
+      campaignSnapshot = localStorage.getItem(CAMP_KEY);
+      const raw = JSON.parse(campaignSnapshot || "[]");
+      if (!Array.isArray(raw)) throw new Error("Invalid campaign list");
       campaigns = Array.isArray(raw) ? raw.filter(x => x && x.id) : [];
-    } catch { campaigns = []; }
+    } catch { campaigns = []; campaignSnapshot = undefined; }
     try {
       const rawAi = JSON.parse(localStorage.getItem(AI_KEY) || "null");
       if (rawAi && typeof rawAi === "object" && !Array.isArray(rawAi)) {
@@ -284,9 +288,34 @@
 
   function save() {
     try {
-      localStorage.setItem(CAMP_KEY, JSON.stringify(campaigns.slice(0, 200)));
       localStorage.setItem(AI_KEY, JSON.stringify(aiConfig));
     } catch {}
+  }
+
+  function saveCampaigns(next, message) {
+    const status = $("campaign-save-status");
+    const fail = text => { if (status) status.textContent = text; };
+    if (next.length > CAMPAIGN_LIMIT && next.length > campaigns.length) {
+      return fail("Campaign limit reached. Delete a campaign before saving this draft.");
+    }
+    try {
+      if (campaignSnapshot === undefined) {
+        return fail("Campaigns could not be loaded. Reload and check browser storage before retrying.");
+      }
+      if (localStorage.getItem(CAMP_KEY) !== campaignSnapshot) {
+        return fail("Campaigns changed in another tab. Copy any unsaved text, then reload to review the latest list.");
+      }
+      const json = JSON.stringify(next);
+      localStorage.setItem(CAMP_KEY, json);
+      campaignSnapshot = json;
+    } catch {
+      return fail("Campaign change wasn’t saved. Check browser storage and try again.");
+    }
+    campaigns = next;
+    renderAdsPane();
+    updateNavAndOverview();
+    const savedStatus = $("campaign-save-status");
+    if (savedStatus) savedStatus.textContent = message;
   }
 
   function matchesSafetyWord(cleanText, word) {
@@ -623,19 +652,18 @@
         const c = campaigns.find(x => x.id === id);
         if (!c) return;
         if (act === "submit") {
-          c.status = "pending_approval";
-          save(); renderAdsPane(); updateNavAndOverview(); toast("Submitted for owner spend approval");
+          if (c.status !== "draft") return;
+          saveCampaigns(campaigns.map(row => row === c ? { ...c, status: "pending_approval" } : row), "Draft marked for spend-cap review in this browser.");
         } else if (act === "approve") {
           const ok = typeof askConfirm === "function"
-            ? await askConfirm(`Approve "${c.name}" on ${c.channel} with a daily cap of ${c.currency} ${c.dailyBudget}/day?\n\nThis only records your approval in this browser. No money is spent until you connect a verified ad account.`, { safeDefault: true })
+            ? await askConfirm(`Approve "${c.name}" on ${c.channel} with a daily cap of ${c.currency} ${c.dailyBudget}/day?\n\nThis only records your approval in this browser. This planner cannot launch ads or spend money.`, { safeDefault: true })
             : true;
           if (!ok) return;
-          c.status = "approved";
-          c.approvedAt = new Date().toISOString();
-          save(); renderAdsPane(); updateNavAndOverview(); toast("Spend cap approved. Connect an ad account before running live");
+          if (!campaigns.includes(c) || !["pending_approval", "paused"].includes(c.status)) return;
+          saveCampaigns(campaigns.map(row => row === c ? { ...c, status: "approved", approvedAt: new Date().toISOString() } : row), "Spend cap recorded in this browser. Nothing was launched.");
         } else if (act === "pause") {
-          c.status = "paused";
-          save(); renderAdsPane(); updateNavAndOverview(); toast("Campaign paused");
+          if (c.status !== "approved") return;
+          saveCampaigns(campaigns.map(row => row === c ? { ...c, status: "paused" } : row), "Local campaign plan paused.");
         } else if (act === "results") {
           const spendRaw = typeof askPrompt === "function" ? await askPrompt("Recorded spend (" + c.currency + ") — leave blank if unknown", c.spend ?? "") : null;
           if (spendRaw === null) return;
@@ -649,17 +677,15 @@
           if (leadsRaw === null) return;
           const leads = parseOptNonNeg(leadsRaw);
           if (leads === undefined) return toast("Leads must be 0 or higher, or leave it blank");
-          c.spend = spend;
-          c.clicks = clicks;
-          c.leads = leads;
-          save(); renderAdsPane(); updateNavAndOverview(); toast("Campaign numbers saved");
+          if (!campaigns.includes(c)) return;
+          saveCampaigns(campaigns.map(row => row === c ? { ...c, spend, clicks, leads } : row), "Campaign results saved in this browser.");
         } else if (act === "delete") {
           const ok = typeof askConfirm === "function"
             ? await askConfirm(`Delete campaign "${c.name}"?`, { safeDefault: true })
             : true;
           if (!ok) return;
-          campaigns = campaigns.filter(x => x.id !== id);
-          save(); renderAdsPane(); updateNavAndOverview(); toast("Campaign deleted");
+          if (!campaigns.includes(c)) return;
+          saveCampaigns(campaigns.filter(row => row !== c), "Local campaign deleted.");
         }
         return;
       }
@@ -714,11 +740,12 @@
     const funnels = window.OmniSites ? window.OmniSites.listProjects() : [];
 
     pane.innerHTML = `
-      <div class="mod-notice"><b>Spend protection:</b> No campaign can spend money without your approval and a connected ad account (Meta Ads or Google Ads). Previews and approvals in this browser never charge anything.</div>
+      <div class="mod-notice"><b>Planning only:</b> Record a spend cap and review it in this browser. This planner does not connect ad accounts, launch campaigns, or move money.</div>
+      <p class="hintline" id="campaign-save-status" role="status" aria-live="polite"></p>
       <div class="mod-kpi-strip">
         <div class="mod-kpi"><div class="mod-kpi-val">${total}</div><div class="mod-kpi-lbl">Campaigns</div></div>
         <div class="mod-kpi"><div class="mod-kpi-val">${pending}</div><div class="mod-kpi-lbl">Waiting for approval</div></div>
-        <div class="mod-kpi"><div class="mod-kpi-val">${approved}</div><div class="mod-kpi-lbl">Approved · ready</div></div>
+        <div class="mod-kpi"><div class="mod-kpi-val">${approved}</div><div class="mod-kpi-lbl">Approved locally</div></div>
         <div class="mod-kpi"><div class="mod-kpi-val">${hasLeads ? totalLeads : "—"}</div><div class="mod-kpi-lbl">Recorded leads</div></div>
       </div>
       <div class="mod-split mb4">
@@ -765,13 +792,13 @@
               <div class="desc mt2">Objective: ${escH(c.objective)}${c.audience ? " · Audience: " + escH(c.audience) : ""}${c.funnelName ? " · Funnel: " + escH(c.funnelName) : ""}</div>
               <div class="desc mt2">Spend: ${Number.isFinite(c.spend) ? escH(c.currency + " " + c.spend) : "—"} · Clicks: ${Number.isFinite(c.clicks) ? c.clicks : "—"} · Leads: ${Number.isFinite(c.leads) ? c.leads : "—"} · CPL: ${cpl === "—" ? "—" : escH(c.currency + " " + cpl)}</div>
             </div><div class="acts">
-              ${c.status === "draft" ? `<button type="button" class="ghost small" data-camp-act="${escH(c.id)}:submit">Submit for approval</button>` : ""}
-              ${c.status === "pending_approval" || c.status === "paused" ? `<button type="button" class="btn" data-camp-act="${escH(c.id)}:approve">Approve spend</button>` : ""}
+              ${c.status === "draft" ? `<button type="button" class="ghost small" data-camp-act="${escH(c.id)}:submit">Mark for review</button>` : ""}
+              ${c.status === "pending_approval" || c.status === "paused" ? `<button type="button" class="btn" data-camp-act="${escH(c.id)}:approve">Record local approval</button>` : ""}
               ${c.status === "approved" ? `<button type="button" class="ghost small" data-camp-act="${escH(c.id)}:pause">Pause</button>` : ""}
               <button type="button" class="plain" data-camp-act="${escH(c.id)}:results">Record results</button>
               <button type="button" class="plain" data-camp-act="${escH(c.id)}:delete">Delete</button>
             </div></div>`;
-          }).join("") : '<div class="empty"><b>No campaigns yet.</b> Create a draft above, check the preview, and send it through owner spend approval.</div>'}
+          }).join("") : '<div class="empty"><b>No campaigns yet.</b> Create a draft above, check the preview, and record a local spend cap.</div>'}
         </div>
       </div>
     `;
@@ -789,7 +816,7 @@
       if (!Number.isFinite(budget) || budget <= 0) { $("cm-budget").focus(); return toast("Enter a daily budget cap above 0"); }
       const funnelSel = $("cm-funnel");
       const funnelName = funnelSel.value ? funnelSel.selectedOptions[0].textContent : "";
-      campaigns.unshift({
+      const draft = {
         id: uid("cmp"),
         name,
         channel: $("cm-channel").value,
@@ -805,8 +832,8 @@
         status: "draft",
         spend: null, clicks: null, leads: null,
         createdAt: new Date().toISOString()
-      });
-      save(); renderAdsPane(); updateNavAndOverview(); toast("Campaign draft saved");
+      };
+      saveCampaigns([draft, ...campaigns], "Campaign draft saved in this browser.");
     });
   }
 
