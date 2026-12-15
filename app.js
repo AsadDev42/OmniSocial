@@ -2355,13 +2355,18 @@ function showCreatedShareLink(link,expiry){
     dlg.setAttribute("aria-labelledby","share-created-title");
     dlg.innerHTML='<div class="ask-pad"><h2 id="share-created-title" class="sheet-title">Client review link</h2><p class="sub" data-link-scope></p><input readonly aria-label="Client review link"><p role="status" class="meta-text" data-copy-result></p><div class="ask-actions"><button type="button" class="ghost" data-link-done>Done</button><button type="button" class="btn" data-link-copy>Copy link</button></div></div>';
     const input=dlg.querySelector("input"),status=dlg.querySelector("[data-copy-result]");
-    dlg.querySelector("[data-link-done]").addEventListener("click",()=>dlg.close());
-    dlg.addEventListener("click",e=>{if(e.target===dlg)dlg.close();});
+    const clearLink=()=>{input.value="";status.textContent="";};
+    const dismiss=()=>{clearLink();dlg.close();};
+    dlg.querySelector("[data-link-done]").addEventListener("click",dismiss);
+    dlg.addEventListener("click",e=>{if(e.target===dlg)dismiss();});
+    dlg.addEventListener("cancel",e=>{e.preventDefault();dismiss();});
     dlg.querySelector("[data-link-copy]").addEventListener("click",async()=>{
-      try{await navigator.clipboard.writeText(input.value);status.textContent="Share link copied.";}
-      catch(e){input.select();status.textContent="Could not copy automatically. Copy the selected link manually.";}
+      const link=input.value;
+      const current=()=>dlg.open&&!!link&&input.value===link;
+      try{await navigator.clipboard.writeText(link);if(current())status.textContent="Share link copied.";}
+      catch(e){if(current()){input.select();status.textContent="Could not copy automatically. Copy the selected link manually.";}}
     });
-    dlg.addEventListener("close",()=>{input.value="";status.textContent="";});
+    dlg.addEventListener("close",()=>{if(!dlg.open)clearLink();});
     document.body.append(dlg);
   }
   const input=dlg.querySelector("input");
@@ -4625,8 +4630,20 @@ const metricRate=r=>r.reach>0&&r.engagement!=null?Math.round(r.engagement/r.reac
 function setAnalyticsRange(days){analyticsRange=days;
   document.querySelectorAll(".an-range [data-range]").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.range===days)));
   renderStats();}
-function selectAnalyticsPlatform(name){analyticsPlatform=analyticsPlatform===name?"":name;renderStats();
-  const d=document.getElementById("an-detail");if(d&&analyticsPlatform)d.scrollIntoView({behavior:scrollMotion(),block:"nearest"});}
+function selectAnalyticsPlatform(name){
+  const source=document.activeElement;
+  const scope=source?.matches('button[data-act="selectAnalyticsPlatform"]')&&source.closest('#an-cards,#an-compare');
+  const args=scope&&source.dataset.args;
+  const keyboard=scope&&source.matches(':focus-visible');
+  analyticsPlatform=analyticsPlatform===name?"":name;
+  renderStats();
+  if(scope){
+    Array.from(scope.querySelectorAll('button[data-act="selectAnalyticsPlatform"]'))
+      .find(button=>button.dataset.args===args)?.focus({preventScroll:true});
+  }
+  const d=document.getElementById("an-detail");
+  if(d&&analyticsPlatform&&!keyboard)d.scrollIntoView({behavior:scrollMotion(),block:"nearest"});
+}
 function statsInRange(){
   const today=karachiDate(); /* Cycle 21 (562) */
   if(!analyticsRange)return stats.filter(x=>x.date<=today);
@@ -4747,14 +4764,14 @@ function renderAnalytics(){
   cmpEl.innerHTML=data.some(x=>x.latest)?`<table class="an-table"><caption class="sr-only">Platform analytics comparison</caption><thead><tr>
     <th scope="col">Platform</th><th scope="col" class="num">Followers</th><th scope="col" class="num">Growth</th><th scope="col" class="num">Reach</th>
     <th scope="col" class="num">Engagement</th><th scope="col" class="num">Engagement %</th><th scope="col" class="num">Posts</th><th scope="col">Last record</th></tr></thead>
-    <tbody>${sorted.map(({def,account,key,latest,growth,stale})=>latest?`<tr class="${analyticsPlatform===key?"sel":""}" aria-selected="${analyticsPlatform===key}">
-      <td><button type="button" class="plain" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(key)}"]'>${esc(scopeLabel(def.name,account))}</button></td>
+    <tbody>${sorted.map(({def,account,key,latest,growth,stale})=>latest?`<tr class="${analyticsPlatform===key?"sel":""}">
+      <td><button type="button" class="plain" aria-pressed="${analyticsPlatform===key}" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(key)}"]'>${esc(scopeLabel(def.name,account))}</button></td>
       <td class="num">${fmtNum(latest.followers)}</td>
       <td class="num">${growth?(growth.diff>0?`<span class="an-up">+${fmtNum(growth.diff)}</span>`:growth.diff<0?`<span class="an-down">-${fmtNum(Math.abs(growth.diff))}</span>`:"0"):"—"}</td>
       <td class="num">${fmtNum(latest.reach)}</td><td class="num">${fmtNum(latest.engagement)}</td>
       <td class="num">${metricRate(latest)!==null?metricRate(latest)+"%":"—"}</td>
       <td class="num">${fmtNum(latest.posts_count)}</td><td>${esc(latest.date)}${stale?" (outside range)":""}</td></tr>`:
-      `<tr><td><button type="button" class="plain" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(key)}"]'>${esc(def.name)}${account?" — "+esc(account):""}</button></td>
+      `<tr><td><button type="button" class="plain" aria-pressed="${analyticsPlatform===key}" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(key)}"]'>${esc(def.name)}${account?" — "+esc(account):""}</button></td>
       <td class="num muted-cell" colspan="7">No records</td></tr>`).join("")}</tbody></table>`:
     '<div class="empty"><b>No analytics records yet.</b> Add a record to compare platforms.<div class="emptyact"><button type="button" class="btn" data-act="focusStatForm" data-ev="click" data-args=\'[\"Instagram\"]\'>Add first record</button></div></div>';
 }
@@ -7230,17 +7247,18 @@ function paintShareAvailability(available,knownPolicy){
     field.disabled=!available||(!knownPolicy&&decision&&decision!=='["comment"]')||shareSending;
   }
 }
-function shareUnavailable(){
+function shareUnavailable(retryable=false){
   const dlg=document.getElementById("share-dialog");
   shareCtx=null;
   shareFeedback("");
   paintShareAvailability(false,false);
-  document.getElementById("share-sub").textContent="This link is no longer available.";
-  document.getElementById("share-body").textContent="Ask the person who shared this post for a new link.";
+  document.getElementById("share-sub").textContent=retryable?"Could not load this review right now.":"This link is no longer available.";
+  document.getElementById("share-body").textContent=retryable?"Check your connection and try again.":"Ask the person who shared this post for a new link.";
   document.getElementById("share-comments").textContent="";
-  for(const id of ["share-name","share-comment"])document.getElementById(id).value="";
+  if(!retryable)for(const id of ["share-name","share-comment"])document.getElementById(id).value="";
+  document.getElementById("share-retry").hidden=!retryable;
   if(!dlg.open)dlg.showModal();
-  dlg.querySelector('[data-act="closeDialog"]')?.focus();
+  (retryable?document.getElementById("share-retry"):dlg.querySelector('[data-act="closeDialog"]'))?.focus();
 }
 async function openShareView(){
   const q=new URLSearchParams(location.search);
@@ -7256,7 +7274,9 @@ async function openShareView(){
   try{
     const res=await fetch(be+"/api/share/"+encodeURIComponent(token));
     const d=await res.json().catch(()=>({}));
-    if(!res.ok)throw new Error(d.error||"Link unavailable");
+    if(res.status===404||res.status===410){shareUnavailable();return;}
+    if(!res.ok||!d.post||!Array.isArray(d.comments))throw new Error("Review unavailable");
+    document.getElementById("share-retry").hidden=true;
     const p=d.post||{};
     const knownPolicy=typeof d.may_change_status==="boolean";
     shareCtx={token,be,knownPolicy,mayChange:d.may_change_status===true,dueNow:d.approval_due_now===true,status:p.status};
@@ -7286,7 +7306,7 @@ async function openShareView(){
       `<div class="item"><div class="main"><div class="meta"><span>${esc(c.name||"Client")}</span><span>${esc(dec[c.decision]||c.decision)}</span></div>`
       +(c.body?`<div class="text">${esc(c.body)}</div>`:"")+`</div></div>`).join("");
     if(!dlg.open)dlg.showModal();
-  }catch(e){shareUnavailable();}
+  }catch(e){shareUnavailable(true);}
 }
 let shareSending=false;
 async function sendShareDecision(decision){
@@ -7323,7 +7343,7 @@ async function sendShareDecision(decision){
       :decision==="changes"?(d.changes_applied?"Changes requested. The post returned to Review.":"Changes requested. The queue status is unchanged.")
       :"Comment saved.";
     await openShareView(); /* Cycle 17 (468) + Cycle 27 (708) + Cycle 28 (718) */
-    if(shareCtx)shareFeedback(notice);
+    shareFeedback(notice+(document.getElementById("share-retry").hidden?"":" The refreshed review could not be loaded. Do not resubmit your decision."));
   }catch(e){shareFeedback(e.message,true);}
   finally{shareSending=false;if(shareCtx)paintShareAvailability(true,shareCtx.knownPolicy);}
 }
@@ -7362,7 +7382,7 @@ function closeAndSettings(id){closeDialog(id);openSettings();}
 function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle").click();}
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,closeAndShortcuts,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,discardComposerDraft,openSettings,closeAndSettings,closeAndShortcuts,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,openShareView,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta

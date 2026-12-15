@@ -26,7 +26,7 @@ records = [
 
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"), args=["--no-sandbox"])
-    for width in (320, 390, 1440):
+    for width in (320, 360, 368, 390, 1440):
         context = browser.new_context(viewport={"width": width, "height": 900}, service_workers="block")
         context.add_init_script("localStorage.setItem('sm-stats', JSON.stringify(" + json.dumps(records) + "));")
         context.route("**/*", serve)
@@ -35,8 +35,16 @@ with sync_playwright() as playwright:
         dashboard = page.locator("#s-analytics")
         expect(dashboard).to_be_visible()
         card = dashboard.locator(".an-card").filter(has_text=HANDLE)
-        card.click()
+        card.focus()
+        card.press("Space")
         expect(card).to_have_attribute("aria-pressed", "true")
+        expect(card).to_be_focused()
+        comparison = dashboard.locator("#an-compare button").filter(has_text=HANDLE)
+        expect(comparison).to_have_attribute("aria-pressed", "true")
+        comparison.focus()
+        comparison.press("Enter")
+        expect(comparison).to_have_attribute("aria-pressed", "false")
+        expect(comparison).to_be_focused()
         sizes = page.evaluate("""() => {
             const compare = document.getElementById('an-compare');
             const edit = document.querySelector('#stats [data-act="editStat"]').getBoundingClientRect();

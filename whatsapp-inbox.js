@@ -807,6 +807,8 @@
     title.textContent = "Conversation";
     threadState.textContent = message;
     whisperInput.value = "";
+    replyText.value = "";
+    tplSel.value = "";
     paintThreadBar();
   }
   function clear() {
@@ -958,6 +960,10 @@
     if (focus) title.focus();
     const resolved = isRowResolved(row);
     if (localMode) {
+      if (switched) {
+        replyText.value = typeof row.draft?.body === "string" ? row.draft.body : "";
+        tplSel.value = row.draft?.templateName || "";
+      }
       if (focus && row.unreadCount) {
         row.unreadCount = 0;
         saveLocalThreads(rows);
@@ -1405,9 +1411,16 @@
 
     if (localMode) {
       if (!row) return;
+      if (asDraft) {
+        row.draft = { body, templateName: tplSel.value };
+        saveLocalThreads(rows);
+        notify("Draft saved to this conversation — not sent");
+        return;
+      }
+      delete row.draft;
       const now = new Date().toISOString();
       const entryId = "r-" + Date.now().toString(36);
-      const isTemplatePreview = !asDraft && mode === "template";
+      const isTemplatePreview = mode === "template";
       const entry = {
         id: entryId,
         conversationId: selected,
@@ -1416,28 +1429,24 @@
         mode,
         templateName: tplSel.value || "",
         body,
-        status: asDraft ? "draft" : (isTemplatePreview ? "template_preview" : "local_preview"),
+        status: isTemplatePreview ? "template_preview" : "local_preview",
         timestamp: now
       };
       row.messages = [...(row.messages || []), entry];
       row.lastMessageAt = now;
       row.unreadCount = 0;
-      if (!asDraft) {
-        row.humanTakeover = true;
-        activeMeta.humanTakeover = true;
-        if (mode === "text") {
-          recordServiceMessage(entryId, true, now);
-          renderServiceMeter();
-        }
+      row.humanTakeover = true;
+      activeMeta.humanTakeover = true;
+      if (mode === "text") {
+        recordServiceMessage(entryId, true, now);
+        renderServiceMeter();
       }
       saveLocalThreads(rows);
       renderMessages(row.messages, selected);
       paintThreadBar();
       renderConversationList();
       replyText.value = "";
-      if (asDraft) {
-        notify("Draft saved locally — not sent");
-      } else if (isTemplatePreview) {
+      if (isTemplatePreview) {
         notify("Template preview saved locally — nothing was sent. Live template sends are billed by Meta and need owner approval.");
       } else if (csw.state === "closed") {
         notify("Preview saved locally — nothing was sent. Outside 24 hours, live sends need an approved billable Meta template.");

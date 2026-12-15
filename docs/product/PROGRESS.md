@@ -83,3 +83,6 @@ Dec 15. Queue promotion now recognizes server-only connections and checks worksp
 Dec 15. Moved shared access above local assignments on phones. Removed the duplicate copy action and hid the management-only activity log for Editors and Viewers. Fixed the return to Team after invitation sign-in, including a Settings reload.
 Dec 15. Fixed missing review destinations in Composer and Queue. Removed unconfirmed starter handles from signed-in platform choices, preview fallback and cross-post recipients. Team tests now exercise the shared post lifecycle.
 Dec 15. Client review displays expiry in the browser time zone and wraps mobile actions. A third isolated guest browser verified the feedback-only handoff, the manager response view and two unavailable-link paths.
+
+### Dec 15 — PR #5 continuation
+Completed four scoped fixes on the draft: narrow-header and keyboard Analytics navigation, Contacts filter ownership, local WhatsApp draft isolation, and anonymous client-review recovery after temporary service errors. Separate Chromium journey coverage and the unchanged Calendar boundary are listed in QA. Full product acceptance and hosted integration remain open; no merge or release.

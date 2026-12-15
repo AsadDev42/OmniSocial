@@ -1221,8 +1221,8 @@
     });
     $("crm-count").textContent = (filtered.length === total ? total : filtered.length + " of " + total) + " " + (total === 1 ? "contact" : "contacts");
 
-    const active = contacts.find(c => c.id === selectedId) || filtered[0] || null;
-    if (active) selectedId = active.id;
+    const active = filtered.find(c => c.id === selectedId) || filtered[0] || null;
+    selectedId = active?.id || null;
 
     if (!filtered.length) {
       $("crm-list").innerHTML = total === 0

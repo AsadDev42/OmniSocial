@@ -44,3 +44,5 @@ Dec 15. Full-flow review found that Queue required a duplicate local record afte
 Dec 15. Applied the complete-flow requirement to Team. Preserve explicit invitation acceptance and separate local assignment from workspace membership. Do not imply that creating a link sends email.
 Dec 15. Following the end-to-end navigation requirement, preserve caption text on an incomplete review and keep placeholder identities out of signed-in destinations and previews. Calendar layout remains unchanged.
 Dec 15. Applied the full-journey requirement to anonymous client review. A client decision must be visibly distinct from permission to schedule or publish.
+
+Dec 15. Resumed the existing Work plan from PR #5. Tested follow-ups were added to the same draft while preserving Calendar, and linked workflow, plan, feedback and QA records distinguish checked fixes from open release gates.
