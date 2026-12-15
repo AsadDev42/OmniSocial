@@ -143,3 +143,9 @@ Dec 15: Settings backup and restore now disclose that IndexedDB/OPFS originals a
 
 ### Manual Carousel handoff
 The Compose → Queue browser journey checks exact ordered original downloads and unchanged post status, including an edit that leaves one slide and returns to the single-file control. The journey does not establish hosted storage or provider delivery.
+
+### 16 Dec 2026 · Imported posts
+
+Run `node scripts/qa_csv_handoff.cjs` with Playwright and Chrome. Local static Chrome passed at 390 and 1440 px for cancellation, invalid row exclusion, page two, matching caption in Composer, Back, draft count and horizontal overflow. Worker stubbed. Hosted behavior untested.
+
+Combined with #20 at 390 and 1440 px. A duplicate expressed in Karachi time stayed excluded while the accepted row opened correctly.

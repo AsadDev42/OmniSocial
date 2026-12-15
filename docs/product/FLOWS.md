@@ -62,3 +62,7 @@ Dec 15: Settings backup and restore now disclose that IndexedDB/OPFS originals a
 
 ### Manual Carousel handoff
 In Queue, open the saved Carousel media list and get each slide in the displayed order. Downloads and saved links do not change status or contact a publishing provider. If the original is missing, reattach it in Compose; the preview is not a replacement. Ordinary single-file posts keep their existing action.
+
+### 16 Dec 2026 · Imported posts
+
+Library → Import posts CSV → Import drafts → Open post loads the selected saved row in Composer. Browser Back returns to the current review page during this session. After reload use Queue.

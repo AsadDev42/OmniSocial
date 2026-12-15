@@ -58,3 +58,7 @@ Dec 15. Continued from the public release without waiting for routine confirmati
 ## Basics and one home
 
 Do not seed a new creator with the owner’s accounts. Keep manual records and WhatsApp distinguishable until there is a verified unified provider inbox. Do not present an incomplete Carousel as publishable.
+
+### 16 Dec 2026 · Imported posts
+
+The owner requested predictable navigation and continuity with dot’s work. Keep Calendar intact and use the existing Composer for imported drafts.
