@@ -19,3 +19,23 @@ confirmation.
 #### Scenario: Confirm local ownership
 - **WHEN** the user explicitly confirms ownership for the still-current account
 - **THEN** only the ownership marker changes; no data is uploaded or replaced
+
+### Requirement: Saved social accounts follow the personal sync owner
+Ownership checks SHALL count explicitly saved account choices as well as posts
+and analytics. A confirmed personal download SHALL replace account choices
+when the server supplies that category and persist them with their notes.
+It SHALL NOT treat the saved account as a verified provider connection.
+
+#### Scenario: The previous browser account saved only a social handle
+- **WHEN** a different server account signs in and the browser only contains a saved social account
+- **THEN** the record still requires ownership review and automatic upload does not start
+
+#### Scenario: Restore the server's account list
+- **WHEN** the user confirms a valid snapshot containing a social account list
+- **THEN** the restored handles and notes appear immediately and after reload
+- **AND** account-specific labels or profile URLs from a different owner are not carried over
+- **AND** missing connection verification is not replaced with a Connected badge
+
+#### Scenario: Older server omits data during an account switch
+- **WHEN** a known ownership mismatch exists and the server omits a personal sync category
+- **THEN** no local categories are replaced or implicitly reassigned

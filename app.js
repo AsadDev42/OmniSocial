@@ -278,7 +278,7 @@ const PROMPTS=[
  ["LinkedIn post","Write a LinkedIn post about my experience in plain English. Keep it brief and end with a question."],
  ["Outreach DM","Write a short English message to this brand. Open with Hello, mention one verified issue and close with a low-pressure invitation."]];
 const _debTimers={};function debouncedRender(fn){clearTimeout(_debTimers[fn]);_debTimers[fn]=setTimeout(()=>window[fn]&&window[fn](),180);}
-const STORAGE_DATA_KEYS=["sm-posts","sm-outreach","sm-outreach-opt-outs","sm-stats","sm-bio","sm-notes","sm-connected","sm-custom","sm-media","sm-inbox","sm-employees","sm-assign"];
+const STORAGE_DATA_KEYS=["sm-posts","sm-outreach","sm-outreach-opt-outs","sm-stats","sm-bio","sm-notes","sm-connected","sm-custom","sm-media","sm-inbox","sm-employees","sm-assign","sm-accounts-list"];
 let storageRecoveryPending=false,storageReadBlocked=false,storageRecovered=false;
 const unreadableStorage=new Set();
 const STORAGE_MAP_KEYS=new Set(["sm-notes","sm-connected","sm-assign"]);
@@ -793,10 +793,10 @@ function persistRows(pairs){
   try{localStorage.removeItem("sm-save-marker");clean();return true;}
   catch(error){storageRecoveryPending=true;storageError(error);return false;}
 }
-function saveAll(){
+function saveAll(extraRows=[]){
   /* Cycle 6 (213) + Cycle 23 (616): journal only changed records, use consistent startup recovery. */
   const pairs=[["sm-posts",posts],["sm-outreach",outreach],[OUTREACH_BLOCK_KEY,outreachBlocks],["sm-stats",stats],["sm-bio",bio],["sm-notes",notes],["sm-connected",connected],["sm-custom",customItems],["sm-media",mediaLinks],["sm-inbox",inbox],["sm-employees",employees],["sm-assign",assignees]];
-  return persistRows(pairs);
+  return persistRows([...pairs,...extraRows]);
 }
 function preserveFocus(fn){const a=document.activeElement;const key=a&&a.dataset?a.dataset.fkey:null;fn();
   if(key){const el=document.querySelector('[data-fkey="'+key+'"]');if(el)el.focus({preventScroll:true});}}
@@ -6317,7 +6317,7 @@ async function withBusy(btn,fn){
 function beStatus(msg){const el=document.getElementById("be-status");if(el)el.textContent=msg;}
 function localDataTotal(){
   return posts.filter(p=>!p.workspace_id).length+outreach.length+stats.length
-    +bio.length+inbox.length+customItems.length+mediaLinks.length;
+    +bio.length+inbox.length+customItems.length+mediaLinks.length+personalSyncAccounts().length;
 }
 function localOwnerScope(){
   try{return localStorage.getItem("sm-local-owner")||""}catch(e){return "";}
@@ -6630,6 +6630,39 @@ const personalSyncHash=async txt=>{
       }catch(e){let h=5381;for(let i=0;i<txt.length;i++)h=((h<<5)+h+txt.charCodeAt(i))>>>0;return "djb2-"+txt.length+"-"+h;}
     };
 
+function personalSyncAccounts(){
+  const seen=new Map();
+  PLATFORMS.forEach((account,i)=>{
+    const platform=basePlatform(account.name),note=notes[i]||"";
+    // Legacy starter examples are not personal data unless the user made a note or linked the channel.
+    if(!note.trim()&&(isPlaceholderHandle(account.user)||isUnconnectedStarterAccount(account)))return;
+    const key=connKey(platform,account.user);
+    const row={platform,handle:account.user,note,connected:isConnectedAccount(platform,account.user)};
+    if(!seen.has(key))seen.set(key,row);
+    else if(!seen.get(key).note&&row.note)seen.get(key).note=row.note;
+  });
+  return [...seen.values()];
+}
+function prepareServerAccounts(rows,retainLocalLabels){
+  if(rows.length>100)throw new Error("The server has more than 100 social accounts. No browser data was replaced.");
+  const previous=new Map(retainLocalLabels?PLATFORMS.map(a=>[connKey(basePlatform(a.name),a.user),a]):[]);
+  const list=[],serverNotes={},serverMarks={},seen=new Set();
+  for(const row of rows){
+    const platform=resolvePlatform(row?.platform),handle=typeof row?.handle==="string"?row.handle.trim():"";
+    if(!platform||!window.validHandle29?.(handle)||seen.has(connKey(platform,handle)))
+      throw new Error("The server sent an invalid or duplicate social account. No browser data was replaced.");
+    const key=connKey(platform,handle),local=previous.get(key);
+    seen.add(key);
+    list.push({
+      name:local?.name||platform+" — "+sliceChars(handle.replace(/^@+/,""),42),
+      user:handle,url:local?.url||"",color:local?.color||PLATFORM_DEFS.find(def=>def.name===platform)?.color||"#888",
+    });
+    serverNotes[list.length-1]=_str(row.note,500);
+    if(row.connected===true||row.connected===1)serverMarks[key]=true;
+  }
+  connections.forEach(c=>{serverMarks[connKey(c.platform,c.handle)]=c.status==="connected";});
+  return {list,serverNotes,serverMarks:sanitizeConnected(serverMarks)}; /* Cycle 29 (746) */
+}
 function personalSyncChunks(){
     const personalPosts=posts.filter(p=>!p.workspace_id);
     return {
@@ -6652,16 +6685,7 @@ function personalSyncChunks(){
         message:x.message,reply:x.reply||"",status:x.status,received_at:x.received_at||"",message_type:x.message_type||"unknown",reply_confirmed:!!x.reply_confirmed,
         ...(x.server_id&&x.server_scope===backend.url+"|"+backend.email?{server_id:x.server_id}:{})})),
       /* Cycle 17 (473): '@handle'/'handle' duplicate account sync nahi girata */
-      accounts:(()=>{const seenAcc=new Map();
-        PLATFORMS.forEach((p,i)=>{const base=basePlatform(p.name);
-          /* Cycle 23 (621): "Account lagana hai" jaisa placeholder
-             asal account ban kar server nahi jata */
-          if(isPlaceholderHandle(p.user)&&!(notes[i]||"").trim())return;
-          const k=base+"\n"+String(p.user||"").trim().replace(/^@+/,"") /* Cycle 34 (839) */.normalize("NFC").toLowerCase(); /* Cycle 27 (705) */
-          const row={platform:base,handle:p.user,note:notes[i]||"",connected:isConnectedAccount(base,p.user)};
-          if(!seenAcc.has(k))seenAcc.set(k,row);
-          else if(!seenAcc.get(k).note&&row.note)seenAcc.get(k).note=row.note;});
-        return [...seenAcc.values()];})()
+      accounts:personalSyncAccounts()
     };
 }
 let personalSyncInProgress=false;
@@ -6782,7 +6806,12 @@ async function backendPullInner(){
     if(scope!==personalSyncScope())return;
     if(!d||typeof d!=="object"||Array.isArray(d))throw new Error("The server returned invalid data.");
     const teamPosts=posts.filter(p=>p.workspace_id),localPosts=posts.filter(p=>!p.workspace_id);
-    const before=JSON.stringify(snapshotAll());
+    const owner=localOwnerScope(),knownDifferentOwner=!!owner&&owner!==backend.url+"|"+backend.email;
+    if(knownDifferentOwner&&["posts","accounts","outreach","stats","library","bio","inbox"].some(key=>!Array.isArray(d[key])))
+      throw new Error("This server did not return every personal data category. The previous account’s browser data was kept.");
+    const before=JSON.stringify([snapshotAll(),PLATFORMS,owner]);
+    const currentAccountRows=personalSyncAccounts();
+    const restoredAccounts=Array.isArray(d.accounts)?prepareServerAccounts(d.accounts,owner===backend.url+"|"+backend.email):null;
     const mediaKey=p=>JSON.stringify([connKey(p.platform,p.account),p.date||"",p.time||"",p.timezone||"Asia/Karachi",
       p.text,p.comment||"",Object.entries(p.variants||{}).sort(([a],[b])=>a.localeCompare(b))]);
     const localMedia=localPosts.filter(p=>/^data:/.test(p.media||""));
@@ -6804,7 +6833,7 @@ async function backendPullInner(){
       const matches=similar.filter(x=>x.server_id&&x.server_id===p.server_id);
       const local=matches.length===1?matches[0]:similar.length===1&&serverByKey.get(key).length===1?similar[0]:null;
       if(!local)continue;
-      if(!p.media&&/^data:/.test(local.media||"")){p.media=local.media;preservedMedia++;}
+      if(!knownDifferentOwner&&!p.media&&/^data:/.test(local.media||"")){p.media=local.media;preservedMedia++;}
       preservedLocalIds.set(p.id,local.id);
     }
     const uniqueIds=new Set(teamPosts.map(p=>p.id));
@@ -6821,16 +6850,19 @@ async function backendPullInner(){
     const counts="On server: "+plural(newPersonal.length,"personal post","personal posts")+", "
       +plural(newOutreach.length,"outreach brand","outreach brands")+", "
       +plural(newStats.length,"analytics record","analytics records")+", "
-      +plural(newBio.length,"bio link","bio links")+".\n"
+      +plural(newBio.length,"bio link","bio links")
+      +(restoredAccounts?", "+plural(restoredAccounts.list.length,"saved social account","saved social accounts"):"")+".\n"
       +"In this browser: "+plural(posts.filter(p=>!p.workspace_id).length,"personal post","personal posts")+", "
       +plural(outreach.length,"outreach brand","outreach brands")+", "
       +plural(stats.length,"analytics record","analytics records")+", "
-      +plural(bio.length,"bio link","bio links")+".";
+      +plural(bio.length,"bio link","bio links")+", "+plural(currentAccountRows.length,"saved social account","saved social accounts")+".";
     const emptyWarn=[];
     if(hasPosts&&!newPersonal.length&&posts.some(p=>!p.workspace_id))emptyWarn.push("the server has no personal posts; local posts will be removed");
     if(hasOutreach&&!newOutreach.length&&outreach.length)emptyWarn.push("the server has no outreach records; local brands will be removed");
     if(hasBio&&!newBio.length&&bio.length)emptyWarn.push("the server has no profile links; local links will be removed");
     if(hasStats&&!newStats.length&&stats.length)emptyWarn.push("the server has no analytics; local records will be removed");
+    if(restoredAccounts&&!restoredAccounts.list.length&&currentAccountRows.length)
+      emptyWarn.push("the server has no saved social accounts; browser account entries will be removed");
     if(Array.isArray(d.library)&&!d.library.length&&(customItems.length||mediaLinks.length))emptyWarn.push("the server has no saved items or media links; local items will be removed");
     const newInbox=sanitizeInbox(_arr(d.inbox).map(x=>({...x,server_id:x.id,server_scope:backend.url+"|"+backend.email})));
     if(Array.isArray(d.inbox)&&!newInbox.length&&inbox.length)emptyWarn.push("the server has no inbox records; local messages will be removed");
@@ -6845,23 +6877,8 @@ async function backendPullInner(){
       +"\nChoose Cancel to keep local changes or export a backup before continuing.",{safeDefault:true}))){
       beStatus("Download canceled. Local posts and the Composer draft are unchanged. Export a backup before replacing local data.");return;
     }
-    if(scope!==personalSyncScope()||JSON.stringify(snapshotAll())!==before)
+    if(scope!==personalSyncScope()||JSON.stringify([snapshotAll(),PLATFORMS,localOwnerScope()])!==before)
       return toast("The browser data or sign-in changed. Review the server download again.");
-    let newNotes=notes,newConnected=connected,skippedNotes=0;
-    if(Array.isArray(d.accounts)){
-      newNotes={};newConnected={};
-      d.accounts.forEach(a=>{
-        if(!a||typeof a!=="object")return;
-        /* Cycle 23 (621): note ka milan @ aur baray chhotay harf par nahi rukta */
-        const normH=h=>String(h||"").trim().replace(/^@+/,"").normalize("NFC").toLowerCase(); /* Cycle 27 (705) */
-        const j=PLATFORMS.findIndex(x=>basePlatform(x.name)===a.platform&&normH(x.user)===normH(a.handle));
-        if(j>=0)newNotes[j]=_str(a.note,500);
-        else if(a.note)skippedNotes++;
-        if(a.connected)newConnected[connKey(a.platform,a.handle)]=true;
-      });
-      // Asal connections ka haal accounts wali purani nishaan se upar hai
-      connections.forEach(c=>{newConnected[connKey(c.platform,c.handle)]=c.status==="connected";});
-    }
     const snapshot=snapshotAll();
     if(hasPosts){
       posts=[...newPersonal,...teamPosts];
@@ -6872,7 +6889,7 @@ async function backendPullInner(){
     if(hasOutreach)outreach=newOutreach;
     if(hasStats)stats=newStats;
     if(hasBio)bio=newBio;
-    notes=newNotes;connected=sanitizeConnected(newConnected); /* Cycle 29 (746) */
+    if(restoredAccounts){notes=restoredAccounts.serverNotes;connected=restoredAccounts.serverMarks;}
     if(Array.isArray(d.inbox))inbox=newInbox;
     if(Array.isArray(d.library)){
       const libRows=d.library.filter(x=>x&&typeof x==="object");
@@ -6881,7 +6898,7 @@ async function backendPullInner(){
         .map(x=>({name:x.kind==="media"?String(x.name):String(x.name).slice(7),url:x.content}))); /* Cycle 17 (456) */
       customItems=sanitizeCustom(libRows.filter(x=>!isMedia(x)));
     }
-    if(!saveAll()){restoreAll(snapshot);renderAll();
+    if(!saveAll(restoredAccounts?[["sm-accounts-list",restoredAccounts.list]]:[])){restoreAll(snapshot);renderAll();
       const message=storageRecoveryPending?"Local storage was interrupted. Reload after restoring storage access to recover the staged data."
         :"Server data could not be saved in this browser. The previous data was restored.";
       beStatus(message);setSync("err",message);return;}
@@ -6889,6 +6906,7 @@ async function backendPullInner(){
     // mein save ho jaye. Pehle save fail honay par bhi naya version
     // lag jata tha aur agla push puranay local data se server ka
     // naya data ura deta tha, 409 bhi nahi ata tha.
+    if(restoredAccounts)PLATFORMS.splice(0,PLATFORMS.length,...restoredAccounts.list);
     const draft=preEditDraft,activeEdit=editId;
     if(activeEdit&&hasPosts&&localPosts.some(p=>p.id===activeEdit)){
       resetEditUI();restoreStashOrClear(draft);
@@ -6906,7 +6924,7 @@ async function backendPullInner(){
     beStatus([
       "Downloaded from server: "+plural(newPersonal.length,"personal post","personal posts")+", "+plural(newOutreach.length,"outreach brand","outreach brands")+".",
       teamPosts.length?plural(teamPosts.length,"team post","team posts")+" kept.":"",
-      skippedNotes?plural(skippedNotes,"note","notes")+" skipped because no account matched.":""
+      restoredAccounts?plural(restoredAccounts.list.length,"saved social account","saved social accounts")+" restored.":""
     ].filter(Boolean).join(" "));
     setLocalOwner();paintSyncBanner(true);paintSyncRecovery(false);
     toast("Server data applied. The unsaved Composer draft was kept.");

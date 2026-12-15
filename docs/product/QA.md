@@ -191,3 +191,8 @@ Run scripts/qa_hosted_carousel_originals.py against real disposable loopback SQL
 - Fresh and switched sessions previously rendered two identical Download server data actions. The ownership warning now points to the single normal control and makes Export local backup available before download.
 - With a known different local owner, a routine upload no longer offers to send the previous account's records. Local ownership can still be assigned consciously, without sending anything, in its own confirmation. Cancel stays the safe default.
 - Tested in Chromium at 390px and 1440px with a real loopback backend, separate synthetic owners and an intentionally interrupted download. Local backup, cancellation, retry, ownership confirmation and the confirmed replacement were exercised; no sync write to the server occurred in this journey.
+
+### Personal sync: saved account list
+
+- Saved social accounts used to be omitted from the ownership warning and a successful download only updated notes on handles already in the browser. The restored list now commits with the other browser categories, with old custom profile metadata preserved only for the same known owner. Incompatible or incomplete cross-account snapshots are rejected before replacement.
+- Verified an account-only mismatch at 390px and a saved account plus draft at 1440px. No sync upload occurred, backup contained the old handle, and the replacement handle and its note survived reload. Account restoration is not provider authorization.
