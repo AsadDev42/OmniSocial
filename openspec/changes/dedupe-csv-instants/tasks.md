@@ -1,0 +1,2 @@
+- [x] Reuse the scheduler clock classification for exact-time identity.
+- [x] Verify equal instants across zones and distinct destinations/times in Chromium.

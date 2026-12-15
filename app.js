@@ -6010,7 +6010,11 @@ function importCSV(input,kind){
       function publishReview(){
         outcome.hidden=false;outcome.replaceChildren(buildPostCsvReview(rowReview));
       }
-      const postCsvKey=(platform,text,date,account,time,zone)=>JSON.stringify([connKey(platform,account),text,date,time,zone]);
+      const postCsvKey=(platform,text,date,account,time,zone)=>{
+        const instant=postDueMs({date,time,timezone:zone});
+        const schedule=Number.isFinite(instant)?["instant",instant]:["wall",date,time,zone];
+        return JSON.stringify([connKey(platform,account),text,schedule]);
+      };
       const seenCsv=new Set(personal.map(x=>postCsvKey(x.platform,x.text,x.date||"",x.account,x.time||"",x.timezone||"Asia/Karachi"))); /* Cycle 30 (756) */
       let missingAccounts=0,scheduleChecks=0;
       rows.slice(1).forEach(r=>{

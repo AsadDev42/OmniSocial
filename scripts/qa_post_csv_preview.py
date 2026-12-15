@@ -89,6 +89,16 @@ with sync_playwright() as pw:
         assert len(saved)==6 and "ninth result" in saved and "team row" not in saved and "offset" not in saved
         p.reload()
         assert len(stored())==6
+        put('platform,text,date,time,account,timezone\n'
+            'Instagram,"Line one\nLine two",2027-01-18,14:30,@fixture,Asia/Karachi\n'
+            'Instagram,"Line one\nLine two",2027-01-18,14:31,@fixture,Asia/Karachi\n'
+            'Instagram,"Line one\nLine two",2027-01-18,14:30,@different,Asia/Karachi\n')
+        expect(dialog.locator(".csv-review-rows li").first).to_contain_text("Line 2 · Duplicate")
+        dialog.get_by_role("button",name="Import drafts").click()
+        expect(p.locator("#toast")).to_contain_text("2 added as personal drafts")
+        same=[row for row in stored() if row["text"]=="Line one\nLine two"]
+        assert {(row["account"],row["time"]) for row in same}=={
+          ("@fixture","09:30"),("@fixture","14:31"),("@different","14:30")}
         assert not outside,outside
         print(w,"physical line diagnostics, mixed batch, paging, no writes before acceptance, stale tab protection, drafts survive reload",flush=True)
         c.close()
