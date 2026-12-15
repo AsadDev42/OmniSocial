@@ -63,3 +63,7 @@ The scoped completion package adds precise provider account selection, WhatsApp 
 Check clean-browser Accounts → Compose → add → reload; manual Inbox → WhatsApp → back; and rejection of incomplete Carousel media before delivery. Preserve previous account lists, Calendar, the existing theme, and draft media. Remaining chunks: hosted Carousel asset round trip and real provider Inbox replies.
 
 Dec 15: Settings backup and restore now disclose that IndexedDB/OPFS originals are excluded; saved previews and links may transfer. Clean-browser restore and cancellation verified at 390/1440. Portable original bytes and hosted multi-device assets remain open.
+
+### 16 Dec 2026 · Imported posts
+
+Completed CSV review → Composer and Back in the local browser. Verify after deployment. Hosted Carousel persistence and provider reply checks remain separate.
