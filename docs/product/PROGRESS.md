@@ -118,3 +118,7 @@ Campaign changes no longer report success when browser storage fails. A stale ta
 ### Offline marketing presentation
 
 Public redesign styling and screenshots now survive a dropped connection after initial setup. The core app does not require successful download of every public screenshot to install. See [offline browser QA](QA-OFFLINE-WEBSITE.md). No release or external connection.
+
+### DM simulation and real Contacts
+
+The AI DM sandbox and multi-turn Flow Builder now preview test outcomes without writing Contacts. Trigger, lead capture, STOP, handoff and late model responses were tested at mobile and desktop widths. Existing contacts are untouched; no migration or external message. [Evidence](QA-DM-SIMULATION-ISOLATION.md).

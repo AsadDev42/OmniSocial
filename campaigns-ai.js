@@ -187,8 +187,6 @@
       assignedTo: "",
       capturedEmail: "",
       capturedPhone: "",
-      crmSynced: false,
-      crmLastNote: "",
       events: []
     };
   }
@@ -361,7 +359,7 @@
         keyword: optHit,
         badge: "Opt-out honored · Blocked",
         badgeCls: "danger",
-        reason: `Matched opt-out word "${optHit}". Automated replies are turned off, no model was called, and this contact is marked Do-Not-Contact in Contacts.`,
+        reason: `Matched opt-out word "${optHit}". The simulation blocks replies. No model was called and no contact changed.`,
         reply: ""
       };
     }
@@ -372,9 +370,9 @@
         outcome: "escalated",
         keyword: escHit,
         assignee: who,
-        badge: "Handed off to human",
+        badge: "Handoff preview",
         badgeCls: "warn",
-        reason: `Matched escalation word "${escHit}". Automation is paused, no model was called, and this thread goes to ${who}.`,
+        reason: `Matched escalation word "${escHit}". The simulation pauses replies and shows ${who} as the assignee. Nobody was notified and no model was called.`,
         reply: "Thanks for flagging this. I've passed your message to our team so a person can review it and reply shortly."
       };
     }
@@ -400,7 +398,7 @@
         outcome: "draft_ready",
         badge: "Draft ready · FAQ matched",
         badgeCls: "ok",
-        reason: `Matched FAQ entry (${match.keywords}). Saved as a draft only — nothing sends without a connected channel.`,
+        reason: `Matched FAQ entry (${match.keywords}). Preview only. Nothing was saved or sent.`,
         reply: appendDisclosure(match.answer)
       };
     }
@@ -708,10 +706,6 @@
         save(); renderAiDmPane();
         return;
       }
-      if (e.target.closest("[data-open-contacts]")) {
-        if (typeof openSection === "function") openSection("contacts");
-        return;
-      }
       const filterBtn = e.target.closest("[data-mcp-filter]");
       if (filterBtn) {
         mcpFilter = filterBtn.dataset.mcpFilter || "all";
@@ -839,8 +833,8 @@
 
   function simStatusMeta(status) {
     if (status === "opted_out") return { label: "Blocked · Do-Not-Contact", cls: "danger" };
-    if (status === "escalated") return { label: "Paused · Assigned to human", cls: "warn" };
-    if (status === "lead_captured") return { label: "Lead saved to Contacts", cls: "ok" };
+    if (status === "escalated") return { label: "Handoff preview", cls: "warn" };
+    if (status === "lead_captured") return { label: "Lead capture preview", cls: "ok" };
     if (status === "awaiting_lead") return { label: "Waiting for contact info", cls: "accent" };
     if (status === "active") return { label: "Draft active", cls: "ok" };
     return { label: "Ready · Local test", cls: "" };
@@ -849,7 +843,6 @@
   function paintFlowSim() {
     const threadEl = $("flow-sim-thread");
     const statusEl = $("flow-sim-status-badge");
-    const crmBar = $("flow-sim-crm-bar");
     if (!threadEl) return;
 
     const meta = simStatusMeta(flowSim.status);
@@ -858,23 +851,10 @@
       statusEl.textContent = meta.label;
     }
 
-    if (crmBar) {
-      if (flowSim.crmSynced) {
-        crmBar.hidden = false;
-        crmBar.innerHTML = `
-          <span class="meta-text">${escH(flowSim.crmLastNote || "Saved to Contacts")}</span>
-          <button type="button" class="ghost small" data-open-contacts="1">Open Contacts</button>
-        `;
-      } else {
-        crmBar.hidden = true;
-        crmBar.innerHTML = "";
-      }
-    }
-
     if (!flowSim.events.length) {
       const flow = getActiveFlow();
       const firstKey = splitList(flow.keywords)[0]?.toUpperCase() || "PRICE";
-      threadEl.innerHTML = `<li class="desc"><b>No turns tested yet.</b> Try the 3-step sequence above (trigger "${escH(firstKey)}", share an email or phone, then test STOP or escalation), or type any message below. Nothing leaves this browser.</li>`;
+      threadEl.innerHTML = `<li class="desc"><b>No turns tested yet.</b> Try the 3-step sequence above (trigger "${escH(firstKey)}", share an email or phone, then test STOP or escalation), or type any message below. Nothing is sent to a social account or saved to Contacts.</li>`;
       return;
     }
 
@@ -982,8 +962,8 @@
                 <h4>Step 2 · Safety check</h4>
                 <span class="mod-badge warn">Always first</span>
               </div>
-              <p class="desc"><b>Opt-out:</b> ${escH(optListPreview)} marks the contact Do-Not-Contact in Contacts and sends no reply.</p>
-              <p class="desc"><b>Human handoff:</b> ${escH(escListPreview)} pauses automation right away and assigns a teammate.</p>
+              <p class="desc"><b>Opt-out:</b> ${escH(optListPreview)} blocks replies in the test thread. Contacts do not change.</p>
+              <p class="desc"><b>Human handoff:</b> ${escH(escListPreview)} pauses the test thread and shows who would take over.</p>
               <div class="field">
                 <label class="flabel" for="flow-assignee">Escalation assignee</label>
                 <input id="flow-assignee" value="${escH(flow.assignee)}" placeholder="Sales team or teammate name">
@@ -1010,7 +990,7 @@
               <div class="row">
                 <label class="copy-pick-row">
                   <input type="checkbox" class="copy-pick" id="flow-capture-enabled"${flow.captureLead ? " checked" : ""}>
-                  <span>Ask for contact info (saves email or phone to Contacts)</span>
+                  <span>Ask for contact info in the draft</span>
                 </label>
               </div>
               <div class="mod-form-grid">
@@ -1037,7 +1017,7 @@
           <div class="mod-card-head">
             <div>
               <h3>Multi-turn flow test</h3>
-              <p class="hintline">Walk through a 3-turn chat (comment trigger, contact info, then STOP or escalation) with local Contacts sync</p>
+              <p class="hintline">Test a trigger, contact details, and STOP or escalation. The test does not change Contacts or send messages.</p>
             </div>
             <span class="mod-badge" id="flow-sim-status-badge">Ready · Local test</span>
           </div>
@@ -1059,7 +1039,6 @@
             <button type="button" class="ghost small" id="flow-sim-t3-esc">3b. Escalate urgent</button>
           </div>
 
-          <div class="row mt3" id="flow-sim-crm-bar" hidden></div>
 
           <ul class="mod-timeline" id="flow-sim-thread" role="region" aria-live="polite" aria-label="Multi-turn test transcript"></ul>
 
@@ -1242,10 +1221,6 @@
     });
 
     // ---- Multi-turn Flow Simulator ----
-    $("flow-sim-handle")?.addEventListener("input", e => {
-      flowSim.handle = e.target.value.trim() || "@nadia.studio";
-    });
-
     $("flow-sim-reset")?.addEventListener("click", () => {
       const keepHandle = $("flow-sim-handle")?.value.trim() || "@nadia.studio";
       flowSim = createFreshSim(getActiveFlow().id);
@@ -1264,7 +1239,16 @@
       syncFlowFromForm();
       syncLlmFromForm();
       const flow = getActiveFlow();
-      const handle = ($("flow-sim-handle")?.value || flowSim.handle || "@nadia.studio").trim();
+      const handle = $("flow-sim-handle")?.value.trim() || "@nadia.studio";
+      if (flowSim.handle.toLowerCase() !== handle.toLowerCase() || flowSim.flowId !== flow.id) {
+        flowSim = createFreshSim(flow.id);
+      }
+      const run = flowSim;
+      const reqId = ++simReqSeq;
+      if (run.pendingDraft) {
+        run.pendingDraft.reason = "Local draft preview. A newer test message superseded the model request.";
+        run.pendingDraft = null;
+      }
       flowSim.handle = handle;
       flowSim.flowId = flow.id;
       flowSim.turnCount += 1;
@@ -1284,7 +1268,7 @@
           turn,
           badge: "Blocked · Do-Not-Contact",
           badgeCls: "danger",
-          reason: "This contact is marked Do-Not-Contact in Contacts. No reply was drafted and no model was called."
+          reason: "This test thread opted out. No reply was drafted and no model was called."
         });
         paintFlowSim();
         return;
@@ -1296,7 +1280,7 @@
           turn,
           badge: "Automation paused",
           badgeCls: "warn",
-          reason: `Automation stays paused while assigned to ${flowSim.assignedTo || flow.assignee}. A teammate handles replies from here.`
+          reason: `The test thread stays paused. It shows ${flowSim.assignedTo || flow.assignee} as the proposed assignee.`
         });
         paintFlowSim();
         return;
@@ -1306,28 +1290,10 @@
       const safety = checkSafetyGate(incoming, flow.assignee);
       if (safety?.outcome === "blocked_optout") {
         flowSim.status = "opted_out";
-        window.OmniContacts?.upsert({
-          name: flowSim.capturedEmail ? flowSim.capturedEmail.split("@")[0] : handle,
-          handle,
-          email: flowSim.capturedEmail,
-          phone: flowSim.capturedPhone,
-          channel: flow.channel,
-          source: "DM Flow Opt-out · " + flow.name,
-          optedOut: true,
-          stage: "opted_out",
-          tags: dedupeList(["opted-out", "dnc", flow.leadTag]),
-          utmSource: attr.utmSource,
-          utmCampaign: attr.utmCampaign,
-          funnelName: attr.funnelName,
-          note: `Opt-out word "${safety.keyword}" in flow "${flow.name}": ${incoming}`
-        });
-        updateNavAndOverview();
-        flowSim.crmSynced = true;
-        flowSim.crmLastNote = `${handle} marked Do-Not-Contact in Contacts`;
         flowSim.events.push({
           actor: "Step 2 · Safety check",
           turn,
-          badge: "Do-Not-Contact saved · No reply",
+          badge: "Test opt-out · No reply",
           badgeCls: "danger",
           reason: safety.reason
         });
@@ -1338,28 +1304,10 @@
       if (safety?.outcome === "escalated") {
         flowSim.status = "escalated";
         flowSim.assignedTo = flow.assignee || "Support owner";
-        window.OmniContacts?.upsert({
-          name: flowSim.capturedEmail ? flowSim.capturedEmail.split("@")[0] : handle,
-          handle,
-          email: flowSim.capturedEmail,
-          phone: flowSim.capturedPhone,
-          channel: flow.channel,
-          source: "DM Flow Escalation · " + flow.name,
-          stage: "qualified",
-          owner: flowSim.assignedTo,
-          tags: dedupeList(["escalated", "human-takeover", flow.leadTag]),
-          utmSource: attr.utmSource,
-          utmCampaign: attr.utmCampaign,
-          funnelName: attr.funnelName,
-          note: `Escalated (${safety.keyword}) in flow "${flow.name}" — assigned to ${flowSim.assignedTo}: ${incoming}`
-        });
-        updateNavAndOverview();
-        flowSim.crmSynced = true;
-        flowSim.crmLastNote = `Automation paused and assigned to ${flowSim.assignedTo} in Contacts`;
         flowSim.events.push({
           actor: "Step 2 · Safety check",
           turn,
-          badge: `Paused · Assigned to ${flowSim.assignedTo}`,
+          badge: `Handoff preview: ${flowSim.assignedTo}`,
           badgeCls: "warn",
           reason: safety.reason,
           text: safety.reply
@@ -1369,7 +1317,8 @@
       }
 
       // Check for Lead Capture (email or phone) on follow-up turn.
-      const lead = extractLeadContact(incoming);
+      const lead = flow.captureLead && ["awaiting_lead", "lead_captured"].includes(flowSim.status)
+        ? extractLeadContact(incoming) : {};
       if (lead.email || lead.phone) {
         if (lead.email) flowSim.capturedEmail = lead.email;
         if (lead.phone) flowSim.capturedPhone = lead.phone;
@@ -1379,32 +1328,15 @@
           "comment-to-dm",
           attr.utmCampaign ? "utm:" + attr.utmCampaign : ""
         ]);
-        window.OmniContacts?.upsert({
-          name: handle.replace(/^@+/, "") || (lead.email ? lead.email.split("@")[0] : "Flow Lead"),
-          handle,
-          email: flowSim.capturedEmail,
-          phone: flowSim.capturedPhone,
-          channel: flow.channel,
-          source: "Comment-to-DM Flow · " + flow.name,
-          stage: flow.id === "flow-booking" ? "qualified" : "lead",
-          tags,
-          utmSource: attr.utmSource,
-          utmCampaign: attr.utmCampaign,
-          funnelName: attr.funnelName,
-          note: `Lead captured via "${flow.name}" (${attr.utmSource} / ${attr.utmCampaign}): ${incoming}`
-        });
-        updateNavAndOverview();
-        flowSim.crmSynced = true;
         const capturedBits = [flowSim.capturedEmail, flowSim.capturedPhone].filter(Boolean).join(" · ");
-        flowSim.crmLastNote = `Saved ${capturedBits} to Contacts · UTM ${attr.utmCampaign}`;
         flowSim.events.push({
-          actor: "Step 3 · Lead saved",
+          actor: "Step 3 · Lead capture preview",
           channel: "Private DM",
           turn,
-          badge: "Lead saved · UTM tagged",
+          badge: "Test lead · Not saved",
           badgeCls: "ok",
-          reason: `Saved ${capturedBits} to Contacts with tags [${tags.join(", ")}] and UTM "${attr.utmSource} / ${attr.utmCampaign}".`,
-          text: appendDisclosure("Got it, we saved your details for our team and will follow up shortly. Reply STOP anytime to opt out.")
+          reason: `Would capture ${capturedBits} with tags [${tags.join(", ")}] and UTM "${attr.utmSource} / ${attr.utmCampaign}". Contacts were not changed.`,
+          text: appendDisclosure("Thanks for sharing your details. Reply STOP anytime to opt out.")
         });
         paintFlowSim();
         return;
@@ -1433,8 +1365,8 @@
         paintFlowSim();
 
         if ((aiConfig.llm?.provider || "local") === "ollama") {
-          const reqId = ++simReqSeq;
           evObj.reason = "Passed safety check. Asking local Ollama for a draft...";
+          run.pendingDraft = evObj;
           paintFlowSim();
           const draftRes = await requestProviderDraft({
             incoming,
@@ -1442,7 +1374,8 @@
             contextNote: `Flow "${flow.name}" triggered by "${triggerHit}". Base message: ${flow.dmMessage}${flow.captureLead && flow.leadPrompt ? " Lead ask: " + flow.leadPrompt : ""}`,
             baseReply
           });
-          if (reqId !== simReqSeq) return;
+          if (reqId !== simReqSeq || flowSim !== run) return;
+          run.pendingDraft = null;
           evObj.badge = draftRes.ok ? `Matched · ${draftRes.providerLabel}` : "Matched · Local fallback";
           evObj.reason = draftRes.reason;
           evObj.text = draftRes.reply;
@@ -1568,7 +1501,7 @@
       save(); renderAiDmPane(); toast("FAQ entry added");
     });
 
-    function paintSandboxResult(incoming, res, engineNote) {
+    function paintSandboxResult(res, engineNote) {
       $("ai-sandbox-out").innerHTML = `
         <div class="sandbox-result">
           <div class="meta"><span class="mod-badge ${res.badgeCls}">${escH(res.badge)}</span><span class="meta-text">${escH(aiConfig.channel)}${engineNote ? " · " + escH(engineNote) : ""}</span></div>
@@ -1576,36 +1509,13 @@
           ${res.reply ? `<div class="mod-card"><b>Suggested draft:</b><p class="sandbox-reply-text">${escH(res.reply)}</p></div>
             <div class="row">
               <button type="button" class="ghost small" id="ai-copy-reply">Copy draft</button>
-              <button type="button" class="ghost small" id="ai-log-crm">Save to Contacts</button>
-            </div>` : `<div class="row"><button type="button" class="ghost small" id="ai-mark-optout-crm">Record opt-out in Contacts</button></div>`}
+            </div>` : ""}
         </div>
       `;
       $("ai-copy-reply")?.addEventListener("click", () => {
         navigator.clipboard?.writeText(res.reply).then(() => toast("Draft copied")).catch(() => toast("Couldn't copy draft"));
       });
-      $("ai-log-crm")?.addEventListener("click", () => {
-        window.OmniContacts?.upsert({
-          name: "DM Sandbox Lead", channel: aiConfig.channel, source: "AI DM Sandbox",
-          stage: res.outcome === "escalated" ? "qualified" : "lead",
-          tags: ["ai-dm", res.outcome],
-          utmSource: channelToUtmSource(aiConfig.channel),
-          utmCampaign: "ai-dm-sandbox",
-          note: "Customer: " + incoming + " | Drafted: " + res.reply
-        });
-        updateNavAndOverview();
-        toast("Saved to Contacts");
-      });
-      $("ai-mark-optout-crm")?.addEventListener("click", () => {
-        window.OmniContacts?.upsert({
-          name: "Opted-out Contact", channel: aiConfig.channel, source: "AI DM Opt-out",
-          optedOut: true, tags: ["opted-out"],
-          utmSource: channelToUtmSource(aiConfig.channel),
-          utmCampaign: "ai-dm-optout",
-          note: "Opt-out triggered by message: " + incoming
-        });
-        updateNavAndOverview();
-        toast("Opt-out saved in Contacts");
-      });
+
     }
 
     async function runTest(sampleText) {
@@ -1614,21 +1524,21 @@
       if (!incoming) { $("ai-test-msg")?.focus(); return toast("Enter a test message first"); }
       syncAiConfigFromForm();
       syncLlmFromForm();
+      const reqId = ++sandboxReqSeq;
+      const resultPanel = $("ai-sandbox-out");
       const res = evaluateDmSandbox(incoming);
       const isGateHit = res.outcome === "blocked_optout" || res.outcome === "escalated";
-      paintSandboxResult(incoming, res, isGateHit ? "Model skipped by safety check" : "Local rules");
+      paintSandboxResult(res, isGateHit ? "Model skipped by safety check" : "Local rules");
 
       if (!isGateHit && (aiConfig.llm?.provider || "local") === "ollama") {
-        const reqId = ++sandboxReqSeq;
         const draftRes = await requestProviderDraft({
           incoming,
           channel: aiConfig.channel,
           contextNote: "Interactive DM sandbox",
           baseReply: res.reply
         });
-        if (reqId !== sandboxReqSeq) return;
+        if (reqId !== sandboxReqSeq || $("ai-sandbox-out") !== resultPanel) return;
         paintSandboxResult(
-          incoming,
           {
             ...res,
             reason: draftRes.reason,
