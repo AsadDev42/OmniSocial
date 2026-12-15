@@ -5189,7 +5189,7 @@ function exportData(){
   const a=document.createElement("a");
   let theme="";try{theme=localStorage.getItem("sm-theme")||""}catch(e){}
   /* Cycle 15 (412): personal account list and scheduling preferences survive a backup. */
-  const extra={};["sm-custom-accounts","sm-account-overrides","sm-accounts-list","sm-queue-slots",ACCOUNT_QUEUE_TIMES_KEY,"sm-tz",
+  const extra={};["sm-custom-accounts","sm-account-overrides","sm-accounts-list","sm-queue-slots","sm-account-queue-times","sm-tz",
     "sm-contacts","sm-competitors","sm-competitors-meta","sm-sites","sm-campaigns","sm-ai-dm","sm-media-library","sm-wa-local-threads"].forEach(k=>{
     try{const v=localStorage.getItem(k);if(v!==null)extra[k]=JSON.parse(v);}catch(e){}});
   const personal=posts.filter(p=>!p.workspace_id);
@@ -5236,7 +5236,7 @@ function validateBackupPreferences(extra){
 }
 const BACKUP_EXTRA_LABELS={
   "sm-custom-accounts":"custom accounts","sm-account-overrides":"account overrides",
-  "sm-accounts-list":"saved accounts","sm-queue-slots":"queue time slots",[ACCOUNT_QUEUE_TIMES_KEY]:"Personal account queue times","sm-tz":"posting time zone",
+  "sm-accounts-list":"saved accounts","sm-queue-slots":"queue time slots","sm-account-queue-times":"Personal account queue times","sm-tz":"posting time zone",
   "sm-contacts":"Contacts","sm-competitors":"competitor records","sm-competitors-meta":"competitor settings",
   "sm-sites":"Sites and Funnels","sm-campaigns":"campaign drafts","sm-ai-dm":"AI drafting settings",
   "sm-media-library":"media library records","sm-wa-local-threads":"local WhatsApp conversations"
