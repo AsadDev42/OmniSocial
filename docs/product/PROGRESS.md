@@ -122,3 +122,7 @@ Public redesign styling and screenshots now survive a dropped connection after i
 ### DM simulation and real Contacts
 
 The AI DM sandbox and multi-turn Flow Builder now preview test outcomes without writing Contacts. Trigger, lead capture, STOP, handoff and late model responses were tested at mobile and desktop widths. Existing contacts are untouched; no migration or external message. [Evidence](QA-DM-SIMULATION-ISOLATION.md).
+
+### DM draft save and recovery
+
+The Flow Builder reports storage failures and stale tabs instead of claiming a save. Provider tests do not save configuration. Reset and deletion require confirmation, and a new flow cannot silently exceed the existing local limit. [Browser evidence](QA-DM-FLOW-SAVE.md).

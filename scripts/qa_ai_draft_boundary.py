@@ -56,8 +56,11 @@ with sync_playwright() as pw:
         expect(status).to_contain_text("Model skipped")
         assert not requests
         page.locator("#ai-test-msg").fill("Tell me the monthly price")
+        before = page.evaluate("localStorage.getItem('sm-ai-dm')")
         page.locator("#ai-llm-test").click()
         expect(status).to_contain_text("Synthetic local model draft")
+        assert page.evaluate("localStorage.getItem('sm-ai-dm')") == before
+        page.locator("#ai-llm-save").click()
         assert requests == [("POST", "127.0.0.1", "/v1/chat/completions")]
         page.reload()
         page.locator("#camp-tab-aidm").click()

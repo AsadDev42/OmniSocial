@@ -108,6 +108,19 @@ with sync_playwright() as pw:
         expect(thread).to_contain_text("Test opt-out")
         expect(thread).not_to_contain_text("Late flow")
 
+        provider_status = page.locator("#ai-llm-status")
+        page.locator("#ai-test-msg").fill("Pricing please")
+        page.locator("#ai-llm-test").click()
+        expect(provider_status).to_contain_text("Testing")
+        page.locator("#ai-test-msg").fill("STOP")
+        page.locator("#ai-llm-test").click()
+        expect(provider_status).to_contain_text("Model skipped")
+        assert len(held) == 1
+        with page.expect_response("http://127.0.0.1:11434/v1/chat/completions"):
+            held.pop().fulfill(json={"choices":[{"message":{"content":"Late provider test must not appear"}}]})
+        expect(provider_status).to_contain_text("Model skipped")
+        expect(provider_status).not_to_contain_text("Late provider test")
+
         assert page.evaluate("localStorage.getItem('sm-contacts')") == initial
         page.reload()
         assert page.evaluate("localStorage.getItem('sm-contacts')") == initial

@@ -6,6 +6,8 @@
   const CAMPAIGN_LIMIT = 200;
   let campaignSnapshot;
   const AI_KEY = "sm-ai-dm";
+  const FLOW_LIMIT = 30;
+  let aiSnapshot;
   const LEGACY_AI_KEYS_KEY = "sm-ai-dm-keys";
   const $ = id => document.getElementById(id);
   const escH = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -252,11 +254,15 @@
       campaigns = Array.isArray(raw) ? raw.filter(x => x && x.id) : [];
     } catch { campaigns = []; campaignSnapshot = undefined; }
     try {
-      const rawAi = JSON.parse(localStorage.getItem(AI_KEY) || "null");
-      if (rawAi && typeof rawAi === "object" && !Array.isArray(rawAi)) {
+      aiSnapshot = localStorage.getItem(AI_KEY);
+      const rawAi = JSON.parse(aiSnapshot || "null");
+      if (rawAi !== null && (typeof rawAi !== "object" || Array.isArray(rawAi))) {
+        throw new Error("Invalid local playbook");
+      }
+      if (rawAi) {
         const defs = defaultAiConfig();
         const flows = Array.isArray(rawAi.flows) && rawAi.flows.length
-          ? rawAi.flows.slice(0, 30).map((f, i) => normalizeFlow(f, i))
+          ? rawAi.flows.map((f, i) => normalizeFlow(f, i))
           : defs.flows;
         const rawLlm = rawAi.llm && typeof rawAi.llm === "object" && !Array.isArray(rawAi.llm) ? rawAi.llm : {};
         aiConfig = {
@@ -275,7 +281,7 @@
       } else {
         aiConfig = defaultAiConfig();
       }
-    } catch { aiConfig = defaultAiConfig(); }
+    } catch { aiConfig = defaultAiConfig(); aiSnapshot = undefined; }
     // The old prototype's key container is retired. Remove it without reading it.
     try { localStorage.removeItem(LEGACY_AI_KEYS_KEY); legacyCredentialCleanupFailed = false; }
     catch { legacyCredentialCleanupFailed = true; }
@@ -284,10 +290,38 @@
     }
   }
 
-  function save() {
+  function reportAiSaveFailure(message) {
+    const status = $("dm-save-status");
+    if (status) status.textContent = message;
+    toast(message);
+    return false;
+  }
+
+  function saveAiConfig() {
     try {
-      localStorage.setItem(AI_KEY, JSON.stringify(aiConfig));
-    } catch {}
+      if (aiSnapshot === undefined) {
+        return reportAiSaveFailure("DM settings weren’t loaded. Reload and check browser storage before retrying.");
+      }
+      if (localStorage.getItem(AI_KEY) !== aiSnapshot) {
+        return reportAiSaveFailure("DM settings changed in another tab. Copy any unsaved edits, then reload to review the latest version.");
+      }
+      const json = JSON.stringify(aiConfig);
+      localStorage.setItem(AI_KEY, json);
+      aiSnapshot = json;
+      const status = $("dm-save-status");
+      if (status) status.textContent = "";
+      return true;
+    } catch {
+      return reportAiSaveFailure("DM changes weren’t saved. Check browser storage and try again.");
+    }
+  }
+
+  function changeAiConfig(edit) {
+    const before = structuredClone(aiConfig);
+    edit();
+    if (saveAiConfig()) return true;
+    aiConfig = before;
+    return false;
   }
 
   function saveCampaigns(next, message) {
@@ -692,8 +726,10 @@
         syncAiConfigFromForm();
         syncFlowFromForm();
         syncLlmFromForm();
-        aiConfig.faqs = (aiConfig.faqs || []).filter(f => f.id !== delFaq.dataset.faqDel);
-        save(); renderAiDmPane(); toast("FAQ entry removed");
+        if (!changeAiConfig(() => {
+          aiConfig.faqs = (aiConfig.faqs || []).filter(f => f.id !== delFaq.dataset.faqDel);
+        })) return;
+        renderAiDmPane(); toast("FAQ entry removed");
         return;
       }
       const selectFlowBtn = e.target.closest("[data-flow-select]");
@@ -701,9 +737,10 @@
         syncAiConfigFromForm();
         syncFlowFromForm();
         syncLlmFromForm();
-        aiConfig.activeFlowId = selectFlowBtn.dataset.flowSelect;
+        if (aiConfig.activeFlowId === selectFlowBtn.dataset.flowSelect) return;
+        if (!changeAiConfig(() => { aiConfig.activeFlowId = selectFlowBtn.dataset.flowSelect; })) return;
         flowSim = createFreshSim(aiConfig.activeFlowId);
-        save(); renderAiDmPane();
+        renderAiDmPane();
         return;
       }
       const filterBtn = e.target.closest("[data-mcp-filter]");
@@ -903,6 +940,7 @@
     pane.innerHTML = `
       <div class="mod-notice"><b>Consent, disclosure &amp; voice status:</b> AI DM Assistant and Comment-to-DM flows run draft-first in this browser. Opt-out words stop replies before any action or model call, and escalation words pause automation for a human teammate. <b>Voice notes and audio call agents remain paused and on hold per owner request.</b></div>
 
+      <p class="hintline" id="dm-save-status" role="status" aria-live="polite"></p>
       <div class="mod-split mb4">
         <form class="mod-card" id="flow-builder-form" novalidate>
           <div class="mod-card-head">
@@ -1165,12 +1203,16 @@
       syncAiConfigFromForm();
       syncFlowFromForm();
       syncLlmFromForm();
-      save();
+      if (!saveAiConfig()) return;
       renderAiDmPane();
       toast("Flow draft saved");
     });
 
     $("flow-new-btn")?.addEventListener("click", () => {
+      if (aiConfig.flows.length >= FLOW_LIMIT) {
+        reportAiSaveFailure("Flow limit reached. You can edit existing drafts or remove one to make room.");
+        return;
+      }
       syncAiConfigFromForm();
       syncFlowFromForm();
       syncLlmFromForm();
@@ -1187,35 +1229,45 @@
         leadTag: "custom-flow",
         utmCampaign: "ig-custom-flow"
       });
-      aiConfig.flows.push(created);
-      aiConfig.activeFlowId = created.id;
+      if (!changeAiConfig(() => {
+        aiConfig.flows.push(created);
+        aiConfig.activeFlowId = created.id;
+      })) return;
       flowSim = createFreshSim(created.id);
-      save();
       renderAiDmPane();
       $("flow-name")?.focus();
       toast("New flow added");
     });
 
-    $("flow-reset-starters")?.addEventListener("click", () => {
+    $("flow-reset-starters")?.addEventListener("click", async () => {
+      if (!await askConfirm("Restore the starter flows? This replaces all saved and custom flow drafts on this device.", {
+        safeDefault: true, okLabel: "Restore starters"
+      })) return;
       syncAiConfigFromForm();
       syncLlmFromForm();
-      aiConfig.flows = defaultFlows();
-      aiConfig.activeFlowId = aiConfig.flows[0].id;
+      if (!changeAiConfig(() => {
+        aiConfig.flows = defaultFlows();
+        aiConfig.activeFlowId = aiConfig.flows[0].id;
+      })) return;
       flowSim = createFreshSim(aiConfig.activeFlowId);
-      save();
       renderAiDmPane();
       toast("Starter flows restored");
     });
 
-    $("flow-delete-btn")?.addEventListener("click", () => {
+    $("flow-delete-btn")?.addEventListener("click", async () => {
       if ((aiConfig.flows || []).length <= 1) return;
+      const current = getActiveFlow();
+      if (!await askConfirm(`Delete "${$("flow-name").value.trim() || current.name}" from local drafts?`, {
+        safeDefault: true, okLabel: "Delete flow"
+      })) return;
+      if (getActiveFlow().id !== current.id) return;
       syncAiConfigFromForm();
       syncLlmFromForm();
-      const curId = getActiveFlow().id;
-      aiConfig.flows = aiConfig.flows.filter(f => f.id !== curId);
-      aiConfig.activeFlowId = aiConfig.flows[0].id;
+      if (!changeAiConfig(() => {
+        aiConfig.flows = aiConfig.flows.filter(f => f.id !== current.id);
+        aiConfig.activeFlowId = aiConfig.flows[0].id;
+      })) return;
       flowSim = createFreshSim(aiConfig.activeFlowId);
-      save();
       renderAiDmPane();
       toast("Flow removed");
     });
@@ -1430,7 +1482,7 @@
     $("ai-llm-form")?.addEventListener("submit", e => {
       e.preventDefault();
       syncLlmFromForm();
-      save();
+      if (!saveAiConfig()) return;
       paintProviderFieldVisibility();
       toast("Provider settings saved in this browser");
     });
@@ -1439,10 +1491,10 @@
       syncAiConfigFromForm();
       syncFlowFromForm();
       syncLlmFromForm();
-      save();
       paintProviderFieldVisibility();
       const statusBox = $("ai-llm-status");
       if (!statusBox) return;
+      const reqId = ++providerTestSeq;
       const sampleMsg = $("ai-test-msg")?.value.trim() || "What are your monthly pricing packages for edited reels?";
       const baseEval = evaluateDmSandbox(sampleMsg);
 
@@ -1456,7 +1508,6 @@
         return;
       }
 
-      const reqId = ++providerTestSeq;
       const mode = aiConfig.llm?.provider || "local";
       statusBox.innerHTML = `<div class="sandbox-result"><p class="desc">Testing ${escH(LLM_PROVIDERS[mode]?.short || mode)} draft...</p></div>`;
       const res = await requestProviderDraft({
@@ -1465,7 +1516,7 @@
         contextNote: "Playbook test sample",
         baseReply: baseEval.reply
       });
-      if (reqId !== providerTestSeq) return;
+      if (reqId !== providerTestSeq || $("ai-llm-status") !== statusBox) return;
       const badgeCls = res.ok && !res.fallback ? "ok" : "warn";
       const badgeText = res.ok && !res.fallback ? `${res.providerLabel} · Draft ready` : `${res.providerLabel} · Local fallback`;
       statusBox.innerHTML = `
@@ -1483,7 +1534,7 @@
       syncAiConfigFromForm();
       syncFlowFromForm();
       syncLlmFromForm();
-      save();
+      if (!saveAiConfig()) return;
       renderAiDmPane();
       toast("DM playbook saved");
     });
@@ -1497,8 +1548,8 @@
       syncAiConfigFromForm();
       syncFlowFromForm();
       syncLlmFromForm();
-      aiConfig.faqs.push({ id: uid("faq"), keywords: k, answer: a });
-      save(); renderAiDmPane(); toast("FAQ entry added");
+      if (!changeAiConfig(() => { aiConfig.faqs.push({ id: uid("faq"), keywords: k, answer: a }); })) return;
+      renderAiDmPane(); toast("FAQ entry added");
     });
 
     function paintSandboxResult(res, engineNote) {
