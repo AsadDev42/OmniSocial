@@ -30,7 +30,8 @@
   let persistChecked = false;
   let storagePersisted = null;
 
-  let gridFilter = "all"; // "all" | "instagram"
+  let gridAccount = "";
+  let gridWorkspace = "";
   let gridShowAll = false;
   let selectedGridKey = "";
   let gridRefreshTimer = null;
@@ -1497,7 +1498,7 @@
 
   function extractThumbFromPost(p) {
     const firstSlide = Array.isArray(p.media_items) && p.media_items.length ? p.media_items[0] : null;
-    const candidate = firstSlide?.src || p.media || "";
+    const candidate = firstSlide?.thumbSrc || firstSlide?.src || p.media || "";
     if (/^data:image\//i.test(candidate)) return candidate;
     if (isSafeHttpsImage(candidate)) return candidate;
     return "";
@@ -1519,9 +1520,23 @@
     return { draft: "Draft", review: "In review", ready: "Ready", posted: "Posted" }[status] || String(status || "Draft");
   }
 
-  function collectGridTiles(filterMode) {
+  const gridAccountKey = (platform, account) => {
+    const handle = String(account || "").trim().replace(/^@+/, "").normalize("NFC").toLowerCase();
+    return handle && !(typeof isPlaceholderHandle === "function" && isPlaceholderHandle(account))
+      ? JSON.stringify([platform, handle]) : "";
+  };
+  const gridScope = () => $("cal-workspace")?.value || "personal";
+  const gridTime = (date, time, timezone) => {
+    if (!date) return null;
+    const clock = globalThis.OmniPostClock?.classify(date, time || "09:00", timezone || "Asia/Karachi");
+    return clock?.kind === "exact" ? clock.instants[0] : null;
+  };
+
+  function collectGridTiles(scope) {
     const allPosts = getSavedPostsList();
+    const draftScope = $("p-workspace")?.value || "personal";
     const editing = isEditingQueuedPost();
+    const draftTimeZone = $("p-tz")?.value;
     const draftText = ($("p-text")?.value || "").trim();
     const draftPlat = $("p-platform")?.value || "Instagram";
     const draftAcc = $("p-account")?.value || "";
@@ -1534,8 +1549,8 @@
 
     const tiles = [];
 
-    if (hasDraft && !editing) {
-      const lead = slides[activeIdx] || slides[0] || null;
+    if (hasDraft && !editing && draftScope === scope && !(draftPlat === "Instagram" && draftType === "story")) {
+      const lead = slides[0] || null;
       const thumb = (lead && /^data:image\//i.test(lead.thumbSrc || lead.src || ""))
         ? (lead.thumbSrc || lead.src)
         : (/^data:image\//i.test(draftMediaVal) || isSafeHttpsImage(draftMediaVal) ? draftMediaVal : "");
@@ -1556,6 +1571,7 @@
         statusLabel: "Current draft",
         date: draftDate,
         time: draftTime,
+        timezone: draftTimeZone,
         dateLabel: draftDate ? formatGridDate(draftDate, draftStatus) : "Draft",
         formatTag: postFormatTag(draftType, slides.length, draftMediaVal),
         thumb,
@@ -1566,41 +1582,26 @@
       });
     }
 
-    // Sort queued/scheduled posts in Instagram profile feed order:
-    // upcoming/scheduled newest first, then undated drafts, then posted newest first
-    const rankGroup = p => {
-      if (p.status === "posted") return 2;
-      return p.date ? 0 : 1;
-    };
-    const sorted = [...allPosts].sort((a, b) => {
-      const ga = rankGroup(a), gb = rankGroup(b);
-      if (ga !== gb) return ga - gb;
-      const da = (a.date || "") + " " + (a.time || "00:00");
-      const db = (b.date || "") + " " + (b.time || "00:00");
-      if (da !== db) return db.localeCompare(da);
-      return (Number(b.id) || 0) - (Number(a.id) || 0);
-    });
-
-    const editingId = editing && typeof editId !== "undefined" && editId ? Number(editId) : 0;
-
-    for (const p of sorted) {
-      if (!p || typeof p !== "object") continue;
-      const isLiveEdit = editingId > 0 && Number(p.id) === editingId;
+    const editingId = editing && typeof editId !== "undefined" ? Number(editId) : 0;
+    for (const p of allPosts) {
+      if (!p || typeof p !== "object" || String(p.workspace_id || "personal") !== scope) continue;
+      const isLiveEdit = editingId > 0 && Number(p.id) === editingId && draftScope === scope;
       const platVal = isLiveEdit ? draftPlat : (p.platform || "Instagram");
       const accVal = isLiveEdit ? draftAcc : (p.account || "");
       const statusVal = isLiveEdit ? draftStatus : (p.status || "draft");
       const dateVal = isLiveEdit ? draftDate : (p.date || "");
       const timeVal = isLiveEdit ? draftTime : (p.time || "");
       const typeVal = isLiveEdit ? draftType : (p.post_type || "post");
+      if (platVal === "Instagram" && typeVal === "story") continue;
       const mediaVal = isLiveEdit ? draftMediaVal : (p.media || "");
       const slideCount = isLiveEdit ? slides.length : (Array.isArray(p.media_items) ? p.media_items.length : 0);
-      const leadEdit = isLiveEdit ? (slides[activeIdx] || slides[0] || null) : null;
+      const leadEdit = isLiveEdit ? (slides[0] || null) : null;
       const thumb = isLiveEdit
         ? ((leadEdit && /^data:image\//i.test(leadEdit.thumbSrc || leadEdit.src || ""))
           ? (leadEdit.thumbSrc || leadEdit.src)
           : (/^data:image\//i.test(draftMediaVal) || isSafeHttpsImage(draftMediaVal) ? draftMediaVal : ""))
         : extractThumbFromPost(p);
-      const caption = isLiveEdit ? draftText : String(p.text || "").trim();
+      const caption = isLiveEdit ? draftText : String(typeof effectiveVariant === "function" ? effectiveVariant(p) : p.text || "").trim();
       const mediaInfoParts = [];
       if (slideCount > 1) mediaInfoParts.push(slideCount + " slides");
       else if (typeVal === "reel" || typeVal === "video" || /^data:video\//i.test(mediaVal)) mediaInfoParts.push("Video");
@@ -1619,6 +1620,8 @@
         statusLabel: isLiveEdit ? "Editing · " + statusTextFor(statusVal) : statusTextFor(statusVal),
         date: dateVal,
         time: timeVal,
+        timezone: isLiveEdit ? draftTimeZone : p.timezone,
+        editable: statusVal !== "posted" && (typeof canEditPost !== "function" || canEditPost(p)),
         dateLabel: formatGridDate(dateVal, statusVal),
         formatTag: postFormatTag(typeVal, slideCount, mediaVal),
         thumb,
@@ -1629,15 +1632,33 @@
       });
     }
 
-    if (filterMode === "instagram") {
-      return tiles.filter(t => t.platform === "Instagram");
-    }
     return tiles;
   }
 
-  function renderIgGridPanel(panel) {
+  function orderedGridTiles(tiles) {
+    // Sort selected profile only; never compare dates of different brands.
+    for (const tile of tiles) tile.instant = gridTime(tile.date, tile.time, tile.timezone);
+    const rank = tile => tile.status === "posted" ? 2 : tile.instant === null ? 1 : 0;
+    return tiles.sort((a,b) => rank(a)-rank(b) || (b.instant ?? -Infinity)-(a.instant ?? -Infinity) || (b.postId || 0)-(a.postId || 0));
+  }
+
+  function renderIgGridPanel(panel, focusSelector = "") {
     if (!panel || panel.hidden) return;
-    const allTiles = collectGridTiles(gridFilter);
+    const scope = gridScope();
+    if (gridWorkspace !== scope) {
+      gridWorkspace = scope;
+      gridAccount = "";
+      gridShowAll = false;
+      selectedGridKey = "";
+    }
+    const tiles = collectGridTiles(scope);
+    const accounts = new Map();
+    for (const tile of tiles) {
+      const key = gridAccountKey(tile.platform, tile.account);
+      if (key && !accounts.has(key)) accounts.set(key, tile.platform + " · " + tile.account);
+    }
+    if (!accounts.has(gridAccount)) gridAccount = "";
+    const allTiles = gridAccount ? orderedGridTiles(tiles.filter(t => gridAccountKey(t.platform, t.account) === gridAccount)) : [];
     const totalCount = allTiles.length;
     const visibleTiles = gridShowAll ? allTiles : allTiles.slice(0, 9);
 
@@ -1650,20 +1671,22 @@
       <div class="mod-card-head">
         <div>
           <h3>3×3 feed preview</h3>
-          <p class="hintline">Your draft and queued posts, laid out like an Instagram grid (${totalCount} ${totalCount === 1 ? "post" : "posts"})</p>
+          <p class="hintline">Planning preview for one account in ${escH(scope === "personal" ? "Personal" : ($("cal-workspace")?.selectedOptions[0]?.textContent || "this team"))}. It does not fetch your live feed.</p>
         </div>
-        <div class="row">
-          <button type="button" class="ghost small" data-ig-filter="all" aria-pressed="${gridFilter === "all"}">All platforms</button>
-          <button type="button" class="ghost small" data-ig-filter="instagram" aria-pressed="${gridFilter === "instagram"}">Instagram only</button>
-        </div>
+        <label class="flabel">Preview account
+          <select data-ig-account ${accounts.size ? "" : "disabled"}>
+            <option value="">${accounts.size ? "Choose an account" : "No posts with an account"}</option>
+            ${[...accounts].map(([key,label]) => `<option value="${escH(key)}"${gridAccount === key ? " selected" : ""}>${escH(label)}</option>`).join("")}
+          </select>
+        </label>
       </div>
     `;
 
     let bodyHtml = "";
     if (!visibleTiles.length) {
-      bodyHtml = `<div class="empty"><b>Nothing in the grid yet.</b> ${gridFilter === "instagram"
-        ? "Switch to All platforms or start an Instagram post to see how your grid will look."
-        : "Write a post or attach media to see how your grid will look."}</div>`;
+      bodyHtml = `<div class="empty"><b>${accounts.size ? "Choose an account to preview." : "Nothing in this feed yet."}</b> ${accounts.size
+        ? "Posts from other accounts are kept separate."
+        : "Choose an account in Compose and add a feed post. Instagram Stories are not shown."}</div>`;
     } else {
       const cells = visibleTiles.map(tile => {
         const isSel = tile.key === selectedGridKey;
@@ -1705,6 +1728,7 @@
       const metaBits = [
         selectedTile.statusLabel,
         selectedTile.date ? selectedTile.date + (selectedTile.time ? " " + selectedTile.time : "") : "No date",
+        selectedTile.date && selectedTile.instant === null ? "Time needs review" : "",
         selectedTile.formatTag,
         selectedTile.mediaInfo
       ].filter(Boolean).join(" · ");
@@ -1719,7 +1743,9 @@
             <div class="row">
               ${selectedTile.isDraft
                 ? '<button type="button" class="ghost small" data-ig-focus-compose>Edit draft</button>'
-                : `<button type="button" class="ghost small" data-ig-edit-post="${selectedTile.postId}">Edit in Compose</button>`}
+                : selectedTile.editable
+                  ? `<button type="button" class="ghost small" data-ig-edit-post="${selectedTile.postId}">Edit in Compose</button>`
+                  : `<button type="button" class="ghost small" data-ig-view-post="${selectedTile.postId}">View post</button>`}
               <button type="button" class="plain" data-ig-close-inspector>Close</button>
             </div>
           </div>
@@ -1728,7 +1754,18 @@
       `;
     }
 
+    const focused = document.activeElement;
+    const priorTile = panel.contains(focused) ? focused.getAttribute("data-ig-tile") : null;
+    const priorControl = panel.contains(focused)
+      ? ["data-ig-account","data-ig-more","data-ig-close-inspector","data-ig-edit-post","data-ig-view-post","data-ig-focus-compose"].find(key => focused.hasAttribute(key))
+      : "";
     panel.innerHTML = headHtml + bodyHtml + inspectorHtml;
+    const target = focusSelector ? panel.querySelector(focusSelector)
+      : priorTile ? [...panel.querySelectorAll("[data-ig-tile]")].find(node => node.dataset.igTile === priorTile)
+      : priorControl ? panel.querySelector("["+priorControl+"]") : null;
+    if (target) target.focus({preventScroll:true});
+    else if (priorTile || priorControl) (panel.querySelector("[data-ig-account]:enabled") || $("cal-ig-grid-toggle"))?.focus();
+
   }
 
   function refreshOpenGridPanels() {
@@ -1754,30 +1791,18 @@
     if (willOpen) renderIgGridPanel(panel);
   }
 
-  function mountQueueAndCalendarGrids() {
-    // Queue 3x3 Grid Preview toggle + panel
+  function mountCalendarGrid() {
     const qSummary = $("q-summary");
-    const postsEl = $("posts");
-    if (qSummary && postsEl && !$("queue-ig-grid-toggle")) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.id = "queue-ig-grid-toggle";
-      btn.className = "ig-grid-toggle";
-      btn.setAttribute("aria-expanded", "false");
-      btn.setAttribute("aria-pressed", "false");
-      btn.setAttribute("aria-controls", "queue-ig-grid-panel");
-      btn.textContent = "3×3 grid preview";
-      qSummary.appendChild(btn);
-
-      const panel = document.createElement("div");
-      panel.id = "queue-ig-grid-panel";
-      panel.className = "mod-card mb4";
-      panel.dataset.igGridPanel = "queue";
-      panel.hidden = true;
-      postsEl.before(panel);
+    if (qSummary && !$("queue-ig-grid-toggle")) {
+      const link = document.createElement("a");
+      link.id = "queue-ig-grid-toggle";
+      link.className = "ghost small";
+      link.href = "#calendar";
+      link.dataset.igJump = "queue";
+      link.textContent = "Feed preview in Calendar";
+      qSummary.appendChild(link);
     }
 
-    // Calendar 3x3 Grid Preview toggle + panel
     const calWs = $("cal-workspace");
     const calEl = $("cal");
     if (calWs && calEl && !$("cal-ig-grid-toggle")) {
@@ -1824,7 +1849,7 @@
           <button type="button" class="ghost small" id="media-add-slides">Add carousel slides</button>
           <button type="button" class="ghost small" id="media-pick-lib" aria-expanded="false">Media library</button>
           <button type="button" class="ghost small" id="media-save-lib" hidden>Save to library</button>
-          <button type="button" class="ig-grid-toggle" id="composer-ig-grid-toggle" aria-expanded="false" aria-pressed="false" aria-controls="composer-ig-grid-panel">3×3 grid preview</button>
+          <a href="#calendar" class="ghost small" id="composer-ig-grid-toggle" data-ig-jump="composer">Feed preview in Calendar</a>
         </div>
       </div>
     `;
@@ -1851,13 +1876,6 @@
     tray.className = "media-lib-tray";
     tray.hidden = true;
     zone.appendChild(tray);
-
-    const gridPanel = document.createElement("div");
-    gridPanel.id = "composer-ig-grid-panel";
-    gridPanel.className = "mod-card mt3";
-    gridPanel.dataset.igGridPanel = "composer";
-    gridPanel.hidden = true;
-    zone.appendChild(gridPanel);
 
     // Optional download original button next to #remove-media for full OPFS/IDB files
     const removeBtn = $("remove-media");
@@ -2354,11 +2372,26 @@
       return;
     }
 
-    const filterBtn = e.target.closest("[data-ig-filter]");
-    if (filterBtn) {
-      gridFilter = filterBtn.dataset.igFilter === "instagram" ? "instagram" : "all";
-      gridShowAll = false;
-      refreshOpenGridPanels();
+    const jump = e.target.closest("[data-ig-jump]");
+    if (jump && typeof openSection === "function" && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+      e.preventDefault();
+      const fromCompose = jump.dataset.igJump === "composer";
+      const requested = $(fromCompose ? "p-workspace" : "q-workspace")?.value || "personal";
+      openSection("calendar");
+      const scopeField = $("cal-workspace");
+      const panel = $("cal-ig-grid-panel");
+      const toggle = $("cal-ig-grid-toggle");
+      if (!scopeField || !panel || !toggle) return;
+      scopeField.value = [...scopeField.options].some(o => o.value === requested) ? requested : "personal";
+      if (typeof renderCal === "function") renderCal();
+      if (fromCompose) {
+        gridWorkspace = gridScope();
+        gridAccount = gridAccountKey($("p-platform")?.value || "", $("p-account")?.value);
+        gridShowAll = false;
+        selectedGridKey = "";
+      }
+      if (panel.hidden) toggleGridPanel(toggle); else renderIgGridPanel(panel);
+      toggle.focus();
       return;
     }
 
@@ -2379,8 +2412,9 @@
 
     const closeInsp = e.target.closest("[data-ig-close-inspector]");
     if (closeInsp) {
+      const prior = selectedGridKey;
       selectedGridKey = "";
-      refreshOpenGridPanels();
+      renderIgGridPanel($("cal-ig-grid-panel"), '[data-ig-tile="' + prior + '"]');
       return;
     }
 
@@ -2392,10 +2426,23 @@
     }
 
     const editTileBtn = e.target.closest("[data-ig-edit-post]");
-    if (editTileBtn) {
-      const id = Number(editTileBtn.dataset.igEditPost) || 0;
-      if (id && typeof editPost === "function") void editPost(id);
+    const viewTileBtn = e.target.closest("[data-ig-view-post]");
+    if (editTileBtn || viewTileBtn) {
+      const id = Number((editTileBtn || viewTileBtn).dataset[editTileBtn ? "igEditPost" : "igViewPost"]);
+      const post = getSavedPostsList().find(p => Number(p.id) === id && String(p.workspace_id || "personal") === gridScope());
+      if (post && viewTileBtn && typeof viewPost === "function") viewPost(post);
+      if (post && editTileBtn && typeof editPost === "function") void editPost(id);
     }
+  });
+
+  document.addEventListener("change", e => {
+    if (e.target.matches("[data-ig-account]")) {
+      gridAccount = e.target.value;
+      gridShowAll = false;
+      selectedGridKey = "";
+      renderIgGridPanel($("cal-ig-grid-panel"), "[data-ig-account]");
+    }
+    if (e.target.id === "cal-workspace") refreshOpenGridPanels();
   });
 
   // ---- Buffer & Postiz Creator Parity: Ideas Board, Posting Streak, Signatures & Auto-UTM ----
@@ -3636,7 +3683,7 @@
   mountComposerDropzone();
   mountLibrarySectionAssets();
   mountQuickAddAccount();
-  mountQueueAndCalendarGrids();
+  mountCalendarGrid();
   mountIdeasBoard();
   mountPostingStreak();
   mountSignaturesAndUtm();

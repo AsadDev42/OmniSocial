@@ -8033,9 +8033,17 @@ async function applyTryIt(){
       if(!slots.length)return toast("Set queue time slots in Settings first.");
       const slotTz=(document.getElementById("p-tz")||{}).value||"Asia/Karachi";
       const slotPlat=document.getElementById("p-platform").value;
-      const slotAccount=(document.getElementById("p-account")||{}).value||"";
-      const now=Date.now(),today=todayInTz(slotTz); /* Cycle 21 (569) */
-      const taken=new Set(posts.filter(p=>p.date&&p.status!=="posted"&&p.platform===slotPlat&&sameAccount(p.account,slotAccount))
+      const accountField=document.getElementById("p-account");
+      const slotAccount=accountField.value||"";
+      if(!slotAccount||isPlaceholderHandle(slotAccount)){
+        accountField.focus();
+        return toast("Choose an account to find its next queue time.");
+      }
+      const slotWorkspace=composerAssigneeScope();
+      const now=Date.now(),today=todayInTz(slotTz); /* Cycle 21 (569): use the selected time zone for the current date. */
+      // Suggestions are scoped to the selected destination and workspace, not global reservations.
+      const taken=new Set(posts.filter(p=>p.id!==editId&&p.date&&p.status!=="posted"
+        &&String(p.workspace_id||"")===slotWorkspace&&p.platform===slotPlat&&sameAccount(p.account,slotAccount))
         .map(p=>postDueMs(p))); /* Cycle 23 (624): reserve exact instants across zones. */
       let date="",time="";
       for(let dayOff=0;dayOff<=14&&!time;dayOff++){

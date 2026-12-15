@@ -134,3 +134,12 @@ Supersedes the earlier test-lead-to-CRM path: test details are not written to Co
 ### Linked website and funnel download
 
 Download project ZIP produces a static index and linked HTML companions. This preserves the active funnel variants, does not upload or alter drafts, and does not launch an A/B experiment or a hosted website. [Browser evidence](QA-SITE-PROJECT-EXPORT.md).
+### Dec 15: Calendar feed preview and exact account scope
+
+One feed grid remains in Calendar. Compose and Queue link to it; cross-brand tile mixing is removed. See the [browser QA](QA-CALENDAR-FEED-GRID.md) and [parity register](FINAL-FOUR-TOOL-PARITY.md). Provider feeds and direct grid reordering remain open.
+
+### Dec 15: Next queue time respects the Composer workspace
+
+The suggestion no longer skips a valid time because the same handle is scheduled in another workspace or because the operator is editing the same post. Chromium 390/1440 verified the same handle across Personal and Team and unchanged Draft status with real loopback post data. The fixture provides only the connection gate; provider publishing was not exercised.
+
+The two Calendar/Composer fixes were brought into the hosted Carousel candidate without deploying it or changing provider behaviour. Existing hosted media release checks still apply.

@@ -10,7 +10,7 @@ def add(i,d,s='draft',ws=None,account='@qa_primary',server=None,time=None):
  seed.append(dict(id=i,platform='Instagram',account=account,status=s,date=d,time=time or f'18:{i%60:02}',timezone='UTC',text=f'Exact synthetic January card {i}',workspace_id=ws,workspace_name='Synthetic studio' if ws else '',server_id=server))
 for i in range(11,17):add(i,'2027-01-01',ws=11,server=i+100)
 add(20,'2027-01-01');add(21,'2027-01-02','ready');add(22,'2026-12-31','posted');add(23,'2027-01-03','draft',account='')
-prefs={'sm-posts':[x for x in seed if not x['workspace_id']],'sm-accounts-list':[dict(name='Instagram — QA',user='@qa_primary',url='https://www.instagram.com/qa_primary/',color='#123456')]}
+prefs={'sm-queue-slots':['18:11','18:20','19:00'],'sm-posts':[x for x in seed if not x['workspace_id']],'sm-accounts-list':[dict(name='Instagram — QA',user='@qa_primary',url='https://www.instagram.com/qa_primary/',color='#123456')]}
 def api(method,path,payload=None,token=None):
  headers={'Content-Type':'application/json'}
  if token:headers['Authorization']='Bearer '+token
@@ -33,6 +33,10 @@ with sync_playwright() as pw:
   def route(r):
    u=urlparse(r.request.url)
    if u.netloc!=urlparse(URL).netloc:external.append(u.geturl());return r.abort()
+   # Seed the connection gate only. All workspace and post data uses the real loopback API.
+   if u.path == '/api/connections':
+    return r.fulfill(json={'workspace_id':ws,'role':'owner','connections':[
+     {'platform':'Instagram','status':'connected','provider':'fixture-only','handle':'@qa_primary'}]})
    if u.path.startswith('/api/'):return r.continue_()
    f=root/(u.path.strip('/') or 'index.html');return r.fulfill(path=f) if f.is_file() else r.fulfill(status=404)
   c.route('**/*',route)
@@ -58,6 +62,41 @@ with sync_playwright() as pw:
   expect(first_card.locator('.cal-caption')).to_have_text('Exact synthetic January card 11')
   assert first_card.evaluate("""e => e.querySelector('.cal-caption').getBoundingClientRect().bottom
                                   <= e.querySelector('.cal-post-meta').getBoundingClientRect().top""")
+  l('#cal-ig-grid-toggle').click()
+  feed=l('#cal-ig-grid-panel')
+  feed.get_by_label('Preview account').select_option(label='Instagram · @qa_primary')
+  tiles=feed.locator('[data-ig-tile]')
+  expect(tiles).to_have_count(6)
+  assert all(t for t in tiles.evaluate_all("(tiles)=>tiles.map(t=>!t.getAttribute('aria-label').includes('January card 20'))"))
+  l('#cal-workspace').select_option('personal')
+  expect(tiles).to_have_count(0)
+  feed.get_by_label('Preview account').select_option(label='Instagram · @qa_primary')
+  expect(tiles).to_have_count(3)
+  expect(tiles.filter(has_text='Exact synthetic January card 11')).to_have_count(0)
+  l('#cal-ig-grid-toggle').click()
+  l('#cal-workspace').select_option(str(ws))
+  # Same exact handle: only the active workspace competes for a slot.
+  first_card.click()
+  expect(l('#p-workspace')).to_have_value(str(ws))
+  l('#queue-slot-btn').click()
+  expect(l('#p-time')).to_have_value('18:11')  # The post being edited does not block itself.
+  expect(l('#p-status')).to_have_value('draft')
+  l('#cancel-edit').click()
+  p.evaluate("location.hash='composer'")
+  l('#p-tz').select_option('UTC')
+  l('#p-platform').evaluate("(e)=>{e.value='Instagram';e.dispatchEvent(new Event('change',{bubbles:true}))}")
+  l('#p-workspace').select_option(str(ws))
+  l('#p-account').select_option('@qa_primary')
+  l('#queue-slot-btn').click()
+  expect(l('#p-time')).to_have_value('18:20')  # Personal's 18:20 is not a Team conflict.
+  l('#p-workspace').select_option('')
+  l('#p-account').select_option('@qa_primary')
+  l('#queue-slot-btn').click()
+  expect(l('#p-time')).to_have_value('18:11')  # Team's 18:11 is not a Personal conflict.
+  print(w,"PASS exact workspace slot isolation and current edit exclusion",flush=True)
+  expect(l('#p-status')).to_have_value('draft')
+  p.evaluate("location.hash='calendar'")
+  l('#cal-workspace').select_option(str(ws))
   first.locator('.day-more').click()
   scoped=l('#posts .item[data-post-id]')
   expect(scoped).to_have_count(6)
