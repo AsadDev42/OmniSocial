@@ -1,14 +1,28 @@
 /* OmniSocial offline cache: app shell only, no data leaves the browser.
    API requests are never cached and never intercepted: backend data must
    always come fresh from the network (or fail honestly when offline). */
-const CACHE = "omnisocial-v41-r75"; /* Full platform modules, Buffer/Postiz parity, unslop & humanizer polish, network-first shell. */
+const CACHE = "omnisocial-v41-r76"; /* Full platform modules, Buffer/Postiz parity, unslop & humanizer polish, network-first shell. */
 /* Shell ki har file aik hi dafa: "./" aur "./website/" directory entries
    duplicate theen (wahi index.html dobara), hata di hain. */
 const SHELL = ["./index.html", "./app.css", "./app.js", "./workspace.css", "./workspace.js", "./modules.css", "./shell-chrome.css", "./shell-chrome.js", "./site-preview.css", "./whatsapp-inbox.js", "./composer-media.js", "./hosted-carousel.js", "./contacts-crm.js", "./competitors.js", "./sites-funnels.js", "./campaigns-ai.js", "./favicon.svg", "./favicon.ico", "./favicon-32x32.png", "./apple-touch-icon.png", "./brand/icon.svg", "./brand/icon-light.svg", "./brand/icon-dark.svg", "./brand/omnisocial.svg", "./brand/omnisocial-dark.svg", "./backend/vendor/x-text.js", "./backend/vendor/post-clock.js", "./backend/vendor/post-media.js", "./theme.js", "./design-tokens.css", "./vendor/design/lucide-nav.svg", "./preview.css", "./help.html", "./help.css", "./manifest.webmanifest", "./manifest-light.webmanifest",
   "./icon-192.png", "./icon-512.png", "./icon-192-light.png", "./icon-512-light.png", "./website/index.html", "./website/features.html", "./website/publishing.html", "./website/platforms.html", "./website/compare.html", "./website/automation.html", "./website/mcp-setup-example.webp", "./website/changelog.html", "./website/platform-accounts.webp", "./website/pricing.html", "./website/roadmap.html", "./website/faq.html", "./website/website.css", "./website/website.js", "./privacy.html", "./privacy.css",
   "./404.html", "./404.css", "./terms.html", "./terms.css"];
+// Public marketing visuals must not block the app shell during a rolling deploy.
+const WEBSITE_PROOF = [
+  "./website/editorial.css", "./website/screens/calendar.webp",
+  "./website/screens/calendar-mobile.webp", "./website/screens/composer.webp",
+  "./website/screens/queue.webp", "./website/screens/outreach.webp",
+  "./website/screens/reports.webp", "./website/screens/workspace.webp",
+];
+const CACHEABLE = [...SHELL, ...WEBSITE_PROOF];
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await cache.addAll(SHELL);
+    // A missing or temporarily unavailable screenshot cannot fail the app install.
+    await Promise.allSettled(WEBSITE_PROOF.map(path => cache.add(path)));
+    await self.skipWaiting();
+  })());
 });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(keys =>
@@ -26,7 +40,7 @@ self.addEventListener("fetch", e => {
   if (url.pathname.includes("/api/") || url.pathname.endsWith("/health")) return;
   const scopePath = new URL(self.registration.scope).pathname;
   const isRoot = url.pathname === scopePath;
-  const shellPath = isRoot || SHELL.some(p =>
+  const shellPath = isRoot || CACHEABLE.some(p =>
     url.pathname === scopePath + p.replace("./", ""));
   const hasRange = Boolean(e.request.headers.get("range"));
   const freshReq = shellPath && !url.search && !hasRange
