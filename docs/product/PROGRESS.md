@@ -118,3 +118,7 @@ The suggestion no longer skips a valid time because the same handle is scheduled
 ### Dec 16: Personal posts CSV review
 
 The Library import now shows line-by-line draft previews and excluded-row reasons. It preserves physical line numbers after blank or quoted multiline text, and refuses a pending import when another tab changes stored posts. Accepted rows still become only Personal drafts. QA script: `scripts/qa_post_csv_preview.py`; existing post and brands CSV evidence: `scripts/qa_post_outreach_csv.py`.
+
+### 16 Dec 2026 · Imported posts
+
+Continued from dot’s CSV preview c2a04bf. Added direct navigation from each successfully imported row to the saved post, including page two. No hosted or provider changes.

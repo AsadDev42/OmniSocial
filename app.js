@@ -5930,7 +5930,7 @@ function parseCSV(text){
   if(cell||row.length)finishRow();
   return rows.filter(r=>r.some(c=>String(c).trim()));
 }
-function buildPostCsvReview(items){
+function buildPostCsvReview(items,saved=false){
   const section=document.createElement("section");
   section.className="csv-review";
   const heading=document.createElement("h3");
@@ -5960,6 +5960,15 @@ function buildPostCsvReview(items){
         const caption=document.createElement("p");
         caption.textContent=item.caption;
         row.append(caption);
+      }
+      if(saved && item.postId!=null){
+        const open=document.createElement("button");
+        open.type="button";
+        open.className="ghost small";
+        open.textContent="Open post";
+        open.setAttribute("aria-label","Open post from line "+item.line);
+        open.addEventListener("click",()=>editPost(item.postId));
+        row.append(open);
       }
       return row;
     }));
@@ -6007,8 +6016,8 @@ function importCSV(input,kind){
       const baseline=JSON.stringify(posts),personal=posts.filter(p=>!p.workspace_id),stage=[],firstOrder=nextOrder();
       const storedBaseline=localStorage.getItem("sm-posts"),rowReview=[];
       const issue=(row,result,reason)=>rowReview.push({line:row.sourceLine,result,reason});
-      function publishReview(){
-        outcome.hidden=false;outcome.replaceChildren(buildPostCsvReview(rowReview));
+      function publishReview(saved=false){
+        outcome.hidden=false;outcome.replaceChildren(buildPostCsvReview(rowReview,saved));
       }
       const postCsvKey=(platform,text,date,account,time,zone)=>JSON.stringify([connKey(platform,account),text,date,time,zone]);
       const seenCsv=new Set(personal.map(x=>postCsvKey(x.platform,x.text,x.date||"",x.account,x.time||"",x.timezone||"Asia/Karachi"))); /* Cycle 30 (756) */
@@ -6075,6 +6084,7 @@ function importCSV(input,kind){
           result_reach:csvNum("result_reach"),result_saves:csvNum("result_saves"),result_clicks:csvNum("result_clicks"),
           workspace_id:null,workspace_name:"",server_id:null,history:[{at:karachiDate(),what:"Imported as draft"+(csvStatus38!=="draft"?" (CSV status: "+STATUS_LABEL[csvStatus38]+")":"")}],variants:csvVariants}; /* Cycle 15 (411) */
         seenCsv.add(csvKey); /* Cycle 24 (650): only stage a duplicate key after admitting a valid row. */
+        rowReview[rowReview.length-1].postId=p.id;
         stage.push(p);});
       if(stage.length){
         const title="Import "+plural(stage.length,"personal draft","personal drafts")+"? Account, date and caption should be reviewed. Nothing will be sent or marked Posted."
@@ -6090,7 +6100,7 @@ function importCSV(input,kind){
         const next=[...posts,...stage];if(!store.set("sm-posts",next))return;
         posts=next;added=stage.length;renderPosts();renderDash();
       }
-      publishReview();
+      publishReview(added>0);
     }else{
       const snap=JSON.parse(JSON.stringify(outreach)),csvBlocks=[];
       const knownBrands=new Set(outreach.map(o=>outreachKey(o.brand)));
