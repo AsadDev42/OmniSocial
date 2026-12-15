@@ -101,3 +101,7 @@ storage, and consent constraints. Reuse cannot substitute for product QA.
    and one canonical home for controls. Preserve unrelated working flows.
 5. Run Product QA and Technical QA as separate gates. Report what is proven,
    restricted, not yet built, or needs user-authorized provider evidence.
+
+### Dec 15 DATA-02 scoped release evidence
+
+The existing Playbook comparison, CSV and Composer draft handoff now share the exact saved owned account or an explicit platform total. Missing records are not substituted. [Synthetic browser evidence](QA-COMPETITOR-ACCOUNT-SCOPE.md). Automatic discovery, comparable provider-backed evidence and measured post outcomes remain open; this does not close DATA-02 for real providers.

@@ -373,15 +373,49 @@
   }
 
   // ---- Read honest local workspace signals (sm-posts, sm-accounts / accounts list, sm-stats) ----
+  const ownedBenchmarkSelection = new Map();
+
+  function benchmarkScope() {
+    return String($("p-workspace")?.value || "");
+  }
+
+  function benchmarkAccounts(platform, scope = benchmarkScope()) {
+    if (scope) {
+      if (!backend.token || String(workspaceId) !== scope || !currentDraftMembership(scope)) return [];
+      return (typeof connections !== "undefined" ? connections : [])
+        .filter(row => row.platform === platform && row.handle && isConnectedAccount(platform, row.handle))
+        .map(row => row.handle)
+        .filter((handle, index, roster) => !isPlaceholderAccountHandle(handle) && roster.findIndex(x => sameAccount(x, handle)) === index);
+    }
+    return accountsForPlatform(platform, { withFallback: false }).filter(handle =>
+      !isPlaceholderAccountHandle(handle) &&
+      (!!savedPostAccount({ platform, account: handle }) || isConnectedAccount(platform, handle)) &&
+      !PLATFORMS.some(row => basePlatform(row.name) === platform && sameAccount(row.user, handle) && isUnconnectedStarterAccount(row)));
+  }
+
+  function benchmarkScopeKey(platform, scope) {
+    return scope + "|" + platform;
+  }
+
+  function selectedBenchmarkAccount(platform, roster, scope) {
+    const key = benchmarkScopeKey(platform, scope);
+    const selected = ownedBenchmarkSelection.get(key);
+    if (selected) return roster.find(handle => sameAccount(handle, selected)) || "";
+    return roster.length === 1 ? roster[0] : "";
+  }
+
   function collectWorkspaceSignals() {
     const today = todayIso();
+    const workspace = benchmarkScope();
     const byPlatform = new Map();
     const ensure = plat => {
       if (!byPlatform.has(plat)) {
+        const roster = benchmarkAccounts(plat, workspace);
         byPlatform.set(plat, {
           platform: plat,
-          accounts: [],
-          accountSet: new Set(),
+          accounts: roster.map(handle => ({ handle })),
+          focusAccount: selectedBenchmarkAccount(plat, roster, workspace),
+          workspace,
           postsCount: 0,
           draftCount: 0,
           reviewCount: 0,
@@ -398,55 +432,27 @@
           posts7d: null,
           engagementRate: null,
           statDate: "",
-          statAccount: ""
+          statSource: ""
         });
       }
       return byPlatform.get(plat);
     };
 
-    const addAccount = (rawPlat, rawHandle) => {
-      const plat = resolvePlatformSafe(rawPlat);
-      const handle = String(rawHandle || "").trim();
-      if (!plat || isPlaceholderAccountHandle(handle)) return;
-      const bucket = ensure(plat);
-      const key = normalizeHandleKey(handle);
-      if (!key || bucket.accountSet.has(key)) return;
-      bucket.accountSet.add(key);
-      bucket.accounts.push({ handle });
-    };
-
-    // Use the current Accounts roster, not cached marks or historical post destinations.
-    if (typeof PLATFORMS !== "undefined" && Array.isArray(PLATFORMS)) {
-      for (const acc of PLATFORMS) {
-        if (typeof isUnconnectedStarterAccount === "function" && isUnconnectedStarterAccount(acc)) continue;
-        addAccount(acc.platform || basePlatform(acc.name), acc.user);
-      }
-    }
-    if (typeof connections !== "undefined" && typeof isConnectedAccount === "function") {
-      for (const acc of connections) {
-        if (isConnectedAccount(acc.platform, acc.handle)) addAccount(acc.platform, acc.handle);
-      }
+    for (const plat of Object.keys(LIMITS)) {
+      if (benchmarkAccounts(plat, workspace).length) ensure(plat);
     }
 
-    // 2. Posts: read sm-posts (+ any live workspace team posts in memory)
-    const rawPosts = readStorageJson("sm-posts", []);
-    const allPosts = Array.isArray(rawPosts) ? rawPosts.slice() : [];
-    const seenPostIds = new Set(allPosts.map(p => p && p.id).filter(Boolean));
-    if (typeof posts !== "undefined" && Array.isArray(posts)) {
-      for (const p of posts) {
-        if (p && p.workspace_id && !seenPostIds.has(p.id)) {
-          allPosts.push(p);
-          seenPostIds.add(p.id);
-        }
-      }
-    }
-
+    const personalPosts = readStorageJson("sm-posts", []);
+    const allPosts = workspace
+      ? posts.filter(post => String(post.workspace_id || "") === workspace)
+      : (Array.isArray(personalPosts) ? personalPosts : []).filter(post => post && !post.workspace_id);
     let totalPosts = 0;
     for (const p of allPosts) {
       if (!p || typeof p !== "object" || !p.platform) continue;
       const plat = resolvePlatformSafe(p.platform);
       if (!plat) continue;
       const bucket = ensure(plat);
+      if (bucket.focusAccount && !sameAccount(bucket.focusAccount, p.account)) continue;
       totalPosts++;
       bucket.postsCount++;
       const status = String(p.status || "draft").toLowerCase();
@@ -471,8 +477,8 @@
       }
     }
 
-    // 3. Stats: read sm-stats (latest non-future record per platform)
-    const rawStats = readStorageJson("sm-stats", []);
+    // Analytics in this build is personal; do not use it as evidence for a team.
+    const rawStats = workspace ? [] : readStorageJson("sm-stats", []);
     const statsByPlat = new Map();
     if (Array.isArray(rawStats)) {
       for (const s of rawStats) {
@@ -481,6 +487,8 @@
         if (parseIsoDateUtc(dStr) === null || dStr > today) continue;
         const plat = resolvePlatformSafe(s.platform);
         if (!plat) continue;
+        const selected = ensure(plat).focusAccount;
+        if (selected ? !sameAccount(selected, s.account) : !!String(s.account || "").trim()) continue;
         if (!statsByPlat.has(plat)) statsByPlat.set(plat, []);
         statsByPlat.get(plat).push(s);
       }
@@ -497,7 +505,7 @@
         ? Math.round((bucket.engagement / bucket.reach) * 1000) / 10
         : null;
       bucket.statDate = String(latest.date || "").trim();
-      bucket.statAccount = String(latest.account || "").trim();
+      bucket.statSource = analyticsSource(latest.source);
     }
 
     // Finalize derived fields per platform
@@ -507,20 +515,9 @@
       const sortedFormats = [...b.formatCounts.entries()].sort((a, c) => c[1] - a[1] || a[0].localeCompare(c[0]));
       b.formats = sortedFormats;
       b.primaryFormat = sortedFormats.length ? sortedFormats[0][0] + " (" + sortedFormats[0][1] + ")" : "";
-      b.accountName = b.statAccount || (b.accounts[0] ? b.accounts[0].handle : "Your account");
-      if (b.posts7d !== null) {
-        b.weeklyPace = b.posts7d;
-        b.weeklyPaceSource = "Analytics 7-day record";
-      } else if (b.next7dCount > 0 || b.last7dCount > 0) {
-        b.weeklyPace = Math.max(b.next7dCount, b.last7dCount);
-        b.weeklyPaceSource = b.next7dCount >= b.last7dCount ? "next 7 days in queue" : "last 7 days in queue";
-      } else if (b.postsCount === 0) {
-        b.weeklyPace = 0;
-        b.weeklyPaceSource = "empty queue";
-      } else {
-        b.weeklyPace = null;
-        b.weeklyPaceSource = "undated drafts";
-      }
+      b.accountName = b.focusAccount || "Platform total";
+      b.weeklyPace = b.posts7d;
+      b.weeklyPaceSource = b.posts7d === null ? "no recorded cadence" : "Analytics 7-day record";
       if (b.postsCount > 0 || b.accounts.length > 0 || b.followers !== null) {
         activePlatforms.add(plat);
       }
@@ -536,8 +533,11 @@
     if (!b) {
       return {
         platform,
-        accountName: "Your account",
+        accountName: "Platform total",
+        focusAccount: "",
+        workspace: benchmarkScope(),
         accounts: [],
+        statSource: "",
         followers: null,
         reach: null,
         engagement: null,
@@ -556,8 +556,8 @@
         formats: [],
         primaryFormat: "",
         texts: [],
-        weeklyPace: 0,
-        weeklyPaceSource: "empty queue"
+        weeklyPace: null,
+        weeklyPaceSource: "no recorded cadence"
       };
     }
     return b;
@@ -742,10 +742,7 @@
       // Column 3: How to improve (concrete, specific gap analysis)
       const ownTopFormatCount = own.formatCounts.get(topFormat) || 0;
       const missingFormat = ownTopFormatCount === 0;
-      const hasCadenceGap = maxCadence !== null && maxCadence > 0 && (
-        (own.weeklyPace !== null && own.weeklyPace < maxCadence)
-        || (own.weeklyPace === null && own.postsCount > 0)
-      );
+      const hasCadenceGap = maxCadence !== null && own.weeklyPace !== null && own.weeklyPace < maxCadence;
       const hasUntappedPillar = untappedPillars.length > 0;
 
       let gapLabel = "Hook angle";
@@ -810,7 +807,7 @@
         improveDetail = "None of your " + pluralWord(own.postsCount, plat + " post", plat + " posts") + " touch " + untappedPillars[0] + " yet, even though tracked competitors return to it."
           + (maxCadence === null ? " Log posts/week on " + leadComp.name + " to compare pace too." : "");
       } else {
-        gapLabel = maxCadence !== null ? "On pace" : "Active channel";
+        gapLabel = maxCadence !== null && own.weeklyPace !== null ? "On pace" : "Active channel";
         gapBadgeCls = "ok";
         moveBadge = "Sharpen hook";
         moveBadgeCls = "ok";
@@ -825,15 +822,19 @@
 
       const id = "pb-" + plat.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
       const draftText = buildCounterDraft(plat, topFormat, leadHookObj?.comp || leadComp, focusPillar, leadHook);
-      const channelAccountLabel = own.accounts.length
-        ? own.accounts[0].handle + (own.accounts.length > 1 ? " +" + (own.accounts.length - 1) : "")
-        : "No saved account";
+      const channelAccountLabel = own.focusAccount || (own.accounts.length ? "Platform total" : "No saved account");
+      const metricsProvenance = own.workspace ? "Personal Analytics is not included in Team comparisons."
+        : own.statDate ? own.statSource + " · " + own.statDate
+        : "No Analytics record for this scope.";
 
       entries.push({
         id,
         platform: plat,
         compCountLabel: pluralWord(comps.length, "competitor", "competitors"),
         channelAccountLabel,
+        accounts: own.accounts,
+        account: own.focusAccount,
+        metricsProvenance,
         gapLabel,
         gapBadgeCls,
         ownBadge,
@@ -851,6 +852,8 @@
         improveDetail,
         draftPlan: {
           platform: plat,
+          account: own.focusAccount,
+          workspace: own.workspace,
           format: topFormat,
           draftText,
           sourceLabel: (leadHookObj?.comp || leadComp).name,
@@ -883,6 +886,22 @@
     if (current.workspace && !currentDraftMembership(current.workspace)) {
       return toast("Choose Personal or a workspace where you can edit before opening this draft.");
     }
+    const scope = String(current.workspace || "");
+    if (isCounter && opts.workspace !== scope) return toast("Workspace changed. Refresh the comparison before drafting.");
+    const roster = benchmarkAccounts(platform, scope);
+    let destination = opts?.account || selectedBenchmarkAccount(platform, roster, scope);
+    if (!destination && roster.length > 1) {
+      if (isCounter) {
+        const picker = document.querySelector(`[data-benchmark-account="${CSS.escape(platform)}"]`);
+        picker?.focus();
+        return toast("Choose the account to compare before drafting a counter-post.");
+      }
+      destination = await askChoice("Choose the account for this " + platform + " draft.", "", roster);
+      if (!destination) return;
+      if (editId || JSON.stringify(collectComposerDraft()) !== JSON.stringify(current)) {
+        return toast("Your current draft changed. Review it and try again.");
+      }
+    }
     if (draftHasContent({ ...current, workspace: "" })) {
       const label = current.workspace ? "workspace" : "Personal";
       const ok = await askConfirm(
@@ -898,6 +917,9 @@
       }
     }
 
+    if (destination && !benchmarkAccounts(platform, scope).some(handle => sameAccount(handle, destination))) {
+      return toast("That account is no longer available. Your draft was not replaced.");
+    }
     let body = String(hookText || "").trim();
     if (!isCounter) {
       const cleanPillars = parsePillars(pillars);
@@ -908,11 +930,11 @@
       else if (body.length + tail.length <= limit) body += tail;
     }
     resetComposerSettings();
-    applyComposerDraft({ platform, type: FORMAT_TO_TYPE[format] || "post", text: body, workspace: current.workspace });
+    applyComposerDraft({ platform, account: destination || "", type: FORMAT_TO_TYPE[format] || "post", text: body, workspace: current.workspace });
     openSection("composer");
     saveComposerDraft();
     textEl.focus();
-    toast((isCounter ? "Counter-post idea" : "Competitor idea") + " opened as an unscheduled draft for " + platform + ".");
+    toast((isCounter ? "Counter-post idea" : "Competitor idea") + " opened as an unscheduled draft for " + platform + (destination ? " · " + destination : " (no account selected)") + ".");
   }
 
   function renderBskyResult() {
@@ -1041,7 +1063,7 @@
       "account",
       "handle",
       "platform",
-      "public_followers",
+      "followers",
       "cadence_or_volume",
       "primary_format",
       "content_pillars",
@@ -1064,7 +1086,7 @@
         own.primaryFormat || "—",
         "—",
         "—",
-        "Workspace analytics and queue",
+        own.statSource || "Queue only; no Analytics for this scope",
         "",
         own.statDate || "—"
       ].map(csvCell).join(","));
@@ -1338,6 +1360,18 @@
       sec.querySelector(`[data-comp-edit="${CSS.escape(id)}"]`)?.focus();
     });
 
+    sec.addEventListener("change", e => {
+      const picker = e.target.closest("[data-benchmark-account]");
+      if (!picker) return;
+      const platform = picker.dataset.benchmarkAccount;
+      const scope = benchmarkScope();
+      const key = benchmarkScopeKey(platform, scope);
+      if (picker.value && benchmarkAccounts(platform, scope).includes(picker.value)) ownedBenchmarkSelection.set(key, picker.value);
+      else ownedBenchmarkSelection.delete(key);
+      render();
+      sec.querySelector(`[data-benchmark-account="${CSS.escape(platform)}"]`)?.focus();
+    });
+
     sec.addEventListener("click", e => {
       if (e.target.closest("#comp-clear-plat, #comp-playbook-clear-plat")) {
         if ($("comp-filter-plat")) $("comp-filter-plat").value = "";
@@ -1348,7 +1382,7 @@
       if (pbBtn) {
         const plan = playbookDrafts.get(pbBtn.dataset.playbookDraft);
         if (!plan) return;
-        sendDraftToCompose(plan.platform, plan.format, plan.draftText, plan.sourceLabel, plan.pillars, { counterPost: true });
+        sendDraftToCompose(plan.platform, plan.format, plan.draftText, plan.sourceLabel, plan.pillars, { counterPost: true, account: plan.account, workspace: plan.workspace });
         return;
       }
       if (e.target.closest("[data-bsky-clear]")) {
@@ -1541,6 +1575,7 @@
             <span class="mod-badge ${escH(entry.gapBadgeCls)}">${escH(entry.gapLabel)}</span>
             <span class="meta-text">${escH(entry.compCountLabel)} · ${escH(entry.channelAccountLabel)}</span>
           </div>
+          ${entry.accounts.length > 1 ? `<div class="field mb3"><label class="flabel" for="${escH(entry.id)}-account">Your ${escH(entry.platform)} account</label><select id="${escH(entry.id)}-account" data-benchmark-account="${escH(entry.platform)}"><option value="">Platform total</option>${entry.accounts.map(({handle})=>`<option value="${escH(handle)}"${handle===entry.account ? " selected" : ""}>${escH(handle)}</option>`).join("")}</select></div>` : ""}
           <div class="mod-grid-3">
             <div class="comp-api-card">
               <div class="meta">
@@ -1550,6 +1585,7 @@
               <p class="desc">${escH(entry.ownPrimary)}</p>
               <p class="desc">${escH(entry.ownFormatsLine)}</p>
               <div class="meta-text">${escH(entry.ownMetricsLine)}</div>
+              <div class="hintline">${escH(entry.metricsProvenance)}</div>
             </div>
             <div class="comp-api-card">
               <div class="meta">
@@ -1647,14 +1683,14 @@
           ? own.posts7d + "/wk · " + own.postsCount + " queued"
           : own.postsCount + " queued";
         const ownFormatLabel = own.primaryFormat || "No posts yet";
-        rowsHtml += `<tr><td><b>You (${escH(own.accountName)})</b></td><td>${escH(plat)}</td><td class="num">${fmtCount(own.followers)}</td><td class="num">${escH(ownVolumeLabel)}</td><td>${escH(ownFormatLabel)}</td><td class="meta-text">—</td><td class="meta-text">${escH(own.statDate || "—")}</td></tr>`;
+        rowsHtml += `<tr><td><b>You (${escH(own.accountName)})</b></td><td>${escH(plat)}</td><td class="num">${fmtCount(own.followers)}</td><td class="num">${escH(ownVolumeLabel)}</td><td>${escH(ownFormatLabel)}</td><td class="meta-text">—</td><td class="meta-text">${escH(own.statDate ? own.statSource + " · " + own.statDate : "—")}</td></tr>`;
         for (const c of observed.filter(x => x.platform === plat)) {
           const cadenceLabel = c.cadence !== null && Number.isFinite(c.cadence) ? c.cadence + "/wk" : "—";
           const pillarSummary = c.contentPillars.length ? escH(c.contentPillars.join(", ")) : "—";
           rowsHtml += `<tr><td>${escH(c.name)} <span class="meta-text">${escH(c.handle)}</span></td><td>${escH(c.platform)}</td><td class="num">${fmtCount(c.followers)}</td><td class="num">${cadenceLabel}</td><td>${escH(c.format)}</td><td>${pillarSummary}</td><td class="meta-text">${escH(c.checkedAt || "—")}</td></tr>`;
         }
       }
-      $("comp-table-wrap").innerHTML = `<table class="mod-table"><caption class="sr-only">Side-by-side channel comparison</caption><thead><tr><th scope="col">Account</th><th scope="col">Platform</th><th scope="col" class="num">Public followers</th><th scope="col" class="num">Cadence / Volume</th><th scope="col">Main format</th><th scope="col">Content pillars</th><th scope="col">Checked</th></tr></thead><tbody>${rowsHtml}</tbody></table>`;
+      $("comp-table-wrap").innerHTML = `<table class="mod-table"><caption class="sr-only">Side-by-side channel comparison</caption><thead><tr><th scope="col">Account</th><th scope="col">Platform</th><th scope="col" class="num">Followers</th><th scope="col" class="num">Cadence / Volume</th><th scope="col">Main format</th><th scope="col">Content pillars</th><th scope="col">Checked</th></tr></thead><tbody>${rowsHtml}</tbody></table>`;
     }
 
     $("comp-list").innerHTML = shown.length
