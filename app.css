@@ -1042,6 +1042,14 @@ h1,.pagetitle,.sectitle{font-weight:var(--weight-medium)}
   #s-whatsapp .wa-setup .row>button{flex:1 1 auto}
 }
 
+/* Bio links may be full URLs; keep the actions inside each row on phones. */
+#bio-list .desc{overflow-wrap:anywhere}
+@media(max-width:760px){
+  #bio-list .item{align-items:stretch;flex-flow:column nowrap;gap:var(--space-2)}
+  #bio-list .main{flex:none}
+  #bio-list .acts{min-inline-size:0;justify-content:flex-start}
+}
+
 /* Calendar entries lead with recognizable content, not the platform name. */
 .cal .day-post{inline-size:100%;text-align:start}
 .cal .day-post :is(.cal-caption,.cal-post-meta,.cal-post-identity){
