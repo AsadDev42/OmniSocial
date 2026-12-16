@@ -170,3 +170,7 @@ The first two implementation slices from the new map are the bounded Personal In
 Previously `#inbox` opened Outreach and due follow-ups hid new manual messages. Now Inbox and Outreach have separate destinations and counts in the sidebar and mobile More. Ctrl+K, existing shortcuts and saved links open the same manual log. No changes to the approved brand, Calendar layout, storage or server contracts.
 
 [Local verification](QA.md#manual-inbox-navigation) covers navigation, manual message actions and adjacent flows. It does not demonstrate provider delivery or complete the unified inbox requirement.
+
+### Manual inbox: results, reader and capture
+
+Changed the task order from form-first to list-first. One selected message exposes its actions in context. The recording screen accepts multiline text; Back preserves unfinished capture while the tab stays loaded. No provider session or messaging behavior added. [Local browser evidence and limits](QA-INBOX-READER.md).

@@ -125,7 +125,8 @@ test('Cycle34 842-845/853/854: tool sanitize, queue, bulk, comment, list cap, CS
   assert.ok(appJs.includes('the queue is full (5,000 posts)'), 'bulk had saaf hai');
   assert.ok(appJs.includes('Shorten your first comment to 5,000 characters or fewer'), 'draft comment had hai');
   assert.ok(appJs.includes('const shownOut=list.slice(0,200)'), 'outreach list cap hai');
-  assert.ok(appJs.includes('const shownIn=list.slice(0,200)'), 'inbox list cap hai');
+  assert.ok(appJs.includes('const INBOX_PAGE_SIZE=200;') && appJs.includes('const shownIn=list.slice(start,start+INBOX_PAGE_SIZE);'),
+    'Inbox renders no more than 200 results on any page');
   assert.ok(appJs.includes('const unGuard='), 'CSV guard apostrophe wapis utarta hai');
 });
 

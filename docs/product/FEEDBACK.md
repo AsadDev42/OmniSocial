@@ -70,3 +70,7 @@ The owner requested three separate coding chunks in parallel with GPT-6.3 Astra 
 ### Dec 16: Requirements first and final brand lock
 
 The owner reaffirmed that the final OmniSocial logo is not to change and asked that earlier written and voice feedback govern the next revamp. Start with verified requirements, four-tool gaps and A–Z flows, then implement features, rebuild navigation, redesign app interiors, and lastly redesign the separate website. Preserve the Calendar layout and final logo and favicons throughout. The owner prefers GPT-6.3 Astra with extra-high reasoning for the work, where model choice is available.
+
+### Dec 16: Redesign means rebuilding the workflow, not polishing it
+
+The owner asked for a functional redesign, not styling on the old forms. [Manual inbox](QA-INBOX-READER.md) now starts with the operator's actual job: find the right message, open it without marking it read, draft and copy a reply or record an external send. Recording a new message is a separate step. Preserve the approved brand, the Calendar and clear boundaries between manual records and provider conversations.
