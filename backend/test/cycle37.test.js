@@ -149,10 +149,13 @@ test('Cycle37 904/905/906/907/908/909/910: tool ke rastay had aur shakl mein hai
     'inbox sender/account aur analytics account jaanch hai');
   assert.ok(appJs.includes('if(!old&&!duplicate&&stats.length>=5000)'),
     'analytics had asal naye record par hai');
-  assert.ok(appJs.includes('Math.max(-120,Math.min(120,calOffset+d))'),
-    'calendar mahina had mein hai');
-  assert.ok(appJs.includes('Math.max(-520,Math.min(520,calWeekOffset+d))'),
-    'calendar hafta had mein hai');
+  const calendarMove = appJs.slice(appJs.indexOf('function calMove(d)'), appJs.indexOf('async function calDay('));
+  assert.match(calendarMove, /if\(validDate\(next\)&&Math\.abs\(distance\)<=120\)calAnchor=next/,
+    'Month movement keeps a valid date within 120 months of Today');
+  assert.match(calendarMove, /limit=addDaysISO\(today,\(d>0\?1:-1\)\*520\*7\)/,
+    'Week movement computes the directional 520-week limit from Today');
+  assert.match(calendarMove, /if\(next&&\(!limit\|\|\(d>0\?next<=limit:next>=limit\)\)\)calAnchor=next/,
+    'Week movement applies the upper or lower day limit before updating the cursor');
   assert.ok(appJs.includes('Cycle 37 (908)'), 'ghalat queue waqt saaf bataya jata hai');
   assert.ok((appJs.match(/Cycle 37 \(909\)/g) || []).length >= 2,
     'media duplicate normalized hai');
