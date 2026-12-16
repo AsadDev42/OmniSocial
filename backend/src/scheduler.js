@@ -714,7 +714,7 @@ async function publishPost(post, env = process.env, opts = {}) {
       provider_post_id: parsed.provider_post_id || String(providerPostId),
       provider_post_url: parsed.provider_post_url };
   } catch (e) {
-    if (e.channelChanged && !deliveryPending) return { state: 'skipped', detail: e.message };
+    if ((e.channelChanged || e.postChanged) && !deliveryPending) return { state: 'skipped', detail: e.message };
     const timedOut = e.name === 'TimeoutError' || e.name === 'AbortError';
     return {
       state: 'failed',
@@ -803,6 +803,7 @@ async function runOnce(db, env = process.env, now = new Date()) {
   recoverStuckQueued(db);
   const posts = duePosts(db, env, now);
   const channelHold = publishingHoldLookup(db);
+  const readPost = db.prepare('SELECT * FROM posts WHERE id = ?');
   const results = [];
   for (const post of posts) {
     // Per-post try/catch: aik post ka masla baqi posts ko nahi rokta
@@ -815,7 +816,7 @@ async function runOnce(db, env = process.env, now = new Date()) {
       // Cycle 9 (255): due list ke baad post edit/reschedule ho gayi ho
       // to purani copy publish nahi hoti. Taza row dobara parho, waqt
       // bhi dobara check karo, aagay saara kaam taza post par hai.
-      const fresh = db.prepare('SELECT * FROM posts WHERE id = ?').get(post.id);
+      const fresh = readPost.get(post.id);
       if (!fresh || fresh.status !== 'ready') {
         results.push({ postId: post.id, state: 'skipped', detail: 'The post is no longer Ready.' });
         continue;
@@ -846,10 +847,19 @@ async function runOnce(db, env = process.env, now = new Date()) {
       const guard = staleDays > 7
         ? { ok: false, detail: `This post is ${staleDays} days overdue. Review it and set a new schedule, or publish manually. No post was sent.` }
         : publishGuard(db, post, env);
-      // Provider preparation can await several network responses. Re-resolve
-      // identity before every request, including the final delivery handoff.
+      // Preparation awaits provider work. Recheck the exact saved version as
+      // well as its channel, including inside the final handoff transaction.
+      const preparedFields = Object.keys(post);
       const beforeProviderStep = () => {
-        const check = publishGuard(db, post, env);
+        const current = readPost.get(post.id);
+        if (!current || current.status !== 'ready' || !current.date
+            || preparedFields.some(field => current[field] !== post[field])
+            || postClock.problem(current.date, current.time, current.timezone || TIME_ZONE)
+            || postDueKarachi(current) > karachiNowString(now)) {
+          throw Object.assign(new Error('The saved post changed before delivery. No publish request was sent.'),
+            { postChanged: true });
+        }
+        const check = publishGuard(db, current, env);
         if (!check.ok || check.connection.id !== guard.connection.id
             || check.connection.external_account_id !== guard.connection.external_account_id
             || check.connection.queue_revision !== guard.connection.queue_revision) {

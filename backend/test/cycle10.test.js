@@ -106,15 +106,22 @@ test('Cycle10 277/278: publish ke beech edit posted nahi mani jati, content crea
     VALUES (1,'Instagram','@pixel_2tech','purani shakl',?,'00:01','ready',7)`).run(karachiToday());
   const postId = Number(post.lastInsertRowid);
   const bodies = [];
+  let handoffMarker = null;
   const srv = http.createServer(bulkpublishHttpHandler((body) => {
     bodies.push(body);
-    d.prepare("UPDATE posts SET text = 'nayi shakl' WHERE id = ?").run(postId);
+    // Edit only after the final dispatch is handed off. Changes during
+    // provider preparation are still reversible and must not be published.
+    if (body.params.name === 'publish_post' && handoffMarker === null) {
+      handoffMarker = d.prepare('SELECT detail FROM publish_queue WHERE post_id=?').get(postId)?.detail || '';
+      d.prepare("UPDATE posts SET text = 'nayi shakl' WHERE id = ?").run(postId);
+    }
   }));
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   try {
     const env = { BULKPUBLISH_API_KEY: 'test-key', BULKPUBLISH_OWNER_USER_ID: '1',
       BULKPUBLISH_API_URL: `http://127.0.0.1:${srv.address().port}/mcp` };
     const results = await runOnce(d, env);
+    assert.match(handoffMarker || '', /^delivery-verification-required:/);
     assert.strictEqual(results[0].state, 'published');
     const cur = d.prepare('SELECT status, text FROM posts WHERE id = ?').get(postId);
     assert.strictEqual(cur.status, 'ready', 'nayi shakl abhi jani hai');

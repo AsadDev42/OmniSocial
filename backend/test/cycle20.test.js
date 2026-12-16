@@ -109,17 +109,24 @@ test('Cycle20 526: publish ke beech edit hui post dobara due hoti hai', async ()
     .run(owner.user.id, karachiToday());
   const postId = Number(info.lastInsertRowid);
   const realFetch = global.fetch;
+  let handoffMarker = '';
   global.fetch = bulkpublishFetch((body) => {
-    if (JSON.stringify(body).includes('pehli shakl')) {
-      db.prepare("UPDATE posts SET text = 'nayi shakl' WHERE id = ?").run(postId);
-    }
+    // Preparation is reversible; this fixture edits only after dispatch.
+    if (body.params.name !== 'publish_post' || handoffMarker) return;
+    const marker = db.prepare('SELECT detail FROM publish_queue WHERE post_id = ?')
+      .get(postId)?.detail || '';
+    if (!marker.startsWith('delivery-verification-required:')) return;
+    handoffMarker = marker;
+    db.prepare("UPDATE posts SET text = 'nayi shakl' WHERE id = ?").run(postId);
   });
   try {
     const results = await runOnce(db, { BULKPUBLISH_API_KEY: 'k',
       BULKPUBLISH_OWNER_USER_ID: String(owner.user.id) });
     assert.ok(results.some((r) => r.postId === postId && r.state === 'published'), JSON.stringify(results));
   } finally { global.fetch = realFetch; }
+  assert.match(handoffMarker, /^delivery-verification-required:/);
   const row = db.prepare('SELECT status, text FROM posts WHERE id = ?').get(postId);
+  assert.strictEqual(row.text, 'nayi shakl');
   assert.strictEqual(row.status, 'ready', 'nayi shakl ready rehti hai');
   assert.ok(duePosts(db, { BULKPUBLISH_API_KEY: 'k',
     BULKPUBLISH_OWNER_USER_ID: String(owner.user.id) })
