@@ -103,6 +103,7 @@
   @media(min-width:761px){
     #toast{left:auto;right:var(--space-6);transform:translateY(8px);max-width:min(28rem,calc(100vw - 48px))}
     #toast.show{transform:translateY(0)}
+    body:has(#s-composer.active) #toast{bottom:108px}
   }
   @media(max-width:900px){.dash,.composer{grid-template-columns:1fr;gap:var(--space-6)}}
   @media(max-width:760px){
