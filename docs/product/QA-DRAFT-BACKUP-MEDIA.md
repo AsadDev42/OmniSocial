@@ -1,0 +1,11 @@
+# Stage 19: Personal backup, restore, and device media
+
+Baseline: PR #103 (`82fd8e0`). Independent Chromium profiles exercised actual Compose uploads, Settings download and backup file selection, Cancel, Restore and reload at 390px and 1440px. Generated PNGs and fictional accounts were used; no provider/network send path was available.
+
+- A queued two-slide Carousel retained the exact caption, comment, account, date, time zone, slide order and preview records after transfer. Cancel retained an existing target Bio Link. After the confirmed restore, the queued Ready record came back as Draft without changing the source. The original downloads matched source PNG bytes before transfer; the new profile explained that the original cannot be downloaded and did not substitute the saved preview.
+- A separate Composer draft with two attached device files correctly reloaded both on the original profile but the restore confirmation omitted the file-loss warning. Only after the restore did Compose report the missing attachment. The downloaded draft already marked its attachment unavailable; this was a warning gap, not proof that original files ever transferred.
+- After the fix, download and restore messages warn about device files before confirmation and in the receipt. The destination restores the exact caption, comment, account and date/time/zone; Compose retains its existing guard until the missing file is addressed. An actual saved-link Carousel draft at 390px transferred its one link and warned that it was not a full slide set.
+
+Verification: 5 grouped browser flows (390/1440, with the extra saved-link journey at 390). Separate, already-established sync ownership controls were rerun against disposable Express/SQLite at both widths: another owner's local data is not uploaded, interruption and Cancel do not replace local records, and the operator can explicitly confirm a server download. These adjacent checks are not part of the independent stage count. The existing backup key contract and strict OpenSpec passed.
+
+No backup format, browser ownership rules, database schema, Team data, original-file transfer support, hosted server, or provider behavior changed. Hosted sync and historical backups were not tested.

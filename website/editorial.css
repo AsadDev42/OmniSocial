@@ -764,7 +764,19 @@ main figure figcaption{gap:var(--space-3);margin-block-start:var(--space-2);font
   border:0;
   background:none;
 }
-.home-intro figure figcaption{margin-block-start:var(--space-1);padding-inline:var(--space-1)}
+.home-intro figure figcaption{
+  margin-block-start:var(--space-2);padding-inline:var(--space-1);align-items:end;
+}
+.home-intro .tour-task{
+  display:flex;align-items:center;inline-size:fit-content;min-block-size:var(--control-touch);
+  color:var(--color-text);text-decoration:underline;text-underline-offset:.22em;
+  font-size:var(--text-base);font-weight:var(--weight-medium);
+}
+.home-intro figure .zoom-shot{flex:none}
+.home-intro .tour-responsive{display:block}
+@media(max-width:520px){
+  .home-intro .tour-responsive img{inline-size:auto;max-inline-size:100%;margin-inline:auto}
+}
 .marketing-home .tryit{
   margin-block-start:var(--space-6);
   border:1px solid var(--color-border-strong);

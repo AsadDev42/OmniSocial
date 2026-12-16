@@ -7810,6 +7810,13 @@ function readPersonalBackupSnapshot(){
       Object.entries(value("sm-assign",{})).filter(([id])=>localIds.has(id))),
     extra,settings:theme?{theme}:{},...(byKey.get(PERSONAL_IDEAS_KEY)!==null?{ideas}:{}),...(draft&&draftHasContent(draft)?{draft}:{})};
 }
+function composerBackupMediaWarning(draft){
+  if(draft?.mediaDropped&&!draft.media)
+    return " This backup excludes the Composer draft’s device files. Reattach them in Compose.";
+  if(draft?.type==="carousel"&&draft.media)
+    return " Only the saved media link transfers with the Composer draft, not its slide set. Review the slides in Compose.";
+  return "";
+}
 function exportData(){
   let backup;
   try{backup=readPersonalBackupSnapshot();}
@@ -7821,6 +7828,7 @@ function exportData(){
   a.download="omnisocial-backup-"+karachiDate()+".json";document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);try{localStorage.setItem("sm-last-backup",karachiDate())}catch(e){}
   renderBackupNote();toast("Personal backup downloaded. Team posts and sign-in settings were not included."
+    +composerBackupMediaWarning(backup.draft)
     +(draftSaveFault||personalDraftConflict?" Only saved Composer changes were included. Review your draft before closing this tab.":""));
 }
 function renderBackupNote(){const el=document.getElementById("backup-note");if(!el)return;
@@ -7993,12 +8001,14 @@ function importData(input){
     const savedState=JSON.stringify(snapshotAll());
     const currentComposer=JSON.stringify(liveDraft);
     const attachmentCount=restoredPosts.filter(p=>/^data:/.test(p.media||"")).length;
+    const draftMediaWarning=composerBackupMediaWarning(restoredDraft);
     if(!(await askConfirm("Restore "+categories.join(", ")+"?"
       +(replaced.length?" This replaces "+replaced.join(", ")+".":"")
       +(dropped?" "+plural(dropped,"invalid or duplicate record","invalid or duplicate records")+" will be skipped.":"")
       +(attachmentCount?" Includes "+plural(attachmentCount,"device attachment","device attachments")+".":"")
       +((restoredPosts.some(post=>post.media_items?.some(item=>item.assetId))||preferences["sm-media-library"]?.some(item=>item?.assetId))
         ?" Full-resolution files stored on the original device are not included. Only saved previews and links can transfer.":"")
+      +draftMediaWarning
       +(teamIgnored?" "+plural(teamIgnored,"Team post is","Team posts are")+" excluded.":"")
       +(draftDeferred?" The Personal draft will be skipped. To restore it, cancel and switch the Composer to Personal first.":"")
       +(paused?" "+plural(paused,"queued post returns","queued posts return")+" as drafts.":"")
@@ -8057,6 +8067,7 @@ function importData(input){
     renderAll();
     if(restoredIdeas)window.OmniComposerMedia?.refreshIdeas?.();
     toast("Backup restored."
+      +draftMediaWarning
       +(draftDeferred?" The Personal draft was skipped; switch the Composer to Personal before restoring it.":"")
       +(changedPrefs?" Reload to apply all restored workspace data and preferences.":"")
       +(settingsFailed?" Some preferences could not be saved.":"")

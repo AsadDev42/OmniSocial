@@ -335,6 +335,15 @@ if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){
   var picker=document.querySelector(".tour-picker");
   if(picker){
     var controls=Array.from(picker.querySelectorAll("button"));
+    // Mobile crops are optional proof assets, not a reason to lose the route.
+    // If one is missing during rollout or offline, keep the existing desktop shot.
+    document.querySelectorAll(".home-intro .tour-responsive").forEach(function(picture){
+      var img=picture.querySelector("img"),source=picture.querySelector("source");
+      img.addEventListener("error",function(){
+        var mobile=source.getAttribute("srcset");
+        if(source.isConnected&&mobile&&img.currentSrc===new URL(mobile,document.baseURI).href)source.remove();
+      });
+    });
     wireTabs(controls,function(selected){
       controls.forEach(function(button){
         button.setAttribute("aria-pressed",String(button===selected));
