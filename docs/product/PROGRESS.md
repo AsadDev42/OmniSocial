@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 16: Keep old preview links out of a text-only replacement
+
+Replacing a website-to-Compose draft with text only could leave an older URL in its browser preview cache. On reload, the saved Personal draft's explicit blank media field now wins over that single cached preview URL. Real attached files, carousels, storage and Queue records are not deleted. The end-to-end browser regression covers prior URL → text only → reload, and a real PNG that must remain attached.
+
 ## Dec 16: Keep Personal Queue drafts distinct across reload
 
 A restart or second tab with the same clock could reuse an existing draft's numeric ID and make the Queue refuse a later edit. The browser now skips IDs in loaded data and preserves existing valid IDs during backup restoration. Local Chromium checks cover the same instant across tabs, save and reload, exact edit/delete/undo, and import. This is the next scoped small fix after #50; it does not add an atomic cross-tab write lock, migrate old duplicated data, or close a broader feature track.

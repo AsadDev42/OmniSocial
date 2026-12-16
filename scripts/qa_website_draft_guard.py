@@ -1,6 +1,8 @@
 """Website trial: never silently replace a Personal draft or inherit a second destination."""
 import json
 import os
+from io import BytesIO
+from PIL import Image
 from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.sync_api import expect, sync_playwright
@@ -11,6 +13,10 @@ KEY = "sm-composer-draft-v2"
 TEXT = "A film in progress"
 NEW = "https://example.invalid/teaser"
 OLD = "https://example.invalid/trailer"
+stream = BytesIO()
+Image.new("RGB", (34, 20), "blue").save(stream, format="PNG")
+MEDIA = {"name": "existing-cover.png", "mimeType": "image/png", "buffer": stream.getvalue()}
+
 with sync_playwright() as pw:
     opts = {"proxy": {"server": os.environ["HTTPS_PROXY"]}} if BASE.startswith("https://") and os.getenv("HTTPS_PROXY") else {}
     browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"), args=["--no-sandbox"], **opts)
@@ -35,12 +41,12 @@ with sync_playwright() as pw:
         p.set_default_timeout(4000)
         l = p.locator
         raw = lambda: p.evaluate("k=>localStorage.getItem(k)", KEY)
-        def trial(pending=False):
+        def trial(pending=False, media=NEW):
             p.goto(BASE + "website/")
             l("#try-platform").select_option("Threads")
             l("#try-text").fill(TEXT)
             l("#try-comment").fill("New first comment")
-            l("#try-media").fill(NEW)
+            l("#try-media").fill(media)
             l("#try-form button[type=submit]").click()
             p.wait_for_url(BASE + "index.html#composer")
             if not pending:
@@ -88,6 +94,16 @@ with sync_playwright() as pw:
         assert row["status"] == "draft" and row["type"] == "post"
         assert not any(row[k] for k in ("workspace", "assignee", "account", "date", "time", "cross", "crossAccounts", "variants"))
         assert row["recycle"] == "0"
+        # A typed URL also has an IndexedDB preview. Replacing it with
+        # plain text must not resurrect the old preview on the next reload.
+        l("#p-media").fill(OLD)
+        trial(media="")
+        expect(l("#ask-cancel")).to_be_focused()
+        l("#ask-ok").click()
+        expect(l("#p-media")).to_have_value("")
+        p.reload()
+        p.evaluate("window.OmniComposerMedia.draftReady")
+        expect(l("#p-media")).to_have_value("")
         l("#p-text").fill("")
         l("#p-comment").fill("")
         l("#p-media").fill(OLD)
@@ -109,6 +125,7 @@ with sync_playwright() as pw:
         expect(l("#ask-details textarea")).to_have_value(TEXT+"\n\n"+NEW+"\n\nNew first comment")
         l("#ask-ok").click()
         other.close()
+        p.bring_to_front()
         ctx.add_init_script("""const setter=Storage.prototype.setItem; Storage.prototype.setItem=function(k,v){
             if(k==='sm-composer-draft-v2')throw new DOMException('Full','QuotaExceededError');
             return setter.call(this,k,v)};
@@ -121,6 +138,35 @@ with sync_playwright() as pw:
         assert raw() == latest
         assert p.evaluate("document.documentElement.scrollWidth <= innerWidth && !JSON.parse(localStorage.getItem('sm-posts')||'[]').length")
         assert not errors, errors
-        print(width,"cancel/replacement, unassigned Personal reload, media-only, stale tab, quota, no posts",flush=True)
+        ctx.close()
+        ctx = browser.new_context(viewport={"width": width, "height": 820}, reduced_motion="reduce", has_touch=width < 500)
+        ctx.route("**/*", serve)
+        p = ctx.new_page()
+        p.on("pageerror", lambda e: errors.append(str(e)))
+        p.on("dialog", lambda d: d.accept() if d.type == "beforeunload" else d.dismiss())
+        p.set_default_timeout(5000)
+        l = p.locator
+        p.goto(BASE + "index.html#composer")
+        l("#entry-manual").click()
+        # A legacy text-only save has no savedAt. Preserve it on cancellation.
+        p.evaluate("""k => {localStorage.removeItem(k); localStorage.setItem('sm-composer-draft','Legacy copy');
+                         sessionStorage.clear()}""", KEY)
+        trial()
+        expect(l("#ask-msg")).to_contain_text("Replace your Personal draft")
+        expect(l("#ask-cancel")).to_be_focused()
+        l("#ask-cancel").click()
+        expect(l("#p-text")).to_have_value("Legacy copy")
+        assert raw() is None
+        l("#p-text").fill(TEXT)
+        l("#p-media-file").set_input_files(MEDIA)
+        expect(l("#attached-media")).to_contain_text(MEDIA["name"])
+        previous = raw()
+        trial()
+        expect(l("#ask-msg")).to_contain_text("attachment")
+        l("#ask-ok").click()
+        expect(l("#attached-media")).to_contain_text(MEDIA["name"])
+        assert raw() == previous
+        assert not errors, errors
+        print(width,"local choice, cancel/replacement, unassigned Personal reload, media-only, stale tab, legacy, quota, device file, no posts",flush=True)
         ctx.close()
     browser.close()
