@@ -1,5 +1,11 @@
 # OmniSocial progress
 
+## Dec 16: Website and app speak the same design language
+
+- Public marketing pages now read the app design tokens for neutral surfaces, text, buttons and controls. Removed the parchment/Georgia/violet stripe mismatch: light background #f7f7f5, dark #141415, system sans. The app and final logo are unchanged.
+- Home now presents real Calendar/Compose/Outreach as one product panel above the real local draft editor. Features is a task workbench with five real, deep-linkable workflows and a no-JavaScript fallback, not a decorative product mockup.
+- Shared check: 10 marketing pages at 320, 390 and 1440 in both themes; actual draft transfer and the Features actions, keyboard, Back/Forward and reduced motion checked separately. No hosted/provider readiness implied. See [next work](NEXT-WORK.md).
+
 ## Dec 16: Contact CSV imports report only saved rows
 
 - Import CSV preserves existing contact records if the list cannot be read, changes during the import, or fails to save. Retry after resolving the error; the previous list stays intact. Per-network identity matching remains in place.

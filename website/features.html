@@ -39,6 +39,7 @@
 <link rel="stylesheet" href="../preview.css">
 <link rel="stylesheet" href="website.css">
 <link rel="stylesheet" href="editorial.css">
+<link rel="stylesheet" href="features-workflows.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -60,109 +61,115 @@
 <a class="btn editorial-open" href="../index.html" aria-label="Open OmniSocial">Open <span>OmniSocial</span><span class="open-short">app</span></a>
 </nav>
 </div></header>
-<main class="wrap detail-page feature-guide" id="main" tabindex="-1">
-  <div class="detail-intro">
-    <div class="detail-copy">
+<main class="wrap detail-page feature-guide workflow-guide" id="main" tabindex="-1">
+  <div class="workflow-intro">
+    <div>
       <h1>Plan posts and follow up</h1>
-      <p>Work on drafts, dates and outreach in your browser. No sign-in to start. Live delivery and shared approvals need separate setup.</p>
-      <a class="btn" href="./#try-form">Try the post editor</a>
+      <p>Start with a draft on this device. Live delivery and shared approvals need separate setup.</p>
     </div>
-    <nav aria-label="Feature jobs" class="feature-jobs">
-      <p>What do you need to do?</p>
-      <ol>
-        <li><a href="#features">Write a post and pick a date</a></li>
-        <li><a href="#replies">Log replies and follow-ups</a></li>
-        <li><a href="#team-work">Share a draft for review</a></li>
-        <li><a href="#reports-proof">Make an account report</a></li>
-        <li><a href="#campaigns">Build a page or plan a campaign</a></li>
-      </ol>
-    </nav>
+    <a class="btn" href="./#try-form">Try the post editor</a>
   </div>
-  <section class="chapter chapter-spread" id="features" tabindex="-1">
-    <h2>Write a post and pick a date</h2>
-    <div class="chapter-content">
-      <div class="rows">
-        <div class="rowitem">
-          <h3>Check the caption before you save</h3>
-          <p>Choose your platform and account, attach your media and read the preview. For an Instagram carousel, put the original images in the order you’ll post them.</p>
-          <a class="feature-action" href="../index.html#composer">Open Compose</a>
+  <div class="workflow-browser">
+    <nav aria-label="Feature jobs" class="workflow-nav">
+      <details open>
+        <summary>Choose a task</summary>
+        <ul>
+          <li><a href="#features">Write a post and pick a date</a></li>
+          <li><a href="#replies">Log replies and follow-ups</a></li>
+          <li><a href="#team-work">Share a draft for review</a></li>
+          <li><a href="#reports-proof">Make an account report</a></li>
+          <li><a href="#campaigns">Build a page or plan a campaign</a></li>
+        </ul>
+      </details>
+    </nav>
+    <div class="workflow-panels">
+      <section class="chapter workflow-pane" id="features" tabindex="-1">
+        <h2>Write a post and pick a date</h2>
+        <div class="chapter-content workflow-content">
+          <div class="rows workflow-actions">
+            <div class="rowitem">
+              <h3>Preview your caption</h3>
+              <p>Choose an account, attach media and check the preview before saving.</p>
+              <a class="feature-action" href="../index.html#composer">Open Compose</a>
+            </div>
+            <div class="rowitem">
+              <h3>Pick a date in Calendar</h3>
+              <p>Select a day to start a draft. Publish by hand, or <a href="publishing.html#mcp">check your provider and post type</a> for direct delivery.</p>
+              <a class="feature-action" href="../index.html#calendar">Open Calendar</a>
+            </div>
+          </div>
+          <figure class="proof-shot"><img src="screens/composer.webp" width="1280" height="900" alt="Compose showing an Instagram caption and its preview" decoding="async"><figcaption>Compose with a saved account label and a sample Instagram caption.</figcaption></figure>
         </div>
-        <div class="rowitem">
-          <h3>Plan your week</h3>
-          <p>Pick a day in Calendar to start a draft with the date filled in. When it’s time to post, copy the caption and open the original media in the network’s app. For direct delivery, <a href="publishing.html#mcp">check your provider and post type</a> first.</p>
-          <a class="feature-action" href="../index.html#calendar">Open Calendar</a>
+      </section>
+      <section class="chapter workflow-pane" id="replies" tabindex="-1">
+        <h2>Log replies and follow-ups</h2>
+        <div class="chapter-content workflow-content">
+          <div class="rows workflow-actions">
+            <div class="rowitem">
+              <h3>Keep track of messages you’ve received</h3>
+              <p>Record a message in <a href="../index.html#inbox">Inbox</a> and copy your reply into the original app. That log doesn’t fetch chats. For live WhatsApp replies, the <a href="../index.html#whatsapp">WhatsApp companion</a> needs sign-in and an authorized Meta business number.</p>
+            </div>
+            <div class="rowitem">
+              <h3>Remember which brand needs a follow-up</h3>
+              <p>In <a href="../index.html#outreach">Outreach</a>, log the account and day you contacted a brand. Check day-three and day-seven reminders, then send each message yourself. Keep lead notes and opt-outs in <a href="../index.html#contacts">Contacts</a> on this device.</p>
+            </div>
+          </div>
+          <figure class="proof-shot"><img src="screens/outreach.webp" width="1280" height="900" loading="lazy" decoding="async" alt="Brand records and follow-up dates in Outreach"><figcaption>Outreach shows when sample brands need a follow-up. These aren’t connected conversations.</figcaption></figure>
         </div>
-      </div>
-      <figure class="proof-shot"><img src="screens/composer.webp" width="1280" height="900" alt="Compose showing an Instagram caption and its preview" decoding="async"><figcaption>Compose with a saved account label and a sample Instagram caption.</figcaption></figure>
+      </section>
+      <section class="chapter workflow-pane" id="team-work" tabindex="-1">
+        <h2>Share a draft for review</h2>
+        <div class="chapter-content workflow-content">
+          <div class="rows workflow-actions">
+            <div class="rowitem">
+              <h3>Track assignments on this device</h3>
+              <p>Add a local assignee in Team and choose them in Compose. This only records who’s doing the work. It doesn’t invite them or share the draft.</p>
+              <a class="feature-action" href="../index.html#team">Open Team</a>
+            </div>
+            <div class="rowitem">
+              <h3>Invite a teammate or ask a client to review</h3>
+              <p>To share work, sign in to an OmniSocial server you trust. Invite a teammate from Team, or make a review link for a client who doesn’t have a login. You send those links yourself.</p>
+              <a class="feature-action" href="../help.html#team-access">Read the team setup guide</a>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="chapter workflow-pane" aria-labelledby="reports-proof" tabindex="-1">
+        <h2 id="reports-proof" tabindex="-1">Make an account report</h2>
+        <div class="chapter-content workflow-content">
+          <div class="rows workflow-actions">
+            <div class="rowitem">
+              <h3>Report the figures you have</h3>
+              <p>Record results by account and date. Choose a date range and export those records as CSV, or use Preview report to print them. Live figures need a connected source.</p>
+              <a class="feature-action" href="../index.html#analytics">Open Analytics</a>
+            </div>
+            <div class="rowitem">
+              <h3>Keep a source for each competitor observation</h3>
+              <p>In <a href="../index.html#competitors">Competitors</a>, add the source link and date for figures you enter. A handle alone won’t give you another account’s private reach.</p>
+            </div>
+          </div>
+          <figure class="proof-shot"><img src="screens/reports.webp" width="1280" height="900" loading="lazy" decoding="async" alt="OmniSocial Analytics with an account, date range and sample results"><figcaption>Analytics filters a report to the selected account and dates. These figures were entered manually.</figcaption></figure>
+        </div>
+      </section>
+      <section class="chapter workflow-pane" id="campaigns" tabindex="-1">
+        <h2>Build a page or plan a campaign</h2>
+        <div class="chapter-content workflow-content">
+          <div class="rows workflow-actions">
+            <div class="rowitem">
+              <h3>Prepare a site for export</h3>
+              <p>Build a page, test it at phone width and check where its forms go. Export the site as a ZIP to host it elsewhere.</p>
+              <a class="feature-action" href="../index.html#sites">Open Sites &amp; Funnels</a>
+            </div>
+            <div class="rowitem">
+              <h3>Draft the creative and test reply rules</h3>
+              <p>Prepare an ad brief and try reply rules with sample messages. The exercise sends no DMs, publishes no ads and spends no money.</p>
+              <a class="feature-action" href="../index.html#campaigns">Open Campaigns &amp; AI</a>
+            </div>
+          </div>
+        </div>
+      </section>
     </div>
-  </section>
-  <section class="chapter chapter-spread" id="replies" tabindex="-1">
-    <h2>Log replies and follow-ups</h2>
-    <div class="chapter-content">
-      <div class="rows">
-        <div class="rowitem">
-          <h3>Keep track of messages you’ve received</h3>
-          <p>Record a message in <a href="../index.html#inbox">Inbox</a> and copy your reply into the original app. That log doesn’t fetch chats. For live WhatsApp replies, the <a href="../index.html#whatsapp">WhatsApp companion</a> needs sign-in and an authorized Meta business number.</p>
-        </div>
-        <div class="rowitem">
-          <h3>Remember which brand needs a follow-up</h3>
-          <p>In <a href="../index.html#outreach">Outreach</a>, log the account and day you contacted a brand. Check day-three and day-seven reminders, then send each message yourself. Keep lead notes and opt-outs in <a href="../index.html#contacts">Contacts</a> on this device.</p>
-        </div>
-      </div>
-      <figure class="proof-shot"><img src="screens/outreach.webp" width="1280" height="900" loading="lazy" decoding="async" alt="Brand records and follow-up dates in Outreach"><figcaption>Outreach shows when sample brands need a follow-up. These aren’t connected conversations.</figcaption></figure>
-    </div>
-  </section>
-  <section class="chapter chapter-spread" id="team-work" tabindex="-1">
-    <h2>Share a draft for review</h2>
-    <div class="chapter-content">
-      <div class="rows">
-        <div class="rowitem">
-          <h3>Track assignments on this device</h3>
-          <p>Add a local assignee in Team and choose them in Compose. This only records who’s doing the work. It doesn’t invite them or share the draft.</p>
-          <a class="feature-action" href="../index.html#team">Open Team</a>
-        </div>
-        <div class="rowitem">
-          <h3>Invite a teammate or ask a client to review</h3>
-          <p>To share work, sign in to an OmniSocial server you trust. Invite a teammate from Team, or make a review link for a client who doesn’t have a login. You send those links yourself.</p>
-          <a class="feature-action" href="../help.html#team-access">Read the team setup guide</a>
-        </div>
-      </div>
-    </div>
-  </section>
-  <section class="chapter chapter-spread" aria-labelledby="reports-proof" tabindex="-1">
-    <h2 id="reports-proof" tabindex="-1">Make an account report</h2>
-    <div class="chapter-content">
-      <div class="rows">
-        <div class="rowitem">
-          <h3>Report the figures you have</h3>
-          <p>Record results by account and date. Choose a date range and export those records as CSV, or use Preview report to print them. Live figures need a connected source.</p>
-          <a class="feature-action" href="../index.html#analytics">Open Analytics</a>
-        </div>
-        <div class="rowitem">
-          <h3>Keep a source for each competitor observation</h3>
-          <p>In <a href="../index.html#competitors">Competitors</a>, add the source link and date for figures you enter. A handle alone won’t give you another account’s private reach.</p>
-        </div>
-      </div>
-      <figure class="proof-shot"><img src="screens/reports.webp" width="1280" height="900" loading="lazy" decoding="async" alt="OmniSocial Analytics with an account, date range and sample results"><figcaption>Analytics filters a report to the selected account and dates. These figures were entered manually.</figcaption></figure>
-    </div>
-  </section>
-  <section class="chapter" id="campaigns" tabindex="-1">
-    <h2>Build a page or plan a campaign</h2>
-    <div class="chapter-content">
-      <div class="rows">
-        <div class="rowitem">
-          <h3>Prepare a site for export</h3>
-          <p>Build a page, test it at phone width and check where its forms go. Export the site as a ZIP to host it elsewhere.</p>
-          <a class="feature-action" href="../index.html#sites">Open Sites &amp; Funnels</a>
-        </div>
-        <div class="rowitem">
-          <h3>Draft the creative and test reply rules</h3>
-          <p>Prepare an ad brief and try reply rules with sample messages. The exercise sends no DMs, publishes no ads and spends no money.</p>
-          <a class="feature-action" href="../index.html#campaigns">Open Campaigns &amp; AI</a>
-        </div>
-      </div>
-    </div>
-  </section>
+  </div>
   <div class="next-step">
     <a href="platforms.html"><span>Planning a post?</span><b>Check your platforms</b></a>
   </div>
@@ -175,5 +182,6 @@
 <div class="footer-group"><h2>Policies</h2><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a></div>
 </div></footer>
 <script src="website.js" defer></script>
+<script src="features-workflows.js" defer></script>
 </body>
 </html>

@@ -25,7 +25,7 @@ with sync_playwright() as pw:
         title = page.get_by_role("heading", name=TITLE, exact=True)
         expect(title).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
-        page.wait_for_function("() => motionStarts.filter(n=>n==='home-word-rise').length===7 && motionStarts.includes('home-marker-sweep')")
+        page.wait_for_function("() => motionStarts.filter(n=>n==='home-word-rise').length===7")
         page.wait_for_function("() => Array.from(document.querySelectorAll('.home-motion-word')).every(x=>getComputedStyle(x).opacity==='1')")
         heading = page.locator("#features")
         heading.scroll_into_view_if_needed()
@@ -41,7 +41,7 @@ with sync_playwright() as pw:
             page.evaluate("window.scrollTo({top:0,behavior:'instant'})")
             page.screenshot(path=f"/tmp/omni-motion-{width}.png")
         assert not errors, errors
-        print(f"{width}px {theme}: exact title, seven one-shot word starts, one marker sweep, once-only scroll reveal", flush=True)
+        print(f"{width}px {theme}: exact title, seven one-shot word starts, no decorative marker, once-only scroll reveal", flush=True)
         ctx.close()
 
     for settings in ({"reduced_motion":"reduce"},{"java_script_enabled":False}):
@@ -53,7 +53,7 @@ with sync_playwright() as pw:
         expect(page.get_by_role("heading",name="What you can do without connecting")).to_be_visible()
         if settings.get("reduced_motion"):
             assert page.locator(".home-motion-word").first.evaluate("el=>getComputedStyle(el).animationName")== "none"
-            assert page.locator("[data-home-marker]").evaluate("el=>getComputedStyle(el,'::after').animationName")== "none"
+            assert page.locator("[data-home-marker]").count() == 0
             assert page.locator("[data-home-reveal].home-revealed").count()==0
         page.goto(BASE+"features.html")
         assert page.locator(".home-motion-word,[data-home-reveal]").count()==0
