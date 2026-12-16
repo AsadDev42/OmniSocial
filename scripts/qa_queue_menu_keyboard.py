@@ -23,8 +23,14 @@ with sync_playwright() as pw:
    if act()=='More': break
   row=l('#posts .item').filter(has_text='Pass 40 special draft')
   more=row.get_by_role('button',name='More',exact=True);expect(more).to_be_focused()
-  focus=more.evaluate("e=>({visible:e.matches(':focus-visible'),shadow:getComputedStyle(e).boxShadow})")
-  assert focus['visible'] and focus['shadow']!='none',focus
+  # The current focus indicator is an outline, not a decorative shadow.
+  focus=more.evaluate('''e=>{
+    const style=getComputedStyle(e);
+    return {visible:e.matches(':focus-visible'),line:style.outlineStyle,
+            width:parseFloat(style.outlineWidth),color:style.outlineColor};
+  }''')
+  assert focus['visible'] and focus['line']=='solid' and focus['width']>=2,focus
+  assert focus['color'] not in ('transparent','rgba(0, 0, 0, 0)'),focus
   key('Enter');menu=row.get_by_role('menu');expect(menu).to_be_visible()
   snap=menu.aria_snapshot()
   assert "menu \"Post actions\"" in snap and "menuitem" in snap and "button " not in snap,snap

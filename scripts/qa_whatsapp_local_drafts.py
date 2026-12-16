@@ -9,9 +9,9 @@ root = Path(__file__).resolve().parents[1]
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"), args=["--no-sandbox"])
-    for width in (390, 1440):
+    for width in (320, 390, 1440):
         context = browser.new_context(viewport={"width": width, "height": 950})
-        api_calls = []
+        api_calls, errors = [], []
         def static_files(route):
             url = urlparse(route.request.url)
             if url.hostname != "127.0.0.1":
@@ -23,6 +23,7 @@ with sync_playwright() as pw:
             return route.fulfill(path=path) if path.is_file() else route.fulfill(status=404)
         context.route("**/*", static_files)
         page = context.new_page()
+        page.on("pageerror", lambda error: errors.append(str(error)))
         page.set_default_timeout(6000)
         page.goto("http://127.0.0.1/#whatsapp")
         page.locator("#entry-manual").click()
@@ -56,5 +57,56 @@ with sync_playwright() as pw:
         expect(reply).to_have_value("Draft just for sample contact")
         expect(page.locator("#wa-bot-badge")).to_have_text("Automation active")
         assert not api_calls, api_calls
+        save_draft = page.locator("#wa-reply-draft-btn")
+        save_error = page.locator("#wa-draft-save-error")
+        saved_before = page.evaluate("localStorage.getItem('sm-wa-local-threads')")
+        revised = "Keep this unsaved text\nwhile browser storage is full"
+
+        def deny_storage(exception):
+            page.evaluate("""(exception) => {
+              const previousSetItem = Storage.prototype.setItem;
+              window.restoreWaStorage = () => { Storage.prototype.setItem = previousSetItem; };
+              Storage.prototype.setItem = function (key, value) {
+                if (key === 'sm-wa-local-threads') throw new DOMException('QA denied', exception);
+                return previousSetItem.call(this, key, value);
+              };
+            }""", exception)
+
+        def failed_save(exception):
+            scroll_width = page.evaluate("document.documentElement.scrollWidth")
+            deny_storage(exception)
+            reply.fill(revised)
+            save_draft.click()
+            expect(save_error).to_be_visible(timeout=1000)
+            expect(save_error).to_contain_text("Draft not saved")
+            expect(save_error).to_contain_text("Try Save draft again")
+            expect(page.locator("#toast")).to_contain_text("Draft not saved. Nothing was sent.")
+            assert page.evaluate("document.documentElement.scrollWidth") == scroll_width
+            notice = save_error.bounding_box()
+            assert notice["x"] >= 0 and notice["x"] + notice["width"] <= width
+            expect(reply).to_have_value(revised)
+            expect(page.locator("#wa-inbox-thread")).not_to_contain_text("Keep this unsaved text")
+            assert page.evaluate("localStorage.getItem('sm-wa-local-threads')") == saved_before
+
+        failed_save("QuotaExceededError")
+        page.reload()
+        page.locator("#wa-inbox-local-btn").click()
+        sample.click()
+        expect(save_error).to_be_hidden()
+        expect(reply).to_have_value("Draft just for sample contact")
+        failed_save("SecurityError")
+        page.evaluate("window.restoreWaStorage()")
+        save_draft.click()
+        expect(save_error).to_be_hidden()
+        expect(page.locator("#toast")).to_contain_text("Draft saved to this conversation")
+        page.reload()
+        page.locator("#wa-inbox-local-btn").click()
+        sample.click()
+        expect(reply).to_have_value(revised)
+        expect(page.locator("#wa-inbox-thread")).not_to_contain_text("Keep this unsaved text")
+        other.click()
+        expect(reply).to_have_value("")
+        assert not api_calls, api_calls
+        assert not errors, errors
         context.close()
-        print(f"PASS: local draft isolation and reload at {width}px")
+        print(f"PASS: {width}px local draft isolation, denied storage, original after reload, and retry without retyping")

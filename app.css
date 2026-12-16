@@ -520,6 +520,20 @@ dialog.employee-dialog::backdrop { background:var(--color-backdrop); backdrop-fi
   }
 }
 
+/* Keep a readable caption beside selection and drag. Wrap the whole action
+   group below it when the sidebar leaves too little room for both. */
+@media (min-width:761px) {
+  #posts .item[data-post-id] { flex-wrap:wrap; }
+  #posts .item > .main { flex:1 1 16rem; overflow-wrap:anywhere; }
+  #posts .item > .acts {
+    flex:0 1 auto; min-inline-size:0; max-inline-size:100%; justify-content:flex-start;
+    gap:var(--space-2);
+  }
+  #posts .item > .acts > .plain {
+    min-block-size:var(--control-height); min-inline-size:var(--control-height);
+  }
+}
+
 /* Workspace shell. Neutral surfaces; violet marks the current section. */
 body {
   display:grid;

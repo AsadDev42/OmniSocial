@@ -329,6 +329,10 @@ body select:disabled:not([multiple]):not([size]:not([size="1"])){
 #s-library label.ghost.importlabel:hover{background:var(--studio-control-hover)}
 #s-library #custom-content{min-height:80px}
 .employee-form-actions{justify-content:flex-end;gap:var(--space-3)}
+#ask-dialog:has(#invite-copy-recovery) #ask-cancel,#invite-copy-recovery [hidden]{display:none}
+#invite-copy-recovery .sub{margin-block:var(--space-2) var(--space-3)}
+#invite-copy-recovery :is(input,button){min-height:44px}
+#invite-copy-recovery input{width:100%;min-width:0}
 #copy-dialog .ask-actions{margin-block-start:var(--space-4)}
 dialog#shortcuts{background:var(--color-surface);padding:var(--space-6)}
 dialog#shortcuts table{width:100%;border-collapse:collapse;margin-block:var(--space-4)}
