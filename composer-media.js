@@ -3574,41 +3574,35 @@
 
   let ideaHandoffBusy = false;
 
-  async function turnIdeaIntoPost(id, trigger) {
+  // Library idea and local feed imports share one guarded Personal caption handoff.
+  async function usePersonalCaption({ caption, source, changedSource, confirm, stillCurrent, trigger, success }) {
     if (ideaHandoffBusy) return;
     const textEl = $("p-text");
-    const idea = loadIdeas().find(item => item.id === id);
-    if (!textEl || !idea) return;
-    if (editId || isEditingQueuedPost()) return notify("Finish the open edit in Compose before using an idea. The edit was kept.");
+    if (!textEl) return;
+    if (editId || isEditingQueuedPost()) return notify("Finish the open edit in Compose before using " + source + ". The edit was kept.");
     const eligible = () => currentSection === "library" && !editId && !isEditingQueuedPost()
       && !$("p-workspace").value && $("p-status").value === "draft" && !needsWorkspaceSetup("composer");
-    if (!eligible()) return notify("Open a Personal draft in Compose before using an idea. Nothing was changed.");
-    const caption = idea.notes ? idea.title + "\n\n" + idea.notes : idea.title;
+    if (!eligible()) return notify("Open a Personal draft in Compose before using " + source + ". Nothing was changed.");
     const existing = textEl.value;
-    const tag = idea.channel ? " Channel tag: " + idea.channel + "." : "";
     const formSnapshot = () => JSON.stringify([collectComposerDraft(), window.OmniComposerMedia?.captureDraftState()]);
     const changedDraft = () => notify("The draft changed. Review the latest Personal draft before trying again.");
     ideaHandoffBusy = true;
     try {
       const raw = readPersonalDraftRaw();
       if (personalDraftConflict || raw !== personalDraftBase || storageRecoveryPending) return changedDraft();
-      const before = formSnapshot();
-      if (existing.trim() && existing !== caption &&
-          !await askConfirm('Replace the main caption with the idea "' + idea.title + '"?' + tag
-            + " The idea, destinations, time and other draft fields stay unchanged.",
-            {safeDefault:true,okLabel:"Replace caption"})) return;
-      if (JSON.stringify(loadIdeas().find(item => item.id === id)) !== JSON.stringify(idea))
-        return notify("The idea changed. Review it in Library before trying again.");
+      const before = formSnapshot(), scope = personalSyncScope();
+      if (confirm && !await askConfirm(confirm.message, {safeDefault:true, okLabel:confirm.label, details:confirm.details})) return;
+      if (!stillCurrent()) return notify(changedSource);
       if (!eligible() || formSnapshot() !== before || personalDraftConflict || readPersonalDraftRaw() !== raw
-          || storageRecoveryPending) return changedDraft();
+          || storageRecoveryPending || personalSyncScope() !== scope) return changedDraft();
 
-      // Intentionally leave platform/account, other captions and status unchanged.
+      // A Library source changes only the caption, never the queue or posting settings.
       textEl.value = caption;
       saveComposerDraft();
       if (draftSaveFault || personalDraftConflict || JSON.parse(readPersonalDraftRaw() || "{}").text !== caption) {
         textEl.value = existing;
         paintDraftState();
-        return notify("Could not save the idea in Compose. Your previous caption was kept.");
+        return notify("Could not save " + source + " in Compose. Your previous caption was kept.");
       }
       updateCount();
       renderPreview();
@@ -3616,15 +3610,168 @@
       openSection("composer");
       textEl.focus();
       textEl.setSelectionRange(caption.length, caption.length);
-      notify("Idea copied to your Personal draft." + tag + " Check destinations before saving to Queue.");
+      notify(success);
     } catch {
-      // If storage becomes unreadable mid-check, preserve the form and never navigate.
       if (currentSection === "library") textEl.value = existing;
-      notify("Could not read the saved draft. Check browser storage before using an idea.");
+      notify("Could not read the saved draft. Check browser storage before using " + source + ".");
     } finally {
       ideaHandoffBusy = false;
       if (currentSection === "library" && trigger?.isConnected) trigger.focus();
     }
+  }
+
+  function turnIdeaIntoPost(id, trigger) {
+    const idea = loadIdeas().find(item => item.id === id);
+    const textEl = $("p-text");
+    if (!idea || !textEl) return;
+    const caption = idea.notes ? idea.title + "\n\n" + idea.notes : idea.title;
+    const tag = idea.channel ? " Channel tag: " + idea.channel + "." : "";
+    return usePersonalCaption({
+      caption, source: "an idea", trigger,
+      changedSource: "The idea changed. Review it in Library before trying again.",
+      confirm: textEl.value.trim() && textEl.value !== caption ? {
+        message: 'Replace the main caption with the idea "' + idea.title + '"?' + tag
+          + " The idea, destinations, time and other draft fields stay unchanged.",
+        label: "Replace caption",
+      } : null,
+      stillCurrent: () => JSON.stringify(loadIdeas().find(item => item.id === id)) === JSON.stringify(idea),
+      success: "Idea copied to your Personal draft." + tag + " Check destinations before saving to Queue.",
+    });
+  }
+
+  const MAX_FEED_BYTES = 512 * 1024;
+  const MAX_FEED_ENTRIES = 50;
+  const ATOM = "http://www.w3.org/2005/Atom";
+  const XINCLUDE = "http://www.w3.org/2001/XInclude";
+  const childrenOf = (node, tag, namespace) => [...node.children]
+    .filter(child => child.localName === tag && child.namespaceURI === namespace);
+
+  function feedArticleUrl(value) {
+    const input = value.trim();
+    if (!/^https:\/\//i.test(input) || input.length > 2000 || /[\s\\<>]/.test(input) || hasBadChars(input)) return "";
+    try {
+      const url = new URL(input);
+      return url.protocol === "https:" && url.hostname && !url.username && !url.password && url.href.length <= 2000 ? url.href : "";
+    } catch { return ""; }
+  }
+
+  function parseFeedArticles(text) {
+    // Remove the standard declaration for this check only; the parser still validates it.
+    const withoutDeclaration = text.replace(/^<\?xml\s[^?]*\?>/, "")
+      .replace(/<!\[CDATA\[[\s\S]*?\]\]>|<!--[\s\S]*?-->/g, "");
+    if (/<!(?:doctype|entity)|<\?/i.test(withoutDeclaration))
+      throw Error("This feed contains an unsupported XML declaration. Nothing was loaded.");
+    const xml = new DOMParser().parseFromString(text, "application/xml");
+    if (xml.querySelector("parsererror"))
+      throw Error("This file is not valid XML. Choose an RSS 2.0 or Atom file.");
+    if (xml.getElementsByTagNameNS(XINCLUDE, "*").length)
+      throw Error("This feed uses external XML includes. Nothing was loaded.");
+    const root = xml.documentElement;
+    let entries, atom = false;
+    if (root?.localName === "rss" && !root.namespaceURI && root.getAttribute("version") === "2.0") {
+      const channels = childrenOf(root, "channel", null);
+      if (channels.length === 1) entries = childrenOf(channels[0], "item", null);
+    } else if (root?.localName === "feed" && root.namespaceURI === ATOM) {
+      atom = true;
+      entries = childrenOf(root, "entry", ATOM);
+    }
+    if (!entries) throw Error("Choose an RSS 2.0 or Atom feed file. OPML and other formats aren’t supported.");
+    const namespace = atom ? ATOM : null;
+    const articles = entries.slice(0, MAX_FEED_ENTRIES).flatMap(entry => {
+      const title = childrenOf(entry, "title", namespace)[0]?.textContent.replace(/\s+/g, " ").trim() || "";
+      if (!title || title.length > 300 || hasBadChars(title)) return [];
+      const links = childrenOf(entry, "link", namespace);
+      const url = (atom
+        ? links.filter(link => !link.hasAttribute("rel") || link.getAttribute("rel") === "alternate")
+          .map(link => feedArticleUrl(link.getAttribute("href") || ""))
+        : links.map(link => feedArticleUrl(link.textContent))).find(Boolean);
+      return url ? [{ title, url }] : [];
+    });
+    return { articles, capped: entries.length > MAX_FEED_ENTRIES };
+  }
+
+  function mountFeedImport() {
+    const file = $("feed-import-file"), select = $("feed-import-article"), confirm = $("feed-import-copy");
+    const preview = $("feed-import-preview"), result = $("feed-import-result");
+    let articles = [], generation = 0, articleScope = "";
+    const selected = () => select.value === "" ? null : articles[Number(select.value)];
+    const resetPreview = () => {
+      const entry = selected();
+      confirm.disabled = !entry;
+      preview.hidden = !entry;
+      preview.textContent = entry ? entry.title + "\n\n" + entry.url : "";
+    };
+    const clearArticles = () => {
+      articles = [];
+      articleScope = "";
+      select.replaceChildren(new Option("Choose an article", ""));
+      $("feed-import-selection").hidden = true;
+      resetPreview();
+    };
+    select.addEventListener("change", () => { generation++; resetPreview(); });
+    file.addEventListener("change", async () => {
+      const current = ++generation, scope = personalSyncScope();
+      clearArticles();
+      const chosen = file.files[0];
+      file.value = "";
+      result.textContent = "";
+      if (!chosen) return;
+      if (!chosen.size || chosen.size > MAX_FEED_BYTES) {
+        result.textContent = "Choose a non-empty feed file no larger than 512 KB.";
+        return;
+      }
+      result.textContent = "Reading the local file…";
+      try {
+        const buffer = await chosen.arrayBuffer();
+        if (buffer.byteLength > MAX_FEED_BYTES) throw Error("The feed file is larger than 512 KB.");
+        let text;
+        try { text = new TextDecoder("utf-8", {fatal:true}).decode(buffer); }
+        catch { throw Error("Choose a UTF-8 feed file. Nothing was loaded."); }
+        if (current !== generation) return;
+        if (currentSection !== "library" || scope !== personalSyncScope()) {
+          result.textContent = "The workspace changed. Choose the file again.";
+          return;
+        }
+        const parsed = parseFeedArticles(text);
+        articles = parsed.articles;
+        articleScope = scope;
+        result.textContent = articles.length
+          ? articles.length + (articles.length === 1 ? " article with an HTTPS link." : " articles with HTTPS links.")
+             + (parsed.capped ? " Checked the first 50 entries." : "")
+          : "No eligible articles found" + (parsed.capped ? " in the first 50 entries." : ".");
+        if (!articles.length) return;
+        select.append(...articles.map((entry, i) => new Option(entry.title, String(i))));
+        $("feed-import-selection").hidden = false;
+        select.focus();
+      } catch (error) {
+        if (current === generation) result.textContent = error?.message || "Could not read this feed file.";
+      }
+    });
+    confirm.addEventListener("click", () => {
+      const entry = selected(), current = generation;
+      if (!entry) return;
+      if (articleScope !== personalSyncScope()) {
+        clearArticles();
+        result.textContent = "The workspace changed. Choose the file again.";
+        return;
+      }
+      const existing = $("p-text").value.trim();
+      const detail = document.createElement("p");
+      detail.className = "hintline library-text mb4";
+      detail.dir = "auto";
+      detail.textContent = entry.title + "\n" + entry.url;
+      void usePersonalCaption({
+        caption: entry.title + "\n\n" + entry.url, source: "a feed article", trigger: confirm,
+        changedSource: "The feed article changed. Review it in Library before trying again.",
+        confirm: {
+          message: (existing ? "Replace the main caption with this article?" : "Use this article in your Personal caption?")
+            + "\n\nOther draft fields stay unchanged. This does not schedule or publish a post.",
+          label: "Use article", details:detail,
+        },
+        stillCurrent: () => generation === current && selected() === entry,
+        success: "Article copied to your Personal draft. Nothing was added to Queue.",
+      });
+    });
   }
 
   function mountIdeasBoard() {
@@ -3666,6 +3813,21 @@
           <button type="submit" class="btn small" id="idea-add-btn">Add idea</button>
         </div>
       </form>
+      <details class="mb4">
+        <summary>Import a feed file</summary>
+        <div class="mt3">
+          <p class="hintline" id="feed-import-help">Choose a UTF-8 RSS 2.0 or Atom file up to 512 KB. This only reads your file; no feed URL is fetched.</p>
+          <label class="flabel" for="feed-import-file">RSS or Atom file</label>
+          <input id="feed-import-file" type="file" accept=".xml,.rss,.atom,application/xml,text/xml,application/rss+xml,application/atom+xml" aria-describedby="feed-import-help">
+          <p class="hintline" id="feed-import-result" role="status"></p>
+          <div class="mt3" id="feed-import-selection" hidden>
+            <label class="flabel" for="feed-import-article">Choose an article</label>
+            <select id="feed-import-article"></select>
+            <p class="hintline library-text" id="feed-import-preview" dir="auto" hidden></p>
+            <div class="row mt3"><button type="button" class="ghost" id="feed-import-copy" disabled>Use article in Personal draft</button></div>
+          </div>
+        </div>
+      </details>
       <div class="ideas-board" id="ideas-board" role="region" aria-label="Content ideas board"></div>
     `;
 
@@ -3722,6 +3884,8 @@
         notify("Saved idea to " + (IDEA_STAGE_MAP[stage]?.label || "Unassigned"));
       }
     });
+
+    mountFeedImport();
 
     const boardEl = $("ideas-board");
     const editIdea = mountIdeaEditor(boardEl);

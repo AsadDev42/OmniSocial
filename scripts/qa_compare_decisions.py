@@ -65,6 +65,16 @@ with sync_playwright() as pw:
         for vendor, host in PROVIDERS.items():
             links = main.locator(f'[data-comparison="{vendor}"] a')
             assert links.count() and all(urlsplit(href).netloc == host for href in links.evaluate_all("els=>els.map(e=>e.href)"))
+        expect(main.locator('[data-comparison="later"]')).to_contain_text("Growth adds inbox and approvals")
+        hootsuite = main.locator('[data-comparison="hootsuite"]')
+        expect(hootsuite).to_contain_text("Standard adds a shared inbox and listening")
+        expect(hootsuite).to_contain_text("Advanced or Enterprise")
+        expect(main.locator('[data-comparison="metricool"]')).to_contain_text("public metrics")
+        check_costs = main.get_by_role("link", name="Compare free plans and trials", exact=True)
+        hit(check_costs)
+        expect(page).to_have_url(BASE + "website/pricing.html#outside-costs")
+        expect(page.get_by_role("heading", name="Free plans and trials")).to_be_in_viewport()
+        page.go_back()
         assert page.locator("header a[href='../help.html']").count() == 2
         for link, href in (("Help center", "../help.html"), ("Privacy", "../privacy.html"), ("Terms", "../terms.html")):
             expect(page.locator("footer").get_by_role("link", name=link)).to_have_attribute("href", href)
