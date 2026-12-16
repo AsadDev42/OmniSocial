@@ -34,13 +34,35 @@ export interface AssistantContext {
 const STOPWORDS = new Set([
   "the", "a", "an", "is", "it", "in", "on", "of", "to", "do", "you", "have", "has",
   "what", "when", "how", "much", "me", "my", "i", "for", "and", "or", "please", "this", "that",
+  "be", "as", "at", "by", "we", "he", "so", "if", "no", "am", "are", "was", "can", "our", "any",
+  "ka", "ke", "ki", "ko", "se", "ye", "ya", "ho", "ha", "hi", "tu", "hai", "hain", "kya", "aap",
 ]);
+
+function stemToken(token: string): string {
+  if (token.length >= 5 && token.endsWith("ies")) return token.slice(0, -3) + "y";
+  if (token.length >= 5 && /(?:ses|xes|zes|ches|shes)$/.test(token)) return token.slice(0, -2);
+  if (token.length >= 4 && token.endsWith("s") && !/(?:ss|us|is)$/.test(token)) return token.slice(0, -1);
+  return token;
+}
 
 export function tokenize(text: string): string[] {
   return text
     .toLowerCase()
     .split(/[^a-z0-9]+/)
-    .filter((t) => t.length >= 3 && !STOPWORDS.has(t));
+    .filter((t) => t.length >= 2 && !STOPWORDS.has(t))
+    .map(stemToken)
+    .filter((t) => t.length >= 2 && !STOPWORDS.has(t));
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function hasWordMatch(haystackLower: string, term: string): boolean {
+  const clean = term.trim().toLowerCase();
+  if (!clean) return false;
+  const pattern = clean.split(/\s+/).map(escapeRegExp).join("\\s+");
+  return new RegExp(`(?:^|[^a-z0-9])${pattern}(?:$|[^a-z0-9])`, "i").test(haystackLower);
 }
 
 function scoreTokens(questionTokens: Set<string>, haystack: string): number {
@@ -51,6 +73,9 @@ function scoreTokens(questionTokens: Set<string>, haystack: string): number {
   }
   return score;
 }
+
+const GENERIC_CATALOG_QUERY =
+  /\b(price|prices|cost|how much|available|stock|buy|rate|rates|qeemat|keemat|qimat|kimat|kitne|kitnay|kitna|kitni|paisay|paise|catalog|catalogue|products?|items?)\b/i;
 
 export interface RetrieveInput {
   question: string;
@@ -83,26 +108,41 @@ export function retrieveContext(input: RetrieveInput): AssistantContext {
     .slice(0, 4);
 
   let products = scoredProducts.map((s) => s.product);
-  if (products.length === 0 && /\b(price|cost|how much|available|stock|buy)\b/.test(questionLower)) {
-    // A generic price/availability question with no named product: ground
-    // the answer on the in-stock catalogue rather than nothing.
+  if (products.length === 0 && GENERIC_CATALOG_QUERY.test(questionLower)) {
+    // A generic price/availability question (English or Roman Urdu) with no named
+    // product: ground the answer on the in-stock catalogue rather than nothing.
     products = input.products.filter((p) => p.active && p.inStock).slice(0, 4);
   }
 
   const knowledge = input.knowledge
     .filter((k) => k.active)
-    .map((entry) => ({
-      entry,
-      score:
-        scoreTokens(questionTokens, [entry.title, entry.content, ...entry.tags].join(" ")) +
-        (entry.tags.some((t) => questionLower.includes(t.toLowerCase())) ? 3 : 0),
-    }))
+    .map((entry) => {
+      const tagHit = entry.tags.some(
+        (t) => hasWordMatch(questionLower, t) || questionTokens.has(stemToken(t.trim().toLowerCase())),
+      );
+      return {
+        entry,
+        score: scoreTokens(questionTokens, [entry.title, entry.content, ...entry.tags].join(" ")) + (tagHit ? 3 : 0),
+      };
+    })
     .filter((s) => s.score > 0)
     .sort((a, b) => b.score - a.score)
     .slice(0, 3)
     .map((s) => s.entry);
 
-  const orders = input.orders.slice(0, 3);
+  // Prioritize any order explicitly referenced by short ID or store order number.
+  const mentionedOrders: LocalOrder[] = [];
+  const otherOrders: LocalOrder[] = [];
+  for (const order of input.orders) {
+    const shortId = order.id.slice(0, 8).toLowerCase();
+    const backendRef = order.backendRef?.trim().toLowerCase();
+    const explicitlyMentioned =
+      (shortId.length >= 4 && hasWordMatch(questionLower, shortId)) ||
+      (backendRef ? hasWordMatch(questionLower, backendRef) : false);
+    if (explicitlyMentioned) mentionedOrders.push(order);
+    else otherOrders.push(order);
+  }
+  const orders = [...mentionedOrders, ...otherOrders].slice(0, 3);
   const contextText = buildContextText({
     products,
     knowledge,
@@ -187,31 +227,104 @@ export function buildChatMessages(question: string, contextText: string): Array<
   ];
 }
 
-function numbersIn(text: string): Array<{ value: number; index: number }> {
-  const found: Array<{ value: number; index: number }> = [];
-  for (const match of text.matchAll(/\d[\d,]*(?:\.\d+)?/g)) {
-    const value = Number(match[0].replace(/,/g, ""));
-    if (Number.isFinite(value)) found.push({ value, index: match.index ?? 0 });
+interface ExtractedNumber {
+  value: number;
+  index: number;
+  end: number;
+  hasMagnitude: boolean;
+}
+
+const CURRENCY_BEFORE = /(?:pkr|rs\.?|rupees?|usd|aed|gbp|eur|\$|€|£)\s*$/i;
+const CURRENCY_OR_PCT_AFTER = /^\s*(?:pkr|rs\.?|rupees?|usd|aed|gbp|eur|\$|€|£|%|percent\b)/i;
+
+/**
+ * Extracts identifier tokens (like order `#8500ABCD` or `store order number: ORD-9944`)
+ * so their embedded digits are never leaked into the allowed price/amount set,
+ * while echoing the exact identifier itself in a reply remains permitted.
+ */
+function contextIdentifierSpans(text: string): Set<string> {
+  const ids = new Set<string>();
+  for (const m of text.matchAll(/#[A-Za-z0-9_-]{4,}/g)) {
+    ids.add(m[0].toLowerCase());
+  }
+  for (const m of text.matchAll(/store order number:\s*([A-Za-z0-9#_-]+)/gi)) {
+    ids.add(m[1].toLowerCase());
+  }
+  return ids;
+}
+
+function stripIdentifiersForNumbers(text: string, ids: Set<string>): string {
+  let cleaned = text;
+  // Always redact #HEX/alphanumeric order-id tokens so digits inside them don't authorize prices.
+  cleaned = cleaned.replace(/#[A-Za-z0-9_-]{4,}/g, (match) =>
+    ids.size === 0 || ids.has(match.toLowerCase()) ? " ".repeat(match.length) : match,
+  );
+  for (const id of ids) {
+    if (id.startsWith("#")) continue;
+    const re = new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(id)}(?=$|[^a-z0-9])`, "gi");
+    cleaned = cleaned.replace(re, (m) => " ".repeat(m.length));
+  }
+  return cleaned;
+}
+
+function numbersIn(text: string): ExtractedNumber[] {
+  const found: ExtractedNumber[] = [];
+  const pattern = /(?<![A-Za-z0-9])(-)?(\d{1,3}(?:,\d{2,3})+|\d+)(?:\.(\d+))?(?:([kKmM])(?![A-Za-z0-9]))?(?![A-Za-z0-9])/g;
+  for (const match of text.matchAll(pattern)) {
+    const idx = match.index ?? 0;
+    const full = match[0];
+    const hasMinus = Boolean(match[1]);
+    // Distinguish a hyphenated range ("2-4 days") from a negative amount ("PKR -500", " -500").
+    const prevChar = idx > 0 ? text[idx - 1] : "";
+    const isRangeHyphen = hasMinus && /[0-9A-Za-z]/.test(prevChar);
+    const intPart = match[2].replace(/,/g, "");
+    const decPart = match[3] ? `.${match[3]}` : "";
+    const mag = match[4]?.toLowerCase();
+    const rawNum = Number(`${hasMinus && !isRangeHyphen ? "-" : ""}${intPart}${decPart}`);
+    if (!Number.isFinite(rawNum)) continue;
+    const multiplier = mag === "k" ? 1_000 : mag === "m" ? 1_000_000 : 1;
+    const value = rawNum * multiplier;
+    if (!Number.isFinite(value)) continue;
+    found.push({
+      value,
+      index: idx + (isRangeHyphen ? 1 : 0),
+      end: idx + full.length,
+      hasMagnitude: Boolean(mag),
+    });
   }
   return found;
 }
 
-const CURRENCY_NEAR = /(pkr|rs\.?|usd|aed|\$|€|£)\s*$/i;
-
 /**
  * The hallucination firewall: returns one flag per amount in the reply that
- * does not appear anywhere in the grounding context. Small numbers (sizes
- * excluded, counts, single digits) are ignored unless they carry a currency
- * marker; every number of 10 or more must be context-backed.
+ * does not appear anywhere in the grounding context. Small positive counts
+ * (e.g. "2 to 4 working days") are ignored unless they carry a currency,
+ * percentage, magnitude shorthand (e.g. "2k"), or negative sign; every number
+ * of 10 or more must be context-backed, and order/SKU identifiers in context
+ * never leak their embedded digits into the allowed price set.
  */
 export function validateGrounding(replyText: string, contextText: string): string[] {
-  const allowed = new Set(numbersIn(contextText).map((n) => n.value));
+  const contextIds = contextIdentifierSpans(contextText);
+  const cleanedContext = stripIdentifiersForNumbers(contextText, contextIds);
+  const allowed = new Set(numbersIn(cleanedContext).map((n) => n.value));
+
+  // Allow echoing exact order/reference IDs that appear verbatim in context.
+  const cleanedReply = contextIds.size > 0 ? stripIdentifiersForNumbers(replyText, contextIds) : replyText;
+
   const flags: string[] = [];
-  for (const { value, index } of numbersIn(replyText)) {
+  for (const { value, index, end, hasMagnitude } of numbersIn(cleanedReply)) {
     if (allowed.has(value)) continue;
-    const before = replyText.slice(Math.max(0, index - 6), index);
-    if (value >= 10 || CURRENCY_NEAR.test(before)) {
-      const flag = `ungrounded_amount:${Number.isInteger(value) ? String(value) : value.toFixed(2)}`;
+    const before = cleanedReply.slice(Math.max(0, index - 10), index);
+    const after = cleanedReply.slice(end, Math.min(cleanedReply.length, end + 10));
+    if (
+      value >= 10 ||
+      value < 0 ||
+      hasMagnitude ||
+      CURRENCY_BEFORE.test(before) ||
+      CURRENCY_OR_PCT_AFTER.test(after)
+    ) {
+      const formatted = Number.isInteger(value) ? String(value) : value.toFixed(2);
+      const flag = `ungrounded_amount:${formatted}`;
       if (!flags.includes(flag)) flags.push(flag);
     }
   }

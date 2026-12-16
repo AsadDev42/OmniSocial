@@ -1894,7 +1894,7 @@ function createApp(db, options = {}) {
     // Cycle 22 (587): saari rows memory mein nahi atin, aik aik
     // karke CSV banti hai
     const rowIter = db.prepare(
-      `SELECT date, platform, account, followers, reach, engagement, posts_count, source
+      `SELECT id, date, platform, account, followers, reach, engagement, posts_count, source
        FROM stats WHERE ${f.where.join(' AND ')} ORDER BY ${order}${report ? ' LIMIT '+(max+1) : ''}`
     ).iterate(...f.params);
     if (report) {

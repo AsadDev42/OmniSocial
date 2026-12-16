@@ -58,6 +58,22 @@ export interface PaymentsDeps {
 /** Small clock-skew allowance: a screenshot may read a few minutes ahead. */
 const FUTURE_SKEW_MS = 5 * 60 * 1000;
 
+function normalizeCurrency(raw?: string): string {
+  const clean = (raw ?? "").trim().toUpperCase().replace(/\.$/, "");
+  if (!clean) return "";
+  if (clean === "RS" || clean === "RUPEE" || clean === "RUPEES" || clean === "PKR") return "PKR";
+  if (clean === "$" || clean === "US$" || clean === "USD") return "USD";
+  if (clean === "AED" || clean === "DHS" || clean === "DIRHAM") return "AED";
+  if (clean === "€" || clean === "EUR") return "EUR";
+  if (clean === "£" || clean === "GBP") return "GBP";
+  return clean;
+}
+
+function currenciesCompatible(detected: string, expected: string): boolean {
+  if (!detected || !expected) return true;
+  return detected === expected;
+}
+
 export class PaymentsService {
   /** Serialises approve/reject per verification id (double-click race guard). */
   private readonly decisionLock = new KeyedLock();
@@ -113,11 +129,18 @@ export class PaymentsService {
     const windowMinutes = config.ai.paymentFreshnessMinutes;
     const tolerance = config.ai.amountTolerance;
     const now = Date.now();
+    const detectedAmount =
+      reading.amount !== undefined && Number.isFinite(reading.amount) && reading.amount > 0
+        ? reading.amount
+        : undefined;
+    const detectedCurrency = normalizeCurrency(reading.currency);
     let fresh = false;
+    let parsedTxMs: number | undefined;
     let ageNote = "No transaction time could be read from the screenshot.";
     if (reading.transactionTime) {
       const tx = Date.parse(reading.transactionTime);
       if (Number.isFinite(tx)) {
+        parsedTxMs = tx;
         const ageMs = now - tx;
         fresh = ageMs >= -FUTURE_SKEW_MS && ageMs <= windowMinutes * 60 * 1000;
         ageNote = fresh
@@ -132,10 +155,21 @@ export class PaymentsService {
       (o) => o.paymentStatus === "unpaid" && o.status !== "cancelled",
     );
     let matchedOrder = undefined as (typeof unpaidOrders)[number] | undefined;
-    if (reading.amount !== undefined) {
+    let bestDiff = Number.POSITIVE_INFINITY;
+    let currencyConflictOrder = undefined as (typeof unpaidOrders)[number] | undefined;
+    if (detectedAmount !== undefined) {
+      const roundedDetected = roundMoney(detectedAmount);
       for (const order of unpaidOrders) {
-        if (Math.abs(roundMoney(order.total) - roundMoney(reading.amount)) <= tolerance) {
-          if (!matchedOrder || order.total === reading.amount) matchedOrder = order;
+        const diff = Math.abs(roundMoney(order.total) - roundedDetected);
+        if (diff <= tolerance) {
+          if (!currenciesCompatible(detectedCurrency, normalizeCurrency(order.currency))) {
+            currencyConflictOrder ??= order;
+            continue;
+          }
+          if (diff < bestDiff) {
+            bestDiff = diff;
+            matchedOrder = order;
+          }
         }
       }
     }
@@ -145,17 +179,47 @@ export class PaymentsService {
       cart && cart.items.length > 0
         ? roundMoney(cartTotals(cart).subtotal + orders.deliveryFeeFor(cartTotals(cart).subtotal))
         : undefined;
+    const cartCurrency = cart ? normalizeCurrency(cart.currency) : "";
 
-    const expectedAmount = matchedOrder?.total ?? unpaidOrders[0]?.total ?? cartTotal;
+    // Check against previously approved payment verifications for duplicate/replay screenshots.
+    const priorApproved = (await repos.paymentVerifications.list({ status: "approved", waId: conversation.waId }));
+    const refTrimmed = reading.reference?.trim();
+    const replayOf = priorApproved.find((prev) => {
+      if (refTrimmed && prev.verdictNote.toLowerCase().includes(`ref: ${refTrimmed.toLowerCase()}`)) {
+        return true;
+      }
+      if (
+        detectedAmount !== undefined &&
+        parsedTxMs !== undefined &&
+        prev.amountDetected !== undefined &&
+        prev.transactionTimeDetected
+      ) {
+        const prevTx = Date.parse(prev.transactionTimeDetected);
+        return (
+          Number.isFinite(prevTx) &&
+          prevTx === parsedTxMs &&
+          roundMoney(prev.amountDetected) === roundMoney(detectedAmount)
+        );
+      }
+      return false;
+    });
+
+    const expectedAmount = matchedOrder?.total ?? currencyConflictOrder?.total ?? unpaidOrders[0]?.total ?? cartTotal;
 
     let verdict: PaymentVerificationRecord["verdict"];
     const notes: string[] = [reading.note, ageNote];
-    if (reading.amount === undefined || !reading.transactionTime) {
+    if (refTrimmed) notes.push(`Ref: ${refTrimmed}.`);
+    if (detectedAmount === undefined || !reading.transactionTime) {
       verdict = "uncertain";
       notes.push(
-        reading.amount === undefined
-          ? "No amount could be read, so nothing can be matched automatically."
+        detectedAmount === undefined
+          ? "No valid positive amount could be read, so nothing can be matched automatically."
           : "No transaction time could be read, so freshness cannot be confirmed.",
+      );
+    } else if (replayOf) {
+      verdict = "uncertain";
+      notes.push(
+        `Possible duplicate payment screenshot: matches previously approved verification ${replayOf.id}. Owner must verify independently.`,
       );
     } else if (matchedOrder) {
       verdict = fresh ? "match" : "uncertain";
@@ -164,19 +228,32 @@ export class PaymentsService {
           ? `Amount matches pending order ${matchedOrder.id} (total ${matchedOrder.total}).`
           : `Amount matches pending order ${matchedOrder.id}, but the screenshot is not fresh.`,
       );
+    } else if (currencyConflictOrder) {
+      verdict = "no_match";
+      notes.push(
+        `Currency mismatch: screenshot shows ${detectedCurrency} ${detectedAmount}, but pending order ${currencyConflictOrder.id} is in ${currencyConflictOrder.currency}.`,
+      );
     } else if (unpaidOrders.length > 0) {
       verdict = "no_match";
       notes.push(
-        `Amount ${reading.amount} does not match any pending order total (${unpaidOrders.map((o) => o.total).join(", ")}).`,
+        `Amount ${detectedAmount} does not match any pending order total (${unpaidOrders.map((o) => o.total).join(", ")}).`,
       );
     } else if (cartTotal !== undefined) {
-      const amountMatches = Math.abs(cartTotal - roundMoney(reading.amount)) <= tolerance;
-      verdict = amountMatches ? (fresh ? "match" : "uncertain") : "no_match";
-      notes.push(
-        amountMatches
-          ? `Standalone payment: amount matches the customer's cart total ${cartTotal}.`
-          : `Standalone payment: amount ${reading.amount} does not match the cart total ${cartTotal}.`,
-      );
+      const currencyOk = currenciesCompatible(detectedCurrency, cartCurrency);
+      const amountMatches = Math.abs(cartTotal - roundMoney(detectedAmount)) <= tolerance;
+      if (!currencyOk) {
+        verdict = "no_match";
+        notes.push(
+          `Standalone payment currency mismatch: screenshot shows ${detectedCurrency} ${detectedAmount}, but cart is in ${cart?.currency}.`,
+        );
+      } else {
+        verdict = amountMatches ? (fresh ? "match" : "uncertain") : "no_match";
+        notes.push(
+          amountMatches
+            ? `Standalone payment: amount matches the customer's cart total ${cartTotal}.`
+            : `Standalone payment: amount ${detectedAmount} does not match the cart total ${cartTotal}.`,
+        );
+      }
     } else {
       verdict = "uncertain";
       notes.push("The customer has no pending order and no cart to match this payment against.");
@@ -189,7 +266,7 @@ export class PaymentsService {
       waId: conversation.waId,
       messageId: event.messageId,
       mediaId: event.mediaId ?? "",
-      amountDetected: reading.amount,
+      amountDetected: detectedAmount,
       transactionTimeDetected: reading.transactionTime,
       senderHint: reading.senderHint,
       receiverHint: reading.receiverHint,
