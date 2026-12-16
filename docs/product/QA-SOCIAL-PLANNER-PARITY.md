@@ -23,4 +23,6 @@ Comments increment: Inbox can read public top-level YouTube video comments when 
 
 Top posts increment: Analytics ranks manually recorded Personal Queue reach, saves, or clicks and opens the exact saved post. The section does not infer any unrecorded engagement or provider metrics. [Evidence](QA-ANALYTICS-TOP-POSTS.md).
 
+Multi-account increment: Analytics reports can select two to ten exact named accounts with the current dates, search and sort. Local CSV and the supported backend report formats use that exact subset. Existing single account and older-server local export behavior remain available. [Evidence](QA-ANALYTICS-ACCOUNT-SUBSET.md).
+
 Reference: [HighLevel Comments](https://help.gohighlevel.com/support/solutions/articles/155000006433-social-planner-manage-comments), [Statistics](https://help.gohighlevel.com/support/solutions/articles/155000004101-social-planner-statistics), [Social Intelligence](https://help.gohighlevel.com/support/solutions/articles/155000009251-social-intelligence-in-social-planner), and [BulkPublish free limits](https://www.bulkpublish.com/pricing/).

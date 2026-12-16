@@ -1,5 +1,5 @@
 const JSZip = require('jszip');
-const {METRICS, reportMetrics} = require('./analytics-report');
+const {METRICS, reportMetrics, reportScopeLabels} = require('./analytics-report');
 
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const MAX_XLSX_ROWS = 5000;
@@ -76,13 +76,15 @@ const override=(path,part)=>'<Override PartName="/xl/'+path+'" ContentType="'+PA
 const line=(...values)=>({values});
 const note=value=>({values:[value],style:WRAP,height:28});
 
-async function excelReport(rows,{platform,account,q,sort,from,to}) {
+async function excelReport(rows,scope) {
+  const {q,sort,from,to}=scope;
+  const {platformLabel,accountLabel}=reportScopeLabels(rows,scope);
   const rollup=reportMetrics(rows);
   const overview=[
     {values:['OmniSocial performance report'],style:TITLE,height:29},
     line(),
-    line('Platform',platform||'All platforms'),
-    line('Account',account===undefined?'All accounts and platform totals':rows[0].account||'Platform total'),
+    line('Platform',platformLabel),
+    line('Account',accountLabel),
     line('Dates',(from?from+' to ':'Through ')+to+' (Karachi time)'),
     line('Order',({new:'Newest',followers:'Followers',reach:'Reach'})[sort]),
     line('Observations',rows.length),

@@ -1,5 +1,5 @@
 const PptxGenJS = require('pptxgenjs');
-const {METRICS, reportMetrics} = require('./analytics-report');
+const {METRICS, reportMetrics, reportScopeLabels} = require('./analytics-report');
 
 const PPTX_TYPE = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 const MAX_PPTX_ROWS = 240;
@@ -60,7 +60,9 @@ function paginate(rows) {
   return chunks;
 }
 
-async function powerpointReport(rows,{platform,account,q,sort,from,to}) {
+async function powerpointReport(rows,scope) {
+  const {q,sort,from,to}=scope;
+  const {platformLabel,accountLabel}=reportScopeLabels(rows,scope);
   const doc=new PptxGenJS();
   doc.layout='LAYOUT_WIDE';
   doc.title='OmniSocial performance report';
@@ -72,8 +74,7 @@ async function powerpointReport(rows,{platform,account,q,sort,from,to}) {
   const summary=doc.addSlide();
   summary.background={color:C.page};
   body(summary,'OmniSocial performance report',0.52,0.60,32,{bold:true});
-  body(summary,(platform || 'All platforms')+' · '+
-    (account===undefined?'All accounts and platform totals':rows[0].account || 'Platform total'),
+  body(summary,platformLabel+' · '+accountLabel,
     1.26,0.64,17,{color:C.accent,bold:true});
   body(summary,(from ? from+' to ' : 'Through ')+to+' (Karachi time)',1.99,0.27,13);
   if(q) body(summary,'Search: '+q,2.34,0.53,12,{color:C.muted});
