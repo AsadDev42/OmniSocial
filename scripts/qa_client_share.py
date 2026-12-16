@@ -31,6 +31,7 @@ with sync_playwright() as pw:
    if m=='DELETE' and path=='/api/share/5':state['revoked']=True;return r.fulfill(json={'revoked':True})
    if path=='/api/share-links':return r.fulfill(json={'share_links':[dict(id=5,post=public,feedback_only=True,expires_at='2026-12-27T18:00:00Z',revoked=state['revoked'],comments=len(state['comments']))] if state['created'] else []})
    if path=='/api/share-links/5/comments':return r.fulfill(json={'comments':state['comments']})
+   if path=="/api/connections":return r.fulfill(json={"workspace_id":11,"role":"owner","connections":[{"platform":"LinkedIn Page","handle":"QA Studio","status":"connected","provider":"fixture"}]})
    out={'workspaces':[ws]} if path=='/api/workspaces' else {'workspace':ws,'role':'owner','members':[]} if path.endswith('/members') else {'posts':[post],'total':1} if path=='/api/posts' else {'connections':[],'queue':[]}
    return r.fulfill(json=out)
   def ctx():

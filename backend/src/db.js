@@ -658,6 +658,10 @@ const MIGRATIONS = [
     PRIMARY KEY (post_id, item_id)
   );
   `,
+  `
+  ALTER TABLE share_links ADD COLUMN review_binding TEXT
+    CHECK (review_binding IS NULL OR length(review_binding) = 64);
+  `,
 ];
 
 function migrate(db) {

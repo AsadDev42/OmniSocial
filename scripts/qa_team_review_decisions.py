@@ -10,7 +10,7 @@ with sync_playwright() as pw:
  for w,role in ((390,'owner'),(1440,'admin')):
   c=b.new_context(viewport={'width':w,'height':930},service_workers='block')
   c.add_init_script('if(!localStorage.getItem("sm-backend")) localStorage.setItem("sm-backend",'+repr(json.dumps(dict(url=URL.rstrip('/'),token='fixture',email='owner@example.invalid')))+');')
-  rows={i:dict(id=i,platform='Instagram',account='@pixel_2tech',status='review',workspace_id=11,date=d,time='15:00',timezone='UTC',text=t) for i,d,t in [(101,future,'QA target lengthy caption '+('tail '*170)),(102,future,'QA separate untouched row'),(103,'','QA missing schedule'),(104,past,'QA past schedule'),(105,future,'QA missing recipient')]}
+  rows={i:dict(id=i,platform='Instagram',account='@fictional_workbench',status='review',workspace_id=11,date=d,time='15:00',timezone='UTC',text=t) for i,d,t in [(101,future,'QA target lengthy caption '+('tail '*170)),(102,future,'QA separate untouched row'),(103,'','QA missing schedule'),(104,past,'QA past schedule'),(105,future,'QA missing recipient')]}
   rows[105]['account']=''
   writes=[]; calls=[]; blocked=[]; fail=[True]; delay=[False]; held=[]
   def route(r):
@@ -33,6 +33,7 @@ with sync_playwright() as pw:
     rows[n].update(payload)
     if delay[0]:held.append((r,rows[n].copy()));return
     return r.fulfill(json=rows[n])
+   if u.path=="/api/connections":return r.fulfill(json={"workspace_id":11,"role":role,"connections":[{"platform":"Instagram","handle":"@fictional_workbench","status":"connected","provider":"fixture"}]})
    ws={'id':11,'name':'Synthetic studio','role':role}
    out={'workspaces':[ws]} if u.path=='/api/workspaces' else {'workspace':ws,'role':role,'members':[]} if u.path.endswith('/members') else {'posts':list(rows.values()),'total':len(rows)} if u.path=='/api/posts' else {'connections':[],'queue':[]}
    return r.fulfill(json=out)
@@ -44,7 +45,7 @@ with sync_playwright() as pw:
   missing.get_by_role('button',name='Approve').click()
   expect(l('#toast')).to_contain_text('choose an account, date and time');assert not writes
   card('QA missing recipient').get_by_role('button',name='Approve').click()
-  expect(l('#toast')).to_contain_text('choose an account, date and time');assert not writes
+  expect(l('#toast')).to_contain_text('choose an account before approving');assert not writes
   pastcard.get_by_role('button',name='Approve').click()
   expect(l('#ask-msg')).to_contain_text('due immediately')
   l('#ask-cancel').click();assert not writes

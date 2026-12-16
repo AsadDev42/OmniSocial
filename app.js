@@ -2827,7 +2827,7 @@ async function editPostResult(id){
   renderPosts();renderDash();toast("Result saved.");
 }
 const shareCreationInProgress=new Set();
-function showCreatedShareLink(link,expiry,{privateSlides=false}={}){
+function showCreatedShareLink(link,expiry,{privateSlides=false,versionBound=false}={}){
   let dlg=document.getElementById("share-created");
   if(!dlg){
     dlg=document.createElement("dialog");dlg.id="share-created";dlg.className="ask";
@@ -2851,7 +2851,9 @@ function showCreatedShareLink(link,expiry,{privateSlides=false}={}){
   const input=dlg.querySelector("input");
   dlg.querySelector("[data-link-scope]").textContent="Expires "+expiry+". "+(privateSlides
     ?"Anyone with the link can leave feedback, but Team Carousel slides are not shared. "
-    :"Anyone with the link can review this post. ")+"Copy it before closing; it will not be shown again.";
+    :"Anyone with the link can review this post. ")+
+    (versionBound?"If you change the post, create a new link for the revised version. ":"This server has not confirmed that the link is tied to this version. ")+
+    "Copy it before closing; it will not be shown again.";
   input.value=link;
   if(!dlg.open)dlg.showModal();
   input.focus();input.select();
@@ -2881,7 +2883,7 @@ async function sharePostLink(id){
       return toast("The server did not confirm a feedback-only link. Update the server before sharing.");
     }
     const link=location.origin+location.pathname+"?share="+encodeURIComponent(d.token)+"&be="+encodeURIComponent(server);
-    showCreatedShareLink(link,String(d.expires_at||"").slice(0,10),{privateSlides});
+    showCreatedShareLink(link,String(d.expires_at||"").slice(0,10),{privateSlides,versionBound:d.review_version==="current"});
     loadShareLinks();
   }catch(e){if(current())toast("Could not create a feedback-only review link. Check your server and try again.");}
   finally{shareCreationInProgress.delete(lock);}
@@ -2932,22 +2934,25 @@ async function loadShareLinks(){
     el.innerHTML=enriched.length?enriched.map(({r,comments,count,fresh})=>{
       const expired=(()=>{if(!r.expires_at)return false;const raw=String(r.expires_at).trim();const exp=new Date(raw.replace(" ","T")+(/Z$|[+-]\d{2}:?\d{2}$/.test(raw)?"":"Z"));return !isNaN(exp)&&exp<=new Date();})(); /* Cycle 21 (565) */
       const revoked=!!(r.revoked_at||r.revoked||r.status==="revoked");
-      const state=revoked?"Revoked":expired?"Expired":"Active";
+      const historic=r.review_version==="changed";
+      const state=revoked?"Revoked":expired?"Expired":historic?"Post changed":"Active";
       const link=r.url||(r.token?location.origin+location.pathname+"?share="+encodeURIComponent(r.token)+"&be="+encodeURIComponent(backend.url):"");
       const latest=comments&&comments.length?comments[comments.length-1]:null;
       return `<div class="item"><div class="main">
-        <div class="meta"><span>${esc((r.post&&r.post.platform)||r.platform||"Post")}${((r.post&&r.post.account)||r.account)?" — "+esc((r.post&&r.post.account)||r.account):""}</span>
-        <span class="badge ${revoked||expired?"closed":"posted"}">${state}</span>
+        <div class="meta"><span>${historic?"Post #"+serverId(r.post_id):esc((r.post&&r.post.platform)||r.platform||"Post")+(((r.post&&r.post.account)||r.account)?" — "+esc((r.post&&r.post.account)||r.account):"")}</span>
+        <span class="badge ${revoked||expired||historic?"closed":"posted"}">${state}</span>
         ${r.expires_at?`<span>Expires: ${esc(String(r.expires_at).slice(0,10))}</span>`:""}
         <span>${plural(count,"client response","client responses")}${fresh?", "+fresh+" new":""}</span>
         ${r.post?.status?`<span>Queue: ${esc(STATUS_LABEL[r.post.status]||r.post.status)}</span>`:""}
         ${r.feedback_only?`<span>Feedback only</span>`:""}</div>
-        <div class="text">${esc(sliceChars(String((r.post&&r.post.text)||r.text||r.post_text||""),160))}</div>
+        ${historic?'<div class="desc mt2"><b>Earlier version</b>: Responses below apply to the earlier version. Create a new link from the updated post.</div>':
+          `<div class="text">${esc(sliceChars(String((r.post&&r.post.text)||r.text||r.post_text||""),160))}</div>`}
+        ${r.feedback_only&&r.review_version==="legacy"?'<div class="desc mt2">Older link: responses are not tied to a specific version.</div>':""}
         ${latest?`<div class="desc mt2"><b>${esc(decLabel[latest.decision]||"Client feedback")}</b>${latest.name?" — "+esc(latest.name):""}${latest.body?": "+esc(latest.body):""}</div>`:""}
         ${comments&&comments.length>1?`<details class="desc mt2"><summary>All responses (${comments.length})</summary>${comments.map(c=>esc(decLabel[c.decision]||c.decision||"Feedback")+(c.name?" — "+esc(c.name):"")+(c.body?": "+esc(c.body):"")).join("<br>")}</details>`:""}
         ${comments===null?'<div class="desc mt2">Could not load client feedback. Select Refresh.</div>':""}
       </div><div class="acts">
-        ${link&&!revoked&&!expired?`<button type="button" class="plain" data-act="copyText" data-ev="click" data-args='["${escArg(link)}","Share link copied."]'>Copy link</button>`:""}
+        ${link&&!revoked&&!expired&&!historic?`<button type="button" class="plain" data-act="copyText" data-ev="click" data-args='["${escArg(link)}","Share link copied."]'>Copy link</button>`:""}
         ${!revoked&&r.id?`<button type="button" class="plain" data-act="revokeShareLink" data-ev="click" data-args='[${serverId(r.id)},"$this"]'>Revoke</button>`:""}
       </div></div>`;}).join("")
       :'<div class="empty"><b>No share links yet.</b> Use Share with client in a post’s More menu.</div>';
@@ -8444,21 +8449,26 @@ function shareFeedback(text,error=false){
 }
 function paintShareAvailability(available,knownPolicy){
   const dlg=document.getElementById("share-dialog");
+  if(available)document.getElementById("share-comment").readOnly=false;
   for(const field of [document.getElementById("share-name"),document.getElementById("share-comment"),...dlg.querySelectorAll('[data-act="sendShareDecision"]')]){
     const decision=field.dataset.args;
     field.hidden=!available;
     field.disabled=!available||(!knownPolicy&&decision&&decision!=='["comment"]')||shareSending;
   }
 }
-function shareUnavailable(retryable=false){
-  const dlg=document.getElementById("share-dialog");
+function shareUnavailable(retryable=false,revised=false){
+  const dlg=document.getElementById("share-dialog"),comment=document.getElementById("share-comment");
   shareCtx=null;
   shareFeedback("");
   paintShareAvailability(false,false);
-  document.getElementById("share-sub").textContent=retryable?"Could not load this review right now.":"This link is no longer available.";
+  document.getElementById("share-sub").textContent=revised?"Post changed after this link was created.":retryable?"Could not load this review right now.":"This link is no longer available.";
   document.getElementById("share-body").textContent=retryable?"Check your connection and try again.":"Ask the person who shared this post for a new link.";
   document.getElementById("share-comments").textContent="";
-  if(!retryable)for(const id of ["share-name","share-comment"])document.getElementById(id).value="";
+  if(!retryable)document.getElementById("share-name").value="";
+  if(revised&&hasVisible(comment.value)){
+    comment.readOnly=true;comment.disabled=false;comment.hidden=false;
+    shareFeedback("Your feedback was not sent. Copy it before closing.");
+  }else if(!retryable)comment.value="";
   document.getElementById("share-retry").hidden=!retryable;
   if(!dlg.open)dlg.showModal();
   (retryable?document.getElementById("share-retry"):dlg.querySelector('[data-act="closeDialog"]'))?.focus();
@@ -8477,6 +8487,7 @@ async function openShareView(){
   try{
     const res=await fetch(be+"/api/share/"+encodeURIComponent(token));
     const d=await res.json().catch(()=>({}));
+    if(res.status===409&&d.code==="review_changed"){shareUnavailable(false,true);return;}
     if(res.status===404||res.status===410){shareUnavailable();return;}
     if(!res.ok||!d.post||!Array.isArray(d.comments))throw new Error("Review unavailable");
     document.getElementById("share-retry").hidden=true;
@@ -8488,6 +8499,8 @@ async function openShareView(){
       ?shareCtx.mayChange?"This link can change the queue status. Review the effect before confirming a decision."
         :"Feedback only. Your decision does not schedule or publish this post."
       :"Comment only. The server has not confirmed the review permissions.";
+    if(d.review_version==="legacy")document.getElementById("share-sub").append(
+      " This older link follows the latest saved post. Request a new link to review a specific version.");
     const expiry=Date.parse(d.expires_at);
     if(Number.isFinite(expiry)){
       const expires=document.createElement("time");
@@ -8538,6 +8551,7 @@ async function sendShareDecision(decision){
       method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({name,body,decision})});
     const d=await res.json().catch(()=>({}));
+    if(res.status===409&&d.code==="review_changed"){shareUnavailable(false,true);return;}
     if(res.status===404||res.status===410){shareUnavailable();return;}
     if(!res.ok||d.ok!==true)throw new Error("Review could not be saved. Your text is still here; try again.");
     commentEl.value="";
