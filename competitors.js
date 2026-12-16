@@ -1173,6 +1173,156 @@
     }
   }
 
+  function mountWikipediaRankings() {
+    const HOST = "https://wikimedia.org";
+    const BASE = HOST + "/api/rest_v1/metrics/pageviews/top/en.wikipedia.org/all-access/";
+    const DOC = "https://github.com/AsadDev42/OmniSocial";
+    const form = $("comp-wiki-form"), date = $("comp-wiki-date"), status = $("comp-wiki-status");
+    const results = $("comp-wiki-results"), list = $("comp-wiki-list"), source = $("comp-wiki-source");
+    const button = form.querySelector("button"), download = $("comp-wiki-export");
+    const minimum = "2015-07-01", dayMs = 86400000, maxBytes = 512 * 1024;
+    const maximum = () => new Date(Date.now() - dayMs).toISOString().slice(0, 10);
+    let snapshot = null, request = null;
+    date.min = minimum;
+    date.max = maximum();
+    date.value = new Date(Date.now() - 2 * dayMs).toISOString().slice(0, 10);
+
+    function reset() {
+      if (request) request.abort();
+      request = null;
+      button.disabled = false;
+      snapshot = null;
+      results.hidden = true;
+      source.removeAttribute("href");
+      list.replaceChildren();
+    }
+
+    function readRankings(data, day) {
+      const item = data?.items?.[0], [year, month, dd] = day.split("-");
+      if (data?.items?.length !== 1 || !item || item.project !== "en.wikipedia" || item.access !== "all-access" ||
+          item.year !== year || item.month !== month || item.day !== dd ||
+          !Array.isArray(item.articles) || item.articles.length > 1000) throw new Error("source");
+      const rankings = new Map();
+      for (const row of item.articles) {
+        if (!row || !Number.isSafeInteger(row.rank) || row.rank < 1 || row.rank > 1000 ||
+            !Number.isSafeInteger(row.views) || row.views < 0 ||
+            typeof row.article !== "string" || !row.article || row.article.length > 500 ||
+            rankings.has(row.article)) throw new Error("source");
+        rankings.set(row.article, { rank: row.rank, title: row.article, views: row.views });
+      }
+      return [...rankings.values()].filter(row => !/^(?:Main_Page$|Special:|Wikipedia:|Portal:|Talk:|Help:|File:|Category:|Draft:|Template:|User:)/i.test(row.title) &&
+        !/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069\ud800-\udfff]/u.test(row.title))
+        .sort((a, b) => a.rank - b.rank).slice(0, 20);
+    }
+
+    async function boundedJson(response) {
+      const declared = Number(response.headers.get("Content-Length") || 0);
+      if (!response.body || declared > maxBytes || !/^application\/json\b/i.test(response.headers.get("Content-Type") || ""))
+        throw new Error("source");
+      const reader = response.body.getReader(), decoder = new TextDecoder("utf-8", { fatal: true });
+      let bytes = 0, text = "";
+      try {
+        for (;;) {
+          const chunk = await reader.read();
+          if (chunk.done) break;
+          bytes += chunk.value.byteLength;
+          if (bytes > maxBytes) throw new Error("source");
+          text += decoder.decode(chunk.value, { stream: true });
+        }
+        return JSON.parse(text + decoder.decode());
+      } catch (err) {
+        reader.cancel().catch(() => {});
+        throw err;
+      }
+    }
+
+    date.addEventListener("input", () => {
+      reset();
+      status.textContent = "Date changed. Load Wikipedia rankings for this day.";
+    });
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (request) return;
+      reset();
+      const day = date.value;
+      date.max = maximum();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < minimum || day > date.max || !date.validity.valid) {
+        status.textContent = "Choose a completed UTC day from July 1, 2015 onward.";
+        date.focus();
+        return;
+      }
+      const url = BASE + day.replaceAll("-", "/");
+      const controller = new AbortController();
+      request = controller;
+      button.disabled = true;
+      status.textContent = "Loading English Wikipedia rankings…";
+      const timer = setTimeout(() => controller.abort(), 8000);
+      try {
+        const response = await fetch(url, {
+          method: "GET", mode: "cors", credentials: "omit", referrerPolicy: "no-referrer",
+          redirect: "error", headers: { Accept: "application/json", "Api-User-Agent": `OmniSocial Wikipedia rankings/1.0 (${DOC})` },
+          signal: controller.signal
+        });
+        if (response.status === 404) throw new Error("date");
+        if (response.status === 429) throw new Error("rate");
+        if (!response.ok) throw new Error("http");
+        const rows = readRankings(await boundedJson(response), day);
+        if (request !== controller || date.value !== day) return;
+        if (!rows.length) {
+          status.textContent = "Wikimedia returned no ranked articles for this date. Try an earlier day.";
+          return;
+        }
+        const obtained = new Date().toISOString(), localRows = document.createDocumentFragment();
+        rows.forEach(row => {
+          const el = document.createElement("li"), title = document.createElement("a"), views = document.createElement("span");
+          title.href = "https://en.wikipedia.org/wiki/" + encodeURIComponent(row.title);
+          title.rel = "noopener noreferrer";
+          title.target = "_blank";
+          title.textContent = row.title.replaceAll("_", " ");
+          views.textContent = row.views.toLocaleString("en-US") + " views";
+          el.value = row.rank;
+          el.append(title, views);
+          localRows.append(el);
+        });
+        list.replaceChildren(localRows);
+        source.href = url;
+        snapshot = { rows, day, obtained, url };
+        results.hidden = false;
+        status.textContent = `${rows.length} pages · ${day} UTC · Loaded ${obtained.slice(0, 16).replace("T", " ")} UTC. Main Page and common non-article entries are omitted; ranks are Wikimedia's.`;
+      } catch (err) {
+        if (request !== controller || date.value !== day) return;
+        status.textContent = err.message === "date" ? "Wikimedia has no rankings for this day. Try an earlier date."
+          : err.message === "rate" ? "Wikimedia is limiting requests. Wait before trying again."
+          : err.message === "source" || err instanceof SyntaxError ? "Wikimedia returned an unexpected response. No rankings were shown."
+          : controller.signal.aborted ? "Wikimedia did not respond in time. Try again."
+          : "Wikipedia rankings could not load. Check your connection and try again.";
+      } finally {
+        clearTimeout(timer);
+        if (request === controller) { request = null; button.disabled = false; }
+      }
+    });
+
+    const csvCell = value => {
+      const raw = String(value);
+      return '"' + (/^\s*[=+@-]/.test(raw) ? "'" : "") + raw.replaceAll('"', '""') + '"';
+    };
+    download.addEventListener("click", () => {
+      if (!snapshot || snapshot.day !== date.value) return;
+      const { rows, day, obtained, url } = snapshot;
+      const csv = [["Source", "Project", "Scope", "Date (UTC)", "Retrieved at (UTC)", "Rank", "Article", "Page views", "Source URL"],
+        ...rows.map(row => ["Wikimedia Analytics API", "English Wikipedia", "Worldwide", day, obtained, row.rank, row.title, row.views, url])]
+        .map(row => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
+      const file = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+      const link = document.createElement("a");
+      link.href = file;
+      link.download = "omnisocial-wikipedia-" + day + ".csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(file), 4000);
+    });
+  }
+
   function mount() {
     const sec = $("s-competitors");
     if (!sec || $("comp-mounted")) return;
@@ -1224,6 +1374,22 @@
             </div>
             <span class="mod-badge">No scraping</span>
           </div>
+          <details id="comp-wiki" class="comp-wiki">
+            <summary>Wikipedia page views</summary>
+            <p class="hintline">See the most-viewed pages on English Wikipedia worldwide for a UTC day. These are page views, not search volume, unique readers, or a country ranking.</p>
+            <form id="comp-wiki-form">
+              <div><label class="flabel" for="comp-wiki-date">Wikipedia date (UTC)</label><input id="comp-wiki-date" type="date" required></div>
+              <button type="submit" class="btn">Load Wikipedia rankings</button>
+            </form>
+            <p class="hintline" id="comp-wiki-status" role="status" aria-live="polite">Nothing loaded. Loading sends only the selected date to Wikimedia, not your workspace data.</p>
+            <div id="comp-wiki-results" hidden>
+              <div class="comp-wiki-actions">
+                <a id="comp-wiki-source" target="_blank" rel="noopener noreferrer">Source: Wikimedia Analytics API</a>
+                <button type="button" id="comp-wiki-export" class="ghost small">Export Wikipedia CSV</button>
+              </div>
+              <ol id="comp-wiki-list" aria-label="Wikipedia article rankings"></ol>
+            </div>
+          </details>
           <div class="comp-api-grid" id="comp-api-grid">${apiCardsHtml}</div>
           <p class="hintline mt3"><b>What's excluded:</b> TikTok's Research API is academic-only, X charges per-read credits, and automated scraping stays off. Log public notes manually on those channels and leave unknown figures as <code>—</code>.</p>
           <form class="mt3" id="comp-bsky-form" novalidate>
@@ -1290,6 +1456,8 @@
         </div>
       </div>
     `;
+
+    mountWikipediaRankings();
 
     sec.addEventListener("focusout", e => {
       // Submitting validates both fields. Do not move the button between a pointer press and release.

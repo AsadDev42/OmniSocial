@@ -13,4 +13,6 @@ Baseline: OmniSocial main after PR #97. Reviewed the supplied Comments, Statisti
 
 First increment: Manual Inbox now filters existing local records by exact type and inclusive received dates. It does not fetch comments or send replies. The 320px, 390px, and 1440px checks cover combined account, status, date, and type filters.
 
+Trend increment: Competitors now has on-demand English Wikipedia page-view rankings by UTC date, with published rank, source, retrieval time, and CSV. This is not a country-specific feed, popularity score, or coverage of other trend sources. [Evidence](QA-WIKIPEDIA-RANKINGS.md).
+
 Reference: [HighLevel Comments](https://help.gohighlevel.com/support/solutions/articles/155000006433-social-planner-manage-comments), [Statistics](https://help.gohighlevel.com/support/solutions/articles/155000004101-social-planner-statistics), [Social Intelligence](https://help.gohighlevel.com/support/solutions/articles/155000009251-social-intelligence-in-social-planner), and [BulkPublish free limits](https://www.bulkpublish.com/pricing/).
