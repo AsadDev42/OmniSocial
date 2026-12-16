@@ -383,4 +383,59 @@ describe("OmniSocial companion inbox (real HTTP)", () => {
       expect(await repos.drafts.list({ conversationId: id })).toHaveLength(1);
     });
   });
+
+  it("accepts standard base64 OMNI_WHATSAPP_SERVICE_KEY (+, /, =) and rejects invalid keys", async () => {
+    const base64Key = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789+/==";
+    vi.stubEnv("OMNI_WHATSAPP_WORKSPACE_ID", "42");
+    vi.stubEnv("OMNI_WHATSAPP_INSTALLATION_ID", "fixture");
+    vi.stubEnv("OMNI_WHATSAPP_SERVICE_KEY", base64Key);
+
+    const repos = createMemoryRepositories();
+    const built = buildApp({
+      config: loadConfig(),
+      repos,
+      whatsapp: new StubWhatsAppAdapter(),
+      storeBackend: new FixtureStoreBackend(),
+    });
+    const server = createServer(built.app);
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    try {
+      const okRes = await fetch(base + path, {
+        headers: {
+          Authorization: `Bearer ${base64Key}`,
+          "X-Omni-Workspace-Id": "42",
+          "X-Omni-Installation-Id": "fixture",
+        },
+      });
+      expect(okRes.status).toBe(200);
+      expect(await okRes.json()).toEqual({ conversations: [] });
+    } finally {
+      await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
+    }
+
+    // Keys with disallowed whitespace or too short still disable the bridge (404)
+    vi.stubEnv("OMNI_WHATSAPP_SERVICE_KEY", "bad key with spaces " + "a".repeat(32));
+    const disabledBuilt = buildApp({
+      config: loadConfig(),
+      repos: createMemoryRepositories(),
+      whatsapp: new StubWhatsAppAdapter(),
+      storeBackend: new FixtureStoreBackend(),
+    });
+    const disabledServer = createServer(disabledBuilt.app);
+    await new Promise<void>((resolve) => disabledServer.listen(0, "127.0.0.1", resolve));
+    const disabledBase = `http://127.0.0.1:${(disabledServer.address() as AddressInfo).port}`;
+    try {
+      const res = await fetch(disabledBase + path, {
+        headers: {
+          Authorization: `Bearer bad key with spaces ${"a".repeat(32)}`,
+          "X-Omni-Workspace-Id": "42",
+          "X-Omni-Installation-Id": "fixture",
+        },
+      });
+      expect(res.status).toBe(404);
+    } finally {
+      await new Promise<void>((resolve, reject) => disabledServer.close((err) => (err ? reject(err) : resolve())));
+    }
+  });
 });

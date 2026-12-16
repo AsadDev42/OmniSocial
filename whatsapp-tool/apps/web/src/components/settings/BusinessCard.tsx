@@ -3,7 +3,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { BusinessSettings } from "@wat/shared";
 import { saveBusiness } from "../../api/client";
-import { IconWallet } from "../icons";
 import { Notice, SettingsCard, reportError, type CardProps } from "./parts";
 
 export function BusinessCard({ value, onChanged, onUnauthorized }: CardProps & { value: BusinessSettings }) {
@@ -50,7 +49,6 @@ export function BusinessCard({ value, onChanged, onUnauthorized }: CardProps & {
 
   return (
     <SettingsCard
-      icon={IconWallet}
       title="Business & payments"
       subtitle="Used in chats, orders, invoices and payment checks."
     >

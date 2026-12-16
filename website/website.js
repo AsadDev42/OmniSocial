@@ -35,7 +35,7 @@ wireTabs(demoTabs,function(tab){
   });
 });
 
-var PLATFORMS=[{"name": "Instagram", "limit": 2200, "who": "@northline_studio", "handle": "Northline Studio", "color": "#e1306c"}, {"name": "Facebook Page", "limit": 63206, "who": "@northline_studio", "handle": "Northline Studio", "color": "#1877f2"}, {"name": "Facebook Group", "limit": 63206, "who": "@northline_studio", "handle": "Northline Studio", "color": "#1877f2"}, {"name": "LinkedIn Profile", "limit": 3000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#0a66c2"}, {"name": "LinkedIn Page", "limit": 3000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#0a66c2"}, {"name": "YouTube", "limit": 5000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#ff0000"}, {"name": "TikTok", "limit": 2200, "who": "@northline_studio", "handle": "Northline Studio", "color": "#69c9d0"}, {"name": "X (Twitter)", "limit": 280, "who": "@northline_studio", "handle": "Northline Studio", "color": "#e7e9ea", "lightColor": "#171717"}, {"name": "Threads", "limit": 500, "who": "@northline_studio", "handle": "Northline Studio", "color": "#aaaaaa", "lightColor": "#171717"}, {"name": "Pinterest", "limit": 500, "who": "@northline_studio", "handle": "Northline Studio", "color": "#e60023"}, {"name": "Snapchat", "limit": 250, "who": "@northline_studio", "handle": "Northline Studio", "color": "#f7e600"}, {"name": "WhatsApp Business", "limit": 4096, "who": "@northline_studio", "handle": "Northline Studio", "color": "#25d366"}, {"name": "Telegram Channel", "limit": 4096, "who": "@northline_studio", "handle": "Northline Studio", "color": "#229ed9"}, {"name": "Discord", "limit": 2000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#5865f2"}, {"name": "Reddit", "limit": 40000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#ff4500"}, {"name": "Google Business Profile", "limit": 1500, "who": "@northline_studio", "handle": "Northline Studio", "color": "#4285f4"}, {"name": "Bluesky", "limit": 300, "who": "@northline_studio", "handle": "Northline Studio", "color": "#0085ff"}, {"name": "Mastodon", "limit": 500, "who": "@northline_studio", "handle": "Northline Studio", "color": "#6364ff"}, {"name": "Tumblr", "limit": 4096, "who": "@northline_studio", "handle": "Northline Studio", "color": "#36465d"}];
+var PLATFORMS=[{"name": "Instagram", "limit": 2200, "who": "@northline_studio", "handle": "Northline Studio", "color": "#c71f5a"}, {"name": "Facebook Page", "limit": 63206, "who": "@northline_studio", "handle": "Northline Studio", "color": "#1877f2"}, {"name": "Facebook Group", "limit": 63206, "who": "@northline_studio", "handle": "Northline Studio", "color": "#1877f2"}, {"name": "LinkedIn Profile", "limit": 3000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#0a66c2"}, {"name": "LinkedIn Page", "limit": 3000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#0a66c2"}, {"name": "YouTube", "limit": 5000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#ff0000"}, {"name": "TikTok", "limit": 2200, "who": "@northline_studio", "handle": "Northline Studio", "color": "#69c9d0"}, {"name": "X (Twitter)", "limit": 280, "who": "@northline_studio", "handle": "Northline Studio", "color": "#e7e9ea", "lightColor": "#171717"}, {"name": "Threads", "limit": 500, "who": "@northline_studio", "handle": "Northline Studio", "color": "#aaaaaa", "lightColor": "#171717"}, {"name": "Pinterest", "limit": 500, "who": "@northline_studio", "handle": "Northline Studio", "color": "#e60023"}, {"name": "Snapchat", "limit": 250, "who": "@northline_studio", "handle": "Northline Studio", "color": "#f7e600"}, {"name": "WhatsApp Business", "limit": 4096, "who": "@northline_studio", "handle": "Northline Studio", "color": "#25d366"}, {"name": "Telegram Channel", "limit": 4096, "who": "@northline_studio", "handle": "Northline Studio", "color": "#229ed9"}, {"name": "Discord", "limit": 2000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#5865f2"}, {"name": "Reddit", "limit": 40000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#ff4500"}, {"name": "Google Business Profile", "limit": 1500, "who": "@northline_studio", "handle": "Northline Studio", "color": "#4285f4"}, {"name": "Bluesky", "limit": 300, "who": "@northline_studio", "handle": "Northline Studio", "color": "#0085ff"}, {"name": "Mastodon", "limit": 500, "who": "@northline_studio", "handle": "Northline Studio", "color": "#6364ff"}, {"name": "Tumblr", "limit": 4096, "who": "@northline_studio", "handle": "Northline Studio", "color": "#36465d"}];
 var POST_PLATFORMS=PLATFORMS.filter(function(p){return p.name!=="WhatsApp Business";});
 var pvPlatform="Instagram";
 var tryText=document.getElementById("try-text");
@@ -231,9 +231,12 @@ document.querySelector("[data-show-reminders]")?.addEventListener("click",functi
   });
 })();
 /* Dynamic rang data-dyn se lagta hai, inline style nahi (CSP sakht hai) */
-function applyDyn(root){root.querySelectorAll("[data-dyn]").forEach(el=>{el.style.cssText=el.dataset.dyn;el.removeAttribute("data-dyn");});}
+var DYN_ALLOWED_PROPS={"width":1,"height":1,"min-width":1,"max-width":1,"background":1,"background-color":1,"color":1,"border-color":1,"opacity":1,"grid-template-columns":1};
+var DYN_BAD_VAL=/url\s*\(|expression\s*\(|@import|javascript:|\\|\/\*|[{}]/i;
+function applyDynEl(el){var raw=el&&el.dataset?el.dataset.dyn:"";if(!raw)return;el.removeAttribute("data-dyn");String(raw).split(";").forEach(function(d){var i=d.indexOf(":");if(i<=0)return;var p=d.slice(0,i).trim().toLowerCase(),v=d.slice(i+1).trim();if(!v||DYN_BAD_VAL.test(v))return;if(DYN_ALLOWED_PROPS[p]||/^--[a-z0-9-]+$/.test(p))el.style.setProperty(p,v);});}
+function applyDyn(root){root.querySelectorAll("[data-dyn]").forEach(applyDynEl);}
 applyDyn(document);
-new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType===1){if(n.dataset&&n.dataset.dyn){n.style.cssText=n.dataset.dyn;n.removeAttribute("data-dyn");}applyDyn(n);}}))).observe(document.body,{childList:true,subtree:true}); /* Cycle 35 (865): har keystroke par poora document scan nahi hota */
+new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType===1){if(n.dataset&&n.dataset.dyn)applyDynEl(n);applyDyn(n);}}))).observe(document.body,{childList:true,subtree:true}); /* Cycle 35 (865): har keystroke par poora document scan nahi hota */
 
 
 // Cycle 21 (570): caption URL/query mein nahi jata (server log aur
@@ -515,7 +518,7 @@ function setupPlanEstimator(controls) {
     document.getElementById("pricing-connected").after(link);
   }
   function estimateFees(count) {
-    if(!channels.value || !channels.validity.valid){
+    if(!channels.value || !channels.validity.valid || !Number.isFinite(count) || count < 1){
       summary.textContent="Enter 1 to 9,999 whole channels.";
       return;
     }
@@ -554,7 +557,10 @@ function setupPlanEstimator(controls) {
   yearly.onclick = () => { annual = true; update(channels.value); };
   less.onclick = () => update(channels.valueAsNumber - 1);
   more.onclick = () => update(channels.valueAsNumber + 1);
-  channels.oninput = () => { if (channels.validity.valid && channels.value) update(channels.value); };
+  channels.oninput = () => {
+    if (channels.validity.valid && channels.value) update(channels.value);
+    else estimateFees(channels.valueAsNumber);
+  };
   channels.onchange = () => update(channels.value);
   update(channels.value);
   controls.hidden = false;

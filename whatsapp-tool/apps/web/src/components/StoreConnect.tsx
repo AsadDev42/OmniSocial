@@ -175,7 +175,7 @@ export function StoreConnect({ onCatalogueChanged, onUnauthorized }: StoreConnec
           <span className="store-avatar">
             {saved ? name.charAt(0).toUpperCase() : <IconStore width={22} height={22} />}
           </span>
-          <div style={{ minWidth: 0 }}>
+          <div className="store-meta">
             <div className="store-name">
               {connection ? (saved || connection.source === "env" ? name : "Test store") : "Loading…"}
               {connection && (
@@ -189,8 +189,8 @@ export function StoreConnect({ onCatalogueChanged, onUnauthorized }: StoreConnec
         </div>
         {saved &&
           (confirmingDisconnect ? (
-            <div className="toolbar" style={{ margin: 0 }}>
-              <span className="conv-meta" style={{ margin: 0 }}>
+            <div className="toolbar toolbar-flush">
+              <span className="conv-meta">
                 Removes this store's products from the tool.
               </span>
               <button type="button" className="danger-button" disabled={busy !== null} onClick={() => void disconnect()}>
@@ -235,7 +235,7 @@ export function StoreConnect({ onCatalogueChanged, onUnauthorized }: StoreConnec
 
         {error && <p className="form-error">{error}</p>}
         {result && (
-          <div className="live-banner" style={{ marginBottom: 14 }}>
+          <div className="live-banner store-result-banner">
             <span>
               {result.message}
               {result.errors.length > 0 && ` ${result.errors.length} problem(s): ${result.errors.slice(0, 3).join("; ")}`}
@@ -297,13 +297,6 @@ export function StoreConnect({ onCatalogueChanged, onUnauthorized }: StoreConnec
           </details>
         </form>
 
-        <div className="platform-badges">
-          Works with
-          <span className="pill pill-muted">Shopify</span>
-          <span className="pill pill-muted">WooCommerce</span>
-          <span className="pill pill-muted">Custom API</span>
-        </div>
-
         {preview && (
           <div className="preview">
             <div className="preview-head">
@@ -318,7 +311,7 @@ export function StoreConnect({ onCatalogueChanged, onUnauthorized }: StoreConnec
                   <span className="pill pill-muted">{preview.currency}</span>
                 </div>
               </div>
-              <div className="toolbar" style={{ margin: 0 }}>
+              <div className="toolbar toolbar-flush">
                 <button type="button" className="primary-button" disabled={busy !== null} onClick={() => void connect()}>
                   {busy === "connecting" ? <span className="spinner" /> : null}
                   {busy === "connecting" ? "Importing…" : "Import products"}
@@ -333,12 +326,11 @@ export function StoreConnect({ onCatalogueChanged, onUnauthorized }: StoreConnec
               <div className="sample-grid">
                 {preview.sample.map((product) => (
                   <div className="sample" key={product.name}>
-                    <div
-                      className="sample-img"
-                      style={product.imageUrl ? { backgroundImage: `url("${product.imageUrl}")` } : undefined}
-                    >
-                      {!product.imageUrl && (
-                        <span style={{ display: "grid", placeItems: "center", height: "100%", color: "var(--muted)" }}>
+                    <div className="sample-img">
+                      {product.imageUrl ? (
+                        <img className="sample-img-el" src={product.imageUrl} alt="" />
+                      ) : (
+                        <span className="sample-img-empty">
                           <IconImage width={26} height={26} />
                         </span>
                       )}

@@ -157,6 +157,19 @@ const protectPersonalSlots = `
   GROUP BY p.id
   ON CONFLICT DO UPDATE SET cutoff=MAX(cutoff,excluded.cutoff);`;
 
+const protectPersonalSlotsScoped = `
+  INSERT INTO retired_channel_slots(post_id, platform, account, date, time, timezone, cutoff)
+  SELECT p.id,p.platform,omni_norm(p.account),p.date,p.time,p.timezone,
+    MAX(CASE WHEN q.paused=1 THEN '9999-12-31 23:59' ELSE q.resume_after END)
+  FROM posts p JOIN social_connections c ON c.workspace_id=OLD.id AND c.platform=p.platform
+    AND c.connected_by=OLD.owner_id
+    AND (p.account='' OR omni_norm(c.handle)=omni_norm(p.account))
+  JOIN channel_publishing q ON q.connection_id=c.id
+  WHERE p.user_id=OLD.owner_id AND p.workspace_id IS NULL AND p.status='ready'
+    AND (q.paused=1 OR q.resume_after IS NOT NULL)
+  GROUP BY p.id
+  ON CONFLICT DO UPDATE SET cutoff=MAX(cutoff,excluded.cutoff);`;
+
 // Schema migrations: PRAGMA user_version se version track hota hai
 const MIGRATIONS = [
   `
@@ -754,7 +767,43 @@ const MIGRATIONS = [
        AND substr(review_scope, 3) NOT GLOB '*[^0-9]*'));
   CREATE INDEX idx_share_links_review_scope ON share_links(review_scope, id);
   `,
+  `
+  CREATE TABLE IF NOT EXISTS test_checkout (
+    workspace INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    owner INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    ref TEXT NOT NULL UNIQUE,
+    session TEXT,
+    plan TEXT NOT NULL,
+    period TEXT NOT NULL,
+    channels INTEGER NOT NULL,
+    PRIMARY KEY(workspace, owner)
+  );
+  CREATE TABLE IF NOT EXISTS whatsapp_thread_meta (
+    workspace_id INTEGER NOT NULL,
+    conversation_id TEXT NOT NULL,
+    assignee TEXT NOT NULL DEFAULT '',
+    assignee_member_id INTEGER,
+    human_takeover INTEGER NOT NULL DEFAULT 0,
+    updated_by INTEGER,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (workspace_id, conversation_id)
+  );
+  DROP TRIGGER IF EXISTS channel_workspace_removed;
+  CREATE TRIGGER channel_workspace_removed BEFORE DELETE ON workspaces
+  BEGIN
+    ${protectPersonalSlotsScoped}
+  END;
+  DROP TRIGGER IF EXISTS channel_workspace_transferred;
+  CREATE TRIGGER channel_workspace_transferred BEFORE UPDATE OF owner_id ON workspaces
+    WHEN OLD.owner_id <> NEW.owner_id
+  BEGIN
+    ${protectPersonalSlotsScoped}
+    UPDATE channel_publishing SET revision=revision+1
+      WHERE connection_id IN (SELECT id FROM social_connections WHERE workspace_id=OLD.id);
+  END;
+  `,
 ];
+const THREAD_META_MIGRATION_INDEX = MIGRATIONS.length - 1;
 
 function migrate(db) {
   const version = db.prepare('PRAGMA user_version').get().user_version;
@@ -778,6 +827,10 @@ function migrate(db) {
     db.exec('BEGIN');
     try {
       db.exec(MIGRATIONS[i]);
+      if (i === THREAD_META_MIGRATION_INDEX
+          && !db.prepare('PRAGMA table_info(whatsapp_thread_meta)').all().some((col) => col.name === 'assignee_member_id')) {
+        db.exec('ALTER TABLE whatsapp_thread_meta ADD COLUMN assignee_member_id INTEGER');
+      }
       db.exec(`PRAGMA user_version = ${i + 1}`);
       db.exec('COMMIT');
     } catch (e) {

@@ -443,14 +443,18 @@ export async function fetchMediaObjectUrl(mediaId: string): Promise<string> {
 
 /**
  * WebSocket URL for live inbox events (proxied to the API in dev). The
- * stream carries full message bodies, so it is owner-only: the JWT rides
- * as a query parameter because browsers cannot set WebSocket headers.
+ * stream carries full message bodies, so it is owner-only. The JWT is sent
+ * via Sec-WebSocket-Protocol (see wsProtocols) rather than in the query string.
  */
 export function wsUrl(): string {
   const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+  return `${proto}//${window.location.host}/ws`;
+}
+
+/** Subprotocol list carrying the owner JWT without leaking it into URL logs. */
+export function wsProtocols(): string[] {
   const token = getToken();
-  const query = token ? `?token=${encodeURIComponent(token)}` : "";
-  return `${proto}//${window.location.host}/ws${query}`;
+  return token ? ["wat.v1", `wat.auth.${token}`] : ["wat.v1"];
 }
 
 // ---- Settings: connect WhatsApp, the AI, business details --------------------

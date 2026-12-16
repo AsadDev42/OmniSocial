@@ -4,6 +4,7 @@
 // and returned with fake message ids. Webhook parsing is the real shared
 // parser, so simulated Cloud API payloads behave exactly like live ones.
 
+import { createHash, timingSafeEqual } from "node:crypto";
 import { parseWebhookPayload } from "./webhook-parser";
 import type {
   DownloadedMedia,
@@ -105,10 +106,10 @@ export class StubWhatsAppAdapter implements WhatsAppAdapter {
     // returned when a verify token is configured AND the caller's token
     // matches it. Accepting any token here would teach a false lesson in
     // development that breaks the day the real Meta verification runs.
-    if (mode === "subscribe" && this.verifyToken && token === this.verifyToken) {
-      return challenge;
-    }
-    return null;
+    if (mode !== "subscribe" || !this.verifyToken || !token) return null;
+    const a = createHash("sha256").update(token).digest();
+    const b = createHash("sha256").update(this.verifyToken).digest();
+    return timingSafeEqual(a, b) ? challenge : null;
   }
 
   verifySignature(_rawBody: Buffer, _signatureHeader: string | undefined): boolean {

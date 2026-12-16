@@ -96,8 +96,8 @@ test('migration 27, exact title persistence, negotiated sync and manual-only dis
   assert.equal((await call('PUT','posts/'+id,{workspace_id:1})).status,400);
 
   // A worker that read the row before the title edit must recheck it.
-  db.exec(`INSERT INTO social_connections (workspace_id,platform,handle,status,external_account_id)
-    VALUES (1,'YouTube','@video_qa','connected','7');`);
+  db.exec(`INSERT INTO social_connections (workspace_id,connected_by,platform,handle,status,external_account_id)
+    VALUES (1,1,'YouTube','@video_qa','connected','7');`);
   const record=db.prepare('SELECT * FROM posts WHERE id=?').get(id);
   const env={BULKPUBLISH_API_KEY:'fixture-not-a-provider-key',BULKPUBLISH_OWNER_USER_ID:'1',
     BULKPUBLISH_API_URL:'http://127.0.0.1:1/mcp'};

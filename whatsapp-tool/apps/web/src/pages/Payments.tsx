@@ -106,8 +106,8 @@ export function Payments({ onUnauthorized }: PaymentsProps) {
     <div>
       <h1>Payments</h1>
       <p className="subtitle">
-        Payment screenshots the assistant has read. It only proposes a verdict — an order is
-        marked paid or created when you approve.
+        Payment screenshots the assistant has read. It only proposes a verdict. An order is marked
+        paid or created when you approve.
       </p>
       {error && <p className="form-error">{error}</p>}
 
@@ -149,9 +149,9 @@ export function Payments({ onUnauthorized }: PaymentsProps) {
                   </span>
                 </span>
                 <span className="conv-meta">
-                  amount: {record.amountDetected ?? "not read"} · expected:{" "}
-                  {record.expectedAmount ?? "—"} · {record.fresh ? "fresh" : "NOT fresh"} ·{" "}
+                  Read {record.amountDetected ?? "none"} of {record.expectedAmount ?? "—"} (
                   {record.status.replace("_", " ")}
+                  {record.fresh ? "" : ", stale"})
                 </span>
               </button>
             ))}
@@ -229,8 +229,8 @@ export function Payments({ onUnauthorized }: PaymentsProps) {
                       onClick={() => void decide("approve")}
                     >
                       {selected.matchedOrderId
-                        ? "Approve — mark order paid"
-                        : "Approve — create order and mark paid"}
+                        ? "Approve and mark order paid"
+                        : "Approve, create order, and mark paid"}
                     </button>
                     <button
                       type="button"

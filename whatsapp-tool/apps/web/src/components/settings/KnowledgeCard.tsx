@@ -4,7 +4,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { KnowledgeEntry } from "@wat/shared";
 import { createKnowledge, deleteKnowledge, listKnowledge, updateKnowledge } from "../../api/client";
-import { IconInbox } from "../icons";
 import { SettingsCard, reportError, type CardProps } from "./parts";
 
 export function KnowledgeCard({ onUnauthorized }: Pick<CardProps, "onUnauthorized">) {
@@ -85,7 +84,6 @@ export function KnowledgeCard({ onUnauthorized }: Pick<CardProps, "onUnauthorize
 
   return (
     <SettingsCard
-      icon={IconInbox}
       title="Shop rules the bot knows"
       subtitle="Delivery, returns, how to order and pay. The bot answers only from these and your product data. Edit them to match your real policies."
     >
@@ -124,7 +122,7 @@ export function KnowledgeCard({ onUnauthorized }: Pick<CardProps, "onUnauthorize
             <input value={title} onChange={(e) => setTitle(e.target.value)} required />
           </label>
           <label>
-            Content (the facts the assistant may state)
+            Content
             <textarea value={content} onChange={(e) => setContent(e.target.value)} rows={3} required />
           </label>
           <label>

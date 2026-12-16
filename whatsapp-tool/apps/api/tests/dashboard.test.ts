@@ -93,6 +93,8 @@ describe("hosted dashboard", () => {
     expect(res.headers.get("x-frame-options")).toBe("DENY");
     expect(DASHBOARD_CSP).toContain("connect-src 'self' ws: wss:");
     expect(DASHBOARD_CSP).toContain("script-src 'self'");
+    expect(DASHBOARD_CSP).toContain("style-src 'self'");
+    expect(DASHBOARD_CSP).not.toContain("unsafe-inline");
     expect(DASHBOARD_CSP).not.toContain("unsafe-eval");
   });
 

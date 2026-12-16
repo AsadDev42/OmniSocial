@@ -312,8 +312,8 @@ test('BulkPublish guard: owner aur connection dono lazmi', () => {
   assert.strictEqual(publishGuard(db, post, { BULKPUBLISH_API_KEY: KEY }).ok, false, 'owner set nahi');
   assert.strictEqual(publishGuard(db, post, { ...env, BULKPUBLISH_OWNER_USER_ID: '2' }).ok, false, 'ghalat owner');
   assert.strictEqual(publishGuard(db, post, env).ok, false, 'connection nahi hai');
-  db.prepare(`INSERT INTO social_connections (workspace_id,provider,platform,handle,status)
-    VALUES (1,'bulkpublish','Instagram','@pixel_2tech','disconnected')`).run();
+  db.prepare(`INSERT INTO social_connections (workspace_id,connected_by,provider,platform,handle,status)
+    VALUES (1,1,'bulkpublish','Instagram','@pixel_2tech','disconnected')`).run();
   assert.strictEqual(publishGuard(db, post, env).ok, false, 'disconnected connection');
   db.prepare("UPDATE social_connections SET status = 'connected'").run();
   assert.strictEqual(publishGuard(db, post, env).ok, true, 'connected owner account');
@@ -328,8 +328,8 @@ test('BulkPublish guard: owner aur connection dono lazmi', () => {
 
 test('BulkPublish mock: runOnce end-to-end — published par posted, fail par ready rehti hai', async () => {
   const db = guardDb();
-  db.prepare(`INSERT INTO social_connections (workspace_id,provider,platform,handle,status)
-    VALUES (1,'bulkpublish','Instagram','@pixel_2tech','connected')`).run();
+  db.prepare(`INSERT INTO social_connections (workspace_id,connected_by,provider,platform,handle,status)
+    VALUES (1,1,'bulkpublish','Instagram','@pixel_2tech','connected')`).run();
   const ins = db.prepare(`INSERT INTO posts (user_id,workspace_id,platform,account,text,date,time,status)
     VALUES (1,1,'Instagram','@pixel_2tech',?,?, '00:01','ready')`);
   const okId = Number(ins.run('mock wali post', karachiToday()).lastInsertRowid);

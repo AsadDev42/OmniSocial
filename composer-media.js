@@ -2180,7 +2180,7 @@
     zone.className = "media-dropzone";
     zone.innerHTML = `
       <div class="media-dropzone-head">
-        <span class="media-dropzone-title">Drop images or videos here — up to 100 MB each, up to 10 slides</span>
+        <span class="media-dropzone-title">Drop images or videos here (up to 100 MB each, up to 10 slides)</span>
         <div class="media-dropzone-actions">
           <input id="p-carousel-files" type="file" accept="image/*,video/*" multiple hidden aria-label="Add carousel slides">
           <button type="button" class="ghost small" id="media-add-slides">Add carousel slides</button>
@@ -3563,7 +3563,7 @@
       return `
         <div class="idea-col" data-idea-stage="${stage.id}">
           <div class="idea-col-head">
-            <h4>${escH(stage.label)}</h4>
+            <h3>${escH(stage.label)}</h3>
             <span class="mod-badge">${colItems.length}</span>
           </div>
           ${cardsHtml}
@@ -3785,7 +3785,7 @@
     band.innerHTML = `
       <div class="mod-card-head">
         <div>
-          <h3>Ideas board</h3>
+          <h2>Ideas board</h2>
           <p class="hintline">Save post ideas in this browser, move them across stages, and reuse them in a Personal draft.</p>
         </div>
         <span class="mod-badge" id="ideas-total-count">0 ideas</span>
@@ -4425,7 +4425,7 @@
         <div class="mod-card mb3" id="sig-panel">
           <div class="mod-card-head">
             <div>
-              <h4>Reusable signatures</h4>
+              <h3>Reusable signatures</h3>
               <p class="hintline">Save reusable channel or global footers in this browser and append them to your caption</p>
             </div>
             <span class="mod-badge" id="sig-count-badge">0 saved</span>
@@ -4454,7 +4454,7 @@
         <div class="mod-card" id="utm-panel">
           <div class="mod-card-head">
             <div>
-              <h4>Auto-UTM link builder</h4>
+              <h3>Auto-UTM link builder</h3>
               <p class="hintline">Tag a link with your active platform as the default source and insert it into the caption</p>
             </div>
           </div>
@@ -4745,7 +4745,40 @@
     loadSignatures,
     saveSignatures,
     refreshSignatures: renderSignaturesList,
-    buildUtmUrl
+    buildUtmUrl,
+    purgeLocalMedia: async () => {
+      revokeAllObjectUrls();
+      slides = [];
+      activeIdx = 0;
+      const done = [];
+      if (typeof indexedDB !== "undefined") {
+        done.push(new Promise(resolve => {
+          const timer = setTimeout(resolve, 1500);
+          const finish = () => { clearTimeout(timer); resolve(); };
+          Promise.resolve(dbPromise).then(db => {
+            try { if (db && typeof db.close === "function") db.close(); } catch {}
+            dbPromise = null;
+            try {
+              const req = indexedDB.deleteDatabase(DB_NAME);
+              req.onsuccess = finish;
+              req.onerror = finish;
+              req.onblocked = finish;
+            } catch { finish(); }
+          }).catch(finish);
+        }));
+      }
+      if (typeof navigator !== "undefined" && navigator.storage && typeof navigator.storage.getDirectory === "function") {
+        done.push((async () => {
+          try {
+            const root = await navigator.storage.getDirectory();
+            if (root && typeof root.removeEntry === "function") {
+              await root.removeEntry(OPFS_DIR, { recursive: true });
+            }
+          } catch {}
+        })());
+      }
+      await Promise.allSettled(done);
+    }
   };
 
   mountComposerDropzone();

@@ -3,30 +3,22 @@
 // engine, the live counts from /metrics, any configuration warnings from
 // /ready, and the latest audit-log entries (logins, settings, orders,
 // payments) so the owner can see at a glance what the system and the AI did.
-import { useCallback, useEffect, useState, type ComponentType, type SVGProps } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { AuditLogEntry, MetricsResponse, ReadinessResponse } from "@wat/shared";
 import { ApiError, getMetrics, getReadiness, listAudit } from "../api/client";
-import { IconBot, IconChat, IconOrders, IconPayments, IconWallet, IconInbox } from "../components/icons";
 
 interface StatProps {
   label: string;
   value: number;
-  sub: string;
-  tone?: "" | "info" | "warn" | "teal";
-  Icon: ComponentType<SVGProps<SVGSVGElement>>;
+  sub?: string;
 }
 
-function Stat({ label, value, sub, tone = "", Icon }: StatProps) {
+function Stat({ label, value, sub }: StatProps) {
   return (
     <div className="stat">
-      <div className="stat-top">
-        {label}
-        <span className={`stat-icon ${tone}`}>
-          <Icon />
-        </span>
-      </div>
+      <div className="stat-top">{label}</div>
       <div className="stat-value">{value.toLocaleString()}</div>
-      <div className="stat-sub">{sub}</div>
+      {sub ? <div className="stat-sub">{sub}</div> : null}
     </div>
   );
 }
@@ -69,13 +61,12 @@ export function Dashboard() {
   const orderBreakdown = metrics
     ? Object.entries(metrics.orders.byStatus)
         .map(([status, count]) => `${count} ${status}`)
-        .join(" · ") || "No orders yet"
+        .join(", ") || "No orders yet"
     : "";
 
   return (
     <div>
       <h1>Dashboard</h1>
-      <p className="subtitle">Live state of your WhatsApp store assistant.</p>
 
       {error && <div className="error-banner">{error}</div>}
 
@@ -101,19 +92,16 @@ export function Dashboard() {
           <Stat
             label="Conversations"
             value={metrics.conversations.total}
-            sub={`${metrics.conversations.handedToOwner} handed to you · ${metrics.conversations.botMuted} paused`}
-            Icon={IconInbox}
+            sub={`${metrics.conversations.handedToOwner} handed to you, ${metrics.conversations.botMuted} paused`}
           />
-          <Stat label="Messages" value={metrics.messages.total} sub="Recorded across all chats" tone="info" Icon={IconChat} />
-          <Stat label="Orders" value={metrics.orders.total} sub={orderBreakdown} tone="teal" Icon={IconOrders} />
-          <Stat label="Unpaid orders" value={metrics.orders.unpaid} sub="Waiting for payment" tone="warn" Icon={IconWallet} />
-          <Stat label="AI drafts" value={metrics.ai.pendingDrafts} sub="Waiting for your approval" Icon={IconBot} />
+          <Stat label="Messages" value={metrics.messages.total} />
+          <Stat label="Orders" value={metrics.orders.total} sub={orderBreakdown} />
+          <Stat label="Unpaid orders" value={metrics.orders.unpaid} />
+          <Stat label="AI drafts" value={metrics.ai.pendingDrafts} sub="Waiting for your approval" />
           <Stat
             label="Payments to confirm"
             value={metrics.ai.awaitingPayments}
             sub="Screenshots need your decision"
-            tone="warn"
-            Icon={IconPayments}
           />
         </div>
       )}
@@ -133,7 +121,6 @@ export function Dashboard() {
         {readiness && (
           <div className="card">
             <h2>Connections</h2>
-            <p>What the tool is talking to right now.</p>
             <div className="line-items">
               <ConnectionRow
                 label="WhatsApp"

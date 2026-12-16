@@ -27,8 +27,8 @@ async function fixture(t){
   const userId=registered.data.user.id;
   token=registered.data.token;
   const workspace=(await req('workspaces')).data.workspaces[0].id;
-  db.prepare(`INSERT INTO social_connections (workspace_id,platform,provider,handle,status,external_account_id)
-    VALUES (?,'Instagram','bulkpublish','@studio_fixture','connected','71')`).run(workspace);
+  db.prepare(`INSERT INTO social_connections (workspace_id,connected_by,platform,provider,handle,status,external_account_id)
+    VALUES (?,?,'Instagram','bulkpublish','@studio_fixture','connected','71')`).run(workspace,userId);
   const calls=[],hooks={};
   const responses={
     list_channels:[{id:71,platform:'instagram',handle:'@studio_fixture'}],

@@ -7,7 +7,7 @@
 // The fetch implementation is injectable so unit tests can capture requests
 // without any network. Nothing in this file logs the token.
 
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { AppConfig } from "../config/env";
@@ -209,22 +209,51 @@ export class CloudApiAdapter implements WhatsAppAdapter {
     const res = await this.fetchFn(info.downloadUrl, {
       method: "GET",
       headers: this.authHeaders(),
+      redirect: "error",
     });
     if (!res.ok) throw new Error(`Cloud API media download failed: HTTP ${res.status}`);
-    const buffer = Buffer.from(await res.arrayBuffer());
-    if (buffer.byteLength > maxBytes) {
+    const declaredLength = Number(res.headers?.get("content-length") ?? 0);
+    if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+      await res.body?.cancel().catch(() => undefined);
       throw new Error(
-        `Media ${mediaId} downloaded ${buffer.byteLength} bytes, above the ${maxBytes}-byte limit`,
+        `Media ${mediaId} is ${declaredLength} bytes, above the ${maxBytes}-byte limit`,
       );
+    }
+    let buffer: Buffer;
+    if (res.body && typeof res.body.getReader === "function") {
+      const reader = res.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > maxBytes) {
+          await reader.cancel().catch(() => undefined);
+          throw new Error(
+            `Media ${mediaId} downloaded ${total} bytes, above the ${maxBytes}-byte limit`,
+          );
+        }
+        chunks.push(value);
+      }
+      buffer = Buffer.concat(chunks, total);
+    } else {
+      buffer = Buffer.from(await res.arrayBuffer());
+      if (buffer.byteLength > maxBytes) {
+        throw new Error(
+          `Media ${mediaId} downloaded ${buffer.byteLength} bytes, above the ${maxBytes}-byte limit`,
+        );
+      }
     }
     return { buffer, mimeType: info.mimeType, fileSize: info.fileSize ?? buffer.length };
   }
 
   verifyWebhook(mode: string, token: string, challenge: string): string | null {
-    if (mode === "subscribe" && this.config.whatsapp.verifyToken && token === this.config.whatsapp.verifyToken) {
-      return challenge;
-    }
-    return null;
+    const expected = this.config.whatsapp.verifyToken;
+    if (mode !== "subscribe" || !expected || !token) return null;
+    const a = createHash("sha256").update(token).digest();
+    const b = createHash("sha256").update(expected).digest();
+    return timingSafeEqual(a, b) ? challenge : null;
   }
 
   verifySignature(rawBody: Buffer, signatureHeader: string | undefined): boolean {

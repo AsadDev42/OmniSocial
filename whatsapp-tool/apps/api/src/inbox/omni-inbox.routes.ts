@@ -20,7 +20,7 @@ function asyncHandler(handler: (req: Request, res: Response) => Promise<void>) {
 const workspaceId = /^[1-9][0-9]{0,19}$/;
 const installationId = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
 const conversationId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const serviceKey = /^[A-Za-z0-9._~-]{32,256}$/;
+const serviceKey = /^[A-Za-z0-9._~+/=-]{32,256}$/;
 const templateNamePattern = /^[A-Za-z0-9_.-]{1,80}$/;
 const languageCodePattern = /^[A-Za-z]{2,3}(?:[_-][A-Za-z0-9]{2,8})?$/;
 const MAX_REPLY_BODY = 4096;

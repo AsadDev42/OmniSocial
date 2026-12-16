@@ -87,8 +87,8 @@ test('Cycle20 527/543: publish jawab andar ki nakami, guard pehchan', () => {
   const ws = db.prepare('SELECT id FROM workspaces WHERE owner_id = ? ORDER BY id LIMIT 1')
     .get(owner.user.id);
   db.prepare(`INSERT INTO social_connections
-    (workspace_id, provider, platform, handle, external_account_id, status)
-    VALUES (?, 'bulkpublish', 'Instagram', '@@guard20', 'ext20', 'connected')`).run(ws.id);
+    (workspace_id, connected_by, provider, platform, handle, external_account_id, status)
+    VALUES (?, ?, 'bulkpublish', 'Instagram', '@@guard20', 'ext20', 'connected')`).run(ws.id, owner.user.id);
   const post = { platform: 'Instagram', account: 'guard20', user_id: owner.user.id, workspace_id: null };
   const env = { BULKPUBLISH_API_KEY: 'k', BULKPUBLISH_OWNER_USER_ID: String(owner.user.id) };
   assert.strictEqual(publishGuard(db, post, env).ok, true, '@@handle milta hai');
@@ -101,8 +101,8 @@ test('Cycle20 526: publish ke beech edit hui post dobara due hoti hai', async ()
   const ws = db.prepare('SELECT id FROM workspaces WHERE owner_id = ? ORDER BY id LIMIT 1')
     .get(owner.user.id);
   db.prepare(`INSERT INTO social_connections
-    (workspace_id, provider, platform, handle, external_account_id, status)
-    VALUES (?, 'bulkpublish', 'TikTok', '@edit20', 'ext-edit20', 'connected')`).run(ws.id);
+    (workspace_id, connected_by, provider, platform, handle, external_account_id, status)
+    VALUES (?, ?, 'bulkpublish', 'TikTok', '@edit20', 'ext-edit20', 'connected')`).run(ws.id, owner.user.id);
   const info = db.prepare(`INSERT INTO posts
     (user_id, platform, account, text, date, time, status)
     VALUES (?, 'TikTok', '@edit20', 'pehli shakl', ?, '00:01', 'ready')`)

@@ -522,7 +522,10 @@
 
   function csvEscape(value) {
     if (value === null || value === undefined) return "";
-    const str = String(value);
+    let str = String(value);
+    if (/^'?\s*[=+\-@|]|^'?[\t\r]/.test(str)) {
+      str = "'" + str;
+    }
     if (/[",\r\n]/.test(str)) {
       return '"' + str.replace(/"/g, '""') + '"';
     }
@@ -852,7 +855,7 @@
       <div id="crm-mounted">
         <div class="pagehead">
           <div>
-            <h2 class="pagetitle">Contacts</h2>
+            <h1 class="pagetitle">Contacts</h1>
             <p class="sub">Track leads and customers from Sites &amp; Funnels, Outreach, Manual Inbox, and WhatsApp. Saved in this browser only.</p>
           </div>
           <div class="row shell-page-actions">
@@ -869,7 +872,7 @@
         <p class="hintline mb4" id="crm-import-status" role="status" hidden></p>
         <div class="mod-kpi-strip" id="crm-kpis"></div>
         <form class="workspace-form-band" id="crm-add-form" novalidate>
-          <h3>Add contact</h3>
+          <h2>Add contact</h2>
           <div class="mod-form-grid">
             <div><label class="flabel" for="crm-name">Name</label><input id="crm-name" placeholder="Amina Khan" required></div>
             <div><label class="flabel" for="crm-email">Email</label><input id="crm-email" type="email" placeholder="name@brand.com"></div>
@@ -908,7 +911,7 @@
         </div>
         <div class="mod-split" id="crm-workspace">
           <div class="mod-card" id="crm-list-card">
-            <div class="mod-card-head"><h3>Directory</h3></div>
+            <div class="mod-card-head"><h2>Directory</h2></div>
             <div class="list" id="crm-list"></div>
           </div>
           <div class="mod-card" id="crm-detail"></div>
@@ -1236,7 +1239,7 @@
       return `
         <section class="crm-col" data-crm-col="${st.id}" aria-label="${escH(st.colLabel)} column">
           <div class="crm-col-head">
-            <h4>${escH(st.colLabel)}</h4>
+            <h3>${escH(st.colLabel)}</h3>
             <span class="crm-col-total">${escH(colTotalText)}</span>
           </div>
           ${colItems.length ? colItems.map(c => {
@@ -1352,7 +1355,7 @@
     $("crm-detail").innerHTML = `
       <div class="mod-card-head">
         <div>
-          <h3 id="crm-detail-title" class="task-target" tabindex="-1">${escH(active.name)}</h3>
+          <h2 id="crm-detail-title" class="task-target" tabindex="-1">${escH(active.name)}</h2>
           <p class="hintline">${escH([active.channel, "Source: " + active.source].join(" · "))}</p>
         </div>
         <div class="row">
@@ -1388,7 +1391,7 @@
         <input id="crm-note-input" class="flex1" placeholder="Add a call note, reply summary, or next step" aria-label="Add a note">
         <button type="submit" class="btn">Add note</button>
       </form>
-      <h4 class="sectitle">Activity timeline (${(active.timeline || []).length})</h4>
+      <h3 class="sectitle">Activity timeline (${(active.timeline || []).length})</h3>
       <ul class="mod-timeline">
         ${(active.timeline || []).map(ev => `<li><div class="mod-timeline-meta">${escH(ev.source)} · ${escH(fmtDate(ev.at))}</div><div>${escH(ev.text)}</div></li>`).join("")}
       </ul>

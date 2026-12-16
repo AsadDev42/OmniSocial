@@ -51,13 +51,6 @@ export const IconPayments = (p: SVGProps<SVGSVGElement>) => (
   </Icon>
 );
 
-export const IconProducts = (p: SVGProps<SVGSVGElement>) => (
-  <Icon {...p}>
-    <path d="m12 3 8.5 4.5v9L12 21l-8.5-4.5v-9L12 3Z" />
-    <path d="m3.5 7.5 8.5 4.5 8.5-4.5M12 12v9" />
-  </Icon>
-);
-
 export const IconSettings = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}>
     <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
@@ -78,28 +71,6 @@ export const IconStore = (p: SVGProps<SVGSVGElement>) => (
     <path d="M4 9.5 5.6 4h12.8L20 9.5" />
     <path d="M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0" />
     <path d="M5.5 12.5V20h13v-7.5M10 20v-4.5h4V20" />
-  </Icon>
-);
-
-export const IconChat = (p: SVGProps<SVGSVGElement>) => (
-  <Icon {...p}>
-    <path d="M21 12a8.5 8.5 0 0 1-12.4 7.5L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12Z" />
-  </Icon>
-);
-
-export const IconBot = (p: SVGProps<SVGSVGElement>) => (
-  <Icon {...p}>
-    <rect x="4" y="8" width="16" height="12" rx="3" />
-    <path d="M12 8V4.5M9 13v1.5M15 13v1.5" />
-    <circle cx="12" cy="3.5" r="1" />
-  </Icon>
-);
-
-export const IconWallet = (p: SVGProps<SVGSVGElement>) => (
-  <Icon {...p}>
-    <path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3" />
-    <path d="M4 7.5V17a2 2 0 0 0 2 2h13a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H6.5A2.5 2.5 0 0 1 4 7.5Z" />
-    <circle cx="16" cy="13.5" r="1.1" />
   </Icon>
 );
 

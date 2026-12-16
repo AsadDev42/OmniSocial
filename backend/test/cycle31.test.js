@@ -150,8 +150,8 @@ test('Cycle31 785/786: string false nakami, IPv6 local, publish posted', async (
   try {
     d.prepare("INSERT INTO users (id,email,password_hash,name) VALUES (1,'l31@x.com','x','L')").run();
     d.prepare("INSERT INTO workspaces (id,name,owner_id) VALUES (1,'Team',1)").run();
-    d.prepare(`INSERT INTO social_connections (workspace_id,provider,platform,handle,status)
-      VALUES (1,'bulkpublish','Instagram','@pixel','connected')`).run();
+    d.prepare(`INSERT INTO social_connections (workspace_id,connected_by,provider,platform,handle,status)
+      VALUES (1,1,'bulkpublish','Instagram','@pixel','connected')`).run();
     const yesterday = new Date(karachiToday() + 'T00:00:00Z');
     yesterday.setUTCDate(yesterday.getUTCDate() - 1);
     const info = d.prepare(`INSERT INTO posts

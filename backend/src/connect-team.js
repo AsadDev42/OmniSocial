@@ -39,7 +39,8 @@ const secretUrlOk = (url) => {
   try { const u = new URL(url);
     // Cycle 12 (333): password wala URL secret bhejne ke liye nahi chalta
     return !u.username && !u.password
-      && (u.protocol === 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)); // Cycle 30 (769): IPv6 localhost bhi local hai
+      && (u.protocol === 'https:'
+        || (u.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname))); // Cycle 30 (769): IPv6 localhost bhi local hai
   } catch { return false; }
 };
 // Cycle 10 (275): rastay/body wala id '0x1' ya true se record 1 nahi khulta
@@ -762,6 +763,21 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
           status: row.status,
         });
       }
+      const bpApiKey = providerEnv('bulkpublish', 'API_KEY');
+      const rawBpOwner = String(process.env.BULKPUBLISH_OWNER_USER_ID || '').trim();
+      const bpOwnerId = /^\d+$/.test(rawBpOwner) && Number(rawBpOwner) >= 1 && Number(rawBpOwner) <= 1000000000
+        ? Number(rawBpOwner) : null;
+      if (row.provider === 'bulkpublish' && (bpOwnerId !== null || bpApiKey)) {
+        const wsRow = db.prepare('SELECT owner_id FROM workspaces WHERE id = ?').get(row.workspace_id);
+        if (!bpOwnerId || req.userId !== bpOwnerId || !wsRow || wsRow.owner_id !== bpOwnerId) {
+          audit(db, row.workspace_id, req.userId, 'connection.unverified', `${row.platform} ${row.handle}`,
+            'BulkPublish key owner check failed');
+          return res.status(403).json({
+            error: 'Only the BulkPublish key owner can verify BulkPublish connections in their own workspace.',
+            status: row.status,
+          });
+        }
+      }
       try {
         const doFetch = fetchImpl || fetch;
         const vr = await doFetch(verifyUrl, {
@@ -915,12 +931,13 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
       });
     }
     db.prepare(
-      `UPDATE social_connections SET status = 'connected', state_hash = NULL, state_expires_at = NULL,
+      `UPDATE social_connections SET status = 'connected', connected_by = ?, state_hash = NULL, state_expires_at = NULL,
        external_account_id = ?, access_token_enc = ?, refresh_token_enc = ?,
        token_expires_at = ?, scopes = ?, connected_at = datetime('now'),
        last_checked_at = datetime('now'), updated_at = datetime('now')
        WHERE id = ? AND state_hash = ?`
     ).run(
+      req.userId,
       // Cycle 18 (482): pehchan provider ki di hui, ya wo jo client ne
       // bheji aur provider ne verify mein confirm ki. Handle pehchan
       // ban kar save nahi hota.
@@ -1087,6 +1104,9 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
     if (!queryKeysOk(req, []) || unknownBody(req.body, [])) return badQuery(res); // Cycle 27 (698)
     const ctx = workspaceFor(req, res, 'owner');
     if (!ctx) return;
+    if (ctx.ws.owner_id !== req.userId) {
+      return res.status(403).json({ error: 'Only the primary owner can delete this workspace.' });
+    }
     const mine = db.prepare('SELECT COUNT(*) c FROM workspaces WHERE owner_id = ?').get(req.userId).c;
     if (mine <= 1) return res.status(400).json({ error: 'Akhri workspace delete nahi hota, pehle doosra banao' });
     db.exec('SAVEPOINT ws_delete');
@@ -1284,6 +1304,12 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
     const member = db.prepare('SELECT * FROM workspace_members WHERE id = ? AND workspace_id = ?')
       .get(strictId(req.params.memberId) || -1, ctx.ws.id);
     if (!member) return res.status(404).json({ error: 'Workspace member not found.' });
+    const isPrimary = ctx.ws.owner_id === req.userId;
+    if (!isPrimary && (req.body.primary === true
+        || (role === 'owner' && req.body.primary !== false)
+        || (member.user_id && member.user_id === ctx.ws.owner_id))) {
+      return res.status(403).json({ error: 'Only the primary owner can transfer primary ownership or change the primary owner’s role.' });
+    }
     if (req.body.from_role!==undefined && req.body.from_role!==member.role)
       return res.status(409).json({error:'This member’s role changed. Refresh before making another change.'});
     // Cycle 5: invite wala banda owner nahi banta jab tak join na kar le,
@@ -1321,7 +1347,7 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
     }
     // Legacy clients omit primary and historically transfer it. New clients
     // choose co-owner or primary owner explicitly instead of conflating them.
-    if (role === 'owner' && member.user_id && req.body.primary!==false) {
+    if (isPrimary && role === 'owner' && member.user_id && req.body.primary!==false) {
       db.prepare('UPDATE workspaces SET owner_id = ? WHERE id = ?').run(member.user_id, ctx.ws.id);
     }
     audit(db, ctx.ws.id, req.userId, 'team.role_changed', member.email,
@@ -1366,6 +1392,9 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
     const member = db.prepare('SELECT * FROM workspace_members WHERE id = ? AND workspace_id = ?')
       .get(strictId(req.params.memberId) || -1, ctx.ws.id);
     if (!member) return res.status(404).json({ error: 'Workspace member not found.' });
+    if (member.user_id && member.user_id === ctx.ws.owner_id && ctx.ws.owner_id !== req.userId) {
+      return res.status(403).json({ error: 'Only the primary owner can change or remove the primary owner.' });
+    }
     if (member.role === 'owner') return res.status(400).json({ error: 'An owner must change roles or leave voluntarily.' });
     if (ctx.role === 'admin' && member.role === 'admin') {
       return res.status(403).json({ error: 'Only an owner can remove another admin.' });

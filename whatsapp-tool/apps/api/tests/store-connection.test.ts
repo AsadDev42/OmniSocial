@@ -236,7 +236,7 @@ describe("store address guard", () => {
     expect(posts).toBe(1);
   });
 
-  it("drops the Authorization header when a redirect leaves the origin", async () => {
+  it("drops Authorization, Cookie, and X-API-Key when a redirect leaves the origin", async () => {
     const seen: Array<Record<string, string>> = [];
     let hop = 0;
     const guarded = createSafeFetch({
@@ -249,9 +249,53 @@ describe("store address guard", () => {
           : new Response("{}");
       },
     });
-    await guarded("https://good.example/", { headers: { Authorization: "Bearer k" } });
+    await guarded("https://good.example/", {
+      headers: {
+        Authorization: "Bearer k",
+        Cookie: "session=secret",
+        "X-API-Key": "api-secret",
+        Accept: "application/json",
+      },
+    });
     expect(seen[0].Authorization).toBe("Bearer k");
+    expect(seen[0].Cookie).toBe("session=secret");
+    expect(seen[0]["X-API-Key"]).toBe("api-secret");
     expect(seen[1].Authorization).toBeUndefined();
+    expect(seen[1].Cookie).toBeUndefined();
+    expect(seen[1]["X-API-Key"]).toBeUndefined();
+    expect(seen[1].Accept).toBe("application/json");
+  });
+
+  it("rejects non-http(s) protocols and embedded credentials on redirect hops even when private hosts are allowed", async () => {
+    const lookupFn = async () => ["93.184.216.34"];
+
+    await expect(assertSafeUrl(new URL("file:///etc/passwd"), lookupFn, true)).rejects.toMatchObject({
+      code: "unsafe_url",
+    });
+    await expect(assertSafeUrl(new URL("https://user:pass@good.example/"), lookupFn, true)).rejects.toMatchObject({
+      code: "unsafe_url",
+    });
+
+    const toFile = createSafeFetch({
+      allowPrivateHosts: true,
+      lookupFn,
+      fetchImpl: async () => new Response(null, { status: 302, headers: { location: "file:///etc/passwd" } }),
+    });
+    await expect(toFile("https://good.example/start")).rejects.toMatchObject({ code: "unsafe_url" });
+
+    const toFtp = createSafeFetch({
+      lookupFn,
+      fetchImpl: async () => new Response(null, { status: 302, headers: { location: "ftp://good.example/file" } }),
+    });
+    await expect(toFtp("https://good.example/start")).rejects.toMatchObject({ code: "unsafe_url" });
+
+    const toCreds = createSafeFetch({
+      allowPrivateHosts: true,
+      lookupFn,
+      fetchImpl: async () =>
+        new Response(null, { status: 302, headers: { location: "https://admin:secret@good.example/data" } }),
+    });
+    await expect(toCreds("https://good.example/start")).rejects.toMatchObject({ code: "unsafe_url" });
   });
 });
 

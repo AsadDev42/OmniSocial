@@ -1,5 +1,5 @@
 // Small building blocks shared by the Settings cards.
-import { useState, type ComponentType, type ReactNode, type SVGProps } from "react";
+import { useState, type ReactNode } from "react";
 import { ApiError } from "../../api/client";
 
 export type Tone = "ok" | "warn" | "muted";
@@ -21,19 +21,15 @@ export function reportError(err: unknown, onUnauthorized: () => void): string | 
 }
 
 export function SettingsCard(props: {
-  icon: ComponentType<SVGProps<SVGSVGElement>>;
   title: string;
   subtitle?: string;
   status?: { label: string; tone: Tone };
   children: ReactNode;
 }) {
-  const { icon: Icon, title, subtitle, status, children } = props;
+  const { title, subtitle, status, children } = props;
   return (
     <section className="card settings-card">
       <header className="settings-head">
-        <span className="settings-icon">
-          <Icon width={20} height={20} />
-        </span>
         <div className="settings-title">
           <h2>{title}</h2>
           {subtitle && <p>{subtitle}</p>}

@@ -113,9 +113,9 @@ test('Cycle21 552/553: refresh expiry sakht, sirf tareekh wali expiry asal hai',
   // scheduler guard bhi date-only expiry ko zinda maanta hai
   const tomorrow = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
   db.prepare(`INSERT INTO social_connections
-    (workspace_id, provider, platform, handle, external_account_id, status, token_expires_at)
-    VALUES (?, 'bulkpublish', 'TikTok', '@dateonly21', 'ext21', 'connected', ?)`)
-    .run(wsId, tomorrow);
+    (workspace_id, connected_by, provider, platform, handle, external_account_id, status, token_expires_at)
+    VALUES (?, ?, 'bulkpublish', 'TikTok', '@dateonly21', 'ext21', 'connected', ?)`)
+    .run(wsId, owner.user.id, tomorrow);
   const guard = publishGuard(db,
     { platform: 'TikTok', account: 'dateonly21', user_id: owner.user.id, workspace_id: wsId },
     { BULKPUBLISH_API_KEY: 'k', BULKPUBLISH_OWNER_USER_ID: String(owner.user.id) });

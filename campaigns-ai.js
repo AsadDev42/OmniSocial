@@ -78,7 +78,7 @@
         channel: "Instagram Comment",
         keywords: "GUIDE, CHECKLIST, TEMPLATE",
         assignee: "Growth ops",
-        publicReply: "Check your inbox — we sent the 30-day content checklist.",
+        publicReply: "Check your inbox. We sent the 30-day content checklist.",
         dmMessage: "Here's our 30-day short-form content checklist. Want the editable spreadsheet and shot-list pack too?",
         captureLead: true,
         leadPrompt: "Reply with your email address and we'll send the full pack.",
@@ -116,7 +116,7 @@
       channel: "Instagram DM",
       mode: "suggest",
       tone: "Helpful, direct, plain English with no hype or filler",
-      disclosure: "Automated draft — a team member is available anytime.",
+      disclosure: "Automated draft. A team member is available anytime.",
       optOutWords: "stop, unsubscribe, no, opt out, do not message, remove me",
       escalateWords: "refund, human, urgent, angry, complaint, manager, legal, cancel, broken, scam",
       faqs: [
@@ -631,7 +631,7 @@
       <div id="camp-mounted">
         <div class="pagehead">
           <div>
-            <h2 class="pagetitle">Campaigns &amp; AI Assistant</h2>
+            <h1 class="pagetitle">Campaigns &amp; AI Assistant</h1>
             <p class="sub">Draft ad campaigns with owner spend approval, map Comment-to-DM flows, and connect local AI agents over MCP</p>
           </div>
         </div>
@@ -697,15 +697,15 @@
           if (c.status !== "approved") return;
           saveCampaigns(campaigns.map(row => row === c ? { ...c, status: "paused" } : row), "Local campaign plan paused.");
         } else if (act === "results") {
-          const spendRaw = typeof askPrompt === "function" ? await askPrompt("Recorded spend (" + c.currency + ") — leave blank if unknown", c.spend ?? "") : null;
+          const spendRaw = typeof askPrompt === "function" ? await askPrompt("Recorded spend (" + c.currency + "), leave blank if unknown", c.spend ?? "") : null;
           if (spendRaw === null) return;
           const spend = parseOptNonNeg(spendRaw);
           if (spend === undefined) return toast("Spend must be 0 or higher, or leave it blank");
-          const clicksRaw = typeof askPrompt === "function" ? await askPrompt("Recorded clicks — leave blank if unknown", c.clicks ?? "") : null;
+          const clicksRaw = typeof askPrompt === "function" ? await askPrompt("Recorded clicks (leave blank if unknown)", c.clicks ?? "") : null;
           if (clicksRaw === null) return;
           const clicks = parseOptNonNeg(clicksRaw);
           if (clicks === undefined) return toast("Clicks must be 0 or higher, or leave it blank");
-          const leadsRaw = typeof askPrompt === "function" ? await askPrompt("Recorded leads — leave blank if unknown", c.leads ?? "") : null;
+          const leadsRaw = typeof askPrompt === "function" ? await askPrompt("Recorded leads (leave blank if unknown)", c.leads ?? "") : null;
           if (leadsRaw === null) return;
           const leads = parseOptNonNeg(leadsRaw);
           if (leads === undefined) return toast("Leads must be 0 or higher, or leave it blank");
@@ -781,7 +781,7 @@
       </div>
       <div class="mod-split mb4">
         <form class="mod-card" id="camp-create-form" novalidate>
-          <div class="mod-card-head"><h3>New ad campaign draft</h3></div>
+          <div class="mod-card-head"><h2>New ad campaign draft</h2></div>
           <div class="mod-form-grid">
             <div><label class="flabel" for="cm-name">Campaign name</label><input id="cm-name" placeholder="Q1 agency lead offer" required></div>
             <div><label class="flabel" for="cm-channel">Ad channel</label>
@@ -807,12 +807,12 @@
           </div>
         </form>
         <div class="mod-card">
-          <div class="mod-card-head"><h3>Ad preview</h3></div>
+          <div class="mod-card-head"><h2>Ad preview</h2></div>
           <div id="camp-ad-preview"></div>
         </div>
       </div>
       <div class="mod-card">
-        <div class="mod-card-head"><h3 id="camp-results-title">Campaign list &amp; results</h3><span class="resultcount">${total} campaign${total === 1 ? "" : "s"}</span></div>
+        <div class="mod-card-head"><h2 id="camp-results-title">Campaign list &amp; results</h2><span class="resultcount">${total} campaign${total === 1 ? "" : "s"}</span></div>
         <div class="list">
           ${campaigns.length ? campaigns.map(c => {
             const st = STATUS_META[c.status] || STATUS_META.draft;
@@ -946,10 +946,9 @@
         <form class="mod-card" id="flow-builder-form" novalidate>
           <div class="mod-card-head">
             <div>
-              <h3>Comment-to-DM flow builder</h3>
+              <h2>Comment-to-DM flow builder</h2>
               <p class="hintline">Local draft flow. Nothing connects to social accounts or sends messages</p>
             </div>
-            <span class="mod-badge accent">Draft · Browser only</span>
           </div>
 
           <div class="row mb3" role="group" aria-label="Starter flow templates">
@@ -962,7 +961,7 @@
           <div class="flow-builder">
             <div class="flow-step is-trigger" data-step="trigger">
               <div class="meta">
-                <h4>Step 1 · Trigger</h4>
+                <h3>Step 1 · Trigger</h3>
                 <span class="mod-badge">${escH(flow.channel)}</span>
               </div>
               <div class="mod-form-grid">
@@ -998,7 +997,7 @@
 
             <div class="flow-step is-safety is-locked" data-step="safety">
               <div class="meta">
-                <h4>Step 2 · Safety check</h4>
+                <h3>Step 2 · Safety check</h3>
                 <span class="mod-badge warn">Always first</span>
               </div>
               <p class="desc"><b>Opt-out:</b> ${escH(optListPreview)} blocks replies in the test thread. Contacts do not change.</p>
@@ -1014,7 +1013,7 @@
 
             <div class="flow-step is-action" data-step="actions">
               <div class="meta">
-                <h4>Step 3 · Draft reply</h4>
+                <h3>Step 3 · Draft reply</h3>
                 <span class="mod-badge ok">Draft-first</span>
               </div>
               <div class="field">
@@ -1055,7 +1054,7 @@
         <div class="mod-card">
           <div class="mod-card-head">
             <div>
-              <h3>Multi-turn flow test</h3>
+              <h2>Multi-turn flow test</h2>
               <p class="hintline">Test a trigger, contact details, and STOP or escalation. The test does not change Contacts or send messages.</p>
             </div>
             <span class="mod-badge" id="flow-sim-status-badge">Ready · Local test</span>
@@ -1094,7 +1093,7 @@
       <div class="ai-provider-panel">
         <div class="mod-card-head">
           <div>
-            <h3>Optional free LLM drafting</h3>
+            <h2>Optional free LLM drafting</h2>
             <p class="hintline">Draft with built-in rules or Ollama on this computer. Both are optional for drafting.</p>
           </div>
           <span class="mod-badge" id="ai-llm-mode-badge">${escH(LLM_PROVIDERS[llm.provider]?.short || "Local rules")}</span>
@@ -1142,7 +1141,7 @@
 
       <div class="mod-split">
         <form class="mod-card" id="ai-config-form">
-          <div class="mod-card-head"><h3>DM playbook &amp; safety rules</h3></div>
+          <div class="mod-card-head"><h2>DM playbook &amp; safety rules</h2></div>
           <div class="mod-form-grid">
             <div><label class="flabel" for="ai-channel">Channel</label>
               <select id="ai-channel">${["Instagram DM", "WhatsApp Business", "Facebook Messenger", "LinkedIn DM"].map(c => `<option${aiConfig.channel === c ? " selected" : ""}>${escH(c)}</option>`).join("")}</select>
@@ -1159,7 +1158,7 @@
           <div class="field"><label class="flabel" for="ai-optout">Opt-out words (comma-separated)</label><input id="ai-optout" value="${escH(aiConfig.optOutWords)}"></div>
           <div class="field"><label class="flabel" for="ai-escalate">Human escalation words (comma-separated)</label><input id="ai-escalate" value="${escH(aiConfig.escalateWords)}"></div>
           <button type="submit" class="btn">Save playbook</button>
-          <h4 class="sectitle">Approved FAQs (${(aiConfig.faqs || []).length})</h4>
+          <h3 class="sectitle">Approved FAQs (${(aiConfig.faqs || []).length})</h3>
           <div class="list mb4">
             ${(aiConfig.faqs || []).map(f => `<div class="item"><div class="main"><div class="meta"><b>Keywords: ${escH(f.keywords)}</b></div><div class="desc mt2">${escH(f.answer)}</div></div><div class="acts"><button type="button" class="plain" data-faq-del="${escH(f.id)}">Remove</button></div></div>`).join("")}
           </div>
@@ -1171,8 +1170,7 @@
         </form>
         <div class="mod-card">
           <div class="mod-card-head">
-            <div><h3>DM reply sandbox</h3><p class="hintline">Test opt-out, escalation, and FAQ rules here without messaging any real customer</p></div>
-            <span class="mod-badge accent">Local sandbox</span>
+            <div><h2>DM reply sandbox</h2><p class="hintline">Test opt-out, escalation, and FAQ rules here without messaging any real customer</p></div>
           </div>
           <form id="ai-sandbox-form">
             <label class="flabel" for="ai-test-msg">Test incoming DM</label>
@@ -1410,7 +1408,7 @@
           turn,
           badge: `Matched "${triggerHit.toUpperCase()}" · Local rules`,
           badgeCls: "ok",
-          reason: `Passed safety check and matched "${triggerHit.toUpperCase()}". Draft only — nothing was sent.`,
+          reason: `Passed safety check and matched "${triggerHit.toUpperCase()}". Draft only; nothing was sent.`,
           publicReply: pub,
           text: baseReply
         };
@@ -1672,7 +1670,7 @@
         id: "claude",
         filterLabel: "Claude",
         title: "Claude Desktop / Claude Code",
-        badge: "Local stdio · Works now",
+        badge: "Local stdio",
         badgeCls: "ok",
         target: "claude_desktop_config.json · claude mcp add",
         desc: "Connect Claude Desktop, Claude Code, or Claude Cowork straight to your local SQLite workspace over stdio JSON-RPC.",
@@ -1684,7 +1682,7 @@
         id: "cursor",
         filterLabel: "Cursor",
         title: "Cursor",
-        badge: "Local stdio · Works now",
+        badge: "Local stdio",
         badgeCls: "ok",
         target: ".cursor/mcp.json",
         desc: "Add this file to your repo or user Cursor settings so Cursor can inspect posts, accounts, outreach, inbox items, and analytics.",
@@ -1695,7 +1693,7 @@
         id: "gemini",
         filterLabel: "Antigravity / Gemini",
         title: "Antigravity / Gemini",
-        badge: "Local stdio · Works now",
+        badge: "Local stdio",
         badgeCls: "ok",
         target: "mcp.json · ~/.gemini/settings.json",
         desc: "Register OmniSocial as a local stdio MCP server in Antigravity or Gemini CLI with zero external cloud relay.",
@@ -1706,7 +1704,7 @@
         id: "codex",
         filterLabel: "Codex / ChatGPT",
         title: "OpenAI Codex / ChatGPT",
-        badge: "Codex local · ChatGPT needs HTTPS",
+        badge: "Local stdio (Codex CLI)",
         badgeCls: "accent",
         target: "~/.codex/config.toml",
         desc: "Codex CLI connects locally over stdio right now. The local stdio snippets do not connect web ChatGPT.",
@@ -1717,7 +1715,7 @@
         id: "cli",
         filterLabel: "CLI / n8n / Make",
         title: "CLI / n8n / Make Webhooks",
-        badge: "Local CLI & REST · Env vars only",
+        badge: "CLI and REST",
         badgeCls: "warn",
         target: "Shell · n8n HTTP node · Make module",
         desc: "Smoke-test the local MCP server from your terminal, or trigger draft posts from n8n and Make using environment variables.",
@@ -1740,9 +1738,9 @@
       toast(okMsg || "Config copied");
     };
     if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-      navigator.clipboard.writeText(text).then(done).catch(() => toast("Couldn't access clipboard — copy the snippet above"));
+      navigator.clipboard.writeText(text).then(done).catch(() => toast("Couldn't access clipboard. Copy the snippet above."));
     } else {
-      toast("Clipboard unavailable — select and copy the snippet above");
+      toast("Clipboard unavailable. Select and copy the snippet above.");
     }
   }
 
@@ -1797,12 +1795,8 @@
         <div class="mod-card mb4">
           <div class="mod-card-head">
             <div>
-              <h3>AI Agents, MCP &amp; CLI Hub</h3>
+              <h2>AI Agents, MCP &amp; CLI Hub</h2>
               <p class="hintline">Copy ready-to-paste snippets for your agent client using placeholder environment variables only</p>
-            </div>
-            <div class="row">
-              <span class="mod-badge ok">Runs against local backend/mcp-server.js</span>
-              <span class="mod-badge accent">$0 · No subscription required</span>
             </div>
           </div>
 

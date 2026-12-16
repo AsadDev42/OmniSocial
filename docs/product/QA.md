@@ -1,5 +1,10 @@
 # Product and technical QA
 
+## Dec 16 — Audit remediation verification (`omnisocial-v41-r183`)
+
+- **Frontend security & data safety:** Verified `validateBackupPreferences()` accepts all 12 module extra keys (including `sm-wa-saved-replies`, `sm-wa-thread-meta`, `sm-signatures`, `sm-streak-goal`) while sanitizing injected HTML/URLs/numeric payloads; verified `[data-dyn]` rejects disallowed properties (`position`, `inset`, `z-index`, `content`, `url(`, `expression(`); verified `sites-funnels.js` enforces `sandbox=""`, strict preview CSP meta, escaped `</style>` exports, and numeric/escaped `v.num`/`leadsA`/`leadsB`; verified `contacts-crm.js` neutralizes leading CSV formula characters.
+- **Accessibility, UI & build parity:** Verified dark-mode `#a78bfa` contrast (`5.90:1` on `--ui-tint`, `6.45:1` on `#19191b`, `6.77:1` on `#141415`), `.ghost` borders (`3.04:1` light / `3.02:1` dark), Instagram Try-It badge `#c71f5a` (`5.57:1`), red `.ghost.danger-text` destructive buttons, `<h1>` headings across all 16 sections with zero `h1 → h3` skips, `tools/ui/build.mjs` exit 0 syncing `shadcn.css`, `index.html` `< 70,000` LF bytes, `0` inline `style=`/`on*=` attributes, and `node --check` passing across all edited JS files. Manual AT (NVDA/VoiceOver) and physical Safari/iOS checks remain outside automated local verification.
+
 ## Everyday navigation
 
 See [everyday navigation evidence](EVERYDAY-UX.md) and scripts/qa_everyday_ux.py for the offline keyboard, focus, search and contact-return checks. Run alongside qa_workspace_options.py and qa_design_system.py.

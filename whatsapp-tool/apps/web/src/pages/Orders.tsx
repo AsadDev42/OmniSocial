@@ -407,8 +407,7 @@ export function Orders({ onUnauthorized, onOpenChat }: OrdersProps) {
                   </span>
                 </span>
                 <span className="conv-meta">
-                  {orderRef(order)} · {money(order.total, order.currency)} · {order.items.length} item(s) ·{" "}
-                  {new Date(order.createdAt).toLocaleString()} · payment: {order.paymentStatus}
+                  {orderRef(order)} · {money(order.total, order.currency)} ({order.paymentStatus})
                 </span>
               </button>
             ))}
@@ -420,7 +419,7 @@ export function Orders({ onUnauthorized, onOpenChat }: OrdersProps) {
               <p>
                 Customer: {selected.customerName} ({selected.waId})
                 <br />
-                Source: {selected.source} · Status: {statusLabel(selected)} · Payment: {selected.paymentStatus}
+                Status: {statusLabel(selected)}, payment: {selected.paymentStatus}, source: {selected.source}
                 {selected.deliveryAddress && (
                   <>
                     <br />
@@ -581,7 +580,7 @@ export function Orders({ onUnauthorized, onOpenChat }: OrdersProps) {
                 <div className="history">
                   {selected.history.map((entry, i) => (
                     <div className="conv-meta" key={i}>
-                      {new Date(entry.at).toLocaleString()} — {entry.event}
+                      {new Date(entry.at).toLocaleString()}: {entry.event}
                       {entry.note ? ` (${entry.note})` : ""}
                     </div>
                   ))}

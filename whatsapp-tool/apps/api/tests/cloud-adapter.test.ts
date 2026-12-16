@@ -179,6 +179,84 @@ describe("CloudApiAdapter payload building", () => {
     const adapter = new CloudApiAdapter(makeConfig(), fetchFn);
     await expect(adapter.sendImage({ to: "923001234567" })).rejects.toThrow(/mediaId or mediaUrl/);
   });
+
+  it("verifies webhooks with timing-safe comparison across mismatched lengths and modes", () => {
+    const adapter = new CloudApiAdapter(makeConfig());
+    expect(adapter.verifyWebhook("subscribe", "verify-me", "chal-1")).toBe("chal-1");
+    expect(adapter.verifyWebhook("subscribe", "verify-m", "chal-1")).toBeNull();
+    expect(adapter.verifyWebhook("subscribe", "verify-me-extra", "chal-1")).toBeNull();
+    expect(adapter.verifyWebhook("subscribe", "", "chal-1")).toBeNull();
+    expect(adapter.verifyWebhook("unsubscribe", "verify-me", "chal-1")).toBeNull();
+  });
+
+  it("enforces redirect:'error' and caps oversized media streams before buffering into memory", async () => {
+    const config = makeConfig();
+    config.hardening.mediaMaxBytes = 10;
+    let downloadInit: RequestInit | undefined;
+    let pulledChunks = 0;
+    let cancelled = false;
+
+    const streamFetch = (async (url: string | URL, init?: RequestInit) => {
+      if (String(url).includes("graph.facebook.com")) {
+        return new Response(
+          JSON.stringify({
+            id: "media-stream",
+            url: "https://lookaside.fbsbx.com/download/media-stream",
+            mime_type: "image/jpeg",
+            file_size: 5, // lies about size
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      downloadInit = init;
+      const body = new ReadableStream<Uint8Array>(
+        {
+          pull(controller) {
+            pulledChunks += 1;
+            if (pulledChunks <= 100) {
+              controller.enqueue(new Uint8Array(6)); // 2 chunks = 12 bytes > 10-byte cap
+            } else {
+              controller.close();
+            }
+          },
+          cancel() {
+            cancelled = true;
+          },
+        },
+        { highWaterMark: 0 },
+      );
+      return new Response(body, { status: 200 });
+    }) as typeof fetch;
+
+    const adapter = new CloudApiAdapter(config, streamFetch);
+    await expect(adapter.downloadMedia("media-stream")).rejects.toThrow(/above the 10-byte limit/);
+    expect(downloadInit?.redirect).toBe("error");
+    expect(cancelled).toBe(true);
+    expect(pulledChunks).toBe(2);
+
+    // Oversized Content-Length header on the download response is rejected before reading the stream
+    let clRead = false;
+    const clFetch = (async (url: string | URL) => {
+      if (String(url).includes("graph.facebook.com")) {
+        return new Response(
+          JSON.stringify({ id: "media-cl", url: "https://lookaside.fbsbx.com/download/media-cl", mime_type: "image/png" }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      const body = new ReadableStream<Uint8Array>(
+        {
+          pull() {
+            clRead = true;
+          },
+        },
+        { highWaterMark: 0 },
+      );
+      return new Response(body, { status: 200, headers: { "Content-Length": "999" } });
+    }) as typeof fetch;
+    const clAdapter = new CloudApiAdapter(config, clFetch);
+    await expect(clAdapter.downloadMedia("media-cl")).rejects.toThrow(/above the 10-byte limit/);
+    expect(clRead).toBe(false);
+  });
 });
 
 describe("WHATSAPP_GRAPH_VERSION config default", () => {

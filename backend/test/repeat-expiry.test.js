@@ -126,8 +126,8 @@ test('scheduler only generates one draft on the last local day; confirmed source
   const db=openDb(':memory:');
   seed(db);
   const now=new Date('2027-02-15T01:30:00Z'); // Still Feb 14 in the source zone.
-  db.exec(`INSERT INTO social_connections(workspace_id,platform,handle,status,external_account_id)
-      VALUES (1,'Instagram','@repeat_fixture','connected','71');
+  db.exec(`INSERT INTO social_connections(workspace_id,connected_by,platform,handle,status,external_account_id)
+      VALUES (1,1,'Instagram','@repeat_fixture','connected','71');
     INSERT INTO posts(user_id,platform,account,text,status,recycle,recycle_until,date,time,timezone) VALUES
       (1,'Instagram','@repeat_fixture','Exactly on the last day','ready',7,'2027-02-21','2027-02-14','14:00','America/Los_Angeles'),
       (1,'Instagram','@repeat_fixture','Would go past the limit','ready',7,'2027-02-20','2027-02-14','14:01','America/Los_Angeles');`);

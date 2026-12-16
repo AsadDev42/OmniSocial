@@ -5,7 +5,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { CatalogueSyncOutcome, WhatsAppCheckResult, WhatsAppSettingsView } from "@wat/shared";
 import { checkWhatsApp, connectWhatsApp, disconnectWhatsApp } from "../../api/client";
-import { IconChat } from "../icons";
 import { CopyField, Notice, SettingsCard, reportError, type CardProps } from "./parts";
 
 type Busy = "checking" | "saving" | "disconnecting" | null;
@@ -79,9 +78,7 @@ export function WhatsAppCard({
 
   return (
     <SettingsCard
-      icon={IconChat}
       title="WhatsApp number"
-      subtitle="The business number your customers chat with."
       status={
         live
           ? { label: `Live · ${view.displayPhoneNumber || view.phoneNumberId}`, tone: "ok" }
@@ -173,8 +170,8 @@ export function WhatsAppCard({
         {checked && (
           <Notice tone="ok">
             Meta confirmed this number: <strong>{checked.displayPhoneNumber || "(number hidden)"}</strong>
-            {checked.verifiedName ? ` · ${checked.verifiedName}` : ""}
-            {checked.qualityRating ? ` · quality ${checked.qualityRating.toLowerCase()}` : ""}. Press Save &amp; connect to
+            {checked.verifiedName ? `, ${checked.verifiedName}` : ""}
+            {checked.qualityRating ? ` (quality: ${checked.qualityRating.toLowerCase()})` : ""}. Press Save &amp; connect to
             use it.
           </Notice>
         )}

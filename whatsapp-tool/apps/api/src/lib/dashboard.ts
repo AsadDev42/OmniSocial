@@ -14,13 +14,13 @@ import express, { type Express, type NextFunction, type Request, type Response }
 export const DASHBOARD_CSP = [
   "default-src 'self'",
   "script-src 'self'",
-  "style-src 'self' 'unsafe-inline'", // React inline style attributes
+  "style-src 'self'",
   "img-src 'self' https: data: blob:", // store product photos, favicon, payment screenshots
   "media-src 'self' blob:",
   "font-src 'self' data:",
   "connect-src 'self' ws: wss:",
   "object-src 'none'",
-  "base-uri 'none'",
+  "base-uri 'self'",
   "form-action 'self'",
   "frame-ancestors 'none'",
 ].join("; ");

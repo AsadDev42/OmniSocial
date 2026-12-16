@@ -989,8 +989,11 @@ function createApp(db, options = {}) {
         [/^\/api\/analytics\/refresh$/, ['POST']],
         [/^\/api\/comments\/youtube$/, ['GET']],
         [/^\/api\/(?:posts|accounts|outreach|analytics|library|inbox|bio-links)$/, ['GET', 'POST']],
+        [/^\/api\/outreach\/opt-outs$/, ['GET', 'POST']],
         [/^\/api\/posts\/due$/, ['GET']],
         [/^\/api\/posts\/[^/]+\/share$/, ['POST']],
+        [/^\/api\/posts\/[^/]+\/repeat$/, ['POST']],
+        [/^\/api\/posts\/[^/]+\/review-decision$/, ['POST']],
         [/^\/api\/posts\/[^/]+\/carousel-references$/, ['GET', 'PUT']],
         [/^\/api\/posts\/[^/]+\/carousel-references\/[^/]+\/original$/, ['GET']],
         [/^\/api\/(?:posts|accounts|outreach|analytics|library|inbox|bio-links)\/[^/]+$/, ['PUT', 'DELETE']],
@@ -1013,6 +1016,8 @@ function createApp(db, options = {}) {
         [/^\/api\/workspaces\/[1-9]\d{0,14}\/invitations\/[1-9]\d{0,14}$/, ['DELETE']],
         [/^\/api\/workspaces\/[1-9]\d{0,14}\/whatsapp\/inbox\/[A-Za-z0-9_-]{1,128}\/(?:assign|takeover|reply)$/, ['POST']],
         [/^\/api\/workspaces\/[^/]+\/audit$/, ['GET']],
+        [/^\/api\/workspaces\/[^/]+\/billing$/, ['GET']],
+        [/^\/api\/workspaces\/[^/]+\/billing\/(?:checkout|portal)$/, ['POST']],
         [/^\/api\/workspaces\/[1-9]\d{0,14}\/whatsapp\/inbox(?:\/[A-Za-z0-9_-]{1,128})?$/, ['GET']],
         [/^\/api\/workspaces\/[1-9]\d{0,14}\/whatsapp\/inbox\/[A-Za-z0-9_-]{1,128}\/notes$/, ['POST']],
         [/^\/api\/workspaces\/[1-9]\d{0,14}\/whatsapp\/inbox\/[A-Za-z0-9_-]{1,128}\/notes\/[1-9]\d{0,14}$/, ['DELETE']],
@@ -1094,8 +1099,32 @@ function createApp(db, options = {}) {
   // login wali limit kha kar user ko lock nahi karna chahiye)
   // Cycle 35 (871): object/array email sab aik bucket mein nahi
   // girti, sirf asal text email par alag limit lagti hai
-  const emailKey = (req) => `${req.ip}:${typeof (req.body || {}).email === 'string'
-    ? req.body.email.trim().toLowerCase().slice(0, 254) : ''}`;
+  const normEmail = (req) => (typeof (req.body || {}).email === 'string'
+    ? req.body.email.trim().toLowerCase().slice(0, 254) : '');
+  const emailKey = (req) => `${req.ip}:${normEmail(req)}`;
+  // Global per-account cap independent of req.ip; ends with ':<email>' so account delete clears it.
+  const globalAccountKey = (req) => {
+    const email = normEmail(req);
+    return email ? `acct:${email}` : `ip:${req.ip}`;
+  };
+  // Unauthenticated token endpoints must never key by arbitrary Authorization headers.
+  const authTargetKey = (req) => {
+    const body = isPlainObject(req.body) ? req.body : {};
+    const target = typeof body.token === 'string' && body.token.trim()
+      ? body.token.trim().slice(0, 256)
+      : normEmail(req);
+    return target
+      ? `${req.ip}:${crypto.createHash('sha256').update(target).digest('hex').slice(0, 24)}`
+      : `${req.ip}`;
+  };
+  const globalTokenTargetKey = (req) => {
+    const body = isPlainObject(req.body) ? req.body : {};
+    const target = typeof body.token === 'string' && body.token.trim()
+      ? body.token.trim().slice(0, 256) : '';
+    return target
+      ? `tok:${crypto.createHash('sha256').update(target).digest('hex').slice(0, 24)}`
+      : `ip:${req.ip}`;
+  };
   const tokenKey = (req) => `${req.ip}:${crypto.createHash('sha256')
     .update(String(req.headers.authorization || req.ip)).digest('hex').slice(0, 24)}`;
   // Cycle 24 (626): share token rate-limit key mein saaf nahi rehta,
@@ -1104,6 +1133,7 @@ function createApp(db, options = {}) {
     .update(String(req.path || '')).digest('hex').slice(0, 24)}`;
   app.use('/api/auth/login', rateLimit('auth-login', 20, // Cycle 13 (367): register ki koshish login nahi rokti
      15 * 60 * 1000, emailKey));
+  app.use('/api/auth/login', rateLimit('auth-login-account', 30, 15 * 60 * 1000, globalAccountKey));
   app.use('/api/auth/register', rateLimit('auth-register', 20, 15 * 60 * 1000, emailKey));
   app.use('/api/auth/login', rateLimit('auth-ip', 300, 15 * 60 * 1000));
   app.use('/api/auth/register', rateLimit('auth-ip', 300, 15 * 60 * 1000));
@@ -1112,10 +1142,15 @@ function createApp(db, options = {}) {
   app.use('/api/workspaces/:id/accept', rateLimit('invite-accept', 20, 15 * 60 * 1000, tokenKey));
   app.use('/api/workspaces/:id/accept', rateLimit('invite-accept-ip', 300, 15 * 60 * 1000));
   app.use('/api/auth/forgot-password', rateLimit('auth-forgot', 10, 15 * 60 * 1000, emailKey));
+  app.use('/api/auth/forgot-password', rateLimit('auth-forgot-account', 15, 15 * 60 * 1000, globalAccountKey));
   app.use('/api/auth/forgot-password', rateLimit('auth-reset-ip', 100, 15 * 60 * 1000));
-  app.use('/api/auth/reset-password', rateLimit('auth-reset', 10, 15 * 60 * 1000, tokenKey));
+  app.use('/api/auth/reset-password', rateLimit('auth-reset', 10, 15 * 60 * 1000, authTargetKey));
+  app.use('/api/auth/reset-password', rateLimit('auth-reset-target', 10, 15 * 60 * 1000, globalTokenTargetKey));
+  app.use('/api/auth/reset-password', rateLimit('auth-reset-per-ip', 20, 15 * 60 * 1000));
   app.use('/api/auth/reset-password', rateLimit('auth-reset-ip', 100, 15 * 60 * 1000));
-  app.use('/api/auth/verify-email', rateLimit('auth-verify', 20, 15 * 60 * 1000, tokenKey));
+  app.use('/api/auth/verify-email', rateLimit('auth-verify', 20, 15 * 60 * 1000, authTargetKey));
+  app.use('/api/auth/verify-email', rateLimit('auth-verify-target', 20, 15 * 60 * 1000, globalTokenTargetKey));
+  app.use('/api/auth/verify-email', rateLimit('auth-verify-per-ip', 40, 15 * 60 * 1000));
   app.use('/api/auth/verify-email', rateLimit('auth-verify-ip', 300, 15 * 60 * 1000));
   app.use('/api/auth/resend-verify', rateLimit('auth-resend-verify', 20, 15 * 60 * 1000, tokenKey)); // Cycle 8 (231): webhook spam rok
   app.use('/api/auth/resend-verify', rateLimit('auth-verify-ip', 300, 15 * 60 * 1000));
@@ -1146,7 +1181,9 @@ function createApp(db, options = {}) {
     next();
   };
 
-  if (stripe) require('./billing-test').install(app,db,requireAuth,billing,stripe);
+  const billingLimit = rateLimit('billing', 10, 60 * 1000,
+    (req) => `${req.userId || req.ip}:${req.params.workspace || ''}`);
+  if (stripe) require('./billing-test').install(app, db, requireAuth, billing, stripe, billingLimit);
 
   // /health asal rasta hai; /api/health puranay tool ke liye alias hai (issue 64)
   app.get(['/health', '/api/health'], (req, res) => {
@@ -1520,6 +1557,23 @@ function createApp(db, options = {}) {
       connections: q(`SELECT c.workspace_id, c.provider, c.platform, c.handle, c.status, c.connected_at
         FROM social_connections c JOIN workspace_members m ON m.workspace_id = c.workspace_id
         WHERE m.user_id = ? AND m.status = 'active' ORDER BY c.id`), // Cycle 18 (477)
+      outreach_opt_outs: q('SELECT brand_key, brand, created_at FROM outreach_opt_outs WHERE user_id = ? ORDER BY brand_key'),
+      post_carousel_references: db.prepare(`SELECT r.post_id, r.manifest_version, r.revision, r.references_json
+        FROM post_carousel_references r JOIN posts p ON p.id = r.post_id
+        WHERE (p.user_id=? OR p.author_id=?) AND
+          ((p.workspace_id IS NULL AND p.user_id=?) OR EXISTS (SELECT 1 FROM workspace_members m
+            WHERE m.workspace_id=p.workspace_id AND m.user_id=? AND m.status='active')) ORDER BY r.post_id`)
+        .all(req.userId, req.userId, req.userId, req.userId),
+      whatsapp_team_notes: db.prepare(`SELECT n.id, n.workspace_id, n.conversation_id, n.text, n.created_at
+        FROM whatsapp_team_notes n JOIN workspace_members m ON m.workspace_id = n.workspace_id
+        WHERE n.author_id = ? AND n.removed_at IS NULL AND m.user_id = ? AND m.status = 'active'
+          AND m.role IN ('owner', 'admin', 'editor') ORDER BY n.id`)
+        .all(req.userId, req.userId),
+      whatsapp_thread_meta: q(`SELECT t.workspace_id, t.conversation_id, t.assignee, t.assignee_member_id,
+        t.human_takeover, t.updated_by, t.updated_at
+        FROM whatsapp_thread_meta t JOIN workspace_members m ON m.workspace_id = t.workspace_id
+        WHERE m.user_id = ? AND m.status = 'active' AND m.role IN ('owner', 'admin', 'editor')
+        ORDER BY t.workspace_id, t.conversation_id`),
     });
   });
   app.delete('/api/auth/me', requireAuth, async (req, res) => {

@@ -20,6 +20,7 @@ import {
   sendMessage,
   setConversationAutoSend,
   unmuteConversation,
+  wsProtocols,
   wsUrl,
 } from "../api/client";
 
@@ -176,7 +177,7 @@ export function Inbox({ onUnauthorized, focus }: InboxProps) {
   // WebSocket servers: the socket then never opens and the poll below keeps the inbox fresh.
   const socketOpenRef = useRef(false);
   useEffect(() => {
-    const socket = new WebSocket(wsUrl());
+    const socket = new WebSocket(wsUrl(), wsProtocols());
     socket.onopen = () => {
       socketOpenRef.current = true;
     };
@@ -314,7 +315,6 @@ export function Inbox({ onUnauthorized, focus }: InboxProps) {
   return (
     <div className="inbox-page">
       <h1>Inbox</h1>
-      <p className="subtitle">All WhatsApp conversations in one place, reply from anywhere.</p>
       {error && <p className="form-error">{error}</p>}
       <div className="inbox-layout">
         <div className="conv-list">
@@ -352,9 +352,8 @@ export function Inbox({ onUnauthorized, focus }: InboxProps) {
                 </span>
                 {selected.botMuted && (
                   <p className="form-error">
-                    Automation is PAUSED on this chat (you took over). The assistant and the
-                    checkout flow will not reply. Sending a reply yourself resumes automation,
-                    or resume it now:
+                    Automation is paused on this chat. Sending a reply or clicking Resume
+                    automation turns it back on.
                   </p>
                 )}
                 <button
@@ -372,8 +371,8 @@ export function Inbox({ onUnauthorized, focus }: InboxProps) {
                     disabled={draftBusy}
                     onChange={() => void toggleAutoSend()}
                   />
-                  AI auto-send for this chat (still blocked while draft mode is on in Settings,
-                  and never for flagged replies)
+                  AI auto-send for this chat. Stays off when Review first is on or a reply is
+                  flagged.
                 </label>
               </div>
               <div className="thread" ref={threadRef}>
@@ -406,8 +405,8 @@ export function Inbox({ onUnauthorized, focus }: InboxProps) {
                   {aiDrafts.map((item) => (
                     <div className="draft-card" key={item.id}>
                       <div className="conv-meta">
-                        {item.kind.replaceAll("_", " ")} · {formatTime(item.createdAt)}
-                        {item.edited ? " · edited" : ""}
+                        {item.kind.replaceAll("_", " ")}, {formatTime(item.createdAt)}
+                        {item.edited ? " (edited)" : ""}
                       </div>
                       {item.transcript && (
                         <div className="draft-transcript">

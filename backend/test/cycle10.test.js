@@ -100,8 +100,8 @@ test('Cycle10 277/278: publish ke beech edit posted nahi mani jati, content crea
   const d = openDb(':memory:');
   d.prepare("INSERT INTO users (id,email,password_hash,name) VALUES (1,'o@x.com','x','O')").run();
   d.prepare("INSERT INTO workspaces (id,name,owner_id) VALUES (1,'Team',1)").run();
-  d.prepare(`INSERT INTO social_connections (workspace_id,provider,platform,handle,status)
-    VALUES (1,'bulkpublish','Instagram','@pixel_2tech','connected')`).run();
+  d.prepare(`INSERT INTO social_connections (workspace_id,connected_by,provider,platform,handle,status)
+    VALUES (1,1,'bulkpublish','Instagram','@pixel_2tech','connected')`).run();
   const post = d.prepare(`INSERT INTO posts (user_id,platform,account,text,date,time,status,recycle)
     VALUES (1,'Instagram','@pixel_2tech','purani shakl',?,'00:01','ready',7)`).run(karachiToday());
   const postId = Number(post.lastInsertRowid);

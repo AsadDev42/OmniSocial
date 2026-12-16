@@ -16,7 +16,6 @@ import {
   type WhatsAppCatalogSelection,
   type WhatsAppCatalogState,
 } from "../../api/client";
-import { IconProducts } from "../icons";
 import { Notice, SettingsCard, reportError, type Tone } from "./parts";
 
 interface CatalogCardProps {
@@ -130,7 +129,6 @@ export function CatalogCard({ onUnauthorized, reloadKey = 0 }: CatalogCardProps)
 
   return (
     <SettingsCard
-      icon={IconProducts}
       title="WhatsApp catalogue"
       subtitle="Choose which products customers can browse inside WhatsApp."
       status={status}
@@ -322,11 +320,9 @@ export function CatalogCard({ onUnauthorized, reloadKey = 0 }: CatalogCardProps)
                   <tr key={p.id}>
                     <td>
                       <div className="product-cell">
-                        <span
-                          className="product-thumb"
-                          style={p.imageUrl ? { backgroundImage: `url("${p.imageUrl}")` } : undefined}
-                          aria-hidden="true"
-                        />
+                        <span className="product-thumb" aria-hidden="true">
+                          {p.imageUrl ? <img src={p.imageUrl} alt="" /> : null}
+                        </span>
                         <span>
                           <span className="product-name">{p.name}</span>
                           {p.problem && !p.published && <span className="product-desc">{p.problem}</span>}

@@ -36,10 +36,7 @@ export function Login({ onLogin }: LoginProps) {
       <form className="login-card" onSubmit={submit}>
         <div className="brand-row">
           <BrandMark />
-          <div className="brand">
-            WhatsApp Tool
-            <small>Sign in to manage your store chats</small>
-          </div>
+          <div className="brand">WhatsApp Tool</div>
         </div>
         <label>
           Email
