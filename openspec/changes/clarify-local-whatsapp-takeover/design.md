@@ -1,0 +1,1 @@
+Reuse the Local inbox controls on #whatsapp and their neutral text styles. Attach an inline retry message to the control, following the UI/UX Pro Max feedback and error-placement review. Stage the humanTakeover change with saveLocalThreadChange. The browser key, API, server takeover, authorization, paid delivery and database stay unchanged.

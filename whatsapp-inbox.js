@@ -55,7 +55,7 @@
       <header class="wa-inbox-head">
         <div>
           <h3 id="wa-inbox-title">Shared WhatsApp Inbox</h3>
-          <p class="hintline" id="wa-inbox-sub">Assign threads to teammates, pause the bot when you step in, and reply once connected</p>
+          <p class="hintline" id="wa-inbox-sub">Assign conversations, manage handoffs and prepare replies.</p>
         </div>
         <div class="wa-inbox-tools">
           <label id="wa-inbox-workspace-label" hidden>Workspace <select id="wa-inbox-workspace"></select></label>
@@ -88,13 +88,14 @@
           <h4 id="wa-inbox-thread-title" tabindex="-1">Conversation</h4>
           <div class="wa-thread-bar" id="wa-thread-bar" hidden>
             <label>Assigned to <select id="wa-assign-select" aria-label="Assign conversation to teammate"></select></label>
-            <span class="mod-badge" id="wa-bot-badge">Automation active</span>
+            <span id="wa-bot-badge"></span>
             <span class="mod-badge" id="wa-resolved-badge" hidden>Resolved</span>
             <span class="wa-csw-pill" id="wa-csw-pill" hidden></span>
-            <button type="button" class="ghost small" id="wa-takeover-btn" aria-pressed="false">Take over</button>
+            <button type="button" class="ghost small" id="wa-takeover-btn" aria-pressed="false" aria-describedby="wa-takeover-error">Take over</button>
             <button type="button" class="ghost small" id="wa-resolve-btn" aria-pressed="false">Resolve</button>
             <button type="button" class="plain" id="wa-log-contact-btn">Save to Contacts</button>
           </div>
+          <p id="wa-takeover-error" class="mod-notice" role="status" hidden></p>
           <p id="wa-inbox-thread-state" role="status">Select a conversation</p>
           <ol id="wa-inbox-thread" class="wa-inbox-thread"></ol>
           <div class="wa-whisper-note mt3" id="wa-whisper-box" hidden>
@@ -163,6 +164,7 @@
   const status = $("wa-inbox-status"), threadState = $("wa-inbox-thread-state");
   const threadBar = $("wa-thread-bar"), assignSel = $("wa-assign-select"), botBadge = $("wa-bot-badge");
   const resolvedBadge = $("wa-resolved-badge"), cswPill = $("wa-csw-pill");
+  const takeoverError = $("wa-takeover-error");
   const takeoverBtn = $("wa-takeover-btn"), resolveBtn = $("wa-resolve-btn"), logContactBtn = $("wa-log-contact-btn");
   const replyForm = $("wa-reply-form"), tplSel = $("wa-template-select"), replyText = $("wa-reply-text");
   const replyDraftBtn = $("wa-reply-draft-btn"), replyHint = $("wa-reply-mode-hint");
@@ -359,6 +361,7 @@
   }
 
   function syncLocalButton() {
+    $("wa-inbox-title").textContent = localMode ? "Local WhatsApp inbox" : "Shared WhatsApp Inbox";
     localBtn.textContent = localMode ? "Exit local inbox" : "Open local workspace inbox";
     localBtn.setAttribute("aria-pressed", String(localMode));
   }
@@ -697,6 +700,11 @@
     assignSel.value = currentVal || "";
   }
 
+  function showTakeoverError(message = "") {
+    takeoverError.hidden = !message;
+    takeoverError.textContent = message;
+  }
+
   function paintThreadBar() {
     if (!selected) {
       threadBar.hidden = true;
@@ -713,11 +721,17 @@
     whisperBox.hidden = false;
     savedRepliesBox.hidden = false;
     fillAssigneeOptions(activeMeta.assignee);
-    botBadge.textContent = activeMeta.humanTakeover ? "Human handling · Bot paused" : "Automation active";
-    botBadge.className = activeMeta.humanTakeover ? "mod-badge warn" : "mod-badge ok";
+    if (localMode) {
+      botBadge.textContent = activeMeta.humanTakeover ? "Test takeover on" : "No live automation";
+      botBadge.className = "meta-text";
+      takeoverBtn.textContent = activeMeta.humanTakeover ? "End test takeover" : "Test takeover";
+    } else {
+      botBadge.textContent = activeMeta.humanTakeover ? "Human handling · Bot paused" : "Automation active";
+      botBadge.className = activeMeta.humanTakeover ? "mod-badge warn" : "mod-badge ok";
+      takeoverBtn.textContent = activeMeta.humanTakeover ? "Resume automation" : "Take over";
+    }
     resolvedBadge.hidden = !activeMeta.resolved;
     resolvedBadge.className = "mod-badge ok";
-    takeoverBtn.textContent = activeMeta.humanTakeover ? "Resume automation" : "Take over";
     takeoverBtn.setAttribute("aria-pressed", String(activeMeta.humanTakeover));
     resolveBtn.textContent = activeMeta.resolved ? "Reopen" : "Resolve";
     resolveBtn.setAttribute("aria-pressed", String(activeMeta.resolved));
@@ -761,6 +775,7 @@
     replyText.value = "";
     tplSel.value = "";
     paintReplySaveError();
+    showTakeoverError();
     paintThreadBar();
   }
   function clear() {
@@ -881,7 +896,9 @@
       if (isRowResolved(row)) button.append(node("span", "Resolved", "mod-badge ok"));
       if (row.assignee) button.append(node("span", "Assigned: " + row.assignee +
         (row.assigneeState === "inactive" ? " (inactive)" : ""), "mod-badge accent"));
-      if (row.humanTakeover) button.append(node("span", "Human takeover", "mod-badge warn"));
+      if (row.humanTakeover) button.append(localMode
+        ? node("span", "Test takeover", "meta-text")
+        : node("span", "Human takeover", "mod-badge warn"));
       const csw = computeCsw(row);
       if (csw.shortLabel) {
         button.append(node("span", csw.shortLabel, "wa-csw-pill" + (csw.pillCls ? " " + csw.pillCls : "")));
@@ -907,6 +924,7 @@
     if (switched) {
       tplSel.value = "";
       whisperInput.value = "";
+      showTakeoverError();
       paintReplySaveError();
     }
     mark();
@@ -1032,7 +1050,7 @@
     meterWrap.hidden = false;
     triageBar.hidden = false;
     grid.hidden = false;
-    status.textContent = "Local inbox mode — saved in this browser only. Try assigning teammates, human takeover, and drafts without sending live WhatsApp messages.";
+    status.textContent = "Tests stay in this browser. Nothing is sent to WhatsApp or shared with your team.";
     paintReplyContext();
     renderConversationList();
     startCswTicker();
@@ -1189,11 +1207,15 @@
     const nextPaused = !activeMeta.humanTakeover;
     if (localMode) {
       const row = rows.find(r => r.id === selected);
-      if (row) { row.humanTakeover = nextPaused; saveLocalThreads(rows); }
+      if (!row || !saveLocalThreadChange(row, { humanTakeover: nextPaused })) {
+        showTakeoverError("This browser couldn’t save the change. Try again when storage is available.");
+        return;
+      }
+      showTakeoverError();
       activeMeta.humanTakeover = nextPaused;
       paintThreadBar();
       renderConversationList();
-      notify(nextPaused ? "Takeover marked in this demo. No live automation changed." : "Takeover cleared in this demo. No live automation changed.");
+      notify(nextPaused ? "Test takeover saved in this browser." : "Test takeover ended.");
       return;
     }
     const ctx = auth(), threadId = selected;
@@ -1424,6 +1446,7 @@
         return;
       }
       activeMeta.humanTakeover = true;
+      showTakeoverError();
       paintReplySaveError();
       paintReplyContext();
       renderMessages(row.messages, selected);

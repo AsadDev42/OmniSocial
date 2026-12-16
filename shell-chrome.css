@@ -239,7 +239,10 @@ header.app-header #cmd-open {
   border-radius: 12px;
   box-shadow: var(--shell-popover-shadow);
   color: var(--color-text);
-  overflow: hidden;
+  max-block-size: calc(100dvh - 80px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   transform-origin: top right;
   animation: shellPopIn var(--shell-pop-dur) var(--shell-ease);
 }
@@ -1031,6 +1034,11 @@ aside.app-sidebar > .sidefoot > .shell-links a:hover {
 }
 
 @media (max-width: 760px) {
+  /* The header is its own stacking context. Keep the open panel above the fixed bottom bar. */
+  header.app-header:has(.shell-popover:not([hidden])) {
+    z-index: 45;
+  }
+
   header.app-header {
     display: grid;
     grid-template-columns: minmax(132px, 1fr) minmax(136px, 220px) minmax(132px, 1fr);
@@ -1102,8 +1110,6 @@ aside.app-sidebar > .sidefoot > .shell-links a:hover {
     inset-block-start: 64px;
     inset-inline: 12px;
     inline-size: auto;
-    max-block-size: calc(100dvh - 80px);
-    overflow-y: auto;
   }
 
   .shell-notif-list {

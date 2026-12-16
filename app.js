@@ -521,7 +521,7 @@ function sanitizeEmployees(v){
       job:typeof e.job==="string"?e.job.trim().slice(0,80):"",
       email:typeof e.email==="string"?e.email.trim().slice(0,120):"",
       phone:cleanPhone(e.phone),
-      role:EMP_ROLES[e.role]?e.role:"editor",
+      role:Object.hasOwn(EMP_ROLES,e.role)?e.role:"editor",
       added:typeof e.added==="string"?e.added.slice(0,10):""}));
 }
 let employees=sanitizeEmployees(store.get("sm-employees",[]));
@@ -3757,6 +3757,17 @@ function isUnconnectedStarterAccount(account){
     &&accountConnectionStatus(basePlatform(account.name),account.user)!=="connected";
 }
 window.isUnconnectedStarterAccount=isUnconnectedStarterAccount;
+// Generated names already include the handle. Render the exact handle once, without
+// changing the stored name used for sync or dropping a custom display name.
+function accountRowName(name,handle){
+  const platform=basePlatform(name);
+  return name===platform+" — "+String(handle).replace(/^@+/,"")?platform:name;
+}
+function revealSavedAccount(){
+  exactAccountSearch=null;
+  for(const id of ["acc-search","acc-group","acc-conn"])document.getElementById(id).value="";
+  renderAccounts();
+}
 function renderAccounts(){
   const starterNote=document.getElementById("account-sample-note");
   if(starterNote)starterNote.hidden=!!backend.token||!PLATFORMS.some(isUnconnectedStarterAccount);
@@ -3786,12 +3797,12 @@ function renderAccounts(){
     const platform=basePlatform(p.name),handle=p.user;
     const access=`<button type="button" class="ghost small" aria-label="Connection details for ${esc(platform)} ${esc(handle)}"
       data-connection-platform="${esc(platform)}" data-connection-handle="${esc(handle)}">Connection details</button>`;
-    if(i===null)return `<div class="item"><div class="main"><div class="title">${esc(p.name)} <span class="meta-text">${esc(accountDisplayName(p.user))}</span>
+    if(i===null)return `<div class="item"><div class="main"><div class="title">${esc(accountRowName(p.name,p.user))} <span class="meta-text">${esc(accountDisplayName(p.user))}</span>
       <span class="badge ${st==="connected"?"posted":"draft"}">${esc(accStatusLabel[st]||"Not connected")}</span></div>
       <div class="desc">Workspace account</div></div><div class="acts">${access}</div></div>`;
     return `
    <div class="item"><div class="main">
-     <div class="title">${esc(p.name)} <span class="meta-text">${esc(accountDisplayName(p.user))}</span>${isUnconnectedStarterAccount(p)?' <span class="meta-text">· Sample account</span>':""} <span class="badge ${st==="connected"?"posted":st==="reconnect_needed"?"due":"draft"}">${accStatusLabel[st]||esc(st)}</span></div>
+     <div class="title">${esc(accountRowName(p.name,p.user))} <span class="meta-text">${esc(accountDisplayName(p.user))}</span>${isUnconnectedStarterAccount(p)?' <span class="meta-text">· Sample account</span>':""} <span class="badge ${st==="connected"?"posted":st==="reconnect_needed"?"due":"draft"}">${accStatusLabel[st]||esc(st)}</span></div>
      <input aria-label="${esc(p.name)} note" placeholder="Add a note" value="${esc(notes[i]||"")}" class="note-input"
        data-act="saveNote" data-ev="change" data-args='[${i},"$this"]' data-act2="rememberPrev" data-ev2="focus" data-args2='["$this"]'>
    </div>
@@ -3803,7 +3814,11 @@ document.getElementById("accounts-list").addEventListener("click",e=>{
   const button=e.target.closest("button[data-connection-platform]");
   if(button)openConnectionDetails(button.dataset.connectionPlatform,button.dataset.connectionHandle);
 });
-document.getElementById("conn-all").addEventListener("click",()=>openSection("connect"));
+document.getElementById("conn-all").addEventListener("click",()=>{
+  document.getElementById("conn-search").value="";
+  document.getElementById("conn-filter").value="";
+  openSection("connect");
+});
 let connections=[],myRole="",workspaceId=null,teamMembers=[],workspaces=[],auditLog=[],sessionUserId=null;
 let teamOwnerInfo=null;
 const currentTeamOwner=()=>teamOwnerInfo?.workspace===workspaceId&&teamOwnerInfo?.token===backend.token?teamOwnerInfo:null;
@@ -3972,7 +3987,7 @@ function renderConnect(){
           : action("connectPlatform",backend.token?"Connect account":"Mark locally",scope?exactArgs:args);
     const head=!scope&&st!==lastGroup?`<div class="conn-group">${groupLabel[st]||esc(st)}</div>`:"";lastGroup=st;
     return head+`<div class="item"><div class="main">
-     <div class="title">${esc(r.label)} <span class="meta-text">${esc(accountDisplayName(r.handle))}</span> <span class="badge ${st==="connected"?"posted":st==="reconnect_needed"?"due":"draft"}">${label[st]||esc(st)}</span>${c&&c.pending_reconnect?' <span class="badge ready">Reconnect unfinished; the previous connection is still active</span>':""}${c&&c.expiry_state==="expiring_soon"?' <span class="badge due">Token expiring</span>':""}</div>
+     <div class="title">${esc(accountRowName(r.label,r.handle))} <span class="meta-text">${esc(accountDisplayName(r.handle))}</span> <span class="badge ${st==="connected"?"posted":st==="reconnect_needed"?"due":"draft"}">${label[st]||esc(st)}</span>${c&&c.pending_reconnect?' <span class="badge ready">Reconnect unfinished; the previous connection is still active</span>':""}${c&&c.expiry_state==="expiring_soon"?' <span class="badge due">Token expiring</span>':""}</div>
      <p class="meta-text connection-fact">${esc(CONNECTION_FACT[st]||CONNECTION_FACT.disconnected)}${r.orphanMark?" Not saved as an account for drafts.":""}</p>
      <div class="desc">${esc(info.hint||"")} — MCP: ${esc(info.mcp||"")}${c&&c.connected_at?" — connected: "+esc(String(c.connected_at).slice(0,10)):""}${c&&c.token_expires_at?" — token expires: "+esc(String(c.token_expires_at).slice(0,10)):""}</div>
    </div><div class="acts acts-center">${acts}</div></div>`;}).join("")
@@ -4170,7 +4185,6 @@ function renderWhatsApp(){
   if(open){open.href=base+"/";open.textContent=WA_LOCAL_HOSTS.includes(new URL(base).hostname)?"Open local dashboard":"Open dashboard";}
 }
 /* ---- Employees: browser mein, backend ke baghair ---- */
-function empRoleOptions(sel){return Object.entries(EMP_ROLES).map(([v,l])=>`<option value="${v}"${v===sel?" selected":""}>${l}</option>`).join("");}
 let employeeEditingId=null, employeeFromComposer=false, empOpener=null, empSavedClose=false;
 {const empDlg=document.getElementById("emp-dialog");if(empDlg){
   empDlg.addEventListener("click",e=>{if(e.target===empDlg)empDlg.close();});
@@ -4209,17 +4223,17 @@ function addEmployee(){
   const name=nameEl.value.trim().replace(/\s+/g," "),job=jobEl.value.trim().replace(/\s+/g," ");
   const email=emailEl.value.trim(),phoneRaw=phoneEl.value.trim(),phone=cleanPhone(phoneRaw);
   const role=document.getElementById("emp-role").value;
-  if(!name)return employeeFormError("Enter the team member’s name.",nameEl);
+  if(!name)return employeeFormError("Enter the assignee’s name.",nameEl);
   if(charCount(name)>80)return employeeFormError("Use no more than 80 characters for the name.",nameEl);
   if(charCount(job)>80)return employeeFormError("Use no more than 80 characters for the job title.",jobEl);
   if(email&&(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||charCount(email)>120))return employeeFormError("Enter a valid email address or leave it blank.",emailEl);
   if(phoneRaw&&(!phone||phone.startsWith("0")))return employeeFormError("Enter a number with its country code, or leave it blank.",phoneEl);
   const existing=employees.find(e=>e.id===employeeEditingId);
-  if(employeeEditingId&&!existing)return employeeFormError("This member is no longer on the list.");
-  if(!existing&&employees.length>=EMP_LIMIT)return employeeFormError("The team member list is full.");
+  if(employeeEditingId&&!existing)return employeeFormError("This local assignee is no longer on the list.");
+  if(!existing&&employees.length>=EMP_LIMIT)return employeeFormError("The local assignee list is full.");
   const others=employees.filter(e=>e.id!==employeeEditingId);
-  if(others.some(e=>e.name.toLowerCase()===name.toLowerCase()))return employeeFormError("A team member already has this name.",nameEl);
-  if(email&&others.some(e=>e.email.toLowerCase()===email.toLowerCase()))return employeeFormError("This email is already used by a team member.",emailEl);
+  if(others.some(e=>e.name.toLowerCase()===name.toLowerCase()))return employeeFormError("A local assignee already has this name.",nameEl);
+  if(email&&others.some(e=>e.email.toLowerCase()===email.toLowerCase()))return employeeFormError("This email is already used by a local assignee.",emailEl);
   const person={id:existing?.id??uid(),name,job,email,phone,role:Object.hasOwn(EMP_ROLES,role)?role:"editor",added:existing?.added??karachiDate()};
   const next=existing?employees.map(e=>e.id===person.id?person:e):[...employees,person];
   if(!store.set("sm-employees",next))return employeeFormError("Could not save these details. Try again.");
@@ -4247,12 +4261,6 @@ function removeEmployee(id){
   renderEmployees();renderPosts();
   toast(e.name+" was removed. Their posts are now unassigned.",()=>{
     employees=prevEmp;assignees=prevAssign;store.set("sm-employees",employees);store.set("sm-assign",assignees);renderEmployees();renderPosts();});
-}
-function changeEmployeeRole(id,role){
-  const e=employees.find(x=>x.id===+id);if(!e||!EMP_ROLES[role])return;
-  const prev=e.role;e.role=role;
-  if(!store.set("sm-employees",employees)){e.role=prev;renderEmployees();return;}
-  toast(e.name+" now has the "+EMP_ROLES[role]+" role.");
 }
 function editEmployee(id){
   const employee=employees.find(e=>e.id===+id);
@@ -4286,9 +4294,9 @@ function renderEmployees(){
   if(list){
     list.innerHTML=employees.length?employees.map(e=>{const c=counts[e.id]||{open:0,done:0};return `<div class="item employee-copy" lang="en" data-employee-id="${e.id}"><div class="main">
       <div class="title"><bdi>${esc(e.name)}</bdi>${e.job?` <bdi class="meta-text">${esc(e.job)}</bdi>`:""}</div>
+      <div class="desc">Local role: ${esc(EMP_ROLES[e.role])}</div>
       <div class="desc">${e.email?`<bdi>${esc(e.email)}</bdi> · `:""}${e.phone?`<bdi>${esc(e.phone)}</bdi> · `:""}${c.open} open, ${c.done} posted</div></div>
       <div class="acts acts-center">
-        <select aria-label="${esc(e.name)} role" data-act="changeEmployeeRole" data-ev="change" data-args='[${e.id},"$value"]' class="wauto">${empRoleOptions(e.role)}</select>
         <button type="button" class="plain" data-act="filterByEmployee" data-ev="click" data-args='[${e.id}]'>View posts</button>
         <button type="button" class="plain" data-act="editEmployee" data-ev="click" data-args='[${e.id}]'>Edit</button>
         <button type="button" class="plain danger-text" data-act="removeEmployee" data-ev="click" data-args='[${e.id}]'>Remove</button>
@@ -4299,7 +4307,7 @@ function renderEmployees(){
   renderComposerAssignee();
   renderAssigneeFilter(document.getElementById("q-workspace").value||"");
   const nav=document.getElementById("nav-team");
-  if(nav&&!backend.token)nav.textContent=employees.length?employees.length+" members":"";
+  if(nav&&!backend.token)nav.textContent=employees.length?employees.length+" local":"";
 }
 /* Cycle 14 (385): owner ko neeche karna bhi UI se hota hai */
 function renderTeam(){
@@ -4353,7 +4361,8 @@ function renderTeam(){
    </div></div>`).join("")
    :'<div class="empty"><b>You are the only member</b> Invite your first team member above.</div>';
   const nav=document.getElementById("nav-team");
-  if(nav)nav.textContent=teamMembers.filter(m=>m.status==="active").length?teamMembers.filter(m=>m.status==="active").length+" members":"";
+  const activeMembers=teamMembers.filter(m=>m.status==="active").length;
+  if(nav)nav.textContent=activeMembers?activeMembers+(activeMembers===1?" member":" members"):"";
   const au=document.getElementById("team-audit");
   if(au)au.innerHTML=auditLog.length?auditLog.slice(0,30).map(a=>`<div class="item"><div class="main">
     <div class="title">${esc(AUDIT_LABEL[a.action]||a.action)} <span class="meta-text">${esc(String(a.created_at||"").slice(0,16).replace("T"," "))}</span></div>
@@ -8671,10 +8680,10 @@ function runCmd(i){const x=cmdItems[i];if(!x)return;cmdDlg.close();x.run();}
 function openCmd(){
   if(cmdDlg.open||document.querySelector("dialog[open]"))return;
   cmdInput.value="";cmdActive=0;cmdCache=null;renderCmd();
-  cmdDlg.showModal();cmdInput.focus();
+  cmdDlg.showModal();cmdList.scrollTop=0;cmdInput.focus();
 }
 document.getElementById("cmd-open").addEventListener("click",openCmd);
-cmdInput.addEventListener("input",()=>{cmdActive=0;renderCmd();});
+cmdInput.addEventListener("input",()=>{cmdActive=0;renderCmd();cmdList.scrollTop=0;});
 cmdInput.addEventListener("keydown",e=>{
   if(e.key==="Escape"){e.preventDefault();e.stopPropagation();cmdDlg.close();return;}
   if(e.key==="ArrowDown"||e.key==="ArrowUp"){
@@ -8857,7 +8866,7 @@ function closeAndSettings(id){closeDialog(id);openSettings();}
 function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle").click();}
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={openNewPost,focusOutreachRecord,chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,downloadQueueSlide,openHostedCarousel,discardComposerDraft,openSettings,closeAndSettings,closeAndShortcuts,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,openShareView,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={openNewPost,focusOutreachRecord,chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,downloadQueueSlide,openHostedCarousel,discardComposerDraft,openSettings,closeAndSettings,closeAndShortcuts,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,openShareView,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta
@@ -9244,6 +9253,7 @@ async function applyTryIt(){
       if(duplicateAccount())return toast("This account is already on the list.");
       const def=PLATFORM_DEFS.find(d=>d.name===resolved);
       const acc={name:resolved+" — "+user.trim().replace(/^@+/,""),user:user.trim(),url:"",color:def?def.color:"#888"}; /* Cycle 21 (558) */
+      if(acc.name.length>120)acc.name=resolved;
       acc.url=profileUrl(acc)||"";
       if(!acc.url){
         const raw=await askPrompt("Exact account profile URL (optional)","");
@@ -9257,7 +9267,7 @@ async function applyTryIt(){
       }
       if(!checkInboxAdd())return;
       if(duplicateAccount())return toast("This account is already on the list.");
-      if(fromInbox&&PLATFORMS.length>=100)return toast("The account list is full. Remove an unused account in Social accounts.");
+      if(PLATFORMS.length>=100)return toast("The account list is full. Remove an unused account in Social accounts.");
       PLATFORMS.push(acc);
       if(!persistAccounts()){PLATFORMS.pop();
         renderAccounts();renderConnect();refreshAccountDropdowns();
@@ -9265,7 +9275,8 @@ async function applyTryIt(){
       const savedCustom=fromInbox?inboxCustomAccounts:Array.isArray(customAccounts)?customAccounts:[];
       savedCustom.push(acc);store.set("sm-custom-accounts",savedCustom);
       if(fromInbox&&Array.isArray(customAccounts))customAccounts.splice(0,customAccounts.length,...savedCustom);
-      renderAccounts();renderConnect();refreshAccountDropdowns();
+      if(fromInbox||fromComposer)renderAccounts();else revealSavedAccount();
+      renderConnect();refreshAccountDropdowns();
       if(fromInbox){
         const select=document.getElementById("in-account");
         select.value=inboxAccounts(resolved).find(h=>sameAccount(h,user))||"";

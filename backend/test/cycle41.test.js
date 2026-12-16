@@ -29,10 +29,17 @@ test('Team page par Employee add karo ka button aur form hai', () => {
 });
 
 test('employee actions ACTIONS registry mein hain', () => {
-  for (const a of ['toggleEmployeeForm', 'addEmployee', 'removeEmployee', 'changeEmployeeRole',
+  for (const a of ['toggleEmployeeForm', 'addEmployee', 'removeEmployee',
     'editEmployee', 'filterByEmployee', 'saveWhatsAppUrl', 'checkWhatsApp']) {
     assert.match(app, new RegExp(`const ACTIONS=\\{[^}]*\\b${a}\\b`), a);
   }
+});
+
+test('one local assignee role editor; no instant workspace role claim', () => {
+  assert.equal((html.match(/id="emp-role"/g) || []).length, 1);
+  assert.match(app, /getElementById\("emp-role"\).value/);
+  assert.doesNotMatch(app, /changeEmployeeRole/);
+  assert.match(app, /Local role: /);
 });
 
 test('post employee ko di ja sakti hai: composer, queue filter, card', () => {

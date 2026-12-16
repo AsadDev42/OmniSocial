@@ -1,0 +1,4 @@
+## Flow and implementation plan
+A creator enters a platform, handle and optional profile URL in #accounts. Validate the identity against the existing account contract and persist it before adding it to in-memory pickers. Failed validation or storage leaves the original fields and an accessible status next to the form. Success returns the directory to an unfiltered view with a browser-only explanation. Auto labels should not print the same handle twice; retain custom labels.
+
+From a row go to #connect and keep the exact platform and handle in existing history state. Explicit View all clears only the Connections search and status. Browser Back/Forward should still restore scope. Keep the shared controls, typography, focus and colors (UI/UX Pro Max focus/navigation review). Revert the isolated browser changes to roll back; no new storage, transport, grant or migration.

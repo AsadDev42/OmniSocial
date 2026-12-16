@@ -316,7 +316,10 @@
       renderNotifications(true);
       const menu = $("header-notif-menu");
       const btn = $("header-notif-btn");
-      if (menu) menu.hidden = false;
+      if (menu) {
+        menu.hidden = false;
+        menu.scrollTop = 0;
+      }
       if (btn) btn.setAttribute("aria-expanded", "true");
       if (viaKeyboard && menu) {
         const first = menu.querySelector("button:not(:disabled), a[href]");
@@ -326,7 +329,10 @@
       renderProfile();
       const menu = $("header-profile-menu");
       const btn = $("header-profile-btn");
-      if (menu) menu.hidden = false;
+      if (menu) {
+        menu.hidden = false;
+        menu.scrollTop = 0;
+      }
       if (btn) btn.setAttribute("aria-expanded", "true");
       if (viaKeyboard && menu) {
         const first = menu.querySelector("button:not(:disabled), a[href]");

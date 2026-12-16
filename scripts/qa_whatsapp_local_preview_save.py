@@ -43,7 +43,7 @@ with sync_playwright() as pw:
         reply.fill("Earlier saved draft")
         loc("#wa-reply-draft-btn").click()
         expect(meter).to_have_text("0 local previews · Nothing sent")
-        expect(loc("#wa-bot-badge")).to_have_text("Automation active")
+        expect(loc("#wa-bot-badge")).to_have_text("No live automation")
         raw = "localStorage.getItem('sm-wa-local-threads')"
         before = page.evaluate(raw)
         page.evaluate("""() => {
@@ -64,7 +64,7 @@ with sync_playwright() as pw:
         expect(picker).to_have_value(template)
         expect(timeline).not_to_contain_text("Edited preview line 1")
         expect(meter).to_have_text("0 local previews · Nothing sent")
-        expect(loc("#wa-bot-badge")).to_have_text("Automation active")
+        expect(loc("#wa-bot-badge")).to_have_text("No live automation")
         assert page.evaluate(raw) == before
 
         page.evaluate("window.allowPreviewSave()")
@@ -85,6 +85,7 @@ with sync_playwright() as pw:
         sample.click()
         expect(meter).to_have_text("1 local preview · Nothing sent")
         expect(timeline).to_contain_text("Edited preview line 2")
+        expect(loc("#wa-bot-badge")).to_have_text("Test takeover on")
         expect(reply).to_have_value("")
         # The setup panel can attempt a harmless readiness GET; the fixture blocks it.
         assert all(call == ("GET", "http://localhost:4000/ready") for call in blocked), blocked
