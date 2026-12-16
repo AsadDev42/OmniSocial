@@ -21,6 +21,8 @@ Start with the [current A–Z revamp plan](REVAMP-ROADMAP.md) and the [owner flo
 | [ACTION INVENTORY](ACTION-INVENTORY.md) | Complete frontend action inventory, 3-group IA spine, No-Repeat Rule violation register, and state transition locks |
 | [Human touch](HUMAN-TOUCH.md) | Natural English (`/humanizer` copy standard), Two-Layer QA rules, visual direction, and paused creative audio notes |
 | [SKILLS](SKILLS.md) | Skills used, what they changed, and verification limits |
+| [DIAGRAMS](diagrams/README.md) | Editable Draw.io user flows, technical architecture, and 25-table SQLite ER diagrams |
+| [SPEC-KIT CONSTITUTION](../../.specify/memory/constitution.md) | Project constitution, feature specs, technical plans, and data model (`.specify/`) |
 | [COMPETITORS](COMPETITORS.md) | Direct competitors, specialist references, and product decisions |
 | [BUFFER PARITY](BUFFER-PARITY.md) | Complete feature-by-feature parity audit for Buffer (`buffer.com`) and `buffer.so` (multi-location scheduling), disk status, and `$0/mo` build plan |
 | [POSTIZ PARITY](POSTIZ-PARITY.md) | Complete 30-channel, AI Agents/MCP/CLI, and feature-by-feature parity audit for Postiz (`postiz.com`), disk status, and `$0/mo` build plan |
