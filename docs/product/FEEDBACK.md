@@ -82,3 +82,7 @@ Continue from the latest `main`. Address wrong navigation or broken flows, not j
 ### Dec 16: Reject generic UI and polish that leaves workflows broken
 
 Review the public website against current Buffer, Later, Hootsuite, and Metricool navigation, product examples, and limits. Do not copy their themes or advertise parity. Remove decorative labels, duplicated controls, generic copy, poor hierarchy, and false status when found. Follow real owner and first-visitor paths on phone and desktop. Use ten focused independent review lanes across waves; each needs a distinct scope and proof. Keep the final logo, app design system, and Calendar layout. Finish and merge verified chunks to current main without continuation timers.
+
+### Dec 16: Homepage quality compared with direct competitors
+
+Compare the first real visitor decision and visible product result, not decorative effects. Show a legible example post before feature directories, put the working draft editor within reach, and keep the final logo. Any unsupported proof, provider claim, or fake customer evidence is out of scope. See [homepage visual hierarchy](QA-HOMEPAGE-VISUAL-HIERARCHY.md).

@@ -676,3 +676,63 @@ main figure figcaption{gap:var(--space-3);margin-block-start:var(--space-2);font
     gap:var(--space-1);
   }
 }
+
+
+/* Homepage: the calendar task, not the surrounding app chrome, is the proof. */
+.marketing-home .home-intro {
+  gap:var(--space-5) clamp(1rem,5vw,5rem);
+  padding-block:clamp(1.5rem,3.25vw,3.25rem);
+}
+.marketing-home .home-intro .intro-copy h1 {
+  font-size:clamp(2.5rem,5.35vw,5rem);
+  text-wrap:balance;
+}
+.home-title-detail {
+  display:block;
+  margin-block-start:var(--space-2);
+  font-size:.63em;
+  line-height:1.1;
+  color:var(--press-accent);
+  font-style:italic;
+}
+.marketing-home .home-title-detail .home-motion-word:nth-of-type(1) { --word-delay:120ms; }
+.marketing-home .home-title-detail .home-motion-word:nth-of-type(2) { --word-delay:150ms; }
+.marketing-home .home-title-detail .home-motion-word:nth-of-type(3) { --word-delay:180ms; }
+.marketing-home .home-intro .intro-copy .row { margin-block:var(--space-5) var(--space-2); }
+.marketing-home .home-intro .intro-copy .small { margin:0; }
+.home-intro .proof-shot { padding:var(--space-2);background:var(--press-sheet); }
+.home-intro figure figcaption { padding-inline:var(--space-1); }
+.marketing-home .tryit {
+  margin-block-start:0;
+  padding-block-start:clamp(1.75rem,4vw,4rem);
+}
+@media(max-width:650px) {
+  .marketing-home .home-intro .intro-copy h1 { font-size:clamp(2.125rem,9.2vw,2.75rem); }
+  .marketing-home .home-intro .intro-copy .row { margin-block-start:var(--space-3); }
+}
+.marketing-home .home-intro .home-proof picture {
+  display:block;
+  overflow:hidden;
+  border:1px solid var(--press-rule);
+  border-radius:3px;
+}
+.marketing-home .home-intro .home-proof picture img { border:0;border-radius:0; }
+@media(min-width:521px) {
+  .marketing-home .home-intro .home-proof picture { aspect-ratio:2 / 1; }
+  .marketing-home .home-intro .home-proof picture img {
+    inline-size:128%;
+    max-inline-size:none;
+    transform:translate(-20%,-26%);
+  }
+}
+@media(max-width:520px) {
+  .marketing-home .home-intro .home-proof picture {
+    inline-size:100%;
+    aspect-ratio:4 / 3;
+  }
+  .marketing-home .home-intro .home-proof picture img {
+    block-size:100%;
+    object-fit:cover;
+    object-position:center 82%;
+  }
+}

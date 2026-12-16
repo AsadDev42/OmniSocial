@@ -100,7 +100,7 @@ with sync_playwright() as playwright:
         expect(item).to_contain_text('A studio update for next week')
         expect(item).to_contain_text('@pass43demo')
         page.goto(f"{ORIGIN}/OmniSocial/website/")
-        page.locator('main').get_by_role('link',name='Open OmniSocial',exact=True).first.click()
+        page.locator('header').get_by_role('link',name='Open OmniSocial',exact=True).first.click()
         expect(page.locator('#s-dashboard')).to_be_visible()
         expect(page.locator('#sync-text')).to_have_text('Local mode. Data stays in this browser.')
         assert not errors, errors
