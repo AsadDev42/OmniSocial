@@ -21,6 +21,7 @@ import { CartError, cartTotals, type CartService } from "./cart.service";
 import type { CatalogService } from "./catalog.service";
 import { formatMoney } from "./money";
 import { OrdersService } from "./orders.service";
+import { KeyedLock } from "../lib/keyed-lock";
 
 /** Sends one outbound text into a conversation (wired to the inbox). */
 export type FlowSender = (conversationId: string, body: string) => Promise<void>;
@@ -59,6 +60,7 @@ const CONFIRM_WORDS: ReadonlySet<string> = new Set([
 export class CheckoutFlowService {
   /** Runs after the customer has been told their order was placed (Automatic mode confirms here). */
   private onOrderPlaced?: (order: LocalOrder) => Promise<void>;
+  private readonly locks = new KeyedLock();
 
   setOnOrderPlaced(hook: (order: LocalOrder) => Promise<void>): void {
     this.onOrderPlaced = hook;
@@ -79,6 +81,10 @@ export class CheckoutFlowService {
    * the AI assistant.
    */
   async handleMessage(conversationId: string, waId: string, rawBody: string): Promise<boolean> {
+    return this.locks.run(conversationId, () => this.handleMessageLocked(conversationId, waId, rawBody));
+  }
+
+  private async handleMessageLocked(conversationId: string, waId: string, rawBody: string): Promise<boolean> {
     const input = rawBody.trim();
     if (!input) return false;
     const lower = input.toLowerCase();

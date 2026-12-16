@@ -1,4 +1,5 @@
 const { rollbackIfActive } = require('./sqlite-transactions');
+const asyncRoute = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 // Social connections (aik baar connect, marzi se disconnect) + Team workspaces
 // Usool:
 // - OAuth token kabhi frontend ko wapis nahi jata, database mein AES-256-GCM encrypted hai
@@ -67,16 +68,18 @@ async function readJsonCapped(res) {
   // poora bara jawab pehle memory mein nahi ata
   if (res && res.body && typeof res.body.getReader === 'function') {
     const reader = res.body.getReader(); const chunks = []; let total = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > 1000000) {
-        await reader.cancel().catch(() => {});
-        throw new Error('Provider ka jawab bohat bara hai');
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > 1000000) {
+          await reader.cancel().catch(() => {});
+          throw new Error('Provider ka jawab bohat bara hai');
+        }
+        chunks.push(Buffer.from(value));
       }
-      chunks.push(Buffer.from(value));
-    }
+    } finally { reader.releaseLock(); }
     try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { return {}; }
   }
   if (res && typeof res.text === 'function') {
@@ -193,15 +196,23 @@ function ensureWorkspace(db, userId) {
      ORDER BY w.id LIMIT 1`
   ).get(userId, userId);
   if (existing) return existing;
-  const user = db.prepare('SELECT email, name FROM users WHERE id = ?').get(userId);
-  const info = db.prepare('INSERT INTO workspaces (name, owner_id) VALUES (?, ?)')
-    .run('My workspace', userId);
-  const workspaceId = Number(info.lastInsertRowid);
-  db.prepare(
-    `INSERT INTO workspace_members (workspace_id, user_id, email, role, status, accepted_at)
-     VALUES (?, ?, ?, 'owner', 'active', datetime('now'))`
-  ).run(workspaceId, userId, user ? user.email : '');
-  audit(db, workspaceId, userId, 'workspace.created', 'My workspace');
+  db.exec('SAVEPOINT ensure_ws');
+  let workspaceId;
+  try {
+    const user = db.prepare('SELECT email, name FROM users WHERE id = ?').get(userId);
+    const info = db.prepare('INSERT INTO workspaces (name, owner_id) VALUES (?, ?)')
+      .run('My workspace', userId);
+    workspaceId = Number(info.lastInsertRowid);
+    db.prepare(
+      `INSERT INTO workspace_members (workspace_id, user_id, email, role, status, accepted_at)
+       VALUES (?, ?, ?, 'owner', 'active', datetime('now'))`
+    ).run(workspaceId, userId, user ? user.email : '');
+    audit(db, workspaceId, userId, 'workspace.created', 'My workspace');
+    db.exec('RELEASE ensure_ws');
+  } catch (e) {
+    try { db.exec('ROLLBACK TO ensure_ws'); db.exec('RELEASE ensure_ws'); } catch { /* ignore */ }
+    throw e;
+  }
   return db.prepare('SELECT * FROM workspaces WHERE id = ?').get(workspaceId);
 }
 
@@ -271,7 +282,8 @@ const publicConnection = (row) => ({
   last_checked_at: row.last_checked_at,
   last_refreshed_at: row.last_refreshed_at,
   updated_at: row.updated_at,
-  pending_reconnect: Boolean(row.state_hash) && row.status === 'connected',
+  pending_reconnect: Boolean(row.state_hash) && row.status === 'connected'
+    && Boolean(row.state_expires_at && row.state_expires_at > new Date().toISOString().slice(0, 19).replace('T', ' ')),
   expiry_state: expiryState(row),
   // Sach: BulkPublish mode mein token provider ke paas hai, expiry
   // bhi wahi sambhalta hai. Yahan se refresh tabhi ho sakta hai jab
@@ -302,15 +314,26 @@ function markExpired(db, row) {
 // Provider ka refresh endpoint env se ata hai (BULKPUBLISH_REFRESH_URL waghera),
 // code mein koi provider URL hardcode nahi. Endpoint na ho ya fail ho to
 // sirf yehi account reconnect_needed hota hai.
-async function refreshConnection(db, row, { key, fetchImpl = fetch, env = process.env } = {}) {
+async function refreshConnection(db, row, { key, fetchImpl = fetch, env = process.env, actorUserId } = {}) {
+  const actor = actorUserId ?? row.connected_by ?? null;
+  const startSnap = row.access_token_enc === undefined || row.token_expires_at === undefined || row.refresh_token_enc === undefined
+    ? db.prepare('SELECT refresh_token_enc, access_token_enc, token_expires_at FROM social_connections WHERE id = ?').get(row.id)
+    : null;
+  const snapRefresh = row.refresh_token_enc !== undefined ? row.refresh_token_enc : (startSnap?.refresh_token_enc ?? null);
+  const snapAccess = row.access_token_enc !== undefined ? row.access_token_enc : (startSnap?.access_token_enc ?? null);
+  const snapExpires = row.token_expires_at !== undefined ? row.token_expires_at : (startSnap?.token_expires_at ?? null);
   const refreshToken = decryptToken(row.refresh_token_enc, key);
   const rawUrl = providerEnv(row.provider, 'REFRESH_URL', env) || env.TOKEN_REFRESH_URL || '';
   const url = rawUrl && secretUrlOk(rawUrl) ? rawUrl : '';
   if (!refreshToken || !url) {
     const expAt = parseExpiry(row.token_expires_at);
-    if (expAt && expAt <= new Date()) {
-      db.prepare(`UPDATE social_connections SET status = 'reconnect_needed', updated_at = datetime('now') WHERE id = ? AND status = ? AND refresh_token_enc IS ?`).run(row.id, row.status, row.refresh_token_enc);
-      audit(db, row.workspace_id, row.connected_by, 'connection.reconnect_needed', `${row.platform} ${row.handle}`, 'Refresh route nahi mila');
+    if ((expAt && expAt <= new Date()) || (row.token_expires_at && !expAt)) {
+      const upd = db.prepare(`UPDATE social_connections SET status = 'reconnect_needed', last_checked_at = datetime('now'), updated_at = datetime('now')
+        WHERE id = ? AND status = ? AND refresh_token_enc IS ? AND access_token_enc IS ? AND token_expires_at IS ?`)
+        .run(row.id, row.status, snapRefresh, snapAccess, snapExpires);
+      if (upd.changes) {
+        audit(db, row.workspace_id, actor, 'connection.reconnect_needed', `${row.platform} ${row.handle}`, 'Refresh route nahi mila');
+      }
       return { ok: false, refreshed: false, status: 'reconnect_needed',
         note: 'Token ki expiry guzar gayi hai aur refresh ka rasta nahi hai, dobara connect karo' };
     }
@@ -423,34 +446,36 @@ async function refreshConnection(db, row, { key, fetchImpl = fetch, env = proces
     // account connected nahi rehta aur scheduler har minute provider
     // ko nahi maarta, reconnect saaf mangta hai
     const newExp = parseExpiry(expiresAt);
-    if (newExp && newExp <= new Date()) {
-      db.prepare(`UPDATE social_connections SET status = 'reconnect_needed',
+    if ((newExp && newExp <= new Date()) || (expiresAt && !newExp)) {
+      const updExp = db.prepare(`UPDATE social_connections SET status = 'reconnect_needed',
         last_checked_at = datetime('now'), updated_at = datetime('now')
-        WHERE id = ? AND status = ? AND refresh_token_enc IS ?`)
-        .run(row.id, row.status, row.refresh_token_enc);
-      audit(db, row.workspace_id, row.connected_by, 'connection.reconnect_needed',
-        `${row.platform} ${row.handle}`, 'Refresh par bhi expiry guzri hui ayi');
+        WHERE id = ? AND status = ? AND refresh_token_enc IS ? AND access_token_enc IS ? AND token_expires_at IS ?`)
+        .run(row.id, row.status, snapRefresh, snapAccess, snapExpires);
+      if (updExp.changes) {
+        audit(db, row.workspace_id, actor, 'connection.reconnect_needed',
+          `${row.platform} ${row.handle}`, 'Refresh par bhi expiry guzri hui ayi');
+      }
       return { ok: false, status: 'reconnect_needed',
         note: 'Provider ne guzri hui expiry bheji, dobara connect karo' };
     }
     // Cycle 10 (276): refresh chaltay hue disconnect ho jaye to naya
     // token wapis zinda nahi hota. Update sirf tab jab haal aur purana
-    // refresh token waisa hi ho jaisa refresh shuru honay par tha.
+    // refresh/access token aur expiry waisi hi ho jaisi refresh shuru honay par thi.
     const upd = db.prepare(
       `UPDATE social_connections SET access_token_enc = ?, refresh_token_enc = COALESCE(?, refresh_token_enc),
        token_expires_at = ?, scopes = ?, external_account_id = ?, status = 'connected', last_refreshed_at = datetime('now'),
        last_checked_at = datetime('now'), updated_at = datetime('now')
-       WHERE id = ? AND status = ? AND refresh_token_enc IS ?`
+       WHERE id = ? AND status = ? AND refresh_token_enc IS ? AND access_token_enc IS ? AND token_expires_at IS ?`
     ).run(encryptToken(data.access_token, key),
       typeof data.refresh_token === 'string' && data.refresh_token
         ? encryptToken(data.refresh_token, key) : null,
-      expiresAt, refreshScopes, refreshExternalId, row.id, row.status, row.refresh_token_enc); // Cycle 28 (719)
+      expiresAt ?? null, refreshScopes, refreshExternalId, row.id, row.status, snapRefresh, snapAccess, snapExpires); // Cycle 28 (719)
     if (!upd.changes) {
       const cur = db.prepare('SELECT status FROM social_connections WHERE id = ?').get(row.id);
       return { ok: false, status: cur ? cur.status : 'disconnected',
         note: 'Connection beech mein badal gaya, naya token save nahi kiya' };
     }
-    audit(db, row.workspace_id, row.connected_by, 'connection.refreshed', `${row.platform} ${row.handle}`);
+    audit(db, row.workspace_id, actor, 'connection.refreshed', `${row.platform} ${row.handle}`);
     return { ok: true, refreshed: true, status: 'connected' };
   } catch (e) {
     // Cycle 9 (256): token abhi valid ho aur provider aik dafa jawab na
@@ -459,12 +484,23 @@ async function refreshConnection(db, row, { key, fetchImpl = fetch, env = proces
     const expAt = parseExpiry(row.token_expires_at);
     const stillValid = expAt && expAt > new Date();
     if (stillValid) {
-      db.prepare(`UPDATE social_connections SET last_checked_at = datetime('now'), updated_at = datetime('now') WHERE id = ? AND status = ? AND refresh_token_enc IS ?`).run(row.id, row.status, row.refresh_token_enc);
-      audit(db, row.workspace_id, row.connected_by, 'connection.refresh_failed', `${row.platform} ${row.handle}`, e.message + ' (save shuda expiry abhi guzri nahi, connected raha)');
+      const updValid = db.prepare(`UPDATE social_connections SET last_checked_at = datetime('now'), updated_at = datetime('now')
+        WHERE id = ? AND status = ? AND refresh_token_enc IS ? AND access_token_enc IS ? AND token_expires_at IS ?`)
+        .run(row.id, row.status, snapRefresh, snapAccess, snapExpires);
+      if (updValid.changes) {
+        audit(db, row.workspace_id, actor, 'connection.refresh_failed', `${row.platform} ${row.handle}`, e.message + ' (save shuda expiry abhi guzri nahi, connected raha)');
+      }
       return { ok: false, refreshed: false, status: 'connected', note: 'Refresh nahi hua. Save shuda expiry abhi guzri nahi hai, is liye account connected rakha hai, lekin provider se tasdeeq nahi hui.' };
     }
-    db.prepare(`UPDATE social_connections SET status = 'reconnect_needed', last_checked_at = datetime('now'), updated_at = datetime('now') WHERE id = ? AND status = ? AND refresh_token_enc IS ?`).run(row.id, row.status, row.refresh_token_enc);
-    audit(db, row.workspace_id, row.connected_by, 'connection.refresh_failed', `${row.platform} ${row.handle}`, e.message);
+    const updFail = db.prepare(`UPDATE social_connections SET status = 'reconnect_needed', last_checked_at = datetime('now'), updated_at = datetime('now')
+      WHERE id = ? AND status = ? AND refresh_token_enc IS ? AND access_token_enc IS ? AND token_expires_at IS ?`)
+      .run(row.id, row.status, snapRefresh, snapAccess, snapExpires);
+    if (!updFail.changes) {
+      const cur = db.prepare('SELECT status FROM social_connections WHERE id = ?').get(row.id);
+      return { ok: false, status: cur ? cur.status : 'disconnected',
+        note: 'Connection beech mein badal gaya, stale refresh fail ignore kiya' };
+    }
+    audit(db, row.workspace_id, actor, 'connection.refresh_failed', `${row.platform} ${row.handle}`, e.message);
     return { ok: false, status: 'reconnect_needed' };
   }
 }
@@ -479,11 +515,10 @@ async function refreshDueConnections(db, opts = {}) {
      AND token_expires_at IS NOT NULL`
   ).all().filter((r) => {
     const e = parseExpiry(r.token_expires_at);
-    if (!e) return true; // Cycle 18 (483): kharab expiry refresh/reconnect par jati hai
-    if (e.getTime() > soon) return false;
+    if (e && e.getTime() > soon) return false;
     // Cycle 9 (256): fail honay ke baad 1 ghanta ruk kar dobara try,
-    // har minute provider ko nahi marna (expire ho chuka ho to foran)
-    if (e.getTime() > Date.now() && r.last_checked_at) {
+    // har minute provider ko nahi marna (malformed expiry par bhi backoff)
+    if ((!e || e.getTime() > Date.now()) && r.last_checked_at) {
       const checked = parseExpiry(r.last_checked_at);
       // Cycle 34 (847): mustaqbil ka last_checked_at refresh nahi rokta
       if (checked && checked.getTime() <= Date.now() + 60000
@@ -685,7 +720,7 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
   // (a) provider reference: token provider (BulkPublish) ke paas rehta hai,
   //     hum sirf external_account_id save karte hain
   // (b) direct token: access/refresh token encrypted save hota hai, kabhi wapis nahi jata
-  app.post('/api/connections/complete', requireAuth, async (req, res) => {
+  app.post('/api/connections/complete', requireAuth, asyncRoute(async (req, res) => {
     if (!queryKeysOk(req, [])) return badQuery(res); // Cycle 28 (712)
     if (unknownBody(req.body, ['connection_id', 'state', 'external_account_id', 'access_token', 'refresh_token', 'scopes', 'expires_in', 'token_expires_at' /* client expiry jaan boojh kar ignore hoti hai, provider wali lagti hai */])) return res.status(400).json({ error: 'Ye field nahi chalta' }); // Cycle 25 (662)
     const id = strictId(req.body.connection_id);
@@ -826,6 +861,7 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
           || trueLike35(vdata.success)
           || ['connected', 'active', 'verified', 'live'].includes(
             String(vdata.status || '').trim().toLowerCase()))
+          || providerFalseLike(vdata.ok)
           || providerFalseLike(vdata.connected) // Cycle 33 (834): ok:'true' bhi asal tasdeeq hai
             || providerFalseLike(vdata.success) // Cycle 32 (802)
             || !providerStatusOk(vdata.status) // Cycle 23 (605)
@@ -932,6 +968,14 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
         status: row.status,
       });
     }
+    // Post-await authorization re-check (closes 15s verify TOCTOU on logout/demotion)
+    let authStillValid = false;
+    requireAuth(req, res, () => { authStillValid = true; });
+    if (!authStillValid) return;
+    const postRole = memberRole(db, row.workspace_id, req.userId);
+    if (!postRole || ROLE_RANK[postRole] < ROLE_RANK.admin) {
+      return res.status(403).json({ error: 'Connect karne ki ijazat nahi hai' });
+    }
     db.prepare(
       `UPDATE social_connections SET status = 'connected', connected_by = ?, state_hash = NULL, state_expires_at = NULL,
        external_account_id = ?, access_token_enc = ?, refresh_token_enc = ?,
@@ -954,8 +998,8 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
     }
     audit(db, row.workspace_id, req.userId, 'connection.connected', `${row.platform} ${row.handle}`,
       req.body.access_token ? 'Direct token encrypted save' : 'Provider reference save, token provider ke paas');
-    res.json({ connection: publicConnection(db.prepare('SELECT * FROM social_connections WHERE id = ?').get(id)) });
-  });
+    res.json({ connection: publicConnection(db.prepare(connectionWithPolicy + ' WHERE c.id = ?').get(id)) });
+  }));
 
   const ownConnection = (req, res, minRole = 'admin') => {
     const connId = strictId(req.params.id);
@@ -1016,7 +1060,7 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
        updated_at = datetime('now') WHERE id = ?`
     ).run(row.id);
     audit(db, row.workspace_id, req.userId, 'connection.disconnected', `${row.platform} ${row.handle}`, 'Token delete kar diya');
-    res.json({ ok: true, connection: publicConnection(db.prepare('SELECT * FROM social_connections WHERE id = ?').get(row.id)) });
+    res.json({ ok: true, connection: publicConnection(db.prepare(connectionWithPolicy + ' WHERE c.id = ?').get(row.id)) });
   });
 
   app.get('/api/connections/direct/capabilities', requireAuth, (req, res) => {
@@ -1083,16 +1127,16 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
     res.status(existing ? 200 : 201).json({ ok: true, connection: publicConnection(saved) });
   });
 
-  app.post('/api/connections/:id/refresh', requireAuth, async (req, res) => {
+  app.post('/api/connections/:id/refresh', requireAuth, asyncRoute(async (req, res) => {
     if (!queryKeysOk(req, []) || unknownBody(req.body, [])) return badQuery(res); // Cycle 27 (698)
     const row = ownConnection(req, res);
     if (!row) return;
     if (row.status === 'disconnected') return res.status(400).json({ error: 'Ye account disconnected hai, pehle connect karo' });
     // Cycle 16 (445): pending connect refresh se connected nahi banta
     if (row.status === 'pending') return res.status(400).json({ error: 'Connect adhoora hai, pehle connect mukammal karo' });
-    const result = await refreshConnection(db, row, { key, fetchImpl });
-    res.json({ ...result, connection: publicConnection(db.prepare('SELECT * FROM social_connections WHERE id = ?').get(row.id)) });
-  });
+    const result = await refreshConnection(db, row, { key, fetchImpl, actorUserId: req.userId });
+    res.json({ ...result, connection: publicConnection(db.prepare(connectionWithPolicy + ' WHERE c.id = ?').get(row.id)) });
+  }));
 
   // ---------- Workspaces aur team ----------
   app.get('/api/workspaces', requireAuth, (req, res) => {
@@ -1196,6 +1240,7 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
       db.prepare(`UPDATE posts SET workspace_id = NULL, approved_by = NULL,
         status = CASE WHEN status = 'ready' THEN 'draft' ELSE status END
         WHERE workspace_id = ?`).run(ctx.ws.id);
+      try { db.prepare('DELETE FROM whatsapp_thread_meta WHERE workspace_id = ?').run(ctx.ws.id); } catch { /* older DB */ }
       db.prepare('DELETE FROM workspaces WHERE id = ?').run(ctx.ws.id);
       db.exec('RELEASE ws_delete');
     } catch (e) { db.exec('ROLLBACK TO ws_delete'); db.exec('RELEASE ws_delete'); throw e; }
@@ -1208,33 +1253,37 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
 
   app.post('/api/workspaces/:id/leave', requireAuth, (req, res) => {
     if (!queryKeysOk(req, []) || unknownBody(req.body, [])) return badQuery(res); // Cycle 27 (698)
-    const ctx = workspaceFor(req, res, 'viewer');
-    if (!ctx) return;
-    if (ctx.role === 'owner') {
-      const owners = db.prepare(
-        `SELECT COUNT(*) c FROM workspace_members WHERE workspace_id = ? AND role = 'owner' AND status = 'active'`
-      ).get(ctx.ws.id).c;
-      if (owners <= 1) return res.status(400).json({ error: 'You are the only owner. Promote another owner before leaving.' });
-    }
-    // Cycle 16 (446): janay walay ke share link bhi band hotay hain
-    revokeIssuedWorkspaceShares(req.userId, ctx.ws.id);
-    // Cycle 17 (450/451): owner jaye to owner_id baqi owner par, aur us ke
-    // connect kiye account team ke paas chaltay nahi rehtay
-    if (ctx.ws.owner_id === req.userId) {
-      const nextOwner = db.prepare(
-        `SELECT user_id FROM workspace_members WHERE workspace_id = ? AND role = 'owner'
-         AND status = 'active' AND user_id IS NOT NULL AND user_id != ? ORDER BY id LIMIT 1`)
-        .get(ctx.ws.id, req.userId);
-      if (nextOwner) db.prepare('UPDATE workspaces SET owner_id = ? WHERE id = ?')
-        .run(nextOwner.user_id, ctx.ws.id);
-    }
-    db.prepare(`UPDATE social_connections SET status = 'disconnected', access_token_enc = NULL,
-      refresh_token_enc = NULL, external_account_id = '', state_hash = NULL,
-      state_expires_at = NULL, token_expires_at = NULL, scopes = '', connected_at = NULL
-      WHERE workspace_id = ? AND connected_by = ?`).run(ctx.ws.id, req.userId);
-    db.prepare('DELETE FROM workspace_members WHERE workspace_id = ? AND user_id = ?').run(ctx.ws.id, req.userId);
-    audit(db, ctx.ws.id, req.userId, 'team.left', ctx.ws.name);
-    res.json({ ok: true, left: true });
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const ctx = workspaceFor(req, res, 'viewer');
+      if (!ctx) return;
+      if (ctx.role === 'owner') {
+        const owners = db.prepare(
+          `SELECT COUNT(*) c FROM workspace_members WHERE workspace_id = ? AND role = 'owner' AND status = 'active'`
+        ).get(ctx.ws.id).c;
+        if (owners <= 1) return res.status(400).json({ error: 'You are the only owner. Promote another owner before leaving.' });
+      }
+      // Cycle 16 (446): janay walay ke share link bhi band hotay hain
+      revokeIssuedWorkspaceShares(req.userId, ctx.ws.id);
+      // Cycle 17 (450/451): owner jaye to owner_id baqi owner par, aur us ke
+      // connect kiye account team ke paas chaltay nahi rehtay
+      if (ctx.ws.owner_id === req.userId) {
+        const nextOwner = db.prepare(
+          `SELECT user_id FROM workspace_members WHERE workspace_id = ? AND role = 'owner'
+           AND status = 'active' AND user_id IS NOT NULL AND user_id != ? ORDER BY id LIMIT 1`)
+          .get(ctx.ws.id, req.userId);
+        if (nextOwner) db.prepare('UPDATE workspaces SET owner_id = ? WHERE id = ?')
+          .run(nextOwner.user_id, ctx.ws.id);
+      }
+      db.prepare(`UPDATE social_connections SET status = 'disconnected', access_token_enc = NULL,
+        refresh_token_enc = NULL, external_account_id = '', state_hash = NULL,
+        state_expires_at = NULL, token_expires_at = NULL, scopes = '', connected_at = NULL
+        WHERE workspace_id = ? AND connected_by = ?`).run(ctx.ws.id, req.userId);
+      db.prepare('DELETE FROM workspace_members WHERE workspace_id = ? AND user_id = ?').run(ctx.ws.id, req.userId);
+      audit(db, ctx.ws.id, req.userId, 'team.left', ctx.ws.name);
+      db.exec('COMMIT');
+      res.json({ ok: true, left: true });
+    } finally { rollbackIfActive(db); }
   });
 
   app.get('/api/workspaces/:id/members', requireAuth, (req, res) => {
@@ -1362,64 +1411,73 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
   app.put('/api/workspaces/:id/members/:memberId', requireAuth, (req, res) => {
     if (!queryKeysOk(req, [])) return badQuery(res); // Cycle 28 (712)
     if (unknownBody(req.body, ['role','primary','from_role']) || (req.body.primary!==undefined && typeof req.body.primary!=='boolean')) return res.status(400).json({ error: 'Ye field nahi chalta, sirf role bhejo' }); // Cycle 25 (662)
-    const ctx = workspaceFor(req, res, 'owner');
-    if (!ctx) return;
     const role = typeof req.body.role === 'string' ? req.body.role.trim().toLowerCase() : req.body.role; // Cycle 23 (604) + Cycle 38 (926)
     if (typeof role !== 'string' || !ROLES.includes(role) || (req.body.primary===true && role!=='owner'))
       return res.status(400).json({ error: 'Choose a valid workspace role.' });
-    const member = db.prepare('SELECT * FROM workspace_members WHERE id = ? AND workspace_id = ?')
-      .get(strictId(req.params.memberId) || -1, ctx.ws.id);
-    if (!member) return res.status(404).json({ error: 'Workspace member not found.' });
-    const isPrimary = ctx.ws.owner_id === req.userId;
-    if (!isPrimary && (req.body.primary === true
-        || (role === 'owner' && req.body.primary !== false)
-        || (member.user_id && member.user_id === ctx.ws.owner_id))) {
-      return res.status(403).json({ error: 'Only the primary owner can transfer primary ownership or change the primary owner’s role.' });
-    }
-    if (req.body.from_role!==undefined && req.body.from_role!==member.role)
-      return res.status(409).json({error:'This member’s role changed. Refresh before making another change.'});
-    // Cycle 5: invite wala banda owner nahi banta jab tak join na kar le,
-    // warna workspace ka owner_id puranay owner par atka rehta tha
-    if (role === 'owner' && member.status !== 'active') {
-      return res.status(400).json({ error: 'The member must accept their invitation before becoming an owner.' });
-    }
-    if (member.role === 'owner' && role !== 'owner') {
-      const owners = db.prepare(
-        `SELECT COUNT(*) c FROM workspace_members WHERE workspace_id = ? AND role = 'owner' AND status = 'active'`
-      ).get(ctx.ws.id).c;
-      if (owners <= 1) return res.status(400).json({ error: 'Promote another owner before changing the only owner’s role.' });
-    }
-    db.prepare('UPDATE workspace_members SET role = ? WHERE id = ?').run(role, member.id);
-    // Cycle 18 (496): admin se neeche janay walay ke connect kiye
-    // account aur viewer banay walay ke share link chaltay nahi rehtay
-    if (member.user_id && ROLE_RANK[role] < ROLE_RANK.admin
-        && ROLE_RANK[member.role] >= ROLE_RANK.admin) {
-      db.prepare(`UPDATE social_connections SET status = 'disconnected',
-        access_token_enc = NULL, refresh_token_enc = NULL, external_account_id = '',
-        state_hash = NULL, state_expires_at = NULL, token_expires_at = NULL,
-        scopes = '', connected_at = NULL
-        WHERE workspace_id = ? AND connected_by = ?`).run(ctx.ws.id, member.user_id);
-    }
-    if (member.user_id && role === 'viewer' && member.role !== 'viewer') {
-      revokeIssuedWorkspaceShares(member.user_id, ctx.ws.id);
-    }
-    // Cycle 6 (205): owner neeche jaye aur owner_id usi par tha to
-    // baqi owner par le jao, scheduler guard puranay ko na dekhe
-    if (member.role === 'owner' && role !== 'owner' && ctx.ws.owner_id === member.user_id) {
-      const nextOwner = db.prepare(
-        `SELECT user_id FROM workspace_members WHERE workspace_id = ? AND role = 'owner' AND status = 'active' AND user_id IS NOT NULL ORDER BY id LIMIT 1`
-      ).get(ctx.ws.id);
-      if (nextOwner) db.prepare('UPDATE workspaces SET owner_id = ? WHERE id = ?').run(nextOwner.user_id, ctx.ws.id);
-    }
-    // Legacy clients omit primary and historically transfer it. New clients
-    // choose co-owner or primary owner explicitly instead of conflating them.
-    if (isPrimary && role === 'owner' && member.user_id && req.body.primary!==false) {
-      db.prepare('UPDATE workspaces SET owner_id = ? WHERE id = ?').run(member.user_id, ctx.ws.id);
-    }
-    audit(db, ctx.ws.id, req.userId, 'team.role_changed', member.email,
-      req.body.primary===true?'Made primary owner':`${member.role} to ${role}`);
-    const owner_id=db.prepare('SELECT owner_id FROM workspaces WHERE id=?').get(ctx.ws.id).owner_id;
-    res.json({ ok: true, owner_id, member: { id: member.id, email: member.email, role } });
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const ctx = workspaceFor(req, res, 'owner');
+      if (!ctx) return;
+      const member = db.prepare('SELECT * FROM workspace_members WHERE id = ? AND workspace_id = ?')
+        .get(strictId(req.params.memberId) || -1, ctx.ws.id);
+      if (!member) return res.status(404).json({ error: 'Workspace member not found.' });
+      const isPrimary = ctx.ws.owner_id === req.userId;
+      if (!isPrimary && (req.body.primary === true
+          || (role === 'owner' && req.body.primary !== false)
+          || (member.user_id && member.user_id === ctx.ws.owner_id))) {
+        return res.status(403).json({ error: 'Only the primary owner can transfer primary ownership or change the primary owner’s role.' });
+      }
+      if (req.body.from_role!==undefined && req.body.from_role!==member.role)
+        return res.status(409).json({error:'This member’s role changed. Refresh before making another change.'});
+      // Cycle 5: invite wala banda owner nahi banta jab tak join na kar le,
+      // warna workspace ka owner_id puranay owner par atka rehta tha
+      if (role === 'owner' && member.status !== 'active') {
+        return res.status(400).json({ error: 'The member must accept their invitation before becoming an owner.' });
+      }
+      if (member.role === 'owner' && role !== 'owner') {
+        const owners = db.prepare(
+          `SELECT COUNT(*) c FROM workspace_members WHERE workspace_id = ? AND role = 'owner' AND status = 'active'`
+        ).get(ctx.ws.id).c;
+        if (owners <= 1) return res.status(400).json({ error: 'Promote another owner before changing the only owner’s role.' });
+      }
+      if (member.status === 'invited' && role !== member.role) {
+        db.prepare('UPDATE workspace_members SET role = ?, invite_revision = ? WHERE id = ?')
+          .run(role, crypto.randomUUID(), member.id);
+      } else {
+        db.prepare('UPDATE workspace_members SET role = ? WHERE id = ?').run(role, member.id);
+      }
+      // Cycle 18 (496): admin se neeche janay walay ke connect kiye
+      // account aur viewer banay walay ke share link chaltay nahi rehtay
+      if (member.user_id && ROLE_RANK[role] < ROLE_RANK.admin
+          && ROLE_RANK[member.role] >= ROLE_RANK.admin) {
+        db.prepare(`UPDATE social_connections SET status = 'disconnected',
+          access_token_enc = NULL, refresh_token_enc = NULL, external_account_id = '',
+          state_hash = NULL, state_expires_at = NULL, token_expires_at = NULL,
+          scopes = '', connected_at = NULL
+          WHERE workspace_id = ? AND connected_by = ?`).run(ctx.ws.id, member.user_id);
+      }
+      if (member.user_id && role === 'viewer' && member.role !== 'viewer') {
+        revokeIssuedWorkspaceShares(member.user_id, ctx.ws.id);
+      }
+      // Cycle 6 (205): owner neeche jaye aur owner_id usi par tha to
+      // baqi owner par le jao, scheduler guard puranay ko na dekhe
+      if (member.role === 'owner' && role !== 'owner' && ctx.ws.owner_id === member.user_id) {
+        const nextOwner = db.prepare(
+          `SELECT user_id FROM workspace_members WHERE workspace_id = ? AND role = 'owner' AND status = 'active' AND user_id IS NOT NULL ORDER BY id LIMIT 1`
+        ).get(ctx.ws.id);
+        if (nextOwner) db.prepare('UPDATE workspaces SET owner_id = ? WHERE id = ?').run(nextOwner.user_id, ctx.ws.id);
+      }
+      // Legacy clients omit primary and historically transfer it. New clients
+      // choose co-owner or primary owner explicitly instead of conflating them.
+      if (isPrimary && role === 'owner' && member.user_id && req.body.primary!==false) {
+        db.prepare('UPDATE workspaces SET owner_id = ? WHERE id = ?').run(member.user_id, ctx.ws.id);
+      }
+      audit(db, ctx.ws.id, req.userId, 'team.role_changed', member.email,
+        req.body.primary===true?'Made primary owner':`${member.role} to ${role}`);
+      const owner_id=db.prepare('SELECT owner_id FROM workspaces WHERE id=?').get(ctx.ws.id).owner_id;
+      db.exec('COMMIT');
+      res.json({ ok: true, owner_id, member: { id: member.id, email: member.email, role } });
+    } finally { rollbackIfActive(db); }
   });
 
   app.delete('/api/workspaces/:id/invitations/:memberId', requireAuth, (req, res) => {
@@ -1453,28 +1511,32 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
 
   app.delete('/api/workspaces/:id/members/:memberId', requireAuth, (req, res) => {
     if (!queryKeysOk(req, []) || unknownBody(req.body, [])) return badQuery(res); // Cycle 27 (698)
-    const ctx = workspaceFor(req, res, 'admin');
-    if (!ctx) return;
-    const member = db.prepare('SELECT * FROM workspace_members WHERE id = ? AND workspace_id = ?')
-      .get(strictId(req.params.memberId) || -1, ctx.ws.id);
-    if (!member) return res.status(404).json({ error: 'Workspace member not found.' });
-    if (member.user_id && member.user_id === ctx.ws.owner_id && ctx.ws.owner_id !== req.userId) {
-      return res.status(403).json({ error: 'Only the primary owner can change or remove the primary owner.' });
-    }
-    if (member.role === 'owner') return res.status(400).json({ error: 'An owner must change roles or leave voluntarily.' });
-    if (ctx.role === 'admin' && member.role === 'admin') {
-      return res.status(403).json({ error: 'Only an owner can remove another admin.' });
-    }
-    if (member.user_id) revokeIssuedWorkspaceShares(member.user_id, ctx.ws.id); // Cycle 16 (446)
-    // Cycle 17 (451): nikale gaye member ke account bhi band hotay hain
-    if (member.user_id) db.prepare(`UPDATE social_connections SET status = 'disconnected',
-      access_token_enc = NULL, refresh_token_enc = NULL, external_account_id = '',
-      state_hash = NULL, state_expires_at = NULL, token_expires_at = NULL, scopes = '',
-      connected_at = NULL WHERE workspace_id = ? AND connected_by = ?`)
-      .run(ctx.ws.id, member.user_id);
-    db.prepare('DELETE FROM workspace_members WHERE id = ?').run(member.id);
-    audit(db, ctx.ws.id, req.userId, 'team.removed', member.email, member.role);
-    res.json({ ok: true });
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const ctx = workspaceFor(req, res, 'admin');
+      if (!ctx) return;
+      const member = db.prepare('SELECT * FROM workspace_members WHERE id = ? AND workspace_id = ?')
+        .get(strictId(req.params.memberId) || -1, ctx.ws.id);
+      if (!member) return res.status(404).json({ error: 'Workspace member not found.' });
+      if (member.user_id && member.user_id === ctx.ws.owner_id && ctx.ws.owner_id !== req.userId) {
+        return res.status(403).json({ error: 'Only the primary owner can change or remove the primary owner.' });
+      }
+      if (member.role === 'owner') return res.status(400).json({ error: 'An owner must change roles or leave voluntarily.' });
+      if (ctx.role === 'admin' && member.role === 'admin') {
+        return res.status(403).json({ error: 'Only an owner can remove another admin.' });
+      }
+      if (member.user_id) revokeIssuedWorkspaceShares(member.user_id, ctx.ws.id); // Cycle 16 (446)
+      // Cycle 17 (451): nikale gaye member ke account bhi band hotay hain
+      if (member.user_id) db.prepare(`UPDATE social_connections SET status = 'disconnected',
+        access_token_enc = NULL, refresh_token_enc = NULL, external_account_id = '',
+        state_hash = NULL, state_expires_at = NULL, token_expires_at = NULL, scopes = '',
+        connected_at = NULL WHERE workspace_id = ? AND connected_by = ?`)
+        .run(ctx.ws.id, member.user_id);
+      db.prepare('DELETE FROM workspace_members WHERE id = ?').run(member.id);
+      audit(db, ctx.ws.id, req.userId, 'team.removed', member.email, member.role);
+      db.exec('COMMIT');
+      res.json({ ok: true });
+    } finally { rollbackIfActive(db); }
   });
 
   app.get('/api/workspaces/:id/audit', requireAuth, (req, res) => {

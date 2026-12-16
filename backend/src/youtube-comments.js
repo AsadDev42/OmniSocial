@@ -9,10 +9,12 @@ const PAGE_SIZE = 25;
 const MAX_BYTES = 2 * 1024 * 1024;
 const TIMEOUT_MS = 8000;
 
+const asyncRoute = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
 function config(env) {
   if (env.OMNI_YOUTUBE_COMMENTS_ENABLED !== '1') return null;
   const key = String(env.OMNI_YOUTUBE_COMMENTS_KEY || '').trim();
-  const id = String(env.OMNI_YOUTUBE_COMMENTS_USER_ID || '');
+  const id = String(env.OMNI_YOUTUBE_COMMENTS_USER_ID || '').trim();
   const videos = String(env.OMNI_YOUTUBE_COMMENTS_VIDEO_IDS || '').split(',').map(value => value.trim());
   if (!/^[A-Za-z0-9_-]{8,200}$/.test(key) || !/^[1-9]\d{0,14}$/.test(id)
       || videos.length > 25 || !videos.every(value => VIDEO_ID.test(value))) return null;
@@ -115,7 +117,7 @@ function registerYouTubeComments(app, { requireAuth, limit, env = process.env, f
     if (!enabled.videos.has(videoId))
       return fail(res, 404, 'youtube_video_not_configured', 'This video is not configured for comments on this server.');
     next();
-  }, limit, async (req, res, next) => {
+  }, limit, asyncRoute(async (req, res, next) => {
     // API key + video ID can be more permissive than an operator's allowlist.
     // Verify each video's current public status before requesting comments.
     const videoId = req.query.video_id;
@@ -136,7 +138,7 @@ function registerYouTubeComments(app, { requireAuth, limit, env = process.env, f
     } catch (error) {
       return failLookup(res, error);
     }
-  }, requireAuth, async (req, res, next) => {
+  }), requireAuth, asyncRoute(async (req, res, next) => {
     const videoId = req.query.video_id;
     const url = new URL(COMMENTS_ENDPOINT);
     url.search = new URLSearchParams({
@@ -161,7 +163,7 @@ function registerYouTubeComments(app, { requireAuth, limit, env = process.env, f
     } catch (error) {
       return failLookup(res, error);
     }
-  }, requireAuth, (_req, res) => res.json(res.locals.youtubeComments));
+  }), requireAuth, (_req, res) => res.json(res.locals.youtubeComments));
 }
 
 module.exports = { registerYouTubeComments };

@@ -537,8 +537,12 @@ export class AssistantService {
     if (await this.getDraftMode()) return;
     const covered = (await this.getAutoSend(draft.conversationId)) || (await this.getAutoReplyAll());
     if (!covered) return;
+    // Re-read fresh conversation state: an owner may have enabled human takeover
+    // while STT/LLM generation was in flight. Never auto-send or unmute a muted chat.
+    const latestConv = await this.deps.repos.conversations.findById(draft.conversationId);
+    if (!latestConv || latestConv.botMuted) return;
     try {
-      await this.deliverDraft(draft);
+      await this.deliverDraft(draft, { isAutoSend: true });
     } catch (err) {
       // Voice synthesis is the fragile step: degrade to a pending text draft
       // (the spec's failure rule) instead of losing the reply entirely.
@@ -570,12 +574,18 @@ export class AssistantService {
   }
 
   /** Performs the actual send for a draft and marks it sent. */
-  private async deliverDraft(draft: AiDraft): Promise<AiDraft> {
+  private async deliverDraft(draft: AiDraft, options?: { isAutoSend?: boolean }): Promise<AiDraft> {
     let sentMessageId: string | undefined;
     if (draft.kind === "voice_reply") {
-      sentMessageId = await this.sendVoiceReply(draft);
+      sentMessageId = await this.sendVoiceReply(draft, options);
     } else {
-      const message = await this.deps.inbox.sendMessage(draft.conversationId, draft.text);
+      if (options?.isAutoSend) {
+        const fresh = await this.deps.repos.conversations.findById(draft.conversationId);
+        if (!fresh || fresh.botMuted) return draft;
+      }
+      const message = await this.deps.inbox.sendMessage(draft.conversationId, draft.text, {
+        preserveBotMuted: Boolean(options?.isAutoSend),
+      });
       if (!message) throw new AiError("not_found", 404, "Conversation not found for this draft");
       sentMessageId = message.id;
     }
@@ -592,8 +602,14 @@ export class AssistantService {
   }
 
   /** TTS -> temp file -> adapter upload -> voice note send. */
-  private async sendVoiceReply(draft: AiDraft): Promise<string> {
+  private async sendVoiceReply(draft: AiDraft, options?: { isAutoSend?: boolean }): Promise<string> {
     const { audio, mimeType } = await this.deps.providers.tts.synthesize(draft.text);
+    if (options?.isAutoSend) {
+      const fresh = await this.deps.repos.conversations.findById(draft.conversationId);
+      if (!fresh || fresh.botMuted) {
+        throw new AiError("conflict", 409, "Conversation muted for human takeover");
+      }
+    }
     const filePath = path.join(tmpdir(), `wat-tts-${randomUUID()}.ogg`);
     await writeFile(filePath, audio);
     try {

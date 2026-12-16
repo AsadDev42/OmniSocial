@@ -20,10 +20,13 @@ function configure(config) {
   };
 }
 
+const CANONICAL_ID = /^[1-9]\d{0,14}$/;
 function defaultLimiter(db, max = 10, windowMs = 60 * 1000) {
   return (req, res, next) => {
     const now = Date.now();
-    const key = `billing:${req.userId || req.ip}:${req.params.workspace || ''}`;
+    const rawWs = String(req.params.workspace || '').trim();
+    const wsKey = CANONICAL_ID.test(rawWs) ? rawWs : 'invalid';
+    const key = `billing:${req.userId || req.ip}:${wsKey}`;
     db.prepare('DELETE FROM rate_limits WHERE key = ? AND ts < ?').run(key, now - windowMs);
     const agg = db.prepare('SELECT COUNT(*) c, MIN(ts) oldest FROM rate_limits WHERE key = ?').get(key);
     if (agg.c >= max) {
@@ -45,7 +48,9 @@ function install(app,db,auth,config,stripe,limiter) {
   const limit=limiter||defaultLimiter(db);
   function route(action) {
     return async (req,res)=>{
-      const ws=Number(req.params.workspace), user=req.userId;
+      const rawWs=String(req.params.workspace||'');
+      const ws=CANONICAL_ID.test(rawWs)?Number(rawWs):NaN;
+      const user=req.userId;
       if (!Number.isSafeInteger(ws)||!owns.get(ws,user)) return res.status(403).json({error:'Primary owner required.'});
       if (busy.has(ws)) return res.status(409).json({error:'A billing check is in progress.'});
       busy.add(ws);
@@ -79,7 +84,8 @@ function install(app,db,auth,config,stripe,limiter) {
         if (action==='portal') {
           if (!session?.customer || session.status!=='complete') return res.status(409).json({error:'No completed checkout.'});
           const portal=await stripe('billing_portal/sessions',{customer:session.customer,return_url:back});
-          if (!owns.get(ws,user)||!portal.url?.startsWith('https://billing.stripe.com/')) throw Error();
+          if (!owns.get(ws,user)) return res.sendStatus(403);
+          if (!portal.url?.startsWith('https://billing.stripe.com/')) throw Error();
           return res.json({url:portal.url});
         }
         if (['none','pending','expired','canceled','incomplete_expired'].includes(state)) {
@@ -106,9 +112,15 @@ function install(app,db,auth,config,stripe,limiter) {
               .run(ws,user,row.ref);
             throw err;
           }
+          if (!owns.get(ws,user)) {
+            db.prepare('DELETE FROM test_checkout WHERE workspace=? AND owner=? AND ref=? AND session IS NULL')
+              .run(ws,user,row.ref);
+            return res.sendStatus(403);
+          }
           db.prepare('UPDATE test_checkout SET session=? WHERE ref=?').run(session.id,row.ref);
         }
-        if (!owns.get(ws,user)||!session.url?.startsWith('https://checkout.stripe.com/')) throw Error();
+        if (!owns.get(ws,user)) return res.sendStatus(403);
+        if (!session.url?.startsWith('https://checkout.stripe.com/')) throw Error();
         res.json({url:session.url});
       } catch {
         res.status(502).json({error:'Unable to verify Stripe test mode. Check the sandbox setup and retry.'});

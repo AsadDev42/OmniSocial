@@ -249,18 +249,26 @@
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
     const rawNum = Number(raw.num);
     const num = Number.isSafeInteger(rawNum) && rawNum > 0 ? rawNum : (idx + 1);
-    const rawPages = Array.isArray(raw.snapshot)
-      ? raw.snapshot
-      : (raw.snapshot && typeof raw.snapshot === "object" && Array.isArray(raw.snapshot.pages) ? raw.snapshot.pages : null);
-    const snap = rawPages
-      ? rawPages.slice(0, 30).map((p, i) => sanitizeSitePage(p, i)).filter(Boolean)
-      : null;
+    let snap = null;
+    if (Array.isArray(raw.snapshot)) {
+      snap = {
+        name: "",
+        domain: "",
+        pages: raw.snapshot.slice(0, 30).map((p, i) => sanitizeSitePage(p, i)).filter(Boolean)
+      };
+    } else if (raw.snapshot && typeof raw.snapshot === "object" && Array.isArray(raw.snapshot.pages)) {
+      snap = {
+        name: String(raw.snapshot.name ?? "").slice(0, 160),
+        domain: String(raw.snapshot.domain ?? "").slice(0, 200),
+        pages: raw.snapshot.pages.slice(0, 30).map((p, i) => sanitizeSitePage(p, i)).filter(Boolean)
+      };
+    }
     return {
       id: typeof raw.id === "string" && raw.id.trim() ? raw.id.trim().slice(0, 64) : uid("v"),
       num,
       at: typeof raw.at === "string" ? raw.at.slice(0, 64) : new Date().toISOString(),
       note: String(raw.note ?? "").slice(0, 300),
-      ...(snap && snap.length ? { snapshot: snap } : {})
+      ...(snap && snap.pages.length ? { snapshot: snap } : {})
     };
   }
 
@@ -867,7 +875,11 @@
         num: lastNumber + 1,
         at: new Date().toISOString(),
         note: "Saved " + proj.pages.length + " " + pageWord + " (" + (pg.mode === "code" ? "custom code" : "visual blocks") + (hasB ? ", Variant " + activeVar : "") + ")",
-        snapshot: JSON.parse(JSON.stringify(proj.pages))
+        snapshot: {
+          name: proj.name || "",
+          domain: proj.domain || "",
+          pages: JSON.parse(JSON.stringify(proj.pages))
+        }
       };
       proj.versions = [ver, ...previousVersions].slice(0, 20);
       if (!save()) {
@@ -1116,16 +1128,22 @@
         const proj = currentProject(); if (!proj) return;
         const ver = (proj.versions || []).find(v => v.id === restoreBtn.dataset.verRestore);
         if (!ver) return;
-        const snapPages = Array.isArray(ver.snapshot)
-          ? ver.snapshot
-          : (ver.snapshot && Array.isArray(ver.snapshot.pages) ? ver.snapshot.pages : null);
-        if (!snapPages || !snapPages.length) {
+        const snapPages = Array.isArray(ver.snapshot) ? ver.snapshot : ver.snapshot?.pages;
+        if (!Array.isArray(snapPages) || !snapPages.length) {
           return toast("This version has no restorable snapshot. Save a new version first.");
         }
         const previousPages = proj.pages;
+        const previousName = proj.name;
+        const previousDomain = proj.domain;
         proj.pages = JSON.parse(JSON.stringify(snapPages));
+        if (!Array.isArray(ver.snapshot) && ver.snapshot && typeof ver.snapshot === "object") {
+          if (typeof ver.snapshot.name === "string" && ver.snapshot.name.trim()) proj.name = ver.snapshot.name;
+          if (typeof ver.snapshot.domain === "string") proj.domain = ver.snapshot.domain;
+        }
         if (!save()) {
           proj.pages = previousPages;
+          proj.name = previousName;
+          proj.domain = previousDomain;
           return toast("Version not restored. Browser storage is unavailable or full.");
         }
         if (!proj.pages.some(page => page.id === activePageId)) activePageId = proj.pages[0]?.id || "";

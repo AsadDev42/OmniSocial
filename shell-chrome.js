@@ -90,6 +90,7 @@
   function isPostOverdueSafe(p) {
     if (!p || !p.date || p.status !== "ready") return false;
     if (typeof isOverdueReadyPost === "function") return isOverdueReadyPost(p);
+    if (p.platform === "WhatsApp Business") return false;
     if (typeof OmniPostClock !== "undefined" && OmniPostClock && typeof OmniPostClock.classify === "function") {
       try {
         const cls = OmniPostClock.classify(p.date, p.time || "", p.timezone || "Asia/Karachi");

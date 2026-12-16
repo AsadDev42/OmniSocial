@@ -2809,12 +2809,11 @@
       const files = [...(e.target.files || [])];
       e.target.value = "";
       if (!files.length) return;
-      const lib = loadLibrary();
-      let added = 0;
+      const incoming = [];
       for (const f of files) {
         const item = await ingestMediaFile(f, { isMultiSlide: false });
         if (item) {
-          lib.unshift({
+          incoming.unshift({
             id: uid(),
             assetId: item.assetId,
             name: item.name,
@@ -2829,14 +2828,27 @@
             storage: item.storage,
             savedAt: new Date().toISOString()
           });
-          added++;
         }
       }
-      if (added && saveLibrary(lib)) {
+      if (!incoming.length) return;
+      const freshLib = [...incoming, ...loadLibrary()];
+      if (saveLibrary(freshLib)) {
+        const evicted = freshLib.slice(MAX_LIBRARY_ITEMS);
+        for (const ev of evicted) {
+          if (ev?.assetId && !isAssetReferencedElsewhere(ev.assetId, ev.id)) {
+            await deleteAssetBinary(ev.assetId);
+          }
+        }
         renderLibrarySectionAssets();
         renderMediaLibraryTray();
         void updateQuotaBars();
-        notify("Saved " + added + (added === 1 ? " file" : " files") + " to your library");
+        notify("Saved " + incoming.length + (incoming.length === 1 ? " file" : " files") + " to your library");
+      } else {
+        for (const item of incoming) {
+          if (item?.assetId && !isAssetReferencedElsewhere(item.assetId, item.id)) {
+            await deleteAssetBinary(item.assetId);
+          }
+        }
       }
     });
 

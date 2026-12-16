@@ -278,13 +278,14 @@ type FetchLike = (
     method?: string;
     headers?: Record<string, string>;
     body?: string | FormData;
+    signal?: AbortSignal;
   },
 ) => Promise<{
   ok: boolean;
   status: number;
   json(): Promise<unknown>;
   text(): Promise<string>;
-  arrayBuffer(): Promise<ArrayBuffer>;
+  arrayBuffer?(): Promise<ArrayBuffer>;
 }>;
 
 /** Extracts the first balanced JSON object from a model reply, tolerating prose and trailing braces. */
@@ -395,7 +396,7 @@ export class HttpAiProviders
     status: number;
     json(): Promise<unknown>;
     text(): Promise<string>;
-    arrayBuffer(): Promise<ArrayBuffer>;
+    arrayBuffer?(): Promise<ArrayBuffer>;
   }> {
     const res = await this.fetchFn(`${this.baseUrl}${path}`, {
       method: init.method ?? "POST",
@@ -444,7 +445,9 @@ export class HttpAiProviders
         response_format: "opus",
       }),
     });
-    const bytes = Buffer.from(await res.arrayBuffer());
+    const bytes = res.arrayBuffer
+      ? Buffer.from(await res.arrayBuffer())
+      : Buffer.from(await res.text(), "binary");
     return { audio: bytes, mimeType: "audio/ogg; codecs=opus" };
   }
 

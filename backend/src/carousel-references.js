@@ -2,6 +2,7 @@
 
 const { isIP } = require('node:net');
 const sharp = require('sharp');
+const { rollbackIfActive } = require('./sqlite-transactions');
 
 const MAX_ITEMS = 10;
 const VERSION = 1;
@@ -250,7 +251,7 @@ function registerCarouselReferences(app, db, { requireAuth, strictId, unknownQue
       }
       db.exec('COMMIT');
     } catch (error) {
-      db.exec('ROLLBACK');
+      rollbackIfActive(db);
       throw error;
     }
     res.set('Cache-Control', 'no-store').json(updated);

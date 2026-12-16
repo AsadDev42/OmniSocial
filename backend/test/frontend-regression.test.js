@@ -24,10 +24,15 @@ test('Frontend CSP, byte budget, WhatsApp dist CSP, and sw.js cache integrity ho
     assert.ok(!/\son[a-z]+\s*=/i.test(html), `${rel} must contain zero inline on*= handlers`);
   }
 
+  const waSrcHtmlPath = path.join(ROOT, 'whatsapp-tool', 'apps', 'web', 'index.html');
+  assert.ok(fs.existsSync(waSrcHtmlPath), 'whatsapp-tool/apps/web/index.html must exist');
+  const waSrcHtml = fs.readFileSync(waSrcHtmlPath, 'utf8');
+  assert.match(waSrcHtml, /Content-Security-Policy/i, 'WhatsApp web source index.html must include CSP meta tag');
   const waDistHtmlPath = path.join(ROOT, 'whatsapp-tool', 'apps', 'web', 'dist', 'index.html');
-  assert.ok(fs.existsSync(waDistHtmlPath), 'whatsapp-tool/apps/web/dist/index.html must be built');
-  const waDistHtml = fs.readFileSync(waDistHtmlPath, 'utf8');
-  assert.match(waDistHtml, /Content-Security-Policy/i, 'WhatsApp web dist build must include CSP meta tag');
+  if (fs.existsSync(waDistHtmlPath)) {
+    const waDistHtml = fs.readFileSync(waDistHtmlPath, 'utf8');
+    assert.match(waDistHtml, /Content-Security-Policy/i, 'WhatsApp web dist build must include CSP meta tag');
+  }
 
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
   const cachedPaths = [...sw.matchAll(/['"](\.\/[^'"]+)['"]/g)].map((m) => m[1]);

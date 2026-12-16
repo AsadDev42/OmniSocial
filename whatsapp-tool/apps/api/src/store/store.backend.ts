@@ -231,12 +231,13 @@ export class FixtureStoreBackend implements StoreBackendClient {
 
 export type FetchLike = (
   url: string,
-  init?: { method?: string; headers?: Record<string, string>; body?: string },
+  init?: { method?: string; headers?: Record<string, string>; body?: string | FormData; signal?: AbortSignal },
 ) => Promise<{
   ok: boolean;
   status: number;
   json(): Promise<unknown>;
   text(): Promise<string>;
+  arrayBuffer?(): Promise<ArrayBuffer>;
   /** Present on real responses; connectors read paging totals from it. */
   headers?: { get(name: string): string | null };
 }>;
@@ -264,6 +265,7 @@ export class HttpStoreBackend implements StoreBackendClient {
         ...(this.apiKey ? { Authorization: `Bearer ${this.apiKey}` } : {}),
       },
       ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
+      signal: AbortSignal.timeout(25_000),
     });
     if (!res.ok) {
       // The store's own explanation ("out of stock", ...) helps the owner; the API
@@ -330,6 +332,7 @@ export class HttpStoreBackend implements StoreBackendClient {
         note: input.note,
         paidAt: input.paidAt,
       }),
+      signal: AbortSignal.timeout(25_000),
     });
     if (res.ok) {
       const data = (await res.json().catch(() => ({}))) as { duplicate?: unknown };
@@ -355,6 +358,7 @@ export class HttpStoreBackend implements StoreBackendClient {
         Accept: "application/json",
         ...(this.apiKey ? { Authorization: `Bearer ${this.apiKey}` } : {}),
       },
+      signal: AbortSignal.timeout(25_000),
     });
     if (res.status === 404 || res.status === 405 || res.status === 501) return [];
     if (!res.ok) throw new Error(`store backend request failed: GET /orders -> HTTP ${res.status}`);

@@ -264,8 +264,11 @@ export class WhatsAppCatalogService {
       const body: { data?: Array<{ retailer_id?: string }>; paging?: { next?: string } } = await this.call("GET", path);
       for (const item of body.data ?? []) if (item.retailer_id && known.has(item.retailer_id)) inMeta.add(item.retailer_id);
       const next = body.paging?.next;
-      // Meta returns an absolute URL; keep only what follows the version.
-      path = next ? next.replace(/^https:\/\/graph\.facebook\.com\/[^/]+\//, "") : null;
+      // Meta returns an absolute URL; accept only canonical Meta Graph paging URLs.
+      path =
+        typeof next === "string" && /^https:\/\/graph\.facebook\.com\/v\d+\.\d+\//.test(next)
+          ? next.replace(/^https:\/\/graph\.facebook\.com\/v\d+\.\d+\//, "")
+          : null;
     }
     const now = new Date().toISOString();
     saved.published = Object.fromEntries([...inMeta].map((id) => [id, saved.published[id] ?? now]));
@@ -283,8 +286,11 @@ export class WhatsAppCatalogService {
   async resync(): Promise<void> {
     const saved = this.stored;
     if (!saved || Object.keys(saved.published).length === 0 || !this.deps.config.whatsapp.token) return;
+    const pinnedCatalogId = saved.catalogId;
+    const stillPinned = (): boolean => this.stored === saved && this.stored?.catalogId === pinnedCatalogId;
     try {
       const byId = new Map((await this.deps.catalog.list()).map((p) => [p.id, p]));
+      if (!stillPinned()) return;
       const update: Array<{ product: CatalogProduct; request: BatchRequest }> = [];
       const drop: Array<{ product: Pick<CatalogProduct, "id" | "name">; request: BatchRequest }> = [];
       for (const id of Object.keys(saved.published)) {
@@ -296,12 +302,16 @@ export class WhatsAppCatalogService {
         }
       }
       const failed: WhatsAppCatalogChange["failed"] = [];
+      if (!stillPinned()) return;
       await this.send(update, failed);
+      if (!stillPinned()) return;
       const removed = await this.send(drop, failed);
+      if (!stillPinned()) return;
       for (const id of removed) delete saved.published[id];
       saved.lastError = failed.length > 0 ? `${failed[0].name}: ${failed[0].reason}` : undefined;
       await this.persist();
     } catch (err) {
+      if (!stillPinned()) return;
       saved.lastError = err instanceof Error ? err.message.slice(0, 200) : "Could not update the WhatsApp catalogue";
       await this.persist().catch(() => undefined);
       log.warn("could not update the WhatsApp catalogue after a store sync", { error: err });

@@ -57,7 +57,12 @@ for (const signal of ['SIGTERM', 'SIGINT']) {
       process.exit(0);
     }, 10000);
     force.unref();
-    server.close(() => {
+    const waitScheduler = schedulerTimer && typeof schedulerTimer.waitForIdle === 'function'
+      ? schedulerTimer.waitForIdle().catch(() => {})
+      : Promise.resolve();
+    const waitHttp = new Promise((resolve) => server.close(() => resolve()));
+    Promise.all([waitHttp, waitScheduler]).then(() => {
+      clearTimeout(force);
       try { db.close(); } catch { /* pehle se band */ }
       process.exit(0);
     });

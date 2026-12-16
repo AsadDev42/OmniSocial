@@ -1,5 +1,6 @@
 // SQLite database (Node built-in node:sqlite, koi native build nahi chahiye)
 const { DatabaseSync } = require('node:sqlite');
+const { rollbackIfActive } = require('./sqlite-transactions');
 const fs = require('fs');
 const path = require('path');
 
@@ -834,7 +835,7 @@ function migrate(db) {
       db.exec(`PRAGMA user_version = ${i + 1}`);
       db.exec('COMMIT');
     } catch (e) {
-      db.exec('ROLLBACK');
+      rollbackIfActive(db);
       throw e;
     }
   }

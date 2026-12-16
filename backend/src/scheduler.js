@@ -558,16 +558,18 @@ async function publishPost(post, env = process.env, opts = {}) {
     let text;
     if (res.body && typeof res.body.getReader === 'function') {
       const reader = res.body.getReader(); const chunks = []; let total = 0;
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        total += value.byteLength;
-        if (total > 1000000) {
-          await reader.cancel().catch(() => {});
-          throw new Error('The BulkPublish response was too large. Publication was not confirmed.');
+      try {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          total += value.byteLength;
+          if (total > 1000000) {
+            await reader.cancel().catch(() => {});
+            throw new Error('The BulkPublish response was too large. Publication was not confirmed.');
+          }
+          chunks.push(Buffer.from(value));
         }
-        chunks.push(Buffer.from(value));
-      }
+      } finally { reader.releaseLock(); }
       text = Buffer.concat(chunks).toString('utf8');
     } else {
       text = typeof res.text === 'function' ? await res.text()
@@ -1073,7 +1075,13 @@ async function runOnce(db, env = process.env, now = new Date(), opts = {}) {
       const detail = `Scheduler error: ${sliceGraphemes(e.message, 400)}`; // Cycle 23 (607)
       if (queueId !== null) {
         try {
-          db.prepare("UPDATE publish_queue SET state = 'failed', detail = CASE WHEN COALESCE(detail, '') LIKE 'delivery-verification-required:%' THEN detail ELSE ? END, processed_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ? AND state = 'queued'")
+          // Never overwrite an already-recorded 'published' receipt or erase a
+          // delivery-verification-required hold when a post-dispatch DB step fails.
+          db.prepare(`UPDATE publish_queue
+            SET state = 'failed',
+                detail = CASE WHEN COALESCE(detail, '') LIKE '${VERIFY_DELIVERY_PREFIX}%' THEN detail ELSE ? END,
+                processed_at = strftime('%Y-%m-%d %H:%M:%f', 'now')
+            WHERE id = ? AND state = 'queued'`)
             .run(detail, queueId);
         } catch { /* queue update bhi na ho to result mein report ho jayega */ }
       }
@@ -1085,29 +1093,35 @@ async function runOnce(db, env = process.env, now = new Date(), opts = {}) {
 
 function startScheduler(db, intervalMs = 60 * 1000, tokenOpts = null) {
   let running = false;
+  let activeTick = null;
   schedulerState.started_at = new Date().toISOString();
-  const tick = async () => {
-    if (running) return; // pichla round chal raha ho to overlap nahi (stuck queued ki aik wajah)
+  const tick = () => {
+    if (running) return activeTick; // pichla round chal raha ho to overlap nahi (stuck queued ki aik wajah)
     running = true; schedulerState.running = true;
-    try {
-      const results = await runOnce(db, process.env, new Date(), tokenOpts || {});
-      schedulerState.last_run_at = new Date().toISOString();
-      schedulerState.last_error = null;
-      schedulerState.last_results = {
-        published: results.filter((r) => r.state === 'published').length,
-        copy_paste: results.filter((r) => r.state === 'copy_paste').length,
-        failed: results.filter((r) => r.state === 'failed').length,
-        skipped: results.filter((r) => r.state === 'skipped').length, // Cycle 26 (689): skip hui post ginati mein bhi aye
-      };
-      if (results.length) console.log(`[scheduler] ${schedulerState.last_run_at} published=${schedulerState.last_results.published} copy_paste=${schedulerState.last_results.copy_paste} failed=${schedulerState.last_results.failed}`);
-      // Social tokens expiry se pehle refresh, fail ho to sirf wohi account reconnect mangay ga
-      if (tokenOpts) await require('./connect-team').refreshDueConnections(db, tokenOpts);
-    } catch (e) { schedulerState.last_error = e.message; schedulerState.last_run_at = new Date().toISOString(); console.error('Scheduler masla:', e.message); }
-    finally { running = false; schedulerState.running = false; }
+    const p = (async () => {
+      try {
+        const results = await runOnce(db, process.env, new Date(), tokenOpts || {});
+        schedulerState.last_run_at = new Date().toISOString();
+        schedulerState.last_error = null;
+        schedulerState.last_results = {
+          published: results.filter((r) => r.state === 'published').length,
+          copy_paste: results.filter((r) => r.state === 'copy_paste').length,
+          failed: results.filter((r) => r.state === 'failed').length,
+          skipped: results.filter((r) => r.state === 'skipped').length, // Cycle 26 (689): skip hui post ginati mein bhi aye
+        };
+        if (results.length) console.log(`[scheduler] ${schedulerState.last_run_at} published=${schedulerState.last_results.published} copy_paste=${schedulerState.last_results.copy_paste} failed=${schedulerState.last_results.failed}`);
+        // Social tokens expiry se pehle refresh, fail ho to sirf wohi account reconnect mangay ga
+        if (tokenOpts) await require('./connect-team').refreshDueConnections(db, tokenOpts);
+      } catch (e) { schedulerState.last_error = e.message; schedulerState.last_run_at = new Date().toISOString(); console.error('Scheduler masla:', e.message); }
+      finally { running = false; schedulerState.running = false; activeTick = null; }
+    })();
+    activeTick = p;
+    return p;
   };
   tick();
   const timer = setInterval(tick, intervalMs);
   timer.unref();
+  timer.waitForIdle = () => activeTick || Promise.resolve();
   return timer;
 }
 

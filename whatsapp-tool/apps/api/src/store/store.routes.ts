@@ -84,35 +84,44 @@ export function storeRouter(
   const router = Router();
   router.use(requireAuth(auth));
 
-  router.get("/products", async (req, res) => {
-    const products = await services.catalog.list(
-      req.query.active === "1" ? { activeOnly: true } : undefined,
-    );
-    res.json({ products });
-  });
+  router.get(
+    "/products",
+    forwardErrors(async (req, res) => {
+      const products = await services.catalog.list(
+        req.query.active === "1" ? { activeOnly: true } : undefined,
+      );
+      res.json({ products });
+    }),
+  );
 
-  router.get("/products/:id", async (req, res) => {
-    const product = await services.catalog.get(req.params.id);
-    if (!product) {
-      res.status(404).json({ error: { code: "not_found", message: "Product not found" } });
-      return;
-    }
-    res.json({ product });
-  });
+  router.get(
+    "/products/:id",
+    forwardErrors(async (req, res) => {
+      const product = await services.catalog.get(req.params.id);
+      if (!product) {
+        res.status(404).json({ error: { code: "not_found", message: "Product not found" } });
+        return;
+      }
+      res.json({ product });
+    }),
+  );
 
-  router.post("/sync", async (_req, res) => {
-    const sync = await services.catalog.sync();
-    if (repos) {
-      recordAudit(repos, {
-        actor: "owner",
-        action: "catalogue.sync",
-        entityType: "sync",
-        entityId: sync.id,
-        detail: `Catalogue sync from ${sync.source}: ${sync.productsUpserted} products upserted, ${sync.errors.length} error(s)`,
-      });
-    }
-    res.json({ sync });
-  });
+  router.post(
+    "/sync",
+    forwardErrors(async (_req, res) => {
+      const sync = await services.catalog.sync();
+      if (repos) {
+        recordAudit(repos, {
+          actor: "owner",
+          action: "catalogue.sync",
+          entityType: "sync",
+          entityId: sync.id,
+          detail: `Catalogue sync from ${sync.source}: ${sync.productsUpserted} products upserted, ${sync.errors.length} error(s)`,
+        });
+      }
+      res.json({ sync });
+    }),
+  );
 
   router.get("/connection", (_req, res) => {
     res.json({ connection: services.connection.info() });
@@ -142,60 +151,69 @@ export function storeRouter(
     }),
   );
 
-  router.get("/sync-log", async (_req, res) => {
-    const entries = await services.catalog.recentSyncs(20);
-    res.json({ entries });
-  });
+  router.get(
+    "/sync-log",
+    forwardErrors(async (_req, res) => {
+      const entries = await services.catalog.recentSyncs(20);
+      res.json({ entries });
+    }),
+  );
 
-  router.get("/orders", async (req, res) => {
-    // Pick up status changes made in the store's admin panel (at most once every 45 seconds).
-    await services.statusSync.runIfStale(45_000);
-    const status = String(req.query.status ?? "");
-    const waId = String(req.query.waId ?? "");
-    const orders = await services.orders.listOrders({
-      ...(ORDER_STATUSES.has(status) ? { status: status as LocalOrderStatus } : {}),
-      ...(waId ? { waId } : {}),
-    });
-    res.json({ orders });
-  });
-
-  router.post("/orders", async (req, res) => {
-    try {
-      const body = (req.body ?? {}) as {
-        waId?: unknown;
-        conversationId?: unknown;
-        customerName?: unknown;
-        deliveryAddress?: unknown;
-        items?: unknown;
-        source?: unknown;
-      };
-      if (typeof body.waId !== "string" || !Array.isArray(body.items)) {
-        res.status(400).json({
-          error: { code: "bad_request", message: "waId and an items array are required" },
-        });
-        return;
-      }
-      const source = body.source === "manual" || body.source === "whatsapp-flow" ? body.source : "api";
-      const order = await services.orders.createOrder({
-        waId: body.waId,
-        conversationId: typeof body.conversationId === "string" ? body.conversationId : undefined,
-        customerName: typeof body.customerName === "string" ? body.customerName : "",
-        deliveryAddress: typeof body.deliveryAddress === "string" ? body.deliveryAddress : undefined,
-        items: body.items.map((raw) => {
-          const item = (raw ?? {}) as { productId?: unknown; variantSku?: unknown; quantity?: unknown };
-          return {
-            productId: String(item.productId ?? ""),
-            variantSku: typeof item.variantSku === "string" ? item.variantSku : undefined,
-            quantity: Number(item.quantity ?? 0),
-          };
-        }),
-        source,
+  router.get(
+    "/orders",
+    forwardErrors(async (req, res) => {
+      // Pick up status changes made in the store's admin panel (at most once every 45 seconds).
+      await services.statusSync.runIfStale(45_000);
+      const status = String(req.query.status ?? "");
+      const waId = String(req.query.waId ?? "");
+      const orders = await services.orders.listOrders({
+        ...(ORDER_STATUSES.has(status) ? { status: status as LocalOrderStatus } : {}),
+        ...(waId ? { waId } : {}),
       });
-      res.status(201).json({ order });
-    } catch (err) {
-      sendOrderError(res, err);
-    }
-  });
+      res.json({ orders });
+    }),
+  );
+
+  router.post(
+    "/orders",
+    forwardErrors(async (req, res) => {
+      try {
+        const body = (req.body ?? {}) as {
+          waId?: unknown;
+          conversationId?: unknown;
+          customerName?: unknown;
+          deliveryAddress?: unknown;
+          items?: unknown;
+          source?: unknown;
+        };
+        if (typeof body.waId !== "string" || !Array.isArray(body.items)) {
+          res.status(400).json({
+            error: { code: "bad_request", message: "waId and an items array are required" },
+          });
+          return;
+        }
+        const source = body.source === "manual" || body.source === "whatsapp-flow" ? body.source : "api";
+        const order = await services.orders.createOrder({
+          waId: body.waId,
+          conversationId: typeof body.conversationId === "string" ? body.conversationId : undefined,
+          customerName: typeof body.customerName === "string" ? body.customerName : "",
+          deliveryAddress: typeof body.deliveryAddress === "string" ? body.deliveryAddress : undefined,
+          items: body.items.map((raw) => {
+            const item = (raw ?? {}) as { productId?: unknown; variantSku?: unknown; quantity?: unknown };
+            return {
+              productId: String(item.productId ?? ""),
+              variantSku: typeof item.variantSku === "string" ? item.variantSku : undefined,
+              quantity: Number(item.quantity ?? 0),
+            };
+          }),
+          source,
+        });
+        res.status(201).json({ order });
+      } catch (err) {
+        sendOrderError(res, err);
+      }
+    }),
+  );
 
   // ---- owner actions on an order, each with a message to the customer ---------
 
@@ -276,97 +294,112 @@ export function storeRouter(
     }),
   );
 
-  router.get("/orders/:id", async (req, res) => {
-    const order = await services.orders.getOrder(req.params.id);
-    if (!order) {
-      res.status(404).json({ error: { code: "not_found", message: "Order not found" } });
-      return;
-    }
-    res.json({ order });
-  });
-
-  router.post("/orders/:id/transition", async (req, res) => {
-    try {
-      const to = String((req.body as { to?: unknown })?.to ?? "");
-      if (!ORDER_STATUSES.has(to)) {
-        res.status(400).json({ error: { code: "bad_request", message: "Unknown target status" } });
+  router.get(
+    "/orders/:id",
+    forwardErrors(async (req, res) => {
+      const order = await services.orders.getOrder(req.params.id);
+      if (!order) {
+        res.status(404).json({ error: { code: "not_found", message: "Order not found" } });
         return;
       }
-      const note = (req.body as { note?: unknown })?.note;
-      const order = await services.orders.transition(
-        req.params.id,
-        to as LocalOrderStatus,
-        typeof note === "string" ? note : undefined,
-      );
-      if (repos) {
-        recordAudit(repos, {
-          actor: "owner",
-          action: "order.transition",
-          entityType: "order",
-          entityId: order.id,
-          detail: `Order moved to ${order.status}`,
-        });
-      }
       res.json({ order });
-    } catch (err) {
-      sendOrderError(res, err);
-    }
-  });
+    }),
+  );
 
-  router.post("/orders/:id/mark-paid", async (req, res) => {
-    try {
-      const note = (req.body as { note?: unknown })?.note;
-      const order = await services.orders.markPaid(
-        req.params.id,
-        typeof note === "string" ? note : undefined,
-      );
-      if (repos) {
-        recordAudit(repos, {
-          actor: "owner",
-          action: "order.mark_paid",
-          entityType: "order",
-          entityId: order.id,
-          detail: "Order marked paid by the owner",
-        });
+  router.post(
+    "/orders/:id/transition",
+    forwardErrors(async (req, res) => {
+      try {
+        const to = String((req.body as { to?: unknown })?.to ?? "");
+        if (!ORDER_STATUSES.has(to)) {
+          res.status(400).json({ error: { code: "bad_request", message: "Unknown target status" } });
+          return;
+        }
+        const note = (req.body as { note?: unknown })?.note;
+        const order = await services.orders.transition(
+          req.params.id,
+          to as LocalOrderStatus,
+          typeof note === "string" ? note : undefined,
+        );
+        if (repos) {
+          recordAudit(repos, {
+            actor: "owner",
+            action: "order.transition",
+            entityType: "order",
+            entityId: order.id,
+            detail: `Order moved to ${order.status}`,
+          });
+        }
+        res.json({ order });
+      } catch (err) {
+        sendOrderError(res, err);
       }
-      res.json({ order });
-    } catch (err) {
-      sendOrderError(res, err);
-    }
-  });
+    }),
+  );
+
+  router.post(
+    "/orders/:id/mark-paid",
+    forwardErrors(async (req, res) => {
+      try {
+        const note = (req.body as { note?: unknown })?.note;
+        const order = await services.orders.markPaid(
+          req.params.id,
+          typeof note === "string" ? note : undefined,
+        );
+        if (repos) {
+          recordAudit(repos, {
+            actor: "owner",
+            action: "order.mark_paid",
+            entityType: "order",
+            entityId: order.id,
+            detail: "Order marked paid by the owner",
+          });
+        }
+        res.json({ order });
+      } catch (err) {
+        sendOrderError(res, err);
+      }
+    }),
+  );
 
   // Retry whatever the store backend is still missing (the order, its payment).
-  router.post("/orders/:id/sync-backend", async (req, res) => {
-    try {
-      const order = await services.orders.syncBackend(req.params.id);
-      if (repos) {
-        recordAudit(repos, {
-          actor: "owner",
-          action: "order.sync_backend",
-          entityType: "order",
-          entityId: order.id,
-          detail: order.backendError ? `Store sync still failing: ${order.backendError}` : "Order synced with the store",
-        });
+  router.post(
+    "/orders/:id/sync-backend",
+    forwardErrors(async (req, res) => {
+      try {
+        const order = await services.orders.syncBackend(req.params.id);
+        if (repos) {
+          recordAudit(repos, {
+            actor: "owner",
+            action: "order.sync_backend",
+            entityType: "order",
+            entityId: order.id,
+            detail: order.backendError ? `Store sync still failing: ${order.backendError}` : "Order synced with the store",
+          });
+        }
+        res.json({ order });
+      } catch (err) {
+        sendOrderError(res, err);
       }
-      res.json({ order });
-    } catch (err) {
-      sendOrderError(res, err);
-    }
-  });
+    }),
+  );
 
-  router.get("/orders/:id/invoice", async (req, res) => {
-    const order = await services.orders.getOrder(req.params.id);
-    if (!order) {
-      res.status(404).json({ error: { code: "not_found", message: "Order not found" } });
-      return;
-    }
-    const pdf = await buildInvoicePdf(order, config.store.name);
-    res
-      .status(200)
-      .type("application/pdf")
-      .set("Content-Disposition", `attachment; filename="invoice-${order.id}.pdf"`)
-      .send(pdf);
-  });
+  router.get(
+    "/orders/:id/invoice",
+    forwardErrors(async (req, res) => {
+      const order = await services.orders.getOrder(req.params.id);
+      if (!order) {
+        res.status(404).json({ error: { code: "not_found", message: "Order not found" } });
+        return;
+      }
+      const pdf = await buildInvoicePdf(order, config.store.name);
+      res
+        .status(200)
+        .type("application/pdf")
+        .set("Content-Disposition", `attachment; filename="invoice-${order.id}.pdf"`)
+        .send(pdf);
+    }),
+  );
 
   return router;
 }
