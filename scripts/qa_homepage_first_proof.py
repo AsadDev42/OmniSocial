@@ -73,7 +73,7 @@ with sync_playwright() as pw:
         assert page.locator("#try-form").bounding_box()["y"] < page.locator(".home-workflows").bounding_box()["y"]
         assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
         assert hero.locator(".home-motion-word").first.evaluate("e=>getComputedStyle(e).animationName") == "none"
-        assert hero.locator("[data-home-marker]").evaluate("e=>getComputedStyle(e,'::after').animationName") == "none"
+        assert hero.locator("[data-home-marker]").count() == 0
         proof = hero.locator("#tour-calendar")
         expect(proof).to_contain_text("Example data")
         evidence_dir = os.getenv("OMNI_HOME_SCREENSHOTS")

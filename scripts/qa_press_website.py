@@ -19,13 +19,33 @@ def serve(route):
         file /= "index.html"
     return route.fulfill(path=file) if file.is_relative_to(ROOT) and file.is_file() else route.fulfill(status=404)
 
-def luminance(color):
-    rr, gg, bb = (int(color[i:i + 2], 16) / 255 for i in (1, 3, 5))
-    return sum(weight * (value / 12.92 if value <= .04045 else ((value + .055) / 1.055) ** 2.4)
-               for weight, value in zip((.2126, .7152, .0722), (rr, gg, bb)))
+TOKENS = {
+    "paper": "--color-bg", "sheet": "--color-surface", "mat": "--color-surface-raised",
+    "ink": "--color-text", "graphite": "--color-text-secondary", "muted": "--color-text-muted",
+    "control": "--color-border-control", "accent": "--color-accent-hover",
+    "action": "--button-primary-bg", "on-action": "--button-primary-text",
+    "display": "--font-sans", "radius": "--radius-control"
+}
 
-def ratio(a, b):
-    high, low = sorted((luminance(a), luminance(b)), reverse=True)
+def channels(color):
+    if color.startswith("#"):
+        value = color[1:]
+        if len(value) == 3:
+            value = "".join(c * 2 for c in value)
+        return tuple(int(value[i:i + 2], 16) / 255 for i in (0, 2, 4)) + (1,)
+    nums = [float(x) for x in re.findall(r"[0-9.]+", color)]
+    assert 3 <= len(nums) <= 4, color
+    return tuple(x / 255 for x in nums[:3]) + (nums[3] if len(nums) == 4 else 1,)
+
+def luminance(rgb):
+    return sum(weight * (value / 12.92 if value <= .04045 else ((value + .055) / 1.055) ** 2.4)
+               for weight, value in zip((.2126, .7152, .0722), rgb))
+
+def ratio(foreground, background):
+    r, g, b, alpha = channels(foreground)
+    bg = channels(background)[:3]
+    fg = tuple(c * alpha + other * (1 - alpha) for c, other in zip((r,g,b), bg))
+    high, low = sorted((luminance(fg), luminance(bg)), reverse=True)
     return (high + .05) / (low + .05)
 
 with sync_playwright() as pw:
@@ -38,6 +58,11 @@ with sync_playwright() as pw:
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.on("response", lambda response: errors.append(response.url) if response.status >= 400 else None)
+            page.goto(BASE + "index.html")
+            def token(key):
+                return page.locator("html").evaluate("(html, key) => getComputedStyle(html).getPropertyValue(key).trim()", key)
+            app = {alias: token(key) for alias, key in TOKENS.items()}
+            app_font = page.locator("body").evaluate("body => getComputedStyle(body).fontFamily")
             for file in PAGES:
                 slug = "" if file.name == "index.html" else file.name
                 assert page.goto(BASE + "website/" + slug).ok, file
@@ -49,7 +74,18 @@ with sync_playwright() as pw:
                 assert page.locator("main figure img").first.evaluate("img => img.decode().then(() => img.naturalWidth)") > 300
                 for anchor in page.locator(".chapter-index a").all():
                     assert page.locator(anchor.get_attribute("href")).count() == 1
-                assert page.locator("main h1").evaluate("h=>getComputedStyle(h).fontFamily").startswith("Georgia")
+                assert page.locator("main h1").evaluate("h=>getComputedStyle(h).fontFamily") == app_font
+                for alias, expected in app.items():
+                    actual = token("--press-" + alias)
+                    assert actual == expected, (slug, theme, alias, actual, expected)
+                masthead = page.locator(".editorial-header")
+                assert masthead.evaluate("e=>getComputedStyle(e).borderTopWidth") == "0px"
+                primary = page.locator(".intro-copy .btn")
+                if slug == "":
+                    assert primary.evaluate("e=>getComputedStyle(e).borderRadius") == app["radius"]
+                    assert primary.evaluate("e=>e.getBoundingClientRect().height") >= 44
+                    primary.focus()
+                    assert primary.evaluate("e=>getComputedStyle(e).outlineStyle") == "solid"
             def color(key):
                 return page.locator("html").evaluate("(html, key) => getComputedStyle(html).getPropertyValue('--press-'+key).trim()",key)
             combos = [(a, b, ratio(color(a), color(b))) for a,b in (
@@ -87,4 +123,19 @@ with sync_playwright() as pw:
         expect(p.get_by_role("button",name="Export backup",exact=True)).to_be_visible()
         print(width,"Home→Help→Compose→local Add account→save→Queue reload; Help→Settings→Export backup",flush=True)
         ctx.close()
+    ctx = browser.new_context(viewport={"width":1440,"height":900}, color_scheme="dark", reduced_motion="reduce")
+    ctx.route("**/*", serve)
+    page = ctx.new_page()
+    page.goto(BASE + "website/")
+    page.emulate_media(media="print")
+    assert page.locator("body").evaluate("e=>getComputedStyle(e).backgroundColor") == "rgb(255, 255, 255)"
+    assert page.locator("main h1").evaluate("e=>getComputedStyle(e).color") == "rgb(0, 0, 0)"
+    page.emulate_media(media="screen", forced_colors="active")
+    page.goto(BASE + "website/pricing.html")
+    current = page.locator(".desktop-links a[aria-current=page]")
+    assert "underline" in current.evaluate("e=>getComputedStyle(e).textDecorationLine")
+    current.focus()
+    assert current.evaluate("e=>getComputedStyle(e).outlineWidth") == "2px"
+    print("Dark print uses app print tokens; forced colors preserve current-page and keyboard focus cues",flush=True)
+    ctx.close()
     browser.close()
