@@ -18,6 +18,8 @@
 }
 .overview-grid :is(.workspace-surface-head,.item,.chartdata){overflow-wrap:anywhere}
 .overview-grid .chartdata{overflow-x:auto}
+.overview-grid .overview-brand{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--space-2);padding:var(--space-3);white-space:normal}
+.overview-grid .overview-brand:hover{background:var(--color-surface-raised)}
 .overview-grid .workspace-action-list{display:block}
 .workspace-surface{min-inline-size:0;border:1px solid var(--color-border);border-radius:var(--card-radius);padding:var(--studio-panel-pad);background:var(--color-surface)}
 .workspace-surface-head{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:var(--space-2) var(--space-4);margin-block-end:var(--space-3)}

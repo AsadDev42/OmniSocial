@@ -1582,12 +1582,12 @@ function renderDash(){
     '<div class="empty"><b>No posts yet.</b> Select New post to write a caption and preview it for a platform.</div>';
   const dueList=outreach.filter(isDue).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.id-b.id); /* Cycle 18 (491) */
   /* Cycle 31 (792): dashboard par pehlay 20 due, baqi outreach mein */
-  document.getElementById("dash-due").innerHTML=dueList.length?dueList.slice(0,20).map(outreachHTML).join("")+(dueList.length>20?'<div class="empty">'+(dueList.length-20)+' more follow-ups are due. Select View due to see them.</div>':""):
+  document.getElementById("dash-due").innerHTML=dueList.length?dueList.slice(0,20).map(overviewBrandHTML).join("")+(dueList.length>20?'<div class="empty">'+(dueList.length-20)+' more follow-ups are due. Select View due to see them.</div>':""):
     '<div class="empty"><b>No follow-ups due.</b> Follow-ups due on day 3 appear here.</div>';
   document.getElementById("overview-analytics-source").textContent=stats.length?"Based on the latest saved record for each account.":"";
   renderChart("dash-chart");
   const recent=outreach.filter(item=>!isDue(item)).sort((a,b)=>{const ka=a.statusDate||a.date,kb=b.statusDate||b.date;return kb>ka?1:kb<ka?-1:b.id-a.id;}).slice(0,4); /* Cycle 18 (491) */
-  document.getElementById("dash-outreach").innerHTML=recent.length?recent.map(outreachHTML).join(""):
+  document.getElementById("dash-outreach").innerHTML=recent.length?recent.map(overviewBrandHTML).join(""):
     '<div class="empty"><b>No other conversations.</b> Add a brand when you contact someone new.<div class="emptyact"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args=\'[\"outreach\"]\'>Add brand</button></div></div>';
   renderOnboard();renderNavCounts();
 }
@@ -2497,6 +2497,14 @@ async function addPostInner(){
     (cross.copies.length?data.platform+" and the "+cross.copies.length+" eligible side destination(s)": "only "+data.platform+" "+data.account)+"?",{safeDefault:true})))return;
   if(data.status==="posted"&&!keepingPosted&&!(await askConfirm(postedConfirmation(data),{safeDefault:true})))return;
   if(!verifyCsvEdit())return;
+  // Personal saves replace the whole queue. Recheck siblings after all async
+  // confirmations, before changing posts, assignments, or the open form.
+  try{
+    if(!csvQueueMatches(localStorage.getItem("sm-posts"),{allowLegacy:true}))
+      return fieldError("The Personal queue changed in another tab. Copy your changes before reloading, then reopen the latest post in Queue or start a new draft.");
+  }catch{
+    return fieldError("Could not check your Personal queue. Copy your changes, restore browser storage access, then reload and try again.");
+  }
   const snapshot=JSON.parse(JSON.stringify(posts)),prevEdit=editId,stash=preEditDraft;
   const wasPosted=editId?(posts.find(x=>x.id===editId)||{}).status==="posted":false;
   let msg,savedId;
@@ -4616,6 +4624,32 @@ function focusOutreachBlocks(){
   section.scrollIntoView({behavior:scrollMotion(),block:"nearest"});
   section.querySelector("summary")?.focus({preventScroll:true});
 }
+// A palette selection is a record, not a substring query. Keep identity in
+// memory only; the URL and persisted list never receive navigation state.
+let exactOutreachResult=null;
+document.getElementById("o-search").addEventListener("input",()=>{exactOutreachResult=null;});
+function focusOutreachRecord(id,expectedBrand){
+  const record=outreach.find(row=>row.id===id);
+  const saved=store.get("sm-outreach",null);
+  const baseline=JSON.stringify(outreach);
+  if(!record||(expectedBrand!==undefined&&record.brand!==expectedBrand)||!Array.isArray(saved)||
+      (JSON.stringify(saved)!==baseline&&JSON.stringify(sanitizeOutreach(saved))!==baseline)){
+    toast("Outreach changed or could not be read. Reload before opening this brand.");
+    return false;
+  }
+  if(needsWorkspaceSetup("outreach")){openSection("outreach");return true;}
+  clearTimeout(_debTimers.renderOutreach);
+  exactOutreachResult={id,brand:record.brand};
+  document.getElementById("o-filter").value="";
+  document.getElementById("o-search").value=record.brand;
+  openSection("outreach");
+  const title=document.querySelector("#outreach-list .item .text");
+  if(title){
+    title.scrollIntoView({block:"center",behavior:"instant"});
+    title.focus({preventScroll:true});
+  }
+  return true;
+}
 function clearOutreachFilters(){
   const s=document.getElementById("o-search"),f=document.getElementById("o-filter");
   if(s)s.value="";if(f)f.value="";
@@ -4729,11 +4763,26 @@ async function addOutreach(){
   renderOutreach();renderDash();brandEl.focus();
   toast("Sent message recorded for "+brand+". OmniSocial did not send it.");
 }
+function followUpLabel(o,due){
+  if(!due)return "";
+  const today=karachiDate();
+  return (o.status==="sent"?"First follow-up":"Second follow-up")+" · "+
+    (due<today?"Overdue":due===today?"Due today":"Upcoming")+" · "+due;
+}
+function overviewBrandHTML(o){
+  const status=isOutreachBlocked(o.brand)?"Do not contact":
+    followUpLabel(o,outreachDueDate(o))||((OUT_LABEL[o.status]||o.status)+" · "+(o.statusDate||o.date));
+  return `<button type="button" class="item clickrow overview-brand" data-act="focusOutreachRecord" data-ev="click"
+    data-args='[${numId(o.id)},"$datasetT"]' data-t="${esc(o.brand)}">
+    <span class="main"><span class="sr-only">Open in Outreach: </span><span class="text dblock">${esc(o.brand)}</span>
+    <span class="desc dblock">${esc(o.from||"No account recorded")}</span>
+    <span class="desc dblock">${esc(status)}</span></span>
+    <span aria-hidden="true">→</span></button>`;
+}
 function outreachHTML(o){
   const days=daysSince(o.date);
-  const blocked=isOutreachBlocked(o.brand),due=outreachDueDate(o),today=karachiDate();
-  const dueText=due?(o.status==="sent"?"First follow-up":"Second follow-up")+" · "+
-    (due<today?"Overdue":due===today?"Due today":"Upcoming")+" · "+due:"";
+  const blocked=isOutreachBlocked(o.brand),due=outreachDueDate(o);
+  const dueText=followUpLabel(o,due);
   const badgeCls=o.status==="replied"?"posted":o.status==="closed"?"closed":"ready";
   const showStatusDate=o.status!=="sent"||(o.statusDate&&o.statusDate!==o.date);
   return `<div class="item"><div class="main">
@@ -4758,12 +4807,15 @@ function outreachHTML(o){
 }
 function renderOutreach(){
   const el=document.getElementById("outreach-list");
+  const restoreTitle=exactOutreachResult&&document.activeElement===el.querySelector(".item .text");
   const q=searchFold(((document.getElementById("o-search")||{}).value||"").trim()).replace(/^@+/,""); /* Cycle 21 (558) + Cycle 26 (682) */
   const filter=document.getElementById("o-filter");
   if(!filter.querySelector('[value="blocked"]'))filter.add(new Option("Do not contact","blocked"));
   const f=filter.value||"";
   const sort=(document.getElementById("o-sort")||{}).value||"due";
-  let list=[...outreach].filter(o=>(!q||searchFold(o.brand) /* Cycle 32 (811) */.replace(/^@+/,"").includes(q)||searchFold(String(o.from||"")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||searchFold([o.website_issue,o.note,o.reply,o.next_action,OUT_LABEL[o.status]||"",o.date||"",o.statusDate||""].join(" ")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */) /* Cycle 16 (442) + Cycle 18 (492) */&&(!f||(f==="due"?isDue(o):f==="blocked"?isOutreachBlocked(o.brand):o.status===f)));
+  if(exactOutreachResult&&(f||document.getElementById("o-search").value!==exactOutreachResult.brand))exactOutreachResult=null;
+  let list=exactOutreachResult?outreach.filter(o=>o.id===exactOutreachResult.id&&o.brand===exactOutreachResult.brand):
+    [...outreach].filter(o=>(!q||searchFold(o.brand) /* Cycle 32 (811) */.replace(/^@+/,"").includes(q)||searchFold(String(o.from||"")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||searchFold([o.website_issue,o.note,o.reply,o.next_action,OUT_LABEL[o.status]||"",o.date||"",o.statusDate||""].join(" ")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */) /* Cycle 16 (442) + Cycle 18 (492) */&&(!f||(f==="due"?isDue(o):f==="blocked"?isOutreachBlocked(o.brand):o.status===f)));
   if(sort==="new")list.sort((a,b)=>b.id-a.id);
   else if(sort==="old")list.sort((a,b)=>a.id-b.id);
   else if(sort==="brand")list.sort((a,b)=>a.brand.localeCompare(b.brand)||a.id-b.id); /* Cycle 18 (491) */
@@ -4773,6 +4825,13 @@ function renderOutreach(){
   el.innerHTML=list.length?shownOut.map(outreachHTML).join(""):
     outreach.length?'<div class="empty"><b>No results match these filters</b> Clear search or select All statuses.<div class="emptyact"><button type="button" class="ghost" data-act="clearOutreachFilters" data-ev="click">Clear filters</button></div></div>':
     '<div class="empty"><b>No brands yet</b> Add a brand you contacted above.</div>';
+  if(exactOutreachResult&&shownOut.length){
+    const title=el.querySelector(".item .text");
+    title.tabIndex=-1;
+    title.setAttribute("role","heading");
+    title.setAttribute("aria-level","2");
+    if(restoreTitle)title.focus({preventScroll:true});
+  }
   renderOutreachBlocks();
 }
 async function editOutreachNote(id){const o=outreach.find(x=>x.id===id);if(!o)return;
@@ -7988,7 +8047,11 @@ function cmdData(){
    ["contacts","Contacts CRM"],["outreach","Outreach"],["accounts","Social accounts"],["connect","Connect accounts"],
    ["analytics","Analytics"],["competitors","Competitor intelligence"],["sites","Sites & Funnels"],
    ["campaigns","Campaigns & AI Assistant"],["team","Team"],["whatsapp","WhatsApp automation"],["library","Library"]]
-   .forEach(([s,l])=>items.push({label:l,where:"Section",run:()=>openSection(s)}));
+   .forEach(([s,l])=>{
+     const button=document.querySelector('#nav [data-s="'+s+'"]');
+     const keywords=button?.querySelector(".shell-nav-label")?.textContent||button?.firstChild?.textContent;
+     items.push({label:l,keywords,where:"Section",run:()=>openSection(s)});
+   });
   items.push({label:manualInbox.label,keywords:manualInbox.keywords,where:"Section",run:()=>openSection(manualInbox.key)});
   items.push({label:"Suggest a posting time",where:"Action",run:()=>{openSection("composer");bestTime();}});
   items.push({label:"Export backup",where:"Action",run:()=>exportData()});
@@ -8031,7 +8094,7 @@ function cmdData(){
       openSection("accounts");document.getElementById("acc-search").focus({preventScroll:true});
     }}));
   outreach.forEach(o=>items.push({label:o.brand,sub:OUT_LABEL[o.status]+(isDue(o)?", follow-up due":""),
-    where:"Brand",run:()=>{openSection("outreach");document.getElementById("o-search").value=o.brand;renderOutreach();}}));
+    where:"Brand",run:()=>focusOutreachRecord(o.id,o.brand)}));
   /* Cycle 36 (890): folded text aik dafa banta hai, har keystroke
      par 5,000 label dobara fold nahi hotay */
   items.forEach(x=>{x.folded=searchFold(x.label+" "+(x.sub||"")+" "+x.where+" "+(x.keywords||""));});
@@ -8234,7 +8297,7 @@ function closeAndSettings(id){closeDialog(id);openSettings();}
 function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle").click();}
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,downloadQueueSlide,openHostedCarousel,discardComposerDraft,openSettings,closeAndSettings,closeAndShortcuts,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,openShareView,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={focusOutreachRecord,chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,downloadQueueSlide,openHostedCarousel,discardComposerDraft,openSettings,closeAndSettings,closeAndShortcuts,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,openShareView,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta
