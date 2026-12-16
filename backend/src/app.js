@@ -7,6 +7,7 @@ const { parseTweet } = require('../vendor/x-text.js');
 // prepared statements har jagah
 const express = require('express');
 const crypto = require('crypto');
+const {markdownReport, snapshotDigest} = require('./analytics-markdown');
 const { hashPasswordAsync, verifyPasswordAsync, signToken, verifyToken, dummyHash } = require('./auth');
 const { karachiNowString, getSchedulerState, POST_TIMEZONES, zonedToday, postDueKarachi, effectiveText, VERIFY_DELIVERY_PREFIX, needsDeliveryVerification, queueDetailInEnglish } = require('./scheduler'); // Cycle 15 (399/409)
 const { loadKey } = require('./crypto-box');
@@ -911,7 +912,7 @@ function createApp(db, options = {}) {
         [/^\/api\/auth\/(?:register|login|verify-email|resend-verify|forgot-password|reset-password|logout|change-password)$/, ['POST']],
         [/^\/api\/auth\/me$/, ['GET', 'DELETE']],
         [/^\/api\/auth\/export$/, ['GET']],
-        [/^\/api\/analytics\/(?:summary|export\.csv)$/, ['GET']],
+        [/^\/api\/analytics\/(?:summary|export\.(?:csv|md))$/, ['GET']],
         [/^\/api\/analytics\/refresh$/, ['POST']],
         [/^\/api\/(?:posts|accounts|outreach|analytics|library|inbox|bio-links)$/, ['GET', 'POST']],
         [/^\/api\/posts\/due$/, ['GET']],
@@ -1526,8 +1527,9 @@ function createApp(db, options = {}) {
     for (const k of [...Object.keys(req.query || {}), ...rawQueryKeys(req)]) { // Cycle 38 (917)
       if (!allowedKeys.has(k)) return { error: `Ye filter nahi chalta: ${k}` };
     } // Cycle 19 (510): typo wala filter chup chaap poori list nahi deta
+    const today = karachiNowString().slice(0, 10);
     const out = { where: ['user_id = ?', "(date = '' OR date <= ? )"],
-      params: [req.userId, karachiNowString().slice(0, 10)], platform: null, days: null };
+      params: [req.userId, today], platform: null, days: null, from: null, to: today };
     // Cycle 14 (394): mustaqbil wala purana record latest nahi banta
     if (req.query.platform !== undefined && String(req.query.platform).trim() !== '') { // Cycle 38 (924)
       if (typeof req.query.platform !== 'string') return { error: 'Platform sahi nahi hai' };
@@ -1557,10 +1559,11 @@ function createApp(db, options = {}) {
       if (![7, 30, 90, 365].includes(days)) return { error: 'days 7, 30, 90, 365 ya all ho' };
       out.days = days;
       // Cycle 6 (201): din Karachi ke hisaab se, server UTC ho tab bhi
-      const start = new Date(karachiNowString().slice(0, 10) + 'T00:00:00Z');
+      const start = new Date(today + 'T00:00:00Z');
       start.setUTCDate(start.getUTCDate() - (days - 1));
+      out.from = start.toISOString().slice(0, 10);
       out.where.push('date >= ?');
-      out.params.push(start.toISOString().slice(0, 10));
+      out.params.push(out.from);
     }
     for (const [key, op] of [['from', '>='], ['to', '<=']]) {
       if (req.query[key] !== undefined && String(req.query[key]).trim() !== '') { // Cycle 38 (924)
@@ -1569,6 +1572,8 @@ function createApp(db, options = {}) {
         if (!v) {
           return { error: `${key} asal date YYYY-MM-DD ho` };
         }
+        if (key === 'from' && (!out.from || v > out.from)) out.from = v;
+        if (key === 'to' && v < out.to) out.to = v;
         out.where.push(`date ${op} ?`); out.params.push(v);
       }
     }
@@ -1677,8 +1682,19 @@ function createApp(db, options = {}) {
     });
   });
 
-  app.get('/api/analytics/export.csv', requireAuth, (req, res) => {
-    const f = analyticsFilter(req, ['account', 'q', 'sort']);
+  // Both formats read the same Personal selection; keep CSV streaming and its original defaults.
+  const exportAnalytics = (req, res, markdown) => {
+    if (markdown) {
+      const keys = [...new URL(req.originalUrl, 'http://localhost').searchParams.keys()];
+      if (new Set(keys).size !== keys.length || keys.some(k => typeof req.query[k] !== 'string'))
+        return res.status(400).json({error:'Use a single value per report filter.'});
+      if (req.query.snapshot !== undefined && !/^[a-f0-9]{64}$/.test(req.query.snapshot))
+        return res.status(400).json({error:'Expected a SHA-256 report digest.'});
+      if (['from','to'].some(k => req.query[k] !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(req.query[k])) ||
+          (req.query.days !== undefined && (req.query.from !== undefined || req.query.to !== undefined)))
+        return res.status(400).json({error:'Use YYYY-MM-DD dates or a single reporting period.'});
+    }
+    const f = analyticsFilter(req, markdown ? ['account', 'q', 'sort', 'snapshot'] : ['account', 'q', 'sort']);
     if (f.error) return res.status(400).json({ error: f.error });
     const {account,q,sort}=req.query;
     if(account!==undefined){
@@ -1700,13 +1716,26 @@ function createApp(db, options = {}) {
       reach:'reach DESC NULLS LAST, date DESC, id DESC'};
     if(sort!==undefined&&(typeof sort!=='string'||!Object.hasOwn(orders,sort)))
       return res.status(400).json({error:'Choose new, followers or reach as the export order.'});
-    const order=sort===undefined?'date, platform, id':orders[sort];
+    const order=sort===undefined?(markdown ? orders.new : 'date, platform, id'):orders[sort];
     // Cycle 22 (587): saari rows memory mein nahi atin, aik aik
     // karke CSV banti hai
     const rowIter = db.prepare(
       `SELECT date, platform, account, followers, reach, engagement, posts_count, source
-       FROM stats WHERE ${f.where.join(' AND ')} ORDER BY ${order}`
+       FROM stats WHERE ${f.where.join(' AND ')} ORDER BY ${order}${markdown ? ' LIMIT 5001' : ''}`
     ).iterate(...f.params);
+    if (markdown) {
+      const rows = [...rowIter];
+      if (rows.length > 5000) return res.status(413).json({error:'Choose a shorter reporting period.'});
+      if (!rows.length) return res.status(404).json({code:'report_empty', error:'No matching server records.'});
+      if (req.query.snapshot && req.query.snapshot !== snapshotDigest(rows))
+        return res.status(409).json({code:'report_changed',error:'The server records differ from the preview.'});
+      const doc = markdownReport(rows, {platform:f.platform,account,q:q?.trim(),sort:sort || 'new',
+        from:f.from,to:f.to});
+      return res.set({
+        'Content-Type':'text/markdown; charset=utf-8',
+        'Content-Disposition':'attachment; filename="omnisocial-analytics.md"',
+      }).send(doc);
+    }
     const cell = (v) => {
       let s = String(v ?? '');
       // Cycle 6 (200): spreadsheet formula injection rok, = + - @ se shuru
@@ -1727,7 +1756,9 @@ function createApp(db, options = {}) {
         r.engagement, r.posts_count, r.source].map(cell).join(',') + '\n');
     }
     res.end();
-  });
+  };
+  app.get('/api/analytics/export.csv', requireAuth, (req,res) => exportAnalytics(req,res,false));
+  app.get('/api/analytics/export.md', requireAuth, (req,res) => exportAnalytics(req,res,true));
 
   // Live data hook: MCP/BulkPublish connect honay ke baad ANALYTICS_API_URL
   // par GET hota hai (Bearer ANALYTICS_API_KEY). Jawab ki shakal:
