@@ -4604,9 +4604,105 @@ function inboxLabel(x){
 function inboxReceivingKey(x){
   return x.platform+"|"+String(x.account||"").trim().replace(/^@+/,"").normalize("NFC").toLowerCase();
 }
+// Reader and capture share one address. Keep private text and handles out of history.
+let inboxLimit=200;
+function inboxView(){
+  return location.hash==="#inbox" ? history.state?.manualInbox : undefined;
+}
+function openInboxView(view){
+  const method=inboxView()?"replaceState":"pushState";
+  history[method]({...history.state,manualInbox:view},"",location.href);
+  renderInbox();
+  const target=document.getElementById(view==="capture"?"in-platform":"in-reader-title");
+  target?.focus({preventScroll:true});
+  document.querySelector("#inbox-list [aria-current]")?.scrollIntoView({block:"nearest"});
+  (view==="capture"?target:document.getElementById("in-back"))?.scrollIntoView({block:"nearest"});
+}
+function closeInboxView(){
+  if(inboxView())history.back();
+}
+function wireInboxReader(){
+  const screen=document.getElementById("s-inbox"),list=document.getElementById("inbox-list");
+  document.getElementById("in-log").addEventListener("click",()=>openInboxView("capture"));
+  document.getElementById("in-cancel").addEventListener("click",closeInboxView);
+  document.getElementById("in-reader").addEventListener("click",e=>{
+    if(e.target.closest("#in-back"))closeInboxView();
+  });
+  list.addEventListener("click",e=>{
+    const row=e.target.closest("[data-inbox-id]");
+    if(row)return openInboxView(numId(row.dataset.inboxId));
+    if(e.target.closest("#in-more")){
+      const first=inboxLimit;
+      inboxLimit+=200;
+      renderInbox();
+      list.querySelectorAll("[data-inbox-id]")[first]?.focus();
+    }
+  });
+  screen.addEventListener("keydown",e=>{
+    if(e.key!=="Escape"||e.defaultPrevented||e.isComposing||!inboxView()
+       ||e.target.matches("select,input[type=search]")||document.querySelector("dialog[open]"))return;
+    e.preventDefault();
+    closeInboxView();
+  });
+  window.addEventListener("popstate",()=>{
+    if(!screen.classList.contains("active")||location.hash!=="#inbox"||history.state?.omniMore)return;
+    const previous=screen.dataset.inboxView;
+    if(previous===String(inboxView()||""))return;
+    renderInbox();
+    const target=inboxView()==="capture"?document.getElementById("in-platform")
+      :inboxView()?document.getElementById("in-reader-title")
+      :previous==="capture"?document.getElementById("in-log")
+      :list.querySelector('[data-inbox-id="'+numId(previous)+'"]');
+    (target||document.getElementById("in-search")).focus();
+  });
+}
+
+function renderInboxMessage(x){
+  const action=(name,label,style="plain")=>
+    `<button type="button" class="${style}" data-act="${name}" data-ev="click" data-args='[${numId(x.id)}]'>${label}</button>`;
+  const statusAction=x.status==="new"?"Mark read":x.status==="closed"?"Reopen":"Close";
+  const recorded=x.reply_confirmed;
+  const canRecord=x.reply&&!recorded&&x.account&&x.sender;
+  return `<div class="in-line">
+    <button type="button" class="plain" id="in-back">Back to messages</button>
+    ${action("cycleInbox",statusAction,"ghost")}</div>
+    <h2 id="in-reader-title" tabindex="-1">${esc(x.sender||"Sender not recorded")}</h2>
+    <p class="in-meta">${esc(x.platform)} · ${esc(x.account||"Account not recorded")} · ${esc(INBOX_TYPES[x.message_type]||"Unspecified")} · <time>${esc(x.received_at)}</time></p>
+    <p class="in-status">${esc(inboxLabel(x))}</p>
+    <p class="in-body" dir="auto">${esc(x.message)}</p>
+    <div class="in-response">
+      ${x.reply?`<h3>${recorded?"Reply recorded as sent":"Reply draft"}</h3>
+      <p class="in-body" dir="auto">${esc(x.reply)}</p>`:""}
+      <p class="in-meta">${recorded?"Recorded manually. Delivery isn’t verified.":x.reply?"Copy the reply and send it in the original app before recording it here.":"Drafts stay here. Send replies in the original app."}</p>
+      <div class="in-actions">
+      ${x.reply?action("copyInboxReply","Copy reply","btn"):""}
+      ${!recorded?action("replyInbox",x.reply?"Edit reply draft":"Write reply draft",x.reply?"ghost":"btn"):""}
+      ${canRecord?action("recordInboxReply","Record as sent","ghost"):""}
+      </div>
+    </div>
+    <div class="in-actions">
+      ${action("saveInboxToContacts","Save to Contacts")}
+      ${!recorded?action("editInboxAccount","Change account"):""}
+      ${action("delInbox","Delete","plain danger-text")}
+    </div>`;
+}
+
+function inboxResult(x,selected){
+  const snippet=Array.from(x.message.slice(0,240)).slice(0,120).join("");
+  return `<button type="button" class="in-result" data-inbox-id="${numId(x.id)}" aria-controls="in-reader"
+    ${x.id===selected?'aria-current="true"':""}>
+    <span class="in-line"><strong>${esc(x.sender||"Sender not recorded")}</strong>
+    <span class="in-status">${esc(inboxLabel(x))}</span></span>
+    <span class="in-meta">${esc(x.platform)} · ${esc(x.account||"Account not recorded")}</span>
+    <span class="in-snippet" dir="auto">${esc(snippet)}${snippet.length<x.message.length?"…":""}</span>
+    <span class="in-meta">${esc(INBOX_TYPES[x.message_type]||"Unspecified")} · ${esc(x.received_at)}</span>
+  </button>`;
+}
+
 function ensureInboxControls(){
   const sender=document.getElementById("in-sender");
   if(document.getElementById("in-type"))return;
+  wireInboxReader();
   const extra=document.createElement("div");extra.className="grow160";
   extra.innerHTML='<label class="flabel" for="in-type">Message type</label><select id="in-type"><option value="dm">Direct message</option><option value="comment">Comment</option></select>';
   sender.parentElement.before(extra);
@@ -4641,7 +4737,7 @@ function addInbox(){
     message_type:document.getElementById("in-type").value,reply:"",reply_confirmed:false,status:"new",received_at:received}); /* Cycle 21 (562) */
   if(!store.set("sm-inbox",inbox)){inbox.shift();return;}
   msgEl.value="";senderEl.value="";
-  renderInbox();renderNavCounts();toast("Added to the manual inbox.");
+  clearInboxFilters();renderNavCounts();closeInboxView();toast("Added to the manual inbox.");
 }
 function clearInboxFilters(){
   const s=document.getElementById("in-search"),f=document.getElementById("in-filter"),a=document.getElementById("in-account-filter");
@@ -4681,27 +4777,39 @@ function renderInbox(){
     &&(!q||searchFold([x.platform,x.account,x.sender,x.message,x.reply,inboxLabel(x),INBOX_TYPES[x.message_type]||"",x.received_at||""]
       .join(" ")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */));
   const fresh=inbox.filter(x=>x.status==="new").length;
-  const shownIn=list.slice(0,200); /* Cycle 34 (853) */
-  setCount("in-count",shownIn.length+" / "+plural(inbox.length,"message","messages")
-    +(fresh?", "+fresh+" new":"")+(list.length>shownIn.length?"; showing first 200":""));
-  el.innerHTML=list.length?shownIn.map(x=>`<div class="item" data-inbox-id="${numId(x.id)}"><div class="main">
-    <div class="meta"><span>${esc(x.platform)}${x.account?" — "+esc(x.account):" — account not recorded"}</span>${x.sender?`<span>${esc(x.sender)}</span>`:""}
-    <span>${esc(INBOX_TYPES[x.message_type]||"Unspecified")}</span><span>${esc(x.received_at)}</span>
-    <span class="badge ${x.status==="closed"?"closed":x.reply_confirmed?"posted":x.status==="replied"?"due":"ready"}">${inboxLabel(x)}</span></div>
-    <div class="text">${esc(x.message)}</div>
-    ${x.reply?`<div class="desc mt2">${x.reply_confirmed?"Reply recorded as sent":"Reply draft"}: ${esc(x.reply)}</div>`:""}</div>
-    <div class="acts acts-center">
-      <button type="button" class="plain" data-act="cycleInbox" data-ev="click" data-args='[${numId(x.id)}]'>${x.status==="new"?"Mark read":x.status==="closed"?"Reopen":"Close"}</button>
-      ${!x.reply_confirmed?`<button type="button" class="plain" data-act="replyInbox" data-ev="click" data-args='[${numId(x.id)}]'>${x.reply?"Edit reply draft":"Write reply draft"}</button>`:""}
-      ${x.reply?`<button type="button" class="plain" data-act="copyInboxReply" data-ev="click" data-args='[${numId(x.id)}]'>Copy reply</button>`:""}
-      ${x.reply&&!x.reply_confirmed&&x.account&&x.sender?`<button type="button" class="plain" data-act="recordInboxReply" data-ev="click" data-args='[${numId(x.id)}]'>Record as sent</button>`:""}
-      ${x.platform==="WhatsApp Business"?'<button type="button" class="plain" data-act="openSection" data-ev="click" data-args=\'["whatsapp"]\'>Open WhatsApp</button>':""}
-      <button type="button" class="plain" data-act="saveInboxToContacts" data-ev="click" data-args='[${numId(x.id)}]'>Save to Contacts</button>
-      <button type="button" class="plain" data-act="editInboxAccount" data-ev="click" data-args='[${numId(x.id)}]'>Change account</button>
-      <button type="button" class="plain danger-text" data-act="delInbox" data-ev="click" data-args='[${numId(x.id)}]'>Delete</button>
-    </div></div>`).join("")
+  const screen=document.getElementById("s-inbox"),reader=document.getElementById("in-reader");
+  const previous=screen.dataset.inboxView;
+  const focusedAction=reader.contains(document.activeElement)?document.activeElement.dataset.act:null;
+  const capture=inboxView()==="capture";
+  const selected=list.find(x=>x.id===inboxView());
+  const showReader=Boolean(selected);
+  if(inboxView()&&!capture&&!selected){
+    // Exit an active record lost to a filter or deletion. A stale Forward entry
+    // is different: invalidate it in place so Forward cannot bounce back forever.
+    if(previous===String(inboxView())&&screen.classList.contains("active"))closeInboxView();
+    else history.replaceState({...history.state,manualInbox:null},"",location.href);
+  }
+  screen.dataset.inboxView=String(inboxView()||"");
+  const log=document.getElementById("in-log");
+  log.hidden=capture;
+  log.className=showReader?"ghost":"btn";
+  document.getElementById("manual-inbox-title").textContent=capture?"Log message":"Manual inbox";
+  document.getElementById("in-capture").hidden=!capture;
+  document.getElementById("in-desk").hidden=capture;
+  if(capture){renderInboxAccountSelect(true);return;}
+  const shownIn=list.slice(0,inboxLimit);
+  setCount("in-count",plural(list.length,"message","messages")+(fresh?" · "+fresh+" new in inbox":""));
+  reader.hidden=!showReader;
+  reader.innerHTML=selected?renderInboxMessage(selected):"";
+  el.innerHTML=list.length?shownIn.map(x=>inboxResult(x,selected?.id)).join("")
+    +(list.length>shownIn.length?`<button type="button" class="ghost" id="in-more">Show ${Math.min(200,list.length-shownIn.length)} more</button>`:"")
     :inbox.length?'<div class="empty"><b>No results match these filters</b> Try a different account or status.<div class="emptyact"><button type="button" class="ghost" data-act="clearInboxFilters" data-ev="click">Clear filters</button></div></div>'
-    :'<div class="empty"><b>The manual inbox is empty</b> Log a comment or direct message to track it.</div>';
+    :'<div class="empty"><b>The manual inbox is empty</b> Choose Log message to save a comment or direct message.</div>';
+  if(focusedAction&&showReader){
+    (reader.querySelector('[data-act="'+focusedAction+'"]')||document.getElementById("in-reader-title")).focus({preventScroll:true});
+  }else if(previous&&!showReader&&document.activeElement===document.body&&screen.classList.contains("active")){
+    document.getElementById("in-search").focus();
+  }
 }
 function cycleInbox(id){
   const x=inbox.find(y=>y.id===id);if(!x)return;
@@ -4714,11 +4822,11 @@ function cycleInbox(id){
 async function replyInbox(id){
   const x=inbox.find(y=>y.id===id);if(!x||x.reply_confirmed)return;
   const initial=x.reply||"";
-  const reply=await askPrompt("Save a reply draft here. OmniSocial will not send it.",initial);
+  const reply=await askDialog("Reply draft for "+(x.sender||"this sender")+" · "+x.platform+" ("+(x.account||"account not recorded")+"). Nothing will be sent.",true,initial,"textarea",false,{okLabel:"Save draft"});
   if(reply===null)return;
   if(charCount(preserveText(reply))>5000)return toast("Use no more than 5,000 characters. The reply was not saved.");
   if(hasBadChars(reply))return toast("Remove hidden control characters. The reply was not saved.");
-  if(!inbox.includes(x)||x.reply_confirmed||(x.reply||"")!==initial)return toast("The message changed. Reopen its draft.");
+  if(inboxView()!==id||!inbox.includes(x)||x.reply_confirmed||(x.reply||"")!==initial)return toast("The message changed. Reopen its draft.");
   const before={reply:x.reply,status:x.status,reply_confirmed:x.reply_confirmed};
   x.reply=hasVisible(reply)?preserveText(reply):""; /* Cycle 32 (799) */
   x.reply_confirmed=false;
@@ -4736,7 +4844,7 @@ async function recordInboxReply(id){
   if(!x?.reply||!x.account||!x.sender||x.reply_confirmed)return;
   const before=JSON.stringify(x);
   if(!(await askConfirm("Have you already sent this reply to "+x.sender+" on "+x.platform+" ("+x.account+")? This only updates the record. OmniSocial will not send it.",{safeDefault:true})))return;
-  if(!inbox.includes(x)||JSON.stringify(x)!==before)return toast("The reply changed. Check it before recording.");
+  if(inboxView()!==id||!inbox.includes(x)||JSON.stringify(x)!==before)return toast("The reply changed. Check it before recording.");
   if(x.status!=="closed")x.status="replied";
   x.reply_confirmed=true;
   if(!store.set("sm-inbox",inbox)){Object.assign(x,JSON.parse(before));return;}
@@ -4750,14 +4858,17 @@ async function editInboxAccount(id){
   if(val===null)return;
   const account=accounts.find(h=>sameAccount(h,val));
   if(!account)return toast("Choose an existing receiving account in Accounts.");
-  if(!inbox.includes(x)||sameAccount(x.account,account))return;
+  if(inboxView()!==id||!inbox.includes(x)||sameAccount(x.account,account))return;
   if(x.reply_confirmed)return toast("This reply was recorded on the original account. Add a separate inbox entry if needed.");
   const before=x.account;x.account=account;
   if(!store.set("sm-inbox",inbox)){x.account=before;return;}
   renderInbox();toast("Receiving account saved.");
 }
-function delInbox(id){
-  const i=inbox.findIndex(y=>y.id===id);if(i<0)return;
+async function delInbox(id){
+  const record=inbox.find(y=>y.id===id);if(!record)return;
+  const original=JSON.stringify(record);
+  if(!await askConfirm("Delete this manual record from "+(record.sender||"this sender")+"? The original message in "+record.platform+" won’t change.",{safeDefault:true,okLabel:"Delete"}))return;
+  const i=inbox.indexOf(record);if(inboxView()!==id||i<0||original!==JSON.stringify(record))return toast("The message changed. Check it before deleting.");
   const removed=inbox[i];inbox.splice(i,1);
   if(!store.set("sm-inbox",inbox)){inbox.splice(i,0,removed);return;}
   preserveFocus(()=>{renderInbox();renderNavCounts();});
@@ -6430,10 +6541,10 @@ document.getElementById("p-workspace").addEventListener("change",switchComposerD
 paintDraftState();
 document.getElementById("bulk-text").addEventListener("input",updateBulkCount);
 updateBulkCount();
-function onEnter(id,fn){const el=document.getElementById(id);if(!el)return;
+function onEnter(id,fn,modifierOnly=false){const el=document.getElementById(id);if(!el)return;
   /* Scan fix: Enter dabaye rakhne par key repeat se wahi kaam
      baar baar nahi chalta (double invite/workspace nahi banta) */
-  el.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.repeat){e.preventDefault();fn();}});}
+  el.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.repeat&&(!modifierOnly||((e.ctrlKey||e.metaKey)&&!e.isComposing))){e.preventDefault();fn();}});}
 onEnter("o-brand",addOutreach);
 onEnter("a-followers",addStat);onEnter("a-reach",addStat);
 onEnter("a-engagement",addStat);onEnter("a-posts",addStat);
@@ -6455,7 +6566,7 @@ onEnter("be-pass",()=>backendAuth("login"));
    kaam karta hai jo saath wala button karta hai. Pehle in mein
    Enter dabane se kuch hota hi nahi tha. */
 onEnter("o-issue",addOutreach);
-onEnter("in-sender",addInbox);onEnter("in-message",addInbox);
+onEnter("in-sender",addInbox);onEnter("in-message",addInbox,true);
 onEnter("team-new-ws",()=>createWorkspace());
 onEnter("team-email",()=>inviteMember());
 {const empForm=document.getElementById("emp-form");if(empForm)empForm.addEventListener("submit",e=>{e.preventDefault();addEmployee();});}

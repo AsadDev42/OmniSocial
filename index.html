@@ -402,19 +402,22 @@
 </section>
 <section id="s-inbox" class="section">
 <div class="pagehead"><div><h1 class="pagetitle" id="manual-inbox-title" tabindex="-1">Manual inbox</h1>
-<p class="sub">Record DMs and comments by hand. Nothing is fetched or sent.</p></div></div>
-<p class="mb3"><a class="plain" href="#whatsapp">Go to workspace WhatsApp conversations</a></p>
-<div class="row row-end">
-<div class="grow160"><label class="flabel" for="in-platform">Platform</label>
+<p class="sub">DMs and comments you log here. Nothing is fetched or sent.</p></div>
+<span class="in-links"><button type="button" class="btn" id="in-log">Log message</button>
+<a class="plain" href="#whatsapp" aria-label="Go to workspace WhatsApp conversations">WhatsApp conversations</a></span></div>
+<div id="in-capture" hidden>
+<button type="button" class="plain" id="in-cancel">Back to messages</button>
+<div><label class="flabel" for="in-platform">Platform</label>
 <select id="in-platform" aria-label="Inbox platform"></select></div>
-<div class="grow160"><label class="flabel" for="in-account">Receiving account</label>
+<div><label class="flabel" for="in-account">Receiving account</label>
 <select id="in-account"></select></div>
-<div class="grow160"><label class="flabel" for="in-sender">Sender</label>
+<div><label class="flabel" for="in-sender">Sender</label>
 <input id="in-sender" autocomplete="off" placeholder="@brand or name"></div>
-<div class="grow2-200"><label class="flabel" for="in-message">Message</label>
-<input id="in-message" autocomplete="off" placeholder="Paste message"></div>
-<button type="button" class="btn" data-act="addInbox" data-ev="click">Log message</button>
+<div><label class="flabel" for="in-message">Message</label>
+<textarea id="in-message" rows="5" autocomplete="off" placeholder="Paste message"></textarea></div>
+<button type="button" class="btn" data-act="addInbox" data-ev="click">Save message</button>
 </div>
+<div id="in-desk"><div id="in-results">
 <div class="toolbar">
 <input id="in-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search inbox" placeholder="Search inbox" data-act="debouncedRender" data-ev="input" data-args='["renderInbox"]'>
 <select id="in-filter" aria-label="Filter inbox by status" data-act="renderInbox" data-ev="change">
@@ -423,7 +426,8 @@
 <option value="closed">Closed</option></select>
 <span class="resultcount" id="in-count" role="status"></span>
 </div>
-<div class="list" id="inbox-list"></div>
+<div id="inbox-list"></div></div>
+<article id="in-reader" hidden></article></div>
 </section>
 <section id="s-analytics" class="section">
 <div class="pagehead"><h1 class="pagetitle">Analytics</h1>

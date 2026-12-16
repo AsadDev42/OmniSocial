@@ -1,0 +1,22 @@
+## ADDED Requirements
+### Requirement: Read saved messages before taking action
+Inbox SHALL open on the list with one explicit route to manual intake. Selecting a message SHALL NOT mark it read or send a reply.
+
+#### Scenario: Same sender on separate accounts
+- **WHEN** an operator filters by account and opens one of two similar messages
+- **THEN** only the selected record exposes actions, its exact recipient is visible, and returning preserves the filters
+
+#### Scenario: A long list on a small screen
+- **WHEN** the operator opens a result beyond the first 200 matches
+- **THEN** the full message is readable in a single phone view and Back returns to the results
+
+### Requirement: Protect local records and drafts
+The inbox SHALL keep capture and reply state separate, preserve exact multiline content, and distinguish recorded replies from provider delivery.
+
+#### Scenario: Incomplete capture
+- **WHEN** saving fails or the operator switches to a different message
+- **THEN** intake text is retained in this tab and no unrelated record is changed
+
+#### Scenario: Record and restore
+- **WHEN** a draft is copied, confirmed as sent manually, deleted and restored with Undo
+- **THEN** the saved reply and status survive reload and no provider request is made
