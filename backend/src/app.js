@@ -9,7 +9,7 @@ const express = require('express');
 const crypto = require('crypto');
 const {markdownReport} = require('./analytics-markdown');
 const {snapshotDigest} = require('./analytics-report');
-const {normalizeSearchText} = require('./db');
+const {normalizeHandle, normalizeSearchText} = require('./db');
 const {MAX_PPTX_ROWS, PPTX_TYPE, powerpointReport} = require('./analytics-powerpoint');
 const {MAX_XLSX_ROWS, XLSX_TYPE, excelReport} = require('./analytics-excel');
 const { hashPasswordAsync, verifyPasswordAsync, signToken, verifyToken, dummyHash } = require('./auth');
@@ -1782,9 +1782,28 @@ function createApp(db, options = {}) {
           (req.query.days !== undefined && (req.query.from !== undefined || req.query.to !== undefined)))
         return res.status(400).json({error:'Use YYYY-MM-DD dates or a single reporting period.'});
     }
-    const f = analyticsFilter(req, report ? ['account', 'q', 'sort', 'snapshot'] : ['account', 'q', 'sort']);
+    const f = analyticsFilter(req, report ? ['account', 'accounts', 'q', 'sort', 'snapshot'] : ['account', 'accounts', 'q', 'sort']);
     if (f.error) return res.status(400).json({ error: f.error });
-    const {account,q,sort}=req.query;
+    const {account,accounts:selection,q,sort}=req.query;
+    let accounts;
+    if(selection!==undefined){
+      const error='Choose 2 to 10 distinct named platform/account pairs, without an account filter.';
+      if(account!==undefined||typeof selection!=='string'||selection.length>1800)
+        return res.status(400).json({error});
+      try{accounts=JSON.parse(selection);}catch{return res.status(400).json({error});}
+      if(!Array.isArray(accounts)||accounts.length<2||accounts.length>10)return res.status(400).json({error});
+      const seen=new Set(),pairs=[];
+      for(const pair of accounts){
+        if(!Array.isArray(pair)||pair.length!==2||typeof pair[0]!=='string'||pair[0].length>40
+           ||typeof pair[1]!=='string'||pair[1].length>120||badChars(pair[1]))return res.status(400).json({error});
+        const platform=normPlatform(pair[0]),account=pair[1].trim(),handle=normalizeHandle(account);
+        const key=JSON.stringify([platform,handle]);
+        if(!platform||!handle||seen.has(key))return res.status(400).json({error});
+        seen.add(key);pairs.push([platform,account]);f.params.push(platform,handle);
+      }
+      accounts=pairs;
+      f.where.push('('+pairs.map(()=>'(platform = ? AND omni_norm(account) = ?)').join(' OR ')+')');
+    }
     if(account!==undefined){
       if(typeof account!=='string'||account.length>120)return res.status(400).json({error:'Enter one account of no more than 120 characters.'});
       f.where.push('omni_norm(account) = omni_norm(?)'); f.params.push(account.trim());
@@ -1825,7 +1844,7 @@ function createApp(db, options = {}) {
       if (!rows.length) return res.status(404).json({code:'report_empty', error:'No matching server records.'});
       if (req.query.snapshot && req.query.snapshot !== snapshotDigest(rows))
         return res.status(409).json({code:'report_changed',error:'The server records differ from the preview.'});
-      const scope={platform:f.platform,account,q:q?.trim(),sort:sort || 'new',from:f.from,to:f.to};
+      const scope={platform:f.platform,account,accounts,q:q?.trim(),sort:sort || 'new',from:f.from,to:f.to};
       if (binary) {
         if (activeBinaryReports >= 2) return res.set('Retry-After','2').status(503)
           .json({code:'report_busy',error:'The server is preparing other reports. Try again in a moment.'});

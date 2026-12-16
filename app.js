@@ -6734,7 +6734,8 @@ window.addEventListener("storage",event=>{
 // ---- Analytics: har platform ka card, tafseel, muqabla ----
 // Data abhi manual record + backend stats se ata hai. Live number MCP/BulkPublish
 // connect honay ke baad backend /api/analytics/refresh se ayega.
-let analyticsRange=30, analyticsPlatform="", analyticsCustomDates=null;
+let analyticsRange=30, analyticsPlatform="", analyticsCustomDates=null,analyticsAccountSet=new Map(),analyticsAccountSession="";
+const PICK_ANALYTICS_ACCOUNTS="choose-accounts",ACTIVE_ANALYTICS_SET="selected-accounts",MAX_ANALYTICS_ACCOUNTS=10;
 const fmtNum=n=>n==null?"—":Number(n).toLocaleString("en");
 const analyticsSource=s=>({manual:"Manual record",api:"Provider record",mcp:"MCP record",bulkpublish:"BulkPublish record","upload-post":"Upload-Post record",postfast:"PostFast record"})[s]||"Manual record";
 const analyticsKey=(platform,account)=>connKey(platform,account);
@@ -6829,6 +6830,7 @@ function selectAnalyticsPlatform(name){
   const scope=source?.matches('button[data-act="selectAnalyticsPlatform"]')&&source.closest('#an-cards');
   const args=scope&&source.dataset.args;
   const keyboard=scope&&source.matches(':focus-visible');
+  analyticsAccountSet=new Map();
   analyticsPlatform=analyticsPlatform===name?"":name;
   renderStats();
   if(scope){
@@ -6873,21 +6875,110 @@ function analyticsMatcher(){
     [row.platform,row.account||"Platform total",row.date,row.source,analyticsSource(row.source)].some(v=>searchFold(v).includes(q))||
     (handle&&row.account&&searchFold(row.account).replace(/^@+/,"").startsWith(handle)));
 }
-// Retain the selected key even after its last observation disappears. A stale
-// selection must never download another account. Only a user action clears it.
+// Scope is platform + canonical handle. Never silently broaden a selection
+// when its last observation disappears or another report filter is applied.
+function analyticsAccountChoices(rankedPosts=[]){
+  const choices=new Map();
+  for(const row of [...rankedPosts,...stats])choices.set(reportKey(row),{platform:row.platform,account:row.account,
+    label:scopeLabel(row.platform,row.account)});
+  return choices;
+}
+function analyticsScopeSelected(key){
+  return analyticsAccountSet.size?analyticsAccountSet.has(key):analyticsPlatform===key;
+}
+function analyticsScopeIncludes(key){
+  return (!analyticsAccountSet.size&&!analyticsPlatform)||analyticsScopeSelected(key);
+}
+function analyticsScopeTitle(fallback){
+  if(analyticsAccountSet.size)return analyticsAccountSet.size+" selected accounts";
+  return analyticsPlatform?document.getElementById("a-scope").selectedOptions[0]?.textContent||"Selected account":fallback;
+}
 function renderAnalyticsScopes(rankedPosts=[]){
   const platform=document.getElementById("a-filter").value;
-  const selector=document.getElementById("a-scope");
-  const groups=new Map();
-  for(const row of [...rankedPosts,...stats]){
-    if(platform&&row.platform!==platform)continue;
-    groups.set(reportKey(row),scopeLabel(row.platform,row.account));
-  }
+  const selector=document.getElementById("a-scope"),choices=analyticsAccountChoices(rankedPosts);
   const options=[new Option("All accounts and totals","")];
-  for(const [key,label] of [...groups].sort((a,b)=>a[1].localeCompare(b[1])))options.push(new Option(label,key));
-  if(analyticsPlatform&&!groups.has(analyticsPlatform))options.push(new Option("Selection unavailable",analyticsPlatform));
+  if(analyticsAccountSet.size)options.push(new Option(analyticsScopeTitle(""),ACTIVE_ANALYTICS_SET));
+  if(analyticsAccountSet.size||[...choices.values()].filter(row=>row.account).length>=2)
+    options.push(new Option(analyticsAccountSet.size?"Edit selected accounts…":"Choose accounts…",PICK_ANALYTICS_ACCOUNTS));
+  for(const [key,row] of [...choices].sort((a,b)=>a[1].label.localeCompare(b[1].label)))
+    if(!platform||row.platform===platform)options.push(new Option(row.label,key));
+  if(analyticsPlatform&&!options.some(option=>option.value===analyticsPlatform))
+    options.push(new Option("Selection unavailable",analyticsPlatform));
   selector.replaceChildren(...options);
-  selector.value=analyticsPlatform;
+  selector.value=analyticsAccountSet.size?ACTIVE_ANALYTICS_SET:analyticsPlatform;
+}
+function chooseAnalyticsAccounts(selector){
+  selector.value=analyticsAccountSet.size?ACTIVE_ANALYTICS_SET:analyticsPlatform;
+  if(currentSection!=="analytics"||document.getElementById("an-accounts-dialog"))return;
+  const choices=analyticsAccountChoices(loadPersonalReportPosts()?.ranked);
+  const named=new Map([...choices].filter(([,row])=>row.account));
+  const current=analyticsPlatform&&named.get(analyticsPlatform);
+  const pending=new Map(analyticsAccountSet.size?analyticsAccountSet:current?[[analyticsPlatform,current]]:[]);
+  const candidates=[...new Map([...pending,...named])].sort((a,b)=>a[1].label.localeCompare(b[1].label));
+  const session=personalSyncScope();
+  const dialog=document.createElement("dialog");
+  dialog.id="an-accounts-dialog";dialog.className="ask an-accounts-dialog";
+  dialog.setAttribute("aria-labelledby","an-accounts-title");
+  dialog.setAttribute("aria-describedby","an-accounts-help");
+  dialog.innerHTML=`<form class="ask-pad">
+    <h2 class="sheet-title" id="an-accounts-title">Choose report accounts</h2>
+    <p class="sub" id="an-accounts-help">Choose up to 10 named accounts. Platform, dates and search in Analytics narrow your selection.</p>
+    <label class="an-account-search">Find accounts<input type="search" autofocus placeholder="Network or handle"></label>
+    <p class="meta-text an-account-count" role="status"></p>
+    <div class="an-account-options" role="group" aria-label="Available report accounts"></div>
+    <div class="ask-actions"><button type="button" class="ghost">Cancel</button><button type="submit" class="btn">Apply selection</button></div>
+  </form>`;
+  const form=dialog.querySelector("form"),search=form.querySelector("input");
+  const options=form.querySelector(".an-account-options"),count=form.querySelector(".an-account-count");
+  const apply=form.querySelector('[type="submit"]');
+  const update=()=>{
+    count.textContent=pending.size+" of "+MAX_ANALYTICS_ACCOUNTS+" selected";
+    apply.disabled=!pending.size;
+    options.querySelectorAll("input").forEach(input=>input.disabled=!input.checked&&pending.size>=MAX_ANALYTICS_ACCOUNTS);
+  };
+  const show=()=>{
+    const q=searchFold(search.value.trim()),handle=/^@+([^@\s]\S*)$/.exec(q)?.[1];
+    const visible=candidates.filter(([,row])=>!q||searchFold(row.label).includes(q)
+      ||(handle&&searchFold(row.account).replace(/^@+/,"").startsWith(handle)));
+    const shown=[...visible.filter(([key])=>pending.has(key)),...visible.filter(([key])=>!pending.has(key))].slice(0,120);
+    options.replaceChildren(...shown.map(([key,row])=>{
+      const label=document.createElement("label"),input=document.createElement("input"),text=document.createElement("span");
+      input.type="checkbox";input.checked=pending.has(key);
+      text.textContent=row.label+(named.has(key)?"":" · No saved records");
+      label.append(input,text);
+      input.addEventListener("change",()=>{if(input.checked)pending.set(key,row);else pending.delete(key);update();});
+      return label;
+    }));
+    if(!visible.length||visible.length>shown.length){
+      const hint=document.createElement("p");hint.className="sub";
+      hint.textContent=visible.length?"Showing "+shown.length+" matching accounts. Search to find another.":"No accounts match this search.";
+      options.append(hint);
+    }
+    update();
+  };
+  search.addEventListener("input",show);
+  search.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.isComposing)event.preventDefault();});
+  form.querySelector('[type="button"]').addEventListener("click",()=>dialog.close());
+  form.addEventListener("submit",event=>{
+    event.preventDefault();
+    if(currentSection!=="analytics"||personalSyncScope()!==session){dialog.close();return;}
+    if(!pending.size||pending.size>MAX_ANALYTICS_ACCOUNTS)return;
+    // A single checked account uses the existing single-account path.
+    const only=pending.size===1?[...pending.values()][0]:null;
+    const platform=document.getElementById("a-filter");
+    if(only&&platform.value&&platform.value!==only.platform)platform.value="";
+    analyticsPlatform=only?[...pending.keys()][0]:"";
+    analyticsAccountSet=only?new Map():new Map(pending);
+    analyticsAccountSession=session;
+    renderStats();dialog.close();
+  });
+  const closeOnRoute=()=>{if(location.hash!=="#analytics"&&dialog.open)dialog.close();};
+  window.addEventListener("hashchange",closeOnRoute);
+  dialog.addEventListener("close",()=>{
+    window.removeEventListener("hashchange",closeOnRoute);dialog.remove();
+    if(currentSection==="analytics"&&selector.isConnected)selector.focus({preventScroll:true});
+  },{once:true});
+  show();document.body.append(dialog);dialog.showModal();
 }
 const analyticsMetrics=[["followers","Followers"],["reach","Reach"],["engagement","Engagement"],["posts_count","Posts"]];
 function analyticsRollup(latest){
@@ -6959,18 +7050,18 @@ function renderAnalytics(reportRows,futureCount,today,bounds,hasRankedPosts){
       stale:!series.length,growth:series.length?growthOf(observations):null});
   }
   data.sort((a,b)=>Number(a.stale)-Number(b.stale)||b.latest.followers-a.latest.followers);
-  const report=analyticsPlatform?data.filter(item=>item.key===analyticsPlatform):data;
+  const report=data.filter(item=>analyticsScopeIncludes(item.key));
   const current=report.filter(item=>!item.stale);
   const rollup=analyticsRollup(current.map(item=>item.latest));
   const included=new Set(rollup.contributed),withData=current.filter(item=>included.has(item.latest));
   const staleCount=report.length-current.length,{excludedTotals}=rollup;
   const evidence=document.getElementById("an-evidence");
   const platform=document.getElementById("a-filter").value;
-  const selection=analyticsPlatform?document.getElementById("a-scope").selectedOptions[0].textContent:
-    (platform?platform+" report":"Performance overview");
+  const selection=analyticsScopeTitle(platform?platform+" report":"Performance overview");
   const coverage=analyticsSources(reportRows.map(({s})=>s)),period=analyticsPeriod(bounds);
   evidence.innerHTML=`<h2>${esc(selection)}</h2><p>${esc(period)} · Karachi time</p>
     <p>${coverage?esc(coverage)+" · CSV includes every matching record.":"No observations in this report."}</p>`
+    +(analyticsAccountSet.size&&platform?"<p>Showing only selected accounts on "+esc(platform)+".</p>":"")
     +(analyticsCustomDates?.comparison&&!analyticsPlatform?"<p>Choose one account or platform total to see the date comparison.</p>":"");
   document.getElementById("an-switcher").hidden=!data.length&&!!stats.length;
   document.querySelector("#s-analytics .an-history").hidden=!stats.length;
@@ -7045,8 +7136,8 @@ function renderAnalytics(reportRows,futureCount,today,bounds,hasRankedPosts){
   cmpEl.innerHTML=data.length?`<table class="an-table"><caption class="sr-only">Platform analytics comparison</caption><thead><tr>
     <th scope="col">Platform</th><th scope="col" class="num">Followers</th><th scope="col" class="num">Growth</th><th scope="col" class="num">Reach</th>
     <th scope="col" class="num">Engagement</th><th scope="col" class="num">Engagement %</th><th scope="col" class="num">Posts</th><th scope="col">Last record</th></tr></thead>
-    <tbody>${data.map(({def,account,key,latest,growth,stale})=>`<tr class="${analyticsPlatform===key?"sel":""}">
-      <td>${esc(scopeLabel(def.name,account))}${analyticsPlatform===key?'<span class="lbl-block">In report</span>':""}</td>
+    <tbody>${data.map(({def,account,key,latest,growth,stale})=>`<tr class="${analyticsScopeSelected(key)?"sel":""}">
+      <td>${esc(scopeLabel(def.name,account))}${analyticsScopeSelected(key)?'<span class="lbl-block">In report</span>':""}</td>
       <td class="num">${fmtNum(latest.followers)}</td>
       <td class="num">${growth?(growth.diff>0?`<span class="an-up">+${fmtNum(growth.diff)}</span>`:growth.diff<0?`<span class="an-down">-${fmtNum(Math.abs(growth.diff))}</span>`:"0"):"—"}</td>
       <td class="num">${fmtNum(latest.reach)}</td><td class="num">${fmtNum(latest.engagement)}</td>
@@ -7088,8 +7179,7 @@ function matchingAnalyticsRecords(bounds=analyticsDateBounds()){
   const matches=analyticsMatcher();
   const sort=document.getElementById("a-sort")?.value||"new";
   const inRange=new Set(statsInRange(bounds));
-  const rows=stats.map((s,idx)=>({s,idx})).filter(({s})=>inRange.has(s)&&matches(s)&&
-    (!analyticsPlatform||reportKey(s)===analyticsPlatform));
+  const rows=stats.map((s,idx)=>({s,idx})).filter(({s})=>inRange.has(s)&&matches(s)&&analyticsScopeIncludes(reportKey(s)));
   const newest=(a,b)=>b.s.date.localeCompare(a.s.date)||b.idx-a.idx;
   if(sort==="followers")rows.sort((a,b)=>b.s.followers-a.s.followers||newest(a,b));
   else if(sort==="reach")rows.sort((a,b)=>(b.s.reach??-1)-(a.s.reach??-1)||newest(a,b));
@@ -7108,7 +7198,7 @@ function exportAnalyticsCSV(){
   a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
   const platform=(document.getElementById("a-filter")?.value||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/-$/,"");
   const period=analyticsCustomDates?bounds.from+"-to-"+bounds.to:analyticsRange?analyticsRange+"-days":"all-time";
-  a.download="omnisocial-analytics-"+period+(platform?"-"+platform:"")+(analyticsCustomDates?"":"-"+bounds.to)+".csv";a.click();
+  a.download="omnisocial-analytics-"+period+(analyticsAccountSet.size?"-selected-accounts":"")+(platform?"-"+platform:"")+(analyticsCustomDates?"":"-"+bounds.to)+".csv";a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);
   toast(plural(rows.length,"matching record","matching records")+" downloaded as CSV.");
 }
@@ -7116,8 +7206,7 @@ function analyticsPrintReport(rows,bounds){
   const platform=document.getElementById("a-filter").value,
     search=document.getElementById("a-search").value.trim(),
     order=document.getElementById("a-sort").selectedOptions[0].textContent,
-    scope=analyticsPlatform?document.getElementById("a-scope").selectedOptions[0].textContent:
-      (platform||"All platforms")+" · all accounts and platform totals";
+    scope=analyticsScopeTitle((platform||"All platforms")+" · all accounts and platform totals");
   const today=karachiDate(),latest=new Map();
   for(const row of rows){
     const key=reportKey(row);
@@ -7176,6 +7265,8 @@ function addAnalyticsServerReports(dialog,rows,storageBase,bounds){
   const platform=analyticsPlatform?rows[0].platform:document.getElementById("a-filter").value;
   if(platform)query.set("platform",platform);
   if(analyticsPlatform)query.set("account",rows[0].account||""); // Empty = explicit platform total.
+  const subset=analyticsAccountSet.size>0;
+  if(subset)query.set("accounts",JSON.stringify([...analyticsAccountSet.values()].map(row=>[row.platform,row.account])));
   const search=document.getElementById("a-search").value.trim();
   if(search)query.set("q",search);
   const current=()=>dialog.open&&currentSection==="analytics"&&ownsReport()&&analyticsStorageCurrent(storageBase);
@@ -7225,6 +7316,7 @@ function addAnalyticsServerReports(dialog,rows,storageBase,bounds){
       const tuples=rows.map(r=>[r.date,r.platform,r.account||"",r.followers,r.reach,r.engagement,r.posts_count,r.source]);
       const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(tuples)));
       query.set("snapshot",Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,"0")).join(""));
+      if(subset&&query.toString().length>6700){status.textContent="These account names make the server request too long. Choose fewer accounts or use the local CSV or Print.";return;}
       if(!current()){dialog.close();return;}
       const file=await beFetch("/api/analytics/export."+ext+"?"+query,{redirect:"error",cache:"no-store"},"blob");
       if(session===personalSyncScope())syncIdle();
@@ -7248,6 +7340,8 @@ function addAnalyticsServerReports(dialog,rows,storageBase,bounds){
       }else if(err.code==="report_too_large"||err.code==="report_busy"){
         syncIdle();
         status.textContent=err.code==="report_too_large"?maxMessage(format):"The server is preparing other reports. Try again in a moment.";
+      }else if(subset&&err.status===400){
+        status.textContent="This server did not accept the selected accounts. Choose one account, or use local CSV or Print for these rows.";
       }else status.textContent=label+" is unavailable on this server. Try again or use Print for this copy.";
     }finally{picker.disabled=false;}
   }));
@@ -7421,12 +7515,11 @@ function renderAnalyticsTopPosts(source,bounds,matches){
   }
   const metric=section.querySelector("select").value,label=RANKED_POST_METRICS.find(([field])=>field===metric)?.[1];
   const list=section.querySelector(".an-top-list"),context=section.querySelector(".an-top-scope");
-  const scope=document.getElementById("a-scope");
   const platform=document.getElementById("a-filter").value;
-  const scopeName=analyticsPlatform?scope.selectedOptions[0]?.textContent:platform||"All accounts";
+  const scopeName=analyticsScopeTitle(platform||"All accounts");
   context.textContent=scopeName+" · Saved post dates: "+analyticsPeriod(bounds);
   const rank=source?.ranked.filter(post=>post[metric]>0&&post.date<=bounds.to&&(!bounds.from||post.date>=bounds.from)
-    &&(!analyticsPlatform||reportKey(post)===analyticsPlatform)&&matches({...post,source:"manual"}))
+    &&analyticsScopeIncludes(reportKey(post))&&matches({...post,source:"manual"}))
     .sort((a,b)=>b[metric]-a[metric]||b.date.localeCompare(a.date)||a.id-b.id)||[];
   if(!rank.length){
     const empty=!source
@@ -7458,13 +7551,13 @@ window.addEventListener("storage",event=>{
   if(currentSection==="queue"&&queueEntryPostId)renderPosts();
 });
 function renderStats(){
+  if(analyticsAccountSet.size&&analyticsAccountSession!==personalSyncScope())analyticsAccountSet=new Map();
   const el=document.getElementById("stats"),reportPosts=loadPersonalReportPosts();
   renderAnalyticsScopes(reportPosts?.ranked);
   const today=karachiDate(),bounds=analyticsDateBounds(today),matches=analyticsMatcher();
   renderAnalyticsTopPosts(reportPosts,bounds,matches);
   const rows=matchingAnalyticsRecords(bounds);
-  const future=stats.map((s,idx)=>({s,idx})).filter(({s})=>s.date>today&&matches(s)
-    &&(!analyticsPlatform||reportKey(s)===analyticsPlatform));
+  const future=stats.map((s,idx)=>({s,idx})).filter(({s})=>s.date>today&&matches(s)&&analyticsScopeIncludes(reportKey(s)));
   renderAnalytics(rows,future.length,today,bounds,!!reportPosts?.ranked.length);
   const exportButton=document.querySelector('[data-act="exportAnalyticsCSV"]');
   if(exportButton){
@@ -9048,7 +9141,13 @@ onEnter("a-followers",addStat);onEnter("a-reach",addStat);
 onEnter("a-engagement",addStat);onEnter("a-posts",addStat);
 (function fillAnalyticsPlatforms(){const opts=PLATFORM_DEFS.map(d=>`<option>${esc(d.name)}</option>`).join("");const a=document.getElementById("a-platform");if(a)a.innerHTML=opts;const f=document.getElementById("a-filter");if(f)f.innerHTML='<option value="">All platforms</option>'+opts;})();
 document.getElementById("a-filter").addEventListener("change",()=>{analyticsPlatform="";renderStats();});
-document.getElementById("a-scope").addEventListener("change",event=>{analyticsPlatform=event.target.value;renderStats();});
+document.getElementById("a-scope").addEventListener("change",event=>{
+  const value=event.target.value;
+  if(value===PICK_ANALYTICS_ACCOUNTS){chooseAnalyticsAccounts(event.target);return;}
+  if(value===ACTIVE_ANALYTICS_SET)return;
+  analyticsAccountSet=new Map();
+  analyticsPlatform=value;renderStats();
+});
 {
   const custom=document.createElement("button");
   custom.id="an-custom-dates";custom.type="button";custom.className="chipbtn";custom.textContent="Custom dates";

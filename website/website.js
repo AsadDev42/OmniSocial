@@ -462,8 +462,12 @@ if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){
     query=aliases.get(query)||query;
     var count=0;
     rows.forEach(function(row){
-      var name=row.querySelector("[data-platform]").textContent.toLowerCase();
-      row.hidden=!name.includes(query)||(delivery.value!==""&&row.dataset.route!==delivery.value);
+      var name=row.querySelector("[data-platform]").textContent.trim();
+      var mode=delivery.value;
+      // Local drafting is available for every feed preview, not just the
+      // destinations where we recommend manual handoff over provider delivery.
+      var deliveryMatch=!mode||(mode==="local"?allowed.has(name):row.dataset.route===mode);
+      row.hidden=!name.toLowerCase().includes(query)||!deliveryMatch;
       if(!row.hidden)count++;
     });
     groups.forEach(function(group){group.hidden=!group.querySelector(".platform-row:not([hidden])");});

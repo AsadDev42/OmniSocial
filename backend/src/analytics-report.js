@@ -31,4 +31,13 @@ function reportMetrics(rows) {
   };
 }
 
-module.exports = {METRICS, reportMetrics, snapshotDigest};
+function reportScopeLabels(rows,{platform,account,accounts}) {
+  const networks=accounts?new Set(accounts.map(([network])=>network)):null;
+  return {
+    platformLabel:platform || (networks ? (networks.size===1 ? [...networks][0] : 'Selected networks') : 'All platforms'),
+    accountLabel:accounts ? accounts.length+' selected accounts'
+      : account===undefined ? 'All accounts and platform totals' : rows[0].account||'Platform total',
+  };
+}
+
+module.exports = {METRICS, reportMetrics, snapshotDigest, reportScopeLabels};

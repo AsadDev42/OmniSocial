@@ -1,4 +1,4 @@
-const {METRICS, reportMetrics} = require('./analytics-report');
+const {METRICS, reportMetrics, reportScopeLabels} = require('./analytics-report');
 
 // Punctuation from handles/search text must not create an image, link, HTML,
 // new row or heading in a Markdown reader. Preserve non-Latin names.
@@ -7,13 +7,15 @@ function asText(s) {
     .replace(/[^\p{L}\p{M}\p{N} @-]/gu, ch => '&#' + ch.codePointAt(0) + ';');
 }
 
-function markdownReport(rows, {platform, account, q, sort, from, to}) {
+function markdownReport(rows, scope) {
+  const {accounts,q,sort,from,to}=scope;
+  const {platformLabel,accountLabel}=reportScopeLabels(rows,scope);
   const rollup = reportMetrics(rows);
   const lines = [
     '# OmniSocial performance report', '',
-    'Platform: ' + asText(platform || 'All platforms'), '',
-    'Account: ' + (account === undefined ? 'All accounts and platform totals' :
-      asText(rows[0].account || 'Platform total')), '',
+    'Platform: ' + asText(platformLabel), '',
+    'Account: ' + asText(accountLabel), '',
+    ...(accounts ? ['Selected pairs:', ...accounts.map(([platform,account])=>'- '+asText(platform)+' / '+asText(account)), ''] : []),
     'Dates: ' + (from ? from + ' to ' : 'Through ') + to + ' (Karachi time)', '',
     ...(q ? ['Search: ' + asText(q), ''] : []),
     'Order: ' + ({new:'Newest',followers:'Followers',reach:'Reach'})[sort] +

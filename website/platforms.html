@@ -65,20 +65,21 @@
     <div class="detail-copy">
       <h1>Social platforms</h1>
     </div>
-    <p>Try a caption without connecting an account. You post manually unless you <a href="#delivery-setup">set up delivery</a>.</p>
+    <p>Plan posts without connecting an account. You post manually unless you <a href="#delivery-setup">set up delivery</a>.</p>
   </div>
   <div class="directory">
     <div class="directory-rail">
       <div id="platform-finder" role="search" aria-label="Find a platform" hidden>
         <label for="find-platform">Search platforms</label>
         <input type="search" id="find-platform" placeholder="Facebook, WhatsApp, X…" maxlength="80" aria-controls="platform-results">
-        <label for="delivery-filter">Delivery options</label>
+        <label for="delivery-filter">Planning or delivery</label>
         <div class="press-select">
           <select id="delivery-filter" aria-controls="platform-results">
             <option value="">All destinations</option>
+            <option value="local">Local post planning</option>
             <option value="provider">Optional provider</option>
             <option value="connector">Optional connector</option>
-            <option value="manual">Manual by default</option>
+            <option value="manual">Manual handoff recommended</option>
             <option value="messaging">Messaging only</option>
           </select>
         </div>
