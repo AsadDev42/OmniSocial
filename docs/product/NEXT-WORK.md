@@ -54,3 +54,8 @@ The public Pages release must not be used to trial provider sends. Before connec
 - **Automatic competitor discovery (DATA-02; Accounts and Analytics):** current niche ideas and starter examples are not account-specific automatic discovery. Require a verified connected account, dated authorized sources, independent competitor inclusion/exclusion, a comparable period, an evidence-backed profile audit, and a suggestion that opens the right composer destination. Show unavailable fields when the source cannot supply them; never estimate private competitor reach.
 
 When reusing code, assets or skill bundles, record the exact upstream repository and revision, licence, required notices, and what actually ran. The project licence does not relicense an import; prefer adapting proven components within the current app architecture over adding a bundled framework.
+
+### Publishing format acceptance (PUB-03/04)
+
+- YouTube: an editor's preview is not a provider-mapped title. Require an explicit title/description contract that survives save/reload, respects the documented title length, and is passed to an authorized provider test with the same content before claiming live support.
+- Mastodon: do not treat the default 500-character value as proof of an instance limit. Use provider capability data where available, and verify a lower and a higher instance limit across Compose, Ready and scheduler preflight. If instance data is unavailable, say which fallback was used.

@@ -193,9 +193,14 @@ test('Cycle32 796/798/799/810/813/814/815: tool preserve, card, bulk, CSV nishaa
     'Cycle 32 (813)', 'Cycle 32 (814)', 'Cycle 32 (815)',
     'preserveText(document.getElementById("p-comment").value)',
     'const effText=effectiveVariant(p)',
-    'sliceChars(first,100)',
+    'const YOUTUBE_TITLE_LIMIT=100;',
+    'if(plat!=="YouTube"||(postType!=="video"&&postType!=="reel"))return null;',
+    'youtubeTitleStatus.setAttribute("role","status")',
+    'This preview does not set a YouTube title.',
     "if(/^'?\\s*[=+\\-@|]/.test(t)",
   ]) assert.ok(appJs.includes(marker), marker);
+  assert.ok(!appJs.includes('sliceChars(first,100)'), 'do not silently truncate a title suggestion');
+  assert.ok(!appJs.includes('The first line will be used as the title.'), 'do not promise a title mapping');
   assert.ok(!appJs.includes('const textEl=document.getElementById("p-text"),text=textEl.value.trim()'));
   assert.ok(!appJs.includes('.map(x=>x[0].toUpperCase())'));
 });
