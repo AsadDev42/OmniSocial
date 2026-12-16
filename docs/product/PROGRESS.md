@@ -1,5 +1,10 @@
 # OmniSocial progress
 
+## Dec 16: Analytics can download the exact signed-in report as Markdown
+
+- Preview report can download a Markdown file from the authenticated backend for saved Personal records. The API uses the same exact account, date and search/order scope as the existing Analytics CSV. A mismatch between the displayed and saved records tells the user to sync rather than silently export different numbers.
+- This is a working Express/SQLite download, verified with isolated demo logins and supplied records (no external provider or hosted service). Local CSV and Print/PDF paths are unchanged. See [evidence](QA-ANALYTICS-MARKDOWN.md).
+
 ## Dec 16: Reorder several Instagram drafts at once
 
 - Calendar feed preview now offers Move and shift for eligible nonadjacent Personal Instagram drafts. It shows every changed slot before saving, preserves all other drafts and media, keeps the two-draft Swap, and can undo while the saved snapshot is still current.

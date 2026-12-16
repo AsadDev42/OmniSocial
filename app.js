@@ -6139,6 +6139,68 @@ function analyticsPrintReport(rows){
       </div>
     </section>`;
 }
+// A server attachment must describe the reviewed Personal rows, not a second
+// independently refreshed dataset or the current team's records.
+function addAnalyticsMarkdown(dialog,rows,storageBase){
+  if(!backend.token||!backend.url||!backend.email||!window.crypto?.subtle)return;
+  const session=personalSyncScope(),owner=backend.url+"|"+backend.email;
+  const status=document.createElement("p");
+  status.setAttribute("role","status");
+  dialog.querySelector(".an-pdf-toolbar > div").append(status);
+  const ownsReport=()=>{
+    try{
+      const saved=JSON.parse(localStorage.getItem("sm-backend")||"null");
+      return session===personalSyncScope()&&owner===localOwnerScope()&&
+        saved?.token===backend.token&&saved.url===backend.url&&saved.email===backend.email;
+    }catch{return false;}
+  };
+  if(!ownsReport()){
+    status.textContent="Review browser ownership in Settings before using server exports.";
+    return;
+  }
+  const today=karachiDate(),query=new URLSearchParams({to:today,sort:document.getElementById("a-sort").value});
+  if(analyticsRange)query.set("from",addDaysISO(today,1-analyticsRange));
+  const platform=analyticsPlatform?rows[0].platform:document.getElementById("a-filter").value;
+  if(platform)query.set("platform",platform);
+  if(analyticsPlatform)query.set("account",rows[0].account||""); // Empty = explicit platform total.
+  const search=document.getElementById("a-search").value.trim();
+  if(search)query.set("q",search);
+  const current=()=>dialog.open&&currentSection==="analytics"&&ownsReport()&&analyticsStorageCurrent(storageBase);
+  const button=document.createElement("button");
+  button.type="button";button.className="ghost";button.textContent="Download Markdown";
+  status.textContent="Markdown uses matching records on your Personal server.";
+  dialog.querySelector(".an-pdf-toolbar .btn").before(button);
+  button.addEventListener("click",()=>withBusy(button,async()=>{
+    if(!current()){dialog.close();return;}
+    if(search.length>120){status.textContent="Shorten the search to 120 characters or fewer for Markdown.";return;}
+    status.textContent="Checking this preview against your saved records…";
+    try{
+      const tuples=rows.map(r=>[r.date,r.platform,r.account||"",r.followers,r.reach,r.engagement,r.posts_count,r.source]);
+      const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(tuples)));
+      query.set("snapshot",Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,"0")).join(""));
+      if(!current()){dialog.close();return;}
+      const file=await beFetch("/api/analytics/export.md?"+query,{redirect:"error",cache:"no-store"},"blob");
+      if(session===personalSyncScope())syncIdle();
+      if(!current()){dialog.close();return;}
+      if(!file.size||!/^text\/markdown(?:;|$)/i.test(file.type)){
+        status.textContent="This server did not return Markdown. Use Print or the local CSV instead.";
+        return;
+      }
+      const a=document.createElement("a");
+      a.href=URL.createObjectURL(file);a.download="omnisocial-analytics-"+today+".md";a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+      status.textContent="Markdown download started for the records in this preview.";
+    }catch(err){
+      if(!dialog.open)return;
+      if(err.status===401){status.textContent="Sign in again in Settings to download Markdown.";return;}
+      if(!current()){dialog.close();return;}
+      if(err.code==="report_changed"||err.code==="report_empty"){
+        syncIdle();
+        status.textContent="The server records differ from this preview. Review sync in Settings, or use Print for this copy.";
+      }else status.textContent="Markdown is unavailable on this server. Try again or use Print for this copy.";
+    }
+  }));
+}
 function previewAnalyticsReport(){
   if(currentSection!=="analytics"||document.getElementById("an-pdf-dialog")?.open||!analyticsStorageCurrent())return;
   const reportStorageBase=analyticsStorageBase;
@@ -6159,6 +6221,7 @@ function previewAnalyticsReport(){
   printable.setAttribute("aria-hidden","true");
   printable.replaceChildren(...Array.from(paper.childNodes,child=>child.cloneNode(true)));
   const [close,print]=dialog.querySelectorAll("button");
+  addAnalyticsMarkdown(dialog,rows,reportStorageBase);
   close.addEventListener("click",()=>dialog.close());
   print.addEventListener("click",()=>{
     if(!analyticsStorageCurrent(reportStorageBase)){dialog.close();return;}

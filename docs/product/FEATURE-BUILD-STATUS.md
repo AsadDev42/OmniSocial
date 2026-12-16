@@ -60,3 +60,5 @@ node --test test/analytics.test.js test/assignment.test.js test/carousel-deliver
 ## Builds after the #67 baseline
 
 - **PUB-05:** Personal future Instagram drafts now support a confirmed nonadjacent move with intermediate slots shifted and verified Undo. This closes that browser-planning operation; published posts, Team, and real provider synchronization remain separate scope.
+
+- **DATA-03:** Signed-in Personal Markdown report download is implemented with the real API and local database. Exact scope is verified before export; local unsynced changes are not silently omitted. No provider refresh, hosted delivery, or native PPTX claim.

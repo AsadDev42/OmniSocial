@@ -118,6 +118,25 @@ try:
                     scoped=list(csv.DictReader(file))
                 assert [(row["account"],row["followers"],row["source"]) for row in scoped]==[
                     (LONG,str(960000-123000-day*10),"manual") for day in range(1,15)],scoped
+                preview=section.get_by_role("button",name="Preview report")
+                preview.press("Enter")
+                report=page.get_by_role("dialog",name="Report preview")
+                expect(report.get_by_role("button",name="Close")).to_be_focused()
+                action=report.get_by_role("button",name="Download Markdown")
+                expect(action).to_be_visible()
+                assert action.bounding_box()["height"]>=44
+                assert report.evaluate("el=>el.scrollWidth<=el.clientWidth")
+                with page.expect_download() as md:
+                    action.press("Enter")
+                assert md.value.suggested_filename.endswith(".md")
+                document=Path(md.value.path()).read_text(encoding="utf-8")
+                assert "Account: "+LONG in document and "Personal server records only" in document
+                assert "Instagram" not in document and fixture["email"] not in document
+                assert [line for line in document.splitlines() if " | Facebook Page | " in line]==[
+                    "| {date} | {platform} | {account} | {followers} | {reach} | {engagement} | {posts} | {source} |".format(**r)
+                    for r in scoped],document
+                page.keyboard.press("Escape")
+                expect(preview).to_be_focused()
                 card.press("Enter")
                 expect(card).to_be_focused()
                 expect(section.locator("#stats .item")).to_have_count(28)
@@ -162,7 +181,22 @@ try:
                 with Path(result.value.path()).open(encoding="utf-8-sig",newline="") as file:
                     exported=list(csv.DictReader(file))
                 assert len(exported)==14 and all(row["account"]==LONG and row["source"]=="manual" for row in exported),exported
-                assert not external,external
+                # Only edit a browser copy. A stale report must not silently switch to the server's rows.
+                edit.click()
+                section.locator("#a-followers").fill("17")
+                section.locator('[data-act="addStat"]').click()
+                if page.locator("#ask-dialog").is_visible():
+                    page.locator("#ask-ok").click()
+                expect(section.locator("#stats .item").first).to_contain_text("17 followers")
+                preview.click()
+                downloads=[]
+                page.on("download",lambda file:downloads.append(file.suggested_filename))
+                with page.expect_response(lambda r:urlsplit(r.url).path=="/api/analytics/export.md") as rejected:
+                    action.click()
+                assert rejected.value.status==409
+                expect(report.get_by_role("status")).to_contain_text("server records differ")
+                assert not downloads and not external,(downloads,external)
+                print(width,theme,"PASS signed-in Markdown matches CSV, changed local observation stopped",flush=True)
                 context.close()
         browser.close()
 finally:
