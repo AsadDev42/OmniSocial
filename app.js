@@ -996,7 +996,7 @@ function entryLabel(key){
 }
 function entryTarget(){
   const state=history.state;
-  if(!["settings","connect"].includes(currentSection)||state?.omniSection!==currentSection)return "";
+  if(!["settings","connect","team"].includes(currentSection)||state?.omniSection!==currentSection)return "";
   return entryLabel(state.omniSetup)?state.omniSetup:"";
 }
 function paintEntry(name){
@@ -1040,6 +1040,25 @@ document.getElementById("entry-continue").addEventListener("click",()=>{
   openSection(entryTarget()||"dashboard");
   document.getElementById("main").focus({preventScroll:true});
 });
+const teamInviteReturn=document.getElementById("team-invite-return");
+let inviteEntryFocus=false, inviteEntryVisit=0;
+function paintTeamInviteReturn(){
+  const target=currentSection==="team"&&entryTarget();
+  teamInviteReturn.hidden=!target||!backend.token;
+  teamInviteReturn.firstElementChild.textContent=target?"Continue to "+entryLabel(target):"";
+}
+document.getElementById("entry-invite").addEventListener("click",()=>{
+  if(currentSection!=="connect"||connectionScope||!canResumeEntry()||!workspaceManager(workspaceId))return;
+  openSection("team",{setupFor:entryTarget()||"dashboard"});
+});
+teamInviteReturn.firstElementChild.addEventListener("click",event=>withBusy(event.currentTarget,async()=>{
+  const target=currentSection==="team"&&entryTarget(),visit=inviteEntryVisit,scope=inviteScope(),ws=workspaceId;
+  if(!target||!scope)return;
+  await loadConnections();
+  if(currentSection!=="team"||entryTarget()!==target||inviteEntryVisit!==visit||scope!==inviteScope()||(ws&&ws!==workspaceId))return;
+  if(canResumeEntry())openSection(target);
+  else openSection("connect",{setupFor:target});
+}));
 document.getElementById("entry-manual").addEventListener("click",()=>{
   if(backend.token||!chooseManualPublishing())return;
   refreshWorkspaceEntry();
@@ -1059,7 +1078,7 @@ function openSection(name,{mode="push",scroll=true,queueScope=null,accountScope=
   }
   if(name==="connect")connectionScope=cleanConnectionScope(mode==="route"?history.state?.omniAccount:accountScope);
   const changeAccountScope=name==="connect"&&connectionScopeKey(connectionScope)!==connectionScopeKey(history.state?.omniAccount);
-  const setup=["settings","connect"].includes(name)&&!accountScope&&entryLabel(setupFor)?setupFor:"";
+  const setup=["settings","connect","team"].includes(name)&&!accountScope&&entryLabel(setupFor)?setupFor:"";
   if(mode!=="route"&&(location.hash!==hash||history.state?.omniMore||queueScope||changeAccountScope||setup!==entryTarget())){
     const state={omniSection:name,...(setup?{omniSetup:setup}:{}),...(name==="queue"&&queueScope?{omniQueue:queueScope}:{}),
       ...(name==="connect"&&connectionScope?{omniAccount:connectionScope}:{})};
@@ -1084,7 +1103,7 @@ function openSection(name,{mode="push",scroll=true,queueScope=null,accountScope=
   if(page==="whatsapp"){checkWhatsApp();window.OmniWhatsAppInbox?.enter();}
   else window.OmniWhatsAppInbox?.leave();
   if(page==="connect")loadConnections();
-  if(page==="team")loadTeam();
+  if(page==="team"){inviteEntryVisit++;inviteEntryFocus=!!entryTarget();paintTeamInviteReturn();loadTeam();}
   if(page==="queue"){loadPublishQueue();loadShareLinks();if(backend.token)refreshWorkspaceOnFocus();}
   if(page==="calendar"&&backend.token)refreshWorkspaceOnFocus();
   if(page==="composer"){syncPlatformPicker();renderComposerWorkspace();renderCustomItems();window.__queueTimeHint?.();}
@@ -3935,7 +3954,7 @@ function renderEmployees(){
 }
 /* Cycle 14 (385): owner ko neeche karna bhi UI se hota hai */
 function renderTeam(){
-  renderEmployees();paintIncomingInvite();paintInviteOut();
+  renderEmployees();paintIncomingInvite();paintInviteOut();paintTeamInviteReturn();
   const canManage=workspaceManager(workspaceId),owner=workspaceRole(workspaceId)==="owner";
   for(const id of ["ws-rename-btn","ws-delete-btn"])document.getElementById(id).hidden=!owner;
   const leave=document.getElementById("ws-leave-btn");
@@ -3960,6 +3979,10 @@ function renderTeam(){
   if(teamEntry)teamEntry.hidden=!!backend.token;
   document.getElementById("team-online-controls").hidden=!backend.token;
   document.getElementById("team-invite-controls").hidden=!canManage;
+  const inviteWorkspace=workspaces.find(w=>Number(w.id)===Number(workspaceId));
+  document.getElementById("online-invite-scope").textContent=canManage&&inviteWorkspace?
+    "Create a link to "+inviteWorkspace.name+" for their email address. Share it yourself; OmniSocial does not send an email.":
+    "Create a link for their email address, then share it yourself. OmniSocial does not send an email.";
   if(!backend.token){
     st.textContent="Sign in to an OmniSocial server to manage shared workspaces.";
     el.innerHTML='<div class="empty"><b>Shared workspaces require sign-in</b> Once signed in, workspace members will appear here.</div>';
@@ -3977,7 +4000,7 @@ function renderTeam(){
     ${owner&&m.status==="active"&&m.role==="owner"&&currentTeamOwner()?.primary&&Number(m.user_id)!==currentTeamOwner().primary
       ?`<button type="button" class="plain" data-act="transferPrimaryOwner" data-ev="click" data-args='[${serverId(m.id)},"$this"]'>Make primary owner</button>`:""}
     ${canManage&&m.status==="invited"&&(owner||m.role!=="admin")?`
-      ${cachedInviteFor(m)?`<button type="button" class="plain" data-act="copyPendingInvite" data-ev="click" data-args='["${escArg(m.email)}"]'>Copy invitation link</button>`:""}
+      ${cachedInviteFor(m)?`<button type="button" class="plain" data-invite-copy="${serverId(m.id)}" data-act="copyPendingInvite" data-ev="click" data-args='["${escArg(m.email)}"]'>Copy invitation link</button>`:""}
       <button type="button" class="plain" data-act="replacePendingInvite" data-ev="click" data-args='[${serverId(m.id)},"$this"]'>Replace link</button>`:""}
     ${m.role!=="owner"&&(owner||canManage&&m.role!=="admin")?`<button type="button" class="plain danger-text" data-act="removeMember" data-ev="click" data-args='[${serverId(m.id)},"${escArg(m.email)}","$this",${m.status!=="active"}]'>${m.status!=="active"?"Cancel invitation":"Remove"}</button>`:""}
    </div></div>`).join("")
@@ -4170,9 +4193,14 @@ async function retryPublish(postId,btn,returnScope){
     }
   });
 }
+function focusInviteTarget(el){
+  if(currentSection!=="team"||!el?.getClientRects().length)return;
+  el.scrollIntoView({block:"center",behavior:"instant"});el.focus({preventScroll:true});
+}
 async function loadTeam(btn){if(btn)return withBusy(btn,()=>loadTeam());
   const seq=++loadSeq.team,token=backend.token;
   if(!backend.token){renderTeam();return;}
+  if(inviteEntryFocus&&currentSection==="team")document.getElementById("team-invite-controls").hidden=true;
   document.getElementById("team-list").innerHTML=skeletonRows();
   document.getElementById("team-invite-out").replaceChildren();
   try{
@@ -4193,10 +4221,17 @@ async function loadTeam(btn){if(btn)return withBusy(btn,()=>loadTeam());
         auditLog=a.audit||[];}catch(e){if(seq!==loadSeq.team)return;auditLog=[];}
     }
   }catch(e){if(seq!==loadSeq.team)return;renderTeam();
+    if(inviteEntryFocus&&currentSection==="team")document.getElementById("team-invite-controls").hidden=true;
     document.getElementById("team-list").innerHTML=errorRow("Could not load the team.",e.message,"loadTeam");
-    return;}
+    if(inviteEntryFocus&&currentSection==="team")focusInviteTarget(document.querySelector('#team-list [data-act="loadTeam"]'));
+    return false;}
   renderTeam();
+  if(inviteEntryFocus&&currentSection==="team"){
+    inviteEntryFocus=false;
+    focusInviteTarget(workspaceManager(workspaceId)?document.getElementById("team-invite-title"):teamInviteReturn.firstElementChild);
+  }
   mergeTeamPosts();
+  return true;
 }
 let nextWorkspaceRecheck=0,workspaceRecheckBusy=false;
 async function refreshWorkspaceOnFocus(){
@@ -4219,7 +4254,9 @@ async function createWorkspaceInner(){
   if(!backend.token)return toast("Sign in to the server first.");
   try{const d=await beFetch("/api/workspaces",{method:"POST",body:JSON.stringify({name:name})});
     workspaceId=d.workspace.id;try{localStorage.setItem("sm-workspace-id",String(workspaceId))}catch(e){}document.getElementById("team-new-ws").value="";
-    await loadTeam();await loadConnections();toast("Workspace created: "+name);
+    const newWorkspace=workspaceId;
+    const loaded=await loadTeam();await loadConnections();toast("Workspace created: "+name);
+    if(loaded&&workspaceId===newWorkspace&&workspaceManager(workspaceId))focusInviteTarget(document.getElementById("team-invite-title"));
   }catch(e){toast("Could not create workspace: "+e.message);}
 }
 const INVITE_LINKS_KEY="sm-invite-links-v2";
@@ -4295,7 +4332,11 @@ async function createInviteLink(email,role,replace){
     savePendingInvite({email,role,workspace_id:ws,token:d.invite_token,revision:d.invite_revision,
       expires_at:d.invite_expires_at,scope,server,saved_at:Date.now()});
     if(!replace)document.getElementById("team-email").value="";
-    await loadTeam();
+    const loaded=await loadTeam();
+    if(loaded&&scope===inviteScope()&&Number(workspaceId)===ws&&workspaceManager(ws)){
+      const member=teamMembers.find(m=>inviteEmail(m.email)===email&&m.invite_revision===d.invite_revision);
+      if(member)focusInviteTarget(document.querySelector('#team-list [data-invite-copy="'+serverId(member.id)+'"]'));
+    }
     toast(replace?"New link created. The previous link no longer works. No email was sent."
       :"Invitation link created. No email was sent.");
   }catch(e){toast(e.status===400||e.status===409?e.message:"Could not create an invitation link.");}

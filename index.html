@@ -354,7 +354,7 @@
 <div class="fwmed" id="connect-context-label">Channel access</div>
 <div class="desc statusline" id="connect-summary"></div>
 <div class="row">
-<div id="connection-next" class="row" hidden><button class="btn" type="button" id="entry-continue">Open overview</button><button class="ghost" type="button" data-act="openSection" data-ev="click" data-args='["team"]'>Invite teammates</button></div>
+<div id="connection-next" class="row" hidden><button class="btn" type="button" id="entry-continue">Open overview</button><button class="ghost" type="button" id="entry-invite">Invite teammates</button></div>
 <button type="button" class="ghost" data-act="openSettings" data-ev="click" data-args='[true]'>Sign in to the server</button>
 </div>
 </div>
@@ -545,6 +545,7 @@
 
 </div>
 
+<div id="team-invite-return" hidden><button type="button" class="ghost"></button></div>
 <div class="team-access-grid">
 <div class="team-online-panel">
 <h2 class="sectitle" id="workspace-access-title" tabindex="-1">Workspace access</h2>
@@ -572,7 +573,7 @@
 <input id="team-accept-token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Invite token" placeholder="Enter invitation token" class="grow2-200">
 <button type="button" class="ghost" data-act="acceptInvite" data-ev="click" data-args='["$this"]'>Join workspace</button>
 </div></details>
-<div id="team-invite-controls" hidden><h2 class="sectitle">Invite a teammate</h2>
+<div id="team-invite-controls" hidden><h2 class="sectitle" id="team-invite-title" tabindex="-1">Invite a teammate</h2>
 <p class="sub" id="online-invite-scope">Create a link for their email address, then share it yourself. OmniSocial does not send an email.</p>
 <div class="row mb4">
 <input id="team-email" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Team member email" placeholder="Email address" class="grow2-200">

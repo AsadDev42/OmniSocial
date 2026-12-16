@@ -517,6 +517,9 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
   #s-inbox #in-capture > button.btn{justify-self:stretch}
 }
 
+#team-invite-return:not([hidden]){position:sticky;inset-block-start:64px;z-index:2;display:flex;justify-content:flex-end;gap:var(--space-3);padding:var(--space-2) 0;background:var(--color-bg)}
+#team-invite-return button,#team-list [data-invite-copy]{min-height:44px}
+#team-invite-title,#team-list [data-invite-copy]{scroll-margin-block:128px 104px}
 #s-team{container-type:inline-size}
 #s-team .team-access-grid{grid-template-columns:minmax(0,1fr)}
 #s-team .team-local{min-width:0;margin:0;padding:var(--studio-panel-pad)}
