@@ -7723,9 +7723,9 @@ const PV_SLUGS={
   "Discord":"discord","Reddit":"reddit","Google Business Profile":"gbp",
   "Bluesky":"bluesky","Mastodon":"mastodon","Tumblr":"tumblr"
 };
-function pvPlatformSpec(plat,postType,chosenAccount,info,connNote,hasDate){
+function pvPlatformSpec(plat,postType,chosenAccount,info,connNote){
   const slug=PV_SLUGS[plat]||"generic";
-  const when=hasDate?"Scheduled":"Just now";
+  const previewLabel="Preview";
   const isStory=postType==="story"&&["instagram","facebook","facebook-group","snapchat"].includes(slug);
   const isReel=postType==="reel"&&["instagram","facebook","facebook-group","youtube","tiktok"].includes(slug);
   const isVertical=slug==="tiktok"||slug==="snapchat"||isStory||isReel;
@@ -7733,7 +7733,7 @@ function pvPlatformSpec(plat,postType,chosenAccount,info,connNote,hasDate){
   const act=(ico,label)=>`<span class="pv-act">${PV_SVG[ico]}${label?`<span>${label}</span>`:""}</span>`;
   let metaHtml="",rightHtml=`<span class="pv-more" aria-hidden="true">${PV_SVG.dotsH}</span>`,actionsHtml="",railHtml="",topBarHtml="",bottomExtraHtml="";
   if(slug==="instagram"){
-    metaHtml=`${isReel?"Reel · ":isStory?"Story · ":isCarousel?"Carousel · ":""}${when}${esc(connNote)}`;
+    metaHtml=`${isReel?"Reel · ":isStory?"Story · ":isCarousel?"Carousel · ":""}${previewLabel}${esc(connNote)}`;
     if(isStory){
       topBarHtml=`<div class="pv-story-bars" aria-hidden="true"><span class="pv-story-seg pv-story-seg-on"></span><span class="pv-story-seg"></span><span class="pv-story-seg"></span></div>`;
       actionsHtml=`<div class="pv-actions pv-actions-story" aria-hidden="true"><span class="pv-story-reply">Send message</span>${act("heart","")}${act("share","")}</div>`;
@@ -7745,7 +7745,7 @@ function pvPlatformSpec(plat,postType,chosenAccount,info,connNote,hasDate){
       actionsHtml=`<div class="pv-actions pv-actions-ig" aria-hidden="true"><span class="pv-act-group">${act("heart","")}${act("comment","")}${act("share","")}</span>${act("bookmark","")}</div>`;
     }
   }else if(slug==="facebook"||slug==="facebook-group"){
-    const scope=slug==="facebook-group"?`Group · ${when} · ${PV_SVG.users}`:`${when} · ${PV_SVG.globe}`;
+    const scope=slug==="facebook-group"?`Group · ${previewLabel} · ${PV_SVG.users}`:`${previewLabel} · ${PV_SVG.globe}`;
     metaHtml=`${scope}${esc(connNote)}`;
     if(isStory){
       topBarHtml=`<div class="pv-story-bars" aria-hidden="true"><span class="pv-story-seg pv-story-seg-on"></span><span class="pv-story-seg"></span></div>`;
@@ -7757,11 +7757,11 @@ function pvPlatformSpec(plat,postType,chosenAccount,info,connNote,hasDate){
       actionsHtml=`<div class="pv-actions pv-actions-bar pv-actions-3" aria-hidden="true">${act("thumbUp","Like")}${act("comment","Comment")}${act("shareCurved","Share")}</div>`;
     }
   }else if(slug==="linkedin"||slug==="linkedin-page"){
-    metaHtml=`${slug==="linkedin-page"?"Company":"Profile"} · ${when} · ${PV_SVG.globe}${esc(connNote)}`;
+    metaHtml=`${slug==="linkedin-page"?"Company":"Profile"} · ${previewLabel} · ${PV_SVG.globe}${esc(connNote)}`;
     rightHtml=`<span class="pv-li-follow" aria-hidden="true">+ Follow</span>`;
     actionsHtml=`<div class="pv-actions pv-actions-bar pv-actions-4" aria-hidden="true">${act("thumbUp","Like")}${act("comment","Comment")}${act("repost","Repost")}${act("share","Send")}</div>`;
   }else if(slug==="youtube"){
-    metaHtml=`${isReel?"Shorts":postType==="video"?"Video":"Channel"} · ${when}${esc(connNote)}`;
+    metaHtml=`${isReel?"Shorts":postType==="video"?"Video":"Channel"} · ${previewLabel}${esc(connNote)}`;
     if(isReel){
       rightHtml=`<span class="pv-yt-sub" aria-hidden="true">Subscribe</span>`;
       railHtml=`<div class="pv-vrail" aria-hidden="true">${act("thumbUp","Like")}${act("thumbDown","Dislike")}${act("comment","Comment")}${act("shareCurved","Share")}</div>`;
@@ -7770,50 +7770,50 @@ function pvPlatformSpec(plat,postType,chosenAccount,info,connNote,hasDate){
       actionsHtml=`<div class="pv-actions pv-actions-chips" aria-hidden="true"><span class="pv-chip-act">${PV_SVG.thumbUp}<span>Like</span></span><span class="pv-chip-act">${PV_SVG.shareCurved}<span>Share</span></span><span class="pv-chip-act">${PV_SVG.bookmark}<span>Save</span></span></div>`;
     }
   }else if(slug==="tiktok"){
-    metaHtml=`${postType==="carousel"?"Photo mode":"For You"} · ${when}${esc(connNote)}`;
+    metaHtml=`${postType==="carousel"?"Photo mode":"For You"} · ${previewLabel}${esc(connNote)}`;
     rightHtml=`<span class="pv-pill-follow" aria-hidden="true">Follow</span>`;
     railHtml=`<div class="pv-vrail" aria-hidden="true">${act("heart","Like")}${act("comment","Comment")}${act("bookmark","Save")}${act("shareCurved","Share")}<span class="pv-disc" aria-hidden="true">${PV_SVG.music}</span></div>`;
     bottomExtraHtml=`<div class="pv-audio-bar" aria-hidden="true">${PV_SVG.music}<span>Original sound — ${esc(chosenAccount)}</span></div>`;
   }else if(slug==="x"){
-    const handleStr=chosenAccount.startsWith("@")?when:`@${chosenAccount.toLowerCase().replace(/[^a-z0-9_]+/g,"")} · ${when}`;
+    const handleStr=chosenAccount.startsWith("@")?previewLabel:`@${chosenAccount.toLowerCase().replace(/[^a-z0-9_]+/g,"")} · ${previewLabel}`;
     metaHtml=`${esc(handleStr)}${esc(connNote)}`;
     actionsHtml=`<div class="pv-actions pv-actions-icons" aria-hidden="true">${act("comment","")}${act("repost","")}${act("heart","")}${act("views","")}<span class="pv-act-group">${act("bookmark","")}${act("upload","")}</span></div>`;
   }else if(slug==="threads"){
-    metaHtml=`${when}${esc(connNote)}`;
+    metaHtml=`${previewLabel}${esc(connNote)}`;
     actionsHtml=`<div class="pv-actions pv-actions-threads" aria-hidden="true">${act("heart","")}${act("comment","")}${act("repost","")}${act("share","")}</div>`;
   }else if(slug==="pinterest"){
     metaHtml=`Pin preview${esc(connNote)}`;
     actionsHtml=`<div class="pv-actions pv-actions-pin" aria-hidden="true"><span class="pv-pin-save">Save</span><span class="pv-act-group">${act("upload","")}${act("dotsH","")}</span></div>`;
   }else if(slug==="snapchat"){
-    metaHtml=`Public Story · ${when}${esc(connNote)}`;
+    metaHtml=`Public Story · ${previewLabel}${esc(connNote)}`;
     actionsHtml=`<div class="pv-actions pv-actions-story" aria-hidden="true"><span class="pv-story-reply">Send a chat</span>${act("share","")}</div>`;
   }else if(slug==="whatsapp"){
     metaHtml=`Business Account${esc(connNote)}`;
     rightHtml=`<span class="pv-more" aria-hidden="true">${PV_SVG.dotsV}</span>`;
-    bottomExtraHtml=`<div class="pv-chat-stamp" aria-hidden="true"><span>${when}</span>${PV_SVG.checkDouble}</div>`;
+    bottomExtraHtml=`<div class="pv-chat-stamp" aria-hidden="true"><span>${previewLabel}</span>${PV_SVG.checkDouble}</div>`;
   }else if(slug==="telegram"){
     metaHtml=`Channel${esc(connNote)}`;
     rightHtml=`<span class="pv-more" aria-hidden="true">${PV_SVG.dotsV}</span>`;
-    bottomExtraHtml=`<div class="pv-chat-stamp" aria-hidden="true">${PV_SVG.eye}<span>${when}</span></div>`;
+    bottomExtraHtml=`<div class="pv-chat-stamp" aria-hidden="true">${PV_SVG.eye}<span>${previewLabel}</span></div>`;
   }else if(slug==="discord"){
-    metaHtml=`Today · ${when}${esc(connNote)}`;
+    metaHtml=`${previewLabel}${esc(connNote)}`;
     rightHtml=`<span class="pv-dc-tag" aria-hidden="true">APP</span>`;
     actionsHtml=`<div class="pv-actions pv-actions-chips" aria-hidden="true"><span class="pv-chip-act">${PV_SVG.comment}<span>Reply</span></span><span class="pv-chip-act">${PV_SVG.shareCurved}<span>Forward</span></span></div>`;
   }else if(slug==="reddit"){
-    metaHtml=`r/community · ${when}${esc(connNote)}`;
+    metaHtml=`r/community · ${previewLabel}${esc(connNote)}`;
     actionsHtml=`<div class="pv-actions pv-actions-chips" aria-hidden="true"><span class="pv-chip-act">${PV_SVG.up}<span>Vote</span>${PV_SVG.down}</span><span class="pv-chip-act">${PV_SVG.comment}<span>Comment</span></span><span class="pv-chip-act">${PV_SVG.shareCurved}<span>Share</span></span></div>`;
   }else if(slug==="gbp"){
-    metaHtml=`Business update · ${when}${esc(connNote)}`;
+    metaHtml=`Business update · ${previewLabel}${esc(connNote)}`;
     rightHtml=`<span class="pv-more" aria-hidden="true">${PV_SVG.dotsV}</span>`;
     actionsHtml=`<div class="pv-actions pv-actions-gbp" aria-hidden="true"><span class="pv-gbp-cta">Learn more</span>${act("shareCurved","Share")}</div>`;
   }else if(slug==="bluesky"){
-    metaHtml=`${when}${esc(connNote)}`;
+    metaHtml=`${previewLabel}${esc(connNote)}`;
     actionsHtml=`<div class="pv-actions pv-actions-icons" aria-hidden="true">${act("comment","")}${act("repost","")}${act("heart","")}${act("dotsH","")}</div>`;
   }else if(slug==="mastodon"){
-    metaHtml=`Public · ${when}${esc(connNote)}`;
+    metaHtml=`Public · ${previewLabel}${esc(connNote)}`;
     actionsHtml=`<div class="pv-actions pv-actions-icons" aria-hidden="true">${act("comment","")}${act("repost","")}${act("star","")}${act("bookmark","")}${act("dotsH","")}</div>`;
   }else if(slug==="tumblr"){
-    metaHtml=`${when}${esc(connNote)}`;
+    metaHtml=`${previewLabel}${esc(connNote)}`;
     rightHtml=`<span class="pv-li-follow" aria-hidden="true">Follow</span>`;
     actionsHtml=`<div class="pv-actions pv-actions-icons" aria-hidden="true">${act("upload","")}${act("comment","")}${act("repost","")}${act("heart","")}</div>`;
   }else{
@@ -7932,7 +7932,7 @@ function renderPreview(){
     ? document.getElementById("p-account").value : sideAccount)||"No account selected";
   const initials=chosenAccount.replace(/^@+/,"") /* Cycle 21 (558) */.split(/[\s._-]+/).filter(Boolean).slice(0,2).map(x=>firstGrapheme(x).toUpperCase()) /* Cycle 32 (813) */.join("")||"OS";
   const connNote=isConnectedAccount(plat,chosenAccount)?" — connected":accountConnectionStatus(plat,chosenAccount)==="local_mark"?" — marked locally":"";
-  const spec=pvPlatformSpec(plat,postType,chosenAccount,info,connNote,Boolean(date));
+  const spec=pvPlatformSpec(plat,postType,chosenAccount,info,connNote);
   const slideState=window.OmniComposerMedia?.activeSlide();
   const activeMedia=slideState&&slideState.total>1&&slideState.item?.src?slideState.item.src:media;
   const slideTotal=slideState&&slideState.total>1?slideState.total:0;
