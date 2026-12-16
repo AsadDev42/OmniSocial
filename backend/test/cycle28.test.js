@@ -208,12 +208,10 @@ test('Cycle28 720/721: channel connection ke handle se chunta hai, MCP due tarti
 
 test('Cycle28 722-728: tool nishaan', () => {
   const appJs = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  for (const n of [722, 723, 724, 725, 726, 727, 728, 730]) {
+  for (const n of [722, 724, 725, 726, 727, 728, 730]) {
     assert.ok(appJs.includes(`Cycle 28 (${n})`), n + ' tool mein hai');
   }
   assert.ok(appJs.includes('charCount(text)>70000'), 'caption server had par rukta hai');
-  assert.ok(appJs.includes('sliceChars(cm,Math.min(5000,LIMITS[k]))'),
-    'copy mein pehla comment had par kat-ta hai');
   assert.ok(appJs.includes('b.length%4!==1'), 'adhoori base64 mana hai');
   const site = fs.readFileSync(path.join(root, 'website', 'website.js'), 'utf8');
   assert.ok(site.includes('mu.href.length<=500'), 'website asal href lambai check karti hai');

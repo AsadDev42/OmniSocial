@@ -3,7 +3,8 @@ const assert = require('node:assert/strict');
 const { mkdtempSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
-const { openDb } = require('../src/db');
+const { openDb, MIGRATIONS } = require('../src/db');
+const { historicalDb } = require('./historical-db-fixture');
 const { createApp } = require('../src/app');
 const { signToken } = require('../src/auth');
 const { publishPost, publishGuard, runOnce } = require('../src/scheduler');
@@ -11,18 +12,19 @@ const { publishPost, publishGuard, runOnce } = require('../src/scheduler');
 test('migration 27, exact title persistence, negotiated sync and manual-only dispatch', async t => {
   const folder = mkdtempSync(join(tmpdir(), 'omni-title-'));
   const path = join(folder, 'fixture.db');
-  let db = openDb(path);
+  const beforeTitle=MIGRATIONS.findIndex(sql=>sql.includes("ADD COLUMN youtube_title"));
+  assert.equal(beforeTitle,26);
+  let db = historicalDb(path,beforeTitle);
   db.exec(`INSERT INTO users (email,password_hash) VALUES ('video-qa@example.invalid','fixture');
     INSERT INTO workspaces (name,owner_id) VALUES ('Video QA',1);
     INSERT INTO workspace_members (workspace_id,user_id,email,role,status)
       VALUES (1,1,'video-qa@example.invalid','owner','active');
     INSERT INTO posts (user_id,platform,post_type,account,text,status)
-      VALUES (1,'YouTube','video','@video_qa','Legacy description','draft');
-    ALTER TABLE posts DROP COLUMN youtube_title; PRAGMA user_version = 26;`);
+      VALUES (1,'YouTube','video','@video_qa','Legacy description','draft');`);
   db.close();
   db = openDb(path);
   t.after(() => { if(db.isOpen)db.close(); rmSync(folder,{recursive:true,force:true}); });
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 27);
+  assert.ok(db.prepare('PRAGMA user_version').get().user_version >= 27);
   assert.equal(db.prepare('SELECT text FROM posts WHERE id=1').get().text, 'Legacy description');
   assert.equal(db.prepare('SELECT youtube_title FROM posts WHERE id=1').get().youtube_title, null);
   assert.ok(db.prepare("SELECT name FROM sqlite_master WHERE name='whatsapp_team_notes'").get());

@@ -1,4 +1,4 @@
-const { saveRepeatDraft } = require("./repeat-drafts");
+const { saveRepeatDraft, validRepeatEnd } = require("./repeat-drafts");
 const postClock = require("../vendor/post-clock");
 const { readinessIssue, automatedDeliveryIssue } = require("../vendor/post-media");
 const { parseTweet } = require('../vendor/x-text.js');
@@ -79,6 +79,7 @@ function outreachBlocked(db,userId,brand){
     .get(userId,outreachBrandKey(brand));
 }
 const PERSONAL_POST_TITLE_SCHEMA = 1;
+const PERSONAL_REPEAT_SCHEMA = 1;
 const RESOURCES = {
   posts: {
     table: 'posts',
@@ -88,7 +89,7 @@ const RESOURCES = {
       status: ['enum', ['draft', 'review', 'ready', 'posted']], recycle: ['enumNum', [0, 7, 14, 30]], workspace_id: ['int', 1000000000], assignee_member_id: ['int', 1000000000], sort_order: ['int', 100000000],
       // Cycle 15 (399): qism aur timezone asal field hain, sync in par nahi girta
       post_type: ['enum', ['post', 'reel', 'story', 'carousel', 'video', 'text']],
-      youtube_title: ['youtubeTitle'],
+      youtube_title: ['youtubeTitle'], recycle_until: ['repeatEnd'],
       timezone: ['enum', POST_TIMEZONES],
       history: ['jsonText', 20000], variants: ['jsonText', 200000], // Cycle 17 (453): Facebook wali lambi variant sync par nahi girti
       result_reach: ['int', 1000000000000], result_saves: ['int', 1000000000000],
@@ -447,6 +448,12 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
       if (required && !partial) return { error: `${field} lazmi hai` };
       continue;
     }
+    if (resourceName === 'posts' && field === 'recycle_until') {
+      if (body[field] !== '' && !validRepeatEnd(body[field]))
+        return {error:'Use a valid YYYY-MM-DD repeat end date or leave it blank.'};
+      out[field] = body[field];
+      continue;
+    }
     if (resourceName === 'posts' && field === 'youtube_title') {
       const title = body[field];
       if (title === null || title === '') { out[field] = null; continue; }
@@ -491,6 +498,11 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
   }
   // Cross-field rules (PUT par existing row se merge karke check)
   const merged = { ...(existing || {}), ...out };
+  if (resourceName === 'posts') {
+    if (out.recycle_until && !merged.recycle)
+      return {error:'Choose a repeat interval before setting its end date.'};
+    if (out.recycle === 0 && existing?.recycle_until) out.recycle_until = '';
+  }
   if (resourceName === 'posts' && merged.platform === 'WhatsApp Business'
       && ['ready', 'posted'].includes(merged.status)
       && (!existing || merged.status !== existing.status || merged.platform !== existing.platform)) {
@@ -837,6 +849,16 @@ function parseTrustProxy(raw) {
   throw new Error('TRUST_PROXY sahi nahi hai: 1 jaisi hops ginati ya asal IP/CIDR list do');
 }
 
+// Review access follows its original destination, never the post's present workspace.
+const reviewScopeFor = post => post.workspace_id ? `w:${post.workspace_id}` : `p:${post.user_id}`;
+const reviewAccessWhere = `(s.review_scope = 'p:' || CAST(? AS INTEGER) AND s.user_id = ?) OR EXISTS (
+  SELECT 1 FROM workspace_members m WHERE s.review_scope = 'w:' || m.workspace_id
+    AND m.user_id = ? AND m.status = 'active'
+    AND (m.role IN ('owner','admin') OR (m.role = 'editor' AND s.user_id = ?))
+)`;
+const reviewAccessArgs = id => [id, id, id, id];
+const reviewWorkspace = scope => typeof scope === 'string' && scope.startsWith('w:') ? Number(scope.slice(2)) : null;
+
 function createApp(db, options = {}) {
   const secret = options.jwtSecret || process.env.JWT_SECRET;
   if (!secret) throw new Error('JWT_SECRET set karo (.env dekho)');
@@ -1100,7 +1122,7 @@ function createApp(db, options = {}) {
       const s = getSchedulerState();
       const scheduler = { mode: options.schedulerMode ?? 'not_managed_here', running: s.running, started_at: s.started_at,
         last_run_at: s.last_run_at, last_results: s.last_results, has_error: Boolean(s.last_error) };
-      res.json({ ok: true, service: 'omnisocial-backend', db: true, post_title_schema: PERSONAL_POST_TITLE_SCHEMA, scheduler });
+      res.json({ ok: true, service: 'omnisocial-backend', db: true, post_title_schema: PERSONAL_POST_TITLE_SCHEMA, post_repeat_schema: PERSONAL_REPEAT_SCHEMA, scheduler });
     } catch {
       res.status(503).json({ ok: false, service: 'omnisocial-backend', db: false });
     }
@@ -1432,7 +1454,10 @@ function createApp(db, options = {}) {
     if (!user) return res.status(404).json({ error: 'User nahi mila' });
     const q = (sql) => db.prepare(sql).all(req.userId);
     res.json({ exported_at: new Date().toISOString(), user,
-      posts: db.prepare('SELECT * FROM posts WHERE user_id = ? OR author_id = ? ORDER BY id').all(req.userId, req.userId), // Cycle 18 (478)
+      posts: db.prepare(`SELECT p.* FROM posts p WHERE (p.user_id=? OR p.author_id=?) AND
+        ((p.workspace_id IS NULL AND p.user_id=?) OR EXISTS (SELECT 1 FROM workspace_members m
+          WHERE m.workspace_id=p.workspace_id AND m.user_id=? AND m.status='active')) ORDER BY p.id`)
+        .all(req.userId, req.userId, req.userId, req.userId), // Cycle 18 (478)
       accounts: q('SELECT * FROM accounts WHERE user_id = ? ORDER BY id'),
       outreach: q('SELECT * FROM outreach WHERE user_id = ? ORDER BY id'),
       stats: q('SELECT * FROM stats WHERE user_id = ? ORDER BY id'),
@@ -1446,11 +1471,17 @@ function createApp(db, options = {}) {
       // Token kabhi export nahi hota, sirf connection ka haal
       inbox: q('SELECT * FROM inbox_messages WHERE user_id = ? ORDER BY id'),
       // Cycle 8 (236): share link/comment bhi export mein, token hash kabhi nahi
-      share_links: q('SELECT id, post_id, expires_at, revoked, created_at FROM share_links WHERE user_id = ? ORDER BY id'),
-      share_comments: q(`SELECT c.id, c.share_id, c.name, c.body, c.decision, c.created_at
+      share_links: db.prepare(`SELECT s.id, s.post_id, s.expires_at, s.revoked, s.created_at
+        FROM share_links s WHERE s.user_id = ? AND (${reviewAccessWhere}) ORDER BY s.id`)
+        .all(req.userId, ...reviewAccessArgs(req.userId)),
+      share_comments: db.prepare(`SELECT c.id, c.share_id, c.name, c.body, c.decision, c.created_at
         FROM share_comments c JOIN share_links s ON s.id = c.share_id
-        WHERE s.user_id = ? ORDER BY c.id`),
-      publish_queue: q('SELECT * FROM publish_queue WHERE user_id = ? ORDER BY id'),
+        WHERE s.user_id = ? AND (${reviewAccessWhere}) ORDER BY c.id`)
+        .all(req.userId, ...reviewAccessArgs(req.userId)),
+      publish_queue: db.prepare(`SELECT q.* FROM publish_queue q JOIN posts p ON p.id=q.post_id WHERE q.user_id=? AND
+        ((p.workspace_id IS NULL AND p.user_id=?) OR EXISTS (SELECT 1 FROM workspace_members m
+          WHERE m.workspace_id=p.workspace_id AND m.user_id=? AND m.status='active' AND m.role!='viewer')) ORDER BY q.id`)
+        .all(req.userId, req.userId, req.userId),
       connections: q(`SELECT c.workspace_id, c.provider, c.platform, c.handle, c.status, c.connected_at
         FROM social_connections c JOIN workspace_members m ON m.workspace_id = c.workspace_id
         WHERE m.user_id = ? AND m.status = 'active' ORDER BY c.id`), // Cycle 18 (477)
@@ -2308,7 +2339,7 @@ function createApp(db, options = {}) {
               && String(data.workspace_id ?? '') !== String(existing.workspace_id ?? ''))
             || (existing.approved_by && existing.approved_by !== req.userId))) { // Cycle 19 (506): nayi team ki approval alag hai
         const contentFields = ['platform', 'account', 'text', 'comment', 'media',
-          'date', 'time', 'recycle', 'variants', 'post_type', 'timezone',
+          'date', 'time', 'recycle', 'recycle_until', 'variants', 'post_type', 'timezone',
           'workspace_id', 'history', 'result_reach', 'result_saves', 'result_clicks']; // Cycle 16 (424) + Cycle 19 (506)
         if (contentFields.some((f) => data[f] !== undefined
             && String(data[f] ?? '') !== String(existing[f] ?? ''))) {
@@ -2345,7 +2376,7 @@ function createApp(db, options = {}) {
           && memberRole(db, existing.workspace_id, req.userId) === 'editor'
           && ['ready', 'posted'].includes(existing.status)) {
         const contentFields = ['platform', 'account', 'text', 'comment', 'media',
-          'date', 'time', 'recycle', 'variants', 'post_type', 'timezone',
+          'date', 'time', 'recycle', 'recycle_until', 'variants', 'post_type', 'timezone',
           'workspace_id', 'history', 'result_reach', 'result_saves', 'result_clicks']; // Cycle 16 (424) + Cycle 19 (506)
         const changed = contentFields.some((f) => data[f] !== undefined
           && String(data[f] ?? '') !== String(existing[f] ?? ''));
@@ -2432,8 +2463,9 @@ function createApp(db, options = {}) {
   // Schedule: ready posts jin ka waqt aa gaya (Asia/Karachi waqt ke hisaab se,
   // server chahe kisi bhi timezone mein ho)
   app.post('/api/posts/:id/repeat', requireAuth, (req,res) => {
-    if (unknownQuery(req, []) || unknownBody(req.body, ['action','date'])
+    if (unknownQuery(req, []) || unknownBody(req.body, ['action','date','recycle_until'])
         || !['draft','stop'].includes(req.body?.action)
+        || (req.body?.recycle_until!==undefined && (req.body.action!=='draft'||!validRepeatEnd(req.body.recycle_until)))
         || (req.body?.action==='draft' && !/^\d{4}-\d{2}-\d{2}$/.test(req.body?.date||'')))
       return res.status(400).json({error:'Choose whether to create a repeat draft or stop future repeats.'});
     const id = strictId(req.params.id);
@@ -2447,7 +2479,9 @@ function createApp(db, options = {}) {
       return res.status(403).json({error:'Only the author or a workspace manager can change repeats.'});
     const today=zonedToday(source.timezone);
     if (req.body.action==='draft') {
-      const result = saveRepeatDraft(db,source,{today,days:Number(source.recycle)||14,author:req.userId,expectedDate:req.body.date});
+      const result = saveRepeatDraft(db,source,{today,days:Number(source.recycle)||14,author:req.userId,expectedDate:req.body.date,expectedCutoff:req.body.recycle_until});
+      if (result.reason === 'expired') return res.status(409).json({code:'repeat_ended',
+        error:'The next date is after the repeat limit. No draft was created.'});
       if (result.reason === 'carousel')
         return res.status(409).json({ error: 'Repeat drafts containing hosted carousel references are not supported.' });
       if (result.reason) return res.status(409).json({error:result.reason==='full'?'The queue is full.':result.reason==='changed'?'The repeat date has changed. Refresh before creating the draft.':'Choose a valid repeat date.'});
@@ -2459,7 +2493,7 @@ function createApp(db, options = {}) {
     let history=[];
     try{const h=JSON.parse(source.history||'[]');if(Array.isArray(h))history=h;}catch{}
     history=history.slice(-29).concat({at:today,what:'Future repeat drafts stopped'});
-    db.prepare(`UPDATE posts SET recycle=0, history=? WHERE id=?`)
+    db.prepare(`UPDATE posts SET recycle=0, recycle_until='', history=? WHERE id=?`)
       .run(JSON.stringify(history),id);
     if(!source.workspace_id)bumpSync(req.userId);
     return res.json({post:db.prepare('SELECT * FROM posts WHERE id=?').get(id),changed:true});
@@ -2572,8 +2606,8 @@ function createApp(db, options = {}) {
     if (!Object.hasOwn(data, 'youtube_title') || data.youtube_title === existing.youtube_title) return '';
     if (pendingDelivery(db, existing.id)) return 'Verify the original delivery attempt before changing the title.';
     if (data.youtube_title && db.prepare(
-        'SELECT 1 FROM share_links WHERE post_id=? AND revoked=0 AND expires_at>? LIMIT 1'
-      ).get(existing.id, nowIso())) return 'Revoke the active client review link before adding a manual YouTube title.';
+        'SELECT 1 FROM share_links WHERE post_id=? AND review_scope=? AND revoked=0 AND expires_at>? LIMIT 1'
+      ).get(existing.id, reviewScopeFor(existing), nowIso())) return 'Revoke the active client review link before adding a manual YouTube title.';
     if (!data.youtube_title && existing.youtube_title && !['draft', 'posted'].includes(data.status ?? existing.status))
       return 'Save as Draft before removing a title from a scheduled or review post.';
     return '';
@@ -2758,7 +2792,7 @@ function createApp(db, options = {}) {
       }
       res.write(']');
     });
-    res.end(`,"sync_version":${syncVersion(req.userId)},"post_title_schema":${PERSONAL_POST_TITLE_SCHEMA}}`);
+    res.end(`,"sync_version":${syncVersion(req.userId)},"post_title_schema":${PERSONAL_POST_TITLE_SCHEMA},"post_repeat_schema":${PERSONAL_REPEAT_SCHEMA}}`);
   });
 
   const SYNC_KEYS = [
@@ -2779,8 +2813,16 @@ function createApp(db, options = {}) {
       .all(req.userId).map(row=>row.brand_key):[]);
     // Cycle 6 (207): ghalat/anjaan key chup chaap ignore nahi hoti,
     // warna typo par data save hue baghair ok mil jata tha
-    const knownKeys = new Set([...SYNC_KEYS.map(([k]) => k), 'base_version', 'post_title_schema']);
+    const knownKeys = new Set([...SYNC_KEYS.map(([k]) => k), 'base_version', 'post_title_schema', 'post_repeat_schema']);
     const titleAware = body.post_title_schema === PERSONAL_POST_TITLE_SCHEMA;
+    const repeatAware = body.post_repeat_schema === PERSONAL_REPEAT_SCHEMA;
+    if (body.post_repeat_schema !== undefined && (!repeatAware || !Array.isArray(body.posts)))
+      return res.status(400).json({error:'Unsupported Personal repeat schema.'});
+    if (Array.isArray(body.posts) && !repeatAware && (
+        body.posts.some(row => isPlainObject(row) && row.recycle_until) ||
+        db.prepare("SELECT 1 FROM posts WHERE user_id=? AND workspace_id IS NULL AND recycle_until<>'' LIMIT 1").get(req.userId)))
+      return res.status(409).json({code:'repeat_schema_required',
+        error:'Update the app and download the current Personal posts before replacing records with repeat limits.'});
     if (body.post_title_schema !== undefined && (!titleAware || !Array.isArray(body.posts)))
       return res.status(400).json({ error: 'Unsupported Personal posts schema.' });
     if (Array.isArray(body.posts) && !titleAware && (
@@ -3022,6 +3064,8 @@ function createApp(db, options = {}) {
             match = exact || closest || null;
           }
           if (match) {
+            if (resourceName === 'posts' && match.recycle_until && !Object.hasOwn(data, 'recycle_until'))
+              throw Object.assign(new Error('Include the repeat end date, or an explicit blank.'), {repeatConflict:true});
             if (resourceName === 'posts' && (match.youtube_title || data.youtube_title)) {
               const issue = !Object.hasOwn(data, 'youtube_title') ? 'Include the exact title or an explicit null.'
                 : youtubeTitleMutationIssue(match, data);
@@ -3067,6 +3111,8 @@ function createApp(db, options = {}) {
       db.exec('COMMIT');
     } catch (e) {
       db.exec('ROLLBACK');
+      if (e.repeatConflict)
+        return res.status(409).json({code:'repeat_conflict',error:e.message});
       if (e.titleConflict) return res.status(409).json({ code: 'title_conflict', error: e.message });
       if (String(e.message).includes('UNIQUE')) {
         return res.status(409).json({ error: 'Duplicate record hai, kuch save nahi hua', errors: [{ error: e.message }] });
@@ -3097,11 +3143,23 @@ function createApp(db, options = {}) {
     p.media, p.post_type || 'post', p.date, p.time, p.timezone || 'Asia/Karachi',
     p.review_carousel_revision || 0, p.review_carousel_items || '[]',
   ])).digest('hex');
-  const reviewVersion = row => !row.review_binding ? 'legacy'
+  const sameReviewScope = row => row.review_scope === reviewScopeFor({
+    workspace_id: row.workspace_id, user_id: row.post_user_id
+  });
+  const reviewVersion = row => !sameReviewScope(row) ? 'changed' : !row.review_binding ? 'legacy'
     : row.review_binding === reviewBinding(row) ? 'current' : 'changed';
   const changedReviewLink = (res) => res.status(409).json({ code: 'review_changed',
     error: 'This post changed. Ask for a new client review link.' });
   const reviewCarousel = 'cr.revision AS review_carousel_revision, cr.references_json AS review_carousel_items';
+  // Existing links only inherit a scope if the exact hashed snapshot proves it.
+  // Legacy or changed records with no proven scope stay intact, not guessed.
+  const unpinned = db.prepare(`SELECT s.id AS link_id, s.review_binding, p.*, ${reviewCarousel}
+    FROM share_links s JOIN posts p ON p.id=s.post_id LEFT JOIN post_carousel_references cr ON cr.post_id=p.id
+    WHERE s.review_scope IS NULL AND s.review_binding IS NOT NULL`);
+  const pinReview = db.prepare('UPDATE share_links SET review_scope=? WHERE id=? AND review_scope IS NULL');
+  for (const row of unpinned.iterate()) {
+    if (row.review_binding === reviewBinding(row)) pinReview.run(reviewScopeFor(row), row.link_id);
+  }
   const findShare = (raw) => {
     raw = String(raw || '').trim(); // Cycle 36 (883): copy-paste spaces link nahi tor-tay
     if (!raw || raw.length > 200) return null;
@@ -3112,7 +3170,7 @@ function createApp(db, options = {}) {
        FROM share_links s JOIN posts p ON p.id = s.post_id
        LEFT JOIN post_carousel_references cr ON cr.post_id = p.id
        WHERE s.token_hash = ? AND p.youtube_title IS NULL`).get(tokenHash(raw));
-    if (!row || row.revoked || row.expires_at <= nowIso()) return null;
+    if (!row || !row.review_scope || row.revoked || row.expires_at <= nowIso()) return null;
     return row;
   };
   app.post('/api/posts/:id/share', requireAuth, (req, res) => {
@@ -3156,16 +3214,16 @@ function createApp(db, options = {}) {
     const days = daysRaw;
     // Cycle 11 (316): aik post par be-had share link nahi bantay
     const activeLinks = db.prepare(
-      'SELECT COUNT(*) c FROM share_links WHERE post_id = ? AND revoked = 0 AND expires_at > ?')
-      .get(post.id, nowIso()).c;
+      'SELECT COUNT(*) c FROM share_links WHERE post_id = ? AND review_scope = ? AND revoked = 0 AND expires_at > ?')
+      .get(post.id, reviewScopeFor(post), nowIso()).c;
     if (activeLinks >= 20) return res.status(429).json({ error: 'Is post ke 20 share link pehle se chal rahe hain, purana band karke naya banao' });
     const raw = crypto.randomBytes(32).toString('base64url');
     const expiresAt = expiryIso(days * 24 * 60);
     const feedbackOnly = req.body?.feedback_only === true;
     const binding = feedbackOnly ? reviewBinding(post) : null;
     const info = db.prepare(
-      'INSERT INTO share_links (post_id, user_id, token_hash, expires_at, feedback_only, review_binding) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(post.id, req.userId, tokenHash(raw), expiresAt, feedbackOnly ? 1 : 0, binding);
+      'INSERT INTO share_links (post_id, user_id, token_hash, expires_at, feedback_only, review_binding, review_scope) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(post.id, req.userId, tokenHash(raw), expiresAt, feedbackOnly ? 1 : 0, binding, reviewScopeFor(post));
     if (post.workspace_id) {
       audit(db, post.workspace_id, req.userId, 'post.shared', `post ${post.id}`);
     }
@@ -3179,15 +3237,9 @@ function createApp(db, options = {}) {
     if (!shareId) return res.status(404).json({ error: 'Share link nahi mila' });
     // Cycle 11 (296): link banane wala ya team ka admin/owner band kar
     // sakta hai. Editor chala jaye to us ka link atka nahi rehta.
-    const link = db.prepare(
-      `SELECT s.id, s.user_id, p.workspace_id FROM share_links s
-       JOIN posts p ON p.id = s.post_id WHERE s.id = ? AND s.revoked = 0`).get(shareId);
-    if (!link) return res.status(404).json({ error: 'Share link nahi mila' });
-    const role = link.workspace_id ? memberRole(db, link.workspace_id, req.userId) : null;
-    if (link.user_id !== req.userId && !['admin', 'owner'].includes(role)) {
-      return res.status(404).json({ error: 'Share link nahi mila' });
-    }
-    db.prepare('UPDATE share_links SET revoked = 1 WHERE id = ?').run(shareId);
+    const stopped = db.prepare(`UPDATE share_links AS s SET revoked=1
+      WHERE s.id=? AND s.revoked=0 AND (${reviewAccessWhere})`).run(shareId, ...reviewAccessArgs(req.userId));
+    if (!stopped.changes) return res.status(404).json({ error: 'Share link not found.' });
     res.json({ ok: true, revoked: true });
   });
   const shareMayChangePost = (row) => !row.feedback_only && !hasCarouselReferences(db, row.post_id) && (!row.workspace_id ||
@@ -3347,22 +3399,24 @@ function createApp(db, options = {}) {
   // admin/owner. Token/hash jawab mein kabhi nahi ata.
   const shareLinkView = (row) => {
     const version = reviewVersion(row);
+    const moved = !sameReviewScope(row);
     return {
       id: row.id, post_id: row.post_id, created_by: row.user_id,
       expires_at: row.expires_at, revoked: Boolean(row.revoked),
       active: !row.revoked && row.expires_at > nowIso() && version !== 'changed', review_version: version,
       created_at: row.created_at, feedback_only: Boolean(row.feedback_only),
-      post: { platform: row.platform, account: row.account,
-        text: version === 'changed' ? '' : sliceGraphemes(effectiveText(row), 280), status: row.status, // Cycle 22 (580) + Cycle 31 (783): owner bhi wahi shakl dekhta hai jo client ko jati hai
-        date: row.date, time: row.time, workspace_id: row.workspace_id },
+      post: { platform: moved ? '' : row.platform, account: moved ? '' : row.account,
+        text: version === 'changed' ? '' : sliceGraphemes(effectiveText(row), 280),
+        status: moved ? '' : row.status, date: moved ? '' : row.date, time: moved ? '' : row.time,
+        workspace_id: reviewWorkspace(row.review_scope) },
       comments: row.comment_count, approvals: row.approvals,
       changes_requested: row.changes_requested,
       last_comment_at: row.last_comment_at,
     };
   };
   const shareLinkSelect = `
-    SELECT s.id, s.post_id, s.user_id, s.expires_at, s.revoked, s.created_at, s.feedback_only, s.review_binding,
-           p.platform, p.account, p.text, p.comment, p.media, p.variants, p.status, p.post_type, p.timezone, p.date, p.time, p.workspace_id,
+    SELECT s.id, s.post_id, s.user_id, s.expires_at, s.revoked, s.created_at, s.feedback_only, s.review_binding, s.review_scope,
+           p.user_id AS post_user_id, p.platform, p.account, p.text, p.comment, p.media, p.variants, p.status, p.post_type, p.timezone, p.date, p.time, p.workspace_id,
            ${reviewCarousel},
            (SELECT COUNT(*) FROM share_comments c WHERE c.share_id = s.id) AS comment_count,
            (SELECT COUNT(*) FROM share_comments c WHERE c.share_id = s.id AND c.decision = 'approve') AS approvals,
@@ -3370,33 +3424,29 @@ function createApp(db, options = {}) {
            (SELECT MAX(c.created_at) FROM share_comments c WHERE c.share_id = s.id) AS last_comment_at
     FROM share_links s JOIN posts p ON p.id = s.post_id
     LEFT JOIN post_carousel_references cr ON cr.post_id = p.id`;
-  const canSeeShareLink = (row, userId) => row.user_id === userId
-    || (row.workspace_id && ['admin', 'owner'].includes(memberRole(db, row.workspace_id, userId)));
   app.get('/api/share-links', requireAuth, (req, res) => {
     if (unknownQuery(req, ['limit', 'offset'])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 25 (661)
     const page = parsePage(req, 200, 1000);
     if (!page) return res.status(400).json({ error: 'limit 1-1000 aur offset 0 se 1000000000 tak ho' });
     // Cycle 20 (542): saari rows memory mein nahi atin, page SQL se ata hai
-    const whereShare = `s.user_id = ? OR p.workspace_id IN
-        (SELECT workspace_id FROM workspace_members
-         WHERE user_id = ? AND status = 'active' AND role IN ('admin', 'owner'))`;
+    const whereShare = reviewAccessWhere;
+    const params = reviewAccessArgs(req.userId);
     const total = db.prepare(`SELECT COUNT(*) c FROM share_links s
       JOIN posts p ON p.id = s.post_id WHERE ${whereShare}`)
-      .get(req.userId, req.userId).c;
+      .get(...params).c;
     const rows = db.prepare(`${shareLinkSelect}
       WHERE ${whereShare}
       ORDER BY s.id DESC LIMIT ? OFFSET ?`)
-      .all(req.userId, req.userId, page.limit, page.offset);
-    res.json({ share_links: rows.map(shareLinkView),
+      .all(...params, page.limit, page.offset);
+    res.json({ review_scope_version: 1, share_links: rows.map(shareLinkView),
       total, limit: page.limit, offset: page.offset });
   });
   app.get('/api/share-links/:id/comments', requireAuth, (req, res) => {
     if (unknownQuery(req, [])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 27 (698)
     const linkId = strictId(req.params.id);
-    const row = linkId ? db.prepare(`${shareLinkSelect} WHERE s.id = ?`).get(linkId) : null;
-    if (!row || !canSeeShareLink(row, req.userId)) {
-      return res.status(404).json({ error: 'Share link nahi mila' });
-    }
+    const row = linkId ? db.prepare(`${shareLinkSelect} WHERE s.id=? AND (${reviewAccessWhere})`)
+      .get(linkId, ...reviewAccessArgs(req.userId)) : null;
+    if (!row) return res.status(404).json({ error:'Share link not found.' });
     const comments = db.prepare(
       `SELECT id, name, body, decision, created_at FROM share_comments
        WHERE share_id = ? ORDER BY id`).all(row.id);

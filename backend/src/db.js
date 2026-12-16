@@ -741,6 +741,19 @@ const MIGRATIONS = [
     )
   );
   `,
+  `
+  ALTER TABLE posts ADD COLUMN recycle_until TEXT NOT NULL DEFAULT '' CHECK (
+    recycle_until = '' OR (length(recycle_until) = 10 AND recycle IN (7,14,30))
+  );
+  `,
+  `
+  ALTER TABLE share_links ADD COLUMN review_scope TEXT
+    CHECK (review_scope IS NULL OR
+      ((review_scope GLOB 'w:[1-9]*' OR review_scope GLOB 'p:[1-9]*')
+       AND length(review_scope) BETWEEN 3 AND 17
+       AND substr(review_scope, 3) NOT GLOB '*[^0-9]*'));
+  CREATE INDEX idx_share_links_review_scope ON share_links(review_scope, id);
+  `,
 ];
 
 function migrate(db) {

@@ -2,7 +2,7 @@
 
 **Before:** Analytics offered a local CSV and Print/Save as PDF, and a signed-in Markdown attachment. It could not return editable slides.
 
-**Use it:** Sign into your backend in Settings. Open Analytics, filter by platform, account, period, search and order, then use **Preview report → Download PowerPoint**. The saved Personal server records must match the preview exactly. If unsynced records differ, reconcile them in Settings or use local Print and CSV. A presentation supports 240 observations; narrow the selection for a larger report. Files are not emailed, shared or scheduled.
+**Use it:** Sign into your backend in Settings. Open Analytics, filter by platform, account, period, search and order, then use **Preview report → Report format → PowerPoint → Download**. The saved Personal server records must match the preview exactly. If unsynced records differ, reconcile them in Settings or use local Print and CSV. A presentation supports 240 observations; narrow the selection for a larger report. Files are not emailed, shared or scheduled.
 
 The overview shows each reporting group's latest matching observation. It excludes an aggregate platform row when its named accounts are represented, without removing that aggregate from the detailed tables. Reach, engagement and posts remain seven-day snapshots. Each observation has its date, order, account, source and metrics; a dash is different from zero.
 
@@ -12,7 +12,7 @@ The overview shows each reporting group's latest matching observation. It exclud
 - Success is a no-store PowerPoint OOXML attachment with editable text and tables. No external image, link relationship, macro or embedded executable is generated. No provider is contacted.
 - Invalid filter or digest format: 400; expired or absent session: 401; no matching records: 404; snapshot mismatch: 409; more than 240 observations: 413; server rendering limit reached: 503 with Retry-After. No report is silently truncated.
 - Uses [PptxGenJS 4.0.1](https://github.com/gitbrent/PptxGenJS/releases/tag/v4.0.1) ([MIT](https://github.com/gitbrent/PptxGenJS/blob/v4.0.1/LICENSE)), pinned in backend/package-lock.json. The dev test reads generated packages with [JSZip 3.10.2](https://github.com/Stuk/jszip/releases/tag/v3.10.2). The browser does not fetch or execute a third-party script. No schema migration.
-- Old backends without this route cannot return a deck. Local CSV and Print are unaffected. This is not a branded report builder, Team reporting, an XLSX exporter or a scheduled delivery service.
+- Old backends without this route cannot return a deck. Local CSV and Print are unaffected. This deck is not a branded report builder, Team report or scheduled delivery. [Excel](QA-ANALYTICS-EXCEL.md) is a separate format in the same preview.
 
 ## Repeatable local checks
 

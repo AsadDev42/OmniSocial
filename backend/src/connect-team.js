@@ -1095,8 +1095,9 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
       // ready ban jati thi aur purana share link bhi chalta rehta tha
       // (editor ka link ab approve bhi kar sakta tha). Ready wapis
       // draft, approval saaf, share link band. Posts rehti hain.
-      db.prepare(`UPDATE share_links SET revoked = 1 WHERE post_id IN
-        (SELECT id FROM posts WHERE workspace_id = ?)`).run(ctx.ws.id);
+      db.prepare(`UPDATE share_links SET revoked=1 WHERE review_scope=?
+        OR (review_scope IS NULL AND post_id IN (SELECT id FROM posts WHERE workspace_id=?))`)
+        .run(`w:${ctx.ws.id}`,ctx.ws.id);
       // Cycle 18 (497): team posts ki publish line bhi saath jati hai
       db.prepare(`DELETE FROM publish_queue WHERE post_id IN
         (SELECT id FROM posts WHERE workspace_id = ?)`).run(ctx.ws.id);
@@ -1109,6 +1110,10 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
     res.json({ ok: true, deleted: true });
   });
 
+  const revokeIssuedWorkspaceShares = (userId, workspaceId) => db.prepare(`UPDATE share_links SET revoked=1
+    WHERE user_id=? AND (review_scope=? OR (review_scope IS NULL AND post_id IN
+      (SELECT id FROM posts WHERE workspace_id=?)))`).run(userId,`w:${workspaceId}`,workspaceId);
+
   app.post('/api/workspaces/:id/leave', requireAuth, (req, res) => {
     if (!queryKeysOk(req, []) || unknownBody(req.body, [])) return badQuery(res); // Cycle 27 (698)
     const ctx = workspaceFor(req, res, 'viewer');
@@ -1120,8 +1125,7 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
       if (owners <= 1) return res.status(400).json({ error: 'You are the only owner. Promote another owner before leaving.' });
     }
     // Cycle 16 (446): janay walay ke share link bhi band hotay hain
-    db.prepare(`UPDATE share_links SET revoked = 1 WHERE user_id = ?
-      AND post_id IN (SELECT id FROM posts WHERE workspace_id = ?)`).run(req.userId, ctx.ws.id);
+    revokeIssuedWorkspaceShares(req.userId, ctx.ws.id);
     // Cycle 17 (450/451): owner jaye to owner_id baqi owner par, aur us ke
     // connect kiye account team ke paas chaltay nahi rehtay
     if (ctx.ws.owner_id === req.userId) {
@@ -1299,8 +1303,7 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
         WHERE workspace_id = ? AND connected_by = ?`).run(ctx.ws.id, member.user_id);
     }
     if (member.user_id && role === 'viewer' && member.role !== 'viewer') {
-      db.prepare(`UPDATE share_links SET revoked = 1 WHERE user_id = ?
-        AND post_id IN (SELECT id FROM posts WHERE workspace_id = ?)`).run(member.user_id, ctx.ws.id);
+      revokeIssuedWorkspaceShares(member.user_id, ctx.ws.id);
     }
     // Cycle 6 (205): owner neeche jaye aur owner_id usi par tha to
     // baqi owner par le jao, scheduler guard puranay ko na dekhe
@@ -1361,8 +1364,7 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
     if (ctx.role === 'admin' && member.role === 'admin') {
       return res.status(403).json({ error: 'Only an owner can remove another admin.' });
     }
-    if (member.user_id) db.prepare(`UPDATE share_links SET revoked = 1 WHERE user_id = ?
-      AND post_id IN (SELECT id FROM posts WHERE workspace_id = ?)`).run(member.user_id, ctx.ws.id); // Cycle 16 (446)
+    if (member.user_id) revokeIssuedWorkspaceShares(member.user_id, ctx.ws.id); // Cycle 16 (446)
     // Cycle 17 (451): nikale gaye member ke account bhi band hotay hain
     if (member.user_id) db.prepare(`UPDATE social_connections SET status = 'disconnected',
       access_token_enc = NULL, refresh_token_enc = NULL, external_account_id = '',

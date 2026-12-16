@@ -44,7 +44,7 @@ def fixture(base,db,width):
 def run(browser,base,db,width):
  print(width,'Creating real local roles',flush=True)
  emails,tokens,ws=fixture(base,db,width)
- contexts=[];outside=[];errors=[]; sandbox_diagnostics=[]
+ contexts=[];outside=[];errors=[]; sandbox_diagnostics=[]; history_reads=[]; history_fail=[]
  def make(role=None):
   c=browser.new_context(viewport={'width':width,'height':880},is_mobile=width<761,has_touch=width<761,
                         service_workers='block',reduced_motion='reduce')
@@ -58,6 +58,11 @@ def run(browser,base,db,width):
    u=urlsplit(r.request.url)
    if u.netloc!=urlsplit(base).netloc:
     outside.append(u.path);return r.abort()
+   if u.path.startswith('/api/share-links/') and u.path.endswith('/comments'):
+    history_reads.append(u.path)
+    if history_fail:
+     history_fail.pop()
+     return r.fulfill(status=503,json={'error':'Loopback retry setup only'})
    if u.path.startswith('/api/'):
     return r.continue_()
    f=ROOT/(u.path.strip('/') or 'index.html')
@@ -145,7 +150,23 @@ def run(browser,base,db,width):
   # Authorized admin decision changes only state; the same client link still works.
   section(a,'queue')
   if a.locator('#share-refresh-row button').is_visible():act(a.locator('#share-refresh-row button'))
-  expect(a.locator('#share-links-list')).to_contain_text(APPROVAL)
+  old_row=a.locator('#share-links-list .item').filter(has_text=ORIGINAL)
+  expect(old_row).to_contain_text('1 client response, 1 new')
+  expect(old_row).not_to_contain_text(APPROVAL)
+  assert not history_reads
+  old_id=old_row.get_attribute('data-review-link')
+  history_fail.append(True)
+  act(old_row.get_by_text('Review history',exact=True))
+  expect(old_row).to_contain_text('Could not load this review history.')
+  expect(old_row).to_contain_text('1 client response, 1 new')
+  act(old_row.get_by_role('button',name='Try again'))
+  expect(old_row).to_contain_text(APPROVAL)
+  expect(old_row.locator('[data-review-events] time')).to_have_count(1)
+  assert old_row.locator('[data-review-events] time').get_attribute('datetime').endswith('Z')
+  assert history_reads==[f'/api/share-links/{old_id}/comments']*2,history_reads
+  expect(old_row).not_to_contain_text('1 new')
+  act(old_row.get_by_text('Review history',exact=True))
+  expect(old_row.locator('[data-review-events]')).to_be_empty()
   row=a.locator('#posts .item').filter(has_text=ORIGINAL)
   act(row.get_by_role('button',name='Approve',exact=True))
   act(a.locator('#ask-ok'))
@@ -178,8 +199,10 @@ def run(browser,base,db,width):
    assert con.execute('select count(*) from share_comments c join share_links s on s.id=c.share_id where s.post_id=?',(post_id,)).fetchone()[0]==1
   section(a,'queue')
   if a.locator('#share-refresh-row button').is_visible():act(a.locator('#share-refresh-row button'))
-  history=a.locator('#share-links-list .item').filter(has_text=APPROVAL)
+  history=a.locator(f'#share-links-list [data-review-link="{old_id}"]')
   expect(history).to_contain_text('Earlier version')
+  act(history.get_by_text('Review history',exact=True))
+  expect(history).to_contain_text(APPROVAL)
   expect(history).not_to_contain_text(UPDATED)
 
   current=visible_share(a,UPDATED)
@@ -189,7 +212,16 @@ def run(browser,base,db,width):
   expect(old).to_contain_text(CHANGES)
   assert status(post_id)==('review',None)
   section(a,'queue');act(a.locator('#share-refresh-row button'));fresh=a.locator('#share-links-list .item').filter(has_text=UPDATED)
+  expect(fresh).not_to_contain_text(CHANGES)
+  fresh_id=fresh.get_attribute('data-review-link')
+  reads_before=len(history_reads)
+  act(history.get_by_text('Review history',exact=True))
+  expect(history).to_contain_text(APPROVAL)
+  act(fresh.get_by_text('Review history',exact=True))
   expect(fresh).to_contain_text(CHANGES)
+  expect(history.locator('[data-review-events]')).to_be_empty()
+  expect(fresh).not_to_contain_text(APPROVAL)
+  assert history_reads[reads_before:]==[f'/api/share-links/{old_id}/comments',f'/api/share-links/{fresh_id}/comments']
   assert a.evaluate('[innerWidth,document.documentElement.scrollWidth]')==[width,width]
   act(fresh.get_by_role('button',name='Revoke',exact=True))
   act(a.locator('#ask-ok'))

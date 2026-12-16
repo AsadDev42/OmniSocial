@@ -2,7 +2,7 @@
 
 **Before:** The browser could export CSV and preview a printable report. The backend already supported scoped CSV, but could not provide a Markdown attachment tied to the preview.
 
-**Use it:** Sign in to your own backend in Settings. Review the browser's Personal data ownership and sync records deliberately. In Analytics, select your scope, period, search and sort. In **Preview report**, choose **Download Markdown**. The server must hold the same ordered observations. The browser does not upload unsynced records, resync, or refresh provider metrics on download.
+**Use it:** Sign in to your own backend in Settings. Review the browser's Personal data ownership and sync records deliberately. In Analytics, select your scope, period, search and sort. In **Preview report**, select **Markdown** under **Report format** and choose **Download**. The server must hold the same ordered observations. The browser does not upload unsynced records, resync, or refresh provider metrics on download.
 
 The server action needs a secure browser context with Web Crypto (HTTPS or loopback). The existing Print and CSV actions work locally. If the server copy differs, the operator can still print the reviewed copy or reconcile it in Settings. The button is not a delivery, scheduling or sharing service.
 
