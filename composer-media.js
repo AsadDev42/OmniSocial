@@ -2942,7 +2942,7 @@
     new MutationObserver(syncSamples).observe(sampleNote, { attributes: true, attributeFilter: ["hidden"] });
 
     const status = $("qa-save-status");
-    let accountListAtOpen;
+    let accountListAtOpen,returnToAccountEditorOpener=null;
     const clearStatus = () => { status.textContent = ""; status.hidden = true; };
     band.addEventListener("input", clearStatus);
     const report = (message, field) => {
@@ -2950,13 +2950,45 @@
       status.textContent = message;
       if (field) $(field).focus();
     };
-    opener.addEventListener("click", () => {
+    const platforms = PLATFORM_DEFS.map(def => def.name);
+    function openAccountEditor(trigger,platform="") {
+      if (dialog.open) return;
       band.reset();
       clearStatus();
       accountListAtOpen = browserAccountListBase;
+      returnToAccountEditorOpener = trigger;
+      const preselected = platforms.includes(platform);
+      if (preselected) $("qa-platform").value = platform;
       dialog.showModal();
-    });
+      if (preselected) $("qa-handle").focus();
+    }
+    opener.addEventListener("click", () => openAccountEditor(opener));
     $("account-add-cancel").addEventListener("click", () => dialog.close());
+    dialog.addEventListener("close", () => {
+      if (dialog.open) return;
+      returnToAccountEditorOpener?.focus({preventScroll:true});
+      returnToAccountEditorOpener = null;
+    });
+
+    // These are platform choices, not saved accounts or connected identities.
+    const first = ["Facebook Page","Instagram","Google Business Profile","LinkedIn Profile","TikTok",
+      "YouTube","Pinterest","Threads","Bluesky"].filter(name => platforms.includes(name));
+    const remainder = platforms.filter(name => !first.includes(name));
+    const catalogue = document.createElement("section");
+    catalogue.className = "account-platforms";
+    catalogue.setAttribute("aria-labelledby", "available-account-platforms");
+    const choices = names => '<ul class="account-platform-options">' + names.map(name =>
+      `<li><button type="button" class="ghost" data-account-platform="${escH(name)}"
+      aria-label="Add ${escH(name)} account"><span>${escH(name)}</span><span aria-hidden="true">+</span></button></li>`).join("") + '</ul>';
+    catalogue.innerHTML = `<h2 class="sectitle" id="available-account-platforms">Available platforms</h2>
+      <p class="sub">Choose a platform to add an account for drafts. This does not connect it.</p>
+      ${choices(first)}
+      ${remainder.length ? `<details><summary>${remainder.length} more platforms</summary>${choices(remainder)}</details>` : ""}`;
+    catalogue.addEventListener("click", e => {
+      const button = e.target.closest("button[data-account-platform]");
+      if (button) openAccountEditor(button,button.dataset.accountPlatform);
+    });
+    sec.append(catalogue);
 
     band.addEventListener("submit", e => {
       e.preventDefault();
@@ -2996,6 +3028,7 @@
       revealSavedAccount();
       renderConnect();
       refreshAccountDropdowns();
+      returnToAccountEditorOpener = null;
       dialog.close();
       const details = [...$("accounts-list").querySelectorAll("button[data-connection-platform]")]
         .find(btn => btn.dataset.connectionPlatform === resolved && sameAccount(btn.dataset.connectionHandle, user));

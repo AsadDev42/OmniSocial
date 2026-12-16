@@ -15,4 +15,8 @@ First increment: Manual Inbox now filters existing local records by exact type a
 
 Trend increment: Competitors now has on-demand English Wikipedia page-view rankings by UTC date, with published rank, source, retrieval time, and CSV. This is not a country-specific feed, popularity score, or coverage of other trend sources. [Evidence](QA-WIKIPEDIA-RANKINGS.md).
 
+Account increment: Social accounts shows nine requested availability shortcuts and ten more in one disclosure. All use the same Add account editor. Option visibility is not a live connection.
+
+Analytics increment: Choose an exact current interval and an independent earlier comparison. Existing chart, totals, and export follow the selected current dates and preserve missing metrics. [Evidence](QA-ANALYTICS-CUSTOM-DATES.md).
+
 Reference: [HighLevel Comments](https://help.gohighlevel.com/support/solutions/articles/155000006433-social-planner-manage-comments), [Statistics](https://help.gohighlevel.com/support/solutions/articles/155000004101-social-planner-statistics), [Social Intelligence](https://help.gohighlevel.com/support/solutions/articles/155000009251-social-intelligence-in-social-planner), and [BulkPublish free limits](https://www.bulkpublish.com/pricing/).

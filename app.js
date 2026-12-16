@@ -6713,14 +6713,96 @@ window.addEventListener("storage",event=>{
 // ---- Analytics: har platform ka card, tafseel, muqabla ----
 // Data abhi manual record + backend stats se ata hai. Live number MCP/BulkPublish
 // connect honay ke baad backend /api/analytics/refresh se ayega.
-let analyticsRange=30, analyticsPlatform="";
+let analyticsRange=30, analyticsPlatform="", analyticsCustomDates=null;
 const fmtNum=n=>n==null?"—":Number(n).toLocaleString("en");
 const analyticsSource=s=>({manual:"Manual record",api:"Provider record",mcp:"MCP record",bulkpublish:"BulkPublish record","upload-post":"Upload-Post record",postfast:"PostFast record"})[s]||"Manual record";
 const analyticsKey=(platform,account)=>connKey(platform,account);
 const metricRate=r=>r.reach>0&&r.engagement!=null?Math.round(r.engagement/r.reach*1000)/10:null;
-function setAnalyticsRange(days){analyticsRange=days;
-  document.querySelectorAll(".an-range [data-range]").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.range===days)));
-  renderStats();}
+function paintAnalyticsDateSelection(){
+  document.querySelectorAll(".an-range [data-range]").forEach(b=>
+    b.setAttribute("aria-pressed",String(!analyticsCustomDates&&+b.dataset.range===analyticsRange)));
+  document.getElementById("an-custom-dates")?.setAttribute("aria-pressed",String(!!analyticsCustomDates));
+}
+function setAnalyticsRange(days){
+  analyticsRange=days;
+  analyticsCustomDates=null;
+  paintAnalyticsDateSelection();
+  renderStats();
+}
+function analyticsDateBounds(today=karachiDate()){
+  return analyticsCustomDates?.report||{from:analyticsRange?addDaysISO(today,1-analyticsRange):"",to:today};
+}
+function chooseAnalyticsDates(trigger){
+  if(currentSection!=="analytics"||document.getElementById("an-dates-dialog"))return;
+  const dialog=document.createElement("dialog"),today=karachiDate(),active=analyticsDateBounds(today);
+  dialog.id="an-dates-dialog";
+  dialog.className="ask an-dates-dialog";
+  dialog.setAttribute("aria-labelledby","an-dates-title");
+  dialog.setAttribute("aria-describedby","an-dates-help");
+  dialog.innerHTML=`<form class="ask-pad" novalidate>
+    <h2 id="an-dates-title" class="sheet-title">Custom dates</h2>
+    <p id="an-dates-help" class="sub">Dates use Karachi time. Downloads contain the report dates only.</p>
+    <fieldset><legend>Report dates</legend><div class="an-dates-grid">
+      <label>Report start<input name="report-from" type="date" required autofocus></label>
+      <label>Report end<input name="report-to" type="date" required></label>
+    </div></fieldset>
+    <fieldset><legend>Comparison dates (optional)</legend>
+      <p class="sub">For one selected account or platform total. Leave both dates blank to skip.</p>
+      <div class="an-dates-grid">
+        <label>Comparison start<input name="prior-from" type="date"></label>
+        <label>Comparison end<input name="prior-to" type="date"></label>
+      </div>
+    </fieldset>
+    <p class="danger-text" id="an-dates-error" role="alert" hidden></p>
+    <div class="ask-actions"><button type="button" class="ghost">Cancel</button><button type="submit" class="btn">Apply dates</button></div>
+  </form>`;
+  const form=dialog.querySelector("form"),error=dialog.querySelector("#an-dates-error");
+  const dateInput=name=>form.elements.namedItem(name);
+  const start=dateInput("report-from"),end=dateInput("report-to"),priorStart=dateInput("prior-from"),priorEnd=dateInput("prior-to");
+  const fields=[start,end,priorStart,priorEnd];
+  start.value=active.from||addDaysISO(today,-29);end.value=active.to;
+  priorStart.value=analyticsCustomDates?.comparison?.from||"";priorEnd.value=analyticsCustomDates?.comparison?.to||"";
+  for(const field of fields)field.max=today;
+  const clearError=()=>{
+    error.hidden=true;
+    error.textContent="";
+    for(const field of fields){
+      field.removeAttribute("aria-invalid");
+      field.removeAttribute("aria-describedby");
+    }
+  };
+  const invalid=(field,message)=>{
+    field.setAttribute("aria-invalid","true");field.setAttribute("aria-describedby",error.id);
+    error.hidden=false;error.textContent=message;
+    field.focus();
+  };
+  form.addEventListener("input",clearError);
+  form.addEventListener("submit",event=>{
+    event.preventDefault();clearError();
+    if(currentSection!=="analytics"){dialog.close();return;}
+    const from=start.value,to=end.value,earlierFrom=priorStart.value,earlierTo=priorEnd.value;
+    if(!validDate(from))return invalid(start,"Enter a report start date.");
+    if(!validDate(to))return invalid(end,"Enter a report end date.");
+    if(to>karachiDate())return invalid(end,"Choose a report end date no later than today.");
+    if(from>to)return invalid(start,"Report start must be on or before report end.");
+    if(earlierFrom||earlierTo){
+      if(!validDate(earlierFrom))return invalid(priorStart,"Enter both comparison dates or leave both blank.");
+      if(!validDate(earlierTo))return invalid(priorEnd,"Enter both comparison dates or leave both blank.");
+      if(earlierFrom>earlierTo)return invalid(priorStart,"Comparison start must be on or before comparison end.");
+      if(earlierTo>=from)return invalid(priorEnd,"Comparison must end before the report starts.");
+    }
+    analyticsCustomDates={report:{from,to},comparison:earlierFrom?{from:earlierFrom,to:earlierTo}:null};
+    paintAnalyticsDateSelection();renderStats();dialog.close();
+  });
+  form.querySelector('button[type="button"]').addEventListener("click",()=>dialog.close());
+  const closeOnRoute=()=>{if(location.hash!=="#analytics"&&dialog.open)dialog.close();};
+  window.addEventListener("hashchange",closeOnRoute);
+  dialog.addEventListener("close",()=>{
+    window.removeEventListener("hashchange",closeOnRoute);dialog.remove();
+    if(currentSection==="analytics"&&trigger.isConnected)trigger.focus({preventScroll:true});
+  },{once:true});
+  document.body.append(dialog);dialog.showModal();
+}
 function selectAnalyticsPlatform(name){
   const source=document.activeElement;
   const scope=source?.matches('button[data-act="selectAnalyticsPlatform"]')&&source.closest('#an-cards');
@@ -6735,11 +6817,8 @@ function selectAnalyticsPlatform(name){
   const d=document.querySelector("#s-analytics .analytics-workbench");
   if(d&&!keyboard)d.scrollIntoView({behavior:scrollMotion(),block:"start"});
 }
-function statsInRange(){
-  const today=karachiDate(); /* Cycle 21 (562) */
-  if(!analyticsRange)return stats.filter(x=>x.date<=today);
-  const cutStr=addDaysISO(today,-(analyticsRange-1))||"0000-01-01"; /* Cycle 33 (832) */
-  return stats.filter(x=>x.date>=cutStr&&x.date<=today);
+function statsInRange(bounds=analyticsDateBounds()){
+  return stats.filter(x=>(!bounds.from||x.date>=bounds.from)&&x.date<=bounds.to);
 }
 function platformSeries(name,rows){return rows.filter(x=>x.platform===name).slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);}
 function growthOf(series){
@@ -6801,18 +6880,18 @@ function analyticsRollup(latest){
   });
   return {contributed,excludedTotals:excluded.map(row=>row.platform),metrics};
 }
-function analyticsPeriod(today){
-  return analyticsRange?addDaysISO(today,1-analyticsRange)+" to "+today:"Through "+today;
+function analyticsPeriod(bounds){
+  return bounds.from?bounds.from+" to "+bounds.to:"Through "+bounds.to;
 }
 // Compare observations rather than summing rolling snapshots. A prior sample
 // must be from this exact scope, the immediately preceding window, and the
 // current sample's source; absence is not a zero or a total.
-function analyticsPriorPeriod(observations,current,today,days){
-  if(!days||!current)return "";
-  const start=addDaysISO(today,1-days),priorStart=addDaysISO(today,1-2*days),priorEnd=addDaysISO(today,-days);
-  if(!start||!priorStart||!priorEnd||current.date<start||current.date>today)return "";
-  const prior=observations.findLast(row=>row.date>=priorStart&&row.date<=priorEnd&&row.source===current.source);
-  const windowLabel=priorStart+" to "+priorEnd;
+function analyticsPriorPeriod(observations,current,today,bounds){
+  const days=analyticsRange,window=analyticsCustomDates?analyticsCustomDates.comparison:days
+    ?{from:addDaysISO(today,1-2*days),to:addDaysISO(today,-days)}:null;
+  if(!window?.from||!window.to||!current||current.date<bounds.from||current.date>bounds.to)return "";
+  const prior=observations.findLast(row=>row.date>=window.from&&row.date<=window.to&&row.source===current.source);
+  const windowLabel=analyticsPeriod(window);
   if(!prior)return '<p class="sub an-sub">No matching prior-period record from '+esc(analyticsSource(current.source))+' ('+esc(windowLabel)+').</p>';
   const currentName=analyticsSource(current.source);
   const metricValues=analyticsMetrics.map(([key,label])=>{
@@ -6824,7 +6903,8 @@ function analyticsPriorPeriod(observations,current,today,days){
     }
     return '<li><strong>'+esc(label)+'</strong>: '+fmtNum(a)+' vs '+fmtNum(b)+' · '+delta+'</li>';
   }).join("");
-  return '<div class="an-prior-period"><h4>Compare with the previous '+days+' days</h4>'+
+  const heading=analyticsCustomDates?"Compare with "+windowLabel:"Compare with the previous "+days+" days";
+  return '<div class="an-prior-period"><h4>'+esc(heading)+'</h4>'+
     '<p class="sub an-sub">'+esc(current.date)+' vs '+esc(prior.date)+' · '+esc(currentName)+
     '. Latest matching observations, not period totals. Reach, engagement and posts are 7-day snapshots.</p>'+
     '<ul>'+metricValues+'</ul></div>';
@@ -6837,15 +6917,15 @@ function analyticsSources(rows){
   }
   return [...counts].map(([source,count])=>fmtNum(count)+" "+(/^(Manual|Provider) /.test(source)?source.toLowerCase():source)+(count===1?"":"s")).join(" · ");
 }
-function renderAnalytics(reportRows,futureCount){
-  const today=karachiDate(),matches=analyticsMatcher();
+function renderAnalytics(reportRows,futureCount,today,bounds){
+  const matches=analyticsMatcher();
   const cardsEl=document.getElementById("an-cards"),totEl=document.getElementById("an-totals"),
         detEl=document.getElementById("an-detail"),cmpEl=document.getElementById("an-compare");
   // The comparison remains a switcher. Each series includes only matching
   // observations for its own canonical platform + account, never another handle.
-  const grouped=new Map(),inRange=new Set(statsInRange());
+  const grouped=new Map(),inRange=new Set(statsInRange(bounds));
   for(const row of stats){
-    if(row.date>today||!matches(row))continue;
+    if(row.date>bounds.to||!matches(row))continue;
     const key=reportKey(row);
     if(!grouped.has(key))grouped.set(key,[]);
     grouped.get(key).push(row);
@@ -6867,9 +6947,10 @@ function renderAnalytics(reportRows,futureCount){
   const platform=document.getElementById("a-filter").value;
   const selection=analyticsPlatform?document.getElementById("a-scope").selectedOptions[0].textContent:
     (platform?platform+" report":"Performance overview");
-  const coverage=analyticsSources(reportRows.map(({s})=>s)),period=analyticsPeriod(today);
+  const coverage=analyticsSources(reportRows.map(({s})=>s)),period=analyticsPeriod(bounds);
   evidence.innerHTML=`<h2>${esc(selection)}</h2><p>${esc(period)} · Karachi time</p>
-    <p>${coverage?esc(coverage)+" · CSV includes every matching record.":"No observations in this report."}</p>`;
+    <p>${coverage?esc(coverage)+" · CSV includes every matching record.":"No observations in this report."}</p>`
+    +(analyticsCustomDates?.comparison&&!analyticsPlatform?"<p>Choose one account or platform total to see the date comparison.</p>":"");
   document.getElementById("an-switcher").hidden=!data.length&&!!stats.length;
   document.querySelector("#s-analytics .an-history").hidden=!stats.length;
   totEl.hidden=!stats.length;
@@ -6920,7 +7001,7 @@ function renderAnalytics(reportRows,futureCount){
       ${detailSeries.length>1?`<div class="chart" tabindex="0" role="img" aria-label="${esc(scopeLabel(chosen.def.name,chosen.account))} followers chart: ${detailSeries.map(x=>esc(x.date)+" "+fmtNum(x.followers)).join(", ")}">
       ${detailSeries.map((x,idx)=>`<div class="col"><span class="v">${fmtNum(x.followers)}</span><i data-dyn="height:${Math.max(4,Math.round(x.followers/max*88))}px;background:${idx===detailSeries.length-1?"var(--color-accent)":"var(--color-text-muted)"}"></i><span class="k">${esc(x.date.slice(5))}</span></div>`).join("")}
       </div>`:""}
-      ${analyticsPlatform?analyticsPriorPeriod(chosen.observations,chosen.latest,today,analyticsRange):""}</div>`;
+      ${analyticsPlatform?analyticsPriorPeriod(chosen.observations,chosen.latest,today,bounds):""}</div>`;
   }else if(stats.length){
     detEl.innerHTML='<p class="empty">No matching trend. Change the period, search or account above.</p>';
   }else{
@@ -6982,10 +7063,10 @@ function focusStatForm(platform,account){
   const f=document.getElementById(document.getElementById("a-account").value?"a-followers":"a-account");
   f?.scrollIntoView({behavior:scrollMotion(),block:"center"});f?.focus({preventScroll:true});
 }
-function matchingAnalyticsRecords(){
+function matchingAnalyticsRecords(bounds=analyticsDateBounds()){
   const matches=analyticsMatcher();
   const sort=document.getElementById("a-sort")?.value||"new";
-  const inRange=new Set(statsInRange());
+  const inRange=new Set(statsInRange(bounds));
   const rows=stats.map((s,idx)=>({s,idx})).filter(({s})=>inRange.has(s)&&matches(s)&&
     (!analyticsPlatform||reportKey(s)===analyticsPlatform));
   const newest=(a,b)=>b.s.date.localeCompare(a.s.date)||b.idx-a.idx;
@@ -6996,7 +7077,7 @@ function matchingAnalyticsRecords(){
 }
 function exportAnalyticsCSV(){
   if(!analyticsStorageCurrent())return;
-  const rows=matchingAnalyticsRecords().map(({s})=>s); /* Cycle 18 (491) */
+  const bounds=analyticsDateBounds(),rows=matchingAnalyticsRecords(bounds).map(({s})=>s); /* Cycle 18 (491) */
   if(!rows.length)return toast("No records match the current filters.");
   // Cycle 9 (264): account '=...' se shuru ho to spreadsheet formula
   // ban jata tha, csvCell wali rok yahan bhi hai
@@ -7005,11 +7086,12 @@ function exportAnalyticsCSV(){
   const a=document.createElement("a");
   a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
   const platform=(document.getElementById("a-filter")?.value||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/-$/,"");
-  a.download="omnisocial-analytics-"+(analyticsRange?analyticsRange+"-days":"all-time")+(platform?"-"+platform:"")+"-"+karachiDate()+".csv";a.click();
+  const period=analyticsCustomDates?bounds.from+"-to-"+bounds.to:analyticsRange?analyticsRange+"-days":"all-time";
+  a.download="omnisocial-analytics-"+period+(platform?"-"+platform:"")+(analyticsCustomDates?"":"-"+bounds.to)+".csv";a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);
   toast(plural(rows.length,"matching record","matching records")+" downloaded as CSV.");
 }
-function analyticsPrintReport(rows){
+function analyticsPrintReport(rows,bounds){
   const platform=document.getElementById("a-filter").value,
     search=document.getElementById("a-search").value.trim(),
     order=document.getElementById("a-sort").selectedOptions[0].textContent,
@@ -7025,7 +7107,7 @@ function analyticsPrintReport(rows){
   return `<header class="an-pdf-header">
       <p>OmniSocial</p><h2>Social performance report</h2>
       <p class="an-pdf-scope">${esc(scope)}</p>
-      <p>${esc(analyticsPeriod(today))} · Karachi time</p>
+      <p>${esc(analyticsPeriod(bounds))} · Karachi time</p>
       ${search?`<p>Search filter: ${esc(search)}</p>`:""}
       <p>${fmtNum(rows.length)} ${rows.length===1?"observation":"observations"} · Order: ${esc(order)} · Prepared ${esc(today)}</p>
     </header>
@@ -7051,7 +7133,7 @@ function analyticsPrintReport(rows){
 }
 // A server attachment must describe the reviewed Personal rows, not a second
 // independently refreshed dataset or the current team's records.
-function addAnalyticsServerReports(dialog,rows,storageBase){
+function addAnalyticsServerReports(dialog,rows,storageBase,bounds){
   if(!backend.token||!backend.url||!backend.email||!window.crypto?.subtle)return;
   const session=personalSyncScope(),owner=backend.url+"|"+backend.email;
   const status=document.createElement("p");
@@ -7068,8 +7150,8 @@ function addAnalyticsServerReports(dialog,rows,storageBase){
     status.textContent="Review browser ownership in Settings before using server exports.";
     return;
   }
-  const today=karachiDate(),query=new URLSearchParams({to:today,sort:document.getElementById("a-sort").value});
-  if(analyticsRange)query.set("from",addDaysISO(today,1-analyticsRange));
+  const query=new URLSearchParams({to:bounds.to,sort:document.getElementById("a-sort").value});
+  if(bounds.from)query.set("from",bounds.from);
   const platform=analyticsPlatform?rows[0].platform:document.getElementById("a-filter").value;
   if(platform)query.set("platform",platform);
   if(analyticsPlatform)query.set("account",rows[0].account||""); // Empty = explicit platform total.
@@ -7131,7 +7213,8 @@ function addAnalyticsServerReports(dialog,rows,storageBase){
         return;
       }
       const a=document.createElement("a");
-      a.href=URL.createObjectURL(file);a.download="omnisocial-analytics-"+today+"."+ext;a.click();
+      const period=analyticsCustomDates?bounds.from+"-to-"+bounds.to:bounds.to;
+      a.href=URL.createObjectURL(file);a.download="omnisocial-analytics-"+period+"."+ext;a.click();
       setTimeout(()=>URL.revokeObjectURL(a.href),4000);
       status.textContent=label+" download started for the records in this preview.";
     }catch(err){
@@ -7150,8 +7233,8 @@ function addAnalyticsServerReports(dialog,rows,storageBase){
 }
 function previewAnalyticsReport(){
   if(currentSection!=="analytics"||document.getElementById("an-pdf-dialog")?.open||!analyticsStorageCurrent())return;
-  const reportStorageBase=analyticsStorageBase;
-  const rows=matchingAnalyticsRecords().map(({s,idx})=>({...s,idx}));
+  const reportStorageBase=analyticsStorageBase,bounds=analyticsDateBounds();
+  const rows=matchingAnalyticsRecords(bounds).map(({s,idx})=>({...s,idx}));
   if(!rows.length)return toast("No records match the current filters.");
   const trigger=document.getElementById("an-pdf-open"),dialog=document.createElement("dialog"),
     printable=document.createElement("article");
@@ -7162,13 +7245,13 @@ function previewAnalyticsReport(){
       <div><button type="button" class="ghost" autofocus>Close</button><button type="button" class="btn">Print / Save as PDF</button></div>
     </div><article class="an-pdf-paper"></article>`;
   const paper=dialog.querySelector(".an-pdf-paper");
-  paper.innerHTML=analyticsPrintReport(rows);
+  paper.innerHTML=analyticsPrintReport(rows,bounds);
   printable.id="an-print-copy";
   printable.className="an-pdf-paper";
   printable.setAttribute("aria-hidden","true");
   printable.replaceChildren(...Array.from(paper.childNodes,child=>child.cloneNode(true)));
   const [close,print]=dialog.querySelectorAll("button");
-  addAnalyticsServerReports(dialog,rows,reportStorageBase);
+  addAnalyticsServerReports(dialog,rows,reportStorageBase,bounds);
   close.addEventListener("click",()=>dialog.close());
   print.addEventListener("click",()=>{
     if(!analyticsStorageCurrent(reportStorageBase)){dialog.close();return;}
@@ -7261,11 +7344,11 @@ async function refreshLiveAnalyticsInner(){
 function renderStats(){
   const el=document.getElementById("stats");
   renderAnalyticsScopes();
-  const rows=matchingAnalyticsRecords();
-  const today=karachiDate(),matches=analyticsMatcher();
+  const today=karachiDate(),bounds=analyticsDateBounds(today),matches=analyticsMatcher();
+  const rows=matchingAnalyticsRecords(bounds);
   const future=stats.map((s,idx)=>({s,idx})).filter(({s})=>s.date>today&&matches(s)
     &&(!analyticsPlatform||reportKey(s)===analyticsPlatform));
-  renderAnalytics(rows,future.length);
+  renderAnalytics(rows,future.length,today,bounds);
   const exportButton=document.querySelector('[data-act="exportAnalyticsCSV"]');
   if(exportButton){
     exportButton.disabled=!rows.length;
@@ -8838,6 +8921,14 @@ onEnter("a-engagement",addStat);onEnter("a-posts",addStat);
 (function fillAnalyticsPlatforms(){const opts=PLATFORM_DEFS.map(d=>`<option>${esc(d.name)}</option>`).join("");const a=document.getElementById("a-platform");if(a)a.innerHTML=opts;const f=document.getElementById("a-filter");if(f)f.innerHTML='<option value="">All platforms</option>'+opts;})();
 document.getElementById("a-filter").addEventListener("change",()=>{analyticsPlatform="";renderStats();});
 document.getElementById("a-scope").addEventListener("change",event=>{analyticsPlatform=event.target.value;renderStats();});
+{
+  const custom=document.createElement("button");
+  custom.id="an-custom-dates";custom.type="button";custom.className="chipbtn";custom.textContent="Custom dates";
+  custom.setAttribute("aria-haspopup","dialog");
+  custom.setAttribute("aria-pressed","false");
+  custom.addEventListener("click",()=>chooseAnalyticsDates(custom));
+  document.querySelector("#s-analytics .an-range").append(custom);
+}
 const recordMetricsLink=document.querySelector('#s-analytics a[data-in-page="record-metrics-title"]');
 recordMetricsLink.addEventListener("click",()=>{
   const selected=analyticsPlatform&&stats.find(row=>reportKey(row)===analyticsPlatform);
