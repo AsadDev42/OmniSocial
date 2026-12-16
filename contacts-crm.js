@@ -221,9 +221,11 @@
     };
   }
 
-  function load(strict = false) {
+  function load(strict = false, observe) {
     try {
-      const raw = JSON.parse(localStorage.getItem(KEY) ?? "[]");
+      const saved = localStorage.getItem(KEY);
+      observe?.(saved);
+      const raw = JSON.parse(saved ?? "[]");
       const parsed = Array.isArray(raw) ? raw.map(normalizeContact) : [];
       if (strict && (!Array.isArray(raw) || parsed.some(row => !row))) throw new Error("Unreadable contact list");
       contacts = parsed.filter(Boolean);
@@ -651,7 +653,18 @@
       return { ok: false, added: 0, merged: 0, skipped: rows.length - 1, message: msg };
     }
 
-    load();
+    function notImported(reason) {
+      const message = "Contacts not imported. " + reason;
+      setImportStatus(message);
+      return { ok: false, added: 0, merged: 0, skipped: 0, message };
+    }
+
+    let baseline;
+    try { load(true, saved => { baseline = saved; }); }
+    catch { return notImported("We couldn’t read your existing contacts. Reload and check your list before trying again."); }
+    if (contacts.length > MAX_CONTACTS) {
+      return notImported("Your browser has more than 2,000 contacts. Back up your list before making any changes.");
+    }
     let added = 0;
     let merged = 0;
     let skipped = 0;
@@ -711,7 +724,23 @@
     }
 
     if (added > 0 || merged > 0) {
-      save();
+      let current;
+      try { current = localStorage.getItem(KEY); }
+      catch {
+        load();
+        return notImported("We couldn’t read your existing contacts. Check that this browser allows storage and choose the CSV again.");
+      }
+      if (current !== baseline) {
+        load();
+        return notImported("Your contact list changed while this file was being imported. Reload and review your contacts, then choose the CSV again.");
+      }
+      let reason;
+      if (!save(error => { reason = error?.name; })) {
+        load();
+        return notImported(reason === "QuotaExceededError"
+          ? "Browser storage is full. Back up your data before freeing space, then choose the CSV again."
+          : "Check that this browser allows storage, then choose the CSV again.");
+      }
       if (!selectedId && contacts[0]) selectedId = contacts[0].id;
       render();
     }
@@ -814,7 +843,7 @@
           </div>
           <div class="row shell-page-actions">
             <button type="button" class="ghost" id="crm-sync-btn">Sync Outreach &amp; Inbox</button>
-            <button type="button" class="ghost" id="crm-import-btn">Import CSV</button>
+            <button type="button" class="ghost" id="crm-import-btn" aria-describedby="crm-import-status">Import CSV</button>
             <input type="file" id="crm-import-file" accept=".csv,text/csv" class="sr-file" aria-label="Import contacts CSV">
             <button type="button" class="ghost" id="crm-export-btn">Export CSV</button>
           </div>
