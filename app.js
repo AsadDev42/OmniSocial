@@ -333,6 +333,19 @@ function analyticsStorageCurrent(expected=analyticsStorageBase){
     return false;
   }
 }
+const INBOX_STORE_KEY="sm-inbox";
+let inboxStorageBase;
+function inboxStorageCurrent(expected=inboxStorageBase){
+  try{
+    if(!storageRecoveryPending&&!unreadableStorage.has(INBOX_STORE_KEY)&&localStorage.getItem("sm-save-marker")===null){
+      if(expected===inboxStorageBase&&localStorage.getItem(INBOX_STORE_KEY)===expected)return true;
+      toast("Inbox records changed in another tab. Reload before editing. Copy any unsaved reply first.");
+      return false;
+    }
+  }catch{}
+  toast("Could not check saved Inbox records. Copy any unsaved reply before reloading.");
+  return false;
+}
 const persistedValue=(key,value)=>key==="sm-posts"&&Array.isArray(value)?value.filter(p=>!p?.workspace_id&&!p?.workspace_name):value;
 const store={
   get(k,d,observe){
@@ -351,12 +364,13 @@ const store={
   },
   set(k,v){
     const analytics=k===ANALYTICS_STORE_KEY;
-    if(analytics&&!analyticsStorageCurrent())return false;
+    if(analytics&&!analyticsStorageCurrent()||k===INBOX_STORE_KEY&&!inboxStorageCurrent())return false;
     if(storageRecoveryPending||unreadableStorage.has(k)){storageError();return false;}
     try{
       const raw=JSON.stringify(persistedValue(k,v));
       localStorage.setItem(k,raw);
       if(analytics)analyticsStorageBase=raw;
+      if(k===INBOX_STORE_KEY)inboxStorageBase=raw;
       if(k==="sm-notes")browserAccountNotesBase=raw;
       return true;
     }catch(error){storageError(error);return false;}
@@ -547,7 +561,7 @@ try{
 }catch{
   try{storageRecoveryPending=!!localStorage.getItem("sm-save-marker");}catch{storageReadBlocked=true;}
 }
-let notes=store.get("sm-notes",{},raw=>{browserAccountNotesBase=raw;}),posts=store.get("sm-posts",[]),stats=store.get(ANALYTICS_STORE_KEY,[],raw=>{analyticsStorageBase=raw;}),outreach=store.get("sm-outreach",[]),connected=store.get("sm-connected",{}),bio=store.get("sm-bio",[]),inbox=store.get("sm-inbox",[]);
+let notes=store.get("sm-notes",{},raw=>{browserAccountNotesBase=raw;}),posts=store.get("sm-posts",[]),stats=store.get(ANALYTICS_STORE_KEY,[],raw=>{analyticsStorageBase=raw;}),outreach=store.get("sm-outreach",[]),connected=store.get("sm-connected",{}),bio=store.get("sm-bio",[]),inbox=store.get(INBOX_STORE_KEY,[],raw=>{inboxStorageBase=raw;});
 let editId=null,toastTimer=null,preEditDraft=null,editBaseline=null,csvEditBase=null;
 let draftSaveFault=false,draftSavedAt=0,draftMediaNeedsReattach=false;
 let localMediaName="",mediaRevision=0,checkingMediaRevision=-1;
@@ -867,7 +881,7 @@ function persistRows(pairs){
   const staged=[];
   try{
     for(const [key,value] of pairs){
-      if(key===ANALYTICS_STORE_KEY&&!analyticsStorageCurrent())return false;
+      if(key===ANALYTICS_STORE_KEY&&!analyticsStorageCurrent()||key===INBOX_STORE_KEY&&!inboxStorageCurrent())return false;
       const old=localStorage.getItem(key),raw=JSON.stringify(persistedValue(key,value));
       if(old!==raw){if(unreadableStorage.has(key))throw new Error("Unreadable storage category");staged.push({key,old,raw});}
     }
@@ -895,6 +909,8 @@ function persistRows(pairs){
   catch(error){storageRecoveryPending=true;storageError(error);return false;}
   const analytics=staged.find(({key})=>key===ANALYTICS_STORE_KEY);
   if(analytics)analyticsStorageBase=analytics.raw;
+  const savedInbox=staged.find(({key})=>key===INBOX_STORE_KEY);
+  if(savedInbox)inboxStorageBase=savedInbox.raw;
   const accountNotes=staged.find(({key})=>key==="sm-notes");
   if(accountNotes)browserAccountNotesBase=accountNotes.raw;
   return true;
@@ -928,7 +944,7 @@ function toast(msg,undoFn,actionLabel="Undo"){
 }
 /* Cycle 7 (42): browser confirm/prompt ki jagah apna dialog.
    Esc ya bahar click = Cancel. Password wala prompt type=password. */
-let askResolve=null;const askQueue=[];
+let askResolve=null,askBeforeAccept=null;const askQueue=[];
 function askField(){const picker=document.getElementById("ask-select");if(picker&&!picker.hidden)return picker;const multi=document.getElementById("ask-textarea");return multi&&!multi.hidden?multi:document.getElementById("ask-input");}
 function askDialog(msg,withInput,def,type,safeDefault=false,actions={}){
   // Cycle 8 (237): do dialog aik saath ayein to doosra line mein lagta
@@ -961,7 +977,7 @@ function askDialog(msg,withInput,def,type,safeDefault=false,actions={}){
     ok.textContent=actions.okLabel||"OK";
     input.value=def||"";
     ok.disabled=choosing&&!input.value;
-    askResolve=resolve;
+    askResolve=resolve;askBeforeAccept=typeof actions.beforeAccept==="function"?actions.beforeAccept:null;
     if(!dlg.open)dlg.showModal();
     (withInput?input:href?link:document.getElementById(safeDefault?"ask-cancel":"ask-ok")).focus();
     if(withInput&&!choosing)input.select();
@@ -971,14 +987,18 @@ function askDone(val){
   const dlg=document.getElementById("ask-dialog");
   if(dlg.open)dlg.close();
   document.getElementById("ask-details").replaceChildren();
+  askBeforeAccept=null;
   if(askResolve){const r=askResolve;askResolve=null;r(val);}
   const next=askQueue.shift();
   if(next)askDialog(...next.slice(0,6)).then(next[6]);
 }
-document.getElementById("ask-ok").addEventListener("click",()=>{
-  const input=askField();
-  askDone(input.hidden?true:input.value);
-});
+function acceptAsk(){
+  const resolve=askResolve;if(!resolve)return;
+  const input=askField(),value=input.hidden?true:input.value;
+  if(askBeforeAccept&&askBeforeAccept(value)===false)return;
+  if(askResolve===resolve)askDone(value);
+}
+document.getElementById("ask-ok").addEventListener("click",acceptAsk);
 document.getElementById("ask-select").addEventListener("change",event=>{
   document.getElementById("ask-ok").disabled=!event.target.value;
 });
@@ -998,7 +1018,7 @@ document.getElementById("ask-dialog").addEventListener("click",e=>{
   }
 });
 document.getElementById("ask-input").addEventListener("keydown",e=>{
-  if(e.key==="Enter"){e.preventDefault();askDone(e.target.value);}
+  if(e.key==="Enter"){e.preventDefault();acceptAsk();}
 });
 const askConfirm=(msg,{safeDefault=false,...actions}={})=>askDialog(msg,false,"","text",safeDefault,actions);
 const askPrompt=(msg,def,type)=>askDialog(msg,true,def,type);
@@ -6511,20 +6531,40 @@ function cycleInbox(id){
 async function replyInbox(id){
   if(!canUseManualInbox())return;
   const x=inbox.find(y=>y.id===id);if(!x||x.reply_confirmed)return;
-  const initial=x.reply||"";
-  const reply=await askDialog("Reply draft for "+(x.sender||"this sender")+" · "+x.platform+" ("+(x.account||"account not recorded")+"). Nothing will be sent.",true,initial,"textarea",false,{okLabel:"Save draft"});
+  const initial=x.reply||"",before=JSON.stringify(x),visit=inboxCaptureVisit,raw=inboxStorageBase;
+  const scope=personalSyncScope(),owner=localOwnerScope(),epoch=authEpoch;
+  const error=document.createElement("p");
+  error.className="hintline";error.setAttribute("role","alert");error.hidden=true;
+  const fail=text=>{
+    error.textContent=text;error.hidden=false;
+    document.getElementById("ask-textarea").focus();
+    return false;
+  };
+  const reply=await askDialog("Reply draft for "+(x.sender||"this sender")+" · "+x.platform+" ("+(x.account||"account not recorded")+"). Nothing will be sent.",
+    true,initial,"textarea",false,{okLabel:"Save draft",details:error,beforeAccept:reply=>{
+      if(scope!==personalSyncScope()||owner!==localOwnerScope()||epoch!==authEpoch||manualInboxBlock()){
+        document.getElementById("ask-textarea").value="";
+        askDone(null);
+        if(currentSection==="inbox")refreshWorkspaceEntry();
+        return false;
+      }
+      if(currentSection!=="inbox"||inboxView()!==id||visit!==inboxCaptureVisit||!inbox.includes(x)||JSON.stringify(x)!==before)
+        return fail("The message changed. Copy this reply before leaving, then reopen the original message.");
+      if(charCount(preserveText(reply))>5000)return fail("Use no more than 5,000 characters. The reply was not saved.");
+      if(hasBadChars(reply))return fail("Remove hidden control characters. The reply was not saved.");
+      if(!inboxStorageCurrent(raw))
+        return fail("Could not use the latest Inbox records. Copy this reply before reloading.");
+      if(!canUseManualInbox({write:true}))return false;
+      const updated={...x,reply:hasVisible(reply)?preserveText(reply):"",reply_confirmed:false}; /* Cycle 32 (799) */
+      if(x.status==="replied"||x.status==="new")updated.status="read"; /* Cycle 24 (644): editing a draft does not record delivery. */
+      const next=inbox.map(row=>row===x?updated:row);
+      if(!store.set(INBOX_STORE_KEY,next))return fail("Reply not saved. Your text is still here; retry or copy it before leaving.");
+      inbox=next;
+      return true;
+    }});
   if(reply===null)return;
-  if(charCount(preserveText(reply))>5000)return toast("Use no more than 5,000 characters. The reply was not saved.");
-  if(hasBadChars(reply))return toast("Remove hidden control characters. The reply was not saved.");
-  if(inboxView()!==id||!inbox.includes(x)||x.reply_confirmed||(x.reply||"")!==initial)return toast("The message changed. Reopen its draft.");
-  if(!canUseManualInbox({write:true}))return;
-  const before={reply:x.reply,status:x.status,reply_confirmed:x.reply_confirmed};
-  x.reply=hasVisible(reply)?preserveText(reply):""; /* Cycle 32 (799) */
-  x.reply_confirmed=false;
-  if(x.status==="replied"||x.status==="new")x.status="read"; /* Cycle 24 (644): editing a draft does not record delivery. */
-  if(!store.set("sm-inbox",inbox)){Object.assign(x,before);return;}
   renderInbox();renderNavCounts();
-  toast(x.reply?"Reply draft saved. Nothing was sent.":"Reply draft cleared.");
+  toast(hasVisible(reply)?"Reply draft saved. Nothing was sent.":"Reply draft cleared.");
 }
 function copyInboxReply(id){
   if(!canUseManualInbox())return;
