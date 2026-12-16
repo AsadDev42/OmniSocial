@@ -1145,8 +1145,10 @@ function entryNeedsWorkspaceManager(){
   return ["editor","viewer"].includes(workspaceRole(workspaceId));
 }
 function entryPersonalDrafts(){
-  if(!backend.token||!backend.url||!backend.email||manualInboxBlock()||
-    localOwnerScope()!==backend.url+"|"+backend.email)return [];
+  const session=personalSyncScope();
+  const ownsDraftStorage=()=>!!backend.token&&!!backend.url&&!!backend.email&&
+    personalSyncScope()===session&&localOwnerScope()===backend.url+"|"+backend.email&&!manualInboxBlock();
+  if(!ownsDraftStorage())return [];
   const read=(key,fallback)=>{
     try{return JSON.parse(localStorage.getItem(key)||"null")??fallback;}
     catch{return fallback;}
@@ -1168,7 +1170,8 @@ function entryPersonalDrafts(){
     const row={label:"Unqueued draft",...textFields(unqueued)};
     if(hasText(row))rows.unshift(row);
   }
-  return rows;
+  // Browser tabs can update the saved account while these records are read.
+  return ownsDraftStorage()?rows:[];
 }
 let entryRecoveryDialog=null;
 function closeEntryRecovery(){
