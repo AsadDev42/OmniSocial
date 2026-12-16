@@ -275,8 +275,14 @@ export class ShopifyBackend implements StoreConnector {
 // ---- WooCommerce ------------------------------------------------------------
 
 function wooMoney(prices: Record<string, unknown>, field: string): number {
-  const minorUnit = Number.isFinite(Number(prices.currency_minor_unit)) ? Number(prices.currency_minor_unit) : 2;
-  return Number((Number(prices[field]) / 10 ** minorUnit).toFixed(minorUnit));
+  const rawMinor = prices.currency_minor_unit;
+  const parsedMinor = rawMinor === null || rawMinor === undefined || rawMinor === "" ? NaN : Number(rawMinor);
+  const minorUnit = Number.isInteger(parsedMinor) && parsedMinor >= 0 && parsedMinor <= 6 ? parsedMinor : 2;
+  const rawAmount = prices[field];
+  if (rawAmount === null || rawAmount === undefined || rawAmount === "") return NaN;
+  const amount = Number(rawAmount);
+  if (!Number.isFinite(amount)) return NaN;
+  return Number((amount / 10 ** minorUnit).toFixed(minorUnit));
 }
 
 export interface WooVariation {

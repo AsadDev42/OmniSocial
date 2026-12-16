@@ -24,6 +24,8 @@ interface Bucket {
   resetAt: number;
 }
 
+const MAX_BUCKETS = 10_000;
+
 export function createRateLimiter(options: RateLimitOptions) {
   const buckets = new Map<string, Bucket>();
   const keyFn = options.keyFn ?? ((req: Request) => req.ip ?? "unknown");
@@ -31,10 +33,15 @@ export function createRateLimiter(options: RateLimitOptions) {
 
   const limiter = (req: Request, res: Response, next: NextFunction): void => {
     const now = Date.now();
-    if (now - lastPrune > options.windowMs) {
+    if (now - lastPrune > options.windowMs || buckets.size >= MAX_BUCKETS) {
       lastPrune = now;
       for (const [key, bucket] of buckets) {
         if (bucket.resetAt <= now) buckets.delete(key);
+      }
+      while (buckets.size >= MAX_BUCKETS) {
+        const oldest = buckets.keys().next().value;
+        if (oldest === undefined) break;
+        buckets.delete(oldest);
       }
     }
     const key = `${options.name}:${keyFn(req)}`;

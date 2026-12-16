@@ -15,9 +15,13 @@ export function authRouter(auth: AuthService, repos?: Repositories): Router {
   const router = Router();
 
   router.post("/login", async (req, res) => {
-    const { email, password } = (req.body ?? {}) as { email?: string; password?: string };
-    if (!email || !password) {
+    const { email, password } = (req.body ?? {}) as { email?: unknown; password?: unknown };
+    if (typeof email !== "string" || typeof password !== "string" || !email.trim() || !password) {
       res.status(400).json({ error: { code: "bad_request", message: "email and password are required" } });
+      return;
+    }
+    if (email.length > 320 || password.length > 128) {
+      res.status(400).json({ error: { code: "bad_request", message: "email or password is too long" } });
       return;
     }
     try {

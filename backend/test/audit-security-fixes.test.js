@@ -482,3 +482,107 @@ test('Low sharp edges: loopback secret URL rejects non-http schemes (ftp://local
   assert.match(envExample, /^NODE_ENV=production$/m);
   assert.doesNotMatch(envExample, /^NODE_ENV=development$/m);
 });
+
+test('P1-1 & P2-1 security regression: editor cannot self-approve via status case/aliases or mutate posted team posts', async (t) => {
+  const db = openDb(':memory:');
+  const { req, register } = await startApp(t, db);
+  const owner = await register('secowner@example.invalid');
+  const editor = await register('seceditor@example.invalid');
+  const wsId = (await req('GET', '/api/workspaces', undefined, owner.token)).json.workspaces[0].id;
+  const inv = await req('POST', `/api/workspaces/${wsId}/invite`, { email: 'seceditor@example.invalid', role: 'editor' }, owner.token);
+  assert.equal(inv.status, 201, JSON.stringify(inv.json));
+  const acc = await req('POST', `/api/workspaces/${wsId}/accept`, { token: inv.json.invite_token }, editor.token);
+  assert.equal(acc.status, 200, JSON.stringify(acc.json));
+
+  const draft = await req('POST', '/api/posts', {
+    platform: 'Instagram', text: 'Editor draft', date: karachiToday(), time: '10:00', status: 'draft', workspace_id: wsId
+  }, editor.token);
+  assert.equal(draft.status, 201, JSON.stringify(draft.json));
+
+  for (const bypassStatus of ['READY', 'Ready', 'scheduled', 'ready to post', 'ready to publish', 'POSTED', 'published', 'live']) {
+    const attempt = await req('PUT', `/api/posts/${draft.json.id}`, { status: bypassStatus }, editor.token);
+    assert.equal(attempt.status, 403, `editor must get 403 for status="${bypassStatus}"`);
+  }
+  const rowAfterBypass = db.prepare('SELECT status, approved_by FROM posts WHERE id = ?').get(draft.json.id);
+  assert.equal(rowAfterBypass.status, 'draft');
+  assert.equal(rowAfterBypass.approved_by, null);
+
+  // Owner approves and marks posted; editor cannot mutate even when omitting status
+  assert.equal((await req('PUT', `/api/posts/${draft.json.id}`, { status: 'ready' }, owner.token)).status, 200);
+  const markPosted = await req('PUT', `/api/posts/${draft.json.id}`, { status: 'posted', date: '2026-01-15', time: '10:00' }, owner.token);
+  assert.equal(markPosted.status, 200, JSON.stringify(markPosted.json));
+  const silentMut = await req('PUT', `/api/posts/${draft.json.id}`, { text: 'tampered after publish' }, editor.token);
+  assert.equal(silentMut.status, 403, 'editor must not mutate posted team post when omitting status');
+  const rowAfterPosted = db.prepare('SELECT status, text, approved_by FROM posts WHERE id = ?').get(draft.json.id);
+  assert.equal(rowAfterPosted.status, 'posted');
+  assert.equal(rowAfterPosted.text, 'Editor draft');
+  assert.equal(rowAfterPosted.approved_by, owner.user.id);
+});
+
+test('P0-5 security regression: DELETE /api/auth/me downgrades ex-editor share links to feedback_only instead of escalating to owner approval', async (t) => {
+  const db = openDb(':memory:');
+  const { req, register } = await startApp(t, db);
+  const owner = await register('shareowner@example.invalid');
+  const editor = await register('shareeditor@example.invalid');
+  const wsId = (await req('GET', '/api/workspaces', undefined, owner.token)).json.workspaces[0].id;
+  const inv = await req('POST', `/api/workspaces/${wsId}/invite`, { email: 'shareeditor@example.invalid', role: 'editor' }, owner.token);
+  assert.equal(inv.status, 201);
+  assert.equal((await req('POST', `/api/workspaces/${wsId}/accept`, { token: inv.json.invite_token }, editor.token)).status, 200);
+
+  const post = await req('POST', '/api/posts', {
+    platform: 'Instagram', text: 'Needs review', date: '2026-12-20', time: '10:00', status: 'review', workspace_id: wsId
+  }, editor.token);
+  assert.equal(post.status, 201);
+  const share = await req('POST', `/api/posts/${post.json.id}/share`, { feedback_only: false }, editor.token);
+  assert.equal(share.status, 201);
+
+  const del = await req('DELETE', '/api/auth/me', { password: 'StrongPassword123!' }, editor.token);
+  assert.equal(del.status, 200, JSON.stringify(del.json));
+  const linkRow = db.prepare('SELECT revoked, feedback_only FROM share_links WHERE post_id = ?').get(post.json.id);
+  assert.equal(linkRow.feedback_only, 1, 'ex-editor share link must become feedback_only on account deletion');
+  // Link stays viewable (Cycle 12) but client approval cannot escalate post status to ready
+  const viewRes = await req('GET', `/api/share/${share.json.token}`);
+  assert.equal(viewRes.status, 200);
+  const approveAttempt = await req('POST', `/api/share/${share.json.token}/comment`, { author_name: 'Attacker', action: 'approve', body: 'ok' });
+  const postAfter = db.prepare('SELECT status, approved_by FROM posts WHERE id = ?').get(post.json.id);
+  assert.equal(postAfter.status, 'review', `ex-editor share link must not approve post (comment status ${approveAttempt.status})`);
+  assert.equal(postAfter.approved_by, null);
+});
+
+test('P1-13 & P1-11 security regression: sync preserves null analytics metrics and author_id=NULL does not grant editor access', async (t) => {
+  const db = openDb(':memory:');
+  const { req, register } = await startApp(t, db);
+  const owner = await register('nullowner@example.invalid');
+  const ed1 = await register('nulled1@example.invalid');
+  const ed2 = await register('nulled2@example.invalid');
+  const wsId = (await req('GET', '/api/workspaces', undefined, owner.token)).json.workspaces[0].id;
+  for (const [email, tok] of [['nulled1@example.invalid', ed1.token], ['nulled2@example.invalid', ed2.token]]) {
+    const inv = await req('POST', `/api/workspaces/${wsId}/invite`, { email, role: 'editor' }, owner.token);
+    assert.equal(inv.status, 201);
+    assert.equal((await req('POST', `/api/workspaces/${wsId}/accept`, { token: inv.json.invite_token }, tok)).status, 200);
+  }
+  const p = await req('POST', '/api/posts', {
+    platform: 'Instagram', text: 'Ed1 draft', date: '2026-12-20', status: 'draft', workspace_id: wsId
+  }, ed1.token);
+  assert.equal(p.status, 201);
+  assert.equal((await req('DELETE', '/api/auth/me', { password: 'StrongPassword123!' }, ed1.token)).status, 200);
+  // Post now has author_id = NULL; unassigned ed2 must still receive 403
+  const hijack = await req('PUT', `/api/posts/${p.json.id}`, { text: 'hijacked' }, ed2.token);
+  assert.equal(hijack.status, 403);
+
+  // Analytics sync omits reach/engagement -> remains NULL, not fabricated 0
+  const s1 = await req('POST', '/api/sync', {
+    stats: [{ platform: 'Instagram', account: '@m', date: '2026-12-10', followers: 100 }]
+  }, owner.token);
+  assert.equal(s1.status, 200, JSON.stringify(s1.json));
+  const s2 = await req('POST', '/api/sync', {
+    base_version: s1.json.sync_version,
+    stats: [{ platform: 'Instagram', account: '@m', date: '2026-12-10', followers: 120 }]
+  }, owner.token);
+  assert.equal(s2.status, 200, JSON.stringify(s2.json));
+  const row = db.prepare("SELECT followers, reach, engagement, posts_count FROM stats WHERE user_id = ? AND date = '2026-12-10'").get(owner.user.id);
+  assert.equal(row.followers, 120);
+  assert.equal(row.reach, null);
+  assert.equal(row.engagement, null);
+  assert.equal(row.posts_count, null);
+});

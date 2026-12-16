@@ -249,19 +249,18 @@
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
     const rawNum = Number(raw.num);
     const num = Number.isSafeInteger(rawNum) && rawNum > 0 ? rawNum : (idx + 1);
-    const snap = raw.snapshot && typeof raw.snapshot === "object" && !Array.isArray(raw.snapshot)
-      ? {
-        name: String(raw.snapshot.name ?? "").slice(0, 160),
-        domain: String(raw.snapshot.domain ?? "").slice(0, 200),
-        pages: Array.isArray(raw.snapshot.pages) ? raw.snapshot.pages.slice(0, 30).map((p, i) => sanitizeSitePage(p, i)).filter(Boolean) : []
-      }
+    const rawPages = Array.isArray(raw.snapshot)
+      ? raw.snapshot
+      : (raw.snapshot && typeof raw.snapshot === "object" && Array.isArray(raw.snapshot.pages) ? raw.snapshot.pages : null);
+    const snap = rawPages
+      ? rawPages.slice(0, 30).map((p, i) => sanitizeSitePage(p, i)).filter(Boolean)
       : null;
     return {
       id: typeof raw.id === "string" && raw.id.trim() ? raw.id.trim().slice(0, 64) : uid("v"),
       num,
       at: typeof raw.at === "string" ? raw.at.slice(0, 64) : new Date().toISOString(),
       note: String(raw.note ?? "").slice(0, 300),
-      ...(snap ? { snapshot: snap } : {})
+      ...(snap && snap.length ? { snapshot: snap } : {})
     };
   }
 
@@ -342,7 +341,8 @@
       return chars.toUpperCase();
     };
 
-    const previewCsp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src https: data:;">`;
+    const previewStyleSrc = /^https?:\/\//i.test(cssHref) ? cssHref : "'self'";
+    const previewCsp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${escH(previewStyleSrc)}; img-src https: data:;">`;
 
     if (pg.mode === "code") {
       if (forExport) {
@@ -1020,8 +1020,14 @@
         const proj = currentProject(); if (!proj) return;
         const ver = (proj.versions || []).find(v => v.id === restoreBtn.dataset.verRestore);
         if (!ver) return;
+        const snapPages = Array.isArray(ver.snapshot)
+          ? ver.snapshot
+          : (ver.snapshot && Array.isArray(ver.snapshot.pages) ? ver.snapshot.pages : null);
+        if (!snapPages || !snapPages.length) {
+          return toast("This saved version snapshot is unavailable.");
+        }
         const previousPages = proj.pages;
-        proj.pages = JSON.parse(JSON.stringify(ver.snapshot));
+        proj.pages = JSON.parse(JSON.stringify(snapPages));
         if (!save()) {
           proj.pages = previousPages;
           return toast("Version not restored. Browser storage is unavailable or full.");

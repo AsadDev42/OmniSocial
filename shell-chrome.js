@@ -88,8 +88,14 @@
   }
 
   function isPostOverdueSafe(p) {
-    if (!p || !p.date || p.status === "posted") return false;
-    if (typeof isOverduePost === "function") return isOverduePost(p);
+    if (!p || !p.date || p.status !== "ready") return false;
+    if (typeof isOverdueReadyPost === "function") return isOverdueReadyPost(p);
+    if (typeof OmniPostClock !== "undefined" && OmniPostClock && typeof OmniPostClock.classify === "function") {
+      try {
+        const cls = OmniPostClock.classify(p.date, p.time || "", p.timezone || "Asia/Karachi");
+        return !!(cls && cls.past);
+      } catch { /* fall through */ }
+    }
     const ms = Date.parse(p.date + "T" + (p.time || "09:00") + ":00");
     return Number.isFinite(ms) && ms < Date.now();
   }

@@ -313,7 +313,7 @@ export class RuntimeSettingsService {
     this.stored.whatsapp = null;
     Object.assign(config.whatsapp, this.env.whatsapp);
     this.source.whatsapp = whatsappConfigured(config) ? "environment" : "none";
-    whatsapp.swap(whatsappConfigured(config) ? new CloudApiAdapter(config) : new StubWhatsAppAdapter(config.whatsapp.verifyToken));
+    whatsapp.swap(whatsappConfigured(config) ? new CloudApiAdapter(config) : new StubWhatsAppAdapter(config.whatsapp.verifyToken, config.isProduction));
     recordAudit(repos, {
       actor: "owner",
       action: "settings.whatsapp_disconnected",

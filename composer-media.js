@@ -2182,6 +2182,7 @@
       <div class="media-dropzone-head">
         <span class="media-dropzone-title">Drop images or videos here (up to 100 MB each, up to 10 slides)</span>
         <div class="media-dropzone-actions">
+          <button type="button" class="ghost small" id="media-choose-file">Choose file</button>
           <input id="p-carousel-files" type="file" accept="image/*,video/*" multiple hidden aria-label="Add carousel slides">
           <button type="button" class="ghost small" id="media-add-slides">Add carousel slides</button>
           <button type="button" class="ghost small" id="media-pick-lib" aria-expanded="false" aria-controls="media-lib-tray">Media library</button>
@@ -2191,7 +2192,10 @@
       </div>
     `;
     fileEl.before(zone);
+    fileEl.classList.add("sr-file");
     zone.appendChild(fileEl);
+    const chooseBtn = $("media-choose-file");
+    if (chooseBtn) chooseBtn.addEventListener("click", () => fileEl.click());
 
     const quotaBar = document.createElement("div");
     quotaBar.id = "composer-media-quota";
@@ -2763,7 +2767,7 @@
     box.innerHTML = `
       <div class="mod-card-head">
         <div>
-          <h3>Saved media</h3>
+          <h2>Saved media</h2>
           <p class="hintline">Images and videos saved in this browser for reuse, up to 100 MB each</p>
         </div>
         <div>
@@ -2776,7 +2780,7 @@
         <progress max="100" value="0" aria-label="Browser media storage used" hidden></progress>
       </div>
       <div id="lib-carousel-controls" class="mod-card mb3" aria-labelledby="lib-carousel-title" hidden>
-        <h4 id="lib-carousel-title">Build a carousel</h4>
+        <h3 id="lib-carousel-title">Build a carousel</h3>
         <p class="hintline">Select 2–10 saved images in the order you want them. Review and reorder in your Personal draft.</p>
         <p class="hintline" id="lib-carousel-count" role="status"></p>
         <ol id="lib-carousel-order" class="desc library-text" hidden></ol>
