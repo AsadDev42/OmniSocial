@@ -6,27 +6,23 @@ const { tmpdir } = require('node:os');
 const path = require('node:path');
 const { MIGRATIONS, openDb } = require('../src/db');
 const { createApp } = require('../src/app');
+const { historicalDb } = require('./historical-db-fixture');
 
 const png = { id: 'm1', name: 'Opening', kind: 'image', url: 'https://media.example.invalid/opening.png' };
 const webm = { id: 'm2', name: 'End', kind: 'video', url: 'https://media.example.invalid/end.webm' };
 const password = 'synthetic-password123';
 const dto = (revision, items) => ({ version: 1, revision, items });
 
-test('last additive migration reopens old scalar rows unchanged and is idempotent', t => {
+test('additive Carousel migration reopens old scalar rows unchanged and is idempotent', t => {
   const folder = mkdtempSync(path.join(tmpdir(), 'omni-references-'));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   const file = path.join(folder, 'fixture.sqlite');
-  const fixture = openDb(file);
+  const preCarousel=MIGRATIONS.findIndex(sql => sql.includes('CREATE TABLE post_carousel_references ('));
+  assert.ok(preCarousel>0);
+  const fixture=historicalDb(file,preCarousel);
   fixture.prepare("INSERT INTO users (email,password_hash,name) VALUES ('fixture@example.invalid','fixture','Fixture')").run();
   const id = fixture.prepare("INSERT INTO posts (user_id,text,platform,media) VALUES (1,'Legacy','Instagram','https://media.example.invalid/legacy.png')").run().lastInsertRowid;
   const oldRecord = fixture.prepare('SELECT * FROM posts WHERE id=?').get(id);
-  const preCarousel = MIGRATIONS.findIndex(sql => sql.includes('CREATE TABLE post_carousel_references ('));
-  assert.ok(preCarousel > 0);
-  fixture.exec(`DROP TRIGGER keep_carousel_references_with_draft;
-    DROP TABLE post_carousel_originals;
-    DROP TABLE post_carousel_references;
-    ALTER TABLE share_links DROP COLUMN review_binding;
-    PRAGMA user_version = ${preCarousel};`);
   fixture.close();
   for (let n = 0; n < 2; n++) {
     const restored = openDb(file);

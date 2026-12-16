@@ -183,22 +183,13 @@ test('Cycle37 913: MCP error mein lamba naam poora wapis nahi jata', async () =>
   const mdb = openDb(dbFile);
   const u = mdb.prepare("INSERT INTO users (email, password_hash, name) VALUES ('mcp37@x.com', 'x', 'MCP 37')").run();
   mdb.close();
-  const child = spawn(process.execPath, [path.join(root, 'backend', 'mcp-server.js')], {
-    env: { ...process.env, DATABASE_PATH: dbFile, OMNI_USER_ID: String(u.lastInsertRowid),
-      OMNI_QUIET_LOG: '1' },
-    stdio: ['pipe', 'pipe', 'pipe'],
-  });
-  const lines = [];
-  child.stdout.on('data', (d) => lines.push(String(d)));
-  const longName = 'x'.repeat(500);
-  child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: longName }) + '\n');
-  child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call',
-    params: { name: longName, arguments: {} } }) + '\n');
-  child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/call',
-    params: { name: 'create_post', arguments: { platform: 'ig', text: 'mcp alias 37', status: 'DRAFT' } } }) + '\n');
-  await new Promise((r) => setTimeout(r, 900));
-  child.kill();
-  const out = lines.join('');
+  const {exchangeMcp}=require('./mcp-process-fixture');
+  const longName='x'.repeat(500);
+  const out=await exchangeMcp([
+    {jsonrpc:'2.0',id:1,method:longName},
+    {jsonrpc:'2.0',id:2,method:'tools/call',params:{name:longName,arguments:{}}},
+    {jsonrpc:'2.0',id:3,method:'tools/call',params:{name:'create_post',arguments:{platform:'ig',text:'mcp alias 37',status:'DRAFT'}}},
+  ],{DATABASE_PATH: dbFile, OMNI_USER_ID:String(u.lastInsertRowid)});
   assert.ok(!out.includes(longName), 'lamba naam error mein poora nahi aya');
   const msgs = out.split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } });
   const added = msgs.find((x) => x && x.id === 3);

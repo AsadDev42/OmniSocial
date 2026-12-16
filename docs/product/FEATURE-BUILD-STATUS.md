@@ -6,6 +6,15 @@ Snapshot: [main at #67](https://github.com/AsadDev42/OmniSocial/tree/472edb1be9d
 - **21 capability tracks:** 20 marked partial; one marked existing locally (feed preview). No entire track is absent, and none meets its full cross-product acceptance criteria. Missing features inside those tracks are listed below. The number of undiscovered issues is unknown.
 - **Read the columns independently.** Browser means the named local task works in a browser; API means the named operation has local backend evidence. Code means a path exists, not that the full task passed. A demo can be complete for a narrow job even when production has never been connected. Defer unavailable external checks, not implementation. An observed software failure still needs a fix.
 
+## Current release boundary
+
+[Main through #75](https://github.com/AsadDev42/OmniSocial/tree/ff6b69dbe26138b5047802cfcd69b9a8716fee35) has the later slices listed at the end of this register. In particular, **channel pause, multi-slot Personal reorder, Markdown and PowerPoint export, prior-period Analytics, local draft priority, idea editing, and shared WhatsApp notes** are no longer build-next for those exact modes. The table below is the retained #67 baseline, not a second count of remaining features.
+
+- Public Pages build #75 is verified. It serves the app shell and independent marketing website, not the Node worker, hosted SQLite or standalone companion deployment.
+- No broader capability is certified end to end by the scope fixes. Give local behavior, real API on fixtures, and authorized production evidence separate verdicts.
+- The next data boundary is a durable, permission-aware YouTube title that survives old-client sync without blocking unrelated posts, followed by isolated provider receipt and hosted journeys. Until that data contract exists, do not treat a preview or a browser-only candidate as completed support.
+- Keep earlier PRs #11 and #22 out of the release graph: #35 and #29 shipped those flows on later code. Companion branding from #4 was transferred onto current source in #75; older layouts must not replace the latest website.
+
 ## Demo evidence and next increments
 
 The [eight groups](NEXT-WORK.md) cover the same tracks, not additional work counts. Only the corresponding live claim depends on the last column. For new work, record the tested job, demo outcome, remaining scope and commit in [Progress](PROGRESS.md); keep the snapshot date and release boundary explicit.

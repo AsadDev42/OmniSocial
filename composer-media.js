@@ -24,6 +24,7 @@
   let slides = []; // [{ id, assetId, name, src, thumbSrc, blobUrl, kind, mime, size, width, height, duration, storage }]
   let activeIdx = 0;
   let draftRestoreGeneration = 0;
+  let savingDeviceAttachment = false;
 
   let dbPromise = null;
   let opfsSupported = null;
@@ -279,13 +280,18 @@
     return dbPromise;
   }
 
-  async function idbPut(storeName, value) {
+  async function idbPut(storeName, value, stillCurrent) {
     const db = await openMediaDb();
-    if (!db) return false;
+    if (!db || (stillCurrent && !stillCurrent())) return false;
     return new Promise(resolve => {
       try {
         const tx = db.transaction(storeName, "readwrite");
-        tx.objectStore(storeName).put(value);
+        const request = tx.objectStore(storeName).put(value);
+        if (stillCurrent) request.onsuccess = () => {
+          if (!stillCurrent()) {
+            try { tx.abort(); } catch { /* The transaction already ended. */ }
+          }
+        };
         tx.oncomplete = () => resolve(true);
         tx.onerror = () => resolve(false);
         tx.onabort = () => resolve(false);
@@ -377,7 +383,7 @@
     }
 
     const blobUrl = registerObjectUrl(assetId, file);
-    return { assetId, storage, blobUrl };
+    return { assetId, storage, blobUrl, metadataSaved: savedIdb };
   }
 
   async function resolveAssetBlob(assetId, knownRecord) {
@@ -858,17 +864,18 @@
   }
 
   async function ingestMediaFile(file, opts) {
+    const report = opts?.report || notify;
     if (!file) return null;
     if (!mimeAllowed(file)) {
-      notify("Choose a supported image or video. SVG files aren't supported.");
+      report("Choose a supported image or video. SVG files aren't supported.");
       return null;
     }
     if (!file.size || file.size <= 0) {
-      notify("That file is empty. Pick another image or video.");
+      report("That file is empty. Pick another image or video.");
       return null;
     }
     if (file.size > MAX_BYTES) {
-      notify("Files over 100 MB can't be saved in this browser. Compress the file or paste an HTTPS link instead.");
+      report("Files over 100 MB can't be saved in this browser. Compress the file or paste an HTTPS link instead.");
       return null;
     }
 
@@ -887,7 +894,7 @@
       const res = await generateImageThumb(file, previewBlobUrl, maxEdge);
       if (!res || !res.thumbSrc) {
         revokeObjectUrl(assetId);
-        notify("Could not preview this file" + (file.name ? " (" + file.name + ")" : "") + ". Try another image.");
+        report("Could not preview this file" + (file.name ? " (" + file.name + ")" : "") + ". Try another image.");
         return null;
       }
       thumbSrc = res.thumbSrc;
@@ -898,7 +905,7 @@
       const res = await generateVideoThumb(file, previewBlobUrl);
       if (!res || !res.thumbSrc) {
         revokeObjectUrl(assetId);
-        notify("Could not preview this file" + (file.name ? " (" + file.name + ")" : "") + ". Try another video.");
+        report("Could not preview this file" + (file.name ? " (" + file.name + ")" : "") + ". Try another video.");
         return null;
       }
       thumbSrc = res.thumbSrc;
@@ -909,7 +916,7 @@
       primarySrc = res.inlineVideoDataUrl || thumbSrc;
     } else {
       revokeObjectUrl(assetId);
-      notify("Choose a supported image or video");
+      report("Choose a supported image or video");
       return null;
     }
 
@@ -923,8 +930,15 @@
       thumbSrc
     });
 
+    if (opts?.requireSaved && !stored.metadataSaved) {
+      revokeObjectUrl(stored.assetId);
+      if (stored.storage === "opfs") void deleteOpfsBlob(stored.assetId + ".bin");
+      report("Could not save the attachment in this browser. Try choosing it again.");
+      return null;
+    }
+
     if (stored.storage === "memory") {
-      notify("Browser storage isn't available right now. Your file stays attached until you close this tab.");
+      report("Browser storage isn't available right now. Your file stays attached until you close this tab.");
     }
 
     void updateQuotaBars();
@@ -1014,13 +1028,16 @@
       await idbDelete(STORE_DRAFTS, DRAFT_SLIDES_KEY);
       return;
     }
-    const payload = {
+    return persistDraftSlideSet(slides, activeIdx);
+  }
+
+  function persistDraftSlideSet(items, index, stillCurrent) {
+    return idbPut(STORE_DRAFTS, {
       key: DRAFT_SLIDES_KEY,
-      activeIdx,
-      items: slides.map(serializeSlideLight),
+      activeIdx: index,
+      items: items.map(serializeSlideLight),
       updatedAt: Date.now()
-    };
-    return idbPut(STORE_DRAFTS, payload);
+    }, stillCurrent);
   }
 
   async function hydrateSlideBinaries(list) {
@@ -1248,7 +1265,7 @@
     }
   }
 
-  function syncPrimaryMedia({requireSavedDraft = false} = {}) {
+  function syncPrimaryMedia({requireSavedDraft = false, persistSlides = true} = {}) {
     const mediaInput = $("p-media");
     if (!mediaInput) return;
     if (slides.length) {
@@ -1268,60 +1285,97 @@
     syncAttachedMediaNote();
     void enhancePreviewMedia();
     if (typeof saveComposerDraft === "function") saveComposerDraft();
-    const persisted = requireSavedDraft && (draftSaveFault || personalDraftConflict)
+    const persisted = !persistSlides ? Promise.resolve(true) : requireSavedDraft && (draftSaveFault || personalDraftConflict)
       ? Promise.resolve(false) : persistDraftSlides();
     scheduleGridRefresh();
     return persisted;
+  }
+
+  function paintDeviceAttachmentState(message) {
+    const state = $("composer-attachment-state");
+    if (state) state.textContent = message;
+    $("media-dropzone")?.setAttribute("aria-busy", String(savingDeviceAttachment));
+    paintComposerReview();
   }
 
   async function addFiles(fileList, append = false) {
     if ($("composer-media-field")?.classList.contains("team-carousel-media")) return;
     const files = [...(fileList || [])];
     if (!files.length) return;
-    const mediaInput = $("p-media");
-    if (append && !slides.length && mediaInput && mediaInput.value.trim()) {
-      const curVal = mediaInput.value.trim();
-      slides.push({
-        id: uid(),
-        assetId: "",
-        name: "Slide 1",
-        src: curVal,
-        thumbSrc: curVal,
-        blobUrl: "",
-        kind: kindOf(curVal),
-        mime: "",
-        size: 0,
-        storage: ""
-      });
-    }
+    if (waitForDeviceAttachment()) return;
+    if (addPostBusy || libraryCarouselBusy) return notify("Finish the current save before attaching more files.");
 
-    if (!append && files.length === 1) {
-      const item = await ingestMediaFile(files[0], { isMultiSlide: false });
-      if (!item) return;
-      slides = [item];
-      activeIdx = 0;
-      syncPrimaryMedia();
-      notify("Attached " + item.name);
-      return;
-    }
+    const media = $("p-media"), workspace = $("p-workspace")?.value || "", editing = editId;
+    const revision = mediaRevision, auth = authEpoch, owner = localOwnerScope();
+    const personalDraft = !editing && !workspace;
+    let failure = "", referencesSaved = false, installed = false;
+    const staged = [];
+    savingDeviceAttachment = true;
+    paintDeviceAttachmentState("Saving attachment… You can keep editing the caption.");
+    try {
+      // Let an already-saved draft finish restoring before capturing its media.
+      await window.OmniComposerMedia.draftReady;
+      const prior = slides, priorItems = slides.slice(), original = media.value;
+      const stillCurrent = () => {
+        try {
+          return editing === editId && workspace === ($("p-workspace")?.value || "")
+            && revision === mediaRevision && auth === authEpoch && owner === localOwnerScope()
+            && prior === slides && priorItems.length === slides.length && priorItems.every((item, index) => item === slides[index])
+            && original === media.value && !storageRecoveryPending
+            && !$("composer-media-field")?.classList.contains("team-carousel-media")
+            && (!personalDraft || (!personalDraftConflict && readPersonalDraftRaw() === personalDraftBase));
+        } catch { return false; }
+      };
+      const changed = "The draft or its media changed. The selected files were not added.";
+      if (!stillCurrent()) { failure = changed; return; }
 
-    let added = 0;
-    const isMulti = slides.length > 0 || files.length > 1;
-    for (const f of files) {
-      if (slides.length >= MAX_SLIDES) {
-        notify("Carousels can hold up to " + MAX_SLIDES + " slides");
-        break;
+      const next = append ? priorItems.slice() : [];
+      if (append && !next.length && original.trim()) {
+        const src = original.trim();
+        next.push({id: uid(), assetId: "", name: "Slide 1", src, thumbSrc: src, blobUrl: "",
+          kind: kindOf(src), mime: "", size: 0, storage: ""});
       }
-      const item = await ingestMediaFile(f, { isMultiSlide: isMulti });
-      if (item) {
-        slides.push(item);
-        added++;
+      if (next.length + files.length > MAX_SLIDES) {
+        failure = "Choose up to " + (MAX_SLIDES - next.length) + " more slides. Your current media was kept.";
+        return;
       }
-    }
-    if (added) {
-      activeIdx = slides.length - 1;
-      syncPrimaryMedia();
-      notify(added === 1 ? "Added slide (" + slides.length + " total)" : "Added " + added + " slides");
+
+      const report = msg => { failure = msg + " Your draft and previous media were kept."; };
+      for (const file of files) {
+        const item = await ingestMediaFile(file, {isMultiSlide: next.length + files.length > 1, requireSaved:true, report});
+        if (!item) return;
+        staged.push(item);
+        if (!stillCurrent()) { failure = changed; return; }
+      }
+      next.push(...staged);
+      const index = next.length - 1;
+      if (personalDraft) {
+        // Save the reference to the complete set before replacing old media in
+        // the form. A failed put leaves the previous IndexedDB row intact.
+        referencesSaved = await persistDraftSlideSet(next, index, stillCurrent);
+        if (!referencesSaved) {
+          if (stillCurrent()) report("Could not save the attachment in this browser. Try choosing it again.");
+          else failure = changed;
+          return;
+        }
+      }
+      if (!stillCurrent()) { failure = changed; return; }
+      draftRestoreGeneration++;
+      mediaRevision++;
+      draftMediaNeedsReattach = false;
+      slides = next;
+      activeIdx = index;
+      installed = true;
+      syncPrimaryMedia({persistSlides: !personalDraft});
+    } catch {
+      failure = installed
+        ? "The attachment was added, but the preview could not refresh. Keep this draft open and review it before saving."
+        : "Could not save the attachment. Your draft and previous media were kept. Try choosing the file again.";
+    } finally {
+      // Only new staged assets are cleaned up, never the original being replaced.
+      if (!installed && !referencesSaved) for (const item of staged) void deleteAssetBinary(item.assetId);
+      savingDeviceAttachment = false;
+      paintDeviceAttachmentState(failure || (installed ? (staged.length === 1 ? "Attachment saved." : staged.length + " attachments saved.") : ""));
     }
   }
 
@@ -1465,6 +1519,7 @@
   }
 
   async function openLibraryCarousel() {
+    if (waitForDeviceAttachment()) return;
     if (libraryCarouselBusy || libraryCarouselSelection.size < 2) return;
     const state = $("lib-carousel-state");
     const stop = message => { state.textContent = message; };
@@ -2144,6 +2199,11 @@
     quotaBar.setAttribute("aria-live", "polite");
     quotaBar.innerHTML = '<span data-quota-label>Saved in this browser · <b>0 B</b> used</span><progress max="100" value="0" aria-label="Browser media storage used" hidden></progress>';
     zone.appendChild(quotaBar);
+    const deviceState = document.createElement("span");
+    deviceState.id = "composer-attachment-state";
+    deviceState.className = "hintline";
+    deviceState.setAttribute("role", "status");
+    zone.after(deviceState);
 
     const strip = document.createElement("div");
     strip.id = "carousel-strip";
@@ -2266,6 +2326,7 @@
 
     // Slide strip actions
     strip.addEventListener("click", e => {
+      if (e.target.closest("[data-slide-select], [data-slide-move], [data-slide-del]") && waitForDeviceAttachment()) return;
       const sel = e.target.closest("[data-slide-select]");
       if (sel) {
         activeIdx = Number(sel.dataset.slideSelect) || 0;
@@ -2313,7 +2374,7 @@
         await removeLibraryItem(delBtn.dataset.libDel);
         return;
       }
-      if (!target || addPostBusy || storageRecoveryPending) return;
+      if (!target || addPostBusy || storageRecoveryPending || waitForDeviceAttachment()) return;
       const active = () => currentSection === "composer" && !tray.hidden && $("s-composer").classList.contains("active");
       const sameDraft = () => JSON.stringify([editId, mediaRevision, collectComposerDraft(),
         slides.map(slide => [slide.id, slide.src, slide.assetId])]);
@@ -2330,7 +2391,7 @@
         const item = loadLibrary().find(x => x.id === (useBtn?.dataset.libUse || addBtn?.dataset.libAdd));
         if (!item) return notify("This file is no longer in your library.");
         const original = sameDraft();
-        const stillCurrent = () => active() && backend.token === session && !addPostBusy
+        const stillCurrent = () => active() && backend.token === session && !addPostBusy && !savingDeviceAttachment
           && !storageRecoveryPending && sameDraft() === original
           && localStorage.getItem(LIB_KEY) === library
           && (!checkPersonal || (!personalDraftConflict && readPersonalDraftRaw() === personal));
@@ -2531,6 +2592,7 @@
       const delBtn = e.target.closest("[data-lib-del]");
       const lib = loadLibrary();
       if (useBtn) {
+        if (waitForDeviceAttachment()) return;
         const item = lib.find(x => x.id === useBtn.dataset.libCompose);
         if (!item || useBtn.disabled) return;
         useBtn.disabled = true;
@@ -2538,6 +2600,7 @@
           if ((slides.length || $("p-media")?.value.trim()) &&
               !(await askConfirm("Replace the current attachment or slides in Compose with this file? Your caption will stay unchanged.", { safeDefault: true }))) return;
           const slide = await slideFromLibraryItem(item);
+          if (waitForDeviceAttachment()) return;
           slides = [slide];
           activeIdx = 0;
           syncPrimaryMedia();
@@ -4124,6 +4187,7 @@
 
   // ---- Public Module Contract ----
   window.OmniComposerMedia = {
+    isSavingDeviceAttachment: () => savingDeviceAttachment,
     getItems: () => slides.map(serializeSlideLight),
     setItems: items => {
       draftRestoreGeneration++;

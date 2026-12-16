@@ -178,20 +178,14 @@ test('Cycle9 259: MCP outreach sent tareekh aur result had', async () => {
   const post = d.prepare(`INSERT INTO posts (user_id,platform,text,status)
     VALUES (1,'Instagram','hi','posted')`).run();
   d.close();
-  const out = await new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [path.join(__dirname, '..', 'mcp-server.js')], {
-      env: { ...process.env, DATABASE_PATH: file, OMNI_USER_ID: '1' },
-    });
-    let buf = '';
-    child.stdout.on('data', (c) => { buf += c; });
-    child.on('error', reject);
-    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call',
-      params: { name: 'add_outreach', arguments: { brand: '@c9brand', status: 'followup' } } }) + '\n');
-    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call',
+  const {exchangeMcp}=require('./mcp-process-fixture');
+  const out=await exchangeMcp([
+    { jsonrpc: '2.0', id: 1, method: 'tools/call',
+      params: { name: 'add_outreach', arguments: { brand: '@c9brand', status: 'followup' } } },
+    { jsonrpc: '2.0', id: 2, method: 'tools/call',
       params: { name: 'update_post_result',
-        arguments: { id: Number(post.lastInsertRowid), reach: 10000000000000 } } }) + '\n');
-    setTimeout(() => { if(child.exitCode!==null||child.signalCode!==null)return resolve(buf); child.once("close",()=>resolve(buf)); child.kill(); }, 1200);
-  });
+        arguments: { id: Number(post.lastInsertRowid), reach: 10000000000000 } } }
+  ],{DATABASE_PATH:file,OMNI_USER_ID:'1'});
   assert.ok(out.includes('sent') && out.includes('followup'), out);
   assert.ok(out.includes('1000000000000'), out);
   fs.rmSync(dir, { recursive: true, force: true });

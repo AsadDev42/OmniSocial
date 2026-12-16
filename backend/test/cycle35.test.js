@@ -150,20 +150,11 @@ test('Cycle35 864: MCP add_outreach jawab mein status_dates object hai', async (
   const mdb = openDb(dbFile);
   const u = mdb.prepare("INSERT INTO users (email, password_hash, name) VALUES ('mcp35@x.com', 'x', 'MCP 35')").run();
   mdb.close();
-  const child = spawn(process.execPath, [path.join(root, 'backend', 'mcp-server.js')], {
-    env: { ...process.env, DATABASE_PATH: dbFile, OMNI_USER_ID: String(u.lastInsertRowid),
-      OMNI_QUIET_LOG: '1' },
-    stdio: ['pipe', 'pipe', 'pipe'],
-  });
-  const lines = [];
-  child.stdout.on('data', (d) => lines.push(String(d)));
-  const send = (id, method, params) => child.stdin.write(
-    JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
-  send(1, 'initialize', {});
-  send(2, 'tools/call', { name: 'add_outreach', arguments: { brand: '@brand35' } });
-  await new Promise((r) => setTimeout(r, 900));
-  child.kill();
-  const out = lines.join('');
+  const {exchangeMcp}=require('./mcp-process-fixture');
+  const out=await exchangeMcp([
+    {jsonrpc:'2.0',id:1,method:'initialize',params:{}},
+    {jsonrpc:'2.0',id:2,method:'tools/call',params:{name:'add_outreach',arguments:{brand:'@brand35'}}},
+  ],{DATABASE_PATH:dbFile,OMNI_USER_ID:String(u.lastInsertRowid)});
   const added = out.split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } })
     .find((x) => x && x.id === 2);
   assert.ok(added, 'MCP jawab aya: ' + out);
