@@ -86,3 +86,7 @@ Review the public website against current Buffer, Later, Hootsuite, and Metricoo
 ### Dec 16: Homepage quality compared with direct competitors
 
 Compare the first real visitor decision and visible product result, not decorative effects. Show a legible example post before feature directories, put the working draft editor within reach, and keep the final logo. Any unsupported proof, provider claim, or fake customer evidence is out of scope. See [homepage visual hierarchy](QA-HOMEPAGE-VISUAL-HIERARCHY.md).
+
+### WhatsApp phone search
+
+Continue from dot’s latest merged release. Improve conversation lookup without changing the approved logo or Calendar.

@@ -402,3 +402,7 @@ The new main-based candidate brings in the verified workspace-only Carousel orig
 - [#39](https://github.com/AsadDev42/OmniSocial/pull/39) fixes tablet Queue reflow, denied WhatsApp draft saves, and denied clipboard recovery for a verified current invitation.
 
 Scoped app release slices and the [21 open capability tracks](FINAL-FOUR-TOOL-PARITY.md) are different counts. A Pages release does not deploy a hosted backend or prove live provider delivery. New work starts from the latest main; no continuation schedule is needed to perform an immediate release check.
+
+### WhatsApp phone search
+
+Extended phone search on top of #108 without changing stored messages, workspace selection or provider requests.

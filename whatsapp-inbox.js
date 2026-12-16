@@ -639,6 +639,11 @@
   function matchesSearch(row, q) {
     if (!q) return true;
     const needle = q.toLowerCase();
+    // Normalize only phone queries so mixed text still searches literally.
+    if (row.phone && /^\+?[\d\s().-]+$/.test(q)) {
+      const digits = q.replace(/\D/g, "");
+      if (digits && String(row.phone).replace(/\D/g, "").includes(digits)) return true;
+    }
     const parts = [name(row), row.phone || "", row.assignee || "", row.id || ""];
     const msgs = getThreadMessages(row);
     if (Array.isArray(msgs)) {

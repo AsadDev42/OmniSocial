@@ -85,3 +85,7 @@ The local Ads planner's next gate is a truthful draft, approval, results and rec
 
 ## December 16 requirement-first revamp sequence
 Use the [A–Z release sequence](REVAMP-ROADMAP.md) as the current phase ordering. Earlier scopes and QA evidence stay available; do not jump from an unverified provider flow to a visual release or change the owner's final logo.
+
+### WhatsApp phone search
+
+Local phone matching verified. Check connected workspace results separately before marking provider coverage complete.

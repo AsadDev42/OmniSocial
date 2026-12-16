@@ -95,3 +95,7 @@ The [current revamp flow sequence](REVAMP-ROADMAP.md) keeps connection ownership
 - Compose → Media Library → Attach, Add slide, or Replace media. Replacing existing work needs confirmation; cancelling preserves it.
 - Inbox or Outreach → Save to Contacts → show success only after a durable local save. Retry safely on storage failure; provider messaging is separate.
 - Sites preview → edit the preview → Back or Forward returns to the actual neighboring app section. Export behavior is separate.
+
+### WhatsApp phone search
+
+Open WhatsApp and select an inbox. Paste a number with or without spaces, parentheses or hyphens. Clear the query to return to the current triage filter. Country codes are not inferred.
