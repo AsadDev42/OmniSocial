@@ -1078,6 +1078,7 @@
 .wa-meter-fill.is-over{background:var(--color-danger)}
 .wa-saved-replies{
   display:grid;
+  grid-template-columns:minmax(0,1fr);
   gap:var(--space-2);
   margin-top:var(--space-3);
   padding:var(--space-3);
@@ -1088,6 +1089,24 @@
 .wa-saved-replies .item{
   padding:var(--space-3);
   border-radius:var(--mod-radius-control);
+  flex-wrap:wrap;
+}
+.wa-saved-replies .item .main{
+  flex-basis:12rem;
+  max-inline-size:100%;
+  overflow-wrap:anywhere;
+}
+.wa-saved-replies .item .acts{
+  flex-shrink:1;
+  max-inline-size:100%;
+}
+.wa-saved-replies .item .mod-badge{
+  min-inline-size:0;
+  max-inline-size:100%;
+  white-space:normal;
+}
+@media(max-width:760px){
+  .wa-saved-replies .item .main{flex-basis:auto}
 }
 .wa-saved-replies button{
   min-height:32px;
@@ -1147,6 +1166,7 @@
   padding-top:var(--space-3);
   border-top:1px solid var(--color-border);
   display:grid;
+  grid-template-columns:minmax(0,1fr);
   gap:var(--space-2);
 }
 .wa-reply-box .mod-notice{

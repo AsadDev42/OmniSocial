@@ -183,10 +183,10 @@
         tag: "Follow-up due",
         tagCls: "is-warn",
         meta: dueDate,
-        title: `Follow up with ${truncate(o.brand || "brand", 48)}`,
+        title: `Follow up with ${o.brand}`,
         detail: truncate(o.website_issue || o.issue, 84) || stepLabel,
         section: "outreach",
-        filter: "due"
+        outreachRecord: { id: o.id, brand: o.brand }
       });
     }
 
@@ -231,6 +231,17 @@
   /* ---- Navigation helper from notification or profile item ---- */
   function navigateToNotification(item) {
     if (!item || !item.section) return;
+    // An individual alert is not the aggregate View due action.
+    if (item.outreachRecord) {
+      const { id, brand } = item.outreachRecord;
+      if (typeof focusOutreachRecord !== "function") {
+        if (typeof toast === "function") toast("Reload before opening this brand.");
+        $("header-notif-btn")?.focus({ preventScroll: true });
+      } else if (!focusOutreachRecord(id, brand)) {
+        $("header-notif-btn")?.focus({ preventScroll: true });
+      }
+      return;
+    }
     if (typeof openSection === "function") {
       openSection(item.section);
     }
@@ -238,12 +249,6 @@
       if (typeof clearQueueFilters === "function") clearQueueFilters(false);
       if (typeof saveQueueEntry === "function") saveQueueEntry();
       if (typeof setQueueFilter === "function") setQueueFilter(item.filter || "");
-    } else if (item.section === "outreach" && item.filter === "due") {
-      const s = $("o-search"), f = $("o-filter"), so = $("o-sort");
-      if (s) s.value = "";
-      if (f) f.value = "due";
-      if (so) so.value = "due";
-      if (typeof renderOutreach === "function") renderOutreach();
     }
     const main = $("main");
     if (main) main.focus({ preventScroll: true });

@@ -1,0 +1,3 @@
+- [x] Measure the size and overlap in current main.
+- [x] Apply the semantic control sizing only to sidebar navigation and its toggle.
+- [x] Verify the logo, routes, compact/expanded states, keyboard and touch.
