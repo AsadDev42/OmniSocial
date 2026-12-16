@@ -10007,7 +10007,7 @@ function paintShareAvailability(available,knownPolicy){
     field.disabled=!available||(!knownPolicy&&decision&&decision!=='["comment"]')||shareSending;
   }
 }
-function shareUnavailable(retryable=false,revised=false){
+function shareUnavailable({retryable=false,revised=false,unsentBody=""}={}){
   const dlg=document.getElementById("share-dialog"),comment=document.getElementById("share-comment");
   shareCtx=null;
   shareFeedback("");
@@ -10016,7 +10016,8 @@ function shareUnavailable(retryable=false,revised=false){
   document.getElementById("share-body").textContent=retryable?"Check your connection and try again.":"Ask the person who shared this post for a new link.";
   document.getElementById("share-comments").textContent="";
   if(!retryable)document.getElementById("share-name").value="";
-  if(revised&&hasVisible(comment.value)){
+  if(!retryable&&hasVisible(unsentBody)){
+    comment.value=unsentBody;
     comment.readOnly=true;comment.disabled=false;comment.hidden=false;
     shareFeedback("Your feedback was not sent. Copy it before closing.");
   }else if(!retryable)comment.value="";
@@ -10038,7 +10039,7 @@ async function openShareView(){
   try{
     const res=await fetch(be+"/api/share/"+encodeURIComponent(token));
     const d=await res.json().catch(()=>({}));
-    if(res.status===409&&d.code==="review_changed"){shareUnavailable(false,true);return;}
+    if(res.status===409&&d.code==="review_changed"){shareUnavailable({revised:true});return;}
     if(res.status===404||res.status===410){shareUnavailable();return;}
     if(!res.ok||!d.post||!Array.isArray(d.comments))throw new Error("Review unavailable");
     document.getElementById("share-retry").hidden=true;
@@ -10074,15 +10075,16 @@ async function openShareView(){
       `<div class="item"><div class="main"><div class="meta"><span>${esc(c.name||"Client")}</span><span>${esc(dec[c.decision]||c.decision)}</span></div>`
       +(c.body?`<div class="text">${esc(c.body)}</div>`:"")+`</div></div>`).join("");
     if(!dlg.open)dlg.showModal();
-  }catch(e){shareUnavailable(true);}
+  }catch(e){shareUnavailable({retryable:true});}
 }
 let shareSending=false;
 async function sendShareDecision(decision){
   if(!shareCtx||shareSending||(!shareCtx.knownPolicy&&decision!=="comment"))return; /* Cycle 9 (273) */
-  const session=shareCtx;
+  const session=shareCtx,view=location.href,dialog=document.getElementById("share-dialog");
+  const sameView=()=>shareCtx===session&&location.href===view&&dialog.open;
   shareFeedback("");
   const name=document.getElementById("share-name").value.trim(),commentEl=document.getElementById("share-comment");
-  const body=preserveText(commentEl.value); /* Cycle 32 (800) */
+  const unsentBody=commentEl.value,body=preserveText(unsentBody); /* Cycle 32 (800) */
   if(charCount(name)>80||charCount(body)>2000)return shareFeedback("Use at most 80 characters for the name and 2,000 for the comment.",true); /* Cycle 18 (490) */
   if((decision==="changes"||decision==="comment")&&!hasVisible(body)){
     commentEl.focus();return shareFeedback(decision==="changes"?"Describe what should change.":"Enter a comment first.",true);
@@ -10102,8 +10104,11 @@ async function sendShareDecision(decision){
       method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({name,body,decision})});
     const d=await res.json().catch(()=>({}));
-    if(res.status===409&&d.code==="review_changed"){shareUnavailable(false,true);return;}
-    if(res.status===404||res.status===410){shareUnavailable();return;}
+    const revised=res.status===409&&d.code==="review_changed";
+    if(revised||res.status===404||res.status===410){
+      if(sameView())shareUnavailable({revised,unsentBody});
+      return;
+    }
     if(!res.ok||d.ok!==true)throw new Error("Review could not be saved. Your text is still here; try again.");
     commentEl.value="";
     const notice=decision==="approve"?(d.approved_applied
@@ -10116,6 +10121,12 @@ async function sendShareDecision(decision){
   }catch(e){shareFeedback(e.message,true);}
   finally{shareSending=false;if(shareCtx)paintShareAvailability(true,shareCtx.knownPolicy);}
 }
+// Unsent feedback from a terminal response is recoverable only until this view closes.
+document.getElementById("share-dialog").addEventListener("close",event=>{
+  const comment=document.getElementById("share-comment");
+  if(event.currentTarget.open||shareCtx||!comment.readOnly)return;
+  comment.value="";comment.readOnly=false;comment.hidden=true;comment.disabled=true;shareFeedback("");
+});
 renderOnboard();checkNotifications(false);openShareView();
 setInterval(()=>{if(!document.hidden)checkNotifications(false);},3600000); /* Cycle 15 (421): page khula rahe to due ki khabar bhi ati hai, din mein aik dafa */
 
