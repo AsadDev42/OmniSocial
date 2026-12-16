@@ -164,3 +164,9 @@ The [A–Z revamp plan](REVAMP-ROADMAP.md) records release dependencies, protect
 WhatsApp browser policy correction: the older monthly “1,000 free” meter and “try anyway” path are superseded. A displayed reply window requires a verifiable latest customer message. Closed/unknown windows and unverified templates remain draft or local preview only. The browser gate does not certify the companion, a live transport receipt or pricing.
 
 The first two implementation slices from the new map are the bounded Personal Instagram draft-time swap in the Calendar feed inspector, and the WhatsApp browser window/template guard. Neither changes Calendar layout, logo, campaign sending or the public marketing layout. The independent Inbox entry, shared provider flows, tab redesign and new website remain separate upcoming work.
+
+## Dec 16: Manual inbox has its own destination
+
+Previously `#inbox` opened Outreach and due follow-ups hid new manual messages. Now Inbox and Outreach have separate destinations and counts in the sidebar and mobile More. Ctrl+K, existing shortcuts and saved links open the same manual log. No changes to the approved brand, Calendar layout, storage or server contracts.
+
+[Local verification](QA.md#manual-inbox-navigation) covers navigation, manual message actions and adjacent flows. It does not demonstrate provider delivery or complete the unified inbox requirement.

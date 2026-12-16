@@ -6,6 +6,8 @@
 
 ---
 
+**Dec 16 navigation change (V-15, partial):** The inventory below is the Dec 15 baseline. Manual DM/comment actions now live only in `#inbox`. Desktop Conversations, mobile More, search, Outreach and WhatsApp link to that one destination. Outreach owns brand follow-ups; WhatsApp retains its separate sign-in and conversation controls. This separation is not a live unified inbox. [Verification](QA.md#manual-inbox-navigation).
+
 ## 1. Extraction Summary & Counts
 
 All counts were extracted programmatically from the workspace tree on disk (reproducible via the Chunk 1 audit script).

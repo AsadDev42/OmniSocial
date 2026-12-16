@@ -894,6 +894,30 @@ document.getElementById("ask-input").addEventListener("keydown",e=>{
 const askConfirm=(msg,{safeDefault=false,...actions}={})=>askDialog(msg,false,"","text",safeDefault,actions);
 const askPrompt=(msg,def,type)=>askDialog(msg,true,def,type);
 const askChoice=(msg,def,choices)=>askDialog(msg,true,def,"select",false,{choices,okLabel:"Continue"});
+// Register the same manual-only destination before the first hash or setup check.
+const manualInbox={key:"inbox",label:"Inbox",keywords:"Manual inbox DMs comments messages"};
+function mountManualInbox(){
+  const {key,label}=manualInbox;
+  const row=document.createElement("button");
+  row.type="button";row.dataset.s=key;
+  row.innerHTML='<svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#inbox"/></svg><span class="shell-nav-label"></span><span class="count" id="nav-inbox"></span>';
+  row.querySelector(".shell-nav-label").textContent=label;
+  document.querySelector('#nav [data-s="contacts"]').before(row);
+  const more=document.createElement("button");
+  more.type="button";more.className="cmd-item";more.dataset.moreSection=key;more.textContent=label;
+  more.addEventListener("click",()=>closeAndOpen("more-sheet",key));
+  document.querySelector('#more-list [data-more-section="contacts"]').before(more);
+  for(const section of [key,"outreach"]){
+    const count=document.createElement("span");
+    count.id="more-count-"+section;count.className="count";
+    document.querySelector('#more-list [data-more-section="'+section+'"]').append(count);
+  }
+  const link=document.createElement("button");
+  link.type="button";link.className="ghost";link.textContent="Go to manual inbox";
+  link.addEventListener("click",()=>openSection(key));
+  document.querySelector("#s-outreach .workspace-context-links").prepend(link);
+}
+mountManualInbox();
 function dueCount(){return outreach.filter(isDue).length;}
 function setCount(id,txt){const el=document.getElementById(id);if(el)el.textContent=txt;}
 function renderNavCounts(){
@@ -903,7 +927,16 @@ function renderNavCounts(){
   const ready=posts.filter(p=>p.status==="ready").length;
   setCount("nav-queue",ready?ready+" ready":"");
   const due=dueCount();
-  setCount("nav-outreach",due?due+" due":freshInbox?freshInbox+" new":"");
+  for(const prefix of ["nav-","more-count-"]){
+    setCount(prefix+"outreach",due?due+" due":"");
+    setCount(prefix+"inbox",freshInbox?freshInbox+" new":"");
+  }
+  const summary=needsWorkspaceSetup("inbox")?[]:[
+    freshInbox?plural(freshInbox,"new manual message","new manual messages"):"",
+    due?plural(due,"outreach follow-up due","outreach follow-ups due"):""
+  ].filter(Boolean);
+  setCount("bn-due",summary.join(", "));
+  document.getElementById("more-open").setAttribute("aria-label",["More sections",...summary].join(", "));
   setCount("nav-connect",connectRows().filter(r=>isConnectedAccount(r.platform,r.handle)).length+" connected"); /* Cycle 21 (563): ginati kul se zyada nahi dikhti */
   /* Cycle 23 (614): upcoming post asal due waqt par hai, device tareekh par nahi */
   const upcoming=posts.filter(p=>p.status!=="posted"&&p.date&&!clockProblem(p)&&postDueMs(p)>=Date.now()).length;
@@ -914,7 +947,7 @@ function renderNavCounts(){
   setCount("nav-composer",teamDraft?(workspaceDraftFault?"Draft not saved":"Draft in this tab"):draftSaveFault?"Draft not saved":String(draft).trim()?"Draft saved":"");
 }
 
-let currentSection="dashboard", manualInboxRoute=false;
+let currentSection="dashboard";
 const scrollMotion=()=>matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth";
 document.querySelector(".skip").addEventListener("click",event=>{
   event.preventDefault();
@@ -942,7 +975,7 @@ function refreshWorkspaceEntry(){
   paintRouteLocks();
   const gate=document.getElementById("s-entry");
   if(needsWorkspaceSetup(currentSection)!==gate.classList.contains("active")){
-    openSection(manualInboxRoute?"inbox":currentSection,{mode:"route",scroll:false});
+    openSection(currentSection,{mode:"route",scroll:false});
   }
 }
 document.getElementById("entry-start").addEventListener("click",()=>{
@@ -956,8 +989,6 @@ document.getElementById("entry-manual").addEventListener("click",()=>{
   document.getElementById("main").focus({preventScroll:true});
 });
 function openSection(name,{mode="push",scroll=true,queueScope=null}={}){
-  const toInbox=name==="inbox";
-  if(toInbox)name="outreach";
   const b=[...document.querySelectorAll("#nav button[data-s]")].find(x=>x.dataset.s===name);
   if(!b&&name!=="settings")return; /* Cycle 12 (339): never use user input as a selector. */
   const page=needsWorkspaceSetup(name)?"entry":name;
@@ -973,7 +1004,7 @@ function openSection(name,{mode="push",scroll=true,queueScope=null}={}){
       "Connect one channel to start. Only channels confirmed by their provider can publish directly.":
       "Sign in to your workspace, then connect one social account to start planning posts and tracking results.";
   }
-  const hash=toInbox?"#inbox":"#"+name;
+  const hash="#"+name;
   const more=document.getElementById("more-sheet");
   if(name==="queue"&&(mode==="route"||queueScope||currentSection!=="queue")){
     restoreQueueEntry(mode==="route"?history.state?.omniQueue:queueScope);
@@ -985,7 +1016,6 @@ function openSection(name,{mode="push",scroll=true,queueScope=null}={}){
   }
   if(more?.open&&!history.state?.omniMore)more.close();
   currentSection=name;
-  manualInboxRoute=toInbox;
   document.querySelectorAll("nav button").forEach(x=>{x.classList.remove("active");x.removeAttribute("aria-current")});
   const navItem=name==="settings"?document.getElementById("nav-settings")
     :name==="connect"?document.querySelector('#nav [data-s="accounts"]'):b;
@@ -993,11 +1023,11 @@ function openSection(name,{mode="push",scroll=true,queueScope=null}={}){
   document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));
   const secEl=document.getElementById("s-"+page);if(secEl)secEl.classList.add("active");
   // Cycle 6 (124): sirf khula section render hota hai
-  ({dashboard:renderDash,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,
+  ({dashboard:renderDash,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,inbox:renderInbox,
     contacts:()=>window.OmniContacts?.render(),competitors:()=>window.OmniCompetitors?.render(),
     sites:()=>window.OmniSites?.render(),campaigns:()=>window.OmniCampaigns?.render(),
     accounts:renderAccounts,analytics:renderStats,whatsapp:renderWhatsApp,library:()=>{renderBio();renderMediaLinks();renderCustomItems();renderLibrary();window.OmniComposerMedia?.refreshLibrary();}}[page]||(()=>{}))();
-  if(["outreach","dashboard"].includes(page)&&backend.token)refreshOutreachBlocks();
+  if(["outreach","dashboard","inbox"].includes(page)&&backend.token)refreshOutreachBlocks();
   if(page==="whatsapp"){checkWhatsApp();window.OmniWhatsAppInbox?.enter();}
   else window.OmniWhatsAppInbox?.leave();
   if(page==="connect")loadConnections();
@@ -1012,7 +1042,11 @@ function openSection(name,{mode="push",scroll=true,queueScope=null}={}){
     const target=document.getElementById("settings-title");
     target?.scrollIntoView({block:"start"});target?.focus({preventScroll:true});
   });
-  else if(toInbox&&page==="outreach")requestAnimationFrame(()=>{if(manualInboxRoute&&!needsWorkspaceSetup("outreach"))jumpManualInbox();});
+  else if(page==="inbox")requestAnimationFrame(()=>{
+    if(!secEl.classList.contains("active"))return;
+    window.scrollTo({top:0,behavior:"instant"});
+    document.getElementById("manual-inbox-title").focus({preventScroll:true});
+  });
   else if(scroll)window.scrollTo({top:0,behavior:"instant"});
 }
 function visitNavSection(button,event){
@@ -1111,9 +1145,9 @@ function applyInviteHash(){
 function followSectionLocation(force=false){
   if(applyInviteHash())return;
   const request=location.hash.slice(1);
-  const known=request==="settings"||request==="inbox"||[...document.querySelectorAll("#nav button[data-s]")].some(b=>b.dataset.s===request);
+  const known=request==="settings"||[...document.querySelectorAll("#nav button[data-s]")].some(b=>b.dataset.s===request);
   const route=known?request:"dashboard";
-  if(force||(route==="inbox")!==manualInboxRoute||(route!=="inbox"&&route!==currentSection)||(route==="queue"&&!queueEntryMatches(history.state?.omniQueue)))openSection(route,{mode:"route",scroll:!force});
+  if(force||route!==currentSection||(route==="queue"&&!queueEntryMatches(history.state?.omniQueue)))openSection(route,{mode:"route",scroll:!force});
   const more=document.getElementById("more-sheet");
   if(history.state?.omniMore&&matchMedia("(max-width:760px)").matches){queueMicrotask(()=>{if(history.state?.omniMore)showMoreSheet();});}
   else if(more.open)more.close();
@@ -4413,7 +4447,7 @@ function renderOutreach(){
   el.innerHTML=list.length?shownOut.map(outreachHTML).join(""):
     outreach.length?'<div class="empty"><b>No results match these filters</b> Clear search or select All statuses.<div class="emptyact"><button type="button" class="ghost" data-act="clearOutreachFilters" data-ev="click">Clear filters</button></div></div>':
     '<div class="empty"><b>No brands yet</b> Add a brand you contacted above.</div>';
-  renderOutreachBlocks();renderInbox();
+  renderOutreachBlocks();
 }
 async function editOutreachNote(id){const o=outreach.find(x=>x.id===id);if(!o)return;
   const issue=await askPrompt(o.brand+": what was the website issue?",o.website_issue||"");if(issue===null)return;
@@ -4503,7 +4537,7 @@ function delOutreach(id){const i=outreach.findIndex(x=>x.id===id);if(i<0)return;
     const next=outreach.slice();next.splice(Math.min(i,next.length),0,removed);
     if(store.set("sm-outreach",next)){outreach=next;renderOutreach();renderDash();}});}
 
-// ---- Unified inbox (140): comments/DM aik jagah ----
+// ---- Manual inbox: user-recorded comments and DMs, no provider delivery ----
 /* Cycle 37 (905): only saved exact receiving accounts are usable. */
 function inboxAccounts(platform){
   const accounts=[...PLATFORMS.filter(a=>basePlatform(a.name)===platform).map(a=>a.user),
@@ -4528,12 +4562,8 @@ function inboxLabel(x){
 function inboxReceivingKey(x){
   return x.platform+"|"+String(x.account||"").trim().replace(/^@+/,"").normalize("NFC").toLowerCase();
 }
-function jumpManualInbox(){
-  const title=document.getElementById("manual-inbox-title");
-  title.tabIndex=-1;title.scrollIntoView({block:"start"});title.focus({preventScroll:true});
-}
 function ensureInboxControls(){
-  const list=document.getElementById("inbox-list"),sender=document.getElementById("in-sender");
+  const sender=document.getElementById("in-sender");
   if(document.getElementById("in-type"))return;
   const extra=document.createElement("div");extra.className="grow160";
   extra.innerHTML='<label class="flabel" for="in-type">Message type</label><select id="in-type"><option value="dm">Direct message</option><option value="comment">Comment</option></select>';
@@ -4547,11 +4577,6 @@ function ensureInboxControls(){
   document.getElementById("in-account").after(setup);
   const filter=document.createElement("select");filter.id="in-account-filter";filter.setAttribute("aria-label","Filter by receiving account");
   filter.addEventListener("change",renderInbox);document.getElementById("in-filter").after(filter);
-  const jump=document.createElement("button");jump.type="button";
-  jump.textContent="Go to manual inbox";jump.addEventListener("click",()=>openSection("inbox"));
-  const ctxLinks=document.querySelector("#s-outreach .workspace-context-links");
-  if(ctxLinks){jump.className="ghost";ctxLinks.prepend(jump);}
-  else{jump.className="plain";document.querySelector("#s-outreach .pagetitle").after(jump);}
 }
 function addInbox(){
   ensureInboxControls();
@@ -6986,7 +7011,7 @@ function renderAll(){
   renderBackupNote();renderNavCounts();updateCount();renderPreview();updateBulkCount();renderEmployees();
   const active=document.querySelector(".section.active");
   const name=active?active.id.replace("s-",""):"dashboard";
-  ({dashboard:renderDash,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,
+  ({dashboard:renderDash,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,inbox:renderInbox,
     accounts:renderAccounts,connect:renderConnect,team:renderTeam,whatsapp:renderWhatsApp,analytics:renderStats,
     library:()=>{renderBio();renderMediaLinks();renderCustomItems();renderLibrary();}}[name]||(()=>{}))();
 }
@@ -7338,9 +7363,6 @@ function syncBottom(name){
   });
   const ready=posts.filter(p=>p.status==="ready").length;
   const bn=document.getElementById("bn-queue");if(bn)bn.textContent=ready?ready+" ready":"";
-  const bd=document.getElementById("bn-due");const due=dueCount();
-  if(bd)bd.textContent=due?due+" outreach due":"";
-  const mo=document.getElementById("more-open");if(mo)mo.setAttribute("aria-label",due?"More sections, "+due+" outreach follow-ups due":"More sections");
 }
 document.querySelectorAll("#bottomnav button[data-s]").forEach(b=>
   b.addEventListener("click",event=>visitNavSection(b,event)));
@@ -7372,6 +7394,7 @@ function cmdData(){
    ["analytics","Analytics"],["competitors","Competitor intelligence"],["sites","Sites & Funnels"],
    ["campaigns","Campaigns & AI Assistant"],["team","Team"],["whatsapp","WhatsApp automation"],["library","Library"]]
    .forEach(([s,l])=>items.push({label:l,where:"Section",run:()=>openSection(s)}));
+  items.push({label:manualInbox.label,keywords:manualInbox.keywords,where:"Section",run:()=>openSection(manualInbox.key)});
   items.push({label:"Suggest a posting time",where:"Action",run:()=>{openSection("composer");bestTime();}});
   items.push({label:"Export backup",where:"Action",run:()=>exportData()});
   items.push({label:"Switch theme",where:"Action",run:()=>themeBtn.click()});

@@ -157,3 +157,16 @@ Run `python3 scripts/qa_approved_identity.py` before merging redesigns. It compa
 Baseline review also re-ran the hidden/visible entry points on current mobile navigation. The guard expects Calendar as a direct mobile destination, WhatsApp in More, and Settings on its own deep link. The independent Inbox route check reproduced an existing issue: the #inbox hash selects Outreach and is absent from command search. That is a tracked navigation failure, not a cosmetic change in this batch.
 
 The refreshed first-run operator fixture creates its own account before Compose, then matches the same saved Draft through Queue, Month and Week and verifies a local assignee after reload (390/1440px). The navigation fixture now exercises direct Calendar, More/WhatsApp, Settings focus, search and Back/Forward (320/390/768/1440px). These regressions do not certify hosted sign-up, invitations or delivery.
+
+## Manual inbox navigation
+
+Dec 16, local Chromium, synthetic data, base `18edf84`. A new visitor following `#inbox` saw Outreach on the original setup screen. The route now identifies Inbox and opens one manual log after local setup. No real messages were fetched or sent.
+
+| Check | Evidence and limits |
+|---|---|
+| `scripts/qa_inbox_navigation.py` | 10/10 cases: 320, 390, 720 at 2× device scale, 768 and 1440 CSS px in light and dark. Mobile More or desktop keyboard entry, Ctrl+K, no manual message body in global results, distinct counts before/after Mark read, active states, title focus, Back/Forward, reload, no page overflow. 720 is a reflow proxy, not native 200% zoom. |
+| `scripts/qa_manual_inbox.py` | 390 and 1440: setup, required account and sender, DM/comment, per-account filters, reply draft, copy, explicit sent record, close/reopen, delete/undo, reload and both WhatsApp handoffs. Manually recording a reply is not sending it. |
+| Adjacent navigation | `qa_mobile_navigation.py` passed at 320/390/768/1440. `qa_queue_history.py` and `qa_revamp_journey.py` passed at 390/1440, including the scoped Queue return and Calendar. Baseline Queue test used the former More → Calendar path; use the Calendar tab and current Settings title focus instead. |
+| Outreach | `qa_outreach_exact_sender.py` passed at 390/1440 after choosing manual mode, which the baseline test skipped. The older opt-out script also stops at the setup gate on the base. A separate synthetic keyboard run exercised opt-out and CSV restoration, but pointer confirmation in the note dialog hit an interception. Pointer retest is open; the original opt-out test was not weakened. |
+
+Not verified in these runs: hosted sessions, real provider inbox or sending, native browser zoom, other engines. See the [OpenSpec change](../../openspec/changes/separate-manual-inbox/proposal.md) for the scope.

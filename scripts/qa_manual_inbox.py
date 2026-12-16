@@ -12,7 +12,8 @@ def setup(b,w,seed=None):
   return r.fulfill(path=f) if f.is_file() else r.fulfill(status=404)
  c.route('**/*',route)
  if seed:c.add_init_script('for(const [k,v] of Object.entries('+json.dumps(seed)+')) if(!localStorage.getItem(k)) localStorage.setItem(k,JSON.stringify(v));')
- p=c.new_page();p.set_default_timeout(5000);p.goto(base+'#outreach')
+ p=c.new_page();p.set_default_timeout(5000);p.goto(base+'#inbox')
+ expect(p.locator('#entry-context')).to_have_text('Inbox')
  p.locator('#entry-manual').click()
  return c,p,requests
 def add(p,msg,sender=None,account=None):
@@ -21,14 +22,16 @@ def add(p,msg,sender=None,account=None):
  if account is not None:L('#in-account').select_option(account)
  if sender is not None:L('#in-sender').fill(sender)
  L('#in-message').fill(msg)
- L("#s-outreach [data-act=addInbox]").evaluate("(el)=>el.scrollIntoView({block:'center',behavior:'instant'})")
- L('#s-outreach [data-act=addInbox]').click()
+ L("#s-inbox [data-act=addInbox]").evaluate("(el)=>el.scrollIntoView({block:'center',behavior:'instant'})")
+ L('#s-inbox [data-act=addInbox]').click()
 def row(p,msg):return p.locator('#inbox-list .item').filter(has_text=msg)
 def read(p):return p.evaluate("JSON.parse(localStorage.getItem('sm-inbox')||'[]')")
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),args=['--no-sandbox','--disable-dev-shm-usage'])
  for w in (390,1440):
   c,p,_=setup(b,w);L=p.locator
+  expect(L('#manual-inbox-title')).to_be_focused()
+  expect(L('#s-inbox')).to_be_visible()
   expect(L('#inbox-list')).to_contain_text('empty')
   L('#in-platform').select_option('Instagram')
   expect(L('#in-account')).to_have_value('')
@@ -90,12 +93,15 @@ with sync_playwright() as pw:
   L('#toast').get_by_role('button',name='Undo').click();expect(bb).to_be_visible()
   p.reload();expect(bb).to_be_visible()
   assert not requests
+  p.goto(base+'#outreach')
+  expect(L('#s-outreach [data-act=addInbox]')).to_have_count(0)
+  expect(L('#s-inbox')).to_be_hidden()
   p.get_by_role('button',name='Go to manual inbox',exact=True).click()
   expect(p).to_have_url(base+'#inbox')
   expect(L('#manual-inbox-title')).to_be_focused()
   p.reload()
   expect(L('#manual-inbox-title')).to_be_focused()
-  p.get_by_role('button',name='Go to workspace WhatsApp conversations').click()
+  p.get_by_role('link',name='Go to workspace WhatsApp conversations').click()
   expect(p).to_have_url(base+'#whatsapp')
   expect(L('#wa-inbox-title')).to_be_visible()
   p.get_by_role('button',name='Go to Manual inbox',exact=True).click()

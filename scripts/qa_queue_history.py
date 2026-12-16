@@ -32,8 +32,7 @@ with sync_playwright() as pw:
    assert items.evaluate_all("(xs)=>xs.map(x=>+x.dataset.postId).sort((a,b)=>a-b)")==expected
   def go_calendar():
    if w==390:
-    l('#more-open').tap()
-    l('#more-sheet').get_by_role('button',name='Calendar',exact=True).tap()
+    l('#bottomnav [data-s=calendar]').tap()
    else:l('#nav [data-s=calendar]').click()
    expect(l('#s-calendar')).to_have_class('section active')
   def day(d):
@@ -50,12 +49,20 @@ with sync_playwright() as pw:
   p.go_forward();p.go_forward();queue_scope('2026-12-14')
   p.reload();queue_scope('2026-12-14')
   if w==390:
+   l('#more-open').tap();l('[data-more-section=inbox]').tap()
+  else:l('#nav [data-s=inbox]').click()
+  expect(l('#manual-inbox-title')).to_be_focused()
+  l('#s-inbox [href="#whatsapp"]').click()
+  expect(l('#s-whatsapp')).to_be_visible()
+  p.go_back();expect(l('#manual-inbox-title')).to_be_focused()
+  p.go_back();queue_scope('2026-12-14');expect(l('#more-sheet')).to_be_hidden()
+  if w==390:
    l('#more-open').tap();expect(l('#more-sheet')).to_be_visible()
    p.go_back();expect(l('#more-sheet')).to_be_hidden()
    queue_scope('2026-12-14')
   l("#q-date-clear").click();queue_scope()
   p.reload();queue_scope()
   p.goto(base+'#calendar');p.reload();expect(l("#s-calendar")).to_have_class("section active")
-  p.goto(base+'#settings');p.reload();expect(l("#backend-anchor")).to_be_focused()
+  p.goto(base+'#settings');p.reload();expect(l("#settings-title")).to_be_focused()
   print(w, "retained exact Queue records across history, reload, menu and clear date; direct Calendar and Settings passed",flush=True)
   c.close()

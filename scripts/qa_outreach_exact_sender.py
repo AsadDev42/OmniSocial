@@ -20,6 +20,7 @@ with sync_playwright() as pw:
    c.route('**/*',route)
    p=c.new_page();p.clock.set_fixed_time(datetime(2026,12,13,10,tzinfo=timezone.utc))
    p.goto('http://localhost:8932/#outreach')
+   p.locator('#entry-manual').click()
    senders=p.locator('#o-from');expect(senders).to_have_value('')
    expect(senders.locator('option[value="@pixel_2tech"]')).to_have_count(0)
    p.locator('#o-brand').fill('@fixture_no_guess')
