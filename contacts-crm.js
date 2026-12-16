@@ -827,6 +827,17 @@
     if (workspace) workspace.classList.toggle("mod-split", activeView === "list");
   }
 
+  function openContact(id) {
+    if (id !== selectedId) {
+      selectedId = id;
+      render();
+    }
+    const title = $("crm-detail-title");
+    if (!title) return;
+    title.focus({ preventScroll: true });
+    title.scrollIntoView({ block: "start", behavior: "instant" });
+  }
+
   function clearFilters() {
     if ($("crm-search")) $("crm-search").value = "";
     if ($("crm-stage-filter")) $("crm-stage-filter").value = "";
@@ -884,7 +895,7 @@
           <p class="hintline mt2" id="crm-add-error" role="alert" hidden></p>
         </form>
         <div class="toolbar">
-          <input id="crm-search" type="search" placeholder="Search contacts, UTMs, or tags" aria-label="Search contacts">
+          <input id="crm-search" type="search" placeholder="Search names, phones, UTMs or tags" aria-label="Search contacts">
           <select id="crm-stage-filter" aria-label="Filter contacts by stage">
             <option value="">All stages</option>
             ${STAGES.map(s => `<option value="${s.id}">${escH(s.label)}</option>`).join("")}
@@ -1006,8 +1017,7 @@
       }
       const btn = e.target.closest("[data-crm-select]");
       if (btn) {
-        selectedId = btn.dataset.crmSelect;
-        render();
+        openContact(btn.dataset.crmSelect);
       }
     });
 
@@ -1031,15 +1041,13 @@
       }
       const selBtn = e.target.closest("[data-crm-select]");
       if (selBtn) {
-        selectedId = selBtn.dataset.crmSelect;
-        render();
+        openContact(selBtn.dataset.crmSelect);
         return;
       }
       if (e.target.closest("select, button, input, textarea")) return;
       const card = e.target.closest("[data-crm-card]");
       if (card) {
-        selectedId = card.dataset.crmCard;
-        render();
+        openContact(card.dataset.crmCard);
       }
     });
 
@@ -1098,6 +1106,14 @@
     });
 
     $("crm-detail").addEventListener("click", async e => {
+      if (e.target.closest("#crm-back")) {
+        const container = $(activeView === "pipeline" ? "crm-kanban" : "crm-list");
+        const selected = container.querySelector('[data-crm-select][aria-pressed="true"]');
+        const target = selected || $("crm-search");
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+        return;
+      }
       const c = contacts.find(x => x.id === selectedId);
       if (!c) return;
       if (e.target.closest("#crm-toggle-optout")) {
@@ -1283,10 +1299,12 @@
     `;
 
     const q = ($("crm-search")?.value || "").trim().toLowerCase();
+    const digits = /^[+()0-9.\s-]+$/.test(q) ? phoneDigits(q) : "";
     const st = $("crm-stage-filter")?.value || "";
     const filtered = contacts.filter(c => {
       if (st && c.stage !== st) return false;
       if (!q) return true;
+      if (digits.length >= 3 && phoneDigits(c.phone).includes(digits)) return true;
       return [
         c.name,
         c.email,
@@ -1334,7 +1352,7 @@
     $("crm-detail").innerHTML = `
       <div class="mod-card-head">
         <div>
-          <h3>${escH(active.name)}</h3>
+          <h3 id="crm-detail-title" class="task-target" tabindex="-1">${escH(active.name)}</h3>
           <p class="hintline">${escH([active.channel, "Source: " + active.source].join(" · "))}</p>
         </div>
         <div class="row">
@@ -1342,6 +1360,7 @@
           <span class="mod-badge ${stInfo.cls}">${escH(stInfo.label)}</span>
         </div>
       </div>
+      <button type="button" id="crm-back" class="plain mb4">Back to ${activeView === "pipeline" ? "pipeline" : "directory"}</button>
       <div class="crm-utm-row mb4">${renderAttributionBadges(active)}</div>
       <form id="crm-edit-form" novalidate>
         <div class="mod-form-grid">

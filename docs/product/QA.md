@@ -1,5 +1,9 @@
 # Product and technical QA
 
+## Everyday navigation
+
+See [everyday navigation evidence](EVERYDAY-UX.md) and scripts/qa_everyday_ux.py for the offline keyboard, focus, search and contact-return checks. Run alongside qa_workspace_options.py and qa_design_system.py.
+
 For the latest Dec 16 evidence, use [current releases](CURRENT-RELEASES.md), [active sequential QA register](QA-CYCLE-2026-12-16.md), [platform journey checks](QA-PLATFORM-JOURNEYS.md), and [anti-slop QA](QA-ANTI-SLOP-DEC-16.md). Counts below are dated baseline receipts, not current release certification.
 
 Baseline: draft PR #3 at `5dfcc7e0e8fe42dcbeb8bd71aca04252fcf57af4`. This round exercised local app assets and disposable loopback databases. No provider post, DM, email, phone call, or ad spend. Severity drives next implementation, not the number of green tests.
@@ -263,3 +267,7 @@ Local Chromium at the project base path verified the public editor, mobile start
 
 ### Buyer audit verification
 Run scripts/qa_buyer_readiness.py with CHROMIUM_PATH set. It starts a disposable hosted app with an in-memory database and simulated provider outage. It checks the sample keyboard journey, cost calculation, same-origin signup, Team quote and error recovery at 320, 390 and 1440 px. Backend tests exercise role isolation, price validation, session reuse, provider status, cancellation and live-key rejection. The delivery and exact-retry fixtures include a scoped synthetic connection. No real social delivery, Stripe transaction or customer claim is verified.
+
+### Everyday navigation release checks
+
+Local Chromium passed the 34 task controls at 390 and 1440px, cross-screen search, retained caption, directory and pipeline return, FAQ search and clearing. Both themes passed the five-width design and workspace checks. Existing workspace options, keyboard, contact write recovery, draft-to-Calendar handoff and approved identity checks passed. The backend suite passed 569 tests and strict OpenSpec validation passed 160 items. Public rollout and GitHub checks are tracked separately on the release PR.

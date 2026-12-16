@@ -50,3 +50,153 @@
   viewObserver.observe(get("q-chips"), { childList: true });
   syncViews();
 })();
+
+// One destination list serves both local shortcuts and workspace search.
+// Only static labels are indexed. No draft or contact values are read.
+window.OmniTasks = (() => {
+  const routes = {
+    composer: [
+      ["Preview", "#pv-who", "Preview post"],
+      ["Schedule", ".composer-settings-title", "Schedule a post", "date time"],
+      ["Caption", "#p-text", "Write caption"],
+      ["Media", "#composer-media-field", "Attach media", "photo video upload"],
+      ["UTM link", "#utm-url", "Build UTM link"],
+      ["Review", "#composer-review-title", "Review and save post"],
+      ["Bulk posts", "#bulk-text", "Compose bulk posts"]
+    ],
+    library: [
+      ["Saved media", "#lib-upload-btn", "Saved media", "library images videos upload"],
+      ["Hashtags", "h2:has(+ #tags)", "Hashtag sets"],
+      ["Ideas", "#idea-title", "Add an idea"],
+      ["Feed import", "#feed-import-file", "Import a feed file", "rss atom"],
+      ["Bio links", "#bio-name", "Edit link in bio"],
+      ["Save item", "#custom-name", "Create a saved item"],
+      ["Captions", "h2:has(+ #prompts)", "Captions and prompts"],
+      ["Media links", "#media-name", "Save a media link"]
+    ],
+    contacts: [
+      ["Directory", "#crm-search", "Search contact directory"],
+      ["Add contact", "#crm-name", "Add contact"]
+    ],
+    competitors: [
+      ["Track", "#comp-name", "Track a competitor"],
+      ["Compare", "#comp-filter-plat", "Compare competitors", "side by side"],
+      ["Sources", "#comp-wiki-date", "Wikipedia page views"],
+      ["Bluesky", "#comp-bsky-handle", "Bluesky public profile"],
+      ["Notes", ".mod-card-head:has(+ #comp-list) h3", "Tracked competitors and notes"]
+    ],
+    campaigns: [
+      ["New draft", "#cm-name", "New ad campaign draft"],
+      ["Preview", ".mod-card-head:has(+ #camp-ad-preview) h3", "Preview ad"],
+      ["Results", "#camp-results-title", "Campaign results"]
+    ],
+    sites: [
+      ["Editor", "#site-editor-pane", "Funnel step editor"],
+      ["Preview", ".site-preview-bar", "Preview site"],
+      ["Test lead", "#sl-name", "Test lead capture"],
+      ["Versions", "#site-versions-card", "Saved versions and domain"]
+    ],
+    settings: [
+      ["Time slots", "#slot-scope", "Queue time slots"],
+      ["Backup", "#library-backup-title", "Data backup and restore"],
+      ["Account", "#backend-anchor", "Account and sync", "sign in server"]
+    ],
+    outreach: [
+      ["Find brand", "#o-search", "Find a brand"],
+      ["Log message", "#o-brand", "Record a sent message"]
+    ]
+  };
+  const searchOnly = {
+    analytics: [["", "#record-metrics-title", "Record metrics"]],
+    team: [["", "#team-accept-ws", "Join a workspace", "invitation"]],
+    accounts: [["", "#acc-search", "Find a social account"]],
+    connect: [["", "#conn-search", "Find a provider"]],
+    inbox: [["", "#in-from-date", "Filter messages by date"]],
+    calendar: [["", "#cal-workspace", "Filter calendar by workspace"]],
+    queue: [["", "#share-links-list", "Client share links"], ["", "#publish-queue", "Publishing status"]],
+    dashboard: [["", ".workspace-times h2", "Suggested posting times"]],
+    whatsapp: [["", "#wa-url", "WhatsApp service URL"]]
+  };
+  function jump(route, selector) {
+    const section = document.querySelector("#s-" + route + ".active");
+    if (!section) return;
+    const target = section.querySelector(selector);
+    if (!target || target.closest("[hidden]")) {
+      section.querySelector(".pagetitle")?.setAttribute("tabindex", "-1");
+      section.querySelector(".pagetitle")?.focus();
+      return;
+    }
+    for (let parent = target.parentElement; parent !== section; parent = parent.parentElement) {
+      if (parent.matches("details")) parent.open = true;
+    }
+    if (target.tabIndex < 0) target.tabIndex = -1;
+    target.classList.add("task-target");
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:"start", behavior:"instant"});
+  }
+  function mount(route) {
+    const tasks = routes[route];
+    if (!tasks) return;
+    const section = document.getElementById("s-" + route);
+    const pane = route === "campaigns" ? section.querySelector("#camp-pane-ads") : section;
+    if (!pane || pane.querySelector(".task-links")) return;
+    const row = document.createElement("div");
+    row.className = "task-links";
+    row.setAttribute("role", "group");
+    row.setAttribute("aria-label", "Jump to a task");
+    const extra = document.createElement("div");
+    extra.id = route + "-extra-tasks";
+    extra.hidden = true;
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.setAttribute("aria-controls", extra.id);
+    function expand(open) {
+      extra.hidden = !open;
+      toggle.setAttribute("aria-expanded", String(open));
+      toggle.textContent = open ? "Less −" : "More +";
+    }
+    tasks.forEach(([label, selector, title], i) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label;
+      button.setAttribute("aria-label", "Jump to " + label);
+      button.title = title;
+      button.addEventListener("click", () => {
+        expand(false);
+        jump(route, selector);
+      });
+      (tasks.length > 3 && i >= 2 ? extra : row).append(button);
+    });
+    if (extra.childElementCount) {
+      expand(false);
+      toggle.addEventListener("click", () => expand(extra.hidden));
+      row.addEventListener("keydown", e => {
+        if (e.key === "Escape" && !extra.hidden) {
+          e.stopPropagation();
+          expand(false);
+          toggle.focus();
+        }
+      });
+      row.append(toggle, extra);
+    }
+    if (route === "campaigns") pane.prepend(row);
+    else section.querySelector(".pagehead")?.after(row);
+  }
+  function commands() {
+    return Object.entries({...routes, ...searchOnly}).flatMap(([route, tasks]) =>
+      tasks.map(([, selector, label, keywords]) => ({
+        label, keywords, where:"Task", run() {
+          if (!document.querySelector("#s-" + route + ".active")) openSection(route);
+          if (document.querySelector("#s-entry.active")) {
+            document.getElementById("entry-title").focus({preventScroll:true});
+            return;
+          }
+          if (route === "campaigns" && document.getElementById("camp-pane-ads")?.hidden)
+            document.getElementById("camp-tab-ads").click();
+          requestAnimationFrame(() => jump(route, selector));
+        }
+      })));
+  }
+  document.addEventListener("DOMContentLoaded", () => mount(document.querySelector(".section.active")?.id.slice(2)));
+  return {mount, commands};
+})();

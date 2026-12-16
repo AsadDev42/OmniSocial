@@ -1,5 +1,9 @@
 # Build plan: requirements before screens
 
+## Everyday navigation
+
+For long forms, expose the frequent destinations early. Verify each shortcut at phone and desktop widths with [the screen checklist](EVERYDAY-UX.md).
+
 This plan reconciles the owner's OmniSocial feedback with the current app, not with marketing claims or the number of automated tests. Start with [Owner feedback](FEEDBACK.md), [Requirements](REQUIREMENTS.md), [Flows](FLOWS.md), and [Product QA evidence](QA.md). This plan is the order of work. Actual status belongs in [Progress](PROGRESS.md).
 
 ## What the product has to let someone do

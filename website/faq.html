@@ -71,7 +71,12 @@
   <section class="chapter" id="faq">
     <h2>Before your first post</h2>
     <div class="chapter-content">
-    <div class="faq">
+    <div id="faq-finder" hidden role="search" aria-label="Find answers">
+      <label for="faq-search">Search questions and answers</label>
+      <input id="faq-search" type="search" placeholder="Try drafts, password or phone" autocomplete="off" aria-controls="faq-answers">
+      <p id="faq-status" role="status"></p>
+    </div>
+    <div class="faq" id="faq-answers">
       <details><summary><h3>How do I save my first draft?</h3></summary><p>Open Compose, choose Use local planner and select Add account if the account list is empty. Adding a label does not connect the account. Follow the <a href="../help.html">first-post instructions</a> if your account list is empty.</p></details>
       <details><summary><h3>Where does my data go?</h3></summary><p>Drafts stay in this browser by default. Attached files may be kept in browser media storage. If you connect a server or provider, the enabled workflow can send data to that service. Export a backup before clearing browser data. Keep original media files separately: a JSON backup does not include them.</p></details>
       <details><summary><h3>Does it publish directly?</h3></summary><p>The browser app uses manual publishing. Direct publishing requires a separately configured backend and compatible provider. This release does not verify live provider delivery. See the <a href="publishing.html">publishing setup</a>.</p></details>

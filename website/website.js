@@ -590,3 +590,26 @@ function setupClientExample(example) {
 }
 const example=document.getElementById("client-example");
 if(example)setupClientExample(example);
+
+// Keep every answer readable when scripting is unavailable.
+(function () {
+  const finder = document.getElementById("faq-finder");
+  if (!finder) return;
+  const input = document.getElementById("faq-search");
+  const status = document.getElementById("faq-status");
+  const answers = Array.from(document.querySelectorAll("#faq-answers details"));
+  function filterAnswers() {
+    const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+    let count = 0;
+    for (const answer of answers) {
+      const content = answer.textContent.toLowerCase();
+      answer.hidden = !words.every(word => content.includes(word));
+      if (!answer.hidden) count++;
+    }
+    status.textContent = !words.length ? "" : count ? count + (count === 1 ? " answer" : " answers") :
+      "No matches. Try a shorter phrase or clear your search.";
+  }
+  input.addEventListener("input", filterAnswers);
+  finder.hidden = false;
+  filterAnswers();
+})();
