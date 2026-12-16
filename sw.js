@@ -1,7 +1,7 @@
 /* OmniSocial offline cache: app shell only, no data leaves the browser.
    API requests are never cached and never intercepted: backend data must
    always come fresh from the network (or fail honestly when offline). */
-const CACHE = "omnisocial-v41-r184"; /* Three.js website 3D studio stage + spec-driven workflow diagrams + audit remediation. */
+const CACHE = "omnisocial-v41-r186"; /* OmniSocial flow, UX, UI & interactive 19-channel 3D studio upgrade. */
 /* Shell ki har file aik hi dafa: "./" aur "./website/" directory entries
    duplicate theen (wahi index.html dobara), hata di hain. */
 const SHELL = ["./index.html", "./app.css", "./app.js", "./backend/vendor/channel-price.js", "./workspace.css", "./workspace.js", "./modules.css", "./shell-chrome.css", "./shell-chrome.js", "./site-preview.css", "./whatsapp-inbox.js", "./composer-media.js", "./hosted-carousel.js", "./contacts-crm.js", "./competitors.js", "./yt-comments.js", "./sites-funnels.js", "./vendor/fflate/fflate-0.8.4.min.js", "./campaigns-ai.js", "./favicon.svg", "./favicon.ico", "./favicon-32x32.png", "./apple-touch-icon.png", "./brand/icon.svg", "./brand/icon-light.svg", "./brand/icon-dark.svg", "./brand/omnisocial.svg", "./brand/omnisocial-dark.svg", "./backend/vendor/x-text.js", "./backend/vendor/post-clock.js", "./backend/vendor/post-media.js", "./theme.js", "./design-tokens.css", "./shadcn.css", "./vendor/design/geist.woff2", "./vendor/design/workspace-icons.svg", "./vendor/design/lucide-nav.svg", "./preview.css", "./help.html", "./help.css", "./manifest.webmanifest", "./manifest-light.webmanifest",
@@ -40,7 +40,8 @@ self.addEventListener("fetch", e => {
   if (url.pathname.includes("/api/") || url.pathname.endsWith("/health")) return;
   const scopePath = new URL(self.registration.scope).pathname;
   const isRoot = url.pathname === scopePath;
-  const shellPath = isRoot || CACHEABLE.some(p =>
+  const isWebsiteRoot = url.pathname === scopePath + "website/" || url.pathname === scopePath + "website";
+  const shellPath = isRoot || isWebsiteRoot || CACHEABLE.some(p =>
     url.pathname === scopePath + p.replace("./", ""));
   const hasRange = Boolean(e.request.headers.get("range"));
   const freshReq = shellPath && !url.search && !hasRange
@@ -57,7 +58,7 @@ self.addEventListener("fetch", e => {
       // cache.put gir jaye to bhi jawab nahi rukta
       if (res.ok && res.status === 200 && shellPath && !url.search && !hasRange) {
         const copy = res.clone();
-        const cacheKey = isRoot ? "./index.html" : e.request;
+        const cacheKey = isRoot ? "./index.html" : isWebsiteRoot ? "./website/index.html" : e.request;
         caches.open(CACHE).then(c => c.put(cacheKey, copy)).catch(() => {});
       }
       return res;

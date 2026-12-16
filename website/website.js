@@ -104,6 +104,18 @@ function renderTry(){
     (comment?'<div class="pv-comment"><b>'+escHtml(info.handle)+'</b> '+pvTags(sliceGraphemes(comment,500))+(graphemeOver(comment,500)?"…":"") /* Cycle 34 (850) */ /* Cycle 32 (801) */+'</div>':"");
   document.getElementById("try-count").innerHTML=countStatus||((overCap?"over 70,000":total.toLocaleString("en"))+" / "+lim.toLocaleString("en")+(isX?" weighted characters":" characters")+
     (total>lim?' <span class="over">'+(overCap?"far":(total-lim).toLocaleString("en"))+" over the limit, struck through in red</span>":""));
+  var meter=document.getElementById("try-meter"),fill=document.getElementById("try-meter-fill");
+  if(meter&&fill){
+    var pct=overCap?100:Math.min(100,Math.round((total/Math.max(1,lim))*100));
+    meter.setAttribute("aria-valuenow",String(pct));
+    meter.classList.toggle("is-warn",!overCap&&pct>=85&&total<=lim);
+    meter.classList.toggle("is-over",overCap||total>lim);
+    fill.setAttribute("data-dyn","width:"+pct+"%");
+    if(typeof DYN_ALLOWED_PROPS!=="undefined"&&DYN_ALLOWED_PROPS)applyDynEl(fill);
+  }
+  document.querySelectorAll("[data-try-platform]").forEach(function(btn){
+    btn.setAttribute("aria-pressed",String(btn.dataset.tryPlatform===info.name));
+  });
 }
 if(trySelect){
   // The directory links only carry a public platform name. Draft content stays in this tab.
@@ -113,6 +125,15 @@ if(trySelect){
     pvPlatform=requestedPlatform;
   }
   trySelect.addEventListener("change",function(){pvPlatform=trySelect.value;renderTry();});
+  document.querySelectorAll("[data-try-platform]").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      var target=btn.dataset.tryPlatform;
+      if(!POST_PLATFORMS.some(function(p){return p.name===target;}))return;
+      trySelect.value=target;
+      pvPlatform=target;
+      renderTry();
+    });
+  });
   // Browser history may restore the form after initialization.
   window.addEventListener("pageshow",function(){
     requestAnimationFrame(function(){pvPlatform=trySelect.value;renderTry();});
@@ -570,25 +591,37 @@ if (planControls) setupPlanEstimator(planControls);
 
 function setupClientExample(example) {
   const steps = [
-    ["1 of 4 · Draft", "The caption is ready for the client. Ask for feedback before setting a date.", "Request sample review"],
-    ["2 of 4 · In review", "The client can review the caption and request edits. For this example, approve the Friday launch.", "Approve sample draft"],
-    ["3 of 4 · Ready for Friday", "Approval does not publish the post. For manual handoff, copy it to Instagram and confirm it is live before marking it posted.", "Simulate manual posting"],
-    ["4 of 4 · Follow-up", "The studio recorded a manual post. Log the brand message separately in Outreach to see the first follow-up three days later.", "Restart example"]
+    ["1 of 4 · Draft", "The caption is ready for the client. Ask for feedback before setting a date.", "Request sample review", "Draft", "draft"],
+    ["2 of 4 · In review", "The client can review the caption and request edits. For this example, approve the Friday launch.", "Approve sample draft", "In review", "review"],
+    ["3 of 4 · Ready for Friday", "Approval does not publish the post. For manual handoff, copy it to Instagram and confirm it is live before marking it posted.", "Simulate manual posting", "Ready for Friday", "ready"],
+    ["4 of 4 · Follow-up", "The studio recorded a manual post. Log the brand message separately in Outreach to see the first follow-up three days later.", "Restart example", "Follow-up due", "posted"]
   ];
-  const [next,back]=example.querySelectorAll("button");
+  const next=example.querySelector(".sample-post .btn");
+  const back=example.querySelector(".sample-post .ghost");
+  const pill=example.querySelector("#sample-status-pill");
+  const items=[...example.querySelectorAll("ol li")];
   let index=0;
   function render(){
-    const [title,copy,action]=steps[index];
+    const [title,copy,action,pillLabel,pillState]=steps[index];
     example.querySelector("h3").textContent=title;
     example.querySelector("[aria-live] p").textContent=copy;
-    example.querySelectorAll("li").forEach((item,i)=>{
+    if(pill){pill.textContent=pillLabel;pill.dataset.state=pillState;}
+    items.forEach((item,i)=>{
       if(i===index)item.setAttribute("aria-current","step");
       else item.removeAttribute("aria-current");
+      if(i<index)item.dataset.stepState="done";
+      else delete item.dataset.stepState;
     });
     next.textContent=action;
     if(index===0 && document.activeElement===back)next.focus();
     back.hidden=index===0;
   }
+  items.forEach((item,i)=>{
+    item.tabIndex=0;
+    item.setAttribute("role","button");
+    item.addEventListener("click",()=>{index=i;render();});
+    item.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();index=i;render();}});
+  });
   next.onclick=()=>{index=(index+1)%steps.length;render();};
   back.onclick=()=>{index=Math.max(0,index-1);render();};
   render();

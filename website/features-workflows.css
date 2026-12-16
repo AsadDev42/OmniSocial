@@ -59,7 +59,7 @@
 }
 .workflow-guide .workflow-pane .proof-shot figcaption{padding-inline:var(--space-2)}
 @media(min-width:741px) and (min-height:520px){
-  .workflow-nav{position:sticky;inset-block-start:var(--space-4)}
+  .workflow-nav{position:sticky;inset-block-start:84px}
 }
 @media(max-width:920px){
   .workflow-guide .workflow-pane .workflow-content:has(figure){grid-template-columns:minmax(0,1fr)}

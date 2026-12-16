@@ -6,6 +6,7 @@ import {
   Color,
   DirectionalLight,
   EdgesGeometry,
+  Euler,
   ExtrudeGeometry,
   Float32BufferAttribute,
   Group,
@@ -29,36 +30,43 @@ import {
 } from 'three';
 
 const CHANNEL_PALETTE = [
-  { name: 'Instagram', light: '#c71f5a', dark: '#f45d92' },
-  { name: 'Facebook Page', light: '#1877f2', dark: '#529bf5' },
-  { name: 'Facebook Group', light: '#1877f2', dark: '#529bf5' },
-  { name: 'LinkedIn Profile', light: '#0a66c2', dark: '#4d9de8' },
-  { name: 'LinkedIn Page', light: '#0a66c2', dark: '#4d9de8' },
-  { name: 'YouTube', light: '#dc2626', dark: '#f87171' },
-  { name: 'TikTok', light: '#0d9488', dark: '#5eead4' },
-  { name: 'X', light: '#18181b', dark: '#e4e4e7' },
-  { name: 'Threads', light: '#27272a', dark: '#d4d4d8' },
-  { name: 'Pinterest', light: '#d90429', dark: '#fb7185' },
-  { name: 'Snapchat', light: '#ca8a04', dark: '#facc15' },
-  { name: 'WhatsApp Business', light: '#16a34a', dark: '#4ade80' },
-  { name: 'Telegram', light: '#0284c7', dark: '#38bdf8' },
-  { name: 'Discord', light: '#4f46e5', dark: '#818cf8' },
-  { name: 'Reddit', light: '#ea580c', dark: '#fb923c' },
-  { name: 'Google Business', light: '#2563eb', dark: '#60a5fa' },
-  { name: 'Bluesky', light: '#0085ff', dark: '#60a5fa' },
-  { name: 'Mastodon', light: '#6364ff', dark: '#a5b4fc' },
-  { name: 'Tumblr', light: '#334155', dark: '#94a3b8' },
+  { name: 'Instagram', light: '#c71f5a', dark: '#f45d92', note: '2,200-character preview, carousels and reels in Compose; direct delivery requires a verified provider.' },
+  { name: 'Facebook Page', light: '#1877f2', dark: '#529bf5', note: '63,206-character preview for page updates; schedule locally or connect a verified provider.' },
+  { name: 'Facebook Group', light: '#1877f2', dark: '#529bf5', note: '63,206-character preview; prepare drafts in Compose and publish manually inside the group.' },
+  { name: 'LinkedIn Profile', light: '#0a66c2', dark: '#4d9de8', note: '3,000-character preview with profile-specific caption overrides in Compose.' },
+  { name: 'LinkedIn Page', light: '#0a66c2', dark: '#4d9de8', note: '3,000-character preview with separate company page caption variants.' },
+  { name: 'YouTube', light: '#dc2626', dark: '#f87171', note: '5,000-character description preview plus separate YouTube video title field in Compose.' },
+  { name: 'TikTok', light: '#0d9488', dark: '#5eead4', note: '2,200-character caption preview and short-form reel readiness checks.' },
+  { name: 'X', light: '#18181b', dark: '#e4e4e7', note: '280 weighted characters using the exact X parser for links and emoji.' },
+  { name: 'Threads', light: '#27272a', dark: '#d4d4d8', note: '500-character preview for quick conversational posts and cross-post drafts.' },
+  { name: 'Pinterest', light: '#d90429', dark: '#fb7185', note: '500-character pin description preview alongside local media attachments.' },
+  { name: 'Snapchat', light: '#ca8a04', dark: '#facc15', note: '250-character caption preview for concise story and spotlight drafts.' },
+  { name: 'WhatsApp Business', light: '#16a34a', dark: '#4ade80', note: 'Messaging workflow — use the separate WhatsApp section and companion setup for live replies.' },
+  { name: 'Telegram', light: '#0284c7', dark: '#38bdf8', note: '4,096-character channel update preview in Compose and Queue.' },
+  { name: 'Discord', light: '#4f46e5', dark: '#818cf8', note: '2,000-character community update preview ready to copy or route via webhook.' },
+  { name: 'Reddit', light: '#ea580c', dark: '#fb923c', note: '40,000-character text preview; copy drafts and post manually in each subreddit.' },
+  { name: 'Google Business', light: '#2563eb', dark: '#60a5fa', note: '1,500-character local business update preview and schedule tracking.' },
+  { name: 'Bluesky', light: '#0085ff', dark: '#60a5fa', note: '300-character preview plus public profile lookup in Competitors.' },
+  { name: 'Mastodon', light: '#6364ff', dark: '#a5b4fc', note: '500-character default preview; check your instance limit before publishing.' },
+  { name: 'Tumblr', light: '#334155', dark: '#94a3b8', note: '4,096-character post and tag preview stored locally in your queue.' },
 ];
 
 const MODE_COPY = {
   calendar:
     'Week calendar view: seven scheduled days aligned in one local week, ready to move or reopen.',
   channels:
-    '19 channels view: one studio hub routing tailored captions and previews across every supported social destination.',
+    '19 channels view: click any channel chip below to spotlight its 3D node and inspect its preview limit.',
   queue:
     'Queue and review view: drafts step cleanly from Draft to Review, Ready, and manual handoff or connected delivery.',
   outreach:
     'Brand outreach view: tracked conversations orbit along Day 3 and Day 7 follow-up cadence rings without auto-sending.',
+};
+
+const MODE_CTA = {
+  calendar: { label: 'Open Calendar', href: '../index.html#calendar' },
+  channels: { label: 'Open Compose', href: '../index.html#composer' },
+  queue: { label: 'Open Post Queue', href: '../index.html#queue' },
+  outreach: { label: 'Open Outreach', href: '../index.html#outreach' },
 };
 
 function readPalette() {
@@ -119,14 +127,22 @@ function createGridGeometry(size, divisions) {
   return geo;
 }
 
+let webglSupportCached;
 function canUseWebGL() {
+  if (webglSupportCached !== undefined) return webglSupportCached;
   try {
     const test = document.createElement('canvas');
     const gl =
       test.getContext('webgl2', { powerPreference: 'high-performance' }) ||
       test.getContext('webgl');
-    return Boolean(gl);
+    webglSupportCached = Boolean(gl);
+    if (gl) {
+      const loseCtx = gl.getExtension('WEBGL_lose_context');
+      if (loseCtx) loseCtx.loseContext();
+    }
+    return webglSupportCached;
   } catch {
+    webglSupportCached = false;
     return false;
   }
 }
@@ -149,7 +165,8 @@ function disposeObjectTree(rootObj) {
 function initHeroBackdrop(canvas) {
   if (!canvas || !canUseWebGL()) return null;
   const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-  if (reducedQuery.matches) return null;
+  const desktopQuery = window.matchMedia('(min-width: 981px)');
+  if (reducedQuery.matches || !desktopQuery.matches) return null;
 
   const host = canvas.closest('.home-intro') || canvas.parentElement;
   if (!host) return null;
@@ -170,80 +187,59 @@ function initHeroBackdrop(canvas) {
   renderer.outputColorSpace = SRGBColorSpace;
 
   const scene = new Scene();
-  const camera = new PerspectiveCamera(38, 16 / 9, 0.1, 60);
-  camera.position.set(0, 1.1, 8.8);
+  const camera = new PerspectiveCamera(36, 16 / 9, 0.1, 60);
+  camera.position.set(0, 1.35, 9.2);
 
   const rootGroup = new Group();
   scene.add(rootGroup);
 
   const pal = readPalette();
 
-  const gridGeo = createGridGeometry(18, 16);
+  // Keep hero 3D strictly anchored along the lower horizon so headline copy stays 100% unobstructed.
+  const gridGeo = createGridGeometry(22, 18);
   const gridMat = new LineBasicMaterial({
     color: new Color(pal.grid),
     transparent: true,
-    opacity: pal.dark ? 0.28 : 0.42,
+    opacity: pal.dark ? 0.24 : 0.34,
   });
   const grid = new LineSegments(gridGeo, gridMat);
-  grid.position.set(0, -2.05, -2.6);
-  grid.rotation.x = 0.08;
+  grid.position.set(0, -2.42, -3.2);
+  grid.rotation.x = 0.06;
   rootGroup.add(grid);
 
-  const frameGeo = new BoxGeometry(1.15, 0.72, 0.04);
-  const edgeGeo = new EdgesGeometry(frameGeo);
-  const frameMat = new LineBasicMaterial({
-    color: new Color(pal.cardEdge),
-    transparent: true,
-    opacity: pal.dark ? 0.28 : 0.34,
-  });
-  const accentRingGeo = new TorusGeometry(1.65, 0.012, 8, 72);
-  const accentRingMat = new MeshStandardMaterial({
+  const arcGeo = new TorusGeometry(3.4, 0.012, 8, 96, Math.PI * 0.72);
+  const arcMat = new MeshStandardMaterial({
     color: new Color(pal.accent),
     roughness: 0.4,
     metalness: 0.1,
     transparent: true,
-    opacity: pal.dark ? 0.22 : 0.16,
+    opacity: pal.dark ? 0.22 : 0.15,
   });
 
-  const ambient = new AmbientLight(0xffffff, 1.1);
+  const ambient = new AmbientLight(0xffffff, 1.15);
   scene.add(ambient);
 
-  const ring = new Mesh(accentRingGeo, accentRingMat);
-  ring.position.set(-5.2, 2.0, -3.5);
-  ring.rotation.set(0.68, 0.42, 0.15);
-  rootGroup.add(ring);
+  const lowerArc = new Mesh(arcGeo, arcMat);
+  lowerArc.position.set(3.8, -2.3, -4.4);
+  lowerArc.rotation.set(Math.PI * 0.44, -0.2, 0.35);
+  rootGroup.add(lowerArc);
 
-  const frameSpecs = [
-    { x: -5.3, y: 1.9, z: -3.2, rx: 0.2, ry: 0.35, phase: 0.2 },
-    { x: -4.8, y: -1.65, z: -2.8, rx: -0.15, ry: 0.25, phase: 1.4 },
-    { x: 4.8, y: 1.75, z: -3.2, rx: 0.18, ry: -0.32, phase: 2.3 },
-    { x: 4.5, y: -1.45, z: -2.7, rx: -0.2, ry: -0.28, phase: 3.5 },
-    { x: 0.2, y: 2.45, z: -4.0, rx: 0.14, ry: 0.08, phase: 4.7 },
-  ];
-  const frames = frameSpecs.map((spec) => {
-    const line = new LineSegments(edgeGeo, frameMat);
-    line.position.set(spec.x, spec.y, spec.z);
-    line.rotation.set(spec.rx, spec.ry, 0);
-    rootGroup.add(line);
-    return { line, spec };
-  });
-
-  const dotCount = 18;
-  const dotGeo = new SphereGeometry(0.036, 10, 8);
+  const dotCount = 12;
+  const dotGeo = new SphereGeometry(0.032, 10, 8);
   const dotMat = new MeshStandardMaterial({
     color: new Color(pal.accent),
     roughness: 0.35,
     metalness: 0.1,
     transparent: true,
-    opacity: pal.dark ? 0.55 : 0.45,
+    opacity: pal.dark ? 0.36 : 0.28,
   });
   const dots = new InstancedMesh(dotGeo, dotMat, dotCount);
   const dotDummy = new Object3D();
   const dotSeeds = Array.from({ length: dotCount }, (_, i) => ({
-    x: ((i % 6) - 2.5) * 1.9 + (i % 2 === 0 ? -0.3 : 0.35),
-    y: (Math.floor(i / 6) - 1) * 1.35 + (i % 3 === 0 ? 0.25 : -0.2),
-    z: -2.2 - (i % 4) * 0.55,
-    phase: i * 0.61,
+    x: ((i % 6) - 2.5) * 2.1 + (i % 2 === 0 ? -0.35 : 0.4),
+    y: -1.95 - (i % 3) * 0.26,
+    z: -2.6 - (i % 4) * 0.55,
+    phase: i * 0.73,
   }));
   rootGroup.add(dots);
 
@@ -260,7 +256,7 @@ function initHeroBackdrop(canvas) {
   let curPy = 0;
 
   function resize() {
-    if (disposed) return;
+    if (disposed || !desktopQuery.matches) return;
     const rect = host.getBoundingClientRect();
     const w = Math.max(1, Math.round(rect.width));
     const h = Math.max(1, Math.round(rect.height));
@@ -277,39 +273,30 @@ function initHeroBackdrop(canvas) {
     if (disposed) return;
     const p = readPalette();
     gridMat.color.set(p.grid);
-    gridMat.opacity = p.dark ? 0.28 : 0.42;
-    frameMat.color.set(p.cardEdge);
-    frameMat.opacity = p.dark ? 0.28 : 0.34;
-    accentRingMat.color.set(p.accent);
-    accentRingMat.opacity = p.dark ? 0.22 : 0.16;
+    gridMat.opacity = p.dark ? 0.24 : 0.34;
+    arcMat.color.set(p.accent);
+    arcMat.opacity = p.dark ? 0.22 : 0.15;
     dotMat.color.set(p.accent);
-    dotMat.opacity = p.dark ? 0.42 : 0.34;
+    dotMat.opacity = p.dark ? 0.36 : 0.28;
   }
 
   function renderFrame(dt) {
     elapsed += dt;
-    curPx = MathUtils.damp(curPx, targetPx, 3.2, dt);
-    curPy = MathUtils.damp(curPy, targetPy, 3.2, dt);
+    curPx = MathUtils.damp(curPx, targetPx, 3.0, dt);
+    curPy = MathUtils.damp(curPy, targetPy, 3.0, dt);
 
-    rootGroup.rotation.y = curPx * 0.14;
-    rootGroup.rotation.x = curPy * 0.08;
-    ring.rotation.z = 0.15 + elapsed * 0.12;
-    ring.position.y = 2.0 + Math.sin(elapsed * 0.7) * 0.1;
-
-    for (let i = 0; i < frames.length; i++) {
-      const { line, spec } = frames[i];
-      line.position.y = spec.y + Math.sin(elapsed * 0.65 + spec.phase) * 0.14;
-      line.rotation.y = spec.ry + Math.sin(elapsed * 0.4 + spec.phase) * 0.09;
-    }
+    rootGroup.rotation.y = curPx * 0.08;
+    rootGroup.rotation.x = curPy * 0.04;
+    lowerArc.rotation.z = 0.35 + Math.sin(elapsed * 0.35) * 0.12;
 
     for (let i = 0; i < dotCount; i++) {
       const s = dotSeeds[i];
       dotDummy.position.set(
-        s.x + Math.cos(elapsed * 0.35 + s.phase) * 0.12,
-        s.y + Math.sin(elapsed * 0.55 + s.phase) * 0.14,
+        s.x + Math.cos(elapsed * 0.3 + s.phase) * 0.12,
+        s.y + Math.sin(elapsed * 0.5 + s.phase) * 0.09,
         s.z
       );
-      const scale = 0.85 + 0.25 * Math.sin(elapsed * 1.1 + s.phase);
+      const scale = 0.85 + 0.22 * Math.sin(elapsed * 1.0 + s.phase);
       dotDummy.scale.setScalar(scale);
       dotDummy.updateMatrix();
       dots.setMatrixAt(i, dotDummy.matrix);
@@ -320,7 +307,7 @@ function initHeroBackdrop(canvas) {
   }
 
   function loop(now) {
-    if (disposed || !inView || document.hidden || reducedQuery.matches) {
+    if (disposed || !inView || document.hidden || reducedQuery.matches || !desktopQuery.matches) {
       rafId = 0;
       return;
     }
@@ -331,7 +318,7 @@ function initHeroBackdrop(canvas) {
   }
 
   function kick() {
-    if (disposed || rafId || !inView || document.hidden || reducedQuery.matches) return;
+    if (disposed || rafId || !inView || document.hidden || reducedQuery.matches || !desktopQuery.matches) return;
     lastMs = performance.now();
     rafId = window.requestAnimationFrame(loop);
   }
@@ -366,13 +353,16 @@ function initHeroBackdrop(canvas) {
   const onVisibility = () => {
     if (!document.hidden && inView) kick();
   };
-  const onReducedChange = () => {
-    if (reducedQuery.matches && rafId) {
-      window.cancelAnimationFrame(rafId);
-      rafId = 0;
+  const onQueryChange = () => {
+    if (reducedQuery.matches || !desktopQuery.matches) {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
       canvas.hidden = true;
-    } else if (!reducedQuery.matches) {
+    } else {
       canvas.hidden = false;
+      resize();
       kick();
     }
   };
@@ -384,7 +374,8 @@ function initHeroBackdrop(canvas) {
   host.addEventListener('pointermove', onPointerMove, { passive: true });
   host.addEventListener('pointerleave', onPointerLeave, { passive: true });
   document.addEventListener('visibilitychange', onVisibility);
-  if (reducedQuery.addEventListener) reducedQuery.addEventListener('change', onReducedChange);
+  if (reducedQuery.addEventListener) reducedQuery.addEventListener('change', onQueryChange);
+  if (desktopQuery.addEventListener) desktopQuery.addEventListener('change', onQueryChange);
   canvas.addEventListener('webglcontextlost', onContextLost);
 
   function cleanup() {
@@ -397,10 +388,10 @@ function initHeroBackdrop(canvas) {
     host.removeEventListener('pointermove', onPointerMove);
     host.removeEventListener('pointerleave', onPointerLeave);
     document.removeEventListener('visibilitychange', onVisibility);
-    if (reducedQuery.removeEventListener) reducedQuery.removeEventListener('change', onReducedChange);
+    if (reducedQuery.removeEventListener) reducedQuery.removeEventListener('change', onQueryChange);
+    if (desktopQuery.removeEventListener) desktopQuery.removeEventListener('change', onQueryChange);
     canvas.removeEventListener('webglcontextlost', onContextLost);
     disposeObjectTree(scene);
-    frameGeo.dispose();
     renderer.dispose();
   }
 
@@ -420,7 +411,9 @@ function initStudioStage(root) {
   const canvas = root.querySelector('#studio-3d-canvas');
   const toggleBtn = root.querySelector('#studio-3d-toggle');
   const statusEl = root.querySelector('#studio-3d-status');
+  const ctaEl = root.querySelector('#studio-3d-cta');
   const modeButtons = Array.from(root.querySelectorAll('[data-stage-mode]'));
+  const channelButtons = Array.from(root.querySelectorAll('[data-stage-channel]'));
   if (!viewport || !canvas) return null;
 
   let renderer;
@@ -443,6 +436,7 @@ function initStudioStage(root) {
   const scene = new Scene();
   const camera = new PerspectiveCamera(36, 16 / 10, 0.1, 80);
   const cameraTarget = new Vector3(0, 0.05, 0);
+  const cameraLookCur = new Vector3(0, 0.05, 0);
   camera.position.set(0, 2.3, 8.8);
   camera.lookAt(cameraTarget);
 
@@ -526,12 +520,14 @@ function initStudioStage(root) {
     transparent: true,
     opacity: pal.dark ? 0.65 : 0.85,
   });
+  const innerRailEuler = new Euler(Math.PI / 2 - 0.22, 0.16, 0);
+  const outerRailEuler = new Euler(Math.PI / 2 + 0.18, -0.2, 0);
   const innerRail = new Mesh(innerRailGeo, railMat);
-  innerRail.rotation.set(Math.PI / 2 - 0.22, 0.16, 0);
+  innerRail.rotation.copy(innerRailEuler);
   world.add(innerRail);
 
   const outerRail = new Mesh(outerRailGeo, railMat);
-  outerRail.rotation.set(Math.PI / 2 + 0.18, -0.2, 0);
+  outerRail.rotation.copy(outerRailEuler);
   world.add(outerRail);
 
   const CARD_COUNT = 7;
@@ -562,6 +558,19 @@ function initStudioStage(root) {
   });
   const channelNodes = new InstancedMesh(nodeGeo, nodeMat, CHANNEL_COUNT);
   world.add(channelNodes);
+
+  // Spotlight halo framing a selected channel satellite node.
+  const haloGeo = new TorusGeometry(0.32, 0.022, 12, 48);
+  const haloMat = new MeshStandardMaterial({
+    color: new Color(pal.accent),
+    roughness: 0.2,
+    metalness: 0.15,
+    transparent: true,
+    opacity: 0.92,
+  });
+  const selectedHalo = new Mesh(haloGeo, haloMat);
+  selectedHalo.visible = false;
+  world.add(selectedHalo);
 
   const filamentPositions = new Float32Array(CHANNEL_COUNT * 2 * 3);
   const filamentGeo = new BufferGeometry();
@@ -597,8 +606,10 @@ function initStudioStage(root) {
   const scratchColor = new Color();
   const camTargetPos = new Vector3(0, 2.3, 8.8);
   const barOffset = new Vector3();
+  const beadPos = new Vector3();
 
   let currentMode = 'calendar';
+  let selectedChannel = -1;
   const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   let paused = reducedQuery.matches;
   let inView = true;
@@ -721,6 +732,12 @@ function initStudioStage(root) {
       channelNodes.setColorAt(i, scratchColor);
     }
     if (channelNodes.instanceColor) channelNodes.instanceColor.needsUpdate = true;
+    if (selectedChannel >= 0 && selectedChannel < CHANNEL_COUNT) {
+      const activeHex = isDark
+        ? CHANNEL_PALETTE[selectedChannel].dark
+        : CHANNEL_PALETTE[selectedChannel].light;
+      haloMat.color.set(activeHex);
+    }
   }
 
   function applyTheme() {
@@ -742,6 +759,7 @@ function initStudioStage(root) {
     cardMat.color.set(p.cardFace);
     barMat.color.set(p.accent);
     beadMat.color.set(p.accent);
+    haloMat.color.set(p.accent);
     filamentMat.color.set(p.filament);
     filamentMat.opacity = p.dark ? 0.55 : 0.52;
     syncChannelColors(p.dark);
@@ -758,9 +776,55 @@ function initStudioStage(root) {
     );
   }
 
+  function syncModeCta(mode) {
+    if (!ctaEl || !MODE_CTA[mode]) return;
+    const spec = MODE_CTA[mode];
+    ctaEl.setAttribute('href', spec.href);
+    const labelSpan = ctaEl.querySelector('.studio-3d-cta-label');
+    if (labelSpan) labelSpan.textContent = spec.label;
+    else ctaEl.textContent = spec.label;
+  }
+
+  function highlightChannel(index) {
+    const next = typeof index === 'number' && index >= 0 && index < CHANNEL_COUNT
+      ? (selectedChannel === index ? -1 : index)
+      : -1;
+    selectedChannel = next;
+    for (const btn of channelButtons) {
+      const idx = Number(btn.dataset.stageChannel);
+      btn.setAttribute('aria-pressed', String(idx === selectedChannel));
+    }
+    const isDark = document.documentElement.dataset.theme === 'dark';
+    if (selectedChannel >= 0) {
+      const ch = CHANNEL_PALETTE[selectedChannel];
+      selectedHalo.visible = true;
+      haloMat.color.set(isDark ? ch.dark : ch.light);
+      if (statusEl) {
+        statusEl.textContent = `${ch.name}: ${ch.note}`;
+      }
+      if (ctaEl) {
+        const href = ch.name === 'WhatsApp Business' ? '../index.html#whatsapp' : '../index.html#composer';
+        const label = ch.name === 'WhatsApp Business' ? 'Open WhatsApp' : `Preview ${ch.name}`;
+        ctaEl.setAttribute('href', ch.name === 'WhatsApp Business' ? href : `./?preview=${encodeURIComponent(ch.name === 'X' ? 'X (Twitter)' : ch.name === 'Telegram' ? 'Telegram Channel' : ch.name === 'Google Business' ? 'Google Business Profile' : ch.name)}#try-form`);
+        const labelSpan = ctaEl.querySelector('.studio-3d-cta-label');
+        if (labelSpan) labelSpan.textContent = label;
+      }
+    } else {
+      selectedHalo.visible = false;
+      if (statusEl) statusEl.textContent = MODE_COPY[currentMode];
+      syncModeCta(currentMode);
+    }
+    if (paused) renderSingleFrame(0);
+  }
+
   function setMode(nextMode, snapImmediate) {
     if (!MODE_COPY[nextMode]) return;
     currentMode = nextMode;
+    selectedChannel = -1;
+    selectedHalo.visible = false;
+    for (const btn of channelButtons) {
+      btn.setAttribute('aria-pressed', 'false');
+    }
     for (const btn of modeButtons) {
       const on = btn.dataset.stageMode === nextMode;
       btn.setAttribute('aria-pressed', String(on));
@@ -768,6 +832,7 @@ function initStudioStage(root) {
     if (statusEl) {
       statusEl.textContent = MODE_COPY[nextMode];
     }
+    syncModeCta(nextMode);
     if (snapImmediate || paused) {
       computeTargets(currentMode, elapsed);
       for (let i = 0; i < CARD_COUNT; i++) {
@@ -778,7 +843,8 @@ function initStudioStage(root) {
         nodeCurPos[i].copy(nodeTargetPos[i]);
       }
       camera.position.copy(camTargetPos);
-      camera.lookAt(cameraTarget);
+      cameraLookCur.copy(cameraTarget);
+      camera.lookAt(cameraLookCur);
       renderSingleFrame(0);
     }
   }
@@ -800,7 +866,20 @@ function initStudioStage(root) {
     camera.position.x = step > 0 ? MathUtils.damp(camera.position.x, camTargetPos.x, 4.2, step) : camTargetPos.x;
     camera.position.y = step > 0 ? MathUtils.damp(camera.position.y, camTargetPos.y, 4.2, step) : camTargetPos.y;
     camera.position.z = step > 0 ? MathUtils.damp(camera.position.z, camTargetPos.z, 4.2, step) : camTargetPos.z;
-    camera.lookAt(cameraTarget);
+
+    if (selectedChannel >= 0 && selectedChannel < CHANNEL_COUNT) {
+      const focusNode = nodeCurPos[selectedChannel];
+      const aimX = MathUtils.clamp(focusNode.x * 0.22, -0.75, 0.75);
+      const aimY = MathUtils.clamp(focusNode.y * 0.22 + 0.05, -0.45, 0.65);
+      cameraLookCur.x = step > 0 ? MathUtils.damp(cameraLookCur.x, aimX, 5.0, step) : aimX;
+      cameraLookCur.y = step > 0 ? MathUtils.damp(cameraLookCur.y, aimY, 5.0, step) : aimY;
+      cameraLookCur.z = 0;
+    } else {
+      cameraLookCur.x = step > 0 ? MathUtils.damp(cameraLookCur.x, cameraTarget.x, 5.0, step) : cameraTarget.x;
+      cameraLookCur.y = step > 0 ? MathUtils.damp(cameraLookCur.y, cameraTarget.y, 5.0, step) : cameraTarget.y;
+      cameraLookCur.z = 0;
+    }
+    camera.lookAt(cameraLookCur);
 
     coreGroup.position.y = Math.sin(elapsed * 1.1) * 0.08;
     coreGroup.rotation.y = Math.sin(elapsed * 0.55) * 0.24;
@@ -847,8 +926,11 @@ function initStudioStage(root) {
       }
       scratchDummy.position.copy(nodeCurPos[i]);
       scratchDummy.rotation.set(elapsed * 0.4 + i, elapsed * 0.35 + i, 0);
-      const pulse = currentMode === 'channels' ? 1.15 : 0.92;
-      scratchDummy.scale.setScalar(pulse);
+      let scale = currentMode === 'channels' ? 1.15 : 0.92;
+      if (selectedChannel >= 0) {
+        scale = i === selectedChannel ? 1.72 + Math.sin(elapsed * 3.5) * 0.12 : 0.72;
+      }
+      scratchDummy.scale.setScalar(scale);
       scratchDummy.updateMatrix();
       channelNodes.setMatrixAt(i, scratchDummy.matrix);
 
@@ -863,17 +945,23 @@ function initStudioStage(root) {
     channelNodes.instanceMatrix.needsUpdate = true;
     filamentAttr.needsUpdate = true;
 
+    if (selectedChannel >= 0 && selectedChannel < CHANNEL_COUNT) {
+      selectedHalo.visible = true;
+      selectedHalo.position.copy(nodeCurPos[selectedChannel]);
+      selectedHalo.rotation.set(elapsed * 1.1, elapsed * 1.4, 0);
+    } else {
+      selectedHalo.visible = false;
+    }
+
     for (let i = 0; i < BEAD_COUNT; i++) {
       const outer = i >= 6;
       const r = outer ? 3.45 : 2.45;
-      const tiltX = outer ? 0.18 : -0.22;
       const speed = outer ? -0.42 : 0.62;
-      const a = (i / 6) * Math.PI * 2 + elapsed * speed;
-      scratchDummy.position.set(
-        Math.cos(a) * r,
-        Math.sin(a) * r * Math.sin(tiltX),
-        Math.sin(a) * r * Math.cos(tiltX)
-      );
+      const a = ((i % 6) / 6) * Math.PI * 2 + elapsed * speed;
+      beadPos
+        .set(Math.cos(a) * r, Math.sin(a) * r, 0)
+        .applyEuler(outer ? outerRailEuler : innerRailEuler);
+      scratchDummy.position.copy(beadPos);
       scratchDummy.rotation.set(0, 0, 0);
       scratchDummy.scale.setScalar(1);
       scratchDummy.updateMatrix();
@@ -955,6 +1043,12 @@ function initStudioStage(root) {
     return { btn, fn };
   });
 
+  const onChannelClicks = channelButtons.map((btn) => {
+    const fn = () => highlightChannel(Number(btn.dataset.stageChannel));
+    btn.addEventListener('click', fn);
+    return { btn, fn };
+  });
+
   const onToggle = () => {
     paused = !paused;
     updatePauseButton();
@@ -1019,6 +1113,7 @@ function initStudioStage(root) {
     io.disconnect();
     mo.disconnect();
     for (const { btn, fn } of onModeClicks) btn.removeEventListener('click', fn);
+    for (const { btn, fn } of onChannelClicks) btn.removeEventListener('click', fn);
     if (toggleBtn) toggleBtn.removeEventListener('click', onToggle);
     canvas.removeEventListener('pointerdown', onPointerDown);
     canvas.removeEventListener('pointermove', onPointerMove);
@@ -1043,9 +1138,11 @@ function initStudioStage(root) {
 
   return {
     setMode,
+    highlightChannel,
     cleanup,
     getState: () => ({
       mode: currentMode,
+      selectedChannel,
       paused,
       calls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,
@@ -1058,10 +1155,11 @@ function mountAll() {
   const stageRoot = document.getElementById('studio-3d');
   const hero = initHeroBackdrop(heroCanvas);
   const stage = initStudioStage(stageRoot);
+  window.OmniThreeStage.instance = { hero, stage };
   return { hero, stage };
 }
 
-window.OmniThreeStage = { version: '1.0.0', mountAll };
+window.OmniThreeStage = { version: '1.1.0', mountAll, instance: null };
 
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', mountAll, { once: true });
