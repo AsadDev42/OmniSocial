@@ -1054,7 +1054,7 @@ function renderNavCounts(){
 }
 
 let currentSection="dashboard", connectionScope=null, openedSetupFor="", inviteCopyRecovery=null;
-let inboxCaptureVisit=0;
+let inboxCaptureVisit=0, calendarRouteVisit=0;
 function cleanConnectionScope(scope){
   if(!scope||typeof scope.handle!=="string"||!Object.hasOwn(LIMITS,scope.platform)||
     !normHandle(scope.handle)||charCount(scope.handle)>120||hasBadChars(scope.handle)||badHandleShape(scope.handle))return null;
@@ -1332,6 +1332,7 @@ function openSection(name,{mode="push",scroll=true,queueScope=null,accountScope=
   closeInviteCopyRecovery();
   if(name!=="accounts")document.getElementById("account-add-dialog")?.close();
   const page=needsWorkspaceSetup(name)?"entry":name;
+  if(currentSection==="calendar"||page==="calendar")calendarRouteVisit++;
   if(currentSection==="inbox"&&page!=="inbox")inboxCaptureVisit++;
   if(currentSection==="queue"&&page!=="queue")resetClientReviewView();
   if(name==="inbox"&&page==="entry"&&manualInboxBlock())clearBlockedInboxSurface();
@@ -4128,7 +4129,12 @@ async function delPost(id){const i=posts.findIndex(x=>x.id===id);if(i<0)return;
   };
   toast("Post deleted.",undo);}
 
-let calOffset=0,calView="month",calWeekOffset=0;
+let calAnchor="",calView="month";
+const calendarDate=()=>calAnchor||karachiDate();
+function calendarActionContext(){
+  if(currentSection!=="calendar"||!document.getElementById("s-calendar").classList.contains("active"))return "";
+  return JSON.stringify([calendarRouteVisit,calView,calendarDate(),document.getElementById("cal-workspace").value]);
+}
 function setCalView(v){calView=v;
   document.getElementById("cal-view-month").setAttribute("aria-pressed",String(v==="month"));
   document.getElementById("cal-view-week").setAttribute("aria-pressed",String(v==="week"));
@@ -4136,12 +4142,23 @@ function setCalView(v){calView=v;
   document.getElementById("cal-next").textContent=v==="week"?"Next week":"Next month";
   renderCal();}
 function calMove(d){
-  /* Cycle 37 (907): calendar had mein rehta hai, saal 0000-9999
-     se bahar ja kar tareekh kharab shakl mein nahi banti */
-  if(calView==="week")calWeekOffset=d===0?0:Math.max(-520,Math.min(520,calWeekOffset+d));
-  else calOffset=d===0?0:Math.max(-120,Math.min(120,calOffset+d));
-  renderCal();}
+  const today=karachiDate();
+  if(d===0)calAnchor="";
+  else if(calView==="week"){
+    const next=addDaysISO(calendarDate(),d*7),limit=addDaysISO(today,(d>0?1:-1)*520*7);
+    if(next&&(!limit||(d>0?next<=limit:next>=limit)))calAnchor=next;
+  }else{
+    const month=new Date(calendarDate().slice(0,7)+"-01T12:00:00Z"),[year,m]=today.split("-").map(Number);
+    month.setUTCMonth(month.getUTCMonth()+d);
+    const next=month.toISOString().slice(0,10);
+    const distance=(month.getUTCFullYear()-year)*12+(month.getUTCMonth()+1-m);
+    if(validDate(next)&&Math.abs(distance)<=120)calAnchor=next;
+  }
+  renderCal();
+}
 async function calDay(ds,queueScope=null){
+  const calendarContext=queueScope?"":calendarActionContext();
+  if(!queueScope&&!calendarContext)return;
   const queueDayIsCurrent=()=>currentSection==="queue"&&queueScope.date===ds
     &&queueEntryMatches(queueScope)&&queueEntryMatches(history.state?.omniQueue)
     &&!needsWorkspaceSetup("composer");
@@ -4153,7 +4170,7 @@ async function calDay(ds,queueScope=null){
       return toast("Finish saving the current edit in Compose before starting a new post.");
   }
   const readDraft=()=>editId?preEditDraft:collectComposerDraft();
-  const current=readDraft(),editing=editId,session=queueScope?personalSyncScope():"";
+  const current=readDraft(),editing=editId,session=personalSyncScope();
   // Compare strings directly, not by serializing a potentially large file.
   const sameDraft=(before,after)=>before===after||!!before&&!!after
     &&Object.keys(before).length===Object.keys(after).length
@@ -4177,7 +4194,10 @@ async function calDay(ds,queueScope=null){
   const scopeDiff=hasDraft&&!!scope&&selectedWorkspace!==draftWorkspace;
   const tz=destination?.tz||store.get("sm-tz","Asia/Karachi");
   const guard=()=>{
-    if(!queueScope)return true;
+    if(!queueScope){
+      if(calendarContext===calendarActionContext()&&session===personalSyncScope()&&editId===editing)return true;
+      toast("Calendar changed. No draft date was changed.");return false;
+    }
     if(!queueDayIsCurrent()||session!==personalSyncScope()||editId!==editing||addPostBusy||
       savedComposerCaches.has(editId)||!sameDraft(current,readDraft())||!sameDraft(savedDestination,readDestination())){
       stale();return false;
@@ -4257,6 +4277,7 @@ function calCell(ds,d,extra){
   }
   const chip=p=>{
     const caption=effectiveVariant(p),short=sliceChars(caption,60),schedule=scheduleLabel(p);
+    const status=STATUS_LABEL[p.status]||"Unknown status";
     const peers=groups.get(chipKey(p));
     const account=p.account?accountDisplayName(p.account):"No account";
     const repeated=peers.filter(other=>searchFold(accountDisplayName(other.account||"No account"))===searchFold(account)).length>1;
@@ -4265,7 +4286,7 @@ function calCell(ds,d,extra){
     const mediaTag=Array.isArray(p.media_items)&&p.media_items.length>1?`<span class="cal-media-tag">${p.media_items.length} slides</span>`
       :/^data:video\//i.test(p.media||"")?'<span class="cal-media-tag">Vid</span>'
       :(p.media?'<span class="cal-media-tag">Img</span>':"");
-    return `<button type="button" class="chip day-post" draggable="${canDragCalendarPost(p)}" data-post-id="${numId(p.id)}" title="${esc(identity?schedule+" · "+identity:schedule)}" aria-label="Open ${esc(p.platform)} post: ${esc(short)} · ${esc(schedule)}${identity?" · "+esc(identity):""}" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'><span class="cal-caption">${esc(short)}${charCount(caption)>60?"…":""}</span><span class="cal-post-meta"><span class="cal-status ${esc(p.status)}" aria-hidden="true"></span>${esc(p.time||"09:00")} · <b class="cal-plat">${esc(p.platform)}</b>${mediaTag}</span>${identity?'<span class="cal-post-identity">'+esc(identity)+'</span>':""}</button>`;
+    return `<button type="button" class="chip day-post" draggable="${canDragCalendarPost(p)}" data-post-id="${numId(p.id)}" title="${esc([status,schedule,identity].filter(Boolean).join(" · "))}" aria-label="Open ${esc(p.platform)} post: ${esc(short)} · ${esc(status)} · ${esc(schedule)}${identity?" · "+esc(identity):""}" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'><span class="cal-caption">${esc(short)}${charCount(caption)>60?"…":""}</span><span class="cal-post-meta"><b class="cal-post-state">${esc(status)}</b> · ${esc(p.time||"09:00")} · <b class="cal-plat">${esc(p.platform)}</b>${mediaTag}</span>${identity?'<span class="cal-post-identity">'+esc(identity)+'</span>':""}</button>`;
   };
 
   const weekday=calView==="week"?new Date(ds+"T12:00:00Z").toLocaleDateString("en",{weekday:"long",timeZone:"UTC"}):"";
@@ -4287,26 +4308,27 @@ function renderCal(){
     const cur=wsSel.value;
     wsSel.innerHTML='<option value="">All posts</option><option value="personal">Personal posts</option>'+[...seen].map(([v,l])=>`<option value="${esc(v)}">Team: ${esc(l)}</option>`).join("");
     wsSel.value=[...wsSel.options].some(o=>o.value===cur)?cur:"";}
+  const anchor=calendarDate();
   if(calView==="week"){
-    /* Cycle 24 (639): hafta Karachi aaj se khulta hai, device ghari se nahi */
-    const kParts=karachiDate().split("-").map(Number);
-    const monday=new Date(kParts[0],kParts[1]-1,kParts[2]);
-    monday.setDate(monday.getDate()-((monday.getDay()+6)%7)+calWeekOffset*7);
-    const days=[...Array(7)].map((_,i)=>{const d=new Date(monday);d.setDate(d.getDate()+i);return d;});
-    const acrossYear=days[0].getFullYear()!==days[6].getFullYear();
-    document.getElementById("cal-title").textContent=
-      days[0].toLocaleDateString("en",{day:"numeric",month:"long",...(acrossYear?{year:"numeric"}:{})})+" to "+
-      days[6].toLocaleDateString("en",{day:"numeric",month:"long",year:"numeric"})+
+    // Civil dates follow Karachi's Today, not the browser's clock or DST.
+    const weekday=new Date(anchor+"T12:00:00Z").getUTCDay();
+    const monday=addDaysISO(anchor,-((weekday+6)%7))||anchor;
+    const days=[...Array(7)].map((_,i)=>addDaysISO(monday,i)).filter(Boolean);
+    const last=days[days.length-1],acrossYear=monday.slice(0,4)!==last.slice(0,4);
+    const label=(day,year)=>new Date(day+"T12:00:00Z").toLocaleDateString("en",{
+      day:"numeric",month:"long",timeZone:"UTC",...(year?{year:"numeric"}:{})
+    });
+    document.getElementById("cal-title").textContent=label(monday,acrossYear)+" to "+label(last,true)+
       ". Dates follow each post’s time zone. Today uses Karachi time.";
     cal.innerHTML=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=>`<div class="head">${d}</div>`).join("")+
-      days.map(d=>calCell(localDate(d),d.getDate())).join("");
+      days.map(ds=>calCell(ds,+ds.slice(-2))).join("");
     wireCalDrag();return;
   }
-  const kParts=karachiDate().split("-").map(Number); /* Cycle 24 (639) */
-  const now=new Date(kParts[0],kParts[1]-1,1);now.setMonth(now.getMonth()+calOffset);
-  const y=now.getFullYear(),m=now.getMonth();
-  document.getElementById("cal-title").textContent=now.toLocaleString("en",{month:"long",year:"numeric"})+". Dates follow each post’s time zone. Today uses Karachi time.";
-  const first=(new Date(y,m,1).getDay()+6)%7,days=new Date(y,m+1,0).getDate(); /* Cycle 14 (388): mahina bhi Monday se, haftay jaisa */
+  const now=new Date(anchor.slice(0,7)+"-01T12:00:00Z");
+  const y=now.getUTCFullYear(),m=now.getUTCMonth(),last=new Date(now);
+  last.setUTCMonth(m+1,0);
+  document.getElementById("cal-title").textContent=now.toLocaleString("en",{month:"long",year:"numeric",timeZone:"UTC"})+". Dates follow each post’s time zone. Today uses Karachi time.";
+  const first=(now.getUTCDay()+6)%7,days=last.getUTCDate();
   let html=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=>`<div class="head">${d}</div>`).join("");
   for(let i=0;i<first;i++)html+='<div class="day blank"></div>';
   for(let d=1;d<=days;d++){
@@ -4331,11 +4353,15 @@ function wireCalDrag(){
       const id=dragCalId;dragCalId=null;if(id===null)return;
       const p=posts.find(x=>x.id===id),target=day.dataset.date;
       if(!canDragCalendarPost(p)||!validDate(target)||p.date===target)return; /* Cycle 10 (283): team/posted dates require explicit editing. */
-      const oldDate=p.date,oldStatus=p.status;
+      const oldDate=p.date,oldStatus=p.status,context=calendarActionContext(),session=personalSyncScope();
+      if(!context)return;
       const issue=clockProblem({...p,date:target});
       if(oldStatus==="ready"&&issue)return toast(issue);
       if(oldStatus==="ready"&&postDueMs({...p,date:target})<=Date.now()
-        &&!(await askConfirm("This time has passed. Moving this ready post makes it due immediately. Change the date?",{safeDefault:true})))return; /* Cycle 28 (730) */
+        &&!(await askConfirm("This time has passed. Moving this ready post to "+target+" ("+
+          scheduleLabel({...p,date:target})+") makes it due immediately. Change the date?",{safeDefault:true})))return; /* Cycle 28 (730) */
+      if(context!==calendarActionContext()||session!==personalSyncScope())
+        return toast("Calendar changed. No post was moved.");
       if(posts.find(x=>x.id===id)!==p||p.date!==oldDate||p.status!==oldStatus)return;
       if(!personalQueueWriteAllowed())return;
       const oldHistory=p.history;

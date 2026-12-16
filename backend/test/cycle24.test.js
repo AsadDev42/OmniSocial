@@ -251,7 +251,15 @@ test('Cycle24 636/637: posted retry wahi, delete par email peeche nahi', async (
 
 test('Cycle24 638-646: tool sach, Karachi tareekh, had aik jaisi', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  for (const marker of ['Cycle 24 (639)', 'Cycle 24 (640)',
+  const calendarMove = app.slice(app.indexOf('function calMove(d)'), app.indexOf('async function calDay('));
+  const calendar = app.slice(app.indexOf('function renderCal()'), app.indexOf('let dragCalId'));
+  assert.match(app, /const karachiDate=\(\)=>todayInTz\("Asia\/Karachi"\)/,
+    'Today uses Karachi irrespective of the device timezone');
+  assert.match(app, /const calendarDate=\(\)=>calAnchor\|\|karachiDate\(\)/,
+    'Calendar defaults to that same Karachi date');
+  assert.match(calendarMove, /if\(d===0\)calAnchor=""/, 'Today clears the browsed date');
+  assert.match(calendar, /const anchor=calendarDate\(\)/, 'Both Calendar views render from the shared anchor');
+  for (const marker of ['Cycle 24 (640)',
     'Cycle 24 (641)', 'Cycle 24 (642)', 'Cycle 24 (644)',
     'Cycle 24 (645)', 'Cycle 24 (646)']) {
     assert.ok(app.includes(marker), marker + ' tool mein hai');

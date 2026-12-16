@@ -240,7 +240,14 @@ test('Cycle14 382/384-392: tool, MCP aur env fix mojood hain', () => {
   const env = fs.readFileSync(path.join(root, 'backend', '.env.example'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.ok(appJs.includes('Cycle 14 (385)') && appJs.includes('Cycle 14 (386)'), 'owner demote + disconnect confirm');
-  assert.ok(appJs.includes('Cycle 14 (388)') && appJs.includes('Cycle 14 (389)'), 'calendar Monday + CSV jaanch');
+  const calendar = appJs.slice(appJs.indexOf('function renderCal()'), appJs.indexOf('let dragCalId'));
+  assert.match(calendar, /const weekday=new Date\(anchor\+"T12:00:00Z"\)\.getUTCDay\(\)/,
+    'Week uses the UTC weekday for the selected civil date');
+  assert.match(calendar, /const monday=addDaysISO\(anchor,-\(\(weekday\+6\)%7\)\)/,
+    'Week computes the preceding Monday, including Sundays');
+  assert.match(calendar, /const first=\(now\.getUTCDay\(\)\+6\)%7/,
+    'Month offsets its first row from Monday in UTC');
+  assert.ok(appJs.includes('Cycle 14 (389)'), 'CSV jaanch');
   assert.ok(appJs.includes('Cycle 14 (384)') && appJs.includes('Cycle 14 (387)'), 'lambai jaanch + puranay nishaan saaf');
   assert.ok(mcp.includes('text_length') && mcp.includes('checkPlatformLimit'), 'MCP jawab had mein, limit jaanch');
   assert.ok(mcp.includes('ensureWorkspace(db, USER_ID)'), 'MCP naya user workspace ke saath');
