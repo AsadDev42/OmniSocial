@@ -197,8 +197,27 @@ test('workspace review decisions transition once and keep change feedback with t
     date: '2099-06-01', time: '12:00', workspace_id: workspaceId };
   const draft = await call('POST', '/api/posts', review, ownerToken);
   assert.strictEqual(draft.status, 201);
-  const go = (post, body, token = ownerToken) => call('POST', `/api/posts/${post.json.id}/review-decision`, body, token);
-  const duplicate = await Promise.all([go(draft, { decision: 'approve' }), go(draft, { decision: 'approve' })]);
+  const version = async post => (await call('GET', '/api/posts?status=review', undefined, ownerToken))
+    .json.posts.find(row => row.id === post.json.id).review_decision_version;
+  const go = async (post, body) => call('POST', `/api/posts/${post.json.id}/review-decision`,
+    { review_decision_version: await version(post), ...body }, ownerToken);
+  const decisionPath = `/api/posts/${draft.json.id}/review-decision`;
+  const legacy = await call('POST', decisionPath, { decision: 'approve' }, ownerToken);
+  assert.strictEqual(legacy.status, 409);
+  assert.strictEqual(legacy.json.code, 'review_refresh_required');
+  const older = await version(draft);
+  assert.match(older, /^[a-f0-9]{64}$/);
+  assert.strictEqual((await call('PUT', `/api/posts/${draft.json.id}`, { text:'A revised caption' }, ownerToken)).status, 200);
+  const stale = await call('POST', decisionPath, { decision:'approve', review_decision_version:older }, ownerToken);
+  assert.strictEqual(stale.status, 409);
+  assert.strictEqual(stale.json.code, 'review_refresh_required');
+  assert.deepStrictEqual({...db.prepare('SELECT text,status,approved_by FROM posts WHERE id=?').get(draft.json.id)},
+    {text:'A revised caption',status:'review',approved_by:null});
+  assert.strictEqual(db.prepare("SELECT count(*) AS n FROM audit_log WHERE action='post.approved' AND target=?")
+    .get(`post ${draft.json.id}`).n, 0);
+  const current = { decision:'approve', review_decision_version:await version(draft) };
+  assert.notStrictEqual(current.review_decision_version, older);
+  const duplicate = await Promise.all([call('POST', decisionPath, current, ownerToken), call('POST', decisionPath, current, ownerToken)]);
   assert.deepStrictEqual(duplicate.map(x => x.status).sort(), [200, 409]);
   assert.strictEqual(duplicate.find(x => x.status === 200).json.status, 'ready');
   assert.strictEqual(db.prepare("SELECT count(*) AS n FROM audit_log WHERE action = 'post.approved' AND target = ?")

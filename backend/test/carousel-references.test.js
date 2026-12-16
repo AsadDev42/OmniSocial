@@ -115,7 +115,12 @@ test('team carousel reference order and revision round-trip without affecting sc
   assert.equal((await request('PUT', post, { workspace_id:null }, owner)).status, 409);
   assert.equal((await request('PUT', post, { post_type:'post' }, owner)).status, 409);
   assert.equal((await request('PUT', post, { account:'@different' }, owner)).status, 409);
-  assert.equal((await request('POST', post + '/review-decision', { decision:'approve' }, owner)).status, 409);
+  const reviewVersion=(await request('GET','/api/posts?status=review',undefined,owner))
+    .body.posts.find(row=>row.id===newPost.body.id).review_decision_version;
+  assert.match(reviewVersion,/^[a-f0-9]{64}$/);
+  const deniedReview=await request('POST', post + '/review-decision', { decision:'approve',review_decision_version:reviewVersion }, owner);
+  assert.equal(deniedReview.status,409);
+  assert.notEqual(deniedReview.body.code,'review_refresh_required');
   const share = await request('POST', post + '/share', { days: 14 }, owner);
   assert.equal(share.status, 201, JSON.stringify(share.body));
   const publicPath = '/api/share/' + share.body.token;

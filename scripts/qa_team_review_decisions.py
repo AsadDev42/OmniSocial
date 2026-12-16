@@ -12,6 +12,9 @@ with sync_playwright() as pw:
   c.add_init_script('if(!localStorage.getItem("sm-backend")) localStorage.setItem("sm-backend",'+repr(json.dumps(dict(url=URL.rstrip('/'),token='fixture',email='owner@example.invalid')))+');')
   rows={i:dict(id=i,platform='Instagram',account='@fictional_workbench',status='review',workspace_id=11,date=d,time='15:00',timezone='UTC',text=t) for i,d,t in [(101,future,'QA target lengthy caption '+('tail '*170)),(102,future,'QA separate untouched row'),(103,'','QA missing schedule'),(104,past,'QA past schedule'),(105,future,'QA missing recipient')]}
   rows[105]['account']=''
+  for i,row in rows.items():row['review_decision_version']=format(i,'064x')
+  rows[106]={**rows[102],'id':106,'text':'Versionless old server review'}
+  rows[106].pop('review_decision_version')
   writes=[]; calls=[]; blocked=[]; fail=[True]; delay=[False]; held=[]
   def route(r):
    u=urlparse(r.request.url); m=r.request.method
@@ -21,6 +24,7 @@ with sync_playwright() as pw:
    calls.append((m,u.path))
    if m=='POST' and u.path.endswith('/review-decision'):
     payload=r.request.post_data_json; n=int(u.path.split('/')[-2]);writes.append((n,payload))
+    assert payload['review_decision_version']==rows[n]['review_decision_version']
     if fail[0]:fail[0]=False;return r.fulfill(status=503,json={'error':'Synthetic retryable server failure'})
     rows[n]['status']='ready' if payload['decision']=='approve' else 'draft'
     if payload['decision']=='changes':
@@ -33,7 +37,7 @@ with sync_playwright() as pw:
     rows[n].update(payload)
     if delay[0]:held.append((r,rows[n].copy()));return
     return r.fulfill(json=rows[n])
-   if u.path=="/api/connections":return r.fulfill(json={"workspace_id":11,"role":role,"connections":[{"platform":"Instagram","handle":"@fictional_workbench","status":"connected","provider":"fixture"}]})
+   if u.path=="/api/connections":return r.fulfill(json={"workspace_id":11,"role":role,"connections":[{"workspace_id":11,"platform":"Instagram","handle":"@fictional_workbench","status":"connected","provider":"fixture"}]})
    ws={'id':11,'name':'Synthetic studio','role':role}
    out={'workspaces':[ws]} if u.path=='/api/workspaces' else {'workspace':ws,'role':role,'members':[]} if u.path.endswith('/members') else {'posts':list(rows.values()),'total':len(rows)} if u.path=='/api/posts' else {'connections':[],'queue':[]}
    return r.fulfill(json=out)
@@ -42,6 +46,10 @@ with sync_playwright() as pw:
   card=lambda t:l('#posts .item').filter(has_text=t)
   pending=card('QA target lengthy caption'); missing=card('QA missing schedule'); pastcard=card('QA past schedule')
   expect(pending).to_be_visible()
+  card('Versionless old server review').get_by_role('button',name='Approve',exact=True).click()
+  expect(l('#toast')).to_contain_text('update the server before deciding')
+  expect(l('#ask-dialog')).to_be_hidden()
+  assert not writes and rows[106]['status']=='review'
   missing.get_by_role('button',name='Approve').click()
   expect(l('#toast')).to_contain_text('choose an account, date and time');assert not writes
   card('QA missing recipient').get_by_role('button',name='Approve').click()
