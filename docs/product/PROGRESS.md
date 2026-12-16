@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 16: Keep Personal Queue drafts distinct across reload
+
+A restart or second tab with the same clock could reuse an existing draft's numeric ID and make the Queue refuse a later edit. The browser now skips IDs in loaded data and preserves existing valid IDs during backup restoration. Local Chromium checks cover the same instant across tabs, save and reload, exact edit/delete/undo, and import. This is the next scoped small fix after #50; it does not add an atomic cross-tab write lock, migrate old duplicated data, or close a broader feature track.
+
 ## Dec 16: Easier platform discovery and safer app navigation
 
 - **Public website:** rebuilt Platforms as a searchable, filterable guide. The 18 posting destinations open their own sample preview; WhatsApp stays in its messaging workspace. No claim of new provider delivery.
