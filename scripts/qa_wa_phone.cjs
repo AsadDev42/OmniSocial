@@ -1,6 +1,6 @@
 const {chromium}=require("playwright"),assert=require("node:assert/strict");
 (async()=>{
- const b=await chromium.launch({channel:"chrome"});
+ const b=await chromium.launch(process.env.CHROMIUM_PATH ? {executablePath:process.env.CHROMIUM_PATH} : {channel:"chrome"});
  try{
  for(const width of [390,1440]){
   const p=await b.newPage({viewport:{width,height:900}});

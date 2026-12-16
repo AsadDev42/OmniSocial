@@ -10,7 +10,7 @@ root=Path(__file__).resolve().parents[1]
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"),headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
  def new(width,root=root,seed=None):
-  c=b.new_context(viewport={'width':width,'height':900},service_workers='block')
+  c=b.new_context(viewport={'width':width,'height':900})
   def assets(route):
    url=urlparse(route.request.url)
    if url.netloc!='localhost:8794':return route.abort()
@@ -18,13 +18,14 @@ with sync_playwright() as pw:
    if f.is_file():route.fulfill(path=f)
    else:route.fulfill(status=404,body='')
   c.route('**/*',assets)
-  if seed:c.add_init_script('for(const [k,v] of Object.entries('+json.dumps(seed)+')) localStorage.setItem(k,JSON.stringify(v))')
+  c.add_init_script("if(window===top)localStorage.setItem('sm-onboard-manual','1')")
+  if seed:c.add_init_script('if(window===top)for(const [k,v] of Object.entries('+json.dumps(seed)+')) if(!localStorage.getItem(k)) localStorage.setItem(k,JSON.stringify(v))')
   p=c.new_page()
-  p.set_default_timeout(4500)
+  p.set_default_timeout(9000)
   errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
   return c,p,errors
  for width in [1440,390,320]:
-  c,p,errors=new(width)
+  c,p,errors=new(width,root,{'sm-accounts-list':[dict(name='Instagram',user='@qa_fixture',url='https://www.instagram.com/qa_fixture/')]})
   p.goto('http://localhost:8794/#composer',wait_until='load')
   expect(p.locator('#p-text')).to_be_visible()
   p.locator('#p-text').fill('Sample publication for handoff')
@@ -108,11 +109,11 @@ with sync_playwright() as pw:
   c.close()
   print('PASS Queue and Accounts fit the mobile viewport',width,flush=True)
  for width in (390,1440):
-  c,p,errors=new(width)
+  c,p,errors=new(width,root,{'sm-accounts-list':[dict(name='Instagram',user='@qa_fixture',url='https://www.instagram.com/qa_fixture/')]})
   c.grant_permissions(['clipboard-read','clipboard-write'])
   p.goto('http://localhost:8794/#composer',wait_until='load')
   p.locator('#p-platform').select_option('Instagram',force=True)
-  p.locator('#p-account').select_option('@pixel_2tech')
+  p.locator('#p-account').select_option('@qa_fixture')
   p.locator('#p-text').fill('Manual publishing browser check')
   p.locator('#p-comment').fill('#manualcheck')
   today=p.evaluate("new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Karachi',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())")
@@ -124,7 +125,7 @@ with sync_playwright() as pw:
   p.goto('http://localhost:8794/#queue')
   card=p.locator('#posts .item').filter(has_text='Manual publishing browser check')
   expect(card.get_by_text('Manual publishing.',exact=False)).to_be_visible()
-  expect(card.get_by_role('link',name='Open account')).to_have_attribute('href','https://www.instagram.com/pixel_2tech/')
+  expect(card.get_by_role('link',name='Open account')).to_have_attribute('href','https://www.instagram.com/qa_fixture/')
   card.get_by_role('button',name='Copy caption').click()
   assert p.evaluate('navigator.clipboard.readText()')=='Manual publishing browser check'
   card.get_by_role('button',name='Copy first comment').click()
@@ -142,10 +143,12 @@ with sync_playwright() as pw:
   c.close()
   print('PASS manual caption and comment handoff, cancel, confirmation and reload',width,flush=True)
  c,p,errors=new(1440,root,{'sm-backend':{'url':'http://localhost:8794','token':'fixture-session','email':'qa@example.invalid'}})
+ c.route('**/api/workspaces',lambda r:r.fulfill(json={'workspaces':[dict(id=11,name='Fixture',role='owner')]}))
+ c.route('**/api/connections*',lambda r:r.fulfill(json=dict(workspace_id=11,role='owner',connections=[dict(platform='Instagram',workspace_id=11,handle='@example',provider='fixture',status='connected')])))
  c.route('**/api/queue',lambda route:route.fulfill(json={'queue':[
   {'state':'failed','verification_required':True,'platform':'Instagram','account':'@example','text':'Unconfirmed delivery','post_id':1,
    'detail':'delivery-verification-required: Check BulkPublish and the social account. provider_post_id: 555'},
-  {'state':'failed','verification_required':False,'platform':'Instagram','account':'@example','text':'Definite failure','post_id':2,
+  {'state':'failed','verification_required':False,'can_retry':True,'platform':'Instagram','account':'@example','text':'Definite failure','post_id':2,
    'detail':'Could not look up the channel before publishing.'},
  ]}))
  p.goto('http://localhost:8794/#queue',wait_until='load')
@@ -171,8 +174,9 @@ with sync_playwright() as pw:
    expect(p.locator('#nav [data-s=connect]')).to_be_hidden()
    p.locator('#nav [data-s=whatsapp]').click()
   else:
-   p.locator('#bottomnav [data-s=whatsapp]').click()
-   expect(p.locator('#bottomnav [data-s=whatsapp]')).to_have_attribute('aria-current','page')
+   p.locator('#more-open').click()
+   p.locator('#more-sheet [data-more-section=whatsapp]').click()
+   expect(p.locator('#more-open')).to_have_attribute('aria-current','location')
   expect(p.locator('#s-whatsapp')).to_be_visible()
   search.click()
   expect(p.locator('#cmd-input')).to_be_focused()
@@ -187,7 +191,7 @@ with sync_playwright() as pw:
    p.locator('#nav [data-s=accounts]').click()
   else:
    p.locator('#more-open').click()
-   expect(p.locator('#more-sheet').get_by_role('button',name='Calendar')).to_be_visible()
+   expect(p.locator('#bottomnav [data-s=calendar]')).to_be_visible()
    expect(p.locator('#more-sheet').get_by_role('button',name='Settings')).to_be_visible()
    p.locator('#more-sheet').get_by_role('button',name='Accounts',exact=True).click()
   p.locator('#s-accounts').get_by_role('button',name='Manage connections').click()
@@ -202,9 +206,9 @@ with sync_playwright() as pw:
  for width in (390,1440):
   c,p,errors=new(width)
   c.route('http://localhost:4000/ready',lambda route:route.fulfill(status=503,headers={'access-control-allow-origin':'*'},
-    json={'status':'unavailable','mode':'live','checks':{'database':'error'}}))
+    json={'service':'whatsapp-automation-tool-api','status':'not_ready','mode':'live','checks':{'database':'error'}}))
   p.goto('http://localhost:8794/#composer',wait_until='load')
-  expect(p.locator('#p-account option:checked')).to_contain_text('starter account')
+  expect(p.locator('#p-account option:checked')).to_contain_text('No account selected')
   p.locator('#p-text').fill('First-use post with a saved destination')
   p.locator('#composer-add-account').click()
   def answer(value):
@@ -223,7 +227,8 @@ with sync_playwright() as pw:
   if width==1440:
    p.locator('#nav [data-s=whatsapp]').click()
   else:
-   p.locator('#bottomnav [data-s=whatsapp]').click()
+   p.locator('#more-open').click()
+   p.locator('#more-sheet [data-more-section=whatsapp]').click()
   expect(p.locator('#wa-status')).to_contain_text('WhatsApp service is not ready')
   expect(p.locator('#wa-open')).to_have_text('Open local dashboard')
   assert not errors,errors

@@ -764,3 +764,6 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 #yt-comments-results li{padding-block:var(--space-2);border-block-end:1px solid var(--color-border)}
 #yt-comments-results :is(strong,p){overflow-wrap:anywhere}
 #yt-comments-results li p:last-child{white-space:pre-wrap}
+
+/* Keep the project download clear of the sticky workspace header. */
+#site-download-project{scroll-margin-block:100px}

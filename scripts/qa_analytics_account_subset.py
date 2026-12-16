@@ -128,6 +128,13 @@ try:
             scope.select_option("choose-accounts")
             picker=page.get_by_role("dialog",name="Choose report accounts")
             search=picker.get_by_role("searchbox",name="Find accounts")
+            # Reopen before the queued close event fires.
+            picker.evaluate("""dialog => {
+              dialog.close();
+              const scope=document.querySelector('#a-scope');
+              scope.value='choose-accounts';
+              scope.dispatchEvent(new Event('change', {bubbles:true}));
+            }""")
             expect(search).to_be_focused()
             assert picker.evaluate("el=>el.scrollWidth<=el.clientWidth")
             search.fill("Instagram")

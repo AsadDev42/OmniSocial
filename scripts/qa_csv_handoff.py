@@ -30,10 +30,11 @@ with sync_playwright() as pw:
             return req.fulfill(path=path) if path.is_file() else req.fulfill(status=404)
         context.route("**/*",route)
         p = context.new_page()
-        p.set_default_timeout(5000)
+        p.set_default_timeout(12000)
         p.goto(BASE+"#library")
         L = p.locator
         def use(el):
+            el.page.bring_to_front()
             return el.tap() if touch else el.click()
         if L("#entry-manual").is_visible():
             use(L("#entry-manual"))

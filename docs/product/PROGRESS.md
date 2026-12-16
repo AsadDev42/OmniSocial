@@ -406,3 +406,10 @@ Scoped app release slices and the [21 open capability tracks](FINAL-FOUR-TOOL-PA
 ### WhatsApp phone search
 
 Extended phone search on top of #108 without changing stored messages, workspace selection or provider requests.
+
+### Local WhatsApp number lookup after #109
+
+The Add test conversation prompt stores a number in the display name. Search now handles that format on existing and new rows. Saving opens the conversation in All and clears the previous query. A failed write keeps the list and filters intact. The shared API still omits private WhatsApp identifiers. Next, verify shared lookup with authorized test data using only permitted fields.
+
+### Consolidation after #109
+The [main release review](MAIN-VERIFICATION.md) reconciles the three older overlapping PRs and the 21 capability tracks. The same workspace search now finds workflows by task and videos by title. Analytics handles immediate reopening of a cancelled picker. Contacts checks for concurrent changes while reading a file. Project downloads have scroll clearance under the header. No Calendar layout, logo, schema or provider changes.

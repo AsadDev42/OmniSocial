@@ -1,0 +1,1 @@
+Use the existing folded search index and keyboard option list. Show the original destination labels. Keep manual Inbox distinct from WhatsApp. Include the stored YouTube title as searchable post metadata and open the exact post by ID. Reuse the shell focus ring and theme tokens. Retain the empty message for unrelated queries.

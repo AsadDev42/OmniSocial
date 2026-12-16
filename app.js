@@ -6882,8 +6882,16 @@ function setAnalyticsRange(days){
 function analyticsDateBounds(today=karachiDate()){
   return analyticsCustomDates?.report||{from:analyticsRange?addDaysISO(today,1-analyticsRange):"",to:today};
 }
+// A dialog closes synchronously, but its close event runs in a later task.
+function canOpenReportPicker(id){
+  if(currentSection!=="analytics")return false;
+  const previous=document.getElementById(id);
+  if(previous?.open)return false;
+  previous?.remove();
+  return true;
+}
 function chooseAnalyticsDates(trigger){
-  if(currentSection!=="analytics"||document.getElementById("an-dates-dialog"))return;
+  if(!canOpenReportPicker("an-dates-dialog"))return;
   const dialog=document.createElement("dialog"),today=karachiDate(),active=analyticsDateBounds(today);
   dialog.id="an-dates-dialog";
   dialog.className="ask an-dates-dialog";
@@ -6948,7 +6956,9 @@ function chooseAnalyticsDates(trigger){
   const closeOnRoute=()=>{if(location.hash!=="#analytics"&&dialog.open)dialog.close();};
   window.addEventListener("hashchange",closeOnRoute);
   dialog.addEventListener("close",()=>{
-    window.removeEventListener("hashchange",closeOnRoute);dialog.remove();
+    window.removeEventListener("hashchange",closeOnRoute);
+    if(!dialog.isConnected)return;
+    dialog.remove();
     if(currentSection==="analytics"&&trigger.isConnected)trigger.focus({preventScroll:true});
   },{once:true});
   document.body.append(dialog);dialog.showModal();
@@ -7037,7 +7047,7 @@ function renderAnalyticsScopes(rankedPosts=[]){
 }
 function chooseAnalyticsAccounts(selector){
   selector.value=analyticsAccountSet.size?ACTIVE_ANALYTICS_SET:analyticsPlatform;
-  if(currentSection!=="analytics"||document.getElementById("an-accounts-dialog"))return;
+  if(!canOpenReportPicker("an-accounts-dialog"))return;
   const choices=analyticsAccountChoices(analyticsQueueAccounts(loadPersonalReportPosts()));
   const named=new Map([...choices].filter(([,row])=>row.account));
   const current=analyticsPlatform&&named.get(analyticsPlatform);
@@ -7103,7 +7113,9 @@ function chooseAnalyticsAccounts(selector){
   const closeOnRoute=()=>{if(location.hash!=="#analytics"&&dialog.open)dialog.close();};
   window.addEventListener("hashchange",closeOnRoute);
   dialog.addEventListener("close",()=>{
-    window.removeEventListener("hashchange",closeOnRoute);dialog.remove();
+    window.removeEventListener("hashchange",closeOnRoute);
+    if(!dialog.isConnected)return;
+    dialog.remove();
     if(currentSection==="analytics"&&selector.isConnected)selector.focus({preventScroll:true});
   },{once:true});
   show();document.body.append(dialog);dialog.showModal();
@@ -10547,6 +10559,24 @@ syncBottom(currentSection);
 // Command palette Ctrl+K
 const cmdDlg=document.getElementById("cmd"),cmdInput=document.getElementById("cmd-input"),cmdList=document.getElementById("cmd-list");
 let cmdItems=[],cmdActive=0,cmdCache=null; // Cycle 11 (320): har harf par poori list dobara nahi banti
+// Keep workflow names searchable without duplicating destinations or running actions.
+const sectionSearchTerms={
+  dashboard:"home dashboard",
+  composer:"new post caption first comment upload media",
+  queue:"scheduled posts drafts approvals publishing history",
+  calendar:"feed preview planner week month",
+  library:"import posts CSV brands templates hashtags ideas media library",
+  contacts:"import contacts CSV customer pipeline",
+  outreach:"follow ups follow-ups brands",
+  whatsapp:"takeover saved replies",
+  analytics:"reports metrics top posts",
+  competitors:"playbook rankings",
+  sites:"bio link landing pages website",
+  campaigns:"ads budget auto replies",
+  accounts:"add account platforms",
+  connect:"connections reconnect disconnect",
+  team:"invite teammate members permissions",
+};
 function cmdData(){
   const items=[];
   [["dashboard","Overview"],["composer","Compose a post"],["queue","Post queue"],["calendar","Calendar"],
@@ -10556,7 +10586,7 @@ function cmdData(){
    .forEach(([s,l])=>{
      const button=document.querySelector('#nav [data-s="'+s+'"]');
      const keywords=button?.querySelector(".shell-nav-label")?.textContent||button?.firstChild?.textContent;
-     items.push({label:l,keywords,where:"Section",run:()=>openSection(s)});
+     items.push({label:l,keywords:[keywords,sectionSearchTerms[s]].join(" "),where:"Section",run:()=>openSection(s)});
    });
   items.push({label:manualInbox.label,keywords:manualInbox.keywords,where:"Section",run:()=>openSection(manualInbox.key)});
   items.push({label:"Suggest a posting time",where:"Action",run:()=>{
@@ -10566,13 +10596,13 @@ function cmdData(){
   }});
   items.push({label:"Export backup",where:"Action",run:()=>exportData()});
   items.push({label:"Switch theme",where:"Action",run:()=>themeBtn.click()});
-  items.push({label:"Settings",where:"Section",run:()=>document.getElementById("nav-settings").click()});
+  items.push({label:"Settings",keywords:"restore backup notifications sync preferences",where:"Section",run:()=>document.getElementById("nav-settings").click()});
   const postGroups=new Map();
   const postRows=posts.slice().sort((a,b)=>b.id-a.id).map(p=>{
-    const label=p.platform+" — "+sliceChars(p.text,60);
+    const label=p.platform+" — "+sliceChars(p.youtube_title||p.text,60);
     const detail=[p.account||"No account",STATUS_LABEL[p.status],p.date?[p.date,p.time||""].filter(Boolean).join(" "):""].filter(Boolean).join(" · ");
     const entry={label,sub:detail,where:"Post",
-      keywords:[p.text,effectiveVariant(p),p.account,assigneeOf(p)?.name].map(x=>String(x||"").slice(0,4000)).join(" "),run:()=>editPost(p.id)};
+      keywords:[p.text,p.youtube_title,effectiveVariant(p),p.account,assigneeOf(p)?.name].map(x=>String(x||"").slice(0,4000)).join(" "),run:()=>editPost(p.id)};
     const key=JSON.stringify([label,detail]);
     const group=postGroups.get(key)||[];
     group.push({entry,caption:Array.from(p.text||""),id:p.id});postGroups.set(key,group);
@@ -10611,7 +10641,8 @@ function cmdData(){
   return items;
 }
 function renderCmd(){
-  const q=searchFold(cmdInput.value.trim()); /* Cycle 26 (682) */
+  // Inbox alone belongs to the manual log. Keep the branded query separate.
+  const q=searchFold(cmdInput.value.trim()).replace(/\bwhatsapp\s+inbox\b/,"whatsapp");
   if(!cmdCache)cmdCache=cmdData();
   const words=q.split(/\s+/).filter(Boolean);
   cmdItems=cmdCache.filter(x=>words.every(w=>(x.folded||"").includes(w))).slice(0,30); /* Cycle 36 (890) */

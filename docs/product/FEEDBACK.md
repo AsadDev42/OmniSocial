@@ -90,3 +90,6 @@ Compare the first real visitor decision and visible product result, not decorati
 ### WhatsApp phone search
 
 Continue from dot’s latest merged release. Improve conversation lookup without changing the approved logo or Calendar.
+
+### Consolidated main release
+The owner asked for a review of prior instructions, repair of missing steps, and one main branch containing the verified options. Preserve earlier work where the newer implementation supersedes a branch. Report anything that still requires implementation or separate access.

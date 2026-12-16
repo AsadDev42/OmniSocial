@@ -134,6 +134,38 @@ with sync_playwright() as pw:
             expect(label).to_have_text("No live automation" if current else "Test takeover on")
             expect(takeover).to_have_text("Test takeover" if current else "End test takeover")
             expect(reply).to_have_value(revised)
+        search = page.locator("#wa-inbox-search")
+        number = "+92 (300) 123-4567"
+
+        def add_number():
+            page.locator("#wa-inbox-new-local").click()
+            for value in (number, "Question about a test order"):
+                page.locator("#ask-input").fill(value)
+                page.locator("#ask-ok").click()
+
+        search.fill("Sample")
+        page.locator('[data-triage="unread"]').click()
+        deny_storage("QuotaExceededError")
+        add_number()
+        expect(page.locator("#wa-inbox-status")).to_contain_text("Could not save")
+        expect(search).to_have_value("Sample")
+        expect(page.locator('[data-triage="unread"]')).to_have_attribute("aria-pressed", "true")
+        page.evaluate("window.restoreWaStorage()")
+        add_number()
+        expect(search).to_have_value("")
+        expect(page.locator('[data-triage="all"]')).to_have_attribute("aria-pressed", "true")
+        lead = page.get_by_role("button", name=number)
+        expect(lead).to_have_attribute("aria-current", "true")
+        page.reload()
+        page.locator("#wa-inbox-local-btn").click()
+        sample.click()
+        search.fill("923001234567")
+        expect(lead).to_be_visible()
+        lead.press("Enter")
+        expect(page.locator("#wa-inbox-thread-title")).to_have_text(number)
+        search.fill("Lead 1234567")
+        expect(lead).to_have_count(0)
+        assert page.evaluate("document.documentElement.scrollWidth") <= width
         page.locator("#wa-inbox-local-btn").click()
         expect(page.locator("#wa-inbox-title")).to_have_text("Shared WhatsApp Inbox")
         assert not api_calls, api_calls
