@@ -1539,6 +1539,18 @@ const WHATSAPP_DRAFT_ONLY="WhatsApp uses messages and templates. Save this as a 
 const waComposerLink=`<button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["whatsapp"]'>Open WhatsApp Automation</button>`;
 const MANUAL_POST_HISTORY="Publication recorded manually";
 let heldDeliveryPosts=new Set();
+const channelHolds=new Map();
+function postChannelHold(post){
+  if(post.status!=="ready"||!backend.token||!post.server_id)return "";
+  const entry=channelHolds.get(Number(post.server_id));
+  if(!entry||Number(entry.workspace_id||0)!==Number(post.workspace_id||0)||
+    entry.platform!==post.platform||!sameAccount(entry.account||"",post.account||"")||
+    entry.date!==post.date||(entry.time||"")!==(post.time||"")||
+    (entry.timezone||"Asia/Karachi")!==(post.timezone||"Asia/Karachi"))return "";
+  return entry.reason==="paused"?"Publishing paused. An owner or admin can resume this channel in Connections.":
+    entry.reason==="missed"?"This time passed before publishing resumed. Choose a future time in Edit.":
+    entry.reason==="retired"?"The workspace that held this post changed. Choose a new future time in Edit.":"";
+}
 const isDeliveryHeld=p=>Boolean(p?.server_id&&backend.token&&heldDeliveryPosts.has(Number(p.server_id)));
 // A past planning date or an unconfirmed delivery is not an overdue schedule.
 const isOverdueReadyPost=p=>p.status==="ready"&&!isMessageOnly(p.platform)&&!isDeliveryHeld(p)&&postDueMs(p)<Date.now();
@@ -1581,6 +1593,7 @@ function postHTML(p,selectable){
   const effText=effectiveVariant(p); /* Cycle 32 (810): card wahi dikhata hai jo publish hogi */
   const shownText=charCount(effText)>600?sliceChars(effText,600)+"… (open Edit or Copy for the full caption)":effText;
   const heldDelivery=isDeliveryHeld(p);
+  const channelNote=heldDelivery?"":postChannelHold(p);
   const timeNote=p.status==="posted"?"":clockProblem(p);
   const messageOnly=isMessageOnly(p.platform);
   const manualReady=!messageOnly&&p.status==="ready"&&isLocalPersonalPost(p);
@@ -1609,6 +1622,7 @@ function postHTML(p,selectable){
     ${p.comment?`<div class="desc mt2">First comment: ${esc(shownComment)}</div>`:""}
     ${reviewContext?`<p class="desc mt2">${esc(reviewContext)}</p>`:""}
     ${timeNote?`<p class="desc mt2">${esc(timeNote)}</p>`:""}
+    ${channelNote?`<p class="desc mt2">${esc(channelNote)}</p>`:""}
     ${heldDelivery?'<p class="desc mt2">Check the original attempt before publishing again. OmniSocial has not confirmed delivery.</p>':""}
     ${changeNote?`<p class="desc mt2">${esc(changeNote)}</p>`:""}
     ${p.recycle?`<div class="desc mt2">Next repeat draft: ${esc(p.recycle)} days after ${isLocalPersonalPost(p)?"you record publication":"the server confirms publication"}</div>`:""}
@@ -4000,7 +4014,7 @@ const currentTeamOwner=()=>teamOwnerInfo?.workspace===workspaceId&&teamOwnerInfo
 const onlyWorkspaceOwner=()=>workspaceRole(workspaceId)==="owner"&&currentTeamOwner()?.count===1;
 let loadSeq={connections:0,team:0,queue:0,merge:0}; /* Cycle 12 (338): purana jawab naye ko nahi dabata */
 // Cycle 11 (321): record mein code nahi, saaf Reply language likha ata hai
-const AUDIT_LABEL={"workspace.created":"Workspace created","workspace.renamed":"Workspace renamed","team.left":"Member left", /* Cycle 33 (823) */"team.invited":"Invitation created","team.joined":"Member joined","team.role_changed":"Role changed","team.removed":"Member removed","connection.started":"Connection started","connection.connected":"Account connected","connection.disconnected":"Account disconnected","connection.expired":"Token expired","connection.reconnect_needed":"Reconnect required","connection.refreshed":"Token refreshed","connection.refresh_failed":"Token could not be refreshed","connection.unverified":"Connection not confirmed","post.approved":"Post approved","post.changes_requested":"Changes requested","post.shared":"Share link created","post.share_approve":"Client approved","post.share_changes":"Client requested changes","post.share_comment":"Client commented"};
+const AUDIT_LABEL={"publishing.paused":"Publishing paused","publishing.resumed":"Publishing resumed","workspace.created":"Workspace created","workspace.renamed":"Workspace renamed","team.left":"Member left", /* Cycle 33 (823) */"team.invited":"Invitation created","team.joined":"Member joined","team.role_changed":"Role changed","team.removed":"Member removed","connection.started":"Connection started","connection.connected":"Account connected","connection.disconnected":"Account disconnected","connection.expired":"Token expired","connection.reconnect_needed":"Reconnect required","connection.refreshed":"Token refreshed","connection.refresh_failed":"Token could not be refreshed","connection.unverified":"Connection not confirmed","post.approved":"Post approved","post.changes_requested":"Changes requested","post.shared":"Share link created","post.share_approve":"Client approved","post.share_changes":"Client requested changes","post.share_comment":"Client commented"};
 /* Cycle 13 (358): '@handle' aur 'handle' aik hi account hai */
 const normHandle=h=>String(h||"").trim().replace(/^@+/,"").normalize("NFC").toLowerCase(); /* Cycle 25 (663) */ /* Cycle 21 (558) */
 const connFor=(platform,handle)=>connections.find(c=>c.platform===platform&&normHandle(c.handle)===normHandle(handle));
@@ -4160,16 +4174,59 @@ function renderConnect(){
         : st==="connected"
           ? action("disconnectPlatform","Disconnect")
           : action("connectPlatform",backend.token?"Connect account":"Mark locally",scope?exactArgs:args);
+    const policy=st==="connected"&&backend.token&&c.workspace_id===workspaceId&&
+      typeof c.publishing_queue?.paused==="boolean"&&Number.isSafeInteger(c.publishing_queue.revision)
+      ?c.publishing_queue:null;
+    const publishing=policy&&canManage
+      ?`<button type="button" class="plain" data-publishing-id="${serverId(c.id)}" data-revision="${policy.revision}"
+        aria-label="${policy.paused?"Resume":"Pause"} publishing for ${esc(r.platform)} ${esc(r.handle)}">${policy.paused?"Resume":"Pause"} publishing</button>`:"";
     const head=!scope&&st!==lastGroup?`<div class="conn-group">${groupLabel[st]||esc(st)}</div>`:"";lastGroup=st;
     return head+`<div class="item"><div class="main">
      <div class="title">${esc(accountRowName(r.label,r.handle))} <span class="meta-text">${esc(accountDisplayName(r.handle))}</span> <span class="badge ${st==="connected"?"posted":st==="reconnect_needed"?"due":"draft"}">${label[st]||esc(st)}</span>${c&&c.pending_reconnect?' <span class="badge ready">Reconnect unfinished; the previous connection is still active</span>':""}${c&&c.expiry_state==="expiring_soon"?' <span class="badge due">Token expiring</span>':""}</div>
      <p class="meta-text connection-fact">${esc(CONNECTION_FACT[st]||CONNECTION_FACT.disconnected)}${r.orphanMark?" Not saved as an account for drafts.":""}</p>
+     ${policy?.paused?'<p class="meta-text connection-fact">OmniSocial publishing is paused. The account stays connected.</p>':
+       c?.publishing_pause_retained?'<p class="meta-text connection-fact">Publishing stays paused. Reconnect through BulkPublish to resume.</p>':""}
      <div class="desc">${esc(info.hint||"")} — MCP: ${esc(info.mcp||"")}${c&&c.connected_at?" — connected: "+esc(String(c.connected_at).slice(0,10)):""}${c&&c.token_expires_at?" — token expires: "+esc(String(c.token_expires_at).slice(0,10)):""}</div>
-   </div><div class="acts acts-center">${acts}</div></div>`;}).join("")
+   </div><div class="acts acts-center">${publishing}${acts}</div></div>`;}).join("")
     :scope?'<div class="empty"><b>This account is not in this connection list.</b> Return to Accounts or view all connections.</div>'
     :!allRows.length?'<div class="empty"><b>No connections yet.</b> '+(canManage?"Choose a platform and enter your handle.":"Ask an admin or owner to connect a channel.")+'</div>':'<div class="empty"><b>No matching accounts.</b> Change the search or select All statuses.</div>';
   renderNavCounts();renderBestTimes();
 }
+document.getElementById("connect-list").addEventListener("click",event=>{
+  const btn=event.target.closest("button[data-publishing-id]");
+  if(!btn)return;
+  withBusy(btn,async()=>{
+    const id=serverId(btn.dataset.publishingId),scope=personalSyncScope(),ws=workspaceId;
+    const c=connections.find(item=>item.id===id&&item.workspace_id===ws);
+    const policy=c?.publishing_queue;
+    const active=()=>backend.token&&scope===personalSyncScope()&&ws===workspaceId&&currentSection==="connect";
+    const current=()=>active()&&btn.isConnected&&connections.includes(c)&&workspaceManager(ws)&&
+      c?.status==="connected"&&typeof policy?.paused==="boolean"&&policy.revision===Number(btn.dataset.revision);
+    if(!current())return toast("Refresh Connections before changing publishing.");
+    const paused=!policy.paused,verb=paused?"Pause":"Resume";
+    const why=paused
+      ?"OmniSocial will hold new submissions here and matching Personal posts. It cannot recall requests already handed off or stop posts scheduled elsewhere."
+      :"Only future slots can run. Missed posts stay in Queue until you choose a future time in Edit.";
+    if(!await askConfirm(verb+" publishing for "+c.platform+" "+c.handle+"? "+why,
+      {safeDefault:true,okLabel:verb+" publishing"}))return;
+    if(!current())return toast("The connection changed. Check it again.");
+    try{
+      const response=await beFetch("/api/connections/"+id+"/publishing",{method:"POST",
+        body:JSON.stringify({workspace_id:ws,revision:policy.revision,paused})});
+      if(!active())return;
+      const saved=response.connection;
+      if(saved?.id!==id||saved.workspace_id!==ws||saved.platform!==c.platform||saved.handle!==c.handle||
+        saved.publishing_queue?.paused!==paused||saved.publishing_queue.revision!==policy.revision+1)throw new Error();
+      toast(paused?"Publishing paused for "+c.handle+".":"Pause lifted for "+c.handle+". Missed posts remain on hold.");
+    }catch(e){
+      if(!active())return;
+      toast(e.status===409?"The queue changed. Review the latest setting.":e.status===403?
+        "Only an owner or admin can change publishing.":"Publishing change unconfirmed. Check Connections before trying again.");
+    }
+    await loadConnections();
+    if(active())document.querySelector('#connect-list [data-publishing-id="'+id+'"]')?.focus({preventScroll:true});
+  });
+});
 async function loadConnections(){
   const seq=++loadSeq.connections;
   if(!backend.token){connections=[];renderConnect();renderAccountSelect();return;}
@@ -4681,7 +4738,7 @@ async function loadPublishQueue(postId){
   const token=backend.token;
   const back='<div class="row mb4"><button type="button" class="ghost small" data-act="loadPublishQueue" data-ev="click">Show all delivery activity</button></div>';
   if(!token){
-    heldDeliveryPosts.clear();
+    heldDeliveryPosts.clear();channelHolds.clear();
     el.innerHTML='<div class="empty"><b>Not signed in.</b> Publish manually, or sign in to your server to see scheduler activity.<div class="emptyact"><button type="button" class="ghost" data-act="openSettings" data-ev="click" data-args="[true]">Sign in to the server</button></div></div>';
     return;
   }
@@ -4690,6 +4747,11 @@ async function loadPublishQueue(postId){
     if(seq!==loadSeq.queue||token!==backend.token)return;
     const all=Array.isArray(d.queue)?d.queue:[];
     const rows=exact?all.filter(row=>Number(row.post_id)===exact):all;
+    if(exact)channelHolds.delete(exact);else channelHolds.clear();
+    for(const slot of Array.isArray(d.channel_holds)?d.channel_holds:[]){
+      const id=serverId(slot?.post_id);
+      if(id&&(!exact||id===exact))channelHolds.set(id,slot);
+    }
     const verifiedHolds=Array.isArray(d.delivery_holds)?d.delivery_holds.map(Number):[];
     rows.forEach(row=>{if(row.verification_required)verifiedHolds.push(Number(row.post_id));});
     if(exact){heldDeliveryPosts.delete(exact);if(verifiedHolds.includes(exact))heldDeliveryPosts.add(exact);}
@@ -4729,6 +4791,7 @@ async function retryPublish(postId,btn,returnScope){
       toast(d.cleared>0?"Post queued for another publishing attempt.":"No new attempt was queued.");await loadPublishQueue(returnScope);
     }catch(e){
       toast(e.status===403?"Only an owner or admin can retry a team post."
+        :e.code==="CHANNEL_HOLD"?"This channel or slot is on hold. Check the post in Queue."
         :e.status===409?"Delivery is unconfirmed. Review the original attempt before publishing again."
         :e.status===400?"This post is no longer eligible to retry."
         :"Could not queue another attempt. Refresh publishing status.");
@@ -7955,7 +8018,7 @@ function clearWorkspaceSession(){
   const composer=collectComposerDraft(),editingTeam=editId&&posts.some(p=>p.id===editId&&p.workspace_id);
   const personalStash=preEditDraft&&!preEditDraft.workspace?preEditDraft:store.get("sm-composer-draft-v2",null);
   Object.keys(loadSeq).forEach(key=>loadSeq[key]++);
-  heldDeliveryPosts.clear();shareNewsCount=0;window._lastPublish="";
+  heldDeliveryPosts.clear();channelHolds.clear();shareNewsCount=0;window._lastPublish="";
   connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];teamOwnerInfo=null;
   workspaceAssignees=[];assigneeRosterToken="";sessionUserId=null;
   posts=posts.filter(p=>!p.workspace_id&&!p.workspace_name);
@@ -8070,7 +8133,7 @@ async function backendAuthInner(mode){
     if(epoch!==authEpoch||server!==backend.url)return;
     if(email!==backend.email)clearOutgoingInvites(inviteScope());
     clearWorkspaceSession();
-    backend.email=email;heldDeliveryPosts.clear();backend.token=data.token;sessionUserId=serverId(data.user?.id)||null;const beSaved=store.set("sm-backend",backend);document.getElementById("be-pass").value="";syncIdle();syncDone("Backend connected");
+    backend.email=email;heldDeliveryPosts.clear();channelHolds.clear();backend.token=data.token;sessionUserId=serverId(data.user?.id)||null;const beSaved=store.set("sm-backend",backend);document.getElementById("be-pass").value="";syncIdle();syncDone("Backend connected");
     if(!beSaved)toast("Signed in, but this browser could not save the session. You will need to sign in again after refreshing.");
     beStatus("Signed in: "+backend.email+" ("+backend.url+"). Use Download server data to get the latest saved version.");
     {const scope=backend.url+"|"+backend.email,owner=localOwnerScope();
