@@ -43,6 +43,7 @@
 <link rel="stylesheet" href="website.css">
 <link rel="stylesheet" href="editorial.css">
 <link rel="stylesheet" href="../shadcn.css">
+<link rel="stylesheet" href="three-stage.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -67,6 +68,7 @@
 
 <main class="wrap marketing-home" id="main" tabindex="-1">
   <section class="home-intro" aria-labelledby="home-title">
+    <div class="hero-3d-layer" aria-hidden="true"><canvas id="hero-3d-canvas"></canvas></div>
     <div class="intro-copy">
       <h1 id="home-title"><span class="home-motion-word">Plan</span> <span class="home-motion-word">your</span> <span class="home-motion-word">social</span> <span class="home-motion-word">week.</span> <span class="home-title-detail"><span class="home-motion-word">See</span> <span class="home-motion-word">what’s</span> <span class="home-motion-word">ready.</span></span></h1>
       <p>Plan client posts and track brand follow-ups together. See what’s due before your next deadline.</p>
@@ -142,6 +144,47 @@
       <a href="features.html"><b>Plan a week of posts</b><span>Media, captions and the queue</span></a>
       <a href="platforms.html"><b>Check all 19 platforms</b><span>What you can plan and how to publish</span></a>
       <a href="compare.html"><b>Compare tools</b><span>Team approvals, live replies and reports</span></a>
+    </div>
+  </section>
+  <section class="home-3d-studio" id="studio-3d" aria-labelledby="studio-3d-title">
+    <div class="studio-3d-head">
+      <div class="studio-3d-copy">
+        <h2 id="studio-3d-title">See how one plan reaches 19 channels</h2>
+        <p>Switch workflow views or drag the 3D studio hub to see how your week, channels, queue and follow-ups stay connected.</p>
+      </div>
+      <button type="button" class="studio-3d-toggle" id="studio-3d-toggle" aria-pressed="false">Pause 3D motion</button>
+    </div>
+    <div class="studio-3d-modes" role="group" aria-label="Choose a 3D workflow view">
+      <button type="button" data-stage-mode="calendar" aria-pressed="true">Week calendar</button>
+      <button type="button" data-stage-mode="channels" aria-pressed="false">19 channels</button>
+      <button type="button" data-stage-mode="queue" aria-pressed="false">Queue &amp; review</button>
+      <button type="button" data-stage-mode="outreach" aria-pressed="false">Brand outreach</button>
+    </div>
+    <div class="studio-3d-viewport">
+      <canvas id="studio-3d-canvas" aria-hidden="true"></canvas>
+      <span class="studio-3d-hint" aria-hidden="true">Drag to rotate</span>
+      <div class="studio-3d-fallback">
+        <svg viewBox="0 0 420 200" fill="none" role="img" aria-label="OmniSocial hub connecting one weekly calendar to 19 social channels">
+          <ellipse cx="210" cy="106" rx="164" ry="52" stroke="currentColor" stroke-opacity="0.22" stroke-width="1.5"/>
+          <ellipse cx="210" cy="106" rx="112" ry="34" stroke="#6938dc" stroke-opacity="0.45" stroke-width="1.5"/>
+          <rect x="184" y="64" width="52" height="68" rx="10" fill="currentColor" fill-opacity="0.06" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.5"/>
+          <circle cx="222" cy="82" r="8" fill="#6938dc"/>
+          <circle cx="58" cy="102" r="6" fill="#c71f5a"/>
+          <circle cx="102" cy="68" r="6" fill="#1877f2"/>
+          <circle cx="152" cy="54" r="6" fill="#0a66c2"/>
+          <circle cx="272" cy="54" r="6" fill="#0085ff"/>
+          <circle cx="322" cy="70" r="6" fill="#16a34a"/>
+          <circle cx="362" cy="106" r="6" fill="#4f46e5"/>
+          <circle cx="316" cy="144" r="6" fill="#ea580c"/>
+          <circle cx="210" cy="158" r="6" fill="#6938dc"/>
+          <circle cx="104" cy="144" r="6" fill="#0d9488"/>
+        </svg>
+        <p>One local studio hub linking your weekly calendar, 19 channel previews, review queue and outreach follow-ups.</p>
+      </div>
+    </div>
+    <div class="studio-3d-foot">
+      <p id="studio-3d-status" aria-live="polite">Week calendar view: seven scheduled days aligned in one local week, ready to move or reopen.</p>
+      <p class="studio-3d-boundary">Interactive 3D visual model. Never publishes or connects accounts.</p>
     </div>
   </section>
   <section class="home-demo" aria-labelledby="demo-title">
@@ -247,5 +290,6 @@
 </div></footer>
 <script src="../backend/vendor/x-text.js" defer></script>
 <script src="website.js" defer></script>
+<script src="three-stage.js" defer></script>
 </body>
 </html>

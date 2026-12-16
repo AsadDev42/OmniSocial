@@ -1,0 +1,252 @@
+/* Scoped strictly to website/index.html Three.js 3D hero depth & studio stage.
+   Reuses OmniSocial's locked shadcn/ui + Geist + violet tokens without modifying
+   design-tokens.css, shadcn.css, or any other page. */
+
+.marketing-home .home-intro {
+  position: relative;
+  overflow: clip;
+}
+.marketing-home .home-intro > :not(.hero-3d-layer) {
+  position: relative;
+  z-index: 1;
+}
+.hero-3d-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.hero-3d-layer canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 280ms var(--ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.hero-3d-layer canvas[data-ready="true"] {
+  opacity: 1;
+}
+
+.home-3d-studio {
+  margin-block: var(--press-beat, clamp(2.5rem, 5vw, 5rem));
+  padding: clamp(var(--space-4, 16px), 3vw, var(--space-8, 32px));
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: calc(var(--radius-control, 8px) + var(--space-2, 8px));
+  box-shadow: var(--ui-shadow, none);
+}
+
+.studio-3d-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3, 12px) var(--space-5, 20px);
+  margin-block-end: var(--space-4, 16px);
+}
+.studio-3d-copy {
+  max-inline-size: 56ch;
+}
+.studio-3d-copy h2 {
+  margin: 0 0 var(--space-2, 8px);
+}
+.studio-3d-copy p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-base, 14px);
+}
+
+.studio-3d-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2, 8px);
+  min-block-size: 44px;
+  padding: 0 var(--space-4, 16px);
+  font: inherit;
+  font-size: var(--text-base, 14px);
+  font-weight: 500;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: 1px solid var(--ui-ghost-border, var(--color-border-control));
+  border-radius: var(--radius-control, 8px);
+  cursor: pointer;
+  flex: none;
+  transition: background-color 140ms var(--ease, ease), border-color 140ms var(--ease, ease);
+}
+.studio-3d-toggle:hover {
+  background: var(--color-surface-raised);
+}
+.studio-3d-toggle[aria-pressed="true"] {
+  background: var(--ui-tint);
+  color: var(--color-accent);
+  border-color: var(--color-border-control);
+}
+.home-3d-studio:not([data-webgl-ready="true"]) .studio-3d-toggle {
+  display: none;
+}
+
+.studio-3d-modes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-1, 4px);
+  margin-block-end: var(--space-3, 12px);
+  padding: var(--space-1, 4px);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: calc(var(--radius-control, 8px) + var(--space-1, 4px));
+}
+.studio-3d-modes button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 44px;
+  padding: var(--space-1, 4px) var(--space-2, 8px);
+  font: inherit;
+  font-size: var(--text-base, 14px);
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control, 8px);
+  cursor: pointer;
+  text-align: center;
+  transition: background-color 140ms var(--ease, ease), color 140ms var(--ease, ease), border-color 140ms var(--ease, ease);
+}
+.studio-3d-modes button:hover {
+  color: var(--color-text);
+  background: var(--color-surface-raised);
+}
+.studio-3d-modes button[aria-pressed="true"] {
+  background: var(--ui-tint);
+  color: var(--color-accent);
+  border-color: var(--color-border-control);
+  font-weight: 600;
+}
+.home-3d-studio:not([data-webgl-ready="true"]) .studio-3d-modes {
+  display: none;
+}
+
+.studio-3d-viewport {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  min-block-size: 320px;
+  max-block-size: 460px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control, 8px);
+  overflow: hidden;
+  touch-action: pan-y;
+}
+.home-3d-studio[data-webgl-ready="true"] .studio-3d-viewport {
+  cursor: grab;
+}
+.home-3d-studio[data-webgl-ready="true"] .studio-3d-viewport.is-dragging {
+  cursor: grabbing;
+}
+
+#studio-3d-canvas {
+  display: none;
+  width: 100%;
+  height: 100%;
+}
+.home-3d-studio[data-webgl-ready="true"] #studio-3d-canvas {
+  display: block;
+}
+
+.studio-3d-hint {
+  position: absolute;
+  inset-inline-end: var(--space-3, 12px);
+  inset-block-end: var(--space-3, 12px);
+  padding: var(--space-1, 4px) var(--space-2, 8px);
+  font-size: var(--text-sm, 13px);
+  color: var(--color-text-secondary);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control, 8px);
+  pointer-events: none;
+  display: none;
+}
+.home-3d-studio[data-webgl-ready="true"] .studio-3d-hint {
+  display: inline-block;
+}
+
+.studio-3d-fallback {
+  display: grid;
+  place-items: center;
+  gap: var(--space-3, 12px);
+  width: 100%;
+  height: 100%;
+  padding: var(--space-5, 20px);
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+.home-3d-studio[data-webgl-ready="true"] .studio-3d-fallback {
+  display: none;
+}
+.studio-3d-fallback svg {
+  width: min(100%, 420px);
+  height: auto;
+  display: block;
+}
+.studio-3d-fallback p {
+  margin: 0;
+  max-inline-size: 48ch;
+  font-size: var(--text-sm, 13px);
+}
+
+.studio-3d-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2, 8px) var(--space-4, 16px);
+  margin-block-start: var(--space-3, 12px);
+  font-size: var(--text-sm, 13px);
+  color: var(--color-text-secondary);
+}
+.studio-3d-foot p {
+  margin: 0;
+}
+.studio-3d-boundary {
+  color: var(--color-text-muted);
+}
+
+@media (max-width: 720px) {
+  .studio-3d-modes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .studio-3d-viewport {
+    aspect-ratio: 4 / 3;
+    min-block-size: 270px;
+  }
+}
+
+@media (max-width: 420px) {
+  .studio-3d-viewport {
+    min-block-size: 240px;
+  }
+  .studio-3d-hint {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-3d-layer {
+    display: none;
+  }
+  .hero-3d-layer canvas,
+  .studio-3d-toggle,
+  .studio-3d-modes button {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .studio-3d-modes button[aria-pressed="true"]:not(:focus-visible),
+  .studio-3d-toggle[aria-pressed="true"]:not(:focus-visible) {
+    outline: 1px solid Highlight;
+  }
+}

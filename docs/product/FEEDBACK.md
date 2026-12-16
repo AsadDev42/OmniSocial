@@ -103,3 +103,6 @@ Address every identified weakness. Retain public pricing previews, consent bound
 
 ### Everyday usability
 The owner prioritizes a professional workspace that is easy to operate across all screens. Keep primary tasks reachable on a phone and preserve form data when moving within a screen. See [the screen review](EVERYDAY-UX.md).
+
+### Dec 17 — Upgraded spec-driven planning stack & website Three.js 3D animation
+Keep the current white-first `shadcn/ui` + Geist + violet design system and approved identity unchanged. Upgrade OmniSocial's planning stack with Spec-Kit (`.specify/`), editable Draw.io diagrams (`docs/product/diagrams/`), and Excalidraw canvases alongside Superpowers, UI/UX Pro Max, OpenSpec, and Skill Router. Add self-hosted Three.js 3D animation to `website/index.html` under strict CSP with Light/Dark theme token sync, Pause/Play control, `prefers-reduced-motion` freeze, and static fallback.
