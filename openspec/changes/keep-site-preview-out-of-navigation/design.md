@@ -1,0 +1,3 @@
+The app owns the section history. Setting srcdoc on an attached frame also creates browser navigation entries, even when the user did not move between workspace screens. Compare preview text before replacing the child. For changed documents, give a detached, shallow clone its content before insertion. The clone keeps the existing title, sandbox and layout. The loaded document remains isolated; there is no parent script bridge.
+
+A visual call to action with a fragment URL inside srcdoc resolves against the embedding app. Use a keyboard-operable disclosure describing the form destination in preview only. Keep the real anchor in exported pages. No change to editing, project data, role checks, API, provider permissions, or export routing.

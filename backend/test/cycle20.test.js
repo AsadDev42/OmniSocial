@@ -253,7 +253,10 @@ test('Cycle20 532/539 MCP: expired status sach, editor posted rok', async () => 
 
 test('Cycle20 tool fixes: timezone, CSV, UTM, copy, result, delete, bulk', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  for (const n of [525, 533, 534, 535, 536, 537, 540, 541, 547]) {
+  // Regression 533: keep the exact Pakistan-time instant through the draft's time zone.
+  assert.match(app, /postDueMs\(\{date:sourceDate,time:sourceTime,timezone:"Asia\/Karachi"\}\)/);
+  assert.match(app, /postDueMs\(local\)!==instant/);
+  for (const n of [525, 534, 535, 536, 537, 540, 541, 547]) {
     assert.ok(app.includes(`Cycle 20 (${n})`), 'app.js Cycle 20 (' + n + ')');
   }
 });

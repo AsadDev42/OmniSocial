@@ -1735,14 +1735,18 @@
   min-width:0;
   max-width:100%;
 }
+#streak-goal-input,#streak-goal-save{min-height:var(--control-height)}
 #streak-goal-input{
   width:auto;
   min-width:64px;
   max-width:96px;
-  min-height:36px;
   padding:var(--space-1) var(--space-2);
   font-size:var(--text-sm);
   font-variant-numeric:tabular-nums;
+}
+@media(max-width:760px),(any-pointer:coarse){
+  #streak-goal-input,#streak-goal-save{min-height:var(--control-touch)}
+  #streak-goal-input{font-size:var(--text-read)}
 }
 
 .sig-utm-bar{

@@ -4,16 +4,18 @@ from pathlib import Path
 from urllib.parse import urlsplit
 import json
 import os
+import re
 from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = "http://localhost:8893/"
-ROUTES = ["dashboard", "composer", "queue", "calendar", "outreach", "whatsapp",
-          "accounts", "connect", "analytics", "team", "library", "settings"]
+BASE = "http://workspace.test/"
+ROUTES = ["dashboard", "composer", "queue", "calendar", "library", "contacts",
+          "inbox", "outreach", "whatsapp", "analytics", "competitors", "campaigns",
+          "sites", "accounts", "connect", "team", "settings"]
 
 def serve(route):
     url = urlsplit(route.request.url)
-    if url.netloc != "localhost:8893":
+    if url.netloc != "workspace.test":
         return route.abort()
     path = ROOT / (url.path.strip("/") or "index.html")
     return route.fulfill(path=path) if path.is_file() else route.fulfill(status=404)
@@ -29,10 +31,15 @@ with sync_playwright() as p:
     for width in (320,390,768,1024,1440):
         for theme in ("light","dark"):
             c = browser.new_context(viewport={"width":width,"height":920},color_scheme=theme,
-                                    service_workers="block", reduced_motion="reduce")
+                                    reduced_motion="reduce")
             c.route("**/*", serve)
-            c.add_init_script('if (!localStorage.getItem("sm-posts")) localStorage.setItem("sm-posts", JSON.stringify('+json.dumps([post(i,k) for i,k in enumerate(["draft","review","ready"],1)] + [dict(post(4,"draft"),text="X"*1000)])+'));')
+            c.add_init_script('if (window === top && !localStorage.getItem("sm-posts")) localStorage.setItem("sm-posts", JSON.stringify('+json.dumps([post(i,k) for i,k in enumerate(["draft","review","ready"],1)] + [dict(post(4,"draft"),text="X"*1000)])+'));')
+            c.add_init_script("""if (window === top && !localStorage.getItem('sm-outreach'))
+                localStorage.setItem('sm-outreach', JSON.stringify([
+                  {id:1,brand:'@fixture_studio',from:'@fixture',date:'2026-12-15',status:'sent'}
+                ]));""")
             page = c.new_page()
+            page.set_default_timeout(5000)
             page.clock.set_fixed_time(datetime(2027,1,4,12,tzinfo=timezone.utc))
             errors=[]
             page.on("pageerror",lambda err:errors.append(str(err)))
@@ -40,6 +47,7 @@ with sync_playwright() as p:
             for route in ROUTES:
                 page.goto(BASE+"#"+route)
                 expect(page.locator(".section.active")).to_have_count(1)
+                expect(page.locator(f"#s-{route}")).to_have_class(re.compile(r"\bactive\b"))
                 assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), (width,theme,route)
             page.goto(BASE+"#dashboard")
             expect(page.locator("#dash-title")).to_have_text("Overview")
@@ -77,20 +85,23 @@ with sync_playwright() as p:
             page.locator('#s-queue [data-plan-view="calendar"]').click()
             expect(page.locator("#s-calendar")).to_be_visible()
             if width < 761:
-                expect(page.locator('#bottomnav [data-s="queue"]')).to_have_attribute("aria-current","location")
+                expect(page.locator('#bottomnav [data-s="calendar"]')).to_have_attribute("aria-current","page")
+                expect(page.locator('#bottomnav [data-s="queue"]')).not_to_have_attribute("aria-current","page")
                 expect(page.locator("#more-open")).not_to_have_attribute("aria-current","location")
             expect(page.locator('#cal [data-date="2027-01-06"]').first).to_be_visible()
             page.locator('#s-calendar [data-plan-view="queue"]').click()
             expect(page.locator("#q-filter")).to_have_value("")
             expect(page.locator("#posts [data-post-id]")).to_have_count(4)
             page.goto(BASE+"#dashboard")
-            page.get_by_role("button",name="Follow-ups due",exact=False).click()
+            page.locator("#s-dashboard [data-outreach-due]").click()
             expect(page.locator("#o-filter")).to_have_value("due")
             shortcut = page.get_by_role("button",name="Go to manual inbox")
             expect(shortcut).to_have_count(1)
             shortcut.click()
             expect(page.locator("#manual-inbox-title")).to_be_focused()
-            assert page.url.endswith("#outreach")
+            expect(page).to_have_url(BASE+"#inbox")
+            expect(page.locator("#s-outreach")).to_be_hidden()
+            page.go_back()
             page.locator("#s-outreach").get_by_role("button",name="WhatsApp automation").click()
             expect(page.locator("#s-whatsapp")).to_be_visible()
             expect(page.locator("#wa-url")).to_be_visible()
@@ -98,19 +109,22 @@ with sync_playwright() as p:
             page.get_by_role("link",name="Record metrics").click()
             expect(page.locator("#record-metrics-title")).to_be_focused()
             assert not errors,errors
-            print(f"{width}px {theme}: planner, review, overview routing, outreach, WhatsApp and metrics reached")
+            print(f"{width}px {theme}: 17 routes; planner, review, outreach, Inbox, WhatsApp and metrics reached", flush=True)
             c.close()
 
     for width in (320,390,768,1024,1440):
         for theme in ("light","dark"):
             c = browser.new_context(viewport={"width":width,"height":900}, color_scheme=theme, service_workers="block")
             c.route("**/*", serve)
-            c.add_init_script('localStorage.setItem("sm-posts", "[]");')
+            c.add_init_script('if (window === top) localStorage.setItem("sm-posts", "[]");')
             page = c.new_page()
             page.goto(BASE+"#dashboard")
+            expect(page.locator("#entry-manual")).to_be_visible()
+            page.locator("#entry-manual").click()
             expect(page.locator("#dash-next")).to_contain_text("No posts yet.")
             expect(page.locator("#dash-next [data-post-id]")).to_have_count(0)
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
             page.locator("#s-dashboard").get_by_role("button",name="New post",exact=True).click()
             expect(page.locator("#p-text")).to_be_visible()
+            print(f"{width}px {theme}: first-run gate to empty Overview to New post", flush=True)
             c.close()

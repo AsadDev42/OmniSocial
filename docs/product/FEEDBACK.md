@@ -74,3 +74,7 @@ The owner reaffirmed that the final OmniSocial logo is not to change and asked t
 ### Dec 16: Redesign means rebuilding the workflow, not polishing it
 
 The owner asked for a functional redesign, not styling on the old forms. [Manual inbox](QA-INBOX-READER.md) now starts with the operator's actual job: find the right message, open it without marking it read, draft and copy a reply or record an external send. Recording a new message is a separate step. Preserve the approved brand, the Calendar and clear boundaries between manual records and provider conversations.
+
+### Dec 16: Navigation, the website, and immediate continuation
+
+Continue from the latest `main`. Address wrong navigation or broken flows, not just surface styling. Treat the public website redesign as its own larger chunk, keep the approved identity and app design system, and distinguish live small fixes from remaining capability tracks in progress updates. Start the next unblocked chunk immediately after verification, without a timed continuation or repeated approval for the already authorized work.

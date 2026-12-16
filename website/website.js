@@ -106,7 +106,17 @@ function renderTry(){
     (total>lim?' <span class="over">'+(overCap?"far":(total-lim).toLocaleString("en"))+" over the limit, struck through in red</span>":""));
 }
 if(trySelect){
+  // The directory links only carry a public platform name. Draft content stays in this tab.
+  var requestedPlatform=new URLSearchParams(location.search).get("preview");
+  if(POST_PLATFORMS.some(function(p){return p.name===requestedPlatform;})){
+    trySelect.value=requestedPlatform;
+    pvPlatform=requestedPlatform;
+  }
   trySelect.addEventListener("change",function(){pvPlatform=trySelect.value;renderTry();});
+  // Browser history may restore the form after initialization.
+  window.addEventListener("pageshow",function(){
+    requestAnimationFrame(function(){pvPlatform=trySelect.value;renderTry();});
+  });
 ["try-text","try-media","try-comment"].forEach(function(id){document.getElementById(id).addEventListener("input",renderTry);});
   renderTry();
 }
@@ -411,4 +421,64 @@ if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){
     });
   },{threshold:.35});
   home.querySelectorAll("[data-home-reveal]").forEach(function(heading){observer.observe(heading);});
+})();
+
+// The public directory is readable without JS. Enhance its real rows rather
+// than keeping another collection of limits or delivery claims in the client.
+(function(){
+  var finder=document.getElementById("platform-finder");
+  if(!finder)return;
+  var search=document.getElementById("find-platform");
+  var delivery=document.getElementById("delivery-filter");
+  var summary=document.getElementById("destination-count");
+  var clear=document.getElementById("reset-platforms");
+  var empty=document.getElementById("no-destinations");
+  var groups=Array.from(document.querySelectorAll("#platform-results section"));
+  var rows=Array.from(document.querySelectorAll("#platform-results .platform-row"));
+  var allowed=new Set(POST_PLATFORMS.map(function(p){return p.name;}));
+  var aliases=new Map([["ig","instagram"],["fb","facebook"],["yt","youtube"],["wa","whatsapp"]]);
+  rows.forEach(function(row){
+    var name=row.querySelector("[data-platform]").textContent.trim();
+    // Messaging is a separate workflow. Never offer a WhatsApp feed preview.
+    if(row.dataset.route==="messaging"||!allowed.has(name))return;
+    var link=document.createElement("a");
+    link.href="./?preview="+encodeURIComponent(name)+"#try-form";
+    link.className="platform-action";
+    link.textContent=name==="YouTube"?"Preview description":"Preview caption";
+    link.setAttribute("aria-label",link.textContent+" for "+name);
+    row.append(link);
+  });
+  function update(){
+    var query=search.value.toLowerCase().trim().replace(/\s+/g," ");
+    query=aliases.get(query)||query;
+    var count=0;
+    rows.forEach(function(row){
+      var name=row.querySelector("[data-platform]").textContent.toLowerCase();
+      row.hidden=!name.includes(query)||(delivery.value!==""&&row.dataset.route!==delivery.value);
+      if(!row.hidden)count++;
+    });
+    groups.forEach(function(group){group.hidden=!group.querySelector(".platform-row:not([hidden])");});
+    empty.hidden=count>0;
+    clear.hidden=!search.value&&!delivery.value;
+    summary.textContent=count?count+" of "+rows.length+" destinations":"No matches";
+  }
+  function filterFromTop(){
+    // Filtering far down a sticky desktop list should not land in the footer.
+    var rail=finder.parentElement;
+    if(getComputedStyle(rail).position==="sticky"&&rail.parentElement.getBoundingClientRect().top<0){
+      rail.parentElement.scrollIntoView({behavior:"instant",block:"start"});
+    }
+    update();
+  }
+  search.addEventListener("input",filterFromTop);
+  delivery.addEventListener("change",filterFromTop);
+  clear.addEventListener("click",function(){
+    search.value="";
+    delivery.value="";
+    filterFromTop();
+    search.focus();
+  });
+  window.addEventListener("pageshow",function(){requestAnimationFrame(update);});
+  update();
+  finder.hidden=false;
 })();

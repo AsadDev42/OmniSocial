@@ -124,7 +124,7 @@
   .importlabel:focus-within{outline:2px solid var(--color-accent);outline-offset:2px}
   @media(pointer:coarse){button.small,button.plain,nav button,.chipbtn,.pvtab,#toast button{min-height:44px;min-width:44px}}
   /* Cycle 30 (766): tablet par bhi har dabane wali cheez 44px hai */
-  @media(pointer:coarse){.more-menu button,.sidefoot .ghost,.sidefoot a,.item .acts .ghost,.item .acts .btn,#best-times .more-times,details.accept-invite summary{min-height:44px}.pick{width:24px;height:24px}.copy-pick,#shortcuts-off{width:24px;height:24px}.draghandle{padding:var(--space-3) var(--space-2)}}
+  @media(pointer:coarse){.more-menu button,.sidefoot .ghost,.sidefoot a,.item .acts .ghost,.item .acts .btn,details.accept-invite summary{min-height:44px}.pick{width:24px;height:24px}.copy-pick,#shortcuts-off{width:24px;height:24px}.draghandle{padding:var(--space-3) var(--space-2)}}
   @media(max-width:760px){input,select,textarea{font-size:var(--text-read)}}
   @media(forced-colors:active){.panel,.cal{border:1px solid ButtonText}:focus-visible,.importlabel:focus-within{outline:2px solid Highlight;outline-offset:2px;box-shadow:none}} /* Cycle 27 (709): forced colors mein focus nazar aye */
   @media print{aside,#toast{display:none}body{background:var(--color-print-bg);color:var(--color-print-text)}main{max-width:none}}
@@ -375,7 +375,8 @@
   #connect-list .item{align-items:center}
   #pv-tabs{mask-image:linear-gradient(to right,var(--color-mask) 94%,transparent) /* Cycle 24 (651) */}
   .pv-head .who{flex-shrink:0}
-  #best-times .more-times{width:100%;text-align:left;background:none;border:0;color:var(--color-accent-hover);font:inherit;font-size:var(--text-sm);cursor:pointer;padding:var(--space-2) 0;min-height:36px}
+  #best-times .more-times{width:100%;text-align:left;background:none;border:0;color:var(--color-accent-hover);font:inherit;font-size:var(--text-sm);cursor:pointer;padding:var(--space-2) 0;min-height:var(--control-height)}
+  @media(max-width:760px),(any-pointer:coarse){#best-times .more-times{min-height:var(--control-touch)}}
   details.accept-invite{margin-top:var(--space-8)}
   details.accept-invite summary{cursor:pointer;font-weight:var(--weight-medium);font-size:var(--text-lg);padding:var(--space-2) 0;min-height:40px}
   details.accept-invite .row{margin-top:var(--space-3)}

@@ -3955,5 +3955,5 @@
   mountPostingStreak();
   mountSignaturesAndUtm();
   void updateQuotaBars();
-  void restoreDraftSlides();
+  window.OmniComposerMedia.draftReady = restoreDraftSlides().then(() => true, () => false);
 })();
