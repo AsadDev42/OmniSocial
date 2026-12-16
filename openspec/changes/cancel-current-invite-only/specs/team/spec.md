@@ -11,3 +11,7 @@ An authorized Team manager SHALL cancel a pending invitation using its current r
 #### Scenario: The team member has already joined or the link was replaced
 - **WHEN** an older confirmation submits
 - **THEN** refuse the cancel, keep the active membership or replacement link, and let the manager refresh the list.
+
+#### Scenario: A replacement action targets an already replaced link
+- **WHEN** a manager submits a Replace confirmation for an older revision
+- **THEN** keep the current link active and tell the manager to refresh. A cross-process change from invited to active must never be reversed by invite replacement.

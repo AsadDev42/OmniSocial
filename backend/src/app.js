@@ -10,6 +10,7 @@ const crypto = require('crypto');
 const {markdownReport} = require('./analytics-markdown');
 const {snapshotDigest} = require('./analytics-report');
 const {MAX_PPTX_ROWS, PPTX_TYPE, powerpointReport} = require('./analytics-powerpoint');
+const {MAX_XLSX_ROWS, XLSX_TYPE, excelReport} = require('./analytics-excel');
 const { hashPasswordAsync, verifyPasswordAsync, signToken, verifyToken, dummyHash } = require('./auth');
 const { publishingHoldLookup, karachiNowString, getSchedulerState, POST_TIMEZONES, zonedToday, postDueKarachi, effectiveText, VERIFY_DELIVERY_PREFIX, needsDeliveryVerification, queueDetailInEnglish } = require('./scheduler'); // Cycle 15 (399/409)
 const { loadKey } = require('./crypto-box');
@@ -777,6 +778,8 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
         : (merged.platform === 'LinkedIn Page' && hasVisible(variants['LinkedIn Profile']) ? variants['LinkedIn Profile'] : '');
       const effective = (typeof variantText === 'string' && variantText.trim()) ? variantText : (merged.text || ''); // Cycle 19 (501): khali variant asal caption ko limit se nahi bachati
       if (captionCount(merged.platform, effective) > LIMITS[merged.platform]) {
+        if (merged.platform === 'Mastodon')
+          return { error: `OmniSocial uses ${LIMITS.Mastodon} characters for Mastodon scheduling. Your Mastodon server may differ. Shorten the caption or save a draft and copy the full text.` };
         return { error: `${merged.platform} ki limit ${LIMITS[merged.platform]} characters hai, caption chhota karo ya variant likho` };
       }
     }
@@ -928,7 +931,7 @@ function createApp(db, options = {}) {
         [/^\/api\/auth\/(?:register|login|verify-email|resend-verify|forgot-password|reset-password|logout|change-password)$/, ['POST']],
         [/^\/api\/auth\/me$/, ['GET', 'DELETE']],
         [/^\/api\/auth\/export$/, ['GET']],
-        [/^\/api\/analytics\/(?:summary|export\.(?:csv|md|pptx))$/, ['GET']],
+        [/^\/api\/analytics\/(?:summary|export\.(?:csv|md|pptx|xlsx))$/, ['GET']],
         [/^\/api\/analytics\/refresh$/, ['POST']],
         [/^\/api\/(?:posts|accounts|outreach|analytics|library|inbox|bio-links)$/, ['GET', 'POST']],
         [/^\/api\/posts\/due$/, ['GET']],
@@ -1704,16 +1707,17 @@ function createApp(db, options = {}) {
   });
 
   // All formats use one Personal selection; preserve CSV streaming and defaults.
-  let activeDecks = 0;
+  let activeBinaryReports = 0;
   const exportAnalytics = (req, res, format, next) => {
-    const report = format !== 'csv', powerpoint = format === 'pptx';
-    const max = powerpoint ? MAX_PPTX_ROWS : 5000;
-    if (powerpoint && req.method !== 'GET') return res.set('Allow','GET').sendStatus(405);
+    const report = format !== 'csv', powerpoint = format === 'pptx', excel = format === 'xlsx';
+    const binary = powerpoint || excel;
+    const max = powerpoint ? MAX_PPTX_ROWS : excel ? MAX_XLSX_ROWS : 5000;
+    if (binary && req.method !== 'GET') return res.set('Allow','GET').sendStatus(405);
     if (report) {
       const keys = [...new URL(req.originalUrl, 'http://localhost').searchParams.keys()];
       if (new Set(keys).size !== keys.length || keys.some(k => typeof req.query[k] !== 'string'))
         return res.status(400).json({error:'Use a single value per report filter.'});
-      if ((powerpoint || req.query.snapshot !== undefined) && !/^[a-f0-9]{64}$/.test(req.query.snapshot))
+      if ((binary || req.query.snapshot !== undefined) && !/^[a-f0-9]{64}$/.test(req.query.snapshot))
         return res.status(400).json({error:'Expected a SHA-256 report digest.'});
       if (['from','to'].some(k => req.query[k] !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(req.query[k])) ||
           (req.query.days !== undefined && (req.query.from !== undefined || req.query.to !== undefined)))
@@ -1750,21 +1754,22 @@ function createApp(db, options = {}) {
     ).iterate(...f.params);
     if (report) {
       const rows = [...rowIter];
-      if (rows.length > max) return res.status(413).json(powerpoint
-        ? {code:'report_too_large',error:'PowerPoint supports up to '+max+' observations. Narrow the report filters.'}
+      if (rows.length > max) return res.status(413).json(binary
+        ? {code:'report_too_large',error:(excel?'Excel':'PowerPoint')+' supports up to '+max+' observations. Narrow the report filters.'}
         : {error:'Choose a shorter reporting period.'});
       if (!rows.length) return res.status(404).json({code:'report_empty', error:'No matching server records.'});
       if (req.query.snapshot && req.query.snapshot !== snapshotDigest(rows))
         return res.status(409).json({code:'report_changed',error:'The server records differ from the preview.'});
       const scope={platform:f.platform,account,q:q?.trim(),sort:sort || 'new',from:f.from,to:f.to};
-      if (powerpoint) {
-        if (activeDecks >= 2) return res.set('Retry-After','2').status(503)
+      if (binary) {
+        if (activeBinaryReports >= 2) return res.set('Retry-After','2').status(503)
           .json({code:'report_busy',error:'The server is preparing other reports. Try again in a moment.'});
-        activeDecks++;
-        return powerpointReport(rows,scope).then(deck=>res.set({
-          'Content-Type':PPTX_TYPE,
-          'Content-Disposition':'attachment; filename="omnisocial-analytics.pptx"',
-        }).send(deck)).catch(next).finally(()=>{activeDecks--;});
+        activeBinaryReports++;
+        const render = excel ? excelReport : powerpointReport;
+        return render(rows,scope).then(file=>res.set({
+          'Content-Type':excel ? XLSX_TYPE : PPTX_TYPE,
+          'Content-Disposition':'attachment; filename="omnisocial-analytics.'+format+'"',
+        }).send(file)).catch(next).finally(()=>{activeBinaryReports--;});
       }
       const doc = markdownReport(rows, scope);
       return res.set({
@@ -1797,6 +1802,7 @@ function createApp(db, options = {}) {
   app.get('/api/analytics/export.md', requireAuth, (req,res) => exportAnalytics(req,res,'md'));
 
   app.get('/api/analytics/export.pptx', requireAuth, (req,res,next) => exportAnalytics(req,res,'pptx',next));
+  app.get('/api/analytics/export.xlsx', requireAuth, (req,res,next) => exportAnalytics(req,res,'xlsx',next));
 
   // Live data hook: MCP/BulkPublish connect honay ke baad ANALYTICS_API_URL
   // par GET hota hai (Bearer ANALYTICS_API_KEY). Jawab ki shakal:

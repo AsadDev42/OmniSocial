@@ -85,6 +85,7 @@ def run(w, theme, browser):
     expect(report.get_by_role('button',name='Close')).to_be_focused()
     expect(report.get_by_role('button',name='Download Markdown')).to_have_count(0)
     expect(report.get_by_role('button',name='Download PowerPoint')).to_have_count(0)
+    expect(report.get_by_role('combobox',name='Report format')).to_have_count(0)
     expect(report).to_contain_text('Instagram — @PaperStudio')
     expect(report).to_contain_text('2026-12-10 to 2026-12-16 · Karachi time')
     expect(report).to_contain_text('1 manual record · 1 provider record')

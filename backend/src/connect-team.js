@@ -169,6 +169,8 @@ const badChars = (s) => /[\u0000-\u001F\u007F-\u009F\u061C\u200B\u200E\u200F\u20
 const hasVisible = (s) => /[^\s\p{M}\u00AD\u180E\u200C\u200D\u2800\u3164\uFE0E\uFE0F\uFFA0\u206A-\u206F\uFFF0-\uFFF8\u{E0000}-\u{E007F}]/u.test(String(s || '')); // Cycle 30 (753)
 const unknownBody = (body, allowed) => !body || typeof body !== 'object' || Array.isArray(body)
   || Object.keys(body).some((k) => !allowed.includes(k));
+const validInviteRevision = v => v===null || (typeof v==='string'
+  && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(v));
 const badQuery = (res) => res.status(400)
   .json({ error: 'Query mein anjaan filter hai, sahi naam likho' });
 
@@ -1177,7 +1179,11 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
   // aik baar jawab mein milta hai jo owner khud bhej de. Database mein sirf hash hai.
   app.post('/api/workspaces/:id/invite', requireAuth, (req, res) => {
     if (!queryKeysOk(req, [])) return badQuery(res); // Cycle 28 (712)
-    if (unknownBody(req.body, ['email', 'role', 'replace']) || (req.body.replace!==undefined && typeof req.body.replace!=='boolean')) return res.status(400).json({ error: 'Ye field nahi chalta' }); // Cycle 25 (662)
+    if (unknownBody(req.body, ['email', 'role', 'replace', 'revision'])
+        || (req.body.replace!==undefined && typeof req.body.replace!=='boolean')
+        || (Object.hasOwn(req.body, 'revision') && (req.body.replace!==true || !validInviteRevision(req.body.revision)))) {
+      return res.status(400).json({ error: 'Choose a valid invitation and role.' });
+    } // Cycle 25 (662)
     const ctx = workspaceFor(req, res, 'admin');
     if (!ctx) return;
     if (typeof req.body.email !== 'string' || req.body.email.trim().length > 254) return res.status(400).json({ error: 'Enter a valid email address.' });
@@ -1197,21 +1203,24 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
     }
     if (existing && req.body.replace===false) return res.status(409).json({ error:'A pending invitation already exists. Replace its link from the member list.' });
     if (!existing && req.body.replace===true) return res.status(409).json({ error:'The invitation is no longer pending. Refresh the member list.' });
+    if (Object.hasOwn(req.body,'revision') && existing?.invite_revision!==req.body.revision)
+      return res.status(409).json({code:'invite_changed',error:'This invitation was changed. Refresh Team before replacing the link.'});
     const revision=crypto.randomUUID();
     const invitedUser = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
     const token = crypto.randomBytes(24).toString('base64url');
-    if (existing) {
-      db.prepare(
-        `UPDATE workspace_members SET role = ?, status = 'invited', invite_token_hash = ?,
+    const wrote = existing ? db.prepare(
+        `UPDATE workspace_members SET role = ?, invite_token_hash = ?,
          invite_expires_at = datetime('now', '+7 days'), invite_revision = ?,
-         invited_by = ?, user_id = ? WHERE id = ?`
-      ).run(role, hashState(token), revision, req.userId, invitedUser ? invitedUser.id : null, existing.id);
-    } else {
-      db.prepare(
+         invited_by = ?, user_id = ? WHERE id = ? AND workspace_id = ? AND status = 'invited'
+           AND invite_revision IS ? AND role = ?`
+      ).run(role, hashState(token), revision, req.userId, invitedUser ? invitedUser.id : null, existing.id,
+        ctx.ws.id, existing.invite_revision, existing.role)
+      : db.prepare(
         `INSERT INTO workspace_members (workspace_id, user_id, email, role, status, invite_token_hash, invite_expires_at, invite_revision, invited_by)
-         VALUES (?, ?, ?, ?, 'invited', ?, datetime('now', '+7 days'), ?, ?)`
+         VALUES (?, ?, ?, ?, 'invited', ?, datetime('now', '+7 days'), ?, ?)
+         ON CONFLICT(workspace_id,email) DO NOTHING`
       ).run(ctx.ws.id, invitedUser ? invitedUser.id : null, email, role, hashState(token), revision, req.userId);
-    }
+    if (!wrote.changes) return res.status(409).json({code:'invite_changed',error:'This invitation was used or changed. Refresh Team before trying again.'});
     audit(db, ctx.ws.id, req.userId, 'team.invited', email, role);
     res.set("Cache-Control","no-store").status(201).json({
       ok: true, invite_revision:revision, email, role, status: 'invited', invite_token: token,
@@ -1316,8 +1325,7 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
     const memberId = strictId(req.params.memberId), revision = req.body?.revision;
     if (!memberId || !queryKeysOk(req, []) || unknownBody(req.body, ['revision'])
         || !Object.hasOwn(req.body, 'revision')
-        || !(revision === null || (typeof revision === 'string'
-          && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(revision)))) return badQuery(res);
+        || !validInviteRevision(revision)) return badQuery(res);
     db.exec('BEGIN IMMEDIATE');
     try {
       const ctx = workspaceFor(req, res, 'admin');

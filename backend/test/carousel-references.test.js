@@ -26,7 +26,9 @@ test('additive Carousel migration reopens old scalar rows unchanged and is idemp
   fixture.close();
   for (let n = 0; n < 2; n++) {
     const restored = openDb(file);
-    assert.deepEqual(restored.prepare('SELECT * FROM posts WHERE id=?').get(id), oldRecord);
+    const migrated = restored.prepare('SELECT * FROM posts WHERE id=?').get(id);
+    assert.deepEqual(Object.fromEntries(Object.keys(oldRecord).map(key=>[key,migrated[key]])), {...oldRecord});
+    assert.equal(migrated.youtube_title,null,'later optional title is unset for legacy posts');
     assert.equal(restored.prepare('SELECT COUNT(*) AS n FROM post_carousel_references').get().n, 0);
     restored.close();
   }

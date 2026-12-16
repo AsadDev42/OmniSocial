@@ -15,7 +15,7 @@ cp .env.example .env
 npm start
 ```
 
-Use `backend/.env.example` as the configuration reference. Keep the secret, provider credentials, recovery configuration, and SQLite database outside published files. Use an explicit persistent database path for production and a strong JWT secret. Configure approved frontend origins and HTTPS before exposing the service. In the browser, enter the trusted URL under **Settings → Server settings**.
+Use `backend/.env.example` as the configuration reference. Keep the secret, provider credentials, recovery configuration, and SQLite database outside published files. Use an explicit persistent database path for production and a strong JWT secret. Configure approved frontend origins and HTTPS before exposing the service. In the browser, enter the trusted URL under **Settings → Account and sync → Backend address**.
 
 - Check the local service at `http://127.0.0.1:3000/health`.
 - Run `npm test` from `backend/` to discover all backend tests and exercise local HTTP. If local socket access is blocked, use `npm run test:isolated` for application coverage and report it separately. Neither command verifies real provider delivery. Older reports citing 419 tests are historical; use the [current QA record](QA-JOURNEYS-2026-12-13.md).
