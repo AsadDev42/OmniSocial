@@ -1,5 +1,11 @@
 # OmniSocial progress
 
+## Dec 16: Easier platform discovery and safer app navigation
+
+- **Public website:** rebuilt Platforms as a searchable, filterable guide. The 18 posting destinations open their own sample preview; WhatsApp stays in its messaging workspace. No claim of new provider delivery.
+- **App:** posting suggestions stay in the user's draft zone and wait for approval. The website trial protects existing Personal drafts and isolates recipients. Sites preview no longer consumes the app's Back/Forward history; preview and exported CTA behavior are verified separately. Overview's weekly goal and timing controls now meet the 44px touch target on phones.
+- **QA:** [journey and release evidence](QA-PLATFORM-JOURNEYS.md). The 42 scoped small app fixes through PR #46 are a closed batch; this iteration adds four scoped app fixes and one public website redesign chunk. The four larger increments from PRs #47–49 are counted separately. All 21 broader capability tracks remain open; this is not hosted or live-provider readiness.
+
 ## Dec 16: Printable analytics and portable Ideas
 
 - **Analytics:** Preview report opens a printable document with the same account, search, period, and observation order as CSV. Source, missing values, and recorded zeros remain distinct. Use the browser's Print / Save as PDF; there is no upload or new live data.

@@ -48,6 +48,8 @@ def run(browser, db, base, width, section, label):
                 return
             return r.continue_()
         file = ROOT / (url.path.strip("/") or "index.html")
+        if file.is_dir():
+            file /= "index.html"
         return r.fulfill(path=file) if file.is_file() else r.abort()
 
     context.route("**/*", serve)
@@ -90,6 +92,28 @@ def run(browser, db, base, width, section, label):
         expect(loc("#ask-dialog")).to_be_visible()
         activate(loc("#ask-ok"))
 
+    def website_trial(confirmed):
+        # Synthetic connection state, real local login and website transfer.
+        p.goto(base + "/website/")
+        loc("#try-platform").select_option("Instagram")
+        loc("#try-text").fill("Studio day")
+        activate(loc("#try-form button[type=submit]"))
+        p.wait_for_url(base + "/index.html#composer")
+        if not confirmed:
+            expect(loc("#ask-msg")).to_contain_text("verified connection")
+            expect(loc("#ask-details textarea")).to_have_value("Studio day")
+            assert p.evaluate("localStorage.getItem('sm-composer-draft-v2')") is None
+            activate(loc("#ask-ok"))
+            expect(loc("#s-entry")).to_be_visible()
+        else:
+            expect(loc("#p-text")).to_be_visible()
+            expect(loc("#p-text")).to_have_value("Studio day")
+            p.reload()
+            expect(loc("#p-text")).to_have_value("Studio day")
+        p.go_back()
+        p.go_back()
+        expect(loc("#s-connect")).to_be_visible()
+
     enter()
     loc("#be-pass").fill(password)
     activate(loc("#entry-back"))
@@ -125,11 +149,13 @@ def run(browser, db, base, width, section, label):
         con.execute("INSERT INTO social_connections(workspace_id,platform,handle,status) VALUES (?,'Instagram','@fixture','pending')", (workspace,))
     p.reload()
     expect(loc("#connect-list")).to_contain_text("Pending verification")
+    website_trial(False)
     expect(loc("#entry-continue")).to_be_hidden()
     with sqlite3.connect(db) as con:
         con.execute("UPDATE social_connections SET status='connected' WHERE workspace_id=?", (workspace,))
     p.reload()
     expect(loc("#entry-continue")).to_have_text("Continue to " + label)
+    website_trial(True)
     expect(loc("#entry-continue")).to_be_visible()
     activate(loc("#entry-continue"))
     expect(loc("#s-" + section)).to_be_visible()
@@ -169,7 +195,7 @@ def run(browser, db, base, width, section, label):
     errors = [e for e in errors if not ("serviceWorker" in e and "sandboxed" in e)]
     assert writes == ["/api/auth/register", "/api/auth/login"] and not errors and not blocked, (writes, errors, blocked)
     context.close()
-    print(width, section, "PASS local recovery, sign-up/reload, pending/confirmed fixture, interrupted lookup/retry, WhatsApp sign-in", flush=True)
+    print(width, section, "PASS local recovery, sign-up/reload, pending/confirmed fixture website handoff, interrupted lookup/retry, WhatsApp sign-in", flush=True)
 
 
 with tempfile.TemporaryDirectory() as tmp:

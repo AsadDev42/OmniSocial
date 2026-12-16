@@ -3214,22 +3214,82 @@ async function recyclePost(id){
   renderPosts();renderDash();
   toast("Repeat draft saved for "+target+". It will not publish automatically.");
 }
-function bestTime(){const plat=document.getElementById("p-platform").value;
-  document.getElementById("p-time").value=BEST[plat]||"19:00";
-  if(!document.getElementById("p-date").value){
-    // Cycle 20 (533): aaj/kal post ke chunay hue timezone se ginna
-    // hai, hamesha Karachi se nahi
-    const tzSel=(document.getElementById("p-tz")||{}).value||"Asia/Karachi";
-    const parts=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:tzSel,
-      year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"})
-      .formatToParts(new Date()).map(x=>[x.type,x.value]));
-    const d=new Date(String(parts.year).padStart(4,"0")+"-"+parts.month+"-"+parts.day+"T00:00:00"); /* Cycle 29 (732) */
-    const bt=BEST[plat]||"19:00";
-    if(bt<=parts.hour+":"+parts.minute)d.setDate(d.getDate()+1);
-    document.getElementById("p-date").value=localDate(d);}
+// Guidance is published in Pakistan time. Convert the instant, not just its label.
+// Custom account slots have their own zone-aware action and are never changed here.
+function postingSuggestion({platform,date,tz}){
+  const sourceTime=BEST[platform],today=todayInTz(tz);
+  if(!sourceTime||(date&&!validDate(date)))return null;
+  const start=date&&date>today?date:today;
+  const format=new Intl.DateTimeFormat("en-CA",{timeZone:tz,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+  // Allow either side of midnight and one complete week of guidance.
+  for(let offset=-1;offset<=8;offset++){
+    const sourceDate=addDaysISO(start,offset);
+    if(!sourceDate)continue;
+    if(platform.startsWith("LinkedIn ")&&![2,3,4].includes(new Date(sourceDate+"T00:00:00Z").getUTCDay()))continue;
+    const instant=postDueMs({date:sourceDate,time:sourceTime,timezone:"Asia/Karachi"});
+    if(!Number.isFinite(instant)||instant<=Date.now())continue;
+    const parts=Object.fromEntries(format.formatToParts(instant).map(p=>[p.type,p.value]));
+    const local={date:parts.year+"-"+parts.month+"-"+parts.day,time:parts.hour+":"+parts.minute,timezone:tz};
+    if(local.date<start||postDueMs(local)!==instant)continue;
+    return {...local,sourceDate,sourceTime,instant};
+  }
+  return null;
+}
+async function bestTime(){
+  const active=()=>currentSection==="composer"&&document.getElementById("s-composer").classList.contains("active");
+  if(!active()||askResolve)return;
+  const button=document.querySelector('[data-act="bestTime"]');
+  button.scrollIntoView({block:"center",behavior:"instant"});
+  button.focus({preventScroll:true});
+  const draft=collectComposerDraft({forStorage:true}),editing=editId;
+  const {platform,account,workspace,date,time,tz}=draft;
+  if(isMessageOnly(platform)){
+    document.querySelector("#wa-compose-next button").focus();
+    return toast("WhatsApp uses messages, not feed posts. Open WhatsApp Automation for messaging.");
+  }
+  if(draft.status==="posted")return toast("Use the actual publication time for a posted item.");
+  const available=()=>!addPostBusy&&!document.getElementById("add-post-btn").disabled&&
+    (!workspace||!!currentDraftMembership(workspace));
+  if(!available())return toast("Check your editing access or wait for the current save to finish.");
+  const pick=postingSuggestion(draft);
+  if(!pick)return toast("No valid suggestion found. Choose a date and time manually.");
+  const current=[date,time].filter(Boolean).join(" ");
+  const label=platform+(account?" "+account:"");
+  const source=tz==="Asia/Karachi"?"":pick.sourceDate+" "+pick.sourceTime+" Pakistan time. ";
+  const question="Use "+pick.date+" "+pick.time+" ("+tz+") for "+label+"?"+
+    (current?"\nCurrent: "+current+".":"")+"\n"+source+"General guidance, not account analytics."+
+    (editing?" Save changes to update the queued post.":"");
+  const review=askConfirm(question,{safeDefault:true,okLabel:"Use time"});
+  // A browser Back must not leave the Compose prompt in front of another screen.
+  const ownDialog=askResolve;
+  const leave=()=>{if(askResolve===ownDialog&&!active())askDone(false);};
+  window.addEventListener("popstate",leave);
+  window.addEventListener("hashchange",leave);
+  const accepted=await review;
+  window.removeEventListener("popstate",leave);
+  window.removeEventListener("hashchange",leave);
+  if(!accepted)return;
+  if(!active()||editing!==editId||!available()||pick.instant<=Date.now()||
+    JSON.stringify(collectComposerDraft({forStorage:true}))!==JSON.stringify(draft))
+    return toast("The suggestion is no longer current. Review your schedule again.");
+  if(!editing&&!workspace){
+    try{
+      if(!personalDraftIsCurrent(draft)){
+        paintDraftState();
+        return toast("Your draft changed in another tab. Review it before choosing a time.");
+      }
+    }catch{return toast("Browser storage is unavailable. Your schedule has not changed.");}
+  }
+  document.getElementById("p-date").value=pick.date;
+  const field=document.getElementById("p-time");
+  field.value=pick.time;
   clearChangedComposerFieldError("p-date","p-time");
-  renderPreview();saveComposerDraft();
-  toast(plat+" suggested time applied ("+(((document.getElementById("p-tz")||{}).value)||"Asia/Karachi")+")");}
+  paintTzHint();renderPreview();paintComposerReview();saveComposerDraft();
+  field.focus({preventScroll:true});
+  if(!editing&&(workspace?workspaceDraftFault:draftSaveFault||personalDraftConflict))
+    return toast("Time changed in this tab only. Keep it open until the draft can be saved.");
+  toast("Selected "+pick.date+" "+pick.time+" ("+tz+").");
+}
 function updateBulkCount(){
   const el=document.getElementById("bulk-text"),out=document.getElementById("bulk-count");
   if(!el||!out)return;
@@ -3449,8 +3509,11 @@ async function calDay(ds){
   }
   const date=document.getElementById("p-date");
   date.value=ds;
-  if(!document.getElementById("p-time").value)bestTime();
-  date.value=ds;renderPreview();saveComposerDraft();
+  // Calendar picked an exact day. Keep its existing local default without invoking the interactive suggestion.
+  const time=document.getElementById("p-time");
+  if(!time.value)time.value=BEST[document.getElementById("p-platform").value]||"19:00";
+  clearChangedComposerFieldError("p-date","p-time");
+  paintTzHint();renderPreview();saveComposerDraft();
   toast(ds+(hasDraft?" selected for your draft.":" selected for the new post."));
 }
 function openCalPost(id){editPost(id);}
@@ -8056,6 +8119,7 @@ async function backendPullInner(){
     toast("Server data applied. The unsaved Composer draft was kept.");
   }catch(e){beStatus("Request failed: "+e.message);toast(e.message);}
 }
+let startupConnections;
 (function initBackend(){
   /* Scan fix: purana save shuda http://[::1] address load par hi
      127.0.0.1 ban jata hai, warna health check aur har fetch CSP
@@ -8067,7 +8131,7 @@ async function backendPullInner(){
   if(u&&backend.url)u.value=backend.url;
   if(e&&backend.email)e.value=backend.email;
   if(backend.token){beStatus("Saved server session: "+(backend.email||"")+" ("+backend.url+"). Use Download server data to get the latest saved version.");
-    paintSyncBanner();loadConnections();loadTeam();}
+    paintSyncBanner();startupConnections=loadConnections();loadTeam();}
   syncIdle();
   let healthBusy=false;
   setInterval(()=>{if(backend.token&&backend.url&&!document.hidden&&!healthBusy){
@@ -8479,7 +8543,11 @@ function cmdData(){
      items.push({label:l,keywords,where:"Section",run:()=>openSection(s)});
    });
   items.push({label:manualInbox.label,keywords:manualInbox.keywords,where:"Section",run:()=>openSection(manualInbox.key)});
-  items.push({label:"Suggest a posting time",where:"Action",run:()=>{openSection("composer");bestTime();}});
+  items.push({label:"Suggest a posting time",where:"Action",run:()=>{
+    openSection("composer");
+    if(document.getElementById("s-entry").classList.contains("active"))document.getElementById("entry-title").focus({preventScroll:true});
+    else document.querySelector('[data-act="bestTime"]').click();
+  }});
   items.push({label:"Export backup",where:"Action",run:()=>exportData()});
   items.push({label:"Switch theme",where:"Action",run:()=>themeBtn.click()});
   items.push({label:"Settings",where:"Section",run:()=>document.getElementById("nav-settings").click()});
@@ -8778,35 +8846,90 @@ async function applyTryIt(){
   try{saved=JSON.parse(sessionStorage.getItem("sm-try-caption")||"null");
     sessionStorage.removeItem("sm-try-caption");}catch(e){}
   const q=new URLSearchParams(location.search);
-  if(!saved&&!q.has("try-text"))return;
-  const text=sliceChars(String((saved&&saved.text)||q.get("try-text")||""),70000); /* Cycle 22 (592) */
-  const plat=resolvePlatform((saved&&saved.platform)||q.get("try-platform")||"");
-  const media=String((saved&&saved.media)||q.get("try-media")||"").trim();
-  const comment=sliceChars(String((saved&&saved.comment)||q.get("try-comment")||""),plat?Math.min(5000,LIMITS[plat]):2200); /* Cycle 22 (592) + Cycle 25 (659): had platform wali hai */
+  if(!q.has("try-text")&&(!saved||location.hash!=="#composer"))return;
+  const field=name=>String(saved?saved[name]||"":q.get("try-"+name)||"");
+  const text=sliceChars(field("text"),70000); /* Cycle 22 (592) */
+  const plat=resolvePlatform(field("platform")||"Instagram");
+  const media=field("media").trim();
+  const comment=sliceChars(field("comment"),plat?Math.min(5000,LIMITS[plat]):2200); /* Cycle 22 (592) + Cycle 25 (659) */
   history.replaceState(null,"",location.pathname+"#composer");
-  /* Cycle 31 (791): caption khali ho lekin media/comment aya ho to
-     wo gum nahi hota, composer mein lagta hai aur wajah saaf hai */
   const cleanComment=hasVisible(comment)?comment:"";
   if(!text.trim()&&!media&&!cleanComment)return; /* Cycle 31 (791) */
-  const cur=document.getElementById("p-text").value;
-  if(cur.trim()&&cur.trim()!==text.trim()
-    &&!(await askConfirm("Replace your current draft with the sample caption from the website?"))){
-    openSection("composer");return;}
-  if(plat)document.getElementById("p-platform").value=plat;
-  renderAccountSelect();syncPlatformPicker();
-  if(window.__renderCross)window.__renderCross();
-  document.getElementById("p-text").value=text;
-  document.getElementById("p-comment").value=cleanComment; /* Cycle 31 (791) */
+  openSection("composer");
+  const details=document.createElement("textarea");
+  details.readOnly=true;details.rows=4;details.setAttribute("aria-label","Website draft to copy");
+  details.value=[text,media,cleanComment].filter(Boolean).join("\n\n");
+  const recover=reason=>askConfirm(reason+" Copy the website text below before closing.",{details,okLabel:"Close"});
+  const changed=()=>recover("The draft changed. Review the latest version before trying again.");
   const cleanMedia=media&&safeUrl(media).length<=500?safeUrl(media):""; /* Cycle 28 (725) */
-  mediaRevision++;localMediaName="";draftMediaNeedsReattach=false;
-  document.getElementById("p-media").value=cleanMedia;
-  openSection("composer");updateCount();renderPreview();saveComposerDraft();
+  if(!plat||isMessageOnly(plat)||hasBadChars(text)||hasBadChars(cleanComment)||(!text.trim()&&!cleanMedia&&!cleanComment))
+    return recover("Check the posting platform and content. No draft was replaced.");
+
+  // The app loads before the media module. Do not overwrite a recovering
+  // device file or silently attach the previous slides to the new caption.
+  const snapshot=()=>JSON.stringify(collectComposerDraft());
+  const session=backend.token,previous=personalDraftBase;
+  if(session){
+    await startupConnections;
+    if(backend.token!==session||currentSection!=="composer"||!canResumeEntry())
+      return recover("Compose requires a verified connection. No draft was replaced.");
+  }
+  const before=snapshot();
+  if(document.getElementById("s-entry").classList.contains("active")){
+    if(session)return changed();
+    // The visitor has not yet chosen a storage mode. Do not silently place
+    // trial text in localStorage (which would also bypass setup on reload).
+    const manual=document.getElementById("entry-manual"),signIn=document.getElementById("entry-start");
+    const pending=JSON.stringify({platform:plat,text,media,comment:cleanComment});
+    try{sessionStorage.setItem("sm-try-caption",pending);}catch{}
+    document.getElementById("entry-local-note").textContent="Continue with your "+plat+" draft in this browser. Nothing will be published.";
+    const selected=await new Promise(resolve=>{
+      function choose(event){
+        if(currentSection==="composer"&&event.currentTarget===manual&&needsWorkspaceSetup("composer"))return;
+        manual.removeEventListener("click",choose);signIn.removeEventListener("click",choose);
+        resolve(event.currentTarget===manual&&currentSection==="composer");
+      }
+      manual.addEventListener("click",choose);signIn.addEventListener("click",choose);
+    });
+    try{sessionStorage.removeItem("sm-try-caption");}catch{}
+    if(!selected&&entryTarget()!=="composer")return;
+    if(!selected)return recover("The website draft was not saved. Sign in and verify your connection first.");
+  }
+  const protectedDraft=()=>editId||addPostBusy||document.getElementById("p-workspace").value||
+    (backend.token&&(sessionStorage.getItem(TEAM_DRAFT_ACTIVE_KEY)??sessionStorage.getItem(TEAM_DRAFT_KEY)));
+  try{
+    const legacy=localStorage.getItem("sm-composer-draft");
+    const current=()=>currentSection==="composer"&&location.hash==="#composer"&&backend.token===session&&(!session||canResumeEntry())&&
+      document.getElementById("s-composer").classList.contains("active")&&!needsWorkspaceSetup("composer")&&
+      previous===personalDraftBase&&!personalDraftConflict&&!storageRecoveryPending&&readPersonalDraftRaw()===personalDraftBase&&
+      localStorage.getItem("sm-composer-draft")===legacy&&snapshot()===before;
+    if(!window.OmniComposerMedia&&document.readyState!=="complete")await new Promise(resolve=>document.addEventListener("DOMContentLoaded",resolve,{once:true}));
+    if(!window.OmniComposerMedia?.draftReady||!await window.OmniComposerMedia.draftReady)
+      return recover("Could not check the draft attachments. Review them in Compose.");
+    if(protectedDraft())return recover("Finish your open edit or switch to a Personal draft first.");
+    if(window.OmniComposerMedia.getItems().length||collectComposerDraft().mediaDropped)
+      return recover("Save the draft with its attachment to Queue or remove the attachment in Compose first.");
+    if(!current())return changed();
+    if(previous||legacy||draftHasContent(collectComposerDraft())){
+      if(!await askConfirm("Replace your Personal draft with this "+plat+" post? This clears the old caption, media, comments, schedule and destinations. Queued posts stay unchanged.",
+        {safeDefault:true,okLabel:"Replace draft",details}))return;
+      if(!current()||protectedDraft()||window.OmniComposerMedia.getItems().length)return changed();
+    }
+    // Commit first. A quota error must not change the old form, recipients or attachments.
+    const draft=safeBackupDraft({platform:plat,text,comment:cleanComment,media:cleanMedia,tz:store.get("sm-tz","Asia/Karachi")});
+    const savedAt=Date.now(),raw=JSON.stringify({...draft,savedAt});
+    localStorage.setItem(PERSONAL_DRAFT_KEY,raw);
+    personalDraftBase=raw;draftSavedAt=savedAt;draftSaveFault=false;composerChangedOnPage=true;
+    applyComposerDraft(draft);renderNavCounts();
+  }catch{
+    return recover("This browser could not save the website draft. Check storage and try again.");
+  }
   document.getElementById("p-text").focus();
   toast(!text.trim()
     ?"Sample media or comment added. Write a caption before scheduling."
     :media&&!cleanMedia
     ?"Sample caption added. The media link was invalid and was skipped."
-    :"Sample caption added to Composer. Choose a time to schedule it."); /* Cycle 31 (791) */
+    :"Personal draft saved. Choose an account and check the preview."); /* Cycle 31 (791) */
 }
 /* Basic-missing fixes (2026-12-12): wo items jo honi chahiye theen */
 (function(){

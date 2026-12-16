@@ -288,7 +288,15 @@
       ? (firstFormIdx >= 0 ? "#lead-form" : "")
       : hasCurrentForm ? "#lead-form"
       : firstExportForm ? exportPaths.get(firstExportForm.id) + "#lead-form" : "";
-    const ctaLink = label => label && leadHref ? `<a class="s-btn" href="${escH(leadHref)}">${escH(label)}</a>` : "";
+    const ctaLink = label => {
+      if (!label || !leadHref) return "";
+      if (forExport) return `<a class="s-btn" href="${escH(leadHref)}">${escH(label)}</a>`;
+      // A fragment in srcdoc would load the parent app inside the preview.
+      const hint = hasCurrentForm
+        ? "Preview only. In the exported page, this button opens the lead form below."
+        : "Preview only. Set a lead form destination to include this button in the page export.";
+      return `<details><summary class="s-btn">${escH(label)}</summary><div><small>${hint}</small></div></details>`;
+    };
 
     const showNavigation = (proj.pages || []).length > 1 && (exportPaths || (!forExport && proj.kind === "website"));
     const navHtml = isBio
@@ -392,8 +400,15 @@
     const frame = $("site-preview-frame");
     const proj = currentProject(), pg = currentPage();
     if (!frame || !proj || !pg) return;
-    frame.srcdoc = compilePageHtml(proj, pg, false);
-    frame.className = "site-preview-frame" + (viewport === "tablet" ? " vp-tablet" : viewport === "mobile" ? " vp-mobile" : "");
+    // Navigating a mounted iframe adds entries to the workspace's Back/Forward
+    // history. Set the document before mounting; clone the existing sandbox.
+    const html = compilePageHtml(proj, pg, false);
+    const preview = frame.srcdoc === html ? frame : frame.cloneNode(false);
+    preview.className = "site-preview-frame" + (viewport === "tablet" ? " vp-tablet" : viewport === "mobile" ? " vp-mobile" : "");
+    if (preview !== frame) {
+      preview.srcdoc = html;
+      frame.replaceWith(preview);
+    }
     const sec = $("s-sites");
     if (sec) {
       sec.querySelectorAll("[data-site-vp]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.siteVp === viewport)));

@@ -60,51 +60,87 @@
 <a class="btn editorial-open" href="../index.html" aria-label="Open OmniSocial">Open <span>OmniSocial</span><span class="open-short">app</span></a>
 </nav>
 </div></header>
-<main class="wrap detail-page" id="main" tabindex="-1">
-  <div class="detail-intro"><div class="detail-copy">
-    <a class="press-home-link quiet" href="./" aria-label="Back to home">Home</a>
-    <h1>Social platforms</h1>
-    <p>Plan content for 19 destinations. Saving a handle or previewing a post does not connect an account or send anything.</p>
-    <a class="btn" href="../index.html#accounts">Open Social accounts</a>
-
-  </div><figure class="proof-shot detail-shot platform-account-example">
-      <img src="platform-accounts.webp" width="870" height="700" fetchpriority="high" decoding="async" alt="OmniSocial Social accounts with two example accounts marked Not connected">
-      <figcaption>Actual Social accounts screen with fictional accounts. Neither account is connected.</figcaption>
-    </figure></div>
-  <nav class="chapter-index" aria-label="On this page"><b>On this page</b><a href="#provider-platforms">Preview by destination</a><a href="#manual-platforms">Delivery checks</a></nav>
-  <section class="chapter" aria-labelledby="provider-platforms">
-    <h2 id="provider-platforms">Preview by destination</h2>
-    <div class="chapter-content">
-      <p class="body">These are the counts and format notes used to plan a draft. Check the current limit and supported media for your own account before posting. Saving a preview does not connect or publish to any platform.</p>
-      <ul class="platform-index" aria-label="Destination preview and delivery details">
-        <li class="platform-row"><h3 data-platform>Instagram</h3><div><p class="platform-meta"><span>2,200 characters in preview</span><span>Manual or verified provider</span></p><p>Plan a caption with a photo, reel or carousel. Reels need video. Send the carousel manually from its original files, in order.</p></div></li>
-        <li class="platform-row"><h3 data-platform>Facebook Page</h3><div><p class="platform-meta"><span>63,206 characters in preview</span><span>Manual or verified provider</span></p><p>Draft a Page update. A Page and a Group are different destinations. Verify the exact Page if you configure delivery.</p></div></li>
-        <li class="platform-row"><h3 data-platform>LinkedIn Profile</h3><div><p class="platform-meta"><span>3,000 characters in preview</span><span>Manual or verified provider</span></p><p>Prepare a profile post with text or media. Verify the personal profile separately from a company Page.</p></div></li>
-        <li class="platform-row"><h3 data-platform>LinkedIn Page</h3><div><p class="platform-meta"><span>3,000 characters in preview</span><span>Manual or verified provider</span></p><p>Prepare a company Page post. Check access and Page identity before enabling delivery.</p></div></li>
-        <li class="platform-row"><h3 data-platform>YouTube</h3><div><p class="platform-meta"><span>5,000 description · 100 title</span><span>Manual or verified provider</span></p><p>Use 100 characters for the title and 5,000 for the description. Keep the original video and thumbnail for upload.</p></div></li>
-        <li class="platform-row"><h3 data-platform>TikTok</h3><div><p class="platform-meta"><span>2,200 characters in preview</span><span>Manual or verified provider</span></p><p>Preview vertical video. Attach a supported file or direct video link before marking a reel-style post Ready.</p></div></li>
-        <li class="platform-row"><h3 data-platform>Threads</h3><div><p class="platform-meta"><span>500 characters in preview</span><span>Manual or verified provider</span></p><p>Draft short text with optional media. The browser preview does not confirm your account can send through a provider.</p></div></li>
-        <li class="platform-row"><h3 data-platform>Pinterest</h3><div><p class="platform-meta"><span>500 characters in preview</span><span>Manual or verified provider</span></p><p>Preview a Pin with its image. Choose the destination board in Pinterest.</p></div></li>
-        <li class="platform-row"><h3 data-platform>Snapchat</h3><div><p class="platform-meta"><span>250 characters in preview</span><span>Manual or verified provider</span></p><p>Preview a public story caption. The planner’s count is an estimate; check the allowed format on your public profile.</p></div></li>
-        <li class="platform-row"><h3 data-platform>Telegram Channel</h3><div><p class="platform-meta"><span>4,096 characters in preview</span><span>Manual or configured connector</span></p><p>Prepare a channel message. Direct delivery, where configured separately, requires the authorized bot and channel.</p></div></li>
-        <li class="platform-row"><h3 data-platform>Discord</h3><div><p class="platform-meta"><span>2,000 characters in preview</span><span>Manual or configured connector</span></p><p>Draft a channel message. For the separately configured connector, check the webhook and intended channel first.</p></div></li>
-        <li class="platform-row"><h3 data-platform>Google Business Profile</h3><div><p class="platform-meta"><span>1,500 characters in preview</span><span>Manual or verified provider</span></p><p>Plan a business update. Check which business location you want to publish to before enabling a provider.</p></div></li>
-        <li class="platform-row"><h3 data-platform>Bluesky</h3><div><p class="platform-meta"><span>300 characters in preview</span><span>Manual or configured connector</span></p><p>Draft short text and optional media. The separate direct adapter is not enabled by the browser planner.</p></div></li>
-        <li class="platform-row"><h3 data-platform>Mastodon</h3><div><p class="platform-meta"><span>500 characters in preview</span><span>Manual or configured connector</span></p><p>500 is the planner’s starting point. Your instance sets the actual cap; check its settings before sending.</p></div></li>
-        <li class="platform-row"><h3 data-platform>Tumblr</h3><div><p class="platform-meta"><span>4,096 characters in preview</span><span>Manual or verified provider</span></p><p>Prepare a caption or text for your blog. Verify the formatting and media in Tumblr when posting manually.</p></div></li>
-      </ul>
+<main class="wrap detail-page destinations" id="main" tabindex="-1">
+  <div class="detail-intro">
+    <div class="detail-copy">
+      <h1>Social platforms</h1>
     </div>
-  </section>
-  <section class="chapter" aria-labelledby="manual-platforms">
-    <h2 id="manual-platforms">Manual handoff and messaging</h2>
+    <p>Try a caption without connecting an account. You post manually unless you <a href="#delivery-setup">set up delivery</a>.</p>
+  </div>
+  <div class="directory">
+    <div class="directory-rail">
+      <div id="platform-finder" role="search" aria-label="Find a platform" hidden>
+        <label for="find-platform">Search platforms</label>
+        <input type="search" id="find-platform" placeholder="Facebook, WhatsApp, X…" maxlength="80" aria-controls="platform-results">
+        <label for="delivery-filter">Delivery options</label>
+        <div class="press-select">
+          <select id="delivery-filter" aria-controls="platform-results">
+            <option value="">All destinations</option>
+            <option value="provider">Optional provider</option>
+            <option value="connector">Optional connector</option>
+            <option value="manual">Manual by default</option>
+            <option value="messaging">Messaging only</option>
+          </select>
+        </div>
+        <div class="directory-count">
+          <p role="status" id="destination-count" aria-atomic="true"></p>
+          <button type="button" id="reset-platforms" hidden>Clear filters</button>
+        </div>
+      </div>
+      <noscript><nav class="chapter-index" aria-label="On this page"><a href="#provider-platforms">Post previews</a><a href="#manual-platforms">Manual and messaging</a></nav></noscript>
+    </div>
+    <div id="platform-results">
+      <section aria-labelledby="provider-platforms">
+        <h2 id="provider-platforms">Post previews</h2>
+        <ul class="platform-index" aria-label="Destination preview and delivery details">
+        <li class="platform-row" data-route="provider"><h3 data-platform>Instagram</h3><div><p class="platform-meta"><span>2,200 characters in preview</span><span>Manual or verified provider</span></p><p>Plan a caption with a photo, reel or carousel. Reels need video. Send the carousel manually from its original files, in order.</p></div></li>
+        <li class="platform-row" data-route="provider"><h3 data-platform>Facebook Page</h3><div><p class="platform-meta"><span>63,206 characters in preview</span><span>Manual or verified provider</span></p><p>Draft a Page update. A Page and a Group are different destinations. Verify the exact Page if you configure delivery.</p></div></li>
+        <li class="platform-row" data-route="provider"><h3 data-platform>LinkedIn Profile</h3><div><p class="platform-meta"><span>3,000 characters in preview</span><span>Manual or verified provider</span></p><p>Prepare a profile post with text or media. Verify the personal profile separately from a company Page.</p></div></li>
+        <li class="platform-row" data-route="provider"><h3 data-platform>LinkedIn Page</h3><div><p class="platform-meta"><span>3,000 characters in preview</span><span>Manual or verified provider</span></p><p>Prepare a company Page post. Check access and Page identity before enabling delivery.</p></div></li>
+        <li class="platform-row" data-route="provider"><h3 data-platform>YouTube</h3><div><p class="platform-meta"><span>5,000 description · 100 title</span><span>Manual or verified provider</span></p><p>Use 100 characters for the title and 5,000 for the description. Keep the original video and thumbnail for upload.</p></div></li>
+        <li class="platform-row" data-route="provider"><h3 data-platform>TikTok</h3><div><p class="platform-meta"><span>2,200 characters in preview</span><span>Manual or verified provider</span></p><p>Preview vertical video. Attach a supported file or direct video link before marking a reel-style post Ready.</p></div></li>
+        <li class="platform-row" data-route="provider"><h3 data-platform>Threads</h3><div><p class="platform-meta"><span>500 characters in preview</span><span>Manual or verified provider</span></p><p>Draft short text with optional media. The browser preview does not confirm your account can send through a provider.</p></div></li>
+        <li class="platform-row" data-route="provider"><h3 data-platform>Pinterest</h3><div><p class="platform-meta"><span>500 characters in preview</span><span>Manual or verified provider</span></p><p>Preview a Pin with its image. Choose the destination board in Pinterest.</p></div></li>
+        <li class="platform-row" data-route="provider"><h3 data-platform>Snapchat</h3><div><p class="platform-meta"><span>250 characters in preview</span><span>Manual or verified provider</span></p><p>Preview a public story caption. The planner’s count is an estimate; check the allowed format on your public profile.</p></div></li>
+        <li class="platform-row" data-route="connector"><h3 data-platform>Telegram Channel</h3><div><p class="platform-meta"><span>4,096 characters in preview</span><span>Manual or configured connector</span></p><p>Prepare a channel message. Direct delivery, where configured separately, requires the authorized bot and channel.</p></div></li>
+        <li class="platform-row" data-route="connector"><h3 data-platform>Discord</h3><div><p class="platform-meta"><span>2,000 characters in preview</span><span>Manual or configured connector</span></p><p>Draft a channel message. For the separately configured connector, check the webhook and intended channel first.</p></div></li>
+        <li class="platform-row" data-route="provider"><h3 data-platform>Google Business Profile</h3><div><p class="platform-meta"><span>1,500 characters in preview</span><span>Manual or verified provider</span></p><p>Plan a business update. Check which business location you want to publish to before enabling a provider.</p></div></li>
+        <li class="platform-row" data-route="connector"><h3 data-platform>Bluesky</h3><div><p class="platform-meta"><span>300 characters in preview</span><span>Manual or configured connector</span></p><p>Draft short text and optional media. The separate direct adapter is not enabled by the browser planner.</p></div></li>
+        <li class="platform-row" data-route="connector"><h3 data-platform>Mastodon</h3><div><p class="platform-meta"><span>500 characters in preview</span><span>Manual or configured connector</span></p><p>500 is the planner’s starting point. Your instance sets the actual cap; check its settings before sending.</p></div></li>
+        <li class="platform-row" data-route="provider"><h3 data-platform>Tumblr</h3><div><p class="platform-meta"><span>4,096 characters in preview</span><span>Manual or verified provider</span></p><p>Prepare a caption or text for your blog. Verify the formatting and media in Tumblr when posting manually.</p></div></li>
+        </ul>
+      </section>
+      <section aria-labelledby="manual-platforms">
+        <h2 id="manual-platforms">Manual handoff and messaging</h2>
+        <ul class="platform-index" aria-label="Manual handoff and messaging destinations">
+        <li class="platform-row" data-route="manual"><h3 data-platform>Facebook Group</h3><div><p class="platform-meta"><span>63,206 characters in preview</span><span>Post manually by default</span></p><p>Draft the text and keep the original media handy. Open the Group, check its rules, and post there.</p></div></li>
+        <li class="platform-row" data-route="manual"><h3 data-platform>X (Twitter)</h3><div><p class="platform-meta"><span>280 weighted characters</span><span>Post manually by default</span></p><p>The preview uses weighted characters. Links and some characters do not count one for one.</p></div></li>
+        <li class="platform-row" data-route="messaging"><h3 data-platform>WhatsApp Business</h3><div><p class="platform-meta"><span>4,096 in the sample message preview</span><span>Use separate messaging</span></p><p>Not a feed post. Live replies require a signed-in companion and an authorized Meta business number.</p></div><a href="../index.html#whatsapp" class="platform-action">Messaging workspace</a></li>
+        <li class="platform-row" data-route="manual"><h3 data-platform>Reddit</h3><div><p class="platform-meta"><span>40,000 characters in preview</span><span>Post manually by default</span></p><p>Prepare a text post and check the subreddit’s title, media, and format rules. Post in Reddit yourself.</p></div></li>
+        </ul>
+      </section>
+      <p id="no-destinations" hidden>Try a shorter platform name or clear the delivery filter to see all options.</p>
+    </div>
+  </div>
+  <section class="chapter chapter-spread" id="delivery-setup">
+    <h2>From local planning to delivery</h2>
     <div class="chapter-content">
-      <ul class="platform-index" aria-label="Manual handoff and messaging destinations">
-        <li class="platform-row"><h3 data-platform>Facebook Group</h3><div><p class="platform-meta"><span>63,206 characters in preview</span><span>Post manually by default</span></p><p>Draft the text and keep the original media handy. Open the Group, check its rules, and post there.</p></div></li>
-        <li class="platform-row"><h3 data-platform>X (Twitter)</h3><div><p class="platform-meta"><span>280 weighted characters</span><span>Post manually by default</span></p><p>The preview uses weighted characters. Links and some characters do not count one for one.</p></div></li>
-        <li class="platform-row"><h3 data-platform>WhatsApp Business</h3><div><p class="platform-meta"><span>4,096 in the sample message preview</span><span>Use separate messaging</span></p><p>Use the <a href="../index.html#whatsapp">messaging workspace</a>, not the feed queue. Live messages need the companion and an authorized Meta business number.</p></div></li>
-        <li class="platform-row"><h3 data-platform>Reddit</h3><div><p class="platform-meta"><span>40,000 characters in preview</span><span>Post manually by default</span></p><p>Prepare a text post and check the subreddit’s title, media, and format rules. Post in Reddit yourself.</p></div></li>
-      </ul>
-      <p class="body">X access can vary and may have charges. For any destination, direct delivery needs a configured backend, a verified account and provider support for the exact post type. No live provider delivery was verified. <a href="publishing.html">Read the setup and fallback steps</a>.</p>
+      <div class="rows">
+        <div class="rowitem">
+          <h3>Save a label on this device</h3>
+          <p>Choose “Use local planner” if prompted. Add your platform and handle under Social accounts. This lets you organise drafts, but it doesn’t give OmniSocial permission to post.</p>
+          <a class="btn" href="../index.html#accounts">Open Social accounts</a>
+        </div>
+        <div class="rowitem">
+          <h3>Connect for direct delivery</h3>
+          <p>Direct delivery needs a configured server, a verified account and support for the exact post type. Check media and limits with your provider or connector first. X access can cost extra. Live delivery hasn’t been verified here.</p>
+          <a class="feature-action" href="publishing.html">Read the setup and fallback steps</a>
+        </div>
+      </div>
+      <figure class="proof-shot platform-account-example">
+        <img src="platform-accounts.webp" width="870" height="700" decoding="async" alt="OmniSocial Social accounts with two example accounts marked Not connected">
+        <figcaption>Two saved labels in Social accounts. Neither example account is connected.</figcaption>
+      </figure>
     </div>
   </section>
   <div class="next-step">

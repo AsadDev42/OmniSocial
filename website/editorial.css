@@ -510,3 +510,69 @@ main figure figcaption{gap:var(--space-3);margin-block-start:var(--space-2);font
 .try-platform-note{font-size:var(--text-base);color:var(--press-graphite);margin-block:-.5rem var(--space-3)}
 .try-platform-note a{display:inline-block;padding-block:var(--space-2)}
 @media(pointer:coarse){.try-platform-note a{min-block-size:44px}}
+
+/* A working directory, not a screenshot visitors have to scroll past. */
+.destinations .detail-intro{align-items:end;padding-block:var(--space-6);row-gap:var(--space-3)}
+.destinations .detail-intro h1,.destinations .detail-intro p{margin:0;max-inline-size:56ch}
+.directory{
+  display:grid;grid-template-columns:minmax(16rem,2fr) minmax(0,5fr);
+  gap:var(--space-4) clamp(2rem,6vw,6rem);align-items:start;
+  padding-block:var(--space-8) var(--press-beat);border-block-end:1px solid var(--press-rule);
+}
+.directory [hidden]{display:none}
+.directory-rail{min-inline-size:0}
+@media(min-width:981px) and (min-height:520px){
+  .directory-rail{position:sticky;inset-block-start:var(--space-6)}
+}
+.directory-rail label{display:block;margin-block-end:var(--space-2);font-size:var(--text-base);font-weight:600}
+.directory-rail :is(input,select){
+  min-block-size:48px;inline-size:100%;padding:var(--space-3);
+  border:1px solid var(--press-control);border-radius:var(--press-radius);
+  background:var(--press-sheet);color:var(--press-ink);font:inherit;font-size:var(--text-read);
+}
+.directory-rail :is(input,select):focus-visible{outline:2px solid var(--press-accent);outline-offset:2px}
+.directory-rail input::placeholder{color:var(--press-muted);opacity:1}
+.directory-rail select{appearance:none;padding-inline-end:var(--space-10)}
+.directory-rail .press-select{margin-block-end:0}
+.directory-rail input{margin-block-end:var(--space-4)}
+.directory-count{display:flex;align-items:center;justify-content:space-between;min-block-size:44px;gap:var(--space-1);flex-wrap:wrap}
+.directory-count p{font-size:var(--text-base);color:var(--press-graphite);font-variant-numeric:tabular-nums}
+.directory-count button,.directory .platform-action{
+  background:none;border:0;padding:0;cursor:pointer;min-block-size:44px;
+  display:inline-flex;align-items:center;color:var(--press-accent);
+  font:inherit;font-size:var(--text-base);font-weight:500;text-underline-offset:.24em;text-decoration:underline;
+}
+.directory-count button:hover,.directory a:hover{color:var(--press-ink)}
+#platform-results section{padding:0}
+#platform-results section+section:not([hidden]){margin-block-start:var(--space-10)}
+#platform-results section[hidden]+section{margin-block-start:0}
+#platform-results h2{font-size:clamp(1.625rem,2.5vw,2.25rem);margin-block:0 var(--space-4)}
+.directory .platform-row{
+  grid-template-columns:minmax(0,1fr) minmax(0,2fr);
+  row-gap:var(--space-1);padding-block:var(--space-5);align-items:start;
+}
+.directory .platform-row .platform-meta{color:var(--press-ink);font-size:var(--text-md)}
+.directory .platform-meta span+span{color:var(--press-graphite);font-weight:400}
+.directory .platform-action{justify-self:start;grid-column:1;grid-row:2}
+.directory .platform-row>div{grid-column:2;grid-row:1 / span 3}
+.directory .platform-row h3{overflow-wrap:anywhere}
+#no-destinations{padding:var(--space-5);border:1px dashed var(--press-control);border-radius:var(--press-radius)}
+@media(max-width:980px){
+  .directory{grid-template-columns:minmax(0,1fr);padding-block-start:var(--space-4)}
+  #platform-finder:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--space-4)}
+  .directory-rail input{grid-column:1;grid-row:2;margin:0}
+  .directory-count{grid-column:1/-1}
+}
+@media(max-width:650px){
+  .destinations .detail-intro{padding-block:var(--space-3) var(--space-4)}
+  .directory .platform-row{display:flex;flex-wrap:wrap;align-items:center;column-gap:var(--space-2);padding-block:var(--space-3)}
+  .directory .platform-row>div{inline-size:100%;order:1}
+  .directory .platform-action{margin-inline-start:auto}
+  .directory .platform-meta span{inline-size:100%}
+  .directory .platform-meta{margin-block-end:var(--space-2)}
+}
+@media(max-width:560px){
+  #platform-finder:not([hidden]){grid-template-columns:minmax(0,1fr)}
+  .directory-rail input{margin-block-end:var(--space-3)}
+}
+@media(forced-colors:active){.directory-rail select{appearance:auto}}

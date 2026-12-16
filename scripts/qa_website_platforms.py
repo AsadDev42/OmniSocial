@@ -41,7 +41,7 @@ with sync_playwright() as pw:
         expect(p.locator("main").get_by_role("link",name="messaging workspace")).to_have_attribute("href","../index.html#whatsapp")
         img=p.locator('main img[src="platform-accounts.webp"]')
         img.scroll_into_view_if_needed()
-        p.wait_for_function("document.querySelector('.platform-account-example img').naturalWidth === 870")
+        assert img.evaluate("img => img.decode().then(() => img.naturalWidth)") == 870
         for theme in ("dark","light"):
             p.evaluate("theme=>document.documentElement.dataset.theme=theme",theme)
             assert p.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width,theme)

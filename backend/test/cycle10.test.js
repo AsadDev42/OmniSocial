@@ -213,7 +213,10 @@ test('Cycle10 283-287/290-294: tool walay fix mojood hain', () => {
     'confirmed server saves retry browser reconciliation without a second request');
   assert.ok(appJs.includes('mustaqbil ka ya be-had bara record'), 'analytics sanitize');
   assert.ok(appJs.includes('Totals use each account’s latest matching record.'), 'totals ka sach wala label');
-  assert.ok(appJs.includes('timeZone:tzSel'), 'best time post ke timezone se'); // Cycle 20 (533)
+  // The old local-clock assignment was replaced by an instant conversion.
+  // scripts/qa_posting_time_review.py checks the actual control, DST, date crossing and save.
+  assert.match(appJs, /function postingSuggestion\(\{platform,date,tz\}\)[\s\S]*?timeZone:tz/,
+    'suggested instant is formatted for the draft time zone'); // Cycle 20 (533)
   assert.ok(appJs.includes('Intl.Segmenter'), 'emoji aik character');
   assert.ok(appJs.includes('Only categories explicitly present are replaced'), 'import absent hisa nahi urata');
   assert.ok(appJs.includes('u.searchParams.set("utm_source"'), 'UTM hash se pehle');
