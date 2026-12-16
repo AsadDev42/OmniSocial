@@ -1,5 +1,10 @@
 # OmniSocial progress
 
+## Dec 16: Reorder several Instagram drafts at once
+
+- Calendar feed preview now offers Move and shift for eligible nonadjacent Personal Instagram drafts. It shows every changed slot before saving, preserves all other drafts and media, keeps the two-draft Swap, and can undo while the saved snapshot is still current.
+- It does not reorder Team, synced, Ready or published posts, and does not send anything to Instagram. The Calendar grid and approved identity are unchanged.
+
 ## Dec 16: Manual Inbox does not need a publishing provider
 
 - A signed-in user can open the Personal browser log from Features without first connecting a publishing channel, when the browser data belongs to that session. Existing data for another or unconfirmed browser owner is not exposed or transferred.

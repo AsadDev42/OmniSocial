@@ -56,3 +56,7 @@ node --test test/analytics.test.js test/assignment.test.js test/carousel-deliver
 - [Owner journeys](OWNER-FLOW-BLUEPRINT.md): retain the free Personal planner, account-specific connected mode, optional Team step, brand-only Outreach with day 3/7 follow-ups and opt-out, conflict-safe sync, recovery and deletion. Keep the approved logo and Calendar layout. Use Roman Urdu for complete tool workflows and English for the public site; existing English workspace copy still needs review.
 - Postly, Postiz, SocialBee, Publer and GoHighLevel requirements remain: blog/newsletter and messaging channels, product feeds, cross-channel campaigns, custom sites and funnels, agency portals, free creative tools and the [five assistant teams](../../AGENTS.md). A plan, connector card or rule draft is not a running agent. Voice and calling stay deferred by owner decision.
 - Keep [QA](QA.md) separate from implementation: 15 ordered reviews, 40 sequential reviewers, 100 personas, 100 design checks and 292 SEO items require their own run evidence. Parallel work does not certify those programmes. Use only isolated test identities, no client data, secrets, fees or unapproved outbound actions.
+
+## Builds after the #67 baseline
+
+- **PUB-05:** Personal future Instagram drafts now support a confirmed nonadjacent move with intermediate slots shifted and verified Undo. This closes that browser-planning operation; published posts, Team, and real provider synchronization remain separate scope.

@@ -1774,7 +1774,7 @@
     return tiles.sort((a,b) => rank(a)-rank(b) || (b.instant ?? -Infinity)-(a.instant ?? -Infinity) || (b.postId || 0)-(a.postId || 0));
   }
 
-  // Calendar remains a projection. Only an explicit swap can change two local draft times.
+  // Calendar remains a projection. Only a confirmed move or swap changes local draft times.
   function feedDraftChoices(id) {
     if (gridScope() !== "personal" || !gridAccount || !id) return [];
     const rows = posts.filter(p => !p.workspace_id && !p.workspace_name && p.platform === "Instagram"
@@ -1797,71 +1797,116 @@
   const feedDraftTime = p => p.date + " " + p.time;
   const feedDraftTitle = p => sliceChars(effectiveVariant(p).replace(/\s+/g, " "), 38);
 
+  // Return the selected draft first and the destination last. Each remaining
+  // draft will take its predecessor's slot, in either direction.
+  function feedDraftRange(id, otherId, shift) {
+    const [source, ...choices] = feedDraftChoices(id);
+    const other = choices.find(p => p.id === otherId);
+    if (!other) return [];
+    if (!shift) return [source, other];
+    const from = feedDraftTime(source), to = feedDraftTime(other);
+    // Every eligible clock is exact and in the same zone. Leave other slots fixed.
+    const between = choices.filter(p => {
+      const at = feedDraftTime(p);
+      return from < to ? at > from && at < to : at < from && at > to;
+    });
+    return [source, ...(from < to ? between : between.reverse()), other];
+  }
+
   function feedDraftPicker(tile) {
     const [draft, ...others] = feedDraftChoices(tile.postId);
     if (!draft) return "";
     if (!others.length) return '<p class="hintline">To swap times, save a second draft for this account at a different future time in the same time zone.</p>';
     return `<div class="field mt2">
-      <label class="flabel" for="ig-swap-target">Swap draft times (${escH(draft.timezone)})</label>
+      <label class="flabel" for="ig-swap-target">Move to a draft time (${escH(draft.timezone)})</label>
       <select id="ig-swap-target" data-ig-swap-target>
         <option value="">Choose another draft</option>
         ${others.map(p => `<option value="${p.id}">${escH(feedDraftTime(p) + " · " + feedDraftTitle(p))}</option>`).join("")}
       </select>
-      <button type="button" class="ghost mt2" data-ig-swap="${draft.id}" disabled>Review swap</button>
+      <div class="mt3" hidden>
+        <label class="flabel" for="ig-move-mode">How to reorder</label>
+        <select id="ig-move-mode" data-ig-mode aria-describedby="ig-move-note">
+          <option value="swap">Swap two times</option>
+          <option value="shift">Move and shift</option>
+        </select>
+        <p class="hintline" id="ig-move-note"></p>
+      </div>
+      <button type="button" class="ghost mt3" data-ig-swap="${draft.id}" disabled>Review swap</button>
     </div>`;
   }
 
-  async function swapFeedDrafts(id, otherId) {
+  function updateFeedAction(panel, mode) {
+    const button = panel.querySelector("[data-ig-swap]");
+    const target = panel.querySelector("[data-ig-swap-target]");
+    const method = panel.querySelector("[data-ig-mode]");
+    const count = target.value ? feedDraftRange(Number(button.dataset.igSwap), Number(target.value), true).length : 0;
+    method.parentElement.hidden = count < 3;
+    method.value = count >= 3 && mode === "shift" ? "shift" : "swap";
+    const shift = method.value === "shift";
+    panel.querySelector("#ig-move-note").textContent = shift
+      ? "Move this draft to the selected time. The other " + (count - 1) + " eligible drafts shift by one slot. All other times stay fixed."
+      : "Only the two selected drafts will trade times. Choose Move and shift to keep the other drafts in sequence.";
+    button.disabled = !count;
+    button.textContent = shift ? "Review move" : "Review swap";
+  }
+
+  async function swapFeedDrafts(id, otherId, shift) {
     const stale = () => notify("The drafts changed. Reload and check their times before trying again.");
-    const [source, ...choices] = feedDraftChoices(id);
-    const other = choices.find(p => p.id === otherId);
-    if (!other || selectedGridKey !== "post-" + id) return stale();
-    const pair = [source, other];
+    const affected = feedDraftRange(id, otherId, shift);
+    if (!affected.length || (shift && affected.length < 3) || selectedGridKey !== "post-" + id) return stale();
+    const source = affected[0];
     let before, stored, accounts;
     try {
       accounts = localStorage.getItem("sm-accounts-list");
       before = localStorage.getItem("sm-posts");
       stored = JSON.parse(before);
     } catch { return stale(); }
-    // Check both stored identities before writing. Keep all other raw rows/fields verbatim.
-    if (!Array.isArray(stored) || stored.some(row => !row || row.workspace_id || row.workspace_name)) return stale();
-    const indexes = pair.map(p => stored.findIndex(row => row.id === p.id));
-    if (pair.some((p, i) => {
+    // A previously inserted row could change the range, even before review.
+    if (accounts !== browserAccountListBase || !csvQueueMatches(before, {allowLegacy:true})
+      || !Array.isArray(stored) || stored.some(row => !row || row.workspace_id || row.workspace_name)) return stale();
+    const rowById = new Map();
+    stored.forEach((row, index) => {
+      const key = Number(row.id);
+      rowById.set(key, rowById.has(key) ? -1 : index);
+    });
+    const indexes = affected.map(p => rowById.get(p.id));
+    if (affected.some((p, i) => {
       const row = stored[indexes[i]];
-      return !row || row.server_id || row.status !== "draft" || row.platform !== "Instagram"
+      return !row || row.id !== p.id || row.server_id || row.status !== "draft" || row.platform !== "Instagram"
         || row.timezone !== p.timezone || row.time !== p.time || row.date !== p.date
-        || stored.filter(x => Number(x.id) === p.id).length !== 1
         || JSON.stringify(sanitizePosts([row])) !== JSON.stringify(sanitizePosts([p]));
     })) return stale();
     const snapshot = JSON.stringify(posts);
     const current = (raw, memory) => {
       try {
-        return JSON.stringify(posts) === memory && pair.every(p => posts.includes(p) && p.id !== editId)
+        return JSON.stringify(posts) === memory && affected.every(p => posts.includes(p) && p.id !== editId)
           && localStorage.getItem("sm-accounts-list") === accounts && localStorage.getItem("sm-posts") === raw;
       } catch { return false; }
     };
-    const review = pair.map((p,i) => feedDraftTitle(p) + "\n" + feedDraftTime(p) + " → " + feedDraftTime(pair[1-i]));
+    const original = affected.map(p => ({date:p.date, time:p.time, history:p.history}));
+    const slots = [original[original.length - 1], ...original.slice(0, -1)];
+    const review = affected.map((p,i) => feedDraftTitle(p) + "\n" + feedDraftTime(p) + " → " + feedDraftTime(slots[i]));
+    const summary = shift ? affected.length + " posts will stay in Draft." : "Both posts will stay in Draft.";
     if (!await askConfirm(source.account + " · " + source.timezone + "\n\n" + review.join("\n\n")
-      + "\n\nBoth posts will stay in Draft. Nothing will publish.", {safeDefault:true, okLabel:"Swap times"})) return;
-    const refreshed = feedDraftChoices(id);
-    if (selectedGridKey !== "post-" + id || refreshed[0] !== source || !refreshed.includes(other)
+      + "\n\n" + summary + " Nothing will publish.", {safeDefault:true, okLabel:shift ? "Move draft" : "Swap times"})) return;
+    const refreshed = feedDraftRange(id, otherId, shift);
+    if (selectedGridKey !== "post-" + id || refreshed.length !== affected.length || refreshed.some((p,i) => p !== affected[i])
       || !$("s-calendar")?.classList.contains("active") || !current(before, snapshot)) return stale();
-    const original = pair.map(p => ({date:p.date, time:p.time, history:p.history}));
-    const swapped = pair.map((p,i) => {
-      const next = {date:pair[1-i].date, time:pair[1-i].time, history:[...(p.history || [])]};
+    const moved = affected.map((p,i) => {
+      const next = {date:slots[i].date, time:slots[i].time, history:[...(p.history || [])]};
       addHistory(next, "Draft time: " + feedDraftTime(p) + " → " + feedDraftTime(next));
       return next;
     });
     const updated = stored.slice();
-    indexes.forEach((idx,i) => { updated[idx] = {...stored[idx], ...swapped[i]}; });
+    indexes.forEach((idx,i) => { updated[idx] = {...stored[idx], ...moved[i]}; });
     const refresh = values => {
-      pair.forEach((p,i) => Object.assign(p, values[i]));
+      affected.forEach((p,i) => Object.assign(p, values[i]));
       renderCal(); renderPosts(); renderDash(); refreshOpenGridPanels();
     };
     if (!store.set("sm-posts", updated)) return;
-    refresh(swapped);
+    refresh(moved);
     const saved = JSON.stringify(updated), after = JSON.stringify(posts);
-    toast("Draft times swapped.", () => {
+    toast(shift ? "Moved draft. " + affected.length + " times changed." : "Draft times swapped.", () => {
       if (!current(saved, after)) return stale();
       if (store.set("sm-posts", stored)) refresh(original);
     });
@@ -1983,16 +2028,17 @@
     const focused = document.activeElement;
     const priorTile = panel.contains(focused) ? focused.getAttribute("data-ig-tile") : null;
     const priorControl = panel.contains(focused)
-      ? ["data-ig-account","data-ig-more","data-ig-swap-target","data-ig-swap","data-ig-close-inspector","data-ig-edit-post","data-ig-view-post","data-ig-focus-compose"].find(key => focused.hasAttribute(key))
+      ? ["data-ig-account","data-ig-more","data-ig-swap-target","data-ig-mode","data-ig-swap","data-ig-close-inspector","data-ig-edit-post","data-ig-view-post","data-ig-focus-compose"].find(key => focused.hasAttribute(key))
       : "";
     const choice = panel.querySelector("[data-ig-swap-target]")?.value;
     const source = panel.querySelector("[data-ig-swap]")?.dataset.igSwap;
+    const method = panel.querySelector("[data-ig-mode]")?.value;
     panel.innerHTML = headHtml + bodyHtml + inspectorHtml;
     const swap = panel.querySelector("[data-ig-swap]");
-    if (choice && swap && source === swap.dataset.igSwap && (priorControl === "data-ig-swap-target" || priorControl === "data-ig-swap")) {
+    if (choice && swap && source === swap.dataset.igSwap && (priorControl === "data-ig-swap-target" || priorControl === "data-ig-mode" || priorControl === "data-ig-swap")) {
       const picker = panel.querySelector("[data-ig-swap-target]");
       picker.value = choice;
-      swap.disabled = !picker.value;
+      updateFeedAction(panel, method);
     }
     const target = focusSelector ? panel.querySelector(focusSelector)
       : priorTile ? [...panel.querySelectorAll("[data-ig-tile]")].find(node => node.dataset.igTile === priorTile)
@@ -2713,7 +2759,7 @@
 
     const swap = e.target.closest("[data-ig-swap]");
     if (swap) {
-      void swapFeedDrafts(Number(swap.dataset.igSwap), Number($("ig-swap-target")?.value));
+      void swapFeedDrafts(Number(swap.dataset.igSwap), Number($("ig-swap-target")?.value), $("ig-move-mode")?.value === "shift");
       return;
     }
 
@@ -2751,8 +2797,8 @@
   });
 
   document.addEventListener("change", e => {
-    if (e.target.matches("[data-ig-swap-target]")) {
-      e.target.parentElement.querySelector("[data-ig-swap]").disabled = !e.target.value;
+    if (e.target.matches("[data-ig-swap-target], [data-ig-mode]")) {
+      updateFeedAction(e.target.closest("[data-ig-inspector]"), e.target.matches("[data-ig-mode]") ? e.target.value : "swap");
       return;
     }
     if (e.target.matches("[data-ig-account]")) {
