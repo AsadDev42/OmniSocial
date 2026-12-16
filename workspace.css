@@ -159,6 +159,21 @@ body select:disabled:not([multiple]):not([size]:not([size="1"])){
  body .toolbar select:not([multiple]):not([size]:not([size="1"])){min-inline-size:7rem}
 }
 
+/* Keep platform and account names readable without giving up the arrow inset. */
+#q-toolbar select:not(.sr-only){flex-basis:10rem}
+#q-toolbar #q-platform{flex-basis:13rem}
+#q-toolbar #q-account{flex:2 1 20rem}
+#q-toolbar #q-assignee{flex-basis:12rem}
+@media(max-width:760px){
+ body.qfilter-open #q-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #q-toolbar :is(#q-search,select:not(.sr-only)){inline-size:100%;min-inline-size:0}
+ #q-toolbar :is(#q-search,#q-platform,#q-account,#q-assignee){grid-column:1/-1}
+ #q-toolbar #q-recycle-btn{justify-self:start}
+}
+@media(max-width:420px){
+ body.qfilter-open #q-toolbar{grid-template-columns:minmax(0,1fr)}
+}
+
 /* Pending invitations can have three actions. Keep them in the row at
    phone widths and clear sticky navigation when keyboard or click scrolls. */
 @media(max-width:520px){
@@ -392,7 +407,7 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 #channel-options label{display:flex;align-items:center;gap:var(--space-2);min-height:44px;cursor:pointer}
 #channel-options input{width:1rem;height:1rem;accent-color:var(--color-accent)}
 
-#s-composer .post-destination{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.2fr) auto;align-items:end;gap:var(--space-3);padding-bottom:var(--space-4);margin-bottom:var(--space-5);border-bottom:1px solid var(--color-border)}
+#s-composer .post-destination{display:grid;grid-template-columns:minmax(13rem,.9fr) minmax(0,1.2fr) auto;align-items:end;gap:var(--space-3);padding-bottom:var(--space-4);margin-bottom:var(--space-5);border-bottom:1px solid var(--color-border)}
 #s-composer .post-destination .field{min-width:0;margin:0}
 #s-composer .post-destination #composer-add-account{margin:0}
 .post-destination :is(#account-hint,#p-error){grid-column:1/-1;margin:0}

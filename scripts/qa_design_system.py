@@ -34,6 +34,14 @@ with sync_playwright() as playwright:
                                           color_scheme=theme)
             context.route("**/*", serve)
             page = context.new_page()
+            page.goto(domain + "/#queue")
+            # A clean browser must choose how to work before Queue is available.
+            expect(page.locator("#s-entry")).to_be_visible()
+            expect(page.locator("#s-queue")).to_be_hidden()
+            page.get_by_role("button", name="Use local planner", exact=True).click()
+            expect(page).to_have_url(domain + "/#queue")
+            expect(page.locator("#s-entry")).to_be_hidden()
+            expect(page.locator("#s-queue")).to_be_visible()
             for path in [*("#" + x for x in app_routes), *public_routes]:
                 page.goto(domain + "/" + path)
                 assert page.evaluate("document.documentElement.scrollWidth") == width, (width, theme, path)
@@ -51,18 +59,25 @@ with sync_playwright() as playwright:
             page.keyboard.press("Space")
             expect(ready_chip).to_be_focused()
             expect(ready_chip).to_have_attribute("aria-pressed", "true")
-            assert ready_chip.evaluate("e => getComputedStyle(e).boxShadow") != "none"
+            assert ready_chip.evaluate("e => e.matches(':focus-visible')")
+            expect(ready_chip).to_have_css("outline-style", "solid")
+            expect(ready_chip).to_have_css("outline-width", "2px")
             page.goto(domain + "/#dashboard")
             page.get_by_role("button", name="New post", exact=True).click()
             expect(page.locator("#s-composer")).to_be_visible()
             if width < 761:
                 page.locator("#more-open").click()
                 sheet = page.locator("#more-sheet")
-                for group in ("Planning", "Messaging", "Channels", "Workspace"):
-                    expect(sheet.get_by_role("group", name=group, exact=True)).to_be_visible()
-                sheet.get_by_role("button", name="Search or run an action").click()
+                for group, destination in (("Daily work", "Library"), ("Conversations", "Inbox"),
+                                           ("Growth", "Analytics"), ("Workspace", "Team")):
+                    section = sheet.get_by_role("group", name=group, exact=True)
+                    expect(section.get_by_role("button", name=destination, exact=True)).to_be_visible()
+                sheet.get_by_role("button", name="Close", exact=True).click()
+                expect(sheet).to_be_hidden()
+                page.locator("#cmd-open").click()
                 expect(page.locator("#cmd-input")).to_be_focused()
                 page.keyboard.press("Escape")
+                expect(page.locator("#cmd")).to_be_hidden()
             page.goto(domain + "/#composer")
             expect(page.locator("#cancel-edit")).to_be_hidden()
             expect(page.locator("#discard-draft")).to_be_hidden()
@@ -82,8 +97,9 @@ with sync_playwright() as playwright:
             expect(page.get_by_role("button", name="Suggest a posting time")).to_be_visible()
             button = page.locator("#add-post-btn")
             radius = button.evaluate("e => getComputedStyle(e).borderRadius")
+            radius_token = button.evaluate("e => getComputedStyle(e).getPropertyValue('--button-radius').trim()")
             color = button.evaluate("e => getComputedStyle(e).backgroundColor")
-            assert radius == "8px" and color in ("rgb(23, 23, 25)", "rgb(237, 237, 237)")
+            assert radius_token and radius == "8px" and color in ("rgb(23, 23, 25)", "rgb(237, 237, 237)")
             if width < 761:
                 search = page.locator("#cmd-open")
                 expect(search).to_be_visible()
@@ -116,8 +132,11 @@ with sync_playwright() as playwright:
                 return {fields, selected: contrast(nums(selected.backgroundColor), nums(tabStyle.backgroundColor))};
             }""")
             assert min(contrast["fields"]) >= 3 and contrast["selected"] >= 3, (width, theme, contrast)
-            site_button = page.locator(".hero .btn")
-            assert site_button.evaluate("e => getComputedStyle(e).borderRadius") == radius
+            site_button = page.get_by_role("link", name="Try a draft", exact=True)
+            expect(site_button).to_be_visible()
+            expect(site_button).to_have_attribute("href", "#try-form")
+            assert site_button.evaluate("e => getComputedStyle(e).getPropertyValue('--button-radius').trim()") == radius_token
+            expect(site_button).to_have_css("border-radius", radius)
             expect(site_button).to_have_css("background-color", color)
             assert page.locator(".skip").evaluate("e => getComputedStyle(e).clipPath") != "none"
             page.keyboard.press("Tab")
