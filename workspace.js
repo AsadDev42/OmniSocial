@@ -57,7 +57,7 @@ window.OmniTasks = (() => {
   const routes = {
     composer: [
       ["Preview", "#pv-who", "Preview post"],
-      ["Schedule", ".composer-settings-title", "Schedule a post", "date time"],
+      ["Schedule", ".side .composer-settings-title", "Schedule a post", "date time"],
       ["Caption", "#p-text", "Write caption"],
       ["Media", "#composer-media-field", "Attach media", "photo video upload"],
       ["UTM link", "#utm-url", "Build UTM link"],

@@ -72,23 +72,13 @@ login rate limit is then shared by everyone who signs in through it.
 
 ## Option B: Render (everything works, paid)
 
-1. Push the repository (with `render.yaml` at its root and the `whatsapp-tool/` folder) to
-   GitHub on the branch you want to run.
-2. Render dashboard → **New → Blueprint** → pick the repository and branch → it reads
-   `render.yaml`.
-3. It asks for `OWNER_EMAIL` and `OWNER_PASSWORD` (your dashboard login; Render's form takes the
-   password as typed, `#` included). Because the dashboard is on the public internet, use a
-   long password, not a short one. `JWT_SECRET` and `DATABASE_URL` are filled in automatically.
-   Click **Apply**.
-4. When the service is live, open its `https://….onrender.com` address and log in.
+1. Push the repository (including the `whatsapp-tool/` folder) to GitHub on the branch you want to run.
+2. In the Render dashboard, create a managed **PostgreSQL** database, then create a **Web Service** pointing at the repository with **Root Directory** set to `whatsapp-tool` and **Environment** set to **Docker** (`whatsapp-tool/Dockerfile`).
+3. Set the required environment variables in Render: `NODE_ENV=production`, `DATABASE_URL` (from your Render Postgres), `JWT_SECRET` (32+ random characters), `OWNER_EMAIL`, and `OWNER_PASSWORD` (long password, not a short one).
+4. Deploy the service, wait for `/ready` to respond, then open its `https://….onrender.com` address and log in.
 5. Optional: Settings → Custom domain, e.g. `bot.your-domain.com`.
 
-`autoDeploy` is off: after changing code use **Manual Deploy** in Render.
-
-> `render.yaml` follows Render's Blueprint format but was written without a Render account to
-> test it. If Render rejects a field, the error names it; the values above are all that is
-> needed: one Docker web service on `whatsapp-tool/Dockerfile`, one Postgres, and the four
-> environment variables.
+Keep `autoDeploy` off if you want manual rollout approval via **Manual Deploy** in Render.
 
 ## Option C: any Docker host (VPS, Railway, Fly.io)
 

@@ -66,7 +66,8 @@ test('Three.js website stage satisfies strict CSP, zero-CDN, fallback, cache, an
     assert.ok(!html.includes('three-stage.js'), `Detail page ${page} must not load homepage three-stage.js`);
   }
 
-  assert.match(sw, /omnisocial-v41-r(?:18[8-9]|19\d|[2-9]\d\d)/, 'sw.js must keep cache revision >= omnisocial-v41-r188');
+  const swRev = sw.match(/omnisocial-v41-r(\d+)/);
+  assert.ok(swRev && Number(swRev[1]) >= 188, 'sw.js cache revision must be omnisocial-v41-r188 or newer');
   assert.match(sw, /\.\/website\/three-stage\.css/, 'sw.js WEBSITE_PROOF must include three-stage.css');
   assert.match(sw, /\.\/website\/three-stage\.js/, 'sw.js WEBSITE_PROOF must include three-stage.js');
 

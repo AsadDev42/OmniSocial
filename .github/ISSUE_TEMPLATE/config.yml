@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: OmniSocial Workflow & Contribution Guide
+    url: https://github.com/AsadDev42/OmniSocial/blob/main/docs/WORKFLOW.md
+    about: Branching, Jira/Issue traceability, OpenSpec, and release gates

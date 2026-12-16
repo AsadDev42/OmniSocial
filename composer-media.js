@@ -995,7 +995,9 @@
       .slice(0, MAX_LIBRARY_ITEMS)
       .map(compactLibraryItem);
     try {
-      localStorage.setItem(LIB_KEY, JSON.stringify(compacted));
+      const json = JSON.stringify(compacted);
+      localStorage.setItem(LIB_KEY, json);
+      window.recordBackupBaseline?.(LIB_KEY, json);
       return true;
     } catch {
       notify("Browser storage is full. Delete a few older files from your library first.");
@@ -1476,11 +1478,10 @@
           <div class="media-lib-card-acts row">
             <button type="button" class="ghost" data-lib-add="${escH(item.id)}" aria-label="Add slide: ${escH(item.name)}">Add slide</button>
             <button type="button" class="plain" data-lib-use="${escH(item.id)}" data-file-name="${escH(item.name)}">Replace media</button>
-            <button type="button" class="plain" data-lib-del="${escH(item.id)}" aria-label="Delete ${escH(item.name)}">×</button>
           </div>
         </div>
       </div>`;
-    }).join("")}</div>`;
+    }).join("")}</div><div class="row mt2"><button type="button" class="plain" data-act="openSection" data-ev="click" data-args='["library"]'>Manage files in Library</button></div>`;
     paintMediaPickerActions();
   }
 
@@ -1638,8 +1639,13 @@
   async function removeLibraryItem(itemId) {
     const lib = loadLibrary();
     const target = lib.find(x => x.id === itemId);
+    if (!target) return;
+    if (typeof askConfirm === "function") {
+      const ok = await askConfirm(`Remove "${target.name}" from your saved media library?`, { safeDefault: true });
+      if (!ok) return;
+    }
     const next = lib.filter(x => x.id !== itemId);
-    saveLibrary(next);
+    if (!saveLibrary(next)) return;
     if (target?.assetId && !isAssetReferencedElsewhere(target.assetId, itemId)) {
       await deleteAssetBinary(target.assetId);
     }
@@ -2687,7 +2693,11 @@
         if (snapshot.rows.length >= MAX_LIBRARY_ITEMS) explain("The Library is full. Your original is unchanged.");
         const item = compactLibraryItem({name, src:thumbSrc, assetId:stored.assetId, kind:"image",
           mime:file.type, size:file.size, width, height, storage:stored.storage});
-        try { localStorage.setItem(LIB_KEY, JSON.stringify([item, ...snapshot.rows])); }
+        const nextLibJson = JSON.stringify([item, ...snapshot.rows]);
+        try {
+          localStorage.setItem(LIB_KEY, nextLibJson);
+          window.recordBackupBaseline?.(LIB_KEY, nextLibJson);
+        }
         catch { explain(storageError); }
         committed = true;
         view.savedId = item.id;
@@ -2868,9 +2878,17 @@
         if (!item || useBtn.disabled) return;
         useBtn.disabled = true;
         try {
-          if ((slides.length || $("p-media")?.value.trim()) &&
+          if (isEditingQueuedPost()) {
+            const okEdit = typeof askConfirm === "function"
+              ? await askConfirm("You are currently editing a saved post in Compose. Replace its media with this library file?", { safeDefault: true })
+              : true;
+            if (!okEdit) return;
+          } else if ((slides.length || $("p-media")?.value.trim()) &&
               !(await askConfirm("Replace the current attachment or slides in Compose with this file? Your caption will stay unchanged.", { safeDefault: true }))) return;
           const slide = await slideFromLibraryItem(item);
+          if (item.assetId && !slide.blobUrl && !/^https?:/.test(slide.src || "")) {
+            notify("The original file is not stored in this browser. Preview thumbnail attached only.");
+          }
           if (waitForDeviceAttachment()) return;
           slides = [slide];
           activeIdx = 0;
@@ -3997,7 +4015,9 @@
   function saveStreakGoal(val) {
     const clean = clampWeeklyGoal(val);
     try {
-      localStorage.setItem(STREAK_GOAL_KEY, String(clean));
+      const raw = String(clean);
+      localStorage.setItem(STREAK_GOAL_KEY, raw);
+      window.recordBackupBaseline?.(STREAK_GOAL_KEY, raw);
       return clean;
     } catch {
       notify("Could not save weekly goal in browser storage");
@@ -4253,7 +4273,9 @@
         createdAt: x.createdAt || new Date().toISOString()
       }));
     try {
-      localStorage.setItem(SIG_KEY, JSON.stringify(clean));
+      const json = JSON.stringify(clean);
+      localStorage.setItem(SIG_KEY, json);
+      window.recordBackupBaseline?.(SIG_KEY, json);
       return true;
     } catch {
       notify("Browser storage is full. Delete an older signature first.");
@@ -4733,6 +4755,8 @@
       renderMediaLibraryTray();
       renderLibrarySectionAssets();
       renderIdeasBoard();
+      renderPostingStreak();
+      renderSignaturesList();
       void updateQuotaBars();
     },
     getQuotaInfo,

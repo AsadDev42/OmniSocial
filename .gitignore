@@ -33,3 +33,11 @@ skills-lock.json
 .DS_Store
 Thumbs.db
 .vercel/
+coverage/
+.coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+.vscode/
+.idea/
+*.swp

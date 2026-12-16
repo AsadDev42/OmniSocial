@@ -1,0 +1,27 @@
+name: Feature or Workflow Request
+description: Propose a workflow improvement or capability aligned with OmniSocial's Constitution and OpenSpec
+labels: ["enhancement"]
+body:
+  - type: input
+    id: ticket
+    attributes:
+      label: Related Jira / Tracking ID (optional)
+      placeholder: "OMNI-456"
+  - type: textarea
+    id: job
+    attributes:
+      label: User Job & Start-to-Finish Flow
+      placeholder: "Actor -> Entry point -> Action -> Persisted outcome -> Failure recovery"
+    validations:
+      required: true
+  - type: textarea
+    id: unchanged
+    attributes:
+      label: Locked Surfaces That Must Stay Unchanged
+      value: "Approved brand assets, Calendar interior layout, strict same-origin CSP, white-first shadcn/ui tokens, and local-first zero-login planner."
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria (Product QA + Technical QA)
+    validations:
+      required: true
