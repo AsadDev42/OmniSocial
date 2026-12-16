@@ -71,6 +71,7 @@ with sync_playwright() as pw:
    upload(p,bad);expect(L('#toast')).to_contain_text(label)
    assert get(p,'sm-bio')==prior and 'Unsaved target' in str(get(p,'sm-composer-draft-v2',''))
   expect(L('#backup-note').locator('..')).to_contain_text('full-resolution files stored on this device are excluded')
+  expect(L('#backup-note').locator('..')).to_contain_text('open its post in Queue and choose Team carousel media')
   browser_only=post(811,'Device-only carousel originals',post_type='carousel',media_items=[
    dict(id='one',name='First',src=png,assetId='original_first',storage='idb',kind='image'),
    dict(id='two',name='Second',src=png,assetId='original_second',storage='opfs',kind='image')])

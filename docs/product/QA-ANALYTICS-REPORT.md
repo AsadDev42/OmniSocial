@@ -16,3 +16,9 @@
 - scripts/qa_overview_analytics_accounts.py: 390/1440. Overview, Analytics and CSV agree for each account.
 
 **Outside these results:** The separate keyboard suite stops before Analytics on a pre-existing search status punctuation expectation. A temporary in-memory run accounting for that wording passed at 320/390/720/1440; the checked-in keyboard suite was not changed. No claim of a complete accessibility audit, live provider refresh, real usage numbers, hosted sync, deployed build or competitor parity.
+
+## Hosted-candidate integration, draft #11
+
+The untouched draft `32e2f5ba07bf9d43de5f917d1743fe25c5f28964` fit 320/390/1440px in both themes and already had a keyboard-scrollable comparison. Do not describe the old 469px page-overflow report as reproduced. Two adjacent defects did reproduce after real Settings sign-in and sync against loopback Express and temporary SQLite: choosing one account still downloaded 28 rows from two accounts, and the 14-point trend collapsed to 0px-wide columns at 320px and 3px at 390px. All 14 date labels were split on those narrow screens.
+
+Ported the report workflow from public #30 only. Kept the draft's named, described comparison region and added its browser contract to `scripts/qa_analytics_authenticated_layout.py`: real Settings sign-in and server download of 28 synthetic snapshots; focused CSV 14 exact rows, 28 on reset; no overlap and ≥48px chart columns on the narrow screens; chart and comparison each scroll with the keyboard without scrolling the document; list filtering, Edit, Cancel and re-export remain intact. All six 320/390/1440 viewport and theme combinations passed. External requests were not observed. The app, provider credentials and data remained local; this is not deployment or a live provider test.

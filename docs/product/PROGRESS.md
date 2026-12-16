@@ -180,3 +180,7 @@ Changed the task order from form-first to list-first. One selected message expos
 The entry screen now puts workspace sign-in and the browser-only planner side by side. A visitor who starts from Queue, Inbox, or Compose and reloads during sign-in still reaches Connections with that destination intact. Only a successful current-workspace check with a confirmed applicable channel offers the return action; pending, expired and failed checks do not. A pending invitation takes priority and WhatsApp keeps its distinct access path.
 
 [Workspace entry QA](QA-WORKSPACE-ENTRY.md) uses a real local Express/SQLite sign-up and synthetic connection records to check navigation. This is not a production hosting, OAuth, live messaging, publishing or full onboarding certification. The broader capability tracker remains separate from these scoped releases.
+
+### Team originals and server safety consolidation
+
+The new main-based candidate brings in the verified workspace-only Carousel originals, backup/restore, sign-in recovery, sync ownership safeguards and WhatsApp teammate assignment from historical draft #11. Already-released Analytics, site, Calendar, and newer first-run and Team invite flows are not redone. [Evidence and release boundaries](QA-HOSTED-CONSOLIDATION.md). GitHub Pages runs the browser app only; no hosted backend or provider connection is enabled.
