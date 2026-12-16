@@ -2278,6 +2278,101 @@ function renderComposerWorkspace(){
       : "You are signed in. Open Team to load your workspaces.";
   renderComposerAssignee();paintComposerReview();
 }
+const savedComposerCaches=new Map();
+const personalCachePost=p=>Boolean(p&&!p.workspace_id&&!p.workspace_name);
+function reconcilePersonalPostCache(changes,{checkOnly=false}={}){
+  const postKey="sm-posts",assignKey="sm-assign";
+  const postRaw=localStorage.getItem(postKey),assignRaw=localStorage.getItem(assignKey);
+  const rows=JSON.parse(postRaw??"[]"),assign=JSON.parse(assignRaw??"{}");
+  if(storageRecoveryPending||unreadableStorage.has(postKey)||unreadableStorage.has(assignKey)
+    ||!Array.isArray(rows)||!assign||typeof assign!=="object"||Array.isArray(assign))
+    throw new Error("Personal storage could not be read. Restore access without resetting your data.");
+  const ids=new Set(),serverIds=new Set();
+  for(const row of rows){
+    const id=numId(row?.id),sid=serverId(row?.server_id);
+    if(!personalCachePost(row)||!id||ids.has(id)||(sid&&serverIds.has(sid)))
+      throw new Error("Personal storage has conflicting records. Back up your data before changing it.");
+    ids.add(id);if(sid)serverIds.add(sid);
+  }
+  const canonical=row=>JSON.stringify(sanitizePosts([row])[0]);
+  let postChanged=false,assignmentChanged=false;
+  for(const {source,target,assignee,expectedAssignee,remote} of changes){
+    const id=numId(source?.id||target?.id),sid=serverId(source?.server_id||target?.server_id);
+    const at=rows.findIndex(r=>numId(r.id)===id||(sid&&serverId(r.server_id)===sid));
+    const row=at<0?null:rows[at];
+    if(source&&(!row||numId(row.id)!==id||serverId(row.server_id)!==serverId(source.server_id)
+       ||canonical(row)!==canonical(source))){
+      if(remote&&!row&&!target)continue; // The exact server move was already applied by another tab.
+      throw new Error("The affected Personal post changed in another tab. Copy your changes and reopen Queue.");
+    }
+    if(!source&&row){
+      if(remote&&sid&&serverId(row.server_id)===sid)continue; // Keep the existing Personal copy.
+      throw new Error("A Personal copy already exists. Open Queue to review it before replacing anything.");
+    }
+    if(expectedAssignee!==undefined&&Number(assign[id]||0)!==expectedAssignee)
+      throw new Error("The affected post's assignment changed in another tab. Reopen Queue before replacing it.");
+    if(checkOnly)continue;
+    if(target){
+      if(at<0){if(rows.length>=5000)throw new Error("The Personal queue is full.");rows.push(target);}
+      else rows[at]={...row,...target};
+    }
+    else if(at>=0)rows.splice(at,1);
+    postChanged=true;
+    if(assignee!==undefined&&Number(assign[id]||0)!==assignee){
+      if(assignee)assign[id]=assignee;else delete assign[id];
+      assignmentChanged=true;
+    }
+  }
+  if(checkOnly)return null;
+  if(!postChanged)return {rows:sanitizePosts(rows),assign};
+  const assertCurrent=expectedAssign=>{
+    if(localStorage.getItem(postKey)!==postRaw||localStorage.getItem(assignKey)!==expectedAssign)
+      throw new Error("The Personal queue changed while saving. Retry from this tab.");
+  };
+  const nextPosts=JSON.stringify(rows),nextAssign=JSON.stringify(assign);
+  let wroteAssignment=false;
+  try{
+    assertCurrent(assignRaw);
+    if(assignmentChanged){localStorage.setItem(assignKey,nextAssign);wroteAssignment=true;}
+    assertCurrent(wroteAssignment?nextAssign:assignRaw);
+    localStorage.setItem(postKey,nextPosts);
+  }catch(error){
+    if(wroteAssignment)try{
+      if(localStorage.getItem(assignKey)===nextAssign){
+        if(assignRaw===null)localStorage.removeItem(assignKey);
+        else localStorage.setItem(assignKey,assignRaw);
+      }
+    }catch{} // Do not roll back over another tab's assignments.
+    throw error;
+  }
+  return {rows:sanitizePosts(rows),assign};
+}
+function applySavedComposerCache(cache){
+  const {post,delta}=cache;
+  const updated=reconcilePersonalPostCache([delta]);
+  assignees=updated.assign;
+  posts=[...updated.rows,...posts.filter(p=>!personalCachePost(p)&&p.id!==post.id&&p.server_id!==post.server_id)];
+  if(!personalCachePost(post))posts.push(post);
+}
+function savedComposerCacheError(cache,error){
+  savedComposerCaches.set(cache.id,cache);
+  fieldError("The server saved the post, but this browser copy was not updated. "
+    + error.message + " Save changes retries the browser copy only.");
+}
+function retrySavedComposerCache(cache){
+  if(cache.scope!==personalSyncScope()){
+    savedComposerCaches.delete(cache.id);
+    return fieldError("The earlier server save belongs to a different session. Reopen Queue to review it.");
+  }
+  try{applySavedComposerCache(cache);}
+  catch(error){return savedComposerCacheError(cache,error);}
+  savedComposerCaches.delete(cache.id);
+  if(JSON.stringify(collectComposerDraft())===cache.form){
+    const stash=preEditDraft;resetEditUI();restoreStashOrClear(stash,{persist:false});
+    fieldError("");toast("Browser copy updated. No second server save was sent.");
+  }else fieldError("The browser has the saved server version. New changes in this form were not sent.");
+  renderPosts();renderDash();
+}
 let addPostBusy=false,postIdem={key:"",fingerprint:""};
 async function addPost(){
   // Cycle 11 (319): duplicate confirm khula ho to doosra click doosri
@@ -2288,6 +2383,8 @@ async function addPost(){
   try{await addPostInner();}finally{addPostBusy=false;}
 }
 async function addPostInner(){
+  const pendingCache=savedComposerCaches.get(editId);
+  if(pendingCache)return retrySavedComposerCache(pendingCache);
   if(!verifyCsvEdit())return;
   const textEl=document.getElementById("p-text"),text=textEl.value; /* Cycle 32 (796) */
   const plat=document.getElementById("p-platform").value,lim=LIMITS[plat]||2200;
@@ -2434,6 +2531,11 @@ async function addPostInner(){
     }
     if(data.status==="posted"&&!keepingPosted&&!(await askConfirm(postedConfirmation(data),{safeDefault:true})))return;
     if(!verifyCsvEdit())return;
+    const source=personalCachePost(editingPost)?structuredClone(editingPost):null;
+    const expectedAssignee=source?Number(assignees[source.id]||0):undefined;
+    if(source)try{reconcilePersonalPostCache([{source,expectedAssignee}],{checkOnly:true});}
+    catch(error){return fieldError(error.message);}
+    const savedForm=JSON.stringify(collectComposerDraft()),startedEditId=editId;
     const btn=document.getElementById("add-post-btn"),saveScope=personalSyncScope();btn.disabled=true;
     try{
       const payload={platform:data.platform,account:data.account,text:data.text,comment:data.comment,
@@ -2455,25 +2557,29 @@ async function addPostInner(){
       const localData=Object.assign({},data,{server_id:saved.id,workspace_id:saved.workspace_id||null,
         workspace_name:wsObj?wsObj.name:(saved.workspace_id?data.workspace_name:""),assignee_member_id:serverId(saved.assignee_member_id)||null,
         author_id:serverId(saved.author_id)||editingPost?.author_id||sessionUserId,user_id:serverId(saved.user_id)||editingPost?.user_id||sessionUserId});
-      // A Team-only result changes the session view, not the Personal cache.
-      const affectsPersonal=!localData.workspace_id
-        ||!!(editingPost&&!editingPost.workspace_id&&!editingPost.workspace_name);
-      let localPost=editingPost;
-      if(editingPost)Object.assign(editingPost,localData);
-      else{localPost=Object.assign({id:uid(),order:nextOrder()},localData);posts.push(localPost);}
-      const assigneeSaved=!affectsPersonal||setAssignee(localPost.id,wsId?"":assigneeVal);
-      if(affectsPersonal&&!store.set("sm-posts",posts)){
-        // Cycle 10 (286): server par save ho chuki post dobara dabane
-        // par nayi nahi banti. Edit mode usi server post par rehta hai,
-        // dobara save PUT hoga, duplicate POST nahi.
-        editId=localPost.id;document.getElementById("cancel-edit").hidden=false;
-        btn.textContent="Save changes";btn.disabled=false;
-        toast("The server saved this post, but local storage failed. Retrying updates the same post.");
-        return;}
+      if(saveScope!==personalSyncScope()){
+        toast("The server saved the post before your session changed. Reopen the original workspace to review it.");
+        return;
+      }
+      const localPost=Object.assign({},editingPost||{id:uid(),order:nextOrder()},localData);
+      const affectsPersonal=personalCachePost(localPost)||!!source;
+      if(affectsPersonal){
+        const assignee=!wsId&&employees.some(x=>x.id===+assigneeVal)?+assigneeVal:0;
+        const cache={id:editingPost.id,scope:saveScope,form:savedForm,post:localPost,
+          delta:{source,target:personalCachePost(localPost)?localPost:null,assignee,expectedAssignee}};
+        try{applySavedComposerCache(cache);}
+        catch(error){savedComposerCacheError(cache,error);return;}
+        if(editId!==startedEditId||JSON.stringify(collectComposerDraft())!==savedForm){
+          renderPosts();renderDash();
+          toast("The server saved the submitted version. New edits in this form were not sent.");
+          return;
+        }
+      }else if(editingPost)Object.assign(editingPost,localData);
+      else posts.push(localPost);
       if(!editId&&wsId)clearWorkspaceDraftStorage(wsId);
       const teamStash=preEditDraft||store.get("sm-composer-draft-v2",null);
       resetEditUI();
-      const teamRestored=restoreStashOrClear(teamStash,{persist:affectsPersonal});
+      const teamRestored=restoreStashOrClear(teamStash,{persist:false});
       renderPosts();renderDash();
       const reviewSaved=wsId&&data.status==="review";
       if(startTeamCarousel&&saveScope===personalSyncScope()&&currentSection==="composer"){
@@ -2492,10 +2598,10 @@ async function addPostInner(){
         toast("Team draft saved. Add shared slides to this draft.");
       }else toast((reviewSaved?"Team post saved for review. An admin or owner can find it in the workspace queue."
         :wsId?"Team post saved ("+STATUS_LABEL[data.status]+")":"Post moved to Personal.")
-        +(teamRestored?" Previous draft restored.":"")+(assigneeSaved?"":" The local assignment was not saved."),
+        +(teamRestored?" Previous draft restored.":""),
         reviewSaved?()=>editPost(localPost.id):undefined,"Open post");
     }catch(e){fieldError("Could not save team post: "+e.message);}
-    btn.disabled=false;
+    finally{btn.disabled=false;}
     return;
   }
   const cross=editId?{copies:[],issues:[]}:window.__planCrossPost?.(data)||{copies:[],issues:[]};
@@ -4178,7 +4284,8 @@ async function mergeTeamPosts(){
     }
     const d={posts:allServerPosts,total:mergeTotal};
     const wsName=id=>(workspaces.find(w=>w.id===id)||{}).name||"";
-    let changed=false,personalChanged=false;
+    let changed=false,view=posts.slice();
+    const moves=[];
     const serverTeam=(d.posts||[]).filter(x=>x.workspace_id);
     const serverIds=new Set(serverTeam.map(x=>x.id));
     /* Cycle 13 (355): team post personal ho jaye to wo yahan se
@@ -4188,25 +4295,26 @@ async function mergeTeamPosts(){
       if(Array.isArray(fallback))return Array.isArray(o)?o:fallback;
       return o&&typeof o==="object"&&!Array.isArray(o)?o:fallback;}catch(e){return fallback;}};
     const serverPersonal=new Map((d.posts||[]).filter(x=>!x.workspace_id).map(x=>[x.id,x]));
-    posts.forEach(p=>{
+    view=view.map(p=>{
       if(p.workspace_id&&p.server_id&&serverPersonal.has(p.server_id)){
         const x=serverPersonal.get(p.server_id);
-        Object.assign(p,{platform:normPlatform(x.platform),account:x.account||"",text:x.text,
+        const target=Object.assign({},p,{platform:normPlatform(x.platform),account:x.account||"",text:x.text,
           comment:x.comment||"",media:x.media||"",date:x.date||"",time:x.time||"",
           status:x.status,recycle:x.recycle||0,workspace_id:null,workspace_name:"",assignee_member_id:null,
           post_type:x.post_type||"post",timezone:x.timezone||"Asia/Karachi",
           history:parseJsonEarly(x.history,[]),variants:parseJsonEarly(x.variants,{}),
           result_reach:+x.result_reach||0,result_saves:+x.result_saves||0,result_clicks:+x.result_clicks||0}); /* Cycle 15 (399) */
-        changed=personalChanged=true;
+        moves.push({target,remote:true});changed=true;return target;
       }
+      return p;
     });
     // Cycle 9 (261): server se delete hui team post yahan pari rehti thi
-    const beforeLen=posts.length;
+    const beforeLen=view.length;
     // Cycle 11 (310): list adhoori ho (5000 se zyada) to ghayab team
     // post yahan se delete nahi hoti, wo sirf agli page par hai
     const completeList=!(typeof d.total==="number"&&d.total>(d.posts||[]).length);
-    if(completeList)posts=posts.filter(p=>!p.workspace_id||!p.server_id||serverIds.has(p.server_id));
-    if(posts.length!==beforeLen)changed=true;
+    if(completeList)view=view.filter(p=>!p.workspace_id||!p.server_id||serverIds.has(p.server_id));
+    if(view.length!==beforeLen)changed=true;
     const parseJson=(v,fallback)=>{try{const o=typeof v==="string"?JSON.parse(v):v;
       /* Cycle 13 (355): history array aur variants object hi chalta
          hai, ulta shape render gira deta tha */
@@ -4220,16 +4328,23 @@ async function mergeTeamPosts(){
         post_type:x.post_type||"post",timezone:x.timezone||"Asia/Karachi", /* Cycle 15 (399) */
         history:parseJson(x.history,[]),variants:parseJson(x.variants,{}),
         result_reach:+x.result_reach||0,result_saves:+x.result_saves||0,result_clicks:+x.result_clicks||0};
-      const existing=posts.find(p=>p.server_id===x.id);
+      const at=view.findIndex(p=>p.server_id===x.id),existing=view[at];
       if(existing){
-        const before=JSON.stringify(existing);
-        const wasPersonal=!existing.workspace_id&&!existing.workspace_name;
-        Object.assign(existing,local);
-        if(JSON.stringify(existing)!==before){changed=true;personalChanged||=wasPersonal;}
-      }
-      else{posts.push(Object.assign({id:uid()},local));changed=true;}
+        const updated=Object.assign({},existing,local);
+        if(JSON.stringify(updated)!==JSON.stringify(existing)){
+          if(personalCachePost(existing))moves.push({source:existing,remote:true});
+          view[at]=updated;changed=true;
+        }
+      }else{view.push(Object.assign({id:uid()},local));changed=true;}
     });
-    if(personalChanged)store.set("sm-posts",posts); // Only scope transitions affect the Personal cache.
+    if(moves.length)try{
+      const updated=reconcilePersonalPostCache(moves);
+      if(updated){assignees=updated.assign;view=[...updated.rows,...view.filter(p=>!personalCachePost(p))];}
+    }catch(error){
+      toast("A post changed workspace on the server. Its browser copy was not updated. "+error.message);
+      return;
+    }
+    posts=view;
     if(changed||document.getElementById("s-queue").classList.contains("active")){renderPosts();renderDash();}
     if(changed&&document.getElementById("s-calendar").classList.contains("active"))preserveFocus(renderCal);
   }catch(e){/* team posts na ayen to local queue waisi hi chalti hai */}

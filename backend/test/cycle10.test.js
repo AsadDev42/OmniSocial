@@ -209,7 +209,8 @@ test('Cycle10 283-287/290-294: tool walay fix mojood hain', () => {
   assert.ok(appJs.includes('canDragCalendarPost=p=>!!p&&!p.workspace_id&&!p.server_id'), 'calendar drag team rok');
   assert.ok(appJs.includes('ghayab workspace ka purana filter'), 'queue filter taza');
   assert.ok(appJs.includes('edit wali post ka account list mein na ho'), 'edit account mehfooz');
-  assert.ok(appJs.includes('Retrying updates the same post'), 'team save duplicate rok');
+  assert.match(appJs, /if\(pendingCache\)return retrySavedComposerCache\(pendingCache\)/,
+    'confirmed server saves retry browser reconciliation without a second request');
   assert.ok(appJs.includes('mustaqbil ka ya be-had bara record'), 'analytics sanitize');
   assert.ok(appJs.includes('Totals use each account’s latest matching record.'), 'totals ka sach wala label');
   assert.ok(appJs.includes('timeZone:tzSel'), 'best time post ke timezone se'); // Cycle 20 (533)
