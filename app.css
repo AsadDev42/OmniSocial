@@ -788,7 +788,6 @@ body {
   body{grid-template-columns:176px minmax(0,1fr)}
   .app-sidebar{padding-inline:var(--space-2)}
   .shell-nav-group{margin-block-end:var(--space-1)}
-  .app-sidebar #nav button{min-block-size:var(--nav-row-height)}
   .app-sidebar #nav .count{display:none}
   .app-sidebar .sidefoot{padding-inline:var(--space-1)}
 }
@@ -951,7 +950,7 @@ h1,.pagetitle,.sectitle{font-weight:var(--weight-medium)}
 .app-sidebar{padding-inline:var(--space-2);border-inline-end:1px solid var(--studio-rule)}
 .app-sidebar .shell-brand{padding-inline:var(--space-3);min-block-size:var(--nav-row-height)}
 .app-sidebar #nav{padding-inline:var(--space-1)}
-.app-sidebar #nav button{align-items:center;min-block-size:var(--nav-row-height)}
+.app-sidebar #nav button{align-items:center;min-block-size:var(--control-height)}
 .app-sidebar #nav .navgroup{color:var(--color-text-muted);padding-inline:var(--space-3)}
 .app-sidebar #nav [aria-current=page]{box-shadow:inset 0 0 0 1px var(--studio-rule)}
 .app-sidebar #nav [aria-current=page]:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px;box-shadow:inset 0 0 0 1px var(--studio-rule),var(--focus-ring)}
@@ -995,8 +994,14 @@ h1,.pagetitle,.sectitle{font-weight:var(--weight-medium)}
 /* Let the workspace take the width when a long queue or calendar needs it. */
 .sidebar-top{display:flex;align-items:center;justify-content:space-between;margin-block-end:var(--space-4);gap:var(--space-1)}
 .app-sidebar .sidebar-top .shell-brand{padding-inline-start:var(--space-2);min-inline-size:0;margin:0;white-space:nowrap}
-#sidebar-toggle{display:grid;place-items:center;padding:0;flex:none;inline-size:var(--nav-row-height);border-radius:var(--radius-control);transition:background-color var(--duration-fast) var(--ease),color var(--duration-fast) var(--ease)}
+#sidebar-toggle{display:grid;place-items:center;padding:0;flex:none;inline-size:var(--control-height);min-block-size:var(--control-height);border-radius:var(--radius-control);transition:background-color var(--duration-fast) var(--ease),color var(--duration-fast) var(--ease)}
 #sidebar-toggle:hover{background:var(--color-surface-raised)}
+/* The 176px rail cannot fit the approved wordmark and touch target side by side. */
+@media(min-width:761px) and (max-width:1000px){
+  :root:not([data-sidebar=compact]) .app-sidebar .sidebar-top{flex-wrap:wrap}
+  :root:not([data-sidebar=compact]) .app-sidebar .sidebar-top .shell-brand{flex:0 0 100%}
+  :root:not([data-sidebar=compact]) #sidebar-toggle{margin-inline-start:auto}
+}
 @media(min-width:761px){
   :root[data-sidebar=compact] body{grid-template-columns:68px minmax(0,1fr)}
   :root[data-sidebar=compact] .app-sidebar .sidebar-top{flex-direction:column;gap:var(--space-2);margin-block-end:var(--space-3)}

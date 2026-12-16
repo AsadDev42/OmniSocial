@@ -184,3 +184,13 @@ The entry screen now puts workspace sign-in and the browser-only planner side by
 ### Team originals and server safety consolidation
 
 The new main-based candidate brings in the verified workspace-only Carousel originals, backup/restore, sign-in recovery, sync ownership safeguards and WhatsApp teammate assignment from historical draft #11. Already-released Analytics, site, Calendar, and newer first-run and Team invite flows are not redone. [Evidence and release boundaries](QA-HOSTED-CONSOLIDATION.md). GitHub Pages runs the browser app only; no hosted backend or provider connection is enabled.
+
+### Verified continuation: latest main only
+
+- [#35](https://github.com/AsadDev42/OmniSocial/pull/35) consolidated the verified unique hosted work on latest main. The historical draft stays read-only and did not roll main back.
+- [#36](https://github.com/AsadDev42/OmniSocial/pull/36) reads one stable saved Personal backup snapshot. It does not promise original file bytes in JSON.
+- [#37](https://github.com/AsadDev42/OmniSocial/pull/37) redesigned the 10 public marketing routes and verified the live screenshot tour and draft handoff.
+- [#38](https://github.com/AsadDev42/OmniSocial/pull/38) fixes Overview overflow and exact brand search, and blocks stale browser-only Composer saves without erasing typed edits.
+- [#39](https://github.com/AsadDev42/OmniSocial/pull/39) fixes tablet Queue reflow, denied WhatsApp draft saves, and denied clipboard recovery for a verified current invitation.
+
+Scoped app release slices and the [21 open capability tracks](FINAL-FOUR-TOOL-PARITY.md) are different counts. A Pages release does not deploy a hosted backend or prove live provider delivery. New work starts from the latest main; no continuation schedule is needed to perform an immediate release check.

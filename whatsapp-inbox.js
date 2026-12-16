@@ -118,7 +118,7 @@
             <p class="mod-notice" id="wa-draft-save-error" role="status" hidden></p>
             <div class="wa-reply-row">
               <button type="button" class="ghost small" id="wa-reply-draft-btn" aria-describedby="wa-draft-save-error">Save draft</button>
-              <button type="submit" class="btn" id="wa-reply-send-btn" aria-describedby="wa-billing-guard wa-reply-mode-hint" disabled>Send reply</button>
+              <button type="submit" class="btn" id="wa-reply-send-btn" aria-describedby="wa-billing-guard wa-reply-mode-hint wa-draft-save-error" disabled>Send reply</button>
             </div>
           </form>
           <div class="wa-saved-replies" id="wa-saved-replies" hidden>
@@ -402,7 +402,17 @@
     }
   }
 
-  function paintDraftSaveError(message = "") {
+  function saveLocalThreadChange(row, changes) {
+    const index = rows.indexOf(row);
+    if (index < 0 || index >= MAX_LOCAL_THREADS) return false;
+    const staged = rows.slice();
+    staged[index] = { ...row, ...changes };
+    if (!saveLocalThreads(staged)) return false;
+    Object.assign(row, changes);
+    return true;
+  }
+
+  function paintReplySaveError(message = "") {
     draftSaveError.hidden = !message;
     draftSaveError.textContent = message;
   }
@@ -750,7 +760,7 @@
     whisperInput.value = "";
     replyText.value = "";
     tplSel.value = "";
-    paintDraftSaveError();
+    paintReplySaveError();
     paintThreadBar();
   }
   function clear() {
@@ -897,7 +907,7 @@
     if (switched) {
       tplSel.value = "";
       whisperInput.value = "";
-      paintDraftSaveError();
+      paintReplySaveError();
     }
     mark();
     title.textContent = name(row);
@@ -1379,20 +1389,15 @@
     if (localMode) {
       if (asDraft) {
         const draft = { body, templateName: tplSel.value };
-        const rowIndex = rows.indexOf(row);
-        // Commit only when the selected thread actually made it to browser storage.
-        if (rowIndex >= MAX_LOCAL_THREADS ||
-            !saveLocalThreads(rows.map(r => r === row ? { ...r, draft } : r))) {
-          paintDraftSaveError("Draft not saved. Try Save draft again or copy your text before leaving.");
+        if (!saveLocalThreadChange(row, { draft })) {
+          paintReplySaveError("Draft not saved. Try Save draft again or copy your text before leaving.");
           notify("Draft not saved. Nothing was sent.");
           return;
         }
-        row.draft = draft;
-        paintDraftSaveError();
+        paintReplySaveError();
         notify("Draft saved to this conversation — not sent");
         return;
       }
-      delete row.draft;
       const now = new Date().toISOString();
       const entryId = "r-" + Date.now().toString(36);
       const isTemplatePreview = mode === "template";
@@ -1407,13 +1412,20 @@
         status: isTemplatePreview ? "template_preview" : "local_preview",
         timestamp: now
       };
-      row.messages = [...(row.messages || []), entry];
-      row.lastMessageAt = now;
-      row.unreadCount = 0;
-      row.humanTakeover = true;
+      if (!saveLocalThreadChange(row, {
+        draft: undefined,
+        messages: [...(row.messages || []), entry],
+        lastMessageAt: now,
+        unreadCount: 0,
+        humanTakeover: true
+      })) {
+        paintReplySaveError("Preview not saved. Try Save preview again or copy your text before leaving.");
+        notify("Preview not saved. Nothing was sent.");
+        return;
+      }
       activeMeta.humanTakeover = true;
+      paintReplySaveError();
       paintReplyContext();
-      saveLocalThreads(rows);
       renderMessages(row.messages, selected);
       paintThreadBar();
       renderConversationList();

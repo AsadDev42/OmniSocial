@@ -267,7 +267,7 @@ const TEMPLATES=[
 const TAGSETS=[
  ["Video editing","#videoeditor #videoediting #premierepro #aftereffects #reels #shorts"],
  ["Design","#graphicdesign #designer #figma #branding #uiux #designinspiration"],
- ["Pixel2Tech","#pixel2tech #digitalagency #webdesign #seo #socialmediamarketing"],
+ ["Digital marketing","#digitalmarketing #digitalagency #webdesign #seo #socialmediamarketing"],
  ["AI video","#aivideo #higgsfield #veo3 #midjourney #aicreator #genai"],
  ["Freelance","#freelancer #remotework #videoeditorforhire #contentcreator"]];
 const WEEK=[["Monday","Tutorial reel"],["Tuesday","LinkedIn post and design post"],["Wednesday","Before/after reel"],
