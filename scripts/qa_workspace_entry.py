@@ -138,6 +138,29 @@ def run(browser, db, base, width, section, label):
     p.reload()
     enter()
     auth(True)
+    start_section = section
+    if section == "inbox":
+        # Manual Inbox belongs to this browser account; it is not provider-gated.
+        expect(loc("#s-inbox")).to_be_visible()
+        expect(loc("#s-connect")).to_be_hidden()
+        expect(p).to_have_url(base + "/#inbox")
+        with sqlite3.connect(db) as con:
+            count = con.execute("""SELECT COUNT(*) FROM social_connections WHERE workspace_id =
+              (SELECT workspace_id FROM workspace_members WHERE email=?)""", (email,)).fetchone()[0]
+        assert count == 0
+        p.reload()
+        expect(loc("#s-inbox")).to_be_visible()
+        layout()
+
+        # For the rest of this case, exercise the same account's provider gate.
+        # Queue still requires a confirmed connection after sign-in.
+        section, label = "queue", "Queue"
+        p.goto(base + "/#queue")
+        expect(loc("#s-entry")).to_be_visible()
+        expect(loc("#s-queue")).to_be_hidden()
+        expect(loc("#entry-context")).to_have_text(label)
+        expect(loc("#entry-manual")).to_be_hidden()
+        activate(loc("#entry-start"))
     expect(loc("#s-connect")).to_be_visible()
     expect(loc("#connect-list")).to_contain_text("No connections yet")
     expect(loc("#s-connect .pagehead .sub")).to_contain_text(label)
@@ -195,7 +218,8 @@ def run(browser, db, base, width, section, label):
     errors = [e for e in errors if not ("serviceWorker" in e and "sandboxed" in e)]
     assert writes == ["/api/auth/register", "/api/auth/login"] and not errors and not blocked, (writes, errors, blocked)
     context.close()
-    print(width, section, "PASS local recovery, sign-up/reload, pending/confirmed fixture website handoff, interrupted lookup/retry, WhatsApp sign-in", flush=True)
+    inbox_check = ", provider-free Manual Inbox and separate Queue gate" if start_section == "inbox" else ""
+    print(width, start_section, "PASS local recovery, sign-up/reload, pending/confirmed fixture website handoff, interrupted lookup/retry, WhatsApp sign-in" + inbox_check, flush=True)
 
 
 with tempfile.TemporaryDirectory() as tmp:
