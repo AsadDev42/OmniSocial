@@ -1,0 +1,3 @@
+- [x] Reproduce the missing on-page catalog on phone and desktop.
+- [x] Show nine shortcuts and ten additional choices in the existing Social accounts page.
+- [x] Verify all nine preselect exactly, Cancel/Escape focus, save/reload and duplicate/account-scope rules on mobile and desktop.

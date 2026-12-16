@@ -441,6 +441,51 @@
 .account-editor .sectitle,.account-editor p{margin:0}
 #qa-clear-samples:not([hidden]){margin-block-end:var(--space-3)}
 
+/* Platform catalog is separate from real accounts and uses the same add editor. */
+#s-accounts .account-platforms{
+  margin-block-start:var(--space-6);
+  padding-block-start:var(--space-5);
+  border-block-start:1px solid var(--color-border);
+}
+#s-accounts .account-platforms .sectitle{margin-block:0 var(--space-1)}
+#s-accounts .account-platforms .sub{margin-block:0 var(--space-3)}
+#s-accounts .account-platform-options{
+  list-style:none;
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:var(--space-2);
+  padding:0;
+  margin:0;
+}
+#s-accounts .account-platform-options button{
+  display:flex;
+  justify-content:space-between;
+  gap:var(--space-2);
+  align-items:center;
+  inline-size:100%;
+  block-size:100%;
+  min-block-size:var(--control-height);
+  text-align:start;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+#s-accounts .account-platform-options button span[aria-hidden]{color:var(--color-text-secondary)}
+#s-accounts .account-platforms details{margin-block-start:var(--space-2)}
+#s-accounts .account-platforms summary{
+  min-block-size:var(--control-height);
+  line-height:var(--control-height);
+  cursor:pointer;
+  color:var(--color-text-secondary);
+}
+#s-accounts .account-platforms details[open] ul{margin-block-start:var(--space-2)}
+@media(max-width:640px){
+  #s-accounts .account-platform-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(pointer:coarse){
+  #s-accounts .account-platform-options button,#s-accounts .account-platforms summary{min-block-size:44px}
+  #s-accounts .account-platforms summary{line-height:44px}
+}
+
 /* ---- Shared Module Primitives (Contacts, WhatsApp Write, Competitors, Sites, Campaigns) ---- */
 .mod-tabs{
   display:inline-flex;

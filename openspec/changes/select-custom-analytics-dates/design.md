@@ -1,0 +1,3 @@
+## Approach
+
+Store the applied periods in Analytics's existing in-memory view state. Centralize report bounds and exclude later observations from historical KPIs, chart, comparison switcher and files. Accept valid inclusive dates through today in Karachi time. Both comparison dates may be blank; a comparison must end before the selected report begins. Compare the newest current observation with the newest same-scope, same-source observation in the comparison window. Preserve the existing same-source and no-data behavior. Reuse the existing date query contract and exact digest for server formats. No network request is made on range change.
