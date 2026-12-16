@@ -68,3 +68,7 @@ node --test test/analytics.test.js test/assignment.test.js test/carousel-deliver
 - **DATA-01:** Exact Analytics accounts and platform totals can compare same-source current and immediately preceding 7- or 30-day observations on screen. Post-level provider results, attribution and live refresh parity remain separate.
 
 - **API-01:** The real production entry point can serve an isolated rehearsal database without starting background publishing or token renewal. This has local proof; it is not a deployment or a block on explicitly invoked integration routes.
+
+- **MEDIA-01:** Edit a saved Personal idea’s title, channel tag and notes from its card; its existing stage, identity and backup path are preserved. Shared idea collections and media intake are separate.
+- **PUB-01:** Personal Queue can prioritize a local draft within its exact account manual order, with safe Undo; visual order does not change publishing time or scheduler sequence. Shared queue refill remains separate.
+- **DATA-03:** Add a native, editable, authenticated Personal PowerPoint export from the exact Analytics preview. Hosted report sharing, XLSX and external delivery still require separate work.

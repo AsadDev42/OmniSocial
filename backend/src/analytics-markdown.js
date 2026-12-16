@@ -1,5 +1,4 @@
-const {createHash} = require('node:crypto');
-const {normalizeHandle} = require('./db');
+const {METRICS, reportMetrics} = require('./analytics-report');
 
 // Punctuation from handles/search text must not create an image, link, HTML,
 // new row or heading in a Markdown reader. Preserve non-Latin names.
@@ -8,22 +7,8 @@ function asText(s) {
     .replace(/[^\p{L}\p{M}\p{N} @-]/gu, ch => '&#' + ch.codePointAt(0) + ';');
 }
 
-function snapshotDigest(rows) {
-  const tuples = rows.map(r => [r.date,r.platform,r.account || '',r.followers,r.reach,
-    r.engagement,r.posts_count,r.source]);
-  return createHash('sha256').update(JSON.stringify(tuples)).digest('hex');
-}
-
 function markdownReport(rows, {platform, account, q, sort, from, to}) {
-  // Match Preview report: latest per series, not a sum of time snapshots.
-  const latest = new Map(), named = new Set();
-  for (const row of rows) {
-    const key = row.platform + '\n' + normalizeHandle(row.account);
-    if (row.account) named.add(row.platform);
-    if (!latest.has(key) || latest.get(key).date < row.date) latest.set(key,row);
-  }
-  const included = [...latest.values()].filter(r => r.account || !named.has(r.platform));
-  const metrics = [['followers','Followers'],['reach','Reach'],['engagement','Engagement'],['posts_count','Posts']];
+  const rollup = reportMetrics(rows);
   const lines = [
     '# OmniSocial performance report', '',
     'Platform: ' + asText(platform || 'All platforms'), '',
@@ -37,13 +22,11 @@ function markdownReport(rows, {platform, account, q, sort, from, to}) {
     '| Metric | Total | Groups reporting |',
     '| --- | ---: | ---: |',
   ];
-  for (const [key,label] of metrics) {
-    const recorded = included.filter(r => r[key] != null);
-    const total = recorded.length ? recorded.reduce((n,r) => n + r[key], 0) : '—';
-    lines.push('| ' + label + ' | ' + total + ' | ' + recorded.length + ' of ' + included.length + ' |');
+  for (const metric of rollup.metrics) {
+    lines.push('| ' + metric.label + ' | ' + (metric.total ?? '—') + ' | ' + metric.reporting + ' of ' + metric.groups + ' |');
   }
   lines.push('', 'Each group contributes its latest matching observation. Reach, engagement and posts are 7-day snapshots, not period totals.', '');
-  if (included.length !== latest.size) {
+  if (rollup.excludedTotals) {
     lines.push('Platform totals overlapping named accounts appear below but are excluded from the summary.', '');
   }
   lines.push('## Observations and sources', '',
@@ -52,10 +35,10 @@ function markdownReport(rows, {platform, account, q, sort, from, to}) {
     '| --- | --- | --- | ---: | ---: | ---: | ---: | --- |');
   for (const row of rows) {
     const fields = [row.date, row.platform, row.account || 'Platform total',
-      ...metrics.map(([key]) => row[key] ?? '—'), row.source];
+      ...METRICS.map(([key]) => row[key] ?? '—'), row.source];
     lines.push('| ' + fields.map(v => v === '—' ? v : asText(v)).join(' | ') + ' |');
   }
   return lines.join('\n') + '\n';
 }
 
-module.exports = {markdownReport, snapshotDigest};
+module.exports = {markdownReport};

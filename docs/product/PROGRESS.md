@@ -1,5 +1,11 @@
 # OmniSocial progress
 
+## Dec 16: Personal planning and report downloads
+
+- In Library, edit an idea’s title, channel tag or notes while keeping its card, stage and unrelated rows; resolve stale or refused writes without silently discarding the edit, and retain the result through reload and backup/restore.
+- In a scoped Personal Queue, bring a local draft to the front of that account’s manual draft order without moving dates, sending, or changing Ready, Team or synced rows. Undo checks the current list before reverting.
+- Download editable PowerPoint tables from the exact signed-in Analytics preview. The real backend refuses a stale or mismatched preview and offers CSV for selections above the deck’s row limit. No real provider data, credentials or messages are needed.
+
 ## Dec 16: Rehearse the backend with the scheduler off
 
 - Start the real Express/SQLite API with `OMNI_SCHEDULER_MODE=off` to check an isolated database without running scheduled publishing or renewal. Health reports the mode. Invalid mode stops before opening SQLite; absent mode preserves existing scheduling.
