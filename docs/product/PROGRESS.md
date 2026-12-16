@@ -1,5 +1,10 @@
 # OmniSocial progress
 
+## Dec 16: Preserve Personal Queue changes from a second tab
+
+- In the browser planner, older Queue status changes, deletions, and undo actions now stop if another tab saved newer data. Reload before retrying. The other tab’s posts and dates are preserved rather than overwritten.
+- This is protection against a stale saved snapshot, not atomic simultaneous editing, a Team/backend change, or social delivery verification. Replay with `scripts/qa_queue_action_conflicts.py`.
+
 ## Dec 16: Compare by the job, before the product image
 
 - Compare starts with what a visitor needs to do: schedule posts, handle replies and approvals, track competitors, or publish a site. These describe current workable choices, not provider parity.

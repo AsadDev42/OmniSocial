@@ -2750,6 +2750,18 @@ function csvQueueMatches(raw,{allowLegacy=false}={}){
     return Array.isArray(stored)&&normalize(stored)===normalize(current);
   }catch{return false;}
 }
+function personalQueueWriteAllowed({undo=false}={}){
+  // Queue actions replace the Personal list, not just the row they touch.
+  const unchanged=undo?"Undo was not applied.":"This action was not applied.";
+  try{
+    if(csvQueueMatches(localStorage.getItem("sm-posts"),{allowLegacy:true}))return true;
+  }catch{
+    toast("Could not check your Personal queue. "+unchanged+" Restore browser storage access, then reload.");
+    return false;
+  }
+  toast("The Personal queue changed in another tab. "+unchanged+" Reload to review the latest posts.");
+  return false;
+}
 function csvOpenIssue(p,baseline=null){
   if(!p||!isLocalPersonalPost(p)||p.workspace_name||p.status!=="draft")
     return "This imported post is no longer a Personal draft. Check Queue for its current status.";
@@ -3138,7 +3150,8 @@ async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toa
   if(p.workspace_id&&next==="review"&&!p.account)
     return toast("Edit this draft and choose an account before submitting for team review.");
   if(p.workspace_id&&p.status==="review")return decideTeamReview(id,"approve");
-  if(p.status==="posted"&&!(await askConfirm("Move this published post back to draft? Existing repeat copies will not change.")))return;
+  const beforeStatus=JSON.stringify(p);
+  if(p.status==="posted"&&!(await askConfirm("Move this published post back to draft? Existing repeat copies will not change.",{safeDefault:true})))return;
   if(next==="ready"&&!canUseReadyAccount(p.platform,p.account,p.workspace_id))return toast("Connect this account in its workspace before marking the post ready.");
   if(next==="ready"){const mediaIssue=readyMediaIssue(p);if(mediaIssue)return toast(mediaIssue);}
   if(next==="ready"&&!p.date)return toast("Edit the post and choose a date before marking it ready.");
@@ -3146,7 +3159,7 @@ async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toa
   const issue=clockProblem(p);if(issue&&["ready","posted"].includes(next))return toast(issue);
   if(["ready","posted"].includes(next)&&captionLength(p.platform,effectiveVariant(p))>(LIMITS[p.platform]||70000))return toast("The caption is too long for "+p.platform+". Shorten it or add a platform caption before marking it "+STATUS_LABEL[next]+"."); /* Cycle 29 (740) */
   if(["ready","posted"].includes(next)&&charCount(p.comment||"")>Math.min(5000,LIMITS[p.platform]||5000))return toast("The first comment is too long for "+p.platform+". Shorten it before marking the post "+STATUS_LABEL[next]+"."); /* Cycle 28 (722) */
-  if(next==="ready"&&postDueMs(p)<=Date.now()&&!(await askConfirm("This time has passed. Marking the post ready makes it due immediately. Continue?")))return; /* Cycle 25 (660) */
+  if(next==="ready"&&postDueMs(p)<=Date.now()&&!(await askConfirm("This time has passed. Marking the post ready makes it due immediately. Continue?",{safeDefault:true})))return; /* Cycle 25 (660) */
   if(next==="posted"&&p.date&&p.date>todayInTz(p.timezone))return toast("This post has a future date. Mark it posted once it is published."); /* Cycle 15 (399) */
   if(next==="posted"&&p.date&&postDueMs(p)>Date.now())return toast("This post is scheduled for a future time. Mark it posted after publication."); /* Cycle 27 (692) */
   if(next==="posted"){
@@ -3174,7 +3187,10 @@ async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toa
         p.status=prevStatus;store.set("sm-posts",posts);renderPosts();renderDash();loadPublishQueue();}
       catch(e){toast("Could not undo: "+e.message);}});
   }
-  const before=JSON.parse(JSON.stringify(p)),prevStatus=p.status;let recycleCopyId=null;
+  if(posts.find(x=>x.id===id)!==p||JSON.stringify(p)!==beforeStatus)
+    return toast("This post changed. Review it before changing its status.");
+  if(!personalQueueWriteAllowed())return;
+  const before=JSON.parse(beforeStatus),prevStatus=p.status;let recycleCopyId=null;
   p.status=next;addHistory(p,next==="posted"?MANUAL_POST_HISTORY:"Status "+STATUS_LABEL[prevStatus]+" to "+STATUS_LABEL[next]);let note="";
   if(next==="posted"){
     if(!p.date)p.date=todayInTz(p.timezone); /* Cycle 20 (534) */
@@ -3199,6 +3215,7 @@ async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toa
   toast(note?(baseToast+(baseToast.endsWith(".")?" ":". ")+note):baseToast,()=>{
     const cur=posts.find(x=>x.id===id);
     if(!cur||JSON.stringify(cur)!==recorded)return toast("This post has changed. Undo did not overwrite it.");
+    if(!personalQueueWriteAllowed({undo:true}))return;
     const snapshot=JSON.parse(JSON.stringify(posts));
     Object.assign(cur,before);
     if(recycleCopyId)posts=posts.filter(x=>x.id!==recycleCopyId||JSON.stringify(x)!==repeatRecord);
@@ -3484,7 +3501,7 @@ async function delPost(id){const i=posts.findIndex(x=>x.id===id);if(i<0)return;
     if(!(await askConfirm("Delete this team post from the server?")))return;
     try{await beFetch("/api/posts/"+removed.server_id,{method:"DELETE"});}
     catch(e){return toast("Could not delete the post: "+e.message);}
-  }
+  }else if(!personalQueueWriteAllowed())return;
   posts.splice(i,1);
   if(!store.set("sm-posts",posts)){
     /* Cycle 20 (541): server se delete ho chuki team post local
@@ -3496,6 +3513,7 @@ async function delPost(id){const i=posts.findIndex(x=>x.id===id);if(i<0)return;
   if(removed.workspace_id&&removed.server_id){toast("Team post deleted.");return;}
   const undo=()=>{
     if(posts.some(p=>p.id===removed.id))return toast("This post is already in the queue.");
+    if(!personalQueueWriteAllowed({undo:true}))return;
     const next=posts.slice();next.splice(Math.min(i,next.length),0,removed);
     if(!store.set("sm-posts",next))return toast("Could not restore the post. Free browser storage, then retry Undo.",undo,"Retry undo");
     posts=next;renderPosts();renderDash();toast("Post restored.");
@@ -8344,6 +8362,7 @@ async function bulkStatus(status){
       ids=eligible.map(p=>p.id);
     }finally{bulkPostedPending=false;}
   }
+  if(!personalQueueWriteAllowed())return;
   const snap=JSON.parse(JSON.stringify(posts));
   let done=0,skipped=0; /* Cycle 25 (660) */
   const skipWhy={date:0,limit:0,future:0,comment:0,account:0,overdue:0,synced:0,time:0,messages:0,media:0}; /* Cycle 17 (472) + Cycle 28 (722) */
@@ -8402,6 +8421,7 @@ async function bulkStatus(status){
     afterRecords?()=>{
       if([...afterRecords].some(([id,json])=>JSON.stringify(posts.find(p=>p.id===id))!==json))
         return toast("The posts changed. Undo did not overwrite them.");
+      if(!personalQueueWriteAllowed({undo:true}))return;
       const beforeUndo=JSON.parse(JSON.stringify(posts));
       const originals=new Map(previousRecords.map(([id,json])=>[id,JSON.parse(json)]));
       posts=posts.filter(p=>!repeatRecords.has(p.id)||JSON.stringify(p)!==repeatRecords.get(p.id)).map(p=>originals.get(p.id)||p);
@@ -8428,6 +8448,7 @@ async function bulkDelete(){
   if(!(await askConfirm("Delete "+plural(personalIds.size,"post","posts")+"?"
     +(hiddenCount?" This also includes "+hiddenCount+" hidden by the current filters.":"")
     +excluded+" Undo is available briefly after deletion.",{safeDefault:true})))return;
+  if(!personalQueueWriteAllowed())return;
   const snap=JSON.parse(JSON.stringify(posts));
   const removedPosts=posts.filter(p=>personalIds.has(p.id));
   posts=posts.filter(p=>!personalIds.has(p.id));
@@ -8437,9 +8458,10 @@ async function bulkDelete(){
   // mein bani nayi posts nahi urtin
   toast(plural(personalIds.size,"post deleted","posts deleted")
     +(excluded?"."+excluded:""),()=>{
+    if(!personalQueueWriteAllowed({undo:true}))return;
     const have=new Set(posts.map(x=>x.id));
-    posts.push(...removedPosts.filter(x=>!have.has(x.id)));
-    if(store.set("sm-posts",posts)){renderPosts();renderDash();}});}
+    const restored=posts.concat(removedPosts.filter(x=>!have.has(x.id)));
+    if(store.set("sm-posts",restored)){posts=restored;renderPosts();renderDash();}});}
 function closeMoreMenus(focusBtn){
   document.querySelectorAll(".more-menu").forEach(m=>m.hidden=true);
   document.querySelectorAll('[aria-haspopup="menu"]').forEach(b=>b.setAttribute("aria-expanded","false"));
