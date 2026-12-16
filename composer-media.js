@@ -2990,6 +2990,161 @@
     }
   }
 
+  function ideaIsDuplicate(list, { title, channel, notes }, exceptId = "") {
+    const compare = value => value.normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
+    const key = compare(title), noteKey = compare(notes);
+    return list.some(item => item.id !== exceptId && item.channel === channel
+      && compare(item.title) === key && compare(item.notes) === noteKey);
+  }
+
+  // Use the Personal backup shape, but keep the original rows rather than
+  // normalizing the entire list on edit. Unreadable data stays untouched.
+  function editableIdeaSnapshot() {
+    try {
+      if (storageRecoveryPending || localStorage.getItem("sm-save-marker") !== null) return null;
+      const raw = localStorage.getItem(IDEAS_KEY);
+      const rows = JSON.parse(raw ?? "[]");
+      if (!validatePersonalIdeasBackup(rows)) return null;
+      return { raw, rows, owner: localStorage.getItem("sm-local-owner") };
+    } catch { return null; }
+  }
+
+  function mountIdeaEditor(board) {
+    const dialog = document.createElement("dialog");
+    dialog.className = "employee-dialog";
+    dialog.id = "idea-edit-dialog";
+    dialog.setAttribute("aria-labelledby", "idea-edit-heading");
+    dialog.innerHTML = `
+      <form class="employee-form" novalidate>
+        <h2 class="sheet-title" id="idea-edit-heading">Edit idea</h2>
+        <div>
+          <label class="flabel" for="idea-edit-title">Idea title</label>
+          <input id="idea-edit-title" autocomplete="off" maxlength="160" required dir="auto" aria-describedby="idea-edit-title-error">
+          <p class="employee-error" id="idea-edit-title-error" hidden></p>
+        </div>
+        <div>
+          <label class="flabel" for="idea-edit-channel">Channel tag</label>
+          <select id="idea-edit-channel">${platformOptionsMarkup("Any channel")}</select>
+        </div>
+        <div>
+          <label class="flabel" for="idea-edit-notes">Notes</label>
+          <textarea id="idea-edit-notes" maxlength="2000" spellcheck="true" rows="4" dir="auto" aria-describedby="idea-edit-notes-error"></textarea>
+          <p class="employee-error" id="idea-edit-notes-error" hidden></p>
+        </div>
+        <p class="employee-error" id="idea-edit-error" role="alert" hidden></p>
+        <div class="ask-actions">
+          <button class="ghost" type="button" data-idea-edit-cancel>Cancel</button>
+          <button class="btn" type="submit">Save changes</button>
+        </div>
+      </form>`;
+    board.after(dialog);
+
+    const form = dialog.querySelector("form");
+    const title = $("idea-edit-title"), channel = $("idea-edit-channel"), notes = $("idea-edit-notes");
+    const error = $("idea-edit-error");
+    const fields = [title, notes], editButtons = () => [...board.querySelectorAll("[data-idea-edit]")];
+    const returnFocus = id => (editButtons().find(button => button.dataset.ideaEdit === id) || $("lib-search"))?.focus();
+    const clearError = field => {
+      field.removeAttribute("aria-invalid");
+      const line = $(field.id + "-error");
+      line.textContent = "";
+      line.hidden = true;
+    };
+    const message = (text, field) => {
+      const line = field ? $(field.id + "-error") : error;
+      line.textContent = text;
+      line.hidden = !text;
+      if (field) {
+        field.setAttribute("aria-invalid", "true");
+        field.focus();
+      }
+    };
+    let editing = null;
+    for (const field of fields) field.addEventListener("input", () => clearError(field));
+    dialog.querySelector("[data-idea-edit-cancel]").addEventListener("click", () => dialog.close());
+    dialog.addEventListener("close", () => {
+      const id = editing?.idea.id;
+      editing = null;
+      form.reset();
+      fields.forEach(clearError);
+      message("");
+      if (currentSection === "library") returnFocus(id);
+    });
+    const closeOutsideLibrary = () => {
+      if (dialog.open && currentSection !== "library") dialog.close();
+    };
+    window.addEventListener("popstate", closeOutsideLibrary);
+    window.addEventListener("hashchange", closeOutsideLibrary);
+    window.addEventListener("storage", event => {
+      if (dialog.open && (event.key === null || event.key === "sm-local-owner" || event.key === "sm-backend")) {
+        dialog.close();
+        notify("Browser access changed. The idea was not edited.");
+      }
+    });
+
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      if (!dialog.open || !editing) return;
+      fields.forEach(clearError);
+      message("");
+      const next = { title: title.value.trim(), channel: channel.value, notes: notes.value.trim() };
+      if (!hasVisible(next.title)) return message("Enter an idea title.", title);
+      if (next.title.length > 160 || hasBadChars(next.title)) return message("Use up to 160 characters without hidden controls.", title);
+      if (next.notes.length > 2000 || hasBadChars(next.notes)) return message("Use up to 2,000 characters without hidden controls.", notes);
+      const snapshot = editableIdeaSnapshot();
+      if (!snapshot) return message("Could not read saved ideas safely. Keep this editor open and check browser storage.");
+      if (currentSection !== "library" || authEpoch !== editing.auth || snapshot.owner !== editing.owner)
+        return message("Browser access changed. Copy your text and reopen the idea before editing.");
+      const idx = snapshot.rows.findIndex(row => row.id === editing.idea.id);
+      if (idx < 0 || JSON.stringify(snapshot.rows[idx]) !== JSON.stringify(editing.idea))
+        return message("This idea changed in another tab. Copy your text, then reopen the latest card.");
+      const original = snapshot.rows[idx];
+      if (next.title === original.title && next.channel === original.channel && next.notes === original.notes) {
+        dialog.close();
+        return;
+      }
+      if (ideaIsDuplicate(snapshot.rows, next, original.id))
+        return message("An idea with this title, channel and notes is already saved.", title);
+      snapshot.rows[idx] = { ...original, ...next, updatedAt: new Date().toISOString() };
+      try {
+        if (localStorage.getItem(IDEAS_KEY) !== snapshot.raw || localStorage.getItem("sm-save-marker") !== null)
+          return message("Saved ideas changed. Your edit was kept here. Try saving again.");
+        if (!store.set(IDEAS_KEY, snapshot.rows))
+          return message("Could not save. Your edit is still here. Check browser storage and try again.");
+      } catch {
+        return message("Could not save. Your edit is still here. Check browser storage and try again.");
+      }
+      recordPersonalIdeaBackupBaseline(JSON.stringify(snapshot.rows));
+      renderIdeasBoard();
+      dialog.close();
+      notify(editButtons().some(button => button.dataset.ideaEdit === original.id)
+        ? "Idea updated." : "Idea updated. It no longer matches your search.");
+    });
+
+    return id => {
+      if (dialog.open || editing || currentSection !== "library") return;
+      const snapshot = editableIdeaSnapshot();
+      if (!snapshot) return notify("Could not read saved ideas safely. No idea was edited.");
+      const idea = snapshot.rows.find(row => row.id === id);
+      if (!idea) {
+        renderIdeasBoard();
+        returnFocus(id);
+        return notify("This idea is no longer on the board.");
+      }
+      editing = { idea, owner: snapshot.owner, auth: authEpoch };
+      title.value = idea.title;
+      notes.value = idea.notes;
+      // A legitimate backup can contain an older/custom tag. Display and keep
+      // it as a tag, not an account or a publishing destination.
+      channel.innerHTML = platformOptionsMarkup("Any channel");
+      if (idea.channel && ![...channel.options].some(o => o.value === idea.channel))
+        channel.add(new Option(idea.channel, idea.channel));
+      channel.value = idea.channel;
+      dialog.showModal();
+      title.focus();
+    };
+  }
+
   function renderIdeasBoard() {
     const board = $("ideas-board");
     if (!board) return;
@@ -3032,6 +3187,7 @@
                   <button type="button" class="ghost small" data-idea-move="${escH(idea.id)}:-1" aria-label="Move ${escH(idea.title)} to previous stage"${stageIdx === 0 ? " disabled" : ""}>←</button>
                   <button type="button" class="ghost small" data-idea-move="${escH(idea.id)}:1" aria-label="Move ${escH(idea.title)} to next stage"${stageIdx === IDEA_STAGES.length - 1 ? " disabled" : ""}>→</button>
                   <button type="button" class="ghost small" data-idea-to-post="${escH(idea.id)}">Use in Personal draft</button>
+                  <button type="button" class="ghost small" data-idea-edit="${escH(idea.id)}" aria-label="Edit ${escH(idea.title)}" aria-haspopup="dialog">Edit</button>
                   <button type="button" class="plain danger-text" data-idea-del="${escH(idea.id)}" aria-label="Delete ${escH(idea.title)}">Delete</button>
                 </div>
               </article>
@@ -3173,9 +3329,7 @@
         return;
       }
       const list = loadIdeas();
-      const compare = value => value.normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
-      if (list.some(item => compare(item.title) === compare(title) && item.channel === channel
-        && compare(item.notes) === compare(notes))) {
+      if (ideaIsDuplicate(list, { title, channel, notes })) {
         titleEl.focus();
         notify("This idea is already saved. Add different notes or pick another channel for a new idea.");
         return;
@@ -3205,6 +3359,7 @@
     });
 
     const boardEl = $("ideas-board");
+    const editIdea = mountIdeaEditor(boardEl);
     boardEl.addEventListener("change", e => {
       const sel = e.target.closest("[data-idea-stage-select]");
       if (!sel) return;
@@ -3228,6 +3383,8 @@
     });
 
     boardEl.addEventListener("click", e => {
+      const editBtn = e.target.closest("[data-idea-edit]");
+      if (editBtn) { editIdea(editBtn.dataset.ideaEdit); return; }
       const moveBtn = e.target.closest("[data-idea-move]");
       if (moveBtn) {
         const [id, dirStr] = String(moveBtn.dataset.ideaMove || "").split(":");

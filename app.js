@@ -1587,7 +1587,7 @@ function openHostedCarousel(id){
     confirmDiscard:message=>askConfirm(message,{safeDefault:true}),
   });
 }
-function postHTML(p,selectable){
+function postHTML(p,selectable,canPrioritize=false){
   /* Cycle 30 (759): 70,000 wala caption queue/dashboard mein poora
      nahi chapta, mobile sust ho jata tha. Poora Edit/Copy for details. */
   const effText=effectiveVariant(p); /* Cycle 32 (810): card wahi dikhata hai jo publish hogi */
@@ -1654,13 +1654,14 @@ function postHTML(p,selectable){
       ${manages?`<button type="button" role="menuitem" tabindex="-1" data-act="sharePostLink" data-ev="click" data-args='[${numId(p.id)}]'>Share with client</button>`:""}
       <button type="button" role="menuitem" tabindex="-1" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},-1]'>Move up in queue</button>
       <button type="button" role="menuitem" tabindex="-1" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},1]'>Move down in queue</button>
+      ${canPrioritize?`<button type="button" role="menuitem" tabindex="-1" data-act="prioritizeLocalDraft" data-ev="click" data-args='[${numId(p.id)},"${escArg(queueAccountKey(p))}"]'>Move draft to front</button>`:""}
       ${manages?`<button type="button" role="menuitem" tabindex="-1" class="danger" data-act="delPost" data-ev="click" data-args='[${numId(p.id)}]'>Delete</button>`:""}
     </div>`:""}
   </div></div>`;
 }
-function manualOrder(){
-  return [...posts].sort((a,b)=>((a.order||0)-(b.order||0))||((a.date||"9999")<(b.date||"9999")?-1:(a.date||"9999")>(b.date||"9999")?1:0)||(a.id-b.id)); /* Cycle 17 (455) */
-}
+const compareManualPosts=(a,b)=>((a.order||0)-(b.order||0))||
+  ((a.date||"9999")<(b.date||"9999")?-1:(a.date||"9999")>(b.date||"9999")?1:0)||(a.id-b.id);
+function manualOrder(){return [...posts].sort(compareManualPosts);}
 function saveOrder(list){
   list.forEach((p,i)=>{const real=posts.find(x=>x.id===p.id);if(real)real.order=i;});
   return store.set("sm-posts",posts);
@@ -1881,6 +1882,64 @@ function queueSummaryButton(id,label,className,action){
 }
 function showMorePosts(){queueShowLimit+=200;renderPosts();}
 const queueAccountKey=p=>p.account?(p.workspace_id||"personal")+"|"+connKey(p.platform,p.account):"none";
+const priorityDraftFor=(p,key)=>key&&key!=="none"&&isLocalPersonalPost(p)&&!p.workspace_name&&
+  p.status==="draft"&&!isMessageOnly(p.platform)&&!isPlaceholderHandle(p.account)&&queueAccountKey(p)===key;
+function priorityBrowserScope(){
+  try{
+    if(personalSyncInProgress||localStorage.getItem("sm-save-marker")!==null)return "";
+    const saved=JSON.parse(localStorage.getItem("sm-backend")||"null"),own=localOwnerScope();
+    if((backend.token||saved?.token)&&(saved?.token!==backend.token||saved?.url!==backend.url||
+      saved?.email!==backend.email||own!==backend.url+"|"+backend.email))return "";
+    return JSON.stringify([personalSyncScope(),own]);
+  }catch{return "";}
+}
+function saveDraftOrders(key,orders){
+  // Do not mutate the working copy until the existing browser store accepts it.
+  const next=posts.map(p=>orders.has(p.id)&&priorityDraftFor(p,key)&&orders.get(p.id)!==p.order?{...p,order:orders.get(p.id)}:p);
+  if(!store.set("sm-posts",next))return false;
+  posts=next;return true;
+}
+function prioritizeLocalDraft(id,key){
+  const currentAccount=()=>document.getElementById("q-account")?.value;
+  const inQueue=()=>currentSection==="queue"&&document.getElementById("s-queue").classList.contains("active");
+  const browserScope=priorityBrowserScope();
+  if(!browserScope||!inQueue()||queueDate||key!==currentAccount()||!lastVisiblePostIds.has(id))
+    return toast("Open the exact account in Queue before changing its draft order.");
+  const lane=()=>manualOrder().filter(p=>priorityDraftFor(p,key));
+  const drafts=lane(),at=drafts.findIndex(p=>p.id===id);
+  if(at<1)return toast("This draft can no longer be moved to the front of this account.");
+  if(!personalQueueWriteAllowed())return;
+  const before=new Map(drafts.map(p=>[p.id,p.order]));
+  const first=[drafts[at],...drafts.filter(p=>p.id!==id)];
+  // Reuse existing slots where distinct. Legacy/imported drafts can tie even
+  // at the maximum rank, so reserve enough distinct ranks in this lane only.
+  let rank=-1;
+  const after=new Map(first.map((p,i)=>{
+    rank=Math.max(rank+1,Math.min(drafts[i].order||0,100000000-drafts.length+i+1));
+    return [p.id,rank];
+  }));
+  const repaint=()=>{
+    renderPosts();
+    if(inQueue()&&currentAccount()===key){
+      const focus=document.querySelector('#posts [data-post-id="'+id+'"] button[aria-haspopup="menu"]');
+      (focus||document.getElementById(document.getElementById("q-sort").getClientRects().length?
+        "q-sort":"q-filter-toggle")).focus();
+    }
+  };
+  if(!saveDraftOrders(key,after))return;
+  document.getElementById("q-sort").value="manual";
+  repaint();
+  const undo=()=>{
+    if(priorityBrowserScope()!==browserScope)return toast("Undo was not applied. The browser session changed.");
+    const current=lane();
+    if(current.length!==after.size||current.some(p=>after.get(p.id)!==p.order))
+      return toast("Undo was not applied. The draft order changed.");
+    if(!personalQueueWriteAllowed({undo:true}))return;
+    if(!saveDraftOrders(key,before))return toast("Could not restore the original order. Restore browser storage and try again.",undo,"Retry undo");
+    repaint();toast("Original draft order restored.");
+  };
+  toast("Draft moved to the front for "+drafts[at].account+". Only the manual order changed.",undo);
+}
 // A caption or status filter may hide a selection, but a reassigned post
 // must not travel with it across an exact account boundary.
 function queueBulkSelection(){
@@ -1955,6 +2014,9 @@ function renderPosts(){
   const scope=list.filter(p=>(!pf||p.platform===pf)&&(!wf||
     (wf==="personal"?!p.workspace_id:String(p.workspace_id)===wf)));
   const accountFilter=renderQueueAccountFilter(scope);
+  const firstLocalDraft=accountFilter&&accountFilter!=="none"&&!queueDate&&priorityBrowserScope()
+    ? scope.reduce((first,p)=>priorityDraftFor(p,accountFilter)&&(!first||compareManualPosts(p,first)<0)?p:first,null):null;
+  const renderQueuePost=p=>postHTML(p,true,!!firstLocalDraft&&firstLocalDraft.id!==p.id&&priorityDraftFor(p,accountFilter));
   if(accountFilter&&selectedPosts.size)queueBulkSelection();
   renderAssigneeFilter(wf);
   const af=(document.getElementById("q-assignee")||{}).value||"";
@@ -2012,12 +2074,12 @@ function renderPosts(){
       const visible=rows.slice(0,room);
       shownList.push(...visible);
       html+=`<div class="daygroup">${esc(label)}<span>${plural(rows.length,"post","posts")}${day&&day!=="overdue"?" — "+esc(day):""}</span></div>`;
-      html+=visible.map(post=>postHTML(post,true)).join("");
+      html+=visible.map(renderQueuePost).join("");
     }
     moreHtml=pageMore(shownList.length,list.length);
     document.getElementById("posts").innerHTML=html+moreHtml;
   }else{
-    document.getElementById("posts").innerHTML=shownList.map(p=>postHTML(p,true)).join("")+moreHtml; /* Cycle 33 (829) */
+    document.getElementById("posts").innerHTML=shownList.map(renderQueuePost).join("")+moreHtml; /* Cycle 33 (829) */
   }
   lastVisiblePostIds=new Set(shownList.map(p=>p.id)); /* Cycle 33 (829) */
   const activeFilters=[q,f,pf,wf,accountFilter,af,queueDate,recycleOnly].filter(Boolean).length;
@@ -6230,7 +6292,7 @@ function analyticsPrintReport(rows){
 }
 // A server attachment must describe the reviewed Personal rows, not a second
 // independently refreshed dataset or the current team's records.
-function addAnalyticsMarkdown(dialog,rows,storageBase){
+function addAnalyticsServerReports(dialog,rows,storageBase){
   if(!backend.token||!backend.url||!backend.email||!window.crypto?.subtle)return;
   const session=personalSyncScope(),owner=backend.url+"|"+backend.email;
   const status=document.createElement("p");
@@ -6255,40 +6317,59 @@ function addAnalyticsMarkdown(dialog,rows,storageBase){
   const search=document.getElementById("a-search").value.trim();
   if(search)query.set("q",search);
   const current=()=>dialog.open&&currentSection==="analytics"&&ownsReport()&&analyticsStorageCurrent(storageBase);
-  const button=document.createElement("button");
-  button.type="button";button.className="ghost";button.textContent="Download Markdown";
-  status.textContent="Markdown uses matching records on your Personal server.";
-  dialog.querySelector(".an-pdf-toolbar .btn").before(button);
-  button.addEventListener("click",()=>withBusy(button,async()=>{
-    if(!current()){dialog.close();return;}
-    if(search.length>120){status.textContent="Shorten the search to 120 characters or fewer for Markdown.";return;}
-    status.textContent="Checking this preview against your saved records…";
-    try{
-      const tuples=rows.map(r=>[r.date,r.platform,r.account||"",r.followers,r.reach,r.engagement,r.posts_count,r.source]);
-      const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(tuples)));
-      query.set("snapshot",Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,"0")).join(""));
-      if(!current()){dialog.close();return;}
-      const file=await beFetch("/api/analytics/export.md?"+query,{redirect:"error",cache:"no-store"},"blob");
-      if(session===personalSyncScope())syncIdle();
-      if(!current()){dialog.close();return;}
-      if(!file.size||!/^text\/markdown(?:;|$)/i.test(file.type)){
-        status.textContent="This server did not return Markdown. Use Print or the local CSV instead.";
-        return;
-      }
-      const a=document.createElement("a");
-      a.href=URL.createObjectURL(file);a.download="omnisocial-analytics-"+today+".md";a.click();
-      setTimeout(()=>URL.revokeObjectURL(a.href),4000);
-      status.textContent="Markdown download started for the records in this preview.";
-    }catch(err){
-      if(!dialog.open)return;
-      if(err.status===401){status.textContent="Sign in again in Settings to download Markdown.";return;}
-      if(!current()){dialog.close();return;}
-      if(err.code==="report_changed"||err.code==="report_empty"){
-        syncIdle();
-        status.textContent="The server records differ from this preview. Review sync in Settings, or use Print for this copy.";
-      }else status.textContent="Markdown is unavailable on this server. Try again or use Print for this copy.";
-    }
-  }));
+  const maxDeckRows=240, formats=[
+    {label:"Markdown",ext:"md",mime:"text/markdown"},
+    {label:"PowerPoint",ext:"pptx",mime:"application/vnd.openxmlformats-officedocument.presentationml.presentation"},
+  ];
+  const deckLimit="PowerPoint supports up to "+maxDeckRows+" observations. Narrow the report filters to download it.";
+  status.textContent=rows.length>maxDeckRows?deckLimit:"Downloads use matching records on your Personal server.";
+  const print=dialog.querySelector(".an-pdf-toolbar .btn");
+  let running=false;
+  for(const format of formats){
+    const {label,ext,mime}=format, button=document.createElement("button");
+    button.type="button";button.className="ghost";button.textContent="Download "+label;
+    const tooMany=ext==="pptx"&&rows.length>maxDeckRows;
+    button.disabled=tooMany;
+    if(tooMany)button.title=deckLimit;
+    print.before(button);
+    button.addEventListener("click",()=>{
+      if(running)return;
+      return withBusy(button,async()=>{
+        if(!current()){dialog.close();return;}
+        if(search.length>120){status.textContent="Shorten the search to 120 characters or fewer for this download.";return;}
+        running=true;
+        status.textContent="Checking this preview against your saved records…";
+        try{
+          const tuples=rows.map(r=>[r.date,r.platform,r.account||"",r.followers,r.reach,r.engagement,r.posts_count,r.source]);
+          const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(tuples)));
+          query.set("snapshot",Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,"0")).join(""));
+          if(!current()){dialog.close();return;}
+          const file=await beFetch("/api/analytics/export."+ext+"?"+query,{redirect:"error",cache:"no-store"},"blob");
+          if(session===personalSyncScope())syncIdle();
+          if(!current()){dialog.close();return;}
+          if(!file.size||file.type.split(";")[0].toLowerCase()!==mime){
+            status.textContent="This server did not return "+label+". Use Print or the local CSV instead.";
+            return;
+          }
+          const a=document.createElement("a");
+          a.href=URL.createObjectURL(file);a.download="omnisocial-analytics-"+today+"."+ext;a.click();
+          setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+          status.textContent=label+" download started for the records in this preview.";
+        }catch(err){
+          if(!dialog.open)return;
+          if(err.status===401){status.textContent="Sign in again in Settings to download "+label+".";return;}
+          if(!current()){dialog.close();return;}
+          if(err.code==="report_changed"||err.code==="report_empty"){
+            syncIdle();
+            status.textContent="The server records differ from this preview. Review sync in Settings, or use Print for this copy.";
+          }else if(err.code==="report_too_large"||err.code==="report_busy"){
+            syncIdle();
+            status.textContent=err.code==="report_too_large"?deckLimit:"The server is preparing other reports. Try again in a moment.";
+          }else status.textContent=label+" is unavailable on this server. Try again or use Print for this copy.";
+        }finally{running=false;}
+      });
+    });
+  }
 }
 function previewAnalyticsReport(){
   if(currentSection!=="analytics"||document.getElementById("an-pdf-dialog")?.open||!analyticsStorageCurrent())return;
@@ -6310,7 +6391,7 @@ function previewAnalyticsReport(){
   printable.setAttribute("aria-hidden","true");
   printable.replaceChildren(...Array.from(paper.childNodes,child=>child.cloneNode(true)));
   const [close,print]=dialog.querySelectorAll("button");
-  addAnalyticsMarkdown(dialog,rows,reportStorageBase);
+  addAnalyticsServerReports(dialog,rows,reportStorageBase);
   close.addEventListener("click",()=>dialog.close());
   print.addEventListener("click",()=>{
     if(!analyticsStorageCurrent(reportStorageBase)){dialog.close();return;}
@@ -9286,7 +9367,7 @@ function closeAndSettings(id){closeDialog(id);openSettings();}
 function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle").click();}
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={openNewPost,focusOutreachRecord,chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,downloadQueueSlide,openHostedCarousel,discardComposerDraft,openSettings,closeAndSettings,closeAndShortcuts,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,openShareView,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={prioritizeLocalDraft,openNewPost,focusOutreachRecord,chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,downloadQueueSlide,openHostedCarousel,discardComposerDraft,openSettings,closeAndSettings,closeAndShortcuts,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,openShareView,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta

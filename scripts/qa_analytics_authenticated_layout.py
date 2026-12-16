@@ -1,5 +1,7 @@
 """Exercise responsive Analytics with real local auth/SQLite and synced manual records."""
 from pathlib import Path
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
 from urllib.parse import urlsplit
 import csv
 import json
@@ -42,6 +44,27 @@ const listener = app.listen(0,'127.0.0.1',async()=>{
   } catch(error){console.error(error);process.exit(1);}
 });
 """
+
+
+def read_deck(path):
+    ns = {"a": "http://schemas.openxmlformats.org/drawingml/2006/main"}
+    with ZipFile(path) as archive:
+        assert archive.testzip() is None
+        slides = sorted((n for n in archive.namelist() if n.startswith("ppt/slides/slide") and n.endswith(".xml")),
+                        key=lambda n: int(Path(n).stem.removeprefix("slide")))
+        assert len(slides) > 2, "Expect editable overview and paginated detail slides"
+        for rel in (name for name in archive.namelist() if name.endswith(".rels")):
+            assert b'TargetMode="External"' not in archive.read(rel)
+        roots = [ET.fromstring(archive.read(name)) for name in slides]
+    text = lambda root: [x.text or "" for x in root.findall(".//a:t", ns)]
+    detail = []
+    for root in roots[1:]:
+        table = root.find(".//a:tbl", ns)
+        assert table is not None, "Each detail slide must have an editable table"
+        records = [text(row) for row in table.findall("a:tr", ns)]
+        assert records[0] == ["Date","Platform","Account","Followers","Reach","Engagement","Posts","Source"]
+        detail.extend(records[1:])
+    return text(roots[0]), detail
 
 env = {"PATH": os.environ["PATH"], "ANALYTICS_HANDLES": json.dumps([HANDLE, LONG]), "OMNI_QUIET_LOG": "1", "NODE_USE_ENV_PROXY":"0"}
 runner = subprocess.Popen(["node","-e",FIXTURE],cwd=ROOT,env=env,stdout=subprocess.PIPE,text=True)
@@ -135,6 +158,20 @@ try:
                 assert [line for line in document.splitlines() if " | Facebook Page | " in line]==[
                     "| {date} | {platform} | {account} | {followers} | {reach} | {engagement} | {posts} | {source} |".format(**r)
                     for r in scoped],document
+                deck_button=report.get_by_role("button",name="Download PowerPoint",exact=True)
+                expect(deck_button).to_be_visible()
+                assert deck_button.bounding_box()["height"]>=44
+                with page.expect_download() as deck:
+                    deck_button.press("Enter")
+                assert deck.value.suggested_filename.endswith(".pptx")
+                summary,cells=read_deck(deck.value.path())
+                assert any(LONG in text for text in summary)
+                assert not any("Instagram" in text or fixture["email"] in text for text in summary)
+                assert cells==[[r["date"],r["platform"],r["account"],r["followers"],r["reach"],r["engagement"],
+                               r["posts"],"Manual record"] for r in scoped],cells
+                proof=os.getenv("ANALYTICS_PPTX_PROOF")
+                if proof and width==1440 and theme=="light":
+                    deck.value.save_as(proof)
                 page.keyboard.press("Escape")
                 expect(preview).to_be_focused()
                 card.press("Enter")
@@ -191,12 +228,13 @@ try:
                 preview.click()
                 downloads=[]
                 page.on("download",lambda file:downloads.append(file.suggested_filename))
-                with page.expect_response(lambda r:urlsplit(r.url).path=="/api/analytics/export.md") as rejected:
-                    action.click()
-                assert rejected.value.status==409
-                expect(report.get_by_role("status")).to_contain_text("server records differ")
+                for ext,control in [("md",action),("pptx",deck_button)]:
+                    with page.expect_response(lambda r:urlsplit(r.url).path=="/api/analytics/export."+ext) as rejected:
+                        control.click()
+                    assert rejected.value.status==409
+                    expect(report.get_by_role("status")).to_contain_text("server records differ")
                 assert not downloads and not external,(downloads,external)
-                print(width,theme,"PASS signed-in Markdown matches CSV, changed local observation stopped",flush=True)
+                print(width,theme,"PASS Markdown and native PowerPoint match 14 CSV rows; both reject stale preview",flush=True)
                 context.close()
         browser.close()
 finally:
