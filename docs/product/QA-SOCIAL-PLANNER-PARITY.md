@@ -21,4 +21,6 @@ Analytics increment: Choose an exact current interval and an independent earlier
 
 Comments increment: Inbox can read public top-level YouTube video comments when a server owner configures the allowlisted video and restricted API key. The joined browser/server check used disposable test data and fixture upstream replies; live provider verification, replies, moderation, and other networks are not claimed. [Evidence](QA-PUBLIC-YOUTUBE-INBOX.md).
 
+Top posts increment: Analytics ranks manually recorded Personal Queue reach, saves, or clicks and opens the exact saved post. The section does not infer any unrecorded engagement or provider metrics. [Evidence](QA-ANALYTICS-TOP-POSTS.md).
+
 Reference: [HighLevel Comments](https://help.gohighlevel.com/support/solutions/articles/155000006433-social-planner-manage-comments), [Statistics](https://help.gohighlevel.com/support/solutions/articles/155000004101-social-planner-statistics), [Social Intelligence](https://help.gohighlevel.com/support/solutions/articles/155000009251-social-intelligence-in-social-planner), and [BulkPublish free limits](https://www.bulkpublish.com/pricing/).

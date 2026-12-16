@@ -355,7 +355,11 @@
   // A browser can count its own previews, not provider usage, fees or another workspace's messages.
   function paintReplyContext() {
     if (!localMode) {
-      meterWrap.textContent = "Regular replies are available for 24 hours after the latest customer message. Check any provider fees separately.";
+      const pricing = node("a", "Meta pricing");
+      pricing.href = "https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/";
+      pricing.target = "_blank";
+      pricing.rel = "noopener noreferrer";
+      meterWrap.replaceChildren("Regular replies need an open 24-hour window. Meta and provider fees may apply. ", pricing);
       return;
     }
     const previews = rows.reduce((n, row) => n + (Array.isArray(row.messages)
