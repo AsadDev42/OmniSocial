@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 16: SQLite cleanup on the minimum supported runtime
+
+- An early refusal now closes its transaction on Node 22.13, which lacks the later SQLite transaction-state property. The stale invitation no longer leaves the next valid team request blocked, and real error paths in note cleanup and the scheduler keep their rollback guard. No schema or production data changed.
+
 ## Dec 16: Repeat limits, scoped review history, and truthful publishing handoff
 
 - Optional Repeat through ends generation of repeat drafts in the post’s time zone. The last day is inclusive; existing posts and approval behavior do not change. It persists through SQLite, queue edits, Personal Sync, CSV and JSON.

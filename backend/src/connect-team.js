@@ -1,3 +1,4 @@
+const { rollbackIfActive } = require('./sqlite-transactions');
 // Social connections (aik baar connect, marzi se disconnect) + Team workspaces
 // Usool:
 // - OAuth token kabhi frontend ko wapis nahi jata, database mein AES-256-GCM encrypted hai
@@ -978,7 +979,7 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
       db.exec('COMMIT');
       res.json({ connection });
     } catch (error) {
-      if (db.isTransaction) db.exec('ROLLBACK');
+      rollbackIfActive(db);
       throw error;
     }
   });
@@ -1349,7 +1350,7 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
       db.exec('COMMIT');
       res.json({ok:true});
     } finally {
-      if (db.isTransaction) db.exec('ROLLBACK');
+      rollbackIfActive(db);
     }
   });
 
