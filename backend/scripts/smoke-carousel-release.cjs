@@ -37,7 +37,7 @@ async function boot(db) {
   const env = {
     NODE_ENV: 'production', HOST: '127.0.0.1', PORT: String(port),
     DATABASE_PATH: db, JWT_SECRET: jwt, TOKEN_ENCRYPTION_KEY: key,
-    CORS_ORIGINS: site, OMNI_QUIET_LOG: '1',
+    CORS_ORIGINS: site, OMNI_QUIET_LOG: '1', OMNI_SCHEDULER_MODE: 'off',
     ...(process.platform === 'win32' && process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
   };
   server = spawn(process.execPath, ['src/server.js'], { cwd: sandbox, env, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -48,7 +48,7 @@ async function boot(db) {
     server.once('close', (code, signal) => resolve({ code, signal }));
   });
   // Wait for this process to announce its listener, not an unrelated server.
-  for (let n = 0; n < 100; n++) {
+  for (const deadline = Date.now()+30000; Date.now()<deadline;) {
     if (server.exitCode !== null || server.signalCode || !server.pid) break;
     if (logs.includes(url)) {
       const health = await call(200, 'GET', '/health');
@@ -127,8 +127,9 @@ async function run() {
   await stop();
 
   // A consistent snapshot into a different path; never restore over an active database.
-  const db = new DatabaseSync(originalDb, { readOnly: true });
-  try { db.prepare('VACUUM INTO ?').run(restoredDb); } finally { db.close(); }
+  const { snapshot } = require('./snapshot-sqlite.cjs');
+  const backup = snapshot(originalDb, restoredDb);
+  assert.ok(backup.version > 0 && backup.bytes > 0);
 
   async function verify(dbPath) {
     await boot(dbPath);

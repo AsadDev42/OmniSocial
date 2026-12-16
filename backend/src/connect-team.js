@@ -1312,6 +1312,36 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
     res.json({ ok: true, owner_id, member: { id: member.id, email: member.email, role } });
   });
 
+  app.delete('/api/workspaces/:id/invitations/:memberId', requireAuth, (req, res) => {
+    const memberId = strictId(req.params.memberId), revision = req.body?.revision;
+    if (!memberId || !queryKeysOk(req, []) || unknownBody(req.body, ['revision'])
+        || !Object.hasOwn(req.body, 'revision')
+        || !(revision === null || (typeof revision === 'string'
+          && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(revision)))) return badQuery(res);
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const ctx = workspaceFor(req, res, 'admin');
+      if (!ctx) return;
+      const member = db.prepare('SELECT email, role, status, invite_revision FROM workspace_members WHERE workspace_id=? AND id=?')
+        .get(ctx.ws.id, memberId);
+      if (!member) return res.status(404).json({ error: 'Workspace invitation not found.' });
+      if (member.role==='owner' || (ctx.role==='admin' && member.role==='admin')) {
+        return res.status(403).json({ error: 'Only an owner can cancel an admin invitation.' });
+      }
+      if (member.status!=='invited' || member.invite_revision!==revision) {
+        return res.status(409).json({ code: 'invite_changed', error: 'This invitation was used or changed. Refresh Team to review the latest state.' });
+      }
+      const removed=db.prepare("DELETE FROM workspace_members WHERE workspace_id=? AND id=? AND status='invited' AND invite_revision IS ?")
+        .run(ctx.ws.id, memberId, revision);
+      if (!removed.changes) return res.status(409).json({code:'invite_changed',error:'The invitation is no longer current.'});
+      audit(db, ctx.ws.id, req.userId, 'team.invite_canceled', member.email, member.role);
+      db.exec('COMMIT');
+      res.json({ok:true});
+    } finally {
+      if (db.isTransaction) db.exec('ROLLBACK');
+    }
+  });
+
   app.delete('/api/workspaces/:id/members/:memberId', requireAuth, (req, res) => {
     if (!queryKeysOk(req, []) || unknownBody(req.body, [])) return badQuery(res); // Cycle 27 (698)
     const ctx = workspaceFor(req, res, 'admin');
