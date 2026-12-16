@@ -1,0 +1,3 @@
+- [x] Reproduce both explicit transitions and both real server refresh transitions on main.
+- [x] Reconcile only the affected row and assignment.
+- [x] Verify four paths, before/after request conflicts, and local-only recovery.
