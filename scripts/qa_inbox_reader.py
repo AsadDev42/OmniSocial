@@ -13,7 +13,7 @@ seed={
                          dict(name='Instagram — Test Beta',user='@beta')],
     'sm-inbox': [dict(id=i, platform='Instagram', account='@alpha', sender='@fixture',
                       message=body if i==201 else f'Manual fixture {i}', status='new',
-                      message_type='dm',received_at='2026-01-02') for i in range(1,202)]
+                      message_type='dm',received_at='2026-01-02') for i in range(1,402)]
 }
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),
@@ -48,7 +48,32 @@ with sync_playwright() as pw:
             assert not small,small
         last='[data-inbox-id="201"]'
         expect(L('#inbox-list [data-inbox-id]')).to_have_count(200)
-        click('#in-more')
+        row=L('#inbox-list [data-inbox-id]')
+        next_page='#in-pages [data-page-step="1"]'
+        previous_page='#in-pages [data-page-step="-1"]'
+        expect(L(previous_page)).to_be_disabled()
+        click(next_page)
+        expect(row).to_have_count(200)
+        expect(L('#in-count')).to_contain_text('201–400 of 401')
+        expect(L(last)).to_be_focused()
+        click(next_page)
+        expect(row).to_have_count(1)
+        expect(L('[data-inbox-id="401"]')).to_be_focused()
+        expect(L(next_page)).to_be_disabled()
+        expect(L('#in-count')).to_contain_text('401 of 401')
+        click(previous_page)
+        expect(row).to_have_count(200)
+        click(previous_page)
+        expect(row).to_have_count(200)
+        expect(L('[data-inbox-id="1"]')).to_be_focused()
+        click(next_page);click(next_page)
+        L('#in-search').fill('Manual fixture 10')
+        expect(row.first).to_have_attribute('data-inbox-id','10')
+        expect(L('#in-pages')).to_be_hidden()
+        L('#in-search').fill('')
+        expect(row).to_have_count(200)
+        expect(row.first).to_have_attribute('data-inbox-id','1')
+        click(next_page)
         expect(L(last)).to_be_focused()
         click(last)
         expect(L('#in-reader .in-body')).to_have_text(body)
@@ -80,17 +105,18 @@ with sync_playwright() as pw:
         click('#s-inbox [data-act=addInbox]')
         expect(L('#toast')).to_contain_text('storage is full')
         expect(L('#in-message')).to_have_value('Unsent fixture')
-        assert p.evaluate("JSON.parse(localStorage['sm-inbox']).length===201")
+        assert p.evaluate("JSON.parse(localStorage['sm-inbox']).length===401")
         p.evaluate("() => { Storage.prototype.setItem=window.originalSetter; }")
         click('#s-inbox [data-act=addInbox]')
         expect(L('#in-search')).to_be_visible()
+        expect(row.first).to_contain_text('Unsent fixture')
         p.reload()
         assert p.evaluate("""() => {
             const records=JSON.parse(localStorage['sm-inbox']);
-            return records.length===202&&records[0].message==='Unsent fixture'&&
+            return records.length===402&&records[0].message==='Unsent fixture'&&
               records.find(x=>x.id===201).account==='@beta';
         }""")
         assert not errors,errors
-        print(w,'PASS record 201, multiline, focus, Back/Forward, account correction, Contacts, full storage and retry',flush=True)
+        print(w,'PASS bounded paging to record 401, multiline, focus, Back/Forward, account correction, Contacts, full storage and retry',flush=True)
         context.close()
     browser.close()

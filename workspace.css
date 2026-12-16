@@ -439,7 +439,10 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 #s-inbox :is(.in-meta,.in-status){font-size:var(--text-sm);color:var(--color-text-secondary)}
 #s-inbox .in-snippet{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-inline-size:0}
 #s-inbox .in-result{grid-template-columns:minmax(0,1fr)}
-#s-inbox #in-more{margin:var(--space-4)}
+#s-inbox #in-pages:not([hidden]){
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--space-2);
+  padding:0 var(--space-4) var(--space-4);font-size:var(--text-sm);color:var(--color-text-secondary)
+}
 #s-inbox #inbox-list .empty{margin:var(--space-4)}
 #s-inbox #in-reader{min-width:0;padding:var(--space-5) var(--space-6)}
 #s-inbox #in-reader .in-line{align-items:center;margin-block-end:var(--space-5)}

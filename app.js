@@ -4605,7 +4605,8 @@ function inboxReceivingKey(x){
   return x.platform+"|"+String(x.account||"").trim().replace(/^@+/,"").normalize("NFC").toLowerCase();
 }
 // Reader and capture share one address. Keep private text and handles out of history.
-let inboxLimit=200;
+const INBOX_PAGE_SIZE=200; /* Cycle 34 (853): cap rendered rows, not reachable records. */
+let inboxPage=0,inboxFilterKey=null,focusInboxPage=false;
 function inboxView(){
   return location.hash==="#inbox" ? history.state?.manualInbox : undefined;
 }
@@ -4630,13 +4631,15 @@ function wireInboxReader(){
   });
   list.addEventListener("click",e=>{
     const row=e.target.closest("[data-inbox-id]");
-    if(row)return openInboxView(numId(row.dataset.inboxId));
-    if(e.target.closest("#in-more")){
-      const first=inboxLimit;
-      inboxLimit+=200;
-      renderInbox();
-      list.querySelectorAll("[data-inbox-id]")[first]?.focus();
-    }
+    if(row)openInboxView(numId(row.dataset.inboxId));
+  });
+  document.getElementById("in-pages").addEventListener("click",e=>{
+    const button=e.target.closest("button[data-page-step]");
+    if(!button||button.disabled)return;
+    inboxPage+=Number(button.dataset.pageStep);
+    if(inboxView()){focusInboxPage=true;closeInboxView();return;}
+    renderInbox();
+    list.querySelector("[data-inbox-id]")?.focus();
   });
   screen.addEventListener("keydown",e=>{
     if(e.key!=="Escape"||e.defaultPrevented||e.isComposing||!inboxView()
@@ -4649,11 +4652,13 @@ function wireInboxReader(){
     const previous=screen.dataset.inboxView;
     if(previous===String(inboxView()||""))return;
     renderInbox();
+    const pageTarget=focusInboxPage?list.querySelector("[data-inbox-id]"):null;
+    focusInboxPage=false;
     const target=inboxView()==="capture"?document.getElementById("in-platform")
       :inboxView()?document.getElementById("in-reader-title")
       :previous==="capture"?document.getElementById("in-log")
       :list.querySelector('[data-inbox-id="'+numId(previous)+'"]');
-    (target||document.getElementById("in-search")).focus();
+    (pageTarget||target||document.getElementById("in-search")).focus();
   });
 }
 
@@ -4702,7 +4707,6 @@ function inboxResult(x,selected){
 function ensureInboxControls(){
   const sender=document.getElementById("in-sender");
   if(document.getElementById("in-type"))return;
-  wireInboxReader();
   const extra=document.createElement("div");extra.className="grow160";
   extra.innerHTML='<label class="flabel" for="in-type">Message type</label><select id="in-type"><option value="dm">Direct message</option><option value="comment">Comment</option></select>';
   sender.parentElement.before(extra);
@@ -4715,6 +4719,9 @@ function ensureInboxControls(){
   document.getElementById("in-account").after(setup);
   const filter=document.createElement("select");filter.id="in-account-filter";filter.setAttribute("aria-label","Filter by receiving account");
   filter.addEventListener("change",renderInbox);document.getElementById("in-filter").after(filter);
+  const pages=document.createElement("div");pages.id="in-pages";pages.setAttribute("role","group");pages.setAttribute("aria-label","Message pages");pages.hidden=true;
+  document.getElementById("inbox-list").before(pages);
+  wireInboxReader();
 }
 function addInbox(){
   ensureInboxControls();
@@ -4742,6 +4749,7 @@ function addInbox(){
 function clearInboxFilters(){
   const s=document.getElementById("in-search"),f=document.getElementById("in-filter"),a=document.getElementById("in-account-filter");
   if(s)s.value="";if(f)f.value="";if(a)a.value="";
+  inboxPage=0;
   renderInbox();
 }
 function saveInboxToContacts(id){
@@ -4773,6 +4781,10 @@ function renderInbox(){
   select.hidden=!accounts.size;
   const f=(document.getElementById("in-filter")||{}).value||"";
   const q=searchFold(((document.getElementById("in-search")||{}).value||"").trim()); /* Cycle 26 (682) */
+  const filterKey=JSON.stringify([f,select.value,q]);
+  const filtersChanged=inboxFilterKey!==null&&inboxFilterKey!==filterKey;
+  if(filtersChanged)inboxPage=0;
+  inboxFilterKey=filterKey;
   const list=inbox.filter(x=>(!f||x.status===f)&&(!select.value||select.value===inboxReceivingKey(x))
     &&(!q||searchFold([x.platform,x.account,x.sender,x.message,x.reply,inboxLabel(x),INBOX_TYPES[x.message_type]||"",x.received_at||""]
       .join(" ")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */));
@@ -4781,7 +4793,9 @@ function renderInbox(){
   const previous=screen.dataset.inboxView;
   const focusedAction=reader.contains(document.activeElement)?document.activeElement.dataset.act:null;
   const capture=inboxView()==="capture";
-  const selected=list.find(x=>x.id===inboxView());
+  const selectedIndex=filtersChanged||capture?-1:list.findIndex(x=>x.id===inboxView());
+  const selected=list[selectedIndex];
+  if(selected)inboxPage=Math.floor(selectedIndex/INBOX_PAGE_SIZE);
   const showReader=Boolean(selected);
   if(inboxView()&&!capture&&!selected){
     // Exit an active record lost to a filter or deletion. A stale Forward entry
@@ -4797,12 +4811,20 @@ function renderInbox(){
   document.getElementById("in-capture").hidden=!capture;
   document.getElementById("in-desk").hidden=capture;
   if(capture){renderInboxAccountSelect(true);return;}
-  const shownIn=list.slice(0,inboxLimit);
-  setCount("in-count",plural(list.length,"message","messages")+(fresh?" · "+fresh+" new in inbox":""));
+  const pageCount=Math.max(1,Math.ceil(list.length/INBOX_PAGE_SIZE));
+  inboxPage=Math.max(0,Math.min(inboxPage,pageCount-1));
+  const start=inboxPage*INBOX_PAGE_SIZE;
+  const shownIn=list.slice(start,start+INBOX_PAGE_SIZE);
+  const range=shownIn.length===1?String(start+1):(start+1)+"–"+(start+shownIn.length);
+  setCount("in-count",(pageCount>1?range+" of ":"")+plural(list.length,"message","messages")+(fresh?" · "+fresh+" new in inbox":""));
+  const pages=document.getElementById("in-pages");
+  pages.hidden=pageCount===1;
+  pages.innerHTML=pages.hidden?"":`<button type="button" class="ghost" data-page-step="-1"${inboxPage===0?" disabled":""}>Previous</button>
+    <span>Page ${inboxPage+1} of ${pageCount}</span>
+    <button type="button" class="ghost" data-page-step="1"${inboxPage+1===pageCount?" disabled":""}>Next</button>`;
   reader.hidden=!showReader;
   reader.innerHTML=selected?renderInboxMessage(selected):"";
   el.innerHTML=list.length?shownIn.map(x=>inboxResult(x,selected?.id)).join("")
-    +(list.length>shownIn.length?`<button type="button" class="ghost" id="in-more">Show ${Math.min(200,list.length-shownIn.length)} more</button>`:"")
     :inbox.length?'<div class="empty"><b>No results match these filters</b> Try a different account or status.<div class="emptyact"><button type="button" class="ghost" data-act="clearInboxFilters" data-ev="click">Clear filters</button></div></div>'
     :'<div class="empty"><b>The manual inbox is empty</b> Choose Log message to save a comment or direct message.</div>';
   if(focusedAction&&showReader){

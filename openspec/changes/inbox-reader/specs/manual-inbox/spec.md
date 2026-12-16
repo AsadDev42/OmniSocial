@@ -8,7 +8,7 @@ Inbox SHALL open on the list with one explicit route to manual intake. Selecting
 
 #### Scenario: A long list on a small screen
 - **WHEN** the operator opens a result beyond the first 200 matches
-- **THEN** the full message is readable in a single phone view and Back returns to the results
+- **THEN** the full message is readable in a single phone view and Back returns to the same page and message; each page renders at most 200 results
 
 ### Requirement: Protect local records and drafts
 The inbox SHALL keep capture and reply state separate, preserve exact multiline content, and distinguish recorded replies from provider delivery.
