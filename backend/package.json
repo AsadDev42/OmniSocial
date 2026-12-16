@@ -10,7 +10,7 @@
     "dev": "node --watch src/server.js",
     "mcp": "node mcp-server.js",
     "test": "node scripts/run-tests.cjs",
-    "test:user100": "OMNI_QUIET_LOG=1 node scripts/user100.js",
+    "test:user100": "node scripts/user100.js",
     "test:isolated": "node scripts/run-tests.cjs --isolated",
     "smoke:carousel-release": "node scripts/smoke-carousel-release.cjs"
   },

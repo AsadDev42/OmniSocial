@@ -8,8 +8,9 @@ const { rollbackIfActive } = require('./sqlite-transactions');
 // - Token expire ho to refresh hook chalta hai; refresh na ho sakay to sirf usi
 //   account par reconnect_needed lagta hai, baqi accounts chaltay rehtay hain
 const crypto = require('crypto');
-const { bulkpublishPlatform, karachiNowString } = require('./scheduler');
+const { bulkpublishPlatform, directPublishPlatform, karachiNowString } = require('./scheduler');
 const { encryptToken, decryptToken, hashState } = require('./crypto-box');
+const { DIRECT_PUBLISH_CAPABILITIES, SUPPORTED_DIRECT_PLATFORMS, validateDirectPublishConfig } = require('./direct-publishers');
 
 const PLATFORMS = ["Instagram", "Facebook Page", "Facebook Group", "LinkedIn Profile", "LinkedIn Page", "YouTube", "TikTok", "X (Twitter)", "Threads", "Pinterest", "Snapchat", "WhatsApp Business", "Telegram Channel", "Discord", "Reddit", "Google Business Profile", "Bluesky", "Mastodon", "Tumblr"];
 // Cycle 39 (940): @instagram / instagram.com platform hai aur
@@ -247,7 +248,8 @@ const expiryState = (row) => {
   return 'ok';
 };
 
-const publishingEligible = row => row.provider === 'bulkpublish' && !!bulkpublishPlatform(row.platform)
+const publishingEligible = row => ((row.provider === 'bulkpublish' && !!bulkpublishPlatform(row.platform))
+  || (row.provider === 'direct' && !!directPublishPlatform(row.platform) && !!row.access_token_enc))
   && row.status === 'connected' && (!row.token_expires_at || parseExpiry(row.token_expires_at) > new Date());
 const connectionWithPolicy = `SELECT c.*, COALESCE(q.paused,0) AS paused, COALESCE(q.revision,0) AS revision,
     q.resume_after FROM social_connections c LEFT JOIN channel_publishing q ON q.connection_id = c.id`;
@@ -1015,6 +1017,70 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
     ).run(row.id);
     audit(db, row.workspace_id, req.userId, 'connection.disconnected', `${row.platform} ${row.handle}`, 'Token delete kar diya');
     res.json({ ok: true, connection: publicConnection(db.prepare('SELECT * FROM social_connections WHERE id = ?').get(row.id)) });
+  });
+
+  app.get('/api/connections/direct/capabilities', requireAuth, (req, res) => {
+    if (!queryKeysOk(req, [])) return badQuery(res);
+    res.json({
+      supported_platforms: [...SUPPORTED_DIRECT_PLATFORMS],
+      capabilities: DIRECT_PUBLISH_CAPABILITIES,
+    });
+  });
+
+  app.post('/api/connections/direct', requireAuth, (req, res) => {
+    if (!queryKeysOk(req, [])) return badQuery(res);
+    if (unknownBody(req.body, ['platform', 'handle', 'config', 'workspace_id'])) {
+      return res.status(400).json({ error: 'Ye field nahi chalta' });
+    }
+    const ctx = workspaceFor(req, res, 'admin');
+    if (!ctx) return;
+    if (typeof req.body.platform !== 'string' || typeof req.body.handle !== 'string'
+        || !req.body.config || typeof req.body.config !== 'object' || Array.isArray(req.body.config)) {
+      return res.status(400).json({ error: 'Platform, handle, and direct config object are required.' });
+    }
+    const rawPlatform = normPlatform39(req.body.platform || '');
+    const DIRECT_ALIASES = {
+      bluesky: 'Bluesky', bsky: 'Bluesky',
+      mastodon: 'Mastodon',
+      telegram: 'Telegram Channel', 'telegram channel': 'Telegram Channel',
+      discord: 'Discord',
+    };
+    const platform = PLATFORMS.find((x) => x.toLowerCase().replace(/[()]/g, ' ').replace(/[\s\-_/]+/g, ' ').trim() === rawPlatform.toLowerCase())
+      || (Object.hasOwn(DIRECT_ALIASES, rawPlatform.toLowerCase()) ? DIRECT_ALIASES[rawPlatform.toLowerCase()] : rawPlatform);
+    if (!directPublishPlatform(platform)) {
+      return res.status(400).json({ error: `Direct zero-audit publishing is not supported for ${req.body.platform}.` });
+    }
+    const handle = String(req.body.handle || '').trim();
+    if (!handle || gCount(handle) > 120 || badChars(handle) || /[?#\/]/.test(handle) || !hasVisible(handle.replace(/^@+/, ''))) {
+      return res.status(400).json({ error: 'Account sirf username likho, ?, # ya / wala handle nahi chalta' });
+    }
+    const validation = validateDirectPublishConfig(platform, req.body.config);
+    if (!validation.ok) {
+      return res.status(400).json({ error: validation.error, code: validation.code, errors: validation.errors });
+    }
+    if (!key) return res.status(500).json({ error: 'Encryption key is not configured on this server.' });
+    const encrypted = encryptToken(JSON.stringify(validation.normalized), key);
+    const existing = db.prepare(
+      `SELECT id FROM social_connections WHERE workspace_id = ? AND platform = ? AND omni_norm(handle) = omni_norm(?) AND provider = 'direct' ORDER BY id LIMIT 1`
+    ).get(ctx.ws.id, platform, handle);
+    let connId;
+    if (existing) {
+      db.prepare(
+        `UPDATE social_connections SET handle = ?, status = 'connected', access_token_enc = ?, refresh_token_enc = NULL,
+         state_hash = NULL, state_expires_at = NULL, token_expires_at = NULL, scopes = 'direct',
+         connected_by = ?, connected_at = datetime('now'), updated_at = datetime('now') WHERE id = ?`
+      ).run(handle, encrypted, req.userId, existing.id);
+      connId = existing.id;
+    } else {
+      const info = db.prepare(
+        `INSERT INTO social_connections (workspace_id, platform, handle, provider, status, access_token_enc, scopes, connected_by, connected_at, updated_at)
+         VALUES (?, ?, ?, 'direct', 'connected', ?, 'direct', ?, datetime('now'), datetime('now'))`
+      ).run(ctx.ws.id, platform, handle, encrypted, req.userId);
+      connId = Number(info.lastInsertRowid);
+    }
+    audit(db, ctx.ws.id, req.userId, 'connection.connected', `${platform} ${handle}`, 'Direct zero-audit channel connected');
+    const saved = db.prepare(connectionWithPolicy + ' WHERE c.id = ?').get(connId);
+    res.status(existing ? 200 : 201).json({ ok: true, connection: publicConnection(saved) });
   });
 
   app.post('/api/connections/:id/refresh', requireAuth, async (req, res) => {

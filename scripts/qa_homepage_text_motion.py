@@ -1,5 +1,7 @@
 """Coverage of one-shot homepage text motion, without requiring a deployment."""
 import os
+import tempfile
+from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 BASE = os.environ.get("OMNI_MARKETING_BASE", "http://127.0.0.1:8841/OmniSocial/website/")
@@ -39,7 +41,7 @@ with sync_playwright() as pw:
         expect(page.locator(".home-proof img")).to_be_visible()
         if width in (390,1440):
             page.evaluate("window.scrollTo({top:0,behavior:'instant'})")
-            page.screenshot(path=f"/tmp/omni-motion-{width}.png")
+            page.screenshot(path=str(Path(tempfile.gettempdir()) / f"omni-motion-{width}.png"))
         assert not errors, errors
         print(f"{width}px {theme}: exact title, seven one-shot word starts, no decorative marker, once-only scroll reveal", flush=True)
         ctx.close()

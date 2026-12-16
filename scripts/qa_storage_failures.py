@@ -75,8 +75,7 @@ with sync_playwright() as pw:
   nav(p,'library');setfault(p,{'keys':['sm-queue-slots','sm-theme']})
   L('#slot-times').fill('11:30');act(L('#slot-save'));expect(toast(p)).to_contain_text('Could not save')
   old_theme=local(p,'sm-theme');before=L('html').get_attribute('data-theme')
-  if w==390:act(L('#more-open'));act(L('#more-sheet [data-act=closeAndTheme]'))
-  else:act(L('#theme-toggle'))
+  act(L('#header-profile-btn'));act(L('#header-profile-menu [data-profile-act=theme]'))
   assert L('html').get_attribute('data-theme')!=before
   expect(toast(p)).to_contain_text('for this tab only');assert local(p,'sm-theme')==old_theme
   setfault(p,{'newOnly':{'sm-bio':['New bio']}})

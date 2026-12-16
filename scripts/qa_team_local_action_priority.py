@@ -1,12 +1,12 @@
 from pathlib import Path
 from urllib.parse import urlsplit,quote
 from playwright.sync_api import sync_playwright,expect
-import os,json
+import os,json,tempfile
 ROOT=Path(__file__).resolve().parents[1]
 BASE="http://localhost:8920/"
 NAME="Fixture local assignee"
 with sync_playwright() as pw:
-    b=pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH","/tmp/chromium"),
+    b=pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH") or None,
                          args=["--no-sandbox","--disable-dev-shm-usage"])
     for width in (320,390,1440):
         mobile=width<=760
@@ -58,7 +58,7 @@ with sync_playwright() as pw:
         print(width,"first view",height,"local",round(lb["y"]),round(lb["y"]+lb["height"]),
               "server",round(sb["y"]),round(sb["y"]+sb["height"]),flush=True)
         if os.getenv("TEAM_UX_SCREENSHOTS")=="1":
-            p.screenshot(path=f"/tmp/omni-team-ux-candidate-{width}.png")
+            p.screenshot(path=str(Path(tempfile.gettempdir())/f"omni-team-ux-candidate-{width}.png"))
         assert lb["y"]+lb["height"]<=height-(64 if mobile else 0),(lb,sb)
         assert p.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         assert p.locator(".team-access-grid").evaluate("e=>e.firstElementChild.id==='team-local-panel'")

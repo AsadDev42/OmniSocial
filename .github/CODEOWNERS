@@ -1,0 +1,14 @@
+# Default repository owner
+* @AsadDev42
+
+# Security-critical backend, auth, scheduler, and companion paths
+/backend/src/ @AsadDev42
+/whatsapp-tool/apps/api/src/auth/ @AsadDev42
+/whatsapp-tool/apps/api/src/whatsapp/ @AsadDev42
+
+# Frozen brand identity, design lock, and CI/workflow governance
+/docs/product/APPROVED-BRAND.sha256 @AsadDev42
+/brand/ @AsadDev42
+/.github/ @AsadDev42
+/.githooks/ @AsadDev42
+/.specify/ @AsadDev42

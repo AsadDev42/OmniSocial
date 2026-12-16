@@ -1,6 +1,6 @@
 # Product and technical QA
 
-## Dec 17 — Independent EvidenceQA verification & live release (`omnisocial-v41-r190`)
+## Dec 17 — Independent EvidenceQA verification & live release (`omnisocial-v41-r191`)
 
 - **Independent EvidenceQA visual + interactive sweep (Playwright + local Chrome across 110 page/viewport/theme checks + merged-tree re-verification):**
   - Audited all 14 public/support pages (`website/{index,features,platforms,publishing,automation,pricing,compare,faq,roadmap,changelog}.html`, `{help,privacy,terms,404}.html`) and all 15 app workspace sections (`Entry`, `Overview`, `Compose`, `Queue`, `Calendar`, `Library`, `Contacts`, `Outreach`, `WhatsApp`, `Analytics`, `Competitors`, `Campaigns`, `Sites`, `Accounts`, `Team`, `Settings`) across Desktop (`1440×900`), Tablet (`768×1024`), Mobile (`390×844`), and Narrow (`320×568`) in Light and Dark themes.

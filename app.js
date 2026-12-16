@@ -347,6 +347,7 @@ function inboxStorageCurrent(expected=inboxStorageBase){
   return false;
 }
 const persistedValue=(key,value)=>key==="sm-posts"&&Array.isArray(value)?value.filter(p=>!p?.workspace_id&&!p?.workspace_name):value;
+let restoreObserved=new Map();
 const store={
   get(k,d,observe){
     let raw;
@@ -372,6 +373,7 @@ const store={
       if(analytics)analyticsStorageBase=raw;
       if(k===INBOX_STORE_KEY)inboxStorageBase=raw;
       if(k==="sm-notes")browserAccountNotesBase=raw;
+      restoreObserved.set(k,raw);
       return true;
     }catch(error){storageError(error);return false;}
   }
@@ -4181,6 +4183,7 @@ function updateBulkCount(){
   out.textContent=n?plural(n,"line","lines")+", one per line":"";
 }
 function bulkAdd(){
+  if(!personalQueueWriteAllowed())return;
   const ta=document.getElementById("bulk-text");
   const rawLines=ta.value.split("\n");
   const entries=rawLines.map((raw,i)=>({lineNo:i+1,raw:raw,line:raw.trim()})).filter(e=>e.line);
@@ -4193,7 +4196,9 @@ function bulkAdd(){
   const bulkTz0=(document.getElementById("p-tz")||{}).value||"Asia/Karachi";
   const targetPlatform=document.getElementById("p-platform").value;
   const targetAccount=document.getElementById("p-account").value;
-  const skipped=[];const notes=[];let added=0,past=0;
+  const activeWs=document.getElementById("p-workspace")?.value||"";
+  const skipped=[];const notes=[];let added=0,past=0,draftUnconnected=0;
+  if(activeWs)notes.push("Bulk composer creates Personal queue posts in this browser. Move or submit Team posts individually.");
   const today=todayInTz((document.getElementById("p-tz")||{}).value||"Asia/Karachi"); /* Cycle 22 (589) */
   entries.forEach(e=>{
     const parts=e.line.split("|").map(x=>x.trim());
@@ -4297,11 +4302,13 @@ function bulkAdd(){
     if(charCount(text)>70000||(date&&!bulkPast&&captionLength(plat,text)>LIMITS[plat])){skipped.push({e:e,why:plat+" allows "+LIMITS[plat]+" characters; this entry is "+(captionLength(plat,text)-LIMITS[plat])+" over."});return;}
     if(bulkPast)past++;
     seen.add(bulkKey(plat,date,bulkAccount,text));
-    posts.push({id:uid(),order:nextOrder(),platform:plat,account:bulkAccount,date:date,time:time, /* Cycle 38 (934) */status:date&&!bulkPast?"ready":"draft",text:text,media:"",comment:"",recycle:0,workspace_id:null,workspace_name:"",server_id:null,
+    const bulkPost={id:uid(),order:nextOrder(),platform:plat,account:bulkAccount,date:date,time:time, /* Cycle 38 (934) */status:date&&!bulkPast?"ready":"draft",text:text,media:"",comment:"",recycle:0,workspace_id:null,workspace_name:"",server_id:null,
       /* Cycle 20 (547): bulk post bhi poori shakl mein banti hai */
       post_type:"post",timezone:(document.getElementById("p-tz")||{}).value||"Asia/Karachi",
       history:[{at:karachiDate(),what:"Added by bulk import"}],variants:{},
-      result_reach:0,result_saves:0,result_clicks:0});
+      result_reach:0,result_saves:0,result_clicks:0};
+    if(bulkPost.status==="ready"&&!canUseReadyAccount(plat,bulkAccount,null)){bulkPost.status="draft";draftUnconnected++;}
+    posts.push(bulkPost);
     added++;
   });
   const skippedBox=document.getElementById("bulk-skipped");
@@ -4309,12 +4316,13 @@ function bulkAdd(){
     (skipped.length?"Fix these skipped lines and try again:\n"+skipped.map(x=>"Line "+x.e.lineNo+": "+x.why).join("\n"):"")
     +(notes.length?(skipped.length?"\n":"")+notes.join("\n"):"");};
   if(added&&!store.set("sm-posts",posts)){posts=snapshot;showSkipped();return;}
-  if(added){ta.value=skipped.map(x=>x.e.raw).join("\n");updateBulkCount();renderPosts();renderDash();}
+  if(added){ta.value=skipped.map(x=>x.e.raw).join("\n");updateBulkCount();renderPosts();renderCal();renderDash();}
   showSkipped();
   if(!added)return toast("No posts added. "+plural(skipped.length,"line","lines")+" skipped. See the details below.");
   toast(plural(added,"post","posts")+" added to the queue"+
     (skipped.length?", "+plural(skipped.length,"line","lines")+" skipped and kept in the input field":"")+
-    (past?". "+plural(past,"post","posts")+" had past dates and were kept as drafts. Choose a new date to mark them ready.":"")); /* Cycle 24 (648) */
+    (past?". "+plural(past,"post","posts")+" had past dates and were kept as drafts. Choose a new date to mark them ready.":"")+
+    (draftUnconnected?". "+plural(draftUnconnected,"post","posts")+" stayed as draft because the account is not connected on this server yet.":"")); /* Cycle 24 (648) */
 }
 async function delPost(id){const i=posts.findIndex(x=>x.id===id);if(i<0)return;
   const removed=posts[i];
@@ -4735,14 +4743,17 @@ function renderAccounts(){
   document.getElementById("accounts-list").innerHTML=rows.length?rows.map(({p,i})=>{
     const st=accountConnectionStatus(basePlatform(p.name),p.user);
     const platform=basePlatform(p.name),handle=p.user;
+    const liveConn=backend.token?connFor(platform,handle):null;
+    const healthBadges=(liveConn?.publishing_queue?.paused?' <span class="badge ready">Publishing paused</span>':"")
+      +(liveConn?.expiry_state==="expiring_soon"?' <span class="badge due">Token expiring</span>':"");
     const access=`<button type="button" class="ghost small" aria-label="Connection details for ${esc(platform)} ${esc(handle)}"
       data-connection-platform="${esc(platform)}" data-connection-handle="${esc(handle)}">Connection details</button>`;
     if(i===null)return `<div class="item"><div class="main"><div class="title">${esc(accountRowName(p.name,p.user))} <span class="meta-text">${esc(accountDisplayName(p.user))}</span>
-      <span class="badge ${st==="connected"?"posted":"draft"}">${esc(accStatusLabel[st]||"Not connected")}</span></div>
+      <span class="badge ${st==="connected"?"posted":"draft"}">${esc(accStatusLabel[st]||"Not connected")}</span>${healthBadges}</div>
       <div class="desc">Workspace account</div></div><div class="acts">${access}</div></div>`;
     return `
    <div class="item"><div class="main">
-     <div class="title">${esc(accountRowName(p.name,p.user))} <span class="meta-text">${esc(accountDisplayName(p.user))}</span>${isUnconnectedStarterAccount(p)?' <span class="meta-text">· Sample account</span>':""} <span class="badge ${st==="connected"?"posted":st==="reconnect_needed"?"due":"draft"}">${accStatusLabel[st]||esc(st)}</span></div>
+     <div class="title">${esc(accountRowName(p.name,p.user))} <span class="meta-text">${esc(accountDisplayName(p.user))}</span>${isUnconnectedStarterAccount(p)?' <span class="meta-text">· Sample account</span>':""} <span class="badge ${st==="connected"?"posted":st==="reconnect_needed"?"due":"draft"}">${accStatusLabel[st]||esc(st)}</span>${healthBadges}</div>
      <input aria-label="${esc(p.name)} note" placeholder="Add a note" value="${esc(notes[i]||"")}" class="note-input" data-account-note="${esc(connKey(platform,handle))}"
        data-act="saveNote" data-ev="change" data-args='[${i},"$this"]' data-act2="rememberPrev" data-ev2="focus" data-args2='["$this"]'>
    </div>
@@ -4946,6 +4957,11 @@ function renderConnect(){
     const publishing=policy&&canManage
       ?`<button type="button" class="plain" data-publishing-id="${serverId(c.id)}" data-revision="${policy.revision}"
         aria-label="${policy.paused?"Resume":"Pause"} publishing for ${esc(r.platform)} ${esc(r.handle)}">${policy.paused?"Resume":"Pause"} publishing</button>`:"";
+    const refreshBtn=st==="connected"&&backend.token&&canManage&&c?.refresh_supported
+      ?`<button type="button" class="plain" data-refresh-connection-id="${serverId(c.id)}"
+        aria-label="Refresh token for ${esc(r.platform)} ${esc(r.handle)}">Refresh token</button>`:"";
+    const whatsappLink=r.platform==="WhatsApp Business"
+      ?`<button type="button" class="plain" data-act="openSection" data-ev="click" data-args='["whatsapp"]'>Open WhatsApp</button>`:"";
     const head=!scope&&st!==lastGroup?`<div class="conn-group">${groupLabel[st]||esc(st)}</div>`:"";lastGroup=st;
     return head+`<div class="item"><div class="main">
      <div class="title">${esc(accountRowName(r.label,r.handle))} <span class="meta-text">${esc(accountDisplayName(r.handle))}</span> <span class="badge ${st==="connected"?"posted":st==="reconnect_needed"?"due":"draft"}">${label[st]||esc(st)}</span>${shownProvider?.pending_reconnect?' <span class="badge ready">Reconnect unfinished; the previous connection is still active</span>':""}${shownProvider?.expiry_state==="expiring_soon"?' <span class="badge due">Token expiring</span>':""}</div>
@@ -4953,12 +4969,29 @@ function renderConnect(){
      ${policy?.paused?'<p class="meta-text connection-fact">OmniSocial publishing is paused. The account stays connected.</p>':
        shownProvider?.publishing_pause_retained?'<p class="meta-text connection-fact">Publishing stays paused. Reconnect through BulkPublish to resume.</p>':""}
      <div class="desc">${esc(info.hint||"")} — MCP: ${esc(info.mcp||"")}${shownProvider?.connected_at?" — connected: "+esc(String(shownProvider.connected_at).slice(0,10)):""}${shownProvider?.token_expires_at?" — token expires: "+esc(String(shownProvider.token_expires_at).slice(0,10)):""}</div>
-   </div><div class="acts acts-center">${publishing}${acts}</div></div>`;}).join("")
+   </div><div class="acts acts-center">${whatsappLink}${refreshBtn}${publishing}${acts}</div></div>`;}).join("")
     :scope?'<div class="empty"><b>This account is not in this connection list.</b> Return to Accounts or view all connections.</div>'
     :!allRows.length?'<div class="empty"><b>No connections yet.</b> '+(canManage?"Choose a platform and enter your handle.":"Ask an admin or owner to connect a channel.")+'</div>':'<div class="empty"><b>No matching accounts.</b> Change the search or select All statuses.</div>';
   renderNavCounts();renderBestTimes();
 }
 document.getElementById("connect-list").addEventListener("click",event=>{
+  const refreshBtn=event.target.closest("button[data-refresh-connection-id]");
+  if(refreshBtn){
+    withBusy(refreshBtn,async()=>{
+      const id=serverId(refreshBtn.dataset.refreshConnectionId),scope=personalSyncScope(),ws=workspaceId;
+      const active=()=>backend.token&&scope===personalSyncScope()&&ws===workspaceId&&currentSection==="connect";
+      try{
+        const res=await beFetch("/api/connections/"+id+"/refresh",{method:"POST",body:"{}"});
+        if(!active())return;
+        toast(res?.refreshed?"Token refreshed successfully.":localizeServerError(res?.note||res?.error||"Token refresh did not complete."));
+      }catch(e){
+        if(!active())return;
+        toast(e.message||"Could not refresh the token. Try reconnecting this account.");
+      }
+      await loadConnections();
+    });
+    return;
+  }
   const btn=event.target.closest("button[data-publishing-id]");
   if(!btn)return;
   withBusy(btn,async()=>{
@@ -5716,6 +5749,15 @@ async function loadPublishQueue(postId){
         `<div class="delivery-receipt"><strong>Delivery record · Post #${esc(String(q.post_id))}</strong>
         ${q.processed_at?"<span>Processed "+esc(String(q.processed_at))+"</span>":""}
         <span>${evidenceId?"Provider post ID: "+esc(evidenceId):"No provider ID recorded. Confirm on the social account."}</span></div>`:"";
+      const localMatch=posts.find(p=>Number(p.server_id)===Number(q.post_id)||Number(p.id)===Number(q.post_id));
+      const quickActs=[];
+      if(q.can_retry===true&&q.state==="failed"&&!verification&&!heldDeliveryPosts.has(Number(q.post_id))){
+        quickActs.push(`<button type="button" class="plain" data-act="retryPublish" data-ev="click" data-args='[${serverId(q.post_id)},"$this",${exact||0}]'>Retry publishing</button>`);
+      }
+      if((q.state==="copy_paste"||q.state==="failed")&&localMatch){
+        quickActs.push(`<button type="button" class="plain" data-act="copyPost" data-ev="click" data-args='[${numId(localMatch.id)}]'>Copy caption</button>`);
+        if(canEditPost(localMatch))quickActs.push(`<button type="button" class="plain" data-act="editPost" data-ev="click" data-args='[${numId(localMatch.id)}]'>Edit post</button>`);
+      }
       return `<div class="item"><div class="main">
         <div class="meta"><span class="badge ${verification||q.state==="failed"?"due":q.state==="published"?"posted":"ready"}">${verification?"Delivery unconfirmed":label[q.state]||esc(q.state)}</span><span>${esc(q.due_at||"")}</span></div>
         <div class="text">Current saved post: ${esc(q.platform)}${q.account?" — "+esc(q.account):""}</div>
@@ -5723,8 +5765,7 @@ async function loadPublishQueue(postId){
         ${receipt}
         ${verification?`<div class="desc">${summary}${evidenceId?" Provider post ID: "+esc(evidenceId):""} The saved post may differ from what was submitted.</div>`
           :detail?`<div class="desc">${esc((receipt?detail.replace(/\s*\|?\s*provider_post_id:\s*[^|\s()]+/,""):detail).replace(/provider_post_id:/g,"Provider post ID:").replace(/provider_post_url:/g,"Post URL:"))}</div>`:""}</div>
-        ${q.can_retry===true&&q.state==="failed"&&!verification&&!heldDeliveryPosts.has(Number(q.post_id))
-          ?`<div class="acts"><button type="button" class="plain" data-act="retryPublish" data-ev="click" data-args='[${serverId(q.post_id)},"$this",${exact||0}]'>Retry publishing</button></div>`:""}</div>`;
+        ${quickActs.length?`<div class="acts">${quickActs.join("")}</div>`:""}</div>`;
     }).join(""):'<div class="empty"><b>No delivery activity found.</b> The scheduler has not reported an attempt for this selection.</div>';
     el.innerHTML=(exact?back:"")+html;
   }catch(e){
@@ -5737,7 +5778,8 @@ async function retryPublish(postId,btn,returnScope){
   return withBusy(btn,async()=>{
     if(!(await askConfirm("Queue another publishing attempt for this post? The scheduler may send it when eligible.",{safeDefault:true})))return;
     try{const d=await beFetch("/api/queue/"+postId+"/retry",{method:"POST",body:"{}"});
-      toast(d.cleared>0?"Post queued for another publishing attempt.":"No new attempt was queued.");await loadPublishQueue(returnScope);
+      const detailNote=d.note?localizeServerError(d.note):"";
+      toast(d.cleared>0?"Post queued for another publishing attempt.":(detailNote||"No new attempt was queued."));await loadPublishQueue(returnScope);
     }catch(e){
       toast(e.status===403?"Only an owner or admin can retry a team post."
         :e.code==="CHANNEL_HOLD"?"This channel or slot is on hold. Check the post in Queue."
@@ -6427,25 +6469,6 @@ async function editOutreachNote(id){const o=outreach.find(x=>x.id===id);if(!o)re
   o.reply=preserveText(reply);o.next_action=preserveText(next);
   if(!store.set("sm-outreach",outreach)){Object.assign(o,before);return;}
   renderOutreach();renderDash();toast("Note saved.");}
-async function cycleOutreach(id){const o=outreach.find(x=>x.id===id);if(!o)return toast("This brand no longer exists.");
-  if(!await allowOutreachStatus(o.brand))return;
-  const before=JSON.parse(JSON.stringify(o));
-  const today=karachiDate(); /* Cycle 21 (562) */
-  let next;
-  if(o.status==="closed"){
-    if(!(await askConfirm(o.brand+" is closed. Start a new contact record? This resets the follow-up dates.",{safeDefault:true})))return; /* Cycle 17 (470) */
-    next="sent";
-  }else next=OUT_ORDER[OUT_ORDER.indexOf(o.status)+1];
-  o.status=next;o.statusDate=today;
-  if(!o.statusDates||typeof o.statusDates!=="object")o.statusDates={sent:o.date};
-  /* Cycle 30 (754): band brand dobara shuru ho to purani
-     follow-up/jawab tareekhein saaf hoti hain, warna sync girta tha */
-  if(next==="sent"){o.date=today;o.statusDates={sent:today};}
-  else o.statusDates[next]=today;
-  if(!store.set("sm-outreach",outreach)){Object.assign(o,before);return;}
-  preserveFocus(()=>{renderOutreach();renderDash();});
-  toast(o.brand+": "+OUT_LABEL[next]+" ("+today+")");
-}
 async function setOutreachStatus(id,status){
   const o=outreach.find(x=>x.id===id);if(!o)return toast("This brand no longer exists.");
   if(!OUT_ORDER.includes(status)||o.status===status){renderOutreach();return;}
@@ -6461,7 +6484,7 @@ async function setOutreachStatus(id,status){
   if(!stillCurrent())return changed();
   const wasClosed=o.status==="closed";
   if(wasClosed&&["sent","followup","followup2"].includes(status)){
-    if(!(await askConfirm(o.brand+(status==="sent"?" is closed. Start a new attempt and reset the follow-up dates?":" is closed. Reopen this record and resume follow-up reminders?"),{safeDefault:true}))){
+    if(!(await askConfirm(o.brand+(status==="sent"?" is closed. Start a new attempt and reset the follow-up dates?":" is closed. Reopen this record and resume follow-up reminders?"),{safeDefault:true}))){ /* Cycle 17 (470) + Cycle 30 (754) */
       renderOutreach();return;
     }
     if(!stillCurrent())return changed();
@@ -8399,8 +8422,11 @@ const BACKUP_EXTRA_LABELS={
 function readBackupBaseline(keys){
   return new Map(keys.map(key=>[key,localStorage.getItem(key)]));
 }
-let restoreObserved=new Map();
 try{restoreObserved=readBackupBaseline(BACKUP_STORAGE_KEYS);}catch{/* Restore will need readable storage. */}
+function recordBackupBaseline(key,raw){
+  if(BACKUP_STORAGE_KEYS.includes(key))restoreObserved.set(key,raw);
+}
+if(typeof window!=="undefined")window.recordBackupBaseline=recordBackupBaseline;
 function recordPersonalIdeaBackupBaseline(raw){restoreObserved.set(PERSONAL_IDEAS_KEY,raw);}
 const sameBackupBaseline=(before,after)=>[...before].every(([key,value])=>value===after.get(key));
 function savedBackupCategorySize(key,raw){
@@ -8600,10 +8626,18 @@ function importData(input){
     }catch{/* A later restore will require a readable baseline. */}
     renderAll();
     if(restoredIdeas)window.OmniComposerMedia?.refreshIdeas?.();
+    if(changedPrefs){
+      window.OmniContacts?.render?.();
+      window.OmniCompetitors?.render?.();
+      window.OmniSites?.render?.();
+      window.OmniCampaigns?.render?.();
+      window.OmniWhatsAppInbox?.refresh?.();
+      window.OmniComposerMedia?.refreshLibrary?.();
+      window.OmniShellChrome?.refresh?.();
+    }
     toast("Backup restored."
       +draftMediaWarning
       +(draftDeferred?" The Personal draft was skipped; switch the Composer to Personal before restoring it.":"")
-      +(changedPrefs?" Reload to apply all restored workspace data and preferences.":"")
       +(settingsFailed?" Some preferences could not be saved.":"")
       +(restoredDraft&&draftSaveFault?" Copy the restored draft before closing this tab.":""));
   }).catch(()=>toast("Could not import the file. Check it and try again."));
@@ -9640,7 +9674,7 @@ function paintTheme(){const light=document.documentElement.dataset.theme==="ligh
   if(man)man.href=light?"manifest-light.webmanifest":"manifest.webmanifest";}
 themeBtn.addEventListener("click",()=>{const next=document.documentElement.dataset.theme==="light"?"dark":"light";
   document.documentElement.dataset.theme=next;paintTheme();
-  try{if(storageRecoveryPending)throw new Error();saveOmniTheme(next);}
+  try{if(storageRecoveryPending)throw new Error();saveOmniTheme(next);recordBackupBaseline("sm-theme",localStorage.getItem("sm-theme"));}
   catch{toast("Theme changed for this tab only. Browser storage did not save the preference.");}});
 paintTheme();
 if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
@@ -9840,6 +9874,50 @@ function setBackendUrlFromInput(){
   }
   backend.url=next;
 }
+function localizeServerError(rawMessage,code,status){
+  const msg=String(rawMessage||"").trim();
+  if(!msg)return status?"Server response: "+status:"Request failed.";
+  const exact={
+    "Login lazmi hai":"Please sign in first.",
+    "Email ya password ghalat hai":"Incorrect email or password.",
+    "Sahi email likho":"Enter a valid email address.",
+    "Email lazmi hai":"Email is required.",
+    "Password kam az kam 8 harf ka ho":"Password must be at least 8 characters.",
+    "Purana aur naya password lazmi hai":"Current and new password are required.",
+    "Purana password ghalat hai":"Current password is incorrect.",
+    "Is workspace mein ye karne ki ijazat nahi hai":"You do not have permission to perform this action in this workspace.",
+    "Workspace nahi mila ya access nahi":"Workspace not found or access denied.",
+    "Workspace nahi mila":"Workspace not found.",
+    "Post nahi mili":"Post not found.",
+    "Connection nahi mila":"Account connection not found.",
+    "Member nahi mila":"Team member not found.",
+    "Invite nahi mila":"Invitation not found.",
+    "Invite expire ho chuka hai":"This invitation has expired.",
+    "Token aur naya password lazmi hai":"Reset token and new password are required.",
+    "Token ghalat ya expire ho gaya":"This token is invalid or has expired.",
+    "Account pehle se bana hua hai":"An account with this email already exists.",
+    "Naye account band hain":"New account registration is currently closed on this server.",
+    "Bohat zyada koshishein, thori dair baad dobara koshish karo":"Too many attempts. Wait a moment and try again.",
+    "Post dobara publish line mein lag gayi":"Post queued for another publishing attempt."
+  };
+  if(Object.hasOwn(exact,msg))return exact[msg];
+  const patterns=[
+    [/^(?:Handle|Account) sirf username likho/i,"Enter only the account username or handle (no links, ?, #, or /)."],
+    [/^Refresh nahi hua/i,"Token refresh is not supported for this connection mode. Reconnect the account instead."],
+    [/^Ye post pehle hi publish/i,"This post has already been published."],
+    [/^Ye post abhi publish line mein/i,"This post is already queued for publishing."],
+    [/^Ye post \d+ din purani/i,"This post is more than 7 days overdue. Update its schedule before retrying."],
+    [/^Copy-paste wali post/i,"This post requires manual publishing. Copy the caption or connect the account first."],
+    [/^Ready post ke liye tareekh lazmi/i,"Set a valid date and time before marking a post Ready."],
+    [/^Akhri owner/i,"Assign another owner before leaving or deleting this workspace."],
+    [/^Editor .* ready nahi/i,"Editors can submit posts for review; an admin or owner must mark them Ready."],
+    [/^Viewer .* sirf dekh/i,"Viewers have read-only access to this workspace."],
+    [/^Duplicate account/i,"This social account already exists."]
+  ];
+  for(const [re,en] of patterns){if(re.test(msg))return en;}
+  if(code==="CHANNEL_HOLD")return "Publishing is paused or this slot was missed. Check Connections or reschedule in Edit.";
+  return msg;
+}
 async function beFetch(path,opts,responseType="json"){
   const url=(backend.url||"").trim().replace(/\/$/,"");
   if(!url)throw new Error("Enter the server URL first.");
@@ -9873,7 +9951,7 @@ async function beFetch(path,opts,responseType="json"){
       renderConnect();renderTeam();renderComposerWorkspace();
       throw Object.assign(new Error("Your session expired. Sign in again."),{status:401,analyticsSessionExpired:true});
     }
-    setSync("err","The server rejected the request. See Settings for details.");throw Object.assign(new Error(data.error||("Server response: "+res.status)),{status:res.status,code:data.code});
+    setSync("err","The server rejected the request. See Settings for details.");throw Object.assign(new Error(localizeServerError(data.error,data.code,res.status)),{status:res.status,code:data.code,rawError:data.error});
   }
   return data;
 }
@@ -10227,7 +10305,7 @@ async function backendPushInner(){
       skipped?skipped+" unchanged sections were not uploaded again.":"",
       teamCount?plural(teamCount,"team post","team posts")+" skipped because team content already uses the server approval workflow.":"",
       personalPosts.some(p=>/^data:/.test(p.media||""))?"Local photos were not uploaded.":"",
-      "Your theme is included in backups, not server sync."
+      localModuleDataCount()?"Browser-only modules (Contacts, Sites, Campaigns, Competitors, Ideas, Media library, local WhatsApp) and theme stay in JSON backups, not server sync.":"Your theme is included in backups, not server sync."
     ].filter(Boolean).join(" ")); /* Cycle 15 (405) */
     setLocalOwner();paintSyncBanner(true);
     toast(keepBrowserPosts?"Other sections uploaded. Personal posts stayed here.":"Data uploaded.");
@@ -10337,8 +10415,10 @@ async function backendPullInner(){
     if(Array.isArray(d.inbox)&&!newInbox.length&&inbox.length)emptyWarn.push("the server has no inbox records; local messages will be removed");
     const missing=hasPosts?localPosts.filter(p=>!localRekeys.has(p.id)).length:0;
     const mediaLoss=hasPosts?Math.max(0,localMedia.length-preservedMedia):0;
+    const otherModuleCount=knownDifferentOwner?localModuleDataCount():0;
     paintSyncRecovery(true);
     if(!(await askConfirm(counts+"\nThis replaces the local categories returned by the server. This is not a merge. The unsaved Composer draft and Team posts stay here."
+      +(otherModuleCount?"\nWarning: this browser also has "+plural(otherModuleCount,"browser-only module item","browser-only module items")+" (Contacts, Sites, Campaigns, Competitors, Ideas, Media, or local WhatsApp) from the previous sign-in. Server download does not sync or clear those modules — use Clear old local data first if you do not want to keep them.":"")
       +(missing?" "+plural(missing,"local post differs or has","local posts differ or have")+" no match and will be replaced.":"")
       +(mediaLoss?" "+plural(mediaLoss,"device attachment has","device attachments have")+" no matching server post and will be removed from this browser.":"")
       +(preservedMedia?" "+plural(preservedMedia,"matching device attachment stays","matching device attachments stay")+" here.":"")
@@ -10406,9 +10486,11 @@ async function backendPullInner(){
       "Downloaded from server: "+(hasPosts?plural(newPersonal.length,"personal post","personal posts")+", ":"")
         +plural(newOutreach.length,"outreach brand","outreach brands")+".",
       teamPosts.length?plural(teamPosts.length,"team post","team posts")+" kept.":"",
-      restoredAccounts?plural(restoredAccounts.list.length,"saved social account","saved social accounts")+" restored.":""
+      restoredAccounts?plural(restoredAccounts.list.length,"saved social account","saved social accounts")+" restored.":"",
+      otherModuleCount?"Browser-only modules from the earlier sign-in remain untouched — export a backup or choose Clear old local data if needed.":""
     ].filter(Boolean).join(" "));
-    setLocalOwner();paintSyncBanner(true);paintSyncRecovery(false);
+    if(!otherModuleCount)setLocalOwner();
+    paintSyncBanner(true);paintSyncRecovery(false);
     toast(keepBrowserPosts?"Other sections downloaded. The browser posts and Composer draft were kept.":"Server data applied. The unsaved Composer draft was kept.");
   }catch(e){beStatus("Request failed: "+e.message);toast(e.message);}
 }
@@ -10499,7 +10581,7 @@ document.addEventListener("keydown",e=>{
   if(document.querySelector("dialog[open]"))return;
   if(typing||e.metaKey||e.ctrlKey||e.altKey)return;
   const k=e.key.toLowerCase();
-  if(k==="n"){e.preventDefault();openSection("composer");document.getElementById("p-text").focus();}
+  if(k==="n"){e.preventDefault();openNewPost();}
   else if(k==="/"){e.preventDefault();openSection("queue");document.getElementById("q-search").focus();}
   else if(k==="d")openSection("dashboard");
   else if(k==="q")openSection("queue");
@@ -11143,7 +11225,7 @@ function closeAndSettings(id){closeDialog(id);openSettings();}
 function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle").click();}
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={copyYoutubeTitle,prioritizeLocalDraft,openNewPost,focusOutreachRecord,chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,downloadQueueSlide,openHostedCarousel,discardComposerDraft,openSettings,closeAndSettings,closeAndShortcuts,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,openShareView,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={copyYoutubeTitle,prioritizeLocalDraft,openNewPost,focusOutreachRecord,chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,downloadQueueSlide,openHostedCarousel,discardComposerDraft,openSettings,closeAndSettings,closeAndShortcuts,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,openShareView,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta

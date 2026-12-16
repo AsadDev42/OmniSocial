@@ -201,10 +201,11 @@ def make_icons():
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--og-only", action="store_true", help="Regenerate only website/og.png and privacy-og.png")
+    parser.add_argument("--og-only", action="store_true", help="Regenerate only website/og.png and privacy-og.png (default safe mode)")
+    parser.add_argument("--include-frozen-icons", action="store_true", help="Also regenerate SHA-256 frozen app/favicon icons (requires updating APPROVED-BRAND.sha256)")
     args = parser.parse_args()
     make_og_images()
-    if not args.og_only:
+    if args.include_frozen_icons and not args.og_only:
         make_icons()
     print("images generated")
 

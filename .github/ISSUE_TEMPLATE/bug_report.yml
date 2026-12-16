@@ -1,0 +1,39 @@
+name: Bug report
+description: Report a broken workflow, data-safety bug, or UI regression in OmniSocial
+labels: ["bug"]
+body:
+  - type: input
+    id: ticket
+    attributes:
+      label: Related Jira / Tracking ID (optional)
+      placeholder: "OMNI-123"
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Affected Surface
+      options:
+        - Browser Planner (index.html)
+        - Backend API / Scheduler (backend/)
+        - WhatsApp Companion (whatsapp-tool/)
+        - Public Website (website/)
+        - Git / CI / Release Workflow
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: "1. Open ...\n2. Click ...\n3. Reload ..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs Actual Behavior
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment (OS, Browser, Viewport, Local vs Signed-in)
+      placeholder: "Windows 11 · Chrome · 390px/1440px · Local mode"
