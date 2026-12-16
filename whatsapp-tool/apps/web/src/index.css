@@ -146,14 +146,8 @@ a {
   display: grid;
   place-items: center;
   border-radius: 11px;
-  color: var(--accent-ink);
-  background: linear-gradient(145deg, #3ee6a0, #14a868);
-  box-shadow: 0 6px 18px -6px rgba(31, 201, 128, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.12) inset;
-}
-
-.brand-mark svg {
-  width: 21px;
-  height: 21px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
 }
 
 .brand {
@@ -1640,8 +1634,8 @@ textarea {
     border-bottom: 1px solid var(--border);
   }
 
-  .brand-row,
-  .nav-label {
+  .sidebar .brand-row,
+  .sidebar .nav-label {
     display: none;
   }
 

@@ -103,9 +103,9 @@
               <label class="flabel nomargin" for="wa-whisper-input">Internal team note</label>
               <span class="meta-text" id="wa-whisper-scope">Never sent to the customer · Local inbox only</span>
             </div>
-            <textarea id="wa-whisper-input" placeholder="Leave a note for your team" aria-label="Internal team note"></textarea>
+            <textarea id="wa-whisper-input" placeholder="Leave a handoff note" aria-describedby="wa-whisper-scope wa-whisper-status"></textarea>
             <div class="wa-reply-row">
-              <span class="meta-text">Private note — customers never see this</span>
+              <p class="meta-text nomargin" id="wa-whisper-status" role="status" hidden></p>
               <button type="button" class="ghost small" id="wa-whisper-add-btn">Add internal note</button>
             </div>
           </div>
@@ -174,6 +174,7 @@
   const triageBar = $("wa-triage-bar"), triageButtonsWrap = $("wa-triage-buttons"), searchInput = $("wa-inbox-search");
   const whisperBox = $("wa-whisper-box"), whisperScope = $("wa-whisper-scope");
   const whisperInput = $("wa-whisper-input"), whisperAddBtn = $("wa-whisper-add-btn");
+  const whisperStatus = $("wa-whisper-status");
   const savedRepliesBox = $("wa-saved-replies"), srCount = $("wa-sr-count");
   const srRestoreBtn = $("wa-sr-restore-btn"), srToggleBtn = $("wa-sr-toggle-btn");
   const srAddBox = $("wa-sr-add-box"), srTitle = $("wa-sr-title"), srTpl = $("wa-sr-tpl"), srBody = $("wa-sr-body");
@@ -212,6 +213,7 @@
   let savedReplies = [];
   let threadMetaMap = {};
   let loadedThread = null;
+  const pendingNotes = new Map(), noteRetries = new Map();
   const pendingReplies = new Set();
   let cswTimer = 0;
   const messagesCache = new Map();
@@ -310,6 +312,8 @@
   }
   function getWhisperNotes(row) {
     if (!row) return [];
+    if (!localMode) return loadedThread?.row === row && authorized(loadedThread.auth)
+      && Array.isArray(loadedThread.notes) ? loadedThread.notes : [];
     const seen = new Set();
     const merged = [];
     const pushNote = n => {
@@ -333,7 +337,7 @@
     const row = rows.find(r => r.id === convId);
     const prev = getConvMeta(convId);
     const prevResolved = row ? isRowResolved(row) : prev.resolved;
-    const prevNotes = row ? getWhisperNotes(row) : prev.whisperNotes;
+    const prevNotes = row && localMode ? getWhisperNotes(row) : prev.whisperNotes;
     const next = {
       resolved: patch.resolved !== undefined ? Boolean(patch.resolved) : prevResolved,
       whisperNotes: patch.whisperNotes !== undefined ? patch.whisperNotes.slice(-50) : prevNotes
@@ -638,7 +642,7 @@
         if (m && typeof m.body === "string") parts.push(m.body);
       }
     }
-    for (const n of getWhisperNotes(row)) parts.push(n.text);
+    if (localMode) for (const n of getWhisperNotes(row)) parts.push(n.text);
     return parts.join("\n").toLowerCase().includes(needle);
   }
 
@@ -705,6 +709,38 @@
     takeoverError.textContent = message;
   }
 
+  function setNoteStatus(text = "", invalid = false) {
+    whisperStatus.textContent = text;
+    whisperStatus.hidden = !text;
+    if (invalid) whisperInput.setAttribute("aria-invalid", "true");
+    else whisperInput.removeAttribute("aria-invalid");
+  }
+
+  function parseTeamNotes(data) {
+    return Array.isArray(data?.teamNotes) && data.teamNotes.length <= 50 && data.teamNotes.every(n =>
+      Number.isSafeInteger(n?.id) && n.id > 0 && typeof n.author === "string" && typeof n.text === "string"
+      && n.text.length > 0 && n.text.length <= 1000 && Number.isFinite(Date.parse(n.createdAt))
+      && typeof n.canRemove === "boolean") ? data.teamNotes : null;
+  }
+
+  const noteThreadOpen = opened => opened && opened === loadedThread && !localMode && authorized(opened.auth)
+    && selected === opened.row.id && rows.includes(opened.row) && opened.path === route();
+
+  const noteKey = opened => JSON.stringify([opened.auth.url, opened.auth.token, opened.path, opened.row.id]);
+
+  function paintNoteAccess() {
+    const opened = loadedThread;
+    const supported = noteThreadOpen(opened) && Array.isArray(opened.notes);
+    const busy = supported && pendingNotes.has(noteKey(opened));
+    whisperInput.disabled = !localMode && !supported;
+    whisperAddBtn.disabled = !localMode && (!supported || busy);
+    if (busy) whisperBox.setAttribute("aria-busy", "true");
+    else whisperBox.removeAttribute("aria-busy");
+    if (!localMode && !supported) setNoteStatus(opened
+      ? "Shared notes aren’t available on this server. Nothing from the browser is uploaded."
+      : "Open a conversation to load its shared notes.");
+  }
+
   function paintThreadBar() {
     if (!selected) {
       threadBar.hidden = true;
@@ -736,8 +772,9 @@
     resolveBtn.textContent = activeMeta.resolved ? "Reopen" : "Resolve";
     resolveBtn.setAttribute("aria-pressed", String(activeMeta.resolved));
     whisperScope.textContent = localMode
-      ? "Never sent to the customer · Local inbox only"
-      : "Never sent to the customer · Saved in this browser";
+      ? "Saved in this browser only. Never sent to the customer."
+      : "Visible to teammates with inbox access. Never sent to the customer.";
+    paintNoteAccess();
     replyHint.textContent = localMode
       ? "Local mode — replies stay in this browser and aren't sent on WhatsApp"
       : "The companion reports the reply status. Test replies are not sent.";
@@ -772,6 +809,7 @@
     title.textContent = "Conversation";
     threadState.textContent = message;
     whisperInput.value = "";
+    setNoteStatus();
     replyText.value = "";
     tplSel.value = "";
     paintReplySaveError();
@@ -791,6 +829,8 @@
   function leave() {
     epoch++;
     localMode = false;
+    noteRetries.clear();
+    pendingNotes.clear();
     triageFilter = "all";
     searchQuery = "";
     searchInput.value = "";
@@ -843,7 +883,7 @@
         delBtn.type = "button";
         delBtn.dataset.whisperDel = n.id;
         delBtn.setAttribute("aria-label", "Remove internal note");
-        head.append(delBtn);
+        if (localMode || n.canRemove) head.append(delBtn);
         item.append(head, node("p", n.text));
         parts.append(item);
         continue;
@@ -905,7 +945,7 @@
       }
       const n = Number(row.unreadCount);
       if (!isRowResolved(row) && Number.isSafeInteger(n) && n > 0) button.append(node("span", n + " unread", "meta-text"));
-      const noteCount = getWhisperNotes(row).length;
+      const noteCount = localMode ? getWhisperNotes(row).length : 0;
       if (noteCount > 0) button.append(node("span", noteCount + (noteCount === 1 ? " note" : " notes"), "meta-text"));
       const when = date(row.lastMessageAt);
       if (when) button.append(node("span", when, "meta-text"));
@@ -924,6 +964,7 @@
     if (switched) {
       tplSel.value = "";
       whisperInput.value = "";
+      setNoteStatus();
       showTakeoverError();
       paintReplySaveError();
     }
@@ -972,12 +1013,13 @@
     tplSel.value = draft?.templateName || "";
     paintThreadBar();
     try {
-      const data = await beFetch(path);
+      const data = await beFetch(path + "?include=team-notes");
       if (seq !== threadEpoch || !authorized(ctx) || selected !== row.id) return;
       if (!Array.isArray(data.messages)) throw new Error("Inbox response unavailable");
       const messages = data.messages.filter(m => m?.conversationId === row.id);
       messagesCache.set(row.id, messages);
-      loadedThread = { row, auth: ctx, path: route() };
+      loadedThread = { row, auth: ctx, path: route(), notes: parseTeamNotes(data) };
+      setNoteStatus();
       if (data.meta) {
         activeMeta = {
           assignee: data.meta.assignee || "",
@@ -1252,22 +1294,74 @@
     notify(nextResolved ? "Marked as resolved" : "Conversation reopened");
   });
 
-  // Internal team whisper notes events (never sent externally)
-  function addWhisperNote() {
+  // Internal notes are a distinct Team record, never a customer reply.
+  async function addWhisperNote() {
     if (!selected) return;
     const text = whisperInput.value.trim();
     if (!text) {
       whisperInput.focus();
-      notify("Write a note first");
+      setNoteStatus("Write a note first.", true);
       return;
     }
     if (text.length > 1000) {
       whisperInput.focus();
-      notify("Keep internal notes to 1,000 characters or fewer");
+      setNoteStatus("Keep internal notes to 1,000 characters or fewer.", true);
       return;
     }
     const row = rows.find(r => r.id === selected);
     if (!row) return;
+    if (!localMode) {
+      const opened = loadedThread;
+      if (!noteThreadOpen(opened) || !Array.isArray(opened.notes)) return;
+      const key = noteKey(opened);
+      if (pendingNotes.has(key)) return;
+      if (opened.notes.length >= 50) return setNoteStatus("This conversation has 50 notes. Remove one before adding another.");
+      if (!globalThis.crypto?.randomUUID) return setNoteStatus("Open the secure app to save this note.");
+      let retry = noteRetries.get(key);
+      if (retry?.text !== text) {
+        retry = { text, requestId: crypto.randomUUID() };
+        if (!noteRetries.has(key) && noteRetries.size >= 32) noteRetries.delete(noteRetries.keys().next().value);
+        noteRetries.set(key, retry);
+      }
+      const { requestId } = retry;
+      const op = { opened };
+      pendingNotes.set(key, op);
+      setNoteStatus("Saving note…");
+      paintNoteAccess();
+      try {
+        const data = await beFetch(opened.path + "/" + encodeURIComponent(opened.row.id) + "/notes", {
+          method: "POST", body: JSON.stringify({ text, requestId })
+        });
+        if (!noteThreadOpen(opened) || pendingNotes.get(key) !== op) return;
+        const saved = parseTeamNotes(data);
+        if (data.conversationId !== opened.row.id || !saved?.some(n => n.id === data.noteId && n.text === text && n.canRemove)) {
+          throw new Error("Unconfirmed note save");
+        }
+        opened.notes = saved;
+        const sameText = whisperInput.value.trim() === text;
+        if (sameText) whisperInput.value = "";
+        noteRetries.delete(key);
+        renderMessages(getThreadMessages(opened.row) || [], opened.row.id);
+        setNoteStatus(sameText ? "Note saved for this team. Nothing was sent."
+          : "Earlier note saved. New edits are still in the field.");
+        whisperInput.focus();
+      } catch (error) {
+        if (!noteThreadOpen(opened) || pendingNotes.get(key) !== op) return;
+        if (error?.status === 403) {
+          clear();
+          status.textContent = report(error);
+          return;
+        }
+        setNoteStatus(error?.status === 409 ? (error.message || "Refresh before retrying this note.")
+          : "Note not confirmed. Your text is still here. Try saving again.");
+      } finally {
+        if (pendingNotes.get(key) === op) {
+          pendingNotes.delete(key);
+          paintNoteAccess();
+        }
+      }
+      return;
+    }
     const author = (typeof backend === "object" && backend.email)
       ? backend.email
       : (activeMeta.assignee || "Team");
@@ -1281,21 +1375,57 @@
     const msgs = getThreadMessages(row) || [];
     renderMessages(msgs, selected);
     renderConversationList();
-    notify("Note saved — not sent to the customer");
+    setNoteStatus("Note saved in this browser. Nothing was sent.");
   }
   whisperAddBtn.addEventListener("click", addWhisperNote);
+  whisperInput.addEventListener("input", () => setNoteStatus());
   whisperInput.addEventListener("keydown", e => {
-    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+    if (!e.isComposing && (e.ctrlKey || e.metaKey) && e.key === "Enter") {
       e.preventDefault();
       addWhisperNote();
     }
   });
-  thread.addEventListener("click", e => {
+  thread.addEventListener("click", async e => {
     const delBtn = e.target instanceof Element ? e.target.closest("[data-whisper-del]") : null;
     if (!delBtn || !selected) return;
     const noteId = delBtn.dataset.whisperDel;
     const row = rows.find(r => r.id === selected);
     if (!row) return;
+    if (!localMode) {
+      const opened = loadedThread;
+      if (!noteThreadOpen(opened)) return;
+      const key = noteKey(opened);
+      if (pendingNotes.has(key)) return;
+      const id = Number(noteId), target = opened.notes?.find(n => n.id === id && n.canRemove);
+      if (!target || !await askConfirm("Remove this internal note? The customer’s conversation will not change.",
+        { safeDefault: true, okLabel: "Remove note" })) return;
+      if (!noteThreadOpen(opened) || pendingNotes.has(key) || !opened.notes.includes(target)) return;
+      const op = { opened };
+      pendingNotes.set(key, op);
+      setNoteStatus("Removing note…");
+      paintNoteAccess();
+      try {
+        const data = await beFetch(opened.path + "/" + encodeURIComponent(row.id) + "/notes/" + id, { method: "DELETE" });
+        if (!noteThreadOpen(opened) || pendingNotes.get(key) !== op) return;
+        if (!data?.ok || data.conversationId !== row.id || data.noteId !== id) throw new Error("Unconfirmed note removal");
+        opened.notes = opened.notes.filter(n => n.id !== id);
+        renderMessages(getThreadMessages(row) || [], row.id);
+        setNoteStatus("Internal note removed.");
+        whisperInput.focus();
+      } catch (error) {
+        if (!noteThreadOpen(opened) || pendingNotes.get(key) !== op) return;
+        if (error?.status === 403 && error.code === "whatsapp_forbidden") {
+          clear();
+          status.textContent = report(error);
+        } else setNoteStatus("Could not confirm removal. Refresh the conversation and check the note.");
+      } finally {
+        if (pendingNotes.get(key) === op) {
+          pendingNotes.delete(key);
+          paintNoteAccess();
+        }
+      }
+      return;
+    }
     const nextNotes = getWhisperNotes(row).filter(n => n.id !== noteId);
     setConvMeta(selected, { whisperNotes: nextNotes });
     const msgs = getThreadMessages(row) || [];

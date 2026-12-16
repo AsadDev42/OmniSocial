@@ -1,6 +1,5 @@
 import type { ComponentType, SVGProps } from "react";
 import {
-  IconChat,
   IconDashboard,
   IconInbox,
   IconLogout,
@@ -38,7 +37,7 @@ interface SidebarProps {
 export function BrandMark() {
   return (
     <span className="brand-mark">
-      <IconChat strokeWidth={2.2} />
+      <img src={`${import.meta.env.BASE_URL}omnisocial-icon.svg`} width={28} height={28} alt="" />
     </span>
   );
 }

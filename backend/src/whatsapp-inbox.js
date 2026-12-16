@@ -1,10 +1,14 @@
 'use strict';
 
-const { memberRole } = require('./connect-team');
+const { memberRole, audit } = require('./connect-team');
 const READ_ROLES = new Set(['owner', 'admin', 'editor']);
 const ID = /^[A-Za-z0-9_-]{1,128}$/;
 const KEY = /^[!-~]{32,512}$/;
 const MAX_BODY = 2 * 1024 * 1024;
+const NOTE_LIMIT = 50;
+const NOTE_REQUEST = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const NOTE_CONTROLS = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u;
+const NOTE_ROLES = new Set(['owner', 'admin']);
 
 function config(source = process.env) {
   const workspace = source.OMNI_WHATSAPP_WORKSPACE_ID;
@@ -78,13 +82,14 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
     res.set('Cache-Control', 'no-store');
     const { id, conversationId } = req.params;
     const reject = (status, code, error) => { res.status(status).json({ code, error }); return null; };
-    const canRead = () => READ_ROLES.has(memberRole(db, Number(id), req.userId));
+    const role = () => memberRole(db, Number(id), req.userId);
+    const canRead = () => READ_ROLES.has(role());
     if (!/^[1-9]\d{0,14}$/.test(id) || !canRead()) return reject(403, 'whatsapp_forbidden', 'Your workspace role cannot open this inbox.');
     if (!binding || binding.workspace !== id) return reject(503, 'whatsapp_unavailable', 'WhatsApp inbox is not configured for this workspace.');
     if ((needConversation || conversationId !== undefined) && !ID.test(conversationId || '')) {
       return reject(404, 'whatsapp_not_found', 'WhatsApp conversation not found.');
     }
-    return { id, wsNum: Number(id), conversationId, canRead, reject };
+    return { id, wsNum: Number(id), conversationId, canRead, role, reject };
   };
 
   const teammates = db.prepare(`SELECT m.id, m.user_id, m.role,
@@ -112,21 +117,43 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
       assigneeState: member ? 'active' : 'inactive' };
   };
 
+  const stillSignedIn = (req, res) => {
+    let allowed = false;
+    requireAuth(req, res, () => { allowed = true; });
+    return allowed;
+  };
+  const readCompanion = conversationId => fetchImpl(binding.origin + '/internal/omni-inbox/conversations'
+    + (conversationId ? '/' + conversationId + '/messages' : ''), {
+    method: 'GET', redirect: 'error', signal: AbortSignal.timeout(7000),
+    headers: {
+      Accept: 'application/json',
+      Authorization: 'Bearer ' + binding.key,
+      'X-Omni-Workspace-Id': binding.workspace,
+      'X-Omni-Installation-Id': binding.installation,
+    }
+  });
+  const scopedNote = 'workspace_id=? AND origin=? AND installation=? AND conversation_id=?';
+  const noteArgs = ctx => [ctx.wsNum, binding.origin, binding.installation, ctx.conversationId];
+  const mayRemove = (ctx, userId, authorId) => userId === authorId || NOTE_ROLES.has(ctx.role());
+  function teamNotes(ctx, userId) {
+    return db.prepare(`SELECT n.id, n.author_id, n.text, n.created_at,
+        CASE WHEN m.status='active' AND m.role IN('owner','admin','editor')
+          THEN COALESCE(NULLIF(TRIM(u.name),''), 'Teammate') ELSE 'Former teammate' END AS author
+        FROM whatsapp_team_notes n
+        LEFT JOIN users u ON u.id=n.author_id
+        LEFT JOIN workspace_members m ON m.workspace_id=n.workspace_id AND m.user_id=n.author_id AND m.status='active'
+        WHERE n.workspace_id=? AND n.origin=? AND n.installation=? AND n.conversation_id=? AND n.removed_at IS NULL
+        ORDER BY n.id LIMIT ${NOTE_LIMIT}`)
+      .all(...noteArgs(ctx)).map(row => ({ id: row.id, text: row.text, author: row.author, createdAt: row.created_at,
+        canRemove: mayRemove(ctx, userId, row.author_id) }));
+  }
+
   async function read(req, res) {
     const ctx = guard(req, res);
     if (!ctx) return;
     const { wsNum, conversationId, canRead, reject } = ctx;
-    const path = '/internal/omni-inbox/conversations' + (conversationId ? '/' + conversationId + '/messages' : '');
     try {
-      const upstream = await fetchImpl(binding.origin + path, {
-        method: 'GET', redirect: 'error', signal: AbortSignal.timeout(7000),
-        headers: {
-          Accept: 'application/json',
-          Authorization: 'Bearer ' + binding.key,
-          'X-Omni-Workspace-Id': binding.workspace,
-          'X-Omni-Installation-Id': binding.installation,
-        },
-      });
+      const upstream = await readCompanion(conversationId);
       if (upstream.status === 404 && conversationId) return canRead() ? reject(404, 'whatsapp_not_found', 'WhatsApp conversation not found.') : reject(403, 'whatsapp_forbidden', 'Your workspace role cannot open this inbox.');
       if (!upstream.ok) return canRead() ? reject(502, 'whatsapp_unreachable', 'The WhatsApp service did not return the inbox. Try again.') : reject(403, 'whatsapp_forbidden', 'Your workspace role cannot open this inbox.');
       const payload = await readJson(upstream);
@@ -158,10 +185,14 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
       });
       if (conversationId) {
         const saved = db.prepare('SELECT assignee, assignee_member_id, human_takeover FROM whatsapp_thread_meta WHERE workspace_id=? AND conversation_id=?').get(wsNum, conversationId);
+        const includeNotes = req.query.include === 'team-notes';
+        if (includeNotes && !stillSignedIn(req, res)) return;
+        const notes = includeNotes ? { teamNotes: teamNotes(ctx, req.userId), noteLimit: NOTE_LIMIT } : {};
         if (saved && (saved.assignee || saved.human_takeover)) {
-          return res.json({ messages: rows, meta: { assignee: '', ...assignmentView(saved, assignees), humanTakeover: Boolean(saved.human_takeover) } });
+          return res.json({ messages: rows, ...notes,
+            meta: { assignee: '', ...assignmentView(saved, assignees), humanTakeover: Boolean(saved.human_takeover) } });
         }
-        return res.json({ messages: rows });
+        return res.json({ messages: rows, ...notes });
       }
       return res.json({ conversations: rows, assignees });
     } catch {
@@ -315,9 +346,108 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
     }
   }
 
+  async function addTeamNote(req, res) {
+    const ctx = guard(req, res, { needConversation: true });
+    if (!ctx) return;
+    const { body } = req;
+    const text = typeof body?.text === 'string' ? body.text.replace(/\r\n?/g, '\n').trim() : '';
+    const requestId = typeof body?.requestId === 'string' ? body.requestId.toLowerCase() : '';
+    if (!body || Object.keys(body).length !== 2 || Object.keys(req.query).length
+        || !NOTE_REQUEST.test(requestId) || !text || text.length > 1000 || NOTE_CONTROLS.test(text)) {
+      return ctx.reject(400, 'invalid_team_note', 'Write a note using no more than 1,000 characters.');
+    }
+    // A conversation label or an arbitrary ID isn't proof of a bound thread. This read
+    // sends no note text, user record, or reply to the companion.
+    try {
+      const existing = await readCompanion(ctx.conversationId);
+      if (!ctx.canRead()) return ctx.reject(403, 'whatsapp_forbidden', 'Your workspace role cannot add notes here.');
+      if (existing.status === 404) return ctx.reject(404, 'whatsapp_not_found', 'WhatsApp conversation not found.');
+      if (!existing.ok) throw new Error('Thread is unavailable');
+      const payload = await readJson(existing);
+      if (!Array.isArray(payload?.messages) || !payload.messages.every(row => allowedMessage(row, ctx.conversationId))) {
+        throw new Error('Thread response could not be verified');
+      }
+    } catch {
+      return ctx.canRead()
+        ? ctx.reject(502, 'team_note_unverified', 'Could not check the conversation. Your note was not saved.')
+        : ctx.reject(403, 'whatsapp_forbidden', 'Your workspace role cannot add notes here.');
+    }
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      if (!stillSignedIn(req, res)) { db.exec('ROLLBACK'); return; }
+      if (!ctx.canRead()) {
+        db.exec('ROLLBACK');
+        return ctx.reject(403, 'whatsapp_forbidden', 'Your workspace role cannot add notes here.');
+      }
+      const key = noteArgs(ctx);
+      const previously = db.prepare(`SELECT id, text, removed_at FROM whatsapp_team_notes WHERE ${scopedNote}
+        AND author_id=? AND request_id=?`).get(...key, req.userId, requestId);
+      if (previously && (previously.removed_at || previously.text !== text)) {
+        db.exec('ROLLBACK');
+        return ctx.reject(409, 'team_note_conflict', 'This note changed or was removed. Refresh the conversation.');
+      }
+      let noteId = previously?.id;
+      if (!previously) {
+        const count = db.prepare(`SELECT COUNT(*) AS n FROM whatsapp_team_notes WHERE ${scopedNote}
+          AND removed_at IS NULL`).get(...key).n;
+        if (count >= NOTE_LIMIT) {
+          db.exec('ROLLBACK');
+          return ctx.reject(409, 'team_notes_full', 'This conversation has 50 internal notes. Remove one before adding another.');
+        }
+        noteId = Number(db.prepare(`INSERT INTO whatsapp_team_notes
+          (workspace_id, origin, installation, conversation_id, author_id, request_id, text, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(...key, req.userId, requestId, text, new Date().toISOString()).lastInsertRowid);
+        audit(db, ctx.wsNum, req.userId, 'whatsapp.note_added', 'WhatsApp internal note');
+      }
+      const notes = teamNotes(ctx, req.userId);
+      db.exec('COMMIT');
+      return res.status(previously ? 200 : 201).json({ conversationId: ctx.conversationId, noteId, teamNotes: notes, noteLimit: NOTE_LIMIT });
+    } catch (error) {
+      if (db.isTransaction) db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+
+  function removeTeamNote(req, res) {
+    const ctx = guard(req, res, { needConversation: true });
+    if (!ctx) return;
+    const id = req.params.noteId;
+    if (!/^[1-9]\d{0,14}$/.test(id || '') || Object.keys(req.query).length || Object.keys(req.body || {}).length) {
+      return ctx.reject(400, 'invalid_note_id', 'Choose a valid internal note.');
+    }
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      if (!ctx.canRead()) {
+        db.exec('ROLLBACK');
+        return ctx.reject(403, 'whatsapp_forbidden', 'Your workspace role cannot remove notes here.');
+      }
+      const key = noteArgs(ctx);
+      const note = db.prepare(`SELECT author_id, removed_at FROM whatsapp_team_notes
+        WHERE id=? AND ${scopedNote}`).get(Number(id), ...key);
+      if (!note || note.removed_at) {
+        db.exec('ROLLBACK');
+        return ctx.reject(404, 'team_note_not_found', 'That internal note is no longer available.');
+      }
+      if (!mayRemove(ctx, req.userId, note.author_id)) {
+        db.exec('ROLLBACK');
+        return ctx.reject(403, 'team_note_forbidden', 'Only the note’s author or a workspace manager can remove it.');
+      }
+      db.prepare(`UPDATE whatsapp_team_notes SET text=NULL, removed_at=? WHERE id=? AND ${scopedNote}`)
+        .run(new Date().toISOString(), Number(id), ...key);
+      audit(db, ctx.wsNum, req.userId, 'whatsapp.note_removed', 'WhatsApp internal note');
+      db.exec('COMMIT');
+      return res.json({ ok: true, conversationId: ctx.conversationId, noteId: Number(id) });
+    } catch (error) {
+      if (db.isTransaction) db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+
   const root = '/api/workspaces/:id/whatsapp/inbox';
   app.get(root, requireAuth, read);
   app.get(root + '/:conversationId', requireAuth, read);
+  app.post(root + '/:conversationId/notes', requireAuth, addTeamNote);
+  app.delete(root + '/:conversationId/notes/:noteId', requireAuth, removeTeamNote);
   app.post(root + '/:conversationId/assign', requireAuth, assign);
   app.post(root + '/:conversationId/takeover', requireAuth, takeover);
   app.post(root + '/:conversationId/reply', requireAuth, reply);

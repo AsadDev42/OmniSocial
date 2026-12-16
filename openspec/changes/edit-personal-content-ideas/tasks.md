@@ -8,7 +8,7 @@
 ## Evidence
 
 - Before: the 320px Chromium fixture captured two cards from main #71, then failed exactly at the missing Edit action.
-- After: the dedicated Chromium flow passed at 320px, including keyboard open and close, validation, duplicate refusal, real other-tab edit conflict and preservation of an unrelated update, quota refusal and retry, rename under active search, reload, and actual Settings JSON export and restore. The test blocks outbound traffic; additional widths were not counted at this point.
+- After: the dedicated Chromium flow passed at 320px, including keyboard open and close, validation, duplicate refusal, real other-tab edit conflict and preservation of an unrelated update, quota refusal and retry, rename under active search, reload, and actual Settings JSON export and restore. The test blocks outbound traffic; the remaining viewport runs hit the execution cap and were not counted.
 - Syntax and strict OpenSpec passed. A separate synthetic Node fixture using the actual editor handlers and a stand-in DOM/storage also passed, including legacy tags, invalid saved data, and the backup shape.
-- Existing Ideas backup passed at 320 and 390px. Its 1440px run hit the execution limit. Existing Ideas-to-Compose passed at 320px; at 390px the first image did not attach within the assertion timeout before reaching Library. The same 390px assertion failure was reproduced on unchanged #71.
+- Existing Ideas backup passed at 320 and 390px. Its 1440px run hit the execution limit. Existing Ideas-to-Compose passed at 320px; at 390px the first image did not attach within the assertion timeout before reaching Library. Unchanged #71 reproduced the 5-second timeout; a longer instrumented run showed the 93-byte image successfully attached after 8.58 seconds, with 6.83 seconds spent in the browser's OPFS write. The editor does not change this upload path.
 - No hosted, Team, provider or publishing verification. MEDIA-01 overall is still partial.
