@@ -8,21 +8,27 @@ URL='http://localhost:8798'
 A='@reconnect_fixture_a'
 B='@reconnect_fixture_b'
 C='@reconnect_fixture_c'
+SETUP_URL='https://provider-setup.example.invalid/fixture'
 def acct(h):return dict(name='Instagram — '+h[1:],user=h,url='https://www.instagram.com/'+h[1:]+'/',color='#8b5cf6')
 def conn(i,h,ws=1,**kw):return dict(id=i,platform='Instagram',handle=h,provider='bulkpublish',workspace_id=ws,status='connected',**kw)
 with sync_playwright() as pw:
   b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),args=['--no-sandbox','--disable-dev-shm-usage'])
   def make(w,backend):
-    c=b.new_context(viewport={'width':w,'height':930},is_mobile=w<500,has_touch=w<500,service_workers='block')
+    # Keep this fixture under route control without Playwright's worker-blocking
+    # init shim, which probes navigator.serviceWorker in opaque preview frames.
+    c=b.new_context(viewport={'width':w,'height':930},is_mobile=w<500,has_touch=w<500)
     c.set_default_timeout(4500)
     seed={'sm-accounts-list':[acct(A),acct(B)]}
     if backend:seed.update({'sm-backend':dict(url=URL,email='owner@example.invalid',token='synthetic-fixture-only'),'sm-workspace-id':'1'})
-    c.add_init_script('for (const [k,v] of Object.entries('+json.dumps(seed)+')) if(localStorage.getItem(k)===null)localStorage.setItem(k,k==="sm-workspace-id"?v:JSON.stringify(v)); window.open=()=>null;')
+    c.add_init_script('if (window===window.top) { for (const [k,v] of Object.entries('+json.dumps(seed)+')) if(localStorage.getItem(k)===null)localStorage.setItem(k,k==="sm-workspace-id"?v:JSON.stringify(v)); window.open=()=>null; }')
     fixtures={1:[conn(51,A,expiry_state='expiring_soon'),conn(52,B)],2:[conn(71,C,2)]}
-    state={'writes':[],'held':[],'hold_first':False,'reject_delete':False}
+    state={'writes':[],'external':[],'held':[],'hold_first':False,'reject_delete':False}
     def route(r):
       u=urlparse(r.request.url);x=u.path;m=r.request.method
-      if u.netloc!='localhost:8798':return r.abort()
+      if u.netloc!=urlparse(URL).netloc:
+        state['external'].append(r.request.url)
+        return r.abort()
+      if x=='/sw.js':return r.fulfill(status=404,body='Worker disabled for this fixture')
       def out(data,code=200):r.fulfill(json=data,status=code)
       if x.startswith('/api/'):
         ws=int(parse_qs(u.query).get('workspace_id',[1])[0])
@@ -39,7 +45,7 @@ with sync_playwright() as pw:
           body=r.request.post_data_json;state['writes'].append((m,x,body))
           idx=next(row for row in fixtures[body['workspace_id']] if row['handle']==body['handle'])
           idx['pending_reconnect']=True
-          return out({'connection_id':idx['id'],'state':'fixture-operation-state','connect_url':''})
+          return out({'connection_id':idx['id'],'state':'fixture-operation-state','connect_url':SETUP_URL})
         if x=='/api/connections/complete':
           state['writes'].append((m,x,r.request.post_data_json))
           return out({'error':'Fixture verification failed','status':'connected'},409)
@@ -93,22 +99,24 @@ with sync_playwright() as pw:
     connections(p,w)
     expect(row(p,A)).to_contain_text('Not connected')
     expect(row(p,B)).to_contain_text('Marked locally')
-    assert not state['writes'] and not errs,(state['writes'],errs)
+    assert not state['writes'] and not state['external'] and not errs,(state['writes'],state['external'],errs)
     c.close()
     print(f'PASS {w}px local marks: cancel/confirm exact handle, other account retained, reload, no server writes')
     c,p,state,fixtures,errs=make(w,True)
     p.goto(URL+'/#connect',wait_until='load')
-    expect(row(p,A)).to_contain_text('Token expires soon. Reconnect.')
+    expect(row(p,A).locator('.badge').first).to_have_text('Connected')
+    expect(row(p,A)).to_contain_text('Token expiring')
+    expect(row(p,A).get_by_role('button',name='Reconnect',exact=True)).to_be_visible()
     def start():
       row(p,A).get_by_role('button',name='Reconnect',exact=True).click()
       expect(p.locator('#ask-msg')).to_contain_text(A)
-    start();ask(p,'approve the connection',cancel=True)
+    start();ask(p,'approve this exact account',cancel=True)
     expect(row(p,A)).to_contain_text('previous connection is still active')
     expect(row(p,A).locator('.badge').first).to_have_text('Connected')
     assert len(state['writes'])==1 and state['writes'][0][1]=='/api/connections/start'
     print(f'PASS {w}px canceled reconnect left working fixture Connected, skipped Complete; retry remained available')
     expect(row(p,A).get_by_role('button',name='Reconnect',exact=True)).to_be_visible()
-    start();ask(p,'approve the connection')
+    start();ask(p,'approve this exact account')
     expect(p.locator('#toast')).to_contain_text('Could not confirm the connection for')
     expect(row(p,A).locator('.badge').first).to_have_text('Connected')
     expect(row(p,B).locator('.badge').first).to_have_text('Connected')
@@ -148,5 +156,5 @@ with sync_playwright() as pw:
     expect(row(p,C).locator('.badge').first).to_have_text('Connected')
     expect(row(p,B).locator('.badge').first).to_have_text('Not connected')
     print(f'PASS {w}px delayed workspace-one successful response did not overwrite workspace-two rows')
-    assert not errs,errs
+    assert not state['external'] and not errs,(state['external'],errs)
     c.close()

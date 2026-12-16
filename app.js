@@ -4869,31 +4869,62 @@ async function connectPlatform(name,presetHandle,btn,useExactHandle=false){
     await loadConnections();
   }finally{if(btn)btn.disabled=false;}
 }
-async function disconnectPlatform(name,handle,btn,skipConfirm){
-  if(backend.token&&!workspaceManager(workspaceId))return toast("Only an admin or owner can manage workspace connections.");
-  const onlyLocal=!backend.token;
-  if(!skipConfirm&&!(await askConfirm(onlyLocal?"Remove the local mark for "+handle+"? This does not change any provider account.":"Disconnect "+handle+" on "+name+"? Only this account is affected; its stored connection token will be removed.")))return;
-  if(btn)btn.disabled=true;
-  try{
-    const c=connFor(name,handle);
-    /* Cycle 13 (357): backend login ho aur connection yahan load hi
-       na hua ho to sirf local nishaan hata kar "disconnected"
-       kehna jhoot tha, server par account connected rehta tha */
-    if(backend.token&&!c){
-      await loadConnections();
-      if(!connFor(name,handle))return toast("The server did not return this connection. Refresh Connections and try again.");
-      return disconnectPlatform(name,handle,btn,true); /* Cycle 14 (386): confirm dobara nahi */
-    }
-    if(backend.token&&c){
-      await beFetch("/api/connections/"+c.id,{method:"DELETE"});
-    }
+async function disconnectPlatform(name,handle,btn){
+  const onlyLocal=!backend.token,session=personalSyncScope(),epoch=authEpoch,ws=workspaceId;
+  const detail=connectionScopeKey(connectionScope),key=connKey(name,handle);
+  const c=onlyLocal?null:connFor(name,handle),id=serverId(c?.id);
+  if(!onlyLocal&&!workspaceManager(ws))return toast("Only an admin or owner can manage workspace connections.");
+  // Cycle 13 (357): a missing connection is not a successful removal.
+  if(!onlyLocal&&(!id||c.workspace_id!==ws))
+    return toast("The server did not return this connection. Refresh Connections and try again.");
+  const active=()=>session===personalSyncScope()&&epoch===authEpoch&&ws===workspaceId;
+  const unchangedRow=row=>row.id===id&&row.workspace_id===ws&&
+    ["provider","platform","handle","status","updated_at","connected_at","last_checked_at","last_refreshed_at",
+      "token_expires_at","pending_reconnect","has_token","refresh_supported"].every(field=>row[field]===c[field])&&
+    row.publishing_queue?.revision===c.publishing_queue?.revision&&row.publishing_pause_retained===c.publishing_pause_retained;
+  const stillCurrent=()=>active()&&currentSection==="connect"&&detail===connectionScopeKey(connectionScope)&&
+    (!btn||btn.isConnected)&&(onlyLocal?!!connected[key]:workspaceManager(ws)&&connFor(name,handle)===c);
+  if(askResolve||!stillCurrent())return;
+  return withBusy(btn,async()=>{
+    // Cycle 14 (386): confirm the same captured row once, never re-resolve a different row after the dialog.
+    if(!(await askConfirm(onlyLocal?"Remove the local mark for "+handle+"? This does not change any provider account.":
+      "Disconnect "+handle+" on "+name+"? Only this account is affected; its stored connection token will be removed.",
+      {safeDefault:true,okLabel:onlyLocal?"Remove local mark":"Disconnect"})))return;
+    if(!stillCurrent())return toast("The account or session changed. Nothing was disconnected.");
     if(onlyLocal){
-      const key=connKey(name,handle),prevD=connected[key];connected[key]=false;
-      if(!store.set("sm-connected",connected)){connected[key]=prevD;renderConnect();return;}
+      const previous=connected[key];connected[key]=false;
+      if(!store.set("sm-connected",connected)){connected[key]=previous;renderConnect();return;}
+      await loadConnections();
+      if(active())toast(handle+" is no longer marked locally.");
+      return;
     }
-    await loadConnections();toast(handle+(onlyLocal?" is no longer marked locally.":" was disconnected."));
-  }catch(e){toast(e.status===403?"Could not disconnect "+handle+". Ask a workspace owner or admin to manage this connection.":"Could not disconnect "+handle+". Check your server connection and try again.");}
-  finally{if(btn)btn.disabled=false;}
+    try{
+      // Reads begun before this DELETE cannot repaint the connection.
+      loadSeq.connections++;
+      const receipt=await beFetch("/api/connections/"+id,{method:"DELETE"});
+      if(!active())return;
+      const saved=receipt.connection;
+      if(receipt.ok!==true||saved?.id!==id||saved.workspace_id!==ws||saved.platform!==c.platform||
+        saved.provider!==c.provider||saved.handle!==c.handle||saved.status!=="disconnected"||
+        saved.has_token===true||saved.refresh_supported===true||saved.pending_reconnect===true)throw new Error();
+      // Also retire reads started while the DELETE was in flight.
+      loadSeq.connections++;
+      if(connections.some(unchangedRow)){
+        const confirmed={...saved,...(c.publishing_queue?.paused||c.publishing_pause_retained
+          ?{publishing_pause_retained:true}:{})};
+        connections=connections.map(row=>unchangedRow(row)?confirmed:row);
+        renderConnect();renderAccountSelect();
+        if(currentSection==="accounts")renderAccounts();
+      }
+      await loadConnections();
+      if(active())toast(handle+" was disconnected.");
+    }catch(e){
+      if(!active())return;
+      await loadConnections();
+      if(active())toast(e.status===403?"Could not disconnect "+handle+". Ask a workspace owner or admin to manage this connection.":
+        "Could not confirm disconnect for "+handle+". Check Connections before trying again.");
+    }
+  });
 }
 /* ---- WhatsApp tool (whatsapp-tool folder): alag chalta hai, yahan sirf haal aur raasta ---- */
 const WA_DEFAULT_URL="http://localhost:4000";
