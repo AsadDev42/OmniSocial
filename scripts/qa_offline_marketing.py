@@ -33,8 +33,15 @@ with sync_playwright() as pw:
             shot = page.locator("main figure.proof-shot img").first
             shot.scroll_into_view_if_needed()
             assert shot.evaluate("image => image.decode().then(() => image.naturalWidth)") > 300, route
-            if not route and width == 390:
-                assert shot.evaluate("image => image.currentSrc").endswith("/calendar-mobile.webp")
+            if not route:
+                if width == 390:
+                    assert shot.evaluate("image => image.currentSrc").endswith("/calendar-mobile.webp")
+                # The first Home visit is already offline: this exercises the
+                # same-origin parser in the service worker's install cache.
+                page.locator("#try-platform").select_option("X (Twitter)")
+                page.locator("#try-text").fill("界" * 141)
+                expect(page.locator("#try-count")).to_contain_text("282 / 280 weighted characters")
+                expect(page.locator("#try-card .pv-cut")).to_have_text("界")
         page.goto(BASE + "#compose", wait_until="domcontentloaded")
         expect(page.locator("#entry-manual")).to_be_visible()
         page.locator("#entry-manual").click()
@@ -43,7 +50,7 @@ with sync_playwright() as pw:
         assert page.evaluate("""async url => {
           try { await fetch(url); return false; } catch { return true; }
         }""", BASE + "api/health"), "Offline API requests must not receive cached HTML"
-        print(f"{width}px: 10 website routes retain real visuals while offline; local Compose stays reachable, API remains network-only", flush=True)
+        print(f"{width}px: 10 website routes retain real visuals while offline; weighted X count and local Compose work, API remains network-only", flush=True)
         ctx.close()
     class PartialRelease(SimpleHTTPRequestHandler):
         def translate_path(self, path):

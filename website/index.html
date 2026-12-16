@@ -110,7 +110,8 @@
     <noscript><p>Turn on JavaScript for the preview and draft transfer, or <a href="../index.html">open the app</a> and paste your caption there.</p></noscript>
     <div class="trial-fields">
     <label for="try-platform">Platform</label>
-    <div class="press-select"><select id="try-platform"></select></div>
+    <div class="press-select"><select id="try-platform" aria-describedby="try-platform-note"></select></div>
+    <p class="try-platform-note" id="try-platform-note">WhatsApp is for messages, not feed posts. <a href="../index.html#whatsapp" target="_blank" rel="noopener noreferrer">Open WhatsApp messaging (new tab)</a> to keep this draft here.</p>
     <label for="try-text">Your caption</label>
     <textarea id="try-text" placeholder="Before vs after: the color grade on a wedding reel. The first 3 seconds decide if anyone stays. #videoediting">Before vs after: the color grade on a wedding reel. The first 3 seconds decide if anyone stays. #videoediting #reels</textarea>
     <label for="try-media">Photo or video link</label>
@@ -229,6 +230,7 @@
 <div class="footer-group"><h2>Resources</h2><a href="automation.html">MCP and automation</a><a href="roadmap.html">Roadmap</a><a href="changelog.html">Changelog</a><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div>
 <div class="footer-group"><h2>Policies</h2><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a></div>
 </div></footer>
+<script src="../backend/vendor/x-text.js" defer></script>
 <script src="website.js" defer></script>
 </body>
 </html>
