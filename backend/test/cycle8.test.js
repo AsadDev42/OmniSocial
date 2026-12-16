@@ -195,16 +195,23 @@ test('Cycle8 239: publish ke dauraan post hat jaye to recycle copy nahi banti', 
   const post = d.prepare(`INSERT INTO posts (user_id,platform,account,text,date,time,status,recycle,workspace_id,author_id)
     VALUES (1,'Instagram','@pixel_2tech','hi',?,'00:01','ready',7,1,1)`).run(karachiToday());
   const postId = Number(post.lastInsertRowid);
-  const srv = http.createServer(bulkpublishHttpHandler(() => {
-    // Publish chaltay hue user ne post draft kar di
+  let handoffMarker = '';
+  const srv = http.createServer(bulkpublishHttpHandler((body) => {
+    // The provider has received final dispatch; the user now moves it to Draft.
+    if (body?.params?.name !== 'publish_post' || handoffMarker) return;
+    handoffMarker = d.prepare('SELECT detail FROM publish_queue WHERE post_id=?')
+      .get(postId)?.detail || '';
+    if (!handoffMarker.startsWith('delivery-verification-required:')) return;
     d.prepare("UPDATE posts SET status='draft' WHERE id=?").run(postId);
   }));
-  await new Promise((r) => srv.listen(0, r));
-  const env = { BULKPUBLISH_API_KEY: 'k', BULKPUBLISH_OWNER_USER_ID: '1',
-    BULKPUBLISH_API_URL: `http://127.0.0.1:${srv.address().port}/mcp` };
-  const results = await runOnce(d, env);
-  srv.close();
-  assert.strictEqual(results[0].state, 'published');
-  assert.strictEqual(d.prepare('SELECT COUNT(*) c FROM posts').get().c, 1, 'recycle copy nahi bani');
-  d.close();
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  try {
+    const env = { BULKPUBLISH_API_KEY: 'k', BULKPUBLISH_OWNER_USER_ID: '1',
+      BULKPUBLISH_API_URL: `http://127.0.0.1:${srv.address().port}/mcp` };
+    const results = await runOnce(d, env);
+    assert.match(handoffMarker, /^delivery-verification-required:/);
+    assert.strictEqual(results[0].state, 'published');
+    assert.strictEqual(d.prepare('SELECT status FROM posts WHERE id=?').get(postId).status, 'draft');
+    assert.strictEqual(d.prepare('SELECT COUNT(*) c FROM posts').get().c, 1, 'recycle copy nahi bani');
+  } finally { srv.close(); d.close(); }
 });
