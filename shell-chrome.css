@@ -236,7 +236,7 @@ header.app-header #cmd-open {
   z-index: 45;
   background-color: var(--color-surface);
   border: 1px solid var(--shell-popover-border);
-  border-radius: 12px;
+  border-radius: var(--card-radius, 14px);
   box-shadow: var(--shell-popover-shadow);
   color: var(--color-text);
   max-block-size: calc(100dvh - 80px);

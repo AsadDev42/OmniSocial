@@ -9,7 +9,7 @@ const SHELL = ["./index.html", "./app.css", "./app.js", "./backend/vendor/channe
   "./404.html", "./404.css", "./terms.html", "./terms.css"];
 // Public marketing visuals must not block the app shell during a rolling deploy.
 const WEBSITE_PROOF = [
-  "./website/editorial.css", "./website/three-stage.css", "./website/three-stage.js", "./website/features-workflows.css", "./website/features-workflows.js", "./website/screens/calendar.webp",
+  "./website/editorial.css", "./website/platform-icons.svg", "./website/three-stage.css", "./website/three-stage.js", "./website/features-workflows.css", "./website/features-workflows.js", "./website/screens/calendar.webp",
   "./website/screens/calendar-mobile.webp", "./website/screens/composer-mobile.webp", "./website/screens/outreach-mobile.webp", "./website/screens/composer.webp",
   "./website/screens/queue.webp", "./website/screens/outreach.webp",
   "./website/screens/reports.webp", "./website/screens/workspace.webp",

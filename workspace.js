@@ -83,11 +83,11 @@ window.OmniTasks = (() => {
       ["Compare", "#comp-filter-plat", "Compare competitors", "side by side"],
       ["Sources", "#comp-wiki-date", "Wikipedia page views"],
       ["Bluesky", "#comp-bsky-handle", "Bluesky public profile"],
-      ["Notes", ".mod-card-head:has(+ #comp-list) h3", "Tracked competitors and notes"]
+      ["Notes", ".mod-card-head:has(+ #comp-list) :is(h2,h3)", "Tracked competitors and notes"]
     ],
     campaigns: [
       ["New draft", "#cm-name", "New ad campaign draft"],
-      ["Preview", ".mod-card-head:has(+ #camp-ad-preview) h3", "Preview ad"],
+      ["Preview", ".mod-card-head:has(+ #camp-ad-preview) :is(h2,h3)", "Preview ad"],
       ["Results", "#camp-results-title", "Campaign results"]
     ],
     sites: [

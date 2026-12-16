@@ -114,17 +114,19 @@ export class PaymentsService {
     const tolerance = config.ai.amountTolerance;
     const now = Date.now();
     let fresh = false;
+    let parsedTxIso: string | undefined = undefined;
     let ageNote = "No transaction time could be read from the screenshot.";
     if (reading.transactionTime) {
       const tx = Date.parse(reading.transactionTime);
       if (Number.isFinite(tx)) {
+        parsedTxIso = new Date(tx).toISOString();
         const ageMs = now - tx;
         fresh = ageMs >= -FUTURE_SKEW_MS && ageMs <= windowMinutes * 60 * 1000;
         ageNote = fresh
           ? `Transaction time is within the ${windowMinutes} minute freshness window.`
           : `Transaction time is outside the ${windowMinutes} minute freshness window.`;
       } else {
-        ageNote = "The transaction time read from the screenshot could not be parsed.";
+        ageNote = `The transaction time read from the screenshot ("${reading.transactionTime.slice(0, 64)}") could not be parsed.`;
       }
     }
 
@@ -190,7 +192,7 @@ export class PaymentsService {
       messageId: event.messageId,
       mediaId: event.mediaId ?? "",
       amountDetected: reading.amount,
-      transactionTimeDetected: reading.transactionTime,
+      transactionTimeDetected: parsedTxIso,
       senderHint: reading.senderHint,
       receiverHint: reading.receiverHint,
       fresh,

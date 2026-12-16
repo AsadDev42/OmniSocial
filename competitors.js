@@ -408,7 +408,7 @@
   function csvCell(value) {
     if (value === null || value === undefined) return "";
     let s = String(value).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
-    if (/^[\t ]*[=+\-@]/.test(s)) s = "'" + s;
+    if (/^'?\s*[=+\-@|]|^'?[\t\r]/.test(s)) s = "'" + s;
     if (/[",\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
     return s;
   }
@@ -1304,7 +1304,7 @@
 
     const csvCell = value => {
       const raw = String(value);
-      return '"' + (/^\s*[=+@-]/.test(raw) ? "'" : "") + raw.replaceAll('"', '""') + '"';
+      return '"' + (/^'?\s*[=+\-@|]|^'?[\t\r]/.test(raw) ? "'" : "") + raw.replaceAll('"', '""') + '"';
     };
     download.addEventListener("click", () => {
       if (!snapshot || snapshot.day !== date.value) return;

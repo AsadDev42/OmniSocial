@@ -278,9 +278,10 @@ function optDate(v, label = 'date') {
 function optTime(v) {
   const s = optString(v, 10, 'time');
   if (!s) return '';
-  const named40 = { noon: '12:00', '12 noon': '12:00', midday: '12:00',
-    midnight: '00:00', '12 midnight': '00:00' }[s.toLowerCase().replace(/\s+/g, ' ')];
-  if (named40) return named40; // Cycle 40 (961)
+  const namedMap = { noon: '12:00', '12 noon': '12:00', midday: '12:00',
+    midnight: '00:00', '12 midnight': '00:00' };
+  const namedKey = s.toLowerCase().replace(/\s+/g, ' ');
+  if (Object.hasOwn(namedMap, namedKey)) return namedMap[namedKey]; // Cycle 40 (961)
   const m = /^(\d{1,2})(?:[:.hH]([0-5]\d))?(?::00)?\s*([AaPp])?[Mm]?$/.exec(s); // Cycle 38 (922) + Cycle 39 (938): 9pm, 9.00, 21h00
   if (!m || (m[2] === undefined && !m[3])) throw new Error('time HH:MM mein do (00:00 se 23:59)');
   let h = Number(m[1]);
@@ -605,7 +606,7 @@ function callTool(name, args = {}) {
         if (role === 'editor' && ['ready', 'posted'].includes(status)) {
           throw new Error('Editor approve nahi kar sakta, admin ya owner ready karega');
         }
-        if (role === 'editor' && existing.author_id && existing.author_id !== USER_ID && existing.user_id !== USER_ID) {
+        if (role === 'editor' && existing.author_id !== USER_ID && existing.user_id !== USER_ID) {
           throw new Error('Editor sirf apni post badal sakta hai');
         }
         // Cycle 20 (539): posted post editor wapis draft nahi karta
@@ -826,7 +827,7 @@ function callTool(name, args = {}) {
         // status wali rok yahan bhi hai, doosray ki post ka number nahi urta
         const role = memberRole(existing.workspace_id);
         if (!role || role === 'viewer') throw new Error('Is team ki post ka result likhne ki ijazat nahi hai');
-        if (role === 'editor' && existing.author_id && existing.author_id !== USER_ID && existing.user_id !== USER_ID) {
+        if (role === 'editor' && existing.author_id !== USER_ID && existing.user_id !== USER_ID) {
           throw new Error('Editor sirf apni post ka result likh sakta hai');
         }
       } else if (existing.user_id !== USER_ID) throw new Error('Post nahi mili');

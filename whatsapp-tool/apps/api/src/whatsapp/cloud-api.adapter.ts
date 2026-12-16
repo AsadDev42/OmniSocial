@@ -59,7 +59,11 @@ export class CloudApiAdapter implements WhatsAppAdapter {
 
   /** Runs a Graph API call and unwraps the JSON body, mapping errors. */
   private async graphJson<T>(url: string, init: RequestInit): Promise<T> {
-    const res = await this.fetchFn(url, init);
+    const res = await this.fetchFn(url, {
+      ...init,
+      redirect: "error",
+      signal: init.signal ?? AbortSignal.timeout(20_000),
+    });
     const body = (await res.json().catch(() => ({}))) as T & GraphErrorBody;
     if (!res.ok) {
       const detail = body.error?.message ?? `HTTP ${res.status}`;

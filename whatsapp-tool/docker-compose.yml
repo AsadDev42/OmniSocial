@@ -51,7 +51,7 @@ services:
       OWNER_EMAIL: ${OWNER_EMAIL:?set OWNER_EMAIL in .env}
       OWNER_PASSWORD: ${OWNER_PASSWORD:?set OWNER_PASSWORD in .env}
     ports:
-      - "${APP_PORT:-4000}:4000"
+      - "127.0.0.1:${APP_PORT:-4000}:4000"
     depends_on:
       postgres:
         condition: service_healthy

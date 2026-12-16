@@ -98,7 +98,12 @@ export function inboxRouter(auth: AuthService, inbox: InboxService): Router {
   router.get(
     "/media/:mediaId",
     asyncRoute(async (req, res) => {
+      if (!/^[A-Za-z0-9_-]{1,128}$/.test(req.params.mediaId)) {
+        res.status(400).json({ error: { code: "bad_request", message: "Invalid media id" } });
+        return;
+      }
       const media = await inbox.downloadMedia(req.params.mediaId);
+      res.setHeader("Content-Disposition", "attachment");
       res.status(200).type(media.mimeType).send(media.buffer);
     }),
   );

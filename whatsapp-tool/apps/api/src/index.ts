@@ -48,7 +48,7 @@ async function main(): Promise<void> {
 
   const whatsapp = whatsappConfigured(config)
     ? new CloudApiAdapter(config)
-    : new StubWhatsAppAdapter(config.whatsapp.verifyToken);
+    : new StubWhatsAppAdapter(config.whatsapp.verifyToken, config.isProduction);
   const queue = new InMemoryQueue();
   void queue; // Job handlers register here in later phases.
 

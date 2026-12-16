@@ -100,16 +100,16 @@
   <div class="mc-platform-strip" aria-label="Supported channels">
     <span class="mc-platform-strip-label">Plan for 19 networks</span>
     <ul class="mc-platform-pills">
-      <li><span class="mc-dot mc-dot-ig" aria-hidden="true"></span>Instagram</li>
-      <li><span class="mc-dot mc-dot-li" aria-hidden="true"></span>LinkedIn</li>
-      <li><span class="mc-dot mc-dot-yt" aria-hidden="true"></span>YouTube</li>
-      <li><span class="mc-dot mc-dot-tt" aria-hidden="true"></span>TikTok</li>
-      <li><span class="mc-dot mc-dot-x" aria-hidden="true"></span>X</li>
-      <li><span class="mc-dot mc-dot-th" aria-hidden="true"></span>Threads</li>
-      <li><span class="mc-dot mc-dot-pin" aria-hidden="true"></span>Pinterest</li>
-      <li><span class="mc-dot mc-dot-fb" aria-hidden="true"></span>Facebook</li>
-      <li><span class="mc-dot mc-dot-bsky" aria-hidden="true"></span>Bluesky</li>
-      <li><span class="mc-dot mc-dot-wa" aria-hidden="true"></span>WhatsApp</li>
+      <li><button type="button" class="mc-pf-btn" data-pick-platform="Instagram" aria-pressed="true"><svg class="pf-icon pf-c-instagram" width="15" height="15" aria-hidden="true" focusable="false"><use href="platform-icons.svg#instagram"/></svg>Instagram</button></li>
+      <li><button type="button" class="mc-pf-btn" data-pick-platform="LinkedIn Profile" aria-pressed="false"><svg class="pf-icon pf-c-linkedin" width="15" height="15" aria-hidden="true" focusable="false"><use href="platform-icons.svg#linkedin"/></svg>LinkedIn</button></li>
+      <li><button type="button" class="mc-pf-btn" data-pick-platform="YouTube" aria-pressed="false"><svg class="pf-icon pf-c-youtube" width="15" height="15" aria-hidden="true" focusable="false"><use href="platform-icons.svg#youtube"/></svg>YouTube</button></li>
+      <li><button type="button" class="mc-pf-btn" data-pick-platform="TikTok" aria-pressed="false"><svg class="pf-icon pf-c-tiktok" width="15" height="15" aria-hidden="true" focusable="false"><use href="platform-icons.svg#tiktok"/></svg>TikTok</button></li>
+      <li><button type="button" class="mc-pf-btn" data-pick-platform="X (Twitter)" aria-pressed="false"><svg class="pf-icon pf-c-x" width="14" height="14" aria-hidden="true" focusable="false"><use href="platform-icons.svg#x"/></svg>X</button></li>
+      <li><button type="button" class="mc-pf-btn" data-pick-platform="Threads" aria-pressed="false"><svg class="pf-icon pf-c-threads" width="15" height="15" aria-hidden="true" focusable="false"><use href="platform-icons.svg#threads"/></svg>Threads</button></li>
+      <li><button type="button" class="mc-pf-btn" data-pick-platform="Pinterest" aria-pressed="false"><svg class="pf-icon pf-c-pinterest" width="15" height="15" aria-hidden="true" focusable="false"><use href="platform-icons.svg#pinterest"/></svg>Pinterest</button></li>
+      <li><button type="button" class="mc-pf-btn" data-pick-platform="Facebook Page" aria-pressed="false"><svg class="pf-icon pf-c-facebook" width="15" height="15" aria-hidden="true" focusable="false"><use href="platform-icons.svg#facebook"/></svg>Facebook</button></li>
+      <li><button type="button" class="mc-pf-btn" data-pick-platform="Bluesky" aria-pressed="false"><svg class="pf-icon pf-c-bluesky" width="15" height="15" aria-hidden="true" focusable="false"><use href="platform-icons.svg#bluesky"/></svg>Bluesky</button></li>
+      <li><span class="mc-pf-chip"><svg class="pf-icon pf-c-whatsapp" width="15" height="15" aria-hidden="true" focusable="false"><use href="platform-icons.svg#whatsapp"/></svg>WhatsApp</span></li>
     </ul>
     <a class="mc-strip-more mc-pill-link" href="platforms.html">All 19 channels</a>
   </div>
@@ -138,7 +138,7 @@
     </div>
       <button type="submit" class="btn" disabled>Continue in OmniSocial</button>
     </div>
-    <p class="try-platform-note" id="try-platform-note">WhatsApp is for messages, not feed posts. <a href="../index.html#whatsapp" target="_blank" rel="noopener noreferrer">Open WhatsApp messaging (new tab)</a></p>
+    <p class="try-platform-note" id="try-platform-note"><span class="try-wa-label"><svg class="pf-icon pf-c-whatsapp" width="16" height="16" aria-hidden="true" focusable="false"><use href="platform-icons.svg#whatsapp"/></svg>WhatsApp is for messages, not feed posts.</span> <a href="../index.html#whatsapp" target="_blank" rel="noopener noreferrer">Open WhatsApp messaging (new tab)</a></p>
   </form>
   <section id="client-example" aria-labelledby="sample-title" hidden>
     <div class="sample-intro">
@@ -147,7 +147,7 @@
       <ol aria-label="Example progress"><li>Draft</li><li>Review</li><li>Handoff</li><li>Follow-up</li></ol>
     </div>
     <div class="sample-post">
-      <div><strong>Northline Studio</strong> · Instagram</div>
+      <div><svg class="pf-icon pf-c-instagram" width="15" height="15" aria-hidden="true" focusable="false"><use href="platform-icons.svg#instagram"/></svg><strong>Northline Studio</strong> · Instagram</div>
       <blockquote>Our winter collection opens Friday. Come behind the scenes at our studio.</blockquote>
       <div aria-live="polite" aria-atomic="true"><h3></h3><p></p></div>
       <div class="row"><button type="button" class="btn">Request sample review</button><button type="button" class="ghost" hidden>Back</button></div>
@@ -157,9 +157,38 @@
   <section class="home-workflows" aria-labelledby="features">
     <h2 id="features" data-home-reveal>How do you want to work?</h2>
     <div class="path-list">
-      <a href="features.html"><b>Plan a week of posts</b><span>Media, captions and the queue</span></a>
-      <a href="platforms.html"><b>Check all 19 platforms</b><span>What you can plan and how to publish</span></a>
-      <a href="compare.html"><b>Compare tools</b><span>Team approvals, live replies and reports</span></a>
+      <a href="features.html">
+        <span class="bento-badges" aria-hidden="true">
+          <span class="bento-chip"><svg width="14" height="14" focusable="false"><use href="../vendor/design/lucide-nav.svg#calendar-days"/></svg>Calendar</span>
+          <span class="bento-chip"><svg width="14" height="14" focusable="false"><use href="../vendor/design/lucide-nav.svg#square-pen"/></svg>Compose</span>
+          <span class="bento-chip"><svg width="14" height="14" focusable="false"><use href="../vendor/design/lucide-nav.svg#list-ordered"/></svg>Queue</span>
+          <span class="bento-chip"><svg width="14" height="14" focusable="false"><use href="../vendor/design/lucide-nav.svg#send"/></svg>Outreach</span>
+        </span>
+        <b>Plan a week of posts</b><span>Media, captions and the queue</span>
+      </a>
+      <a href="platforms.html">
+        <span class="bento-logo-row" aria-hidden="true">
+          <span class="bento-logo-bubble"><svg class="pf-icon pf-c-instagram" width="16" height="16" focusable="false"><use href="platform-icons.svg#instagram"/></svg></span>
+          <span class="bento-logo-bubble"><svg class="pf-icon pf-c-linkedin" width="16" height="16" focusable="false"><use href="platform-icons.svg#linkedin"/></svg></span>
+          <span class="bento-logo-bubble"><svg class="pf-icon pf-c-youtube" width="16" height="16" focusable="false"><use href="platform-icons.svg#youtube"/></svg></span>
+          <span class="bento-logo-bubble"><svg class="pf-icon pf-c-tiktok" width="16" height="16" focusable="false"><use href="platform-icons.svg#tiktok"/></svg></span>
+          <span class="bento-logo-bubble"><svg class="pf-icon pf-c-x" width="14" height="14" focusable="false"><use href="platform-icons.svg#x"/></svg></span>
+          <span class="bento-logo-bubble"><svg class="pf-icon pf-c-threads" width="16" height="16" focusable="false"><use href="platform-icons.svg#threads"/></svg></span>
+          <span class="bento-logo-bubble"><svg class="pf-icon pf-c-bluesky" width="16" height="16" focusable="false"><use href="platform-icons.svg#bluesky"/></svg></span>
+          <span class="bento-logo-bubble"><svg class="pf-icon pf-c-whatsapp" width="16" height="16" focusable="false"><use href="platform-icons.svg#whatsapp"/></svg></span>
+        </span>
+        <b>Check all 19 platforms</b><span>What you can plan and how to publish</span>
+      </a>
+      <a href="compare.html">
+        <span class="bento-badges bento-badges-dark" aria-hidden="true">
+          <span class="bento-chip">Buffer</span>
+          <span class="bento-chip">Later</span>
+          <span class="bento-chip">Hootsuite</span>
+          <span class="bento-chip">Metricool</span>
+          <span class="bento-chip">HighLevel</span>
+        </span>
+        <b>Compare tools</b><span>Team approvals, live replies and reports</span>
+      </a>
     </div>
   </section>
   <section class="home-3d-studio" id="studio-3d" aria-labelledby="studio-3d-title">
@@ -220,27 +249,27 @@
       <div class="bar"><b>Queue</b><span>seven days</span><span class="right" data-week-due>4 posts, 3 follow-ups due</span></div>
       <div class="prow">
         <span class="when" data-when-offset="1" data-channel="Instagram" data-when-time="19:30">Tomorrow 19:30</span>
-        <div class="what"><b>Instagram (@northline_studio)</b><span>Before vs after: the color grade on a wedding reel, see the difference</span></div>
+        <div class="what"><b><svg class="pf-icon pf-c-instagram" width="15" height="15" aria-hidden="true" focusable="false"><use href="platform-icons.svg#instagram"/></svg>Instagram (@northline_studio)</b><span>Before vs after: the color grade on a wedding reel, see the difference</span></div>
         <button type="button" class="tag tagbtn ready" data-cycle aria-label="Change status, currently Ready">Ready</button>
       </div>
       <div class="prow">
         <span class="when" data-when-offset="2" data-channel="LinkedIn" data-when-time="10:00">In 2 days 10:00</span>
-        <div class="what"><b>LinkedIn (Northline Studio)</b><span>One thing 5 years of editing taught me: the first 3 seconds are everything</span></div>
+        <div class="what"><b><svg class="pf-icon pf-c-linkedin" width="15" height="15" aria-hidden="true" focusable="false"><use href="platform-icons.svg#linkedin"/></svg>LinkedIn (Northline Studio)</b><span>One thing 5 years of editing taught me: the first 3 seconds are everything</span></div>
         <button type="button" class="tag tagbtn draft" data-cycle aria-label="Change status, currently Draft">Draft</button>
       </div>
       <div class="prow">
         <span class="when" data-when-offset="4" data-channel="YouTube" data-when-time="18:00">In 4 days 18:00</span>
-        <div class="what"><b>YouTube Shorts</b><span>AI video experiment: a simple tabletop product shot</span></div>
+        <div class="what"><b><svg class="pf-icon pf-c-youtube" width="15" height="15" aria-hidden="true" focusable="false"><use href="platform-icons.svg#youtube"/></svg>YouTube Shorts</b><span>AI video experiment: a simple tabletop product shot</span></div>
         <button type="button" class="tag tagbtn draft" data-cycle aria-label="Change status, currently Draft">Draft</button>
       </div>
       <div class="prow">
         <span class="when">today</span>
-        <div class="what"><b>Outreach, from @northline_studio</b><span>Check the Outreach tab to review each follow-up.</span></div>
+        <div class="what"><b><svg class="pf-icon pf-lucide" width="15" height="15" aria-hidden="true" focusable="false"><use href="../vendor/design/lucide-nav.svg#send"/></svg>Outreach, from @northline_studio</b><span>Check the Outreach tab to review each follow-up.</span></div>
         <button type="button" class="tag tagbtn due" data-show-reminders>View outreach</button>
       </div>
       <div class="prow">
         <span class="when" data-when-offset="-1" data-channel="TikTok" data-when-time="20:00">Yesterday 20:00</span>
-        <div class="what"><b>TikTok</b><span>Behind the scenes: the edit desk, 2 in the morning</span></div>
+        <div class="what"><b><svg class="pf-icon pf-c-tiktok" width="15" height="15" aria-hidden="true" focusable="false"><use href="platform-icons.svg#tiktok"/></svg>TikTok</b><span>Behind the scenes: the edit desk, 2 in the morning</span></div>
         <button type="button" class="tag tagbtn posted" data-cycle aria-label="Change status, currently Posted">Posted</button>
       </div>
       <p class="demo-note">Change a status to try the workflow. These examples never publish.</p>

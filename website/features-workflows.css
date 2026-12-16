@@ -15,8 +15,9 @@
 }
 
 .workflow-guide .workflow-intro h1 {
-  font-size: clamp(2rem, 3.5vw, 3rem);
-  letter-spacing: -0.042em;
+  font-size: var(--press-type-detail-title);
+  letter-spacing: -0.036em;
+  line-height: 1.08;
   margin: 0 0 8px;
 }
 
@@ -78,6 +79,7 @@
 .workflow-nav a {
   display: flex;
   align-items: center;
+  gap: 10px;
   min-block-size: 44px;
   padding: 10px 14px;
   border: 1px solid transparent;
@@ -87,7 +89,15 @@
   font-weight: 550;
   line-height: 1.35;
   text-decoration: none;
-  transition: background var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
+  transition: background-color var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
+}
+
+.workflow-nav a .wf-icon {
+  color: var(--color-text-muted);
+}
+
+.workflow-nav a[aria-current="location"] .wf-icon {
+  color: var(--color-accent);
 }
 
 .workflow-nav a:hover {
@@ -129,7 +139,9 @@
 .workflow-guide .workflow-pane h2 {
   max-inline-size: none;
   margin: 0 0 20px;
-  font-size: clamp(1.4rem, 2.2vw, 1.85rem);
+  font-size: var(--press-type-chapter);
+  letter-spacing: -0.026em;
+  line-height: 1.18;
 }
 
 .workflow-guide .workflow-pane .workflow-content {
@@ -165,7 +177,7 @@
 }
 
 .workflow-guide .workflow-pane h3 {
-  font-size: 16.5px;
+  font-size: var(--press-type-card);
   margin: 0 0 6px;
   color: var(--color-text);
 }

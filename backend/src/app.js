@@ -1125,12 +1125,19 @@ function createApp(db, options = {}) {
       ? `tok:${crypto.createHash('sha256').update(target).digest('hex').slice(0, 24)}`
       : `ip:${req.ip}`;
   };
-  const tokenKey = (req) => `${req.ip}:${crypto.createHash('sha256')
-    .update(String(req.headers.authorization || req.ip)).digest('hex').slice(0, 24)}`;
+  const tokenKey = (req) => {
+    const auth = String(req.headers.authorization || '');
+    const m = /^Bearer\s+([^\s]+)$/i.exec(auth);
+    const raw = m ? `bearer:${m[1]}` : (auth || req.ip);
+    return `${req.ip}:${crypto.createHash('sha256').update(String(raw)).digest('hex').slice(0, 24)}`;
+  };
   // Cycle 24 (626): share token rate-limit key mein saaf nahi rehta,
   // sirf us ka hash rehta hai (DB parhny wala link nahi chala sakta)
-  const shareKey = (req) => `${req.ip}:${crypto.createHash('sha256')
-    .update(String(req.path || '')).digest('hex').slice(0, 24)}`;
+  const shareKey = (req) => {
+    let normPath = String(req.path || '');
+    try { normPath = decodeURIComponent(normPath); } catch { /* malformed percent-encoding keeps raw */ }
+    return `${req.ip}:${crypto.createHash('sha256').update(normPath.trim()).digest('hex').slice(0, 24)}`;
+  };
   app.use('/api/auth/login', rateLimit('auth-login', 20, // Cycle 13 (367): register ki koshish login nahi rokti
      15 * 60 * 1000, emailKey));
   app.use('/api/auth/login', rateLimit('auth-login-account', 30, 15 * 60 * 1000, globalAccountKey));
@@ -1492,6 +1499,7 @@ function createApp(db, options = {}) {
     if (unknownQuery(req, [])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 28 (712)
     if (unknownBody(req.body, ['current_password', 'new_password'])) return res.status(400).json({ error: 'Ye field nahi chalta' }); // Cycle 25 (662)
     const user = db.prepare('SELECT password_hash, token_version FROM users WHERE id = ?').get(req.userId);
+    if (!user) return res.status(401).json({ error: 'Login khatam ho gaya hai, dobara login karo' });
     const cur = (req.body || {}).current_password;
     const nextPw = (req.body || {}).new_password;
     if (!(await verifyPasswordAsync(cur, user.password_hash))) {
@@ -1515,8 +1523,9 @@ function createApp(db, options = {}) {
     if (!updPw.changes) {
       return res.status(401).json({ error: 'Login khatam ho gaya hai, dobara login karke password badlo' });
     }
-    const tv = db.prepare('SELECT token_version FROM users WHERE id = ?').get(req.userId).token_version;
-    res.json({ ok: true, token: signToken({ sub: req.userId, tv }, secret) });
+    const tvRow = db.prepare('SELECT token_version FROM users WHERE id = ?').get(req.userId);
+    if (!tvRow) return res.status(401).json({ error: 'Login khatam ho gaya hai, dobara login karo' });
+    res.json({ ok: true, token: signToken({ sub: req.userId, tv: tvRow.token_version }, secret) });
   });
 
   // Issue 90: apna data export aur account delete (password confirm ke saath)
@@ -1632,7 +1641,8 @@ function createApp(db, options = {}) {
         WHERE user_id = ? AND post_id IN
           (SELECT id FROM posts WHERE workspace_id IS NOT NULL)`).run(req.userId);
       db.prepare(`UPDATE share_links SET user_id = (SELECT w.owner_id FROM posts p
-          JOIN workspaces w ON w.id = p.workspace_id WHERE p.id = share_links.post_id)
+          JOIN workspaces w ON w.id = p.workspace_id WHERE p.id = share_links.post_id),
+          feedback_only = 1
         WHERE user_id = ? AND post_id IN
           (SELECT id FROM posts WHERE workspace_id IS NOT NULL)`).run(req.userId);
       // Cycle 24 (637): account delete ke baad email rate-limit,
@@ -2393,25 +2403,28 @@ function createApp(db, options = {}) {
           // Cycle 12 (322): editor apni ready/posted personal post ko
           // sirf workspace_id bhej kar team mein le jata tha, status
           // body mein tha hi nahi is liye approval bypass ho jata tha.
-          // Asal (effective) status dekha jata hai, sirf bheja hua nahi.
-          const effectiveStatus = (req.body || {}).status !== undefined
-            ? req.body.status : existing.status;
+          // Canonicalize raw status before RBAC checks so uppercase/alias
+          // spellings ("READY", "scheduled", "published") cannot bypass.
+          const rawBodyStatus = (req.body || {}).status;
+          const canonBodyStatus = rawBodyStatus !== undefined
+            ? cleanValue(resource.fields.status, rawBodyStatus)
+            : undefined;
+          const effectiveStatus = rawBodyStatus !== undefined
+            ? (canonBodyStatus ?? rawBodyStatus) : existing.status;
           const movingIn = !existing.workspace_id
             || Number(targetWs) !== Number(existing.workspace_id);
           if (role === 'editor' && ['ready', 'posted'].includes(effectiveStatus || '')
-              && (movingIn || (req.body || {}).status !== undefined)) {
+              && (movingIn || rawBodyStatus !== undefined)) {
             return res.status(403).json({ error: 'Editor approve nahi kar sakta, admin ya owner ready karega' });
           }
-          if (role === 'editor' && existing.author_id && existing.author_id !== req.userId && existing.user_id !== req.userId) {
+          if (role === 'editor' && existing.author_id !== req.userId && existing.user_id !== req.userId) {
             assignedEditor=!movingIn&&['draft','review'].includes(existing.status)
               &&eligibleAssignee(db,existing.workspace_id,existing.assignee_member_id)?.user_id===req.userId;
             if(!assignedEditor)return res.status(403).json({ error: 'Editors can edit their own or assigned drafts.' });
           }
-          // Cycle 20 (539): posted post ko draft/review karna editor
+          // Cycle 20 (539): posted post ko draft/review karna ya badalna editor
           // ka kaam nahi, publish ho chuki post admin/owner hi wapis laye
-          if (role === 'editor' && existing.status === 'posted'
-              && (req.body || {}).status !== undefined
-              && (req.body || {}).status !== 'posted') {
+          if (role === 'editor' && existing.status === 'posted') {
             return res.status(403).json({ error: 'Posted post wapis lana admin ya owner karega' });
           }
         } else if (existing.user_id !== req.userId
@@ -2449,6 +2462,10 @@ function createApp(db, options = {}) {
       // purani approval nayi baat par nahi lagti, post review mein
       // wapis jati hai. Status saath ready bheja ho to approval usi
       // banday ki ho jati hai (neeche approved_by lagta hai).
+      if (name === 'posts' && existing.workspace_id && data.workspace_id === null && existing.user_id !== req.userId) {
+        data.status = 'draft';
+        data.assignee_member_id = null;
+      }
       if (name === 'posts' && existing.workspace_id && existing.status === 'ready'
           && data.status === undefined
           && ((data.workspace_id !== undefined
@@ -2490,7 +2507,7 @@ function createApp(db, options = {}) {
       // post chup chaap badal jati thi aur ready hi rehti thi.
       if (name === 'posts' && existing.workspace_id
           && memberRole(db, existing.workspace_id, req.userId) === 'editor'
-          && ['ready', 'posted'].includes(existing.status)) {
+          && existing.status === 'ready') {
         const contentFields = ['platform', 'account', 'text', 'comment', 'media',
           'date', 'time', 'recycle', 'recycle_until', 'variants', 'post_type', 'timezone',
           'workspace_id', 'history', 'result_reach', 'result_saves', 'result_clicks']; // Cycle 16 (424) + Cycle 19 (506)
@@ -2518,7 +2535,8 @@ function createApp(db, options = {}) {
           db.prepare(`UPDATE posts SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`)
             .run(...cols.map((c) => data[c]), existing.id);
           const wsId = data.workspace_id !== undefined ? data.workspace_id : existing.workspace_id;
-          if (wsId && data.status === 'ready' && (existing.status !== 'ready' || !existing.approved_by ||
+          const approverRole = wsId ? memberRole(db, wsId, req.userId) : null;
+          if (wsId && ['admin', 'owner'].includes(approverRole) && data.status === 'ready' && (existing.status !== 'ready' || !existing.approved_by ||
               cols.some(key => key !== 'status' && ['platform','account','text','comment','media','date','time','timezone','variants','post_type','workspace_id']
                 .includes(key) && String(data[key] ?? '') !== String(existing[key] ?? '')))) { // Cycle 14 (375): changed content may be approved again.
             db.prepare('UPDATE posts SET approved_by = ? WHERE id = ?').run(req.userId, existing.id);
@@ -3198,6 +3216,7 @@ function createApp(db, options = {}) {
               if (resourceName === 'posts' && ['workspace_id','assignee_member_id','youtube_title'].includes(field)) continue;
               data[field] = field === 'history' ? '[]'
                 : field === 'variants' || field === 'status_dates' ? '{}'
+                : (resourceName === 'analytics' && ['reach', 'engagement', 'posts_count'].includes(field)) ? null
                 : rule[0] === 'int' || rule[0] === 'enumNum' || rule[0] === 'bool' ? 0
                 : field === 'status' ? (resourceName === 'posts' ? 'draft'
                     : resourceName === 'outreach' ? 'sent' : 'new')

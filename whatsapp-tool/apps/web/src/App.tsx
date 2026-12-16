@@ -37,7 +37,7 @@ export function App() {
     <div className="layout">
       <Sidebar active={page} onNavigate={navigate} onLogout={logout} />
       <main className="main">
-        {page === "dashboard" && <Dashboard />}
+        {page === "dashboard" && <Dashboard onUnauthorized={logout} />}
         {page === "inbox" && <Inbox onUnauthorized={logout} focus={chatFocus} />}
         {page === "orders" && <Orders onUnauthorized={logout} onOpenChat={openChat} />}
         {page === "payments" && <Payments onUnauthorized={logout} />}
