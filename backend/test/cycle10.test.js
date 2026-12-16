@@ -211,7 +211,7 @@ test('Cycle10 283-287/290-294: tool walay fix mojood hain', () => {
   assert.ok(appJs.includes('edit wali post ka account list mein na ho'), 'edit account mehfooz');
   assert.ok(appJs.includes('Retrying updates the same post'), 'team save duplicate rok');
   assert.ok(appJs.includes('mustaqbil ka ya be-had bara record'), 'analytics sanitize');
-  assert.ok(appJs.includes('from latest records'), 'totals ka sach wala label');
+  assert.ok(appJs.includes('Totals use each account’s latest matching record.'), 'totals ka sach wala label');
   assert.ok(appJs.includes('timeZone:tzSel'), 'best time post ke timezone se'); // Cycle 20 (533)
   assert.ok(appJs.includes('Intl.Segmenter'), 'emoji aik character');
   assert.ok(appJs.includes('Only categories explicitly present are replaced'), 'import absent hisa nahi urata');
