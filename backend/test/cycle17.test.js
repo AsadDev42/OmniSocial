@@ -179,7 +179,7 @@ test('Cycle17 tool fixes: bio, order, search, csv, media kind, bulk wajah', () =
   for (const n of [454, 455, 456, 457, 458, 467, 468, 470, 472, 473]) {
     assert.ok(app.includes(`Cycle 17 (${n})`), 'app.js Cycle 17 (' + n + ')');
   }
-  assert.ok(app.includes('prevBefore'), 'growth range se pehlay record se (471)');
+  assert.ok(app.includes('growth:series.length?growthOf(observations):null'), 'growth includes prior observations, only with an in-range snapshot (471)');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.ok(sw.includes('omnisocial-v41'), 'cache v40');
   const site = fs.readFileSync(path.join(root, 'website', 'index.html'), 'utf8');

@@ -196,7 +196,9 @@ test('Cycle15 404-407/410-412/416/420-423: tool walay fix mojood hain', () => {
   assert.ok(appJs.includes('posts.find(p=>p.id===editId)?.variants'));
   assert.ok(appJs.includes('phone wali photo reload par nahi urti'));
   assert.ok(appJs.includes('base64 ka poora text preview mein nahi chapta'));
-  assert.ok(appJs.includes("normAcc(x.account)===normAcc(account)"), 'analytics @ grouping');
+  // Analytics grouping shares the normalized connection identity.
+  assert.match(appJs, /const reportKey=row=>analyticsKey\(row\.platform,row\.account\)/, 'analytics groups by platform and account');
+  assert.match(appJs, /const analyticsKey=\(platform,account\)=>connKey\(platform,account\)/, 'analytics shares @ and case normalization');
   assert.ok(appJs.includes('aria-label="${esc(p.name)} note"'), 'account naam escape hai');
   assert.ok(appJs.includes('anjaan platform wala account connect bhi'));
   assert.ok(appJs.includes('effectiveVariant(p)'), 'bulk copy variant'); // Cycle 19 (501)

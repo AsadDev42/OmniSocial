@@ -426,61 +426,71 @@
 <div class="list" id="inbox-list"></div>
 </section>
 <section id="s-analytics" class="section">
-<div class="pagehead"><div><h1 class="pagetitle">Analytics</h1><p class="sub">Compare performance and see which figures were recorded manually</p></div></div>
-<div class="workspace-context-links"><a class="ghost" href="#record-metrics-title" data-in-page="record-metrics-title">Record metrics</a></div>
+<div class="pagehead"><h1 class="pagetitle">Analytics</h1>
+<div class="an-actions">
+<button type="button" class="ghost small" data-act="refreshLiveAnalytics" data-ev="click" data-args='["$this"]'>Refresh all sources</button>
+<a class="btn" href="#record-metrics-title" data-in-page="record-metrics-title">Record metrics</a>
+</div></div>
 <div class="workspace-form-band analytics-workbench">
+<div class="an-filters">
+<label>Platform<select id="a-filter"></select></label>
+<label>Report for<select id="a-scope"></select></label>
+<label>Search records<input id="a-search" type="search" placeholder="Name, date" data-act="debouncedRender" data-ev="input" data-args='["renderStats"]'></label>
+<label>Order by<select id="a-sort" data-act="renderStats" data-ev="change"><option value="new">Newest</option><option value="followers">Followers</option><option value="reach">Reach</option></select></label>
+</div>
+<div class="an-actions">
 <div class="an-range" role="group" aria-label="Date range">
 <button type="button" class="chipbtn" data-range="7" aria-pressed="false" data-act="setAnalyticsRange" data-ev="click" data-args='[7]'>7 days</button>
 <button type="button" class="chipbtn" data-range="30" aria-pressed="true" data-act="setAnalyticsRange" data-ev="click" data-args='[30]'>30 days</button>
 <button type="button" class="chipbtn" data-range="0" aria-pressed="false" data-act="setAnalyticsRange" data-ev="click" data-args='[0]'>All time</button>
-<span class="spacer"></span>
-<button type="button" class="ghost small" data-act="refreshLiveAnalytics" data-ev="click" data-args='["$this"]'>Refresh live data</button>
+</div>
+<button type="button" class="ghost" data-act="exportAnalyticsCSV" data-ev="click" disabled>Export CSV</button>
 </div>
 <div id="analytics-refresh-status" class="workspace-form-band" hidden>
 <p id="analytics-refresh-message" class="sub" role="status" aria-live="polite"></p>
 <div class="workspace-context-links">
 <button type="button" class="ghost small" data-act="openSection" data-ev="click" data-args='["connect"]'>Open connections</button>
 <button type="button" class="ghost small" data-act="openSettings" data-ev="click" data-args='[true]'>Open settings</button>
-<a class="ghost small" href="#record-metrics-title" data-in-page="record-metrics-title">Record metrics manually</a>
 </div>
 </div>
+<div class="an-report-head"><div id="an-evidence" role="status"></div><a class="ghost" href="#an-history-title" data-in-page="an-history-title">View records</a></div>
 <div class="strip" id="an-totals"></div>
-<div class="an-grid" id="an-cards"></div>
 <div id="an-detail"></div>
-<h2 class="sectitle">Platform comparison</h2>
-<div class="an-tablewrap" id="an-compare"></div>
+</div>
+<div id="analytics-future" hidden></div>
+<div id="an-switcher">
+<h2 class="sectitle">Compare accounts</h2>
+<p class="sub">Choose a card to focus the report and CSV. Choose it again to see all matches.</p>
+<div class="an-grid" id="an-cards"></div>
+<div class="an-tablewrap" id="an-compare" tabindex="0" role="region" aria-label="Compare accounts"></div>
+</div>
+<div class="an-history">
+<h2 class="sectitle" id="an-history-title" tabindex="-1">Report records</h2>
+<span class="resultcount" id="a-count" role="status"></span>
+<div class="list" id="stats"></div>
 </div>
 <div class="workspace-form-band analytics-entry">
 <h2 class="sectitle" id="record-metrics-title" tabindex="-1">Record metrics</h2>
 <p class="sub">Dates use Karachi time. Leave unknown metrics blank.</p>
 <div class="row row-end6">
 <div><label class="flabel" for="a-platform">Platform</label>
-<select id="a-platform" class="wauto"></select></div>
+<select id="a-platform"></select></div>
 <div><label class="flabel" for="a-date">Date</label>
-<input id="a-date" type="date" aria-label="Record date" class="wauto"></div>
+<input id="a-date" type="date" aria-label="Record date"></div>
 <div><label class="flabel" for="a-account">Account</label>
-<select id="a-account" class="w170"></select>
-<p class="hintline">Manage accounts in Social accounts</p></div>
+<select id="a-account"></select>
+<a class="hintline" href="#accounts">Manage accounts</a></div>
 <div><label class="flabel" for="a-followers">Followers</label>
-<input id="a-followers" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" required placeholder="Followers" class="w130"></div>
+<input id="a-followers" type="text" inputmode="decimal" required placeholder="Followers"></div>
 <div><label class="flabel" for="a-reach">Reach (7d)</label>
-<input id="a-reach" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Reach (7d)" class="w130"></div>
+<input id="a-reach" type="text" inputmode="decimal" placeholder="Reach (7d)"></div>
 <div><label class="flabel" for="a-engagement">Engagement (7d)</label>
-<input id="a-engagement" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Likes + comments" class="w140"></div>
+<input id="a-engagement" type="text" inputmode="decimal" placeholder="Likes + comments"></div>
 <div><label class="flabel" for="a-posts">Posts (7d)</label>
-<input id="a-posts" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Posts" class="w110"></div>
+<input id="a-posts" type="text" inputmode="decimal" placeholder="Posts"></div>
 <button type="button" class="btn" data-act="addStat" data-ev="click">Save</button><button type="button" class="ghost" id="a-cancel-edit" data-act="cancelStatEdit" data-ev="click" hidden>Cancel edit</button>
 </div>
 </div>
-<div class="toolbar">
-<input id="a-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search records" placeholder="Search records" data-act="debouncedRender" data-ev="input" data-args='["renderStats"]'>
-<select id="a-filter" aria-label="Filter by platform" data-act="renderStats" data-ev="change"><option value="">All platforms</option></select>
-<select id="a-sort" aria-label="Sort" data-act="renderStats" data-ev="change"><option value="new">Newest records first</option><option value="followers">Most followers first</option><option value="reach">Highest reach first</option></select>
-<button type="button" class="ghost small" data-act="exportAnalyticsCSV" data-ev="click" disabled>Export CSV</button>
-<span class="resultcount" id="a-count" role="status"></span>
-</div>
-<div id="analytics-future" hidden></div>
-<div class="list" id="stats"></div>
 </section>
 <section id="s-whatsapp" class="section">
 <div class="pagehead"><div><h1 class="pagetitle">WhatsApp</h1><p class="sub">Read conversations in your workspace. Manage the connection and automation below.</p></div></div>
