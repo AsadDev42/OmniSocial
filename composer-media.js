@@ -3030,10 +3030,12 @@
     const prev = e.target.closest("[data-pv-slide-step]");
     if (prev) {
       if (!slides.length) return;
+      const keepFocus = document.activeElement === prev;
       const delta = Number(prev.dataset.pvSlideStep) || 0;
       activeIdx = (activeIdx + delta + slides.length) % slides.length;
       renderCarouselStrip();
       if (typeof renderPreview === "function") renderPreview();
+      if (keepFocus) $("pv-body")?.querySelector(`[data-pv-slide-step="${delta}"]`)?.focus({preventScroll:true});
       syncAttachedMediaNote();
       void enhancePreviewMedia();
       return;
