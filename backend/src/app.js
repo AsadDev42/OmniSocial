@@ -18,6 +18,7 @@ const { loadKey } = require('./crypto-box');
 const { registerWhatsAppInbox } = require('./whatsapp-inbox');
 const { registerCarouselReferences, hasCarouselReferences, CONFLICT: CAROUSEL_CONFLICT } = require('./carousel-references');
 const { registerConnectTeam, ensureWorkspace, memberRole, audit, secretUrlOk } = require('./connect-team');
+const { requestLogger, logUnexpectedRequest } = require('./request-log');
 
 const PLATFORMS = ["Instagram", "Facebook Page", "Facebook Group", "LinkedIn Profile", "LinkedIn Page", "YouTube", "TikTok", "X (Twitter)", "Threads", "Pinterest", "Snapchat", "WhatsApp Business", "Telegram Channel", "Discord", "Reddit", "Google Business Profile", "Bluesky", "Mastodon", "Tumblr"];
 const PLATFORM_ALIASES = { facebook: 'Facebook Page', fb: 'Facebook Page', linkedin: 'LinkedIn Profile', li: 'LinkedIn Profile', 'linkedin profile': 'LinkedIn Profile', 'linkedin page': 'LinkedIn Page', 'facebook page': 'Facebook Page', 'facebook group': 'Facebook Group', instagram: 'Instagram', ig: 'Instagram', insta: 'Instagram', youtube: 'YouTube', yt: 'YouTube', tiktok: 'TikTok', tt: 'TikTok', x: 'X (Twitter)', twitter: 'X (Twitter)', 'x (twitter)': 'X (Twitter)', threads: 'Threads', pinterest: 'Pinterest', snapchat: 'Snapchat', telegram: 'Telegram Channel', 'telegram channel': 'Telegram Channel', whatsapp: 'WhatsApp Business', 'whatsapp business': 'WhatsApp Business', discord: 'Discord', reddit: 'Reddit', googlebusiness: 'Google Business Profile', 'google business': 'Google Business Profile', 'google business profile': 'Google Business Profile', 'x twitter': 'X (Twitter)', 'you tube': 'YouTube', 'tik tok': 'TikTok', 'whats app': 'WhatsApp Business', 'whats app business': 'WhatsApp Business', 'linked in': 'LinkedIn Profile', 'linked in profile': 'LinkedIn Profile', 'linked in page': 'LinkedIn Page', 'face book': 'Facebook Page', 'face book page': 'Facebook Page', 'face book group': 'Facebook Group', 'fb page': 'Facebook Page', 'fb group': 'Facebook Group', 'li profile': 'LinkedIn Profile', 'li page': 'LinkedIn Page', bluesky: 'Bluesky', mastodon: 'Mastodon', tumblr: 'Tumblr' }; // Cycle 37 (897): tool walay chhotay naam backend par bhi chaltay hain
@@ -914,20 +915,8 @@ function createApp(db, options = {}) {
   app.set('trust proxy', parseTrustProxy(
     options.trustProxy !== undefined ? options.trustProxy : process.env.TRUST_PROXY));
 
-  // Request pehchan + saaf log (issue 79): method, rasta, status, waqt.
-  // Token/password/body kabhi log nahi hota.
-  let reqSeq = 0;
-  app.use((req, res, next) => {
-    req.id = `req-${Date.now().toString(36)}-${++reqSeq}`;
-    res.set('X-Request-Id', req.id);
-    const started = Date.now();
-    res.on('finish', () => {
-      if (process.env.OMNI_QUIET_LOG !== '1') {
-        console.log(`[api] ${req.id} ${req.method} ${req.path} ${res.statusCode} ${Date.now() - started}ms`);
-      }
-    });
-    next();
-  });
+  // Keep request correlation without logging client-controlled route data.
+  app.use(requestLogger());
 
   // Security headers (helmet jaisay, khud likhay)
   app.use((req, res, next) => {
@@ -3554,7 +3543,7 @@ function createApp(db, options = {}) {
     if (Number.isInteger(err.status) && err.status >= 400 && err.status < 500) {
       return res.status(err.status).json({ error: 'Request sahi nahi hai' });
     }
-    console.error(err);
+    logUnexpectedRequest(req);
     res.status(500).json({ error: 'Server par masla aa gaya' });
   });
 

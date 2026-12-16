@@ -24,6 +24,12 @@ Use `backend/.env.example` as the configuration reference. Keep the secret, prov
 
 Before any existing hosted deployment, back up the SQLite database and verify migrations on staging. Configured keys, a passing health check, and isolated test fixtures do not prove live delivery or production readiness.
 
+## API request logs
+
+Use the response's `X-Request-Id` to match a request with its diagnostic entry. The app logs the HTTP method, registered route template, status, and duration. Requests without a route label get a fixed label. Unexpected failures report the same request ID without logging the raw error object.
+
+Keep raw URLs, query strings, headers and bodies out of proxy or hosting access logs for private links. Those logs are controlled separately from OmniSocial. This change does not inspect or remove historical entries.
+
 ## Team Carousel release checklist
 
 1. **Verify the machine.** Use a supported Node.js version (the release smoke
