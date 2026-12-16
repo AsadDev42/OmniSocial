@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="site-press">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -105,12 +105,12 @@
   <form class="tryit" id="try-form" action="../index.html#composer" method="get">
     <div class="trial-intro">
       <h2 data-home-reveal>Try the post editor</h2>
-      <p>Change the caption or platform. The sample updates as you type. Continue to take your draft into OmniSocial in this tab. Nothing gets published.</p>
+      <p>Edit the caption and switch platforms to see the preview. Continue in this tab and choose <strong>Use local planner</strong> if prompted. Your draft opens without signing in or publishing.</p>
     </div>
     <noscript><p>Turn on JavaScript for the preview and draft transfer, or <a href="../index.html">open the app</a> and paste your caption there.</p></noscript>
     <div class="trial-fields">
     <label for="try-platform">Platform</label>
-    <select id="try-platform"></select>
+    <div class="press-select"><select id="try-platform"></select></div>
     <label for="try-text">Your caption</label>
     <textarea id="try-text" placeholder="Before vs after: the color grade on a wedding reel. The first 3 seconds decide if anyone stays. #videoediting">Before vs after: the color grade on a wedding reel. The first 3 seconds decide if anyone stays. #videoediting #reels</textarea>
     <label for="try-media">Photo or video link</label>
@@ -120,6 +120,7 @@
       <p id="try-limit-note" role="status"></p>
     </div>
     <div class="trial-result">
+    <h3>Post preview</h3>
     <div class="pv"> <!-- Cycle 40 (973): har keystroke par poora preview screen reader ko nahi sunaya jata -->
       <div id="try-card"></div>
       <div class="foot" id="try-count" aria-live="polite"></div>
@@ -192,9 +193,20 @@
       </div>
     </div>
   </section>
+  <section class="home-sequence" aria-labelledby="how-it-works">
+    <div class="section-lede">
+      <h2 id="how-it-works" data-home-reveal>From draft to published post</h2>
+      <p>Start without a login. Connect a verified account only if you want the app to send your posts.</p>
+    </div>
+    <ol aria-label="Publishing steps">
+      <li><h3>Write for an account</h3><p>Choose a local or signed-in workspace, add an account label and preview your caption for that platform. A label alone does not connect the account.</p></li>
+      <li><h3>Pick a date</h3><p>Keep it as a draft or mark it ready. The calendar and queue show which post belongs to which date. A date alone will not send it.</p></li>
+      <li><h3>Post it yourself or set up delivery</h3><p>Copy your draft into the platform, or configure a server and verify the account with a provider that supports your post type. <a href="publishing.html#mcp">See what setup requires</a>.</p></li>
+    </ol>
+  </section>
   <section class="home-boundary" aria-labelledby="setup-title">
     <div>
-      <h2 id="setup-title" data-home-reveal>Start here. Connect only when you need to.</h2>
+      <h2 id="setup-title" data-home-reveal>What you can do without connecting</h2>
       <a id="pricing" class="text-link" href="pricing.html">What Rs 0 includes</a>
     </div>
     <div class="faq">

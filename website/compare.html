@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="site-press">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -62,13 +62,20 @@
 </div></header>
 <main class="wrap detail-page" id="main" tabindex="-1">
   <div class="detail-intro"><div class="detail-copy">
-    <a class="quiet" href="./">Back to home</a>
+    <a class="press-home-link quiet" href="./" aria-label="Back to home">Home</a>
     <h1>Compare social media tools</h1>
     <p>Start with the job you need to finish. The right choice for drafting a week of posts may not cover live replies, client approval, or reporting.</p>
     <a class="btn" href="../index.html">Try the OmniSocial planner</a>
   </div><figure class="proof-shot detail-shot"><img src="screens/calendar.webp" width="1280" height="900" alt="Calendar in the browser app" fetchpriority="high" decoding="async"><figcaption>The calendar shown is a real feature, not a provider comparison. Example data.</figcaption></figure></div>
-  <section aria-labelledby="compare-options">
+  <nav class="chapter-index" aria-label="On this page"><b>On this page</b><a href="#compare-options">Other tools</a><a href="#compare-omni">OmniSocial</a></nav>
+  <section class="chapter" aria-labelledby="compare-options">
     <h2 id="compare-options">Where other tools fit</h2>
+    <div class="chapter-content">
+    <dl class="task-index">
+      <div><dt>Schedule posts</dt><dd>Consider Buffer for a connected queue or Later for a visual planner. With OmniSocial, free drafts and dates stay in the browser; direct delivery requires separate setup.</dd></div>
+      <div><dt>Route replies or approvals</dt><dd>Check Hootsuite for a shared inbox and plan-based approvals. In OmniSocial, the browser inbox is a manual log and account verification or team approvals need additional services.</dd></div>
+      <div><dt>Report on competitors</dt><dd>Consider Metricool for supported account metrics. OmniSocial saves the observations and sources you enter; it does not retrieve private reach on your behalf.</dd></div>
+    </dl>
     <ul class="steps">
       <li data-comparison="buffer"><b>Buffer:</b> Try it if your main job is managing scheduled drafts in a calendar. <a href="https://support.buffer.com/en-us/articles/saving-and-scheduling-draft-posts-CBLXg1yFXp">Buffer’s draft scheduling guide</a>.</li>
       <li data-comparison="later"><b>Later:</b> A strong match for visual planning, Instagram-first content, and Link in Bio. Check what your plan and account type allow. <a href="https://later.com/pricing/">Later’s plans and feature list</a>.</li>
@@ -78,9 +85,11 @@
       <li data-comparison="highlevel"><b>HighLevel:</b> Consider it if your work combines social planning with published funnels or websites. Read its separate guides for the <a href="https://help.gohighlevel.com/support/solutions/articles/48001234788-content-ai-with-social-planner">social planner</a> and the <a href="https://help.gohighlevel.com/support/solutions/articles/155000006713-funnels-websites-ai">funnel and website builder</a>.</li>
     </ul>
     <p class="body">These comparisons describe workflows, not plan prices or guarantees. Check the provider’s current plans, channel permissions, and limits before migrating.</p>
+    </div>
   </section>
-  <section aria-labelledby="compare-omni">
+  <section class="chapter chapter-spread" aria-labelledby="compare-omni">
     <h2 id="compare-omni">Where OmniSocial fits today</h2>
+    <div class="chapter-content">
     <div class="body">
       <p>Use the browser planner to prepare and preview posts without connecting a provider. You can keep working locally and copy the final post into the destination yourself. Need direct publishing? Check the <a href="platforms.html">platform and provider requirements</a> before relying on delivery.</p>
       <p>The app records inbox replies manually, offers separate WhatsApp setup, and can store dated analytics records. It does not claim verified live delivery, a live cross-network unified inbox, comparable private competitor reach, or hosted funnels in the browser planner.</p>
@@ -89,6 +98,7 @@
       <img src="platform-accounts.webp" width="870" height="700" loading="lazy" decoding="async" alt="The OmniSocial Social accounts screen with two fictional accounts marked Not connected">
       <figcaption>Actual workspace. A saved account is not the same as a verified provider connection.</figcaption>
     </figure>
+    </div>
   </section>
   <div class="next-step">
     <a href="features.html"><span>Want to see how the planner works?</span><b>Explore the workflow</b></a>

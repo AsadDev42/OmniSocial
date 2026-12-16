@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="site-press">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -62,34 +62,35 @@
 </div></header>
 <main class="wrap detail-page" id="main" tabindex="-1">
   <div class="detail-intro"><div class="detail-copy">
-    <a class="quiet" href="./">Back to home</a>
+    <a class="press-home-link quiet" href="./" aria-label="Back to home">Home</a>
     <h1>How publishing works</h1>
     <p>Plan in OmniSocial. Publish manually, or configure a supported provider separately.</p>
     <a class="btn" href="../index.html">Open OmniSocial</a>
   </div><figure class="proof-shot detail-shot"><img src="screens/queue.webp" width="1280" height="900" alt="Posts in the Queue" fetchpriority="high" decoding="async"><figcaption>Draft and ready are planner states, not proof of delivery. Example data.</figcaption></figure></div>
-  <section aria-labelledby="manual-first">
+  <nav class="chapter-index" aria-label="On this page"><b>On this page</b><a href="#manual-first">Publish by hand</a><a href="#mcp">Provider setup</a></nav>
+  <section class="chapter" aria-labelledby="manual-first">
     <h2 id="manual-first">Post from the free planner</h2>
+    <div class="chapter-content">
     <ol class="steps">
-      <li>Pick the account, check the preview and save the draft. Set a date if you want it on your calendar.</li>
+      <li>Open OmniSocial and choose <b>Use local planner</b>. In <a href="../index.html#accounts">Social accounts</a>, choose <b>Add account</b> and save your platform and handle. The entry is local, not a connected account. Open <a href="../index.html#composer">Compose</a>, choose that account and save a draft. Set a date if you want it on your calendar.</li>
       <li>When it’s due, find the post in your queue. Copy the caption and open the original media on this device.</li>
       <li>Publish in the destination app. Check the post there before you mark it posted here.</li>
     </ol>
+    </div>
   </section>
-  <section id="mcp">
+  <section class="chapter" id="mcp">
     <h2>Optional publishing setup</h2>
+    <div class="chapter-content">
     <div class="body">
-      <p>The browser version helps you prepare, preview, and copy posts. Direct publishing requires a separately configured backend and a supported, connected provider. This release has not verified a live publishing account end to end. Read the <a href="https://github.com/AsadDev42/OmniSocial/blob/HEAD/MCP-CONNECT.md" target="_blank" rel="noopener noreferrer">publishing setup guide</a> before depending on it.</p>
+      <p>The browser version helps you prepare, preview, and copy posts. Direct publishing requires a separately configured backend and a supported, connected provider. This release has not verified a live publishing account end to end. Before choosing delivery, check that you can complete each step below.</p>
     </div>
     <ol class="steps">
       <li><b>Check the route for your account.</b> The repository includes connector code for Bluesky, Mastodon, Telegram channels and Discord webhooks. It does not switch on automatic delivery in the browser. Check provider support and pricing before signing up for any paid service.</li>
       <li><b>Check manual destinations.</b> Post to Facebook Groups and Reddit by hand. Use the same approach for X unless you have confirmed provider access and any charges. <a href="../index.html#whatsapp">WhatsApp Business messaging</a> runs separately from the post queue and needs the companion service plus a number set up in Meta WhatsApp Business for live delivery.</li>
-      <li><b>Keep keys in your private configuration.</b> Follow the setup guide. Do not put keys in the tracked <code>mcp.json</code> or commit a key to Git.</li>
-      <li><b>Verify the connection before scheduling.</b> A ready post in OmniSocial is not proof that it was published. Ready means approved to go out, not delivered to a live feed.</li>
+      <li><b>Set up the backend first.</b> Run your own server, set its URL in Settings and sign in. Keep provider keys in private server configuration, not in <code>mcp.json</code>, the website or Git.</li>
+      <li><b>Verify the exact account and post type.</b> Start the connection on the provider’s own screen. In Social accounts, <b>Pending verification</b> and <b>Marked locally</b> do not mean connected. If verification fails or the account requires reconnecting, keep the post ready for manual handoff instead. <b>Ready</b> means prepared, not delivered.</li>
     </ol>
-    <div class="quote">
-      <p>Examples of planning requests:</p>
-      <p><b>“Prepare a reel draft for tomorrow at 9 with this caption.”</b></p>
-      <p><b>“Which brand follow-ups are due this week?”</b></p>
+    <p class="body">Need server settings and the provider configuration? Open the <a href="https://github.com/AsadDev42/OmniSocial/blob/HEAD/MCP-CONNECT.md" target="_blank" rel="noopener noreferrer">technical publishing setup guide</a>. The free planner still works by hand if you stop here.</p>
     </div>
   </section>
   <div class="next-step">

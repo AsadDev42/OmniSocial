@@ -48,13 +48,13 @@ with sync_playwright() as pw:
         page.goto(BASE)
         expect(page.get_by_role("heading", name=TITLE, exact=True)).to_be_visible()
         expect(page.locator("#try-form")).to_be_visible()
-        expect(page.get_by_role("heading",name="Start here. Connect only when you need to.")).to_be_visible()
+        expect(page.get_by_role("heading",name="What you can do without connecting")).to_be_visible()
         if settings.get("reduced_motion"):
             assert page.locator(".home-motion-word").first.evaluate("el=>getComputedStyle(el).animationName")== "none"
             assert page.locator("[data-home-marker]").evaluate("el=>getComputedStyle(el,'::after').animationName")== "none"
             assert page.locator("[data-home-reveal].home-revealed").count()==0
         page.goto(BASE+"features.html")
         assert page.locator(".home-motion-word,[data-home-reveal]").count()==0
-        print(f"{settings}: readable headings and form without motion; detail pages unchanged", flush=True)
+        print(f"{settings}: readable headings and form without motion; detail pages do not use home motion", flush=True)
         ctx.close()
     b.close()

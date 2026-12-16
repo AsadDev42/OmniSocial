@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="site-press">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -62,12 +62,15 @@
 </div></header>
 <main class="wrap detail-page" id="main" tabindex="-1">
   <div class="detail-intro"><div class="detail-copy">
-    <a class="quiet" href="./">Back to home</a>
+    <a class="press-home-link quiet" href="./" aria-label="Back to home">Home</a>
     <h1>From first draft to the next follow-up</h1>
     <p>Try a caption, check the calendar and track the replies you need to make. Start on this device without a social login.</p>
     <a class="btn" href="./#try-form">Try the post editor</a>
   </div><figure class="proof-shot detail-shot"><img src="screens/composer.webp" width="1280" height="900" alt="Compose in the browser app" fetchpriority="high" decoding="async"><figcaption>A caption and its per-platform preview. Example data.</figcaption></figure></div>
-  <section id="features"><h2>Plan and publish</h2>
+  <nav class="chapter-index" aria-label="On this page"><b>On this page</b><a href="#features">Plan and publish</a><a href="#replies">Replies</a><a href="#campaigns">Campaigns and sites</a><a href="#reports-proof">Analytics</a></nav>
+  <section class="chapter chapter-spread" id="features">
+    <h2>Plan and publish</h2>
+    <div class="chapter-content">
     <div class="rows">
       <div class="rowitem">
         <h3>Write, preview, and queue posts</h3>
@@ -79,8 +82,11 @@
       </div>
     </div>
     <figure class="proof-shot"><img src="screens/queue.webp" width="1280" height="900" loading="lazy" alt="OmniSocial queue with drafts for different channels"><figcaption>A date in the queue does not trigger publishing from this browser. Example posts.</figcaption></figure>
+    </div>
   </section>
-  <section id="replies"><h2>Replies and relationships</h2><div class="rows">
+  <section class="chapter chapter-spread" id="replies">
+    <h2>Replies and relationships</h2>
+    <div class="chapter-content"><div class="rows">
       <div class="rowitem">
         <h3>Manual inbox and WhatsApp</h3>
         <p>Log a message in <a href="../index.html#inbox">Inbox</a>, draft a reply and send it in the original app. For WhatsApp threads, sign in to a separate companion. Live replies need an authorized Meta business number. A draft or a timer does not prove delivery.</p>
@@ -99,8 +105,11 @@
       </div>
     </div>
     <figure class="proof-shot"><img src="screens/outreach.webp" width="1280" height="900" loading="lazy" alt="Brand records and follow-ups in Outreach"><figcaption>Example outreach records, not connected conversations.</figcaption></figure>
+    </div>
   </section>
-  <section id="campaigns"><h2>Build around your social channels</h2><div class="rows">
+  <section class="chapter" id="campaigns">
+    <h2>Build around your social channels</h2>
+    <div class="chapter-content"><div class="rows">
       <div class="rowitem">
         <h3>Sites, funnels and link in bio</h3>
         <p>Build pages and forms, compare variants and preview smaller screens. Check where each form goes before exporting the site. Downloading a ZIP does not put it online.</p>
@@ -114,8 +123,13 @@
         <p>Save account labels and reuse hashtag sets locally. Keep the original files alongside your JSON backup. Invitations, shared approvals and verified connections need the optional backend.</p>
       </div>
     </div>
+    </div>
   </section>
-  <section aria-labelledby="reports-proof"><h2 id="reports-proof">Read the numbers without guessing</h2><p>Choose an account and date range in <a href="../index.html#analytics">Analytics</a>, then export the filtered records as CSV. Enter figures by hand until you have an authorized source.</p><figure class="proof-shot"><img src="screens/reports.webp" width="1280" height="900" loading="lazy" decoding="async" alt="OmniSocial Analytics with tracked account and follower chart"><figcaption>Analytics in the running browser app. Example manual records.</figcaption></figure></section>
+  <section class="chapter chapter-spread" aria-labelledby="reports-proof">
+    <h2 id="reports-proof">Read the numbers without guessing</h2>
+    <div class="chapter-content"><p>Choose an account and date range in <a href="../index.html#analytics">Analytics</a>, then export the filtered records as CSV. Enter figures by hand until you have an authorized source.</p><figure class="proof-shot"><img src="screens/reports.webp" width="1280" height="900" loading="lazy" decoding="async" alt="OmniSocial Analytics with tracked account and follower chart"><figcaption>Analytics in the running browser app. Example manual records.</figcaption></figure>
+    </div>
+  </section>
   <div class="next-step">
     <a href="platforms.html"><span>Planning a post?</span><b>Check your platforms</b></a>
   </div>

@@ -21,13 +21,13 @@ with sync_playwright() as pw:
    doc=page.evaluate("({w:document.documentElement.scrollWidth,iw:innerWidth})")
    assert doc['w']==doc['iw'],(w,route,doc)
    if w<=768:
-    menu=page.get_by_text('Menu',exact=True)
+    menu=page.locator('.mobile-menu summary')
     menu.click()
-    expect(page.get_by_role('navigation').get_by_role('link',name='Compare',exact=True)).to_be_visible()
+    expect(page.get_by_role('navigation',name='Website').get_by_role('link',name='Compare',exact=True)).to_be_visible()
     menu.click()
    else:
     page.get_by_text('Resources',exact=True).first.click()
-    expect(page.get_by_role('navigation').get_by_role('link',name='MCP and automation',exact=True)).to_be_visible()
+    expect(page.get_by_role('navigation',name='Website').get_by_role('link',name='MCP and automation',exact=True)).to_be_visible()
     page.get_by_text('Resources',exact=True).first.click()
   assert not errors,errors
   page.goto(base)
@@ -40,6 +40,9 @@ with sync_playwright() as pw:
   page.locator('#try-text').fill('A private synthetic draft carried into Compose.')
   expect(page.locator('#try-card')).to_contain_text('A private synthetic draft')
   page.get_by_role('button',name='Continue in OmniSocial').click()
+  expect(page.locator('#entry-manual')).to_be_visible()
+  page.locator('#entry-manual').click()
+  expect(page.locator('#p-text')).to_be_visible()
   expect(page.locator('#p-text')).to_have_value('A private synthetic draft carried into Compose.')
   print(w,theme,'all 10 pages fit, screenshots load, nav/theme work, keyboard demo and Compose handoff pass',flush=True)
   ctx.close()
