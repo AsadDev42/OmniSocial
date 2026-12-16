@@ -48,7 +48,7 @@ with sync_playwright() as playwright:
             expect(menu.get_by_role("link", name="Help")).to_be_visible()
             expect(page.locator("header").get_by_role("link", name="Open OmniSocial")).to_be_visible()
             menu.get_by_role("link", name="Features").click()
-            expect(page.get_by_role("heading", name="From first draft to the next follow-up")).to_be_visible()
+            expect(page.get_by_role("heading", name="Plan posts and follow up")).to_be_visible()
             assert urlparse(page.url).path.endswith("/website/features.html")
             page.goto(f"{ORIGIN}/OmniSocial/website/")
         page.locator("#tab-calendar").click()
@@ -73,7 +73,7 @@ with sync_playwright() as playwright:
         expect(page.locator("#p-media")).to_have_value("https://example.invalid/clip")
         assert urlparse(page.url).query == ""
         for slug, heading in (
-            ("features", "From first draft to the next follow-up"),
+            ("features", "Plan posts and follow up"),
             ("publishing", "How publishing works"),
             ("pricing", "OmniSocial pricing"),
             ("roadmap", "What works today and what comes next"),

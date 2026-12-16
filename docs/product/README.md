@@ -1,6 +1,6 @@
 # OmniSocial product handbook
 
-Start with the [current A–Z revamp plan](REVAMP-ROADMAP.md) and the [owner flow blueprint](OWNER-FLOW-BLUEPRINT.md). The public website is redesigned only after the platform workflows and navigation are ready. The approved OmniSocial logo and favicons are final and stay unchanged.
+Start with the [current A–Z revamp plan](REVAMP-ROADMAP.md) and the [owner flow blueprint](OWNER-FLOW-BLUEPRINT.md). The public website is a separately reviewed lane. A marketing change must not advertise unverified app or provider functionality. The approved OmniSocial logo and favicons are final and stay unchanged.
 
 | Document | Use it for |
 |---|---|
@@ -8,6 +8,8 @@ Start with the [current A–Z revamp plan](REVAMP-ROADMAP.md) and the [owner flo
 | [OWNER FLOW BLUEPRINT](OWNER-FLOW-BLUEPRINT.md) | Ten user journeys, canonical routes and the first navigation repair |
 | [FOUR-TOOL PARITY](FINAL-FOUR-TOOL-PARITY.md) | Verified competition evidence and 21 open capability tracks |
 | [PROGRESS](PROGRESS.md) | What's fixed, what was run, blockers and next work |
+| [CURRENT RELEASES](CURRENT-RELEASES.md) | Recent main releases, scope, proof, and verification boundaries |
+| [ANTI-SLOP QA](QA-ANTI-SLOP-DEC-16.md) | Ten review lanes, genuine failures, and current evidence |
 | [FEEDBACK](FEEDBACK.md) | Owner decisions and corrections, including superseded directions |
 | [REQUIREMENTS](REQUIREMENTS.md) | Product scope, constraints and delivery order |
 | [BUILD PLAN](BUILD-PLAN.md) | Owner requirements mapped to current journeys, acceptance gates, and release order |

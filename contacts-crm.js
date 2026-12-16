@@ -221,22 +221,26 @@
     };
   }
 
-  function load() {
+  function load(strict = false) {
     try {
-      const raw = JSON.parse(localStorage.getItem(KEY) || "[]");
-      contacts = Array.isArray(raw) ? raw.map(normalizeContact).filter(Boolean) : [];
-    } catch {
+      const raw = JSON.parse(localStorage.getItem(KEY) ?? "[]");
+      const parsed = Array.isArray(raw) ? raw.map(normalizeContact) : [];
+      if (strict && (!Array.isArray(raw) || parsed.some(row => !row))) throw new Error("Unreadable contact list");
+      contacts = parsed.filter(Boolean);
+    } catch (error) {
+      if (strict) throw error;
       contacts = [];
     }
     return contacts;
   }
 
-  function save() {
+  function save(onError) {
     try {
       localStorage.setItem(KEY, JSON.stringify(contacts.slice(0, MAX_CONTACTS)));
       return true;
-    } catch {
-      notify("Browser storage is full. Export a backup and delete old entries to make room.");
+    } catch (error) {
+      if (onError) onError(error);
+      else notify("Browser storage is full. Export a backup and delete old entries to make room.");
       return false;
     }
   }
@@ -378,6 +382,23 @@
       render();
     }
     return created;
+  }
+
+  // The manual source owns its success/error copy. Commit before reporting success.
+  function saveManualSource(payload) {
+    try { load(true); } catch { return { ok: false, reason: "read" }; }
+    if (contacts.length > MAX_CONTACTS || (contacts.length === MAX_CONTACTS && !findExisting(payload))) {
+      return { ok: false, reason: "capacity" };
+    }
+    const selected = upsert(payload, { silent: true, skipLoad: true });
+    let reason = "write";
+    if (!save(error => { if (error?.name === "QuotaExceededError") reason = "quota"; })) {
+      load();
+      return { ok: false, reason };
+    }
+    selectedId = selected.id;
+    render();
+    return { ok: true };
   }
 
   function syncFromWorkspace() {
@@ -1298,6 +1319,7 @@
   window.OmniContacts = {
     load,
     upsert,
+    saveManualSource,
     render,
     syncFromWorkspace,
     exportCsv,

@@ -1,6 +1,6 @@
 # Features and functionality
 
-An item stays partial until the named actor can complete the basic action and verify the outcome. See [QA](QA.md) for evidence.
+An item stays partial until the named actor can complete the basic action and verify the outcome. Start with [current releases](CURRENT-RELEASES.md) and [progress](PROGRESS.md) for Dec 16 verification. The table below includes older baseline entries; use the newer evidence instead where it contradicts the baseline. See [QA](QA.md).
 
 | Area | Essential actions and outcomes | Current disposition |
 |---|---|---|

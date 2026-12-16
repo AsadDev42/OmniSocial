@@ -576,3 +576,26 @@ main figure figcaption{gap:var(--space-3);margin-block-start:var(--space-2);font
   .directory-rail input{margin-block-end:var(--space-3)}
 }
 @media(forced-colors:active){.directory-rail select{appearance:auto}}
+
+/* Features: choose a job before reading the screenshots on a small screen. */
+.feature-guide .detail-intro{
+  align-items:center;grid-template-columns:minmax(0,5fr) minmax(0,6fr);
+  padding-block:clamp(var(--space-6),4vw,var(--space-16));row-gap:var(--space-6);
+}
+.feature-jobs p{color:var(--press-graphite);font-size:var(--text-base);font-weight:600;margin-block-end:var(--space-2)}
+.feature-jobs ol{list-style:none;padding:0;border-block-start:1px solid var(--press-rule)}
+.feature-jobs li{border-block-end:1px solid var(--press-rule)}
+.feature-jobs a{
+  display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);
+  min-block-size:48px;padding:var(--space-2) 2px;
+  font-size:var(--text-read);text-decoration:none;
+}
+.feature-jobs a:hover{background:var(--press-sheet);text-decoration:underline}
+.feature-jobs a::after{
+  content:"";inline-size:7px;block-size:7px;flex:none;margin-inline-end:var(--space-2);
+  border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);
+}
+
+@media(max-width:980px){
+  .feature-guide .detail-intro{grid-template-columns:minmax(0,1fr)}
+}
