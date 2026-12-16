@@ -640,3 +640,39 @@ main figure figcaption{gap:var(--space-3);margin-block-start:var(--space-2);font
   .detail-page .pricing-intro .press-home-link { margin-block:0; }
   .pricing-decision { padding-block:var(--space-3); }
 }
+
+
+/* Compare: put the choice ahead of its product evidence. */
+.detail-page .compare-intro {
+  grid-template-columns:minmax(0,4fr) minmax(0,8fr);
+  align-items:start;
+  gap:var(--space-5) clamp(1rem,5vw,5rem);
+}
+.compare-decisions { min-inline-size:0;padding:0; }
+.compare-decisions h2 { font:600 var(--text-lg)/1.35 var(--press-ui); }
+.compare-decisions .task-index { margin-block-start:var(--space-2); }
+.compare-decisions .task-index div {
+  grid-template-columns:minmax(0,1fr) minmax(0,2.35fr);
+  gap:var(--space-3);
+}
+.compare-decisions .task-index div:first-child { background:none;padding-inline:0; }
+.compare-decisions .task-index div:first-child dd { color:var(--press-graphite); }
+.compare-evidence { display:grid;gap:var(--space-4);min-inline-size:0; }
+@media(min-width:981px) {
+  .compare-page #compare-omni .chapter-content>.compare-evidence {
+    grid-column:2;
+    grid-row:1;
+    align-self:start;
+  }
+}
+@media(max-width:980px) {
+  .detail-page .compare-intro { grid-template-columns:minmax(0,1fr); }
+}
+@media(max-width:650px) {
+  .detail-page .compare-intro { padding-block:var(--space-3) var(--space-5); }
+  .detail-page .compare-intro .press-home-link { margin-block:0; }
+  .compare-decisions .task-index div {
+    grid-template-columns:minmax(0,1fr);
+    gap:var(--space-1);
+  }
+}

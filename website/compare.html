@@ -7,12 +7,12 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Compare social media tools | OmniSocial</title>
-<meta name="description" content="Compare OmniSocial, Buffer, Postly, Metricool and HighLevel by the workflows you need.">
+<meta name="description" content="Compare connected scheduling, inboxes, competitor reports and website publishing with the free OmniSocial browser planner.">
 <meta name="author" content="Asad Farooq — Pixel2Tech">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en_US">
 <meta property="og:title" content="Compare social media tools | OmniSocial">
-<meta property="og:description" content="Compare OmniSocial, Buffer, Postly, Metricool and HighLevel by the workflows you need.">
+<meta property="og:description" content="Compare connected scheduling, inboxes, competitor reports and website publishing with the free OmniSocial browser planner.">
 <meta property="og:url" content="https://asaddev42.github.io/OmniSocial/website/compare.html">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
@@ -24,7 +24,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="OmniSocial week calendar in the browser app, with example social posts.">
 <meta name="twitter:title" content="Compare social media tools | OmniSocial">
-<meta name="twitter:description" content="Compare OmniSocial, Buffer, Postly, Metricool and HighLevel by the workflows you need.">
+<meta name="twitter:description" content="Compare connected scheduling, inboxes, competitor reports and website publishing with the free OmniSocial browser planner.">
 <meta name="twitter:image" content="https://asaddev42.github.io/OmniSocial/website/og.png">
 <meta name="twitter:image:alt" content="OmniSocial week calendar in the browser app, with example social posts.">
 <link rel="sitemap" type="application/xml" href="../sitemap.xml">
@@ -60,22 +60,28 @@
 <a class="btn editorial-open" href="../index.html" aria-label="Open OmniSocial">Open <span>OmniSocial</span><span class="open-short">app</span></a>
 </nav>
 </div></header>
-<main class="wrap detail-page" id="main" tabindex="-1">
-  <div class="detail-intro"><div class="detail-copy">
-    <a class="press-home-link quiet" href="./" aria-label="Back to home">Home</a>
-    <h1>Compare social media tools</h1>
-    <p>Start with the job you need to finish. The right choice for drafting a week of posts may not cover live replies, client approval, or reporting.</p>
-    <a class="btn" href="../index.html">Try the OmniSocial planner</a>
-  </div><figure class="proof-shot detail-shot"><img src="screens/calendar.webp" width="1280" height="900" alt="Calendar in the browser app" fetchpriority="high" decoding="async"><figcaption>The calendar shown is a real feature, not a provider comparison. Example data.</figcaption></figure></div>
+<main class="wrap detail-page compare-page" id="main" tabindex="-1">
+  <div class="detail-intro compare-intro">
+    <div class="detail-copy">
+      <a class="press-home-link quiet" href="./" aria-label="Back to home">Home</a>
+      <h1>Compare social media tools</h1>
+      <p>Pick the tool for the work you need to finish. OmniSocial is free to plan in your browser; connected services can do more.</p>
+      <a class="btn" href="../index.html">Try the OmniSocial planner</a>
+    </div>
+    <section class="compare-decisions" aria-labelledby="compare-tasks">
+      <h2 id="compare-tasks">Choose by task</h2>
+      <dl class="task-index">
+        <div><dt>Schedule posts</dt><dd>Buffer offers a connected queue; Later offers a visual planner. The OmniSocial browser planner saves drafts and planned dates but does not send posts.</dd></div>
+        <div><dt>Handle replies and approvals</dt><dd>Check Hootsuite for a shared inbox and Postly for approvals across publishing workflows. The OmniSocial browser inbox is a manual log; team approvals require a separate server.</dd></div>
+        <div><dt>Track competitors</dt><dd>Metricool tracks supported competitor profiles. OmniSocial saves observations and sources you enter; it does not retrieve private reach.</dd></div>
+        <div><dt>Publish a site or funnel</dt><dd>HighLevel publishes hosted pages. OmniSocial’s browser builder exports files you host separately.</dd></div>
+      </dl>
+    </section>
+  </div>
   <nav class="chapter-index" aria-label="On this page"><b>On this page</b><a href="#compare-options">Other tools</a><a href="#compare-omni">OmniSocial</a></nav>
-  <section class="chapter" aria-labelledby="compare-options">
-    <h2 id="compare-options">Where other tools fit</h2>
+  <section class="chapter" id="compare-options" aria-labelledby="compare-options-title">
+    <h2 id="compare-options-title">Where other tools fit</h2>
     <div class="chapter-content">
-    <dl class="task-index">
-      <div><dt>Schedule posts</dt><dd>Consider Buffer for a connected queue or Later for a visual planner. With OmniSocial, free drafts and dates stay in the browser; direct delivery requires separate setup.</dd></div>
-      <div><dt>Route replies or approvals</dt><dd>Check Hootsuite for a shared inbox and plan-based approvals. In OmniSocial, the browser inbox is a manual log and account verification or team approvals need additional services.</dd></div>
-      <div><dt>Report on competitors</dt><dd>Consider Metricool for supported account metrics. OmniSocial saves the observations and sources you enter; it does not retrieve private reach on your behalf.</dd></div>
-    </dl>
     <ul class="steps">
       <li data-comparison="buffer"><b>Buffer:</b> Try it if your main job is managing scheduled drafts in a calendar. <a href="https://support.buffer.com/en-us/articles/saving-and-scheduling-draft-posts-CBLXg1yFXp">Buffer’s draft scheduling guide</a>.</li>
       <li data-comparison="later"><b>Later:</b> A strong match for visual planning, Instagram-first content, and Link in Bio. Check what your plan and account type allow. <a href="https://later.com/pricing/">Later’s plans and feature list</a>.</li>
@@ -87,17 +93,23 @@
     <p class="body">These comparisons describe workflows, not plan prices or guarantees. Check the provider’s current plans, channel permissions, and limits before migrating.</p>
     </div>
   </section>
-  <section class="chapter chapter-spread" aria-labelledby="compare-omni">
-    <h2 id="compare-omni">Where OmniSocial fits today</h2>
+  <section class="chapter chapter-spread" id="compare-omni" aria-labelledby="compare-omni-title">
+    <h2 id="compare-omni-title">Where OmniSocial fits today</h2>
     <div class="chapter-content">
     <div class="body">
       <p>Use the browser planner to prepare and preview posts without connecting a provider. You can keep working locally and copy the final post into the destination yourself. Need direct publishing? Check the <a href="platforms.html">platform and provider requirements</a> before relying on delivery.</p>
       <p>The app records inbox replies manually, offers separate WhatsApp setup, and can store dated analytics records. It does not claim verified live delivery, a live cross-network unified inbox, comparable private competitor reach, or hosted funnels in the browser planner.</p>
     </div>
-    <figure class="platform-account-example">
-      <img src="platform-accounts.webp" width="870" height="700" loading="lazy" decoding="async" alt="The OmniSocial Social accounts screen with two fictional accounts marked Not connected">
-      <figcaption>Actual workspace. A saved account is not the same as a verified provider connection.</figcaption>
-    </figure>
+    <div class="compare-evidence">
+      <figure class="proof-shot">
+        <img src="screens/calendar.webp" width="1280" height="900" alt="Calendar in the OmniSocial browser planner with example posts on planned dates" loading="lazy" decoding="async">
+        <figcaption>Plan dates in the calendar. A planned date does not send a post.</figcaption>
+      </figure>
+      <figure class="platform-account-example">
+        <img src="platform-accounts.webp" width="870" height="700" loading="lazy" decoding="async" alt="The OmniSocial Social accounts screen with two fictional accounts marked Not connected">
+        <figcaption>Actual workspace. A saved account is not the same as a verified provider connection.</figcaption>
+      </figure>
+    </div>
     </div>
   </section>
   <div class="next-step">

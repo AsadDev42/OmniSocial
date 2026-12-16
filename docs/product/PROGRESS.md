@@ -1,5 +1,11 @@
 # OmniSocial progress
 
+## Dec 16: Compare by the job, before the product image
+
+- Compare starts with what a visitor needs to do: schedule posts, handle replies and approvals, track competitors, or publish a site. These describe current workable choices, not provider parity.
+- Real Calendar and Accounts screenshots now sit beside the OmniSocial explanation. Six named alternative tools keep their official references; the page does not promise live provider capabilities in the browser planner.
+- [Entry-choice QA](QA-ENTRY-CHOICES.md) documents the product route and browser check.
+
 ## Dec 16: One Add account editor in the Social accounts directory
 
 - The directory uses one Add account action. Its editor includes all 19 platforms, handle, and optional exact HTTPS profile URL. Success returns to the specific account; cancellation returns to the button.
