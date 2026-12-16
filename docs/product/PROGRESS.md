@@ -1,5 +1,10 @@
 # OmniSocial progress
 
+## Dec 16: Rehearse the backend with the scheduler off
+
+- Start the real Express/SQLite API with `OMNI_SCHEDULER_MODE=off` to check an isolated database without running scheduled publishing or renewal. Health reports the mode. Invalid mode stops before opening SQLite; absent mode preserves existing scheduling.
+- The production entry point was tested using a disposable DB and no provider key: the same synthetic Ready item had no queue activity while off, and was recorded as manual fallback when restarted in default mode. This does not change the hosted configuration.
+
 ## Dec 16: Analytics compares the preceding 7 or 30 days
 
 - Select an exact Analytics account or platform total to compare its latest in-range record with the latest matching same-source record in the previous equal-length window. The view shows both dates, zero versus missing and underlying 7-day snapshot semantics; it does not invent unavailable metrics.

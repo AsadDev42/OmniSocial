@@ -17,15 +17,20 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
   process.exit(1);
 }
 const host = process.env.HOST || '127.0.0.1';
+const schedulerMode = String(process.env.OMNI_SCHEDULER_MODE ?? '').trim() || 'active';
+if (!['active', 'off'].includes(schedulerMode)) {
+  console.error('OMNI_SCHEDULER_MODE must be active or off.');
+  process.exit(1);
+}
 const db = openDb();
-const app = createApp(db);
+const app = createApp(db, { schedulerMode });
 const { loadKey } = require('./crypto-box');
 const tokenKey = loadKey(null, process.env.JWT_SECRET);
 // Cycle 17 (462): scheduler tab shuru hota hai jab server asal mein sun
 // raha ho, port busy ho to publish round pehle nahi chal jata
 let schedulerTimer = null;
 const server = app.listen(port, host, () => {
-  schedulerTimer = startScheduler(db, 60 * 1000, { key: tokenKey });
+  if (schedulerMode === 'active') schedulerTimer = startScheduler(db, 60 * 1000, { key: tokenKey });
   console.log(`OmniSocial backend chal raha hai: http://${host}:${port}`);
 });
 // Cycle 11 (313): port pehle se istemal mein ho to lamba stack nahi,

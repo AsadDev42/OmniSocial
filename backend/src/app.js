@@ -1074,7 +1074,7 @@ function createApp(db, options = {}) {
       db.prepare('SELECT 1').get();
       // Issue 167: public health mein sirf haal, andar ki ghalti ki tafseel nahi
       const s = getSchedulerState();
-      const scheduler = { running: s.running, started_at: s.started_at,
+      const scheduler = { mode: options.schedulerMode ?? 'not_managed_here', running: s.running, started_at: s.started_at,
         last_run_at: s.last_run_at, last_results: s.last_results, has_error: Boolean(s.last_error) };
       res.json({ ok: true, service: 'omnisocial-backend', db: true, scheduler });
     } catch {
