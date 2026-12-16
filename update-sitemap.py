@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Sitemap dobara banao: lastmod har file ki asal tabdeeli wali tareekh se.
 Chalao: python3 update-sitemap.py  (release se pehle)"""
-import datetime, pathlib
+import datetime, pathlib, subprocess
 R = pathlib.Path(__file__).parent
 PAGES = [("website/", "website/index.html", "weekly", "1.0"),
          ("website/features.html", "website/features.html", "monthly", "0.7"),
@@ -16,9 +16,28 @@ PAGES = [("website/", "website/index.html", "weekly", "1.0"),
          ("help.html", "help.html", "monthly", "0.6"),
          ("privacy.html", "privacy.html", "monthly", "0.3"),
          ("terms.html", "terms.html", "monthly", "0.3")]
+
+def page_lastmod(rel_file: str) -> str:
+    try:
+        dirty = subprocess.run(
+            ["git", "status", "--porcelain", "--", rel_file],
+            cwd=R, capture_output=True, text=True, check=False, timeout=5,
+        )
+        if dirty.returncode == 0 and dirty.stdout.strip():
+            return datetime.date.fromtimestamp((R / rel_file).stat().st_mtime).isoformat()
+        res = subprocess.run(
+            ["git", "log", "-1", "--format=%cs", "--", rel_file],
+            cwd=R, capture_output=True, text=True, check=False, timeout=5,
+        )
+        if res.returncode == 0 and len(res.stdout.strip()) == 10:
+            return res.stdout.strip()
+    except OSError:
+        pass
+    return datetime.date.fromtimestamp((R / rel_file).stat().st_mtime).isoformat()
+
 rows = []
 for loc, file, freq, pri in PAGES:
-    mtime = datetime.date.fromtimestamp((R / file).stat().st_mtime).isoformat()
+    mtime = page_lastmod(file)
     rows.append(f"  <url>\n    <loc>https://asaddev42.github.io/OmniSocial/{loc}</loc>\n"
                 f"    <lastmod>{mtime}</lastmod>\n    <changefreq>{freq}</changefreq>\n"
                 f"    <priority>{pri}</priority>\n  </url>")

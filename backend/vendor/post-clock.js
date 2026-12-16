@@ -16,6 +16,7 @@
   }
   function classify(date,time,zone){
     time=time||"09:00";
+    if(typeof zone!=="string"||!zone.trim()||zone!==zone.trim())return {kind:"invalid",instants:[]};
     const key=date+"|"+time+"|"+zone;
     if(cache.has(key))return cache.get(key);
     const value=String(date)+"T"+String(time)+":00.000Z";

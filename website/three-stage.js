@@ -3991,8 +3991,8 @@ void main() {
 `)+`
 `+p);let b=v+m+a,M=v+p+o,C=Gh(s,s.VERTEX_SHADER,b),E=Gh(s,s.FRAGMENT_SHADER,M);s.attachShader(y,C),s.attachShader(y,E),t.index0AttributeName!==void 0?s.bindAttribLocation(y,0,t.index0AttributeName):t.morphTargets===!0&&s.bindAttribLocation(y,0,"position"),s.linkProgram(y);function I(R){if(i.debug.checkShaderErrors){let O=s.getProgramInfoLog(y)||"",V=s.getShaderInfoLog(C)||"",H=s.getShaderInfoLog(E)||"",z=O.trim(),B=V.trim(),F=H.trim(),ae=!0,ie=!0;if(s.getProgramParameter(y,s.LINK_STATUS)===!1)if(ae=!1,typeof i.debug.onShaderError=="function")i.debug.onShaderError(s,y,C,E);else{let xe=Wh(s,C,"vertex"),ge=Wh(s,E,"fragment");Ye("THREE.WebGLProgram: Shader Error "+s.getError()+" - VALIDATE_STATUS "+s.getProgramParameter(y,s.VALIDATE_STATUS)+`
 
-Material Name: `+R.name+`
-Material Type: `+R.type+`
+Material Name: `+P.name+`
+Material Type: `+P.type+`
 
 Program Info Log: `+z+`
 `+xe+`
