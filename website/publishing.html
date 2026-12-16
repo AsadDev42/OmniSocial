@@ -7,12 +7,12 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Publishing | OmniSocial</title>
-<meta name="description" content="Understand manual publishing and the optional provider setup.">
+<meta name="description" content="Prepare a post in Compose, copy it from Queue and record publication after posting. See what direct delivery requires.">
 <meta name="author" content="Asad Farooq — Pixel2Tech">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en_US">
 <meta property="og:title" content="Publishing | OmniSocial">
-<meta property="og:description" content="Understand manual publishing and the optional provider setup.">
+<meta property="og:description" content="Prepare a post in Compose, copy it from Queue and record publication after posting. See what direct delivery requires.">
 <meta property="og:url" content="https://asaddev42.github.io/OmniSocial/website/publishing.html">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
@@ -24,7 +24,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="OmniSocial week calendar in the browser app, with example social posts.">
 <meta name="twitter:title" content="Publishing | OmniSocial">
-<meta name="twitter:description" content="Understand manual publishing and the optional provider setup.">
+<meta name="twitter:description" content="Prepare a post in Compose, copy it from Queue and record publication after posting. See what direct delivery requires.">
 <meta name="twitter:image" content="https://asaddev42.github.io/OmniSocial/website/og.png">
 <meta name="twitter:image:alt" content="OmniSocial week calendar in the browser app, with example social posts.">
 <link rel="sitemap" type="application/xml" href="../sitemap.xml">
@@ -60,25 +60,34 @@
 <a class="btn editorial-open" href="../index.html" aria-label="Open OmniSocial">Open <span>OmniSocial</span><span class="open-short">app</span></a>
 </nav>
 </div></header>
-<main class="wrap detail-page" id="main" tabindex="-1">
-  <div class="detail-intro"><div class="detail-copy">
-    <a class="press-home-link quiet" href="./" aria-label="Back to home">Home</a>
-    <h1>How publishing works</h1>
-    <p>Plan in OmniSocial. Publish manually, or configure a supported provider separately.</p>
-    <a class="btn" href="../index.html">Open OmniSocial</a>
-  </div><figure class="proof-shot detail-shot"><img src="screens/queue.webp" width="1280" height="900" alt="Posts in the Queue" fetchpriority="high" decoding="async"><figcaption>A ready post in OmniSocial is not proof that it was published. Example data.</figcaption></figure></div>
-  <nav class="chapter-index" aria-label="On this page"><b>On this page</b><a href="#manual-first">Publish by hand</a><a href="#mcp">Provider setup</a></nav>
-  <section class="chapter" aria-labelledby="manual-first">
-    <h2 id="manual-first">Post from the free planner</h2>
+<main class="wrap detail-page publishing-guide" id="main" tabindex="-1">
+  <div class="detail-intro">
+    <div class="detail-copy">
+      <h1>How publishing works</h1>
+      <p>Use OmniSocial to prepare a post, then publish it yourself. If you want posts to go out automatically, set up a server and verify an account with a supported provider.</p>
+    </div>
+  </div>
+  <nav class="chapter-index" aria-label="On this page">
+    <b>Choose how to publish</b>
+    <a href="#manual-first">Publish by hand</a>
+    <a href="#mcp">Provider setup</a>
+  </nav>
+  <section class="chapter chapter-spread" aria-labelledby="manual-first">
+    <h2 id="manual-first" tabindex="-1">Post from the free planner</h2>
     <div class="chapter-content">
-    <ol class="steps">
-      <li>Open OmniSocial and choose <b>Use local planner</b>. In <a href="../index.html#accounts">Social accounts</a>, choose <b>Add account</b> and save your platform and handle. The entry is local, not a connected account. Open <a href="../index.html#composer">Compose</a>, choose that account and save a draft. Set a date if you want it on your calendar.</li>
-      <li>When it’s due, find the post in your queue. Copy the caption and open the original media on this device.</li>
-      <li>Publish in the destination app. Check the post there before you mark it posted here.</li>
-    </ol>
+      <ol class="steps publishing-steps">
+        <li><h3>Write the post</h3><p><a href="../index.html#composer">Open Compose</a> and choose <b>Use local planner</b> if prompted. Select your platform. If no account is listed, choose <b>Add account</b> and save a handle. This labels posts on this device. It doesn’t connect the account.</p></li>
+        <li><h3>Set it to Ready</h3><p>Check the caption and media, choose the date and time, and set <b>Status</b> to <b>Ready</b>. Select <b>Add to queue</b>. If you already saved a draft, use <b>Edit</b> on that post to set its date and status, then save. Ready means prepared, not sent.</p></li>
+        <li><h3>Copy the post to the social app</h3><p><a href="../index.html#queue">Open Queue</a> and find the post under <b>Ready</b>. Use <b>Copy caption</b> and, if present, <b>Copy first comment</b>. If shown, use <b>Open media link</b> or <b>Download media</b>. For a carousel, use <b>Open carousel media</b> and keep the slide order.</p></li>
+        <li><h3>Record it after posting</h3><p>Publish in the social app. Check it on the intended account before returning to Queue and choosing <b>Mark as posted</b>. Confirm to record the publication locally. If delivery is unconfirmed, check the account before trying again.</p></li>
+      </ol>
+      <figure class="proof-shot">
+        <img src="screens/queue.webp" width="1280" height="900" loading="lazy" decoding="async" alt="The OmniSocial Queue with sample posts and their statuses">
+        <figcaption>The Queue shows which sample posts are ready or still drafts. Publishing by hand happens in the social app.</figcaption>
+      </figure>
     </div>
   </section>
-  <section class="chapter" id="mcp">
+  <section class="chapter" id="mcp" tabindex="-1">
     <h2>Optional publishing setup</h2>
     <div class="chapter-content">
     <div class="body">

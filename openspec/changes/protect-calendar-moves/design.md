@@ -1,0 +1,1 @@
+Reuse the Personal Queue comparison and feedback from individual and selected status actions. Keep the Calendar’s current item identity, date, history and status checks. Read the saved queue after any confirmation and before mutating the date or history. Reject conflicts rather than merge or claim an atomic cross-tab lock.

@@ -1,5 +1,11 @@
 # OmniSocial progress
 
+## Dec 16: Safer Calendar moves and a usable manual publishing guide
+
+- Dragging a Personal Calendar post to another date, confirming an overdue move, and undoing an earlier move now leave a second tab’s newer saved edits alone. The Calendar layout, status, and controls stay the same. Reload before retrying an outdated move.
+- The public Publishing guide puts manual and provider paths before the screenshot. Its actual local journey is Compose, set Ready, Queue, copy, then Mark as posted only after checking the result in the destination. On a 320px phone, the first Compose link moved up from y1063 to y564.
+- Browser evidence: `scripts/qa_calendar_move_conflict.py` and `scripts/qa_publishing_guide.py`, including clipboard, safe cancel, reload and no real outbound delivery. No hosted accounts, permissions, or provider setup changed.
+
 ## Dec 16: Contacts preserves typed details until a save succeeds
 
 - Add contact now keeps typed details and shows an inline reason when browser storage cannot read or save them. At 2,000 contacts it refuses a new entry without dropping another contact; a match can still update the existing record.

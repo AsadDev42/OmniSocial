@@ -3689,6 +3689,7 @@ function wireCalDrag(){
       if(oldStatus==="ready"&&postDueMs({...p,date:target})<=Date.now()
         &&!(await askConfirm("This time has passed. Moving this ready post makes it due immediately. Change the date?",{safeDefault:true})))return; /* Cycle 28 (730) */
       if(posts.find(x=>x.id===id)!==p||p.date!==oldDate||p.status!==oldStatus)return;
+      if(!personalQueueWriteAllowed())return;
       const oldHistory=p.history;
       p.history=[...(p.history||[])];
       p.date=target; /* Cycle 24 (649): moving a date must not change readiness. */
@@ -3699,6 +3700,7 @@ function wireCalDrag(){
       toast("Date moved to "+target+". Status stays "+STATUS_LABEL[oldStatus]+".",()=>{
         if(posts.find(x=>x.id===id)!==p||p.date!==target||p.history!==movedHistory||p.status!==oldStatus)
           return toast("The post changed after the move. Open it to choose a date.");
+        if(!personalQueueWriteAllowed({undo:true}))return;
         p.date=oldDate;p.history=oldHistory;
         if(store.set("sm-posts",posts)){renderCal();renderPosts();renderDash();}
         else{p.date=target;p.history=movedHistory;}

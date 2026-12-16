@@ -736,3 +736,12 @@ main figure figcaption{gap:var(--space-3);margin-block-start:var(--space-2);font
     object-position:center 82%;
   }
 }
+
+/* Put the manual steps and setup choice ahead of the supporting Queue image. */
+.publishing-guide .detail-intro{
+  grid-template-columns:minmax(0,1fr);padding-block:var(--space-6);
+}
+.publishing-guide .detail-intro h1{max-inline-size:none;margin-block-end:var(--space-3)}
+.publishing-guide .detail-intro p{margin:0;max-inline-size:54ch}
+.publishing-guide .publishing-steps li{margin-block-end:var(--space-4)}
+.publishing-steps h3{color:var(--press-ink);margin-block-end:var(--space-1)}
