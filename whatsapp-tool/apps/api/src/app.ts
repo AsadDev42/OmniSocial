@@ -147,7 +147,7 @@ export function buildApp(deps: AppDeps): BuiltApp {
     orders,
     deps.config,
     async (conversationId, body) => {
-      await inbox.sendMessage(conversationId, body);
+      await inbox.sendMessage(conversationId, body, { preserveBotMuted: true });
     },
   );
   // Phase 4 AI layer: provider bundle (fixture or HTTP skeleton, selected by

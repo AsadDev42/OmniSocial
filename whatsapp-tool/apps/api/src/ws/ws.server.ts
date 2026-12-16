@@ -99,7 +99,8 @@ export class WsHub {
         for (const proto of protocols) {
           if (!proto.startsWith("wat.auth.") && !proto.startsWith("bearer.")) return proto;
         }
-        return protocols.values().next().value ?? false;
+        // Never echo bearer/auth subprotocol tokens back in the HTTP 101 header.
+        return false;
       },
     });
     this.wss.on("connection", (socket, request) => {
@@ -145,7 +146,11 @@ export class WsHub {
 
   close(): void {
     this.unsubscribe?.();
-    for (const client of this.clients) client.close();
+    for (const client of this.clients) {
+      client.close();
+      client.terminate();
+    }
+    this.clients.clear();
     this.wss.close();
   }
 }

@@ -280,7 +280,11 @@
   }
   function persistSavedReplies(items) {
     savedReplies = items.slice(0, 100);
-    try { localStorage.setItem(SAVED_REPLIES_KEY, JSON.stringify(savedReplies)); } catch {}
+    try {
+      const raw = JSON.stringify(savedReplies);
+      localStorage.setItem(SAVED_REPLIES_KEY, raw);
+      window.recordBackupBaselineKey?.(SAVED_REPLIES_KEY, raw);
+    } catch {}
   }
 
   function loadThreadMeta() {
@@ -290,7 +294,11 @@
     } catch { return {}; }
   }
   function saveThreadMeta() {
-    try { localStorage.setItem(THREAD_META_KEY, JSON.stringify(threadMetaMap)); } catch {}
+    try {
+      const raw = JSON.stringify(threadMetaMap);
+      localStorage.setItem(THREAD_META_KEY, raw);
+      window.recordBackupBaselineKey?.(THREAD_META_KEY, raw);
+    } catch {}
   }
   function getConvMeta(convId) {
     const entry = threadMetaMap[convId];
@@ -404,7 +412,9 @@
   }
   function saveLocalThreads(items) {
     try {
-      localStorage.setItem(LOCAL_KEY, JSON.stringify(items.slice(0, MAX_LOCAL_THREADS)));
+      const raw = JSON.stringify(items.slice(0, MAX_LOCAL_THREADS));
+      localStorage.setItem(LOCAL_KEY, raw);
+      window.recordBackupBaselineKey?.(LOCAL_KEY, raw);
       return true;
     } catch {
       return false;
@@ -1280,13 +1290,13 @@
       notify(nextPaused ? "Test takeover saved in this browser." : "Test takeover ended.");
       return;
     }
-    const ctx = auth(), threadId = selected;
+    const ctx = auth(), threadId = selected, reqEpoch = epoch, reqThreadEpoch = threadEpoch, reqRoute = route();
     takeoverBtn.disabled = true;
     try {
-      const data = await beFetch(route() + "/" + encodeURIComponent(threadId) + "/takeover", {
+      const data = await beFetch(reqRoute + "/" + encodeURIComponent(threadId) + "/takeover", {
         method: "POST", body: JSON.stringify({ paused: nextPaused })
       });
-      if (!authorized(ctx) || selected !== threadId) return;
+      if (epoch !== reqEpoch || threadEpoch !== reqThreadEpoch || localMode || route() !== reqRoute || !authorized(ctx) || selected !== threadId) return;
       activeMeta.humanTakeover = Boolean(data.humanTakeover);
       const row = rows.find(r => r.id === selected);
       if (row) row.humanTakeover = row.botMuted = activeMeta.humanTakeover;
@@ -1294,9 +1304,11 @@
       renderConversationList();
       notify(activeMeta.humanTakeover ? "You took over. Bot replies are paused." : "Automation resumed");
     } catch (e) {
-      if (authorized(ctx) && selected === threadId) notify(e?.message || "Couldn't update takeover status");
+      if (epoch === reqEpoch && threadEpoch === reqThreadEpoch && !localMode && route() === reqRoute && authorized(ctx) && selected === threadId) {
+        notify(e?.message || "Couldn't update takeover status");
+      }
     } finally {
-      takeoverBtn.disabled = false;
+      if (epoch === reqEpoch && threadEpoch === reqThreadEpoch && !localMode) takeoverBtn.disabled = false;
     }
   });
 
@@ -1609,12 +1621,13 @@
 
     const path = route() + "/" + encodeURIComponent(row.id);
     const opened = loadedThread;
+    const submittedTemplate = tplSel.value;
     pendingReplies.add(path);
     sendButton.disabled = true;
     sendButton.textContent = "Sending…";
     try {
       const receipt = await beFetch(path + "/reply", {
-        method: "POST", body: JSON.stringify({ body, mode, templateName: tplSel.value })
+        method: "POST", body: JSON.stringify({ body, mode, templateName: submittedTemplate })
       });
       if (opened !== loadedThread || !currentThread(row)) return;
       if (receipt?.conversationId !== row.id || receipt.mode !== mode ||
@@ -1623,11 +1636,12 @@
         notify("Reply not confirmed. Refresh the conversation before trying again.");
         return;
       }
-      if (replyText.value.trim() === body && !tplSel.value) {
+      if (replyText.value.trim() === body && tplSel.value === submittedTemplate) {
         saveServerDraft(row.id, "");
         replyText.value = "";
-        await showThread(row, false);
+        if (submittedTemplate) tplSel.value = "";
       }
+      await showThread(row, false);
       if (!localMode && selected === row.id && rows.includes(row) && authorized(opened.auth)) {
         notify(receipt.dryRun ? "Test reply recorded. No WhatsApp message was sent." : receipts[receipt.status]);
       }
@@ -1650,15 +1664,27 @@
   logContactBtn.addEventListener("click", () => {
     const row = rows.find(r => r.id === selected);
     if (!row || !window.OmniContacts) { notify("Contacts isn't ready yet. Try again in a moment."); return; }
-    window.OmniContacts.upsert({
+    const payload = {
       name: name(row),
       phone: row.phone || "",
       channel: "WhatsApp Business",
       source: "WhatsApp Inbox",
       stage: "lead",
       note: "Linked from WhatsApp (" + (row.assignee ? "assigned to " + row.assignee : "unassigned") + ")"
-    });
-    notify("Saved to Contacts");
+    };
+    if (typeof window.OmniContacts.saveManualSource === "function") {
+      const outcome = window.OmniContacts.saveManualSource(payload);
+      if (!outcome?.ok) {
+        notify(outcome?.reason === "capacity"
+          ? "Contacts has reached the 2,000 contact limit. Delete an older contact before adding another."
+          : "Could not save to Contacts. Check browser storage and try again.");
+        return;
+      }
+      notify("Saved to Contacts");
+      return;
+    }
+    const saved = window.OmniContacts.upsert(payload);
+    notify(saved ? "Saved to Contacts" : "Could not save to Contacts. Check browser storage and try again.");
   });
 
   refresh.addEventListener("click", () => picker.value ? fetchList(selected) : enter());

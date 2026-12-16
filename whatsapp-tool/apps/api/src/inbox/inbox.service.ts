@@ -4,6 +4,7 @@
 // Outbound: owner reply -> adapter send -> stored with the engine id ->
 // status webhooks move it sent -> delivered -> read.
 
+import { randomBytes } from "node:crypto";
 import type { Conversation, MessageStatus, WhatsAppMessage, WsEvent } from "@wat/shared";
 import { HttpError } from "../lib/http-error";
 import type { Repositories } from "../db/repositories";
@@ -47,6 +48,10 @@ export class InboxService {
     await this.repos.contacts.upsertByWaId(event.from, event.profileName);
     const conversation = await this.repos.conversations.upsertByWaId(event.from, event.profileName);
 
+    const tsMs = Number.isFinite(event.timestamp) ? event.timestamp * 1000 : NaN;
+    const safeIso = Number.isFinite(tsMs) && Math.abs(tsMs) <= 8.64e15
+      ? new Date(tsMs).toISOString()
+      : new Date().toISOString();
     const message: WhatsAppMessage = {
       id: event.messageId,
       conversationId: conversation.id,
@@ -57,7 +62,7 @@ export class InboxService {
       mimeType: event.mimeType,
       filename: event.filename,
       status: "received",
-      timestamp: new Date(event.timestamp * 1000).toISOString(),
+      timestamp: safeIso,
     };
     const { created } = await this.repos.messages.createIfAbsent(message);
     if (!created) {
@@ -69,7 +74,7 @@ export class InboxService {
     const updated = await this.repos.conversations.update(conversation.id, {
       lastMessageAt: message.timestamp,
       unreadCount: conversation.unreadCount + 1,
-      state: "awaiting_owner",
+      state: conversation.botMuted ? "handed_to_owner" : "awaiting_owner",
     });
     this.events.broadcast({ type: "message.created", payload: message });
     if (updated) this.events.broadcast({ type: "conversation.updated", payload: updated });
@@ -122,6 +127,18 @@ export class InboxService {
     return this.whatsapp.name;
   }
 
+  private async persistOutboundMessage(message: WhatsAppMessage): Promise<WhatsAppMessage> {
+    let result = await this.repos.messages.createIfAbsent(message);
+    if (!result.created && this.whatsapp.name === "stub") {
+      const unique: WhatsAppMessage = {
+        ...message,
+        id: `stub-msg-${randomBytes(4).toString("hex")}-${Date.now()}`,
+      };
+      result = await this.repos.messages.createIfAbsent(unique);
+    }
+    return result.message;
+  }
+
   /** Sends an owner reply through the engine adapter and stores it. */
   async sendMessage(
     conversationId: string,
@@ -140,7 +157,7 @@ export class InboxService {
       status: "sent",
       timestamp: new Date().toISOString(),
     };
-    const { message: stored } = await this.repos.messages.createIfAbsent(message);
+    const stored = await this.persistOutboundMessage(message);
     const keepMuted = Boolean(options?.preserveBotMuted && conversation.botMuted);
     const updated = await this.repos.conversations.update(conversation.id, {
       lastMessageAt: message.timestamp,
@@ -182,7 +199,7 @@ export class InboxService {
       status: "sent",
       timestamp: new Date().toISOString(),
     };
-    const { message: stored } = await this.repos.messages.createIfAbsent(message);
+    const stored = await this.persistOutboundMessage(message);
     const keepMuted = Boolean(input.preserveBotMuted && conversation.botMuted);
     const updated = await this.repos.conversations.update(conversation.id, {
       lastMessageAt: message.timestamp,
@@ -199,7 +216,11 @@ export class InboxService {
    * replies: TTS output is uploaded through the adapter, then sent here)
    * and stores it in the thread like any other outbound message.
    */
-  async sendAudioMessage(conversationId: string, mediaId: string): Promise<WhatsAppMessage | null> {
+  async sendAudioMessage(
+    conversationId: string,
+    mediaId: string,
+    options?: { preserveBotMuted?: boolean },
+  ): Promise<WhatsAppMessage | null> {
     const conversation = await this.repos.conversations.findById(conversationId);
     if (!conversation) return null;
     const result = await this.whatsapp.sendAudio({ to: conversation.waId, mediaId, voice: true });
@@ -214,11 +235,12 @@ export class InboxService {
       status: "sent",
       timestamp: new Date().toISOString(),
     };
-    const { message: stored } = await this.repos.messages.createIfAbsent(message);
+    const stored = await this.persistOutboundMessage(message);
+    const keepMuted = Boolean(options?.preserveBotMuted && conversation.botMuted);
     const updated = await this.repos.conversations.update(conversation.id, {
       lastMessageAt: message.timestamp,
-      state: "awaiting_customer",
-      ...(conversation.botMuted ? { botMuted: false } : {}),
+      state: keepMuted ? "handed_to_owner" : "awaiting_customer",
+      ...(!keepMuted && conversation.botMuted ? { botMuted: false } : {}),
     });
     this.events.broadcast({ type: "message.created", payload: stored });
     if (updated) this.events.broadcast({ type: "conversation.updated", payload: updated });
@@ -237,7 +259,11 @@ export class InboxService {
     if (conversation.botMuted === muted) return conversation;
     const updated = await this.repos.conversations.update(conversationId, {
       botMuted: muted,
-      ...(muted ? { state: "handed_to_owner" as const } : {}),
+      ...(muted
+        ? { state: "handed_to_owner" as const }
+        : conversation.state === "handed_to_owner"
+          ? { state: "open" as const }
+          : {}),
     });
     if (updated) this.events.broadcast({ type: "conversation.updated", payload: updated });
     return updated;

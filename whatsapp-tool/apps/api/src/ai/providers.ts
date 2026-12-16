@@ -277,10 +277,13 @@ type FetchLike = (
     method?: string;
     headers?: Record<string, string>;
     body?: string | FormData;
+    signal?: AbortSignal;
+    redirect?: "error" | "follow" | "manual";
   },
 ) => Promise<{
   ok: boolean;
   status: number;
+  body?: { cancel(): Promise<unknown> } | null;
   json(): Promise<unknown>;
   text(): Promise<string>;
   arrayBuffer(): Promise<ArrayBuffer>;
@@ -335,8 +338,11 @@ export class HttpAiProviders
         ...(typeof init.body === "string" ? { "Content-Type": "application/json" } : {}),
       },
       body: init.body,
+      redirect: "error",
+      signal: AbortSignal.timeout(15_000),
     });
     if (!res.ok) {
+      await res.body?.cancel().catch(() => undefined);
       // Status and path only: never the key, headers or response secrets.
       throw new Error(`AI provider request failed: ${init.method ?? "POST"} ${path} -> HTTP ${res.status}`);
     }

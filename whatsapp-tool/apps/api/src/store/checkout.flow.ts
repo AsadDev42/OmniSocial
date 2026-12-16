@@ -384,18 +384,30 @@ export class CheckoutFlowService {
       await this.send(session.conversationId, "Aap ka cart khali hai, is liye order place nahi ho saka. Dobara shuru karne ke liye SHOP likhein.");
       return true;
     }
-    const order = await this.orders.createOrder({
-      waId: session.waId,
-      conversationId: session.conversationId,
-      customerName: session.customerName ?? "Customer",
-      deliveryAddress: session.deliveryAddress,
-      items: cart.items.map((i) => ({
-        productId: i.productId,
-        variantSku: i.variantSku,
-        quantity: i.quantity,
-      })),
-      source: "whatsapp-flow",
-    });
+    let order;
+    try {
+      order = await this.orders.createOrder({
+        waId: session.waId,
+        conversationId: session.conversationId,
+        customerName: session.customerName ?? "Customer",
+        deliveryAddress: session.deliveryAddress,
+        items: cart.items.map((i) => ({
+          productId: i.productId,
+          variantSku: i.variantSku,
+          quantity: i.quantity,
+        })),
+        source: "whatsapp-flow",
+      });
+    } catch (err) {
+      session.state = "browsing";
+      await this.save(session);
+      const reason = err instanceof Error && err.message ? err.message : "An item in your cart is currently unavailable.";
+      await this.send(
+        session.conversationId,
+        `Order abhi place nahi ho saka: ${reason} Dobara catalogue dekhne ke liye SHOP likhein.`,
+      );
+      return true;
+    }
     await this.carts.clear(session.conversationId, session.waId);
     session.state = "done";
     await this.save(session);

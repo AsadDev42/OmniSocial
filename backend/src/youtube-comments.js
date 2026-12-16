@@ -102,7 +102,10 @@ function registerYouTubeComments(app, { requireAuth, limit, env = process.env, f
   };
   const respondProviderFailure = async (res, response) => {
     let body;
-    try { body = await boundedJson(response); } catch { /* status remains usable without a diagnostic body */ }
+    try { body = await boundedJson(response); } catch (err) {
+      if (err?.name === 'TimeoutError' || err?.name === 'AbortError') throw err;
+      /* status remains usable without a diagnostic body */
+    }
     return fail(res, ...providerError(response.status, body));
   };
   app.get(PATH, requireAuth, (req, res, next) => {

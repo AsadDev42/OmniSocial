@@ -257,7 +257,7 @@ function parsePublishResponse(text, { confirmDelivery = false } = {}) {
   // mana jata tha. Asal result object ya ok/success true lazmi hai.
   if (falseLike(payload.ok) || falseLike(payload.success)
       || falseLike(payload.published) || falseLike(payload.posted)) { // Cycle 32 (804)
-    return { ok: false, detail: 'BulkPublish returned a failure. Publication was not confirmed.' };
+    return { ok: false, code: 'provider_error', detail: 'BulkPublish returned a failure. Publication was not confirmed.' };
   }
   // Cycle 14 (374): result ke andar ok:false / status:failed bhi
   // nakami hai, sirf bahar wala ok dekhna kaafi nahi tha
@@ -265,7 +265,7 @@ function parsePublishResponse(text, { confirmDelivery = false } = {}) {
       && (falseLike(result.ok) || falseLike(result.success)
         || falseLike(result.published) || falseLike(result.posted) // Cycle 32 (804)
         || ['failed', 'error', 'rejected'].includes(String(result.status || '').toLowerCase()))) {
-    return { ok: false, detail: 'BulkPublish returned a failure. Publication was not confirmed.' };
+    return { ok: false, code: 'provider_error', detail: 'BulkPublish returned a failure. Publication was not confirmed.' };
   }
   // Cycle 18 (484): scheduled/pending ka matlab publish ho gayi nahi
   // hai. Posted sirf asal publish par lagta hai.
@@ -280,8 +280,9 @@ function parsePublishResponse(text, { confirmDelivery = false } = {}) {
   const innerObjs = innerRaw.flatMap((o) => Array.isArray(o) ? o : [o])
     .filter((o) => o && typeof o === 'object' && !Array.isArray(o));
   if (innerObjs.some((o) => falseLike(o.ok) || falseLike(o.success) || o.error
-      || falseLike(o.connected) || falseLike(o.published) || falseLike(o.posted))) { // Cycle 31 (786) + Cycle 32 (804)
-    return { ok: false, detail: 'BulkPublish returned a failure. Publication was not confirmed.' };
+      || falseLike(o.connected) || falseLike(o.published) || falseLike(o.posted)
+      || ['failed', 'error', 'rejected'].includes(String(o.status || '').toLowerCase()))) { // Cycle 31 (786) + Cycle 32 (804)
+    return { ok: false, code: 'provider_error', detail: 'BulkPublish returned a failure. Publication was not confirmed.' };
   }
   // Cycle 24 (634): aik jagah published aur doosri jagah failed/
   // awaiting_review ho to takrao published nahi mana jata. Saaf
@@ -293,7 +294,9 @@ function parsePublishResponse(text, { confirmDelivery = false } = {}) {
   const goodStatuses = ['published', 'posted', 'success', 'succeeded',
     'complete', 'completed', 'done', 'live'];
   if (allStatuses.some((x) => !goodStatuses.includes(x))) {
-    return { ok: false, detail: `BulkPublish did not confirm publication (status: ${allStatuses.find((x) => !goodStatuses.includes(x))}).` };
+    const bad = allStatuses.find((x) => !goodStatuses.includes(x));
+    const explicitFail = ['failed', 'error', 'rejected', 'failed_to_publish', 'errored'].includes(bad);
+    return { ok: false, ...(explicitFail ? { code: 'provider_error' } : {}), detail: `BulkPublish did not confirm publication (status: ${bad}).` };
   }
   const plainTexts = result && Array.isArray(result.content)
     ? result.content.map((c) => c && typeof c.text === 'string' ? c.text.trim() : '')
@@ -305,7 +308,7 @@ function parsePublishResponse(text, { confirmDelivery = false } = {}) {
     // wali saaf nakami bhi kamyabi nahi hai
     || /\b(failed to publish|publish(?:ing)? failed|not published|not posted|unable to publish|could not publish|cannot publish|could not be posted|post failed|publish(?:ing)? unsuccessful|post rejected|account disconnected|not complete)\b/i.test(t);
   if (plainTexts.some(plainFail)) {
-    return { ok: false, detail: `BulkPublish error: ${sliceGraphemes(plainTexts.find(plainFail), 300)}` };
+    return { ok: false, code: 'provider_error', detail: `BulkPublish error: ${sliceGraphemes(plainTexts.find(plainFail), 300)}` };
   }
   const nestedStatus = (result && result.structuredContent && result.structuredContent.status)
     || (result && Array.isArray(result.content) ? (() => {
@@ -546,15 +549,20 @@ async function publishPost(post, env = process.env, opts = {}) {
     let text;
     if (res.body && typeof res.body.getReader === 'function') {
       const reader = res.body.getReader(); const chunks = []; let total = 0;
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        total += value.byteLength;
-        if (total > 1000000) {
-          await reader.cancel().catch(() => {});
-          throw new Error('The BulkPublish response was too large. Publication was not confirmed.');
+      let finished = false;
+      try {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) { finished = true; break; }
+          total += value.byteLength;
+          if (total > 1000000) {
+            throw new Error('The BulkPublish response was too large. Publication was not confirmed.');
+          }
+          chunks.push(Buffer.from(value));
         }
-        chunks.push(Buffer.from(value));
+      } finally {
+        if (!finished) await reader.cancel().catch(() => {});
+        try { reader.releaseLock(); } catch { /* already released */ }
       }
       text = Buffer.concat(chunks).toString('utf8');
     } else {
@@ -869,7 +877,9 @@ async function runOnce(db, env = process.env, now = new Date()) {
         }
       };
       const mediaIssue = automatedDeliveryIssue(post);
-      const outcome = mediaIssue ? { state: "failed", detail: mediaIssue + " No post was sent." } : guard.ok
+      const outcome = guard.hold ? { state: 'skipped', detail: guard.detail }
+        : mediaIssue ? { state: "failed", detail: mediaIssue + " No post was sent." }
+        : guard.ok
         ? await publishPost(post, env, { connection: guard.connection, now, beforeProviderStep,
             onDeliveryAttempt: (detail) => {
               // Serialize pause with the last reversible point. A dispatch
@@ -889,38 +899,39 @@ async function runOnce(db, env = process.env, now = new Date()) {
         results.push({ postId: post.id, ...outcome });
         continue;
       }
-      db.prepare("UPDATE publish_queue SET state = ?, detail = ?, processed_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ?")
-        .run(outcome.state, outcome.detail, queueId);
+      let moved = { changes: 0 };
       if (outcome.state === 'published') {
-        // Cycle 10 (277): publish chaltay hue post edit ho gayi ho to
-        // nayi shakl posted nahi mani jati. Wo ready rehti hai aur
-        // aglay round mein apni shakl mein jayegi.
-        // Purani row mein khaana NULL ho to wo khali default jaisa
-        // hai, warna publish ke baad post ready reh sakti thi.
-        const moved = db.prepare(`UPDATE posts SET status = 'posted', updated_at = datetime('now')
-          WHERE id = ? AND status = 'ready' AND platform = ? AND COALESCE(account, '') = ?
-            AND text = ? AND COALESCE(comment, '') = ? AND COALESCE(media, '') = ?
-            AND date = ? AND COALESCE(time, '') = ?
-            AND COALESCE(variants, '{}') = ? AND COALESCE(timezone, 'Asia/Karachi') = ?
-            AND COALESCE(post_type, 'post') = ? AND COALESCE(recycle, 0) = ?
-            AND workspace_id IS ? AND youtube_title IS ?`) // Cycle 16 (426): variant/timezone badli ho to nayi shakl posted nahi
-          .run(post.id, post.platform, post.account || '', post.text,
-            post.comment || '', post.media || '', post.date, post.time || '',
-            post.variants || '{}', post.timezone || 'Asia/Karachi',
-            post.post_type || 'post', post.recycle || 0, post.workspace_id || null, post.youtube_title ?? null);
-        // Cycle 8 (239): publish ke dauraan post ready se hat gayi ho to
-        // recycle copy nahi banti, warna ghayab post ki copy ajati thi
+        db.exec('BEGIN IMMEDIATE');
+        try {
+          db.prepare("UPDATE publish_queue SET state = ?, detail = ?, processed_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ?")
+            .run(outcome.state, outcome.detail, queueId);
+          // Cycle 10 (277): publish chaltay hue post edit ho gayi ho to
+          // nayi shakl posted nahi mani jati. Wo ready rehti hai aur
+          // aglay round mein apni shakl mein jayegi.
+          moved = db.prepare(`UPDATE posts SET status = 'posted', updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now')
+            WHERE id = ? AND status = 'ready' AND platform = ? AND COALESCE(account, '') = ?
+              AND text = ? AND COALESCE(comment, '') = ? AND COALESCE(media, '') = ?
+              AND date = ? AND COALESCE(time, '') = ?
+              AND COALESCE(variants, '{}') = ? AND COALESCE(timezone, 'Asia/Karachi') = ?
+              AND COALESCE(post_type, 'post') = ? AND COALESCE(recycle, 0) = ?
+              AND workspace_id IS ? AND youtube_title IS ?`) // Cycle 16 (426): variant/timezone badli ho to nayi shakl posted nahi
+            .run(post.id, post.platform, post.account || '', post.text,
+              post.comment || '', post.media || '', post.date, post.time || '',
+              post.variants || '{}', post.timezone || 'Asia/Karachi',
+              post.post_type || 'post', post.recycle || 0, post.workspace_id || null, post.youtube_title ?? null);
+          if (!moved.changes) {
+            try { db.prepare("UPDATE posts SET updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now', '+1 second') WHERE id = ? AND status = 'ready'").run(post.id); } catch { /* purani DB */ }
+          } else if (!post.workspace_id) {
+            try { db.prepare('UPDATE users SET sync_version = sync_version + 1 WHERE id = ?').run(post.user_id); } catch { /* purani DB */ }
+          }
+          db.exec('COMMIT');
+        } catch (txErr) {
+          rollbackIfActive(db);
+          throw txErr;
+        }
         if (!moved.changes) {
-          // Cycle 20 (526): nayi shakl ka updated_at publish row ke
-          // processed_at se peeche ho to due query usay hamesha rokti
-          // thi. Post ko abhi chhoo do taake nayi shakl dobara due ho.
-          try { db.prepare("UPDATE posts SET updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now', '+1 second') WHERE id = ? AND status = 'ready'").run(post.id); } catch { /* purani DB */ }
-          results.push({ postId: post.id, state: 'published', detail: outcome.detail + ' The post changed during delivery. Its new version remains Ready; no repeat draft was created.' }); continue; }
-        // Cycle 11 (297): scheduler ki tabdeeli par sync_version bhi
-        // badhta hai, warna purana device posted post ko ready karke
-        // dobara publish kar sakta tha
-        if (!post.workspace_id) {
-          try { db.prepare('UPDATE users SET sync_version = sync_version + 1 WHERE id = ?').run(post.user_id); } catch { /* purani DB */ }
+          results.push({ postId: post.id, state: 'published', detail: outcome.detail + ' The post changed during delivery. Its new version remains Ready; no repeat draft was created.' });
+          continue;
         }
         // Generate a draft, never schedule a new send. Scope and dedup are
         // identical to the explicit repeat action.
@@ -928,14 +939,23 @@ async function runOnce(db, env = process.env, now = new Date()) {
           try { saveRepeatDraft(db, post, { today:zonedToday(post.timezone, now), days:post.recycle }); }
           catch (error) { console.error('Published, but repeat draft could not be saved:',error.message); }
         }
+      } else {
+        db.prepare("UPDATE publish_queue SET state = ?, detail = ?, processed_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ?")
+          .run(outcome.state, outcome.detail, queueId);
       }
       results.push({ postId: post.id, ...outcome });
     } catch (e) {
       const detail = `Scheduler error: ${sliceGraphemes(e.message, 400)}`; // Cycle 23 (607)
       if (queueId !== null) {
         try {
-          db.prepare("UPDATE publish_queue SET state = 'failed', detail = ?, processed_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ?")
-            .run(detail, queueId);
+          // Never overwrite an already-published receipt or strip a delivery-verification hold.
+          db.prepare(
+            `UPDATE publish_queue
+             SET state = 'failed',
+                 detail = CASE WHEN detail LIKE '${VERIFY_DELIVERY_PREFIX}%' THEN detail ELSE ? END,
+                 processed_at = strftime('%Y-%m-%d %H:%M:%f', 'now')
+             WHERE id = ? AND state = 'queued'`
+          ).run(detail, queueId);
         } catch { /* queue update bhi na ho to result mein report ho jayega */ }
       }
       results.push({ postId: post.id, state: 'failed', detail });
@@ -946,29 +966,39 @@ async function runOnce(db, env = process.env, now = new Date()) {
 
 function startScheduler(db, intervalMs = 60 * 1000, tokenOpts = null) {
   let running = false;
+  let stopped = false;
+  let activeTick = null;
   schedulerState.started_at = new Date().toISOString();
-  const tick = async () => {
-    if (running) return; // pichla round chal raha ho to overlap nahi (stuck queued ki aik wajah)
+  const tick = () => {
+    if (running || stopped) return activeTick || Promise.resolve(); // pichla round chal raha ho to overlap nahi
     running = true; schedulerState.running = true;
-    try {
-      const results = await runOnce(db);
-      schedulerState.last_run_at = new Date().toISOString();
-      schedulerState.last_error = null;
-      schedulerState.last_results = {
-        published: results.filter((r) => r.state === 'published').length,
-        copy_paste: results.filter((r) => r.state === 'copy_paste').length,
-        failed: results.filter((r) => r.state === 'failed').length,
-        skipped: results.filter((r) => r.state === 'skipped').length, // Cycle 26 (689): skip hui post ginati mein bhi aye
-      };
-      if (results.length) console.log(`[scheduler] ${schedulerState.last_run_at} published=${schedulerState.last_results.published} copy_paste=${schedulerState.last_results.copy_paste} failed=${schedulerState.last_results.failed}`);
-      // Social tokens expiry se pehle refresh, fail ho to sirf wohi account reconnect mangay ga
-      if (tokenOpts) await require('./connect-team').refreshDueConnections(db, tokenOpts);
-    } catch (e) { schedulerState.last_error = e.message; schedulerState.last_run_at = new Date().toISOString(); console.error('Scheduler masla:', e.message); }
-    finally { running = false; schedulerState.running = false; }
+    activeTick = (async () => {
+      try {
+        const results = await runOnce(db);
+        schedulerState.last_run_at = new Date().toISOString();
+        schedulerState.last_error = null;
+        schedulerState.last_results = {
+          published: results.filter((r) => r.state === 'published').length,
+          copy_paste: results.filter((r) => r.state === 'copy_paste').length,
+          failed: results.filter((r) => r.state === 'failed').length,
+          skipped: results.filter((r) => r.state === 'skipped').length, // Cycle 26 (689): skip hui post ginati mein bhi aye
+        };
+        if (results.length) console.log(`[scheduler] ${schedulerState.last_run_at} published=${schedulerState.last_results.published} copy_paste=${schedulerState.last_results.copy_paste} failed=${schedulerState.last_results.failed}`);
+        // Social tokens expiry se pehle refresh, fail ho to sirf wohi account reconnect mangay ga
+        if (tokenOpts && !stopped) await require('./connect-team').refreshDueConnections(db, tokenOpts);
+      } catch (e) { schedulerState.last_error = e.message; schedulerState.last_run_at = new Date().toISOString(); console.error('Scheduler masla:', e.message); }
+      finally { running = false; schedulerState.running = false; activeTick = null; }
+    })();
+    return activeTick;
   };
   tick();
   const timer = setInterval(tick, intervalMs);
   timer.unref();
+  timer.stop = async () => {
+    stopped = true;
+    clearInterval(timer);
+    if (activeTick) await activeTick.catch(() => {});
+  };
   return timer;
 }
 

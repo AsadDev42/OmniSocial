@@ -40,6 +40,7 @@ server.on('error', (err) => {
   console.error(err.code === 'EADDRINUSE'
     ? `Port ${port} pehle se istemal mein hai, doosra PORT do ya purana server band karo`
     : `Server nahi chala: ${err.message}`);
+  try { db.close(); } catch { /* pehle se band */ }
   process.exit(1);
 });
 let closing = false;
@@ -47,20 +48,23 @@ for (const signal of ['SIGTERM', 'SIGINT']) {
   process.on(signal, () => {
     if (closing) return;
     closing = true;
-    if (schedulerTimer) clearInterval(schedulerTimer);
+    const stopSchedulerDrain = schedulerTimer && typeof schedulerTimer.stop === 'function'
+      ? schedulerTimer.stop()
+      : (schedulerTimer ? (clearInterval(schedulerTimer), Promise.resolve()) : Promise.resolve());
     // Cycle 36 (894): keep-alive wali khali connections server ko
     // 10 second tak latka deti theen aur force-exit DB band kiye
     // baghair ho jata tha. Khali connection foran band, chalti
-    // request ko waqt milta hai, force par bhi DB pehle band hai.
+    // request aur scheduler tick ko waqt milta hai, force par bhi DB pehle band hai.
     const force = setTimeout(() => {
       try { db.close(); } catch { /* pehle se band */ }
       process.exit(0);
     }, 10000);
     force.unref();
-    server.close(() => {
+    const serverClosed = new Promise((resolve) => server.close(() => resolve()));
+    if (typeof server.closeIdleConnections === 'function') server.closeIdleConnections();
+    Promise.allSettled([serverClosed, stopSchedulerDrain]).then(() => {
       try { db.close(); } catch { /* pehle se band */ }
       process.exit(0);
     });
-    if (typeof server.closeIdleConnections === 'function') server.closeIdleConnections();
   });
 }

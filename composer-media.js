@@ -376,9 +376,9 @@
       storage = "opfs";
     } else if (savedIdb) {
       storage = "idb";
-    } else if (wroteOpfs) {
-      storage = "opfs";
     } else {
+      // Never leave an orphaned OPFS binary on disk when IndexedDB metadata failed.
+      if (wroteOpfs) await deleteOpfsBlob(opfsName).catch(() => {});
       storage = "memory";
     }
 
@@ -990,12 +990,21 @@
   }
 
   function saveLibrary(items) {
-    const compacted = (Array.isArray(items) ? items : [])
-      .filter(x => x && typeof (x.thumbSrc || x.src) === "string" && (x.thumbSrc || x.src))
-      .slice(0, MAX_LIBRARY_ITEMS)
-      .map(compactLibraryItem);
+    const valid = (Array.isArray(items) ? items : [])
+      .filter(x => x && typeof (x.thumbSrc || x.src) === "string" && (x.thumbSrc || x.src));
+    const kept = valid.slice(0, MAX_LIBRARY_ITEMS);
+    const evicted = valid.slice(MAX_LIBRARY_ITEMS);
+    const compacted = kept.map(compactLibraryItem);
     try {
-      localStorage.setItem(LIB_KEY, JSON.stringify(compacted));
+      const raw = JSON.stringify(compacted);
+      localStorage.setItem(LIB_KEY, raw);
+      if (typeof window.recordBackupBaselineKey === "function") window.recordBackupBaselineKey(LIB_KEY, raw);
+      const keptAssetIds = new Set(kept.map(x => x.assetId).filter(Boolean));
+      for (const old of evicted) {
+        if (old?.assetId && !keptAssetIds.has(old.assetId)) {
+          void deleteAssetBinary(old.assetId).catch(() => {});
+        }
+      }
       return true;
     } catch {
       notify("Browser storage is full. Delete a few older files from your library first.");
@@ -2798,7 +2807,7 @@
       const lib = loadLibrary();
       let added = 0;
       for (const f of files) {
-        const item = await ingestMediaFile(f, { isMultiSlide: false });
+        const item = await ingestMediaFile(f, { isMultiSlide: false, requireSaved: true });
         if (item) {
           lib.unshift({
             id: uid(),
@@ -2860,6 +2869,22 @@
       const lib = loadLibrary();
       if (useBtn) {
         if (waitForDeviceAttachment()) return;
+        if (typeof needsWorkspaceSetup === "function" && needsWorkspaceSetup("composer")) {
+          if (typeof openSection === "function") openSection("composer");
+          return;
+        }
+        if ((typeof editId !== "undefined" && editId) || (typeof addPostBusy !== "undefined" && addPostBusy)) {
+          notify("Finish or cancel the current post edit before attaching a Library file.");
+          return;
+        }
+        if (typeof personalDraftConflict !== "undefined" && personalDraftConflict) {
+          notify("Resolve the saved Composer draft conflict before replacing its media.");
+          return;
+        }
+        if ($("p-workspace")?.value) {
+          notify("Switch the Composer to Personal before attaching a local browser Library file.");
+          return;
+        }
         const item = lib.find(x => x.id === useBtn.dataset.libCompose);
         if (!item || useBtn.disabled) return;
         useBtn.disabled = true;
@@ -2867,7 +2892,11 @@
           if ((slides.length || $("p-media")?.value.trim()) &&
               !(await askConfirm("Replace the current attachment or slides in Compose with this file? Your caption will stay unchanged.", { safeDefault: true }))) return;
           const slide = await slideFromLibraryItem(item);
-          if (waitForDeviceAttachment()) return;
+          if (item.assetId && !slide.blobUrl) {
+            notify("The original saved file is unavailable on this device. Re-upload it before attaching.");
+            return;
+          }
+          if (waitForDeviceAttachment() || (typeof editId !== "undefined" && editId) || $("p-workspace")?.value) return;
           slides = [slide];
           activeIdx = 0;
           syncPrimaryMedia();

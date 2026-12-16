@@ -59,7 +59,10 @@ export class CloudApiAdapter implements WhatsAppAdapter {
 
   /** Runs a Graph API call and unwraps the JSON body, mapping errors. */
   private async graphJson<T>(url: string, init: RequestInit): Promise<T> {
-    const res = await this.fetchFn(url, init);
+    const res = await this.fetchFn(url, {
+      ...init,
+      signal: init.signal ?? AbortSignal.timeout(15_000),
+    });
     const body = (await res.json().catch(() => ({}))) as T & GraphErrorBody;
     if (!res.ok) {
       const detail = body.error?.message ?? `HTTP ${res.status}`;
@@ -179,12 +182,15 @@ export class CloudApiAdapter implements WhatsAppAdapter {
   }
 
   async getMediaInfo(mediaId: string): Promise<MediaInfo> {
+    if (!/^[A-Za-z0-9._-]{1,128}$/.test(mediaId)) {
+      throw new Error("Invalid media id");
+    }
     const body = await this.graphJson<{
       id?: string;
       url?: string;
       mime_type?: string;
       file_size?: number;
-    }>(`${this.baseUrl}/${mediaId}`, { method: "GET", headers: this.authHeaders() });
+    }>(`${this.baseUrl}/${encodeURIComponent(mediaId)}`, { method: "GET", headers: this.authHeaders() });
     if (!body.url) throw new Error("Cloud API media lookup returned no download URL");
     return {
       id: body.id ?? mediaId,
@@ -210,8 +216,12 @@ export class CloudApiAdapter implements WhatsAppAdapter {
       method: "GET",
       headers: this.authHeaders(),
       redirect: "error",
+      signal: AbortSignal.timeout(15_000),
     });
-    if (!res.ok) throw new Error(`Cloud API media download failed: HTTP ${res.status}`);
+    if (!res.ok) {
+      await res.body?.cancel().catch(() => undefined);
+      throw new Error(`Cloud API media download failed: HTTP ${res.status}`);
+    }
     const declaredLength = Number(res.headers?.get("content-length") ?? 0);
     if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
       await res.body?.cancel().catch(() => undefined);

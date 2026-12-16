@@ -1,4 +1,5 @@
 const { hasCarouselReferences } = require('./carousel-references');
+const { rollbackIfActive } = require('./sqlite-transactions');
 
 /* Repeat drafts are scoped to the source workspace or to the source owner.
    The worker and the explicit action share the same duplicate check. */
@@ -34,7 +35,7 @@ function saveRepeatDraft(db, source, { today, author, days, expectedDate, expect
   const owner = workspace || source.user_id;
   db.exec('BEGIN IMMEDIATE');
   try {
-    const current = db.prepare('SELECT recycle, recycle_until FROM posts WHERE id=?').get(source.id);
+    const current = db.prepare('SELECT * FROM posts WHERE id=?').get(source.id);
     if (!current || current.recycle !== source.recycle) {
       db.exec('COMMIT');
       return {reason:'changed'};
@@ -52,30 +53,33 @@ function saveRepeatDraft(db, source, { today, author, days, expectedDate, expect
       db.exec('COMMIT');
       return { reason:'carousel' };
     }
-    const existing = db.prepare(`SELECT * FROM posts WHERE ${where}
+    const freshWorkspace = current.workspace_id || null;
+    const freshWhere = freshWorkspace ? 'workspace_id = ?' : 'workspace_id IS NULL AND user_id = ?';
+    const freshOwner = freshWorkspace || current.user_id;
+    const existing = db.prepare(`SELECT * FROM posts WHERE ${freshWhere}
       AND date = ? AND platform = ? AND id != ? ORDER BY id`)
-      .all(owner,date,source.platform,source.id).find(p=>sameContent(p,source));
+      .all(freshOwner,date,current.platform,current.id).find(p=>sameContent(p,current));
     let result;
     if (existing) result = { post:existing, created:false };
     else {
-      const stats = db.prepare(`SELECT COUNT(*) n, COALESCE(MAX(sort_order),-1) last FROM posts WHERE ${where}`).get(owner);
+      const stats = db.prepare(`SELECT COUNT(*) n, COALESCE(MAX(sort_order),-1) last FROM posts WHERE ${freshWhere}`).get(freshOwner);
       if (stats.n >= 5000) result = { reason:'full' };
       else {
         const inserted = db.prepare(`INSERT INTO posts (user_id,platform,account,text,comment,media,date,time,status,recycle,
           workspace_id,author_id,sort_order,history,variants,post_type,timezone,youtube_title,recycle_until)
           VALUES (?,?,?,?,?,?,?,?,'draft',?,?,?,?,?,?,?,?,?,?)`).run(
-          source.user_id,source.platform,source.account||'',source.text,source.comment||'',source.media||'',
-          date,source.time||'',source.recycle||0,workspace,author||source.author_id||source.user_id,
+          current.user_id,current.platform,current.account||'',current.text,current.comment||'',current.media||'',
+          date,current.time||'',current.recycle||0,freshWorkspace,author||current.author_id||current.user_id,
           Math.min(100000000,stats.last+1),JSON.stringify([{at:today,what:'Repeat draft created'}]),
-          source.variants||'{}',source.post_type||'post',source.timezone||'Asia/Karachi',source.youtube_title??null,cutoff);
-        if (!workspace) db.prepare('UPDATE users SET sync_version = sync_version+1 WHERE id = ?').run(source.user_id);
+          current.variants||'{}',current.post_type||'post',current.timezone||'Asia/Karachi',current.youtube_title??null,cutoff);
+        if (!freshWorkspace) db.prepare('UPDATE users SET sync_version = sync_version+1 WHERE id = ?').run(current.user_id);
         result = { post:db.prepare('SELECT * FROM posts WHERE id = ?').get(inserted.lastInsertRowid), created:true };
       }
     }
     db.exec('COMMIT');
     return result;
   } catch(error) {
-    db.exec('ROLLBACK');
+    rollbackIfActive(db);
     throw error;
   }
 }

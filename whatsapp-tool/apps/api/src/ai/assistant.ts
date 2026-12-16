@@ -537,8 +537,12 @@ export class AssistantService {
     if (await this.getDraftMode()) return;
     const covered = (await this.getAutoSend(draft.conversationId)) || (await this.getAutoReplyAll());
     if (!covered) return;
+    // Re-check human-takeover hard stop right before auto-sending in case the
+    // owner muted automation while the LLM/STT call was in flight.
+    const latestConv = await this.deps.repos.conversations.findById(draft.conversationId);
+    if (latestConv?.botMuted) return;
     try {
-      await this.deliverDraft(draft);
+      await this.deliverDraft(draft, { preserveBotMuted: true });
     } catch (err) {
       // Voice synthesis is the fragile step: degrade to a pending text draft
       // (the spec's failure rule) instead of losing the reply entirely.
@@ -570,12 +574,12 @@ export class AssistantService {
   }
 
   /** Performs the actual send for a draft and marks it sent. */
-  private async deliverDraft(draft: AiDraft): Promise<AiDraft> {
+  private async deliverDraft(draft: AiDraft, options?: { preserveBotMuted?: boolean }): Promise<AiDraft> {
     let sentMessageId: string | undefined;
     if (draft.kind === "voice_reply") {
-      sentMessageId = await this.sendVoiceReply(draft);
+      sentMessageId = await this.sendVoiceReply(draft, options);
     } else {
-      const message = await this.deps.inbox.sendMessage(draft.conversationId, draft.text);
+      const message = await this.deps.inbox.sendMessage(draft.conversationId, draft.text, options);
       if (!message) throw new AiError("not_found", 404, "Conversation not found for this draft");
       sentMessageId = message.id;
     }
@@ -592,13 +596,13 @@ export class AssistantService {
   }
 
   /** TTS -> temp file -> adapter upload -> voice note send. */
-  private async sendVoiceReply(draft: AiDraft): Promise<string> {
+  private async sendVoiceReply(draft: AiDraft, options?: { preserveBotMuted?: boolean }): Promise<string> {
     const { audio, mimeType } = await this.deps.providers.tts.synthesize(draft.text);
     const filePath = path.join(tmpdir(), `wat-tts-${randomUUID()}.ogg`);
     await writeFile(filePath, audio);
     try {
       const { mediaId } = await this.deps.whatsapp.uploadMedia(filePath, mimeType);
-      const message = await this.deps.inbox.sendAudioMessage(draft.conversationId, mediaId);
+      const message = await this.deps.inbox.sendAudioMessage(draft.conversationId, mediaId, options);
       if (!message) throw new AiError("not_found", 404, "Conversation not found for this draft");
       return message.id;
     } finally {
@@ -641,7 +645,7 @@ export class AssistantService {
       await this.audit("owner", "draft.edited", "draft", draft.id, "Owner edited the draft before approving.");
     }
     try {
-      const sent = await this.deliverDraft(toSend);
+      const sent = await this.deliverDraft(toSend, { preserveBotMuted: true });
       await this.audit("owner", "draft.approved", "draft", draft.id, `Sent as message ${sent.sentMessageId ?? ""}`);
       return sent;
     } catch (err) {
@@ -655,7 +659,7 @@ export class AssistantService {
           draft.id,
           err instanceof Error ? err.message : String(err),
         );
-        const message = await this.deps.inbox.sendMessage(toSend.conversationId, toSend.text);
+        const message = await this.deps.inbox.sendMessage(toSend.conversationId, toSend.text, { preserveBotMuted: true });
         if (!message) throw new AiError("not_found", 404, "Conversation not found for this draft");
         const sent: AiDraft = {
           ...toSend,

@@ -105,7 +105,7 @@ export class OrderActionsService {
       return { sent: false, text, error: "There is no chat with this customer yet, so nothing was sent." };
     }
     try {
-      const sent = await this.deps.inbox.sendMessage(conversationId, text);
+      const sent = await this.deps.inbox.sendMessage(conversationId, text, { preserveBotMuted: true });
       if (!sent) return { sent: false, text, error: "The chat could not be found." };
       return { sent: true, text };
     } catch (err) {

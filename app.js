@@ -291,6 +291,7 @@ function writeBrowserAccountList(rows,expected=browserAccountListBase){
   const raw=JSON.stringify(rows);
   localStorage.setItem(key,raw);
   browserAccountListBase=raw;
+  window.recordBackupBaselineKey?.(key,raw);
   return true;
 }
 const unreadableStorage=new Set();
@@ -372,6 +373,7 @@ const store={
       if(analytics)analyticsStorageBase=raw;
       if(k===INBOX_STORE_KEY)inboxStorageBase=raw;
       if(k==="sm-notes")browserAccountNotesBase=raw;
+      window.recordBackupBaselineKey?.(k,raw);
       return true;
     }catch(error){storageError(error);return false;}
   }
@@ -916,6 +918,7 @@ function persistRows(pairs){
   if(savedInbox)inboxStorageBase=savedInbox.raw;
   const accountNotes=staged.find(({key})=>key==="sm-notes");
   if(accountNotes)browserAccountNotesBase=accountNotes.raw;
+  for(const {key,raw} of staged)window.recordBackupBaselineKey?.(key,raw);
   return true;
 }
 function saveAll(extraRows=[],{keepStats=false}={}){
@@ -2000,8 +2003,13 @@ const compareManualPosts=(a,b)=>((a.order||0)-(b.order||0))||
   ((a.date||"9999")<(b.date||"9999")?-1:(a.date||"9999")>(b.date||"9999")?1:0)||(a.id-b.id);
 function manualOrder(){return [...posts].sort(compareManualPosts);}
 function saveOrder(list){
+  const prev=new Map(posts.map(p=>[p.id,p.order]));
   list.forEach((p,i)=>{const real=posts.find(x=>x.id===p.id);if(real)real.order=i;});
-  return store.set("sm-posts",posts);
+  if(!store.set("sm-posts",posts)){
+    posts.forEach(p=>{if(prev.has(p.id))p.order=prev.get(p.id);});
+    return false;
+  }
+  return true;
 }
 /* Cycle 19 (519): filter mein move sirf dikhne walon mein hota hai,
    chhupi post se jagah badal kar move ghayab nahi hota */
@@ -2025,6 +2033,7 @@ function movePost(id,dir){
   const i=list.findIndex(p=>p.id===id);const j=i+dir;
   if(i<0||j<0||j>=list.length)return toast(dir<0?"This post is already first.":"This post is already last.");
   if(!canEditPost(list[i])||!canEditPost(list[j]))return toast("You cannot move a post past a read-only item.");
+  if(posts.some(p=>!p.workspace_id)&&!personalQueueWriteAllowed())return;
   const t=list[i];list[i]=list[j];list[j]=t;
   const saved=list===visible?saveVisibleOrder(list):saveOrder(list);
   const sortEl=document.getElementById("q-sort");if(sortEl)sortEl.value="manual";
@@ -2039,6 +2048,7 @@ function reorderPost(dragId,targetId){
   const from=list.findIndex(p=>p.id===dragId),to=list.findIndex(p=>p.id===targetId);
   if(from<0||to<0)return;
   if(!list.slice(Math.min(from,to),Math.max(from,to)+1).every(canEditPost))return toast("You cannot move a post past a read-only item.");
+  if(posts.some(p=>!p.workspace_id)&&!personalQueueWriteAllowed())return;
   const moved=list.splice(from,1)[0];list.splice(to,0,moved);
   const saved=list===visible?saveVisibleOrder(list):saveOrder(list);
   const sortEl=document.getElementById("q-sort");if(sortEl)sortEl.value="manual";
@@ -3489,6 +3499,7 @@ async function editPost(id,{fromCsvReview=false}={}){
 }
 function dupPost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This post no longer exists.");
   if(posts.length>=5000)return toast("The queue is full (5,000 posts). Remove old posts to make room."); /* Cycle 35 (872) */
+  if(!personalQueueWriteAllowed())return;
   posts.push(Object.assign(clonePost(p),{id:uid(),order:nextOrder(),status:"draft",server_id:null,workspace_id:null,workspace_name:""}));
   if(!store.set("sm-posts",posts)){posts.pop();return;}
   renderPosts();renderDash();toast("Duplicate saved as a draft.");}
@@ -3525,13 +3536,15 @@ async function editPostResult(id){
       p.history=teamHist;}
     catch(e){return toast("Could not save the result to the server: "+e.message);}
   }
-  const before={r:p.result_reach,s:p.result_saves,c:p.result_clicks};
+  if(posts.find(x=>x.id===id)!==p)return toast("This post no longer exists.");
+  if(!(p.workspace_id&&p.server_id)&&!personalQueueWriteAllowed())return;
+  const before={r:p.result_reach,s:p.result_saves,c:p.result_clicks,h:Array.isArray(p.history)?[...p.history]:[]};
   p.result_reach=reach;p.result_saves=saves;p.result_clicks=clicks;
   if(!(p.workspace_id&&p.server_id))addHistory(p,"Results recorded: reach "+reach+", saves "+saves+", clicks "+clicks);
   if(!store.set("sm-posts",posts)){
     /* Cycle 20 (540): team post server par badal chuki hai, local
        purana number wapis lagana jhoot hai. Personal par wapis lagta hai. */
-    if(!(p.workspace_id&&p.server_id)){p.result_reach=before.r;p.result_saves=before.s;p.result_clicks=before.c;}
+    if(!(p.workspace_id&&p.server_id)){p.result_reach=before.r;p.result_saves=before.s;p.result_clicks=before.c;p.history=before.h;}
     renderPosts();renderDash();return;}
   renderPosts();renderDash();toast("Result saved.");
 }
@@ -3977,8 +3990,11 @@ async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toa
     if(!store.set("sm-posts",posts))return;
     preserveFocus(()=>{renderPosts();renderDash();});loadPublishQueue();
     return toast("Team post: "+STATUS_LABEL[next]+(next==="ready"?" — approved":""),async()=>{
+      if(!backend.token)return toast("Sign in to undo this team post change.");
       try{await beFetch("/api/posts/"+p.server_id,{method:"PUT",body:JSON.stringify({status:prevStatus})});
-        p.status=prevStatus;store.set("sm-posts",posts);renderPosts();renderDash();loadPublishQueue();}
+        p.status=prevStatus;
+        if(prevStatus==="review")mergeTeamPosts();
+        store.set("sm-posts",posts);renderPosts();renderDash();loadPublishQueue();}
       catch(e){toast("Could not undo: "+e.message);}});
   }
   if(posts.find(x=>x.id===id)!==p||JSON.stringify(p)!==beforeStatus)
@@ -8378,6 +8394,8 @@ function readBackupBaseline(keys){
 let restoreObserved=new Map();
 try{restoreObserved=readBackupBaseline(BACKUP_STORAGE_KEYS);}catch{/* Restore will need readable storage. */}
 function recordPersonalIdeaBackupBaseline(raw){restoreObserved.set(PERSONAL_IDEAS_KEY,raw);}
+function recordBackupBaselineKey(key,raw){if(BACKUP_STORAGE_KEYS.includes(key))restoreObserved.set(key,raw);}
+if(typeof window!=="undefined")window.recordBackupBaselineKey=recordBackupBaselineKey;
 const sameBackupBaseline=(before,after)=>[...before].every(([key,value])=>value===after.get(key));
 function savedBackupCategorySize(key,raw){
   if(raw===null)return 0;
@@ -8562,7 +8580,15 @@ function importData(input){
     let changedPrefs=false,settingsFailed=false;
     if(theme){try{saveOmniTheme(theme);document.documentElement.dataset.theme=theme;paintTheme();}catch{settingsFailed=true;}}
     for(const [k,value] of Object.entries(preferences)){
-      if(store.set(k,value))changedPrefs=true;else settingsFailed=true;
+      if(store.set(k,value)){
+        changedPrefs=true;
+        if(k==="sm-accounts-list"){
+          const cleanList=value.map(c=>({name:c.name,user:c.user.trim(),url:safeUrl(c.url)||"",
+            color:/^#[0-9a-f]{6}$/i.test(c.color||"")?c.color:"#888"}));
+          PLATFORMS.splice(0,PLATFORMS.length,...cleanList);
+          try{browserAccountListBase=localStorage.getItem("sm-accounts-list");}catch{}
+        }
+      }else settingsFailed=true;
     }
     if(restoredDraft){
       if(editId)resetEditUI();
@@ -9479,6 +9505,7 @@ async function useTemplate(el){
   if(t.value.trim()&&t.value!==caption
     &&!(await askConfirm("Replace the main caption with this template? Platform captions and the first comment will not change.",{safeDefault:true})))return;
   if(!document.getElementById("s-composer").classList.contains("active"))openSection("composer");
+  if(!document.getElementById("s-composer").classList.contains("active"))return;
   t.value=caption;t.dispatchEvent(new Event("input"));updateCount();renderPreview();t.focus();
   toast("Template added to the main caption.");
 }
@@ -9616,7 +9643,7 @@ function paintTheme(){const light=document.documentElement.dataset.theme==="ligh
   if(man)man.href=light?"manifest-light.webmanifest":"manifest.webmanifest";}
 themeBtn.addEventListener("click",()=>{const next=document.documentElement.dataset.theme==="light"?"dark":"light";
   document.documentElement.dataset.theme=next;paintTheme();
-  try{if(storageRecoveryPending)throw new Error();saveOmniTheme(next);}
+  try{if(storageRecoveryPending)throw new Error();saveOmniTheme(next);window.recordBackupBaselineKey?.("sm-theme",localStorage.getItem("sm-theme"));}
   catch{toast("Theme changed for this tab only. Browser storage did not save the preference.");}});
 paintTheme();
 if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
@@ -9624,7 +9651,7 @@ if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
     reg.addEventListener("updatefound",()=>{const nw=reg.installing;if(!nw)return;
       nw.addEventListener("statechange",()=>{
         if(nw.state==="installed"&&navigator.serviceWorker.controller)
-          toast("An update is available. Refresh this page.",()=>location.reload());});});
+          toast("An update is available. Refresh this page.",()=>location.reload(),"Refresh");});});
   }).catch(()=>{});
 }
 
@@ -9838,7 +9865,7 @@ async function beFetch(path,opts,responseType="json"){
   if(!noAuth&&path!=="/api/auth/logout"&&(requestToken!==backend.token||url!==(backend.url||"").trim().replace(/\/$/,"")))
     throw new Error("The server session changed. Try again after signing in.");
   if(!res.ok){
-    if(res.status===401&&requestToken&&requestToken===backend.token&&url===backend.url&&!noAuth){
+    if(res.status===401&&requestToken&&requestToken===backend.token&&url===(backend.url||"").trim().replace(/\/$/,"")&&!noAuth){
       clearOutgoingInvites(inviteScope());backend.token="";clearWorkspaceSession();beSave();
       try{localStorage.setItem("sm-sync-hashes",JSON.stringify({scope:backend.url+"|"+(backend.email||""),map:{},version:null /* Cycle 11 (298): yahan d tha hi nahi, puranay hash saaf nahi hotay thay */}))}catch(e){}
       setSync("err","Your server session expired. Sign in again in Settings.");
@@ -10753,6 +10780,7 @@ function addTagSet(el){
   const cLim=firstCommentLimit(document.getElementById("p-platform").value); /* Cycle 23 (618) */
   if(charCount(joined)>cLim)return toast("The first comment allows "+cLim.toLocaleString("en")+" characters. Shorten it before adding hashtags."); /* Cycle 15 (416) */
   if(!document.getElementById("s-composer").classList.contains("active"))openSection("composer");
+  if(!document.getElementById("s-composer").classList.contains("active"))return;
   c.value=joined;c.dispatchEvent(new Event("input"));renderPreview();c.focus();
   toast("Hashtags added to the first comment.");
 }
@@ -10945,7 +10973,7 @@ document.addEventListener("keydown",e=>{
 });
 /* Cycle 7 (142): share link khulay to sirf wahi post dikhti hai.
    Backend address link mein hai, koi login/token nahi bheja jata. */
-let shareCtx=null;
+let shareCtx=null,shareLoadSeq=0;
 function shareFeedback(text,error=false){
   const field=document.getElementById("share-feedback");
   field.textContent=text;
@@ -10988,10 +11016,13 @@ async function openShareView(){
   if(parsed.username||parsed.password||parsed.search||parsed.hash)return;
   if(parsed.protocol!=="https:"&&!["localhost","127.0.0.1"].includes(parsed.hostname))return;
   const dlg=document.getElementById("share-dialog");
+  const seq=++shareLoadSeq;
   if(!shareCtx)paintShareAvailability(false,false);
+  const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),15000);
   try{
-    const res=await fetch(be+"/api/share/"+encodeURIComponent(token));
+    const res=await fetch(be+"/api/share/"+encodeURIComponent(token),{signal:ctrl.signal});
     const d=await res.json().catch(()=>({}));
+    if(seq!==shareLoadSeq)return;
     if(res.status===409&&d.code==="review_changed"){shareUnavailable({revised:true});return;}
     if(res.status===404||res.status===410){shareUnavailable();return;}
     if(!res.ok||!d.post||!Array.isArray(d.comments))throw new Error("Review unavailable");
@@ -11028,7 +11059,8 @@ async function openShareView(){
       `<div class="item"><div class="main"><div class="meta"><span>${esc(c.name||"Client")}</span><span>${esc(dec[c.decision]||c.decision)}</span></div>`
       +(c.body?`<div class="text">${esc(c.body)}</div>`:"")+`</div></div>`).join("");
     if(!dlg.open)dlg.showModal();
-  }catch(e){shareUnavailable({retryable:true});}
+  }catch(e){if(seq===shareLoadSeq)shareUnavailable({retryable:true});}
+  finally{clearTimeout(timer);}
 }
 let shareSending=false;
 async function sendShareDecision(decision){
@@ -11053,10 +11085,17 @@ async function sendShareDecision(decision){
       if(!(await askConfirm(text,{safeDefault:true})))return;
     }
     paintShareAvailability(true,session.knownPolicy);
-    const res=await fetch(session.be+"/api/share/"+encodeURIComponent(session.token)+"/comment",{
-      method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({name,body,decision})});
-    const d=await res.json().catch(()=>({}));
+    const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),15000);
+    let res,d;
+    try{
+      res=await fetch(session.be+"/api/share/"+encodeURIComponent(session.token)+"/comment",{
+        method:"POST",signal:ctrl.signal,headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({name,body,decision})});
+      d=await res.json().catch(()=>({}));
+    }catch(err){
+      if(err?.name==="AbortError")throw new Error("The server did not respond in time. Your text is still here; try again.");
+      throw new Error("Review could not be saved. Your text is still here; try again.");
+    }finally{clearTimeout(timer);}
     const revised=res.status===409&&d.code==="review_changed";
     if(revised||res.status===404||res.status===410){
       if(sameView())shareUnavailable({revised,unsentBody});
@@ -11069,8 +11108,10 @@ async function sendShareDecision(decision){
       :"Approval recorded. The queue status is unchanged.")
       :decision==="changes"?(d.changes_applied?"Changes requested. The post returned to Review.":"Changes requested. The queue status is unchanged.")
       :"Comment saved.";
-    await openShareView(); /* Cycle 17 (468) + Cycle 27 (708) + Cycle 28 (718) */
-    shareFeedback(notice+(document.getElementById("share-retry").hidden?"":" The refreshed review could not be loaded. Do not resubmit your decision."));
+    if(sameView()){
+      await openShareView(); /* Cycle 17 (468) + Cycle 27 (708) + Cycle 28 (718) */
+      shareFeedback(notice+(document.getElementById("share-retry").hidden?"":" The refreshed review could not be loaded. Do not resubmit your decision."));
+    }
   }catch(e){shareFeedback(e.message,true);}
   finally{shareSending=false;if(shareCtx)paintShareAvailability(true,shareCtx.knownPolicy);}
 }
@@ -11621,36 +11662,49 @@ async function applyTryIt(){
       toast("Local data cleared. Reloading the page.");setTimeout(()=>location.reload(),700);return;}
 
     if(["ws-rename-btn","ws-leave-btn","ws-delete-btn","delete-account-btn"].includes(e.target.id)){
-      if(["ws-rename-btn","ws-delete-btn"].includes(e.target.id)&&workspaceRole(workspaceId)!=="owner")return toast("Only the workspace owner can make this change.");
+      const btn=e.target,actionId=btn.id;
+      if(["ws-rename-btn","ws-delete-btn"].includes(actionId)&&workspaceRole(workspaceId)!=="owner")return toast("Only the workspace owner can make this change.");
       if(!backend.token)return toast("Sign in to the server first.");
-      try{
-        if(e.target.id==="delete-account-btn"){
-          const pass=await askPrompt("Enter your password to delete this account.","","password"); /* Cycle 16 (432) */if(pass===null)return;
-          if(!(await askConfirm("Permanently delete your server account and its server data?")))return;
-          await beFetch("/api/auth/me",{method:"DELETE",body:JSON.stringify({password:pass})});
-          backendLogout();toast("Account removed.");return;
-        }
-        if(!workspaceId)return toast("Select a workspace first.");
-        const selectedWs=workspaceId,selectedScope=inviteScope();
-        if(e.target.id==="ws-rename-btn"){
-          const curWs=workspaces.find(w=>w.id===workspaceId);
-          const name=await askPrompt("New workspace name",curWs?curWs.name:"");if(name===null||!name.trim())return; /* Cycle 15 (423) */
-          await beFetch("/api/workspaces/"+workspaceId,{method:"PUT",body:JSON.stringify({name:name.trim()})});
-          toast("Name updated.");
-        }else if(e.target.id==="ws-leave-btn"){
-          if(onlyWorkspaceOwner())return toast("Promote another owner before leaving.");
-          if(!(await askConfirm("Leave "+workspaceName(selectedWs)+"? Your assigned posts, workspace connections and share links will be cleared. You’ll need an invitation to rejoin.",{safeDefault:true})))return;
-          if(selectedWs!==workspaceId||selectedScope!==inviteScope())return;
-          await beFetch("/api/workspaces/"+selectedWs+"/leave",{method:"POST",body:"{}"});
-          toast("You left "+workspaceName(selectedWs)+".");
-        }else{
-          if(!(await askConfirm("Delete this workspace? Members lose access, its social accounts disconnect and its share links stop working. Posts become personal, and ready posts become drafts.")))return; /* Cycle 15 (400/423) */
-          await beFetch("/api/workspaces/"+workspaceId,{method:"DELETE"});
-          toast("Workspace deleted.");
-        }
-        if(e.target.id!=="ws-rename-btn"){workspaceId=null;try{localStorage.removeItem("sm-workspace-id");}catch(e){}}
-        await loadTeam();
-      }catch(err){toast(err.message);}
+      await withBusy(btn,async()=>{
+        try{
+          if(actionId==="delete-account-btn"){
+            const pass=await askPrompt("Enter your password to delete this account.","","password"); /* Cycle 16 (432) */if(pass===null)return;
+            if(!(await askConfirm("Permanently delete your server account and its server data?")))return;
+            await beFetch("/api/auth/me",{method:"DELETE",body:JSON.stringify({password:pass})});
+            clearOutgoingInvites(inviteScope());
+            backend.token="";clearWorkspaceSession();
+            const signedOutRemembered=beSave();
+            if(!signedOutRemembered)try{localStorage.removeItem("sm-backend");}catch{}
+            connected={};store.set("sm-connected",connected);
+            try{localStorage.removeItem("sm-sync-hashes");}catch{}
+            syncIdle();renderConnect();renderTeam();paintSyncBanner(true);
+            beStatus("Account removed. Personal records remain on this device.");
+            toast("Account removed.");return;
+          }
+          if(!workspaceId)return toast("Select a workspace first.");
+          const selectedWs=workspaceId,selectedScope=inviteScope();
+          if(actionId==="ws-rename-btn"){
+            const curWs=workspaces.find(w=>w.id===selectedWs);
+            const name=await askPrompt("New workspace name",curWs?curWs.name:"");if(name===null||!name.trim())return; /* Cycle 15 (423) */
+            if(selectedWs!==workspaceId||selectedScope!==inviteScope())return;
+            await beFetch("/api/workspaces/"+selectedWs,{method:"PUT",body:JSON.stringify({name:name.trim()})});
+            toast("Name updated.");
+          }else if(actionId==="ws-leave-btn"){
+            if(onlyWorkspaceOwner())return toast("Promote another owner before leaving.");
+            if(!(await askConfirm("Leave "+workspaceName(selectedWs)+"? Your assigned posts, workspace connections and share links will be cleared. You’ll need an invitation to rejoin.",{safeDefault:true})))return;
+            if(selectedWs!==workspaceId||selectedScope!==inviteScope())return;
+            await beFetch("/api/workspaces/"+selectedWs+"/leave",{method:"POST",body:"{}"});
+            toast("You left "+workspaceName(selectedWs)+".");
+          }else{
+            if(!(await askConfirm("Delete this workspace? Members lose access, its social accounts disconnect and its share links stop working. Posts become personal, and ready posts become drafts.")))return; /* Cycle 15 (400/423) */
+            if(selectedWs!==workspaceId||selectedScope!==inviteScope())return;
+            await beFetch("/api/workspaces/"+selectedWs,{method:"DELETE"});
+            toast("Workspace deleted.");
+          }
+          if(actionId!=="ws-rename-btn"&&workspaceId===selectedWs){workspaceId=null;try{localStorage.removeItem("sm-workspace-id");}catch(e){}}
+          await loadTeam();
+        }catch(err){toast(err.message);}
+      });
       return;}
     if(e.target.id==="slot-save"){
       /* Cycle 39 (950): 9am 1pm, 09:00;13:00 aur space walay waqt

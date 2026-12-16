@@ -26,7 +26,7 @@ export const DASHBOARD_CSP = [
 ].join("; ");
 
 /** Paths that belong to the API: never answered with the dashboard page. */
-const API_PREFIXES = ["/auth", "/webhooks", "/inbox", "/store", "/ai", "/settings", "/ready", "/health", "/metrics", "/audit", "/ws"];
+const API_PREFIXES = ["/auth", "/webhooks", "/inbox", "/internal", "/store", "/ai", "/settings", "/ready", "/health", "/metrics", "/audit", "/ws"];
 
 /**
  * Where the dashboard can also be opened behind a website: the website forwards this path to the tool.

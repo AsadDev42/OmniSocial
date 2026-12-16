@@ -238,7 +238,9 @@
 
   function save(onError) {
     try {
-      localStorage.setItem(KEY, JSON.stringify(contacts.slice(0, MAX_CONTACTS)));
+      const raw = JSON.stringify(contacts.slice(0, MAX_CONTACTS));
+      localStorage.setItem(KEY, raw);
+      if (typeof window.recordBackupBaselineKey === "function") window.recordBackupBaselineKey(KEY, raw);
       return true;
     } catch (error) {
       if (onError) onError(error);
@@ -353,15 +355,24 @@
         const merged = new Set([...(existing.tags || []), ...p.tags.map(t => String(t || "").trim()).filter(Boolean)]);
         existing.tags = [...merged];
       }
-      if (event) existing.timeline = [event, ...(existing.timeline || [])].slice(0, 100);
+      if (event) {
+        const dupTimeline = opts.dedupeTimeline && (existing.timeline || []).some(
+          t => t && t.source === event.source && t.text === event.text
+        );
+        if (!dupTimeline) existing.timeline = [event, ...(existing.timeline || [])].slice(0, 100);
+      }
       existing.updatedAt = now;
       if (!opts.silent) {
-        save();
+        if (!save()) { load(); render(); return null; }
         render();
       }
       return existing;
     }
 
+    if (contacts.length >= MAX_CONTACTS) {
+      if (!opts.silent) notify("Contacts has reached the 2,000 contact limit. Delete an older contact before adding another.");
+      return null;
+    }
     const optedOut = Boolean(p.optedOut || normalizeStage(p.stage, false) === "opted_out");
     const stage = normalizeStage(p.stage, optedOut);
     const created = {
@@ -386,7 +397,7 @@
     };
     contacts.unshift(created);
     if (!opts.silent) {
-      save();
+      if (!save()) { contacts.shift(); load(); render(); return null; }
       selectedId = created.id;
       render();
     }
@@ -445,7 +456,7 @@
             funnelName: o.funnelName || o.funnel_name || "",
             tags: ["outreach", o.status || "sent"],
             note: "Outreach (" + (o.status || "sent") + ")" + (issueText ? ": " + issueText : "")
-          }, { silent: true, skipLoad: true });
+          }, { silent: true, skipLoad: true, dedupeTimeline: true });
           if (contacts.length > before) imported++;
         }
       }
@@ -469,13 +480,13 @@
             funnelName: m.funnelName || m.funnel_name || "",
             tags: ["inbox", m.message_type || "dm"],
             note: (m.message_type === "comment" ? "Comment: " : "DM: ") + String(m.message || "").slice(0, 180)
-          }, { silent: true, skipLoad: true });
+          }, { silent: true, skipLoad: true, dedupeTimeline: true });
           if (contacts.length > before) imported++;
         }
       }
     } catch {}
 
-    save();
+    if (!save()) { load(); render(); return; }
     render();
     if (!scanned) notify("Nothing in Outreach or Manual Inbox to sync yet");
     else notify(imported
@@ -514,7 +525,7 @@
     c.timeline = [{ at: now, source: noteSource, text: noteText }, ...(c.timeline || [])].slice(0, 100);
     c.updatedAt = now;
     selectedId = c.id;
-    save();
+    if (!save()) { load(); render(); return false; }
     render();
     notify("Moved " + c.name + " to " + stageInfo(target).label);
     return true;
@@ -1128,7 +1139,7 @@
           ...(c.timeline || [])
         ].slice(0, 100);
         c.updatedAt = now;
-        save();
+        if (!save()) { load(); render(); return; }
         render();
         notify(c.optedOut ? "Marked as opted out (DNC)" : "Removed opt-out and moved back to Lead");
       } else if (e.target.closest("#crm-delete-btn")) {
@@ -1136,9 +1147,11 @@
           ? await askConfirm(`Delete "${c.name}" and their activity timeline from Contacts?`, { safeDefault: true })
           : true;
         if (!ok) return;
+        const beforeList = contacts;
+        const prevSelected = selectedId;
         contacts = contacts.filter(x => x.id !== c.id);
         selectedId = contacts[0]?.id || "";
-        save();
+        if (!save()) { contacts = beforeList; selectedId = prevSelected; render(); return; }
         render();
         notify("Contact deleted");
       }
@@ -1194,7 +1207,7 @@
             ...(c.timeline || [])
           ].slice(0, 100);
         }
-        save();
+        if (!save()) { load(); render(); return; }
         render();
         notify("Contact details saved");
         return;
@@ -1207,7 +1220,7 @@
         const now = new Date().toISOString();
         c.timeline = [{ at: now, source: "Note", text: input.value.trim() }, ...(c.timeline || [])].slice(0, 100);
         c.updatedAt = now;
-        save();
+        if (!save()) { load(); render(); return; }
         render();
         notify("Note added");
       }

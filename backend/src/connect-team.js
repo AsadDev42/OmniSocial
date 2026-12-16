@@ -422,12 +422,14 @@ async function refreshConnection(db, row, { key, fetchImpl = fetch, env = proces
     // ko nahi maarta, reconnect saaf mangta hai
     const newExp = parseExpiry(expiresAt);
     if (newExp && newExp <= new Date()) {
-      db.prepare(`UPDATE social_connections SET status = 'reconnect_needed',
+      const expUpd = db.prepare(`UPDATE social_connections SET status = 'reconnect_needed',
         last_checked_at = datetime('now'), updated_at = datetime('now')
         WHERE id = ? AND status = ? AND refresh_token_enc IS ?`)
         .run(row.id, row.status, row.refresh_token_enc);
-      audit(db, row.workspace_id, row.connected_by, 'connection.reconnect_needed',
-        `${row.platform} ${row.handle}`, 'Refresh par bhi expiry guzri hui ayi');
+      if (expUpd.changes) {
+        audit(db, row.workspace_id, row.connected_by, 'connection.reconnect_needed',
+          `${row.platform} ${row.handle}`, 'Refresh par bhi expiry guzri hui ayi');
+      }
       return { ok: false, status: 'reconnect_needed',
         note: 'Provider ne guzri hui expiry bheji, dobara connect karo' };
     }
@@ -457,12 +459,16 @@ async function refreshConnection(db, row, { key, fetchImpl = fetch, env = proces
     const expAt = parseExpiry(row.token_expires_at);
     const stillValid = expAt && expAt > new Date();
     if (stillValid) {
-      db.prepare(`UPDATE social_connections SET last_checked_at = datetime('now'), updated_at = datetime('now') WHERE id = ? AND status = ? AND refresh_token_enc IS ?`).run(row.id, row.status, row.refresh_token_enc);
-      audit(db, row.workspace_id, row.connected_by, 'connection.refresh_failed', `${row.platform} ${row.handle}`, e.message + ' (save shuda expiry abhi guzri nahi, connected raha)');
+      const validUpd = db.prepare(`UPDATE social_connections SET last_checked_at = datetime('now'), updated_at = datetime('now') WHERE id = ? AND status = ? AND refresh_token_enc IS ?`).run(row.id, row.status, row.refresh_token_enc);
+      if (validUpd.changes) {
+        audit(db, row.workspace_id, row.connected_by, 'connection.refresh_failed', `${row.platform} ${row.handle}`, e.message + ' (save shuda expiry abhi guzri nahi, connected raha)');
+      }
       return { ok: false, refreshed: false, status: 'connected', note: 'Refresh nahi hua. Save shuda expiry abhi guzri nahi hai, is liye account connected rakha hai, lekin provider se tasdeeq nahi hui.' };
     }
-    db.prepare(`UPDATE social_connections SET status = 'reconnect_needed', last_checked_at = datetime('now'), updated_at = datetime('now') WHERE id = ? AND status = ? AND refresh_token_enc IS ?`).run(row.id, row.status, row.refresh_token_enc);
-    audit(db, row.workspace_id, row.connected_by, 'connection.refresh_failed', `${row.platform} ${row.handle}`, e.message);
+    const failUpd = db.prepare(`UPDATE social_connections SET status = 'reconnect_needed', last_checked_at = datetime('now'), updated_at = datetime('now') WHERE id = ? AND status = ? AND refresh_token_enc IS ?`).run(row.id, row.status, row.refresh_token_enc);
+    if (failUpd.changes) {
+      audit(db, row.workspace_id, row.connected_by, 'connection.refresh_failed', `${row.platform} ${row.handle}`, e.message);
+    }
     return { ok: false, status: 'reconnect_needed' };
   }
 }
@@ -683,7 +689,13 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
   // (a) provider reference: token provider (BulkPublish) ke paas rehta hai,
   //     hum sirf external_account_id save karte hain
   // (b) direct token: access/refresh token encrypted save hota hai, kabhi wapis nahi jata
-  app.post('/api/connections/complete', requireAuth, async (req, res) => {
+  const asyncRoute = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+  const sessionStillActive = (req) => {
+    if (req.tokenVersion === undefined) return true;
+    const u = db.prepare('SELECT token_version FROM users WHERE id = ?').get(req.userId);
+    return Boolean(u && u.token_version === req.tokenVersion);
+  };
+  app.post('/api/connections/complete', requireAuth, asyncRoute(async (req, res) => {
     if (!queryKeysOk(req, [])) return badQuery(res); // Cycle 28 (712)
     if (unknownBody(req.body, ['connection_id', 'state', 'external_account_id', 'access_token', 'refresh_token', 'scopes', 'expires_in', 'token_expires_at' /* client expiry jaan boojh kar ignore hoti hai, provider wali lagti hai */])) return res.status(400).json({ error: 'Ye field nahi chalta' }); // Cycle 25 (662)
     const id = strictId(req.body.connection_id);
@@ -930,12 +942,27 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
         status: row.status,
       });
     }
-    db.prepare(
+    if (!sessionStillActive(req)) {
+      return res.status(401).json({ error: 'Login khatam ho gaya hai, dobara login karo' });
+    }
+    const postFetchRole = memberRole(db, row.workspace_id, req.userId);
+    if (!postFetchRole || ROLE_RANK[postFetchRole] < ROLE_RANK.admin) {
+      return res.status(403).json({ error: 'Connect karne ki ijazat nahi hai' });
+    }
+    if (row.provider === 'bulkpublish') {
+      const bpOwner = String(process.env.BULKPUBLISH_OWNER_USER_ID || '').trim();
+      const wsOwner = db.prepare('SELECT owner_id FROM workspaces WHERE id = ?').get(row.workspace_id);
+      if (bpOwner && (!wsOwner || String(wsOwner.owner_id) !== bpOwner || String(req.userId) !== bpOwner)) {
+        return res.status(403).json({ error: 'BulkPublish connection requires the configured workspace owner.' });
+      }
+    }
+    const nowStr = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    const completeUpd = db.prepare(
       `UPDATE social_connections SET status = 'connected', connected_by = ?, state_hash = NULL, state_expires_at = NULL,
        external_account_id = ?, access_token_enc = ?, refresh_token_enc = ?,
        token_expires_at = ?, scopes = ?, connected_at = datetime('now'),
        last_checked_at = datetime('now'), updated_at = datetime('now')
-       WHERE id = ? AND state_hash = ?`
+       WHERE id = ? AND state_hash = ? AND state_expires_at IS NOT NULL AND state_expires_at > ?`
     ).run(
       req.userId,
       // Cycle 18 (482): pehchan provider ki di hui, ya wo jo client ne
@@ -944,16 +971,21 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
       verifiedExternalId || cleanExternalId(req.body.external_account_id, row.handle) || '',
       req.body.access_token ? encryptToken(req.body.access_token, key) : null,
       req.body.refresh_token ? encryptToken(req.body.refresh_token, key) : null,
-      expiresAt, req.body.access_token ? (cleanScopes(req.body.scopes) || '') : verifiedScopes, id, row.state_hash // Cycle 18 (482), Cycle 23 (606)
+      expiresAt, req.body.access_token ? (cleanScopes(req.body.scopes) || '') : verifiedScopes, id, row.state_hash, nowStr // Cycle 18 (482), Cycle 23 (606)
     );
     // Cycle 4 (181): do complete aik saath ayen to sirf pehla jeet-ta hai
-    if (!db.prepare('SELECT changes() c').get().c) {
-      return res.status(409).json({ error: 'Connect pehle hi mukammal ho chuka hai, dobara shuru karo', status: row.status });
+    if (!completeUpd.changes) {
+      const latest = db.prepare('SELECT status, state_expires_at FROM social_connections WHERE id = ?').get(id);
+      if (!latest) return res.status(404).json({ error: 'Connection nahi mila' });
+      if (latest.state_expires_at && latest.state_expires_at <= nowStr) {
+        return res.status(400).json({ error: 'Connect ka waqt guzar gaya (30 minute), dobara shuru karo', status: latest.status });
+      }
+      return res.status(409).json({ error: 'Connect pehle hi mukammal ho chuka hai, dobara shuru karo', status: latest.status });
     }
     audit(db, row.workspace_id, req.userId, 'connection.connected', `${row.platform} ${row.handle}`,
       req.body.access_token ? 'Direct token encrypted save' : 'Provider reference save, token provider ke paas');
-    res.json({ connection: publicConnection(db.prepare('SELECT * FROM social_connections WHERE id = ?').get(id)) });
-  });
+    res.json({ connection: publicConnection(db.prepare(connectionWithPolicy + ' WHERE c.id = ?').get(id)) });
+  }));
 
   const ownConnection = (req, res, minRole = 'admin') => {
     const connId = strictId(req.params.id);
@@ -1014,10 +1046,10 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
        updated_at = datetime('now') WHERE id = ?`
     ).run(row.id);
     audit(db, row.workspace_id, req.userId, 'connection.disconnected', `${row.platform} ${row.handle}`, 'Token delete kar diya');
-    res.json({ ok: true, connection: publicConnection(db.prepare('SELECT * FROM social_connections WHERE id = ?').get(row.id)) });
+    res.json({ ok: true, connection: publicConnection(db.prepare(connectionWithPolicy + ' WHERE c.id = ?').get(row.id)) });
   });
 
-  app.post('/api/connections/:id/refresh', requireAuth, async (req, res) => {
+  app.post('/api/connections/:id/refresh', requireAuth, asyncRoute(async (req, res) => {
     if (!queryKeysOk(req, []) || unknownBody(req.body, [])) return badQuery(res); // Cycle 27 (698)
     const row = ownConnection(req, res);
     if (!row) return;
@@ -1025,8 +1057,17 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
     // Cycle 16 (445): pending connect refresh se connected nahi banta
     if (row.status === 'pending') return res.status(400).json({ error: 'Connect adhoora hai, pehle connect mukammal karo' });
     const result = await refreshConnection(db, row, { key, fetchImpl });
-    res.json({ ...result, connection: publicConnection(db.prepare('SELECT * FROM social_connections WHERE id = ?').get(row.id)) });
-  });
+    if (!sessionStillActive(req)) {
+      return res.status(401).json({ error: 'Login khatam ho gaya hai, dobara login karo' });
+    }
+    const postRefreshRole = memberRole(db, row.workspace_id, req.userId);
+    if (!postRefreshRole || ROLE_RANK[postRefreshRole] < ROLE_RANK.admin) {
+      return res.status(403).json({ error: 'Is connection par ye karne ki ijazat nahi hai' });
+    }
+    const refreshedRow = db.prepare(connectionWithPolicy + ' WHERE c.id = ?').get(row.id);
+    if (!refreshedRow) return res.status(404).json({ error: 'Connection nahi mila' });
+    res.json({ ...result, connection: publicConnection(refreshedRow) });
+  }));
 
   // ---------- Workspaces aur team ----------
   app.get('/api/workspaces', requireAuth, (req, res) => {
@@ -1130,6 +1171,7 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
       db.prepare(`UPDATE posts SET workspace_id = NULL, approved_by = NULL,
         status = CASE WHEN status = 'ready' THEN 'draft' ELSE status END
         WHERE workspace_id = ?`).run(ctx.ws.id);
+      db.prepare('DELETE FROM whatsapp_thread_meta WHERE workspace_id = ?').run(ctx.ws.id);
       db.prepare('DELETE FROM workspaces WHERE id = ?').run(ctx.ws.id);
       db.exec('RELEASE ws_delete');
     } catch (e) { db.exec('ROLLBACK TO ws_delete'); db.exec('RELEASE ws_delete'); throw e; }
@@ -1323,7 +1365,13 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
       ).get(ctx.ws.id).c;
       if (owners <= 1) return res.status(400).json({ error: 'Promote another owner before changing the only owner’s role.' });
     }
-    db.prepare('UPDATE workspace_members SET role = ? WHERE id = ?').run(role, member.id);
+    if (member.status === 'invited' && role !== member.role) {
+      const nextRev = crypto.randomBytes(16).toString('hex');
+      db.prepare('UPDATE workspace_members SET role = ?, invite_revision = ? WHERE id = ?')
+        .run(role, nextRev, member.id);
+    } else {
+      db.prepare('UPDATE workspace_members SET role = ? WHERE id = ?').run(role, member.id);
+    }
     // Cycle 18 (496): admin se neeche janay walay ke connect kiye
     // account aur viewer banay walay ke share link chaltay nahi rehtay
     if (member.user_id && ROLE_RANK[role] < ROLE_RANK.admin
@@ -1392,6 +1440,9 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
     const member = db.prepare('SELECT * FROM workspace_members WHERE id = ? AND workspace_id = ?')
       .get(strictId(req.params.memberId) || -1, ctx.ws.id);
     if (!member) return res.status(404).json({ error: 'Workspace member not found.' });
+    if (member.status === 'invited') {
+      return res.status(409).json({ code: 'invite_cancel_required', error: 'Use invitation cancellation with its current revision to cancel a pending invitation.' });
+    }
     if (member.user_id && member.user_id === ctx.ws.owner_id && ctx.ws.owner_id !== req.userId) {
       return res.status(403).json({ error: 'Only the primary owner can change or remove the primary owner.' });
     }

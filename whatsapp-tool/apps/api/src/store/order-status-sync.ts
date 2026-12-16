@@ -62,7 +62,6 @@ export class OrderStatusSyncService {
   async run(): Promise<{ checked: number; updated: number }> {
     if (this.running || !this.backend.getOrderStates) return { checked: 0, updated: 0 };
     this.running = true;
-    this.lastRunAt = Date.now();
     let checked = 0;
     let updated = 0;
     try {
@@ -77,7 +76,9 @@ export class OrderStatusSyncService {
         for (const order of chunk) {
           const state = byId.get(order.backendRef as string);
           if (!state) continue;
-          const next = this.apply(order, state.status, state.paymentStatus);
+          // Re-read the latest order so concurrent markPaid() or transitions are never clobbered.
+          const fresh = (await this.orders.findById(order.id)) ?? order;
+          const next = this.apply(fresh, state.status, state.paymentStatus);
           if (next) {
             const saved = await this.orders.save(next);
             this.events?.broadcast({ type: "order.updated", payload: saved });
@@ -85,6 +86,7 @@ export class OrderStatusSyncService {
           }
         }
       }
+      this.lastRunAt = Date.now();
     } catch (err) {
       log.warn("could not read order statuses from the store", { error: err });
     } finally {

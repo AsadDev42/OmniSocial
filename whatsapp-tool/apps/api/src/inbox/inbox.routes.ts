@@ -45,8 +45,8 @@ export function inboxRouter(auth: AuthService, inbox: InboxService): Router {
   router.post(
     "/conversations/:id/messages",
     asyncRoute(async (req, res) => {
-      const { body } = (req.body ?? {}) as { body?: string };
-      if (!body || body.trim() === "") {
+      const { body } = (req.body ?? {}) as { body?: unknown };
+      if (typeof body !== "string" || body.trim() === "") {
         res.status(400).json({ error: { code: "bad_request", message: "body is required" } });
         return;
       }
@@ -98,6 +98,10 @@ export function inboxRouter(auth: AuthService, inbox: InboxService): Router {
   router.get(
     "/media/:mediaId",
     asyncRoute(async (req, res) => {
+      if (!/^[A-Za-z0-9._-]{1,128}$/.test(req.params.mediaId)) {
+        res.status(400).json({ error: { code: "bad_request", message: "Invalid media id" } });
+        return;
+      }
       const media = await inbox.downloadMedia(req.params.mediaId);
       res.status(200).type(media.mimeType).send(media.buffer);
     }),

@@ -4,7 +4,7 @@
 // and returned with fake message ids. Webhook parsing is the real shared
 // parser, so simulated Cloud API payloads behave exactly like live ones.
 
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { parseWebhookPayload } from "./webhook-parser";
 import type {
   DownloadedMedia,
@@ -31,6 +31,7 @@ export class StubWhatsAppAdapter implements WhatsAppAdapter {
    */
   readonly mediaFixtures = new Map<string, { buffer: Buffer; mimeType: string }>();
   private counter = 0;
+  private static readonly MAX_SENT_HISTORY = 500;
 
   /**
    * The configured webhook verify token (WHATSAPP_VERIFY_TOKEN), when the
@@ -49,34 +50,41 @@ export class StubWhatsAppAdapter implements WhatsAppAdapter {
     return `stub-msg-${this.counter}`;
   }
 
+  private recordSent(entry: { kind: string; to: string; body?: string }): void {
+    this.sent.push(entry);
+    if (this.sent.length > StubWhatsAppAdapter.MAX_SENT_HISTORY) {
+      this.sent.splice(0, this.sent.length - StubWhatsAppAdapter.MAX_SENT_HISTORY);
+    }
+  }
+
   async sendText(input: SendTextInput): Promise<SendResult> {
-    this.sent.push({ kind: "text", to: input.to, body: input.body });
+    this.recordSent({ kind: "text", to: input.to, body: input.body });
     return { messageId: this.nextId() };
   }
 
   async sendImage(input: SendImageInput): Promise<SendResult> {
-    this.sent.push({ kind: "image", to: input.to, body: input.caption });
+    this.recordSent({ kind: "image", to: input.to, body: input.caption });
     return { messageId: this.nextId() };
   }
 
   async sendDocument(input: SendDocumentInput): Promise<SendResult> {
-    this.sent.push({ kind: "document", to: input.to, body: input.caption ?? input.filename });
+    this.recordSent({ kind: "document", to: input.to, body: input.caption ?? input.filename });
     return { messageId: this.nextId() };
   }
 
   async sendAudio(input: SendAudioInput): Promise<SendResult> {
     void input;
-    this.sent.push({ kind: "audio", to: input.to });
+    this.recordSent({ kind: "audio", to: input.to });
     return { messageId: this.nextId() };
   }
 
   async sendMedia(input: SendMediaInput): Promise<SendResult> {
-    this.sent.push({ kind: input.kind, to: input.to, body: input.caption });
+    this.recordSent({ kind: input.kind, to: input.to, body: input.caption });
     return { messageId: this.nextId() };
   }
 
   async sendTemplate(input: SendTemplateInput): Promise<SendResult> {
-    this.sent.push({ kind: "template", to: input.to, body: input.templateName });
+    this.recordSent({ kind: "template", to: input.to, body: input.templateName });
     return { messageId: this.nextId() };
   }
 

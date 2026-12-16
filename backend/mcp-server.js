@@ -1,12 +1,17 @@
 #!/usr/bin/env node
 const { parseTweet } = require('./vendor/x-text.js');
+const postClock = require('./vendor/post-clock');
+const { automatedDeliveryIssue } = require('./vendor/post-media');
 // OmniSocial MCP server (stdio, JSON-RPC 2.0)
 // AI tools ko posts/accounts/outreach ka access deta hai, seedha SQLite se.
 // Chalao: node mcp-server.js   (OMNI_USER_ID env se user select hota hai, default 1)
 require('./src/load-env').loadEnv(); // Cycle 12 (327): .env ka DATABASE_PATH/OMNI_USER_ID yahan bhi lagta hai
 const { openDb } = require('./src/db');
 const { hasCarouselReferences, CONFLICT: CAROUSEL_CONFLICT } = require('./src/carousel-references');
-const { karachiToday, POST_TIMEZONES, zonedToday, postDueKarachi, karachiNowString, effectiveText } = require('./src/scheduler'); // Cycle 32 (807) // Cycle 15 (399) + Cycle 27 (692)
+const { karachiToday, POST_TIMEZONES, zonedToday, postDueKarachi, karachiNowString, effectiveText, VERIFY_DELIVERY_PREFIX } = require('./src/scheduler'); // Cycle 32 (807) // Cycle 15 (399) + Cycle 27 (692)
+const pendingDelivery = (postId) => Boolean(db.prepare(
+  `SELECT 1 FROM publish_queue WHERE post_id = ? AND detail LIKE '${VERIFY_DELIVERY_PREFIX}%' AND state IN ('queued', 'failed') LIMIT 1`
+).get(postId));
 
 const db = openDb();
 // Cycle 11 (297): '1e2'/'0x1' Number() se doosra user nahi khulta
@@ -555,6 +560,13 @@ function callTool(name, args = {}) {
       const postType = optStatus(args.post_type,
         ['post', 'reel', 'story', 'carousel', 'video', 'text'], 'post');
       const timezone = optStatus(args.timezone, POST_TIMEZONES, 'Asia/Karachi');
+      if (platform === 'WhatsApp Business' && ['ready', 'posted'].includes(status)) {
+        throw new Error('WhatsApp Business uses WhatsApp Inbox, not feed publishing.');
+      }
+      if (status === 'ready') {
+        const clockIssue = postClock.problem(date, time || '09:00', timezone);
+        if (clockIssue) throw new Error(clockIssue);
+      }
       if (status === 'posted' && date && date > zonedToday(timezone)) {
         throw new Error('Posted post ki date mustaqbil ki nahi ho sakti');
       }
@@ -614,7 +626,17 @@ function callTool(name, args = {}) {
         }
       } else if (existing.user_id !== USER_ID) throw new Error('Post nahi mili');
       if (['ready', 'posted'].includes(status) && hasCarouselReferences(db, id)) throw new Error(CAROUSEL_CONFLICT);
+      if (existing.platform === 'WhatsApp Business' && ['ready', 'posted'].includes(status)) {
+        throw new Error('WhatsApp Business uses WhatsApp Inbox, not feed publishing.');
+      }
+      if (status === 'posted' && existing.status !== 'posted' && pendingDelivery(id)) {
+        throw new Error('Delivery is unconfirmed. Verify the original attempt before recording publication.');
+      }
       if (status === 'ready' && !existing.date) throw new Error('Ready post ke liye pehle date lagao');
+      if (status === 'ready') {
+        const clockIssue = postClock.problem(existing.date, existing.time || '09:00', existing.timezone || 'Asia/Karachi');
+        if (clockIssue) throw new Error(clockIssue);
+      }
       let variantText = '';
       try { const vv = JSON.parse(existing.variants || '{}') || {};
         variantText = hasVisible(vv[existing.platform]) ? vv[existing.platform]
@@ -635,7 +657,7 @@ function callTool(name, args = {}) {
       // Cycle 22 (576): posted honay par date bhi lagti hai
       const postedDate = status === 'posted' && !existing.date
         ? zonedToday(existing.timezone) : existing.date;
-      db.prepare("UPDATE posts SET status = ?, date = ?, approved_by = CASE WHEN ? = 'ready' AND workspace_id IS NOT NULL THEN ? WHEN ? IN ('draft', 'review') THEN NULL ELSE approved_by END, updated_at = datetime('now') WHERE id = ?") // Cycle 19 (507)
+      db.prepare("UPDATE posts SET status = ?, date = ?, approved_by = CASE WHEN ? = 'ready' AND workspace_id IS NOT NULL THEN ? WHEN ? IN ('draft', 'review') THEN NULL ELSE approved_by END, updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ?") // Cycle 19 (507)
         .run(status, postedDate, status, USER_ID, status, id);
       if (!existing.workspace_id) bumpSync(existing.user_id);
       return postOut(db.prepare('SELECT * FROM posts WHERE id = ?').get(id)); // Cycle 34 (846)
@@ -853,7 +875,7 @@ function callTool(name, args = {}) {
           result_clicks = COALESCE(?, result_clicks),
           status = CASE WHEN ? THEN 'review' ELSE status END,
           approved_by = CASE WHEN ? THEN NULL ELSE approved_by END,
-          updated_at = datetime('now') WHERE id = ?`)
+          updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ?`)
         .run(reach, saves, clicks, toReview ? 1 : 0, toReview ? 1 : 0, id);
       if (!existing.workspace_id) bumpSync(existing.user_id);
       return postOut(db.prepare('SELECT * FROM posts WHERE id = ?').get(id)); // Cycle 34 (846)

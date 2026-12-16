@@ -115,9 +115,11 @@ export class PaymentsService {
     const now = Date.now();
     let fresh = false;
     let ageNote = "No transaction time could be read from the screenshot.";
+    let parsedTxIso: string | undefined;
     if (reading.transactionTime) {
       const tx = Date.parse(reading.transactionTime);
       if (Number.isFinite(tx)) {
+        parsedTxIso = new Date(tx).toISOString();
         const ageMs = now - tx;
         fresh = ageMs >= -FUTURE_SKEW_MS && ageMs <= windowMinutes * 60 * 1000;
         ageNote = fresh
@@ -190,7 +192,7 @@ export class PaymentsService {
       messageId: event.messageId,
       mediaId: event.mediaId ?? "",
       amountDetected: reading.amount,
-      transactionTimeDetected: reading.transactionTime,
+      transactionTimeDetected: parsedTxIso,
       senderHint: reading.senderHint,
       receiverHint: reading.receiverHint,
       fresh,

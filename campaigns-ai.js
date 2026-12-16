@@ -308,6 +308,7 @@
       const json = JSON.stringify(aiConfig);
       localStorage.setItem(AI_KEY, json);
       aiSnapshot = json;
+      if (typeof window.recordBackupBaselineKey === "function") window.recordBackupBaselineKey(AI_KEY, json);
       const status = $("dm-save-status");
       if (status) status.textContent = "";
       return true;
@@ -340,6 +341,7 @@
       const json = JSON.stringify(next);
       localStorage.setItem(CAMP_KEY, json);
       campaignSnapshot = json;
+      if (typeof window.recordBackupBaselineKey === "function") window.recordBackupBaselineKey(CAMP_KEY, json);
     } catch {
       return fail("Campaign change wasn’t saved. Check browser storage and try again.");
     }
@@ -723,10 +725,10 @@
       }
       const delFaq = e.target.closest("[data-faq-del]");
       if (delFaq) {
-        syncAiConfigFromForm();
-        syncFlowFromForm();
-        syncLlmFromForm();
         if (!changeAiConfig(() => {
+          syncAiConfigFromForm();
+          syncFlowFromForm();
+          syncLlmFromForm();
           aiConfig.faqs = (aiConfig.faqs || []).filter(f => f.id !== delFaq.dataset.faqDel);
         })) return;
         renderAiDmPane(); toast("FAQ entry removed");
@@ -734,11 +736,13 @@
       }
       const selectFlowBtn = e.target.closest("[data-flow-select]");
       if (selectFlowBtn) {
-        syncAiConfigFromForm();
-        syncFlowFromForm();
-        syncLlmFromForm();
         if (aiConfig.activeFlowId === selectFlowBtn.dataset.flowSelect) return;
-        if (!changeAiConfig(() => { aiConfig.activeFlowId = selectFlowBtn.dataset.flowSelect; })) return;
+        if (!changeAiConfig(() => {
+          syncAiConfigFromForm();
+          syncFlowFromForm();
+          syncLlmFromForm();
+          aiConfig.activeFlowId = selectFlowBtn.dataset.flowSelect;
+        })) return;
         flowSim = createFreshSim(aiConfig.activeFlowId);
         renderAiDmPane();
         return;
@@ -1212,9 +1216,6 @@
         reportAiSaveFailure("Flow limit reached. You can edit existing drafts or remove one to make room.");
         return;
       }
-      syncAiConfigFromForm();
-      syncFlowFromForm();
-      syncLlmFromForm();
       const created = normalizeFlow({
         id: uid("flow"),
         name: "Custom Flow " + ((aiConfig.flows?.length || 0) + 1),
@@ -1229,6 +1230,9 @@
         utmCampaign: "ig-custom-flow"
       });
       if (!changeAiConfig(() => {
+        syncAiConfigFromForm();
+        syncFlowFromForm();
+        syncLlmFromForm();
         aiConfig.flows.push(created);
         aiConfig.activeFlowId = created.id;
       })) return;
@@ -1242,9 +1246,9 @@
       if (!await askConfirm("Restore the starter flows? This replaces all saved and custom flow drafts on this device.", {
         safeDefault: true, okLabel: "Restore starters"
       })) return;
-      syncAiConfigFromForm();
-      syncLlmFromForm();
       if (!changeAiConfig(() => {
+        syncAiConfigFromForm();
+        syncLlmFromForm();
         aiConfig.flows = defaultFlows();
         aiConfig.activeFlowId = aiConfig.flows[0].id;
       })) return;
@@ -1544,10 +1548,12 @@
         (!k ? $("ai-faq-keys") : $("ai-faq-ans"))?.focus();
         return toast("Enter both keywords and an approved reply");
       }
-      syncAiConfigFromForm();
-      syncFlowFromForm();
-      syncLlmFromForm();
-      if (!changeAiConfig(() => { aiConfig.faqs.push({ id: uid("faq"), keywords: k, answer: a }); })) return;
+      if (!changeAiConfig(() => {
+        syncAiConfigFromForm();
+        syncFlowFromForm();
+        syncLlmFromForm();
+        aiConfig.faqs.push({ id: uid("faq"), keywords: k, answer: a });
+      })) return;
       renderAiDmPane(); toast("FAQ entry added");
     });
 
@@ -1876,7 +1882,7 @@
     const readArr = k => { try { const v = JSON.parse(localStorage.getItem(k) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
     const crm = readArr("sm-contacts");
     const comps = readArr("sm-competitors");
-    const sites = window.OmniSites?.load ? window.OmniSites.load() : readArr("sm-sites");
+    const sites = readArr("sm-sites");
     const siteLeads = sites.reduce((sum, p) => sum + (Array.isArray(p.pages) ? p.pages.reduce((s, pg) => s + (Number(pg.leads) || 0), 0) : 0), 0);
     const camps = readArr(CAMP_KEY);
     const pendingCamps = camps.filter(c => c.status === "pending_approval").length;

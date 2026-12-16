@@ -1658,10 +1658,12 @@ async function publishTelegram({ post, cfg, fetchImpl, timeoutMs }) {
         detail: `Telegram photo caption exceeds ${TELEGRAM_MAX_CAPTION_CHARS} characters (${captionLen}). Shorten it before publishing.`,
       };
     }
-    method = 'sendPhoto';
+    const isVideoMedia = post.post_type === 'reel' || post.post_type === 'video'
+      || /\.(?:mp4|mov|m4v|webm)(?:$|[?#])/i.test(checkedMedia.url);
+    method = isVideoMedia ? 'sendVideo' : 'sendPhoto';
     body = {
       chat_id: cfg.chatId,
-      photo: checkedMedia.url,
+      ...(isVideoMedia ? { video: checkedMedia.url } : { photo: checkedMedia.url }),
       ...(hasVisibleText(text) ? { caption: text } : {}),
     };
   } else {
@@ -1704,6 +1706,16 @@ async function publishTelegram({ post, cfg, fetchImpl, timeoutMs }) {
 
   const payload = res.data;
   if (!res.httpOk || !payload || payload.ok !== true) {
+    if (res.httpOk && !payload) {
+      return {
+        ok: false,
+        state: 'failed',
+        platform: 'telegram',
+        code: 'invalid_response',
+        httpStatus: res.status,
+        detail: `Telegram ${method} returned a non-JSON response. Publication was not confirmed.`,
+      };
+    }
     const errCode = (payload && Number.isInteger(payload.error_code) ? payload.error_code : res.status) || 502;
     const desc = (payload && typeof payload.description === 'string' && payload.description) || res.rawText;
     const detail = `Telegram ${method} failed (HTTP ${errCode})${desc ? `: ${sliceGraphemes(redactSecrets(desc, secrets), 240)}` : ''}`;
@@ -1916,9 +1928,15 @@ async function publishWordPress({ post, cfg, fetchImpl, timeoutMs }) {
   }
 
   let status = cfg.status;
-  const rawStatus = post.status !== undefined && post.status !== null && post.status !== ''
-    ? post.status
-    : meta.status;
+  // Ignore OmniSocial planner queue states ('ready', 'review', 'posted') on post.status
+  // when resolving WordPress publish status; prefer explicit meta.status or config.status.
+  const omniQueueStatuses = new Set(['ready', 'review', 'posted']);
+  const postStatusNorm = typeof post.status === 'string' ? post.status.trim().toLowerCase() : '';
+  const rawStatus = meta.status !== undefined && meta.status !== null && meta.status !== ''
+    ? meta.status
+    : (post.status !== undefined && post.status !== null && post.status !== '' && !omniQueueStatuses.has(postStatusNorm)
+      ? post.status
+      : undefined);
   if (rawStatus !== undefined && rawStatus !== null && rawStatus !== '') {
     if (typeof rawStatus !== 'string' || !WORDPRESS_ALLOWED_STATUSES.has(rawStatus.trim().toLowerCase())) {
       return {
@@ -2172,7 +2190,7 @@ async function publishDevto({ post, cfg, fetchImpl, timeoutMs }) {
     article.canonical_url = checkedCanonical.url;
   }
 
-  const rawCover = firstVisibleString(post.main_image, post.mainImage, post.coverImage, meta.main_image, resolvePostMediaUrl(post));
+  const rawCover = firstVisibleString(post.main_image, post.mainImage, post.coverImage, meta.main_image, meta.mainImage, meta.coverImage, resolvePostMediaUrl(post));
   if (rawCover) {
     const checkedCover = validatePublicHttpsUrl(rawCover, {
       label: 'Dev.to main_image URL',
@@ -2433,7 +2451,7 @@ async function publishHashnode({ post, cfg, fetchImpl, timeoutMs }) {
     input.originalArticleURL = checkedCanonical.url;
   }
 
-  const rawCover = firstVisibleString(post.coverImageUrl, post.coverImageURL, meta.coverImageUrl, resolvePostMediaUrl(post));
+  const rawCover = firstVisibleString(post.coverImageUrl, post.coverImageURL, meta.coverImageUrl, meta.coverImageURL, resolvePostMediaUrl(post));
   if (rawCover) {
     const checkedCover = validatePublicHttpsUrl(rawCover, {
       label: 'Hashnode coverImageURL',
@@ -2638,7 +2656,7 @@ async function publishListmonk({ post, cfg, fetchImpl, timeoutMs }) {
     body: bodyText,
   };
 
-  const fromEmail = firstVisibleString(post.from_email, post.fromEmail, meta.from_email, cfg.fromEmail).trim();
+  const fromEmail = firstVisibleString(post.from_email, post.fromEmail, meta.from_email, meta.fromEmail, cfg.fromEmail).trim();
   if (fromEmail) {
     if (CONTROL_CHARS_RE.test(fromEmail) || fromEmail.length > 256 || !fromEmail.includes('@')) {
       return {
@@ -2654,7 +2672,9 @@ async function publishListmonk({ post, cfg, fetchImpl, timeoutMs }) {
 
   const rawTemplateId = post.template_id !== undefined
     ? post.template_id
-    : (post.templateId !== undefined ? post.templateId : cfg.templateId);
+    : (post.templateId !== undefined
+      ? post.templateId
+      : (meta.template_id !== undefined ? meta.template_id : (meta.templateId !== undefined ? meta.templateId : cfg.templateId)));
   if (rawTemplateId !== undefined && rawTemplateId !== null && rawTemplateId !== '') {
     const templateId = parsePositiveInt(rawTemplateId);
     if (templateId === null) {
@@ -2977,7 +2997,7 @@ async function publishLemmy({ post, cfg, fetchImpl, timeoutMs }) {
     ? post.language_id
     : (post.languageId !== undefined
       ? post.languageId
-      : (meta.language_id !== undefined ? meta.language_id : cfg.languageId));
+      : (meta.language_id !== undefined ? meta.language_id : (meta.languageId !== undefined ? meta.languageId : cfg.languageId)));
   if (rawLangId !== undefined && rawLangId !== null && rawLangId !== '') {
     const langId = parsePositiveInt(rawLangId);
     if (langId === null) {

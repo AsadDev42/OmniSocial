@@ -84,23 +84,23 @@ export function storeRouter(
   const router = Router();
   router.use(requireAuth(auth));
 
-  router.get("/products", async (req, res) => {
+  router.get("/products", forwardErrors(async (req, res) => {
     const products = await services.catalog.list(
       req.query.active === "1" ? { activeOnly: true } : undefined,
     );
     res.json({ products });
-  });
+  }));
 
-  router.get("/products/:id", async (req, res) => {
+  router.get("/products/:id", forwardErrors(async (req, res) => {
     const product = await services.catalog.get(req.params.id);
     if (!product) {
       res.status(404).json({ error: { code: "not_found", message: "Product not found" } });
       return;
     }
     res.json({ product });
-  });
+  }));
 
-  router.post("/sync", async (_req, res) => {
+  router.post("/sync", forwardErrors(async (_req, res) => {
     const sync = await services.catalog.sync();
     if (repos) {
       recordAudit(repos, {
@@ -112,7 +112,7 @@ export function storeRouter(
       });
     }
     res.json({ sync });
-  });
+  }));
 
   router.get("/connection", (_req, res) => {
     res.json({ connection: services.connection.info() });
@@ -142,12 +142,12 @@ export function storeRouter(
     }),
   );
 
-  router.get("/sync-log", async (_req, res) => {
+  router.get("/sync-log", forwardErrors(async (_req, res) => {
     const entries = await services.catalog.recentSyncs(20);
     res.json({ entries });
-  });
+  }));
 
-  router.get("/orders", async (req, res) => {
+  router.get("/orders", forwardErrors(async (req, res) => {
     // Pick up status changes made in the store's admin panel (at most once every 45 seconds).
     await services.statusSync.runIfStale(45_000);
     const status = String(req.query.status ?? "");
@@ -157,9 +157,9 @@ export function storeRouter(
       ...(waId ? { waId } : {}),
     });
     res.json({ orders });
-  });
+  }));
 
-  router.post("/orders", async (req, res) => {
+  router.post("/orders", forwardErrors(async (req, res) => {
     try {
       const body = (req.body ?? {}) as {
         waId?: unknown;
@@ -195,7 +195,7 @@ export function storeRouter(
     } catch (err) {
       sendOrderError(res, err);
     }
-  });
+  }));
 
   // ---- owner actions on an order, each with a message to the customer ---------
 
@@ -276,16 +276,16 @@ export function storeRouter(
     }),
   );
 
-  router.get("/orders/:id", async (req, res) => {
+  router.get("/orders/:id", forwardErrors(async (req, res) => {
     const order = await services.orders.getOrder(req.params.id);
     if (!order) {
       res.status(404).json({ error: { code: "not_found", message: "Order not found" } });
       return;
     }
     res.json({ order });
-  });
+  }));
 
-  router.post("/orders/:id/transition", async (req, res) => {
+  router.post("/orders/:id/transition", forwardErrors(async (req, res) => {
     try {
       const to = String((req.body as { to?: unknown })?.to ?? "");
       if (!ORDER_STATUSES.has(to)) {
@@ -311,9 +311,9 @@ export function storeRouter(
     } catch (err) {
       sendOrderError(res, err);
     }
-  });
+  }));
 
-  router.post("/orders/:id/mark-paid", async (req, res) => {
+  router.post("/orders/:id/mark-paid", forwardErrors(async (req, res) => {
     try {
       const note = (req.body as { note?: unknown })?.note;
       const order = await services.orders.markPaid(
@@ -333,10 +333,10 @@ export function storeRouter(
     } catch (err) {
       sendOrderError(res, err);
     }
-  });
+  }));
 
   // Retry whatever the store backend is still missing (the order, its payment).
-  router.post("/orders/:id/sync-backend", async (req, res) => {
+  router.post("/orders/:id/sync-backend", forwardErrors(async (req, res) => {
     try {
       const order = await services.orders.syncBackend(req.params.id);
       if (repos) {
@@ -352,9 +352,9 @@ export function storeRouter(
     } catch (err) {
       sendOrderError(res, err);
     }
-  });
+  }));
 
-  router.get("/orders/:id/invoice", async (req, res) => {
+  router.get("/orders/:id/invoice", forwardErrors(async (req, res) => {
     const order = await services.orders.getOrder(req.params.id);
     if (!order) {
       res.status(404).json({ error: { code: "not_found", message: "Order not found" } });
@@ -366,7 +366,7 @@ export function storeRouter(
       .type("application/pdf")
       .set("Content-Disposition", `attachment; filename="invoice-${order.id}.pdf"`)
       .send(pdf);
-  });
+  }));
 
   return router;
 }

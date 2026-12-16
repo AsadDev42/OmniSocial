@@ -4,6 +4,7 @@ const { isIP } = require('node:net');
 const sharp = require('sharp');
 
 const MAX_ITEMS = 10;
+const { rollbackIfActive } = require('./sqlite-transactions');
 const VERSION = 1;
 const MAX_ORIGINAL_BYTES = 512 * 1024;
 const MAX_DRAFT_BYTES = 2 * 1024 * 1024;
@@ -118,15 +119,17 @@ function hasCarouselReferences(db, postId) {
 }
 
 function registerCarouselReferences(app, db, { requireAuth, strictId, unknownQuery, mayEdit, memberRole }) {
-  function access(req, res, write) {
+  function access(req, res, write, beforeReject) {
     const id = strictId(req.params.id);
     const post = id && db.prepare('SELECT * FROM posts WHERE id = ?').get(id);
     const role = post?.workspace_id && memberRole(db, post.workspace_id, req.userId);
     if (!role || post.post_type !== 'carousel') {
+      if (beforeReject) beforeReject();
       res.status(404).json({ error: 'Workspace carousel not found.' });
       return null;
     }
     if (write && !mayEdit(post, role, req.userId)) {
+      if (beforeReject) beforeReject();
       res.status(403).json({ error: 'Only a workspace manager or an authorized editor can change these references.' });
       return null;
     }
@@ -200,15 +203,15 @@ function registerCarouselReferences(app, db, { requireAuth, strictId, unknownQue
     db.exec('BEGIN IMMEDIATE');
     let updated;
     try {
-      const post = access(req, res, true);
-      if (!post) { db.exec('ROLLBACK'); return; }
+      const post = access(req, res, true, () => rollbackIfActive(db));
+      if (!post) return;
       if (!['draft', 'review'].includes(post.status)) {
-        db.exec('ROLLBACK');
+        rollbackIfActive(db);
         return res.status(409).json({ error: 'Only team drafts and reviews can store carousel references.' });
       }
       const current = readReferences(db, post.id);
       if (input.revision !== current.revision) {
-        db.exec('ROLLBACK');
+        rollbackIfActive(db);
         return res.status(409).json({ error: 'The carousel changed. Reload its references before replacing them.', revision: current.revision });
       }
       const previous = new Map(db.prepare(`SELECT item_id, content_type, length(bytes) AS size_bytes
@@ -220,7 +223,7 @@ function registerCarouselReferences(app, db, { requireAuth, strictId, unknownQue
         if (input.uploads.has(item.id)) continue;
         const prior = previous.get(item.id);
         if (!prior || prior.content_type !== item.original.content_type || prior.size_bytes !== item.original.size_bytes) {
-          db.exec('ROLLBACK');
+          rollbackIfActive(db);
           return res.status(400).json({ error: 'An existing original must match the same saved slide. Reload the carousel before saving.' });
         }
       }
@@ -230,7 +233,7 @@ function registerCarouselReferences(app, db, { requireAuth, strictId, unknownQue
           .get(post.workspace_id, post.id).n;
         const before = Array.from(previous.values()).reduce((sum, row) => sum + row.size_bytes, 0);
         if (input.totalBytes > before && other + input.totalBytes > MAX_WORKSPACE_BYTES) {
-          db.exec('ROLLBACK');
+          rollbackIfActive(db);
           return res.status(413).json({ error: 'Saved carousel originals have reached the 32 MiB workspace limit.' });
         }
       }
@@ -250,7 +253,7 @@ function registerCarouselReferences(app, db, { requireAuth, strictId, unknownQue
       }
       db.exec('COMMIT');
     } catch (error) {
-      db.exec('ROLLBACK');
+      rollbackIfActive(db);
       throw error;
     }
     res.set('Cache-Control', 'no-store').json(updated);

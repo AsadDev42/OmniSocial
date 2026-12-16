@@ -52,17 +52,25 @@ function isPrivateV4(ip: string): boolean {
 function isPrivateV6(ip: string): boolean {
   const lower = ip.toLowerCase();
   if (lower === "::" || lower === "::1") return true;
-  const mappedDotted = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(lower);
-  if (mappedDotted) return isPrivateV4(mappedDotted[1]);
-  const mappedHex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(lower);
-  if (mappedHex) {
-    const hi = parseInt(mappedHex[1], 16);
-    const lo = parseInt(mappedHex[2], 16);
+  const embeddedDotted = /^::(?:ffff(?::0)?:)?(\d+\.\d+\.\d+\.\d+)$/.exec(lower);
+  if (embeddedDotted) return isPrivateV4(embeddedDotted[1]);
+  const embeddedHex = /^::(?:ffff(?::0)?:)?([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(lower);
+  if (embeddedHex) {
+    const hi = parseInt(embeddedHex[1], 16);
+    const lo = parseInt(embeddedHex[2], 16);
+    return isPrivateV4(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
+  }
+  const nat64 = /^64:ff9b(?::1)?::(?:(\d+\.\d+\.\d+\.\d+)|([0-9a-f]{1,4}):([0-9a-f]{1,4}))$/.exec(lower);
+  if (nat64) {
+    if (nat64[1]) return isPrivateV4(nat64[1]);
+    const hi = parseInt(nat64[2], 16);
+    const lo = parseInt(nat64[3], 16);
     return isPrivateV4(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
   }
   const first = parseInt(lower.split(":")[0] || "0", 16);
   if ((first & 0xfe00) === 0xfc00) return true; // unique local fc00::/7
   if ((first & 0xffc0) === 0xfe80) return true; // link-local fe80::/10
+  if ((first & 0xffc0) === 0xfec0) return true; // deprecated site-local fec0::/10
   return (first & 0xff00) === 0xff00; // multicast
 }
 
@@ -223,6 +231,10 @@ export function createSafeFetch(options: SafeFetchOptions = {}): FetchLike {
           current = new URL(location, current);
         } catch {
           throw new RemoteFetchError("unsafe_url", "The store returned an invalid redirect address");
+        }
+        const method = (init.method ?? "GET").toUpperCase();
+        if (current.origin !== origin && method !== "GET" && method !== "HEAD") {
+          throw new RemoteFetchError("unsafe_url", "Cross-origin redirects are not allowed for write requests");
         }
         continue;
       }
