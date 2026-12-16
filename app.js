@@ -7257,7 +7257,8 @@ function analyticsPriorPeriod(observations,current,today,bounds){
   const days=analyticsRange,window=analyticsCustomDates?analyticsCustomDates.comparison:days
     ?{from:addDaysISO(today,1-2*days),to:addDaysISO(today,-days)}:null;
   if(!window?.from||!window.to||!current||current.date<bounds.from||current.date>bounds.to)return "";
-  const prior=observations.findLast(row=>row.date>=window.from&&row.date<=window.to&&row.source===current.source);
+  const currentSource=current.source||"manual";
+  const prior=observations.findLast(row=>row.date>=window.from&&row.date<=window.to&&(row.source||"manual")===currentSource);
   const windowLabel=analyticsPeriod(window);
   if(!prior)return '<p class="sub an-sub">No matching prior-period record from '+esc(analyticsSource(current.source))+' ('+esc(windowLabel)+').</p>';
   const currentName=analyticsSource(current.source);

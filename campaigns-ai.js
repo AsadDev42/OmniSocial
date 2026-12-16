@@ -359,20 +359,25 @@
       const stripped = text.replace(/^[.,\s]+|[.,!?\s]+$/g, "");
       if (stripped === "no") return true;
       const wordCount = stripped.split(/\s+/).filter(Boolean).length;
-      return wordCount <= 5 && /^no(?:[\s,.:;-]|$)/.test(stripped);
+      return wordCount <= 5 && /^no(?:[\s,.:;!?-]|$)/.test(stripped);
     }
     const pattern = w.split(/\s+/).map(escRe).join("\\s+");
     return new RegExp("(?:^|[^a-z0-9])" + pattern + "(?:$|[^a-z0-9])", "i").test(text);
   }
 
-  function matchesTriggerWord(cleanText, word) {
+  function matchesKeywordPhrase(cleanText, word) {
     const w = String(word || "").trim().toLowerCase();
     if (!w) return false;
     const text = String(cleanText || "").trim().toLowerCase();
     if (!text) return false;
-    const pattern = w.split(/\s+/).map(escRe).join("\\s+");
-    if (new RegExp("(?:^|[^a-z0-9])" + pattern + "(?:$|[^a-z0-9])", "i").test(text)) return true;
-    return w.length >= 4 && text.includes(w);
+    const parts = w.split(/\s+/).filter(Boolean);
+    const pattern = parts.map(escRe).join("\\s+");
+    const suffix = parts.length === 1 && w.length >= 4 ? "(?:s|es|ed|ing)?" : "";
+    return new RegExp("(?:^|[^a-z0-9])" + pattern + suffix + "(?:$|[^a-z0-9])", "i").test(text);
+  }
+
+  function matchesTriggerWord(cleanText, word) {
+    return matchesKeywordPhrase(cleanText, word);
   }
 
   function getOptOutList() {
@@ -423,17 +428,24 @@
 
   function evaluateDmSandbox(incoming) {
     const clean = String(incoming || "").trim();
-    const lower = clean.toLowerCase();
     const safety = checkSafetyGate(clean);
     if (safety) return safety;
-    const match = (aiConfig.faqs || []).find(f => splitList(f.keywords).some(k => lower.includes(k)));
-    if (match) {
+    let bestFaq = null;
+    let bestScore = 0;
+    for (const f of (aiConfig.faqs || [])) {
+      const hits = splitList(f.keywords).filter(k => matchesKeywordPhrase(clean, k)).length;
+      if (hits > bestScore) {
+        bestScore = hits;
+        bestFaq = f;
+      }
+    }
+    if (bestFaq) {
       return {
         outcome: "draft_ready",
         badge: "Draft ready · FAQ matched",
         badgeCls: "ok",
-        reason: `Matched FAQ entry (${match.keywords}). Preview only. Nothing was saved or sent.`,
-        reply: appendDisclosure(match.answer)
+        reason: `Matched FAQ entry (${bestFaq.keywords}). Preview only. Nothing was saved or sent.`,
+        reply: appendDisclosure(bestFaq.answer)
       };
     }
     const fallback = appendDisclosure("Thanks for reaching out. Could you share a bit more about what you need so our team can give you an exact answer?");
@@ -446,15 +458,64 @@
     };
   }
 
+  function isLikelyDateOrNonPhone(raw, sourceText, matchIndex) {
+    const trimmed = raw.trim();
+    // Reject ISO dates (YYYY-MM-DD / YYYY/MM/DD / YYYY.MM.DD) and DMY/MDY dates (DD.MM.YYYY, MM-DD-YYYY).
+    if (/^(?:19|20)\d{2}[-/.](?:0?[1-9]|1[0-2])[-/.](?:0?[1-9]|[12]\d|3[01])$/.test(trimmed)) return true;
+    if (/^(?:0?[1-9]|[12]\d|3[01])[-/.](?:0?[1-9]|[12]\d|3[01])[-/.](?:19|20)\d{2}$/.test(trimmed)) return true;
+    const digits = trimmed.replace(/\D+/g, "");
+    if (digits.length < 7 || digits.length > 15) return true;
+    const before = sourceText.slice(Math.max(0, matchIndex - 16), matchIndex);
+    const after = sourceText.slice(matchIndex + raw.length, matchIndex + raw.length + 12);
+    // Reject IDs/amounts prefixed by #, currency symbols, or order/budget labels, or suffixed by currency codes.
+    if (/(?:#|[$€£]|(?:order|invoice|ref|id|budget|spend|price|cost|pkr|usd|rs\.?|aed)\s*#?\s*)$/i.test(before)) return true;
+    if (/^\s*(?:pkr|rs\.?|rupees?|usd|aed|gbp|eur|\$|€|£|%)\b/i.test(after)) return true;
+    // A bare unformatted integer (no +, no separators, no parens) must look like a real phone number (>= 10 digits or leading 0).
+    const hasPhoneFormatting = /[+\s().-]/.test(trimmed);
+    if (!hasPhoneFormatting && digits.length < 10 && !trimmed.startsWith("0")) return true;
+    return false;
+  }
+
   function extractLeadContact(text) {
     const s = String(text || "");
     const emailMatch = s.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
-    const phoneCandidates = s.match(/(?:\+\d{1,3}[\s.-]?)?(?:\(?\d{2,4}\)?[\s.-]?){2,5}\d{2,4}/g) || [];
-    const phoneMatch = phoneCandidates.find(p => p.replace(/\D+/g, "").length >= 7) || "";
+    let phoneMatch = "";
+    const phoneRe = /(?:\+\d{1,3}[\s.-]?)?(?:\(?\d{2,4}\)?[\s.-]?){2,5}\d{2,4}/g;
+    for (const m of s.matchAll(phoneRe)) {
+      const candidate = m[0].trim();
+      if (!isLikelyDateOrNonPhone(candidate, s, m.index ?? 0)) {
+        phoneMatch = candidate;
+        break;
+      }
+    }
     return {
       email: emailMatch ? emailMatch[0].trim() : "",
-      phone: phoneMatch ? phoneMatch.trim() : ""
+      phone: phoneMatch
     };
+  }
+
+  function extractCommercialAmounts(text) {
+    const out = new Set();
+    const s = String(text || "");
+    const re = /(?<![A-Za-z0-9])(?:(?:pkr|rs\.?|rupees?|usd|aed|gbp|eur|\$|€|£)\s*)?(\d{1,3}(?:,\d{2,3})+|\d+)(?:\.(\d+))?(?:([kKmM])(?![A-Za-z0-9]))?(?:\s*(?:pkr|rs\.?|rupees?|usd|aed|gbp|eur|\$|€|£|%|percent\b))?/gi;
+    for (const m of s.matchAll(re)) {
+      const full = m[0];
+      const hasCommercialMarker = /(?:pkr|rs\.?|rupees?|usd|aed|gbp|eur|\$|€|£|%|percent\b|[kKmM]$)/i.test(full.trim());
+      if (!hasCommercialMarker) continue;
+      const num = Number(`${m[1].replace(/,/g, "")}${m[2] ? "." + m[2] : ""}`);
+      if (!Number.isFinite(num)) continue;
+      const mult = m[3]?.toLowerCase() === "k" ? 1000 : m[3]?.toLowerCase() === "m" ? 1000000 : 1;
+      out.add(num * mult);
+    }
+    return out;
+  }
+
+  function hasUngroundedCommercialClaim(draftText, referenceText) {
+    const allowed = extractCommercialAmounts(referenceText);
+    for (const amount of extractCommercialAmounts(draftText)) {
+      if (!allowed.has(amount)) return true;
+    }
+    return false;
   }
 
   function channelToUtmSource(ch) {
@@ -577,6 +638,16 @@
           fallback: true,
           providerLabel,
           reason: `${providerLabel} returned an empty reply. Used a local rule draft instead.`,
+          reply: baseReply
+        };
+      }
+      const groundedRef = [baseReply, contextNote, incoming].filter(Boolean).join("\n");
+      if (hasUngroundedCommercialClaim(rawText, groundedRef)) {
+        return {
+          ok: false,
+          fallback: true,
+          providerLabel,
+          reason: `${providerLabel} drafted an unverified price or discount claim. Kept the approved local rule draft instead.`,
           reply: baseReply
         };
       }
