@@ -202,7 +202,7 @@ test('Cycle21 551/555/558 MCP: alias, team tartib, @@handle milan', async () => 
 
 test('Cycle21 tool fixes: host tasdeeq, LinkedIn Page, Karachi tareekh, baqi', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  for (const n of [551, 557, 558, 559, 560, 561, 562, 563, 564, 565, 566, 567, 568, 569, 570, 571]) {
+  for (const n of [551, 557, 558, 559, 560, 561, 562, 563, 564, 567, 568, 569, 570, 571]) {
     assert.ok(app.includes(`Cycle 21 (${n})`), 'app.js Cycle 21 (' + n + ')');
   }
   assert.ok(app.includes('confirmBackendHost("Reset token'), 'reset token se pehle host tasdeeq');

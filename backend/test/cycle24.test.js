@@ -266,12 +266,11 @@ test('Cycle24 638-646: tool sach, Karachi tareekh, had aik jaisi', () => {
 
 test('Cycle24 647-650: share batch, bulk/calendar sach, CSV duplicate', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  for (const marker of ['Cycle 24 (647)', 'Cycle 24 (648)',
+  for (const marker of ['Cycle 24 (648)',
     'Cycle 24 (649)', 'Cycle 24 (650)']) {
     assert.ok(app.includes(marker), marker + ' tool mein hai');
   }
-  assert.ok(app.includes('i+=5') && app.includes('Promise.all'),
-    'share jawab batch mein load hotay hain');
+  assert.match(app,/details.addEventListener\("toggle"/,'opening review history triggers its own request');
   assert.ok(app.includes('status:date&&!bulkPast?"ready":"draft"'),
     'guzra bulk waqt draft rehta hai');
   assert.ok(app.includes('postDueMs(p)>Date.now()'),

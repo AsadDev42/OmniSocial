@@ -19,7 +19,12 @@ function sameContent(a, b) {
     && (a.timezone || 'Asia/Karachi') === (b.timezone || 'Asia/Karachi')
     && (a.post_type || 'post') === (b.post_type || 'post') && variantsKey(a.variants) === variantsKey(b.variants);
 }
-function saveRepeatDraft(db, source, { today, author, days, expectedDate }) {
+function validRepeatEnd(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const at = new Date(value + 'T00:00:00.000Z');
+  return Number.isFinite(at.valueOf()) && at.toISOString().slice(0,10) === value;
+}
+function saveRepeatDraft(db, source, { today, author, days, expectedDate, expectedCutoff }) {
   if (![7,14,30].includes(days)) return { reason:'invalid' };
   const date = db.prepare("SELECT date(?, '+' || ? || ' days') AS d").get(today, days).d;
   if (!date) return { reason:'invalid' };
@@ -29,6 +34,20 @@ function saveRepeatDraft(db, source, { today, author, days, expectedDate }) {
   const owner = workspace || source.user_id;
   db.exec('BEGIN IMMEDIATE');
   try {
+    const current = db.prepare('SELECT recycle, recycle_until FROM posts WHERE id=?').get(source.id);
+    if (!current || current.recycle !== source.recycle) {
+      db.exec('COMMIT');
+      return {reason:'changed'};
+    }
+    const cutoff = current.recycle_until;
+    if (expectedCutoff !== undefined && cutoff !== expectedCutoff) {
+      db.exec('COMMIT');
+      return {reason:'changed'};
+    }
+    if (cutoff && (!validRepeatEnd(cutoff) || date > cutoff)) {
+      db.exec('COMMIT');
+      return {reason:'expired'};
+    }
     if (hasCarouselReferences(db, source.id)) {
       db.exec('COMMIT');
       return { reason:'carousel' };
@@ -43,12 +62,12 @@ function saveRepeatDraft(db, source, { today, author, days, expectedDate }) {
       if (stats.n >= 5000) result = { reason:'full' };
       else {
         const inserted = db.prepare(`INSERT INTO posts (user_id,platform,account,text,comment,media,date,time,status,recycle,
-          workspace_id,author_id,sort_order,history,variants,post_type,timezone,youtube_title)
-          VALUES (?,?,?,?,?,?,?,?,'draft',?,?,?,?,?,?,?,?,?)`).run(
+          workspace_id,author_id,sort_order,history,variants,post_type,timezone,youtube_title,recycle_until)
+          VALUES (?,?,?,?,?,?,?,?,'draft',?,?,?,?,?,?,?,?,?,?)`).run(
           source.user_id,source.platform,source.account||'',source.text,source.comment||'',source.media||'',
           date,source.time||'',source.recycle||0,workspace,author||source.author_id||source.user_id,
           Math.min(100000000,stats.last+1),JSON.stringify([{at:today,what:'Repeat draft created'}]),
-          source.variants||'{}',source.post_type||'post',source.timezone||'Asia/Karachi',source.youtube_title??null);
+          source.variants||'{}',source.post_type||'post',source.timezone||'Asia/Karachi',source.youtube_title??null,cutoff);
         if (!workspace) db.prepare('UPDATE users SET sync_version = sync_version+1 WHERE id = ?').run(source.user_id);
         result = { post:db.prepare('SELECT * FROM posts WHERE id = ?').get(inserted.lastInsertRowid), created:true };
       }
@@ -60,4 +79,4 @@ function saveRepeatDraft(db, source, { today, author, days, expectedDate }) {
     throw error;
   }
 }
-module.exports = { saveRepeatDraft };
+module.exports = { saveRepeatDraft, validRepeatEnd };

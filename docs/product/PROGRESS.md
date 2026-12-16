@@ -1,5 +1,11 @@
 # OmniSocial progress
 
+## Dec 16: Repeat limits, scoped review history, and truthful publishing handoff
+
+- Optional Repeat through ends generation of repeat drafts in the post’s time zone. The last day is inclusive; existing posts and approval behavior do not change. It persists through SQLite, queue edits, Personal Sync, CSV and JSON.
+- Queue opens one dated client review history at a time. Feedback stays with its original authorized workspace after a move. Account exports no longer expose authored Team records or delivery details after membership is lost. Older links without scope proof must be reissued; stored records are not erased.
+- The public Publishing guide takes users to Account and sync. Synced Ready posts open their exact server delivery record rather than advertise an unavailable status action. Provider delivery is not claimed.
+
 ## Dec 16: Library working copies and Excel Analytics
 
 - Rotate a supported original photo from its Library card and save a separate PNG copy. The Original is retained byte-for-byte, and the working copy can be selected in Compose without changing its caption or account. Unsupported, animated, oversized and unavailable originals are not silently substituted.

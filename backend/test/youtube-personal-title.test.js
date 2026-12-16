@@ -18,11 +18,12 @@ test('migration 27, exact title persistence, negotiated sync and manual-only dis
       VALUES (1,1,'video-qa@example.invalid','owner','active');
     INSERT INTO posts (user_id,platform,post_type,account,text,status)
       VALUES (1,'YouTube','video','@video_qa','Legacy description','draft');
+    ALTER TABLE posts DROP COLUMN recycle_until;
     ALTER TABLE posts DROP COLUMN youtube_title; PRAGMA user_version = 26;`);
   db.close();
   db = openDb(path);
   t.after(() => { if(db.isOpen)db.close(); rmSync(folder,{recursive:true,force:true}); });
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 27);
+  assert.ok(db.prepare('PRAGMA user_version').get().user_version >= 27);
   assert.equal(db.prepare('SELECT text FROM posts WHERE id=1').get().text, 'Legacy description');
   assert.equal(db.prepare('SELECT youtube_title FROM posts WHERE id=1').get().youtube_title, null);
   assert.ok(db.prepare("SELECT name FROM sqlite_master WHERE name='whatsapp_team_notes'").get());

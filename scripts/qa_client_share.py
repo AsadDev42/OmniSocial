@@ -29,8 +29,9 @@ with sync_playwright() as pw:
     decision=q['decision']
     return r.fulfill(status=201,json=dict(ok=True,decision=decision,post_status=post['status'],approved_applied=False,changes_applied=False))
    if m=='DELETE' and path=='/api/share/5':state['revoked']=True;return r.fulfill(json={'revoked':True})
-   if path=='/api/share-links':return r.fulfill(json={'share_links':[dict(id=5,post=public,feedback_only=True,expires_at='2026-12-27T18:00:00Z',revoked=state['revoked'],comments=len(state['comments']))] if state['created'] else []})
-   if path=='/api/share-links/5/comments':return r.fulfill(json={'comments':state['comments']})
+   row=dict(id=5,post_id=post['id'],post=public,feedback_only=True,created_at='2026-12-16T18:00:00Z',expires_at='2090-12-27T18:00:00Z',revoked=state['revoked'],comments=len(state['comments']))
+   if path=='/api/share-links':return r.fulfill(json={'review_scope_version':1,'share_links':[row] if state['created'] else []})
+   if path=='/api/share-links/5/comments':return r.fulfill(json={'share_link':row,'comments':state['comments']})
    if path=="/api/connections":return r.fulfill(json={"workspace_id":11,"role":"owner","connections":[{"platform":"LinkedIn Page","handle":"QA Studio","status":"connected","provider":"fixture"}]})
    out={'workspaces':[ws]} if path=='/api/workspaces' else {'workspace':ws,'role':'owner','members':[]} if path.endswith('/members') else {'posts':[post],'total':1} if path=='/api/posts' else {'connections':[],'queue':[]}
    return r.fulfill(json=out)
@@ -78,7 +79,11 @@ with sync_playwright() as pw:
   q.locator('#ask-cancel').click()
   assert len(state['comments'])==3
   p.locator('#s-queue').get_by_role('button',name='Refresh',exact=True).click()
-  section=p.locator('#share-links-list');expect(section).to_contain_text('Client requested changes')
+  section=p.locator('#share-links-list')
+  expect(section).to_contain_text('3 client responses')
+  assert ('GET','/api/share-links/5/comments') not in calls
+  section.get_by_text('Review history',exact=True).click()
+  expect(section).to_contain_text('Client requested changes')
   expect(section).to_contain_text('Queue: In review')
   expect(section).to_contain_text('Feedback only')
   expect(section.get_by_role('button',name='Copy link')).to_have_count(0)

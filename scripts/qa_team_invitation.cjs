@@ -146,6 +146,7 @@ async function fits(page){
     assert.match(await dialog.innerText(),/Queue status: In review/);
     await owner.reload();
     const links=owner.locator('#share-links-list');
+    await links.getByText('Review history',{exact:true}).first().click();
     await links.getByText(/Client approved/).first().waitFor();
     await links.getByRole('button',{name:'Revoke'}).click();
     await owner.click('#ask-ok');
