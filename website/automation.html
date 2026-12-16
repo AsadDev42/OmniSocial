@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="site-press">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -62,7 +62,7 @@
 </div></header>
 <main class="wrap detail-page" id="main" tabindex="-1">
   <div class="detail-intro"><div class="detail-copy">
-    <a class="quiet" href="./">Back to home</a>
+    <a class="press-home-link quiet" href="./" aria-label="Back to home">Home</a>
     <h1>MCP and automation</h1>
     <p>Use a compatible assistant to work with records in your OmniSocial backend. The public browser planner runs without a server and does not expose its browser data through MCP.</p>
     <a class="btn" href="https://github.com/AsadDev42/OmniSocial/blob/main/MCP-SETUP.md">Read the MCP setup guide</a>
@@ -71,8 +71,10 @@
       <img src="mcp-setup-example.webp" width="888" height="518" fetchpriority="high" decoding="async" alt="The OmniSocial MCP setup with an empty local account ID and no generated private configuration">
       <figcaption>Actual setup screen before selecting a local OmniSocial account. No credentials or account ID are shown.</figcaption>
     </figure></div>
-  <section aria-labelledby="mcp-start">
+  <nav class="chapter-index" aria-label="On this page"><b>On this page</b><a href="#mcp-start">Read-only tools</a><a href="#mcp-boundary">Delivery limits</a></nav>
+  <section class="chapter chapter-spread" aria-labelledby="mcp-start">
     <h2 id="mcp-start">Start with read-only tools</h2>
+    <div class="chapter-content">
     <ol class="steps">
       <li>Set up the optional backend and register your own user before connecting an assistant.</li>
       <li>Run the local MCP process using a private configuration and the correct OmniSocial database and user. Connect from a client that supports local stdio servers.</li>
@@ -80,12 +82,15 @@
     </ol>
     <div class="body"><p>Example: “List my draft posts. Don't change, schedule, or publish anything.” Keep credentials in private server or local setup, never in a shared config or prompt.</p></div>
     <figure class="proof-shot"><img src="screens/composer.webp" width="1280" height="900" alt="Editor for an unsent draft" loading="lazy" decoding="async"><figcaption>Draft in the browser or configure the optional backend for MCP. Example data.</figcaption></figure>
+    </div>
   </section>
-  <section aria-labelledby="mcp-boundary">
+  <section class="chapter" aria-labelledby="mcp-boundary">
     <h2 id="mcp-boundary">A saved draft is not a delivered post</h2>
+    <div class="chapter-content">
     <div class="body">
       <p>The local MCP works with a configured database and user; it does not establish a social account connection. A provider's own MCP and OmniSocial's optional scheduler are separate. No live provider delivery is certified here.</p>
       <p><a href="publishing.html">Read the publishing requirements</a> or <a href="../help.html">get help with the browser app</a>.</p>
+    </div>
     </div>
   </section>
   <div class="next-step">

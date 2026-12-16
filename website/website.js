@@ -3,7 +3,7 @@ function paintTheme(){var light=document.documentElement.dataset.theme==="light"
   themeBtn.textContent=light?"Dark theme":"Light theme";themeBtn.setAttribute("aria-label",light?"Switch to dark theme":"Switch to light theme");
   // Cycle 10 (289): browser chrome bhi theme ke saath badalta hai
   var meta=document.querySelector('meta[name="theme-color"]');
-  if(meta)meta.setAttribute("content",light?"#f7f7f5":"#141415");
+  if(meta){var paper=getComputedStyle(document.documentElement).getPropertyValue("--press-paper").trim();meta.setAttribute("content",paper||(light?"#f7f7f5":"#141415"));}
   var fav=document.getElementById("favicon");
   if(fav)fav.setAttribute("href",light?"../brand/icon-light.svg":"../brand/icon-dark.svg");
   if(typeof trySelect!=="undefined"&&trySelect)renderTry();}

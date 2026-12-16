@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="site-press">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -62,7 +62,7 @@
 </div></header>
 <main class="wrap detail-page" id="main" tabindex="-1">
   <div class="detail-intro"><div class="detail-copy">
-    <a class="quiet" href="./">Back to home</a>
+    <a class="press-home-link quiet" href="./" aria-label="Back to home">Home</a>
     <h1>Changelog</h1>
     <p>Changes verified in the public browser build. Provider delivery, server deployments, and future work are reported separately.</p>
     <a class="btn" href="../index.html">Open OmniSocial</a>
@@ -71,18 +71,27 @@
       <img src="platform-accounts.webp" width="870" height="700" fetchpriority="high" decoding="async" alt="OmniSocial Accounts screen with two fictional accounts marked Not connected">
       <figcaption>Actual Social accounts screen with fictional records for illustration.</figcaption>
     </figure></div>
-  <section aria-labelledby="release-dec15">
+  <nav class="chapter-index" aria-label="On this page"><b>On this page</b><a href="#release-dec16">December 16</a><a href="#release-dec15">December 15</a><a href="#release-dec14">December 14</a></nav>
+  <section class="chapter" aria-labelledby="release-dec16">
+    <h2 id="release-dec16"><time datetime="2026-12-16">December 16, 2026</time> · See the planner before opening it</h2>
+    <div class="chapter-content"><p class="body">The public site now walks through real Calendar, Compose and Outreach screens. Switch between them, enlarge an example or carry a sample draft into the app without publishing. The setup guide separates browser planning from provider delivery. <a href="https://github.com/AsadDev42/OmniSocial/pull/37">See the public website update</a>.</p></div>
+  </section>
+  <section class="chapter chapter-spread" aria-labelledby="release-dec15">
     <h2 id="release-dec15"><time datetime="2026-12-15">December 15, 2026</time> · Safer drafts and clearer accounts</h2>
+    <div class="chapter-content">
     <ul class="steps">
       <li>Separate local planning from verified account setup, protect backup restores, and keep local carousel slides in order after reload.</li>
       <li>Bring Platforms and Compare onto the public website, and show the account and source behind saved analytics figures.</li>
     </ul>
     <p class="body"><a href="https://github.com/AsadDev42/OmniSocial/pull/5">View the verified browser release</a>. The public build is not proof of live publishing or WhatsApp message delivery.</p>
     <figure class="proof-shot"><img src="screens/workspace.webp" width="1280" height="900" alt="OmniSocial workspace" loading="lazy" decoding="async"><figcaption>Browser workspace with sample data. Example data.</figcaption></figure>
+    </div>
   </section>
-  <section aria-labelledby="release-dec14">
+  <section class="chapter" aria-labelledby="release-dec14">
     <h2 id="release-dec14"><time datetime="2026-12-14">December 14, 2026</time> · Workspace navigation and in-app WhatsApp access</h2>
+    <div class="chapter-content">
     <div class="body"><p>Updated the workspace navigation, tightened draft readiness, and added the WhatsApp conversation view inside the app when a companion is configured. <a href="https://github.com/AsadDev42/OmniSocial/pull/3">View the workspace release</a>.</p></div>
+    </div>
   </section>
   <div class="next-step">
     <a href="roadmap.html"><span>Want to see what’s still in progress?</span><b>Check the roadmap</b></a>

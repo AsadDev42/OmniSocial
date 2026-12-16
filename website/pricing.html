@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="site-press">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -62,13 +62,15 @@
 </div></header>
 <main class="wrap detail-page" id="main" tabindex="-1">
   <div class="detail-intro"><div class="detail-copy">
-    <a class="quiet" href="./">Back to home</a>
+    <a class="press-home-link quiet" href="./" aria-label="Back to home">Home</a>
     <h1>OmniSocial pricing</h1>
     <p>The browser workspace is free. Hosting and third-party services are separate.</p>
     <a class="btn" href="../index.html">Open OmniSocial</a>
   </div><figure class="proof-shot detail-shot"><img src="screens/workspace.webp" width="1280" height="900" alt="Free browser workspace" fetchpriority="high" decoding="async"><figcaption>The browser workspace opens without an account. Example data.</figcaption></figure></div>
-  <section id="pricing">
+  <nav class="chapter-index" aria-label="On this page"><b>On this page</b><a href="#pricing">Free planner</a><a href="#outside-costs">Provider costs</a></nav>
+  <section class="chapter" id="pricing">
     <h2>The browser planner</h2>
+    <div class="chapter-content">
     <div class="price">
       <div class="amount">Rs 0</div>
       <p>Draft captions, preview posts and plan dates without a subscription. Track follow-ups and record your numbers by hand. No card or social login needed.</p>
@@ -76,17 +78,21 @@
     <div class="body">
       <p>OmniSocial keeps data in your browser by default. Compare it with cloud tools if you need built-in publishing or a shared inbox. See the <a href="https://github.com/AsadDev42/OmniSocial/blob/HEAD/COMPETITORS.md" target="_blank" rel="noopener noreferrer">comparison notes</a>.</p>
     </div>
+    </div>
   </section>
-  <section aria-labelledby="outside-costs">
+  <section class="chapter" aria-labelledby="outside-costs">
     <h2 id="outside-costs">What might cost extra?</h2>
+    <div class="chapter-content">
     <div class="body">
       <p>There is no OmniSocial checkout. To share team records you need your own server. A publishing provider may limit the channels or posts on a free account. You can always copy your draft and publish manually. If you need a hosted service or provider, review its current prices, billing period, account limits, and features before choosing.</p>
-      <ul class="provider-prices" aria-label="Current pricing at other providers">
-        <li><a href="https://buffer.com/pricing" target="_blank" rel="noopener noreferrer">Buffer</a></li>
-        <li><a href="https://later.com/pricing/" target="_blank" rel="noopener noreferrer">Later</a></li>
-        <li><a href="https://www.hootsuite.com/plans" target="_blank" rel="noopener noreferrer">Hootsuite</a></li>
-        <li><a href="https://metricool.com/pricing/" target="_blank" rel="noopener noreferrer">Metricool</a></li>
+      <p>Starting terms from the providers’ official pages, checked <time datetime="2026-12-16">December 16, 2026</time>. A trial is not a free plan. Check the current terms before you sign up.</p>
+      <ul class="provider-prices" aria-label="Introductory plans at other providers">
+        <li><a href="https://buffer.com/pricing" target="_blank" rel="noopener noreferrer">Buffer</a><p>Free for up to 3 channels, with 10 scheduled posts per channel at a time.</p></li>
+        <li><a href="https://later.com/pricing/" target="_blank" rel="noopener noreferrer">Later</a><p>Starter advertises a 14-day trial for its paid plan, with one user and one social set.</p></li>
+        <li><a href="https://www.hootsuite.com/plans" target="_blank" rel="noopener noreferrer">Hootsuite</a><p>14-day trials on eligible plans. Billing begins after the trial unless you cancel.</p></li>
+        <li><a href="https://metricool.com/pricing/" target="_blank" rel="noopener noreferrer">Metricool</a><p>Free for one brand, up to 20 scheduled posts a month, five competitor profiles and 30 days of analytics. LinkedIn and X are excluded from the free network list.</p></li>
       </ul>
+    </div>
     </div>
   </section>
   <div class="next-step">
