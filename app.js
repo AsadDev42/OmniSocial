@@ -6975,10 +6975,32 @@ function pvPlatformSpec(plat,postType,chosenAccount,info,connNote,hasDate){
   }
   return {slug,isVertical,isStory,isReel,isCarousel,metaHtml,rightHtml,actionsHtml,railHtml,topBarHtml,bottomExtraHtml};
 }
-function pvSpecific(plat,text){
-  const first=(text||"").split("\n")[0]||"";
-  const map={"YouTube":"<b>Title:</b> "+esc(sliceChars(first,100)||"The first line will be used as the title.") /* Cycle 32 (798) */+"<br>Use a 1280 × 720 thumbnail and a title under 100 characters.",
-    "Pinterest":"<b>Board:</b> Choose the destination board in Pinterest.<br>Suggested image size: 1000 × 1500 (2:3).",
+const YOUTUBE_TITLE_LIMIT=100;
+// Keep the live region mounted as the preview card is rerendered.
+const youtubeTitleStatus=document.createElement("p");
+youtubeTitleStatus.id="pv-youtube-title-warning";
+youtubeTitleStatus.className="pv-title-warning pv-over";
+youtubeTitleStatus.setAttribute("role","status");
+youtubeTitleStatus.setAttribute("aria-atomic","true");
+document.getElementById("pv-body").before(youtubeTitleStatus);
+function previewYoutubeTitle(plat,postType,caption){
+  if(plat!=="YouTube"||(postType!=="video"&&postType!=="reel"))return null;
+  const [line]=caption.split(/\r\n?|\n/,1);
+  if(!hasVisible(line))return {line:"",overLimit:false};
+  // Count code points without splitting emoji or measuring the rest of a long caption.
+  let count=0;
+  for(const codePoint of line)if(++count>YOUTUBE_TITLE_LIMIT)return {line:"",overLimit:true};
+  return {line,overLimit:false};
+}
+function pvSpecific(plat,youtubeTitle){
+  if(plat==="YouTube"){
+    if(!youtubeTitle)return "";
+    const suggestion=youtubeTitle.line
+      ? `<b>Suggested title:</b> <span class="pv-suggested-title">${esc(youtubeTitle.line)}</span><br>`
+      : youtubeTitle.overLimit?"":"Write a first line to see a title suggestion.<br>";
+    return `<div class="pv-specific">${suggestion}This preview does not set a YouTube title.</div>`;
+  }
+  const map={"Pinterest":"<b>Board:</b> Choose the destination board in Pinterest.<br>Suggested image size: 1000 × 1500 (2:3).",
     "Reddit":"<b>Subreddit:</b> Choose the subreddit in Reddit and follow its rules.",
     "Instagram":"<b>Photo/Reel:</b> Use 1080 × 1350 for photos or 1080 × 1920 for reels. You can put hashtags in the first comment.",
     "TikTok":"<b>Video:</b> Use 1080 × 1920 for vertical video. Make the point clear in the first two seconds.",
@@ -6994,6 +7016,11 @@ function renderPreview(){
   const postType=document.getElementById("p-type")?.value||"post";
   const info=pvInfo(plat),lim=info.limit;
   const choice=captionChoice(plat,document.getElementById("p-text").value,readComposerVariants()),text=choice.text;
+  const youtubeTitle=previewYoutubeTitle(plat,postType,text);
+  const titleMessage=youtubeTitle?.overLimit
+    ? "The first line is over "+YOUTUBE_TITLE_LIMIT+" characters. Shorten it before using it as a YouTube title."
+    : "";
+  if(youtubeTitleStatus.textContent!==titleMessage)youtubeTitleStatus.textContent=titleMessage;
   const media=document.getElementById("p-media").value.trim();
   paintComposerMedia(media);
   const comment=preserveText(document.getElementById("p-comment").value); /* Cycle 32 (798) */
@@ -7061,7 +7088,7 @@ function renderPreview(){
   const profileInner=`<span class="pv-avatar-wrap"><span class="pv-avatar" data-dyn="background:${esc(avBg)};color:${avatarTextColor(avBg)}" aria-hidden="true">${esc(initials)}</span></span><span class="pv-identity"><span class="pv-name">${esc(chosenAccount)}</span><span class="pv-handle">${spec.metaHtml}</span></span>${spec.rightHtml}`;
   const commentHtml=comment?`<div class="pv-comment"><b>${esc(chosenAccount)}</b> ${pvTags(sliceChars(comment,500))}${charCount(comment)>500?"…":""}</div>`:"";
   /* Keep .pv-profile as child 1 and .pv-caption as child 2 (div:nth-child(2)) for contract compatibility. */
-  document.getElementById("pv-body").innerHTML=`<div class="${cardCls}" data-platform="${esc(plat)}" data-post-type="${esc(postType)}"><div class="pv-profile">${profileInner}</div><div class="pv-caption">${captionInner}</div>${spec.topBarHtml}${mediaHtml}${spec.railHtml}${spec.bottomExtraHtml}${spec.actionsHtml}${commentHtml}</div>${pvSpecific(plat,text)}`;
+  document.getElementById("pv-body").innerHTML=`<div class="${cardCls}" data-platform="${esc(plat)}" data-post-type="${esc(postType)}"><div class="pv-profile">${profileInner}</div><div class="pv-caption">${captionInner}</div>${spec.topBarHtml}${mediaHtml}${spec.railHtml}${spec.bottomExtraHtml}${spec.actionsHtml}${commentHtml}</div>${pvSpecific(plat,youtubeTitle)}`;
   const mediaEl=document.getElementById("pv-media");if(mediaEl){mediaEl.hidden=true;mediaEl.textContent="";}
   document.getElementById("pv-count").innerHTML=!Number.isFinite(textCount)?"X character count unavailable.":textCount.toLocaleString("en")+" / "+lim.toLocaleString("en")+" characters"+
     (textCount>lim?' <span class="pv-over">'+(textCount-lim).toLocaleString("en")+' over the limit; red text is the overflow</span>':"");

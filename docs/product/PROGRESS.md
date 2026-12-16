@@ -1,5 +1,11 @@
 # OmniSocial progress
 
+## Dec 16: The homepage sample week fits and YouTube preview is honest
+
+- The public sample Calendar shows seven dates together when there's enough space, breaks into four and three rows at medium widths, and spans the last day on narrow viewports. Its mobile proof starts sooner; the actual product Calendar is unchanged.
+- WhatsApp now sits outside the post editor's platform/caption sequence. The separate-tab route does not replace or submit the current draft. Verified with the mobile visitor flow and seven widths in both themes.
+- YouTube video and Short previews show an optional first-line title suggestion, not a claim that the provider receives a title. More than 100 Unicode code points shows a warning without altering captions or drafts; real provider/title mapping remains open.
+
 ## Dec 16: Exact Queue accounts, safer drafts and Analytics recovery
 
 - Queue can filter the exact platform, account and workspace. Near handles and caption mentions no longer substitute for account scope; switching scope clears the previous selection before bulk work.

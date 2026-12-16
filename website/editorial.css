@@ -152,8 +152,23 @@ body:has(.product-closeup[open]){overflow:hidden}
 .home-demo .preview .bar .right{white-space:normal}
 .home-demo .demo-tabs{gap:var(--space-2);padding:var(--space-3) 0}
 .home-demo .demo-tab{border-color:var(--color-border-control)}
-.home-demo .calmini{grid-template-columns:repeat(auto-fit,minmax(7rem,1fr));gap:var(--space-2)}
-.home-demo .calmini button{grid-column:auto;min-height:64px;border-color:var(--color-border-control)}
+/* Size the sample week to the demo itself, not to the page's split layout. */
+.home-demo #panel-calendar{container-type:inline-size}
+.home-demo .calmini{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-2)}
+.home-demo .calmini button{
+  display:flex;flex-direction:column;min-height:64px;border-color:var(--color-border-control);
+}
+@container (width < 27rem){
+  .home-demo .calmini button:last-child{grid-column:1/-1}
+}
+@container (27rem <= width < 43rem){
+  .home-demo .calmini{grid-template-columns:repeat(12,minmax(0,1fr))}
+  .home-demo .calmini button{grid-column:span 3}
+  .home-demo .calmini button:nth-child(n+5){grid-column:span 4}
+}
+@container (min-width:43rem){
+  .home-demo .calmini{grid-template-columns:repeat(7,minmax(0,1fr))}
+}
 .home-demo .calmini .today{border-color:var(--color-accent)}
 .home-demo .calmini .picked{box-shadow:inset 0 0 0 2px var(--color-accent)}
 .home-demo .calmini .picked:focus-visible{outline:2px solid var(--color-accent-hover);outline-offset:2px}
@@ -502,9 +517,12 @@ main figure figcaption{gap:var(--space-3);margin-block-start:var(--space-2);font
 @media(max-width:650px){.provider-prices li,.task-index div{grid-template-columns:minmax(0,1fr)}}
 
 /* A separate messaging destination must not send or replace the feed draft. */
-.try-platform-note{font-size:var(--text-base);color:var(--press-graphite);margin-block:-.5rem var(--space-3)}
-.try-platform-note a{display:inline-block;padding-block:var(--space-2)}
-@media(pointer:coarse){.try-platform-note a{min-block-size:44px}}
+.try-platform-note{
+  grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;column-gap:var(--space-3);
+  border-block-start:1px solid var(--color-border);padding-block-start:var(--space-3);
+  font-size:var(--text-base);color:var(--press-graphite);
+}
+.try-platform-note a{display:inline-flex;align-items:center;min-block-size:var(--control-touch)}
 
 /* A working directory, not a screenshot visitors have to scroll past. */
 .destinations .detail-intro{align-items:end;padding-block:var(--space-6);row-gap:var(--space-3)}
@@ -797,6 +815,7 @@ main figure figcaption{gap:var(--space-3);margin-block-start:var(--space-2);font
   }
 }
 @media(max-width:360px){
+  .marketing-home .home-intro .intro-copy h1{font-size:var(--text-2xl)}
   .home-intro .tour-picker svg{display:none}
 }
 @media(forced-colors:active){

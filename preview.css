@@ -17,6 +17,9 @@
 .pv-comment b{color:var(--color-text);font-weight:var(--weight-semibold)}
 .pv-specific{margin-top:var(--space-3);padding:var(--space-3);border:1px solid var(--color-border);border-radius:12px;background:var(--color-surface);color:var(--color-text-secondary);font-size:var(--text-sm);line-height:1.5;white-space:normal}
 .pv-specific b{color:var(--color-text);font-weight:var(--weight-semibold)}
+.pv-suggested-title{overflow-wrap:anywhere;white-space:pre-wrap}
+.pv-title-warning{margin:0;font-size:var(--text-sm);line-height:1.5}
+.pv-title-warning:not(:empty){margin-block-end:var(--space-3)}
 
 /* ==========================================================================
    Authentic Platform-Native Preview System (.pv-card.pv-native)
