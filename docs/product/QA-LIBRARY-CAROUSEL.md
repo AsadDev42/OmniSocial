@@ -1,0 +1,7 @@
+# Library to Carousel acceptance
+
+Baseline: OmniSocial main e82e57e (#46), 16 December 2026. Three original PNG uploads worked; the workflow failed because Library offered only separate single-file handoffs. The [Later visual planner](https://help.later.com/en/articles/14683585), [Later mobile workflow](https://help.later.com/en/articles/14684609) and [Buffer’s Instagram scheduling](https://support.buffer.com/en-us/articles/scheduling-instagram-posts-reels-stories-and-notifications-3XA98S9Q5p) establish the job, not a competitive or live-provider pass.
+
+After this change, Saved media can assemble two to ten local original images in order, then use the current Personal draft explicitly. Composition remains the single home for editing, recipient-specific caption, preview, and timing; the existing Queue and Calendar show the same record. Original image MIME recovered from a validated upload record does not change OPFS bytes. Team and active edit remain ineligible. Missing originals do not substitute a thumbnail. Cancel and stale replacement do not modify the existing draft. A failed browser draft snapshot warns to keep the current tab open.
+
+Run: CHROMIUM_PATH=/path/to/chromium python3 -B scripts/qa_library_carousel.py. Test data must remain synthetic and no API/outbound request is allowed. This is bounded to image Carousels, browser-only originals, and manual Ready scheduling. Mixed video selections, shared Team storage, provider sends, and full parity are not asserted. No Calendar design, navigation, logo, runtime dependency or server schema change.

@@ -380,13 +380,15 @@
     return { assetId, storage, blobUrl };
   }
 
-  async function resolveAssetBlob(assetId) {
+  async function resolveAssetBlob(assetId, knownRecord) {
     if (!assetId) return null;
-    const rec = await idbGet(STORE_BLOBS, assetId);
+    const rec = knownRecord || await idbGet(STORE_BLOBS, assetId);
     if (!rec) return null;
     if (rec.storage === "opfs" && rec.opfsName) {
       const opfsFile = await readOpfsBlob(rec.opfsName);
-      if (opfsFile) return opfsFile;
+      // The generated .bin name yields a generic type. Recover the accepted upload MIME without changing any bytes.
+      if (opfsFile) return mimeAllowed({type:rec.mime}) && rec.mime !== opfsFile.type
+        ? opfsFile.slice(0, opfsFile.size, rec.mime) : opfsFile;
     }
     if (rec.blob instanceof Blob) return rec.blob;
     return null;
@@ -1018,7 +1020,7 @@
       items: slides.map(serializeSlideLight),
       updatedAt: Date.now()
     };
-    await idbPut(STORE_DRAFTS, payload);
+    return idbPut(STORE_DRAFTS, payload);
   }
 
   async function hydrateSlideBinaries(list) {
@@ -1197,7 +1199,7 @@
 
     // Re-check box is still current in DOM after async resolution
     const liveBox = $("pv-body")?.querySelector(".pv-media-box");
-    if (!liveBox || liveBox.dataset.omniEnhanced === key) return;
+    if (liveBox !== box || (slides[activeIdx] || slides[0]) !== active || liveBox.dataset.omniEnhanced === key) return;
     liveBox.dataset.omniEnhanced = key;
 
     if (wantsVideo) {
@@ -1235,7 +1237,7 @@
     }
   }
 
-  function syncPrimaryMedia() {
+  function syncPrimaryMedia({requireSavedDraft = false} = {}) {
     const mediaInput = $("p-media");
     if (!mediaInput) return;
     if (slides.length) {
@@ -1255,8 +1257,10 @@
     syncAttachedMediaNote();
     void enhancePreviewMedia();
     if (typeof saveComposerDraft === "function") saveComposerDraft();
-    void persistDraftSlides();
+    const persisted = requireSavedDraft && (draftSaveFault || personalDraftConflict)
+      ? Promise.resolve(false) : persistDraftSlides();
     scheduleGridRefresh();
+    return persisted;
   }
 
   async function addFiles(fileList, append = false) {
@@ -1398,11 +1402,108 @@
     }).join("")}</div>`;
   }
 
+  const libraryCarouselSelection = new Set();
+  let libraryCarouselBusy = false;
+
+  function selectableCarouselOriginal(item) {
+    return item.kind === "image" && Boolean(item.assetId) && /^data:image\//.test(item.src);
+  }
+
+  function paintLibraryCarousel(lib = loadLibrary()) {
+    const order = $("lib-carousel-order");
+    if (!order) return;
+    const byId = new Map(lib.filter(selectableCarouselOriginal).map(item => [item.id, item]));
+    for (const id of libraryCarouselSelection) if (!byId.has(id)) libraryCarouselSelection.delete(id);
+    const selected = [...libraryCarouselSelection];
+    $("lib-carousel-controls").hidden = !byId.size;
+    order.replaceChildren(...selected.map(id => {
+      const row = document.createElement("li");
+      row.textContent = byId.get(id).name;
+      return row;
+    }));
+    order.hidden = !selected.length;
+    const go = $("lib-carousel-to-compose"), clear = $("lib-carousel-clear");
+    go.disabled = libraryCarouselBusy || selected.length < 2;
+    clear.disabled = libraryCarouselBusy || !selected.length;
+    const count = $("lib-carousel-count");
+    const countText = selected.length + " of " + MAX_SLIDES + " selected";
+    if (count.textContent !== countText) count.textContent = countText;
+    $("lib-media-assets")?.querySelectorAll("[data-lib-select]").forEach(button => {
+      const index = selected.indexOf(button.dataset.libSelect);
+      button.setAttribute("aria-pressed", String(index >= 0));
+      button.disabled = libraryCarouselBusy;
+      button.textContent = index < 0 ? "Select for carousel" : "Slide " + (index + 1);
+    });
+  }
+
+  async function openLibraryCarousel() {
+    if (libraryCarouselBusy || libraryCarouselSelection.size < 2) return;
+    const state = $("lib-carousel-state");
+    const stop = message => { state.textContent = message; };
+    const canEditDraft = () => currentSection === "library" && !editId
+      && !$("p-workspace").value && $("p-status").value === "draft" && !needsWorkspaceSetup("composer");
+    const changed = () => stop("The draft changed. Check the current Personal draft and try again.");
+    if (!canEditDraft()) return stop("Open a new Personal draft before attaching these images. No draft was changed.");
+    const snapshot = () => JSON.stringify([collectComposerDraft(), slides.map(serializeSlideLight), activeIdx]);
+    libraryCarouselBusy = true;
+    paintLibraryCarousel();
+    stop("Checking the selected originals…");
+    try {
+      const raw = readPersonalDraftRaw(), library = localStorage.getItem(LIB_KEY);
+      if (personalDraftConflict || raw !== personalDraftBase) return changed();
+      const inputBefore = snapshot();
+      const stillCurrent = () => canEditDraft() && snapshot() === inputBefore
+        && readPersonalDraftRaw() === raw && !personalDraftConflict && localStorage.getItem(LIB_KEY) === library;
+      const items = new Map(loadLibrary().map(item => [item.id, item]));
+      const resolved = [];
+      for (const id of libraryCarouselSelection) {
+        const item = items.get(id);
+        const source = item && selectableCarouselOriginal(item) ? await idbGet(STORE_BLOBS, item.assetId) : null;
+        const original = source?.kind === "image" && mimeAllowed({type:source.mime}) ? await resolveAssetBlob(item.assetId, source) : null;
+        if (!original || !original.size || original.size !== Number(source.size)
+            || (item.size && Number(item.size) !== original.size)
+            || (original.type && original.type !== source.mime) || !/^image\//.test(source.mime)) {
+          return stop("Original unavailable: " + (item?.name || "selected image") + ". Upload it again or remove it from the selection.");
+        }
+        resolved.push({item, blob:original});
+      }
+      if (!stillCurrent()) return changed();
+      if (slides.length || $("p-media").value.trim()) {
+        const confirmed = await askConfirm("Replace the attachments in your Personal draft with " + resolved.length
+          + " selected images? The caption, destinations and dates stay the same.", {safeDefault:true,okLabel:"Replace attachments"});
+        if (!confirmed) return stop("Selection kept. The draft was not changed.");
+        if (!stillCurrent()) return changed();
+      }
+      const attached = resolved.map(({item, blob}) => ({...item, id:uid(), thumbSrc:item.src,
+        blobUrl:registerObjectUrl(item.assetId, blob)}));
+      draftRestoreGeneration++;
+      slides = attached;
+      activeIdx = 0;
+      $("p-type").value = "carousel";
+      const persisted = syncPrimaryMedia({requireSavedDraft:true});
+      libraryCarouselSelection.clear();
+      stop("");
+      openSection("composer");
+      $("p-text").focus();
+      notify(attached.length + " original images attached in order. Review the draft before adding it to Queue.");
+      if (await persisted !== true && currentSection === "composer" && slides === attached) {
+        notify("This browser could not save the slide order. Keep this tab open until you add the draft to Queue.");
+      }
+    } catch {
+      stop("Could not open the selected images. Check the saved files and browser storage.");
+    } finally {
+      libraryCarouselBusy = false;
+      paintLibraryCarousel();
+      if (currentSection === "library") $("lib-carousel-to-compose")?.focus();
+    }
+  }
+
   function renderLibrarySectionAssets() {
     const mount = $("lib-media-assets");
     if (!mount) return;
     const lib = loadLibrary();
     if (!lib.length) {
+      paintLibraryCarousel(lib);
       mount.innerHTML = '<div class="empty"><b>No saved media yet.</b> Upload files here, or save an image or video from Compose to reuse it later.</div>';
       return;
     }
@@ -1416,12 +1517,15 @@
           ${meta ? `<span class="meta-text">${escH(meta)}</span>` : ""}
           <div class="media-lib-card-acts">
             <button type="button" class="ghost" data-lib-compose="${escH(item.id)}">Use in Compose</button>
+            ${selectableCarouselOriginal(item) ? `<button type="button" class="ghost" data-lib-select="${escH(item.id)}"
+              aria-label="Select ${escH(item.name)} for carousel" aria-pressed="false">Select for carousel</button>` : ""}
             ${item.assetId ? `<button type="button" class="ghost" data-lib-dl="${escH(item.id)}">Download original</button>` : ""}
             <button type="button" class="plain" data-lib-del="${escH(item.id)}" aria-label="Delete ${escH(item.name)}">Delete</button>
           </div>
         </div>
       </div>`;
     }).join("")}</div>`;
+    paintLibraryCarousel(lib);
   }
 
   async function slideFromLibraryItem(item) {
@@ -2249,6 +2353,17 @@
         <span data-quota-label>Saved in this browser · <b>0 B</b> used</span>
         <progress max="100" value="0" aria-label="Browser media storage used" hidden></progress>
       </div>
+      <div id="lib-carousel-controls" class="mod-card mb3" aria-labelledby="lib-carousel-title" hidden>
+        <h4 id="lib-carousel-title">Build a carousel</h4>
+        <p class="hintline">Select 2–10 saved images in the order you want them. Review and reorder in your Personal draft.</p>
+        <p class="hintline" id="lib-carousel-count" role="status"></p>
+        <ol id="lib-carousel-order" class="desc library-text" hidden></ol>
+        <div class="row mt2">
+          <button id="lib-carousel-to-compose" type="button" class="ghost" disabled>Open carousel in Compose</button>
+          <button id="lib-carousel-clear" type="button" class="ghost" disabled>Clear selection</button>
+        </div>
+        <p class="hintline mt2 library-text" id="lib-carousel-state" role="status"></p>
+      </div>
       <div id="lib-media-assets"></div>
     `;
     libSec.appendChild(box);
@@ -2290,6 +2405,30 @@
     });
 
     box.addEventListener("click", async e => {
+      const select = e.target.closest("[data-lib-select]");
+      if (select && !libraryCarouselBusy) {
+        const id = select.dataset.libSelect;
+        if (libraryCarouselSelection.has(id)) libraryCarouselSelection.delete(id);
+        else if (libraryCarouselSelection.size < MAX_SLIDES) libraryCarouselSelection.add(id);
+        else {
+          $("lib-carousel-state").textContent = "A carousel can hold up to " + MAX_SLIDES + " images. Deselect one before adding another.";
+          return;
+        }
+        $("lib-carousel-state").textContent = "";
+        paintLibraryCarousel();
+        return;
+      }
+      if (e.target.closest("#lib-carousel-clear") && !libraryCarouselBusy) {
+        libraryCarouselSelection.clear();
+        $("lib-carousel-state").textContent = "";
+        paintLibraryCarousel();
+        $("lib-media-assets").querySelector("[data-lib-select]")?.focus();
+        return;
+      }
+      if (e.target.closest("#lib-carousel-to-compose")) {
+        await openLibraryCarousel();
+        return;
+      }
       const useBtn = e.target.closest("[data-lib-compose]");
       const dlBtn = e.target.closest("[data-lib-dl]");
       const delBtn = e.target.closest("[data-lib-del]");
