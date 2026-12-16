@@ -17,7 +17,9 @@ test('existing feedback links and comments survive the additive version migratio
   db.prepare("INSERT INTO share_links (post_id,user_id,token_hash,expires_at,feedback_only) VALUES (1,1,?,'2090-01-01T00:00:00Z',1)")
     .run(createHash('sha256').update('fictional-legacy-link').digest('hex'));
   db.prepare("INSERT INTO share_comments (share_id,body,decision) VALUES (1,'Legacy feedback','comment')").run();
-  db.exec(`ALTER TABLE share_links DROP COLUMN review_binding; PRAGMA user_version = ${MIGRATIONS.length - 1};`);
+  const beforeReview = MIGRATIONS.findIndex(sql => sql.includes('ALTER TABLE share_links ADD COLUMN review_binding'));
+  assert.ok(beforeReview > 0);
+  db.exec(`ALTER TABLE share_links DROP COLUMN review_binding; PRAGMA user_version = ${beforeReview};`);
   db.close();
   const opened = openDb(file);
   const link = opened.prepare('SELECT review_binding, feedback_only, post_id, revoked FROM share_links').get();

@@ -22,3 +22,9 @@ The server action needs a secure browser context with Web Crypto (HTTPS or loopb
 - `python scripts/qa_analytics_print_report.py` checks signed-out local CSV and PDF without a server action. Both scripts use Playwright and CHROMIUM_PATH; the print check also needs pdftotext.
 
 The local Personal route does not establish a hosted backend, Team analytics, live provider metrics, scheduled email, share links, PPTX or XLSX.
+
+## Local evidence (2026-12-16)
+
+- Four new endpoint cases and nine existing Analytics cases passed. These are synthetic checks, not provider verification.
+- All six signed-in Chromium cases passed (320, 390 and 1440px, light and dark). The server sent the expected 14 records from a set of 28; an unsynced browser edit received 409 without a file.
+- Signed-out CSV and actual Chromium PDF checks passed at 320, 390 and 1440px, including the 210-observation multipage case. The first 5.5s navigation timed out under load; the retry allowed 45s for browser operations without changing assertions. These are not load-time results.

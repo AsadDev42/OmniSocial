@@ -109,7 +109,36 @@ function postDueKarachi(post) {
 const VERIFY_DELIVERY_PREFIX = 'delivery-verification-required:';
 const needsDeliveryVerification = (detail) => String(detail || '').startsWith(VERIFY_DELIVERY_PREFIX);
 
+// Share the same rule between worker selection, final handoff and manual retry.
+// A Team post can use only its own workspace. Personal posts can resolve via
+// any owned workspace, so a same-handle alias must not bypass a paused row.
+function publishingHoldLookup(db) {
+  const find = db.prepare(`SELECT MAX(q.paused) AS paused, MAX(q.resume_after) AS cutoff
+    FROM channel_publishing q JOIN social_connections c ON c.id=q.connection_id
+    JOIN workspaces w ON w.id=c.workspace_id
+    -- Policy is independent of transient status, provider and token lifecycle:
+    -- disconnect/reconnect must not drain the queue through a duplicate alias.
+    WHERE c.platform=? AND (q.paused=1 OR q.resume_after IS NOT NULL)
+      AND (c.workspace_id=? OR (? IS NULL AND w.owner_id=?))
+      AND (?='' OR omni_norm(c.handle)=omni_norm(?))`);
+  const retired = db.prepare(`SELECT cutoff FROM retired_channel_slots WHERE post_id=? AND platform=?
+    AND account=omni_norm(?) AND date=? AND time=? AND timezone=?`);
+  return post => {
+    const ws = post.workspace_id || null;
+    const account = post.account || '';
+    const hold = find.get(post.platform, ws, ws, post.user_id || null, account, account);
+    if (hold.paused) return 'paused';
+    if (hold.cutoff && post.date && postDueKarachi(post) <= hold.cutoff) return 'missed';
+    if (!ws && post.id && post.date) {
+      const slot = retired.get(post.id,post.platform,account,post.date,post.time || '',post.timezone || TIME_ZONE);
+      if (slot && postDueKarachi(post) <= slot.cutoff) return 'retired';
+    }
+    return null;
+  };
+}
+
 function duePosts(db, env = process.env, now = new Date()) {
+  const channelHold = publishingHoldLookup(db);
   // Cycle 15 (398): published wali row hamesha ke liye nahi rokti.
   // Publish ke baad post edit/reschedule ho (updated_at aagay) to
   // nayi shakl dobara due hai, warna Cycle 10 wala wada jhoota tha.
@@ -151,6 +180,7 @@ function duePosts(db, env = process.env, now = new Date()) {
     for (const post of rows) {
     if (postClock.problem(post.date, post.time, post.timezone || TIME_ZONE)) continue;
     if (postDueKarachi(post) > karachiNowString(now)) continue; // Cycle 15 (399)
+    if (channelHold(post)) continue; // do not consume the 50 available worker slots
     const cp = db.prepare(
       `SELECT detail, created_at FROM publish_queue
        WHERE post_id = ? AND state = 'copy_paste' ORDER BY id DESC LIMIT 1`).get(post.id);
@@ -497,6 +527,8 @@ async function publishPost(post, env = process.env, opts = {}) {
   // Aik MCP tools/call, saari purani hifazat ke saath: redirect par key
   // nahi jati, jawab 1MB had mein, key jawab mein wapis aye to chhupa di.
   const callTool = async (name, args) => {
+    // The final dispatch has its own transaction, immediately before this call.
+    if (name !== 'publish_post') opts.beforeProviderStep?.();
     const res = await fetch(url, {
       method: 'POST',
       redirect: 'error', // Cycle 24 (630)
@@ -679,6 +711,7 @@ async function publishPost(post, env = process.env, opts = {}) {
       provider_post_id: parsed.provider_post_id || String(providerPostId),
       provider_post_url: parsed.provider_post_url };
   } catch (e) {
+    if (e.channelChanged && !deliveryPending) return { state: 'skipped', detail: e.message };
     const timedOut = e.name === 'TimeoutError' || e.name === 'AbortError';
     return {
       state: 'failed',
@@ -717,7 +750,8 @@ function publishGuard(db, post, env) {
   // Manual/Upload-Post se connected account par BulkPublish key se
   // publish ki koshish hoti thi, halanke account wahan tha hi nahi.
   const rows = db.prepare(
-    `SELECT id, platform, handle, external_account_id, status, token_expires_at FROM social_connections
+    `SELECT c.id, platform, handle, external_account_id, status, token_expires_at, COALESCE(q.revision,0) AS queue_revision
+     FROM social_connections c LEFT JOIN channel_publishing q ON q.connection_id=c.id
      WHERE workspace_id IN (${workspaceIds.map(() => '?').join(',')}) AND platform = ?
        AND provider = 'bulkpublish' ORDER BY id`
   ).all(...workspaceIds, post.platform);
@@ -754,12 +788,16 @@ function publishGuard(db, post, env) {
   if (new Set(candidates.map((r) => String(r.external_account_id || ''))).size > 1) {
     return { ok: false, detail: `This ${post.platform} account has two connections with different identities. Disconnect the unintended one before publishing.` };
   }
+  const hold = publishingHoldLookup(db)(post);
+  if (hold) return { ok: false, hold, detail: hold === 'paused'
+    ? 'Publishing is paused for this channel.' : 'This slot was missed. Set a future time in Edit.' };
   return { ok: true, connection: candidates[0] };
 }
 
 async function runOnce(db, env = process.env, now = new Date()) {
   recoverStuckQueued(db);
   const posts = duePosts(db, env, now);
+  const channelHold = publishingHoldLookup(db);
   const results = [];
   for (const post of posts) {
     // Per-post try/catch: aik post ka masla baqi posts ko nahi rokta
@@ -782,6 +820,7 @@ async function runOnce(db, env = process.env, now = new Date()) {
         continue;
       }
       Object.assign(post, fresh);
+      if (channelHold(post)) continue;
       let info;
       try {
         info = db.prepare(
@@ -802,14 +841,38 @@ async function runOnce(db, env = process.env, now = new Date()) {
       const guard = staleDays > 7
         ? { ok: false, detail: `This post is ${staleDays} days overdue. Review it and set a new schedule, or publish manually. No post was sent.` }
         : publishGuard(db, post, env);
+      // Provider preparation can await several network responses. Re-resolve
+      // identity before every request, including the final delivery handoff.
+      const beforeProviderStep = () => {
+        const check = publishGuard(db, post, env);
+        if (!check.ok || check.connection.id !== guard.connection.id
+            || check.connection.external_account_id !== guard.connection.external_account_id
+            || check.connection.queue_revision !== guard.connection.queue_revision) {
+          throw Object.assign(new Error('Channel settings changed before delivery. No publish request was sent.'),
+            { channelChanged: true });
+        }
+      };
       const mediaIssue = automatedDeliveryIssue(post);
       const outcome = mediaIssue ? { state: "failed", detail: mediaIssue + " No post was sent." } : guard.ok
-        ? await publishPost(post, env, { connection: guard.connection, now,
+        ? await publishPost(post, env, { connection: guard.connection, now, beforeProviderStep,
             onDeliveryAttempt: (detail) => {
-              const marked = db.prepare("UPDATE publish_queue SET detail = ? WHERE id = ? AND state = 'queued'").run(detail, queueId);
-              if (!marked.changes) throw new Error('Publishing was stopped because the queue entry no longer exists.');
+              // Serialize pause with the last reversible point. A dispatch
+              // already handed off cannot be recalled or assumed cancelled.
+              db.exec('BEGIN IMMEDIATE');
+              try {
+                beforeProviderStep();
+                const marked = db.prepare("UPDATE publish_queue SET detail = ? WHERE id = ? AND state = 'queued'").run(detail, queueId);
+                if (!marked.changes) throw new Error('Publishing was stopped because the queue entry no longer exists.');
+                db.exec('COMMIT');
+              } catch (e) { if (db.isTransaction) db.exec('ROLLBACK'); throw e; }
             } })
         : { state: 'copy_paste', detail: guard.detail };
+      if (outcome.state === 'skipped') {
+        // Release only this unsubmitted claim; never remove a delivery marker.
+        db.prepare("DELETE FROM publish_queue WHERE id=? AND state='queued' AND COALESCE(detail,'')=''").run(queueId);
+        results.push({ postId: post.id, ...outcome });
+        continue;
+      }
       db.prepare("UPDATE publish_queue SET state = ?, detail = ?, processed_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ?")
         .run(outcome.state, outcome.detail, queueId);
       if (outcome.state === 'published') {
@@ -941,7 +1004,7 @@ function queueDetailInEnglish(value) {
 }
 
 module.exports = {
-  queueDetailInEnglish, duePosts, effectiveText, publishPost, runOnce, startScheduler,
+  queueDetailInEnglish, publishingHoldLookup, duePosts, effectiveText, publishPost, runOnce, startScheduler,
   karachiNowString, karachiToday, recoverStuckQueued, parsePublishResponse, publishGuard, getSchedulerState, VERIFY_DELIVERY_PREFIX, needsDeliveryVerification,
   POST_TIMEZONES, zonedToday, postDueKarachi, bulkpublishPlatform, BULKPUBLISH_PLATFORMS,
 };

@@ -7,6 +7,7 @@
 // - Token expire ho to refresh hook chalta hai; refresh na ho sakay to sirf usi
 //   account par reconnect_needed lagta hai, baqi accounts chaltay rehtay hain
 const crypto = require('crypto');
+const { bulkpublishPlatform, karachiNowString } = require('./scheduler');
 const { encryptToken, decryptToken, hashState } = require('./crypto-box');
 
 const PLATFORMS = ["Instagram", "Facebook Page", "Facebook Group", "LinkedIn Profile", "LinkedIn Page", "YouTube", "TikTok", "X (Twitter)", "Threads", "Pinterest", "Snapchat", "WhatsApp Business", "Telegram Channel", "Discord", "Reddit", "Google Business Profile", "Bluesky", "Mastodon", "Tumblr"];
@@ -242,7 +243,15 @@ const expiryState = (row) => {
   return 'ok';
 };
 
+const publishingEligible = row => row.provider === 'bulkpublish' && !!bulkpublishPlatform(row.platform)
+  && row.status === 'connected' && (!row.token_expires_at || parseExpiry(row.token_expires_at) > new Date());
+const connectionWithPolicy = `SELECT c.*, COALESCE(q.paused,0) AS paused, COALESCE(q.revision,0) AS revision,
+    q.resume_after FROM social_connections c LEFT JOIN channel_publishing q ON q.connection_id = c.id`;
 const publicConnection = (row) => ({
+  ...(row.paused && !publishingEligible(row) ? { publishing_pause_retained: true } : {}),
+  ...(publishingEligible(row) && Number.isSafeInteger(row.revision) ? {
+    publishing_queue: { paused: Boolean(row.paused), revision: row.revision, resume_after: row.resume_after }
+  } : {}),
   id: row.id,
   workspace_id: row.workspace_id,
   provider: row.provider,
@@ -541,7 +550,7 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
     }
     const total = db.prepare('SELECT COUNT(*) c FROM social_connections WHERE workspace_id = ?')
       .get(ctx.ws.id).c;
-    const rows = db.prepare('SELECT * FROM social_connections WHERE workspace_id = ? ORDER BY platform, handle, id LIMIT ? OFFSET ?')
+    const rows = db.prepare(connectionWithPolicy + ' WHERE c.workspace_id = ? ORDER BY c.platform, c.handle, c.id LIMIT ? OFFSET ?')
       .all(ctx.ws.id, Number(rawLimit), Number(rawOffset))
       .map((r) => publicConnection(markExpired(db, r)));
     res.json({ workspace_id: ctx.ws.id, role: ctx.role, connections: rows,
@@ -937,6 +946,40 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
     }
     return row;
   };
+
+  // This pauses our own worker, not a network's independently scheduled posts.
+  app.post('/api/connections/:id/publishing', requireAuth, (req, res) => {
+    if (!queryKeysOk(req, []) || unknownBody(req.body, ['workspace_id', 'paused', 'revision'])
+        || !strictId(req.body.workspace_id) || typeof req.body.paused !== 'boolean'
+        || !Number.isSafeInteger(req.body.revision) || req.body.revision < 0)
+      return res.status(400).json({ error: 'Choose a workspace, a pause setting and the current queue revision.' });
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const row = ownConnection(req, res);
+      if (!row) { db.exec('ROLLBACK'); return; }
+      const { paused, revision } = req.body;
+      const current = db.prepare(connectionWithPolicy + ' WHERE c.id = ?').get(row.id);
+      if (row.workspace_id !== strictId(req.body.workspace_id) || !publishingEligible(current)
+          || revision !== current.revision || Boolean(current.paused) === paused) {
+        db.exec('ROLLBACK');
+        return res.status(409).json({ error: 'The connection or its queue has changed. Refresh Connections before trying again.' });
+      }
+      // Do not catch up missed posts on resume, including the current minute.
+      const cutoff = paused ? current.resume_after : karachiNowString();
+      db.prepare(`INSERT INTO channel_publishing (connection_id, paused, revision, resume_after)
+        VALUES (?, ?, ?, ?) ON CONFLICT(connection_id) DO UPDATE SET
+        paused=excluded.paused, revision=excluded.revision, resume_after=excluded.resume_after`)
+        .run(row.id, Number(paused), revision + 1, cutoff);
+      audit(db, row.workspace_id, req.userId, paused ? 'publishing.paused' : 'publishing.resumed',
+        `${row.platform} ${row.handle}`, paused ? 'Stop new submissions' : 'Only slots after ' + cutoff + ' Asia/Karachi');
+      const connection = publicConnection(db.prepare(connectionWithPolicy + ' WHERE c.id = ?').get(row.id));
+      db.exec('COMMIT');
+      res.json({ connection });
+    } catch (error) {
+      if (db.isTransaction) db.exec('ROLLBACK');
+      throw error;
+    }
+  });
 
   // Marzi se disconnect, kabhi bhi: token foran delete, status foran badal jata hai
   app.delete('/api/connections/:id', requireAuth, (req, res) => {

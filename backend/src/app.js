@@ -9,7 +9,7 @@ const express = require('express');
 const crypto = require('crypto');
 const {markdownReport, snapshotDigest} = require('./analytics-markdown');
 const { hashPasswordAsync, verifyPasswordAsync, signToken, verifyToken, dummyHash } = require('./auth');
-const { karachiNowString, getSchedulerState, POST_TIMEZONES, zonedToday, postDueKarachi, effectiveText, VERIFY_DELIVERY_PREFIX, needsDeliveryVerification, queueDetailInEnglish } = require('./scheduler'); // Cycle 15 (399/409)
+const { publishingHoldLookup, karachiNowString, getSchedulerState, POST_TIMEZONES, zonedToday, postDueKarachi, effectiveText, VERIFY_DELIVERY_PREFIX, needsDeliveryVerification, queueDetailInEnglish } = require('./scheduler'); // Cycle 15 (399/409)
 const { loadKey } = require('./crypto-box');
 const { registerWhatsAppInbox } = require('./whatsapp-inbox');
 const { registerCarouselReferences, hasCarouselReferences, CONFLICT: CAROUSEL_CONFLICT } = require('./carousel-references');
@@ -929,7 +929,7 @@ function createApp(db, options = {}) {
         [/^\/api\/share-links\/[^/]+\/comments$/, ['GET']],
         [/^\/api\/connections$/, ['GET']],
         [/^\/api\/connections\/(?:start|complete)$/, ['POST']],
-        [/^\/api\/connections\/[^/]+\/refresh$/, ['POST']],
+        [/^\/api\/connections\/[^/]+\/(?:refresh|publishing)$/, ['POST']],
         [/^\/api\/connections\/[^/]+$/, ['DELETE']],
         [/^\/api\/workspaces$/, ['GET', 'POST']],
         [/^\/api\/workspaces\/[^/]+$/, ['PUT', 'DELETE']],
@@ -2550,6 +2550,21 @@ function createApp(db, options = {}) {
     const delivery_holds = db.prepare(`SELECT DISTINCT q.post_id FROM publish_queue q JOIN posts p ON p.id = q.post_id
       WHERE ${where} AND q.state IN ('queued','failed') AND q.detail LIKE ?`).all(...args, VERIFY_DELIVERY_PREFIX + '%').map(r => r.post_id);
     const held = new Set(delivery_holds);
+    // Include Ready posts even when the worker has never attempted them.
+    // Return only authorized records, not provider references or credentials.
+    const channelHold = publishingHoldLookup(db);
+    const channel_holds = [];
+    for (const post of db.prepare(`SELECT p.id, p.platform, p.account, p.workspace_id,
+        p.user_id, p.date, p.time, p.timezone FROM posts p
+        WHERE ${where} AND p.status='ready' AND EXISTS (
+          SELECT 1 FROM channel_publishing WHERE paused=1 OR resume_after IS NOT NULL
+          UNION ALL SELECT 1 FROM retired_channel_slots)`).iterate(...args)) {
+      const reason = channelHold(post);
+      if (!reason) continue;
+      held.add(post.id);
+      const { user_id, id, ...slot } = post;
+      channel_holds.push({ post_id: id, reason, ...slot });
+    }
     const rows = db.prepare(
       `SELECT q.*, p.platform, p.account, p.workspace_id, p.status AS post_status, p.date, p.time, p.timezone,
          p.text AS text, p.variants AS variants FROM publish_queue q JOIN posts p ON p.id = q.post_id
@@ -2567,7 +2582,7 @@ function createApp(db, options = {}) {
         const { variants, date, time, timezone, ...rest } = r;
         return { ...rest, detail: queueDetailInEnglish(r.detail), verification_required, can_retry, text: sliceGraphemes(eff, 280), text_length: graphemeCount(eff) };
       });
-    res.json({ queue: rows, total, limit, offset, delivery_holds });
+    res.json({ queue: rows, total, limit, offset, delivery_holds, channel_holds });
   });
 
   // Cycle 4 (179): fail hui post ko dobara line mein lagana. Failed record
@@ -2591,6 +2606,9 @@ function createApp(db, options = {}) {
     if (mediaIssue) return res.status(400).json({ error: mediaIssue });
     if (pendingDelivery(db, post.id))
       return res.status(409).json({ error: 'Delivery is unconfirmed. Check BulkPublish and the social account before creating a new submission.' });
+    const hold = publishingHoldLookup(db)(post);
+    if (hold) return res.status(409).json({ code: 'CHANNEL_HOLD', error: hold === 'paused'
+      ? 'Publishing is paused for this channel.' : 'Choose a future time for this post in Edit.' });
     const { queued, latest, alreadyPublished } = retryAttempts(db, post);
     const info = !queued && !alreadyPublished && latest?.state === 'failed'
       ? db.prepare("DELETE FROM publish_queue WHERE post_id = ? AND state = 'failed'").run(post.id) : { changes:0 };

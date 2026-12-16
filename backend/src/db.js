@@ -143,6 +143,20 @@ function openDb(file, options = {}) {
   return db;
 }
 
+// Removing the last policy must not send held Personal posts via a surviving
+// alias. Retain the old owner’s exact slot, not the account or any credential.
+const protectPersonalSlots = `
+  INSERT INTO retired_channel_slots(post_id, platform, account, date, time, timezone, cutoff)
+  SELECT p.id,p.platform,omni_norm(p.account),p.date,p.time,p.timezone,
+    MAX(CASE WHEN q.paused=1 THEN '9999-12-31 23:59' ELSE q.resume_after END)
+  FROM posts p JOIN social_connections c ON c.workspace_id=OLD.id AND c.platform=p.platform
+    AND (p.account='' OR omni_norm(c.handle)=omni_norm(p.account))
+  JOIN channel_publishing q ON q.connection_id=c.id
+  WHERE p.user_id=OLD.owner_id AND p.workspace_id IS NULL AND p.status='ready'
+    AND (q.paused=1 OR q.resume_after IS NOT NULL)
+  GROUP BY p.id
+  ON CONFLICT DO UPDATE SET cutoff=MAX(cutoff,excluded.cutoff);`;
+
 // Schema migrations: PRAGMA user_version se version track hota hai
 const MIGRATIONS = [
   `
@@ -661,6 +675,41 @@ const MIGRATIONS = [
   `
   ALTER TABLE share_links ADD COLUMN review_binding TEXT
     CHECK (review_binding IS NULL OR length(review_binding) = 64);
+  `,
+  `
+  CREATE TABLE IF NOT EXISTS channel_publishing (
+    connection_id INTEGER PRIMARY KEY REFERENCES social_connections(id) ON DELETE CASCADE,
+    paused INTEGER NOT NULL DEFAULT 0 CHECK(paused IN (0,1)),
+    revision INTEGER NOT NULL DEFAULT 0 CHECK(revision >= 0),
+    resume_after TEXT
+  );
+  CREATE TABLE IF NOT EXISTS retired_channel_slots (
+    post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    platform TEXT NOT NULL, account TEXT NOT NULL,
+    date TEXT NOT NULL, time TEXT NOT NULL, timezone TEXT NOT NULL, cutoff TEXT NOT NULL,
+    PRIMARY KEY(post_id,platform,account,date,time,timezone)
+  );
+  CREATE TRIGGER IF NOT EXISTS channel_workspace_removed BEFORE DELETE ON workspaces
+  BEGIN
+    ${protectPersonalSlots}
+  END;
+  CREATE TRIGGER IF NOT EXISTS channel_workspace_transferred BEFORE UPDATE OF owner_id ON workspaces
+    WHEN OLD.owner_id <> NEW.owner_id
+  BEGIN
+    ${protectPersonalSlots}
+    UPDATE channel_publishing SET revision=revision+1
+      WHERE connection_id IN (SELECT id FROM social_connections WHERE workspace_id=OLD.id);
+  END;
+  -- Reauthorizing invalidates an open confirmation without ever lifting a pause.
+  CREATE TRIGGER IF NOT EXISTS channel_publishing_reauthorized AFTER UPDATE OF
+    status, provider, external_account_id, connected_at, handle, platform ON social_connections
+    WHEN OLD.status IS NOT NEW.status OR OLD.provider IS NOT NEW.provider
+      OR OLD.external_account_id IS NOT NEW.external_account_id OR OLD.handle IS NOT NEW.handle
+      OR OLD.platform IS NOT NEW.platform OR NEW.connected_at IS NOT OLD.connected_at
+  BEGIN
+    INSERT INTO channel_publishing (connection_id,revision) VALUES (NEW.id,1)
+      ON CONFLICT(connection_id) DO UPDATE SET revision = revision + 1;
+  END;
   `,
 ];
 

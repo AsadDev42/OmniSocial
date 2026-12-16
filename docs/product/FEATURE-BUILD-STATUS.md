@@ -62,3 +62,5 @@ node --test test/analytics.test.js test/assignment.test.js test/carousel-deliver
 - **PUB-05:** Personal future Instagram drafts now support a confirmed nonadjacent move with intermediate slots shifted and verified Undo. This closes that browser-planning operation; published posts, Team, and real provider synchronization remain separate scope.
 
 - **DATA-03:** Signed-in Personal Markdown report download is implemented with the real API and local database. Exact scope is verified before export; local unsynced changes are not silently omitted. No provider refresh, hosted delivery, or native PPTX claim.
+
+- **PUB-01:** Owner/admin per-connection publishing pause and protected resume are implemented through the real API, SQLite migration and scheduler, exercised with a synthetic provider, CORS/owner checks and restart. This closes the isolated pause/resume operation on the demo. Full queue refill/recurrence and live production delivery are separate.

@@ -1,5 +1,11 @@
 # OmniSocial progress
 
+## Dec 16: Connected channels can pause publishing without disconnecting
+
+- Owners and admins can pause an exact eligible BulkPublish connection in Connection details. The server SQLite policy holds matching scheduled posts without claiming failed attempts; other accounts continue. It is not a styling-only toggle.
+- Resume does not send missed work: set a future time for each missed slot. Disconnected aliases, an expired connection, workspace removal or owner transfer cannot drain held Personal slots. A provider request already handed off cannot be recalled.
+- Demo evidence is local Node/Express, SQLite and synthetic provider responses. It is not a hosted deployment or real publication. For a hosted rollout back up the database and stop old scheduler workers before deploying the matching API, migration and worker together.
+
 ## Dec 16: Analytics can download the exact signed-in report as Markdown
 
 - Preview report can download a Markdown file from the authenticated backend for saved Personal records. The API uses the same exact account, date and search/order scope as the existing Analytics CSV. A mismatch between the displayed and saved records tells the user to sync rather than silently export different numbers.
