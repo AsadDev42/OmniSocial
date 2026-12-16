@@ -7359,6 +7359,26 @@ function renderBio(){const el=document.getElementById("bio-list");
     <button type="button" class="plain" data-act="copyBioLink" data-ev="click" data-args='[${i}]'>Copy</button>
     <button type="button" class="plain danger-text" data-act="delBio" data-ev="click" data-args='[${i}]'>Delete</button></div></div>`).join(""):
     '<div class="empty"><b>No links yet</b> Add a link above to start your list.</div>')+(bio.length>200?`<div class="empty">Showing 200 of ${bio.length} links.</div>`:"");} /* Cycle 34 (853) */
+function bioMutationSnapshot(){
+  try{
+    const scope=personalBrowserMutationScope();
+    if(!scope||storageRecoveryPending||unreadableStorage.has("sm-bio"))return null;
+    const raw=localStorage.getItem("sm-bio"),view=JSON.stringify(bio);
+    if(raw!==view){
+      const saved=JSON.parse(raw??"[]");
+      if(!Array.isArray(saved)||saved.length!==bio.length||JSON.stringify(sanitizeBio(saved))!==view)
+        return null;
+    }
+    return {scope,raw,view};
+  }catch{return null;}
+}
+function bioMutationStillCurrent(reviewed){
+  const current=bioMutationSnapshot();
+  return !!reviewed&&!!current&&reviewed.scope===current.scope&&reviewed.raw===current.raw&&reviewed.view===current.view;
+}
+function bioLinksChanged(){
+  toast("Bio links changed or could not be read. Reload Library before trying again.");
+}
 function addBio(){
   const nameEl=document.getElementById("bio-name"),urlEl=document.getElementById("bio-url");
   const name=nameEl.value.trim(),url=urlEl.value.trim();
@@ -7371,15 +7391,22 @@ function addBio(){
   const norm=u=>{try{const x=new URL(safeBioUrl(u));return x.protocol+"//"+x.host+x.pathname.replace(/\/$/,"")+x.search+x.hash;}catch(e){return safeBioUrl(u);}}; /* Cycle 26 (685) */
   if(bio.some(b=>norm(b.url)===norm(clean)))return toast("This link is already on the list.");
   if(bio.length>=5000)return toast("The link list is full (5,000). Remove old links first."); /* Cycle 34 (853) */
-  bio.push({name:name,url:clean,sort:bio.reduce((m,b)=>Math.max(m,+b.sort||0),-1)+1}); /* Cycle 27 (704) */
-  if(!store.set("sm-bio",bio)){bio.pop();return;}
+  if(!bioMutationSnapshot())return bioLinksChanged();
+  const next=bio.concat({name,url:clean,sort:bio.reduce((m,b)=>Math.max(m,+b.sort||0),-1)+1}); /* Cycle 27 (704) */
+  if(!store.set("sm-bio",next))return;
+  bio=next;
   nameEl.value="";urlEl.value="";renderBio();renderLibrary();nameEl.focus();
   toast("Link added.");
 }
 async function editBio(i){
   const b=bio[i];if(!b)return;
+  const reviewed=bioMutationSnapshot();
+  const current=()=>currentSection==="library"&&bio[i]===b&&bioMutationStillCurrent(reviewed);
+  if(!current())return bioLinksChanged();
   const name=await askPrompt("Link name",b.name);if(name===null)return;
+  if(!current())return bioLinksChanged();
   const url=await askPrompt("Link URL",b.url);if(url===null)return;
+  if(!current())return bioLinksChanged();
   if(!name.trim()||!url.trim())return toast("Enter both a name and a link.");
   if(hasBadChars(name))return toast("Remove hidden control characters from the name."); /* Cycle 36 (878) */
   if(charCount(name.trim())>120||charCount(url.trim())>500) /* Cycle 18 (490) + Cycle 24 (645) */return toast("Use at most 120 characters for the name and 500 for the link.");
@@ -7387,26 +7414,34 @@ async function editBio(i){
   if(!clean||clean.length>500)return toast("Enter a valid link, email address or phone number within 500 characters."); /* Cycle 28 (725) */
   const norm=u=>{try{const x=new URL(safeBioUrl(u));return x.protocol+"//"+x.host+x.pathname.replace(/\/$/,"")+x.search+x.hash;}catch(e){return safeBioUrl(u);}}; /* Cycle 26 (685) */
   if(bio.some((x,j)=>j!==i&&norm(x.url)===norm(clean)))return toast("This link is already on the list.");
-  const before={name:b.name,url:b.url};
-  b.name=name.trim();b.url=clean;
-  if(!store.set("sm-bio",bio)){Object.assign(b,before);return;}
+  const next=bio.map((entry,index)=>index===i?{...entry,name:name.trim(),url:clean}:entry);
+  if(!store.set("sm-bio",next))return;
+  bio=next;
   renderBio();renderLibrary();toast("Link updated.");
 }
 function moveBio(i,dir){
   const j=i+dir;if(j<0||j>=bio.length)return toast(dir<0?"This link is already first.":"This link is already last.");
-  const before=JSON.parse(JSON.stringify(bio));
-  const t=bio[i];bio[i]=bio[j];bio[j]=t;
-  bio.forEach((b,k)=>b.sort=k);
-  if(!store.set("sm-bio",bio)){bio=before;renderBio();return;}
+  if(!bioMutationSnapshot())return bioLinksChanged();
+  const next=bio.map((_,index)=>({...bio[index===i?j:index===j?i:index],sort:index}));
+  if(!store.set("sm-bio",next))return;
+  bio=next;
   preserveFocus(()=>{renderBio();renderLibrary();});
   toast("Order updated.");
 }
-function delBio(i){const removed=bio[i];if(!removed)return;bio.splice(i,1);
-  if(!store.set("sm-bio",bio)){bio.splice(i,0,removed);return;}
+function delBio(i){
+  const removed=bio[i];if(!removed)return;
+  if(!bioMutationSnapshot())return bioLinksChanged();
+  const next=bio.filter((_,index)=>index!==i);
+  if(!store.set("sm-bio",next))return;
+  bio=next;
+  const deletion=bioMutationSnapshot();
   renderBio();renderLibrary();
   toast("Link deleted.",()=>{
-    const next=bio.slice();next.splice(Math.min(i,next.length),0,removed);
-    if(store.set("sm-bio",next)){bio=next;renderBio();renderLibrary();}});}
+    if(!bioMutationStillCurrent(deletion))return bioLinksChanged();
+    const restored=bio.slice();restored.splice(Math.min(i,restored.length),0,removed);
+    if(store.set("sm-bio",restored)){bio=restored;renderBio();renderLibrary();}
+  });
+}
 function copyBioLink(i){const b=bio[i];if(!b)return;
   const u=safeBioUrl(b.url);if(!u)return toast("This link is invalid and was not copied."); /* Cycle 39 (943) */
   copyText(u,"Link copied.");}
