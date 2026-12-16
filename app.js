@@ -5983,6 +5983,31 @@ function analyticsRollup(latest){
 function analyticsPeriod(today){
   return analyticsRange?addDaysISO(today,1-analyticsRange)+" to "+today:"Through "+today;
 }
+// Compare observations rather than summing rolling snapshots. A prior sample
+// must be from this exact scope, the immediately preceding window, and the
+// current sample's source; absence is not a zero or a total.
+function analyticsPriorPeriod(observations,current,today,days){
+  if(!days||!current)return "";
+  const start=addDaysISO(today,1-days),priorStart=addDaysISO(today,1-2*days),priorEnd=addDaysISO(today,-days);
+  if(!start||!priorStart||!priorEnd||current.date<start||current.date>today)return "";
+  const prior=observations.findLast(row=>row.date>=priorStart&&row.date<=priorEnd&&row.source===current.source);
+  const windowLabel=priorStart+" to "+priorEnd;
+  if(!prior)return '<p class="sub an-sub">No matching prior-period record from '+esc(analyticsSource(current.source))+' ('+esc(windowLabel)+').</p>';
+  const currentName=analyticsSource(current.source);
+  const metricValues=analyticsMetrics.map(([key,label])=>{
+    const a=current[key],b=prior[key];
+    let delta="Change unavailable";
+    if(a!=null&&b!=null){
+      const sign=a>b?"+":a<b?"−":"";
+      delta=sign+fmtNum(Math.abs(a-b))+" change";
+    }
+    return '<li><strong>'+esc(label)+'</strong>: '+fmtNum(a)+' vs '+fmtNum(b)+' · '+delta+'</li>';
+  }).join("");
+  return '<div class="an-prior-period"><h4>Compare with the previous '+days+' days</h4>'+
+    '<p class="sub an-sub">'+esc(current.date)+' vs '+esc(prior.date)+' · '+esc(currentName)+
+    '. Latest matching observations, not period totals. Reach, engagement and posts are 7-day snapshots.</p>'+
+    '<ul>'+metricValues+'</ul></div>';
+}
 function analyticsSources(rows){
   const counts=new Map();
   for(const row of rows){
@@ -6008,7 +6033,7 @@ function renderAnalytics(reportRows,futureCount){
   for(const [key,observations] of grouped){
     observations.sort((a,b)=>a.date.localeCompare(b.date));
     const latest=observations.at(-1),series=observations.filter(row=>inRange.has(row));
-    data.push({key,def:{name:latest.platform},account:latest.account||"",latest,series,
+    data.push({key,def:{name:latest.platform},account:latest.account||"",latest,series,observations,
       stale:!series.length,growth:series.length?growthOf(observations):null});
   }
   data.sort((a,b)=>Number(a.stale)-Number(b.stale)||b.latest.followers-a.latest.followers);
@@ -6073,7 +6098,8 @@ function renderAnalytics(reportRows,futureCount){
       ${chosen.series.length>60?`<p class="sub an-sub">The chart shows the latest 60 of ${chosen.series.length} records.</p>`:""}
       ${detailSeries.length>1?`<div class="chart" tabindex="0" role="img" aria-label="${esc(scopeLabel(chosen.def.name,chosen.account))} followers chart: ${detailSeries.map(x=>esc(x.date)+" "+fmtNum(x.followers)).join(", ")}">
       ${detailSeries.map((x,idx)=>`<div class="col"><span class="v">${fmtNum(x.followers)}</span><i data-dyn="height:${Math.max(4,Math.round(x.followers/max*88))}px;background:${idx===detailSeries.length-1?"var(--color-accent)":"var(--color-text-muted)"}"></i><span class="k">${esc(x.date.slice(5))}</span></div>`).join("")}
-      </div>`:""}</div>`;
+      </div>`:""}
+      ${analyticsPlatform?analyticsPriorPeriod(chosen.observations,chosen.latest,today,analyticsRange):""}</div>`;
   }else if(stats.length){
     detEl.innerHTML='<p class="empty">No matching trend. Change the period, search or account above.</p>';
   }else{
