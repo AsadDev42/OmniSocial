@@ -1,0 +1,3 @@
+- [x] Reproduce both missing aliases in Social accounts and Connections on mobile and desktop.
+- [x] Match existing Google Business Profile rows in both lists without replacing the full name or creating additional options.
+- [x] Verify exact account details, status filtering and same-handle isolation.

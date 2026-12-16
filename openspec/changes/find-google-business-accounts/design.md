@@ -1,0 +1,1 @@
+Apply exact, case-folded aliases in the two existing browser list matchers. Keep the normal search as an alternative so typing a handle still matches. An alias never creates a new row or verifies any connection.

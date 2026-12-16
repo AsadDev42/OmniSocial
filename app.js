@@ -4508,6 +4508,8 @@ function accountRowName(name,handle){
   const platform=basePlatform(name);
   return name===platform+" — "+String(handle).replace(/^@+/,"")?platform:name;
 }
+// Search shorthand maps to the existing platform; stored identities and provider slugs stay unchanged.
+const matchesAccountPlatformAlias=(platform,query)=>platform==="Google Business Profile"&&(query==="gbp"||query==="gmb");
 function revealSavedAccount(){
   exactAccountSearch=null;
   for(const id of ["acc-search","acc-group","acc-conn"])document.getElementById(id).value="";
@@ -4530,7 +4532,7 @@ function renderAccounts(){
   }
   const rows=available.filter(({p,i})=>
     (!exactAccountSearch||(p.name===exactAccountSearch.name&&sameAccount(p.user,exactAccountSearch.user)))
-    &&(!q||searchFold(p.name) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||searchFold(p.user) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||searchFold(accountDisplayName(p.user)).includes(q)||searchFold(String(notes[i]||"")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */)
+    &&(!q||matchesAccountPlatformAlias(basePlatform(p.name),q)||searchFold(p.name) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||searchFold(p.user) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||searchFold(accountDisplayName(p.user)).includes(q)||searchFold(String(notes[i]||"")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */)
     &&(!grp||(groups[grp]||[]).includes(basePlatform(p.name)))
     &&matchesConnectionFilter(connF,accountConnectionStatus(basePlatform(p.name),p.user)));
   setCount("acc-count",rows.length+" / "+available.length+" accounts");
@@ -4718,7 +4720,7 @@ function renderConnect(){
   const rows=allRows
     .filter(r=>{if(scope)return connectionScopeKey(r)===connectionScopeKey(scope);
       const c=connFor(r.platform,r.handle);const info=PLATFORM_DEFS.find(x=>x.name===r.platform)||{};
-      return (!q||searchFold([r.platform,r.handle,r.label,connStatus(r),label[connStatus(r)]||"",c?c.provider:"",info.hint||"",info.mcp||""].join(" ")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */) /* Cycle 18 (492) */
+      return (!q||matchesAccountPlatformAlias(r.platform,q)||searchFold([r.platform,r.handle,r.label,connStatus(r),label[connStatus(r)]||"",c?c.provider:"",info.hint||"",info.mcp||""].join(" ")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */) /* Cycle 18 (492) */
       &&matchesConnectionFilter(f,connStatus(r));})
     .slice().sort((a,b)=>rank[connStatus(a)]-rank[connStatus(b)]||
       Number(profile.channels.has(b.platform))-Number(profile.channels.has(a.platform))||
