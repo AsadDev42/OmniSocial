@@ -750,3 +750,17 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
   #an-print-copy tr{break-inside:avoid}
   #an-print-copy small{font-size:9pt}
 }
+
+#s-inbox .yt-comments{
+  border:1px solid var(--color-border-strong);border-radius:var(--radius-control);
+  padding:var(--space-2) var(--space-3);margin-block:var(--space-3)
+}
+#s-inbox .yt-comments summary{cursor:pointer;min-block-size:44px;padding-block:var(--space-2);font-weight:var(--weight-medium)}
+#yt-comments-form{display:flex;align-items:end;flex-wrap:wrap;gap:var(--space-3);margin-block:var(--space-3)}
+#yt-comments-form > div{flex:1 1 15rem;min-inline-size:0}
+#yt-comments-form button{min-block-size:44px}
+#yt-comments-results{margin-block:var(--space-2)}
+#yt-comments-results ol{padding-inline-start:var(--space-5);margin-block:var(--space-2)}
+#yt-comments-results li{padding-block:var(--space-2);border-block-end:1px solid var(--color-border)}
+#yt-comments-results :is(strong,p){overflow-wrap:anywhere}
+#yt-comments-results li p:last-child{white-space:pre-wrap}
