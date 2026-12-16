@@ -3317,8 +3317,11 @@
   .site-press .mc-strip-more,
   .site-press .zoom-shot,
   .site-press .home-demo .demo-tab,
-  .site-press .home-demo .tagbtn {
+  .site-press .home-demo .tagbtn,
+  .site-press .try-quick-pills button,
+  .site-press .studio-3d-channels button {
     min-block-size: 44px;
+    min-inline-size: 44px;
   }
   .site-press .marketing-home .tryit {
     padding: 16px;

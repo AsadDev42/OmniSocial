@@ -46,6 +46,12 @@ test('Three.js website stage satisfies strict CSP, zero-CDN, fallback, cache, an
   for (const mode of ['calendar', 'channels', 'queue', 'outreach']) {
     assert.match(homeHtml, new RegExp(`data-stage-mode="${mode}"`), `3D stage must provide mode button: ${mode}`);
   }
+  const channelChips = homeHtml.match(/data-stage-channel="\d+"/g) || [];
+  assert.equal(channelChips.length, 19, '3D stage must expose all 19 interactive channel spotlight chips');
+  assert.match(homeHtml, /id="studio-3d-cta"/, '3D stage must include mode-synced app deep-link CTA');
+  assert.match(homeHtml, /id="try-meter"/, 'post editor trial must include live character limit meter');
+  assert.match(homeHtml, /class="try-quick-pills"/, 'post editor trial must include 1-click quick platform switcher');
+  assert.match(homeHtml, /class="home-cta-band"/, 'homepage must include calm closing CTA band');
 
   const tryIdx = homeHtml.indexOf('id="try-form"');
   const wfIdx = homeHtml.indexOf('class="home-workflows"');
@@ -60,7 +66,7 @@ test('Three.js website stage satisfies strict CSP, zero-CDN, fallback, cache, an
     assert.ok(!html.includes('three-stage.js'), `Detail page ${page} must not load homepage three-stage.js`);
   }
 
-  assert.match(sw, /omnisocial-v41-r(?:18[4-9]|19\d|[2-9]\d\d)/, 'sw.js must use cache revision omnisocial-v41-r184 or newer');
+  assert.match(sw, /omnisocial-v41-r(?:18[8-9]|19\d|[2-9]\d\d)/, 'sw.js must keep cache revision >= omnisocial-v41-r188');
   assert.match(sw, /\.\/website\/three-stage\.css/, 'sw.js WEBSITE_PROOF must include three-stage.css');
   assert.match(sw, /\.\/website\/three-stage\.js/, 'sw.js WEBSITE_PROOF must include three-stage.js');
 
@@ -84,6 +90,11 @@ test('Spec-Kit, OpenSpec, Superpowers, and Draw.io planning artifacts are presen
     'docs/product/diagrams/user-flows.drawio',
     'docs/product/diagrams/technical-architecture.drawio',
     'docs/product/diagrams/database-er.drawio',
+    'openspec/changes/omni-flow-ux-ui-upgrade/proposal.md',
+    'openspec/changes/omni-flow-ux-ui-upgrade/design.md',
+    'openspec/changes/omni-flow-ux-ui-upgrade/tasks.md',
+    'openspec/changes/omni-flow-ux-ui-upgrade/specs/omni-flow-ux/spec.md',
+    'docs/superpowers/plans/2026-12-17-omni-flow-ux-ui-upgrade.md',
   ];
   for (const rel of requiredFiles) {
     const abs = path.join(ROOT, rel);

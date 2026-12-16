@@ -71,6 +71,7 @@ test('Public website visual fixes and locked token alignment hold', () => {
 
   const appCss = fs.readFileSync(path.join(ROOT, 'app.css'), 'utf8');
   assert.match(appCss, /body:has\(#s-composer\.active\)\s*#toast\{bottom:108px\}/, 'Compose desktop toast must clear the sticky Review and save bar');
-  assert.match(appCss, /#toast\{bottom:calc\(76px \+ env\(safe-area-inset-bottom\)\);width:max-content;max-width:calc\(100vw - 32px\)\}/, 'Mobile toast must use max-content width');
-  assert.match(editorialCss, /\.site-press \.mc-pf-btn,\s*\.site-press \.mc-strip-more,\s*\.site-press \.zoom-shot,\s*\.site-press \.home-demo \.demo-tab,\s*\.site-press \.home-demo \.tagbtn\s*\{\s*min-block-size:\s*44px;/, 'Mobile website buttons must satisfy 44px touch target minimum');
+  const shadcnCss = fs.readFileSync(path.join(ROOT, 'shadcn.css'), 'utf8');
+  assert.match(shadcnCss, /body #toast\{left:16px;right:16px;bottom:calc\(78px \+ env\(safe-area-inset-bottom\)\);max-width:none;text-align:center\}/, 'Mobile toast must stay inset cleanly within viewport');
+  assert.match(editorialCss, /\.site-press \.try-quick-pills button,\s*\.site-press \.studio-3d-channels button\s*\{\s*min-block-size:\s*44px;/, 'Mobile website buttons must satisfy 44px touch target minimum');
 });

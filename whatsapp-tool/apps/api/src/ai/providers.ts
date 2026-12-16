@@ -287,16 +287,78 @@ type FetchLike = (
   arrayBuffer(): Promise<ArrayBuffer>;
 }>;
 
-/** Extracts the first JSON object from a model reply, tolerating prose. */
+/** Extracts the first balanced JSON object from a model reply, tolerating prose and trailing braces. */
 function parseJsonObject(text: string): Record<string, unknown> | null {
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
-  if (start < 0 || end <= start) return null;
-  try {
-    return JSON.parse(text.slice(start, end + 1)) as Record<string, unknown>;
-  } catch {
-    return null;
+  for (let start = text.indexOf("{"); start >= 0; start = text.indexOf("{", start + 1)) {
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    for (let i = start; i < text.length; i += 1) {
+      const ch = text[i];
+      if (inString) {
+        if (escaped) {
+          escaped = false;
+        } else if (ch === "\\") {
+          escaped = true;
+        } else if (ch === '"') {
+          inString = false;
+        }
+        continue;
+      }
+      if (ch === '"') {
+        inString = true;
+      } else if (ch === "{") {
+        depth += 1;
+      } else if (ch === "}") {
+        depth -= 1;
+        if (depth === 0) {
+          try {
+            const parsed: unknown = JSON.parse(text.slice(start, i + 1));
+            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+              return parsed as Record<string, unknown>;
+            }
+          } catch {
+            // Try the next opening brace if this span was not valid JSON.
+          }
+          break;
+        }
+      }
+    }
   }
+  return null;
+}
+
+function parseConfidence(raw: unknown): number {
+  if (typeof raw === "number") {
+    return Number.isFinite(raw) ? Math.min(1, Math.max(0, raw)) : 0;
+  }
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (/^\d+(?:\.\d+)?%$/.test(trimmed)) {
+      const pct = Number(trimmed.slice(0, -1)) / 100;
+      return Number.isFinite(pct) ? Math.min(1, Math.max(0, pct)) : 0;
+    }
+    if (/^\d+(?:\.\d+)?$/.test(trimmed)) {
+      const num = Number(trimmed);
+      return Number.isFinite(num) ? Math.min(1, Math.max(0, num)) : 0;
+    }
+  }
+  return 0;
+}
+
+function parsePositiveAmount(raw: unknown): number | undefined {
+  if (typeof raw === "number") {
+    return Number.isFinite(raw) && raw > 0 ? raw : undefined;
+  }
+  if (typeof raw === "string") {
+    const match = raw
+      .trim()
+      .match(/^(?:(?:pkr|rs\.?|rupees?|usd|aed|gbp|eur|\$|€|£)\s*)?(\d{1,3}(?:,\d{2,3})+|\d+)(?:\.(\d+))?(?:\s*(?:pkr|rs\.?|rupees?|usd|aed|gbp|eur|\$|€|£))?$/i);
+    if (!match) return undefined;
+    const value = Number(`${match[1].replace(/,/g, "")}${match[2] ? `.${match[2]}` : ""}`);
+    return Number.isFinite(value) && value > 0 ? value : undefined;
+  }
+  return undefined;
 }
 
 /**
@@ -431,18 +493,22 @@ export class HttpAiProviders
         `Only include products from the list; use an empty matches array when nothing fits.`,
     );
     const rawMatches = Array.isArray(parsed.matches) ? parsed.matches : [];
-    const matches: VisionProductMatch[] = [];
+    const byProduct = new Map<string, VisionProductMatch>();
     for (const raw of rawMatches) {
       const item = raw as { productId?: unknown; confidence?: unknown; reason?: unknown };
       if (typeof item.productId !== "string") continue;
       if (!candidates.some((c) => c.productId === item.productId)) continue;
-      matches.push({
-        productId: item.productId,
-        confidence: Math.min(1, Math.max(0, Number(item.confidence ?? 0))),
-        reason: typeof item.reason === "string" ? item.reason : "",
-      });
+      const confidence = parseConfidence(item.confidence);
+      const existing = byProduct.get(item.productId);
+      if (!existing || confidence > existing.confidence) {
+        byProduct.set(item.productId, {
+          productId: item.productId,
+          confidence,
+          reason: typeof item.reason === "string" ? item.reason : "",
+        });
+      }
     }
-    matches.sort((a, b) => b.confidence - a.confidence);
+    const matches = [...byProduct.values()].sort((a, b) => b.confidence - a.confidence);
     return {
       description: typeof parsed.description === "string" ? parsed.description : "",
       matches,
@@ -458,7 +524,7 @@ export class HttpAiProviders
         `"transactionTime": string|null (ISO 8601), "senderHint": string|null, "receiverHint": string|null, ` +
         `"reference": string|null, "note": string}. Use null for anything you cannot read; never guess a value.`,
     );
-    const amount = typeof parsed.amount === "number" ? parsed.amount : undefined;
+    const amount = parsePositiveAmount(parsed.amount);
     const str = (value: unknown): string | undefined =>
       typeof value === "string" && value !== "" ? value : undefined;
     return {

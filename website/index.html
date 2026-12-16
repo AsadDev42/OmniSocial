@@ -35,7 +35,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
 <link rel="icon" id="favicon" type="image/svg+xml" href="../favicon.svg">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://asaddev42.github.io/OmniSocial/website/#website","url":"https://asaddev42.github.io/OmniSocial/website/","name":"OmniSocial","inLanguage":"en","dateModified":"2026-12-16"},{"@type":"SoftwareApplication","@id":"https://asaddev42.github.io/OmniSocial/website/#app","name":"OmniSocial","applicationCategory":"BusinessApplication","operatingSystem":"Any","url":"https://asaddev42.github.io/OmniSocial/","description":"Free social media planner with post queue, content calendar and brand outreach tracking in your browser. Direct publishing requires a configured server and supported provider.","offers":{"@type":"Offer","price":"0","priceCurrency":"PKR"},"author":{"@type":"Person","name":"Asad Farooq","url":"https://pixel2tech.com","sameAs":["https://github.com/AsadDev42","https://pixel2tech.com"]},"sameAs":["https://github.com/AsadDev42/OmniSocial"],"isAccessibleForFree":true,"featureList":["Platform-specific caption previews","Post queue and content calendar","Local media and carousel drafting","Brand outreach follow-up tracker","Manual analytics records and CSV export","Optional authenticated workspaces and provider publishing"],"image":"https://asaddev42.github.io/OmniSocial/website/og.png","dateModified":"2026-12-16"}]}
+{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://asaddev42.github.io/OmniSocial/website/#website","url":"https://asaddev42.github.io/OmniSocial/website/","name":"OmniSocial","inLanguage":"en","dateModified":"2026-12-17"},{"@type":"SoftwareApplication","@id":"https://asaddev42.github.io/OmniSocial/website/#app","name":"OmniSocial","applicationCategory":"BusinessApplication","operatingSystem":"Any","url":"https://asaddev42.github.io/OmniSocial/","description":"Free social media planner with post queue, content calendar and brand outreach tracking in your browser. Direct publishing requires a configured server and supported provider.","offers":{"@type":"Offer","price":"0","priceCurrency":"PKR"},"author":{"@type":"Person","name":"Asad Farooq","url":"https://pixel2tech.com","sameAs":["https://github.com/AsadDev42","https://pixel2tech.com"]},"sameAs":["https://github.com/AsadDev42/OmniSocial"],"isAccessibleForFree":true,"featureList":["Platform-specific caption previews","Post queue and content calendar","Local media and carousel drafting","Brand outreach follow-up tracker","Manual analytics records and CSV export","Optional authenticated workspaces and provider publishing"],"image":"https://asaddev42.github.io/OmniSocial/website/og.png","dateModified":"2026-12-17"}]}
 </script>
 <script src="../theme.js"></script>
 <link rel="stylesheet" href="../design-tokens.css">
@@ -120,6 +120,15 @@
     </div>
     <noscript><p>Turn on JavaScript for the preview and draft transfer, or <a href="../index.html">open the app</a> and paste your caption there.</p></noscript>
     <div class="trial-fields">
+    <div class="try-quick-pills" id="try-quick-pills" role="group" aria-label="Popular platforms">
+      <button type="button" data-try-platform="Instagram" aria-pressed="true">Instagram</button>
+      <button type="button" data-try-platform="LinkedIn Profile" aria-pressed="false">LinkedIn</button>
+      <button type="button" data-try-platform="X (Twitter)" aria-pressed="false">X</button>
+      <button type="button" data-try-platform="TikTok" aria-pressed="false">TikTok</button>
+      <button type="button" data-try-platform="YouTube" aria-pressed="false">YouTube</button>
+      <button type="button" data-try-platform="Threads" aria-pressed="false">Threads</button>
+      <button type="button" data-try-platform="Bluesky" aria-pressed="false">Bluesky</button>
+    </div>
     <label for="try-platform">Platform</label>
     <div class="press-select"><select id="try-platform" aria-describedby="try-platform-note"></select></div>
     <label for="try-text">Your caption</label>
@@ -131,9 +140,10 @@
       <p id="try-limit-note" role="status"></p>
     </div>
     <div class="trial-result">
-    <h3>Post preview</h3>
+    <div class="trial-result-head"><h3>Post preview</h3><span class="trial-badge">Live · browser only</span></div>
     <div class="pv"> <!-- Cycle 40 (973): har keystroke par poora preview screen reader ko nahi sunaya jata -->
       <div id="try-card"></div>
+      <div class="try-meter" id="try-meter" role="progressbar" aria-label="Character limit usage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="try-meter-fill"></i></div>
       <div class="foot" id="try-count" aria-live="polite"></div>
     </div>
       <button type="submit" class="btn" disabled>Continue in OmniSocial</button>
@@ -147,7 +157,7 @@
       <ol aria-label="Example progress"><li>Draft</li><li>Review</li><li>Handoff</li><li>Follow-up</li></ol>
     </div>
     <div class="sample-post">
-      <div><svg class="pf-icon pf-c-instagram" width="15" height="15" aria-hidden="true" focusable="false"><use href="platform-icons.svg#instagram"/></svg><strong>Northline Studio</strong> · Instagram</div>
+      <div class="sample-post-head"><span class="sample-post-brand"><svg class="pf-icon pf-c-instagram" width="15" height="15" aria-hidden="true" focusable="false"><use href="platform-icons.svg#instagram"/></svg><strong>Northline Studio</strong> · Instagram</span><span class="sample-status-pill" id="sample-status-pill" data-state="draft">Draft</span></div>
       <blockquote>Our winter collection opens Friday. Come behind the scenes at our studio.</blockquote>
       <div aria-live="polite" aria-atomic="true"><h3></h3><p></p></div>
       <div class="row"><button type="button" class="btn">Request sample review</button><button type="button" class="ghost" hidden>Back</button></div>
@@ -227,9 +237,33 @@
         <p>One local studio hub linking your weekly calendar, 19 channel previews, review queue and outreach follow-ups.</p>
       </div>
     </div>
+    <div class="studio-3d-channels" role="group" aria-label="Spotlight a social channel in 3D">
+      <button type="button" data-stage-channel="0" aria-pressed="false"><span class="ch-dot" aria-hidden="true"></span>Instagram</button>
+      <button type="button" data-stage-channel="1" aria-pressed="false"><span class="ch-dot" aria-hidden="true"></span>Facebook Page</button>
+      <button type="button" data-stage-channel="2" aria-pressed="false"><span class="ch-dot" aria-hidden="true"></span>Facebook Group</button>
+      <button type="button" data-stage-channel="3" aria-pressed="false"><span class="ch-dot" aria-hidden="true"></span>LinkedIn Profile</button>
+      <button type="button" data-stage-channel="4" aria-pressed="false"><span class="ch-dot" aria-hidden="true"></span>LinkedIn Page</button>
+      <button type="button" data-stage-channel="5" aria-pressed="false"><span class="ch-dot" aria-hidden="true"></span>YouTube</button>
+      <button type="button" data-stage-channel="6" aria-pressed="false"><span class="ch-dot" aria-hidden="true"></span>TikTok</button>
+      <button type="button" data-stage-channel="7" aria-pressed="false"><span class="ch-dot" aria-hidden="true"></span>X</button>
+      <button type="button" data-stage-channel="8" aria-pressed="false"><span class="ch-dot" aria-hidden="true"></span>Threads</button>
+      <button type="button" data-stage-channel="9" aria-pressed="false"><span class="ch-dot" aria-hidden="true"></span>Pinterest</button>
+      <button type="button" data-stage-channel="10" aria-pressed="false"><span class="ch-dot" aria-hidden="true"></span>Snapchat</button>
+      <button type="button" data-stage-channel="11" aria-pressed="false"><span class="ch-dot" aria-hidden="true"></span>WhatsApp</button>
+      <button type="button" data-stage-channel="12" aria-pressed="false"><span class="ch-dot" aria-hidden="true"></span>Telegram</button>
+      <button type="button" data-stage-channel="13" aria-pressed="false"><span class="ch-dot" aria-hidden="true"></span>Discord</button>
+      <button type="button" data-stage-channel="14" aria-pressed="false"><span class="ch-dot" aria-hidden="true"></span>Reddit</button>
+      <button type="button" data-stage-channel="15" aria-pressed="false"><span class="ch-dot" aria-hidden="true"></span>Google Business</button>
+      <button type="button" data-stage-channel="16" aria-pressed="false"><span class="ch-dot" aria-hidden="true"></span>Bluesky</button>
+      <button type="button" data-stage-channel="17" aria-pressed="false"><span class="ch-dot" aria-hidden="true"></span>Mastodon</button>
+      <button type="button" data-stage-channel="18" aria-pressed="false"><span class="ch-dot" aria-hidden="true"></span>Tumblr</button>
+    </div>
     <div class="studio-3d-foot">
-      <p id="studio-3d-status" aria-live="polite">Week calendar view: seven scheduled days aligned in one local week, ready to move or reopen.</p>
-      <p class="studio-3d-boundary">Interactive 3D visual model. Never publishes or connects accounts.</p>
+      <div class="studio-3d-foot-text">
+        <p id="studio-3d-status" aria-live="polite">Week calendar view: seven scheduled days aligned in one local week, ready to move or reopen.</p>
+        <p class="studio-3d-boundary">Interactive 3D visual model. Never publishes or connects accounts.</p>
+      </div>
+      <a class="studio-3d-cta" id="studio-3d-cta" href="../index.html#calendar"><span class="studio-3d-cta-label">Open Calendar</span> <span aria-hidden="true">→</span></a>
     </div>
   </section>
   <section class="home-demo" aria-labelledby="demo-title">
@@ -318,6 +352,16 @@
       <details><summary>Will posts go out automatically?</summary><p>Not from the browser alone. Copy your post to the network yourself. Automatic delivery needs a server, a verified account and a provider that supports your post type.</p></details>
       <details><summary>Can my team reply from here?</summary><p>The browser inbox is a manual log. Shared access needs a server, and live WhatsApp replies need a separate companion and a Meta business number.</p></details>
       <a id="faq" class="text-link" href="faq.html">FAQ</a>
+    </div>
+  </section>
+  <section class="home-cta-band" aria-labelledby="home-cta-title">
+    <div class="home-cta-copy">
+      <h2 id="home-cta-title">Start planning your week in the browser</h2>
+      <p>No sign-up, no card, and nothing posts automatically. Open the local workspace whenever you’re ready.</p>
+    </div>
+    <div class="home-cta-actions">
+      <a class="btn big" href="../index.html#composer">Start planning free</a>
+      <a class="ghost" href="#try-form">Try the post editor</a>
     </div>
   </section>
   <div class="home-resource-links">
