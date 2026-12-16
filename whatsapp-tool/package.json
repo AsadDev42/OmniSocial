@@ -16,11 +16,11 @@
     "typecheck": "npm run typecheck -w @wat/shared && npm run typecheck -w @wat/api && npm run typecheck -w @wat/web",
     "test": "npm run test -w @wat/api",
     "smoke": "npm run smoke -w @wat/api",
-    "lint": "echo \"lint not configured yet\"",
+    "lint": "npm run typecheck",
     "stage:compute": "node scripts/stage-compute.mjs",
     "deploy:compute": "npm run stage:compute && npm --prefix deploy/prisma-compute run deploy"
   },
   "engines": {
-    "node": ">=20"
+    "node": "^22.13.0 || >=24.0.0"
   }
 }

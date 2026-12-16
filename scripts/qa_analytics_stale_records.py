@@ -3,6 +3,7 @@ import csv
 import io
 import json
 import os
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -45,7 +46,7 @@ def item(page, day):
 
 
 with sync_playwright() as p:
-    browser=p.chromium.launch(executable_path=os.environ['CHROMIUM_PATH'],args=['--no-sandbox'])
+    browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH') or None,args=['--no-sandbox'])
     for w in (320,390,1440):
         ctx=browser.new_context(viewport={'width':w,'height':900},is_mobile=w<400,
                                 has_touch=w<400,accept_downloads=True)
@@ -75,7 +76,7 @@ with sync_playwright() as p:
         count(a,'2026-12-15',77)
         count(a,'2026-12-14',60)
         expect(a.locator('#a-followers')).to_have_value('99')
-        if w==320:a.screenshot(path='/tmp/omni-analytics-stale-save-safe-320.png')
+        if w==320:a.screenshot(path=str(Path(tempfile.gettempdir())/'omni-analytics-stale-save-safe-320.png'))
         downloaded=[]
         a.on('download', lambda event: downloaded.append(event.suggested_filename))
         a.locator('[data-act="exportAnalyticsCSV"]').click()

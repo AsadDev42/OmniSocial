@@ -55,7 +55,7 @@ with sync_playwright() as pw:
   L('#a-search').fill('unmatched');expect(L('[data-act=exportAnalyticsCSV]')).to_be_disabled()
   p.goto(URL+'#settings')
   with p.expect_download() as d:L('#s-settings [data-act=exportData]:visible').press('Enter')
-  backup=json.loads(Path(d.value.path()).read_text());assert len(backup['posts'])==1 and 'exact edited' in backup['posts'][0]['text']
+  backup=json.loads(Path(d.value.path()).read_text(encoding='utf-8'));assert len(backup['posts'])==1 and 'exact edited' in backup['posts'][0]['text']
   assert not errs and not failed,(errs,failed)
   c.set_offline(True)
   p.goto(URL+'#queue');expect(L('#posts .item').filter(has_text='Pass40 local exact edited caption')).to_be_visible()

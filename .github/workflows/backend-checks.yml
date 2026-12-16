@@ -1,6 +1,7 @@
 name: Backend checks
 
 on:
+  workflow_dispatch:
   pull_request:
     branches: [main]
     paths:
@@ -13,13 +14,20 @@ on:
       - 'robots.txt'
       - 'llms*.txt'
       - 'website/**'
+      - 'brand/**'
+      - 'vendor/**'
       - 'tools/ui/**'
+      - 'tools/three-stage/**'
       - 'tools/product-workflow/**'
+      - '.specify/**'
       - 'openspec/**'
+      - 'docs/product/APPROVED-BRAND.sha256'
+      - 'docs/product/diagrams/**'
       - 'scripts/**'
       - 'whatsapp-tool/**'
+      - '.githooks/**'
       - '.gitattributes'
-      - '.github/workflows/backend-checks.yml'
+      - '.github/**'
   push:
     branches: [main]
     paths:
@@ -32,23 +40,31 @@ on:
       - 'robots.txt'
       - 'llms*.txt'
       - 'website/**'
+      - 'brand/**'
+      - 'vendor/**'
       - 'tools/ui/**'
+      - 'tools/three-stage/**'
       - 'tools/product-workflow/**'
+      - '.specify/**'
       - 'openspec/**'
+      - 'docs/product/APPROVED-BRAND.sha256'
+      - 'docs/product/diagrams/**'
       - 'scripts/**'
       - 'whatsapp-tool/**'
+      - '.githooks/**'
       - '.gitattributes'
-      - '.github/workflows/backend-checks.yml'
+      - '.github/**'
 
 permissions:
   contents: read
 
 concurrency:
   group: backend-checks-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
   release-checks:
+    # Public repo free-minutes guard; set repository visibility public or enable paid minutes for private forks.
     if: ${{ github.event.repository.private == false }}
     name: SQLite and app contracts (Node ${{ matrix.node }})
     runs-on: ubuntu-24.04
@@ -67,22 +83,55 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: ${{ matrix.node }}
+          cache: 'npm'
+          cache-dependency-path: |
+            backend/package-lock.json
+            tools/product-workflow/package-lock.json
       - name: Install locked backend dependencies
         run: npm ci --prefix backend --no-audit --no-fund
       - name: Run isolated backend tests
         run: npm test --prefix backend
       - name: Rehearse restart and restore with synthetic data
         run: npm run smoke:carousel-release --prefix backend
-      - name: Validate product contracts
+      - name: Run unified workflow gate and product contracts
         if: ${{ matrix.node == '24' }}
         run: |
           npm ci --prefix tools/product-workflow --ignore-scripts --no-audit --no-fund
-          tools/product-workflow/node_modules/.bin/openspec validate --all --strict
-          python3 scripts/qa_approved_identity.py
+          node scripts/workflow-gate.mjs --ci
+
+  windows-parity:
+    if: ${{ github.event.repository.private == false }}
+    name: Windows parity (Node 24)
+    runs-on: windows-latest
+    timeout-minutes: 12
+    env:
+      OMNI_QUIET_LOG: '1'
+      OPENSPEC_TELEMETRY: '0'
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: |
+            backend/package-lock.json
+            tools/product-workflow/package-lock.json
+      - name: Install locked backend and workflow dependencies
+        run: |
+          npm ci --prefix backend --no-audit --no-fund
+          npm ci --prefix tools/product-workflow --ignore-scripts --no-audit --no-fund
+      - name: Run Windows workflow gate
+        run: node scripts/workflow-gate.mjs --ci
+      - name: Run backend tests on Windows
+        run: npm test --prefix backend
+      - name: Run carousel release smoke on Windows
+        run: npm run smoke:carousel-release --prefix backend
 
   whatsapp-tool-checks:
     if: ${{ github.event.repository.private == false }}
-    name: WhatsApp companion typecheck and tests
+    name: WhatsApp companion build, typecheck and tests
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -92,10 +141,12 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: whatsapp-tool/package-lock.json
       - name: Install locked WhatsApp companion dependencies
         run: npm ci --prefix whatsapp-tool --no-audit --no-fund
-      - name: Build shared WhatsApp companion types
-        run: npm run build -w @wat/shared --prefix whatsapp-tool
+      - name: Build shared, API and web companion workspaces
+        run: npm run build --prefix whatsapp-tool
       - name: Typecheck WhatsApp companion workspaces
         run: npm run typecheck --prefix whatsapp-tool
       - name: Run WhatsApp companion API tests
