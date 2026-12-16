@@ -60,7 +60,7 @@ with sync_playwright() as pw:
         page = context.new_page()
         page.set_default_timeout(3500)
         page.goto(BASE + "#inbox")
-        page.get_by_role("button", name="Use local planner").click()
+        page.get_by_role("button", name="Open manual inbox").click()
         capture(page)
         before = account_bytes(page)
         setup = page.get_by_role("button", name="Add receiving account", exact=True)

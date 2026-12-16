@@ -9,6 +9,8 @@ Baseline: [main after PR #62](https://github.com/AsadDev42/OmniSocial/tree/39f45
 - **Seven named website surfaces updated separately since #50:** Platforms, Features, Pricing, Help, Compare, Home, and Publishing guide. This is not a count of all historical website work.
 - **21 four-tool parity tracks remain open:** 20 partial and one existing browser-only track (PUB-05, scoped Instagram feed preview). **Zero tracks are fully accepted.** The [matrix](FINAL-FOUR-TOOL-PARITY.md) has zero parent rows labeled “Gap”; individual features within partial tracks can still be missing.
 
+The counts above are the audited #62 baseline. For current shipped scope after that baseline, use the [release ledger](CURRENT-RELEASES.md); small fixes and website releases don't close an end-to-end parity track.
+
 Latest #62 evidence: stale Calendar confirmations and Undo protect newer saved edits; the public guide separates manual Ready → copy → record publication from server delivery. Checked against [tests and source in #62](https://github.com/AsadDev42/OmniSocial/pull/62); the release recorded 503 backend checks passing. This did not test a real social delivery, server deployment, or a hosted team's permissions.
 
 ## Start with three independent local checks

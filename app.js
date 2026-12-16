@@ -987,7 +987,7 @@ function setCount(id,txt){const el=document.getElementById(id);if(el)el.textCont
 function renderNavCounts(){
   const confirmed=backend.token?connections.filter(c=>c.status==="connected").length:0;
   setCount("nav-accounts",confirmed?confirmed+" connected":"");
-  const freshInbox=inbox.filter(x=>x.status==="new").length;
+  const freshInbox=needsWorkspaceSetup("inbox")?0:inbox.filter(x=>x.status==="new").length;
   const ready=posts.filter(p=>p.status==="ready").length;
   setCount("nav-queue",ready?ready+" ready":"");
   const due=dueCount();
@@ -995,9 +995,9 @@ function renderNavCounts(){
     setCount(prefix+"outreach",due?due+" due":"");
     setCount(prefix+"inbox",freshInbox?freshInbox+" new":"");
   }
-  const summary=needsWorkspaceSetup("inbox")?[]:[
+  const summary=[
     freshInbox?plural(freshInbox,"new manual message","new manual messages"):"",
-    due?plural(due,"outreach follow-up due","outreach follow-ups due"):""
+    due&&!needsWorkspaceSetup("outreach")?plural(due,"outreach follow-up due","outreach follow-ups due"):""
   ].filter(Boolean);
   setCount("bn-due",summary.join(", "));
   document.getElementById("more-open").setAttribute("aria-label",["More sections",...summary].join(", "));
@@ -1029,7 +1029,39 @@ document.querySelector(".skip").addEventListener("click",event=>{
   const main=document.getElementById("main");
   main.focus({preventScroll:true});main.scrollIntoView({block:"start",behavior:"instant"});
 });
+// The manual log is Personal. A provider can't unlock someone else's data on this browser.
+function manualInboxBlock(){
+  try{
+    const saved=JSON.parse(localStorage.getItem("sm-backend")||"null");
+    if(!backend.token&&!saved?.token)return "";
+    if(!backend.token||saved?.token!==backend.token||saved.url!==backend.url||saved.email!==backend.email)return "session";
+    const owner=localStorage.getItem("sm-local-owner")||"";
+    if(owner===backend.url+"|"+backend.email)return "";
+    const records=localStorage.getItem("sm-inbox");
+    if(owner||localDataTotal()||(records&&records!=="[]"))return "owner";
+    return "";
+  }catch{return backend.token?"session":"";}
+}
+function canUseManualInbox({write=false}={}){
+  if(manualInboxBlock()){
+    if(currentSection==="inbox")refreshWorkspaceEntry();
+    toast("Reopen the Manual inbox to review browser access.");
+    return false;
+  }
+  if(write&&backend.token&&localOwnerScope()!==backend.url+"|"+backend.email){
+    // Brand-new browsers need a personal owner before the first local write.
+    setLocalOwner();
+    if(localOwnerScope()!==backend.url+"|"+backend.email){
+      toast("The browser did not save ownership. Nothing changed.");return false;
+    }
+  }
+  return true;
+}
 function needsWorkspaceSetup(name){
+  if(name==="inbox"){
+    if(manualInboxBlock())return true;
+    if(backend.token)return false;
+  }
   if(name==="whatsapp"&&backend.token)return false;
   if(["settings","accounts","connect","team"].includes(name))return false;
   if(backend.token)return !connections.some(c=>c.status==="connected");
@@ -1040,9 +1072,10 @@ function paintRouteLocks(){
   const locked=needsWorkspaceSetup("composer");
   document.querySelectorAll("#nav [data-s],#more-list [data-more-section],#bottomnav [data-s]").forEach(item=>{
     const key=item.dataset.s||item.dataset.moreSection;
-    const gated=locked&&!(key==="whatsapp"&&backend.token)&&!["settings","accounts","team","connect"].includes(key);
+    const gated=key==="inbox"?needsWorkspaceSetup(key):
+      locked&&!(key==="whatsapp"&&backend.token)&&!["settings","accounts","team","connect"].includes(key);
     item.toggleAttribute("data-needs-setup",gated);
-    if(gated)item.setAttribute("aria-description","Connect your accounts to continue");
+    if(gated)item.setAttribute("aria-description",key==="inbox"?"Review browser access to the Manual inbox":"Connect your accounts to continue");
     else item.removeAttribute("aria-description");
   });
 }
@@ -1065,13 +1098,20 @@ function entryTarget(){
   return entryLabel(state.omniSetup)?state.omniSetup:"";
 }
 function paintEntry(name){
-  const signedIn=!!backend.token;
+  const signedIn=!!backend.token,inbox=name==="inbox",block=inbox?manualInboxBlock():"";
   document.getElementById("entry-context").textContent=entryLabel(name)||"Workspace";
-  document.getElementById("entry-local").hidden=signedIn;
-  document.getElementById("entry-workspace").textContent=signedIn?"Connect a channel":"Use a workspace";
-  document.getElementById("entry-start").textContent=signedIn?"Connect your accounts":"Sign in or create account";
-  document.getElementById("entry-description").textContent=signedIn?
-    "Your workspace needs a provider-confirmed channel. An owner or admin can connect one.":
+  document.getElementById("entry-local").hidden=signedIn||!!block;
+  document.querySelector("#entry-local h2").textContent=inbox?"Keep a personal log":"Plan on this device";
+  document.getElementById("entry-manual").textContent=inbox?"Open manual inbox":"Use local planner";
+  document.getElementById("entry-workspace").textContent=block==="owner"?"Review browser data":
+    block==="session"?"Reload this page":signedIn?"Connect a channel":"Use a workspace";
+  document.getElementById("entry-start").textContent=block==="owner"?"Open Settings":
+    block==="session"?"Reload inbox":signedIn?"Connect your accounts":"Sign in or create account";
+  document.getElementById("entry-description").textContent=block==="owner"?
+    "This browser has data from another sign-in or from before ownership was set. Review your backup and ownership options in Settings.":
+    block==="session"?"OmniSocial could not confirm which sign-in this tab is using. Reload before opening the log.":
+    inbox?"The manual log does not need a social connection. Sign in to use your personal browser data.":
+    signedIn?"Your workspace needs a provider-confirmed channel. An owner or admin can connect one.":
     name==="whatsapp"?"Sign in with your server address to check WhatsApp access. No publishing channel is required.":
     "Sign in with your server address, then connect a social account. Inviting teammates is optional.";
   document.getElementById("entry-local-note").textContent=name==="whatsapp"?
@@ -1085,11 +1125,15 @@ function paintEntrySettings(){
   settings.toggleAttribute("data-setup",!!target);
   document.getElementById("settings-title").textContent=target?"Sign in for "+entryLabel(target):"Settings";
   settings.querySelector(".pagehead .sub").textContent=target?
-    (target==="whatsapp"?"Next: check WhatsApp access in your workspace.":"Next: check your workspace’s channel connections."):
+    (target==="whatsapp"?"Next: check WhatsApp access in your workspace.":
+      target==="inbox"?"Next: open your personal message log. No social connection is needed.":"Next: check your workspace’s channel connections."):
     "Manage sign-in, scheduling and personal data";
   document.getElementById("entry-back").hidden=!target;
 }
 document.getElementById("entry-start").addEventListener("click",()=>{
+  const block=currentSection==="inbox"?manualInboxBlock():"";
+  if(block==="session"){location.reload();return;}
+  if(block==="owner"){openSettings();return;}
   if(backend.token)openSection("connect",{setupFor:currentSection});
   else openSettings(true,currentSection);
 });
@@ -1125,7 +1169,7 @@ teamInviteReturn.firstElementChild.addEventListener("click",event=>withBusy(even
   else openSection("connect",{setupFor:target});
 }));
 document.getElementById("entry-manual").addEventListener("click",()=>{
-  if(backend.token||!chooseManualPublishing())return;
+  if(backend.token||currentSection==="inbox"&&manualInboxBlock()||!chooseManualPublishing())return;
   refreshWorkspaceEntry();
   document.getElementById("main").focus({preventScroll:true});
   window.scrollTo({top:0,behavior:"instant"});
@@ -1137,6 +1181,7 @@ function openSection(name,{mode="push",scroll=true,queueScope=null,accountScope=
   if(name!=="accounts")document.getElementById("account-add-dialog")?.close();
   const page=needsWorkspaceSetup(name)?"entry":name;
   if(currentSection==="inbox"&&page!=="inbox")inboxCaptureVisit++;
+  if(name==="inbox"&&page==="entry"&&manualInboxBlock())clearBlockedInboxSurface();
   paintRouteLocks();
   if(page==="entry")paintEntry(name);
   const hash="#"+name;
@@ -5450,6 +5495,7 @@ function inboxCaptureSnapshot(){
     ...["platform","account","sender","message","type","date"].map(id=>document.getElementById("in-"+id).value)]);
 }
 function openInboxView(view){
+  if(!canUseManualInbox())return;
   inboxCaptureVisit++;
   const method=inboxView()?"replaceState":"pushState";
   history[method]({...history.state,manualInbox:view},"",location.href);
@@ -5589,6 +5635,7 @@ function addInbox(){
     return toast("Enter a sender name or handle, not a URL or an empty @.");
   if(!validDate(received)||received>karachiDate())return toast("Enter today’s date or an earlier received date.");
   if(inbox.length>=5000)return toast("The inbox is full (5,000 messages). Remove old messages first."); /* Cycle 34 (853) */
+  if(!canUseManualInbox({write:true}))return;
   inbox.unshift({id:uid(),platform,account:inAccount,sender:senderVal,message,
     message_type:document.getElementById("in-type").value,reply:"",reply_confirmed:false,status:"new",received_at:received}); /* Cycle 21 (562) */
   if(!store.set("sm-inbox",inbox)){inbox.shift();return;}
@@ -5602,6 +5649,7 @@ function clearInboxFilters(){
   renderInbox();
 }
 function saveInboxToContacts(id,button){
+  if(!canUseManualInbox())return;
   const x=inbox.find(y=>y.id===id);if(!x)return toast("This message no longer exists.");
   const sender=String(x.sender||"").trim()||"Inbox contact";
   const blocked=isOutreachBlocked(sender);
@@ -5617,7 +5665,7 @@ function saveInboxToContacts(id,button){
   },button);
 }
 function renderInbox(){
-  const el=document.getElementById("inbox-list");if(!el)return;
+  const el=document.getElementById("inbox-list");if(!el||manualInboxBlock())return;
   ensureInboxControls();
   const inDateEl=document.getElementById("in-date");if(inDateEl)inDateEl.max=karachiDate();
   const select=document.getElementById("in-account-filter"),old=select.value;
@@ -5681,6 +5729,7 @@ function renderInbox(){
   }
 }
 function cycleInbox(id){
+  if(!canUseManualInbox({write:true}))return;
   const x=inbox.find(y=>y.id===id);if(!x)return;
   const before=x.status;
   x.status=x.status==="new"?"read":x.status==="closed"?(x.reply_confirmed?"replied":"read"):"closed";
@@ -5689,6 +5738,7 @@ function cycleInbox(id){
   toast("Inbox: "+inboxLabel(x));
 }
 async function replyInbox(id){
+  if(!canUseManualInbox())return;
   const x=inbox.find(y=>y.id===id);if(!x||x.reply_confirmed)return;
   const initial=x.reply||"";
   const reply=await askDialog("Reply draft for "+(x.sender||"this sender")+" · "+x.platform+" ("+(x.account||"account not recorded")+"). Nothing will be sent.",true,initial,"textarea",false,{okLabel:"Save draft"});
@@ -5696,6 +5746,7 @@ async function replyInbox(id){
   if(charCount(preserveText(reply))>5000)return toast("Use no more than 5,000 characters. The reply was not saved.");
   if(hasBadChars(reply))return toast("Remove hidden control characters. The reply was not saved.");
   if(inboxView()!==id||!inbox.includes(x)||x.reply_confirmed||(x.reply||"")!==initial)return toast("The message changed. Reopen its draft.");
+  if(!canUseManualInbox({write:true}))return;
   const before={reply:x.reply,status:x.status,reply_confirmed:x.reply_confirmed};
   x.reply=hasVisible(reply)?preserveText(reply):""; /* Cycle 32 (799) */
   x.reply_confirmed=false;
@@ -5705,21 +5756,25 @@ async function replyInbox(id){
   toast(x.reply?"Reply draft saved. Nothing was sent.":"Reply draft cleared.");
 }
 function copyInboxReply(id){
+  if(!canUseManualInbox())return;
   const x=inbox.find(y=>y.id===id);
   if(x?.reply)copyText(x.reply,"Reply copied. Nothing was sent.");
 }
 async function recordInboxReply(id){
+  if(!canUseManualInbox())return;
   const x=inbox.find(y=>y.id===id);
   if(!x?.reply||!x.account||!x.sender||x.reply_confirmed)return;
   const before=JSON.stringify(x);
   if(!(await askConfirm("Have you already sent this reply to "+x.sender+" on "+x.platform+" ("+x.account+")? This only updates the record. OmniSocial will not send it.",{safeDefault:true})))return;
   if(inboxView()!==id||!inbox.includes(x)||JSON.stringify(x)!==before)return toast("The reply changed. Check it before recording.");
+  if(!canUseManualInbox({write:true}))return;
   if(x.status!=="closed")x.status="replied";
   x.reply_confirmed=true;
   if(!store.set("sm-inbox",inbox)){Object.assign(x,JSON.parse(before));return;}
   renderInbox();renderNavCounts();toast("Marked as sent manually. Delivery was not verified.");
 }
 async function editInboxAccount(id){
+  if(!canUseManualInbox())return;
   const x=inbox.find(y=>y.id===id);if(!x)return;
   const accounts=inboxAccounts(x.platform);
   if(!accounts.length)return toast("Add a receiving account for "+x.platform+" in Accounts.");
@@ -5729,22 +5784,49 @@ async function editInboxAccount(id){
   if(!account)return toast("Choose an existing receiving account in Accounts.");
   if(inboxView()!==id||!inbox.includes(x)||sameAccount(x.account,account))return;
   if(x.reply_confirmed)return toast("This reply was recorded on the original account. Add a separate inbox entry if needed.");
+  if(!canUseManualInbox({write:true}))return;
   const before=x.account;x.account=account;
   if(!store.set("sm-inbox",inbox)){x.account=before;return;}
   renderInbox();toast("Receiving account saved.");
 }
 async function delInbox(id){
+  if(!canUseManualInbox())return;
   const record=inbox.find(y=>y.id===id);if(!record)return;
   const original=JSON.stringify(record);
   if(!await askConfirm("Delete this manual record from "+(record.sender||"this sender")+"? The original message in "+record.platform+" won’t change.",{safeDefault:true,okLabel:"Delete"}))return;
   const i=inbox.indexOf(record);if(inboxView()!==id||i<0||original!==JSON.stringify(record))return toast("The message changed. Check it before deleting.");
+  if(!canUseManualInbox({write:true}))return;
   const removed=inbox[i];inbox.splice(i,1);
   if(!store.set("sm-inbox",inbox)){inbox.splice(i,0,removed);return;}
   preserveFocus(()=>{renderInbox();renderNavCounts();});
   toast("Message deleted.",()=>{
+    if(!canUseManualInbox({write:true}))return;
     const next=inbox.slice();next.splice(Math.min(i,next.length),0,removed);
     if(store.set("sm-inbox",next)){inbox=next;renderInbox();renderNavCounts();}});
 }
+
+function clearBlockedInboxSurface(){
+  const dialog=document.getElementById("ask-dialog");
+  if(currentSection==="inbox"&&document.getElementById("s-inbox").classList.contains("active")&&askResolve&&dialog.open){
+    askDone(null);
+    if(!dialog.open){
+      document.getElementById("ask-msg").textContent="";
+      for(const id of ["ask-input","ask-textarea"])if(document.getElementById(id))document.getElementById(id).value="";
+    }
+  }
+  for(const id of ["inbox-list","in-reader","in-account-filter","in-account"])
+    document.getElementById(id)?.replaceChildren();
+  for(const id of ["in-sender","in-message"])document.getElementById(id).value="";
+  document.getElementById("in-reader").hidden=true;
+}
+window.addEventListener("storage",event=>{
+  if(event.key!==null&&event.key!=="sm-backend"&&event.key!=="sm-local-owner")return;
+  if(currentSection==="inbox"&&manualInboxBlock()){
+    refreshWorkspaceEntry();
+    document.getElementById("entry-title").focus({preventScroll:true});
+  }
+  renderNavCounts();
+});
 
 // ---- Analytics: har platform ka card, tafseel, muqabla ----
 // Data abhi manual record + backend stats se ata hai. Live number MCP/BulkPublish
@@ -7941,7 +8023,7 @@ async function backendAuthInner(mode){
       loadConnections();
     }else if(currentSection==="settings"&&entryTarget()){
       const target=entryTarget();
-      if(target==="whatsapp"){
+      if(target==="whatsapp"||target==="inbox"){
         openSection(target,{mode:"replace"});
         loadConnections();
       }else openSection("connect",{mode:"replace",setupFor:target});
@@ -9451,7 +9533,7 @@ async function applyTryIt(){
       if(!checkComposerAdd())return;
       let accountStorage=null,inboxCustomAccounts=null;
       if(fromInbox){
-        if(!inboxCapture||askResolve)return;
+        if(!inboxCapture||askResolve||!canUseManualInbox())return;
         try{
           accountStorage=accountStorageSnapshot();
           const saved=JSON.parse(accountStorage[0]??"null");
@@ -9504,6 +9586,7 @@ async function applyTryIt(){
       if(!checkInboxAdd()||!checkComposerAdd())return;
       if(duplicateAccount())return toast("This account is already on the list.");
       if(PLATFORMS.length>=100)return toast("The account list is full. Remove an unused account in Social accounts.");
+      if(fromInbox&&!canUseManualInbox({write:true}))return;
       if(fromComposer){
         try{
           if(!writeBrowserAccountList(accountRecords([...PLATFORMS,acc]),composeBase))return composeConflict();

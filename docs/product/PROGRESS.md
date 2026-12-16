@@ -1,5 +1,10 @@
 # OmniSocial progress
 
+## Dec 16: Manual Inbox does not need a publishing provider
+
+- A signed-in user can open the Personal browser log from Features without first connecting a publishing channel, when the browser data belongs to that session. Existing data for another or unconfirmed browser owner is not exposed or transferred.
+- This remains a manually entered message log with no provider sends. The connected publishing flow, WhatsApp, workspace access and the existing backup/ownership recovery stay separate.
+
 ## Dec 16: The homepage sample week fits and YouTube preview is honest
 
 - The public sample Calendar shows seven dates together when there's enough space, breaks into four and three rows at medium widths, and spans the last day on narrow viewports. Its mobile proof starts sooner; the actual product Calendar is unchanged.
