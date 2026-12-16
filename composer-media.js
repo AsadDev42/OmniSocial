@@ -2511,26 +2511,30 @@
     renderLibrarySectionAssets();
   }
 
-  // ---- Quick Add Account (1-step bar on Social accounts) ----
-  function mountQuickAddAccount() {
+  // ---- Social accounts: the one editor for adding a browser draft identity ----
+  function mountAccountEditor() {
     const sec = $("s-accounts");
     if (!sec || $("quick-account-form")) return;
-    const workbench = sec.querySelector(".account-workbench");
-    if (!workbench) return;
+    const opener = $("add-account-btn");
+    const sampleNote = $("account-sample-note");
+    if (!opener || !sampleNote) return;
 
+    const dialog = document.createElement("dialog");
+    dialog.id = "account-add-dialog";
+    dialog.className = "employee-dialog";
+    dialog.setAttribute("aria-labelledby", "account-add-title");
     const band = document.createElement("form");
     band.id = "quick-account-form";
-    band.className = "workspace-form-band quick-account-band";
+    band.className = "employee-form account-editor";
     band.noValidate = true;
-    const opts = (typeof PLATFORM_DEFS !== "undefined" ? PLATFORM_DEFS : [])
-      .map(d => `<option value="${escH(d.name)}">${escH(d.name)}</option>`).join("");
+    const opts = PLATFORM_DEFS.map(d => `<option value="${escH(d.name)}">${escH(d.name)}</option>`).join("");
     band.innerHTML = `
-      <h3>Quick add account</h3>
-      <p class="meta-text" role="status" id="qa-save-status">Save a handle for drafts in this browser. Use Connections for publishing access.</p>
-      <div class="quick-account-grid">
+      <h2 class="sectitle" id="account-add-title">Add account</h2>
+      <p class="meta-text">Save a handle for drafts in this browser. Use Connections for publishing access.</p>
+      <div class="account-editor-fields">
         <div>
           <label class="flabel" for="qa-platform">Platform</label>
-          <select id="qa-platform" required><option value="">Choose platform</option>${opts}</select>
+          <select id="qa-platform" required autofocus><option value="">Choose platform</option>${opts}</select>
         </div>
         <div>
           <label class="flabel" for="qa-handle">Handle or username</label>
@@ -2540,52 +2544,44 @@
           <label class="flabel" for="qa-url">Profile URL (optional)</label>
           <input id="qa-url" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://...">
         </div>
-        <div class="quick-account-actions">
-          <button type="submit" class="ghost">Save account</button>
-          <button type="button" class="plain" id="qa-clear-samples">Remove sample accounts</button>
-        </div>
+      </div>
+      <p class="meta-text" role="status" id="qa-save-status" hidden></p>
+      <div class="employee-form-actions">
+        <button type="submit" class="btn">Save account</button>
+        <button type="button" class="ghost" id="account-add-cancel">Cancel</button>
       </div>
     `;
-    workbench.before(band);
+    dialog.append(band);
+    sec.append(dialog);
 
-    const safeBasePlat = name => (typeof basePlatform === "function" ? basePlatform(name) : String(name || "").split(" — ")[0]);
-    const safeNormHandle = h => (typeof normHandle === "function" ? normHandle(h) : String(h || "").trim().replace(/^@+/, "").toLowerCase());
-    const isStarterSample = acc => {
-      if (!acc || typeof acc !== "object") return false;
-      if (typeof window.isUnconnectedStarterAccount === "function") return Boolean(window.isUnconnectedStarterAccount(acc));
-      return Boolean(acc.starter || acc.sample);
-    };
-    const isValidQuickHandle = h => {
-      const s = String(h || "").trim();
-      if (!s || s.length > 120 || !safeNormHandle(s)) return false;
-      if (/^(https?:|www\.)/i.test(s) || /^@+$/.test(s)) return false;
-      if (typeof hasBadChars === "function" && hasBadChars(s)) return false;
-      if (typeof invisibleHandle === "function" && invisibleHandle(s)) return false;
-      if (typeof badHandleShape === "function" && badHandleShape(s)) return false;
-      return true;
-    };
-    const syncClearSamplesVisibility = () => {
-      const btn = $("qa-clear-samples");
-      if (!btn) return;
-      const list = typeof PLATFORMS !== "undefined" && Array.isArray(PLATFORMS) ? PLATFORMS : [];
-      btn.hidden = !list.some(isStarterSample);
-    };
-
-    syncClearSamplesVisibility();
-    const accListEl = $("accounts-list");
-    if (accListEl && typeof MutationObserver === "function") {
-      new MutationObserver(syncClearSamplesVisibility).observe(accListEl, { childList: true });
-    }
+    // Sample cleanup remains available only for legacy accounts, not in Add account.
+    const clearSamples = document.createElement("button");
+    clearSamples.type = "button";
+    clearSamples.id = "qa-clear-samples";
+    clearSamples.className = "plain";
+    clearSamples.textContent = "Remove sample accounts";
+    sampleNote.after(clearSamples);
+    const syncSamples = () => { clearSamples.hidden = sampleNote.hidden; };
+    syncSamples();
+    new MutationObserver(syncSamples).observe(sampleNote, { attributes: true, attributeFilter: ["hidden"] });
 
     const status = $("qa-save-status");
-    const guidance = status.textContent;
-    band.addEventListener("input", () => {
-      if (status.textContent !== guidance) status.textContent = guidance;
-    });
+    let accountListAtOpen;
+    const clearStatus = () => { status.textContent = ""; status.hidden = true; };
+    band.addEventListener("input", clearStatus);
     const report = (message, field) => {
+      status.hidden = false;
       status.textContent = message;
       if (field) $(field).focus();
     };
+    opener.addEventListener("click", () => {
+      band.reset();
+      clearStatus();
+      accountListAtOpen = browserAccountListBase;
+      dialog.showModal();
+    });
+    $("account-add-cancel").addEventListener("click", () => dialog.close());
+
     band.addEventListener("submit", e => {
       e.preventDefault();
       const plat = $("qa-platform").value.trim();
@@ -2593,56 +2589,62 @@
       const urlVal = $("qa-url").value.trim();
       const resolved = plat && resolvePlatform(plat);
       if (!resolved) return report("Choose a platform first.", "qa-platform");
-      if (!isValidQuickHandle(user)) return report("Enter a handle like @yourbrand, not a link or bare @.", "qa-handle");
-      if (PLATFORMS.some(p => safeBasePlat(p.name) === resolved && safeNormHandle(p.user) === safeNormHandle(user))
+      if (!window.validHandle29(user)) return report("Enter a handle like @yourbrand, not a link or bare @.", "qa-handle");
+      if (PLATFORMS.some(p => basePlatform(p.name) === resolved && sameAccount(p.user, user))
           || connFor(resolved, user)) {
         return report("That account is already in your list.", "qa-handle");
       }
       if (PLATFORMS.length >= 100) return report("This browser has 100 accounts. Remove an unused account before adding another.");
-      if (urlVal && (!safeUrl(urlVal) || !/^https:\/\//i.test(urlVal) || urlVal.length > 500 || !profileMatchesHandle(resolved, user, urlVal))) {
+      const url = safeUrl(urlVal);
+      if (urlVal && (!/^https:\/\//i.test(urlVal) || !url.startsWith("https:") || url.length > 500 || !profileMatchesHandle(resolved, user, url))) {
         return report("Use the HTTPS profile link for this account or leave it blank.", "qa-url");
       }
-      const def = (typeof PLATFORM_DEFS !== "undefined" ? PLATFORM_DEFS : []).find(d => d.name === resolved) || (typeof PLATFORM_DEFS !== "undefined" ? PLATFORM_DEFS[0] : null);
+      const def = PLATFORM_DEFS.find(d => d.name === resolved);
       const label = resolved + " — " + user.replace(/^@+/, "");
       const candidate = {
         name: label.length <= 120 ? label : resolved,
         user,
-        url: urlVal || "",
-        color: def?.color || "#8b5cf6"
+        url,
+        color: def.color
       };
-      if (!candidate.url && typeof window.profileUrl === "function") {
-        candidate.url = window.profileUrl(candidate) || "";
-      }
+      if (!candidate.url) candidate.url = profileUrl(candidate) || "";
       // Do not expose an unsaved account in Compose or erase the operator's input.
       try {
-        localStorage.setItem("sm-accounts-list", JSON.stringify([...PLATFORMS, candidate]));
+        if (!writeBrowserAccountList([...PLATFORMS, candidate], accountListAtOpen)) {
+          return report("The account list changed in another tab. Copy your entries before reloading.");
+        }
       } catch {
         return report("Could not save this account. Check browser storage and try again. Your entries are still here.");
       }
       PLATFORMS.push(candidate);
-      $("qa-handle").value = "";
-      $("qa-url").value = "";
       revealSavedAccount();
-      if (typeof renderConnect === "function") renderConnect();
-      if (typeof refreshAccountDropdowns === "function") refreshAccountDropdowns();
-      syncClearSamplesVisibility();
-      report("Saved in this browser for drafts. This account is not connected to a provider.");
+      renderConnect();
+      refreshAccountDropdowns();
+      dialog.close();
+      const details = [...$("accounts-list").querySelectorAll("button[data-connection-platform]")]
+        .find(btn => btn.dataset.connectionPlatform === resolved && sameAccount(btn.dataset.connectionHandle, user));
+      details?.focus();
+      notify("Account saved in this browser. It is not connected to a provider.");
     });
 
-    $("qa-clear-samples").addEventListener("click", () => {
+    clearSamples.addEventListener("click", () => {
       if (typeof PLATFORMS === "undefined") return;
       const before = PLATFORMS.length;
-      const kept = PLATFORMS.filter(p => !isStarterSample(p));
+      const kept = PLATFORMS.filter(p => !isUnconnectedStarterAccount(p));
       if (kept.length === before) {
-        syncClearSamplesVisibility();
+        syncSamples();
         return notify("No sample accounts left to remove");
       }
+      try {
+        if (!writeBrowserAccountList(kept)) return notify("The account list changed. Reload before removing samples.");
+      } catch {
+        return notify("Could not remove sample accounts. Nothing changed.");
+      }
       PLATFORMS.splice(0, PLATFORMS.length, ...kept);
-      try { localStorage.setItem("sm-accounts-list", JSON.stringify(PLATFORMS)); } catch {}
       if (typeof renderAccounts === "function") renderAccounts();
       if (typeof renderConnect === "function") renderConnect();
       if (typeof refreshAccountDropdowns === "function") refreshAccountDropdowns();
-      syncClearSamplesVisibility();
+      syncSamples();
       notify("Removed " + (before - kept.length) + " sample " + (before - kept.length === 1 ? "account" : "accounts"));
     });
   }
@@ -4015,7 +4017,7 @@
 
   mountComposerDropzone();
   mountLibrarySectionAssets();
-  mountQuickAddAccount();
+  mountAccountEditor();
   mountCalendarGrid();
   mountIdeasBoard();
   mountPostingStreak();

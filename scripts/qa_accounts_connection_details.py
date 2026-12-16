@@ -80,6 +80,7 @@ with sync_playwright() as pw:
 
         context,p,writes,external=setup()
         for platform in ("Instagram","TikTok"):
+            activate(p.locator("#add-account-btn"))
             p.locator("#qa-platform").select_option(platform)
             p.locator("#qa-handle").fill(SHARED)
             activate(p.get_by_role("button",name="Save account",exact=True))

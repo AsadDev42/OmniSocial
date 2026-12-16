@@ -25,6 +25,7 @@ with sync_playwright() as pw:
         expect(p.locator("#s-composer")).to_be_visible()
         expect(p.locator("#s-composer")).not_to_contain_text("@pixel_2tech")
         p.goto(base+"#accounts")
+        p.locator("#add-account-btn").click()
         p.locator("#qa-platform").select_option("Instagram")
         p.locator("#qa-handle").fill("@fictional-test-operator")
         p.get_by_role("button", name="Save account").click()

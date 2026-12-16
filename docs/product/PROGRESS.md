@@ -1,5 +1,11 @@
 # OmniSocial progress
 
+## Dec 16: One Add account editor in the Social accounts directory
+
+- The directory uses one Add account action. Its editor includes all 19 platforms, handle, and optional exact HTTPS profile URL. Success returns to the specific account; cancellation returns to the button.
+- Local account references are still distinct from a provider connection. Compose and Manual inbox keep their context-specific additions, and Connections still opens the exact account scope.
+- [Entry-choice QA](QA-ENTRY-CHOICES.md) covers keyboard/touch, storage failure, concurrent tabs, and save/reload. This is one scoped browser fix, not hosted provider readiness.
+
 ## Dec 16: Choose the right setup from Pricing and Help
 
 - Pricing puts the free browser planner and optional connected setup before the example screenshot. The local route drafts and copies a post without a sign-in; hosting and verified providers are separate. Competitor plans are alternatives, not OmniSocial add-ons.

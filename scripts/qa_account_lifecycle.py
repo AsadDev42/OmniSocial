@@ -33,15 +33,14 @@ with sync_playwright() as pw:
     p.locator('#ask-ok').click()
   def add(p,platform,handle,url=None):
     p.locator('#add-account-btn').click()
-    picker=p.locator('#ask-select')
-    expect(picker).to_be_visible()
+    picker=p.locator('#qa-platform')
+    expect(picker).to_be_focused()
     expect(picker).to_have_value('')
-    expect(p.locator('#ask-ok')).to_be_disabled()
     assert len(picker.locator('option').all_text_contents()) == 20
     picker.select_option(platform)
-    p.get_by_role('button',name='Continue',exact=True).click()
-    prompt(p,handle,'Handle')
-    if url is not None:prompt(p,url,'Exact account profile URL')
+    p.locator('#qa-handle').fill(handle)
+    if url is not None:p.locator('#qa-url').fill(url)
+    p.get_by_role('button',name='Save account',exact=True).click()
   def row(p,handle):
     return p.locator('#accounts-list .item').filter(has_text=handle)
   def savepost(p,handle,text):
@@ -63,7 +62,8 @@ with sync_playwright() as pw:
   expect(r.get_by_role('link',name='Open LinkedIn Profile — Audit Person profile',exact=True)).to_have_attribute('href','https://www.linkedin.com/in/omnisocial-audit-only/')
   print('PASS custom LinkedIn exact URL creation and reload')
   add(p,'LinkedIn Profile','audit person')
-  expect(p.locator('#toast')).to_contain_text('already on the list')
+  expect(p.locator('#qa-save-status')).to_contain_text('already in your list')
+  p.get_by_role('button',name='Cancel',exact=True).click()
   expect(r).to_have_count(1)
   print('PASS duplicate create rejects case variant')
   r.get_by_role('button',name='Edit',exact=True).click()
