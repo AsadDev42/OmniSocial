@@ -95,22 +95,20 @@
 <main id="main" tabindex="-1">
 <section id="s-entry" class="section" aria-labelledby="entry-title">
 <div class="entry-layout">
-<div class="entry-copy">
-<p id="entry-context" class="meta-text"></p>
-<h1 id="entry-title" tabindex="-1">Connect your accounts</h1>
-<p class="sub" id="entry-description">Sign in and connect a channel to start planning posts</p>
-<div class="row">
+<h1 id="entry-title" tabindex="-1"><span id="entry-context">Workspace</span></h1>
+<div class="entry-paths">
+<div class="entry-path">
+<div><h2 id="entry-workspace">Use a workspace</h2>
+<p class="sub" id="entry-description"></p></div>
 <button type="button" class="btn" id="entry-start">Sign in or create account</button>
-<a class="ghost" href="help.html">Setup guide</a>
+</div>
+<div id="entry-local" class="entry-path">
+<div><h2>Plan on this device</h2>
+<p class="sub" id="entry-local-note">No login. Keep drafts in this browser and post manually.</p></div>
+<button type="button" class="ghost" id="entry-manual">Use local planner</button>
 </div>
 </div>
-<ol class="entry-steps">
-<li><b>Sign in</b><span>Use your OmniSocial workspace</span></li>
-<li><b>Connect a channel</b><span>Approve access with the provider. Add more channels one at a time.</span></li>
-<li><b>Invite teammates</b><span>Optional. You can work on your own.</span></li>
-</ol>
-<div id="entry-local"><div><b>Planning offline?</b><p class="sub">Keep drafts in this browser. Publish manually and enter metrics yourself.</p></div>
-<button class="ghost" type="button" id="entry-manual">Use local planner</button></div>
+<a class="plain" href="help.html">Setup guide</a>
 </div>
 </section>
 <section id="s-dashboard" class="section active">
@@ -356,7 +354,7 @@
 <div class="fwmed" id="connect-context-label">Channel access</div>
 <div class="desc statusline" id="connect-summary"></div>
 <div class="row">
-<div id="connection-next" class="row" hidden><button class="btn" type="button" data-act="openSection" data-ev="click" data-args='["dashboard"]'>Open overview</button><button class="ghost" type="button" data-act="openSection" data-ev="click" data-args='["team"]'>Invite teammates</button></div>
+<div id="connection-next" class="row" hidden><button class="btn" type="button" id="entry-continue">Open overview</button><button class="ghost" type="button" data-act="openSection" data-ev="click" data-args='["team"]'>Invite teammates</button></div>
 <button type="button" class="ghost" data-act="openSettings" data-ev="click" data-args='[true]'>Sign in to the server</button>
 </div>
 </div>
@@ -654,7 +652,7 @@
 </div>
 </section>
 <section class="section" id="s-settings" data-signed-in="false" aria-labelledby="settings-title">
-<div class="pagehead"><div><h1 class="pagetitle" id="settings-title" tabindex="-1">Settings</h1><p class="sub">Manage sign-in, scheduling and personal data</p></div></div>
+<div class="pagehead"><div><h1 class="pagetitle" id="settings-title" tabindex="-1">Settings</h1><p class="sub">Manage sign-in, scheduling and personal data</p></div><button type="button" id="entry-back" class="ghost" hidden>Back to options</button></div>
 <div class="settings-layout">
 <section class="workspace-surface settings-account">
 <h2 class="sectitle" id="backend-anchor" tabindex="-1">Account and sync</h2>

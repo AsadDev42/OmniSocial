@@ -174,3 +174,9 @@ Previously `#inbox` opened Outreach and due follow-ups hid new manual messages. 
 ### Manual inbox: results, reader and capture
 
 Changed the task order from form-first to list-first. One selected message exposes its actions in context. The recording screen accepts multiline text; Back preserves unfinished capture while the tab stays loaded. No provider session or messaging behavior added. [Local browser evidence and limits](QA-INBOX-READER.md).
+
+### First-run setup keeps the requested screen
+
+The entry screen now puts workspace sign-in and the browser-only planner side by side. A visitor who starts from Queue, Inbox, or Compose and reloads during sign-in still reaches Connections with that destination intact. Only a successful current-workspace check with a confirmed applicable channel offers the return action; pending, expired and failed checks do not. A pending invitation takes priority and WhatsApp keeps its distinct access path.
+
+[Workspace entry QA](QA-WORKSPACE-ENTRY.md) uses a real local Express/SQLite sign-up and synthetic connection records to check navigation. This is not a production hosting, OAuth, live messaging, publishing or full onboarding certification. The broader capability tracker remains separate from these scoped releases.

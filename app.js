@@ -947,7 +947,7 @@ function renderNavCounts(){
   setCount("nav-composer",teamDraft?(workspaceDraftFault?"Draft not saved":"Draft in this tab"):draftSaveFault?"Draft not saved":String(draft).trim()?"Draft saved":"");
 }
 
-let currentSection="dashboard", connectionScope=null;
+let currentSection="dashboard", connectionScope=null, openedSetupFor="";
 function cleanConnectionScope(scope){
   if(!scope||typeof scope.handle!=="string"||!Object.hasOwn(LIMITS,scope.platform)||
     !normHandle(scope.handle)||charCount(scope.handle)>120||hasBadChars(scope.handle)||badHandleShape(scope.handle))return null;
@@ -986,34 +986,72 @@ function refreshWorkspaceEntry(){
   const gate=document.getElementById("s-entry");
   if(needsWorkspaceSetup(currentSection)!==gate.classList.contains("active")){
     openSection(currentSection,{mode:"route",scroll:false});
-  }
+  }else if(gate.classList.contains("active"))paintEntry(currentSection);
+}
+// Setup belongs to this history entry only. Never accept a URL or a selector as a destination.
+function entryLabel(key){
+  if(["settings","team","accounts","connect"].includes(key))return "";
+  const item=[...document.querySelectorAll("#nav button[data-s]")].find(b=>b.dataset.s===key);
+  return item?.querySelector(".shell-nav-label")?.textContent.trim()||"";
+}
+function entryTarget(){
+  const state=history.state;
+  if(!["settings","connect"].includes(currentSection)||state?.omniSection!==currentSection)return "";
+  return entryLabel(state.omniSetup)?state.omniSetup:"";
+}
+function paintEntry(name){
+  const signedIn=!!backend.token;
+  document.getElementById("entry-context").textContent=entryLabel(name)||"Workspace";
+  document.getElementById("entry-local").hidden=signedIn;
+  document.getElementById("entry-workspace").textContent=signedIn?"Connect a channel":"Use a workspace";
+  document.getElementById("entry-start").textContent=signedIn?"Connect your accounts":"Sign in or create account";
+  document.getElementById("entry-description").textContent=signedIn?
+    "Your workspace needs a provider-confirmed channel. An owner or admin can connect one.":
+    name==="whatsapp"?"Sign in with your server address to check WhatsApp access. No publishing channel is required.":
+    "Sign in with your server address, then connect a social account. Inviting teammates is optional.";
+  document.getElementById("entry-local-note").textContent=name==="whatsapp"?
+    "Prepare drafts only. This does not connect WhatsApp or send messages.":
+    name==="inbox"?"Keep a manual message log in this browser. Replies are not sent here.":
+    "No login. Keep drafts in this browser and post manually.";
+}
+function paintEntrySettings(){
+  const target=!backend.token&&entryTarget();
+  const settings=document.getElementById("s-settings");
+  settings.toggleAttribute("data-setup",!!target);
+  document.getElementById("settings-title").textContent=target?"Sign in for "+entryLabel(target):"Settings";
+  settings.querySelector(".pagehead .sub").textContent=target?
+    (target==="whatsapp"?"Next: check WhatsApp access in your workspace.":"Next: check your workspace’s channel connections."):
+    "Manage sign-in, scheduling and personal data";
+  document.getElementById("entry-back").hidden=!target;
 }
 document.getElementById("entry-start").addEventListener("click",()=>{
-  if(backend.token)openSection("connect");
-  else {openSettings(true);document.getElementById("s-settings").dataset.setup="true";}
+  if(backend.token)openSection("connect",{setupFor:currentSection});
+  else openSettings(true,currentSection);
 });
-document.getElementById("entry-manual").addEventListener("click",()=>{
-  if(backend.token)return;
-  chooseManualPublishing();
-  refreshWorkspaceEntry();
+document.getElementById("entry-back").addEventListener("click",()=>{
+  const target=entryTarget();
+  if(!target||backend.token)return;
+  document.getElementById("be-pass").value="";
+  openSection(target,{mode:"replace"});
+  document.getElementById("entry-title").focus({preventScroll:true});
+});
+document.getElementById("entry-continue").addEventListener("click",()=>{
+  if(currentSection!=="connect"||connectionScope||!canResumeEntry())return;
+  openSection(entryTarget()||"dashboard");
   document.getElementById("main").focus({preventScroll:true});
 });
-function openSection(name,{mode="push",scroll=true,queueScope=null,accountScope=null}={}){
+document.getElementById("entry-manual").addEventListener("click",()=>{
+  if(backend.token||!chooseManualPublishing())return;
+  refreshWorkspaceEntry();
+  document.getElementById("main").focus({preventScroll:true});
+  window.scrollTo({top:0,behavior:"instant"});
+});
+function openSection(name,{mode="push",scroll=true,queueScope=null,accountScope=null,setupFor=""}={}){
   const b=[...document.querySelectorAll("#nav button[data-s]")].find(x=>x.dataset.s===name);
   if(!b&&name!=="settings")return; /* Cycle 12 (339): never use user input as a selector. */
   const page=needsWorkspaceSetup(name)?"entry":name;
   paintRouteLocks();
-  delete document.getElementById("s-settings").dataset.setup;
-  if(page==="entry"){
-    const entry=document.getElementById("s-entry");
-    entry.dataset.signedIn=String(!!backend.token);
-    document.getElementById("entry-context").textContent=b.querySelector(".shell-nav-label")?.textContent||"Workspace";
-    document.getElementById("entry-local").hidden=!!backend.token;
-    document.getElementById("entry-start").textContent=backend.token?"Connect your accounts":"Sign in or create account";
-    document.getElementById("entry-description").textContent=backend.token?
-      "Connect one channel to start. Only channels confirmed by their provider can publish directly.":
-      "Sign in to your workspace, then connect one social account to start planning posts and tracking results.";
-  }
+  if(page==="entry")paintEntry(name);
   const hash="#"+name;
   const more=document.getElementById("more-sheet");
   if(name==="queue"&&(mode==="route"||queueScope||currentSection!=="queue")){
@@ -1021,14 +1059,16 @@ function openSection(name,{mode="push",scroll=true,queueScope=null,accountScope=
   }
   if(name==="connect")connectionScope=cleanConnectionScope(mode==="route"?history.state?.omniAccount:accountScope);
   const changeAccountScope=name==="connect"&&connectionScopeKey(connectionScope)!==connectionScopeKey(history.state?.omniAccount);
-  if(mode!=="route"&&(location.hash!==hash||history.state?.omniMore||queueScope||changeAccountScope)){
-    const state={omniSection:name,...(name==="queue"&&queueScope?{omniQueue:queueScope}:{}),
+  const setup=["settings","connect"].includes(name)&&!accountScope&&entryLabel(setupFor)?setupFor:"";
+  if(mode!=="route"&&(location.hash!==hash||history.state?.omniMore||queueScope||changeAccountScope||setup!==entryTarget())){
+    const state={omniSection:name,...(setup?{omniSetup:setup}:{}),...(name==="queue"&&queueScope?{omniQueue:queueScope}:{}),
       ...(name==="connect"&&connectionScope?{omniAccount:connectionScope}:{})};
     if(mode==="replace"||history.state?.omniMore)history.replaceState(state,"",hash);
     else history.pushState(state,"",hash);
   }
   if(more?.open&&!history.state?.omniMore)more.close();
   currentSection=name;
+  openedSetupFor=entryTarget();
   document.querySelectorAll("nav button").forEach(x=>{x.classList.remove("active");x.removeAttribute("aria-current")});
   const navItem=name==="settings"?document.getElementById("nav-settings")
     :name==="connect"?document.querySelector('#nav [data-s="accounts"]'):b;
@@ -1048,12 +1088,14 @@ function openSection(name,{mode="push",scroll=true,queueScope=null,accountScope=
   if(page==="queue"){loadPublishQueue();loadShareLinks();if(backend.token)refreshWorkspaceOnFocus();}
   if(page==="calendar"&&backend.token)refreshWorkspaceOnFocus();
   if(page==="composer"){syncPlatformPicker();renderComposerWorkspace();renderCustomItems();window.__queueTimeHint?.();}
-  if(page==="settings")window.__queueTimeSettings?.();
+  if(page==="settings"){paintEntrySettings();window.__queueTimeSettings?.();}
   syncBottom(name);
   if(name==="settings")requestAnimationFrame(()=>{
     if(currentSection!=="settings")return;
     const target=document.getElementById("settings-title");
-    target?.scrollIntoView({block:"start"});target?.focus({preventScroll:true});
+    if(entryTarget())window.scrollTo({top:0,behavior:"instant"});
+    else target?.scrollIntoView({block:"start"});
+    target?.focus({preventScroll:true});
   });
   else if(page==="connect")requestAnimationFrame(()=>{
     if(currentSection!=="connect")return;
@@ -1165,7 +1207,7 @@ function followSectionLocation(force=false){
   const request=location.hash.slice(1);
   const known=request==="settings"||[...document.querySelectorAll("#nav button[data-s]")].some(b=>b.dataset.s===request);
   const route=known?request:"dashboard";
-  if(force||route!==currentSection||(route==="queue"&&!queueEntryMatches(history.state?.omniQueue))||
+  if(force||route!==currentSection||openedSetupFor!==entryTarget()||(route==="queue"&&!queueEntryMatches(history.state?.omniQueue))||
     (route==="connect"&&connectionScopeKey(connectionScope)!==connectionScopeKey(cleanConnectionScope(history.state?.omniAccount))))
     openSection(route,{mode:"route",scroll:!force});
   const more=document.getElementById("more-sheet");
@@ -3482,6 +3524,12 @@ channelForm.addEventListener("submit",event=>{
   renderConnect();
   feedback.textContent="Saved for this tab. Preferred channels appear first within each status.";
 });
+let connectionCheck=null;
+function canResumeEntry(){
+  return !!backend.token&&!!workspaceId&&connectionCheck?.seq===loadSeq.connections&&
+    connectionCheck.workspace===workspaceId&&connections.some(c=>c.status==="connected"&&
+      c.workspace_id===workspaceId&&c.expiry_state!=="expired"&&!isManualConnection(c.platform));
+}
 function renderConnect(){
   refreshWorkspaceEntry();
   const profile=channelPreferences();
@@ -3496,9 +3544,12 @@ function renderConnect(){
   }
   document.querySelector('#s-connect [data-act="openSettings"]').hidden=!!backend.token;
   const next=document.getElementById("connection-next");
-  next.hidden=!!scope||!backend.token||!connections.some(c=>c.status==="connected");
+  next.hidden=!!scope||!canResumeEntry();
   next.lastElementChild.hidden=!canManage;
+  const target=entryTarget(),destination=entryLabel(target);
+  document.getElementById("entry-continue").textContent=destination?"Continue to "+destination:"Open overview";
   const allRows=connectRows();
+  document.getElementById("s-connect").toggleAttribute("data-entry-empty",!!target&&!!backend.token&&!scope&&!allRows.length);
   const done=allRows.filter(r=>connStatus(r)===(backend.token?"connected":"local_mark")).length;
   const need=allRows.filter(r=>connStatus(r)==="reconnect_needed").length;
   document.getElementById("connect-summary").textContent=
@@ -3511,7 +3562,10 @@ function renderConnect(){
   title.textContent=scope?"Connection details":"Connections";
   title.parentElement.querySelector(".sub").textContent=scope
     ?scope.platform+" · "+accountDisplayName(scope.handle)
-    :"Manage provider access for each account. Never enter a social account password here.";
+    :target&&backend.token?(next.hidden?
+      (canManage?"Connect a channel to continue to ":"Ask an owner or admin to connect a channel before opening ")+destination+".":
+      "Your workspace has a confirmed channel. You can open "+destination+" or invite teammates later."):
+      "Manage provider access for each account. Never enter a social account password here.";
   document.getElementById("conn-all").hidden=!scope;
   document.getElementById("conn-toolbar").hidden=!!scope;
   document.getElementById("connect-context").hidden=!!scope&&!!backend.token;
@@ -3555,12 +3609,19 @@ function renderConnect(){
      <div class="desc">${esc(info.hint||"")} — MCP: ${esc(info.mcp||"")}${c&&c.connected_at?" — connected: "+esc(String(c.connected_at).slice(0,10)):""}${c&&c.token_expires_at?" — token expires: "+esc(String(c.token_expires_at).slice(0,10)):""}</div>
    </div><div class="acts acts-center">${acts}</div></div>`;}).join("")
     :scope?'<div class="empty"><b>This account is not in this connection list.</b> Return to Accounts or view all connections.</div>'
-    :!allRows.length?'<div class="empty"><b>No connections yet.</b> Use the action above to get started.</div>':'<div class="empty"><b>No matching accounts.</b> Change the search or select All statuses.</div>';
+    :!allRows.length?'<div class="empty"><b>No connections yet.</b> '+(canManage?"Choose a platform and enter your handle.":"Ask an admin or owner to connect a channel.")+'</div>':'<div class="empty"><b>No matching accounts.</b> Change the search or select All statuses.</div>';
   renderNavCounts();renderBestTimes();
 }
 async function loadConnections(){
   const seq=++loadSeq.connections;
   if(!backend.token){connections=[];renderConnect();renderAccountSelect();return;}
+  document.getElementById("connection-next").hidden=true;
+  if(currentSection==="connect"&&entryTarget()){
+    document.querySelector("#s-connect .pagehead .sub").textContent="Checking workspace access for "+entryLabel(entryTarget())+"…";
+    document.getElementById("connect-summary").textContent="";
+    document.getElementById("conn-toolbar").hidden=true;
+    document.querySelector('#s-connect [data-act="openSettings"]').hidden=true;
+  }
   document.getElementById("connect-list").innerHTML=skeletonRows();
   try{
     if(!workspaceId)await loadWorkspaces();
@@ -3570,8 +3631,15 @@ async function loadConnections(){
     /* Cycle 13 (356): jawab anay tak workspace badal gaya ho to
        purana jawab naye workspace par nahi lagta */
     if(seq!==loadSeq.connections||workspaceId!==askedWs)return;
+    if(askedWs&&d.workspace_id!=null&&askedWs!==d.workspace_id)throw new Error("The workspace changed. Check its connections again.");
     connections=d.connections||[];myRole=d.role||myRole;workspaceId=d.workspace_id||workspaceId;
+    connectionCheck={seq,workspace:workspaceId};
   }catch(e){if(seq!==loadSeq.connections)return;renderConnect();
+    if(currentSection==="connect"&&entryTarget()){
+      document.querySelector("#s-connect .pagehead .sub").textContent="Check your workspace access again to continue to "+entryLabel(entryTarget())+".";
+      document.getElementById("connect-summary").textContent="";
+      document.getElementById("conn-toolbar").hidden=true;
+    }
     document.getElementById("connect-list").innerHTML=errorRow("Could not load connections.",e.message,"loadConnections");
     return;}
   renderConnect();renderAccountSelect();
@@ -6892,9 +6960,12 @@ async function backendAuthInner(mode){
       openSection("team");
       restoreIncomingInvite();
       loadConnections();
-    }else if(currentSection==="settings"&&document.getElementById("s-settings").dataset.setup){
-      openSection("connect");
-      document.getElementById("channel-profile").open=true;
+    }else if(currentSection==="settings"&&entryTarget()){
+      const target=entryTarget();
+      if(target==="whatsapp"){
+        openSection(target,{mode:"replace"});
+        loadConnections();
+      }else openSection("connect",{mode:"replace",setupFor:target});
     }else loadConnections();
     if(currentSection!=="team")loadTeam();
     refreshOutreachBlocks();
@@ -7581,7 +7652,11 @@ function renderOnboard(){
       ${x.done?`<span class="done-mark">${x.manual?"Manual · local only":"Done"}</span>`:`<div class="row"><button type="button" class="ghost small" data-act="openSection" data-ev="click" data-args='["${escArg(x.go)}"]'>${esc(x.btn)}</button>${x.allowManual?'<button type="button" class="plain" data-act="chooseManualPublishing" data-ev="click">Use manual publishing</button>':""}</div>`}</li>`).join("")}</ol>
     </div>`;
 }
-function chooseManualPublishing(){try{localStorage.setItem("sm-onboard-manual","1");}catch(e){}renderOnboard();toast("Manual publishing selected. Posts stay in this browser until you publish them.");}
+function chooseManualPublishing(){
+  try{localStorage.setItem("sm-onboard-manual","1");}
+  catch{toast("Could not save this choice. Allow browser storage and try again.");return false;}
+  renderOnboard();toast("Manual publishing selected. Posts stay in this browser until you publish them.");return true;
+}
 function skipOnboard(){try{localStorage.setItem("sm-onboard-done","1")}catch(e){}renderOnboard();}
 function reopenOnboard(){try{localStorage.removeItem("sm-onboard-done")}catch(e){}renderOnboard();}
 
@@ -7917,13 +7992,13 @@ function closeAndOpen(id,section){
   if(id==="more-sheet")document.getElementById("main")?.focus({preventScroll:true});
 }
 function closeAndCmd(id){closeDialog(id);openCmd();}
-function openSettings(focusSignIn=false){
-  openSection("settings");
+function openSettings(focusSignIn=false,setupFor=""){
+  openSection("settings",{setupFor});
   if(focusSignIn===true)requestAnimationFrame(()=>{
     if(currentSection!=="settings")return;
     const input=document.getElementById("be-url");
     if(input?.getClientRects().length){
-      input.scrollIntoView({block:"center",behavior:"instant"});
+      if(!setupFor||input.getBoundingClientRect().bottom>window.innerHeight-90)input.scrollIntoView({block:"center",behavior:"instant"});
       input.focus({preventScroll:true});
     }
   });
