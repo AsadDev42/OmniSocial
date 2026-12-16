@@ -1,6 +1,6 @@
 /* Scoped strictly to website/index.html Three.js 3D hero depth & studio stage.
    Reuses OmniSocial's locked shadcn/ui + Geist + violet tokens without modifying
-   design-tokens.css, shadcn.css, or any other page. */
+   design-tokens.css or any other page. */
 
 .marketing-home .home-intro {
   position: relative;
@@ -26,6 +26,11 @@
 }
 .hero-3d-layer canvas[data-ready="true"] {
   opacity: 1;
+}
+@media (max-width: 980px) {
+  .hero-3d-layer {
+    display: none;
+  }
 }
 
 .home-3d-studio {
@@ -133,10 +138,10 @@
   width: 100%;
   aspect-ratio: 16 / 9;
   min-block-size: 320px;
-  max-block-size: 460px;
-  background: radial-gradient(circle at 50% 42%, var(--ui-tint, rgba(105, 56, 220, 0.08)) 0%, var(--color-surface-deep, var(--color-bg)) 68%);
+  max-block-size: 440px;
+  background: var(--color-bg);
   border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border-radius: var(--radius-control, 8px);
   overflow: hidden;
   touch-action: pan-y;
 }
@@ -173,6 +178,70 @@
   display: inline-block;
 }
 
+/* Interactive 19-channel legend strip */
+.studio-3d-channels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block-start: var(--space-3, 12px);
+}
+.home-3d-studio:not([data-webgl-ready="true"]) .studio-3d-channels {
+  display: none;
+}
+.studio-3d-channels button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 32px;
+  padding: 0 10px;
+  font: 500 12.5px/1 var(--font-sans, system-ui, sans-serif);
+  color: var(--color-text-secondary);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 140ms var(--ease, ease), border-color 140ms var(--ease, ease), color 140ms var(--ease, ease);
+}
+.studio-3d-channels button:hover {
+  color: var(--color-text);
+  border-color: var(--color-border-strong);
+  background: var(--color-surface-raised);
+}
+.studio-3d-channels button[aria-pressed="true"] {
+  background: var(--ui-tint);
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+  font-weight: 600;
+}
+.studio-3d-channels .ch-dot {
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+[data-stage-channel="0"] .ch-dot { background: #c71f5a; }
+[data-stage-channel="1"] .ch-dot,
+[data-stage-channel="2"] .ch-dot { background: #1877f2; }
+[data-stage-channel="3"] .ch-dot,
+[data-stage-channel="4"] .ch-dot { background: #0a66c2; }
+[data-stage-channel="5"] .ch-dot { background: #dc2626; }
+[data-stage-channel="6"] .ch-dot { background: #0d9488; }
+[data-stage-channel="7"] .ch-dot { background: #18181b; }
+[data-stage-channel="8"] .ch-dot { background: #27272a; }
+[data-stage-channel="9"] .ch-dot { background: #d90429; }
+[data-stage-channel="10"] .ch-dot { background: #ca8a04; }
+[data-stage-channel="11"] .ch-dot { background: #16a34a; }
+[data-stage-channel="12"] .ch-dot { background: #0284c7; }
+[data-stage-channel="13"] .ch-dot { background: #4f46e5; }
+[data-stage-channel="14"] .ch-dot { background: #ea580c; }
+[data-stage-channel="15"] .ch-dot { background: #2563eb; }
+[data-stage-channel="16"] .ch-dot { background: #0085ff; }
+[data-stage-channel="17"] .ch-dot { background: #6364ff; }
+[data-stage-channel="18"] .ch-dot { background: #334155; }
+:root[data-theme="dark"] [data-stage-channel="7"] .ch-dot { background: #e4e4e7; }
+:root[data-theme="dark"] [data-stage-channel="8"] .ch-dot { background: #d4d4d8; }
+:root[data-theme="dark"] [data-stage-channel="18"] .ch-dot { background: #94a3b8; }
+
 .studio-3d-fallback {
   display: grid;
   place-items: center;
@@ -200,18 +269,47 @@
 .studio-3d-foot {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--space-2, 8px) var(--space-4, 16px);
-  margin-block-start: var(--space-3, 12px);
+  gap: var(--space-3, 12px) var(--space-4, 16px);
+  margin-block-start: var(--space-4, 16px);
+  padding-block-start: var(--space-3, 12px);
+  border-block-start: 1px solid var(--color-border);
   font-size: var(--text-sm, 13px);
   color: var(--color-text-secondary);
+}
+.studio-3d-foot-text {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+  flex: 1 1 280px;
 }
 .studio-3d-foot p {
   margin: 0;
 }
 .studio-3d-boundary {
   color: var(--color-text-muted);
+}
+.studio-3d-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-block-size: 40px;
+  padding: 0 14px;
+  font: 550 13.5px/1 var(--font-sans, system-ui, sans-serif);
+  color: var(--color-accent) !important;
+  background: var(--ui-tint);
+  border: 1px solid var(--ui-border, var(--color-border-control));
+  border-radius: var(--radius-control, 8px);
+  text-decoration: none !important;
+  white-space: nowrap;
+  flex: none;
+  transition: background-color 140ms var(--ease, ease), border-color 140ms var(--ease, ease);
+}
+.studio-3d-cta:hover {
+  background: color-mix(in srgb, var(--color-accent) 16%, var(--color-surface));
+  border-color: var(--color-accent);
 }
 
 @media (max-width: 720px) {
@@ -222,6 +320,9 @@
     aspect-ratio: 4 / 3;
     min-block-size: 270px;
   }
+  .studio-3d-channels button {
+    min-block-size: 36px;
+  }
 }
 
 @media (max-width: 420px) {
@@ -231,6 +332,9 @@
   .studio-3d-hint {
     display: none !important;
   }
+  .studio-3d-cta {
+    width: 100%;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -239,13 +343,16 @@
   }
   .hero-3d-layer canvas,
   .studio-3d-toggle,
-  .studio-3d-modes button {
+  .studio-3d-modes button,
+  .studio-3d-channels button,
+  .studio-3d-cta {
     transition: none;
   }
 }
 
 @media (forced-colors: active) {
   .studio-3d-modes button[aria-pressed="true"]:not(:focus-visible),
+  .studio-3d-channels button[aria-pressed="true"]:not(:focus-visible),
   .studio-3d-toggle[aria-pressed="true"]:not(:focus-visible) {
     outline: 1px solid Highlight;
   }
