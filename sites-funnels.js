@@ -1140,7 +1140,7 @@
     mount();
     load();
     const navCount = $("nav-sites");
-    if (navCount) navCount.textContent = projects.length ? String(projects.length) : "";
+    if (navCount) navCount.textContent = (siteSnapshot && projects.length) ? String(projects.length) : "";
     const proj = currentProject(), pg = currentPage();
     if (!proj || !pg || !$("site-editor-pane")) return;
 

@@ -798,11 +798,11 @@ main figure figcaption{gap:var(--space-3);margin-block-start:var(--space-2);font
 }
 .marketing-home .home-intro .home-proof picture img{border:0;border-radius:0}
 @media(min-width:521px){
-  .marketing-home .home-intro .home-proof picture{aspect-ratio:2 / 1}
+  .marketing-home .home-intro .home-proof picture{aspect-ratio:2.04 / 1}
   .marketing-home .home-intro .home-proof picture img{
-    inline-size:128%;
+    inline-size:123.5%;
     max-inline-size:none;
-    transform:translate(-20%,-26%);
+    transform:translate(-18.6%,-7.8%);
   }
 }
 @media(max-width:980px){

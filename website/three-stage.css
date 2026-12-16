@@ -134,9 +134,9 @@
   aspect-ratio: 16 / 9;
   min-block-size: 320px;
   max-block-size: 460px;
-  background: var(--color-bg);
+  background: radial-gradient(circle at 50% 42%, var(--ui-tint, rgba(105, 56, 220, 0.08)) 0%, var(--color-surface-deep, var(--color-bg)) 68%);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-control, 8px);
+  border-radius: 12px;
   overflow: hidden;
   touch-action: pan-y;
 }
