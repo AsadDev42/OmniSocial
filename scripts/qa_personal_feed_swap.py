@@ -164,6 +164,82 @@ with sync_playwright() as pw:
         page.evaluate("location.hash='queue'")
         for n, day in [(2, "03"), (3, "02")]:
             expect(find(f'#s-queue .item[data-post-id="{n}"] .meta').first).to_contain_text("2030-10-" + day)
+        # Move across the eligible series in either direction, without moving other slots.
+        series = ROWS + [draft(18, "Third draft", media=MEDIA), draft(19, "Finale", recycle="weekly")]
+        page.evaluate("rows=>localStorage.setItem('sm-posts',JSON.stringify(rows))", series)
+        page.evaluate("location.hash='calendar'")
+        page.reload()
+        open_grid()
+        tile.focus()
+        page.keyboard.press("Enter")
+        mode = panel.get_by_label("How to reorder")
+        pick.select_option("3")
+        expect(mode).not_to_be_visible()
+        pick.select_option("19")
+        expect(mode).to_be_visible(timeout=2000)
+        expect(mode).to_have_value("swap")
+        action.click()
+        expect(find("#ask-msg")).not_to_contain_text("Third draft")
+        page.keyboard.press("Escape")
+        mode.focus()
+        page.keyboard.press("End")
+        expect(mode).to_have_value("shift")
+        page.keyboard.press("Tab")
+        expect(action).to_be_focused()
+        page.keyboard.press("Enter")
+        expect(find("#ask-cancel")).to_be_focused()
+        for label in ("Autumn cover", "New issue", "Third draft", "Finale"):
+            expect(find("#ask-msg")).to_contain_text(label)
+        expect(find("#ask-msg")).not_to_contain_text("Approved")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.keyboard.press("Escape")
+        assert json.loads(raw()) == series
+
+        def move(destination):
+            pick.select_option(destination)
+            mode.select_option("shift")
+            action.click()
+            expect(find("#ask-ok")).to_have_text("Move draft")
+
+        move("19")
+        page.evaluate("() => {editId=18;}")
+        find("#ask-ok").click()
+        assert json.loads(raw()) == series
+        page.evaluate("() => {editId=null;}")
+        move("19")
+        find("#ask-ok").click()
+        forward = json.loads(raw())
+        for i, old in enumerate(series):
+            slots = {2:19, 3:2, 18:3, 19:18}
+            if old["id"] not in slots:
+                assert forward[i] == old
+                continue
+            slot = next(r for r in series if r["id"] == slots[old["id"]])
+            assert {k:v for k,v in forward[i].items() if k != "history"} == dict(old, date=slot["date"], time=slot["time"])
+            assert len(forward[i]["history"]) == 1
+        find("#toast button").click()
+        assert json.loads(raw()) == series
+        move("19")
+        find("#ask-ok").click()
+        page.reload()
+        open_grid()
+        def feed_order():
+            return panel.locator("[data-ig-tile]").evaluate_all(
+                "(nodes)=>nodes.map(n=>n.dataset.igTile).filter(x=>['post-2','post-3','post-18','post-19'].includes(x))")
+        assert feed_order() == ["post-2", "post-19", "post-18", "post-3"]
+        for n, day in slots.items():
+            expect(find(f'#cal .day[data-date="2030-10-{day:02}"] [data-post-id="{n}"]')).to_have_count(1)
+        page.evaluate("location.hash='queue'")
+        for n, day in slots.items():
+            expect(find(f'#s-queue .item[data-post-id="{n}"] .meta').first).to_contain_text(f"2030-10-{day:02}")
+        page.evaluate("location.hash='calendar'")
+        expect(panel).to_be_visible()
+        tile.click()
+        move("3")
+        find("#ask-ok").click()
+        assert feed_order() == ["post-19", "post-18", "post-3", "post-2"]
+        assert [{k:v for k,v in row.items() if k!="history"} for row in json.loads(raw())] == series
+        print(f"{width}px: keyboard insert, forward and reverse, excluded rows, mid-edit refusal, undo, reload and both views")
         assert not requests and not [e for e in errors if not ("serviceWorker" in e and "sandboxed" in e)], (requests, errors)
         print(f"{width}px: Personal draft scope, Team/active edit excluded, cancel, quota, stale, swap, undo + conflict, reload, Queue & Calendar")
         context.close()
