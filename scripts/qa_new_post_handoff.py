@@ -48,8 +48,9 @@ def exercise(browser,width):
   expect(l('#p-recycle')).to_have_value(str(ORIGINAL['recycle']))
   expect(l('#add-post-btn')).to_have_text('Save changes')
  guard=l('#ask-dialog')
- def new(section):
-  hit(l('#s-'+section).get_by_role('button',name='New post',exact=True))
+ def new(section,with_draft=False):
+  label='Continue draft' if section=='dashboard' and with_draft else 'New post'
+  hit(l('#s-'+section).get_by_role('button',name=label,exact=True))
  # Empty case: do not carry the edited post's destination into the new form.
  go('composer')
  l('#p-platform').select_option('TikTok')
@@ -80,7 +81,7 @@ def exercise(browser,width):
  for section in ('dashboard','queue','calendar'):
   edit()
   caption.fill('Unsaved edit, not a new post')
-  go(section);new(section)
+  go(section);new(section,with_draft=True)
   expect(guard).to_be_visible()
   expect(l('#ask-msg')).to_contain_text('Your separate draft will open')
   expect(l('#ask-cancel')).to_be_focused()
@@ -89,7 +90,7 @@ def exercise(browser,width):
   go('composer')
   expect(caption).to_have_value('Unsaved edit, not a new post')
   expect(l('#add-post-btn')).to_have_text('Save changes')
-  go(section);new(section)
+  go(section);new(section,with_draft=True)
   expect(guard).to_be_visible()
   hit(l('#ask-ok'))
   expect(l('#s-composer')).to_be_visible()

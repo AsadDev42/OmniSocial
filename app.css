@@ -180,6 +180,7 @@
   .toolbar input[type="search"]{flex:1;min-width:180px}
   .toolbar select{width:auto}
   .resultcount{font-size:var(--text-sm);color:var(--color-text-secondary);font-variant-numeric:tabular-nums}
+  #q-count{min-inline-size:0;overflow-wrap:anywhere}
 
   /* Pro UX layer: clean, aik waqt mein aik main kaam */
   .section.active{animation:fadeUp var(--duration-base) var(--ease)}

@@ -313,6 +313,26 @@ function storageError(error){
     :error?.name==="QuotaExceededError"?"Could not save. Browser storage is full. Export a backup before clearing old data."
     :"Could not save. Browser storage is blocked or unavailable.");
 }
+// A report is based on the records this tab actually loaded or saved.
+const ANALYTICS_STORE_KEY="sm-stats";
+let analyticsStorageBase;
+function analyticsChanged(){
+  toast("Analytics records changed in another tab. Copy any unsaved values, then reload this page.");
+  return false;
+}
+function analyticsStorageCurrent(expected=analyticsStorageBase){
+  try{
+    if(storageRecoveryPending||unreadableStorage.has(ANALYTICS_STORE_KEY)||localStorage.getItem("sm-save-marker")!==null){
+      toast("Could not check saved Analytics records. Reload before trying again.");
+      return false;
+    }
+    if(expected===analyticsStorageBase&&localStorage.getItem(ANALYTICS_STORE_KEY)===expected)return true;
+    return analyticsChanged();
+  }catch{
+    toast("Could not read saved Analytics records. Reload before trying again.");
+    return false;
+  }
+}
 const persistedValue=(key,value)=>key==="sm-posts"&&Array.isArray(value)?value.filter(p=>!p?.workspace_id&&!p?.workspace_name):value;
 const store={
   get(k,d,observe){
@@ -330,8 +350,15 @@ const store={
     }catch{if(STORAGE_DATA_KEYS.includes(k))unreadableStorage.add(k);return d;}
   },
   set(k,v){
+    const analytics=k===ANALYTICS_STORE_KEY;
+    if(analytics&&!analyticsStorageCurrent())return false;
     if(storageRecoveryPending||unreadableStorage.has(k)){storageError();return false;}
-    try{localStorage.setItem(k,JSON.stringify(persistedValue(k,v)));return true;}catch(error){storageError(error);return false;}
+    try{
+      const raw=JSON.stringify(persistedValue(k,v));
+      localStorage.setItem(k,raw);
+      if(analytics)analyticsStorageBase=raw;
+      return true;
+    }catch(error){storageError(error);return false;}
   }
 };
 const localDate=(d=new Date())=>String(d.getFullYear()).padStart(4,"0")+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); /* Cycle 28 (726) */
@@ -516,7 +543,7 @@ try{
 }catch{
   try{storageRecoveryPending=!!localStorage.getItem("sm-save-marker");}catch{storageReadBlocked=true;}
 }
-let notes=store.get("sm-notes",{}),posts=store.get("sm-posts",[]),stats=store.get("sm-stats",[]),outreach=store.get("sm-outreach",[]),connected=store.get("sm-connected",{}),bio=store.get("sm-bio",[]),inbox=store.get("sm-inbox",[]);
+let notes=store.get("sm-notes",{}),posts=store.get("sm-posts",[]),stats=store.get(ANALYTICS_STORE_KEY,[],raw=>{analyticsStorageBase=raw;}),outreach=store.get("sm-outreach",[]),connected=store.get("sm-connected",{}),bio=store.get("sm-bio",[]),inbox=store.get("sm-inbox",[]);
 let editId=null,toastTimer=null,preEditDraft=null,editBaseline=null,csvEditBase=null;
 let draftSaveFault=false,draftSavedAt=0,draftMediaNeedsReattach=false;
 let localMediaName="",mediaRevision=0,checkingMediaRevision=-1;
@@ -800,6 +827,7 @@ function persistRows(pairs){
   const staged=[];
   try{
     for(const [key,value] of pairs){
+      if(key===ANALYTICS_STORE_KEY&&!analyticsStorageCurrent())return false;
       const old=localStorage.getItem(key),raw=JSON.stringify(persistedValue(key,value));
       if(old!==raw){if(unreadableStorage.has(key))throw new Error("Unreadable storage category");staged.push({key,old,raw});}
     }
@@ -823,13 +851,16 @@ function persistRows(pairs){
     }else storageRecoveryPending=true;
     storageError(error);return false;
   }
-  try{localStorage.removeItem("sm-save-marker");clean();return true;}
+  try{localStorage.removeItem("sm-save-marker");clean();}
   catch(error){storageRecoveryPending=true;storageError(error);return false;}
+  const analytics=staged.find(({key})=>key===ANALYTICS_STORE_KEY);
+  if(analytics)analyticsStorageBase=analytics.raw;
+  return true;
 }
-function saveAll(extraRows=[]){
+function saveAll(extraRows=[],{keepStats=false}={}){
   /* Cycle 6 (213) + Cycle 23 (616): journal only changed records, use consistent startup recovery. */
   const pairs=[["sm-posts",posts],["sm-outreach",outreach],[OUTREACH_BLOCK_KEY,outreachBlocks],["sm-stats",stats],["sm-bio",bio],["sm-notes",notes],["sm-connected",connected],["sm-custom",customItems],["sm-media",mediaLinks],["sm-inbox",inbox],["sm-employees",employees],["sm-assign",assignees]];
-  return persistRows([...pairs,...extraRows]);
+  return persistRows([...pairs.filter(([key])=>!keepStats||key!==ANALYTICS_STORE_KEY),...extraRows]);
 }
 function preserveFocus(fn){const a=document.activeElement;const key=a&&a.dataset?a.dataset.fkey:null;fn();
   if(key){const el=document.querySelector('[data-fkey="'+key+'"]');if(el)el.focus({preventScroll:true});}}
@@ -1616,7 +1647,14 @@ function reorderPost(dragId,targetId){
   const sortEl=document.getElementById("q-sort");if(sortEl)sortEl.value="manual";
   renderPosts();renderDash();if(saved)toast("Order saved.");
 }
+function paintOverviewCompose(draft){
+  // During a queued edit, this action opens the separate stashed draft, not the queued record.
+  const target=editId?preEditDraft:draft||collectComposerDraft();
+  const resume=target&&draftHasContent({...target,workspace:""});
+  setCount("overview-compose",resume?"Continue draft":"New post");
+}
 function renderDash(){
+  paintOverviewCompose();
   document.getElementById("dash-title").textContent="Overview";
   const counts={draft:0,review:0,ready:0,posted:0};
   posts.forEach(p=>counts[p.status]=(counts[p.status]||0)+1);
@@ -1626,7 +1664,7 @@ function renderDash(){
   document.getElementById("dash-sub").textContent=dateStr+" — "+(
     counts.ready?plural(counts.ready,"post ready","posts ready")+" to publish.":
     posts.length?"Queue: "+plural(posts.length,"post","posts")+". None marked ready.":
-    "The queue is empty. Compose your first post.");
+    "The queue is empty.");
   document.getElementById("dash-stats").innerHTML=`
     <div><div class="n">${counts.ready.toLocaleString("en")}</div><div class="l">${counts.ready===1?"Ready post":"Ready posts"}</div></div>
     <div class="${due?"hot":""}"><div class="n">${due.toLocaleString("en")}</div><div class="l">Follow-ups due</div></div>
@@ -1636,7 +1674,7 @@ function renderDash(){
   const next=posts.filter(p=>p.status!=="posted").sort((a,b)=>(postDueMs(a)-postDueMs(b))||(a.id-b.id)).slice(0,4); /* Cycle 18 (491) + Cycle 19 (518) */
   document.getElementById("dash-next").innerHTML=next.length?next.map(p=>postHTML(p,false)).join(""):
     posts.length?'<div class="empty"><b>No open posts.</b> View the queue to find posts you’ve already published.</div>':
-    '<div class="empty"><b>No posts yet.</b> Select New post to write a caption and preview it for a platform.</div>';
+    '<div class="empty"><b>No posts yet.</b> Posts appear here after you add them to the queue.</div>';
   const dueList=outreach.filter(isDue).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.id-b.id); /* Cycle 18 (491) */
   /* Cycle 31 (792): dashboard par pehlay 20 due, baqi outreach mein */
   document.getElementById("dash-due").innerHTML=dueList.length?dueList.slice(0,20).map(overviewBrandHTML).join("")+(dueList.length>20?'<div class="empty">'+(dueList.length-20)+' more follow-ups are due. Select View due to see them.</div>':""):
@@ -1783,6 +1821,40 @@ function queueSummaryButton(id,label,className,action){
   return button;
 }
 function showMorePosts(){queueShowLimit+=200;renderPosts();}
+const queueAccountKey=p=>p.account?(p.workspace_id||"personal")+"|"+connKey(p.platform,p.account):"none";
+function renderQueueAccountFilter(rows){
+  let select=document.getElementById("q-account");
+  if(!select){
+    select=document.createElement("select");select.id="q-account";
+    select.setAttribute("aria-label","Filter by account");
+    select.addEventListener("change",()=>{
+      if(selectedPosts.size){selectedPosts.clear();toast("Selection cleared for the new account filter.");}
+      renderPosts();
+    });
+    document.getElementById("q-platform").after(select);
+  }
+  const old=select.value,labels=new Map();
+  for(const post of rows){
+    const key=queueAccountKey(post);
+    if(labels.has(key))continue;
+    const scope=post.workspace_id?(post.workspace_name||workspaceName(post.workspace_id)):"Personal";
+    const label=post.account?post.platform+" · "+accountDisplayName(post.account)+" · "+scope:"No account";
+    labels.set(key,{label,workspace:post.workspace_id});
+  }
+  const counts=new Map();
+  for(const {label} of labels.values())counts.set(label,(counts.get(label)||0)+1);
+  const choices=[...labels].map(([key,{label,workspace}])=>
+    [key,counts.get(label)>1&&workspace?label+" #"+workspace:label]);
+  choices.sort((a,b)=>a[1].localeCompare(b[1]));
+  choices.unshift(["","All accounts"]);
+  if(select.options.length!==choices.length||choices.some(([key,label],i)=>
+    select.options[i].value!==key||select.options[i].text!==label))
+    select.replaceChildren(...choices.map(([key,label])=>new Option(label,key)));
+  select.disabled=choices.length===1;
+  if(old&&!labels.has(old))selectedPosts.clear();
+  select.value=labels.has(old)?old:"";
+  return select.value;
+}
 function renderPosts(){
   const q=searchFold((document.getElementById("q-search").value||"").trim()); /* Cycle 26 (682) */
   const qAccount=q.replace(/^@+/,""); /* Cycle 23 (615) + Cycle 24 (640): sirf @ likhne par saari posts nahi atin */
@@ -1803,6 +1875,9 @@ function renderPosts(){
   // Cycle 10 (284): filter select ke dobara banne ke baad parho, warna
   // ghayab workspace ka purana filter khali list dikhata rehta tha
   const wf=queueDate&&queueEntryWorkspace!==null?queueEntryWorkspace:(wsSel?.value||"");
+  const scope=list.filter(p=>(!pf||p.platform===pf)&&(!wf||
+    (wf==="personal"?!p.workspace_id:String(p.workspace_id)===wf)));
+  const accountFilter=renderQueueAccountFilter(scope);
   renderAssigneeFilter(wf);
   const af=(document.getElementById("q-assignee")||{}).value||"";
   const dateBtn=document.getElementById("q-date-clear");
@@ -1812,7 +1887,7 @@ function renderPosts(){
   dateBtn.textContent="Clear date";
   const scopeLabel=wf&&wf!==wsSel?.value?"Selected workspace":wsSel?.selectedOptions[0]?.textContent||"All posts";
   dayScope.querySelector("strong").textContent=queueDate?queueDate+" · "+scopeLabel:"";
-  const queueSig=[q,f,pf,sort,wf,af,queueDate,recycleOnly].join("|");
+  const queueSig=JSON.stringify([q,f,pf,sort,wf,accountFilter,af,queueDate,recycleOnly]);
   if(queueSig!==queueShowSig){queueShowSig=queueSig;queueShowLimit=200;} /* Cycle 33 (829) */
   // Cycle 35 (874): har post ke saaray field aik dafa fold hotay
   // hain, har field alag nahi; 5,000 posts par search sust thi.
@@ -1823,8 +1898,8 @@ function renderPosts(){
     p.time||"",p.timezone||"",p.post_type||"",String(p.recycle||""),
     [p.result_reach,p.result_saves,p.result_clicks].join(" "),
     (p.history||[]).map(h=>h.what).join("\n")].join("\n"));
-  const statusScope=list.filter(p=>(!queueDate||p.date===queueDate)&&(!pf||p.platform===pf)&&(!recycleOnly||p.recycle)
-    &&(!wf||(wf==="personal"?!p.workspace_id:String(p.workspace_id)===wf))
+  const statusScope=scope.filter(p=>(!queueDate||p.date===queueDate)&&(!recycleOnly||p.recycle)
+    &&(!accountFilter||queueAccountKey(p)===accountFilter)
     &&queueMatchesAssignee(p,af)
     &&(!q||postSearch35(p).includes(q)
       ||(qAccount&&searchFold(p.account||"").replace(/^@+/,"").includes(qAccount))));
@@ -1867,14 +1942,16 @@ function renderPosts(){
     document.getElementById("posts").innerHTML=shownList.map(p=>postHTML(p,true)).join("")+moreHtml; /* Cycle 33 (829) */
   }
   lastVisiblePostIds=new Set(shownList.map(p=>p.id)); /* Cycle 33 (829) */
-  const activeFilters=[q,f,pf,wf,af,queueDate,recycleOnly].filter(Boolean).length;
+  const activeFilters=[q,f,pf,wf,accountFilter,af,queueDate,recycleOnly].filter(Boolean).length;
   const filterButton=document.getElementById("q-filter-toggle");
   filterButton.textContent=activeFilters?`Filters (${activeFilters})`:"Filters";
   const clear=queueSummaryButton("q-clear-filters","Clear search and filters","ghost small","clearQueueFilters");
   clear.hidden=!activeFilters;
-  setCount("q-count",list.length===shownList.length
+  const countLabel=list.length===shownList.length
     ?plural(list.length,activeFilters?"matching post":"post",activeFilters?"matching posts":"posts")
-    :`Showing ${shownList.length} of ${list.length}${activeFilters?" matching":""} posts`);
+    :`Showing ${shownList.length} of ${list.length}${activeFilters?" matching":""} posts`;
+  const accountLabel=accountFilter?document.getElementById("q-account").selectedOptions[0]?.text:"";
+  setCount("q-count",countLabel+(accountLabel?" · "+accountLabel:""));
   const mineButton=queueSummaryButton("q-assigned-mine","Assigned to me","ghost small","toggleMyAssignments");
   mineButton.hidden=![...document.getElementById("q-assignee").options].some(o=>o.value==="mine");
   mineButton.setAttribute("aria-pressed",String(af==="mine"));
@@ -5907,6 +5984,7 @@ function matchingAnalyticsRecords(){
   return rows;
 }
 function exportAnalyticsCSV(){
+  if(!analyticsStorageCurrent())return;
   const rows=matchingAnalyticsRecords().map(({s})=>s); /* Cycle 18 (491) */
   if(!rows.length)return toast("No records match the current filters.");
   // Cycle 9 (264): account '=...' se shuru ho to spreadsheet formula
@@ -5961,7 +6039,8 @@ function analyticsPrintReport(rows){
     </section>`;
 }
 function previewAnalyticsReport(){
-  if(currentSection!=="analytics"||document.getElementById("an-pdf-dialog")?.open)return;
+  if(currentSection!=="analytics"||document.getElementById("an-pdf-dialog")?.open||!analyticsStorageCurrent())return;
+  const reportStorageBase=analyticsStorageBase;
   const rows=matchingAnalyticsRecords().map(({s,idx})=>({...s,idx}));
   if(!rows.length)return toast("No records match the current filters.");
   const trigger=document.getElementById("an-pdf-open"),dialog=document.createElement("dialog"),
@@ -5980,13 +6059,19 @@ function previewAnalyticsReport(){
   printable.replaceChildren(...Array.from(paper.childNodes,child=>child.cloneNode(true)));
   const [close,print]=dialog.querySelectorAll("button");
   close.addEventListener("click",()=>dialog.close());
-  print.addEventListener("click",()=>window.print());
-  const closeOnAccountChange=event=>{
-    if(event.key===null||event.key==="sm-backend"||event.key==="sm-local-owner")dialog.close();
+  print.addEventListener("click",()=>{
+    if(!analyticsStorageCurrent(reportStorageBase)){dialog.close();return;}
+    window.print();
+  });
+  const closeOnStorageChange=event=>{
+    if(event.key===ANALYTICS_STORE_KEY&&event.newValue!==reportStorageBase){
+      dialog.close();
+      analyticsChanged();
+    }else if(event.key===null||event.key==="sm-backend"||event.key==="sm-local-owner")dialog.close();
   };
-  window.addEventListener("storage",closeOnAccountChange);
+  window.addEventListener("storage",closeOnStorageChange);
   dialog.addEventListener("close",()=>{
-    window.removeEventListener("storage",closeOnAccountChange);
+    window.removeEventListener("storage",closeOnStorageChange);
     printable.remove();
     dialog.remove();
     if(trigger?.isConnected&&!trigger.disabled)trigger.focus({preventScroll:true});
@@ -6018,6 +6103,7 @@ async function refreshLiveAnalyticsInner(){
   const sameSession=()=>backend.url===url&&backend.token===token&&backend.email===email;
   const ownerMatches=()=>!localDataTotal()||localOwnerScope()===scope;
   if(!ownerMatches()) return show("This browser’s records aren’t confirmed for this account. Review local data in Settings before refreshing.");
+  if(!analyticsStorageCurrent())return;
   show("Checking your analytics connection…");
   try{
     // A legacy server must never receive an unscoped refresh from this UI.
@@ -6025,6 +6111,7 @@ async function refreshLiveAnalyticsInner(){
     if(!sameSession())return;
     if(!capability.configured||capability.refresh_scope!=="verified_owner")
       return show("No live analytics source is connected to this verified account. Check Connections or record metrics manually.");
+    if(!analyticsStorageCurrent())return show("Browser Analytics records changed. Reload before refreshing.");
     const data=await beFetch("/api/analytics/refresh",{method:"POST",body:"{}"});
     if(!sameSession())return;
     if(!data.ok||!Array.isArray(data.records))
@@ -6107,17 +6194,21 @@ function renderStats(){
   futureBox.innerHTML=future.length?`<details class="panel"><summary>Review future-dated records (${future.length})</summary><p class="hintline">These are not included in analytics or CSV exports until their dates are no longer in the future.</p>${delayed.map(({s,idx})=>`<div class="row"><div class="main"><span>${esc(s.date)} · ${esc(s.platform)} · ${esc(s.account||"Platform total")}</span></div><button type="button" class="plain" data-act="editStat" data-ev="click" data-args='[${idx}]'>Edit date</button></div>`).join("")}${future.length>delayed.length?`<p class="hintline">The first 50 are shown.</p>`:""}</details>`:"";
   renderNavCounts();
 }
-function delStat(idx){const removed=stats[idx];if(!removed)return;
-  stats.splice(idx,1);
-  if(!store.set("sm-stats",stats)){stats.splice(idx,0,removed);return;}
+function delStat(idx){
+  const removed=stats[idx];if(!removed||!analyticsStorageCurrent())return;
+  const next=stats.filter(row=>row!==removed);
+  if(!store.set(ANALYTICS_STORE_KEY,next))return;
+  stats=next;
   if(editingStat===removed)cancelStatEdit();
   preserveFocus(()=>{renderStats();renderDash();});
   toast("Record deleted.",()=>{
+    if(!analyticsStorageCurrent())return;
     if(stats.some(s=>statRecordKey(s)===statRecordKey(removed)))return toast("A replacement record already exists for this account and date.");
-    const at=Math.min(idx,stats.length);stats.splice(at,0,removed);
-    if(store.set("sm-stats",stats)){renderStats();renderDash();}
-    else stats.splice(at,1);
-  });}
+    const restored=stats.slice();
+    restored.splice(Math.min(idx,stats.length),0,removed);
+    if(store.set(ANALYTICS_STORE_KEY,restored)){stats=restored;renderStats();renderDash();}
+  });
+}
 let editingStat=null; /* Cycle 13 (359): move the old record only after confirmation and storage. */
 const statRecordKey=s=>analyticsKey(s.platform,s.account)+"\n"+s.date;
 function cancelStatEdit(){
@@ -6127,7 +6218,7 @@ function cancelStatEdit(){
   document.getElementById("a-cancel-edit").hidden=true;
 }
 function editStat(idx){
-  const s=stats[idx];if(!s)return;
+  const s=stats[idx];if(!s||!analyticsStorageCurrent())return;
   editingStat=s;
   document.getElementById("a-platform").value=s.platform;
   document.getElementById("a-date").value=s.date;
@@ -6144,6 +6235,8 @@ function editStat(idx){
   document.getElementById("a-followers").focus();
 }
 async function addStat(){
+  const expected=analyticsStorageBase;
+  if(!analyticsStorageCurrent(expected))return;
   const fEl=document.getElementById("a-followers"),rEl=document.getElementById("a-reach"),
         eEl=document.getElementById("a-engagement"),pEl=document.getElementById("a-posts");
   const fRaw=fEl.value.trim(),rRaw=rEl.value.trim(),eRaw=eEl.value.trim(),pcRaw=pEl.value.trim(); /* Cycle 39 (946) */
@@ -6179,6 +6272,7 @@ async function addStat(){
     &&!(await askConfirm("Save this provider record as a manual record?",{safeDefault:true})))return;
   if(baseline!==stats||editingStat!==old||(old&&!stats.includes(old))||(duplicate&&!stats.includes(duplicate)))
     return toast("The record changed. Reopen it before saving.");
+  if(!analyticsStorageCurrent(expected))return;
   const updated=stats.filter(x=>x!==old&&x!==duplicate).concat(manual);
   if(!store.set("sm-stats",updated))return;
   stats=updated;cancelStatEdit();
@@ -7480,6 +7574,7 @@ function paintDraftState(){
   const el=document.getElementById("draft-state"),discard=document.getElementById("discard-draft");
   if(!el)return;
   const d=collectComposerDraft(),hasDraft=draftHasContent(d);
+  if(currentSection==="dashboard")paintOverviewCompose(d);
   const conflict=personalDraftConflict&&!editId&&!d.workspace;
   document.getElementById("draft-conflict").hidden=!conflict;
   if(discard)discard.hidden=!!editId||!hasDraft||conflict;
@@ -8187,7 +8282,7 @@ async function backendPullInner(){
         .map(x=>({name:x.kind==="media"?String(x.name):String(x.name).slice(7),url:x.content}))); /* Cycle 17 (456) */
       customItems=sanitizeCustom(libRows.filter(x=>!isMedia(x)));
     }
-    if(!saveAll(restoredAccounts?[["sm-accounts-list",restoredAccounts.list]]:[])){restoreAll(snapshot);renderAll();
+    if(!saveAll(restoredAccounts?[["sm-accounts-list",restoredAccounts.list]]:[],{keepStats:!hasStats})){restoreAll(snapshot);renderAll();
       const message=storageRecoveryPending?"Local storage was interrupted. Reload after restoring storage access to recover the staged data."
         :"Server data could not be saved in this browser. The previous data was restored.";
       beStatus(message);setSync("err",message);return;}
@@ -8321,6 +8416,8 @@ function toggleSelect(id,on){on?selectedPosts.add(id):selectedPosts.delete(id);
   if(item)item.classList.toggle("selected",on);renderBulkBar();}
 function clearSelect(){selectedPosts.clear();renderPosts();focusQueueSelection();}
 function clearQueueFilters(render=true){saveAssigneeFilter("");queueDate="";queueEntryWorkspace=null;document.getElementById("q-search").value="";recycleOnly=false;const qa=document.getElementById("q-assignee");if(qa)qa.value="";const rb=document.getElementById("q-recycle-btn");if(rb)rb.setAttribute("aria-pressed","false");const qw=document.getElementById("q-workspace");if(qw)qw.value="";
+  const account=document.getElementById("q-account");
+  if(account?.value){account.value="";selectedPosts.clear();}
   document.getElementById("q-filter").value="";document.getElementById("q-platform").value="";if(render){saveQueueEntry();renderPosts();}}
 let bulkPostedPending=false;
 function bulkPostBlock(p){
@@ -9288,6 +9385,22 @@ async function applyTryIt(){
     if(addAccount){
       const fromComposer=addAccount.id==="composer-add-account",fromInbox=addAccount.id==="in-add-account";
       const inboxCapture=fromInbox?inboxCaptureSnapshot():null;
+      const composerTarget=()=>JSON.stringify([currentSection,editId,document.getElementById("p-workspace").value]);
+      const composeCapture=fromComposer?composerTarget():null,composeBase=browserAccountListBase;
+      const composeConflict=()=>toast("Account list changed. Copy your draft before reloading to add the account.");
+      const checkComposerAdd=()=>{
+        if(!fromComposer)return true;
+        if(composeCapture!==composerTarget()){
+          toast("You switched drafts. No account was added.");return false;
+        }
+        try{
+          if(composeBase!==browserAccountListBase||localStorage.getItem("sm-accounts-list")!==composeBase){
+            composeConflict();return false;
+          }
+        }catch{toast("Could not read saved accounts. Your draft is still here.");return false;}
+        return true;
+      };
+      if(!checkComposerAdd())return;
       let accountStorage=null,inboxCustomAccounts=null;
       if(fromInbox){
         if(!inboxCapture||askResolve)return;
@@ -9314,7 +9427,7 @@ async function applyTryIt(){
         }catch{toast("Could not read saved accounts. Your message is still here.");return false;}
         return true;
       };
-      if(!checkInboxAdd())return;
+      if(!checkInboxAdd()||!checkComposerAdd())return;
       const user=userRaw39.trim();
       if(!plat.trim()||!user.trim())return toast("Enter both a platform and a handle.");
       const resolved=resolvePlatform(plat);
@@ -9340,13 +9453,20 @@ async function applyTryIt(){
           acc.url=url;
         }
       }
-      if(!checkInboxAdd())return;
+      if(!checkInboxAdd()||!checkComposerAdd())return;
       if(duplicateAccount())return toast("This account is already on the list.");
       if(PLATFORMS.length>=100)return toast("The account list is full. Remove an unused account in Social accounts.");
-      PLATFORMS.push(acc);
-      if(!persistAccounts()){PLATFORMS.pop();
-        renderAccounts();renderConnect();refreshAccountDropdowns();
-        return toast("Could not save the account. It was not added.");}
+      if(fromComposer){
+        try{
+          if(!writeBrowserAccountList(accountRecords([...PLATFORMS,acc]),composeBase))return composeConflict();
+        }catch{return toast("Could not save the account. Your draft is still here.");}
+        PLATFORMS.push(acc);
+      }else{
+        PLATFORMS.push(acc);
+        if(!persistAccounts()){PLATFORMS.pop();
+          renderAccounts();renderConnect();refreshAccountDropdowns();
+          return toast("Could not save the account. It was not added.");}
+      }
       const savedCustom=fromInbox?inboxCustomAccounts:Array.isArray(customAccounts)?customAccounts:[];
       savedCustom.push(acc);store.set("sm-custom-accounts",savedCustom);
       if(fromInbox&&Array.isArray(customAccounts))customAccounts.splice(0,customAccounts.length,...savedCustom);

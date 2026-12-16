@@ -1,0 +1,3 @@
+- [x] Reproduce the disappearing new account in two real browser tabs.
+- [x] Protect Compose's contextual addition without writing stale account or draft data.
+- [x] Verify before-open and during-prompt conflicts and the exact fresh retry through Queue at 320/390/1440.
