@@ -100,3 +100,6 @@ Use shadcn/ui on the main app and public site. Preserve the logo, Calendar layou
 
 ### Buyer audit follow-through
 Address every identified weakness. Retain public pricing previews, consent boundaries and the existing free planner while improving setup, first-use tasks and verification.
+
+### Everyday usability
+The owner prioritizes a professional workspace that is easy to operate across all screens. Keep primary tasks reachable on a phone and preserve form data when moving within a screen. See [the screen review](EVERYDAY-UX.md).

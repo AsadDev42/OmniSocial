@@ -640,7 +640,7 @@
               <div class="mod-form-grid">
                 <div><label class="flabel" for="sl-name">Lead name (optional)</label><input id="sl-name" placeholder="Sample name"></div>
                 <div><label class="flabel" for="sl-email">Email</label><input id="sl-email" type="email" placeholder="sara@brand.example"></div>
-                <div><label class="flabel" for="sl-phone">WhatsApp / Phone</label><input id="sl-phone" placeholder="+92 300 5550101"></div>
+                <div><label class="flabel" for="sl-phone">WhatsApp / Phone</label><input id="sl-phone" type="tel" placeholder="+92 300 5550101"></div>
                 <div><label class="flabel" for="sl-utm-source">UTM source (optional)</label><input id="sl-utm-source" placeholder="instagram"></div>
                 <div><label class="flabel" for="sl-utm-campaign">UTM campaign (optional)</label><input id="sl-utm-campaign" placeholder="spring-offer"></div>
               </div>
@@ -1165,7 +1165,7 @@
         <div><label class="flabel" for="se-proj-name">Project name</label><input id="se-proj-name" value="${escH(proj.name)}"></div>
         <div><label class="flabel" for="se-page-title">Page / step title</label><input id="se-page-title" value="${escH(pg.title)}"></div>
         <div><label class="flabel" for="se-page-slug">URL slug</label><input id="se-page-slug" value="${escH(pg.slug)}"></div>
-        <div><label class="flabel" for="se-domain">Custom domain (optional)</label><input id="se-domain" value="${escH(proj.domain || "")}" placeholder="offers.yourdomain.com"></div>
+        <div><label class="flabel" for="se-domain">Custom domain (optional)</label><input id="se-domain" inputmode="url" autocapitalize="off" spellcheck="false" value="${escH(proj.domain || "")}" placeholder="offers.yourdomain.com"></div>
       </div>
       <div class="field"><label class="flabel" for="se-seo-desc">Search description</label><input id="se-seo-desc" value="${escH(pg.seoDesc || "")}" placeholder="Short summary for search results"></div>
       ${pg.mode === "code" ? `

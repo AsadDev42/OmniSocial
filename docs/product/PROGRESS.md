@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Everyday navigation
+
+The [everyday navigation review](EVERYDAY-UX.md) covers 17 app screens. Shared task shortcuts, workspace search, contact return, phone matching and FAQ filtering use existing routes and local state.
+
 ## Buyer audit follow-through
 
 Implemented the first-use checklist, optional caption variants, client example, fee worksheet, delivery records and optional same-origin setup with owner-only Stripe test billing. See [the audit](BUYER-AUDIT.md) for pending production and customer evidence.

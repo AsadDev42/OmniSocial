@@ -1410,6 +1410,7 @@ function openSection(name,{mode="push",scroll=true,queueScope=null,accountScope=
   if(page==="calendar"&&backend.token)refreshWorkspaceOnFocus();
   if(page==="composer"){syncPlatformPicker();renderComposerWorkspace();renderCustomItems();window.__queueTimeHint?.();}
   if(page==="settings"){paintEntrySettings();window.__queueTimeSettings?.();}
+  window.OmniTasks?.mount(page);
   syncBottom(name);
   if(name==="settings")requestAnimationFrame(()=>{
     if(currentSection!=="settings")return;
@@ -10715,6 +10716,7 @@ function cmdData(){
   items.push({label:"Export backup",where:"Action",run:()=>exportData()});
   items.push({label:"Switch theme",where:"Action",run:()=>themeBtn.click()});
   items.push({label:"Settings",keywords:"restore backup notifications sync preferences",where:"Section",run:()=>document.getElementById("nav-settings").click()});
+  items.push(...(window.OmniTasks?.commands() || []));
   const postGroups=new Map();
   const postRows=posts.slice().sort((a,b)=>b.id-a.id).map(p=>{
     const label=p.platform+" — "+sliceChars(p.youtube_title||p.text,60);
@@ -10763,7 +10765,7 @@ function renderCmd(){
   const q=searchFold(cmdInput.value.trim()).replace(/\bwhatsapp\s+inbox\b/,"whatsapp");
   if(!cmdCache)cmdCache=cmdData();
   const words=q.split(/\s+/).filter(Boolean);
-  cmdItems=cmdCache.filter(x=>words.every(w=>(x.folded||"").includes(w))).slice(0,30); /* Cycle 36 (890) */
+  cmdItems=cmdCache.filter(x=>(q||x.where!=="Task")&&words.every(w=>(x.folded||"").includes(w))).slice(0,30); /* Cycle 36 (890) */
   cmdActive=Math.min(cmdActive,Math.max(0,cmdItems.length-1));
   cmdList.innerHTML=cmdItems.length?cmdItems.map((x,i)=>
     `<button type="button" id="cmd-opt-${i}" class="cmd-item${i===cmdActive?" active":""}" role="option" tabindex="-1" aria-selected="${i===cmdActive}" data-i="${i}">

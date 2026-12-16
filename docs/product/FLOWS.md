@@ -1,5 +1,9 @@
 # Owner journeys
 
+## Everyday navigation
+
+Open Compose, enter a caption, choose Preview, then use workspace search for Write caption. Confirm the text remains. In Contacts, find a formatted phone number, open the record and return to the selected item with the filter intact.
+
 Use these from a clean account and independent second session. Each arrow has to carry the same identity and state. If the job cannot finish, test and document the exact stop with an actionable next option.
 
 - **Publish:** Accounts → choose supported platform → add or connect verified account → New post → upload/link → preview each selected destination → validate media and platform requirements → Save draft / Submit for approval / Schedule → reopen from Queue and Calendar after reload → verify individual delivery, not merely Ready. Failed or uncertain destinations must never turn green automatically.

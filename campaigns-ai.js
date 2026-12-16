@@ -796,7 +796,7 @@
             <div><label class="flabel" for="cm-currency">Currency</label>
               <select id="cm-currency"><option>USD</option><option>PKR</option><option>AED</option><option>GBP</option><option>EUR</option></select>
             </div>
-            <div><label class="flabel" for="cm-budget">Daily budget cap</label><input id="cm-budget" type="number" min="1" step="1" placeholder="25" required></div>
+            <div><label class="flabel" for="cm-budget">Daily budget cap</label><input id="cm-budget" inputmode="numeric" type="number" min="1" step="1" placeholder="25" required></div>
           </div>
           <div class="field mt3"><label class="flabel" for="cm-audience">Target audience</label><input id="cm-audience" placeholder="E-commerce and tech founders, 24–45, English"></div>
           <div class="field"><label class="flabel" for="cm-headline">Ad headline</label><input id="cm-headline" placeholder="Get 12 reels edited every month"></div>
@@ -812,7 +812,7 @@
         </div>
       </div>
       <div class="mod-card">
-        <div class="mod-card-head"><h3>Campaign list &amp; results</h3><span class="resultcount">${total} campaign${total === 1 ? "" : "s"}</span></div>
+        <div class="mod-card-head"><h3 id="camp-results-title">Campaign list &amp; results</h3><span class="resultcount">${total} campaign${total === 1 ? "" : "s"}</span></div>
         <div class="list">
           ${campaigns.length ? campaigns.map(c => {
             const st = STATUS_META[c.status] || STATUS_META.draft;
@@ -834,6 +834,7 @@
       </div>
     `;
 
+    window.OmniTasks?.mount("campaigns");
     paintAdPreview();
     ["cm-channel", "cm-headline", "cm-copy", "cm-cta", "cm-budget", "cm-currency", "cm-funnel"].forEach(id => {
       $(id)?.addEventListener("input", paintAdPreview);
