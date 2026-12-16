@@ -1,5 +1,10 @@
 # OmniSocial progress
 
+## Dec 16: Contact CSV imports report only saved rows
+
+- Import CSV preserves existing contact records if the list cannot be read, changes during the import, or fails to save. Retry after resolving the error; the previous list stays intact. Per-network identity matching remains in place.
+- Browser verification at 320/390/1440 covers corrupt storage, quota denial, external change, retry/reload and a list at the 2,000-contact limit. This is a local import fix, not hosted Contacts sync.
+
 ## Dec 16: Safer Calendar moves and a usable manual publishing guide
 
 - Dragging a Personal Calendar post to another date, confirming an overdue move, and undoing an earlier move now leave a second tab’s newer saved edits alone. The Calendar layout, status, and controls stay the same. Reload before retrying an outdated move.
