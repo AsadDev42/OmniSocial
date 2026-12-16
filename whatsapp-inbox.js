@@ -636,13 +636,17 @@
     return true;
   }
 
+  const phonePattern = /^\+?[\d\s().-]+$/;
   function matchesSearch(row, q) {
     if (!q) return true;
     const needle = q.toLowerCase();
     // Normalize only phone queries so mixed text still searches literally.
-    if (row.phone && /^\+?[\d\s().-]+$/.test(q)) {
+    if (phonePattern.test(q)) {
       const digits = q.replace(/\D/g, "");
-      if (digits && String(row.phone).replace(/\D/g, "").includes(digits)) return true;
+      if (digits && row.phone && String(row.phone).replace(/\D/g, "").includes(digits)) return true;
+      // The local “Customer name or number” prompt stores either value as displayName.
+      const label = name(row);
+      if (digits && phonePattern.test(label) && String(label).replace(/\D/g, "").includes(digits)) return true;
     }
     const parts = [name(row), row.phone || "", row.assignee || "", row.id || ""];
     const msgs = getThreadMessages(row);
@@ -1087,6 +1091,7 @@
     }
   }
 
+  const localNotice = "Tests stay in this browser. Nothing is sent to WhatsApp or shared with your team.";
   function enterLocalMode() {
     epoch++;
     localMode = true;
@@ -1101,7 +1106,7 @@
     meterWrap.hidden = false;
     triageBar.hidden = false;
     grid.hidden = false;
-    status.textContent = "Tests stay in this browser. Nothing is sent to WhatsApp or shared with your team.";
+    status.textContent = localNotice;
     paintReplyContext();
     renderConversationList();
     startCswTicker();
@@ -1172,14 +1177,15 @@
 
   newLocalBtn.addEventListener("click", async () => {
     if (!localMode) return;
+    const session = epoch;
     const contactName = typeof askPrompt === "function"
       ? await askPrompt("Customer name or number", "New WhatsApp lead")
       : "New WhatsApp lead";
-    if (!contactName || !contactName.trim()) return;
+    if (!localMode || epoch !== session || !contactName?.trim()) return;
     const msg = typeof askPrompt === "function"
       ? await askPrompt("Incoming customer message", "Hi, can you share details about your services?")
       : "Hi, can you share details about your services?";
-    if (!msg || !msg.trim()) return;
+    if (!localMode || epoch !== session || !msg?.trim()) return;
     const id = "local-" + Date.now().toString(36);
     const now = new Date().toISOString();
     const nextRow = {
@@ -1188,7 +1194,7 @@
       assignee: "",
       humanTakeover: false,
       resolved: false,
-      unreadCount: 1,
+      unreadCount: 0,
       lastMessageAt: now,
       whisperNotes: [],
       messages: [{
@@ -1201,9 +1207,16 @@
         timestamp: now
       }]
     };
-    rows.unshift(nextRow);
-    saveLocalThreads(rows);
+    const nextRows = [nextRow, ...rows];
+    if (!saveLocalThreads(nextRows)) {
+      status.textContent = "Could not save the test conversation. Check browser storage and try again.";
+      return;
+    }
+    rows = nextRows;
+    status.textContent = localNotice;
     triageFilter = "all";
+    searchQuery = "";
+    searchInput.value = "";
     renderConversationList();
     void showThread(nextRow, true);
     notify("Test conversation added");

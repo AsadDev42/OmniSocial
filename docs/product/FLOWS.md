@@ -99,3 +99,7 @@ The [current revamp flow sequence](REVAMP-ROADMAP.md) keeps connection ownership
 ### WhatsApp phone search
 
 Open WhatsApp and select an inbox. Paste a number with or without spaces, parentheses or hyphens. Clear the query to return to the current triage filter. Country codes are not inferred.
+
+### Find a local test conversation
+
+In WhatsApp, open the local workspace inbox and choose Add test conversation. Enter a formatted test number and a message. The saved conversation opens in All. After reloading and reopening the local inbox, type the digits without separators and press Enter on the result. If saving fails, check browser storage and repeat the prompts.

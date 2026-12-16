@@ -241,3 +241,9 @@ Not verified in these runs: hosted sessions, real provider inbox or sending, nat
 ### WhatsApp phone search
 
 Run node scripts/qa_wa_phone.cjs from the repository root. Chrome 390 and 1440 passed with the actual inbox module mounted in an isolated local fixture. Checked formatted and compact queries, mixed text, punctuation, Unread and clearing. No hosted provider or full shell test.
+
+### Local number lookup after #109
+
+With CHROMIUM_PATH=/usr/bin/chromium, scripts/qa_whatsapp_local_drafts.py passed at 320, 390 and 1440 px. The full shell covered rejected storage, retained filters, retry, selection, reload, numeric search and keyboard opening. The isolated scripts/qa_wa_phone.cjs passed at 390 and 1440 px. No provider or hosted test ran.
+
+On the #109 baseline, scripts/qa_design_system.py passed across 22 routes, both themes and five widths from 320 to 1440 px. scripts/qa_approved_identity.py verified 13 assets, 15 pages and two manifests.

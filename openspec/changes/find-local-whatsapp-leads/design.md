@@ -1,0 +1,1 @@
+Normalize only phone-shaped queries and labels. Keep literal matching for mixed names. Stage the new local list before updating selection. Check the inbox session after each prompt. Use the existing status region for errors and retain existing focus styling.
