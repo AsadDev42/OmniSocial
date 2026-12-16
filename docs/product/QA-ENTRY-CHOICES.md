@@ -9,3 +9,8 @@ Baseline: main after PR #54, `b4411ab`. Both previous public documentation pages
 | Social accounts | Two visible ways to add on the same page create inconsistent controls and duplicate entry choices. | Use one canonical account form on the directory; verify keyboard and cancellation, exact saved account, reload, and directory filters. Keep contextual Compose and Inbox additions. A tab whose account list changed before or after the editor opens must retain the other tab’s save, keep its own input on screen, and instruct a reload instead of overwriting. |
 
 Browser checks use synthetic records and go through the actual first-user or existing-user route. No credentials, purchases, provider messages, live responses, or hosted deployment. Local tests, public artifact matching, and third-party service behavior are distinct. The 21 broader capability tracks remain open.
+
+
+## Compare follow-through
+
+The first comparison decision was below the initial mobile viewport, after the Calendar screenshot. Its beginning now appears at 442px on a 320px-wide screen, 418px at 390, and 175px at 1440. Real screenshots follow the choice. Chromium exercises keyboard/touch entry, both preserved anchors, Back, Platforms requirements, the free local planner, and external reference URL checks. Third-party pages are references, not tested provider delivery.
