@@ -662,6 +662,11 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 .an-pdf-toolbar p{margin:var(--space-1) 0 0;font-size:var(--text-sm);color:var(--color-text-secondary)}
 .an-pdf-toolbar>div:last-child{display:flex;flex-wrap:wrap;gap:var(--space-2)}
 .an-pdf-toolbar button,#s-analytics .an-export-actions button{min-height:44px}
+.an-pdf-toolbar:has(.an-pdf-download)>div:last-child{align-items:flex-end}
+.an-pdf-download{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--space-2);max-inline-size:100%}
+.an-pdf-download label{display:grid;gap:var(--space-1);max-inline-size:100%;min-inline-size:0;margin:0}
+.an-pdf-download label span{font-size:var(--text-sm);color:var(--color-text-secondary)}
+.an-pdf-download select{width:9rem;max-inline-size:100%;min-block-size:44px}
 #an-pdf-dialog .an-pdf-paper{padding:var(--space-6)}
 .an-pdf-paper{line-height:1.5;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .an-pdf-header{padding-bottom:var(--space-4);border-bottom:1px solid var(--color-border)}

@@ -40,6 +40,9 @@ test('cancel exact pending revision without removing an accepted or replacement 
   const first=await invite(recipient.email);
   const replacement=await invite(recipient.email,true);
   assert.equal(replacement.id,first.id);
+  const staleReplace=await call('POST',ws+'/invite',{email:recipient.email,role:'editor',
+    replace:true,revision:first.invite_revision},owner.token);
+  assert.equal(staleReplace.status,409);
   assert.equal((await cancel(first)).status,409);
   assert.equal((await cancel(replacement,outsider)).status,403);
   assert.equal((await call('POST',ws+'/accept',{token:replacement.invite_token},recipient.token)).status,200);

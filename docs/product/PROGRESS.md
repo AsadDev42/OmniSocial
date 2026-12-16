@@ -1,5 +1,16 @@
 # OmniSocial progress
 
+## Dec 16: Library working copies and Excel Analytics
+
+- Rotate a supported original photo from its Library card and save a separate PNG copy. The Original is retained byte-for-byte, and the working copy can be selected in Compose without changing its caption or account. Unsupported, animated, oversized and unavailable originals are not silently substituted.
+- Export the exact signed-in Personal Analytics preview to editable Excel, Markdown, or PowerPoint from one download control. Stale previews and unauthorized snapshots produce no file. Text stays text, and zero and unmeasured metrics remain distinct.
+- Manual copy preserves the separate YouTube title when that network is selected, and keeps the complete Mastodon caption with clear instance-limit guidance. This does not relax the 500-character automatic scheduling default or claim a live instance limit.
+
+## Dec 16: Stale Team links cannot replace a newer invitation
+
+- Replace link protects the displayed revision just like Cancel invitation. If another manager replaces the link or the recipient accepts, stale confirmation leaves the new link or membership intact. Real API and 390/1440 Chromium exercised those changes with two sessions.
+- The regression suite checks legacy Carousel fields after the additive YouTube-title migration, without hiding a changed value to count it as unchanged.
+
 ## Dec 16: Team cancellation cannot remove an accepted member
 
 - Team’s Cancel invitation uses the displayed pending revision. A racing acceptance or link replacement leaves the current membership and link untouched. This never calls the generic member removal action, including against an older backend.

@@ -8,6 +8,8 @@ Snapshot: [main at #67](https://github.com/AsadDev42/OmniSocial/tree/472edb1be9d
 
 ## Current release boundary
 
+Verified operator snapshots and revision-bound Team invitation cancellation/replacement are additional scoped increments. Actual production access, transport and hosted rehearsal remain separate.
+
 [Main through #75](https://github.com/AsadDev42/OmniSocial/tree/ff6b69dbe26138b5047802cfcd69b9a8716fee35) has the later slices listed at the end of this register. In particular, **channel pause, multi-slot Personal reorder, Markdown and PowerPoint export, prior-period Analytics, local draft priority, idea editing, and shared WhatsApp notes** are no longer build-next for those exact modes. The table below is the retained #67 baseline, not a second count of remaining features.
 
 - Public Pages build #75 is verified. It serves the app shell and independent marketing website, not the Node worker, hosted SQLite or standalone companion deployment.
@@ -88,3 +90,8 @@ node --test test/analytics.test.js test/assignment.test.js test/carousel-deliver
 - **API-01:** The SQLite snapshot/restore rehearsal has a verified operator command. This closes the local check only, not real hosting, distributed storage or provider acceptance.
 
 - **TEAM-01:** Owner and Admin can cancel the confirmed pending invitation without deleting a teammate who just accepted, or invalidating a newer link. This is an invitation safety fix, not a hosted workspace or mail rollout.
+
+- **MEDIA-01:** Create a rotated working copy from a supported original and use it in Compose. Crop, larger formats and cross-device hosted originals remain separate.
+- **DATA-03:** Exact authenticated Personal XLSX joins editable PPTX, Markdown, and CSV. Versioned hosted share or scheduled report delivery are separate.
+
+- **PUB-03:** Manual Compose/Queue handoff preserves the explicit Personal YouTube title and the original Mastodon caption. Instance-specific automatic scheduling and true transport are not asserted.

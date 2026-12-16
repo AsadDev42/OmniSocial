@@ -407,7 +407,10 @@ const todayInTz=tz=>{try{const p=Object.fromEntries(new Intl.DateTimeFormat("en-
    tareekh mustaqbil ban kar record nahi girati */
 const karachiDate=()=>todayInTz("Asia/Karachi");
 /* Cycle 19 (501): khali variant asal caption hai, copy/bulk bhi wahi */
-const X_PLATFORM="X (Twitter)";
+const X_PLATFORM="X (Twitter)",MASTODON_PLATFORM="Mastodon";
+function mastodonReadyHelp(){
+  return "OmniSocial uses "+LIMITS[MASTODON_PLATFORM]+" characters for Mastodon scheduling. Your Mastodon server may differ. Shorten the caption or save a draft and copy the full text.";
+}
 function captionLength(platform,value){
   return platform===X_PLATFORM?(globalThis.OmniXText?.parseTweet(String(value||"")).weightedLength??Infinity):charCount(value);
 }
@@ -888,13 +891,16 @@ function preserveFocus(fn){const a=document.activeElement;const key=a&&a.dataset
   if(key){const el=document.querySelector('[data-fkey="'+key+'"]');if(el)el.focus({preventScroll:true});}}
 function resetEditUI(){editId=null;preEditDraft=null;editBaseline=null;csvEditBase=null;const c=document.getElementById("cancel-edit");if(c)c.hidden=true;
   paintComposerReview();}
-function copyText(txt,msg){
-  const done=()=>toast(msg),fail=()=>toast("Could not copy automatically. Select the text and copy it manually.");
-  if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(txt).then(done).catch(fail);return}
-  const ta=document.createElement("textarea");ta.value=txt;ta.className="sr-only";
-  document.body.appendChild(ta);ta.select();
-  try{document.execCommand("copy")?done():fail()}catch(e){fail()}
-  ta.remove();
+function copyText(txt,msg,after,fallbackField){
+  const finish=ok=>{toast(ok?msg:"Could not copy automatically. Select the text and copy it manually.");after?.(ok);};
+  if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(txt).then(()=>finish(true),()=>finish(false));return;}
+  const ta=fallbackField||document.createElement("textarea");
+  if(!fallbackField){ta.value=txt;ta.className="sr-only";document.body.appendChild(ta);}
+  ta.select();
+  let ok=false;
+  try{ok=document.execCommand("copy");}catch{}
+  if(!fallbackField)ta.remove();
+  finish(ok);
 }
 function toast(msg,undoFn,actionLabel="Undo"){
   const el=document.getElementById("toast");
@@ -2755,7 +2761,7 @@ async function addPostInner(){
      backend/MCP/CSV mein hai; had ready/posted par hai. */
   if(plat===X_PLATFORM&&!globalThis.OmniXText&&["ready","posted"].includes(document.getElementById("p-status").value))
     return fieldError("The X character counter did not load. Reload or save this post as a draft.",textEl);
-  if(["ready","posted"].includes(document.getElementById("p-status").value)&&captionLength(plat,effective)>lim)return fieldError(plat+" allows "+lim.toLocaleString("en")+" characters. Your caption is "+(captionLength(plat,effective)-lim)+" characters over. Shorten it, change platform or save a draft.",captionField);
+  if(["ready","posted"].includes(document.getElementById("p-status").value)&&captionLength(plat,effective)>lim)return fieldError(plat===MASTODON_PLATFORM?mastodonReadyHelp():plat+" allows "+lim.toLocaleString("en")+" characters. Your caption is "+(captionLength(plat,effective)-lim)+" characters over. Shorten it, change platform or save a draft.",captionField);
   const mediaEl=document.getElementById("p-media");
   if(draftMediaNeedsReattach&&!mediaEl.value.trim())return fieldError("The attachment was not restored. Reattach the file, paste a media link, or choose Continue without media.",mediaEl);
   if(mediaEl.value.trim()&&!safeUrl(mediaEl.value.trim())&&!dataMediaOk(mediaEl.value.trim()))return fieldError("Use an HTTP or HTTPS link, or choose a supported media file within the size limit.",mediaEl); /* Cycle 23 (617) */
@@ -3311,32 +3317,86 @@ async function revokeShareLink(id,btn){
     }catch(e){if(current())toast("Could not revoke the link: "+e.message);}
   });
 }
+const copyDialog=document.getElementById("copy-dialog"),copyPreview=document.getElementById("copy-preview");
+const copyOptions=document.getElementById("copy-options");
+const copyButton=copyDialog.querySelector('[data-act="doCopySelected"]');
+const copyStatus=document.createElement("p");
+copyStatus.id="copy-selection-status";
+copyStatus.className="hintline";
+copyStatus.setAttribute("role","status");
+copyPreview.before(copyStatus);
+copyPreview.setAttribute("aria-describedby",copyStatus.id);
+copyButton.setAttribute("aria-describedby",copyStatus.id);
+let copyVisit=0,copyPending=false;
+function manualYoutubeFields(caption,title){
+  return title?"YouTube title:\n"+title+"\n\nDescription:\n"+caption:caption;
+}
 function copyAllPlatforms(){
-  const t=document.getElementById("p-text").value;if(!hasVisible(t))return toast("Enter a caption first."); /* Cycle 32 (798) */
-  const box=document.getElementById("copy-options");
-  const copyVariants=readComposerVariants();
-  box.innerHTML=Object.keys(LIMITS).map(k=>{
-    const cut=captionLength(k,captionChoice(k,t,copyVariants).text)>LIMITS[k]; /* Cycle 32 (798) */ /* Cycle 21 (566) */
-    const cmCut=charCount(preserveText(document.getElementById("p-comment").value))>Math.min(5000,LIMITS[k]); /* Cycle 32 (798) */ /* Cycle 28 (723) */
-    return `<label class="copy-pick-row"><input type="checkbox" class="copy-pick" value="${esc(k)}" checked> ${esc(k)} <span class="meta-text">${LIMITS[k]} chars${cut?", caption will be shortened":""}${cmCut?", first comment will be shortened":""}</span></label>`;}).join("");
-  box.querySelectorAll(".copy-pick").forEach(c=>c.addEventListener("change",paintCopyPreview));
+  if(copyDialog.open)return;
+  const t=document.getElementById("p-text").value;if(!hasVisible(t))return toast("Enter a caption first.");
+  const copyVariants=readComposerVariants(),comment=preserveText(document.getElementById("p-comment").value);
+  copyOptions.innerHTML=Object.keys(LIMITS).map(k=>{
+    let label="Full text. Check your server before posting.";
+    if(k!==MASTODON_PLATFORM){
+      const cut=captionLength(k,captionChoice(k,t,copyVariants).text)>LIMITS[k];
+      const cmCut=charCount(comment)>firstCommentLimit(k);
+      label=LIMITS[k]+" chars"+(cut?", caption will be shortened":"")+(cmCut?", first comment will be shortened":"");
+    }
+    return `<label class="copy-pick-row"><input type="checkbox" class="copy-pick" value="${esc(k)}" checked> ${esc(k)} <span class="meta-text">${esc(label)}</span></label>`;
+  }).join("");
+  copyOptions.querySelectorAll(".copy-pick").forEach(c=>c.addEventListener("change",paintCopyPreview));
+  copyVisit++;copyPending=false;
   paintCopyPreview();
-  document.getElementById("copy-dialog").showModal();
+  copyDialog.showModal();
 }
-function copySelectedText(){
-  const t=document.getElementById("p-text").value; /* Cycle 32 (798) */
-  const cm=preserveText(document.getElementById("p-comment").value);
+function copySelection(){
+  const t=document.getElementById("p-text").value,cm=preserveText(document.getElementById("p-comment").value);
   const variants=readComposerVariants();
-  const picks=[...document.querySelectorAll(".copy-pick:checked")].map(c=>c.value);
-  /* Cycle 20 (537): share text mein koi comment nahi chhapta */
-  return picks.map(k=>`--- ${k} (${LIMITS[k]} chars) ---\n${captionExcerpt(k,captionChoice(k,t,variants).text,LIMITS[k]) /* Cycle 32 (798) */}${cm?"\n\nFirst comment: "+sliceChars(cm,Math.min(5000,LIMITS[k])):""}`).join("\n\n"); /* Cycle 28 (723) */
+  const picks=[...copyDialog.querySelectorAll(".copy-pick:checked")].map(c=>c.value);
+  const primary=document.getElementById("p-platform").value;
+  const title=picks.includes("YouTube")&&primary==="YouTube"?document.getElementById("p-youtube-title").value:"";
+  const titleIssue=title&&(document.getElementById("p-workspace").value
+      ||!youtubeTitleApplies(primary,document.getElementById("p-type").value)
+    ?"A separate title needs a Personal YouTube video or Short."
+    :youtubeTitleIssue(title));
+  const issue=titleIssue?"YouTube: "+titleIssue+" Uncheck YouTube to copy the other platforms.":!picks.length?"Select at least one platform.":"";
+  const text=picks.filter(k=>k!=="YouTube"||!titleIssue).map(k=>{
+    const selected=captionChoice(k,t,variants).text;
+    if(k===MASTODON_PLATFORM)
+      return "--- Mastodon (check your server) ---\n"+selected+(cm?"\n\nReply (paste in Mastodon): "+cm:"");
+    const caption=captionExcerpt(k,selected,LIMITS[k]);
+    return "--- "+k+" ("+LIMITS[k]+" chars) ---\n"+manualYoutubeFields(caption,k==="YouTube"?title:"")
+      +(cm?"\n\nFirst comment: "+sliceChars(cm,firstCommentLimit(k)):"");
+  }).join("\n\n");
+  return {text,issue};
 }
-function paintCopyPreview(){document.getElementById("copy-preview").value=copySelectedText();}
+function paintCopyPreview(){
+  const selection=copySelection();
+  copyPreview.value=selection.text;
+  copyStatus.textContent=selection.issue;
+  copyButton.disabled=copyPending||!!selection.issue;
+  return selection;
+}
 function doCopySelected(){
-  const out=copySelectedText();
-  if(!out)return toast("Select at least one platform.");
-  document.getElementById("copy-dialog").close();
-  copyText(out,"Copied for the selected platforms.");
+  if(!copyDialog.open||copyPending)return;
+  const {text,issue}=paintCopyPreview();
+  if(issue||!text)return;
+  const visit=copyVisit;
+  copyPending=true;copyButton.disabled=true;
+  const currentOptions=[...copyOptions.querySelectorAll(".copy-pick")];
+  currentOptions.forEach(option=>{option.disabled=true;});
+  copyText(text,"Copied for the selected platforms.",ok=>{
+    if(visit!==copyVisit)return;
+    copyPending=false;
+    currentOptions.forEach(option=>{option.disabled=false;});
+    if(!copyDialog.open)return;
+    if(ok)copyDialog.close();
+    else{
+      copyStatus.textContent="Could not copy automatically. Copy the selected text manually.";
+      copyButton.disabled=!!copySelection().issue;
+      if(copyPreview.value===text){copyPreview.focus();copyPreview.select();}
+    }
+  },copyPreview);
 }
 function hookHelp(){
   // Issue 146: tool ke andar pehli line ki madad, koi jhoota AI dawa nahi,
@@ -3433,7 +3493,7 @@ async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toa
   if(next==="ready"&&!p.date)return toast("Edit the post and choose a date before marking it ready.");
   if(next==="ready"&&isLocalPersonalPost(p)&&!queueAccountAvailable(p))return toast("Choose an available account in Edit before marking this post ready.");
   const issue=clockProblem(p);if(issue&&["ready","posted"].includes(next))return toast(issue);
-  if(["ready","posted"].includes(next)&&captionLength(p.platform,effectiveVariant(p))>(LIMITS[p.platform]||70000))return toast("The caption is too long for "+p.platform+". Shorten it or add a platform caption before marking it "+STATUS_LABEL[next]+"."); /* Cycle 29 (740) */
+  if(["ready","posted"].includes(next)&&captionLength(p.platform,effectiveVariant(p))>(LIMITS[p.platform]||70000))return toast(p.platform===MASTODON_PLATFORM?mastodonReadyHelp():"The caption is too long for "+p.platform+". Shorten it or add a platform caption before marking it "+STATUS_LABEL[next]+"."); /* Cycle 29 (740) */
   if(["ready","posted"].includes(next)&&charCount(p.comment||"")>Math.min(5000,LIMITS[p.platform]||5000))return toast("The first comment is too long for "+p.platform+". Shorten it before marking the post "+STATUS_LABEL[next]+"."); /* Cycle 28 (722) */
   if(next==="ready"&&postDueMs(p)<=Date.now()&&!(await askConfirm("This time has passed. Marking the post ready makes it due immediately. Continue?",{safeDefault:true})))return; /* Cycle 25 (660) */
   if(next==="posted"&&p.date&&p.date>todayInTz(p.timezone))return toast("This post has a future date. Mark it posted once it is published."); /* Cycle 15 (399) */
@@ -5122,12 +5182,12 @@ async function copyPendingInvite(email,btn){
   });
   if(activeInviteCopy(request)&&btn?.isConnected&&document.activeElement===document.body)btn.focus({preventScroll:true});
 }
-async function createInviteLink(email,role,replace){
+async function createInviteLink(email,role,replace,revision){
   const ws=Number(workspaceId),scope=inviteScope(),server=inviteServer(backend.url);
   if(!ws||!server||!scope||!workspaceManager(ws)||(role==="admin"&&workspaceRole(ws)!=="owner"))
     return toast("Your role cannot manage this invitation.");
   try{
-    const d=await beFetch("/api/workspaces/"+ws+"/invite",{method:"POST",body:JSON.stringify({email,role,replace})});
+    const d=await beFetch("/api/workspaces/"+ws+"/invite",{method:"POST",body:JSON.stringify({email,role,replace,...(replace?{revision}: {})})});
     if(scope!==inviteScope()||Number(workspaceId)!==ws)return;
     if(!d.invite_token||!d.invite_revision)return toast("The server did not return a current link. Refresh the member list.");
     savePendingInvite({email,role,workspace_id:ws,token:d.invite_token,revision:d.invite_revision,
@@ -5140,7 +5200,13 @@ async function createInviteLink(email,role,replace){
     }
     toast(replace?"New link created. The previous link no longer works. No email was sent."
       :"Invitation link created. No email was sent.");
-  }catch(e){toast(e.status===400||e.status===409?e.message:"Could not create an invitation link.");}
+  }catch(e){
+    if(scope!==inviteScope()||Number(workspaceId)!==ws)return;
+    if(e.status===409)await loadTeam();
+    if(scope!==inviteScope()||Number(workspaceId)!==ws)return;
+    toast(replace&&e.status===400?"This server could not confirm safe link replacement. Update the backend or refresh Team."
+      :e.status===400||e.status===409?e.message:"Could not create an invitation link.");
+  }
 }
 async function inviteMember(btn){return withBusy(btn,async()=>{
   const field=document.getElementById("team-email"),email=inviteEmail(field.value);
@@ -5153,7 +5219,7 @@ async function replacePendingInvite(memberId,btn){return withBusy(btn,async()=>{
   if(!member||!workspaceManager(ws))return;
   if(!(await askConfirm("Replace the invitation link for "+member.email+"? The old link will stop working. No email will be sent.",{safeDefault:true})))return;
   if(ws!==workspaceId||theScope!==inviteScope()||!teamMembers.includes(member))return;
-  return createInviteLink(member.email,member.role,true);
+  return createInviteLink(member.email,member.role,true,member.invite_revision??null);
 });}
 async function acceptInvite(btn){return withBusy(btn,()=>acceptInviteInner());}
 async function acceptInviteInner(){
@@ -6389,59 +6455,77 @@ function addAnalyticsServerReports(dialog,rows,storageBase){
   const search=document.getElementById("a-search").value.trim();
   if(search)query.set("q",search);
   const current=()=>dialog.open&&currentSection==="analytics"&&ownsReport()&&analyticsStorageCurrent(storageBase);
-  const maxDeckRows=240, formats=[
-    {label:"Markdown",ext:"md",mime:"text/markdown"},
-    {label:"PowerPoint",ext:"pptx",mime:"application/vnd.openxmlformats-officedocument.presentationml.presentation"},
+  const formats=[
+    {label:"Markdown",ext:"md",mime:"text/markdown",max:5000},
+    {label:"PowerPoint",ext:"pptx",mime:"application/vnd.openxmlformats-officedocument.presentationml.presentation",max:240},
+    {label:"Excel",ext:"xlsx",mime:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",max:5000},
   ];
-  const deckLimit="PowerPoint supports up to "+maxDeckRows+" observations. Narrow the report filters to download it.";
-  status.textContent=rows.length>maxDeckRows?deckLimit:"Downloads use matching records on your Personal server.";
-  const print=dialog.querySelector(".an-pdf-toolbar .btn");
-  let running=false;
+  const maxMessage=format=>format.label+" supports up to "+fmtNum(format.max)+" observations. Narrow the report filters to download it.";
+  const available=formats.some(format=>rows.length<=format.max);
+  const readyMessage=available?"Downloads use matching records on your Personal server.":
+    "Server downloads support up to 5,000 observations. Narrow the filters or use local CSV.";
+  const group=document.createElement("div"), label=document.createElement("label"),
+    caption=document.createElement("span"), picker=document.createElement("select"), button=document.createElement("button");
+  group.className="an-pdf-download";
+  caption.textContent="Report format";
+  label.append(caption,picker);
   for(const format of formats){
-    const {label,ext,mime}=format, button=document.createElement("button");
-    button.type="button";button.className="ghost";button.textContent="Download "+label;
-    const tooMany=ext==="pptx"&&rows.length>maxDeckRows;
-    button.disabled=tooMany;
-    if(tooMany)button.title=deckLimit;
-    print.before(button);
-    button.addEventListener("click",()=>{
-      if(running)return;
-      return withBusy(button,async()=>{
-        if(!current()){dialog.close();return;}
-        if(search.length>120){status.textContent="Shorten the search to 120 characters or fewer for this download.";return;}
-        running=true;
-        status.textContent="Checking this preview against your saved records…";
-        try{
-          const tuples=rows.map(r=>[r.date,r.platform,r.account||"",r.followers,r.reach,r.engagement,r.posts_count,r.source]);
-          const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(tuples)));
-          query.set("snapshot",Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,"0")).join(""));
-          if(!current()){dialog.close();return;}
-          const file=await beFetch("/api/analytics/export."+ext+"?"+query,{redirect:"error",cache:"no-store"},"blob");
-          if(session===personalSyncScope())syncIdle();
-          if(!current()){dialog.close();return;}
-          if(!file.size||file.type.split(";")[0].toLowerCase()!==mime){
-            status.textContent="This server did not return "+label+". Use Print or the local CSV instead.";
-            return;
-          }
-          const a=document.createElement("a");
-          a.href=URL.createObjectURL(file);a.download="omnisocial-analytics-"+today+"."+ext;a.click();
-          setTimeout(()=>URL.revokeObjectURL(a.href),4000);
-          status.textContent=label+" download started for the records in this preview.";
-        }catch(err){
-          if(!dialog.open)return;
-          if(err.status===401){status.textContent="Sign in again in Settings to download "+label+".";return;}
-          if(!current()){dialog.close();return;}
-          if(err.code==="report_changed"||err.code==="report_empty"){
-            syncIdle();
-            status.textContent="The server records differ from this preview. Review sync in Settings, or use Print for this copy.";
-          }else if(err.code==="report_too_large"||err.code==="report_busy"){
-            syncIdle();
-            status.textContent=err.code==="report_too_large"?deckLimit:"The server is preparing other reports. Try again in a moment.";
-          }else status.textContent=label+" is unavailable on this server. Try again or use Print for this copy.";
-        }finally{running=false;}
-      });
-    });
+    const option=new Option(format.label,format.ext);
+    option.disabled=rows.length>format.max;
+    picker.add(option);
   }
+  if(!available)picker.selectedIndex=0;
+  picker.disabled=!available;
+  button.type="button";button.className="ghost";button.textContent="Download";button.disabled=!available;
+  status.id="an-report-download-status";
+  picker.setAttribute("aria-describedby",status.id);
+  const getFormat=()=>formats.find(format=>format.ext===picker.value);
+  const syncAction=()=>{
+    const format=getFormat();
+    button.setAttribute("aria-label",format?"Download "+format.label:"Download report");
+    status.textContent=readyMessage+(available&&rows.length>formats[1].max?" PowerPoint is limited to 240 observations.":"");
+  };
+  syncAction();
+  picker.addEventListener("change",syncAction);
+  group.append(label,button);
+  dialog.querySelector(".an-pdf-toolbar .btn").before(group);
+  button.addEventListener("click",()=>withBusy(button,async()=>{
+    if(!current()){dialog.close();return;}
+    const format=getFormat();
+    if(!format||rows.length>format.max)return;
+    const {label,ext,mime}=format;
+    if(search.length>120){status.textContent="Shorten the search to 120 characters or fewer for this download.";return;}
+    picker.disabled=true;
+    status.textContent="Checking this preview against your saved records…";
+    try{
+      const tuples=rows.map(r=>[r.date,r.platform,r.account||"",r.followers,r.reach,r.engagement,r.posts_count,r.source]);
+      const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(tuples)));
+      query.set("snapshot",Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,"0")).join(""));
+      if(!current()){dialog.close();return;}
+      const file=await beFetch("/api/analytics/export."+ext+"?"+query,{redirect:"error",cache:"no-store"},"blob");
+      if(session===personalSyncScope())syncIdle();
+      if(!current()){dialog.close();return;}
+      if(!file.size||file.type.split(";")[0].toLowerCase()!==mime){
+        status.textContent="This server did not return "+label+". Use Print or the local CSV instead.";
+        return;
+      }
+      const a=document.createElement("a");
+      a.href=URL.createObjectURL(file);a.download="omnisocial-analytics-"+today+"."+ext;a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+      status.textContent=label+" download started for the records in this preview.";
+    }catch(err){
+      if(!dialog.open)return;
+      if(err.status===401){status.textContent="Sign in again in Settings to download "+label+".";return;}
+      if(!current()){dialog.close();return;}
+      if(err.code==="report_changed"||err.code==="report_empty"){
+        syncIdle();
+        status.textContent="The server records differ from this preview. Review sync in Settings, or use Print for this copy.";
+      }else if(err.code==="report_too_large"||err.code==="report_busy"){
+        syncIdle();
+        status.textContent=err.code==="report_too_large"?maxMessage(format):"The server is preparing other reports. Try again in a moment.";
+      }else status.textContent=label+" is unavailable on this server. Try again or use Print for this copy.";
+    }finally{picker.disabled=false;}
+  }));
 }
 function previewAnalyticsReport(){
   if(currentSection!=="analytics"||document.getElementById("an-pdf-dialog")?.open||!analyticsStorageCurrent())return;
@@ -7125,12 +7209,13 @@ function updateCount(){
   /* Cycle 23 (618): ginati usi shakl par hai jo asal mein jayegi */
   const measured=captionLength(plat,captionChoice(plat,document.getElementById("p-text").value,readComposerVariants()).text);
   const n=Number.isFinite(measured)?measured:0;
-  const el=document.getElementById("p-count");
+  const el=document.getElementById("p-count"),mastodon=plat===MASTODON_PLATFORM;
   /* Cycle 39 (947): #123 aur link wala # hashtag nahi hai, pehlay
      comment walay hashtag bhi ginati mein hain, preview jaisa hisaab */
   const tagCount=([document.getElementById("p-text").value,document.getElementById("p-comment").value].join("\n")
     .match(/(^|[^\p{L}\p{N}_\/:.;#])(#(?=[\p{L}\p{N}_]*[\p{L}_])[\p{L}\p{N}_]+)/gmu)||[]).length;
-  el.textContent=!Number.isFinite(measured)?"X character count unavailable.":n.toLocaleString("en")+" / "+lim.toLocaleString("en")+(plat===X_PLATFORM?" weighted characters, ":" characters, ")+plat+(tagCount?", "+tagCount+" hashtags":"")+(n>lim?". Shorten the caption to fit the limit.":"");
+  el.textContent=!Number.isFinite(measured)?"X character count unavailable.":n.toLocaleString("en")+" / "+lim.toLocaleString("en")+(plat===X_PLATFORM?" weighted characters, ":" characters, ")+plat+(tagCount?", "+tagCount+" hashtags":"")+(mastodon?". OmniSocial’s scheduling limit; your Mastodon server may differ.":"")
+    +(n>lim?(mastodon?" Save a draft to copy the full text.":". Shorten the caption to fit the limit."):"");
   el.classList.toggle("danger-text",n>lim);
   const c=charCount(preserveText(document.getElementById("p-comment").value)),max=firstCommentLimit(plat);
   const commentCount=document.getElementById("first-comment-count");
@@ -7139,7 +7224,7 @@ function updateCount(){
   bar.style.width=Math.min(100,Math.round(n/lim*100))+"%";
   bar.classList.toggle("over",n>lim);const meter=document.getElementById("p-bar-wrap");
   meter.setAttribute("aria-valuenow",Math.min(100,Math.round(n/lim*100)));
-  meter.setAttribute("aria-valuetext",Number.isFinite(measured)?n+" of "+lim+" characters"+(n>lim?", "+(n-lim)+" over the limit":""):"Character count unavailable");
+  meter.setAttribute("aria-valuetext",Number.isFinite(measured)?n+" of "+lim+" characters"+(n>lim?", "+(n-lim)+" over the limit":"")+(mastodon?". OmniSocial scheduling limit, not the server’s limit.":""):"Character count unavailable");
   const ring=document.getElementById("p-ring"),rv=document.getElementById("p-ring-val");
   if(ring&&rv){rv.style.strokeDashoffset=String(50.3*(1-Math.min(1,n/lim)));ring.classList.toggle("over",n>lim);}
   const info=pvInfo(plat),hint=document.getElementById("best-hint");
@@ -7512,7 +7597,8 @@ function renderPreview(){
   document.getElementById("pv-body").innerHTML=`<div class="${cardCls}" data-platform="${esc(plat)}" data-post-type="${esc(postType)}"><div class="pv-profile">${profileInner}</div><div class="pv-caption">${captionInner}</div>${spec.topBarHtml}${mediaHtml}${spec.railHtml}${spec.bottomExtraHtml}${spec.actionsHtml}${commentHtml}</div>${pvSpecific(plat,youtubeTitle)}`;
   const mediaEl=document.getElementById("pv-media");if(mediaEl){mediaEl.hidden=true;mediaEl.textContent="";}
   document.getElementById("pv-count").innerHTML=!Number.isFinite(textCount)?"X character count unavailable.":textCount.toLocaleString("en")+" / "+lim.toLocaleString("en")+" characters"+
-    (textCount>lim?' <span class="pv-over">'+(textCount-lim).toLocaleString("en")+' over the limit; red text is the overflow</span>':"");
+    (plat===MASTODON_PLATFORM?" for OmniSocial scheduling. Your Mastodon server may differ.":"")+
+    (textCount>lim?' <span class="pv-over">'+(textCount-lim).toLocaleString("en")+' over the '+(plat===MASTODON_PLATFORM?"OmniSocial ":"")+'limit; red text is the overflow</span>':"");
   const previewSchedule={date,time,timezone:document.getElementById("p-tz").value||"Asia/Karachi"};
   document.getElementById("pv-when").textContent=date?("Schedule: "+date+" · "+scheduleLabel(previewSchedule)
     +(clockProblem(previewSchedule)?" · Check time":"")):"No date";
@@ -9053,7 +9139,8 @@ function bulkCopy(){
   const {rows:sel}=queueBulkSelection();
   if(!sel.length)return;
   copyText(sel.map(p=>"--- "+p.platform+" · "+(p.account||"No account selected")+(p.date?" · "+p.date+(p.time?" "+p.time+" "+p.timezone:""):"")+" ---\n"
-    +effectiveVariant(p)+(p.comment?"\nFirst comment: "+p.comment:"")).join("\n\n"),
+    +manualYoutubeFields(effectiveVariant(p),!p.workspace_id&&youtubeTitleApplies(p.platform,p.post_type)?p.youtube_title:"")
+    +(p.comment?"\nFirst comment: "+p.comment:"")).join("\n\n"),
     plural(sel.length,"post copied","posts copied"));}
 async function bulkDelete(){
   const {rows,scope}=queueBulkSelection();

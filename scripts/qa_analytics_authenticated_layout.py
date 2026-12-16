@@ -66,6 +66,28 @@ def read_deck(path):
         detail.extend(records[1:])
     return text(roots[0]), detail
 
+
+def read_workbook(path):
+    ns = {"s": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+    with ZipFile(path) as archive:
+        assert archive.testzip() is None
+        book = ET.fromstring(archive.read("xl/workbook.xml"))
+        assert [e.get("name") for e in book.findall("s:sheets/s:sheet",ns)] == ["Overview","Observations"]
+        data = ET.fromstring(archive.read("xl/worksheets/sheet2.xml"))
+        assert data.find("s:autoFilter",ns).get("ref") == "A1:H15"
+        assert data.find("s:sheetViews/s:sheetView/s:pane",ns).get("topLeftCell") == "A2"
+        rows = data.findall("s:sheetData/s:row",ns)
+        records = []
+        for row in rows:
+            cells = {}
+            for elem in row:
+                ref, typ = elem.get("r"), elem.get("t")
+                assert elem.find("s:f",ns) is None
+                cells[ref[0]] = int(elem.findtext("s:v",namespaces=ns)) if typ=="n" else elem.findtext("s:is/s:t",namespaces=ns)
+            records.append([cells.get(col) for col in "ABCDEFGH"])
+    assert records[0] == ["Date","Platform","Account","Followers","Reach","Engagement","Posts","Source"]
+    return records[1:]
+
 env = {"PATH": os.environ["PATH"], "ANALYTICS_HANDLES": json.dumps([HANDLE, LONG]), "OMNI_QUIET_LOG": "1", "NODE_USE_ENV_PROXY":"0"}
 runner = subprocess.Popen(["node","-e",FIXTURE],cwd=ROOT,env=env,stdout=subprocess.PIPE,text=True)
 try:
@@ -145,7 +167,12 @@ try:
                 preview.press("Enter")
                 report=page.get_by_role("dialog",name="Report preview")
                 expect(report.get_by_role("button",name="Close")).to_be_focused()
-                action=report.get_by_role("button",name="Download Markdown")
+                picker=report.get_by_role("combobox",name="Report format",exact=True)
+                page.keyboard.press("Tab")
+                expect(picker).to_be_focused()
+                assert picker.bounding_box()["height"]>=44
+                assert report.get_by_role("button",name="Download",exact=False).count()==1
+                action=report.get_by_role("button",name="Download Markdown",exact=True)
                 expect(action).to_be_visible()
                 assert action.bounding_box()["height"]>=44
                 assert report.evaluate("el=>el.scrollWidth<=el.clientWidth")
@@ -158,6 +185,7 @@ try:
                 assert [line for line in document.splitlines() if " | Facebook Page | " in line]==[
                     "| {date} | {platform} | {account} | {followers} | {reach} | {engagement} | {posts} | {source} |".format(**r)
                     for r in scoped],document
+                picker.select_option("pptx")
                 deck_button=report.get_by_role("button",name="Download PowerPoint",exact=True)
                 expect(deck_button).to_be_visible()
                 assert deck_button.bounding_box()["height"]>=44
@@ -169,6 +197,21 @@ try:
                 assert not any("Instagram" in text or fixture["email"] in text for text in summary)
                 assert cells==[[r["date"],r["platform"],r["account"],r["followers"],r["reach"],r["engagement"],
                                r["posts"],"Manual record"] for r in scoped],cells
+                picker.focus()
+                picker.press("End")
+                expect(picker).to_have_value("xlsx")
+                sheet_button=report.get_by_role("button",name="Download Excel",exact=True)
+                assert sheet_button.bounding_box()["height"]>=44
+                with page.expect_download() as sheet:
+                    sheet_button.press("Enter")
+                assert sheet.value.suggested_filename.endswith(".xlsx")
+                cells=read_workbook(sheet.value.path())
+                number=lambda r,k:int(r[k]) if r[k] else None
+                assert cells==[[r["date"],r["platform"],r["account"],number(r,"followers"),number(r,"reach"),
+                                number(r,"engagement"),number(r,"posts"),r["source"]] for r in scoped],cells
+                workbook_proof=os.getenv("ANALYTICS_XLSX_PROOF")
+                if workbook_proof and width==1440 and theme=="light":
+                    sheet.value.save_as(workbook_proof)
                 proof=os.getenv("ANALYTICS_PPTX_PROOF")
                 if proof and width==1440 and theme=="light":
                     deck.value.save_as(proof)
@@ -228,13 +271,14 @@ try:
                 preview.click()
                 downloads=[]
                 page.on("download",lambda file:downloads.append(file.suggested_filename))
-                for ext,control in [("md",action),("pptx",deck_button)]:
+                for ext,control in [("md",action),("pptx",deck_button),("xlsx",sheet_button)]:
+                    picker.select_option(ext)
                     with page.expect_response(lambda r:urlsplit(r.url).path=="/api/analytics/export."+ext) as rejected:
                         control.click()
                     assert rejected.value.status==409
                     expect(report.get_by_role("status")).to_contain_text("server records differ")
                 assert not downloads and not external,(downloads,external)
-                print(width,theme,"PASS Markdown and native PowerPoint match 14 CSV rows; both reject stale preview",flush=True)
+                print(width,theme,"PASS Excel, Markdown and PowerPoint match 14 CSV rows; all reject stale preview",flush=True)
                 context.close()
         browser.close()
 finally:

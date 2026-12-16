@@ -1600,6 +1600,8 @@
           ${meta ? `<span class="meta-text">${escH(meta)}</span>` : ""}
           <div class="media-lib-card-acts">
             <button type="button" class="ghost" data-lib-compose="${escH(item.id)}">Use in Compose</button>
+            ${canRotateLibraryPhoto(item) ? `<button type="button" class="ghost" data-lib-rotate="${escH(item.id)}"
+              aria-label="Rotate photo ${escH(item.name)}" aria-haspopup="dialog">Rotate photo</button>` : ""}
             ${selectableCarouselOriginal(item) ? `<button type="button" class="ghost" data-lib-select="${escH(item.id)}"
               aria-label="Select ${escH(item.name)} for carousel" aria-pressed="false">Select for carousel</button>` : ""}
             ${item.assetId ? `<button type="button" class="ghost" data-lib-dl="${escH(item.id)}">Download original</button>` : ""}
@@ -2490,6 +2492,268 @@
   }
 
   // ---- Library Section Saved Media Assets ----
+  const PHOTO_COPY_BYTES = 20 * 1024 * 1024;
+  const ROTATION_LABELS = ["Original orientation", "90° right", "180°", "90° left"];
+  const PHOTO_COPY_TYPES = new Set(["image/png", "image/jpeg"]);
+
+  function canRotateLibraryPhoto(item) {
+    return item?.kind === "image" && !!item.assetId && PHOTO_COPY_TYPES.has(item.mime);
+  }
+
+  const boundedPhotoSize = (width, height) =>
+    width > 0 && height > 0 && width <= 4096 && height <= 4096 && width * height <= 16000000;
+
+  // Bound decode cost from the actual file header, rather than from Library
+  // thumbnail metadata. APNG is not a still photo and must not be flattened.
+  async function readPhotoDimensions(blob) {
+    const view = new DataView(await blob.arrayBuffer());
+    const size = view.byteLength;
+    if (blob.type === "image/png" && size >= 33 && view.getUint32(0) === 0x89504e47
+      && view.getUint32(4) === 0x0d0a1a0a && view.getUint32(8) === 13 && view.getUint32(12) === 0x49484452) {
+      let hasPixels = false;
+      for (let at = 8; at + 12 <= size;) {
+        const length = view.getUint32(at);
+        const type = view.getUint32(at + 4);
+        const end = at + 12 + length;
+        if (end > size) return null;
+        if ([0x6163544c, 0x6663544c, 0x66644154].includes(type)) return null; // APNG
+        if (type === 0x49444154) hasPixels = true;
+        if (type === 0x49454e44) return hasPixels ? [view.getUint32(16), view.getUint32(20)] : null;
+        at = end;
+      }
+    }
+    if (blob.type !== "image/jpeg" || size < 4 || view.getUint16(0) !== 0xffd8) return null;
+    for (let at = 2; at + 1 < size;) {
+      if (view.getUint8(at++) !== 0xff) return null;
+      while (at < size && view.getUint8(at) === 0xff) at++;
+      if (at >= size) return null;
+      const marker = view.getUint8(at++);
+      if (marker === 0xd9 || marker === 0xda) return null;
+      if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+      if (at + 2 > size) return null;
+      const length = view.getUint16(at);
+      if (length < 2 || at + length > size) return null;
+      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+        return length >= 8 ? [view.getUint16(at + 5), view.getUint16(at + 3)] : null;
+      }
+      at += length;
+    }
+    return null;
+  }
+
+  function drawPhotoRotation(canvas, bitmap, turn, maxEdge = Infinity) {
+    const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    canvas.width = turn % 2 ? height : width;
+    canvas.height = turn % 2 ? width : height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Image preview unavailable");
+    if (turn === 1) ctx.setTransform(0, 1, -1, 0, height, 0);
+    if (turn === 2) ctx.setTransform(-1, 0, 0, -1, width, height);
+    if (turn === 3) ctx.setTransform(0, -1, 1, 0, 0, width);
+    ctx.drawImage(bitmap, 0, 0, width, height);
+  }
+
+  function readPhotoCopyLibrary() {
+    try {
+      if (storageRecoveryPending || localStorage.getItem("sm-save-marker") !== null) return null;
+      const raw = localStorage.getItem(LIB_KEY);
+      const rows = JSON.parse(raw ?? "[]");
+      return Array.isArray(rows) ? { raw, rows } : null;
+    } catch { return null; }
+  }
+
+  function mountLibraryPhotoEditor(box) {
+    const dialog = document.createElement("dialog");
+    dialog.className = "employee-dialog";
+    dialog.setAttribute("aria-labelledby", "lib-photo-rotation-title");
+    dialog.setAttribute("aria-describedby", "lib-photo-rotation-help");
+    dialog.innerHTML = `
+      <div class="employee-form">
+        <header>
+          <h2 class="sheet-title" id="lib-photo-rotation-title">Rotate photo</h2>
+          <p class="hintline" id="lib-photo-rotation-help">Save a separate PNG copy. Your original stays in Library.</p>
+        </header>
+        <p class="library-text" id="lib-photo-rotation-name"></p>
+        <canvas class="library-photo-rotation-preview" hidden role="img" aria-label="Photo preview"></canvas>
+        <p class="hintline" id="lib-photo-rotation-status" role="status"></p>
+        <div class="row">
+          <button class="ghost" type="button" data-photo-turn="-1" disabled>Rotate left</button>
+          <button class="ghost" type="button" data-photo-turn="1" disabled>Rotate right</button>
+        </div>
+        <div class="ask-actions">
+          <button class="ghost" type="button" data-photo-cancel>Cancel</button>
+          <button class="btn" type="button" data-photo-save disabled>Save rotated copy</button>
+        </div>
+      </div>`;
+    box.append(dialog);
+    const canvas = dialog.querySelector("canvas"), state = $("lib-photo-rotation-status");
+    const cancel = dialog.querySelector("[data-photo-cancel]"), save = dialog.querySelector("[data-photo-save]");
+    const controls = [...dialog.querySelectorAll("[data-photo-turn]")];
+    let current = null;
+    const paint = message => {
+      controls.forEach(button => { button.disabled = !current?.bitmap || current.saving; });
+      save.disabled = !current?.bitmap || current.saving || !!current.savedId || !current.turn;
+      state.textContent = message;
+    };
+    const active = view => current === view && dialog.open && currentSection === "library"
+      && authEpoch === view.auth && localOwnerScope() === view.owner;
+    const currentLibrary = view => {
+      const snapshot = active(view) && readPhotoCopyLibrary();
+      const matches = snapshot?.rows?.filter(row => row?.id === view.id);
+      return matches?.length === 1 && JSON.stringify(matches[0]) === view.source ? snapshot : null;
+    };
+    const details = view => view.turn % 2
+      ? ROTATION_LABELS[view.turn] + " · " + view.bitmap.height + " × " + view.bitmap.width + " pixels"
+      : ROTATION_LABELS[view.turn] + " · " + view.bitmap.width + " × " + view.bitmap.height + " pixels";
+    const paintPreview = view => {
+      drawPhotoRotation(canvas, view.bitmap, view.turn, 640);
+      const label = details(view);
+      canvas.setAttribute("aria-label", "Photo preview · " + label);
+      canvas.hidden = false;
+      paint(label);
+    };
+    const focusCard = (attr, id) => [...box.querySelectorAll("[" + attr + "]")].find(button =>
+      button.getAttribute(attr) === id && !button.closest(".media-lib-card")?.hidden);
+    cancel.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("close", () => {
+      const previous = current;
+      current = null;
+      previous?.bitmap?.close();
+      canvas.width = canvas.height = 0;
+      canvas.hidden = true;
+      if (currentSection === "library")
+        (focusCard("data-lib-compose", previous?.savedId) || focusCard("data-lib-rotate", previous?.id) || $("lib-search"))?.focus();
+    });
+    const closeOnLeave = () => {
+      if (dialog.open && currentSection !== "library") dialog.close();
+    };
+    window.addEventListener("popstate", closeOnLeave);
+    window.addEventListener("hashchange", closeOnLeave);
+    window.addEventListener("storage", e => {
+      if (dialog.open && (e.key === null || e.key === "sm-local-owner" || e.key === "sm-backend")) dialog.close();
+    });
+
+    for (const button of controls) button.addEventListener("click", () => {
+      if (!current?.bitmap || current.saving) return;
+      current.turn = (current.turn + Number(button.dataset.photoTurn) + 4) % 4;
+      try { paintPreview(current); }
+      catch {
+        current.bitmap.close();
+        current.bitmap = null;
+        canvas.hidden = true;
+        paint("Could not preview that rotation. Try another photo.");
+      }
+    });
+
+    save.addEventListener("click", async () => {
+      const view = current;
+      if (!view?.bitmap || !view.turn || view.saving || view.savedId) return;
+      const stale = "The original or library changed. Close this editor and reopen the photo.";
+      const storageError = "Could not save the copy in browser storage. Your original is unchanged.";
+      let snapshot = currentLibrary(view);
+      if (!snapshot) return paint(stale);
+      if (snapshot.rows.length >= MAX_LIBRARY_ITEMS) return paint("The Library is full. Remove an item before saving a copy.");
+      view.saving = true;
+      paint("Saving rotated copy…");
+      let stored = null, committed = false, error = "";
+      const explain = message => { error = message; throw new Error(message); };
+      const output = document.createElement("canvas");
+      try {
+        drawPhotoRotation(output, view.bitmap, view.turn);
+        const width = output.width, height = output.height;
+        const pngThumb = canvas.toDataURL("image/png");
+        const thumbSrc = pngThumb.length <= THUMB_MAX_CHARS ? pngThumb : canvasToJpegWithinLimit(canvas, THUMB_MAX_CHARS);
+        if (!/^data:image\/(?:png|jpeg);base64,/.test(thumbSrc))
+          explain("Could not prepare a preview. Try a smaller photo.");
+        const encoded = await new Promise(resolve => output.toBlob(resolve, "image/png"));
+        if (!active(view)) return;
+        if (!encoded || encoded.type !== "image/png" || !encoded.size || encoded.size > MAX_BYTES)
+          explain("Could not encode a PNG within the Library file limit. Try a smaller photo.");
+        if (!currentLibrary(view)) explain(stale);
+        const stem = view.name.replace(/\.[^.]*$/, "").trim().slice(0, 90) || "photo";
+        const name = stem + "-rotated-" + view.turn * 90 + ".png";
+        const file = new File([encoded], name, {type:"image/png"});
+        stored = await storeBinaryAsset(file, {name, kind:"image", width, height, thumbSrc});
+        if (!active(view)) return;
+        if (!stored.metadataSaved) explain(storageError);
+        snapshot = currentLibrary(view);
+        if (!snapshot || localStorage.getItem(LIB_KEY) !== snapshot.raw) explain(stale);
+        if (snapshot.rows.length >= MAX_LIBRARY_ITEMS) explain("The Library is full. Your original is unchanged.");
+        const item = compactLibraryItem({name, src:thumbSrc, assetId:stored.assetId, kind:"image",
+          mime:file.type, size:file.size, width, height, storage:stored.storage});
+        try { localStorage.setItem(LIB_KEY, JSON.stringify([item, ...snapshot.rows])); }
+        catch { explain(storageError); }
+        committed = true;
+        view.savedId = item.id;
+        renderMediaLibraryTray();
+        renderLibrarySectionAssets();
+        renderLibrary();
+        void updateQuotaBars();
+        dialog.close();
+        notify("Rotated copy saved. The original is unchanged.");
+      } catch {
+        error = committed ? "Copy saved. Reopen Library to see it." : (error || storageError);
+      } finally {
+        output.width = output.height = 0;
+        if (stored && !committed) {
+          if (stored.metadataSaved) void deleteAssetBinary(stored.assetId);
+          else {
+            revokeObjectUrl(stored.assetId);
+            if (stored.storage === "opfs") void deleteOpfsBlob(stored.assetId + ".bin");
+          }
+        }
+        view.saving = false;
+        if (active(view)) paint(error || details(view));
+      }
+    });
+
+    return async id => {
+      if (dialog.open || current || currentSection !== "library") return;
+      const snapshot = readPhotoCopyLibrary();
+      const items = snapshot?.rows.filter(row => row?.id === id) || [];
+      const item = items.length === 1 ? items[0] : null;
+      if (!canRotateLibraryPhoto(item)) return notify("This photo is not available for rotation.");
+      const view = {id, source:JSON.stringify(item), name:String(item.name || "Saved photo"),
+        auth:authEpoch, owner:localOwnerScope(), turn:0, bitmap:null, saving:false};
+      current = view;
+      $("lib-photo-rotation-name").textContent = view.name;
+      paint("Opening the original photo…");
+      dialog.showModal();
+      cancel.focus();
+      let bitmap = null;
+      try {
+        const original = await resolveAssetBlob(item.assetId);
+        if (!active(view)) return;
+        if (!original) return paint("The original isn't saved in this browser. A preview cannot be used in its place.");
+        if (original.type !== item.mime || !original.size || original.size > PHOTO_COPY_BYTES)
+          return paint("Choose a saved PNG or JPEG of up to 20 MB.");
+        const bounds = await readPhotoDimensions(original);
+        if (!active(view)) return;
+        if (!bounds) return paint("Choose a static PNG or JPEG. Animated or damaged files cannot be rotated here.");
+        if (!boundedPhotoSize(...bounds))
+          return paint("Choose a photo up to 4,096 pixels per side and 16 million pixels in total.");
+        bitmap = await createImageBitmap(original, {imageOrientation:"from-image"});
+        if (!active(view)) return;
+        if (!boundedPhotoSize(bitmap.width, bitmap.height)) return paint("That photo is too large to rotate safely here.");
+        if (!currentLibrary(view)) return paint("The original changed. Close this editor and reopen the photo.");
+        view.bitmap = bitmap;
+        bitmap = null;
+        paintPreview(view);
+      } catch {
+        if (active(view)) {
+          view.bitmap?.close();
+          view.bitmap = null;
+          canvas.hidden = true;
+          paint("Could not open the original photo. Try another PNG or JPEG.");
+        }
+      } finally {
+        bitmap?.close();
+      }
+    };
+  }
+
   function mountLibrarySectionAssets() {
     const libSec = $("s-library");
     if (!libSec || $("lib-media-assets")) return;
@@ -2562,7 +2826,10 @@
       }
     });
 
+    const rotatePhoto = mountLibraryPhotoEditor(box);
     box.addEventListener("click", async e => {
+      const rotate = e.target.closest("[data-lib-rotate]");
+      if (rotate) { await rotatePhoto(rotate.dataset.libRotate); return; }
       const select = e.target.closest("[data-lib-select]");
       if (select && !libraryCarouselBusy) {
         const id = select.dataset.libSelect;

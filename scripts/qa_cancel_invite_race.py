@@ -41,7 +41,7 @@ try:
             still_pending=f"pending{width}@example.invalid"
             ws=rpc("POST","/api/workspaces",{"name":"QA Workspace"},token)["workspace"]["id"]
             inv=rpc("POST",f"/api/workspaces/{ws}/invite",{"email":member,"role":"editor"},token)
-            rpc("POST",f"/api/workspaces/{ws}/invite",{"email":still_pending},token)
+            second=rpc("POST",f"/api/workspaces/{ws}/invite",{"email":still_pending},token)
             ctx=browser.new_context(viewport={"width":width,"height":940},has_touch=width<500)
             calls=[]
             def local_only(route):
@@ -69,6 +69,16 @@ try:
             assert result.value.status==409
             expect(current).to_contain_text("Active")
             pending=page.locator("#team-list .item").filter(has_text=still_pending)
+            pending.get_by_role("button",name="Replace link").click()
+            expect(page.locator("#ask-msg")).to_contain_text("Replace the invitation link")
+            newer=rpc("POST",f"/api/workspaces/{ws}/invite",
+                      {"email":still_pending,"replace":True,"revision":second["invite_revision"]},token)
+            with page.expect_response(lambda response: response.url.endswith("/invite") and response.request.method=="POST") as result:
+                page.locator("#ask-ok").click()
+            assert result.value.status==409
+            current_server=rpc("GET",f"/api/workspaces/{ws}/members",token=token)
+            assert next(m for m in current_server["members"] if m["email"]==still_pending)["invite_revision"]==newer["invite_revision"]
+            expect(pending).to_contain_text("Invited")
             pending.get_by_role("button",name="Cancel invitation").click()
             with page.expect_response(lambda response: "/invitations/" in response.url and response.request.method=="DELETE") as result:
                 page.locator("#ask-ok").click()
@@ -76,7 +86,7 @@ try:
             expect(pending).to_have_count(0)
             expect(current).to_contain_text("Active")
             assert len(calls)==2 and all("/invitations/" in path for path in calls)
-            print(f"{width}: stale confirmation leaves the new Editor active, current pending invitation cancels",flush=True)
+            print(f"{width}: stale confirmation leaves the new Editor active, newer link survives stale replacement, current invite cancels",flush=True)
             ctx.close()
         browser.close()
 finally:
