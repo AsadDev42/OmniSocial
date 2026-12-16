@@ -498,7 +498,7 @@ try{
   try{storageRecoveryPending=!!localStorage.getItem("sm-save-marker");}catch{storageReadBlocked=true;}
 }
 let notes=store.get("sm-notes",{}),posts=store.get("sm-posts",[]),stats=store.get("sm-stats",[]),outreach=store.get("sm-outreach",[]),connected=store.get("sm-connected",{}),bio=store.get("sm-bio",[]),inbox=store.get("sm-inbox",[]);
-let editId=null,toastTimer=null,preEditDraft=null,editBaseline=null;
+let editId=null,toastTimer=null,preEditDraft=null,editBaseline=null,csvEditBase=null;
 let draftSaveFault=false,draftSavedAt=0,draftMediaNeedsReattach=false;
 let localMediaName="",mediaRevision=0,checkingMediaRevision=-1;
 /* Employees: team ki list is browser mein rehti hai, backend ki zarurat nahi.
@@ -800,7 +800,7 @@ function saveAll(){
 }
 function preserveFocus(fn){const a=document.activeElement;const key=a&&a.dataset?a.dataset.fkey:null;fn();
   if(key){const el=document.querySelector('[data-fkey="'+key+'"]');if(el)el.focus({preventScroll:true});}}
-function resetEditUI(){editId=null;preEditDraft=null;editBaseline=null;const c=document.getElementById("cancel-edit");if(c)c.hidden=true;
+function resetEditUI(){editId=null;preEditDraft=null;editBaseline=null;csvEditBase=null;const c=document.getElementById("cancel-edit");if(c)c.hidden=true;
   paintComposerReview();}
 function copyText(txt,msg){
   const done=()=>toast(msg),fail=()=>toast("Could not copy automatically. Select the text and copy it manually.");
@@ -2141,6 +2141,7 @@ async function addPost(){
   try{await addPostInner();}finally{addPostBusy=false;}
 }
 async function addPostInner(){
+  if(!verifyCsvEdit())return;
   const textEl=document.getElementById("p-text"),text=textEl.value; /* Cycle 32 (796) */
   const plat=document.getElementById("p-platform").value,lim=LIMITS[plat]||2200;
   if(!editId&&!document.getElementById("p-workspace").value){
@@ -2279,6 +2280,7 @@ async function addPostInner(){
       if(!(await askConfirm("Approve this team post for "+data.platform+" ("+data.account+") on "+data.date+" at "+data.time+" "+data.timezone+"? It will be Ready, not Posted.",{safeDefault:true})))return;
     }
     if(data.status==="posted"&&!keepingPosted&&!(await askConfirm(postedConfirmation(data),{safeDefault:true})))return;
+    if(!verifyCsvEdit())return;
     const btn=document.getElementById("add-post-btn");btn.disabled=true;
     try{
       const payload={platform:data.platform,account:data.account,text:data.text,comment:data.comment,
@@ -2330,6 +2332,7 @@ async function addPostInner(){
   if(cross.issues.length&&!(await askConfirm("Not queued: "+cross.issues.join("; ")+". Save "+
     (cross.copies.length?data.platform+" and the "+cross.copies.length+" eligible side destination(s)": "only "+data.platform+" "+data.account)+"?",{safeDefault:true})))return;
   if(data.status==="posted"&&!keepingPosted&&!(await askConfirm(postedConfirmation(data),{safeDefault:true})))return;
+  if(!verifyCsvEdit())return;
   const snapshot=JSON.parse(JSON.stringify(posts)),prevEdit=editId,stash=preEditDraft;
   const wasPosted=editId?(posts.find(x=>x.id===editId)||{}).status==="posted":false;
   let msg,savedId;
@@ -2370,15 +2373,54 @@ async function addPostInner(){
 function composerEditChanged(){
   return !!editId&&JSON.stringify(collectComposerDraft())!==editBaseline;
 }
-async function editPost(id){
-  const p=posts.find(x=>x.id===id);if(!p)return toast("This post no longer exists.");
+const csvQueueChanged="The queue changed. Reload and find the current draft in Queue.";
+function csvQueueMatches(raw,{allowLegacy=false}={}){
+  const current=persistedValue("sm-posts",posts);
+  if((raw??"[]")===JSON.stringify(current))return true;
+  if(!allowLegacy)return false;
+  try{
+    const stored=JSON.parse(raw??"[]");
+    const normalize=rows=>JSON.stringify(persistedValue("sm-posts",sanitizePosts(rows)));
+    return Array.isArray(stored)&&normalize(stored)===normalize(current);
+  }catch{return false;}
+}
+function csvOpenIssue(p,baseline=null){
+  if(!p||!isLocalPersonalPost(p)||p.workspace_name||p.status!=="draft")
+    return "This imported post is no longer a Personal draft. Check Queue for its current status.";
+  try{
+    if(csvQueueMatches(localStorage.getItem("sm-posts"))&&
+       (baseline===null||baseline===JSON.stringify(p)))return "";
+  }catch{/* Fail closed when current storage cannot be verified. */}
+  return csvQueueChanged;
+}
+function verifyCsvEdit(){
+  if(csvEditBase===null)return true;
+  const issue=csvOpenIssue(posts.find(p=>p.id===editId),csvEditBase);
+  if(!issue)return true;
+  fieldError(issue+" Copy any unsaved edits before reloading.");
+  return false;
+}
+async function editPost(id,{fromCsvReview=false}={}){
+  let p=posts.find(x=>x.id===id);
+  if(fromCsvReview){
+    const issue=csvOpenIssue(p);
+    if(issue)return toast(issue);
+  }
+  if(!p)return toast("This post no longer exists.");
   if(!canEditPost(p))return viewPost(p);
   if(editId===id){
+    if(fromCsvReview&&csvEditBase===null)csvEditBase=JSON.stringify(p);
     openSection("composer");document.getElementById("p-text").focus();return;
   }
   if(composerEditChanged()&&!(await askConfirm("Leave the post you are editing and open this one? Unsaved changes to the current post will be lost.",{safeDefault:true})))return;
+  if(fromCsvReview){
+    p=posts.find(x=>x.id===id);
+    const issue=csvOpenIssue(p);
+    if(issue)return toast(issue);
+  }
   if(!editId)preEditDraft=collectComposerDraft();
   fieldError("");
+  csvEditBase=fromCsvReview?JSON.stringify(p):null;
   editId=id;document.getElementById("cancel-edit").hidden=false;
   document.getElementById("add-post-btn").textContent="Save changes";
   draftMediaNeedsReattach=false;paintDraftState();
@@ -5994,7 +6036,7 @@ function parseCSV(text){
   if(cell||row.length)finishRow();
   return rows.filter(r=>r.some(c=>String(c).trim()));
 }
-function buildPostCsvReview(items){
+function buildPostCsvReview(items,saved=false){
   const section=document.createElement("section");
   section.className="csv-review";
   const heading=document.createElement("h3");
@@ -6024,6 +6066,15 @@ function buildPostCsvReview(items){
         const caption=document.createElement("p");
         caption.textContent=item.caption;
         row.append(caption);
+      }
+      if(saved && item.postId!=null){
+        const open=document.createElement("button");
+        open.type="button";
+        open.className="ghost small";
+        open.textContent="Open post";
+        open.setAttribute("aria-label","Open post from line "+item.line);
+        open.addEventListener("click",()=>editPost(item.postId,{fromCsvReview:true}));
+        row.append(open);
       }
       return row;
     }));
@@ -6070,9 +6121,11 @@ function importCSV(input,kind){
     if(kind==="posts"){
       const baseline=JSON.stringify(posts),personal=posts.filter(p=>!p.workspace_id),stage=[],firstOrder=nextOrder();
       const storedBaseline=localStorage.getItem("sm-posts"),rowReview=[];
+      if(!csvQueueMatches(storedBaseline,{allowLegacy:true}))
+        return toast("The queue changed. Reload and choose the CSV again to review a fresh import.");
       const issue=(row,result,reason)=>rowReview.push({line:row.sourceLine,result,reason});
-      function publishReview(){
-        outcome.hidden=false;outcome.replaceChildren(buildPostCsvReview(rowReview));
+      function publishReview(saved=false){
+        outcome.hidden=false;outcome.replaceChildren(buildPostCsvReview(rowReview,saved));
       }
       const postCsvKey=(platform,text,date,account,time,zone)=>{
         const instant=postDueMs({date,time,timezone:zone});
@@ -6143,6 +6196,7 @@ function importCSV(input,kind){
           result_reach:csvNum("result_reach"),result_saves:csvNum("result_saves"),result_clicks:csvNum("result_clicks"),
           workspace_id:null,workspace_name:"",server_id:null,history:[{at:karachiDate(),what:"Imported as draft"+(csvStatus38!=="draft"?" (CSV status: "+STATUS_LABEL[csvStatus38]+")":"")}],variants:csvVariants}; /* Cycle 15 (411) */
         seenCsv.add(csvKey); /* Cycle 24 (650): only stage a duplicate key after admitting a valid row. */
+        rowReview[rowReview.length-1].postId=p.id;
         stage.push(p);});
       if(stage.length){
         const title="Import "+plural(stage.length,"personal draft","personal drafts")+"? Account, date and caption should be reviewed. Nothing will be sent or marked Posted."
@@ -6158,7 +6212,7 @@ function importCSV(input,kind){
         const next=[...posts,...stage];if(!store.set("sm-posts",next))return;
         posts=next;added=stage.length;renderPosts();renderDash();
       }
-      publishReview();
+      publishReview(added>0);
     }else{
       const snap=JSON.parse(JSON.stringify(outreach)),csvBlocks=[];
       const knownBrands=new Set(outreach.map(o=>outreachKey(o.brand)));
