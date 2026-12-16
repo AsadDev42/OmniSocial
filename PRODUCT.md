@@ -75,14 +75,8 @@ copy-paste for now; direct publish will come after the BulkPublish MCP is connec
 
 **Free.** The whole product is free:
 - The tool and website are open source, MIT license (LICENSE file, GitHub repo)
-- BulkPublish's free plan is for the MCP, but its limit is clear:
-  only 3 channels can be connected and only 1 post is published per day.
-  If you need more than that, use another free MCP as a backup (Upload-Post/
-  PostFast), or the copy-paste method; no paid plan is required
-  for OmniSocial
-- No paid subscription, no credits, no hidden costs
-- If a user takes a paid plan of some service by their own choice, that is their
-  own decision, it is not needed for OmniSocial
+- OmniSocial's browser planner is free. Manual publishing does not require a third-party publishing subscription.
+- Optional provider delivery has its own quotas and charges. Upload-Post and PostFast are separate MCP services, not fallbacks in OmniSocial's scheduler. PostFast offers a trial, not a permanent free plan. See [current provider limits and setup requirements](MCP-CONNECT.md).
 
 ## Roadmap
 

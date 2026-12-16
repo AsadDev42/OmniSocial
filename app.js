@@ -206,8 +206,8 @@ const PLATFORM_DEFS=[
   "who": "u/pixel2tech",
   "handle": "Pixel2Tech",
   "color": "#ff4500",
-  "hint": "Check the subreddit rules before posting. BulkPublish support is not listed.",
-  "mcp": "Upload-Post"
+  "hint": "Post on Reddit yourself. Check the subreddit rules before posting.",
+  "mcp": "Manual only"
  },
  {
   "name": "Google Business Profile",
@@ -1050,7 +1050,7 @@ mountManualInbox();
 function dueCount(){return outreach.filter(isDue).length;}
 function setCount(id,txt){const el=document.getElementById(id);if(el)el.textContent=txt;}
 function renderNavCounts(){
-  const confirmed=backend.token?connections.filter(c=>c.status==="connected").length:0;
+  const confirmed=backend.token?connections.filter(c=>c.status==="connected"&&!isManualConnection(c.platform)).length:0;
   setCount("nav-accounts",confirmed?confirmed+" connected":"");
   const freshInbox=needsWorkspaceSetup("inbox")?0:inbox.filter(x=>x.status==="new").length;
   const ready=posts.filter(p=>p.status==="ready").length;
@@ -1361,10 +1361,11 @@ function openSection(name,{mode="push",scroll=true,queueScope=null,accountScope=
   if(name==="inbox"&&page==="entry"&&manualInboxBlock())clearBlockedInboxSurface();
   paintRouteLocks();
   if(page==="entry")paintEntry(name);
-  const hash="#"+name;
+  const queuePost=name==="queue"?(mode==="route"?queuePostFromHash(location.hash):numId(queueScope?.postId)):0;
+  const hash="#"+name+(queuePost?"?post="+queuePost:"");
   const more=document.getElementById("more-sheet");
-  if(name==="queue"&&(mode==="route"||queueScope||currentSection!=="queue")){
-    restoreQueueEntry(mode==="route"?history.state?.omniQueue:queueScope);
+  if(name==="queue"&&(mode==="route"||queueScope||currentSection!=="queue"||queueEntryPostId)){
+    restoreQueueEntry(queuePost?{postId:queuePost}:mode==="route"?history.state?.omniQueue:queueScope);
   }
   if(name==="connect")connectionScope=cleanConnectionScope(mode==="route"?history.state?.omniAccount:accountScope);
   const changeAccountScope=name==="connect"&&connectionScopeKey(connectionScope)!==connectionScopeKey(history.state?.omniAccount);
@@ -1419,6 +1420,12 @@ function openSection(name,{mode="push",scroll=true,queueScope=null,accountScope=
     if(!secEl.classList.contains("active"))return;
     window.scrollTo({top:0,behavior:"instant"});
     document.getElementById("manual-inbox-title").focus({preventScroll:true});
+  });
+  else if(page==="queue"&&queueEntryPostId)requestAnimationFrame(()=>{
+    if(currentSection==="queue"&&queueEntryPostId===queuePost){
+      window.scrollTo({top:0,behavior:"instant"});
+      document.getElementById("q-day-scope").focus({preventScroll:true});
+    }
   });
   else if(scroll)window.scrollTo({top:0,behavior:"instant"});
 }
@@ -1556,10 +1563,11 @@ function applyInviteHash(){
 }
 function followSectionLocation(force=false){
   if(applyInviteHash())return;
-  const request=location.hash.slice(1);
+  const queuePost=queuePostFromHash(location.hash),request=queuePost?"queue":location.hash.slice(1);
   const known=request==="settings"||[...document.querySelectorAll("#nav button[data-s]")].some(b=>b.dataset.s===request);
   const route=known?request:"dashboard";
-  if(force||route!==currentSection||openedSetupFor!==entryTarget()||(route==="queue"&&!queueEntryMatches(history.state?.omniQueue))||
+  const queueScope=queuePost?{postId:queuePost}:history.state?.omniQueue;
+  if(force||route!==currentSection||openedSetupFor!==entryTarget()||(route==="queue"&&!queueEntryMatches(queueScope))||
     (route==="connect"&&connectionScopeKey(connectionScope)!==connectionScopeKey(cleanConnectionScope(history.state?.omniAccount))))
     openSection(route,{mode:"route",scroll:!force});
   const more=document.getElementById("more-sheet");
@@ -1916,12 +1924,13 @@ function renderDash(){
     counts.ready?plural(counts.ready,"post ready","posts ready")+" to publish.":
     posts.length?"Queue: "+plural(posts.length,"post","posts")+". None marked ready.":
     "The queue is empty.");
+  const displayConnections=connections.filter(c=>!isManualConnection(c.platform));
   document.getElementById("dash-stats").innerHTML=`
     <div><div class="n">${counts.ready.toLocaleString("en")}</div><div class="l">${counts.ready===1?"Ready post":"Ready posts"}</div></div>
     <div class="${due?"hot":""}"><div class="n">${due.toLocaleString("en")}</div><div class="l">Follow-ups due</div></div>
     <div><div class="n">${counts.draft.toLocaleString("en")}</div><div class="l">${counts.draft===1?"Draft":"Drafts"}</div></div>
     <div><div class="n">${counts.review.toLocaleString("en")}</div><div class="l">In review</div></div>
-    <div class="${connections.some(c=>c.status==="reconnect_needed")?"hot":""}"><div class="n">${(backend.token?connections.filter(c=>c.status==="connected").length:connectedAccountCount()).toLocaleString("en")}</div><div class="l">${backend.token?(connections.some(c=>c.status==="reconnect_needed")?"Connected · reconnect needed":"Connected accounts"):"Accounts marked locally"}</div></div>`;
+    <div class="${displayConnections.some(c=>c.status==="reconnect_needed")?"hot":""}"><div class="n">${(backend.token?displayConnections.filter(c=>c.status==="connected").length:connectedAccountCount()).toLocaleString("en")}</div><div class="l">${backend.token?(displayConnections.some(c=>c.status==="reconnect_needed")?"Connected · reconnect needed":"Connected accounts"):"Accounts marked locally"}</div></div>`;
   const next=posts.filter(p=>p.status!=="posted").sort((a,b)=>(postDueMs(a)-postDueMs(b))||(a.id-b.id)).slice(0,4); /* Cycle 18 (491) + Cycle 19 (518) */
   document.getElementById("dash-next").innerHTML=next.length?next.map(p=>postHTML(p,false)).join(""):
     posts.length?'<div class="empty"><b>No open posts.</b> View the queue to find posts you’ve already published.</div>':
@@ -2031,20 +2040,23 @@ function renderBulkBar(){
     <button type="button" class="ghost small" data-act="bulkDelete" data-ev="click">Delete</button>
     <button type="button" class="plain" data-act="clearSelect" data-ev="click">Clear selection</button>`:"";
 }
-let queueShowLimit=200,queueShowSig="",queueDate="",queueEntryWorkspace=null; /* Cycle 33 (829) */
+let queueShowLimit=200,queueShowSig="",queueDate="",queueEntryWorkspace=null,queueEntryPostId=0; /* Cycle 33 (829) */
+function queuePostFromHash(hash){return numId(/^#queue\?post=([1-9][0-9]{0,15})$/.exec(hash)?.[1]);}
 function queueEntryScope(raw){
-  if(!validDate(raw?.date))return {date:"",workspace:null};
+  const postId=numId(raw?.postId);
+  if(postId)return {date:"",workspace:"personal",postId};
+  if(!validDate(raw?.date))return {date:"",workspace:null,postId:0};
   const workspace=String(raw.workspace||"");
-  return {date:raw.date,workspace:workspace==="personal"||serverId(workspace)?workspace:""};
+  return {date:raw.date,workspace:workspace==="personal"||serverId(workspace)?workspace:"",postId:0};
 }
 function queueEntryMatches(raw){
   const scope=queueEntryScope(raw);
-  return queueDate===scope.date&&queueEntryWorkspace===scope.workspace;
+  return queueDate===scope.date&&queueEntryWorkspace===scope.workspace&&queueEntryPostId===scope.postId;
 }
 function restoreQueueEntry(raw){
   const wasDated=!!queueDate;
   const scope=queueEntryScope(raw);
-  queueDate=scope.date;queueEntryWorkspace=scope.workspace;
+  queueDate=scope.date;queueEntryWorkspace=scope.workspace;queueEntryPostId=scope.postId;
   if(wasDated&&!queueDate)document.getElementById("q-workspace").value="";
 }
 function saveQueueEntry(){
@@ -2183,6 +2195,8 @@ function renderQueueAccountFilter(rows){
   return select.value;
 }
 function renderPosts(){
+  document.getElementById("s-queue").classList.toggle("queue-focused-post",!!queueEntryPostId);
+  if(queueEntryPostId){renderFocusedQueuePost();return;}
   const q=searchFold((document.getElementById("q-search").value||"").trim()); /* Cycle 26 (682) */
   const qAccount=q.replace(/^@+/,""); /* Cycle 23 (615) + Cycle 24 (640): sirf @ likhne par saari posts nahi atin */
   const f=document.getElementById("q-filter").value||"";
@@ -4277,7 +4291,8 @@ function openQueueDay(ds){
   document.getElementById("q-day-scope").focus();
 }
 function clearQueueDate(){
-  queueDate="";queueEntryWorkspace=null;saveQueueEntry();renderPosts();
+  if(queueEntryPostId)openSection("queue",{mode:"replace"});
+  else{queueDate="";queueEntryWorkspace=null;saveQueueEntry();renderPosts();}
   const input=document.getElementById("q-search");
   (input.getClientRects().length?input:document.querySelector("#s-queue .qfilter-btn")).focus();
 }
@@ -4588,7 +4603,7 @@ function connectRows(){
   if(!backend.token)Object.entries(connected).forEach(([key,marked])=>{
     if(!marked)return;
     const at=key.indexOf("|"),platform=key.slice(0,at),handle=key.slice(at+1);
-    if(!cleanConnectionScope({platform,handle})||isManualConnection(platform)||
+    if(!cleanConnectionScope({platform,handle})||(isManualConnection(platform)&&platform!=="Reddit")||
        rows.some(r=>connKey(r.platform,r.handle)===key))return;
     rows.push({platform,handle,label:platform,orphanMark:true});
   });
@@ -4695,7 +4710,7 @@ function renderConnect(){
   const need=allRows.filter(r=>connStatus(r)==="reconnect_needed").length;
   document.getElementById("connect-summary").textContent=
     (backend.token?"Server mode: a connection is marked Connected only after the provider confirms it. ":"Local mode: a local mark does not confirm a connection. Sign in to verify and save a connection. ")+
-    done+" / "+allRows.length+(backend.token?" accounts connected.":" accounts marked locally.")+(need?" "+need+" need fresh authorization.":"")+(connections.some(c=>c.expiry_state==="expiring_soon")?" Some connection tokens expire within seven days.":"")
+    done+" / "+allRows.length+(backend.token?" accounts connected.":" accounts marked locally.")+(need?" "+need+" need fresh authorization.":"")+(connections.some(c=>c.expiry_state==="expiring_soon"&&!isManualConnection(c.platform))?" Some connection tokens expire within seven days.":"")
     +(!canManage?" View only. A workspace admin or owner manages connections.":"")
     +(window._lastPublish?" Last publish: "+window._lastPublish+".":"");
   const label=CONNECTION_LABEL;
@@ -4736,7 +4751,12 @@ function renderConnect(){
     const action=(name,label,actionArgs=args)=>`<button type="button" class="plain" data-act="${name}" data-ev="click" data-args='${actionArgs}'>${label}</button>`;
     const needsReconnect=st==="pending"||st==="reconnect_needed"||
       (st==="connected"&&(c?.pending_reconnect||["expiring_soon","expired"].includes(c?.expiry_state)));
-    const acts=!canManage||st==="manual"?"":st==="local_mark"
+    // Keep old provider records removable without presenting manual routes as active.
+    const oldProvider=st==="manual"&&backend.token&&c&&c.provider!=="manual"&&c.status!=="disconnected";
+    const oldLocalMark=st==="manual"&&!backend.token&&r.platform==="Reddit"&&isMarkedLocally(r.platform,r.handle);
+    const shownProvider=st==="manual"?null:c;
+    const acts=!canManage?"":st==="manual"?(oldProvider?action("disconnectPlatform","Disconnect old connection"):
+      oldLocalMark?action("disconnectPlatform","Remove old local mark"):""):st==="local_mark"
       ? action("disconnectPlatform","Remove local mark")
       : needsReconnect
         ? action("connectPlatform",st==="pending"?"Finish verification":"Reconnect",exactArgs)+action("disconnectPlatform","Disconnect")
@@ -4751,11 +4771,11 @@ function renderConnect(){
         aria-label="${policy.paused?"Resume":"Pause"} publishing for ${esc(r.platform)} ${esc(r.handle)}">${policy.paused?"Resume":"Pause"} publishing</button>`:"";
     const head=!scope&&st!==lastGroup?`<div class="conn-group">${groupLabel[st]||esc(st)}</div>`:"";lastGroup=st;
     return head+`<div class="item"><div class="main">
-     <div class="title">${esc(accountRowName(r.label,r.handle))} <span class="meta-text">${esc(accountDisplayName(r.handle))}</span> <span class="badge ${st==="connected"?"posted":st==="reconnect_needed"?"due":"draft"}">${label[st]||esc(st)}</span>${c&&c.pending_reconnect?' <span class="badge ready">Reconnect unfinished; the previous connection is still active</span>':""}${c&&c.expiry_state==="expiring_soon"?' <span class="badge due">Token expiring</span>':""}</div>
-     <p class="meta-text connection-fact">${esc(CONNECTION_FACT[st]||CONNECTION_FACT.disconnected)}${r.orphanMark?" Not saved as an account for drafts.":""}</p>
+     <div class="title">${esc(accountRowName(r.label,r.handle))} <span class="meta-text">${esc(accountDisplayName(r.handle))}</span> <span class="badge ${st==="connected"?"posted":st==="reconnect_needed"?"due":"draft"}">${label[st]||esc(st)}</span>${shownProvider?.pending_reconnect?' <span class="badge ready">Reconnect unfinished; the previous connection is still active</span>':""}${shownProvider?.expiry_state==="expiring_soon"?' <span class="badge due">Token expiring</span>':""}</div>
+     <p class="meta-text connection-fact">${esc(CONNECTION_FACT[st]||CONNECTION_FACT.disconnected)}${r.orphanMark?" Not saved as an account for drafts.":""}${oldProvider?" An old provider record remains, but it cannot publish here.":""}</p>
      ${policy?.paused?'<p class="meta-text connection-fact">OmniSocial publishing is paused. The account stays connected.</p>':
-       c?.publishing_pause_retained?'<p class="meta-text connection-fact">Publishing stays paused. Reconnect through BulkPublish to resume.</p>':""}
-     <div class="desc">${esc(info.hint||"")} — MCP: ${esc(info.mcp||"")}${c&&c.connected_at?" — connected: "+esc(String(c.connected_at).slice(0,10)):""}${c&&c.token_expires_at?" — token expires: "+esc(String(c.token_expires_at).slice(0,10)):""}</div>
+       shownProvider?.publishing_pause_retained?'<p class="meta-text connection-fact">Publishing stays paused. Reconnect through BulkPublish to resume.</p>':""}
+     <div class="desc">${esc(info.hint||"")} — MCP: ${esc(info.mcp||"")}${shownProvider?.connected_at?" — connected: "+esc(String(shownProvider.connected_at).slice(0,10)):""}${shownProvider?.token_expires_at?" — token expires: "+esc(String(shownProvider.token_expires_at).slice(0,10)):""}</div>
    </div><div class="acts acts-center">${publishing}${acts}</div></div>`;}).join("")
     :scope?'<div class="empty"><b>This account is not in this connection list.</b> Return to Accounts or view all connections.</div>'
     :!allRows.length?'<div class="empty"><b>No connections yet.</b> '+(canManage?"Choose a platform and enter your handle.":"Ask an admin or owner to connect a channel.")+'</div>':'<div class="empty"><b>No matching accounts.</b> Change the search or select All statuses.</div>';
@@ -6855,11 +6875,11 @@ function analyticsMatcher(){
 }
 // Retain the selected key even after its last observation disappears. A stale
 // selection must never download another account. Only a user action clears it.
-function renderAnalyticsScopes(){
+function renderAnalyticsScopes(rankedPosts=[]){
   const platform=document.getElementById("a-filter").value;
   const selector=document.getElementById("a-scope");
   const groups=new Map();
-  for(const row of stats){
+  for(const row of [...rankedPosts,...stats]){
     if(platform&&row.platform!==platform)continue;
     groups.set(reportKey(row),scopeLabel(row.platform,row.account));
   }
@@ -6918,7 +6938,7 @@ function analyticsSources(rows){
   }
   return [...counts].map(([source,count])=>fmtNum(count)+" "+(/^(Manual|Provider) /.test(source)?source.toLowerCase():source)+(count===1?"":"s")).join(" · ");
 }
-function renderAnalytics(reportRows,futureCount,today,bounds){
+function renderAnalytics(reportRows,futureCount,today,bounds,hasRankedPosts){
   const matches=analyticsMatcher();
   const cardsEl=document.getElementById("an-cards"),totEl=document.getElementById("an-totals"),
         detEl=document.getElementById("an-detail"),cmpEl=document.getElementById("an-compare");
@@ -6955,7 +6975,7 @@ function renderAnalytics(reportRows,futureCount,today,bounds){
   document.getElementById("an-switcher").hidden=!data.length&&!!stats.length;
   document.querySelector("#s-analytics .an-history").hidden=!stats.length;
   totEl.hidden=!stats.length;
-  document.querySelector("#s-analytics .analytics-workbench").classList.toggle("an-start",!stats.length);
+  document.querySelector("#s-analytics .analytics-workbench").classList.toggle("an-start",!stats.length&&!hasRankedPosts);
   totEl.innerHTML=rollup.metrics.map(({label,value,reported,subjects})=>`<div><div class="n">${fmtNum(value)}</div>
     <div class="l">${label}${reported!==subjects||!reported?" · "+reported+" of "+subjects+" reported":""}</div></div>`).join("")
     +`<p>Totals use each account’s latest matching record. Reach, engagement and posts use the latest 7-day snapshots.</p>`
@@ -7342,14 +7362,110 @@ async function refreshLiveAnalyticsInner(){
   }
 }
 
+// The existing result cells cannot distinguish default zero from recorded zero.
+const RANKED_POST_METRICS=[["result_reach","Reach"],["result_saves","Saves"],["result_clicks","Clicks"]];
+let personalReportPosts=null;
+function resultHistoryEvidence(post){
+  const last=post.history?.at(-1);
+  const match=/^(?:Results recorded|Result likha): reach (\d{1,13}), saves (\d{1,13}), clicks (\d{1,13})$/.exec(last?.what||"");
+  return match&&validDate(last.at)&&RANKED_POST_METRICS.every(([field],i)=>post[field]===+match[i+1])?last.at:"";
+}
+function loadPersonalReportPosts(){
+  const scope=personalBrowserMutationScope();
+  if(!scope||storageRecoveryPending||unreadableStorage.has("sm-posts")){
+    personalReportPosts=null;return null;
+  }
+  try{
+    const raw=localStorage.getItem("sm-posts")||"[]";
+    if(personalReportPosts?.scope===scope&&personalReportPosts.raw===raw)return personalReportPosts;
+    const saved=JSON.parse(raw);
+    if(!Array.isArray(saved))return null;
+    const personal=sanitizePosts(saved).filter(p=>personalCachePost(p));
+    const ranked=personal.filter(p=>p.id&&p.status==="posted"&&validDate(p.date)&&p.account
+      &&!isPlaceholderHandle(p.account)&&!isMessageOnly(p.platform)
+      &&RANKED_POST_METRICS.some(([field])=>p[field]>0)&&resultHistoryEvidence(p));
+    return personalReportPosts={scope,raw,personal,ranked};
+  }catch{personalReportPosts=null;return null;}
+}
+function renderFocusedQueuePost(){
+  const scopeNode=document.getElementById("q-day-scope"),clear=document.getElementById("q-date-clear");
+  const target=document.getElementById("posts"),saved=loadPersonalReportPosts();
+  const source=saved?.personal.find(p=>p.id===queueEntryPostId);
+  const current=posts.find(p=>p.id===queueEntryPostId&&personalCachePost(p));
+  scopeNode.hidden=false;clear.hidden=false;clear.textContent="Show all Queue posts";
+  scopeNode.querySelector("strong").textContent="Personal post";
+  lastVisiblePostIds=new Set();
+  if(!source||!current){
+    target.innerHTML='<p class="empty">'+(saved?"This Personal post is no longer available here.":"Review browser access in Settings before opening this Personal post.")+'</p>';
+    return;
+  }
+  if(JSON.stringify(source)!==JSON.stringify(sanitizePosts([current])[0])){
+    target.innerHTML='<p class="empty">This post changed in another tab. Reload to see the latest saved version.</p>';
+    return;
+  }
+  lastVisiblePostIds.add(current.id);
+  target.innerHTML=postHTML(current,true);
+}
+function renderAnalyticsTopPosts(source,bounds,matches){
+  let section=document.getElementById("an-top-posts");
+  if(!section){
+    section=document.createElement("section");
+    section.id="an-top-posts";section.className="workspace-form-band an-top-posts";
+    section.setAttribute("aria-labelledby","an-top-posts-title");
+    section.innerHTML=`<div class="an-top-head"><div><h2 class="sectitle" id="an-top-posts-title">Top posts</h2>
+      <p class="sub">Rank Personal posts by results recorded in Queue, not live provider data.</p></div>
+      <label>Rank by<select id="an-top-metric">${RANKED_POST_METRICS.map(([field,label])=>'<option value="'+field+'">'+label+'</option>').join("")}</select></label>
+      </div><p class="an-top-scope sub" aria-live="polite"></p><div class="an-top-list"></div>`;
+    section.querySelector("select").addEventListener("change",renderStats);
+    document.getElementById("an-switcher").before(section);
+  }
+  const metric=section.querySelector("select").value,label=RANKED_POST_METRICS.find(([field])=>field===metric)?.[1];
+  const list=section.querySelector(".an-top-list"),context=section.querySelector(".an-top-scope");
+  const scope=document.getElementById("a-scope");
+  const platform=document.getElementById("a-filter").value;
+  const scopeName=analyticsPlatform?scope.selectedOptions[0]?.textContent:platform||"All accounts";
+  context.textContent=scopeName+" · Saved post dates: "+analyticsPeriod(bounds);
+  const rank=source?.ranked.filter(post=>post[metric]>0&&post.date<=bounds.to&&(!bounds.from||post.date>=bounds.from)
+    &&(!analyticsPlatform||reportKey(post)===analyticsPlatform)&&matches({...post,source:"manual"}))
+    .sort((a,b)=>b[metric]-a[metric]||b.date.localeCompare(a.date)||a.id-b.id)||[];
+  if(!rank.length){
+    const empty=!source
+      ?"Review browser access before showing Personal results."
+      :analyticsPlatform.endsWith("|")
+        ?"A platform total is not an individual post account. Choose a named account or All accounts and totals."
+        :"No current positive "+(label||"metric").toLowerCase()+" results match this report. In Queue, open a Posted Personal post’s More menu and choose Record results.";
+    list.innerHTML='<div class="empty">'+esc(empty)+' <a href="'+(source?"#queue":"#settings")+'">'+(source?"Open Queue":"Open Settings")+'</a></div>';
+    return;
+  }
+  list.innerHTML='<ol>'+rank.slice(0,10).map(post=>{
+    const thumbnail=post.media?.startsWith("data:image/")?post.media:"";
+    const caption=effectiveVariant(post),short=sliceChars(caption,132)+(charCount(caption)>132?"…":"");
+    const number=post[metric];
+    return `<li class="an-top-item">${thumbnail?'<img src="'+esc(thumbnail)+'" alt="" loading="lazy">':""}<div class="an-top-post">
+      <p class="an-top-caption">${esc(short)}</p>
+      <p class="meta-text">${esc(post.platform+" · "+post.account+" · "+post.date)}</p>
+      <p class="meta-text">Recorded in Queue · ${esc(resultHistoryEvidence(post))}${!thumbnail&&(post.media||post.media_items?.length)?" · Media in Queue":""}</p>
+    </div><div class="an-top-score">
+      <strong>${fmtNum(number)} <span>${esc(label.toLowerCase())}</span></strong>
+      <a class="ghost small" href="#queue?post=${post.id}" aria-label="Open in Queue: ${esc(sliceChars(caption,64))}">Open in Queue</a>
+    </div></li>`;
+  }).join("")+'</ol>'+(rank.length>10?'<p class="sub">Showing 10 of '+fmtNum(rank.length)+' matching posts.</p>':"")
+    +'<p class="hintline">Only positive recorded values are ranked. An older result is excluded after a post is edited; review and record it again in Queue. These are separate from account exports.</p>';
+}
+window.addEventListener("storage",event=>{
+  if(event.key!==null&&!["sm-posts","sm-backend","sm-local-owner","sm-save-marker"].includes(event.key))return;
+  if(currentSection==="analytics"&&document.getElementById("s-analytics").classList.contains("active"))renderStats();
+  if(currentSection==="queue"&&queueEntryPostId)renderPosts();
+});
 function renderStats(){
-  const el=document.getElementById("stats");
-  renderAnalyticsScopes();
+  const el=document.getElementById("stats"),reportPosts=loadPersonalReportPosts();
+  renderAnalyticsScopes(reportPosts?.ranked);
   const today=karachiDate(),bounds=analyticsDateBounds(today),matches=analyticsMatcher();
+  renderAnalyticsTopPosts(reportPosts,bounds,matches);
   const rows=matchingAnalyticsRecords(bounds);
   const future=stats.map((s,idx)=>({s,idx})).filter(({s})=>s.date>today&&matches(s)
     &&(!analyticsPlatform||reportKey(s)===analyticsPlatform));
-  renderAnalytics(rows,future.length,today,bounds);
+  renderAnalytics(rows,future.length,today,bounds,!!reportPosts?.ranked.length);
   const exportButton=document.querySelector('[data-act="exportAnalyticsCSV"]');
   if(exportButton){
     exportButton.disabled=!rows.length;
