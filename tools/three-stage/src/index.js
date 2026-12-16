@@ -335,7 +335,15 @@ function initHeroBackdrop(canvas) {
     targetPy = 0;
   }
 
-  const ro = new ResizeObserver(resize);
+  let resizeRaf = 0;
+  const scheduleResize = () => {
+    if (disposed || resizeRaf) return;
+    resizeRaf = window.requestAnimationFrame(() => {
+      resizeRaf = 0;
+      resize();
+    });
+  };
+  const ro = new ResizeObserver(scheduleResize);
   ro.observe(host);
 
   const io = new IntersectionObserver(
@@ -382,6 +390,7 @@ function initHeroBackdrop(canvas) {
     if (disposed) return;
     disposed = true;
     if (rafId) window.cancelAnimationFrame(rafId);
+    if (resizeRaf) window.cancelAnimationFrame(resizeRaf);
     ro.disconnect();
     io.disconnect();
     mo.disconnect();
@@ -391,11 +400,28 @@ function initHeroBackdrop(canvas) {
     if (reducedQuery.removeEventListener) reducedQuery.removeEventListener('change', onQueryChange);
     if (desktopQuery.removeEventListener) desktopQuery.removeEventListener('change', onQueryChange);
     canvas.removeEventListener('webglcontextlost', onContextLost);
+    window.removeEventListener('pagehide', onPageHide);
+    window.removeEventListener('pageshow', onPageShow);
     disposeObjectTree(scene);
     renderer.dispose();
   }
 
-  window.addEventListener('pagehide', cleanup, { once: true });
+  function onPageHide(e) {
+    if (e && e.persisted) {
+      if (rafId) { window.cancelAnimationFrame(rafId); rafId = 0; }
+      return;
+    }
+    cleanup();
+  }
+  function onPageShow(e) {
+    if (e && e.persisted && !disposed && inView) {
+      scheduleResize();
+      kick();
+    }
+  }
+
+  window.addEventListener('pagehide', onPageHide);
+  window.addEventListener('pageshow', onPageShow);
   resize();
   applyTheme();
   canvas.dataset.ready = 'true';
@@ -1062,7 +1088,15 @@ function initStudioStage(root) {
   };
   if (toggleBtn) toggleBtn.addEventListener('click', onToggle);
 
-  const ro = new ResizeObserver(resize);
+  let resizeRaf = 0;
+  const scheduleResize = () => {
+    if (disposed || resizeRaf) return;
+    resizeRaf = window.requestAnimationFrame(() => {
+      resizeRaf = 0;
+      resize();
+    });
+  };
+  const ro = new ResizeObserver(scheduleResize);
   ro.observe(viewport);
 
   const io = new IntersectionObserver(
@@ -1109,6 +1143,7 @@ function initStudioStage(root) {
     if (disposed) return;
     disposed = true;
     if (rafId) window.cancelAnimationFrame(rafId);
+    if (resizeRaf) window.cancelAnimationFrame(resizeRaf);
     ro.disconnect();
     io.disconnect();
     mo.disconnect();
@@ -1122,11 +1157,28 @@ function initStudioStage(root) {
     document.removeEventListener('visibilitychange', onVisibility);
     if (reducedQuery.removeEventListener) reducedQuery.removeEventListener('change', onReducedChange);
     canvas.removeEventListener('webglcontextlost', onContextLost);
+    window.removeEventListener('pagehide', onPageHide);
+    window.removeEventListener('pageshow', onPageShow);
     disposeObjectTree(scene);
     renderer.dispose();
   }
 
-  window.addEventListener('pagehide', cleanup, { once: true });
+  function onPageHide(e) {
+    if (e && e.persisted) {
+      if (rafId) { window.cancelAnimationFrame(rafId); rafId = 0; }
+      return;
+    }
+    cleanup();
+  }
+  function onPageShow(e) {
+    if (e && e.persisted && !disposed) {
+      scheduleResize();
+      if (inView && !paused) kick();
+    }
+  }
+
+  window.addEventListener('pagehide', onPageHide);
+  window.addEventListener('pageshow', onPageShow);
 
   applyTheme();
   updatePauseButton();

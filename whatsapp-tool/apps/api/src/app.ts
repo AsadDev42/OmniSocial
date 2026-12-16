@@ -106,8 +106,13 @@ export function buildApp(deps: AppDeps): BuiltApp {
   // verification needs the exact bytes Meta signed.
   app.use(securityHeaders(deps.config.isProduction));
   // Behind a host's load balancer the real client address comes in
-  // X-Forwarded-For; without this every visitor shares one rate-limit bucket.
-  if (deps.config.isProduction) app.set("trust proxy", 1);
+  // X-Forwarded-For; respect explicit TRUST_PROXY when set, defaulting off unless opted in or hosted.
+  const trustProxyEnv = process.env.TRUST_PROXY?.trim().toLowerCase();
+  if (trustProxyEnv === "1" || trustProxyEnv === "true") {
+    app.set("trust proxy", 1);
+  } else if (trustProxyEnv === undefined && deps.config.isProduction && process.env.PORT !== undefined && process.env.TRUST_PROXY !== "0") {
+    app.set("trust proxy", 1);
+  }
   app.use(requestLog());
   app.use(statusCors());
   // Hosted as one app: the dashboard calls /api/..., the API serves plain routes.
@@ -277,7 +282,7 @@ export function buildApp(deps: AppDeps): BuiltApp {
   app.use("/auth/login", loginLimiter);
   app.use("/auth", authRouter(auth, deps.repos));
   app.use("/webhooks", webhookLimiter);
-  app.use(whatsappRouter(whatsapp, inbox)); // serves /webhooks/whatsapp
+  app.use(whatsappRouter(whatsapp, inbox, deps.config.isProduction)); // serves /webhooks/whatsapp
   app.use("/internal/omni-inbox", apiLimiter, omniInboxRouter(deps.repos, process.env, inbox));
   app.use("/inbox", apiLimiter, inboxRouter(auth, inbox));
   app.use("/store", apiLimiter, storeRouter(auth, store, deps.config, deps.repos));

@@ -934,7 +934,7 @@ async function runOnce(db, env = process.env, now = new Date()) {
       const detail = `Scheduler error: ${sliceGraphemes(e.message, 400)}`; // Cycle 23 (607)
       if (queueId !== null) {
         try {
-          db.prepare("UPDATE publish_queue SET state = 'failed', detail = ?, processed_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ?")
+          db.prepare("UPDATE publish_queue SET state = 'failed', detail = CASE WHEN COALESCE(detail, '') LIKE 'delivery-verification-required:%' THEN detail ELSE ? END, processed_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ? AND state = 'queued'")
             .run(detail, queueId);
         } catch { /* queue update bhi na ho to result mein report ho jayega */ }
       }

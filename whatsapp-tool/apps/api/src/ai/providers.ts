@@ -16,6 +16,7 @@
 // trusted blindly (see grounding.ts for the validation layer).
 
 import type { AppConfig } from "../config/env";
+import { createSafeFetch } from "../lib/safe-fetch";
 
 /** Returned by a chat model when the store context cannot answer safely. */
 export const HANDOVER_TOKEN = "HANDOVER";
@@ -376,11 +377,17 @@ export class HttpAiProviders
 
   constructor(
     private readonly config: AppConfig,
-    fetchFn: FetchLike = fetch as unknown as FetchLike,
+    fetchFn?: FetchLike,
   ) {
     this.baseUrl = config.ai.apiBaseUrl.replace(/\/+$/, "");
     this.apiKey = config.ai.apiKey;
-    this.fetchFn = fetchFn;
+    this.fetchFn =
+      fetchFn ??
+      createSafeFetch({
+        allowPrivateHosts: config.store.allowPrivateHosts ?? false,
+        timeoutMs: 30_000,
+        maxBytes: Math.max(5 * 1024 * 1024, config.hardening.mediaMaxBytes),
+      });
   }
 
   private async request(path: string, init: { method?: string; body?: string | FormData }): Promise<{

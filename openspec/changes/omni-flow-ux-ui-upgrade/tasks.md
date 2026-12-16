@@ -13,7 +13,7 @@
 - [x] Update `tools/ui/layout.css` for `#toast`, `.empty`, `#s-entry`, `#s-dashboard`, `#s-composer`, `#s-queue`, `#s-outreach`, and website Bento/stepper/CTA styles; rebuild `shadcn.css` via `npm run build --prefix tools/ui`.
 - [x] Update `app.js` for interactive Overview onboarding steps and live `Post status` numeric count badges.
 - [x] Update `workspace.js` for progressive `#s-entry` capability checkmarks and Compose 1-click quick platform pills synced to `#p-platform`.
-- [x] Bump `sw.js` cache to `omnisocial-v41-r187` and extend `backend/test/website-threejs.test.js`.
+- [x] Bump `sw.js` cache to `omnisocial-v41-r188` and extend `backend/test/website-threejs.test.js`.
 
 ## 4. Verification, Visual Finish Gate & Live Deployment
 - [x] Run `npm test --prefix backend` (585+ tests PASS) and `python scripts/qa_approved_identity.py` (PASS).
