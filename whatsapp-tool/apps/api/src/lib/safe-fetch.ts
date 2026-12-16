@@ -132,13 +132,13 @@ export async function assertSafeUrl(url: URL, lookupFn: LookupFn, allowPrivateHo
   }
 }
 
-async function readLimited(res: Response, maxBytes: number): Promise<string> {
+async function readLimitedBytes(res: Response, maxBytes: number): Promise<Buffer> {
   const declared = Number(res.headers.get("content-length") ?? 0);
   if (declared > maxBytes) {
     await res.body?.cancel().catch(() => undefined);
-    throw new RemoteFetchError("too_large", "The store's response is too large to import");
+    throw new RemoteFetchError("too_large", "The remote response is too large");
   }
-  if (!res.body) return "";
+  if (!res.body) return Buffer.alloc(0);
   const reader = res.body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
@@ -148,12 +148,24 @@ async function readLimited(res: Response, maxBytes: number): Promise<string> {
     total += value.byteLength;
     if (total > maxBytes) {
       await reader.cancel().catch(() => undefined);
-      throw new RemoteFetchError("too_large", "The store's response is too large to import");
+      throw new RemoteFetchError("too_large", "The remote response is too large");
     }
     chunks.push(value);
   }
-  return Buffer.concat(chunks).toString("utf8");
+  return Buffer.concat(chunks);
 }
+
+export type SafeFetchLike = (
+  url: string,
+  init?: { method?: string; headers?: Record<string, string>; body?: string | FormData },
+) => Promise<{
+  ok: boolean;
+  status: number;
+  headers: Headers;
+  text(): Promise<string>;
+  json(): Promise<unknown>;
+  arrayBuffer(): Promise<ArrayBuffer>;
+}>;
 
 export interface SafeFetchOptions {
   /** Skip the private-network check (local development only). */
@@ -168,7 +180,7 @@ export interface SafeFetchOptions {
   fetchImpl?: typeof fetch;
 }
 
-export function createSafeFetch(options: SafeFetchOptions = {}): FetchLike {
+export function createSafeFetch(options: SafeFetchOptions = {}): SafeFetchLike {
   const {
     allowPrivateHosts = false,
     timeoutMs = 10_000,
@@ -238,9 +250,9 @@ export function createSafeFetch(options: SafeFetchOptions = {}): FetchLike {
         }
         continue;
       }
-      let text: string;
+      let bytes: Buffer;
       try {
-        text = await readLimited(res, maxBytes);
+        bytes = await readLimitedBytes(res, maxBytes);
       } catch (err) {
         if (err instanceof RemoteFetchError) throw err;
         throw new RemoteFetchError("unreachable", `Could not read the response from ${current.hostname}`);
@@ -249,8 +261,9 @@ export function createSafeFetch(options: SafeFetchOptions = {}): FetchLike {
         ok: res.ok,
         status: res.status,
         headers: res.headers,
-        text: async () => text,
-        json: async () => JSON.parse(text) as unknown,
+        text: async () => bytes.toString("utf8"),
+        json: async () => JSON.parse(bytes.toString("utf8")) as unknown,
+        arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
       };
     }
   };

@@ -352,7 +352,8 @@
       return chars.toUpperCase();
     };
 
-    const previewCsp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src https: data:;">`;
+    const previewStyleSrc = /^https?:\/\//i.test(cssHref) ? cssHref : "'self'";
+    const previewCsp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${escH(previewStyleSrc)}; img-src https: data:;">`;
 
     if (pg.mode === "code") {
       if (forExport) {
@@ -1158,7 +1159,7 @@
     mount();
     load();
     const navCount = $("nav-sites");
-    if (navCount) navCount.textContent = projects.length ? String(projects.length) : "";
+    if (navCount) navCount.textContent = (siteSnapshot && projects.length) ? String(projects.length) : "";
     const proj = currentProject(), pg = currentPage();
     if (!proj || !pg || !$("site-editor-pane")) return;
 

@@ -81,11 +81,11 @@
       </div>
       <div class="wa-inbox-grid" id="wa-inbox-grid" hidden>
         <section aria-labelledby="wa-inbox-list-title">
-          <h4 id="wa-inbox-list-title">Conversations</h4>
+          <h3 id="wa-inbox-list-title">Conversations</h3>
           <ul id="wa-inbox-list" class="wa-inbox-list"></ul>
         </section>
         <section aria-labelledby="wa-inbox-thread-title">
-          <h4 id="wa-inbox-thread-title" tabindex="-1">Conversation</h4>
+          <h3 id="wa-inbox-thread-title" tabindex="-1">Conversation</h3>
           <div class="wa-thread-bar" id="wa-thread-bar" hidden>
             <label>Assigned to <select id="wa-assign-select" aria-label="Assign conversation to teammate"></select></label>
             <span id="wa-bot-badge"></span>

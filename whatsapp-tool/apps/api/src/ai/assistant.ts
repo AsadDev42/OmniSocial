@@ -628,17 +628,25 @@ export class AssistantService {
     }
     let toSend = draft;
     if (editedText !== undefined && editedText.trim() !== "" && editedText.trim() !== draft.text) {
-      // The owner is the authority on their own edit; the firewall re-runs
-      // so the flags on record reflect the text that actually goes out.
-      const question = draft.transcript ?? "";
-      const context = question
-        ? await this.buildContext({ id: draft.conversationId, waId: draft.waId } as Conversation, question)
-        : null;
+      // The owner is the authority on their own edit; the firewall re-runs across
+      // all draft kinds (text, voice, photo) so the flags on record always reflect
+      // the text that actually goes out.
+      await this.ensureKnowledge();
+      let originalQuestion = draft.transcript ?? "";
+      if (!originalQuestion && draft.inReplyToMessageId) {
+        const inbound = await this.deps.repos.messages.findById(draft.inReplyToMessageId);
+        if (inbound?.body) originalQuestion = inbound.body;
+      }
+      const query = [originalQuestion, editedText.trim()].filter(Boolean).join(" ");
+      const context = await this.buildContext(
+        { id: draft.conversationId, waId: draft.waId } as Conversation,
+        query,
+      );
       toSend = {
         ...draft,
         text: editedText.trim(),
         edited: true,
-        groundingFlags: context ? validateGrounding(editedText.trim(), context.contextText) : draft.groundingFlags,
+        groundingFlags: validateGrounding(editedText.trim(), context.contextText),
         updatedAt: new Date().toISOString(),
       };
       await this.deps.repos.drafts.save(toSend);

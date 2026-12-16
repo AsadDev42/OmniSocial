@@ -12,15 +12,22 @@ function snapshotDigest(rows) {
 }
 
 function reportMetrics(rows) {
-  // Use each series' newest observation regardless of report sort. For equal
-  // dates the query supplied the newest id first. Don't sum overlapping totals.
+  // Use each series' newest observation regardless of report sort. When two
+  // observations share a date, prefer the highest numeric id (falling back to
+  // first-seen order when id is absent). Normalize handles before excluding
+  // overlapping platform totals so whitespace or bare "@" never double-counts.
   const latest = new Map(), named = new Set();
   for (const row of rows) {
-    const key = row.platform + '\n' + normalizeHandle(row.account);
-    if (row.account) named.add(row.platform);
-    if (!latest.has(key) || latest.get(key).date < row.date) latest.set(key,row);
+    const handle = normalizeHandle(row.account);
+    const key = row.platform + '\n' + handle;
+    if (handle) named.add(row.platform);
+    const prev = latest.get(key);
+    const newerDate = !prev || prev.date < row.date;
+    const sameDateNewerId = prev && prev.date === row.date
+      && Number.isFinite(row.id) && Number.isFinite(prev.id) && row.id > prev.id;
+    if (newerDate || sameDateNewerId) latest.set(key, row);
   }
-  const included = [...latest.values()].filter(r => r.account || !named.has(r.platform));
+  const included = [...latest.values()].filter(r => normalizeHandle(r.account) || !named.has(r.platform));
   return {
     metrics: METRICS.map(([key,label]) => {
       const recorded = included.filter(r => r[key] != null);

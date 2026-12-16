@@ -38,8 +38,8 @@
 <link rel="stylesheet" href="../design-tokens.css">
 <link rel="stylesheet" href="../preview.css">
 <link rel="stylesheet" href="website.css">
-<link rel="stylesheet" href="editorial.css">
 <link rel="stylesheet" href="../shadcn.css">
+<link rel="stylesheet" href="editorial.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -93,6 +93,31 @@
     <div class="chapter-content">
     <div class="body">
       <p>The browser version helps you prepare, preview, and copy posts. Direct publishing requires a separately configured backend and a supported, connected provider. This release has not verified a live publishing account end to end. Before choosing delivery, check that you can complete each step below.</p>
+    </div>
+    <div class="pub-route-strip" aria-label="Publishing route overview">
+      <div class="pub-route-card">
+        <strong>Optional connector adapters</strong>
+        <div class="pub-route-logos">
+          <span class="pub-route-pill"><svg class="pf-icon pf-c-bluesky" width="14" height="14" aria-hidden="true" focusable="false"><use href="platform-icons.svg#bluesky"/></svg>Bluesky</span>
+          <span class="pub-route-pill"><svg class="pf-icon pf-c-mastodon" width="14" height="14" aria-hidden="true" focusable="false"><use href="platform-icons.svg#mastodon"/></svg>Mastodon</span>
+          <span class="pub-route-pill"><svg class="pf-icon pf-c-telegram" width="14" height="14" aria-hidden="true" focusable="false"><use href="platform-icons.svg#telegram"/></svg>Telegram</span>
+          <span class="pub-route-pill"><svg class="pf-icon pf-c-discord" width="14" height="14" aria-hidden="true" focusable="false"><use href="platform-icons.svg#discord"/></svg>Discord</span>
+        </div>
+      </div>
+      <div class="pub-route-card">
+        <strong>Manual by default</strong>
+        <div class="pub-route-logos">
+          <span class="pub-route-pill"><svg class="pf-icon pf-c-facebook" width="14" height="14" aria-hidden="true" focusable="false"><use href="platform-icons.svg#facebook"/></svg>Groups</span>
+          <span class="pub-route-pill"><svg class="pf-icon pf-c-reddit" width="14" height="14" aria-hidden="true" focusable="false"><use href="platform-icons.svg#reddit"/></svg>Reddit</span>
+          <span class="pub-route-pill"><svg class="pf-icon pf-c-x" width="13" height="13" aria-hidden="true" focusable="false"><use href="platform-icons.svg#x"/></svg>X</span>
+        </div>
+      </div>
+      <div class="pub-route-card">
+        <strong>Separate messaging</strong>
+        <div class="pub-route-logos">
+          <span class="pub-route-pill"><svg class="pf-icon pf-c-whatsapp" width="14" height="14" aria-hidden="true" focusable="false"><use href="platform-icons.svg#whatsapp"/></svg>WhatsApp Business</span>
+        </div>
+      </div>
     </div>
     <ol class="steps">
       <li><b>Check the route for your account.</b> The repository includes connector code for Bluesky, Mastodon, Telegram channels and Discord webhooks. It does not switch on automatic delivery in the browser. Check provider support and pricing before signing up for any paid service.</li>

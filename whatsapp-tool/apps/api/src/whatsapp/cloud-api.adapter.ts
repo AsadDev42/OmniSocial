@@ -61,7 +61,8 @@ export class CloudApiAdapter implements WhatsAppAdapter {
   private async graphJson<T>(url: string, init: RequestInit): Promise<T> {
     const res = await this.fetchFn(url, {
       ...init,
-      signal: init.signal ?? AbortSignal.timeout(15_000),
+      redirect: "error",
+      signal: init.signal ?? AbortSignal.timeout(20_000),
     });
     const body = (await res.json().catch(() => ({}))) as T & GraphErrorBody;
     if (!res.ok) {

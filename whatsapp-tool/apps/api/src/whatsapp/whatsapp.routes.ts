@@ -10,7 +10,7 @@ import { Router } from "express";
 import type { WhatsAppAdapter } from "./whatsapp.adapter";
 import type { InboxService } from "../inbox/inbox.service";
 
-export function whatsappRouter(adapter: WhatsAppAdapter, inbox?: InboxService): Router {
+export function whatsappRouter(adapter: WhatsAppAdapter, inbox?: InboxService, isProduction = false): Router {
   const router = Router();
 
   router.get("/webhooks/whatsapp", (req, res) => {
@@ -26,6 +26,10 @@ export function whatsappRouter(adapter: WhatsAppAdapter, inbox?: InboxService): 
   });
 
   router.post("/webhooks/whatsapp", async (req, res) => {
+    if (isProduction && adapter.name === "stub") {
+      res.status(401).json({ error: { code: "bad_signature", message: "WhatsApp Cloud API is not configured" } });
+      return;
+    }
     const raw = (req as unknown as { rawBody?: Buffer }).rawBody ?? Buffer.from(JSON.stringify(req.body ?? {}));
     if (!adapter.verifySignature(raw, req.header("x-hub-signature-256"))) {
       res.status(401).json({ error: { code: "bad_signature", message: "Invalid webhook signature" } });

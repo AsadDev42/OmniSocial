@@ -952,7 +952,7 @@ async function runOnce(db, env = process.env, now = new Date()) {
           db.prepare(
             `UPDATE publish_queue
              SET state = 'failed',
-                 detail = CASE WHEN detail LIKE '${VERIFY_DELIVERY_PREFIX}%' THEN detail ELSE ? END,
+                 detail = CASE WHEN COALESCE(detail, '') LIKE '${VERIFY_DELIVERY_PREFIX}%' THEN detail ELSE ? END,
                  processed_at = strftime('%Y-%m-%d %H:%M:%f', 'now')
              WHERE id = ? AND state = 'queued'`
           ).run(detail, queueId);

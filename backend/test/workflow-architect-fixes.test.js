@@ -558,7 +558,7 @@ test('WF-D2: frontend modules enforce storage integrity, baseline sync, and SPA 
   // app.js workflow guards
   assert.match(appJs, /window\.recordBackupBaselineKey\s*=\s*recordBackupBaselineKey/);
   assert.match(appJs, /toast\("An update is available\. Refresh this page\.",\s*\(\)\s*=>\s*location\.reload\(\),\s*"Refresh"\)/);
-  assert.match(appJs, /res\.status===401&&requestToken&&requestToken===backend\.token&&url===\(backend\.url\|\|""\)\.trim\(\)\.replace\(\/\\\/\$\/,""\)/);
+  assert.match(appJs, /const currentUrl=\(backend\.url\|\|""\)\.trim\(\)\.replace\(\/\\\/\$\/,""\);[\s\S]*?res\.status===401&&requestToken&&requestToken===backend\.token&&url===currentUrl/);
   assert.match(appJs, /let shareCtx=null,shareLoadSeq=0;/);
   assert.match(appJs, /actionId==="delete-account-btn"[\s\S]*?beStatus\("Account removed\. Personal records remain on this device\."\)/);
   assert.doesNotMatch(appJs, /actionId==="delete-account-btn"[\s\S]{0,600}backendLogout\(\)/, 'delete-account-btn must not call backendLogout() after account deletion');

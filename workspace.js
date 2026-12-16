@@ -83,11 +83,11 @@ window.OmniTasks = (() => {
       ["Compare", "#comp-filter-plat", "Compare competitors", "side by side"],
       ["Sources", "#comp-wiki-date", "Wikipedia page views"],
       ["Bluesky", "#comp-bsky-handle", "Bluesky public profile"],
-      ["Notes", ".mod-card-head:has(+ #comp-list) h3", "Tracked competitors and notes"]
+      ["Notes", ".mod-card-head:has(+ #comp-list) :is(h2,h3)", "Tracked competitors and notes"]
     ],
     campaigns: [
       ["New draft", "#cm-name", "New ad campaign draft"],
-      ["Preview", ".mod-card-head:has(+ #camp-ad-preview) h3", "Preview ad"],
+      ["Preview", ".mod-card-head:has(+ #camp-ad-preview) :is(h2,h3)", "Preview ad"],
       ["Results", "#camp-results-title", "Campaign results"]
     ],
     sites: [
@@ -199,4 +199,96 @@ window.OmniTasks = (() => {
   }
   document.addEventListener("DOMContentLoaded", () => mount(document.querySelector(".section.active")?.id.slice(2)));
   return {mount, commands};
+})();
+
+/* Progressive workspace ergonomics: Entry capability highlights & Compose 1-click platform bar. */
+(() => {
+  function mountEntryChecks() {
+    const localCard = document.getElementById("entry-local");
+    const cards = document.querySelectorAll("#s-entry .entry-path");
+    const specs = [
+      {
+        card: localCard,
+        items: [
+          "Instant start — no sign-in needed",
+          "Calendar, queue and 19 channel previews",
+          "Drafts stay private in this browser"
+        ]
+      },
+      {
+        card: [...cards].find(c => c !== localCard),
+        items: [
+          "Shared workspaces, roles and review links",
+          "Sync drafts across signed-in devices",
+          "Optional delivery with a verified provider"
+        ]
+      }
+    ];
+    for (const { card, items } of specs) {
+      if (!card || card.querySelector(".entry-checks")) continue;
+      const copyWrap = card.querySelector("div:has(h2)");
+      if (!copyWrap) continue;
+      const ul = document.createElement("ul");
+      ul.className = "entry-checks";
+      for (const text of items) {
+        const li = document.createElement("li");
+        li.textContent = text;
+        ul.append(li);
+      }
+      copyWrap.append(ul);
+    }
+  }
+
+  function mountComposerQuickPlatforms() {
+    const dest = document.querySelector("#s-composer .post-destination");
+    const select = document.getElementById("p-platform");
+    if (!dest || !select || dest.querySelector(".composer-quick-platforms")) return;
+    const quick = [
+      ["Instagram", "Instagram"],
+      ["LinkedIn Profile", "LinkedIn"],
+      ["X (Twitter)", "X"],
+      ["TikTok", "TikTok"],
+      ["YouTube", "YouTube"],
+      ["Threads", "Threads"]
+    ];
+    const bar = document.createElement("div");
+    bar.className = "composer-quick-platforms";
+    bar.setAttribute("role", "group");
+    bar.setAttribute("aria-label", "Quick platform switcher");
+    const buttons = quick.map(([value, label]) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.dataset.composerQuick = value;
+      btn.textContent = label;
+      btn.setAttribute("aria-pressed", String(select.value === value));
+      btn.addEventListener("click", () => {
+        if (![...select.options].some(o => o.value === value)) return;
+        select.value = value;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+        sync();
+      });
+      bar.append(btn);
+      return btn;
+    });
+    const sync = () => {
+      for (const btn of buttons) {
+        btn.setAttribute("aria-pressed", String(select.value === btn.dataset.composerQuick));
+      }
+    };
+    select.addEventListener("change", sync);
+    select.addEventListener("destinationchange", sync);
+    dest.prepend(bar);
+    sync();
+  }
+
+  function initErgonomics() {
+    mountEntryChecks();
+    mountComposerQuickPlatforms();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initErgonomics, { once: true });
+  } else {
+    initErgonomics();
+  }
 })();

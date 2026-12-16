@@ -39,7 +39,10 @@ export class StubWhatsAppAdapter implements WhatsAppAdapter {
    * and every verification attempt is rejected, exactly like the Cloud
    * adapter behaves without a token.
    */
-  constructor(private readonly verifyToken: string = "") {}
+  constructor(
+    private readonly verifyToken: string = "",
+    private readonly isProduction: boolean = false,
+  ) {}
 
   setMediaFixture(mediaId: string, buffer: Buffer, mimeType: string): void {
     this.mediaFixtures.set(mediaId, { buffer, mimeType });
@@ -121,7 +124,7 @@ export class StubWhatsAppAdapter implements WhatsAppAdapter {
   }
 
   verifySignature(_rawBody: Buffer, _signatureHeader: string | undefined): boolean {
-    return true;
+    return !this.isProduction;
   }
 
   parseInbound(payload: unknown): InboundMessageEvent[] {

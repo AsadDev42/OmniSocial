@@ -34,7 +34,7 @@ function ConnectionRow({ label, value, good }: { label: string; value: string; g
   );
 }
 
-export function Dashboard() {
+export function Dashboard({ onUnauthorized }: { onUnauthorized?: () => void }) {
   const [metrics, setMetrics] = useState<MetricsResponse | null>(null);
   const [readiness, setReadiness] = useState<ReadinessResponse | null>(null);
   const [audit, setAudit] = useState<AuditLogEntry[]>([]);
@@ -48,9 +48,13 @@ export function Dashboard() {
       setAudit(a);
       setError(null);
     } catch (err) {
+      if (err instanceof ApiError && err.status === 401 && onUnauthorized) {
+        onUnauthorized();
+        return;
+      }
       setError(err instanceof ApiError ? err.message : "Could not load the dashboard.");
     }
-  }, []);
+  }, [onUnauthorized]);
 
   useEffect(() => {
     void load();
