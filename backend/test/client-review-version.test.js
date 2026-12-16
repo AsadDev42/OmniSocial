@@ -83,7 +83,9 @@ test('feedback binds to effective content and Carousel revisions, not queue stat
   const client=await req('POST',initial.link+'/comment',{decision:'approve',body:'Approved prior version'});
   assert.equal(client.body.approved_applied,false);
   assert.equal(client.body.post_status,'review');
-  const approved=await req('POST',post+'/review-decision',{decision:'approve'},owner);
+  const reviewDecisionVersion=(await req('GET','/api/posts?status=review',undefined,owner))
+    .body.posts.find(row=>row.id===Number(post.split('/').at(-1))).review_decision_version;
+  const approved=await req('POST',post+'/review-decision',{decision:'approve',review_decision_version:reviewDecisionVersion},owner);
   assert.equal(approved.status,200,JSON.stringify(approved.body));
   await inspect();
   // Changes to an unused platform variant and internal result counters do not

@@ -3087,6 +3087,7 @@ async function addPostInner(){
       postIdem={key:"",fingerprint:""};
       const localData=Object.assign({},data,{server_id:saved.id,workspace_id:saved.workspace_id||null,
         workspace_name:wsObj?wsObj.name:(saved.workspace_id?data.workspace_name:""),assignee_member_id:serverId(saved.assignee_member_id)||null,
+        review_decision_version:undefined,
         author_id:serverId(saved.author_id)||editingPost?.author_id||sessionUserId,user_id:serverId(saved.user_id)||editingPost?.user_id||sessionUserId});
       if(saveScope!==personalSyncScope()){
         toast("The server saved the post before your session changed. Reopen the original workspace to review it.");
@@ -3113,6 +3114,7 @@ async function addPostInner(){
       const teamRestored=restoreStashOrClear(teamStash,{persist:false});
       renderPosts();renderDash();
       const reviewSaved=wsId&&data.status==="review";
+      if(reviewSaved)mergeTeamPosts(); // Pair the next review token with the exact server row, not submitted form data.
       if(startTeamCarousel&&saveScope===personalSyncScope()&&currentSection==="composer"){
         openSection("queue");
         const selector='#posts [data-post-id="'+numId(localPost.id)+'"] button[data-act="openHostedCarousel"]';
@@ -3675,13 +3677,17 @@ async function decideTeamReview(id,decision,button){
   if(decision==="approve"&&p.post_type==="carousel")return toast("Team Carousels cannot be marked ready for automatic publishing.");
   const blocked=teamStatusBlock(p,"ready");
   if(blocked)return toast(blocked);
-  const key=p.server_id;
+  const key=p.server_id,version=p.review_decision_version,session=personalSyncScope(),epoch=authEpoch,section=currentSection;
+  if(!/^[a-f0-9]{64}$/.test(version||""))return toast("Refresh Queue to review this post. If no review version is available, update the server before deciding.");
+  const sessionCurrent=()=>session===personalSyncScope()&&epoch===authEpoch;
+  const observedPost=()=>posts.find(item=>item.id===id&&item.server_id===key&&item.workspace_id===p.workspace_id&&
+    item.status==="review"&&item.review_decision_version===version);
   if(teamReviewLocks.has(key))return;
   teamReviewLocks.add(key);
   if(button)button.setAttribute("aria-busy","true");
   try{
     const label=p.platform+(p.account?" ("+p.account+")":"");
-    const payload={decision};
+    const payload={decision,review_decision_version:version};
     if(decision==="approve"){
       if(!p.account)return toast("Open Review post and choose an account before approving.");
       if(!canUseReadyAccount(p.platform,p.account,p.workspace_id))return toast("Open the matching workspace and connect this account before approving.");
@@ -3699,14 +3705,24 @@ async function decideTeamReview(id,decision,button){
       if(!hasVisible(payload.note)||payload.note.length>100||hasBadChars(payload.note))return toast("Enter a short note of 100 characters or fewer.");
       teamReviewNotes.set(key,payload.note);
     }
+    if(!sessionCurrent()||section!==currentSection||!observedPost())
+      return toast("The review or session changed. Open Queue and review the current post before deciding.");
     const result=await beFetch("/api/posts/"+key+"/review-decision",{method:"POST",body:JSON.stringify(payload)});
+    if(!sessionCurrent())return;
     const next=decision==="approve"?"ready":"draft";
     if(Number(result.id)!==Number(key)||Number(result.workspace_id)!==Number(p.workspace_id)||result.status!==next){
       await mergeTeamPosts();
-      return toast("The server did not confirm this review decision. Check the queue before retrying.");
+      if(sessionCurrent())toast("The server did not confirm this review decision. Check the queue before retrying.");
+      return;
     }
-    p.status=result.status;
-    try{const h=typeof result.history==="string"?JSON.parse(result.history):result.history;if(Array.isArray(h))p.history=h;}catch(e){}
+    const current=observedPost();
+    if(!current){
+      await mergeTeamPosts();
+      if(sessionCurrent())toast("The decision was saved. Check the current post in Queue.");
+      return;
+    }
+    current.status=result.status;current.review_decision_version="";
+    try{const h=typeof result.history==="string"?JSON.parse(result.history):result.history;if(Array.isArray(h))current.history=h;}catch(e){}
     teamReviewNotes.delete(key);
     const saved=store.set("sm-posts",posts);
     preserveFocus(()=>{renderPosts();renderDash();});
@@ -3715,7 +3731,9 @@ async function decideTeamReview(id,decision,button){
     toast((decision==="approve"?"Approved. The post is Ready, not Posted.":"Changes requested. The draft and feedback are in the workspace queue.")
       +(saved?"":" This browser could not save its local copy. Refresh to reload from the server."));
   }catch(e){
+    if(!sessionCurrent())return;
     if(e.status===409)await mergeTeamPosts();
+    if(!sessionCurrent())return;
     toast(e.status===403?"Only a workspace owner or admin can decide this review."
       :e.status===400||e.status===409?e.message:"Could not save the review decision. Check the queue and try again.");
   }finally{
@@ -3760,8 +3778,10 @@ async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toa
       await beFetch("/api/posts/"+p.server_id,{method:"PUT",body:JSON.stringify(next==="posted"&&!p.date?{status:next,date:todayInTz(p.timezone)}:{status:next})});
     }catch(e){return toast(e.message);}
     const prevStatus=p.status;
-    p.status=next;addHistory(p,"Status "+STATUS_LABEL[prevStatus]+" to "+STATUS_LABEL[next]);
+    p.status=next;p.review_decision_version="";
+    addHistory(p,"Status "+STATUS_LABEL[prevStatus]+" to "+STATUS_LABEL[next]);
     if(next==="posted"&&!p.date)p.date=todayInTz(p.timezone); /* Cycle 20 (534) */
+    if(next==="review")mergeTeamPosts();
     if(!store.set("sm-posts",posts))return;
     preserveFocus(()=>{renderPosts();renderDash();});loadPublishQueue();
     return toast("Team post: "+STATUS_LABEL[next]+(next==="ready"?" — approved":""),async()=>{
@@ -5190,7 +5210,7 @@ async function mergeTeamPosts(){
         const target=Object.assign({},p,{platform:normPlatform(x.platform),account:x.account||"",text:x.text,
           comment:x.comment||"",media:x.media||"",date:x.date||"",time:x.time||"",
           status:x.status,...repeatFields(x),recycle_until:invalidRepeatLimit(x)?undefined:x.recycle_until||undefined,workspace_id:null,workspace_name:"",assignee_member_id:null,
-          post_type:x.post_type||"post",timezone:x.timezone||"Asia/Karachi",
+          post_type:x.post_type||"post",timezone:x.timezone||"Asia/Karachi",review_decision_version:undefined,
           history:parseJsonEarly(x.history,[]),variants:parseJsonEarly(x.variants,{}),
           result_reach:+x.result_reach||0,result_saves:+x.result_saves||0,result_clicks:+x.result_clicks||0}); /* Cycle 15 (399) */
         moves.push({target,remote:true});changed=true;return target;
@@ -5213,6 +5233,7 @@ async function mergeTeamPosts(){
       const local={platform:normPlatform(x.platform),account:x.account||"",text:x.text,comment:x.comment||"",
         media:x.media||"",date:x.date||"",time:x.time||"",status:x.status,...repeatFields(x),recycle_until:invalidRepeatLimit(x)?undefined:x.recycle_until||undefined,
         order:x.sort_order||0,workspace_id:x.workspace_id,workspace_name:wsName(x.workspace_id),server_id:x.id,assignee_member_id:serverId(x.assignee_member_id)||null,
+        review_decision_version:typeof x.review_decision_version==="string"?x.review_decision_version:"",
         author_id:serverId(x.author_id)||null,user_id:serverId(x.user_id)||null,
         post_type:x.post_type||"post",timezone:x.timezone||"Asia/Karachi", /* Cycle 15 (399) */
         history:parseJson(x.history,[]),variants:parseJson(x.variants,{}),

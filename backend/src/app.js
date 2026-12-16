@@ -2067,7 +2067,9 @@ function createApp(db, options = {}) {
       // wali) aur connections team mein share hotay hain. Outreach,
       // analytics, inbox, accounts, library aur bio-links har user ke
       // personal hain, workspace_id in mein hai hi nahi.
-      res.json({ [name]: rows, total, limit: limitRaw, offset: offsetRaw,
+      const visibleRows = name === 'posts' ? rows.map(row => row.workspace_id && row.status === 'review'
+        ? { ...row, review_decision_version: queueReviewVersion(row) } : row) : rows;
+      res.json({ [name]: visibleRows, total, limit: limitRaw, offset: offsetRaw,
         scope: name === 'posts' ? 'personal_and_team' : 'personal',
         ...(name === 'posts' ? { viewer_user_id: req.userId } : { sharing_note:
           'Ye data sirf tumhara personal hai, team/workspace mein share nahi hota. Team mein sirf workspace posts aur connections share hotay hain.' }) });
@@ -2504,55 +2506,57 @@ function createApp(db, options = {}) {
     const body = req.body;
     if (unknownQuery(req, []) || !body || typeof body !== 'object' || Array.isArray(body)
         || !['approve', 'changes'].includes(body.decision)
-        || Object.keys(body).some(key => !['decision', 'note', 'confirm_due'].includes(key))
-        || (body.confirm_due !== undefined && typeof body.confirm_due !== 'boolean')) {
-      return res.status(400).json({ error: 'Choose Approve or Request changes.' });
+        || Object.keys(body).some(key => !['decision', 'note', 'confirm_due', 'review_decision_version'].includes(key))
+        || (body.confirm_due !== undefined && typeof body.confirm_due !== 'boolean')
+        || (body.review_decision_version !== undefined &&
+          (typeof body.review_decision_version !== 'string' || !/^[a-f0-9]{64}$/.test(body.review_decision_version)))) {
+      return res.status(400).json({ error: 'Choose Approve or Request changes after reviewing the post in Queue.' });
     }
-    const row = id && db.prepare('SELECT * FROM posts WHERE id = ?').get(id);
-    if (!row?.workspace_id) return res.status(404).json({ error: 'Team post not found.' });
-    const role = memberRole(db, row.workspace_id, req.userId);
-    if (!role) return res.status(404).json({ error: 'Team post not found.' });
-    if (!['owner', 'admin'].includes(role)) {
-      return res.status(403).json({ error: 'Only a workspace owner or admin can decide a review.' });
-    }
-    if (row.status !== 'review') return res.status(409).json({ error: 'This post is no longer in review. Refresh the queue.' });
-    const approving = body.decision === 'approve';
-    const note = typeof body.note === 'string' ? body.note.trim() : '';
-    if (!approving && (!hasVisible(note) || note.length > 100 || badChars(note) || /[\r\n]/.test(note))) {
-      return res.status(400).json({ error: 'Enter a short note of 100 characters or fewer.' });
-    }
-    if (approving) {
-      if (hasCarouselReferences(db, id)) return res.status(409).json({ error: CAROUSEL_CONFLICT });
-      if (!row.date || !row.time || !hasVisible(row.account)) {
-        return res.status(400).json({ error: 'Choose an account, date and time before approving.' });
-      }
-      const { error } = validateBody('posts', RESOURCES.posts, { status: 'ready' }, true, row, { strictUnknown: true });
-      if (error) return res.status(400).json({ error: 'Check the saved post, including its schedule and caption limits, before approving.' });
-      if (postDueKarachi(row) <= karachiNowString() && body.confirm_due !== true) {
-        return res.status(409).json({ error: 'The time has passed. Review and confirm that this post is due immediately.' });
-      }
-    }
-    let history = [];
-    try { const parsed = JSON.parse(row.history || '[]'); if (Array.isArray(parsed)) history = parsed; } catch {}
-    history = history.slice(-29).concat({ at: karachiNowString().slice(0, 10),
-      what: approving ? 'Approved for publishing' : 'Changes requested: ' + note });
-    const next = approving ? 'ready' : 'draft';
     db.exec('BEGIN IMMEDIATE');
+    let decided;
+    const stop = (status, error, code) => {
+      db.exec('ROLLBACK');
+      return res.status(status).json({ error, ...(code ? { code } : {}) });
+    };
     try {
+      const row = id && db.prepare('SELECT * FROM posts WHERE id = ?').get(id);
+      if (!row?.workspace_id) return stop(404, 'Team post not found.');
+      const role = memberRole(db, row.workspace_id, req.userId);
+      if (!role) return stop(404, 'Team post not found.');
+      if (!['owner', 'admin'].includes(role)) return stop(403, 'Only a workspace owner or admin can decide a review.');
+      if (row.status !== 'review') return stop(409, 'This post is no longer in review. Refresh Queue.');
+      if (!body.review_decision_version || body.review_decision_version !== queueReviewVersion(row))
+        return stop(409, 'This decision does not match the current review. Refresh Queue and review the latest post.', 'review_refresh_required');
+      const approving = body.decision === 'approve';
+      const note = typeof body.note === 'string' ? body.note.trim() : '';
+      if (!approving && (!hasVisible(note) || note.length > 100 || badChars(note) || /[\r\n]/.test(note)))
+        return stop(400, 'Enter a short note of 100 characters or fewer.');
+      if (approving) {
+        if (hasCarouselReferences(db, id)) return stop(409, CAROUSEL_CONFLICT);
+        if (!row.date || !row.time || !hasVisible(row.account))
+          return stop(400, 'Choose an account, date and time before approving.');
+        const { error } = validateBody('posts', RESOURCES.posts, { status: 'ready' }, true, row, { strictUnknown: true });
+        if (error) return stop(400, 'Check the saved post, including its schedule and caption limits, before approving.');
+        if (postDueKarachi(row) <= karachiNowString() && body.confirm_due !== true)
+          return stop(409, 'The time has passed. Review and confirm that this post is due immediately.');
+      }
+      let history = [];
+      try { const parsed = JSON.parse(row.history || '[]'); if (Array.isArray(parsed)) history = parsed; } catch {}
+      history = history.slice(-29).concat({ at: karachiNowString().slice(0, 10),
+        what: approving ? 'Approved for publishing' : 'Changes requested: ' + note });
+      const next = approving ? 'ready' : 'draft';
       const changed = db.prepare("UPDATE posts SET status = ?, approved_by = ?, history = ? WHERE id = ? AND workspace_id = ? AND status = 'review'")
         .run(next, approving ? req.userId : null, JSON.stringify(history), row.id, row.workspace_id);
-      if (!changed.changes) {
-        db.exec('ROLLBACK');
-        return res.status(409).json({ error: 'This post is no longer in review. Refresh the queue.' });
-      }
+      if (!changed.changes) return stop(409, 'This post is no longer in review. Refresh Queue.');
       audit(db, row.workspace_id, req.userId, approving ? 'post.approved' : 'post.changes_requested',
         `post ${row.id}`, approving ? 'Approved from the workspace review queue' : note);
+      decided = db.prepare('SELECT * FROM posts WHERE id = ?').get(row.id);
       db.exec('COMMIT');
     } catch (error) {
       db.exec('ROLLBACK');
       throw error;
     }
-    return res.json(db.prepare('SELECT * FROM posts WHERE id = ?').get(row.id));
+    return res.json(decided);
   });
 
   app.get('/api/posts/due', requireAuth, (req, res) => {
@@ -3143,6 +3147,17 @@ function createApp(db, options = {}) {
     p.media, p.post_type || 'post', p.date, p.time, p.timezone || 'Asia/Karachi',
     p.review_carousel_revision || 0, p.review_carousel_items || '[]',
   ])).digest('hex');
+  // Keep the public client binding unchanged. Queue decisions also belong to
+  // this saved Team review episode and the exact title it can publish.
+  const queueReviewVersion = row => {
+    const carousel = row.post_type === 'carousel' ? db.prepare(`
+      SELECT revision AS review_carousel_revision, references_json AS review_carousel_items
+      FROM post_carousel_references WHERE post_id = ?`).get(row.id) : null;
+    return crypto.createHash('sha256').update(JSON.stringify([
+      'team-review-v1', row.id, row.status, row.updated_at, row.history,
+      row.youtube_title || '', reviewBinding({ ...row, ...carousel }),
+    ])).digest('hex');
+  };
   const sameReviewScope = row => row.review_scope === reviewScopeFor({
     workspace_id: row.workspace_id, user_id: row.post_user_id
   });
