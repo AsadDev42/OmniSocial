@@ -35,7 +35,7 @@ wireTabs(demoTabs,function(tab){
   });
 });
 
-var PLATFORMS=[{"name": "Instagram", "limit": 2200, "who": "@pixel_2tech", "handle": "Pixel2Tech", "color": "#e1306c"}, {"name": "Facebook Page", "limit": 63206, "who": "Pixel2Tech", "handle": "Pixel2Tech", "color": "#1877f2"}, {"name": "Facebook Group", "limit": 63206, "who": "Group name", "handle": "Pixel2Tech", "color": "#1877f2"}, {"name": "LinkedIn Profile", "limit": 3000, "who": "Asad Farooq", "handle": "Asad Farooq", "color": "#0a66c2"}, {"name": "LinkedIn Page", "limit": 3000, "who": "Pixel2Tech", "handle": "Pixel2Tech", "color": "#0a66c2"}, {"name": "YouTube", "limit": 5000, "who": "@Pixel2Tech", "handle": "Pixel2Tech", "color": "#ff0000"}, {"name": "TikTok", "limit": 2200, "who": "@pixel2tech", "handle": "Pixel2Tech", "color": "#69c9d0"}, {"name": "X (Twitter)", "limit": 280, "who": "@asadfarooq", "handle": "Asad Farooq", "color": "#e7e9ea", "lightColor": "#171717"}, {"name": "Threads", "limit": 500, "who": "@asadf_creations", "handle": "Asad Farooq", "color": "#aaaaaa", "lightColor": "#171717"}, {"name": "Pinterest", "limit": 500, "who": "Pixel2Tech", "handle": "Pixel2Tech", "color": "#e60023"}, {"name": "Snapchat", "limit": 250, "who": "pixel2tech", "handle": "Pixel2Tech", "color": "#f7e600"}, {"name": "WhatsApp Business", "limit": 4096, "who": "Pixel2Tech", "handle": "Pixel2Tech", "color": "#25d366"}, {"name": "Telegram Channel", "limit": 4096, "who": "@pixel2tech", "handle": "Pixel2Tech", "color": "#229ed9"}, {"name": "Discord", "limit": 2000, "who": "Pixel2Tech", "handle": "Pixel2Tech", "color": "#5865f2"}, {"name": "Reddit", "limit": 40000, "who": "u/pixel2tech", "handle": "Pixel2Tech", "color": "#ff4500"}, {"name": "Google Business Profile", "limit": 1500, "who": "Pixel2Tech", "handle": "Pixel2Tech", "color": "#4285f4"}, {"name": "Bluesky", "limit": 300, "who": "@pixel2tech.bsky.social", "handle": "Pixel2Tech", "color": "#0085ff"}, {"name": "Mastodon", "limit": 500, "who": "@pixel2tech@mastodon.social", "handle": "Pixel2Tech", "color": "#6364ff"}, {"name": "Tumblr", "limit": 4096, "who": "pixel2tech", "handle": "Pixel2Tech", "color": "#36465d"}];
+var PLATFORMS=[{"name": "Instagram", "limit": 2200, "who": "@northline_studio", "handle": "Northline Studio", "color": "#e1306c"}, {"name": "Facebook Page", "limit": 63206, "who": "@northline_studio", "handle": "Northline Studio", "color": "#1877f2"}, {"name": "Facebook Group", "limit": 63206, "who": "@northline_studio", "handle": "Northline Studio", "color": "#1877f2"}, {"name": "LinkedIn Profile", "limit": 3000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#0a66c2"}, {"name": "LinkedIn Page", "limit": 3000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#0a66c2"}, {"name": "YouTube", "limit": 5000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#ff0000"}, {"name": "TikTok", "limit": 2200, "who": "@northline_studio", "handle": "Northline Studio", "color": "#69c9d0"}, {"name": "X (Twitter)", "limit": 280, "who": "@northline_studio", "handle": "Northline Studio", "color": "#e7e9ea", "lightColor": "#171717"}, {"name": "Threads", "limit": 500, "who": "@northline_studio", "handle": "Northline Studio", "color": "#aaaaaa", "lightColor": "#171717"}, {"name": "Pinterest", "limit": 500, "who": "@northline_studio", "handle": "Northline Studio", "color": "#e60023"}, {"name": "Snapchat", "limit": 250, "who": "@northline_studio", "handle": "Northline Studio", "color": "#f7e600"}, {"name": "WhatsApp Business", "limit": 4096, "who": "@northline_studio", "handle": "Northline Studio", "color": "#25d366"}, {"name": "Telegram Channel", "limit": 4096, "who": "@northline_studio", "handle": "Northline Studio", "color": "#229ed9"}, {"name": "Discord", "limit": 2000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#5865f2"}, {"name": "Reddit", "limit": 40000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#ff4500"}, {"name": "Google Business Profile", "limit": 1500, "who": "@northline_studio", "handle": "Northline Studio", "color": "#4285f4"}, {"name": "Bluesky", "limit": 300, "who": "@northline_studio", "handle": "Northline Studio", "color": "#0085ff"}, {"name": "Mastodon", "limit": 500, "who": "@northline_studio", "handle": "Northline Studio", "color": "#6364ff"}, {"name": "Tumblr", "limit": 4096, "who": "@northline_studio", "handle": "Northline Studio", "color": "#36465d"}];
 var pvPlatform="Instagram";
 var tryText=document.getElementById("try-text");
 var trySelect=document.getElementById("try-platform");
@@ -51,6 +51,14 @@ function pvTags(t){return escHtml(t).replace(/(^|[^\p{L}\p{N}_\/:.;#])(#(?=[\p{L
 function renderTry(){
   var info=PLATFORMS.find(function(p){return p.name===pvPlatform;})||PLATFORMS[0];
   var lim=info.limit,text=tryText.value;
+  var guidance={
+    "WhatsApp Business":"Message preview only, not a feed post. Live messaging needs a configured WhatsApp companion.",
+    "Facebook Group":"Publish manually in the group after preparing your post.",
+    "Reddit":"Copy the draft and post it on Reddit yourself.",
+    "YouTube":"This count applies to a description, not the video title.",
+    "Mastodon":"Check your server’s limit before you post."
+  };
+  document.getElementById("try-limit-note").textContent=guidance[info.name]||"";
   var media=document.getElementById("try-media").value.trim();
   var comment=/[^\s\p{M}\u00AD\u180E\u200C\u200D\u2800\u3164\uFE0E\uFE0F\uFFA0\u206A-\u206F\uFFF0-\uFFF8\u{E0000}-\u{E007F}]/u.test(document.getElementById("try-comment").value)?document.getElementById("try-comment").value:""; /* Cycle 32 (801) */
   // Cycle 11 (304): emoji aik character gina jata hai, tool ki tarah
@@ -137,43 +145,61 @@ document.querySelectorAll("[data-follow]").forEach(function(btn){
     // due ho jata hai, demo atka nahi rehta
     if(btn.dataset.done){delete btn.dataset.done;btn.textContent="Follow-up due";
       btn.className="tag tagbtn due";btn.setAttribute("aria-pressed","false"); /* Cycle 38 (925) */
-      btn.setAttribute("aria-label","Mark follow-up sent");return;}
+      btn.setAttribute("aria-label","Mark follow-up sent");refreshDueCount();return;}
     btn.dataset.done="1";btn.textContent="Follow-up sent";
     btn.className="tag tagbtn posted";btn.setAttribute("aria-pressed","true"); /* Cycle 38 (925) */
-    btn.setAttribute("aria-label","Follow-up sent, click to undo");
+    btn.setAttribute("aria-label","Follow-up sent, click to undo");refreshDueCount();
   });
 });
-/* Cycle 37 (915): demo calendar mein aaj wahi din hai jo asal mein
-   hai, hamesha Tuesday nahi */
-(function(){var names=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-  var todayName=names[new Date().getDay()];
-  document.querySelectorAll(".calmini [data-day]").forEach(function(day){
-    var isToday=day.getAttribute("data-day")===todayName;
-    day.classList.toggle("today",isToday);
-    var b=day.querySelector("b");
-    if(b)b.textContent=day.getAttribute("data-day").slice(0,3)+(isToday?", today":"");
-  });})();
-/* Cycle 39 (955): demo ki tareekhein aaj ke hisaab se hain, guzra
-   hua din posted hai aur anay walay din ready/draft hain */
-document.querySelectorAll("[data-when-offset]").forEach(function(el){
-  var off=Number(el.getAttribute("data-when-offset"))||0;
-  var d=new Date();d.setDate(d.getDate()+off);
-  var names39=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
-  var label39=off===0?"today":off===1?"tomorrow":off===-1?"yesterday":names39[d.getDay()];
-  el.textContent=label39+" "+el.getAttribute("data-when-time");
+function refreshDueCount(){
+  var open=document.querySelectorAll('#panel-outreach [data-follow][aria-pressed="false"]').length;
+  var summary=open===1?"1 follow-up due":open+" follow-ups due";
+  document.querySelector("[data-outreach-due]").textContent=summary;
+  document.querySelector("[data-week-due]").textContent=document.querySelectorAll("[data-cycle]").length+" posts, "+summary;
+}
+document.querySelector("[data-show-reminders]")?.addEventListener("click",function(){
+  var outreach=document.getElementById("tab-outreach");
+  outreach.click();
+  outreach.focus();
 });
-document.querySelectorAll(".calmini [data-day]").forEach(function(day){
-  day.addEventListener("click",function(){
-    document.querySelectorAll(".calmini [data-day]").forEach(function(d){d.classList.remove("picked");d.setAttribute("aria-pressed","false");}); /* Cycle 38 (925) */
-    day.classList.add("picked");day.setAttribute("aria-pressed","true");
-    var names39=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-    var off39=(names39.indexOf(day.dataset.day)-new Date().getDay()+7)%7;
-    var date39=new Date();date39.setDate(date39.getDate()+off39);
-    var dateText39=date39.toLocaleDateString("en",{day:"numeric",month:"long"});
-    document.getElementById("cal-note").textContent=
-      day.dataset.day+" picked ("+(off39===0?"today, ":"")+dateText39+"). In the tool the composer opens with that date and the platform's best time already set.";
+// Cycle 37 (915) and Cycle 39 (955): both tabs describe the same seven days.
+// Use one local date snapshot so even a midnight boundary keeps them aligned.
+(function(){
+  var calendar=document.querySelector(".calmini");
+  if(!calendar)return;
+  var start=new Date();
+  var entries=Array.from(document.querySelectorAll("#panel-queue [data-when-offset]"));
+  var days=Array.from(calendar.querySelectorAll("[data-day]"));
+  days.forEach(function(day,index){
+    var offset=index-1;
+    var date=new Date(start);
+    date.setDate(start.getDate()+offset);
+    var weekday=date.toLocaleDateString("en",{weekday:"long"});
+    var dateText39=date.toLocaleDateString("en",{day:"numeric",month:"long"});
+    var relative=offset===-1?"yesterday":offset===0?"today":offset===1?"tomorrow":weekday.slice(0,3);
+    day.dataset.day=weekday;
+    day.dataset.offset=String(offset);
+    day.classList.toggle("today",offset===0);
+    var heading=document.createElement("b");
+    heading.textContent=weekday.slice(0,3)+(offset===0?", today":"");
+    day.replaceChildren(heading);
+    entries.filter(function(post){return Number(post.dataset.whenOffset)===offset;}).forEach(function(post){
+      post.textContent=relative+" "+post.dataset.whenTime;
+      var line=document.createElement("span");
+      line.textContent=post.dataset.channel+" "+post.dataset.whenTime;
+      day.append(line);
+    });
+    if(day.childElementCount===1)day.append("No post");
+    day.addEventListener("click",function(){
+      days.forEach(function(other){
+        other.classList.toggle("picked",other===day);
+        other.setAttribute("aria-pressed",String(other===day));
+      });
+      document.getElementById("cal-note").textContent=
+        weekday+", "+dateText39+(offset<=1?" ("+relative+")":"")+". Choose a day in the app’s calendar to start a draft.";
+    });
   });
-});
+})();
 /* Dynamic rang data-dyn se lagta hai, inline style nahi (CSP sakht hai) */
 function applyDyn(root){root.querySelectorAll("[data-dyn]").forEach(el=>{el.style.cssText=el.dataset.dyn;el.removeAttribute("data-dyn");});}
 applyDyn(document);
@@ -268,24 +294,86 @@ if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){
   navigator.serviceWorker.register("../sw.js").catch(function(){});
 }
 
-// Keep the mobile panel out of the way once a destination is chosen.
-var mobileMenu=document.querySelector(".mobile-menu");
-if(mobileMenu){
-  mobileMenu.addEventListener("click",function(e){
-    var link=e.target.closest("a");
-    if(!link)return;
-    if(link.getAttribute("href").startsWith("#")){
-      mobileMenu.open=false;
-      mobileMenu.querySelector("summary").focus({preventScroll:true});
-    }
-  });
-  mobileMenu.addEventListener("keydown",function(e){
-    if(e.key!=="Escape"||!mobileMenu.open)return;
-    mobileMenu.open=false;
-    mobileMenu.querySelector("summary").focus({preventScroll:true});
-  });
-}
+// A progressive product tour. The real Calendar is also the no-script fallback.
+(function(){
+  var submit=document.querySelector("#try-form button[type=submit]");
+  if(submit)submit.disabled=false;
 
+  var picker=document.querySelector(".tour-picker");
+  if(picker){
+    var controls=Array.from(picker.querySelectorAll("button"));
+    wireTabs(controls,function(selected){
+      controls.forEach(function(button){
+        button.setAttribute("aria-pressed",String(button===selected));
+        document.getElementById(button.getAttribute("aria-controls")).hidden=button!==selected;
+      });
+    });
+    picker.hidden=false;
+  }
+
+  // Native modal handles Escape and focus containment. Offer only when supported.
+  var dialog=document.createElement("dialog");
+  if(!dialog.showModal)return;
+  dialog.className="product-closeup";
+  dialog.setAttribute("aria-labelledby","closeup-title");
+  var title=document.createElement("p");
+  title.id="closeup-title";
+  var close=document.createElement("button");
+  close.type="button";
+  close.className="quiet";
+  close.textContent="Close";
+  var head=document.createElement("div");
+  head.append(title,close);
+  var body=document.createElement("div");
+  body.className="closeup-body";
+  body.tabIndex=0;
+  dialog.append(head,body);
+  document.body.append(dialog);
+  close.addEventListener("click",function(){dialog.close();});
+  dialog.addEventListener("close",function(){body.replaceChildren();});
+
+  document.querySelectorAll("main figure").forEach(function(figure){
+    var image=figure.querySelector("img"),caption=figure.querySelector("figcaption");
+    if(!image||!caption)return;
+    var zoom=document.createElement("button");
+    zoom.type="button";
+    zoom.className="zoom-shot";
+    zoom.setAttribute("aria-haspopup","dialog");
+    zoom.setAttribute("aria-label","Enlarge: "+image.alt);
+    zoom.textContent="Enlarge";
+    zoom.addEventListener("click",function(){
+      title.textContent=image.alt;
+      var larger=new Image();
+      larger.alt=image.alt;
+      larger.src=image.currentSrc||image.src;
+      larger.addEventListener("error",function(){body.textContent="The screenshot could not load. Close this view and reload the page.";});
+      body.replaceChildren(larger);
+      dialog.showModal();
+      body.scrollTo(0,0);
+    });
+    caption.append(zoom);
+  });
+})();
+
+// Dismiss both navigation disclosures on Escape, outside interaction or resize.
+(function(){
+  var menus=Array.from(document.querySelectorAll(".editorial-header details"));
+  function closeExcept(target){
+    menus.forEach(function(menu){
+      if(menu.open&&!menu.contains(target))menu.open=false;
+    });
+  }
+  document.addEventListener("click",function(event){closeExcept(event.target);});
+  document.addEventListener("focusin",function(event){closeExcept(event.target);});
+  document.addEventListener("keydown",function(event){
+    if(event.key!=="Escape")return;
+    var active=menus.find(function(menu){return menu.open;});
+    if(!active)return;
+    active.open=false;
+    active.querySelector("summary").focus();
+  });
+  window.matchMedia("(max-width: 980px)").addEventListener("change",function(){closeExcept(null);});
+})();
 
 // Only headings animate. Main content is never hidden while waiting for the observer.
 (function(){

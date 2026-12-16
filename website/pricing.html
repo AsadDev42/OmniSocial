@@ -22,11 +22,11 @@
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="OmniSocial: Plan your social posts in one workspace. Free browser workspace with no sign-in required to start.">
+<meta property="og:image:alt" content="OmniSocial week calendar in the browser app, with example social posts.">
 <meta name="twitter:title" content="Pricing | OmniSocial">
 <meta name="twitter:description" content="Check what is free and which services may have separate costs.">
 <meta name="twitter:image" content="https://asaddev42.github.io/OmniSocial/website/og.png">
-<meta name="twitter:image:alt" content="OmniSocial: Plan your social posts in one workspace. Free browser workspace with no sign-in required to start.">
+<meta name="twitter:image:alt" content="OmniSocial week calendar in the browser app, with example social posts.">
 <link rel="sitemap" type="application/xml" href="../sitemap.xml">
 <link rel="alternate" type="text/plain" href="../llms.txt" title="OmniSocial summary for language models">
 <link rel="icon" href="../favicon.ico" sizes="48x48">
@@ -45,31 +45,43 @@
 <header class="editorial-header"><div class="wrap nav">
 <a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a>
 <nav aria-label="Website">
-<div class="desktop-links"><a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="compare.html">Compare</a><a href="pricing.html" aria-current="page">Pricing</a><details class="site-dropdown"><summary>Resources</summary><div><a href="publishing.html">Publishing guide</a><a href="automation.html">MCP and automation</a><a href="roadmap.html">Roadmap</a><a href="changelog.html">Changelog</a><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div></details></div>
-<details class="mobile-menu"><summary>Menu</summary><div class="mobile-menu-panel"><a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="compare.html">Compare</a><a href="pricing.html" aria-current="page">Pricing</a><a href="publishing.html">Publishing guide</a><a href="automation.html">MCP and automation</a><a href="roadmap.html">Roadmap</a><a href="changelog.html">Changelog</a><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div></details>
+<div class="desktop-links">
+  <a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="publishing.html">Publishing guide</a><a href="pricing.html" aria-current="page">Pricing</a><a href="compare.html">Compare</a>
+  <details class="site-dropdown"><summary>Resources</summary><div class="nav-sheet"><div class="menu-group"><strong>Learn more</strong><a href="automation.html">MCP and automation</a><a href="changelog.html">Changelog</a><a href="roadmap.html">Roadmap</a></div><div class="menu-group"><strong>Get help</strong><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div></div></details>
+</div>
+<details class="mobile-menu">
+  <summary>Menu</summary>
+  <div class="mobile-menu-panel nav-sheet">
+    <div class="menu-group"><strong>Product</strong><a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="publishing.html">Publishing guide</a></div><div class="menu-group"><strong>Choose a tool</strong><a href="pricing.html" aria-current="page">Pricing</a><a href="compare.html">Compare</a></div>
+    <div class="menu-group"><strong>Learn more</strong><a href="automation.html">MCP and automation</a><a href="changelog.html">Changelog</a><a href="roadmap.html">Roadmap</a></div><div class="menu-group"><strong>Get help</strong><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div>
+  </div>
+</details>
 <button type="button" class="quiet theme-btn" id="theme-toggle" aria-label="Switch to light theme">Light theme</button>
 <a class="btn editorial-open" href="../index.html" aria-label="Open OmniSocial">Open <span>OmniSocial</span><span class="open-short">app</span></a>
 </nav>
 </div></header>
 <main class="wrap detail-page" id="main" tabindex="-1">
   <div class="detail-intro"><div class="detail-copy">
-    <a class="quiet" href="./">OmniSocial home</a>
+    <a class="quiet" href="./">Back to home</a>
     <h1>OmniSocial pricing</h1>
     <p>The browser workspace is free. Hosting and third-party services are separate.</p>
     <a class="btn" href="../index.html">Open OmniSocial</a>
-  </div><figure class="proof-shot detail-shot"><img src="screens/workspace.webp" width="1280" height="900" alt="Free browser workspace" loading="lazy" decoding="async"><figcaption>The browser workspace opens without an account. Example data.</figcaption></figure></div>
+  </div><figure class="proof-shot detail-shot"><img src="screens/workspace.webp" width="1280" height="900" alt="Free browser workspace" fetchpriority="high" decoding="async"><figcaption>The browser workspace opens without an account. Example data.</figcaption></figure></div>
   <section id="pricing">
-    <h2>Price</h2>
+    <h2>The browser planner</h2>
     <div class="price">
-      <div class="amount">Free</div>
-      <p>The browser version is free. A third-party publishing service or hosting for your own backend may have separate costs.</p>
+      <div class="amount">Rs 0</div>
+      <p>Draft captions, preview posts and plan dates without a subscription. Track follow-ups and record your numbers by hand. No card or social login needed.</p>
     </div>
     <div class="body">
       <p>OmniSocial keeps data in your browser by default. Compare it with cloud tools if you need built-in publishing or a shared inbox. See the <a href="https://github.com/AsadDev42/OmniSocial/blob/HEAD/COMPETITORS.md" target="_blank" rel="noopener noreferrer">comparison notes</a>.</p>
     </div>
+  </section>
+  <section aria-labelledby="outside-costs">
+    <h2 id="outside-costs">What might cost extra?</h2>
     <div class="body">
-      <p>There is no OmniSocial checkout. If you need a hosted service or provider, review its current prices, billing period, account limits, and features before choosing.</p>
-      <ul>
+      <p>There is no OmniSocial checkout. To share team records you need your own server. A publishing provider may limit the channels or posts on a free account. You can always copy your draft and publish manually. If you need a hosted service or provider, review its current prices, billing period, account limits, and features before choosing.</p>
+      <ul class="provider-prices" aria-label="Current pricing at other providers">
         <li><a href="https://buffer.com/pricing" target="_blank" rel="noopener noreferrer">Buffer</a></li>
         <li><a href="https://later.com/pricing/" target="_blank" rel="noopener noreferrer">Later</a></li>
         <li><a href="https://www.hootsuite.com/plans" target="_blank" rel="noopener noreferrer">Hootsuite</a></li>
@@ -77,6 +89,9 @@
       </ul>
     </div>
   </section>
+  <div class="next-step">
+    <a href="compare.html"><span>Need a hosted service?</span><b>Compare tools by task</b></a>
+  </div>
 </main>
 <footer class="editorial-footer"><div class="wrap">
 <div class="footer-brand"><a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a><p>A browser-first social planner by Asad Farooq.</p>

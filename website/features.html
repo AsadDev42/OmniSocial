@@ -22,11 +22,11 @@
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="OmniSocial: Plan your social posts in one workspace. Free browser workspace with no sign-in required to start.">
+<meta property="og:image:alt" content="OmniSocial week calendar in the browser app, with example social posts.">
 <meta name="twitter:title" content="Features | OmniSocial">
 <meta name="twitter:description" content="See how OmniSocial handles posts, teammates, calendars, outreach and analytics.">
 <meta name="twitter:image" content="https://asaddev42.github.io/OmniSocial/website/og.png">
-<meta name="twitter:image:alt" content="OmniSocial: Plan your social posts in one workspace. Free browser workspace with no sign-in required to start.">
+<meta name="twitter:image:alt" content="OmniSocial week calendar in the browser app, with example social posts.">
 <link rel="sitemap" type="application/xml" href="../sitemap.xml">
 <link rel="alternate" type="text/plain" href="../llms.txt" title="OmniSocial summary for language models">
 <link rel="icon" href="../favicon.ico" sizes="48x48">
@@ -45,58 +45,80 @@
 <header class="editorial-header"><div class="wrap nav">
 <a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a>
 <nav aria-label="Website">
-<div class="desktop-links"><a href="features.html" aria-current="page">Features</a><a href="platforms.html">Platforms</a><a href="compare.html">Compare</a><a href="pricing.html">Pricing</a><details class="site-dropdown"><summary>Resources</summary><div><a href="publishing.html">Publishing guide</a><a href="automation.html">MCP and automation</a><a href="roadmap.html">Roadmap</a><a href="changelog.html">Changelog</a><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div></details></div>
-<details class="mobile-menu"><summary>Menu</summary><div class="mobile-menu-panel"><a href="features.html" aria-current="page">Features</a><a href="platforms.html">Platforms</a><a href="compare.html">Compare</a><a href="pricing.html">Pricing</a><a href="publishing.html">Publishing guide</a><a href="automation.html">MCP and automation</a><a href="roadmap.html">Roadmap</a><a href="changelog.html">Changelog</a><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div></details>
+<div class="desktop-links">
+  <a href="features.html" aria-current="page">Features</a><a href="platforms.html">Platforms</a><a href="publishing.html">Publishing guide</a><a href="pricing.html">Pricing</a><a href="compare.html">Compare</a>
+  <details class="site-dropdown"><summary>Resources</summary><div class="nav-sheet"><div class="menu-group"><strong>Learn more</strong><a href="automation.html">MCP and automation</a><a href="changelog.html">Changelog</a><a href="roadmap.html">Roadmap</a></div><div class="menu-group"><strong>Get help</strong><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div></div></details>
+</div>
+<details class="mobile-menu">
+  <summary>Menu</summary>
+  <div class="mobile-menu-panel nav-sheet">
+    <div class="menu-group"><strong>Product</strong><a href="features.html" aria-current="page">Features</a><a href="platforms.html">Platforms</a><a href="publishing.html">Publishing guide</a></div><div class="menu-group"><strong>Choose a tool</strong><a href="pricing.html">Pricing</a><a href="compare.html">Compare</a></div>
+    <div class="menu-group"><strong>Learn more</strong><a href="automation.html">MCP and automation</a><a href="changelog.html">Changelog</a><a href="roadmap.html">Roadmap</a></div><div class="menu-group"><strong>Get help</strong><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div>
+  </div>
+</details>
 <button type="button" class="quiet theme-btn" id="theme-toggle" aria-label="Switch to light theme">Light theme</button>
 <a class="btn editorial-open" href="../index.html" aria-label="Open OmniSocial">Open <span>OmniSocial</span><span class="open-short">app</span></a>
 </nav>
 </div></header>
 <main class="wrap detail-page" id="main" tabindex="-1">
   <div class="detail-intro"><div class="detail-copy">
-    <a class="quiet" href="./">OmniSocial home</a>
+    <a class="quiet" href="./">Back to home</a>
     <h1>From first draft to the next follow-up</h1>
-    <p>Write a post, hand it off, and see what goes out next.</p>
+    <p>Try a caption, check the calendar and track the replies you need to make. Start on this device without a social login.</p>
     <a class="btn" href="./#try-form">Try the post editor</a>
-  </div><figure class="proof-shot detail-shot"><img src="screens/composer.webp" width="1280" height="900" alt="Compose in the browser app" loading="lazy" decoding="async"><figcaption>A caption and its per-platform preview. Example data.</figcaption></figure></div>
+  </div><figure class="proof-shot detail-shot"><img src="screens/composer.webp" width="1280" height="900" alt="Compose in the browser app" fetchpriority="high" decoding="async"><figcaption>A caption and its per-platform preview. Example data.</figcaption></figure></div>
   <section id="features"><h2>Plan and publish</h2>
     <div class="rows">
       <div class="rowitem">
         <h3>Write, preview, and queue posts</h3>
-        <p>Draft captions, upload local photos or video up to 100 MB in your browser's Media Library (IndexedDB and OPFS), build up to 10-slide Carousels, and check native previews across 19 platforms plus an Instagram 3x3 feed grid. Add a date to place posts on the calendar and move them from draft to review to ready. Client approval links require the optional backend, and recurring posts create a fresh draft for review.</p>
+        <p>Add a photo or video from the local Media Library. Check the caption, first comment and preview for your destination, or arrange an Instagram carousel. Move the draft to review when you’re ready. Client approval links need a server. Recurring posts start as new drafts.</p>
       </div>
       <div class="rowitem">
         <h3>Calendar and bulk planning</h3>
         <p>See what's planned by month or week, select a day to open Compose with that date set, drag local posts to another day, or add several posts at once in bulk mode before reviewing them in the queue.</p>
       </div>
-    </div></section><section><h2>Replies and relationships</h2><div class="rows">
+    </div>
+    <figure class="proof-shot"><img src="screens/queue.webp" width="1280" height="900" loading="lazy" alt="OmniSocial queue with drafts for different channels"><figcaption>A date in the queue does not trigger publishing from this browser. Example posts.</figcaption></figure>
+  </section>
+  <section id="replies"><h2>Replies and relationships</h2><div class="rows">
       <div class="rowitem">
-        <h3>Shared WhatsApp inbox and brand outreach</h3>
-        <p>Manage WhatsApp threads locally with triage filters, teammate assignment, internal notes, saved replies, a 24-hour customer service window timer, and human takeover controls. Track brand outreach DMs and day-3 or day-7 follow-ups in the same workspace. Sending live WhatsApp messages requires the companion backend and a Meta WhatsApp Business number; social outreach DMs are logged by hand.</p>
+        <h3>Manual inbox and WhatsApp</h3>
+        <p>Log a message in <a href="../index.html#inbox">Inbox</a>, draft a reply and send it in the original app. For WhatsApp threads, sign in to a separate companion. Live replies need an authorized Meta business number. A draft or a timer does not prove delivery.</p>
       </div>
       <div class="rowitem">
-        <h3>Contacts CRM and Kanban pipeline</h3>
-        <p>Merge leads from outreach, WhatsApp, site forms, and CSV imports into one Contacts workspace with a Kanban pipeline (Lead, Qualified, Proposal, Customer), deal values, source tags, activity notes, and a strict Do-Not-Contact opt-out state. These contacts are stored in this browser; don’t count them as synced workspace data.</p>
+        <h3>Brand follow-ups</h3>
+        <p>Log the sending account and the date you contacted a brand. Check <a href="../index.html#outreach">Outreach</a> for follow-ups on day three and day seven. You send each message yourself.</p>
       </div>
       <div class="rowitem">
-        <h3>Competitor intelligence and playbook</h3>
-        <p>Track accounts in your niche, log posting pace and hook notes, compare metrics side by side without turning missing numbers into zeroes, and run a live public Bluesky profile lookup directly in the browser. Turn gaps into Compose drafts in one click. YouTube, Instagram Business Discovery, and Meta Ad Library connectors require your own API key or hosted Meta sign-in.</p>
-      </div>
-    </div></section><section><h2>Build around your social channels</h2><div class="rows">
-      <div class="rowitem">
-        <h3>Sites, funnels, and link in bio</h3>
-        <p>Build multi-page sites, multi-step funnels with A/B step variants, or a link-in-bio page using visual blocks or a sandboxed custom HTML/CSS/JS preview. Check desktop, tablet, and mobile widths, send test form leads straight into Contacts, roll back saved versions, and export standalone HTML to host wherever you like.</p>
+        <h3>Contacts and sales pipeline</h3>
+        <p>Keep company details, lead stages, notes and opt-outs in Contacts. These records stay in this browser. They are not a synced team directory.</p>
       </div>
       <div class="rowitem">
-        <h3>Campaigns, ads drafts, and AI DM flows</h3>
-        <p>Draft paid campaign briefs with creative previews and an owner spend-approval gate before anything can run, and design draft-first comment-to-DM flows with hard opt-out and human-escalation rules. Everything runs locally as drafts by default, with optional local Ollama or your own API key for reply drafts. No ad budget is spent and no live DM goes out on its own.</p>
+        <h3>Competitor research</h3>
+        <p>Record a source link and date alongside an observation. Compare your own figures with the numbers you have evidence for. Private reach is not available just because you know a competitor’s handle.</p>
+      </div>
+    </div>
+    <figure class="proof-shot"><img src="screens/outreach.webp" width="1280" height="900" loading="lazy" alt="Brand records and follow-ups in Outreach"><figcaption>Example outreach records, not connected conversations.</figcaption></figure>
+  </section>
+  <section id="campaigns"><h2>Build around your social channels</h2><div class="rows">
+      <div class="rowitem">
+        <h3>Sites, funnels and link in bio</h3>
+        <p>Build pages and forms, compare variants and preview smaller screens. Check where each form goes before exporting the site. Downloading a ZIP does not put it online.</p>
       </div>
       <div class="rowitem">
-        <h3>Accounts, analytics, team, and backup</h3>
-        <p>Keep account planning records, manual growth stats (showing — for missing figures instead of 0), teammate assignments, reusable hashtag and prompt libraries, and JSON/CSV backups in one place. Everything stays in this browser by default; account invitations, shared approvals, and provider connections use the optional backend.</p>
+        <h3>Campaigns, ads and reply drafts</h3>
+        <p>Prepare an ad brief, check the creative and try reply rules with sample messages. These exercises do not run ads, spend money or send real DMs.</p>
+      </div>
+      <div class="rowitem">
+        <h3>Teams and backups</h3>
+        <p>Save account labels and reuse hashtag sets locally. Keep the original files alongside your JSON backup. Invitations, shared approvals and verified connections need the optional backend.</p>
       </div>
     </div>
   </section>
-  <section aria-labelledby="reports-proof"><h2 id="reports-proof">Read the numbers without guessing</h2><p>Review dated manual metrics and export the filtered records. Live data needs an authorized source.</p><figure class="proof-shot"><img src="screens/reports.webp" width="1280" height="900" loading="lazy" decoding="async" alt="OmniSocial Analytics with tracked account and follower chart"><figcaption>Analytics in the running browser app. Example manual records.</figcaption></figure></section>
+  <section aria-labelledby="reports-proof"><h2 id="reports-proof">Read the numbers without guessing</h2><p>Choose an account and date range in <a href="../index.html#analytics">Analytics</a>, then export the filtered records as CSV. Enter figures by hand until you have an authorized source.</p><figure class="proof-shot"><img src="screens/reports.webp" width="1280" height="900" loading="lazy" decoding="async" alt="OmniSocial Analytics with tracked account and follower chart"><figcaption>Analytics in the running browser app. Example manual records.</figcaption></figure></section>
+  <div class="next-step">
+    <a href="platforms.html"><span>Planning a post?</span><b>Check your platforms</b></a>
+  </div>
 </main>
 <footer class="editorial-footer"><div class="wrap">
 <div class="footer-brand"><a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a><p>A browser-first social planner by Asad Farooq.</p>

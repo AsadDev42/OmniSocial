@@ -22,11 +22,11 @@
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="OmniSocial: Plan your social posts in one workspace. Free browser workspace with no sign-in required to start.">
+<meta property="og:image:alt" content="OmniSocial week calendar in the browser app, with example social posts.">
 <meta name="twitter:title" content="Publishing | OmniSocial">
 <meta name="twitter:description" content="Understand manual publishing and the optional provider setup.">
 <meta name="twitter:image" content="https://asaddev42.github.io/OmniSocial/website/og.png">
-<meta name="twitter:image:alt" content="OmniSocial: Plan your social posts in one workspace. Free browser workspace with no sign-in required to start.">
+<meta name="twitter:image:alt" content="OmniSocial week calendar in the browser app, with example social posts.">
 <link rel="sitemap" type="application/xml" href="../sitemap.xml">
 <link rel="alternate" type="text/plain" href="../llms.txt" title="OmniSocial summary for language models">
 <link rel="icon" href="../favicon.ico" sizes="48x48">
@@ -45,27 +45,44 @@
 <header class="editorial-header"><div class="wrap nav">
 <a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a>
 <nav aria-label="Website">
-<div class="desktop-links"><a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="compare.html">Compare</a><a href="pricing.html">Pricing</a><details class="site-dropdown"><summary>Resources</summary><div><a href="publishing.html" aria-current="page">Publishing guide</a><a href="automation.html">MCP and automation</a><a href="roadmap.html">Roadmap</a><a href="changelog.html">Changelog</a><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div></details></div>
-<details class="mobile-menu"><summary>Menu</summary><div class="mobile-menu-panel"><a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="compare.html">Compare</a><a href="pricing.html">Pricing</a><a href="publishing.html" aria-current="page">Publishing guide</a><a href="automation.html">MCP and automation</a><a href="roadmap.html">Roadmap</a><a href="changelog.html">Changelog</a><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div></details>
+<div class="desktop-links">
+  <a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="publishing.html" aria-current="page">Publishing guide</a><a href="pricing.html">Pricing</a><a href="compare.html">Compare</a>
+  <details class="site-dropdown"><summary>Resources</summary><div class="nav-sheet"><div class="menu-group"><strong>Learn more</strong><a href="automation.html">MCP and automation</a><a href="changelog.html">Changelog</a><a href="roadmap.html">Roadmap</a></div><div class="menu-group"><strong>Get help</strong><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div></div></details>
+</div>
+<details class="mobile-menu">
+  <summary>Menu</summary>
+  <div class="mobile-menu-panel nav-sheet">
+    <div class="menu-group"><strong>Product</strong><a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="publishing.html" aria-current="page">Publishing guide</a></div><div class="menu-group"><strong>Choose a tool</strong><a href="pricing.html">Pricing</a><a href="compare.html">Compare</a></div>
+    <div class="menu-group"><strong>Learn more</strong><a href="automation.html">MCP and automation</a><a href="changelog.html">Changelog</a><a href="roadmap.html">Roadmap</a></div><div class="menu-group"><strong>Get help</strong><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div>
+  </div>
+</details>
 <button type="button" class="quiet theme-btn" id="theme-toggle" aria-label="Switch to light theme">Light theme</button>
 <a class="btn editorial-open" href="../index.html" aria-label="Open OmniSocial">Open <span>OmniSocial</span><span class="open-short">app</span></a>
 </nav>
 </div></header>
 <main class="wrap detail-page" id="main" tabindex="-1">
   <div class="detail-intro"><div class="detail-copy">
-    <a class="quiet" href="./">OmniSocial home</a>
+    <a class="quiet" href="./">Back to home</a>
     <h1>How publishing works</h1>
     <p>Plan in OmniSocial. Publish manually, or configure a supported provider separately.</p>
     <a class="btn" href="../index.html">Open OmniSocial</a>
-  </div><figure class="proof-shot detail-shot"><img src="screens/queue.webp" width="1280" height="900" alt="Posts in the Queue" loading="lazy" decoding="async"><figcaption>Draft and ready are planner states, not proof of delivery. Example data.</figcaption></figure></div>
+  </div><figure class="proof-shot detail-shot"><img src="screens/queue.webp" width="1280" height="900" alt="Posts in the Queue" fetchpriority="high" decoding="async"><figcaption>Draft and ready are planner states, not proof of delivery. Example data.</figcaption></figure></div>
+  <section aria-labelledby="manual-first">
+    <h2 id="manual-first">Post from the free planner</h2>
+    <ol class="steps">
+      <li>Pick the account, check the preview and save the draft. Set a date if you want it on your calendar.</li>
+      <li>When it’s due, find the post in your queue. Copy the caption and open the original media on this device.</li>
+      <li>Publish in the destination app. Check the post there before you mark it posted here.</li>
+    </ol>
+  </section>
   <section id="mcp">
     <h2>Optional publishing setup</h2>
     <div class="body">
       <p>The browser version helps you prepare, preview, and copy posts. Direct publishing requires a separately configured backend and a supported, connected provider. This release has not verified a live publishing account end to end. Read the <a href="https://github.com/AsadDev42/OmniSocial/blob/HEAD/MCP-CONNECT.md" target="_blank" rel="noopener noreferrer">publishing setup guide</a> before depending on it.</p>
     </div>
     <ol class="steps">
-      <li><b>Tier-1 $0 adapters and optional providers.</b> Backend groundwork includes zero-audit $0 direct adapters for Bluesky (ATProto), Mastodon, Telegram channels, and Discord webhooks, alongside optional third-party MCP providers. Check provider support and pricing before signing up for any paid service.</li>
-      <li><b>Know the manual and pay-per-use boundaries.</b> Facebook Groups stay manual because Meta retired the Groups API in Graph v19+. X (Twitter) retired its free posting tier and requires pay-per-use API credits (bring your own key) or manual copy-paste. <a href="../index.html#whatsapp">WhatsApp Business messaging</a> runs separately from the post queue and needs the companion service plus a number set up in Meta WhatsApp Business for live delivery.</li>
+      <li><b>Check the route for your account.</b> The repository includes connector code for Bluesky, Mastodon, Telegram channels and Discord webhooks. It does not switch on automatic delivery in the browser. Check provider support and pricing before signing up for any paid service.</li>
+      <li><b>Check manual destinations.</b> Post to Facebook Groups and Reddit by hand. Use the same approach for X unless you have confirmed provider access and any charges. <a href="../index.html#whatsapp">WhatsApp Business messaging</a> runs separately from the post queue and needs the companion service plus a number set up in Meta WhatsApp Business for live delivery.</li>
       <li><b>Keep keys in your private configuration.</b> Follow the setup guide. Do not put keys in the tracked <code>mcp.json</code> or commit a key to Git.</li>
       <li><b>Verify the connection before scheduling.</b> A ready post in OmniSocial is not proof that it was published. Ready means approved to go out, not delivered to a live feed.</li>
     </ol>
@@ -75,6 +92,9 @@
       <p><b>“Which brand follow-ups are due this week?”</b></p>
     </div>
   </section>
+  <div class="next-step">
+    <a href="automation.html"><span>Working with an assistant?</span><b>Explore MCP and automation</b></a>
+  </div>
 </main>
 <footer class="editorial-footer"><div class="wrap">
 <div class="footer-brand"><a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a><p>A browser-first social planner by Asad Farooq.</p>
