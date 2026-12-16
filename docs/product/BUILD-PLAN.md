@@ -96,3 +96,6 @@ See [the capability review](MAIN-VERIFICATION.md) for all 21 tracks and separate
 ### Paid readiness
 
 Use the [buyer audit](BUYER-AUDIT.md) as the launch checklist. Keep previews separate from permissions. Verify hosted onboarding, a confirmed delivery and failure recovery, included services, full costs, cancellation and data retention before advertising a purchasable plan.
+
+### Buyer audit follow-through
+The client example, cost worksheet, optional hosted setup, delivery record and test subscription workflow are implemented. See BUYER-AUDIT.md for production dependencies. Keep live payment processing off until those decisions are made.

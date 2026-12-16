@@ -1,0 +1,1 @@
+Keep the static planner independent. Allowlist public assets on opt-in hosted installations. Share marginal rates between browser and server. Bind Stripe test sessions to the authenticated workspace owner and recheck provider status. Provide inline progress and keyboard-accessible controls in existing shadcn/ui styles.

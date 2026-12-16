@@ -129,6 +129,8 @@ with sync_playwright() as pw:
         expect(l('.pv-carousel-dots i')).to_have_count(3)
         activate(l('#carousel-strip [data-slide-select="0"]'))
         expect(l('.pv-carousel-pill')).to_have_text('1/3')
+        if not l('#caption-options').evaluate('el => el.open'):
+            l('#caption-options summary').click()
         l('#p-variant-li').fill(SIDE)
         l('#pv-select').select_option('LinkedIn Profile')
         expect(l('#pv-route')).to_contain_text('Preview only. Queue destination: Instagram')

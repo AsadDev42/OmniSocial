@@ -173,14 +173,14 @@
 <div class="field"><span class="flabel">Additional platforms</span>
 <div class="chips" id="cross-chips" role="group" aria-label="Cross-post platforms"></div>
 <p class="hintline" id="cross-hint"></p><div id="cross-targets"></div></div>
-<h3 class="composer-settings-title workbench-rule">Platform-specific captions</h3>
+<details class="composer-tools" id="caption-options"><summary>Platform-specific captions</summary>
 <div class="field"><label class="flabel" for="p-variant-x">X caption</label>
 <input id="p-variant-x" autocomplete="off" placeholder="Uses main caption if blank"></div>
 <div class="field"><label class="flabel" for="p-variant-li">LinkedIn Profile caption</label>
 <input id="p-variant-li" autocomplete="off" placeholder="Uses main caption if blank"></div>
 <div class="field"><label class="flabel" for="p-variant-li-page">LinkedIn Page caption</label>
 <input id="p-variant-li-page" autocomplete="off" placeholder="Uses Profile caption if blank"></div>
-<div id="p-variants-extra"></div>
+<div id="p-variants-extra"></div></details>
 </div>
 <div class="side">
 
@@ -832,6 +832,7 @@
 <script src="backend/vendor/x-text.js" defer></script>
 <script src="backend/vendor/post-clock.js" defer></script>
 <script src="backend/vendor/post-media.js" defer></script>
+<script src="backend/vendor/channel-price.js" defer></script>
 <script src="app.js" defer></script>
 <script src="workspace.js" defer></script>
 <script src="whatsapp-inbox.js" defer></script>

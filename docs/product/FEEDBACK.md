@@ -97,3 +97,6 @@ The owner asked for a review of prior instructions, repair of missing steps, and
 ### Dec 16 — White planner, product audit and prices
 
 Use shadcn/ui on the main app and public site. Preserve the logo, Calendar layout and offline planner. Match Buffer channel prices with OmniSocial features. Review the first impression and commercial gaps from a buyer’s perspective. See [buyer audit](BUYER-AUDIT.md).
+
+### Buyer audit follow-through
+Address every identified weakness. Retain public pricing previews, consent boundaries and the existing free planner while improving setup, first-use tasks and verification.

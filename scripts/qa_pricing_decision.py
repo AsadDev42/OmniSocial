@@ -88,6 +88,8 @@ with sync_playwright() as pw:
         assert limits.bounding_box()["y"] + limits.bounding_box()["height"] <= screenshot.bounding_box()["y"]
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         screenshot.scroll_into_view_if_needed()
+        expect(screenshot).to_have_js_property("complete", True)
+        expect(screenshot).to_have_js_property("naturalWidth", 1280)
         assert screenshot.evaluate("im => im.decode().then(()=>im.naturalWidth)") >= 1000
         evidence_dir = os.getenv("OMNI_PRICING_SCREENSHOTS")
         if evidence_dir:

@@ -29,7 +29,7 @@ with sync_playwright() as pw:
      return r.fulfill(status=403,json={'error':'synthetic denied after permissions changed'})
     n=int(u.path.split('/')[-1]);posts[n].update(r.request.post_data_json);return r.fulfill(json=posts[n])
    if u.path=='/api/connections':
-    return r.fulfill(json={'workspace_id':11,'role':role,'connections':[{'platform':'Instagram','handle':'@qa','status':'connected','provider':'fixture'}]})
+    return r.fulfill(json={'workspace_id':11,'role':role,'connections':[{'workspace_id':11,'id':7,'platform':'Instagram','handle':'@qa','status':'connected','provider':'fixture'}]})
    d={'workspaces':[ws]} if u.path=='/api/workspaces' else {'workspace':ws,'role':role,'members':[]} if u.path.endswith('/members') else {'posts':list(posts.values()),'total':len(posts),'viewer_user_id':5} if u.path=='/api/posts' else {'queue':[x for x in rows if not u.query or x['post_id']==int(u.query.split('=')[1])], 'delivery_holds':[x for x in (101,106) if not u.query or x==int(u.query.split('=')[1])]} if u.path=='/api/queue' else {'connections':[]}
    return r.fulfill(json=d)
   c.route('**/*',route);p=c.new_page();p.clock.set_fixed_time(datetime(2026,12,31,22,tzinfo=timezone.utc));p.goto(URL+'#queue',wait_until='load');l=p.locator
@@ -39,6 +39,8 @@ with sync_playwright() as pw:
   expect(log(101)).to_contain_text('Delivery unconfirmed');expect(log(101)).to_contain_text('Provider post ID: 555');expect(retry(101)).to_have_count(0)
   expect(log(103)).to_contain_text('Manual publishing required');expect(retry(103)).to_have_count(0)
   expect(log(104)).to_contain_text('Published');expect(card(104).locator('.badge.posted')).to_have_text('Posted');expect(retry(104)).to_have_count(0)
+  expect(log(104).locator(".delivery-receipt")).to_contain_text("Provider post ID: 666")
+  expect(log(101).locator(".delivery-receipt")).to_have_count(0)
   expect(log(106)).to_contain_text('Delivery unconfirmed');expect(retry(106)).to_have_count(0)
   expect(card(101).locator('.badge.due')).to_have_text('Delivery unconfirmed')
   expect(card(106).locator('.badge.due')).to_have_text('Delivery unconfirmed')

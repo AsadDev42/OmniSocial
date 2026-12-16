@@ -30,6 +30,8 @@ with sync_playwright() as pw:
   pv=lambda platform:L('#pv-select').select_option(platform)
   preview=L('#pv-body .pv-card > div:nth-child(2)')
   nav('composer');destination=L('#p-account').input_value(); assert destination
+  if not L('#caption-options').evaluate('el => el.open'):
+      L('#caption-options summary').click()
   variant('#p-text',main);variant('#p-variant-x',x);variant('#p-variant-li',li);variant('#p-variant-li-page','Page-specific draft caption')
   pv('X (Twitter)');expect(L('#pv-route')).to_contain_text('Preview only. Queue destination: Instagram');expect(preview).to_have_text(x);expect(L('#pv-count')).to_contain_text('274 / 280')
   expect(L('#p-platform')).to_have_value('Instagram');expect(L('#p-account')).to_have_value(destination)

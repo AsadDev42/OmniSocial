@@ -464,6 +464,8 @@ function renderExtraVariants(prefill){
   if(cross.length)add(primary);
   cross.forEach(add);
   Object.keys(extraVariantsCache).forEach(add);
+  const group=box.closest("details");
+  if(group&&(wanted.length||cross.length||Object.values(VARIANT_FIELDS).some(id=>document.getElementById(id).value)))group.open=true;
   const current=[...box.querySelectorAll("textarea[data-variant-platform]")].map(el=>el.dataset.variantPlatform);
   if(current.length===wanted.length&&current.every((p,i)=>p===wanted[i])){
     if(prefill){
@@ -826,6 +828,7 @@ function sanitizeConnected(v){
   });
   return out;
 }
+const hostedPlanner=!!document.querySelector('meta[name="omni-hosted"]');
 let backend=store.get("sm-backend",{url:"",token:"",email:""});
 if(!backend||typeof backend!=="object"||Array.isArray(backend))backend={url:"",token:"",email:""};
 backend={url:typeof backend.url==="string"?backend.url:"",token:typeof backend.token==="string"?backend.token:"",
@@ -1272,6 +1275,7 @@ function paintEntry(name){
     needsManager?"Ask a workspace owner or admin to connect a channel. Open Team to see who manages this workspace.":
     signedIn?"Your workspace needs a provider-confirmed channel. An owner or admin can connect one.":
     name==="whatsapp"?"Sign in with your server address to check WhatsApp access. No publishing channel is required.":
+    hostedPlanner&&!backend.url?"Sign in here to connect social accounts and work with teammates. This server is preselected.":
     "Connect social accounts and work with teammates. You’ll need your workspace server address.";
   document.getElementById("entry-local-note").textContent=recovery?
     "Copy text from browser-only Personal drafts. Workspace access remains locked.":name==="whatsapp"?
@@ -1969,6 +1973,8 @@ function postHTML(p,selectable,canPrioritize=false){
     ${selectable&&p.workspace_id&&p.server_id&&p.post_type==="carousel"&&workspaceRole(p.workspace_id)?`<button type="button" class="plain" aria-haspopup="dialog" data-act="openHostedCarousel" data-ev="click" data-args='[${numId(p.id)}]'>Team carousel media</button>`:""}
     ${messageOnly?waComposerLink:""}
     ${teamDecision?`${messageOnly||teamCarousel?"":`<button type="button" class="plain" data-act="decideTeamReview" data-ev="click" data-args='[${numId(p.id)},"approve","$this"]'>Approve</button>`}<button type="button" class="plain" data-act="decideTeamReview" data-ev="click" data-args='[${numId(p.id)},"changes","$this"]'>Request changes</button>`:""}
+    ${selectable&&backend.token&&p.server_id&&!reviewServerDelivery&&!messageOnly&&["ready","posted"].includes(p.status)&&(!p.workspace_id||["owner","admin","editor"].includes(workspaceRole(p.workspace_id)))?
+      `<button type="button" class="plain" data-act="viewDeliveryStatus" data-ev="click" data-args='[${serverId(p.server_id)}]'>Check delivery record</button>`:""}
     ${reviewServerDelivery?(selectable?(backend.token
       ?`<button type="button" class="plain" data-act="viewDeliveryStatus" data-ev="click" data-args='[${serverId(p.server_id)}]'>Review delivery</button>`
       :'<button type="button" class="plain" data-act="openSettings" data-ev="click" data-args="[true]">Sign in to review delivery</button>')
@@ -2066,9 +2072,20 @@ function renderDash(){
     <div><div class="n">${counts.review.toLocaleString("en")}</div><div class="l"><svg width="18" height="18" aria-hidden="true"><use href="vendor/design/workspace-icons.svg#i3"/></svg>In review</div></div>
     <div class="${displayConnections.some(c=>c.status==="reconnect_needed")?"hot":""}"><div class="n">${(backend.token?displayConnections.filter(c=>c.status==="connected").length:connectedAccountCount()).toLocaleString("en")}</div><div class="l"><svg width="18" height="18" aria-hidden="true"><use href="vendor/design/workspace-icons.svg#i4"/></svg>${backend.token?(displayConnections.some(c=>c.status==="reconnect_needed")?"Connected · reconnect needed":"Connected accounts"):"Accounts marked locally"}</div></div>`;
   const next=posts.filter(p=>p.status!=="posted").sort((a,b)=>(postDueMs(a)-postDueMs(b))||(a.id-b.id)).slice(0,4); /* Cycle 18 (491) + Cycle 19 (518) */
+  const queueTitle=document.getElementById("next-posts-title");
+  queueTitle.textContent=posts.length?"Next in your queue":resume?"Continue planning":"Plan your first post";
+  queueTitle.nextElementSibling.hidden=!posts.length;
   document.getElementById("dash-next").innerHTML=next.length?next.map(p=>postHTML(p,false)).join(""):
     posts.length?'<div class="empty"><b>No open posts.</b> View the queue to find posts you’ve already published.</div>':
-    '<div class="empty queue-blank"><svg width="24" height="24" aria-hidden="true"><use href="vendor/design/workspace-icons.svg#i6"/></svg><b>No posts yet.</b> '+(resume?'Continue your draft and add it to the queue to see it here.':'Choose New post to write a caption, preview it and add it to your calendar.')+'</div>';
+    `<div class="queue-blank">
+      <span class="sr-only">No posts yet.</span>
+      <ol class="first-plan-steps">
+        <li><strong>${resume?"Finish your draft":"Write a caption"}</strong><span>Preview the post on your chosen platform.</span></li>
+        <li><strong>Choose a date</strong><span>Add the post to your queue and check Calendar.</span></li>
+        <li><strong>${backend.token?"Check delivery":"Publish by hand"}</strong><span>${backend.token?"Review the server record before trying again.":"Copy the caption into the social app, then mark it posted."}</span></li>
+      </ol>
+      <a href="website/index.html#client-example">Walk through a client example</a>
+    </div>`;
   const dueList=outreach.filter(isDue).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.id-b.id); /* Cycle 18 (491) */
   /* Cycle 31 (792): dashboard par pehlay 20 due, baqi outreach mein */
   document.getElementById("dash-due").innerHTML=dueList.length?dueList.slice(0,20).map(overviewBrandHTML).join("")+(dueList.length>20?'<div class="empty">'+(dueList.length-20)+' more follow-ups are due. Select View due to see them.</div>':""):
@@ -2490,6 +2507,8 @@ function fieldError(msg,el){
     composerErrorField.setAttribute("aria-invalid","true");
     const ids=(composerErrorField.getAttribute("aria-describedby")||"").split(/\s+/).filter(Boolean);
     composerErrorField.setAttribute("aria-describedby",[...new Set([...ids,error.id])].join(" "));
+    const group=composerErrorField.closest("details");
+    if(group)group.open=true;
     composerErrorField.focus();
   }
   if(msg)toast(msg);
@@ -5366,7 +5385,91 @@ function syncTeamInviteForm(){
     "Create a link for their email address, then share it yourself. OmniSocial does not send an email.";
 }
 /* Cycle 14 (385): owner ko neeche karna bhi UI se hota hai */
+let billingSession=null;
+function renderBilling(){
+  const prior=document.getElementById("billing-preview");
+  const scope=workspaceId, token=backend.token;
+  const allowed=document.querySelector('meta[name="omni-hosted"]')?.content==="test" &&
+    token && backend.url===location.origin && sessionUserId && currentTeamOwner()?.primary===sessionUserId;
+  if(!allowed){prior?.remove();billingSession=null;return;}
+  if(prior?.dataset.workspace===String(scope)&&billingSession===token)return;
+  prior?.remove();
+  const box=document.createElement("details");
+  box.id="billing-preview";
+  box.className="workspace-surface";
+  box.dataset.workspace=scope;
+  billingSession=token;
+  box.innerHTML=`<summary>Test subscription · Primary owner</summary>
+    <p class="sub">Stripe sandbox only. Use test payment details. No real charge or change to access.</p>
+    <div class="row">
+      <label>Plan<select name="plan"><option value="essentials">Essentials</option><option value="team">Team</option></select></label>
+      <label>Period<select name="period"><option value="month">Monthly</option><option value="year">Yearly</option></select></label>
+      <label>Channels<input name="channels" type="number" value="1" min="1" max="9999" required></label>
+    </div>
+    <p class="billing-quote"></p><p role="status"></p>
+    <div class="row"><button class="btn" type="button" disabled>Open test checkout</button>
+    <button class="ghost" type="button" hidden>Manage or cancel</button>
+    <button class="ghost" type="button">Refresh status</button></div>`;
+  document.getElementById("team-status").after(box);
+  const [plan,period,count]=box.querySelectorAll('select,input');
+  const [checkout,portal,refresh]=box.querySelectorAll('button');
+  const note=box.querySelector('[role=status]');
+  const current=()=>box.isConnected && scope===workspaceId && token===backend.token && backend.url===location.origin;
+  let state="", busy=false;
+  function update(){
+    const valid=Number.isInteger(count.valueAsNumber)&&count.valueAsNumber>=1&&count.valueAsNumber<=9999;
+    const existing=["open","pending"].includes(state);
+    const available=["none","expired","canceled","incomplete_expired"].includes(state);
+    for(const field of [plan,period,count])field.disabled=busy||!available;
+    checkout.hidden=!existing&&!available;
+    checkout.disabled=busy||!valid;
+    checkout.textContent=existing?"Resume test checkout":"Open test checkout";
+    portal.hidden=!["active","canceling","past_due","trialing","unpaid","paused"].includes(state);
+    refresh.disabled=portal.disabled=busy;
+    box.querySelector(".billing-quote").textContent=valid?
+      "$"+channelPrice(plan.value,period.value,count.valueAsNumber)+" USD per "+period.value+" for this workspace. Provider costs excluded.":
+      "Enter a whole number from 1 to 9,999.";
+  }
+  async function request(action=""){
+    if(busy||!current())return;
+    const body=action==="checkout"?{plan:plan.value,period:period.value,channels:count.valueAsNumber}:{};
+    busy=true;note.textContent="Checking test subscription…";update();
+    try{
+      const data=await beFetch("/api/workspaces/"+scope+"/billing"+(action?"/"+action:""),
+        action?{method:"POST",body:JSON.stringify(body)}:{});
+      if(!current())return;
+      if(action){
+        const expected=action==="portal"?"https://billing.stripe.com/":"https://checkout.stripe.com/";
+        if(!data.url?.startsWith(expected))throw Error("Invalid test checkout destination.");
+        try{sessionStorage.setItem("omni-test-billing","open");}catch{}
+        location.assign(data.url);return;
+      }
+      if(data.plan){plan.value=data.plan;period.value=data.period;count.value=data.channels;}
+      state=data.state;
+      note.textContent=state==="none"?"No test subscription.":"Test subscription · "+state.replaceAll("_"," ");
+    }catch(error){state="";note.textContent=error.message;}
+    finally{busy=false;if(current())update();}
+  }
+  box.addEventListener("input",update);
+  checkout.onclick=()=>request("checkout");
+  portal.onclick=()=>request("portal");
+  refresh.onclick=()=>request();
+  box.ontoggle=()=>{if(box.open)request();};
+  if(location.hash==="#team" && consumeBillingReturn()){
+    box.open=true;
+    box.scrollIntoView({block:"center"});
+  }
+}
+function consumeBillingReturn(){
+  try{
+    if(sessionStorage.getItem("omni-test-billing")!=="open")return false;
+    sessionStorage.removeItem("omni-test-billing");
+    return true;
+  }catch{return false;}
+}
+
 function renderTeam(){
+  renderBilling();
   renderEmployees();paintIncomingInvite();paintInviteOut();paintTeamInviteReturn();
   const roster=currentTeamRoster(),owner=roster?.role==="owner",canManage=!!currentTeamInviteRoster();
   for(const id of ["ws-rename-btn","ws-delete-btn"])document.getElementById(id).hidden=!owner;
@@ -5468,7 +5571,7 @@ async function mergeTeamPosts(){
       if(seq!==loadSeq.merge||token!==backend.token||server!==backend.url)return;
       const rows=page.posts||[];
       const viewer=serverId(page.viewer_user_id);
-      if(viewer)sessionUserId=viewer;
+      if(viewer){sessionUserId=viewer;renderBilling();}
       allServerPosts=allServerPosts.concat(rows);
       mergeTotal=typeof page.total==="number"?page.total:allServerPosts.length;
       if(!rows.length||allServerPosts.length>=mergeTotal)break;
@@ -5585,12 +5688,17 @@ async function loadPublishQueue(postId){
       const detail=String(q.detail||"").replace(/^delivery-verification-required:\s*/,"");
       const evidenceId=detail.match(/provider_post_id:\s*([^|\s()]+)/)?.[1];
       const summary=verification?"Check the original provider record before publishing again.":"";
+      const receipt=q.state==="published"&&!verification?
+        `<div class="delivery-receipt"><strong>Delivery record · Post #${esc(String(q.post_id))}</strong>
+        ${q.processed_at?"<span>Processed "+esc(String(q.processed_at))+"</span>":""}
+        <span>${evidenceId?"Provider post ID: "+esc(evidenceId):"No provider ID recorded. Confirm on the social account."}</span></div>`:"";
       return `<div class="item"><div class="main">
         <div class="meta"><span class="badge ${verification||q.state==="failed"?"due":q.state==="published"?"posted":"ready"}">${verification?"Delivery unconfirmed":label[q.state]||esc(q.state)}</span><span>${esc(q.due_at||"")}</span></div>
         <div class="text">Current saved post: ${esc(q.platform)}${q.account?" — "+esc(q.account):""}</div>
         <div class="desc">${esc(sliceChars(String(q.text||""),120))}</div>
+        ${receipt}
         ${verification?`<div class="desc">${summary}${evidenceId?" Provider post ID: "+esc(evidenceId):""} The saved post may differ from what was submitted.</div>`
-          :detail?`<div class="desc">${esc(detail.replace(/provider_post_id:/g,"Provider post ID:"))}</div>`:""}</div>
+          :detail?`<div class="desc">${esc((receipt?detail.replace(/\s*\|?\s*provider_post_id:\s*[^|\s()]+/,""):detail).replace(/provider_post_id:/g,"Provider post ID:").replace(/provider_post_url:/g,"Post URL:"))}</div>`:""}</div>
         ${q.can_retry===true&&q.state==="failed"&&!verification&&!heldDeliveryPosts.has(Number(q.post_id))
           ?`<div class="acts"><button type="button" class="plain" data-act="retryPublish" data-ev="click" data-args='[${serverId(q.post_id)},"$this",${exact||0}]'>Retry publishing</button></div>`:""}</div>`;
     }).join(""):'<div class="empty"><b>No delivery activity found.</b> The scheduler has not reported an attempt for this selection.</div>';
@@ -10148,6 +10256,10 @@ let startupConnections;
     backend.url=backend.url.replace(/^http:\/\/\[::1\]/i,"http://127.0.0.1");beSave();}
   const u=document.getElementById("be-url"),e=document.getElementById("be-email");
   if(u&&backend.url)u.value=backend.url;
+  if(hostedPlanner && u && !backend.url && !u.value){
+    u.value=location.origin;
+    document.querySelector(".settings-account .sub").textContent="Your workspace server is filled in. Confirm the address before signing in. Local drafts stay on this device.";
+  }
   if(e&&backend.email)e.value=backend.email;
   if(backend.token){beStatus("Saved server session: "+(backend.email||"")+" ("+backend.url+"). Use Download server data to get the latest saved version.");
     paintSyncBanner();startupConnections=loadConnections();loadTeam();}
@@ -10847,7 +10959,7 @@ function openSettings(focusSignIn=false,setupFor=""){
   openSection("settings",{setupFor});
   if(focusSignIn===true)requestAnimationFrame(()=>{
     if(currentSection!=="settings")return;
-    const input=document.getElementById("be-url");
+    const input=document.getElementById(hostedPlanner&&document.getElementById("be-url").value===location.origin?"be-email":"be-url");
     if(input?.getClientRects().length){
       if(!setupFor||input.getBoundingClientRect().bottom>window.innerHeight-90)input.scrollIntoView({block:"center",behavior:"instant"});
       input.focus({preventScroll:true});

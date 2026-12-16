@@ -40,3 +40,16 @@ These are observations of the public pages, including their own marketing claims
 | 51 | 196 | 257 | 1,970 | 2,570 |
 
 **Next usability study** — Ask five new social managers to plan one client post, reopen it after reload, explain whether it published, and estimate eleven channels for a year. Record wrong turns and time to first saved post. A proposed gate is four of five finishing unaided within three minutes and all five understanding whether a post was sent. These targets are proposed, with no study results yet. Never collect private captions, credentials or handles for this study.
+
+## Remediation status
+
+| Finding | Implemented | Remaining evidence |
+| --- | --- | --- |
+| Setup and purchase | Same-origin server deployment, owner-only Stripe test checkout, provider status lookup and test portal | Hosted production domain, live billing policies, access enforcement and approved provider access |
+| Full cost | Monthly cost worksheet with unknown fee count, annual averaging and one shared tier calculator | Actual external service quotes and agreed seat and storage limits |
+| First task | Three visible steps and a draft-aware Overview, optional platform captions | Observe first-time customers completing the workflow |
+| Differentiation | [Interactive client example](https://asaddev42.github.io/OmniSocial/website/#client-example) covering review through follow-up | Test positioning with agency buyers |
+| Trust | Queue links to authorized server records, with provider IDs where available and uncertainty distinguished from delivery | Real authorized delivery and consented case study |
+| Form density | Extra captions open for cross-posting or restored variants, with validation focus preserved | Measure time to first queued post. Calendar geometry remains unchanged. |
+
+Local tests cannot establish a conversion improvement. No testimonial or sales figure was generated for this release.
