@@ -5277,7 +5277,7 @@ async function loadWorkspaces(){
     workspaceId=workspaces.some(w=>w.id===saved)?saved:(workspaces[0]?workspaces[0].id:null);
   const cur=workspaces.find(w=>w.id===workspaceId);
   myRole=cur?.role||"";
-  if(beforeWs!==workspaceId){teamOwnerInfo=null;teamMembers=[];auditLog=[];teamInviteRoster=null;syncTeamInviteForm();}
+  if(beforeWs!==workspaceId){window.OmniYouTubeComments?.reset();teamOwnerInfo=null;teamMembers=[];auditLog=[];teamInviteRoster=null;syncTeamInviteForm();}
   try{if(workspaceId)localStorage.setItem("sm-workspace-id",String(workspaceId));else localStorage.removeItem("sm-workspace-id");}catch(e){}
   const sel=document.getElementById("team-ws-select");
   if(sel){
@@ -5290,6 +5290,7 @@ async function loadWorkspaces(){
   return workspaces;
 }
 async function switchWorkspace(id){
+  window.OmniYouTubeComments?.reset();
   closeInviteCopyRecovery();
   window.OmniHostedCarousel?.leave();
   window.OmniWhatsAppInbox?.leave();
@@ -9063,6 +9064,7 @@ function beSave(){return store.set("sm-backend",backend);}
 let authEpoch=0;
 document.getElementById("be-url").addEventListener("input",paintInviteRegistration);
 function clearWorkspaceSession(){
+  window.OmniYouTubeComments?.reset();
   closeInviteCopyRecovery();
   window.OmniHostedCarousel?.leave();
   window.OmniWhatsAppInbox?.leave();

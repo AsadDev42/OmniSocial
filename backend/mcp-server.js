@@ -62,24 +62,27 @@ if (!db.prepare('SELECT id FROM users WHERE id = ?').get(USER_ID)) {
   }
 }
 
+// Explain printed statuses where the client chooses one, before any write.
+const POST_STATUS_GUIDANCE = 'Draft saves work without scheduling. Review is an internal marker; it does not notify reviewers. Ready requires a date and can be picked up by a configured scheduler. Posted only records an already confirmed publication; it does not send a post.';
+
 const TOOLS = [
   {
     name: 'list_posts',
     annotations: { readOnlyHint: true }, // Cycle 26 (680): parhna hai ya badalna, client ko saaf pata ho
-    description: 'OmniSocial ki posts list karo. status filter optional: draft, review, ready, posted.',
+    description: 'List Personal posts and posts from your Team workspaces. Optionally filter by status. Text and variants are previews of up to 2,000 characters; the first comment preview is up to 500. Length fields report the full lengths.',
     inputSchema: { type: 'object', additionalProperties: false, properties: { status: { type: 'string', enum: ['draft', 'review', 'ready', 'posted'] }, limit: { type: 'integer', minimum: 1, maximum: 200 }, offset: { type: 'integer', minimum: 0 } } },
   },
   {
     name: 'create_post',
     annotations: { readOnlyHint: false, destructiveHint: false }, // Cycle 26 (680): parhna hai ya badalna, client ko saaf pata ho
-    description: 'Nayi post banao. platform, text lazmi; account (konsa handle), workspace_id, date (YYYY-MM-DD), time (HH:MM), status, comment, media, recycle (0/7/14/30 din), variants (platform wise shakl) optional. Workspace post par approval rule lagta hai: editor sirf draft/review.',
+    description: 'Save a post record. By default this creates a Personal draft. Set workspace_id for a Team post; editors can save Draft or Review. Confirm the workspace, account and intended status in your client before saving.',
     inputSchema: {
       type: 'object', additionalProperties: false,
       properties: {
         platform: { type: 'string' }, text: { type: 'string' }, comment: { type: 'string' },
         media: { type: 'string' }, date: { type: 'string' }, time: { type: 'string' },
         account: { type: 'string' }, workspace_id: { type: 'integer', minimum: 1 },
-        status: { type: 'string', enum: ['draft', 'review', 'ready', 'posted'] },
+        status: { type: 'string', enum: ['draft', 'review', 'ready', 'posted'], description: POST_STATUS_GUIDANCE },
         post_type: { type: 'string', enum: ['post', 'reel', 'story', 'carousel', 'video', 'text'] },
         recycle: { type: 'integer', enum: [0, 7, 14, 30] },
         variants: { type: 'object', additionalProperties: { type: 'string' } },
@@ -91,10 +94,10 @@ const TOOLS = [
   {
     name: 'update_post_status',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true }, // Cycle 26 (680): parhna hai ya badalna, client ko saaf pata ho
-    description: 'Post ka status badlo (draft/review/ready/posted).',
+    description: 'Change the status of an existing post without editing its caption or sending it. A status change can also update approval or dates. Confirm the exact record and intended status in your client before changing it.',
     inputSchema: {
       type: 'object', additionalProperties: false,
-      properties: { id: { type: 'integer', minimum: 1 }, status: { type: 'string', enum: ['draft', 'review', 'ready', 'posted'] } },
+      properties: { id: { type: 'integer', minimum: 1 }, status: { type: 'string', enum: ['draft', 'review', 'ready', 'posted'], description: POST_STATUS_GUIDANCE } },
       required: ['id', 'status'],
     },
   },

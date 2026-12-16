@@ -19,4 +19,6 @@ Account increment: Social accounts shows nine requested availability shortcuts a
 
 Analytics increment: Choose an exact current interval and an independent earlier comparison. Existing chart, totals, and export follow the selected current dates and preserve missing metrics. [Evidence](QA-ANALYTICS-CUSTOM-DATES.md).
 
+Comments increment: Inbox can read public top-level YouTube video comments when a server owner configures the allowlisted video and restricted API key. The joined browser/server check used disposable test data and fixture upstream replies; live provider verification, replies, moderation, and other networks are not claimed. [Evidence](QA-PUBLIC-YOUTUBE-INBOX.md).
+
 Reference: [HighLevel Comments](https://help.gohighlevel.com/support/solutions/articles/155000006433-social-planner-manage-comments), [Statistics](https://help.gohighlevel.com/support/solutions/articles/155000004101-social-planner-statistics), [Social Intelligence](https://help.gohighlevel.com/support/solutions/articles/155000009251-social-intelligence-in-social-planner), and [BulkPublish free limits](https://www.bulkpublish.com/pricing/).

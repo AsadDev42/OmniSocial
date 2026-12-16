@@ -16,6 +16,7 @@ const { hashPasswordAsync, verifyPasswordAsync, signToken, verifyToken, dummyHas
 const { publishingHoldLookup, karachiNowString, getSchedulerState, POST_TIMEZONES, zonedToday, postDueKarachi, effectiveText, VERIFY_DELIVERY_PREFIX, needsDeliveryVerification, queueDetailInEnglish } = require('./scheduler'); // Cycle 15 (399/409)
 const { loadKey } = require('./crypto-box');
 const { registerWhatsAppInbox } = require('./whatsapp-inbox');
+const { registerYouTubeComments } = require('./youtube-comments');
 const { registerCarouselReferences, hasCarouselReferences, CONFLICT: CAROUSEL_CONFLICT } = require('./carousel-references');
 const { registerConnectTeam, ensureWorkspace, memberRole, audit, secretUrlOk } = require('./connect-team');
 const { requestLogger, logUnexpectedRequest } = require('./request-log');
@@ -981,6 +982,7 @@ function createApp(db, options = {}) {
         [/^\/api\/auth\/export$/, ['GET']],
         [/^\/api\/analytics\/(?:summary|export\.(?:csv|md|pptx|xlsx))$/, ['GET']],
         [/^\/api\/analytics\/refresh$/, ['POST']],
+        [/^\/api\/comments\/youtube$/, ['GET']],
         [/^\/api\/(?:posts|accounts|outreach|analytics|library|inbox|bio-links)$/, ['GET', 'POST']],
         [/^\/api\/posts\/due$/, ['GET']],
         [/^\/api\/posts\/[^/]+\/share$/, ['POST']],
@@ -3507,6 +3509,9 @@ function createApp(db, options = {}) {
         eligibleAssignee(db, post.workspace_id, post.assignee_member_id)?.user_id === userId)),
   });
   registerWhatsAppInbox(app, db, { requireAuth, env: options.whatsappInboxEnv, fetchImpl: options.whatsappInboxFetch });
+
+  registerYouTubeComments(app, { requireAuth, env: options.youtubeCommentsEnv, fetchImpl: options.youtubeCommentsFetch,
+    limit: rateLimit('youtube-comments-read', 3, 60 * 1000, req => String(req.userId)) });
 
   // Social connections + team workspaces (connect-team.js)
   registerConnectTeam(app, db, {
