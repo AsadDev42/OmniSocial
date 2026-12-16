@@ -1,5 +1,11 @@
 # Product and technical QA
 
+## Dec 17 — Independent Model QA audit & remediation verification ([full report](QA-MODEL-AUDIT-2026-12-17.md))
+
+- **Gate verdict:** **PASS (Sound with Info Observation)** — all 5 High and 3 Medium findings remediated and locked with regression tests; 1 Info observation documented on Buffer's upstream Essentials annual crossover past 99 channels without altering locked tiers.
+- **Model benchmark results (before → after):** M1 hallucination firewall recall `30.0% → 100.0%` (FNR `70.0% → 0.0%`), M1 retrieval `37.5% → 100.0%`, M1 owner-edit re-grounding `fail → pass`, M1 HTTP provider robustness `0/4 → 4/4`, M2 payment verification safety `0/4 → 4/4` (currency mismatch, closest tolerance match, replay detection, non-positive OCR), M3 safety gate F1 `94.7% → 100.0%`, FAQ F1 `54.5% → 100.0%` (FPR `100% → 0%`), trigger F1 `71.4% → 100.0%` (FPR `80% → 0%`), lead phone F1 `61.5% → 100.0%` (FPR `83.3% → 0%`), M4 analytics sort-invariance delta `25.0% → 0.0%`, M5 competitor pillar F1 `50.0% → 100.0%` (FPR `100% → 0%`).
+- **Disk verification:** `npm test --prefix backend` passed **`585/585`** tests (including 3 new suites in `backend/test/model-qa.test.js`); `npm run typecheck` (`0` errors across `@wat/shared`, `@wat/api`, `@wat/web`) and `npm test` passed **`217/217`** Vitest tests in `whatsapp-tool` (including 5 new suites in `tests/ai.test.ts`); `python scripts/qa_approved_identity.py` passed (`13` frozen assets across `15` pages and `2` manifests); `node --check` passed on `app.js`, `campaigns-ai.js`, and `competitors.js`. Live external LLM/OCR provider evaluation in staging remains a separate gate.
+
 ## Dec 17 — GIS QA audit & remediation verification (`omnisocial-v41-r185`)
 
 - **Gate verdict:** **PASS** (after fixing all 5 Major and 1 Minor findings and re-running every check; `0` Critical issues).
