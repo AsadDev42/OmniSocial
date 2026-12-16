@@ -435,7 +435,9 @@
       return false;
     }
     try {
-      localStorage.setItem(KEY, JSON.stringify(next));
+      const json = JSON.stringify(next);
+      localStorage.setItem(KEY, json);
+      window.recordBackupBaseline?.(KEY, json);
       items = next;
       return true;
     } catch {
@@ -446,7 +448,9 @@
 
   function saveMeta() {
     try {
-      localStorage.setItem(META_KEY, JSON.stringify(meta));
+      const json = JSON.stringify(meta);
+      localStorage.setItem(META_KEY, json);
+      window.recordBackupBaseline?.(META_KEY, json);
       return true;
     } catch {
       toast("Preferences not saved. Check browser storage and try again.");
