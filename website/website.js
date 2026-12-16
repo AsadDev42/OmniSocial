@@ -503,12 +503,34 @@ function setupPlanEstimator(controls) {
   const [monthly, yearly, less, more] = controls.querySelectorAll("button");
   const cards = document.querySelectorAll(".plan-grid article");
   const usd = new Intl.NumberFormat("en-US", {style:"currency", currency:"USD", minimumFractionDigits:0});
-  const bands = [
-    {size:10, monthly:[6,12], yearly:[60,120]},
-    {size:15, monthly:[4,4], yearly:[40,40]},
-    {size:25, monthly:[3,3], yearly:[30,30]},
-    {size:Infinity, monthly:[1,2], yearly:[20,20]}
-  ];
+  const expenses = document.querySelector(".expenses");
+  const fees = [...expenses.querySelectorAll("input")];
+  const summary = expenses.querySelector("output");
+  expenses.hidden=false;
+  if(document.querySelector('meta[name="omni-hosted"]')?.content==="test"){
+    const link=document.createElement("a");
+    link.href="../index.html#team";
+    link.textContent="Primary owners can open test billing in Team";
+    link.addEventListener("click",()=>{try{sessionStorage.setItem("omni-test-billing","open");}catch{}});
+    document.getElementById("pricing-connected").after(link);
+  }
+  function estimateFees(count) {
+    if(!channels.value || !channels.validity.valid){
+      summary.textContent="Enter 1 to 9,999 whole channels.";
+      return;
+    }
+    if (fees.some(field=>!field.validity.valid)) {
+      summary.textContent="Use positive amounts or zero, with up to two decimal places.";
+      return;
+    }
+    const missing=fees.filter(field=>!field.value).length;
+    const extra=fees.reduce((sum,field)=>sum+Number(field.value),0);
+    const total=plan=>usd.format(extra+channelPrice(plan,annual?"year":"month",count)/(annual?12:1));
+    summary.textContent=(missing?"Subtotal excluding "+missing+" unknown "+(missing===1?"cost":"costs"):"Estimated total")+
+      " per month · Essentials "+total("essentials")+" · Team "+total("team")+
+      (annual?" · Annual plan averaged over 12 months.":"");
+  }
+  expenses.addEventListener("input",()=>estimateFees(channels.valueAsNumber));
   let annual = false;
   function update(count) {
     count = Math.min(Number(channels.max), Math.max(1, Math.floor(count) || 1));
@@ -517,14 +539,10 @@ function setupPlanEstimator(controls) {
     more.disabled = count === Number(channels.max);
     monthly.setAttribute("aria-pressed", String(!annual));
     yearly.setAttribute("aria-pressed", String(annual));
+    estimateFees(count);
     const label = count + (count === 1 ? " channel" : " channels");
     const totals = ["Essentials","Team"].map((name, i) => {
-      let remaining = count, total = 0;
-      for (const band of bands) {
-        const units = Math.min(remaining, band.size);
-        total += units * (annual ? band.yearly : band.monthly)[i];
-        remaining -= units;
-      }
+      const total=channelPrice(name.toLowerCase(),annual?"year":"month",count);
       const card = cards[i+1];
       card.querySelector("strong").textContent = usd.format(annual ? total/12 : total);
       card.querySelector(".billing").textContent = label + " · " + usd.format(total) + (annual ? " yearly" : " monthly");
@@ -543,3 +561,32 @@ function setupPlanEstimator(controls) {
 }
 const planControls = document.querySelector(".plan-controls");
 if (planControls) setupPlanEstimator(planControls);
+
+function setupClientExample(example) {
+  const steps = [
+    ["1 of 4 · Draft", "The caption is ready for the client. Ask for feedback before setting a date.", "Request sample review"],
+    ["2 of 4 · In review", "The client can review the caption and request edits. For this example, approve the Friday launch.", "Approve sample draft"],
+    ["3 of 4 · Ready for Friday", "Approval does not publish the post. For manual handoff, copy it to Instagram and confirm it is live before marking it posted.", "Simulate manual posting"],
+    ["4 of 4 · Follow-up", "The studio recorded a manual post. Log the brand message separately in Outreach to see the first follow-up three days later.", "Restart example"]
+  ];
+  const [next,back]=example.querySelectorAll("button");
+  let index=0;
+  function render(){
+    const [title,copy,action]=steps[index];
+    example.querySelector("h3").textContent=title;
+    example.querySelector("[aria-live] p").textContent=copy;
+    example.querySelectorAll("li").forEach((item,i)=>{
+      if(i===index)item.setAttribute("aria-current","step");
+      else item.removeAttribute("aria-current");
+    });
+    next.textContent=action;
+    if(index===0 && document.activeElement===back)next.focus();
+    back.hidden=index===0;
+  }
+  next.onclick=()=>{index=(index+1)%steps.length;render();};
+  back.onclick=()=>{index=Math.max(0,index-1);render();};
+  render();
+  example.hidden=false;
+}
+const example=document.getElementById("client-example");
+if(example)setupClientExample(example);

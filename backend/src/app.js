@@ -935,6 +935,11 @@ function createApp(db, options = {}) {
     next();
   });
 
+  const hosted = options.hosted ?? process.env.OMNI_HOSTED_UI === '1';
+  const billing = options.billing || {key:process.env.OMNI_STRIPE_TEST_KEY,origin:process.env.OMNI_PUBLIC_ORIGIN};
+  const stripe = hosted && require('./billing-test').configure(billing);
+  if (hosted) require('./hosted')(app,Boolean(stripe));
+
   // CORS: sirf allowlist walay origins (CORS_ORIGINS env, comma separated)
   // Cycle 15 (418): env mein akhir par '/' likh dene se origin kabhi
   // match hi nahi hota tha aur browser chup chaap rok deta tha
@@ -1140,6 +1145,8 @@ function createApp(db, options = {}) {
     req.userId = payload.sub;
     next();
   };
+
+  if (stripe) require('./billing-test').install(app,db,requireAuth,billing,stripe);
 
   // /health asal rasta hai; /api/health puranay tool ke liye alias hai (issue 64)
   app.get(['/health', '/api/health'], (req, res) => {

@@ -51,6 +51,8 @@ with sync_playwright() as pw:
         destination = loc('#cross-targets [data-cross-account="LinkedIn Profile"]')
         destination.select_option(index=1)
         side_caption = f'LinkedIn carousel variant {width}px'
+        if not loc('#caption-options').evaluate('el => el.open'):
+            loc('#caption-options summary').click()
         loc('#p-variant-li').fill(side_caption)
         loc('#add-post-btn').click()
         expect(loc('#toast')).to_contain_text('1 side post')

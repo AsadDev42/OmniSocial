@@ -1,0 +1,3 @@
+- [x] 1.1 Guided sample and cost estimator
+- [x] 1.2 Hosted setup and owner sandbox
+- [x] 1.3 Regression tests and release documentation

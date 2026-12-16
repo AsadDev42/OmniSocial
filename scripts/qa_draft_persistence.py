@@ -32,6 +32,8 @@ def main(c,p,w):
   for v in ['TikTok','LinkedIn Profile']:expect(L('#cross-chips').locator(f'[data-cross="{v}"]')).to_have_attribute('aria-pressed','true')
  nav('composer')
  expected={'#p-account':'@qa_pass05','#p-text':'Unsaved launch caption QA',' #p-comment'.strip():'#qa first comment','#p-media':'https://example.invalid/asset.jpg','#p-date':da,'#p-time':'13:45','#p-tz':'Europe/London','#p-status':'review','#p-type':'reel','#p-recycle':'14','#p-variant-x':'Short QA version','#p-variant-li':'Professional QA version'}
+ if not L('#caption-options').evaluate('el => el.open'):
+     L('#caption-options summary').click()
  for id,v in expected.items():
   if L(id).evaluate('(e) => e.tagName')=='SELECT':L(id).select_option(v)
   else:L(id).fill(v)

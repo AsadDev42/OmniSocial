@@ -59,6 +59,8 @@ with sync_playwright() as pw:
         l("#p-tz").select_option("UTC")
         l("#cross-chips [data-cross='LinkedIn Profile']").click()
         l("#cross-targets [data-cross-account='LinkedIn Profile']").select_option("@media_editor")
+        if not l('#caption-options').evaluate('el => el.open'):
+            l('#caption-options summary').click()
         l("#p-variant-li").fill("Channel variant for LinkedIn")
         p.evaluate("openSection('library')")
         l("#lib-upload-input").set_input_files(list(FILES.values()))

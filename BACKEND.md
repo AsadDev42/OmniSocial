@@ -80,3 +80,24 @@ Keep raw URLs, query strings, headers and bodies out of proxy or hosting access 
    and rerun the Viewer test with synthetic data. Never restore over the running
    database. After a real cutover, rollback to an old runtime requires restoring
    its matching pre-upgrade snapshot; first account for any intervening writes.
+
+## Hosted planner and subscription rehearsal
+
+For a single-origin deployment, install dependencies with `npm ci --prefix backend` in a full checkout. Keep the repository private to the server process. Set the following in the server environment before running `npm start --prefix backend`.
+
+| Setting | Configuration |
+| --- | --- |
+| OMNI_HOSTED_UI | Set to 1 to serve the offline app manifest's allowlisted files under /OmniSocial/. The default is API only. |
+| JWT_SECRET | Use a stable, randomly generated secret kept outside the repo. |
+| DATABASE_PATH | Use a persistent SQLite path with tested backups. Run one instance. |
+| CORS_ORIGINS | Use the exact HTTPS origin of this installation. Terminate TLS at a trusted proxy. Configure HOST, PORT and TRUST_PROXY for that proxy. |
+| ALLOW_REGISTRATION | Use 0 on a private installation. Explicitly open registration on an isolated signup rehearsal host. |
+| OMNI_SCHEDULER_MODE | Use off for rehearsals. Enable only after the authorized delivery checks. |
+| OMNI_PUBLIC_ORIGIN | Canonical HTTPS origin without a path or trailing slash, required for the sandbox return to /OmniSocial/#team. |
+| OMNI_STRIPE_TEST_KEY | Optional secret test key from the isolated Stripe sandbox. Leave blank to disable checkout. Never put this key in the browser, a repository or a chat. |
+
+Check /health, /OmniSocial/ and /OmniSocial/website/. The first visit preselects this server. The user can review the destination before sending credentials. Saved destinations and invitation checks remain in place. Static GitHub Pages still needs a separate server for connected features.
+
+For the subscription rehearsal, configure Stripe's test customer portal to permit cancellation. In Team, the primary workspace owner can unfold **Test subscription**, choose a plan, period and channel count, verify the total and start test Checkout. Return to the same workspace and refresh status. The server queries the stored Stripe Checkout session with its expanded subscription. A redirect cannot grant access. Manage or cancel opens the test customer portal. An open checkout can be resumed with its original quote. After expiry or cancellation the owner can choose a new plan.
+
+Only test mode is implemented. No real payment or access enforcement occurs. A live release still needs the business's plan limits, tax and refund policy, provisioning and cancellation rules, webhook reconciliation, provider verification and a production deployment. The additive test_checkout table holds the latest session reference and quote per workspace and primary owner. Remove the sandbox key and restart to disable it. Clear test subscriptions in the sandbox before deleting the test workspace. Turn off OMNI_HOSTED_UI to restore API-only operation.

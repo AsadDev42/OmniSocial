@@ -31,6 +31,8 @@ with sync_playwright() as pw:
     if u.path.endswith('/retry'):
      return r.fulfill(status=403,json={'error':'synthetic denied after permissions changed'})
     n=int(u.path.split('/')[-1]);posts[n].update(r.request.post_data_json);return r.fulfill(json=posts[n])
+   if u.path=='/api/connections':
+    return r.fulfill(json={'workspace_id':11,'role':role,'connections':[{'workspace_id':11,'id':7,'platform':'Instagram','handle':'@qa','status':'connected','provider':'fixture'}]})
    if u.path=='/api/queue' and u.query=='post_id=101':
     exact_requests.append(u.query)
     if len(exact_requests)==1:return r.fulfill(status=503,json={'error':'one transient fixture error'})

@@ -101,6 +101,17 @@
       </article>
     </div>
     <p id="estimate" aria-live="polite" aria-atomic="true">Prices in USD for one channel. Each social account counts as a channel.</p>
+    <details class="expenses" hidden>
+      <summary>Estimate your full monthly cost</summary>
+      <p>Enter your own monthly USD estimates. Leave unknown costs blank. These amounts are separate from the plan price.</p>
+      <div class="expense-fields">
+        <label>Hosting<input type="number" min="0" max="999999" step="0.01" placeholder="Unknown"></label>
+        <label>Publishing provider<input type="number" min="0" max="999999" step="0.01" placeholder="Unknown"></label>
+        <label>WhatsApp and other fees<input type="number" min="0" max="999999" step="0.01" placeholder="Unknown"></label>
+      </div>
+      <output aria-live="polite"></output>
+      <p>Channels count social accounts, not teammates. The preview sets no seat or storage entitlement. Local data stays in your browser. Your own server controls shared data and backups.</p>
+    </details>
     <p id="pricing-connected">Team sharing needs your own server. Direct publishing needs a supported, verified provider connection. Hosting costs, provider fees and free-plan limits can apply. <a href="publishing.html#mcp">Check publishing requirements</a></p>
   </section>
   <nav class="chapter-index" aria-label="On this page"><b>On this page</b><a href="#manual-workflow">How to post by hand</a><a href="#connection-costs">Connection costs</a><a href="#outside-costs">Free plans and trials</a></nav>
@@ -158,6 +169,7 @@
 <div class="footer-group"><h2>Resources</h2><a href="automation.html">MCP and automation</a><a href="roadmap.html">Roadmap</a><a href="changelog.html">Changelog</a><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div>
 <div class="footer-group"><h2>Policies</h2><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a></div>
 </div></footer>
+<script src="../backend/vendor/channel-price.js" defer></script>
 <script src="website.js" defer></script>
 </body>
 </html>

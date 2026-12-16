@@ -36,6 +36,8 @@ with sync_playwright() as pw:
   def target(platform):return L('#cross-targets [data-cross-account="'+platform+'"]')
   def assignees():return p.evaluate("JSON.parse(localStorage.getItem('sm-assign')||'{}')")
   draft(base,d)
+  if not L('#caption-options').evaluate('el => el.open'):
+      L('#caption-options summary').click()
   L('#p-variant-li').fill(custom)
   L('#p-assignee').select_option('68')
   for a in (li,fb,x):item(a).click()
@@ -66,6 +68,8 @@ with sync_playwright() as pw:
   p.reload(wait_until='load')
   assert posts()==data and assignees()==ass
   print(w,'PASS exact secondary account persisted, unrelated target skipped with reason, no guessed account')
+  if not L("#caption-options").evaluate("el => el.open"):
+      L("#caption-options summary").click()
   draft(base,d);L('#p-variant-li').fill(custom);item(li).click();target(li).select_option('@qa_intended')
   queue();L('#ask-cancel').click();assert len(posts())==2
   expect(target(li)).to_have_value('@qa_intended')

@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Buyer audit follow-through
+
+Implemented the first-use checklist, optional caption variants, client example, fee worksheet, delivery records and optional same-origin setup with owner-only Stripe test billing. See [the audit](BUYER-AUDIT.md) for pending production and customer evidence.
+
 ## Dec 16 — Shared shadcn/ui, channel estimates and first-use audit
 
 The browser planner and marketing pages share locally generated controls, Geist and a white default. Local planning comes first. The public tour uses new example captures. Paid channel prices are estimates only. The [buyer audit](BUYER-AUDIT.md) records the remaining launch risks.

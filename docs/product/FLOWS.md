@@ -114,3 +114,6 @@ In WhatsApp, open the local workspace inbox and choose Add test conversation. En
 A new visit starts white even with the previous dark preference. A deliberate theme switch or the app's T shortcut persists across pages. The free browser path appears first. Choosing it opens the requested route. Website trial text waits for this decision. The local Overview directs the user to start or resume a post. Connected access retains the server ownership and provider checks.
 
 Pricing opens with one channel and monthly USD estimates. Billing period and channel count affect only the preview. Free opens the planner. The other cards lead to product information. The page creates no payment, entitlement or provider request.
+
+### Buyer journey
+The first empty Overview links to the four-step client example. A simulated approval advances the example only. The live editor keeps captions behind a disclosure when starting fresh. The cost worksheet treats unknown fees separately. Published server attempts can show the provider reference in Queue. Held attempts never display a receipt. See BACKEND.md for optional same-origin onboarding and the owner-only test billing workflow.
