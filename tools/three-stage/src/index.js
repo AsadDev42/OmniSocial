@@ -6,6 +6,7 @@ import {
   Color,
   DirectionalLight,
   EdgesGeometry,
+  Euler,
   ExtrudeGeometry,
   Float32BufferAttribute,
   Group,
@@ -119,14 +120,22 @@ function createGridGeometry(size, divisions) {
   return geo;
 }
 
+let webglSupportCached;
 function canUseWebGL() {
+  if (webglSupportCached !== undefined) return webglSupportCached;
   try {
     const test = document.createElement('canvas');
     const gl =
       test.getContext('webgl2', { powerPreference: 'high-performance' }) ||
       test.getContext('webgl');
-    return Boolean(gl);
+    webglSupportCached = Boolean(gl);
+    if (gl) {
+      const loseCtx = gl.getExtension('WEBGL_lose_context');
+      if (loseCtx) loseCtx.loseContext();
+    }
+    return webglSupportCached;
   } catch {
+    webglSupportCached = false;
     return false;
   }
 }
@@ -367,11 +376,13 @@ function initHeroBackdrop(canvas) {
     if (!document.hidden && inView) kick();
   };
   const onReducedChange = () => {
-    if (reducedQuery.matches && rafId) {
-      window.cancelAnimationFrame(rafId);
-      rafId = 0;
+    if (reducedQuery.matches) {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
       canvas.hidden = true;
-    } else if (!reducedQuery.matches) {
+    } else {
       canvas.hidden = false;
       kick();
     }
@@ -526,12 +537,14 @@ function initStudioStage(root) {
     transparent: true,
     opacity: pal.dark ? 0.65 : 0.85,
   });
+  const innerRailEuler = new Euler(Math.PI / 2 - 0.22, 0.16, 0);
+  const outerRailEuler = new Euler(Math.PI / 2 + 0.18, -0.2, 0);
   const innerRail = new Mesh(innerRailGeo, railMat);
-  innerRail.rotation.set(Math.PI / 2 - 0.22, 0.16, 0);
+  innerRail.rotation.copy(innerRailEuler);
   world.add(innerRail);
 
   const outerRail = new Mesh(outerRailGeo, railMat);
-  outerRail.rotation.set(Math.PI / 2 + 0.18, -0.2, 0);
+  outerRail.rotation.copy(outerRailEuler);
   world.add(outerRail);
 
   const CARD_COUNT = 7;
@@ -597,6 +610,7 @@ function initStudioStage(root) {
   const scratchColor = new Color();
   const camTargetPos = new Vector3(0, 2.3, 8.8);
   const barOffset = new Vector3();
+  const beadPos = new Vector3();
 
   let currentMode = 'calendar';
   const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -866,14 +880,12 @@ function initStudioStage(root) {
     for (let i = 0; i < BEAD_COUNT; i++) {
       const outer = i >= 6;
       const r = outer ? 3.45 : 2.45;
-      const tiltX = outer ? 0.18 : -0.22;
       const speed = outer ? -0.42 : 0.62;
-      const a = (i / 6) * Math.PI * 2 + elapsed * speed;
-      scratchDummy.position.set(
-        Math.cos(a) * r,
-        Math.sin(a) * r * Math.sin(tiltX),
-        Math.sin(a) * r * Math.cos(tiltX)
-      );
+      const a = ((i % 6) / 6) * Math.PI * 2 + elapsed * speed;
+      beadPos
+        .set(Math.cos(a) * r, Math.sin(a) * r, 0)
+        .applyEuler(outer ? outerRailEuler : innerRailEuler);
+      scratchDummy.position.copy(beadPos);
       scratchDummy.rotation.set(0, 0, 0);
       scratchDummy.scale.setScalar(1);
       scratchDummy.updateMatrix();
