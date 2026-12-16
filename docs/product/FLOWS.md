@@ -31,7 +31,7 @@ Dec 15. A workspace manager opens Queue, chooses More and Share with client, con
 ### PR #5 continuation: selection and recovery
 - Analytics: enter via the explicit local planner when signed out; choose an account by card or comparison row; keyboard selection stays on that control when results repaint. Record and export from the existing Analytics screen. Keep horizontal scrolling inside the comparison table, not the workspace.
 - Contacts: set stage or search → select from matching contacts only → clear filters to restore all records. A no-match result shows no editable contact.
-- WhatsApp local mode: open a thread → write → Save draft → reopen that same thread to resume. A different conversation starts with its own draft or a blank form. Saving does not add a timeline message or trigger delivery.
+- WhatsApp local mode: open a thread → write → Save draft → reopen that same thread to resume. A different conversation starts with its own draft or a blank form. Saving does not add a timeline message or trigger delivery. If browser storage blocks the write, the editor keeps the unsaved text and prompts you to retry or copy it before leaving; the previous saved draft is unchanged.
 - Anonymous client review: open link → if retrieval fails temporarily, retry without showing decision controls → record feedback → if refresh then fails, show that the submitted decision was saved instead of asking for a second submission. Expired/revoked links still show no post.
 
 ### PR #5 continuation: reuse and local-only drafts

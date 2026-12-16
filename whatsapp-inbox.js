@@ -5,6 +5,7 @@
   "use strict";
 
   const LOCAL_KEY = "sm-wa-local-threads";
+  const MAX_LOCAL_THREADS = 200;
   const SAVED_REPLIES_KEY = "sm-wa-saved-replies";
   const THREAD_META_KEY = "sm-wa-thread-meta";
   const SERVER_DRAFT_KEY = "sm-wa-server-drafts";
@@ -114,8 +115,9 @@
               <span class="meta-text" id="wa-reply-mode-hint">Connect the WhatsApp companion to send live replies</span>
             </div>
             <textarea id="wa-reply-text" placeholder="Reply to this customer" aria-label="WhatsApp reply message"></textarea>
+            <p class="mod-notice" id="wa-draft-save-error" role="status" hidden></p>
             <div class="wa-reply-row">
-              <button type="button" class="ghost small" id="wa-reply-draft-btn">Save draft</button>
+              <button type="button" class="ghost small" id="wa-reply-draft-btn" aria-describedby="wa-draft-save-error">Save draft</button>
               <button type="submit" class="btn" id="wa-reply-send-btn" aria-describedby="wa-billing-guard wa-reply-mode-hint" disabled>Send reply</button>
             </div>
           </form>
@@ -164,6 +166,7 @@
   const takeoverBtn = $("wa-takeover-btn"), resolveBtn = $("wa-resolve-btn"), logContactBtn = $("wa-log-contact-btn");
   const replyForm = $("wa-reply-form"), tplSel = $("wa-template-select"), replyText = $("wa-reply-text");
   const replyDraftBtn = $("wa-reply-draft-btn"), replyHint = $("wa-reply-mode-hint");
+  const draftSaveError = $("wa-draft-save-error");
   const billingGuard = $("wa-billing-guard");
   const meterWrap = $("wa-meter-wrap"), sendButton = $("wa-reply-send-btn");
   const triageBar = $("wa-triage-bar"), triageButtonsWrap = $("wa-triage-buttons"), searchInput = $("wa-inbox-search");
@@ -391,7 +394,17 @@
     ];
   }
   function saveLocalThreads(items) {
-    try { localStorage.setItem(LOCAL_KEY, JSON.stringify(items.slice(0, 200))); } catch {}
+    try {
+      localStorage.setItem(LOCAL_KEY, JSON.stringify(items.slice(0, MAX_LOCAL_THREADS)));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function paintDraftSaveError(message = "") {
+    draftSaveError.hidden = !message;
+    draftSaveError.textContent = message;
   }
 
   function getThreadMessages(row) {
@@ -737,6 +750,7 @@
     whisperInput.value = "";
     replyText.value = "";
     tplSel.value = "";
+    paintDraftSaveError();
     paintThreadBar();
   }
   function clear() {
@@ -883,6 +897,7 @@
     if (switched) {
       tplSel.value = "";
       whisperInput.value = "";
+      paintDraftSaveError();
     }
     mark();
     title.textContent = name(row);
@@ -1363,8 +1378,17 @@
 
     if (localMode) {
       if (asDraft) {
-        row.draft = { body, templateName: tplSel.value };
-        saveLocalThreads(rows);
+        const draft = { body, templateName: tplSel.value };
+        const rowIndex = rows.indexOf(row);
+        // Commit only when the selected thread actually made it to browser storage.
+        if (rowIndex >= MAX_LOCAL_THREADS ||
+            !saveLocalThreads(rows.map(r => r === row ? { ...r, draft } : r))) {
+          paintDraftSaveError("Draft not saved. Try Save draft again or copy your text before leaving.");
+          notify("Draft not saved. Nothing was sent.");
+          return;
+        }
+        row.draft = draft;
+        paintDraftSaveError();
         notify("Draft saved to this conversation — not sent");
         return;
       }

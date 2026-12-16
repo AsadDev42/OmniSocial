@@ -947,7 +947,7 @@ function renderNavCounts(){
   setCount("nav-composer",teamDraft?(workspaceDraftFault?"Draft not saved":"Draft in this tab"):draftSaveFault?"Draft not saved":String(draft).trim()?"Draft saved":"");
 }
 
-let currentSection="dashboard", connectionScope=null, openedSetupFor="";
+let currentSection="dashboard", connectionScope=null, openedSetupFor="", inviteCopyRecovery=null;
 function cleanConnectionScope(scope){
   if(!scope||typeof scope.handle!=="string"||!Object.hasOwn(LIMITS,scope.platform)||
     !normHandle(scope.handle)||charCount(scope.handle)>120||hasBadChars(scope.handle)||badHandleShape(scope.handle))return null;
@@ -1068,6 +1068,7 @@ document.getElementById("entry-manual").addEventListener("click",()=>{
 function openSection(name,{mode="push",scroll=true,queueScope=null,accountScope=null,setupFor=""}={}){
   const b=[...document.querySelectorAll("#nav button[data-s]")].find(x=>x.dataset.s===name);
   if(!b&&name!=="settings")return; /* Cycle 12 (339): never use user input as a selector. */
+  closeInviteCopyRecovery();
   const page=needsWorkspaceSetup(name)?"entry":name;
   paintRouteLocks();
   if(page==="entry")paintEntry(name);
@@ -4101,7 +4102,7 @@ function renderTeam(){
     ${owner&&m.status==="active"&&m.role==="owner"&&currentTeamOwner()?.primary&&Number(m.user_id)!==currentTeamOwner().primary
       ?`<button type="button" class="plain" data-act="transferPrimaryOwner" data-ev="click" data-args='[${serverId(m.id)},"$this"]'>Make primary owner</button>`:""}
     ${canManage&&m.status==="invited"&&(owner||m.role!=="admin")?`
-      ${cachedInviteFor(m)?`<button type="button" class="plain" data-invite-copy="${serverId(m.id)}" data-act="copyPendingInvite" data-ev="click" data-args='["${escArg(m.email)}"]'>Copy invitation link</button>`:""}
+      ${cachedInviteFor(m)?`<button type="button" class="plain" data-invite-copy="${serverId(m.id)}" data-act="copyPendingInvite" data-ev="click" data-args='["${escArg(m.email)}","$this"]'>Copy invitation link</button>`:""}
       <button type="button" class="plain" data-act="replacePendingInvite" data-ev="click" data-args='[${serverId(m.id)},"$this"]'>Replace link</button>`:""}
     ${m.role!=="owner"&&(owner||canManage&&m.role!=="admin")?`<button type="button" class="plain danger-text" data-act="removeMember" data-ev="click" data-args='[${serverId(m.id)},"${escArg(m.email)}","$this",${m.status!=="active"}]'>${m.status!=="active"?"Cancel invitation":"Remove"}</button>`:""}
    </div></div>`).join("")
@@ -4143,6 +4144,7 @@ async function loadWorkspaces(){
   return workspaces;
 }
 async function switchWorkspace(id){
+  closeInviteCopyRecovery();
   window.OmniHostedCarousel?.leave();
   window.OmniWhatsAppInbox?.leave();
   connections=[];loadSeq.connections++;workspaceId=+id||null;refreshWorkspaceEntry();teamOwnerInfo=null;teamMembers=[];paintInviteOut();
@@ -4410,18 +4412,87 @@ function paintInviteOut(){
     out.append("Copy the link from their member row.");
   }else if(pending.length)out.textContent="No current invitation link is saved in this tab. Use Replace link if you need a new one.";
 }
-async function copyPendingInvite(email){
-  const ws=workspaceId,scope=inviteScope();
-  if(!workspaceManager(ws))return toast("Only an admin or owner can manage invitations.");
+function activeInviteCopy(request){
+  return currentSection==="team"&&request.visit===inviteEntryVisit&&request.ws===Number(workspaceId)
+    &&request.scope===inviteScope()&&workspaceManager(workspaceId);
+}
+async function verifiedInviteCopy(request){
+  if(!activeInviteCopy(request))return null;
+  const d=await beFetch("/api/workspaces/"+request.ws+"/members");
+  if(!activeInviteCopy(request)||request.ws!==serverId(d.workspace?.id)||!["owner","admin"].includes(d.role))return null;
+  const member=(d.members||[]).find(m=>serverId(m.id)===request.member&&inviteEmail(m.email)===request.email);
+  if(!member||(d.role==="admin"&&["owner","admin"].includes(member.role)))return null;
+  const inv=cachedInviteFor(member);
+  if(!inv||inv.server!==inviteServer(backend.url)||(request.revision&&inv.revision!==request.revision))return null;
+  if(!/^https?:$/.test(location.protocol))return null;
+  return {revision:inv.revision,expires:Date.parse(String(inv.expires_at).replace(" ","T").replace(/Z?$/,"Z")),
+    link:inviteLinkFor(request.ws,inv.token,inv.server)};
+}
+function closeInviteCopyRecovery(){
+  const recovery=inviteCopyRecovery;
+  if(!recovery)return;
+  inviteCopyRecovery=null;clearTimeout(recovery.timer);
+  if(recovery.field)recovery.field.value="";
+  if(document.getElementById("ask-details").contains(recovery.panel))askDone(false);
+}
+window.addEventListener("pagehide",closeInviteCopyRecovery);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)closeInviteCopyRecovery();});
+async function revealInviteCopy(request){
+  if(!activeInviteCopy(request)||document.querySelector("dialog[open]"))return;
+  const panel=document.createElement("div"),reveal=document.createElement("button"),status=document.createElement("p");
+  panel.id="invite-copy-recovery";
+  reveal.type="button";reveal.className="btn";reveal.textContent="Reveal link";
+  status.className="sub";status.setAttribute("role","status");
+  status.textContent="Only reveal on a private screen. Share the link with the invited email address only. No email was sent.";
+  panel.append(status,reveal);
+  const recovery={panel,field:null,timer:null};
+  inviteCopyRecovery=recovery;
+  reveal.addEventListener("click",()=>withBusy(reveal,async()=>{
+    try{
+      const current=await verifiedInviteCopy(request);
+      if(inviteCopyRecovery!==recovery||!activeInviteCopy(request))return;
+      if(!current){
+        status.textContent="That invitation is no longer current. Close this dialog and refresh Team before trying again.";
+        reveal.hidden=true;document.getElementById("ask-ok").focus();return;
+      }
+      const field=document.createElement("input");
+      field.type="text";field.dir="ltr";field.readOnly=true;field.autocomplete="off";field.spellcheck=false;
+      field.setAttribute("aria-label","Invitation link");
+      field.value=current.link;recovery.field=field;
+      status.textContent="The link is selected. Press Ctrl+C or Command+C, or touch and hold it to copy. No email was sent.";
+      reveal.hidden=true;panel.append(field);field.focus();field.select();
+      recovery.timer=setTimeout(closeInviteCopyRecovery,Math.min(60000,Math.max(0,current.expires-Date.now())));
+    }catch{
+      if(inviteCopyRecovery===recovery)status.textContent="Could not verify this invitation. Try Reveal link again.";
+    }
+  }));
   try{
-    // Check current server state when a link may have changed in another tab.
-    const d=await beFetch("/api/workspaces/"+ws+"/members");
-    if(scope!==inviteScope()||ws!==workspaceId)return;
-    const member=(d.members||[]).find(m=>inviteEmail(m.email)===inviteEmail(email));
-    const inv=cachedInviteFor(member);
-    if(!inv){dropPendingInvite(ws,email);await loadTeam();return toast("This link is no longer available. Refresh or replace it from the member list.");}
-    copyText(inviteLinkFor(ws,inv.token,inv.server),"Invitation link copied. No email was sent.");
-  }catch(e){toast("Could not verify this invitation. Refresh before copying its link.");}
+    await askConfirm("This browser couldn’t copy the invitation automatically.",{details:panel,okLabel:"Close"});
+  }finally{
+    if(inviteCopyRecovery===recovery)closeInviteCopyRecovery();
+  }
+}
+async function copyPendingInvite(email,btn){
+  const request={email:inviteEmail(email),member:serverId(btn?.dataset.inviteCopy),ws:Number(workspaceId),
+    scope:inviteScope(),visit:inviteEntryVisit};
+  if(!request.member||!activeInviteCopy(request))return toast("Only an admin or owner can manage this invitation.");
+  await withBusy(btn,async()=>{
+    try{
+      const verified=await verifiedInviteCopy(request);
+      if(!activeInviteCopy(request))return;
+      if(!verified){dropPendingInvite(request.ws,email);await loadTeam();return toast("This link is no longer available. Refresh or replace it from the member list.");}
+      request.revision=verified.revision;
+      try{
+        if(!window.isSecureContext||!navigator.clipboard)throw new Error("Clipboard unavailable");
+        await navigator.clipboard.writeText(verified.link);
+      }catch{
+        if(activeInviteCopy(request))await revealInviteCopy(request);
+        return;
+      }
+      if(activeInviteCopy(request))toast("Invitation link copied. No email was sent.");
+    }catch{if(activeInviteCopy(request))toast("Could not verify this invitation. Refresh before copying its link.");}
+  });
+  if(activeInviteCopy(request)&&btn?.isConnected&&document.activeElement===document.body)btn.focus({preventScroll:true});
 }
 async function createInviteLink(email,role,replace){
   const ws=Number(workspaceId),scope=inviteScope(),server=inviteServer(backend.url);
@@ -7074,6 +7145,7 @@ function beSave(){return store.set("sm-backend",backend);}
 let authEpoch=0;
 document.getElementById("be-url").addEventListener("input",paintInviteRegistration);
 function clearWorkspaceSession(){
+  closeInviteCopyRecovery();
   window.OmniHostedCarousel?.leave();
   window.OmniWhatsAppInbox?.leave();
   authEpoch++;clearWorkspaceDraftStorage();

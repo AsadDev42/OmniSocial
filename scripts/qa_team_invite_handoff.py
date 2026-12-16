@@ -1,7 +1,7 @@
 """Check optional Team setup with real loopback auth, roles and invitation writes.
 
 Run with backend node_modules, Python Playwright and CHROMIUM_PATH if needed.
-Only the channel status is a fixture; no email or social calls are permitted.
+The channel status and stale-invite scenarios use test fixtures; no email or social calls are permitted.
 """
 from collections import Counter
 from pathlib import Path
@@ -122,6 +122,74 @@ def visit(browser, base, db, width):
     with sqlite3.connect(db) as con:
         member=con.execute("SELECT status,invite_token_hash FROM workspace_members WHERE email=? AND workspace_id=?",(recipient,new_ws)).fetchone()
         assert member[0]=="invited" and member[1] and member[1]!=args["invite_token"][0]
+    # Deny the permission through real Chromium browser state, not a mock clipboard.
+    ctx.clear_permissions()
+    target=ctx.new_cdp_session(p)
+    browser.new_browser_cdp_session().send("Browser.setPermission",{
+        "permission":{"name":"clipboard-write"}, "setting":"denied", "origin":base,
+        "browserContextId":target.send("Target.getTargetInfo")["targetInfo"]["browserContextId"],
+    })
+    assert p.evaluate("navigator.permissions.query({name:'clipboard-write'}).then(x=>x.state)")=="denied"
+    reveal=p.get_by_role("button",name="Reveal link",exact=True)
+    private=l("#invite-copy-recovery")
+    field=private.get_by_role("textbox",name="Invitation link")
+    before=p.url,p.evaluate("JSON.stringify(history.state)")
+
+    def blocked_copy():
+        act(copy)
+        expect(private).to_be_visible()
+        expect(reveal).to_be_in_viewport()
+        expect(field).to_have_count(0)
+        expect(l("#ask-ok")).to_be_focused()
+
+    blocked_copy()
+    fail_roster=True
+    act(reveal)
+    expect(private).to_contain_text("Try Reveal link again.")
+    expect(field).to_have_count(0)
+    fail_roster=False
+    act(reveal)
+    expect(field).to_be_visible()
+    expect(field).to_be_focused()
+    value=field.input_value()
+    assert value.startswith(base+"/#team?") and "invite_token=" in value
+    assert value==frag.geturl()
+    assert field.evaluate("x=>x.readOnly&&x.selectionStart===0&&x.selectionEnd===x.value.length")
+    assert before==(p.url,p.evaluate("JSON.stringify(history.state)"))
+    assert args["invite_token"][0] not in p.locator("body").inner_text()
+    retained=field.element_handle()
+    p.keyboard.press("Escape")
+    expect(private).to_have_count(0)
+    expect(copy).to_be_focused()
+    assert retained.evaluate("x=>x.value")==""  # DOM input was scrubbed, not merely detached.
+    blocked_copy()
+    with sqlite3.connect(db) as con:
+        old_rev=con.execute("SELECT invite_revision FROM workspace_members WHERE email=? AND workspace_id=?",(recipient,new_ws)).fetchone()[0]
+        con.execute("UPDATE workspace_members SET invite_revision='fixture-replaced' WHERE email=? AND workspace_id=?",(recipient,new_ws))
+    act(reveal)
+    expect(private).to_contain_text("no longer current")
+    expect(field).to_have_count(0)
+    act(l("#ask-ok"))
+    with sqlite3.connect(db) as con:
+        con.execute("UPDATE workspace_members SET invite_revision=? WHERE email=? AND workspace_id=?",(old_rev,recipient,new_ws))
+    blocked_copy()
+    with sqlite3.connect(db) as con:
+        con.execute("UPDATE workspace_members SET role='viewer' WHERE email=? AND workspace_id=?",(owner,new_ws))
+    act(reveal)
+    expect(private).to_contain_text("no longer current")
+    expect(field).to_have_count(0)
+    act(l("#ask-ok"))
+    with sqlite3.connect(db) as con:
+        con.execute("UPDATE workspace_members SET role='owner' WHERE email=? AND workspace_id=?",(owner,new_ws))
+    p.clock.install()
+    blocked_copy()
+    act(reveal)
+    expect(field).to_be_visible()
+    retained=field.element_handle()
+    p.clock.fast_forward(61000)
+    expect(private).to_have_count(0)
+    assert retained.evaluate("x=>x.value")==""
+    assert writes=={"/api/auth/register":1,"/api/workspaces":1,f"/api/workspaces/{new_ws}/invite":1}
     act(return_to)
     expect(l("#connect-list")).to_contain_text("No connections yet")
     expect(l("#entry-continue")).to_be_hidden()
@@ -133,7 +201,7 @@ def visit(browser, base, db, width):
     assert not external
     assert not [e for e in errors if not ("serviceWorker" in e and "sandboxed" in e)], errors
     ctx.close()
-    print(width, "PASS owner retry, one ready invite, no email, same-tab copy, skip/Back/reload and reconnect in changed workspace", flush=True)
+    print(width, "PASS owner retry, one ready invite, no email, normal and denied clipboard, scoped reveal, stale role/revision, scrub, skip/Back/reload and reconnect", flush=True)
 
 
 with tempfile.TemporaryDirectory() as directory:
