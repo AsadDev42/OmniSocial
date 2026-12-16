@@ -38,6 +38,8 @@ def exercise(browser, width, theme):
         return route.fulfill(path=file) if file.is_file() else route.fulfill(status=404)
 
     ctx.route("**/*", serve)
+    if theme == 'dark':
+        ctx.add_init_script("if (window === top) { localStorage.setItem('sm-theme-version','2');localStorage.setItem('sm-theme','dark'); }")
     p = ctx.new_page()
     p.on("pageerror", lambda error: exceptions.append(str(error)))
     p.set_default_timeout(5500)
@@ -169,6 +171,11 @@ def exercise(browser, width, theme):
         expect(p).to_have_url(BASE + "index.html#" + destination)
         expect(L("#s-" + destination)).to_be_visible()
     p.goto(BASE + "website/features.html")
+    tasks = L(".workflow-nav details")
+    if not tasks.evaluate("el => el.open"):
+        hit(tasks.locator("summary"))
+    hit(tasks.get_by_role("link", name="Share a draft for review", exact=True))
+    expect(L("#team-work")).to_be_visible()
     hit(p.get_by_role("link",name="Read the team setup guide",exact=True))
     expect(p).to_have_url(HELP + "#team-access")
     expect(L("#team-access")).to_be_in_viewport()
