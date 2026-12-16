@@ -6159,13 +6159,41 @@ async function cycleOutreach(id){const o=outreach.find(x=>x.id===id);if(!o)retur
 }
 async function setOutreachStatus(id,status){
   const o=outreach.find(x=>x.id===id);if(!o)return toast("This brand no longer exists.");
-  if(!OUT_ORDER.includes(status)||o.status===status||!await allowOutreachStatus(o.brand)){renderOutreach();return;}
+  if(!OUT_ORDER.includes(status)||o.status===status){renderOutreach();return;}
+  const reviewed=outreachDeleteSnapshot();
+  const stillCurrent=()=>{
+    if(!reviewed||currentSection!=="outreach"||!outreach.includes(o))return false;
+    const current=outreachDeleteSnapshot();
+    return !!current&&current.raw===reviewed.raw&&current.view===reviewed.view&&current.scope===reviewed.scope;
+  };
+  const changed=()=>{renderOutreach();outreachDeleteChanged();};
+  if(!stillCurrent())return changed();
+  if(!await allowOutreachStatus(o.brand)){renderOutreach();return;}
+  if(!stillCurrent())return changed();
+  const wasClosed=o.status==="closed";
+  if(wasClosed&&["sent","followup","followup2"].includes(status)){
+    if(!(await askConfirm(o.brand+(status==="sent"?" is closed. Start a new attempt and reset the follow-up dates?":" is closed. Reopen this record and resume follow-up reminders?"),{safeDefault:true}))){
+      renderOutreach();return;
+    }
+    if(!stillCurrent())return changed();
+    if(!await allowOutreachStatus(o.brand)){renderOutreach();return;}
+  }
+  if(!stillCurrent())return changed();
+  // A stop written in another tab may not have delivered its storage event yet.
+  try{
+    const saved=JSON.parse(localStorage.getItem(OUTREACH_BLOCK_KEY)??"[]");
+    if(unreadableStorage.has(OUTREACH_BLOCK_KEY)||!Array.isArray(saved))
+      throw new Error("Cannot check saved stops");
+    const freshStops=cleanOutreachBlocks(saved);
+    if(blockKeys(freshStops).has(outreachKey(o.brand))){
+      outreachBlocks=freshStops;renderOutreach();renderDash();
+      return toast(o.brand+" is on the do-not-contact list.");
+    }
+  }catch{
+    renderOutreach();return toast("Could not check the browser’s do-not-contact list. No contact status was changed.");
+  }
   const before=JSON.parse(JSON.stringify(o));
   const today=karachiDate(); /* Cycle 21 (562) */
-  const wasClosed=o.status==="closed";
-  if(o.status==="closed"&&["sent","followup","followup2"].includes(status)
-    &&!(await askConfirm(o.brand+(status==="sent"?" is closed. Start a new attempt and reset the follow-up dates?":" is closed. Reopen this record and resume follow-up reminders?"),{safeDefault:true}))){
-    renderOutreach();return;}
   if(!o.statusDates||typeof o.statusDates!=="object")o.statusDates={sent:o.date};
   /* Cycle 21 (561): peeche status theek karna nayi DM nahi hai;
      asal DM tareekh waisi rehti hai, sirf band brand dobara
