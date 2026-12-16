@@ -530,6 +530,8 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 #s-team .team-access-grid{grid-template-columns:minmax(0,1fr)}
 #s-team .team-local{min-width:0;margin:0;padding:var(--studio-panel-pad)}
 #s-team .team-local h2{margin-top:0}
+#s-team :is(#team-server-entry,#team-ws-name,#team-members-title,#team-list,#team-role-explainer)[hidden]{display:none}
+#s-team .team-server-entry button{min-block-size:44px}
 #emp-open{margin-block:var(--space-3);min-height:44px}
 #s-team .row>*{max-inline-size:100%;min-width:0}
 #s-team :is(.item,.sub,.statusline,.desc,.title){overflow-wrap:anywhere}

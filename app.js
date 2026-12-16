@@ -948,6 +948,7 @@ function renderNavCounts(){
 }
 
 let currentSection="dashboard", connectionScope=null, openedSetupFor="", inviteCopyRecovery=null;
+let inboxCaptureVisit=0;
 function cleanConnectionScope(scope){
   if(!scope||typeof scope.handle!=="string"||!Object.hasOwn(LIMITS,scope.platform)||
     !normHandle(scope.handle)||charCount(scope.handle)>120||hasBadChars(scope.handle)||badHandleShape(scope.handle))return null;
@@ -1070,6 +1071,7 @@ function openSection(name,{mode="push",scroll=true,queueScope=null,accountScope=
   if(!b&&name!=="settings")return; /* Cycle 12 (339): never use user input as a selector. */
   closeInviteCopyRecovery();
   const page=needsWorkspaceSetup(name)?"entry":name;
+  if(currentSection==="inbox"&&page!=="inbox")inboxCaptureVisit++;
   paintRouteLocks();
   if(page==="entry")paintEntry(name);
   const hash="#"+name;
@@ -1175,7 +1177,22 @@ function paintInviteRegistration(){
   if(closed&&!notice.textContent)notice.textContent="Account creation is closed on this server. Sign in with the invited email if you already have an account. Otherwise, contact the person who invited you to arrange access. This tab still has your invitation.";
   register.textContent=closed?"Retry account creation":"Create account";
 }
+function paintTeamLayout(){
+  const local=document.getElementById("team-local-panel"),shared=document.getElementById("team-shared-panel");
+  const signedIn=!!backend.token,sharedFirst=signedIn||!!incomingInvite;
+  const first=sharedFirst?shared:local;
+  if(first.parentElement.firstElementChild!==first)first.parentElement.prepend(first);
+  document.getElementById("emp-open").className=sharedFirst?"ghost":"btn";
+  document.getElementById("team-server-entry").hidden=sharedFirst;
+  document.getElementById("team-role-explainer").hidden=!signedIn;
+  document.getElementById("team-ws-name").hidden=!signedIn;
+  document.getElementById("team-members-title").hidden=!signedIn;
+  document.getElementById("team-list").hidden=!signedIn;
+  if(!signedIn)document.getElementById("team-status").textContent=incomingInvite
+    ?"Use the sign-in action in your invitation below.":"Sign in to invite teammates and manage shared workspace access.";
+}
 function paintIncomingInvite(){
+  paintTeamLayout();
   paintInviteRegistration();
   const det=document.getElementById("team-accept-details");
   let panel=document.getElementById("invite-landing-note");
@@ -1206,7 +1223,10 @@ function paintIncomingInvite(){
     paintInviteRegistration();
     requestAnimationFrame(()=>document.getElementById("be-email").focus({preventScroll:true}));
   });
-  if(incomingInvite)inviteAction(panel,"Dismiss invitation",()=>{clearIncomingInvite();det.open=false;});
+  if(incomingInvite)inviteAction(panel,"Dismiss invitation",()=>{
+    clearIncomingInvite();det.open=false;
+    if(currentSection==="team")document.getElementById(backend.token?"workspace-access-title":"emp-open").focus();
+  });
 }
 function restoreIncomingInvite(){
   if(!incomingInvite){
@@ -2148,6 +2168,23 @@ function restoreStashOrClear(stash,{persist=true}={}){
   document.getElementById("p-text").value="";
   updateCount();renderPreview();paintDraftState();paintComposerReview();renderNavCounts();
   return false;
+}
+async function openNewPost(){
+  if(editId){
+    if(addPostBusy||savedComposerCaches.has(editId))
+      return toast("Finish saving the current edit in Compose before starting a new post.");
+    const editing=editId,from=currentSection,stash=preEditDraft;
+    const hasStash=draftHasContent(stash);
+    const next=hasStash?"Your separate draft will open.":"A new post will open.";
+    const message="Leave the current edit? Unsaved changes to the queued post will be lost. "+next;
+    if(!await askConfirm(message,{safeDefault:true,okLabel:"Leave edit"}))return;
+    if(editId!==editing||currentSection!==from||addPostBusy)return;
+    resetEditUI();
+    if(!restoreStashOrClear(stash,{persist:false})&&stash)applyComposerDraft(stash);
+    fieldError("");
+  }
+  openSection("composer");
+  document.getElementById("p-text").focus();
 }
 function cancelEdit(){
   const stash=preEditDraft;resetEditUI();
@@ -4157,9 +4194,9 @@ function renderEmployees(){
         <button type="button" class="plain" data-act="editEmployee" data-ev="click" data-args='[${e.id}]'>Edit</button>
         <button type="button" class="plain danger-text" data-act="removeEmployee" data-ev="click" data-args='[${e.id}]'>Remove</button>
       </div></div>`;}).join("")
-      :'<div class="empty employee-copy" lang="en"><b>No team members yet.</b> Add your first team member above.</div>';
+      :'<div class="empty employee-copy" lang="en"><b>No local assignees yet.</b> Add someone to assign work in Personal Compose.</div>';
   }
-  const title=document.getElementById("emp-title");if(title)title.textContent="Local team members"+(employees.length?" ("+employees.length+")":"");
+  const title=document.getElementById("emp-title");if(title)title.textContent="Local assignees"+(employees.length?" ("+employees.length+")":"");
   renderComposerAssignee();
   renderAssigneeFilter(document.getElementById("q-workspace").value||"");
   const nav=document.getElementById("nav-team");
@@ -4188,8 +4225,6 @@ function renderTeam(){
   if(!owner&&inviteRole.value==="admin")inviteRole.value="editor";
   const el=document.getElementById("team-list");if(!el)return;
   const st=document.getElementById("team-status");
-  const teamEntry=document.getElementById("team-server-entry");
-  if(teamEntry)teamEntry.hidden=!!backend.token;
   document.getElementById("team-online-controls").hidden=!backend.token;
   document.getElementById("team-invite-controls").hidden=!canManage;
   const inviteWorkspace=workspaces.find(w=>Number(w.id)===Number(workspaceId));
@@ -4197,8 +4232,8 @@ function renderTeam(){
     "Create a link to "+inviteWorkspace.name+" for their email address. Share it yourself; OmniSocial does not send an email.":
     "Create a link for their email address, then share it yourself. OmniSocial does not send an email.";
   if(!backend.token){
-    st.textContent="Sign in to an OmniSocial server to manage shared workspaces.";
-    el.innerHTML='<div class="empty"><b>Shared workspaces require sign-in</b> Once signed in, workspace members will appear here.</div>';
+    st.textContent=incomingInvite?"Use the sign-in action in your invitation below.":"Sign in to invite teammates and manage shared workspace access.";
+    el.replaceChildren();
     const au=document.getElementById("team-audit");if(au)au.innerHTML="";
     return;
   }
@@ -4423,6 +4458,7 @@ function focusInviteTarget(el){
   el.scrollIntoView({block:"center",behavior:"instant"});el.focus({preventScroll:true});
 }
 async function loadTeam(btn){if(btn)return withBusy(btn,()=>loadTeam());
+  paintTeamLayout();
   const seq=++loadSeq.team,token=backend.token;
   if(!backend.token){renderTeam();return;}
   if(inviteEntryFocus&&currentSection==="team")document.getElementById("team-invite-controls").hidden=true;
@@ -5129,6 +5165,9 @@ function renderInboxAccountSelect(keep){
   sel.innerHTML='<option value="">Choose a receiving account</option>'
     +accounts.map(h=>`<option value="${esc(h)}">${esc(h)}${STARTER_ACCOUNTS.some(a=>basePlatform(a.name)===plat&&sameAccount(a.user,h))?" (starter account)":""}</option>`).join("");
   sel.value=cur||"";
+  const add=document.getElementById("in-add-account"),hint=document.getElementById("in-account-hint");
+  if(add)add.textContent=accounts.length?"Add another receiving account":"Add receiving account";
+  if(hint){hint.hidden=Boolean(accounts.length);hint.textContent="Add a local account for "+plat+". You do not need to connect it.";}
 }
 window.__renderInboxAccount=renderInboxAccountSelect;
 function inboxLabel(x){
@@ -5145,7 +5184,13 @@ let inboxPage=0,inboxFilterKey=null,focusInboxPage=false;
 function inboxView(){
   return location.hash==="#inbox" ? history.state?.manualInbox : undefined;
 }
+function inboxCaptureSnapshot(){
+  if(inboxView()!=="capture"||!document.getElementById("s-inbox").classList.contains("active"))return null;
+  return JSON.stringify([inboxCaptureVisit,backend.url,backend.token,workspaceId,sessionUserId,
+    ...["platform","account","sender","message","type","date"].map(id=>document.getElementById("in-"+id).value)]);
+}
 function openInboxView(view){
+  inboxCaptureVisit++;
   const method=inboxView()?"replaceState":"pushState";
   history[method]({...history.state,manualInbox:view},"",location.href);
   renderInbox();
@@ -5155,7 +5200,7 @@ function openInboxView(view){
   (view==="capture"?target:document.getElementById("in-back"))?.scrollIntoView({block:"nearest"});
 }
 function closeInboxView(){
-  if(inboxView())history.back();
+  if(inboxView()){inboxCaptureVisit++;history.back();}
 }
 function wireInboxReader(){
   const screen=document.getElementById("s-inbox"),list=document.getElementById("inbox-list");
@@ -5186,6 +5231,7 @@ function wireInboxReader(){
     if(!screen.classList.contains("active")||location.hash!=="#inbox"||history.state?.omniMore)return;
     const previous=screen.dataset.inboxView;
     if(previous===String(inboxView()||""))return;
+    inboxCaptureVisit++;
     renderInbox();
     const pageTarget=focusInboxPage?list.querySelector("[data-inbox-id]"):null;
     focusInboxPage=false;
@@ -5249,9 +5295,11 @@ function ensureInboxControls(){
   date.innerHTML='<label class="flabel" for="in-date">Received date</label><input type="date" id="in-date">';
   sender.parentElement.before(date);
   const inDate=date.querySelector("input");inDate.max=karachiDate();inDate.value=karachiDate();
-  const setup=document.createElement("button");setup.type="button";setup.className="plain inbox-manage-accounts";
-  setup.textContent="Manage receiving accounts";setup.addEventListener("click",()=>openSection("accounts"));
-  document.getElementById("in-account").after(setup);
+  const setup=document.createElement("button");setup.type="button";setup.id="in-add-account";setup.className="plain inbox-manage-accounts";
+  setup.textContent="Add receiving account";
+  const hint=document.createElement("p");hint.id="in-account-hint";hint.className="hintline";hint.hidden=true;
+  const select=document.getElementById("in-account");
+  select.setAttribute("aria-describedby",hint.id);select.after(hint,setup);
   const filter=document.createElement("select");filter.id="in-account-filter";filter.setAttribute("aria-label","Filter by receiving account");
   filter.addEventListener("change",renderInbox);document.getElementById("in-filter").after(filter);
   const pages=document.createElement("div");pages.id="in-pages";pages.setAttribute("role","group");pages.setAttribute("aria-label","Message pages");pages.hidden=true;
@@ -5265,7 +5313,13 @@ function addInbox(){
   const inAccount=inboxAccounts(platform).find(h=>sameAccount(h,accountEl.value));
   const received=document.getElementById("in-date").value;
   if(!hasVisible(message)){msgEl.focus();return toast("Enter the message.");}
-  if(!inAccount){accountEl.focus();return toast("Choose the exact receiving account.");}
+  if(!inAccount){
+    if(!inboxAccounts(platform).length){
+      document.getElementById("in-add-account").focus();
+      return toast("Add a receiving account for "+platform+" first. No message was logged.");
+    }
+    accountEl.focus();return toast("Choose the exact receiving account.");
+  }
   if(!hasVisible(senderVal)){senderEl.focus();return toast("Enter the sender name or handle.");}
   if(charCount(message)>5000||charCount(senderVal)>120)
     return toast("Use at most 5,000 characters for the message and 120 for the sender’s name.");
@@ -8532,7 +8586,7 @@ function closeAndSettings(id){closeDialog(id);openSettings();}
 function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle").click();}
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={focusOutreachRecord,chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,downloadQueueSlide,openHostedCarousel,discardComposerDraft,openSettings,closeAndSettings,closeAndShortcuts,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,openShareView,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={openNewPost,focusOutreachRecord,chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,downloadQueueSlide,openHostedCarousel,discardComposerDraft,openSettings,closeAndSettings,closeAndShortcuts,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,changeEmployeeRole,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,openShareView,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta
@@ -8759,8 +8813,9 @@ async function applyTryIt(){
   /* Cycle 29 (743): kharab queue slot record screen nahi girata */
   const cleanSlots29=v=>{const out=Array.isArray(v)?[...new Set(v.map(t=>normTime(t)).filter(Boolean))].sort().slice(0,24):[]; /* Cycle 38 (935) */
     return out.length?out:["09:00","13:00","19:00"];};
-  const persistAccounts=()=>store.set("sm-accounts-list",
-    PLATFORMS.map(p=>({name:p.name,user:p.user,url:p.url||"",color:p.color||"#888"})));
+  const accountRecords=accounts=>accounts.map(p=>({name:p.name,user:p.user,url:p.url||"",color:p.color||"#888"}));
+  const persistAccounts=()=>store.set("sm-accounts-list",accountRecords(PLATFORMS));
+  const accountStorageSnapshot=()=>["sm-accounts-list","sm-custom-accounts"].map(key=>localStorage.getItem(key));
   document.addEventListener("click",async e=>{
     const db=e.target.closest("[data-delete-account]");
     if(db){const i=+db.dataset.deleteAccount,p=PLATFORMS[i];if(!p)return;
@@ -8819,10 +8874,37 @@ async function applyTryIt(){
         return toast("Could not save the account. The previous name was restored.");}
       overrides[i]={name:p.name,user:p.user};store.set("sm-account-overrides",overrides);
       renderAccounts();renderConnect();refreshAccountDropdowns();toast("Account updated.");return;}
-    if(e.target.closest("#add-account-btn,#composer-add-account")){
-      const fromComposer=!!e.target.closest("#composer-add-account");
-      const plat=await askChoice("Choose a platform",fromComposer?document.getElementById("p-platform").value:"",PLATFORM_DEFS.map(d=>d.name));if(!plat)return;
-      const userRaw39=await askPrompt("Handle or username, e.g. @yourbrand","");if(userRaw39===null)return;
+    const addAccount=e.target.closest("#add-account-btn,#composer-add-account,#in-add-account");
+    if(addAccount){
+      const fromComposer=addAccount.id==="composer-add-account",fromInbox=addAccount.id==="in-add-account";
+      const inboxCapture=fromInbox?inboxCaptureSnapshot():null;
+      let accountStorage=null,inboxCustomAccounts=null;
+      if(fromInbox){
+        if(!inboxCapture||askResolve)return;
+        try{
+          accountStorage=accountStorageSnapshot();
+          const saved=JSON.parse(accountStorage[0]??"null");
+          inboxCustomAccounts=JSON.parse(accountStorage[1]??"[]");
+          if(!Array.isArray(inboxCustomAccounts)||inboxCustomAccounts.length>100
+            ||saved!==null&&(!Array.isArray(saved)||saved.length>100))throw new Error("Invalid accounts");
+          if(saved&&JSON.stringify(accountRecords(saved))!==JSON.stringify(accountRecords(PLATFORMS)))
+            return toast("Account list changed. Copy your message before reloading to add the account.");
+        }catch{return toast("Could not read saved accounts. Your message is still here.");}
+      }
+      const plat=fromInbox?document.getElementById("in-platform").value
+        :await askChoice("Choose a platform",fromComposer?document.getElementById("p-platform").value:"",PLATFORM_DEFS.map(d=>d.name));if(!plat)return;
+      const userRaw39=await askPrompt(fromInbox?plat+" receiving handle, e.g. @yourbrand":"Handle or username, e.g. @yourbrand","");if(userRaw39===null)return;
+      const checkInboxAdd=()=>{
+        if(!fromInbox)return true;
+        if(inboxCapture!==inboxCaptureSnapshot()){toast("Inbox setup changed. No account was added.");return false;}
+        try{
+          if(accountStorageSnapshot().some((value,i)=>value!==accountStorage[i])){
+            toast("Account list changed. Copy your message before reloading to add the account.");return false;
+          }
+        }catch{toast("Could not read saved accounts. Your message is still here.");return false;}
+        return true;
+      };
+      if(!checkInboxAdd())return;
       const user=userRaw39.trim();
       if(!plat.trim()||!user.trim())return toast("Enter both a platform and a handle.");
       const resolved=resolvePlatform(plat);
@@ -8830,10 +8912,10 @@ async function applyTryIt(){
          nahi hota tha aur sync bhi girata tha, saaf mana hai */
       if(!resolved)return toast("Choose a supported platform, such as Instagram.");
       if(charCount(user.trim())>120) /* Cycle 18 (490) */return toast("Use 120 characters or fewer for the handle.");
-      if(!validHandle29(user))return toast("Enter a handle, not a URL or an empty @."); /* Cycle 29 (742) */
-      if(PLATFORMS.some(p=>basePlatform(p.name)===resolved&&normHandle(p.user)===normHandle(user))
-        ||connections.some(c=>c.platform===resolved&&normHandle(c.handle)===normHandle(user)))
-        return toast("This account is already on the list.");
+      if(!validHandle29(user)||fromInbox&&isPlaceholderHandle(user))return toast("Enter a handle, not a URL or an empty @."); /* Cycle 29 (742) */
+      const duplicateAccount=()=>PLATFORMS.some(p=>basePlatform(p.name)===resolved&&normHandle(p.user)===normHandle(user))
+        ||connections.some(c=>c.platform===resolved&&normHandle(c.handle)===normHandle(user));
+      if(duplicateAccount())return toast("This account is already on the list.");
       const def=PLATFORM_DEFS.find(d=>d.name===resolved);
       const acc={name:resolved+" — "+user.trim().replace(/^@+/,""),user:user.trim(),url:"",color:def?def.color:"#888"}; /* Cycle 21 (558) */
       acc.url=profileUrl(acc)||"";
@@ -8847,13 +8929,23 @@ async function applyTryIt(){
           acc.url=url;
         }
       }
+      if(!checkInboxAdd())return;
+      if(duplicateAccount())return toast("This account is already on the list.");
+      if(fromInbox&&PLATFORMS.length>=100)return toast("The account list is full. Remove an unused account in Social accounts.");
       PLATFORMS.push(acc);
       if(!persistAccounts()){PLATFORMS.pop();
         renderAccounts();renderConnect();refreshAccountDropdowns();
         return toast("Could not save the account. It was not added.");}
-      const savedCustom=Array.isArray(customAccounts)?customAccounts:[];
+      const savedCustom=fromInbox?inboxCustomAccounts:Array.isArray(customAccounts)?customAccounts:[];
       savedCustom.push(acc);store.set("sm-custom-accounts",savedCustom);
+      if(fromInbox&&Array.isArray(customAccounts))customAccounts.splice(0,customAccounts.length,...savedCustom);
       renderAccounts();renderConnect();refreshAccountDropdowns();
+      if(fromInbox){
+        const select=document.getElementById("in-account");
+        select.value=inboxAccounts(resolved).find(h=>sameAccount(h,user))||"";
+        select.focus();
+        toast("Receiving account saved and selected. Not connected to a provider.");return;
+      }
       if(fromComposer){
         pickPlatform(resolved);
         renderAccountSelect(user);

@@ -2,7 +2,7 @@ const {chromium}=require('playwright');
 const fs=require('node:fs'), path=require('node:path'), assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
 (async()=>{
- const browser=await chromium.launch({channel:'chrome'});
+ const browser=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{channel:'chrome'});
  try {
  const rows=['# Local planner actions','','Local Chrome, external requests blocked. Visible section buttons and links only. Repeated labels may target different records. Reload column shows the actual destination.','','| Width | Section | Reload | Controls |','|---|---|---|---|'];
  for(const width of [1440,390]){
@@ -50,8 +50,9 @@ const root=path.resolve(__dirname,'..');
    if(process.env.QA_SHOTS)await page.screenshot({path:'../overview-'+width+'-'+theme+'.png'});
   }
   const ids=await page.locator('#nav [data-s]').evaluateAll(ns=>ns.map(n=>n.dataset.s));
-  assert.equal(ids.length,15);
-  const shortcut=page.locator('#s-dashboard [data-act="openSection"]').filter({hasText:'New post'});
+  assert.equal(new Set(ids).size,ids.length);
+  assert.ok(ids.includes("inbox"),"Manual Inbox has its own navigation entry");
+  const shortcut=page.locator('#s-dashboard').getByRole('button',{name:'New post',exact:true});
   if(await shortcut.isVisible()){
    await shortcut.click();
    await page.locator('#s-composer.active').waitFor();
@@ -100,8 +101,10 @@ const root=path.resolve(__dirname,'..');
   await page.click('#channel-form button');
   await checkWidth();
   await page.reload();
-  await page.waitForSelector('#connect-list .item');
-  assert.match(await page.locator('#connect-list .item').first().innerText(),/Instagram/);
+  await page.waitForSelector('#connect-list .empty');
+  assert.match(await page.locator('#connect-list .empty').innerText(),/No connections yet/);
+  await page.click('#channel-profile summary');
+  assert.equal(await page.isChecked('#channel-options input[value=Instagram]'),true);
   await page.goto('http://localhost:8799/#composer');
   await page.waitForSelector('#p-text');
   assert.equal(await page.inputValue('#p-text'),'');

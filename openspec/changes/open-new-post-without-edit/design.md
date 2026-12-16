@@ -1,0 +1,1 @@
+Reuse the existing safe-default confirmation, edit reset and draft restore. Leave the queued record and persisted drafts untouched until an explicit save. When an earlier save has not finished or needs recovery, keep the editor state. Keep all route hashes, keyboard shortcuts, Calendar layout, theme and provider capabilities unchanged.
