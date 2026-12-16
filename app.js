@@ -283,7 +283,7 @@ const STORAGE_DATA_KEYS=[PERSONAL_IDEAS_KEY,"sm-posts","sm-outreach","sm-outreac
 let storageRecoveryPending=false,storageReadBlocked=false,storageRecovered=false;
 // Full browser account records this tab has actually loaded or saved, not
 // merely the latest value in another tab when the editor was opened.
-let browserAccountListBase;
+let browserAccountListBase,browserAccountNotesBase,shownAccountNotesScope="";
 function writeBrowserAccountList(rows,expected=browserAccountListBase){
   const key="sm-accounts-list";
   if(expected!==browserAccountListBase||localStorage.getItem(key)!==browserAccountListBase)return false;
@@ -357,6 +357,7 @@ const store={
       const raw=JSON.stringify(persistedValue(k,v));
       localStorage.setItem(k,raw);
       if(analytics)analyticsStorageBase=raw;
+      if(k==="sm-notes")browserAccountNotesBase=raw;
       return true;
     }catch(error){storageError(error);return false;}
   }
@@ -546,7 +547,7 @@ try{
 }catch{
   try{storageRecoveryPending=!!localStorage.getItem("sm-save-marker");}catch{storageReadBlocked=true;}
 }
-let notes=store.get("sm-notes",{}),posts=store.get("sm-posts",[]),stats=store.get(ANALYTICS_STORE_KEY,[],raw=>{analyticsStorageBase=raw;}),outreach=store.get("sm-outreach",[]),connected=store.get("sm-connected",{}),bio=store.get("sm-bio",[]),inbox=store.get("sm-inbox",[]);
+let notes=store.get("sm-notes",{},raw=>{browserAccountNotesBase=raw;}),posts=store.get("sm-posts",[]),stats=store.get(ANALYTICS_STORE_KEY,[],raw=>{analyticsStorageBase=raw;}),outreach=store.get("sm-outreach",[]),connected=store.get("sm-connected",{}),bio=store.get("sm-bio",[]),inbox=store.get("sm-inbox",[]);
 let editId=null,toastTimer=null,preEditDraft=null,editBaseline=null,csvEditBase=null;
 let draftSaveFault=false,draftSavedAt=0,draftMediaNeedsReattach=false;
 let localMediaName="",mediaRevision=0,checkingMediaRevision=-1;
@@ -894,6 +895,8 @@ function persistRows(pairs){
   catch(error){storageRecoveryPending=true;storageError(error);return false;}
   const analytics=staged.find(({key})=>key===ANALYTICS_STORE_KEY);
   if(analytics)analyticsStorageBase=analytics.raw;
+  const accountNotes=staged.find(({key})=>key==="sm-notes");
+  if(accountNotes)browserAccountNotesBase=accountNotes.raw;
   return true;
 }
 function saveAll(extraRows=[],{keepStats=false}={}){
@@ -4385,9 +4388,23 @@ function saveNote(i,el){const prev=el.dataset.prev??notes[i]??"";
   /* Cycle 16 (439): lamba note reload par chup chaap nahi kat-ta */
   if(charCount(el.value)>500) /* Cycle 18 (490) */{el.value=prev;return toast("Use 500 characters or fewer. The note was not saved.");}
   if(hasBadChars(el.value)){el.value=prev;return toast("Remove hidden control characters. The note was not saved.");} /* Cycle 36 (878) */
-  notes[i]=el.value;
-  if(store.set("sm-notes",notes)){el.dataset.prev=el.value;toast("Note saved.");}
-  else{notes[i]=prev;el.value=prev;}}
+  const account=PLATFORMS[i];
+  const scope=personalBrowserMutationScope();
+  if(!scope||scope!==shownAccountNotesScope)
+    return toast("The browser session changed. Your note was not saved. Copy it before reloading.");
+  // Note keys in existing browser data are list positions, not account IDs.
+  // Confirm that both the row order and full note map are the ones we loaded.
+  try{
+    if(storageRecoveryPending||unreadableStorage.has("sm-notes")||localStorage.getItem("sm-save-marker")!==null)
+      return toast("Saved account notes are unavailable. Your note was not saved. Copy it before reloading.");
+    if(currentSection!=="accounts"||!el.isConnected||!account||el.dataset.accountNote!==connKey(basePlatform(account.name),account.user)
+      ||localStorage.getItem("sm-accounts-list")!==browserAccountListBase
+      ||localStorage.getItem("sm-notes")!==browserAccountNotesBase)
+      return toast("Social accounts or their notes changed. Your note was not saved. Copy it, then reload this page.");
+  }catch{return toast("Could not read saved account notes. Your note was not saved. Copy it before reloading.");}
+  const updated=Object.assign(Object.create(null),notes,{[i]:el.value});
+  if(store.set("sm-notes",updated)){notes=updated;el.dataset.prev=el.value;toast("Note saved.");}
+}
 function profileMatchesHandle(platform,handle,url){
   const rules={
     "Instagram":[["instagram.com","www.instagram.com"],false],
@@ -4477,6 +4494,7 @@ function revealSavedAccount(){
   renderAccounts();
 }
 function renderAccounts(){
+  shownAccountNotesScope=personalBrowserMutationScope();
   const starterNote=document.getElementById("account-sample-note");
   if(starterNote)starterNote.hidden=!!backend.token||!PLATFORMS.some(isUnconnectedStarterAccount);
   const q=searchFold(((document.getElementById("acc-search")||{}).value||"").trim()); /* Cycle 26 (682) */
@@ -4511,7 +4529,7 @@ function renderAccounts(){
     return `
    <div class="item"><div class="main">
      <div class="title">${esc(accountRowName(p.name,p.user))} <span class="meta-text">${esc(accountDisplayName(p.user))}</span>${isUnconnectedStarterAccount(p)?' <span class="meta-text">· Sample account</span>':""} <span class="badge ${st==="connected"?"posted":st==="reconnect_needed"?"due":"draft"}">${accStatusLabel[st]||esc(st)}</span></div>
-     <input aria-label="${esc(p.name)} note" placeholder="Add a note" value="${esc(notes[i]||"")}" class="note-input"
+     <input aria-label="${esc(p.name)} note" placeholder="Add a note" value="${esc(notes[i]||"")}" class="note-input" data-account-note="${esc(connKey(platform,handle))}"
        data-act="saveNote" data-ev="change" data-args='[${i},"$this"]' data-act2="rememberPrev" data-ev2="focus" data-args2='["$this"]'>
    </div>
    <div class="acts acts-center">${access}<button type="button" class="ghost small" data-edit-account="${i}">Edit</button><button type="button" class="ghost small danger-text" data-delete-account="${i}">Delete</button>${profileUrl(p)?`<a class="ghost small" aria-label="Open ${esc(p.name)} profile" href="${esc(profileUrl(p))}" target="_blank" rel="noopener noreferrer">Open</a>`:""}</div></div>`;}).join(""):

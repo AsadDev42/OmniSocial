@@ -1,0 +1,3 @@
+- [x] Reproduce a normal two-tab note misassignment on phone and desktop Chromium.
+- [x] Block stale writes and preserve the operator's uncommitted note in the field.
+- [x] Verify conflicts, recovery, normal edits, reload, and adjacent account journeys.
