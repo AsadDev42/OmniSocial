@@ -139,6 +139,53 @@ def verify_local(browser, width):
     ctx.close()
 
 
+def verify_reassigned_selection(browser, width):
+    ctx, page, traffic = context(browser, width, LOCAL, SEED)
+    ctx.grant_permissions(["clipboard-read", "clipboard-write"])
+    loc = page.locator
+    loc("#q-account").select_option(label="Instagram · @queue_brand · Personal")
+    for id_ in (11, 12):
+        loc(f'#posts [data-post-id="{id_}"] .pick').check()
+    loc('[data-q-status="ready"]').click()
+    expect(loc("#bulkbar .n")).to_contain_text("including 1 hidden")
+    loc('#posts [data-post-id="11"] [data-act="editPost"]').click()
+    loc("#p-account").select_option("@different_account")
+    loc("#add-post-btn").click()
+    expect(loc("#toast")).to_contain_text("Post updated")
+    page.go_back()
+    expect(loc("#s-queue")).to_be_visible()
+    # Only 12 is still in this account. Status hides it but does not deselect it.
+    expect(loc("#bulkbar .n")).to_contain_text("1 post selected, including 1 hidden")
+    loc('[data-q-status=""]').click()
+    expect(loc('#posts [data-post-id="12"] .pick')).to_be_checked()
+    loc('#bulkbar [data-act="bulkCopy"]').click()
+    expect(loc("#toast")).to_contain_text("1 post copied")
+    copied = page.evaluate("navigator.clipboard.readText()")
+    assert ROWS[1]["text"] in copied and ROWS[0]["text"] not in copied
+    loc("#bulkbar").get_by_text("Move to draft", exact=True).click()
+    expect(loc("#toast")).to_contain_text("No posts changed")
+    loc('#bulkbar [data-act="bulkDelete"]').click()
+    expect(loc("#ask-msg")).to_contain_text("Delete 1 post?")
+    # Simulate a filter refresh behind the open confirmation, not a second user click.
+    loc("#q-account").select_option(label="TikTok · @queue_brand · Personal", force=True)
+    loc("#ask-ok").click()
+    expect(loc("#toast")).to_contain_text("The selected posts changed")
+    expect(loc("#bulkbar")).to_be_hidden()
+    assert page.evaluate("JSON.parse(localStorage.getItem('sm-posts')).length") == len(ROWS)
+    loc("#q-account").select_option(label="Instagram · QUEUE_BRAND · Personal", force=True)
+    loc('#posts [data-post-id="12"] .pick').check()
+    loc('#bulkbar [data-act="bulkDelete"]').click()
+    expect(loc("#ask-msg")).to_contain_text("Delete 1 post?")
+    loc("#ask-ok").click()
+    expect(loc("#toast")).to_contain_text("1 post deleted")
+    page.reload()
+    posts = {p["id"]: p for p in page.evaluate("JSON.parse(localStorage.getItem('sm-posts'))")}
+    assert 12 not in posts and posts[11]["status"] == "ready" and posts[11]["account"] == "@different_account"
+    assert not traffic, traffic
+    ctx.close()
+    print(width, "PASS Edit reassignment drops only out-of-account selections for copy, status, delete")
+
+
 def verify_workspaces(browser, port):
     base = "http://127.0.0.1:" + port + "/"
 
@@ -190,6 +237,7 @@ with sync_playwright() as pw:
     only = os.environ.get("QA_ACCOUNT_FILTER_WIDTH")
     for width in ([int(only)] if only else (320, 390, 1440)):
         verify_local(browser, width)
+        verify_reassigned_selection(browser, width)
     if os.getenv("QA_ASSIGNMENT_PORT"):
         verify_workspaces(browser, os.environ["QA_ASSIGNMENT_PORT"])
     browser.close()

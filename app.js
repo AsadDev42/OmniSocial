@@ -1822,6 +1822,24 @@ function queueSummaryButton(id,label,className,action){
 }
 function showMorePosts(){queueShowLimit+=200;renderPosts();}
 const queueAccountKey=p=>p.account?(p.workspace_id||"personal")+"|"+connKey(p.platform,p.account):"none";
+// A caption or status filter may hide a selection, but a reassigned post
+// must not travel with it across an exact account boundary.
+function queueBulkSelection(){
+  const account=document.getElementById("q-account")?.value||"";
+  const platform=document.getElementById("q-platform")?.value||"";
+  const workspace=queueDate&&queueEntryWorkspace!==null?queueEntryWorkspace:(document.getElementById("q-workspace")?.value||"");
+  const rows=posts.filter(p=>selectedPosts.has(p.id)&&(!account||(queueAccountKey(p)===account
+    &&(!platform||p.platform===platform)&&(!workspace||
+      (workspace==="personal"?!p.workspace_id:String(p.workspace_id)===workspace)))));
+  if(account&&rows.length!==selectedPosts.size){
+    selectedPosts.clear();
+    rows.forEach(p=>selectedPosts.add(p.id));
+    renderBulkBar();
+  }
+  // Exclude large media from the confirmation snapshot.
+  const scope=JSON.stringify([account,platform,workspace,rows.map(p=>[p.id,p.workspace_id,p.server_id,p.platform,p.account])]);
+  return {rows,scope};
+}
 function renderQueueAccountFilter(rows){
   let select=document.getElementById("q-account");
   if(!select){
@@ -1878,6 +1896,7 @@ function renderPosts(){
   const scope=list.filter(p=>(!pf||p.platform===pf)&&(!wf||
     (wf==="personal"?!p.workspace_id:String(p.workspace_id)===wf)));
   const accountFilter=renderQueueAccountFilter(scope);
+  if(accountFilter&&selectedPosts.size)queueBulkSelection();
   renderAssigneeFilter(wf);
   const af=(document.getElementById("q-assignee")||{}).value||"";
   const dateBtn=document.getElementById("q-date-clear");
@@ -8433,9 +8452,9 @@ function bulkPostBlock(p){
 }
 async function bulkStatus(status){
   if(bulkPostedPending)return;
-  let ids=[...selectedPosts].filter(id=>posts.some(p=>p.id===id));
-  if(!ids.length)return;
-  const pending=posts.filter(p=>ids.includes(p.id));
+  const {rows:pending,scope}=queueBulkSelection();
+  if(!pending.length)return;
+  let ids=pending.map(p=>p.id);
   let postedScope="",previousRecords=[];
   if(status==="posted"){
     const skip=new Map();
@@ -8456,7 +8475,7 @@ async function bulkStatus(status){
       if(!(await askConfirm((eligible.length===1?"Has this selected post already been published? ":"Have all "+eligible.length+" selected posts already been published? ")+
         "Accounts: "+destinations+". This only records status in OmniSocial."+
         (hidden?" Includes "+plural(hidden,"hidden post","hidden posts")+".":"")+postedScope,{safeDefault:true})))return;
-      if(previousRecords.some(([id,json])=>{const p=posts.find(x=>x.id===id);return !p||!selectedPosts.has(id)||JSON.stringify(p)!==json||bulkPostBlock(p);}))
+      if(queueBulkSelection().scope!==scope||previousRecords.some(([id,json])=>{const p=posts.find(x=>x.id===id);return !p||!selectedPosts.has(id)||JSON.stringify(p)!==json||bulkPostBlock(p);}))
         return toast("The selected posts changed. Review the selection and try again.");
       ids=eligible.map(p=>p.id);
     }finally{bulkPostedPending=false;}
@@ -8527,13 +8546,14 @@ async function bulkStatus(status){
       if(store.set("sm-posts",posts)){renderPosts();renderDash();}else posts=beforeUndo;
     }:undefined);}
 function bulkCopy(){
-  const sel=posts.filter(p=>selectedPosts.has(p.id));
+  const {rows:sel}=queueBulkSelection();
   if(!sel.length)return;
   copyText(sel.map(p=>"--- "+p.platform+" · "+(p.account||"No account selected")+(p.date?" · "+p.date+(p.time?" "+p.time+" "+p.timezone:""):"")+" ---\n"
     +effectiveVariant(p)+(p.comment?"\nFirst comment: "+p.comment:"")).join("\n\n"),
     plural(sel.length,"post copied","posts copied"));}
 async function bulkDelete(){
-  const ids=new Set([...selectedPosts].filter(id=>posts.some(p=>p.id===id)));
+  const {rows,scope}=queueBulkSelection();
+  const ids=new Set(rows.map(p=>p.id));
   if(!ids.size)return;
   // Cycle 9 (260): team post sirf yahan se delete hoti thi, server par
   // reh jati thi aur wapis aa jati thi. Bulk mein team post nahi urti.
@@ -8547,6 +8567,7 @@ async function bulkDelete(){
   if(!(await askConfirm("Delete "+plural(personalIds.size,"post","posts")+"?"
     +(hiddenCount?" This also includes "+hiddenCount+" hidden by the current filters.":"")
     +excluded+" Undo is available briefly after deletion.",{safeDefault:true})))return;
+  if(queueBulkSelection().scope!==scope)return toast("The selected posts changed. Review the selection and try again.");
   if(!personalQueueWriteAllowed())return;
   const snap=JSON.parse(JSON.stringify(posts));
   const removedPosts=posts.filter(p=>personalIds.has(p.id));

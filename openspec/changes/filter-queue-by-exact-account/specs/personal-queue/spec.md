@@ -10,3 +10,8 @@ The Queue SHALL offer an account filter keyed by platform, normalized handle, an
 #### Scenario: The account changes or falls outside the active workspace
 - **WHEN** the operator chooses a different account, or changes workspace or platform so the selected account is unavailable
 - **THEN** previous bulk selections are cleared and the selector reflects the available scope
+
+#### Scenario: A selected post is reassigned
+- **WHEN** a selected post moves to a different destination while an exact Queue account is active
+- **THEN** the Queue SHALL remove that post from the selection, count, copy, status and delete actions, without discarding rows hidden only by search or status within the same destination
+- **AND** a pending deletion SHALL stop if its destination scope or selection changes before confirmation
