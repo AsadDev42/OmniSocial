@@ -10,7 +10,7 @@ import {
   HttpAiProviders,
   type AiProviders,
 } from "../src/ai/providers";
-import { ASSISTANT_SYSTEM_PROMPT, buildChatMessages, validateGrounding } from "../src/ai/grounding";
+import { ASSISTANT_SYSTEM_PROMPT, buildChatMessages, retrieveContext, validateGrounding } from "../src/ai/grounding";
 
 // Phase 4 AI layer tests. Everything runs on fixture providers and the stub
 // WhatsApp adapter: no real AI, Meta or store calls anywhere.
@@ -399,5 +399,246 @@ describe("HTTP provider skeleton (fake fetch, no network)", () => {
     expect(createAiProviders(config).chat.kind).toBe("fixture");
     config.ai.apiBaseUrl = "https://ai.example.invalid/v1";
     expect(createAiProviders(config).chat.kind).toBe("http");
+  });
+});
+
+describe("Model QA regressions: grounding firewall, retrieval, providers & payment classifier", () => {
+  it("flags suffix currency, small percentages, magnitude shorthands, negative amounts and order-ID digit leaks", () => {
+    const ctx = [
+      "PRODUCT: Cotton Lawn Suit | price: PKR 1500 | variants: S PKR 1500; XL PKR 1800 | stock: in stock",
+      "ORDER: id #8500ABCD | total: PKR 1700 | status: pending | payment: unpaid | items: Cotton Lawn Suit x1",
+    ].join("\n");
+
+    // Hallucinations MUST be flagged
+    expect(validateGrounding("Delivery is only 5 PKR.", ctx)).toContain("ungrounded_amount:5");
+    expect(validateGrounding("Shipping is 5 USD.", ctx)).toContain("ungrounded_amount:5");
+    expect(validateGrounding("Offer is 5$ only.", ctx)).toContain("ungrounded_amount:5");
+    expect(validateGrounding("Enjoy 5% off today.", ctx)).toContain("ungrounded_amount:5");
+    expect(validateGrounding("Yeh 2k ka hai.", ctx)).toContain("ungrounded_amount:2000");
+    expect(validateGrounding("Total is 2.5k PKR.", ctx)).toContain("ungrounded_amount:2500");
+    expect(validateGrounding("Price is PKR 8500.", ctx)).toContain("ungrounded_amount:8500");
+    expect(validateGrounding("Discount of PKR -1500 applied.", ctx)).toContain("ungrounded_amount:-1500");
+
+    // Grounded statements & verbatim order ID echoes MUST pass cleanly
+    expect(validateGrounding("Order #8500ABCD total is PKR 1,700.", ctx)).toEqual([]);
+    expect(validateGrounding("Yeh 1.5k (PKR 1500) ka hai.", ctx)).toEqual([]);
+    expect(validateGrounding("Delivery takes 2-4 working days.", ctx)).toEqual([]);
+  });
+
+  it("retrieves Roman Urdu price queries, plurals, short size tokens, exact order refs, and avoids tag substring traps", () => {
+    const products = [
+      {
+        id: "p1",
+        name: "Silk Dress",
+        description: "Summer silk dress",
+        category: "Dresses",
+        price: 3200,
+        currency: "PKR",
+        inStock: true,
+        active: true,
+        variants: [{ sku: "SD-XL", label: "XL", price: 3200, inStock: true }],
+        updatedAt: "",
+      },
+    ];
+    const knowledge = [
+      { id: "k1", title: "Delivery", tags: ["delivery", "ship"], content: "2 to 4 days", active: true, createdAt: "", updatedAt: "" },
+      { id: "k2", title: "Pay", tags: ["pay", "cod"], content: "Bank transfer", active: true, createdAt: "", updatedAt: "" },
+    ];
+    const orders = [1, 2, 3, 4].map((n) => ({
+      id: `${n}${n}${n}${n}${n}${n}${n}${n}-test`,
+      waId: WA,
+      customerName: "Ayesha",
+      backendRef: n === 4 ? "ORD-9944" : undefined,
+      items: [],
+      subtotal: n * 100,
+      deliveryFee: 0,
+      total: n * 100,
+      currency: "PKR",
+      status: "pending" as const,
+      source: "api" as const,
+      paymentStatus: "unpaid" as const,
+      history: [],
+      createdAt: "",
+      updatedAt: "",
+    }));
+
+    expect(retrieveContext({ question: "Yeh kitne ka hai?", products, knowledge, orders: [], cart: null, cartTotals: null }).products).toHaveLength(1);
+    expect(retrieveContext({ question: "Qeemat kya hai?", products, knowledge, orders: [], cart: null, cartTotals: null }).products).toHaveLength(1);
+    expect(retrieveContext({ question: "Do you have silk dresses?", products, knowledge, orders: [], cart: null, cartTotals: null }).products).toHaveLength(1);
+    expect(retrieveContext({ question: "Do you have XL?", products, knowledge, orders: [], cart: null, cartTotals: null }).products).toHaveLength(1);
+    expect(retrieveContext({ question: "Scan the barcode on this display for our relationship", products, knowledge, orders: [], cart: null, cartTotals: null }).knowledge).toHaveLength(0);
+    expect(retrieveContext({ question: "Status of ORD-9944?", products, knowledge, orders, cart: null, cartTotals: null }).orders.some((o) => o.backendRef === "ORD-9944")).toBe(true);
+  });
+
+  it("re-runs grounding firewall when the owner edits a text_reply draft before approving", async () => {
+    const config = makeConfig();
+    const providers = createAiProviders(config);
+    providers.chat = {
+      kind: "liar-fixture",
+      complete: async () => "TEST Product Alpha costs PKR 9999.",
+    };
+    const { built, repos } = await setup(providers);
+    await built.inbox.handleInbound(event({ kind: "text", body: "What is the price of TEST Product Alpha?" }));
+    const [flagged] = await repos.drafts.list({ status: "pending" });
+    expect(flagged.groundingFlags).toContain("ungrounded_amount:9999");
+
+    const approved = await built.ai.assistant.approveDraft(flagged.id, "TEST Product Alpha costs PKR 1500.");
+    expect(approved.edited).toBe(true);
+    expect(approved.groundingFlags).toEqual([]);
+  });
+
+  it("handles trailing prose braces, string OCR amounts, negative OCR amounts, and NaN vision confidences safely", async () => {
+    const config = makeConfig();
+    config.ai = { ...config.ai, mode: "http", apiBaseUrl: "https://ai.example.invalid/v1", apiKey: "test" };
+
+    const proseFetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        choices: [{ message: { content: 'OCR: {"amount": "PKR 1,700", "currency": "PKR", "note": "ok"} (meta: {verified})' } }],
+      }),
+      text: async () => "",
+      arrayBuffer: async () => new ArrayBuffer(0),
+    });
+    const ocrReading = await new HttpAiProviders(config, proseFetch as never).readPaymentScreenshot(Buffer.from("x"), "image/png");
+    expect(ocrReading.amount).toBe(1700);
+
+    const negFetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ choices: [{ message: { content: JSON.stringify({ amount: -500, note: "bad" }) } }] }),
+      text: async () => "",
+      arrayBuffer: async () => new ArrayBuffer(0),
+    });
+    const negReading = await new HttpAiProviders(config, negFetch as never).readPaymentScreenshot(Buffer.from("x"), "image/png");
+    expect(negReading.amount).toBeUndefined();
+
+    const nanVisionFetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                description: "photo",
+                matches: [
+                  { productId: "p1", confidence: "high", reason: "non-numeric" },
+                  { productId: "p2", confidence: "85%", reason: "percent" },
+                  { productId: "p2", confidence: 0.4, reason: "dup-lower" },
+                ],
+              }),
+            },
+          },
+        ],
+      }),
+      text: async () => "",
+      arrayBuffer: async () => new ArrayBuffer(0),
+    });
+    const vis = await new HttpAiProviders(config, nanVisionFetch as never).matchProducts(Buffer.from("x"), "image/png", [
+      { productId: "p1", name: "Alpha", description: "a" },
+      { productId: "p2", name: "Beta", description: "b" },
+    ]);
+    expect(vis.matches).toHaveLength(2);
+    expect(vis.matches[0]).toMatchObject({ productId: "p2", confidence: 0.85 });
+    expect(vis.matches[1]).toMatchObject({ productId: "p1", confidence: 0 });
+  });
+
+  it("rejects currency mismatch, picks closest order in tolerance, flags replay screenshots, and marks non-positive OCR uncertain", async () => {
+    const config = makeConfig();
+    config.ai.amountTolerance = 10;
+    const repos = createMemoryRepositories();
+    const stub = new StubWhatsAppAdapter();
+    const built = buildApp({ config, whatsapp: stub, repos, storeBackend: new FixtureStoreBackend() });
+    await built.store.catalog.sync();
+
+    const conv = await repos.conversations.upsertByWaId(WA, "Ayesha Test");
+    const nowIso = new Date().toISOString();
+
+    // 1. Currency mismatch: USD 100 order must NOT match PKR 100 screenshot
+    await repos.orders.save({
+      id: "ord-usd",
+      waId: WA,
+      customerName: "Ayesha",
+      items: [],
+      subtotal: 100,
+      deliveryFee: 0,
+      total: 100,
+      currency: "USD",
+      status: "pending",
+      source: "api",
+      paymentStatus: "unpaid",
+      history: [],
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+    const mismatch = await built.ai.payments.recordVerification(
+      conv,
+      event({ kind: "image", mediaId: "m-curr" }),
+      { amount: 100, currency: "PKR", transactionTime: nowIso, note: "OCR" },
+    );
+    expect(mismatch.verdict).toBe("no_match");
+    expect(mismatch.matchedOrderId).toBeUndefined();
+    expect(mismatch.verdictNote).toContain("Currency mismatch");
+
+    // 2. Closest-delta tie-breaking within tolerance
+    await repos.orders.save({
+      id: "ord-far",
+      waId: WA,
+      customerName: "Ayesha",
+      items: [],
+      subtotal: 1008,
+      deliveryFee: 0,
+      total: 1008,
+      currency: "PKR",
+      status: "pending",
+      source: "api",
+      paymentStatus: "unpaid",
+      history: [],
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+    await repos.orders.save({
+      id: "ord-near",
+      waId: WA,
+      customerName: "Ayesha",
+      items: [],
+      subtotal: 1001,
+      deliveryFee: 0,
+      total: 1001,
+      currency: "PKR",
+      status: "pending",
+      source: "api",
+      paymentStatus: "unpaid",
+      history: [],
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+    const best = await built.ai.payments.recordVerification(
+      conv,
+      event({ kind: "image", mediaId: "m-tie" }),
+      { amount: 1000, currency: "PKR", transactionTime: nowIso, reference: "REF-1000", note: "OCR" },
+    );
+    expect(best.verdict).toBe("match");
+    expect(best.matchedOrderId).toBe("ord-near");
+
+    // 3. Duplicate/replay detection after approval
+    await built.ai.payments.approve(best.id);
+    const replay = await built.ai.payments.recordVerification(
+      conv,
+      event({ kind: "image", mediaId: "m-replay" }),
+      { amount: 1000, currency: "PKR", transactionTime: nowIso, reference: "REF-1000", note: "OCR" },
+    );
+    expect(replay.verdict).toBe("uncertain");
+    expect(replay.verdictNote).toContain("Possible duplicate payment screenshot");
+
+    // 4. Non-positive OCR amount -> uncertain (not no_match)
+    const invalidAmt = await built.ai.payments.recordVerification(
+      conv,
+      event({ kind: "image", mediaId: "m-neg" }),
+      { amount: -50, currency: "PKR", transactionTime: nowIso, note: "OCR" },
+    );
+    expect(invalidAmt.verdict).toBe("uncertain");
+    expect(invalidAmt.amountDetected).toBeUndefined();
   });
 });

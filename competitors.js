@@ -563,21 +563,21 @@
     const rawStats = workspace ? [] : readStorageJson("sm-stats", []);
     const statsByPlat = new Map();
     if (Array.isArray(rawStats)) {
-      for (const s of rawStats) {
-        if (!s || typeof s !== "object" || !s.platform) continue;
+      rawStats.forEach((s, idx) => {
+        if (!s || typeof s !== "object" || !s.platform) return;
         const dStr = String(s.date || "").trim();
-        if (parseIsoDateUtc(dStr) === null || dStr > today) continue;
+        if (parseIsoDateUtc(dStr) === null || dStr > today) return;
         const plat = resolvePlatformSafe(s.platform);
-        if (!plat) continue;
+        if (!plat) return;
         const selected = ensure(plat).focusAccount;
-        if (selected ? !sameAccount(selected, s.account) : !!String(s.account || "").trim()) continue;
+        if (selected ? !sameAccount(selected, s.account) : !!String(s.account || "").trim()) return;
         if (!statsByPlat.has(plat)) statsByPlat.set(plat, []);
-        statsByPlat.get(plat).push(s);
-      }
+        statsByPlat.get(plat).push({ s, idx });
+      });
     }
     for (const [plat, rows] of statsByPlat.entries()) {
-      rows.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
-      const latest = rows[0];
+      rows.sort((a, b) => String(b.s.date || "").localeCompare(String(a.s.date || "")) || b.idx - a.idx);
+      const latest = rows[0].s;
       const bucket = ensure(plat);
       bucket.followers = parseOptionalMetric(latest.followers);
       bucket.reach = parseOptionalMetric(latest.reach);
@@ -645,14 +645,50 @@
     return b;
   }
 
+  const PILLAR_STOPWORDS = new Set([
+    "before", "after", "behind", "build", "public", "page", "pages", "weekly", "daily",
+    "monthly", "client", "clients", "short", "long", "quick", "simple", "real", "your",
+    "with", "from", "that", "this", "about", "into", "more", "best", "most", "every",
+    "post", "posts", "content", "video", "videos", "story", "stories", "social", "media"
+  ]);
+
+  function stemPillarWord(w) {
+    if (w.length >= 5 && w.endsWith("ies")) return w.slice(0, -3) + "y";
+    if (w.length >= 5 && /(?:ses|xes|zes|ches|shes)$/.test(w)) return w.slice(0, -2);
+    if (w.length >= 4 && w.endsWith("s") && !/(?:ss|us|is)$/.test(w)) return w.slice(0, -1);
+    return w;
+  }
+
+  function tokenizeWords(text) {
+    return String(text || "")
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter(w => w.length >= 3)
+      .map(stemPillarWord);
+  }
+
   function isPillarCovered(pillar, texts) {
     if (!pillar || !texts || !texts.length) return false;
     const clean = String(pillar).toLowerCase().trim();
     if (!clean) return false;
-    if (texts.some(t => t.includes(clean))) return true;
-    const tokens = clean.split(/[^a-z0-9]+/).filter(w => w.length >= 4);
-    if (!tokens.length) return false;
-    return texts.some(t => tokens.some(tok => t.includes(tok)));
+    const escPhrase = clean.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+    const exactRe = new RegExp("(?:^|[^a-z0-9])" + escPhrase + "(?:$|[^a-z0-9])", "i");
+    if (texts.some(t => exactRe.test(t))) return true;
+
+    const rawTokens = clean.split(/[^a-z0-9]+/).filter(w => w.length >= 3);
+    const uniqueStems = [...new Set(rawTokens.map(stemPillarWord))];
+    if (!uniqueStems.length) return false;
+    const distinctive = [...new Set(rawTokens.filter(w => !PILLAR_STOPWORDS.has(w)).map(stemPillarWord))];
+
+    return texts.some(t => {
+      const words = new Set(tokenizeWords(t));
+      if (uniqueStems.length === 1) return words.has(uniqueStems[0]);
+      const matchedTotal = uniqueStems.filter(tok => words.has(tok)).length;
+      const matchedDistinctive = distinctive.filter(tok => words.has(tok)).length;
+      if (distinctive.length === 0) return matchedTotal >= 2;
+      if (distinctive.length === 1) return matchedDistinctive === 1 && matchedTotal >= 2;
+      return matchedDistinctive >= 2 || (matchedDistinctive >= 1 && matchedTotal >= 2);
+    });
   }
 
   function buildCounterDraft(platform, format, leadComp, untappedPillar, leadHook) {

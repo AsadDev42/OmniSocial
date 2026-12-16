@@ -301,85 +301,8 @@ html.site-press[data-theme] {--press-paper:var(--color-bg);--press-ink:var(--col
 .site-press .plans #estimate{margin:20px auto 12px}
 .site-press .plans .plan-controls label{margin:0}
 .site-press .home-intro #home-title{text-wrap:balance}
-.site-press .home-eyebrow{
-  display:inline-flex;align-items:center;gap:8px;max-inline-size:fit-content;margin:0 0 14px;padding:5px 12px;
-  border-radius:999px;background:var(--ui-tint);border:1px solid var(--ui-border);
-  color:var(--color-accent);font-size:13px;font-weight:550;line-height:1.3;letter-spacing:-.01em;
-}
-.site-press .intro-copy .row{gap:10px}
-.site-press .intro-copy .row a.ghost.big{
-  display:inline-flex;align-items:center;justify-content:center;min-block-size:48px;
-  padding:0 18px;border-radius:var(--button-radius);font-size:var(--text-md);font-weight:500;
-  text-decoration:none;border:1px solid var(--ui-ghost-border,var(--color-border-strong));
-  background:var(--color-surface);color:var(--color-text);
-  transition:background-color 140ms var(--ease),border-color 140ms var(--ease);
-}
-.site-press .intro-copy .row a.ghost.big:hover{background:var(--color-surface-raised);border-color:var(--color-text-muted);color:var(--color-text)}
-/* Truthful open-source proof & 19-platform capability band */
-.site-press .home-proof-strip{
-  display:grid;gap:16px;padding:24px 0 28px;border-block-end:1px solid var(--color-border);
-}
-.site-press .proof-pillars{
-  list-style:none;margin:0;padding:0;
-  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;
-}
-.site-press .proof-pillars li{
-  display:flex;flex-direction:column;gap:4px;padding:14px 16px;
-  border:1px solid var(--color-border);border-radius:12px;background:var(--color-surface);
-  box-shadow:var(--ui-shadow);
-}
-.site-press .proof-pillars strong{font-size:15px;font-weight:600;letter-spacing:-.02em;color:var(--color-text)}
-.site-press .proof-pillars span{font-size:13px;line-height:1.45;color:var(--color-text-secondary)}
-.site-press .platform-pill-row{
-  display:flex;flex-wrap:wrap;align-items:center;gap:8px;
-}
-.site-press .platform-pill-row span{
-  display:inline-flex;align-items:center;padding:5px 11px;border-radius:999px;
-  background:var(--color-surface-deep);border:1px solid var(--color-border);
-  font-size:12.5px;font-weight:500;color:var(--color-text-secondary);
-}
-.site-press .platform-pill-row a.platform-pill-more{
-  display:inline-flex;align-items:center;min-block-size:32px;padding:5px 12px;border-radius:999px;
-  background:var(--ui-tint);border:1px solid var(--ui-border);
-  color:var(--color-accent);font-size:12.5px;font-weight:600;text-decoration:none;
-}
-.site-press .platform-pill-row a.platform-pill-more:hover{background:var(--button-primary-bg);color:#fff;border-color:transparent}
-@media(max-width:900px){
-  .site-press .proof-pillars{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
-@media(max-width:520px){
-  .site-press .proof-pillars{grid-template-columns:1fr}
-}
-/* Anchor the Try Editor preview + CTA cleanly together */
-.site-press .marketing-home .tryit{align-items:start}
-.site-press .marketing-home .trial-result{display:flex;flex-direction:column;gap:14px}
-.site-press .marketing-home .trial-result>h3{margin:0}
-.site-press .marketing-home .trial-result .btn{margin-top:0;width:100%;justify-content:center}
-/* Crisp 3-column horizontal cards for "From draft to published post" */
-@media(min-width:860px){
-  .site-press .home-sequence{grid-template-columns:minmax(0,1fr);gap:24px}
-  .site-press .home-sequence ol{
-    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;
-    list-style:none;counter-reset:step;padding:0;margin:0;
-  }
-  .site-press .home-sequence li{
-    counter-increment:step;padding:22px;border:1px solid var(--color-border);border-radius:14px;
-    background:var(--color-surface);box-shadow:var(--ui-shadow);
-  }
-  .site-press .home-sequence li::before{
-    content:"0" counter(step);display:inline-flex;align-items:center;justify-content:center;
-    padding:3px 9px;margin-bottom:12px;border-radius:999px;
-    background:var(--ui-tint);color:var(--color-accent);
-    font-size:12px;font-weight:650;font-variant-numeric:tabular-nums;
-  }
-}
-/* Crisp hover lift on workflow path rows & demo rows */
-.site-press .path-list a{padding-inline:12px;border-radius:10px;transition:background-color 140ms var(--ease)}
-.site-press .home-demo .prow{padding-inline:10px;border-radius:10px;transition:background-color 140ms var(--ease)}
-.site-press .home-demo .prow:hover{background:var(--color-surface-raised)}
 @media(min-width:521px){
-  .site-press .marketing-home .home-intro .home-proof picture{aspect-ratio:2.04 / 1}
-  .site-press .marketing-home .home-intro .home-proof picture img{inline-size:123.5%;max-inline-size:none;transform:translate(-18.6%,-7.8%)}
+  .site-press .marketing-home .home-intro .home-proof picture img{transform:translate(-20%,-22%)}
 }
 @media(max-width:850px){
   .site-press .plans .plan-controls [role=group]{flex-basis:100%}
