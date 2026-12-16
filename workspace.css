@@ -184,6 +184,20 @@ body select:disabled:not([multiple]):not([size]:not([size="1"])){
 .wa-inbox-message-meta{margin:0;color:var(--color-text-secondary);font-size:var(--text-sm)}
 @media(max-width:700px){.wa-inbox-grid{grid-template-columns:minmax(0,1fr)}}
 
+/* Access detail selects one record; filters remain in the directory view. */
+#conn-toolbar[hidden],#connect-context[hidden],#s-connect #connection-next[hidden]{display:none}
+#s-connect .connection-fact,#s-connect .pagehead .sub{overflow-wrap:anywhere}
+#s-connect .connection-fact{margin-block:var(--space-2);color:var(--color-text-secondary)}
+#s-connect[data-account-scope] #connect-list{grid-template-columns:minmax(0,1fr)}
+#connect-list .item{min-inline-size:0}
+#connect-list .item .main{overflow-wrap:anywhere}
+#connect-list .item .acts{max-inline-size:100%}
+@media(max-width:760px){
+  #connect-list .item{display:grid;grid-template-columns:minmax(0,1fr)}
+  #connect-list .item .acts{justify-content:flex-start}
+}
+#accounts-list [data-connection-platform],#connect-list .item button{min-block-size:var(--control-height)}
+
 /* Clean top-aligned grid forms for Brand outreach, Manual inbox, and Record metrics
    so inline helper links/hints never push an input column out of alignment. */
 #s-outreach .workspace-form-band > .row.row-end,

@@ -326,19 +326,20 @@
 </div>
 <p class="hintline" id="account-sample-note" hidden>Sample accounts let you explore without connecting anything. Use <strong>Add account</strong> to save your own handle, then open Connections to set up provider access.</p>
 <div class="workspace-form-band account-workbench"><div class="toolbar"><input id="acc-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search accounts" placeholder="Search accounts" data-act="debouncedRender" data-ev="input" data-args='["renderAccounts"]'><select id="acc-group" aria-label="Filter by category" data-act="renderAccounts" data-ev="change"><option value="">All categories</option><option value="video">Video</option><option value="text">Text</option><option value="chat">Messaging</option></select>
-<select id="acc-conn" aria-label="Filter by connection status" data-act="renderAccounts" data-ev="change"><option value="">All statuses</option><option value="connected">Connected</option><option value="local_mark">Marked locally</option><option value="manual">Manual only</option><option value="disconnected">Not connected</option></select>
+<select id="acc-conn" aria-label="Filter by connection status" data-act="renderAccounts" data-ev="change"><option value="">All statuses</option><option value="connected">Connected</option><option value="local_mark">Marked locally</option><option value="manual">Manual only</option><option value="pending">Pending verification</option><option value="reconnect_needed">Reconnect required</option><option value="disconnected">Not connected</option></select>
 <span class="resultcount" id="acc-count" role="status"></span></div>
 <div class="list" id="accounts-list"></div>
 </div>
 </section>
 <section id="s-connect" class="section">
 <div class="pagehead">
-<div><h1 class="pagetitle">Connections</h1><p class="sub">Sign in through each account’s provider. Do not enter your social account password here.</p></div>
+<div><h1 class="pagetitle" id="connections-title" tabindex="-1">Connections</h1><p class="sub">Sign in through each account’s provider. Do not enter your social account password here.</p></div>
 <div class="row shell-page-actions">
 <button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["accounts"]'>Back to accounts</button>
+<button type="button" class="ghost" id="conn-all" hidden>View all connections</button>
 </div>
 </div>
-<div class="panel mb6">
+<div class="panel mb6" id="connect-context">
 <details id="channel-profile">
 <summary>Personalize your workspace</summary>
 <form id="channel-form">
@@ -352,18 +353,19 @@
 <div class="row"><button type="submit" class="btn">Save preferences</button><span class="meta-text" id="profile-feedback" role="status">Optional · Saved in this tab only</span></div>
 </form>
 </details>
-<div class="fwmed">Channel access</div>
+<div class="fwmed" id="connect-context-label">Channel access</div>
 <div class="desc statusline" id="connect-summary"></div>
 <div class="row">
 <div id="connection-next" class="row" hidden><button class="btn" type="button" data-act="openSection" data-ev="click" data-args='["dashboard"]'>Open overview</button><button class="ghost" type="button" data-act="openSection" data-ev="click" data-args='["team"]'>Invite teammates</button></div>
 <button type="button" class="ghost" data-act="openSettings" data-ev="click" data-args='[true]'>Sign in to the server</button>
 </div>
 </div>
-<div class="workspace-form-band account-workbench"><div class="toolbar">
+<div class="workspace-form-band account-workbench"><div class="toolbar" id="conn-toolbar">
 <input id="conn-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search platforms" placeholder="Search platforms" data-act="debouncedRender" data-ev="input" data-args='["renderConnect"]'>
 <select id="conn-filter" aria-label="Filter by connection status" data-act="renderConnect" data-ev="change">
-<option value="">All platforms</option>
+<option value="">All statuses</option>
 <option value="connected">Connected</option>
+<option value="pending">Pending verification</option>
 <option value="local_mark">Marked locally</option>
 <option value="manual">Manual only</option>
 <option value="reconnect_needed">Reconnect required</option>

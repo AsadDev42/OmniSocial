@@ -947,7 +947,17 @@ function renderNavCounts(){
   setCount("nav-composer",teamDraft?(workspaceDraftFault?"Draft not saved":"Draft in this tab"):draftSaveFault?"Draft not saved":String(draft).trim()?"Draft saved":"");
 }
 
-let currentSection="dashboard";
+let currentSection="dashboard", connectionScope=null;
+function cleanConnectionScope(scope){
+  if(!scope||typeof scope.handle!=="string"||!Object.hasOwn(LIMITS,scope.platform)||
+    !normHandle(scope.handle)||charCount(scope.handle)>120||hasBadChars(scope.handle)||badHandleShape(scope.handle))return null;
+  return {platform:scope.platform,handle:scope.handle};
+}
+const connectionScopeKey=scope=>scope?connKey(scope.platform,scope.handle):"";
+function openConnectionDetails(platform,handle){
+  const scope=cleanConnectionScope({platform,handle});
+  if(scope)openSection("connect",{accountScope:scope});
+}
 const scrollMotion=()=>matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth";
 document.querySelector(".skip").addEventListener("click",event=>{
   event.preventDefault();
@@ -988,7 +998,7 @@ document.getElementById("entry-manual").addEventListener("click",()=>{
   refreshWorkspaceEntry();
   document.getElementById("main").focus({preventScroll:true});
 });
-function openSection(name,{mode="push",scroll=true,queueScope=null}={}){
+function openSection(name,{mode="push",scroll=true,queueScope=null,accountScope=null}={}){
   const b=[...document.querySelectorAll("#nav button[data-s]")].find(x=>x.dataset.s===name);
   if(!b&&name!=="settings")return; /* Cycle 12 (339): never use user input as a selector. */
   const page=needsWorkspaceSetup(name)?"entry":name;
@@ -1009,8 +1019,11 @@ function openSection(name,{mode="push",scroll=true,queueScope=null}={}){
   if(name==="queue"&&(mode==="route"||queueScope||currentSection!=="queue")){
     restoreQueueEntry(mode==="route"?history.state?.omniQueue:queueScope);
   }
-  if(mode!=="route"&&(location.hash!==hash||history.state?.omniMore||queueScope)){
-    const state={omniSection:name,...(name==="queue"&&queueScope?{omniQueue:queueScope}:{})};
+  if(name==="connect")connectionScope=cleanConnectionScope(mode==="route"?history.state?.omniAccount:accountScope);
+  const changeAccountScope=name==="connect"&&connectionScopeKey(connectionScope)!==connectionScopeKey(history.state?.omniAccount);
+  if(mode!=="route"&&(location.hash!==hash||history.state?.omniMore||queueScope||changeAccountScope)){
+    const state={omniSection:name,...(name==="queue"&&queueScope?{omniQueue:queueScope}:{}),
+      ...(name==="connect"&&connectionScope?{omniAccount:connectionScope}:{})};
     if(mode==="replace"||history.state?.omniMore)history.replaceState(state,"",hash);
     else history.pushState(state,"",hash);
   }
@@ -1041,6 +1054,11 @@ function openSection(name,{mode="push",scroll=true,queueScope=null}={}){
     if(currentSection!=="settings")return;
     const target=document.getElementById("settings-title");
     target?.scrollIntoView({block:"start"});target?.focus({preventScroll:true});
+  });
+  else if(page==="connect")requestAnimationFrame(()=>{
+    if(currentSection!=="connect")return;
+    window.scrollTo({top:0,behavior:"instant"});
+    document.getElementById("connections-title").focus({preventScroll:true});
   });
   else if(page==="inbox")requestAnimationFrame(()=>{
     if(!secEl.classList.contains("active"))return;
@@ -1147,7 +1165,9 @@ function followSectionLocation(force=false){
   const request=location.hash.slice(1);
   const known=request==="settings"||[...document.querySelectorAll("#nav button[data-s]")].some(b=>b.dataset.s===request);
   const route=known?request:"dashboard";
-  if(force||route!==currentSection||(route==="queue"&&!queueEntryMatches(history.state?.omniQueue)))openSection(route,{mode:"route",scroll:!force});
+  if(force||route!==currentSection||(route==="queue"&&!queueEntryMatches(history.state?.omniQueue))||
+    (route==="connect"&&connectionScopeKey(connectionScope)!==connectionScopeKey(cleanConnectionScope(history.state?.omniAccount))))
+    openSection(route,{mode:"route",scroll:!force});
   const more=document.getElementById("more-sheet");
   if(history.state?.omniMore&&matchMedia("(max-width:760px)").matches){queueMicrotask(()=>{if(history.state?.omniMore)showMoreSheet();});}
   else if(more.open)more.close();
@@ -3350,22 +3370,30 @@ function renderAccounts(){
   if(!available.length){document.getElementById("accounts-list").innerHTML=
     '<div class="empty"><b>No accounts yet.</b> Use Add account above to get started.</div>';
     renderNavCounts();return;}
-  const accStatusLabel={connected:"Connected",local_mark:"Marked locally",manual:"Manual only",reconnect_needed:"Reconnect required",pending:"Connection incomplete",disconnected:"Not connected"};
+  const accStatusLabel=CONNECTION_LABEL;
   document.getElementById("accounts-list").innerHTML=rows.length?rows.map(({p,i})=>{
     const st=accountConnectionStatus(basePlatform(p.name),p.user);
+    const platform=basePlatform(p.name),handle=p.user;
+    const access=`<button type="button" class="ghost small" aria-label="Connection details for ${esc(platform)} ${esc(handle)}"
+      data-connection-platform="${esc(platform)}" data-connection-handle="${esc(handle)}">Connection details</button>`;
     if(i===null)return `<div class="item"><div class="main"><div class="title">${esc(p.name)} <span class="meta-text">${esc(accountDisplayName(p.user))}</span>
       <span class="badge ${st==="connected"?"posted":"draft"}">${esc(accStatusLabel[st]||"Not connected")}</span></div>
-      <div class="desc">Workspace account · Manage access in Connections</div></div></div>`;
+      <div class="desc">Workspace account</div></div><div class="acts">${access}</div></div>`;
     return `
    <div class="item"><div class="main">
      <div class="title">${esc(p.name)} <span class="meta-text">${esc(accountDisplayName(p.user))}</span>${isUnconnectedStarterAccount(p)?' <span class="meta-text">· Sample account</span>':""} <span class="badge ${st==="connected"?"posted":st==="reconnect_needed"?"due":"draft"}">${accStatusLabel[st]||esc(st)}</span></div>
      <input aria-label="${esc(p.name)} note" placeholder="Add a note" value="${esc(notes[i]||"")}" class="note-input"
        data-act="saveNote" data-ev="change" data-args='[${i},"$this"]' data-act2="rememberPrev" data-ev2="focus" data-args2='["$this"]'>
    </div>
-   <div class="acts acts-center"><button type="button" class="ghost small" data-edit-account="${i}">Edit</button><button type="button" class="ghost small danger-text" data-delete-account="${i}">Delete</button>${profileUrl(p)?`<a class="ghost small" aria-label="Open ${esc(p.name)} profile" href="${esc(profileUrl(p))}" target="_blank" rel="noopener noreferrer">Open</a>`:""}</div></div>`;}).join(""):
+   <div class="acts acts-center">${access}<button type="button" class="ghost small" data-edit-account="${i}">Edit</button><button type="button" class="ghost small danger-text" data-delete-account="${i}">Delete</button>${profileUrl(p)?`<a class="ghost small" aria-label="Open ${esc(p.name)} profile" href="${esc(profileUrl(p))}" target="_blank" rel="noopener noreferrer">Open</a>`:""}</div></div>`;}).join(""):
    '<div class="empty"><b>No matching accounts</b> Try a different search.</div>';
   renderNavCounts();
 }
+document.getElementById("accounts-list").addEventListener("click",e=>{
+  const button=e.target.closest("button[data-connection-platform]");
+  if(button)openConnectionDetails(button.dataset.connectionPlatform,button.dataset.connectionHandle);
+});
+document.getElementById("conn-all").addEventListener("click",()=>openSection("connect"));
 let connections=[],myRole="",workspaceId=null,teamMembers=[],workspaces=[],auditLog=[],sessionUserId=null;
 let teamOwnerInfo=null;
 const currentTeamOwner=()=>teamOwnerInfo?.workspace===workspaceId&&teamOwnerInfo?.token===backend.token?teamOwnerInfo:null;
@@ -3382,8 +3410,25 @@ function connectRows(){
     if(!rows.some(r=>r.platform===c.platform&&normHandle(r.handle)===normHandle(c.handle)))
       rows.push({platform:c.platform,handle:c.handle,label:c.platform});
   });
+  if(!backend.token)Object.entries(connected).forEach(([key,marked])=>{
+    if(!marked)return;
+    const at=key.indexOf("|"),platform=key.slice(0,at),handle=key.slice(at+1);
+    if(!cleanConnectionScope({platform,handle})||isManualConnection(platform)||
+       rows.some(r=>connKey(r.platform,r.handle)===key))return;
+    rows.push({platform,handle,label:platform,orphanMark:true});
+  });
   return rows;
 }
+const CONNECTION_LABEL={connected:"Connected",local_mark:"Marked locally",manual:"Manual only",
+  reconnect_needed:"Reconnect required",pending:"Pending verification",disconnected:"Not connected"};
+const CONNECTION_FACT={
+  connected:"Provider confirmed this exact account. Posting depends on the network and supported post type.",
+  local_mark:"Marked in this browser. This is not a verified connection.",
+  manual:"Prepare a draft here, then post it on the platform yourself.",
+  reconnect_needed:"This account needs fresh authorization before it can publish through OmniSocial.",
+  pending:"Provider confirmation is still missing. This account cannot publish through OmniSocial.",
+  disconnected:"There is no verified connection for this account here."
+};
 const connectionProvider=platform=>{
   const method=PLATFORM_DEFS.find(p=>p.name===platform)?.mcp||"";
   return method.includes("BulkPublish")?"bulkpublish":method.includes("Upload-Post")?"upload-post":"manual";
@@ -3395,8 +3440,7 @@ const accountConnectionStatus=(platform,handle)=>{
   return isMarkedLocally(platform,handle)?"local_mark":"disconnected";
 };
 const connStatus=row=>accountConnectionStatus(row.platform,row.handle);
-const matchesConnectionFilter=(filter,status)=>!filter||filter===status||
-  (filter==="disconnected"&&status==="pending");
+const matchesConnectionFilter=(filter,status)=>!filter||filter===status;
 function channelScope(){
   return JSON.stringify(["sm-channel-preferences",backend.token?backend.url:"local",backend.token?backend.email:"",workspaceId]);
 }
@@ -3443,6 +3487,7 @@ function renderConnect(){
   const profile=channelPreferences();
   loadChannelForm(profile);
   const canManage=!backend.token||workspaceManager(workspaceId);
+  const scope=connectionScope;
   const add=document.querySelector('#s-connect [data-act="addAccountConnect"]');
   if(add){
     add.hidden=!canManage;
@@ -3451,22 +3496,35 @@ function renderConnect(){
   }
   document.querySelector('#s-connect [data-act="openSettings"]').hidden=!!backend.token;
   const next=document.getElementById("connection-next");
-  next.hidden=!backend.token||!connections.some(c=>c.status==="connected");
+  next.hidden=!!scope||!backend.token||!connections.some(c=>c.status==="connected");
   next.lastElementChild.hidden=!canManage;
   const allRows=connectRows();
   const done=allRows.filter(r=>connStatus(r)===(backend.token?"connected":"local_mark")).length;
   const need=allRows.filter(r=>connStatus(r)==="reconnect_needed").length;
   document.getElementById("connect-summary").textContent=
     (backend.token?"Server mode: a connection is marked Connected only after the provider confirms it. ":"Local mode: a local mark does not confirm a connection. Sign in to verify and save a connection. ")+
-    done+" / "+allRows.length+(backend.token?" accounts connected.":" accounts marked locally.")+(need?" "+need+" need reconnecting because their tokens expired.":"")+(connections.some(c=>c.expiry_state==="expiring_soon")?" Some connection tokens expire within seven days.":"")
+    done+" / "+allRows.length+(backend.token?" accounts connected.":" accounts marked locally.")+(need?" "+need+" need fresh authorization.":"")+(connections.some(c=>c.expiry_state==="expiring_soon")?" Some connection tokens expire within seven days.":"")
     +(!canManage?" View only. A workspace admin or owner manages connections.":"")
     +(window._lastPublish?" Last publish: "+window._lastPublish+".":"");
-  const label={connected:"Connected",local_mark:"Marked locally",manual:"Manual only",reconnect_needed:"Reconnect required",pending:"Connection incomplete",disconnected:"Not connected"};
+  const label=CONNECTION_LABEL;
+  const title=document.getElementById("connections-title");
+  title.textContent=scope?"Connection details":"Connections";
+  title.parentElement.querySelector(".sub").textContent=scope
+    ?scope.platform+" · "+accountDisplayName(scope.handle)
+    :"Manage provider access for each account. Never enter a social account password here.";
+  document.getElementById("conn-all").hidden=!scope;
+  document.getElementById("conn-toolbar").hidden=!!scope;
+  document.getElementById("connect-context").hidden=!!scope&&!!backend.token;
+  document.getElementById("channel-profile").hidden=!!scope;
+  document.getElementById("connect-summary").hidden=!!scope;
+  document.getElementById("connect-context-label").hidden=!!scope;
+  document.getElementById("s-connect").toggleAttribute("data-account-scope",!!scope);
   const q=searchFold((document.getElementById("conn-search")?.value||"").trim()); /* Cycle 26 (682) */
   const f=document.getElementById("conn-filter")?.value||"";
   const rank={connected:0,local_mark:1,reconnect_needed:2,pending:3,disconnected:4,manual:5};
   const rows=allRows
-    .filter(r=>{const c=connFor(r.platform,r.handle);const info=PLATFORM_DEFS.find(x=>x.name===r.platform)||{};
+    .filter(r=>{if(scope)return connectionScopeKey(r)===connectionScopeKey(scope);
+      const c=connFor(r.platform,r.handle);const info=PLATFORM_DEFS.find(x=>x.name===r.platform)||{};
       return (!q||searchFold([r.platform,r.handle,r.label,connStatus(r),label[connStatus(r)]||"",c?c.provider:"",info.hint||"",info.mcp||""].join(" ")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */) /* Cycle 18 (492) */
       &&matchesConnectionFilter(f,connStatus(r));})
     .slice().sort((a,b)=>rank[connStatus(a)]-rank[connStatus(b)]||
@@ -3486,16 +3544,18 @@ function renderConnect(){
     const acts=!canManage||st==="manual"?"":st==="local_mark"
       ? action("disconnectPlatform","Remove local mark")
       : needsReconnect
-        ? action("connectPlatform","Reconnect",exactArgs)+action("disconnectPlatform","Disconnect")
+        ? action("connectPlatform",st==="pending"?"Finish verification":"Reconnect",exactArgs)+action("disconnectPlatform","Disconnect")
         : st==="connected"
           ? action("disconnectPlatform","Disconnect")
-          : action("connectPlatform",backend.token?"Connect account":"Mark locally");
-    const head=st!==lastGroup?`<div class="conn-group">${groupLabel[st]||esc(st)}</div>`:"";lastGroup=st;
+          : action("connectPlatform",backend.token?"Connect account":"Mark locally",scope?exactArgs:args);
+    const head=!scope&&st!==lastGroup?`<div class="conn-group">${groupLabel[st]||esc(st)}</div>`:"";lastGroup=st;
     return head+`<div class="item"><div class="main">
      <div class="title">${esc(r.label)} <span class="meta-text">${esc(accountDisplayName(r.handle))}</span> <span class="badge ${st==="connected"?"posted":st==="reconnect_needed"?"due":"draft"}">${label[st]||esc(st)}</span>${c&&c.pending_reconnect?' <span class="badge ready">Reconnect unfinished; the previous connection is still active</span>':""}${c&&c.expiry_state==="expiring_soon"?' <span class="badge due">Token expiring</span>':""}</div>
+     <p class="meta-text connection-fact">${esc(CONNECTION_FACT[st]||CONNECTION_FACT.disconnected)}${r.orphanMark?" Not saved as an account for drafts.":""}</p>
      <div class="desc">${esc(info.hint||"")} — MCP: ${esc(info.mcp||"")}${c&&c.connected_at?" — connected: "+esc(String(c.connected_at).slice(0,10)):""}${c&&c.token_expires_at?" — token expires: "+esc(String(c.token_expires_at).slice(0,10)):""}</div>
    </div><div class="acts acts-center">${acts}</div></div>`;}).join("")
-    :!allRows.length?'<div class="empty"><b>No connections yet.</b> An owner or admin can connect a channel above.</div>':'<div class="empty"><b>No matching accounts.</b> Change the search or select All platforms.</div>';
+    :scope?'<div class="empty"><b>This account is not in this connection list.</b> Return to Accounts or view all connections.</div>'
+    :!allRows.length?'<div class="empty"><b>No connections yet.</b> Use the action above to get started.</div>':'<div class="empty"><b>No matching accounts.</b> Change the search or select All statuses.</div>';
   renderNavCounts();renderBestTimes();
 }
 async function loadConnections(){
