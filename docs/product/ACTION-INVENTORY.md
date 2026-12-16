@@ -8,6 +8,8 @@
 
 **Dec 16 navigation change (V-15, partial):** The inventory below is the Dec 15 baseline. Manual DM/comment actions now live only in `#inbox`. Desktop Conversations, mobile More, search, Outreach and WhatsApp link to that one destination. Outreach owns brand follow-ups; WhatsApp retains its separate sign-in and conversation controls. This separation is not a live unified inbox. [Verification](QA.md#manual-inbox-navigation).
 
+**Dec 16 Team change:** Local role labels are for reference, not membership. Change the label only in Team → Local assignees → Edit → Save. The previous duplicate inline selector and its “now has the Admin role” confirmation are gone. Signed-out navigation counts local assignees; signed-in navigation counts active workspace members, never pending invitations. Workspace invitation and role controls stay separate. [Checks and limits](../../openspec/changes/clarify-local-assignee-roles/tasks.md).
+
 ## 1. Extraction Summary & Counts
 
 All counts were extracted programmatically from the workspace tree on disk (reproducible via the Chunk 1 audit script).
@@ -382,7 +384,7 @@ Every single entry in `const ACTIONS` (`app.js:7179`, **164 entries**), every st
 | `toggleEmployeeForm` (`data-act`) | Def `app.js:3391`; sites `index.html:501` (`#emp-open`), `index.html:721` (Cancel in `#emp-dialog`) | Team (`#s-team`) | None | **Clean** |
 | `addEmployee` (`ACTIONS` direct-JS-only) | Def `app.js:3397`; submit listener `app.js:5934` (`#emp-form`, `index.html:707`, `722`) | Team (`dialog#emp-dialog`) | None | **Duplicate** (`V-19`: redundant in `ACTIONS` registry; never called via `data-act`) |
 | `editEmployee` (`data-act`) | Def `app.js:3448`; sites `app.js:3484`, `app.js:3427` (`[qs]`) | Team (`#emp-list`) | None | **Clean** |
-| `changeEmployeeRole` (`data-act`) | Def `app.js:3442`; site `app.js:3482` | Team (`#emp-list`) | None | **Clean** |
+| `changeEmployeeRole` (Dec 15 baseline) | Removed; use `#emp-form` → `#emp-role` | Team → Edit local assignee | Local only | **Replaced** |
 | `filterByEmployee` (`data-act`) | Def `app.js:3464`; site `app.js:3483` | Team (`#emp-list`) -> filtered Queue | None | **Clean** |
 | `removeEmployee` (`data-act`) | Def `app.js:3431`; site `app.js:3485` | Team (`#emp-list`) | None | **Clean** |
 | `switchWorkspace` (`data-act`) | Def `app.js:3580`; site `index.html:518` (`#team-ws-select`) | Team (`#s-team`) | None | **Clean** |

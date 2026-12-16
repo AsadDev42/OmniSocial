@@ -55,7 +55,7 @@ with sync_playwright() as pw:
         page.locator("#wa-inbox-local-btn").click()
         sample.click()
         expect(reply).to_have_value("Draft just for sample contact")
-        expect(page.locator("#wa-bot-badge")).to_have_text("Automation active")
+        expect(page.locator("#wa-bot-badge")).to_have_text("No live automation")
         assert not api_calls, api_calls
         save_draft = page.locator("#wa-reply-draft-btn")
         save_error = page.locator("#wa-draft-save-error")
@@ -106,7 +106,37 @@ with sync_playwright() as pw:
         expect(page.locator("#wa-inbox-thread")).not_to_contain_text("Keep this unsaved text")
         other.click()
         expect(reply).to_have_value("")
+        takeover = page.locator("#wa-takeover-btn")
+        warning = page.locator("#wa-takeover-error")
+        label = page.locator("#wa-bot-badge")
+        sample.click()
+        expect(page.locator("#wa-inbox-title")).to_have_text("Local WhatsApp inbox")
+        for current, error in ((False, "QuotaExceededError"), (True, "SecurityError")):
+            state = "Test takeover on" if current else "No live automation"
+            saved = page.evaluate("localStorage.getItem('sm-wa-local-threads')")
+            deny_storage(error)
+            takeover.click()
+            expect(warning).to_contain_text("Try again")
+            expect(label).to_have_text(state)
+            expect(takeover).to_have_attribute("aria-pressed", str(current).lower())
+            assert ("Test takeover" in sample.inner_text()) == current
+            assert page.evaluate("localStorage.getItem('sm-wa-local-threads')") == saved
+            assert page.evaluate("document.documentElement.scrollWidth") <= width
+            page.evaluate("window.restoreWaStorage()")
+            takeover.click()
+            expect(warning).to_be_hidden()
+            expect(reply).to_have_value(revised)
+            page.reload()
+            page.locator("#wa-inbox-local-btn").click()
+            other.click()
+            expect(label).to_have_text("No live automation")
+            sample.click()
+            expect(label).to_have_text("No live automation" if current else "Test takeover on")
+            expect(takeover).to_have_text("Test takeover" if current else "End test takeover")
+            expect(reply).to_have_value(revised)
+        page.locator("#wa-inbox-local-btn").click()
+        expect(page.locator("#wa-inbox-title")).to_have_text("Shared WhatsApp Inbox")
         assert not api_calls, api_calls
         assert not errors, errors
         context.close()
-        print(f"PASS: {width}px local draft isolation, denied storage, original after reload, and retry without retyping")
+        print(f"PASS: {width}px local draft isolation, denied storage, original after reload, retry and local takeover in both directions")

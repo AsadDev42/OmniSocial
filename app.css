@@ -248,7 +248,7 @@
   dialog#copy-dialog,dialog#more-sheet{margin:auto}
   dialog.cmd::backdrop{background:var(--color-backdrop);backdrop-filter:blur(4px)}
   dialog.cmd #cmd-input{border:0;border-bottom:1px solid var(--color-border);border-radius:0;background:transparent;min-height:52px;font-size:var(--text-md);padding:0 var(--space-5)}
-  dialog.cmd #cmd-input:focus{outline:none;box-shadow:none}
+  dialog.cmd #cmd-input:focus{box-shadow:none}
   .cmd-list{overflow-y:auto;max-height:52vh;padding:var(--space-1)}
   .cmd-item{display:flex;align-items:baseline;gap:var(--space-3);width:100%;text-align:left;background:none;border:0;color:var(--color-text);font:inherit;padding:var(--space-3);border-radius:var(--radius-control);cursor:pointer;min-height:44px;transition:background-color var(--duration-fast) var(--ease),color var(--duration-fast) var(--ease)}
   .cmd-item:hover{background-color:color-mix(in srgb,var(--color-surface-raised) 65%,var(--color-surface))}

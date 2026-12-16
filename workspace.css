@@ -193,6 +193,7 @@ body select:disabled:not([multiple]):not([size]:not([size="1"])){
 #s-connect[data-account-scope] #connect-list{grid-template-columns:minmax(0,1fr)}
 #connect-list .item{min-inline-size:0}
 #connect-list .item .main{overflow-wrap:anywhere}
+:is(#accounts-list,#connect-list) .title :is(.meta-text,.badge){min-inline-size:0;overflow-wrap:anywhere;white-space:normal}
 #connect-list .item .acts{max-inline-size:100%}
 @media(max-width:760px){
   #connect-list .item{display:grid;grid-template-columns:minmax(0,1fr)}
@@ -533,6 +534,10 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 #s-team :is(#team-server-entry,#team-ws-name,#team-members-title,#team-list,#team-role-explainer)[hidden]{display:none}
 #s-team .team-server-entry button{min-block-size:44px}
 #emp-open{margin-block:var(--space-3);min-height:44px}
+#emp-list .item{flex-wrap:wrap;row-gap:var(--space-2)}
+#emp-list .item .main{flex:1 1 12rem}
+#emp-list .item .acts{max-inline-size:100%;gap:var(--space-2);justify-content:flex-start}
+#s-team .item .acts .plain{min-inline-size:var(--control-height);min-block-size:var(--control-height)}
 #s-team .row>*{max-inline-size:100%;min-width:0}
 #s-team :is(.item,.sub,.statusline,.desc,.title){overflow-wrap:anywhere}
 #team-invite-controls,.accept-invite,#team-audit-wrap{padding-block:var(--space-3);border-block-start:1px solid var(--color-border)}

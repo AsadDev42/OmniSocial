@@ -2526,6 +2526,7 @@
       .map(d => `<option value="${escH(d.name)}">${escH(d.name)}</option>`).join("");
     band.innerHTML = `
       <h3>Quick add account</h3>
+      <p class="meta-text" role="status" id="qa-save-status">Save a handle for drafts in this browser. Use Connections for publishing access.</p>
       <div class="quick-account-grid">
         <div>
           <label class="flabel" for="qa-platform">Platform</label>
@@ -2576,24 +2577,35 @@
       new MutationObserver(syncClearSamplesVisibility).observe(accListEl, { childList: true });
     }
 
+    const status = $("qa-save-status");
+    const guidance = status.textContent;
+    band.addEventListener("input", () => {
+      if (status.textContent !== guidance) status.textContent = guidance;
+    });
+    const report = (message, field) => {
+      status.textContent = message;
+      if (field) $(field).focus();
+    };
     band.addEventListener("submit", e => {
       e.preventDefault();
       const plat = $("qa-platform").value.trim();
       const user = $("qa-handle").value.trim();
       const urlVal = $("qa-url").value.trim();
-      if (!plat) { $("qa-platform").focus(); return notify("Choose a platform first"); }
-      if (!user) { $("qa-handle").focus(); return notify("Enter a handle or username"); }
-      if (typeof resolvePlatform === "function" && !resolvePlatform(plat)) return notify("Choose a supported platform");
-      if (!isValidQuickHandle(user)) return notify("Enter a handle like @yourbrand, not a link or bare @");
-      const resolved = typeof resolvePlatform === "function" ? resolvePlatform(plat) : plat;
-      if (typeof PLATFORMS !== "undefined" && PLATFORMS.some(p => safeBasePlat(p.name) === resolved && safeNormHandle(p.user) === safeNormHandle(user))) {
-        return notify("That account is already in your list");
+      const resolved = plat && resolvePlatform(plat);
+      if (!resolved) return report("Choose a platform first.", "qa-platform");
+      if (!isValidQuickHandle(user)) return report("Enter a handle like @yourbrand, not a link or bare @.", "qa-handle");
+      if (PLATFORMS.some(p => safeBasePlat(p.name) === resolved && safeNormHandle(p.user) === safeNormHandle(user))
+          || connFor(resolved, user)) {
+        return report("That account is already in your list.", "qa-handle");
       }
-      if (urlVal && !/^https:\/\//i.test(urlVal)) return notify("Profile links need to start with https:// (or leave this blank)");
+      if (PLATFORMS.length >= 100) return report("This browser has 100 accounts. Remove an unused account before adding another.");
+      if (urlVal && (!safeUrl(urlVal) || !/^https:\/\//i.test(urlVal) || urlVal.length > 500 || !profileMatchesHandle(resolved, user, urlVal))) {
+        return report("Use the HTTPS profile link for this account or leave it blank.", "qa-url");
+      }
       const def = (typeof PLATFORM_DEFS !== "undefined" ? PLATFORM_DEFS : []).find(d => d.name === resolved) || (typeof PLATFORM_DEFS !== "undefined" ? PLATFORM_DEFS[0] : null);
-      const labelSlug = user.replace(/^@+/, "");
+      const label = resolved + " — " + user.replace(/^@+/, "");
       const candidate = {
-        name: labelSlug ? resolved + " — " + labelSlug : resolved,
+        name: label.length <= 120 ? label : resolved,
         user,
         url: urlVal || "",
         color: def?.color || "#8b5cf6"
@@ -2601,17 +2613,20 @@
       if (!candidate.url && typeof window.profileUrl === "function") {
         candidate.url = window.profileUrl(candidate) || "";
       }
-      if (typeof PLATFORMS !== "undefined") {
-        PLATFORMS.push(candidate);
-        try { localStorage.setItem("sm-accounts-list", JSON.stringify(PLATFORMS)); } catch {}
+      // Do not expose an unsaved account in Compose or erase the operator's input.
+      try {
+        localStorage.setItem("sm-accounts-list", JSON.stringify([...PLATFORMS, candidate]));
+      } catch {
+        return report("Could not save this account. Check browser storage and try again. Your entries are still here.");
       }
+      PLATFORMS.push(candidate);
       $("qa-handle").value = "";
       $("qa-url").value = "";
-      if (typeof renderAccounts === "function") renderAccounts();
+      revealSavedAccount();
       if (typeof renderConnect === "function") renderConnect();
       if (typeof refreshAccountDropdowns === "function") refreshAccountDropdowns();
       syncClearSamplesVisibility();
-      notify("Saved " + resolved + " (" + user + ")");
+      report("Saved in this browser for drafts. This account is not connected to a provider.");
     });
 
     $("qa-clear-samples").addEventListener("click", () => {

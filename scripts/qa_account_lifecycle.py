@@ -4,15 +4,17 @@ from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright, expect
 
 root=Path(__file__).resolve().parents[1]
-URL='http://localhost:8797/'
+# Route only static fixture assets. A non-secure .test origin keeps service
+# workers off without injecting Playwright code into opaque preview frames.
+URL='http://flow-accounts.test/'
 with sync_playwright() as pw:
   b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox','--disable-dev-shm-usage'])
   def page(width=1440):
-    c=b.new_context(viewport={'width':width,'height':900},service_workers='block')
+    c=b.new_context(viewport={'width':width,'height':900})
     c.set_default_timeout(4500)
     def route(r):
       u=urlparse(r.request.url)
-      if u.netloc!='localhost:8797':return r.abort()
+      if u.netloc!='flow-accounts.test':return r.abort()
       f=root/(u.path.strip('/') or 'index.html')
       if f.is_file():r.fulfill(path=f)
       else:r.fulfill(status=404,body='')
@@ -21,6 +23,7 @@ with sync_playwright() as pw:
     return c,p,errors
   def go(p,s):
     p.locator('#nav [data-s='+s+']').click()
+    if s=='composer' and p.locator('#s-entry').is_visible(): p.get_by_role('button',name='Use local planner').click()
     expect(p.locator('#s-'+s)).to_be_visible()
   def prompt(p,value=None,text=None):
     dia=p.locator('#ask-dialog');expect(dia).to_be_visible()
@@ -47,15 +50,17 @@ with sync_playwright() as pw:
     p.locator('#p-account').select_option(handle)
     p.locator('#add-post-btn').click()
   c,p,err=page()
+  # Only a legacy list can contain the old starter rows. Fresh browsers start empty.
+  p.add_init_script("if(window===top&&!localStorage.getItem('sm-notes')) localStorage.setItem('sm-notes',JSON.stringify({'0':'Legacy note'}));")
   p.goto(URL+'#accounts',wait_until='load')
   expect(p.locator('#account-sample-note')).to_be_visible()
   expect(row(p,'@pixel_2tech')).to_contain_text('Sample account')
   add(p,'LinkedIn Profile','Audit Person','https://www.linkedin.com/in/omnisocial-audit-only/')
   r=row(p,'Audit Person');expect(r).to_have_count(1)
   expect(r).not_to_contain_text('Sample account')
-  expect(r.get_by_role('link',name='Open',exact=True)).to_have_attribute('href','https://www.linkedin.com/in/omnisocial-audit-only/')
+  expect(r.get_by_role('link',name='Open LinkedIn Profile — Audit Person profile',exact=True)).to_have_attribute('href','https://www.linkedin.com/in/omnisocial-audit-only/')
   p.reload(wait_until='load')
-  expect(r.get_by_role('link',name='Open',exact=True)).to_have_attribute('href','https://www.linkedin.com/in/omnisocial-audit-only/')
+  expect(r.get_by_role('link',name='Open LinkedIn Profile — Audit Person profile',exact=True)).to_have_attribute('href','https://www.linkedin.com/in/omnisocial-audit-only/')
   print('PASS custom LinkedIn exact URL creation and reload')
   add(p,'LinkedIn Profile','audit person')
   expect(p.locator('#toast')).to_contain_text('already on the list')
@@ -73,17 +78,17 @@ with sync_playwright() as pw:
   prompt(p,None,'Exact HTTPS profile URL')
   expect(p.locator('#ask-dialog')).to_be_hidden()
   expect(r).to_contain_text('Audit Display Name')
-  expect(r.get_by_role('link',name='Open',exact=True)).to_have_attribute('href','https://www.linkedin.com/in/omnisocial-audit-only/')
+  expect(r.get_by_role('link',name='Open LinkedIn Profile — Audit Display Name profile',exact=True)).to_have_attribute('href','https://www.linkedin.com/in/omnisocial-audit-only/')
   p.reload(wait_until='load')
   expect(r).to_contain_text('Audit Display Name')
-  expect(r.get_by_role('link',name='Open',exact=True)).to_have_attribute('href','https://www.linkedin.com/in/omnisocial-audit-only/')
+  expect(r.get_by_role('link',name='Open LinkedIn Profile — Audit Display Name profile',exact=True)).to_have_attribute('href','https://www.linkedin.com/in/omnisocial-audit-only/')
   print('PASS name-only edit preserves exact LinkedIn URL across reload')
   r.get_by_role('button',name='Edit',exact=True).click()
   prompt(p,None,'Account name')
   prompt(p,None,'Handle')
   prompt(p,'https://www.linkedin.com/in/revised-audit-profile/','Exact HTTPS profile URL')
   p.reload(wait_until='load')
-  expect(r.get_by_role('link',name='Open',exact=True)).to_have_attribute('href','https://www.linkedin.com/in/revised-audit-profile/')
+  expect(r.get_by_role('link',name='Open LinkedIn Profile — Audit Display Name profile',exact=True)).to_have_attribute('href','https://www.linkedin.com/in/revised-audit-profile/')
   first='@omni_pass02_first';second='@omni_pass02_second'
   add(p,'Instagram',first);add(p,'Instagram',second)
   expect(row(p,first).get_by_role('link',name='Open')).to_have_attribute('href','https://www.instagram.com/omni_pass02_first/')
@@ -116,7 +121,7 @@ with sync_playwright() as pw:
   p.locator('#add-post-btn').click()
   expect(p.locator('#p-error')).to_contain_text('Select an available account')
   p.locator('#p-status').select_option('draft')
-  # Confirm that saving the draft really associates it with the unrelated fallback.
+  # An unavailable account remains attached to a draft instead of silently picking a fallback.
   p.locator('#add-post-btn').click()
   go(p,'queue')
   rows=p.locator('#posts .item')

@@ -1,5 +1,13 @@
 # OmniSocial progress
 
+## Dec 16: Clear local actions, saved state, and reachable menus
+
+- Accounts: show the actual saved account even after a filtered search, open all Connections without stale filters, and refuse incorrect profile links rather than silently accepting a different destination.
+- Team: distinguish this device's assignees from shared members. One edit form owns local role changes; mobile row actions remain reachable.
+- WhatsApp: a local takeover is a test, never a live automation status. Storage failure reports retry without claiming a state change.
+- Command search and profile menu: visible focus and scroll reset keep the actual keyboard target on screen. See the [ten-lane audit](QA-ANTI-SLOP-DEC-16.md).
+- These are four scoped browser fixes. They do not close a parity area, prove provider access, or change the approved logo, app theme, or Calendar layout.
+
 ## Dec 16: Features redesign and clearer app navigation
 
 - Public Features starts with five jobs, puts each readable product screenshot beside its task, and distinguishes manual planning from verified delivery. See the [official competitor and visitor review](QA-VISITOR-COMPETITIVE-REVIEW.md).

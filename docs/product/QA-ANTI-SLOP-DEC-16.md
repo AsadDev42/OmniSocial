@@ -24,3 +24,10 @@ Treat a failed journey as a product bug, even when the control looks polished. U
 - Inbox and Outreach: the contact handoff only says saved after the browser stored it. Storage failure, corrupt stored data, and capacity keep existing records intact.
 - Competitors: a blank local queue cannot prove an inactive account. Recorded Analytics, zero, unavailable data, and local drafting all remain distinct.
 - Compose media: attach, append, and replace have explicit language. Replacing an existing selection requires a safe confirmation; cancelled and newer edits stay intact.
+
+## Second wave evidence
+
+- Accounts and Connections: successful browser save is acknowledged only after persistence; saved records are not hidden under stale results. Exact destination and long name reflow are covered.
+- Team: local roles describe people assigned on this device, not server permissions. The local role is editable in one place; local totals no longer look like sharing grants.
+- Local WhatsApp: test takeover does not claim a bot was really running or paused. Denied storage leaves the thread and draft unchanged and provides a retry path. Live connection and delivery remain separate.
+- Keyboard: [command, profile and short viewport](QA-KEYBOARD-HEADER.md). Chromium viewport × scale reflow is a useful separate check, not native 200% zoom or a Safari/device test.
