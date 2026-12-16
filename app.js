@@ -2051,7 +2051,7 @@ function showMorePosts(){queueShowLimit+=200;renderPosts();}
 const queueAccountKey=p=>p.account?(p.workspace_id||"personal")+"|"+connKey(p.platform,p.account):"none";
 const priorityDraftFor=(p,key)=>key&&key!=="none"&&isLocalPersonalPost(p)&&!p.workspace_name&&
   p.status==="draft"&&!isMessageOnly(p.platform)&&!isPlaceholderHandle(p.account)&&queueAccountKey(p)===key;
-function priorityBrowserScope(){
+function personalBrowserMutationScope(){
   try{
     if(personalSyncInProgress||localStorage.getItem("sm-save-marker")!==null)return "";
     const saved=JSON.parse(localStorage.getItem("sm-backend")||"null"),own=localOwnerScope();
@@ -2069,7 +2069,7 @@ function saveDraftOrders(key,orders){
 function prioritizeLocalDraft(id,key){
   const currentAccount=()=>document.getElementById("q-account")?.value;
   const inQueue=()=>currentSection==="queue"&&document.getElementById("s-queue").classList.contains("active");
-  const browserScope=priorityBrowserScope();
+  const browserScope=personalBrowserMutationScope();
   if(!browserScope||!inQueue()||queueDate||key!==currentAccount()||!lastVisiblePostIds.has(id))
     return toast("Open the exact account in Queue before changing its draft order.");
   const lane=()=>manualOrder().filter(p=>priorityDraftFor(p,key));
@@ -2097,7 +2097,7 @@ function prioritizeLocalDraft(id,key){
   document.getElementById("q-sort").value="manual";
   repaint();
   const undo=()=>{
-    if(priorityBrowserScope()!==browserScope)return toast("Undo was not applied. The browser session changed.");
+    if(personalBrowserMutationScope()!==browserScope)return toast("Undo was not applied. The browser session changed.");
     const current=lane();
     if(current.length!==after.size||current.some(p=>after.get(p.id)!==p.order))
       return toast("Undo was not applied. The draft order changed.");
@@ -2181,7 +2181,7 @@ function renderPosts(){
   const scope=list.filter(p=>(!pf||p.platform===pf)&&(!wf||
     (wf==="personal"?!p.workspace_id:String(p.workspace_id)===wf)));
   const accountFilter=renderQueueAccountFilter(scope);
-  const firstLocalDraft=accountFilter&&accountFilter!=="none"&&!queueDate&&priorityBrowserScope()
+  const firstLocalDraft=accountFilter&&accountFilter!=="none"&&!queueDate&&personalBrowserMutationScope()
     ? scope.reduce((first,p)=>priorityDraftFor(p,accountFilter)&&(!first||compareManualPosts(p,first)<0)?p:first,null):null;
   const renderQueuePost=p=>postHTML(p,true,!!firstLocalDraft&&firstLocalDraft.id!==p.id&&priorityDraftFor(p,accountFilter));
   if(accountFilter&&selectedPosts.size)queueBulkSelection();
@@ -2193,7 +2193,12 @@ function renderPosts(){
   dateBtn.hidden=!queueDate;
   dateBtn.textContent="Clear date";
   const scopeLabel=wf&&wf!==wsSel?.value?"Selected workspace":wsSel?.selectedOptions[0]?.textContent||"All posts";
-  dayScope.querySelector("strong").textContent=queueDate?queueDate+" · "+scopeLabel:"";
+  const dayContext=dayScope.querySelector("strong");
+  dayContext.id="queue-day-context";
+  dayContext.textContent=queueDate?queueDate+" · "+scopeLabel:"";
+  const newPost=document.querySelector('#s-queue [data-act="openNewPost"]');
+  if(queueDate)newPost.setAttribute("aria-describedby",dayContext.id);
+  else newPost.removeAttribute("aria-describedby");
   const queueSig=JSON.stringify([q,f,pf,sort,wf,accountFilter,af,queueDate,recycleOnly]);
   if(queueSig!==queueShowSig){queueShowSig=queueSig;queueShowLimit=200;} /* Cycle 33 (829) */
   // Cycle 35 (874): har post ke saaray field aik dafa fold hotay
@@ -2626,6 +2631,9 @@ function restoreStashOrClear(stash,{persist=true}={}){
   return false;
 }
 async function openNewPost(){
+  if(currentSection==="queue"&&queueDate){
+    return calDay(queueDate,queueEntryScope(history.state?.omniQueue));
+  }
   if(editId){
     if(waitForDeviceAttachment())return;
     if(addPostBusy||savedComposerCaches.has(editId))
@@ -4113,41 +4121,80 @@ function calMove(d){
   if(calView==="week")calWeekOffset=d===0?0:Math.max(-520,Math.min(520,calWeekOffset+d));
   else calOffset=d===0?0:Math.max(-120,Math.min(120,calOffset+d));
   renderCal();}
-async function calDay(ds){
-  const current=editId?preEditDraft:collectComposerDraft();
+async function calDay(ds,queueScope=null){
+  const queueDayIsCurrent=()=>currentSection==="queue"&&queueScope.date===ds
+    &&queueEntryMatches(queueScope)&&queueEntryMatches(history.state?.omniQueue)
+    &&!needsWorkspaceSetup("composer");
+  const stale=()=>toast("The queue date or draft changed. Reopen the day in Calendar and try again.");
+  if(queueScope){
+    if(!queueDayIsCurrent())return stale();
+    if(askResolve||waitForDeviceAttachment())return;
+    if(addPostBusy||savedComposerCaches.has(editId))
+      return toast("Finish saving the current edit in Compose before starting a new post.");
+  }
+  const readDraft=()=>editId?preEditDraft:collectComposerDraft();
+  const current=readDraft(),editing=editId,session=queueScope?personalSyncScope():"";
+  // Compare strings directly, not by serializing a potentially large file.
+  const sameDraft=(before,after)=>before===after||!!before&&!!after
+    &&Object.keys(before).length===Object.keys(after).length
+    &&Object.keys(before).every(key=>before[key]===after[key]||
+      (before[key]&&after[key]&&typeof before[key]==="object"&&typeof after[key]==="object"
+        &&JSON.stringify(before[key])===JSON.stringify(after[key])));
   const hasDraft=draftHasContent({...current,workspace:""});
-  const scope=document.getElementById("cal-workspace").value;
+  const scope=queueScope?.workspace??document.getElementById("cal-workspace").value;
   const draftWorkspace=current?.workspace||"";
   const selectedWorkspace=scope==="personal"?"":scope;
-  const freshWorkspace=!hasDraft&&scope?selectedWorkspace:draftWorkspace;
-  if(!hasDraft&&freshWorkspace&&!["owner","admin","editor"].includes(workspaceRole(freshWorkspace))){
-    return toast("You cannot create a post in this workspace. Choose Personal or a workspace where you can edit.");
-  }
-  const savedDestination=!hasDraft&&freshWorkspace!==draftWorkspace
+  const freshWorkspace=!hasDraft&&(scope||queueScope)?selectedWorkspace:draftWorkspace;
+  const authorized=ws=>!ws||["owner","admin","editor"].includes(workspaceRole(ws));
+  const noAccess=()=>toast("You cannot create a post in this workspace. Choose Personal or a workspace where you can edit.");
+  if((queueScope||!hasDraft)&&!authorized(freshWorkspace)||queueScope&&!authorized(selectedWorkspace))return noAccess();
+  const readDestination=()=>!hasDraft&&freshWorkspace!==draftWorkspace
     ?(freshWorkspace?readWorkspaceDraft(freshWorkspace):store.get("sm-composer-draft-v2",null)):null;
+  const savedDestination=readDestination();
   const targetDraft=savedDestination&&String(savedDestination.workspace||"")===freshWorkspace?savedDestination:null;
   const destination=hasDraft?current:targetDraft;
   const changing=!!destination&&destination.date!==ds;
   const scopeDiff=hasDraft&&!!scope&&selectedWorkspace!==draftWorkspace;
   const tz=destination?.tz||store.get("sm-tz","Asia/Karachi");
+  const guard=()=>{
+    if(!queueScope)return true;
+    if(!queueDayIsCurrent()||session!==personalSyncScope()||editId!==editing||addPostBusy||
+      savedComposerCaches.has(editId)||!sameDraft(current,readDraft())||!sameDraft(savedDestination,readDestination())){
+      stale();return false;
+    }
+    if(!authorized(freshWorkspace)||!authorized(selectedWorkspace)){noAccess();return false;}
+    return !waitForDeviceAttachment();
+  };
   /* Cycle 22 (590): use the destination draft's timezone when checking the date. */
   const past=ds<todayInTz(tz);
-  if(editId&&!(await askConfirm("Leave this edit? The queued post will not change.")))return;
+  if(editId&&(!(await askConfirm("Leave this edit? The queued post will not change.",{safeDefault:!!queueScope}))||!guard()))return;
   const destinationLabel=workspaces.find(w=>String(w.id)===freshWorkspace)?.name||(freshWorkspace?"workspace "+freshWorkspace:"Personal");
   const action=targetDraft?"Open your saved draft in "+destinationLabel+" and use "+ds+"? Its content will stay unchanged."
     :hasDraft?"Use "+ds+" for your current draft?":"Create a post for "+ds+"?";
   if((changing||past||scopeDiff)&&!(await askConfirm(action+
     (scopeDiff?" Your draft will stay in "+destinationLabel+".":"")+
     (past?" This date has passed. Marking the post ready makes it due immediately.":""),{safeDefault:true})))return;
-  if(editId)cancelEdit();
+  if(!guard())return;
+  if(editId){
+    if(queueScope){
+      resetEditUI();
+      if(!restoreStashOrClear(current,{persist:false})&&current)applyComposerDraft(current);
+      fieldError("");
+    }else cancelEdit();
+  }
   openSection("composer");
   if(targetDraft)applyComposerDraft(targetDraft);
   else if(!hasDraft){
-    renderComposerWorkspace();
-    const workspaceSelect=document.getElementById("p-workspace");
-    workspaceSelect.value=freshWorkspace;workspaceSelect.dataset.draftScope=workspaceSelect.value;
-    paintComposerReview();
-    window.__renderCross?.();
+    if(queueScope&&freshWorkspace!==draftWorkspace){
+      // A date and a new workspace do not imply the old account or assignee.
+      applyComposerDraft({workspace:freshWorkspace,platform:current?.platform,tz});
+    }else{
+      renderComposerWorkspace();
+      const workspaceSelect=document.getElementById("p-workspace");
+      workspaceSelect.value=freshWorkspace;workspaceSelect.dataset.draftScope=workspaceSelect.value;
+      paintComposerReview();
+      window.__renderCross?.();
+    }
   }
   const date=document.getElementById("p-date");
   date.value=ds;
@@ -4156,6 +4203,7 @@ async function calDay(ds){
   if(!time.value)time.value=BEST[document.getElementById("p-platform").value]||"19:00";
   clearChangedComposerFieldError("p-date","p-time");
   paintTzHint();renderPreview();saveComposerDraft();
+  if(queueScope)document.getElementById("p-text").focus();
   toast(ds+(hasDraft?" selected for your draft.":" selected for the new post."));
 }
 function openCalPost(id){editPost(id);}
@@ -4918,16 +4966,47 @@ function addEmployee(){
   }else document.getElementById("emp-open").focus();
   toast(assign?"Local assignee added to this post. No invitation was sent.":existing?"Local assignee updated in this browser.":"Local assignee added in this browser. No invitation was sent.");
 }
-function removeEmployee(id){
+async function removeEmployee(id){
   const e=employees.find(x=>x.id===+id);if(!e)return;
-  const prevEmp=employees,prevAssign={...assignees};
-  employees=employees.filter(x=>x.id!==e.id);
-  Object.keys(assignees).forEach(k=>{if(+assignees[k]===e.id)delete assignees[k];});
-  if(!store.set("sm-employees",employees)){employees=prevEmp;assignees=prevAssign;return;}
-  store.set("sm-assign",assignees);
+  const scope=personalBrowserMutationScope();
+  if(!scope)return toast("Reload Team or review browser ownership in Settings before removing the assignee.");
+  const sessionChanged=undo=>toast("The browser session changed. "+(undo?"Undo was not applied.":"Nothing was removed.")+" Reload Team.");
+  const keys=["sm-employees","sm-assign"];
+  const conflict=undo=>toast("Local assignees or assignments changed. "+
+    (undo?"Undo was not applied. ":"Nothing was removed. ")+"Reload Team and review the latest list.");
+  const storageMatches=(undo=false)=>{
+    try{
+      const saved=readBackupBaseline(keys);
+      if(JSON.stringify(sanitizeEmployees(JSON.parse(saved.get(keys[0])??"[]")))===JSON.stringify(employees)&&
+        JSON.stringify(JSON.parse(saved.get(keys[1])??"{}"))===JSON.stringify(assignees))return true;
+      conflict(undo);
+    }catch(error){storageError(error);}
+    return false;
+  };
+  if(!storageMatches())return;
+  const prevEmp=employees,prevAssign={...assignees},assignmentBefore=JSON.stringify(prevAssign);
+  const unassigned=Object.entries(prevAssign).filter(([,value])=>+value===e.id);
+  if(!(await askConfirm("Remove "+e.name+" from this device? "+
+    (unassigned.length?plural(unassigned.length,"post","posts")+" will be unassigned. ":"No posts will change. ")+
+    "Workspace access will not change.",{safeDefault:true,okLabel:"Remove assignee"})))return;
+  if(scope!==personalBrowserMutationScope())return sessionChanged(false);
+  if(currentSection!=="team"||employees!==prevEmp||JSON.stringify(assignees)!==assignmentBefore)return conflict(false);
+  if(!storageMatches())return;
+  const nextEmp=employees.filter(x=>x.id!==e.id),nextAssign={...assignees};
+  for(const [key] of unassigned)delete nextAssign[key];
+  if(!persistRows([[keys[0],nextEmp],[keys[1],nextAssign]]))return;
+  employees=nextEmp;assignees=nextAssign;
+  const assignmentAfter=JSON.stringify(nextAssign);
   renderEmployees();renderPosts();
-  toast(e.name+" was removed. Their posts are now unassigned.",()=>{
-    employees=prevEmp;assignees=prevAssign;store.set("sm-employees",employees);store.set("sm-assign",assignees);renderEmployees();renderPosts();});
+  document.getElementById("emp-open").focus({preventScroll:true});
+  toast(e.name+" was removed from this device.",()=>{
+    if(scope!==personalBrowserMutationScope())return sessionChanged(true);
+    if(employees!==nextEmp||JSON.stringify(assignees)!==assignmentAfter)return conflict(true);
+    if(!storageMatches(true)||!persistRows([[keys[0],prevEmp],[keys[1],prevAssign]]))return;
+    employees=prevEmp;assignees=prevAssign;renderEmployees();renderPosts();
+    if(currentSection==="team")document.querySelector(`[data-employee-id="${e.id}"] [data-act="editEmployee"]`)?.focus();
+    toast(e.name+" and their post assignments were restored.");
+  });
 }
 function editEmployee(id){
   const employee=employees.find(e=>e.id===+id);
@@ -5961,13 +6040,48 @@ async function editOutreachDate(id){
   renderOutreach();renderDash();
   toast("Message date updated to "+ds+" for "+o.brand+". Follow-ups use this date.");
 }
-function delOutreach(id){const i=outreach.findIndex(x=>x.id===id);if(i<0)return;
-  const removed=outreach[i];outreach.splice(i,1);
-  if(!store.set("sm-outreach",outreach)){outreach.splice(i,0,removed);return;}
+// Outreach records are shared across tabs. Never delete or undo against a
+// different saved list or a different browser owner/session than was reviewed.
+function outreachDeleteSnapshot(){
+  try{
+    if(storageRecoveryPending||unreadableStorage.has("sm-outreach")||localStorage.getItem("sm-save-marker")!==null)
+      return null;
+    const raw=localStorage.getItem("sm-outreach"),view=JSON.stringify(outreach);
+    if(raw!==view){
+      const saved=JSON.parse(raw??"[]");
+      if(!Array.isArray(saved)||saved.length!==outreach.length||JSON.stringify(sanitizeOutreach(saved))!==view)
+        return null;
+    }
+    const scope=JSON.stringify([personalSyncScope(),localStorage.getItem("sm-local-owner"),localStorage.getItem("sm-backend")]);
+    return {raw,view,scope};
+  }catch{return null;}
+}
+function outreachDeleteChanged(){
+  toast("Outreach changed or could not be read. Reload Outreach before trying again.");
+}
+async function delOutreach(id){
+  const record=outreach.find(x=>x.id===id);
+  if(!record)return;
+  const before=outreachDeleteSnapshot();
+  if(!before)return outreachDeleteChanged();
+  const sender=record.from?" ("+record.from+")":"";
+  if(!await askConfirm("Delete the Outreach record for "+record.brand+sender+
+      "? Original messages and any do-not-contact stop won’t change.",{safeDefault:true,okLabel:"Delete"}))return;
+  const current=outreachDeleteSnapshot(),i=outreach.indexOf(record);
+  if(currentSection!=="outreach"||i<0||!current||current.raw!==before.raw||current.view!==before.view||current.scope!==before.scope)
+    return outreachDeleteChanged();
+  const next=outreach.filter(row=>row!==record);
+  if(!store.set("sm-outreach",next))return;
+  outreach=next;
   preserveFocus(()=>{renderOutreach();renderDash();});
-  toast("Brand deleted.",()=>{
-    const next=outreach.slice();next.splice(Math.min(i,next.length),0,removed);
-    if(store.set("sm-outreach",next)){outreach=next;renderOutreach();renderDash();}});}
+  toast("Outreach record deleted.",()=>{
+    const saved=outreachDeleteSnapshot();
+    if(!saved||saved.scope!==before.scope||outreach.some(row=>row.id===id||outreachKey(row.brand)===outreachKey(record.brand)))
+      return outreachDeleteChanged();
+    const restored=outreach.slice();restored.splice(Math.min(i,restored.length),0,record);
+    if(store.set("sm-outreach",restored)){outreach=restored;renderOutreach();renderDash();}
+  });
+}
 
 // ---- Manual inbox: user-recorded comments and DMs, no provider delivery ----
 /* Cycle 37 (905): only saved exact receiving accounts are usable. */

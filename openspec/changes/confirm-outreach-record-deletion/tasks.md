@@ -1,0 +1,3 @@
+- [x] Reproduce immediate deletion in the current Outreach list.
+- [x] Confirm the selected record before writing; keep scoped, stale-safe Undo.
+- [x] Verify cancellation, confirmed deletion, durable restoration, opt-out persistence and second-tab conflicts in Chromium at 390 and 1440 px. No provider traffic.
