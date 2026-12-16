@@ -66,3 +66,5 @@ node --test test/analytics.test.js test/assignment.test.js test/carousel-deliver
 - **PUB-01:** Owner/admin per-connection publishing pause and protected resume are implemented through the real API, SQLite migration and scheduler, exercised with a synthetic provider, CORS/owner checks and restart. This closes the isolated pause/resume operation on the demo. Full queue refill/recurrence and live production delivery are separate.
 
 - **DATA-01:** Exact Analytics accounts and platform totals can compare same-source current and immediately preceding 7- or 30-day observations on screen. Post-level provider results, attribution and live refresh parity remain separate.
+
+- **API-01:** The real production entry point can serve an isolated rehearsal database without starting background publishing or token renewal. This has local proof; it is not a deployment or a block on explicitly invoked integration routes.
