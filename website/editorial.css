@@ -115,7 +115,6 @@ main figure figcaption{display:flex;align-items:center;justify-content:space-bet
   border:none;position:relative;
 }
 .tour-picker button[aria-pressed=true],.tour-picker button:hover,.zoom-shot:hover{color:var(--color-text)}
-.tour-picker button[aria-pressed=true]::after{content:"";position:absolute;inset-inline:0;bottom:0;height:2px;background:var(--color-accent)}
 .zoom-shot{font-size:var(--text-sm);text-decoration:underline;text-underline-offset:.24em}
 .product-closeup{
   margin:auto;padding:0;inline-size:min(82rem,96vw);max-block-size:94vh;max-block-size:94dvh;
@@ -312,11 +311,13 @@ html[data-theme="light"] .editorial-footer .logo .mark-dark{display:none}
 .editorial-header .menu-group:first-child{border-inline-end:1px solid var(--press-rule);padding-inline-end:var(--space-2)}
 .editorial-header .menu-group strong{color:var(--press-muted);font-weight:600}
 .editorial-header nav .mobile-menu summary{border-radius:var(--press-radius)}
+.editorial-header .nav nav .desktop-links a[aria-current=page],
 .desktop-links a[aria-current=page]{
-  color:var(--color-text);
-  background:var(--color-surface-raised);
+  color:var(--color-accent);
+  background:var(--ui-tint,var(--color-surface-raised));
   border-radius:var(--radius-control);
-  box-shadow:inset 0 -2px var(--color-accent);
+  font-weight:var(--weight-medium);
+  box-shadow:none;
 }
 
 .marketing-home .home-intro{
@@ -748,12 +749,6 @@ main figure figcaption{gap:var(--space-3);margin-block-start:var(--space-2);font
   background:var(--color-surface-raised);
   color:var(--color-text);
   border-color:var(--color-border-control);
-}
-.home-intro .tour-picker button[aria-pressed=true]::after{
-  inset-inline:var(--space-2);
-  inset-block-end:0;
-  block-size:2px;
-  background:var(--color-accent);
 }
 .home-intro .tour-picker svg{
   inline-size:16px;block-size:16px;flex:none;

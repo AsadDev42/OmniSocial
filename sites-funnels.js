@@ -32,7 +32,7 @@
     hero: () => ({ id: uid("b"), type: "hero", heading: "Turn viewers into booked clients", body: "Weekly short-form edits, clear flat pricing, and steady turnaround times.", cta: "Book a call" }),
     features: () => ({ id: uid("b"), type: "features", heading: "What's included", body: "Short-form video editing | Weekly content calendar | Direct WhatsApp review" }),
     proof: () => ({ id: uid("b"), type: "proof", heading: "What clients say", body: "\"We finally stick to a weekly posting schedule without spending Sundays editing.\" — Studio Client" }),
-    pricing: () => ({ id: uid("b"), type: "pricing", heading: "Monthly retainer — $750/mo", body: "12 short-form videos | 4 carousels | Monthly review | Cancel anytime", cta: "Get started" }),
+    pricing: () => ({ id: uid("b"), type: "pricing", heading: "Monthly retainer: $750/mo", body: "12 short-form videos | 4 carousels | Monthly review | Cancel anytime", cta: "Get started" }),
     faq: () => ({ id: uid("b"), type: "faq", heading: "Common questions", body: "How fast is turnaround? 48 hours for standard edits. | Do I approve before posting? Always." }),
     form: () => ({ id: uid("b"), type: "form", heading: "Ask for a free review", body: "Share your handle and what you're working on. We'll reply within one business day.", cta: "Send request", formAction: "" }),
     cta: () => ({ id: uid("b"), type: "cta", heading: "Book a spot for this month", body: "Grab an open spot and we'll map out your schedule.", cta: "Reserve a spot" }),
@@ -197,12 +197,96 @@
   let viewport = "desktop"; // desktop | tablet | mobile
   let abCompare = false;
 
+  function sanitizeSiteBlock(raw) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    const type = Object.hasOwn(BLOCK_LABELS, raw.type) ? raw.type : "cta";
+    const block = {
+      id: typeof raw.id === "string" && raw.id.trim() ? raw.id.trim().slice(0, 64) : uid("b"),
+      type,
+      heading: String(raw.heading ?? "").slice(0, 300),
+      body: String(raw.body ?? "").slice(0, 8000)
+    };
+    if ("cta" in raw) block.cta = String(raw.cta ?? "").slice(0, 120);
+    if (type === "bio-profile" || "handle" in raw) block.handle = String(raw.handle ?? "").slice(0, 120);
+    if (type === "form" || "formAction" in raw) block.formAction = String(raw.formAction ?? "").slice(0, 1000);
+    return block;
+  }
+
+  function sanitizeSitePage(raw, idx) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    const leads = siteTestCount(Number(raw.leads));
+    const blocks = Array.isArray(raw.blocks) ? raw.blocks.slice(0, 60).map(sanitizeSiteBlock).filter(Boolean) : [];
+    const pg = {
+      id: typeof raw.id === "string" && raw.id.trim() ? raw.id.trim().slice(0, 64) : uid("pg"),
+      title: String(raw.title ?? ("Page " + (idx + 1))).slice(0, 160),
+      slug: String(raw.slug ?? ("page-" + (idx + 1))).slice(0, 120),
+      seoDesc: String(raw.seoDesc ?? "").slice(0, 400),
+      mode: raw.mode === "code" ? "code" : "visual",
+      leads,
+      blocks,
+      customHtml: String(raw.customHtml ?? "").slice(0, 50000),
+      customCss: String(raw.customCss ?? "").slice(0, 30000),
+      customJs: String(raw.customJs ?? "").slice(0, 30000)
+    };
+    if (raw.ab && typeof raw.ab === "object" && !Array.isArray(raw.ab)) {
+      pg.ab = {
+        active: raw.ab.active === "B" ? "B" : "A",
+        variantB: Array.isArray(raw.ab.variantB) ? raw.ab.variantB.slice(0, 60).map(sanitizeSiteBlock).filter(Boolean) : null,
+        notes: {
+          A: String(raw.ab.notes?.A ?? "").slice(0, 500),
+          B: String(raw.ab.notes?.B ?? "").slice(0, 500)
+        },
+        leads: {
+          A: siteTestCount(Number(raw.ab.leads?.A ?? leads)),
+          B: siteTestCount(Number(raw.ab.leads?.B ?? 0))
+        }
+      };
+    }
+    return pg;
+  }
+
+  function sanitizeSiteVersion(raw, idx) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    const rawNum = Number(raw.num);
+    const num = Number.isSafeInteger(rawNum) && rawNum > 0 ? rawNum : (idx + 1);
+    const snap = raw.snapshot && typeof raw.snapshot === "object" && !Array.isArray(raw.snapshot)
+      ? {
+        name: String(raw.snapshot.name ?? "").slice(0, 160),
+        domain: String(raw.snapshot.domain ?? "").slice(0, 200),
+        pages: Array.isArray(raw.snapshot.pages) ? raw.snapshot.pages.slice(0, 30).map((p, i) => sanitizeSitePage(p, i)).filter(Boolean) : []
+      }
+      : null;
+    return {
+      id: typeof raw.id === "string" && raw.id.trim() ? raw.id.trim().slice(0, 64) : uid("v"),
+      num,
+      at: typeof raw.at === "string" ? raw.at.slice(0, 64) : new Date().toISOString(),
+      note: String(raw.note ?? "").slice(0, 300),
+      ...(snap ? { snapshot: snap } : {})
+    };
+  }
+
+  function sanitizeSiteProject(raw) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    const pages = Array.isArray(raw.pages) ? raw.pages.slice(0, 30).map((p, i) => sanitizeSitePage(p, i)).filter(Boolean) : [];
+    const versions = Array.isArray(raw.versions) ? raw.versions.slice(0, 50).map((v, i) => sanitizeSiteVersion(v, i)).filter(Boolean) : [];
+    return {
+      id: typeof raw.id === "string" && raw.id.trim() ? raw.id.trim().slice(0, 64) : uid("site"),
+      name: String(raw.name ?? "Untitled project").slice(0, 160),
+      kind: ["website", "funnel", "bio"].includes(raw.kind) ? raw.kind : "website",
+      domain: String(raw.domain ?? "").slice(0, 200),
+      accent: /^#[0-9a-f]{6}$/i.test(String(raw.accent || "")) ? String(raw.accent) : "#6d28d9",
+      versions,
+      pages
+    };
+  }
+
   function load() {
     try {
       siteSnapshot = localStorage.getItem(KEY);
       const raw = JSON.parse(siteSnapshot || "null");
       if (raw !== null && !Array.isArray(raw)) throw new Error("Invalid site data");
-      projects = Array.isArray(raw) && raw.length ? raw : defaultProjects();
+      const cleaned = Array.isArray(raw) ? raw.slice(0, 100).map(sanitizeSiteProject).filter(p => p && p.pages.length) : [];
+      projects = cleaned.length ? cleaned : defaultProjects();
     } catch { projects = defaultProjects(); siteSnapshot = undefined; }
     if (!projects.some(p => p.id === activeProjId)) activeProjId = projects[0]?.id || "";
     const proj = currentProject();
@@ -258,9 +342,12 @@
       return chars.toUpperCase();
     };
 
+    const previewCsp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src https: data:;">`;
+
     if (pg.mode === "code") {
       if (forExport) {
-        return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escH(pg.title)}</title><meta name="description" content="${escH(pg.seoDesc || "")}"><style>${pg.customCss || ""}</style></head><body>${pg.customHtml || "<p>Add HTML in the editor to see your page here.</p>"}${pg.customJs ? `<script>${pg.customJs.replace(/<\/script>/gi, "<\\/script>")}<\/script>` : ""}</body></html>`;
+        const safeCss = String(pg.customCss || "").replace(/<\/style/gi, "<\\/style");
+        return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escH(pg.title)}</title><meta name="description" content="${escH(pg.seoDesc || "")}"><style>${safeCss}</style></head><body>${pg.customHtml || "<p>Add HTML in the editor to see your page here.</p>"}${pg.customJs ? `<script>${String(pg.customJs).replace(/<\/script/gi, "<\\/script")}<\/script>` : ""}</body></html>`;
       }
       const safeCustomHtml = String(pg.customHtml || "")
         .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
@@ -268,7 +355,7 @@
         .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
         .replace(/\s+style\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
         .trim();
-      return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escH(pg.title)}</title><link rel="stylesheet" href="${escH(cssHref)}"></head><body>${safeCustomHtml || '<div class="s-empty-preview">Paste or write HTML in the editor to preview it here.</div>'}</body></html>`;
+      return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">${previewCsp}<meta name="viewport" content="width=device-width,initial-scale=1"><title>${escH(pg.title)}</title><link rel="stylesheet" href="${escH(cssHref)}"></head><body>${safeCustomHtml || '<div class="s-empty-preview">Paste or write HTML in the editor to preview it here.</div>'}</body></html>`;
     }
 
     const isBio = proj.kind === "bio";
@@ -393,7 +480,7 @@
       const exportCss = `*,*::before,*::after{box-sizing:border-box;margin:0}body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#fafafa;color:#171717;font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased;overflow-wrap:anywhere}:focus-visible{outline:2px solid ${accent};outline-offset:2px}.s-nav{display:flex;justify-content:space-between;align-items:center;padding:16px 24px;background:#ffffff;border-bottom:1px solid rgba(23,23,23,.08);flex-wrap:wrap;gap:8px 16px}.s-nav>div{display:flex;flex-wrap:wrap;align-items:center;gap:16px}.s-nav strong{font-size:15px;font-weight:600;color:#171717}.s-nav a{color:#525252;text-decoration:none;font-size:14px;padding:4px 0}.s-nav a:hover{color:#171717}.s-nav a.on{color:${accent};font-weight:500;box-shadow:inset 0 -2px 0 ${accent}}.s-step{font-size:12px;font-weight:500;color:#4c1d95;background:#f5f3ff;border:1px solid rgba(91,33,182,.16);padding:4px 8px;border-radius:6px;font-variant-numeric:tabular-nums}.s-hero{padding:48px 24px 32px;text-align:center;max-width:720px;margin:0 auto}.s-hero h1{font-size:clamp(28px,4.5vw,44px);font-weight:500;line-height:1.12;letter-spacing:-0.02em;color:#171717;margin-bottom:16px;text-wrap:balance}.s-hero p{color:#525252;font-size:16px;line-height:1.55;max-width:56ch;margin:0 auto 24px}.s-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:12px 20px;border:1px solid transparent;border-radius:8px;background:${accent};color:#ffffff;text-decoration:none;font-weight:500;font-size:14px;cursor:pointer}.s-sec{max-width:784px;margin:0 auto;padding:24px}.s-sec h2{font-size:20px;font-weight:500;line-height:1.3;color:#171717;margin-bottom:16px}.s-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}.s-card{background:#ffffff;border:1px solid rgba(23,23,23,.10);border-radius:12px;padding:16px;font-size:14px;color:#171717;box-shadow:0 1px 2px rgba(23,23,23,.05)}.s-quote blockquote{background:#ffffff;border:1px solid rgba(23,23,23,.10);border-left:3px solid ${accent};padding:20px 24px;border-radius:12px;color:#262626;font-size:15px;line-height:1.6}.s-price,.s-form{background:#ffffff;border:1px solid rgba(23,23,23,.10);border-radius:16px;padding:24px;box-shadow:0 1px 2px rgba(23,23,23,.05)}.s-price{font-variant-numeric:tabular-nums}.s-price ul{margin:0 0 20px 20px;color:#404040;font-size:14px;line-height:1.6}.s-price li{margin-bottom:8px}.s-form{display:grid;gap:12px}.s-form h2{margin-bottom:0}.s-form p{font-size:14px;color:#525252}.s-field{display:grid;gap:4px}.s-field-lbl{font-size:13px;font-weight:500;color:#171717}.s-form input{width:100%;min-height:44px;padding:12px;border:1px solid rgba(23,23,23,.26);border-radius:8px;font:inherit;font-size:14px;color:#171717;background:#ffffff}.s-form button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:12px 20px;border:1px solid transparent;border-radius:8px;background:${accent};color:#ffffff;font:inherit;font-weight:500;font-size:14px;cursor:pointer}.s-form small{color:#525252;font-size:13px}.s-cta{text-align:center;background:#171717;color:#ededed;border-radius:16px;margin:24px auto 32px;max-width:min(736px,calc(100% - 32px));padding:32px 24px}.s-cta h2{color:#ededed;margin-bottom:8px}.s-cta p{color:#c4c4c9;margin:0 auto 20px;max-width:52ch}.s-cta .s-btn{background:#ededed;color:#171717}body.s-page-bio{padding:16px 0 40px}body.s-page-bio .s-sec{max-width:480px;padding:16px}body.s-page-bio .s-sec h2{font-size:16px;margin-bottom:12px}.s-bio-profile{max-width:480px;margin:0 auto;padding:24px 16px 16px;text-align:center;display:grid;justify-items:center;gap:8px}.s-bio-avatar{width:56px;height:56px;border-radius:16px;background:#171717;color:#ffffff;font-size:18px;font-weight:600;display:grid;place-items:center}.s-bio-profile h1{font-size:24px;font-weight:600;line-height:1.2;color:#171717}.s-bio-handle{font-size:14px;color:#525252}.s-bio-profile p{font-size:14px;color:#525252;max-width:38ch}.s-bio-stack{display:grid;gap:12px}.s-bio-link{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:12px 16px;background:#ffffff;border:1px solid rgba(23,23,23,.14);border-radius:12px;color:#171717;text-decoration:none;font-size:15px;font-weight:500}.s-bio-link-main{min-width:0;display:grid;gap:2px}.s-bio-link-host{font-size:12px;font-weight:400;color:#666666}.s-bio-arrow{color:${accent};font-size:15px;flex:none}.s-bio-posts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.s-bio-post-card{background:#ffffff;border:1px solid rgba(23,23,23,.10);border-radius:12px;padding:12px;display:grid;gap:8px;align-content:start}.s-bio-post-img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:6px;display:block;background:#f4f4f5}.s-bio-post-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;color:#525252;font-variant-numeric:tabular-nums}.s-bio-post-plat{font-weight:500;color:#4c1d95;background:#f5f3ff;padding:2px 8px;border-radius:4px}.s-bio-post-text{font-size:13px;line-height:1.45;color:#171717}.s-bio-empty{font-size:14px;color:#525252;padding:16px;border:1px dashed rgba(23,23,23,.18);border-radius:12px;background:#ffffff;text-align:center}@media(max-width:480px){.s-nav{padding:12px 16px}.s-hero{padding:32px 16px 24px}.s-sec{padding:16px}.s-price,.s-form{padding:16px}.s-cta{padding:24px 16px;margin:16px auto 24px}}@media(max-width:340px){.s-bio-posts{grid-template-columns:minmax(0,1fr)}}`;
       return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escH(pg.title)} — ${escH(proj.name)}</title><meta name="description" content="${escH(pg.seoDesc || "")}"><style>${exportCss}</style></head>${bodyTag}${navHtml}${blocksHtml}</body></html>`;
     }
-    return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escH(pg.title)} — ${escH(proj.name)}</title><link rel="stylesheet" href="${escH(cssHref)}"></head>${bodyTag}${navHtml}${blocksHtml}</body></html>`;
+    return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">${previewCsp}<meta name="viewport" content="width=device-width,initial-scale=1"><title>${escH(pg.title)} — ${escH(proj.name)}</title><link rel="stylesheet" href="${escH(cssHref)}"></head>${bodyTag}${navHtml}${blocksHtml}</body></html>`;
   }
 
   function paintPreview() {
@@ -583,7 +670,7 @@
       <div id="sites-mounted">
         <div class="pagehead">
           <div>
-            <h2 class="pagetitle">Sites & Funnels</h2>
+            <h1 class="pagetitle">Sites & Funnels</h1>
             <p class="sub">Build websites, funnels, and Link in Bio pages in this browser. Download standalone HTML to host anywhere, or run a local lead test without sending anything.</p>
           </div>
           <div class="row shell-page-actions">
@@ -629,12 +716,12 @@
                 <span class="mod-badge" id="site-mode-badge">Visual blocks</span>
               </div>
               <div class="site-preview-stage">
-                <iframe id="site-preview-frame" class="site-preview-frame" title="Site or funnel live preview" sandbox="allow-scripts"></iframe>
+                <iframe id="site-preview-frame" class="site-preview-frame" title="Site or funnel live preview" sandbox=""></iframe>
               </div>
             </div>
             <form class="mod-card mt4" id="site-test-lead-form" novalidate>
               <div class="mod-card-head">
-                <div><h3>Test lead capture</h3><p class="hintline">Use fictional details to check page, variant and attribution. Only the test count is saved.</p></div>
+                <div><h2>Test lead capture</h2><p class="hintline">Use fictional details to check page, variant and attribution. Only the test count is saved.</p></div>
                 <span class="mod-badge accent" id="site-lead-count">0 tests</span>
               </div>
               <div class="mod-form-grid">
@@ -1088,8 +1175,8 @@
     if (proj.kind === "funnel" && pg.mode !== "code") {
       const sumA = summarizeVariant(pg.blocks);
       const sumB = summarizeVariant(pg.ab?.variantB);
-      const leadsA = pg.ab?.leads?.A ?? (pg.leads || 0);
-      const leadsB = pg.ab?.leads?.B ?? 0;
+      const leadsA = siteTestCount(Number(pg.ab?.leads?.A ?? pg.leads));
+      const leadsB = siteTestCount(Number(pg.ab?.leads?.B ?? 0));
       const noteA = pg.ab?.notes?.A || "";
       const noteB = pg.ab?.notes?.B || "";
       abSectionHtml = `
@@ -1108,7 +1195,7 @@
             <div class="site-block-item">
               <div class="site-block-head">
                 <span class="mod-badge${activeVar === "A" ? " accent" : ""}">Variant A${activeVar === "A" ? " · Editing" : ""}</span>
-                <span class="meta-text">${leadsA} test lead${leadsA === 1 ? "" : "s"}</span>
+                <span class="meta-text">${escH(leadsA)} test lead${leadsA === 1 ? "" : "s"}</span>
               </div>
               <div class="desc"><b>Headline:</b> <span id="ab-sum-heading-A">${escH(sumA.heading)}</span></div>
               <div class="desc"><b>CTA:</b> <span id="ab-sum-cta-A">${escH(sumA.cta)}</span></div>
@@ -1122,7 +1209,7 @@
             <div class="site-block-item">
               <div class="site-block-head">
                 <span class="mod-badge${activeVar === "B" ? " accent" : ""}">Variant B${activeVar === "B" ? " · Editing" : ""}</span>
-                <span class="meta-text">${leadsB} test lead${leadsB === 1 ? "" : "s"}</span>
+                <span class="meta-text">${escH(leadsB)} test lead${leadsB === 1 ? "" : "s"}</span>
               </div>
               <div class="desc"><b>Headline:</b> <span id="ab-sum-heading-B">${escH(sumB.heading)}</span></div>
               <div class="desc"><b>CTA:</b> <span id="ab-sum-cta-B">${escH(sumB.cta)}</span></div>
@@ -1154,7 +1241,7 @@
 
     const editorHtml = `
       <div class="mod-card-head">
-        <h3>${editorTitle}</h3>
+        <h2>${editorTitle}</h2>
         <div class="mod-tabs nomargin" role="group" aria-label="Builder mode">
           <button type="button" data-site-mode="visual" aria-pressed="${pg.mode !== "code"}">Visual blocks</button>
           <button type="button" data-site-mode="code" aria-pressed="${pg.mode === "code"}">Custom code</button>
@@ -1223,11 +1310,11 @@
     const vers = proj.versions || [];
     $("site-versions-card").innerHTML = `
       <div class="mod-card-head">
-        <div><h3>Saved versions & domain</h3><p class="hintline">${proj.domain ? `Domain note: <b>${escH(proj.domain)}</b>. After downloading HTML, upload it to your host and point your DNS there.` : "No domain added yet. Download the HTML to host it yourself, or save versions in this browser."}</p></div>
+        <div><h2>Saved versions & domain</h2><p class="hintline">${proj.domain ? `Domain note: <b>${escH(proj.domain)}</b>. After downloading HTML, upload it to your host and point your DNS there.` : "No domain added yet. Download the HTML to host it yourself, or save versions in this browser."}</p></div>
         <span class="mod-badge">${vers.length} version${vers.length === 1 ? "" : "s"}</span>
       </div>
       ${vers.length
-        ? `<div class="list">${vers.map(v => `<div class="item"><div class="main"><div class="meta"><b>v${v.num}</b><span>${escH(new Date(v.at).toLocaleString("en", { dateStyle: "medium", timeStyle: "short" }))}</span></div><div class="desc">${escH(v.note)}</div></div><div class="acts"><button type="button" class="ghost small" data-ver-restore="${escH(v.id)}">Restore</button></div></div>`).join("")}</div>`
+        ? `<div class="list">${vers.map((v, i) => { const vNum = Number.isSafeInteger(Number(v.num)) && Number(v.num) > 0 ? Number(v.num) : (i + 1); return `<div class="item"><div class="main"><div class="meta"><b>v${escH(vNum)}</b><span>${escH(new Date(v.at).toLocaleString("en", { dateStyle: "medium", timeStyle: "short" }))}</span></div><div class="desc">${escH(v.note)}</div></div><div class="acts"><button type="button" class="ghost small" data-ver-restore="${escH(v.id)}">Restore</button></div></div>`; }).join("")}</div>`
         : '<p class="hintline">Click <b>Save version</b> above to keep a local copy you can restore anytime</p>'}
     `;
     paintPreview();

@@ -221,7 +221,7 @@
   .nav .mobile-menu .menu-open-tool{display:flex}
 }
 
-.nav nav a[aria-current="page"] { color:var(--color-text); box-shadow:inset 0 -2px 0 var(--color-accent); }
+.nav nav a[aria-current="page"] { color:var(--color-text); }
 .detail-intro { max-inline-size:48rem; padding-block:var(--space-12) var(--space-6); }
 .detail-intro h1 { margin-block:var(--space-2) var(--space-3); }
 .detail-intro p { max-inline-size:42rem; margin-block-end:var(--space-5); color:var(--color-text-secondary); }

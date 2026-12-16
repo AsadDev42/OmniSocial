@@ -54,7 +54,7 @@
     <section class="panel wa-inbox" aria-labelledby="wa-inbox-title" id="wa-inbox">
       <header class="wa-inbox-head">
         <div>
-          <h3 id="wa-inbox-title">Shared WhatsApp Inbox</h3>
+          <h2 id="wa-inbox-title">Shared WhatsApp Inbox</h2>
           <p class="hintline" id="wa-inbox-sub">Assign conversations, manage handoffs and prepare replies.</p>
         </div>
         <div class="wa-inbox-tools">
@@ -260,9 +260,7 @@
     try {
       const raw = localStorage.getItem(SAVED_REPLIES_KEY);
       if (raw === null) {
-        const seeded = DEFAULT_SAVED_REPLIES.map(item => ({ ...item }));
-        localStorage.setItem(SAVED_REPLIES_KEY, JSON.stringify(seeded));
-        return seeded;
+        return DEFAULT_SAVED_REPLIES.map(item => ({ ...item }));
       }
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
@@ -382,7 +380,7 @@
     return [
       {
         id: "local-demo-1",
-        displayName: "Sample inquiry — Brand lead",
+        displayName: "Sample inquiry (Brand lead)",
         phone: "+92 300 0000000",
         assignee: "",
         humanTakeover: false,
@@ -396,7 +394,7 @@
             conversationId: "local-demo-1",
             direction: "inbound",
             kind: "text",
-            body: "Hi, saw your reel — can you share pricing for monthly content management?",
+            body: "Hi, saw your reel. Can you share pricing for monthly content management?",
             status: "received",
             timestamp: new Date(Date.now() - 1800000).toISOString()
           }
@@ -789,7 +787,7 @@
       : "Visible to teammates with inbox access. Never sent to the customer.";
     paintNoteAccess();
     replyHint.textContent = localMode
-      ? "Local mode — replies stay in this browser and aren't sent on WhatsApp"
+      ? "Local mode: replies stay in this browser and aren't sent on WhatsApp"
       : "The companion reports the reply status. Test replies are not sent.";
     paintCswPill();
     paintReplyGuard();
@@ -1294,7 +1292,7 @@
       if (row) row.humanTakeover = row.botMuted = activeMeta.humanTakeover;
       paintThreadBar();
       renderConversationList();
-      notify(activeMeta.humanTakeover ? "You took over — bot replies are paused" : "Automation resumed");
+      notify(activeMeta.humanTakeover ? "You took over. Bot replies are paused." : "Automation resumed");
     } catch (e) {
       if (authorized(ctx) && selected === threadId) notify(e?.message || "Couldn't update takeover status");
     } finally {
@@ -1552,7 +1550,7 @@
 
     if (!localMode && asDraft) {
       if (!currentThread(row)) return notify("Reopen the conversation before saving.");
-      notify(saveServerDraft(selected, body) ? "Draft saved for this session — not sent" : "Could not save the draft. Copy your text before leaving.");
+      notify(saveServerDraft(selected, body) ? "Draft saved for this session, not sent" : "Could not save the draft. Copy your text before leaving.");
       return;
     }
 
@@ -1569,7 +1567,7 @@
           return;
         }
         paintReplySaveError();
-        notify("Draft saved to this conversation — not sent");
+        notify("Draft saved to this conversation, not sent");
         return;
       }
       const now = new Date().toISOString();
@@ -1651,7 +1649,7 @@
 
   logContactBtn.addEventListener("click", () => {
     const row = rows.find(r => r.id === selected);
-    if (!row || !window.OmniContacts) { notify("Contacts isn't ready yet — try again in a moment"); return; }
+    if (!row || !window.OmniContacts) { notify("Contacts isn't ready yet. Try again in a moment."); return; }
     window.OmniContacts.upsert({
       name: name(row),
       phone: row.phone || "",

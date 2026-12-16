@@ -1402,7 +1402,7 @@ function openSection(name,{mode="push",scroll=true,queueScope=null,accountScope=
     sites:()=>window.OmniSites?.render(),campaigns:()=>window.OmniCampaigns?.render(),
     accounts:renderAccounts,analytics:renderStats,whatsapp:renderWhatsApp,library:()=>{renderBio();renderMediaLinks();renderCustomItems();renderLibrary();window.OmniComposerMedia?.refreshLibrary();}}[page]||(()=>{}))();
   if(["outreach","dashboard","inbox"].includes(page)&&backend.token)refreshOutreachBlocks();
-  if(page==="whatsapp"){checkWhatsApp();window.OmniWhatsAppInbox?.enter();}
+  if(page==="whatsapp"){if(cleanWaUrl(store.get("sm-whatsapp-url","")))checkWhatsApp();else paintWaStatus("Status not checked. Save a companion URL or choose Check again to test "+WA_DEFAULT_URL+".",null,"unchecked");window.OmniWhatsAppInbox?.enter();}
   else window.OmniWhatsAppInbox?.leave();
   if(page==="connect")loadConnections();
   if(page==="team"){inviteEntryVisit++;inviteEntryFocus=!!entryTarget();paintTeamInviteReturn();loadTeam();}
@@ -8190,7 +8190,8 @@ function validatePersonalIdeasBackup(value){
   return ideas;
 }
 const BACKUP_EXTRA_KEYS=["sm-custom-accounts","sm-account-overrides","sm-accounts-list","sm-queue-slots","sm-account-queue-times","sm-tz",
-  "sm-contacts","sm-competitors","sm-competitors-meta","sm-sites","sm-campaigns","sm-ai-dm","sm-media-library","sm-wa-local-threads"];
+  "sm-contacts","sm-competitors","sm-competitors-meta","sm-sites","sm-campaigns","sm-ai-dm","sm-media-library","sm-wa-local-threads",
+  "sm-wa-saved-replies","sm-wa-thread-meta","sm-signatures","sm-streak-goal"];
 const BACKUP_STORAGE_KEYS=[...STORAGE_DATA_KEYS,...BACKUP_EXTRA_KEYS,"sm-theme",PERSONAL_DRAFT_KEY,"sm-composer-draft","sm-save-marker"];
 function readPersonalBackupSnapshot(){
   const read=()=>BACKUP_STORAGE_KEYS.map(key=>localStorage.getItem(key));
@@ -8253,6 +8254,80 @@ function renderBackupNote(){const el=document.getElementById("backup-note");if(!
   el.textContent=last?"Last export: "+last+".":"No backup exported yet.";}
 function validateBackupPreferences(extra){
   const okAcc=c=>c&&typeof c.name==="string"&&typeof c.user==="string"&&hasVisible(c.name)&&c.user.trim()&&!invisibleHandle(c.user) /* Cycle 31 (775) */&&charCount(c.name)<=120&&charCount(c.user)<=120&&!hasBadChars(c.name)&&!hasBadChars(c.user)&&!linkLikeAccount(c.user)&&!badHandleShape(c.user)&&!/^@+$/.test(c.user.trim()); /* Cycle 28 (728) */
+  const isPlainObj=v=>!!v&&typeof v==="object"&&!Array.isArray(v);
+  const badKeys=new Set(["__proto__","constructor","prototype"]);
+  const badProtoUrl=/^\s*(?:javascript|vbscript|file):|^\s*data:\s*(?!image\/(?:png|jpeg|webp|gif);base64,)/i;
+  const urlKeys=new Set(["url","src","thumbSrc","media","formAction","href","website","link","avatar"]);
+  const stripCtrl=(s,max)=>String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g,"").slice(0,max);
+  const cleanNode=(val,depth,keyHint)=>{
+    if(depth>8)return undefined;
+    if(val===null||typeof val==="boolean")return val;
+    if(typeof val==="number")return Number.isFinite(val)?val:0;
+    if(typeof val==="string"){
+      const lim=keyHint==="customHtml"||keyHint==="customCss"||keyHint==="customJs"||keyHint==="thumbSrc"||keyHint==="src"?120000:8000;
+      const cleaned=stripCtrl(val,lim);
+      if(urlKeys.has(keyHint)&&badProtoUrl.test(cleaned))return "";
+      return cleaned;
+    }
+    if(Array.isArray(val)){
+      const out=[];
+      const cap=depth===0?2000:200;
+      for(let i=0;i<val.length&&i<cap;i++){
+        const item=cleanNode(val[i],depth+1,"");
+        if(item!==undefined)out.push(item);
+      }
+      return out;
+    }
+    if(isPlainObj(val)){
+      const out={};
+      const maxKeys=depth===0?500:64;
+      let n=0;
+      for(const [k,v] of Object.entries(val)){
+        if(badKeys.has(k)||n>=maxKeys)continue;
+        const cleaned=cleanNode(v,depth+1,k);
+        if(cleaned!==undefined){out[k]=cleaned;n++;}
+      }
+      return out;
+    }
+    return undefined;
+  };
+  const safeCount=n=>{const num=Number(n);return Number.isSafeInteger(num)&&num>=0?num:0;};
+  const sanitizeSites=list=>list.map(raw=>{
+    const proj=cleanNode(raw,1,"");
+    if(!isPlainObj(proj))return null;
+    if(Object.hasOwn(proj,"kind")&&!["website","funnel","bio"].includes(proj.kind))proj.kind="website";
+    if(Object.hasOwn(proj,"accent")&&!/^#[0-9a-f]{6}$/i.test(String(proj.accent||"")))proj.accent="#6d28d9";
+    if(Array.isArray(proj.versions)){
+      proj.versions=proj.versions.filter(isPlainObj).slice(0,50).map((ver,idx)=>({
+        ...ver,
+        num:Number.isSafeInteger(Number(ver.num))&&Number(ver.num)>0?Number(ver.num):(idx+1)
+      }));
+    }
+    if(Array.isArray(proj.pages)){
+      proj.pages=proj.pages.filter(isPlainObj).slice(0,30).map(pg=>{
+        const next={...pg};
+        if(Object.hasOwn(next,"mode")&&next.mode!=="code")next.mode="visual";
+        if(Object.hasOwn(next,"leads"))next.leads=safeCount(next.leads);
+        if(isPlainObj(next.ab)){
+          const ab={...next.ab};
+          if(Object.hasOwn(ab,"active")&&ab.active!=="B")ab.active="A";
+          if(isPlainObj(ab.leads)){
+            ab.leads={A:safeCount(ab.leads.A),B:safeCount(ab.leads.B)};
+          }
+          next.ab=ab;
+        }
+        return next;
+      });
+    }
+    return proj;
+  }).filter(Boolean);
+  const sanitizeObjList=(list,cap)=>list.slice(0,cap).map(item=>cleanNode(item,1,"")).filter(isPlainObj);
+  const okObjList=(v,cap)=>Array.isArray(v)&&v.length<=cap&&v.every(isPlainObj);
+  const parseStreak=v=>{
+    const raw=isPlainObj(v)&&v.weeklyGoal!==undefined?v.weeklyGoal:v;
+    const n=typeof raw==="number"?raw:typeof raw==="string"&&/^\s*\d+\s*$/.test(raw)?Number.parseInt(raw,10):NaN;
+    return Number.isSafeInteger(n)&&n>=1&&n<=50?n:null;
+  };
   const okExtra={"sm-custom-accounts":v=>Array.isArray(v)&&v.length<=100&&v.every(okAcc),
         "sm-accounts-list":v=>Array.isArray(v)&&v.length<=100&&v.every(okAcc), /* Cycle 29 (742) */
         /* Cycle 29 (751): override asal mein {name,user} hota hai,
@@ -8261,23 +8336,41 @@ function validateBackupPreferences(extra){
         "sm-account-queue-times":v=>Array.isArray(v)&&v.length<=100&&cleanAccountQueueTimes(v).length===v.length,
         "sm-queue-slots":v=>Array.isArray(v)&&v.length<=24&&v.every(t=>normTime(t)), /* Cycle 38 (935) */
         "sm-tz":v=>typeof v==="string"&&normTz38(v)&&["asia/karachi","asia_karachi","karachi_pakistan","asia/dubai","asia_dubai","dubai_uae" /* Cycle 40 (963) */,"europe/london","america/new_york","america/los_angeles","utc","pkt","karachi","dubai","london","nyc","new_york","los_angeles","la","gmt","utc+5","utc+05:00","gmt+5","pakistan_time","utc+4","utc+04:00","utc+0"] /* Cycle 39 (941) */.includes(v.trim().toLowerCase().replace(/\s*\/\s*/g,"/").replace(/[\s-]+/g,"_")),
-        "sm-contacts":v=>Array.isArray(v)&&v.length<=2000,
-        "sm-competitors":v=>Array.isArray(v)&&v.length<=200,
-        "sm-competitors-meta":v=>!!v&&typeof v==="object"&&!Array.isArray(v),
-        "sm-sites":v=>Array.isArray(v)&&v.length<=100,
-        "sm-campaigns":v=>Array.isArray(v)&&v.length<=200,
-        "sm-ai-dm":v=>!!v&&typeof v==="object"&&!Array.isArray(v),
-        "sm-media-library":v=>Array.isArray(v)&&v.length<=40,
-        "sm-wa-local-threads":v=>Array.isArray(v)&&v.length<=200}; /* Cycle 38 (920) */
+        "sm-contacts":v=>okObjList(v,2000),
+        "sm-competitors":v=>okObjList(v,200),
+        "sm-competitors-meta":v=>isPlainObj(v)&&Object.keys(v).length<=64,
+        "sm-sites":v=>okObjList(v,100),
+        "sm-campaigns":v=>okObjList(v,200),
+        "sm-ai-dm":v=>isPlainObj(v)&&Object.keys(v).length<=64,
+        "sm-media-library":v=>okObjList(v,40),
+        "sm-wa-local-threads":v=>okObjList(v,200),
+        "sm-wa-saved-replies":v=>okObjList(v,100),
+        "sm-wa-thread-meta":v=>isPlainObj(v)&&Object.keys(v).length<=500,
+        "sm-signatures":v=>okObjList(v,50),
+        "sm-streak-goal":v=>parseStreak(v)!==null}; /* Cycle 38 (920) */
+  const cleanExtra=(k,value)=>{
+    if(k==="sm-account-queue-times")return cleanAccountQueueTimes(value);
+    if(k==="sm-queue-slots")return [...new Set(value.map(t=>normTime(t)))].sort();
+    if(k==="sm-tz")return normTz38(value);
+    if(k==="sm-sites")return sanitizeSites(value);
+    if(k==="sm-streak-goal")return parseStreak(value);
+    if(["sm-contacts","sm-competitors","sm-campaigns","sm-media-library","sm-wa-local-threads","sm-wa-saved-replies","sm-signatures"].includes(k))
+      return sanitizeObjList(value,k==="sm-contacts"?2000:k==="sm-media-library"?40:k==="sm-signatures"?50:k==="sm-wa-saved-replies"?100:200);
+    if(["sm-competitors-meta","sm-ai-dm","sm-wa-thread-meta"].includes(k))
+      return cleanNode(value,0,"")||{};
+    return value;
+  };
   return Object.fromEntries(Object.entries(extra||{}).filter(([k,value])=>Object.hasOwn(okExtra,k)&&okExtra[k](value))
-    .map(([k,value])=>[k,k==="sm-account-queue-times"?cleanAccountQueueTimes(value):k==="sm-queue-slots"?[...new Set(value.map(t=>normTime(t)))].sort():k==="sm-tz"?normTz38(value):value]));
+    .map(([k,value])=>[k,cleanExtra(k,value)]));
 }
 const BACKUP_EXTRA_LABELS={
   "sm-custom-accounts":"custom accounts","sm-account-overrides":"account overrides",
   "sm-accounts-list":"saved accounts","sm-queue-slots":"queue time slots","sm-account-queue-times":"Personal account queue times","sm-tz":"posting time zone",
   "sm-contacts":"Contacts","sm-competitors":"competitor records","sm-competitors-meta":"competitor settings",
   "sm-sites":"Sites and Funnels","sm-campaigns":"campaign drafts","sm-ai-dm":"AI drafting settings",
-  "sm-media-library":"media library records","sm-wa-local-threads":"local WhatsApp conversations"
+  "sm-media-library":"media library records","sm-wa-local-threads":"local WhatsApp conversations",
+  "sm-wa-saved-replies":"WhatsApp saved replies","sm-wa-thread-meta":"WhatsApp thread notes",
+  "sm-signatures":"caption signatures","sm-streak-goal":"weekly posting goal"
 };
 function readBackupBaseline(keys){
   return new Map(keys.map(key=>[key,localStorage.getItem(key)]));
@@ -9513,7 +9606,7 @@ onEnter("media-name",addMediaLink);onEnter("media-url",addMediaLink);
 onEnter("slot-times",()=>document.getElementById("slot-save").click());
 const themeBtn=document.getElementById("theme-toggle");
 function paintTheme(){const light=document.documentElement.dataset.theme==="light";
-  themeBtn.textContent=light?"Switch to dark theme":"Switch to light theme";themeBtn.setAttribute("aria-pressed",String(light));
+  themeBtn.textContent=light?"Switch to dark theme":"Switch to light theme";themeBtn.setAttribute("aria-pressed",String(!light));
   const meta=document.querySelector('meta[name="theme-color"]');
   if(meta)meta.setAttribute("content",light?"#ffffff":"#141415");
   // Issue 6: favicon (theme-aware SVG) aur manifest bhi theme ke saath badaltay hain
@@ -9543,9 +9636,52 @@ async function withBusy(btn,fn){
   finally{if(btn){btn.disabled=false;btn.removeAttribute("aria-busy");}}
 }
 function beStatus(msg){const el=document.getElementById("be-status");if(el)el.textContent=msg;}
+const LOCAL_MODULE_COUNT_KEYS=["sm-contacts","sm-competitors","sm-sites","sm-campaigns","sm-ai-dm","sm-wa-local-threads","sm-wa-saved-replies","sm-media-library","sm-ideas"];
+function localModuleDataCount(){
+  let total=0;
+  for(const key of LOCAL_MODULE_COUNT_KEYS){
+    try{
+      const raw=localStorage.getItem(key);
+      if(raw===null||raw==="")continue;
+      const parsed=JSON.parse(raw);
+      if(Array.isArray(parsed))total+=parsed.length;
+      else if(parsed&&typeof parsed==="object")total+=Object.keys(parsed).length?1:0;
+    }catch(e){}
+  }
+  return total;
+}
 function localDataTotal(){
   return posts.filter(p=>!p.workspace_id).length+outreach.length+stats.length
-    +bio.length+inbox.length+customItems.length+mediaLinks.length+personalSyncAccounts().length;
+    +bio.length+inbox.length+customItems.length+mediaLinks.length+personalSyncAccounts().length
+    +localModuleDataCount();
+}
+async function purgeLocalMediaStorage(){
+  try{
+    if(typeof window.OmniComposerMedia?.purgeLocalMedia==="function"){
+      await window.OmniComposerMedia.purgeLocalMedia();
+      return;
+    }
+  }catch(e){}
+  const jobs=[];
+  if(typeof indexedDB!=="undefined"){
+    jobs.push(new Promise(resolve=>{
+      const timer=setTimeout(resolve,1500);
+      const done=()=>{clearTimeout(timer);resolve();};
+      try{
+        const req=indexedDB.deleteDatabase("omnisocial-media-v1");
+        req.onsuccess=done;req.onerror=done;req.onblocked=done;
+      }catch(e){done();}
+    }));
+  }
+  if(typeof navigator!=="undefined"&&navigator.storage&&typeof navigator.storage.getDirectory==="function"){
+    jobs.push((async()=>{
+      try{
+        const root=await navigator.storage.getDirectory();
+        if(root&&typeof root.removeEntry==="function")await root.removeEntry("omnisocial-media",{recursive:true});
+      }catch(e){}
+    })());
+  }
+  await Promise.allSettled(jobs);
 }
 function localOwnerScope(){
   try{return localStorage.getItem("sm-local-owner")||""}catch(e){return "";}
@@ -9577,6 +9713,7 @@ async function clearLocalForNewUser(){
   const keep=new Set(["sm-backend","sm-backend-host","sm-theme","sm-theme-version","sm-tz"]);
   Object.keys(localStorage).filter(k=>k.startsWith("sm-")&&!keep.has(k))
     .forEach(k=>localStorage.removeItem(k));
+  await purgeLocalMediaStorage();
   setLocalOwner();
   toast("Local data cleared. Reloading the page.");
   setTimeout(()=>location.reload(),700);
@@ -11006,13 +11143,28 @@ for(const [ev,sel,suffix] of [["click","[data-act][data-ev='click']",""],
 }
 /* Dynamic bar/rang inline style ki jagah data-dyn se CSSOM par lagta hai,
    is liye style-src mein bhi unsafe-inline nahi chahiye. */
+const DYN_ALLOWED_PROPS=new Set(["width","height","min-width","max-width","background","background-color","color","border-color","opacity","grid-template-columns"]);
+const DYN_CUSTOM_PROP=/^--[a-z0-9-]+$/;
+const DYN_BAD_VAL=/url\s*\(|expression\s*\(|@import|javascript:|\\|\/\*|[{}]/i;
+function applyDynEl(el){
+  const raw=el&&el.dataset?el.dataset.dyn:"";
+  if(!raw)return;
+  el.removeAttribute("data-dyn");
+  for(const decl of String(raw).split(";")){
+    const idx=decl.indexOf(":");
+    if(idx<=0)continue;
+    const prop=decl.slice(0,idx).trim().toLowerCase();
+    const val=decl.slice(idx+1).trim();
+    if(!val||DYN_BAD_VAL.test(val))continue;
+    if(DYN_ALLOWED_PROPS.has(prop)||DYN_CUSTOM_PROP.test(prop))el.style.setProperty(prop,val);
+  }
+}
 function applyDyn(root){
-  (root.querySelectorAll?root.querySelectorAll("[data-dyn]"):[]).forEach(el=>{
-    el.style.cssText=el.dataset.dyn;el.removeAttribute("data-dyn");});
+  (root.querySelectorAll?root.querySelectorAll("[data-dyn]"):[]).forEach(applyDynEl);
 }
 applyDyn(document);
 new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{
-  if(n.nodeType===1){if(n.dataset&&n.dataset.dyn){n.style.cssText=n.dataset.dyn;n.removeAttribute("data-dyn");}applyDyn(n);}
+  if(n.nodeType===1){if(n.dataset&&n.dataset.dyn)applyDynEl(n);applyDyn(n);}
 }))).observe(document.body,{childList:true,subtree:true});
 
 
@@ -11465,6 +11617,7 @@ async function applyTryIt(){
       if(!(await askConfirm("Clear all local posts, outreach and analytics records? Export a backup first if you need one.")))return;
       if(!(await askConfirm("Clear local data permanently? This cannot be undone.")))return;
       Object.keys(localStorage).filter(k=>k.startsWith("sm-")).forEach(k=>localStorage.removeItem(k));
+      await purgeLocalMediaStorage();
       toast("Local data cleared. Reloading the page.");setTimeout(()=>location.reload(),700);return;}
 
     if(["ws-rename-btn","ws-leave-btn","ws-delete-btn","delete-account-btn"].includes(e.target.id)){

@@ -132,7 +132,7 @@
         platform: "Facebook Page",
         format: "Post",
         reason: "Answers common sizing questions upfront alongside short weekend bundle posts.",
-        hook: "The three sizing questions we get asked most, answered in 30 seconds — plus this weekend's bundle.",
+        hook: "The three sizing questions we get asked most, answered in 30 seconds, plus this weekend's bundle.",
         contentPillars: ["Sizing FAQs", "Seasonal bundles", "Order updates"]
       }
     ],
@@ -144,7 +144,7 @@
         platform: "Instagram",
         format: "Reel / Short",
         reason: "Direct-to-camera lessons with clean captions that focus on one clear takeaway per video.",
-        hook: "One habit that kept my posting stuck for six months — and the simple change that fixed it.",
+        hook: "One habit that kept my posting stuck for six months, and the simple change that fixed it.",
         contentPillars: ["Creator lessons", "Workflow systems", "Weekly recaps"]
       },
       {
@@ -840,7 +840,7 @@
           + (own.weeklyPace !== null
             ? "Your pace is " + fmtPace(own.weeklyPace) + " vs " + fmtPace(maxCadence) + "."
             : "Your drafts don't have dates yet while " + cadenceLeader.name + " posts " + fmtPace(maxCadence) + ".")
-          + (hasUntappedPillar ? " Start with " + untappedPillars[0] + " — none of your drafts cover it yet." : "");
+          + (hasUntappedPillar ? " Start with " + untappedPillars[0] + "; none of your drafts cover it yet." : "");
       } else if (missingFormat) {
         improveHeadline = "Test a " + topFormat + " on " + plat + (hasUntappedPillar ? " using " + untappedPillars[0] : "") + ".";
         improveDetail = "Your current " + plat + " posts use " + own.formats.map(([f, n]) => f + " (" + n + ")").join(", ")
@@ -861,7 +861,7 @@
         improveDetail = "None of your " + pluralWord(own.postsCount, plat + " post", plat + " posts") + " touch " + untappedPillars[0] + " yet, even though tracked competitors return to it."
           + (maxCadence === null ? " Log posts/week on " + leadComp.name + " to compare pace too." : "");
       } else {
-        improveHeadline = "You're already using " + topFormat + " on " + plat + " — test a sharper opening line.";
+        improveHeadline = "You're already using " + topFormat + " on " + plat + ". Test a sharper opening line.";
         improveDetail = (maxCadence !== null && own.weeklyPace !== null
           ? "Your pace (" + fmtPace(own.weeklyPace) + ") matches or beats tracked competitors (" + fmtPace(maxCadence) + "). "
           : "")
@@ -970,7 +970,7 @@
       const cleanPillars = parsePillars(pillars);
       const limit = Number.isFinite(LIMITS[platform]) ? LIMITS[platform] : 2200;
       const pillarBlock = cleanPillars.length ? "\n\nContent pillars: " + cleanPillars.join(", ") : "";
-      const tail = "\n\n[Add your own proof, example, and closing question — reference: " + sourceName + "]";
+      const tail = "\n\n[Add your own proof, example, and closing question (reference: " + sourceName + ")]";
       if (body.length + pillarBlock.length + tail.length <= limit) body += pillarBlock + tail;
       else if (body.length + tail.length <= limit) body += tail;
     }
@@ -1086,7 +1086,7 @@
         loading: false,
         error: timedOut
           ? "Bluesky lookup timed out after 8 seconds. You can still log public notes manually below."
-          : "Couldn't reach public.api.bsky.app — you may be offline or blocked. Enter public notes manually below.",
+          : "Couldn't reach public.api.bsky.app. You may be offline or blocked. Enter public notes manually below.",
         profile: null
       };
       renderBskyResult();
@@ -1336,7 +1336,7 @@
           <span class="mod-badge ${escH(conn.badgeCls)}">${escH(conn.status)}</span>
           <span class="meta-text">${escH(conn.quota)}</span>
         </div>
-        <h4>${escH(conn.name)}</h4>
+        <h3>${escH(conn.name)}</h3>
         <p class="desc">${escH(conn.summary)}</p>
         <div class="row"><span class="meta-text">${escH(conn.access)}</span></div>
       </article>
@@ -1346,7 +1346,7 @@
       <div id="comp-mounted">
         <div class="pagehead">
           <div>
-            <h2 class="pagetitle">Competitor intelligence</h2>
+            <h1 class="pagetitle">Competitor intelligence</h1>
             <p class="sub">Keep notes on public accounts in your niche, compare them with your own queue and metrics, and turn real gaps into post drafts.</p>
           </div>
           <div class="row shell-page-actions">
@@ -1359,7 +1359,7 @@
         <section class="mod-card mb4" id="comp-playbook-card" aria-labelledby="comp-playbook-title">
           <div class="mod-card-head">
             <div>
-              <h3 id="comp-playbook-title">Compare your accounts</h3>
+              <h2 id="comp-playbook-title">Compare your accounts</h2>
               <p class="hintline">Queue items are plans and saved posts. Analytics shows the latest record for your selection.</p>
             </div>
             <span class="meta-text" id="comp-playbook-scope">All platforms</span>
@@ -1369,10 +1369,9 @@
         <div class="mod-card mb4">
           <div class="mod-card-head">
             <div>
-              <h3>Public API sources</h3>
+              <h2>Public API sources</h2>
               <p class="hintline">Official public sources that don't rely on scraping, across local and hosted modes.</p>
             </div>
-            <span class="mod-badge">No scraping</span>
           </div>
           <details id="comp-wiki" class="comp-wiki">
             <summary>Wikipedia page views</summary>
@@ -1404,7 +1403,7 @@
         <div class="mod-card mb4">
           <div class="mod-card-head">
             <div>
-              <h3>Starter benchmarks for your niche</h3>
+              <h2>Starter benchmarks for your niche</h2>
               <p class="hintline">Picked from your chosen niche, with your active channels listed first. Accept one to swap in a real handle, or dismiss it.</p>
             </div>
             <button type="button" class="plain" id="comp-reset-sug">Restore dismissed</button>
@@ -1412,7 +1411,7 @@
           <div class="mod-grid-3" id="comp-suggestions"></div>
         </div>
         <form class="workspace-form-band" id="comp-add-form" novalidate>
-          <h3>Track a competitor</h3>
+          <h2>Track a competitor</h2>
           <div class="mod-form-grid">
             <div><label class="flabel" for="comp-name">Brand or creator name</label><input id="comp-name" placeholder="Acme Creative" required></div>
             <div><label class="flabel" for="comp-platform">Platform</label><select id="comp-platform">${platOpts}</select></div>
@@ -1434,7 +1433,7 @@
         <div class="mod-card mb4">
           <div class="mod-card-head">
             <div>
-              <h3>Side-by-side channel comparison</h3>
+              <h2>Side-by-side channel comparison</h2>
               <p class="hintline">Puts your saved Analytics figures and queue volume next to tracked competitors on the same channel.</p>
             </div>
             <div class="row">
@@ -1447,7 +1446,7 @@
         <div class="mod-card">
           <div class="mod-card-head">
             <div>
-              <h3>Tracked competitors and notes</h3>
+              <h2>Tracked competitors and notes</h2>
               <p class="hintline">Edit each account’s notes and sources here. These records stay in this browser unless you export them.</p>
             </div>
             <span class="resultcount" id="comp-count" role="status"></span>
@@ -1723,7 +1722,7 @@
           hook: s.hook,
           topHookNote: s.hook,
           contentPillars: parsePillars(s.contentPillars),
-          source: "Starter benchmark (" + meta.niche + ") — example only",
+          source: "Starter benchmark (" + meta.niche + "), example only",
           starter: true,
           checkedAt: ""
         }, ...items])) return;
@@ -1822,7 +1821,7 @@
       return `
         <article class="mod-panel${idx < entries.length - 1 ? " mb6" : ""}" data-playbook-platform="${escH(entry.platform)}">
           <div class="meta mb3">
-            <h4>${escH(entry.platform)}</h4>
+            <h3>${escH(entry.platform)}</h3>
             <span class="desc">${escH(entry.compCountLabel)}${entry.accounts.length > 1 ? "" : " · " + escH(entry.channelAccountLabel)}</span>
           </div>
           ${entry.accounts.length > 1 ? `<div class="field mb3"><label class="flabel" for="${escH(entry.id)}-account">Your ${escH(entry.platform)} account</label><select id="${escH(entry.id)}-account" data-benchmark-account="${escH(entry.platform)}"><option value="">Platform total</option>${entry.accounts.map(({handle})=>`<option value="${escH(handle)}"${handle===entry.account ? " selected" : ""}>${escH(handle)}</option>`).join("")}</select></div>` : ""}

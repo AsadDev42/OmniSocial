@@ -23,10 +23,10 @@
 <meta property="og:image:alt" content="OmniSocial, free social media planner">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="OmniSocial — Free Social Media Planner">
-<meta name="twitter:description" content="Plan posts and track brand follow-ups in your browser. no login by default.">
+<meta name="twitter:description" content="Plan posts and track brand follow-ups in your browser. No login by default.">
 <meta name="twitter:image" content="https://asaddev42.github.io/OmniSocial/website/og.png">
 <meta name="twitter:image:alt" content="OmniSocial, free social media planner">
-<link rel="manifest" id="manifest-link" href="manifest.webmanifest">
+<link rel="manifest" id="manifest-link" href="manifest-light.webmanifest">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -84,7 +84,7 @@
 <span id="sync-line" role="status"><span class="syncdot" id="sync-dot"></span><span id="sync-text">Local mode. Data stays in this browser.</span></span>
 <div class="shell-utilities" hidden>
 <button type="button" class="ghost small themebtn" id="shortcuts-btn" aria-haspopup="dialog">Keyboard shortcuts (?)</button>
-<button type="button" class="ghost small themebtn" id="theme-toggle" aria-pressed="false">Light theme</button>
+<button type="button" class="ghost small themebtn" id="theme-toggle" aria-pressed="false">Dark theme</button>
 </div>
 
 </div>
@@ -139,12 +139,12 @@
 </div>
 </section>
 <section id="s-composer" class="section">
-<div class="pagehead"><div><h1 class="pagetitle">Compose</h1><p class="sub">Choose an account, write your caption and check the preview</p></div></div>
+<div class="pagehead"><div><h1 class="pagetitle">Compose</h1></div></div>
 <div class="composer">
 <div class="composer-main"><div class="post-destination"><div class="field"><label class="flabel" for="p-platform">Platform</label><select id="p-platform"><option>Instagram</option></select></div><div class="field mw420"><label class="flabel" for="p-account">Account</label>
 <select id="p-account" aria-label="Account for this post"></select>
 </div>
-<button type="button" class="ghost small" id="composer-add-account">Add account</button><p class="field-error" id="p-error" role="alert"></p><p class="hintline" id="account-hint"></p></div><h3 class="composer-settings-title">Write your post</h3>
+<button type="button" class="ghost small" id="composer-add-account">Add account</button><p class="field-error" id="p-error" role="alert"></p><p class="hintline" id="account-hint"></p></div><h2 class="composer-settings-title">Write your post</h2>
 <label class="flabel caption-label" for="p-text">Caption</label>
 <textarea id="p-text" spellcheck="true" required placeholder="Write the opening line of your post"></textarea>
 <div class="charbar" role="progressbar" aria-label="Character limit" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="p-bar-wrap"><i id="p-bar"></i></div>
@@ -185,13 +185,13 @@
 <div class="side">
 
 <div class="previewbox" aria-label="Post preview">
-<div class="pv-head"><h3 class="who" id="pv-who">Preview</h3>
+<div class="pv-head"><h2 class="who" id="pv-who">Preview</h2>
 <label class="sr-only" for="pv-select">Preview platform</label><select id="pv-select" class="sel-auto"></select>
 </div>
 <p class="hintline" id="pv-route"></p><div class="pv-body" id="pv-body"></div>
 <div class="pv-foot"><span id="pv-count"></span><span id="pv-when"></span><span id="pv-comment"></span></div>
 </div>
-<h3 class="composer-settings-title">Schedule and review</h3>
+<h2 class="composer-settings-title">Schedule and review</h2>
 <div class="field" id="wa-compose-next" hidden>
 <p class="hintline">WhatsApp messages and templates are not feed posts. Save a draft here or use WhatsApp Automation.</p>
 <button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["whatsapp"]'>Open WhatsApp Automation</button>
@@ -227,7 +227,7 @@
 <select id="p-recycle"><option value="0">No repeat</option><option value="7">After 7 days</option><option value="14">After 14 days</option><option value="30">After 30 days</option></select></div>
 </div>
 <div class="composer-review panel" aria-labelledby="composer-review-title">
-<div><h3 id="composer-review-title" tabindex="-1">Review and save</h3><p class="hintline">Saving to the queue does not publish a post</p></div>
+<div><h2 id="composer-review-title" tabindex="-1">Review and save</h2><p class="hintline">Saving to the queue does not publish a post</p></div>
 <div class="row composer-actions">
 <button type="button" class="btn" id="add-post-btn" data-act="addPost" data-ev="click">Add to queue</button>
 <button type="button" class="ghost" id="cancel-edit" hidden data-act="cancelEdit" data-ev="click">Cancel editing</button>
@@ -366,7 +366,7 @@
 <section id="s-outreach" class="section">
 <div class="pagehead"><div><h1 class="pagetitle">Brand outreach</h1><p class="sub">Log messages you sent elsewhere. Follow up after 3 days, then 4 days after the first follow-up.</p></div></div>
 <div class="workspace-context-links" aria-label="Messaging workflows"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["whatsapp"]'>WhatsApp automation</button><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["contacts"]'>Contacts</button></div>
-<div class="workspace-form-band"><h3>Record a sent message</h3>
+<div class="workspace-form-band"><h2>Record a sent message</h2>
 <div class="row row-end">
 <div class="grow200"><label class="flabel" for="o-brand">Brand username</label>
 <input id="o-brand" autocomplete="off" autocapitalize="off" spellcheck="false" required placeholder="@brand"></div>
@@ -473,13 +473,13 @@
 <select id="a-account"></select>
 <a class="hintline" href="#accounts">Manage accounts</a></div>
 <div><label class="flabel" for="a-followers">Followers</label>
-<input id="a-followers" type="text" inputmode="decimal" required placeholder="Followers"></div>
+<input id="a-followers" type="text" inputmode="decimal" required></div>
 <div><label class="flabel" for="a-reach">Reach (7d)</label>
-<input id="a-reach" type="text" inputmode="decimal" placeholder="Reach (7d)"></div>
+<input id="a-reach" type="text" inputmode="decimal"></div>
 <div><label class="flabel" for="a-engagement">Engagement (7d)</label>
 <input id="a-engagement" type="text" inputmode="decimal" placeholder="Likes + comments"></div>
 <div><label class="flabel" for="a-posts">Posts (7d)</label>
-<input id="a-posts" type="text" inputmode="decimal" placeholder="Posts"></div>
+<input id="a-posts" type="text" inputmode="decimal"></div>
 <button type="button" class="btn" data-act="addStat" data-ev="click">Save</button><button type="button" class="ghost" id="a-cancel-edit" data-act="cancelStatEdit" data-ev="click" hidden>Cancel edit</button>
 </div>
 </div>
@@ -489,7 +489,7 @@
 <p class="mb3"><button type="button" class="plain" data-act="openSection" data-ev="click" data-args='["inbox"]'>Go to Manual inbox</button> <span class="meta-text">For DMs and comments you log by hand.</span></p>
 <div id="wa-inbox-mount"></div>
 <div class="panel wa-setup" data-wa-state="unchecked">
-<div class="wa-setup-head"><div><h3>Connect the companion service</h3>
+<div class="wa-setup-head"><div><h2>Connect the companion service</h2>
 <p class="hintline">Live messages require a verified number in Meta WhatsApp Business</p></div>
 <div id="wa-ready-action"></div></div>
 <div class="row row-end">
@@ -595,7 +595,7 @@
 </section>
 <section id="s-library" class="section">
 <div id="library-content">
-<div class="pagehead"><div><h1 class="pagetitle">Library</h1><p class="sub">Save reusable content</p></div></div>
+<div class="pagehead"><div><h1 class="pagetitle">Library</h1></div></div>
 
 <div class="toolbar"><input id="lib-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search library" placeholder="Search saved items" data-act="debouncedRender" data-ev="input" data-args='["renderLibrary"]'><span class="resultcount" id="lib-count" role="status"></span></div>
 <h2 class="sectitle">Link in bio</h2>
@@ -650,9 +650,9 @@
 <div class="grow2-220"><label class="flabel" for="be-url">Backend address</label>
 <input id="be-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" required placeholder="https://your-workspace.example"></div>
 <div class="grow160"><label class="flabel" for="be-email">Email</label>
-<input id="be-email" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" required placeholder="Email"></div>
+<input id="be-email" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" required></div>
 <div class="grow160"><label class="flabel" for="be-pass">Password</label>
-<input id="be-pass" type="password" autocomplete="current-password" required placeholder="Password"></div>
+<input id="be-pass" type="password" autocomplete="current-password" required></div>
 </div>
 <div class="row">
 <button type="button" class="ghost" id="be-register-btn" data-act="backendAuth" data-ev="click" data-args='["register","$this"]'>Create account</button>

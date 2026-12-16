@@ -449,7 +449,9 @@
   .an-prior-period h4{font-size:var(--text-md);font-weight:var(--weight-medium);margin:0}
   .an-prior-period ul{margin:0;padding:0;list-style:none;display:grid;gap:var(--space-2);font-variant-numeric:tabular-nums}
   .muted-cell{color:var(--color-text-secondary)}
-  .danger-text{color:var(--color-danger)}
+  .danger-text,:is(button,a).ghost.danger-text{color:var(--color-danger)}
+  :is(button,a).ghost.danger-text{border-color:color-mix(in srgb,var(--color-danger) 42%,var(--color-border-strong))}
+  :is(button,a).ghost.danger-text:not(:disabled):hover{color:var(--color-danger);border-color:var(--color-danger);background-color:color-mix(in srgb,var(--color-danger) 10%,var(--color-surface))}
   .flexrow{display:flex}.grow-left{flex:1;text-align:left}
   .week-row{display:flex;gap:var(--space-6);align-items:baseline}
   .week-day{width:112px;flex-shrink:0;font-weight:var(--weight-medium);font-variant-numeric:tabular-nums}
@@ -972,7 +974,8 @@ h1,.pagetitle,.sectitle{font-weight:var(--weight-medium)}
 #s-composer .composer-main{border:1px solid var(--studio-rule);border-radius:var(--card-radius);padding:var(--studio-panel-pad);background:var(--card-bg)}
 #s-composer .composer-main .previewbox{margin-block-start:var(--space-4);background:var(--color-bg)}
 .composer-review{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:var(--space-3) var(--space-6);flex-wrap:wrap}
-.composer-review h3,.wa-setup h3{font-size:var(--text-lg);line-height:1.35}
+#settings-title,.pagetitle,.section h1{scroll-margin-top:84px}
+.composer-review :is(h2,h3),.wa-setup :is(h2,h3){font-size:var(--text-lg);line-height:1.35}
 .composer-review .composer-actions{margin:0}
 .composer-review .hintline{margin-block-end:0}
 .wa-setup{margin-block-end:var(--space-4)}

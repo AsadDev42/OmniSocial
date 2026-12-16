@@ -1,5 +1,11 @@
 # OmniSocial progress
 
+## Dec 16 — Full-stack audit remediation (security, data safety, WCAG AA contrast & shadcn/ui polish)
+
+- **Local data safety & backup coverage (`app.js`, `composer-media.js`, `whatsapp-inbox.js`):** Expanded `localDataTotal()` to include all 9 local module keys (`sm-contacts`, `sm-competitors`, `sm-sites`, `sm-campaigns`, `sm-ai-dm`, `sm-wa-local-threads`, `sm-wa-saved-replies`, `sm-media-library`, `sm-ideas`), stopped `whatsapp-inbox.js` from auto-writing default saved replies to `localStorage` on initial read, added `sm-wa-saved-replies`, `sm-wa-thread-meta`, `sm-signatures`, and `sm-streak-goal` to personal backups, and added best-effort `omnisocial-media-v1` IndexedDB/OPFS cleanup on local reset / account switch.
+- **Frontend security hardening (`app.js`, `sites-funnels.js`, `contacts-crm.js`, `website/website.js`):** Restricted `[data-dyn]` CSSOM writes to an explicit safe property allowlist, hardened `validateBackupPreferences()` to sanitize primitive/array/object fields across all `extra` keys, locked `#site-preview-frame` to `sandbox=""` with a strict preview CSP meta tag and escaped `</style>` exports, sanitized loaded `sm-sites` numeric/text fields, and neutralized CSV formula characters in `contacts-crm.js`.
+- **WCAG AA contrast, destructive cues, headings & polish (`tools/ui/layout.css` → `shadcn.css`, `app.css`, `index.html`, module JS, `website/*`):** Raised dark-mode accent contrast to `#a78bfa` (`>= 5.90:1`), strengthened `.ghost` borders (`>= 3:1`), fixed destructive `.ghost.danger-text` red styling in both themes, upgraded Contacts/Competitors/Campaigns/Sites titles to `<h1>`, fixed heading hierarchy skips (`h1 → h2`), added `scroll-margin-top: 84px` for Settings/page titles, raised small target and mobile summary/button sizes (`>= 44px` mobile), removed unprompted `localhost:4000/ready` errors on `#whatsapp`, fixed `#theme-toggle` defaults/`aria-pressed`, updated `index.html` to `manifest-light.webmanifest`, synced `update-sitemap.py` + `sitemap.xml` (13 pages), refreshed `DESIGN-SYSTEM.md`, and bumped `sw.js` to `omnisocial-v41-r183`.
+
 ## Everyday navigation
 
 The [everyday navigation review](EVERYDAY-UX.md) covers 17 app screens. Shared task shortcuts, workspace search, contact return, phone matching and FAQ filtering use existing routes and local state.

@@ -14,9 +14,15 @@
 :root[data-theme=light]{
   --color-bg:#fff;--color-surface:#fff;--color-surface-deep:#fafafa;--color-surface-raised:#f4f4f5;
   --color-text:#18181b;--color-text-secondary:#52525b;--color-text-muted:#64646f;
-  --color-placeholder:#70707a;--color-border:#e4e4e7;--color-border-strong:#d4d4d8;
-  --color-border-control:#90909a;--color-accent:#6634d9;--color-accent-hover:#5221b9;
+  --color-placeholder:#70707a;--color-border:#e4e4e7;--color-border-strong:#c4c4cc;
+  --color-border-control:#90909a;--ui-ghost-border:#93939d;--color-accent:#6634d9;--color-accent-hover:#5221b9;
   --color-selection-bg:#6938dc;--input-bg:#fff;--shadow-float:var(--ui-elevated);
+}
+:root[data-theme=dark]{
+  --color-accent:#a78bfa;--color-accent-hover:#c4b5fd;
+  --ui-tint:color-mix(in srgb,#8b5cf6 9%,var(--color-surface));
+  --ui-border:color-mix(in srgb,#a78bfa 26%,var(--color-border));
+  --ui-ghost-border:rgba(237,237,237,.36);
 }
 body{font-family:var(--font-sans);font-optical-sizing:auto}
 body :is(h1,.pagetitle,h2,.sectitle,h3){text-wrap:pretty}
@@ -27,7 +33,17 @@ body :is(button,a).btn:not(.danger,.ghost,:disabled),.site-press .editorial-head
 }
 body :is(button,a).btn:not(.ghost,.danger,:disabled):hover,.site-press .editorial-header a.editorial-open:hover{background:var(--button-primary-bg-hover);color:white}
 body :is(button,a).ghost:not(.danger-text,.themebtn,.plain,[aria-pressed=true],.active,.is-active,[aria-current=true],:disabled){
-  border-color:var(--color-border-strong);font-family:var(--font-sans);color:var(--color-text)
+  border-color:var(--ui-ghost-border,var(--color-border-strong));font-family:var(--font-sans);color:var(--color-text)
+}
+body :is(button,a).ghost.danger-text{
+  color:var(--color-danger);
+  border:1px solid color-mix(in srgb,var(--color-danger) 42%,var(--color-border-strong));
+  background-color:var(--color-surface);
+  font-family:var(--font-sans);font-weight:500;border-radius:var(--button-radius);
+}
+body :is(button,a).ghost.danger-text:not(:disabled):hover{
+  color:var(--color-danger);border-color:var(--color-danger);
+  background-color:color-mix(in srgb,var(--color-danger) 10%,var(--color-surface));
 }
 body :is(a,button,input,select,textarea,summary):focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
 body :is(input:not([type=checkbox],[type=radio],[type=file],[type=range],[type=color]),textarea,select){
@@ -51,12 +67,17 @@ body :is(.chipbtn[aria-pressed=true],.pvtab[aria-selected=true],.wa-triage-btn.i
   body :is(input:not([type=checkbox],[type=radio]),select,textarea){font-size:16px}
 }
 /* Workspace shell */
+#settings-title,.pagetitle,#main .section h1{scroll-margin-top:84px}
 .app-header + main .section:not(#s-calendar) :is(.pagehead,.workspace-intro) h1,
 #s-dashboard .workspace-intro h1,#s-entry #entry-title{letter-spacing:-.043em;font-weight:650;line-height:1.15}
 .app-header + main .section:not(#s-calendar)>.pagehead{border:0;padding-block-end:0;margin-block-end:24px}
 #main .section:not(#s-calendar) :is(.workspace-surface-head h2,.sectitle,.panel h2,.composer h2,.mod-title){
   font-weight:600;letter-spacing:-.023em;color:var(--color-text)
 }
+#main .section .workspace-form-band > h2{font-size:var(--text-lg);font-weight:var(--weight-medium);margin-block-end:var(--space-3)}
+#main .section :is(.mod-card-head,.wa-inbox-head) h2,#main .section .ai-provider-panel h2{margin:0;font-size:var(--text-lg);font-weight:600;line-height:1.35}
+#main .section .mod-panel > .meta h3{margin:0;font-size:var(--text-base);font-weight:600;line-height:1.35;color:var(--color-text)}
+#s-composer .previewbox .pv-head h2.who{font-size:var(--text-base);font-weight:var(--weight-medium);letter-spacing:0}
 .app-header + main .section:not(#s-calendar) .flabel{font-size:13px;font-weight:550;color:var(--color-text)}
 .app-header + main .section:not(#s-calendar) .item{border-color:var(--color-border)}
 .app-header + main .section:not(#s-calendar) .empty{color:var(--color-text-secondary);background:var(--color-surface-deep);border:1px dashed var(--color-border-strong);border-radius:10px}
@@ -153,7 +174,7 @@ html.site-press[data-theme] {--press-paper:var(--color-bg);--press-ink:var(--col
 .site-press .detail-page .chapter-index{background:var(--color-surface-deep);border:1px solid var(--color-border);padding:16px;border-radius:12px}
 .site-press .detail-page .chapter-index a,.site-press .tour-task,.plans a:not(.btn,.ghost){color:var(--color-accent);text-underline-offset:3px}
 .site-press .detail-page .chapter,.site-press .platform-index .platform-row{border-color:var(--color-border)}
-.site-press .workflow-nav button[aria-selected=true]{background:var(--ui-tint);color:var(--color-accent);border-radius:8px}
+.site-press .workflow-nav :is(button[aria-selected=true],a[aria-current=location]){background:var(--ui-tint);color:var(--color-accent);border-color:var(--ui-border);border-radius:8px;font-weight:600}
 
 /* Channel estimates */
 .plans{text-align:center;padding:clamp(24px,4vw,64px) 0}
@@ -162,7 +183,7 @@ html.site-press[data-theme] {--press-paper:var(--color-bg);--press-ink:var(--col
 .plans .plan-controls:not([hidden]),.plans [role=group],.plans .stepper{display:flex;align-items:center;justify-content:center}
 .plans .plan-controls{margin:28px auto;gap:10px;flex-wrap:wrap}
 .plans label{margin:0 0 0 14px;font-size:14px}
-.plans button{min-height:42px;min-width:42px;padding:0 16px}
+.plans button{min-height:44px;min-width:44px;padding:0 16px}
 .plans button:hover:enabled{color:var(--color-accent);background:var(--color-surface)}
 .plans button:disabled{opacity:.45;cursor:default}
 .plans .stepper{border:1px solid var(--color-border-control);border-radius:9px}
@@ -178,7 +199,7 @@ html.site-press[data-theme] {--press-paper:var(--color-bg);--press-ink:var(--col
 .plans .amount{margin-top:20px}
 .plans strong{font-weight:600;font-size:clamp(32px,3vw,46px);line-height:1.3;color:var(--color-text);letter-spacing:-.05em}
 .plans .pricing-decision a{display:flex;align-items:center;justify-content:center;margin:24px 0 0;min-height:44px;text-align:center;text-decoration:none}
-.plans .pricing-decision .ghost{border:1px solid var(--color-border-strong);border-radius:8px;color:var(--color-text);font-size:14px}
+.plans .pricing-decision .ghost{border:1px solid var(--ui-ghost-border,var(--color-border-strong));border-radius:8px;color:var(--color-text);font-size:14px}
 .plans .pricing-decision .ghost:hover{background:var(--color-surface-deep)}
 .plans ul{list-style:none;padding:20px 0 0;margin:22px 0 0;border-top:1px solid var(--color-border)}
 .plans li{display:flex;gap:10px;margin:10px 0;font-size:14px;line-height:1.5}
@@ -229,10 +250,10 @@ body:has(#s-entry.active #entry-manual.btn) #nav [data-needs-setup]::after{displ
 .first-plan-steps strong,.first-plan-steps span{display:block}
 .first-plan-steps strong{color:var(--color-text);font-weight:600}
 .first-plan-steps span,.queue-blank a{font-size:14px}
-.queue-blank a{width:fit-content;color:var(--color-accent);text-underline-offset:4px}
+.queue-blank a{display:inline-flex;align-items:center;min-height:32px;padding-block:4px;width:fit-content;color:var(--color-accent);text-underline-offset:4px}
 #caption-options[open] summary{margin-bottom:14px}
 #billing-preview,.plans .expenses{border:1px solid var(--color-border);border-radius:12px;padding:16px;margin:18px auto;text-align:left;background:var(--color-surface);max-width:800px}
-#billing-preview summary,.expenses summary{font-weight:600;cursor:pointer}
+#billing-preview summary,.expenses summary,#webpage-draft-tool>summary,#ideas-board-band details>summary,#team-accept-details>summary,#channel-profile>summary{font-weight:600;cursor:pointer;min-height:32px;padding-block:6px;line-height:1.4;box-sizing:border-box}
 #billing-preview :is(p,.row),.expenses p{margin:14px 0;font-size:14px;color:var(--color-text-secondary)}
 #billing-preview label,.plans .expense-fields label{display:grid;flex:1;min-width:135px;gap:6px;margin:0;font-size:14px}
 .plans .expense-fields input{width:100%;padding:10px;min-height:44px}
@@ -282,6 +303,11 @@ body:has(#s-entry.active #entry-manual.btn) #nav [data-needs-setup]::after{displ
   #main #s-contacts .shell-page-actions{display:grid;grid-template-columns:1fr 1fr;width:100%}
   #main #crm-sync-btn{grid-column:1/-1}
   #main #crm-view-toggle button{min-height:44px}
+}
+@media(max-width:760px),(pointer:coarse){
+  .queue-blank a{min-height:44px}
+  #billing-preview summary,.expenses summary,#webpage-draft-tool>summary,#ideas-board-band details>summary,#team-accept-details>summary,#channel-profile>summary{min-height:44px;padding-block:11px}
+  #s-library button.small,#ideas-board button{min-width:44px;min-height:44px}
 }
 #faq-search{display:block;width:100%;min-height:44px;margin:8px 0;padding:10px 12px;font-size:16px;border-radius:8px}
 #faq .faq details[hidden]{display:none}
