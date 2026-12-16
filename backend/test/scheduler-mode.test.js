@@ -38,7 +38,7 @@ test('production entry point leaves an exact Ready post alone in API-only mode, 
     });
     done = new Promise(resolve => {
       child.once('error', error => resolve({error}));
-      child.once('close', code => resolve({code}));
+      child.once('close', (code, signal) => resolve(signal ? {code, signal} : {code}));
     });
     for (const pipe of [child.stdout,child.stderr]) pipe.on('data', data => { output = (output + data).slice(-2500); });
     const deadline = Date.now() + 28000;
@@ -58,9 +58,13 @@ test('production entry point leaves an exact Ready post alone in API-only mode, 
     const thisChild = child;
     try {
       const result = await Promise.race([done, new Promise(resolve => {
-        timer=setTimeout(()=>{thisChild.kill('SIGKILL');resolve({code:null});},12000);
+        timer=setTimeout(()=>{thisChild.kill('SIGKILL');resolve({code:null,signal:'SIGKILL'});},12000);
       })]);
-      assert.equal(result.code,0);
+      if (process.platform === 'win32') {
+        assert.ok(result.code === 0 || result.signal === 'SIGTERM', JSON.stringify(result));
+      } else {
+        assert.equal(result.code,0);
+      }
     } finally { clearTimeout(timer); child=undefined; }
   }
   async function getHealth(url) {

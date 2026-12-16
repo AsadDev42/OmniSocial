@@ -61,8 +61,9 @@ test('Cycle8 82/123: CSP sakht, inline handler/style nahi, CSS/JS alag files', (
   const idx = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const appJs = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.ok(idx.includes('app.css') && idx.includes('app.js') && idx.includes('theme.js'));
-  // Keep the structural workspace additions within a strict HTML budget.
-  assert.ok(Buffer.byteLength(idx) < 70000, 'app HTML exceeds 70 KB: ' + Buffer.byteLength(idx));
+  // Keep the structural workspace additions within a strict HTML budget (LF-normalized).
+  const idxLf = idx.replace(/\r\n/g, '\n');
+  assert.ok(Buffer.byteLength(idxLf) < 70000, 'app HTML exceeds 70 KB: ' + Buffer.byteLength(idxLf));
   assert.ok(idx.includes('href="workspace.css"') && idx.includes('src="workspace.js" defer'));
   assert.ok(!/\bon(click|change|input|focus)="/.test(appJs));
   assert.ok(appJs.includes('data-act') && appJs.includes('const ACTIONS='));
@@ -190,8 +191,8 @@ test('Cycle8 239: publish ke dauraan post hat jaye to recycle copy nahi banti', 
   d.prepare("INSERT INTO workspaces (id,name,owner_id) VALUES (1,'Team',1)").run();
   d.prepare(`INSERT INTO workspace_members (workspace_id,user_id,email,role,status)
     VALUES (1,1,'o@x.com','owner','active')`).run();
-  d.prepare(`INSERT INTO social_connections (workspace_id,provider,platform,handle,status)
-    VALUES (1,'bulkpublish','Instagram','@pixel_2tech','connected')`).run();
+  d.prepare(`INSERT INTO social_connections (workspace_id,connected_by,provider,platform,handle,status)
+    VALUES (1,1,'bulkpublish','Instagram','@pixel_2tech','connected')`).run();
   const post = d.prepare(`INSERT INTO posts (user_id,platform,account,text,date,time,status,recycle,workspace_id,author_id)
     VALUES (1,'Instagram','@pixel_2tech','hi',?,'00:01','ready',7,1,1)`).run(karachiToday());
   const postId = Number(post.lastInsertRowid);

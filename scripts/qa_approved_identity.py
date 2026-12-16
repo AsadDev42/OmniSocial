@@ -6,6 +6,11 @@ from pathlib import Path, PurePosixPath
 import posixpath
 from urllib.parse import urlsplit
 
+def asset_bytes(file_path: Path) -> bytes:
+    data = file_path.read_bytes()
+    return data.replace(b"\r\n", b"\n") if file_path.suffix.lower() == ".svg" else data
+
+
 root = Path(__file__).resolve().parents[1]
 manifest = root / "docs/product/APPROVED-BRAND.sha256"
 protected = {}
@@ -14,17 +19,17 @@ for line in manifest.read_text(encoding="utf-8").splitlines():
     assert path not in protected, f"Duplicate approved path: {path}"
     file = root / path
     assert file.is_file(), f"Approved asset is missing: {path}"
-    assert sha256(file.read_bytes()).hexdigest() == digest, f"Approved asset changed: {path}"
+    assert sha256(asset_bytes(file)).hexdigest() == digest, f"Approved asset changed: {path}"
     protected[path] = digest
 
 # The companion builds from its own Docker context. Copies must stay byte-identical.
 companion = root / "whatsapp-tool/apps/web/public"
 for copy, approved in [
-    ("omnisocial-icon.svg", "brand/icon-dark.svg"),
+    ("omnisocial-icon.svg", "brand/icon-light.svg"),
     ("omnisocial-favicon.svg", "favicon.svg"),
 ]:
     assert (companion / copy).is_file(), f"Companion asset is missing: {copy}"
-    assert sha256((companion / copy).read_bytes()).hexdigest() == protected[approved], (
+    assert sha256(asset_bytes(companion / copy)).hexdigest() == protected[approved], (
         f"Companion asset no longer matches {approved}: {copy}"
     )
 

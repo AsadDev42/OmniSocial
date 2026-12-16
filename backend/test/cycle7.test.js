@@ -210,9 +210,9 @@ test('Cycle7 219: owner account delete kare to workspace editor ko transfer', as
 test('Cycle7 217/218: recycle copy mein variants, queued claim unique', async () => {
   const today = karachiToday();
   db.prepare(`INSERT INTO social_connections
-    (workspace_id, provider, platform, handle, status, connected_at)
-    VALUES (?, 'bulkpublish', 'Instagram', '@pixel_2tech', 'connected', datetime('now'))`)
-    .run(workspaceId);
+    (workspace_id, connected_by, provider, platform, handle, status, connected_at)
+    VALUES (?, ?, 'bulkpublish', 'Instagram', '@pixel_2tech', 'connected', datetime('now'))`)
+    .run(workspaceId, userId);
   const info = db.prepare(`INSERT INTO posts
     (user_id, platform, account, text, date, time, status, recycle, variants, history)
     VALUES (?, 'Instagram', '@pixel_2tech', 'Recycle wali', ?, '00:01', 'ready', 7, ?, ?)`)

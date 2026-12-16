@@ -120,14 +120,14 @@ function publishingHoldLookup(db) {
     -- Policy is independent of transient status, provider and token lifecycle:
     -- disconnect/reconnect must not drain the queue through a duplicate alias.
     WHERE c.platform=? AND (q.paused=1 OR q.resume_after IS NOT NULL)
-      AND (c.workspace_id=? OR (? IS NULL AND w.owner_id=?))
+      AND (c.workspace_id=? OR (? IS NULL AND w.owner_id=? AND c.connected_by=?))
       AND (?='' OR omni_norm(c.handle)=omni_norm(?))`);
   const retired = db.prepare(`SELECT cutoff FROM retired_channel_slots WHERE post_id=? AND platform=?
     AND account=omni_norm(?) AND date=? AND time=? AND timezone=?`);
   return post => {
     const ws = post.workspace_id || null;
     const account = post.account || '';
-    const hold = find.get(post.platform, ws, ws, post.user_id || null, account, account);
+    const hold = find.get(post.platform, ws, ws, post.user_id || null, post.user_id || null, account, account);
     if (hold.paused) return 'paused';
     if (hold.cutoff && post.date && postDueKarachi(post) <= hold.cutoff) return 'missed';
     if (!ws && post.id && post.date) {
@@ -515,7 +515,8 @@ async function publishPost(post, env = process.env, opts = {}) {
   // Cycle 9 (253): API key http par saaf safar nahi karti (localhost test chalta hai)
   let urlOk = false;
   try { const u = new URL(url);
-    urlOk = !u.username && !u.password && (u.protocol === 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)); // Cycle 12 (333) + Cycle 31 (785)
+    urlOk = !u.username && !u.password && (u.protocol === 'https:'
+      || (u.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname))); // Cycle 12 (333) + Cycle 31 (785)
   } catch { urlOk = false; }
   if (!urlOk) return { state: 'failed', detail: 'BULKPUBLISH_API_URL must use https. The API key was not sent.' };
   // Cycle 23 (609): timeout sirf asal decimal number hai
@@ -758,8 +759,8 @@ function publishGuard(db, post, env) {
     `SELECT c.id, platform, handle, external_account_id, status, token_expires_at, COALESCE(q.revision,0) AS queue_revision
      FROM social_connections c LEFT JOIN channel_publishing q ON q.connection_id=c.id
      WHERE workspace_id IN (${workspaceIds.map(() => '?').join(',')}) AND platform = ?
-       AND provider = 'bulkpublish' ORDER BY id`
-  ).all(...workspaceIds, post.platform);
+       AND provider = 'bulkpublish' AND c.connected_by = ? ORDER BY id`
+  ).all(...workspaceIds, post.platform, ownerId);
   // Issue 165: expiry asal waqt mein badal kar compare (timezone wala farq na pare)
   const live = rows.filter((r) => {
     if (r.status !== 'connected') return false;

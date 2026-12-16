@@ -5,25 +5,39 @@ on:
     branches: [main]
     paths:
       - 'backend/**'
-      - 'app.js'
-      - 'composer-media.js'
-      - 'index.html'
-      - 'sw.js'
+      - '*.js'
+      - '*.css'
+      - '*.html'
+      - 'manifest*.webmanifest'
+      - 'sitemap.xml'
+      - 'robots.txt'
+      - 'llms*.txt'
       - 'website/**'
-      - 'openspec/**'
+      - 'tools/ui/**'
       - 'tools/product-workflow/**'
+      - 'openspec/**'
+      - 'scripts/**'
+      - 'whatsapp-tool/**'
+      - '.gitattributes'
       - '.github/workflows/backend-checks.yml'
   push:
     branches: [main]
     paths:
       - 'backend/**'
-      - 'app.js'
-      - 'composer-media.js'
-      - 'index.html'
-      - 'sw.js'
+      - '*.js'
+      - '*.css'
+      - '*.html'
+      - 'manifest*.webmanifest'
+      - 'sitemap.xml'
+      - 'robots.txt'
+      - 'llms*.txt'
       - 'website/**'
-      - 'openspec/**'
+      - 'tools/ui/**'
       - 'tools/product-workflow/**'
+      - 'openspec/**'
+      - 'scripts/**'
+      - 'whatsapp-tool/**'
+      - '.gitattributes'
       - '.github/workflows/backend-checks.yml'
 
 permissions:
@@ -65,3 +79,24 @@ jobs:
           npm ci --prefix tools/product-workflow --ignore-scripts --no-audit --no-fund
           tools/product-workflow/node_modules/.bin/openspec validate --all --strict
           python3 scripts/qa_approved_identity.py
+
+  whatsapp-tool-checks:
+    if: ${{ github.event.repository.private == false }}
+    name: WhatsApp companion typecheck and tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+      - name: Install locked WhatsApp companion dependencies
+        run: npm ci --prefix whatsapp-tool --no-audit --no-fund
+      - name: Build shared WhatsApp companion types
+        run: npm run build -w @wat/shared --prefix whatsapp-tool
+      - name: Typecheck WhatsApp companion workspaces
+        run: npm run typecheck --prefix whatsapp-tool
+      - name: Run WhatsApp companion API tests
+        run: npm test --prefix whatsapp-tool

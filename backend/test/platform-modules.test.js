@@ -114,8 +114,8 @@ test('Platform UI templates obey strict CSP (zero inline style=/onclick= violati
   const sitesCode = read('sites-funnels.js');
   assert.match(
     sitesCode,
-    /<iframe[^>]*id="site-preview-frame"[^>]*sandbox="allow-scripts"/,
-    'sites-funnels preview iframe is sandboxed without allow-same-origin'
+    /<iframe[^>]*id="site-preview-frame"[^>]*sandbox=""/,
+    'sites-funnels preview iframe is sandboxed without allow-scripts or allow-same-origin'
   );
 
   const compileSrc = extractFunction(sitesCode, 'function compilePageHtml(', 'function paintPreview(');
@@ -328,12 +328,8 @@ test('app.js exports & validates all new personal backup keys and keeps WhatsApp
 
 test('backend/src/whatsapp-inbox.js write endpoints (/assign, /takeover, /reply) enforce workspace roles, validation, and revocation', async (t) => {
   const db = openDb(':memory:');
-  db.exec(`CREATE TABLE whatsapp_thread_meta (
-    workspace_id INTEGER NOT NULL, conversation_id TEXT NOT NULL,
-    assignee TEXT NOT NULL DEFAULT '', human_takeover INTEGER NOT NULL DEFAULT 0,
-    updated_by INTEGER, updated_at TEXT NOT NULL, PRIMARY KEY (workspace_id, conversation_id)
-  );
-  INSERT INTO whatsapp_thread_meta VALUES(1,'thread-9','Migrated label',0,NULL,'2026-12-14');`);
+  db.exec(`INSERT INTO whatsapp_thread_meta(workspace_id,conversation_id,assignee,assignee_member_id,human_takeover,updated_by,updated_at)
+    VALUES(1,'thread-9','Migrated label',NULL,0,NULL,'2026-12-14');`);
   const upstreamCalls = [];
   let replyHandler = (_url, opts) => Response.json({
     ok: true, conversationId: 'thread-9', mode: JSON.parse(opts.body).mode,

@@ -81,8 +81,8 @@ test('Cycle14 372/373/374/382: scheduler atka nahi, nakami published nahi, varia
     VALUES (1,?,?,'copy_paste','connected account nahi hai, copy-paste mode')`).run(id, `${today} 00:00`);
   const env = { BULKPUBLISH_API_KEY: 'k', BULKPUBLISH_OWNER_USER_ID: '1' };
   assert.strictEqual(duePosts(d, env).length, 0, 'guard fail ho to dobara queue nahi');
-  d.prepare(`INSERT INTO social_connections (workspace_id,provider,platform,handle,status)
-    VALUES (1,'bulkpublish','Instagram','@pixel','connected')`).run();
+  d.prepare(`INSERT INTO social_connections (workspace_id,connected_by,provider,platform,handle,status)
+    VALUES (1,1,'bulkpublish','Instagram','@pixel','connected')`).run();
   assert.strictEqual(duePosts(d, env).length, 1, 'account connect hotay hi post due hai, edit lazmi nahi');
   // Failed 3 dafa, phir edit: dobara due
   d.prepare("DELETE FROM publish_queue WHERE post_id = ?").run(id);

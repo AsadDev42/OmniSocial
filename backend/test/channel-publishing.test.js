@@ -35,9 +35,9 @@ async function fixture(t) {
   }
   db.exec(`INSERT INTO workspace_members (workspace_id,user_id,email,role,status)
     VALUES (2,1,'owner@example.invalid','owner','active');
-    INSERT INTO social_connections (workspace_id,platform,handle,status,external_account_id)
-    VALUES (1,'Instagram','@first','connected','71'),(1,'Instagram','@second','connected','72'),
-           (2,'Instagram','@FIRST','connected','71'),(1,'Instagram','@pending','pending','');
+    INSERT INTO social_connections (workspace_id,connected_by,platform,handle,status,external_account_id)
+    VALUES (1,1,'Instagram','@first','connected','71'),(1,1,'Instagram','@second','connected','72'),
+           (2,1,'Instagram','@FIRST','connected','71'),(1,1,'Instagram','@pending','pending','');
   `);
   let base = await listen(http.createServer(createApp(db, {jwtSecret:key})));
   const req = async (path, body, uid = 1, method = body === undefined ? 'GET' : 'POST') => {

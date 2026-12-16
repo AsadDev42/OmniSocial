@@ -9,10 +9,13 @@ const { MIGRATIONS, openDb } = require('../src/db');
 
 test('snapshot command preserves committed WAL data and refuses to replace an output', t => {
   const dir = fs.mkdtempSync(path.join(tmpdir(), 'omni-snapshot-test-'));
-  t.after(() => fs.rmSync(dir, {recursive:true, force:true}));
   const source = path.join(dir, 'owner.sqlite'), out = path.join(dir, 'safe copy.sqlite');
-  const input = openDb(source);
-  t.after(() => input.close());
+  let input;
+  t.after(() => {
+    try { input?.close(); } catch { /* already closed */ }
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  input = openDb(source);
   input.exec('PRAGMA wal_autocheckpoint=0');
   const user = input.prepare("INSERT INTO users(email,password_hash,name) VALUES('synthetic@example.invalid','dummy','Fixture')").run();
   const post = input.prepare("INSERT INTO posts(user_id,platform,text) VALUES (?,'YouTube',?)");

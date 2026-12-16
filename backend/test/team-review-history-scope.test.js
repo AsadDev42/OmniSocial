@@ -37,6 +37,7 @@ test('Team client history belongs to active roles, including list and share expo
   const server = createApp(db,{jwtSecret:secret,whatsappInboxEnv:{}}).listen(0,'127.0.0.1');
   await once(server,'listening');
   t.after(async () => {
+    server.closeAllConnections?.();
     await new Promise(resolve=>server.close(resolve));
     db.close();
   });
@@ -120,10 +121,19 @@ test('Team client history belongs to active roles, including list and share expo
 
 test('migration retains ambiguous old links and feedback, without guessing scope or blocking a replacement', async t => {
   const folder=mkdtempSync(path.join(tmpdir(),'omni-review-scope-'));
-  t.after(()=>rmSync(folder,{recursive:true,force:true}));
+  let original, db, server;
+  t.after(async () => {
+    if (server) {
+      server.closeAllConnections?.();
+      await new Promise(resolve => server.close(resolve));
+    }
+    try { db?.close(); } catch { /* already closed */ }
+    try { original?.close(); } catch { /* already closed */ }
+    rmSync(folder, { recursive: true, force: true });
+  });
   const file=path.join(folder,'legacy.sqlite');
   const beforeScope=MIGRATIONS.findIndex(sql=>sql.includes('ADD COLUMN review_scope'));
-  const original=historicalDb(file,beforeScope);
+  original=historicalDb(file,beforeScope);
   original.exec(`
     INSERT INTO users(id,email,password_hash) VALUES (1,'former@example.invalid','fixture');
     INSERT INTO posts(id,user_id,platform,text,status) VALUES (1,1,'Instagram','Only the current post','draft');
@@ -134,11 +144,11 @@ test('migration retains ambiguous old links and feedback, without guessing scope
   for(let n=1;n<20;n++)oldLink.run(createHash('sha256').update(raw+n).digest('hex'));
   original.prepare("INSERT INTO share_comments(share_id,body,decision) VALUES (1,'Ambiguous archived review','comment')").run();
   original.close();
-  const db=openDb(file);
+  original=null;
+  db=openDb(file);
   const secret='loopback-legacy-scope-fixture';
-  const server=createApp(db,{jwtSecret:secret,whatsappInboxEnv:{}}).listen(0,'127.0.0.1');
+  server=createApp(db,{jwtSecret:secret,whatsappInboxEnv:{}}).listen(0,'127.0.0.1');
   await once(server,'listening');
-  t.after(async()=>{await new Promise(resolve=>server.close(resolve));db.close();});
   const base='http://127.0.0.1:'+server.address().port+'/api/';
   const oldView=await fetch(base+'share/'+raw);
   assert.equal(oldView.status,404);
