@@ -27,7 +27,7 @@ const listener = app.listen(0,'127.0.0.1',async()=>{
       body:JSON.stringify({name:'Synthetic Analytics',email,password:'analytics-synthetic123'}),
     });
     if(result.status!==201)throw new Error('Synthetic registration failed '+result.status);
-    const {user,token}=await result.json();
+    const {user}=await result.json();
     const workspace=db.prepare('SELECT id FROM workspaces WHERE owner_id=?').get(user.id).id;
     const handles=JSON.parse(process.env.ANALYTICS_HANDLES);
     const insert=db.prepare('INSERT INTO stats(user_id,platform,account,date,followers,reach,engagement,posts_count,source) VALUES(?,?,?,?,?,?,?,?,?)');
@@ -38,12 +38,12 @@ const listener = app.listen(0,'127.0.0.1',async()=>{
         insert.run(user.id,platform,handles[i],date,960000-i*123000-day*10,1100567,56896,21,'manual');
       }
     }
-    console.log('FIXTURE '+JSON.stringify({base,email,token,workspace}));
+    console.log('FIXTURE '+JSON.stringify({base,email}));
   } catch(error){console.error(error);process.exit(1);}
 });
 """
 
-env = {**os.environ, "ANALYTICS_HANDLES": json.dumps([HANDLE, LONG]), "OMNI_QUIET_LOG": "1", "NODE_USE_ENV_PROXY":"0"}
+env = {"PATH": os.environ["PATH"], "ANALYTICS_HANDLES": json.dumps([HANDLE, LONG]), "OMNI_QUIET_LOG": "1", "NODE_USE_ENV_PROXY":"0"}
 runner = subprocess.Popen(["node","-e",FIXTURE],cwd=ROOT,env=env,stdout=subprocess.PIPE,text=True)
 try:
     fixture = next((json.loads(line.removeprefix("FIXTURE ")) for line in runner.stdout if line.startswith("FIXTURE ")),None)
@@ -53,17 +53,32 @@ try:
         browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"),args=["--no-sandbox","--disable-dev-shm-usage"])
         for width in (320,390,1440):
             for theme in ("dark","light"):
-                context = browser.new_context(viewport={"width":width,"height":900},service_workers="block",accept_downloads=True)
-                auth = {key:fixture[key] for key in ("email","token")} | {"url":base}
-                context.add_init_script("localStorage.setItem('sm-backend',"+json.dumps(json.dumps(auth))+");"
-                                        "localStorage.setItem('sm-workspace-id',"+json.dumps(str(fixture["workspace"]))+");"
-                                        "localStorage.setItem('sm-theme',"+json.dumps(theme)+");")
-                context.route("**/*",lambda route:route.continue_() if urlsplit(route.request.url).netloc==urlsplit(base).netloc else route.abort())
+                context = browser.new_context(viewport={"width":width,"height":900},is_mobile=width<400,
+                                              has_touch=width<400,service_workers="block",accept_downloads=True)
+                context.add_init_script("if(window===window.top)localStorage.setItem('sm-theme',"+json.dumps(theme)+");")
+                external = []
+                def serve(route):
+                    if urlsplit(route.request.url).netloc==urlsplit(base).netloc:
+                        route.continue_()
+                    else:
+                        external.append(route.request.url)
+                        route.abort()
+                context.route("**/*",serve)
                 page=context.new_page()
                 page.goto(base+"/#settings")
+                page.locator("#be-url").fill(base)
+                page.locator("#be-email").fill(fixture["email"])
+                page.locator("#be-pass").fill("analytics-synthetic123")
+                with page.expect_response(lambda r: r.url.endswith("/api/auth/login") and r.request.method=="POST") as login:
+                    page.locator("#be-signin-btn").click()
+                    if page.locator("#ask-dialog").is_visible():
+                        page.locator("#ask-ok").click()
+                assert login.value.ok
                 download=page.get_by_role("button",name="Download server data",exact=True)
                 expect(download).to_have_count(1)
-                download.click()
+                with page.expect_response(lambda r: urlsplit(r.url).path=="/api/sync" and r.request.method=="GET") as synced:
+                    download.click()
+                assert synced.value.ok
                 expect(page.locator("#ask-msg")).to_contain_text("28 analytics records")
                 page.locator("#ask-ok").click()
                 page.wait_for_function("JSON.parse(localStorage.getItem('sm-stats') || '[]').length === 28")
@@ -76,6 +91,36 @@ try:
                 card.press("Space")
                 expect(card).to_be_focused()
                 expect(section.locator("#an-detail")).to_contain_text(LONG)
+                expect(section.locator("#an-evidence")).to_contain_text("14 manual records")
+                expect(section.locator("#stats .item")).to_have_count(14)
+                chart=section.locator("#an-detail .chart")
+                chart.scroll_into_view_if_needed()
+                geometry=chart.evaluate("""el=>{
+                    const cols=[...el.querySelectorAll('.col')];
+                    const labels=cols.map(c=>c.querySelector('.v').getBoundingClientRect());
+                    const dates=cols.map(c=>c.querySelector('.k').getBoundingClientRect());
+                    return {minCol:Math.min(...cols.map(c=>c.getBoundingClientRect().width)),
+                        points:labels.length, splitDates:dates.filter(r=>r.height>30).length,
+                        overlapping:labels.slice(1).filter((l,i)=>l.left<labels[i].right-1).length,
+                        width:el.clientWidth, contents:el.scrollWidth};
+                }""")
+                assert geometry["points"]==14 and geometry["minCol"]>=32 and not geometry["splitDates"] and not geometry["overlapping"],geometry
+                if width<400:
+                    assert geometry["contents"]>geometry["width"],geometry
+                    chart.focus()
+                    expect(chart).to_be_focused()
+                    nudge_chart=chart.evaluate("el=>el.scrollLeft")
+                    page.keyboard.press("ArrowRight")
+                    page.wait_for_function("n=>document.querySelector('#an-detail .chart').scrollLeft>n",arg=nudge_chart)
+                with page.expect_download() as result:
+                    section.get_by_role("button",name="Export CSV (14)",exact=True).click()
+                with Path(result.value.path()).open(encoding="utf-8-sig",newline="") as file:
+                    scoped=list(csv.DictReader(file))
+                assert [(row["account"],row["followers"],row["source"]) for row in scoped]==[
+                    (LONG,str(960000-123000-day*10),"manual") for day in range(1,15)],scoped
+                card.press("Enter")
+                expect(card).to_be_focused()
+                expect(section.locator("#stats .item")).to_have_count(28)
                 dims=page.evaluate("""() => {
                   const s=document.querySelector('#s-analytics'), cmp=s.querySelector('#an-compare');
                   const width=document.documentElement.clientWidth;
@@ -85,9 +130,9 @@ try:
                   }).slice(0,12).map(el=>[el.tagName,el.id,el.className,Math.round(el.getBoundingClientRect().right)]);
                   return {viewport:width,page:document.documentElement.scrollWidth,comparison:cmp.clientWidth,table:cmp.scrollWidth,outside};
                 }""")
-                print(width,theme,dims,flush=True)
+                print(width,theme,dims,geometry,"Exact CSV 14/14; 28 after reset",flush=True)
                 assert dims["page"] <= width and not dims["outside"],dims
-                comparison = section.get_by_role("region",name="Platform comparison",exact=True)
+                comparison = section.get_by_role("region",name="Compare accounts",exact=True)
                 expect(comparison).to_be_visible()
                 expect(section.get_by_text("Scroll sideways if more metrics are offscreen.",exact=True)).to_be_visible()
                 if width<400:
@@ -117,6 +162,7 @@ try:
                 with Path(result.value.path()).open(encoding="utf-8-sig",newline="") as file:
                     exported=list(csv.DictReader(file))
                 assert len(exported)==14 and all(row["account"]==LONG and row["source"]=="manual" for row in exported),exported
+                assert not external,external
                 context.close()
         browser.close()
 finally:

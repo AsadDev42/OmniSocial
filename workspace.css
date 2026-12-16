@@ -399,3 +399,83 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
  #s-team .team-online-panel .row label{min-height:auto}
  #team-list .item{flex-wrap:wrap}
 }
+
+/* Analytics: shape the report first; keep contributions, raw records and
+   manual entry as separate jobs. Comparison has its own scrolling area. */
+#s-analytics .an-actions{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
+  gap:var(--space-3);min-inline-size:0
+}
+#s-analytics .pagehead .an-actions{justify-content:flex-end;flex:0 1 auto}
+#s-analytics .an-actions a.btn{text-decoration:none;display:inline-flex;align-items:center}
+#s-analytics :is(.an-actions,.an-filters) :is(button,input,select,a.btn){min-block-size:44px}
+#s-analytics .an-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1.15fr) minmax(0,1fr);gap:var(--space-3);margin-block-end:var(--space-4)}
+#s-analytics .an-filters label{
+  min-inline-size:0;display:grid;gap:var(--space-2);font-size:var(--text-sm);
+  color:var(--color-text-secondary);font-weight:var(--weight-medium)
+}
+#s-analytics .an-filters :is(input,select){width:100%;min-inline-size:0;max-inline-size:100%;font-weight:var(--weight-regular);text-overflow:ellipsis}
+#s-analytics .an-range{margin:0}
+#s-analytics .an-report-head{
+  display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-3);justify-content:space-between;
+  border-block-start:1px solid var(--color-border);margin-block-start:var(--space-4);
+  padding-block-start:var(--space-4)
+}
+#s-analytics .an-report-head a{display:inline-flex;align-items:center;min-block-size:44px;text-decoration:none}
+#s-analytics #an-history-title{scroll-margin-top:88px}
+#s-analytics #an-evidence{display:grid;gap:var(--space-1);overflow-wrap:anywhere}
+#s-analytics #an-evidence h2{font-size:var(--text-lg);font-weight:var(--weight-medium);margin:0}
+#s-analytics :is(#an-evidence,#an-totals) p{
+  margin:0;color:var(--color-text-secondary);font-size:var(--text-sm);line-height:1.5;grid-column:1/-1
+}
+#s-analytics #an-totals:not([hidden]){display:grid;gap:var(--space-2) var(--space-4);padding:var(--space-4) 0}
+#s-analytics #an-totals>div{padding-bottom:var(--space-2);min-inline-size:0;overflow-wrap:anywhere}
+#s-analytics #an-detail .an-detail{background:none;border:0;border-block-start:1px solid var(--color-border);border-radius:0;padding:var(--space-4) 0 0;margin:0}
+#s-analytics #an-detail .an-title{font-size:var(--text-md);font-weight:var(--weight-medium);margin:0}
+#s-analytics #an-detail .an-sub{margin-block:var(--space-1) 0;font-size:var(--text-sm)}
+#s-analytics .chart{
+  margin-top:var(--space-3);padding:var(--space-3);background:var(--color-bg);border:0;
+  overflow-x:auto;gap:var(--space-3);font-variant-numeric:tabular-nums
+}
+#s-analytics .chart .col{min-width:max-content}
+#s-analytics :is(#an-compare,.chart):focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
+#s-analytics #an-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));margin-block:var(--space-3)}
+#s-analytics #an-cards .an-card{display:flex;flex-direction:column;justify-content:flex-start;gap:var(--space-2)}
+#s-analytics .an-card :is(.big,.lbl-block,.mini,.spark){margin:0}
+#s-analytics .an-card .spark{width:100%;height:36px;align-self:flex-start;max-width:160px}
+#s-analytics #an-compare td:first-child{text-align:start;white-space:normal;overflow-wrap:anywhere;min-inline-size:12rem;max-inline-size:19rem}
+#s-analytics .analytics-workbench{scroll-margin-top:88px}
+#s-analytics .analytics-workbench.an-start:not(:has(#analytics-refresh-status:not([hidden]))),
+#s-analytics .analytics-workbench.an-start :is(.an-filters,.an-actions,.an-report-head){display:none}
+#s-analytics .an-ranking{list-style:none;padding:0;margin:var(--space-2) 0 0}
+#s-analytics .an-ranking li{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 7rem minmax(0,1fr);gap:var(--space-3);padding-block:var(--space-2);font-variant-numeric:tabular-nums}
+#s-analytics .an-ranking b{font-weight:var(--weight-medium);text-align:end}
+#s-analytics .an-ranking .bar{margin:0;height:var(--space-2);border-radius:var(--radius-sm)}
+#s-analytics .an-ranking li:first-child i{background:var(--color-accent)}
+#s-analytics .an-ranking .an-origin{font-size:var(--text-sm);text-align:end;color:var(--color-text-secondary)}
+#s-analytics .an-history .sectitle{margin-block-end:var(--space-1)}
+#s-analytics .an-history .resultcount{display:block;margin:0 0 var(--space-3)}
+#s-analytics .analytics-entry .row.row-end6{grid-template-columns:repeat(4,minmax(0,1fr))}
+#s-analytics .analytics-entry .row>div:nth-child(3){grid-column:span 2}
+#s-analytics .analytics-entry .row a{display:inline-flex;align-items:center;min-block-size:44px;color:var(--color-text-secondary)}
+@media(max-width:1100px){
+  #s-analytics .an-filters,#s-analytics .analytics-entry .row.row-end6{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:700px){
+  #s-analytics .pagehead .an-actions{width:100%;justify-content:flex-start}
+  #s-analytics .analytics-workbench{padding:var(--space-4)}
+  #s-analytics .analytics-workbench .an-actions>*{width:100%}
+  #s-analytics .an-range{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  #s-analytics .an-range .chipbtn{padding-inline:var(--space-1);font-size:var(--text-sm)}
+  #s-analytics .an-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #s-analytics .an-filters label:nth-child(-n+2){grid-column:1/-1}
+  #s-analytics .an-ranking li{grid-template-columns:minmax(0,1fr) fit-content(42%);gap:var(--space-1) var(--space-2)}
+  #s-analytics .an-ranking .bar{grid-area:3/1/4/3}
+  #s-analytics .an-ranking .an-origin{grid-column:1/-1;text-align:start}
+  #s-analytics #an-totals{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #s-analytics #an-totals .n{font-size:var(--text-xl)}
+}
+@media(max-width:440px){
+  #s-analytics .analytics-entry .row.row-end6{grid-template-columns:minmax(0,1fr)}
+  #s-analytics .analytics-entry .row>div:nth-child(3){grid-column:auto}
+}

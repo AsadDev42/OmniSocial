@@ -39,12 +39,14 @@ with sync_playwright() as playwright:
         card.press("Space")
         expect(card).to_have_attribute("aria-pressed", "true")
         expect(card).to_be_focused()
-        comparison = dashboard.locator("#an-compare button").filter(has_text=HANDLE)
-        expect(comparison).to_have_attribute("aria-pressed", "true")
-        comparison.focus()
-        comparison.press("Enter")
-        expect(comparison).to_have_attribute("aria-pressed", "false")
-        expect(comparison).to_be_focused()
+        comparison = dashboard.locator("#an-compare td").filter(has_text=HANDLE)
+        expect(comparison).to_contain_text("In report")
+        expect(dashboard.locator("#an-compare button")).to_have_count(0)
+        card.press("Enter")
+        expect(card).to_have_attribute("aria-pressed", "false")
+        expect(card).to_be_focused()
+        expect(comparison).not_to_contain_text("In report")
+        expect(dashboard.locator("#a-scope")).to_have_value("")
         sizes = page.evaluate("""() => {
             const compare = document.getElementById('an-compare');
             const edit = document.querySelector('#stats [data-act="editStat"]').getBoundingClientRect();
