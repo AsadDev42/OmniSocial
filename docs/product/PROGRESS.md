@@ -1,5 +1,15 @@
 # OmniSocial progress
 
+## Dec 16: Team cancellation cannot remove an accepted member
+
+- Team’s Cancel invitation uses the displayed pending revision. A racing acceptance or link replacement leaves the current membership and link untouched. This never calls the generic member removal action, including against an older backend.
+- API authorization, actual cancellation and replacement checks passed; two-width Chromium proved that joining while the dialog is open preserves the new Editor. No email was sent.
+
+## Dec 16: Backup and restore rehearsal for the hosted rollout
+
+- The backend operator CLI snapshots an explicitly selected SQLite file to a new private path without overwriting. It captures committed WAL data, verifies integrity and leaves the source untouched. The existing production-entry Carousel smoke now uses this same snapshot path with its scheduler off.
+- Tested using disposable databases only; no production database, credentials or nonlocal provider were used. A durable hosted volume and coordinated worker/runtime deployment remain separate.
+
 ## Dec 16: YouTube title is saved separately from description
 
 - Personal YouTube videos and Shorts can keep an explicit title through save, reopen, CSV/JSON and supported backend Sync. Upgrading SQLite adds an optional field without altering existing captions. Older sync snapshots cannot erase it; other sync sections still work.

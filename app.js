@@ -4138,7 +4138,7 @@ let loadSeq={connections:0,team:0,queue:0,merge:0}; /* Cycle 12 (338): purana ja
 // Cycle 11 (321): record mein code nahi, saaf Reply language likha ata hai
 const AUDIT_LABEL={
   "whatsapp.note_added":"Internal note added","whatsapp.note_removed":"Internal note removed",
-  "publishing.paused":"Publishing paused","publishing.resumed":"Publishing resumed","workspace.created":"Workspace created","workspace.renamed":"Workspace renamed","team.left":"Member left", /* Cycle 33 (823) */"team.invited":"Invitation created","team.joined":"Member joined","team.role_changed":"Role changed","team.removed":"Member removed","connection.started":"Connection started","connection.connected":"Account connected","connection.disconnected":"Account disconnected","connection.expired":"Token expired","connection.reconnect_needed":"Reconnect required","connection.refreshed":"Token refreshed","connection.refresh_failed":"Token could not be refreshed","connection.unverified":"Connection not confirmed","post.approved":"Post approved","post.changes_requested":"Changes requested","post.shared":"Share link created","post.share_approve":"Client approved","post.share_changes":"Client requested changes","post.share_comment":"Client commented"};
+  "publishing.paused":"Publishing paused","publishing.resumed":"Publishing resumed","workspace.created":"Workspace created","workspace.renamed":"Workspace renamed","team.left":"Member left", /* Cycle 33 (823) */"team.invited":"Invitation created","team.invite_canceled":"Invitation canceled","team.joined":"Member joined","team.role_changed":"Role changed","team.removed":"Member removed","connection.started":"Connection started","connection.connected":"Account connected","connection.disconnected":"Account disconnected","connection.expired":"Token expired","connection.reconnect_needed":"Reconnect required","connection.refreshed":"Token refreshed","connection.refresh_failed":"Token could not be refreshed","connection.unverified":"Connection not confirmed","post.approved":"Post approved","post.changes_requested":"Changes requested","post.shared":"Share link created","post.share_approve":"Client approved","post.share_changes":"Client requested changes","post.share_comment":"Client commented"};
 /* Cycle 13 (358): '@handle' aur 'handle' aik hi account hai */
 const normHandle=h=>String(h||"").trim().replace(/^@+/,"").normalize("NFC").toLowerCase(); /* Cycle 25 (663) */ /* Cycle 21 (558) */
 const connFor=(platform,handle)=>connections.find(c=>c.platform===platform&&normHandle(c.handle)===normHandle(handle));
@@ -5018,8 +5018,9 @@ function cachedInviteFor(member){
   return [...pendingInvites(),transientInvite].find(x=>x&&x.scope===scope&&x.workspace_id===Number(workspaceId)
     &&inviteEmail(x.email)===inviteEmail(member.email)&&x.revision===member.invite_revision&&!inviteExpired(x.expires_at))||null;
 }
-function dropPendingInvite(wsId,email){
-  const scope=inviteScope(),matches=x=>x?.scope===scope&&x.workspace_id===Number(wsId)&&inviteEmail(x.email)===inviteEmail(email);
+function dropPendingInvite(wsId,email,revision){
+  const scope=inviteScope(),matches=x=>x?.scope===scope&&x.workspace_id===Number(wsId)&&inviteEmail(x.email)===inviteEmail(email)
+    &&(revision===undefined||x.revision===revision);
   if(matches(transientInvite))transientInvite=null;
   try{sessionStorage.setItem(INVITE_LINKS_KEY,JSON.stringify(pendingInvites().filter(x=>!matches(x))));}catch(e){}
 }
@@ -5239,13 +5240,22 @@ async function removeMember(memberId,email,btn,isInvite){
   const target=teamMembers.find(m=>m.id===memberId);
   if(!target||!workspaceManager(workspaceId)||target.role==="owner"||
     target.role==="admin"&&workspaceRole(workspaceId)!=="owner")return toast("You cannot remove this member.");
+  if((isInvite&&target.status!=="invited")||(!isInvite&&target.status!=="active"))return toast("The member list changed. Refresh Team.");
+  const revision=target.invite_revision??null;
   if(!(await askConfirm(isInvite?email+": cancel the invitation? The link will stop working.":email+": remove from "+workspaceName(ws)+"? They will lose access. Their assigned posts will be unassigned, their workspace connections disconnected, and their share links revoked.",{safeDefault:true})))return;
   if(ws!==workspaceId||scope!==inviteScope()||!teamMembers.includes(target))return;
   if(btn)btn.disabled=true;
-  try{await beFetch("/api/workspaces/"+workspaceId+"/members/"+memberId,{method:"DELETE"});
-    if(isInvite)dropPendingInvite(ws,email);
+  try{
+    const path="/api/workspaces/"+ws+(isInvite?"/invitations/":"/members/")+memberId;
+    await beFetch(path,{method:"DELETE",...(isInvite?{body:JSON.stringify({revision})}:{})});
+    if(ws!==workspaceId||scope!==inviteScope())return;
+    if(isInvite)dropPendingInvite(ws,email,revision);
     await loadTeam();toast(isInvite?"Invitation canceled.":"Member removed.");
-  }catch(e){toast("Could not remove member: "+e.message);}
+  }catch(e){
+    if(ws!==workspaceId||scope!==inviteScope())return;
+    if(isInvite&&(e.status===409||e.status===404))await loadTeam();
+    if(ws===workspaceId&&scope===inviteScope())toast((isInvite?"Could not cancel invitation: ":"Could not remove member: ")+e.message);
+  }
   finally{if(btn)btn.disabled=false;}
 }
 

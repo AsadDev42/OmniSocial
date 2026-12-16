@@ -84,3 +84,7 @@ node --test test/analytics.test.js test/assignment.test.js test/carousel-deliver
 
 - **INBOX-03:** Exact-conversation internal notes persist on the real workspace backend and can be transferred across signed-in teammates. Synthetic thread proof only. Customer send, contact import, SLA, reporting and provider consent workflows are separate.
 - **INBOX-01/02:** Allowed-origin browser preflight reaches existing authenticated Assign, Take over and Reply API methods; no authorization change or outbound action was made. Live cross-channel inbox/automation remains separate.
+
+- **API-01:** The SQLite snapshot/restore rehearsal has a verified operator command. This closes the local check only, not real hosting, distributed storage or provider acceptance.
+
+- **TEAM-01:** Owner and Admin can cancel the confirmed pending invitation without deleting a teammate who just accepted, or invalidating a newer link. This is an invitation safety fix, not a hosted workspace or mail rollout.

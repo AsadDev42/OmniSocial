@@ -52,9 +52,25 @@ Before any existing hosted deployment, back up the SQLite database and verify mi
    must not see the manifest or originals. Restart the actual hosted service,
    sign in again, and compare slide order and downloaded bytes. Confirm the
    post stays Draft and requires a separate publication verification.
-5. **Prove a real restore.** Take a consistent SQLite snapshot using the
-   SQLite backup API or `VACUUM INTO`, not a raw copy of a live database.
-   Keep an encrypted off-host copy and protect the runtime secrets separately.
-   Restore into an isolated service, never over the running database, and
-   repeat the Viewer test. Document the rollback window and validated
-   restore steps before deploying to production.
+5. **Prove a real restore.** Stop all production worker processes before a
+   migration or change to the database file. Create a verified snapshot in a
+   private directory, using the explicit source path and a new destination:
+
+   ```sh
+   node scripts/snapshot-sqlite.cjs --source /srv/private/omnisocial.sqlite --out /srv/private/backups/before-rollout.sqlite
+   ```
+
+   The command includes committed SQLite WAL data, checks the copy, and refuses
+   to overwrite an existing destination. Run it from `backend/`. Use an
+   access-controlled filesystem that supports hard links (set private ACLs on
+   Windows). Do not use a public web directory or check snapshots into Git.
+   Keep an encrypted off-host copy and protect runtime secrets separately;
+   snapshots still contain private application data and are not encrypted by
+   this command.
+
+   To rehearse, use the same command with the snapshot as source and a separate,
+   new rehearsal path as output. Point only an isolated instance at that copy
+   with `OMNI_SCHEDULER_MODE=off`, no production provider/email credentials,
+   and rerun the Viewer test with synthetic data. Never restore over the running
+   database. After a real cutover, rollback to an old runtime requires restoring
+   its matching pre-upgrade snapshot; first account for any intervening writes.
