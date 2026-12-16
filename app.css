@@ -1,5 +1,4 @@
   *{box-sizing:border-box;margin:0}
-  :root{--card-radius:12px}
   b,strong{font-weight:var(--weight-semibold)}
   ::selection{background:var(--color-selection-bg);color:var(--color-selection-text)}
   .skip{position:absolute;left:var(--space-4);top:-48px;background:var(--button-primary-bg);color:var(--button-primary-text);padding:var(--space-3) var(--space-4);border-radius:var(--button-radius);z-index:60;text-decoration:none;font-weight:var(--weight-medium)}
@@ -101,6 +100,10 @@
 
   #toast{position:fixed;bottom:var(--space-6);left:50%;transform:translate(-50%,8px);background:var(--color-surface-raised);border:1px solid var(--color-border-strong);color:var(--color-text);font-size:var(--text-sm);padding:var(--space-3) var(--space-5);border-radius:var(--card-radius);opacity:0;visibility:hidden;pointer-events:none;transition:opacity var(--duration-base) var(--ease),transform var(--duration-base) var(--ease),visibility var(--duration-base) var(--ease);z-index:50;box-shadow:var(--shadow-float)}
   #toast.show{opacity:1;visibility:visible;transform:translate(-50%,0)}
+  @media(min-width:761px){
+    #toast{left:auto;right:var(--space-6);transform:translateY(8px);max-width:min(28rem,calc(100vw - 48px))}
+    #toast.show{transform:translateY(0)}
+  }
   @media(max-width:900px){.dash,.composer{grid-template-columns:1fr;gap:var(--space-6)}}
   @media(max-width:760px){
     body{flex-direction:column}
@@ -314,7 +317,7 @@
   input,select{border-radius:var(--radius-control)}
   textarea{border-radius:var(--radius-control);padding:var(--space-3) var(--space-4)}
   .toolbar select{border-radius:var(--radius-control);padding-inline-start:var(--space-3)}
-  .composer .side{background:var(--card-bg);border:1px solid var(--color-border);border-radius:var(--card-radius);padding:var(--space-5)}
+  .composer .side{background:transparent;border:0;border-radius:0;padding:0}
   .composer .side .field:last-child{margin-bottom:0}
   #pv-tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%;padding-bottom:var(--space-1)}
   #pv-tabs::-webkit-scrollbar{display:none}
@@ -910,7 +913,7 @@ h1,.pagetitle,.sectitle{font-weight:var(--weight-medium)}
 .section :is(input,select,textarea):not([type=checkbox],[type=radio],[type=range]){background-color:var(--studio-control)}
 .section :is(input,select,textarea):not([type=checkbox],[type=radio],[type=range]):disabled{background-color:var(--color-surface-raised)}
 .section label.flabel,.section span.flabel{color:var(--color-text);font-weight:var(--weight-medium)}
-.section .toolbar{padding:var(--space-2);border:1px solid var(--studio-rule);border-radius:calc(var(--radius-control) + var(--space-2));background-color:var(--color-surface)}
+.section .toolbar{padding:0;border:0;border-radius:0;background-color:transparent}
 .section .toolbar > *{max-inline-size:100%}
 .section .strip .n{font-weight:var(--weight-medium)}
 .section .strip > div{border-radius:var(--card-radius)}
@@ -919,7 +922,7 @@ h1,.pagetitle,.sectitle{font-weight:var(--weight-medium)}
 #s-dashboard .onboard li{display:flex;flex-direction:column;align-items:flex-start;row-gap:var(--space-3)}
 #s-dashboard .onboard li .step{flex:1}
 #s-composer .composer{gap:var(--space-6)}
-#s-composer .composer > .side{padding:var(--studio-panel-pad)}
+#s-composer .composer > .side{padding:0;border:0;background:transparent;box-shadow:none}
 #s-composer .composer-tools[open]{padding-block-end:var(--space-2)}
 #s-calendar .cal .day{background:var(--color-surface)}
 #s-calendar .cal .day.blank{background:transparent}
