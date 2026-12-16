@@ -56,7 +56,7 @@ with sync_playwright() as pw:
   p.keyboard.press('Tab');expect(L('#cmd').get_by_role('button',name='Close search')).to_be_focused()
   p.keyboard.press('Shift+Tab');expect(L('#cmd-input')).to_be_focused()
   p.keyboard.insert_text('zzzz-no-fixture-match')
-  expect(L('#cmd-status')).to_have_text('No results.')
+  expect(L('#cmd-status')).to_have_text('No results')
   assert L('#cmd-input').get_attribute('aria-activedescendant') is None
   p.keyboard.press('Escape');expect(L('#cmd')).not_to_be_visible()
   expect(L('#cmd-open')).to_be_focused()

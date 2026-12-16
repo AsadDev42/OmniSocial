@@ -54,7 +54,8 @@ def exercise(browser, origin, width):
         return request_route.continue_()
 
     page.route("**/*", route)
-    page.route_web_socket("**/*", lambda socket: socket.close())
+    # Keep the socket in Playwright. Closing it inside this sync callback deadlocks the driver.
+    page.route_web_socket("**/*", lambda socket: None)
     page.on("pageerror", lambda error: errors.append(str(error)))
 
     try:

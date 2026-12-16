@@ -51,3 +51,60 @@ The middle column describes the scope present in source, including earlier relea
 | UX-01 | Search, grouped navigation, themes and offline shell | Device and assistive technology review, full role and localization coverage |
 
 Voice, calls and audio generation remain paused by owner decision. No real provider messages, customer outreach, advertising spend or live social posts were authorized for QA.
+
+## Verification evidence for [PR #110](https://github.com/AsadDev42/OmniSocial/pull/110)
+
+- **Product journeys.** 42 selected Python QA scripts passed across the review, including reruns after repair. This is a selection from the repository. Tests used synthetic records and locally built assets. The final r179 release check exercised the website handoff, service worker with 74 cached resources, draft reload, editing, filtered CSV, backup and offline reload at 390 and 1440 px. The design script checked 22 routes at five widths in light and dark themes. Search covered all 17 workspace destinations at 390 and 1440 px.
+- **Technical checks.** 566 backend tests passed on local Node 24. SQLite restart, backup and restore preserved original slide bytes and order. The companion build, 205 companion tests and smoke suite passed. The identity check matched 13 assets across 15 pages and two manifests. Strict OpenSpec validation passed for 157 items. [GitHub Actions](https://github.com/AsadDev42/OmniSocial/actions/runs/49834031094) checked the application changes on Node 22.13 and 24.
+- **Corrections during review.** Older scripts assumed starter accounts or skipped planner selection, expected outdated labels, or used inactive browser tabs for touch input. Assignment checks now start a disposable SQLite service by default with a synthetic connected channel. Companion navigation uses a mocked socket. Slow parallel runs were repeated without the batch time limit. No external account credentials or real provider receipts were used.
+- **Limits.** The current matrix does not establish multi-provider production readiness. Reproduce hosted behavior with authorized test workspaces, channels, provider receipts and retention checks before advertising it. The next product checks are per-account delivery recovery, a consent-bound form handoff and Inbox assignment across real authorized sessions.
+
+### Reproduce the selected scripts
+
+Install the locked backend and companion dependencies, build the companion and set CHROMIUM_PATH to your Chromium executable. Run from the repository root with Python Playwright and the test dependencies installed. The fixture servers bind to loopback.
+
+```sh
+set -e
+python3 scripts/qa_account_lifecycle.py
+python3 scripts/qa_ai_draft_boundary.py
+python3 scripts/qa_analytics_account_subset.py
+python3 scripts/qa_analytics_custom_dates.py
+python3 scripts/qa_approved_identity.py
+python3 scripts/qa_assignment_journey.py
+python3 scripts/qa_available_account_platforms.py
+python3 scripts/qa_backup_restore_conflicts.py
+python3 scripts/qa_calendar_feed_grid.py
+python3 scripts/qa_campaign_save.py
+python3 scripts/qa_channel_publishing.py
+python3 scripts/qa_competitor_handoff.py
+python3 scripts/qa_contacts_csv_commit.py
+python3 scripts/qa_csv_handoff.py
+python3 scripts/qa_design_system.py
+python3 scripts/qa_homepage_first_proof.py
+python3 scripts/qa_hosted_carousel_originals.py
+python3 scripts/qa_inbox_navigation.py
+python3 scripts/qa_keyboard_accessibility.py
+python3 scripts/qa_library_carousel.py
+python3 scripts/qa_manual_inbox_filters.py
+python3 scripts/qa_marketing_metadata.py
+python3 scripts/qa_mobile_navigation.py
+python3 scripts/qa_outreach_opt_out.py
+python3 scripts/qa_posting_time_review.py
+python3 scripts/qa_public_handoff.py
+python3 scripts/qa_publishing_handoff_modes.py
+python3 scripts/qa_release_candidate.py
+python3 scripts/qa_revamp_journey.py
+python3 scripts/qa_shared_whatsapp_team_notes.py
+python3 scripts/qa_site_lead_boundary.py
+python3 scripts/qa_site_project_zip.py
+python3 scripts/qa_team_review_decisions.py
+python3 scripts/qa_team_workspace_switch.py
+python3 scripts/qa_user_journeys.py
+python3 scripts/qa_website_platforms.py
+python3 scripts/qa_whatsapp_companion_identity.py
+python3 scripts/qa_whatsapp_customer_window.py
+python3 scripts/qa_whatsapp_in_app_inbox.py
+python3 scripts/qa_whatsapp_local_drafts.py
+python3 scripts/qa_workspace_options.py
+python3 scripts/qa_workspace_roles.py
+```

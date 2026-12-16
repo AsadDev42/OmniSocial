@@ -2,8 +2,25 @@ from playwright.sync_api import sync_playwright,expect
 from pathlib import Path
 from urllib.parse import urlparse
 from urllib.request import Request,urlopen
-import json, os
-root=Path(__file__).resolve().parents[1]; URL='http://127.0.0.1:'+os.environ.get('QA_ASSIGNMENT_PORT','8829')+'/'
+import atexit, json, os, subprocess
+root=Path(__file__).resolve().parents[1]
+port = os.getenv('QA_ASSIGNMENT_PORT')
+if not port:
+ server = subprocess.Popen(['node', '-e', """
+ const {createApp}=require('./backend/src/app'), {openDb}=require('./backend/src/db');
+ const db=openDb(':memory:');
+ db.exec("CREATE TRIGGER fixture_channel AFTER INSERT ON workspaces BEGIN INSERT INTO social_connections(workspace_id,provider,platform,handle,status) VALUES(NEW.id,'bulkpublish','Instagram','@assignment_fixture','connected'); END");
+ const app=createApp(db, {registrationOpen:true,
+   jwtSecret:require('node:crypto').randomBytes(32).toString('hex')});
+ const server=app.listen(0,'127.0.0.1',()=>console.log(server.address().port));
+ """], cwd=root, stdout=subprocess.PIPE, text=True)
+ def cleanup():
+  server.terminate()
+  server.wait(timeout=10)
+ atexit.register(cleanup)
+ port=server.stdout.readline().strip()
+ assert port.isdigit(), 'Failed to start the disposable assignment fixture'
+URL='http://127.0.0.1:'+port+'/'
 def rpc(method,path,data=None,token=None):
  h={'Content-Type':'application/json'}
  if token:h['Authorization']='Bearer '+token
@@ -23,8 +40,9 @@ with sync_playwright() as pw:
    if e!=pending:rpc('POST',f'workspaces/{ws}/accept',{'token':inv['invite_token']},m if e==active else v)
   denied=[]; mutations=[]
   def ctx(t,email):
-   c=b.new_context(viewport={'width':w,'height':930},is_mobile=w==390,has_touch=w==390,service_workers='block');c.set_default_timeout(5000)
-   c.add_init_script('if(!localStorage.getItem("sm-backend"))localStorage.setItem("sm-backend",'+repr(json.dumps(dict(url=URL.rstrip('/'),token=t,email=email)))+');')
+   c=b.new_context(viewport={'width':w,'height':930},is_mobile=w==390,has_touch=w==390,service_workers='block');c.set_default_timeout(10000)
+   c.add_init_script('if(window===top&&!localStorage.getItem("sm-backend"))localStorage.setItem("sm-backend",'+repr(json.dumps(dict(url=URL.rstrip('/'),token=t,email=email)))+');')
+   c.add_init_script("if(window===top)localStorage.setItem('sm-workspace-id', '"+str(ws)+"')")
    def route(r):
     u=urlparse(r.request.url)
     if u.netloc!=urlparse(URL).netloc:denied.append(u.geturl());return r.abort()
