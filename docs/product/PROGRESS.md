@@ -1,5 +1,10 @@
 # OmniSocial progress
 
+## Dec 16: Composer shows when an attachment is still saving
+
+- Choosing a device file now shows a visible save state and prevents adding or updating a post before its device attachment and draft references are saved. Existing attachment and caption stay while saving. A storage refusal leaves the earlier saved record intact and does not pretend success.
+- Confirmed the race with a real delayed/failing browser-storage transaction. Then updated older QA setup to test the genuine archived SQLite schema, wait for actual MCP output instead of killing slow subprocesses and assert actual Manual order behavior. No production data, provider or design assets changed.
+
 ## Dec 16: Shared WhatsApp notes and consistent companion identity
 
 - Internal notes are saved to the workspace’s exact WhatsApp conversation. Editors and managers can hand off notes without sending them to a customer; a lost response can be retried without duplicates. Older private browser notes are not moved to the server. Authorized teammate access, removal and reload passed using two signed-in users at 390 and 1440px.

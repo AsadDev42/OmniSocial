@@ -2280,6 +2280,7 @@ function personalDraftIsCurrent(draft){
   capturePersonalDraftConflict(draft);return false;
 }
 function loadLatestPersonalDraft(){
+  if(waitForDeviceAttachment())return;
   if(editId||collectComposerDraft().workspace)return;
   try{
     const raw=readPersonalDraftRaw(),draft=JSON.parse(raw||"null");
@@ -2387,6 +2388,7 @@ function applyComposerDraft(d){
 function switchComposerDraftScope(){
   const ws=document.getElementById("p-workspace");
   const target=ws.value,previous=ws.dataset.draftScope||"";
+  if(target!==previous&&waitForDeviceAttachment()){ws.value=previous;return;}
   if(editId){ws.dataset.draftScope=target;return;}
   if(target===previous)return;
   ws.value=previous;
@@ -2433,6 +2435,7 @@ function restoreStashOrClear(stash,{persist=true}={}){
 }
 async function openNewPost(){
   if(editId){
+    if(waitForDeviceAttachment())return;
     if(addPostBusy||savedComposerCaches.has(editId))
       return toast("Finish saving the current edit in Compose before starting a new post.");
     const editing=editId,from=currentSection,stash=preEditDraft;
@@ -2449,6 +2452,7 @@ async function openNewPost(){
   document.getElementById("p-text").focus();
 }
 function cancelEdit(){
+  if(waitForDeviceAttachment())return;
   const stash=preEditDraft;resetEditUI();
   const restored=restoreStashOrClear(stash);
   fieldError("");
@@ -2456,6 +2460,7 @@ function cancelEdit(){
   toast(restored?"Edit canceled. Your previous draft was restored.":"Edit canceled.");
 }
 async function discardComposerDraft(){
+  if(waitForDeviceAttachment())return;
   if(editId||!draftHasContent(collectComposerDraft()))return;
   if(!(await askConfirm("Discard this unsaved post? Posts already in your queue will not change.",{safeDefault:true})))return;
   const workspace=collectComposerDraft().workspace;
@@ -2507,6 +2512,11 @@ function renderAccountSelect(keep){
   sel.value=preserveBlank?"":missing?chosen:exact||(verified|| (saved.includes(remembered)?remembered:(saved.includes(defaultAccountFor(plat))?defaultAccountFor(plat):saved[0]||"")));
   paintComposerAccountHint();window.__queueTimeHint?.();
 }
+function waitForDeviceAttachment(){
+  if(!window.OmniComposerMedia?.isSavingDeviceAttachment?.())return false;
+  toast("Wait for the attachment to finish saving. You can keep editing the caption.");
+  return true;
+}
 function paintComposerReview(){
   const btn=document.getElementById("add-post-btn"),status=document.getElementById("p-status");
   if(!btn||!status)return;
@@ -2535,7 +2545,8 @@ function paintComposerReview(){
   const messageOnly=isMessageOnly(document.getElementById("p-platform").value);
   document.getElementById("wa-compose-next").hidden=!messageOnly;
   const locked=team&&!["owner","admin","editor"].includes(role);
-  btn.disabled=locked;
+  const savingAttachment=window.OmniComposerMedia?.isSavingDeviceAttachment?.();
+  btn.disabled=locked||!!savingAttachment;
   status.disabled=locked;
   for(const option of status.options)option.disabled=(messageOnly&&option.value!=="draft")||
     (newTeamCarousel&&option.value!=="draft")||
@@ -2549,7 +2560,7 @@ function paintComposerReview(){
   else wsHint.textContent=backend.token?"Personal posts are separate from shared workspaces.":"Sign in to use a team workspace. Until then, posts are personal.";
   const review=status.value==="review";
   const prior=editId?posts.find(p=>p.id===editId):null;
-  btn.textContent=messageOnly?"Save message draft":newTeamCarousel?"Save draft and add slides":editId&&(!review||prior?.status==="review")?"Save changes"
+  btn.textContent=savingAttachment?"Saving attachment…":messageOnly?"Save message draft":newTeamCarousel?"Save draft and add slides":editId&&(!review||prior?.status==="review")?"Save changes"
     :review?(team?"Submit for review":"Save for local review"):editId?"Save changes":"Add to queue";
   const hint=document.getElementById("p-assignee-hint");
   hint.textContent=team
@@ -2677,6 +2688,7 @@ async function addPost(){
   // Cycle 11 (319): duplicate confirm khula ho to doosra click doosri
   // post nahi banata
   if(addPostBusy)return;
+  if(waitForDeviceAttachment())return;
   if(checkingMediaRevision===mediaRevision)return toast("Wait for the attached file to finish checking before saving.");
   addPostBusy=true;
   try{await addPostInner();}finally{addPostBusy=false;}
@@ -2996,6 +3008,7 @@ function verifyCsvEdit(){
   return false;
 }
 async function editPost(id,{fromCsvReview=false}={}){
+  if(waitForDeviceAttachment())return;
   let p=posts.find(x=>x.id===id);
   if(fromCsvReview){
     const issue=csvOpenIssue(p);
@@ -7130,6 +7143,7 @@ function paintComposerMedia(value){
     :!value&&draftMediaNeedsReattach?"Your previous attachment was not restored. Reattach it or add a media link.":"";
 }
 function removeComposerMedia(){
+  if(waitForDeviceAttachment())return;
   const missing=draftMediaNeedsReattach&&!document.getElementById("p-media").value;
   mediaRevision++;localMediaName="";draftMediaNeedsReattach=false;
   const link=document.getElementById("p-media");

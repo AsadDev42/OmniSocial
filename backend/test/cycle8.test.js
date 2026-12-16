@@ -170,19 +170,13 @@ test('Cycle8 229/230: MCP viewer ko email chhupi, result likhna band', async () 
   const post = d.prepare(`INSERT INTO posts (user_id,platform,text,status,workspace_id,author_id)
     VALUES (1,'Instagram','hi','posted',1,1)`).run();
   d.close();
-  const out = await new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [path.join(__dirname, '..', 'mcp-server.js')], {
-      env: { ...process.env, DATABASE_PATH: file, OMNI_USER_ID: '2' },
-    });
-    let buf = '';
-    child.stdout.on('data', (c) => { buf += c; });
-    child.on('error', reject);
-    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call',
-      params: { name: 'list_team_members', arguments: { workspace_id: 1 } } }) + '\n');
-    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call',
-      params: { name: 'update_post_result', arguments: { id: Number(post.lastInsertRowid), reach: 10 } } }) + '\n');
-    setTimeout(() => { if(child.exitCode!==null||child.signalCode!==null)return resolve(buf); child.once("close",()=>resolve(buf)); child.kill(); }, 1200);
-  });
+  const {exchangeMcp}=require('./mcp-process-fixture');
+  const out=await exchangeMcp([
+    { jsonrpc: '2.0', id: 1, method: 'tools/call',
+      params: { name: 'list_team_members', arguments: { workspace_id: 1 } } },
+    { jsonrpc: '2.0', id: 2, method: 'tools/call',
+      params: { name: 'update_post_result', arguments: { id: Number(post.lastInsertRowid), reach: 10 } } }
+  ],{DATABASE_PATH:file,OMNI_USER_ID:'2'});
   assert.ok(out.includes('•••@x.com'), out);
   assert.ok(!out.includes('owner@x.com'), out);
   assert.ok(out.includes('result likhne ki ijazat nahi'), out);

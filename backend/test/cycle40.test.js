@@ -151,29 +151,23 @@ test('Cycle40 MCP: handle link, ordinal, noon, recycle, number, limit string', a
   const mdb = openDb(dbFile);
   const u = mdb.prepare("INSERT INTO users (email, password_hash, name) VALUES ('mcp40@x.com', 'x', 'MCP 40')").run();
   mdb.close();
-  const child = spawn(process.execPath, [path.join(root, 'backend', 'mcp-server.js')], {
-    env: { ...process.env, DATABASE_PATH: dbFile, OMNI_USER_ID: String(u.lastInsertRowid),
-      OMNI_QUIET_LOG: '1' },
-    stdio: ['pipe', 'pipe', 'pipe'],
-  });
-  const lines = [];
-  child.stdout.on('data', (d) => lines.push(String(d)));
-  child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call',
+  const {exchangeMcp}=require('./mcp-process-fixture');
+  const output=await exchangeMcp([
+    { jsonrpc: '2.0', id: 1, method: 'tools/call',
     params: { name: 'create_post', arguments: {
       platform: 'https://instagram.com/mcp40', text: 'mcp40',
       account: 'https://instagram.com/mcp40', date: '3rd Feb 2030',
       time: 'noon', timezone: 'Asia Karachi', recycle: 'every week',
       media: '[x](https://example.com/x.png)', post_type: 'carousel post',
       status: 'ready to post',
-    } } }) + '\n');
-  child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call',
-    params: { name: 'list_posts', arguments: { limit: '50', offset: '0' } } }) + '\n');
-  await new Promise((r) => setTimeout(r, 900));
-  child.kill();
-  const msgs = lines.join('').split('\n').filter(Boolean)
+    } } },
+    { jsonrpc: '2.0', id: 2, method: 'tools/call',
+    params: { name: 'list_posts', arguments: { limit: '50', offset: '0' } } }
+  ],{DATABASE_PATH:dbFile,OMNI_USER_ID:String(u.lastInsertRowid)});
+  const msgs = output.split('\n').filter(Boolean)
     .map((l) => { try { return JSON.parse(l); } catch { return null; } });
   const added = msgs.find((x) => x && x.id === 1);
-  assert.ok(added && !added.result.isError, lines.join(''));
+  assert.ok(added && !added.result.isError, output);
   const post = JSON.parse(added.result.content[0].text);
   assert.strictEqual(post.platform, 'Instagram');
   assert.strictEqual(post.account, '@mcp40');

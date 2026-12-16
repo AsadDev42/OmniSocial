@@ -170,20 +170,13 @@ test('Cycle10 280/281: MCP typo argument, notification aur batch saaf sambhalta 
   const d = openDb(file);
   d.prepare("INSERT INTO users (id,email,password_hash,name) VALUES (1,'owner@x.com','x','Owner')").run();
   d.close();
-  const out = await new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [path.join(__dirname, '..', 'mcp-server.js')], {
-      env: { ...process.env, DATABASE_PATH: file, OMNI_USER_ID: '1' },
-    });
-    let buf = '';
-    child.stdout.on('data', (c) => { buf += c; });
-    child.on('error', reject);
-    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
-    child.stdin.write(JSON.stringify([{ jsonrpc: '2.0', id: 9, method: 'ping' }]) + '\n');
-    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call',
-      params: { name: 'create_post', arguments: { platform: 'Instagram', text: 'hi', workspaceId: 1 } } }) + '\n');
-    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'ping' }) + '\n');
-    setTimeout(() => { if(child.exitCode!==null||child.signalCode!==null)return resolve(buf); child.once("close",()=>resolve(buf)); child.kill(); }, 1200);
-  });
+  const {exchangeMcp}=require('./mcp-process-fixture');
+  const out=await exchangeMcp([
+    {jsonrpc:'2.0',method:'notifications/initialized'},
+    [{jsonrpc:'2.0',id:9,method:'ping'}],
+    {jsonrpc:'2.0',id:2,method:'tools/call',params:{name:'create_post',arguments:{platform:'Instagram',text:'hi',workspaceId:1}}},
+    {jsonrpc:'2.0',id:3,method:'ping'},
+  ],{DATABASE_PATH:file,OMNI_USER_ID:'1'});
   const lines = out.trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
   assert.strictEqual(lines.length, 3, out);
   assert.strictEqual(lines[0].error.code, -32600);

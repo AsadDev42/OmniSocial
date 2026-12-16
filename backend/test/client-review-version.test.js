@@ -6,20 +6,20 @@ const { tmpdir } = require('node:os');
 const { createHash } = require('node:crypto');
 const { openDb, MIGRATIONS } = require('../src/db');
 const { createApp } = require('../src/app');
+const { historicalDb } = require('./historical-db-fixture');
 
 test('existing feedback links and comments survive the additive version migration', t => {
   const folder = mkdtempSync(path.join(tmpdir(), 'omni-review-'));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   const file = path.join(folder, 'story.sqlite');
-  const db = openDb(file);
+  const beforeReview=MIGRATIONS.findIndex(sql => sql.includes('ALTER TABLE share_links ADD COLUMN review_binding'));
+  assert.ok(beforeReview>0);
+  const db=historicalDb(file,beforeReview);
   db.prepare("INSERT INTO users (email,password_hash) VALUES ('fixture@example.invalid','fixture')").run();
   db.prepare("INSERT INTO posts (user_id,platform,text) VALUES (1,'Instagram','Legacy post')").run();
   db.prepare("INSERT INTO share_links (post_id,user_id,token_hash,expires_at,feedback_only) VALUES (1,1,?,'2090-01-01T00:00:00Z',1)")
     .run(createHash('sha256').update('fictional-legacy-link').digest('hex'));
   db.prepare("INSERT INTO share_comments (share_id,body,decision) VALUES (1,'Legacy feedback','comment')").run();
-  const beforeReview = MIGRATIONS.findIndex(sql => sql.includes('ALTER TABLE share_links ADD COLUMN review_binding'));
-  assert.ok(beforeReview > 0);
-  db.exec(`ALTER TABLE share_links DROP COLUMN review_binding; PRAGMA user_version = ${beforeReview};`);
   db.close();
   const opened = openDb(file);
   const link = opened.prepare('SELECT review_binding, feedback_only, post_id, revoked FROM share_links').get();
