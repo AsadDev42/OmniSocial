@@ -89,3 +89,6 @@ Use the [A–Z release sequence](REVAMP-ROADMAP.md) as the current phase orderin
 ### WhatsApp phone search
 
 Local phone matching verified. Check connected workspace results separately before marking provider coverage complete.
+
+### Consolidation after #109
+See [the capability review](MAIN-VERIFICATION.md) for all 21 tracks and separate acceptance steps. Cover the current first-use planner choice and an explicit test destination before exercising write, reload, export and offline use. Verify search independently from platform availability and provider access.

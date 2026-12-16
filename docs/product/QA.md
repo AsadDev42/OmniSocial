@@ -247,3 +247,12 @@ Run node scripts/qa_wa_phone.cjs from the repository root. Chrome 390 and 1440 p
 With CHROMIUM_PATH=/usr/bin/chromium, scripts/qa_whatsapp_local_drafts.py passed at 320, 390 and 1440 px. The full shell covered rejected storage, retained filters, retry, selection, reload, numeric search and keyboard opening. The isolated scripts/qa_wa_phone.cjs passed at 390 and 1440 px. No provider or hosted test ran.
 
 On the #109 baseline, scripts/qa_design_system.py passed across 22 routes, both themes and five widths from 320 to 1440 px. scripts/qa_approved_identity.py verified 13 assets, 15 pages and two manifests.
+
+### Main workspace checks after #109
+
+See the [release verification](MAIN-VERIFICATION.md) for limits and the remaining work by capability. The search check opens the actual command list, selects every destination with the keyboard and opens a titled draft. Run it from the repository root with CHROMIUM_PATH set to the local Chromium executable.
+
+- scripts/qa_workspace_options.py passed at 390 and 1440 px, including the distinct manual and WhatsApp Inbox paths.
+- scripts/qa_analytics_account_subset.py and scripts/qa_analytics_custom_dates.py passed at 320, 390 and 1440 px with disposable data. Same-task account picker reopening, date cancellation and scoped file contents were checked.
+- scripts/qa_contacts_csv_commit.py passed at 320, 390 and 1440 px, including denied storage and concurrent data. scripts/qa_site_project_zip.py passed at 390 and 1440 px with extracted page and funnel navigation.
+- scripts/qa_workspace_roles.py checked owner, admin, editor and viewer at 390 and 1440 px. The in-app WhatsApp and shared note scripts used local HTTP fixtures. No real provider messages were sent.

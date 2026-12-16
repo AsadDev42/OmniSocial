@@ -1,4 +1,6 @@
 # OmniSocial
+[Main workspace, verification and open requirements](docs/product/MAIN-VERIFICATION.md)
+
 
 Product scope, owner feedback, design rules and current QA: [Product handbook](docs/product/README.md).
 

@@ -626,7 +626,7 @@
     }
   }
 
-  function importCsvText(csvText) {
+  function importCsvText(csvText, beforeRead) {
     const rows = parseCsv(csvText);
     if (!rows.length) {
       const msg = "This CSV file is empty";
@@ -662,6 +662,9 @@
     let baseline;
     try { load(true, saved => { baseline = saved; }); }
     catch { return notImported("We couldn’t read your existing contacts. Reload and check your list before trying again."); }
+    if (beforeRead !== undefined && beforeRead !== baseline) {
+      return notImported("Your contact list changed while this file was being imported. Reload and review your contacts, then choose the CSV again.");
+    }
     if (contacts.length > MAX_CONTACTS) {
       return notImported("Your browser has more than 2,000 contacts. Back up your list before making any changes.");
     }
@@ -915,8 +918,14 @@
         notify(msg);
         return;
       }
+      let beforeRead;
+      try { beforeRead = localStorage.getItem(KEY); }
+      catch {
+        setImportStatus("Contacts not imported. Check that this browser allows storage, then choose the CSV again.");
+        return;
+      }
       const reader = new FileReader();
-      reader.addEventListener("load", () => importCsvText(String(reader.result || "")));
+      reader.addEventListener("load", () => importCsvText(String(reader.result || ""), beforeRead));
       reader.addEventListener("error", () => {
         const msg = "Couldn't read that CSV file";
         setImportStatus(msg);

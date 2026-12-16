@@ -43,7 +43,7 @@ with sync_playwright() as pw:
  for w in (1440,390):
   for role in ('owner','admin','editor','viewer'):
    c,p,nav,calls,other=setup(b,w,role);L=p.locator
-   expect(L('#team-status')).to_contain_text('Your role: '+role)
+   expect(L('#team-status')).to_contain_text('Your role: '+role.title())
    expect(L('#team-ws-select')).to_have_value('11')
    if role=='owner':
     expect(L('#ws-rename-btn')).to_be_visible();expect(L('#ws-delete-btn')).to_be_visible()
@@ -83,7 +83,7 @@ with sync_playwright() as pw:
     p.keyboard.press('Escape')
     expect(L('#readonly-post')).to_be_hidden()
    nav('team');L('#team-ws-select').select_option('22')
-   expect(L('#team-status')).to_contain_text('Your role: '+other)
+   expect(L('#team-status')).to_contain_text('Your role: '+other.title())
    if w>=761:nav('accounts')
    else:
     L('#more-open').click();L('#more-sheet').get_by_role('button',name='Accounts',exact=True).click()

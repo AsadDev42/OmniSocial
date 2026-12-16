@@ -103,3 +103,8 @@ Open WhatsApp and select an inbox. Paste a number with or without spaces, parent
 ### Find a local test conversation
 
 In WhatsApp, open the local workspace inbox and choose Add test conversation. Enter a formatted test number and a message. The saved conversation opens in All. After reloading and reopening the local inbox, type the digits without separators and press Enter on the result. If saving fails, check browser storage and repeat the prompts.
+
+### Main workspace search and recovery
+- Open Search workspace and enter a [task name](MAIN-VERIFICATION.md). Select the section with Enter. Inbox opens the manual log. WhatsApp inbox opens the separate companion route. Search for a saved YouTube title to reopen its draft.
+- In Analytics, cancel an account or date change and reopen the picker. Only applied values survive cancellation.
+- In Contacts, reload and review newer edits before retrying an interrupted CSV import. In Sites, use Download project ZIP for the full project and Download HTML for the current page.

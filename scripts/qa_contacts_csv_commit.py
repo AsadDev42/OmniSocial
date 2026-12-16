@@ -103,7 +103,10 @@ with sync_playwright() as pw:
                 }
                 return old;
               };
-              window.updateDuringImport = true;
+              // Arm only for the file event, after any unrelated background reads.
+              document.querySelector("#crm-import-file").addEventListener("change", () => {
+                window.updateDuringImport = true;
+              }, {capture:true, once:true});
             }""")
             upload()
             expect(status).to_contain_text("changed while")
