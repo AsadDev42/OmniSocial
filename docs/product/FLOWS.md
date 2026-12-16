@@ -28,6 +28,8 @@ Dec 15. Team shows shared workspace access before local assignments. An owner cr
 Dec 15. In a shared workspace select a destination before submitting for review. The owner can request changes with a note, the editor resubmits from Queue, and the owner approves. Both see one Ready post after reload. Incomplete posts can remain drafts. Queue and Compose require a destination to submit.
 Dec 15. A workspace manager opens Queue, chooses More and Share with client, confirms feedback-only access, then copies the one-time link. A guest can comment or approve without login. The manager still decides queue readiness. Revoke a link from Queue. If it expires during review, the next server check clears the post and asks for a new link.
 
+**Plan another post for a Calendar day.** Open a populated date → Queue → New post. Compose keeps the selected day. If a draft or edit is open, read the confirmation before using its date; an existing draft stays in its own workspace. The day is not inferred from a previously cleared filter. [QA evidence](QA-QUEUE-DAY-COMPOSE.md).
+
 ### PR #5 continuation: selection and recovery
 - Analytics: enter via the explicit local planner when signed out; choose an account by card or comparison row; keyboard selection stays on that control when results repaint. Record and export from the existing Analytics screen. Keep horizontal scrolling inside the comparison table, not the workspace.
 - Contacts: set stage or search → select from matching contacts only → clear filters to restore all records. A no-match result shows no editable contact.

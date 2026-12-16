@@ -7941,10 +7941,8 @@ function renderPreview(){
   const isImgMedia=activeMedia&&(/^data:image\//i.test(activeMedia)||(isBlobMedia&&slideState?.item?.kind!=="video"));
   const isVidMedia=activeMedia&&((/^data:video\//i.test(activeMedia)&&localMediaExtension(activeMedia))||(isBlobMedia&&slideState?.item?.kind==="video")||(/\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i.test(activeMedia)&&safeUrl(activeMedia).startsWith("https://")));
   const isRemoteImg=activeMedia&&/\.(png|jpe?g|gif|webp|avif)(\?|#|$)/i.test(activeMedia)&&safeUrl(activeMedia).startsWith("https://");
-  const showCarouselChrome=slideTotal>1||spec.isCarousel;
-  const dotTotal=slideTotal>1?slideTotal:3;
   const mediaOverlay=isImgMedia?(
-    showCarouselChrome?`<span class="pv-carousel-pill" aria-hidden="true">${slideIdx+1}/${dotTotal}</span>${slideTotal>1?'<span class="pv-carousel-nav"><button type="button" data-pv-slide-step="-1" aria-label="Previous slide">‹</button><button type="button" data-pv-slide-step="1" aria-label="Next slide">›</button></span>':""}<span class="pv-carousel-dots" aria-hidden="true">${Array.from({length:dotTotal},(_,i)=>`<i class="${i===slideIdx?"on":""}"${slideTotal>1?` data-pv-slide-dot="${i}"`:""}></i>`).join("")}</span>`:
+    slideTotal>1?`<span class="pv-carousel-pill" aria-hidden="true">${slideIdx+1}/${slideTotal}</span><span class="pv-carousel-nav"><button type="button" data-pv-slide-step="-1" aria-label="Previous slide">‹</button><button type="button" data-pv-slide-step="1" aria-label="Next slide">›</button></span><span class="pv-carousel-dots" aria-hidden="true">${Array.from({length:slideTotal},(_,i)=>`<i class="${i===slideIdx?"on":""}" data-pv-slide-dot="${i}"></i>`).join("")}</span>`:
     spec.slug==="youtube"&&!spec.isVertical?`<span class="pv-yt-badge" aria-hidden="true">${postType==="video"?"HD":"Video"}</span>`:
     spec.slug==="pinterest"?`<span class="pv-pin-badge" aria-hidden="true">Save</span>`:""
   ):"";
