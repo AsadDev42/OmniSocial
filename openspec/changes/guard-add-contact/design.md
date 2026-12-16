@@ -1,0 +1,1 @@
+Reuse saveManualSource to read the current Contacts list strictly, check capacity, and acknowledge only after saving. Apply the existing hint style and announce the inline failure beside Save contact. No schema, backend API, role, hosted sync, CSV, or read-path changes.

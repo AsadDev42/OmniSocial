@@ -847,8 +847,9 @@
           <datalist id="crm-campaign-list"></datalist>
           <datalist id="crm-funnel-list"></datalist>
           <div class="row mt3">
-            <button type="submit" class="btn">Save contact</button>
+            <button type="submit" class="btn" aria-describedby="crm-add-error">Save contact</button>
           </div>
+          <p class="hintline mt2" id="crm-add-error" role="alert" hidden></p>
         </form>
         <div class="toolbar">
           <input id="crm-search" type="search" placeholder="Search contacts, UTMs, or tags" aria-label="Search contacts">
@@ -912,6 +913,9 @@
 
     $("crm-add-form").addEventListener("submit", e => {
       e.preventDefault();
+      const error = $("crm-add-error");
+      error.hidden = true;
+      error.textContent = "";
       const name = $("crm-name").value.trim();
       const email = $("crm-email").value.trim();
       const phone = $("crm-phone").value.trim();
@@ -927,7 +931,7 @@
       }
       const stage = $("crm-stage").value || "lead";
       const tags = $("crm-tags").value.split(",").map(t => t.trim()).filter(Boolean);
-      upsert({
+      const result = saveManualSource({
         name: name || handle || email || phone,
         email,
         phone,
@@ -942,6 +946,17 @@
         funnelName: $("crm-funnel").value.trim(),
         tags
       });
+      if (!result.ok) {
+        const message = {
+          read: "We couldn’t read your contact list. Copy these details before reloading.",
+          capacity: "Your list can hold up to 2,000 contacts. Back up your contacts before removing an entry.",
+          quota: "Browser storage is full. Back up your data before freeing space, then try again.",
+          write: "Check that this browser allows storage, then try again."
+        };
+        error.hidden = false;
+        error.textContent = "Contact not saved. " + message[result.reason];
+        return;
+      }
       $("crm-add-form").reset();
       notify("Contact saved");
     });

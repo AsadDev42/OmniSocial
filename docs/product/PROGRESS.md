@@ -1,5 +1,10 @@
 # OmniSocial progress
 
+## Dec 16: Contacts preserves typed details until a save succeeds
+
+- Add contact now keeps typed details and shows an inline reason when browser storage cannot read or save them. At 2,000 contacts it refuses a new entry without dropping another contact; a match can still update the existing record.
+- Verified at 320/390/1440 in the local app, including retry, reload, existing cross-network identity behavior and the two manual source paths. This does not change hosted contacts or social delivery.
+
 ## Dec 16: Keep an older Accounts tab from replacing newer data
 
 - Edit and Delete stop when another tab saved a newer account or a relevant note while the existing tab was open. Reload and review before retrying. A failed linked-note write rolls back rather than leaving a half-deleted account.
