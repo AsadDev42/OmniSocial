@@ -1067,6 +1067,17 @@
     if (mediaInput && mediaInput.value.trim()) return;
     const saved = await idbGet(STORE_DRAFTS, DRAFT_SLIDES_KEY);
     if (!saved || !Array.isArray(saved.items) || !saved.items.length) return;
+    // A typed URL has an extra preview in IndexedDB. The saved Personal
+    // draft owns this field: replacing it with text must not reattach an
+    // older link on reload. Never discard a file or a carousel here.
+    const first = saved.items[0];
+    if (saved.items.length === 1 && first?.name === "Media" && !first.assetId &&
+        !first.storage && !first.mime && !/^(data|blob):/i.test(first.src)) {
+      try {
+        const draft = JSON.parse(readPersonalDraftRaw());
+        if (draft?.media === "" && !draft.mediaDropped && !draft.workspace) return;
+      } catch { /* Preserve the existing recovery path without a readable draft. */ }
+    }
     const stillCurrent = () => generation === draftRestoreGeneration && !isEditingQueuedPost()
       && !slides.length && !$("p-workspace")?.value && !(mediaInput && mediaInput.value.trim());
     if (!stillCurrent()) return;
