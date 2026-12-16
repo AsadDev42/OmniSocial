@@ -156,7 +156,8 @@
         title: `${p.platform || "Post"}${p.account ? " · " + p.account : ""}`,
         detail: caption,
         section: "queue",
-        filter: p.status === "review" ? "review" : ""
+        filter: p.status === "review" ? "review" : "ready",
+        postId: p.id
       });
     }
 
@@ -174,7 +175,8 @@
         meta: budget,
         title: `Approve spend: ${truncate(c.name || "Campaign", 56)}`,
         detail: [c.channel, c.objective].filter(Boolean).join(" · ") || "Awaiting owner spend approval",
-        section: "campaigns"
+        section: "campaigns",
+        tab: "ads"
       });
     }
 
@@ -209,7 +211,8 @@
         title: `${p.platform || "Post"}${p.workspace_name ? " · " + p.workspace_name : p.account ? " · " + p.account : ""}`,
         detail: caption,
         section: "queue",
-        filter: "review"
+        filter: "review",
+        postId: p.id
       });
     }
 
@@ -226,7 +229,8 @@
         meta: c.channel || "",
         title: truncate(who, 56),
         detail: detail || "New lead saved in Contacts",
-        section: "contacts"
+        section: "contacts",
+        contactId: c.id
       });
     }
 
@@ -255,6 +259,21 @@
       if (typeof clearQueueFilters === "function") clearQueueFilters(false);
       if (typeof saveQueueEntry === "function") saveQueueEntry();
       if (typeof setQueueFilter === "function") setQueueFilter(item.filter || "");
+      if (item.postId != null) {
+        const row = document.querySelector(`#posts [data-post-id="${CSS.escape(String(item.postId))}"]`);
+        if (row) {
+          row.scrollIntoView({ block: "center", behavior: "instant" });
+          const targetBtn = row.querySelector("button, a, input") || row;
+          if (targetBtn === row && targetBtn.tabIndex < 0) targetBtn.tabIndex = -1;
+          targetBtn.focus({ preventScroll: true });
+          return;
+        }
+      }
+    } else if (item.section === "campaigns" && item.tab) {
+      window.OmniCampaigns?.selectTab?.(item.tab);
+    } else if (item.section === "contacts" && item.contactId) {
+      window.OmniContacts?.openContact?.(item.contactId);
+      return;
     }
     const main = $("main");
     if (main) main.focus({ preventScroll: true });
@@ -555,19 +574,6 @@
       shortcutsBtn.setAttribute("aria-label", "Keyboard shortcuts (?)");
       shortcutsBtn.title = "Keyboard shortcuts (?)";
       shortcutsBtn.innerHTML = `${ICONS.keyboard}<span class="shell-util-label">Shortcuts</span>`;
-    }
-
-    const linksWrap = document.querySelector(".app-sidebar .sidefoot .shell-links");
-    if (linksWrap && !linksWrap.dataset.shellLinksHydrated) {
-      linksWrap.dataset.shellLinksHydrated = "1";
-      const anchors = [...linksWrap.querySelectorAll(":scope > a")];
-      for (let i = 1; i < anchors.length; i++) {
-        const sep = document.createElement("span");
-        sep.className = "shell-link-sep";
-        sep.setAttribute("aria-hidden", "true");
-        sep.textContent = "·";
-        linksWrap.insertBefore(sep, anchors[i]);
-      }
     }
   }
 

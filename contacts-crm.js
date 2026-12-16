@@ -241,6 +241,7 @@
       const raw = JSON.stringify(contacts.slice(0, MAX_CONTACTS));
       localStorage.setItem(KEY, raw);
       if (typeof window.recordBackupBaselineKey === "function") window.recordBackupBaselineKey(KEY, raw);
+      else window.recordBackupBaseline?.(KEY, raw);
       return true;
     } catch (error) {
       if (onError) onError(error);
@@ -395,9 +396,17 @@
       updatedAt: now,
       timeline: event ? [event] : [{ at: now, source: p.source || "Manual", text: "Added to Contacts" }]
     };
+    if (contacts.length >= MAX_CONTACTS) {
+      if (!opts.silent) notify("Contacts reached the " + MAX_CONTACTS.toLocaleString("en") + "-contact limit. Export and remove older entries first.");
+      return null;
+    }
     contacts.unshift(created);
     if (!opts.silent) {
-      if (!save()) { contacts.shift(); load(); render(); return null; }
+      if (!save()) {
+        contacts.shift();
+        render();
+        return null;
+      }
       selectedId = created.id;
       render();
     }
@@ -486,12 +495,37 @@
       }
     } catch {}
 
-    if (!save()) { load(); render(); return; }
+    try {
+      const waThreads = JSON.parse(localStorage.getItem("sm-wa-local-threads") || "[]");
+      if (Array.isArray(waThreads)) {
+        for (const t of waThreads) {
+          if (!t || (!t.customerName && !t.phone && !t.id)) continue;
+          scanned++;
+          const before = contacts.length;
+          upsert({
+            name: t.customerName || t.phone || t.id,
+            phone: t.phone || "",
+            channel: "WhatsApp Business",
+            source: "WhatsApp local inbox",
+            stage: "lead",
+            tags: ["whatsapp"],
+            note: "WhatsApp conversation" + (t.lastMessage ? ": " + String(t.lastMessage).slice(0, 180) : "")
+          }, { silent: true, skipLoad: true, dedupeTimeline: true });
+          if (contacts.length > before) imported++;
+        }
+      }
+    } catch {}
+
+    if (!save()) {
+      load();
+      render();
+      return;
+    }
     render();
-    if (!scanned) notify("Nothing in Outreach or Manual Inbox to sync yet");
+    if (!scanned) notify("Nothing in Outreach, Manual Inbox, or local WhatsApp to sync yet");
     else notify(imported
-      ? "Synced " + imported + " new " + (imported === 1 ? "contact" : "contacts") + " from Outreach and Manual Inbox"
-      : "Everything from Outreach and Manual Inbox is already in Contacts");
+      ? "Synced " + imported + " new " + (imported === 1 ? "contact" : "contacts") + " from workspace activity"
+      : "Everything from Outreach, Manual Inbox, and local WhatsApp is already in Contacts");
   }
 
   function stageInfo(id) {
@@ -511,6 +545,7 @@
     if (c.stage === target) return false;
     const wasOptedOut = Boolean(c.optedOut || c.stage === "opted_out");
     const now = new Date().toISOString();
+    const prevStage = c.stage, prevOpt = c.optedOut, prevTimeline = c.timeline, prevUpdated = c.updatedAt, prevSelected = selectedId;
     c.stage = target;
     c.optedOut = target === "opted_out";
     let noteText = "Moved to " + stageInfo(target).label;
@@ -525,7 +560,15 @@
     c.timeline = [{ at: now, source: noteSource, text: noteText }, ...(c.timeline || [])].slice(0, 100);
     c.updatedAt = now;
     selectedId = c.id;
-    if (!save()) { load(); render(); return false; }
+    if (!save()) {
+      c.stage = prevStage;
+      c.optedOut = prevOpt;
+      c.timeline = prevTimeline;
+      c.updatedAt = prevUpdated;
+      selectedId = prevSelected;
+      render();
+      return false;
+    }
     render();
     notify("Moved " + c.name + " to " + stageInfo(target).label);
     return true;
@@ -842,10 +885,16 @@
   }
 
   function openContact(id) {
-    if (id !== selectedId) {
-      selectedId = id;
-      render();
+    if (!id) return;
+    const match = contacts.find(c => c.id === id);
+    if (match) {
+      const searchEl = $("crm-search");
+      const stageEl = $("crm-stage-filter");
+      if (stageEl && stageEl.value && stageEl.value !== match.stage) stageEl.value = "";
+      if (searchEl && searchEl.value) searchEl.value = "";
     }
+    selectedId = id;
+    render();
     const title = $("crm-detail-title");
     if (!title) return;
     title.focus({ preventScroll: true });
@@ -1131,6 +1180,7 @@
       const c = contacts.find(x => x.id === selectedId);
       if (!c) return;
       if (e.target.closest("#crm-toggle-optout")) {
+        const prevOpt = c.optedOut, prevStage = c.stage, prevTimeline = c.timeline, prevUpdated = c.updatedAt;
         c.optedOut = !c.optedOut;
         c.stage = c.optedOut ? "opted_out" : "lead";
         const now = new Date().toISOString();
@@ -1139,7 +1189,11 @@
           ...(c.timeline || [])
         ].slice(0, 100);
         c.updatedAt = now;
-        if (!save()) { load(); render(); return; }
+        if (!save()) {
+          c.optedOut = prevOpt; c.stage = prevStage; c.timeline = prevTimeline; c.updatedAt = prevUpdated;
+          render();
+          return;
+        }
         render();
         notify(c.optedOut ? "Marked as opted out (DNC)" : "Removed opt-out and moved back to Lead");
       } else if (e.target.closest("#crm-delete-btn")) {
@@ -1147,11 +1201,16 @@
           ? await askConfirm(`Delete "${c.name}" and their activity timeline from Contacts?`, { safeDefault: true })
           : true;
         if (!ok) return;
-        const beforeList = contacts;
+        const prevContacts = contacts.slice();
         const prevSelected = selectedId;
         contacts = contacts.filter(x => x.id !== c.id);
         selectedId = contacts[0]?.id || "";
-        if (!save()) { contacts = beforeList; selectedId = prevSelected; render(); return; }
+        if (!save()) {
+          contacts = prevContacts;
+          selectedId = prevSelected;
+          render();
+          return;
+        }
         render();
         notify("Contact deleted");
       }
@@ -1191,6 +1250,11 @@
         if (c.utmSource !== nextUtmSource || c.utmCampaign !== nextUtmCampaign || c.funnelName !== nextFunnel) {
           changes.push("attribution");
         }
+        const prevFields = {
+          handle: c.handle, email: c.email, phone: c.phone, dealValue: c.dealValue,
+          utmSource: c.utmSource, utmCampaign: c.utmCampaign, funnelName: c.funnelName,
+          tags: c.tags, updatedAt: c.updatedAt, timeline: c.timeline
+        };
         c.handle = nextHandle;
         c.email = nextEmail;
         c.phone = nextPhone;
@@ -1207,7 +1271,11 @@
             ...(c.timeline || [])
           ].slice(0, 100);
         }
-        if (!save()) { load(); render(); return; }
+        if (!save()) {
+          Object.assign(c, prevFields);
+          render();
+          return;
+        }
         render();
         notify("Contact details saved");
         return;
@@ -1217,10 +1285,15 @@
         e.preventDefault();
         const input = $("crm-note-input");
         if (!input || !input.value.trim()) return;
+        const prevTimeline = c.timeline, prevUpdated = c.updatedAt;
         const now = new Date().toISOString();
         c.timeline = [{ at: now, source: "Note", text: input.value.trim() }, ...(c.timeline || [])].slice(0, 100);
         c.updatedAt = now;
-        if (!save()) { load(); render(); return; }
+        if (!save()) {
+          c.timeline = prevTimeline;
+          c.updatedAt = prevUpdated;
+          return;
+        }
         render();
         notify("Note added");
       }
@@ -1415,6 +1488,7 @@
     load,
     upsert,
     saveManualSource,
+    openContact,
     render,
     syncFromWorkspace,
     exportCsv,

@@ -3,6 +3,8 @@ const { saveRepeatDraft } = require("./repeat-drafts");
 const postClock = require("../vendor/post-clock");
 const { automatedDeliveryIssue } = require("../vendor/post-media");
 const { parseTweet } = require('../vendor/x-text.js');
+const { decryptToken, loadKey } = require('./crypto-box');
+const { publishDirectPost, normalizeDirectPlatform, SUPPORTED_DIRECT_PLATFORMS } = require('./direct-publishers');
 // Scheduler worker: waqt par ready posts publish queue mein, phir publish hook
 // BULKPUBLISH_API_KEY .env mein ho to BulkPublish MCP/API se publish ki koshish,
 // na ho to post 'copy_paste' state mein chali jati hai (Asad khud copy karke lagaye).
@@ -442,7 +444,17 @@ const BULKPUBLISH_PLATFORMS = {
   // Facebook Group, WhatsApp Business, Reddit BulkPublish ki 15
   // platform list mein nahi hain: ye copy-paste/manual rehtay hain.
 };
+const SUPPORTED_DIRECT_SET = new Set(SUPPORTED_DIRECT_PLATFORMS);
 const bulkpublishPlatform = (p) => BULKPUBLISH_PLATFORMS[p] || null;
+const directPublishPlatform = (p) => {
+  const norm = normalizeDirectPlatform(p);
+  return norm && SUPPORTED_DIRECT_SET.has(norm) ? norm : null;
+};
+const resolveTokenKey = (env, opts) => {
+  if (opts && opts.key) return opts.key;
+  const secret = (env && (env.TOKEN_SECRET || env.JWT_SECRET)) || '';
+  return secret ? loadKey(env.TOKEN_SECRET || null, env.JWT_SECRET || null) : null;
+};
 
 // MCP jawab se andar wala object nikalo (structuredContent ya
 // content[0].text mein JSON). Shakl confirm nahi, is liye dono.
@@ -733,13 +745,138 @@ async function publishPost(post, env = process.env, opts = {}) {
     };
   }
 }
+function resolveDirectConnection(db, post, env = process.env, opts = {}) {
+  const directKey = directPublishPlatform(post.platform);
+  if (!directKey) return null;
+  let rows = [];
+  if (post.workspace_id) {
+    rows = db.prepare(
+      `SELECT c.id, c.workspace_id, c.platform, c.handle, c.external_account_id, c.status,
+              c.token_expires_at, c.access_token_enc, COALESCE(q.revision,0) AS queue_revision
+       FROM social_connections c
+       JOIN workspace_members m ON m.workspace_id = c.workspace_id
+         AND m.user_id = c.connected_by AND m.status = 'active' AND m.role IN ('owner', 'admin')
+       LEFT JOIN channel_publishing q ON q.connection_id = c.id
+       WHERE c.workspace_id = ? AND c.platform = ? AND c.provider = 'direct'
+         AND c.status = 'connected' AND c.access_token_enc IS NOT NULL
+       ORDER BY c.id`
+    ).all(post.workspace_id, post.platform);
+  } else if (post.user_id) {
+    rows = db.prepare(
+      `SELECT c.id, c.workspace_id, c.platform, c.handle, c.external_account_id, c.status,
+              c.token_expires_at, c.access_token_enc, COALESCE(q.revision,0) AS queue_revision
+       FROM social_connections c
+       JOIN workspaces w ON w.id = c.workspace_id
+       LEFT JOIN channel_publishing q ON q.connection_id = c.id
+       WHERE w.owner_id = ? AND c.connected_by = ? AND c.platform = ? AND c.provider = 'direct'
+         AND c.status = 'connected' AND c.access_token_enc IS NOT NULL
+       ORDER BY c.id`
+    ).all(post.user_id, post.user_id, post.platform);
+  }
+  if (!rows.length) return null;
+  const live = rows.filter((r) => {
+    if (!r.token_expires_at) return true;
+    const rawExp = String(r.token_expires_at).trim();
+    const dm = /^(\d{4})-(\d{2})-(\d{2})/.exec(rawExp);
+    if (!dm) return false;
+    const exp = new Date(/^\d{4}-\d{2}-\d{2}$/.test(rawExp) ? rawExp + 'T23:59:59Z'
+      : rawExp.replace(' ', 'T') + (/Z$|[+-]\d{2}:?\d{2}$/.test(rawExp) ? '' : 'Z'));
+    return !isNaN(exp) && exp > new Date();
+  });
+  if (!live.length) return null;
+  const norm = (v) => String(v || '').trim().normalize('NFC').toLowerCase().replace(/^@+/, '');
+  const candidates = post.account
+    ? live.filter((r) => norm(r.handle) === norm(post.account))
+    : live;
+  if (!candidates.length) return null;
+  if (!post.account && new Set(candidates.map((r) => norm(r.handle))).size > 1) {
+    return { ok: false, directError: true, detail: `Several ${post.platform} direct accounts are connected. Select the exact account before publishing.` };
+  }
+  const hold = publishingHoldLookup(db)(post);
+  if (hold) {
+    return {
+      ok: false,
+      directError: true,
+      hold,
+      detail: hold === 'paused'
+        ? 'Publishing is paused for this channel.'
+        : 'This slot was missed. Set a future time in Edit.',
+    };
+  }
+  const tokenKey = resolveTokenKey(env, opts);
+  if (!tokenKey) {
+    return { ok: false, directError: true, detail: 'Server encryption key unavailable for direct publishing. Publish manually.' };
+  }
+  return { ok: true, mode: 'direct', connection: candidates[0] };
+}
+
+async function publishDirectConnectionPost(post, connection, env = process.env, opts = {}) {
+  const tokenKey = resolveTokenKey(env, opts);
+  if (!tokenKey || !connection?.access_token_enc) {
+    return { state: 'failed', detail: 'Direct publishing credentials are missing or unreadable. Reconnect the account.' };
+  }
+  let config;
+  try {
+    config = JSON.parse(decryptToken(connection.access_token_enc, tokenKey));
+  } catch {
+    return { state: 'failed', detail: 'Could not decrypt direct publishing credentials. Reconnect the account.' };
+  }
+  const rawTimeout = env.DIRECT_PUBLISH_TIMEOUT_MS || env.BULKPUBLISH_TIMEOUT_MS;
+  const timeoutNum = typeof rawTimeout === 'number' && Number.isInteger(rawTimeout)
+    ? rawTimeout
+    : typeof rawTimeout === 'string' && /^\d+$/.test(rawTimeout.trim()) ? Number(rawTimeout.trim()) : NaN;
+  const timeoutMs = Number.isFinite(timeoutNum) ? Math.min(60000, Math.max(100, timeoutNum)) : 15000;
+  let deliveryPending = '';
+  try {
+    if (opts.beforeProviderStep) opts.beforeProviderStep();
+    const pending = `${VERIFY_DELIVERY_PREFIX} Check ${post.platform} (${connection.handle || 'connected account'}) before submitting this post again.`;
+    if (opts.onDeliveryAttempt) opts.onDeliveryAttempt(pending);
+    deliveryPending = pending;
+    const result = await publishDirectPost({
+      platform: post.platform,
+      post: { ...post, text: effectiveText(post) },
+      config,
+      fetchImpl: opts.fetchImpl || globalThis.fetch,
+      timeoutMs,
+      now: opts.now || new Date(),
+    });
+    if (result.ok && result.state === 'published') {
+      return {
+        state: 'published',
+        detail: result.detail,
+        provider_post_id: result.provider_post_id,
+        provider_post_url: result.provider_post_url,
+      };
+    }
+    if (result.state === 'copy_paste') {
+      return { state: 'copy_paste', detail: result.detail };
+    }
+    const preSendCodes = new Set(['invalid_config', 'invalid_post', 'caption_too_long', 'caption_empty', 'media_unsupported', 'unsupported_platform']);
+    if (preSendCodes.has(result.code)) {
+      return { state: 'failed', detail: result.detail };
+    }
+    return { state: 'failed', detail: `${deliveryPending} | ${result.detail}` };
+  } catch (e) {
+    if ((e.channelChanged || e.postChanged) && !deliveryPending) return { state: 'skipped', detail: e.message };
+    const timedOut = e.name === 'TimeoutError' || e.name === 'AbortError';
+    return {
+      state: 'failed',
+      detail: deliveryPending
+        ? `${deliveryPending}${timedOut ? ' (response timeout)' : ' (no confirmed response)'}`
+        : timedOut ? `Publish timeout (${timeoutMs}ms)` : sliceGraphemes(e.message, 400),
+    };
+  }
+}
+
 // Issue 69 mukammal: key sirf owner ki hai. Owner set na ho to fail-closed
 // (copy-paste), aur publish se pehle asal connected account check hota hai:
 // post ka workspace (ya owner ke workspace) mein usi platform/account ki
 // connection connected honi chahiye, warna publish nahi hota.
-function publishGuard(db, post, env) {
+function publishGuard(db, post, env, opts = {}) {
   if (post.youtube_title || (post.id && db.prepare('SELECT youtube_title FROM posts WHERE id=?').get(post.id)?.youtube_title))
     return { ok: false, detail: MANUAL_YOUTUBE_TITLE };
+  const direct = resolveDirectConnection(db, post, env, opts);
+  if (direct && (direct.ok || direct.directError)) return direct;
   if (!env.BULKPUBLISH_API_KEY) return { ok: false, detail: 'No publishing API key is configured. Publish manually.' };
   if (!bulkpublishPlatform(post.platform)) {
     return { ok: false, detail: `BulkPublish does not support ${post.platform}. Publish manually.` };
@@ -808,7 +945,7 @@ function publishGuard(db, post, env) {
   return { ok: true, connection: candidates[0] };
 }
 
-async function runOnce(db, env = process.env, now = new Date()) {
+async function runOnce(db, env = process.env, now = new Date(), opts = {}) {
   recoverStuckQueued(db);
   const posts = duePosts(db, env, now);
   const channelHold = publishingHoldLookup(db);
@@ -855,7 +992,7 @@ async function runOnce(db, env = process.env, now = new Date()) {
         - new Date(postDueKarachi(post).slice(0, 10) + 'T00:00:00Z')) / 86400000);
       const guard = staleDays > 7
         ? { ok: false, detail: `This post is ${staleDays} days overdue. Review it and set a new schedule, or publish manually. No post was sent.` }
-        : publishGuard(db, post, env);
+        : publishGuard(db, post, env, opts);
       // Preparation awaits provider work. Recheck the exact saved version as
       // well as its channel, including inside the final handoff transaction.
       const preparedFields = Object.keys(post);
@@ -868,7 +1005,7 @@ async function runOnce(db, env = process.env, now = new Date()) {
           throw Object.assign(new Error('The saved post changed before delivery. No publish request was sent.'),
             { postChanged: true });
         }
-        const check = publishGuard(db, current, env);
+        const check = publishGuard(db, current, env, opts);
         if (!check.ok || check.connection.id !== guard.connection.id
             || check.connection.external_account_id !== guard.connection.external_account_id
             || check.connection.queue_revision !== guard.connection.queue_revision) {
@@ -877,21 +1014,23 @@ async function runOnce(db, env = process.env, now = new Date()) {
         }
       };
       const mediaIssue = automatedDeliveryIssue(post);
+      const onDeliveryAttempt = (detail) => {
+        // Serialize pause with the last reversible point. A dispatch
+        // already handed off cannot be recalled or assumed cancelled.
+        db.exec('BEGIN IMMEDIATE');
+        try {
+          beforeProviderStep();
+          const marked = db.prepare("UPDATE publish_queue SET detail = ? WHERE id = ? AND state = 'queued'").run(detail, queueId);
+          if (!marked.changes) throw new Error('Publishing was stopped because the queue entry no longer exists.');
+          db.exec('COMMIT');
+        } catch (e) { rollbackIfActive(db); throw e; }
+      };
       const outcome = guard.hold ? { state: 'skipped', detail: guard.detail }
         : mediaIssue ? { state: "failed", detail: mediaIssue + " No post was sent." }
         : guard.ok
-        ? await publishPost(post, env, { connection: guard.connection, now, beforeProviderStep,
-            onDeliveryAttempt: (detail) => {
-              // Serialize pause with the last reversible point. A dispatch
-              // already handed off cannot be recalled or assumed cancelled.
-              db.exec('BEGIN IMMEDIATE');
-              try {
-                beforeProviderStep();
-                const marked = db.prepare("UPDATE publish_queue SET detail = ? WHERE id = ? AND state = 'queued'").run(detail, queueId);
-                if (!marked.changes) throw new Error('Publishing was stopped because the queue entry no longer exists.');
-                db.exec('COMMIT');
-              } catch (e) { rollbackIfActive(db); throw e; }
-            } })
+        ? (guard.mode === 'direct'
+            ? await publishDirectConnectionPost(post, guard.connection, env, { ...opts, now, beforeProviderStep, onDeliveryAttempt })
+            : await publishPost(post, env, { connection: guard.connection, now, beforeProviderStep, onDeliveryAttempt }))
         : { state: 'copy_paste', detail: guard.detail };
       if (outcome.state === 'skipped') {
         // Release only this unsubmitted claim; never remove a delivery marker.
@@ -974,7 +1113,7 @@ function startScheduler(db, intervalMs = 60 * 1000, tokenOpts = null) {
     running = true; schedulerState.running = true;
     activeTick = (async () => {
       try {
-        const results = await runOnce(db);
+        const results = await runOnce(db, process.env, new Date(), tokenOpts || {});
         schedulerState.last_run_at = new Date().toISOString();
         schedulerState.last_error = null;
         schedulerState.last_results = {
@@ -1050,7 +1189,7 @@ function queueDetailInEnglish(value) {
 }
 
 module.exports = {
-  queueDetailInEnglish, publishingHoldLookup, duePosts, effectiveText, publishPost, runOnce, startScheduler,
+  queueDetailInEnglish, publishingHoldLookup, duePosts, effectiveText, publishPost, publishDirectConnectionPost, runOnce, startScheduler,
   karachiNowString, karachiToday, recoverStuckQueued, parsePublishResponse, publishGuard, getSchedulerState, VERIFY_DELIVERY_PREFIX, needsDeliveryVerification,
-  POST_TIMEZONES, zonedToday, postDueKarachi, bulkpublishPlatform, BULKPUBLISH_PLATFORMS,
+  POST_TIMEZONES, zonedToday, postDueKarachi, bulkpublishPlatform, directPublishPlatform, BULKPUBLISH_PLATFORMS,
 };

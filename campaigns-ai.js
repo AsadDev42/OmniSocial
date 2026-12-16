@@ -309,6 +309,7 @@
       localStorage.setItem(AI_KEY, json);
       aiSnapshot = json;
       if (typeof window.recordBackupBaselineKey === "function") window.recordBackupBaselineKey(AI_KEY, json);
+      else window.recordBackupBaseline?.(AI_KEY, json);
       const status = $("dm-save-status");
       if (status) status.textContent = "";
       return true;
@@ -342,6 +343,7 @@
       localStorage.setItem(CAMP_KEY, json);
       campaignSnapshot = json;
       if (typeof window.recordBackupBaselineKey === "function") window.recordBackupBaselineKey(CAMP_KEY, json);
+      else window.recordBackupBaseline?.(CAMP_KEY, json);
     } catch {
       return fail("Campaign change wasn’t saved. Check browser storage and try again.");
     }
@@ -697,6 +699,24 @@
     `;
   }
 
+  function selectTab(nextTab, moveFocus = false) {
+    mount();
+    const sec = $("s-campaigns");
+    activeTab = CAMP_TABS.includes(nextTab) ? nextTab : "ads";
+    sec?.querySelectorAll("[data-camp-tab]").forEach(b => {
+      const on = b.dataset.campTab === activeTab;
+      b.setAttribute("aria-selected", String(on));
+      b.tabIndex = on ? 0 : -1;
+      if (on && moveFocus) b.focus();
+    });
+    if ($("camp-pane-ads")) $("camp-pane-ads").hidden = activeTab !== "ads";
+    if ($("camp-pane-aidm")) $("camp-pane-aidm").hidden = activeTab !== "aidm";
+    if ($("camp-pane-mcp")) $("camp-pane-mcp").hidden = activeTab !== "mcp";
+    if (activeTab === "ads") renderAdsPane();
+    else if (activeTab === "aidm") renderAiDmPane();
+    else renderMcpHubPane();
+  }
+
   function mount() {
     const sec = $("s-campaigns");
     if (!sec || $("camp-mounted")) return;
@@ -719,36 +739,20 @@
       </div>
     `;
 
-    function activateTab(nextTab, moveFocus = false) {
-      activeTab = CAMP_TABS.includes(nextTab) ? nextTab : "ads";
-      sec.querySelectorAll("[data-camp-tab]").forEach(b => {
-        const on = b.dataset.campTab === activeTab;
-        b.setAttribute("aria-selected", String(on));
-        b.tabIndex = on ? 0 : -1;
-        if (on && moveFocus) b.focus();
-      });
-      $("camp-pane-ads").hidden = activeTab !== "ads";
-      $("camp-pane-aidm").hidden = activeTab !== "aidm";
-      $("camp-pane-mcp").hidden = activeTab !== "mcp";
-      if (activeTab === "ads") renderAdsPane();
-      else if (activeTab === "aidm") renderAiDmPane();
-      else renderMcpHubPane();
-    }
-
     sec.querySelector('[role="tablist"]')?.addEventListener("keydown", e => {
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
       e.preventDefault();
       const idx = Math.max(0, CAMP_TABS.indexOf(activeTab));
-      if (e.key === "Home") activateTab(CAMP_TABS[0], true);
-      else if (e.key === "End") activateTab(CAMP_TABS[CAMP_TABS.length - 1], true);
-      else if (e.key === "ArrowRight") activateTab(CAMP_TABS[(idx + 1) % CAMP_TABS.length], true);
-      else activateTab(CAMP_TABS[(idx - 1 + CAMP_TABS.length) % CAMP_TABS.length], true);
+      if (e.key === "Home") selectTab(CAMP_TABS[0], true);
+      else if (e.key === "End") selectTab(CAMP_TABS[CAMP_TABS.length - 1], true);
+      else if (e.key === "ArrowRight") selectTab(CAMP_TABS[(idx + 1) % CAMP_TABS.length], true);
+      else selectTab(CAMP_TABS[(idx - 1 + CAMP_TABS.length) % CAMP_TABS.length], true);
     });
 
     sec.addEventListener("click", async e => {
       const tab = e.target.closest("[data-camp-tab]");
       if (tab) {
-        activateTab(tab.dataset.campTab, false);
+        selectTab(tab.dataset.campTab, false);
         return;
       }
       const actBtn = e.target.closest("[data-camp-act]");
@@ -1994,6 +1998,6 @@
   }
 
   window.OmniOverviewGrowth = { refresh: refreshOverviewGrowth };
-  window.OmniCampaigns = { load, render, checkSafetyGate, evaluateDmSandbox };
+  window.OmniCampaigns = { load, render, selectTab, checkSafetyGate, evaluateDmSandbox };
   render();
 })();

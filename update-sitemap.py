@@ -2,7 +2,7 @@
 """Sitemap dobara banao: lastmod har file ki asal tabdeeli wali tareekh se.
 Chalao: python3 update-sitemap.py  (release se pehle)"""
 import datetime, pathlib, subprocess
-R = pathlib.Path(__file__).parent
+R = pathlib.Path(__file__).resolve().parent
 PAGES = [("website/", "website/index.html", "weekly", "1.0"),
          ("website/features.html", "website/features.html", "monthly", "0.7"),
          ("website/publishing.html", "website/publishing.html", "monthly", "0.7"),
@@ -44,5 +44,9 @@ for loc, file, freq, pri in PAGES:
 (R / "sitemap.xml").write_text(
     '<?xml version="1.0" encoding="UTF-8"?>\n'
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-    + "\n".join(rows) + "\n</urlset>\n")
-print("sitemap.xml update ho gaya")
+    + "\n".join(rows)
+    + "\n</urlset>\n",
+    encoding="utf-8",
+    newline="\n",
+)
+print("sitemap.xml updated")

@@ -300,9 +300,22 @@
       window.recordBackupBaselineKey?.(THREAD_META_KEY, raw);
     } catch {}
   }
+  function metaScopeKey(convId) {
+    if (localMode) return "local:" + convId;
+    return JSON.stringify([backend.url || "", backend.email || "", picker.value || "", convId]);
+  }
+  function readScopedMetaEntry(convId) {
+    const scoped = threadMetaMap[metaScopeKey(convId)];
+    if (scoped && typeof scoped === "object") return scoped;
+    // Backward-compatible read fallback for legacy unscoped local entries only.
+    if (localMode && threadMetaMap[convId] && typeof threadMetaMap[convId] === "object") {
+      return threadMetaMap[convId];
+    }
+    return null;
+  }
   function getConvMeta(convId) {
-    const entry = threadMetaMap[convId];
-    if (!entry || typeof entry !== "object") return { resolved: false, whisperNotes: [] };
+    const entry = readScopedMetaEntry(convId);
+    if (!entry) return { resolved: false, whisperNotes: [] };
     return {
       resolved: Boolean(entry.resolved),
       whisperNotes: Array.isArray(entry.whisperNotes)
@@ -312,7 +325,7 @@
   }
   function isRowResolved(row) {
     if (!row) return false;
-    const meta = threadMetaMap[row.id];
+    const meta = readScopedMetaEntry(row.id);
     if (meta && typeof meta.resolved === "boolean") return meta.resolved;
     return Boolean(row.resolved);
   }
@@ -348,7 +361,7 @@
       resolved: patch.resolved !== undefined ? Boolean(patch.resolved) : prevResolved,
       whisperNotes: patch.whisperNotes !== undefined ? patch.whisperNotes.slice(-50) : prevNotes
     };
-    threadMetaMap[convId] = next;
+    threadMetaMap[metaScopeKey(convId)] = next;
     saveThreadMeta();
     if (localMode && row) {
       row.resolved = next.resolved;
@@ -419,6 +432,21 @@
     } catch {
       return false;
     }
+  }
+  function updateNavBadge() {
+    const navBadge = $("nav-whatsapp");
+    if (!navBadge) return;
+    const openUnread = rows.reduce((sum, r) => {
+      if (!r || isRowResolved(r)) return sum;
+      const u = Number(r.unreadCount);
+      return sum + (Number.isSafeInteger(u) && u > 0 ? u : 0);
+    }, 0);
+    if (openUnread > 0) {
+      navBadge.textContent = openUnread + " unread";
+      return;
+    }
+    const localCount = localMode ? rows.filter(r => r && !isRowResolved(r)).length : 0;
+    navBadge.textContent = localCount ? String(localCount) : "";
   }
 
   function saveLocalThreadChange(row, changes) {
@@ -929,6 +957,7 @@
     const visible = rows.filter(row => matchesTriage(row, triageFilter) && matchesSearch(row, searchQuery));
 
     if (!visible.length) {
+      updateNavBadge();
       const emptyLi = node("li");
       const emptyBox = node("div", null, "empty");
       emptyBox.append(node("p", rows.length ? "No conversations match your filter or search" : "No conversations yet"));
@@ -975,6 +1004,7 @@
       parts.append(item);
     }
     list.append(parts);
+    updateNavBadge();
     mark();
   }
 
@@ -1042,11 +1072,15 @@
       loadedThread = { row, auth: ctx, path: route(), notes: parseTeamNotes(data) };
       setNoteStatus();
       if (data.meta) {
+        const nextTakeover = typeof data.meta.humanTakeover === "boolean"
+          ? data.meta.humanTakeover
+          : Boolean(row.humanTakeover ?? row.botMuted);
+        row.humanTakeover = row.botMuted = nextTakeover;
         activeMeta = {
           assignee: data.meta.assignee || "",
           assigneeMemberId: data.meta.assigneeMemberId || null,
           assigneeState: data.meta.assigneeState || null,
-          humanTakeover: Boolean(row.botMuted),
+          humanTakeover: nextTakeover,
           resolved: isRowResolved(row)
         };
       }
@@ -1196,9 +1230,13 @@
     if (!localMode || epoch !== session || !msg?.trim()) return;
     const id = "local-" + Date.now().toString(36);
     const now = new Date().toISOString();
+    const rawLabel = contactName.trim();
+    const digitsOnly = rawLabel.replace(/\D/g, "");
+    const isPhoneLike = digitsOnly.length >= 7 && /^[+()0-9.\s-]+$/.test(rawLabel);
     const nextRow = {
       id,
-      displayName: contactName.trim(),
+      displayName: rawLabel,
+      ...(isPhoneLike ? { phone: rawLabel } : {}),
       assignee: "",
       humanTakeover: false,
       resolved: false,
@@ -1636,12 +1674,19 @@
         notify("Reply not confirmed. Refresh the conversation before trying again.");
         return;
       }
-      if (replyText.value.trim() === body && tplSel.value === submittedTemplate) {
+      const sentUnchanged = replyText.value.trim() === body && tplSel.value === submittedTemplate;
+      const pendingDraftText = sentUnchanged ? "" : replyText.value;
+      const pendingTemplate = sentUnchanged ? "" : tplSel.value;
+      if (sentUnchanged) {
         saveServerDraft(row.id, "");
         replyText.value = "";
         if (submittedTemplate) tplSel.value = "";
       }
       await showThread(row, false);
+      if (!sentUnchanged && !localMode && selected === row.id && authorized(opened.auth)) {
+        replyText.value = pendingDraftText;
+        tplSel.value = pendingTemplate;
+      }
       if (!localMode && selected === row.id && rows.includes(row) && authorized(opened.auth)) {
         notify(receipt.dryRun ? "Test reply recorded. No WhatsApp message was sent." : receipts[receipt.status]);
       }
@@ -1672,23 +1717,43 @@
       stage: "lead",
       note: "Linked from WhatsApp (" + (row.assignee ? "assigned to " + row.assignee : "unassigned") + ")"
     };
-    if (typeof window.OmniContacts.saveManualSource === "function") {
-      const outcome = window.OmniContacts.saveManualSource(payload);
-      if (!outcome?.ok) {
-        notify(outcome?.reason === "capacity"
-          ? "Contacts has reached the 2,000 contact limit. Delete an older contact before adding another."
-          : "Could not save to Contacts. Check browser storage and try again.");
-        return;
-      }
-      notify("Saved to Contacts");
+    const res = typeof window.OmniContacts.saveManualSource === "function"
+      ? window.OmniContacts.saveManualSource(payload)
+      : { ok: Boolean(window.OmniContacts.upsert(payload)) };
+    if (!res?.ok) {
+      if (res?.reason === "capacity") notify("Contacts reached the 2,000-contact limit. Remove older contacts first.");
+      else if (res?.reason === "quota") notify("Browser storage is full. Export a backup and clear older items first.");
+      else notify("Could not save to Contacts. Check browser storage and try again.");
       return;
     }
-    const saved = window.OmniContacts.upsert(payload);
-    notify(saved ? "Saved to Contacts" : "Could not save to Contacts. Check browser storage and try again.");
+    notify("Saved to Contacts");
   });
 
   refresh.addEventListener("click", () => picker.value ? fetchList(selected) : enter());
   picker.addEventListener("change", () => fetchList());
-  window.OmniWhatsAppInbox = { enter, leave };
+  window.OmniWhatsAppInbox = {
+    enter,
+    leave,
+    refresh: () => {
+      savedReplies = loadSavedReplies();
+      threadMetaMap = loadThreadMeta();
+      renderSavedReplies();
+      if (localMode) {
+        rows = loadLocalThreads();
+        renderConversationList();
+      } else {
+        updateNavBadge();
+      }
+    }
+  };
   if (page.classList.contains("active")) void enter();
+  else {
+    threadMetaMap = loadThreadMeta();
+    const initialLocal = loadLocalThreads();
+    if (initialLocal.length && !backend.token) {
+      const navBadge = $("nav-whatsapp");
+      const openLocal = initialLocal.filter(r => r && !r.resolved).length;
+      if (navBadge && openLocal) navBadge.textContent = String(openLocal);
+    }
+  }
 })();

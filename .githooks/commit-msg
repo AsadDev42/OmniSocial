@@ -1,0 +1,4 @@
+#!/usr/bin/env sh
+set -eu
+ROOT="$(git rev-parse --show-toplevel)"
+exec node "$ROOT/scripts/git-policy-check.mjs" --commit-msg "$1"

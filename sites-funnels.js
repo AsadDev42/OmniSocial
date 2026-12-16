@@ -253,10 +253,8 @@
     if (Array.isArray(raw.snapshot)) {
       const pages = raw.snapshot.slice(0, 30).map((p, i) => sanitizeSitePage(p, i)).filter(Boolean);
       if (pages.length) snap = { name: "", domain: "", pages };
-    } else if (raw.snapshot && typeof raw.snapshot === "object") {
-      const pages = Array.isArray(raw.snapshot.pages)
-        ? raw.snapshot.pages.slice(0, 30).map((p, i) => sanitizeSitePage(p, i)).filter(Boolean)
-        : [];
+    } else if (raw.snapshot && typeof raw.snapshot === "object" && Array.isArray(raw.snapshot.pages)) {
+      const pages = raw.snapshot.pages.slice(0, 30).map((p, i) => sanitizeSitePage(p, i)).filter(Boolean);
       if (pages.length) {
         snap = {
           name: String(raw.snapshot.name ?? "").slice(0, 160),
@@ -308,6 +306,7 @@
       localStorage.setItem(KEY, json);
       siteSnapshot = json;
       if (typeof window.recordBackupBaselineKey === "function") window.recordBackupBaselineKey(KEY, json);
+      else window.recordBackupBaseline?.(KEY, json);
       return true;
     } catch { return false; }
   }
@@ -548,6 +547,11 @@
       .map(p => [p.platform, p.date || "Recent", p.text, p.media].filter((x, i) => i < 3 || Boolean(x)).join(" | "))
       .join("\n");
 
+    const prevProjects = JSON.parse(JSON.stringify(projects));
+    const prevProjId = activeProjId;
+    const prevPageId = activePageId;
+    const prevViewport = viewport;
+
     let bioProj = projects.find(p => p.id === BIO_PROJECT_ID || p.kind === "bio");
     if (bioProj) {
       const pg = bioProj.pages[0] || { id: uid("pg"), title: "Bio Page", slug: "bio", seoDesc: "Links, recent posts, and quick contact", mode: "visual", leads: 0, blocks: [], customHtml: "", customCss: "", customJs: "" };
@@ -555,6 +559,9 @@
       const existingProfile = (pg.blocks || []).find(b => b.type === "bio-profile");
       const existingForm = (pg.blocks || []).find(b => b.type === "form");
       const existingLinks = (pg.blocks || []).find(b => b.type === "bio-links");
+      const preservedCustomBlocks = (pg.blocks || []).filter(b =>
+        !["bio-profile", "bio-links", "bio-posts", "form"].includes(b.type)
+      );
 
       const nextBlocks = [
         existingProfile || { id: uid("b"), type: "bio-profile", heading: derivedName || "Your Studio", handle: firstHandle, body: "Short-form video, social content, and quick booking links." },
@@ -562,6 +569,9 @@
       ];
       if (postsBody) {
         nextBlocks.push({ id: uid("b"), type: "bio-posts", heading: "Recent posts", body: postsBody });
+      }
+      if (preservedCustomBlocks.length) {
+        nextBlocks.push(...preservedCustomBlocks);
       }
       nextBlocks.push(existingForm || { id: uid("b"), type: "form", heading: "Stay in touch", body: "Drop your email or WhatsApp for collaborations or updates.", cta: "Send message", formAction: "" });
 
@@ -607,7 +617,13 @@
     }
 
     viewport = "mobile";
-    save();
+    if (!save()) {
+      projects = prevProjects;
+      activeProjId = prevProjId;
+      activePageId = prevPageId;
+      viewport = prevViewport;
+      return toast("Link in Bio was not saved. Browser storage is unavailable or full.");
+    }
     render();
     if (typeof toast === "function") {
       if (savedLinks.length) {
@@ -770,7 +786,13 @@
       };
       projects.unshift(p); activeProjId = p.id; activePageId = p.pages[0].id;
       abCompare = false;
-      save(); render(); toast("Created a new website");
+      if (!save()) {
+        projects.shift();
+        activeProjId = projects[0]?.id || "";
+        activePageId = projects[0]?.pages?.[0]?.id || "";
+        return toast("Could not save the new website. Browser storage is unavailable or full.");
+      }
+      render(); toast("Created a new website");
     });
 
     $("site-new-funnel").addEventListener("click", () => {
@@ -784,7 +806,13 @@
       };
       projects.unshift(p); activeProjId = p.id; activePageId = p.pages[0].id;
       abCompare = false;
-      save(); render(); toast("Created a 3-step funnel");
+      if (!save()) {
+        projects.shift();
+        activeProjId = projects[0]?.id || "";
+        activePageId = projects[0]?.pages?.[0]?.id || "";
+        return toast("Could not save the new funnel. Browser storage is unavailable or full.");
+      }
+      render(); toast("Created a 3-step funnel");
     });
 
     $("site-project-select").addEventListener("change", e => {
@@ -825,8 +853,14 @@
         slug: (proj.kind === "funnel" ? "step-" : "page-") + n,
         seoDesc: "", mode: "visual", leads: 0, blocks: [BLOCK_DEFAULTS.hero()], customHtml: "", customCss: "", customJs: ""
       };
+      const prevPageId = activePageId;
       proj.pages.push(pg); activePageId = pg.id;
-      save(); render(); toast("Added " + pg.title);
+      if (!save()) {
+        proj.pages.pop();
+        activePageId = prevPageId;
+        return toast("Could not save the new page. Browser storage is unavailable or full.");
+      }
+      render(); toast("Added " + pg.title);
     });
 
     $("site-publish-btn").addEventListener("click", () => {
@@ -933,10 +967,21 @@
         ? await askConfirm(`Delete "${proj?.name || "this project"}" and its saved versions?`, { safeDefault: true })
         : true;
       if (!ok) return;
+      const prevProjects = projects.slice();
+      const prevProjId = activeProjId;
+      const prevPageId = activePageId;
+      const prevCompare = abCompare;
       projects = projects.filter(p => p.id !== activeProjId);
       activeProjId = projects[0].id; activePageId = projects[0].pages[0]?.id || "";
       abCompare = false;
-      save(); render(); toast("Project deleted");
+      if (!save()) {
+        projects = prevProjects;
+        activeProjId = prevProjId;
+        activePageId = prevPageId;
+        abCompare = prevCompare;
+        return toast("Project was not deleted. Browser storage is unavailable or full.");
+      }
+      render(); toast("Project deleted");
     });
 
     sec.addEventListener("click", e => {
@@ -949,52 +994,85 @@
       const modeBtn = e.target.closest("[data-site-mode]");
       if (modeBtn) {
         const pg = currentPage(); if (!pg) return;
+        const prevMode = pg.mode;
         pg.mode = modeBtn.dataset.siteMode;
-        save(); render();
+        if (!save()) {
+          pg.mode = prevMode;
+          return toast("Mode change was not saved. Browser storage is unavailable or full.");
+        }
+        render();
         return;
       }
       const abSel = e.target.closest("[data-ab-select]");
       if (abSel) {
         const proj = currentProject(), pg = currentPage();
         if (!proj || !pg || proj.kind !== "funnel") return;
+        const prevAb = pg.ab ? JSON.parse(JSON.stringify(pg.ab)) : undefined;
         const ab = ensureAb(pg);
         const nextVar = abSel.dataset.abSelect === "B" ? "B" : "A";
+        let createdB = false;
         if (nextVar === "B" && !Array.isArray(ab.variantB)) {
           ab.variantB = cloneBlocks(pg.blocks);
-          toast("Created Variant B from Variant A");
+          createdB = true;
         }
         ab.active = nextVar;
-        save(); render();
+        if (!save()) {
+          if (prevAb === undefined) delete pg.ab; else pg.ab = prevAb;
+          return toast("Variant change was not saved. Browser storage is unavailable or full.");
+        }
+        if (createdB) toast("Created Variant B from Variant A");
+        render();
         return;
       }
       if (e.target.closest("[data-ab-clone]")) {
         const proj = currentProject(), pg = currentPage();
         if (!proj || !pg || proj.kind !== "funnel") return;
+        const prevAb = pg.ab ? JSON.parse(JSON.stringify(pg.ab)) : undefined;
+        const prevCompare = abCompare;
         const ab = ensureAb(pg);
         ab.variantB = cloneBlocks(pg.blocks);
         ab.active = "B";
         abCompare = true;
-        save(); render();
+        if (!save()) {
+          if (prevAb === undefined) delete pg.ab; else pg.ab = prevAb;
+          abCompare = prevCompare;
+          return toast("Could not save Variant B. Browser storage is unavailable or full.");
+        }
+        render();
         toast("Copied Variant A to Variant B for comparison");
         return;
       }
       if (e.target.closest("[data-ab-compare]")) {
         const proj = currentProject(), pg = currentPage();
         if (!proj || !pg || proj.kind !== "funnel") return;
+        const prevAb = pg.ab ? JSON.parse(JSON.stringify(pg.ab)) : undefined;
+        const prevCompare = abCompare;
         const ab = ensureAb(pg);
         if (!Array.isArray(ab.variantB)) {
           ab.variantB = cloneBlocks(pg.blocks);
         }
         abCompare = !abCompare;
-        save(); render();
+        if (!save()) {
+          if (prevAb === undefined) delete pg.ab; else pg.ab = prevAb;
+          abCompare = prevCompare;
+          return toast("Could not update comparison state. Browser storage is unavailable or full.");
+        }
+        render();
         return;
       }
       if (e.target.closest("[data-ab-promote]")) {
         const proj = currentProject(), pg = currentPage();
         if (!proj || !pg || proj.kind !== "funnel" || !Array.isArray(pg.ab?.variantB)) return;
+        const prevBlocks = cloneBlocks(pg.blocks);
+        const prevActive = pg.ab.active;
         pg.blocks = cloneBlocks(pg.ab.variantB);
         pg.ab.active = "A";
-        save(); render();
+        if (!save()) {
+          pg.blocks = prevBlocks;
+          pg.ab.active = prevActive;
+          return toast("Could not promote Variant B. Browser storage is unavailable or full.");
+        }
+        render();
         toast("Variant B is now Variant A");
         return;
       }
@@ -1004,8 +1082,13 @@
         if (!proj || !pg) return;
         const factory = BLOCK_DEFAULTS[addBlk.dataset.addBlock];
         if (factory) {
-          getEditableBlocks(proj, pg).push(factory());
-          save(); render();
+          const blocks = getEditableBlocks(proj, pg);
+          blocks.push(factory());
+          if (!save()) {
+            blocks.pop();
+            return toast("Could not add block. Browser storage is unavailable or full.");
+          }
+          render();
         }
         return;
       }
@@ -1018,7 +1101,11 @@
         const i = Number(iS), j = i + Number(dS);
         if (j >= 0 && j < blocks.length) {
           const tmp = blocks[i]; blocks[i] = blocks[j]; blocks[j] = tmp;
-          save(); render();
+          if (!save()) {
+            const rev = blocks[i]; blocks[i] = blocks[j]; blocks[j] = rev;
+            return toast("Could not reorder blocks. Browser storage is unavailable or full.");
+          }
+          render();
         }
         return;
       }
@@ -1026,8 +1113,15 @@
       if (delBlk) {
         const proj = currentProject(), pg = currentPage();
         if (!proj || !pg) return;
-        getEditableBlocks(proj, pg).splice(Number(delBlk.dataset.blkDel), 1);
-        save(); render();
+        const blocks = getEditableBlocks(proj, pg);
+        const idx = Number(delBlk.dataset.blkDel);
+        if (idx < 0 || idx >= blocks.length) return;
+        const [removed] = blocks.splice(idx, 1);
+        if (!save()) {
+          blocks.splice(idx, 0, removed);
+          return toast("Could not delete block. Browser storage is unavailable or full.");
+        }
+        render();
         return;
       }
       const restoreBtn = e.target.closest("[data-ver-restore]");
