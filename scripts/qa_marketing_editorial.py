@@ -36,7 +36,7 @@ with sync_playwright() as pw:
   page.get_by_role('tab',name='Queue').focus()
   page.keyboard.press('ArrowRight')
   expect(page.get_by_role('tabpanel',name='Calendar')).to_be_visible()
-  page.get_by_role('link',name='Try the post editor',exact=True).click()
+  page.get_by_role('link',name='Try a draft',exact=True).click()
   page.locator('#try-text').fill('A private synthetic draft carried into Compose.')
   expect(page.locator('#try-card')).to_contain_text('A private synthetic draft')
   page.get_by_role('button',name='Continue in OmniSocial').click()

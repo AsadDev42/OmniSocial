@@ -1,5 +1,15 @@
 # OmniSocial progress
 
+## Dec 16: Show a real post before asking a visitor to decide
+
+- Home starts with one Try a draft action and a more legible excerpt from the real Calendar. The working editor moved ahead of the link directory, about 795px earlier on the 390px test. Full screenshots remain under Enlarge.
+- The approved logo and app Calendar layout are unchanged. See the [competitor comparison and browser evidence](QA-HOMEPAGE-VISUAL-HIERARCHY.md).
+
+## Dec 16: Keep contacts separate by social network
+
+- Contacts keeps the same handle on Instagram and TikTok separate unless exact email or phone independently identifies the same contact. Manual Inbox and CSV use the same identity rule; existing historical contacts are not guessed or split.
+- Verification: `scripts/qa_contact_channel_identity.py`, including reload, CSV, Settings JSON backup/restore and 320/390/1440 responsive use.
+
 ## Dec 16: Preserve Personal Queue changes from a second tab
 
 - In the browser planner, older Queue status changes, deletions, and undo actions now stop if another tab saved newer data. Reload before retrying. The other tab’s posts and dates are preserved rather than overwritten.

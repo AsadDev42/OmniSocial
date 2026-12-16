@@ -26,7 +26,7 @@ with sync_playwright() as pw:
   p.on('pageerror',lambda e:errs.append(str(e)))
   p.on('response',lambda r:failed.append((r.status,r.url)) if r.status>=400 else None)
   p.goto(URL+'website/');expect(L('h1')).to_be_visible()
-  L('main').get_by_role('link',name='Open OmniSocial').first.click()
+  L('header').get_by_role('link',name='Open OmniSocial').first.click()
   assert p.url.startswith(URL+'index.html');expect(L('#dash-title')).to_contain_text('Overview')
   p.wait_for_function('()=>navigator.serviceWorker.controller !== null')
   files=p.evaluate('''async()=>{const storage=await caches.keys();const result=[];for(const k of storage){const c=await caches.open(k);result.push([k,(await c.keys()).map(r=>r.url)])}return result}''')

@@ -6,8 +6,10 @@ BASE = os.environ.get("OMNI_MARKETING_BASE", "http://127.0.0.1:8841/OmniSocial/w
 TITLE = "Plan your social week. See what’s ready."
 CHECK = """
   window.motionStarts = [];
+  window.featureRevealStarts = 0;
   document.addEventListener('animationstart', event => {
     if (event.animationName.startsWith('home-')) window.motionStarts.push(event.animationName);
+    if (event.animationName === 'home-heading-in' && event.target.id === 'features') window.featureRevealStarts++;
   });
 """
 with sync_playwright() as pw:
@@ -28,11 +30,11 @@ with sync_playwright() as pw:
         heading = page.locator("#features")
         heading.scroll_into_view_if_needed()
         expect(heading).to_have_class("home-revealed")
-        page.wait_for_function("() => motionStarts.includes('home-heading-in')")
-        counts = page.evaluate("motionStarts.filter(n=>n==='home-heading-in').length")
+        page.wait_for_function("() => featureRevealStarts === 1")
         page.evaluate("window.scrollTo({top:0,behavior:'instant'})")
         heading.scroll_into_view_if_needed()
-        assert page.evaluate("motionStarts.filter(n=>n==='home-heading-in').length")==counts
+        page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+        assert page.evaluate("featureRevealStarts") == 1
         assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
         expect(page.locator(".home-proof img")).to_be_visible()
         if width in (390,1440):

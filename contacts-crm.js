@@ -299,16 +299,23 @@
     return { utmSource, utmCampaign, funnelName };
   }
 
+  // Social usernames are namespaced by platform, unlike an explicit email or phone.
+  function contactChannelKey(channel) {
+    const value = String(channel || "").trim() || "Instagram";
+    return norm(resolvePlatform(value) || value);
+  }
+
   function findExisting(payload) {
     const keyEmail = norm(payload.email);
     const keyHandle = norm(payload.handle);
     const keyPhone = phoneDigits(payload.phone);
     const keyName = norm(payload.name);
     const keyChannel = norm(payload.channel);
+    const keyHandleChannel = contactChannelKey(payload.channel);
     const hasUniqueKey = Boolean(keyEmail || keyHandle || keyPhone.length >= 7);
     return contacts.find(c =>
       (keyEmail && norm(c.email) === keyEmail) ||
-      (keyHandle && norm(c.handle) === keyHandle) ||
+      (keyHandle && norm(c.handle) === keyHandle && contactChannelKey(c.channel) === keyHandleChannel) ||
       (keyPhone.length >= 7 && phoneDigits(c.phone) === keyPhone) ||
       (!hasUniqueKey && keyName && norm(c.name) === keyName && (!keyChannel || norm(c.channel) === keyChannel))
     );
