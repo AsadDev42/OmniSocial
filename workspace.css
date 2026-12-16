@@ -60,9 +60,6 @@
 .workbench-date-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-3)}
 .workbench-date-pair input{min-inline-size:0}
 #s-composer .composer-review{background:var(--color-surface);border-color:var(--color-border-strong)}
-@media(min-width:761px){
-  #s-composer .composer-review{position:sticky;bottom:var(--space-3);z-index:15;box-shadow:var(--ui-elevated)}
-}
 .workspace-context-links{display:flex;gap:var(--space-2);flex-wrap:wrap;margin-block:var(--space-2) var(--space-4)}
 .workspace-form-band{background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--card-radius);padding:var(--studio-panel-pad);margin-block:var(--space-3) var(--space-4)}
 .workspace-form-band h3{font-size:var(--text-lg);font-weight:var(--weight-medium);margin-block-end:var(--space-3)}
@@ -162,12 +159,14 @@ body select:disabled:not([multiple]):not([size]:not([size="1"])){
  body .toolbar select:not([multiple]):not([size]:not([size="1"])){min-inline-size:7rem}
 }
 
-/* Keep platform and account names readable without giving up the arrow inset. */
-#q-toolbar #q-search{flex:2 1 11rem}
-#q-toolbar select:not(.sr-only){flex:0 1 10rem}
-#q-toolbar #q-platform{flex:0 1 11rem}
-#q-toolbar #q-account{flex:1 1 12rem}
-#q-toolbar #q-assignee{flex:0 1 10.5rem}
+/* Keep platform and account names readable on one desktop row without giving up the arrow inset. */
+#q-toolbar #q-search{flex:1.4 1 9.5rem}
+#q-toolbar select:not(.sr-only){flex:.9 1 7.75rem}
+#q-toolbar #q-platform{flex:1.25 1 10.5rem}
+#q-toolbar #q-account{flex:1 1 9rem}
+#q-toolbar #q-assignee{flex:.95 1 8.5rem}
+#q-toolbar #q-recycle-btn{flex:0 0 auto;white-space:nowrap}
+#s-whatsapp #wa-status.statusline{border:0;border-top:1px solid var(--color-border);border-radius:0;background:transparent;padding:var(--space-3) 0 0;margin-block:var(--space-3) 0}
 @media(max-width:760px){
  body.qfilter-open #q-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
  #q-toolbar :is(#q-search,select:not(.sr-only)){inline-size:100%;min-inline-size:0}
