@@ -1,0 +1,3 @@
+- [x] Reproduce the missing selectors and a mixed-kind text query on phone and desktop.
+- [x] Add exact kind and bounded received dates, with one clear action and no persistence or provider path.
+- [x] Verify combined filters, invalid intervals, counts, pagination, reader Back, and keyboard/touch sizing at 320, 390, and 1440.

@@ -6307,6 +6307,7 @@ function inboxReceivingKey(x){
 // Reader and capture share one address. Keep private text and handles out of history.
 const INBOX_PAGE_SIZE=200; /* Cycle 34 (853): cap rendered rows, not reachable records. */
 let inboxPage=0,inboxFilterKey=null,focusInboxPage=false;
+let inboxAppliedDates={from:"",to:""};
 function inboxView(){
   return location.hash==="#inbox" ? history.state?.manualInbox : undefined;
 }
@@ -6429,6 +6430,21 @@ function ensureInboxControls(){
   select.setAttribute("aria-describedby",hint.id);select.after(hint,setup);
   const filter=document.createElement("select");filter.id="in-account-filter";filter.setAttribute("aria-label","Filter by receiving account");
   filter.addEventListener("change",renderInbox);document.getElementById("in-filter").after(filter);
+  const kind=document.createElement("select");kind.id="in-kind";kind.setAttribute("aria-label","Filter inbox by message type");
+  kind.innerHTML='<option value="">All message types</option><option value="comment">Comments</option><option value="dm">Direct messages</option><option value="unknown">Unspecified</option>';
+  kind.addEventListener("change",renderInbox);filter.after(kind);
+  const dates=document.createElement("details");dates.id="in-date-range";
+  dates.innerHTML=`<summary>Received date <span class="meta-text" id="in-date-caption"></span></summary>
+    <div class="in-date-fields">
+      <label class="flabel">Start date<input type="date" id="in-from-date" aria-describedby="in-date-error"></label>
+      <label class="flabel">End date<input type="date" id="in-to-date" aria-describedby="in-date-error"></label>
+      <p class="meta-text" id="in-date-error" role="status" hidden></p>
+    </div>`;
+  dates.addEventListener("change",renderInbox);kind.after(dates);
+  const count=document.getElementById("in-count"),result=document.createElement("div");
+  result.className="in-filter-summary";count.before(result);result.append(count);
+  const clear=document.createElement("button");clear.type="button";clear.className="plain";clear.id="in-clear";clear.textContent="Clear filters";
+  clear.hidden=true;clear.addEventListener("click",clearInboxFilters);result.append(clear);
   const pages=document.createElement("div");pages.id="in-pages";pages.setAttribute("role","group");pages.setAttribute("aria-label","Message pages");pages.hidden=true;
   document.getElementById("inbox-list").before(pages);
   wireInboxReader();
@@ -6464,10 +6480,32 @@ function addInbox(){
   clearInboxFilters();renderNavCounts();closeInboxView();toast("Added to the manual inbox.");
 }
 function clearInboxFilters(){
-  const s=document.getElementById("in-search"),f=document.getElementById("in-filter"),a=document.getElementById("in-account-filter");
-  if(s)s.value="";if(f)f.value="";if(a)a.value="";
-  inboxPage=0;
+  const returnFocus=document.activeElement?.id==="in-clear";
+  for(const id of ["in-search","in-filter","in-account-filter","in-kind","in-from-date","in-to-date"]){
+    const field=document.getElementById(id);if(field)field.value="";
+  }
+  inboxAppliedDates={from:"",to:""};inboxPage=0;
   renderInbox();
+  if(returnFocus)document.getElementById("in-search")?.focus();
+}
+function inboxDateRange(){
+  const start=document.getElementById("in-from-date"),end=document.getElementById("in-to-date");
+  const from=start.value,to=end.value;
+  const invalidStart=start.validity.badInput||Boolean(from&&!validDate(from));
+  const invalidEnd=end.validity.badInput||Boolean(to&&!validDate(to));
+  const reversed=!invalidStart&&!invalidEnd&&from&&to&&from>to;
+  const error=document.getElementById("in-date-error");
+  const problem=invalidStart||invalidEnd?"Enter a valid received date.":reversed?"End date must be on or after the start date.":"";
+  error.hidden=!problem;error.textContent=problem?problem+" Still showing the last valid range.":"";
+  start.removeAttribute("aria-invalid");end.removeAttribute("aria-invalid");
+  if(invalidStart)start.setAttribute("aria-invalid","true");
+  if(invalidEnd||reversed)end.setAttribute("aria-invalid","true");
+  if(!problem)inboxAppliedDates={from,to};
+  const applied=inboxAppliedDates;
+  document.getElementById("in-date-caption").textContent=applied.from&&applied.to?
+    (applied.from===applied.to?applied.from:applied.from+" to "+applied.to):
+    applied.from?"From "+applied.from:applied.to?"Through "+applied.to:"";
+  return applied;
 }
 function saveInboxToContacts(id,button){
   if(!canUseManualInbox())return;
@@ -6497,11 +6535,14 @@ function renderInbox(){
   select.hidden=!accounts.size;
   const f=(document.getElementById("in-filter")||{}).value||"";
   const q=searchFold(((document.getElementById("in-search")||{}).value||"").trim()); /* Cycle 26 (682) */
-  const filterKey=JSON.stringify([f,select.value,q]);
+  const kind=document.getElementById("in-kind").value,{from,to}=inboxDateRange();
+  document.getElementById("in-clear").hidden=!(f||select.value||q||kind||from||to||!document.getElementById("in-date-error").hidden);
+  const filterKey=JSON.stringify([f,select.value,q,kind,from,to]);
   const filtersChanged=inboxFilterKey!==null&&inboxFilterKey!==filterKey;
   if(filtersChanged)inboxPage=0;
   inboxFilterKey=filterKey;
   const list=inbox.filter(x=>(!f||x.status===f)&&(!select.value||select.value===inboxReceivingKey(x))
+    &&(!kind||x.message_type===kind)&&(!from||x.received_at>=from)&&(!to||x.received_at<=to)
     &&(!q||searchFold([x.platform,x.account,x.sender,x.message,x.reply,inboxLabel(x),INBOX_TYPES[x.message_type]||"",x.received_at||""]
       .join(" ")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */));
   const fresh=inbox.filter(x=>x.status==="new").length;
@@ -6541,7 +6582,7 @@ function renderInbox(){
   reader.hidden=!showReader;
   reader.innerHTML=selected?renderInboxMessage(selected):"";
   el.innerHTML=list.length?shownIn.map(x=>inboxResult(x,selected?.id)).join("")
-    :inbox.length?'<div class="empty"><b>No results match these filters</b> Try a different account or status.<div class="emptyact"><button type="button" class="ghost" data-act="clearInboxFilters" data-ev="click">Clear filters</button></div></div>'
+    :inbox.length?'<div class="empty"><b>No results match these filters</b> Try a different search or change the filters.</div>'
     :'<div class="empty"><b>The manual inbox is empty</b> Choose Log message to save a comment or direct message.</div>';
   if(focusedAction&&showReader){
     (reader.querySelector('[data-act="'+focusedAction+'"]')||document.getElementById("in-reader-title")).focus({preventScroll:true});
