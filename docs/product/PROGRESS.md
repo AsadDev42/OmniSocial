@@ -1,5 +1,11 @@
 # OmniSocial progress
 
+## Dec 16: Choose the right setup from Pricing and Help
+
+- Pricing puts the free browser planner and optional connected setup before the example screenshot. The local route drafts and copies a post without a sign-in; hosting and verified providers are separate. Competitor plans are alternatives, not OmniSocial add-ons.
+- Help gives separate instructions for posting manually in a browser and using team/provider features on a server. Links take users straight to the relevant work area and preserve the existing #team-access link.
+- [Entry-choice QA](QA-ENTRY-CHOICES.md) tracks browser-width evidence and the separate Accounts consolidation. This release does not enable a workspace server or any external sending.
+
 ## Dec 16: Clear local actions, saved state, and reachable menus
 
 - Accounts: show the actual saved account even after a filtered search, open all Connections without stale filters, and refuse incorrect profile links rather than silently accepting a different destination.

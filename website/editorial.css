@@ -599,3 +599,44 @@ main figure figcaption{gap:var(--space-3);margin-block-start:var(--space-2);font
 @media(max-width:980px){
   .feature-guide .detail-intro{grid-template-columns:minmax(0,1fr)}
 }
+
+
+/* Pricing: show the operating choice before product proof. */
+.detail-page .pricing-intro {
+  grid-template-columns:minmax(0,4fr) minmax(0,8fr);
+  align-items:start;
+  gap:var(--space-5) clamp(1rem,5vw,5rem);
+}
+.pricing-intro .detail-copy>p { margin-block-end:0; }
+.pricing-decisions {
+  min-inline-size:0;
+  margin:0;
+  border-block:1px solid var(--press-rule);
+}
+.pricing-decision {
+  display:grid;
+  justify-items:start;
+  gap:var(--space-2);
+  padding-block:var(--space-4);
+}
+.pricing-decision+.pricing-decision { border-block-start:1px solid var(--press-rule); }
+.pricing-decision dt { font-weight:var(--weight-semibold);color:var(--press-ink); }
+.pricing-decision dd { max-inline-size:58ch;margin:0;color:var(--press-graphite); }
+.pricing-decision dd.pricing-amount {
+  font:400 clamp(2.5rem,5.25vw,4.5rem)/1 var(--press-serif);
+  letter-spacing:-.04em;
+  color:var(--press-accent);
+}
+.pricing-decision .btn { margin-block-start:var(--space-1); }
+.pricing-decision .feature-action {
+  text-decoration:underline;
+  text-underline-offset:.2em;
+}
+@media(max-width:980px) {
+  .detail-page .pricing-intro { grid-template-columns:minmax(0,1fr); }
+}
+@media(max-width:650px) {
+  .detail-page .pricing-intro { padding-block:var(--space-3) var(--space-5); }
+  .detail-page .pricing-intro .press-home-link { margin-block:0; }
+  .pricing-decision { padding-block:var(--space-3); }
+}
