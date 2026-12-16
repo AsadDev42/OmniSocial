@@ -278,7 +278,8 @@ const PROMPTS=[
  ["LinkedIn post","Write a LinkedIn post about my experience in plain English. Keep it brief and end with a question."],
  ["Outreach DM","Write a short English message to this brand. Open with Hello, mention one verified issue and close with a low-pressure invitation."]];
 const _debTimers={};function debouncedRender(fn){clearTimeout(_debTimers[fn]);_debTimers[fn]=setTimeout(()=>window[fn]&&window[fn](),180);}
-const STORAGE_DATA_KEYS=["sm-posts","sm-outreach","sm-outreach-opt-outs","sm-stats","sm-bio","sm-notes","sm-connected","sm-custom","sm-media","sm-inbox","sm-employees","sm-assign","sm-accounts-list"];
+const PERSONAL_IDEAS_KEY="sm-ideas";
+const STORAGE_DATA_KEYS=[PERSONAL_IDEAS_KEY,"sm-posts","sm-outreach","sm-outreach-opt-outs","sm-stats","sm-bio","sm-notes","sm-connected","sm-custom","sm-media","sm-inbox","sm-employees","sm-assign","sm-accounts-list"];
 let storageRecoveryPending=false,storageReadBlocked=false,storageRecovered=false;
 const unreadableStorage=new Set();
 const STORAGE_MAP_KEYS=new Set(["sm-notes","sm-connected","sm-assign"]);
@@ -5570,6 +5571,29 @@ function renderAnalyticsScopes(){
   selector.replaceChildren(...options);
   selector.value=analyticsPlatform;
 }
+const analyticsMetrics=[["followers","Followers"],["reach","Reach"],["engagement","Engagement"],["posts_count","Posts"]];
+function analyticsRollup(latest){
+  const named=new Set(latest.filter(row=>row.account).map(row=>row.platform));
+  const excluded=latest.filter(row=>!row.account&&named.has(row.platform));
+  const contributed=latest.filter(row=>row.account||!named.has(row.platform));
+  const metrics=analyticsMetrics.map(([key,label])=>{
+    const reported=contributed.filter(row=>row[key]!=null);
+    return {label,value:reported.length?reported.reduce((sum,row)=>sum+row[key],0):null,
+      reported:reported.length,subjects:contributed.length};
+  });
+  return {contributed,excludedTotals:excluded.map(row=>row.platform),metrics};
+}
+function analyticsPeriod(today){
+  return analyticsRange?addDaysISO(today,1-analyticsRange)+" to "+today:"Through "+today;
+}
+function analyticsSources(rows){
+  const counts=new Map();
+  for(const row of rows){
+    const label=analyticsSource(row.source);
+    counts.set(label,(counts.get(label)||0)+1);
+  }
+  return [...counts].map(([source,count])=>fmtNum(count)+" "+(/^(Manual|Provider) /.test(source)?source.toLowerCase():source)+(count===1?"":"s")).join(" · ");
+}
 function renderAnalytics(reportRows,futureCount){
   const today=karachiDate(),matches=analyticsMatcher();
   const cardsEl=document.getElementById("an-cards"),totEl=document.getElementById("an-totals"),
@@ -5593,34 +5617,22 @@ function renderAnalytics(reportRows,futureCount){
   data.sort((a,b)=>Number(a.stale)-Number(b.stale)||b.latest.followers-a.latest.followers);
   const report=analyticsPlatform?data.filter(item=>item.key===analyticsPlatform):data;
   const current=report.filter(item=>!item.stale);
-  const namedPlats=new Set(current.filter(x=>x.account).map(x=>x.def.name));
-  const withData=current.filter(x=>x.account||!namedPlats.has(x.def.name));
-  const staleCount=report.length-current.length;
-  const excludedTotals=current.filter(x=>!x.account&&namedPlats.has(x.def.name)).map(x=>x.def.name);
+  const rollup=analyticsRollup(current.map(item=>item.latest));
+  const included=new Set(rollup.contributed),withData=current.filter(item=>included.has(item.latest));
+  const staleCount=report.length-current.length,{excludedTotals}=rollup;
   const evidence=document.getElementById("an-evidence");
   const platform=document.getElementById("a-filter").value;
   const selection=analyticsPlatform?document.getElementById("a-scope").selectedOptions[0].textContent:
     (platform?platform+" report":"Performance overview");
-  const sourceCounts=new Map();
-  for(const {s} of reportRows){
-    const label=analyticsSource(s.source);
-    sourceCounts.set(label,(sourceCounts.get(label)||0)+1);
-  }
-  const coverage=[...sourceCounts].map(([source,count])=>fmtNum(count)+" "+(/^(Manual|Provider) /.test(source)?source.toLowerCase():source)+(count===1?"":"s")).join(" · ");
-  const period=analyticsRange?addDaysISO(today,1-analyticsRange)+" to "+today:"Through "+today;
+  const coverage=analyticsSources(reportRows.map(({s})=>s)),period=analyticsPeriod(today);
   evidence.innerHTML=`<h2>${esc(selection)}</h2><p>${esc(period)} · Karachi time</p>
     <p>${coverage?esc(coverage)+" · CSV includes every matching record.":"No observations in this report."}</p>`;
   document.getElementById("an-switcher").hidden=!data.length&&!!stats.length;
   document.querySelector("#s-analytics .an-history").hidden=!stats.length;
   totEl.hidden=!stats.length;
   document.querySelector("#s-analytics .analytics-workbench").classList.toggle("an-start",!stats.length);
-  const total=(key,label)=>{
-    const recorded=withData.filter(x=>x.latest[key]!=null);
-    const sum=recorded.length?recorded.reduce((n,x)=>n+x.latest[key],0):null;
-    return `<div><div class="n">${fmtNum(sum)}</div><div class="l">${label}${recorded.length!==withData.length||!recorded.length?" · "+recorded.length+" of "+withData.length+" reported":""}</div></div>`;
-  };
-  totEl.innerHTML=total("followers","Followers")+total("reach","Reach")
-    +total("engagement","Engagement")+total("posts_count","Posts")
+  totEl.innerHTML=rollup.metrics.map(({label,value,reported,subjects})=>`<div><div class="n">${fmtNum(value)}</div>
+    <div class="l">${label}${reported!==subjects||!reported?" · "+reported+" of "+subjects+" reported":""}</div></div>`).join("")
     +`<p>Totals use each account’s latest matching record. Reach, engagement and posts use the latest 7-day snapshots.</p>`
     +(staleCount?`<p>${staleCount} older ${staleCount===1?"record is":"records are"} outside this date range and excluded from totals.</p>`:"")
     +(excludedTotals.length?`<p>${esc(excludedTotals.join(", "))}: Platform totals are excluded to avoid double-counting. The CSV includes these rows.</p>`:"")
@@ -5752,6 +5764,93 @@ function exportAnalyticsCSV(){
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);
   toast(plural(rows.length,"matching record","matching records")+" downloaded as CSV.");
 }
+function analyticsPrintReport(rows){
+  const platform=document.getElementById("a-filter").value,
+    search=document.getElementById("a-search").value.trim(),
+    order=document.getElementById("a-sort").selectedOptions[0].textContent,
+    scope=analyticsPlatform?document.getElementById("a-scope").selectedOptions[0].textContent:
+      (platform||"All platforms")+" · all accounts and platform totals";
+  const today=karachiDate(),latest=new Map();
+  for(const row of rows){
+    const key=reportKey(row);
+    if(!latest.has(key)||latest.get(key).date<row.date||
+      (latest.get(key).date===row.date&&latest.get(key).idx<row.idx))latest.set(key,row);
+  }
+  const rollup=analyticsRollup([...latest.values()]);
+  return `<header class="an-pdf-header">
+      <p>OmniSocial</p><h2>Social performance report</h2>
+      <p class="an-pdf-scope">${esc(scope)}</p>
+      <p>${esc(analyticsPeriod(today))} · Karachi time</p>
+      ${search?`<p>Search filter: ${esc(search)}</p>`:""}
+      <p>${fmtNum(rows.length)} ${rows.length===1?"observation":"observations"} · Order: ${esc(order)} · Prepared ${esc(today)}</p>
+    </header>
+    <section><h3>Latest recorded metrics</h3>
+      <dl class="an-pdf-metrics">${rollup.metrics.map(({label,value,reported,subjects})=>`<div><dt>${label}</dt>
+        <dd>${fmtNum(value)}<small>${fmtNum(reported)} of ${fmtNum(subjects)} reporting groups</small></dd></div>`).join("")}</dl>
+      <p>Totals use each group’s latest matching record. Reach, engagement and posts are 7-day snapshots, not totals for the report period.</p>
+      ${rollup.excludedTotals.length?`<p>${esc(rollup.excludedTotals.join(", "))}: Platform totals are excluded from the summary to avoid double-counting named accounts. They remain in the observations below.</p>`:""}
+    </section>
+    <section><h3>Observations and sources</h3>
+      <p>${esc(analyticsSources(rows))}. Saved observations only; this report does not refresh or verify provider data. A dash means not recorded; 0 means zero was recorded.</p>
+      <div class="an-pdf-table" tabindex="0" role="region" aria-label="Report observations">
+        <table>
+          <caption class="sr-only">Matching observations</caption>
+          <thead><tr><th scope="col">Date</th><th scope="col">Account</th><th scope="col">Followers</th><th scope="col">Reach</th><th scope="col">Engagement</th><th scope="col">Posts</th><th scope="col">Source</th></tr></thead>
+          <tbody>${rows.map(row=>`<tr>
+              <td>${esc(row.date)}</td><td>${esc(row.platform)}<small>${esc(row.account||"Platform total")}</small></td>
+              <td>${fmtNum(row.followers)}</td><td>${fmtNum(row.reach)}</td><td>${fmtNum(row.engagement)}</td><td>${fmtNum(row.posts_count)}</td>
+              <td>${esc(analyticsSource(row.source))}</td></tr>`).join("")}</tbody>
+        </table>
+      </div>
+    </section>`;
+}
+function previewAnalyticsReport(){
+  if(currentSection!=="analytics"||document.getElementById("an-pdf-dialog")?.open)return;
+  const rows=matchingAnalyticsRecords().map(({s,idx})=>({...s,idx}));
+  if(!rows.length)return toast("No records match the current filters.");
+  const trigger=document.getElementById("an-pdf-open"),dialog=document.createElement("dialog"),
+    printable=document.createElement("article");
+  dialog.id="an-pdf-dialog";
+  dialog.setAttribute("aria-labelledby","an-pdf-title");
+  dialog.innerHTML=`<div class="an-pdf-toolbar">
+      <div><h2 id="an-pdf-title">Report preview</h2><p>Choose Save as PDF in your browser’s print dialog, if available.</p></div>
+      <div><button type="button" class="ghost" autofocus>Close</button><button type="button" class="btn">Print / Save as PDF</button></div>
+    </div><article class="an-pdf-paper"></article>`;
+  const paper=dialog.querySelector(".an-pdf-paper");
+  paper.innerHTML=analyticsPrintReport(rows);
+  printable.id="an-print-copy";
+  printable.className="an-pdf-paper";
+  printable.setAttribute("aria-hidden","true");
+  printable.replaceChildren(...Array.from(paper.childNodes,child=>child.cloneNode(true)));
+  const [close,print]=dialog.querySelectorAll("button");
+  close.addEventListener("click",()=>dialog.close());
+  print.addEventListener("click",()=>window.print());
+  const closeOnAccountChange=event=>{
+    if(event.key===null||event.key==="sm-backend"||event.key==="sm-local-owner")dialog.close();
+  };
+  window.addEventListener("storage",closeOnAccountChange);
+  dialog.addEventListener("close",()=>{
+    window.removeEventListener("storage",closeOnAccountChange);
+    printable.remove();
+    dialog.remove();
+    if(trigger?.isConnected&&!trigger.disabled)trigger.focus({preventScroll:true});
+  },{once:true});
+  document.body.append(dialog,printable);
+  dialog.showModal();
+}
+function paintAnalyticsReportButton(exportButton,count){
+  let trigger=document.getElementById("an-pdf-open");
+  if(!trigger){
+    const actions=document.createElement("div");
+    actions.className="an-export-actions";
+    trigger=document.createElement("button");
+    trigger.type="button";trigger.className="ghost";trigger.id="an-pdf-open";
+    trigger.textContent="Preview report";trigger.setAttribute("aria-haspopup","dialog");
+    trigger.addEventListener("click",previewAnalyticsReport);
+    exportButton.before(actions);actions.append(exportButton,trigger);
+  }
+  trigger.disabled=!count;
+}
 async function refreshLiveAnalytics(btn){return withBusy(btn,()=>refreshLiveAnalyticsInner());}
 async function refreshLiveAnalyticsInner(){
   const status=document.getElementById("analytics-refresh-status");
@@ -5814,7 +5913,11 @@ function renderStats(){
     &&(!analyticsPlatform||reportKey(s)===analyticsPlatform));
   renderAnalytics(rows,future.length);
   const exportButton=document.querySelector('[data-act="exportAnalyticsCSV"]');
-  if(exportButton){exportButton.disabled=!rows.length;exportButton.textContent=rows.length?"Export CSV ("+rows.length+")":"Export CSV";}
+  if(exportButton){
+    exportButton.disabled=!rows.length;
+    exportButton.textContent=rows.length?"Export CSV ("+rows.length+")":"Export CSV";
+    paintAnalyticsReportButton(exportButton,rows.length);
+  }
   const futureBox=document.getElementById("analytics-future");
   futureBox.hidden=!future.length;
   if(!stats.length){futureBox.replaceChildren();el.replaceChildren();setCount("a-count","");renderNavCounts();return;}
@@ -6053,6 +6156,24 @@ function cleanAccountQueueTimes(value){
   }
   return result;
 }
+function validatePersonalIdeasBackup(value){
+  if(!Array.isArray(value)||value.length>200)return null;
+  const validField=(field,limit)=>typeof field==="string"&&field.length<=limit&&!hasBadChars(field);
+  const iso=field=>typeof field==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(field)
+    &&Number.isFinite(Date.parse(field))&&new Date(field).toISOString()===field;
+  const seen=new Set(),ideas=[];
+  for(const row of value){
+    if(!row||typeof row!=="object"||Array.isArray(row)||typeof row.id!=="string"
+      ||!/^[a-z0-9._-]{1,100}$/i.test(row.id)||seen.has(row.id)
+      ||!validField(row.title,160)||!hasVisible(row.title)
+      ||!validField(row.channel,80)||!validField(row.notes,2000)
+      ||!["unassigned","todo","in_progress","ready"].includes(row.stage)
+      ||!iso(row.createdAt)||!iso(row.updatedAt))return null;
+    const {id,title,channel,notes,stage,createdAt,updatedAt}=row;
+    seen.add(id);ideas.push({id,title,channel,notes,stage,createdAt,updatedAt});
+  }
+  return ideas;
+}
 const BACKUP_EXTRA_KEYS=["sm-custom-accounts","sm-account-overrides","sm-accounts-list","sm-queue-slots","sm-account-queue-times","sm-tz",
   "sm-contacts","sm-competitors","sm-competitors-meta","sm-sites","sm-campaigns","sm-ai-dm","sm-media-library","sm-wa-local-threads"];
 const BACKUP_STORAGE_KEYS=[...STORAGE_DATA_KEYS,...BACKUP_EXTRA_KEYS,"sm-theme",PERSONAL_DRAFT_KEY,"sm-composer-draft","sm-save-marker"];
@@ -6079,6 +6200,8 @@ function readPersonalBackupSnapshot(){
     (byKey.get("sm-composer-draft")?{platform:"Instagram",text:byKey.get("sm-composer-draft")}:null);
   const draft=safeBackupDraft(localDraft);
   const theme=byKey.get("sm-theme");
+  const ideas=validatePersonalIdeasBackup(value(PERSONAL_IDEAS_KEY,[]));
+  if(!ideas)throw new Error("unreadable ideas");
   return {version:1,scope:"personal",exportedAt:new Date().toISOString(),posts:personal.map(personalBackupPost),
     notes:sanitizeNotes(value("sm-notes",{})),stats:sanitizeStats(value("sm-stats",[])),
     outreach:sanitizeOutreach(value("sm-outreach",[])),outreachOptOuts:allOutreachBlocks(localBlocks),
@@ -6087,7 +6210,7 @@ function readPersonalBackupSnapshot(){
     inbox:sanitizeInbox(value("sm-inbox",[])).map(({server_id,server_scope,...message})=>message),
     employees:sanitizeEmployees(value("sm-employees",[])),assignees:Object.fromEntries(
       Object.entries(value("sm-assign",{})).filter(([id])=>localIds.has(id))),
-    extra,settings:theme?{theme}:{},...(draft&&draftHasContent(draft)?{draft}:{})};
+    extra,settings:theme?{theme}:{},...(byKey.get(PERSONAL_IDEAS_KEY)!==null?{ideas}:{}),...(draft&&draftHasContent(draft)?{draft}:{})};
 }
 function exportData(){
   let backup;
@@ -6138,6 +6261,7 @@ function readBackupBaseline(keys){
 }
 let restoreObserved=new Map();
 try{restoreObserved=readBackupBaseline(BACKUP_STORAGE_KEYS);}catch{/* Restore will need readable storage. */}
+function recordPersonalIdeaBackupBaseline(raw){restoreObserved.set(PERSONAL_IDEAS_KEY,raw);}
 const sameBackupBaseline=(before,after)=>[...before].every(([key,value])=>value===after.get(key));
 function savedBackupCategorySize(key,raw){
   if(raw===null)return 0;
@@ -6169,6 +6293,8 @@ function importData(input){
     const bad=[...arrays.filter(k=>Object.hasOwn(d,k)&&!Array.isArray(d[k])),...maps.filter(k=>Object.hasOwn(d,k)&&!object(d[k]))];
     if(bad.length)return toast("Invalid backup category: "+bad[0]+". Nothing was imported.");
     const has=k=>Object.hasOwn(d,k);
+    const restoredIdeas=has("ideas")?validatePersonalIdeasBackup(d.ideas):null;
+    if(has("ideas")&&!restoredIdeas)return toast("Invalid content ideas in this backup. Nothing was imported.");
     const categories=[],replaced=[];
     let dropped=0,teamIgnored=0,paused=0;
     const team=posts.filter(p=>p.workspace_id);
@@ -6213,6 +6339,10 @@ function importData(input){
       dropped+=Math.max(0,count(raw)-count(values));
       categories.push(restoreCount(count(values),label));
       targetRows.push({storageKey,label,current,merge:key==="outreachOptOuts"});
+    }
+    if(restoredIdeas){
+      categories.push(restoreCount(restoredIdeas.length,"content ideas"));
+      targetRows.push({storageKey:PERSONAL_IDEAS_KEY,label:"content ideas"});
     }
     const liveDraft=editId?preEditDraft:collectComposerDraft();
     let restoredDraft=has("draft")?safeBackupDraft(d.draft):null;
@@ -6303,6 +6433,7 @@ function importData(input){
       .map(([,key,value])=>[key,value]);
     if(has("employees")||has("assignees")||(has("posts")&&(!teamIgnored||personalRows.length)))
       coreWrites.push(["sm-assign",assignees]);
+    if(restoredIdeas)coreWrites.push([PERSONAL_IDEAS_KEY,restoredIdeas]);
     if(!persistRows(coreWrites)){restoreAll(snapshot);renderAll();return;}
     let changedPrefs=false,settingsFailed=false;
     if(theme){try{localStorage.setItem("sm-theme",theme);document.documentElement.dataset.theme=theme;paintTheme();}catch{settingsFailed=true;}}
@@ -6320,6 +6451,7 @@ function importData(input){
         restoreObserved.set(key,localStorage.getItem(key));
     }catch{/* A later restore will require a readable baseline. */}
     renderAll();
+    if(restoredIdeas)window.OmniComposerMedia?.refreshIdeas?.();
     toast("Backup restored."
       +(draftDeferred?" The Personal draft was skipped; switch the Composer to Personal before restoring it.":"")
       +(changedPrefs?" Reload to apply all restored workspace data and preferences.":"")

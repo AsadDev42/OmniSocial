@@ -1,0 +1,5 @@
+## Journey and boundaries
+
+Capture → search → move stage → Use in Personal draft → review existing channel/account and notes → explicitly save a Queue draft. The idea tag supplies context, not a recipient. The handoff may change only the main caption. Side captions, attachments, dates, status, and assignments stay unchanged. Without consent do not discard an active edit or replace filled captions. Compare the source and saved/visible Composer across the confirmation boundary. Save through the existing Personal draft gate and validate the stored value before navigating. Do not announce readiness or delivery.
+
+[Buffer's Ideas instructions](https://support.buffer.com/articles/creating-ideas-in-buffer-7gu7n0Hyyq) separate creating an idea, composer, and scheduling; [draft scheduling](https://support.buffer.com/articles/saving-and-scheduling-draft-posts-CBLXg1yFXp) confirms that a draft is not queued for automatic sending. Superpowers plan: prove data-loss defect then targeted reversal, no new board. UI/UX Pro Max's confirmation and focus guidance: clear action, cancel as safe default, and focus returns to the caller after errors or enters the caption on success.
