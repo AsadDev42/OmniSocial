@@ -1,5 +1,13 @@
 # Product and technical QA
 
+## Dec 17 — Independent EvidenceQA verification & live release (`omnisocial-v41-r186`)
+
+- **Independent EvidenceQA visual + interactive sweep (Playwright + local Chrome across 110 page/viewport/theme checks):**
+  - Audited all 14 public/support pages (`website/{index,features,platforms,publishing,automation,pricing,compare,faq,roadmap,changelog}.html`, `{help,privacy,terms,404}.html`) and all 15 app workspace sections (`Entry`, `Overview`, `Compose`, `Queue`, `Calendar`, `Library`, `Contacts`, `Outreach`, `WhatsApp`, `Analytics`, `Competitors`, `Campaigns`, `Sites`, `Accounts`, `Team`, `Settings`) across Desktop (`1440×900`), Tablet (`768×1024`), Mobile (`390×844`), and Narrow (`320×568`) in Light and Dark themes.
+  - **Reproducible defects caught and fixed:** (1) App `#toast` occluded `#add-post-btn` on Desktop Compose and shrink-wrapped to narrow 4-line columns on Mobile -> fixed in `app.css` (`overlapsBtn: false`, `overlapsBar: false`; mobile toast `358×66px`, `0px` overflow); (2) Mobile website controls (`.mc-pf-btn` 30px, `.mc-strip-more` 34px, mobile header/tour/Enlarge/demo-tab 36px, `.tagbtn` 38px) fell below Article IV.1's `44px` touch target minimum -> raised to `>= 44px` in `website/editorial.css` (`0` sub-44px controls across all 7 key website pages at `390px` and `320px`; `320px` header right edge `310 <= 320`; locked `#pricing.plans` untouched).
+  - **Interactive behavior verified:** Website theme toggle, hero tour tabs, platform strip -> `#try-form` sync, `#studio-3d` WebGL canvas + mode switch + Pause/Play toggle, FAQ accordion, Platforms search, mobile menu open/close, App `Use local planner` -> Compose draft save -> reload -> Queue persistence, Notifications popover (`#header-notif-menu`), Profile popover + in-app Dark theme toggle (`#header-profile-menu`), Command palette (`Ctrl+K`), and Mobile `More` workspace menu all passed with `0` console/page/network errors (except intentional GitHub Pages `/OmniSocial/...` paths on local `404.html`).
+- **CI disk gates:** `npm test --prefix backend` (`584/584`), `npm run smoke:carousel-release --prefix backend` (pass), `whatsapp-tool` typecheck + Vitest (`212/212`), `python scripts/qa_approved_identity.py` (`13` assets / `15` pages / `2` manifests), `openspec validate --all --strict` (`161/161`), and `index.html` LF size `69,639` bytes (`< 70,000`). Untested boundaries: physical iOS/Safari hardware, NVDA/VoiceOver AT pass, and live provider OAuth delivery.
+
 ## Dec 17 — Agency code, security, anti-boxy workspace UX & website visual verification (`omnisocial-v41-r185`)
 
 - **Technical QA (disk gates):**

@@ -68,4 +68,9 @@ test('Public website visual fixes and locked token alignment hold', () => {
   assert.match(editorialCss, /\.demo-tab\[aria-selected="true"\]::after\s*\{\s*content:\s*""/, 'selected demo tab must keep a visible contrast indicator');
   assert.doesNotMatch(homeHtml, /id="tour-compose"[\s\S]{0,300}loading="lazy"/, '#tour-compose must not lazy-collapse when switched');
   assert.doesNotMatch(homeHtml, /id="tour-outreach"[\s\S]{0,300}loading="lazy"/, '#tour-outreach must not lazy-collapse when switched');
+
+  const appCss = fs.readFileSync(path.join(ROOT, 'app.css'), 'utf8');
+  assert.match(appCss, /body:has\(#s-composer\.active\)\s*#toast\{bottom:108px\}/, 'Compose desktop toast must clear the sticky Review and save bar');
+  assert.match(appCss, /#toast\{bottom:calc\(76px \+ env\(safe-area-inset-bottom\)\);width:max-content;max-width:calc\(100vw - 32px\)\}/, 'Mobile toast must use max-content width');
+  assert.match(editorialCss, /\.site-press \.mc-pf-btn,\s*\.site-press \.mc-strip-more,\s*\.site-press \.zoom-shot,\s*\.site-press \.home-demo \.demo-tab,\s*\.site-press \.home-demo \.tagbtn\s*\{\s*min-block-size:\s*44px;/, 'Mobile website buttons must satisfy 44px touch target minimum');
 });

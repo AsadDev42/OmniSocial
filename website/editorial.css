@@ -491,13 +491,17 @@
   }
   .site-press .editorial-header .nav .mobile-menu > summary {
     padding: 0 10px;
-    min-block-size: 40px;
+    min-block-size: 44px;
     font-size: 13.5px;
     gap: 6px;
   }
+  .site-press .editorial-header .nav nav .theme-btn {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
   .site-press .editorial-header .nav nav .editorial-open {
     padding: 0 12px;
-    min-block-size: 40px;
+    min-block-size: 44px;
     font-size: 13.5px;
     display: inline-flex;
   }
@@ -524,24 +528,24 @@
     gap: 4px;
   }
   .site-press .editorial-header .nav .logo .logo-lockup {
-    inline-size: 88px;
+    inline-size: 84px;
   }
   .site-press .editorial-header .nav nav {
     gap: 4px;
   }
   .site-press .editorial-header .nav .mobile-menu > summary {
     padding: 0 8px;
-    min-block-size: 36px;
+    min-block-size: 44px;
     font-size: 12.5px;
     gap: 5px;
   }
   .site-press .editorial-header .nav nav .theme-btn {
-    min-inline-size: 36px;
-    min-block-size: 36px;
+    min-inline-size: 44px;
+    min-block-size: 44px;
   }
   .site-press .editorial-header .nav nav .editorial-open {
     padding: 0 10px;
-    min-block-size: 36px;
+    min-block-size: 44px;
     font-size: 12.5px;
   }
 }
@@ -3299,6 +3303,7 @@
   }
   .site-press .home-intro .tour-picker button {
     font-size: 12.5px;
+    min-block-size: 44px;
     padding: 0 6px;
     gap: 5px;
   }
@@ -3307,6 +3312,13 @@
     align-items: flex-start;
     gap: 10px;
     padding: 14px 16px;
+  }
+  .site-press .mc-pf-btn,
+  .site-press .mc-strip-more,
+  .site-press .zoom-shot,
+  .site-press .home-demo .demo-tab,
+  .site-press .home-demo .tagbtn {
+    min-block-size: 44px;
   }
   .site-press .marketing-home .tryit {
     padding: 16px;
