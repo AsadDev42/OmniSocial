@@ -55,16 +55,39 @@ with sync_playwright() as pw:
         expect(page).to_have_url(BASE + "website/pricing.html")
         main = page.locator("main")
         expect(main.get_by_role("heading", level=1)).to_have_text("OmniSocial pricing")
-        price = main.get_by_text("Rs 0", exact=True)
+        price = main.get_by_text("$0", exact=True)
         screenshot = main.locator("figure.proof-shot img")
         assert price.bounding_box()["y"] < screenshot.bounding_box()["y"], "Price comes after the screenshot"
         assert price.bounding_box()["y"] < 550, price.bounding_box()
+        count = main.locator("#channels")
+        prices = main.locator(".amount strong")
+        expect(prices).to_have_text(["$0", "$6", "$12"])
+        hit(main.get_by_role("button", name="Add channel"))
+        expect(prices).to_have_text(["$0", "$12", "$24"])
+        hit(main.get_by_role("button", name="Remove channel"))
+        hit(main.locator("#yearly"))
+        expect(prices).to_have_text(["$0", "$5", "$10"])
+        for number, year, month in [
+            (10, (600,1200), (60,120)), (11, (640,1240), (64,124)),
+            (25, (1200,1800), (120,180)), (26, (1230,1830), (123,183)),
+            (50, (1950,2550), (195,255)), (51, (1970,2570), (196,257))
+        ]:
+            count.fill(str(number))
+            for i, total in enumerate(year):
+                expect(main.locator(".billing").nth(i+1)).to_contain_text(f"${total:,} yearly")
+            hit(main.locator("#monthly"))
+            expect(prices).to_have_text(["$0", *[f"${v}" for v in month]])
+            hit(main.locator("#yearly"))
+        count.fill("0")
+        count.blur()
+        expect(count).to_have_value("1")
         limits = main.locator("#pricing-connected")
         expect(limits).to_contain_text("your own server")
         expect(limits).to_contain_text("verified provider")
         expect(limits).to_contain_text("free-plan limits")
         assert limits.bounding_box()["y"] + limits.bounding_box()["height"] <= screenshot.bounding_box()["y"]
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        screenshot.scroll_into_view_if_needed()
         assert screenshot.evaluate("im => im.decode().then(()=>im.naturalWidth)") >= 1000
         evidence_dir = os.getenv("OMNI_PRICING_SCREENSHOTS")
         if evidence_dir:

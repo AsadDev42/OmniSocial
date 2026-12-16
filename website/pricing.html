@@ -1,18 +1,18 @@
 <!DOCTYPE html>
-<html lang="en" class="site-press">
+<html lang="en" data-theme="light" class="site-press">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#141415">
+<meta name="theme-color" content="#ffffff">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Pricing | OmniSocial</title>
-<meta name="description" content="Plan and publish manually for Rs 0. See what needs your own server or a verified provider connection.">
+<meta name="description" content="Plan posts for free. Estimate monthly and annual channel costs for OmniSocial Essentials and Team.">
 <meta name="author" content="Asad Farooq — Pixel2Tech">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en_US">
 <meta property="og:title" content="Pricing | OmniSocial">
-<meta property="og:description" content="Plan and publish manually for Rs 0. See what needs your own server or a verified provider connection.">
+<meta property="og:description" content="Plan posts for free. Estimate monthly and annual channel costs for OmniSocial Essentials and Team.">
 <meta property="og:url" content="https://asaddev42.github.io/OmniSocial/website/pricing.html">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
@@ -24,7 +24,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="OmniSocial week calendar in the browser app, with example social posts.">
 <meta name="twitter:title" content="Pricing | OmniSocial">
-<meta name="twitter:description" content="Plan and publish manually for Rs 0. See what needs your own server or a verified provider connection.">
+<meta name="twitter:description" content="Plan posts for free. Estimate monthly and annual channel costs for OmniSocial Essentials and Team.">
 <meta name="twitter:image" content="https://asaddev42.github.io/OmniSocial/website/og.png">
 <meta name="twitter:image:alt" content="OmniSocial week calendar in the browser app, with example social posts.">
 <link rel="sitemap" type="application/xml" href="../sitemap.xml">
@@ -39,6 +39,7 @@
 <link rel="stylesheet" href="../preview.css">
 <link rel="stylesheet" href="website.css">
 <link rel="stylesheet" href="editorial.css">
+<link rel="stylesheet" href="../shadcn.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -61,26 +62,47 @@
 </nav>
 </div></header>
 <main class="wrap detail-page pricing-page" id="main" tabindex="-1">
-  <div class="detail-intro pricing-intro">
-    <div class="detail-copy">
-      <a class="press-home-link quiet" href="./" aria-label="Back to home">Home</a>
-      <h1>OmniSocial pricing</h1>
-      <p>Use the free planner for your own posts. Set up a connection only if you need to publish directly from OmniSocial.</p>
+  <section id="pricing" class="plans" aria-labelledby="plans-title">
+    <h1 id="plans-title">OmniSocial pricing</h1>
+    <p>Start free in your browser. Paid plans are a preview only. No checkout or charges.</p>
+    <div class="plan-controls" hidden>
+      <div role="group" aria-label="Billing period">
+        <button type="button" aria-pressed="true" id="monthly">Monthly</button>
+        <button type="button" aria-pressed="false" id="yearly">Yearly</button>
+      </div>
+      <label for="channels">Channels</label>
+      <div class="stepper">
+        <button type="button" aria-label="Remove channel" disabled>−</button>
+        <input type="number" inputmode="numeric" id="channels" value="1" min="1" max="9999" step="1">
+        <button type="button" aria-label="Add channel">+</button>
+      </div>
     </div>
-    <dl class="pricing-decisions" aria-label="Free planner and optional connections">
-      <div class="pricing-decision" id="pricing">
-        <dt>Plan on this device</dt>
-        <dd class="pricing-amount">Rs 0</dd>
-        <dd>No sign-up or card. Draft, preview and queue posts in your browser, then copy them into the social app to publish.</dd>
-        <dd><a class="btn" href="../index.html#dashboard">Open the free planner</a></dd>
-      </div>
-      <div class="pricing-decision" id="pricing-connected">
-        <dt>Share work or publish directly</dt>
-        <dd>Team sharing needs your own server. Direct publishing also needs a supported, verified provider connection. Hosting costs, provider fees and free-plan limits can apply.</dd>
-        <dd><a class="feature-action" href="publishing.html#mcp">Check publishing requirements</a></dd>
-      </div>
-    </dl>
-  </div>
+    <div class="plan-grid">
+      <article class="pricing-decision">
+        <h2>Free</h2>
+        <p class="amount"><strong>$0</strong> / month</p>
+        <p class="billing">No card or account needed</p>
+        <a class="btn" href="../index.html#dashboard">Open the free planner</a>
+        <ul><li>Drafts and platform previews</li><li>Calendar and post queue</li><li>Copy captions to publish by hand</li><li>Contacts and brand follow-ups</li></ul>
+      </article>
+      <article class="pricing-decision">
+        <h2>Essentials <span>Preview</span></h2>
+        <p class="amount"><strong>$6</strong> / month</p>
+        <p class="billing">1 channel · $6 monthly</p>
+        <a class="ghost" href="publishing.html">Explore publishing</a>
+        <ul><li>Everything in Free</li><li>Scheduling with a verified provider</li><li>Analytics and CSV reports</li><li>Competitor playbook and bio pages</li></ul>
+      </article>
+      <article class="pricing-decision">
+        <h2>Team <span>Preview</span></h2>
+        <p class="amount"><strong>$12</strong> / month</p>
+        <p class="billing">1 channel · $12 monthly</p>
+        <a class="ghost" href="features.html">Explore team features</a>
+        <ul><li>Everything in Essentials</li><li>Shared workspaces and roles</li><li>Post approvals and client feedback</li><li>Shared WhatsApp inbox with companion setup</li></ul>
+      </article>
+    </div>
+    <p id="estimate" aria-live="polite" aria-atomic="true">Prices in USD for one channel. Each social account counts as a channel.</p>
+    <p id="pricing-connected">Team sharing needs your own server. Direct publishing needs a supported, verified provider connection. Hosting costs, provider fees and free-plan limits can apply. <a href="publishing.html#mcp">Check publishing requirements</a></p>
+  </section>
   <nav class="chapter-index" aria-label="On this page"><b>On this page</b><a href="#manual-workflow">How to post by hand</a><a href="#connection-costs">Connection costs</a><a href="#outside-costs">Free plans and trials</a></nav>
   <section class="chapter chapter-spread" id="manual-workflow" aria-labelledby="manual-workflow-title">
     <h2 id="manual-workflow-title">How to post by hand</h2>

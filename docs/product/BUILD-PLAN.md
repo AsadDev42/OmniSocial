@@ -92,3 +92,7 @@ Local phone matching verified. Check connected workspace results separately befo
 
 ### Consolidation after #109
 See [the capability review](MAIN-VERIFICATION.md) for all 21 tracks and separate acceptance steps. Cover the current first-use planner choice and an explicit test destination before exercising write, reload, export and offline use. Verify search independently from platform availability and provider access.
+
+### Paid readiness
+
+Use the [buyer audit](BUYER-AUDIT.md) as the launch checklist. Keep previews separate from permissions. Verify hosted onboarding, a confirmed delivery and failure recovery, included services, full costs, cancellation and data retention before advertising a purchasable plan.

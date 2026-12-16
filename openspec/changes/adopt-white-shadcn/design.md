@@ -1,0 +1,1 @@
+Render React components to static markup during the Node build and map their variants to existing native controls using Tailwind. Use locally served Geist and graphite with violet accents. Retain explicit dark mode, 44px touch targets, visible focus, reduced motion and all existing hidden states. Verify the service worker, viewport bounds and first-use flow.

@@ -108,3 +108,9 @@ In WhatsApp, open the local workspace inbox and choose Add test conversation. En
 - Open Search workspace and enter a [task name](MAIN-VERIFICATION.md). Select the section with Enter. Inbox opens the manual log. WhatsApp inbox opens the separate companion route. Search for a saved YouTube title to reopen its draft.
 - In Analytics, cancel an account or date change and reopen the picker. Only applied values survive cancellation.
 - In Contacts, reload and review newer edits before retrying an interrupted CSV import. In Sites, use Download project ZIP for the full project and Download HTML for the current page.
+
+### White planner and channel estimates
+
+A new visit starts white even with the previous dark preference. A deliberate theme switch or the app's T shortcut persists across pages. The free browser path appears first. Choosing it opens the requested route. Website trial text waits for this decision. The local Overview directs the user to start or resume a post. Connected access retains the server ownership and provider checks.
+
+Pricing opens with one channel and monthly USD estimates. Billing period and channel count affect only the preview. Free opens the planner. The other cards lead to product information. The page creates no payment, entitlement or provider request.

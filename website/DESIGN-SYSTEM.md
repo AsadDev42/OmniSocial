@@ -1,5 +1,9 @@
 # Press: OmniSocial’s public website system
 
+## Current public components
+
+Use the [shared shadcn/ui build](../tools/ui/README.md) alongside the editorial layout. The white theme starts before paint. The product tour uses real local screens with fictional data. Paid plans remain estimates. Keep the free planner action and external service requirements visible.
+
 This is the marketing site, not a replacement for the planner’s Studio system. The same approved OmniSocial logo, favicon, UI images and theme.js apply. Keep screenshot source files and original product colors intact.
 
 ## Tokens and components

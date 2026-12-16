@@ -32,7 +32,7 @@ with sync_playwright() as pw:
   assert not errors,errors
   page.goto(base)
   page.locator('#theme-toggle').click()
-  expect(page.locator('html')).to_have_attribute('data-theme','dark' if theme=='light' else 'light')
+  expect(page.locator('html')).to_have_attribute('data-theme','dark')
   page.get_by_role('tab',name='Queue').focus()
   page.keyboard.press('ArrowRight')
   expect(page.get_by_role('tabpanel',name='Calendar')).to_be_visible()
