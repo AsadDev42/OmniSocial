@@ -1,5 +1,13 @@
 # OmniSocial progress
 
+## Dec 16: Exact Queue accounts, safer drafts and Analytics recovery
+
+- Queue can filter the exact platform, account and workspace. Near handles and caption mentions no longer substitute for account scope; switching scope clears the previous selection before bulk work.
+- Compose Add account refuses a stale list rather than removing an account added in a different tab; retain the prior account and draft while the user recovers.
+- Overview distinguishes New post from Continue draft in the current workspace, without replacing the existing draft or changing the protected edit path.
+- In Analytics, older tabs cannot replace newer saved records or export an obsolete snapshot. Edit, Delete, Undo, CSV and print re-check freshness. Reload to see the newer data; unsaved edits stay in the form instead of being discarded.
+- Mobile and desktop browser regressions, independent local backend/team scope, original identity and existing Calendar checked. Local data only, with no provider actions or marketing capability claims.
+
 ## Dec 16: Website and app speak the same design language
 
 - Public marketing pages now read the app design tokens for neutral surfaces, text, buttons and controls. Removed the parchment/Georgia/violet stripe mismatch: light background #f7f7f5, dark #141415, system sans. The app and final logo are unchanged.
