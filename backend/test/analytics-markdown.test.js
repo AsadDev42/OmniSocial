@@ -111,3 +111,45 @@ test('Markdown treats legacy account values as data, never HTML, images or table
   const row=text.split('\n').find(s=>s.startsWith('| 2024-02-29 |'));
   assert.equal(row.split('|').length,10);
 });
+
+test('an @handle query keeps decorated and bare spellings in the same exact dated report',async()=>{
+  const observations = [
+    ['2024-02-28','Instagram','ÉditFixture',10,null,null,null,'manual'],
+    ['2024-02-29','Instagram','@ÉDITFIXTURE',20,0,null,null,'manual'],
+  ];
+  for(const [date,platform,account,followers,reach,engagement,posts_count] of [
+    ...observations,
+    ['2024-02-27','Instagram','EditFixture',701,null,null,null],
+    ['2024-02-29','Instagram','@ÉditFixture_North',702,null,null,null],
+    ['2024-02-29','Threads','@ÉditFixture',703,null,null,null],
+  ]) await post('/api/analytics',{date,platform,account,followers,reach,engagement,posts_count},token);
+  const selected = new URLSearchParams({
+    platform:'Instagram',account:'ÉDITFIXTURE',
+    from:'2024-02-28',to:'2024-02-29',sort:'reach'
+  });
+  const headers = {Authorization:'Bearer '+token};
+  const csv = async filters => {
+    const response = await fetch(origin+'/api/analytics/export.csv?'+filters,{headers});
+    assert.equal(response.status,200);
+    return (await response.text()).trimEnd().split('\n').slice(1);
+  };
+  const matching = [
+    "2024-02-29,Instagram,'@ÉDITFIXTURE,20,0,,,manual",
+    "2024-02-28,Instagram,ÉditFixture,10,,,,manual",
+  ];
+  for(const query of ['@EDITFIXTURE','＠éditfixture']){
+    selected.set('q',query);
+    assert.deepEqual(await csv(selected),matching);
+    const hash = createHash('sha256').update(JSON.stringify(observations.slice().reverse())).digest('hex');
+    const response = await request(selected+'&snapshot='+hash);
+    assert.equal(response.status,200);
+    const report = await response.text();
+    assert.match(report,/\| Followers \| 20 \| 1 of 1 \|/);
+    assert.match(report,/\| 2024-02-28 \| Instagram \| ÉditFixture \| 10 /);
+    assert.doesNotMatch(report,/70[123]|_North|Threads/);
+  }
+  selected.set('q','@');
+  assert.deepEqual(await csv(selected), matching.slice(0,1));
+  selected.set('q','manual record');
+  assert.deepEqual(await csv(selected), matching);
+});

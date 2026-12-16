@@ -1,0 +1,3 @@
+## Implementation
+
+Keep existing general field search intact. Add a second match only for a non-empty @handle search token: fold it with the existing search normalization, strip leading @ and compare to the start of the similarly folded account. Use the selected exact platform and canonical account as outer restrictions, so loose search never becomes an account identity matcher. A bare @ remains a literal search; it cannot widen to every record. CSV, PDF and editable server reports keep original row spellings and dates. The server adds one parameterized alternative to the existing export SQL; digest and authentication remain unchanged.

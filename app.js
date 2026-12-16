@@ -6724,9 +6724,11 @@ const scopeLabel=(name,account)=>account?name+" — "+account:name+" — Platfor
 const reportKey=row=>analyticsKey(row.platform,row.account);
 function analyticsMatcher(){
   const q=searchFold(document.getElementById("a-search").value.trim());
+  const handle=/^@+([^@\s]\S*)$/.exec(q)?.[1];
   const platform=document.getElementById("a-filter").value;
   return row=>(!platform||row.platform===platform)&&(!q||
-    [row.platform,row.account||"Platform total",row.date,row.source,analyticsSource(row.source)].some(v=>searchFold(v).includes(q)));
+    [row.platform,row.account||"Platform total",row.date,row.source,analyticsSource(row.source)].some(v=>searchFold(v).includes(q))||
+    (handle&&row.account&&searchFold(row.account).replace(/^@+/,"").startsWith(handle)));
 }
 // Retain the selected key even after its last observation disappears. A stale
 // selection must never download another account. Only a user action clears it.
