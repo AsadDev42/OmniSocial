@@ -121,3 +121,8 @@ Pricing opens with one channel and monthly USD estimates. Billing period and cha
 
 ### Buyer journey
 The first empty Overview links to the four-step client example. A simulated approval advances the example only. The live editor keeps captions behind a disclosure when starting fresh. The cost worksheet treats unknown fees separately. Published server attempts can show the provider reference in Queue. Held attempts never display a receipt. See BACKEND.md for optional same-origin onboarding and the owner-only test billing workflow.
+
+### Dec 17 — Platform workflow reliability, direct publishing & delivery gates
+- **Sites & Funnels rollback:** Save version → reload → Restore recovers the exact sanitized page list (including custom blocks preserved across Link-in-Bio refreshes) and refuses to report success if browser storage fails.
+- **Personal backup & sync safety:** Same-tab edits across all modules update the restore baseline so backup round-trips succeed without false conflicts while second-tab edits remain blocked; restored module views repaint immediately. Signing into a different account warns explicitly about browser-only modules during `Download server data`.
+- **Notifications, quick-jumps & direct publishing:** Header notifications flag only valid Ready overdue posts and jump directly to the matching Queue row, Campaigns Ads tab, or Contact record. `OmniTasks` quick-jumps resolve Schedule, Competitors Notes, and Campaigns Preview. Workspace owners/admins can connect supported zero-audit direct channels (`POST /api/connections/direct`) and publish due posts via `scheduler.js` without requiring `BULKPUBLISH_API_KEY`. See [`docs/WORKFLOW.md`](../../docs/WORKFLOW.md) for the Git, traceability, and CI workflow SOP.
