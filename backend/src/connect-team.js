@@ -1102,6 +1102,11 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
       // Cycle 18 (497): team posts ki publish line bhi saath jati hai
       db.prepare(`DELETE FROM publish_queue WHERE post_id IN
         (SELECT id FROM posts WHERE workspace_id = ?)`).run(ctx.ws.id);
+      // The retained drafts are new to each original owner's Personal sync
+      // dataset. Advance their revisions in this savepoint, otherwise an old
+      // device can wipe the retained drafts with a still-valid revision.
+      db.prepare(`UPDATE users SET sync_version = sync_version + 1
+        WHERE id IN (SELECT DISTINCT user_id FROM posts WHERE workspace_id = ?)`).run(ctx.ws.id);
       db.prepare(`UPDATE posts SET workspace_id = NULL, approved_by = NULL,
         status = CASE WHEN status = 'ready' THEN 'draft' ELSE status END
         WHERE workspace_id = ?`).run(ctx.ws.id);
