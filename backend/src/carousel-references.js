@@ -2,9 +2,9 @@
 
 const { isIP } = require('node:net');
 const sharp = require('sharp');
+const { rollbackIfActive } = require('./sqlite-transactions');
 
 const MAX_ITEMS = 10;
-const { rollbackIfActive } = require('./sqlite-transactions');
 const VERSION = 1;
 const MAX_ORIGINAL_BYTES = 512 * 1024;
 const MAX_DRAFT_BYTES = 2 * 1024 * 1024;

@@ -1084,8 +1084,10 @@
       const res = await fetch(url, {
         method: "GET",
         headers: { Accept: "application/json" },
+        credentials: "omit",
         cache: "no-store",
         referrerPolicy: "no-referrer",
+        redirect: "error",
         signal: controller ? controller.signal : undefined
       });
       if (seq !== bskyLookupSeq) return;
@@ -1100,7 +1102,9 @@
         renderBskyResult();
         return;
       }
-      const data = await res.json();
+      const rawText = await res.text();
+      if (rawText.length > 524288) throw new Error("Response too large");
+      const data = JSON.parse(rawText);
       if (seq !== bskyLookupSeq) return;
       const cleanHandle = String(data?.handle || actor).trim().replace(/^@+/, "");
       const displayName = String(data?.displayName || cleanHandle).trim();

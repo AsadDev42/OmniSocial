@@ -23,6 +23,7 @@ function configure(config) {
   };
 }
 
+const CANONICAL_ID = /^[1-9]\d{0,14}$/;
 function defaultLimiter(db, max = 10, windowMs = 60 * 1000) {
   return (req, res, next) => {
     const now = Date.now();
@@ -51,7 +52,9 @@ function install(app,db,auth,config,stripe,limiter) {
   const limit=limiter||defaultLimiter(db);
   function route(action) {
     return async (req,res)=>{
-      const ws=Number(req.params.workspace), user=req.userId;
+      const rawWs=String(req.params.workspace||'');
+      const ws=CANONICAL_ID.test(rawWs)?Number(rawWs):NaN;
+      const user=req.userId;
       if (!Number.isSafeInteger(ws)||!owns.get(ws,user)) return res.status(403).json({error:'Primary owner required.'});
       if (busy.has(ws)) return res.status(409).json({error:'A billing check is in progress.'});
       busy.add(ws);

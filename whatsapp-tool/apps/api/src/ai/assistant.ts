@@ -542,7 +542,7 @@ export class AssistantService {
     const latestConv = await this.deps.repos.conversations.findById(draft.conversationId);
     if (latestConv?.botMuted) return;
     try {
-      await this.deliverDraft(draft, { preserveBotMuted: true });
+      await this.deliverDraft(draft, { preserveBotMuted: true, isAutoSend: true });
     } catch (err) {
       // Voice synthesis is the fragile step: degrade to a pending text draft
       // (the spec's failure rule) instead of losing the reply entirely.
@@ -574,7 +574,7 @@ export class AssistantService {
   }
 
   /** Performs the actual send for a draft and marks it sent. */
-  private async deliverDraft(draft: AiDraft, options?: { preserveBotMuted?: boolean }): Promise<AiDraft> {
+  private async deliverDraft(draft: AiDraft, options?: { preserveBotMuted?: boolean; isAutoSend?: boolean }): Promise<AiDraft> {
     let sentMessageId: string | undefined;
     if (draft.kind === "voice_reply") {
       sentMessageId = await this.sendVoiceReply(draft, options);
@@ -596,8 +596,14 @@ export class AssistantService {
   }
 
   /** TTS -> temp file -> adapter upload -> voice note send. */
-  private async sendVoiceReply(draft: AiDraft, options?: { preserveBotMuted?: boolean }): Promise<string> {
+  private async sendVoiceReply(draft: AiDraft, options?: { preserveBotMuted?: boolean; isAutoSend?: boolean }): Promise<string> {
     const { audio, mimeType } = await this.deps.providers.tts.synthesize(draft.text);
+    if (options?.isAutoSend) {
+      const fresh = await this.deps.repos.conversations.findById(draft.conversationId);
+      if (!fresh || fresh.botMuted) {
+        throw new AiError("conflict", 409, "Conversation muted for human takeover");
+      }
+    }
     const filePath = path.join(tmpdir(), `wat-tts-${randomUUID()}.ogg`);
     await writeFile(filePath, audio);
     try {

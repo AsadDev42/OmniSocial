@@ -841,7 +841,7 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
   // latest nahi banta, jaisay refresh par pehle se rok hai.
   if (resourceName === 'analytics' && !partial
       && !['followers', 'reach', 'engagement', 'posts_count']
-        .some((k) => out[k] !== undefined)) {
+        .some((k) => out[k] !== undefined && out[k] !== null)) {
     return { error: 'Analytics record mein kam az kam aik number lazmi hai' };
   }
   // Cycle 28 (716): outreach/inbox ki khali tareekh tool par aaj
@@ -1068,10 +1068,12 @@ function createApp(db, options = {}) {
   // Rate limit (issue 80): per IP, hisaab database mein hai taake restart
   // ya doosray process par limit na uray. Purani entries saaf hoti rehti hain.
   const sweepRateLimits = (now = Date.now()) => {
-    db.prepare('DELETE FROM rate_limits WHERE ts < ?').run(now - 15 * 60 * 1000);
-    // Cycle 14 (397): purani idempotency keys hamesha nahi rehti,
-    // warna table phoolta rehta tha aur key dobara chal hi nahi sakti thi
-    try { db.prepare("DELETE FROM idempotency_keys WHERE created_at < datetime('now', '-30 days')").run(); } catch { /* purani DB */ }
+    try {
+      db.prepare('DELETE FROM rate_limits WHERE ts < ?').run(now - 15 * 60 * 1000);
+      // Cycle 14 (397): purani idempotency keys hamesha nahi rehti,
+      // warna table phoolta rehta tha aur key dobara chal hi nahi sakti thi
+      try { db.prepare("DELETE FROM idempotency_keys WHERE created_at < datetime('now', '-30 days')").run(); } catch { /* purani DB */ }
+    } catch { /* closed DB during teardown */ }
   };
   const sweepTimer = setInterval(() => { try { sweepRateLimits(); } catch { /* DB closing */ } }, 60 * 1000);
   sweepTimer.unref();
@@ -1127,19 +1129,20 @@ function createApp(db, options = {}) {
       ? `tok:${crypto.createHash('sha256').update(target).digest('hex').slice(0, 24)}`
       : `ip:${req.ip}`;
   };
-  const tokenKey = (req) => {
-    const auth = String(req.headers.authorization || '');
-    const m = /^Bearer\s+([^\s]+)$/i.exec(auth);
-    const raw = m ? `bearer:${m[1]}` : (auth || req.ip);
-    return `${req.ip}:${crypto.createHash('sha256').update(String(raw)).digest('hex').slice(0, 24)}`;
+  const canonicalAuthHeader = (raw) => {
+    const s = String(raw || '').trim();
+    const m = /^Bearer\s+([^\s]+)$/i.exec(s);
+    return m ? `bearer:${m[1]}` : s;
   };
+  const tokenKey = (req) => `${req.ip}:${crypto.createHash('sha256')
+    .update(req.headers.authorization ? canonicalAuthHeader(req.headers.authorization) : String(req.ip)).digest('hex').slice(0, 24)}`;
   // Cycle 24 (626): share token rate-limit key mein saaf nahi rehta,
   // sirf us ka hash rehta hai (DB parhny wala link nahi chala sakta)
-  const shareKey = (req) => {
-    let normPath = String(req.path || '');
-    try { normPath = decodeURIComponent(normPath); } catch { /* malformed percent-encoding keeps raw */ }
-    return `${req.ip}:${crypto.createHash('sha256').update(normPath.trim()).digest('hex').slice(0, 24)}`;
-  };
+  const canonicalSharePath = (p) => String(p || '').split('/').map((seg) => {
+    try { return decodeURIComponent(seg).trim(); } catch { return seg.trim(); }
+  }).join('/');
+  const shareKey = (req) => `${req.ip}:${crypto.createHash('sha256')
+    .update(canonicalSharePath(req.path)).digest('hex').slice(0, 24)}`;
   app.use('/api/auth/login', rateLimit('auth-login', 20, // Cycle 13 (367): register ki koshish login nahi rokti
      15 * 60 * 1000, emailKey));
   app.use('/api/auth/login', rateLimit('auth-login-account', 30, 15 * 60 * 1000, globalAccountKey));
@@ -1626,8 +1629,13 @@ function createApp(db, options = {}) {
           db.prepare('UPDATE posts SET user_id = ? WHERE workspace_id = ? AND user_id = ?')
             .run(next.user_id, ws.id, req.userId);
         } else {
-          // Sole-member workspace will cascade-delete: sanitize any posts authored by
+          // Sole-member workspace will cascade-delete: clear saved carousel slides
+          // first (ON DELETE RESTRICT / SET NULL) and sanitize any posts authored by
           // former teammates so they never turn into live Personal ready posts.
+          try {
+            db.prepare('DELETE FROM post_carousel_originals WHERE post_id IN (SELECT id FROM posts WHERE workspace_id = ?)').run(ws.id);
+            db.prepare('DELETE FROM post_carousel_references WHERE post_id IN (SELECT id FROM posts WHERE workspace_id = ?)').run(ws.id);
+          } catch { /* older DB */ }
           db.prepare(`UPDATE share_links SET revoked = 1 WHERE review_scope = ?
             OR (review_scope IS NULL AND post_id IN (SELECT id FROM posts WHERE workspace_id = ?))`)
             .run(`w:${ws.id}`, ws.id);
@@ -1638,7 +1646,7 @@ function createApp(db, options = {}) {
           db.prepare(`UPDATE posts SET workspace_id = NULL, approved_by = NULL,
             status = CASE WHEN status = 'ready' THEN 'draft' ELSE status END
             WHERE workspace_id = ? AND user_id != ?`).run(ws.id, req.userId);
-          db.prepare('DELETE FROM whatsapp_thread_meta WHERE workspace_id = ?').run(ws.id);
+          try { db.prepare('DELETE FROM whatsapp_thread_meta WHERE workspace_id = ?').run(ws.id); } catch { /* older DB */ }
         }
       }
       // Doosri team (jis ka owner koi aur hai) mein likhi posts bhi
@@ -1662,6 +1670,7 @@ function createApp(db, options = {}) {
       // Cycle 12 (335): team post ki publish history aur share link
       // cascade se nahi urtay. Wo workspace owner ke naam ho jatay
       // hain, post team ke paas rehti hai to us ka record bhi rehta hai.
+      // Never escalate a non-manager's share link to owner approval authority on transfer.
       db.prepare(`UPDATE publish_queue SET user_id = (SELECT w.owner_id FROM posts p
           JOIN workspaces w ON w.id = p.workspace_id WHERE p.id = publish_queue.post_id)
         WHERE user_id = ? AND post_id IN
@@ -2028,13 +2037,15 @@ function createApp(db, options = {}) {
       // parha jata hai, poora bara jawab pehle memory mein nahi ata
       if (r.body && typeof r.body.getReader === 'function') {
         const reader = r.body.getReader(); const chunks = []; let total = 0;
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          total += value.byteLength;
-          if (total > 1000000) { await reader.cancel().catch(() => {}); return res.status(502).json({ error: 'Analytics source ka jawab bohat bara hai' }); }
-          chunks.push(Buffer.from(value));
-        }
+        try {
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            total += value.byteLength;
+            if (total > 1000000) { await reader.cancel().catch(() => {}); return res.status(502).json({ error: 'Analytics source ka jawab bohat bara hai' }); }
+            chunks.push(Buffer.from(value));
+          }
+        } finally { reader.releaseLock(); }
         payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
       } else if (typeof r.text === 'function') {
         const txt = await r.text();
@@ -2112,7 +2123,7 @@ function createApp(db, options = {}) {
     if (saved.length) bumpSync(req.userId);
     db.exec('COMMIT');
     } catch (e) {
-      try { db.exec('ROLLBACK'); } catch { /* pehle se band */ }
+      rollbackIfActive(db);
       // Async route ka throw Express nahi pakarta, server gir
       // jata tha. Saaf 500 hai aur rollback se kuch save nahi hua.
       return res.status(500).json({ error: 'Live analytics save nahi hua, koi record save nahi hua. Dobara try karo' });
@@ -2467,6 +2478,29 @@ function createApp(db, options = {}) {
       }
       const { data, error } = validateBody(name, resource, req.body || {}, true, existing, { strictUnknown: true });
       if (error) return res.status(400).json({ error });
+      if (name === 'posts') {
+        const target = data.workspace_id === undefined ? existing.workspace_id : data.workspace_id;
+        if (target) {
+          const targetRole = memberRole(db, target, req.userId);
+          const movingIn = !existing.workspace_id || Number(target) !== Number(existing.workspace_id);
+          const normStatus = data.status !== undefined ? data.status : existing.status;
+          if (targetRole === 'editor' && ['ready', 'posted'].includes(normStatus || '')
+              && (movingIn || data.status !== undefined)) {
+            return res.status(403).json({ error: 'Editor approve nahi kar sakta, admin ya owner ready karega' });
+          }
+          if (targetRole === 'editor' && existing.status === 'posted') {
+            if (data.status !== undefined && data.status !== 'posted') {
+              return res.status(403).json({ error: 'Posted post wapis lana admin ya owner karega' });
+            }
+            const postedFields = ['platform', 'account', 'text', 'comment', 'media',
+              'date', 'time', 'recycle', 'recycle_until', 'variants', 'post_type', 'timezone',
+              'workspace_id', 'history', 'result_reach', 'result_saves', 'result_clicks'];
+            if (postedFields.some((f) => data[f] !== undefined && String(data[f] ?? '') !== String(existing[f] ?? ''))) {
+              return res.status(403).json({ error: 'Posted post wapis lana admin ya owner karega' });
+            }
+          }
+        }
+      }
       if (name==='outreach' && (data.status!==undefined||data.brand!==undefined)
           && !['closed','replied'].includes(data.status??existing.status)
           && (outreachBlocked(db,req.userId,existing.brand)||outreachBlocked(db,req.userId,data.brand??existing.brand)))
@@ -2716,7 +2750,7 @@ function createApp(db, options = {}) {
       decided = db.prepare('SELECT * FROM posts WHERE id = ?').get(row.id);
       db.exec('COMMIT');
     } catch (error) {
-      db.exec('ROLLBACK');
+      rollbackIfActive(db);
       throw error;
     }
     return res.json(decided);
@@ -2826,19 +2860,20 @@ function createApp(db, options = {}) {
     }
     const rows = db.prepare(
       `SELECT q.*, p.platform, p.account, p.workspace_id, p.status AS post_status, p.date, p.time, p.timezone,
-         p.text AS text, p.variants AS variants FROM publish_queue q JOIN posts p ON p.id = q.post_id
+         p.post_type, p.media, p.text AS text, p.variants AS variants FROM publish_queue q JOIN posts p ON p.id = q.post_id
        WHERE ${where} ORDER BY q.id DESC LIMIT ? OFFSET ?`
     ).all(...args, limit, offset)
       .map((r) => {
         const verification_required = ['queued','failed'].includes(r.state) && needsDeliveryVerification(r.detail);
         let can_retry = false;
         if (r.state === 'failed' && r.post_status === 'ready' && !held.has(r.post_id)
+            && !automatedDeliveryIssue(r)
             && (!r.workspace_id || ['owner','admin'].includes(memberRole(db, r.workspace_id, req.userId)))) {
           const attempt = retryAttempts(db, { ...r, id:r.post_id });
           can_retry = attempt.latest?.id === r.id && !attempt.queued && !attempt.alreadyPublished;
         }
         const eff = effectiveText(r);
-        const { variants, date, time, timezone, ...rest } = r;
+        const { variants, date, time, timezone, post_type, media, ...rest } = r;
         return { ...rest, detail: queueDetailInEnglish(r.detail), verification_required, can_retry, text: sliceGraphemes(eff, 280), text_length: graphemeCount(eff) };
       });
     res.json({ queue: rows, total, limit, offset, delivery_holds, channel_holds });
@@ -2863,14 +2898,31 @@ function createApp(db, options = {}) {
     if (post.status !== 'ready') return res.status(400).json({ error: 'Only Ready posts can be queued for another publishing attempt.' });
     const mediaIssue = automatedDeliveryIssue(post);
     if (mediaIssue) return res.status(400).json({ error: mediaIssue });
-    if (pendingDelivery(db, post.id))
-      return res.status(409).json({ error: 'Delivery is unconfirmed. Check BulkPublish and the social account before creating a new submission.' });
-    const hold = publishingHoldLookup(db)(post);
-    if (hold) return res.status(409).json({ code: 'CHANNEL_HOLD', error: hold === 'paused'
-      ? 'Publishing is paused for this channel.' : 'Choose a future time for this post in Edit.' });
-    const { queued, latest, alreadyPublished } = retryAttempts(db, post);
-    const info = !queued && !alreadyPublished && latest?.state === 'failed'
-      ? db.prepare("DELETE FROM publish_queue WHERE post_id = ? AND state = 'failed'").run(post.id) : { changes:0 };
+    let queued, latest, alreadyPublished, info;
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const freshPost = db.prepare('SELECT * FROM posts WHERE id = ?').get(post.id);
+      if (!freshPost || freshPost.status !== 'ready') {
+        rollbackIfActive(db);
+        return res.status(400).json({ error: 'Only Ready posts can be queued for another publishing attempt.' });
+      }
+      if (pendingDelivery(db, post.id)) {
+        rollbackIfActive(db);
+        return res.status(409).json({ error: 'Delivery is unconfirmed. Check BulkPublish and the social account before creating a new submission.' });
+      }
+      const hold = publishingHoldLookup(db)(freshPost);
+      if (hold) {
+        rollbackIfActive(db);
+        return res.status(409).json({ code: 'CHANNEL_HOLD', error: hold === 'paused'
+          ? 'Publishing is paused for this channel.' : 'Choose a future time for this post in Edit.' });
+      }
+      ({ queued, latest, alreadyPublished } = retryAttempts(db, freshPost));
+      info = !queued && !alreadyPublished && latest?.state === 'failed'
+        ? db.prepare("DELETE FROM publish_queue WHERE post_id = ? AND state = 'failed' AND COALESCE(detail, '') NOT LIKE ?")
+            .run(post.id, VERIFY_DELIVERY_PREFIX + '%')
+        : { changes: 0 };
+      db.exec('COMMIT');
+    } catch (e) { rollbackIfActive(db); throw e; }
     const cp = latest?.state === 'copy_paste';
     const staleDays = post.date
       ? Math.floor((new Date(karachiNowString().slice(0, 10) + 'T00:00:00Z')
@@ -2961,17 +3013,25 @@ function createApp(db, options = {}) {
       ['inbox', 'SELECT * FROM inbox_messages WHERE user_id = ? ORDER BY id', null],
     ];
     res.set('Content-Type', 'application/json; charset=utf-8');
-    res.write('{');
-    parts.forEach(([name, sql, mapFn], pi) => {
-      res.write(`${pi ? ',' : ''}"${name}":[`);
-      let first = true;
-      for (const row of db.prepare(sql).iterate(req.userId)) {
-        res.write((first ? '' : ',') + JSON.stringify(mapFn ? mapFn(row) : row));
-        first = false;
-      }
-      res.write(']');
-    });
-    res.end(`,"sync_version":${syncVersion(req.userId)},"post_title_schema":${PERSONAL_POST_TITLE_SCHEMA},"post_repeat_schema":${PERSONAL_REPEAT_SCHEMA}}`);
+    db.exec('BEGIN');
+    try {
+      res.write('{');
+      parts.forEach(([name, sql, mapFn], pi) => {
+        res.write(`${pi ? ',' : ''}"${name}":[`);
+        let first = true;
+        for (const row of db.prepare(sql).iterate(req.userId)) {
+          res.write((first ? '' : ',') + JSON.stringify(mapFn ? mapFn(row) : row));
+          first = false;
+        }
+        res.write(']');
+      });
+      const ver = syncVersion(req.userId);
+      db.exec('COMMIT');
+      res.end(`,"sync_version":${ver},"post_title_schema":${PERSONAL_POST_TITLE_SCHEMA},"post_repeat_schema":${PERSONAL_REPEAT_SCHEMA}}`);
+    } catch (e) {
+      rollbackIfActive(db);
+      throw e;
+    }
   });
 
   const SYNC_KEYS = [
@@ -3271,6 +3331,11 @@ function createApp(db, options = {}) {
                 : youtubeTitleMutationIssue(match, data);
               if (issue) throw Object.assign(new Error(issue), { titleConflict: true });
             }
+            if (resourceName === 'posts' && data.status === 'posted' && match.status !== 'posted'
+                && pendingDelivery(db, match.id)) {
+              throw Object.assign(new Error('Delivery is unconfirmed. Verify the original attempt before recording publication.'),
+                { deliveryConflict: true });
+            }
             claimed.add(match.id);
             // Cycle 19 (508): sync poora record hai. Field na aye to
             // purani value nahi rehti, khali/default lagta hai, warna
@@ -3520,65 +3585,53 @@ function createApp(db, options = {}) {
     if (!body && (decision === 'comment' || decision === 'changes')) {
       return res.status(400).json({ error: decision === 'changes' ? 'Describe what should change before submitting.' : 'Enter a comment first.' });
     }
-    const saveReview = () => {
-      if (row.review_binding) row = findShare(req.params.token);
-      if (!row) return 404;
-      if (reviewVersion(row) === 'changed') return 409;
-      const count = db.prepare('SELECT COUNT(*) c FROM share_comments WHERE share_id = ?').get(row.id).c;
-      if (count >= 200) return 429;
-      db.prepare('INSERT INTO share_comments (share_id, name, body, decision) VALUES (?, ?, ?, ?)')
-        .run(row.id, name, body, decision);
-      return 201;
-    };
-    let saved;
-    let postStatus = row.status;
-    let approvedApplied = false;
-    let changesApplied = false;
-    let fullPost = null;
-    let creatorRole = null;
-    let canApprove = false;
+    let postStatus, creatorRole, canApprove, approvedApplied = false, changesApplied = false, fullPost;
     db.exec('BEGIN IMMEDIATE');
     try {
-      saved = saveReview();
-      if (saved === 201) {
-        creatorRole = row.workspace_id ? memberRole(db, row.workspace_id, row.user_id) : null;
-        canApprove = shareMayChangePost(row);
-        fullPost = db.prepare('SELECT * FROM posts WHERE id = ?').get(row.post_id);
-        const validation = fullPost ? validateBody('posts', RESOURCES.posts, { status: 'ready' }, true, fullPost) : { error: 'Missing post' };
-        const approveOk = Boolean(fullPost && !validation.error);
-        postStatus = fullPost ? fullPost.status : row.status;
-        if (decision === 'approve' && canApprove && approveOk && postStatus === 'ready') {
-          approvedApplied = true;
-          const upd852 = db.prepare('UPDATE posts SET approved_by = ? WHERE id = ? AND approved_by IS NULL')
-            .run(row.workspace_id ? row.user_id : row.post_user_id, row.post_id);
-          if (!row.workspace_id && upd852.changes) bumpSync(row.post_user_id);
-        }
-        if (decision === 'approve' && canApprove && approveOk && fullPost.date && ['draft', 'review'].includes(postStatus)) {
-          const defaultTime = fullPost.time || validation.data?.time || '09:00';
-          const promotion = db.prepare(`UPDATE posts SET status = 'ready', time = COALESCE(NULLIF(time, ''), ?), approved_by = ? WHERE id = ?
-            AND status IN ('draft', 'review')
-            AND NOT EXISTS (SELECT 1 FROM post_carousel_references WHERE post_id = posts.id AND references_json <> '[]')`)
-            .run(defaultTime, row.workspace_id ? row.user_id : row.post_user_id, row.post_id);
-          if (promotion.changes) {
-            postStatus = 'ready'; approvedApplied = true;
-            if (!fullPost.time) fullPost = { ...fullPost, time: defaultTime };
-            if (!row.workspace_id) bumpSync(row.post_user_id);
-          }
-        } else if (decision === 'changes' && canApprove && postStatus === 'ready') {
-          const demoted = db.prepare("UPDATE posts SET status = 'review', approved_by = NULL WHERE id = ? AND status = 'ready'").run(row.post_id);
-          if (demoted.changes) {
-            postStatus = 'review'; changesApplied = true;
-            if (!row.workspace_id) bumpSync(row.post_user_id);
-          }
-        }
-        audit(db, row.workspace_id || null, null, 'post.share_' + decision,
-          `post ${row.post_id}`, sliceGraphemes((name ? name + ': ' : '') + body, 200));
+      row = findShare(req.params.token);
+      if (!row) { rollbackIfActive(db); return res.status(404).json({ error: 'Ye link ab kaam nahi karta, naya link mango' }); }
+      if (reviewVersion(row) === 'changed') { rollbackIfActive(db); return changedReviewLink(res); }
+      const count = db.prepare('SELECT COUNT(*) c FROM share_comments WHERE share_id = ?').get(row.id).c;
+      if (count >= 200) { rollbackIfActive(db); return res.status(429).json({ error: 'Is link par bohat comment aa gaye hain' }); }
+      db.prepare('INSERT INTO share_comments (share_id, name, body, decision) VALUES (?, ?, ?, ?)')
+        .run(row.id, name, body, decision);
+      // Cycle 8 (235): approve/changes ka asal asar post par bhi parta hai.
+      // Approve: date ho to ready (posted wapis nahi ata). Changes: ready
+      // post review mein wapis. Personal post par bhi audit record banta hai.
+      creatorRole = row.workspace_id ? memberRole(db, row.workspace_id, row.user_id) : null;
+      canApprove = shareMayChangePost(row);
+      fullPost = db.prepare('SELECT * FROM posts WHERE id = ?').get(row.post_id);
+      const validation = fullPost ? validateBody('posts', RESOURCES.posts, { status: 'ready' }, true, fullPost) : { error: 'Missing post' };
+      const approveOk = Boolean(fullPost && !validation.error);
+      postStatus = fullPost ? fullPost.status : row.status;
+      if (decision === 'approve' && canApprove && approveOk && postStatus === 'ready') {
+        approvedApplied = true;
+        const upd852 = db.prepare('UPDATE posts SET approved_by = ? WHERE id = ? AND approved_by IS NULL')
+          .run(row.workspace_id ? row.user_id : row.post_user_id, row.post_id);
+        if (!row.workspace_id && upd852.changes) bumpSync(row.post_user_id);
       }
+      if (decision === 'approve' && canApprove && approveOk && fullPost.date && ['draft', 'review'].includes(postStatus)) {
+        const defaultTime = fullPost.time || validation.data?.time || '09:00';
+        const promotion = db.prepare(`UPDATE posts SET status = 'ready', time = COALESCE(NULLIF(time, ''), ?), approved_by = ? WHERE id = ?
+          AND status IN ('draft', 'review')
+          AND NOT EXISTS (SELECT 1 FROM post_carousel_references WHERE post_id = posts.id AND references_json <> '[]')`)
+          .run(defaultTime, row.workspace_id ? row.user_id : row.post_user_id, row.post_id);
+        if (promotion.changes) {
+          postStatus = 'ready'; approvedApplied = true;
+          if (!fullPost.time) fullPost = { ...fullPost, time: defaultTime };
+          if (!row.workspace_id) bumpSync(row.post_user_id);
+        }
+      } else if (decision === 'changes' && canApprove && postStatus === 'ready') {
+        const demoted = db.prepare("UPDATE posts SET status = 'review', approved_by = NULL WHERE id = ? AND status = 'ready'").run(row.post_id);
+        if (demoted.changes) {
+          postStatus = 'review'; changesApplied = true;
+          if (!row.workspace_id) bumpSync(row.post_user_id);
+        }
+      }
+      audit(db, row.workspace_id || null, null, 'post.share_' + decision,
+        `post ${row.post_id}`, sliceGraphemes((name ? name + ': ' : '') + body, 200));
       db.exec('COMMIT');
     } catch (e) { rollbackIfActive(db); throw e; }
-    if (saved === 404) return res.status(404).json({ error: 'Ye link ab kaam nahi karta, naya link mango' });
-    if (saved === 409) return changedReviewLink(res);
-    if (saved === 429) return res.status(429).json({ error: 'Is link par bohat comment aa gaye hain' });
     // Cycle 27 (708): guzra waqt approve honay par post foran due
     // hai, ye baat jawab mein saaf ati hai, chup chaap publish
     // line mein nahi jati.

@@ -9,6 +9,7 @@ try {
 function saveOmniTheme(theme) {
   localStorage.setItem("sm-theme", theme);
   localStorage.setItem("sm-theme-version", "2");
+  if (typeof window.recordBackupBaseline === "function") window.recordBackupBaseline("sm-theme", theme);
 }
 /* Cycle 26 (690): keep browser chrome in sync on every route. */
 const omniThemeMeta = document.querySelector('meta[name="theme-color"]');

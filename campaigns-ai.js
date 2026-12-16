@@ -624,7 +624,6 @@
         }),
         ...(ctrl ? { signal: ctrl.signal } : {})
       });
-      if (timer) clearTimeout(timer);
       if (!res.ok) {
         return {
           ok: false,

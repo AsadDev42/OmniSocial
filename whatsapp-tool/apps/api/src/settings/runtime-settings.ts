@@ -451,7 +451,10 @@ export class RuntimeSettingsService {
     this.stored.ai = null;
     Object.assign(config.ai, this.env.ai);
     this.source.ai = config.ai.mode === "http" && config.ai.apiBaseUrl ? "environment" : "none";
-    Object.assign(providers, createAiProviders(config));
+    const safeAiFetch =
+      this.deps.aiFetch ??
+      createSafeFetch({ allowPrivateHosts: config.store.allowPrivateHosts ?? false, timeoutMs: 30_000 });
+    Object.assign(providers, createAiProviders(config, safeAiFetch));
     recordAudit(repos, {
       actor: "owner",
       action: "settings.ai_disconnected",
@@ -477,7 +480,10 @@ export class RuntimeSettingsService {
     });
     this.stored.ai = saved;
     this.source.ai = "dashboard";
-    Object.assign(providers, createAiProviders(config));
+    const safeAiFetch =
+      this.deps.aiFetch ??
+      createSafeFetch({ allowPrivateHosts: config.store.allowPrivateHosts ?? false, timeoutMs: 30_000 });
+    Object.assign(providers, createAiProviders(config, safeAiFetch));
   }
 
   // ---- business --------------------------------------------------------------

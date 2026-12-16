@@ -528,7 +528,7 @@ test('WF-B6: connection refresh returns 404 cleanly if deleted mid-flight & What
 test('WF-D1: sites-funnels version restore handles object snapshots and legacy array snapshots without SyntaxError', () => {
   const src = fs.readFileSync(path.join(REPO_ROOT, 'sites-funnels.js'), 'utf8');
   assert.match(src, /const snapPages = Array\.isArray\(ver\.snapshot\) \? ver\.snapshot : ver\.snapshot\?\.pages;/, 'version restore must extract pages from object or legacy array snapshot');
-  assert.match(src, /snapshot:\s*\{\s*name:\s*proj\.name,\s*domain:\s*proj\.domain,\s*pages:\s*JSON\.parse\(JSON\.stringify\(proj\.pages\)\)\s*\}/, 'save version must persist object snapshot matching restore contract');
+  assert.match(src, /snapshot:\s*\{\s*name:\s*proj\.name\s*\|\|\s*"",\s*domain:\s*proj\.domain\s*\|\|\s*"",\s*pages:\s*JSON\.parse\(JSON\.stringify\(proj\.pages\)\)\s*\}/, 'save version must persist object snapshot matching restore contract');
   assert.match(src, /recordBackupBaselineKey\s*\(\s*KEY,\s*json\s*\)/, 'sites-funnels save must update backup baseline');
 
   // Execute the exact snapshot/restore extraction logic in a VM for both object and legacy array formats

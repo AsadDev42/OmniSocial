@@ -234,7 +234,7 @@ export type FetchLike = (
   init?: {
     method?: string;
     headers?: Record<string, string>;
-    body?: string;
+    body?: string | FormData;
     signal?: AbortSignal;
     redirect?: "error" | "follow" | "manual";
   },
@@ -244,6 +244,7 @@ export type FetchLike = (
   body?: { cancel(): Promise<unknown> } | null;
   json(): Promise<unknown>;
   text(): Promise<string>;
+  arrayBuffer?(): Promise<ArrayBuffer>;
   /** Present on real responses; connectors read paging totals from it. */
   headers?: { get(name: string): string | null };
 }>;

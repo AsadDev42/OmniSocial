@@ -268,7 +268,7 @@
       num,
       at: typeof raw.at === "string" ? raw.at.slice(0, 64) : new Date().toISOString(),
       note: String(raw.note ?? "").slice(0, 300),
-      ...(snap ? { snapshot: snap } : {})
+      ...(snap && snap.pages.length ? { snapshot: snap } : {})
     };
   }
 
@@ -877,8 +877,8 @@
         at: new Date().toISOString(),
         note: "Saved " + proj.pages.length + " " + pageWord + " (" + (pg.mode === "code" ? "custom code" : "visual blocks") + (hasB ? ", Variant " + activeVar : "") + ")",
         snapshot: {
-          name: proj.name,
-          domain: proj.domain,
+          name: proj.name || "",
+          domain: proj.domain || "",
           pages: JSON.parse(JSON.stringify(proj.pages))
         }
       };
@@ -1134,9 +1134,17 @@
           return toast("This version has no restorable page snapshot.");
         }
         const previousPages = proj.pages;
+        const previousName = proj.name;
+        const previousDomain = proj.domain;
         proj.pages = JSON.parse(JSON.stringify(snapPages));
+        if (!Array.isArray(ver.snapshot) && ver.snapshot && typeof ver.snapshot === "object") {
+          if (typeof ver.snapshot.name === "string" && ver.snapshot.name.trim()) proj.name = ver.snapshot.name;
+          if (typeof ver.snapshot.domain === "string") proj.domain = ver.snapshot.domain;
+        }
         if (!save()) {
           proj.pages = previousPages;
+          proj.name = previousName;
+          proj.domain = previousDomain;
           return toast("Version not restored. Browser storage is unavailable or full.");
         }
         if (!proj.pages.some(page => page.id === activePageId)) activePageId = proj.pages[0]?.id || "";
