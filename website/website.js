@@ -35,7 +35,7 @@ wireTabs(demoTabs,function(tab){
   });
 });
 
-var PLATFORMS=[{"name": "Instagram", "limit": 2200, "who": "@northline_studio", "handle": "Northline Studio", "color": "#c71f5a"}, {"name": "Facebook Page", "limit": 63206, "who": "@northline_studio", "handle": "Northline Studio", "color": "#1877f2"}, {"name": "Facebook Group", "limit": 63206, "who": "@northline_studio", "handle": "Northline Studio", "color": "#1877f2"}, {"name": "LinkedIn Profile", "limit": 3000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#0a66c2"}, {"name": "LinkedIn Page", "limit": 3000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#0a66c2"}, {"name": "YouTube", "limit": 5000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#ff0000"}, {"name": "TikTok", "limit": 2200, "who": "@northline_studio", "handle": "Northline Studio", "color": "#69c9d0"}, {"name": "X (Twitter)", "limit": 280, "who": "@northline_studio", "handle": "Northline Studio", "color": "#e7e9ea", "lightColor": "#171717"}, {"name": "Threads", "limit": 500, "who": "@northline_studio", "handle": "Northline Studio", "color": "#aaaaaa", "lightColor": "#171717"}, {"name": "Pinterest", "limit": 500, "who": "@northline_studio", "handle": "Northline Studio", "color": "#e60023"}, {"name": "Snapchat", "limit": 250, "who": "@northline_studio", "handle": "Northline Studio", "color": "#f7e600"}, {"name": "WhatsApp Business", "limit": 4096, "who": "@northline_studio", "handle": "Northline Studio", "color": "#25d366"}, {"name": "Telegram Channel", "limit": 4096, "who": "@northline_studio", "handle": "Northline Studio", "color": "#229ed9"}, {"name": "Discord", "limit": 2000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#5865f2"}, {"name": "Reddit", "limit": 40000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#ff4500"}, {"name": "Google Business Profile", "limit": 1500, "who": "@northline_studio", "handle": "Northline Studio", "color": "#4285f4"}, {"name": "Bluesky", "limit": 300, "who": "@northline_studio", "handle": "Northline Studio", "color": "#0085ff"}, {"name": "Mastodon", "limit": 500, "who": "@northline_studio", "handle": "Northline Studio", "color": "#6364ff"}, {"name": "Tumblr", "limit": 4096, "who": "@northline_studio", "handle": "Northline Studio", "color": "#36465d"}];
+var PLATFORMS=[{"name": "Instagram", "icon": "instagram", "limit": 2200, "who": "@northline_studio", "handle": "Northline Studio", "color": "#c71f5a"}, {"name": "Facebook Page", "icon": "facebook", "limit": 63206, "who": "@northline_studio", "handle": "Northline Studio", "color": "#1877f2"}, {"name": "Facebook Group", "icon": "facebook", "limit": 63206, "who": "@northline_studio", "handle": "Northline Studio", "color": "#1877f2"}, {"name": "LinkedIn Profile", "icon": "linkedin", "limit": 3000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#0a66c2"}, {"name": "LinkedIn Page", "icon": "linkedin", "limit": 3000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#0a66c2"}, {"name": "YouTube", "icon": "youtube", "limit": 5000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#ff0000"}, {"name": "TikTok", "icon": "tiktok", "limit": 2200, "who": "@northline_studio", "handle": "Northline Studio", "color": "#69c9d0"}, {"name": "X (Twitter)", "icon": "x", "limit": 280, "who": "@northline_studio", "handle": "Northline Studio", "color": "#e7e9ea", "lightColor": "#171717"}, {"name": "Threads", "icon": "threads", "limit": 500, "who": "@northline_studio", "handle": "Northline Studio", "color": "#aaaaaa", "lightColor": "#171717"}, {"name": "Pinterest", "icon": "pinterest", "limit": 500, "who": "@northline_studio", "handle": "Northline Studio", "color": "#e60023"}, {"name": "Snapchat", "icon": "snapchat", "limit": 250, "who": "@northline_studio", "handle": "Northline Studio", "color": "#f7e600"}, {"name": "WhatsApp Business", "icon": "whatsapp", "limit": 4096, "who": "@northline_studio", "handle": "Northline Studio", "color": "#25d366"}, {"name": "Telegram Channel", "icon": "telegram", "limit": 4096, "who": "@northline_studio", "handle": "Northline Studio", "color": "#229ed9"}, {"name": "Discord", "icon": "discord", "limit": 2000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#5865f2"}, {"name": "Reddit", "icon": "reddit", "limit": 40000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#ff4500"}, {"name": "Google Business Profile", "icon": "google", "limit": 1500, "who": "@northline_studio", "handle": "Northline Studio", "color": "#4285f4"}, {"name": "Bluesky", "icon": "bluesky", "limit": 300, "who": "@northline_studio", "handle": "Northline Studio", "color": "#0085ff"}, {"name": "Mastodon", "icon": "mastodon", "limit": 500, "who": "@northline_studio", "handle": "Northline Studio", "color": "#6364ff"}, {"name": "Tumblr", "icon": "tumblr", "limit": 4096, "who": "@northline_studio", "handle": "Northline Studio", "color": "#36465d"}];
 var POST_PLATFORMS=PLATFORMS.filter(function(p){return p.name!=="WhatsApp Business";});
 var pvPlatform="Instagram";
 var tryText=document.getElementById("try-text");
@@ -95,10 +95,11 @@ function renderTry(){
   var initials=info.who.replace(/^@/,"").split(/[\s._-]+/).filter(Boolean).slice(0,2).map(function(x){return sliceGraphemes(x,1).toUpperCase();}) /* Cycle 32 (813) */.join("")||"OS";
   var isLight=document.documentElement.dataset.theme==="light";
   var badgeColor=(isLight&&info.lightColor)?info.lightColor:info.color;
+  var iconSvg=info.icon?'<svg class="pf-icon pf-icon-sm pf-c-'+escHtml(info.icon)+'" width="14" height="14" aria-hidden="true" focusable="false"><use href="platform-icons.svg#'+escHtml(info.icon)+'"/></svg>':"";
   document.getElementById("try-card").innerHTML=
     '<div class="pv-profile"><span class="pv-avatar" data-dyn="background:'+escHtml(badgeColor)+';color:'+avatarTextColor(badgeColor)+'" aria-hidden="true">'+escHtml(initials)+'</span>'+
     '<span><span class="pv-name">'+escHtml(info.who)+'</span><br><span class="pv-handle">'+escHtml(info.handle)+'</span></span>'+
-    '<span class="pv-platform">'+escHtml(info.name)+'</span></div>'+
+    '<span class="pv-platform">'+iconSvg+escHtml(info.name)+'</span></div>'+
     '<div class="txt">'+(text?pvTags(visible)+(plainShortened?"…":"")+(cut?'<span class="pv-cut" title="Past the limit">'+pvTags(cut)+(overflowShortened?"…":"")+'</span>':""):'<span class="muted">Type something above and it shows up here.</span>')+'</div>'+
     (media?'<div class="pv-media-box">Photo / video<br>'+escHtml(sliceGraphemes(media,300))+(graphemeOver(media,300)?"…":"") /* Cycle 34 (850) */ /* Cycle 32 (801) */+'</div>':"")+
     (comment?'<div class="pv-comment"><b>'+escHtml(info.handle)+'</b> '+pvTags(sliceGraphemes(comment,500))+(graphemeOver(comment,500)?"…":"") /* Cycle 34 (850) */ /* Cycle 32 (801) */+'</div>':"");
@@ -124,7 +125,23 @@ if(trySelect){
     trySelect.value=requestedPlatform;
     pvPlatform=requestedPlatform;
   }
-  trySelect.addEventListener("change",function(){pvPlatform=trySelect.value;renderTry();});
+  var stripPicks=[].slice.call(document.querySelectorAll("[data-pick-platform]"));
+  function syncStrip(){
+    stripPicks.forEach(function(btn){
+      btn.setAttribute("aria-pressed",String(btn.dataset.pickPlatform===pvPlatform));
+    });
+  }
+  stripPicks.forEach(function(btn){
+    btn.addEventListener("click",function(){
+      var target=btn.dataset.pickPlatform;
+      if(!POST_PLATFORMS.some(function(p){return p.name===target;}))return;
+      trySelect.value=target;
+      pvPlatform=target;
+      renderTry();
+      syncStrip();
+      document.getElementById("try-form")?.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
+    });
+  });
   document.querySelectorAll("[data-try-platform]").forEach(function(btn){
     btn.addEventListener("click",function(){
       var target=btn.dataset.tryPlatform;
@@ -132,14 +149,17 @@ if(trySelect){
       trySelect.value=target;
       pvPlatform=target;
       renderTry();
+      syncStrip();
     });
   });
+  trySelect.addEventListener("change",function(){pvPlatform=trySelect.value;renderTry();syncStrip();});
   // Browser history may restore the form after initialization.
   window.addEventListener("pageshow",function(){
-    requestAnimationFrame(function(){pvPlatform=trySelect.value;renderTry();});
+    requestAnimationFrame(function(){pvPlatform=trySelect.value;renderTry();syncStrip();});
   });
 ["try-text","try-media","try-comment"].forEach(function(id){document.getElementById(id).addEventListener("input",renderTry);});
   renderTry();
+  syncStrip();
 }
 
 var billTabs=[].slice.call(document.querySelectorAll(".bill-tab"));
