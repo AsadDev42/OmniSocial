@@ -432,6 +432,36 @@ function cleanValue(rule, value, opts = {}) { // Cycle 31 (780)
   return null;
 }
 
+function reconcileOutreachUpdate(existing, changes) {
+  if (!['date', 'status', 'status_date', 'status_dates'].some(key => Object.hasOwn(changes, key))) return null;
+  let saved = {};
+  try {
+    const parsed = JSON.parse(existing.status_dates || '{}');
+    if (isPlainObject(parsed)) saved = parsed;
+  } catch { /* use the saved top-level dates for legacy rows without a history */ }
+  // Incoming history has already passed field validation. An explicitly
+  // supplied history replaces it; an omitted history preserves other events.
+  const supplied = JSON.parse(changes.status_dates || '{}');
+  const dates = { ...(changes.status_dates === undefined ? saved : supplied) };
+  const priorStatus = existing.status || 'sent';
+  const status = changes.status || priorStatus;
+  const initialDates = [changes.date, supplied.sent, status === 'sent' ? changes.status_date : ''].filter(Boolean);
+  const sent = initialDates[0] || existing.date || saved.sent
+    || (priorStatus === 'sent' && existing.status_date) || karachiNowString().slice(0, 10);
+  if (initialDates.some(date => date !== sent)) return 'Outreach date aur status_dates.sent aik ho';
+  if (changes.status_date && supplied[status] && changes.status_date !== supplied[status])
+    return 'status_date aur status_dates ki tareekh aik ho';
+  const active = status === 'sent' ? sent : changes.status_date || dates[status] || saved[status]
+    || (status === priorStatus ? existing.status_date || sent : karachiNowString().slice(0, 10));
+  dates.sent = sent;
+  dates[status] = active;
+  const history = JSON.stringify(dates);
+  if (changes.date !== undefined || sent !== existing.date) changes.date = sent;
+  if (changes.status_date !== undefined || active !== existing.status_date) changes.status_date = active;
+  if (changes.status_dates !== undefined || history !== existing.status_dates) changes.status_dates = history;
+  return null;
+}
+
 function validateBody(resourceName, resource, body, partial, existing = null, opts = {}) {
   if (!isPlainObject(body)) return { error: 'Data object ki shakal mein bhejo' };
   // Cycle 11 (300): typo wala field (workspce_id) chup chaap ignore
@@ -496,6 +526,12 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
       || /^(?:https?:\/\/)?(?:www\.)?bsky\.app\/profile\/@?([A-Za-z0-9._-]{1,60})\/?(?:[?#].*)?$/i.exec(out[f].trim());
     if (prof40) out[f] = prof40[1].startsWith('u/') ? prof40[1] : '@' + prof40[1];
     else out[f] = out[f].replace(/^@{2,}(?=\S)/, '@');
+  }
+  // Reconcile the same event's mirrors before checking the full chronology.
+  // Only the existing Outreach REST partial-update path uses this.
+  if (resourceName === 'outreach' && partial && existing) {
+    const conflict = reconcileOutreachUpdate(existing, out);
+    if (conflict) return { error: conflict };
   }
   // Cross-field rules (PUT par existing row se merge karke check)
   const merged = { ...(existing || {}), ...out };
