@@ -4562,8 +4562,8 @@ window.addEventListener("storage",event=>{
   outreachBlocks=cleanOutreachBlocks(store.get(OUTREACH_BLOCK_KEY,[]));
   renderOutreach();renderDash();
 });
-function allOutreachBlocks(){
-  return cleanOutreachBlocks([...outreachBlocks,...(outreachBlockToken===backend.token?remoteOutreachBlocks:[])]);
+function allOutreachBlocks(local=outreachBlocks){
+  return cleanOutreachBlocks([...local,...(outreachBlockToken===backend.token?remoteOutreachBlocks:[])]);
 }
 const outreachBlockIndex=new WeakMap();
 function blockKeys(rows){
@@ -5743,30 +5743,54 @@ function cleanAccountQueueTimes(value){
   }
   return result;
 }
-function exportData(){
-  const a=document.createElement("a");
-  let theme="";try{theme=localStorage.getItem("sm-theme")||""}catch(e){}
-  /* Cycle 15 (412): personal account list and scheduling preferences survive a backup. */
-  const extra={};["sm-custom-accounts","sm-account-overrides","sm-accounts-list","sm-queue-slots","sm-account-queue-times","sm-tz",
-    "sm-contacts","sm-competitors","sm-competitors-meta","sm-sites","sm-campaigns","sm-ai-dm","sm-media-library","sm-wa-local-threads"].forEach(k=>{
-    try{const v=localStorage.getItem(k);if(v!==null)extra[k]=JSON.parse(v);}catch(e){}});
-  const personal=posts.filter(p=>!p.workspace_id);
-  const current=editId?preEditDraft:collectComposerDraft();
-  const personalDraft=draftHasContent(current)&&!current.workspace?current:store.get("sm-composer-draft-v2",null);
-  const draft=draftHasContent(personalDraft)?safeBackupDraft(personalDraft):null;
+const BACKUP_EXTRA_KEYS=["sm-custom-accounts","sm-account-overrides","sm-accounts-list","sm-queue-slots","sm-account-queue-times","sm-tz",
+  "sm-contacts","sm-competitors","sm-competitors-meta","sm-sites","sm-campaigns","sm-ai-dm","sm-media-library","sm-wa-local-threads"];
+const BACKUP_STORAGE_KEYS=[...STORAGE_DATA_KEYS,...BACKUP_EXTRA_KEYS,"sm-theme",PERSONAL_DRAFT_KEY,"sm-composer-draft","sm-save-marker"];
+function readPersonalBackupSnapshot(){
+  const read=()=>BACKUP_STORAGE_KEYS.map(key=>localStorage.getItem(key));
+  const raw=read(),check=read();
+  if(storageRecoveryPending||raw.some((value,i)=>value!==check[i])||raw.at(-1)!==null)
+    throw new Error("unstable backup storage");
+  const byKey=new Map(BACKUP_STORAGE_KEYS.map((key,i)=>[key,raw[i]]));
+  const object=value=>!!value&&typeof value==="object"&&!Array.isArray(value);
+  const value=(key,fallback)=>{
+    const rawValue=byKey.get(key);
+    if(rawValue===null)return fallback;
+    const parsed=JSON.parse(rawValue);
+    if(STORAGE_DATA_KEYS.includes(key)&&!(STORAGE_MAP_KEYS.has(key)?object(parsed):Array.isArray(parsed)))
+      throw new Error("unreadable backup category");
+    return parsed;
+  };
+  const extra=Object.fromEntries(BACKUP_EXTRA_KEYS.filter(key=>byKey.get(key)!==null).map(key=>[key,value(key)]));
+  const personal=sanitizePosts(value("sm-posts",[])).filter(p=>!p.workspace_id&&!p.workspace_name);
   const localIds=new Set(personal.map(x=>String(x.id)));
-  const localAssignees=Object.fromEntries(Object.entries(assignees).filter(([id])=>localIds.has(id)));
-  const backup={version:1,scope:"personal",exportedAt:new Date().toISOString(),posts:personal.map(personalBackupPost),
-    notes:notes,stats:stats,outreach:outreach,outreachOptOuts:allOutreachBlocks(),connected:connected,bio:bio,
-    customItems:customItems,mediaLinks:mediaLinks,inbox:inbox.map(({server_id,server_scope,...message})=>message),
-    employees:employees,assignees:localAssignees,extra:extra,settings:theme?{theme}:{}};
-  if(draft&&draftHasContent(draft))backup.draft=draft;
+  const localBlocks=cleanOutreachBlocks(value(OUTREACH_BLOCK_KEY,[]));
+  const localDraft=value(PERSONAL_DRAFT_KEY,null)||
+    (byKey.get("sm-composer-draft")?{platform:"Instagram",text:byKey.get("sm-composer-draft")}:null);
+  const draft=safeBackupDraft(localDraft);
+  const theme=byKey.get("sm-theme");
+  return {version:1,scope:"personal",exportedAt:new Date().toISOString(),posts:personal.map(personalBackupPost),
+    notes:sanitizeNotes(value("sm-notes",{})),stats:sanitizeStats(value("sm-stats",[])),
+    outreach:sanitizeOutreach(value("sm-outreach",[])),outreachOptOuts:allOutreachBlocks(localBlocks),
+    connected:sanitizeConnected(value("sm-connected",{})),bio:sanitizeBio(value("sm-bio",[])),
+    customItems:sanitizeCustom(value("sm-custom",[])),mediaLinks:sanitizeMedia(value("sm-media",[])),
+    inbox:sanitizeInbox(value("sm-inbox",[])).map(({server_id,server_scope,...message})=>message),
+    employees:sanitizeEmployees(value("sm-employees",[])),assignees:Object.fromEntries(
+      Object.entries(value("sm-assign",{})).filter(([id])=>localIds.has(id))),
+    extra,settings:theme?{theme}:{},...(draft&&draftHasContent(draft)?{draft}:{})};
+}
+function exportData(){
+  let backup;
+  try{backup=readPersonalBackupSnapshot();}
+  catch{return toast("Backup not downloaded. Browser data could not be read safely. Reload or restore storage access and try again. Nothing was changed.");}
   const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"});
   if(blob.size>10485760)return toast("This backup is over 10 MB and cannot be restored as one file. Export personal posts as CSV or remove large device attachments first.");
+  const a=document.createElement("a");
   a.href=URL.createObjectURL(blob);
   a.download="omnisocial-backup-"+karachiDate()+".json";document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);try{localStorage.setItem("sm-last-backup",karachiDate())}catch(e){}
-  renderBackupNote();toast("Personal backup downloaded. Team posts and sign-in settings were not included.");
+  renderBackupNote();toast("Personal backup downloaded. Team posts and sign-in settings were not included."
+    +(draftSaveFault||personalDraftConflict?" Only saved Composer changes were included. Review your draft before closing this tab.":""));
 }
 function renderBackupNote(){const el=document.getElementById("backup-note");if(!el)return;
   let last="";try{last=localStorage.getItem("sm-last-backup")||""}catch(e){}

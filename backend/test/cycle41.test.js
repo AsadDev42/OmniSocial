@@ -76,7 +76,8 @@ test('employee safai: ghalat shakl, duplicate id, had', () => {
 });
 
 test('employees backup mein jatay hain aur import par jaanche jatay hain', () => {
-  assert.ok(app.includes('employees:employees,assignees:localAssignees'), 'export');
+  assert.match(app, /employees:sanitizeEmployees\(value\("sm-employees",\[\]\)\),assignees:Object\.fromEntries\(/, 'exports saved employees and assignments');
+  assert.ok(app.includes('Object.entries(value("sm-assign",{})).filter(([id])=>localIds.has(id))'), 'backup assignments stay scoped to exported Personal posts');
   assert.ok(app.includes('sanitizeEmployees(d.employees)'), 'import');
   assert.match(app, /okIds\.has\(\+v\)/, 'ghalat employee ki assignment import nahi hoti');
 });

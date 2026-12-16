@@ -276,8 +276,11 @@ test('app.js exports & validates all new personal backup keys and keeps WhatsApp
   }
 
   const exportSrc = extractFunction(appJs, 'function exportData(){', 'function renderBackupNote(');
+  assert.ok(exportSrc.includes('readPersonalBackupSnapshot()'), 'export reads the persisted snapshot');
+  const snapshotSrc = extractFunction(appJs, 'const BACKUP_EXTRA_KEYS=', 'function exportData(){');
+  assert.ok(snapshotSrc.includes('BACKUP_EXTRA_KEYS.filter'), 'snapshot serializes the declared extra backup keys');
   for (const key of NEW_BACKUP_KEYS) {
-    assert.ok(exportSrc.includes(`"${key}"`), `exportData() includes backup key "${key}"`);
+    assert.ok(snapshotSrc.includes(`"${key}"`), `saved backup snapshot includes key "${key}"`);
   }
 
   const validateSrc = extractFunction(appJs, 'function validateBackupPreferences(extra){', 'function importData(');
