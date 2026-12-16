@@ -6,8 +6,14 @@ import os,csv,json
 root=Path(__file__).resolve().parents[1]; URL='http://localhost:8826/'
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),args=['--no-sandbox','--disable-dev-shm-usage'])
- for w in (390,1440):
-  c=b.new_context(viewport={'width':w,'height':930},is_mobile=w==390,has_touch=w==390,timezone_id='America/Los_Angeles',service_workers='block',accept_downloads=True);c.set_default_timeout(5000)
+ for w,h in ((320,568),(390,844),(768,930),(1440,930)):
+  touch=w<=760
+  def activate(el):
+   el.tap() if touch else el.click()
+  def no_horizontal_overflow(page):
+   assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1")
+  c=b.new_context(viewport={'width':w,'height':h},is_mobile=touch,has_touch=touch,timezone_id='America/Los_Angeles',service_workers='block',accept_downloads=True);c.set_default_timeout(5000)
+  c.add_init_script("if(window===top)localStorage.setItem('sm-accounts-list',JSON.stringify(['@fixture_alpha','@fixture_beta'].map(user=>({name:'Instagram — '+user,user}))));")
   ext=[]
   def route(r):
    u=urlparse(r.request.url)
@@ -16,18 +22,19 @@ with sync_playwright() as pw:
   c.route('**/*',route);p=c.new_page();l=p.locator
   clock=lambda d:p.clock.set_fixed_time(datetime.fromisoformat(d).replace(tzinfo=timezone.utc))
   clock('2026-12-31T20:00:00');p.goto(URL+'#outreach')
+  l('#entry-manual').click()
   expect(l('#o-date')).to_have_value('2027-01-01')
   brand='@fixture_moon_qa'
   def add(name,acct=None):
    l('#o-brand').fill(name)
    if acct:l('#o-from').select_option(acct)
    l('#s-outreach [data-act=addOutreach]').click()
-  add(brand,'@pixel_2tech')
+  add(brand,'@fixture_alpha')
   item=l('#outreach-list .item').filter(has_text=brand);expect(item).to_contain_text('DM: 2027-01-01')
   expect(item.locator('.due')).to_have_count(0)
   expect(item).to_contain_text('First follow-up · Upcoming · 2027-01-04')
   assert 'opt' not in item.get_by_role('combobox').inner_text().lower()
-  add('@FIXTURE_MOON_QA','@asadf_creations')
+  add('@FIXTURE_MOON_QA','@fixture_beta')
   expect(l('#toast')).to_contain_text('already on the list');expect(item).to_have_count(1)
   clock('2027-01-03T18:59:00');p.reload();expect(item.locator('.due')).to_have_count(0)
   clock('2027-01-03T19:00:00');p.reload();expect(item.locator('.due')).to_have_text('First follow-up · Due today · 2027-01-04')
@@ -40,22 +47,41 @@ with sync_playwright() as pw:
   clock('2027-01-09T20:00:00');p.reload();expect(item.locator('.due')).to_have_text('Second follow-up · Due today · 2027-01-10')
   status.select_option('followup2');expect(item).to_contain_text('Follow-up 2: 2027-01-10');expect(item.locator('.due')).to_have_count(0)
   status.select_option('replied');expect(item.locator('.due')).to_have_count(0)
-  item.get_by_role('button',name='Add a note').focus();p.keyboard.press('Enter')
-  for s in ('Synthetic site issue','Fixture note','Requested no further contact','Stop all follow-ups'):
-   l('#ask-input').fill(s);l('#ask-ok').click()
+  add_note=item.get_by_role('button',name='Add a note')
+  activate(add_note)
+  expect(l('#ask-input')).to_be_focused()
+  l('#ask-input').fill('Unsaved website issue')
+  activate(l('#ask-ok'))
+  l('#ask-input').fill('Unsaved note')
+  activate(l('#ask-cancel'))
+  expect(l('#ask-dialog')).to_be_hidden()
+  expect(item).not_to_contain_text('Unsaved')
+
+  activate(add_note)
+  notes=('Synthetic site issue','Fixture note','Requested no further contact','Stop all follow-ups')
+  for value in notes:
+   expect(l('#ask-input')).to_be_focused()
+   l('#ask-input').fill(value)
+   activate(l('#ask-ok'))
+  expect(l('#ask-dialog')).to_be_hidden()
+  no_horizontal_overflow(p)
+  expect(item).to_contain_text(notes[1])
+  p.reload()
+  for value in notes:expect(item).to_contain_text(value)
+  no_horizontal_overflow(p)
   status.select_option('closed');expect(item).to_contain_text('Closed');expect(item.locator('.due')).to_have_count(0)
   status.select_option('followup');expect(l('#ask-msg')).to_contain_text('Reopen this record')
   expect(l('#ask-cancel')).to_be_focused();p.keyboard.press('Enter')
   expect(status).to_have_value('closed')
   item.get_by_role('button',name='Do not contact',exact=True).focus();p.keyboard.press('Enter')
   expect(l('#ask-msg')).to_contain_text('across all sending accounts')
-  expect(l('#ask-cancel')).to_be_focused();p.locator('#ask-ok').click()
+  expect(l('#ask-cancel')).to_be_focused();activate(l('#ask-ok'))
   expect(item).to_contain_text('Do not contact');expect(status).to_be_disabled()
   p.reload();expect(item).to_contain_text('Do not contact')
   item.get_by_role('button',name='Delete').focus();p.keyboard.press('Enter');expect(item).to_have_count(0)
   l('#toast').get_by_role('button',name='Undo').click();expect(item).to_contain_text('Requested no further contact')
   item.get_by_role('button',name='Delete').focus();p.keyboard.press('Enter')
-  add('@FIXTURE_MOON_QA','@asadf_creations')
+  add('@FIXTURE_MOON_QA','@fixture_beta')
   expect(l('#toast')).to_contain_text('on the do-not-contact list');expect(item).to_have_count(0)
   p.goto(URL+'#library')
   with p.expect_download() as d:l('[data-act=exportCSV]').filter(has_text='Export brands CSV').click()
@@ -64,6 +90,7 @@ with sync_playwright() as pw:
   saved=csv_path.read_bytes()
   z=b.new_context(viewport={'width':w,'height':930},service_workers='block');z.route('**/*',route)
   q=z.new_page();q.goto(URL+'#library')
+  q.locator('#entry-manual').click()
   q.locator('input[data-args*="outreach"]').set_input_files({'name':'opt-outs.csv','mimeType':'text/csv','buffer':saved})
   expect(q.locator('#toast')).to_contain_text('0 added')
   q.goto(URL+'#outreach');expect(q.locator('#outreach-opt-outs summary')).to_have_text('Do not contact (1)')
@@ -74,8 +101,8 @@ with sync_playwright() as pw:
   l('#outreach-opt-outs').get_by_role('button',name='Remove stop for '+brand).click()
   expect(l('#ask-cancel')).to_be_focused();p.keyboard.press('Enter')
   expect(l('#outreach-opt-outs summary')).to_have_text('Do not contact (1)')
-  l('#outreach-opt-outs').get_by_role('button',name='Remove stop for '+brand).click();l('#ask-ok').click()
+  l('#outreach-opt-outs').get_by_role('button',name='Remove stop for '+brand).click();activate(l('#ask-ok'))
   expect(l('#outreach-opt-outs summary')).to_have_text('Do not contact (0)')
   assert not ext
-  print(w,'PASS exact Karachi follow-up dates, confirmed reopen, durable opt-out across accounts/delete, CSV round trip, explicit restoration; no external traffic',flush=True)
+  print(f'{w}x{h}', 'touch' if touch else 'mouse', 'PASS all four note prompts, cancel and reload, no horizontal overflow; exact Karachi follow-up dates, confirmed reopen, durable opt-out across accounts/delete, CSV round trip, explicit restoration; no external traffic',flush=True)
   c.close()

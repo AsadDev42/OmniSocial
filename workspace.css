@@ -218,7 +218,15 @@ body select:disabled:not([multiple]):not([size]:not([size="1"])){
 #s-inbox > .row.row-end > div:nth-child(6){grid-column:span 4}
 #s-inbox > .row.row-end > button.btn{grid-column:span 2;align-self:end;width:100%}
 :is(#s-outreach,#s-inbox) .toolbar select{flex:0 1 180px;min-inline-size:min(100%,152px)}
-#outreach-list .acts{align-items:center}
+#outreach-list .item{min-inline-size:0}
+#outreach-list .main{min-inline-size:0;overflow-wrap:anywhere}
+#outreach-list .acts{align-items:center;flex:0 1 auto;max-inline-size:100%}
+@media(max-width:760px){
+  /* Stack row actions explicitly. A wrapping column can place them off-screen
+     and widen the mobile viewport used to center the note dialog. */
+  #outreach-list .item{display:grid;grid-template-columns:minmax(0,1fr)}
+  #outreach-list .acts{justify-content:flex-start}
+}
 .badge.blocked::before{background:var(--color-danger)}
 #outreach-opt-outs{background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--card-radius);padding:var(--space-3) var(--space-4);margin-block-start:var(--space-4)}
 #outreach-opt-outs > summary{cursor:pointer;display:flex;align-items:center;min-block-size:var(--nav-row-height);font-weight:var(--weight-medium);font-variant-numeric:tabular-nums}
@@ -262,8 +270,6 @@ body select:disabled:not([multiple]):not([size]:not([size="1"])){
 @media(max-width:520px){
   :is(#s-outreach,#s-inbox) .toolbar{display:grid;grid-template-columns:minmax(0,1fr)}
   :is(#s-outreach,#s-inbox) .toolbar :is(input,select){inline-size:100%;max-inline-size:100%}
-  #outreach-list .item{flex-wrap:wrap}
-  #outreach-list .acts{width:100%;justify-content:flex-start}
 }
 
 /* Analytics Record metrics: keep all labels and controls aligned on the same baseline */
