@@ -214,6 +214,7 @@ export class CloudApiAdapter implements WhatsAppAdapter {
       method: "GET",
       headers: this.authHeaders(),
       redirect: "error",
+      signal: AbortSignal.timeout(25_000),
     });
     if (!res.ok) throw new Error(`Cloud API media download failed: HTTP ${res.status}`);
     const declaredLength = Number(res.headers?.get("content-length") ?? 0);

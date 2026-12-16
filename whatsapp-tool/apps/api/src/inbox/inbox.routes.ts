@@ -45,8 +45,8 @@ export function inboxRouter(auth: AuthService, inbox: InboxService): Router {
   router.post(
     "/conversations/:id/messages",
     asyncRoute(async (req, res) => {
-      const { body } = (req.body ?? {}) as { body?: string };
-      if (!body || body.trim() === "") {
+      const { body } = (req.body ?? {}) as { body?: unknown };
+      if (typeof body !== "string" || body.trim() === "") {
         res.status(400).json({ error: { code: "bad_request", message: "body is required" } });
         return;
       }

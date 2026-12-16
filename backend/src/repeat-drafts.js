@@ -1,4 +1,5 @@
 const { hasCarouselReferences } = require('./carousel-references');
+const { rollbackIfActive } = require('./sqlite-transactions');
 
 /* Repeat drafts are scoped to the source workspace or to the source owner.
    The worker and the explicit action share the same duplicate check. */
@@ -75,7 +76,7 @@ function saveRepeatDraft(db, source, { today, author, days, expectedDate, expect
     db.exec('COMMIT');
     return result;
   } catch(error) {
-    db.exec('ROLLBACK');
+    rollbackIfActive(db);
     throw error;
   }
 }

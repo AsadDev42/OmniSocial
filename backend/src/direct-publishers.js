@@ -1916,9 +1916,12 @@ async function publishWordPress({ post, cfg, fetchImpl, timeoutMs }) {
   }
 
   let status = cfg.status;
-  const rawStatus = post.status !== undefined && post.status !== null && post.status !== ''
+  const metaStatus = meta.status !== undefined && meta.status !== null && meta.status !== '' ? meta.status : undefined;
+  const postStatus = post.status !== undefined && post.status !== null && post.status !== ''
+    && String(post.status).trim().toLowerCase() !== 'ready'
     ? post.status
-    : meta.status;
+    : undefined;
+  const rawStatus = metaStatus !== undefined ? metaStatus : postStatus;
   if (rawStatus !== undefined && rawStatus !== null && rawStatus !== '') {
     if (typeof rawStatus !== 'string' || !WORDPRESS_ALLOWED_STATUSES.has(rawStatus.trim().toLowerCase())) {
       return {

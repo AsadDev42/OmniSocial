@@ -1,5 +1,7 @@
-const { rollbackIfActive } = require('./sqlite-transactions');
 'use strict';
+
+const { rollbackIfActive } = require('./sqlite-transactions');
+const asyncRoute = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
 const { memberRole, audit } = require('./connect-team');
 const READ_ROLES = new Set(['owner', 'admin', 'editor']);
@@ -137,8 +139,14 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
     const { wsNum, conversationId, canRead, reject } = ctx;
     try {
       const upstream = await readCompanion(conversationId);
-      if (upstream.status === 404 && conversationId) return canRead() ? reject(404, 'whatsapp_not_found', 'WhatsApp conversation not found.') : reject(403, 'whatsapp_forbidden', 'Your workspace role cannot open this inbox.');
-      if (!upstream.ok) return canRead() ? reject(502, 'whatsapp_unreachable', 'The WhatsApp service did not return the inbox. Try again.') : reject(403, 'whatsapp_forbidden', 'Your workspace role cannot open this inbox.');
+      if (upstream.status === 404 && conversationId) {
+        if (upstream?.body) await upstream.body.cancel().catch(() => {});
+        return canRead() ? reject(404, 'whatsapp_not_found', 'WhatsApp conversation not found.') : reject(403, 'whatsapp_forbidden', 'Your workspace role cannot open this inbox.');
+      }
+      if (!upstream.ok) {
+        if (upstream?.body) await upstream.body.cancel().catch(() => {});
+        return canRead() ? reject(502, 'whatsapp_unreachable', 'The WhatsApp service did not return the inbox. Try again.') : reject(403, 'whatsapp_forbidden', 'Your workspace role cannot open this inbox.');
+      }
       const payload = await readJson(upstream);
       const field = conversationId ? 'messages' : 'conversations';
       if (!Array.isArray(payload?.[field])) return canRead() ? reject(502, 'whatsapp_unreachable', 'The WhatsApp service did not return the inbox. Try again.') : reject(403, 'whatsapp_forbidden', 'Your workspace role cannot open this inbox.');
@@ -219,26 +227,39 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
         ? ctx.reject(502, 'whatsapp_unreachable', 'Could not verify the WhatsApp conversation. Assignment was not saved.')
         : ctx.reject(403, 'whatsapp_forbidden', 'Your workspace role cannot assign threads in this inbox.');
     }
+    if (!stillSignedIn(req, res)) return;
     if (!ctx.canRead()) return ctx.reject(403, 'whatsapp_forbidden', 'Your workspace role cannot assign threads in this inbox.');
     const members = roster(ctx.wsNum, req.userId);
     const member = memberId === null ? null : members.find(m => m.id === memberId);
     if (memberId !== null && !member) return ctx.reject(409, 'unavailable_assignee', 'This teammate is no longer available. Refresh the inbox and choose someone else.');
     const label = member?.label || '';
     const now = new Date().toISOString();
-    const existing = db.prepare('SELECT human_takeover FROM whatsapp_thread_meta WHERE workspace_id=? AND conversation_id=?').get(ctx.wsNum, ctx.conversationId);
-    if (!existing) {
-      const count = db.prepare('SELECT COUNT(*) AS n FROM whatsapp_thread_meta WHERE workspace_id=?').get(ctx.wsNum).n;
-      if (count >= THREAD_META_LIMIT) {
-        return ctx.reject(409, 'whatsapp_meta_limit', 'WhatsApp thread metadata limit reached for this workspace.');
+    let paused = 0;
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      if (!stillSignedIn(req, res)) { rollbackIfActive(db); return; }
+      if (!ctx.canRead()) {
+        rollbackIfActive(db);
+        return ctx.reject(403, 'whatsapp_forbidden', 'Your workspace role cannot assign threads in this inbox.');
       }
-    }
-    const paused = existing ? existing.human_takeover : 0;
-    db.prepare(`
-      INSERT INTO whatsapp_thread_meta (workspace_id, conversation_id, assignee, assignee_member_id, human_takeover, updated_by, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(workspace_id, conversation_id) DO UPDATE SET assignee=excluded.assignee, assignee_member_id=excluded.assignee_member_id,
-        updated_by=excluded.updated_by, updated_at=excluded.updated_at
-    `).run(ctx.wsNum, ctx.conversationId, label, memberId, paused, req.userId, now);
+      const existing = db.prepare('SELECT human_takeover FROM whatsapp_thread_meta WHERE workspace_id=? AND conversation_id=?').get(ctx.wsNum, ctx.conversationId);
+      if (!existing) {
+        const count = db.prepare('SELECT COUNT(*) AS n FROM whatsapp_thread_meta WHERE workspace_id=?').get(ctx.wsNum).n;
+        if (count >= THREAD_META_LIMIT) {
+          rollbackIfActive(db);
+          return ctx.reject(409, 'whatsapp_meta_limit', 'WhatsApp thread metadata limit reached for this workspace.');
+        }
+      }
+      paused = existing ? existing.human_takeover : 0;
+      db.prepare(`
+        INSERT INTO whatsapp_thread_meta (workspace_id, conversation_id, assignee, assignee_member_id, human_takeover, updated_by, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(workspace_id, conversation_id) DO UPDATE SET assignee=excluded.assignee, assignee_member_id=excluded.assignee_member_id,
+          updated_by=excluded.updated_by, updated_at=excluded.updated_at
+      `).run(ctx.wsNum, ctx.conversationId, label, memberId, paused, req.userId, now);
+      audit(db, ctx.wsNum, req.userId, 'whatsapp.assigned', ctx.conversationId, label || 'unassigned');
+      db.exec('COMMIT');
+    } catch (error) { rollbackIfActive(db); throw error; }
     return res.json({ conversationId: ctx.conversationId, assignee: label, assigneeMemberId: memberId,
       assigneeState: member ? 'active' : null, humanTakeover: Boolean(paused), updatedAt: now });
   }
@@ -255,6 +276,14 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
       ? req.body.reason.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 240)
       : '';
     const reason = rawReason || (humanTakeover ? 'human_takeover' : 'automation_resumed');
+    // Pre-check metadata cap BEFORE mutating companion botMuted state to avoid split-brain 409.
+    const preExisting = db.prepare('SELECT assignee FROM whatsapp_thread_meta WHERE workspace_id=? AND conversation_id=?').get(ctx.wsNum, ctx.conversationId);
+    if (!preExisting) {
+      const preCount = db.prepare('SELECT COUNT(*) AS n FROM whatsapp_thread_meta WHERE workspace_id=?').get(ctx.wsNum).n;
+      if (preCount >= THREAD_META_LIMIT) {
+        return ctx.reject(409, 'whatsapp_meta_limit', 'WhatsApp thread metadata limit reached for this workspace.');
+      }
+    }
     let companionSynced = false;
     if (binding && binding.origin) {
       try {
@@ -294,23 +323,36 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
         companionSynced = false;
       }
     }
+    if (!stillSignedIn(req, res)) return;
     if (!ctx.canRead()) return ctx.reject(403, 'whatsapp_forbidden', 'Your workspace role cannot update takeover in this inbox.');
     if (!companionSynced) return ctx.reject(502, 'whatsapp_takeover_unconfirmed',
       'The companion did not confirm the automation change. Refresh the inbox before trying again.');
     const now = new Date().toISOString();
-    const existing = db.prepare('SELECT assignee FROM whatsapp_thread_meta WHERE workspace_id=? AND conversation_id=?').get(ctx.wsNum, ctx.conversationId);
-    if (!existing) {
-      const count = db.prepare('SELECT COUNT(*) AS n FROM whatsapp_thread_meta WHERE workspace_id=?').get(ctx.wsNum).n;
-      if (count >= THREAD_META_LIMIT) {
-        return ctx.reject(409, 'whatsapp_meta_limit', 'WhatsApp thread metadata limit reached for this workspace.');
+    let assignee = '';
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      if (!stillSignedIn(req, res)) { rollbackIfActive(db); return; }
+      if (!ctx.canRead()) {
+        rollbackIfActive(db);
+        return ctx.reject(403, 'whatsapp_forbidden', 'Your workspace role cannot update takeover in this inbox.');
       }
-    }
-    const assignee = existing ? existing.assignee : '';
-    db.prepare(`
-      INSERT INTO whatsapp_thread_meta (workspace_id, conversation_id, assignee, human_takeover, updated_by, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?)
-      ON CONFLICT(workspace_id, conversation_id) DO UPDATE SET human_takeover=excluded.human_takeover, updated_by=excluded.updated_by, updated_at=excluded.updated_at
-    `).run(ctx.wsNum, ctx.conversationId, assignee, paused, req.userId, now);
+      const existing = db.prepare('SELECT assignee FROM whatsapp_thread_meta WHERE workspace_id=? AND conversation_id=?').get(ctx.wsNum, ctx.conversationId);
+      if (!existing) {
+        const count = db.prepare('SELECT COUNT(*) AS n FROM whatsapp_thread_meta WHERE workspace_id=?').get(ctx.wsNum).n;
+        if (count >= THREAD_META_LIMIT) {
+          rollbackIfActive(db);
+          return ctx.reject(409, 'whatsapp_meta_limit', 'WhatsApp thread metadata limit reached for this workspace.');
+        }
+      }
+      assignee = existing ? existing.assignee : '';
+      db.prepare(`
+        INSERT INTO whatsapp_thread_meta (workspace_id, conversation_id, assignee, human_takeover, updated_by, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT(workspace_id, conversation_id) DO UPDATE SET human_takeover=excluded.human_takeover, updated_by=excluded.updated_by, updated_at=excluded.updated_at
+      `).run(ctx.wsNum, ctx.conversationId, assignee, paused, req.userId, now);
+      audit(db, ctx.wsNum, req.userId, 'whatsapp.takeover', ctx.conversationId, reason);
+      db.exec('COMMIT');
+    } catch (error) { rollbackIfActive(db); throw error; }
     return res.json({
       conversationId: ctx.conversationId,
       assignee,
@@ -326,6 +368,10 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
     const body = req.body && typeof req.body.body === 'string' ? req.body.body.trim() : '';
     const mode = req.body && req.body.mode === 'template' ? 'template' : 'text';
     const templateName = req.body && typeof req.body.templateName === 'string' ? req.body.templateName.trim().slice(0, 80) : '';
+    const languageCode = req.body && typeof req.body.languageCode === 'string' ? req.body.languageCode.trim().slice(0, 24) : '';
+    const parameters = mode === 'template' && Array.isArray(req.body?.parameters)
+      && req.body.parameters.every((p) => typeof p === 'string' && p.length <= 512)
+      ? req.body.parameters.slice(0, 20) : undefined;
     if (!body || body.length > 4096) {
       return ctx.reject(400, 'invalid_reply', 'Enter a reply between 1 and 4,096 characters.');
     }
@@ -339,12 +385,28 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
           'X-Omni-Workspace-Id': binding.workspace,
           'X-Omni-Installation-Id': binding.installation,
         },
-        body: JSON.stringify({ body, mode, ...(templateName ? { templateName } : {}) }),
+        body: JSON.stringify({
+          body,
+          mode,
+          ...(templateName ? { templateName } : {}),
+          ...(mode === 'template' && languageCode ? { languageCode } : {}),
+          ...(parameters ? { parameters } : {}),
+        }),
       });
-      if (!ctx.canRead()) return ctx.reject(403, 'whatsapp_forbidden', 'Your workspace role cannot reply in this inbox.');
-      if (upstream.status === 404) return ctx.reject(404, 'whatsapp_not_found', 'WhatsApp conversation not found.');
-      if (!upstream.ok) return ctx.reject(502, 'whatsapp_reply_failed', 'WhatsApp companion rejected or could not send this reply.');
+      if (!ctx.canRead()) {
+        if (upstream?.body) await upstream.body.cancel().catch(() => {});
+        return ctx.reject(403, 'whatsapp_forbidden', 'Your workspace role cannot reply in this inbox.');
+      }
+      if (upstream.status === 404) {
+        if (upstream?.body) await upstream.body.cancel().catch(() => {});
+        return ctx.reject(404, 'whatsapp_not_found', 'WhatsApp conversation not found.');
+      }
+      if (!upstream.ok) {
+        if (upstream?.body) await upstream.body.cancel().catch(() => {});
+        return ctx.reject(502, 'whatsapp_reply_failed', 'WhatsApp companion rejected or could not send this reply.');
+      }
       const payload = await readJson(upstream);
+      if (!stillSignedIn(req, res)) return;
       if (!ctx.canRead()) return ctx.reject(403, 'whatsapp_forbidden', 'Your workspace role cannot reply in this inbox.');
       const valid = payload?.ok === true && payload.conversationId === ctx.conversationId
         && payload.mode === mode && typeof payload.id === 'string' && payload.id.trim().length > 0
@@ -354,6 +416,7 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
         && (payload.dryRun || (!dryRunId(payload.id) && outboundStatus.has(payload.status)));
       if (!valid) return ctx.reject(502, 'whatsapp_reply_unconfirmed',
         'The companion did not confirm what happened to the reply. Refresh the conversation before trying again.');
+      try { audit(db, ctx.wsNum, req.userId, 'whatsapp.replied', ctx.conversationId, mode); } catch { /* non-blocking audit */ }
       return res.status(201).json({
         conversationId: ctx.conversationId, mode, body, dryRun: payload.dryRun,
         status: payload.dryRun ? 'dry_run' : normalizeStatus(payload.status),
@@ -380,9 +443,18 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
     // sends no note text, user record, or reply to the companion.
     try {
       const existing = await readCompanion(ctx.conversationId);
-      if (!ctx.canRead()) return ctx.reject(403, 'whatsapp_forbidden', 'Your workspace role cannot add notes here.');
-      if (existing.status === 404) return ctx.reject(404, 'whatsapp_not_found', 'WhatsApp conversation not found.');
-      if (!existing.ok) throw new Error('Thread is unavailable');
+      if (!ctx.canRead()) {
+        if (existing?.body) await existing.body.cancel().catch(() => {});
+        return ctx.reject(403, 'whatsapp_forbidden', 'Your workspace role cannot add notes here.');
+      }
+      if (existing.status === 404) {
+        if (existing?.body) await existing.body.cancel().catch(() => {});
+        return ctx.reject(404, 'whatsapp_not_found', 'WhatsApp conversation not found.');
+      }
+      if (!existing.ok) {
+        if (existing?.body) await existing.body.cancel().catch(() => {});
+        throw new Error('Thread is unavailable');
+      }
       const payload = await readJson(existing);
       if (!Array.isArray(payload?.messages) || !payload.messages.every(row => allowedMessage(row, ctx.conversationId))) {
         throw new Error('Thread response could not be verified');
@@ -464,12 +536,12 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
   }
 
   const root = '/api/workspaces/:id/whatsapp/inbox';
-  app.get(root, requireAuth, read);
-  app.get(root + '/:conversationId', requireAuth, read);
-  app.post(root + '/:conversationId/notes', requireAuth, addTeamNote);
+  app.get(root, requireAuth, asyncRoute(read));
+  app.get(root + '/:conversationId', requireAuth, asyncRoute(read));
+  app.post(root + '/:conversationId/notes', requireAuth, asyncRoute(addTeamNote));
   app.delete(root + '/:conversationId/notes/:noteId', requireAuth, removeTeamNote);
-  app.post(root + '/:conversationId/assign', requireAuth, assign);
-  app.post(root + '/:conversationId/takeover', requireAuth, takeover);
-  app.post(root + '/:conversationId/reply', requireAuth, reply);
+  app.post(root + '/:conversationId/assign', requireAuth, asyncRoute(assign));
+  app.post(root + '/:conversationId/takeover', requireAuth, asyncRoute(takeover));
+  app.post(root + '/:conversationId/reply', requireAuth, asyncRoute(reply));
 }
 module.exports = { registerWhatsAppInbox };

@@ -284,7 +284,8 @@
       const json = JSON.stringify(savedReplies);
       localStorage.setItem(SAVED_REPLIES_KEY, json);
       window.recordBackupBaseline?.(SAVED_REPLIES_KEY, json);
-    } catch {}
+      return true;
+    } catch { return false; }
   }
 
   function loadThreadMeta() {
@@ -298,7 +299,8 @@
       const json = JSON.stringify(threadMetaMap);
       localStorage.setItem(THREAD_META_KEY, json);
       window.recordBackupBaseline?.(THREAD_META_KEY, json);
-    } catch {}
+      return true;
+    } catch { return false; }
   }
   function metaScopeKey(convId) {
     if (localMode) return "local:" + convId;
@@ -1660,9 +1662,10 @@
     pendingReplies.add(path);
     sendButton.disabled = true;
     sendButton.textContent = "Sending…";
+    const sentTemplate = tplSel.value;
     try {
       const receipt = await beFetch(path + "/reply", {
-        method: "POST", body: JSON.stringify({ body, mode, templateName: tplSel.value })
+        method: "POST", body: JSON.stringify({ body, mode, templateName: sentTemplate })
       });
       if (opened !== loadedThread || !currentThread(row)) return;
       if (receipt?.conversationId !== row.id || receipt.mode !== mode ||
@@ -1671,17 +1674,17 @@
         notify("Reply not confirmed. Refresh the conversation before trying again.");
         return;
       }
-      const sentUnchanged = replyText.value.trim() === body && !tplSel.value;
-      const pendingDraftText = sentUnchanged ? "" : replyText.value;
-      const pendingTemplate = sentUnchanged ? "" : tplSel.value;
-      if (sentUnchanged) {
+      const userKeptTyping = replyText.value.trim() !== body || tplSel.value !== sentTemplate;
+      const nextDraftText = userKeptTyping ? replyText.value : "";
+      const nextTemplate = userKeptTyping ? tplSel.value : "";
+      if (!userKeptTyping) {
         saveServerDraft(row.id, "");
         replyText.value = "";
       }
       await showThread(row, false);
-      if (!sentUnchanged && !localMode && selected === row.id && authorized(opened.auth)) {
-        replyText.value = pendingDraftText;
-        tplSel.value = pendingTemplate;
+      if (userKeptTyping && !localMode && selected === row.id && authorized(opened.auth)) {
+        replyText.value = nextDraftText;
+        tplSel.value = nextTemplate;
       }
       if (!localMode && selected === row.id && rows.includes(row) && authorized(opened.auth)) {
         notify(receipt.dryRun ? "Test reply recorded. No WhatsApp message was sent." : receipts[receipt.status]);

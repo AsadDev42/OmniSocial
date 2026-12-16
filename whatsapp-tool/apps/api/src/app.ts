@@ -157,7 +157,11 @@ export function buildApp(deps: AppDeps): BuiltApp {
   );
   // Phase 4 AI layer: provider bundle (fixture or HTTP skeleton, selected by
   // config), payment verification, and the grounded assistant.
-  const aiProviders = deps.aiProviders ?? createAiProviders(deps.config);
+  const aiFetch = createSafeFetch({
+    allowPrivateHosts: deps.config.store.allowPrivateHosts ?? false,
+    timeoutMs: 30_000,
+  });
+  const aiProviders = deps.aiProviders ?? createAiProviders(deps.config, aiFetch);
   // Payment reading must follow the provider bundle when the AI is connected or
   // disconnected from Settings, so it gets a live view instead of a captured one.
   const liveOcr: AiProviders["ocr"] = {

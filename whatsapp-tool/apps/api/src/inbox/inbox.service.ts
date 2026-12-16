@@ -69,7 +69,9 @@ export class InboxService {
     const updated = await this.repos.conversations.update(conversation.id, {
       lastMessageAt: message.timestamp,
       unreadCount: conversation.unreadCount + 1,
-      state: "awaiting_owner",
+      state: conversation.botMuted && conversation.state === "handed_to_owner"
+        ? "handed_to_owner"
+        : "awaiting_owner",
     });
     this.events.broadcast({ type: "message.created", payload: message });
     if (updated) this.events.broadcast({ type: "conversation.updated", payload: updated });

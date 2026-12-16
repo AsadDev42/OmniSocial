@@ -1,5 +1,15 @@
 # Product and technical QA
 
+## Dec 17 — Full-stack Workflow Architect audit & remediation verification (`omnisocial-v41-r192`)
+
+- **Audit & specification coverage:** Discovered and documented **75 workflows** across OmniSocial Backend, Scheduler/CLIs, WhatsApp Companion API, and Browser/Website in [docs/workflows/REGISTRY.md](../workflows/REGISTRY.md) and 6 build-ready workflow tree specs (`docs/workflows/WORKFLOW-*.md`), auditing code-vs-spec across 68 verified findings (remediating all actionable Critical/High and targeted Medium/Low runtime defects while explicitly documenting remaining architectural roadmap items: `delivery-verification-required:` operator resolution UI/endpoint and async webhook queue/reply idempotency; direct publishing was wired in PR #119 and hardened here with WordPress `status: 'ready'` support).
+- **Technical QA (executed on disk and GitHub Actions CI after rebasing onto `0bb91a6`):**
+  - `npm test --prefix backend`: full suite passing (`0` failed, including `backend/test/workflow-audit-fixes.test.js` `WA-01`–`WA-09`, `workflow-optimization.test.js`, `frontend-regression.test.js`, `audit-security-fixes.test.js`, `model-qa.test.js`, `gis-qa-integrity.test.js`, `website-threejs.test.js`, and `platform-modules.test.js`).
+  - `npm run smoke:carousel-release --prefix backend`: **PASS** (production entry point, same-disk restart, SQLite restore, exact slide bytes/order, CORS, team access).
+  - `whatsapp-tool`: `npm run build -w @wat/shared` **PASS**, `npm run typecheck` **`0` errors** (`@wat/shared`, `@wat/api`, `@wat/web`), `npm test` **`16/16` files / `222/222` tests PASSED** (including 5 new tests in `whatsapp-tool/apps/api/tests/workflow-audit-fixes.test.ts`).
+  - `openspec validate --all --strict`: **`163/163` passed**; `python scripts/qa_approved_identity.py`: **PASS** (`13` approved assets, `15` pages, `2` manifests); `node --check` passed on all 11 edited root JS files; `index.html` = `69,688` LF bytes (`< 70,000`); `sw.js` = `omnisocial-v41-r192` with `100%` of cached asset paths verified present on disk.
+- **Product QA & remaining boundaries:** Approved brand identity, white-first `shadcn/ui` tokens, Calendar layout, and public website pages remained untouched. No live third-party provider OAuth/BulkPublish/Meta webhook sends, hosted durable-SQLite backend upgrades, or physical Safari/iOS device runs were executed in this local verification pass.
+
 ## Dec 17 — Independent EvidenceQA verification & live release (`omnisocial-v41-r191`)
 
 - **Independent EvidenceQA visual + interactive sweep (Playwright + local Chrome across 110 page/viewport/theme checks + merged-tree re-verification):**

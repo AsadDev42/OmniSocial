@@ -26,9 +26,10 @@ function loadEnv(envFile) {
       const closed = q === '"' ? /(?<!\\)(?:\\\\)*"/.test(rest) : rest.includes("'");
       while (!closed && li + 1 < lines.length) {
         li++;
-        line += '\n' + lines[li].replace(/\r$/, '');
-        if (q === '"' ? /(?<!\\)(?:\\\\)*"\s*(?:#.*)?$/.test(lines[li]) /* Cycle 35 (859) */
-          : /'\s*(?:#.*)?$/.test(lines[li])) break;
+        const nextLine = lines[li].replace(/\r$/, '');
+        line += '\n' + nextLine;
+        if (q === '"' ? /(?<!\\)(?:\\\\)*"\s*(?:#.*)?$/.test(nextLine) /* Cycle 35 (859) */
+          : /'\s*(?:#.*)?$/.test(nextLine)) break;
       }
     }
     const m = line.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/s); // Cycle 33 (824) multiline // Cycle 18 (498): chhoti harf wali key bhi chalti hai

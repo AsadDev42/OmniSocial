@@ -373,7 +373,7 @@ const store={
       if(analytics)analyticsStorageBase=raw;
       if(k===INBOX_STORE_KEY)inboxStorageBase=raw;
       if(k==="sm-notes")browserAccountNotesBase=raw;
-      restoreObserved.set(k,raw);
+      if(typeof restoreObserved!=="undefined"&&typeof BACKUP_STORAGE_KEYS!=="undefined"&&BACKUP_STORAGE_KEYS.includes(k))restoreObserved.set(k,raw);
       return true;
     }catch(error){storageError(error);return false;}
   }
@@ -3958,7 +3958,10 @@ async function decideTeamReview(id,decision,button){
     if(button)button.removeAttribute("aria-busy");
   }
 }
-async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This post no longer exists.");
+const postActionBusy=new Set();
+async function cycleStatus(id){
+  if(postActionBusy.has(id))return;
+  const p=posts.find(x=>x.id===id);if(!p)return toast("This post no longer exists.");
   if(isMessageOnly(p.platform))return toast(WHATSAPP_DRAFT_ONLY);
   if(isDeliveryHeld(p))return viewDeliveryStatus(p.server_id);
   const next=p.status==="draft"?"review":p.status==="review"?"ready":p.status==="ready"?"posted":"draft";
@@ -3967,6 +3970,8 @@ async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toa
   if(p.workspace_id&&next==="review"&&!p.account)
     return toast("Edit this draft and choose an account before submitting for team review.");
   if(p.workspace_id&&p.status==="review")return decideTeamReview(id,"approve");
+  postActionBusy.add(id);
+  try{
   const beforeStatus=JSON.stringify(p);
   if(p.status==="posted"&&!(await askConfirm("Move this published post back to draft? Existing repeat copies will not change.",{safeDefault:true})))return;
   if(next==="ready"&&!canUseReadyAccount(p.platform,p.account,p.workspace_id))return toast("Connect this account in its workspace before marking the post ready.");
@@ -3999,7 +4004,7 @@ async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toa
     addHistory(p,"Status "+STATUS_LABEL[prevStatus]+" to "+STATUS_LABEL[next]);
     if(next==="posted"&&!p.date)p.date=todayInTz(p.timezone); /* Cycle 20 (534) */
     if(next==="review")mergeTeamPosts();
-    if(!store.set("sm-posts",posts))return;
+    store.set("sm-posts",posts);
     preserveFocus(()=>{renderPosts();renderDash();});loadPublishQueue();
     return toast("Team post: "+STATUS_LABEL[next]+(next==="ready"?" — approved":""),async()=>{
       try{await beFetch("/api/posts/"+p.server_id,{method:"PUT",body:JSON.stringify({status:prevStatus})});
@@ -4041,6 +4046,7 @@ async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toa
     if(recycleCopyId)posts=posts.filter(x=>x.id!==recycleCopyId||JSON.stringify(x)!==repeatRecord);
     if(store.set("sm-posts",posts)){renderPosts();renderDash();}else posts=snapshot;
   });
+  }finally{postActionBusy.delete(id);}
 }
 async function commitServerRepeat(source,action,date){
   if(!backend.token||!source.server_id||!canEditPost(source))
@@ -4324,32 +4330,42 @@ function bulkAdd(){
     (past?". "+plural(past,"post","posts")+" had past dates and were kept as drafts. Choose a new date to mark them ready.":"")+
     (draftUnconnected?". "+plural(draftUnconnected,"post","posts")+" stayed as draft because the account is not connected on this server yet.":"")); /* Cycle 24 (648) */
 }
-async function delPost(id){const i=posts.findIndex(x=>x.id===id);if(i<0)return;
-  const removed=posts[i];
+async function delPost(id){
+  if(postActionBusy.has(id))return;
+  const initialIdx=posts.findIndex(x=>x.id===id);if(initialIdx<0)return;
+  const removed=posts[initialIdx];
   if(!canEditPost(removed))return toast("This post is read-only for your role.");
-  if(removed.workspace_id&&removed.server_id){
-    if(!backend.token)return toast("Sign in to delete a team post.");
-    if(!(await askConfirm("Delete this team post from the server?")))return;
-    try{await beFetch("/api/posts/"+removed.server_id,{method:"DELETE"});}
-    catch(e){return toast("Could not delete the post: "+e.message);}
-  }else if(!personalQueueWriteAllowed())return;
-  posts.splice(i,1);
-  if(!store.set("sm-posts",posts)){
-    /* Cycle 20 (541): server se delete ho chuki team post local
-       wapis nahi ati, warna wo ghayab post lagti rehti hai */
-    if(!(removed.workspace_id&&removed.server_id))posts.splice(i,0,removed);
-    renderPosts();renderDash();return;}
-  if(editId===id){const stash=preEditDraft;resetEditUI();restoreStashOrClear(stash);}
-  preserveFocus(()=>{renderPosts();renderDash();});
-  if(removed.workspace_id&&removed.server_id){toast("Team post deleted.");return;}
-  const undo=()=>{
-    if(posts.some(p=>p.id===removed.id))return toast("This post is already in the queue.");
-    if(!personalQueueWriteAllowed({undo:true}))return;
-    const next=posts.slice();next.splice(Math.min(i,next.length),0,removed);
-    if(!store.set("sm-posts",next))return toast("Could not restore the post. Free browser storage, then retry Undo.",undo,"Retry undo");
-    posts=next;renderPosts();renderDash();toast("Post restored.");
-  };
-  toast("Post deleted.",undo);}
+  postActionBusy.add(id);
+  try{
+    if(removed.workspace_id&&removed.server_id){
+      if(!backend.token)return toast("Sign in to delete a team post.");
+      if(!(await askConfirm("Delete this team post from the server?")))return;
+      try{await beFetch("/api/posts/"+removed.server_id,{method:"DELETE"});}
+      catch(e){return toast("Could not delete the post: "+e.message);}
+    }else if(!personalQueueWriteAllowed())return;
+    // Re-resolve post index after async confirm/network calls so concurrent array
+    // mutations never splice a different post.
+    const i=posts.findIndex(x=>x.id===id);
+    if(i>=0)posts.splice(i,1);
+    if(!store.set("sm-posts",posts)){
+      /* Cycle 20 (541): server se delete ho chuki team post local
+         wapis nahi ati, warna wo ghayab post lagti rehti hai */
+      if(!(removed.workspace_id&&removed.server_id)&&i>=0)posts.splice(i,0,removed);
+      renderPosts();renderDash();return;}
+    if(editId===id){const stash=preEditDraft;resetEditUI();restoreStashOrClear(stash);}
+    preserveFocus(()=>{renderPosts();renderDash();});
+    if(removed.workspace_id&&removed.server_id){toast("Team post deleted.");return;}
+    const restorePos=i>=0?i:initialIdx;
+    const undo=()=>{
+      if(posts.some(p=>p.id===removed.id))return toast("This post is already in the queue.");
+      if(!personalQueueWriteAllowed({undo:true}))return;
+      const next=posts.slice();next.splice(Math.min(restorePos,next.length),0,removed);
+      if(!store.set("sm-posts",next))return toast("Could not restore the post. Free browser storage, then retry Undo.",undo,"Retry undo");
+      posts=next;renderPosts();renderDash();toast("Post restored.");
+    };
+    toast("Post deleted.",undo);
+  }finally{postActionBusy.delete(id);}
+}
 
 let calAnchor="",calView="month";
 const calendarDate=()=>calAnchor||karachiDate();
@@ -11099,8 +11115,10 @@ async function openShareView(){
   if(parsed.protocol!=="https:"&&!["localhost","127.0.0.1"].includes(parsed.hostname))return;
   const dlg=document.getElementById("share-dialog");
   if(!shareCtx)paintShareAvailability(false,false);
+  const viewCtrl=typeof AbortController==="function"?new AbortController():null;
+  const viewTimer=viewCtrl?setTimeout(()=>viewCtrl.abort(),20000):null;
   try{
-    const res=await fetch(be+"/api/share/"+encodeURIComponent(token));
+    const res=await fetch(be+"/api/share/"+encodeURIComponent(token),viewCtrl?{signal:viewCtrl.signal}:undefined);
     const d=await res.json().catch(()=>({}));
     if(res.status===409&&d.code==="review_changed"){shareUnavailable({revised:true});return;}
     if(res.status===404||res.status===410){shareUnavailable();return;}
@@ -11139,6 +11157,7 @@ async function openShareView(){
       +(c.body?`<div class="text">${esc(c.body)}</div>`:"")+`</div></div>`).join("");
     if(!dlg.open)dlg.showModal();
   }catch(e){shareUnavailable({retryable:true});}
+  finally{if(viewTimer)clearTimeout(viewTimer);}
 }
 let shareSending=false;
 async function sendShareDecision(decision){
@@ -11163,10 +11182,16 @@ async function sendShareDecision(decision){
       if(!(await askConfirm(text,{safeDefault:true})))return;
     }
     paintShareAvailability(true,session.knownPolicy);
-    const res=await fetch(session.be+"/api/share/"+encodeURIComponent(session.token)+"/comment",{
-      method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({name,body,decision})});
-    const d=await res.json().catch(()=>({}));
+    const sendCtrl=typeof AbortController==="function"?new AbortController():null;
+    const sendTimer=sendCtrl?setTimeout(()=>sendCtrl.abort(),20000):null;
+    let res,d;
+    try{
+      res=await fetch(session.be+"/api/share/"+encodeURIComponent(session.token)+"/comment",{
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({name,body,decision}),
+        ...(sendCtrl?{signal:sendCtrl.signal}:{})});
+      d=await res.json().catch(()=>({}));
+    }finally{if(sendTimer)clearTimeout(sendTimer);}
     const revised=res.status===409&&d.code==="review_changed";
     if(revised||res.status===404||res.status===410){
       if(sameView())shareUnavailable({revised,unsentBody});
