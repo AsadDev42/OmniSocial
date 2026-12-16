@@ -237,3 +237,7 @@ Dec 16, local Chromium, synthetic data, base `18edf84`. A new visitor following 
 | Outreach | `qa_outreach_exact_sender.py` passed at 390/1440 after choosing manual mode, which the baseline test skipped. The older opt-out script also stops at the setup gate on the base. A separate synthetic keyboard run exercised opt-out and CSV restoration, but pointer confirmation in the note dialog hit an interception. Pointer retest is open; the original opt-out test was not weakened. |
 
 Not verified in these runs: hosted sessions, real provider inbox or sending, native browser zoom, other engines. See the [OpenSpec change](../../openspec/changes/separate-manual-inbox/proposal.md) for the scope.
+
+### WhatsApp phone search
+
+Run node scripts/qa_wa_phone.cjs from the repository root. Chrome 390 and 1440 passed with the actual inbox module mounted in an isolated local fixture. Checked formatted and compact queries, mixed text, punctuation, Unread and clearing. No hosted provider or full shell test.
