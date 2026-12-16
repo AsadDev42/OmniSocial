@@ -2866,7 +2866,9 @@
         updatedAt: x.updatedAt || new Date().toISOString()
       }));
     try {
-      localStorage.setItem(IDEAS_KEY, JSON.stringify(clean));
+      const raw = JSON.stringify(clean);
+      localStorage.setItem(IDEAS_KEY, raw);
+      if (typeof recordPersonalIdeaBackupBaseline === "function") recordPersonalIdeaBackupBaseline(raw);
       return true;
     } catch {
       notify("Browser storage is full. Delete an older idea or export a backup first.");
@@ -2908,14 +2910,14 @@
                   <b>${escH(idea.title)}</b>
                   ${idea.channel ? `<span class="mod-badge accent">${escH(idea.channel)}</span>` : ""}
                 </div>
-                ${idea.notes ? `<p class="desc">${escH(idea.notes)}</p>` : ""}
+                ${idea.notes ? `<p class="desc library-text">${escH(idea.notes)}</p>` : ""}
                 <div class="row">
                   <select data-idea-stage-select="${escH(idea.id)}" aria-label="Stage for ${escH(idea.title)}">${stageOpts}</select>
                 </div>
                 <div class="row">
                   <button type="button" class="ghost small" data-idea-move="${escH(idea.id)}:-1" aria-label="Move ${escH(idea.title)} to previous stage"${stageIdx === 0 ? " disabled" : ""}>←</button>
                   <button type="button" class="ghost small" data-idea-move="${escH(idea.id)}:1" aria-label="Move ${escH(idea.title)} to next stage"${stageIdx === IDEA_STAGES.length - 1 ? " disabled" : ""}>→</button>
-                  <button type="button" class="ghost small" data-idea-to-post="${escH(idea.id)}">Turn into post</button>
+                  <button type="button" class="ghost small" data-idea-to-post="${escH(idea.id)}">Use in Personal draft</button>
                   <button type="button" class="plain danger-text" data-idea-del="${escH(idea.id)}" aria-label="Delete ${escH(idea.title)}">Delete</button>
                 </div>
               </article>
@@ -2935,62 +2937,58 @@
     }).join("");
   }
 
-  function turnIdeaIntoPost(idea) {
-    if (!idea) return;
+  let ideaHandoffBusy = false;
+
+  async function turnIdeaIntoPost(id, trigger) {
+    if (ideaHandoffBusy) return;
     const textEl = $("p-text");
-    const platEl = $("p-platform");
-    if (!textEl) return;
-
-    if (isEditingQueuedPost() && typeof cancelEdit === "function") {
-      cancelEdit();
-    }
-
-    const prevText = textEl.value;
-    const prevPlat = platEl ? platEl.value : "";
-
-    let targetPlat = "";
-    if (idea.channel) {
-      targetPlat = typeof resolvePlatform === "function" ? (resolvePlatform(idea.channel) || "") : idea.channel;
-    }
-    if (targetPlat && platEl) {
-      const hasOpt = [...platEl.options].some(o => o.value === targetPlat);
-      if (hasOpt) {
-        if (typeof pickPlatform === "function") {
-          pickPlatform(targetPlat);
-        } else {
-          platEl.value = targetPlat;
-          platEl.dispatchEvent(new Event("change", { bubbles: true }));
-        }
-      }
-    }
-
-    const draftText = idea.notes ? (idea.title + "\n\n" + idea.notes) : idea.title;
-    textEl.value = draftText;
-    syncComposerTextChange(textEl);
-    syncUtmSourceDefault(false);
-    renderSignaturesList();
-
-    if (typeof openSection === "function") {
-      openSection("composer");
-    }
-    textEl.focus();
+    const idea = loadIdeas().find(item => item.id === id);
+    if (!textEl || !idea) return;
+    if (editId || isEditingQueuedPost()) return notify("Finish the open edit in Compose before using an idea. The edit was kept.");
+    const eligible = () => currentSection === "library" && !editId && !isEditingQueuedPost()
+      && !$("p-workspace").value && $("p-status").value === "draft" && !needsWorkspaceSetup("composer");
+    if (!eligible()) return notify("Open a Personal draft in Compose before using an idea. Nothing was changed.");
+    const caption = idea.notes ? idea.title + "\n\n" + idea.notes : idea.title;
+    const existing = textEl.value;
+    const tag = idea.channel ? " Channel tag: " + idea.channel + "." : "";
+    const formSnapshot = () => JSON.stringify([collectComposerDraft(), window.OmniComposerMedia?.captureDraftState()]);
+    const changedDraft = () => notify("The draft changed. Review the latest Personal draft before trying again.");
+    ideaHandoffBusy = true;
     try {
-      textEl.setSelectionRange(draftText.length, draftText.length);
-    } catch {}
+      const raw = readPersonalDraftRaw();
+      if (personalDraftConflict || raw !== personalDraftBase || storageRecoveryPending) return changedDraft();
+      const before = formSnapshot();
+      if (existing.trim() && existing !== caption &&
+          !await askConfirm('Replace the main caption with the idea "' + idea.title + '"?' + tag
+            + " The idea, destinations, time and other draft fields stay unchanged.",
+            {safeDefault:true,okLabel:"Replace caption"})) return;
+      if (JSON.stringify(loadIdeas().find(item => item.id === id)) !== JSON.stringify(idea))
+        return notify("The idea changed. Review it in Library before trying again.");
+      if (!eligible() || formSnapshot() !== before || personalDraftConflict || readPersonalDraftRaw() !== raw
+          || storageRecoveryPending) return changedDraft();
 
-    if (prevText && prevText !== draftText) {
-      notifyWithUndo("Idea loaded in Compose", () => {
-        if (prevPlat && platEl) {
-          if (typeof pickPlatform === "function") pickPlatform(prevPlat);
-          else platEl.value = prevPlat;
-        }
-        textEl.value = prevText;
-        syncComposerTextChange(textEl);
-        syncUtmSourceDefault(false);
-        renderSignaturesList();
-      });
-    } else {
-      notify("Idea loaded in Compose");
+      // Intentionally leave platform/account, other captions and status unchanged.
+      textEl.value = caption;
+      saveComposerDraft();
+      if (draftSaveFault || personalDraftConflict || JSON.parse(readPersonalDraftRaw() || "{}").text !== caption) {
+        textEl.value = existing;
+        paintDraftState();
+        return notify("Could not save the idea in Compose. Your previous caption was kept.");
+      }
+      updateCount();
+      renderPreview();
+      scheduleGridRefresh();
+      openSection("composer");
+      textEl.focus();
+      textEl.setSelectionRange(caption.length, caption.length);
+      notify("Idea copied to your Personal draft." + tag + " Check destinations before saving to Queue.");
+    } catch {
+      // If storage becomes unreadable mid-check, preserve the form and never navigate.
+      if (currentSection === "library") textEl.value = existing;
+      notify("Could not read the saved draft. Check browser storage before using an idea.");
+    } finally {
+      ideaHandoffBusy = false;
+      if (currentSection === "library" && trigger?.isConnected) trigger.focus();
     }
   }
 
@@ -3006,7 +3004,7 @@
       <div class="mod-card-head">
         <div>
           <h3>Ideas board</h3>
-          <p class="hintline">Save post ideas in this browser, move them across stages, and send any idea straight to Compose</p>
+          <p class="hintline">Save post ideas in this browser, move them across stages, and reuse them in a Personal draft.</p>
         </div>
         <span class="mod-badge" id="ideas-total-count">0 ideas</span>
       </div>
@@ -3026,7 +3024,7 @@
           </div>
           <div>
             <label class="flabel" for="idea-notes">Notes</label>
-            <input id="idea-notes" autocomplete="off" maxlength="2000" placeholder="Key points, angle, or rough lines">
+            <textarea id="idea-notes" spellcheck="true" rows="2" maxlength="2000" placeholder="Key points, angle, or rough lines"></textarea>
           </div>
         </div>
         <div class="row mt3">
@@ -3054,7 +3052,20 @@
         notify("Enter an idea title first");
         return;
       }
+      const channel = (channelEl?.value || "").trim();
+      const notes = (notesEl?.value || "").trim();
+      if (hasBadChars(title) || hasBadChars(notes)) {
+        notify("Remove hidden control characters from the idea before saving.");
+        return;
+      }
       const list = loadIdeas();
+      const compare = value => value.normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
+      if (list.some(item => compare(item.title) === compare(title) && item.channel === channel
+        && compare(item.notes) === compare(notes))) {
+        titleEl.focus();
+        notify("This idea is already saved. Add different notes or pick another channel for a new idea.");
+        return;
+      }
       if (list.length >= MAX_IDEAS) {
         notify("Ideas board is full (200 ideas). Delete an older idea first");
         return;
@@ -3064,8 +3075,8 @@
       list.unshift({
         id: nextParityId("idea_"),
         title: title.slice(0, 160),
-        channel: (channelEl?.value || "").trim(),
-        notes: (notesEl?.value || "").trim().slice(0, 2000),
+        channel,
+        notes: notes.slice(0, 2000),
         stage,
         createdAt: nowIso,
         updatedAt: nowIso
@@ -3088,11 +3099,17 @@
       const list = loadIdeas();
       const target = list.find(x => x.id === id);
       if (!target || target.stage === nextStage) return;
+      const previous = target.stage;
       target.stage = nextStage;
       target.updatedAt = new Date().toISOString();
       if (saveIdeas(list)) {
         renderIdeasBoard();
+        const next = [...boardEl.querySelectorAll("[data-idea-stage-select]")]
+          .find(item => item.dataset.ideaStageSelect === id);
+        (next || $("lib-search"))?.focus();
         notify("Moved idea to " + (IDEA_STAGE_MAP[nextStage]?.label || nextStage));
+      } else {
+        sel.value = previous;
       }
     });
 
@@ -3119,8 +3136,7 @@
       const postBtn = e.target.closest("[data-idea-to-post]");
       if (postBtn) {
         const id = postBtn.dataset.ideaToPost;
-        const target = loadIdeas().find(x => x.id === id);
-        if (target) turnIdeaIntoPost(target);
+        void turnIdeaIntoPost(id, postBtn);
         return;
       }
 

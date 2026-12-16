@@ -1,5 +1,10 @@
 # OmniSocial progress
 
+## Dec 16: Printable analytics and portable Ideas
+
+- **Analytics:** Preview report opens a printable document with the same account, search, period, and observation order as CSV. Source, missing values, and recorded zeros remain distinct. Use the browser's Print / Save as PDF; there is no upload or new live data.
+- **Ideas:** the board remains the only place to capture and organize ideas. Copying an idea to a Personal draft preserves the existing account, schedule, attachments and source idea. Approval is required to replace a caption, and Queue changes only after the normal explicit save. Ideas now round-trip in Personal JSON backup; restore names replacements and protects newer tab data.
+
 ## Dec 16: Ordered media and version-bound client feedback
 
 - **Local media:** select 2–10 original saved photos in Library, choose their order, preview each destination in Compose, and see the saved carousel in Queue and Calendar. Missing originals, unsaved draft conflicts, and failed attachment persistence are surfaced rather than hidden.

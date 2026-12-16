@@ -638,3 +638,76 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
   #share-links-list .item{grid-template-columns:minmax(0,1fr)}
   #share-links-list .acts{justify-content:flex-start}
 }
+
+/* Analytics report preview and browser-native print. The print copy does
+   not include navigation, other account cards, controls or session details. */
+#s-analytics .an-export-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+#an-pdf-dialog{
+  width:min(840px,calc(100% - 24px));max-height:calc(100dvh - 24px);margin:auto;
+  padding:0;overflow:auto;color:var(--color-text);background:var(--color-surface);
+  border:1px solid var(--color-border-strong);border-radius:var(--card-radius);box-shadow:var(--shadow-float)
+}
+#an-pdf-dialog::backdrop{background:var(--color-backdrop)}
+.an-pdf-toolbar{
+  position:sticky;z-index:1;top:0;display:flex;flex-wrap:wrap;
+  align-items:center;justify-content:space-between;gap:var(--space-3);
+  padding:var(--space-4);background:var(--color-surface);border-bottom:1px solid var(--color-border)
+}
+.an-pdf-toolbar h2{margin:0;font-size:var(--text-lg);font-weight:var(--weight-semibold)}
+.an-pdf-toolbar p{margin:var(--space-1) 0 0;font-size:var(--text-sm);color:var(--color-text-secondary)}
+.an-pdf-toolbar>div:last-child{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.an-pdf-toolbar button,#s-analytics .an-export-actions button{min-height:44px}
+#an-pdf-dialog .an-pdf-paper{padding:var(--space-6)}
+.an-pdf-paper{line-height:1.5;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.an-pdf-header{padding-bottom:var(--space-4);border-bottom:1px solid var(--color-border)}
+.an-pdf-header h2{margin:var(--space-1) 0 var(--space-2);font-size:var(--text-2xl);font-weight:var(--weight-semibold)}
+.an-pdf-header p{margin:var(--space-1) 0;color:var(--color-text-secondary)}
+.an-pdf-header .an-pdf-scope{font-weight:var(--weight-medium);color:var(--color-text)}
+.an-pdf-paper section h3{margin:var(--space-5) 0 var(--space-2);font-size:var(--text-lg);font-weight:var(--weight-semibold)}
+.an-pdf-paper section p{margin:var(--space-2) 0;color:var(--color-text-secondary)}
+.an-pdf-metrics{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-2);margin:0
+}
+.an-pdf-metrics>div{
+  padding:var(--space-2) var(--space-3);border:1px solid var(--color-border);
+  border-radius:var(--radius-control)
+}
+.an-pdf-metrics dt,.an-pdf-paper small{font-size:var(--text-sm);color:var(--color-text-secondary)}
+.an-pdf-metrics dd{margin:0;font-size:var(--text-xl);font-weight:var(--weight-semibold)}
+.an-pdf-paper small{display:block;font-weight:var(--weight-regular)}
+.an-pdf-table{max-width:100%;overflow:auto;margin-top:var(--space-3)}
+.an-pdf-table table{width:100%;border-collapse:collapse;font-size:var(--text-sm);text-align:start}
+.an-pdf-table th,.an-pdf-table td{
+  padding:var(--space-2);border-bottom:1px solid var(--color-border);text-align:start;vertical-align:top
+}
+.an-pdf-table :is(td,th):nth-child(n+3):nth-child(-n+6){text-align:end}
+#an-print-copy{display:none}
+@media(max-width:600px){
+  #an-pdf-dialog .an-pdf-paper{padding:var(--space-4)}
+  #an-pdf-dialog .an-pdf-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #an-pdf-dialog .an-pdf-table table{min-width:600px}
+}
+@media(max-width:700px){#s-analytics .an-export-actions button{flex:1 1 120px}}
+@page analytics-paper{size:auto;margin:14mm}
+@media print{
+  html:has(#an-pdf-dialog[open]),body:has(#an-pdf-dialog[open]){
+    display:block!important;overflow:visible!important;height:auto!important;
+    padding:0!important;margin:0!important;background:#fff!important;color:#171717!important
+  }
+  body:has(#an-pdf-dialog[open])>:not(#an-print-copy){display:none!important}
+  #an-pdf-dialog::backdrop{display:none}
+  body:has(#an-pdf-dialog[open])>#an-print-copy{
+    display:block!important;page:analytics-paper;position:static;overflow:visible;
+    background:#fff;color:#171717;font-size:10pt;line-height:1.35;
+    --color-text:#171717;--color-text-secondary:#3f3f3f;--color-border:#c9c9c9
+  }
+  #an-print-copy :is(.an-pdf-header,.an-pdf-metrics){break-inside:avoid}
+  #an-print-copy h3{break-after:avoid}
+  #an-print-copy .an-pdf-table{overflow:visible}
+  #an-print-copy table{table-layout:fixed;font-size:9pt;min-width:0}
+  #an-print-copy th:nth-child(2){width:23%}
+  #an-print-copy th:last-child{width:19%}
+  #an-print-copy thead{display:table-header-group}
+  #an-print-copy tr{break-inside:avoid}
+  #an-print-copy small{font-size:9pt}
+}
