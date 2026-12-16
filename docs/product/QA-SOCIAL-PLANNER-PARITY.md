@@ -26,3 +26,7 @@ Top posts increment: Analytics ranks manually recorded Personal Queue reach, sav
 Multi-account increment: Analytics reports can select two to ten exact named accounts with the current dates, search and sort. Local CSV and the supported backend report formats use that exact subset. Existing single account and older-server local export behavior remain available. [Evidence](QA-ANALYTICS-ACCOUNT-SUBSET.md).
 
 Reference: [HighLevel Comments](https://help.gohighlevel.com/support/solutions/articles/155000006433-social-planner-manage-comments), [Statistics](https://help.gohighlevel.com/support/solutions/articles/155000004101-social-planner-statistics), [Social Intelligence](https://help.gohighlevel.com/support/solutions/articles/155000009251-social-intelligence-in-social-planner), and [BulkPublish free limits](https://www.bulkpublish.com/pricing/).
+
+### Buffer content feed follow-up
+
+The Library can import a user-selected RSS or Atom file locally and start a Personal draft from one explicitly reviewed article. The workflow does not connect a live feed, refresh articles, send a message, or add a publishing schedule. [Real browser checks](QA-OFFLINE-FEED-DRAFT.md).

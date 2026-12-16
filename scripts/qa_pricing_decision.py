@@ -70,8 +70,33 @@ with sync_playwright() as pw:
         if evidence_dir:
             page.screenshot(path=Path(evidence_dir) / f"pricing-{width}.png", full_page=True)
 
+        costs = main.locator("#connection-costs")
+        assert costs.count() == 1, "Pricing does not disclose the costs of its own optional provider path"
+        expect(costs).to_contain_text("These limits are not limits on drafts in the free planner.")
+        expect(costs).to_contain_text("10 API requests per day")
+        expect(costs).to_contain_text("X posts need credits")
+        expect(costs.get_by_role("link", name="BulkPublish Free")).to_have_attribute(
+            "href", "https://www.bulkpublish.com/pricing/")
+        expect(costs.get_by_role("link", name="Meta’s WhatsApp pricing")).to_have_attribute(
+            "href", "https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/")
+        expect(costs).to_contain_text("Meta and provider fees may apply")
+        competitors = main.locator("#outside-costs")
+        expect(competitors).to_contain_text("alternatives, not add-ons")
+        expect(competitors.locator('li[data-pricing="buffer"]')).to_contain_text("at a time")
+        later = competitors.locator('li[data-pricing="later"]')
+        expect(later).to_contain_text("Limited scheduling on Free")
+        expect(later).to_contain_text("starts billing after 14 days unless you cancel")
+        expect(later.get_by_role("link", name="Later", exact=True)).to_have_attribute(
+            "href", "https://help.later.com/en/articles/14681473")
+        expect(competitors.locator('li[data-pricing="hootsuite"]')).to_contain_text("starts billing unless you cancel")
+        expect(competitors.locator('li[data-pricing="metricool"]')).to_contain_text("per supported network")
+        expect(competitors.locator('li[data-pricing="metricool"]')).to_contain_text("can’t be edited or removed")
+        for source in (costs, competitors):
+            expect(source.locator("time")).to_have_attribute("datetime", "2026-12-16")
+
         chapters = main.get_by_role("navigation", name="On this page")
         for slug, label in (("manual-workflow", "How to post by hand"),
+                            ("connection-costs", "Connection costs"),
                             ("outside-costs", "Free plans and trials")):
             hit(chapters.get_by_role("link", name=label, exact=True))
             expect(page).to_have_url(BASE + "website/pricing.html#" + slug)
@@ -110,6 +135,6 @@ with sync_playwright() as pw:
         hit(queued.get_by_role("button", name="Copy", exact=True))
         assert page.evaluate("navigator.clipboard.readText()") == CAPTION
         assert not unexpected, unexpected
-        print(f"{width}px {theme}: price/limits before screenshot; setup guide and local account → queue → reload → copy verified", flush=True)
+        print(f"{width}px {theme}: price/limits and official terms; setup guide and local account → queue → reload → copy verified", flush=True)
         context.close()
     browser.close()

@@ -1,0 +1,7 @@
+# Local feed file to Personal draft
+
+The [Buffer feed workflow](https://support.buffer.com/en-us/articles/using-content-feeds-in-buffer-aQcD1RyIir) connects and refreshes named feeds, then lets the user create a post or an idea from one article. On #105, OmniSocial had the Ideas caption handoff but no feed-file or feed-URL intake. This slice adds only **Library → Ideas board → Import a feed file**, not a connected or refreshable feed.
+
+The user selects one article from UTF-8 RSS 2.0 or Atom (up to 512 KiB, first 50 entries), sees its title and HTTPS link as text, and confirms before the existing Personal caption changes. Other draft fields stay intact. No additional ideas, Queue items, subscriptions, server calls, or provider actions are created. Uploading a local feed does not tell the app whether an article is current or licensed for republication.
+
+Local Chromium verified at 320, 390 and 1440px with touch/keyboard: exact Library navigation, RSS and Atom, no selection until explicit choice, malformed/unsupported XML, unsafe URL and XML declarations, cancel, newer local draft, stale file selection, preserved draft fields after reload, long-URL wrapping, hard file and entry limits, and no external requests. Run `CHROMIUM_PATH=… python scripts/qa_offline_feed_draft.py`. This is fixture-only local evidence and does not close MEDIA-01 or prove automatic RSS delivery, remote refresh, or live publication.
