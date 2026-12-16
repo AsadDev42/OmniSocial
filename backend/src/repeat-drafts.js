@@ -14,6 +14,7 @@ function variantsKey(value) {
 function sameContent(a, b) {
   return normalizedHandle(a.account) === normalizedHandle(b.account)
     && a.text === b.text && (a.comment || '') === (b.comment || '')
+    && (a.youtube_title ?? null) === (b.youtube_title ?? null)
     && (a.media || '') === (b.media || '') && (a.time || '09:00') === (b.time || '09:00')
     && (a.timezone || 'Asia/Karachi') === (b.timezone || 'Asia/Karachi')
     && (a.post_type || 'post') === (b.post_type || 'post') && variantsKey(a.variants) === variantsKey(b.variants);
@@ -42,12 +43,12 @@ function saveRepeatDraft(db, source, { today, author, days, expectedDate }) {
       if (stats.n >= 5000) result = { reason:'full' };
       else {
         const inserted = db.prepare(`INSERT INTO posts (user_id,platform,account,text,comment,media,date,time,status,recycle,
-          workspace_id,author_id,sort_order,history,variants,post_type,timezone)
-          VALUES (?,?,?,?,?,?,?,?,'draft',?,?,?,?,?,?,?,?)`).run(
+          workspace_id,author_id,sort_order,history,variants,post_type,timezone,youtube_title)
+          VALUES (?,?,?,?,?,?,?,?,'draft',?,?,?,?,?,?,?,?,?)`).run(
           source.user_id,source.platform,source.account||'',source.text,source.comment||'',source.media||'',
           date,source.time||'',source.recycle||0,workspace,author||source.author_id||source.user_id,
           Math.min(100000000,stats.last+1),JSON.stringify([{at:today,what:'Repeat draft created'}]),
-          source.variants||'{}',source.post_type||'post',source.timezone||'Asia/Karachi');
+          source.variants||'{}',source.post_type||'post',source.timezone||'Asia/Karachi',source.youtube_title??null);
         if (!workspace) db.prepare('UPDATE users SET sync_version = sync_version+1 WHERE id = ?').run(source.user_id);
         result = { post:db.prepare('SELECT * FROM posts WHERE id = ?').get(inserted.lastInsertRowid), created:true };
       }

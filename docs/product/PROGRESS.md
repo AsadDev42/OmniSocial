@@ -1,5 +1,10 @@
 # OmniSocial progress
 
+## Dec 16: YouTube title is saved separately from description
+
+- Personal YouTube videos and Shorts can keep an explicit title through save, reopen, CSV/JSON and supported backend Sync. Upgrading SQLite adds an optional field without altering existing captions. Older sync snapshots cannot erase it; other sync sections still work.
+- Explicitly titled posts are manual-only until a verified delivery contract exists. Team and provider delivery of titles are not claimed. Targeted demo tests use two isolated member scopes, a fresh user and no transport credentials or external delivery.
+
 ## Dec 16: Composer shows when an attachment is still saving
 
 - Choosing a device file now shows a visible save state and prevents adding or updating a post before its device attachment and draft references are saved. Existing attachment and caption stay while saving. A storage refusal leaves the earlier saved record intact and does not pretend success.

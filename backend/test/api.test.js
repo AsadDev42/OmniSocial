@@ -284,12 +284,21 @@ test('B: trust proxy default band, env/option se on', async () => {
   } finally { delete process.env.TRUST_PROXY; }
 });
 
-test('B: rate limit Retry-After + auth/me alag bucket + Map safai', async () => {
+test('B: rate limit Retry-After + auth/me alag bucket + Map safai', async t => {
   const f = await freshApp();
-  let last;
-  for (let i = 0; i < 21; i++) {
-    last = await f.call('POST', '/api/auth/login', { email: 'fresh@test.pk', password: 'ghalat-password' });
-  }
+  t.after(() => f.srv.close());
+  const wrong = { email: 'fresh@test.pk', password: 'ghalat-password' };
+  const first = await f.call('POST', '/api/auth/login', wrong);
+  assert.strictEqual(first.status, 401);
+  // Seed intervening failed attempts in the exact persisted bucket created by
+  // the live request. Check both sides of the limit without 20 password hashes.
+  const bucket = f.db.prepare("SELECT key, ts FROM rate_limits WHERE key LIKE 'auth-login:%'").get();
+  assert.ok(bucket?.key.endsWith(':fresh@test.pk'));
+  const insert = f.db.prepare("INSERT INTO rate_limits(key,ts) VALUES(?,?)");
+  for (let i=0; i<18; i++) insert.run(bucket.key,bucket.ts);
+  const allowed = await f.call('POST', '/api/auth/login', wrong);
+  assert.strictEqual(allowed.status, 401, '20th attempt can still be checked');
+  const last = await f.call('POST', '/api/auth/login', wrong);
   assert.strictEqual(last.status, 429);
   assert.ok(Number(last.headers.get('retry-after')) >= 1);
   assert.ok(last.json.retryAfter >= 1);
@@ -300,7 +309,6 @@ test('B: rate limit Retry-After + auth/me alag bucket + Map safai', async () => 
   f.db.prepare('INSERT INTO rate_limits (key, ts) VALUES (?, ?)').run('auth:1.2.3.4', Date.now() - 16 * 60 * 1000);
   f.app.locals.sweepRateLimits();
   assert.strictEqual(f.db.prepare("SELECT COUNT(*) c FROM rate_limits WHERE key = 'auth:1.2.3.4'").get().c, 0);
-  f.srv.close();
 });
 
 test('B: scheduler JSON-RPC error par false published nahi', async () => {

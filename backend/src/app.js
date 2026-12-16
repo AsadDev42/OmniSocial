@@ -77,6 +77,7 @@ function outreachBlocked(db,userId,brand){
   return !!db.prepare('SELECT 1 FROM outreach_opt_outs WHERE user_id=? AND brand_key=?')
     .get(userId,outreachBrandKey(brand));
 }
+const PERSONAL_POST_TITLE_SCHEMA = 1;
 const RESOURCES = {
   posts: {
     table: 'posts',
@@ -86,6 +87,7 @@ const RESOURCES = {
       status: ['enum', ['draft', 'review', 'ready', 'posted']], recycle: ['enumNum', [0, 7, 14, 30]], workspace_id: ['int', 1000000000], assignee_member_id: ['int', 1000000000], sort_order: ['int', 100000000],
       // Cycle 15 (399): qism aur timezone asal field hain, sync in par nahi girta
       post_type: ['enum', ['post', 'reel', 'story', 'carousel', 'video', 'text']],
+      youtube_title: ['youtubeTitle'],
       timezone: ['enum', POST_TIMEZONES],
       history: ['jsonText', 20000], variants: ['jsonText', 200000], // Cycle 17 (453): Facebook wali lambi variant sync par nahi girti
       result_reach: ['int', 1000000000000], result_saves: ['int', 1000000000000],
@@ -444,6 +446,15 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
       if (required && !partial) return { error: `${field} lazmi hai` };
       continue;
     }
+    if (resourceName === 'posts' && field === 'youtube_title') {
+      const title = body[field];
+      if (title === null || title === '') { out[field] = null; continue; }
+      if (typeof title !== 'string' || title.length > 200 || !hasVisible(title) || badChars(title)
+          || /[\u0000-\u001f<>\p{Cs}]/u.test(title) || [...title].length > 100)
+        return { error: 'Use 1–100 visible characters on one line for the YouTube title, without angle brackets or controls.' };
+      out[field] = title;
+      continue;
+    }
     if (resourceName === 'posts' && ['workspace_id','assignee_member_id'].includes(field)
         && (body[field] === null || body[field] === 0)) {
       out[field] = null; continue;
@@ -685,6 +696,9 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
   // platform ki variant bhi limit mein ho, aur history/variants ki
   // shakal asal ho (history array, variants text wala object).
   if (resourceName === 'posts') {
+    if (merged.youtube_title && (merged.workspace_id || merged.platform !== 'YouTube'
+        || !['video', 'reel'].includes(merged.post_type)))
+      return { error: 'An explicit YouTube title is only available for Personal Long video or Reel / Short posts.' };
     const LIMITS = { Instagram: 2200, 'Facebook Page': 63206, 'Facebook Group': 63206,
       'LinkedIn Profile': 3000, 'LinkedIn Page': 3000, YouTube: 5000, TikTok: 2200,
       'X (Twitter)': 280, Threads: 500, Pinterest: 500, Snapchat: 250,
@@ -1082,7 +1096,7 @@ function createApp(db, options = {}) {
       const s = getSchedulerState();
       const scheduler = { mode: options.schedulerMode ?? 'not_managed_here', running: s.running, started_at: s.started_at,
         last_run_at: s.last_run_at, last_results: s.last_results, has_error: Boolean(s.last_error) };
-      res.json({ ok: true, service: 'omnisocial-backend', db: true, scheduler });
+      res.json({ ok: true, service: 'omnisocial-backend', db: true, post_title_schema: PERSONAL_POST_TITLE_SCHEMA, scheduler });
     } catch {
       res.status(503).json({ ok: false, service: 'omnisocial-backend', db: false });
     }
@@ -2268,6 +2282,10 @@ function createApp(db, options = {}) {
           return res.status(400).json({error:'Choose an active editor, admin or owner in this workspace.'});
         if (target!==existing.workspace_id && data.assignee_member_id===undefined) data.assignee_member_id=null;
       }
+      if (name === 'posts') {
+        const issue = youtubeTitleMutationIssue(existing, data);
+        if (issue) return res.status(409).json({ code: 'title_conflict', error: issue });
+      }
       if (name === 'posts' && data.status === 'posted' && existing.status !== 'posted'
           && pendingDelivery(db, existing.id)) {
         return res.status(409).json({ error: 'Delivery is unconfirmed. Verify the original attempt before recording publication.' });
@@ -2543,6 +2561,16 @@ function createApp(db, options = {}) {
     res.json({ posts: pageRows, total: dueMeta.length, limit, offset });
   });
 
+  function youtubeTitleMutationIssue(existing, data) {
+    if (!Object.hasOwn(data, 'youtube_title') || data.youtube_title === existing.youtube_title) return '';
+    if (pendingDelivery(db, existing.id)) return 'Verify the original delivery attempt before changing the title.';
+    if (data.youtube_title && db.prepare(
+        'SELECT 1 FROM share_links WHERE post_id=? AND revoked=0 AND expires_at>? LIMIT 1'
+      ).get(existing.id, nowIso())) return 'Revoke the active client review link before adding a manual YouTube title.';
+    if (!data.youtube_title && existing.youtube_title && !['draft', 'posted'].includes(data.status ?? existing.status))
+      return 'Save as Draft before removing a title from a scheduled or review post.';
+    return '';
+  }
   function pendingDelivery(db, postId) {
     return db.prepare(`SELECT 1 FROM publish_queue WHERE post_id = ?
       AND state IN ('queued','failed') AND detail LIKE ? LIMIT 1`).get(postId, VERIFY_DELIVERY_PREFIX + '%');
@@ -2723,7 +2751,7 @@ function createApp(db, options = {}) {
       }
       res.write(']');
     });
-    res.end(`,"sync_version":${syncVersion(req.userId)}}`);
+    res.end(`,"sync_version":${syncVersion(req.userId)},"post_title_schema":${PERSONAL_POST_TITLE_SCHEMA}}`);
   });
 
   const SYNC_KEYS = [
@@ -2744,7 +2772,15 @@ function createApp(db, options = {}) {
       .all(req.userId).map(row=>row.brand_key):[]);
     // Cycle 6 (207): ghalat/anjaan key chup chaap ignore nahi hoti,
     // warna typo par data save hue baghair ok mil jata tha
-    const knownKeys = new Set([...SYNC_KEYS.map(([k]) => k), 'base_version']);
+    const knownKeys = new Set([...SYNC_KEYS.map(([k]) => k), 'base_version', 'post_title_schema']);
+    const titleAware = body.post_title_schema === PERSONAL_POST_TITLE_SCHEMA;
+    if (body.post_title_schema !== undefined && (!titleAware || !Array.isArray(body.posts)))
+      return res.status(400).json({ error: 'Unsupported Personal posts schema.' });
+    if (Array.isArray(body.posts) && !titleAware && (
+        body.posts.some(row => isPlainObject(row) && Object.hasOwn(row, 'youtube_title')) ||
+        db.prepare('SELECT 1 FROM posts WHERE user_id=? AND workspace_id IS NULL AND youtube_title IS NOT NULL LIMIT 1').get(req.userId)))
+      return res.status(409).json({ code: 'post_title_schema_required',
+        error: 'This workspace has separate YouTube titles. Update the app and download the current Personal posts before replacing them.' });
     // 100-user test: doosray device ne beech mein data badal diya ho to
     // puranay base par push chup chaap us ka data nahi urata, 409 ata hai
     // aur frontend pehle pull karne ko kehta hai.
@@ -2937,7 +2973,7 @@ function createApp(db, options = {}) {
         // Cycle 20 (538): '@Pixel'/'pixel' ya naam ke baray chhotay
         // harf se wahi record nayi row nahi banta, id/history bachta hai
         const naturalKey = (d) => resourceName === 'posts' // Cycle 27 (694): NFC milan
-          ? [d.platform, syncNorm(d.account), String(d.text || '').normalize('NFC'), d.date || ''].join('\n')
+          ? [d.platform, syncNorm(d.account), String(d.text || '').normalize('NFC'), d.date || '', d.youtube_title ?? ''].join('\n')
           : resourceName === 'outreach' ? syncNorm(d.brand) // Cycle 15 (401)
           : resourceName === 'accounts' ? `${d.platform}\n${syncNorm(d.handle)}` // Cycle 16 (443)
           : resourceName === 'analytics' ? `${d.platform || ''}\n${syncNorm(d.account)}\n${d.date || ''}`
@@ -2979,13 +3015,18 @@ function createApp(db, options = {}) {
             match = exact || closest || null;
           }
           if (match) {
+            if (resourceName === 'posts' && (match.youtube_title || data.youtube_title)) {
+              const issue = !Object.hasOwn(data, 'youtube_title') ? 'Include the exact title or an explicit null.'
+                : youtubeTitleMutationIssue(match, data);
+              if (issue) throw Object.assign(new Error(issue), { titleConflict: true });
+            }
             claimed.add(match.id);
             // Cycle 19 (508): sync poora record hai. Field na aye to
             // purani value nahi rehti, khali/default lagta hai, warna
             // delete kiya comment/note server par zinda rehta tha
             for (const [field, rule] of Object.entries(resource.fields)) {
               if (data[field] !== undefined) continue;
-              if (resourceName === 'posts' && ['workspace_id','assignee_member_id'].includes(field)) continue;
+              if (resourceName === 'posts' && ['workspace_id','assignee_member_id','youtube_title'].includes(field)) continue;
               data[field] = field === 'history' ? '[]'
                 : field === 'variants' || field === 'status_dates' ? '{}'
                 : rule[0] === 'int' || rule[0] === 'enumNum' || rule[0] === 'bool' ? 0
@@ -3019,6 +3060,7 @@ function createApp(db, options = {}) {
       db.exec('COMMIT');
     } catch (e) {
       db.exec('ROLLBACK');
+      if (e.titleConflict) return res.status(409).json({ code: 'title_conflict', error: e.message });
       if (String(e.message).includes('UNIQUE')) {
         return res.status(409).json({ error: 'Duplicate record hai, kuch save nahi hua', errors: [{ error: e.message }] });
       }
@@ -3062,7 +3104,7 @@ function createApp(db, options = {}) {
               p.date, p.time, p.status, p.workspace_id, p.user_id AS post_user_id, ${reviewCarousel}
        FROM share_links s JOIN posts p ON p.id = s.post_id
        LEFT JOIN post_carousel_references cr ON cr.post_id = p.id
-       WHERE s.token_hash = ?`).get(tokenHash(raw));
+       WHERE s.token_hash = ? AND p.youtube_title IS NULL`).get(tokenHash(raw));
     if (!row || row.revoked || row.expires_at <= nowIso()) return null;
     return row;
   };
@@ -3083,6 +3125,8 @@ function createApp(db, options = {}) {
     } else if (post.user_id !== req.userId) {
       return res.status(404).json({ error: 'Post nahi mili' });
     }
+    if (post.youtube_title) return res.status(409).json({ code: 'title_review_unavailable',
+      error: 'Client links cannot review a separate YouTube title yet. Copy the title and caption in Queue for manual publication.' });
     let daysRaw = (req.body || {}).days === undefined ? 14 : (req.body || {}).days;
     // Cycle 39 (944): "7 days", "2 weeks", "weekly" bhi wahi muddat hai
     if (typeof daysRaw === 'string') {

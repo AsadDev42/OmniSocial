@@ -486,7 +486,9 @@ const channelIdOf = (c) => {
 const normHandle = (v) => String(v || '').trim().normalize('NFC')
   .toLowerCase().replace(/^@+/, '');
 
+const MANUAL_YOUTUBE_TITLE = 'This video has a separate YouTube title. Set it on YouTube and record publication manually. No post was sent.';
 async function publishPost(post, env = process.env, opts = {}) {
+  if (post.youtube_title) return { state: 'copy_paste', detail: MANUAL_YOUTUBE_TITLE };
   const mediaIssue = automatedDeliveryIssue(post);
   if (mediaIssue) return { state: "failed", detail: mediaIssue + " No post was sent." };
   if (post.platform === 'WhatsApp Business') return {
@@ -726,6 +728,8 @@ async function publishPost(post, env = process.env, opts = {}) {
 // post ka workspace (ya owner ke workspace) mein usi platform/account ki
 // connection connected honi chahiye, warna publish nahi hota.
 function publishGuard(db, post, env) {
+  if (post.youtube_title || (post.id && db.prepare('SELECT youtube_title FROM posts WHERE id=?').get(post.id)?.youtube_title))
+    return { ok: false, detail: MANUAL_YOUTUBE_TITLE };
   if (!env.BULKPUBLISH_API_KEY) return { ok: false, detail: 'No publishing API key is configured. Publish manually.' };
   if (!bulkpublishPlatform(post.platform)) {
     return { ok: false, detail: `BulkPublish does not support ${post.platform}. Publish manually.` };
@@ -887,11 +891,11 @@ async function runOnce(db, env = process.env, now = new Date()) {
             AND date = ? AND COALESCE(time, '') = ?
             AND COALESCE(variants, '{}') = ? AND COALESCE(timezone, 'Asia/Karachi') = ?
             AND COALESCE(post_type, 'post') = ? AND COALESCE(recycle, 0) = ?
-            AND workspace_id IS ?`) // Cycle 16 (426): variant/timezone badli ho to nayi shakl posted nahi
+            AND workspace_id IS ? AND youtube_title IS ?`) // Cycle 16 (426): variant/timezone badli ho to nayi shakl posted nahi
           .run(post.id, post.platform, post.account || '', post.text,
             post.comment || '', post.media || '', post.date, post.time || '',
             post.variants || '{}', post.timezone || 'Asia/Karachi',
-            post.post_type || 'post', post.recycle || 0, post.workspace_id || null);
+            post.post_type || 'post', post.recycle || 0, post.workspace_id || null, post.youtube_title ?? null);
         // Cycle 8 (239): publish ke dauraan post ready se hat gayi ho to
         // recycle copy nahi banti, warna ghayab post ki copy ajati thi
         if (!moved.changes) {
