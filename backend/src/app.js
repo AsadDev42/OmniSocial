@@ -9,6 +9,7 @@ const express = require('express');
 const crypto = require('crypto');
 const {markdownReport} = require('./analytics-markdown');
 const {snapshotDigest} = require('./analytics-report');
+const {normalizeSearchText} = require('./db');
 const {MAX_PPTX_ROWS, PPTX_TYPE, powerpointReport} = require('./analytics-powerpoint');
 const {MAX_XLSX_ROWS, XLSX_TYPE, excelReport} = require('./analytics-excel');
 const { hashPasswordAsync, verifyPasswordAsync, signToken, verifyToken, dummyHash } = require('./auth');
@@ -1768,8 +1769,14 @@ function createApp(db, options = {}) {
       else if(search){
         const fields=['platform',"CASE WHEN account = '' THEN 'Platform total' ELSE account END",'date','source',
           "CASE source WHEN 'api' THEN 'Provider record' WHEN 'upload-post' THEN 'Upload-Post record' ELSE source || ' record' END"];
-        f.where.push('('+fields.map(field=>'instr(omni_search('+field+'),omni_search(?)) > 0').join(' OR ')+')');
+        const matches=fields.map(field=>'instr(omni_search('+field+'),omni_search(?)) > 0');
         f.params.push(...fields.map(()=>search));
+        const handle=/^@+([^@\s]\S*)$/.exec(normalizeSearchText(search))?.[1];
+        if(handle){
+          matches.push("instr(ltrim(omni_search(trim(account)), '@'), ?) = 1");
+          f.params.push(handle);
+        }
+        f.where.push('('+matches.join(' OR ')+')');
       }
     }
     const orders={new:'date DESC, id DESC',followers:'followers DESC, date DESC, id DESC',
