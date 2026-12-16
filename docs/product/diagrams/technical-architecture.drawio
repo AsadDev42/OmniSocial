@@ -1,0 +1,56 @@
+<mxGraphModel adaptiveColors="auto">
+  <root>
+    <mxCell id="0"/>
+    <mxCell id="1" parent="0"/>
+    <mxCell id="title" value="OmniSocial — Technical Architecture &amp; Three.js Strict-CSP Pipeline" style="text;html=1;fontSize=20;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1">
+      <mxGeometry x="40" y="10" width="700" height="30" as="geometry"/>
+    </mxCell>
+    <mxCell id="c_build" value="Build-Time Tooling (Zero Runtime CDN)" style="swimlane;startSize=30;whiteSpace=wrap;html=1;fillColor=#F3EEFF;strokeColor=#B9A6F0;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="1">
+      <mxGeometry x="40" y="60" width="840" height="115" as="geometry"/>
+    </mxCell>
+    <mxCell id="b_ui" value="tools/ui (shadcn/ui)&lt;br&gt;&lt;small&gt;layout.css -&gt; shadcn.css&lt;/small&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF4FF;strokeColor=#9DB8F2;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="c_build">
+      <mxGeometry x="30" y="40" width="220" height="58" as="geometry"/>
+    </mxCell>
+    <mxCell id="b_three" value="Three.js Tree-Shake Build&lt;br&gt;&lt;small&gt;esbuild -&gt; three-stage.js&lt;/small&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F3EEFF;strokeColor=#6938DC;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="c_build">
+      <mxGeometry x="300" y="40" width="240" height="58" as="geometry"/>
+    </mxCell>
+    <mxCell id="b_spec" value="Workflow &amp; Contracts&lt;br&gt;&lt;small&gt;Spec-Kit · OpenSpec · Superpowers&lt;/small&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF4FF;strokeColor=#9DB8F2;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="c_build">
+      <mxGeometry x="590" y="40" width="220" height="58" as="geometry"/>
+    </mxCell>
+    <mxCell id="c_client" value="Browser Surfaces (Strict CSP: script-src 'self', style-src 'self')" style="swimlane;startSize=30;whiteSpace=wrap;html=1;fillColor=#F7F8FA;strokeColor=#D5DAE1;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="1">
+      <mxGeometry x="40" y="205" width="840" height="135" as="geometry"/>
+    </mxCell>
+    <mxCell id="cl_web" value="Public Website (website/*)&lt;br&gt;&lt;small&gt;Press + Three.js WebGL Canvas&lt;/small&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F3EEFF;strokeColor=#6938DC;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="c_client">
+      <mxGeometry x="30" y="48" width="230" height="65" as="geometry"/>
+    </mxCell>
+    <mxCell id="cl_app" value="Local-First App (index.html)&lt;br&gt;&lt;small&gt;16 Screens · Geist · Light/Dark&lt;/small&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF4FF;strokeColor=#9DB8F2;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="c_client">
+      <mxGeometry x="305" y="48" width="230" height="65" as="geometry"/>
+    </mxCell>
+    <mxCell id="cl_store" value="Local Storage + SW&lt;br&gt;&lt;small&gt;IndexedDB 100MB · sw.js r184&lt;/small&gt;" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=10;whiteSpace=wrap;html=1;fillColor=#F3EEFF;strokeColor=#B9A6F0;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="c_client">
+      <mxGeometry x="580" y="45" width="230" height="70" as="geometry"/>
+    </mxCell>
+    <mxCell id="c_srv" value="Optional Self-Hosted Services ($0 Local-First Compatible)" style="swimlane;startSize=30;whiteSpace=wrap;html=1;fillColor=#E7F6EC;strokeColor=#8BCB9F;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="1">
+      <mxGeometry x="40" y="375" width="840" height="145" as="geometry"/>
+    </mxCell>
+    <mxCell id="s_api" value="Express API &amp; Auth&lt;br&gt;&lt;small&gt;backend/src/app.js · RBAC&lt;/small&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF4FF;strokeColor=#9DB8F2;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="c_srv">
+      <mxGeometry x="30" y="50" width="185" height="68" as="geometry"/>
+    </mxCell>
+    <mxCell id="s_sched" value="Scheduler &amp; Publishers&lt;br&gt;&lt;small&gt;Bluesky · Mastodon · TG · DC&lt;/small&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF4FF;strokeColor=#9DB8F2;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="c_srv">
+      <mxGeometry x="245" y="50" width="195" height="68" as="geometry"/>
+    </mxCell>
+    <mxCell id="s_db" value="SQLite WAL&lt;br&gt;&lt;small&gt;25 tables · Shadow Norms&lt;/small&gt;" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=10;whiteSpace=wrap;html=1;fillColor=#F3EEFF;strokeColor=#B9A6F0;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="c_srv">
+      <mxGeometry x="470" y="48" width="165" height="72" as="geometry"/>
+    </mxCell>
+    <mxCell id="s_wa" value="WhatsApp &amp; MCP&lt;br&gt;&lt;small&gt;Graph v26.0 · Local MCP&lt;/small&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F2F4F7;strokeColor=#B8C0CC;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="c_srv">
+      <mxGeometry x="660" y="50" width="155" height="68" as="geometry"/>
+    </mxCell>
+    <mxCell id="ae1" value="CSS tokens" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPlacement=auto;" edge="1" source="b_ui" target="cl_app" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="ae2" value="Self-hosted JS" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPlacement=auto;" edge="1" source="b_three" target="cl_web" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="ae3" value="Same tokens" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPlacement=auto;" edge="1" source="cl_web" target="cl_app" parent="c_client"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="ae4" value="Cache/Persist" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPlacement=auto;" edge="1" source="cl_app" target="cl_store" parent="c_client"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="ae5" value="REST + Sync" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPlacement=auto;" edge="1" source="cl_app" target="s_api" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="ae6" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" edge="1" source="s_api" target="s_sched" parent="c_srv"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="ae7" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" edge="1" source="s_sched" target="s_db" parent="c_srv"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="ae8" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" edge="1" source="s_db" target="s_wa" parent="c_srv"><mxGeometry relative="1" as="geometry"/></mxCell>
+  </root>
+</mxGraphModel>

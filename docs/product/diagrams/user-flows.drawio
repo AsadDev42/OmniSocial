@@ -1,0 +1,79 @@
+<mxGraphModel adaptiveColors="auto">
+  <root>
+    <mxCell id="0"/>
+    <mxCell id="1" parent="0"/>
+    <mxCell id="title" value="OmniSocial — End-to-End User Flow &amp; Route Map" style="text;html=1;fontSize=20;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1">
+      <mxGeometry x="40" y="10" width="600" height="30" as="geometry"/>
+    </mxCell>
+    <mxCell id="z_pub" value="Public Website (website/*)" style="swimlane;startSize=30;whiteSpace=wrap;html=1;fillColor=#F3EEFF;strokeColor=#B9A6F0;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="1">
+      <mxGeometry x="40" y="60" width="220" height="520" as="geometry"/>
+    </mxCell>
+    <mxCell id="p_start" value="Visitor Lands&lt;br&gt;&lt;small&gt;website/index.html&lt;/small&gt;" style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#E7F6EC;strokeColor=#8BCB9F;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="z_pub">
+      <mxGeometry x="30" y="50" width="160" height="60" as="geometry"/>
+    </mxCell>
+    <mxCell id="p_3d" value="Three.js 3D Stage&lt;br&gt;&lt;small&gt;Theme-sync · Pause · Fallback&lt;/small&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F3EEFF;strokeColor=#6938DC;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="z_pub">
+      <mxGeometry x="30" y="150" width="160" height="65" as="geometry"/>
+    </mxCell>
+    <mxCell id="p_tour" value="Proof Tour + Trial&lt;br&gt;&lt;small&gt;#try-form · 18 platforms&lt;/small&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF4FF;strokeColor=#9DB8F2;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="z_pub">
+      <mxGeometry x="30" y="260" width="160" height="65" as="geometry"/>
+    </mxCell>
+    <mxCell id="p_fallback" value="Static Fallback&lt;br&gt;&lt;small&gt;Reduced Motion / No WebGL&lt;/small&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF0E5;strokeColor=#F0B48A;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="z_pub">
+      <mxGeometry x="30" y="380" width="160" height="65" as="geometry"/>
+    </mxCell>
+    <mxCell id="z_app" value="Planner &amp; Workspace (index.html)" style="swimlane;startSize=30;whiteSpace=wrap;html=1;fillColor=#F7F8FA;strokeColor=#D5DAE1;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="1">
+      <mxGeometry x="300" y="60" width="430" height="520" as="geometry"/>
+    </mxCell>
+    <mxCell id="a_entry" value="Local or&lt;br&gt;Server?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFF6E0;strokeColor=#E8C36A;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="z_app">
+      <mxGeometry x="30" y="50" width="150" height="80" as="geometry"/>
+    </mxCell>
+    <mxCell id="a_local" value="Local Browser Mode&lt;br&gt;&lt;small&gt;localStorage + IndexedDB&lt;/small&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF4FF;strokeColor=#9DB8F2;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="z_app">
+      <mxGeometry x="230" y="55" width="170" height="65" as="geometry"/>
+    </mxCell>
+    <mxCell id="a_auth" value="Server Workspace&lt;br&gt;&lt;small&gt;Auth · Roles · OAuth&lt;/small&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF4FF;strokeColor=#9DB8F2;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="z_app">
+      <mxGeometry x="30" y="175" width="160" height="65" as="geometry"/>
+    </mxCell>
+    <mxCell id="a_compose" value="Compose &amp; Preview&lt;br&gt;&lt;small&gt;#composer · 19 channels&lt;/small&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF4FF;strokeColor=#9DB8F2;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="z_app">
+      <mxGeometry x="230" y="175" width="170" height="65" as="geometry"/>
+    </mxCell>
+    <mxCell id="a_queue" value="Queue &amp; Calendar&lt;br&gt;&lt;small&gt;#queue · #calendar · Review&lt;/small&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF4FF;strokeColor=#9DB8F2;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="z_app">
+      <mxGeometry x="230" y="290" width="170" height="65" as="geometry"/>
+    </mxCell>
+    <mxCell id="a_conv" value="Inbox, CRM &amp; WA&lt;br&gt;&lt;small&gt;#inbox · #contacts · #whatsapp&lt;/small&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF4FF;strokeColor=#9DB8F2;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="z_app">
+      <mxGeometry x="30" y="290" width="160" height="65" as="geometry"/>
+    </mxCell>
+    <mxCell id="a_growth" value="Analytics &amp; Growth&lt;br&gt;&lt;small&gt;#analytics · #sites · #campaigns&lt;/small&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF4FF;strokeColor=#9DB8F2;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="z_app">
+      <mxGeometry x="120" y="405" width="210" height="65" as="geometry"/>
+    </mxCell>
+    <mxCell id="z_out" value="Delivery &amp; Outcomes" style="swimlane;startSize=30;whiteSpace=wrap;html=1;fillColor=#F2F4F7;strokeColor=#B8C0CC;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="1">
+      <mxGeometry x="770" y="60" width="210" height="520" as="geometry"/>
+    </mxCell>
+    <mxCell id="o_gate" value="Verified&lt;br&gt;Provider?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFF6E0;strokeColor=#E8C36A;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="z_out">
+      <mxGeometry x="25" y="150" width="160" height="85" as="geometry"/>
+    </mxCell>
+    <mxCell id="o_manual" value="Manual Handoff&lt;br&gt;&lt;small&gt;Copy + Mark Posted&lt;/small&gt;" style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#E7F6EC;strokeColor=#8BCB9F;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="z_out">
+      <mxGeometry x="25" y="50" width="160" height="60" as="geometry"/>
+    </mxCell>
+    <mxCell id="o_auto" value="Scheduled Dispatch&lt;br&gt;&lt;small&gt;Receipt · Retry Guard&lt;/small&gt;" style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#E7F6EC;strokeColor=#8BCB9F;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="z_out">
+      <mxGeometry x="25" y="285" width="160" height="65" as="geometry"/>
+    </mxCell>
+    <mxCell id="o_fail" value="Explicit Failure&lt;br&gt;&lt;small&gt;No Fake Green · Retry&lt;/small&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FDECEC;strokeColor=#EBA3A3;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="z_out">
+      <mxGeometry x="25" y="405" width="160" height="65" as="geometry"/>
+    </mxCell>
+    <mxCell id="e1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" edge="1" source="p_start" target="p_3d" parent="z_pub"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="e2" value="WebGL OK" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontColor=#1E7F3E;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPlacement=auto;" edge="1" source="p_3d" target="p_tour" parent="z_pub"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="e3" value="Reduced/Off" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;fontColor=#C9302C;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPlacement=auto;" edge="1" source="p_3d" target="p_fallback" parent="z_pub"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="e4" value="Continue" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPlacement=auto;" edge="1" source="p_tour" target="a_entry" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="e5" value="Local" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontColor=#1E7F3E;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPlacement=auto;" edge="1" source="a_entry" target="a_local" parent="z_app"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="e6" value="Sign In" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPlacement=auto;" edge="1" source="a_entry" target="a_auth" parent="z_app"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="e7" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" edge="1" source="a_local" target="a_compose" parent="z_app"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="e8" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" edge="1" source="a_auth" target="a_compose" parent="z_app"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="e9" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" edge="1" source="a_auth" target="a_conv" parent="z_app"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="e10" value="Save/Ready" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPlacement=auto;" edge="1" source="a_compose" target="a_queue" parent="z_app"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="e11" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" edge="1" source="a_queue" target="a_growth" parent="z_app"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="e12" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" edge="1" source="a_conv" target="a_growth" parent="z_app"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="e13" value="Dispatch" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPlacement=auto;" edge="1" source="a_queue" target="o_gate" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="e14" value="No" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontColor=#5A626E;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPlacement=auto;" edge="1" source="o_gate" target="o_manual" parent="z_out"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="e15" value="Yes" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontColor=#1E7F3E;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPlacement=auto;" edge="1" source="o_gate" target="o_auto" parent="z_out"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="e16" value="Error" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;fontColor=#C9302C;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPlacement=auto;" edge="1" source="o_auto" target="o_fail" parent="z_out"><mxGeometry relative="1" as="geometry"/></mxCell>
+  </root>
+</mxGraphModel>
