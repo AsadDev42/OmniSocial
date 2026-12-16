@@ -2,6 +2,8 @@
 
 Baseline: [main after PR #62](https://github.com/AsadDev42/OmniSocial/tree/39f456740324430adec0a7db81a39c0b833b1f34). This is the execution queue, not a parity or launch claim.
 
+[Feature build status](FEATURE-BUILD-STATUS.md) lists what actually works, the next missing implementation in every track, and which results need production evidence.
+
 ## What the numbers mean
 
 - **63 scoped app fixes shipped** in the [release ledger](CURRENT-RELEASES.md). This count does not measure every remaining bug.

@@ -31,3 +31,5 @@ python -m http.server 8080 --bind 127.0.0.1
 Open the app at `http://127.0.0.1:8080/` or the marketing site at `/website/`. See [backend setup](BACKEND.md), [workspaces](CONNECT-TEAM.md), and [optional publishing](MCP-CONNECT.md) for the separate server paths.
 
 The [current QA report](QA-JOURNEYS-2026-12-13.md) lists the checks and limitations. Older internal reports that cite 419 tests describe a historical baseline, not the current verified result.
+
+[Feature build status and demo evidence](docs/product/FEATURE-BUILD-STATUS.md)
