@@ -36,10 +36,11 @@ wireTabs(demoTabs,function(tab){
 });
 
 var PLATFORMS=[{"name": "Instagram", "limit": 2200, "who": "@northline_studio", "handle": "Northline Studio", "color": "#e1306c"}, {"name": "Facebook Page", "limit": 63206, "who": "@northline_studio", "handle": "Northline Studio", "color": "#1877f2"}, {"name": "Facebook Group", "limit": 63206, "who": "@northline_studio", "handle": "Northline Studio", "color": "#1877f2"}, {"name": "LinkedIn Profile", "limit": 3000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#0a66c2"}, {"name": "LinkedIn Page", "limit": 3000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#0a66c2"}, {"name": "YouTube", "limit": 5000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#ff0000"}, {"name": "TikTok", "limit": 2200, "who": "@northline_studio", "handle": "Northline Studio", "color": "#69c9d0"}, {"name": "X (Twitter)", "limit": 280, "who": "@northline_studio", "handle": "Northline Studio", "color": "#e7e9ea", "lightColor": "#171717"}, {"name": "Threads", "limit": 500, "who": "@northline_studio", "handle": "Northline Studio", "color": "#aaaaaa", "lightColor": "#171717"}, {"name": "Pinterest", "limit": 500, "who": "@northline_studio", "handle": "Northline Studio", "color": "#e60023"}, {"name": "Snapchat", "limit": 250, "who": "@northline_studio", "handle": "Northline Studio", "color": "#f7e600"}, {"name": "WhatsApp Business", "limit": 4096, "who": "@northline_studio", "handle": "Northline Studio", "color": "#25d366"}, {"name": "Telegram Channel", "limit": 4096, "who": "@northline_studio", "handle": "Northline Studio", "color": "#229ed9"}, {"name": "Discord", "limit": 2000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#5865f2"}, {"name": "Reddit", "limit": 40000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#ff4500"}, {"name": "Google Business Profile", "limit": 1500, "who": "@northline_studio", "handle": "Northline Studio", "color": "#4285f4"}, {"name": "Bluesky", "limit": 300, "who": "@northline_studio", "handle": "Northline Studio", "color": "#0085ff"}, {"name": "Mastodon", "limit": 500, "who": "@northline_studio", "handle": "Northline Studio", "color": "#6364ff"}, {"name": "Tumblr", "limit": 4096, "who": "@northline_studio", "handle": "Northline Studio", "color": "#36465d"}];
+var POST_PLATFORMS=PLATFORMS.filter(function(p){return p.name!=="WhatsApp Business";});
 var pvPlatform="Instagram";
 var tryText=document.getElementById("try-text");
 var trySelect=document.getElementById("try-platform");
-if(trySelect)trySelect.innerHTML=PLATFORMS.map(function(p){return '<option>'+p.name+'</option>';}).join("");
+if(trySelect)trySelect.innerHTML=POST_PLATFORMS.map(function(p){return '<option>'+p.name+'</option>';}).join("");
 function escHtml(x){return String(x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function avatarTextColor(hex){var mm=/^#([0-9a-f]{6})$/i.exec(String(hex||''));if(!mm)return '#fff';var n=parseInt(mm[1],16),lum=(0.2126*(n>>16&255)+0.7152*(n>>8&255)+0.0722*(n&255))/255;return lum>0.6?'#141415':'#fff';}
 function sliceGraphemes(t,n){var seg=window.Intl&&Intl.Segmenter?new Intl.Segmenter("en",{granularity:"grapheme"}):null;var str=String(t||"");if(n<=0)return"";if(!seg)return Array.from(str).slice(0,n).join("");var out="",c=0;for(var part of seg.segment(str)){if(c++>=n)break;out+=part.segment;}return out;} /* Cycle 32 (801) + Cycle 33 (819) */
@@ -49,10 +50,10 @@ function graphemeOver(t,n){var seg=window.Intl&&Intl.Segmenter?new Intl.Segmente
 /* Cycle 34 (850): URL/email ke andar wala # aur sirf number wala #123 hashtag nahi hai */
 function pvTags(t){return escHtml(t).replace(/(^|[^\p{L}\p{N}_\/:.;#])(#(?=[\p{L}\p{N}_]*[\p{L}_])[\p{L}\p{N}_]+)/gu,'$1<span class="pv-tag">$2</span>');} /* Cycle 35 (856): lookbehind nahi, purana Safari bhi chalta hai */
 function renderTry(){
-  var info=PLATFORMS.find(function(p){return p.name===pvPlatform;})||PLATFORMS[0];
+  var info=POST_PLATFORMS.find(function(p){return p.name===pvPlatform;})||POST_PLATFORMS[0];
   var lim=info.limit,text=tryText.value;
   var guidance={
-    "WhatsApp Business":"Message preview only, not a feed post. Live messaging needs a configured WhatsApp companion.",
+    "X (Twitter)":"X weights links, emoji and some characters differently.",
     "Facebook Group":"Publish manually in the group after preparing your post.",
     "Reddit":"Copy the draft and post it on Reddit yourself.",
     "YouTube":"This count applies to a description, not the video title.",
@@ -72,6 +73,25 @@ function renderTry(){
   var total=0,overCap=false;
   if(seg){for(var _s of seg.segment(text)){total++;if(total>70000){overCap=true;break;}}}
   else{total=Array.from(text).length;overCap=total>70000;}
+  var isX=info.name==="X (Twitter)",overflowShortened=total>lim+280,plainShortened=false,countStatus="";
+  if(isX){
+    // Match the app's NFC text and the shared parser's UTF-16 endpoint.
+    // Do not imply link length, emoji weight, or overflow if the parser is absent.
+    if(overCap||text.length>1120000||!globalThis.OmniXText){
+      visible=parts.join("");cut="";plainShortened=visible.length<text.length;
+      countStatus=overCap||text.length>1120000
+        ?"Caption exceeds the draft size limit. Shorten it to check the X character count."
+        :"X character count unavailable. You can still open your draft in OmniSocial.";
+    }else{
+      var normalized=text.normalize(),parsed=globalThis.OmniXText.parseTweet(normalized);
+      total=parsed.weightedLength;
+      var end=total<=lim?normalized.length:parsed.validRangeEnd+1;
+      visible=normalized.slice(0,end);
+      var overflow=normalized.slice(end);
+      cut=sliceGraphemes(overflow,280);
+      overflowShortened=overflow.length>cut.length;
+    }
+  }
   var initials=info.who.replace(/^@/,"").split(/[\s._-]+/).filter(Boolean).slice(0,2).map(function(x){return sliceGraphemes(x,1).toUpperCase();}) /* Cycle 32 (813) */.join("")||"OS";
   var isLight=document.documentElement.dataset.theme==="light";
   var badgeColor=(isLight&&info.lightColor)?info.lightColor:info.color;
@@ -79,11 +99,11 @@ function renderTry(){
     '<div class="pv-profile"><span class="pv-avatar" data-dyn="background:'+escHtml(badgeColor)+';color:'+avatarTextColor(badgeColor)+'" aria-hidden="true">'+escHtml(initials)+'</span>'+
     '<span><span class="pv-name">'+escHtml(info.who)+'</span><br><span class="pv-handle">'+escHtml(info.handle)+'</span></span>'+
     '<span class="pv-platform">'+escHtml(info.name)+'</span></div>'+
-    '<div class="txt">'+(text?pvTags(visible)+(cut?'<span class="pv-cut" title="Past the limit">'+pvTags(cut)+(total>lim+280?"…":"")+'</span>':""):'<span class="muted">Type something above and it shows up here.</span>')+'</div>'+
+    '<div class="txt">'+(text?pvTags(visible)+(plainShortened?"…":"")+(cut?'<span class="pv-cut" title="Past the limit">'+pvTags(cut)+(overflowShortened?"…":"")+'</span>':""):'<span class="muted">Type something above and it shows up here.</span>')+'</div>'+
     (media?'<div class="pv-media-box">Photo / video<br>'+escHtml(sliceGraphemes(media,300))+(graphemeOver(media,300)?"…":"") /* Cycle 34 (850) */ /* Cycle 32 (801) */+'</div>':"")+
     (comment?'<div class="pv-comment"><b>'+escHtml(info.handle)+'</b> '+pvTags(sliceGraphemes(comment,500))+(graphemeOver(comment,500)?"…":"") /* Cycle 34 (850) */ /* Cycle 32 (801) */+'</div>':"");
-  document.getElementById("try-count").innerHTML=(overCap?"over 70,000":total.toLocaleString("en"))+" / "+lim.toLocaleString("en")+" characters"+
-    (total>lim?' <span class="over">'+(overCap?"far":(total-lim).toLocaleString("en"))+" over the limit, struck through in red</span>":"");
+  document.getElementById("try-count").innerHTML=countStatus||((overCap?"over 70,000":total.toLocaleString("en"))+" / "+lim.toLocaleString("en")+(isX?" weighted characters":" characters")+
+    (total>lim?' <span class="over">'+(overCap?"far":(total-lim).toLocaleString("en"))+" over the limit, struck through in red</span>":""));
 }
 if(trySelect){
   trySelect.addEventListener("change",function(){pvPlatform=trySelect.value;renderTry();});
@@ -217,7 +237,10 @@ document.getElementById("try-form")?.addEventListener("submit",function(e){
   var gcount=function(t){return seg2?Array.from(seg2.segment(t)).length:Array.from(t).length;};
   // Cycle 25 (659): first comment limit is the platform's own,
   // same as the tool. X is 280, Facebook allows more.
-  var info2=PLATFORMS.find(function(p){return p.name===trySelect.value;})||PLATFORMS[0];
+  var info2=POST_PLATFORMS.find(function(p){return p.name===trySelect.value;});
+  if(!info2){
+    document.getElementById("try-count").textContent="Select a posting platform. Use the separate WhatsApp link for messages.";trySelect.focus();return;
+  }
   var commentLim=Math.min(5000,info2.limit);
   // Cycle 29 (737): 70,000 se lamba caption tool mein chup chaap
   // kat jata tha, yahin saaf rukta hai.
@@ -278,7 +301,7 @@ document.getElementById("try-form")?.addEventListener("submit",function(e){
   }
   try{
     sessionStorage.setItem("sm-try-caption",JSON.stringify({
-      platform:trySelect.value,text:tryText.value,
+      platform:info2.name,text:tryText.value,
       media:mediaVal?mu.href:"", /* Cycle 38 (923): www wala link asal https shakl mein jata hai */
       comment:commentVal})); /* Cycle 32 (801) */
   }catch(err){

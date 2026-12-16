@@ -106,8 +106,9 @@ with sync_playwright() as pw:
                     if anchor and target.parent.name=="website":
                         assert f'id="{anchor}"' in target.read_text(), (file.name, href)
         page.goto(BASE+"website/")
-        page.locator("#try-platform").select_option("WhatsApp Business")
-        expect(page.locator("#try-limit-note")).to_contain_text("not a feed post")
+        assert "WhatsApp Business" not in page.locator("#try-platform option").all_text_contents()
+        expect(page.locator("#try-platform-note")).to_contain_text("not feed posts")
+        expect(page.locator("#try-platform-note a")).to_have_attribute("href","../index.html#whatsapp")
         page.locator("#try-platform").select_option("Threads")
         page.locator("#try-text").fill("Test draft in this tab")
         page.locator("#try-comment").fill("A first comment")

@@ -414,6 +414,7 @@ main figure figcaption{gap:var(--space-3);margin-block-start:var(--space-2);font
 .detail-page .price .amount{font:400 clamp(3rem,6vw,5rem)/.95 var(--press-serif);color:var(--press-accent);white-space:nowrap}
 .detail-page .price>p{flex:1 1 19rem}
 .chapter .steps a{color:var(--press-accent)}
+.detail-page .feature-action{justify-self:start;display:inline-flex;align-items:center;min-block-size:44px;color:var(--press-accent);font-weight:500}
 #release-dec15 time,#release-dec14 time{display:block;font:600 var(--text-base)/1.4 var(--press-ui);letter-spacing:0;margin-block-end:var(--space-2)}
 .detail-page .next-step{margin-block-start:var(--space-5);padding:0}
 .detail-page .next-step a{
@@ -504,3 +505,8 @@ main figure figcaption{gap:var(--space-3);margin-block-start:var(--space-2);font
 .task-index div:first-child dd{color:var(--press-legend-text)}
 #release-dec16 time{display:block;font:600 var(--text-base)/1.4 var(--press-ui);letter-spacing:0;margin-block-end:var(--space-2)}
 @media(max-width:650px){.provider-prices li,.task-index div{grid-template-columns:minmax(0,1fr)}}
+
+/* A separate messaging destination must not send or replace the feed draft. */
+.try-platform-note{font-size:var(--text-base);color:var(--press-graphite);margin-block:-.5rem var(--space-3)}
+.try-platform-note a{display:inline-block;padding-block:var(--space-2)}
+@media(pointer:coarse){.try-platform-note a{min-block-size:44px}}
