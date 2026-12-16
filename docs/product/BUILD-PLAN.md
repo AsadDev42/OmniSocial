@@ -64,6 +64,16 @@ Check clean-browser Accounts → Compose → add → reload; manual Inbox → Wh
 
 Dec 15: Settings backup and restore now disclose that IndexedDB/OPFS originals are excluded; saved previews and links may transfer. Clean-browser restore and cancellation verified at 390/1440. Portable original bytes and hosted multi-device assets remain open.
 
+### Team Carousel originals
+
+The scoped Team Carousel original path is integrated in draft PR #11. Preserve local Compose and Calendar. Still needed: deployed hosted proof, larger files and video, portable binary backup, and separately validated provider delivery.
+
+### Dec 15 release candidate and remaining gates
+
+Team Carousel portable JSON recovery is verified per post on isolated browsers; it is not a whole-workspace backup. Keep private images out of the public client link. A hosted restart and restore, larger files, video and provider publishing still need separate evidence.
+
+The local Ads planner's next gate is a truthful draft, approval, results and recovery round trip. A local approval is not approval from a hosted workspace owner and does not contact an ad provider. Keep live Meta Inbox, hosted account sync, real provider publishing and the final four-tool parity exercise separate from this QA.
+
 **Publishing parity checkpoint (Dec 16):** daily Personal account queue templates landed in Settings; shared Team templates, weekday schedules, and provider delivery are follow-on items. See the PUB-01 evidence in the parity register.
 
 **Publishing parity follow-on (Dec 16):** one set of Personal account times can now be restricted to chosen weekdays. Per-weekday time sets, shared Team templates, and provider delivery are still separate work.

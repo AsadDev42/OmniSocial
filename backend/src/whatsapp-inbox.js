@@ -59,12 +59,16 @@ function ensureMetaTable(db) {
       workspace_id INTEGER NOT NULL,
       conversation_id TEXT NOT NULL,
       assignee TEXT NOT NULL DEFAULT '',
+      assignee_member_id INTEGER,
       human_takeover INTEGER NOT NULL DEFAULT 0,
       updated_by INTEGER,
       updated_at TEXT NOT NULL,
       PRIMARY KEY (workspace_id, conversation_id)
     )
   `);
+  if (!db.prepare('PRAGMA table_info(whatsapp_thread_meta)').all().some(col => col.name === 'assignee_member_id')) {
+    db.exec('ALTER TABLE whatsapp_thread_meta ADD COLUMN assignee_member_id INTEGER');
+  }
 }
 
 function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch }) {
@@ -81,6 +85,31 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
       return reject(404, 'whatsapp_not_found', 'WhatsApp conversation not found.');
     }
     return { id, wsNum: Number(id), conversationId, canRead, reject };
+  };
+
+  const teammates = db.prepare(`SELECT m.id, m.user_id, m.role,
+    COALESCE(NULLIF(TRIM(u.name), ''), 'Teammate #' || m.id) AS name
+    FROM workspace_members m JOIN users u ON u.id=m.user_id
+    WHERE m.workspace_id=? AND m.status='active' AND m.role IN ('owner','admin','editor')
+    ORDER BY name COLLATE NOCASE, m.id`);
+  const roster = (ws, userId) => {
+    const members = teammates.all(ws);
+    const counts = new Map();
+    for (const m of members) {
+      const key = m.name.toLowerCase();
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    return members.map(m => ({
+      id: m.id, isMe: m.user_id === userId,
+      label: counts.get(m.name.toLowerCase()) > 1 ? `${m.name} (${m.role} #${m.id})` : m.name,
+    }));
+  };
+  const assignmentView = (saved, members) => {
+    if (!saved?.assignee) return {};
+    if (saved.assignee_member_id == null) return { assignee: saved.assignee, assigneeState: 'legacy' };
+    const member = members.find(m => m.id === saved.assignee_member_id);
+    return { assignee: member?.label || saved.assignee, assigneeMemberId: saved.assignee_member_id,
+      assigneeState: member ? 'active' : 'inactive' };
   };
 
   async function read(req, res) {
@@ -104,9 +133,10 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
       const field = conversationId ? 'messages' : 'conversations';
       if (!Array.isArray(payload?.[field])) return canRead() ? reject(502, 'whatsapp_unreachable', 'The WhatsApp service did not return the inbox. Try again.') : reject(403, 'whatsapp_forbidden', 'Your workspace role cannot open this inbox.');
       if (!canRead()) return reject(403, 'whatsapp_forbidden', 'Your workspace role cannot open this inbox.');
+      const assignees = roster(wsNum, req.userId);
       const metaMap = new Map();
       if (!conversationId) {
-        const metaRows = db.prepare('SELECT conversation_id, assignee, human_takeover FROM whatsapp_thread_meta WHERE workspace_id=?').all(wsNum);
+        const metaRows = db.prepare('SELECT conversation_id, assignee, assignee_member_id, human_takeover FROM whatsapp_thread_meta WHERE workspace_id=?').all(wsNum);
         for (const m of metaRows) metaMap.set(m.conversation_id, m);
       }
       const rows = payload[field].map((row) => {
@@ -122,17 +152,18 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
         if (row.botMuted === true) out.humanTakeover = true;
         const saved = metaMap.get(row.id);
         if (saved) {
-          if (saved.assignee) out.assignee = saved.assignee;
+          Object.assign(out, assignmentView(saved, assignees));
         }
         return out;
       });
       if (conversationId) {
-        const saved = db.prepare('SELECT assignee, human_takeover FROM whatsapp_thread_meta WHERE workspace_id=? AND conversation_id=?').get(wsNum, conversationId);
+        const saved = db.prepare('SELECT assignee, assignee_member_id, human_takeover FROM whatsapp_thread_meta WHERE workspace_id=? AND conversation_id=?').get(wsNum, conversationId);
         if (saved && (saved.assignee || saved.human_takeover)) {
-          return res.json({ messages: rows, meta: { assignee: saved.assignee || '', humanTakeover: Boolean(saved.human_takeover) } });
+          return res.json({ messages: rows, meta: { assignee: '', ...assignmentView(saved, assignees), humanTakeover: Boolean(saved.human_takeover) } });
         }
+        return res.json({ messages: rows });
       }
-      return res.json({ [field]: rows });
+      return res.json({ conversations: rows, assignees });
     } catch {
       return canRead() ? reject(502, 'whatsapp_unreachable', 'The WhatsApp service did not return the inbox. Try again.') : reject(403, 'whatsapp_forbidden', 'Your workspace role cannot open this inbox.');
     }
@@ -141,17 +172,30 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
   function assign(req, res) {
     const ctx = guard(req, res, { needConversation: true });
     if (!ctx) return;
-    const raw = req.body && typeof req.body.assignee === 'string' ? req.body.assignee.trim() : '';
-    if (raw.length > 120) return ctx.reject(400, 'invalid_assignee', 'Assignee name must be 120 characters or fewer.');
+    const body = req.body;
+    if (!body || Object.keys(body).length !== 1 ||
+        !(Object.hasOwn(body, 'memberId') || body.assignee === '')) {
+      return ctx.reject(400, 'invalid_assignee', 'Choose a teammate from this workspace or select Unassigned.');
+    }
+    const memberId = body.assignee === '' ? null : body.memberId;
+    if (memberId !== null && (!Number.isSafeInteger(memberId) || memberId < 1)) {
+      return ctx.reject(400, 'invalid_assignee', 'Choose a teammate from this workspace.');
+    }
+    const members = roster(ctx.wsNum, req.userId);
+    const member = memberId === null ? null : members.find(m => m.id === memberId);
+    if (memberId !== null && !member) return ctx.reject(409, 'unavailable_assignee', 'This teammate is no longer available. Refresh the inbox and choose someone else.');
+    const label = member?.label || '';
     const now = new Date().toISOString();
     const existing = db.prepare('SELECT human_takeover FROM whatsapp_thread_meta WHERE workspace_id=? AND conversation_id=?').get(ctx.wsNum, ctx.conversationId);
     const paused = existing ? existing.human_takeover : 0;
     db.prepare(`
-      INSERT INTO whatsapp_thread_meta (workspace_id, conversation_id, assignee, human_takeover, updated_by, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?)
-      ON CONFLICT(workspace_id, conversation_id) DO UPDATE SET assignee=excluded.assignee, updated_by=excluded.updated_by, updated_at=excluded.updated_at
-    `).run(ctx.wsNum, ctx.conversationId, raw, paused, req.userId, now);
-    return res.json({ conversationId: ctx.conversationId, assignee: raw, humanTakeover: Boolean(paused), updatedAt: now });
+      INSERT INTO whatsapp_thread_meta (workspace_id, conversation_id, assignee, assignee_member_id, human_takeover, updated_by, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(workspace_id, conversation_id) DO UPDATE SET assignee=excluded.assignee, assignee_member_id=excluded.assignee_member_id,
+        updated_by=excluded.updated_by, updated_at=excluded.updated_at
+    `).run(ctx.wsNum, ctx.conversationId, label, memberId, paused, req.userId, now);
+    return res.json({ conversationId: ctx.conversationId, assignee: label, assigneeMemberId: memberId,
+      assigneeState: member ? 'active' : null, humanTakeover: Boolean(paused), updatedAt: now });
   }
 
   async function takeover(req, res) {

@@ -45,7 +45,7 @@ def getlink(p):
  out=p.locator('#team-invite-out')
  expect(out).to_contain_text('No email was sent')
  assert 'invite_token' not in out.inner_text()
- out.get_by_role('button',name='Copy invitation link').click()
+ p.locator('#team-list').get_by_role('button',name='Copy invitation link',exact=True).click()
  expect(p.locator('#toast')).to_contain_text('Invitation link copied')
  link=p.evaluate('navigator.clipboard.readText()')
  assert link.startswith(base) and 'invite_token=' in link
@@ -111,7 +111,7 @@ with sync_playwright() as pw:
   q.goto(link2)
   with q.expect_response(lambda r:r.url.endswith('/accept')) as rr:q.get_by_role('button',name='Join workspace').click()
   assert rr.value.status==200,rr.value.text()
-  expect(q.locator('#team-status')).to_contain_text('Your role: editor')
+  expect(q.locator('#team-status')).to_contain_text('Your role: Editor')
   expect(q.locator('#team-ws-select')).to_have_value(a)
   p.get_by_role('button',name='Refresh',exact=True).click()
   expect(row(p,recipient)).to_contain_text('Active')
@@ -125,7 +125,7 @@ with sync_playwright() as pw:
   link3=getlink(p);q.goto(link3)
   with q.expect_response(lambda r:r.url.endswith('/accept')) as rr:q.get_by_role('button',name='Join workspace').click()
   assert rr.value.status==200
-  expect(q.locator('#team-status')).to_contain_text('Your role: viewer');expect(q.locator('#team-ws-select')).to_have_value(other)
+  expect(q.locator('#team-status')).to_contain_text('Your role: Viewer');expect(q.locator('#team-ws-select')).to_have_value(other)
   q.goto(link3)
   with q.expect_response(lambda r:r.url.endswith('/accept')) as rr:q.get_by_role('button',name='Join workspace').click()
   assert rr.value.status==400

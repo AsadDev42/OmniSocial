@@ -97,6 +97,27 @@ with sync_playwright() as pw:
         row_after = page.evaluate("id=>JSON.parse(localStorage.getItem('sm-posts')).find(post=>post.id===id)", row_before['id'])
         assert row_after['text'] == caption + ' edited'
         assert row_after['media_items'] == row_before['media_items'], (row_after, row_before)
+        # Editing a queued post must not displace a different unsaved carousel.
+        loc(f'{nav} [data-s="composer"]').click()
+        loc('#p-text').fill('Independent draft, keep original slide order')
+        loc('#p-type').select_option('carousel')
+        loc('#p-carousel-files').set_input_files([image('separate-a.png', 'green'), image('separate-b.png', 'white')])
+        expect(loc('#carousel-strip [data-slide-select]')).to_have_count(2)
+        loc('#carousel-strip [data-slide-select]').nth(1).click()
+        loc(f'{nav} [data-s="queue"]').click()
+        card.get_by_role('button', name='Edit', exact=True).click()
+        expect(loc('#carousel-strip [data-slide-select]').nth(0)).to_have_attribute('aria-label', 'Preview slide 1 of 2: first.png')
+        loc('#cancel-edit').click()
+        expect(loc('#p-text')).to_have_value('Independent draft, keep original slide order')
+        expect(loc('#carousel-strip [data-slide-select]')).to_have_count(2)
+        expect(loc('#carousel-strip [data-slide-select]').nth(1)).to_have_attribute('aria-label', 'Preview slide 2 of 2: separate-b.png')
+        with page.expect_download() as restored:
+            loc('#media-download-original').click()
+        assert Path(restored.value.path()).read_bytes() == image('separate-b.png', 'white')['buffer']
+        page.reload(wait_until='load')
+        expect(loc('#carousel-strip [data-slide-select]')).to_have_count(2)
+        expect(loc('#carousel-strip [data-slide-select]').nth(0)).to_have_attribute('aria-label', 'Preview slide 1 of 2: separate-a.png')
+        print(width, 'queued Edit/cancel restores the independent carousel and original bytes after reload',flush=True)
         # Reducing one copy to one slide must not leave the old carousel strip or
         # mutate the separate destination's post.
         loc(f'{nav} [data-s="queue"]').click()
@@ -106,6 +127,9 @@ with sync_playwright() as pw:
         loc('#add-post-btn').click()
         expect(loc('#toast')).to_contain_text('Post updated')
         page.reload(wait_until='load')
+        loc(f'{nav} [data-s="composer"]').click()
+        expect(loc('#p-text')).to_have_value('Independent draft, keep original slide order')
+        expect(loc('#carousel-strip [data-slide-select]').nth(1)).to_have_attribute('aria-label', 'Preview slide 2 of 2: separate-b.png')
         loc(f'{nav} [data-s="queue"]').click()
         expect(card).not_to_contain_text('2 carousel slides')
         expect(card.get_by_text('Open carousel media', exact=False)).to_have_count(0)

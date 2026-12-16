@@ -154,7 +154,7 @@ test('Cycle29 736-743: tool draft had, account, slot, stats', () => {
     'number baghair stats record nahi banta');
   assert.ok(appJs.includes('validHandle29'), 'handle jaanch hai');
   assert.ok(appJs.includes('cleanSlots29'), 'queue slot saaf hotay hain');
-  assert.ok(appJs.includes('connected=sanitizeConnected(newConnected)'),
+  assert.ok(appJs.includes('serverMarks:sanitizeConnected(serverMarks)'),
     'pull connected saaf hota hai');
   const site = fs.readFileSync(path.join(root, 'website/website.js'), 'utf8');
   assert.ok(site.includes('Cycle 29 (737)'), 'website caption had hai');

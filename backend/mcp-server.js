@@ -5,6 +5,7 @@ const { parseTweet } = require('./vendor/x-text.js');
 // Chalao: node mcp-server.js   (OMNI_USER_ID env se user select hota hai, default 1)
 require('./src/load-env').loadEnv(); // Cycle 12 (327): .env ka DATABASE_PATH/OMNI_USER_ID yahan bhi lagta hai
 const { openDb } = require('./src/db');
+const { hasCarouselReferences, CONFLICT: CAROUSEL_CONFLICT } = require('./src/carousel-references');
 const { karachiToday, POST_TIMEZONES, zonedToday, postDueKarachi, karachiNowString, effectiveText } = require('./src/scheduler'); // Cycle 32 (807) // Cycle 15 (399) + Cycle 27 (692)
 
 const db = openDb();
@@ -609,6 +610,7 @@ function callTool(name, args = {}) {
           throw new Error('Posted post wapis lana admin ya owner karega');
         }
       } else if (existing.user_id !== USER_ID) throw new Error('Post nahi mili');
+      if (['ready', 'posted'].includes(status) && hasCarouselReferences(db, id)) throw new Error(CAROUSEL_CONFLICT);
       if (status === 'ready' && !existing.date) throw new Error('Ready post ke liye pehle date lagao');
       let variantText = '';
       try { const vv = JSON.parse(existing.variants || '{}') || {};
@@ -646,7 +648,9 @@ function callTool(name, args = {}) {
           throw new Error('Ye post delete karne ki ijazat nahi hai');
         }
       } else if (existing.user_id !== USER_ID) throw new Error('Post nahi mili');
-      db.prepare('DELETE FROM posts WHERE id = ?').run(id);
+      const deleted = db.prepare(`DELETE FROM posts WHERE id = ? AND NOT EXISTS (
+        SELECT 1 FROM post_carousel_references WHERE post_id = posts.id AND references_json <> '[]')`).run(id);
+      if (!deleted.changes) throw new Error(CAROUSEL_CONFLICT);
       if (!existing.workspace_id) bumpSync(existing.user_id);
       return { ok: true };
     }

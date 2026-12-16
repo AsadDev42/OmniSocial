@@ -23,6 +23,7 @@
 
   let slides = []; // [{ id, assetId, name, src, thumbSrc, blobUrl, kind, mime, size, width, height, duration, storage }]
   let activeIdx = 0;
+  let draftRestoreGeneration = 0;
 
   let dbPromise = null;
   let opfsSupported = null;
@@ -1006,7 +1007,7 @@
   }
 
   async function persistDraftSlides() {
-    if (isEditingQueuedPost()) return;
+    if (isEditingQueuedPost() || $("p-workspace")?.value) return;
     if (!slides.length) {
       await idbDelete(STORE_DRAFTS, DRAFT_SLIDES_KEY);
       return;
@@ -1058,12 +1059,15 @@
   }
 
   async function restoreDraftSlides() {
-    if (isEditingQueuedPost() || slides.length) return;
+    if (isEditingQueuedPost() || slides.length || $("p-workspace")?.value) return;
+    const generation = draftRestoreGeneration;
     const mediaInput = $("p-media");
     if (mediaInput && mediaInput.value.trim()) return;
     const saved = await idbGet(STORE_DRAFTS, DRAFT_SLIDES_KEY);
     if (!saved || !Array.isArray(saved.items) || !saved.items.length) return;
-    if (isEditingQueuedPost() || slides.length || (mediaInput && mediaInput.value.trim())) return;
+    const stillCurrent = () => generation === draftRestoreGeneration && !isEditingQueuedPost()
+      && !slides.length && !$("p-workspace")?.value && !(mediaInput && mediaInput.value.trim());
+    if (!stillCurrent()) return;
 
     const restored = [];
     for (const raw of saved.items.slice(0, MAX_SLIDES)) {
@@ -1088,7 +1092,7 @@
         storage: raw.storage || (raw.assetId ? "idb" : "")
       });
     }
-    if (!restored.length) return;
+    if (!restored.length || !stillCurrent()) return;
     slides = restored;
     activeIdx = Math.min(Math.max(0, Number(saved.activeIdx) || 0), slides.length - 1);
     if (mediaInput) mediaInput.value = slides[0].src;
@@ -1256,6 +1260,7 @@
   }
 
   async function addFiles(fileList, append = false) {
+    if ($("composer-media-field")?.classList.contains("team-carousel-media")) return;
     const files = [...(fileList || [])];
     if (!files.length) return;
     const mediaInput = $("p-media");
@@ -3695,6 +3700,7 @@
   window.OmniComposerMedia = {
     getItems: () => slides.map(serializeSlideLight),
     setItems: items => {
+      draftRestoreGeneration++;
       slides = Array.isArray(items)
         ? items.filter(x => x && typeof x.src === "string" && x.src).slice(0, MAX_SLIDES).map((x, i) => ({
             id: x.id || uid(),
@@ -3719,6 +3725,7 @@
       scheduleGridRefresh();
     },
     syncSingle: (src, name) => {
+      draftRestoreGeneration++;
       if (!src) {
         slides = [];
         activeIdx = 0;
@@ -3742,13 +3749,21 @@
       if (slides.length) void hydrateSlideBinaries(slides);
       scheduleGridRefresh();
     },
-    clear: () => {
+    captureDraftState: () => ({items:slides.map(serializeSlideLight),activeIdx}),
+    restoreDraftState: state => {
+      if ($("p-workspace")?.value || isEditingQueuedPost() || !state?.items?.length) return;
+      window.OmniComposerMedia.setItems(state.items);
+      activeIdx = Math.min(Math.max(0, Number(state.activeIdx) || 0), slides.length - 1);
+      syncPrimaryMedia();
+    },
+    clear: ({keepDraftSlides=false}={}) => {
+      draftRestoreGeneration++;
       slides = [];
       activeIdx = 0;
       renderCarouselStrip();
       const dlBtn = $("media-download-original");
       if (dlBtn) dlBtn.hidden = true;
-      if (!isEditingQueuedPost()) void idbDelete(STORE_DRAFTS, DRAFT_SLIDES_KEY);
+      if (!keepDraftSlides && !isEditingQueuedPost() && !$("p-workspace")?.value) void idbDelete(STORE_DRAFTS, DRAFT_SLIDES_KEY);
       scheduleGridRefresh();
     },
     activeSlide: () => slides.length ? { item: slides[activeIdx] || slides[0], index: activeIdx, total: slides.length } : null,

@@ -1,3 +1,5 @@
+const { hasCarouselReferences } = require('./carousel-references');
+
 /* Repeat drafts are scoped to the source workspace or to the source owner.
    The worker and the explicit action share the same duplicate check. */
 function normalizedHandle(value) {
@@ -26,6 +28,10 @@ function saveRepeatDraft(db, source, { today, author, days, expectedDate }) {
   const owner = workspace || source.user_id;
   db.exec('BEGIN IMMEDIATE');
   try {
+    if (hasCarouselReferences(db, source.id)) {
+      db.exec('COMMIT');
+      return { reason:'carousel' };
+    }
     const existing = db.prepare(`SELECT * FROM posts WHERE ${where}
       AND date = ? AND platform = ? AND id != ? ORDER BY id`)
       .all(owner,date,source.platform,source.id).find(p=>sameContent(p,source));

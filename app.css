@@ -1070,6 +1070,16 @@ h1,.pagetitle,.sectitle{font-weight:var(--weight-medium)}
 
 .queue-carousel-assets { overflow-wrap: anywhere; padding-inline-start: var(--space-5, 20px); }
 .queue-carousel-assets li + li { margin-block-start: var(--space-1, 4px); }
+.team-carousel-preview { margin-block: var(--space-2); }
+.team-carousel-preview img { display: block; max-inline-size: 100%; max-block-size: 220px; object-fit: contain; border-radius: var(--radius-control); }
+
+/* Shared Carousel originals are attached in the saved Queue draft, not the local picker. */
+.team-carousel-media .media-dropzone-head,
+.team-carousel-media #p-media-file,
+.team-carousel-media #composer-media-quota,
+.team-carousel-media #media-lib-tray,
+.team-carousel-media #composer-ig-grid-panel { display: none; }
+.team-carousel-media .media-dropzone:not(:has(.carousel-strip:not([hidden]))) { display: none; }
 
 .csv-review {margin-block:var(--space-3); min-width:0}
 .csv-review h3 {font-size:var(--text-md);margin-bottom:var(--space-2)}

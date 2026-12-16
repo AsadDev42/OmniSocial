@@ -58,7 +58,10 @@ test('WhatsApp read gateway binds login, role, workspace, installation and respo
     const listed = await rpc(inbox + '?url=https://ignored.invalid', users.editor.token);
     assert.equal(listed.status, 200);
     assert.equal(listed.headers.get('cache-control'), 'no-store');
-    assert.deepEqual(await listed.json(), { conversations: [{ id: 'thread-1', displayName: 'Fixture' }] });
+    const list = await listed.json();
+    assert.deepEqual(list.conversations, [{ id: 'thread-1', displayName: 'Fixture' }]);
+    assert.equal(list.assignees.filter(m => m.isMe).length, 1);
+    assert.ok(list.assignees.every(m => Object.keys(m).sort().join(',') === 'id,isMe,label'));
     assert.equal(calls[0][0], 'https://companion.invalid/internal/omni-inbox/conversations');
     assert.equal(calls[0][1].headers.Authorization, 'Bearer ' + key);
     assert.equal(calls[0][1].headers['X-Omni-Installation-Id'], 'fixture-installation');
@@ -111,7 +114,7 @@ test('WhatsApp write gateway enforces roles on assign, human takeover, and reply
     ...(body !== undefined ? { body: JSON.stringify(body) } : {})
   });
   try {
-    const owner = await (await rpc('auth/register', null, { email: 'owner-w@example.invalid', password: 'Synthetic-Password-41' })).json();
+    const owner = await (await rpc('auth/register', null, { email: 'owner-w@example.invalid', name: 'Ayesha', password: 'Synthetic-Password-41' })).json();
     const viewer = await (await rpc('auth/register', null, { email: 'viewer-w@example.invalid', password: 'Synthetic-Password-41' })).json();
     const inv = await (await rpc('workspaces/1/invite', owner.token, { email: 'viewer-w@example.invalid', role: 'viewer' })).json();
     await rpc('workspaces/1/accept', viewer.token, { token: inv.invite_token });
@@ -119,7 +122,8 @@ test('WhatsApp write gateway enforces roles on assign, human takeover, and reply
     assert.equal((await rpc(base + '/assign', viewer.token, { assignee: 'Ali' })).status, 403);
     assert.equal((await rpc(base + '/takeover', viewer.token, { paused: true })).status, 403);
     assert.equal((await rpc(base + '/reply', viewer.token, { body: 'Hi' })).status, 403);
-    const assigned = await rpc(base + '/assign', owner.token, { assignee: 'Ayesha' });
+    const ownEntry = (await (await rpc('workspaces/1/whatsapp/inbox', owner.token)).json()).assignees.find(m => m.isMe);
+    const assigned = await rpc(base + '/assign', owner.token, { memberId: ownEntry.id });
     assert.equal(assigned.status, 200);
     assert.equal((await assigned.json()).assignee, 'Ayesha');
     const paused = await rpc(base + '/takeover', owner.token, { paused: true });
@@ -211,12 +215,11 @@ test('WhatsApp takeover forwards botMuted to companion, handles 404/405/offline 
       }
     }
 
-    // Before any thread meta exists, GET /inbox keeps exact deepEqual shape with no extra keys
+    // The roster does not change the shape of conversation rows without metadata
     const initialList = await rpc('workspaces/1/whatsapp/inbox', users.owner.token);
     assert.equal(initialList.status, 200);
-    assert.deepEqual(await initialList.json(), {
-      conversations: [{ id: 'thread-sync', displayName: 'Sync Client', botMuted: false }],
-    });
+    assert.deepEqual((await initialList.json()).conversations,
+      [{ id: 'thread-sync', displayName: 'Sync Client', botMuted: false }]);
 
     const base = 'workspaces/1/whatsapp/inbox/thread-sync/takeover';
 
