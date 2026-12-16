@@ -431,34 +431,15 @@
   font-variant-numeric:tabular-nums;
 }
 
-/* Quick Add Account bar on Social accounts */
-.quick-account-band{
-  margin-bottom:var(--space-4);
-}
-.quick-account-grid{
+/* Add account reuses the local-assignee dialog and form shell. */
+.account-editor-fields{
   display:grid;
-  grid-template-columns:repeat(6,minmax(0,1fr));
   gap:var(--space-3);
-  align-items:end;
+  min-inline-size:0;
 }
-.quick-account-grid > div{min-inline-size:0}
-.quick-account-grid > div:nth-child(1){grid-column:span 2}
-.quick-account-grid > div:nth-child(2){grid-column:span 2}
-.quick-account-grid > div:nth-child(3){grid-column:span 2}
-.quick-account-actions{
-  grid-column:1 / -1;
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:var(--space-3);
-  flex-wrap:wrap;
-}
-@media(max-width:720px){
-  .quick-account-grid{grid-template-columns:minmax(0,1fr)}
-  .quick-account-grid > div:nth-child(1),
-  .quick-account-grid > div:nth-child(2),
-  .quick-account-grid > div:nth-child(3){grid-column:1 / -1}
-}
+.account-editor-fields :is(input,select){inline-size:100%}
+.account-editor .sectitle,.account-editor p{margin:0}
+#qa-clear-samples:not([hidden]){margin-block-end:var(--space-3)}
 
 /* ---- Shared Module Primitives (Contacts, WhatsApp Write, Competitors, Sites, Campaigns) ---- */
 .mod-tabs{

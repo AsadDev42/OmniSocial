@@ -281,6 +281,18 @@ const _debTimers={};function debouncedRender(fn){clearTimeout(_debTimers[fn]);_d
 const PERSONAL_IDEAS_KEY="sm-ideas";
 const STORAGE_DATA_KEYS=[PERSONAL_IDEAS_KEY,"sm-posts","sm-outreach","sm-outreach-opt-outs","sm-stats","sm-bio","sm-notes","sm-connected","sm-custom","sm-media","sm-inbox","sm-employees","sm-assign","sm-accounts-list"];
 let storageRecoveryPending=false,storageReadBlocked=false,storageRecovered=false;
+// Full browser account records this tab has actually loaded or saved, not
+// merely the latest value in another tab when the editor was opened.
+let browserAccountListBase;
+function writeBrowserAccountList(rows,expected=browserAccountListBase){
+  const key="sm-accounts-list";
+  if(expected!==browserAccountListBase||localStorage.getItem(key)!==browserAccountListBase)return false;
+  if(storageRecoveryPending||unreadableStorage.has(key))throw new Error("Account storage is not readable");
+  const raw=JSON.stringify(rows);
+  localStorage.setItem(key,raw);
+  browserAccountListBase=raw;
+  return true;
+}
 const unreadableStorage=new Set();
 const STORAGE_MAP_KEYS=new Set(["sm-notes","sm-connected","sm-assign"]);
 function updateStorageNotice(){
@@ -303,9 +315,10 @@ function storageError(error){
 }
 const persistedValue=(key,value)=>key==="sm-posts"&&Array.isArray(value)?value.filter(p=>!p?.workspace_id&&!p?.workspace_name):value;
 const store={
-  get(k,d){
+  get(k,d,observe){
     let raw;
     try{raw=localStorage.getItem(k);}catch{storageReadBlocked=true;return d;}
+    observe?.(raw);
     try{
       if(raw===null)return d;
       const value=JSON.parse(raw);
@@ -1090,6 +1103,7 @@ function openSection(name,{mode="push",scroll=true,queueScope=null,accountScope=
   const b=[...document.querySelectorAll("#nav button[data-s]")].find(x=>x.dataset.s===name);
   if(!b&&name!=="settings")return; /* Cycle 12 (339): never use user input as a selector. */
   closeInviteCopyRecovery();
+  if(name!=="accounts")document.getElementById("account-add-dialog")?.close();
   const page=needsWorkspaceSetup(name)?"entry":name;
   if(currentSection==="inbox"&&page!=="inbox")inboxCaptureVisit++;
   paintRouteLocks();
@@ -8161,7 +8175,10 @@ async function backendPullInner(){
     // mein save ho jaye. Pehle save fail honay par bhi naya version
     // lag jata tha aur agla push puranay local data se server ka
     // naya data ura deta tha, 409 bhi nahi ata tha.
-    if(restoredAccounts)PLATFORMS.splice(0,PLATFORMS.length,...restoredAccounts.list);
+    if(restoredAccounts){
+      PLATFORMS.splice(0,PLATFORMS.length,...restoredAccounts.list);
+      browserAccountListBase=JSON.stringify(restoredAccounts.list);
+    }
     const draft=preEditDraft,activeEdit=editId;
     if(activeEdit&&hasPosts&&localPosts.some(p=>p.id===activeEdit)){
       resetEditUI();restoreStashOrClear(draft);
@@ -9134,7 +9151,7 @@ async function applyTryIt(){
       PLATFORMS[+i].user=v.user.trim();}});
   // Poori accounts list save hoti hai taake delete/edit/add reload par
   // waisa hi rahe, index walay puranay record idhar udhar na hon.
-  try{const savedList=store.get("sm-accounts-list",null);
+  try{const savedList=store.get("sm-accounts-list",null,raw=>{browserAccountListBase=raw;});
     if(Array.isArray(savedList)&&savedList.length<=100){
       const seenAcc=new Set(); /* Cycle 29 (742) */
       const cleanList=savedList.filter(c=>c&&typeof c.name==="string"&&typeof c.user==="string"
@@ -9149,7 +9166,12 @@ async function applyTryIt(){
   const cleanSlots29=v=>{const out=Array.isArray(v)?[...new Set(v.map(t=>normTime(t)).filter(Boolean))].sort().slice(0,24):[]; /* Cycle 38 (935) */
     return out.length?out:["09:00","13:00","19:00"];};
   const accountRecords=accounts=>accounts.map(p=>({name:p.name,user:p.user,url:p.url||"",color:p.color||"#888"}));
-  const persistAccounts=()=>store.set("sm-accounts-list",accountRecords(PLATFORMS));
+  const persistAccounts=()=>{
+    const rows=accountRecords(PLATFORMS);
+    if(!store.set("sm-accounts-list",rows))return false;
+    browserAccountListBase=JSON.stringify(rows);
+    return true;
+  };
   const accountStorageSnapshot=()=>["sm-accounts-list","sm-custom-accounts"].map(key=>localStorage.getItem(key));
   document.addEventListener("click",async e=>{
     const db=e.target.closest("[data-delete-account]");
@@ -9209,7 +9231,7 @@ async function applyTryIt(){
         return toast("Could not save the account. The previous name was restored.");}
       overrides[i]={name:p.name,user:p.user};store.set("sm-account-overrides",overrides);
       renderAccounts();renderConnect();refreshAccountDropdowns();toast("Account updated.");return;}
-    const addAccount=e.target.closest("#add-account-btn,#composer-add-account,#in-add-account");
+    const addAccount=e.target.closest("#composer-add-account,#in-add-account");
     if(addAccount){
       const fromComposer=addAccount.id==="composer-add-account",fromInbox=addAccount.id==="in-add-account";
       const inboxCapture=fromInbox?inboxCaptureSnapshot():null;
@@ -9275,7 +9297,7 @@ async function applyTryIt(){
       const savedCustom=fromInbox?inboxCustomAccounts:Array.isArray(customAccounts)?customAccounts:[];
       savedCustom.push(acc);store.set("sm-custom-accounts",savedCustom);
       if(fromInbox&&Array.isArray(customAccounts))customAccounts.splice(0,customAccounts.length,...savedCustom);
-      if(fromInbox||fromComposer)renderAccounts();else revealSavedAccount();
+      renderAccounts();
       renderConnect();refreshAccountDropdowns();
       if(fromInbox){
         const select=document.getElementById("in-account");
@@ -9289,7 +9311,7 @@ async function applyTryIt(){
         saveComposerDraft();
         document.getElementById("p-account").focus();
       }
-      toast(fromComposer?"Account saved and selected for this post. It is not connected to a provider.":"Account saved. Use Connections to link it to a provider.");return;}
+      toast("Account saved and selected for this post. It is not connected to a provider.");return;}
     if(e.target.closest("#nav-settings")){openSettings();return;}
     if(e.target.id==="reset-data-btn"){
       if(!(await askConfirm("Clear all local posts, outreach and analytics records? Export a backup first if you need one.")))return;

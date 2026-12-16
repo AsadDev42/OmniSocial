@@ -37,6 +37,7 @@ with sync_playwright() as p:
         pg.get_by_role("button", name="Use local planner", exact=True).click()
         pg.goto(base + "#accounts")
         expect(pg.locator("#accounts-list")).to_contain_text("No accounts yet")
+        pg.locator("#add-account-btn").click()
         pg.locator("#qa-platform").select_option("Instagram")
         pg.locator("#qa-handle").fill("@fixture_revamp")
         pg.get_by_role("button", name="Save account", exact=True).click()
