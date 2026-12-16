@@ -340,7 +340,13 @@ const PLATFORM_ALIASES={instagram:"Instagram",ig:"Instagram",insta:"Instagram",l
 const resolvePlatform=v=>{const dom39={"instagram.com":"instagram","facebook.com":"facebook","fb.com":"fb","linkedin.com":"linkedin","youtube.com":"youtube","youtu.be":"youtube","tiktok.com":"tiktok","x.com":"x","twitter.com":"twitter","threads.net":"threads","pinterest.com":"pinterest","snapchat.com":"snapchat","whatsapp.com":"whatsapp","telegram.org":"telegram","t.me":"telegram","discord.com":"discord","reddit.com":"reddit","bsky.app":"bluesky","mastodon.social":"mastodon","tumblr.com":"tumblr"};let pre39=String(v||"").trim().toLowerCase().replace(/^@+/,"").replace(/\.+$/,"");pre39=pre39.replace(/^https?:\/\//,"").replace(/^www\./,"");if(Object.hasOwn(dom39,pre39.split("/")[0]))pre39=pre39.split("/")[0]; /* Cycle 40 (962) */if(Object.hasOwn(dom39,pre39))pre39=dom39[pre39];const k=pre39.replace(/[()]/g," ").replace(/[\s\-_/]+/g," ").trim(); /* Cycle 37 (898) + Cycle 38 (918) + Cycle 39 (940): @instagram, x.com */return (Object.hasOwn(PLATFORM_ALIASES,k)?PLATFORM_ALIASES[k]:null)||Object.keys(LIMITS).find(x=>x.toLowerCase().replace(/[()]/g," ").replace(/[\s\-_/]+/g," ").trim()===k)||null;}; /* Cycle 25 (654): constructor platform nahi hai */
 const normPlatform=v=>resolvePlatform(v)||"Instagram";
 let uidLast=0;
-const uid=()=>{const now=Date.now()*1000;uidLast=now>uidLast?now:uidLast+1;return uidLast;};
+// A new tab or a reload resets the counter, but not the IDs in browser storage.
+const reservedLocalIds=new Set();
+const uid=()=>{
+  uidLast=Math.max(Date.now()*1000,uidLast+1);
+  while(reservedLocalIds.delete(uidLast))uidLast++;
+  return uidLast;
+};
 const STATUS_LABEL={draft:"Draft",review:"In review",ready:"Ready",posted:"Posted"};
 const OUT_LABEL={sent:"Message sent",followup:"Follow-up 1",followup2:"Follow-up 2",replied:"Replied",closed:"Closed"};
 const OUT_ORDER=["sent","followup","followup2","replied","closed"];
@@ -554,7 +560,21 @@ const _arr=v=>Array.isArray(v)?v:[];
 /* Cycle 23 (613): import number asal number ya saaf decimal text ho.
    true/"0x10"/"1e3" chup chaap number nahi ban-tay. */
 const _num=v=>{if(typeof v==="number"&&Number.isFinite(v))return v;if(typeof v!=="string")return NaN;const t=v.trim().replace(/,/g,"").replace(/\s+/g,"");const m=/^(-?\d+(?:\.\d+)?)([kKmMbB])?$/.exec(t);if(!m)return NaN;return Number(m[1])*(m[2]?{k:1000,m:1000000,b:1000000000}[m[2].toLowerCase()]:1);}; /* Cycle 39 (946): 1,000 aur 12.5k bhi asal number hain */
-function dedupeIds(list){const seen=new Set();list.forEach(x=>{let id=numId(x.id);if(!id||seen.has(id))id=uid();x.id=id;seen.add(id);});return list;}
+function dedupeIds(list){
+  // Reserve the whole batch first: repairing a missing ID must not take a
+  // later row's valid ID. Do not move the counter up to an arbitrary import ID.
+  for(const row of list){
+    const id=numId(row.id);
+    if(id>uidLast)reservedLocalIds.add(id);
+  }
+  const seen=new Set();
+  for(const row of list){
+    const id=numId(row.id);
+    row.id=!id||seen.has(id)?uid():id;
+    seen.add(row.id);
+  }
+  return list;
+}
 // Preserve local carousel order and storage references without trusting raw URLs or fields.
 function localCarouselState(post){
   if(serverId(post.workspace_id)||serverId(post.server_id)||!Array.isArray(post.media_items))return {};

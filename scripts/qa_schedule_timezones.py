@@ -23,6 +23,11 @@ with sync_playwright() as pw:
   c=b.new_context(viewport={'width':w,'height':940},timezone_id='America/Los_Angeles',is_mobile=w==390,has_touch=w==390,service_workers='block')
   c.route('**/*',route)
   p=c.new_page();p.set_default_timeout(4500);p.clock.set_fixed_time(datetime(2026,2,1,12,tzinfo=timezone.utc));p.goto(base+'#composer',wait_until='load');L=p.locator
+  # New visitors deliberately start at setup without a hardcoded starter account.
+  if L('#entry-manual').is_visible():L('#entry-manual').click()
+  p.evaluate("localStorage.setItem('sm-accounts-list',JSON.stringify([{name:'Instagram',user:'@zone_fixture'}]))")
+  p.reload()
+  L('#p-account').select_option('@zone_fixture')
   for name,day,time,tz,iso in cases:
    L('#p-text').fill(name)
    L('#p-date').fill(day);L('#p-time').fill(time);L('#p-tz').select_option(tz);L('#p-status').select_option('ready')
@@ -40,6 +45,8 @@ with sync_playwright() as pw:
    expect(L('#p-text')).to_have_value('')
    expect(L('#ask-dialog')).not_to_be_visible()
    record=p.evaluate("name=>JSON.parse(localStorage.getItem('sm-posts')).find(x=>x.text===name)",name)
+   ids=p.evaluate("JSON.parse(localStorage.getItem('sm-posts')).map(x=>x.id)")
+   assert len(ids)==len(set(ids)),f"Duplicate ID after frozen-time reload: {ids}"
    assert [record.get('date'),record.get('time',''),record.get('timezone'),record.get('status')]==[day,time or '09:00',tz,'ready']
    due=p.evaluate("record=>new Date(postDueMs(record)).toISOString()",record)
    assert due==iso,(name,due)
@@ -69,11 +76,11 @@ with sync_playwright() as pw:
   c.close()
   c=b.new_context(viewport={'width':w,'height':940},timezone_id='America/Los_Angeles',is_mobile=w==390,has_touch=w==390,service_workers='block')
   c.route('**/*',route)
-  seed={'sm-posts':[dict(id=101,platform='Instagram',account='@pixel_2tech',status='ready',text='Already occupied absolute slot',date='2026-06-01',time='00:00',timezone='America/New_York')]}
+  seed={'sm-accounts-list':[dict(name='Instagram',user='@zone_fixture')],'sm-posts':[dict(id=101,platform='Instagram',account='@zone_fixture',status='ready',text='Already occupied absolute slot',date='2026-06-01',time='00:00',timezone='America/New_York')]}
   c.add_init_script('for(const [k,v] of Object.entries('+json.dumps(seed)+')) localStorage.setItem(k,JSON.stringify(v));')
   p=c.new_page();p.clock.set_fixed_time(datetime(2026,6,1,3,10,tzinfo=timezone.utc));p.goto(base+'#composer',wait_until='load')
   L=p.locator
-  L('#p-account').select_option('@pixel_2tech');L('#p-tz').select_option('Asia/Karachi')
+  L('#p-account').select_option('@zone_fixture');L('#p-tz').select_option('Asia/Karachi')
   L('#queue-slot-btn').click()
   expect(L('#p-date')).to_have_value('2026-06-01');expect(L('#p-time')).to_have_value('13:00')
   expect(L('#tz-hint')).to_contain_text('UTC+05:00')
