@@ -9154,7 +9154,8 @@ async function applyTryIt(){
     return !!s&&charCount(s)<=120&&!hasBadChars(s)&&!!normHandle(s)&&!invisibleHandle(s) /* Cycle 31 (775) */
       &&!/^(https?:|www\.)/i.test(s)&&!badHandleShape(s);}; /* Cycle 35 (868) + Cycle 37 (896/901) */
   window.validHandle29=validHandle29;
-  const overrides=store.get("sm-account-overrides",{});
+  let overridesBase;
+  let overrides=store.get("sm-account-overrides",{},raw=>{overridesBase=raw;});
   const customAccounts=store.get("sm-custom-accounts",[]);
   /* Cycle 15 (407): kharab/anjaan account record list aur sync
      dono nahi girata, sirf asal platform wala saaf record chalta hai */
@@ -9195,25 +9196,54 @@ async function applyTryIt(){
     return true;
   };
   const accountStorageSnapshot=()=>["sm-accounts-list","sm-custom-accounts"].map(key=>localStorage.getItem(key));
+  // Only the local account directory can mutate these indexed records. Compare
+  // the stored list to what this tab loaded, not to what happens to be saved now.
+  function accountMutationCurrent(i,account,expected,{checkNotes=false,checkMarks=false,checkOverrides=false}={}){
+    const mapsMatch=(key,current,normalize)=>{
+      const raw=localStorage.getItem(key),saved=raw===null?{}:JSON.parse(raw);
+      if(!saved||typeof saved!=="object"||Array.isArray(saved))throw new Error("Unreadable account metadata");
+      const actual=normalize(saved);
+      return Object.keys(actual).length===Object.keys(current).length
+        &&Object.entries(current).every(([k,v])=>Object.hasOwn(actual,k)&&actual[k]===v);
+    };
+    try{
+      if(checkOverrides&&(!overrides||typeof overrides!=="object"||Array.isArray(overrides)))
+        throw new Error("Unreadable account edit metadata");
+      if(currentSection==="accounts"&&PLATFORMS[i]===account&&expected===browserAccountListBase
+        &&localStorage.getItem("sm-accounts-list")===expected
+        &&(!checkNotes||mapsMatch("sm-notes",notes,sanitizeNotes))
+        &&(!checkMarks||mapsMatch("sm-connected",connected,sanitizeConnected))
+        &&(!checkOverrides||localStorage.getItem("sm-account-overrides")===overridesBase))return true;
+      toast("Saved accounts or their details changed. Reload Accounts before trying again.");
+    }catch{toast("Could not check saved account details. Nothing changed.");}
+    return false;
+  }
+  function saveAccountMutation(rows,details){
+    const records=accountRecords(rows);
+    if(!persistRows([["sm-accounts-list",records],...details]))return false;
+    browserAccountListBase=JSON.stringify(records);
+    return true;
+  }
   document.addEventListener("click",async e=>{
     const db=e.target.closest("[data-delete-account]");
-    if(db){const i=+db.dataset.deleteAccount,p=PLATFORMS[i];if(!p)return;
+    if(db){const i=+db.dataset.deleteAccount,p=PLATFORMS[i],expected=browserAccountListBase;
+      const affected={checkNotes:true,checkMarks:true};
+      if(!p||!accountMutationCurrent(i,p,expected,affected))return;
       if(!(await askConfirm("Remove "+p.name+" ("+accountDisplayName(p.user)+")? Existing posts and outreach keep this handle. Only the account list will change.")))return;
-      const oldNotes=notes,oldConnected=Object.assign({},connected);
-      const removed=PLATFORMS.splice(i,1)[0];
-      const newNotes={};Object.entries(notes).forEach(([k,v])=>{const idx=/^\d+$/.test(k)?+k:NaN; /* Cycle 35 (869): ghair-number note key delete par nahi urti */
+      if(!accountMutationCurrent(i,p,expected,affected))return;
+      // Cycle 35 (869): keep nonnumeric note keys; shift only indexed account notes.
+      const newNotes=Object.create(null);
+      Object.entries(notes).forEach(([k,v])=>{const idx=/^\d+$/.test(k)?+k:NaN;
         if(!Number.isInteger(idx))newNotes[k]=v;else if(idx<i)newNotes[idx]=v;else if(idx>i)newNotes[idx-1]=v;});
-      notes=newNotes;
-      delete connected[connKey(basePlatform(removed.name),removed.user)];
-      if(!persistAccounts()||!store.set("sm-notes",notes)||!store.set("sm-connected",connected)){
-        PLATFORMS.splice(i,0,removed);notes=oldNotes;connected=oldConnected;
-        persistAccounts();store.set("sm-notes",notes);store.set("sm-connected",connected);
-        renderAccounts();renderConnect();refreshAccountDropdowns();
-        return toast("Could not remove the account. Nothing changed.");}
+      const newMarks={...connected};
+      delete newMarks[connKey(basePlatform(p.name),p.user)];
+      if(!saveAccountMutation(PLATFORMS.filter((_,index)=>index!==i),[["sm-notes",newNotes],["sm-connected",newMarks]]))return;
+      PLATFORMS.splice(i,1);notes=newNotes;connected=newMarks;
       renderAccounts();renderConnect();refreshAccountDropdowns();renderNavCounts();
       toast("Account removed.");return;}
     const eb=e.target.closest("[data-edit-account]");
-    if(eb){const i=+eb.dataset.editAccount,p=PLATFORMS[i];if(!p)return;
+    if(eb){const i=+eb.dataset.editAccount,p=PLATFORMS[i],expected=browserAccountListBase;
+      if(!p||!accountMutationCurrent(i,p,expected,{checkOverrides:true}))return;
       const name=await askPrompt("Account name",p.name);if(name===null)return;
       const userRaw39=await askPrompt("Handle / username",isPlaceholderHandle(p.user)?"":p.user);if(userRaw39===null)return;
       const user=userRaw39.trim();
@@ -9232,26 +9262,25 @@ async function applyTryIt(){
       const suggestedUrl=sameIdentity?profileUrl(p):profileUrl({name:platName,user,url:""});
       const urlInput=await askPrompt("Exact HTTPS profile URL (optional)",suggestedUrl);
       if(urlInput===null)return;
-      if(PLATFORMS[i]!==p)return toast("This account no longer exists.");
+      if(!accountMutationCurrent(i,p,expected,{checkMarks:!sameIdentity,checkOverrides:true}))return;
       const webUrl=urlInput.trim()?safeUrl(urlInput):"";
       if(urlInput.trim()&&(!webUrl||!webUrl.startsWith("https:")||webUrl.length>500))
         return toast("Enter a full HTTPS profile URL, or leave it blank.");
       if(webUrl&&!profileMatchesHandle(platName,user,webUrl))return toast("The profile URL must match the selected platform and handle.");
-      const prevAcc={name:p.name,user:p.user,url:p.url};
-      const oldConnKey=connKey(platName,p.user),wasConnected=!!connected[oldConnKey];
-      p.name=name.trim().startsWith(platName)?name.trim():platName+" — "+name.trim();
-      p.user=user.trim();
-      p.url=webUrl;
-      /* Cycle 21 (571): connected nishaan naye handle par jata hai,
-         puranay handle par atka nahi rehta */
-      if(wasConnected){delete connected[oldConnKey];connected[connKey(platName,p.user)]=true;}
-      if(!persistAccounts()||!store.set("sm-connected",connected)){
-        Object.assign(p,prevAcc);
-        if(wasConnected){delete connected[connKey(platName,user.trim())];connected[oldConnKey]=true;}
-        persistAccounts();store.set("sm-connected",connected);
-        renderAccounts();renderConnect();refreshAccountDropdowns();
-        return toast("Could not save the account. The previous name was restored.");}
-      overrides[i]={name:p.name,user:p.user};store.set("sm-account-overrides",overrides);
+      const changed={...p,name:name.trim().startsWith(platName)?name.trim():platName+" — "+name.trim(),user,url:webUrl};
+      const previousKey=connKey(platName,p.user);
+      // Cycle 21 (571): move only this browser's local mark to the renamed handle.
+      let newMarks=connected;
+      if(!sameIdentity&&connected[previousKey]){
+        newMarks={...connected};delete newMarks[previousKey];newMarks[connKey(platName,user)]=true;
+      }
+      const override={name:changed.name,user:changed.user};
+      const newOverrides={...overrides,[i]:override};
+      const details=[["sm-account-overrides",newOverrides]];
+      if(newMarks!==connected)details.push(["sm-connected",newMarks]);
+      if(!saveAccountMutation(PLATFORMS.map((row,index)=>index===i?changed:row),details))return;
+      Object.assign(p,changed);connected=newMarks;
+      overrides=newOverrides;overridesBase=JSON.stringify(newOverrides);
       renderAccounts();renderConnect();refreshAccountDropdowns();toast("Account updated.");return;}
     const addAccount=e.target.closest("#composer-add-account,#in-add-account");
     if(addAccount){

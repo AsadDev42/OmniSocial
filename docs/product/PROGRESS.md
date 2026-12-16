@@ -1,5 +1,10 @@
 # OmniSocial progress
 
+## Dec 16: Keep an older Accounts tab from replacing newer data
+
+- Edit and Delete stop when another tab saved a newer account or a relevant note while the existing tab was open. Reload and review before retrying. A failed linked-note write rolls back rather than leaving a half-deleted account.
+- Browser tests include normal name/profile changes, local marks and legacy notes, and the 320/390/1440 two-tab recovery paths. No hosted or provider permissions are affected.
+
 ## Dec 16: Show a real post before asking a visitor to decide
 
 - Home starts with one Try a draft action and a more legible excerpt from the real Calendar. The working editor moved ahead of the link directory, about 795px earlier on the 390px test. Full screenshots remain under Enlarge.

@@ -1,0 +1,3 @@
+- [x] Reproduce the cross-tab lost row for Edit and Delete.
+- [x] Guard the exact mutation and preserve metadata in the existing browser transaction.
+- [x] Verify before-open and during-prompt conflicts at 320, 390, and 1440 and re-run normal account lifecycle.
