@@ -2133,16 +2133,18 @@ function switchComposerDraftScope(){
   renderNavCounts();
   if(draft)toast(target?"Workspace draft restored.":"Personal draft restored.");
 }
-function restoreStashOrClear(stash){
+function restoreStashOrClear(stash,{persist=true}={}){
   const restoreSlides=!stash?.workspace&&stash?.draftSlides?.items?.length;
   resetComposerSettings({keepDraftSlides:Boolean(restoreSlides)});
-  if(stash&&draftHasContent(stash)){
+  const hasStash=!!stash&&draftHasContent(stash);
+  if(!persist)try{sessionStorage.setItem(TEAM_DRAFT_ACTIVE_KEY,hasStash?String(stash.workspace||""):"")}catch{}
+  if(hasStash){
     applyComposerDraft(stash);
     if(restoreSlides)window.OmniComposerMedia?.restoreDraftState(stash.draftSlides);
-    saveComposerDraft();
+    if(persist)saveComposerDraft();
     return true;
   }
-  clearComposerDraftStorage();
+  if(persist)clearComposerDraftStorage();
   document.getElementById("p-text").value="";
   updateCount();renderPreview();paintDraftState();paintComposerReview();renderNavCounts();
   return false;
@@ -2453,11 +2455,14 @@ async function addPostInner(){
       const localData=Object.assign({},data,{server_id:saved.id,workspace_id:saved.workspace_id||null,
         workspace_name:wsObj?wsObj.name:(saved.workspace_id?data.workspace_name:""),assignee_member_id:serverId(saved.assignee_member_id)||null,
         author_id:serverId(saved.author_id)||editingPost?.author_id||sessionUserId,user_id:serverId(saved.user_id)||editingPost?.user_id||sessionUserId});
+      // A Team-only result changes the session view, not the Personal cache.
+      const affectsPersonal=!localData.workspace_id
+        ||!!(editingPost&&!editingPost.workspace_id&&!editingPost.workspace_name);
       let localPost=editingPost;
       if(editingPost)Object.assign(editingPost,localData);
       else{localPost=Object.assign({id:uid(),order:nextOrder()},localData);posts.push(localPost);}
-      const assigneeSaved=setAssignee(localPost.id,wsId?"":assigneeVal);
-      if(!store.set("sm-posts",posts)){
+      const assigneeSaved=!affectsPersonal||setAssignee(localPost.id,wsId?"":assigneeVal);
+      if(affectsPersonal&&!store.set("sm-posts",posts)){
         // Cycle 10 (286): server par save ho chuki post dobara dabane
         // par nayi nahi banti. Edit mode usi server post par rehta hai,
         // dobara save PUT hoga, duplicate POST nahi.
@@ -2468,7 +2473,7 @@ async function addPostInner(){
       if(!editId&&wsId)clearWorkspaceDraftStorage(wsId);
       const teamStash=preEditDraft||store.get("sm-composer-draft-v2",null);
       resetEditUI();
-      const teamRestored=restoreStashOrClear(teamStash);
+      const teamRestored=restoreStashOrClear(teamStash,{persist:affectsPersonal});
       renderPosts();renderDash();
       const reviewSaved=wsId&&data.status==="review";
       if(startTeamCarousel&&saveScope===personalSyncScope()&&currentSection==="composer"){
@@ -4173,7 +4178,7 @@ async function mergeTeamPosts(){
     }
     const d={posts:allServerPosts,total:mergeTotal};
     const wsName=id=>(workspaces.find(w=>w.id===id)||{}).name||"";
-    let changed=false;
+    let changed=false,personalChanged=false;
     const serverTeam=(d.posts||[]).filter(x=>x.workspace_id);
     const serverIds=new Set(serverTeam.map(x=>x.id));
     /* Cycle 13 (355): team post personal ho jaye to wo yahan se
@@ -4192,7 +4197,7 @@ async function mergeTeamPosts(){
           post_type:x.post_type||"post",timezone:x.timezone||"Asia/Karachi",
           history:parseJsonEarly(x.history,[]),variants:parseJsonEarly(x.variants,{}),
           result_reach:+x.result_reach||0,result_saves:+x.result_saves||0,result_clicks:+x.result_clicks||0}); /* Cycle 15 (399) */
-        changed=true;
+        changed=personalChanged=true;
       }
     });
     // Cycle 9 (261): server se delete hui team post yahan pari rehti thi
@@ -4218,12 +4223,13 @@ async function mergeTeamPosts(){
       const existing=posts.find(p=>p.server_id===x.id);
       if(existing){
         const before=JSON.stringify(existing);
+        const wasPersonal=!existing.workspace_id&&!existing.workspace_name;
         Object.assign(existing,local);
-        if(JSON.stringify(existing)!==before)changed=true;
+        if(JSON.stringify(existing)!==before){changed=true;personalChanged||=wasPersonal;}
       }
       else{posts.push(Object.assign({id:uid()},local));changed=true;}
     });
-    if(changed)store.set("sm-posts",posts); // Persists only Personal posts; shared content stays in session memory.
+    if(personalChanged)store.set("sm-posts",posts); // Only scope transitions affect the Personal cache.
     if(changed||document.getElementById("s-queue").classList.contains("active")){renderPosts();renderDash();}
     if(changed&&document.getElementById("s-calendar").classList.contains("active"))preserveFocus(renderCal);
   }catch(e){/* team posts na ayen to local queue waisi hi chalti hai */}
