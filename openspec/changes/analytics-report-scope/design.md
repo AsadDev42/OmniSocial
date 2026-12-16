@@ -1,0 +1,4 @@
+## Decisions
+Use the established normalized platform/account key, keeping the empty-handle platform aggregate distinct from all accounts. The current search and platform limit comparison candidates. The selected account additionally narrows the report and CSV; only an explicit switch or reset broadens a focused view. Never infer identity from partial handle text. Totals use one latest observation per account, excluding overlapping aggregates. Raw CSV includes all matching observations. Last known out-of-period data is context only. Future corrections are a distinct repair workflow.
+
+Use native labeled controls, the studio theme, a compact summary, an inspectable chart, and a named account comparison. Changing report filters does not mutate records or replace a pending edit. Provider refresh retains its existing authorization and account-wide semantics.
