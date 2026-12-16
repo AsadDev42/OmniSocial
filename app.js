@@ -1561,8 +1561,136 @@ function applyInviteHash(){
   toast("Invitation details are ready. Use the intended email and select Join workspace.");
   return true;
 }
+// First-party browser link intake. Fragment parameters do not travel in HTTP.
+function webpageDraftSource(raw,titleRaw=""){
+  const source=raw.trim(),title=titleRaw.trim();
+  if(source.length>1200||title.length>160||hasBadChars(source+title)
+    ||/[\s\\<>]/.test(source)||/[\r\n\t]/.test(title)||!/^https:\/\/[^/]/i.test(source))return null;
+  try{
+    const parsed=new URL(source),host=parsed.hostname;
+    if(parsed.protocol!=="https:"||parsed.username||parsed.password||parsed.port
+      ||!/^[a-z0-9][a-z0-9.-]*\.[a-z][a-z0-9-]*$/i.test(host.replace(/\.$/,""))
+      ||/\.(local|localhost|internal|lan|home|test)$/i.test(host.replace(/\.$/,""))
+      ||[...parsed.searchParams.keys()].some(key=>/^(x-(amz|goog)-|.*(token|password|secret|signature)|api[-_]?key$|code$|sig$|session$|ticket$|auth$)/i.test(key)))return null;
+    return {source,title,caption:title?title+"\n"+source:source};
+  }catch{return null;}
+}
+function webpageDraftBlock(){
+  try{
+    const session=JSON.parse(localStorage.getItem("sm-backend")||"null");
+    if(backend.token||session?.token||localOwnerScope())return "Use a separate browser profile in local mode to start from this link. The current sign-in or browser data will not change.";
+    if(storageRecoveryPending||personalDraftConflict||readPersonalDraftRaw()!==personalDraftBase)
+      return "Your browser draft changed. Reload Compose and review it before trying again.";
+    if(editId||addPostBusy||document.getElementById("p-workspace").value||window.__pendingDraft
+      ||readPersonalDraftRaw()||localStorage.getItem("sm-composer-draft")||draftHasContent(collectComposerDraft())
+      ||window.OmniComposerMedia?.getItems?.().length||waitForDeviceAttachment())
+      return "Your current draft or edit is still open. Save it to Queue or finish editing before starting a new draft.";
+    return "";
+  }catch{return "Browser storage could not be checked. Your current data will not change.";}
+}
+let webpageDraftVisit=0;
+async function reviewWebpageDraft(offer,visit){
+  const panel=document.createElement("div");
+  const summary=document.createElement("label"),value=document.createElement("textarea");
+  summary.className="flabel";summary.textContent="Webpage title and source";value.readOnly=true;value.rows=3;
+  value.dir="auto";value.value=offer.caption;summary.append(value);
+  const copy=document.createElement("button");
+  copy.type="button";copy.className="ghost";copy.textContent="Copy text and link";
+  copy.addEventListener("click",()=>copyText(offer.caption,"Webpage text copied.",null,value));
+  const feedback=document.createElement("p");feedback.className="hintline";feedback.setAttribute("role","status");
+  panel.append(summary,copy,feedback);
+  const route=location.href,scope=personalBrowserMutationScope();
+  const blocked=webpageDraftBlock();
+  let saved;
+  feedback.textContent=blocked||"Only this title and link will enter a Personal draft. Nothing is fetched, scheduled or sent.";
+  await askConfirm("Review this webpage for Compose",{details:panel,safeDefault:true,
+    okLabel:blocked?"Close":"Start Personal draft",beforeAccept:()=>{
+      if(blocked)return true;
+      if(visit!==webpageDraftVisit||route!==location.href||!scope||scope!==personalBrowserMutationScope()){
+        feedback.textContent="This page or browser session changed. No draft was created.";return false;
+      }
+      const current=webpageDraftBlock();
+      if(current){feedback.textContent=current;return false;}
+      try{
+        if(needsWorkspaceSetup("composer")&&!chooseManualPublishing()){
+          feedback.textContent="Browser storage is unavailable. Copy the link or allow storage and try again.";return false;
+        }
+        const draft=safeBackupDraft({platform:document.getElementById("p-platform").value,text:offer.caption,
+          tz:document.getElementById("p-tz").value,status:"draft"});
+        if(!draft){feedback.textContent="Choose a valid platform in Compose before trying again.";return false;}
+        const savedAt=Date.now(),raw=JSON.stringify({...draft,savedAt});
+        localStorage.setItem(PERSONAL_DRAFT_KEY,raw);
+        personalDraftBase=raw;draftSavedAt=savedAt;draftSaveFault=false;composerChangedOnPage=true;
+        saved=draft;
+        return true;
+      }catch{
+        feedback.textContent="Could not save the draft in this browser. The link is still here to copy.";return false;
+      }
+    }});
+  if(!saved)return;
+  openSection("composer",{mode:"replace"});
+  applyComposerDraft(saved);
+  const recipient=document.getElementById("p-account");
+  if([...recipient.options].some(o=>o.value===""))recipient.value="";
+  document.getElementById("p-text").focus();renderNavCounts();paintComposerReview();renderPreview();
+  toast("Personal draft opened with the source link. Nothing was queued or sent.");
+}
+function applyWebpageDraftHash(){
+  const prefix="#composer?web_link=";
+  if(!location.hash.startsWith(prefix))return false;
+  const visit=++webpageDraftVisit;
+  const q=location.hash.length<=7000?new URLSearchParams(location.hash.slice("#composer?".length)):null;
+  const offer=q&&q.getAll("web_link").length===1&&q.getAll("web_title").length<=1
+    &&[...q.keys()].every(key=>key==="web_link"||key==="web_title")
+    ?webpageDraftSource(q.get("web_link")||"",q.get("web_title")||""):null;
+  openSection("composer",{mode:"replace"});
+  if(offer)void reviewWebpageDraft(offer,visit);
+  else toast("Use a public HTTPS webpage link without sign-in credentials or access parameters.");
+  return true;
+}
+function mountWebpageDraftTool(){
+  const toolbar=document.getElementById("lib-search").closest(".toolbar");
+  const tool=document.createElement("details");tool.id="webpage-draft-tool";tool.className="workspace-form-band";
+  tool.innerHTML=`<summary>Webpage draft link</summary>
+    <p class="sub mt2">Make a link that opens a webpage title and URL for review in Personal Compose. Anyone with the preview link can read what you type here. Use only a public page.</p>
+    <form novalidate>
+      <label class="flabel" for="webpage-source">Public HTTPS webpage</label>
+      <input id="webpage-source" type="url" placeholder="https://example.com/article" maxlength="1200" autocomplete="off" spellcheck="false">
+      <label class="flabel mt2" for="webpage-title">Page title (optional)</label>
+      <input id="webpage-title" maxlength="160" autocomplete="off">
+      <div class="row mt2"><button type="submit" class="ghost">Create and copy preview link</button></div>
+      <p class="hintline" role="status" id="webpage-link-help" hidden></p>
+      <div id="webpage-result" hidden><label class="flabel" for="webpage-copy-value">Preview link</label>
+      <textarea readonly id="webpage-copy-value" rows="2"></textarea></div>
+    </form>`;
+  toolbar.after(tool);
+  const status=tool.querySelector("#webpage-link-help"),
+    source=tool.querySelector("#webpage-source"),title=tool.querySelector("#webpage-title"),
+    result=tool.querySelector("#webpage-result"),field=tool.querySelector("#webpage-copy-value");
+  const report=msg=>{status.hidden=!msg;status.textContent=msg;};
+  tool.querySelector("form").addEventListener("input",event=>{
+    if(event.target!==source&&event.target!==title)return;
+    report("");result.hidden=true;field.value="";
+  });
+  tool.querySelector("form").addEventListener("submit",event=>{
+    event.preventDefault();
+    const parsed=webpageDraftSource(source.value,title.value);
+    if(!parsed){
+      report("Enter a public HTTPS page without sign-in credentials or access parameters.");source.focus();return;
+    }
+    if(!["http:","https:"].includes(location.protocol)){
+      report("Open OmniSocial from its web address to make a portable preview link.");return;
+    }
+    const link=new URL(location.pathname,location.origin),data=new URLSearchParams({web_link:parsed.source});
+    if(parsed.title)data.set("web_title",parsed.title);
+    link.hash="composer?"+data.toString();
+    field.value=link.href;result.hidden=false;
+    report("Open this link to review the text before starting a local draft.");
+    copyText(field.value,"Preview link copied.",null,field);
+  });
+}
 function followSectionLocation(force=false){
-  if(applyInviteHash())return;
+  if(applyInviteHash()||applyWebpageDraftHash())return;
   const queuePost=queuePostFromHash(location.hash),request=queuePost?"queue":location.hash.slice(1);
   const known=request==="settings"||[...document.querySelectorAll("#nav button[data-s]")].some(b=>b.dataset.s===request);
   const route=known?request:"dashboard";
@@ -6910,7 +7038,7 @@ function renderAnalyticsScopes(rankedPosts=[]){
 function chooseAnalyticsAccounts(selector){
   selector.value=analyticsAccountSet.size?ACTIVE_ANALYTICS_SET:analyticsPlatform;
   if(currentSection!=="analytics"||document.getElementById("an-accounts-dialog"))return;
-  const choices=analyticsAccountChoices(loadPersonalReportPosts()?.ranked);
+  const choices=analyticsAccountChoices(analyticsQueueAccounts(loadPersonalReportPosts()));
   const named=new Map([...choices].filter(([,row])=>row.account));
   const current=analyticsPlatform&&named.get(analyticsPlatform);
   const pending=new Map(analyticsAccountSet.size?analyticsAccountSet:current?[[analyticsPlatform,current]]:[]);
@@ -7029,7 +7157,7 @@ function analyticsSources(rows){
   }
   return [...counts].map(([source,count])=>fmtNum(count)+" "+(/^(Manual|Provider) /.test(source)?source.toLowerCase():source)+(count===1?"":"s")).join(" · ");
 }
-function renderAnalytics(reportRows,futureCount,today,bounds,hasRankedPosts){
+function renderAnalytics(reportRows,futureCount,today,bounds,hasQueueReports){
   const matches=analyticsMatcher();
   const cardsEl=document.getElementById("an-cards"),totEl=document.getElementById("an-totals"),
         detEl=document.getElementById("an-detail"),cmpEl=document.getElementById("an-compare");
@@ -7066,7 +7194,7 @@ function renderAnalytics(reportRows,futureCount,today,bounds,hasRankedPosts){
   document.getElementById("an-switcher").hidden=!data.length&&!!stats.length;
   document.querySelector("#s-analytics .an-history").hidden=!stats.length;
   totEl.hidden=!stats.length;
-  document.querySelector("#s-analytics .analytics-workbench").classList.toggle("an-start",!stats.length&&!hasRankedPosts);
+  document.querySelector("#s-analytics .analytics-workbench").classList.toggle("an-start",!stats.length&&!hasQueueReports);
   totEl.innerHTML=rollup.metrics.map(({label,value,reported,subjects})=>`<div><div class="n">${fmtNum(value)}</div>
     <div class="l">${label}${reported!==subjects||!reported?" · "+reported+" of "+subjects+" reported":""}</div></div>`).join("")
     +`<p>Totals use each account’s latest matching record. Reach, engagement and posts use the latest 7-day snapshots.</p>`
@@ -7459,9 +7587,21 @@ async function refreshLiveAnalyticsInner(){
 // The existing result cells cannot distinguish default zero from recorded zero.
 const RANKED_POST_METRICS=[["result_reach","Reach"],["result_saves","Saves"],["result_clicks","Clicks"]];
 let personalReportPosts=null;
+const queueResultHistory=/^(?:Results recorded|Result likha): reach (\d{1,13}), saves (\d{1,13}), clicks (\d{1,13})$/;
+function manualPostRecordingDay(post){
+  const history=post.history||[];
+  for(let i=history.length-1;i>=0;i--){
+    const entry=history[i];
+    if(entry.what===MANUAL_POST_HISTORY)return validDate(entry.at)?entry.at:"";
+    // Other history may change the published identity. Do not assign an
+    // older marker to the current account after such a change.
+    if(entry.what!=="Future repeat drafts stopped"&&!queueResultHistory.test(entry.what))return "";
+  }
+  return "";
+}
 function resultHistoryEvidence(post){
   const last=post.history?.at(-1);
-  const match=/^(?:Results recorded|Result likha): reach (\d{1,13}), saves (\d{1,13}), clicks (\d{1,13})$/.exec(last?.what||"");
+  const match=queueResultHistory.exec(last?.what||"");
   return match&&validDate(last.at)&&RANKED_POST_METRICS.every(([field],i)=>post[field]===+match[i+1])?last.at:"";
 }
 function loadPersonalReportPosts(){
@@ -7478,7 +7618,14 @@ function loadPersonalReportPosts(){
     const ranked=personal.filter(p=>p.id&&p.status==="posted"&&validDate(p.date)&&p.account
       &&!isPlaceholderHandle(p.account)&&!isMessageOnly(p.platform)
       &&RANKED_POST_METRICS.some(([field])=>p[field]>0)&&resultHistoryEvidence(p));
-    return personalReportPosts={scope,raw,personal,ranked};
+    const activity=[];
+    for(const post of personal){
+      if(!post.id||!isLocalPersonalPost(post)||post.status!=="posted"||!post.account
+        ||isPlaceholderHandle(post.account)||isMessageOnly(post.platform))continue;
+      const recordedDay=manualPostRecordingDay(post);
+      if(recordedDay)activity.push({...post,recordedDay});
+    }
+    return personalReportPosts={scope,raw,personal,ranked,activity};
   }catch{personalReportPosts=null;return null;}
 }
 function renderFocusedQueuePost(){
@@ -7550,15 +7697,65 @@ window.addEventListener("storage",event=>{
   if(currentSection==="analytics"&&document.getElementById("s-analytics").classList.contains("active"))renderStats();
   if(currentSection==="queue"&&queueEntryPostId)renderPosts();
 });
+function analyticsQueueAccounts(source){
+  return [...(source?.activity||[]),...(source?.ranked||[])];
+}
+function renderAnalyticsActivity(source,bounds,matches){
+  let panel=document.getElementById("an-posting-activity");
+  if(!panel){
+    panel=document.createElement("section");
+    panel.id="an-posting-activity";panel.className="workspace-form-band an-posting-activity";
+    panel.setAttribute("aria-labelledby","an-activity-title");
+    panel.innerHTML=`<h2 class="sectitle" id="an-activity-title">Recorded posting activity</h2>
+      <p class="sub">Personal posts you marked as posted on this device, by the day you recorded them in Karachi time. Not a provider publication count.</p>
+      <p class="sub an-activity-summary" aria-live="polite"></p><div class="an-activity-body"></div>`;
+    document.getElementById("an-switcher").before(panel);
+  }
+  const scope=analyticsScopeTitle(document.getElementById("a-filter").value||"All accounts");
+  const summary=panel.querySelector(".an-activity-summary"),target=panel.querySelector(".an-activity-body");
+  const days=new Map(),networkNames=new Set();
+  let total=0;
+  for(const post of source?.activity||[]){
+    if(post.recordedDay>bounds.to||(bounds.from&&post.recordedDay<bounds.from)
+       ||!analyticsScopeIncludes(reportKey(post))||!matches({...post,date:post.recordedDay,source:"manual"}))continue;
+    if(!days.has(post.recordedDay))days.set(post.recordedDay,new Map());
+    const counts=days.get(post.recordedDay);
+    counts.set(post.platform,(counts.get(post.platform)||0)+1);
+    networkNames.add(post.platform);total++;
+  }
+  summary.textContent=scope+" · "+analyticsPeriod(bounds)+(total?" · "+plural(total,"recorded post","recorded posts"):"");
+  if(!days.size){
+    target.innerHTML='<p class="empty">'+(!source?"Review browser access in Settings before showing local posting history.":
+      analyticsPlatform.endsWith("|")?"Choose a named account or All accounts and totals to see individual post activity.":
+      "No matching manual recordings. In Queue, choose Mark as posted after you publish a Personal post.")+'</p>';
+    return;
+  }
+  const networks=[...networkNames].sort((a,b)=>a.localeCompare(b));
+  const shown=[...days].sort(([a],[b])=>b.localeCompare(a)).slice(0,30);
+  const peak=shown.reduce((max,[,counts])=>Math.max(max,...counts.values()),1);
+  target.innerHTML=`<div class="an-tablewrap an-activity-scroll" role="region" tabindex="0" aria-label="Manual posting activity by network">
+    <table class="an-table"><caption class="sr-only">Manual recordings per day and network</caption>
+      <thead><tr><th scope="col">Day recorded</th>${networks.map(name=>`<th scope="col" class="num">${esc(name)}</th>`).join("")}</tr></thead>
+      <tbody>${shown.map(([day,counts])=>`<tr><th scope="row"><time datetime="${day}">${day}</time></th>
+        ${networks.map(name=>{
+          const count=counts.get(name);
+          return count?`<td class="num"><span class="an-activity-meter" aria-hidden="true"><i data-dyn="width:${Math.round(count/peak*100)}%"></i></span><strong>${fmtNum(count)}</strong></td>`
+            :'<td class="num"><span aria-label="No saved recording">—</span></td>';
+        }).join("")}</tr>`).join("")}</tbody>
+    </table></div>
+    ${days.size>shown.length?'<p class="sub">Showing the 30 latest of '+fmtNum(days.size)+' recorded days. Choose a shorter date range to review older records.</p>':""}
+    <p class="hintline">A dash means no saved recording. Networks without a match are omitted. Ambiguous marks, synced posts and Team posts are not counted. Separate from account exports.</p>`;
+}
 function renderStats(){
   if(analyticsAccountSet.size&&analyticsAccountSession!==personalSyncScope())analyticsAccountSet=new Map();
-  const el=document.getElementById("stats"),reportPosts=loadPersonalReportPosts();
-  renderAnalyticsScopes(reportPosts?.ranked);
+  const el=document.getElementById("stats"),reportPosts=loadPersonalReportPosts(),queueAccounts=analyticsQueueAccounts(reportPosts);
+  renderAnalyticsScopes(queueAccounts);
   const today=karachiDate(),bounds=analyticsDateBounds(today),matches=analyticsMatcher();
+  renderAnalyticsActivity(reportPosts,bounds,matches);
   renderAnalyticsTopPosts(reportPosts,bounds,matches);
   const rows=matchingAnalyticsRecords(bounds);
   const future=stats.map((s,idx)=>({s,idx})).filter(({s})=>s.date>today&&matches(s)&&analyticsScopeIncludes(reportKey(s)));
-  renderAnalytics(rows,future.length,today,bounds,!!reportPosts?.ranked.length);
+  renderAnalytics(rows,future.length,today,bounds,!!queueAccounts.length);
   const exportButton=document.querySelector('[data-act="exportAnalyticsCSV"]');
   if(exportButton){
     exportButton.disabled=!rows.length;
@@ -9959,6 +10156,7 @@ function renderAll(){
     accounts:renderAccounts,connect:renderConnect,team:renderTeam,whatsapp:renderWhatsApp,analytics:renderStats,
     library:()=>{renderBio();renderMediaLinks();renderCustomItems();renderLibrary();}}[name]||(()=>{}))();
 }
+mountWebpageDraftTool();
 renderAll();
 followSectionLocation(true);
 setInterval(()=>{if(document.hidden||!document.getElementById("s-dashboard").classList.contains("active"))return;

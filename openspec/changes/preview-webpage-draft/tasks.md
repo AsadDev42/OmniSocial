@@ -1,0 +1,3 @@
+- [x] Compare current app links and official Buffer browser capture; identify that no existing URL intake is present.
+- [x] Verify deliberate preview, cancel, exact source/title, no network and manual Queue Draft after save.
+- [x] Verify current/other-tab draft preservation, active Team/sign-in refusal, input errors and recovery.

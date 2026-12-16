@@ -1171,3 +1171,13 @@ h1,.pagetitle,.sectitle{font-weight:var(--weight-medium)}
 .an-account-options { max-block-size:min(42dvh,270px); overflow:auto; margin-block:var(--space-2) var(--space-4); }
 .an-account-options label { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:var(--space-3); min-block-size:44px; padding:var(--space-1) var(--space-2); border-block-end:1px solid var(--color-border); cursor:pointer; overflow-wrap:anywhere; }
 .an-accounts-dialog .an-account-options input { inline-size:18px; block-size:18px; margin:0; accent-color:var(--color-accent); }
+
+.an-posting-activity { margin-block:var(--space-5); min-inline-size:0; }
+.an-posting-activity .sectitle { margin:0 0 var(--space-2); }
+.an-posting-activity .sub { margin-block:var(--space-2) var(--space-3); overflow-wrap:anywhere; }
+.an-activity-scroll { margin-block-end:var(--space-3); }
+.an-activity-scroll tbody th { background:var(--color-surface); }
+.an-activity-scroll tr > :first-child { position:sticky; inset-inline-start:0; }
+.an-activity-scroll .an-table tbody tr:last-child th { border-block-end:0; }
+.an-activity-meter { display:inline-block; vertical-align:middle; inline-size:clamp(24px,6vw,64px); margin-inline-end:var(--space-2); block-size:4px; background:var(--color-surface-raised); border-radius:var(--radius-control); overflow:hidden; }
+.an-activity-meter i { display:block; block-size:100%; background:var(--color-accent); }

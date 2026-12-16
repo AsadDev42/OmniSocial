@@ -30,3 +30,5 @@ Reference: [HighLevel Comments](https://help.gohighlevel.com/support/solutions/a
 ### Buffer content feed follow-up
 
 The Library can import a user-selected RSS or Atom file locally and start a Personal draft from one explicitly reviewed article. The workflow does not connect a live feed, refresh articles, send a message, or add a publishing schedule. [Real browser checks](QA-OFFLINE-FEED-DRAFT.md).
+
+Two local increments: Library can generate a reviewed Public webpage draft link, and Analytics can summarize unambiguous device records of the action “Mark as posted” by network and Karachi day. Neither feature imports browser history, schedules a post, or manufactures an external publishing or impressions result. The browser extension and OS Share sheet remain separate gaps.

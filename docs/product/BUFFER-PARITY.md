@@ -190,3 +190,7 @@ Per OmniSocial's truthfulness rule, these features require public HTTPS hosting,
 - `https://buffer.com/publish`, `https://buffer.com/create`, `https://buffer.com/community`, `https://buffer.com/insights` (`301` from `/analyze`), `https://buffer.com/collaborate`, `https://buffer.com/ai-assistant`, `https://buffer.com/extensions` — verified live (`200 OK`, Dec 14, 2026).
 - `https://buffer.com/resources/retiring-start-page/` (`301` from `https://buffer.com/start-page`) — verified Start Page retirement announcement.
 - `https://developers.buffer.com/` — verified live (`200 OK`, Dec 14, 2026): GraphQL API (`https://api.buffer.com`) and remote MCP server (`https://mcp.buffer.com/mcp`).
+
+## December 16 follow-up: browser capture and content feeds
+
+The initial gap table above is dated baseline evidence, not the current release verdict. Local RSS/Atom **file import** is now available from Library Ideas and can open one reviewed article in a Personal draft; connected RSS feeds, refresh, folders, and OPML are still missing. The manually generated **Webpage draft link** lets someone review a supplied public URL and start an empty Personal draft, without an extension, system Share sheet, active-tab scanning, or automatic Queue writes. Browser extension and native sharing parity remain open. See [tested scopes](QA-SOCIAL-PLANNER-PARITY.md) and [RSS evidence](QA-OFFLINE-FEED-DRAFT.md).
