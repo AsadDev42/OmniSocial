@@ -6075,8 +6075,26 @@ const BACKUP_EXTRA_LABELS={
   "sm-media-library":"media library records","sm-wa-local-threads":"local WhatsApp conversations"
 };
 function readBackupBaseline(keys){
-  return JSON.stringify(keys.map(k=>localStorage.getItem(k)));
+  return new Map(keys.map(key=>[key,localStorage.getItem(key)]));
 }
+let restoreObserved=new Map();
+try{restoreObserved=readBackupBaseline(BACKUP_STORAGE_KEYS);}catch{/* Restore will need readable storage. */}
+const sameBackupBaseline=(before,after)=>[...before].every(([key,value])=>value===after.get(key));
+function savedBackupCategorySize(key,raw){
+  if(raw===null)return 0;
+  if(key==="sm-theme"||key==="sm-composer-draft")return raw?1:0;
+  const value=JSON.parse(raw);
+  if(key==="sm-posts"){
+    if(!Array.isArray(value))throw new Error("Unreadable post category");
+    return persistedValue(key,value).length;
+  }
+  if(STORAGE_DATA_KEYS.includes(key)&&
+     (STORAGE_MAP_KEYS.has(key)?(!value||typeof value!=="object"||Array.isArray(value)):!Array.isArray(value)))
+    throw new Error("Unreadable backup category");
+  if(key===PERSONAL_DRAFT_KEY)return value&&draftHasContent(value)?1:0;
+  return Array.isArray(value)?value.length:value&&typeof value==="object"?Object.keys(value).length:value===null?0:1;
+}
+const restoreCount=(n,label)=>n+" "+(n===1?label.replace(/ies$/,"y").replace(/s$/,""):label);
 function importData(input){
   const file=input.files[0];input.value="";
   if(!file)return;
@@ -6114,51 +6132,71 @@ function importData(input){
     });
     const newInbox=sanitizeInbox(d.inbox).map(({server_id,server_scope,...row})=>row); /* Cycle 31 (778) */
     const copyIn={
-      posts:[restoredPosts,"personal posts",posts.filter(p=>!p.workspace_id)],
-      outreach:[sanitizeOutreach(d.outreach),"brand histories",outreach],
-      outreachOptOuts:[cleanOutreachBlocks(d.outreachOptOuts),"do-not-contact entries",outreachBlocks],
-      stats:[sanitizeStats(d.stats),"analytics records",stats],
-      bio:[sanitizeBio(d.bio),"bio links",bio],
-      notes:[sanitizeNotes(d.notes),"notes",notes],
-      connected:[sanitizeConnected(d.connected),"local connection marks",connected],
-      inbox:[newInbox,"inbox messages",inbox],
-      customItems:[sanitizeCustom(d.customItems),"saved items",customItems],
-      mediaLinks:[sanitizeMedia(d.mediaLinks),"media links",mediaLinks],
-      employees:[sanitizeEmployees(d.employees),"employees",employees],
+      posts:[restoredPosts,"personal posts","sm-posts",posts],
+      outreach:[sanitizeOutreach(d.outreach),"brand histories","sm-outreach",outreach],
+      outreachOptOuts:[cleanOutreachBlocks(d.outreachOptOuts),"do-not-contact entries",OUTREACH_BLOCK_KEY,outreachBlocks],
+      stats:[sanitizeStats(d.stats),"analytics records","sm-stats",stats],
+      bio:[sanitizeBio(d.bio),"bio links","sm-bio",bio],
+      notes:[sanitizeNotes(d.notes),"notes","sm-notes",notes],
+      connected:[sanitizeConnected(d.connected),"local connection marks","sm-connected",connected],
+      inbox:[newInbox,"inbox messages","sm-inbox",inbox],
+      customItems:[sanitizeCustom(d.customItems),"saved items","sm-custom",customItems],
+      mediaLinks:[sanitizeMedia(d.mediaLinks),"media links","sm-media",mediaLinks],
+      employees:[sanitizeEmployees(d.employees),"employees","sm-employees",employees],
     };
     const count=v=>Array.isArray(v)?v.length:Object.keys(v||{}).length;
-    for(const [key,[values,label,current]] of Object.entries(copyIn)){
+    const targetRows=[];
+    for(const [key,[values,label,storageKey,current]] of Object.entries(copyIn)){
       if(!has(key))continue;
       const raw=key==="posts"?personalRows:d[key];
       if(count(raw)&&!count(values))return toast("No valid "+label+" in this backup. Nothing was imported.");
       if(key==="posts"&&teamIgnored&&!personalRows.length)continue;
       dropped+=Math.max(0,count(raw)-count(values));
-      categories.push(count(values)+" "+label);
-      if(key!=="outreachOptOuts"&&count(current))replaced.push(count(current)+" "+label);
+      categories.push(restoreCount(count(values),label));
+      targetRows.push({storageKey,label,current,merge:key==="outreachOptOuts"});
     }
     const liveDraft=editId?preEditDraft:collectComposerDraft();
     let restoredDraft=has("draft")?safeBackupDraft(d.draft):null;
     const draftDeferred=!!liveDraft?.workspace&&draftHasContent(restoredDraft);
     if(!draftHasContent(restoredDraft)||draftDeferred)restoredDraft=null;
-    if(restoredDraft){
-      categories.push("1 Composer draft");
-      if(draftHasContent(liveDraft))replaced.push("the current Composer draft");
-    }
+    if(restoredDraft)categories.push("1 Composer draft");
     // Cycle 13 (360): The backup file is not a source of trusted server addresses or identity. Legacy URL/email are ignored.
     const theme=["light","dark"].includes(d.settings?.theme)?d.settings.theme:null;
     const preferences=validateBackupPreferences(d.extra);
     const prefKeys=Object.keys(preferences);
-    const observedKeys=[...STORAGE_DATA_KEYS,...prefKeys,...(theme?["sm-theme"]:[])];
+    for(const storageKey of prefKeys){
+      const label=BACKUP_EXTRA_LABELS[storageKey];
+      categories.push(label);targetRows.push({storageKey,label});
+    }
+    if(theme){categories.push("theme");targetRows.push({storageKey:"sm-theme",label:"theme"});}
+    if(!categories.length)return toast(draftDeferred?"Switch the Composer to Personal, then choose the backup again to restore its draft. Your Team draft has not changed.":"No restorable personal data found. Nothing was imported.");
+    if(has("employees")||has("assignees")||(has("posts")&&(!teamIgnored||personalRows.length))){
+      categories.push("local assignments");
+      targetRows.push({storageKey:"sm-assign",label:"local assignments",current:assignees});
+    }
+    const draftKeys=restoredDraft?[PERSONAL_DRAFT_KEY,"sm-composer-draft"]:[];
+    const observedKeys=[...new Set([...STORAGE_DATA_KEYS,...targetRows.map(row=>row.storageKey),...draftKeys,"sm-save-marker"])];
     let storageBaseline;
     try{
       storageBaseline=readBackupBaseline(observedKeys);
-      for(const key of prefKeys){
-        categories.push(BACKUP_EXTRA_LABELS[key]);
-        if(localStorage.getItem(key)!==null)replaced.push(BACKUP_EXTRA_LABELS[key]);
+      if(storageRecoveryPending||storageBaseline.get("sm-save-marker")!==null)
+        return toast("A browser save is unfinished. Reload before restoring this backup. Nothing was changed.");
+      for(const {storageKey,label,current,merge} of targetRows){
+        const saved=storageBaseline.get(storageKey);
+        const changed=saved!==restoreObserved.get(storageKey)&&
+          (current===undefined||saved!==JSON.stringify(persistedValue(storageKey,current)));
+        if(changed)return toast("Saved "+label.toLowerCase()+" changed since this tab loaded. Reload and review before restoring. Nothing was changed.");
+        const existing=savedBackupCategorySize(storageKey,saved);
+        if(existing&&!merge)replaced.push(restoreCount(existing,label));
       }
-      if(theme){categories.push("theme");if(localStorage.getItem("sm-theme")!==null)replaced.push("theme");}
+      if(restoredDraft){
+        const savedDraft=storageBaseline.get(PERSONAL_DRAFT_KEY),legacy=storageBaseline.get("sm-composer-draft");
+        if(savedDraft!==personalDraftBase||legacy!==restoreObserved.get("sm-composer-draft")||personalDraftConflict)
+          return toast("The saved Composer draft changed in another tab. Review or copy your draft before reloading and restoring. Nothing was changed.");
+        if(savedBackupCategorySize(PERSONAL_DRAFT_KEY,savedDraft)||legacy||draftHasContent(liveDraft))
+          replaced.push("the current Composer draft");
+      }
     }catch(error){storageError(error);return;}
-    if(!categories.length)return toast(draftDeferred?"Switch the Composer to Personal, then choose the backup again to restore its draft. Your Team draft has not changed.":"No restorable personal data found. Nothing was imported.");
     const savedState=JSON.stringify(snapshotAll());
     const currentComposer=JSON.stringify(liveDraft);
     const attachmentCount=restoredPosts.filter(p=>/^data:/.test(p.media||"")).length;
@@ -6174,7 +6212,7 @@ function importData(input){
       +" Unlisted categories and sign-in settings stay unchanged.",{safeDefault:true})))return;
     const snapshot=snapshotAll();
     let storageUnchanged;
-    try{storageUnchanged=readBackupBaseline(observedKeys)===storageBaseline;}
+    try{storageUnchanged=sameBackupBaseline(storageBaseline,readBackupBaseline(observedKeys));}
     catch(error){storageError(error);return;}
     if(!storageUnchanged||JSON.stringify(snapshot)!==savedState||JSON.stringify(editId?preEditDraft:collectComposerDraft())!==currentComposer)
       return toast("Local data changed while this backup was open. Choose the file again to review.");
@@ -6218,6 +6256,10 @@ function importData(input){
     }else if(editId&&!posts.some(p=>p.id===editId)){
       resetEditUI();restoreStashOrClear(liveDraft);
     }
+    try{
+      for(const key of [...targetRows.map(row=>row.storageKey),...draftKeys])
+        restoreObserved.set(key,localStorage.getItem(key));
+    }catch{/* A later restore will require a readable baseline. */}
     renderAll();
     toast("Backup restored."
       +(draftDeferred?" The Personal draft was skipped; switch the Composer to Personal before restoring it.":"")
