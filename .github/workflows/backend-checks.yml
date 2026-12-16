@@ -1,0 +1,67 @@
+name: Backend checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - 'app.js'
+      - 'composer-media.js'
+      - 'index.html'
+      - 'sw.js'
+      - 'website/**'
+      - 'openspec/**'
+      - 'tools/product-workflow/**'
+      - '.github/workflows/backend-checks.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - 'app.js'
+      - 'composer-media.js'
+      - 'index.html'
+      - 'sw.js'
+      - 'website/**'
+      - 'openspec/**'
+      - 'tools/product-workflow/**'
+      - '.github/workflows/backend-checks.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release-checks:
+    if: ${{ github.event.repository.private == false }}
+    name: SQLite and app contracts (Node ${{ matrix.node }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22.13.0', '24']
+    env:
+      OMNI_QUIET_LOG: '1'
+      OPENSPEC_TELEMETRY: '0'
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Install locked backend dependencies
+        run: npm ci --prefix backend --no-audit --no-fund
+      - name: Run isolated backend tests
+        run: npm test --prefix backend
+      - name: Rehearse restart and restore with synthetic data
+        run: npm run smoke:carousel-release --prefix backend
+      - name: Validate product contracts
+        if: ${{ matrix.node == '24' }}
+        run: |
+          npm ci --prefix tools/product-workflow --ignore-scripts --no-audit --no-fund
+          tools/product-workflow/node_modules/.bin/openspec validate --all --strict
+          python3 scripts/qa_approved_identity.py
