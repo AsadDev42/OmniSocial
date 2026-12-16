@@ -1,0 +1,3 @@
+- [x] Reproduce existing edit reopening through the explicit New post button.
+- [x] Route the three New post buttons through a shared safe handoff.
+- [x] Verify touch and keyboard, cancellation, restoration, new record and reload.

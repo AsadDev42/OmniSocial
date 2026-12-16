@@ -1,5 +1,13 @@
 # OmniSocial progress
 
+## Dec 16: Three first-use fixes
+
+- **New post:** leaving a queued edit requires a choice; starting a draft never inherits the old post’s account or schedule.
+- **Team:** local assignment is the first action for an ordinary signed-out visit. Incoming invitations and signed-in permissions retain their own entry flow.
+- **Manual inbox:** add and select the exact receiving account without losing the typed message or needing a provider.
+
+These fixes do not add hosted publishing, live provider metrics, or WhatsApp delivery. The app design system and approved identity are unchanged.
+
 ## Dec 14: Owner-journey audit and first implementation chunk
 
 This batch targets the existing workspace, not the approved logo or marketing website. Nothing has been deployed. Use the [QA ledger](QA.md) for measured results and the [feedback log](FEEDBACK.md) for decisions.

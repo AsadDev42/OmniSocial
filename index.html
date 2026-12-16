@@ -114,7 +114,7 @@
 <section id="s-dashboard" class="section active">
 <div class="workspace-intro">
 <div class="workspace-intro-title"><h1 id="dash-title">Overview</h1><p id="dash-sub" class="sub"></p></div>
-<button type="button" class="btn" data-act="openSection" data-ev="click" data-args='["composer"]'>New post</button>
+<button type="button" class="btn" data-act="openNewPost" data-ev="click">New post</button>
 </div>
 <div class="overview-grid">
 
@@ -268,7 +268,7 @@
 </section>
 <section id="s-queue" class="section">
 <div class="pagehead"><div><h1 class="pagetitle">Post queue</h1><p class="sub">Plan, review, and reopen drafts. Ready does not mean published.</p></div></div>
-<div class="workspace-planner-head"><div class="plan-switch" role="group" aria-label="Planning views"><button type="button" data-plan-view="queue" aria-pressed="true">Queue</button><button type="button" data-plan-view="calendar" aria-pressed="false">Calendar</button><button type="button" data-plan-view="review" aria-pressed="false">In review</button></div><button type="button" class="btn" data-act="openSection" data-ev="click" data-args='["composer"]'>New post</button></div>
+<div class="workspace-planner-head"><div class="plan-switch" role="group" aria-label="Planning views"><button type="button" data-plan-view="queue" aria-pressed="true">Queue</button><button type="button" data-plan-view="calendar" aria-pressed="false">Calendar</button><button type="button" data-plan-view="review" aria-pressed="false">In review</button></div><button type="button" class="btn" data-act="openNewPost" data-ev="click">New post</button></div>
 <button type="button" class="ghost small qfilter-btn" id="q-filter-toggle" aria-controls="q-toolbar q-chips" aria-expanded="false" data-act="toggleQueueFilter" data-ev="click" data-args='["$this"]'>Filters</button>
 <div class="toolbar" id="q-toolbar">
 <input id="q-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search posts" placeholder="Search posts" data-act="debouncedRender" data-ev="input" data-args='["renderPosts"]'>
@@ -300,7 +300,7 @@
 </section>
 <section id="s-calendar" class="section">
 <div class="pagehead"><div><h1 class="pagetitle">Calendar</h1><p class="sub" id="cal-title"></p></div></div>
-<div class="workspace-planner-head"><div class="plan-switch" role="group" aria-label="Planning views"><button type="button" data-plan-view="queue" aria-pressed="false">Queue</button><button type="button" data-plan-view="calendar" aria-pressed="true">Calendar</button><button type="button" data-plan-view="review" aria-pressed="false">In review</button></div><button type="button" class="btn" data-act="openSection" data-ev="click" data-args='["composer"]'>New post</button></div>
+<div class="workspace-planner-head"><div class="plan-switch" role="group" aria-label="Planning views"><button type="button" data-plan-view="queue" aria-pressed="false">Queue</button><button type="button" data-plan-view="calendar" aria-pressed="true">Calendar</button><button type="button" data-plan-view="review" aria-pressed="false">In review</button></div><button type="button" class="btn" data-act="openNewPost" data-ev="click">New post</button></div>
 <div class="row mb4">
 <span class="chips" role="group" aria-label="Calendar view"><button type="button" class="chipbtn" id="cal-view-month" aria-pressed="true" data-act="setCalView" data-ev="click" data-args='["month"]'>Month</button><button type="button" class="chipbtn" id="cal-view-week" aria-pressed="false" data-act="setCalView" data-ev="click" data-args='["week"]'>Week</button></span>
 <button type="button" class="ghost small" id="cal-prev" data-act="calMove" data-ev="click" data-args='[-1]'>Previous month</button>
@@ -540,20 +540,25 @@
 <div class="pagehead">
 <div>
 <div lang="en" class="employee-copy"><h1 class="pagetitle">Team members</h1>
-<p class="sub">Manage workspace access and assign work on this device.</p></div>
+<p class="sub">Manage workspace access and local assignments.</p></div>
 </div>
 
 </div>
 
 <div id="team-invite-return" hidden><button type="button" class="ghost"></button></div>
 <div class="team-access-grid">
-<div class="team-online-panel">
+<div class="panel team-local" id="team-local-panel"><h2 class="sectitle" id="emp-title">Local assignees</h2>
+<p id="local-assignment-scope" class="hintline">For assignments on this device. Adding someone here does not give them online access.</p>
+<button type="button" class="btn" id="emp-open" aria-haspopup="dialog" aria-controls="emp-dialog" aria-describedby="local-assignment-scope" data-act="toggleEmployeeForm" data-ev="click">Add local assignee</button>
+<div class="list" id="emp-list"></div>
+</div>
+<div class="team-online-panel" id="team-shared-panel">
 <h2 class="sectitle" id="workspace-access-title" tabindex="-1">Workspace access</h2>
-<p class="sub">Editors submit posts for review. Admins and owners approve them. Viewers can read posts.</p>
+<p class="sub" id="team-role-explainer" hidden>Editors submit drafts, admins and owners approve, and viewers read.</p>
 <div class="panel mb6">
-<div class="fwmed" id="team-ws-name">Workspace</div>
+<div class="fwmed" id="team-ws-name" hidden>Workspace</div>
 <div class="desc statusline" id="team-status" role="status"></div>
-<div class="team-server-entry" id="team-server-entry"><button type="button" class="btn" data-act="openSettings" data-ev="click" data-args='[true]'>Sign in to the server</button></div>
+<div class="team-server-entry" id="team-server-entry"><button type="button" class="ghost" data-act="openSettings" data-ev="click" data-args='[true]'>Sign in to the server</button></div>
 <div id="team-online-controls" hidden><div class="row mb3">
 <label class="flabel nomargin" for="team-ws-select">Select a workspace</label>
 <select id="team-ws-select" class="sel-ws" data-act="switchWorkspace" data-ev="change" data-args='["$value"]'>
@@ -585,23 +590,18 @@
 <button type="button" class="btn" data-act="inviteMember" data-ev="click" data-args='["$this"]' aria-describedby="online-invite-scope">Create invitation link</button>
 </div>
 <p class="sub mb4" id="team-invite-out" role="status"></p></div>
-<h2 class="sectitle">Members</h2>
+<h2 class="sectitle" id="team-members-title" hidden>Members</h2>
 <div class="row mb4" id="ws-actions">
 <button type="button" class="ghost" id="ws-rename-btn">Rename workspace</button>
 <button type="button" class="ghost" id="ws-leave-btn">Leave workspace</button>
 <button type="button" class="ghost danger-text" id="ws-delete-btn">Delete workspace</button>
 </div>
-<div class="list" id="team-list"></div>
+<div class="list" id="team-list" hidden></div>
 <details id="team-audit-wrap">
 <summary>Activity log</summary>
 <p class="sub mb3">Connection, invitation, approval and role changes. Only admins and owners can view this log.</p>
 <div class="list" id="team-audit"></div>
 </details>
-</div>
-<div class="panel team-local"><h2 class="sectitle" id="emp-title" lang="en">Local assignments</h2>
-<p id="local-assignment-scope" class="hintline">For assignments on this device. Adding someone here does not give them online access.</p>
-<button type="button" class="ghost" id="emp-open" lang="en" aria-haspopup="dialog" aria-controls="emp-dialog" aria-describedby="local-assignment-scope" data-act="toggleEmployeeForm" data-ev="click">Add local assignee</button>
-<div class="list" id="emp-list"></div>
 </div>
 </div>
 </section>

@@ -40,7 +40,7 @@ with sync_playwright() as pw:
   expect(L('#in-account')).to_have_value('')
   add(p,'  ');expect(L('#toast')).to_contain_text('Enter the message')
   add(p,'Unknown recipient and sender','', '')
-  expect(L('#toast')).to_contain_text('Choose the exact receiving account')
+  expect(L('#toast')).to_contain_text('Add a receiving account')
   expect(L('#in-account option')).to_have_count(1)
   assert not read(p)
   c.close()
