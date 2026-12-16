@@ -1,3 +1,4 @@
+const { rollbackIfActive } = require('./sqlite-transactions');
 const { saveRepeatDraft } = require("./repeat-drafts");
 const postClock = require("../vendor/post-clock");
 const { automatedDeliveryIssue } = require("../vendor/post-media");
@@ -868,7 +869,7 @@ async function runOnce(db, env = process.env, now = new Date()) {
                 const marked = db.prepare("UPDATE publish_queue SET detail = ? WHERE id = ? AND state = 'queued'").run(detail, queueId);
                 if (!marked.changes) throw new Error('Publishing was stopped because the queue entry no longer exists.');
                 db.exec('COMMIT');
-              } catch (e) { if (db.isTransaction) db.exec('ROLLBACK'); throw e; }
+              } catch (e) { rollbackIfActive(db); throw e; }
             } })
         : { state: 'copy_paste', detail: guard.detail };
       if (outcome.state === 'skipped') {

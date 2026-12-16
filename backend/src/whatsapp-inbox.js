@@ -1,3 +1,4 @@
+const { rollbackIfActive } = require('./sqlite-transactions');
 'use strict';
 
 const { memberRole, audit } = require('./connect-team');
@@ -403,7 +404,7 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
       db.exec('COMMIT');
       return res.status(previously ? 200 : 201).json({ conversationId: ctx.conversationId, noteId, teamNotes: notes, noteLimit: NOTE_LIMIT });
     } catch (error) {
-      if (db.isTransaction) db.exec('ROLLBACK');
+      rollbackIfActive(db);
       throw error;
     }
   }
@@ -438,7 +439,7 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
       db.exec('COMMIT');
       return res.json({ ok: true, conversationId: ctx.conversationId, noteId: Number(id) });
     } catch (error) {
-      if (db.isTransaction) db.exec('ROLLBACK');
+      rollbackIfActive(db);
       throw error;
     }
   }
