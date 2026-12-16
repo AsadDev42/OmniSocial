@@ -1,0 +1,3 @@
+- [x] Reproduce the old invitation caption submitting to a different workspace at phone and desktop widths.
+- [x] Bind form visibility and invitation writes to the loaded Team scope, and isolate unsent form text.
+- [x] Verify workspace switch, refresh, sign-out, role and invite lifecycle in loopback Chromium.

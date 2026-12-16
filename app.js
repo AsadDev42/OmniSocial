@@ -5150,13 +5150,52 @@ function renderEmployees(){
   const nav=document.getElementById("nav-team");
   if(nav&&!backend.token)nav.textContent=employees.length?employees.length+" local":"";
 }
+// A workspace selector change is immediate; its confirmed roster is not.
+let teamInviteRoster=null,teamInviteFormSession="",teamInviteFormWorkspace=null;
+const teamInviteDrafts=new Map();
+const teamInviteSession=()=>JSON.stringify([authEpoch,personalSyncScope()]);
+function currentTeamRoster(){
+  const loaded=teamInviteRoster;
+  return loaded&&Number(workspaceId)===loaded.workspace&&teamInviteSession()===loaded.session?loaded:null;
+}
+function currentTeamInviteRoster(){
+  const loaded=currentTeamRoster();
+  return loaded&&["admin","owner"].includes(loaded.role)&&workspaceRole(loaded.workspace)===loaded.role?loaded:null;
+}
+function syncTeamInviteForm(){
+  const email=document.getElementById("team-email"),role=document.getElementById("team-role");
+  const session=teamInviteSession(),selected=backend.token?Number(workspaceId)||null:null;
+  if(session!==teamInviteFormSession){
+    teamInviteDrafts.clear();teamInviteFormWorkspace=null;teamInviteFormSession=session;
+    email.value="";role.value="editor";
+  }
+  if(selected!==teamInviteFormWorkspace){
+    if(teamInviteFormWorkspace)teamInviteDrafts.set(teamInviteFormWorkspace,{email:email.value,role:role.value});
+    const draft=teamInviteDrafts.get(selected);
+    email.value=draft?.email||"";role.value=draft?.role||"editor";
+    teamInviteFormWorkspace=selected;
+  }
+  const loaded=currentTeamInviteRoster(),canInvite=!!loaded;
+  email.disabled=!canInvite;role.disabled=!canInvite;
+  const button=document.querySelector('#team-invite-controls [data-act="inviteMember"]');
+  button.disabled=!canInvite||button.getAttribute("aria-busy")==="true";
+  document.getElementById("team-invite-controls").hidden=!canInvite;
+  if(loaded){
+    const owner=loaded.role==="owner";
+    for(const opt of role.options)if(opt.value==="admin")opt.disabled=!owner;
+    if(!owner&&role.value==="admin")role.value="editor";
+  }
+  document.getElementById("online-invite-scope").textContent=loaded?
+    "Create a link to "+workspaceName(loaded.workspace)+" for their email address. Share it yourself; OmniSocial does not send an email.":
+    "Create a link for their email address, then share it yourself. OmniSocial does not send an email.";
+}
 /* Cycle 14 (385): owner ko neeche karna bhi UI se hota hai */
 function renderTeam(){
   renderEmployees();paintIncomingInvite();paintInviteOut();paintTeamInviteReturn();
-  const canManage=workspaceManager(workspaceId),owner=workspaceRole(workspaceId)==="owner";
+  const roster=currentTeamRoster(),owner=roster?.role==="owner",canManage=!!currentTeamInviteRoster();
   for(const id of ["ws-rename-btn","ws-delete-btn"])document.getElementById(id).hidden=!owner;
   const leave=document.getElementById("ws-leave-btn");
-  leave.hidden=!backend.token||!workspaceId;
+  leave.hidden=!roster;
   leave.disabled=onlyWorkspaceOwner();
   if(leave.disabled)leave.title="Promote another owner before leaving.";
   else leave.removeAttribute("title");
@@ -5164,21 +5203,11 @@ function renderTeam(){
   if(wsActions)wsActions.hidden=!owner&&leave.hidden;
   const auditWrap=document.getElementById("team-audit-wrap");
   if(auditWrap)auditWrap.hidden=!canManage;
-  const invite=document.querySelector('#s-team [data-act="inviteMember"]');
-  if(invite)invite.disabled=!canManage;
-  document.getElementById("team-email").disabled=!canManage;
-  const inviteRole=document.getElementById("team-role");
-  inviteRole.disabled=!canManage;
-  for(const opt of inviteRole.options)if(opt.value==="admin")opt.disabled=!owner;
-  if(!owner&&inviteRole.value==="admin")inviteRole.value="editor";
+  syncTeamInviteForm();
   const el=document.getElementById("team-list");if(!el)return;
   const st=document.getElementById("team-status");
   document.getElementById("team-online-controls").hidden=!backend.token;
-  document.getElementById("team-invite-controls").hidden=!canManage;
-  const inviteWorkspace=workspaces.find(w=>Number(w.id)===Number(workspaceId));
-  document.getElementById("online-invite-scope").textContent=canManage&&inviteWorkspace?
-    "Create a link to "+inviteWorkspace.name+" for their email address. Share it yourself; OmniSocial does not send an email.":
-    "Create a link for their email address, then share it yourself. OmniSocial does not send an email.";
+
   if(!backend.token){
     st.textContent=incomingInvite?"Use the sign-in action in your invitation below.":"Sign in to invite teammates and manage shared workspace access.";
     el.replaceChildren();
@@ -5226,7 +5255,7 @@ async function loadWorkspaces(){
     workspaceId=workspaces.some(w=>w.id===saved)?saved:(workspaces[0]?workspaces[0].id:null);
   const cur=workspaces.find(w=>w.id===workspaceId);
   myRole=cur?.role||"";
-  if(beforeWs!==workspaceId){teamOwnerInfo=null;teamMembers=[];auditLog=[];}
+  if(beforeWs!==workspaceId){teamOwnerInfo=null;teamMembers=[];auditLog=[];teamInviteRoster=null;syncTeamInviteForm();}
   try{if(workspaceId)localStorage.setItem("sm-workspace-id",String(workspaceId));else localStorage.removeItem("sm-workspace-id");}catch(e){}
   const sel=document.getElementById("team-ws-select");
   if(sel){
@@ -5243,6 +5272,7 @@ async function switchWorkspace(id){
   window.OmniHostedCarousel?.leave();
   window.OmniWhatsAppInbox?.leave();
   connections=[];loadSeq.connections++;workspaceId=+id||null;refreshWorkspaceEntry();teamOwnerInfo=null;teamMembers=[];paintInviteOut();
+  teamInviteRoster=null;syncTeamInviteForm();
   try{workspaceId?localStorage.setItem("sm-workspace-id",String(workspaceId)):localStorage.removeItem("sm-workspace-id")}catch(e){}
   const cur=workspaces.find(w=>w.id===workspaceId);if(cur)myRole=cur.role;
   await loadTeam();await loadConnections();
@@ -5417,16 +5447,27 @@ async function loadTeam(btn){if(btn)return withBusy(btn,()=>loadTeam());
   paintTeamLayout();
   const seq=++loadSeq.team,token=backend.token;
   if(!backend.token){renderTeam();return;}
-  if(inviteEntryFocus&&currentSection==="team")document.getElementById("team-invite-controls").hidden=true;
+  syncTeamInviteForm();
+  const loading=()=>{
+    if(!workspaceId)return;
+    const name=workspaceName(workspaceId);
+    document.getElementById("team-ws-name").textContent=name+" (workspace "+workspaceId+")";
+    document.getElementById("team-status").textContent="Loading Team for "+name+"…";
+    document.getElementById("ws-actions").hidden=true;
+    document.getElementById("team-audit-wrap").hidden=true;
+  };
+  if(!currentTeamRoster())loading();
   document.getElementById("team-list").innerHTML=skeletonRows();
   document.getElementById("team-invite-out").replaceChildren();
   try{
     await loadWorkspaces();
     if(seq!==loadSeq.team||token!==backend.token)return;
     if(!workspaceId)throw new Error("Workspace not found.");
-    const askedWs=workspaceId;
+    const askedWs=workspaceId,session=teamInviteSession();
+    if(!currentTeamRoster())loading();
     const d=await beFetch("/api/workspaces/"+askedWs+"/members");
-    if(seq!==loadSeq.team||workspaceId!==askedWs||token!==backend.token)return;
+    if(seq!==loadSeq.team||workspaceId!==askedWs||token!==backend.token||session!==teamInviteSession())return;
+    if(Number(d.workspace?.id)!==Number(askedWs))throw new Error("The server returned a different workspace. Refresh Team.");
     teamMembers=d.members||[];myRole=d.role||myRole;
     teamOwnerInfo=Number.isInteger(d.owner_count)&&d.owner_count>0
       ?{workspace:askedWs,token,count:d.owner_count,primary:serverId(d.workspace?.owner_id)}:null;
@@ -5437,7 +5478,9 @@ async function loadTeam(btn){if(btn)return withBusy(btn,()=>loadTeam());
         if(seq!==loadSeq.team||workspaceId!==askedWs||token!==backend.token)return;
         auditLog=a.audit||[];}catch(e){if(seq!==loadSeq.team)return;auditLog=[];}
     }
-  }catch(e){if(seq!==loadSeq.team)return;renderTeam();
+    if(seq!==loadSeq.team||workspaceId!==askedWs||token!==backend.token||session!==teamInviteSession())return;
+    teamInviteRoster={workspace:Number(askedWs),session,role:d.role};
+  }catch(e){if(seq!==loadSeq.team)return;teamInviteRoster=null;renderTeam();
     if(inviteEntryFocus&&currentSection==="team")document.getElementById("team-invite-controls").hidden=true;
     document.getElementById("team-list").innerHTML=errorRow("Could not load the team.",e.message,"loadTeam");
     if(inviteEntryFocus&&currentSection==="team")focusInviteTarget(document.querySelector('#team-list [data-act="loadTeam"]'));
@@ -5609,36 +5652,40 @@ async function copyPendingInvite(email,btn){
   if(activeInviteCopy(request)&&btn?.isConnected&&document.activeElement===document.body)btn.focus({preventScroll:true});
 }
 async function createInviteLink(email,role,replace,revision){
-  const ws=Number(workspaceId),scope=inviteScope(),server=inviteServer(backend.url);
-  if(!ws||!server||!scope||!workspaceManager(ws)||(role==="admin"&&workspaceRole(ws)!=="owner"))
-    return toast("Your role cannot manage this invitation.");
+  const loaded=currentTeamInviteRoster(),ws=Number(workspaceId),scope=inviteScope(),server=inviteServer(backend.url);
+  if(!loaded||!ws||!server||!scope)return toast("Wait for the selected workspace to load before creating an invitation link.");
+  if(role==="admin"&&loaded.role!=="owner")return toast("Only an owner can invite an admin.");
+  const stillCurrent=()=>loaded.session===teamInviteSession()&&Number(workspaceId)===ws&&scope===inviteScope();
   try{
     const d=await beFetch("/api/workspaces/"+ws+"/invite",{method:"POST",body:JSON.stringify({email,role,replace,...(replace?{revision}: {})})});
-    if(scope!==inviteScope()||Number(workspaceId)!==ws)return;
+    if(!stillCurrent())return;
     if(!d.invite_token||!d.invite_revision)return toast("The server did not return a current link. Refresh the member list.");
     savePendingInvite({email,role,workspace_id:ws,token:d.invite_token,revision:d.invite_revision,
       expires_at:d.invite_expires_at,scope,server,saved_at:Date.now()});
     if(!replace)document.getElementById("team-email").value="";
-    const loaded=await loadTeam();
-    if(loaded&&scope===inviteScope()&&Number(workspaceId)===ws&&workspaceManager(ws)){
+    const refreshed=await loadTeam();
+    if(!stillCurrent())return;
+    if(refreshed&&currentTeamInviteRoster()){
       const member=teamMembers.find(m=>inviteEmail(m.email)===email&&m.invite_revision===d.invite_revision);
       if(member)focusInviteTarget(document.querySelector('#team-list [data-invite-copy="'+serverId(member.id)+'"]'));
     }
     toast(replace?"New link created. The previous link no longer works. No email was sent."
       :"Invitation link created. No email was sent.");
   }catch(e){
-    if(scope!==inviteScope()||Number(workspaceId)!==ws)return;
+    if(!stillCurrent())return;
     if(e.status===409)await loadTeam();
-    if(scope!==inviteScope()||Number(workspaceId)!==ws)return;
+    if(!stillCurrent())return;
     toast(replace&&e.status===400?"This server could not confirm safe link replacement. Update the backend or refresh Team."
       :e.status===400||e.status===409?e.message:"Could not create an invitation link.");
   }
 }
-async function inviteMember(btn){return withBusy(btn,async()=>{
-  const field=document.getElementById("team-email"),email=inviteEmail(field.value);
-  if(!field.validity.valid||!email)return toast("Enter a valid email address.");
-  return createInviteLink(email,document.getElementById("team-role").value,false);
-});}
+async function inviteMember(btn){
+  try{return await withBusy(btn,async()=>{
+    const field=document.getElementById("team-email"),email=inviteEmail(field.value);
+    if(!field.validity.valid||!email)return toast("Enter a valid email address.");
+    return createInviteLink(email,document.getElementById("team-role").value,false);
+  });}finally{syncTeamInviteForm();}
+}
 async function replacePendingInvite(memberId,btn){return withBusy(btn,async()=>{
   const ws=workspaceId,theScope=inviteScope();
   const member=teamMembers.find(m=>m.id===memberId&&m.status==="invited");
@@ -8785,7 +8832,7 @@ function clearWorkspaceSession(){
   const personalStash=preEditDraft&&!preEditDraft.workspace?preEditDraft:store.get("sm-composer-draft-v2",null);
   Object.keys(loadSeq).forEach(key=>loadSeq[key]++);
   heldDeliveryPosts.clear();channelHolds.clear();resetClientReviewView();window._lastPublish="";
-  connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];teamOwnerInfo=null;
+  connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];teamOwnerInfo=null;teamInviteRoster=null;
   workspaceAssignees=[];assigneeRosterToken="";sessionUserId=null;
   posts=posts.filter(p=>!p.workspace_id&&!p.workspace_name);
   try{
