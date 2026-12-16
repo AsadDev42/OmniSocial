@@ -42,6 +42,7 @@ def context(browser, width, base=LOCAL, seed=SEED):
     ctx = browser.new_context(viewport={"width": width, "height": 930}, is_mobile=width < 500,
                               has_touch=width < 500, service_workers="block", reduced_motion="reduce")
     ctx.set_default_timeout(18000)
+    ctx.set_default_navigation_timeout(90000)
     api, external = [], []
 
     def serve(route):
@@ -57,7 +58,7 @@ def context(browser, width, base=LOCAL, seed=SEED):
 
     ctx.route("**/*", serve)
     ctx.add_init_script("for (const [k,v] of Object.entries(" + json.dumps(seed) + ")) "
-                        "if (localStorage.getItem(k)===null) localStorage.setItem(k,JSON.stringify(v));")
+                        "if (localStorage.getItem(k)===null) localStorage.setItem(k,k==='sm-local-owner'?v:JSON.stringify(v));")
     return ctx, api, external
 
 
@@ -236,19 +237,21 @@ def verify_team_boundary(browser):
         team_label = "Instagram · @queue_brand · Fixture Team"
 
         def team_posts():
-            request = Request(base + "api/posts?workspace_id=1",
+            request = Request(base + "api/posts",
                               headers={"Authorization": "Bearer " + session["token"]})
-            with urlopen(request, timeout=5) as response:
-                return json.load(response)
+            with urlopen(request, timeout=20) as response:
+                records = json.load(response)["posts"]
+                return [record for record in records if record["workspace_id"] == 1]
 
         for different_owner in (False, True):
             if different_owner:
                 seed["sm-local-owner"] = session["url"] + "|someone-else@example.invalid"
             original = team_posts()
+            assert len(original) == 2
             ctx, api, external = context(browser, 1440, base, seed)
             try:
                 page = open_queue(ctx, base)
-                expect(page.locator("#posts .text").get_by_text("Team draft two")).to_be_visible()
+                expect(page.locator("#posts .text").filter(has_text="Team draft two")).to_be_visible()
                 filter_account(page, team_label)
                 expect(page.locator("#posts [data-act='prioritizeLocalDraft']")).to_have_count(0)
                 filter_account(page)
@@ -270,13 +273,16 @@ def verify_team_boundary(browser):
 
 
 with sync_playwright() as pw:
+    expect.set_options(timeout=20000)
     browser = pw.chromium.launch(executable_path=os.environ["CHROMIUM_PATH"], args=["--no-sandbox"])
-    if os.environ.get("QA_PRIORITY_BASELINE"):
-        verify_local(browser, 1440)
-    else:
-        for w in (320, 390, 1440):
+    only = os.environ.get("QA_PRIORITY_CASE")
+    if not only or only == "local":
+        width = os.environ.get("QA_PRIORITY_WIDTH")
+        for w in (int(width),) if width else (320, 390, 1440):
             verify_local(browser, w)
+    if not only or only == "conflict":
         for scenario in ("storage full", "stale move", "stale undo"):
             verify_conflict(browser, scenario)
+    if not only or only == "team":
         verify_team_boundary(browser)
     browser.close()

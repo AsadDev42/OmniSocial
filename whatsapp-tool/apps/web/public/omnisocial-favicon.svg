@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img">
+  <title>OmniSocial</title>
+  <style>
+    .mark { fill: #743FE4; }
+    @media (prefers-color-scheme: dark) {
+      .mark { fill: #b99aff; }
+    }
+  </style>
+  <g class="mark" transform="translate(5 5) scale(0.72973)">
+    <path d="M0 11a11 11 0 0 1 11-11h13a11 11 0 0 1 11 11v19a9 9 0 0 0 9 9h19a11 11 0 0 1 11 11v13a11 11 0 0 1-11 11H21A21 21 0 0 1 0 53Z" />
+    <circle cx="57" cy="17" r="17" />
+  </g>
+</svg>

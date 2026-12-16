@@ -72,3 +72,6 @@ node --test test/analytics.test.js test/assignment.test.js test/carousel-deliver
 - **MEDIA-01:** Edit a saved Personal idea’s title, channel tag and notes from its card; its existing stage, identity and backup path are preserved. Shared idea collections and media intake are separate.
 - **PUB-01:** Personal Queue can prioritize a local draft within its exact account manual order, with safe Undo; visual order does not change publishing time or scheduler sequence. Shared queue refill remains separate.
 - **DATA-03:** Add a native, editable, authenticated Personal PowerPoint export from the exact Analytics preview. Hosted report sharing, XLSX and external delivery still require separate work.
+
+- **INBOX-03:** Exact-conversation internal notes persist on the real workspace backend and can be transferred across signed-in teammates. Synthetic thread proof only. Customer send, contact import, SLA, reporting and provider consent workflows are separate.
+- **INBOX-01/02:** Allowed-origin browser preflight reaches existing authenticated Assign, Take over and Reply API methods; no authorization change or outbound action was made. Live cross-channel inbox/automation remains separate.

@@ -711,6 +711,25 @@ const MIGRATIONS = [
       ON CONFLICT(connection_id) DO UPDATE SET revision = revision + 1;
   END;
   `,
+  `
+  CREATE TABLE whatsapp_team_notes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    origin TEXT NOT NULL,
+    installation TEXT NOT NULL,
+    conversation_id TEXT NOT NULL,
+    author_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    request_id TEXT NOT NULL,
+    text TEXT,
+    created_at TEXT NOT NULL,
+    removed_at TEXT,
+    CHECK ((removed_at IS NULL AND text IS NOT NULL AND length(text) BETWEEN 1 AND 1000)
+      OR (removed_at IS NOT NULL AND text IS NULL)),
+    UNIQUE (workspace_id, origin, installation, conversation_id, author_id, request_id)
+  );
+  CREATE INDEX idx_whatsapp_team_notes_live ON whatsapp_team_notes
+    (workspace_id, origin, installation, conversation_id, id) WHERE removed_at IS NULL;
+  `,
 ];
 
 function migrate(db) {

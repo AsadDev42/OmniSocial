@@ -1,5 +1,12 @@
 # OmniSocial progress
 
+## Dec 16: Shared WhatsApp notes and consistent companion identity
+
+- Internal notes are saved to the workspace’s exact WhatsApp conversation. Editors and managers can hand off notes without sending them to a customer; a lost response can be retried without duplicates. Older private browser notes are not moved to the server. Authorized teammate access, removal and reload passed using two signed-in users at 390 and 1440px.
+- Existing authenticated Assign, Take over, and Reply are reachable from allowed browser origins; a denied origin or method remains blocked. Preflight was tested only: no message or provider action was sent.
+- The standalone companion uses the frozen OmniSocial mark and readable sign-in branding on small screens. Its production bundle and compiled asset paths were checked. The app’s approved design and primary assets are unchanged.
+- This code adds SQLite schema v26. The hosted app, its database and live companion were not upgraded here. Back up the database and deploy the matching backend before enabling these app features with a real connection.
+
 ## Dec 16: Personal planning and report downloads
 
 - In Library, edit an idea’s title, channel tag or notes while keeping its card, stage and unrelated rows; resolve stale or refused writes without silently discarding the edit, and retain the result through reload and backup/restore.

@@ -17,6 +17,17 @@ for line in manifest.read_text(encoding="utf-8").splitlines():
     assert sha256(file.read_bytes()).hexdigest() == digest, f"Approved asset changed: {path}"
     protected[path] = digest
 
+# The companion builds from its own Docker context. Copies must stay byte-identical.
+companion = root / "whatsapp-tool/apps/web/public"
+for copy, approved in [
+    ("omnisocial-icon.svg", "brand/icon-dark.svg"),
+    ("omnisocial-favicon.svg", "favicon.svg"),
+]:
+    assert (companion / copy).is_file(), f"Companion asset is missing: {copy}"
+    assert sha256((companion / copy).read_bytes()).hexdigest() == protected[approved], (
+        f"Companion asset no longer matches {approved}: {copy}"
+    )
+
 class Branding(HTMLParser):
     def __init__(self, page):
         super().__init__()

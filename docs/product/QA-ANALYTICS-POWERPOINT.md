@@ -22,7 +22,8 @@ The overview shows each reporting group's latest matching observation. It exclud
 
 ## Local verification (Dec 16, 2026)
 
-- The four PowerPoint route cases first found the missing route (HTTP 405), then passed with the implementation. Combined with existing Analytics and Markdown tests: **17/17**. No provider requests.
-- At 320px dark, Chromium signed in through Settings, loaded 28 synthetic observations, downloaded 14 matching rows in CSV, Markdown and PowerPoint, and refused both authenticated formats with HTTP 409 after a local edit. The preview returned keyboard focus and used 44px download controls.
+- Four initial route tests found the missing route (HTTP 405). With the implementation, five PowerPoint cases passed, including a long-platform pagination case. Combined with existing Analytics and Markdown tests: **18/18**. No provider requests.
+- At 320px in both themes, Chromium signed in through Settings, loaded 28 synthetic observations, downloaded 14 matching rows in CSV, Markdown and PowerPoint, and refused both authenticated formats with HTTP 409 after a local edit. The preview returned keyboard focus and used 44px download controls.
 - LibreOffice Impress opened and rendered the four slides of a synthetic stress deck. Reviewed all four slides, including a 120-character account name, source column, zero, missing values and page footers. This is not a test in Microsoft PowerPoint.
+- The signed-out journey still exported local CSV and actual browser PDF at 320px dark and 390px light, with neither server download action showing.
 - No hosted backend, real social account, live analytics source, sharing or outbound delivery was verified by this work.
