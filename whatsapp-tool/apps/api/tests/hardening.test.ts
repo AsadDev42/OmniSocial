@@ -5,6 +5,7 @@
 
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import jwt from "jsonwebtoken";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { AppConfig } from "../src/config/env";
 import { validateConfig } from "../src/config/validate";
@@ -12,7 +13,7 @@ import { redactString, redactValue } from "../src/lib/logger";
 import { createRateLimiter } from "../src/lib/rate-limit";
 import { buildApp } from "../src/app";
 import { createMemoryRepositories } from "../src/db/index";
-import { seedOwner } from "../src/auth/auth.service";
+import { AuthService, seedOwner } from "../src/auth/auth.service";
 import { StubWhatsAppAdapter } from "../src/whatsapp/stub.adapter";
 import { CloudApiAdapter } from "../src/whatsapp/cloud-api.adapter";
 import { FixtureStoreBackend } from "../src/store/store.backend";
@@ -447,7 +448,7 @@ describe("concurrent double-approval races", () => {
 });
 
 describe("websocket stream authentication", () => {
-  it("closes unauthenticated sockets with 4401 and serves verified ones", async () => {
+  it("closes unauthenticated, query-string, and disallowed-origin sockets, and serves verified header/subprotocol ones", async () => {
     const { createServer } = await import("node:http");
     const { WebSocket } = await import("ws");
     const { WsHub } = await import("../src/ws/ws.server");
@@ -459,6 +460,7 @@ describe("websocket stream authentication", () => {
     });
     const wsHub = new WsHub(httpServer, hub, {
       verifyToken: (t) => t === "good-token",
+      allowedOrigins: ["https://omni.example"],
     });
     await new Promise<void>((resolve) => httpServer.listen(0, "127.0.0.1", resolve));
     const port = (httpServer.address() as { port: number }).port;
@@ -469,28 +471,124 @@ describe("websocket stream authentication", () => {
         setTimeout(() => resolve(-1), 3000);
       });
 
+    // Missing token -> 4401
     const anon = new WebSocket(`ws://127.0.0.1:${port}/ws`);
     await expect(closeCode(anon)).resolves.toBe(4401);
-    const bad = new WebSocket(`ws://127.0.0.1:${port}/ws?token=nope`);
+
+    // Query-string token is no longer accepted -> 4401
+    const queryTok = new WebSocket(`ws://127.0.0.1:${port}/ws?token=good-token`);
+    await expect(closeCode(queryTok)).resolves.toBe(4401);
+
+    // Bad subprotocol token -> 4401
+    const bad = new WebSocket(`ws://127.0.0.1:${port}/ws`, ["wat.v1", "wat.auth.nope"]);
     await expect(closeCode(bad)).resolves.toBe(4401);
 
-    const good = new WebSocket(`ws://127.0.0.1:${port}/ws?token=good-token`);
-    await new Promise<void>((resolve, reject) => {
-      good.once("open", resolve);
-      good.once("error", reject);
+    // Disallowed Origin -> 4403 even with a valid token
+    const badOrigin = new WebSocket(`ws://127.0.0.1:${port}/ws`, ["wat.v1", "wat.auth.good-token"], {
+      headers: { Origin: "https://evil.example" },
     });
+    await expect(closeCode(badOrigin)).resolves.toBe(4403);
+
+    // Valid Sec-WebSocket-Protocol with allowed CORS Origin -> opens and selects wat.v1 (never echoes token)
+    const goodProto = new WebSocket(`ws://127.0.0.1:${port}/ws`, ["wat.v1", "wat.auth.good-token"], {
+      headers: { Origin: "https://omni.example" },
+    });
+    await new Promise<void>((resolve, reject) => {
+      goodProto.once("open", resolve);
+      goodProto.once("error", reject);
+    });
+    expect(goodProto.protocol).toBe("wat.v1");
+
+    // Valid Authorization header with loopback Origin -> opens
+    const goodHeader = new WebSocket(`ws://127.0.0.1:${port}/ws`, {
+      headers: {
+        Authorization: "Bearer good-token",
+        Origin: "http://localhost:5173",
+      },
+    });
+    await new Promise<void>((resolve, reject) => {
+      goodHeader.once("open", resolve);
+      goodHeader.once("error", reject);
+    });
+
     const received = new Promise<string>((resolve) => {
-      good.once("message", (data) => resolve(String(data)));
+      goodProto.once("message", (data) => resolve(String(data)));
     });
     hub.broadcast({
       type: "message.created",
       payload: { id: "m1" },
     } as never);
     expect(await received).toContain("message.created");
-    expect(wsHub.clientCount).toBe(1);
-    good.close();
+    expect(wsHub.clientCount).toBe(2);
+    goodProto.close();
+    goodHeader.close();
     wsHub.close();
     await new Promise<void>((resolve) => httpServer.close(() => resolve()));
+  });
+
+  it("fails closed with 4401 when verifyToken is omitted", async () => {
+    const { createServer } = await import("node:http");
+    const { WebSocket } = await import("ws");
+    const { WsHub } = await import("../src/ws/ws.server");
+    const { EventHub } = await import("../src/ws/event-hub");
+    const httpServer = createServer((_req, res) => {
+      res.statusCode = 404;
+      res.end();
+    });
+    const wsHub = new WsHub(httpServer, new EventHub());
+    await new Promise<void>((resolve) => httpServer.listen(0, "127.0.0.1", resolve));
+    const port = (httpServer.address() as { port: number }).port;
+
+    const socket = new WebSocket(`ws://127.0.0.1:${port}/ws`, {
+      headers: { Authorization: "Bearer anything" },
+    });
+    const code = await new Promise<number>((resolve) => {
+      socket.once("close", (c) => resolve(c));
+      setTimeout(() => resolve(-1), 3000);
+    });
+    expect(code).toBe(4401);
+    expect(wsHub.clientCount).toBe(0);
+    wsHub.close();
+    await new Promise<void>((resolve) => httpServer.close(() => resolve()));
+  });
+});
+
+describe("auth service JWT algorithm pinning and constant-time login", () => {
+  it("pins HS256 in verifyToken and rejects alg:none and non-HS256 tokens", () => {
+    const config = makeConfig();
+    const auth = new AuthService(config);
+    const valid = auth.issueToken({ id: "owner-1", email: "owner@example.com", role: "owner" });
+    expect(auth.verifyToken(valid)?.email).toBe("owner@example.com");
+
+    // Unsigned alg:none token must be rejected
+    const header = Buffer.from(JSON.stringify({ alg: "none", typ: "JWT" })).toString("base64url");
+    const payload = Buffer.from(
+      JSON.stringify({ sub: "owner-1", email: "owner@example.com", role: "owner" }),
+    ).toString("base64url");
+    expect(auth.verifyToken(`${header}.${payload}.`)).toBeNull();
+
+    // HS512 token signed with the same secret must be rejected when HS256 is pinned
+    const hs512 = jwt.sign(
+      { sub: "owner-1", email: "owner@example.com", role: "owner" },
+      config.jwtSecret,
+      { algorithm: "HS512", expiresIn: "1h" },
+    );
+    expect(auth.verifyToken(hs512)).toBeNull();
+  });
+
+  it("executes dummy scrypt verification when email does not exist", async () => {
+    const config = makeConfig();
+    const repos = createMemoryRepositories();
+    await seedOwner(repos.users, config);
+    const auth = new AuthService(config, repos.users);
+
+    // Measure both nonexistent email and wrong password: both must perform scrypt work
+    const startMissing = performance.now();
+    const missing = await auth.login("does-not-exist@example.com", "any-password");
+    const missingMs = performance.now() - startMissing;
+    expect(missing).toBeNull();
+    // N=16384 scrypt takes at least several milliseconds (vs <0.2ms for an early return)
+    expect(missingMs).toBeGreaterThanOrEqual(5);
   });
 });
 

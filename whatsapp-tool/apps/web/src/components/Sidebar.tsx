@@ -52,7 +52,6 @@ export function Sidebar({ active, onNavigate, onLogout }: SidebarProps) {
           <small>Store assistant</small>
         </div>
       </div>
-      <div className="nav-label">Workspace</div>
       {PAGES.map((page) => {
         const Icon = ICONS[page.key];
         return (

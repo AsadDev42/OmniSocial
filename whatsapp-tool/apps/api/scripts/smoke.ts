@@ -118,7 +118,7 @@ async function main(): Promise<void> {
 
     // 4. Connect a WebSocket client before the webhook lands.
     const wsEvents: Array<Record<string, any>> = [];
-    const socket = new WebSocket(`ws://127.0.0.1:${port}/ws?token=${login.body.token as string}`);
+    const socket = new WebSocket(`ws://127.0.0.1:${port}/ws`, ["wat.v1", `wat.auth.${login.body.token as string}`]);
     socket.on("message", (data) => {
       try {
         wsEvents.push(JSON.parse(String(data)) as Record<string, any>);

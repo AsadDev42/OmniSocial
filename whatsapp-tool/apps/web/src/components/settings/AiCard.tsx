@@ -4,7 +4,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { AiSettingsView, AutomationMode } from "@wat/shared";
 import { checkAi, connectAi, disconnectAi, setAutomationMode, type AiForm } from "../../api/client";
-import { IconBot, IconInbox } from "../icons";
 import { Notice, SettingsCard, reportError, type CardProps } from "./parts";
 
 const MODELS = {
@@ -106,7 +105,6 @@ export function AiCard({ view, onChanged, onUnauthorized }: CardProps & { view: 
 
   return (
     <SettingsCard
-      icon={IconBot}
       title="AI assistant"
       subtitle="Reads customer messages (text, voice notes, photos, payment screenshots) and writes the replies."
       status={live ? { label: `Live · ${view.chatModel}`, tone: "ok" } : { label: "Demo answers only", tone: "warn" }}
@@ -246,9 +244,7 @@ export function AutomationCard({
 
   return (
     <SettingsCard
-      icon={IconInbox}
       title="Replies & orders"
-      subtitle="Decide how much the bot does by itself."
       status={mode === "auto" ? { label: "Bot replies by itself", tone: "ok" } : { label: "You approve replies", tone: "muted" }}
     >
       {error && <p className="form-error">{error}</p>}

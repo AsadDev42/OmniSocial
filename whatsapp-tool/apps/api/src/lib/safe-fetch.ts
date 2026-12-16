@@ -19,6 +19,7 @@ import { createLogger } from "./logger";
 
 const log = createLogger("safe-fetch");
 const RETRYABLE_STATUS: ReadonlySet<number> = new Set([429, 502, 503, 504]);
+const SENSITIVE_REDIRECT_HEADERS: ReadonlySet<string> = new Set(["authorization", "cookie", "x-api-key"]);
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 export class RemoteFetchError extends Error {
@@ -97,6 +98,12 @@ export function parseStoreUrl(raw: string): URL {
 }
 
 export async function assertSafeUrl(url: URL, lookupFn: LookupFn, allowPrivateHosts: boolean): Promise<void> {
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    throw new RemoteFetchError("unsafe_url", "Only http(s) store addresses are supported");
+  }
+  if (url.username || url.password) {
+    throw new RemoteFetchError("unsafe_url", "Don't put a username or password in the address");
+  }
   if (allowPrivateHosts) return;
   const host = url.hostname.replace(/^\[|\]$/g, "");
   let addresses: string[];
@@ -173,7 +180,7 @@ export function createSafeFetch(options: SafeFetchOptions = {}): FetchLike {
       const headers = { ...(init.headers ?? {}) };
       if (current.origin !== origin) {
         for (const name of Object.keys(headers)) {
-          if (name.toLowerCase() === "authorization") delete headers[name];
+          if (SENSITIVE_REDIRECT_HEADERS.has(name.toLowerCase())) delete headers[name];
         }
       }
       // Stores behind a CDN often reset or throttle the first request of a
@@ -212,7 +219,11 @@ export function createSafeFetch(options: SafeFetchOptions = {}): FetchLike {
         if (hop >= maxRedirects) {
           throw new RemoteFetchError("too_many_redirects", "The store address redirects too many times");
         }
-        current = new URL(location, current);
+        try {
+          current = new URL(location, current);
+        } catch {
+          throw new RemoteFetchError("unsafe_url", "The store returned an invalid redirect address");
+        }
         continue;
       }
       let text: string;

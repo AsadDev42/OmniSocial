@@ -19,6 +19,15 @@ export interface LoginResult {
   user: AuthUser;
 }
 
+// Valid scrypt hash matching password.ts parameters (N=16384, r=8, p=1,
+// 16-byte salt, 64-byte derived key). Used when an email is not found so
+// login always runs scrypt (constant-time against email enumeration).
+const DUMMY_PASSWORD_HASH =
+  "scrypt$16384$8$1$" +
+  Buffer.alloc(16, 0x5a).toString("base64") +
+  "$" +
+  Buffer.alloc(64, 0xa5).toString("base64");
+
 export class AuthService {
   constructor(
     private readonly config: AppConfig,
@@ -35,9 +44,8 @@ export class AuthService {
       throw new Error("not_implemented: AuthService has no user repository");
     }
     const user = await this.users.findByEmail(email.trim().toLowerCase());
-    if (!user) return null;
-    const ok = await verifyPassword(password, user.passwordHash);
-    if (!ok) return null;
+    const ok = await verifyPassword(password, user ? user.passwordHash : DUMMY_PASSWORD_HASH);
+    if (!user || !ok) return null;
     const authUser: AuthUser = { id: user.id, email: user.email, role: "owner" };
     return { token: this.issueToken(authUser), user: authUser };
   }
@@ -47,6 +55,7 @@ export class AuthService {
       throw new Error("JWT_SECRET is not set; refusing to issue tokens");
     }
     return jwt.sign({ sub: user.id, email: user.email, role: user.role }, this.config.jwtSecret, {
+      algorithm: "HS256",
       expiresIn: "12h",
     });
   }
@@ -54,7 +63,9 @@ export class AuthService {
   verifyToken(token: string): AuthUser | null {
     if (!this.config.jwtSecret) return null;
     try {
-      const payload = jwt.verify(token, this.config.jwtSecret) as jwt.JwtPayload;
+      const payload = jwt.verify(token, this.config.jwtSecret, {
+        algorithms: ["HS256"],
+      }) as jwt.JwtPayload;
       if (!payload.sub || !payload.email) return null;
       return { id: String(payload.sub), email: String(payload.email), role: "owner" };
     } catch {
