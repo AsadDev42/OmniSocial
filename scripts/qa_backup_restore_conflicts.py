@@ -42,8 +42,9 @@ with sync_playwright() as pw:
         assert stored(p,"sm-contacts")[0]["id"] == "newer", "Overwrote Contacts changed while the confirmation was open"
         expect(p.locator("#toast")).to_contain_text("changed while")
         other.evaluate("""() => localStorage.setItem('sm-bio', JSON.stringify([{name:'Newer untouched link',url:'https://example.invalid/newer',sort:0}]))""")
+        p.reload()  # Confirm from a fresh view of the newer saved Contacts.
         upload(p,incoming)
-        expect(p.locator("#ask-msg")).to_contain_text("Contacts")
+        expect(p.locator("#ask-msg")).to_contain_text("This replaces 1 Contact")
         p.locator("#ask-ok").click()
         expect(p.locator("#toast")).to_contain_text("Backup restored")
         assert stored(p,"sm-contacts")[0]["id"] == "imported"
