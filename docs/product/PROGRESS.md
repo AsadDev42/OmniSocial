@@ -1,5 +1,10 @@
 # OmniSocial progress
 
+## Dec 16: Analytics compares the preceding 7 or 30 days
+
+- Select an exact Analytics account or platform total to compare its latest in-range record with the latest matching same-source record in the previous equal-length window. The view shows both dates, zero versus missing and underlying 7-day snapshot semantics; it does not invent unavailable metrics.
+- This update reads existing records locally. CSV, Markdown, PDF, provider refresh, storage and all-time views are unchanged.
+
 ## Dec 16: Connected channels can pause publishing without disconnecting
 
 - Owners and admins can pause an exact eligible BulkPublish connection in Connection details. The server SQLite policy holds matching scheduled posts without claiming failed attempts; other accounts continue. It is not a styling-only toggle.

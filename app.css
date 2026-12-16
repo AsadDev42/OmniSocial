@@ -445,6 +445,9 @@
   .cal-plat{color:var(--color-text);font-weight:var(--weight-medium)}
   .an-title{font-weight:var(--weight-medium);font-size:var(--text-lg)}
   .an-sub{margin:var(--space-1) 0 var(--space-4);font-variant-numeric:tabular-nums}
+  .an-prior-period{border-top:1px solid var(--color-border);margin-top:var(--space-5);padding-top:var(--space-4)}
+  .an-prior-period h4{font-size:var(--text-md);font-weight:var(--weight-medium);margin:0}
+  .an-prior-period ul{margin:0;padding:0;list-style:none;display:grid;gap:var(--space-2);font-variant-numeric:tabular-nums}
   .muted-cell{color:var(--color-text-secondary)}
   .danger-text{color:var(--color-danger)}
   .flexrow{display:flex}.grow-left{flex:1;text-align:left}
