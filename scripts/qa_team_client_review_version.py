@@ -1,0 +1,223 @@
+"""Real local Editor, Admin and signed-out review; no emails, provider calls or deployment."""
+from datetime import datetime,timedelta,timezone
+import json,os
+from pathlib import Path
+from secrets import token_urlsafe
+import sqlite3,subprocess,tempfile
+from urllib.parse import parse_qs,urlsplit
+from urllib.request import Request,urlopen
+from playwright.sync_api import expect,sync_playwright
+
+ROOT=Path(__file__).resolve().parents[1]
+SERVER="""
+const {createApp}=require('./backend/src/app'),{openDb}=require('./backend/src/db');
+const app=createApp(openDb(process.argv[1]),{registrationOpen:true,
+  jwtSecret:require('node:crypto').randomBytes(32).toString('hex')});
+const server=app.listen(0,'127.0.0.1',()=>console.log(server.address().port));
+"""
+STAMP=(datetime.now(timezone.utc)+timedelta(days=20)).date().isoformat()
+ORIGINAL='Fictional client: original opening'
+UPDATED='Fictional client: approved new direction'
+PRIVATE='Separate internal item outside the review'
+APPROVAL='Original opening approved'
+CHANGES='Please shorten the opening'
+
+def api(base,path,data=None,token=None):
+ headers={'Content-Type':'application/json'}
+ if token:headers['Authorization']='Bearer '+token
+ return json.load(urlopen(Request(base+path,data=json.dumps(data).encode() if data is not None else None,headers=headers),timeout=10))
+
+def fixture(base,db,width):
+ emails={role:f'fixture-{role}-{width}@example.invalid' for role in ('owner','admin','editor')}
+ tokens={role:api(base,'/api/auth/register',{'email':email,'password':token_urlsafe(20)})['token'] for role,email in emails.items()}
+ if not all(tokens.values()):raise AssertionError('The real backend did not issue test sessions')
+ with sqlite3.connect(db) as con:
+  users={role:con.execute('select id from users where email=?',(email,)).fetchone()[0] for role,email in emails.items()}
+  ws=con.execute('select id from workspaces where owner_id=?',(users['owner'],)).fetchone()[0]
+  con.execute('update workspaces set name=? where id=?',('Fictional review studio',ws))
+  con.executemany("insert into workspace_members (workspace_id,user_id,email,role,status) VALUES (?,?,?,?,'active')",
+                  [(ws,users[r],emails[r],r) for r in ('admin','editor')])
+  con.execute("insert into social_connections (workspace_id,platform,handle,status) VALUES (?,'Instagram','@fixture_studio','connected')",(ws,))
+ api(base,'/api/posts',{'workspace_id':ws,'platform':'Instagram','account':'@fixture_studio','text':PRIVATE,'status':'draft'},tokens['editor'])
+ return emails,tokens,ws
+
+def run(browser,base,db,width):
+ print(width,'Creating real local roles',flush=True)
+ emails,tokens,ws=fixture(base,db,width)
+ contexts=[];outside=[];errors=[]; sandbox_diagnostics=[]
+ def make(role=None):
+  c=browser.new_context(viewport={'width':width,'height':880},is_mobile=width<761,has_touch=width<761,
+                        service_workers='block',reduced_motion='reduce')
+  contexts.append(c)
+  c.set_default_timeout(7000)
+  if role:
+   payload={'url':base,'token':tokens[role],'email':emails[role]}
+   seed={'sm-backend':payload,'sm-backend-host':base,'sm-accounts-list':[{'name':'Instagram','user':'@fixture_studio'}]}
+   c.add_init_script('if(window===top)for(const [k,v] of Object.entries('+json.dumps(seed)+'))if(localStorage.getItem(k)===null)localStorage.setItem(k,JSON.stringify(v));')
+  def route(r):
+   u=urlsplit(r.request.url)
+   if u.netloc!=urlsplit(base).netloc:
+    outside.append(u.path);return r.abort()
+   if u.path.startswith('/api/'):
+    return r.continue_()
+   f=ROOT/(u.path.strip('/') or 'index.html')
+   return r.fulfill(path=f) if f.is_file() else r.fulfill(status=404)
+  c.route('**/*',route)
+  page=c.new_page()
+  def record_error(e):
+   # The browser harness probes serviceWorker in the isolated sandbox preview.
+   # This exact anonymous diagnostic occurs even with standard worker settings.
+   # Any application source frame or other browser error still fails the test.
+   if (str(e)=="Failed to read the 'serviceWorker' property from 'Navigator': Service worker is disabled because the context is sandboxed and lacks the 'allow-same-origin' flag."
+       and (e.stack or '').splitlines()[1:]==['    at <anonymous>:3:15','    at <anonymous>:5:7']):
+    sandbox_diagnostics.append(str(e))
+   else:errors.append((str(e),e.stack))
+  page.on('pageerror',record_error)
+  return page
+
+ def act(button):
+  if width<761:button.tap()
+  else:button.press('Enter')
+
+ def section(page,target):
+  page.goto(base+'/#'+target)
+  nav=page.locator('#entry-continue')
+  if nav.is_visible():act(nav)
+  expect(page.locator('#s-'+target)).to_be_visible()
+
+ def status(post_id):
+  with sqlite3.connect(db) as con:
+   return con.execute('select status,approved_by from posts where id=?',(post_id,)).fetchone()
+
+ def visible_share(page,caption):
+  row=page.locator('#posts .item').filter(has_text=caption)
+  expect(row).to_have_count(1)
+  act(row.get_by_role('button',name='More',exact=True))
+  act(row.get_by_role('menuitem',name='Share with client',exact=True))
+  expect(page.locator('#ask-msg')).to_contain_text('will not schedule or publish')
+  act(page.locator('#ask-ok'))
+  dialog=page.locator('#share-created')
+  expect(dialog).to_be_visible()
+  text=dialog.locator('input')
+  expect(text).not_to_have_value('')
+  link=text.input_value()
+  assert 'share' in parse_qs(urlsplit(link).query)
+  act(dialog.get_by_role('button',name='Done'))
+  expect(text).to_have_value('')
+  return link
+
+ try:
+  e=make('editor')
+  section(e,'composer')
+  expect(e.locator('#p-workspace')).to_contain_text('Fictional review studio')
+  e.locator('#p-workspace').select_option(str(ws))
+  e.locator('#p-account').select_option('@fixture_studio')
+  e.locator('#p-text').fill(ORIGINAL)
+  e.locator('#p-date').fill(STAMP)
+  e.locator('#p-time').fill('15:00')
+  e.locator('#p-status').select_option('review')
+  assert e.locator('#p-status option[value=ready]').evaluate('(x)=>x.disabled')
+  act(e.locator('#add-post-btn'))
+  expect(e.locator('#toast')).to_contain_text('Team post saved')
+  with sqlite3.connect(db) as con:
+   post_id=con.execute('select id from posts where workspace_id=? and text=?',(ws,ORIGINAL)).fetchone()[0]
+  assert status(post_id)==('review',None)
+  section(e,'queue')
+  expect(e.locator('#posts .item').filter(has_text=ORIGINAL).get_by_role('button',name='Approve',exact=True)).to_have_count(0)
+
+  a=make('admin')
+  section(a,'queue')
+  if a.locator('#share-refresh-row button').is_visible():act(a.locator('#share-refresh-row button'))
+  print(width,'Editor action persisted, Admin can see exact post',flush=True)
+  link=visible_share(a,ORIGINAL)
+  client=make()
+  client.goto(link)
+  dlg=client.locator('#share-dialog')
+  expect(dlg).to_be_visible()
+  expect(dlg).to_contain_text(ORIGINAL)
+  expect(dlg).not_to_contain_text(PRIVATE)
+  assert not client.evaluate('localStorage.getItem("sm-backend")')
+  client.locator('#share-comment').fill(APPROVAL)
+  act(dlg.get_by_role('button',name='Approve',exact=True))
+  expect(dlg.locator('#share-comments')).to_contain_text(APPROVAL)
+  assert status(post_id)==('review',None)
+
+  # Authorized admin decision changes only state; the same client link still works.
+  section(a,'queue')
+  if a.locator('#share-refresh-row button').is_visible():act(a.locator('#share-refresh-row button'))
+  expect(a.locator('#share-links-list')).to_contain_text(APPROVAL)
+  row=a.locator('#posts .item').filter(has_text=ORIGINAL)
+  act(row.get_by_role('button',name='Approve',exact=True))
+  act(a.locator('#ask-ok'))
+  expect(row.locator('.badge.ready')).to_contain_text('Ready')
+  state,approver=status(post_id)
+  assert state=='ready' and approver
+  client.reload();expect(dlg).to_contain_text('Queue status: Ready')
+  expect(dlg).to_contain_text(APPROVAL)
+  print(width,'Client approval is feedback only, Admin made post Ready',flush=True)
+
+  # Snapshot was already open in the Client: a later correction cannot acquire its old feedback.
+  act(row.get_by_role('button',name='Edit',exact=True))
+  a.locator('#p-text').fill(UPDATED);a.locator('#p-status').select_option('review')
+  act(a.locator('#add-post-btn'));expect(a.locator('#toast')).to_contain_text('Team post saved')
+  assert status(post_id)==('review',None)
+  q=make();q.goto(link);old=q.locator('#share-dialog')
+  expect(old).to_be_visible()
+  print(width,'Old link after edit:',old.locator('#share-sub').inner_text(),flush=True)
+  assert 'Post changed' in old.locator('#share-sub').inner_text(),old.locator('#share-body').inner_text()
+  expect(old).not_to_contain_text(UPDATED)
+  expect(old).not_to_contain_text(APPROVAL)
+  expect(old.get_by_role('button',name='Approve',exact=True)).to_have_count(0)
+  client.locator('#share-comment').fill(CHANGES)
+  act(dlg.get_by_role('button',name='Request changes',exact=True))
+  expect(dlg).to_contain_text('Your feedback was not sent')
+  expect(client.locator('#share-comment')).to_have_value(CHANGES)
+  expect(client.locator('#share-comment')).to_have_attribute('readonly','')
+  expect(dlg.get_by_role('button',name='Approve',exact=True)).to_have_count(0)
+  with sqlite3.connect(db) as con:
+   assert con.execute('select count(*) from share_comments c join share_links s on s.id=c.share_id where s.post_id=?',(post_id,)).fetchone()[0]==1
+  section(a,'queue')
+  if a.locator('#share-refresh-row button').is_visible():act(a.locator('#share-refresh-row button'))
+  history=a.locator('#share-links-list .item').filter(has_text=APPROVAL)
+  expect(history).to_contain_text('Earlier version')
+  expect(history).not_to_contain_text(UPDATED)
+
+  current=visible_share(a,UPDATED)
+  q.goto(current);expect(old).to_contain_text(UPDATED);expect(old).not_to_contain_text(APPROVAL)
+  q.locator('#share-comment').fill(CHANGES)
+  act(old.get_by_role('button',name='Request changes',exact=True))
+  expect(old).to_contain_text(CHANGES)
+  assert status(post_id)==('review',None)
+  section(a,'queue');act(a.locator('#share-refresh-row button'));fresh=a.locator('#share-links-list .item').filter(has_text=UPDATED)
+  expect(fresh).to_contain_text(CHANGES)
+  assert a.evaluate('[innerWidth,document.documentElement.scrollWidth]')==[width,width]
+  act(fresh.get_by_role('button',name='Revoke',exact=True))
+  act(a.locator('#ask-ok'))
+  expect(fresh).to_contain_text('Revoked')
+  q.reload();expect(old).to_contain_text('This link is no longer available')
+  expect(old).not_to_contain_text(UPDATED)
+  expect(old).not_to_contain_text(CHANGES)
+
+  expired=visible_share(a,UPDATED)
+  with sqlite3.connect(db) as con:
+   con.execute("update share_links set expires_at='2000-01-01T00:00:00Z' where id=(select max(id) from share_links where post_id=?)",(post_id,))
+  q.goto(expired);expect(old).to_contain_text('This link is no longer available')
+  expect(old).not_to_contain_text(UPDATED)
+  expect(old.get_by_role('button',name='Approve',exact=True)).to_have_count(0)
+  assert q.evaluate('[innerWidth,document.documentElement.scrollWidth]')==[width,width]
+  assert not outside and not errors,(outside,errors)
+  print(width,len(sandbox_diagnostics),'sandbox-only browser diagnostics; no app page errors',flush=True)
+  print(width,'PASS real Editor → Admin → anonymous client, history, changed, fresh, revoked and expired links, no outbound network',flush=True)
+ finally:
+  for c in contexts:c.close()
+
+if __name__=='__main__':
+ with tempfile.TemporaryDirectory(prefix='omni-review-version-') as scratch, sync_playwright() as pw:
+  database=Path(scratch)/'test.sqlite3'
+  with subprocess.Popen(['node','-e',SERVER,str(database)],cwd=ROOT,stdout=subprocess.PIPE,text=True,env={**os.environ,'OMNI_QUIET_LOG':'1'}) as server:
+   try:
+    port=int(server.stdout.readline().strip())
+    b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),args=['--no-sandbox','--disable-dev-shm-usage'])
+    for w in (320,390,1440):run(b,'http://127.0.0.1:'+str(port),database,w)
+    b.close()
+   finally:server.terminate()

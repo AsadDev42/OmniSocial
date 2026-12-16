@@ -20,9 +20,13 @@ test('last additive migration reopens old scalar rows unchanged and is idempoten
   fixture.prepare("INSERT INTO users (email,password_hash,name) VALUES ('fixture@example.invalid','fixture','Fixture')").run();
   const id = fixture.prepare("INSERT INTO posts (user_id,text,platform,media) VALUES (1,'Legacy','Instagram','https://media.example.invalid/legacy.png')").run().lastInsertRowid;
   const oldRecord = fixture.prepare('SELECT * FROM posts WHERE id=?').get(id);
+  const preCarousel = MIGRATIONS.findIndex(sql => sql.includes('CREATE TABLE post_carousel_references ('));
+  assert.ok(preCarousel > 0);
   fixture.exec(`DROP TRIGGER keep_carousel_references_with_draft;
     DROP TABLE post_carousel_originals;
-    DROP TABLE post_carousel_references; PRAGMA user_version = ${MIGRATIONS.length - 2};`);
+    DROP TABLE post_carousel_references;
+    ALTER TABLE share_links DROP COLUMN review_binding;
+    PRAGMA user_version = ${preCarousel};`);
   fixture.close();
   for (let n = 0; n < 2; n++) {
     const restored = openDb(file);

@@ -1,5 +1,11 @@
 # OmniSocial progress
 
+## Dec 16: Ordered media and version-bound client feedback
+
+- **Local media:** select 2–10 original saved photos in Library, choose their order, preview each destination in Compose, and see the saved carousel in Queue and Calendar. Missing originals, unsaved draft conflicts, and failed attachment persistence are surfaced rather than hidden.
+- **Team review:** new feedback-only links on the updated backend bind to the actual post the client was invited to review. When that content changes, ask for a new link; earlier feedback remains historical. Queue status is not changed by client feedback, and the client does not need an app login. Existing unversioned links retain legacy behavior.
+- The Pages app does not deploy the SQLite backend or send to publishing providers. Hosted client review and real provider publishing remain separate checks.
+
 ## Dec 16: Three first-use fixes
 
 - **New post:** leaving a queued edit requires a choice; starting a draft never inherits the old post’s account or schedule.

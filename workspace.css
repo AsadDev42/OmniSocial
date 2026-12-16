@@ -629,3 +629,12 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
   #s-analytics .analytics-entry .row.row-end6{grid-template-columns:minmax(0,1fr)}
   #s-analytics .analytics-entry .row>div:nth-child(3){grid-column:auto}
 }
+
+/* Keep client review actions inside their card on narrow workspaces. */
+#share-links-list .item{display:grid;grid-template-columns:minmax(0,1fr) auto}
+#share-links-list .main{overflow-wrap:anywhere}
+#share-links-list .acts{max-inline-size:100%}
+@media(max-width:1000px){
+  #share-links-list .item{grid-template-columns:minmax(0,1fr)}
+  #share-links-list .acts{justify-content:flex-start}
+}

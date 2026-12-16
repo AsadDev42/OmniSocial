@@ -1,0 +1,3 @@
+- [x] Trace actual editor, admin and signed-out client paths in loopback browser.
+- [x] Bind new feedback-only links and retain safe legacy compatibility.
+- [x] Verify historical feedback, revise, fresh link, expiry and revocation without provider traffic.
