@@ -730,6 +730,17 @@ const MIGRATIONS = [
   CREATE INDEX idx_whatsapp_team_notes_live ON whatsapp_team_notes
     (workspace_id, origin, installation, conversation_id, id) WHERE removed_at IS NULL;
   `,
+  `
+  ALTER TABLE posts ADD COLUMN youtube_title TEXT CHECK (
+    youtube_title IS NULL OR (
+      typeof(youtube_title) = 'text' AND length(youtube_title) BETWEEN 1 AND 100
+      AND platform = 'YouTube' AND post_type IN ('video','reel') AND workspace_id IS NULL
+      AND instr(youtube_title, '<') = 0 AND instr(youtube_title, '>') = 0
+      AND instr(youtube_title, char(0)) = 0 AND instr(youtube_title, char(10)) = 0
+      AND instr(youtube_title, char(13)) = 0
+    )
+  );
+  `,
 ];
 
 function migrate(db) {

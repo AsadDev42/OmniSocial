@@ -12,7 +12,7 @@ Snapshot: [main at #67](https://github.com/AsadDev42/OmniSocial/tree/472edb1be9d
 
 - Public Pages build #75 is verified. It serves the app shell and independent marketing website, not the Node worker, hosted SQLite or standalone companion deployment.
 - No broader capability is certified end to end by the scope fixes. Give local behavior, real API on fixtures, and authorized production evidence separate verdicts.
-- The next data boundary is a durable, permission-aware YouTube title that survives old-client sync without blocking unrelated posts, followed by isolated provider receipt and hosted journeys. Until that data contract exists, do not treat a preview or a browser-only candidate as completed support.
+- Separate YouTube title and description are persisted for Personal video and Shorts through the strengthened sync contract. Publishing is manual for explicitly titled posts; Team title support, live provider payload mapping and receipts remain separate.
 - Keep earlier PRs #11 and #22 out of the release graph: #35 and #29 shipped those flows on later code. Companion branding from #4 was transferred onto current source in #75; older layouts must not replace the latest website.
 
 ## Demo evidence and next increments

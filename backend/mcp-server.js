@@ -466,7 +466,7 @@ function callTool(name, args = {}) {
         comment, media, variants,
         date, time, status, recycle, workspace_id, author_id, approved_by,
         sort_order, result_reach, result_saves, result_clicks, created_at, updated_at,
-        post_type, timezone`; // Cycle 15 (399)
+        post_type, timezone, youtube_title`; // Cycle 15 (399)
       // Cycle 16 (447): offset se agli posts milti hain, pehli 50 par atka nahi rehta
       const offset = optOffset(args.offset);
       // Cycle 17 (474): aik jaisi date/time par id tartib tay karta hai
@@ -861,7 +861,7 @@ function callTool(name, args = {}) {
       const limit = args.limit === undefined || args.limit === null ? 50 : optLimit(args.limit);
       const offset = optOffset(args.offset);
       return db.prepare(
-        `SELECT q.id, q.state, q.detail, q.due_at, q.post_id, q.processed_at, p.platform, p.text AS text, p.variants AS variants
+        `SELECT q.id, q.state, q.detail, q.due_at, q.post_id, q.processed_at, p.platform, p.text AS text, p.variants AS variants, p.youtube_title
          FROM publish_queue q JOIN posts p ON p.id = q.post_id
          WHERE (q.user_id = ? AND p.workspace_id IS NULL) OR p.workspace_id IN
            (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active' AND role != 'viewer')
