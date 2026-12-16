@@ -3,7 +3,7 @@ body{background:var(--color-bg);color:var(--color-text);font-family:var(--font-s
 .wrap{max-width:760px;margin:auto;padding:var(--space-12) var(--space-6)}
 h1{font-size:var(--text-2xl);font-weight:var(--weight-semibold);margin-bottom:var(--space-3)}
 h2{font-size:var(--text-lg);font-weight:var(--weight-semibold);margin:var(--space-10) 0 var(--space-2)}
-p,li{color:var(--color-text-secondary)} ul{padding-left:1.2em}
+p,li{color:var(--color-text-secondary)} :is(ul,ol){padding-inline-start:1.35em}
 a{color:var(--color-accent-hover)} .links{display:flex;gap:var(--space-5);flex-wrap:wrap;margin-top:var(--space-10)}
 .links a{display:inline-flex;align-items:center;min-height:44px}
 :focus-visible{outline:none;box-shadow:var(--focus-ring)}
@@ -15,3 +15,18 @@ a{color:var(--color-accent-hover)} .links{display:flex;gap:var(--space-5);flex-w
 html:not([data-theme="light"]) .page-brand .mark-light,
 html[data-theme="light"] .page-brand .mark-dark{display:none}
 @media print{html .page-brand .mark-dark{display:none}html .page-brand .mark-light{display:block}}
+
+.help-intro{max-width:52ch}
+.start-options{display:grid;gap:var(--space-3);margin-block:var(--space-6)}
+.start-options a{display:flex;flex-direction:column;justify-content:center;gap:var(--space-1);min-height:44px;padding:var(--space-3) var(--space-4);border:1px solid var(--color-border-control);border-radius:var(--card-radius);background:var(--color-surface);text-decoration:none;overflow-wrap:anywhere}
+.start-options a:hover strong,.start-options a:focus-visible strong{text-decoration:underline;text-underline-offset:.16em}
+.start-options strong{font-weight:var(--weight-semibold)}
+.start-options span{color:var(--color-text-secondary);font-size:var(--text-md)}
+.help-topics ul{display:flex;flex-wrap:wrap;gap:0 var(--space-4);padding:0;list-style:none}
+.help-topics a{display:inline-flex;align-items:center;min-height:44px;text-underline-offset:.16em}
+.help-section{max-width:65ch}
+.help-section h2{scroll-margin-block-start:var(--space-4)}
+.help-section ol{margin-block:var(--space-3)}
+.help-section li+li{margin-block-start:var(--space-3)}
+@media(min-width:680px){.start-options{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:400px){.wrap{padding:var(--space-8) var(--space-4)}}
