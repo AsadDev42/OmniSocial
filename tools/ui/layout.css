@@ -76,6 +76,7 @@ body :is(.chipbtn[aria-pressed=true],.pvtab[aria-selected=true],.wa-triage-btn.i
 }
 #main .section .workspace-form-band > h2{font-size:var(--text-lg);font-weight:var(--weight-medium);margin-block-end:var(--space-3)}
 #main .section :is(.mod-card-head,.wa-inbox-head) h2,#main .section .ai-provider-panel h2{margin:0;font-size:var(--text-lg);font-weight:600;line-height:1.35}
+#main .section .sig-utm-bar .mod-card-head h3{margin:0;font-size:var(--text-base);font-weight:var(--weight-semibold);color:var(--color-text)}
 #main .section .mod-panel > .meta h3{margin:0;font-size:var(--text-base);font-weight:600;line-height:1.35;color:var(--color-text)}
 #s-composer .previewbox .pv-head h2.who{font-size:var(--text-base);font-weight:var(--weight-medium);letter-spacing:0}
 .app-header + main .section:not(#s-calendar) .flabel{font-size:13px;font-weight:550;color:var(--color-text)}

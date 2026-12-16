@@ -4425,7 +4425,7 @@
         <div class="mod-card mb3" id="sig-panel">
           <div class="mod-card-head">
             <div>
-              <h4>Reusable signatures</h4>
+              <h3>Reusable signatures</h3>
               <p class="hintline">Save reusable channel or global footers in this browser and append them to your caption</p>
             </div>
             <span class="mod-badge" id="sig-count-badge">0 saved</span>
@@ -4454,7 +4454,7 @@
         <div class="mod-card" id="utm-panel">
           <div class="mod-card-head">
             <div>
-              <h4>Auto-UTM link builder</h4>
+              <h3>Auto-UTM link builder</h3>
               <p class="hintline">Tag a link with your active platform as the default source and insert it into the caption</p>
             </div>
           </div>
