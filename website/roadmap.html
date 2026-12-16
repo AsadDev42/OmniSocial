@@ -22,11 +22,11 @@
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="OmniSocial: Plan your social posts in one workspace. Free browser workspace with no sign-in required to start.">
+<meta property="og:image:alt" content="OmniSocial week calendar in the browser app, with example social posts.">
 <meta name="twitter:title" content="Roadmap | OmniSocial">
 <meta name="twitter:description" content="See which social workflows are plans rather than live features.">
 <meta name="twitter:image" content="https://asaddev42.github.io/OmniSocial/website/og.png">
-<meta name="twitter:image:alt" content="OmniSocial: Plan your social posts in one workspace. Free browser workspace with no sign-in required to start.">
+<meta name="twitter:image:alt" content="OmniSocial week calendar in the browser app, with example social posts.">
 <link rel="sitemap" type="application/xml" href="../sitemap.xml">
 <link rel="alternate" type="text/plain" href="../llms.txt" title="OmniSocial summary for language models">
 <link rel="icon" href="../favicon.ico" sizes="48x48">
@@ -45,51 +45,45 @@
 <header class="editorial-header"><div class="wrap nav">
 <a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a>
 <nav aria-label="Website">
-<div class="desktop-links"><a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="compare.html">Compare</a><a href="pricing.html">Pricing</a><details class="site-dropdown"><summary>Resources</summary><div><a href="publishing.html">Publishing guide</a><a href="automation.html">MCP and automation</a><a href="roadmap.html" aria-current="page">Roadmap</a><a href="changelog.html">Changelog</a><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div></details></div>
-<details class="mobile-menu"><summary>Menu</summary><div class="mobile-menu-panel"><a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="compare.html">Compare</a><a href="pricing.html">Pricing</a><a href="publishing.html">Publishing guide</a><a href="automation.html">MCP and automation</a><a href="roadmap.html" aria-current="page">Roadmap</a><a href="changelog.html">Changelog</a><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div></details>
+<div class="desktop-links">
+  <a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="publishing.html">Publishing guide</a><a href="pricing.html">Pricing</a><a href="compare.html">Compare</a>
+  <details class="site-dropdown"><summary>Resources</summary><div class="nav-sheet"><div class="menu-group"><strong>Learn more</strong><a href="automation.html">MCP and automation</a><a href="changelog.html">Changelog</a><a href="roadmap.html" aria-current="page">Roadmap</a></div><div class="menu-group"><strong>Get help</strong><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div></div></details>
+</div>
+<details class="mobile-menu">
+  <summary>Menu</summary>
+  <div class="mobile-menu-panel nav-sheet">
+    <div class="menu-group"><strong>Product</strong><a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="publishing.html">Publishing guide</a></div><div class="menu-group"><strong>Choose a tool</strong><a href="pricing.html">Pricing</a><a href="compare.html">Compare</a></div>
+    <div class="menu-group"><strong>Learn more</strong><a href="automation.html">MCP and automation</a><a href="changelog.html">Changelog</a><a href="roadmap.html" aria-current="page">Roadmap</a></div><div class="menu-group"><strong>Get help</strong><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div>
+  </div>
+</details>
 <button type="button" class="quiet theme-btn" id="theme-toggle" aria-label="Switch to light theme">Light theme</button>
 <a class="btn editorial-open" href="../index.html" aria-label="Open OmniSocial">Open <span>OmniSocial</span><span class="open-short">app</span></a>
 </nav>
 </div></header>
 <main class="wrap detail-page" id="main" tabindex="-1">
   <div class="detail-intro"><div class="detail-copy">
-    <a class="quiet" href="./">OmniSocial home</a>
+    <a class="quiet" href="./">Back to home</a>
     <h1>What works today and what comes next</h1>
     <p>See what OmniSocial can do today and where agent support is still a plan.</p>
     <a class="btn" href="../index.html">Open OmniSocial</a>
-  </div><figure class="proof-shot detail-shot"><img src="screens/calendar.webp" width="1280" height="900" alt="Calendar available now" loading="lazy" decoding="async"><figcaption>The screenshot shows what ships today, not planned capabilities. Example data.</figcaption></figure></div>
+  </div><figure class="proof-shot detail-shot"><img src="screens/calendar.webp" width="1280" height="900" alt="Calendar available now" fetchpriority="high" decoding="async"><figcaption>The screenshot shows what ships today, not planned capabilities. Example data.</figcaption></figure></div>
   <section id="agents">
-    <h2>Available locally now vs. hosted and planned</h2>
+    <h2>What each workflow needs</h2>
     <div class="body">
       <p>Planning, drafting, CRM, and preview modules already run locally in this browser. Live external API sync, hosted OAuth, and voice tools stay separate or planned until verified.</p>
     </div>
     <div class="agents">
-      <div class="agent">
-        <div><h3>Outreach, WhatsApp inbox, and Contacts CRM</h3><p><b>Available now in this browser:</b> Shared WhatsApp Inbox workspace (triage, teammate assign, saved replies, 24-hour service window timer, human takeover), Contacts CRM with Kanban pipeline and Do-Not-Contact opt-out, and brand outreach follow-ups. <b>Hosted / planned:</b> live Meta WhatsApp Cloud API delivery and automated social DM sync require the optional companion backend and verified credentials.</p></div>
-        <span class="state half">Local now · live sync hosted</span>
-      </div>
-      <div class="agent">
-        <div><h3>Market research and competitors</h3><p><b>Available now in this browser:</b> Competitor Intelligence and Improvement Playbook with side-by-side comparison, content pillar and hook notes, 1-click Compose drafts, and live public Bluesky profile lookups. <b>Hosted / planned:</b> scheduled YouTube, Instagram Business Discovery, and Meta Ad Library syncing require your own API key or hosted Meta OAuth.</p></div>
-        <span class="state half">Local now · API sync hosted</span>
-      </div>
-      <div class="agent">
-        <div><h3>Creative studio, media, and Sites &amp; Funnels</h3><p><b>Available now in this browser:</b> 19-platform native previews, 10-slide Carousels, a local 100 MB IndexedDB/OPFS Media Library, an Instagram 3x3 feed grid preview, and the Sites &amp; Funnels Builder with Link in Bio and standalone HTML export. <b>Hosted / planned:</b> cloud media hosting and automatic multi-platform asset sync are not bundled in local mode.</p></div>
-        <span class="state half">Local now · cloud sync planned</span>
-      </div>
-      <div class="agent">
-        <div><h3>Campaigns, Meta ads, and AI DM flows</h3><p><b>Available now in this browser:</b> campaign and ad creative drafts with an owner spend-approval gate, plus a visual comment-to-DM builder and draft-first AI DM sandbox (built-in local rules by default, or optional local Ollama / your own API key). <b>Hosted / planned:</b> live Meta Ads API sync, real ad spend delivery, and hosted auto-replies are not live in this release.</p></div>
-        <span class="state half">Drafts local · live API planned</span>
-      </div>
-      <div class="agent">
-        <div><h3>Growth planner and analytics</h3><p><b>Available now in this browser:</b> weekly calendar planning, suggested posting slots, and manual analytics records that leave missing numbers blank instead of showing zeroes. <b>Hosted / planned:</b> live social metrics sync and automatic schedule updates wait for verified hosted OAuth connections.</p></div>
-        <span class="state half">Manual tools</span>
-      </div>
-      <div class="agent">
-        <div><h3>Voice and Human-Touch Audio Lab</h3><p><b>On hold by design:</b> no paid voice provider, phone agent, or audio subscription is wired in this release. <b>Planned next at $0:</b> a local Voice and Human-Touch Audio Lab that preserves natural breaths, room tone, and reversible previews while keeping clear AI disclosure and never faking live calls.</p></div>
-        <span class="state off">On hold · next at $0</span>
-      </div>
+      <div class="agent"><div><h3>Inbox, outreach and contacts</h3><p>Log messages, track follow-ups and keep opt-outs here. WhatsApp conversations need the signed-in companion. Receiving or sending real messages also requires an authorized Meta business number.</p></div><span class="state">Local log · WhatsApp needs setup</span></div>
+      <div class="agent"><div><h3>Market research</h3><p>Save dated observations and compare the figures you have. A saved source does not verify the numbers or grant access to private competitor data.</p></div><span class="state">Manual records</span></div>
+      <div class="agent"><div><h3>Media, sites and funnels</h3><p>Preview posts, arrange a carousel and export a site. Browser files do not automatically transfer to other devices. Site hosting is separate.</p></div><span class="state">Local files and exports</span></div>
+      <div class="agent"><div><h3>Campaigns, ads and replies</h3><p>Prepare campaign briefs, design a reply flow and test it on sample messages. The browser planner neither runs paid ads nor sends those test messages.</p></div><span class="state">Drafts and simulations</span></div>
+      <div class="agent"><div><h3>Growth planning</h3><p>Plan dates and review saved analytics. Automatic metric imports depend on provider access and are not verified here.</p></div><span class="state">Manual records</span></div>
+      <div class="agent"><div><h3>Voice and calls</h3><p>No voice provider, phone agent or paid audio service is connected to the browser planner.</p></div><span class="state">On hold</span></div>
     </div>
   </section>
+  <div class="next-step">
+    <a href="changelog.html"><span>Looking for a shipped change?</span><b>Read the changelog</b></a>
+  </div>
 </main>
 <footer class="editorial-footer"><div class="wrap">
 <div class="footer-brand"><a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a><p>A browser-first social planner by Asad Farooq.</p>

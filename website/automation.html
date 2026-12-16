@@ -22,11 +22,11 @@
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="OmniSocial: Plan your social posts in one workspace. Free browser workspace with no sign-in required to start.">
+<meta property="og:image:alt" content="OmniSocial week calendar in the browser app, with example social posts.">
 <meta name="twitter:title" content="OmniSocial MCP and automation">
 <meta name="twitter:description" content="What the local OmniSocial MCP can read or change, how to set it up, and how it differs from social publishing.">
 <meta name="twitter:image" content="https://asaddev42.github.io/OmniSocial/website/og.png">
-<meta name="twitter:image:alt" content="OmniSocial: Plan your social posts in one workspace. Free browser workspace with no sign-in required to start.">
+<meta name="twitter:image:alt" content="OmniSocial week calendar in the browser app, with example social posts.">
 <link rel="sitemap" type="application/xml" href="../sitemap.xml">
 <link rel="alternate" type="text/plain" href="../llms.txt" title="OmniSocial summary for language models">
 <link rel="icon" href="../favicon.ico" sizes="48x48">
@@ -45,23 +45,32 @@
 <header class="editorial-header"><div class="wrap nav">
 <a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a>
 <nav aria-label="Website">
-<div class="desktop-links"><a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="compare.html">Compare</a><a href="pricing.html">Pricing</a><details class="site-dropdown"><summary>Resources</summary><div><a href="publishing.html">Publishing guide</a><a href="automation.html" aria-current="page">MCP and automation</a><a href="roadmap.html">Roadmap</a><a href="changelog.html">Changelog</a><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div></details></div>
-<details class="mobile-menu"><summary>Menu</summary><div class="mobile-menu-panel"><a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="compare.html">Compare</a><a href="pricing.html">Pricing</a><a href="publishing.html">Publishing guide</a><a href="automation.html" aria-current="page">MCP and automation</a><a href="roadmap.html">Roadmap</a><a href="changelog.html">Changelog</a><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div></details>
+<div class="desktop-links">
+  <a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="publishing.html">Publishing guide</a><a href="pricing.html">Pricing</a><a href="compare.html">Compare</a>
+  <details class="site-dropdown"><summary>Resources</summary><div class="nav-sheet"><div class="menu-group"><strong>Learn more</strong><a href="automation.html" aria-current="page">MCP and automation</a><a href="changelog.html">Changelog</a><a href="roadmap.html">Roadmap</a></div><div class="menu-group"><strong>Get help</strong><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div></div></details>
+</div>
+<details class="mobile-menu">
+  <summary>Menu</summary>
+  <div class="mobile-menu-panel nav-sheet">
+    <div class="menu-group"><strong>Product</strong><a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="publishing.html">Publishing guide</a></div><div class="menu-group"><strong>Choose a tool</strong><a href="pricing.html">Pricing</a><a href="compare.html">Compare</a></div>
+    <div class="menu-group"><strong>Learn more</strong><a href="automation.html" aria-current="page">MCP and automation</a><a href="changelog.html">Changelog</a><a href="roadmap.html">Roadmap</a></div><div class="menu-group"><strong>Get help</strong><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div>
+  </div>
+</details>
 <button type="button" class="quiet theme-btn" id="theme-toggle" aria-label="Switch to light theme">Light theme</button>
 <a class="btn editorial-open" href="../index.html" aria-label="Open OmniSocial">Open <span>OmniSocial</span><span class="open-short">app</span></a>
 </nav>
 </div></header>
 <main class="wrap detail-page" id="main" tabindex="-1">
   <div class="detail-intro"><div class="detail-copy">
-    <a class="quiet" href="./">OmniSocial home</a>
+    <a class="quiet" href="./">Back to home</a>
     <h1>MCP and automation</h1>
     <p>Use a compatible assistant to work with records in your OmniSocial backend. The public browser planner runs without a server and does not expose its browser data through MCP.</p>
     <a class="btn" href="https://github.com/AsadDev42/OmniSocial/blob/main/MCP-SETUP.md">Read the MCP setup guide</a>
-    <figure class="platform-account-example">
-      <img src="mcp-setup-example.webp" width="888" height="518" loading="lazy" decoding="async" alt="The OmniSocial MCP setup with an empty local account ID and no generated private configuration">
+
+  </div><figure class="proof-shot detail-shot platform-account-example">
+      <img src="mcp-setup-example.webp" width="888" height="518" fetchpriority="high" decoding="async" alt="The OmniSocial MCP setup with an empty local account ID and no generated private configuration">
       <figcaption>Actual setup screen before selecting a local OmniSocial account. No credentials or account ID are shown.</figcaption>
-    </figure>
-  </div><figure class="proof-shot detail-shot"><img src="screens/composer.webp" width="1280" height="900" alt="Editor for an unsent draft" loading="lazy" decoding="async"><figcaption>Draft in the browser or configure the optional backend for MCP. Example data.</figcaption></figure></div>
+    </figure></div>
   <section aria-labelledby="mcp-start">
     <h2 id="mcp-start">Start with read-only tools</h2>
     <ol class="steps">
@@ -70,6 +79,7 @@
       <li>Verify the workspace and list a few drafts first. <code>list_workspaces</code>, <code>list_posts</code> and <code>publish_queue</code> read records; <code>create_post</code> changes them.</li>
     </ol>
     <div class="body"><p>Example: “List my draft posts. Don't change, schedule, or publish anything.” Keep credentials in private server or local setup, never in a shared config or prompt.</p></div>
+    <figure class="proof-shot"><img src="screens/composer.webp" width="1280" height="900" alt="Editor for an unsent draft" loading="lazy" decoding="async"><figcaption>Draft in the browser or configure the optional backend for MCP. Example data.</figcaption></figure>
   </section>
   <section aria-labelledby="mcp-boundary">
     <h2 id="mcp-boundary">A saved draft is not a delivered post</h2>
@@ -78,6 +88,9 @@
       <p><a href="publishing.html">Read the publishing requirements</a> or <a href="../help.html">get help with the browser app</a>.</p>
     </div>
   </section>
+  <div class="next-step">
+    <a href="faq.html"><span>Questions about your data?</span><b>Read the FAQ</b></a>
+  </div>
 </main>
 <footer class="editorial-footer"><div class="wrap">
 <div class="footer-brand"><a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a><p>A browser-first social planner by Asad Farooq.</p>

@@ -22,11 +22,11 @@
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="OmniSocial: Plan your social posts in one workspace. Free browser workspace with no sign-in required to start.">
+<meta property="og:image:alt" content="OmniSocial week calendar in the browser app, with example social posts.">
 <meta name="twitter:title" content="Platforms | OmniSocial">
 <meta name="twitter:description" content="See where you can plan posts, what needs a provider, and which destinations use manual handoff or messaging.">
 <meta name="twitter:image" content="https://asaddev42.github.io/OmniSocial/website/og.png">
-<meta name="twitter:image:alt" content="OmniSocial: Plan your social posts in one workspace. Free browser workspace with no sign-in required to start.">
+<meta name="twitter:image:alt" content="OmniSocial week calendar in the browser app, with example social posts.">
 <link rel="sitemap" type="application/xml" href="../sitemap.xml">
 <link rel="alternate" type="text/plain" href="../llms.txt" title="OmniSocial summary for language models">
 <link rel="icon" href="../favicon.ico" sizes="48x48">
@@ -45,23 +45,32 @@
 <header class="editorial-header"><div class="wrap nav">
 <a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a>
 <nav aria-label="Website">
-<div class="desktop-links"><a href="features.html">Features</a><a href="platforms.html" aria-current="page">Platforms</a><a href="compare.html">Compare</a><a href="pricing.html">Pricing</a><details class="site-dropdown"><summary>Resources</summary><div><a href="publishing.html">Publishing guide</a><a href="automation.html">MCP and automation</a><a href="roadmap.html">Roadmap</a><a href="changelog.html">Changelog</a><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div></details></div>
-<details class="mobile-menu"><summary>Menu</summary><div class="mobile-menu-panel"><a href="features.html">Features</a><a href="platforms.html" aria-current="page">Platforms</a><a href="compare.html">Compare</a><a href="pricing.html">Pricing</a><a href="publishing.html">Publishing guide</a><a href="automation.html">MCP and automation</a><a href="roadmap.html">Roadmap</a><a href="changelog.html">Changelog</a><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div></details>
+<div class="desktop-links">
+  <a href="features.html">Features</a><a href="platforms.html" aria-current="page">Platforms</a><a href="publishing.html">Publishing guide</a><a href="pricing.html">Pricing</a><a href="compare.html">Compare</a>
+  <details class="site-dropdown"><summary>Resources</summary><div class="nav-sheet"><div class="menu-group"><strong>Learn more</strong><a href="automation.html">MCP and automation</a><a href="changelog.html">Changelog</a><a href="roadmap.html">Roadmap</a></div><div class="menu-group"><strong>Get help</strong><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div></div></details>
+</div>
+<details class="mobile-menu">
+  <summary>Menu</summary>
+  <div class="mobile-menu-panel nav-sheet">
+    <div class="menu-group"><strong>Product</strong><a href="features.html">Features</a><a href="platforms.html" aria-current="page">Platforms</a><a href="publishing.html">Publishing guide</a></div><div class="menu-group"><strong>Choose a tool</strong><a href="pricing.html">Pricing</a><a href="compare.html">Compare</a></div>
+    <div class="menu-group"><strong>Learn more</strong><a href="automation.html">MCP and automation</a><a href="changelog.html">Changelog</a><a href="roadmap.html">Roadmap</a></div><div class="menu-group"><strong>Get help</strong><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div>
+  </div>
+</details>
 <button type="button" class="quiet theme-btn" id="theme-toggle" aria-label="Switch to light theme">Light theme</button>
 <a class="btn editorial-open" href="../index.html" aria-label="Open OmniSocial">Open <span>OmniSocial</span><span class="open-short">app</span></a>
 </nav>
 </div></header>
 <main class="wrap detail-page" id="main" tabindex="-1">
   <div class="detail-intro"><div class="detail-copy">
-    <a class="quiet" href="./">OmniSocial home</a>
+    <a class="quiet" href="./">Back to home</a>
     <h1>Social platforms</h1>
     <p>Plan content for 19 destinations. Saving a handle or previewing a post does not connect an account or send anything.</p>
     <a class="btn" href="../index.html#accounts">Open Social accounts</a>
-    <figure class="platform-account-example">
-      <img src="platform-accounts.webp" width="870" height="700" loading="lazy" decoding="async" alt="OmniSocial Social accounts with two example accounts marked Not connected">
+
+  </div><figure class="proof-shot detail-shot platform-account-example">
+      <img src="platform-accounts.webp" width="870" height="700" fetchpriority="high" decoding="async" alt="OmniSocial Social accounts with two example accounts marked Not connected">
       <figcaption>Actual Social accounts screen with fictional accounts. Neither account is connected.</figcaption>
-    </figure>
-  </div><figure class="proof-shot detail-shot"><img src="screens/queue.webp" width="1280" height="900" alt="Queue with channel labels" loading="lazy" decoding="async"><figcaption>Each saved post names its selected destination. Example data.</figcaption></figure></div>
+    </figure></div>
   <section aria-labelledby="provider-platforms">
     <h2 id="provider-platforms">Use a publishing provider or post manually</h2>
     <div class="body">
@@ -72,6 +81,7 @@
       <li><b>Other supported planning destinations:</b> <span data-platform>LinkedIn Profile</span>, <span data-platform>LinkedIn Page</span>, <span data-platform>Pinterest</span>, <span data-platform>Google Business Profile</span>, <span data-platform>Tumblr</span>.</li>
       <li><b>Additional destinations:</b> <span data-platform>Bluesky</span>, <span data-platform>Mastodon</span>, <span data-platform>Telegram Channel</span>, and <span data-platform>Discord</span>. The repository also has separate code for direct publishing adapters; that code is not automatically active in the browser or scheduler.</li>
     </ul>
+    <figure class="proof-shot"><img src="screens/queue.webp" width="1280" height="900" alt="Queue with channel labels" loading="lazy" decoding="async"><figcaption>Each saved post names its selected destination. Example data.</figcaption></figure>
   </section>
   <section aria-labelledby="manual-platforms">
     <h2 id="manual-platforms">Manual handoff and messaging</h2>
@@ -82,6 +92,9 @@
     </ul>
     <p class="body"><a href="publishing.html">Read how publishing works</a> before connecting an account.</p>
   </section>
+  <div class="next-step">
+    <a href="pricing.html"><span>Planning for several accounts?</span><b>Check what’s free</b></a>
+  </div>
 </main>
 <footer class="editorial-footer"><div class="wrap">
 <div class="footer-brand"><a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a><p>A browser-first social planner by Asad Farooq.</p>
