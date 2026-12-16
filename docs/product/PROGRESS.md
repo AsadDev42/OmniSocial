@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 16 — Shared shadcn/ui, channel estimates and first-use audit
+
+The browser planner and marketing pages share locally generated controls, Geist and a white default. Local planning comes first. The public tour uses new example captures. Paid channel prices are estimates only. The [buyer audit](BUYER-AUDIT.md) records the remaining launch risks.
+
 ## Dec 16: SQLite cleanup on the minimum supported runtime
 
 - An early refusal now closes its transaction on Node 22.13, which lacks the later SQLite transaction-state property. The stale invitation no longer leaves the next valid team request blocked, and real error paths in note cleanup and the scheduler keep their rollback guard. No schema or production data changed.

@@ -8,10 +8,12 @@ from playwright.sync_api import expect, sync_playwright
 root = Path(__file__).resolve().parents[1]
 domain = "http://localhost:8874"
 app_routes = ["dashboard", "composer", "queue", "calendar", "outreach", "whatsapp",
-              "accounts", "connect", "analytics", "team", "library", "settings"]
+              "accounts", "connect", "analytics", "team", "library", "settings",
+              "contacts", "inbox", "competitors", "campaigns", "sites"]
 public_routes = ["website/", "website/features.html", "website/publishing.html",
                  "website/pricing.html", "website/roadmap.html", "website/faq.html",
-                 "help.html", "privacy.html", "terms.html", "404.html"]
+                 "website/compare.html", "website/platforms.html", "website/automation.html",
+                 "website/changelog.html", "help.html", "privacy.html", "terms.html", "404.html"]
 
 
 def serve(route):
@@ -27,11 +29,30 @@ def serve(route):
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"),
                                           args=["--no-sandbox", "--disable-dev-shm-usage"])
+    legacy = browser.new_context(color_scheme="dark", service_workers="block")
+    legacy.route("**/*", serve)
+    check = legacy.new_page()
+    check.goto(domain + "/website/")
+    expect(check.locator("html")).to_have_attribute("data-theme", "light")
+    check.evaluate("localStorage.setItem('sm-theme','dark')")
+    check.goto(domain + "/#dashboard")
+    expect(check.locator("html")).to_have_attribute("data-theme", "light")
+    check.locator("#entry-manual").click()
+    expect(check.locator("#dash-stats")).to_be_hidden()
+    check.keyboard.press("t")
+    expect(check.locator("html")).to_have_attribute("data-theme", "dark")
+    check.goto(domain + "/website/")
+    expect(check.locator("html")).to_have_attribute("data-theme", "dark")
+    check.locator("#theme-toggle").click()
+    check.goto(domain + "/#dashboard")
+    expect(check.locator("html")).to_have_attribute("data-theme", "light")
+    legacy.close()
     for width in (320, 390, 768, 1024, 1440):
         for theme in ("light", "dark"):
             context = browser.new_context(viewport={"width": width, "height": 860},
                                           has_touch=width < 761, service_workers="block",
                                           color_scheme=theme)
+            context.add_init_script(f"""localStorage.setItem("sm-theme-version","2"); localStorage.setItem("sm-theme","{theme}");""")
             context.route("**/*", serve)
             page = context.new_page()
             page.goto(domain + "/#queue")
@@ -99,7 +120,7 @@ with sync_playwright() as playwright:
             radius = button.evaluate("e => getComputedStyle(e).borderRadius")
             radius_token = button.evaluate("e => getComputedStyle(e).getPropertyValue('--button-radius').trim()")
             color = button.evaluate("e => getComputedStyle(e).backgroundColor")
-            assert radius_token and radius == "8px" and color in ("rgb(23, 23, 25)", "rgb(237, 237, 237)")
+            assert radius_token and radius == "8px" and color == "rgb(105, 56, 220)"
             if width < 761:
                 search = page.locator("#cmd-open")
                 expect(search).to_be_visible()

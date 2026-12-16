@@ -1,17 +1,17 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#141415">
+<meta name="theme-color" content="#ffffff">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>OmniSocial Tool — Free Social Media Scheduler</title>
-<meta name="description" content="Open OmniSocial: free social media scheduler with post queue, content calendar, brand outreach and analytics. Plan locally or sign in to connect accounts.">
+<title>OmniSocial — Free Social Media Planner</title>
+<meta name="description" content="Open OmniSocial: free social media planner with post queue, content calendar, brand outreach and analytics. Plan locally or sign in to connect accounts.">
 <meta name="robots" content="noindex, follow">
 <link rel="canonical" href="https://asaddev42.github.io/OmniSocial/website/">
-<meta property="og:title" content="OmniSocial — Free Social Media Scheduler">
-<meta property="og:description" content="Post queue, calendar and brand outreach in one small free tool. No install.">
+<meta property="og:title" content="OmniSocial — Free Social Media Planner">
+<meta property="og:description" content="Plan posts and track brand follow-ups in your browser.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en_US">
 <meta property="og:site_name" content="OmniSocial">
@@ -20,12 +20,12 @@
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="OmniSocial, free social media scheduler">
+<meta property="og:image:alt" content="OmniSocial, free social media planner">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="OmniSocial — Free Social Media Scheduler">
-<meta name="twitter:description" content="Post queue, calendar and brand outreach in one small free tool. No install, no login by default.">
+<meta name="twitter:title" content="OmniSocial — Free Social Media Planner">
+<meta name="twitter:description" content="Plan posts and track brand follow-ups in your browser. no login by default.">
 <meta name="twitter:image" content="https://asaddev42.github.io/OmniSocial/website/og.png">
-<meta name="twitter:image:alt" content="OmniSocial, free social media scheduler">
+<meta name="twitter:image:alt" content="OmniSocial, free social media planner">
 <link rel="manifest" id="manifest-link" href="manifest.webmanifest">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
@@ -40,6 +40,7 @@
 <link rel="stylesheet" href="workspace.css">
 <link rel="stylesheet" href="modules.css">
 <link rel="stylesheet" href="shell-chrome.css">
+<link rel="stylesheet" href="shadcn.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -52,31 +53,31 @@
 <nav id="nav" aria-label="Workspace sections">
 <div class="shell-nav-group" role="group" aria-labelledby="nav-group-work">
 <div class="navgroup" id="nav-group-work">Daily work</div>
-<button type="button" data-s="dashboard" class="active" aria-current="page"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#layout-grid"/></svg><span class="shell-nav-label">Overview</span></button>
-<button type="button" data-s="composer"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#square-pen"/></svg><span class="shell-nav-label">Compose</span><span class="count" id="nav-composer"></span></button>
-<button type="button" data-s="queue"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#list-ordered"/></svg><span class="shell-nav-label">Queue</span><span class="count" id="nav-queue"></span></button>
-<button type="button" data-s="calendar"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#calendar-days"/></svg><span class="shell-nav-label">Calendar</span><span class="count" id="nav-calendar"></span></button>
-<button type="button" data-s="library"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#library-big"/></svg><span class="shell-nav-label">Library</span><span class="count" id="nav-library"></span></button>
+<button data-s="dashboard" class="active" aria-current="page"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#layout-grid"/></svg><span class="shell-nav-label">Overview</span></button>
+<button data-s="composer"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#square-pen"/></svg><span class="shell-nav-label">Compose</span><span class="count" id="nav-composer"></span></button>
+<button data-s="queue"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#list-ordered"/></svg><span class="shell-nav-label">Queue</span><span class="count" id="nav-queue"></span></button>
+<button data-s="calendar"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#calendar-days"/></svg><span class="shell-nav-label">Calendar</span><span class="count" id="nav-calendar"></span></button>
+<button data-s="library"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#library-big"/></svg><span class="shell-nav-label">Library</span><span class="count" id="nav-library"></span></button>
 </div>
 <div class="shell-nav-group" role="group" aria-labelledby="nav-group-audience">
 <div class="navgroup" id="nav-group-audience">Conversations</div>
-<button type="button" data-s="contacts"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#user-check"/></svg><span class="shell-nav-label">Contacts</span><span class="count" id="nav-contacts"></span></button>
-<button type="button" data-s="outreach"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#send"/></svg><span class="shell-nav-label">Outreach</span><span class="count" id="nav-outreach"></span></button>
-<button type="button" data-s="whatsapp"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#message-circle"/></svg><span class="shell-nav-label">WhatsApp</span><span class="count" id="nav-whatsapp"></span></button>
+<button data-s="contacts"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#user-check"/></svg><span class="shell-nav-label">Contacts</span><span class="count" id="nav-contacts"></span></button>
+<button data-s="outreach"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#send"/></svg><span class="shell-nav-label">Outreach</span><span class="count" id="nav-outreach"></span></button>
+<button data-s="whatsapp"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#message-circle"/></svg><span class="shell-nav-label">WhatsApp</span><span class="count" id="nav-whatsapp"></span></button>
 </div>
 <div class="shell-nav-group" role="group" aria-labelledby="nav-group-growth">
 <div class="navgroup" id="nav-group-growth">Growth</div>
-<button type="button" data-s="analytics"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#chart-no-axes-column"/></svg><span class="shell-nav-label">Analytics</span><span class="count" id="nav-analytics"></span></button>
-<button type="button" data-s="competitors"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#radar"/></svg><span class="shell-nav-label">Competitors</span><span class="count" id="nav-competitors"></span></button>
-<button type="button" data-s="campaigns"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#megaphone"/></svg><span class="shell-nav-label">Campaigns &amp; AI</span><span class="count" id="nav-campaigns"></span></button>
-<button type="button" data-s="sites"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#globe"/></svg><span class="shell-nav-label">Sites &amp; Funnels</span><span class="count" id="nav-sites"></span></button>
+<button data-s="analytics"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#chart-no-axes-column"/></svg><span class="shell-nav-label">Analytics</span><span class="count" id="nav-analytics"></span></button>
+<button data-s="competitors"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#radar"/></svg><span class="shell-nav-label">Competitors</span><span class="count" id="nav-competitors"></span></button>
+<button data-s="campaigns"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#megaphone"/></svg><span class="shell-nav-label">Campaigns &amp; AI</span><span class="count" id="nav-campaigns"></span></button>
+<button data-s="sites"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#globe"/></svg><span class="shell-nav-label">Sites &amp; Funnels</span><span class="count" id="nav-sites"></span></button>
 </div>
 <div class="shell-nav-group" role="group" aria-labelledby="nav-group-workspace">
 <div class="navgroup" id="nav-group-workspace">Workspace</div>
-<button type="button" data-s="accounts"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#contact"/></svg><span class="shell-nav-label">Accounts</span><span class="count" id="nav-accounts"></span></button>
+<button data-s="accounts"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#contact"/></svg><span class="shell-nav-label">Accounts</span><span class="count" id="nav-accounts"></span></button>
 <button type="button" data-s="connect" hidden>Connections<span class="count" id="nav-connect"></span></button>
-<button type="button" data-s="team"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#users-round"/></svg><span class="shell-nav-label">Team</span><span class="count" id="nav-team"></span></button>
-<button type="button" id="nav-settings"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#settings"/></svg><span class="shell-nav-label">Settings</span></button>
+<button data-s="team"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#users-round"/></svg><span class="shell-nav-label">Team</span><span class="count" id="nav-team"></span></button>
+<button id="nav-settings"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#settings"/></svg><span class="shell-nav-label">Settings</span></button>
 </div>
 </nav>
 <div class="sidefoot">
@@ -90,31 +91,18 @@
 </aside>
 <header class="app-header" aria-label="Workspace header">
 <div class="shell-brand shell-brand-mobile"><img class="workspace-wordmark mark-light" src="brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="workspace-wordmark mark-dark" src="brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"><img class="shell-brand-mark workspace-mark-compact mark-light" src="brand/icon-light.svg" width="26" height="26" alt="OmniSocial"><img class="shell-brand-mark workspace-mark-compact mark-dark" src="brand/icon-dark.svg" width="26" height="26" alt="OmniSocial"></div>
-<button type="button" id="cmd-open" aria-label="Search workspace" aria-haspopup="dialog" aria-controls="cmd" aria-keyshortcuts="Control+K Meta+K"><svg class="shell-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#search"/></svg><span class="shell-search-label">Search workspace</span><span class="shell-search-short">Search</span><kbd>Ctrl K</kbd></button>
+<button id="cmd-open" aria-label="Search workspace" aria-haspopup="dialog" aria-controls="cmd" aria-keyshortcuts="Control+K Meta+K"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#search"/></svg><span class="shell-search-label">Search workspace</span><span class="shell-search-short">Search</span><kbd>Ctrl K</kbd></button>
 </header>
 <main id="main" tabindex="-1">
 <section id="s-entry" class="section" aria-labelledby="entry-title">
-<div class="entry-layout">
-<h1 id="entry-title" tabindex="-1"><span id="entry-context">Workspace</span></h1>
-<div class="entry-paths">
-<div class="entry-path">
-<div><h2 id="entry-workspace">Use a workspace</h2>
-<p class="sub" id="entry-description"></p></div>
-<button type="button" class="btn" id="entry-start">Sign in or create account</button>
-</div>
-<div id="entry-local" class="entry-path">
-<div><h2>Plan on this device</h2>
-<p class="sub" id="entry-local-note">No login. Keep drafts in this browser and post manually.</p></div>
-<button type="button" class="ghost" id="entry-manual">Use local planner</button>
-</div>
-</div>
-<a class="plain" href="help.html">Setup guide</a>
-</div>
+<div class="entry-layout"><h1 id="entry-title" tabindex="-1"><span id="entry-context">Workspace</span></h1><p class="entry-intro">Choose how you want to work.</p><div class="entry-paths">
+<div data-slot="card" class="entry-path" id="entry-local"><div class="entry-art" aria-hidden="true"><div class="entry-stack"><svg width="32" height="32"><use href="vendor/design/workspace-icons.svg#i7"></use></svg></div></div><div><h2>Plan on this device</h2><p class="sub" id="entry-local-note">No login. Keep drafts in this browser and post manually.</p></div><button data-slot="button" data-variant="default" data-size="default" class="btn" type="button" id="entry-manual">Use local planner</button></div>
+<div data-slot="card" class="entry-path"><div class="entry-art" aria-hidden="true"><div class="entry-stack"><svg width="32" height="32"><use href="vendor/design/workspace-icons.svg#i8"></use></svg></div></div><div><h2 id="entry-workspace">Use a workspace</h2><p class="sub" id="entry-description"></p></div><button data-slot="button" data-variant="outline" data-size="default" class="ghost" type="button" id="entry-start">Sign in or create account</button></div></div><a class="plain" href="help.html"><svg width="16" height="16" aria-hidden="true"><use href="vendor/design/workspace-icons.svg#i9"></use></svg>Setup guide</a></div>
 </section>
 <section id="s-dashboard" class="section active">
 <div class="workspace-intro">
 <div class="workspace-intro-title"><h1 id="dash-title">Overview</h1><p id="dash-sub" class="sub"></p></div>
-<button type="button" class="btn" id="overview-compose" data-act="openNewPost" data-ev="click">New post</button>
+<button type="button" class="btn" id="overview-compose" data-act="openNewPost" data-ev="click"><svg width="18" height="18" aria-hidden="true"><use href="vendor/design/workspace-icons.svg#i5"/></svg><span>New post</span></button>
 </div>
 <div class="overview-grid">
 
@@ -268,7 +256,7 @@
 </section>
 <section id="s-queue" class="section">
 <div class="pagehead"><div><h1 class="pagetitle">Post queue</h1><p class="sub">Plan, review, and reopen drafts. Ready does not mean published.</p></div></div>
-<div class="workspace-planner-head"><div class="plan-switch" role="group" aria-label="Planning views"><button type="button" data-plan-view="queue" aria-pressed="true">Queue</button><button type="button" data-plan-view="calendar" aria-pressed="false">Calendar</button><button type="button" data-plan-view="review" aria-pressed="false">In review</button></div><button type="button" class="btn" data-act="openNewPost" data-ev="click">New post</button></div>
+<div class="workspace-planner-head"><div class="plan-switch" role="group" aria-label="Planning views"><button type="button" data-plan-view="queue" aria-pressed="true">Queue</button><button type="button" data-plan-view="calendar" aria-pressed="false">Calendar</button><button type="button" data-plan-view="review" aria-pressed="false">In review</button></div><button type="button" class="btn" data-act="openNewPost" data-ev="click"><svg width="18" height="18" aria-hidden="true"><use href="vendor/design/workspace-icons.svg#i5"/></svg><span>New post</span></button></div>
 <button type="button" class="ghost small qfilter-btn" id="q-filter-toggle" aria-controls="q-toolbar q-chips" aria-expanded="false" data-act="toggleQueueFilter" data-ev="click" data-args='["$this"]'>Filters</button>
 <div class="toolbar" id="q-toolbar">
 <input id="q-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search posts" placeholder="Search posts" data-act="debouncedRender" data-ev="input" data-args='["renderPosts"]'>
@@ -300,7 +288,7 @@
 </section>
 <section id="s-calendar" class="section">
 <div class="pagehead"><div><h1 class="pagetitle">Calendar</h1><p class="sub" id="cal-title"></p></div></div>
-<div class="workspace-planner-head"><div class="plan-switch" role="group" aria-label="Planning views"><button type="button" data-plan-view="queue" aria-pressed="false">Queue</button><button type="button" data-plan-view="calendar" aria-pressed="true">Calendar</button><button type="button" data-plan-view="review" aria-pressed="false">In review</button></div><button type="button" class="btn" data-act="openNewPost" data-ev="click">New post</button></div>
+<div class="workspace-planner-head"><div class="plan-switch" role="group" aria-label="Planning views"><button type="button" data-plan-view="queue" aria-pressed="false">Queue</button><button type="button" data-plan-view="calendar" aria-pressed="true">Calendar</button><button type="button" data-plan-view="review" aria-pressed="false">In review</button></div><button type="button" class="btn" data-act="openNewPost" data-ev="click"><svg width="18" height="18" aria-hidden="true"><use href="vendor/design/workspace-icons.svg#i5"/></svg><span>New post</span></button></div>
 <div class="row mb4">
 <span class="chips" role="group" aria-label="Calendar view"><button type="button" class="chipbtn" id="cal-view-month" aria-pressed="true" data-act="setCalView" data-ev="click" data-args='["month"]'>Month</button><button type="button" class="chipbtn" id="cal-view-week" aria-pressed="false" data-act="setCalView" data-ev="click" data-args='["week"]'>Week</button></span>
 <button type="button" class="ghost small" id="cal-prev" data-act="calMove" data-ev="click" data-args='[-1]'>Previous month</button>

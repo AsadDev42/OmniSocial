@@ -1255,6 +1255,9 @@ function paintEntry(name){
   document.getElementById("entry-context").textContent=entryLabel(name)||"Workspace";
   const recovery=signedIn&&!block&&entryPersonalDrafts().length>0,needsManager=signedIn&&entryNeedsWorkspaceManager();
   document.getElementById("entry-local").hidden=!!block||(signedIn&&!recovery);
+  const localFirst=!signedIn&&!block;
+  document.getElementById("entry-manual").className=localFirst?"btn":"ghost";
+  document.getElementById("entry-start").className=localFirst?"ghost":"btn";
   if(!recovery)closeEntryRecovery();
   document.querySelector("#entry-local h2").textContent=recovery?"Recover draft text":inbox?"Keep a personal log":"Plan on this device";
   document.getElementById("entry-manual").textContent=recovery?"Review Personal drafts":inbox?"Open manual inbox":"Use local planner";
@@ -1269,12 +1272,12 @@ function paintEntry(name){
     needsManager?"Ask a workspace owner or admin to connect a channel. Open Team to see who manages this workspace.":
     signedIn?"Your workspace needs a provider-confirmed channel. An owner or admin can connect one.":
     name==="whatsapp"?"Sign in with your server address to check WhatsApp access. No publishing channel is required.":
-    "Sign in with your server address, then connect a social account. Inviting teammates is optional.";
+    "Connect social accounts and work with teammates. You’ll need your workspace server address.";
   document.getElementById("entry-local-note").textContent=recovery?
     "Copy text from browser-only Personal drafts. Workspace access remains locked.":name==="whatsapp"?
     "Prepare drafts only. This does not connect WhatsApp or send messages.":
     name==="inbox"?"Keep a manual message log in this browser. Replies are not sent here.":
-    "No login. Keep drafts in this browser and post manually.";
+    "Plan for free without signing in. Drafts stay in this browser and you publish by hand.";
 }
 function paintEntrySettings(){
   const target=!backend.token&&entryTarget();
@@ -2038,10 +2041,13 @@ function paintOverviewCompose(draft){
   // During a queued edit, this action opens the separate stashed draft, not the queued record.
   const target=editId?preEditDraft:draft||collectComposerDraft();
   const resume=target&&draftHasContent({...target,workspace:""});
-  setCount("overview-compose",resume?"Continue draft":"New post");
+  document.querySelector("#overview-compose span").textContent=resume?"Continue draft":"New post";
+  document.getElementById("s-dashboard").toggleAttribute("data-first-plan",
+    !backend.token&&!posts.length&&!outreach.length&&!stats.length&&!connectedAccountCount());
+  return resume;
 }
 function renderDash(){
-  paintOverviewCompose();
+  const resume=paintOverviewCompose();
   document.getElementById("dash-title").textContent="Overview";
   const counts={draft:0,review:0,ready:0,posted:0};
   posts.forEach(p=>counts[p.status]=(counts[p.status]||0)+1);
@@ -2051,18 +2057,18 @@ function renderDash(){
   document.getElementById("dash-sub").textContent=dateStr+" — "+(
     counts.ready?plural(counts.ready,"post ready","posts ready")+" to publish.":
     posts.length?"Queue: "+plural(posts.length,"post","posts")+". None marked ready.":
-    "The queue is empty.");
+    resume?"Your draft is ready to continue.":"Start with a caption and a date.");
   const displayConnections=connections.filter(c=>!isManualConnection(c.platform));
   document.getElementById("dash-stats").innerHTML=`
-    <div><div class="n">${counts.ready.toLocaleString("en")}</div><div class="l">${counts.ready===1?"Ready post":"Ready posts"}</div></div>
-    <div class="${due?"hot":""}"><div class="n">${due.toLocaleString("en")}</div><div class="l">Follow-ups due</div></div>
-    <div><div class="n">${counts.draft.toLocaleString("en")}</div><div class="l">${counts.draft===1?"Draft":"Drafts"}</div></div>
-    <div><div class="n">${counts.review.toLocaleString("en")}</div><div class="l">In review</div></div>
-    <div class="${displayConnections.some(c=>c.status==="reconnect_needed")?"hot":""}"><div class="n">${(backend.token?displayConnections.filter(c=>c.status==="connected").length:connectedAccountCount()).toLocaleString("en")}</div><div class="l">${backend.token?(displayConnections.some(c=>c.status==="reconnect_needed")?"Connected · reconnect needed":"Connected accounts"):"Accounts marked locally"}</div></div>`;
+    <div><div class="n">${counts.ready.toLocaleString("en")}</div><div class="l"><svg width="18" height="18" aria-hidden="true"><use href="vendor/design/workspace-icons.svg#i0"/></svg>${counts.ready===1?"Ready post":"Ready posts"}</div></div>
+    <div class="${due?"hot":""}"><div class="n">${due.toLocaleString("en")}</div><div class="l"><svg width="18" height="18" aria-hidden="true"><use href="vendor/design/workspace-icons.svg#i1"/></svg>Follow-ups due</div></div>
+    <div><div class="n">${counts.draft.toLocaleString("en")}</div><div class="l"><svg width="18" height="18" aria-hidden="true"><use href="vendor/design/workspace-icons.svg#i2"/></svg>${counts.draft===1?"Draft":"Drafts"}</div></div>
+    <div><div class="n">${counts.review.toLocaleString("en")}</div><div class="l"><svg width="18" height="18" aria-hidden="true"><use href="vendor/design/workspace-icons.svg#i3"/></svg>In review</div></div>
+    <div class="${displayConnections.some(c=>c.status==="reconnect_needed")?"hot":""}"><div class="n">${(backend.token?displayConnections.filter(c=>c.status==="connected").length:connectedAccountCount()).toLocaleString("en")}</div><div class="l"><svg width="18" height="18" aria-hidden="true"><use href="vendor/design/workspace-icons.svg#i4"/></svg>${backend.token?(displayConnections.some(c=>c.status==="reconnect_needed")?"Connected · reconnect needed":"Connected accounts"):"Accounts marked locally"}</div></div>`;
   const next=posts.filter(p=>p.status!=="posted").sort((a,b)=>(postDueMs(a)-postDueMs(b))||(a.id-b.id)).slice(0,4); /* Cycle 18 (491) + Cycle 19 (518) */
   document.getElementById("dash-next").innerHTML=next.length?next.map(p=>postHTML(p,false)).join(""):
     posts.length?'<div class="empty"><b>No open posts.</b> View the queue to find posts you’ve already published.</div>':
-    '<div class="empty"><b>No posts yet.</b> Posts appear here after you add them to the queue.</div>';
+    '<div class="empty queue-blank"><svg width="24" height="24" aria-hidden="true"><use href="vendor/design/workspace-icons.svg#i6"/></svg><b>No posts yet.</b> '+(resume?'Continue your draft and add it to the queue to see it here.':'Choose New post to write a caption, preview it and add it to your calendar.')+'</div>';
   const dueList=outreach.filter(isDue).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.id-b.id); /* Cycle 18 (491) */
   /* Cycle 31 (792): dashboard par pehlay 20 due, baqi outreach mein */
   document.getElementById("dash-due").innerHTML=dueList.length?dueList.slice(0,20).map(overviewBrandHTML).join("")+(dueList.length>20?'<div class="empty">'+(dueList.length-20)+' more follow-ups are due. Select View due to see them.</div>':""):
@@ -8352,7 +8358,7 @@ function importData(input){
     if(restoredIdeas)coreWrites.push([PERSONAL_IDEAS_KEY,restoredIdeas]);
     if(!persistRows(coreWrites)){restoreAll(snapshot);renderAll();return;}
     let changedPrefs=false,settingsFailed=false;
-    if(theme){try{localStorage.setItem("sm-theme",theme);document.documentElement.dataset.theme=theme;paintTheme();}catch{settingsFailed=true;}}
+    if(theme){try{saveOmniTheme(theme);document.documentElement.dataset.theme=theme;paintTheme();}catch{settingsFailed=true;}}
     for(const [k,value] of Object.entries(preferences)){
       if(store.set(k,value))changedPrefs=true;else settingsFailed=true;
     }
@@ -9400,7 +9406,7 @@ const themeBtn=document.getElementById("theme-toggle");
 function paintTheme(){const light=document.documentElement.dataset.theme==="light";
   themeBtn.textContent=light?"Switch to dark theme":"Switch to light theme";themeBtn.setAttribute("aria-pressed",String(light));
   const meta=document.querySelector('meta[name="theme-color"]');
-  if(meta)meta.setAttribute("content",light?"#f7f7f5":"#141415");
+  if(meta)meta.setAttribute("content",light?"#ffffff":"#141415");
   // Issue 6: favicon (theme-aware SVG) aur manifest bhi theme ke saath badaltay hain
   const fav=document.getElementById("favicon");
   if(fav&&fav.getAttribute("href")!=="favicon.svg")fav.setAttribute("href","favicon.svg");
@@ -9408,7 +9414,7 @@ function paintTheme(){const light=document.documentElement.dataset.theme==="ligh
   if(man)man.href=light?"manifest-light.webmanifest":"manifest.webmanifest";}
 themeBtn.addEventListener("click",()=>{const next=document.documentElement.dataset.theme==="light"?"dark":"light";
   document.documentElement.dataset.theme=next;paintTheme();
-  try{if(storageRecoveryPending)throw new Error();localStorage.setItem("sm-theme",next);}
+  try{if(storageRecoveryPending)throw new Error();saveOmniTheme(next);}
   catch{toast("Theme changed for this tab only. Browser storage did not save the preference.");}});
 paintTheme();
 if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
@@ -9459,7 +9465,7 @@ async function clearLocalForNewUser(){
   if(!(await askConfirm("Clear the existing local data ("+total+" items)? You will stay signed in. Export a backup first if you need one. The page will reload.",{safeDefault:true})))return;
   if(scope!==personalSyncScope()||owner!==localOwnerScope()||total!==localDataTotal())
     return toast("The account or local data changed. Review it before clearing anything.");
-  const keep=new Set(["sm-backend","sm-backend-host","sm-theme","sm-tz"]);
+  const keep=new Set(["sm-backend","sm-backend-host","sm-theme","sm-theme-version","sm-tz"]);
   Object.keys(localStorage).filter(k=>k.startsWith("sm-")&&!keep.has(k))
     .forEach(k=>localStorage.removeItem(k));
   setLocalOwner();

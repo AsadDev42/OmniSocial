@@ -57,8 +57,8 @@ test('Cycle36 876/877/878/879/888/889/890: website aur tool ki jaanch', () => {
   assert.ok(appJs.includes('Cycle 36 (879)'), 'lamba brand chup chaap nahi kat-ta');
   assert.ok(!appJs.includes('sliceChars(b.toLowerCase(),60)'),
     'handle slice wala purana rasta gaya');
-  assert.ok(themeJs.includes('prefers-color-scheme: light'),
-    'pehli visit system light pasand dekhti hai');
+  assert.ok(themeJs.includes('dataset.theme = "light"') && themeJs.includes('sm-theme-version'),
+    'White is the default until the user explicitly opts into dark mode');
   assert.ok(appJs.includes('r.onerror='), 'media file error saaf dikhta hai');
   assert.ok(appJs.includes('x.folded=searchFold'), 'command palette fold cache hai');
   assert.ok(appJs.includes('Math.min(100000000,posts.reduce'),

@@ -256,3 +256,7 @@ See the [release verification](MAIN-VERIFICATION.md) for limits and the remainin
 - scripts/qa_analytics_account_subset.py and scripts/qa_analytics_custom_dates.py passed at 320, 390 and 1440 px with disposable data. Same-task account picker reopening, date cancellation and scoped file contents were checked.
 - scripts/qa_contacts_csv_commit.py passed at 320, 390 and 1440 px, including denied storage and concurrent data. scripts/qa_site_project_zip.py passed at 390 and 1440 px with extracted page and funnel navigation.
 - scripts/qa_workspace_roles.py checked owner, admin, editor and viewer at 390 and 1440 px. The in-app WhatsApp and shared note scripts used local HTTP fixtures. No real provider messages were sent.
+
+### Dec 16 — White shadcn/ui release
+
+Local Chromium at the project base path verified the public editor, mobile startup, draft recovery, manual copy, reload, touch and keyboard, mock workspace gates and offline cache r180. The pricing decision script checks both billing periods at 10/11, 25/26 and 50/51 channels, the open planner link, account creation in local mode, the queue and copy. The design system script tests a legacy dark preference, T and cross-page persistence. The public tour uses fictional records. The approved identity check verifies 13 protected assets, 15 pages and both manifests. Backend tests passed 566/566. Hosted provider delivery, payments and conversion were outside these local checks.

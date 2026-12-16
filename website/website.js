@@ -3,12 +3,12 @@ function paintTheme(){var light=document.documentElement.dataset.theme==="light"
   themeBtn.textContent=light?"Dark theme":"Light theme";themeBtn.setAttribute("aria-label",light?"Switch to dark theme":"Switch to light theme");
   // Cycle 10 (289): browser chrome bhi theme ke saath badalta hai
   var meta=document.querySelector('meta[name="theme-color"]');
-  if(meta){var paper=getComputedStyle(document.documentElement).getPropertyValue("--press-paper").trim();meta.setAttribute("content",paper||(light?"#f7f7f5":"#141415"));}
+  if(meta){var paper=getComputedStyle(document.documentElement).getPropertyValue("--press-paper").trim();meta.setAttribute("content",paper||(light?"#ffffff":"#141415"));}
   var fav=document.getElementById("favicon");
   if(fav)fav.setAttribute("href",light?"../brand/icon-light.svg":"../brand/icon-dark.svg");
   if(typeof trySelect!=="undefined"&&trySelect)renderTry();}
 themeBtn.addEventListener("click",function(){var next=document.documentElement.dataset.theme==="light"?"dark":"light";
-  document.documentElement.dataset.theme=next;try{localStorage.setItem("sm-theme",next)}catch(e){}paintTheme();});
+  document.documentElement.dataset.theme=next;try{saveOmniTheme(next)}catch(e){}paintTheme();});
 paintTheme();
 document.documentElement.classList.add("js");
 
@@ -495,3 +495,51 @@ if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){
   update();
   finder.hidden=false;
 })();
+
+// Marginal channel rates in USD. Annual rates are per year, including the final tier.
+// https://support.buffer.com/articles/buffer-pricing-and-features-6pJrOPuzIt
+function setupPlanEstimator(controls) {
+  const channels = controls.querySelector("#channels");
+  const [monthly, yearly, less, more] = controls.querySelectorAll("button");
+  const cards = document.querySelectorAll(".plan-grid article");
+  const usd = new Intl.NumberFormat("en-US", {style:"currency", currency:"USD", minimumFractionDigits:0});
+  const bands = [
+    {size:10, monthly:[6,12], yearly:[60,120]},
+    {size:15, monthly:[4,4], yearly:[40,40]},
+    {size:25, monthly:[3,3], yearly:[30,30]},
+    {size:Infinity, monthly:[1,2], yearly:[20,20]}
+  ];
+  let annual = false;
+  function update(count) {
+    count = Math.min(Number(channels.max), Math.max(1, Math.floor(count) || 1));
+    channels.value = count;
+    less.disabled = count === 1;
+    more.disabled = count === Number(channels.max);
+    monthly.setAttribute("aria-pressed", String(!annual));
+    yearly.setAttribute("aria-pressed", String(annual));
+    const label = count + (count === 1 ? " channel" : " channels");
+    const totals = ["Essentials","Team"].map((name, i) => {
+      let remaining = count, total = 0;
+      for (const band of bands) {
+        const units = Math.min(remaining, band.size);
+        total += units * (annual ? band.yearly : band.monthly)[i];
+        remaining -= units;
+      }
+      const card = cards[i+1];
+      card.querySelector("strong").textContent = usd.format(annual ? total/12 : total);
+      card.querySelector(".billing").textContent = label + " · " + usd.format(total) + (annual ? " yearly" : " monthly");
+      return name + " " + usd.format(total);
+    });
+    document.getElementById("estimate").textContent = "USD for " + label + (annual ? " per year. " : " per month. ") + totals.join(", ") + ". One channel per social account. Volume rates apply after 10 channels.";
+  }
+  monthly.onclick = () => { annual = false; update(channels.value); };
+  yearly.onclick = () => { annual = true; update(channels.value); };
+  less.onclick = () => update(channels.valueAsNumber - 1);
+  more.onclick = () => update(channels.valueAsNumber + 1);
+  channels.oninput = () => { if (channels.validity.valid && channels.value) update(channels.value); };
+  channels.onchange = () => update(channels.value);
+  update(channels.value);
+  controls.hidden = false;
+}
+const planControls = document.querySelector(".plan-controls");
+if (planControls) setupPlanEstimator(planControls);

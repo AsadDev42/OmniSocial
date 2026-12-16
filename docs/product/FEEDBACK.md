@@ -93,3 +93,7 @@ Continue from dot’s latest merged release. Improve conversation lookup without
 
 ### Consolidated main release
 The owner asked for a review of prior instructions, repair of missing steps, and one main branch containing the verified options. Preserve earlier work where the newer implementation supersedes a branch. Report anything that still requires implementation or separate access.
+
+### Dec 16 — White planner, product audit and prices
+
+Use shadcn/ui on the main app and public site. Preserve the logo, Calendar layout and offline planner. Match Buffer channel prices with OmniSocial features. Review the first impression and commercial gaps from a buyer’s perspective. See [buyer audit](BUYER-AUDIT.md).

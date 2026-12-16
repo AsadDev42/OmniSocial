@@ -1,5 +1,9 @@
 # OmniSocial Design System
 
+## Current interface — 16 December 2026
+
+The [shared build](tools/ui/README.md) supplies shadcn/ui controls, Geist, white surfaces and violet actions. Its tokens and geometry take precedence over the historical reference below. Preserve the logo, Calendar geometry, native semantics and focus. A current explicit preference can select dark mode. Edit tools/ui/layout.css and regenerate shadcn.css.
+
 > **Single source of truth for OmniSocial's visual language, tokens, layout geometry, component contracts, accessibility floors, and anti-slop guardrails.**
 > Last verified against live rendered pixels (`1440×900` Dark/Light & `390×844` Dark) and the full `493`-test suite on **2026-12-15**.
 
