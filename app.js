@@ -462,7 +462,6 @@ const scheduleLabel=p=>{
   const offset=Number.isInteger(minutes)?` (UTC${minutes>=0?"+":"−"}${String(Math.floor(Math.abs(minutes)/60)).padStart(2,"0")}:${String(Math.abs(minutes)%60).padStart(2,"0")})`:"";
   return (p.time||"09:00 default")+" · "+tz+offset;
 };
-const isOverduePost=p=>!!(p&&p.date&&p.status!=="posted"&&postDueMs(p)<Date.now());
 const linkLikeAccount=v=>typeof v==="string"&&(/:\/\//.test(v)||/\.(com|net|org|io|social)\//i.test(v)||/^@?www\./i.test(v.trim())); /* Cycle 19 (520) + Cycle 36 (887): www. wala domain handle nahi hai */
 /* Cycle 26 (672): '?', '#' ya beech wala '/' handle nahi hai.
    Reddit wala 'u/naam' asal shakl hai, wo chalta hai. */
@@ -1451,6 +1450,8 @@ const waComposerLink=`<button type="button" class="ghost" data-act="openSection"
 const MANUAL_POST_HISTORY="Publication recorded manually";
 let heldDeliveryPosts=new Set();
 const isDeliveryHeld=p=>Boolean(p?.server_id&&backend.token&&heldDeliveryPosts.has(Number(p.server_id)));
+// A past planning date or an unconfirmed delivery is not an overdue schedule.
+const isOverdueReadyPost=p=>p.status==="ready"&&!isMessageOnly(p.platform)&&!isDeliveryHeld(p)&&postDueMs(p)<Date.now();
 const hasQueueCarousel=p=>p.post_type==="carousel"&&isLocalPersonalPost(p)&&Array.isArray(p.media_items)&&p.media_items.length>=2;
 function queueCarouselHandoff(p){
   const slides=p.media_items;
@@ -1513,7 +1514,7 @@ function postHTML(p,selectable){
     '<p class="desc mt2"><a href="#queue">See Carousel slides in Queue</a></p>'):"";
   const statusLabel=manualReady?"Mark as posted":p.workspace_id&&p.status==="draft"?"Submit for review":"Change status";
   return `<div class="item${selectable&&selectedPosts.has(p.id)?" selected":""}" data-post-id="${numId(p.id)}">${selectable?`<input type="checkbox" class="pick" aria-label="Select post" ${selectedPosts.has(p.id)?"checked":""} data-act="toggleSelect" data-ev="change" data-args='[${numId(p.id)},"$checked"]'>`:""}${selectable&&editable?'<span class="draghandle" draggable="true" title="Drag to reorder, or use the move buttons" aria-hidden="true">⠿</span>':""}<div class="main">
-    <div class="meta"><span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc(messageOnly?"Message":({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post"))}</span><span>${p.date?esc(p.date+" · "+scheduleLabel(p)):"No date"}</span>${!heldDelivery&&isOverduePost(p)?'<span class="badge due">Overdue</span>':""}${assigneeChip(p)}<span class="badge ${esc(heldDelivery||timeNote&&p.status==="ready"?"due":p.status)}">${heldDelivery?"Delivery unconfirmed":messageOnly&&p.status!=="posted"?(p.status==="draft"?"Message draft":"Messaging only"):timeNote&&p.status==="ready"?"Schedule needs review":manualRecorded?"Posted · recorded locally":STATUS_LABEL[p.status]||esc(p.status)}</span></div>
+    <div class="meta"><span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc(messageOnly?"Message":({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post"))}</span><span>${p.date?esc(p.date+" · "+scheduleLabel(p)):"No date"}</span>${isOverdueReadyPost(p)?'<span class="badge due">Overdue</span>':""}${assigneeChip(p)}<span class="badge ${esc(heldDelivery||timeNote&&p.status==="ready"?"due":p.status)}">${heldDelivery?"Delivery unconfirmed":messageOnly&&p.status!=="posted"?(p.status==="draft"?"Message draft":"Messaging only"):timeNote&&p.status==="ready"?"Schedule needs review":manualRecorded?"Posted · recorded locally":STATUS_LABEL[p.status]||esc(p.status)}</span></div>
     <div class="text">${esc(shownText)}</div>
     ${p.comment?`<div class="desc mt2">First comment: ${esc(shownComment)}</div>`:""}
     ${reviewContext?`<p class="desc mt2">${esc(reviewContext)}</p>`:""}
@@ -1644,7 +1645,8 @@ function latestStats(){
 function renderChart(elId){
   const el=document.getElementById(elId);if(!el)return;
   const rows=latestStats();
-  if(!rows.length){el.innerHTML='<div class="empty"><b>No analytics records yet.</b> Record followers to see the chart.<div class="emptyact"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args=\'[\"analytics\"]\'>Record metrics</button></div></div>';return;}
+  document.getElementById("overview-metrics").textContent=rows.length?"Open analytics":"Record metrics";
+  if(!rows.length){el.innerHTML='<div class="empty"><b>No analytics records yet.</b> Add a follower count to start your chart.</div>';return;}
   // Cycle 6 (10): bar since the last record growth dikhata hai, kul followers
   // nahi, taake bara platform chhotay ko daba na de
   /* Cycle 25 (670): series aik dafa map mein banti hai, har row par
@@ -1671,14 +1673,17 @@ function renderChart(elId){
     +'</tbody></table></details>';
 }
 const STATUS_ORDER={ready:0,review:1,draft:2,posted:3};
-function dayLabel(ds,tz){
-  if(!ds)return "No date";
-  /* Cycle 22 (591): Aaj/Kal post ke timezone se hai, device se nahi */
-  const t=todayInTz(tz||"Asia/Karachi");
-  const tomorrow=addDaysISO(t,1); /* Cycle 33 (832) */
-  if(ds===t)return "Today";if(ds===tomorrow)return "Tomorrow";
-  if(ds<t)return "Overdue";
-  return new Date(ds+"T00:00:00").toLocaleDateString("en",{weekday:"long",day:"numeric",month:"long"});
+function queueDateLabel(date,rows){
+  if(!date)return "No date";
+  const zones=new Set(rows.map(p=>p.timezone||"Asia/Karachi"));
+  const labels=new Set([...zones].map(tz=>{
+    const today=todayInTz(tz);
+    return date===today?"Today":date===addDaysISO(today,1)?"Tomorrow":"";
+  }));
+  const relative=labels.size===1&&labels.values().next().value;
+  return relative||new Date(date+"T00:00:00Z").toLocaleDateString("en",{
+    weekday:"long",day:"numeric",month:"long",timeZone:"UTC"
+  });
 }
 function renderQueueChips(scope){
   const counts={draft:0,review:0,ready:0,posted:0};scope.forEach(p=>{if(Object.hasOwn(counts,p.status))counts[p.status]++;});
@@ -1821,23 +1826,28 @@ function renderPosts(){
       '<div class="empty"><b>The queue is empty</b> Compose your first post.<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args=\'[\"composer\"]\'>Compose</button></div></div>':
       '<div class="empty"><b>No results match these filters</b> Clear the filters to see other posts.<div class="emptyact"><button type="button" class="ghost" data-act="clearQueueFilters" data-ev="click">Clear filters</button></div></div>';
   }else if(sort==="date"){
-    /* Cycle 23 (615): aik hi din wali posts timezone ki wajah se
-       beech mein kat kar do dafa header nahi banati. Pehle guzri
-       hui, phir har din aik group mein, group ke andar asal waqt. */
-    const groupKey=p=>isOverduePost(p)?"past":(p.date||"none");
-    const groupRank=p=>groupKey(p)==="past"?"0000-00-00":groupKey(p)==="none"?"9999-99-99":groupKey(p);
-    list=[...list].sort((a,b)=>groupRank(a).localeCompare(groupRank(b))||byDateTime(a,b));
-    /* Cycle 34 (843): shownList group tartib ke baad banta hai,
-       warna din beech mein kat kar header do dafa ata tha */
-    shownList=list.slice(0,queueShowLimit);
+    // Group by the displayed date, then order each group by the actual instant.
+    const groups=new Map();
+    const groupKey=p=>isOverdueReadyPost(p)?"overdue":(p.date||"");
+    for(const post of list){
+      const key=groupKey(post);
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(post);
+    }
+    const rank=key=>key==="overdue"?"0000-00-00":key||"9999-99-99";
+    const days=[...groups.keys()].sort((a,b)=>rank(a).localeCompare(rank(b)));
+    shownList=[];
+    let html="";
+    for(const day of days){
+      const room=queueShowLimit-shownList.length;
+      if(room<=0)break;
+      const rows=groups.get(day),label=day==="overdue"?"Overdue":queueDateLabel(day,rows);
+      const visible=rows.slice(0,room);
+      shownList.push(...visible);
+      html+=`<div class="daygroup">${esc(label)}<span>${plural(rows.length,"post","posts")}${day&&day!=="overdue"?" — "+esc(day):""}</span></div>`;
+      html+=visible.map(post=>postHTML(post,true)).join("");
+    }
     moreHtml=pageMore(shownList.length,list.length);
-    let html="",lastKey=null;
-    shownList.forEach(p=>{
-      const key=groupKey(p); /* Cycle 19 (518) */
-      if(key!==lastKey){lastKey=key;const n=list.filter(x=>(isOverduePost(x)?"past":(x.date||"none"))===key).length;
-        html+=`<div class="daygroup">${esc(dayLabel(key==="past"?"2000-01-01":p.date,p.timezone))}<span>${plural(n,"post","posts")}${p.date&&key!=="past"?" — "+esc(p.date):""}</span></div>`;}
-      html+=postHTML(p,true);
-    });
     document.getElementById("posts").innerHTML=html+moreHtml;
   }else{
     document.getElementById("posts").innerHTML=shownList.map(p=>postHTML(p,true)).join("")+moreHtml; /* Cycle 33 (829) */
@@ -4972,11 +4982,34 @@ function clearOutreachFilters(){
   if(s)s.value="";if(f)f.value="";
   renderOutreach();
 }
-function saveOutreachToContacts(id){
+function saveManualSourceToContacts(payload,button){
+  const container=button?.closest(".item")?.querySelector(".main")||button?.closest(".in-actions");
+  const existing=container?.querySelector("[data-contact-save-feedback]");
+  const result=window.OmniContacts?.saveManualSource?.(payload);
+  if(result?.ok){
+    existing?.remove();
+    toast("Saved "+payload.name+" to this browser’s Contacts"+(payload.optedOut?" (Do not contact)":"")+".");
+    return;
+  }
+  const copy={
+    read:"Contact not saved. We couldn’t read the existing list. Reload and try again. Your source record is unchanged.",
+    capacity:"Contact not saved. This browser has reached the 2,000-contact limit. Back up Contacts before removing old entries, then try again.",
+    quota:"Contact not saved. Browser storage is full. Back up your data before freeing space, then try again.",
+    write:"Contact not saved. Check that this browser allows storage, then try again."
+  };
+  const message=copy[result?.reason]||"Contact not saved. Contacts is unavailable. Reload and try again.";
+  if(!container)return toast(message);
+  const alert=existing||document.createElement("p");
+  alert.className="hintline";
+  alert.setAttribute("role","alert");
+  alert.setAttribute("data-contact-save-feedback","");
+  alert.textContent=message;
+  if(!existing)container.append(alert);
+}
+function saveOutreachToContacts(id,button){
   const o=outreach.find(x=>x.id===id);if(!o)return toast("This brand no longer exists.");
-  if(!window.OmniContacts?.upsert)return toast("Contacts CRM is not available.");
   const blocked=isOutreachBlocked(o.brand);
-  window.OmniContacts.upsert({
+  saveManualSourceToContacts({
     name:o.brand,
     handle:o.brand.startsWith("@")?o.brand:"",
     channel:"Instagram",
@@ -4985,8 +5018,7 @@ function saveOutreachToContacts(id){
     optedOut:blocked,
     tags:["outreach",o.status],
     note:[o.website_issue?"Website issue: "+o.website_issue:"",o.note?"Note: "+o.note:"",o.reply?"Reply: "+o.reply:""].filter(Boolean).join(" | ")
-  });
-  toast("Saved "+o.brand+" to Contacts"+(blocked?" (Do not contact)":"")+".");
+  },button);
 }
 function closeBlockedHistory(brand){
   const key=outreachKey(brand);
@@ -5119,7 +5151,7 @@ function outreachHTML(o){
     <button type="button" class="plain" data-act="editOutreachDate" data-ev="click" data-args='[${numId(o.id)}]'>Change message date</button>
     ${blocked?'<button type="button" class="plain" data-act="focusOutreachBlocks" data-ev="click">Manage stop</button>':`<button type="button" class="plain" data-act="setOutreachBlock" data-ev="click" data-args='["${escArg(o.brand)}",true]'>Do not contact</button>`}
     <button type="button" class="plain" data-act="editOutreachNote" data-ev="click" data-args='[${numId(o.id)}]'>Add a note</button>
-    <button type="button" class="plain" data-act="saveOutreachToContacts" data-ev="click" data-args='[${numId(o.id)}]'>Save to Contacts</button>
+    <button type="button" class="plain" data-act="saveOutreachToContacts" data-ev="click" data-args='[${numId(o.id)},"$this"]'>Save to Contacts</button>
     <button type="button" class="plain danger-text" data-fkey="out-del-${numId(o.id)}" data-act="delOutreach" data-ev="click" data-args='[${numId(o.id)}]'>Delete</button></div></div>`;
 }
 function renderOutreach(){
@@ -5334,7 +5366,7 @@ function wireInboxReader(){
 
 function renderInboxMessage(x){
   const action=(name,label,style="plain")=>
-    `<button type="button" class="${style}" data-act="${name}" data-ev="click" data-args='[${numId(x.id)}]'>${label}</button>`;
+    `<button type="button" class="${style}" data-act="${name}" data-ev="click" data-args='[${numId(x.id)}${name==="saveInboxToContacts"?',"$this"':""}]'>${label}</button>`;
   const statusAction=x.status==="new"?"Mark read":x.status==="closed"?"Reopen":"Close";
   const recorded=x.reply_confirmed;
   const canRecord=x.reply&&!recorded&&x.account&&x.sender;
@@ -5430,12 +5462,11 @@ function clearInboxFilters(){
   inboxPage=0;
   renderInbox();
 }
-function saveInboxToContacts(id){
+function saveInboxToContacts(id,button){
   const x=inbox.find(y=>y.id===id);if(!x)return toast("This message no longer exists.");
-  if(!window.OmniContacts?.upsert)return toast("Contacts CRM is not available.");
   const sender=String(x.sender||"").trim()||"Inbox contact";
   const blocked=isOutreachBlocked(sender);
-  window.OmniContacts.upsert({
+  saveManualSourceToContacts({
     name:sender,
     handle:sender.startsWith("@")?sender:"",
     channel:x.platform||"Instagram",
@@ -5444,8 +5475,7 @@ function saveInboxToContacts(id){
     optedOut:blocked,
     tags:["inbox",x.message_type||"dm"],
     note:(x.message_type==="comment"?"Comment: ":"DM: ")+String(x.message||"").slice(0,180)
-  });
-  toast("Saved "+sender+" to Contacts"+(blocked?" (Do not contact)":"")+".");
+  },button);
 }
 function renderInbox(){
   const el=document.getElementById("inbox-list");if(!el)return;
@@ -7455,9 +7485,16 @@ onEnter("a-engagement",addStat);onEnter("a-posts",addStat);
 (function fillAnalyticsPlatforms(){const opts=PLATFORM_DEFS.map(d=>`<option>${esc(d.name)}</option>`).join("");const a=document.getElementById("a-platform");if(a)a.innerHTML=opts;const f=document.getElementById("a-filter");if(f)f.innerHTML='<option value="">All platforms</option>'+opts;})();
 document.getElementById("a-filter").addEventListener("change",()=>{analyticsPlatform="";renderStats();});
 document.getElementById("a-scope").addEventListener("change",event=>{analyticsPlatform=event.target.value;renderStats();});
-document.querySelector('#s-analytics a[data-in-page="record-metrics-title"]').addEventListener("click",()=>{
+const recordMetricsLink=document.querySelector('#s-analytics a[data-in-page="record-metrics-title"]');
+recordMetricsLink.addEventListener("click",()=>{
   const selected=analyticsPlatform&&stats.find(row=>reportKey(row)===analyticsPlatform);
   prepareStatEntry(selected?.platform||document.getElementById("a-filter").value,selected?selected.account||"":undefined);
+});
+document.getElementById("overview-metrics").addEventListener("click",()=>{
+  const startRecording=!stats.length&&!needsWorkspaceSetup("analytics");
+  openSection("analytics",{scroll:!startRecording});
+  if(startRecording)recordMetricsLink.click();
+  else document.getElementById("main").focus({preventScroll:true});
 });
 document.getElementById("a-platform").addEventListener("change",()=>renderAnalyticsAccountSelect(false));
 document.getElementById("in-platform").addEventListener("change",()=>renderInboxAccountSelect(false));

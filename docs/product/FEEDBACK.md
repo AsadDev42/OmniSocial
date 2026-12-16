@@ -78,3 +78,7 @@ The owner asked for a functional redesign, not styling on the old forms. [Manual
 ### Dec 16: Navigation, the website, and immediate continuation
 
 Continue from the latest `main`. Address wrong navigation or broken flows, not just surface styling. Treat the public website redesign as its own larger chunk, keep the approved identity and app design system, and distinguish live small fixes from remaining capability tracks in progress updates. Start the next unblocked chunk immediately after verification, without a timed continuation or repeated approval for the already authorized work.
+
+### Dec 16: Reject generic UI and polish that leaves workflows broken
+
+Review the public website against current Buffer, Later, Hootsuite, and Metricool navigation, product examples, and limits. Do not copy their themes or advertise parity. Remove decorative labels, duplicated controls, generic copy, poor hierarchy, and false status when found. Follow real owner and first-visitor paths on phone and desktop. Use ten focused independent review lanes across waves; each needs a distinct scope and proof. Keep the final logo, app design system, and Calendar layout. Finish and merge verified chunks to current main without continuation timers.

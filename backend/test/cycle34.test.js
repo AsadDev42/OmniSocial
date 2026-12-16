@@ -118,9 +118,11 @@ test('Cycle34 840/841: search ligature/sigma, brand link shakl', async () => {
 test('Cycle34 842-845/853/854: tool sanitize, queue, bulk, comment, list cap, CSV', () => {
   const appJs = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.ok(appJs.includes('slice(0,50000)'), 'sanitize valid rows pehle leta hai');
-  const groupSortAt = appJs.indexOf('list=[...list].sort((a,b)=>groupRank');
-  const shownAfter = appJs.indexOf('shownList=list.slice(0,queueShowLimit)', groupSortAt);
-  assert.ok(groupSortAt > 0 && shownAfter > groupSortAt, 'shownList group tartib ke baad banta hai');
+  const groupSortAt = appJs.indexOf('const days=[...groups.keys()].sort');
+  const withinGroups = appJs.indexOf('for(const day of days)', groupSortAt);
+  const shownAfter = appJs.indexOf('const visible=rows.slice(0,room)', withinGroups);
+  assert.ok(groupSortAt > 0 && withinGroups > groupSortAt && shownAfter > withinGroups,
+    'Queue orders groups before limiting the visible page');
   assert.ok(appJs.includes('const bulkKey='), 'bulk duplicate date/account dekhta hai');
   assert.ok(appJs.includes('the queue is full (5,000 posts)'), 'bulk had saaf hai');
   assert.ok(appJs.includes('Shorten your first comment to 5,000 characters or fewer'), 'draft comment had hai');

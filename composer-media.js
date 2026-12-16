@@ -1358,6 +1358,7 @@
     const saveBtn = $("media-save-lib");
     const mediaVal = $("p-media")?.value.trim() || "";
     if (saveBtn) saveBtn.hidden = !mediaVal && !slides.length;
+    paintMediaPickerActions();
     if (slides.length < 2) {
       strip.hidden = true;
       strip.replaceChildren();
@@ -1387,6 +1388,21 @@
     return parts.join(" · ");
   }
 
+  function paintMediaPickerActions() {
+    const tray = $("media-lib-tray");
+    if (!tray || tray.hidden) return;
+    const canAppend = !!(slides.length || $("p-media").value.trim());
+    const hasMedia = canAppend || collectComposerDraft().mediaDropped;
+    tray.querySelectorAll("[data-lib-add]").forEach(btn => { btn.hidden = !canAppend; });
+    tray.querySelectorAll("[data-lib-use]").forEach(btn => {
+      const label = hasMedia ? "Replace media" : "Attach";
+      if (btn.textContent === label && btn.hasAttribute("aria-label")) return;
+      btn.textContent = label;
+      btn.className = hasMedia ? "plain" : "ghost";
+      btn.setAttribute("aria-label", label + ": " + btn.dataset.fileName);
+    });
+  }
+
   function renderMediaLibraryTray() {
     const tray = $("media-lib-tray");
     if (!tray || tray.hidden) return;
@@ -1403,14 +1419,15 @@
         <div class="media-lib-card-meta">
           <span class="media-lib-card-name" title="${escH(item.name)}">${escH(item.name)}</span>
           ${meta ? `<span class="meta-text">${escH(meta)}</span>` : ""}
-          <div class="media-lib-card-acts">
-            <button type="button" class="ghost" data-lib-use="${escH(item.id)}">Use</button>
-            <button type="button" class="ghost" data-lib-add="${escH(item.id)}">Add slide</button>
+          <div class="media-lib-card-acts row">
+            <button type="button" class="ghost" data-lib-add="${escH(item.id)}" aria-label="Add slide: ${escH(item.name)}">Add slide</button>
+            <button type="button" class="plain" data-lib-use="${escH(item.id)}" data-file-name="${escH(item.name)}">Replace media</button>
             <button type="button" class="plain" data-lib-del="${escH(item.id)}" aria-label="Delete ${escH(item.name)}">×</button>
           </div>
         </div>
       </div>`;
     }).join("")}</div>`;
+    paintMediaPickerActions();
   }
 
   const libraryCarouselSelection = new Set();
@@ -2064,7 +2081,7 @@
         <div class="media-dropzone-actions">
           <input id="p-carousel-files" type="file" accept="image/*,video/*" multiple hidden aria-label="Add carousel slides">
           <button type="button" class="ghost small" id="media-add-slides">Add carousel slides</button>
-          <button type="button" class="ghost small" id="media-pick-lib" aria-expanded="false">Media library</button>
+          <button type="button" class="ghost small" id="media-pick-lib" aria-expanded="false" aria-controls="media-lib-tray">Media library</button>
           <button type="button" class="ghost small" id="media-save-lib" hidden>Save to library</button>
           <a href="#calendar" class="ghost small" id="composer-ig-grid-toggle" data-ig-jump="composer">Feed preview in Calendar</a>
         </div>
@@ -2238,50 +2255,73 @@
       }
     });
 
-    // Media library tray actions
+    // Opening from Compose is a picker, not a second way to silently replace a draft.
+    let trayBusy = false;
     tray.addEventListener("click", async e => {
       const useBtn = e.target.closest("[data-lib-use]");
       const addBtn = e.target.closest("[data-lib-add]");
       const delBtn = e.target.closest("[data-lib-del]");
-      const lib = loadLibrary();
-      if (useBtn) {
-        const item = lib.find(x => x.id === useBtn.dataset.libUse);
-        if (!item) return;
-        const slide = await slideFromLibraryItem(item);
-        slides = [slide];
-        activeIdx = 0;
-        syncPrimaryMedia();
-        notify("Attached from your library");
-      } else if (addBtn) {
-        const item = lib.find(x => x.id === addBtn.dataset.libAdd);
-        if (!item) return;
-        const mediaInput = $("p-media");
-        if (!slides.length && mediaInput?.value.trim()) {
-          const existing = mediaInput.value.trim();
-          slides.push({
-            id: uid(),
-            assetId: "",
-            name: "Slide 1",
-            src: existing,
-            thumbSrc: existing,
-            blobUrl: "",
-            kind: kindOf(existing),
-            mime: "",
-            size: 0,
-            storage: ""
-          });
-        }
-        if (slides.length >= MAX_SLIDES) {
-          notify("Carousels can hold up to " + MAX_SLIDES + " slides");
-          return;
-        }
-        const slide = await slideFromLibraryItem(item);
-        slides.push(slide);
-        activeIdx = slides.length - 1;
-        syncPrimaryMedia();
-        notify("Added slide from your library");
-      } else if (delBtn) {
+      const target = useBtn || addBtn;
+      if (trayBusy || tray.hidden || currentSection !== "composer") return;
+      if (delBtn) {
         await removeLibraryItem(delBtn.dataset.libDel);
+        return;
+      }
+      if (!target || addPostBusy || storageRecoveryPending) return;
+      const active = () => currentSection === "composer" && !tray.hidden && $("s-composer").classList.contains("active");
+      const sameDraft = () => JSON.stringify([editId, mediaRevision, collectComposerDraft(),
+        slides.map(slide => [slide.id, slide.src, slide.assetId])]);
+      trayBusy = true;
+      try {
+        const mediaInput = $("p-media");
+        const session = backend.token;
+        const checkPersonal = !editId && !$("p-workspace").value;
+        const personal = checkPersonal ? readPersonalDraftRaw() : null;
+        const library = localStorage.getItem(LIB_KEY);
+        if (checkPersonal && (personalDraftConflict || personal !== personalDraftBase)) {
+          return notify("Open the latest Personal draft before changing its media.");
+        }
+        const item = loadLibrary().find(x => x.id === (useBtn?.dataset.libUse || addBtn?.dataset.libAdd));
+        if (!item) return notify("This file is no longer in your library.");
+        const original = sameDraft();
+        const stillCurrent = () => active() && backend.token === session && !addPostBusy
+          && !storageRecoveryPending && sameDraft() === original
+          && localStorage.getItem(LIB_KEY) === library
+          && (!checkPersonal || (!personalDraftConflict && readPersonalDraftRaw() === personal));
+        const changed = () => notify("The draft or library changed. No attachments changed.");
+        const count = slides.length || Number(!!(mediaInput.value.trim() || collectComposerDraft().mediaDropped));
+        if (addBtn && count >= MAX_SLIDES) return notify("Carousels can hold up to " + MAX_SLIDES + " slides");
+        if (useBtn && count && !await askConfirm(
+          "Replace " + (count > 1 ? "all " + count + " slides" : "the current attachment") + " with " + item.name +
+          "? The caption and destinations stay the same.", {safeDefault:true,okLabel:"Replace media"})) return;
+        if (!stillCurrent()) return changed();
+        const slide = await slideFromLibraryItem(item);
+        if (!stillCurrent()) return changed();
+        if (item.assetId && !slide.blobUrl) return notify("Original unavailable. Upload the file again before attaching it.");
+        const next = addBtn ? [...slides] : [];
+        if (addBtn && !next.length && mediaInput.value.trim()) {
+          const src = mediaInput.value.trim();
+          next.push({id:uid(), assetId:"", name:"Slide 1", src, thumbSrc:src, blobUrl:"",
+            kind:kindOf(src), mime:"", size:0, storage:""});
+        }
+        next.push(slide);
+        draftRestoreGeneration++;
+        slides = next;
+        activeIdx = slides.length - 1;
+        if (useBtn && count > 1 && $("p-type").value === "carousel") {
+          notify("Media replaced. Add another slide or choose a different post type.");
+        } else {
+          notify(addBtn ? "Added slide from your library" : "Attached from your library");
+        }
+        const persisted = await syncPrimaryMedia({requireSavedDraft:true});
+        if (checkPersonal && persisted !== true && active() && slides === next) {
+          notify("The attachment could not be saved. Keep this tab open until you add the draft to Queue.");
+        }
+      } catch {
+        notify("Could not attach this file. Check your browser storage and try again.");
+      } finally {
+        trayBusy = false;
+        if (active() && target.isConnected && !target.hidden) target.focus({preventScroll:true});
       }
     });
 

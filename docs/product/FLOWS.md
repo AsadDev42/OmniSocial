@@ -14,7 +14,7 @@ Use these from a clean account and independent second session. Each arrow has to
 ## 2026-12-15 — entry and navigation
 
 1. A fresh data route shows Connect your accounts. Sign in or create account opens Settings. After successful setup authentication, Connections offers optional role, topic and channel preferences. Local planner is a separate browser-only path. Existing local records remain available.
-2. Daily work groups Overview, Compose, Queue, Calendar and Library. Conversations groups Contacts, Outreach and WhatsApp. Growth groups Analytics, Competitors, Campaigns & AI and Sites & Funnels. Workspace contains Accounts, Team and Settings. Connections remains inside Accounts.
+2. Daily work groups Overview, Compose, Queue, Calendar and Library. Conversations groups Manual Inbox, Contacts, Outreach and WhatsApp. Growth groups Analytics, Competitors, Campaigns & AI and Sites & Funnels. Workspace contains Accounts, Team and Settings. Connections remains inside Accounts.
 3. On phones use Overview, Compose, Queue, Calendar or More. More follows desktop groups and excludes direct destinations. Open Calendar, then Settings, then Back. Calendar must be active even after reload.
 4. Settings owns sign-in and sync, notifications, queue slots, personal backup, restore and deletion. Library owns reusable content, saved media, links and CSV tools. Profile links to the backup section. Profile also owns theme, shortcuts and support links.
 5. Still to test with provider credentials: sign-in to connection, loss of the last channel, joining an invited workspace, role changes and provider delivery.
@@ -83,3 +83,13 @@ The [current revamp flow sequence](REVAMP-ROADMAP.md) keeps connection ownership
 **WhatsApp reply review.** On an authorized companion conversation, check the verified latest inbound timestamp and draft/send state. When the free-form window is closed or unknown, save a draft; do not offer a bypass. A saved snippet with a template name does not verify Meta approval, opt-in or price. Local previews never send. See [Meta business policy](https://business.whatsapp.com/policy).
 
 **Exchange two draft slots.** In Calendar → feed inspector, choose a future Personal Instagram draft and another eligible draft for the same account and time zone. Confirm both displayed times. The same saved drafts keep their status and media; Queue and Calendar show the swapped times. Cancel, storage failure, stale writes and unsafe schedules change neither. Undo is available only while the saved queue remains unchanged.
+
+
+## Dec 16 — released browser paths and anti-slop acceptance
+
+- Website → Platforms → choose and preview a posting destination (WhatsApp has a separate messaging route) → open the trial draft → choose browser mode when prompted → save in Compose deliberately. The trial does not connect, send, inherit accounts, or silently replace an existing draft.
+- Overview → Record metrics when empty → focus the actual Analytics form → save → Back or reload → Open analytics once a record exists. Reports and CSV must share exact source, date and account.
+- Compose → Suggest a posting time → review the chosen zone and instant → accept or cancel → save when ready. Calendar stays independent; Queue only calls a valid Ready posting obligation Overdue.
+- Compose → Media Library → Attach, Add slide, or Replace media. Replacing existing work needs confirmation; cancelling preserves it.
+- Inbox or Outreach → Save to Contacts → show success only after a durable local save. Retry safely on storage failure; provider messaging is separate.
+- Sites preview → edit the preview → Back or Forward returns to the actual neighboring app section. Export behavior is separate.

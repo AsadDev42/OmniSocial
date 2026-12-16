@@ -770,14 +770,10 @@
       const focusPillar = untappedPillars[0] || allPillars[0] || "";
 
       // Column 1: What you're doing (strictly from real local signals)
-      const ownBadge = own.postsCount > 0 ? own.postsCount + " in queue" : "0 queued";
       let ownPrimary = "";
       let ownFormatsLine = "";
       if (own.postsCount === 0) {
-        ownPrimary = "No posts queued yet for this platform.";
-        ownFormatsLine = own.accounts.length
-          ? "Saved channel" + (own.accounts.length > 1 ? "s" : "") + ": " + own.accounts.slice(0, 3).map(a => a.handle).join(", ") + (own.accounts.length > 3 ? " +" + (own.accounts.length - 3) + " more" : "") + "."
-          : "No " + plat + " account saved yet — add your handle in Accounts before scheduling.";
+        ownPrimary = "No posts in this queue.";
       } else {
         const statusParts = [];
         if (own.readyCount) statusParts.push(own.readyCount + " ready");
@@ -785,23 +781,22 @@
         if (own.reviewCount) statusParts.push(own.reviewCount + " in review");
         if (own.postedCount) statusParts.push(own.postedCount + " posted");
         const paceNote = own.next7dCount > 0
-          ? "; " + own.next7dCount + " scheduled in the next 7 days"
-          : (own.last7dCount > 0 ? "; " + own.last7dCount + " dated in the last 7 days" : "; no posting dates set yet");
+          ? "; " + own.next7dCount + " dated in the next 7 days"
+          : (own.last7dCount > 0 ? "; " + own.last7dCount + " dated in the last 7 days" : own.datedCount ? "" : "; no posting dates set yet");
         ownPrimary = pluralWord(own.postsCount, "post", "posts") + " in your " + plat + " queue"
           + (statusParts.length ? " (" + statusParts.join(", ") + paceNote + ")." : ".");
         const fmtList = own.formats.map(([f, n]) => f + " (" + n + ")").join(", ");
         const missingTopFormat = (own.formatCounts.get(topFormat) || 0) === 0;
-        ownFormatsLine = "Formats used: " + fmtList + (missingTopFormat ? ". No " + topFormat + " drafts yet." : ".");
+        ownFormatsLine = "Formats used: " + fmtList + (missingTopFormat ? ". No " + topFormat + " in this queue." : ".");
       }
 
       const engLabel = own.engagementRate !== null ? own.engagementRate + "%" : "—";
-      const ownMetricsLine = "Followers: " + fmtCount(own.followers)
+      const ownMetricsLine = !own.statDate ? "" : "Followers: " + fmtCount(own.followers)
         + " · 7-day posts: " + fmtCount(own.posts7d)
         + " · Reach: " + fmtCount(own.reach)
-        + " · Eng: " + engLabel;
+        + " · Engagement by reach: " + engLabel;
 
       // Column 2: What competitors are doing
-      const compBadge = maxCadence !== null ? fmtPace(maxCadence) + " · " + topFormat : topFormat;
       let compPrimary = "";
       if (comps.length === 1) {
         const only = comps[0];
@@ -818,8 +813,9 @@
       const compHookLine = leadHook
         ? "Hook noted (" + (leadHookObj ? leadHookObj.comp.name : leadComp.name) + "): \"" + truncateText(leadHook, 140) + "\""
         : "";
-      const compMetricsLine = "Top logged followers: " + fmtCount(followerLeader ? followerLeader.followers : null)
-        + " · Cadence: " + fmtPace(maxCadence);
+      const compMetricsLine = !followerLeader ? ""
+        : (comps.length === 1 ? "Followers: " : "Most followers recorded: " + followerLeader.name + " · ")
+          + fmtCount(followerLeader.followers);
 
       // Column 3: How to improve (concrete, specific gap analysis)
       const ownTopFormatCount = own.formatCounts.get(topFormat) || 0;
@@ -827,29 +823,17 @@
       const hasCadenceGap = maxCadence !== null && own.weeklyPace !== null && own.weeklyPace < maxCadence;
       const hasUntappedPillar = untappedPillars.length > 0;
 
-      let gapLabel = "Hook angle";
-      let gapBadgeCls = "accent";
-      let moveBadge = "Next move";
-      let moveBadgeCls = "accent";
       let improveHeadline = "";
       let improveDetail = "";
 
       if (own.postsCount === 0) {
-        gapLabel = "Empty channel";
-        gapBadgeCls = "warn";
-        moveBadge = "Start here";
-        moveBadgeCls = "warn";
-        improveHeadline = focusPillar
-          ? "Publish your first " + topFormat + " on " + plat + " around " + focusPillar + "."
-          : "Queue your first " + topFormat + " on " + plat + " to test against " + leadComp.name + ".";
-        improveDetail = "Your " + plat + " queue is empty while " + leadComp.name + " leans on " + topFormat
-          + (maxCadence !== null ? " at " + fmtPace(maxCadence) : "")
-          + "." + (own.accounts.length ? "" : " Add your " + plat + " handle in Accounts when you're ready to schedule.");
+        // Analytics describes a past week. Queue contents alone cannot establish
+        // whether this account is active or whether it has ever published.
+        improveHeadline = "Try a " + topFormat + " on " + plat + (focusPillar ? " about " + focusPillar : "") + ".";
+        improveDetail = own.accounts.length
+          ? "The draft opens in Compose without a publishing date."
+          : "Add your " + plat + " handle in Accounts before scheduling.";
       } else if (missingFormat && hasCadenceGap) {
-        gapLabel = "Format + pace gap";
-        gapBadgeCls = "warn";
-        moveBadge = "High impact";
-        moveBadgeCls = "warn";
         const addCount = own.weeklyPace !== null ? Math.min(3, Math.max(1, Math.ceil(maxCadence - own.weeklyPace))) : 2;
         improveHeadline = "Add " + pluralFormat(addCount, topFormat) + " to close the format and " + fmtPace(maxCadence) + " pace gap.";
         improveDetail = "You have " + own.formats.map(([f, n]) => pluralFormat(n, f)).join(", ") + " queued, with no " + topFormat + " yet. "
@@ -858,18 +842,10 @@
             : "Your drafts don't have dates yet while " + cadenceLeader.name + " posts " + fmtPace(maxCadence) + ".")
           + (hasUntappedPillar ? " Start with " + untappedPillars[0] + " — none of your drafts cover it yet." : "");
       } else if (missingFormat) {
-        gapLabel = "Missing format";
-        gapBadgeCls = "warn";
-        moveBadge = "Format shift";
-        moveBadgeCls = "warn";
         improveHeadline = "Test a " + topFormat + " on " + plat + (hasUntappedPillar ? " using " + untappedPillars[0] : "") + ".";
         improveDetail = "Your current " + plat + " posts use " + own.formats.map(([f, n]) => f + " (" + n + ")").join(", ")
           + ", while " + leadComp.name + " relies on " + topFormat + ". Mixing in one " + topFormat + " lets you compare real reach in Analytics.";
       } else if (hasCadenceGap) {
-        gapLabel = "Pace gap";
-        gapBadgeCls = "warn";
-        moveBadge = "Schedule more";
-        moveBadgeCls = "warn";
         if (own.weeklyPace === null) {
           improveHeadline = "Put dates on your " + pluralWord(own.postsCount, plat + " draft", plat + " drafts") + " to build weekly rhythm.";
           improveDetail = cadenceLeader.name + " posts " + fmtPace(maxCadence) + ", while your queued " + plat + " drafts aren't scheduled yet."
@@ -881,18 +857,10 @@
             + (hasUntappedPillar ? " Use the extra slot for " + untappedPillars[0] + ", which isn't in your queue yet." : "");
         }
       } else if (hasUntappedPillar) {
-        gapLabel = "Untapped angle";
-        gapBadgeCls = "accent";
-        moveBadge = "New pillar";
-        moveBadgeCls = "accent";
         improveHeadline = "Cover " + untappedPillars[0] + " in your next " + topFormat + ".";
         improveDetail = "None of your " + pluralWord(own.postsCount, plat + " post", plat + " posts") + " touch " + untappedPillars[0] + " yet, even though tracked competitors return to it."
           + (maxCadence === null ? " Log posts/week on " + leadComp.name + " to compare pace too." : "");
       } else {
-        gapLabel = maxCadence !== null && own.weeklyPace !== null ? "On pace" : "Active channel";
-        gapBadgeCls = "ok";
-        moveBadge = "Sharpen hook";
-        moveBadgeCls = "ok";
         improveHeadline = "You're already using " + topFormat + " on " + plat + " — test a sharper opening line.";
         improveDetail = (maxCadence !== null && own.weeklyPace !== null
           ? "Your pace (" + fmtPace(own.weeklyPace) + ") matches or beats tracked competitors (" + fmtPace(maxCadence) + "). "
@@ -918,19 +886,13 @@
         account: own.focusAccount,
         metricsProvenance,
         competitors: comps,
-        gapLabel,
-        gapBadgeCls,
-        ownBadge,
         ownPrimary,
         ownFormatsLine,
         ownMetricsLine,
-        compBadge,
         compPrimary,
         compPillars: allPillars,
         compHookLine,
         compMetricsLine,
-        moveBadge,
-        moveBadgeCls,
         improveHeadline,
         improveDetail,
         draftPlan: {
@@ -1247,10 +1209,10 @@
         <section class="mod-card mb4" id="comp-playbook-card" aria-labelledby="comp-playbook-title">
           <div class="mod-card-head">
             <div>
-              <h3 id="comp-playbook-title">You vs. Competitors — Improvement Playbook</h3>
-              <p class="hintline">Compares your real queue, saved accounts, and Analytics records against tracked competitors on each channel.</p>
+              <h3 id="comp-playbook-title">Compare your accounts</h3>
+              <p class="hintline">Queue items are plans and saved posts. Analytics shows the latest record for your selection.</p>
             </div>
-            <span class="mod-badge accent" id="comp-playbook-scope">All platforms</span>
+            <span class="meta-text" id="comp-playbook-scope">All platforms</span>
           </div>
           <div id="comp-playbook"></div>
         </section>
@@ -1681,54 +1643,43 @@
 
     const cardsHtml = entries.map((entry, idx) => {
       const citations = entry.competitors.map(c =>
-        `<div class="hintline">${escH(c.name)} (${escH(c.handle)}) · ${citation(c)}</div>`).join("");
+        `<div class="desc hintline">${escH(c.name)} (${escH(c.handle)}) · ${citation(c)}</div>`).join("");
       const references = entry.competitors.length === 1 ? citations
         : `<details><summary>Sources (${entry.competitors.filter(c => c.evidenceUrl).length} of ${entry.competitors.length} cited)</summary>${citations}</details>`;
       const shownPillars = entry.compPillars.slice(0, 6);
       const extraPillars = entry.compPillars.length - shownPillars.length;
       const pillarsHtml = shownPillars.length
         ? `<ul class="comp-pillar-list" aria-label="Competitor content pillars">${shownPillars.map(p => `<li>${escH(p)}</li>`).join("")}${extraPillars > 0 ? `<li class="meta-text">+${extraPillars} more</li>` : ""}</ul>`
-        : '<p class="desc">No content pillars logged yet.</p>';
+        : "";
       return `
         <article class="mod-panel${idx < entries.length - 1 ? " mb6" : ""}" data-playbook-platform="${escH(entry.platform)}">
           <div class="meta mb3">
-            <span class="mod-badge accent">${escH(entry.platform)}</span>
-            <span class="mod-badge ${escH(entry.gapBadgeCls)}">${escH(entry.gapLabel)}</span>
-            <span class="meta-text">${escH(entry.compCountLabel)} · ${escH(entry.channelAccountLabel)}</span>
+            <h4>${escH(entry.platform)}</h4>
+            <span class="desc">${escH(entry.compCountLabel)}${entry.accounts.length > 1 ? "" : " · " + escH(entry.channelAccountLabel)}</span>
           </div>
           ${entry.accounts.length > 1 ? `<div class="field mb3"><label class="flabel" for="${escH(entry.id)}-account">Your ${escH(entry.platform)} account</label><select id="${escH(entry.id)}-account" data-benchmark-account="${escH(entry.platform)}"><option value="">Platform total</option>${entry.accounts.map(({handle})=>`<option value="${escH(handle)}"${handle===entry.account ? " selected" : ""}>${escH(handle)}</option>`).join("")}</select></div>` : ""}
-          <div class="mod-grid-3">
-            <div class="comp-api-card">
-              <div class="meta">
-                <strong>What you're doing</strong>
-                <span class="mod-badge">${escH(entry.ownBadge)}</span>
-              </div>
-              <p class="desc">${escH(entry.ownPrimary)}</p>
-              <p class="desc">${escH(entry.ownFormatsLine)}</p>
-              <div class="meta-text">${escH(entry.ownMetricsLine)}</div>
-              <div class="hintline">${escH(entry.metricsProvenance)}</div>
+          <div class="mod-grid-2">
+            <div>
+              <strong>Your records</strong>
+              <p class="desc hintline">${escH(entry.metricsProvenance)}</p>
+              ${entry.ownMetricsLine ? `<p class="desc hintline">${escH(entry.ownMetricsLine)}</p>` : ""}
+              <p class="desc hintline">${escH(entry.ownPrimary)}</p>
+              ${entry.ownFormatsLine ? `<p class="desc">${escH(entry.ownFormatsLine)}</p>` : ""}
             </div>
-            <div class="comp-api-card">
-              <div class="meta">
-                <strong>What competitors are doing</strong>
-                <span class="mod-badge">${escH(entry.compBadge)}</span>
-              </div>
-              <p class="desc">${escH(entry.compPrimary)}</p>
+            <div>
+              <strong>Competitor notes</strong>
+              <p class="desc hintline">${escH(entry.compPrimary)}</p>
               ${pillarsHtml}
               ${entry.compHookLine ? `<p class="desc">${escH(entry.compHookLine)}</p>` : ""}
-              <div class="meta-text">${escH(entry.compMetricsLine)}</div>
+              ${entry.compMetricsLine ? `<p class="desc hintline">${escH(entry.compMetricsLine)}</p>` : ""}
               ${references}
             </div>
-            <div class="comp-api-card">
-              <div class="meta">
-                <strong>How to improve</strong>
-                <span class="mod-badge ${escH(entry.moveBadgeCls)}">${escH(entry.moveBadge)}</span>
-              </div>
-              <p class="desc"><b>${escH(entry.improveHeadline)}</b></p>
-              <p class="desc">${escH(entry.improveDetail)}</p>
-              <div class="row">
-                <button type="button" class="btn" data-playbook-draft="${escH(entry.id)}" aria-label="Draft counter-post for ${escH(entry.platform)}">Draft counter-post</button>
-              </div>
+          </div>
+          <div class="mt4">
+            <p class="library-text"><strong>${escH(entry.improveHeadline)}</strong></p>
+            <p class="desc hintline">${escH(entry.improveDetail)}</p>
+            <div class="row mt3">
+              <button type="button" class="btn" data-playbook-draft="${escH(entry.id)}" aria-label="Draft counter-post for ${escH(entry.platform)}">Draft counter-post</button>
             </div>
           </div>
         </article>

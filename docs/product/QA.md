@@ -1,5 +1,7 @@
 # Product and technical QA
 
+For the latest Dec 16 evidence, use [current releases](CURRENT-RELEASES.md), [platform journey checks](QA-PLATFORM-JOURNEYS.md), and [anti-slop QA](QA-ANTI-SLOP-DEC-16.md). Counts below are dated baseline receipts, not current release certification.
+
 Baseline: draft PR #3 at `5dfcc7e0e8fe42dcbeb8bd71aca04252fcf57af4`. This round exercised local app assets and disposable loopback databases. No provider post, DM, email, phone call, or ad spend. Severity drives next implementation, not the number of green tests.
 
 | Finding | Product verdict / evidence | Next action |

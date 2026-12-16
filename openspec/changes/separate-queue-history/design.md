@@ -1,0 +1,1 @@
+Reuse the existing neutral date headings and text status chips. The same predicate controls Overdue grouping and the row label. A shared date group uses relative wording only if its time zones agree. Existing Manual and Team boundaries still govern actions and delivery. No storage, API, migration, or design-token changes.

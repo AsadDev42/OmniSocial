@@ -28,6 +28,8 @@ with sync_playwright() as pw:
     if u.path.endswith('/retry'):
      return r.fulfill(status=403,json={'error':'synthetic denied after permissions changed'})
     n=int(u.path.split('/')[-1]);posts[n].update(r.request.post_data_json);return r.fulfill(json=posts[n])
+   if u.path=='/api/connections':
+    return r.fulfill(json={'workspace_id':11,'role':role,'connections':[{'platform':'Instagram','handle':'@qa','status':'connected','provider':'fixture'}]})
    d={'workspaces':[ws]} if u.path=='/api/workspaces' else {'workspace':ws,'role':role,'members':[]} if u.path.endswith('/members') else {'posts':list(posts.values()),'total':len(posts),'viewer_user_id':5} if u.path=='/api/posts' else {'queue':[x for x in rows if not u.query or x['post_id']==int(u.query.split('=')[1])], 'delivery_holds':[x for x in (101,106) if not u.query or x==int(u.query.split('=')[1])]} if u.path=='/api/queue' else {'connections':[]}
    return r.fulfill(json=d)
   c.route('**/*',route);p=c.new_page();p.clock.set_fixed_time(datetime(2026,12,31,22,tzinfo=timezone.utc));p.goto(URL+'#queue',wait_until='load');l=p.locator
@@ -40,6 +42,11 @@ with sync_playwright() as pw:
   expect(log(106)).to_contain_text('Delivery unconfirmed');expect(retry(106)).to_have_count(0)
   expect(card(101).locator('.badge.due')).to_have_text('Delivery unconfirmed')
   expect(card(106).locator('.badge.due')).to_have_text('Delivery unconfirmed')
+  # A timed-out or in-flight attempt must not appear as work ready to retry.
+  group=lambda i:card(i).locator("xpath=preceding-sibling::div[contains(@class,'daygroup')][1]")
+  expect(group(101)).not_to_contain_text('Overdue')
+  expect(group(106)).not_to_contain_text('Overdue')
+  expect(group(102)).to_contain_text('Overdue')
   expect(card(101).get_by_role('button',name='Change status')).to_have_count(0)
   expect(retry(105)).to_have_count(0)
   card(101).get_by_role('button',name='Review delivery').click()

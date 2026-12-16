@@ -249,11 +249,14 @@ test('Cycle22 585/586: password grapheme, forgot email jaanch', async () => {
 
 test('Cycle22 tool/website/docs fixes: 579, 588-593, 596', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  for (const n of [573, 575, 576, 579, 585, 588, 589, 590, 591, 592]) {
+  for (const n of [573, 575, 576, 579, 585, 588, 589, 590, 592]) {
     assert.ok(app.includes(`Cycle 22 (${n})`), 'app.js Cycle 22 (' + n + ')');
   }
   assert.ok(app.includes('csvOutDate39>karachiDate()'), 'CSV outreach Karachi tareekh par hai');
-  assert.ok(app.includes('todayInTz(p.timezone)'), 'recycle/day label timezone par hai');
+  assert.ok(app.includes('todayInTz(p.timezone)'), 'recycle date uses the post timezone');
+  // Queue date labels agree across all grouped zones; see the Chromium queue grouping journey.
+  assert.match(app, /function queueDateLabel\(date,rows\)[\s\S]*?todayInTz\(tz\)[\s\S]*?labels.size===1/,
+    'relative Queue labels use all displayed rows’ time zones');
   const web = fs.readFileSync(path.join(root, 'website', 'website.js'), 'utf8');
   assert.ok(web.includes('Cycle 22 (592)'), 'website lamba comment/media rokta hai');
   const help = fs.readFileSync(path.join(root, 'help.html'), 'utf8');

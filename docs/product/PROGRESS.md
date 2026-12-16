@@ -1,5 +1,13 @@
 # OmniSocial progress
 
+## Dec 16: Features redesign and clearer app navigation
+
+- Public Features starts with five jobs, puts each readable product screenshot beside its task, and distinguishes manual planning from verified delivery. See the [official competitor and visitor review](QA-VISITOR-COMPETITIVE-REVIEW.md).
+- Queue separates valid past-due Ready posts from published records, drafts, review, and uncertain delivery.
+- The Overview metrics card offers one appropriate action. Empty goes to the actual entry form; populated goes to Analytics.
+- Compose media replacement asks before removing a carousel; manual Contacts handoff checks the save; Competitors reads actual Analytics rather than guessing if a channel is inactive.
+- The [ten-lane anti-slop review](QA-ANTI-SLOP-DEC-16.md) records its scope and evidence. Remaining routes and provider-only checks are not marked complete.
+
 ## Dec 16: Keep old preview links out of a text-only replacement
 
 Replacing a website-to-Compose draft with text only could leave an older URL in its browser preview cache. On reload, the saved Personal draft's explicit blank media field now wins over that single cached preview URL. Real attached files, carousels, storage and Queue records are not deleted. The end-to-end browser regression covers prior URL → text only → reload, and a real PNG that must remain attached.
