@@ -1162,17 +1162,17 @@
     const restored = [];
     for (const raw of saved.items.slice(0, MAX_SLIDES)) {
       if (!raw || !raw.src) continue;
-      let blobUrl = "";
-      if (raw.assetId) {
-        blobUrl = await resolveObjectUrl(raw.assetId);
-      }
+      const blob = raw.assetId ? await resolveAssetBlob(raw.assetId) : null;
+      const binaryRestored = Boolean(blob?.size && (!raw.size || Number(raw.size) === blob.size)
+        && (!raw.mime || raw.mime === blob.type));
       restored.push({
         id: raw.id || uid(),
         assetId: raw.assetId || "",
         name: raw.name || "Slide",
         src: raw.src,
         thumbSrc: raw.src,
-        blobUrl,
+        blobUrl: binaryRestored ? registerObjectUrl(raw.assetId, blob) : "",
+        originalUnavailable: Boolean(raw.assetId && !binaryRestored),
         kind: raw.kind || kindOf(raw.src, raw.mime),
         mime: raw.mime || "",
         size: Number(raw.size) || 0,
@@ -1184,6 +1184,9 @@
     }
     if (!restored.length || !stillCurrent()) return;
     slides = restored;
+    // A usable preview is not proof its original file came back. Report
+    // missing originals in the media field without throwing away previews.
+    draftMediaNeedsReattach = false;
     activeIdx = Math.min(Math.max(0, Number(saved.activeIdx) || 0), slides.length - 1);
     if (mediaInput) mediaInput.value = slides[0].src;
     if (typeof localMediaName !== "undefined") {
@@ -1248,9 +1251,10 @@
     if (slides.length >= 2) {
       const anyLocal = slides.some(s => Boolean(s.assetId) || /^data:/i.test(s.src));
       const totalSize = slides.reduce((sum, s) => sum + (Number(s.size) || 0), 0);
-      const localNote = slides.some(s => s.storage === "memory")
-        ? "this tab only"
-        : "saved in this browser";
+      const missingOriginals = slides.filter(s => s.originalUnavailable).length;
+      const localNote = missingOriginals > 0
+        ? (missingOriginals === 1 ? "1 original file unavailable in this browser" : missingOriginals + " original files unavailable in this browser")
+        : slides.some(s => s.storage === "memory") ? "this tab only" : "saved in this browser";
       text = slides.length + " slides · Previewing slide " + (activeIdx + 1) +
         (totalSize > 0 ? " · " + formatBytes(totalSize) : "") +
         (anyLocal ? " · " + localNote : "");
@@ -1258,7 +1262,9 @@
       const parts = [current.name];
       if (current.size > 0) parts.push(formatBytes(current.size));
       if (current.kind === "video" && current.duration > 0) parts.push(formatDuration(current.duration));
-      text = parts.join(" · ") + " · " + storageBadgeText(current.storage);
+      text = parts.join(" · ") + " · " + (current.originalUnavailable
+        ? "original file unavailable in this browser · saved preview only"
+        : storageBadgeText(current.storage));
     }
 
     if (text && note.textContent !== text) {
@@ -1270,7 +1276,7 @@
     const pvBody = $("pv-body");
     if (!pvBody || !slides.length) return;
     const active = slides[activeIdx] || slides[0];
-    if (!active || !active.assetId) return;
+    if (!active || !active.assetId || active.originalUnavailable) return;
     const box = pvBody.querySelector(".pv-media-box");
     if (!box) return;
 
@@ -2307,6 +2313,8 @@
       removeBtn.before(dlBtn);
       dlBtn.addEventListener("click", () => {
         const cur = slides[activeIdx] || slides[0];
+        if (cur?.originalUnavailable)
+          return notify("The original file isn't saved in this browser. The saved preview is not the original.");
         if (cur) void downloadFullAsset(cur.assetId, cur.src, cur.name);
       });
     }
@@ -4927,5 +4935,10 @@
   mountPostingStreak();
   mountSignaturesAndUtm();
   void updateQuotaBars();
-  window.OmniComposerMedia.draftReady = restoreDraftSlides().then(() => true, () => false);
+  window.OmniComposerMedia.draftReady = restoreDraftSlides().then(() => true, () => false).finally(() => {
+    draftMediaRestorePending = false;
+    paintDraftState();
+    paintComposerMedia($("p-media")?.value || "");
+    syncAttachedMediaNote();
+  });
 })();

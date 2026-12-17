@@ -766,7 +766,7 @@ try{
 }
 let notes=store.get("sm-notes",{},raw=>{browserAccountNotesBase=raw;}),posts=store.get("sm-posts",[]),stats=store.get(ANALYTICS_STORE_KEY,[],raw=>{analyticsStorageBase=raw;}),outreach=store.get("sm-outreach",[]),connected=store.get("sm-connected",{}),bio=store.get("sm-bio",[]),inbox=store.get(INBOX_STORE_KEY,[],raw=>{inboxStorageBase=raw;});
 let editId=null,toastTimer=null,preEditDraft=null,editBaseline=null,csvEditBase=null;
-let draftSaveFault=false,draftSavedAt=0,draftMediaNeedsReattach=false;
+let draftSaveFault=false,draftSavedAt=0,draftMediaNeedsReattach=false,draftMediaRestorePending=true;
 let localMediaName="",mediaRevision=0,checkingMediaRevision=-1,composerTeamVideo=null;
 /* Employees: team ki list is browser mein rehti hai, backend ki zarurat nahi.
    Post kis employee ko di gayi, wo alag nakshe (post id -> employee id) mein
@@ -3569,7 +3569,10 @@ async function addPostInner(){
   if(privateVideo&&(document.getElementById("p-status").value!=="draft"||
       document.getElementById("p-type").value!=="reel"||mediaEl.value.trim()))
     return fieldError("A private Team video can only stay on a Reel draft. Remove it before changing format, adding a link or submitting.",document.getElementById("remove-media"));
-  if(draftMediaNeedsReattach&&!mediaEl.value.trim())return fieldError("The attachment was not restored. Reattach the file, paste a media link, or choose Continue without media.",mediaEl);
+  if(draftMediaNeedsReattach&&!mediaEl.value.trim()){
+    if(draftMediaRestorePending)return toast("Wait for the saved attachment to finish loading before saving this draft.");
+    return fieldError("The attachment was not restored. Reattach the file, paste a media link, or choose Continue without media.",mediaEl);
+  }
   if(mediaEl.value.trim()&&!safeUrl(mediaEl.value.trim())&&!dataMediaOk(mediaEl.value.trim()))return fieldError("Use an HTTP or HTTPS link, or choose a supported media file within the size limit.",mediaEl); /* Cycle 23 (617) */
   /* Cycle 22 (573): 500 se lamba media link server sync gira deta tha */
   if(safeUrl(mediaEl.value.trim()).length>500)return fieldError("Use a media link of 500 characters or fewer.",mediaEl); /* Cycle 28 (725): asal href ki lambai hai */
@@ -10103,10 +10106,12 @@ function paintComposerMedia(value){
     if(teamVideo)picker.dataset.privateDisabled="1";else delete picker.dataset.privateDisabled;
   }
   link.hidden=!!teamVideo||local||(!value&&document.getElementById("composer-media-field")?.classList.contains("team-carousel-media"));
-  remove.hidden=!teamVideo&&!value&&!draftMediaNeedsReattach;
+  const awaitingAttachment=!value&&draftMediaNeedsReattach&&draftMediaRestorePending;
+  remove.hidden=!teamVideo&&!value&&(!draftMediaNeedsReattach||awaitingAttachment);
   remove.textContent=!value&&draftMediaNeedsReattach?"Continue without media":"Remove media";
   document.getElementById("attached-media").textContent=local
     ?(localMediaName||(/^data:video\//i.test(value)?"Attached video":"Attached image"))+" · stored in this browser only"
+    :awaitingAttachment?"Checking the saved attachment…"
     :!value&&draftMediaNeedsReattach?"Your previous attachment was not restored. Reattach it or add a media link.":"";
   let preview=document.getElementById("composer-team-video-preview");
   if(teamVideo){
@@ -10983,9 +10988,12 @@ function paintDraftState(){
     el.textContent="Draft changes could not be saved. Keep this tab open, copy your work, and retry when browser storage is available.";
     return;
   }
-  const mediaNote=/^data:/.test(d.media)
-    ?" The attached file stays in this tab only. Add it again after reloading."
-    :d.mediaDropped?" A local file was not restored. Attach it again.":"";
+  // The media field reports original availability separately from the caption draft.
+  // Only the app's legacy file picker (without the media module) is tab-only.
+  const mediaNote=d.mediaDropped
+    ?(draftMediaRestorePending?" Checking the saved attachment…":" A local file was not restored. Attach it again.")
+    :/^data:/.test(d.media)&&!window.OmniComposerMedia
+      ?" The attached file stays in this tab only. Add it again after reloading.":"";
   el.textContent=hasDraft?(draftSavedAt
     ?"Draft saved at "+new Date(draftSavedAt).toLocaleTimeString("en",{hour:"numeric",minute:"2-digit"})+"."
     :"Draft restored from this device.")+mediaNote:"";
@@ -11004,6 +11012,12 @@ document.getElementById("p-workspace").addEventListener("change",switchComposerD
 ["p-platform","p-account","p-status","p-type","p-tz","p-assignee","p-recycle"]
   .forEach(id=>document.getElementById(id).addEventListener("change",saveComposerDraft));
 paintDraftState();
+document.addEventListener("DOMContentLoaded",()=>{
+  if(window.OmniComposerMedia?.draftReady)return;
+  draftMediaRestorePending=false;
+  paintDraftState();
+  paintComposerMedia(document.getElementById("p-media").value);
+},{once:true});
 document.getElementById("bulk-text").addEventListener("input",updateBulkCount);
 updateBulkCount();
 function onEnter(id,fn,modifierOnly=false){const el=document.getElementById(id);if(!el)return;

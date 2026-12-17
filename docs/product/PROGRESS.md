@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Honest Composer attachment restore status
+
+- [Updated real browser validation](QA-COMPOSER-ATTACHMENT-STATUS.md): a loading state no longer claims a recoverable local attachment is missing. The recovered original and a preview-only fallback are labeled separately, and the Original action does not substitute a preview. Browser-local only; no new hosted/media transport claim.
+
 ## Dec 18 — Workspace Analytics uses the selected dates
 
 - [Range test evidence](QA-WORKSPACE-ANALYTICS-PERIOD.md): changing date ranges clears previous-range values while the exact report loads, rejects late responses, and keeps measured zero distinct from missing data. New Personal manual records continue to work without a connection.

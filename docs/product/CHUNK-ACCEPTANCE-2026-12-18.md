@@ -69,3 +69,5 @@ This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLU
 - [Single-photo Personal Queue original](QA-PERSONAL-SINGLE-IMAGE-ORIGINAL.md): exact JPEG bytes after save/edit/reload and removal of the Library entry, separate preview and missing-original states, and an explicit warning before Personal server replacement. Local original retention does not close hosted storage or portable backup acceptance.
 
 - [Exact Workspace Analytics range](QA-WORKSPACE-ANALYTICS-PERIOD.md): new Personal manual record and exact connected-mode fixture verified at 320/390/1440, including stale and failed reads and genuine zero. No hosted provider verification.
+
+- [Composer attachment status and media validation](QA-COMPOSER-ATTACHMENT-STATUS.md): repaired the onboarding-to-media fixture and verified exact reconnection, missing-original refusal, file/type limits and synthetic Team request boundaries. Hosted original transport remains separate.
