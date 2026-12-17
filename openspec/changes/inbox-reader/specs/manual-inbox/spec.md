@@ -27,3 +27,10 @@ The Inbox SHALL return to the original exact reader when the operator exits a ca
 #### Scenario: Back from a capture opened while reading
 - **WHEN** the operator opens Log message from a reader and selects Back or presses Escape
 - **THEN** the same previous reader returns with focus and its message unchanged, the capture remains unsaved, and no message text or accounts are stored in browser history
+
+### Requirement: Show eligible receiving accounts when the workspace check finishes
+An already open manual capture form SHALL refresh receiving-account options after the current workspace's connection lookup completes. It SHALL preserve the current platform, selected account, blank selection, focus and unsaved message. The lookup SHALL NOT imply that a message was fetched or sent.
+
+#### Scenario: Current connection list arrives while a message is being entered
+- **WHEN** a user opens capture before the verified workspace account list finishes loading
+- **THEN** eligible options appear without changing any text, current account selection, focus, or history

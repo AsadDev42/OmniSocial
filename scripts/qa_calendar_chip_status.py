@@ -50,7 +50,7 @@ def run(browser, width, theme):
         return route.fulfill(path=file) if file.is_file() else route.fulfill(status=404)
 
     context.route("**/*", serve)
-    seed = dict(SEED, **{"sm-theme": theme})
+    seed = dict(SEED, **{"sm-theme": theme, "sm-theme-version": "2"})
     context.add_init_script("if (window===top) for (const [k,v] of Object.entries(" + json.dumps(seed)
                             + ")) if (localStorage.getItem(k)===null) "
                               "localStorage.setItem(k,typeof v==='string' ? v:JSON.stringify(v));")

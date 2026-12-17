@@ -100,7 +100,8 @@ try:
             for theme in ("dark","light"):
                 context = browser.new_context(viewport={"width":width,"height":900},is_mobile=width<400,
                                               has_touch=width<400,service_workers="block",accept_downloads=True)
-                context.add_init_script("if(window===window.top)localStorage.setItem('sm-theme',"+json.dumps(theme)+");")
+                context.add_init_script("if(window===window.top){localStorage.setItem('sm-theme-version','2');"
+                                        "localStorage.setItem('sm-theme',"+json.dumps(theme)+");}")
                 external = []
                 def serve(route):
                     if urlsplit(route.request.url).netloc==urlsplit(base).netloc:

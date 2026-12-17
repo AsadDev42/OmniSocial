@@ -5780,6 +5780,10 @@ async function loadConnections(){
     document.getElementById("connect-list").innerHTML=errorRow("Could not load connections.",e.message,"loadConnections");
     return;}
   renderConnect();renderAccountSelect();window.OmniChannelConnect?.onConnectionsLoaded?.();
+  // Inbox capture can open before its workspace account read completes.
+  // Keep the form and selected receiving account intact; update only its picker.
+  if(document.getElementById("s-inbox").classList.contains("active")&&
+    inboxView()==="capture"&&!manualInboxBlock())renderInboxAccountSelect(true);
   if(currentSection==="accounts")renderAccounts();
 }
 async function addAccountConnect(btn){
