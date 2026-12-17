@@ -1,0 +1,192 @@
+{
+  "schema_version": "1",
+  "tools": [
+    {
+      "type": "webhook",
+      "name": "list_due_posts",
+      "description": "List open drafts, review items, and upcoming scheduled posts in the active OmniSocial workspace. Read-only.",
+      "response_timeout_secs": 10,
+      "tool_error_handling_mode": "summarized",
+      "api_schema": {
+        "url": "https://{{system_env__omni_api_host}}/api/voice/tools/list_due_posts",
+        "method": "POST",
+        "request_headers": {
+          "X-Omni-Voice-Secret": { "env_var_label": "omni_voice_tool_secret" }
+        },
+        "request_body_schema": {
+          "type": "object",
+          "properties": {
+            "date": { "type": "string", "description": "Optional YYYY-MM-DD date filter." },
+            "status": { "type": "string", "enum": ["draft", "review", "ready", "posted"], "description": "Optional post status filter." },
+            "platform": { "type": "string", "description": "Optional social platform name." },
+            "limit": { "type": "integer", "minimum": 1, "maximum": 50, "description": "Maximum posts to return." }
+          }
+        }
+      }
+    },
+    {
+      "type": "webhook",
+      "name": "get_queue_issues",
+      "description": "Inspect failed publish attempts, copy-paste handoffs, and delivery-verification holds in the active workspace queue. Read-only.",
+      "response_timeout_secs": 10,
+      "tool_error_handling_mode": "summarized",
+      "api_schema": {
+        "url": "https://{{system_env__omni_api_host}}/api/voice/tools/get_queue_issues",
+        "method": "POST",
+        "request_headers": {
+          "X-Omni-Voice-Secret": { "env_var_label": "omni_voice_tool_secret" }
+        },
+        "request_body_schema": {
+          "type": "object",
+          "properties": {
+            "limit": { "type": "integer", "minimum": 1, "maximum": 50, "description": "Maximum issues to return." }
+          }
+        }
+      }
+    },
+    {
+      "type": "webhook",
+      "name": "get_analytics_summary",
+      "description": "Fetch the latest recorded channel analytics snapshots (followers, reach, engagement). Unknown metrics remain null and must never be fabricated.",
+      "response_timeout_secs": 10,
+      "tool_error_handling_mode": "summarized",
+      "api_schema": {
+        "url": "https://{{system_env__omni_api_host}}/api/voice/tools/get_analytics_summary",
+        "method": "POST",
+        "request_headers": {
+          "X-Omni-Voice-Secret": { "env_var_label": "omni_voice_tool_secret" }
+        },
+        "request_body_schema": {
+          "type": "object",
+          "properties": {
+            "platform": { "type": "string", "description": "Optional platform filter." },
+            "limit": { "type": "integer", "minimum": 1, "maximum": 50, "description": "Maximum snapshots to return." }
+          }
+        }
+      }
+    },
+    {
+      "type": "webhook",
+      "name": "create_draft_post",
+      "description": "Save a new social media post strictly in draft status for Blocking HITL visual review. Never publishes or marks a post ready.",
+      "response_timeout_secs": 10,
+      "tool_error_handling_mode": "summarized",
+      "api_schema": {
+        "url": "https://{{system_env__omni_api_host}}/api/voice/tools/create_draft_post",
+        "method": "POST",
+        "request_headers": {
+          "X-Omni-Voice-Secret": { "env_var_label": "omni_voice_tool_secret" }
+        },
+        "request_body_schema": {
+          "type": "object",
+          "properties": {
+            "platform": { "type": "string", "description": "Target social platform (e.g., Bluesky, LinkedIn, Instagram, WordPress)." },
+            "account": { "type": "string", "description": "Optional handle or channel identifier." },
+            "text": { "type": "string", "description": "Draft post caption or body text." },
+            "comment": { "type": "string", "description": "Optional first comment or internal note." },
+            "date": { "type": "string", "description": "Optional target date YYYY-MM-DD." },
+            "time": { "type": "string", "description": "Optional target time HH:MM (24-hour)." },
+            "timezone": { "type": "string", "description": "IANA timezone (default Asia/Karachi)." },
+            "hashtags": { "type": "array", "items": { "type": "string" }, "description": "Optional hashtag list." },
+            "utm_source": { "type": "string", "description": "Optional UTM source tag." },
+            "utm_campaign": { "type": "string", "description": "Optional UTM campaign tag." }
+          },
+          "required": ["platform", "text"]
+        }
+      }
+    },
+    {
+      "type": "webhook",
+      "name": "propose_reschedule",
+      "description": "Create a Blocking HITL reschedule proposal for a non-posted post. Never mutates schedule directly and never auto-publishes.",
+      "response_timeout_secs": 10,
+      "tool_error_handling_mode": "summarized",
+      "api_schema": {
+        "url": "https://{{system_env__omni_api_host}}/api/voice/tools/propose_reschedule",
+        "method": "POST",
+        "request_headers": {
+          "X-Omni-Voice-Secret": { "env_var_label": "omni_voice_tool_secret" }
+        },
+        "request_body_schema": {
+          "type": "object",
+          "properties": {
+            "post_id": { "type": "integer", "minimum": 1, "description": "Workspace post ID to propose rescheduling." },
+            "proposed_date": { "type": "string", "description": "Proposed YYYY-MM-DD date." },
+            "proposed_time": { "type": "string", "description": "Optional proposed HH:MM (24-hour) time." },
+            "proposed_timezone": { "type": "string", "description": "Optional IANA timezone." },
+            "reason": { "type": "string", "description": "Short rationale for the human reviewer." }
+          },
+          "required": ["post_id", "proposed_date"]
+        }
+      }
+    },
+    {
+      "type": "webhook",
+      "name": "record_client_review_feedback",
+      "description": "Record structured client feedback (comment, approve, or changes) strictly on the bound share link. Never publishes or promotes status to ready.",
+      "response_timeout_secs": 10,
+      "tool_error_handling_mode": "summarized",
+      "api_schema": {
+        "url": "https://{{system_env__omni_api_host}}/api/voice/tools/record_client_review_feedback",
+        "method": "POST",
+        "request_headers": {
+          "X-Omni-Voice-Secret": { "env_var_label": "omni_voice_tool_secret" }
+        },
+        "request_body_schema": {
+          "type": "object",
+          "properties": {
+            "reviewer_name": { "type": "string", "description": "Client reviewer name." },
+            "decision": { "type": "string", "enum": ["comment", "approve", "changes"], "description": "Structured review decision." },
+            "body": { "type": "string", "description": "Detailed client feedback or change notes." }
+          },
+          "required": ["decision"]
+        }
+      }
+    },
+    {
+      "type": "client",
+      "name": "navigate_workspace",
+      "description": "Navigate the OmniSocial browser workspace to a read-only section such as dashboard, composer, queue, calendar, or analytics.",
+      "expects_response": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "section": {
+            "type": "string",
+            "enum": ["dashboard", "composer", "queue", "calendar", "library", "analytics", "campaigns", "accounts", "team"],
+            "description": "Target OmniSocial workspace section."
+          }
+        },
+        "required": ["section"]
+      }
+    },
+    {
+      "type": "client",
+      "name": "load_draft_in_composer",
+      "description": "Open the Composer view in the browser and load a newly created draft post for visual human review.",
+      "expects_response": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "post_id": { "type": "integer", "description": "Draft post ID returned by create_draft_post." },
+          "platform": { "type": "string", "description": "Platform name." },
+          "text": { "type": "string", "description": "Draft caption text." }
+        },
+        "required": ["post_id"]
+      }
+    },
+    {
+      "type": "client",
+      "name": "highlight_queue_post",
+      "description": "Open Queue and visually highlight a specific post card so the operator can review it.",
+      "expects_response": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "post_id": { "type": "integer", "description": "Workspace post ID to highlight." }
+        },
+        "required": ["post_id"]
+      }
+    }
+  ]
+}
