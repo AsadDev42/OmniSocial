@@ -91,3 +91,5 @@ This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLU
 - [Download a first posts CSV template](QA-DOWNLOAD-POSTS-CSV-TEMPLATE.md): actual file from Library re-imported in an independent fresh browser profile; cancel, exact draft reload, and a duplicate retry checked at three widths. Spreadsheet applications and cloud/Team import are outside this result.
 
 - [Custom posts CSV mapping](QA-MAP-CUSTOM-POSTS-CSV.md): required/optional source choices, duplicate column rejection, retention of exact content/timing and Back/Forward no-write verified at three sizes. Team, cloud/Sheets and automatic third-party imports remain outside this result.
+
+- [Features to exact client feedback guide](QA-FEATURE-CLIENT-FEEDBACK.md), chunk 30: mobile touch and desktop keyboard reach the correct Help section and Queue; no client link created on a hosted service.

@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Put client feedback on the correct public route
+
+- [Features review handoff](QA-FEATURE-CLIENT-FEEDBACK.md): direct client feedback guidance, separate from adding a teammate; verified to Queue on mobile and keyboard desktop. No hosted client link was created.
+
 ## Dec 18 — Map custom posts CSV headings before draft review
 
 - [Custom column browser proof](QA-MAP-CUSTOM-POSTS-CSV.md): choose exact source columns if Platform or Caption is unrecognized, then use the same draft review. Standard CSVs still go directly to review. Team exclusions, exact account checks, and cancellation stay in force, including navigating Back and Forward.
