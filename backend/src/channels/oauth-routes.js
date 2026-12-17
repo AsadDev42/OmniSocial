@@ -1,0 +1,705 @@
+'use strict';
+
+// OmniSocial Phase 4 — Unified Tier-2 OAuth2 Channels Express Router
+// Endpoints:
+//   - GET/POST/DELETE /api/oauth-apps/byok             (Workspace BYOK OAuth credentials; zero secret leakage)
+//   - POST /api/oauth/connect/:provider/start          (OAuth2 + PKCE S256 start with 15m single-use state)
+//   - GET  /api/oauth/connect/:provider/callback       (PKCE S256 verify, anti-replay, token vault / multiAdd)
+//   - POST /api/oauth/connect/:provider/pages          (PZ-038 multiAdd atomic multi-page save + dedup)
+//   - GET/POST/DELETE /api/integrations/connect-link   (PZ-039 1-Hr shareable client connect link management)
+//   - GET/POST /api/integrations/connect/:token        (PZ-039 passwordless client OAuth onboarding)
+//   - GET  /api/connections/:id/scope-check            (PZ-041 incremental scope diff & feature flags)
+//   - POST /api/connections/:id/migrate                (PZ-041 in-place provider migration preserving ID & posts)
+//   - POST /api/connections/:id/refresh                (Token auto-refresh with AES-256-GCM re-encryption)
+//   - GET  /api/posts/:id/missing                      (PZ-042 fetch candidate live releases)
+//   - PUT  /api/posts/:id/release-id                   (PZ-042 bind verified external release ID)
+//   - GET  /api/channels/:id/mentions                  (PZ-049 cached native @mentions lookup)
+
+const express = require('express');
+const { loadKey } = require('../crypto-box');
+const { verifyToken } = require('../auth');
+const { ensureWorkspace, memberRole } = require('../connect-team');
+const {
+  listWorkspaceOAuthApps,
+  upsertWorkspaceOAuthApp,
+  deleteWorkspaceOAuthApp,
+  startOAuthFlow,
+  completeOAuthCallback,
+  consumePendingPageSelection,
+  saveProviderPages,
+  createClientConnectLink,
+  inspectClientConnectLink,
+  redeemClientConnectLink,
+  revokeClientConnectLink,
+  checkConnectionScopes,
+  migrateProviderInPlace,
+  refreshOAuthConnection,
+  fetchMissingReleasesForPost,
+  reconcilePostReleaseId,
+  searchChannelMentions,
+  normalizeOAuthProvider,
+  isSafeRedirectUri,
+} = require('./oauth-vault');
+
+const ROLE_RANK = Object.freeze({ viewer: 1, editor: 2, admin: 3, owner: 4 });
+
+const asyncRoute = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+function strictId(v) {
+  if (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 1000000000) return v;
+  if (typeof v === 'string' && /^\d+$/.test(v.trim())) {
+    const n = Number(v.trim());
+    if (n >= 1 && n <= 1000000000) return n;
+  }
+  return null;
+}
+
+function baseOriginOf(req) {
+  const proto = req.protocol || 'http';
+  const host = (typeof req.get === 'function' && req.get('host')) || '127.0.0.1:3000';
+  return `${proto}://${host}`;
+}
+
+function defaultRequireAuth(db, jwtSecret) {
+  return (req, res, next) => {
+    if (Number.isInteger(req.userId) && req.userId >= 1) return next();
+    const header = (req.headers && req.headers.authorization) || '';
+    const bearer = /^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/i.exec(header);
+    const payload = bearer && jwtSecret ? verifyToken(bearer[1], jwtSecret) : null;
+    if (!payload) return res.status(401).json({ ok: false, error: 'Authentication required.' });
+    const u = db.prepare('SELECT token_version FROM users WHERE id = ?').get(payload.sub);
+    if (!u || (payload.tv || 0) !== u.token_version) {
+      return res.status(401).json({ ok: false, error: 'Session expired. Please sign in again.' });
+    }
+    req.userId = payload.sub;
+    req.tokenVersion = payload.tv || 0;
+    return next();
+  };
+}
+
+function defaultResolveWorkspaceFor(db) {
+  return (req, res, minRole = 'viewer', explicitWsId = undefined) => {
+    const rawId = explicitWsId !== undefined
+      ? explicitWsId
+      : (req.body?.workspace_id ?? req.query?.workspace_id);
+    if (rawId !== undefined && rawId !== null && rawId !== '') {
+      const parsed = strictId(rawId);
+      if (!parsed) {
+        res.status(404).json({ ok: false, error: 'Workspace not found.' });
+        return null;
+      }
+      const ws = db.prepare('SELECT * FROM workspaces WHERE id = ?').get(parsed);
+      if (!ws) {
+        res.status(404).json({ ok: false, error: 'Workspace not found.' });
+        return null;
+      }
+      const role = memberRole(db, ws.id, req.userId);
+      if (!role || ROLE_RANK[role] < ROLE_RANK[minRole]) {
+        res.status(403).json({ ok: false, error: 'You do not have permission for this workspace action.' });
+        return null;
+      }
+      return { ws, role };
+    }
+    const ws = ensureWorkspace(db, req.userId);
+    if (!ws) {
+      res.status(404).json({ ok: false, error: 'Workspace not found.' });
+      return null;
+    }
+    const role = memberRole(db, ws.id, req.userId);
+    if (!role || ROLE_RANK[role] < ROLE_RANK[minRole]) {
+      res.status(403).json({ ok: false, error: 'You do not have permission for this workspace action.' });
+      return null;
+    }
+    return { ws, role };
+  };
+}
+
+function sendVaultError(res, err) {
+  const status = Number.isInteger(err && err.status) && err.status >= 400 && err.status < 600
+    ? err.status
+    : 500;
+  const payload = {
+    ok: false,
+    code: (err && err.code) || (status === 500 ? 'INTERNAL_ERROR' : 'BAD_REQUEST'),
+    error: status === 500 ? 'Internal OAuth vault error.' : String((err && err.message) || 'Request failed.'),
+  };
+  if (err && err.details && status < 500) {
+    payload.details = err.details;
+  }
+  return res.status(status).json(payload);
+}
+
+function createOAuthChannelsRouter(db, deps = {}) {
+  const router = express.Router();
+  const jwtSecret = deps.jwtSecret || process.env.JWT_SECRET || '';
+  const encKey = deps.encryptionKey
+    ? (Buffer.isBuffer(deps.encryptionKey) ? deps.encryptionKey : loadKey(deps.encryptionKey, jwtSecret))
+    : (deps.key
+      ? (Buffer.isBuffer(deps.key) ? deps.key : loadKey(deps.key, jwtSecret))
+      : loadKey(undefined, jwtSecret));
+
+  const requireAuth = deps.requireAuth || defaultRequireAuth(db, jwtSecret);
+  const resolveWorkspaceFor = deps.resolveWorkspaceFor || defaultResolveWorkspaceFor(db);
+  const fetchImpl = deps.fetchImpl || globalThis.fetch;
+  const env = deps.env || process.env;
+  const now = deps.now;
+  const adapters = deps.adapters || null;
+
+  router.use((_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
+
+  // ==========================================================================
+  // 1. Workspace BYOK OAuth Apps (/api/oauth-apps/byok) — Zero Secret Leakage
+  // ==========================================================================
+
+  router.get('/api/oauth-apps/byok', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'viewer');
+    if (!ctx) return;
+    try {
+      const data = listWorkspaceOAuthApps(db, ctx.ws.id, { env, adapters });
+      return res.json({
+        ok: true,
+        workspace_id: ctx.ws.id,
+        apps: data.apps,
+        total: data.apps.length,
+        env_fallback_providers: data.env_fallback_providers,
+      });
+    } catch (err) {
+      return sendVaultError(res, err);
+    }
+  });
+
+  router.post('/api/oauth-apps/byok', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'admin');
+    if (!ctx) return;
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    try {
+      const saved = upsertWorkspaceOAuthApp(db, {
+        workspaceId: ctx.ws.id,
+        provider: b.provider,
+        clientId: b.client_id,
+        clientSecret: b.client_secret,
+        redirectUri: b.redirect_uri ?? '',
+        scopesOverride: b.scopes_override ?? b.scopes ?? '',
+        extraConfig: b.extra_config,
+        enabled: b.enabled !== false,
+        userId: req.userId,
+        encryptionKey: encKey,
+        now,
+      });
+      return res.status(saved.created ? 201 : 200).json({
+        ok: true,
+        created: saved.created,
+        app: saved.app,
+      });
+    } catch (err) {
+      return sendVaultError(res, err);
+    }
+  });
+
+  const handleDeleteByok = (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'admin');
+    if (!ctx) return;
+    const target = req.params.providerOrId
+      || req.query.provider
+      || req.query.id
+      || (req.body && (req.body.provider || req.body.id))
+      || '';
+    if (!String(target).trim()) {
+      return res.status(400).json({ ok: false, code: 'PROVIDER_REQUIRED', error: 'provider or id is required to delete a BYOK OAuth app.' });
+    }
+    try {
+      const out = deleteWorkspaceOAuthApp(db, ctx.ws.id, target, { userId: req.userId });
+      if (!out.deleted) {
+        return res.status(404).json({ ok: false, code: 'BYOK_APP_NOT_FOUND', error: 'Workspace BYOK OAuth app not found.' });
+      }
+      return res.json({ ok: true, deleted: true, id: out.id, provider: out.provider });
+    } catch (err) {
+      return sendVaultError(res, err);
+    }
+  };
+  router.delete('/api/oauth-apps/byok', requireAuth, handleDeleteByok);
+  router.delete('/api/oauth-apps/byok/:providerOrId', requireAuth, handleDeleteByok);
+
+  // ==========================================================================
+  // 2. Unified OAuth2 + PKCE Connect Start, Callback & multiAdd Pages
+  // ==========================================================================
+
+  router.post('/api/oauth/connect/:provider/start', (req, res, next) => {
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    // Allow passwordless client onboarding when a valid client_connect_token is supplied
+    if (typeof b.client_connect_token === 'string' && b.client_connect_token.trim()) {
+      try {
+        const provider = normalizeOAuthProvider(req.params.provider);
+        const defaultRedirect = `${baseOriginOf(req)}/api/oauth/connect/${provider || req.params.provider}/callback`;
+        const redeemed = redeemClientConnectLink(db, b.client_connect_token.trim(), {
+          provider: req.params.provider,
+          redirectUri: b.redirect_uri || defaultRedirect,
+          startOAuth: true,
+          encryptionKey: encKey,
+          env,
+          now,
+          adapters,
+        });
+        return res.json({ ok: true, ...redeemed.oauth, client_connect_link: redeemed.link });
+      } catch (err) {
+        return sendVaultError(res, err);
+      }
+    }
+    return requireAuth(req, res, () => {
+      const ctx = resolveWorkspaceFor(req, res, 'admin');
+      if (!ctx) return;
+      try {
+        const normProv = normalizeOAuthProvider(req.params.provider);
+        const defaultRedirect = `${baseOriginOf(req)}/api/oauth/connect/${normProv || req.params.provider}/callback`;
+        let reconnectId = null;
+        if (b.reconnect_connection_id !== undefined && b.reconnect_connection_id !== null && b.reconnect_connection_id !== '') {
+          reconnectId = strictId(b.reconnect_connection_id);
+          if (!reconnectId) {
+            return res.status(400).json({ ok: false, code: 'INVALID_CONNECTION_ID', error: 'reconnect_connection_id must be a positive integer.' });
+          }
+        }
+        const started = startOAuthFlow(db, {
+          workspaceId: ctx.ws.id,
+          userId: req.userId,
+          provider: req.params.provider,
+          redirectUri: b.redirect_uri || defaultRedirect,
+          scopes: b.scopes || null,
+          reconnectConnectionId: reconnectId,
+          targetProvider: b.target_provider || null,
+          customerId: b.customer_id || null,
+          returnUrl: b.return_url || '',
+          encryptionKey: encKey,
+          env,
+          now,
+          adapters,
+        });
+        return res.json(started);
+      } catch (err) {
+        return sendVaultError(res, err);
+      }
+    });
+  });
+
+  router.get('/api/oauth/connect/:provider/callback', asyncRoute(async (req, res) => {
+    try {
+      const result = await completeOAuthCallback(db, {
+        provider: req.params.provider,
+        code: typeof req.query.code === 'string' ? req.query.code : '',
+        state: typeof req.query.state === 'string' ? req.query.state : '',
+        error: typeof req.query.error === 'string' ? req.query.error : '',
+        errorDescription: typeof req.query.error_description === 'string' ? req.query.error_description : '',
+        encryptionKey: encKey,
+        fetchImpl,
+        env,
+        now,
+        adapters,
+      });
+      if (String(req.query.redirect || '') === '1' && result.return_url && isSafeRedirectUri(result.return_url)) {
+        const target = new URL(result.return_url);
+        target.searchParams.set('connected', result.provider);
+        if (result.requires_page_selection && result.selection_token) {
+          target.searchParams.set('selection_token', result.selection_token);
+        }
+        return res.redirect(302, target.toString());
+      }
+      return res.json(result);
+    } catch (err) {
+      return sendVaultError(res, err);
+    }
+  }));
+
+  // PZ-038: multiAdd — atomic multi-page/account persistence with safe reconnect deduplication
+  router.post('/api/oauth/connect/:provider/pages', (req, res) => {
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    const hasSelToken = typeof b.selection_token === 'string' && b.selection_token.trim() !== '';
+
+    const runSave = ({ workspaceId, userId, defaultSession = null }) => {
+      try {
+        let pagesToSave = Array.isArray(b.pages) ? b.pages : [];
+        if (defaultSession && Array.isArray(b.selected_ids) && b.selected_ids.length > 0 && pagesToSave.length === 0) {
+          const wanted = new Set(b.selected_ids.map((x) => String(x)));
+          pagesToSave = (defaultSession.pages || []).filter((p) =>
+            wanted.has(String(p.external_account_id || p.externalAccountId || p.id || ''))
+          );
+        }
+        // Enrich selected pages with server-held encrypted page tokens from selection session (never round-tripped to client!)
+        if (defaultSession && Array.isArray(defaultSession.pages) && pagesToSave.length > 0) {
+          const byExtId = new Map(
+            defaultSession.pages.map((p) => [String(p.external_account_id || p.externalAccountId || p.id || ''), p])
+          );
+          pagesToSave = pagesToSave.map((item) => {
+            const key = String(item.external_account_id || item.externalAccountId || item.id || '');
+            const serverPage = key ? byExtId.get(key) : null;
+            return {
+              ...(serverPage || {}),
+              ...item,
+              access_token: (serverPage && (serverPage.access_token || serverPage.accessToken))
+                || item.access_token
+                || defaultSession.accessToken,
+              refresh_token: (serverPage && (serverPage.refresh_token || serverPage.refreshToken))
+                || item.refresh_token
+                || defaultSession.refreshToken,
+              token_expires_at: item.token_expires_at || defaultSession.tokenExpiresAt,
+              scopes: item.scopes || defaultSession.scopes,
+            };
+          });
+        }
+
+        const out = saveProviderPages(db, workspaceId, req.params.provider, pagesToSave, {
+          encryptionKey: encKey,
+          userId,
+          customerId: b.customer_id || (defaultSession && defaultSession.customerId) || null,
+          maxChannels: Number.isInteger(b.max_channels) ? b.max_channels : undefined,
+          scopes: b.scopes || (defaultSession && defaultSession.scopes) || '',
+          tokenExpiresAt: b.token_expires_at || (defaultSession && defaultSession.tokenExpiresAt) || null,
+          defaultAccessToken: defaultSession ? defaultSession.accessToken : null,
+          defaultRefreshToken: defaultSession ? defaultSession.refreshToken : null,
+          now,
+          adapters,
+        });
+        return res.status(201).json(out);
+      } catch (err) {
+        return sendVaultError(res, err);
+      }
+    };
+
+    // If selection_token is present without Authorization header, allow passwordless client connect completion
+    const hasAuthHeader = Boolean((req.headers && req.headers.authorization) || Number.isInteger(req.userId));
+    if (hasSelToken && !hasAuthHeader) {
+      try {
+        const consumed = consumePendingPageSelection(db, b.selection_token, {
+          expectedProvider: req.params.provider,
+          encryptionKey: encKey,
+          now,
+        });
+        return runSave({
+          workspaceId: consumed.workspaceId,
+          userId: consumed.userId,
+          defaultSession: { ...consumed.session, customerId: consumed.meta?.customerId || null },
+        });
+      } catch (err) {
+        return sendVaultError(res, err);
+      }
+    }
+
+    return requireAuth(req, res, () => {
+      const ctx = resolveWorkspaceFor(req, res, 'admin');
+      if (!ctx) return;
+      let defaultSession = null;
+      if (hasSelToken) {
+        try {
+          const consumed = consumePendingPageSelection(db, b.selection_token, {
+            expectedWorkspaceId: ctx.ws.id,
+            expectedProvider: req.params.provider,
+            encryptionKey: encKey,
+            now,
+          });
+          defaultSession = { ...consumed.session, customerId: consumed.meta?.customerId || null };
+        } catch (err) {
+          return sendVaultError(res, err);
+        }
+      }
+      return runSave({ workspaceId: ctx.ws.id, userId: req.userId, defaultSession });
+    });
+  });
+
+  // ==========================================================================
+  // 3. 1-Hr Client Shareable Connect Links (PZ-039)
+  // ==========================================================================
+
+  router.get('/api/integrations/connect-link', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'admin');
+    if (!ctx) return;
+    const rows = db.prepare(
+      `SELECT id, workspace_id, created_by, provider, customer_id, label,
+              redirect_url, allow_multiple, max_uses, use_count,
+              expires_at, revoked_at, last_used_at, created_at
+       FROM client_connect_tokens
+       WHERE workspace_id = ?
+       ORDER BY created_at DESC LIMIT 50`
+    ).all(ctx.ws.id).map((r) => ({
+      ...r,
+      provider: r.provider || null,
+      redirect_url: r.redirect_url || null,
+      allow_multiple: Boolean(r.allow_multiple),
+    }));
+    return res.json({ ok: true, workspace_id: ctx.ws.id, links: rows, total: rows.length });
+  });
+
+  router.post('/api/integrations/connect-link', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'admin');
+    if (!ctx) return;
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    try {
+      const created = createClientConnectLink(db, {
+        workspaceId: ctx.ws.id,
+        createdBy: req.userId,
+        provider: b.provider ?? '',
+        customerId: b.customer_id ?? null,
+        label: b.label ?? '',
+        redirectUrl: b.redirect_url ?? b.redirectUrl ?? '',
+        allowMultiple: Boolean(b.allow_multiple ?? b.allowMultiple),
+        maxUses: b.max_uses ?? b.maxUses ?? null,
+        ttlSeconds: b.ttl_seconds ?? b.ttlSeconds ?? 3600,
+        baseOrigin: baseOriginOf(req),
+        now,
+      });
+      return res.status(201).json({
+        ...created,
+        api_path: `/api/integrations/connect/${created.token}`,
+      });
+    } catch (err) {
+      return sendVaultError(res, err);
+    }
+  });
+
+  router.delete('/api/integrations/connect-link/:id', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'admin');
+    if (!ctx) return;
+    const out = revokeClientConnectLink(db, ctx.ws.id, req.params.id, { userId: req.userId, now });
+    if (!out.revoked) {
+      return res.status(404).json({ ok: false, code: 'LINK_NOT_FOUND', error: 'Client connect link not found.' });
+    }
+    return res.json({ ok: true, ...out });
+  });
+
+  // Public (no workspace login) client connect link inspection & optional OAuth redemption
+  router.get('/api/integrations/connect/:token', (req, res) => {
+    const token = String(req.params.token || '');
+    const wantStart = String(req.query.start || '') === '1' || String(req.query.redirect || '') === '1';
+    if (wantStart) {
+      try {
+        const provider = typeof req.query.provider === 'string' ? req.query.provider : '';
+        const inspected = inspectClientConnectLink(db, token, { now, env, adapters });
+        if (!inspected.ok) {
+          return res.status(inspected.status).json({ ok: false, code: inspected.code, error: inspected.error });
+        }
+        const effectiveProv = normalizeOAuthProvider(provider) || inspected.provider || '';
+        const defaultRedirect = `${baseOriginOf(req)}/api/oauth/connect/${effectiveProv || 'oauth'}/callback`;
+        const redeemed = redeemClientConnectLink(db, token, {
+          provider: effectiveProv,
+          redirectUri: typeof req.query.redirect_uri === 'string' && req.query.redirect_uri ? req.query.redirect_uri : defaultRedirect,
+          startOAuth: true,
+          encryptionKey: encKey,
+          env,
+          now,
+          adapters,
+        });
+        if (String(req.query.redirect || '') === '1' && redeemed.oauth && redeemed.oauth.authorization_url) {
+          return res.redirect(302, redeemed.oauth.authorization_url);
+        }
+        return res.json(redeemed);
+      } catch (err) {
+        return sendVaultError(res, err);
+      }
+    }
+
+    const inspected = inspectClientConnectLink(db, token, { now, env, adapters });
+    if (!inspected.ok) {
+      return res.status(inspected.status).json({ ok: false, code: inspected.code, error: inspected.error });
+    }
+    return res.json(inspected);
+  });
+
+  router.post('/api/integrations/connect/:token/start', (req, res) => {
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    try {
+      const inspected = inspectClientConnectLink(db, req.params.token, { now, env, adapters });
+      if (!inspected.ok) {
+        return res.status(inspected.status).json({ ok: false, code: inspected.code, error: inspected.error });
+      }
+      const effectiveProv = normalizeOAuthProvider(b.provider || '') || inspected.provider || '';
+      const defaultRedirect = `${baseOriginOf(req)}/api/oauth/connect/${effectiveProv || 'oauth'}/callback`;
+      const redeemed = redeemClientConnectLink(db, req.params.token, {
+        provider: effectiveProv,
+        redirectUri: b.redirect_uri || defaultRedirect,
+        startOAuth: true,
+        encryptionKey: encKey,
+        env,
+        now,
+        adapters,
+      });
+      return res.json(redeemed);
+    } catch (err) {
+      return sendVaultError(res, err);
+    }
+  });
+
+  // ==========================================================================
+  // 4. Incremental Scope Check, In-Place Provider Migration & Refresh (PZ-041)
+  // ==========================================================================
+
+  router.get('/api/connections/:id/scope-check', requireAuth, (req, res) => {
+    const connId = strictId(req.params.id);
+    if (!connId) return res.status(400).json({ ok: false, code: 'INVALID_CONNECTION_ID', error: 'Invalid connection ID.' });
+    const row = db.prepare('SELECT id, workspace_id FROM social_connections WHERE id = ?').get(connId);
+    if (!row) return res.status(404).json({ ok: false, code: 'CONNECTION_NOT_FOUND', error: 'Connection not found.' });
+    const role = memberRole(db, row.workspace_id, req.userId);
+    if (!role) return res.status(403).json({ ok: false, code: 'FORBIDDEN', error: 'Workspace membership required.' });
+    try {
+      const report = checkConnectionScopes(db, row.workspace_id, connId, { env, adapters });
+      return res.json(report);
+    } catch (err) {
+      return sendVaultError(res, err);
+    }
+  });
+
+  router.post('/api/connections/:id/migrate', requireAuth, (req, res) => {
+    const connId = strictId(req.params.id);
+    if (!connId) return res.status(400).json({ ok: false, code: 'INVALID_CONNECTION_ID', error: 'Invalid connection ID.' });
+    const row = db.prepare('SELECT id, workspace_id FROM social_connections WHERE id = ?').get(connId);
+    if (!row) return res.status(404).json({ ok: false, code: 'CONNECTION_NOT_FOUND', error: 'Connection not found.' });
+    const role = memberRole(db, row.workspace_id, req.userId);
+    if (!role || ROLE_RANK[role] < ROLE_RANK.admin) {
+      return res.status(403).json({ ok: false, code: 'FORBIDDEN', error: 'Admin or owner permission required to migrate connections.' });
+    }
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    const targetProvider = b.target_provider || b.targetProvider || b.provider || '';
+    try {
+      const result = migrateProviderInPlace(db, row.workspace_id, connId, targetProvider, {
+        accessToken: b.access_token || null,
+        refreshToken: b.refresh_token || null,
+        tokenExpiresAt: b.token_expires_at,
+        scopes: b.scopes,
+        externalAccountId: b.external_account_id,
+        markReconnectIfScopesMissing: Boolean(b.mark_reconnect_if_scopes_missing),
+        encryptionKey: encKey,
+        actorUserId: req.userId,
+        env,
+        now,
+        adapters,
+      });
+      return res.json(result);
+    } catch (err) {
+      return sendVaultError(res, err);
+    }
+  });
+
+  router.post('/api/connections/:id/refresh', requireAuth, asyncRoute(async (req, res) => {
+    const connId = strictId(req.params.id);
+    if (!connId) return res.status(400).json({ ok: false, code: 'INVALID_CONNECTION_ID', error: 'Invalid connection ID.' });
+    const row = db.prepare('SELECT id, workspace_id FROM social_connections WHERE id = ?').get(connId);
+    if (!row) return res.status(404).json({ ok: false, code: 'CONNECTION_NOT_FOUND', error: 'Connection not found.' });
+    const role = memberRole(db, row.workspace_id, req.userId);
+    if (!role || ROLE_RANK[role] < ROLE_RANK.admin) {
+      return res.status(403).json({ ok: false, code: 'FORBIDDEN', error: 'Admin or owner permission required to refresh connections.' });
+    }
+    try {
+      const out = await refreshOAuthConnection(db, row.workspace_id, connId, {
+        encryptionKey: encKey,
+        fetchImpl,
+        env,
+        actorUserId: req.userId,
+        now,
+        adapters,
+      });
+      return res.status(out.ok ? 200 : 400).json(out);
+    } catch (err) {
+      return sendVaultError(res, err);
+    }
+  }));
+
+  // ==========================================================================
+  // 5. Missing-Release Reconciliation (PZ-042)
+  // ==========================================================================
+
+  router.get('/api/posts/:id/missing', requireAuth, asyncRoute(async (req, res) => {
+    const postId = strictId(req.params.id);
+    if (!postId) return res.status(400).json({ ok: false, code: 'INVALID_POST_ID', error: 'Invalid post ID.' });
+    const post = db.prepare('SELECT id, user_id, workspace_id FROM posts WHERE id = ?').get(postId);
+    if (!post) return res.status(404).json({ ok: false, code: 'POST_NOT_FOUND', error: 'Post not found.' });
+    let wsId = post.workspace_id;
+    if (wsId) {
+      const role = memberRole(db, wsId, req.userId);
+      if (!role) return res.status(403).json({ ok: false, code: 'FORBIDDEN', error: 'Workspace membership required.' });
+    } else {
+      if (post.user_id !== req.userId) return res.status(403).json({ ok: false, code: 'FORBIDDEN', error: 'Not authorized for this post.' });
+      const personalWs = ensureWorkspace(db, req.userId);
+      wsId = personalWs ? personalWs.id : null;
+    }
+    try {
+      const out = await fetchMissingReleasesForPost(db, {
+        workspaceId: wsId,
+        userId: req.userId,
+        postId,
+        encryptionKey: encKey,
+        fetchImpl,
+        adapters,
+      });
+      return res.json(out);
+    } catch (err) {
+      return sendVaultError(res, err);
+    }
+  }));
+
+  router.put('/api/posts/:id/release-id', requireAuth, (req, res) => {
+    const postId = strictId(req.params.id);
+    if (!postId) return res.status(400).json({ ok: false, code: 'INVALID_POST_ID', error: 'Invalid post ID.' });
+    const post = db.prepare('SELECT id, user_id, workspace_id FROM posts WHERE id = ?').get(postId);
+    if (!post) return res.status(404).json({ ok: false, code: 'POST_NOT_FOUND', error: 'Post not found.' });
+    let wsId = post.workspace_id;
+    if (wsId) {
+      const role = memberRole(db, wsId, req.userId);
+      if (!role || ROLE_RANK[role] < ROLE_RANK.editor) {
+        return res.status(403).json({ ok: false, code: 'FORBIDDEN', error: 'Editor, admin, or owner permission required.' });
+      }
+    } else if (post.user_id !== req.userId) {
+      return res.status(403).json({ ok: false, code: 'FORBIDDEN', error: 'Not authorized for this post.' });
+    }
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    try {
+      const out = reconcilePostReleaseId(db, {
+        workspaceId: wsId,
+        userId: req.userId,
+        postId,
+        releaseId: b.release_id ?? b.releaseId ?? '',
+        releaseUrl: b.release_url ?? b.releaseUrl ?? null,
+        now,
+      });
+      return res.json(out);
+    } catch (err) {
+      return sendVaultError(res, err);
+    }
+  });
+
+  // ==========================================================================
+  // 6. Cached Native @Mentions Lookup (PZ-049)
+  // ==========================================================================
+
+  router.get('/api/channels/:id/mentions', requireAuth, asyncRoute(async (req, res) => {
+    const connId = strictId(req.params.id);
+    if (!connId) return res.status(400).json({ ok: false, code: 'INVALID_CHANNEL_ID', error: 'Invalid channel ID.' });
+    const conn = db.prepare('SELECT id, workspace_id FROM social_connections WHERE id = ?').get(connId);
+    if (!conn) return res.status(404).json({ ok: false, code: 'CONNECTION_NOT_FOUND', error: 'Channel connection not found.' });
+    const role = memberRole(db, conn.workspace_id, req.userId);
+    if (!role) return res.status(403).json({ ok: false, code: 'FORBIDDEN', error: 'Workspace membership required.' });
+    const query = typeof req.query.q === 'string'
+      ? req.query.q
+      : (typeof req.query.query === 'string' ? req.query.query : '');
+    const forceRefresh = String(req.query.refresh || '') === '1' || String(req.query.refresh || '') === 'true';
+    try {
+      const out = await searchChannelMentions(db, {
+        workspaceId: conn.workspace_id,
+        connectionId: connId,
+        query,
+        forceRefresh,
+        encryptionKey: encKey,
+        fetchImpl,
+        adapters,
+        now,
+      });
+      return res.json(out);
+    } catch (err) {
+      return sendVaultError(res, err);
+    }
+  }));
+
+  return router;
+}
+
+module.exports = {
+  createOAuthChannelsRouter,
+};

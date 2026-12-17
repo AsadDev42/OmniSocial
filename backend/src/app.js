@@ -22,6 +22,9 @@ const { createMcpEngine } = require('./mcp-core');
 const { registerOAuthProvider } = require('./oauth-provider');
 const { registerPublicApiV1 } = require('./public-api-v1');
 const { createMediaRouter } = require('./media-routes');
+const { createOAuthChannelsRouter } = require('./channels/oauth-routes');
+const { createPlugsAutomationsRouter } = require('./plugs-routes');
+const { createLiveAnalyticsRouter } = require('./live-analytics-routes');
 const { createRssFeed, listRssFeeds, updateRssFeed, deleteRssFeed, pollFeedById } = require('./rss-poller');
 const { createWebhook, listWebhooks, updateWebhook, deleteWebhook, testWebhook, listWebhookDeliveries } = require('./webhooks-dispatcher');
 const { createShortLink, listShortLinks, deleteShortLink, getShortLinkStats, recordClickAndResolve } = require('./shortlinks');
@@ -5472,6 +5475,31 @@ function createApp(db, options = {}) {
     requireAuth,
     resolveWorkspaceFor,
     fetchImpl: options.fetchImpl,
+  }));
+
+  // 14. Phase 4 — Native OAuth Channels, Engagement Plugs & Live Analytics
+  app.use(createOAuthChannelsRouter(db, {
+    jwtSecret: secret,
+    encryptionKey: encKey,
+    requireAuth,
+    resolveWorkspaceFor,
+    fetchImpl: options.fetchImpl,
+  }));
+  app.use(createPlugsAutomationsRouter(db, {
+    jwtSecret: secret,
+    requireAuth,
+    resolveWorkspaceFor,
+    memberRole,
+    ensureWorkspace,
+    audit,
+  }));
+  app.use(createLiveAnalyticsRouter(db, {
+    jwtSecret: secret,
+    encryptionKey: encKey,
+    requireAuth,
+    resolveWorkspaceFor,
+    fetchImpl: options.fetchImpl,
+    lookupImpl: options.lookupImpl,
   }));
 
   // Cycle 36 (885): maloom rasta ghalat method se aye to 404 ki
