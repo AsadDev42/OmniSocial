@@ -349,7 +349,7 @@
   overflow:hidden;
   text-overflow:ellipsis;
 }
-#cal-ig-grid-toggle{margin-bottom:var(--space-3)}
+#cal-ig-grid-toggle{margin-bottom:0}
 
 /* Interactive slide arrows inside Preview Carousel */
 .pv-carousel-nav{

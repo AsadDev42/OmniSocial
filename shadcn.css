@@ -200,8 +200,8 @@ body:has(#s-entry.active) aside.app-sidebar:is(:hover,:focus-within){opacity:1}
 #s-composer #templates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px}
 @media(min-width:920px){
   #s-composer .composer{grid-template-columns:minmax(0,1.28fr) minmax(330px,.88fr);gap:24px;align-items:start}
-  #s-composer .composer-main{padding-bottom:24px}
-  #s-composer .composer>.side{position:sticky;top:76px;max-height:calc(100dvh - 172px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;column-gap:12px;row-gap:0;padding:18px 18px 24px}
+  #s-composer .composer-main{padding-bottom:8px}
+  #s-composer .composer>.side{position:sticky;top:76px;max-height:calc(100dvh - 96px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;column-gap:12px;row-gap:0;padding:18px 18px 20px}
   #s-composer .composer>.side>*{grid-column:1/-1;min-inline-size:0}
   #s-composer .composer>.side>.field:has(#p-workspace),
   #s-composer .composer>.side>.field:has(#p-status),
@@ -209,10 +209,9 @@ body:has(#s-entry.active) aside.app-sidebar:is(:hover,:focus-within){opacity:1}
   #s-composer .composer>.side>.field:has(#p-recycle){grid-column:span 1}
   #s-composer .composer>.side .field{margin-bottom:12px}
   #s-composer .composer>.side .previewbox{margin-bottom:16px;padding:14px}
-  #s-composer .composer-review{position:sticky;bottom:14px;z-index:16;grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 20px;padding:12px 18px;background:color-mix(in srgb,var(--color-surface) 97%,transparent);backdrop-filter:blur(10px);border:1px solid var(--ui-border);box-shadow:var(--ui-elevated)}
+  #s-composer .composer-review{position:static;grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 20px;padding:14px 18px;background:var(--color-surface);border:1px solid var(--ui-border);box-shadow:var(--ui-shadow)}
   #s-composer .composer-review h2{font-size:15px;margin:0}
   #s-composer .composer-review .hintline{margin-top:2px}
-  #s-composer .composer-review-jump{display:none}
 }
 /* Queue: balanced desktop toolbar — single row at >= 1040px, tidy wrap at 761-1039px */
 @media(min-width:761px){
@@ -239,7 +238,7 @@ body #toast button{color:var(--color-accent-hover)}
 @media(min-width:761px){
   body #toast{left:auto;right:24px;bottom:24px;transform:translateY(8px)}
   body #toast.show{transform:translateY(0)}
-  body:has(#s-composer.active) #toast{bottom:96px}
+  body:has(#s-composer.active) #toast{bottom:24px}
 }
 /* Sidebar comfortable scroll clearance above .sidefoot */
 @media(min-width:761px){
