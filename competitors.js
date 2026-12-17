@@ -232,20 +232,6 @@
     return n + " " + (n === 1 ? one : many);
   }
 
-  function pluralFormat(n, format, prefix) {
-    const pre = prefix ? prefix + " " : "";
-    if (n === 1) return "1 " + pre + format;
-    const map = {
-      "Reel / Short": "Reels / Shorts",
-      "Carousel": "Carousels",
-      "Story": "Stories",
-      "Long video": "Long videos",
-      "Text only": "Text-only posts",
-      "Post": "Posts"
-    };
-    return n + " " + pre + (map[format] || format + "s");
-  }
-
   function truncateText(text, max) {
     const clean = String(text || "").replace(/\s+/g, " ").trim();
     if (!clean) return "";
@@ -602,8 +588,6 @@
       b.formats = sortedFormats;
       b.primaryFormat = sortedFormats.length ? sortedFormats[0][0] + " (" + sortedFormats[0][1] + ")" : "";
       b.accountName = b.focusAccount || "Platform total";
-      b.weeklyPace = b.posts7d;
-      b.weeklyPaceSource = b.posts7d === null ? "no recorded cadence" : "Analytics 7-day record";
       if (b.postsCount > 0 || b.accounts.length > 0 || b.followers !== null) {
         activePlatforms.add(plat);
       }
@@ -641,9 +625,7 @@
         formatCounts: new Map(),
         formats: [],
         primaryFormat: "",
-        texts: [],
-        weeklyPace: null,
-        weeklyPaceSource: "no recorded cadence"
+        texts: []
       };
     }
     return b;
@@ -766,16 +748,6 @@
       const sortedCompFormats = [...compFormatCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
       const topFormat = sortedCompFormats[0][0];
 
-      // Aggregate competitor cadence
-      const withCadence = comps.filter(c => c.cadence !== null && Number.isFinite(c.cadence));
-      const cadenceLeader = withCadence.length
-        ? withCadence.slice().sort((a, b) => b.cadence - a.cadence)[0]
-        : null;
-      const maxCadence = cadenceLeader ? cadenceLeader.cadence : null;
-      const avgCadence = withCadence.length
-        ? Math.round((withCadence.reduce((sum, c) => sum + c.cadence, 0) / withCadence.length) * 10) / 10
-        : null;
-
       // Aggregate competitor followers
       const withFollowers = comps.filter(c => c.followers !== null && Number.isFinite(c.followers));
       const followerLeader = withFollowers.length
@@ -797,9 +769,8 @@
         .map(c => ({ comp: c, text: String(c.topHookNote || c.hook || "").trim() }))
         .filter(h => h.text);
 
-      // Choose lead competitor for attribution
-      const leadComp = cadenceLeader
-        || comps.find(c => normalizeFormatLabel(c.format) === topFormat && (c.topHookNote || c.hook))
+      // Attribute ideas to the saved example that supports them, not its posting rate.
+      const leadComp = comps.find(c => normalizeFormatLabel(c.format) === topFormat && (c.topHookNote || c.hook))
         || comps.find(c => normalizeFormatLabel(c.format) === topFormat)
         || comps[0];
       const leadHookObj = hooks.find(h => h.comp.id === leadComp.id) || hooks[0] || null;
@@ -836,19 +807,16 @@
         + " · Reach: " + fmtCount(own.reach)
         + " · Engagement by reach: " + engLabel;
 
-      // Column 2: What competitors are doing
-      let compPrimary = "";
-      if (comps.length === 1) {
-        const only = comps[0];
-        compPrimary = only.name + " focuses on " + topFormat
-          + (only.cadence !== null ? " at " + fmtPace(only.cadence) + "." : " (posting pace not logged yet).");
-      } else {
-        const topCount = sortedCompFormats[0][1];
-        const cadencePart = maxCadence !== null
-          ? " Logged pace averages " + fmtPace(avgCadence) + (maxCadence > avgCadence ? " (up to " + fmtPace(maxCadence) + " from " + cadenceLeader.name + ")." : ".")
-          : " Posting pace isn't logged on these accounts yet.";
-        compPrimary = topCount + " of " + comps.length + " tracked accounts lean on " + topFormat + "." + cadencePart;
-      }
+      // The source observation date is for the note, not a measured cadence window.
+      const notesWithPace = comps.filter(c => c.cadence !== null && Number.isFinite(c.cadence));
+      const formatNote = comps.length === 1
+        ? comps[0].name + " lists " + topFormat + " as its main format."
+        : sortedCompFormats[0][1] + " of " + comps.length + " tracked accounts list " + topFormat + " as their main format.";
+      const paceNote = !notesWithPace.length ? "Posting pace not recorded."
+        : comps.length === 1
+          ? "Saved pace: " + fmtPace(comps[0].cadence) + ". No matching week established."
+          : "Individual posting rates are in the comparison table. They may cover different weeks.";
+      const compPrimary = formatNote + " " + paceNote;
 
       const compHookLine = leadHook
         ? "Hook noted (" + (leadHookObj ? leadHookObj.comp.name : leadComp.name) + "): \"" + truncateText(leadHook, 140) + "\""
@@ -860,7 +828,6 @@
       // Column 3: How to improve (concrete, specific gap analysis)
       const ownTopFormatCount = own.formatCounts.get(topFormat) || 0;
       const missingFormat = ownTopFormatCount === 0;
-      const hasCadenceGap = maxCadence !== null && own.weeklyPace !== null && own.weeklyPace < maxCadence;
       const hasUntappedPillar = untappedPillars.length > 0;
 
       let improveHeadline = "";
@@ -873,41 +840,18 @@
         improveDetail = own.accounts.length
           ? "The draft opens in Compose without a publishing date."
           : "Add your " + plat + " handle in Accounts before scheduling.";
-      } else if (missingFormat && hasCadenceGap) {
-        const addCount = own.weeklyPace !== null ? Math.min(3, Math.max(1, Math.ceil(maxCadence - own.weeklyPace))) : 2;
-        improveHeadline = "Add " + pluralFormat(addCount, topFormat) + " to close the format and " + fmtPace(maxCadence) + " pace gap.";
-        improveDetail = "You have " + own.formats.map(([f, n]) => pluralFormat(n, f)).join(", ") + " queued, with no " + topFormat + " yet. "
-          + (own.weeklyPace !== null
-            ? "Your pace is " + fmtPace(own.weeklyPace) + " vs " + fmtPace(maxCadence) + "."
-            : "Your drafts don't have dates yet while " + cadenceLeader.name + " posts " + fmtPace(maxCadence) + ".")
-          + (hasUntappedPillar ? " Start with " + untappedPillars[0] + "; none of your drafts cover it yet." : "");
       } else if (missingFormat) {
         improveHeadline = "Test a " + topFormat + " on " + plat + (hasUntappedPillar ? " using " + untappedPillars[0] : "") + ".";
-        improveDetail = "Your current " + plat + " posts use " + own.formats.map(([f, n]) => f + " (" + n + ")").join(", ")
-          + ", while " + leadComp.name + " relies on " + topFormat + ". Mixing in one " + topFormat + " lets you compare real reach in Analytics.";
-      } else if (hasCadenceGap) {
-        if (own.weeklyPace === null) {
-          improveHeadline = "Put dates on your " + pluralWord(own.postsCount, plat + " draft", plat + " drafts") + " to build weekly rhythm.";
-          improveDetail = cadenceLeader.name + " posts " + fmtPace(maxCadence) + ", while your queued " + plat + " drafts aren't scheduled yet."
-            + (hasUntappedPillar ? " Pair your next dated slot with " + untappedPillars[0] + "." : "");
-        } else {
-          const addCount = Math.min(3, Math.max(1, Math.ceil(maxCadence - own.weeklyPace)));
-          improveHeadline = "Move from " + fmtPace(own.weeklyPace) + " toward " + fmtPace(maxCadence) + " by scheduling " + pluralFormat(addCount, topFormat, "more") + ".";
-          improveDetail = "You already use " + topFormat + ", so pace is the main gap (" + own.weeklyPaceSource + ")."
-            + (hasUntappedPillar ? " Use the extra slot for " + untappedPillars[0] + ", which isn't in your queue yet." : "");
-        }
+        improveDetail = "Your " + plat + " queue contains " + own.formats.map(([f, n]) => f + " (" + n + ")").join(", ")
+          + ". " + leadComp.name + " lists " + topFormat + " as its main format. Record your test’s reach before deciding whether to repeat it.";
       } else if (hasUntappedPillar) {
         improveHeadline = "Cover " + untappedPillars[0] + " in your next " + topFormat + ".";
-        improveDetail = "None of your " + pluralWord(own.postsCount, plat + " post", plat + " posts") + " touch " + untappedPillars[0] + " yet, even though tracked competitors return to it."
-          + (maxCadence === null ? " Log posts/week on " + leadComp.name + " to compare pace too." : "");
+        improveDetail = "Your " + plat + " queue doesn’t cover this topic yet, but it appears in your competitor notes.";
       } else {
         improveHeadline = "You're already using " + topFormat + " on " + plat + ". Test a sharper opening line.";
-        improveDetail = (maxCadence !== null && own.weeklyPace !== null
-          ? "Your pace (" + fmtPace(own.weeklyPace) + ") matches or beats tracked competitors (" + fmtPace(maxCadence) + "). "
-          : "")
-          + (leadHook
-            ? "Publish your own proof-backed counter-take to " + (leadHookObj?.comp || leadComp).name + "'s hook."
-            : "Log a top hook note or weekly cadence on " + leadComp.name + " below to spot narrower gaps.");
+        improveDetail = leadHook
+          ? "Draft your own take on the hook you saved for " + (leadHookObj?.comp || leadComp).name + "."
+          : "Add a hook note for " + leadComp.name + " when you find an example worth testing.";
       }
 
       const id = "pb-" + plat.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -1478,7 +1422,7 @@
           <div class="mod-card-head">
             <div>
               <h2>Side-by-side channel comparison</h2>
-              <p class="hintline">Puts your saved Analytics figures and queue volume next to tracked competitors on the same channel.</p>
+              <p class="hintline">Your saved 7-day records and competitor notes can cover different dates. Posting rates are shown as logged, not ranked.</p>
             </div>
             <div class="row">
               <select id="comp-filter-plat" class="sel-auto" aria-label="Filter comparison by platform"><option value="">All platforms</option>${platOpts}</select>
@@ -1831,7 +1775,7 @@
             + (activeList.length ? " (" + activeList.slice(0, 3).join(", ") + (activeList.length > 3 ? " +" + (activeList.length - 3) + " more" : "") + ")" : "")
             + "."
           : " You have no posts queued yet.";
-        box.innerHTML = `<div class="empty"><b>Add a competitor to build your playbook.</b>${escH(wsSummary)} Track a real competitor below to compare pace, formats, and hooks side by side.</div>`;
+        box.innerHTML = `<div class="empty"><b>Add a competitor to build your playbook.</b>${escH(wsSummary)} Track a real competitor below to see saved formats, hooks, and individual posting notes.</div>`;
       } else {
         const own = ownSnapshot(pf, signals);
         const ownNote = own.postsCount > 0

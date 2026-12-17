@@ -1,0 +1,3 @@
+- [ ] Add a browser fixture with an older citation, a recent Personal snapshot, a true zero, a missing rate and a different peer carrying the useful hook.
+- [ ] Keep the table and exported values unchanged; remove cadence-derived conclusions and preserve genuine format/hook draft handoff.
+- [ ] Run focused browser QA at 320, 390 and 1440, current competitor evidence/account-scope/activity regressions, strict OpenSpec and approved identity freeze.

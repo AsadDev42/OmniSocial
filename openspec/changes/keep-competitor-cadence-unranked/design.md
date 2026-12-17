@@ -1,0 +1,3 @@
+Keep the existing Competitors → Playbook → Comparison and Export CSV entry points. The owner's saved Analytics record is a seven-day snapshot with its own date; an optional source URL or date on a peer is about the note. The two records therefore remain visible separately, including explicit 0 and missing (—), with a clear explanation that their weeks may not match. Peer format counts refer to saved notes, and selection of a hook example is independent of cadence.
+
+No client/server contract, workspace/Personal signal selector, storage, assets, styles, or API change. Preserve unscheduled Draft counter-post. Hosted release versioning and real provider checks are outside this local change.
