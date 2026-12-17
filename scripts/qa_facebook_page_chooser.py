@@ -45,7 +45,7 @@ with sync_playwright() as pw:
         page = context.new_page()
         page.goto(BASE+"/index.html#connect?connected=facebook&selection_token="+TOKEN)
         expect(page).to_have_url(BASE+"/index.html#connect")
-        root = page.locator(".facebook-page-chooser")
+        root = page.locator('.facebook-page-chooser[data-provider="facebook"]')
         expect(root).to_be_visible()
         expect(root.get_by_text("Page Two · ID",exact=False)).to_be_visible()
         assert calls == [("preview",{"workspace_id":1,"selection_token":TOKEN})],calls

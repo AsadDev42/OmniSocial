@@ -2346,8 +2346,8 @@
   let oauthPanelError = "";
   let oauthPanelBusy = false;
   let pendingOAuthStart = null; // memory-only, cleared on pagehide
-  let facebookSelection = null; // one-time handle in memory, never in browser storage
-  let facebookCallbackToken = "";
+  const metaSelections = new Map(); // one-time handles in memory, never in browser storage
+  let metaCallbackSelection = null;
   let clientConnectLinks = [];
   let latestCreatedConnectLink = null; // memory-only, cleared on pagehide
   let scopeCheckByConnId = new Map();
@@ -2578,65 +2578,74 @@
   }
 
   const validFacebookSelectionToken = value => /^omni_sel_[A-Za-z0-9_-]{32}$/.test(value);
-  function takeFacebookSelection() {
+  function takeMetaSelection() {
     const url = new URL(location.href);
     const args = url.hash.startsWith("#connect?") ? new URLSearchParams(url.hash.slice(9)) : url.searchParams;
     const provider = args.get("connected") || "";
-    if (!["facebook", "facebook_page", "facebook-page"].includes(provider)) return "";
-    if (args === url.searchParams && !args.has("selection_token")) return "";
+    if (!["facebook", "facebook_page", "facebook-page", "instagram"].includes(provider)) return null;
+    if (args === url.searchParams && !args.has("selection_token")) return null;
     const token = args.get("selection_token") || "";
     if (args !== url.searchParams) url.hash = "#connect";
     else { args.delete("selection_token"); args.delete("connected"); }
     history.replaceState(history.state, "", url);
-    return validFacebookSelectionToken(token) ? token : "";
+    return validFacebookSelectionToken(token) ? {provider:provider==="instagram"?"instagram":"facebook",token} : null;
   }
   // Remove OAuth callback credentials from the browser URL before normal routing.
-  facebookCallbackToken = takeFacebookSelection();
+  metaCallbackSelection = takeMetaSelection();
   function facebookManagerReturnUrl(provider) {
-    if (!["facebook","facebook_page","facebook-page"].includes(provider)) return {};
+    if (!["facebook","facebook_page","facebook-page","instagram"].includes(provider)) return {};
     const here = new URL(location.pathname, location.origin);
     here.hash = "#connect";
     return {return_url:here.href};
   }
 
-  function buildFacebookPageChooser(canManage) {
+  function buildFacebookPageChooser(canManage, provider="facebook") {
+    const instagram = provider === "instagram";
+    const platform = instagram ? "Instagram" : "Facebook Page";
+    const plural = instagram ? "Instagram accounts" : "Pages";
+    const source = instagram ? "Instagram (Facebook Login)" : "Facebook";
     const root = el("details", "composer-tools facebook-page-chooser");
-    root.append(el("summary", "", "Choose Facebook Pages"));
+    root.dataset.provider = provider;
+    root.append(el("summary", "", instagram ? "Choose linked Instagram accounts" : "Choose Facebook Pages"));
     const ctx = () => ({ workspace: activeWorkspaceId(), base: safeServerBaseUrl(), token: hooks?.getBackend?.()?.token || "" });
     const initial = ctx();
     const same = (a,b) => Boolean(a && b && a.workspace === b.workspace && a.base === b.base && a.token === b.token);
-    const callbackToken = canManage && initial.workspace && initial.token ? facebookCallbackToken : "";
-    if (callbackToken) facebookCallbackToken = "";
-    if (facebookSelection && !same(facebookSelection.scope, initial)) facebookSelection = null;
-    if (callbackToken && canManage && initial.workspace && initial.token)
-      facebookSelection = { scope: initial, value:callbackToken, pages:[], selected:new Set(), busy:false, autoPreview:true };
-    const inputId = "oa-facebook-selection-token";
+    const callbackToken = canManage && initial.workspace && initial.token && metaCallbackSelection?.provider === provider
+      ? metaCallbackSelection.token : "";
+    if (callbackToken) metaCallbackSelection = null;
+    if (metaSelections.has(provider) && !same(metaSelections.get(provider).scope,initial)) metaSelections.delete(provider);
+    if (callbackToken) metaSelections.set(provider,{
+      scope:initial,value:callbackToken,pages:[],selected:new Set(),busy:false,autoPreview:true,
+    });
+    const inputId = "oa-"+provider+"-selection-token";
     const manual = el("div", "field");
     const label = el("label", "flabel", "One-time selection code");
     label.htmlFor = inputId;
     const input = el("input");
     input.type = "password"; input.id = inputId; input.autocomplete = "off";
-    input.placeholder = "From the Facebook authorization result";
+    input.placeholder = "From the " + source + " authorization result";
     manual.append(label,input);
-    const description = el("p", "hintline", "Choose only the Pages you mean to connect. Messenger also needs permission from Meta.");
+    const description = el("p","hintline",instagram
+      ? "Choose only the professional accounts you mean to connect. The Facebook Page is shown so you can check which account you are choosing."
+      : "Choose only the Pages you mean to connect. Messenger also needs permission from Meta.");
     const status = el("p", "hintline");
     status.setAttribute("role", "status");
     const fieldset = el("fieldset", "facebook-page-options");
-    fieldset.append(el("legend", "", "Available Pages"));
-    const get = el("button", "ghost small", "Load available Pages");
+    fieldset.append(el("legend", "", "Available "+plural+""));
+    const get = el("button", "ghost small", "Load available "+plural+"");
     get.type = "button";
-    const save = el("button", "btn small", "Connect selected Pages");
+    const save = el("button", "btn small", "Connect selected "+plural+"");
     save.type = "button";
-    const cancel = el("button", "plain", "Cancel Page selection");
+    const cancel = el("button", "plain", instagram ? "Cancel Instagram selection" : "Cancel Page selection");
     cancel.type = "button";
     root.append(description,manual,fieldset,status,get,save,cancel);
-    if (facebookSelection) root.open = true;
-    let selection = facebookSelection;
+    let selection = metaSelections.get(provider) || null;
+    if (selection) root.open = true;
     function hasScope() {
       return Boolean(canManage && canManageConnections() && initial.workspace && initial.token && same(initial,ctx()));
     }
     function active(target) {
-      return hasScope() && selection === target && facebookSelection === target;
+      return hasScope() && selection === target && metaSelections.get(provider) === target;
     }
     function refreshChoice() {
       const count = selection?.selected.size || 0;
@@ -2656,10 +2665,15 @@
         const checkbox = el("input");
         checkbox.type = "checkbox";
         checkbox.checked = selection.selected.has(page.id);
-        const name = el("span", "", page.name + " · ID " + page.id);
+        const name = el("span", "", page.name + (page.pageName ? " · " + page.pageName : "") + " · ID " + page.id);
         row.append(checkbox, name); fieldset.append(row);
         checkbox.addEventListener("change", () => {
           if (!active(selection) || selection.busy) { checkbox.checked=selection.selected.has(page.id); return; }
+          if (checkbox.checked && instagram && selection.selected.size >= 8) {
+            checkbox.checked = false;
+            status.textContent = "Select up to eight Instagram accounts at a time.";
+            return;
+          }
           if (checkbox.checked) selection.selected.add(page.id);
           else selection.selected.delete(page.id);
           refreshChoice();
@@ -2667,7 +2681,7 @@
       }
       refreshChoice();
     }
-    const request = (suffix,target,values={}) => hooks.beFetch("/api/oauth/connect/facebook/pages"+suffix, {
+    const request = (suffix,target,values={}) => hooks.beFetch("/api/oauth/connect/"+provider+"/pages"+suffix, {
       method:"POST", quietRead:suffix==="/preview", redirect:"error",
       body:JSON.stringify({workspace_id:initial.workspace,selection_token:target.value,...values}),
     });
@@ -2675,29 +2689,30 @@
       if (!hasScope()) return;
       const value = selection?.value || input.value.trim();
       if (!validFacebookSelectionToken(value)) {
-        status.textContent = "Enter the one-time code from the Facebook authorization result.";
+        status.textContent = "Enter the one-time code from the "+source+" authorization result.";
         return;
       }
       const target = selection || {scope:initial,value,pages:[],selected:new Set(),busy:false};
       if (target.busy) return;
       input.value = "";
-      facebookSelection=selection=target;
+      selection=target; metaSelections.set(provider,target);
       target.busy=true; target.autoPreview=false; refreshChoice();
-      status.textContent="Loading Pages…";
+      status.textContent="Loading "+plural+"…";
       try {
         const res=await request("/preview",target);
         if (!active(target)) return;
-        if (res?.ok !== true || res.provider !== "facebook" || !Array.isArray(res.pages) || res.pages.length>200)
+        if (res?.ok !== true || res.provider !== provider || !Array.isArray(res.pages) || res.pages.length>200)
           throw Error("Invalid Page selection");
-        target.pages=res.pages.filter(p=>p?.platform==="Facebook Page" && typeof p.external_account_id==="string"
+        target.pages=res.pages.filter(p=>p?.platform===platform && typeof p.external_account_id==="string"
           && /^[1-9][0-9]{0,79}$/.test(p.external_account_id)).map(p=>({
-            id:p.external_account_id, name:String(p.name||p.handle||"Facebook Page").slice(0,160),
+            id:p.external_account_id, name:String(instagram?p.handle||p.name||platform:p.name||p.handle||platform).slice(0,160),
+            pageName:instagram ? String(p.page_name||"").slice(0,120) : "",
           }));
         target.pages=[...new Map(target.pages.map(p=>[p.id,p])).values()];
-        status.textContent=target.pages.length ? "Nothing connects until you select and confirm a Page." : "No eligible Pages were returned. Restart Facebook authorization.";
+        status.textContent=target.pages.length ? (instagram ? "Nothing connects until you confirm an account." : "Nothing connects until you select and confirm a Page.") : "No eligible "+plural+" were returned. Restart "+source+" authorization.";
         paintPages();
       } catch {
-        if (active(target)) status.textContent="Couldn’t load this Page selection. Retry or restart Facebook authorization if the code expired.";
+        if (active(target)) status.textContent="Could not load this selection. Retry or restart "+source+" authorization if the code expired.";
       } finally {
         target.busy=false;
         if (active(target)) {
@@ -2709,8 +2724,8 @@
     get.addEventListener("click", () => void preview());
     cancel.addEventListener("click", () => {
       if (!hasScope() || !selection || selection.busy) return;
-      facebookSelection=selection=null;
-      status.textContent="Selection cleared. No Pages were connected.";
+      metaSelections.delete(provider); selection=null;
+      status.textContent="Selection cleared. No "+plural+" were connected.";
       paintPages(); input.focus();
     });
     save.addEventListener("click", async () => {
@@ -2718,19 +2733,19 @@
       if (!target || !active(target) || target.busy || !target.selected.size) return;
       const ids=[...target.selected];
       target.busy=true; refreshChoice();
-      status.textContent="Connecting selected Pages…";
+      status.textContent="Connecting selected "+plural+"…";
       try {
         const result=await request("",target,{selected_ids:ids});
         if(!active(target))return;
         const connections=Array.isArray(result?.connections) ? result.connections : [];
         const confirmed=new Set(connections
-          .filter(row=>row?.platform==="Facebook Page" && row.status==="connected")
+          .filter(row=>row?.platform===platform && row.status==="connected")
           .map(row=>String(row.external_account_id||"")));
         const stored=result?.ok===true && confirmed.size===ids.length && ids.every(id=>confirmed.has(id)) ? ids.length : 0;
-        facebookSelection=selection=null;
+        metaSelections.delete(provider); selection=null;
         paintPages();
-        if (stored === ids.length) status.textContent=stored===1?"Facebook Page connected.":"Selected Facebook Pages connected.";
-        else status.textContent="The server did not confirm every Page. Check Connections before trying again.";
+        if (stored === ids.length) status.textContent=stored===1?(instagram?"Instagram account connected.":"Facebook Page connected."):("Selected "+(instagram?plural:"Facebook Pages")+" connected.");
+        else status.textContent="The server did not confirm every selection. Check Connections before trying again.";
         hooks.toast?.(status.textContent);
         try { await hooks.reloadConnections?.(); } catch { /* canonical Connections remain available */ }
       } catch {
@@ -2744,7 +2759,7 @@
     if (selection?.autoPreview) queueMicrotask(() => { if (root.isConnected) void preview(); });
     if (!canManage) {
       manual.hidden=true; get.hidden=true;
-      status.textContent="A workspace owner or admin can connect Pages.";
+      status.textContent="A workspace owner or admin can connect "+plural+".";
     }
     return root;
   }
@@ -2834,10 +2849,15 @@
     const messenger = el("input");
     messenger.type = "checkbox";
     const messengerLabel = el("label", "facebook-page-choice");
-    messengerLabel.append(messenger, el("span", "", "Also request access to read Messenger conversations"));
+    const messengerText=el("span");
+    messengerLabel.append(messenger,messengerText);
     const paintMessenger = () => {
-      messengerLabel.hidden = !["facebook","facebook_page","facebook-page"].includes(provSel.value);
-      if (messengerLabel.hidden) messenger.checked=false;
+      const linkedInstagram=provSel.value==="instagram";
+      messengerLabel.hidden = !["facebook","facebook_page","facebook-page","instagram"].includes(provSel.value);
+      messengerText.textContent=linkedInstagram
+        ? "Also request Instagram messaging permission (not yet available in Inbox for Facebook Login)"
+        : "Also request access to read Messenger conversations";
+      messenger.checked=false;
     };
     provSel.addEventListener("change",paintMessenger);
     paintMessenger();
@@ -2868,7 +2888,7 @@
           ...(redirInp.value.trim() ? { redirect_uri: redirInp.value.trim() } : {}),
           ...(scopesInp.value.trim() ? { scopes: scopesInp.value.trim() } : {}),
           ...facebookManagerReturnUrl(provider),
-          ...(messenger.checked && !messengerLabel.hidden ? { facebook_messenger: true } : {}),
+          ...(messenger.checked && !messengerLabel.hidden ? (provider==="instagram" ? {instagram_messenger:true} : {facebook_messenger:true}) : {}),
         };
         const res = await hooks.beFetch("/api/oauth/connect/" + encodeURIComponent(provider) + "/start", {
           method: "POST",
@@ -3032,6 +3052,7 @@
     }
 
     listCard.appendChild(buildFacebookPageChooser(canManage));
+    listCard.appendChild(buildFacebookPageChooser(canManage,"instagram"));
 
     // PZ-038 multiAdd page selection commit helper (for callbacks returning a selection_token)
     const multiDetails = el("details", "composer-tools");
@@ -3045,7 +3066,7 @@
     mpLbl.htmlFor = "oa-multi-provider";
     const mpSel = el("select");
     mpSel.id = "oa-multi-provider";
-    for (const p of OAUTH_PROVIDERS.filter((x) => ["instagram", "linkedin_page", "youtube", "gbp", "tumblr", "pinterest"].includes(x.id))) {
+    for (const p of OAUTH_PROVIDERS.filter((x) => ["linkedin_page", "youtube", "gbp", "tumblr", "pinterest"].includes(x.id))) {
       const opt = document.createElement("option");
       opt.value = p.id;
       opt.textContent = p.label;
@@ -3416,7 +3437,35 @@
         }
       });
 
-      acts.append(checkBtn, refreshBtn, migSel, migBtn);
+      if (conn.platform === "Instagram" && conn.provider === "instagram") {
+        const reconnect=el("button","ghost small","Reconnect linked Instagram");
+        reconnect.type="button";
+        reconnect.disabled=!canManage;
+        reconnect.addEventListener("click",async()=>{
+          if (!canManageConnections() || !activeWorkspaceId()) return;
+          reconnect.disabled=true;
+          try {
+            const consent=String(conn.scopes||"").split(/[ ,]+/).includes("instagram_manage_messages");
+            const response=await hooks.beFetch("/api/oauth/connect/instagram/start",{
+              method:"POST",
+              body:JSON.stringify({workspace_id:activeWorkspaceId(),reconnect_connection_id:conn.id,
+                ...facebookManagerReturnUrl("instagram"),...(consent?{instagram_messenger:true}:{})}),
+            });
+            const url=safeExternalHttpUrl(response?.authorization_url||"");
+            if (!url) throw Error("The server did not return an authorization link.");
+            pendingOAuthStart={provider:"instagram",authorization_url:url,state:response?.state||""};
+            focusOAuthPanel("instagram");
+            window.open(url,"_blank","noopener,noreferrer");
+          } catch(err) {
+            hooks.toast?.(err?.message||"Could not start Instagram reconnection.");
+          } finally {
+            if (reconnect.isConnected) reconnect.disabled=!canManageConnections();
+          }
+        });
+        acts.append(checkBtn,reconnect,migSel,migBtn);
+      } else {
+        acts.append(checkBtn, refreshBtn, migSel, migBtn);
+      }
       main.appendChild(acts);
       row.appendChild(main);
       list.appendChild(row);
@@ -4463,8 +4512,8 @@
         window.addEventListener("omni:customer-filter-changed", () => renderDirectConnectPanel());
         window.addEventListener("pagehide", () => {
           pendingOAuthStart = null;
-          facebookSelection = null;
-          facebookCallbackToken = "";
+          metaSelections.clear();
+          metaCallbackSelection = null;
           latestCreatedConnectLink = null;
         });
       }

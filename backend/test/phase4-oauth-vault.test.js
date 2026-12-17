@@ -580,13 +580,23 @@ test('1-Hr Client Shareable Connect Links (PZ-039) allow passwordless client OAu
     OMNI_OAUTH_INSTAGRAM_CLIENT_ID: 'ig_client_id_1',
     OMNI_OAUTH_INSTAGRAM_SECRET: 'ig_client_secret_1',
   };
-  const fetchImpl = async () => mockJsonResponse({
-    access_token: 'client_ig_access_token_99',
-    expires_in: 5184000,
-    scope: 'instagram_basic,instagram_content_publish',
-    user_id: 'ig_client_777',
-    username: '@client_boutique',
-  });
+  const fetchImpl = async (raw,options) => {
+    const u = new URL(raw);
+    assert.equal(u.hostname,'graph.facebook.com');
+    if (u.pathname.endsWith('/oauth/access_token')) return mockJsonResponse({
+      access_token:'client_ig_access_token_99',expires_in:3600,
+    });
+    if (u.pathname.endsWith('/me/permissions')) return mockJsonResponse({data:[
+      {status:'granted',permission:'instagram_basic'},{status:'granted',permission:'pages_show_list'},
+    ]});
+    if (u.pathname.endsWith('/me/accounts')) return mockJsonResponse({data:[{
+      id:'1234',name:'Client Page',access_token:'exact_client_page_token_1',
+      tasks:['MESSAGING'],instagram_business_account:{id:'9001',username:'client_boutique'},
+    }]});
+    assert.equal(options.headers.Authorization,'Bearer exact_client_page_token_1');
+    assert.ok(u.pathname.endsWith('/me'));
+    return mockJsonResponse({id:'1234',instagram_business_account:{id:'9001',username:'client_boutique'}});
+  };
 
   const ctx = createIsolatedVaultEnv({ fetchImpl, env: serverEnv, now: () => clockMs });
   const { server, base } = await startServer(ctx.app);
@@ -648,6 +658,10 @@ test('1-Hr Client Shareable Connect Links (PZ-039) allow passwordless client OAu
     assert.equal(cb.status, 200, cb.text);
     assert.equal(cb.json.connection.handle, '@client_boutique');
     assert.equal(cb.json.connection.customer_id, 'cust_boutique_01');
+    assert.equal(cb.json.connection.extra_settings.meta_page_messaging,false);
+    const stored = ctx.db.prepare('SELECT * FROM social_connections WHERE id=?').get(cb.json.connection.id);
+    assert.equal(decryptToken(stored.access_token_enc,ctx.encKey),'exact_client_page_token_1');
+    assert.equal(stored.refresh_token_enc,null);
 
     // Second redemption on single-use link fails with 409 LINK_EXHAUSTED
     const secondTry = await httpJson(
@@ -991,4 +1005,151 @@ test('Missing-release reconciliation (PZ-042) and TTL-cached @mentions (PZ-049) 
     server.close();
     ctx.cleanup();
   }
+});
+
+test('Instagram via Facebook Login selects an exact authorized Page pair, not the login token', async () => {
+  let clock = Date.parse('2026-12-17T12:00:00Z');
+  let wrong = false;
+  let limited = false;
+  let denyBasic = false;
+  let changeDuringProvider;
+  const userToken = 'fictional-user-token-used-only-for-discovery';
+  const candidates = [
+    {id:'7001',name:'Alpha Page',access_token:'fictional-page-7001',tasks:['MESSAGING'],
+      instagram_business_account:{id:'9001',username:'alpha_professional'}},
+    {id:'7002',name:'Beta Page',access_token:'fictional-page-7002',tasks:['MODERATE'],
+      instagram_business_account:{id:'9002',username:'beta_professional'}},
+    {id:'7003',name:'User-token fallback forbidden',access_token:userToken,tasks:['MESSAGING'],
+      instagram_business_account:{id:'9003',username:'unusable'}},
+  ];
+  const env = {OMNI_OAUTH_INSTAGRAM_CLIENT_ID:'fictional',OMNI_OAUTH_INSTAGRAM_SECRET:'fixture-secret'};
+  const providerCalls = [];
+  const fetchImpl = async (raw,opts) => {
+    const url = new URL(raw);
+    const edge = url.pathname.split('/').slice(2).join('/');
+    providerCalls.push(edge);
+    assert.equal(url.origin,'https://graph.facebook.com');
+    assert.equal(opts.redirect,'error');
+    if (edge==='oauth/access_token') return mockJsonResponse({access_token:userToken,
+      refresh_token:'must-not-be-used',expires_in:3600,scope:'instagram_manage_messages'});
+    assert.equal(opts.method,'GET');
+    assert.equal(url.searchParams.has('access_token'),false);
+    if (edge==='me/permissions') {
+      assert.equal(opts.headers.Authorization,'Bearer '+userToken);
+      return mockJsonResponse({data:[
+        {permission:'instagram_basic',status:denyBasic?'declined':'granted'},
+        {permission:'pages_show_list',status:'granted'},
+        {permission:'instagram_manage_messages',status:'granted'},
+        {permission:'pages_manage_metadata',status:'declined'},
+      ]});
+    }
+    if (edge==='me/accounts') {
+      assert.equal(opts.headers.Authorization,'Bearer '+userToken);
+      assert.match(url.searchParams.get('fields'), /tasks/);
+      return mockJsonResponse({data:candidates});
+    }
+    assert.equal(edge,'me');
+    if (changeDuringProvider) changeDuringProvider();
+    if (limited) return mockJsonResponse({error:{code:4}},429);
+    const page=candidates.find(p=>opts.headers.Authorization==='Bearer '+p.access_token && p.access_token!==userToken);
+    assert.ok(page);
+    return mockJsonResponse({id:wrong?'7999':page.id,instagram_business_account:page.instagram_business_account});
+  };
+  const ctx = createIsolatedVaultEnv({fetchImpl,env,now:()=>clock});
+  const {server,base}=await startServer(ctx.app);
+  try {
+    const manager=ctx.createUserAndWorkspace('ig-manager@example.invalid');
+    const outsider=ctx.createUserAndWorkspace('ig-outsider@example.invalid');
+    const otherAdmin=ctx.addMember(manager.workspaceId,'ig-other-admin@example.invalid','admin');
+    const viewer=ctx.addMember(manager.workspaceId,'ig-viewer@example.invalid','viewer');
+    const route='/api/oauth/connect/instagram';
+    const start=async (opts={},actor=manager)=>httpJson(base,'POST',route+'/start',
+      {workspace_id:manager.workspaceId,return_url:base+'/index.html#connect',...opts},actor.authHeader);
+    const callback=state=>httpJson(base,'GET',route+'/callback?code=fictional&state='+encodeURIComponent(state));
+    const preview=(selection_token,actor=manager,w=manager.workspaceId)=>httpJson(base,'POST',route+'/pages/preview',
+      {workspace_id:w,selection_token},actor.authHeader);
+    const save=(selection_token,ids,actor=manager)=>httpJson(base,'POST',route+'/pages',
+      {workspace_id:manager.workspaceId,selection_token,selected_ids:ids},actor?.authHeader);
+    const rows=()=>ctx.db.prepare("SELECT * FROM social_connections WHERE workspace_id=? AND platform='Instagram'").all(manager.workspaceId);
+    const getHandoff=async opts=>{
+      const state=await start(opts);
+      assert.equal(state.status,200,state.text);
+      const cb=await callback(state.json.state);
+      assert.equal(cb.status,302,cb.text);
+      const target=new URL(cb.headers.get('location'));
+      assert.equal(target.origin,base);
+      assert.equal(target.search,'');
+      assert.equal(cb.headers.get('referrer-policy'),'no-referrer');
+      const hash=new URLSearchParams(target.hash.slice(9));
+      assert.equal(hash.get('connected'),'instagram');
+      return {state,token:hash.get('selection_token')};
+    };
+    assert.equal((await start({return_url:'https://wrong.example.invalid/index.html#connect'})).status,400);
+    assert.equal((await start({},viewer)).status,403);
+    const defaultStart=await start();
+    assert.doesNotMatch(new URL(defaultStart.json.authorization_url).searchParams.get('scope'),/instagram_manage_messages|pages_manage_metadata/);
+    denyBasic=true;
+    assert.equal((await callback(defaultStart.json.state)).json.code,'INSTAGRAM_LINKED_PERMISSIONS_REQUIRED');
+    denyBasic=false;
+    const {state,token}=await getHandoff({instagram_messenger:true});
+    assert.match(new URL(state.json.authorization_url).searchParams.get('scope'),/instagram_manage_messages/);
+    assert.match(new URL(state.json.authorization_url).searchParams.get('scope'),/pages_manage_metadata/);
+    assert.equal(rows().length,0);
+    const available=await preview(token);
+    assert.equal(available.status,200,available.text);
+    assert.deepEqual(available.json.pages.map(p=>[p.external_account_id,p.page_name]),[['9001','Alpha Page'],['9002','Beta Page']]);
+    assert.doesNotMatch(available.text,/fictional-page-|fictional-user-token|access_token/);
+    assert.equal((await preview(token,otherAdmin)).status,403);
+    assert.equal((await preview(token,viewer)).status,403);
+    assert.equal((await preview(token,outsider,outsider.workspaceId)).status,403);
+    assert.equal((await save(token,['9001'],null)).status,403);
+    assert.equal((await save(token,['9003'])).status,400);
+    assert.equal((await save(token,['9001','9001'])).status,400);
+    const raw=await httpJson(base,'POST',route+'/pages',{workspace_id:manager.workspaceId,pages:candidates},manager.authHeader);
+    assert.equal(raw.status,400);
+    limited=true;
+    assert.equal((await save(token,['9001'])).status,429);
+    limited=false;
+    wrong=true;
+    assert.equal((await save(token,['9001'])).json.code,'INSTAGRAM_LINKED_IDENTITY_MISMATCH');
+    assert.equal(rows().length,0);
+    wrong=false;
+    const saved=await save(token,['9002']);
+    assert.equal(saved.status,201,saved.text);
+    assert.equal(saved.json.connections[0].external_account_id,'9002');
+    assert.doesNotMatch(saved.text,/fictional-page-|fictional-user-token|must-not-be-used/);
+    assert.doesNotMatch(rows()[0].scopes,/instagram_manage_messages|pages_manage_metadata/);
+    assert.equal(decryptToken(rows()[0].access_token_enc,ctx.encKey),'fictional-page-7002');
+    assert.equal(rows()[0].refresh_token_enc,null);
+    assert.equal((await save(token,['9001'])).status,409);
+    assert.equal(rows().length,1);
+
+    const boot=await getHandoff();
+    const savedAlpha=await save(boot.token,['9001']);
+    assert.equal(savedAlpha.status,201,savedAlpha.text);
+    assert.doesNotMatch(savedAlpha.json.connections[0].scopes,/instagram_manage_messages|pages_manage_metadata/);
+
+    const alphaId=savedAlpha.json.connections[0].id;
+    const same=await getHandoff({reconnect_connection_id:alphaId,instagram_messenger:true});
+    assert.deepEqual((await preview(same.token)).json.pages.map(p=>p.external_account_id),['9001']);
+    assert.equal((await save(same.token,['9002'])).status,400);
+    changeDuringProvider=()=>ctx.db.prepare("UPDATE social_connections SET status='disconnected' WHERE id=?").run(alphaId);
+    assert.equal((await save(same.token,['9001'])).json.code,'INSTAGRAM_LINKED_CONNECTION_CHANGED');
+    changeDuringProvider=null;
+    const reauth=await getHandoff({reconnect_connection_id:alphaId,instagram_messenger:true});
+    const renewed=await save(reauth.token,['9001']);
+    assert.equal(renewed.status,201,renewed.text);
+    assert.equal(renewed.json.connections[0].id,alphaId);
+    assert.match(renewed.json.connections[0].scopes,/instagram_manage_messages/);
+    assert.doesNotMatch(renewed.json.connections[0].scopes,/pages_manage_metadata/);
+
+    ctx.db.prepare("UPDATE social_connections SET provider='instagram-standalone' WHERE id=?").run(alphaId);
+    const separate=await getHandoff();
+    assert.deepEqual((await preview(separate.token)).json.pages.map(p=>p.external_account_id),['9002']);
+
+    const stale=await getHandoff();
+    clock+=16*60*1000;
+    assert.equal((await save(stale.token,['9002'])).status,410);
+    assert.ok(providerCalls.every(edge=>['oauth/access_token','me/permissions','me/accounts','me'].includes(edge)));
+  } finally { server.close();ctx.cleanup(); }
 });

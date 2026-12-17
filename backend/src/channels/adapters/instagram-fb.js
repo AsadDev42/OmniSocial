@@ -1037,7 +1037,7 @@ async function triggerTool(ctx, method, params = {}) {
       method: 'GET',
       path: '/me/accounts',
       query: {
-        fields: 'id,name,access_token,instagram_business_account{id,username,name,profile_picture_url,followers_count}',
+        fields: 'id,name,access_token,tasks,instagram_business_account{id,username,name,profile_picture_url,followers_count}',
         limit: Math.max(1, Math.min(100, Number(params.limit) || 50)),
       },
     });
@@ -1050,6 +1050,7 @@ async function triggerTool(ctx, method, params = {}) {
         accounts.push({
           id: String(ig.id),
           pageId: String(p.id),
+          tasks: Array.isArray(p.tasks) ? p.tasks : [],
           pageName: String(p.name || ''),
           username: String(ig.username || ''),
           name: String(ig.name || ig.username || p.name || ''),
@@ -1063,6 +1064,19 @@ async function triggerTool(ctx, method, params = {}) {
   }
 
   return { ok: false, code: 'unsupported_tool', error: `Unsupported Instagram tool "${method}".` };
+}
+
+async function verifyLinkedAccount(ctx) {
+  const out = await safeGraphRequest(ctx, {
+    path: '/me', query: { fields: 'id,instagram_business_account{id,username}' },
+  });
+  if (!out.ok) return { ok: false, code: out.code };
+  return {
+    ok: true,
+    pageId: out.data?.id,
+    professionalId: out.data?.instagram_business_account?.id,
+    username: out.data?.instagram_business_account?.username,
+  };
 }
 
 function sumInsightValues(entry) {
@@ -1263,6 +1277,7 @@ const adapter = Object.freeze({
   checkPostStatus,
   postComment,
   triggerTool,
+  verifyLinkedAccount,
   fetchAccountAnalytics,
   fetchPostAnalytics,
 });

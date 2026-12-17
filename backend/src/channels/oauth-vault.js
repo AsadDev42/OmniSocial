@@ -17,8 +17,10 @@ const { normalizeHandle } = require('../db');
 const { memberRole } = require('../connect-team');
 const facebookPageAdapter = require('./adapters/facebook-page');
 const nativeInstagram = require('./adapters/instagram-standalone');
+const linkedInstagram = require('./adapters/instagram-fb');
 const FACEBOOK_PAGE_ID = /^[1-9][0-9]{0,39}$/;
 const MESSENGER_SCOPES = new Set(['pages_messaging', 'pages_manage_metadata']);
+const LINKED_IG_INBOX_SCOPES = ['instagram_manage_messages', 'pages_manage_metadata'];
 
 const STATE_TTL_MS = 15 * 60 * 1000;            // 15 minutes
 const SELECTION_TTL_MS = 15 * 60 * 1000;        // 15 minutes for multiAdd page picker
@@ -1067,6 +1069,7 @@ function startOAuthFlow(db, {
   returnUrl = '',
   facebookManagerReturn = false,
   facebookMessenger = false,
+  instagramMessenger = false,
   extraParams = {},
   encryptionKey,
   env = process.env,
@@ -1118,6 +1121,18 @@ function startOAuthFlow(db, {
     }
   }
 
+  if (spec.id === 'instagram') {
+    const readConversations = instagramMessenger === true && userId && !clientConnectTokenId;
+    if (readConversations) {
+      for (const scope of ['instagram_basic', 'pages_show_list', ...LINKED_IG_INBOX_SCOPES]) {
+        if (!effectiveScopes.includes(scope)) effectiveScopes.push(scope);
+      }
+    } else {
+      const allowed = effectiveScopes.filter(scope => !LINKED_IG_INBOX_SCOPES.includes(scope));
+      effectiveScopes.splice(0, effectiveScopes.length, ...allowed);
+    }
+  }
+
   const { codeVerifier, codeChallenge, codeChallengeMethod } = generatePkcePair();
   const state = `omni_st_${crypto.randomBytes(24).toString('base64url')}`;
   const stateHash = hashState(state);
@@ -1129,6 +1144,7 @@ function startOAuthFlow(db, {
     ...(customerId ? { customerId: String(customerId) } : {}),
     ...(returnUrl && isSafeRedirectUri(returnUrl) ? { returnUrl } : {}),
     ...(spec.id === 'facebook' && userId && facebookManagerReturn ? { facebookManagerReturn: true } : {}),
+    ...(spec.id === 'instagram' && userId && facebookManagerReturn ? { instagramManagerReturn: true } : {}),
     ...(targetProvider ? { targetProvider: normalizeOAuthProvider(targetProvider) || targetProvider } : {}),
   };
 
@@ -1435,6 +1451,7 @@ function storePendingPageSelection(db, {
   pages,
   customerId,
   clientConnectTokenId,
+  reconnectConnectionId,
   encryptionKey,
   now,
 }) {
@@ -1448,7 +1465,7 @@ function storePendingPageSelection(db, {
   const encryptedSession = encryptToken(JSON.stringify({
     accessToken: tokenData.accessToken,
     refreshToken: tokenData.refreshToken,
-    tokenExpiresAt: provider === 'facebook' ? tokenData.tokenExpiresAt : computeTokenExpiresAt(tokenData, nowDt),
+    tokenExpiresAt: ['facebook', 'instagram'].includes(provider) ? tokenData.tokenExpiresAt : computeTokenExpiresAt(tokenData, nowDt),
     scopes: tokenData.grantedScopesStr || '',
     pages: pages || [],
   }), encryptionKey);
@@ -1471,7 +1488,9 @@ function storePendingPageSelection(db, {
     'internal://multi-add',
     tokenData.grantedScopesStr || '',
     JSON.stringify({ kind: 'page_selection', customerId: customerId || null,
-      ...(provider === 'facebook' && clientConnectTokenId ? { facebookClientSelection: true } : {}) }),
+      ...(provider === 'facebook' && clientConnectTokenId ? { facebookClientSelection: true } : {}),
+      ...(provider === 'instagram' ? { linkedInstagramClientId: clientConnectTokenId || null,
+        linkedInstagramReconnectId: reconnectConnectionId || null } : {}) }),
     toIsoUtc(expDt),
     toIsoUtc(nowDt)
   );
@@ -1514,6 +1533,16 @@ function readPendingPageSelection(db, rawSelectionToken, {
       preview || !parseJsonSafe(row.meta_json, {}).facebookClientSelection) {
       throw makeError('Complete Facebook Page selection with the same authorized workspace administrator.', {
         status: 403, code: 'FACEBOOK_SELECTION_ACTOR_MISMATCH',
+      });
+    }
+  }
+  if (row.provider === 'instagram') {
+    const clientId = parseJsonSafe(row.meta_json, {}).linkedInstagramClientId;
+    if (!/^omni_sel_[A-Za-z0-9_-]{32}$/.test(token) ||
+        (row.user_id ? row.user_id !== facebookActorId || !['owner','admin'].includes(memberRole(db,row.workspace_id,facebookActorId)) :
+          facebookActorId || !validLinkedInstagramClient(db,row.workspace_id,clientId,nowDt))) {
+      throw makeError('Use the same authorized workspace manager or the original client selection.', {
+        status: 403, code: 'INSTAGRAM_SELECTION_ACTOR_MISMATCH',
       });
     }
   }
@@ -1607,6 +1636,161 @@ async function discoverExactFacebookPages(db, spec, stateRow, exchanged, fetchIm
   return { pages, approved };
 }
 
+function validLinkedInstagramClient(db, workspaceId, clientId, now) {
+  if (!clientId) return false;
+  const link = db.prepare('SELECT provider, revoked_at, expires_at FROM client_connect_tokens WHERE id=? AND workspace_id=?')
+    .get(clientId, workspaceId);
+  return Boolean(link && !link.revoked_at && (!link.provider || link.provider === 'instagram')
+    && Date.parse(link.expires_at) > now.getTime());
+}
+
+function assertLinkedInstagramActor(db, stateRow, now) {
+  const valid = stateRow.client_connect_token_id
+    ? validLinkedInstagramClient(db,stateRow.workspace_id,stateRow.client_connect_token_id,now)
+    : stateRow.user_id && ['owner','admin'].includes(memberRole(db,stateRow.workspace_id,stateRow.user_id));
+  if (!valid) throw makeError('You can no longer connect Instagram for this workspace.', {
+    status: 403, code: 'INSTAGRAM_CONNECTION_FORBIDDEN',
+  });
+}
+
+function linkedInstagramConnection(db, workspaceId, professionalId, handle) {
+  const rows = db.prepare("SELECT * FROM social_connections WHERE workspace_id=? AND platform='Instagram'")
+    .all(workspaceId);
+  const matching = rows.filter(row => row.external_account_id === professionalId
+    || normalizeHandle(row.handle) === normalizeHandle(handle));
+  const existing = matching[0] || null;
+  if (matching.length > 1 || (existing && (normalizeOAuthProvider(existing.provider) !== 'instagram'
+    || existing.external_account_id !== professionalId))) {
+    throw makeError('This account already has a different connection method or identity. Use its existing connection.', {
+      status: 409, code: 'INSTAGRAM_CONNECTION_MODE_MISMATCH',
+    });
+  }
+  return existing;
+}
+
+function linkedInstagramRevision(row) {
+  return row ? hashState(JSON.stringify([row.id,row.provider,row.external_account_id,row.handle,row.status,row.disabled,
+    row.access_token_enc,row.scopes,row.extra_settings,row.updated_at])) : null;
+}
+
+async function discoverLinkedInstagramPages(db, stateRow, exchanged, fetchImpl, now) {
+  const ctx = { accessToken: exchanged.accessToken, fetchImpl, timeoutMs: 10000 };
+  const reported = await facebookPageAdapter.fetchGrantedScopes(ctx);
+  const grantSet = new Set(Array.isArray(reported) ? reported : []);
+  const approved = parseScopeList(stateRow.requested_scopes).filter(scope => grantSet.has(scope));
+  if (!['instagram_basic','pages_show_list'].every(scope => approved.includes(scope))) {
+    throw makeError('Meta did not confirm access to list Pages and read the linked Instagram profile. Review permissions and reconnect.', {
+      status: 409, code: 'INSTAGRAM_LINKED_PERMISSIONS_REQUIRED',
+    });
+  }
+  const result = await linkedInstagram.triggerTool(ctx,'fetchPages',{limit:100});
+  if (!result?.ok || !Array.isArray(result.items)) {
+    const limited = result?.code === 'rate_limited';
+    throw makeError(limited ? 'Meta limited account discovery. Wait and retry authorization.' :
+      'Could not load linked Instagram accounts from Meta. Check access and reconnect.', {
+      status: limited ? 429 : 502, code: limited ? 'INSTAGRAM_LINKED_RATE_LIMIT' : 'INSTAGRAM_LINKED_DISCOVERY_FAILED',
+    });
+  }
+  assertLinkedInstagramActor(db, stateRow, now);
+  const byId = new Map();
+  for (const page of result.items.slice(0,100)) {
+    const id = instagramNumericId(page.id);
+    const pageId = instagramNumericId(page.pageId);
+    const token = typeof page.pageAccessToken === 'string' ? page.pageAccessToken.trim() : '';
+    const username = page.username;
+    if (!id || !FACEBOOK_PAGE_ID.test(pageId) || !token || token === exchanged.accessToken ||
+      token.length > MAX_TOKEN_LENGTH || CONTROL_CHARS_RE.test(token) || !/^[A-Za-z0-9._]{1,30}$/.test(username)) continue;
+    if (byId.has(id)) {
+      const prior = byId.get(id);
+      if (!prior || prior.extra_settings.meta_page_id !== pageId || prior.access_token !== token) byId.set(id,null);
+      continue;
+    }
+    const handle = '@'+username;
+    let existing;
+    try { existing = linkedInstagramConnection(db,stateRow.workspace_id,id,handle); }
+    catch (err) { if (err.code !== 'INSTAGRAM_CONNECTION_MODE_MISMATCH') throw err; continue; }
+    if (stateRow.reconnect_connection_id && existing?.id !== stateRow.reconnect_connection_id) continue;
+    if (stateRow.client_connect_token_id && existing) continue;
+    const previousPage = parseJsonSafe(existing?.extra_settings,{}).meta_page_id;
+    if (previousPage && String(previousPage) !== pageId) continue;
+    const hasTask = page.tasks.includes('MESSAGING') && !stateRow.client_connect_token_id;
+    byId.set(id,{
+      external_account_id:id, handle, platform:'Instagram', name:page.name.trim().slice(0,120) || handle,
+      page_name:page.pageName.trim().slice(0,120) || 'Facebook Page '+pageId,
+      access_token:token, previous_revision:linkedInstagramRevision(existing),
+      scopes:approved.filter(scope=>hasTask || !LINKED_IG_INBOX_SCOPES.includes(scope)).join(' '),
+      extra_settings:{meta_page_id:pageId,meta_page_messaging:Boolean(hasTask)},
+    });
+  }
+  const pages = [...byId.values()].filter(Boolean);
+  if (!pages.length) {
+    throw makeError('Meta did not return an eligible linked Instagram professional account. Check the linked Facebook Page and the exact account you selected.', {
+      status: 409, code: 'INSTAGRAM_LINKED_ACCOUNT_REQUIRED',
+    });
+  }
+  return {pages,approved};
+}
+
+function previewLinkedInstagramSelection(db, rawToken, opts) {
+  const pending = readPendingPageSelection(db,rawToken,{...opts,expectedProvider:'instagram',preview:true});
+  return {
+    ok:true, provider:'instagram', selection_expires_at:pending.expiresAt,
+    pages:pending.session.pages.map(({external_account_id,handle,name,page_name,platform}) =>
+      ({external_account_id,handle,name,page_name,platform})),
+  };
+}
+
+async function saveLinkedInstagramSelection(db, rawToken, selected, opts) {
+  const options = {...opts,expectedProvider:'instagram'};
+  const pending = readPendingPageSelection(db,rawToken,{...options,preview:true});
+  const ids = new Set(selected);
+  const pages = pending.session.pages.filter(p=>ids.has(p.external_account_id));
+  if (pages.length !== ids.size || (pending.meta.linkedInstagramReconnectId && pages.length !== 1)) {
+    throw makeError('Choose only the Instagram accounts returned for this authorization.', {
+      status: 400, code:'INSTAGRAM_LINKED_SELECTION_INVALID',
+    });
+  }
+  for (const page of pages) {
+    const verified = await linkedInstagram.verifyLinkedAccount({
+      accessToken:page.access_token, fetchImpl:opts.fetchImpl, timeoutMs:10000,
+    });
+    if (verified.code === 'rate_limited') throw makeError('Meta limited account verification. Wait and try again.', {
+      status:429,code:'INSTAGRAM_LINKED_RATE_LIMIT',
+    });
+    if (!verified.ok || instagramNumericId(verified.professionalId) !== page.external_account_id ||
+        instagramNumericId(verified.pageId) !== page.extra_settings.meta_page_id ||
+        normalizeHandle(verified.username || '') !== normalizeHandle(page.handle)) {
+      throw makeError('Meta did not verify the same linked Page and Instagram account. No account was saved. Restart authorization.', {
+        status:409,code:'INSTAGRAM_LINKED_IDENTITY_MISMATCH',
+      });
+    }
+  }
+  // Re-read after provider calls. No persistence if selection, membership, or existing connection changed.
+  readPendingPageSelection(db,rawToken,{...options,preview:true});
+  for (const page of pages) {
+    const current = linkedInstagramConnection(db,pending.workspaceId,page.external_account_id,page.handle);
+    if (page.previous_revision !== linkedInstagramRevision(current)
+        || (pending.meta.linkedInstagramReconnectId && pending.meta.linkedInstagramReconnectId !== current?.id)) {
+      throw makeError('The Instagram connection changed during authorization. Restart from Connections.', {
+        status:409,code:'INSTAGRAM_LINKED_CONNECTION_CHANGED',
+      });
+    }
+  }
+  const sp = 'confirm_linked_instagram';
+  db.exec('SAVEPOINT '+sp);
+  try {
+    readPendingPageSelection(db,rawToken,options);
+    const stored = saveProviderPages(db,pending.workspaceId,'instagram',pages,{
+      ...opts, exactLinkedInstagram:true, userId:pending.userId, customerId:pending.meta.customerId || null,
+      tokenExpiresAt:pending.session.tokenExpiresAt || null,
+    });
+    db.exec('RELEASE '+sp);
+    return stored;
+  } catch (err) {
+    db.exec('ROLLBACK TO '+sp); db.exec('RELEASE '+sp); throw err;
+  }
+}
+
 async function completeOAuthCallback(db, {
   provider,
   code,
@@ -1656,7 +1840,12 @@ async function completeOAuthCallback(db, {
     });
   }
 
-  if (spec.id === 'instagram-standalone') {
+  if (spec.id === 'instagram') {
+    assertLinkedInstagramActor(db,stateRow,nowDt);
+    if (stateRow.meta?.targetProvider && stateRow.meta.targetProvider !== 'instagram') {
+      throw makeError('Start with the selected Instagram connection method.', {status:409,code:'INSTAGRAM_CONNECTION_MODE_MISMATCH'});
+    }
+  } else if (spec.id === 'instagram-standalone') {
     assertInstagramLoginManager(db, stateRow);
   } else if (stateRow.meta?.targetProvider === 'instagram-standalone') {
     throw makeError('Start with native Instagram Login to obtain credentials for this connection mode.', {
@@ -1681,6 +1870,28 @@ async function completeOAuthCallback(db, {
         status: 403, code: 'FACEBOOK_CONNECTION_FORBIDDEN',
       });
     }
+  }
+  if (spec.id === 'instagram') {
+    const linked = await discoverLinkedInstagramPages(db,stateRow,exchanged,fetchImpl,nowDate(now));
+    const {selectionToken,expiresAt} = storePendingPageSelection(db,{
+      workspaceId:stateRow.workspace_id, userId:stateRow.user_id, provider:spec.id,
+      tokenData:{tokenExpiresAt:computeTokenExpiresAt({expires_in:exchanged.expiresIn,
+        token_expires_at:exchanged.tokenExpiresAt},nowDt),grantedScopesStr:linked.approved.join(' ')},
+      pages:linked.pages, customerId:stateRow.meta?.customerId, clientConnectTokenId:stateRow.client_connect_token_id,
+      reconnectConnectionId:stateRow.reconnect_connection_id,encryptionKey,now:nowDt,
+    });
+    if (stateRow.client_connect_token_id && linked.pages.length === 1) {
+      const selected = await saveLinkedInstagramSelection(db,selectionToken,[linked.pages[0].external_account_id],
+        {encryptionKey,fetchImpl,now,adapters});
+      return {ok:true,provider:spec.id,platform:spec.platform,requires_page_selection:false,
+        connection:selected.connections[0],return_url:stateRow.meta?.returnUrl || null};
+    }
+    const pages = linked.pages.map(({external_account_id,handle,name,page_name,platform}) =>
+      ({external_account_id,handle,name,page_name,platform}));
+    return {ok:true,provider:spec.id,platform:spec.platform,requires_page_selection:true,
+      selection_token:selectionToken,selection_expires_at:expiresAt,pages,
+      ...(stateRow.meta?.instagramManagerReturn && stateRow.meta?.returnUrl
+        ? {facebook_manager_return_url:stateRow.meta.returnUrl} : {})};
   }
   let reconnectConnectionId = stateRow.reconnect_connection_id;
   if (spec.id === 'instagram-standalone') {
@@ -1921,6 +2132,8 @@ function saveProviderPages(db, workspaceId, provider, pages, opts = {}) {
 
   const encryptionKey = opts.encryptionKey || null;
   const exactFacebookPages = spec.id === 'facebook' && opts.exactFacebookPages === true;
+  const exactLinkedInstagram = spec.id === 'instagram' && opts.exactLinkedInstagram === true;
+  const exactProvider = exactFacebookPages || exactLinkedInstagram;
   const userId = opts.userId ?? null;
   const defaultCustomerId = opts.customerId ?? null;
   const defaultScopes = parseScopeList(opts.scopes || '').join(' ');
@@ -1994,7 +2207,7 @@ function saveProviderPages(db, workspaceId, provider, pages, opts = {}) {
 
     const findExisting = (item) => existingRows.find((r) => {
       if (r.platform !== item.platform) return false;
-      if (exactFacebookPages) return normalizeOAuthProvider(r.provider) === 'facebook' && r.external_account_id === item.extId;
+      if (exactProvider) return normalizeOAuthProvider(r.provider) === spec.id && r.external_account_id === item.extId;
       if (item.extId && r.external_account_id && r.external_account_id === item.extId) return true;
       return normalizeHandle(r.handle) === item.handleNorm;
     });
@@ -2042,9 +2255,9 @@ function saveProviderPages(db, workspaceId, provider, pages, opts = {}) {
                status = 'connected',
                disabled = 0,
                access_token_enc = COALESCE(?, access_token_enc),
-               refresh_token_enc = CASE WHEN ${exactFacebookPages ? 1 : 0} THEN NULL ELSE COALESCE(?, refresh_token_enc) END,
-               token_expires_at = CASE WHEN ${exactFacebookPages ? 1 : 0} THEN ? ELSE COALESCE(?, token_expires_at) END,
-               scopes = CASE WHEN ${exactFacebookPages ? 1 : 0} OR ? != '' THEN ? ELSE scopes END,
+               refresh_token_enc = CASE WHEN ${exactProvider ? 1 : 0} THEN NULL ELSE COALESCE(?, refresh_token_enc) END,
+               token_expires_at = CASE WHEN ${exactProvider ? 1 : 0} THEN ? ELSE COALESCE(?, token_expires_at) END,
+               scopes = CASE WHEN ${exactProvider ? 1 : 0} OR ? != '' THEN ? ELSE scopes END,
                connected_by = COALESCE(?, connected_by),
                connected_at = ?,
                last_checked_at = ?,
@@ -3208,6 +3421,8 @@ module.exports = {
   completeOAuthCallback,
   consumePendingPageSelection,
   previewFacebookPageSelection,
+  previewLinkedInstagramSelection,
+  saveLinkedInstagramSelection,
   saveProviderPages,
   createClientConnectLink,
   inspectClientConnectLink,

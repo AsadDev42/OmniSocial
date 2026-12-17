@@ -27,6 +27,8 @@ const {
   completeOAuthCallback,
   consumePendingPageSelection,
   previewFacebookPageSelection,
+  previewLinkedInstagramSelection,
+  saveLinkedInstagramSelection,
   saveProviderPages,
   createClientConnectLink,
   inspectClientConnectLink,
@@ -275,10 +277,11 @@ function createOAuthChannelsRouter(db, deps = {}) {
             return res.status(400).json({ ok: false, code: 'INVALID_CONNECTION_ID', error: 'reconnect_connection_id must be a positive integer.' });
           }
         }
-        const managerReturn = normProv === 'facebook' && b.return_url
+        const exactMetaChooser = ['facebook','instagram'].includes(normProv);
+        const managerReturn = exactMetaChooser && b.return_url
           ? facebookManagerReturnUrl(req, res, b.return_url) : '';
-        if (normProv === 'facebook' && b.return_url && !managerReturn) {
-          return res.status(400).json({ ok: false, code: 'FACEBOOK_RETURN_URL_INVALID', error: 'Return to the same OmniSocial app to select your Facebook Pages.' });
+        if (exactMetaChooser && b.return_url && !managerReturn) {
+          return res.status(400).json({ ok: false, code: normProv === 'facebook' ? 'FACEBOOK_RETURN_URL_INVALID' : 'INSTAGRAM_RETURN_URL_INVALID', error: 'Return to the same OmniSocial app to select your connected accounts.' });
         }
         const started = startOAuthFlow(db, {
           workspaceId: ctx.ws.id,
@@ -289,9 +292,10 @@ function createOAuthChannelsRouter(db, deps = {}) {
           reconnectConnectionId: reconnectId,
           targetProvider: b.target_provider || null,
           customerId: b.customer_id || null,
-          returnUrl: normProv === 'facebook' ? managerReturn : b.return_url || '',
+          returnUrl: exactMetaChooser ? managerReturn : b.return_url || '',
           facebookManagerReturn: !!managerReturn,
           facebookMessenger: normProv === 'facebook' && b.facebook_messenger === true,
+          instagramMessenger: normProv === 'instagram' && b.instagram_messenger === true,
           encryptionKey: encKey,
           env,
           now,
@@ -318,16 +322,17 @@ function createOAuthChannelsRouter(db, deps = {}) {
         now,
         adapters,
       });
-      if (result.provider === 'facebook' && result.facebook_manager_return_url) {
+      if (['facebook','instagram'].includes(result.provider) && result.facebook_manager_return_url) {
         const target = new URL(result.facebook_manager_return_url);
-        const handoff = new URLSearchParams({ connected: 'facebook' });
+        const handoff = new URLSearchParams({ connected: result.provider });
         if (result.requires_page_selection && result.selection_token) handoff.set('selection_token', result.selection_token);
         // Fragments stay in the browser; do not log a selection token in a query URL or referrer.
         target.hash = 'connect?' + handoff.toString();
         res.set('Referrer-Policy', 'no-referrer');
         return res.redirect(302, target.toString());
       }
-      if (String(req.query.redirect || '') === '1' && result.return_url && isSafeRedirectUri(result.return_url)) {
+      if (String(req.query.redirect || '') === '1' && result.return_url && isSafeRedirectUri(result.return_url)
+          && !(result.provider === 'instagram' && result.requires_page_selection)) {
         const target = new URL(result.return_url);
         target.searchParams.set('connected', result.provider);
         if (result.requires_page_selection && result.selection_token) {
@@ -353,6 +358,47 @@ function createOAuthChannelsRouter(db, deps = {}) {
     } catch (err) {
       return sendVaultError(res, err);
     }
+  });
+
+  router.post('/api/oauth/connect/instagram/pages/preview', requireAuth, (req,res) => {
+    const ctx = resolveWorkspaceFor(req,res,'admin');
+    if (!ctx) return;
+    const token = req.body?.selection_token;
+    if (typeof token !== 'string' || !/^omni_sel_[A-Za-z0-9_-]{32}$/.test(token)) {
+      return res.status(400).json({ok:false,code:'SELECTION_TOKEN_INVALID',error:'Use a valid one-time Instagram selection code.'});
+    }
+    try {
+      res.set('Cache-Control','no-store');
+      return res.json(previewLinkedInstagramSelection(db,token,{
+        expectedWorkspaceId:ctx.ws.id,facebookActorId:req.userId,encryptionKey:encKey,now,
+      }));
+    } catch (err) { return sendVaultError(res,err); }
+  });
+
+  router.post('/api/oauth/connect/:provider/pages',(req,res,next) => {
+    if (normalizeOAuthProvider(req.params.provider) !== 'instagram') return next();
+    const b = req.body || {};
+    if (typeof b.selection_token !== 'string' || !/^omni_sel_[A-Za-z0-9_-]{32}$/.test(b.selection_token)
+        || !Array.isArray(b.selected_ids) || b.selected_ids.length < 1 || b.selected_ids.length > 8
+        || new Set(b.selected_ids).size !== b.selected_ids.length
+        || b.selected_ids.some(id=>typeof id !== 'string' || !/^[1-9][0-9]{0,79}$/.test(id)) || b.pages !== undefined) {
+      return res.status(400).json({ok:false,code:'INSTAGRAM_LINKED_SELECTION_REQUIRED',
+        error:'Select up to eight authorized Instagram accounts from the active selection.'});
+    }
+    const save = async (ctx,userId) => {
+      try {
+        const out = await saveLinkedInstagramSelection(db,b.selection_token,b.selected_ids,{
+          expectedWorkspaceId:ctx?.ws.id ?? null,facebookActorId:userId,encryptionKey:encKey,fetchImpl,now,adapters,
+        });
+        res.set('Cache-Control','no-store');
+        return res.status(201).json(out);
+      } catch (err) { return sendVaultError(res,err); }
+    };
+    if (!req.headers.authorization && !Number.isInteger(req.userId)) return save(null,null);
+    return requireAuth(req,res,() => {
+      const ctx = resolveWorkspaceFor(req,res,'admin');
+      if (ctx) return save(ctx,req.userId);
+    });
   });
 
   // PZ-038: multiAdd — atomic multi-page/account persistence with safe reconnect deduplication

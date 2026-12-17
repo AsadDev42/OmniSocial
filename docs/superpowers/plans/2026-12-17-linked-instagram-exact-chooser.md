@@ -1,0 +1,11 @@
+# Linked Instagram account chooser
+
+Owner/admin journey: Connections → BYOK → Instagram (Facebook Business) → optional read permissions → Meta Login → return to the same app → choose the professional account by Page/handle → verify the provider's unchanged pair → confirm only the selected accounts. Missing role/grant, stale authorization, unlinked/wrong Page, or no candidate must never connect an account optimistically.
+
+Reuse the Facebook chooser's existing design tokens, native checkbox/fieldset and focused recovery; clear the selection from the URL and do not store it in browser storage. No visual decision, logo, Calendar, native Instagram, Facebook Page, sending, or delayed scheduling behavior changes. No data migration. Current Inbox messaging status stays unsupported for this mode until implemented and verified.
+
+Primary contracts: [Meta's Page/account discovery](https://www.postman.com/meta/instagram/documentation/6yqw8pt/instagram-api?entity=request-23987686-ab559ffb-8e2c-4b0a-b43a-5737b6d2f672), [Page Conversations permission requirements](https://developers.facebook.com/docs/graph-api/reference/page/conversations/). Use bounded fixture providers, never live accounts or messages. Product proof: click start, get callback, select one, see exact connected row; technical proof: roles/workspaces, replay, decline, wrong identity, same-account reconnect and mode isolation.
+
+## Evidence and boundaries
+
+The local Chromium journey exercised the real Connections UI and HTTP endpoints against synthetic Meta authorization at 320, 390, 768 and 1440px. It verified hosted-origin CORS preflight, a cleaned callback URL, no account before explicit selection, keyboard selection, an exact confirmation receipt, and only the requested account in the reloaded connection list. Existing Facebook Page chooser passed at 390 and 1440px. The loopback Node tests verify matching identity, actual grants, separate providers, inactive/revoked permissions and stale or consumed selection; there was no real Meta authorization, messaging, sending or publishing. IG-with-Facebook-Login Inbox read remains unsupported. Live OAuth needs a Meta-approved app, exact HTTPS callback registration and a consenting eligible Page/account. Native Instagram Login long-lived token renewal is separate.
