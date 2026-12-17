@@ -508,7 +508,7 @@ function registerMetaInboxRead(app, db, { requireAuth, resolveWorkspaceFor, encr
       };
     }) : [];
     const page = responsePage(data, scope, 'message-page', thread, after, limit, messages);
-    res.json({ workspace_id: workspaceId, connection_id: scope.row.id, platform: scope.row.platform, conversation_id: thread, messages: page.rows, next_cursor: page.next_cursor });
+    res.json({ workspace_id: workspaceId, connection_id: scope.row.id, platform: scope.row.platform, conversation_id: thread, messages: page.rows, next_cursor: page.next_cursor, ...(replyKey ? { reply_available: true } : {}) });
   }));
 }
 

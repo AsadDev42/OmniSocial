@@ -1,4 +1,4 @@
-"""App → real local OmniSocial API → injected Meta fixture. No provider contact or writes."""
+"""App → real local OmniSocial API → injected Meta fixture. No external provider contact; opt-in mode allows synthetic replies only."""
 from pathlib import Path
 from urllib.parse import urlsplit
 import json
@@ -15,6 +15,8 @@ const {encryptToken,loadKey}=require('./backend/src/crypto-box');
 const crypto=require('node:crypto');
 const encryptionKey=crypto.randomBytes(32).toString('hex');
 const db=openDb(':memory:');
+const enableReplies=process.env.OMNI_QA_REPLY==='1';
+const replyClock='2026-12-10T00:21:00Z';
 const pageToken='fake-only-page-credential-for-loopback';
 const pageId='6000321';
 const igToken='fake-only-instagram-credential-for-loopback';
@@ -22,7 +24,19 @@ const igId='9600321';
 const upstream=async (raw,options)=>{
   const at=new URL(raw);
   const end=at.pathname.split('/').slice(2).join('/');
-  if (options.method!=='GET') throw Error('Unexpected provider write');
+  if (options.method!=='GET') {
+    if (!enableReplies || at.origin!=='https://graph.facebook.com' || end!==pageId+'/messages' ||
+        options.method!=='POST' || options.headers.Authorization!=='Bearer '+pageToken)
+      throw Error('Unexpected provider write');
+    const data=JSON.parse(options.body);
+    if (data.recipient?.id!=='6000901'||data.messaging_type!=='RESPONSE')
+      throw Error('Wrong synthetic recipient or messaging type');
+    if (/^Fixture reply accepted (320|390|1440)$/.test(data.message?.text)) {
+      return Response.json({recipient_id:'6000901',message_id:'mid.$approved-fixture-only'});
+    }
+    if (/^Fixture reply unconfirmed (320|390|1440)$/.test(data.message?.text)) throw Error('Fictional transport failure after handoff');
+    throw Error('Unexpected fixture reply body');
+  }
   if (at.origin==='https://graph.instagram.com' && options.headers.Authorization==='Bearer '+igToken) {
     if(end==='me') return Response.json({id:'9600001',user_id:igId,username:'fixture_page'});
     if(end===igId+'/conversations'&&at.searchParams.get('platform')==='instagram')
@@ -39,12 +53,14 @@ const upstream=async (raw,options)=>{
   if(end===pageId+'/conversations' && at.searchParams.get('platform')==='MESSENGER')
     return Response.json({data:[{id:'thread_fixture_1',updated_time:'2026-12-10T00:20:00Z',
       participants:{data:[{id:pageId,name:'Fixture Page'},{id:'6000901',name:'Fixture contact'}]}}]});
+  if(end==='thread_fixture_1') return Response.json({id:end,
+    participants:{data:[{id:pageId},{id:'6000901'}]}});
   if(end==='thread_fixture_1/messages') return Response.json({data:[{
     id:'message_fixture_1',message:'A real reader screen with a fixture message',created_time:'2026-12-10T00:20:00Z',
     from:{id:'6000901',name:'Fixture contact'}}]});
   throw Error('Unexpected provider route');
 };
-const app=createApp(db,{jwtSecret:crypto.randomBytes(32).toString('hex'),encryptionKey,metaInboxFetch:upstream});
+const app=createApp(db,{jwtSecret:crypto.randomBytes(32).toString('hex'),encryptionKey,metaInboxFetch:upstream,...(enableReplies?{enableMetaInboxReplies:true,metaInboxReplyJournalKey:crypto.randomBytes(32).toString('hex'),now:()=>new Date(replyClock)}:{})});
 const server=app.listen(0,'127.0.0.1',async()=>{
   const base='http://127.0.0.1:'+server.address().port;
   try {
@@ -65,13 +81,14 @@ const server=app.listen(0,'127.0.0.1',async()=>{
   } catch(err) { console.error(err.message); process.exit(1); }
 });
 """
+enable_replies = os.getenv("OMNI_QA_REPLY") == "1"
 proc = subprocess.Popen(["node","-e",APP],cwd=ROOT,stdout=subprocess.PIPE,encoding="utf-8",
-                        env={"PATH":os.environ["PATH"],"OMNI_QUIET_LOG":"1","NODE_USE_ENV_PROXY":"0"})
+                        env={"PATH":os.environ["PATH"],"OMNI_QUIET_LOG":"1","NODE_USE_ENV_PROXY":"0", "OMNI_QA_REPLY":"1" if enable_replies else "0"})
 try:
     setup = json.loads(proc.stdout.readline())
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.environ["CHROMIUM_PATH"],args=["--no-sandbox","--disable-dev-shm-usage"])
-        for width in (390,1440):
+        for width in (320,390,1440):
             ctx = browser.new_context(viewport={"width":width,"height":930},service_workers="block")
             requests = []
 
@@ -82,7 +99,7 @@ try:
                     return handler.abort()
                 if u.path.startswith("/api/"):
                     requests.append((req.method,u.path))
-                    return handler.continue_() if req.method == "GET" else handler.abort()
+                    return handler.continue_() if req.method == "GET" or (enable_replies and req.method == "POST" and "/meta-inbox/" in u.path and u.path.endswith("/reply")) else handler.abort()
                 file = ROOT / (u.path.lstrip("/") or "index.html")
                 return handler.fulfill(path=file) if file.is_file() and req.method == "GET" else handler.abort()
 
@@ -99,19 +116,43 @@ try:
             select.select_option(label="Fictional Publisher · Facebook Page")
             page.get_by_role("button",name="Fixture contact",exact=False).click()
             expect(page.get_by_text("A real reader screen with a fixture message",exact=True)).to_be_visible()
-            expect(page.get_by_text("Read-only. Reply in the original account.",exact=True)).to_be_visible()
+            if enable_replies:
+                box = page.get_by_label("Reply on Facebook",exact=True)
+                send = page.locator(".meta-inbox-reader").get_by_role("button",name="Send reply",exact=True)
+                expect(box).to_be_visible()
+                expect(send).to_be_disabled()
+                box.fill(f"Fixture reply accepted {width}")
+                send.click()
+                expect(page.get_by_text("Facebook accepted the reply. Delivery is not confirmed.",exact=True)).to_be_visible()
+                expect(box).to_have_value("")
+                box.fill(f"Fixture reply unconfirmed {width}")
+                send.click()
+                expect(page.get_by_text("Send not confirmed.",exact=False)).to_be_visible()
+                expect(box).to_have_value(f"Fixture reply unconfirmed {width}")
+                expect(send).to_be_disabled()
+                page.get_by_role("button",name="Fixture contact",exact=False).click()
+                expect(box).to_have_value(f"Fixture reply unconfirmed {width}")
+                expect(send).to_be_disabled()
+                assert sum(verb=="POST" and path.endswith("/reply") for verb,path in requests)==2
+                assert not page.evaluate("JSON.stringify(localStorage).includes('Fixture reply unconfirmed')")
+            else:
+                expect(page.get_by_label("Reply on Facebook",exact=True)).to_be_hidden()
+                expect(page.get_by_text("Read-only. Reply in the original account.",exact=True)).to_be_visible()
             assert not page.evaluate("localStorage.getItem('sm-inbox')?.includes('fixture message')")
-            assert all(verb=="GET" for verb,path in requests if "/meta-inbox/" in path)
-            assert sum("/meta-inbox/" in path for _,path in requests)==3
+            if not enable_replies:
+                assert all(verb=="GET" for verb,path in requests if "/meta-inbox/" in path)
+                assert sum("/meta-inbox/" in path for _,path in requests)==3
             select.select_option(label="Fictional Instagram · Instagram")
             page.get_by_role("button",name="Instagram conversation",exact=False).click()
             expect(page.get_by_text("A fixture message via native Instagram Login",exact=True)).to_be_visible()
             expect(page.get_by_text("Instagram only returns details",exact=False)).to_be_visible()
             expect(page.get_by_role("button",name="Load older messages")).to_be_hidden()
-            assert sum("/meta-inbox/" in path for _,path in requests)==5
-            assert all(verb=="GET" for verb,path in requests if "/meta-inbox/" in path)
+            expect(page.get_by_label("Reply on Facebook",exact=True)).to_be_hidden()
+            if not enable_replies:
+                assert sum("/meta-inbox/" in path for _,path in requests)==5
+                assert all(verb=="GET" for verb,path in requests if "/meta-inbox/" in path)
             ctx.close()
-            print(f"{width}px PASS: actual signed-in UI → real local API → fixture Facebook Page and native Instagram identity/conversation/message; read only")
+            print(f"{width}px PASS: actual signed-in UI → real local API → fixture Facebook Page and native Instagram identity/conversation/message; {'explicit reply + held copy' if enable_replies else 'read only'}")
         browser.close()
 finally:
     proc.terminate()

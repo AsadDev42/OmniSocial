@@ -20,7 +20,7 @@
   };
   const panel = create("details", "", "panel meta-inbox-reader");
   const summary = create("summary", "Connected messages");
-  const help = create("p", "Read messages from eligible Facebook Pages and professional Instagram accounts. This view does not send replies.", "hintline");
+  const help = create("p", "Read messages from eligible Facebook Pages and professional Instagram accounts. Reply is available only on enabled Facebook Page connections.", "hintline");
   const load = button("Check workspace connections");
   const status = create("p", "", "hintline");
   status.setAttribute("role", "status");
@@ -48,7 +48,21 @@
   threadStatus.setAttribute("role", "status");
   const messages = create("ol", "", "wa-inbox-thread");
   const olderMessages = button("Load older messages");
-  thread.append(threadHeading, threadStatus, messages, olderMessages);
+  const replyForm = create("form", "", "wa-reply-box");
+  const replyLabel = create("label", "Reply on Facebook", "flabel");
+  const replyText = create("textarea");
+  replyText.id = "meta-inbox-reply-text";
+  replyLabel.htmlFor = replyText.id;
+  replyText.rows = 3;
+  replyText.maxLength = 4000; // UTF-16 DOM ceiling; the provider cap is checked below by character.
+  replyText.setAttribute("aria-describedby", "meta-inbox-reply-status");
+  const replyStatus = create("p", "", "hintline");
+  replyStatus.id = "meta-inbox-reply-status";
+  replyStatus.setAttribute("role", "status");
+  const send = create("button", "Send reply", "btn");
+  send.type = "submit";
+  replyForm.append(replyLabel, replyText, replyStatus, send);
+  thread.append(threadHeading, threadStatus, messages, olderMessages, replyForm);
   body.append(accountField, reasons, setup, convGroup, thread);
   panel.append(summary, help, load, status, body);
   anchor.after(panel);
@@ -67,14 +81,47 @@
   const id = n => Number.isSafeInteger(n) && n > 0;
   let current = null, account = null, accountMode = null, selected = null, epoch = 0, threadEpoch = 0;
   let accountsById = new Map();
+  let replyDrafts = new Map(); // In-memory only; do not persist conversation text to browser storage.
+  const draftKey = () => selected ? JSON.stringify([account, selected.id]) : "";
+  const activeDraft = () => replyDrafts.get(draftKey());
+  const windowCopy = "Facebook only accepts replies within 24 hours of a verified incoming message.";
+  function paintReply() {
+    const draft = activeDraft();
+    replyForm.hidden = !draft?.enabled;
+    replyText.value = draft?.text || "";
+    replyText.readOnly = Boolean(draft?.pending || draft?.held);
+    replyStatus.textContent = draft?.copy || windowCopy;
+    send.disabled = !draft?.enabled || draft.pending || draft.held || !draft.text.trim() || [...draft.text].length > 2000;
+  }
+  function enableReply(enabled) {
+    const key = draftKey();
+    if (key && enabled && !replyDrafts.has(key)) {
+      if (replyDrafts.size >= 20) {
+        // Do not evict a pending or uncertain draft, nor silently discard typed text.
+        const empty = [...replyDrafts].find(([, item]) => !item.text && !item.pending && !item.held);
+        if (empty) replyDrafts.delete(empty[0]);
+        else {
+          threadStatus.textContent = "Finish or copy an existing reply draft before opening another.";
+          paintReply();
+          return;
+        }
+      }
+      replyDrafts.set(key, { enabled: true, text: "", requestId: "", copy: "" });
+    }
+    const draft = activeDraft();
+    if (draft) draft.enabled = Boolean(enabled);
+    paintReply();
+  }
   const knownMessageMode = row => row?.platform === "Facebook Page" ? "facebook" :
     row?.platform === "Instagram" && row?.mode === "instagram_login" ? "instagram_login" : "";
   let convNext = "", messageNext = "", convRows = new Map(), messageRows = new Map();
 
-  function clearScope(copy = "") {
+  function clearScope(copy = "", keepDrafts = false) {
     epoch++; threadEpoch++;
     current = account = accountMode = selected = null;
     accountsById = new Map();
+    if (!keepDrafts) replyDrafts = new Map();
+    paintReply();
     convNext = messageNext = "";
     convRows = new Map(); messageRows = new Map();
     for (const target of [accountSelect, reasons, conversations, messages]) target.replaceChildren();
@@ -125,8 +172,8 @@
   clearScope();
 
   async function readAccounts() {
-    clearScope();
     const ctx = context();
+    clearScope("", same(current, ctx));
     if (!isActive() || !ctx) {
       status.textContent = "Sign in and select a workspace to read connected messages.";
       return;
@@ -188,7 +235,7 @@
       threadEpoch++;
       convNext = "";
       convRows = new Map();
-      selected = null;
+      selected = null; paintReply();
       thread.hidden = true; messages.replaceChildren(); messageRows.clear();
       showConversations();
     }
@@ -238,6 +285,7 @@
     const version = ++threadEpoch;
     const pageCursor = append ? messageNext : "";
     olderMessages.disabled = true;
+    if (!append) enableReply(false);
     threadStatus.textContent = "Loading messages…";
     try {
       const data = await hooks.beFetch(ctx.scope + `/accounts/${connection}/conversations/${encodeURIComponent(row.ref)}/messages` +
@@ -251,8 +299,9 @@
       threadStatus.textContent = messageRows.size
         ? (mode === "instagram_login"
           ? "Read-only. Instagram only returns details for the most recent 20 messages."
-          : "Read-only. Reply in the original account.")
+          : data.reply_available === true ? "Facebook Messenger conversation" : "Read-only. Reply in the original account.")
         : "No messages returned in this conversation.";
+      enableReply(mode === "facebook" && data.reply_available === true && messageRows.size > 0);
     } catch (e) {
       if (resultCurrent(version, ctx, "thread")) threadStatus.textContent = errorCopy(e, "Couldn’t load messages. Reopen this conversation to retry.", mode);
     } finally {
@@ -270,12 +319,70 @@
     threadHeading.focus({ preventScroll: true });
     return readThread();
   }
+  replyText.addEventListener("input", () => {
+    const draft = activeDraft();
+    if (!draft?.enabled || draft.pending || draft.held) return;
+    draft.text = replyText.value;
+    draft.requestId = "";
+    draft.copy = "";
+    const length = [...draft.text].length;
+    replyStatus.textContent = length > 2000 ? "Shorten this reply to 2,000 characters or fewer." : windowCopy;
+    send.disabled = length > 2000 || !draft.text.trim();
+  });
+  replyForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const ctx = current, row = selected, connection = account, key = draftKey(), draft = activeDraft();
+    if (!ctx || !row || !isActive() || !same(ctx, context()) || accountMode !== "facebook"
+        || replyForm.hidden || !draft?.enabled || draft.pending || draft.held || !draft.text.trim()
+        || [...draft.text].length > 2000) return;
+    if (!globalThis.crypto?.randomUUID) {
+      draft.copy = "This browser cannot create a safe reply request. Copy the text and use Messenger.";
+      paintReply();
+      return;
+    }
+    draft.requestId ||= crypto.randomUUID();
+    draft.pending = true;
+    draft.copy = "Sending this reply to Facebook…";
+    paintReply();
+    try {
+      const data = await hooks.beFetch(ctx.scope + `/accounts/${connection}/conversations/${encodeURIComponent(row.ref)}/reply`, {
+        method: "POST", body: JSON.stringify({ text: draft.text, request_id: draft.requestId }),
+      });
+      if (data?.workspace_id !== ctx.workspace || data.connection_id !== connection || data.conversation_id !== row.id
+          || typeof data.attempt_id !== "string" || data.delivered !== null) throw Error("Reply receipt is unverified");
+      if (data.state === "accepted") {
+        draft.text = "";
+        draft.requestId = "";
+        draft.copy = "Facebook accepted the reply. Delivery is not confirmed.";
+      } else if (data.state === "rejected") {
+        draft.copy = "This reply was not dispatched. Your text is still here.";
+      } else {
+        throw Error("Reply receipt is unverified");
+      }
+    } catch (error) {
+      const blocked = {
+        META_REPLY_WINDOW: "The 24-hour reply window is closed. Your text is still here.",
+        META_REPLY_THREAD: "Facebook could not verify the recipient. Your text is still here.",
+        META_REFERENCE_STALE: "Refresh conversations and reopen this chat. Your text is still here.",
+        META_REPLY_INPUT: "This reply was not accepted. Review the text and try again.",
+        META_SETUP_REQUIRED: "Reconnect this Page with Messenger permissions. Your text is still here.",
+      };
+      if (typeof error?.code === "string" && Object.hasOwn(blocked, error.code)) draft.copy = blocked[error.code];
+      else {
+        draft.held = true;
+        draft.copy = "Send not confirmed. Check this chat in Messenger. This draft won’t be sent again here, and you can still copy the text.";
+      }
+    } finally {
+      draft.pending = false;
+      if (same(ctx, context()) && replyDrafts.get(key) === draft && draftKey() === key && isActive()) paintReply();
+    }
+  });
   load.addEventListener("click", () => void readAccounts());
   accountSelect.addEventListener("change", () => {
     account = Number(accountSelect.value);
     accountMode = knownMessageMode(accountsById.get(account));
     if (!accountMode) {
-      epoch++; threadEpoch++; selected = null; convRows.clear(); messageRows.clear();
+      epoch++; threadEpoch++; selected = null; paintReply(); convRows.clear(); messageRows.clear();
       convGroup.hidden = thread.hidden = true;
       conversations.replaceChildren(); messages.replaceChildren();
       status.textContent = "Choose the receiving account to load conversations.";

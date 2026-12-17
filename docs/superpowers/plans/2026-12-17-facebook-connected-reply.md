@@ -22,3 +22,7 @@ Official references: [Messenger Send API](https://developers.facebook.com/docs/m
 ## Implemented backend slice
 
 With the staging-only server flag on, `POST /api/workspaces/:workspaceId/meta-inbox/accounts/:connectionId/conversations/:threadRef/reply` accepts exactly `{text, request_id}` for an authorized operator. Point-in-time window proof, actor binding, replay and digest-only SQLite attempt storage are covered by a local HTTP suite with synthetic provider responses. Ambiguous or negative external responses are conservatively held until inspected in Messenger; there is no retry job. The connected reader remains read-only in the browser until the reply composer and its recovery interactions are verified. Real Meta access and delivery are not exercised.
+
+## Reply composer
+
+An existing connected Facebook thread exposes a single labelled reply form only when its server explicitly advertises support. Opening or loading a thread never dispatches. The form stores draft text in memory only while the Inbox is open. It keeps the text visible and blocks another submit when acceptance cannot be verified. An exact acceptance clears the text and says delivery was not confirmed. Instagram and servers with the feature off stay read-only.
