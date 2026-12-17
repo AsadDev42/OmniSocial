@@ -19,7 +19,7 @@ def image(name, color):
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'), args=['--no-sandbox', '--disable-dev-shm-usage'])
-    for width in (390, 1440):
+    for width in (320, 390, 1440):
         context = browser.new_context(viewport=dict(width=width, height=930), is_mobile=width < 500, has_touch=width < 500, service_workers='block')
         foreign = []
 
@@ -73,6 +73,46 @@ with sync_playwright() as pw:
         expect(side_card).to_contain_text('2 carousel slides')
         expect(card).to_contain_text('2 carousel slides')
         expect(card.get_by_role('button', name='Download media', exact=True)).to_have_count(0)
+        assert page.evaluate("id=>JSON.parse(localStorage.getItem('sm-posts')).find(p=>p.id===id).status", row_before['id']) == row_before['status']
+        assert page.evaluate('document.documentElement.scrollWidth') <= width
+        # Hide both carousel destinations with an old Queue search.
+        qfilter = loc('#q-filter-toggle')
+        if qfilter.is_visible() and qfilter.get_attribute('aria-expanded') == 'false':
+            qfilter.click()
+        search = loc('#q-search')
+        previous_filter = 'Nothing matches this older search'
+        search.fill(previous_filter)
+        expect(loc('#posts [data-post-id]')).to_have_count(0)
+        page.goto(base+'#dashboard')
+        overview_card = loc(f"#dash-next .item[data-post-id='{row_before['id']}']")
+        expect(overview_card.get_by_role('button', name='Download media', exact=True)).to_have_count(0)
+        open_slides = overview_card.get_by_role('link', name='See Carousel slides in Queue')
+        if width < 500:
+            open_slides.tap()
+        else:
+            open_slides.focus()
+            page.keyboard.press('Enter')
+        expect(card).to_be_visible()  # Fails before the exact handoff: the generic Queue search hides it.
+        expect(page).to_have_url(base+'#queue?post='+str(row_before['id']))
+        expect(loc('#posts [data-post-id]')).to_have_count(1)
+        expect(loc('#q-day-scope')).to_be_focused()
+        expect(card.get_by_text('Open carousel media (2)', exact=True)).to_be_visible()
+        expect(search).to_have_value(previous_filter)
+        assert page.evaluate("caption=>JSON.parse(localStorage.getItem('sm-posts')).filter(post=>post.text===caption)", caption) == rows_before
+        page.go_back()
+        expect(overview_card).to_be_visible()
+        page.go_forward()
+        expect(card).to_be_visible()
+        loc('#q-day-scope').get_by_role('button',name='Return to Queue',exact=True).click()
+        expect(page).to_have_url(base+'#queue')
+        expect(search).to_have_value(previous_filter)
+        expect(loc('#posts [data-post-id]')).to_have_count(0)
+        page.go_back()
+        expect(overview_card).to_be_visible()
+        open_slides.click()
+        page.reload(wait_until='load')
+        expect(card).to_be_visible()
+        expect(loc('#posts [data-post-id]')).to_have_count(1)
         carousel = card.locator('details').filter(has_text='Open carousel media')
         carousel.locator('summary').press('Enter')
         expect(carousel.locator('ol li')).to_have_count(2)
@@ -82,13 +122,7 @@ with sync_playwright() as pw:
                 carousel.get_by_role('button', name=f'Download slide {i}', exact=True).click()
             assert slide.value.suggested_filename == name
             assert Path(slide.value.path()).read_bytes() == image(name, colour)['buffer']
-        assert page.evaluate("id=>JSON.parse(localStorage.getItem('sm-posts')).find(p=>p.id===id).status", row_before['id']) == row_before['status']
-        assert page.evaluate('document.documentElement.scrollWidth') <= width
-        page.goto(base+'#dashboard')
-        overview_card = loc(f"#dash-next .item[data-post-id='{row_before['id']}']")
-        expect(overview_card.get_by_role('button', name='Download media', exact=True)).to_have_count(0)
-        overview_card.get_by_role('link', name='See Carousel slides in Queue').click()
-        expect(page).to_have_url(base+'#queue')
+
         card.get_by_role('button', name='Edit', exact=True).click()
         expect(loc('#carousel-strip [data-slide-select]')).to_have_count(2)
         expect(loc('#carousel-strip [data-slide-select]').nth(0)).to_have_attribute('aria-label', 'Preview slide 1 of 2: first.png')

@@ -134,7 +134,7 @@ with sync_playwright() as pw:
         page.reload()
         expect(page.locator('#posts [data-post-id="202"]')).to_be_visible()
         assert page.locator("#q-filter-toggle").is_hidden()
-        page.get_by_role("button",name="Show all Queue posts",exact=True).click()
+        page.get_by_role("button",name="Return to Queue",exact=True).click()
         expect(page.locator("#s-queue")).not_to_have_class("section active queue-focused-post")
         expect(page.locator("#q-filter-toggle")).to_contain_text("Filters")
         assert page.url.endswith("#queue")

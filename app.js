@@ -2237,7 +2237,7 @@ function postHTML(p,selectable,canPrioritize=false){
     ?(p.history||[]).slice().reverse().find(h=>h.what?.startsWith("Changes requested:")||h.what==="Approved for publishing"):null;
   const changeNote=lastReviewDecision?.what?.startsWith("Changes requested:")?lastReviewDecision.what:"";
   const carouselHandoff=hasQueueCarousel(p)?(selectable?queueCarouselHandoff(p):
-    '<p class="desc mt2"><a href="#queue">See Carousel slides in Queue</a></p>'):"";
+    `<p class="desc mt2"><a href="#queue?post=${numId(p.id)}">See Carousel slides in Queue</a></p>`):"";
   const statusLabel=manualReady?"Mark as posted":p.workspace_id&&p.status==="draft"?"Submit for review":"Change status";
   return `<div class="item${selectable&&selectedPosts.has(p.id)?" selected":""}" data-post-id="${numId(p.id)}">${selectable?`<input type="checkbox" class="pick" aria-label="Select post" ${selectedPosts.has(p.id)?"checked":""} data-act="toggleSelect" data-ev="change" data-args='[${numId(p.id)},"$checked"]'>`:""}${selectable&&editable?'<span class="draghandle" draggable="true" title="Drag to reorder, or use the move buttons" aria-hidden="true">⠿</span>':""}<div class="main">
     <div class="meta"><span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc(messageOnly?"Message":({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post"))}</span><span>${p.date?esc(p.date+" · "+scheduleLabel(p)):"No date"}</span>${isOverdueReadyPost(p)?'<span class="badge due">Overdue</span>':""}${assigneeChip(p)}${window.OmniChannelConnect?.renderCreationMethodBadge?.(p.creation_method)||""}<span class="badge ${esc(heldDelivery||timeNote&&p.status==="ready"?"due":p.status)}">${heldDelivery?"Delivery unconfirmed":messageOnly&&p.status!=="posted"?(p.status==="draft"?"Message draft":"Messaging only"):timeNote&&p.status==="ready"?"Schedule needs review":manualRecorded?"Posted · recorded locally":STATUS_LABEL[p.status]||esc(p.status)}</span></div>
@@ -8668,7 +8668,7 @@ function renderFocusedQueuePost(){
   const target=document.getElementById("posts"),saved=loadPersonalReportPosts();
   const source=saved?.personal.find(p=>p.id===queueEntryPostId);
   const current=posts.find(p=>p.id===queueEntryPostId&&personalCachePost(p));
-  scopeNode.hidden=false;clear.hidden=false;clear.textContent="Show all Queue posts";
+  scopeNode.hidden=false;clear.hidden=false;clear.textContent="Return to Queue";
   scopeNode.querySelector("strong").textContent="Personal post";
   lastVisiblePostIds=new Set();
   if(!source||!current){
