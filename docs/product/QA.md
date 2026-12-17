@@ -1,5 +1,10 @@
 # Product and technical QA
 
+## Dec 17 — Live browser & GIS QA re-audit verification (`omnisocial-v41-r196`)
+
+- **Live browser audit (`https://asaddev42.github.io/OmniSocial/website/` & `/OmniSocial/`):** Verified `0` console errors and `0` failed network requests (`20/20` on website, `37/37` on app), live `#studio-3d` WebGL CanvasTexture cards & orbital beads aligned cleanly across all 4 modes, Pause/Play toggle, and Light/Dark themes. Identified and fixed two reproducible layout defects: (1) `1024px–1027px` website header horizontal overflow clipping `"Open OmniSocial"` (`website/editorial.css` `@media (min-width: 981px) and (max-width: 1120px)`), and (2) `1280×900` Split Studio Compose `Account` `<select>` truncation (`workspace.css` `@container(max-width:32rem)` + `minmax(12.5rem, 1.35fr)`), plus synced `technical-architecture.drawio` to `sw.js r196` and added regression locks in `backend/test/gis-qa-integrity.test.js`.
+- **Full-stack verification:** `node scripts/workflow-gate.mjs --ci` (`6/6` pass; `15` HTML pages, `index.html = 69,639/70,000` LF bytes, `87` SW assets, `13` frozen brand assets, `163/163` OpenSpec strict), `npm test --prefix backend` (`620/620` pass), `npm run smoke:carousel-release --prefix backend` (pass), `whatsapp-tool` Vitest (`227/227` pass across `17/17` files), `25/25` SQLite ER tables with `0` diagram topology errors, and `28/28` temporal CRS tests.
+
 ## Dec 17 — Unified Workflow Architect audit & cross-stack verification (`omnisocial-v41-r193`)
 
 - **Gate verdict:** **PASS** — all 75 discovered workflows indexed in the unified 4-view registry (`docs/workflows/REGISTRY.md`) alongside `docs/workflows/DISCOVERY-AUDIT.md` and 11 build-ready workflow specs (`docs/workflows/WORKFLOW-*.md`); every Critical/High workflow reliability, RBAC, transaction, and state-machine defect found across both workflow audit passes is fixed and locked with automated regression tests.

@@ -95,3 +95,29 @@ test('Service worker cache and sitemap metadata reference only existing files on
     assert.ok(fs.existsSync(full), `sitemap.xml URL missing on disk: ${loc}`);
   }
 });
+
+test('Live layout geometry contracts prevent 1024px website header overflow, Compose Account squeeze, and diagram SW drift', () => {
+  const editorialCss = fs.readFileSync(path.join(ROOT, 'website', 'editorial.css'), 'utf8');
+  assert.match(
+    editorialCss,
+    /@media\s*\(min-width:\s*981px\)\s*and\s*\(max-width:\s*1120px\)/,
+    'website/editorial.css must keep compact intermediate desktop nav rules for 981px-1120px viewports'
+  );
+
+  const workspaceCss = fs.readFileSync(path.join(ROOT, 'workspace.css'), 'utf8');
+  assert.match(
+    workspaceCss,
+    /#s-composer\s+\.post-destination\{[^}]*minmax\(12\.5rem,1\.35fr\)/,
+    'workspace.css must reserve >= 12.5rem for Compose Account select in 3-column mode'
+  );
+  assert.match(
+    workspaceCss,
+    /@container\(max-width:32rem\)\{[\s\S]*?#s-composer\s+\.post-destination\{grid-template-columns:minmax\(0,1fr\)\s+auto\}/,
+    'workspace.css must wrap Platform above Account + Add account when .composer-main <= 32rem'
+  );
+
+  const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  const rev = (sw.match(/omnisocial-v41-(r\d+)/) || [])[1];
+  const techDiag = fs.readFileSync(path.join(ROOT, 'docs', 'product', 'diagrams', 'technical-architecture.drawio'), 'utf8');
+  assert.ok(rev && techDiag.includes(`sw.js ${rev}`), `technical-architecture.drawio must match sw.js revision (${rev})`);
+});

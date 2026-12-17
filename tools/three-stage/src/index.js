@@ -764,7 +764,6 @@ function initStudioStage(root) {
   const scratchDummy = new Object3D();
   const scratchColor = new Color();
   const camTargetPos = new Vector3(0, 2.3, 8.8);
-  const barOffset = new Vector3();
   const beadPos = new Vector3();
 
   let currentMode = 'calendar';
@@ -972,6 +971,7 @@ function initStudioStage(root) {
         ctaEl.setAttribute('href', ch.name === 'WhatsApp Business' ? href : `./?preview=${encodeURIComponent(ch.name === 'X' ? 'X (Twitter)' : ch.name === 'Telegram' ? 'Telegram Channel' : ch.name === 'Google Business' ? 'Google Business Profile' : ch.name)}#try-form`);
         const labelSpan = ctaEl.querySelector('.studio-3d-cta-label');
         if (labelSpan) labelSpan.textContent = label;
+        else ctaEl.textContent = label;
       }
     } else {
       selectedHalo.visible = false;
