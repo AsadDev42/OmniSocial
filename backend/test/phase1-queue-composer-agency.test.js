@@ -435,6 +435,75 @@ test('Phase 1 Nostr Adapter (PZ-019): official BIP-340 Schnorr vectors, Bech32 n
   assert.equal(tooLong.code, 'caption_too_long');
 });
 
+test('Delayed thread worker sends no standalone, unbound or retargeted item', async (t) => {
+  const db = openDb(':memory:');
+  t.after(() => db.close());
+  const { req, encryptionKey, jwtSecret } = await bootServer(t, db);
+  const tokenKey = loadKey(encryptionKey, jwtSecret);
+  const reg = (await req('POST', '/api/auth/register', {
+    email: 'delay-guard@example.invalid', password: 'StrongPassword123!', name: 'Thread guard',
+  })).json;
+  const wsId = (await req('GET', '/api/workspaces', undefined, reg.token)).json.workspaces[0].id;
+  const platforms = [
+    { platform: 'Bluesky', handle: '@fixture.bsky.social', config: { identifier: 'fixture.bsky.social', appPassword: 'abcd-efgh-ijkl-mnop' } },
+    { platform: 'Nostr', handle: '@fixture_nostr', config: { nsec: TEST_NSEC, relays: 'wss://relay.damus.io' } },
+  ];
+  const rootIds = {};
+  for (const item of platforms) {
+    const conn = await req('POST', '/api/connections/direct', {
+      workspace_id: wsId, platform: item.platform.toLowerCase(), handle: item.handle, config: item.config,
+    }, reg.token);
+    assert.equal(conn.status, 201, conn.text);
+    rootIds[item.platform] = Number(db.prepare(
+      "INSERT INTO posts(user_id,workspace_id,platform,account,text,status) VALUES(?,?,?,?,?,'posted')"
+    ).run(reg.user.id, wsId, item.platform, item.handle, 'Synthetic root').lastInsertRowid);
+  }
+
+  const store = createJobStore(db);
+  const nowIso = '2026-12-17T12:00:00.000Z';
+  const add = (item, patch = {}) => store.enqueue({
+    jobType: 'delayed_thread_item', workspaceId: wsId, userId: reg.user.id,
+    channelKey: item.platform + ':' + item.handle, runAtUtc: nowIso,
+    payload: {
+      post_id: rootIds[item.platform], text: 'This is a reply, never a standalone post',
+      root_provider_post_id: 'a'.repeat(64), platform: item.platform,
+      account: item.handle, workspace_id: wsId, user_id: reg.user.id, ...patch,
+    },
+  }).id;
+  const cases = [
+    [add(platforms[0]), /does not support automatic delayed replies/i],
+    [add(platforms[1], { root_provider_post_id: null }), /original Nostr post ID/i],
+    [add(platforms[1], { root_provider_post_id: 'bad-id' }), /original Nostr post ID/i],
+    [add(platforms[1], { account: '@old_account' }), /destination changed/i],
+    [add(platforms[1], { workspace_id: null }), /destination changed/i],
+  ];
+  let outboundFetches = 0;
+  let outboundWebSockets = 0;
+  const result = await processWorkflowJobs(db, {}, new Date(nowIso), {
+    tokenKey,
+    fetchImpl: async () => {
+      outboundFetches++;
+      throw new Error('Synthetic transport: an unbound reply must not attempt dispatch');
+    },
+    wsFactory: () => {
+      outboundWebSockets++;
+      throw new Error('Synthetic transport: an unbound reply must not attempt dispatch');
+    },
+  });
+  assert.equal(outboundFetches, 0, 'No standalone direct publishing attempt');
+  assert.equal(outboundWebSockets, 0, 'No unbound Nostr attempt');
+  assert.equal(result.processed.length, cases.length);
+  const saved = new Map(store.listJobs({ workspaceId: wsId }).jobs.map(job => [job.id, job]));
+  for (const [id, reason] of cases) {
+    const job = saved.get(id);
+    assert.equal(job.state, 'completed');
+    assert.equal(job.result.state, 'copy_paste');
+    assert.match(job.result.detail, /no reply was sent/i);
+    assert.match(job.result.detail, reason);
+    assert.equal(job.payload.text, 'This is a reply, never a standalone post');
+  }
+});
+
 test('Phase 1 Scheduler: delayed thread items, recurring requeue to next open slot, verify_delivery hold, and OMNI_SCHEDULER_MODE=off', async (t) => {
   const db = openDb(':memory:');
   t.after(() => db.close());

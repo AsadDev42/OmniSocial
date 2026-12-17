@@ -30,7 +30,7 @@ with sync_playwright() as pw:
         page.set_default_timeout(7000)
         l=page.locator
         page.goto(BASE+'#team')
-        expect(l('#emp-title')).to_contain_text('Local team members')
+        expect(l('#emp-title')).to_have_text('Local assignees')
         expect(l('#team-server-entry')).to_be_visible()
         expect(l('#team-invite-controls')).to_be_hidden()
         l('#emp-open').click();expect(l('#emp-form-hint')).to_contain_text('does not send an invitation')

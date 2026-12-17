@@ -1677,25 +1677,39 @@ async function processWorkflowJobs(db, env = process.env, now = new Date(), opts
           processed.push({ jobId: job.id, jobType: job.job_type, state: 'skipped' });
           continue;
         }
-        const hold = publishingHoldLookup(db)(source);
-        if (hold) {
-          store.scheduleRetry(job.id, workerId, {
-            nextRunAtUtc: new Date(nowDate.getTime() + 15 * 60000).toISOString(),
-            error: `Channel hold active (${hold})`,
-            nowIso,
-          });
-          processed.push({ jobId: job.id, jobType: job.job_type, state: 'deferred' });
-          continue;
-        }
-
+        const manualReply = (detail) => ({ state: 'copy_paste', detail: detail + ' No reply was sent. Review this item and reply on the original post manually.' });
+        // Never substitute an ordinary publish for a reply. Use the exact
+        // destination saved by the root publish, not a subsequently edited post.
         let outcome;
-        if (typeof opts.threadDispatcher === 'function') {
-          outcome = await opts.threadDispatcher(job, source);
+        if (payload.platform !== source.platform || payload.account !== (source.account || '')
+            || payload.workspace_id !== (source.workspace_id || null) || payload.user_id !== source.user_id) {
+          outcome = manualReply('The destination changed after the original post was published.');
+        } else if (source.status !== 'posted') {
+          outcome = manualReply('The original post is no longer marked Posted.');
+        } else if (!payload.account) {
+          outcome = manualReply('No exact account is recorded for this reply.');
+        } else if (directPublishPlatform(source.platform) !== 'nostr') {
+          outcome = manualReply('This platform does not support automatic delayed replies in OmniSocial.');
+        } else if (typeof payload.root_provider_post_id !== 'string' || !/^[0-9a-f]{64}$/i.test(payload.root_provider_post_id)) {
+          outcome = manualReply('The original Nostr post ID is missing or invalid.');
         } else {
-          const direct = resolveDirectConnection(db, source, env, opts);
-          if (direct && direct.ok && direct.connection) {
-            const directSlug = directPublishPlatform(source.platform);
-            if (directSlug === 'nostr' && payload.root_provider_post_id) {
+          const hold = publishingHoldLookup(db)(source);
+          if (hold) {
+            store.scheduleRetry(job.id, workerId, {
+              nextRunAtUtc: new Date(nowDate.getTime() + 15 * 60000).toISOString(),
+              error: `Channel hold active (${hold})`,
+              nowIso,
+            });
+            processed.push({ jobId: job.id, jobType: job.job_type, state: 'deferred' });
+            continue;
+          }
+          if (typeof opts.threadDispatcher === 'function') {
+            outcome = await opts.threadDispatcher(job, source);
+          } else {
+            const direct = resolveDirectConnection(db, source, env, opts);
+            if (!direct?.ok || !direct.connection) {
+              outcome = manualReply(direct?.detail || 'No eligible direct Nostr connection was found for this reply.');
+            } else {
               const tokenKey = resolveTokenKey(env, opts);
               let cfg = null;
               try { cfg = JSON.parse(decryptToken(direct.connection.access_token_enc, tokenKey)); } catch { cfg = null; }
@@ -1719,20 +1733,7 @@ async function processWorkflowJobs(db, env = process.env, now = new Date(), opts
                   ? { state: 'published', detail: res.detail, provider_post_id: res.provider_post_id, provider_post_url: res.provider_post_url }
                   : { state: 'failed', detail: sentFlag ? `${VERIFY_DELIVERY_PREFIX} ${res.detail}` : res.detail };
               }
-            } else {
-              const threadPost = {
-                ...source,
-                text: payload.text,
-                media: payload.media || '',
-                comment: '',
-                variants: '{}',
-                thread_items: '[]',
-                thread_delay_minutes: 0,
-              };
-              outcome = await publishDirectConnectionPost(threadPost, direct.connection, env, { ...opts, now: nowDate });
             }
-          } else {
-            outcome = { state: 'copy_paste', detail: (direct && direct.detail) || 'No active direct connection for delayed thread reply; publish manually.' };
           }
         }
 

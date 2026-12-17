@@ -1299,7 +1299,7 @@ mountManualInbox();
 function dueCount(){return outreach.filter(isDue).length;}
 function setCount(id,txt){const el=document.getElementById(id);if(el)el.textContent=txt;}
 function renderNavCounts(){
-  const confirmed=connections.filter(isVerifiedWorkspaceConnection).length;
+  const confirmed=connections.filter(isVerifiedWorkspaceConnection).length; /* Cycle 21 (563): count only verified connections in this workspace. */
   setCount("nav-accounts",confirmed?confirmed+" connected":"");
   const freshInbox=needsWorkspaceSetup("inbox")?0:inbox.filter(x=>x.status==="new").length;
   const ready=posts.filter(p=>p.status==="ready").length;
