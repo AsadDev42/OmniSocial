@@ -140,7 +140,7 @@ function publishingHoldLookup(db) {
   };
 }
 
-function duePosts(db, env = process.env, now = new Date()) {
+function duePosts(db, env = process.env, now = new Date(), opts = {}) {
   const channelHold = publishingHoldLookup(db);
   // Cycle 15 (398): published wali row hamesha ke liye nahi rokti.
   // Publish ke baad post edit/reschedule ho (updated_at aagay) to
@@ -191,7 +191,7 @@ function duePosts(db, env = process.env, now = new Date()) {
       const staleDays = Math.floor((new Date(karachiToday(now) + 'T00:00:00Z')
         - new Date(postDueKarachi(post).slice(0, 10) + 'T00:00:00Z')) / 86400000);
       if (staleDays > 7) continue;
-      if (!publishGuard(db, post, env).ok) continue;
+      if (!publishGuard(db, post, env, opts).ok) continue;
     }
     out.push(post);
     }
@@ -451,9 +451,15 @@ const directPublishPlatform = (p) => {
   return norm && SUPPORTED_DIRECT_SET.has(norm) ? norm : null;
 };
 const resolveTokenKey = (env, opts) => {
-  if (opts && opts.key) return opts.key;
-  const secret = (env && (env.TOKEN_SECRET || env.JWT_SECRET)) || '';
-  return secret ? loadKey(env.TOKEN_SECRET || null, env.JWT_SECRET || null) : null;
+  if (opts && (opts.key || opts.tokenKey)) return opts.key || opts.tokenKey;
+  const explicitKey = env && (env.TOKEN_ENCRYPTION_KEY || env.TOKEN_SECRET);
+  const fallbackSecret = env && env.JWT_SECRET;
+  if (!explicitKey && !fallbackSecret) return null;
+  try {
+    return loadKey(explicitKey || null, fallbackSecret || null);
+  } catch {
+    return null;
+  }
 };
 
 // MCP jawab se andar wala object nikalo (structuredContent ya
@@ -757,10 +763,10 @@ function resolveDirectConnection(db, post, env = process.env, opts = {}) {
        JOIN workspace_members m ON m.workspace_id = c.workspace_id
          AND m.user_id = c.connected_by AND m.status = 'active' AND m.role IN ('owner', 'admin')
        LEFT JOIN channel_publishing q ON q.connection_id = c.id
-       WHERE c.workspace_id = ? AND c.platform = ? AND c.provider = 'direct'
+       WHERE c.workspace_id = ? AND c.provider = 'direct'
          AND c.status = 'connected' AND c.access_token_enc IS NOT NULL
        ORDER BY c.id`
-    ).all(post.workspace_id, post.platform);
+    ).all(post.workspace_id);
   } else if (post.user_id) {
     rows = db.prepare(
       `SELECT c.id, c.workspace_id, c.platform, c.handle, c.external_account_id, c.status,
@@ -768,17 +774,22 @@ function resolveDirectConnection(db, post, env = process.env, opts = {}) {
        FROM social_connections c
        JOIN workspaces w ON w.id = c.workspace_id
        LEFT JOIN channel_publishing q ON q.connection_id = c.id
-       WHERE w.owner_id = ? AND c.connected_by = ? AND c.platform = ? AND c.provider = 'direct'
+       WHERE w.owner_id = ? AND c.connected_by = ? AND c.provider = 'direct'
          AND c.status = 'connected' AND c.access_token_enc IS NOT NULL
        ORDER BY c.id`
-    ).all(post.user_id, post.user_id, post.platform);
+    ).all(post.user_id, post.user_id);
   }
+  rows = rows.filter((r) => r.platform === post.platform || directPublishPlatform(r.platform) === directKey);
   if (!rows.length) return null;
   const live = rows.filter((r) => {
     if (!r.token_expires_at) return true;
     const rawExp = String(r.token_expires_at).trim();
     const dm = /^(\d{4})-(\d{2})-(\d{2})/.exec(rawExp);
     if (!dm) return false;
+    // Reject impossible calendar dates (e.g. 2026-02-30) instead of rolling over in JS Date.
+    const chk = new Date(Date.UTC(2000, +dm[2] - 1, +dm[3])); chk.setUTCFullYear(+dm[1]);
+    if (chk.getUTCFullYear() !== +dm[1] || chk.getUTCMonth() !== +dm[2] - 1
+        || chk.getUTCDate() !== +dm[3]) return false;
     const exp = new Date(/^\d{4}-\d{2}-\d{2}$/.test(rawExp) ? rawExp + 'T23:59:59Z'
       : rawExp.replace(' ', 'T') + (/Z$|[+-]\d{2}:?\d{2}$/.test(rawExp) ? '' : 'Z'));
     return !isNaN(exp) && exp > new Date();
@@ -791,6 +802,9 @@ function resolveDirectConnection(db, post, env = process.env, opts = {}) {
   if (!candidates.length) return null;
   if (!post.account && new Set(candidates.map((r) => norm(r.handle))).size > 1) {
     return { ok: false, directError: true, detail: `Several ${post.platform} direct accounts are connected. Select the exact account before publishing.` };
+  }
+  if (candidates.length > 1) {
+    return { ok: false, directError: true, detail: `This ${post.platform} direct account has multiple active connections across workspaces. Disconnect the unintended one before publishing.` };
   }
   const hold = publishingHoldLookup(db)(post);
   if (hold) {
@@ -830,13 +844,16 @@ async function publishDirectConnectionPost(post, connection, env = process.env, 
   try {
     if (opts.beforeProviderStep) opts.beforeProviderStep();
     const pending = `${VERIFY_DELIVERY_PREFIX} Check ${post.platform} (${connection.handle || 'connected account'}) before submitting this post again.`;
-    if (opts.onDeliveryAttempt) opts.onDeliveryAttempt(pending);
-    deliveryPending = pending;
     const result = await publishDirectPost({
       platform: post.platform,
       post: { ...post, text: effectiveText(post) },
       config,
       fetchImpl: opts.fetchImpl || globalThis.fetch,
+      lookupImpl: opts.lookupImpl,
+      onBeforeSend: () => {
+        if (opts.onDeliveryAttempt) opts.onDeliveryAttempt(pending);
+        deliveryPending = pending;
+      },
       timeoutMs,
       now: opts.now || new Date(),
     });
@@ -851,8 +868,8 @@ async function publishDirectConnectionPost(post, connection, env = process.env, 
     if (result.state === 'copy_paste') {
       return { state: 'copy_paste', detail: result.detail };
     }
-    const preSendCodes = new Set(['invalid_config', 'invalid_post', 'caption_too_long', 'caption_empty', 'media_unsupported', 'unsupported_platform']);
-    if (preSendCodes.has(result.code)) {
+    const preSendCodes = new Set(['invalid_config', 'invalid_post', 'caption_too_long', 'caption_empty', 'media_unsupported', 'unsupported_platform', 'ssrf_blocked']);
+    if (!deliveryPending || preSendCodes.has(result.code)) {
       return { state: 'failed', detail: result.detail };
     }
     return { state: 'failed', detail: `${deliveryPending} | ${result.detail}` };
@@ -947,7 +964,7 @@ function publishGuard(db, post, env, opts = {}) {
 
 async function runOnce(db, env = process.env, now = new Date(), opts = {}) {
   recoverStuckQueued(db);
-  const posts = duePosts(db, env, now);
+  const posts = duePosts(db, env, now, opts);
   const channelHold = publishingHoldLookup(db);
   const readPost = db.prepare('SELECT * FROM posts WHERE id = ?');
   const results = [];

@@ -641,4 +641,155 @@ describe("Model QA regressions: grounding firewall, retrieval, providers & payme
     expect(invalidAmt.verdict).toBe("uncertain");
     expect(invalidAmt.amountDetected).toBeUndefined();
   });
+
+  it("Model QA Pass #2: catches attached currency, Pakistani magnitudes, Urdu digits, OCR /-, cross-waId replay, Ref boundary, unparseable txTime & tied orders", async () => {
+    // 1. M1 Hallucination firewall: attached currency, Pakistani magnitude words, Urdu/Arabic digits
+    const ctx = "PRODUCT: Lawn Suit | price: PKR 3500 | variants: M PKR 3500 | stock: in stock";
+    expect(validateGrounding("Price is Rs1500 only", ctx)).toContain("ungrounded_amount:1500");
+    expect(validateGrounding("Total PKR2500 hai", ctx)).toContain("ungrounded_amount:2500");
+    expect(validateGrounding("Only 1500PKR today", ctx)).toContain("ungrounded_amount:1500");
+    expect(validateGrounding("Only 500Rs special", ctx)).toContain("ungrounded_amount:500");
+    expect(validateGrounding("Only 5USD extra", ctx)).toContain("ungrounded_amount:5");
+    expect(validateGrounding("Get 5percent off", ctx)).toContain("ungrounded_amount:5");
+    expect(validateGrounding("Yeh 2 hazar mein mil jayega", ctx)).toContain("ungrounded_amount:2000");
+    expect(validateGrounding("Total 1.5 lakh hai", ctx)).toContain("ungrounded_amount:150000");
+    expect(validateGrounding("قیمت ۵۰۰۰ روپے ہے", ctx)).toContain("ungrounded_amount:5000");
+    // Legitimate context-backed amounts & small non-currency delivery counts stay clean
+    expect(validateGrounding("Yeh suit Rs3500 ka hai aur 2 to 4 working days mein aayega.", ctx)).toEqual([]);
+
+    // 2. M1 HTTP OCR parses Pakistani "/-" amount format and Urdu digits cleanly
+    const mockFetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                amount: "Rs. 1,700/-",
+                currency: "PKR",
+                transactionTime: new Date().toISOString(),
+                reference: "EP-8899",
+                note: "Easypaisa receipt",
+              }),
+            },
+          },
+        ],
+      }),
+      text: async () => "",
+    });
+    const baseCfg = makeConfig();
+    const httpProviders = new HttpAiProviders(
+      {
+        ...baseCfg,
+        ai: {
+          ...baseCfg.ai,
+          mode: "http",
+          apiBaseUrl: "https://ai.example.invalid/v1",
+          apiKey: "test-key",
+        },
+      },
+      mockFetch,
+    );
+    const parsedOcr = await httpProviders.readPaymentScreenshot(Buffer.from("img"), "image/png");
+    expect(parsedOcr.amount).toBe(1700);
+
+    // 3. M2 Payment verification: cross-waId replay, exact Ref boundary, unparseable txTime, ambiguous tied orders
+    const { built, repos } = await setup();
+    const convA = await repos.conversations.upsertByWaId("923001112233", "Customer A");
+    const convB = await repos.conversations.upsertByWaId("923009998877", "Customer B (Second SIM)");
+    const nowIso = new Date().toISOString();
+    await repos.orders.save({
+      id: "ord-a1",
+      waId: convA.waId,
+      customerName: "Customer A",
+      items: [],
+      subtotal: 1700,
+      deliveryFee: 0,
+      total: 1700,
+      currency: "PKR",
+      status: "pending",
+      source: "api",
+      paymentStatus: "unpaid",
+      history: [],
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+    await repos.orders.save({
+      id: "ord-b1",
+      waId: convB.waId,
+      customerName: "Customer B",
+      items: [],
+      subtotal: 1700,
+      deliveryFee: 0,
+      total: 1700,
+      currency: "PKR",
+      status: "pending",
+      source: "api",
+      paymentStatus: "unpaid",
+      history: [],
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+
+    const first = await built.ai.payments.recordVerification(
+      convA,
+      event({ kind: "image", mediaId: "m-orig", waId: convA.waId }),
+      { amount: 1700, currency: "PKR", transactionTime: nowIso, reference: "12345678", note: "OCR" },
+    );
+    expect(first.verdict).toBe("match");
+    await built.ai.payments.approve(first.id);
+
+    // Cross-customer replay with exact same Ref from a different WhatsApp number -> uncertain!
+    const crossReplay = await built.ai.payments.recordVerification(
+      convB,
+      event({ kind: "image", mediaId: "m-cross", waId: convB.waId }),
+      { amount: 1700, currency: "PKR", transactionTime: nowIso, reference: "12345678", note: "OCR" },
+    );
+    expect(crossReplay.verdict).toBe("uncertain");
+    expect(crossReplay.verdictNote).toContain("Possible duplicate payment screenshot");
+
+    // Prefix Ref "1234" must NOT false-positive against approved Ref "12345678"
+    const distinctRef = await built.ai.payments.recordVerification(
+      convB,
+      event({ kind: "image", mediaId: "m-prefix", waId: convB.waId }),
+      { amount: 1700, currency: "PKR", transactionTime: new Date(Date.now() - 10_000).toISOString(), reference: "1234", note: "OCR" },
+    );
+    expect(distinctRef.verdict).toBe("match");
+
+    // Unparseable transactionTime must produce "uncertain" (never fall through to no_match)
+    const badTime = await built.ai.payments.recordVerification(
+      convB,
+      event({ kind: "image", mediaId: "m-badtime", waId: convB.waId }),
+      { amount: 9999, currency: "PKR", transactionTime: "yesterday evening", note: "OCR" },
+    );
+    expect(badTime.verdict).toBe("uncertain");
+    expect(badTime.verdictNote).toContain("could not be parsed");
+
+    // Ambiguous equal-delta tie between two unpaid orders -> uncertain
+    await repos.orders.save({
+      id: "ord-b2",
+      waId: convB.waId,
+      customerName: "Customer B",
+      items: [],
+      subtotal: 1700,
+      deliveryFee: 0,
+      total: 1700,
+      currency: "PKR",
+      status: "pending",
+      source: "api",
+      paymentStatus: "unpaid",
+      history: [],
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+    const tied = await built.ai.payments.recordVerification(
+      convB,
+      event({ kind: "image", mediaId: "m-tied", waId: convB.waId }),
+      { amount: 1700, currency: "PKR", transactionTime: new Date(Date.now() - 20_000).toISOString(), reference: "UNIQUE-99", note: "OCR" },
+    );
+    expect(tied.verdict).toBe("uncertain");
+    expect(tied.matchedOrderId).toBeUndefined();
+    expect(tied.verdictNote).toContain("Ambiguous match");
+  });
 });

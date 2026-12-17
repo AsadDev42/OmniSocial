@@ -349,14 +349,24 @@ function parseConfidence(raw: unknown): number {
   return 0;
 }
 
+function normalizeAmountDigits(raw: string): string {
+  return raw.replace(/[\u0660-\u0669\u06F0-\u06F9\uFF10-\uFF19]/g, (ch) => {
+    const code = ch.charCodeAt(0);
+    if (code >= 0x0660 && code <= 0x0669) return String(code - 0x0660);
+    if (code >= 0x06f0 && code <= 0x06f9) return String(code - 0x06f0);
+    return String(code - 0xff10);
+  });
+}
+
 function parsePositiveAmount(raw: unknown): number | undefined {
   if (typeof raw === "number") {
     return Number.isFinite(raw) && raw > 0 ? raw : undefined;
   }
   if (typeof raw === "string") {
-    const match = raw
-      .trim()
-      .match(/^(?:(?:pkr|rs\.?|rupees?|usd|aed|gbp|eur|\$|€|£)\s*)?(\d{1,3}(?:,\d{2,3})+|\d+)(?:\.(\d+))?(?:\s*(?:pkr|rs\.?|rupees?|usd|aed|gbp|eur|\$|€|£))?$/i);
+    const normalized = normalizeAmountDigits(raw).trim();
+    const match = normalized.match(
+      /^(?:(?:pkr|rs\.?|rupees?|usd|aed|gbp|eur|\$|€|£)\s*)?(\d{1,3}(?:,\d{2,3})+|\d+)(?:\.(\d+))?(?:\s*\/-)?(?:\s*(?:pkr|rs\.?|rupees?|usd|aed|gbp|eur|\$|€|£))?(?:\s*\/-)?$/i,
+    );
     if (!match) return undefined;
     const value = Number(`${match[1].replace(/,/g, "")}${match[2] ? `.${match[2]}` : ""}`);
     return Number.isFinite(value) && value > 0 ? value : undefined;

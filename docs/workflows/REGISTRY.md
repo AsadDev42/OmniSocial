@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-17
 **Author**: Workflow Architect (with Reality Checker pass)
-**Baseline Commit**: `f1e8883` (`origin/main`)
+**Baseline Commit**: `dde03cb` (`origin/main`, `omnisocial-v41-r198`)
 **Scope**: Full stack — OmniSocial Backend (`backend/src/`), WhatsApp Companion API (`whatsapp-tool/apps/api/src/`), Offline-First Frontend App (`index.html`, root `*.js`, `sw.js`), and Public Marketing Website (`website/`).
 
 ---
@@ -24,7 +24,7 @@
 - [x] Offline service worker & CSP headers (`sw.js`, 15 HTML pages)
 
 ### Data Layer Scanned
-- [x] All 25 SQLite tables & 25 migrations (`backend/src/db.js`, `PRAGMA user_version = 25`)
+- [x] All 25 SQLite tables & 30 migrations (`backend/src/db.js`, `PRAGMA user_version = 30`)
 - [x] All 4 PostgreSQL migrations (`whatsapp-tool/apps/api/migrations/0001..0004_*.sql`)
 - [x] All status enums, foreign keys, and SQLite triggers (`keep_carousel_references_with_draft`, `workspace_assignee_no_viewers`, `trg_*_updated`)
 - [x] All client storage namespaces (`localStorage` `sm-*`, `sessionStorage`, IndexedDB `omnisocial-media-v1`, OPFS)
@@ -34,16 +34,16 @@
 ## View 1: By Workflow (Master List — 75 Discovered Workflows)
 
 Status values: `Approved` | `Review` | `Draft` | `Missing` | `Deprecated`
-> Workflows marked **Missing** exist in code without a dedicated standalone tree spec yet and are tracked below for follow-up. High-risk workflows are fully specced in `docs/workflows/WORKFLOW-*.md` and verified against code + tests in this pass.
+> All **75/75** discovered workflows are now mapped to `Approved` build-ready workflow tree specs in `docs/workflows/WORKFLOW-*.md` (**0 Missing**), verified against live code and locked by automated regression suites.
 
 ### A. Backend Core, Auth, Sync & Hosting (28 Workflows)
 
 | # | Workflow | Spec File | Status | Trigger | Primary Actor | Last Reviewed |
 |---|---|---|---|---|---|---|
 | W-01 | Environment Bootstrap | `WORKFLOW-auth-and-account-lifecycle.md` | Approved | Process boot (`load-env.js`) | Backend / CLI Process | 2026-12-17 |
-| W-02 | SQLite Open & Schema Migration (v0→v25) | `WORKFLOW-auth-and-account-lifecycle.md` | Approved | `openDb()` startup | Backend Process | 2026-12-17 |
+| W-02 | SQLite Open & Schema Migration (v0→v30) | `WORKFLOW-auth-and-account-lifecycle.md` | Approved | `openDb()` startup | Backend Process | 2026-12-17 |
 | W-03 | HTTP Server Startup & Graceful Shutdown | `WORKFLOW-scheduled-publishing.md` | Approved | `node src/server.js`, `SIGTERM`/`SIGINT` | Operator / OS | 2026-12-17 |
-| W-04 | Hosted Offline Shell & Static Delivery | — | Missing | `GET /`, `GET\|HEAD /OmniSocial/*` (`OMNI_HOSTED_UI=1`) | Public Browser | 2026-12-17 |
+| W-04 | Hosted Offline Shell & Static Delivery | `WORKFLOW-hosted-shell-and-website-handoff.md` | Approved | `GET /`, `GET\|HEAD /OmniSocial/*` (`OMNI_HOSTED_UI=1`) | Public Browser | 2026-12-17 |
 | W-05 | Health & Schema Readiness Probe | `WORKFLOW-scheduled-publishing.md` | Approved | `GET /health`, `GET /api/health` | Monitor / Client | 2026-12-17 |
 | W-06 | Cross-Cutting Auth, CORS, Rate Limit & Sweep | `WORKFLOW-auth-and-account-lifecycle.md` | Approved | Every HTTP request + 60s `sweepTimer` | Express Middleware | 2026-12-17 |
 | W-07 | User Registration & Personal Workspace Provisioning | `WORKFLOW-auth-and-account-lifecycle.md` | Approved | `POST /api/auth/register` | Unauthenticated User | 2026-12-17 |
@@ -64,9 +64,9 @@ Status values: `Approved` | `Review` | `Draft` | `Missing` | `Deprecated`
 | W-22 | Publish Queue Status & Failed Retry | `WORKFLOW-scheduled-publishing.md` | Approved | `GET /api/queue`, `POST /api/queue/:postId/retry` | Personal Owner / Manager | 2026-12-17 |
 | W-23 | Client Share Links & Public Review | `WORKFLOW-team-posts-and-client-review.md` | Approved | `POST /api/posts/:id/share`, `GET\|POST /api/share/:token*`, `DELETE /api/share/:id` | Author / Manager / Public Client | 2026-12-17 |
 | W-24 | Workspace Carousel References & Originals | `WORKFLOW-team-posts-and-client-review.md` | Approved | `GET\|PUT /api/posts/:id/carousel-references*` | Workspace Member / Editor+ | 2026-12-17 |
-| W-25 | Analytics Summary | — | Missing | `GET /api/analytics/summary` | Authenticated User | 2026-12-17 |
-| W-26 | Analytics Exports (CSV, MD, XLSX, PPTX) | — | Missing | `GET /api/analytics/export.{csv,md,xlsx,pptx}` | Authenticated User | 2026-12-17 |
-| W-27 | Analytics Live Provider Refresh | — | Missing | `POST /api/analytics/refresh` | Verified Owner | 2026-12-17 |
+| W-25 | Analytics Summary | `WORKFLOW-analytics-summary-exports-and-refresh.md` | Approved | `GET /api/analytics/summary` | Authenticated User | 2026-12-17 |
+| W-26 | Analytics Exports (CSV, MD, XLSX, PPTX) | `WORKFLOW-analytics-summary-exports-and-refresh.md` | Approved | `GET /api/analytics/export.{csv,md,xlsx,pptx}` | Authenticated User | 2026-12-17 |
+| W-27 | Analytics Live Provider Refresh | `WORKFLOW-analytics-summary-exports-and-refresh.md` | Approved | `POST /api/analytics/refresh` | Verified Owner | 2026-12-17 |
 | W-28 | Stripe Test-Mode Billing Rehearsal | `WORKFLOW-oauth-connections-and-key-rotation.md` | Approved | `GET\|POST /api/workspaces/:ws/billing*` | Workspace Primary Owner | 2026-12-17 |
 
 ### B. Async Scheduler, OAuth Connections, Teams & Bridges (24 Workflows)
@@ -91,12 +91,12 @@ Status values: `Approved` | `Review` | `Draft` | `Missing` | `Deprecated`
 | W-44 | Shared WhatsApp Human Takeover / Resume | `WORKFLOW-whatsapp-shared-inbox-and-companion.md` | Approved | `POST .../whatsapp/inbox/:convId/takeover` | Bound Workspace Editor+ | 2026-12-17 |
 | W-45 | Shared WhatsApp Reply Dispatch | `WORKFLOW-whatsapp-shared-inbox-and-companion.md` | Approved | `POST .../whatsapp/inbox/:convId/reply` | Bound Workspace Editor+ | 2026-12-17 |
 | W-46 | Shared WhatsApp Internal Whisper Notes | `WORKFLOW-whatsapp-shared-inbox-and-companion.md` | Approved | `POST\|DELETE .../whatsapp/inbox/:convId/notes*` | Bound Workspace Editor+ / Author / Manager | 2026-12-17 |
-| W-47 | Direct Zero-Audit Publishers (10 Adapters) | — | Missing (Unwired) | Exported `publishDirectPost()` (no production caller yet) | None (test-only) | 2026-12-17 |
-| W-48 | Public YouTube Top-Level Comments Viewer | — | Missing | `GET /api/comments/youtube?video_id=...` | Allowlisted User | 2026-12-17 |
+| W-47 | Direct Zero-Audit Publishers (10 Adapters) | `WORKFLOW-direct-zero-audit-publishing.md` | Approved | `GET/POST /api/connections/direct*` + `scheduler.js` `publishDirectConnectionPost()` | Admin+ / Background Worker | 2026-12-17 |
+| W-48 | Public YouTube Top-Level Comments Viewer | `WORKFLOW-youtube-comments-and-manual-inbox.md` | Approved | `GET /api/comments/youtube?video_id=...` | Allowlisted User | 2026-12-17 |
 | W-49 | Token Encryption Key Rotation CLI | `WORKFLOW-oauth-connections-and-key-rotation.md` | Approved | `node backend/src/rotate-keys.js` | Server Operator | 2026-12-17 |
-| W-50 | Durable SQLite Snapshot CLI | — | Missing | `node backend/scripts/snapshot-sqlite.cjs` | Server Operator | 2026-12-17 |
-| W-51 | MCP Server Tool Dispatch | — | Missing | `node backend/mcp-server.js` (stdio) | AI Assistant / MCP Client | 2026-12-17 |
-| W-52 | Carousel Release Smoke Rehearsal | — | Missing | `npm run smoke:carousel-release --prefix backend` | CI / Operator | 2026-12-17 |
+| W-50 | Durable SQLite Snapshot CLI | `WORKFLOW-operator-cli-mcp-and-companion-ops.md` | Approved | `node backend/scripts/snapshot-sqlite.cjs` | Server Operator | 2026-12-17 |
+| W-51 | MCP Server Tool Dispatch | `WORKFLOW-operator-cli-mcp-and-companion-ops.md` | Approved | `node backend/mcp-server.js` (stdio) | AI Assistant / MCP Client | 2026-12-17 |
+| W-52 | Carousel Release Smoke Rehearsal | `WORKFLOW-operator-cli-mcp-and-companion-ops.md` | Approved | `npm run smoke:carousel-release --prefix backend` | CI / Operator | 2026-12-17 |
 
 ### C. WhatsApp Companion API (`whatsapp-tool/apps/api`, 11 Workflows)
 
@@ -112,7 +112,7 @@ Status values: `Approved` | `Review` | `Draft` | `Missing` | `Deprecated`
 | W-60 | AI Sales Assistant (Grounded Draft / Auto-Send) | `WORKFLOW-whatsapp-shared-inbox-and-companion.md` | Approved | Inbound text/audio (`!botMuted`), `/ai/drafts/:id/*` | Customer / Owner / AI | 2026-12-17 |
 | W-61 | Payment Screenshot OCR Verification | `WORKFLOW-whatsapp-shared-inbox-and-companion.md` | Approved | Inbound image webhook, `/ai/payments/:id/*` | Customer / Owner / AI | 2026-12-17 |
 | W-62 | Runtime Settings Live Reconfiguration | `WORKFLOW-whatsapp-shared-inbox-and-companion.md` | Approved | `/settings/{whatsapp,ai,business-profile,whatsapp-catalog}` | Companion Owner | 2026-12-17 |
-| W-63 | Companion Ops Readiness, Audit & Metrics | — | Missing | `GET /health`, `/ready`, `/audit`, `/metrics` | Monitor / Owner | 2026-12-17 |
+| W-63 | Companion Ops Readiness, Audit & Metrics | `WORKFLOW-operator-cli-mcp-and-companion-ops.md` | Approved | `GET /health`, `/ready`, `/audit`, `/metrics` | Monitor / Owner | 2026-12-17 |
 
 ### D. Frontend Offline App & Public Website (12 Workflows)
 
@@ -125,11 +125,11 @@ Status values: `Approved` | `Review` | `Draft` | `Missing` | `Deprecated`
 | W-68 | Queue, Calendar, Best-Time & 3×3 Grid Preview | `WORKFLOW-personal-sync-backup-and-modules.md` | Approved | `#queue`, `#calendar` controls | Browser User | 2026-12-17 |
 | W-69 | Frontend Team Workspaces, Hosted Carousels & Review | `WORKFLOW-team-posts-and-client-review.md` | Approved | `#team`, `#queue` carousel/share dialogs, `?share=` | Team Member / Client | 2026-12-17 |
 | W-70 | Frontend WhatsApp Live & Local Sandbox Inbox | `WORKFLOW-whatsapp-shared-inbox-and-companion.md` | Approved | `#whatsapp` section & controls | Workspace Agent / Local User | 2026-12-17 |
-| W-71 | Manual Inbox & Public YouTube Comments UI | — | Missing | `#inbox` forms & YouTube reader | Browser User | 2026-12-17 |
+| W-71 | Manual Inbox & Public YouTube Comments UI | `WORKFLOW-youtube-comments-and-manual-inbox.md` | Approved | `#inbox` forms & YouTube reader | Browser User | 2026-12-17 |
 | W-72 | Contacts CRM, Competitors, Campaigns/AI DM & Sites/Funnels | `WORKFLOW-personal-sync-backup-and-modules.md` | Approved | `#contacts`, `#competitors`, `#campaigns`, `#sites` | Browser User | 2026-12-17 |
 | W-73 | Shell Chrome Notifications, Quick-Jump & Command Palette | `WORKFLOW-personal-sync-backup-and-modules.md` | Approved | Header bell, profile popover, `Ctrl/Cmd+K`, task pills | Browser User | 2026-12-17 |
 | W-74 | Personal JSON Backup Export & Restore | `WORKFLOW-personal-sync-backup-and-modules.md` | Approved | Settings Export / Import JSON | Browser User | 2026-12-17 |
-| W-75 | Marketing Website & Try-It Composer Handoff | — | Missing | `website/*.html`, Try-It form -> `index.html#composer` | Public Visitor | 2026-12-17 |
+| W-75 | Marketing Website & Try-It Composer Handoff | `WORKFLOW-hosted-shell-and-website-handoff.md` | Approved | `website/*.html`, Try-It form -> `index.html#composer` | Public Visitor | 2026-12-17 |
 
 ---
 
@@ -140,12 +140,12 @@ Status values: `Approved` | `Review` | `Draft` | `Missing` | `Deprecated`
 | Backend HTTP Core | `backend/src/app.js`, `auth.js`, `request-log.js` | W-05, W-06, W-07..W-23, W-25..W-27 |
 | Backend Lifecycle & Env | `backend/src/server.js`, `load-env.js`, `hosted.js` | W-01, W-03, W-04, W-29 |
 | SQLite Schema & Txns | `backend/src/db.js`, `sqlite-transactions.js`, `crypto-box.js` | W-02, W-06..W-46, W-49, W-50 |
-| Scheduler & Repeats | `backend/src/scheduler.js`, `repeat-drafts.js`, `vendor/post-{clock,media}.js` | W-03, W-20, W-21, W-22, W-29..W-32, W-38 |
-| Connections & Workspaces | `backend/src/connect-team.js` | W-07, W-14, W-33..W-41 |
+| Scheduler & Repeats | `backend/src/scheduler.js`, `repeat-drafts.js`, `vendor/post-{clock,media}.js` | W-03, W-20, W-21, W-22, W-29..W-32, W-38, W-47 |
+| Connections & Workspaces | `backend/src/connect-team.js` | W-07, W-14, W-33..W-41, W-47 |
 | WhatsApp Backend Bridge | `backend/src/whatsapp-inbox.js` | W-42..W-46 |
 | Hosted Carousels | `backend/src/carousel-references.js`, `hosted-carousel.js` | W-14, W-24, W-69 |
 | Billing & Exports | `backend/src/billing-test.js`, `analytics-{report,markdown,excel,powerpoint}.js` | W-26, W-28 |
-| Unwired Direct Publishers | `backend/src/direct-publishers.js` | W-47 (test-only) |
+| Direct Zero-Audit Publishers | `backend/src/direct-publishers.js`, `connect-team.js`, `scheduler.js` | W-47 (10 official zero-audit adapters, wired with DNS SSRF guard & `onBeforeSend`) |
 | YouTube Comments Proxy | `backend/src/youtube-comments.js`, `yt-comments.js` | W-48, W-71 |
 | Operator CLIs & MCP | `backend/src/rotate-keys.js`, `reset-password.js`, `scripts/snapshot-sqlite.cjs`, `mcp-server.js` | W-11, W-49, W-50, W-51, W-52 |
 | Companion API Core | `whatsapp-tool/apps/api/src/{index,app}.ts`, `auth/*`, `lib/{safe-fetch,rate-limit}.ts` | W-53, W-54, W-63 |
@@ -167,7 +167,7 @@ Status values: `Approved` | `Review` | `Draft` | `Missing` | `Deprecated`
 | Plans posts offline with media, carousel slides, and calendar scheduling | W-64 -> W-67 -> W-68 | `index.html#composer`, `#library`, `#calendar`, `#queue` |
 | Exports and restores a complete local workspace backup | W-74 -> W-67 -> W-72 | `index.html#settings` |
 | Registers, verifies email, signs in, and syncs personal data across devices | W-07 -> W-10 -> W-08 -> W-65 -> W-18 / W-66 | `index.html#settings` |
-| Connects a social channel, pauses/resumes publishing, and lets scheduler publish | W-34 -> W-35 -> W-36 -> W-29..W-32 -> W-22 | `index.html#accounts`, `#queue` |
+| Connects a social or direct zero-audit channel, pauses/resumes publishing, and lets scheduler publish | W-34 -> W-35 -> W-36 -> W-47 -> W-29..W-32 -> W-22 | `index.html#accounts`, `#queue`, `/api/connections/direct` |
 | Collaborates with a team, shares a client review link, and approves posts | W-39 -> W-41 -> W-16 -> W-24 -> W-23 -> W-19 | `index.html#team`, `#queue`, `?share=<token>` |
 | Manages shared WhatsApp customer threads, human takeover, replies, and whisper notes | W-54 -> W-42 / W-57 -> W-43 -> W-44 -> W-45 -> W-46 -> W-70 | `index.html#whatsapp` |
 | Builds Sites/Funnels versions, tracks Contacts/Competitors, drafts Campaigns | W-72 -> W-73 -> W-74 | `index.html#sites`, `#contacts`, `#competitors`, `#campaigns` |
@@ -238,9 +238,9 @@ Status values: `Approved` | `Review` | `Draft` | `Missing` | `Deprecated`
 
 ## Registry Maintenance & Audit Summary
 
-- **Total Discovered Workflows:** 75 (54 covered by approved detailed tree specs in `docs/workflows/WORKFLOW-*.md`; 11 read-only/utility/unwired workflows flagged `Missing` for future speccing).
-- **Reality Checker Pass (2026-12-17):** 68 concrete code-vs-spec defects surfaced across 4 subsystems; all Critical and High runtime/security/data-integrity bugs plus high-value Medium/Low bugs are remediated and locked with regression tests in this release (tracked in each spec's `Reality Checker Findings` table).
-- **Next Unspecced Priority:** W-47 (`direct-publishers.js` wiring into `scheduler.js` with per-channel credential storage & SSRF DNS pinning) and W-27 (`POST /api/analytics/refresh` multi-provider contract).
+- **Total Discovered Workflows:** **75 / 75 Approved (`0` Missing)** across 16 build-ready tree specifications in `docs/workflows/WORKFLOW-*.md` (11 core/subsystem specs + 5 newly completed specs closing all 12 previously `Missing` rows: `W-04`, `W-25`, `W-26`, `W-27`, `W-47`, `W-48`, `W-50`, `W-51`, `W-52`, `W-63`, `W-71`, `W-75`).
+- **Reality Checker Pass #2 (`omnisocial-v41-r198`, 2026-12-17):** Surfaced and remediated 7 additional cross-stack defects on top of the initial 68-defect pass: DNS-resolution SSRF guard (`ssrf_blocked`) & `onBeforeSend` point-of-no-return hold in `direct-publishers.js`/`scheduler.js`, `duePosts` `opts.tokenKey` recovery, `POST /api/connections/direct` `BEGIN IMMEDIATE` + all 10 platform aliases + multi-workspace ambiguity + impossible calendar-date expiry guard, `POST /api/analytics/refresh` `BEGIN IMMEDIATE`, `/api/analytics/summary` & `app.js` bare-`"@"` rollup parity, and WhatsApp Companion `/audit` integer `limit` + `/ready` resilient `ping().catch(() => false)`.
+- **Zero `Missing` Workflows Remaining:** All 4 views (By Workflow, By Component, By User Journey, By State) are cross-referenced against `PRAGMA user_version = 30` and verified by automated regression suites.
 
 ---
 

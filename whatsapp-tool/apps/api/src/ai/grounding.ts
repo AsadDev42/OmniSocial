@@ -232,10 +232,34 @@ interface ExtractedNumber {
   index: number;
   end: number;
   hasMagnitude: boolean;
+  hasCommercialAffix: boolean;
 }
 
 const CURRENCY_BEFORE = /(?:pkr|rs\.?|rupees?|usd|aed|gbp|eur|\$|€|£)\s*$/i;
-const CURRENCY_OR_PCT_AFTER = /^\s*(?:pkr|rs\.?|rupees?|usd|aed|gbp|eur|\$|€|£|%|percent\b)/i;
+const CURRENCY_OR_PCT_AFTER = /^\s*(?:(?:pkr|rs\.?|rupees?|usd|aed|gbp|eur|percent)\b|\$|€|£|%)/i;
+
+/**
+ * Normalizes Urdu/Extended Arabic-Indic (۰-۹), Arabic-Indic (٠-٩), and
+ * Fullwidth (０-９) numerals to ASCII 0-9 while preserving 1:1 character offsets.
+ */
+function normalizeLocalizedDigits(text: string): string {
+  return text.replace(/[\u0660-\u0669\u06F0-\u06F9\uFF10-\uFF19]/g, (ch) => {
+    const code = ch.charCodeAt(0);
+    if (code >= 0x0660 && code <= 0x0669) return String(code - 0x0660);
+    if (code >= 0x06f0 && code <= 0x06f9) return String(code - 0x06f0);
+    return String(code - 0xff10);
+  });
+}
+
+function magnitudeMultiplier(raw?: string): number {
+  const m = raw?.toLowerCase();
+  if (!m) return 1;
+  if (m === "k" || m === "hazar" || m === "hazaar" || m === "thousand" || m === "ہزار") return 1_000;
+  if (m === "lac" || m === "lakh" || m === "lacs" || m === "lakhs" || m === "لاکھ") return 100_000;
+  if (m === "m" || m === "million") return 1_000_000;
+  if (m === "crore" || m === "crores" || m === "کروڑ") return 10_000_000;
+  return 1;
+}
 
 /**
  * Extracts identifier tokens (like order `#8500ABCD` or `store order number: ORD-9944`)
@@ -267,29 +291,39 @@ function stripIdentifiersForNumbers(text: string, ids: Set<string>): string {
   return cleaned;
 }
 
-function numbersIn(text: string): ExtractedNumber[] {
+function numbersIn(rawText: string): ExtractedNumber[] {
+  const text = normalizeLocalizedDigits(rawText);
   const found: ExtractedNumber[] = [];
-  const pattern = /(?<![A-Za-z0-9])(-)?(\d{1,3}(?:,\d{2,3})+|\d+)(?:\.(\d+))?(?:([kKmM])(?![A-Za-z0-9]))?(?![A-Za-z0-9])/g;
+  // Allow attached currency prefixes (Rs1500, PKR2500, $5) and attached suffixes
+  // (1500PKR, 500Rs, 50USD, 5percent, 2k, 2 hazar, 1.5 lakh) while still skipping
+  // alphanumeric product/order codes like SKU1234 or XL2.
+  const pattern =
+    /(?:(?<![A-Za-z0-9])(pkr|rs\.?|rupees?|usd|aed|gbp|eur|\$|€|£|روپے)\s*|(?<![A-Za-z0-9]))(-)?(\d{1,3}(?:,\d{2,3})+|\d+)(?:\.(\d+))?(?:([kKmM])(?![A-Za-z0-9])|\s+(hazaar|hazar|thousand|lakhs|lakh|lacs|lac|crores|crore|million|ہزار|لاکھ|کروڑ)(?![A-Za-z0-9]))?(?:\s*(pkr|rs\.?|rupees?|usd|aed|gbp|eur|percent|\$|€|£|%|روپے|فیصد))?(?![A-Za-z0-9])/gi;
   for (const match of text.matchAll(pattern)) {
     const idx = match.index ?? 0;
     const full = match[0];
-    const hasMinus = Boolean(match[1]);
+    const prefixCurrency = match[1];
+    const hasMinus = Boolean(match[2]);
+    const digitOffset = prefixCurrency ? full.indexOf(match[2] ?? match[3]) : 0;
+    const numStart = idx + Math.max(0, digitOffset);
     // Distinguish a hyphenated range ("2-4 days") from a negative amount ("PKR -500", " -500").
-    const prevChar = idx > 0 ? text[idx - 1] : "";
-    const isRangeHyphen = hasMinus && /[0-9A-Za-z]/.test(prevChar);
-    const intPart = match[2].replace(/,/g, "");
-    const decPart = match[3] ? `.${match[3]}` : "";
-    const mag = match[4]?.toLowerCase();
+    const prevChar = numStart > 0 ? text[numStart - 1] : "";
+    const isRangeHyphen = hasMinus && !prefixCurrency && /[0-9A-Za-z]/.test(prevChar);
+    const intPart = match[3].replace(/,/g, "");
+    const decPart = match[4] ? `.${match[4]}` : "";
+    const mag = match[5] ?? match[6];
+    const suffixCurrencyOrPct = match[7];
     const rawNum = Number(`${hasMinus && !isRangeHyphen ? "-" : ""}${intPart}${decPart}`);
     if (!Number.isFinite(rawNum)) continue;
-    const multiplier = mag === "k" ? 1_000 : mag === "m" ? 1_000_000 : 1;
+    const multiplier = magnitudeMultiplier(mag);
     const value = rawNum * multiplier;
     if (!Number.isFinite(value)) continue;
     found.push({
       value,
-      index: idx + (isRangeHyphen ? 1 : 0),
+      index: numStart + (isRangeHyphen ? 1 : 0),
       end: idx + full.length,
       hasMagnitude: Boolean(mag),
+      hasCommercialAffix: Boolean(prefixCurrency || suffixCurrencyOrPct),
     });
   }
   return found;
@@ -299,9 +333,11 @@ function numbersIn(text: string): ExtractedNumber[] {
  * The hallucination firewall: returns one flag per amount in the reply that
  * does not appear anywhere in the grounding context. Small positive counts
  * (e.g. "2 to 4 working days") are ignored unless they carry a currency,
- * percentage, magnitude shorthand (e.g. "2k"), or negative sign; every number
- * of 10 or more must be context-backed, and order/SKU identifiers in context
- * never leak their embedded digits into the allowed price set.
+ * percentage, magnitude shorthand/word (e.g. "2k", "2 hazar", "1.5 lakh"),
+ * or negative sign; every number of 10 or more (including localized Urdu/Arabic
+ * digits and attached currencies like "Rs1500" / "1500PKR") must be context-backed,
+ * and order/SKU identifiers in context never leak their embedded digits into
+ * the allowed price set.
  */
 export function validateGrounding(replyText: string, contextText: string): string[] {
   const contextIds = contextIdentifierSpans(contextText);
@@ -310,16 +346,18 @@ export function validateGrounding(replyText: string, contextText: string): strin
 
   // Allow echoing exact order/reference IDs that appear verbatim in context.
   const cleanedReply = contextIds.size > 0 ? stripIdentifiersForNumbers(replyText, contextIds) : replyText;
+  const normalizedReply = normalizeLocalizedDigits(cleanedReply);
 
   const flags: string[] = [];
-  for (const { value, index, end, hasMagnitude } of numbersIn(cleanedReply)) {
+  for (const { value, index, end, hasMagnitude, hasCommercialAffix } of numbersIn(normalizedReply)) {
     if (allowed.has(value)) continue;
-    const before = cleanedReply.slice(Math.max(0, index - 10), index);
-    const after = cleanedReply.slice(end, Math.min(cleanedReply.length, end + 10));
+    const before = normalizedReply.slice(Math.max(0, index - 10), index);
+    const after = normalizedReply.slice(end, Math.min(normalizedReply.length, end + 10));
     if (
       value >= 10 ||
       value < 0 ||
       hasMagnitude ||
+      hasCommercialAffix ||
       CURRENCY_BEFORE.test(before) ||
       CURRENCY_OR_PCT_AFTER.test(after)
     ) {

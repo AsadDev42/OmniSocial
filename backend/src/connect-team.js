@@ -1099,13 +1099,21 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
     }
     const rawPlatform = normPlatform39(req.body.platform || '');
     const DIRECT_ALIASES = {
-      bluesky: 'Bluesky', bsky: 'Bluesky',
-      mastodon: 'Mastodon',
+      bluesky: 'Bluesky', bsky: 'Bluesky', atproto: 'Bluesky',
+      mastodon: 'Mastodon', fediverse: 'Mastodon',
       telegram: 'Telegram Channel', 'telegram channel': 'Telegram Channel',
-      discord: 'Discord',
+      discord: 'Discord', 'discord webhook': 'Discord',
+      wordpress: 'WordPress', wp: 'WordPress', 'wp blog': 'WordPress', 'wordpress org': 'WordPress', 'wordpress com': 'WordPress',
+      devto: 'Dev.to', 'dev to': 'Dev.to', 'dev.to': 'Dev.to', forem: 'Dev.to',
+      hashnode: 'Hashnode', 'hashnode com': 'Hashnode', 'hashnode blog': 'Hashnode',
+      listmonk: 'Listmonk', 'listmonk newsletter': 'Listmonk',
+      slack: 'Slack', 'slack webhook': 'Slack', 'slack incoming webhook': 'Slack',
+      lemmy: 'Lemmy', 'lemmy ml': 'Lemmy', 'lemmy world': 'Lemmy', 'lemmy community': 'Lemmy',
     };
+    const directSlug = directPublishPlatform(req.body.platform) || directPublishPlatform(rawPlatform);
     const platform = PLATFORMS.find((x) => x.toLowerCase().replace(/[()]/g, ' ').replace(/[\s\-_/]+/g, ' ').trim() === rawPlatform.toLowerCase())
-      || (Object.hasOwn(DIRECT_ALIASES, rawPlatform.toLowerCase()) ? DIRECT_ALIASES[rawPlatform.toLowerCase()] : rawPlatform);
+      || (Object.hasOwn(DIRECT_ALIASES, rawPlatform.toLowerCase()) ? DIRECT_ALIASES[rawPlatform.toLowerCase()] : null)
+      || (directSlug && Object.hasOwn(DIRECT_ALIASES, directSlug) ? DIRECT_ALIASES[directSlug] : rawPlatform);
     if (!directPublishPlatform(platform)) {
       return res.status(400).json({ error: `Direct zero-audit publishing is not supported for ${req.body.platform}.` });
     }
@@ -1119,25 +1127,33 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
     }
     if (!key) return res.status(500).json({ error: 'Encryption key is not configured on this server.' });
     const encrypted = encryptToken(JSON.stringify(validation.normalized), key);
-    const existing = db.prepare(
-      `SELECT id FROM social_connections WHERE workspace_id = ? AND platform = ? AND omni_norm(handle) = omni_norm(?) AND provider = 'direct' ORDER BY id LIMIT 1`
-    ).get(ctx.ws.id, platform, handle);
+    let existing = null;
     let connId;
-    if (existing) {
-      db.prepare(
-        `UPDATE social_connections SET handle = ?, status = 'connected', access_token_enc = ?, refresh_token_enc = NULL,
-         state_hash = NULL, state_expires_at = NULL, token_expires_at = NULL, scopes = 'direct',
-         connected_by = ?, connected_at = datetime('now'), updated_at = datetime('now') WHERE id = ?`
-      ).run(handle, encrypted, req.userId, existing.id);
-      connId = existing.id;
-    } else {
-      const info = db.prepare(
-        `INSERT INTO social_connections (workspace_id, platform, handle, provider, status, access_token_enc, scopes, connected_by, connected_at, updated_at)
-         VALUES (?, ?, ?, 'direct', 'connected', ?, 'direct', ?, datetime('now'), datetime('now'))`
-      ).run(ctx.ws.id, platform, handle, encrypted, req.userId);
-      connId = Number(info.lastInsertRowid);
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      existing = db.prepare(
+        `SELECT id FROM social_connections WHERE workspace_id = ? AND platform = ? AND omni_norm(handle) = omni_norm(?) AND provider = 'direct' ORDER BY id LIMIT 1`
+      ).get(ctx.ws.id, platform, handle);
+      if (existing) {
+        db.prepare(
+          `UPDATE social_connections SET handle = ?, status = 'connected', access_token_enc = ?, refresh_token_enc = NULL,
+           state_hash = NULL, state_expires_at = NULL, token_expires_at = NULL, scopes = 'direct',
+           connected_by = ?, connected_at = datetime('now'), updated_at = datetime('now') WHERE id = ?`
+        ).run(handle, encrypted, req.userId, existing.id);
+        connId = existing.id;
+      } else {
+        const info = db.prepare(
+          `INSERT INTO social_connections (workspace_id, platform, handle, provider, status, access_token_enc, scopes, connected_by, connected_at, updated_at)
+           VALUES (?, ?, ?, 'direct', 'connected', ?, 'direct', ?, datetime('now'), datetime('now'))`
+        ).run(ctx.ws.id, platform, handle, encrypted, req.userId);
+        connId = Number(info.lastInsertRowid);
+      }
+      audit(db, ctx.ws.id, req.userId, 'connection.connected', `${platform} ${handle}`, 'Direct zero-audit channel connected');
+      db.exec('COMMIT');
+    } catch (txErr) {
+      rollbackIfActive(db);
+      throw txErr;
     }
-    audit(db, ctx.ws.id, req.userId, 'connection.connected', `${platform} ${handle}`, 'Direct zero-audit channel connected');
     const saved = db.prepare(connectionWithPolicy + ' WHERE c.id = ?').get(connId);
     res.status(existing ? 200 : 201).json({ ok: true, connection: publicConnection(saved) });
   });

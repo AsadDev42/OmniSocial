@@ -244,4 +244,46 @@ describe("Workflow Architect regression fixes (whatsapp-tool)", () => {
       await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
     }
   });
+
+  it("WF-W6: W-63 Companion Ops GET /audit truncates float limit and GET /ready handles ping throws as 503 not_ready", async () => {
+    vi.stubEnv("JWT_SECRET", "s".repeat(48));
+    const repos = createMemoryRepositories();
+    const origAuditList = repos.auditLog.list.bind(repos.auditLog);
+    let capturedLimit: number | undefined;
+    repos.auditLog.list = async (filter) => {
+      capturedLimit = filter?.limit;
+      return origAuditList(filter);
+    };
+    const config = loadConfig();
+    const built = buildApp({
+      config,
+      repos,
+      whatsapp: new StubWhatsAppAdapter(),
+      storeBackend: new FixtureStoreBackend(),
+    });
+    const token = built.auth.issueToken({ id: "owner", email: "owner@example.com", role: "owner" });
+    const server = createServer(built.app);
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const port = (server.address() as AddressInfo).port;
+    const base = `http://127.0.0.1:${port}`;
+    try {
+      const auditRes = await fetch(`${base}/audit?limit=12.7`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      expect(auditRes.status).toBe(200);
+      expect(capturedLimit).toBe(12);
+      expect(Number.isInteger(capturedLimit)).toBe(true);
+
+      // Force repos.ping() to reject -> /ready must return 503 not_ready (not unhandled 500)
+      repos.ping = async () => {
+        throw new Error("Simulated Postgres connection refused");
+      };
+      const readyRes = await fetch(`${base}/ready`);
+      expect(readyRes.status).toBe(503);
+      const readyBody = (await readyRes.json()) as { status: string };
+      expect(readyBody.status).toBe("not_ready");
+    } finally {
+      await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
+    }
+  });
 });

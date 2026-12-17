@@ -473,7 +473,7 @@
     const after = sourceText.slice(matchIndex + raw.length, matchIndex + raw.length + 12);
     // Reject IDs/amounts prefixed by #, currency symbols, or order/budget labels, or suffixed by currency codes.
     if (/(?:#|[$€£]|(?:order|invoice|ref|id|budget|spend|price|cost|pkr|usd|rs\.?|aed)\s*#?\s*)$/i.test(before)) return true;
-    if (/^\s*(?:pkr|rs\.?|rupees?|usd|aed|gbp|eur|\$|€|£|%)\b/i.test(after)) return true;
+    if (/^\s*(?:(?:pkr|rs\.?|rupees?|usd|aed|gbp|eur)\b|[$€£%])/i.test(after)) return true;
     // A bare unformatted integer (no +, no separators, no parens) must look like a real phone number (>= 10 digits or leading 0).
     const hasPhoneFormatting = /[+\s().-]/.test(trimmed);
     if (!hasPhoneFormatting && digits.length < 10 && !trimmed.startsWith("0")) return true;
@@ -498,18 +498,37 @@
     };
   }
 
+  function normalizeLocalizedDigits(text) {
+    return String(text || "").replace(/[\u0660-\u0669\u06F0-\u06F9\uFF10-\uFF19]/g, ch => {
+      const code = ch.charCodeAt(0);
+      if (code >= 0x0660 && code <= 0x0669) return String(code - 0x0660);
+      if (code >= 0x06f0 && code <= 0x06f9) return String(code - 0x06f0);
+      return String(code - 0xff10);
+    });
+  }
+
   function extractCommercialAmounts(text) {
     const out = new Set();
-    const s = String(text || "");
-    const re = /(?<![A-Za-z0-9])(?:(?:pkr|rs\.?|rupees?|usd|aed|gbp|eur|\$|€|£)\s*)?(\d{1,3}(?:,\d{2,3})+|\d+)(?:\.(\d+))?(?:([kKmM])(?![A-Za-z0-9]))?(?:\s*(?:pkr|rs\.?|rupees?|usd|aed|gbp|eur|\$|€|£|%|percent\b))?/gi;
+    const s = normalizeLocalizedDigits(text);
+    const re = /(?:(?<![A-Za-z0-9])(-)?(pkr|rs\.?|rupees?|usd|aed|gbp|eur|\$|€|£|روپے)\s*|(?<![A-Za-z0-9]))(-)?(\d{1,3}(?:,\d{2,3})+|\d+)(?:\.(\d+))?(?:([kKmM])(?![A-Za-z0-9])|\s+(hazaar|hazar|thousand|lakhs|lakh|lacs|lac|crores|crore|million|ہزار|لاکھ|کروڑ)(?![A-Za-z0-9]))?(?:\s*(pkr|rs\.?|rupees?|usd|aed|gbp|eur|percent|\$|€|£|%|روپے|فیصد))?(?![A-Za-z0-9])/gi;
     for (const m of s.matchAll(re)) {
-      const full = m[0];
-      const hasCommercialMarker = /(?:pkr|rs\.?|rupees?|usd|aed|gbp|eur|\$|€|£|%|percent\b|[kKmM]$)/i.test(full.trim());
+      const prefixCurrency = m[2];
+      const hasMinus = Boolean(m[1] || m[3]);
+      const mag = (m[6] || m[7] || "").toLowerCase();
+      const suffixCurrency = m[8];
+      const hasCommercialMarker = Boolean(prefixCurrency || mag || suffixCurrency);
       if (!hasCommercialMarker) continue;
-      const num = Number(`${m[1].replace(/,/g, "")}${m[2] ? "." + m[2] : ""}`);
-      if (!Number.isFinite(num)) continue;
-      const mult = m[3]?.toLowerCase() === "k" ? 1000 : m[3]?.toLowerCase() === "m" ? 1000000 : 1;
-      out.add(num * mult);
+      const idx = m.index ?? 0;
+      const prevChar = idx > 0 ? s[idx - 1] : "";
+      const isRangeHyphen = Boolean(m[3]) && !prefixCurrency && /[0-9A-Za-z]/.test(prevChar);
+      const rawNum = Number(`${hasMinus && !isRangeHyphen ? "-" : ""}${m[4].replace(/,/g, "")}${m[5] ? "." + m[5] : ""}`);
+      if (!Number.isFinite(rawNum)) continue;
+      const mult =
+        mag === "k" || mag === "hazar" || mag === "hazaar" || mag === "thousand" || mag === "ہزار" ? 1000 :
+        mag === "lac" || mag === "lakh" || mag === "lacs" || mag === "lakhs" || mag === "لاکھ" ? 100000 :
+        mag === "m" || mag === "million" ? 1000000 :
+        mag === "crore" || mag === "crores" || mag === "کروڑ" ? 10000000 : 1;
+      out.add(rawNum * mult);
     }
     return out;
   }
@@ -644,7 +663,10 @@
           reply: baseReply
         };
       }
-      const groundedRef = [baseReply, contextNote, incoming].filter(Boolean).join("\n");
+      // Only trusted store copy (approved base draft, flow context, and configured FAQs)
+      // may authorize commercial numbers — never untrusted incoming customer text.
+      const faqAnswers = (aiConfig.faqs || []).map(f => f && f.answer).filter(Boolean);
+      const groundedRef = [baseReply, contextNote, ...faqAnswers].filter(Boolean).join("\n");
       if (hasUngroundedCommercialClaim(rawText, groundedRef)) {
         return {
           ok: false,

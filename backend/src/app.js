@@ -1815,7 +1815,8 @@ function createApp(db, options = {}) {
         // samait), normalized key sirf milan ke liye hai
         const displayAccount = latest ? (latest.account || '') : account;
         const previous = series.length > 1 ? series[series.length - 2] : null;
-        const growth = latest && previous ? latest.followers - previous.followers : null;
+        const growth = latest && previous && latest.followers != null && previous.followers != null
+          ? latest.followers - previous.followers : null;
         return {
           platform: name,
           account: displayAccount,
@@ -1836,11 +1837,12 @@ function createApp(db, options = {}) {
       });
     // Cycle 30 (760): platform-kul (khali account) aur usi platform
     // ke named accounts dono hon to kul do dafa nahi gina jata;
-    // named accounts asal ginati hain, kul wala card rehta hai
+    // named accounts asal ginati hain, kul wala card rehta hai.
+    // Normalize handles so bare "@" or whitespace never double-counts as named.
     const namedPlatforms = new Set(platforms
-      .filter((x) => x.latest && x.account).map((x) => x.platform));
+      .filter((x) => x.latest && normalizeHandle(x.account)).map((x) => x.platform));
     const withData = platforms.filter((x) => x.latest
-      && (x.account || !namedPlatforms.has(x.platform)));
+      && (normalizeHandle(x.account) || !namedPlatforms.has(x.platform)));
     // Sach: env set honay ka matlab live data aa raha hai, ye nahi.
     // Summary khud bahar se kuch nahi laati, is liye live hamesha
     // false hai; configured sirf ye batata hai ke refresh hook ke
@@ -1863,7 +1865,7 @@ function createApp(db, options = {}) {
         // accounts alag hai; 4 Instagram account 4 platform nahi.
         platformsWithData: new Set(withData.map((x) => x.platform)).size,
         accountsWithData: withData.length,
-        followers: withData.reduce((n, x) => n + x.latest.followers, 0),
+        followers: withData.reduce((n, x) => n + (x.latest.followers ?? 0), 0),
         reach: metricTotal('reach'),
         engagement: metricTotal('engagement'),
         posts: metricTotal('posts_count'),
@@ -2071,8 +2073,8 @@ function createApp(db, options = {}) {
       skipped.push({ platform: '', error: `100 se zyada record aye, baqi ${list.length - 100} nahi liye gaye` });
     } // Cycle 14 (379): baqi chup chaap ghayab nahi hotay
     // Cycle 36 (891): poora refresh aik transaction hai, beech
-    // mein girne par adhoora data save nahi rehta
-    db.exec('BEGIN');
+    // mein girne par adhoora data save nahi rehta (BEGIN IMMEDIATE respects busy_timeout under WAL).
+    db.exec('BEGIN IMMEDIATE');
     try {
     for (const item of list.slice(0, 100)) {
       if (item && typeof item === 'object'

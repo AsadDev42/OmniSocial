@@ -197,3 +197,72 @@ test('M5 competitors.js: pillar coverage precision/recall and same-date stats ti
   // Same-date tie-break parity check in competitors.js source
   assert.ok(compSrc.includes('|| b.idx - a.idx'), 'competitors.js breaks same-date stat ties using latest index like app.js');
 });
+
+test('M3 & M4 Model QA Pass #2: prompt-injection grounding defense, Pakistani magnitudes, $ phone rejection & bare-@ rollup parity', async (t) => {
+  // 1. Campaigns AI commercial claim & phone extractor hardening
+  const campSrc = read('campaigns-ai.js');
+  const leadCode = extractFn(campSrc, 'function isLikelyDateOrNonPhone(', 'function channelToUtmSource(');
+  const { extractLeadContact, hasUngroundedCommercialClaim } = vm.runInNewContext(
+    `${leadCode}\n({ extractLeadContact, hasUngroundedCommercialClaim })`
+  );
+
+  // Non-word currency suffixes ($/€/£/%) must NOT be extracted as customer phone leads
+  assert.equal(extractLeadContact('Our ad budget is 10000000$ for Q4').phone, '', '10000000$ must not be extracted as phone');
+  assert.equal(extractLeadContact('Target spend 50000000€ this year').phone, '', '50000000€ must not be extracted as phone');
+  assert.equal(extractLeadContact('Call me at +92 300 1234567').phone, '+92 300 1234567');
+
+  // Attached currency, negative discounts, Pakistani magnitude words & Urdu digits caught by commercial guard
+  const trustedRef = 'Our monthly packages depend on your posting volume.';
+  assert.equal(hasUngroundedCommercialClaim('Price is Rs1500 per month', trustedRef), true);
+  assert.equal(hasUngroundedCommercialClaim('Only 2500PKR for everything', trustedRef), true);
+  assert.equal(hasUngroundedCommercialClaim('Sirf 2 hazar mein complete package', trustedRef), true);
+  assert.equal(hasUngroundedCommercialClaim('Total 1.5 lakh package', trustedRef), true);
+  assert.equal(hasUngroundedCommercialClaim('We can give -$50 credit', trustedRef), true);
+  assert.equal(hasUngroundedCommercialClaim('قیمت ۵۰۰۰ روپے', trustedRef), true);
+  assert.equal(hasUngroundedCommercialClaim('Happy to share tailored options once you confirm your platforms.', trustedRef), false);
+
+  // Verify untrusted incoming customer prompt is NOT included in Ollama groundedRef
+  assert.doesNotMatch(
+    campSrc,
+    /const groundedRef\s*=\s*\[[^\]]*\bincoming\b/,
+    'Ollama groundedRef must never include untrusted customer incoming text'
+  );
+
+  // 2. Backend /api/analytics/summary AND browser app.js analyticsRollup bare-"@" parity (0% double-counting)
+  const appSrc = read('app.js');
+  const rollupCode = extractFn(appSrc, 'const analyticsMetrics=', 'function analyticsPeriod(');
+  const { analyticsRollup } = vm.runInNewContext(`${rollupCode}\n({ analyticsRollup })`);
+  const browserRollup = analyticsRollup([
+    { platform: 'Instagram', account: '@', followers: 1000, reach: 5000, engagement: 200, posts_count: 4 },
+    { platform: 'Instagram', account: '@studio', followers: 1000, reach: 5000, engagement: 200, posts_count: 4 },
+  ]);
+  assert.equal(browserRollup.contributed.length, 1, 'browser analyticsRollup must exclude bare "@" platform total when named account exists');
+  assert.equal(browserRollup.metrics[0].value, 1000);
+
+  const db = openDb(':memory:');
+  const app = createApp(db, { jwtSecret: 'model-qa-summary-secret' });
+  const server = await new Promise((resolve) => {
+    const s = app.listen(0, '127.0.0.1', () => resolve(s));
+  });
+  t.after(async () => {
+    await new Promise((resolve) => server.close(resolve));
+    db.close();
+  });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const reg = await fetch(`${base}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'summaryqa@example.invalid', password: 'synthetic-password-123' }),
+  });
+  const { token, user } = await reg.json();
+  const ins = db.prepare('INSERT INTO stats(user_id,date,platform,account,followers,reach,engagement,posts_count,source) VALUES(?,?,?,?,?,?,?,?,?)');
+  ins.run(user.id, '2026-12-10', 'Instagram', '@', 1000, 5000, 200, 4, 'manual');
+  ins.run(user.id, '2026-12-10', 'Instagram', '@studio', 1000, 5000, 200, 4, 'manual');
+
+  const summary = await (await fetch(`${base}/api/analytics/summary?platform=Instagram`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })).json();
+  assert.equal(summary.totals.followers, 1000, '/api/analytics/summary must not double-count bare "@" alongside @studio');
+  assert.equal(summary.totals.reach, 5000);
+  assert.equal(summary.totals.accountsWithData, 1);
+});

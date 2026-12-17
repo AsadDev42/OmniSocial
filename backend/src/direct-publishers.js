@@ -13,6 +13,8 @@
 //     Medium (new self-serve Integration Tokens discontinued).
 
 const crypto = require('node:crypto');
+const dns = require('node:dns');
+const net = require('node:net');
 
 const MAX_RESPONSE_BYTES = 1024 * 1024; // 1 MiB cap on upstream responses
 const DEFAULT_TIMEOUT_MS = 15000;
@@ -432,6 +434,104 @@ function isIpv4Literal(hostname) {
 
 function isIpv6Literal(hostname) {
   return hostname.startsWith('[') || hostname.includes(':');
+}
+
+function isPrivateOrSpecialIpv4(ip) {
+  const parts = ip.split('.').map(Number);
+  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true;
+  const [a, b, c] = parts;
+  if (a === 0 || a === 10 || a === 127) return true; // 0.0.0.0/8, 10.0.0.0/8, 127.0.0.0/8
+  if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 (CGNAT)
+  if (a === 169 && b === 254) return true; // 169.254.0.0/16 (Link-local / Cloud metadata)
+  if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
+  if (a === 192 && b === 0 && (c === 0 || c === 2)) return true; // 192.0.0.0/24, 192.0.2.0/24
+  if (a === 192 && b === 168) return true; // 192.168.0.0/16
+  if (a === 198 && (b === 18 || b === 19)) return true; // 198.18.0.0/15
+  if (a === 198 && b === 51 && c === 100) return true; // 198.51.100.0/24
+  if (a === 203 && b === 0 && c === 113) return true; // 203.0.113.0/24
+  if (a >= 224) return true; // Multicast & reserved (224.0.0.0/4, 240.0.0.0/4)
+  return false;
+}
+
+function parseIpv6ToHextets(rawIp) {
+  const ip = rawIp.toLowerCase().replace(/^\[|\]$/g, '').split('%')[0];
+  let work = ip;
+  const lastColon = work.lastIndexOf(':');
+  if (lastColon >= 0 && work.slice(lastColon + 1).includes('.')) {
+    const v4 = work.slice(lastColon + 1);
+    if (!net.isIPv4(v4)) return null;
+    const oct = v4.split('.').map(Number);
+    const hi = ((oct[0] << 8) | oct[1]).toString(16);
+    const lo = ((oct[2] << 8) | oct[3]).toString(16);
+    work = `${work.slice(0, lastColon)}:${hi}:${lo}`;
+  }
+  const halves = work.split('::');
+  if (halves.length > 2) return null;
+  const left = halves[0] ? halves[0].split(':') : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(':') : [];
+  const missing = 8 - (left.length + right.length);
+  if ((halves.length === 1 && missing !== 0) || missing < 0) return null;
+  const full = [...left, ...Array(missing).fill('0'), ...right];
+  if (full.length !== 8) return null;
+  const nums = full.map((h) => (/^[0-9a-f]{1,4}$/.test(h) ? parseInt(h, 16) : NaN));
+  return nums.some((n) => !Number.isInteger(n)) ? null : nums;
+}
+
+function isPrivateOrSpecialIp(rawIp) {
+  const ip = String(rawIp || '').trim().replace(/^\[|\]$/g, '').split('%')[0];
+  const ver = net.isIP(ip);
+  if (ver === 4) return isPrivateOrSpecialIpv4(ip);
+  if (ver !== 6) return true;
+  const h = parseIpv6ToHextets(ip);
+  if (!h) return true;
+  const isAllZero = h.every((x) => x === 0);
+  const isLoopback = h.slice(0, 7).every((x) => x === 0) && h[7] === 1;
+  if (isAllZero || isLoopback) return true;
+  // IPv4-mapped (::ffff:0:0/96), IPv4-compatible (::/96), NAT64 (64:ff9b::/96)
+  const isV4Mapped = h.slice(0, 5).every((x) => x === 0) && h[5] === 0xffff;
+  const isV4Compat = h.slice(0, 6).every((x) => x === 0);
+  const isNat64 = h[0] === 0x0064 && h[1] === 0xff9b && h.slice(2, 6).every((x) => x === 0);
+  if (isV4Mapped || isV4Compat || isNat64) {
+    const v4 = `${(h[6] >> 8) & 0xff}.${h[6] & 0xff}.${(h[7] >> 8) & 0xff}.${h[7] & 0xff}`;
+    return isPrivateOrSpecialIpv4(v4);
+  }
+  if ((h[0] & 0xfe00) === 0xfc00) return true; // fc00::/7 Unique local
+  if ((h[0] & 0xffc0) === 0xfe80) return true; // fe80::/10 Link-local
+  if ((h[0] & 0xffc0) === 0xfec0) return true; // fec0::/10 Deprecated site-local
+  if ((h[0] & 0xff00) === 0xff00) return true; // ff00::/8 Multicast
+  if (h[0] === 0x2001 && h[1] === 0x0db8) return true; // 2001:db8::/32 Documentation
+  return false;
+}
+
+async function verifyPublicDnsHost(rawUrl, lookupImpl) {
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return { ok: false, error: 'Target URL is invalid.' };
+  }
+  const hostname = parsed.hostname;
+  if (isBlockedHostname(hostname)) {
+    return { ok: false, error: `Blocked non-public host "${hostname}".` };
+  }
+  if (typeof lookupImpl !== 'function') return { ok: true };
+  let records;
+  try {
+    records = await lookupImpl(hostname, { all: true });
+  } catch {
+    return { ok: false, error: `Could not resolve public DNS for "${hostname}".` };
+  }
+  const list = Array.isArray(records) ? records : (records ? [records] : []);
+  if (!list.length) {
+    return { ok: false, error: `No DNS records resolved for "${hostname}".` };
+  }
+  for (const entry of list) {
+    const addr = typeof entry === 'string' ? entry : entry && entry.address;
+    if (!addr || isPrivateOrSpecialIp(addr)) {
+      return { ok: false, error: `Target host "${hostname}" resolved to a private or reserved IP address.` };
+    }
+  }
+  return { ok: true };
 }
 
 function isBlockedHostname(hostname) {
@@ -1305,7 +1405,23 @@ function readHeader(res, name) {
   return '';
 }
 
-async function postJson(fetchImpl, url, { headers = {}, body, timeoutMs, secrets = [] }) {
+async function postJson(fetchImpl, url, { headers = {}, body, timeoutMs, secrets = [], lookupImpl, onBeforeSend }) {
+  const effectiveLookup = typeof lookupImpl === 'function'
+    ? lookupImpl
+    : (fetchImpl === globalThis.fetch ? (host, opts) => dns.promises.lookup(host, opts) : null);
+  if (effectiveLookup) {
+    const dnsCheck = await verifyPublicDnsHost(url, effectiveLookup);
+    if (!dnsCheck.ok) {
+      return {
+        ok: false,
+        code: 'ssrf_blocked',
+        detail: `Outbound request blocked by SSRF guard: ${dnsCheck.error} No post was sent.`,
+      };
+    }
+  }
+  if (typeof onBeforeSend === 'function') {
+    await onBeforeSend({ url });
+  }
   try {
     const res = await fetchImpl(url, {
       method: 'POST',
@@ -1349,7 +1465,7 @@ async function postJson(fetchImpl, url, { headers = {}, body, timeoutMs, secrets
   }
 }
 
-async function publishBluesky({ post, cfg, fetchImpl, timeoutMs, now }) {
+async function publishBluesky({ post, cfg, fetchImpl, timeoutMs, now, lookupImpl, onBeforeSend }) {
   const text = resolvePostText(post, 'bluesky', 'Bluesky');
   const mediaUrl = resolvePostMediaUrl(post);
   if (mediaUrl) {
@@ -1397,6 +1513,7 @@ async function publishBluesky({ post, cfg, fetchImpl, timeoutMs, now }) {
     body: { identifier: cfg.identifier, password: cfg.appPassword },
     timeoutMs,
     secrets,
+    lookupImpl,
   });
   if (!sessionRes.ok) {
     return { ok: false, state: 'failed', platform: 'bluesky', code: sessionRes.code, detail: `Bluesky session error: ${sessionRes.detail}` };
@@ -1449,6 +1566,8 @@ async function publishBluesky({ post, cfg, fetchImpl, timeoutMs, now }) {
     },
     timeoutMs,
     secrets,
+    lookupImpl,
+    onBeforeSend,
   });
   if (!recordRes.ok) {
     return { ok: false, state: 'failed', platform: 'bluesky', code: recordRes.code, detail: `Bluesky publish error: ${recordRes.detail}` };
@@ -1521,7 +1640,7 @@ function buildMastodonIdempotencyKey(post, instanceUrl, text) {
   return `omni-mstdn-${crypto.randomUUID()}`;
 }
 
-async function publishMastodon({ post, cfg, fetchImpl, timeoutMs }) {
+async function publishMastodon({ post, cfg, fetchImpl, timeoutMs, lookupImpl, onBeforeSend }) {
   const text = resolvePostText(post, 'mastodon', 'Mastodon');
   const mediaUrl = resolvePostMediaUrl(post);
   if (mediaUrl) {
@@ -1575,6 +1694,8 @@ async function publishMastodon({ post, cfg, fetchImpl, timeoutMs }) {
     body,
     timeoutMs,
     secrets,
+    lookupImpl,
+    onBeforeSend,
   });
 
   if (!res.ok) {
@@ -1626,7 +1747,7 @@ async function publishMastodon({ post, cfg, fetchImpl, timeoutMs }) {
   };
 }
 
-async function publishTelegram({ post, cfg, fetchImpl, timeoutMs }) {
+async function publishTelegram({ post, cfg, fetchImpl, timeoutMs, lookupImpl, onBeforeSend }) {
   const text = resolvePostText(post, 'telegram', 'Telegram Channel');
   const mediaUrl = resolvePostMediaUrl(post);
   const secrets = [cfg.botToken];
@@ -1698,6 +1819,8 @@ async function publishTelegram({ post, cfg, fetchImpl, timeoutMs }) {
     body,
     timeoutMs,
     secrets,
+    lookupImpl,
+    onBeforeSend,
   });
 
   if (!res.ok) {
@@ -1766,7 +1889,7 @@ async function publishTelegram({ post, cfg, fetchImpl, timeoutMs }) {
   };
 }
 
-async function publishDiscord({ post, cfg, fetchImpl, timeoutMs }) {
+async function publishDiscord({ post, cfg, fetchImpl, timeoutMs, lookupImpl, onBeforeSend }) {
   const text = resolvePostText(post, 'discord', 'Discord');
   const mediaUrl = resolvePostMediaUrl(post);
   const secrets = [cfg.webhookToken, cfg.webhookUrl];
@@ -1820,6 +1943,8 @@ async function publishDiscord({ post, cfg, fetchImpl, timeoutMs }) {
     body,
     timeoutMs,
     secrets,
+    lookupImpl,
+    onBeforeSend,
   });
 
   if (!res.ok) {
@@ -1872,7 +1997,7 @@ async function publishDiscord({ post, cfg, fetchImpl, timeoutMs }) {
   };
 }
 
-async function publishWordPress({ post, cfg, fetchImpl, timeoutMs }) {
+async function publishWordPress({ post, cfg, fetchImpl, timeoutMs, lookupImpl, onBeforeSend }) {
   const mediaUrl = resolvePostMediaUrl(post);
   if (mediaUrl) {
     return {
@@ -2004,6 +2129,8 @@ async function publishWordPress({ post, cfg, fetchImpl, timeoutMs }) {
     body,
     timeoutMs,
     secrets,
+    lookupImpl,
+    onBeforeSend,
   });
 
   if (!res.ok) {
@@ -2090,7 +2217,7 @@ function parseDevtoTags(rawTags) {
   return { ok: true, tags: out };
 }
 
-async function publishDevto({ post, cfg, fetchImpl, timeoutMs }) {
+async function publishDevto({ post, cfg, fetchImpl, timeoutMs, lookupImpl, onBeforeSend }) {
   const meta = resolvePostMeta(post);
   const title = firstVisibleString(post.title, meta.title).trim();
   if (!title) {
@@ -2245,6 +2372,8 @@ async function publishDevto({ post, cfg, fetchImpl, timeoutMs }) {
     body: { article },
     timeoutMs,
     secrets,
+    lookupImpl,
+    onBeforeSend,
   });
 
   if (!res.ok) {
@@ -2342,7 +2471,7 @@ function classifyHashnodeGraphqlError(firstError, httpStatus) {
   return 'upstream_error';
 }
 
-async function publishHashnode({ post, cfg, fetchImpl, timeoutMs }) {
+async function publishHashnode({ post, cfg, fetchImpl, timeoutMs, lookupImpl, onBeforeSend }) {
   const meta = resolvePostMeta(post);
   const title = firstVisibleString(post.title, meta.title).trim();
   if (!title) {
@@ -2478,6 +2607,8 @@ async function publishHashnode({ post, cfg, fetchImpl, timeoutMs }) {
     },
     timeoutMs,
     secrets,
+    lookupImpl,
+    onBeforeSend,
   });
 
   if (!res.ok) {
@@ -2534,7 +2665,7 @@ async function publishHashnode({ post, cfg, fetchImpl, timeoutMs }) {
   };
 }
 
-async function publishListmonk({ post, cfg, fetchImpl, timeoutMs }) {
+async function publishListmonk({ post, cfg, fetchImpl, timeoutMs, lookupImpl, onBeforeSend }) {
   const mediaUrl = resolvePostMediaUrl(post);
   if (mediaUrl) {
     return {
@@ -2711,6 +2842,8 @@ async function publishListmonk({ post, cfg, fetchImpl, timeoutMs }) {
     body: payload,
     timeoutMs,
     secrets,
+    lookupImpl,
+    onBeforeSend,
   });
 
   if (!res.ok) {
@@ -2769,7 +2902,7 @@ async function publishListmonk({ post, cfg, fetchImpl, timeoutMs }) {
   };
 }
 
-async function publishSlack({ post, cfg, fetchImpl, timeoutMs }) {
+async function publishSlack({ post, cfg, fetchImpl, timeoutMs, lookupImpl, onBeforeSend }) {
   const text = resolvePostText(post, 'slack', 'Slack');
   const mediaUrl = resolvePostMediaUrl(post);
   const secrets = [
@@ -2846,6 +2979,8 @@ async function publishSlack({ post, cfg, fetchImpl, timeoutMs }) {
     body,
     timeoutMs,
     secrets,
+    lookupImpl,
+    onBeforeSend,
   });
 
   if (!res.ok) {
@@ -2891,7 +3026,7 @@ async function publishSlack({ post, cfg, fetchImpl, timeoutMs }) {
   };
 }
 
-async function publishLemmy({ post, cfg, fetchImpl, timeoutMs }) {
+async function publishLemmy({ post, cfg, fetchImpl, timeoutMs, lookupImpl, onBeforeSend }) {
   const meta = resolvePostMeta(post);
   const rawCommunityId = post.community_id !== undefined
     ? post.community_id
@@ -3019,6 +3154,8 @@ async function publishLemmy({ post, cfg, fetchImpl, timeoutMs }) {
     body: payload,
     timeoutMs,
     secrets,
+    lookupImpl,
+    onBeforeSend,
   });
 
   if (!res.ok) {
@@ -3078,6 +3215,8 @@ async function publishDirectPost({
   post,
   config,
   fetchImpl = globalThis.fetch,
+  lookupImpl,
+  onBeforeSend,
   timeoutMs = DEFAULT_TIMEOUT_MS,
   now = new Date(),
 } = {}) {
@@ -3132,6 +3271,8 @@ async function publishDirectPost({
     post,
     cfg: validation.normalized,
     fetchImpl,
+    lookupImpl,
+    onBeforeSend,
     timeoutMs: clampedTimeout,
     now,
   };
@@ -3178,5 +3319,7 @@ module.exports = {
   validateDiscordWebhookUrl,
   validateSlackWebhookUrl,
   validateDirectPublishConfig,
+  isPrivateOrSpecialIp,
+  verifyPublicDnsHost,
   publishDirectPost,
 };

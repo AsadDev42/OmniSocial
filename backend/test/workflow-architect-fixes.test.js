@@ -18,7 +18,7 @@ const {
   VERIFY_DELIVERY_PREFIX,
   karachiToday,
 } = require('../src/scheduler');
-const { publishDirectPost } = require('../src/direct-publishers');
+const { publishDirectPost, isPrivateOrSpecialIp } = require('../src/direct-publishers');
 
 const REPO_ROOT = path.resolve(__dirname, '../..');
 
@@ -585,4 +585,151 @@ test('WF-D2: frontend modules enforce storage integrity, baseline sync, and SPA 
   // competitors.js baseline sync
   assert.match(compJs, /recordBackupBaselineKey\?\.\(KEY,\s*raw\)/);
   assert.match(compJs, /recordBackupBaselineKey\?\.\(META_KEY,\s*raw\)/);
+});
+
+// =========================================================================
+// SUBSYSTEM E: W-47 Direct Zero-Audit Publishing & 75/75 Registry Integrity
+// =========================================================================
+
+test('WF-E1: W-47 DNS SSRF block, onBeforeSend point-of-no-return, duePosts opts.tokenKey recovery, 10-platform aliases & multi-workspace ambiguity', async (t) => {
+  // 1. Private/special IP classifier covers IPv4, CGNAT, metadata, IPv6 ULA/loopback & IPv4-mapped IPv6
+  for (const priv of ['127.0.0.1', '10.0.0.5', '172.16.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '::1', 'fc00::1', 'fe80::1', '::ffff:127.0.0.1', '64:ff9b::169.254.169.254']) {
+    assert.equal(isPrivateOrSpecialIp(priv), true, `${priv} must be blocked as private/special`);
+  }
+  assert.equal(isPrivateOrSpecialIp('93.184.216.34'), false);
+  assert.equal(isPrivateOrSpecialIp('2606:2800:220:1:248:1893:25c8:1946'), false);
+
+  // 2. Direct publisher blocks DNS-rebound private IP BEFORE onBeforeSend or fetchImpl
+  let fetchCalled = false;
+  let beforeSendCalled = false;
+  const ssrfRes = await publishDirectPost({
+    platform: 'mastodon',
+    post: { text: 'Hello public world' },
+    config: { instanceUrl: 'https://rebind.example.com', accessToken: 'tok-secret-1234' },
+    lookupImpl: async () => [{ address: '169.254.169.254', family: 4 }],
+    onBeforeSend: () => { beforeSendCalled = true; },
+    fetchImpl: async () => { fetchCalled = true; throw new Error('must not run'); },
+  });
+  assert.equal(ssrfRes.ok, false);
+  assert.equal(ssrfRes.code, 'ssrf_blocked');
+  assert.equal(beforeSendCalled, false, 'onBeforeSend must NOT arm delivery hold when SSRF guard blocks');
+  assert.equal(fetchCalled, false, 'fetchImpl must NEVER be called when DNS resolves to private IP');
+
+  // 3. End-to-end API + scheduler: 10-platform aliases, copy_paste recovery with opts.tokenKey, pre-send hold hygiene & multi-workspace ambiguity
+  const db = openDb(':memory:');
+  t.after(() => db.close());
+  const keyHex = crypto.randomBytes(32).toString('hex');
+  const key = loadKey(keyHex);
+  const { req } = await startApp(t, db, { encryptionKey: keyHex });
+
+  const reg = await req('POST', '/api/auth/register', {
+    email: 'directqa@example.invalid',
+    password: 'synthetic-password-123',
+  });
+  assert.equal(reg.status, 201);
+  const { token, user } = reg.json;
+
+  // All 10 platform aliases canonicalize cleanly (e.g. wordpress -> WordPress, dev.to -> Dev.to, slack -> Slack)
+  const wpConn = await req('POST', '/api/connections/direct', {
+    platform: 'wordpress',
+    handle: '@myblog',
+    config: { siteUrl: 'https://blog.example.com', username: 'editor', applicationPassword: 'wp-app-password-1234' },
+  }, token);
+  assert.equal(wpConn.status, 201, JSON.stringify(wpConn.json));
+  assert.equal(wpConn.json.connection.platform, 'WordPress');
+
+  const devConn = await req('POST', '/api/connections/direct', {
+    platform: 'dev.to',
+    handle: '@devauthor',
+    config: { apiKey: 'devto-api-key-123456' },
+  }, token);
+  assert.equal(devConn.status, 201, JSON.stringify(devConn.json));
+  assert.equal(devConn.json.connection.platform, 'Dev.to');
+
+  // Personal post created before Bluesky direct connection lands in copy_paste; once connected, duePosts(..., opts) recovers it!
+  const today = karachiToday(new Date());
+  const postIns = db.prepare(
+    `INSERT INTO posts(user_id,platform,account,text,date,time,status,timezone)
+     VALUES(?,?,?,?,?,'00:01','ready','Asia/Karachi')`
+  ).run(user.id, 'Bluesky', '@asad.bsky.social', 'Direct recovery test post', today);
+  const postId = Number(postIns.lastInsertRowid);
+
+  // First tick: no Bluesky connection -> copy_paste
+  const firstRun = await runOnce(db, {}, new Date(), { tokenKey: key });
+  assert.equal(firstRun.find((r) => r.postId === postId)?.state, 'copy_paste');
+
+  // Connect Bluesky direct channel via API
+  const bskyConn = await req('POST', '/api/connections/direct', {
+    platform: 'bluesky',
+    handle: '@asad.bsky.social',
+    config: { identifier: 'asad.bsky.social', appPassword: 'bsky-app-password-9999' },
+  }, token);
+  assert.equal(bskyConn.status, 201, JSON.stringify(bskyConn.json));
+
+  // Second tick passing ONLY opts.tokenKey (empty env): duePosts MUST pass opts to publishGuard and publish!
+  const mockBskyFetch = async (url) => {
+    if (String(url).includes('createSession')) {
+      return { ok: true, status: 200, text: async () => JSON.stringify({ did: 'did:plc:abc123', accessJwt: 'jwt-123', handle: 'asad.bsky.social' }) };
+    }
+    return { ok: true, status: 200, text: async () => JSON.stringify({ uri: 'at://did:plc:abc123/app.bsky.feed.post/3k123', cid: 'bafy123' }) };
+  };
+  const secondRun = await runOnce(db, {}, new Date(), { tokenKey: key, fetchImpl: mockBskyFetch });
+  assert.equal(secondRun.find((r) => r.postId === postId)?.state, 'published', JSON.stringify(secondRun));
+
+  // Pre-send validation failure (>300 graphemes on Bluesky) must NOT leave delivery-verification-required: in publish_queue
+  const longIns = db.prepare(
+    `INSERT INTO posts(user_id,platform,account,text,date,time,status,timezone)
+     VALUES(?,?,?,?,?,'00:01','ready','Asia/Karachi')`
+  ).run(user.id, 'Bluesky', '@asad.bsky.social', 'x'.repeat(350), today);
+  const longId = Number(longIns.lastInsertRowid);
+  const longRun = await runOnce(db, {}, new Date(), { tokenKey: key, fetchImpl: mockBskyFetch });
+  const longRes = longRun.find((r) => r.postId === longId);
+  assert.equal(longRes?.state, 'failed');
+  assert.equal(String(longRes?.detail || '').startsWith(VERIFY_DELIVERY_PREFIX), false, 'Pre-send validation must not arm delivery-verification hold');
+
+  // Personal multi-workspace direct ambiguity fails closed instead of guessing
+  const ws2 = await req('POST', '/api/workspaces', { name: 'Second WS' }, token);
+  assert.equal(ws2.status, 201);
+  const bskyConn2 = await req('POST', '/api/connections/direct', {
+    workspace_id: ws2.json.workspace.id,
+    platform: 'bluesky',
+    handle: '@asad.bsky.social',
+    config: { identifier: 'asad.bsky.social', appPassword: 'bsky-app-password-8888' },
+  }, token);
+  assert.equal(bskyConn2.status, 201);
+  const ambigIns = db.prepare(
+    `INSERT INTO posts(user_id,platform,account,text,date,time,status,timezone)
+     VALUES(?,?,?,?,?,'00:01','ready','Asia/Karachi')`
+  ).run(user.id, 'Bluesky', '@asad.bsky.social', 'Ambiguous personal direct post', today);
+  const ambigRun = await runOnce(db, {}, new Date(), { tokenKey: key, fetchImpl: mockBskyFetch });
+  const ambigRes = ambigRun.find((r) => r.postId === Number(ambigIns.lastInsertRowid));
+  assert.equal(ambigRes?.state, 'copy_paste');
+  assert.match(String(ambigRes?.detail || ''), /multiple active connections across workspaces/i);
+
+  // Verify env.TOKEN_ENCRYPTION_KEY works directly with runOnce (not only env.TOKEN_SECRET)
+  const { publishGuard } = require('../src/scheduler');
+  const envGuard = publishGuard(db, { user_id: user.id, workspace_id: wpConn.json.connection.workspace_id, platform: 'WordPress', account: '@myblog' }, { TOKEN_ENCRYPTION_KEY: keyHex });
+  assert.equal(envGuard.ok, true, 'publishGuard must resolve env.TOKEN_ENCRYPTION_KEY');
+
+  // Verify POST /api/analytics/refresh uses BEGIN IMMEDIATE
+  const appSrc = fs.readFileSync(path.join(REPO_ROOT, 'backend', 'src', 'app.js'), 'utf8');
+  assert.match(appSrc, /app\.post\('\/api\/analytics\/refresh'[\s\S]{0,4000}db\.exec\('BEGIN IMMEDIATE'\)/);
+});
+
+test('WF-E2: Workflow Registry reaches 75/75 Approved (0 Missing), all specs exist on disk, and schema version matches MIGRATIONS.length', () => {
+  const { MIGRATIONS } = require('../src/db');
+  const regPath = path.join(REPO_ROOT, 'docs', 'workflows', 'REGISTRY.md');
+  const reg = fs.readFileSync(regPath, 'utf8');
+
+  assert.ok(reg.includes(`PRAGMA user_version = ${MIGRATIONS.length}`), `REGISTRY.md must document PRAGMA user_version = ${MIGRATIONS.length}`);
+  const workflowRows = [...reg.matchAll(/^\|\s*(W-\d+)\s*\|\s*([^|]+)\|\s*`?(WORKFLOW-[^|`\s]+\.md|—)`?\s*\|\s*([^|]+)\|/gm)];
+  assert.equal(workflowRows.length, 75, 'REGISTRY.md View 1 must contain all 75 workflows');
+
+  const missingRows = workflowRows.filter((m) => /Missing/i.test(m[4]) || m[3] === '—');
+  assert.deepEqual(missingRows.map((m) => m[1]), [], 'Zero Missing workflows should remain in REGISTRY.md');
+
+  for (const [, id, , specFile] of workflowRows) {
+    const full = path.join(REPO_ROOT, 'docs', 'workflows', specFile);
+    assert.ok(fs.existsSync(full), `Spec file missing on disk for ${id}: ${specFile}`);
+  }
 });

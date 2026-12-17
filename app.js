@@ -7314,9 +7314,10 @@ function chooseAnalyticsAccounts(selector){
 }
 const analyticsMetrics=[["followers","Followers"],["reach","Reach"],["engagement","Engagement"],["posts_count","Posts"]];
 function analyticsRollup(latest){
-  const named=new Set(latest.filter(row=>row.account).map(row=>row.platform));
-  const excluded=latest.filter(row=>!row.account&&named.has(row.platform));
-  const contributed=latest.filter(row=>row.account||!named.has(row.platform));
+  const hasNamedHandle=row=>Boolean(String(row.account||"").trim().replace(/^@+/,""));
+  const named=new Set(latest.filter(hasNamedHandle).map(row=>row.platform));
+  const excluded=latest.filter(row=>!hasNamedHandle(row)&&named.has(row.platform));
+  const contributed=latest.filter(row=>hasNamedHandle(row)||!named.has(row.platform));
   const metrics=analyticsMetrics.map(([key,label])=>{
     const reported=contributed.filter(row=>row[key]!=null);
     return {label,value:reported.length?reported.reduce((sum,row)=>sum+row[key],0):null,

@@ -44,7 +44,7 @@ export function createOpsRouter(deps: OpsDeps): Router {
   router.get(
     "/ready",
     asyncRoute(async (_req, res) => {
-      const dbOk = await repos.ping();
+      const dbOk = await repos.ping().catch(() => false);
       const live = isLive();
       const storeKind = deps.storeKind?.() ?? (config.store.apiBaseUrl ? "http" : "fixture");
       const configWarnings = deps.configWarnings.filter(
@@ -73,7 +73,7 @@ export function createOpsRouter(deps: OpsDeps): Router {
     requireAuth(deps.auth),
     asyncRoute(async (req, res) => {
       const limitRaw = Number(req.query.limit ?? 100);
-      const limit = Number.isFinite(limitRaw) ? Math.min(500, Math.max(1, limitRaw)) : 100;
+      const limit = Number.isFinite(limitRaw) ? Math.min(500, Math.max(1, Math.trunc(limitRaw))) : 100;
       const entries = await repos.auditLog.list({
         actor: typeof req.query.actor === "string" ? req.query.actor : undefined,
         actionPrefix: typeof req.query.action === "string" ? req.query.action : undefined,

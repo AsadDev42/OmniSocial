@@ -158,11 +158,12 @@ export class PaymentsService {
     );
     let matchedOrder = undefined as (typeof unpaidOrders)[number] | undefined;
     let bestDiff = Number.POSITIVE_INFINITY;
+    let tiedOrders: Array<(typeof unpaidOrders)[number]> = [];
     let currencyConflictOrder = undefined as (typeof unpaidOrders)[number] | undefined;
     if (detectedAmount !== undefined) {
       const roundedDetected = roundMoney(detectedAmount);
       for (const order of unpaidOrders) {
-        const diff = Math.abs(roundMoney(order.total) - roundedDetected);
+        const diff = roundMoney(Math.abs(roundMoney(order.total) - roundedDetected));
         if (diff <= tolerance) {
           if (!currenciesCompatible(detectedCurrency, normalizeCurrency(order.currency))) {
             currencyConflictOrder ??= order;
@@ -171,8 +172,14 @@ export class PaymentsService {
           if (diff < bestDiff) {
             bestDiff = diff;
             matchedOrder = order;
+            tiedOrders = [order];
+          } else if (diff === bestDiff) {
+            tiedOrders.push(order);
           }
         }
+      }
+      if (tiedOrders.length > 1) {
+        matchedOrder = undefined;
       }
     }
 
@@ -183,12 +190,22 @@ export class PaymentsService {
         : undefined;
     const cartCurrency = cart ? normalizeCurrency(cart.currency) : "";
 
-    // Check against previously approved payment verifications for duplicate/replay screenshots.
-    const priorApproved = (await repos.paymentVerifications.list({ status: "approved", waId: conversation.waId }));
+    // Check against ALL previously approved payment verifications for same-customer
+    // and cross-customer/second-SIM duplicate or replay screenshots.
+    const priorApproved = await repos.paymentVerifications.list({ status: "approved" });
     const refTrimmed = reading.reference?.trim();
+    const refNorm = refTrimmed?.toLowerCase() ?? "";
+    const senderNorm = reading.senderHint?.trim().toLowerCase() ?? "";
+    const extractRecordedRef = (noteText: string): string => {
+      const match = noteText.match(/(?:^|\s)Ref:\s*([^\n]+?)\.(?:\s|$)/i);
+      return match ? match[1].trim().toLowerCase() : "";
+    };
     const replayOf = priorApproved.find((prev) => {
-      if (refTrimmed && prev.verdictNote.toLowerCase().includes(`ref: ${refTrimmed.toLowerCase()}`)) {
-        return true;
+      if (refNorm) {
+        const prevRef = extractRecordedRef(prev.verdictNote);
+        if (prevRef && prevRef === refNorm) {
+          return true;
+        }
       }
       if (
         detectedAmount !== undefined &&
@@ -197,31 +214,44 @@ export class PaymentsService {
         prev.transactionTimeDetected
       ) {
         const prevTx = Date.parse(prev.transactionTimeDetected);
-        return (
+        const sameAmountAndTime =
           Number.isFinite(prevTx) &&
           prevTx === parsedTxMs &&
-          roundMoney(prev.amountDetected) === roundMoney(detectedAmount)
-        );
+          roundMoney(prev.amountDetected) === roundMoney(detectedAmount);
+        if (sameAmountAndTime) {
+          const prevSenderNorm = prev.senderHint?.trim().toLowerCase() ?? "";
+          const sameCustomerOrSender =
+            prev.waId === conversation.waId || (Boolean(senderNorm) && prevSenderNorm === senderNorm);
+          if (sameCustomerOrSender) return true;
+        }
       }
       return false;
     });
 
-    const expectedAmount = matchedOrder?.total ?? currencyConflictOrder?.total ?? unpaidOrders[0]?.total ?? cartTotal;
+    const expectedAmount =
+      matchedOrder?.total ?? tiedOrders[0]?.total ?? currencyConflictOrder?.total ?? unpaidOrders[0]?.total ?? cartTotal;
 
     let verdict: PaymentVerificationRecord["verdict"];
     const notes: string[] = [reading.note, ageNote];
     if (refTrimmed) notes.push(`Ref: ${refTrimmed}.`);
-    if (detectedAmount === undefined || !reading.transactionTime) {
+    if (detectedAmount === undefined || parsedTxMs === undefined) {
       verdict = "uncertain";
       notes.push(
         detectedAmount === undefined
           ? "No valid positive amount could be read, so nothing can be matched automatically."
-          : "No transaction time could be read, so freshness cannot be confirmed.",
+          : !reading.transactionTime
+            ? "No transaction time could be read, so freshness cannot be confirmed."
+            : "Transaction time could not be parsed, so freshness cannot be confirmed.",
       );
     } else if (replayOf) {
       verdict = "uncertain";
       notes.push(
         `Possible duplicate payment screenshot: matches previously approved verification ${replayOf.id}. Owner must verify independently.`,
+      );
+    } else if (tiedOrders.length > 1) {
+      verdict = "uncertain";
+      notes.push(
+        `Ambiguous match: multiple pending orders (${tiedOrders.map((o) => o.id).join(", ")}) match amount ${detectedAmount} equally closely. Owner must confirm which order this payment covers.`,
       );
     } else if (matchedOrder) {
       verdict = fresh ? "match" : "uncertain";

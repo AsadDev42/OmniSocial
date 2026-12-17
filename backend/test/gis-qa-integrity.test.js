@@ -121,3 +121,68 @@ test('Live layout geometry contracts prevent 1024px website header overflow, Com
   const techDiag = fs.readFileSync(path.join(ROOT, 'docs', 'product', 'diagrams', 'technical-architecture.drawio'), 'utf8');
   assert.ok(rev && techDiag.includes(`sw.js ${rev}`), `technical-architecture.drawio must match sw.js revision (${rev})`);
 });
+
+test('GIS QA v30 parity: ER columns, zero diagram overlaps, SVG 17-symbol sprite, and direct-connection invalid-date CRS guard', () => {
+  const { MIGRATIONS, openDb } = require('../src/db');
+  const { encryptToken, loadKey } = require('../src/crypto-box');
+  const { publishGuard } = require('../src/scheduler');
+
+  // 1. ER diagram covers v25-v30 columns and has zero top-level bounding-box overlaps
+  const erXml = fs.readFileSync(path.join(ROOT, 'docs', 'product', 'diagrams', 'database-er.drawio'), 'utf8');
+  for (const col of ['posts.youtube_title', 'posts.recycle_until', 'share_links.review_binding', 'share_links.review_scope', 'whatsapp_thread_meta.assignee_member_id']) {
+    assert.ok(erXml.includes(`id="${col}"`), `database-er.drawio missing v30 column cell: ${col}`);
+  }
+  const boxes = [];
+  for (const m of erXml.matchAll(/<mxCell\b[^>]*\bid="([^"]+)"[^>]*\bvertex="1"[^>]*\bparent="1"[^>]*><mxGeometry\b([^>]*)\/>/g)) {
+    const attrs = m[2];
+    const num = (k) => Number((attrs.match(new RegExp(`\\b${k}="([^"]+)"`)) || [])[1]);
+    const x = num('x'), y = num('y'), w = num('width'), h = num('height');
+    if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(w) && Number.isFinite(h)) {
+      boxes.push({ id: m[1], x1: x, y1: y, x2: x + w, y2: y + h });
+    }
+  }
+  assert.equal(boxes.length, 25, 'All 25 ER table boxes must have valid coordinates');
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i], b = boxes[j];
+      const overlaps = a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
+      assert.equal(overlaps, false, `ER tables overlap: ${a.id} and ${b.id}`);
+    }
+  }
+
+  // 2. Technical architecture diagram cites exact SQLite migration count (v30)
+  const techDiag = fs.readFileSync(path.join(ROOT, 'docs', 'product', 'diagrams', 'technical-architecture.drawio'), 'utf8');
+  assert.ok(techDiag.includes(`v${MIGRATIONS.length}`), `technical-architecture.drawio must match schema v${MIGRATIONS.length}`);
+
+  // 3. Platform SVG sprite integrity (every <use> reference across website/*.html exists in website/platform-icons.svg)
+  const spriteSvg = fs.readFileSync(path.join(ROOT, 'website', 'platform-icons.svg'), 'utf8');
+  const symbols = new Set([...spriteSvg.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
+  assert.ok(symbols.size >= 17, 'website/platform-icons.svg must define all 17 platform symbols');
+  for (const entry of fs.readdirSync(path.join(ROOT, 'website'))) {
+    if (!entry.endsWith('.html')) continue;
+    const html = fs.readFileSync(path.join(ROOT, 'website', entry), 'utf8');
+    for (const ref of html.matchAll(/platform-icons\.svg#([a-z0-9_-]+)/g)) {
+      assert.ok(symbols.has(ref[1]), `${entry} references missing SVG symbol: #${ref[1]}`);
+    }
+  }
+
+  // 4. Direct-connection Temporal CRS rejects impossible calendar date (2026-02-30) instead of rolling over to March 2
+  const db = openDb(':memory:');
+  try {
+    const key = loadKey(require('node:crypto').randomBytes(32).toString('hex'));
+    db.prepare('INSERT INTO users(email,password_hash,name) VALUES(?,?,?)').run('gis@example.invalid', 'h', 'GIS');
+    const uid = db.prepare('SELECT last_insert_rowid() AS id').get().id;
+    db.prepare('INSERT INTO workspaces(owner_id,name) VALUES(?,?)').run(uid, 'WS');
+    const wid = db.prepare('SELECT last_insert_rowid() AS id').get().id;
+    db.prepare('INSERT INTO workspace_members(workspace_id,user_id,email,role,status) VALUES(?,?,?,?,?)').run(wid, uid, 'gis@example.invalid', 'owner', 'active');
+    const enc = encryptToken(JSON.stringify({ identifier: 'a.bsky.social', appPassword: 'abcd-efgh-ijkl-mnop', serviceUrl: 'https://bsky.social' }), key);
+    db.prepare(
+      `INSERT INTO social_connections(workspace_id,platform,handle,provider,status,access_token_enc,token_expires_at,connected_by)
+       VALUES(?,?,?,?,?,?,?,?)`
+    ).run(wid, 'Bluesky', '@gis.bsky.social', 'direct', 'connected', enc, '2026-02-30', uid);
+    const guard = publishGuard(db, { user_id: uid, workspace_id: wid, platform: 'Bluesky', account: '@gis.bsky.social' }, {}, { tokenKey: key });
+    assert.equal(guard.ok, false, 'Impossible calendar expiry 2026-02-30 must fail closed');
+  } finally {
+    db.close();
+  }
+});
