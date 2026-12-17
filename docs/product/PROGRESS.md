@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Return to the same Calendar view
+
+- [Mobile planner evidence](QA-CALENDAR-RETURN-ENTRY.md): local Month/Week Back and reload keep the Calendar entry's date and filters after using Queue or Compose. Deliberately changing the view or filters clears the previous return point. A fresh tab does not inherit it; no client or workspace identifiers are added to the URL. Calendar layout is unchanged.
+
 ## Dec 18 — Honest Composer attachment restore status
 
 - [Updated real browser validation](QA-COMPOSER-ATTACHMENT-STATUS.md): a loading state no longer claims a recoverable local attachment is missing. The recovered original and a preview-only fallback are labeled separately, and the Original action does not substitute a preview. Browser-local only; no new hosted/media transport claim.

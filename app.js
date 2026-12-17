@@ -1695,6 +1695,7 @@ function openSection(name,{mode="push",scroll=true,queueScope=null,accountScope=
   if(navItem){navItem.classList.add("active");navItem.setAttribute("aria-current","page");}
   document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));
   const secEl=document.getElementById("s-"+page);if(secEl)secEl.classList.add("active");
+  const calendarReturn=page==="calendar"&&mode==="route"?restoreCalendarReturn():null;
   // Cycle 6 (124): sirf khula section render hota hai
   ({dashboard:renderDash,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,inbox:renderInbox,
     contacts:()=>window.OmniContacts?.render(),competitors:()=>window.OmniCompetitors?.render(),
@@ -1725,6 +1726,9 @@ function openSection(name,{mode="push",scroll=true,queueScope=null,accountScope=
     if(currentSection!=="connect")return;
     window.scrollTo({top:0,behavior:"instant"});
     document.getElementById("connections-title").focus({preventScroll:true});
+  });
+  else if(calendarReturn&&scroll)requestAnimationFrame(()=>{
+    if(currentSection==="calendar"&&location.hash==="#calendar")focusCalendarReturn(calendarReturn);
   });
   else if(page==="inbox")requestAnimationFrame(()=>{
     if(!secEl.classList.contains("active"))return;
@@ -4895,12 +4899,63 @@ function calendarActionContext(){
   if(currentSection!=="calendar"||!document.getElementById("s-calendar").classList.contains("active"))return "";
   return JSON.stringify([calendarRouteVisit,calView,calendarDate(),document.getElementById("cal-workspace").value]);
 }
-function setCalView(v){calView=v;
-  document.getElementById("cal-view-month").setAttribute("aria-pressed",String(v==="month"));
-  document.getElementById("cal-view-week").setAttribute("aria-pressed",String(v==="week"));
-  document.getElementById("cal-prev").textContent=v==="week"?"Previous week":"Previous month";
-  document.getElementById("cal-next").textContent=v==="week"?"Next week":"Next month";
-  renderCal();}
+function syncNativeCalendarButtons(){
+  document.getElementById("cal-view-month").setAttribute("aria-pressed",String(calView==="month"));
+  document.getElementById("cal-view-week").setAttribute("aria-pressed",String(calView==="week"));
+  document.getElementById("cal-prev").textContent=calView==="week"?"Previous week":"Previous month";
+  document.getElementById("cal-next").textContent=calView==="week"?"Next week":"Next month";
+}
+function setCalView(v){calView=v;syncNativeCalendarButtons();renderCal();}
+const calendarReturnFilters=["cal-workspace","cal-platform","cal-status"];
+function rememberCalendarReturn(date,postId=0){
+  if(backend.token||currentSection!=="calendar"||location.hash!=="#calendar"||
+    document.getElementById("cal").hidden||!validDate(date))return;
+  const values=calendarReturnFilters.map(id=>document.getElementById(id)?.value||"");
+  const view={mode:calView,anchor:calendarDate(),date,postId,values};
+  if(!["","personal"].includes(values[0])||plannerClientId(values[0]))return;
+  try{history.replaceState({...history.state,omniCalendar:view},"");}
+  catch{/* The user can still open the requested date or post if history cannot be saved. */}
+}
+function restoreCalendarReturn(){
+  const view=history.state?.omniCalendar;
+  if(backend.token||location.hash!=="#calendar"||document.getElementById("cal").hidden||
+    !view||!["month","week"].includes(view.mode)||!validDate(view.anchor)||!validDate(view.date)||
+    !Array.isArray(view.values)||view.values.length!==calendarReturnFilters.length||
+    !["","personal"].includes(view.values[0])||plannerClientId(view.values[0]))return null;
+  ensureCalendarControls();
+  const fields=calendarReturnFilters.map(id=>document.getElementById(id));
+  if(!fields.every((field,i)=>[...field.options].some(option=>option.value===view.values[i])))return null;
+  calAnchor=view.anchor;calView=view.mode;
+  fields.forEach((field,i)=>{field.value=view.values[i];});
+  syncNativeCalendarButtons();
+  return {anchor:view.anchor,date:view.date,postId:numId(view.postId),mode:view.mode};
+}
+function discardCalendarReturn(){
+  if(location.hash!=="#calendar"||!history.state?.omniCalendar)return;
+  const next={...history.state};
+  delete next.omniCalendar;
+  try{history.replaceState(next,"");}catch{}
+}
+function discardStaleCalendarReturn(){
+  const view=history.state?.omniCalendar;
+  if(currentSection!=="calendar"||!view)return;
+  if(backend.token||plannerClientId(document.getElementById("cal-workspace")?.value||"")||
+    calView!==view.mode||calendarDate()!==view.anchor||
+    calendarReturnFilters.some((id,i)=>document.getElementById(id)?.value!==view.values?.[i]))
+    discardCalendarReturn();
+}
+document.getElementById("s-calendar").addEventListener("click",event=>{
+  if(event.target.closest("#cal-view-day,#cal-view-list"))discardCalendarReturn();
+});
+function focusCalendarReturn(view){
+  if(document.getElementById("cal").hidden||calView!==view.mode||calendarDate()!==view.anchor)return;
+  const day=document.querySelector('#cal .day[data-date="'+view.date+'"]');
+  const targets=[view.postId?day?.querySelector('button[data-post-id="'+view.postId+'"]'):null,
+    day?.querySelector(".month-summary"),day?.querySelector(".day-more"),day?.querySelector(".daybtn")];
+  const target=targets.find(e=>e?.getClientRects().length)||document.getElementById("cal-view-"+view.mode);
+  target.scrollIntoView({block:"center",behavior:"instant"});
+  target.focus({preventScroll:true});
+}
 function calMove(d){
   const today=karachiDate();
   if(d===0)calAnchor="";
@@ -5010,8 +5065,13 @@ async function calDay(ds,queueScope=null){
   if(queueScope)document.getElementById("p-text").focus();
   toast(ds+(hasDraft?" selected for your draft.":" selected for the new post."));
 }
-function openCalPost(id){editPost(id);}
+function openCalPost(id){
+  const post=posts.find(p=>p.id===id);
+  if(post)rememberCalendarReturn(post.date,id);
+  editPost(id);
+}
 function openQueueDay(ds){
+  rememberCalendarReturn(ds);
   selectedPosts.clear();
   clearQueueFilters(false);
   const workspace=document.getElementById("cal-workspace").value;
@@ -5276,6 +5336,7 @@ function renderCal(){
     wsSel.innerHTML='<option value="">All posts</option><option value="personal">Personal posts</option>'+[...seen].map(([v,l])=>`<option value="${esc(v)}">Team: ${esc(l)}</option>`).join("");
     wsSel.value=[...wsSel.options].some(o=>o.value===cur)?cur:"";}
   window.OmniAutomationsUI?.renderCalendarClientFilter?.();
+  discardStaleCalendarReturn();
   const anchor=calendarDate();
   if(calView==="week"){
     // Civil dates follow Karachi's Today, not the browser's clock or DST.

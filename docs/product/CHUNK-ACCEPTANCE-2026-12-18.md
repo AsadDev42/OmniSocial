@@ -71,3 +71,5 @@ This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLU
 - [Exact Workspace Analytics range](QA-WORKSPACE-ANALYTICS-PERIOD.md): new Personal manual record and exact connected-mode fixture verified at 320/390/1440, including stale and failed reads and genuine zero. No hosted provider verification.
 
 - [Composer attachment status and media validation](QA-COMPOSER-ATTACHMENT-STATUS.md): repaired the onboarding-to-media fixture and verified exact reconnection, missing-original refusal, file/type limits and synthetic Team request boundaries. Hosted original transport remains separate.
+
+- [Local Calendar return entry](QA-CALENDAR-RETURN-ENTRY.md): exact draft edit, date and filter restoration after Queue reload, keyboard focus and fresh defaults in tested Chromium; no browser-wide scope persistence or change to hosted acceptance.
