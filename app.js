@@ -2587,6 +2587,7 @@ function saveQueueEntry(){
   history.replaceState(state,"",location.href);
 }
 function setQueueWorkspace(){
+  selectedPosts.clear();
   if(queueDate){
     queueEntryWorkspace=document.getElementById("q-workspace").value;
     saveQueueEntry();
@@ -2665,13 +2666,13 @@ function prioritizeLocalDraft(id,key){
 }
 // A caption or status filter may hide a selection, but a reassigned post
 // must not travel with it across an exact account boundary.
-function plannerClientId(){return window.OmniAutomationsUI?.getActiveCustomerId?.()||"";}
+function plannerClientId(workspace=""){return window.OmniAutomationsUI?.clientGroupForWorkspace?.(workspace)||"";}
 function plannerClientMatches(post){return window.OmniAutomationsUI?.matchesClientGroup?.(post)!==false;}
 function queueBulkSelection(){
-  const client=queueEntryPostId?"":plannerClientId();
   const account=document.getElementById("q-account")?.value||"";
   const platform=document.getElementById("q-platform")?.value||"";
   const workspace=queueDate&&queueEntryWorkspace!==null?queueEntryWorkspace:(document.getElementById("q-workspace")?.value||"");
+  const client=queueEntryPostId?"":plannerClientId(workspace);
   const rows=posts.filter(p=>selectedPosts.has(p.id)&&(!client||plannerClientMatches(p))&&(!account||(queueAccountKey(p)===account
     &&(!platform||p.platform===platform)&&(!workspace||
       (workspace==="personal"?!p.workspace_id:String(p.workspace_id)===workspace)))));
@@ -2719,8 +2720,7 @@ function renderQueueAccountFilter(rows){
 }
 function renderPosts(){
   document.getElementById("s-queue").classList.toggle("queue-focused-post",!!queueEntryPostId);
-  window.OmniAutomationsUI?.renderQueueClientBanner?.();
-  if(queueEntryPostId){renderFocusedQueuePost();return;}
+  if(queueEntryPostId){window.OmniAutomationsUI?.renderQueueClientBanner?.();renderFocusedQueuePost();return;}
   const q=searchFold((document.getElementById("q-search").value||"").trim()); /* Cycle 26 (682) */
   const qAccount=q.replace(/^@+/,""); /* Cycle 23 (615) + Cycle 24 (640): sirf @ likhne par saari posts nahi atin */
   const f=document.getElementById("q-filter").value||"";
@@ -2742,7 +2742,8 @@ function renderPosts(){
   // Cycle 10 (284): filter select ke dobara banne ke baad parho, warna
   // ghayab workspace ka purana filter khali list dikhata rehta tha
   const wf=queueDate&&queueEntryWorkspace!==null?queueEntryWorkspace:(wsSel?.value||"");
-  const client=plannerClientId();
+  const client=plannerClientId(wf);
+  window.OmniAutomationsUI?.renderQueueClientBanner?.(wf);
   const scope=list.filter(p=>(!client||plannerClientMatches(p))&&(!pf||p.platform===pf)&&(!wf||
     (wf==="personal"?!p.workspace_id:String(p.workspace_id)===wf)));
   const accountFilter=renderQueueAccountFilter(scope);
@@ -4932,6 +4933,7 @@ async function calDay(ds,queueScope=null){
 }
 function openCalPost(id){editPost(id);}
 function openQueueDay(ds){
+  selectedPosts.clear();
   clearQueueFilters(false);
   const workspace=document.getElementById("cal-workspace").value;
   openSection("queue",{queueScope:{date:ds,workspace,
@@ -4992,7 +4994,7 @@ function toggleCalBestTimes(){
 function clearCalFilters(){
   const pf=document.getElementById("cal-platform");if(pf)pf.value="";
   const sf=document.getElementById("cal-status");if(sf)sf.value="";
-  if(plannerClientId())window.OmniAutomationsUI.setActiveCustomerId("");
+  if(plannerClientId(document.getElementById("cal-workspace")?.value))window.OmniAutomationsUI.setActiveCustomerId("");
   else renderCal();
 }
 function calBestHintFor(ds){
@@ -5107,7 +5109,7 @@ function renderCalMeta(visibleDates){
     const counts={ready:0,review:0,draft:0,posted:0};
     inView.forEach(p=>{if(Object.hasOwn(counts,p.status))counts[p.status]++;});
     const undatedCount=posts.filter(p=>!p.date&&calVisible(p)).length;
-    const hasFilter=Boolean(plannerClientId()||(document.getElementById("cal-platform")||{}).value||(document.getElementById("cal-status")||{}).value);
+    const hasFilter=Boolean(plannerClientId(document.getElementById("cal-workspace")?.value)||(document.getElementById("cal-platform")||{}).value||(document.getElementById("cal-status")||{}).value);
     const parts=[
       `<strong>${plural(inView.length,"scheduled post","scheduled posts")}</strong>`,
       counts.ready?`<span class="cal-sum-pill cal-state-ready">${counts.ready} Ready</span>`:"",
@@ -5141,7 +5143,7 @@ function calVisible(p){
   const pf=(document.getElementById("cal-platform")||{}).value||"";
   const sf=(document.getElementById("cal-status")||{}).value||"";
   return (!wf||(wf==="personal"?!p.workspace_id:String(p.workspace_id)===wf))
-    &&(!pf||p.platform===pf)&&(!sf||p.status===sf)&&plannerClientMatches(p);
+    &&(!pf||p.platform===pf)&&(!sf||p.status===sf)&&(!plannerClientId(wf)||plannerClientMatches(p));
 }
 const canDragCalendarPost=p=>!!p&&!p.workspace_id&&!p.server_id&&p.status!=="posted";
 function calCell(ds,d,extra){
@@ -5194,6 +5196,7 @@ function renderCal(){
     const cur=wsSel.value;
     wsSel.innerHTML='<option value="">All posts</option><option value="personal">Personal posts</option>'+[...seen].map(([v,l])=>`<option value="${esc(v)}">Team: ${esc(l)}</option>`).join("");
     wsSel.value=[...wsSel.options].some(o=>o.value===cur)?cur:"";}
+  window.OmniAutomationsUI?.renderCalendarClientFilter?.();
   const anchor=calendarDate();
   if(calView==="week"){
     // Civil dates follow Karachi's Today, not the browser's clock or DST.
@@ -12982,7 +12985,7 @@ async function applyTryIt(){
             await beFetch("/api/workspaces/"+selectedWs,{method:"DELETE"});
             toast("Workspace deleted.");
           }
-          if(actionId!=="ws-rename-btn"&&workspaceId===selectedWs){workspaceId=null;try{localStorage.removeItem("sm-workspace-id");}catch(e){}}
+          if(actionId!=="ws-rename-btn"&&workspaceId===selectedWs){workspaceId=null;void window.OmniAutomationsUI?.loadCustomers();try{localStorage.removeItem("sm-workspace-id");}catch(e){}}
           await loadTeam();
         }catch(err){toast(err.message);}
       });

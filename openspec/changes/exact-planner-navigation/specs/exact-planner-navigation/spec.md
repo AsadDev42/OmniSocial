@@ -42,3 +42,10 @@ Client-group lists and selected filters SHALL clear on session or workspace swit
 #### Scenario: Sign out after listing hosted groups
 - **WHEN** the user signs out
 - **THEN** only browser-local groups are presented
+
+### Requirement: Do not apply an unrelated client filter to an explicit planner workspace
+Calendar and Queue SHALL show the selected workspace's posts when the remembered client group is from another scope. The views SHALL make the inactive filter clear without changing the Team workspace. Returning to the compatible scope during the same visit SHALL restore the group filter. Changing Queue workspace SHALL clear bulk selections.
+
+#### Scenario: Drill into another team's date without switching Team workspaces
+- **WHEN** a planner has a group from workspace A selected, opens workspace B in Calendar, then opens a date in Queue
+- **THEN** both views show workspace B only and retain unrelated date, status and platform selections

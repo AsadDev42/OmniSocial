@@ -288,7 +288,7 @@
     paintClientGroupState(hadFilter);
     if (!workspace) return [];
     try {
-      const res = await hooks().beFetch("/api/customers" + wsQuery());
+      const res = await hooks().beFetch("/api/customers" + wsQuery(), { quietRead: true, cache: "no-store" });
       if (!own()) return [];
       if (String(res?.workspace_id) !== String(workspace) || !Array.isArray(res.customers)) throw new Error();
       customers = res.customers.map(normalizeCustomer).filter((c) => c && String(c.workspace_id) === String(workspace));
@@ -600,19 +600,33 @@
     if (activeModal) activeModal.dataset.clientGroups = "true";
   }
 
+  function clientWorkspaceMatches(group, workspace) {
+    return !workspace || (group.workspace_id ? String(group.workspace_id) : "personal") === workspace;
+  }
+
+  function clientGroupForWorkspace(workspace = "") {
+    const group = customerById(activeCustomerId);
+    return group && clientWorkspaceMatches(group, workspace) ? group.id : "";
+  }
+
   function renderCalendarClientFilter() {
     const sel = document.getElementById("au-cal-client-filter");
     if (sel) {
-      const frag = document.createDocumentFragment();
-      const label = clientGroupPhase === "error" ? "Client groups unavailable"
+      const workspace = document.getElementById("cal-workspace")?.value || "";
+      const groups = customers.filter((group) => clientWorkspaceMatches(group, workspace));
+      const localScope = !isSignedIn() ? "personal" : String(activeWorkspaceId() || "");
+      const incompatible = Boolean(workspace && workspace !== localScope);
+      const label = incompatible ? "Client filter unavailable in this workspace"
+        : clientGroupPhase === "error" ? "Client groups unavailable"
         : clientGroupPhase === "loading" ? "Loading client groups…" : "All clients";
-      frag.appendChild(new Option(label, ""));
-      for (const c of customers) {
-        frag.appendChild(new Option(`Client: ${c.name}`, c.id));
+      const items = [["", label], ...groups.map((c) => [c.id, `Client: ${c.name}`])];
+      const key = JSON.stringify(items);
+      if (sel.dataset.clients !== key) {
+        sel.dataset.clients = key;
+        sel.replaceChildren(...items.map(([id, name]) => new Option(name, id)));
       }
-      sel.replaceChildren(frag);
-      sel.value = activeCustomerId || "";
-      sel.disabled = clientGroupPhase !== "ready";
+      sel.value = clientGroupForWorkspace(workspace);
+      sel.disabled = incompatible || clientGroupPhase !== "ready";
       let retry = document.getElementById("au-cal-client-retry");
       if (!retry) {
         retry = el("button", "ghost small", "Retry client groups");
@@ -621,20 +635,20 @@
         retry.addEventListener("click", () => { void loadCustomers(true); });
         sel.after(retry);
       }
-      retry.hidden = clientGroupPhase !== "error";
+      retry.hidden = incompatible || clientGroupPhase !== "error";
     }
-    renderQueueClientBanner();
   }
 
-  function renderQueueClientBanner() {
+  function renderQueueClientBanner(workspace = "") {
     const queueBanner = document.getElementById("au-queue-client-banner");
     if (queueBanner) {
-      const activeCust = document.getElementById("s-queue")?.classList.contains("queue-focused-post")
-        ? null : customerById(activeCustomerId);
-      const key = activeCust ? JSON.stringify([activeCust.id, activeCust.name, activeCust.colorKey]) : "";
+      const exact = document.getElementById("s-queue")?.classList.contains("queue-focused-post");
+      const activeCust = exact ? null : customerById(clientGroupForWorkspace(workspace));
+      const paused = !exact && Boolean(activeCustomerId && !activeCust);
+      const key = activeCust ? JSON.stringify([activeCust.id, activeCust.name, activeCust.colorKey]) : paused ? "paused" : "";
       if (queueBanner.dataset.clientKey === key) return;
       queueBanner.dataset.clientKey = key;
-      queueBanner.hidden = !activeCust;
+      queueBanner.hidden = !activeCust && !paused;
       if (activeCust) {
         const frag = document.createDocumentFragment();
         const dot = el("span", "au-color-dot");
@@ -646,6 +660,8 @@
         clr.addEventListener("click", () => setActiveCustomerId(""));
         frag.append(dot, msg, clr);
         queueBanner.replaceChildren(frag);
+      } else if (paused) {
+        queueBanner.replaceChildren(el("span", "", "The client filter is not applied to this workspace."));
       } else {
         queueBanner.replaceChildren();
       }
@@ -2628,6 +2644,8 @@
     loadCustomers,
     getCustomers: () => customers.map((c) => ({ ...c })),
     getActiveCustomerId: () => activeCustomerId,
+    clientGroupForWorkspace,
+    renderCalendarClientFilter,
     matchesClientGroup,
     renderQueueClientBanner,
     setActiveCustomerId,

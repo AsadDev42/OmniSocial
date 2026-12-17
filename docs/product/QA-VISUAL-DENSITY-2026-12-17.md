@@ -80,3 +80,7 @@ Client-group scope now applies before counts and pagination, not by hiding alrea
 ### Client groups after a workspace switch
 
 Team workspace switches now clear the prior client filter and load the new workspace's group names. Calendar has a retry for a failed hosted read; it does not substitute browser-local groups. Late replies from the previous workspace cannot replace the current list. Hosted group changes are not written into the browser-local group store. The Chromium fixture covers two synthetic workspaces, a delayed response, failure/retry, and sign-out at 320, 390 and 1440px. A desktop create test verifies the current workspace and untouched local storage. No real accounts or providers were contacted.
+
+### Explicit Calendar and Queue workspace filters
+
+A client filter remembered for Team A no longer hides Team B or Personal posts when the user explicitly chooses either view. Calendar indicates that the client filter is unavailable in that view; Queue explains the filter is not applied. Returning to the compatible view keeps the active group without changing the Team workspace. Queue clears previous bulk selections on a workspace change or when opening a Calendar date. At 320, 390 and 1440px, Chromium with two disposable workspace fixtures verified four matching posts instead of zero, exact dated Queue entry, Back and reload. Browser actions did not mutate the fixture or contact any provider.
