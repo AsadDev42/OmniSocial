@@ -48,3 +48,16 @@ Official sources: [Typefully source 1](https://support.typefully.com/en/articles
 | 02.4 Collaboration | Social Sets, read/write/publish/admin roles, shared drafts, comments/mentions, ownership transfer | Team system differs; require consented transfer with drafts/schedule/analytics, close prior access and suppress publishing until safe. |
 | 02.5 API/MCP and notification | Scoped drafts/posts/assets/sets and lifecycle actions, Slack and assistant setup | Verify complete analyst/drafter/reviewer role actions; Substack parity not inferred, no writes on read-only credentials. |
 | 02.6 Analytics and writing | X-centric analytics, AI style/rewrites and downloadable data | Require provenance, date/owner binding, export match, clear disabled provider states. |
+
+## Chunk 03 — Later
+
+Official sources: [Later source 1](https://help.later.com/en/articles/14681217), [Later source 2](https://later.com/pricing/), [Later source 3](https://help.later.com/en/articles/14676545), [Later source 4](https://help.later.com/en/articles/14686465). Scope: documented operations and named account/role limits only; no paid-account or live-provider proof.
+
+| Operation | What the competitor documents | OmniSocial baseline and acceptance check |
+|---|---|---|
+| 03.1 Destinations | IG, FB, Pinterest, TikTok, LinkedIn, Threads, Shorts, Snapchat; profile and format restrictions | Separate account/format/publish/analytics test, do not infer DM rights. |
+| 03.2 Planner and media | Visual feed/calendar, Social Sets, saved captions, covers/audio/Canva, personalized times | Local feed reorder exists; check it preserves queue date and does not publish. Verify original media and provider variants. |
+| 03.3 UGC | Collect source material with content rights and access group boundaries | Library is not a rights manager alone; imported source must remain attributed and unavailable for publishing without permission. |
+| 03.4 Team | Shared calendars and access groups, approval and external feedback, user notifications | Client link must not act as owner approval; drafts are visible only to intended roles. |
+| 03.5 Engagement | IG/FB DMs and comments; TikTok comments; no general all-network inbox | Provider inbox missing in OmniSocial manual channel. Verify assignment, reply and receipt in exact test account. |
+| 03.6 Growth and reporting | Link in Bio, affiliate/Creator product, Pinterest and Meta paid reporting, share and segmentation | Scope clearly before secret/share actions, verify each metric/export and separate creator-marketplace obligations. |
