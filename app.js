@@ -7672,6 +7672,9 @@ let inboxAppliedDates={from:"",to:""};
 function inboxView(){
   return location.hash==="#inbox" ? history.state?.manualInbox : undefined;
 }
+function inboxHasReaderParent(){
+  return Boolean(inboxView())&&history.state?.manualInboxHasReaderParent===true;
+}
 function inboxCaptureSnapshot(){
   if(inboxView()!=="capture"||!document.getElementById("s-inbox").classList.contains("active"))return null;
   return JSON.stringify([inboxCaptureVisit,backend.url,backend.token,workspaceId,sessionUserId,
@@ -7680,8 +7683,12 @@ function inboxCaptureSnapshot(){
 function openInboxView(view){
   if(!canUseManualInbox())return;
   inboxCaptureVisit++;
-  const method=inboxView()?"replaceState":"pushState";
-  history[method]({...history.state,manualInbox:view},"",location.href);
+  const previous=inboxView();
+  // Keep the exact reader behind a capture. Replacing that capture on save
+  // preserves the same parent; never put a handle or message into history.
+  const fromReader=view==="capture"&&Boolean(numId(previous));
+  const method=previous&&!fromReader?"replaceState":"pushState";
+  history[method]({...history.state,manualInbox:view,manualInboxHasReaderParent:fromReader||inboxHasReaderParent()},"",location.href);
   renderInbox();
   const target=document.getElementById(view==="capture"?"in-platform":"in-reader-title");
   target?.focus({preventScroll:true});
@@ -7739,7 +7746,7 @@ function renderInboxMessage(x){
   const recorded=x.reply_confirmed;
   const canRecord=x.reply&&!recorded&&x.account&&x.sender;
   return `<div class="in-line">
-    <button type="button" class="plain" id="in-back">Back to messages</button>
+    <button type="button" class="plain" id="in-back">${inboxHasReaderParent()?"Back to previous message":"Back to messages"}</button>
     ${action("cycleInbox",statusAction,"ghost")}</div>
     <h2 id="in-reader-title" tabindex="-1">${esc(x.sender||"Sender not recorded")}</h2>
     <p class="in-meta">${esc(x.platform)} · ${esc(x.account||"Account not recorded")} · ${esc(INBOX_TYPES[x.message_type]||"Unspecified")} · <time>${esc(x.received_at)}</time></p>
@@ -7834,11 +7841,16 @@ function addInbox(){
   if(!validDate(received)||received>karachiDate())return toast("Enter today’s date or an earlier received date.");
   if(inbox.length>=5000)return toast("The inbox is full (5,000 messages). Remove old messages first."); /* Cycle 34 (853) */
   if(!canUseManualInbox({write:true}))return;
-  inbox.unshift({id:uid(),platform,account:inAccount,sender:senderVal,message,
-    message_type:document.getElementById("in-type").value,reply:"",reply_confirmed:false,status:"new",received_at:received}); /* Cycle 21 (562) */
+  const saved={id:uid(),platform,account:inAccount,sender:senderVal,message,
+    message_type:document.getElementById("in-type").value,reply:"",reply_confirmed:false,status:"new",received_at:received}; /* Cycle 21 (562) */
+  inbox.unshift(saved);
   if(!store.set("sm-inbox",inbox)){inbox.shift();return;}
   msgEl.value="";senderEl.value="";
-  clearInboxFilters();renderNavCounts();closeInboxView();toast("Added to the manual inbox.");
+  const fromReader=inboxHasReaderParent();
+  clearInboxFilters();renderNavCounts();
+  if(fromReader)openInboxView(saved.id);
+  else closeInboxView();
+  toast("Added to the manual inbox.");
 }
 function clearInboxFilters(){
   const returnFocus=document.activeElement?.id==="in-clear";
@@ -7919,7 +7931,7 @@ function renderInbox(){
     // Exit an active record lost to a filter or deletion. A stale Forward entry
     // is different: invalidate it in place so Forward cannot bounce back forever.
     if(previous===String(inboxView())&&screen.classList.contains("active"))closeInboxView();
-    else history.replaceState({...history.state,manualInbox:null},"",location.href);
+    else history.replaceState({...history.state,manualInbox:null,manualInboxHasReaderParent:false},"",location.href);
   }
   screen.dataset.inboxView=String(inboxView()||"");
   const log=document.getElementById("in-log");
@@ -7928,7 +7940,10 @@ function renderInbox(){
   document.getElementById("manual-inbox-title").textContent=capture?"Log message":"Manual inbox";
   document.getElementById("in-capture").hidden=!capture;
   document.getElementById("in-desk").hidden=capture;
-  if(capture){renderInboxAccountSelect(true);return;}
+  if(capture){
+    document.getElementById("in-cancel").textContent=inboxHasReaderParent()?"Back to message":"Back to messages";
+    renderInboxAccountSelect(true);return;
+  }
   const pageCount=Math.max(1,Math.ceil(list.length/INBOX_PAGE_SIZE));
   inboxPage=Math.max(0,Math.min(inboxPage,pageCount-1));
   const start=inboxPage*INBOX_PAGE_SIZE;

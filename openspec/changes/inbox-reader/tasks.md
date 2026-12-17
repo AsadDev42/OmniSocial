@@ -5,3 +5,4 @@
 ## 2. Verification
 - [x] 2.1 Verify exact recipient, local persistence, draft isolation, return and undo.
 - [x] 2.2 Verify both themes, mobile widths, keyboard and adjacent navigation.
+- [x] Verify reader-origin Log preserves the prior reader, exact capture receipt, and unchanged list-origin intake.

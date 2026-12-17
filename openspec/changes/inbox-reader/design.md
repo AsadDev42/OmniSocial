@@ -9,3 +9,5 @@ Identify a selected record by numeric local ID, never by handle or message. A co
 
 ## Risks / Trade-offs
 A record may fall out of a filter after changes. Return to results rather than leaving stale actions. The app still cannot verify actual delivery from a local record.
+
+A capture opened from an exact reader gets a new history entry. Keep only a non-sensitive reader-parent flag in addition to the existing subview marker. Back/Cancel restore the existing parent, and saving replaces the capture with the exact new record. A list capture still returns to results.

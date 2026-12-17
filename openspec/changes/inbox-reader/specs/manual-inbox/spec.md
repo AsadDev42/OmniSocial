@@ -20,3 +20,10 @@ The inbox SHALL keep capture and reply state separate, preserve exact multiline 
 #### Scenario: Record and restore
 - **WHEN** a draft is copied, confirmed as sent manually, deleted and restored with Undo
 - **THEN** the saved reply and status survive reload and no provider request is made
+
+### Requirement: Keep the reader while logging another manual message
+The Inbox SHALL return to the original exact reader when the operator exits a capture opened from a message. An explicitly saved capture from the reader SHALL open the exact new local record and retain the prior reader in browser history. A capture opened from the list SHALL still return to the list after saving.
+
+#### Scenario: Back from a capture opened while reading
+- **WHEN** the operator opens Log message from a reader and selects Back or presses Escape
+- **THEN** the same previous reader returns with focus and its message unchanged, the capture remains unsaved, and no message text or accounts are stored in browser history

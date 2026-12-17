@@ -253,6 +253,7 @@ The shared header is flatter too. At 843px it uses one row and went from 105px t
 At short heights, the profile links now wrap inside the popover. A profile refresh preserves the exact focused action and keeps it within the scrollable menu. Keyboard End/Home, Escape, search and back-navigation were exercised at four sizes, including 320×280 and 720×320 at DPR 2.
 
 ### 32-chunk status after r255
+See the [fresh acceptance sweep for chunks 12–30](CHUNK-ACCEPTANCE-2026-12-18.md) for per-chunk evidence and remaining gates.
 
 | Roadmap scope | Count | State |
 |---|---:|---|
