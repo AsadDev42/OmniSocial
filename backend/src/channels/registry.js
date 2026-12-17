@@ -698,7 +698,7 @@ const RAW_CHANNELS = [
     color: '#2962ff',
     bestTime: '14:00',
     bestLabel: 'Tue–Thu, 1–4 PM',
-    hint: 'Connect directly at $0/mo via Hashnode GraphQL API with your Personal Access Token and Publication ID.',
+    hint: 'Publish manually, or connect via GraphQL with Hashnode Pro on your publication, a personal access token and the publication ID.',
     aliases: ['hashnode', 'hashnode.com', 'hashnode com', 'hashnode blog', 'hashnode_blog'],
     directFields: [
       { key: 'accessToken', label: 'Personal Access Token', type: 'password', required: true, placeholder: 'Paste Hashnode PAT', secret: true },

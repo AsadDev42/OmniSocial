@@ -1,4 +1,6 @@
 # WORKFLOW: Direct Zero-Audit Publishing (10 Adapters)
+
+> Current Hashnode boundary: [Hashnode Pro is required for GraphQL reads and writes](https://hashnode.com/changelog/2026-05-13-graphql-api-paid-access). Manual posting remains separate. Earlier free-API claims below are historical and do not describe current access.
 **Version**: 1.0
 **Date**: 2026-12-17
 **Author**: Workflow Architect (with Reality Checker pass)

@@ -1,5 +1,7 @@
 # Postiz parity and $0 implementation plan
 
+> Current Hashnode boundary: [Hashnode Pro is required for GraphQL reads and writes](https://hashnode.com/changelog/2026-05-13-graphql-api-paid-access). Manual posting remains separate. Earlier free-API claims below are historical and do not describe current access.
+
 This document compares [Postiz](https://postiz.com/) (open-source repository: [gitroomhq/postiz-app](https://github.com/gitroomhq/postiz-app)) against OmniSocial's current codebase on disk. Every channel, agent surface, and product feature was checked against the owner's two `postiz.com` screenshots, official Postiz documentation, primary platform API docs, and OmniSocial's actual files.
 
 ## Where Postiz and OmniSocial stand today

@@ -90,7 +90,7 @@ These are the changed or overly broad rows from slots 08–10; the catalog cross
 
 “Scoped” means the cited source or fixture passed at its stated level, not launch acceptance. Every capability with a known gap stays visible here even when its chunk has useful work on main.
 
-| Chunk | Current scope through r238 | Next unproven condition |
+| Chunk | Current scope through r239 | Next unproven condition |
 |---|---|---|
 | 01 Buffer | Official docs rechecked | Apply new DMs beta, roles, views and GraphQL/MCP rows; verify parity per actor. |
 | 02 Typefully | Official docs rechecked | Exact planned vs scheduled transitions and per-social-set rules. |
@@ -231,4 +231,6 @@ The homepage now separates the post preview from WhatsApp messaging. Network sho
 
 Before, the Platforms page listed 19 account types and search missed 18 that were already in Accounts. It now lists all 37 in the same accessible directory: 18 existing homepage post previews, WhatsApp messaging, seven additional server routes, and eleven entries without scheduled posting. Search, filters and keyboard reset share one control set; the list remains readable without JavaScript. Accounts is the same canonical handoff. A fast-gate check compares all names against both app and backend catalogs so future releases cannot silently drift. The Home link no longer promises only 19 destinations.
 
-Listmonk creates a campaign draft, not a send. The website explains that the optional Hashnode API route [requires Pro](https://hashnode.com/changelog/2026-05-13-graphql-api-paid-access) and offers manual posting; the in-app price metadata remains a separate open correction. Lemmy is qualified to compatible API v3 instances. No connection or send was attempted. Approved logo, design tokens, Calendar, app account registry and backend behavior are unchanged.
+Listmonk creates a campaign draft, not a send. The website explains that the optional Hashnode API route [requires Pro](https://hashnode.com/changelog/2026-05-13-graphql-api-paid-access) and offers manual posting; r239 also corrects the in-app, API and public counter copy. Lemmy is qualified to compatible API v3 instances. No connection or send was attempted. Approved logo, design tokens, Calendar, app account registry and backend behavior are unchanged.
+
+The no-JavaScript directory keeps its setup link usable with standard keyboard navigation, without JS-generated preview controls. No Hashnode credentials, checkout, or delivery were exercised.

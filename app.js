@@ -283,8 +283,8 @@ const PLATFORM_DEFS=[
   "who": "pixel2tech.hashnode.dev",
   "handle": "Hashnode",
   "color": "#2962ff",
-  "hint": "Connect directly at $0/mo via Hashnode GraphQL API with your Personal Access Token and Publication ID.",
-  "mcp": "Direct API ($0)"
+  "hint": "Publish manually, or connect via GraphQL with Hashnode Pro on your publication, a personal access token and the publication ID.",
+  "mcp": "Direct API (Pro required)"
  },
  {
   "name": "Listmonk",

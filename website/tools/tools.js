@@ -591,7 +591,7 @@
     { id: "mewe", name: "MeWe", mono: "MW", limit: 63206, category: "community", note: "63,206 characters for timeline or group posts." },
     { id: "wordpress", name: "WordPress", mono: "WP", limit: 70000, category: "longform", note: "70,000 HTML body via REST API v2 ($0 direct)." },
     { id: "devto", name: "Dev.to", mono: "DV", limit: 70000, category: "longform", note: "70,000 Markdown article · up to 4 tags ($0 direct)." },
-    { id: "hashnode", name: "Hashnode", mono: "HN", limit: 70000, category: "longform", note: "70,000 Markdown article via GraphQL ($0 direct)." },
+    { id: "hashnode", name: "Hashnode", mono: "HN", limit: 70000, category: "longform", note: "70,000 characters for a Markdown article in the counter. Hashnode Pro is required for API publishing; manual posting is separate." },
     { id: "listmonk", name: "Listmonk", mono: "LN", limit: 70000, category: "longform", note: "70,000 HTML newsletter draft ($0 direct)." },
     { id: "medium", name: "Medium", mono: "MD", limit: 70000, category: "longform", note: "70,000 Markdown story · manual / RSS handoff." },
     { id: "nostr", name: "Nostr", mono: "NO", limit: 100000, category: "longform", note: "100,000 chars NIP-01 relay note ($0 direct)." },

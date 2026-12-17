@@ -88,7 +88,7 @@ function jsonResponse(body, { status = 200, headers = {} } = {}) {
 // 1. Capabilities Matrix & Platform Normalization
 // ============================================================================
 
-test('DIRECT_PUBLISH_CAPABILITIES exposes 11 zero-audit $0 adapters and honest manual/BYO boundaries', () => {
+test('DIRECT_PUBLISH_CAPABILITIES exposes 11 direct adapters and honest cost and manual limits', () => {
   assert.deepEqual(SUPPORTED_DIRECT_PLATFORMS, [
     'bluesky',
     'mastodon',
@@ -111,7 +111,7 @@ test('DIRECT_PUBLISH_CAPABILITIES exposes 11 zero-audit $0 adapters and honest m
     assert.equal(cap.supported, true);
     assert.equal(cap.mode, 'direct');
     assert.equal(cap.tier, 'tier1_zero_audit');
-    assert.equal(cap.cost, '$0/mo');
+    assert.equal(cap.cost, slug === 'hashnode' ? 'Hashnode Pro required' : '$0/mo');
     assert.equal(cap.requiresAppReview, false);
   }
 
