@@ -245,6 +245,7 @@
   // ---------- 1. Agency Client Groups (PZ-110) ----------
 
   async function loadCustomers() {
+    const before = activeCustomerId;
     if (isSignedIn() && hooks()?.beFetch) {
       try {
         const res = await hooks().beFetch("/api/customers" + wsQuery());
@@ -255,7 +256,7 @@
         }
         renderClientGroupsSidebar();
         renderCalendarClientFilter();
-        applyClientFiltersToDom();
+        hooks()?.refreshClientPlanner?.(before !== activeCustomerId);
         window.dispatchEvent(new CustomEvent("omni:customers-changed"));
         return customers;
       } catch {
@@ -269,42 +270,41 @@
     }
     renderClientGroupsSidebar();
     renderCalendarClientFilter();
-    applyClientFiltersToDom();
+    hooks()?.refreshClientPlanner?.(before !== activeCustomerId);
     window.dispatchEvent(new CustomEvent("omni:customers-changed"));
     return customers;
   }
 
   function setActiveCustomerId(id) {
     const next = String(id || "");
+    const changed = activeCustomerId !== next;
     activeCustomerId = next;
     renderClientGroupsSidebar();
     renderCalendarClientFilter();
-    applyClientFiltersToDom();
-    if (extView === "day") renderDayView();
-    if (extView === "list") renderListView();
+    if (changed) hooks()?.refreshClientPlanner?.(true);
     window.dispatchEvent(new CustomEvent("omni:customer-filter-changed", { detail: { customerId: activeCustomerId } }));
   }
 
   function matchesClientGroup(post) {
     if (!activeCustomerId) return true;
-    if (!post) return false;
-    if (String(post.customer_id || "") === activeCustomerId) return true;
-    // Also match via connected direct channel assigned to this client group
-    const conns = cc()?.getDirectConnections?.() || [];
-    const postSlug = cc()?.resolveSlug?.(post.platform) || "";
-    return conns.some(
-      (c) =>
-        String(c.customer_id || "") === activeCustomerId &&
-        cc()?.resolveSlug?.(c.platform) === postSlug &&
-        (!post.account || String(c.handle || "").toLowerCase() === String(post.account || "").toLowerCase())
+    const group = customerById(activeCustomerId);
+    if (!group || !post || String(post.workspace_id || "") !== String(group.workspace_id || "")) return false;
+    const explicit = String(post.customer_id || "");
+    if (explicit) return explicit === activeCustomerId;
+    const account = String(post.account || "").trim().toLowerCase().replace(/^@+/, "");
+    const postSlug = cc()?.resolveSlug?.(post.platform);
+    if (!account || !postSlug) return false;
+    const matching = (cc()?.getDirectConnections?.() || []).filter((c) =>
+      c.status !== "disconnected" &&
+      String(c.workspace_id || "") === String(post.workspace_id || "") &&
+      cc()?.resolveSlug?.(c.platform) === postSlug &&
+      String(c.handle || "").trim().toLowerCase().replace(/^@+/, "") === account
     );
+    return matching.length === 1 && String(matching[0].customer_id || "") === activeCustomerId;
   }
 
   function matchesCalendarFilters(post) {
-    if (!post) return false;
-    const wf = document.getElementById("cal-workspace")?.value || "";
-    const wsOk = !wf || (wf === "personal" ? !post.workspace_id : String(post.workspace_id) === wf);
-    return wsOk && matchesClientGroup(post);
+    return Boolean(post && hooks()?.calendarPostVisible?.(post));
   }
 
   function renderClientGroupsSidebar() {
@@ -408,10 +408,11 @@
                   }
                   customers = customers.filter((c) => c.id !== cust.id);
                   safeLocalWrite(CUSTOMERS_LOCAL_KEY, customers);
-                  if (activeCustomerId === cust.id) activeCustomerId = "";
+                  const cleared = activeCustomerId === cust.id;
+                  if (cleared) activeCustomerId = "";
                   renderClientGroupsSidebar();
                   renderCalendarClientFilter();
-                  applyClientFiltersToDom();
+                  hooks()?.refreshClientPlanner?.(cleared);
                   window.dispatchEvent(new CustomEvent("omni:customers-changed"));
                   paintList();
                   notify(`Deleted client group "${cust.name}".`);
@@ -533,7 +534,7 @@
             notesInp.value = "";
             renderClientGroupsSidebar();
             renderCalendarClientFilter();
-            applyClientFiltersToDom();
+            hooks()?.refreshClientPlanner?.();
             window.dispatchEvent(new CustomEvent("omni:customers-changed"));
             paintList();
           } catch (err) {
@@ -562,9 +563,17 @@
       sel.replaceChildren(frag);
       sel.value = activeCustomerId || "";
     }
+    renderQueueClientBanner();
+  }
+
+  function renderQueueClientBanner() {
     const queueBanner = document.getElementById("au-queue-client-banner");
     if (queueBanner) {
-      const activeCust = customerById(activeCustomerId);
+      const activeCust = document.getElementById("s-queue")?.classList.contains("queue-focused-post")
+        ? null : customerById(activeCustomerId);
+      const key = activeCust ? JSON.stringify([activeCust.id, activeCust.name, activeCust.colorKey]) : "";
+      if (queueBanner.dataset.clientKey === key) return;
+      queueBanner.dataset.clientKey = key;
       queueBanner.hidden = !activeCust;
       if (activeCust) {
         const frag = document.createDocumentFragment();
@@ -581,25 +590,6 @@
         queueBanner.replaceChildren();
       }
     }
-  }
-
-  function applyClientFiltersToDom() {
-    const allPosts = hooks()?.getPosts?.() || [];
-    const byId = new Map(allPosts.map((p) => [String(p.id), p]));
-
-    // Filter Queue items via class without modifying app.js renderPosts
-    document.querySelectorAll("#posts .item[data-post-id]").forEach((row) => {
-      const p = byId.get(row.dataset.postId);
-      const hidden = Boolean(activeCustomerId && p && !matchesClientGroup(p));
-      row.classList.toggle("is-client-filtered-out", hidden);
-    });
-
-    // Filter Month/Week calendar chips via class without touching Month/Week layout geometry
-    document.querySelectorAll("#cal .chip.day-post[data-post-id]").forEach((chip) => {
-      const p = byId.get(chip.dataset.postId);
-      const hidden = Boolean(activeCustomerId && p && !matchesClientGroup(p));
-      chip.classList.toggle("is-client-filtered-out", hidden);
-    });
   }
 
   // ---------- 2. Team Calendar Drag-Drop Reschedule & Published-Post Safeguard (PZ-044) ----------
@@ -702,9 +692,6 @@
       cal.querySelectorAll(".chip.day-post[data-post-id]").forEach((chip) => {
         const p = byId.get(chip.dataset.postId);
         if (!p) return;
-
-        // Client group filter class
-        chip.classList.toggle("is-client-filtered-out", Boolean(activeCustomerId && !matchesClientGroup(p)));
 
         // Published-post safeguard (PZ-044)
         if (p.status === "posted") {
@@ -1140,10 +1127,7 @@
 
     const allPosts = (hooks()?.getPosts?.() || []).filter((p) => matchesCalendarFilters(p));
     const q = listSearch.trim().toLowerCase();
-    const platform = document.getElementById("cal-platform")?.value || "";
-    const status = document.getElementById("cal-status")?.value || "";
     const filtered = allPosts.filter((p) => {
-      if ((platform && p.platform !== platform) || (status && p.status !== status)) return false;
       if (q) {
         const hay = [p.platform, p.account, p.text, hooks()?.effectiveVariant?.(p), p.date, customerById(p.customer_id)?.name || ""]
           .join(" ")
@@ -1387,9 +1371,6 @@
       banner.hidden = true;
       postsList.before(banner);
 
-      if (typeof MutationObserver === "function") {
-        new MutationObserver(() => applyClientFiltersToDom()).observe(postsList, { childList: true });
-      }
     }
 
     renderClientGroupsSidebar();
@@ -2587,6 +2568,8 @@
     loadCustomers,
     getCustomers: () => customers.map((c) => ({ ...c })),
     getActiveCustomerId: () => activeCustomerId,
+    matchesClientGroup,
+    renderQueueClientBanner,
     setActiveCustomerId,
     openClientGroupsModal,
     setCalendarView: setExtendedView,
@@ -2598,7 +2581,6 @@
     loadShortLinks,
     refreshViews: () => {
       enhanceNativeCalendarDrag();
-      applyClientFiltersToDom();
       if (extView === "day") renderDayView();
       if (extView === "list") renderListView();
     },

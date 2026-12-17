@@ -72,3 +72,7 @@ Calendar List now stays selected after reload in the same tab, without keeping t
 ### Exact Planner and account handoffs
 
 Calendar → Queue now carries the same date, workspace, platform and status shown in the calendar. These filters survive history navigation and reload; New post remains a Draft with the exact intended date and workspace. Saving a Personal draft offers Open in Queue for that exact row. Returning to a connection detail from another workspace now shows the current directory instead of quietly substituting a same-named account. See `qa_planner_exact_handoffs.py` and `qa_connection_history_workspace.py` for isolated browser coverage.
+
+### Client-group counts and Queue results
+
+Client-group scope now applies before counts and pagination, not by hiding already-rendered rows. In a synthetic day with 205 posts from another group, the Calendar used to report 211 scheduled even with six matching drafts. Now Month, Week, Day, List, and the scoped Queue agree on six; platform and status also apply in Day. Queue drops selected posts when the client group changes, and an exact saved-draft receipt is not hidden by that filter. The group choice remains in the open tab only. Verified in Chromium at 320, 390, and 1440px using fictional local posts, with no provider traffic or post writes. Actual connected customer workspaces and provider delivery are not verified by this check.

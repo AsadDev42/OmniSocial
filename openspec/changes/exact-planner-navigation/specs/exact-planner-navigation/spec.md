@@ -20,3 +20,14 @@ A connection detail history entry SHALL render the exact account only in its ori
 #### Scenario: Back after switching workspaces
 - **WHEN** history returns to a connection detail that was opened in a different workspace
 - **THEN** the current workspace stays selected and its normal Connections list appears
+
+### Requirement: Count only matching client-group posts
+The current client group SHALL constrain all four Calendar views and the Queue before counting, pagination or selection. An explicit post assignment SHALL win over channel inference. Inference SHALL require an unambiguous matching account in the same workspace. An exact saved-post receipt SHALL stay independent of the active list filter.
+
+#### Scenario: Open a populated day under a client filter
+- **WHEN** other groups fill the day or the first page of Queue
+- **THEN** the selected group's posts are visible and the counts match the eligible rows
+
+#### Scenario: Switch groups with a Queue selection
+- **WHEN** a user changes or clears the active client group
+- **THEN** stale bulk selections do not carry over to the new group

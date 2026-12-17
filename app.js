@@ -2664,20 +2664,23 @@ function prioritizeLocalDraft(id,key){
 }
 // A caption or status filter may hide a selection, but a reassigned post
 // must not travel with it across an exact account boundary.
+function plannerClientId(){return window.OmniAutomationsUI?.getActiveCustomerId?.()||"";}
+function plannerClientMatches(post){return window.OmniAutomationsUI?.matchesClientGroup?.(post)!==false;}
 function queueBulkSelection(){
+  const client=queueEntryPostId?"":plannerClientId();
   const account=document.getElementById("q-account")?.value||"";
   const platform=document.getElementById("q-platform")?.value||"";
   const workspace=queueDate&&queueEntryWorkspace!==null?queueEntryWorkspace:(document.getElementById("q-workspace")?.value||"");
-  const rows=posts.filter(p=>selectedPosts.has(p.id)&&(!account||(queueAccountKey(p)===account
+  const rows=posts.filter(p=>selectedPosts.has(p.id)&&(!client||plannerClientMatches(p))&&(!account||(queueAccountKey(p)===account
     &&(!platform||p.platform===platform)&&(!workspace||
       (workspace==="personal"?!p.workspace_id:String(p.workspace_id)===workspace)))));
-  if(account&&rows.length!==selectedPosts.size){
+  if((account||client)&&rows.length!==selectedPosts.size){
     selectedPosts.clear();
     rows.forEach(p=>selectedPosts.add(p.id));
     renderBulkBar();
   }
   // Exclude large media from the confirmation snapshot.
-  const scope=JSON.stringify([account,platform,workspace,rows.map(p=>[p.id,p.workspace_id,p.server_id,p.platform,p.account])]);
+  const scope=JSON.stringify([account,platform,workspace,client,rows.map(p=>[p.id,p.workspace_id,p.server_id,p.platform,p.account])]);
   return {rows,scope};
 }
 function renderQueueAccountFilter(rows){
@@ -2715,6 +2718,7 @@ function renderQueueAccountFilter(rows){
 }
 function renderPosts(){
   document.getElementById("s-queue").classList.toggle("queue-focused-post",!!queueEntryPostId);
+  window.OmniAutomationsUI?.renderQueueClientBanner?.();
   if(queueEntryPostId){renderFocusedQueuePost();return;}
   const q=searchFold((document.getElementById("q-search").value||"").trim()); /* Cycle 26 (682) */
   const qAccount=q.replace(/^@+/,""); /* Cycle 23 (615) + Cycle 24 (640): sirf @ likhne par saari posts nahi atin */
@@ -2737,13 +2741,14 @@ function renderPosts(){
   // Cycle 10 (284): filter select ke dobara banne ke baad parho, warna
   // ghayab workspace ka purana filter khali list dikhata rehta tha
   const wf=queueDate&&queueEntryWorkspace!==null?queueEntryWorkspace:(wsSel?.value||"");
-  const scope=list.filter(p=>(!pf||p.platform===pf)&&(!wf||
+  const client=plannerClientId();
+  const scope=list.filter(p=>(!client||plannerClientMatches(p))&&(!pf||p.platform===pf)&&(!wf||
     (wf==="personal"?!p.workspace_id:String(p.workspace_id)===wf)));
   const accountFilter=renderQueueAccountFilter(scope);
   const firstLocalDraft=accountFilter&&accountFilter!=="none"&&!queueDate&&personalBrowserMutationScope()
     ? scope.reduce((first,p)=>priorityDraftFor(p,accountFilter)&&(!first||compareManualPosts(p,first)<0)?p:first,null):null;
   const renderQueuePost=p=>postHTML(p,true,!!firstLocalDraft&&firstLocalDraft.id!==p.id&&priorityDraftFor(p,accountFilter));
-  if(accountFilter&&selectedPosts.size)queueBulkSelection();
+  if((accountFilter||client)&&selectedPosts.size)queueBulkSelection();
   renderAssigneeFilter(wf);
   const af=(document.getElementById("q-assignee")||{}).value||"";
   const dateBtn=document.getElementById("q-date-clear");
@@ -2758,7 +2763,7 @@ function renderPosts(){
   const newPost=document.querySelector('#s-queue [data-act="openNewPost"]');
   if(queueDate)newPost.setAttribute("aria-describedby",dayContext.id);
   else newPost.removeAttribute("aria-describedby");
-  const queueSig=JSON.stringify([q,f,pf,sort,wf,accountFilter,af,queueDate,recycleOnly]);
+  const queueSig=JSON.stringify([q,f,pf,sort,wf,accountFilter,af,queueDate,recycleOnly,client]);
   if(queueSig!==queueShowSig){queueShowSig=queueSig;queueShowLimit=200;} /* Cycle 33 (829) */
   // Cycle 35 (874): har post ke saaray field aik dafa fold hotay
   // hain, har field alag nahi; 5,000 posts par search sust thi.
@@ -2813,7 +2818,7 @@ function renderPosts(){
     document.getElementById("posts").innerHTML=shownList.map(renderQueuePost).join("")+moreHtml; /* Cycle 33 (829) */
   }
   lastVisiblePostIds=new Set(shownList.map(p=>p.id)); /* Cycle 33 (829) */
-  const activeFilters=[q,f,pf,wf,accountFilter,af,queueDate,recycleOnly].filter(Boolean).length;
+  const activeFilters=[q,f,pf,wf,accountFilter,af,queueDate,recycleOnly,client].filter(Boolean).length;
   const filterButton=document.getElementById("q-filter-toggle");
   filterButton.textContent=activeFilters?`Filters (${activeFilters})`:"Filters";
   const clear=queueSummaryButton("q-clear-filters","Clear search and filters","ghost small","clearQueueFilters");
@@ -4986,7 +4991,8 @@ function toggleCalBestTimes(){
 function clearCalFilters(){
   const pf=document.getElementById("cal-platform");if(pf)pf.value="";
   const sf=document.getElementById("cal-status");if(sf)sf.value="";
-  renderCal();
+  if(plannerClientId())window.OmniAutomationsUI.setActiveCustomerId("");
+  else renderCal();
 }
 function calBestHintFor(ds){
   if(!calBestTimes||ds<karachiDate())return null;
@@ -5100,7 +5106,7 @@ function renderCalMeta(visibleDates){
     const counts={ready:0,review:0,draft:0,posted:0};
     inView.forEach(p=>{if(Object.hasOwn(counts,p.status))counts[p.status]++;});
     const undatedCount=posts.filter(p=>!p.date&&calVisible(p)).length;
-    const hasFilter=Boolean((document.getElementById("cal-platform")||{}).value||(document.getElementById("cal-status")||{}).value);
+    const hasFilter=Boolean(plannerClientId()||(document.getElementById("cal-platform")||{}).value||(document.getElementById("cal-status")||{}).value);
     const parts=[
       `<strong>${plural(inView.length,"scheduled post","scheduled posts")}</strong>`,
       counts.ready?`<span class="cal-sum-pill cal-state-ready">${counts.ready} Ready</span>`:"",
@@ -5134,7 +5140,7 @@ function calVisible(p){
   const pf=(document.getElementById("cal-platform")||{}).value||"";
   const sf=(document.getElementById("cal-status")||{}).value||"";
   return (!wf||(wf==="personal"?!p.workspace_id:String(p.workspace_id)===wf))
-    &&(!pf||p.platform===pf)&&(!sf||p.status===sf);
+    &&(!pf||p.platform===pf)&&(!sf||p.status===sf)&&plannerClientMatches(p);
 }
 const canDragCalendarPost=p=>!!p&&!p.workspace_id&&!p.server_id&&p.status!=="posted";
 function calCell(ds,d,extra){
@@ -11765,7 +11771,7 @@ function clearSelect(){selectedPosts.clear();renderPosts();focusQueueSelection()
 function clearQueueFilters(render=true){saveAssigneeFilter("");queueDate="";queueEntryWorkspace=null;document.getElementById("q-search").value="";recycleOnly=false;const qa=document.getElementById("q-assignee");if(qa)qa.value="";const rb=document.getElementById("q-recycle-btn");if(rb)rb.setAttribute("aria-pressed","false");const qw=document.getElementById("q-workspace");if(qw)qw.value="";
   const account=document.getElementById("q-account");
   if(account?.value){account.value="";selectedPosts.clear();}
-  document.getElementById("q-filter").value="";document.getElementById("q-platform").value="";if(render){saveQueueEntry();renderPosts();}}
+  document.getElementById("q-filter").value="";document.getElementById("q-platform").value="";if(render){saveQueueEntry();if(plannerClientId())window.OmniAutomationsUI.setActiveCustomerId("");else renderPosts();}}
 let bulkPostedPending=false;
 function bulkPostBlock(p){
   if(!isLocalPersonalPost(p))return "team or synced posts";
@@ -13244,6 +13250,12 @@ async function applyTryIt(){
     reloadTeamPosts:()=>mergeTeamPosts(),
     renderPosts:()=>renderPosts(),
     renderCal:()=>renderCal(),
+    calendarPostVisible:calVisible,
+    refreshClientPlanner:(selectionChanged=false)=>{
+      if(selectionChanged)selectedPosts.clear();
+      if(currentSection==="calendar")renderCal();
+      if(currentSection==="queue")renderPosts();
+    },
     renderDash:()=>renderDash(),
     renderAccounts:()=>renderAccounts(),
     savePersonalPosts:()=>store.set("sm-posts",posts),
