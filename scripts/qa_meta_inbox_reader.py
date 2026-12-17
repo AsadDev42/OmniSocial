@@ -25,9 +25,11 @@ FIXTURE = r"""() => {
       }
       if (path.includes('/accounts/6/')) {
         const ig = {workspace_id:1,connection_id:6,platform:"Instagram",mode:"instagram_login"};
-        if (path.includes("/messages")) return {...ig,conversation_id:"ig-thread",next_cursor:null,history_limit:20,
+        const igThread = "ig_" + "t".repeat(177);
+        if (window.blockIg) throw Object.assign(Error("Fixture Instagram permissions"), {status:409,code:"META_SETUP_REQUIRED"});
+        if (path.includes("/messages")) return {...ig,conversation_id:igThread,next_cursor:null,history_limit:20,
           messages:[{id:"ig-message-1",text:"Instagram native test message",sender_label:"Fictional IG sender",direction:"incoming",created_at:"2026-10-02T13:00:00Z"}]};
-        return {...ig,next_cursor:null,conversations:[{id:"ig-thread",label:"Instagram fixture thread",thread_ref:"v1.ig.thread"}]};
+        return {...ig,next_cursor:null,conversations:[{id:igThread,label:"Instagram fixture thread",thread_ref:"v1.ig.thread"}]};
       }
       if (path.includes("/conversations/")) {
         if (window.blockMessage) throw Object.assign(Error("Hidden upstream error"),{status:403});
@@ -82,7 +84,11 @@ with sync_playwright() as pw:
         expect(page.get_by_role("button",name="Log message")).to_be_visible()
         page.evaluate("fixtureWorkspace=1;dispatchEvent(new Event('omni:inbox-context-change'));window.holdMessage=false")
         page.get_by_role("button",name="Check workspace connections").click()
+        page.evaluate("window.blockIg=true")
         page.get_by_label("Connected receiving account",exact=True).select_option("6")
+        expect(page.get_by_text("Reconnect with Instagram Login",exact=False)).to_be_visible(timeout=3000)
+        page.evaluate("window.blockIg=false")
+        page.get_by_role("button",name="Refresh conversations").click()
         page.get_by_role("button",name="Instagram fixture thread",exact=True).click()
         expect(page.get_by_text("Instagram native test message",exact=True)).to_be_visible()
         expect(page.get_by_text("Instagram only returns details",exact=False)).to_be_visible()

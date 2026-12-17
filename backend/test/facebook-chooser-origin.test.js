@@ -32,6 +32,13 @@ test('Facebook manager chooser uses exact cross-origin routes and explicit Messe
     assert.equal((await preflight('/api/oauth/connect/facebook/'+path,'DELETE')).status,405);
   }
   for (const method of ['GET','POST']) assert.equal((await preflight('/api/oauth-apps/byok',method)).status,204);
+  for (const provider of ['instagram','instagram-standalone']) {
+    const start = '/api/oauth/connect/'+provider+'/start';
+    assert.equal((await preflight(start)).status,204);
+    assert.equal((await preflight(start,'GET')).status,405);
+    assert.equal((await preflight(start,'POST','https://not-listed.invalid')).status,403);
+  }
+  assert.equal((await preflight('/api/oauth/connect/instagram-standalone/pages/preview')).status,404);
   assert.equal((await preflight('/api/oauth/connect/facebook/pages/preview','POST','https://not-listed.invalid')).status,403);
   assert.equal((await preflight('/api/oauth/connect/not-facebook/pages/preview')).status,404);
   const auth = await fetch(base+'/api/auth/register',{

@@ -1153,6 +1153,7 @@ function createApp(db, options = {}) {
         [/^\/api\/workspaces\/[^/]+\/(?:leave|invite|accept)$/, ['POST']],
         [/^\/api\/workspaces\/[^/]+\/members$/, ['GET']],
         [/^\/api\/oauth\/connect\/(?:facebook|facebook[-_]page)\/(?:start|pages(?:\/preview)?)$/, ['POST']],
+        [/^\/api\/oauth\/connect\/(?:instagram|instagram-standalone)\/start$/, ['POST']],
         [/^\/api\/oauth-apps\/byok$/, ['GET', 'POST']],
         [/^\/api\/workspaces\/[^/]+\/members\/[^/]+$/, ['PUT', 'DELETE']],
         [/^\/api\/workspaces\/[1-9]\d{0,14}\/invitations\/[1-9]\d{0,14}$/, ['DELETE']],

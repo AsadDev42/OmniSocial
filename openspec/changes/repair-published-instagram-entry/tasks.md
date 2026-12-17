@@ -1,0 +1,3 @@
+- [x] Reproduce the hosted-origin preflight failure and validate exact origins and methods.
+- [x] Exercise a 180-character thread identity and provider-specific recovery with synthetic browser responses.
+- [ ] Verify real hosted OAuth and refresh separately under an authorized test account.

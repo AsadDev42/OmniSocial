@@ -24,7 +24,7 @@ with sync_playwright() as pw:
    if p.is_dir():p/="index.html"
    return r.fulfill(path=p) if p.is_file() else r.fulfill(status=404)
   c.route("**/*",route);p=c.new_page();p.goto(base+"website/")
-  p.locator("main").get_by_role("link",name="Compare",exact=False).click()
+  p.locator('main a[href="compare.html"]').click()
   p.wait_for_url(target)
   expect(p.get_by_role("heading",name="Compare social media tools")).to_be_visible()
   expect(p.locator('link[rel=canonical]')).to_have_attribute("href",target)

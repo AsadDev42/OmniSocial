@@ -90,11 +90,15 @@
     }
     return true;
   }
-  function errorCopy(error, generic) {
+  function errorCopy(error, generic, mode = null) {
     if (error?.status === 401) return "Sign in again to view connected messages.";
     if (error?.status === 403) return "You don’t have access to read messages in this workspace.";
-    if (error?.code === "META_SETUP_REQUIRED") return "Reconnect this Page with a Page token and Messenger permissions before reading.";
-    if (error?.code === "META_CONNECTION_CHANGED") return "This Page connection changed. Check workspace connections again.";
+    if (error?.code === "META_SETUP_REQUIRED") return mode === "instagram_login"
+      ? "Reconnect with Instagram Login and grant access to read messages."
+      : "Reconnect this Page with a Page token and Messenger permissions before reading.";
+    if (error?.code === "META_CONNECTION_CHANGED") return mode === "instagram_login"
+      ? "This Instagram connection changed. Check workspace connections again."
+      : "This Page connection changed. Check workspace connections again.";
     if (error?.code === "META_REFERENCE_STALE") return "Refresh conversations and open the thread again.";
     if (error?.status === 404) return "This connection or conversation is unavailable. Check workspace connections again.";
     if (error?.status === 429) return "The message provider is limiting requests. Try again later.";
@@ -198,14 +202,14 @@
         throw Error("Invalid conversation result");
       for (const row of data.conversations) {
         const ref = cursor(row?.thread_ref);
-        const key = plain(row?.id, 160);
+        const key = typeof row?.id === "string" && /^[A-Za-z0-9_-][A-Za-z0-9._=-]{0,239}$/.test(row.id) ? row.id : "";
         if (key && ref) convRows.set(key, { id: key, ref, label: plain(row.label), updated: plain(row.updated_at, 35) });
       }
       convNext = cursor(data.next_cursor);
       showConversations();
       status.textContent = convRows.size ? "Open a conversation to read its messages." : "No conversations returned for this account.";
     } catch (e) {
-      if (resultCurrent(version, ctx)) status.textContent = errorCopy(e, "Couldn’t load conversations. Your manual records were not changed.");
+      if (resultCurrent(version, ctx)) status.textContent = errorCopy(e, "Couldn’t load conversations. Your manual records were not changed.", mode);
     } finally {
       if (resultCurrent(version, ctx)) refresh.disabled = olderConversations.disabled = false;
     }
@@ -249,7 +253,7 @@
           : "Read-only. Reply in the original account.")
         : "No messages returned in this conversation.";
     } catch (e) {
-      if (resultCurrent(version, ctx)) threadStatus.textContent = errorCopy(e, "Couldn’t load messages. Reopen this conversation to retry.");
+      if (resultCurrent(version, ctx)) threadStatus.textContent = errorCopy(e, "Couldn’t load messages. Reopen this conversation to retry.", mode);
     } finally {
       if (resultCurrent(version, ctx)) olderMessages.disabled = false;
     }
