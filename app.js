@@ -5935,26 +5935,53 @@ function cleanWaUrl(v){
 }
 function waUrl(){return cleanWaUrl(store.get("sm-whatsapp-url",""))||WA_DEFAULT_URL;}
 function paintWaStatus(text,facts,state="unavailable"){
-  const panel=document.querySelector(".wa-setup");if(panel)panel.dataset.waState=state;
+  const panel=document.querySelector(".wa-setup");
+  if(panel){
+    panel.dataset.waState=state;
+    panel.querySelector('[data-act="saveWhatsAppUrl"]').disabled=state==="checking";
+    panel.querySelector('[data-act="checkWhatsApp"]').disabled=state==="checking"||state==="unsaved";
+  }
   const action=document.getElementById("wa-open");
   const location=document.getElementById(state==="reachable"?"wa-ready-action":"wa-manual-action");
-  if(action&&location&&action.parentElement!==location)location.append(action);
+  if(action){
+    action.hidden=state==="unsaved";
+    if(location&&action.parentElement!==location)location.append(action);
+  }
   const st=document.getElementById("wa-status"),box=document.getElementById("wa-facts");
   if(st)st.textContent=text;
   if(box)box.innerHTML=(facts||[]).length?`<dl class="facts">${facts.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`:"";
 }
 let waCheckSeq=0;
-async function checkWhatsApp(btn){
+const waUrlField=document.getElementById("wa-url");
+function waServiceAddressEdited(){
+  const raw=waUrlField.value.trim();
+  return (raw?cleanWaUrl(raw):WA_DEFAULT_URL)!==waUrl();
+}
+function paintWaServiceAddressEdit(){
+  const state=document.querySelector(".wa-setup").dataset.waState;
+  if(waServiceAddressEdited()){
+    if(state!=="unsaved"){
+      waCheckSeq++;
+      paintWaStatus("Service URL changed. Choose Save and check to test this address.",null,"unsaved");
+    }
+  }else if(state==="unsaved"){
+    paintWaStatus("Saved service URL restored. Choose Check again to test it.",null,"unchecked");
+  }
+}
+waUrlField.addEventListener("input",paintWaServiceAddressEdit);
+waUrlField.addEventListener("change",paintWaServiceAddressEdit);
+async function checkWhatsApp(){
+  if(waServiceAddressEdited()){paintWaServiceAddressEdit();return;}
   const base=waUrl(),seq=++waCheckSeq;
   const open=document.getElementById("wa-open");
   if(open){open.href=base+"/";open.textContent=WA_LOCAL_HOSTS.includes(new URL(base).hostname)?"Open local dashboard":"Open dashboard";}
   paintWaStatus("Checking…",null,"checking");
-  if(btn)btn.disabled=true;
   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),5000);
   try{
     const r=await fetch(base+"/ready",{signal:ctl.signal,cache:"no-store"});
     const d=await r.json().catch(()=>null);
     if(seq!==waCheckSeq)return;
+    if(waServiceAddressEdited()){paintWaServiceAddressEdit();return;}
     if(d?.service!=="whatsapp-automation-tool-api"||!["live","stub"].includes(d.mode)||!["ready","not_ready"].includes(d.status)){
       paintWaStatus("The address did not return a WhatsApp readiness response. Check the service base URL and try again.");
       return;
@@ -5974,21 +6001,22 @@ async function checkWhatsApp(btn){
        ["Reply approval","Check the reply approval settings in the companion dashboard."]].concat(warnings.map(w=>["Service warning",w.slice(0,200)])),"reachable");
   }catch(e){
     if(seq!==waCheckSeq)return;
+    if(waServiceAddressEdited()){paintWaServiceAddressEdit();return;}
     paintWaStatus("Service unavailable ("+base+"). Check the address and make sure the service is running, then try again.");
-  }finally{clearTimeout(timer);if(btn)btn.disabled=false;}
+  }finally{clearTimeout(timer);}
 }
-function saveWhatsAppUrl(btn){
+function saveWhatsAppUrl(){
   const el=document.getElementById("wa-url"),raw=el.value.trim(),clean=cleanWaUrl(raw);
   if(raw&&!clean){el.focus();return toast("Use an HTTPS base URL or local HTTP (localhost or 127.0.0.1), without a login, query or fragment.");}
   if(!store.set("sm-whatsapp-url",clean))return;
   el.value=clean||WA_DEFAULT_URL;
   toast(clean?"Service URL saved.":"Default service URL restored.");
-  return checkWhatsApp(btn);
+  return checkWhatsApp();
 }
 function renderWhatsApp(){
   const base=waUrl();
   const el=document.getElementById("wa-url");
-  if(el&&document.activeElement!==el)el.value=base;
+  if(el&&document.activeElement!==el&&document.querySelector(".wa-setup")?.dataset.waState!=="unsaved")el.value=base;
   const open=document.getElementById("wa-open");
   if(open){open.href=base+"/";open.textContent=WA_LOCAL_HOSTS.includes(new URL(base).hostname)?"Open local dashboard":"Open dashboard";}
 }

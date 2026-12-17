@@ -1,5 +1,11 @@
 # OmniSocial progress
 
+## Dec 18 — Exact WhatsApp setup and public review help
+
+- Editing the WhatsApp service address clears the old readiness result and link, preserves the pending address across a same-tab detour, and never silently checks the earlier service. [Fictional-address evidence](QA-WHATSAPP-EXACT-SETUP-ADDRESS.md); no live connection or send was tested.
+- The public Help Center now explains the existing private client link, anonymous feedback, exact Queue history and revoke flow. No provider, backend, logo or design-token change.
+
+
 ## Dec 18 — Read and retry exact client feedback
 
 - r263 (`6381b56`): guest caption notes and standard responses now appear in the exact authorized Queue history. Static Pages was verified; the new readback still needs the matching hosted backend.

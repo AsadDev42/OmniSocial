@@ -50,3 +50,8 @@ This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLU
 
 - r263 (`6381b56`): [guest inline note readback](QA-CLIENT-INLINE-REVIEW-HISTORY.md) matches the authorized link and original post version at 320/390/1440. Static Pages verification does not upgrade the backend used by hosted clients.
 - Follow-up: [keyboard recovery after a failed review read](QA-CLIENT-INLINE-REVIEW-HISTORY.md#keyboard-recovery-in-review-history) keeps the operator at the same link through retry and real loss of access in the disposable fixture. The hosted and independent acceptance gates in row 26 remain open.
+
+### Additional setup and help checks
+
+- [Exact WhatsApp service address](QA-WHATSAPP-EXACT-SETUP-ADDRESS.md): editing an address suppresses the old result; an Accounts detour and delayed response cannot reassign that result to the new address. This is local readiness only, not a connected account or send.
+- [Public client feedback guide](../../help.html#client-review): FAQ to Help to the exact Queue action, with existing connected-backend link creation, guest feedback and revoke tested on mobile and desktop using fictional data.

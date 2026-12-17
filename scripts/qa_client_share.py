@@ -37,10 +37,37 @@ with sync_playwright() as pw:
    out={'workspaces':[ws]} if path=='/api/workspaces' else {'workspace':ws,'role':'owner','members':[]} if path.endswith('/members') else {'posts':[post],'total':1} if path=='/api/posts' else {'connections':[],'queue':[]}
    return r.fulfill(json=out)
   def ctx():
-   c=b.new_context(viewport={'width':w,'height':930},service_workers='block');c.set_default_timeout(4500);c.route('**/*',route);return c
+   c=b.new_context(viewport={'width':w,'height':930},has_touch=w<700,service_workers='block',reduced_motion='reduce');c.set_default_timeout(10000);c.route('**/*',route);return c
   c=ctx();c.grant_permissions(['clipboard-read','clipboard-write'])
   c.add_init_script('localStorage.setItem("sm-backend",'+repr(json.dumps(dict(url=URL.rstrip('/'),token='owner-fixture',email='owner@example.invalid')))+');')
-  p=c.new_page();p.goto(URL+'#queue',wait_until='load')
+  p=c.new_page();p.goto(URL+'website/faq.html',wait_until='domcontentloaded')
+  def open_help_link(link):
+   expect(link).to_be_visible()
+   link.tap() if w<700 else link.press('Enter')
+  footer=p.locator('footer')
+  open_help_link(footer.get_by_role('link',name='Help center',exact=True))
+  expect(p).to_have_url(URL+'help.html')
+  topics=p.get_by_role('navigation',name='Other help topics')
+  topic=topics.get_by_role('link',name='Get client feedback',exact=True)
+  expect(topic).to_have_count(1)
+  assert topic.bounding_box()['height']>=44
+  open_help_link(topic)
+  expect(p).to_have_url(URL+'help.html#client-review')
+  expect(p.locator('#client-review')).to_be_in_viewport()
+  assert p.evaluate('document.documentElement.scrollWidth===innerWidth')
+  guide=p.get_by_role('region',name='Get feedback on a post')
+  setup=guide.get_by_role('link',name='Set up a connected workspace',exact=True)
+  open_help_link(setup)
+  expect(p).to_have_url(URL+'help.html#team-access')
+  expect(p.locator('#team-access')).to_be_in_viewport()
+  p.go_back()
+  expect(p).to_have_url(URL+'help.html#client-review')
+  terms=['More','Share with client','Copy link','Client share links','Refresh','Review history','Revoke']
+  assert guide.locator('strong').all_text_contents()==terms
+  expect(guide).to_contain_text('without signing in')
+  expect(guide).to_contain_text('does not change the Queue status, schedule or publish')
+  open_help_link(guide.get_by_role('link',name='Open Queue',exact=True))
+  expect(p).to_have_url(URL+'index.html#queue')
   expect(p.locator('#s-queue')).to_be_visible()
   item=p.locator('#posts .item').filter(has_text='Exact LinkedIn variant')
   item.get_by_role('button',name='More').click();item.get_by_role('menuitem',name='Share with client').click()
