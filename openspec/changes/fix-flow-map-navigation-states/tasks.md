@@ -11,10 +11,10 @@
 - [x] 2.4 Verify `npm test`, `workflow-gate --fast`, `qa_approved_identity.py`, and commit Chunk 2
 
 ## 3. Chunk 3 — One-Job-Per-Screen Cleanup
-- [ ] 3.1 Consolidate Compose UTM builder (`V-02`) and clean duplicate Compose/Library/Analytics jumps (`V-14`, `V-17`) safely within existing contract tests
-- [ ] 3.2 Consolidate the two stacked AI DM simulators in `#s-campaigns` into one unified Flow Simulator (`V-16`)
-- [ ] 3.3 Clarify single-home handoffs for Link-in-Bio (`#s-sites` ↔ `#s-library`, `V-10`) and CSV portability (`V-18`) without breaking existing storage/CSV tests
-- [ ] 3.4 Verify `npm test`, `workflow-gate --fast`, and commit Chunk 3
+- [x] 3.1 Consolidate Compose UTM builder (`V-02`) and clean duplicate Compose/Library/Analytics jumps (`V-14`, `V-17`) safely within existing contract tests
+- [x] 3.2 Consolidate the two stacked AI DM simulators in `#s-campaigns` into one unified Flow Simulator (`V-16`)
+- [x] 3.3 Clarify single-home handoffs for Link-in-Bio (`#s-sites` ↔ `#s-library`, `V-10`) and CSV portability (`V-18`) without breaking existing storage/CSV tests
+- [x] 3.4 Verify `npm test`, `workflow-gate --fast`, and commit Chunk 3
 
 ## 4. Chunk 4 — Four Mandatory States (`Empty`, `Loading`, `Error`, `Data`)
 - [ ] 4.1 Add explicit Empty, Loading (`aria-busy`), and Error (`role="alert"` + Retry) states to `whatsapp-inbox.js`

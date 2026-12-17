@@ -1439,7 +1439,23 @@
         : '<p class="hintline">Click <b>Save version</b> above to keep a local copy you can restore anytime</p>'}
     `;
     paintPreview();
+    mountLibrarySitesHandoff();
     window.OmniOverviewGrowth?.refresh();
+  }
+
+  function mountLibrarySitesHandoff() {
+    // FLOW-MAP V-10: Keep Library bio links intact for backup/copy, while linking clearly to Sites & Funnels as the visual Link-in-Bio home.
+    const copyBioBtn = $("copy-bio-btn");
+    if (!copyBioBtn || $("lib-open-sites-bio")) return;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "ghost";
+    btn.id = "lib-open-sites-bio";
+    btn.textContent = "Build visual page in Sites";
+    btn.addEventListener("click", () => {
+      if (typeof openSection === "function") openSection("sites");
+    });
+    copyBioBtn.after(btn);
   }
 
   window.OmniSites = {

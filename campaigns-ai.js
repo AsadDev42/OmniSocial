@@ -1182,9 +1182,10 @@
             </div>
           </div>
 
-          <div class="row mt3" aria-label="Quick 3-turn test steps">
+          <div class="row mt3" aria-label="Quick flow and playbook test steps">
             <button type="button" class="ghost small" id="flow-sim-t1">1. Trigger "${escH(firstKw)}"</button>
             <button type="button" class="ghost small" id="flow-sim-t2">2. Share email &amp; phone</button>
+            <button type="button" class="ghost small" id="flow-sim-faq">FAQ pricing test</button>
             <button type="button" class="ghost small" id="flow-sim-t3-stop">3a. Send STOP</button>
             <button type="button" class="ghost small" id="flow-sim-t3-esc">3b. Escalate urgent</button>
           </div>
@@ -1251,9 +1252,10 @@
         </div>
       </div>
 
-      <div class="mod-split">
-        <form class="mod-card" id="ai-config-form">
-          <div class="mod-card-head"><h2>DM playbook &amp; safety rules</h2></div>
+      <form class="mod-card" id="ai-config-form">
+          <div class="mod-card-head">
+            <div><h2>DM playbook &amp; safety rules</h2><p class="hintline">All opt-out, escalation, and FAQ rules below run live inside the Multi-turn flow test above.</p></div>
+          </div>
           <div class="mod-form-grid">
             <div><label class="flabel" for="ai-channel">Channel</label>
               <select id="ai-channel">${["Instagram DM", "WhatsApp Business", "Facebook Messenger", "LinkedIn DM"].map(c => `<option${aiConfig.channel === c ? " selected" : ""}>${escH(c)}</option>`).join("")}</select>
@@ -1279,24 +1281,7 @@
             <div><label class="flabel" for="ai-faq-ans">Approved reply</label><input id="ai-faq-ans" placeholder="Here are our latest case studies"></div>
           </div>
           <button type="button" class="ghost small mt3" id="ai-add-faq">Add FAQ entry</button>
-        </form>
-        <div class="mod-card">
-          <div class="mod-card-head">
-            <div><h2>DM reply sandbox</h2><p class="hintline">Test opt-out, escalation, and FAQ rules here without messaging any real customer</p></div>
-          </div>
-          <form id="ai-sandbox-form">
-            <label class="flabel" for="ai-test-msg">Test incoming DM</label>
-            <textarea id="ai-test-msg" placeholder="Try: 'What is your monthly pricing?', 'STOP', or 'I want a refund'"></textarea>
-            <div class="row mt3">
-              <button type="submit" class="btn">Test draft reply</button>
-              <button type="button" class="ghost small" id="ai-try-price">Try pricing DM</button>
-              <button type="button" class="ghost small" id="ai-try-stop">Try STOP opt-out</button>
-              <button type="button" class="ghost small" id="ai-try-esc">Try escalation</button>
-            </div>
-          </form>
-          <div id="ai-sandbox-out" role="region" aria-live="polite" aria-label="AI DM sandbox result"></div>
-        </div>
-      </div>
+      </form>
     `;
 
     paintPublicReplyHint();
@@ -1577,6 +1562,9 @@
     $("flow-sim-t2")?.addEventListener("click", () => {
       runFlowTurn("Sure, send it to qa@example.invalid or +1 555 010 0101");
     });
+    $("flow-sim-faq")?.addEventListener("click", () => {
+      runFlowTurn("Hi, what are your monthly pricing packages for reels?");
+    });
     $("flow-sim-t3-stop")?.addEventListener("click", () => {
       runFlowTurn("STOP");
     });
@@ -1664,59 +1652,6 @@
       })) return;
       renderAiDmPane(); toast("FAQ entry added");
     });
-
-    function paintSandboxResult(res, engineNote) {
-      $("ai-sandbox-out").innerHTML = `
-        <div class="sandbox-result">
-          <div class="meta"><span class="mod-badge ${res.badgeCls}">${escH(res.badge)}</span><span class="meta-text">${escH(aiConfig.channel)}${engineNote ? " · " + escH(engineNote) : ""}</span></div>
-          <p class="desc">${escH(res.reason)}</p>
-          ${res.reply ? `<div class="mod-card"><b>Suggested draft:</b><p class="sandbox-reply-text">${escH(res.reply)}</p></div>
-            <div class="row">
-              <button type="button" class="ghost small" id="ai-copy-reply">Copy draft</button>
-            </div>` : ""}
-        </div>
-      `;
-      $("ai-copy-reply")?.addEventListener("click", () => {
-        navigator.clipboard?.writeText(res.reply).then(() => toast("Draft copied")).catch(() => toast("Couldn't copy draft"));
-      });
-
-    }
-
-    async function runTest(sampleText) {
-      if (sampleText !== undefined) $("ai-test-msg").value = sampleText;
-      const incoming = $("ai-test-msg").value.trim();
-      if (!incoming) { $("ai-test-msg")?.focus(); return toast("Enter a test message first"); }
-      syncAiConfigFromForm();
-      syncLlmFromForm();
-      const reqId = ++sandboxReqSeq;
-      const resultPanel = $("ai-sandbox-out");
-      const res = evaluateDmSandbox(incoming);
-      const isGateHit = res.outcome === "blocked_optout" || res.outcome === "escalated";
-      paintSandboxResult(res, isGateHit ? "Model skipped by safety check" : "Local rules");
-
-      if (!isGateHit && (aiConfig.llm?.provider || "local") === "ollama") {
-        const draftRes = await requestProviderDraft({
-          incoming,
-          channel: aiConfig.channel,
-          contextNote: "Interactive DM sandbox",
-          baseReply: res.reply
-        });
-        if (reqId !== sandboxReqSeq || $("ai-sandbox-out") !== resultPanel) return;
-        paintSandboxResult(
-          {
-            ...res,
-            reason: draftRes.reason,
-            reply: draftRes.reply
-          },
-          draftRes.ok ? draftRes.providerLabel : "Ollama offline · Local fallback"
-        );
-      }
-    }
-
-    $("ai-sandbox-form").addEventListener("submit", e => { e.preventDefault(); runTest(); });
-    $("ai-try-price").addEventListener("click", () => runTest("Hi, what are your monthly pricing packages for reels?"));
-    $("ai-try-stop").addEventListener("click", () => runTest("STOP messaging me please"));
-    $("ai-try-esc").addEventListener("click", () => runTest("I am unhappy and want a refund from a manager"));
   }
 
   function getSafeMcpSettings() {
