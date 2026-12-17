@@ -1192,6 +1192,23 @@ function toast(msg,undoFn,actionLabel="Undo"){
     b.addEventListener("click",()=>{el.classList.remove("show","action");undoFn();});el.appendChild(b);}
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show","action"),undoFn?15000:2200);
 }
+// An actionable notice can cover keyboard focus during the saved-draft journey.
+function revealFocusBesideNotice(target,section){
+  const notice=document.getElementById("toast");
+  if(!notice.matches(".show.action"))return;
+  requestAnimationFrame(()=>{
+    if(document.activeElement!==target||!target.closest(section)||!notice.matches(".show.action"))return;
+    const box=target.getBoundingClientRect(),over=notice.getBoundingClientRect();
+    const focusGap=4;
+    if(box.right+focusGap>over.left&&box.left-focusGap<over.right&&
+       box.bottom+focusGap>over.top&&box.top-focusGap<over.bottom)
+      target.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"});
+  });
+}
+document.getElementById("posts").addEventListener("focusin",event=>{
+  const target=event.target;
+  if(target.matches(":focus-visible"))revealFocusBesideNotice(target,"#s-queue.active");
+});
 /* Cycle 7 (42): browser confirm/prompt ki jagah apna dialog.
    Esc ya bahar click = Cancel. Password wala prompt type=password. */
 let askResolve=null,askBeforeAccept=null;const askQueue=[];
@@ -3958,6 +3975,12 @@ function verifyCsvEdit(){
 }
 async function editPost(id,{fromCsvReview=false}={}){
   if(waitForDeviceAttachment())return;
+  const caption=document.getElementById("p-text");
+  const keyboardQueueEdit=document.activeElement?.matches('#s-queue.active #posts button[data-act="editPost"]:focus-visible');
+  const focusCaption=()=>{
+    caption.focus();
+    if(keyboardQueueEdit)revealFocusBesideNotice(caption,"#s-composer.active");
+  };
   let p=posts.find(x=>x.id===id);
   if(fromCsvReview){
     const issue=csvOpenIssue(p);
@@ -3967,7 +3990,7 @@ async function editPost(id,{fromCsvReview=false}={}){
   if(!canEditPost(p))return viewPost(p);
   if(editId===id){
     if(fromCsvReview&&csvEditBase===null)csvEditBase=JSON.stringify(p);
-    openSection("composer");document.getElementById("p-text").focus();return;
+    openSection("composer");focusCaption();return;
   }
   if(composerEditChanged()&&!(await askConfirm("Leave the post you are editing and open this one? Unsaved changes to the current post will be lost.",{safeDefault:true})))return;
   if(fromCsvReview){
@@ -4022,7 +4045,7 @@ async function editPost(id,{fromCsvReview=false}={}){
   syncPlatformPicker();paintTzHint();paintComposerReview();
   document.querySelector('[data-s="composer"]').click();updateCount();renderPreview();
   editBaseline=JSON.stringify(collectComposerDraft());
-  document.getElementById("p-text").focus();
+  focusCaption();
 }
 function dupPost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This post no longer exists.");
   if(validTeamVideoId(p.team_video_asset_id))return toast("Remove the private Team video before duplicating this draft.");

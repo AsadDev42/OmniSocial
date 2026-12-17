@@ -85,3 +85,5 @@ This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLU
 - [Two-profile Personal backup restore](QA-BACKUP-SINGLE-IMAGE-PROFILES.md): exact original in the source browser, recipient Cancel/restore and different queued drafts, explicit preview-only state in Compose, and delayed read isolation verified. Portable original storage and hosted recovery remain separate.
 
 - [Exact account CSV review](QA-CSV-ACCOUNT-SCOPE.md): mixed platform/timezone, duplicate and malformed rows, Cancel/retry, exact account warning and draft reload verified. Team, Google Sheets, editable mappings and provider imports are not covered.
+
+- [Keyboard-only first draft](QA-QUEUE-KEYBOARD-FOCUS-NOTICE.md): 48 accessibility-tree checks across four actual Chromium journeys, including narrow reflow and a separate pointer guard. No claim of native browser zoom or screen-reader acceptance.

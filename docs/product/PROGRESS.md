@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Keyboard focus stays visible after saving a draft
+
+- [Keyboard and reflow evidence](QA-QUEUE-KEYBOARD-FOCUS-NOTICE.md): a retained save receipt no longer covers focused Queue Edit or its Caption handoff in the tested viewport. No scroll without overlap or on pointer focus. Native 200% zoom and assistive-technology sessions remain to be verified.
+
 ## Dec 18 — CSV review identifies unavailable destination accounts
 
 - [Mixed-platform proof](QA-CSV-ACCOUNT-SCOPE.md): CSV review flags a named account unavailable on the exact row platform. The user can still save the supplied account and fields as a Personal draft; no account is substituted and nothing sends or schedules.
