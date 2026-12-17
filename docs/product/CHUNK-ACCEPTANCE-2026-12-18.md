@@ -93,3 +93,5 @@ This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLU
 - [Custom posts CSV mapping](QA-MAP-CUSTOM-POSTS-CSV.md): required/optional source choices, duplicate column rejection, retention of exact content/timing and Back/Forward no-write verified at three sizes. Team, cloud/Sheets and automatic third-party imports remain outside this result.
 
 - [Features to exact client feedback guide](QA-FEATURE-CLIENT-FEEDBACK.md), chunk 30: mobile touch and desktop keyboard reach the correct Help section and Queue; no client link created on a hosted service.
+
+- [Keyboard Search landing](QA-WORKSPACE-SEARCH-KEYBOARD.md), chunk 28: exact section/setup heading, unchanged entity actions and retained drafts; native assistive-technology acceptance remains separate.

@@ -12667,6 +12667,22 @@ const sectionSearchTerms={
   connect:"connections reconnect disconnect",
   team:"invite teammate members permissions",
 };
+function commandSection(name){
+  return {
+    run:()=>openSection(name),
+    runKeyboard:()=>{
+      openSection(name);
+      if(currentSection!==name)return;
+      const section=document.querySelector("#main > .section.active");
+      // These destinations already focus their specific landing after rendering.
+      if(!section||["s-connect","s-inbox"].includes(section.id))return;
+      const title=section.querySelector("h1");
+      if(!title?.getClientRects().length)return;
+      title.tabIndex=-1;
+      title.focus({preventScroll:true});
+    }
+  };
+}
 function cmdData(){
   const items=[];
   [["dashboard","Overview"],["composer","Compose a post"],["queue","Post queue"],["calendar","Calendar"],
@@ -12676,9 +12692,9 @@ function cmdData(){
    .forEach(([s,l])=>{
      const button=document.querySelector('#nav [data-s="'+s+'"]');
      const keywords=button?.querySelector(".shell-nav-label")?.textContent||button?.firstChild?.textContent;
-     items.push({label:l,keywords:[keywords,sectionSearchTerms[s]].join(" "),where:"Section",run:()=>openSection(s)});
+     items.push({label:l,keywords:[keywords,sectionSearchTerms[s]].join(" "),where:"Section",...commandSection(s)});
    });
-  items.push({label:manualInbox.label,keywords:manualInbox.keywords,where:"Section",run:()=>openSection(manualInbox.key)});
+  items.push({label:manualInbox.label,keywords:manualInbox.keywords,where:"Section",...commandSection(manualInbox.key)});
   items.push({label:"Suggest a posting time",where:"Action",run:()=>{
     openSection("composer");
     if(document.getElementById("s-entry").classList.contains("active"))document.getElementById("entry-title").focus({preventScroll:true});
@@ -12744,11 +12760,14 @@ function renderCmd(){
       <span class="where">${esc(x.where)}</span></button>`).join("")
     :'<div class="cmd-empty" role="presentation">No results. Try a post, brand or section name.</div>';
   setCount("cmd-status",cmdItems.length?plural(cmdItems.length,"result","results"):"No results");
-  cmdList.querySelectorAll(".cmd-item").forEach(b=>b.addEventListener("click",()=>runCmd(+b.dataset.i)));
+  cmdList.querySelectorAll(".cmd-item").forEach(b=>b.addEventListener("click",event=>runCmd(+b.dataset.i,event.detail===0)));
   if(cmdItems.length)cmdInput.setAttribute("aria-activedescendant","cmd-opt-"+cmdActive);
   else cmdInput.removeAttribute("aria-activedescendant");
 }
-function runCmd(i){const x=cmdItems[i];if(!x)return;cmdDlg.close();x.run();}
+function runCmd(i,keyboard=false){
+  const x=cmdItems[i];if(!x)return;cmdDlg.close();
+  if(keyboard&&x.runKeyboard)x.runKeyboard();else x.run();
+}
 function openCmd(){
   if(cmdDlg.open||document.querySelector("dialog[open]"))return;
   cmdInput.value="";cmdActive=0;cmdCache=null;renderCmd();
@@ -12770,7 +12789,7 @@ cmdInput.addEventListener("keydown",e=>{
     cmdInput.setAttribute("aria-activedescendant","cmd-opt-"+cmdActive);
     document.getElementById("cmd-opt-"+cmdActive)?.scrollIntoView({block:"nearest"});
   }
-  else if(e.key==="Enter"){e.preventDefault();runCmd(cmdActive);}
+  else if(e.key==="Enter"){e.preventDefault();runCmd(cmdActive,true);}
 });
 cmdDlg.addEventListener("click",e=>{if(e.target===cmdDlg)cmdDlg.close();});
 document.addEventListener("keydown",e=>{

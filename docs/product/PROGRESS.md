@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Put keyboard focus on the Search destination
+
+- [Keyboard Search navigation](QA-WORKSPACE-SEARCH-KEYBOARD.md): opening a section now focuses its visible heading, including required setup; exact account and post commands, Escape, Back and pointer behavior still work.
+
 ## Dec 18 — Put client feedback on the correct public route
 
 - [Features review handoff](QA-FEATURE-CLIENT-FEEDBACK.md): direct client feedback guidance, separate from adding a teammate; verified to Queue on mobile and keyboard desktop. No hosted client link was created.
