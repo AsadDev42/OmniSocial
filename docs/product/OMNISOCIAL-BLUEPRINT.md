@@ -24,6 +24,14 @@ Use one information architecture across sidebar, mobile, command palette and dee
 
 Baseline quality signals: 766/766 backend tests on fixtures, 172/172 strict OpenSpec items and 13/13 approved brand files; these do **not** prove deployment of a backend or a live provider. Browser runs reproduced the Queue and Analytics problems above. Existing broader browser tests exposed stale layout/metadata assertions at baseline; reconcile those with protected requirements rather than silently counting them green.
 
+## Support is a product workflow, not a FAQ link
+
+Owner clarification, December 17: this is a proper app and website revamp, not polish. Keep the Help and FAQ content, but do not count it as in-product Support. The [current Help page](https://asaddev42.github.io/OmniSocial/help.html) and [FAQ](https://asaddev42.github.io/OmniSocial/website/faq.html) guide users through setup; this audit did not find a customer ticket flow in the current app, Help, or main backend routes.
+
+**Placement and flow:** Help and Support is one app destination, linked from connection, Inbox, published-post, billing, and analytics errors with the module context already selected. Marketing visitors can reach Help & Support without a workspace. Keep “report a product problem” distinct from the social Inbox. A customer can read a troubleshooting guide or send a private ticket, get a reference only after persistence succeeds, see updates, reply and reopen. An authorized support operator can triage, respond and close, without broad access to customer workspaces. Add a status page only once it reflects a real source; do not invent service availability or response times. No paid helpdesk is required.
+
+**Safety and acceptance:** Confirm unauthenticated access for account-lockout assistance separately from signed-in ticket history. Include app version and error category only by default; preview and redact optional diagnostics, never automatically attach tokens, cookies, private messages, client records or full raw request logs. Test retry without duplicates, visibility across two unrelated users/workspaces, scoped support roles, accessible new/empty/loading/error states, update delivery or clearly labelled manual fallback, and reopen without losing the thread. The support workflow belongs in chunk 27 before visual redesign, and its public discovery/links are rechecked in chunk 30. The plan still has 32 chunks.
+
 ## Ten competitors: detailed inventory
 
 Public evidence and scoped workflow acceptance, not a claim about private functionality. For each operation use the vendor's actual product/support source, network/account type, entitlement and limitations. Maintain existing feature IDs in the [current feature register](FEATURE-BUILD-STATUS.md) and record `local`, `fixture`, `wired`, `gap`, or `live authorized proof` independently. Vendor features documented as planned or third-party/paid products are not shipped capabilities or required purchases. Named integrations trigger a path audit, not a blanket claim of full parity.
@@ -137,7 +145,7 @@ These are the planned work units, not 32 shipped features. Inventory rows alread
 | 24 | Composer and Media: format-level file/media validation, previews, threads/alt text and save/reload/export; supported/manual case per operation. |
 | 25 | Queue/Calendar, scheduler and recovery: scope-safe review, date/timezones, paused/disconnected accounts, attempt-bound recovery and no auto-resend from uncertainty. |
 | 26 | Team and client approval: workspace invite and roles, version-bound decisions, staged approval where required, guest link scoping/revocation and persistence. |
-| 27 | Additional parity and growth integrations: reviewed RSS/clipper, automation, API/MCP, links, listening, campaigns, sites/funnels; each missing operation links to a test or logged provider limitation. Never silently cut features. |
+| 27 | Help & Support, additional parity and growth integrations: verify ticket→operator reply→reopen before design; reviewed RSS/clipper, automation, API/MCP, links, listening, campaigns, sites/funnels; each missing operation links to a test or logged provider limitation. Never silently cut features. |
 | 28 | Readiness and app navigation design: only after the wiring gate; choose the simplest working architecture, rebuild sidebar if necessary, preserve canonical URLs, identity and Calendar layout. |
 | 29 | App screens redesign: accessible shadcn/ui layout across tabs, empty/error recovery, desktop/mobile/sharing, with before/after proof and no feature loss. |
 | 30 | Marketing website redesign: multi-page visitor flow, honest capability and limits, real visuals, working tools/discovery, sitemap/SEO/accessibility and mobile navigation. |
