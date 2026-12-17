@@ -173,6 +173,12 @@ The first version mentioned feature families such as media, reports or client co
 
 Do not start design to close these rows. The revised sequence stays: reconcile ten public feature lists and owner requirements → verify architecture and live core journeys → implement missing jobs in the listed chunks → redesign the whole app and multi-page website → perform release gates. “Plan ready” means scope and acceptance are recorded, not that competitors' private products were exhaustively tested or OmniSocial features are complete.
 
+### Required coverage: all competitors’ connectable account types
+
+December 17 owner clarification: the target is the **union**, not the intersection, of every connectable account type across Buffer, Typefully, Later, Planable, Pallyy, Metricool, Publer, Postiz, Vista Social and FeedHive, plus all previously promised OmniSocial destinations. Keep separate rows for Profiles/Pages, business/personal, groups, blogs/newsletters, ads accounts and other provider variants. Normalize synonyms without dropping distinct account types.
+
+For each type, record primary source/entitlement and applicable operations: official connection method, verify/refresh/reconnect/disconnect, preview/media, schedule/publish, DM and comment access, replies/moderation, and account/post analytics. Require exact workspace/account scope, failure recovery and an authorized operation test. Account catalog, verified connection and actual delivery are three different results. When official access is unavailable or not free, keep the requirement open, show the restriction and provide the best honest manual path. No password/session extraction, fake connection or fixture counted as live. Apply this acceptance in chunks 11, 14, 16–25 and 27, with launch proof in 31–32.
+
 ## Exact roadmap: 32 chunks
 
 These are the planned work units, not 32 shipped features. Inventory rows already collected above are not complete vendor parity. Doing 1–11 creates the checkable backlog; 12–27 resolves wiring and jobs; 28–30 changes design; 31–32 proves readiness. On authorization, proceed through chunks without routine pauses, keep existing MDs updated, and use GPT‑6.3 Astra Ultra for delegated work where selectable.
