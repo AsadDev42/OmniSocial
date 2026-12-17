@@ -1,3 +1,4 @@
+"""Client review browser fixture: exact workspace connection is required to enter Queue."""
 from playwright.sync_api import sync_playwright,expect
 from urllib.parse import urlparse,parse_qs
 from pathlib import Path
@@ -32,7 +33,7 @@ with sync_playwright() as pw:
    row=dict(id=5,post_id=post['id'],post=public,feedback_only=True,created_at='2026-12-16T18:00:00Z',expires_at='2090-12-27T18:00:00Z',revoked=state['revoked'],comments=len(state['comments']))
    if path=='/api/share-links':return r.fulfill(json={'review_scope_version':1,'share_links':[row] if state['created'] else []})
    if path=='/api/share-links/5/comments':return r.fulfill(json={'share_link':row,'comments':state['comments']})
-   if path=="/api/connections":return r.fulfill(json={"workspace_id":11,"role":"owner","connections":[{"platform":"LinkedIn Page","handle":"QA Studio","status":"connected","provider":"fixture"}]})
+   if path=="/api/connections":return r.fulfill(json={"workspace_id":11,"role":"owner","connections":[{"workspace_id":11,"platform":"LinkedIn Page","handle":"QA Studio","status":"connected","provider":"fixture"}]})
    out={'workspaces':[ws]} if path=='/api/workspaces' else {'workspace':ws,'role':'owner','members':[]} if path.endswith('/members') else {'posts':[post],'total':1} if path=='/api/posts' else {'connections':[],'queue':[]}
    return r.fulfill(json=out)
   def ctx():
@@ -40,6 +41,7 @@ with sync_playwright() as pw:
   c=ctx();c.grant_permissions(['clipboard-read','clipboard-write'])
   c.add_init_script('localStorage.setItem("sm-backend",'+repr(json.dumps(dict(url=URL.rstrip('/'),token='owner-fixture',email='owner@example.invalid')))+');')
   p=c.new_page();p.goto(URL+'#queue',wait_until='load')
+  expect(p.locator('#s-queue')).to_be_visible()
   item=p.locator('#posts .item').filter(has_text='Exact LinkedIn variant')
   item.get_by_role('button',name='More').click();item.get_by_role('menuitem',name='Share with client').click()
   expect(p.locator('#ask-msg')).to_contain_text('14-day client review link')

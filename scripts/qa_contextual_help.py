@@ -181,9 +181,10 @@ def exercise(browser, width, theme):
         hit(tasks.locator("summary"))
     hit(tasks.get_by_role("link", name="Share a draft for review", exact=True))
     expect(L("#team-work")).to_be_visible()
-    hit(p.get_by_role("link",name="Read the team setup guide",exact=True))
-    expect(p).to_have_url(HELP + "#team-access")
-    expect(L("#team-access")).to_be_in_viewport()
+    hit(p.get_by_role("link",name="Read the team invitation guide",exact=True))
+    expect(p).to_have_url(HELP + "#invite-teammate")
+    expect(L("#invite-teammate")).to_be_in_viewport()
+    expect(L('[aria-labelledby="invite-teammate"]')).to_contain_text("Open email draft")
     clean()
     ctx.close()
     print(width, theme, "Help topic jumps, local account → Ready → Queue copy and reload, connected sign-in route, nine app links and existing team anchor;",

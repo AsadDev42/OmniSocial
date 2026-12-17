@@ -29,6 +29,19 @@
     "19:00", "20:00", "21:00", "22:00",
   ]);
 
+  // Restore only the List layout, not the previous client's scope or query.
+  const CAL_LIST_VISIT = "omni-calendar-list-view";
+  function shouldRestoreListView() {
+    try { return sessionStorage.getItem(CAL_LIST_VISIT) === "list"; }
+    catch { return false; }
+  }
+  function rememberListView(active) {
+    try {
+      if (active) sessionStorage.setItem(CAL_LIST_VISIT, "list");
+      else sessionStorage.removeItem(CAL_LIST_VISIT);
+    } catch { /* layout still works when session storage is unavailable */ }
+  }
+
   let mounted = false;
   let extView = ""; // "" (native Month/Week) | "day" | "list"
   let dayAnchor = "";
@@ -173,6 +186,16 @@
 
   // ---------- Modal Helper ----------
 
+  function replacementListAction(previous) {
+    const id = previous?.closest(".au-cal-list-row")?.dataset.postId;
+    const action = previous?.dataset.calendarListAction;
+    if (!id || !action || extView !== "list") return null;
+    const panel = document.querySelector("#s-calendar.active #cal-list-panel:not([hidden])");
+    const row = Array.from(panel?.querySelectorAll(".au-cal-list-row") || []).find(node => node.dataset.postId === id);
+    return row?.querySelector(action === "reschedule" ? '[data-calendar-list-action="reschedule"]' : '[data-calendar-list-action="open"]')
+      || panel?.querySelector('input[type="search"]') || null;
+  }
+
   function closeModal() {
     if (!activeModal) return;
     const dlg = activeModal;
@@ -181,6 +204,8 @@
     activeModal = null;
     if (activeModalOpener && typeof activeModalOpener.focus === "function" && activeModalOpener.isConnected) {
       activeModalOpener.focus();
+    } else {
+      replacementListAction(activeModalOpener)?.focus();
     }
     activeModalOpener = null;
   }
@@ -834,6 +859,7 @@
 
   function setExtendedView(mode) {
     extView = mode === "day" || mode === "list" ? mode : "";
+    rememberListView(extView === "list");
     if (extView === "day" && !dayAnchor) {
       dayAnchor = hooks()?.getCalendarState?.()?.date || todayDate();
     }
@@ -1214,10 +1240,12 @@
         const acts = el("div", "acts");
         const openBtn = el("button", "ghost small", "Open");
         openBtn.type = "button";
+        openBtn.dataset.calendarListAction = "open";
         openBtn.addEventListener("click", () => hooks()?.openCalPost?.(p.id));
 
         const reschedBtn = el("button", "ghost small", isPosted ? "Locked" : "Reschedule");
         reschedBtn.type = "button";
+        reschedBtn.dataset.calendarListAction = "reschedule";
         if (isPosted) {
           reschedBtn.setAttribute("aria-disabled", "true");
           reschedBtn.title = "Published posts cannot be rescheduled";
@@ -1229,8 +1257,12 @@
         listWrap.appendChild(row);
       }
     }
-    panel.querySelector(".au-cal-list")?.remove();
+    const previousList = panel.querySelector(".au-cal-list");
+    const focused = document.activeElement;
+    const wasFocused = previousList?.contains(focused);
+    previousList?.remove();
     panel.appendChild(listWrap);
+    if (wasFocused) replacementListAction(focused)?.focus();
   }
 
   // ---------- 4. Mount & Initialization ----------
@@ -2544,6 +2576,7 @@
     if (!document.getElementById("s-calendar")) return;
     mounted = true;
     mountCalendarExtensions();
+    if (shouldRestoreListView()) setExtendedView("list");
     mountClientGroupsUI();
     mountCampaignAutomations();
     void loadCustomers();

@@ -384,10 +384,15 @@ if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){
     // If one is missing during rollout or offline, keep the existing desktop shot.
     document.querySelectorAll(".home-intro .tour-responsive").forEach(function(picture){
       var img=picture.querySelector("img"),source=picture.querySelector("source");
-      img.addEventListener("error",function(){
-        var mobile=source.getAttribute("srcset");
-        if(source.isConnected&&mobile&&img.currentSrc===new URL(mobile,document.baseURI).href)source.remove();
-      });
+      function useDesktopProof(){
+        // Failed picture requests can report an empty currentSrc, and a
+        // missing image can finish before this deferred script runs.
+        if(source.isConnected&&(!source.media||matchMedia(source.media).matches)&&img.complete&&!img.naturalWidth){
+          source.remove();
+        }
+      }
+      img.addEventListener("error",useDesktopProof);
+      useDesktopProof();
     });
     wireTabs(controls,function(selected){
       controls.forEach(function(button){

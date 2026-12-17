@@ -135,7 +135,7 @@ with sync_playwright() as pw:
     page.get_by_role("button", name="Outreach", exact=True).tap()
     photo = page.locator("#tour-outreach img")
     photo.scroll_into_view_if_needed()
-    page.wait_for_function("document.querySelector('#tour-outreach img').naturalWidth === 1280")
+    expect(photo).to_have_js_property("naturalWidth", 1280)
     expect(page.get_by_role("link", name="Start an outreach log")).to_be_visible()
     print("320px: no-JS Calendar link and missing mobile proof desktop fallback passed", flush=True)
     browser.close()

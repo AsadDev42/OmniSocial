@@ -102,7 +102,7 @@ with sync_playwright() as playwright:
         page.goto(f"{ORIGIN}/OmniSocial/website/")
         page.locator('header').get_by_role('link',name='Open OmniSocial',exact=True).first.click()
         expect(page.locator('#s-dashboard')).to_be_visible()
-        expect(page.locator('#sync-text')).to_have_text('Local mode. Data stays in this browser.')
+        expect(page.locator('#sync-line')).to_have_attribute('aria-label', 'Local mode. Data stays in this browser.')
         assert not errors, errors
         print(width,'PASS public CTA local mode, preview transfer, exact added unconnected account, draft saved and exact Queue search after reload',flush=True)
         context.close()

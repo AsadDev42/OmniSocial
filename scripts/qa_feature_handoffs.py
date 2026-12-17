@@ -158,9 +158,10 @@ with sync_playwright() as pw:
         expect(report).to_be_hidden()
         assert p.goto(FEATURES+"#team-work").ok
         expect(panes).to_contain_text("It doesn’t invite them or share the draft.")
-        p.get_by_role("link", name="Read the team setup guide", exact=True).click()
-        expect(p).to_have_url(BASE + "help.html#team-access")
-        expect(p.locator("#team-access")).to_be_visible()
+        p.get_by_role("link", name="Read the team invitation guide", exact=True).click()
+        expect(p).to_have_url(BASE + "help.html#invite-teammate")
+        expect(p.locator("#invite-teammate")).to_be_in_viewport()
+        expect(p.locator('[aria-labelledby="invite-teammate"]')).to_contain_text("OmniSocial does not send the message.")
         print(width, theme, "5 keyboard/touch task jumps, Back/Forward/reload, 10 app routes, local team and reports, WhatsApp gate", flush=True)
         ctx.close()
     ctx = browser.new_context(java_script_enabled=False,viewport={"width":320,"height":850},
@@ -172,7 +173,7 @@ with sync_playwright() as pw:
     expect(p.locator("#reports-proof")).to_be_in_viewport()
     p.get_by_role("navigation",name="Feature jobs").get_by_role("link",name="Share a draft for review").click()
     expect(p.locator("#team-work")).to_be_focused()
-    expect(p.get_by_role("link",name="Read the team setup guide")).to_be_visible()
+    expect(p.get_by_role("link",name="Read the team invitation guide")).to_be_visible()
     ctx.close()
     print("No JS: all workflows stay readable and direct anchors work",flush=True)
     browser.close()

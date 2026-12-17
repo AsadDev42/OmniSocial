@@ -66,3 +66,5 @@ Connections puts channel access before optional workspace preferences. Account f
 Calendar List now uses one shared filter set. The old List status chips were removed because they duplicated a status select that did not actually filter List. Search keeps focus while results update. Month-only counts and navigation no longer show in List. The date grids are unchanged. Browser proof covers the owner's 871px example plus 320, 390, and 1440 in both themes.
 
 Queue links to server sign-in once, with separate local guidance for client review and publishing. Sites & Funnels starts with one project chooser for website, funnel, or Link in Bio. The preview remains sandboxed and narrow screens provide a return to the editor. Help documents the email-draft invitation and local site export without promising sending or hosting.
+
+Calendar List now stays selected after reload in the same tab, without keeping the previous search or account filters. After a local reschedule, keyboard focus returns to the same post, even if sorting moves the row. The browser suite covers this at 320/390/871/1440 in both themes.
