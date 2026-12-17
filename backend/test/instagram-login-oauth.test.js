@@ -12,6 +12,7 @@ const t0 = '2026-12-17T15:00:00.000Z';
 const APP_ID = '123456789123456';
 const PROFESSIONAL_ID = '17841412345678901';
 const TOKEN = 'synthetic-instagram-native-token';
+const EXTENDED = 'synthetic-instagram-long-lived-token';
 const ENV = {
   OMNI_OAUTH_INSTAGRAM_STANDALONE_CLIENT_ID: '987654321123456',
   OMNI_OAUTH_INSTAGRAM_STANDALONE_CLIENT_SECRET: 'synthetic-native-instagram-app-secret',
@@ -32,6 +33,10 @@ function fixture(t) {
   let tokenPayload = { data: [{ access_token: TOKEN, user_id: APP_ID, permissions: basic }] };
   let profile = { data: [{ id: APP_ID, user_id: PROFESSIONAL_ID, username: 'fixture_ig' }] };
   let onProfile = () => {};
+  let onExtend = () => {};
+  let extendedPayload = { error: { code: 190, message: 'fixture extension unavailable' } };
+  let extendedProfile;
+  let expectedExtensionRequest = null;
   const fetchImpl = async (url, init) => {
     const u = new URL(url);
     calls.push([u.hostname, u.pathname, init.method]);
@@ -42,13 +47,20 @@ function fixture(t) {
       return new Response(JSON.stringify(tokenPayload));
     }
     assert.equal(u.hostname, 'graph.instagram.com');
+    if (u.pathname === '/access_token') {
+      expectedExtensionRequest = Object.fromEntries(u.searchParams);
+      assert.equal(init.method, 'GET');
+      onExtend();
+      return new Response(JSON.stringify(extendedPayload), { status: extendedPayload?.error ? 400 : 200 });
+    }
     assert.match(u.pathname, /^\/v\d+\.\d+\/me$/);
     assert.equal(u.searchParams.get('fields'), 'id,user_id,username');
     assert.equal(u.searchParams.has('access_token'), false);
-    assert.equal(init.headers.Authorization, 'Bearer ' + TOKEN);
+    const isExtended = init.headers.Authorization === 'Bearer ' + EXTENDED;
+    assert.ok(isExtended || init.headers.Authorization === 'Bearer ' + TOKEN);
     assert.equal(init.method, 'GET');
     onProfile();
-    return new Response(JSON.stringify(profile));
+    return new Response(JSON.stringify(isExtended && extendedProfile ? extendedProfile : profile));
   };
   const start = (opts = {}) => startOAuthFlow(db, {
     provider: PROVIDER, workspaceId: workspace.id, userId: 1, redirectUri,
@@ -61,6 +73,8 @@ function fixture(t) {
   return {
     db, encryptionKey, start, complete, calls, workspace,
     tokenPayload: v => { tokenPayload = v; }, profile: v => { profile = v; }, onProfile: f => { onProfile = f; },
+    extendedPayload: v => { extendedPayload = v; }, extendedProfile: v => { extendedProfile = v; },
+    onExtend: f => { onExtend = f; }, extensionQuery: () => expectedExtensionRequest,
   };
 }
 
@@ -78,7 +92,7 @@ test('native Instagram Login uses the one-row exchange, verifies the professiona
   assert.equal(row.token_expires_at, '2026-12-17 16:00:00');
   assert.equal(decryptToken(row.access_token_enc, f.encryptionKey), TOKEN);
   assert.ok(!JSON.stringify(result).includes(TOKEN));
-  assert.deepEqual(f.calls.map(call => [call[0], call[2]]), [['api.instagram.com', 'POST'], ['graph.instagram.com', 'GET']]);
+  assert.deepEqual(f.calls.map(call => [call[0], call[2]]), [['api.instagram.com', 'POST'], ['graph.instagram.com', 'GET'], ['graph.instagram.com', 'GET']]);
 });
 
 test('native Instagram Login rejects ambiguous exchange, absent grant, and wrong verified subject', async (t) => {
@@ -127,4 +141,48 @@ test('native Instagram Login keeps a returned messaging grant and normalizes a v
   assert.equal(out.connection.scopes, basic + ' ' + messages);
   assert.equal(out.connection.token_expires_at, '2026-12-17 15:10:00');
   assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM social_connections').get().n, 1);
+});
+
+test('native Instagram extends the verified manager token server-side using the exact Meta endpoint and genuine expiry', async (t) => {
+  const f = fixture(t);
+  f.extendedPayload({ access_token: EXTENDED, token_type: 'bearer', expires_in: 5183944 });
+  const result = await f.complete(f.start());
+  const row = f.db.prepare('SELECT * FROM social_connections WHERE id=?').get(result.connection.id);
+  assert.deepEqual(f.extensionQuery(), { grant_type:'ig_exchange_token',
+    client_secret: ENV.OMNI_OAUTH_INSTAGRAM_STANDALONE_CLIENT_SECRET, access_token: TOKEN });
+  assert.equal(row.token_expires_at, '2027-02-15 14:59:04');
+  assert.equal(row.scopes, basic);
+  assert.equal(row.refresh_token_enc, null);
+  assert.equal(decryptToken(row.access_token_enc, f.encryptionKey), EXTENDED);
+  assert.equal(f.calls.filter(row=>row[1].endsWith('/me')).length, 2);
+  for (const secret of [TOKEN, EXTENDED, ENV.OMNI_OAUTH_INSTAGRAM_STANDALONE_CLIENT_SECRET]) {
+    assert.ok(!JSON.stringify(result).includes(secret) && !row.access_token_enc.includes(secret));
+  }
+});
+
+test('native Instagram never commits an extended credential from another account or after an exact reconnect changes', async (t) => {
+  const f = fixture(t);
+  const { connection } = await f.complete(f.start());
+  const dbRow = () => f.db.prepare('SELECT * FROM social_connections WHERE id=?').get(connection.id);
+  const original = dbRow();
+  f.extendedPayload({ access_token: EXTENDED, token_type: 'bearer', expires_in: 5183944 });
+  f.extendedProfile({ id: APP_ID, user_id: '1111111', username: 'the_other_user' });
+  await assert.rejects(f.complete(f.start({ reconnectConnectionId: connection.id })), {
+    code: 'IG_LOGIN_EXTENSION_IDENTITY_MISMATCH',
+  });
+  assert.equal(dbRow().access_token_enc, original.access_token_enc);
+
+  f.extendedProfile({ id: APP_ID, user_id: PROFESSIONAL_ID, username: 'fixture_ig' });
+  f.onExtend(() => f.db.prepare("UPDATE social_connections SET status='reconnect_needed' WHERE id=?").run(connection.id));
+  await assert.rejects(f.complete(f.start({ reconnectConnectionId: connection.id })), { code: 'IG_LOGIN_CONNECTION_CHANGED' });
+  assert.equal(dbRow().status, 'reconnect_needed');
+  assert.equal(dbRow().access_token_enc, original.access_token_enc);
+});
+
+test('native Instagram never persists a credential after manager authority is revoked during extension', async (t) => {
+  const f = fixture(t);
+  f.extendedPayload({ access_token: EXTENDED, token_type: 'bearer', expires_in: 5183944 });
+  f.onExtend(() => f.db.prepare("UPDATE workspace_members SET role='viewer' WHERE user_id=1").run());
+  await assert.rejects(f.complete(f.start()), { code: 'IG_LOGIN_ACCESS_CHANGED' });
+  assert.equal(f.db.prepare('SELECT count(*) as n FROM social_connections').get().n, 0);
 });

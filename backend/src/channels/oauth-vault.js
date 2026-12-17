@@ -1393,6 +1393,30 @@ function normalizeInstagramLoginExchange(res, raw) {
   };
 }
 
+async function extendInstagramLoginToken(short, clientSecret, fetchImpl) {
+  // Meta mandates a server-only GET with these query fields. Never return
+  // upstream errors/URLs or attach a redirect carrying the credential.
+  const target = new URL('https://graph.instagram.com/access_token');
+  target.searchParams.set('grant_type', 'ig_exchange_token');
+  target.searchParams.set('client_secret', clientSecret);
+  target.searchParams.set('access_token', short.accessToken);
+  try {
+    const res = await fetchImpl(target.toString(), {
+      method: 'GET', redirect: 'error', headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(6500),
+    });
+    const body = await readJsonCapped(res, 16 * 1024);
+    const token = typeof body?.access_token === 'string' ? body.access_token : '';
+    const expires = Number(body?.expires_in);
+    if (!res.ok || body?.error || body?.token_type?.toLowerCase?.() !== 'bearer'
+        || !/^[A-Za-z0-9._~-]{10,2048}$/.test(token) || token === short.accessToken
+        || !Number.isSafeInteger(expires) || expires <= 3600 || expires > 60 * 24 * 60 * 60) return null;
+    return { accessToken: token, expires_in: expires };
+  } catch {
+    return null;
+  }
+}
+
 function assertInstagramLoginManager(db, stateRow) {
   // Public client links use separate bounded grant logic and do not appoint
   // their client as a workspace manager or an inbox-enabled credential owner.
@@ -1898,6 +1922,33 @@ async function completeOAuthCallback(db, {
     const normalized = await normalizeInstagramLoginAccount(db, stateRow, exchanged, fetchImpl);
     reconnectConnectionId = normalized.existingId;
     exchanged.account = normalized.account;
+    if (Number.isSafeInteger(stateRow.user_id) && stateRow.user_id > 0 && creds.clientSecret) {
+      const current = () => reconnectConnectionId ? db.prepare(
+        'SELECT * FROM social_connections WHERE id=? AND workspace_id=?'
+      ).get(reconnectConnectionId, stateRow.workspace_id) : null;
+      const initialRevision = linkedInstagramRevision(current());
+      const extended = await extendInstagramLoginToken(exchanged, creds.clientSecret, fetchImpl);
+      assertInstagramLoginManager(db, stateRow);
+      if (extended) {
+        const identity = await nativeInstagram.fetchOAuthIdentity({ accessToken: extended.accessToken, fetchImpl });
+        if (instagramNumericId(identity?.user_id) !== normalized.account.externalAccountId
+            || instagramNumericId(identity?.id) !== exchanged.appScopedId) {
+          throw makeError('Instagram returned a different account while extending access. The connection was not replaced.', {
+            status: 409, code: 'IG_LOGIN_EXTENSION_IDENTITY_MISMATCH',
+          });
+        }
+        Object.assign(exchanged, extended);
+      }
+      assertInstagramLoginManager(db, stateRow);
+      const matching = db.prepare("SELECT * FROM social_connections WHERE workspace_id=? AND platform='Instagram'").all(stateRow.workspace_id)
+        .filter(row => [normalized.account.externalAccountId, exchanged.appScopedId].includes(row.external_account_id)
+          || normalizeHandle(row.handle) === normalizeHandle(normalized.account.handle));
+      if (linkedInstagramRevision(current()) !== initialRevision || matching.some(row => row.id !== reconnectConnectionId)) {
+        throw makeError('This Instagram connection changed before authorization could finish. Check Connections and try again.', {
+          status: 409, code: 'IG_LOGIN_CONNECTION_CHANGED',
+        });
+      }
+    }
   }
   const grantedScopes = facebook ? facebook.approved : parseScopeList(spec.id === 'instagram-standalone'
     ? exchanged.scope : exchanged.scope || stateRow.requested_scopes);
