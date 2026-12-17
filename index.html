@@ -324,7 +324,14 @@
 <button type="button" class="ghost" id="conn-all" hidden>View all connections</button>
 </div>
 </div>
-<div class="panel mb6" id="connect-context">
+<div id="connect-context">
+<div class="fwmed" id="connect-context-label">Channel access</div>
+<div class="desc statusline" id="connect-summary"></div>
+<div class="row">
+<div id="connection-next" class="row" hidden><button class="btn" type="button" id="entry-continue">Open overview</button><button class="ghost" type="button" id="entry-invite">Invite teammates</button></div>
+<button type="button" class="ghost" data-act="openSettings" data-ev="click" data-args='[true]'>Sign in to the server</button>
+</div>
+</div>
 <details id="channel-profile">
 <summary>Personalize your workspace</summary>
 <form id="channel-form">
@@ -338,14 +345,7 @@
 <div class="row"><button type="submit" class="btn">Save preferences</button><span class="meta-text" id="profile-feedback" role="status">Optional · Saved in this tab only</span></div>
 </form>
 </details>
-<div class="fwmed" id="connect-context-label">Channel access</div>
-<div class="desc statusline" id="connect-summary"></div>
-<div class="row">
-<div id="connection-next" class="row" hidden><button class="btn" type="button" id="entry-continue">Open overview</button><button class="ghost" type="button" id="entry-invite">Invite teammates</button></div>
-<button type="button" class="ghost" data-act="openSettings" data-ev="click" data-args='[true]'>Sign in to the server</button>
-</div>
-</div>
-<div class="workspace-form-band account-workbench"><div class="toolbar" id="conn-toolbar">
+<div class="connection-directory"><div class="toolbar" id="conn-toolbar">
 <input id="conn-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search platforms" placeholder="Search platforms" data-act="debouncedRender" data-ev="input" data-args='["renderConnect"]'>
 <select id="conn-filter" aria-label="Filter by connection status" data-act="renderConnect" data-ev="change">
 <option value="">All statuses</option>
@@ -486,10 +486,10 @@
 </section>
 <section id="s-whatsapp" class="section">
 <div class="pagehead"><div><h1 class="pagetitle">WhatsApp</h1><p class="sub">Read workspace conversations or test rule drafts without sending.</p></div></div>
-<p class="mb3"><button type="button" class="plain" data-act="openSection" data-ev="click" data-args='["inbox"]'>Go to Manual inbox</button> <span class="meta-text">For DMs and comments you log by hand.</span></p>
 <div id="wa-inbox-mount"></div>
-<div class="panel wa-setup" data-wa-state="unchecked">
-<div class="wa-setup-head"><div><h2>Connect the companion service</h2>
+<details id="wa-companion"><summary>Companion service setup</summary>
+<div class="wa-setup" data-wa-state="unchecked">
+<div class="wa-setup-head"><div><h2>Check service reachability</h2>
 <p class="hintline">Saving this URL checks service reachability only. It doesn’t connect the workspace inbox or verify your WhatsApp number.</p></div>
 <div id="wa-ready-action"></div></div>
 <div class="row row-end">
@@ -523,7 +523,9 @@
 <div class="item"><div class="main"><div class="title">Reply language</div><div class="desc">The separate WhatsApp assistant defaults to Urdu written in Latin script and can reply in English to English messages.</div></div></div>
 </div>
 </details>
-<p class="sub">The tool runs in test mode and sends no real messages until you connect a number. See <code>whatsapp-tool/README.md</code> for details.</p>
+<p class="sub">Service reachability does not confirm a connected number or message delivery. See <code>whatsapp-tool/README.md</code> for details.</p>
+</details>
+<p class="wa-related"><button type="button" class="plain" data-act="openSection" data-ev="click" data-args='["inbox"]'>Go to Manual inbox</button> <span class="meta-text">For DMs and comments you log by hand.</span></p>
 </section>
 <section id="s-team" class="section">
 <div class="pagehead">
@@ -536,15 +538,16 @@
 
 <div id="team-invite-return" hidden><button type="button" class="ghost"></button></div>
 <div class="team-access-grid">
-<div class="panel team-local" id="team-local-panel"><h2 class="sectitle" id="emp-title">Local assignees</h2>
+<div class="team-local" id="team-local-panel"><h2 class="sectitle" id="emp-title">Local assignees</h2>
 <p id="local-assignment-scope" class="hintline">For assignments on this device. Adding someone here does not give them online access.</p>
 <button type="button" class="btn" id="emp-open" aria-haspopup="dialog" aria-controls="emp-dialog" aria-describedby="local-assignment-scope" data-act="toggleEmployeeForm" data-ev="click">Add local assignee</button>
+<a id="team-access-jump" class="plain" href="#workspace-access-title" data-in-page="workspace-access-title">Workspace access</a>
 <div class="list" id="emp-list"></div>
 </div>
 <div class="team-online-panel" id="team-shared-panel">
 <h2 class="sectitle" id="workspace-access-title" tabindex="-1">Workspace access</h2>
 <p class="sub" id="team-role-explainer" hidden>Editors submit drafts, admins and owners approve, and viewers read.</p>
-<div class="panel mb6">
+<div class="mb4" id="team-access-status">
 <div class="fwmed" id="team-ws-name" hidden>Workspace</div>
 <div class="desc statusline" id="team-status" role="status"></div>
 <div class="team-server-entry" id="team-server-entry"><button type="button" class="ghost" data-act="openSettings" data-ev="click" data-args='[true]'>Sign in to the server</button></div>
@@ -580,12 +583,12 @@
 </div>
 <p class="sub mb4" id="team-invite-out" role="status"></p></div>
 <h2 class="sectitle" id="team-members-title" hidden>Members</h2>
-<div class="row mb4" id="ws-actions">
+<div class="list" id="team-list" hidden></div>
+<div class="row mb4" id="ws-actions" role="group" aria-label="Workspace settings">
 <button type="button" class="ghost" id="ws-rename-btn">Rename workspace</button>
 <button type="button" class="ghost" id="ws-leave-btn">Leave workspace</button>
 <button type="button" class="ghost danger-text" id="ws-delete-btn">Delete workspace</button>
 </div>
-<div class="list" id="team-list" hidden></div>
 <details id="team-audit-wrap">
 <summary>Activity log</summary>
 <p class="sub mb3">Connection, invitation, approval and role changes. Only admins and owners can view this log.</p>

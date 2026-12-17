@@ -626,10 +626,23 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 #team-invite-title,#team-list [data-invite-copy]{scroll-margin-block:128px 104px}
 #s-team{container-type:inline-size}
 #s-team .team-access-grid{grid-template-columns:minmax(0,1fr)}
-#s-team .team-local{min-width:0;margin:0;padding:var(--studio-panel-pad)}
+#s-team .team-local{min-width:0;margin:0;padding:0 0 var(--space-4)}
+#s-team .team-online-panel{min-inline-size:0}
+#s-team .team-access-grid > * + *{border-block-start:1px solid var(--color-border);padding-block-start:var(--space-4)}
+#s-team #team-access-status .statusline{border:0;background:none;padding-inline:0}
+#s-team :is(#emp-list,#team-list) .item{border:0;border-block-end:1px solid var(--color-border);border-radius:0;background:none;padding-inline:0;box-shadow:none}
+#s-team #ws-actions:not([hidden]){border-block-start:1px solid var(--color-border);padding-block-start:var(--space-3);margin-block-start:var(--space-4)}
+#s-team #ws-actions .ghost{border-color:transparent;background:none;padding-inline:var(--space-2);min-block-size:44px;text-decoration:underline;text-underline-offset:.2em}
+#s-team #ws-actions .ghost:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
+#s-team :is(.accept-invite,#team-audit-wrap) > summary{min-block-size:44px}
 #s-team .team-local h2{margin-top:0}
 #s-team :is(#team-server-entry,#team-ws-name,#team-members-title,#team-list,#team-role-explainer)[hidden]{display:none}
 #s-team .team-server-entry button{min-block-size:44px}
+#s-team #team-access-jump{display:none}
+@container(max-width:55.999rem){
+ #s-team #team-local-panel:first-child #team-access-jump{display:inline-flex;align-items:center;min-block-size:44px;margin-inline-start:var(--space-3);color:var(--color-text-secondary);text-decoration:underline;text-underline-offset:.2em}
+}
+#workspace-access-title{scroll-margin-top:108px}
 #emp-open{margin-block:var(--space-3);min-height:44px}
 #emp-list .item{flex-wrap:wrap;row-gap:var(--space-2)}
 #emp-list .item .main{flex:1 1 12rem}
@@ -643,7 +656,8 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 #s-team .pending-invite{background:var(--color-surface-raised);border:1px solid var(--color-border);border-radius:var(--card-radius);padding:var(--space-4)}
 #invite-landing-note button{margin-block-start:var(--space-2)}
 @container(min-width:56rem){
- #s-team .team-access-grid{grid-template-columns:minmax(0,1.85fr) minmax(0,1fr)}
+ #s-team .team-access-grid{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+ #s-team .team-access-grid > * + *{border-block-start:0;border-inline-start:1px solid var(--color-border);padding-block-start:0;padding-inline-start:var(--space-4)}
 }
 @container(max-width:38rem){
  #s-team .team-online-panel .row:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr)}
@@ -886,3 +900,44 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 #s-library .lib-device-inventory{margin-block:var(--space-4);border-block-end:1px solid var(--color-border);padding-block-end:var(--space-4);min-width:0}
 #s-library .lib-device-inventory .mod-card-head{gap:var(--space-2);flex-wrap:wrap}
 #s-library .lib-device-inventory #lib-upload-btn{min-height:44px}
+
+/* WhatsApp: keep the conversation desk and test boundary ahead of configuration. */
+#s-whatsapp .wa-inbox{margin-block:0 var(--space-5);padding-block-end:var(--space-4);border-block-end:1px solid var(--color-border)}
+#s-whatsapp .wa-inbox-head h2{font-size:var(--text-lg);margin:0}
+#s-whatsapp #wa-inbox-status{margin-block:var(--space-3);color:var(--color-text-secondary)}
+#s-whatsapp #wa-companion{margin-block:var(--space-4);border-block-end:1px solid var(--color-border);padding-block-end:var(--space-3)}
+#s-whatsapp #wa-companion > summary{font-weight:var(--weight-medium);color:var(--color-text);width:fit-content;min-block-size:44px;align-content:center;cursor:pointer}
+#s-whatsapp #wa-companion > summary:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
+#s-whatsapp #wa-companion .wa-setup{padding:var(--space-2) 0 0;margin-block-end:var(--space-4)}
+#s-whatsapp .wa-related{color:var(--color-text-secondary)}
+
+/* Connections: access status first, optional preferences and a single account directory. */
+#s-connect #connect-context{padding-block:var(--space-3);border-block:1px solid var(--color-border)}
+#s-connect #connect-summary{margin-block:var(--space-1) var(--space-2);padding:0;border:0;background:none}
+#s-connect #connect-context-label{font-size:var(--text-sm);color:var(--color-text-secondary)}
+#s-connect #channel-profile{margin-block:var(--space-1) var(--space-3);padding:0;border:0}
+#s-connect #channel-profile[hidden]{display:none}
+#s-connect #channel-profile>summary{min-block-size:44px;align-content:center;width:fit-content;color:var(--color-text-secondary);font-size:var(--text-sm)}
+#s-connect #channel-profile>summary:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
+#s-connect :is(.shell-page-actions,#connect-context) .ghost{min-block-size:44px;background:none;border-color:transparent;box-shadow:none}
+#s-connect :is(.shell-page-actions,#connect-context) .ghost:hover{background:var(--color-surface-raised)}
+#s-connect .connection-directory>#conn-toolbar{padding-inline:0;border:0;background:none}
+#s-connect #connect-list{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+#s-connect #connect-list .conn-group{padding-inline:0}
+#s-connect #connect-list .item{padding-inline:0;border:0;border-block-end:1px solid var(--color-border);border-radius:0;background:none;box-shadow:none;height:auto}
+#s-connect #connect-list .title .badge{margin-inline-start:var(--space-1);padding:0;border:0;background:none;color:var(--color-text-secondary)}
+#s-connect #connect-list .title .badge::before{display:none}
+#s-connect #connect-list .item .desc{display:block;overflow-wrap:anywhere}
+#s-connect #connect-list .item .acts{gap:var(--space-1) var(--space-3);flex-wrap:wrap;min-inline-size:0}
+#s-connect #connect-list .item .acts button{min-block-size:44px}
+@media(max-width:720px){
+  #s-connect .connection-directory>#conn-toolbar:not([hidden]){
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-2)
+  }
+  #s-connect .connection-directory>#conn-toolbar :is(input,select,button){min-inline-size:0;max-inline-size:100%;min-block-size:44px}
+  #s-connect .connection-directory>#conn-toolbar :is(input,.resultcount){grid-column:1/-1}
+  #s-connect[data-entry-empty] .connection-directory>#conn-toolbar:not([hidden]){display:flex}
+}
+@media(max-width:370px){
+  #s-connect .connection-directory>#conn-toolbar:not([hidden]){grid-template-columns:minmax(0,1fr)}
+}

@@ -15,15 +15,23 @@ with sync_playwright() as p:
     f=root/(u.path.strip('/') or 'index.html')
     return r.fulfill(path=f) if f.is_file() else r.fulfill(status=404)
    c.route('**/*',route)
-   g=c.new_page(); g.goto('http://localhost:8939/#dashboard')
+   c.add_init_script(f"localStorage.setItem('sm-theme-version','2'); localStorage.setItem('sm-theme','{scheme}');")
+   g=c.new_page(); g.set_default_timeout(5000); g.goto('http://localhost:8939/#dashboard')
+   if g.locator('#entry-manual').is_visible():
+    g.locator('#entry-manual').click()
+    g.goto('http://localhost:8939/#dashboard')
+   expect(g.locator('html')).to_have_attribute('data-theme',scheme)
    g.get_by_role('button',name='New post',exact=True).click()
    L=g.locator
    L('#p-text').fill('Draft to verify laptop review handoff')
    L('#p-text').scroll_into_view_if_needed()
    def y(s):return round(L(s).first.bounding_box()['y'])
-   jump=L('.composer-review-jump')
-   expect(jump).to_be_visible()
-   box=jump.bounding_box(); assert box and box['y']>=0 and box['y']+box['height']<=h, (w,h,scheme,box)
+   tasks=L('#s-composer .task-links')
+   more=tasks.locator('[aria-expanded]')
+   if more.get_attribute('aria-expanded') == 'false':
+    more.click()
+   jump=tasks.get_by_role('button',name='Jump to Review',exact=True)
+   expect(jump).to_be_in_viewport()
    jump.click()
    expect(L('#composer-review-title')).to_be_focused()
    save=L('#add-post-btn')
@@ -33,7 +41,7 @@ with sync_playwright() as p:
    records=g.evaluate("JSON.parse(localStorage.getItem('sm-posts'))")
    assert len(records)==1 and records[0]['text']=='Draft to verify laptop review handoff' and records[0]['status']=='draft'
    print(w,h,scheme,'jump visible, focused review and exact Draft saved',flush=True)
-   for dest,control in (('queue','#q-search'),('calendar','#cal-view-week'),('accounts','#add-account-btn'),('team','#emp-open'),('whatsapp','#wa-url')):
+   for dest,control in (('queue','#q-search'),('calendar','#cal-view-week'),('accounts','#add-account-btn'),('team','#emp-open'),('whatsapp','#wa-inbox-local-btn')):
     g.goto('about:blank');g.goto('http://localhost:8939/#'+dest)
     assert g.evaluate('document.documentElement.scrollWidth===innerWidth'),(dest,w,scheme)
     e=L(control);expect(e).to_be_visible()

@@ -42,3 +42,15 @@ Contacts now opens directly to the directory. The one Add contact action and glo
 Outreach keeps log and search ahead of its cross-module links; flatter rows and an unboxed form separate controls from saved records. No message is sent by this flow. `qa_outreach_visual_hierarchy.py` tests 320/390/843/1440 in Light and Dark, with exact sender, save, reload, search and a return from Manual Inbox.
 
 Library now gives upload and inventory precedence and puts specialized tools in a labeled selector. The Media Studio library and device-only Compose attachment store are still distinct and explicitly named. The `qa_library_inventory_first.py` journey saves fictional files to both stores, checks search/alt text, moves between tools, and proves the files survive reload. This is local browser evidence, not a test of hosted media storage.
+
+### Team continued
+
+Local assignees and workspace access now read as separate sections rather than nested cards. Signed-out users still land on local assignment, while signed-in rosters and explicit invitations retain the first position. The member roster comes before workspace maintenance actions; ownership, confirmation and last-owner checks are unchanged. The browser regression covers the local assignment saved to a Compose draft, the incoming invitation sign-in path, and the signed-in Owner/Viewer distinction using isolated fixtures.
+
+A small-screen shortcut moves keyboard focus to the existing Workspace access section without leaving Team, even when the local assignee list is long. Owner maintenance remains below the roster and viewers still cannot invite or delete.
+
+### WhatsApp and Connections continued
+
+WhatsApp now leads with the workspace inbox or a labeled non-sending local practice path. The companion readiness check and setup instructions sit inside a separate disclosure. A reachable companion is not treated as a bound workspace, an authorized number or proof of delivery. `qa_whatsapp_conversations_first.py` checks four widths in both themes and the Manual Inbox return path; local draft and fixture integration checks do not contact any real provider.
+
+Connections puts channel access before optional workspace preferences. Account filters and provider details are a single readable list, including visible manual-route and capability notes on a phone. `qa_connections_hierarchy.py` and `qa_accounts_connection_details.py` verify the layout, exact same-handle isolation and role boundaries with fixtures only.

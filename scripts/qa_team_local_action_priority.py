@@ -63,7 +63,15 @@ with sync_playwright() as pw:
         assert p.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         assert p.locator(".team-access-grid").evaluate("e=>e.firstElementChild.id==='team-local-panel'")
         expect(local).to_have_class("btn")
+        assert p.locator("#team-local-panel").evaluate("e=>getComputedStyle(e).borderTopWidth==='0px'")
+        assert p.locator("#team-access-status").evaluate("e=>getComputedStyle(e).borderTopWidth==='0px'")
         if mobile:assert lb["height"]>=44
+        if mobile:
+            access=p.locator("#team-access-jump")
+            expect(access).to_be_in_viewport()
+            act(access)
+            expect(p.locator("#workspace-access-title")).to_be_focused()
+            expect(p).to_have_url(BASE+"#team")
         local.press("Enter") if not mobile else act(local)
         expect(p.locator("#emp-name")).to_be_focused()
         p.locator("#emp-name").fill(NAME)
@@ -134,8 +142,13 @@ with sync_playwright() as pw:
             expect(p.locator("#team-server-entry")).to_be_hidden()
             if role=="owner":
                 expect(p.get_by_role("button",name="Create invitation link",exact=True)).to_be_visible()
+                expect(p.locator("#ws-delete-btn")).to_be_visible()
+                assert p.locator("#team-list").bounding_box()["y"] < p.locator("#ws-actions").bounding_box()["y"]
+                expect(p.locator("#ws-leave-btn")).to_be_disabled()
             else:
                 expect(p.locator("#team-invite-controls")).to_be_hidden()
+                expect(p.locator("#ws-delete-btn")).to_be_hidden()
+                expect(p.locator("#team-audit-wrap")).to_be_hidden()
             assert not writes and not external,(writes,external)
             ctx.close()
         print(width,"PASS incoming invite remains first and focused; owner access preserved, viewer still restricted",flush=True)

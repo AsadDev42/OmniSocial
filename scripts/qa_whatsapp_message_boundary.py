@@ -39,6 +39,8 @@ with sync_playwright() as pw:
   item.get_by_role('button',name='Open WhatsApp Automation').click()
   expect(l('#wa-status')).to_contain_text('Status not checked')
   assert not calls, calls
+  l('#wa-companion > summary').click()
+  assert not calls
   l('[data-act=checkWhatsApp]').click()
   expect(l('#wa-status')).to_contain_text('ready in test mode')
   assert not writes,writes

@@ -27,6 +27,7 @@ with sync_playwright() as pw:
   expect(l('#entry-manual')).to_be_visible();l('#entry-manual').click()
   expect(field).to_have_value('http://localhost:4000')
   expect(st).to_contain_text('Status not checked');assert not calls
+  l('#wa-companion > summary').click();assert not calls
   l('[data-act=checkWhatsApp]').click()
   if w==390:
    assert field.evaluate('e=>e.getBoundingClientRect().width>=250')
@@ -50,7 +51,7 @@ with sync_playwright() as pw:
   mode[0]='stub';again.click();expect(st).to_contain_text('ready in test mode')
   expect(l('#wa-ready-action #wa-open')).to_be_visible()
   expect(l('#wa-facts')).to_contain_text('Sample replies only')
-  p.reload();expect(field).to_have_value('https://localhost:4088/companion');expect(st).to_contain_text('ready in test mode')
+  p.reload();l('#wa-companion > summary').click();expect(field).to_have_value('https://localhost:4088/companion');expect(st).to_contain_text('ready in test mode')
   assert calls[-1]=='https://localhost:4088/companion/ready'
   for invalid in ('unknown','invalid-mode'):
    mode[0]=invalid;again.click();expect(st).to_contain_text('did not return a WhatsApp readiness response');expect(l('#wa-facts')).to_be_empty()

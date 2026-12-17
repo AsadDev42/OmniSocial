@@ -55,6 +55,7 @@ with sync_playwright() as pw:
     expect(retry).to_be_hidden()
     before = page.evaluate("calls.length")
     setup.press("Enter")
+    expect(page.locator("#wa-companion")).to_have_attribute("open", "")
     expect(page.locator("#wa-setup-guide")).to_have_attribute("open", "")
     expect(page.locator("#wa-setup-guide summary")).to_be_focused()
     assert page.evaluate("calls.length") == before

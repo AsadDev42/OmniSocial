@@ -52,19 +52,19 @@
 
   // Static shell; all dynamic customer, note, and saved-reply content is rendered with textContent below.
   mountTarget.outerHTML = `
-    <section class="panel wa-inbox" aria-labelledby="wa-inbox-title" id="wa-inbox">
+    <section class="wa-inbox" aria-labelledby="wa-inbox-title" id="wa-inbox">
       <header class="wa-inbox-head">
         <div>
           <h2 id="wa-inbox-title">Shared WhatsApp Inbox</h2>
-          <p class="hintline" id="wa-inbox-sub">Assign conversations, manage handoffs and prepare replies.</p>
+          <p class="hintline" id="wa-inbox-sub">Read, assign and reply to conversations in your workspace.</p>
         </div>
         <div class="wa-inbox-tools">
           <label id="wa-inbox-workspace-label" hidden>Workspace <select id="wa-inbox-workspace"></select></label>
           <button type="button" class="ghost" id="wa-inbox-refresh" hidden>Refresh</button>
-          <button type="button" class="ghost" id="wa-inbox-local-btn" aria-pressed="false">Open local workspace inbox</button>
+          <button type="button" class="ghost" id="wa-inbox-local-btn" aria-pressed="false">Try local practice</button>
         </div>
       </header>
-      <p id="wa-inbox-status" role="status">Sign in to view your workspace inbox, or open the local workspace inbox to try assignments and takeover in this browser.</p>
+      <p id="wa-inbox-status" role="status">Sign in to see workspace conversations. Local practice uses fictional conversations on this device and cannot send messages.</p>
       <div id="wa-inbox-error" class="mod-notice" role="alert" hidden>
         <p id="wa-inbox-error-text" class="nomargin"></p>
         <div class="row mt2" id="wa-inbox-error-actions">
@@ -78,7 +78,7 @@
         <div class="row mt2"><button type="button" class="ghost small" id="wa-inbox-empty-cta">Refresh inbox</button></div>
       </div>
       <div class="row" id="wa-inbox-cta-row">
-        <button type="button" class="ghost" id="wa-inbox-signin" data-act="openSettings" data-ev="click">Open sign-in settings</button>
+        <button type="button" class="btn" id="wa-inbox-signin" data-act="openSettings" data-ev="click">Open sign-in settings</button>
         <button type="button" class="ghost" id="wa-inbox-new-local" hidden>+ Add test conversation</button>
       </div>
       <details class="wa-guide" id="wa-rule-preview" hidden>
@@ -333,6 +333,7 @@
   inboxSetupBtn.addEventListener("click", () => {
     const guide = $("wa-setup-guide");
     if (inboxSetupBtn.hidden || !page.classList.contains("active") || !guide) return;
+    $("wa-companion").open = true;
     guide.open = true;
     guide.querySelector("summary")?.focus();
   });
@@ -770,7 +771,8 @@
   function syncLocalButton() {
     setRuleView(localMode ? "local" : null);
     $("wa-inbox-title").textContent = localMode ? "Local WhatsApp inbox" : "Shared WhatsApp Inbox";
-    localBtn.textContent = localMode ? "Exit local inbox" : "Open local workspace inbox";
+    $("wa-inbox-sub").textContent = localMode ? "Practice assignments, takeover and replies in a test conversation." : "Read, assign and reply to conversations in your workspace.";
+    localBtn.textContent = localMode ? "Exit local practice" : "Try local practice";
     localBtn.setAttribute("aria-pressed", String(localMode));
   }
 
@@ -1754,7 +1756,7 @@
     leave();
     if (!page.classList.contains("active")) return;
     if (!backend.token) {
-      status.textContent = "Sign in to view your workspace inbox, or open the local workspace inbox to try assignments and takeover in this browser.";
+      status.textContent = "Sign in to see workspace conversations. Local practice uses fictional conversations on this device and cannot send messages.";
       signin.hidden = false;
       return;
     }
