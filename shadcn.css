@@ -213,16 +213,6 @@ body:has(#s-entry.active) aside.app-sidebar:is(:hover,:focus-within){opacity:1}
   #s-composer .composer-review .hintline{margin-top:2px}
   #s-composer .composer-review-jump{display:none}
 }
-/* Queue: balanced desktop toolbar — single row at >= 1040px, tidy wrap at 761-1039px */
-@media(min-width:761px){
-  #s-queue #q-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px}
-  #s-queue #q-toolbar #q-search{flex:1.6 1 170px;min-width:140px}
-  #s-queue #q-toolbar select:not(.sr-only){flex:1 1 115px;min-width:0;max-width:210px}
-  #s-queue #q-toolbar #q-recycle-btn{flex:0 0 auto;white-space:nowrap}
-}
-@media(min-width:1040px){
-  #s-queue #q-toolbar{flex-wrap:nowrap}
-}
 #s-outreach .task-links{margin-bottom:12px}
 #s-outreach .workspace-context-links{margin-block:0 16px;gap:8px}
 @media(min-width:761px) and (pointer:fine){
@@ -496,6 +486,60 @@ body:has(#s-entry.active #entry-manual.btn) #nav [data-needs-setup]::after{displ
 }
 #main :is(.plan-switch,.mod-tabs,.crm-view-toggle,.ab-variant-bar,.mcp-filter-bar) button:is([aria-pressed=true],[aria-selected=true],.is-active,.active){
   background:var(--color-surface);color:var(--color-accent);border-color:var(--color-border);box-shadow:var(--ui-shadow);font-weight:600
+}
+/* Queue hierarchy: a view line, one filter surface, content first.
+   Selects stay native and wrap at usable widths instead of truncating labels. */
+#s-queue .workspace-planner-head{padding-block-end:0;margin-block-start:var(--space-2)}
+#main #s-queue .plan-switch{border:0;background:transparent;border-radius:0;padding:0;gap:var(--space-3)}
+#main #s-queue .plan-switch button,
+#main #s-queue #q-chips .chipbtn{
+  border:0;border-block-end:2px solid transparent;border-radius:0;
+  min-block-size:var(--control-height);background:transparent;box-shadow:none
+}
+#main #s-queue .plan-switch button[aria-pressed=true],
+#main #s-queue #q-chips .chipbtn[aria-pressed=true]{
+  border-block-end-color:var(--color-accent);color:var(--color-accent);font-weight:var(--weight-semibold)
+}
+#main #s-queue :is(.plan-switch button,#q-chips .chipbtn):hover{color:var(--color-text)}
+#main #s-queue :is(.plan-switch,#q-chips) button:first-child{padding-inline-start:var(--space-2)}
+#s-queue .workspace-planner-head .btn{margin-block-end:var(--space-2)}
+#s-queue #q-chips{gap:var(--space-1);margin-block-end:var(--space-2)}
+#s-queue #q-toolbar{background:var(--color-surface-deep);border-radius:var(--radius-md);padding:var(--space-2)}
+#s-queue #q-toolbar select:not(.sr-only),
+#s-queue #q-toolbar #q-recycle-btn{
+  box-shadow:none;background-color:transparent;border-color:transparent;
+  min-block-size:var(--control-height)
+}
+#s-queue #q-toolbar :is(select:not(.sr-only):enabled,#q-recycle-btn):hover{
+  background-color:var(--color-surface-raised)
+}
+#s-queue #q-toolbar #q-recycle-btn[aria-pressed=true]{
+  color:var(--color-accent);background-color:var(--ui-tint)
+}
+#s-queue #q-toolbar #q-search{box-shadow:none;min-block-size:var(--control-height)}
+#s-queue #q-summary{gap:var(--space-3);margin-block-end:var(--space-2)}
+#s-queue #q-summary #queue-ig-grid-toggle{
+  padding-inline:0;min-block-size:var(--control-height);border-color:transparent;
+  background:transparent;box-shadow:none;color:var(--color-accent);text-decoration:underline;
+  text-underline-offset:.15em
+}
+#s-queue #posts .queue-first-post{
+  border:0;border-block:1px solid var(--color-border);border-radius:0;
+  padding:var(--space-5) var(--space-2);background:transparent;text-align:start
+}
+@media(min-width:761px){
+  #s-queue #q-toolbar.toolbar{flex-wrap:wrap}
+  #s-queue #q-toolbar #q-search{flex:1.2 1 11rem;min-inline-size:min(100%,11rem)}
+  #s-queue #q-toolbar select:not(.sr-only){flex:1 0 9rem;min-inline-size:min(100%,9rem);max-inline-size:none}
+  #s-queue #q-toolbar :is(#q-platform,#q-account){flex:1 0 11.5rem;min-inline-size:min(100%,11.5rem)}
+}
+@media(max-width:760px){
+  #s-queue .workspace-planner-head{gap:var(--space-2)}
+}
+@media(forced-colors:active){
+  #main #s-queue .plan-switch button[aria-pressed=true],
+  #main #s-queue #q-chips .chipbtn[aria-pressed=true]{border-block-end-color:Highlight}
+  #s-queue #q-toolbar :is(select:not(.sr-only),#q-recycle-btn){border-color:ButtonText}
 }
 #main .ab-variant-bar{
   border:0;border-bottom:1px solid var(--color-border);border-radius:0;background:transparent;padding:0 0 var(--space-3)

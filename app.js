@@ -2762,7 +2762,7 @@ function renderPosts(){
   let moreHtml=pageMore(shownList.length,list.length);
   if(!list.length){
     document.getElementById("posts").innerHTML=!posts.length?
-      '<div class="empty"><b>The queue is empty</b> Compose your first post.<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args=\'[\"composer\"]\'>Compose</button></div></div>':
+      '<div class="empty queue-first-post"><b>No posts yet</b> Choose New post to start a draft.</div>':
       '<div class="empty"><b>No results match these filters</b> Clear the filters to see other posts.<div class="emptyact"><button type="button" class="ghost" data-act="clearQueueFilters" data-ev="click">Clear filters</button></div></div>';
   }else if(sort==="date"){
     // Group by the displayed date, then order each group by the actual instant.
