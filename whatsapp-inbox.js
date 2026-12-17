@@ -66,7 +66,10 @@
       <p id="wa-inbox-status" role="status">Sign in to view your workspace inbox, or open the local workspace inbox to try assignments and takeover in this browser.</p>
       <div id="wa-inbox-error" class="mod-notice" role="alert" hidden>
         <p id="wa-inbox-error-text" class="nomargin"></p>
-        <div class="row mt2"><button type="button" class="ghost small" id="wa-inbox-retry-btn">Retry</button></div>
+        <div class="row mt2" id="wa-inbox-error-actions">
+          <button type="button" class="ghost small" id="wa-inbox-retry-btn">Retry</button>
+          <button type="button" class="ghost small" id="wa-inbox-setup-btn" hidden>Review workspace setup</button>
+        </div>
       </div>
       <div id="wa-inbox-empty" class="empty" hidden>
         <strong id="wa-inbox-empty-title">No conversations yet</strong>
@@ -173,11 +176,15 @@
   const status = $("wa-inbox-status"), threadState = $("wa-inbox-thread-state");
   const inboxErrorBox = $("wa-inbox-error"), inboxErrorText = $("wa-inbox-error-text"), inboxRetryBtn = $("wa-inbox-retry-btn");
   const inboxEmptyBox = $("wa-inbox-empty"), inboxEmptyTitle = $("wa-inbox-empty-title"), inboxEmptyDesc = $("wa-inbox-empty-desc"), inboxEmptyCta = $("wa-inbox-empty-cta");
-  function setInboxError(msg) {
+  const inboxErrorActions = $("wa-inbox-error-actions"), inboxSetupBtn = $("wa-inbox-setup-btn");
+  function setInboxError(msg, action = "retry") {
     if (!inboxErrorBox || !inboxErrorText) return;
     const text = String(msg || "").trim();
     inboxErrorText.textContent = text;
     inboxErrorBox.hidden = !text;
+    inboxErrorActions.hidden = !text || !action;
+    inboxRetryBtn.hidden = action !== "retry";
+    inboxSetupBtn.hidden = action !== "setup";
   }
   function setInboxEmpty(show, titleText, descText, ctaText) {
     if (!inboxEmptyBox) return;
@@ -192,6 +199,12 @@
     setInboxError("");
     if (localMode) enterLocalMode();
     else void fetchList(selected);
+  });
+  inboxSetupBtn.addEventListener("click", () => {
+    const guide = $("wa-setup-guide");
+    if (inboxSetupBtn.hidden || !page.classList.contains("active") || !guide) return;
+    guide.open = true;
+    guide.querySelector("summary")?.focus();
   });
   inboxEmptyCta?.addEventListener("click", () => {
     setInboxEmpty(false);
@@ -922,13 +935,17 @@
     searchInput.value = "";
     syncLocalButton();
     clear();
+    setInboxError("");
+    setInboxEmpty(false);
+    page.removeAttribute("aria-busy");
     picker.replaceChildren();
     label.hidden = refresh.hidden = signin.hidden = newLocalBtn.hidden = true;
     status.textContent = "";
   }
   function report(error) {
     if (error?.status === 403) return "You don’t have access to this WhatsApp inbox.";
-    if (error?.status === 503) return "WhatsApp Inbox isn’t connected to this workspace. Ask a workspace owner to connect it, or try the local workspace inbox.";
+    if (error?.status === 503 && error.code === "whatsapp_unavailable") return "WhatsApp Inbox isn’t connected to this workspace.";
+    if (error?.status === 502 && error.code === "whatsapp_unreachable") return "The WhatsApp service didn’t return the inbox.";
     if (error?.status === 404) return "WhatsApp Inbox isn't available on this server.";
     return "Couldn’t load the WhatsApp inbox. Check your connection and refresh.";
   }
@@ -1141,7 +1158,7 @@
   async function fetchList(restore = "") {
     localMode = false;
     newLocalBtn.hidden = true;
-    const ctx = auth(), seq = ++epoch, path = route();
+    const ctx = auth(), seq = ++epoch, path = route(), requestedWorkspace = picker.value;
     clear();
     setInboxError("");
     setInboxEmpty(false);
@@ -1150,14 +1167,14 @@
     status.textContent = "Loading WhatsApp inbox…";
     try {
       const data = await beFetch(path);
-      if (seq !== epoch || !authorized(ctx)) return;
+      if (seq !== epoch || !authorized(ctx) || picker.value !== requestedWorkspace) return;
       if (!Array.isArray(data.conversations)) throw new Error("Inbox response unavailable");
       assignees = Array.isArray(data.assignees) ? data.assignees.filter(m =>
         Number.isSafeInteger(m?.id) && m.id > 0 && typeof m.label === "string") : null;
       rows = data.conversations.filter(r => r && idOk(r.id));
       if (!rows.length) {
-        status.textContent = "No WhatsApp conversations yet. New messages will show up here when you refresh.";
-        setInboxEmpty(true, "No WhatsApp conversations yet", "New workspace messages will appear here when they arrive.", "Refresh inbox");
+        status.textContent = "No WhatsApp conversations yet.";
+        setInboxEmpty(true, "No WhatsApp conversations yet", "This inbox is available, but it doesn’t verify your WhatsApp number or message delivery.", "Refresh inbox");
         return;
       }
       meterWrap.hidden = false;
@@ -1170,10 +1187,22 @@
       const row = rows.find(x => x.id === restore);
       if (row) void showThread(row);
     } catch (error) {
-      if (seq === epoch && authorized(ctx)) {
-        const msg = report(error);
-        status.textContent = msg;
-        setInboxError(msg);
+      if (seq === epoch && authorized(ctx) && picker.value === requestedWorkspace) {
+        status.textContent = report(error);
+        if (error?.status === 503 && error.code === "whatsapp_unavailable") {
+          const role = workspaces.find(w => String(w.id) === requestedWorkspace)?.role;
+          if (role === "owner" || role === "admin") {
+            setInboxError("Have your server administrator bind the companion to this workspace. Saving the service URL below only checks reachability.", "setup");
+          } else {
+            setInboxError("Ask a workspace owner to set up the shared inbox for this workspace.", "");
+          }
+        } else if (error?.status === 403) {
+          setInboxError("Ask a workspace owner to check your access.", "");
+        } else if (error?.status === 404) {
+          setInboxError("Ask a workspace owner whether this server supports the shared WhatsApp inbox.", "");
+        } else {
+          setInboxError("Check the service and try again.");
+        }
       }
     } finally {
       if (seq === epoch) page?.removeAttribute("aria-busy");
@@ -1182,6 +1211,7 @@
 
   const localNotice = "Tests stay in this browser. Nothing is sent to WhatsApp or shared with your team.";
   function enterLocalMode() {
+    page.removeAttribute("aria-busy");
     epoch++;
     localMode = true;
     triageFilter = "all";

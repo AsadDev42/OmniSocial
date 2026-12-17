@@ -489,7 +489,7 @@
 <div id="wa-inbox-mount"></div>
 <div class="panel wa-setup" data-wa-state="unchecked">
 <div class="wa-setup-head"><div><h2>Connect the companion service</h2>
-<p class="hintline">Live messages require a verified number in Meta WhatsApp Business</p></div>
+<p class="hintline">Saving this URL checks service reachability only. It doesn’t connect the workspace inbox or verify your WhatsApp number.</p></div>
 <div id="wa-ready-action"></div></div>
 <div class="row row-end">
 <div class="grow2-200"><label class="flabel" for="wa-url">Service URL</label>
@@ -500,19 +500,20 @@
 <div class="desc statusline" id="wa-status" role="status">Status not checked</div>
 <div class="list" id="wa-facts"></div>
 </div>
-<details class="wa-guide"><summary>Set up the WhatsApp tool</summary>
+<details class="wa-guide" id="wa-setup-guide"><summary>Set up the WhatsApp tool</summary>
 <ol class="steps">
 <li>In a terminal, open the tool folder: <code>cd whatsapp-tool</code></li>
 <li><code>npm install</code> then run <code>npm run build</code></li>
 <li>Copy <code>apps/api/.env.example</code> to <code>apps/api/.env</code> and set <code>OWNER_EMAIL</code>, <code>OWNER_PASSWORD</code>, <code>JWT_SECRET</code> in that file</li>
 <li><code>npm start</code>. The dashboard is available at <code>http://localhost:4000</code>.</li>
-<li>In dashboard settings, connect your WhatsApp number through the Meta Cloud API.</li>
+<li>Ask the OmniSocial server administrator to bind the companion installation to the selected workspace. Keep the service key on the server, never in the browser.</li>
+<li>In the companion dashboard, connect and verify your WhatsApp Business number through Meta Cloud API before using live messaging.</li>
 </ol>
 <div id="wa-manual-action"><a class="ghost" id="wa-open" href="http://localhost:4000/" target="_blank" rel="noopener noreferrer">Open dashboard</a></div>
 </details>
 <details class="wa-guide"><summary>What the companion inbox can do</summary>
 <div class="list">
-<div class="item"><div class="main"><div class="title">Owner inbox</div><div class="desc">A configured workspace can read conversations above. Use the companion dashboard to reply, manage orders, or change automation.</div></div></div>
+<div class="item"><div class="main"><div class="title">Owner inbox</div><div class="desc">Once the workspace is set up, authorized teammates can read and reply above. Use the companion dashboard for orders and automation settings.</div></div></div>
 <div class="item"><div class="main"><div class="title">Reply drafts</div><div class="desc">In draft mode, approve replies before they are sent.</div></div></div>
 <div class="item"><div class="main"><div class="title">Shopping in chat</div><div class="desc">Customers can browse products and build a cart in WhatsApp. Orders require your confirmation.</div></div></div>
 <div class="item"><div class="main"><div class="title">Payment review</div><div class="desc">Compare the payment screenshot against the order amount and time. Orders require approval.</div></div></div>

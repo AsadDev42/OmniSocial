@@ -5,8 +5,8 @@ import os
 root=Path(__file__).resolve().parents[1];URL='http://localhost:8828/'
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),args=['--no-sandbox','--disable-dev-shm-usage'])
- for w in (390,1440):
-  c=b.new_context(viewport={'width':w,'height':930},is_mobile=w==390,has_touch=w==390,service_workers='block');c.set_default_timeout(6000)
+ for w in (320,390,1440):
+  c=b.new_context(viewport={'width':w,'height':930},is_mobile=w<768,has_touch=w<768,service_workers='block');c.set_default_timeout(6000)
   calls=[];unexpected=[]; mode=['offline'];errors=[]
   def route(r):
    u=urlparse(r.request.url)
@@ -24,7 +24,10 @@ with sync_playwright() as pw:
    return r.fulfill(status=503 if mode[0]=='db' else 200,json=d,headers={'Access-Control-Allow-Origin':'*'})
   c.route('**/*',route);p=c.new_page();p.on('console',lambda msg:errors.append(msg.text) if msg.type=='error' else None)
   p.goto(URL+'#whatsapp');l=p.locator;st=l('#wa-status');field=l('#wa-url');link=l('#wa-open')
+  expect(l('#entry-manual')).to_be_visible();l('#entry-manual').click()
   expect(field).to_have_value('http://localhost:4000')
+  expect(st).to_contain_text('Status not checked');assert not calls
+  l('[data-act=checkWhatsApp]').click()
   if w==390:
    assert field.evaluate('e=>e.getBoundingClientRect().width>=250')
    assert field.evaluate('e=>e.getBoundingClientRect().bottom<=e.closest(".row").querySelector("button").getBoundingClientRect().top')
