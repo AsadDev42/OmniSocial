@@ -2,25 +2,59 @@
 
 The browser app runs without this service. Run the Node.js backend for authenticated workspaces, client review links, personal sync, and a deployment that can be configured for publishing providers. The public GitHub Pages app does not run this service.
 
-## Local setup
+## First local start (API only)
 
-Requires npm and Node.js 22.13+ on the 22.x line, or Node.js 24+.
-Earlier 22.x releases require an SQLite flag and lack the SQLite function API
-used by this app. In the repo:
+Use Node.js 22.13+ on the 22.x line, or Node.js 24+, with npm. Earlier
+22.x releases lack the SQLite function API the backend uses. From a fresh
+checkout:
 
 ```sh
 cd backend
 npm ci
-cp .env.example .env
+test -f .env || cp .env.example .env
+```
+
+In PowerShell, use `if (-not (Test-Path .env)) { Copy-Item .env.example .env }`
+for the copy step. Keep any existing `.env`.
+
+Edit the private `backend/.env` **before** running the server. The example
+selects production checks, so copying it alone does not start the app.
+
+| Setting | First local rehearsal |
+| --- | --- |
+| `JWT_SECRET`, `TOKEN_ENCRYPTION_KEY` | Set two different, randomly generated 32-byte values in hexadecimal, one for each setting. Use the generator next to these settings in `.env.example` locally. Keep the values out of Git and shared logs; keep the same values across restarts. |
+| `HOST`, `PORT` | `127.0.0.1`, `3000`. This listens only on this computer. |
+| `DATABASE_PATH` | Leave blank for the persistent `backend/data/omnisocial.db` file, or set an absolute path in a private, writable directory. Keep that file and its SQLite sidecars together. |
+| `OMNI_HOSTED_UI`, `OMNI_SCHEDULER_MODE` | `0`, `off`. The server exposes the API but does not serve the planner, start the publishing worker or refresh provider tokens. |
+| `ALLOW_REGISTRATION` | `1` for first local signup. Close registration when you no longer need it. |
+| `CORS_ORIGINS` | `http://127.0.0.1:8080` for the separate local browser preview. If your frontend uses a different address, set its exact origin here. |
+| Provider and email credentials | Leave them unset. Workspace signup and draft storage do not need them. Email verification won't send without an email service. |
+
+```sh
 npm start
 ```
 
-Use `backend/.env.example` as the configuration reference. Keep the secret, provider credentials, recovery configuration, and SQLite database outside published files. Use an explicit persistent database path for production and a strong JWT secret. Configure approved frontend origins and HTTPS before exposing the service. In the browser, enter the trusted URL under **Settings → Account and sync → Backend address**.
+Check `http://127.0.0.1:3000/health` for `ok: true`, `db: true`, and
+`scheduler.mode: "off"`. The API's root is not the planner. From a
+[separate, static-only browser preview](README.md#development), enter
+`http://127.0.0.1:3000` in **Settings → Account and sync → Backend address**
+and choose **Create account**. The first account owns its initial workspace.
+The optional [same-origin planner](#hosted-planner-and-subscription-rehearsal)
+uses a different mode. Never point a generic static file server at the
+configured backend checkout or its data directory.
 
-- Check the local service at `http://127.0.0.1:3000/health`.
+Signed-in screens that need a verified channel still show connection setup.
+The browser's no-account planner is separate from this server. See the
+[first-start QA evidence](docs/product/QA-FIRST-LOCAL-BACKEND-START.md).
+
 - Run `npm test` from `backend/` to discover all backend tests and exercise local HTTP. If local socket access is blocked, use `npm run test:isolated` for application coverage and report it separately. Neither command verifies real provider delivery. Older reports citing 419 tests are historical; use the [current QA record](QA-JOURNEYS-2026-12-13.md).
 - Personal data sync is versioned. If the server copy changes, export a local backup and review the download before replacing browser data. Sync does not automatically merge competing edits.
 - Team roles and invitations are described in the [workspace guide](CONNECT-TEAM.md). Read the [optional publishing guide](MCP-CONNECT.md) before adding a provider. The [WhatsApp companion](WHATSAPP-TOOL.md) runs separately.
+
+For a hosted deployment, keep runtime secrets, recovery configuration and
+SQLite private. Use an explicit persistent database path, a single writer,
+a separately configured exact HTTPS frontend origin and a trusted proxy.
+The local loopback settings above are not a production deployment recipe.
 
 Before any existing hosted deployment, back up the SQLite database and verify migrations on staging. Configured keys, a passing health check, and isolated test fixtures do not prove live delivery or production readiness.
 

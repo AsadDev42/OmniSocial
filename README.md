@@ -24,13 +24,19 @@ A post marked **Ready** is not proof of publication. The browser app cannot publ
 
 ## Development
 
-Serve the repository from its root for a local browser preview:
+For a separate local browser preview, serve a directory containing only the
+published browser assets (`sw.js` and its shell/proof files), not the
+configured backend checkout. Do not include `.env`, repository metadata,
+or SQLite files. Replace `/path/to/static-preview` with that directory:
 
 ```sh
-python -m http.server 8080 --bind 127.0.0.1
+python -m http.server 8080 --bind 127.0.0.1 --directory /path/to/static-preview
 ```
 
-Open the app at `http://127.0.0.1:8080/` or the marketing site at `/website/`. See [backend setup](BACKEND.md), [workspaces](CONNECT-TEAM.md), and [optional publishing](MCP-CONNECT.md) for the separate server paths.
+Open the app at `http://127.0.0.1:8080/` or the marketing site at `/website/`.
+For local API access or the server's optional allowlisted same-origin
+planner, see [backend setup](BACKEND.md). [Workspaces](CONNECT-TEAM.md)
+and [provider publishing](MCP-CONNECT.md) are separate setup steps.
 
 The [current QA report](QA-JOURNEYS-2026-12-13.md) lists the checks and limitations. Older internal reports that cite 419 tests describe a historical baseline, not the current verified result.
 

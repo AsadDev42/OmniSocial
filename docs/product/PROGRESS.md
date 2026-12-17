@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — First local backend start
+
+- [Verified startup and restart](QA-FIRST-LOCAL-BACKEND-START.md): revised setup distinguishes an API-only local rehearsal from a hosted planner and keeps SQLite and configuration out of static files. Local signup, owner access, exact draft and Ready state survived restart with publishing off. The release smoke also passed; HTTPS staging and real delivery remain open.
+
 ## Dec 18 — Pricing guide explains Draft versus Ready
 
 - The public manual-posting instructions now explain how an undated Draft becomes Ready before Mark as posted is available. Compare → Pricing → local planner was checked at 320/390 touch and 1440 keyboard. Pricing cards, origin of provider costs, and the application were unchanged.

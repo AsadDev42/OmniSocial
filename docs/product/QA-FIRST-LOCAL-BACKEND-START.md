@@ -1,0 +1,14 @@
+# First local backend start
+
+Verified against r278 runtime (tree `db4ceaecccb083605ed348d5f02f92fd43a7da94`) in a fresh tracked archive on Linux, Node 24.24.0. This is a local result, not a provider check or deployment.
+
+| Check | Observed |
+| --- | --- |
+| Default guide | Locked `npm ci` installed 93 packages from the local npm cache in offline mode. Copying the unedited example and running `npm start` exited with missing `JWT_SECRET`. Supplying just that value then exited with the missing production `TOKEN_ENCRYPTION_KEY`. The updated first-start steps explain both before launch. |
+| API-only boundary | The corrected `npm start` listened on 127.0.0.1:3000 and refused 127.0.0.2 on that port. `/health` returned database OK and scheduler off; the root and `/OmniSocial/` returned 404. No provider or email service was configured. |
+| Browser signup and CORS | A separate 127.0.0.1:8080 preview served only 99 allowlisted browser assets. Server source, repository metadata, SQLite and `.env` were not served. The exact preview origin received 204 and its own CORS header on preflight. A different loopback origin and an unrelated origin received 403. In Chromium, Settings accepted the explicit trusted local API address, created and signed in the synthetic account, and the API said email was not configured. |
+| Owner and restart | The new account owned its initial workspace and a second workspace created through the local API. An exact Team Draft and a separate due Ready fixture survived stopping and starting the documented server command on the same SQLite file and signing in again. SQLite `quick_check` was OK. Scheduler start/run times remained unset, the due post stayed Ready, and there were zero publication receipts. The signed-in Compose channel gate was not bypassed; posts in this rehearsal were saved through the local API. |
+| Optional same-origin mode | Enabling `OMNI_HOSTED_UI=1` on another loopback start served `/OmniSocial/` and `/OmniSocial/website/`. Requests for private files still returned 404. This verifies the two modes are different, not that a hosted deployment exists. |
+| Published smoke command | `npm run smoke:carousel-release` passed with disposable local SQLite files, same-disk restart, backup/restored database, CORS and role checks, and exact ordered Carousel original bytes. |
+
+The fixture used only generated local credentials and synthetic data; nothing was published, sent, or connected. Real staging acceptance still needs a designated HTTPS host and exact frontend origin, a mounted private persistent volume, separated worker and stable runtime keys, synthetic cross-session access and restart/restore/rollback on that host. Enable real provider tests only with separately authorized test accounts and recipients. Static Pages remains the browser app, not the backend.
