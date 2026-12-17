@@ -66,22 +66,24 @@
     <div class="detail-copy">
       <h1>Social platforms</h1>
     </div>
-    <p>Plan posts without connecting an account. You post manually unless you <a href="#delivery-setup">set up delivery</a>.</p>
+    <p>Find a channel and check what works. A listing is not a connection. <a href="#delivery-setup">See how to set up delivery</a>.</p>
   </div>
   <div class="directory">
     <div class="directory-rail">
       <div id="platform-finder" role="search" aria-label="Find a platform" hidden>
         <label for="find-platform">Search platforms</label>
-        <input type="search" id="find-platform" placeholder="Facebook, WhatsApp, X…" maxlength="80" aria-controls="platform-results">
+        <input type="search" id="find-platform" placeholder="Instagram, WhatsApp, Slack…" maxlength="80" aria-controls="platform-results">
         <label for="delivery-filter">Planning or delivery</label>
         <div class="press-select">
           <select id="delivery-filter" aria-controls="platform-results">
             <option value="">All destinations</option>
-            <option value="local">Local post planning</option>
+            <option value="local">Homepage post previews</option>
             <option value="provider">Optional provider</option>
             <option value="connector">Optional connector</option>
             <option value="manual">Manual handoff recommended</option>
             <option value="messaging">Messaging only</option>
+            <option value="server">Server routes for extra channels</option>
+            <option value="catalog">No scheduled posting route</option>
           </select>
         </div>
         <div class="directory-count">
@@ -89,7 +91,7 @@
           <button type="button" id="reset-platforms" hidden>Clear filters</button>
         </div>
       </div>
-      <noscript><nav class="chapter-index" aria-label="On this page"><a href="#provider-platforms">Post previews</a><a href="#manual-platforms">Manual and messaging</a></nav></noscript>
+      <noscript><nav class="chapter-index" aria-label="On this page"><a href="#provider-platforms">Post previews</a><a href="#manual-platforms">Manual and messaging</a><a href="#server-platforms">Additional server routes</a><a href="#catalog-platforms">Accounts catalog</a></nav></noscript>
     </div>
     <div id="platform-results">
       <section aria-labelledby="provider-platforms">
@@ -119,6 +121,36 @@
         <li class="platform-row" data-route="manual"><h3 data-platform><span class="pf-badge pf-bg-x" aria-hidden="true"><svg class="pf-icon pf-c-x" width="16" height="16" focusable="false"><use href="platform-icons.svg#x"/></svg></span>X (Twitter)</h3><div><p class="platform-meta"><span>280 weighted characters</span><span>Post manually by default</span></p><p>The preview uses weighted characters. Links and some characters do not count one for one.</p></div></li>
         <li class="platform-row" data-route="messaging"><h3 id="whatsapp-business" tabindex="-1" data-platform><span class="pf-badge pf-bg-whatsapp" aria-hidden="true"><svg class="pf-icon pf-c-whatsapp" width="18" height="18" focusable="false"><use href="platform-icons.svg#whatsapp"/></svg></span>WhatsApp Business</h3><div><p class="platform-meta"><span>4,096 in the sample message preview</span><span>Use separate messaging</span></p><p>Not a feed post. Live replies require a signed-in companion and an authorized Meta business number.</p></div><a href="../index.html#whatsapp" class="platform-action">Messaging workspace</a></li>
         <li class="platform-row" data-route="manual"><h3 data-platform><span class="pf-badge pf-bg-reddit" aria-hidden="true"><svg class="pf-icon pf-c-reddit" width="18" height="18" focusable="false"><use href="platform-icons.svg#reddit"/></svg></span>Reddit</h3><div><p class="platform-meta"><span>40,000 characters in preview</span><span>Post manually by default</span></p><p>Prepare a text post and check the subreddit’s title, media, and format rules. Post in Reddit yourself.</p></div></li>
+        </ul>
+      </section>
+      <section aria-labelledby="server-platforms">
+        <h2 id="server-platforms">Additional server routes</h2>
+        <p>These routes are separate from the homepage previews. They need your own configured server and destination permissions. No live delivery was verified here.</p>
+        <ul class="platform-index" aria-label="Additional server routes">
+          <li class="platform-row" data-route="server"><h3 data-platform>WordPress</h3><div><p class="platform-meta"><span>Article</span></p><p>Creates a draft by default. Server setup needs your site URL and an authorized Application Password.</p></div></li>
+          <li class="platform-row" data-route="server"><h3 data-platform>Dev.to</h3><div><p class="platform-meta"><span>Article</span></p><p>Server setup uses a Dev.to API key. The live route has not been verified.</p></div></li>
+          <li class="platform-row" data-route="server"><h3 data-platform>Hashnode</h3><div><p class="platform-meta"><span>Article</span></p><p>Prepare and publish the article manually, or use the server route with authorized API access and <a href="https://hashnode.com/changelog/2026-05-13-graphql-api-paid-access" rel="noopener noreferrer">Hashnode Pro</a> on your publication.</p></div></li>
+          <li class="platform-row" data-route="server"><h3 data-platform>Listmonk</h3><div><p class="platform-meta"><span>Campaign draft</span></p><p>The server route creates a campaign draft, not a newsletter send. Confirm recipients and sending in Listmonk.</p></div></li>
+          <li class="platform-row" data-route="server"><h3 data-platform>Slack</h3><div><p class="platform-meta"><span>Channel message</span></p><p>Server setup needs an authorized incoming webhook for the intended channel. This is not a Slack Inbox connection.</p></div></li>
+          <li class="platform-row" data-route="server"><h3 data-platform>Lemmy</h3><div><p class="platform-meta"><span>Community post</span></p><p>Server setup needs a compatible API v3 instance, an authorized account, and the exact destination community. For other instances, post manually.</p></div></li>
+          <li class="platform-row" data-route="server"><h3 data-platform>Nostr</h3><div><p class="platform-meta"><span>Relay note</span></p><p>Server setup needs a signing key and configured relays. A relay receipt is separate from a draft.</p></div></li>
+        </ul>
+      </section>
+      <section aria-labelledby="catalog-platforms">
+        <h2 id="catalog-platforms">Accounts catalog without scheduled posting</h2>
+        <p>These account types can appear in Accounts. They do not have a scheduled posting route here. Inbox, connection and other operations have separate requirements.</p>
+        <ul class="platform-index" aria-label="Accounts catalog without scheduled posting">
+          <li class="platform-row" data-route="catalog"><h3 data-platform>Medium</h3><div><p class="platform-meta"><span>No scheduled posting route</span></p><p>Write or plan the article here and publish it manually on Medium.</p></div></li>
+          <li class="platform-row" data-route="catalog"><h3 data-platform>Instagram Standalone</h3><div><p class="platform-meta"><span>No scheduled posting route</span></p><p>Separate account type for native Instagram Login. Inbox access is a separate operation. Use the main Instagram row for post previews.</p></div></li>
+          <li class="platform-row" data-route="catalog"><h3 data-platform>TikTok Business</h3><div><p class="platform-meta"><span>No scheduled posting route</span></p><p>Separate business account type. Use the main TikTok row for feed previews.</p></div></li>
+          <li class="platform-row" data-route="catalog"><h3 data-platform>Farcaster</h3><div><p class="platform-meta"><span>No scheduled posting route</span></p><p>Listed in Accounts; adding a label does not authorize a signer.</p></div></li>
+          <li class="platform-row" data-route="catalog"><h3 data-platform>Dribbble</h3><div><p class="platform-meta"><span>No scheduled posting route</span></p><p>Listed in Accounts; publish shots on Dribbble.</p></div></li>
+          <li class="platform-row" data-route="catalog"><h3 data-platform>Twitch</h3><div><p class="platform-meta"><span>No scheduled posting route</span></p><p>Listed in Accounts; streaming and clip delivery are not part of this route.</p></div></li>
+          <li class="platform-row" data-route="catalog"><h3 data-platform>Kick</h3><div><p class="platform-meta"><span>No scheduled posting route</span></p><p>Listed in Accounts; streaming and clip delivery are not part of this route.</p></div></li>
+          <li class="platform-row" data-route="catalog"><h3 data-platform>Whop</h3><div><p class="platform-meta"><span>No scheduled posting route</span></p><p>Listed in Accounts; publish updates on Whop.</p></div></li>
+          <li class="platform-row" data-route="catalog"><h3 data-platform>VK</h3><div><p class="platform-meta"><span>No scheduled posting route</span></p><p>Listed in Accounts; publish on VK.</p></div></li>
+          <li class="platform-row" data-route="catalog"><h3 data-platform>MeWe</h3><div><p class="platform-meta"><span>No scheduled posting route</span></p><p>Listed in Accounts; publish on MeWe.</p></div></li>
+          <li class="platform-row" data-route="catalog"><h3 data-platform>Moltbook</h3><div><p class="platform-meta"><span>No scheduled posting route</span></p><p>Listed in Accounts; an agent claim is separate from publishing.</p></div></li>
         </ul>
       </section>
       <p id="no-destinations" hidden>Try a shorter platform name or clear the delivery filter to see all options.</p>

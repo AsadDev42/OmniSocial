@@ -2883,7 +2883,7 @@
   justify-self: start;
   display: inline-flex;
   align-items: center;
-  min-block-size: 38px;
+  min-block-size: 44px;
   padding: 0 14px;
   margin-block-start: 6px;
   border-radius: 19px;
@@ -3461,6 +3461,10 @@
 }
 
 @media (max-width: 560px) {
+  .site-press .destinations .detail-intro {
+    gap: var(--space-3);
+    margin-block: var(--space-4) var(--space-2);
+  }
   .site-press #platform-finder:not([hidden]) {
     grid-template-columns: minmax(0, 1fr);
   }

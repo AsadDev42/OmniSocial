@@ -35,7 +35,7 @@ def serve(route):
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"), args=["--no-sandbox"])
-    for width, theme in ((320, "light"), (390, "dark"), (1440, "light")):
+    for width, theme in ((320, "light"), (390, "dark"), (768, "light"), (1440, "light")):
         context = browser.new_context(viewport={"width": width, "height": 860}, color_scheme=theme,
                                       has_touch=width < 500, reduced_motion="reduce", service_workers="block")
         context.route("**/*", serve)
@@ -48,11 +48,11 @@ with sync_playwright() as pw:
         page.locator("main .next-step a").click()
         page.wait_for_url(GUIDE)
         search = page.get_by_label("Search platforms", exact=True)
-        delivery = page.get_by_label("Delivery options", exact=True)
+        delivery = page.locator("#delivery-filter")
         clear = page.get_by_role("button", name="Clear filters")
         names = page.locator("[data-platform]:visible")
-        expect(names).to_have_count(19)
-        assert search.bounding_box()["y"] < 360
+        expect(names).to_have_count(37)
+        assert search.bounding_box()["y"] < 360, search.bounding_box()
         assert all(box >= 44 for box in page.locator(".platform-action").evaluate_all(
             "(links) => links.map(a => a.getBoundingClientRect().height)"))
         assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
@@ -69,8 +69,23 @@ with sync_playwright() as pw:
         clear.focus()
         page.keyboard.press("Enter")
         expect(search).to_be_focused()
-        expect(names).to_have_count(19)
-        for route, total in (("provider", 11), ("connector", 4), ("manual", 3), ("messaging", 1)):
+        expect(names).to_have_count(37)
+        search.fill("Slack")
+        expect(names).to_have_text(["Slack"])
+        expect(page.locator(".platform-row:visible")).to_contain_text("incoming webhook")
+        expect(page.locator(".platform-action:visible")).to_have_count(0)
+        search.fill("Listmonk")
+        expect(page.locator(".platform-row:visible")).to_contain_text("campaign draft, not a newsletter send")
+        delivery.select_option("catalog")
+        search.fill("Twitch")
+        expect(names).to_have_text(["Twitch"])
+        expect(page.locator(".platform-row:visible")).to_contain_text("No scheduled posting route")
+        expect(page.locator(".platform-action:visible")).to_have_count(0)
+        search.fill("gbp")
+        delivery.select_option("")
+        expect(names).to_have_text(["Google Business Profile"])
+        clear.click()
+        for route, total in (("provider", 11), ("connector", 4), ("manual", 3), ("server", 7), ("catalog", 11), ("messaging", 1)):
             delivery.select_option(route)
             expect(names).to_have_count(total)
         expect(names).to_have_text(["WhatsApp Business"])
@@ -85,9 +100,11 @@ with sync_playwright() as pw:
         expect(page.get_by_role("heading", name="Optional publishing setup")).to_be_visible()
         page.goto(GUIDE)
         # Exercise every name, including spaces, parentheses and two LinkedIn account types.
-        labels = [name for name in names.all_text_contents() if name != "WhatsApp Business"]
+        delivery.select_option("local")
+        labels = names.all_text_contents()
         assert len(labels) == len(set(labels)) == 18
         for label in labels:
+            delivery.select_option("local")
             search.fill(label)
             expect(names).to_have_text([label])
             page.locator(".platform-action:visible").click()
@@ -117,7 +134,7 @@ with sync_playwright() as pw:
         assert not urlsplit(page.url).query
         assert not page.evaluate("sessionStorage.getItem('sm-try-caption')")
         assert not errors, errors
-        print(width, theme, "19 destinations, filters/reset, 18 previews, separate WhatsApp route, setup guide,"
+        print(width, theme, "37 destinations, filters/reset, 18 previews, separate WhatsApp route, setup guide,"
               " exact Facebook Group → Compose", flush=True)
         context.close()
 
@@ -126,10 +143,10 @@ with sync_playwright() as pw:
     page = context.new_page()
     page.goto(GUIDE)
     expect(page.locator("#platform-finder")).to_be_hidden()
-    expect(page.locator("[data-platform]:visible")).to_have_count(19)
+    expect(page.locator("[data-platform]:visible")).to_have_count(37)
     page.get_by_role("link", name="Manual and messaging").click()
     expect(page.locator("#manual-platforms")).to_be_in_viewport()
     page.get_by_role("link", name="Read the setup and fallback steps").click()
     expect(page.get_by_role("heading", name="How publishing works")).to_be_visible()
-    print("No JS: all 19 rows, chapter link and setup guide available")
+    print("No JS: all 37 rows, chapter link and setup guide available")
     browser.close()

@@ -11,7 +11,9 @@ base = host + "/OmniSocial/"
 target = base + "website/platforms.html"
 expected = {"Instagram","Facebook Page","Facebook Group","LinkedIn Profile","LinkedIn Page",
             "YouTube","TikTok","X (Twitter)","Threads","Pinterest","Snapchat","WhatsApp Business",
-            "Telegram Channel","Discord","Reddit","Google Business Profile","Bluesky","Mastodon","Tumblr"}
+            "Telegram Channel","Discord","Reddit","Google Business Profile","Bluesky","Mastodon","Tumblr",
+            "WordPress","Dev.to","Hashnode","Listmonk","Slack","Lemmy","Nostr","Medium","Instagram Standalone",
+            "TikTok Business","Farcaster","Dribbble","Twitch","Kick","Whop","VK","MeWe","Moltbook"}
 
 def route(r):
     u = urlsplit(r.request.url)
@@ -36,7 +38,7 @@ with sync_playwright() as pw:
         expect(p.get_by_role("heading",name="Social platforms")).to_be_visible()
         expect(p.locator('link[rel=canonical]')).to_have_attribute("href",target)
         labels=p.locator("[data-platform]").all_text_contents()
-        assert set(labels)==expected and len(labels)==19
+        assert set(labels)==expected and len(labels)==37
         expect(p.locator("main").get_by_role("link",name="Open Social accounts")).to_have_attribute("href","../index.html#accounts")
         expect(p.locator("main").get_by_role("link",name="messaging workspace")).to_have_attribute("href","../index.html#whatsapp")
         img=p.locator('main img[src="platform-accounts.webp"]')
@@ -52,4 +54,4 @@ with sync_playwright() as pw:
         for url in links:
             assert p.goto(url).ok, url
         c.close()
-        print(f"{width}px: homepage handoff, real product image, 19 destinations, two themes and all local Platforms links",flush=True)
+        print(f"{width}px: homepage handoff, real product image, 37 destinations, two themes and all local Platforms links",flush=True)

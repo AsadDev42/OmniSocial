@@ -490,7 +490,7 @@ if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){
   var groups=Array.from(document.querySelectorAll("#platform-results section"));
   var rows=Array.from(document.querySelectorAll("#platform-results .platform-row"));
   var allowed=new Set(POST_PLATFORMS.map(function(p){return p.name;}));
-  var aliases=new Map([["ig","instagram"],["fb","facebook"],["yt","youtube"],["wa","whatsapp"]]);
+  var aliases=new Map([["ig","instagram"],["fb","facebook"],["yt","youtube"],["wa","whatsapp"],["gmb","google business profile"],["gbp","google business profile"],["devto","dev.to"]]);
   rows.forEach(function(row){
     var name=row.querySelector("[data-platform]").textContent.trim();
     // Messaging is a separate workflow. Never offer a WhatsApp feed preview.

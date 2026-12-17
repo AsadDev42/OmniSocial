@@ -195,7 +195,12 @@ runCheck('Approved brand identity freeze', () => {
   return runCmd(py.cmd, [...py.prefix, path.join('scripts', 'qa_approved_identity.py')]);
 });
 
-// 6. OpenSpec strict validation
+// Prevent the public account list from silently falling behind the app.
+runCheck('Public channel catalog parity', () =>
+  runCmd(process.execPath, ['scripts/qa_public_channel_catalog.mjs']).trim()
+);
+
+// 7. OpenSpec strict validation
 runCheck('OpenSpec strict validation', () => {
   const openspecJs = path.join(ROOT, 'tools', 'product-workflow', 'node_modules', '@fission-ai', 'openspec', 'bin', 'openspec.js');
   if (!fs.existsSync(openspecJs)) {

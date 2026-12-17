@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { PLATFORM_NAMES } = require('../backend/src/channels/registry.js');
+const html = readFileSync(new URL('../website/platforms.html', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+const appDefs = JSON.parse(app.split('const PLATFORM_DEFS=')[1].split(';\nconst LIMITS=')[0]);
+const name = row => row.replace(/<[^>]*>/g, '').trim();
+const rows = Array.from(html.matchAll(/data-route="([^"]+)"[^>]*><h3[\s\S]*?data-platform>([\s\S]*?)<\/h3>/g), r=>[name(r[2]), r[1]]);
+assert.deepEqual(appDefs.map(p=>p.name).sort(), [...PLATFORM_NAMES].sort());
+assert.deepEqual(rows.map(r=>r[0]).sort(), [...PLATFORM_NAMES].sort());
+assert.equal(rows.filter(([,route])=>route==='server').length, 7);
+assert.equal(rows.filter(([,route])=>route==='catalog').length, 11);
+assert.match(html, /Listmonk<\/h3>[\s\S]*?campaign draft, not a newsletter send/);
+console.log('App, backend and public directory agree on all 37 exact names; 7 extra server routes and 11 catalog-only routes are distinct.');
