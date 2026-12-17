@@ -21,11 +21,13 @@ const { createAgentTrustEngine } = require('./agent-trust');
 const { createMcpEngine } = require('./mcp-core');
 const { registerOAuthProvider } = require('./oauth-provider');
 const { registerPublicApiV1 } = require('./public-api-v1');
-const { createMediaRouter } = require('./media-routes');
+const { createMediaRouter, ensureMediaSchema } = require('./media-routes');
 const { createOAuthChannelsRouter } = require('./channels/oauth-routes');
-const { createPlugsAutomationsRouter } = require('./plugs-routes');
-const { createLiveAnalyticsRouter } = require('./live-analytics-routes');
+const { OAUTH_VAULT_MIGRATION_SQL } = require('./channels/oauth-vault');
+const { createPlugsAutomationsRouter, ensurePlugsAutomationsSchema } = require('./plugs-routes');
+const { createLiveAnalyticsRouter, LIVE_ANALYTICS_MIGRATION_SQL } = require('./live-analytics-routes');
 const { createAiSocialOsRouter } = require('./agents/ai-routes');
+const { createEnterpriseRouter, applyEnterpriseMigration } = require('./enterprise-routes');
 const { createRssFeed, listRssFeeds, updateRssFeed, deleteRssFeed, pollFeedById } = require('./rss-poller');
 const { createWebhook, listWebhooks, updateWebhook, deleteWebhook, testWebhook, listWebhookDeliveries } = require('./webhooks-dispatcher');
 const { createShortLink, listShortLinks, deleteShortLink, getShortLinkStats, recordClickAndResolve } = require('./shortlinks');
@@ -5470,6 +5472,15 @@ function createApp(db, options = {}) {
     lookupImpl: options.lookupImpl,
   });
 
+  // Additive idempotent schema setup for Phase 3-6 routers (preserves core PRAGMA user_version = 30)
+  try {
+    ensureMediaSchema(db);
+    db.exec(OAUTH_VAULT_MIGRATION_SQL);
+    ensurePlugsAutomationsSchema(db);
+    db.exec(LIVE_ANALYTICS_MIGRATION_SQL);
+    applyEnterpriseMigration(db);
+  } catch { /* ignore on read-only DB handles */ }
+
   // 13. Phase 3 — Media Storage, Signed Assets & Design Studio (/api/media*)
   app.use(createMediaRouter(db, {
     jwtSecret: secret,
@@ -5509,6 +5520,14 @@ function createApp(db, options = {}) {
     encryptionKey: encKey,
     requireAuth,
     resolveWorkspaceFor,
+    fetchImpl: options.fetchImpl,
+    lookupImpl: options.lookupImpl,
+  }));
+
+  // 16. Phase 6 — Enterprise SSO/OAuth2 Login, Notifications, Live Billing & Admin Ops
+  app.use(createEnterpriseRouter(db, {
+    jwtSecret: secret,
+    encryptionKey: encKey,
     fetchImpl: options.fetchImpl,
     lookupImpl: options.lookupImpl,
   }));

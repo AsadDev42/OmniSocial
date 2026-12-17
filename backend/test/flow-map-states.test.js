@@ -62,3 +62,51 @@ test('Chunk 4 mandatory 4-state coverage: Loading (aria-busy) and Error (role=al
   assert.ok(waJs.includes('id="wa-inbox-empty"') && waJs.includes('class="empty"'), 'whatsapp-inbox.js defines explicit .empty state');
   assert.ok(waJs.includes('id="wa-inbox-retry-btn"'), 'whatsapp-inbox.js provides Retry button on error');
 });
+
+test('Chunk 6 live createApp() mounting: all Phase 3-6 routers respond on Express app & Voice remains excluded', async () => {
+  const http = require('node:http');
+  const os = require('node:os');
+  const { openDb } = require('../src/db');
+  const { createApp } = require('../src/app');
+
+  const ccJs = read('channel-connect.js');
+  const swJs = read('sw.js');
+  for (const mod of ['./media-studio.js', './copilot-ui.js', './i18n-rtl.js']) {
+    assert.ok(ccJs.includes(mod), `${mod} wired in channel-connect.js PARITY_MODULES`);
+    assert.ok(swJs.includes(mod), `${mod} precached in sw.js SHELL`);
+  }
+  assert.ok(!ccJs.includes('voice-copilot.js'), 'voice-copilot.js stays paused/excluded per owner policy');
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'omni-flow-p36-'));
+  const db = openDb(path.join(tmpDir, 'test.db'));
+  const app = createApp(db, { jwtSecret: 'flow-map-integration-test-secret-0123456789abcdef', nodeEnv: 'test' });
+  const server = http.createServer(app);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const reg = await fetch(`${base}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'flow-qa@example.invalid', password: 'StrongPassword123!' }),
+    });
+    assert.equal(reg.status, 201);
+    const { token } = await reg.json();
+    const authHeaders = { Authorization: `Bearer ${token}`, Accept: 'application/json' };
+
+    for (const ep of [
+      '/api/media',
+      '/api/oauth-apps/byok',
+      '/api/plugs',
+      '/api/analytics/live/channels',
+      '/api/ai/connectors',
+      '/api/announcements',
+    ]) {
+      const res = await fetch(`${base}${ep}`, { headers: authHeaders });
+      assert.equal(res.status, 200, `Mounted route ${ep} expected 200, got ${res.status}`);
+    }
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    db.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
