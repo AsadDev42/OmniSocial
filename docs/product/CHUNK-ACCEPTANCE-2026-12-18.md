@@ -111,3 +111,5 @@ This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLU
 - [Compose destination-only recovery](QA-COMPOSER-DESTINATION-RECOVERY.md), chunks 13 and 24: deliberate exact Personal choice restored through reload, temporary Queue edit and backup, with missing-account safety and no post on blank Save. No provider traffic or Calendar redesign.
 
 - [Independent Support draft preservation](QA-SUPPORT-PRESERVE-OPEN-REPLY.md), chunk 27: own-request receipt insertion; delayed and failed refresh; exact multiline unsent reply and staff/session guards. Disposable local server only.
+
+- [Restore a backdated manual Analytics reading to view](QA-MANUAL-ANALYTICS-DATE-RECOVERY.md), chunk 22: direct filter handoff, exact selected range and CSV, local only. No live analytics/provider verification.

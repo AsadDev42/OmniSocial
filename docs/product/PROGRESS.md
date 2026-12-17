@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Find an Analytics reading outside the selected dates
+
+- [First manual entry to CSV](QA-MANUAL-ANALYTICS-DATE-RECOVERY.md): the save receipt now leads to the existing date filter without changing the chosen report or adding a new export path.
+
 ## Dec 18 — Keep an unsent Support reply during other work
 
 - [Support reply preservation](QA-SUPPORT-PRESERVE-OPEN-REPLY.md): saving another request or receiving a slow refresh leaves the exact independent draft open. Updates still require deliberate submission.

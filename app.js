@@ -9403,6 +9403,8 @@ function renderStats(){
   const el=document.getElementById("stats"),reportPosts=loadPersonalReportPosts(),queueAccounts=analyticsQueueAccounts(reportPosts);
   renderAnalyticsScopes(queueAccounts);
   const today=karachiDate(),bounds=analyticsDateBounds(today),matches=analyticsMatcher();
+  if(analyticsReceiptRecord&&(analyticsReceiptScope!==personalSyncScope()||!stats.includes(analyticsReceiptRecord)
+    ||!onlyAnalyticsDateExcludes(analyticsReceiptRecord,bounds,matches)))clearAnalyticsDateReceipt();
   renderAnalyticsActivity(reportPosts,bounds,matches);
   renderAnalyticsTopPosts(reportPosts,bounds,matches);
   const rows=matchingAnalyticsRecords(bounds);
@@ -9464,6 +9466,25 @@ function delStat(idx){
 }
 let editingStat=null; /* Cycle 13 (359): move the old record only after confirmation and storage. */
 const statRecordKey=s=>analyticsKey(s.platform,s.account)+"\n"+s.date;
+const analyticsDateReceipt=document.createElement("div");
+analyticsDateReceipt.className="row an-date-receipt";
+analyticsDateReceipt.innerHTML='<p class="hintline" role="status"></p><button type="button" class="ghost small" hidden>Go to date range</button>';
+document.querySelector("#s-analytics .analytics-entry").append(analyticsDateReceipt);
+const [analyticsReceiptStatus,analyticsReceiptAction]=analyticsDateReceipt.children;
+let analyticsReceiptRecord=null,analyticsReceiptScope="";
+function clearAnalyticsDateReceipt(){
+  analyticsReceiptRecord=null;analyticsReceiptScope="";
+  analyticsReceiptAction.hidden=true;analyticsReceiptStatus.textContent="";
+}
+function onlyAnalyticsDateExcludes(row,bounds=analyticsDateBounds(),matches=analyticsMatcher()){
+  return matches(row)&&analyticsScopeIncludes(reportKey(row))&&!statsInRange(bounds).includes(row);
+}
+analyticsReceiptAction.addEventListener("click",()=>{
+  const ranged=document.querySelector('#s-analytics.active .an-range button[aria-pressed="true"]');
+  if(currentSection!=="analytics"||analyticsReceiptAction.hidden||!ranged?.getClientRects().length)return;
+  ranged.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"});
+  ranged.focus({preventScroll:true});
+});
 function cancelStatEdit(){
   editingStat=null;
   for(const id of ["a-followers","a-reach","a-engagement","a-posts"])document.getElementById(id).value="";
@@ -9531,7 +9552,13 @@ async function addStat(){
   stats=updated;cancelStatEdit();
   renderStats();renderDash();
   const visible=matchingAnalyticsRecords().some(({s})=>s===manual);
-  toast((old||duplicate?"Record updated.":"Record saved.")+(visible?"":" It falls outside this report."));
+  const receipt=old||duplicate?"Record updated.":"Record saved.";
+  clearAnalyticsDateReceipt();
+  if(!visible&&currentSection==="analytics"&&onlyAnalyticsDateExcludes(manual)){
+    analyticsReceiptRecord=manual;analyticsReceiptScope=personalSyncScope();
+    analyticsReceiptStatus.textContent=receipt+" "+manual.date+" is outside this report’s date range.";
+    analyticsReceiptAction.hidden=false;
+  }else toast(receipt+(visible?"":" It falls outside this report."));
 }
 
 function renderBio(){const el=document.getElementById("bio-list");

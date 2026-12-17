@@ -688,6 +688,8 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 }
 #s-analytics .an-report-head a:not([hidden]){display:inline-flex;align-items:center;min-block-size:44px;text-decoration:underline;text-underline-offset:.2em}
 #s-analytics #an-first-record{margin-block:var(--space-3)}
+#s-analytics .an-date-receipt:has(button:not([hidden])){margin-block-start:var(--space-3)}
+#s-analytics .an-date-receipt p{margin:0}
 #s-analytics :is(.analytics-entry,.an-top-posts,.an-posting-activity){background:none;border:0;border-radius:0;border-block-start:1px solid var(--color-border);padding:var(--space-4) 0 0;margin-block:var(--space-4);box-shadow:none}
 #s-analytics .analytics-workbench .an-actions{border-block-end:1px solid var(--color-border);padding-block-end:var(--space-3)}
 #s-analytics .an-range .chipbtn{border:0;border-block-end:2px solid transparent;border-radius:0;background:transparent;color:var(--color-text-secondary)}
