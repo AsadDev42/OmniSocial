@@ -44,6 +44,8 @@ import type {
   CheckoutSessionRepository,
   ContactRepository,
   ConversationPatch,
+  ConversationPageBoundary,
+  ConversationPageEntry,
   ConversationRepository,
   KnowledgeRepository,
   MessageRepository,
@@ -222,6 +224,19 @@ class PgConversations implements ConversationRepository {
       [limit ?? null],
     );
     return rows.map(mapConversation);
+  }
+
+  async listPage(limit: number, before?: ConversationPageBoundary): Promise<ConversationPageEntry[]> {
+    const { rows } = await this.exec.query(
+      `SELECT id, wa_id, display_name, state, bot_muted, last_message_at, unread_count,
+              to_char(last_message_at, 'YYYY-MM-DD"T"HH24:MI:SS.USTZH:TZM') AS boundary_at
+       FROM conversations
+       ${before ? "WHERE last_message_at < $2::timestamptz OR (last_message_at = $2::timestamptz AND id > $3)" : ""}
+       ORDER BY last_message_at DESC, id ASC LIMIT $1`,
+      before ? [limit, before.at, before.id] : [limit],
+    );
+    // Date objects only keep milliseconds; cursors use the database's full timestamp.
+    return rows.map(row => ({ conversation: mapConversation(row), at: String(row.boundary_at) }));
   }
 
   async update(id: string, patch: ConversationPatch): Promise<Conversation | null> {

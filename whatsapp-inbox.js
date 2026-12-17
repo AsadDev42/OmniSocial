@@ -95,6 +95,8 @@
         <section aria-labelledby="wa-inbox-list-title">
           <h3 id="wa-inbox-list-title">Conversations</h3>
           <ul id="wa-inbox-list" class="wa-inbox-list"></ul>
+          <button type="button" class="ghost small" id="wa-conversations-older" aria-controls="wa-inbox-list" hidden>Load older conversations</button>
+          <p id="wa-conversations-page-status" class="meta-text" role="status" hidden></p>
         </section>
         <section aria-labelledby="wa-inbox-thread-title">
           <h3 id="wa-inbox-thread-title" tabindex="-1">Conversation</h3>
@@ -176,6 +178,52 @@
   const localBtn = $("wa-inbox-local-btn"), newLocalBtn = $("wa-inbox-new-local");
   const list = $("wa-inbox-list"), thread = $("wa-inbox-thread"), title = $("wa-inbox-thread-title");
   const olderButton = $("wa-history-older"), historyStatus = $("wa-history-status");
+  const olderListButton = $("wa-conversations-older"), olderListStatus = $("wa-conversations-page-status");
+  function paintListHistory(scope = liveInbox, message = "") {
+    olderListButton.hidden = !scope?.listCursor;
+    olderListButton.disabled = !!scope?.listBusy;
+    olderListStatus.hidden = !message;
+    olderListStatus.textContent = message;
+  }
+  olderListButton.addEventListener("click", async () => {
+    const scope = liveInbox;
+    if (!liveCurrent(scope) || scope.listBusy || !scope.listCursor) return;
+    const cursor = scope.listCursor;
+    const current = () => liveCurrent(scope) && scope.listCursor === cursor;
+    scope.listBusy = true;
+    paintListHistory(scope, "Loading older conversations…");
+    let message = "";
+    try {
+      const data = await beFetch(scope.path + "?before=" + encodeURIComponent(cursor),
+        { quietRead: true, cache: "no-store", redirect: "error" });
+      if (!current()) return;
+      if (!Array.isArray(data?.conversations) || data.conversations.some(r => !idOk(r?.id)) || !Object.hasOwn(data, "nextCursor")) {
+        throw new Error("Conversation history unavailable");
+      }
+      const existing = new Set(rows.map(r => r.id));
+      const additional = data.conversations.filter(r => {
+        if (existing.has(r.id)) return false;
+        existing.add(r.id);
+        return true;
+      });
+      rows.push(...additional);
+      scope.listHistoryLoaded = true;
+      scope.listCursor = data.nextCursor === cursor ? null : historyCursor(data.nextCursor);
+      paintLiveRows();
+      status.textContent = rows.length + (rows.length === 1 ? " conversation" : " conversations") + (scope.listCursor ? " loaded" : "");
+      message = additional.length ? "Older conversations loaded." : "No more conversations were returned.";
+      if (!scope.listCursor && document.activeElement === olderListButton) searchInput.focus({ preventScroll: true });
+    } catch (error) {
+      if ([401, 403].includes(error?.status) && scope === liveInbox && (!backend.token || current())) {
+        clear();
+        setInboxEmpty(false);
+        status.textContent = report(error);
+      } else if (current()) message = "Couldn’t load older conversations. Try again.";
+    } finally {
+      scope.listBusy = false;
+      if (liveCurrent(scope)) paintListHistory(scope, message);
+    }
+  });
   function historyCursor(value) {
     return typeof value === "string" && value.length <= 1413 && /^v1\.[A-Za-z0-9_-]{2,1366}\.[A-Za-z0-9_-]{43}$/.test(value) ? value : null;
   }
@@ -1224,6 +1272,7 @@
     clearTimeout(liveTimer);
     liveTimer = 0;
     liveInbox = null;
+    paintListHistory(null);
   }
   const liveCurrent = scope => scope && scope === liveInbox && !localMode &&
     scope.seq === epoch && scope.path === route() && authorized(scope.ctx);
@@ -1262,7 +1311,7 @@
   }
   async function updateLiveInbox(scope, manual = false) {
     if (!liveCurrent(scope) || scope.busy || document.visibilityState !== "visible") return;
-    if (inboxWrites || loadedThread?.historyBusy || (selected && !currentThread(loadedThread?.row))) return scheduleLiveInbox();
+    if (inboxWrites || scope.listBusy || loadedThread?.historyBusy || (selected && !currentThread(loadedThread?.row))) return scheduleLiveInbox();
     clearTimeout(liveTimer);
     scope.busy = true;
     const { path } = scope;
@@ -1275,6 +1324,13 @@
       if (!current()) return;
       if (!Array.isArray(data?.conversations) || data.conversations.some(r => !idOk(r?.id))) throw new Error("Inbox response unavailable");
       const next = data.conversations.slice(), before = JSON.stringify(rows);
+      if (scope.listHistoryLoaded) {
+        const newest = new Set(next.map(r => r.id));
+        next.push(...rows.filter(r => !newest.has(r.id)));
+      } else if (!scope.listBusy) {
+        scope.listCursor = historyCursor(data.nextCursor);
+        if (olderListButton.hidden === !!scope.listCursor) paintListHistory(scope);
+      }
       const roster = validAssignees(data.assignees);
       let messages = null, metaChanged = JSON.stringify(assignees) !== JSON.stringify(roster);
       if (open) {
@@ -1317,7 +1373,7 @@
         if (wasEmpty || messages || before !== JSON.stringify(rows)) paintLiveRows(open, messages);
         if (open && metaChanged) paintThreadBar();
         else if (open) { paintCswPill(); paintReplyGuard(); }
-        const count = rows.length + (rows.length === 1 ? " conversation" : " conversations");
+        const count = rows.length + (rows.length === 1 ? " conversation" : " conversations") + (scope.listCursor ? " loaded" : "");
         if (status.textContent !== count) status.textContent = count;
       } else if (inboxEmptyBox.hidden) {
         grid.hidden = meterWrap.hidden = triageBar.hidden = true;
@@ -1386,7 +1442,8 @@
       if (!Array.isArray(data.conversations)) throw new Error("Inbox response unavailable");
       assignees = validAssignees(data.assignees);
       rows = data.conversations.filter(r => r && idOk(r.id));
-      liveInbox = { ctx, seq, path, delay: liveDelay, busy: false };
+      liveInbox = { ctx, seq, path, delay: liveDelay, busy: false, listCursor: historyCursor(data.nextCursor) };
+      paintListHistory(liveInbox);
       scheduleLiveInbox();
       if (!rows.length) {
         paintEmptyWorkspaceInbox();
@@ -1398,7 +1455,7 @@
       paintReplyContext();
       renderConversationList();
       startCswTicker();
-      status.textContent = rows.length + (rows.length === 1 ? " conversation" : " conversations");
+      status.textContent = rows.length + (rows.length === 1 ? " conversation" : " conversations") + (liveInbox.listCursor ? " loaded" : "");
       const row = rows.find(x => x.id === restore);
       if (row) void showThread(row);
     } catch (error) {

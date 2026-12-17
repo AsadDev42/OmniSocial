@@ -8,8 +8,8 @@ const READ_ROLES = new Set(['owner', 'admin', 'editor']);
 const ID = /^[A-Za-z0-9_-]{1,128}$/;
 const KEY = /^[A-Za-z0-9._~+/=-]{32,256}$/;
 const MAX_BODY = 2 * 1024 * 1024;
-const MESSAGE_PAGE_SIZE = 100;
-const historyCursor = value => typeof value === 'string' && value.length <= 1413 &&
+const PAGE_SIZE = 100;
+const pageCursor = value => typeof value === 'string' && value.length <= 1413 &&
   /^v1\.[A-Za-z0-9_-]{2,1366}\.[A-Za-z0-9_-]{43}$/.test(value);
 const NOTE_LIMIT = 50;
 const THREAD_META_LIMIT = 5000;
@@ -143,16 +143,16 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
     if (!ctx) return;
     const { wsNum, conversationId, canRead, reject } = ctx;
     const before = req.query.before;
-    if (before !== undefined && (!conversationId || !historyCursor(before))) {
-      return reject(400, 'whatsapp_history_cursor', 'Invalid message history cursor. Open this conversation again.');
-    }
+    const cursorError = () => conversationId ?
+      reject(400, 'whatsapp_history_cursor', 'Invalid message history cursor. Open this conversation again.') :
+      reject(400, 'whatsapp_list_cursor', 'Invalid conversation list cursor. Refresh the inbox.');
+    if (before !== undefined && !pageCursor(before)) return cursorError();
     try {
       const upstream = await readCompanion(conversationId, before);
       if (before && upstream.status === 400) {
         await cancelBody(upstream);
         if (!stillSignedIn(req, res)) return;
-        return canRead() ? reject(400, 'whatsapp_history_cursor', 'Invalid message history cursor. Open this conversation again.') :
-          reject(403, 'whatsapp_forbidden', 'Your workspace role cannot open this inbox.');
+        return canRead() ? cursorError() : reject(403, 'whatsapp_forbidden', 'Your workspace role cannot open this inbox.');
       }
       if (upstream.status === 404 && conversationId) {
         await cancelBody(upstream);
@@ -166,25 +166,31 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
       const field = conversationId ? 'messages' : 'conversations';
       if (!Array.isArray(payload?.[field])) return canRead() ? reject(502, 'whatsapp_unreachable', 'The WhatsApp service did not return the inbox. Try again.') : reject(403, 'whatsapp_forbidden', 'Your workspace role cannot open this inbox.');
       if (!canRead()) return reject(403, 'whatsapp_forbidden', 'Your workspace role cannot open this inbox.');
-      if (conversationId && !stillSignedIn(req, res)) return;
+      if (!stillSignedIn(req, res)) return;
+      const page = payload[field];
+      const hasCursor = Object.hasOwn(payload, 'nextCursor');
+      const nextCursor = payload.nextCursor;
+      // Never mistake a response from an older companion for an older page.
+      if (page.length > PAGE_SIZE || (before && !hasCursor) ||
+        (hasCursor && nextCursor !== null && (!pageCursor(nextCursor) || nextCursor === before || !page.length))) {
+        throw new Error('Invalid WhatsApp inbox page');
+      }
+      const pageInfo = hasCursor ? { nextCursor } : {};
       const assignees = roster(wsNum, req.userId);
       const metaMap = new Map();
-      if (!conversationId) {
-        const metaRows = db.prepare('SELECT conversation_id, assignee, assignee_member_id, human_takeover FROM whatsapp_thread_meta WHERE workspace_id=?').all(wsNum);
+      if (!conversationId && page.length) {
+        const ids = page.map(row => row?.id);
+        if (ids.some(id => typeof id !== 'string' || !ID.test(id)) || new Set(ids).size !== ids.length) {
+          throw new Error('Invalid conversation page identities');
+        }
+        const marks = ids.map(() => '?').join(',');
+        const metaRows = db.prepare(
+          'SELECT conversation_id, assignee, assignee_member_id, human_takeover FROM whatsapp_thread_meta ' +
+          'WHERE workspace_id=? AND conversation_id IN (' + marks + ')'
+        ).all(wsNum, ...ids);
         for (const m of metaRows) metaMap.set(m.conversation_id, m);
       }
-      let historyPage = {};
-      if (conversationId) {
-        const hasCursor = Object.hasOwn(payload, 'nextCursor');
-        const nextCursor = payload.nextCursor;
-        // Never mistake a response from an older companion for an older page.
-        if (payload.messages.length > MESSAGE_PAGE_SIZE || (before && !hasCursor) ||
-          (hasCursor && nextCursor !== null && (!historyCursor(nextCursor) || nextCursor === before || !payload.messages.length))) {
-          throw new Error('Invalid WhatsApp history page');
-        }
-        if (hasCursor) historyPage = { nextCursor };
-      }
-      const rows = payload[field].map((row) => {
+      const rows = page.map((row) => {
         if (conversationId) {
           if (!allowedMessage(row, conversationId)) throw new Error('Invalid message');
           const message = select(row, ['id', 'conversationId', 'direction', 'kind', 'body', 'status', 'timestamp']);
@@ -206,12 +212,12 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
         const includeNotes = req.query.include === 'team-notes';
         const notes = includeNotes ? { teamNotes: teamNotes(ctx, req.userId), noteLimit: NOTE_LIMIT } : {};
         if (saved && (saved.assignee || saved.human_takeover)) {
-          return res.json({ messages: rows, ...historyPage, ...notes,
+          return res.json({ messages: rows, ...pageInfo, ...notes,
             meta: { assignee: '', ...assignmentView(saved, assignees), humanTakeover: Boolean(saved.human_takeover) } });
         }
-        return res.json({ messages: rows, ...historyPage, ...notes });
+        return res.json({ messages: rows, ...pageInfo, ...notes });
       }
-      return res.json({ conversations: rows, assignees });
+      return res.json({ conversations: rows, assignees, ...pageInfo });
     } catch {
       return canRead() ? reject(502, 'whatsapp_unreachable', 'The WhatsApp service did not return the inbox. Try again.') : reject(403, 'whatsapp_forbidden', 'Your workspace role cannot open this inbox.');
     }

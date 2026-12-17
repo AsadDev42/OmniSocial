@@ -29,6 +29,8 @@ import type {
   CheckoutSessionRepository,
   ContactRepository,
   ConversationPatch,
+  ConversationPageBoundary,
+  ConversationPageEntry,
   ConversationRepository,
   KnowledgeRepository,
   MessageRepository,
@@ -149,6 +151,15 @@ class MemoryConversations implements ConversationRepository {
       .map((c) => ({ ...c }))
       .sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt) || a.id.localeCompare(b.id));
     return rows.slice(0, limit);
+  }
+
+  async listPage(limit: number, before?: ConversationPageBoundary): Promise<ConversationPageEntry[]> {
+    const beforeMs = before ? Date.parse(before.at) : Infinity;
+    return [...this.byId.values()].map(conversation => ({ conversation, ms: Date.parse(conversation.lastMessageAt) }))
+      .filter(({ conversation, ms }) => ms < beforeMs || (before && ms === beforeMs && conversation.id > before.id))
+      .sort((a, b) => b.ms - a.ms || (a.conversation.id < b.conversation.id ? -1 : a.conversation.id > b.conversation.id ? 1 : 0))
+      .slice(0, limit)
+      .map(({ conversation, ms }) => ({ conversation: { ...conversation }, at: new Date(ms).toISOString() }));
   }
 
   async update(id: string, patch: ConversationPatch): Promise<Conversation | null> {

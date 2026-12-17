@@ -67,6 +67,33 @@ async function run(
 afterEach(() => vi.unstubAllEnvs());
 
 describe("OmniSocial companion inbox (real HTTP)", () => {
+  it("pages an inbox beyond 100 conversations using the original activity boundary", async () => {
+    await run(true, async ({ repos, req }) => {
+      const lastMessageAt = "2026-12-17T13:00:00.000Z";
+      const conversations = [];
+      for (let i = 0; i < 205; i++) {
+        const c = await repos.conversations.upsertByWaId(`15557${String(i).padStart(6,"0")}`, `Contact ${i}`);
+        await repos.conversations.update(c.id, { lastMessageAt });
+        conversations.push(c.id);
+      }
+      conversations.sort();
+      const first = await (await req(path)).json();
+      expect(first.conversations.map((c: {id: string}) => c.id)).toEqual(conversations.slice(0, 100));
+      expect(first.nextCursor).toMatch(/^v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}$/);
+      expect(first.conversations.every((c: Record<string, unknown>) => !("waId" in c))).toBe(true);
+      const follow = `${path}?before=${first.nextCursor}`;
+      expect((await req(`${follow}&before=${first.nextCursor}`)).status).toBe(400);
+      expect((await req(`${path}/${conversations[0]}/messages?before=${first.nextCursor}`)).status).toBe(400);
+      // New activity on the anchor must not shift the boundary for this walk.
+      await repos.conversations.update(conversations[99], { lastMessageAt: "2026-12-17T14:00:00.000Z" });
+      const second = await (await req(follow)).json();
+      expect(second.conversations.map((c: {id: string}) => c.id)).toEqual(conversations.slice(100, 200));
+      const last = await (await req(`${path}?before=${second.nextCursor}`)).json();
+      expect(last.conversations.map((c: {id: string}) => c.id)).toEqual(conversations.slice(200));
+      expect(last.nextCursor).toBeNull();
+    });
+  });
+
   it("pages older messages without gaps while new messages arrive, and binds the cursor to the thread", async () => {
     await run(true, async ({ repos, req }) => {
       const first = await repos.conversations.upsertByWaId("15551234501");
@@ -86,6 +113,7 @@ describe("OmniSocial companion inbox (real HTTP)", () => {
       expect(recent.nextCursor).toMatch(/^v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}$/);
       const older = `${thread}?before=${recent.nextCursor}`;
       expect((await req(`${path}/${other.id}/messages?before=${recent.nextCursor}`)).status).toBe(400);
+      expect((await req(`${path}?before=${recent.nextCursor}`)).status).toBe(400);
       expect((await req(`${older}&before=${recent.nextCursor}`)).status).toBe(400);
       expect((await req(`${thread}?before=${recent.nextCursor.replace(/v1\./, "v1.A")}`)).status).toBe(400);
       expect((await req(older, { ...headers, "X-Omni-Installation-Id": "other" })).status).toBe(403);
@@ -154,7 +182,7 @@ describe("OmniSocial companion inbox (real HTTP)", () => {
       const empty = await req(path, { ...headers, Origin: "http://localhost:3000" });
       expect(empty.headers.get("access-control-allow-origin")).toBeNull();
       expect(empty.headers.get("cache-control")).toBe("no-store");
-      expect(await empty.json()).toEqual({ conversations: [] });
+      expect(await empty.json()).toEqual({ conversations: [], nextCursor: null });
       expect((await req(`${path}/invalid/messages`)).status).toBe(400);
       expect((await req(`${path}/11111111-1111-1111-1111-111111111111/messages`)).status).toBe(404);
       const { id } = await repos.conversations.upsertByWaId("123456789", "Test customer");
@@ -440,7 +468,7 @@ describe("OmniSocial companion inbox (real HTTP)", () => {
         },
       });
       expect(okRes.status).toBe(200);
-      expect(await okRes.json()).toEqual({ conversations: [] });
+      expect(await okRes.json()).toEqual({ conversations: [], nextCursor: null });
     } finally {
       await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
     }

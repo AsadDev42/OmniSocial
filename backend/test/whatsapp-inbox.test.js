@@ -71,6 +71,28 @@ test('WhatsApp read gateway binds login, role, workspace, installation and respo
     assert.deepEqual(await (await rpc(inbox + '/thread-1', users.owner.token)).json(), { messages: [{ id: 'message-1', conversationId: 'thread-1', direction: 'inbound', body: 'Fixture text' }] });
     const cursor = 'v1.bWVzc2FnZS1hbmNob3I.' + 'A'.repeat(43);
     const older = inbox + '/thread-1?before=' + cursor;
+    const afterRecentList = inbox + '?before=' + cursor;
+    const listFixture = { id: 'thread-2', displayName: 'Older fixture', waId: 'hidden' };
+    upstream = () => Response.json({ conversations: [listFixture], nextCursor: cursor });
+    const recentList = await (await rpc(inbox, users.owner.token)).json();
+    assert.equal(recentList.nextCursor, cursor);
+    assert.deepEqual(recentList.conversations, [{ id: 'thread-2', displayName: 'Older fixture' }]);
+    upstream = url => {
+      const target = new URL(url);
+      assert.equal(target.pathname, '/internal/omni-inbox/conversations');
+      assert.deepEqual([...target.searchParams], [['before', cursor]]);
+      return Response.json({ conversations: [listFixture], nextCursor: null });
+    };
+    const olderList = await (await rpc(afterRecentList, users.editor.token)).json();
+    assert.equal(olderList.nextCursor, null);
+    assert.deepEqual(olderList.conversations, recentList.conversations);
+    assert.equal(olderList.assignees.filter(m => m.isMe).length, 1);
+    upstream = () => Response.json({ conversations: [listFixture] });
+    assert.equal((await rpc(afterRecentList, users.owner.token)).status, 502);
+    assert.equal((await rpc(afterRecentList, users.viewer.token)).status, 403);
+    const listCalls = calls.length;
+    assert.equal((await rpc(afterRecentList + '&before=duplicate', users.owner.token)).status, 400);
+    assert.equal(calls.length, listCalls);
     const beforeInvalid = calls.length;
     assert.equal((await rpc(inbox + '/thread-1?before=' + 'A'.repeat(1500), users.owner.token)).status, 400);
     assert.equal((await rpc(older + '&before=' + cursor, users.owner.token)).status, 400);

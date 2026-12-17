@@ -4,7 +4,7 @@
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { Router, type Request, type Response, type NextFunction } from "express";
 import type { WhatsAppMessage } from "@wat/shared";
-import type { Repositories } from "../db/repositories";
+import type { ConversationPageBoundary, Repositories } from "../db/repositories";
 import { KeyedLock } from "../lib/keyed-lock";
 import { createLogger } from "../lib/logger";
 import { recordAudit } from "../ops/audit";
@@ -26,7 +26,8 @@ const templateNamePattern = /^[A-Za-z0-9_.-]{1,80}$/;
 const languageCodePattern = /^[A-Za-z]{2,3}(?:[_-][A-Za-z0-9]{2,8})?$/;
 const idempotencyKeyPattern = /^[A-Za-z0-9._:-]{8,128}$/;
 const MAX_REPLY_BODY = 4096;
-const MESSAGE_PAGE_SIZE = 100;
+const PAGE_SIZE = 100;
+const CONVERSATION_LIST_SCOPE = "conversation-list";
 const HISTORY_ANCHOR_BYTES = 1024;
 const historyCursor = /^v1\.([A-Za-z0-9_-]{2,1366})\.([A-Za-z0-9_-]{43})$/;
 const MAX_TEMPLATE_PARAMS = 20;
@@ -296,11 +297,29 @@ export function omniInboxRouter(
     next();
   });
 
-  router.get("/conversations", asyncHandler(async (_req, res) => {
-    const rows = await repos.conversations.list(100);
-    res.json({ conversations: rows.map(({ id, displayName, state, botMuted, lastMessageAt, unreadCount }) => ({
-      id, displayName: safeText(displayName, 160), state, botMuted, lastMessageAt, unreadCount,
-    })) });
+  router.get("/conversations", asyncHandler(async (req, res) => {
+    let before: ConversationPageBoundary | undefined;
+    if (req.query.before !== undefined) {
+      const decoded = decodeHistory(CONVERSATION_LIST_SCOPE, req.query.before);
+      let parsed: unknown;
+      try { parsed = decoded ? JSON.parse(decoded) : null; } catch { parsed = null; }
+      if (!isPlainObject(parsed) || typeof parsed.id !== "string" || !conversationId.test(parsed.id) ||
+          typeof parsed.at !== "string" || parsed.at.length > 80 || !Number.isFinite(Date.parse(parsed.at))) {
+        res.status(400).json({ error: "Invalid conversation list cursor." });
+        return;
+      }
+      before = { id: parsed.id, at: parsed.at };
+    }
+    const rows = await repos.conversations.listPage(PAGE_SIZE + 1, before);
+    const page = rows.slice(0, PAGE_SIZE);
+    const last = page[page.length - 1];
+    res.json({
+      conversations: page.map(({ conversation: { id, displayName, state, botMuted, lastMessageAt, unreadCount } }) => ({
+        id, displayName: safeText(displayName, 160), state, botMuted, lastMessageAt, unreadCount,
+      })),
+      nextCursor: rows.length > PAGE_SIZE ?
+        encodeHistory(CONVERSATION_LIST_SCOPE, JSON.stringify({ id: last.conversation.id, at: last.at })) : null,
+    });
   }));
   router.all("/conversations", (_req, res) => {
     res.set("Allow", "GET").status(405).json({ error: "Method not allowed." });
@@ -322,8 +341,8 @@ export function omniInboxRouter(
       res.status(404).json({ error: "Conversation not found." });
       return;
     }
-    const rows = await repos.messages.listByConversation(id, MESSAGE_PAGE_SIZE + 1, beforeId);
-    const more = rows.length > MESSAGE_PAGE_SIZE;
+    const rows = await repos.messages.listByConversation(id, PAGE_SIZE + 1, beforeId);
+    const more = rows.length > PAGE_SIZE;
     const page = more ? rows.slice(1) : rows;
     res.json({ messages: page.map(({ id, conversationId, direction, kind, body, status, timestamp }) => ({
       id, conversationId, direction, kind, body: safeText(body, MAX_REPLY_BODY),

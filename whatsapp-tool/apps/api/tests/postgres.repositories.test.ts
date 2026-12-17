@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { newDb } from "pg-mem";
+import { DataType, newDb } from "pg-mem";
 import { runMigrations, type SqlExecutor } from "../src/db/migrate";
 import { createPostgresRepositories } from "../src/db/postgres.repositories";
 import type { Repositories } from "../src/db/repositories";
@@ -15,6 +15,11 @@ beforeAll(async () => {
   // column constraints (PRIMARY KEY / DEFAULT now()) that real Postgres
   // accepts; the DDL itself is valid production SQL.
   const db = newDb({ noAstCoverageCheck: true });
+  // pg-mem models timestamps at millisecond precision and lacks PostgreSQL to_char.
+  db.public.registerFunction({
+    name: "to_char", args: [DataType.timestamptz, DataType.text], returns: DataType.text,
+    implementation: (value: Date) => value.toISOString(),
+  });
   const { Pool } = db.adapters.createPg();
   const pool = new Pool();
   const exec = pool as unknown as SqlExecutor;
@@ -80,6 +85,22 @@ describe("postgres repositories", () => {
     const updated = await repos.messages.updateStatus("wamid.PG1", "read");
     expect(updated?.status).toBe("read");
     expect(await repos.messages.updateStatus("wamid.MISSING", "read")).toBeNull();
+  });
+
+  it("pages conversations in newest-first activity order with a stable ID tie-break", async () => {
+    const activity = "2024-01-01T00:00:00.111Z";
+    const first = await repos.conversations.upsertByWaId("15551234591");
+    const second = await repos.conversations.upsertByWaId("15551234592");
+    const third = await repos.conversations.upsertByWaId("15551234593");
+    for (const { id } of [first, second, third]) await repos.conversations.update(id, { lastMessageAt: activity });
+    const ids = [first.id, second.id, third.id].sort();
+    const [head] = await repos.conversations.listPage(1, { id: "", at: activity });
+    expect(head.conversation.id).toBe(ids[0]);
+    expect(Date.parse(head.at)).toBe(Date.parse(activity));
+    const next = await repos.conversations.listPage(2, { id: ids[0], at: head.at });
+    expect(next.map(row => row.conversation.id)).toEqual(ids.slice(1));
+    // These fixture rows must not change the expected first result in the legacy list test.
+    for (const id of ids) await repos.conversations.update(id, { lastMessageAt: "2023-01-01T00:00:00.000Z" });
   });
 
   it("uses a thread-scoped older-message anchor, including tied timestamps", async () => {

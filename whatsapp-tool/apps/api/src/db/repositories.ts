@@ -52,6 +52,9 @@ export type ConversationPatch = Partial<
   Pick<Conversation, "state" | "lastMessageAt" | "unreadCount" | "displayName" | "botMuted">
 >;
 
+export type ConversationPageBoundary = Readonly<{ id: string; at: string }>;
+export type ConversationPageEntry = Readonly<{ conversation: Conversation; at: string }>;
+
 export interface ConversationRepository {
   /** Creates an "open" conversation for this customer when missing. */
   upsertByWaId(waId: string, displayName?: string): Promise<Conversation>;
@@ -59,6 +62,8 @@ export interface ConversationRepository {
   findByWaId(waId: string): Promise<Conversation | null>;
   /** Newest activity first. */
   list(limit?: number): Promise<Conversation[]>;
+  /** Newest first, then ascending ID. Preserve the exact sorting instant for the next page. */
+  listPage(limit: number, before?: ConversationPageBoundary): Promise<ConversationPageEntry[]>;
   update(id: string, patch: ConversationPatch): Promise<Conversation | null>;
 }
 

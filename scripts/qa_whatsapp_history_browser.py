@@ -15,7 +15,11 @@ const old = {id:"old-1",conversationId:row.id,direction:"inbound",kind:"text",bo
 window.beFetch = async (path, options) => {
     const u = new URL(path, "http://fixture.invalid/");
     calls.push({path,method:options?.method || "GET"});
-    if (u.pathname === "/api/workspaces/7/whatsapp/inbox") return {conversations:[row],assignees:[]};
+    if (u.pathname === "/api/workspaces/7/whatsapp/inbox") {
+        const cursor = "v1.evVg." + "b".repeat(43);
+        if (u.searchParams.get("before") === cursor) return {conversations:[row,{...row,id:"older-conversation",displayName:"Earlier fixture contact"}],assignees:[],nextCursor:null};
+        return {conversations:[row],assignees:[],nextCursor:cursor};
+    }
     if (u.pathname !== "/api/workspaces/7/whatsapp/inbox/" + row.id) throw new Error("Wrong workspace or conversation");
     if (u.searchParams.get("before") === "v1.YWJj.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa") return {messages:[old,latest], nextCursor:null};
     return {messages:[latest], nextCursor:"v1.YWJj.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",teamNotes:[],noteLimit:25};
@@ -50,6 +54,17 @@ with sync_playwright() as pw:
         expect(page.get_by_text("Older fixture message")).to_have_count(1)
         expect(reply).to_have_value("Unsent synthetic reply")
         expect(older).to_be_hidden()
+        older_list = page.get_by_role("button",name="Load older conversations",exact=True)
+        expect(older_list).to_be_visible();older_list.click()
+        expect(page.locator('[data-conversation="older-conversation"]')).to_have_count(1)
+        expect(page.locator('[data-conversation="older-test"]')).to_have_count(1)
+        expect(older_list).to_be_hidden()
+        expect(reply).to_have_value("Unsent synthetic reply")
+        seen = page.evaluate("calls.length")
+        page.locator("#wa-inbox-refresh").click()
+        page.wait_for_function(f"calls.length >= {seen + 2}")
+        expect(page.locator('[data-conversation="older-conversation"]')).to_have_count(1)
+        expect(page.get_by_text("Older fixture message")).to_have_count(1)
         assert not page.evaluate("calls.some(c=>c.method!=='GET')")
         assert page.evaluate("calls.some(c=>c.path.includes('before=v1.YWJj.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'))")
         context.close()
