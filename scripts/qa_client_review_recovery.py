@@ -46,7 +46,7 @@ with sync_playwright() as pw:
   expect(dlg.get_by_role('link',name='https://example.invalid/QA-media.mp4')).to_have_attribute('href',state['post']['media'])
   dlg.get_by_role('button',name='Send comment').click();expect(q.locator('#share-feedback')).to_contain_text('Enter a comment');assert not state['comments']
   dlg.get_by_role('textbox',name='Your name').fill('QA Reviewer')
-  dlg.get_by_role('textbox',name='Comment').fill('A synthetic review note')
+  dlg.get_by_role('textbox',name='Comment',exact=True).fill('A synthetic review note')
   dlg.get_by_role('button',name='Send comment').click();expect(dlg.locator('#share-comments')).to_contain_text('A synthetic review note')
   expect(dlg).to_contain_text('Queue status: In review')
   fail_refresh[0]=True
@@ -60,7 +60,7 @@ with sync_playwright() as pw:
   dlg.get_by_role('button',name='Request changes').click()
   expect(q.locator('#share-feedback')).to_contain_text('Describe what should change')
   assert len(state['comments'])==2
-  dlg.get_by_role('textbox',name='Comment').fill('Shorten the opening.')
+  dlg.get_by_role('textbox',name='Comment',exact=True).fill('Shorten the opening.')
   dlg.get_by_role('button',name='Request changes').click()
   expect(dlg.locator('#share-comments')).to_contain_text('Shorten the opening.')
   assert state['post']['status']=='review' and state['comments'][-1]['body']=='Shorten the opening.'

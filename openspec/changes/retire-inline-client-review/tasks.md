@@ -1,0 +1,3 @@
+- [x] Reproduce on local Chromium with SQLite, separate staff/client browsers, and a real changed review version.
+- [x] Bind both feedback surfaces to the same active view and preserve unsent client text without keeping stale content.
+- [x] Verify standard review with an unsupported inline endpoint, link revision/revocation, and delayed prior response at 320px, 390px and 1440px.

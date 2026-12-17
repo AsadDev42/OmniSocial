@@ -2081,27 +2081,62 @@
     return panel;
   }
 
+  function clearShareInlineView() {
+    const panel = document.getElementById("share-inline-panel");
+    const draft = panel?.querySelector("#cr-inline-body")?.value ?? activeShareSession?.pendingDraft ?? "";
+    // Invalidate in-flight reads and writes before removing any prior quote.
+    activeShareSession = null;
+    shareInlineComments = [];
+    shareAnchorDraft = null;
+    shareReplyParentId = null;
+    panel?.replaceChildren();
+    panel?.remove();
+    return draft;
+  }
+
+  const currentShareInlineView = session => activeShareSession === session && session?.isCurrent?.() === true;
+  function inlineReviewUnavailable(session, res, data) {
+    const changed = res.status === 409 && data?.code === "review_changed";
+    // An older server can lack the optional inline route. Only its explicit
+    // unavailability response retires the main review.
+    const unavailable = [404,410].includes(res.status)
+      && (data?.code === "review_unavailable" || data?.error === "Ye link ab kaam nahi karta, naya link mango");
+    if (!changed && !unavailable) return false;
+    if (currentShareInlineView(session)) session.onUnavailable(changed);
+    return true;
+  }
+
   async function loadShareInlineComments(session) {
-    if (!session || !session.be || !session.token) return;
+    if (!session || !currentShareInlineView(session)) return;
     try {
       const res = await fetch(
         `${session.be}/api/share/${encodeURIComponent(session.token)}/comments`,
         { method: "GET", headers: { Accept: "application/json" } }
       );
-      if (!res.ok) return;
       const d = await res.json().catch(() => null);
-      if (!activeShareSession || activeShareSession.token !== session.token) return;
-      shareInlineComments = Array.isArray(d?.comments) ? d.comments : [];
-      renderShareInlinePanel();
+      if (!currentShareInlineView(session) || inlineReviewUnavailable(session, res, d)) return;
+      if (!res.ok || !Array.isArray(d?.comments)) {
+        if (session.pendingDraft) session.onRecoverNote(session.pendingDraft);
+        return; // Unsupported or unavailable optional route: normal feedback still works.
+      }
+      shareInlineComments = d.comments;
+      renderShareInlinePanel(session.pendingDraft);
+      session.pendingDraft = undefined;
     } catch {
-      // Keep base review dialog functioning cleanly if endpoint is unavailable
+      if (currentShareInlineView(session) && session.pendingDraft) session.onRecoverNote(session.pendingDraft);
     }
   }
 
-  function renderShareInlinePanel() {
+  function renderShareInlinePanel(preservedDraft) {
+    const session = activeShareSession;
+    if (!session || !currentShareInlineView(session)) return;
     const panel = ensureShareInlinePanel();
-    if (!panel || !activeShareSession) return;
-    const postText = String(activeShareSession.post?.text || "");
+    if (!panel) return;
+    const previous = panel.querySelector("#cr-inline-body");
+    const draft = preservedDraft ?? previous?.value ?? "";
+    const caret = document.activeElement === previous && previous
+      ? [previous.selectionStart,previous.selectionEnd,previous.selectionDirection] : null;
+    const postText = String(session.post?.text || "");
     const frag = document.createDocumentFragment();
 
     const head = el("div", "cr-inline-head");
@@ -2212,9 +2247,11 @@
     ta.maxLength = 2000;
     ta.placeholder = shareReplyParentId ? "Write a reply..." : "Add an inline anchored comment...";
     ta.setAttribute("aria-label", "Inline anchored comment");
+    ta.value = draft;
 
     const submitBtn = el("button", "ghost small", "Post note");
     submitBtn.type = "submit";
+    submitBtn.disabled = !!session.sending;
     inputRow.append(ta, submitBtn);
 
     const fb = el("p", "meta-text");
@@ -2222,8 +2259,10 @@
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (!currentShareInlineView(session) || session.sending) return;
       fb.textContent = "";
-      const bodyText = cleanStr(ta.value, 2000);
+      const capturedInput = ta.value;
+      const bodyText = cleanStr(capturedInput, 2000);
       if (!bodyText) {
         fb.textContent = "Enter a note first.";
         ta.focus();
@@ -2236,9 +2275,10 @@
         quote_text: postText.slice(0, 40),
       };
       submitBtn.disabled = true;
+      session.sending = true;
       try {
         const res = await fetch(
-          `${activeShareSession.be}/api/share/${encodeURIComponent(activeShareSession.token)}/comments`,
+          `${session.be}/api/share/${encodeURIComponent(session.token)}/comments`,
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -2253,32 +2293,50 @@
           }
         );
         const d = await res.json().catch(() => ({}));
-        if (!res.ok || d.ok === false) {
+        if (!currentShareInlineView(session) || inlineReviewUnavailable(session, res, d)) return;
+        if (!res.ok || d.ok !== true) {
           throw new Error(d.error || "Could not post inline comment.");
         }
-        ta.value = "";
+        const currentInput = panel.querySelector("#cr-inline-body");
+        if (currentInput?.value === capturedInput) currentInput.value = "";
         shareAnchorDraft = null;
         shareReplyParentId = null;
-        await loadShareInlineComments(activeShareSession);
+        await loadShareInlineComments(session);
       } catch (err) {
-        fb.textContent = err?.message || "Could not post inline comment.";
+        if (currentShareInlineView(session)) {
+          (panel.querySelector(".cr-inline-form [role=status]") || fb).textContent =
+            err?.message || "Could not post inline comment.";
+        }
       } finally {
-        submitBtn.disabled = false;
+        session.sending = false;
+        if (currentShareInlineView(session)) {
+          const button = panel.querySelector(".cr-inline-form button[type=submit]");
+          if (button) button.disabled = false;
+        }
       }
     });
 
     form.append(inputRow, fb);
     frag.appendChild(form);
     panel.replaceChildren(frag);
+    if (caret) {
+      ta.focus({preventScroll:true});
+      ta.setSelectionRange(...caret);
+    }
   }
 
   function onShareViewOpened(session) {
-    if (!session || !session.token || !session.be) return;
+    if (!session || !session.token || !session.be || typeof session.isCurrent !== "function") return;
+    const before = activeShareSession;
+    const same = before?.token === session.token && before?.be === session.be
+      && before?.post?.text === session.post?.text;
+    const anchor = same ? shareAnchorDraft : null;
+    const parent = same ? shareReplyParentId : null;
+    const draft = clearShareInlineView();
     activeShareSession = session;
-    shareInlineComments = [];
-    shareAnchorDraft = null;
-    shareReplyParentId = null;
-    renderShareInlinePanel();
+    shareAnchorDraft = anchor;
+    shareReplyParentId = parent;
+    session.pendingDraft = session.inlineDraft || (same ? draft : "");
     void loadShareInlineComments(session);
   }
 
@@ -2576,6 +2634,7 @@
     applyDetachedOverrides,
     onPostSaved,
     onShareViewOpened,
+    clearShareInlineView,
     getTags: () => tags.map((t) => ({ ...t })),
     getChannelSets: () => channelSets.map((s) => ({ ...s, channels: s.channels.slice() })),
     getSignatures: () => signatures.map((s) => ({ ...s })),

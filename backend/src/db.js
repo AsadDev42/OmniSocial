@@ -1967,6 +1967,13 @@ const MIGRATIONS = [
     UPDATE posts SET team_video_asset_id = NULL WHERE workspace_id = OLD.id AND team_video_asset_id IS NOT NULL;
   END;
   `,
+  // Do not backfill: a historical queue timestamp cannot identify a submitted revision.
+  `
+  CREATE TABLE publish_delivery_receipts (
+    queue_id INTEGER NOT NULL PRIMARY KEY REFERENCES publish_queue(id) ON DELETE CASCADE,
+    revision_sha256 TEXT NOT NULL CHECK (length(revision_sha256) = 64)
+  );
+  `,
 ];
 const THREAD_META_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('whatsapp_thread_meta'));
 const PHASE0_POST_COLS_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('ADD COLUMN platform_meta'));

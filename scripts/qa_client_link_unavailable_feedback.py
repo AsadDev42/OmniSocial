@@ -128,7 +128,7 @@ def run(browser, base, db, width):
         expect(dialog).to_contain_text("First comment for this exact fictional version")
         expect(dialog).not_to_contain_text(OTHER)
         assert client.evaluate("localStorage.getItem('sm-backend')") is None
-        dialog.get_by_role("textbox",name="Comment").fill(BODY)
+        dialog.get_by_role("textbox",name="Comment",exact=True).fill(BODY)
         act(dialog.get_by_role("button",name="Approve"))
         expect(dialog.locator("#share-comments")).to_contain_text(BODY)
         assert feedback_count(owner_id)==1 and feedback_count(editor_id)==0
@@ -139,7 +139,7 @@ def run(browser, base, db, width):
         for kind, url, id, prior in cases:
             client.goto(url)
             expect(dialog).to_contain_text(CAPTION)
-            comment = dialog.get_by_role("textbox",name="Comment")
+            comment = dialog.get_by_role("textbox",name="Comment",exact=True)
             comment.fill(UNSENT)
             if kind == "revoked":
                 act(owner.locator("#share-refresh-row button"))
@@ -170,7 +170,7 @@ def run(browser, base, db, width):
             expect(client.locator("#share-comment")).to_have_value("")
             client.reload()
             expect(dialog).to_contain_text("This link is no longer available")
-            expect(dialog.get_by_role("textbox",name="Comment")).to_have_count(0)
+            expect(dialog.get_by_role("textbox",name="Comment",exact=True)).to_have_count(0)
             assert client.locator("#share-comment").input_value()==""
         assert not external and not errors,(external,errors)
     finally:

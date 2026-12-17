@@ -21,6 +21,9 @@ UPDATED='Fictional client: approved new direction'
 PRIVATE='Separate internal item outside the review'
 APPROVAL='Original opening approved'
 CHANGES='Please shorten the opening'
+INLINE='A caption-specific synthetic review note'
+INLINE_DRAFT='Unsent caption note kept for copying'
+REVOKED_DRAFT='Unsent note from the revoked link'
 
 def api(base,path,data=None,token=None):
  headers={'Content-Type':'application/json'}
@@ -45,7 +48,7 @@ def run(browser,base,db,width):
  print(width,'Creating real local roles',flush=True)
  emails,tokens,ws=fixture(base,db,width)
  contexts=[];outside=[];errors=[]; sandbox_diagnostics=[]; history_reads=[]; history_fail=[]
- def make(role=None):
+ def make(role=None, inline_probe=None):
   c=browser.new_context(viewport={'width':width,'height':880},is_mobile=width<761,has_touch=width<761,
                         service_workers='block',reduced_motion='reduce')
   contexts.append(c)
@@ -63,6 +66,15 @@ def run(browser,base,db,width):
     if history_fail:
      history_fail.pop()
      return r.fulfill(status=503,json={'error':'Loopback retry setup only'})
+   if u.path.startswith('/api/share/') and u.path.endswith('/comments') and r.request.method=='GET' and inline_probe and isinstance(inline_probe[0],str):
+    kind=inline_probe.pop(0)
+    if kind=='unsupported':
+     return r.fulfill(status=404,json={'error':'Not Found'})
+    if kind=='delay':
+     actual_response=r.fetch()
+     assert actual_response.ok
+     inline_probe.append((r,actual_response))
+     return
    if u.path.startswith('/api/'):
     return r.continue_()
    f=ROOT/(u.path.strip('/') or 'index.html')
@@ -135,10 +147,12 @@ def run(browser,base,db,width):
   if a.locator('#share-refresh-row button').is_visible():act(a.locator('#share-refresh-row button'))
   print(width,'Editor action persisted, Admin can see exact post',flush=True)
   link=visible_share(a,ORIGINAL)
-  client=make()
-  client.goto(link)
+  client=make(inline_probe=["unsupported"])
+  with client.expect_response(lambda res:res.url.endswith('/comments') and res.status==404):
+   client.goto(link)
   dlg=client.locator('#share-dialog')
   expect(dlg).to_be_visible()
+  expect(dlg.get_by_role('button',name='Post note',exact=True)).to_have_count(0)
   expect(dlg).to_contain_text(ORIGINAL)
   expect(dlg).not_to_contain_text(PRIVATE)
   assert not client.evaluate('localStorage.getItem("sm-backend")')
@@ -175,7 +189,26 @@ def run(browser,base,db,width):
   assert state=='ready' and approver
   client.reload();expect(dlg).to_contain_text('Queue status: Ready')
   expect(dlg).to_contain_text(APPROVAL)
+  inline=dlg.locator('#share-inline-panel')
+  expect(inline).to_be_visible()
+  inline.get_by_role('textbox',name='Inline anchored comment').fill(INLINE)
+  act(inline.get_by_role('button',name='Post note',exact=True))
+  expect(inline).to_contain_text(INLINE)
+  expect(inline.locator('blockquote')).to_contain_text(ORIGINAL)
   print(width,'Client approval is feedback only, Admin made post Ready',flush=True)
+
+  # Capture a real, current /comments response but delay delivery into another tab.
+  pending=['delay']
+  lagged=make(inline_probe=pending)
+  lagged.goto(link,wait_until='domcontentloaded')
+  lagged_dialog=lagged.locator('#share-dialog')
+  expect(lagged_dialog).to_contain_text(ORIGINAL)
+  lagged.wait_for_load_state('domcontentloaded')
+  for _ in range(40):
+   if pending and isinstance(pending[0],tuple):break
+   lagged.wait_for_timeout(25)
+  delayed,old_response=pending.pop(0)
+  assert any(note['body']==INLINE for note in old_response.json()['comments'])
 
   # Snapshot was already open in the Client: a later correction cannot acquire its old feedback.
   act(row.get_by_role('button',name='Edit',exact=True))
@@ -189,12 +222,29 @@ def run(browser,base,db,width):
   expect(old).not_to_contain_text(UPDATED)
   expect(old).not_to_contain_text(APPROVAL)
   expect(old.get_by_role('button',name='Approve',exact=True)).to_have_count(0)
+  inline.get_by_role('textbox',name='Inline anchored comment').fill(INLINE_DRAFT)
   client.locator('#share-comment').fill(CHANGES)
   act(dlg.get_by_role('button',name='Request changes',exact=True))
   expect(dlg).to_contain_text('Your feedback was not sent')
   expect(client.locator('#share-comment')).to_have_value(CHANGES)
   expect(client.locator('#share-comment')).to_have_attribute('readonly','')
+  expect(dlg.get_by_role('button',name='Post note',exact=True)).to_have_count(0)
+  expect(dlg).not_to_contain_text(ORIGINAL)
+  expect(dlg).not_to_contain_text(INLINE)
+  expect(dlg.get_by_role('textbox',name='Unsent inline note')).to_have_value(INLINE_DRAFT)
+  expect(dlg.get_by_role('textbox',name='Unsent inline note')).to_have_attribute('readonly','')
   expect(dlg.get_by_role('button',name='Approve',exact=True)).to_have_count(0)
+  expect(dlg.get_by_role('button',name='Close',exact=True)).to_be_focused()
+  act(dlg.get_by_role('button',name='Close',exact=True))
+  expect(dlg.locator('#share-inline-unsent')).to_have_value('')
+  lagged.locator('#share-comment').fill(CHANGES)
+  act(lagged_dialog.get_by_role('button',name='Request changes',exact=True))
+  expect(lagged_dialog).to_contain_text('Post changed after this link was created.')
+  with lagged.expect_event('requestfinished',predicate=lambda req:req.url==delayed.request.url):
+   delayed.fulfill(response=old_response)
+  lagged.evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
+  expect(lagged_dialog.locator('#share-inline-panel')).to_have_count(0)
+  expect(lagged_dialog).not_to_contain_text(INLINE)
   with sqlite3.connect(db) as con:
    assert con.execute('select count(*) from share_comments c join share_links s on s.id=c.share_id where s.post_id=?',(post_id,)).fetchone()[0]==1
   section(a,'queue')
@@ -226,6 +276,15 @@ def run(browser,base,db,width):
   act(fresh.get_by_role('button',name='Revoke',exact=True))
   act(a.locator('#ask-ok'))
   expect(fresh).to_contain_text('Revoked')
+  revoked_inline=old.locator('#share-inline-panel')
+  revoked_inline.get_by_role('textbox',name='Inline anchored comment').fill(REVOKED_DRAFT)
+  act(revoked_inline.get_by_role('button',name='Post note',exact=True))
+  expect(old).to_contain_text('This link is no longer available')
+  expect(old.get_by_role('button',name='Post note',exact=True)).to_have_count(0)
+  expect(old.get_by_role('textbox',name='Unsent inline note')).to_have_value(REVOKED_DRAFT)
+  expect(old.get_by_role('textbox',name='Unsent inline note')).to_have_attribute('readonly','')
+  with sqlite3.connect(db) as con:
+   assert con.execute('select count(*) from post_inline_comments where post_id=?',(post_id,)).fetchone()[0]==1
   q.reload();expect(old).to_contain_text('This link is no longer available')
   expect(old).not_to_contain_text(UPDATED)
   expect(old).not_to_contain_text(CHANGES)
@@ -239,7 +298,7 @@ def run(browser,base,db,width):
   assert q.evaluate('[innerWidth,document.documentElement.scrollWidth]')==[width,width]
   assert not outside and not errors,(outside,errors)
   print(width,len(sandbox_diagnostics),'sandbox-only browser diagnostics; no app page errors',flush=True)
-  print(width,'PASS real Editor → Admin → anonymous client, history, changed, fresh, revoked and expired links, no outbound network',flush=True)
+  print(width,'PASS real Editor → Admin → anonymous client, history, standard-only legacy fallback, stale inline response cleanup, changed/fresh/revoked/expired links, no outbound network',flush=True)
  finally:
   for c in contexts:c.close()
 

@@ -185,4 +185,12 @@ r229 addresses two local, repeatable delivery bugs. A post confirmed not publish
 
 Delayed Nostr replies now follow the exact preceding reply receipt instead of all replying to the root. A successor waits without losing retries while its predecessor is pending or unconfirmed. A crash after submission starts now leads to verification hold rather than an automatic resend. A missing/terminal predecessor without a confirmed receipt stays manual. Other platform reply paths were not claimed as live or changed to automatic publishing.
 
-Verification uses disposable SQLite, local browser at 320/390/1440, an injected provider and simulated relay only. A production backend/provider was not deployed or verified. Positive confirmation of a previous attempt must still distinguish that submitted version from a newer edit before being offered in Queue; and submitted-thread verification still has no operator resolution UI.
+Verification uses disposable SQLite, local browser at 320/390/1440, an injected provider and simulated relay only. A production backend/provider was not deployed or verified. r229 does not offer positive confirmation in Queue. Submitted-thread verification still has no operator resolution UI.
+
+r230 also binds new publishing attempts to an immutable server-side revision receipt at handoff. The positive-resolution API only marks Posted when exactly one settled attempt has a receipt matching the current revision. Edited, ambiguous, or old attempts without receipts stay held rather than guessing or attempting delivery again. No positive-confirmation button is provided, and no hosted backend or real provider was verified.
+
+### Chunk 26: team and client approval
+
+The normal first-time invite works for both open and closed public registration in the local product; stale replacement/cancel prompts leave the correct member and invite intact. In a real Editor → Admin → client run, a guest's feedback-only approval stayed feedback-only, an Admin could then mark the post Ready, and no post was sent.
+
+r230 fixes the already-open client link after its caption changes or the link is revoked. The normal and inline forms now retire together, clear old quotes and notes, and leave only the client's own unsaved text read-only. A delayed reply from a prior view cannot put the old panel back. An older backend without optional inline comments still supports ordinary review. Verified at 320, 390 and 1440 pixels against synthetic local workspaces. No clients were contacted and no outbound email or provider traffic was used.

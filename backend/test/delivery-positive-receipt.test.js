@@ -1,0 +1,137 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { randomBytes } = require('node:crypto');
+const { openDb } = require('../src/db');
+const { createApp } = require('../src/app');
+const { signToken } = require('../src/auth');
+const { loadKey, encryptToken } = require('../src/crypto-box');
+const { runOnce, VERIFY_DELIVERY_PREFIX } = require('../src/scheduler');
+
+async function fixture(t) {
+  const db = openDb(':memory:');
+  const secret = 'strictly-local-delivery-receipt-fixture';
+  const tokenKey = loadKey(randomBytes(32).toString('hex'), secret);
+  db.exec("INSERT INTO users(id,email,password_hash) VALUES(1,'queue-fixture@example.invalid','fixture'),(2,'outsider@example.invalid','fixture');"
+    + "INSERT INTO workspaces(id,name,owner_id) VALUES(1,'Synthetic recovery',1);"
+    + "INSERT INTO workspace_members(workspace_id,user_id,email,role,status) VALUES(1,1,'queue-fixture@example.invalid','owner','active');");
+  const config = { botToken: '123456789:fixture_only_channel_token_12345', chatId: '@queue_fixture' };
+  db.prepare("INSERT INTO social_connections(workspace_id,connected_by,provider,platform,handle,status,access_token_enc,external_account_id) VALUES(1,1,'direct','Telegram Channel','@queue_fixture','connected',?,?)")
+    .run(encryptToken(JSON.stringify(config), tokenKey), '7');
+  const calls = [];
+  let inFlightReceipt;
+  const upstream = async (raw, init) => {
+    assert.equal(new URL(raw).hostname, 'api.telegram.org');
+    assert.equal(new URL(raw).pathname.endsWith('/sendMessage'), true);
+    assert.equal(init.method, 'POST');
+    calls.push(JSON.parse(init.body).text);
+    // At the exact injected transport point the transaction is committed.
+    assert.equal(db.isTransaction, false);
+    inFlightReceipt = db.prepare("SELECT q.id, q.detail, r.revision_sha256 FROM publish_queue q LEFT JOIN publish_delivery_receipts r ON r.queue_id = q.id WHERE q.state = 'queued'").get();
+    throw Object.assign(Error('Synthetic timeout after provider handoff'), { name: 'TimeoutError' });
+  };
+  const app = createApp(db, { jwtSecret: secret, fetchImpl: upstream });
+  const server = await new Promise(resolve => {
+    const s = app.listen(0, '127.0.0.1', () => resolve(s));
+  });
+  t.after(async () => { await new Promise(done => server.close(done)); db.close(); });
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const http = (method, url, body, user = 1) => fetch(base + url, {
+    method, headers: { Authorization: 'Bearer ' + signToken({ sub:user }, secret), 'Content-Type': 'application/json' },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const now = new Date();
+  const due = new Date(now.getTime() - 5*60000).toISOString();
+  const tick = () => runOnce(db, {}, now, { tokenKey, fetchImpl: upstream,
+    lookupImpl: async () => [{ address: '149.154.167.220', family: 4 }], processPlugs: false,
+    processAutomations: false, processWorkflows: false, pollRss: false, processDigests: false,
+  });
+  const post = id => db.prepare('SELECT * FROM posts WHERE id = ?').get(id);
+  const held = id => db.prepare('SELECT * FROM publish_queue WHERE post_id = ? ORDER BY id DESC LIMIT 1').get(id);
+  const make = async text => {
+    const res = await http('POST', '/api/posts', {
+      platform:'Telegram Channel', account:'@queue_fixture', text, status:'ready',
+      date:due.slice(0,10), time:due.slice(11,16), timezone:'UTC',
+    });
+    assert.equal(res.status, 201, await res.clone().text());
+    return (await res.json()).id;
+  };
+  const attempt = async text => {
+    const id = await make(text);
+    const result = await tick();
+    assert.equal(result.find(row => row.postId === id)?.state, 'failed', JSON.stringify(result));
+    assert.match(held(id).detail, /^delivery-verification-required:/);
+    assert.equal(inFlightReceipt.id, held(id).id);
+    assert.ok(inFlightReceipt.detail.startsWith(VERIFY_DELIVERY_PREFIX));
+    assert.match(inFlightReceipt.revision_sha256, /^[a-f0-9]{64}$/);
+    return id;
+  };
+  const confirm = (id, fields={}, user=1) => http('POST', '/api/queue/'+id+'/resolve-hold', {
+    resolution:'confirmed_published', note:'Fixture saw the submitted post', ...fields,
+  }, user);
+  return { db, calls, http, tick, post, held, make, attempt, confirm };
+}
+
+test('positive receipt is committed before handoff, stays private and settles only its unchanged revision', async t => {
+  const f = await fixture(t);
+  const id = await f.attempt('Original fictional caption');
+  const row = f.held(id);
+  const tokenBefore = f.db.prepare('SELECT sync_version FROM users WHERE id=1').get().sync_version;
+  const queue = await f.http('GET', '/api/queue?post_id='+id).then(r => r.json());
+  assert.equal(queue.queue[0].can_resolve_hold, true);
+  assert.equal(Object.hasOwn(queue.queue[0], 'revision_sha256'), false);
+  const exported = await f.http('GET', '/api/auth/export').then(r => r.json());
+  assert.equal(Object.hasOwn(exported.publish_queue[0], 'revision_sha256'), false);
+  assert.equal((await f.confirm(id,{expected_hold_id:row.id},2)).status,404);
+  const response = await f.confirm(id,{expected_hold_id:row.id});
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.equal((await response.json()).post_status, 'posted');
+  assert.equal(f.post(id).status, 'posted');
+  assert.equal(f.held(id).state, 'published');
+  assert.ok(f.db.prepare('SELECT sync_version FROM users WHERE id=1').get().sync_version > tokenBefore);
+  assert.deepEqual(await f.tick(), []);
+  assert.deepEqual(f.calls,['Original fictional caption'], 'confirmation must not send again');
+});
+
+test('edited Ready revision cannot be marked Posted even with its original update timestamp', async t => {
+  const f = await fixture(t);
+  const id = await f.attempt('Old submitted fictional caption');
+  const originalVersion = f.post(id).updated_at;
+  const row = f.held(id);
+  const changed = await f.http('PUT','/api/posts/'+id,{text:'New unsent fictional caption'});
+  assert.equal(changed.status,200,await changed.clone().text());
+  if (f.post(id).updated_at !== originalVersion) {
+    f.db.prepare('UPDATE posts SET updated_at = ? WHERE id = ?').run(originalVersion,id);
+  }
+  assert.equal(f.post(id).updated_at,originalVersion);
+  const response = await f.confirm(id,{expected_hold_id:row.id});
+  assert.equal(response.status,409,await response.clone().text());
+  assert.equal((await response.json()).code,'DELIVERY_REVISION_CHANGED');
+  assert.equal(f.post(id).status,'ready');
+  assert.equal(f.post(id).text,'New unsent fictional caption');
+  assert.equal(f.held(id).detail,row.detail);
+  assert.equal((await f.http('POST','/api/queue/'+id+'/retry',{})).status,409);
+  assert.deepEqual(await f.tick(),[]);
+  assert.deepEqual(f.calls,['Old submitted fictional caption']);
+});
+
+test('older or ambiguous attempts remain held without invented positive receipts', async t => {
+  const f = await fixture(t);
+  const id = await f.attempt('One fictional submitted revision');
+  const insertLegacy = f.db.prepare("INSERT INTO publish_queue (user_id,post_id,due_at,state,detail) VALUES(1,?,?,'failed',?)");
+  const sibling = insertLegacy.run(id,f.held(id).due_at,VERIFY_DELIVERY_PREFIX+' Old attempt without receipt').lastInsertRowid;
+  const ambiguous = await f.confirm(id);
+  assert.equal(ambiguous.status,409);
+  assert.equal((await ambiguous.json()).code,'DELIVERY_HOLD_CHANGED');
+  assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM publish_queue WHERE post_id=? AND state=\'failed\'').get(id).n,2);
+  const legacyId = await f.make('Legacy hold without recorded receipt');
+  const legacy = insertLegacy.run(legacyId,f.held(id).due_at,VERIFY_DELIVERY_PREFIX+' Old delivery').lastInsertRowid;
+  const old = await f.confirm(legacyId,{expected_hold_id:Number(legacy)});
+  assert.equal(old.status,409);
+  assert.equal((await old.json()).code,'DELIVERY_RECEIPT_UNAVAILABLE');
+  assert.equal(f.post(legacyId).status,'ready');
+  assert.equal(f.held(legacyId).state,'failed');
+  assert.deepEqual(await f.tick(),[]);
+  assert.deepEqual(f.calls,['One fictional submitted revision']);
+  assert.equal(f.held(id).id,Number(sibling));
+});

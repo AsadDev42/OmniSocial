@@ -11917,6 +11917,14 @@ document.addEventListener("keydown",e=>{
 /* Cycle 7 (142): share link khulay to sirf wahi post dikhti hai.
    Backend address link mein hai, koi login/token nahi bheja jata. */
 let shareCtx=null,shareLoadSeq=0;
+const shareInlineRecovery=document.createElement("div");
+shareInlineRecovery.id="share-inline-recovery";
+shareInlineRecovery.className="field mt2";
+shareInlineRecovery.hidden=true;
+shareInlineRecovery.innerHTML='<label for="share-inline-unsent" class="flabel">Unsent inline note</label>'+
+  '<textarea id="share-inline-unsent" readonly aria-describedby="share-inline-recovery-note"></textarea>'+
+  '<p id="share-inline-recovery-note" class="hintline">Copy your note before closing.</p>';
+document.getElementById("share-feedback").before(shareInlineRecovery);
 function shareFeedback(text,error=false){
   const field=document.getElementById("share-feedback");
   field.textContent=text;
@@ -11931,9 +11939,16 @@ function paintShareAvailability(available,knownPolicy){
     field.disabled=!available||(!knownPolicy&&decision&&decision!=='["comment"]')||shareSending;
   }
 }
+function paintShareInlineRecovery(value=""){
+  const field=document.getElementById("share-inline-unsent");
+  field.value=hasVisible(value)?value:"";
+  shareInlineRecovery.hidden=!field.value;
+}
 function shareUnavailable({retryable=false,revised=false,unsentBody=""}={}){
   const dlg=document.getElementById("share-dialog"),comment=document.getElementById("share-comment");
   shareCtx=null;
+  const inlineDraft=window.OmniComposerRich?.clearShareInlineView?.()||document.getElementById("share-inline-unsent").value;
+  paintShareInlineRecovery(inlineDraft);
   shareFeedback("");
   paintShareAvailability(false,false);
   document.getElementById("share-sub").textContent=revised?"Post changed after this link was created.":retryable?"Could not load this review right now.":"This link is no longer available.";
@@ -12002,7 +12017,13 @@ async function openShareView(){
       `<div class="item"><div class="main"><div class="meta"><span>${esc(c.name||"Client")}</span><span>${esc(dec[c.decision]||c.decision)}</span></div>`
       +(c.body?`<div class="text">${esc(c.body)}</div>`:"")+`</div></div>`).join("");
     if(!dlg.open)dlg.showModal();
-    window.OmniComposerRich?.onShareViewOpened?.({token,be,post:p,data:d});
+    const session=shareCtx,view=location.href;
+    const inlineDraft=document.getElementById("share-inline-unsent").value;
+    paintShareInlineRecovery();
+    window.OmniComposerRich?.onShareViewOpened?.({token,be,post:p,data:d,inlineDraft,
+      isCurrent:()=>shareCtx===session&&location.href===view&&dlg.open,
+      onRecoverNote:paintShareInlineRecovery,
+      onUnavailable:revised=>shareUnavailable({revised,unsentBody:document.getElementById("share-comment").value})});
   }catch(e){if(seq===shareLoadSeq)shareUnavailable({retryable:true});}
   finally{clearTimeout(timer);}
 }
@@ -12028,6 +12049,7 @@ async function sendShareDecision(decision){
         :"Request changes? If the post is Ready, it may return to Review.";
       if(!(await askConfirm(text,{safeDefault:true})))return;
     }
+    if(!sameView())return;
     paintShareAvailability(true,session.knownPolicy);
     const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),15000);
     let res,d;
@@ -12045,6 +12067,7 @@ async function sendShareDecision(decision){
       if(sameView())shareUnavailable({revised,unsentBody});
       return;
     }
+    if(!sameView())return;
     if(!res.ok||d.ok!==true)throw new Error("Review could not be saved. Your text is still here; try again.");
     commentEl.value="";
     const notice=decision==="approve"?(d.approved_applied
@@ -12056,13 +12079,17 @@ async function sendShareDecision(decision){
       await openShareView(); /* Cycle 17 (468) + Cycle 27 (708) + Cycle 28 (718) */
       shareFeedback(notice+(document.getElementById("share-retry").hidden?"":" The refreshed review could not be loaded. Do not resubmit your decision."));
     }
-  }catch(e){shareFeedback(e.message,true);}
+  }catch(e){if(sameView())shareFeedback(e.message,true);}
   finally{shareSending=false;if(shareCtx)paintShareAvailability(true,shareCtx.knownPolicy);}
 }
 // Unsent feedback from a terminal response is recoverable only until this view closes.
 document.getElementById("share-dialog").addEventListener("close",event=>{
+  if(event.currentTarget.open)return;
+  ++shareLoadSeq;
+  shareCtx=null;
+  window.OmniComposerRich?.clearShareInlineView?.();
+  paintShareInlineRecovery();
   const comment=document.getElementById("share-comment");
-  if(event.currentTarget.open||shareCtx||!comment.readOnly)return;
   comment.value="";comment.readOnly=false;comment.hidden=true;comment.disabled=true;shareFeedback("");
 });
 renderOnboard();checkNotifications(false);openShareView();

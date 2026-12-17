@@ -42,6 +42,7 @@ const { registerCarouselReferences, hasCarouselReferences, CONFLICT: CAROUSEL_CO
 const { registerConnectTeam, ensureWorkspace, memberRole, audit, secretUrlOk } = require('./connect-team');
 const { requestLogger, logUnexpectedRequest } = require('./request-log');
 const { rollbackIfActive } = require('./sqlite-transactions');
+const { deliveryRevisionDigest } = require('./publish-delivery-receipts');
 const asyncRoute = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
 const PLATFORMS = PLATFORM_NAMES;
@@ -3606,6 +3607,22 @@ function createApp(db, options = {}) {
       }
       resolvedHolds = holds.length;
       if (resolution === 'confirmed_published') {
+        if (holds.length !== 1) {
+          rollbackIfActive(db);
+          return res.status(409).json({ code:'DELIVERY_HOLD_CHANGED',
+            error:'More than one attempt needs review. No post status changed. Do not retry while delivery is unconfirmed.' });
+        }
+        const receipt = db.prepare('SELECT revision_sha256 FROM publish_delivery_receipts WHERE queue_id = ?').get(holds[0].id);
+        if (!receipt) {
+          rollbackIfActive(db);
+          return res.status(409).json({ code:'DELIVERY_RECEIPT_UNAVAILABLE',
+            error:'This attempt has no saved revision receipt, so this post cannot be marked Posted here. The hold was kept, and no new delivery was requested.' });
+        }
+        if (freshPost.status !== 'ready' || receipt.revision_sha256 !== deliveryRevisionDigest(freshPost)) {
+          rollbackIfActive(db);
+          return res.status(409).json({ code:'DELIVERY_REVISION_CHANGED',
+            error:'This saved post is not the revision handed to the provider. Its status and the hold were kept. No new delivery was requested.' });
+        }
         detail = 'Operator confirmed published'
           + (providerPostUrl ? ` (${providerPostUrl})` : '')
           + (note ? ` — ${note}` : '');
@@ -3618,13 +3635,6 @@ function createApp(db, options = {}) {
            SET state = 'published', detail = ?, processed_at = strftime('%Y-%m-%d %H:%M:%f', 'now')
            WHERE id = ?`
         ).run(detail, holds[0].id);
-        for (const extra of holds.slice(1)) {
-          db.prepare(
-            `UPDATE publish_queue
-             SET state = 'failed', detail = ?, processed_at = COALESCE(processed_at, strftime('%Y-%m-%d %H:%M:%f', 'now'))
-             WHERE id = ?`
-          ).run('Superseded by operator-confirmed published resolution.', extra.id);
-        }
         if (moved.changes) {
           finalPostStatus = 'posted';
           if (!freshPost.workspace_id) bumpSync(freshPost.user_id);

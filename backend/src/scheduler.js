@@ -1,4 +1,5 @@
 const { rollbackIfActive } = require('./sqlite-transactions');
+const { deliveryRevisionDigest } = require('./publish-delivery-receipts');
 const { saveRepeatDraft } = require("./repeat-drafts");
 const postClock = require("../vendor/post-clock");
 const { automatedDeliveryIssue } = require("../vendor/post-media");
@@ -1303,6 +1304,7 @@ async function runOnce(db, env = process.env, now = new Date(), opts = {}) {
           throw Object.assign(new Error('Channel settings changed before delivery. No publish request was sent.'),
             { channelChanged: true });
         }
+        return current;
       };
       const mediaIssue = automatedDeliveryIssue(post);
       const onDeliveryAttempt = (detail) => {
@@ -1310,9 +1312,13 @@ async function runOnce(db, env = process.env, now = new Date(), opts = {}) {
         // already handed off cannot be recalled or assumed cancelled.
         db.exec('BEGIN IMMEDIATE');
         try {
-          beforeProviderStep();
+          const submitted = beforeProviderStep();
           const marked = db.prepare("UPDATE publish_queue SET detail = ? WHERE id = ? AND state = 'queued'").run(detail, queueId);
           if (!marked.changes) throw new Error('Publishing was stopped because the queue entry no longer exists.');
+          const digest = deliveryRevisionDigest(submitted);
+          db.prepare('INSERT OR IGNORE INTO publish_delivery_receipts (queue_id, revision_sha256) VALUES (?, ?)').run(queueId, digest);
+          const bound = db.prepare('SELECT revision_sha256 FROM publish_delivery_receipts WHERE queue_id = ?').get(queueId);
+          if (bound?.revision_sha256 !== digest) throw new Error('Publishing stopped because the delivery attempt belongs to another revision.');
           db.exec('COMMIT');
         } catch (e) { rollbackIfActive(db); throw e; }
       };

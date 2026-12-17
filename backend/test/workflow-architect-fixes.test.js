@@ -764,6 +764,10 @@ test('WF-RC6: POST /api/queue/:postId/resolve-hold resolves confirmed_published 
     `INSERT INTO publish_queue (user_id, post_id, due_at, state, detail, processed_at)
      VALUES (?, ?, '2026-12-10 09:00', 'failed', ?, strftime('%Y-%m-%d %H:%M:%f','now'))`
   ).run(owner.user.id, personalPostId, VERIFY_DELIVERY_PREFIX + ' Timeout after publish handoff');
+  const { deliveryRevisionDigest } = require('../src/publish-delivery-receipts');
+  const syntheticPost = db.prepare('SELECT * FROM posts WHERE id = ?').get(personalPostId);
+  const syntheticHold = db.prepare('SELECT id FROM publish_queue WHERE post_id = ?').get(personalPostId);
+  db.prepare('INSERT INTO publish_delivery_receipts (queue_id, revision_sha256) VALUES (?, ?)').run(syntheticHold.id, deliveryRevisionDigest(syntheticPost));
 
   const qBefore = await req('GET', `/api/queue?post_id=${personalPostId}`, undefined, owner.token);
   assert.equal(qBefore.status, 200);

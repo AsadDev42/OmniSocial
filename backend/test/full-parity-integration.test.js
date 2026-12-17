@@ -132,7 +132,7 @@ async function bootFullParityServer(t, opts = {}) {
   return { db, base, req, register, encryptionKey, mediaDir };
 }
 
-test('Migrations #34–37 upgrade v33 to v37 and preserve all 82 persistent SQLite tables', () => {
+test('Migrations #34–38 upgrade v33 to v38 and preserve all 83 persistent SQLite tables', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'omni-v34-mig-'));
   try {
     const dbFile = path.join(dir, 'v33.sqlite');
@@ -140,24 +140,26 @@ test('Migrations #34–37 upgrade v33 to v37 and preserve all 82 persistent SQLi
     assert.equal(old.prepare('PRAGMA user_version').get().user_version, 33);
     old.prepare("INSERT INTO users (email, password_hash, name) VALUES ('v33@example.invalid', 'hash', 'V33')").run();
     old.prepare("INSERT INTO posts (user_id, platform, text, status) VALUES (1, 'Instagram', 'Keep me across v34', 'draft')").run();
+    old.prepare("INSERT INTO publish_queue (user_id,post_id,due_at,state,detail) VALUES(1,1,'2026-12-18 09:00','failed','delivery-verification-required: legacy hold')").run();
     old.close();
 
     const upgraded = openDb(dbFile);
     try {
-      assert.equal(MIGRATIONS.length, 37);
-      assert.equal(upgraded.prepare('PRAGMA user_version').get().user_version, 37);
+      assert.equal(MIGRATIONS.length, 38);
+      assert.equal(upgraded.prepare('PRAGMA user_version').get().user_version, 38);
       assert.ok(upgraded.prepare('PRAGMA table_info(posts)').all().some(column => column.name === 'team_video_asset_id'));
 
       const tables = upgraded
         .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
         .all()
         .map((r) => r.name);
-      assert.equal(tables.length, 82, `Expected 82 tables in v37, got ${tables.length}`);
+      assert.equal(tables.length, 83, `Expected 83 tables in v38, got ${tables.length}`);
 
       const tableSet = new Set(tables);
       for (const expectedTable of [
         'whatsapp_rule_drafts',
         'meta_inbox_reply_attempts',
+        'publish_delivery_receipts',
         'media_assets',
         'workspace_oauth_apps',
         'oauth_pkce_states',
@@ -194,6 +196,9 @@ test('Migrations #34–37 upgrade v33 to v37 and preserve all 82 persistent SQLi
 
       const preserved = upgraded.prepare('SELECT text FROM posts WHERE id = 1').get();
       assert.equal(preserved.text, 'Keep me across v34');
+      assert.equal(upgraded.prepare('SELECT detail FROM publish_queue WHERE post_id=1').get().detail,
+        'delivery-verification-required: legacy hold');
+      assert.equal(upgraded.prepare('SELECT COUNT(*) AS n FROM publish_delivery_receipts').get().n, 0);
     } finally {
       upgraded.close();
     }
