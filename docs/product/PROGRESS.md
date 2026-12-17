@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Library removal CI contracts
+
+- Two source assertions still required the old removal routine. They now check the current Library snapshot, the guarded exact removal and the durable original-reference checks. No product code, shipped assets, or permissions changed. The separate latency budget remains unchanged.
+
 ## Dec 18 — Delivery activity opens the exact post
 
 - Queue recovery only copies and edits the exact loaded Team or synced Personal post, not an unrelated draft with the same browser number. If no exact post is loaded, the delivery attempt stays available to review. [Local browser evidence](QA-QUEUE-OPERATOR-PUBLICATION.md#exact-post-handoff-from-publishing-status); no provider request or change to retry or sync.

@@ -77,7 +77,7 @@ test('App workflow hardening: backup baseline, error localization, cross-account
   const traySlice = cm.slice(cm.indexOf('function renderMediaLibraryTray'), cm.indexOf('const libraryCarouselSelection'));
   assert.ok(!traySlice.includes('data-lib-del='), 'Compose tray must not expose unconfirmed delete');
   assert.match(traySlice, /Manage files in Library/);
-  assert.match(cm, /if \(!saveLibrary\(next\)\) return;/);
+  assert.match(cm, /function saveLibrary\(items, expectedRaw\)[\s\S]*?if \(expectedRaw !== undefined && localStorage\.getItem\(LIB_KEY\) !== expectedRaw\) \{[\s\S]*?return false;[\s\S]*?localStorage\.setItem\(LIB_KEY, raw\);/);
   assert.match(cm, /if \(isEditingQueuedPost\(\)\)/);
 });
 

@@ -419,7 +419,12 @@ test('WA-08: Frontend workflow safety invariants and SW cache asset integrity', 
   assert.match(appJs, /async function delPost\(id\)[\s\S]*?const i\s*=\s*posts\.findIndex\(x=>x\.id===id\);/);
 
   const composerJs = read('composer-media.js');
-  assert.match(composerJs, /async function removeLibraryItem\(itemId\)[\s\S]*?if \(!saveLibrary\(next\)\) return;[\s\S]*?await deleteAssetBinary\(target\.assetId\);/);
+  const removeAt = composerJs.indexOf('async function removeLibraryItem(itemId)');
+  assert.notEqual(removeAt, -1);
+  const remove = composerJs.slice(removeAt, composerJs.indexOf('\n  }', removeAt));
+  assert.match(remove, /await askConfirm[\s\S]*?const latest = readLibrarySnapshot\(\);/);
+  assert.match(remove, /if \(!saveLibrary\(latest\.rows\.filter\(item => item\.id !== itemId\), latest\.raw\)\) return;[\s\S]*?await deleteAssetBinary\(target\.assetId, \(\) => canReclaimRemovedOriginal\(target\.assetId, currentScope\)\);/);
+  assert.match(composerJs, /function canReclaimRemovedOriginal[\s\S]*?idbGet\(STORE_DRAFTS, DRAFT_SLIDES_KEY, unreadable\)[\s\S]*?localStorage\.getItem\("sm-posts"\)/);
 
   const waJs = read('whatsapp-inbox.js');
   assert.match(waJs, /const userKeptTyping = replyText\.value\.trim\(\) !== body \|\| tplSel\.value !== sentTemplate;/);
