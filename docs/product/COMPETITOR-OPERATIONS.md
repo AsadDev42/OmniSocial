@@ -100,3 +100,16 @@ Official sources: [Metricool source 1](https://metricool.com/pricing/), [Metrico
 | 06.4 Reports and links | Scheduled report, dashboard/public links and brand comparison | Send only by deliberate approval, permission-filter reports and add revocation/expiry for public viewing. |
 | 06.5 Inbox and Flows | Comments/messages/reviews, saved replies, automation distinct from MCP | Preserve provider scope; support only safe approved actions with stop/takeover and recorded receipt. |
 | 06.6 API/MCP exclusions | Scheduling and analytics supported; Inbox/Autolists/media/Smartlinks or ad management excluded from MCP per docs | Expose only documented tool actions and reject unsupported or unauthorized action without silently falling back. |
+
+## Chunk 07 — Publer
+
+Official sources: [Publer source 1](https://publer.com/plans), [Publer source 2](https://publer.com/docs/posting/create-posts/networks), [Publer source 3](https://publer.com/help/en/article/qtjiw1/), [Publer source 4](https://publer.com/help/en/article/how-to-set-up-a-posting-schedule-cxg8y2). Scope: documented operations and named account/role limits only; no paid-account or live-provider proof.
+
+| Operation | What the competitor documents | OmniSocial baseline and acceptance check |
+|---|---|---|
+| 07.1 Network differences | FB, IG, X, LinkedIn, Pinterest, YouTube, TikTok, GBP, WordPress, Telegram, Mastodon, Threads, Bluesky via documented API coverage | Check per-format contract; X pay boundaries and FB groups/manual distinct. Catalog is not provider proof. |
+| 07.2 Queue/recycling | Bulk, smart slots, recurring and variant/Spintax scheduling | Test explicit recurrence, expiry, duplicate avoidance, correct timezone and deliberate pause. |
+| 07.3 Default preset | Per-account signature, watermark and other formatting defaults | Validate final preview/version, originals retained and no cross-brand preset leak. |
+| 07.4 RSS and trends | RSS automations, trend discovery and hashtag/competitor insights | Hosted feed routes exist; prove source, account, ingest consent and idempotent draft creation, keep local file import separate. |
+| 07.5 Library and insights | Media/permissions, analytics, link-in-bio, best time | Verify every data source and destination; no static schedule passed off as personalized. |
+| 07.6 Team and developer | Workspace approvals and API/MCP with plan eligibility | Author and approval scopes conserved; partner paywall noted, no purchase. |
