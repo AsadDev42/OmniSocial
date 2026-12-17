@@ -58,7 +58,7 @@ with sync_playwright() as pw:
 
         def see(text):
             expect(preview.locator("h1").first).to_have_text(text)
-            expect(frame).to_have_attribute("sandbox", "allow-scripts")
+            expect(frame).to_have_attribute("sandbox", "")
             assert frame.evaluate("el => el.contentDocument === null")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 

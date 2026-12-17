@@ -5,7 +5,7 @@
 // immutable version publishing with rollback.
 (() => {
   "use strict";
-  const KEY = "sm-sites";
+  const KEY = "sm-sites", SELECTION_KEY = "sm-sites-selection-v1";
   let siteSnapshot;
   const BIO_PROJECT_ID = "site-link-in-bio";
   const $ = id => document.getElementById(id);
@@ -194,6 +194,7 @@
   let projects = [];
   let activeProjId = "";
   let activePageId = "";
+  let selectionRead = false, selectionPinned = false;
   let viewport = "desktop"; // desktop | tablet | mobile
   let abCompare = false;
 
@@ -295,9 +296,23 @@
       const cleaned = Array.isArray(raw) ? raw.slice(0, 100).map(sanitizeSiteProject).filter(p => p && p.pages.length) : [];
       projects = cleaned.length ? cleaned : defaultProjects();
     } catch { projects = defaultProjects(); siteSnapshot = undefined; }
-    if (!projects.some(p => p.id === activeProjId)) activeProjId = projects[0]?.id || "";
-    const proj = currentProject();
-    if (proj && !proj.pages.some(pg => pg.id === activePageId)) activePageId = proj.pages[0]?.id || "";
+    if (!selectionRead) {
+      selectionRead = true;
+      try {
+        const saved = sessionStorage.getItem(SELECTION_KEY);
+        if (saved !== null) {
+          selectionPinned = true;
+          const pair = JSON.parse(saved);
+          if (Array.isArray(pair) && pair.length === 2 && pair.every(id => typeof id === "string" && id.length > 0 && id.length <= 64))
+            [activeProjId, activePageId] = pair;
+        }
+      } catch { /* No readable selection prefs cannot interfere with project data. */ }
+    }
+    if (!selectionPinned) {
+      if (!projects.some(p => p.id === activeProjId)) activeProjId = projects[0]?.id || "";
+      const proj = currentProject();
+      if (proj && !proj.pages.some(pg => pg.id === activePageId)) activePageId = proj.pages[0]?.id || "";
+    }
     return projects;
   }
   function save() {
@@ -310,10 +325,45 @@
       return true;
     } catch { return false; }
   }
-  function currentProject() { return projects.find(p => p.id === activeProjId) || projects[0] || null; }
+  function rememberSelection() {
+    selectionPinned = true;
+    try { sessionStorage.setItem(SELECTION_KEY, JSON.stringify([activeProjId, activePageId])); }
+    catch {
+      // Do not leave a previous selection to be mistaken for this one after reload.
+      try { sessionStorage.removeItem(SELECTION_KEY); } catch {}
+    }
+  }
+  function resetSelection() {
+    activeProjId = ""; activePageId = ""; selectionPinned = false; selectionRead = true;
+    try { sessionStorage.removeItem(SELECTION_KEY); } catch {}
+    if ($("s-sites")?.classList.contains("active")) render();
+  }
+  function exactItem(rows, id) {
+    const matches = rows.filter(row => row?.id === id);
+    return matches.length === 1 ? matches[0] : null;
+  }
+  function currentProject() {
+    return exactItem(projects, activeProjId) || (selectionPinned ? null : projects[0] || null);
+  }
   function currentPage() {
     const p = currentProject();
-    return p ? (p.pages.find(pg => pg.id === activePageId) || p.pages[0] || null) : null;
+    return p ? exactItem(p.pages, activePageId) || (selectionPinned ? null : p.pages[0] || null) : null;
+  }
+  function selectedExportAvailable() {
+    if (!selectionPinned) return true;
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw === siteSnapshot) return true;
+      const list = JSON.parse(raw || "[]");
+      const proj = Array.isArray(list) ? exactItem(list, activeProjId) : null;
+      if (Array.isArray(proj?.pages) && exactItem(proj.pages, activePageId)) return true;
+      render();
+      if (!currentPage()) $(currentProject() ? "site-page-select" : "site-project-select")?.focus();
+      return false;
+    } catch {
+      toast("Could not check the selected project. Reload before downloading.");
+      return false;
+    }
   }
 
   function compilePageHtml(proj, pg, forExport = false, exportPaths = null) {
@@ -624,6 +674,7 @@
       viewport = prevViewport;
       return toast("Link in Bio was not saved. Browser storage is unavailable or full.");
     }
+    rememberSelection();
     render();
     if (typeof toast === "function") {
       if (savedLinks.length) {
@@ -724,6 +775,7 @@
           </div>
           <button type="button" class="ghost small" id="site-add-page">+ Add page / step</button>
         </div>
+        <p class="mod-notice" id="site-selection-notice" role="status" hidden></p>
         <div class="row site-file-actions" role="group" aria-label="Version and export">
           <button type="button" class="ghost small" id="site-publish-btn">Save version</button>
           <button type="button" class="plain" id="site-download-btn">Download HTML</button>
@@ -736,7 +788,7 @@
           <p class="hintline">The ZIP includes every page’s active version. HTML includes only the selected page. This check reads addresses without testing delivery.</p>
           <ul class="mod-timeline"></ul>
         </details>
-        <div class="mod-split">
+        <div id="site-selected-editor"><div class="mod-split">
           <div class="mod-card" id="site-editor-pane" tabindex="-1"></div>
           <div>
             <div class="site-preview-shell">
@@ -773,7 +825,7 @@
             </form>
             <div class="mod-card mt4" id="site-versions-card"></div>
           </div>
-        </div>
+        </div></div>
       </div>
     `;
 
@@ -806,15 +858,15 @@
           { id: uid("pg"), title: "Contact", slug: "contact", seoDesc: "Get in touch", mode: "visual", leads: 0, blocks: [BLOCK_DEFAULTS.form()], customHtml: "", customCss: "", customJs: "" }
         ]
       };
+      const previous = [activeProjId, activePageId, abCompare];
       projects.unshift(p); activeProjId = p.id; activePageId = p.pages[0].id;
       abCompare = false;
       if (!save()) {
         projects.shift();
-        activeProjId = projects[0]?.id || "";
-        activePageId = projects[0]?.pages?.[0]?.id || "";
+        [activeProjId, activePageId, abCompare] = previous;
         return toast("Could not save the new website. Browser storage is unavailable or full.");
       }
-      render(); finishCreation(); toast("Created a new website");
+      rememberSelection(); render(); finishCreation(); toast("Created a new website");
     });
 
     $("site-new-funnel").addEventListener("click", () => {
@@ -826,26 +878,29 @@
           { id: uid("pg"), title: "Step 3: Thank You", slug: "step-3", seoDesc: "Confirmation", mode: "visual", leads: 0, blocks: [BLOCK_DEFAULTS.cta()], customHtml: "", customCss: "", customJs: "" }
         ]
       };
+      const previous = [activeProjId, activePageId, abCompare];
       projects.unshift(p); activeProjId = p.id; activePageId = p.pages[0].id;
       abCompare = false;
       if (!save()) {
         projects.shift();
-        activeProjId = projects[0]?.id || "";
-        activePageId = projects[0]?.pages?.[0]?.id || "";
+        [activeProjId, activePageId, abCompare] = previous;
         return toast("Could not save the new funnel. Browser storage is unavailable or full.");
       }
-      render(); finishCreation(); toast("Created a 3-step funnel");
+      rememberSelection(); render(); finishCreation(); toast("Created a 3-step funnel");
     });
 
     $("site-project-select").addEventListener("change", e => {
-      activeProjId = e.target.value;
-      const p = currentProject();
-      activePageId = p?.pages[0]?.id || "";
-      if (p?.kind === "bio") viewport = "mobile";
+      const p = exactItem(projects, e.target.value);
+      if (!p) return;
+      activeProjId = p.id; activePageId = p.pages[0]?.id || "";
+      if (p.kind === "bio") viewport = "mobile";
       abCompare = false;
-      render();
+      rememberSelection(); render();
     });
-    $("site-page-select").addEventListener("change", e => { activePageId = e.target.value; render(); });
+    $("site-page-select").addEventListener("change", e => {
+      if (!exactItem(currentProject()?.pages || [], e.target.value)) return;
+      activePageId = e.target.value; rememberSelection(); render();
+    });
 
     $("site-form-review").addEventListener("click", e => {
       const edit = e.target.closest("[data-form-page]");
@@ -858,7 +913,7 @@
       if (page.id !== activePageId) {
         if ($("site-form-review").dataset.unsaved) return toast("Copy your unsaved changes before switching pages.");
         activePageId = page.id;
-        render();
+        rememberSelection(); render();
       }
       const field = $("se-form-action-" + edit.dataset.formBlock);
       field?.focus({ preventScroll: true });
@@ -882,7 +937,7 @@
         activePageId = prevPageId;
         return toast("Could not save the new page. Browser storage is unavailable or full.");
       }
-      render(); toast("Added " + pg.title);
+      rememberSelection(); render(); toast("Added " + pg.title);
     });
 
     $("site-publish-btn").addEventListener("click", () => {
@@ -914,6 +969,7 @@
     });
 
     $("site-download-btn").addEventListener("click", () => {
+      if (!selectedExportAvailable()) return;
       const proj = currentProject(), pg = currentPage();
       if (!proj || !pg) return;
       const activeVar = getActiveVariant(proj, pg);
@@ -928,8 +984,8 @@
     });
 
     $("site-download-project").addEventListener("click", () => {
+      if (!selectedExportAvailable() || !currentPage()) return;
       const proj = currentProject();
-      if (!proj?.pages?.length) return;
       const errBox = $("site-error-banner");
       const showSiteErr = (msg) => {
         if (errBox) { errBox.textContent = msg; errBox.hidden = !msg; }
@@ -997,10 +1053,11 @@
     $("site-delete-proj").addEventListener("click", async () => {
       if (projects.length <= 1) return toast("Keep at least one project, or start a new one first.");
       const proj = currentProject();
+      if (!proj || !currentPage()) return;
       const ok = typeof askConfirm === "function"
         ? await askConfirm(`Delete "${proj?.name || "this project"}" and its saved versions?`, { safeDefault: true })
         : true;
-      if (!ok) return;
+      if (!ok || currentProject()?.id !== proj.id) return;
       const prevProjects = projects.slice();
       const prevProjId = activeProjId;
       const prevPageId = activePageId;
@@ -1015,7 +1072,9 @@
         abCompare = prevCompare;
         return toast("Project was not deleted. Browser storage is unavailable or full.");
       }
-      render(); toast("Project deleted");
+      rememberSelection(); render();
+      const next = currentProject();
+      toast(next ? "Project deleted. Now editing " + next.name + "." : "Project deleted. Choose another project.");
     });
 
     sec.addEventListener("click", e => {
@@ -1181,7 +1240,7 @@
           proj.domain = previousDomain;
           return toast("Version not restored. Browser storage is unavailable or full.");
         }
-        if (!proj.pages.some(page => page.id === activePageId)) activePageId = proj.pages[0]?.id || "";
+        if (!proj.pages.some(page => page.id === activePageId)) rememberSelection();
         render();
         $("site-page-select").focus();
         toast("Restored v" + ver.num);
@@ -1297,7 +1356,7 @@
     const navCount = $("nav-sites");
     if (navCount) navCount.textContent = (siteSnapshot && projects.length) ? String(projects.length) : "";
     const proj = currentProject(), pg = currentPage();
-    if (!proj || !pg || !$("site-editor-pane")) return;
+    if (!$("site-editor-pane")) return;
 
     const savedBioCount = readSavedBioLinks().length;
     const recentPostCount = readRecentPosts().length;
@@ -1311,13 +1370,37 @@
       }
     }
 
+    const missing = !proj || !pg;
+    const notice = $("site-selection-notice");
+    notice.hidden = !missing;
+    notice.textContent = !missing ? "" : !proj
+      ? "The selected project is no longer available. Choose a project before editing or downloading."
+      : "The selected page or step is no longer available. Choose a page or step before editing or downloading.";
+    $("site-selected-editor").hidden = missing;
+    for (const id of ["site-add-page", "site-publish-btn", "site-download-btn", "site-download-project", "site-delete-proj"])
+      $(id).disabled = missing;
+    $("site-project-select").innerHTML = (!proj ? '<option value="">Choose a project</option>' : "")
+      + projects.map(p => `<option value="${escH(p.id)}"${p === proj ? " selected" : ""}>${escH(p.name)} (${projectKindLabel(p.kind)})</option>`).join("");
+    $("site-page-select").innerHTML = (!pg ? '<option value="">Choose a page or step</option>' : "")
+      + (proj?.pages || []).map(x => `<option value="${escH(x.id)}"${x === pg ? " selected" : ""}>${escH(x.title)} (/${escH(x.slug)})</option>`).join("");
+    $("site-page-select").disabled = !proj;
+    if (missing) {
+      $("site-form-review").hidden = true;
+      $("site-editor-pane").replaceChildren();
+      $("site-versions-card").replaceChildren();
+      const frame = $("site-preview-frame");
+      if (frame.hasAttribute("srcdoc")) {
+        const blank = frame.cloneNode(false);
+        blank.removeAttribute("srcdoc");
+        frame.replaceWith(blank);
+      }
+      return;
+    }
+
     const activeVar = getActiveVariant(proj, pg);
     const hasVariantB = proj.kind === "funnel" && Array.isArray(pg.ab?.variantB);
     const editableBlocks = getEditableBlocks(proj, pg);
     const addableBlockTypes = proj.kind === "bio" ? BIO_BLOCK_TYPES : STANDARD_BLOCK_TYPES;
-
-    $("site-project-select").innerHTML = projects.map(p => `<option value="${escH(p.id)}"${p.id === proj.id ? " selected" : ""}>${escH(p.name)} (${projectKindLabel(p.kind)})</option>`).join("");
-    $("site-page-select").innerHTML = proj.pages.map(x => `<option value="${escH(x.id)}"${x.id === pg.id ? " selected" : ""}>${escH(x.title)} (/${escH(x.slug)})</option>`).join("");
     $("site-mode-badge").textContent = (pg.mode === "code" ? "Custom code (sandboxed)" : "Visual blocks") + (hasVariantB ? " · Variant " + activeVar : "");
     delete $("site-form-review").dataset.unsaved;
     reviewSiteForms(proj);
@@ -1497,6 +1580,7 @@
     load,
     render,
     generateLinkInBio,
+    resetSelection,
     listProjects: () => load().map(p => ({ id: p.id, name: p.name, kind: p.kind }))
   };
   render();

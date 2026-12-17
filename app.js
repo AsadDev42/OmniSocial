@@ -11662,6 +11662,7 @@ let authEpoch=0;
 document.getElementById("be-url").addEventListener("input",paintInviteRegistration);
 function clearWorkspaceSession(){
   forgetAccountsReturnSession();
+  window.OmniSites?.resetSelection?.();
   document.getElementById("support-desk")?.close();
   document.getElementById("team-video-preview")?.close();
   window.OmniYouTubeComments?.reset();

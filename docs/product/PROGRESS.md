@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Resume the exact Sites or Funnels editor after reload
+
+- [Selected page and exact ZIP](QA-SITE-EDITOR-RESUME-EXACT.md): the editor keeps its selected local project and page for the tab. Unavailable selections require an explicit choice before downloading.
+
 ## Dec 18 — Find an Analytics reading outside the selected dates
 
 - [First manual entry to CSV](QA-MANUAL-ANALYTICS-DATE-RECOVERY.md): the save receipt now leads to the existing date filter without changing the chosen report or adding a new export path.
