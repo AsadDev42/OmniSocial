@@ -84,6 +84,7 @@
       <details class="wa-guide" id="wa-rule-preview" hidden>
         <summary>Test automation rules</summary>
         <p class="hintline" id="wa-rule-scope"></p>
+        <p class="hintline" id="wa-rule-context" hidden></p>
         <p class="hintline" id="wa-rule-load-state" role="status" hidden></p>
         <form id="wa-rule-form">
           <label for="wa-rule-kind" class="flabel">Rule</label>
@@ -569,7 +570,7 @@
     meterWrap.textContent = previews + (previews === 1 ? " local preview" : " local previews") + " · Nothing sent";
   }
 
-  // A rehearsal, not a scheduler. The only persistence is a local draft record.
+  // A rehearsal, not a scheduler. Only explicit draft saves persist.
   const rulePanel = $("wa-rule-preview"), ruleForm = $("wa-rule-form");
   const ruleKind = $("wa-rule-kind"), ruleTrigger = $("wa-rule-trigger"), ruleText = $("wa-rule-text");
   const rulePaused = $("wa-rule-paused"), ruleKeyword = $("wa-rule-keyword"), ruleSample = $("wa-rule-sample");
@@ -584,6 +585,9 @@
   let localRules = {}, ruleBaseline = null, ruleStorageReady = false, editingRule = "welcome";
   let workspaceRuleScope = null;
   const ruleScopeLabel = $("wa-rule-scope"), ruleLoadState = $("wa-rule-load-state");
+  const ruleContext = $("wa-rule-context");
+  let ruleContextKey = "";
+  const ruleConversation = () => localMode ? rows.find(row => row.id === selected) : null;
   const browserRuleLabel = "Save to keep this rule draft after reloading. This browser-only preview uses a fictional event and never sends or schedules a message.";
   const workspaceRuleLabel = "Save drafts for workspace owners and admins. Preview and pause only affect fictional tests here, never your companion settings.";
   const ruleScopeCurrent = view => view && view === workspaceRuleScope && liveCurrent(view.live);
@@ -597,6 +601,7 @@
     rulePanel.open = false;
     rulePanel.querySelector("summary").textContent = mode === "workspace" ? "Workspace automation drafts" : "Test automation rules";
     ruleScopeLabel.textContent = mode === "workspace" ? workspaceRuleLabel : browserRuleLabel;
+    paintRuleContext();
     ruleForm.hidden = mode === "workspace";
     ruleLoadMessage();
     showRuleResult();
@@ -709,6 +714,18 @@
     ruleResult.hidden = !text;
     ruleResult.textContent = text;
   }
+  function paintRuleContext() {
+    const row = ruleConversation();
+    const takenOver = Boolean(row?.humanTakeover);
+    const key = row ? JSON.stringify([row.id, takenOver]) : "";
+    if (key !== ruleContextKey) showRuleResult();
+    ruleContextKey = key;
+    ruleContext.hidden = !localMode;
+    const message = !localMode ? "" : row
+      ? "Test conversation: " + name(row).slice(0, 160) + " · takeover " + (takenOver ? "on" : "off")
+      : "Standalone test event. Open a test conversation to include its takeover state.";
+    if (ruleContext.textContent !== message) ruleContext.textContent = message;
+  }
   function paintLocalRule() {
     const saved = localRules[editingRule] || blankRule();
     ruleKind.value = editingRule;
@@ -761,7 +778,9 @@
     if (!canEditRule()) return;
     const rule = ruleDraft();
     if (rule.paused) showRuleResult("This rule is paused. Nothing would run for this test event.");
-    else if (!rule.reply.trim()) showRuleResult("Write a reply to preview this rule.");
+    else if (ruleConversation()?.humanTakeover) {
+      showRuleResult("This test conversation is under human takeover. The rule would not run.");
+    } else if (!rule.reply.trim()) showRuleResult("Write a reply to preview this rule.");
     else if (editingRule === "keyword" && !rule.keyword.trim()) showRuleResult("Enter the keyword this test message should contain.");
     else if (editingRule === "keyword" && !ruleSample.value.toLowerCase().includes(rule.keyword.trim().toLowerCase())) {
       showRuleResult("No keyword match. This test message wouldn’t trigger the rule.");
@@ -1174,6 +1193,7 @@
   }
 
   function paintThreadBar() {
+    paintRuleContext();
     if (!selected) {
       threadBar.hidden = true;
       replyForm.hidden = true;

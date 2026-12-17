@@ -47,6 +47,7 @@ with sync_playwright() as pw:
     assert page.evaluate("!ruleCalls.some(r=>r.path.endsWith('/rule-drafts'))")
     summary.click()
     expect(text).to_be_visible()
+    expect(get("#wa-rule-context")).to_be_hidden()
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), "rule editor overflowed viewport"
     text.fill("Workspace welcome only")
     paused.check()
