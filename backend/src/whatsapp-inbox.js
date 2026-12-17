@@ -8,6 +8,9 @@ const READ_ROLES = new Set(['owner', 'admin', 'editor']);
 const ID = /^[A-Za-z0-9_-]{1,128}$/;
 const KEY = /^[A-Za-z0-9._~+/=-]{32,256}$/;
 const MAX_BODY = 2 * 1024 * 1024;
+const MESSAGE_PAGE_SIZE = 100;
+const historyCursor = value => typeof value === 'string' && value.length <= 1413 &&
+  /^v1\.[A-Za-z0-9_-]{2,1366}\.[A-Za-z0-9_-]{43}$/.test(value);
 const NOTE_LIMIT = 50;
 const THREAD_META_LIMIT = 5000;
 const NOTE_REQUEST = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -108,8 +111,9 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
     requireAuth(req, res, () => { allowed = true; });
     return allowed;
   };
-  const readCompanion = conversationId => fetchImpl(binding.origin + '/internal/omni-inbox/conversations'
-    + (conversationId ? '/' + conversationId + '/messages' : ''), {
+  const readCompanion = (conversationId, before) => fetchImpl(binding.origin + '/internal/omni-inbox/conversations'
+    + (conversationId ? '/' + conversationId + '/messages' : '')
+    + (before ? '?' + new URLSearchParams({ before }) : ''), {
     method: 'GET', redirect: 'error', signal: AbortSignal.timeout(7000),
     headers: {
       Accept: 'application/json',
@@ -138,8 +142,18 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
     const ctx = guard(req, res);
     if (!ctx) return;
     const { wsNum, conversationId, canRead, reject } = ctx;
+    const before = req.query.before;
+    if (before !== undefined && (!conversationId || !historyCursor(before))) {
+      return reject(400, 'whatsapp_history_cursor', 'Invalid message history cursor. Open this conversation again.');
+    }
     try {
-      const upstream = await readCompanion(conversationId);
+      const upstream = await readCompanion(conversationId, before);
+      if (before && upstream.status === 400) {
+        await cancelBody(upstream);
+        if (!stillSignedIn(req, res)) return;
+        return canRead() ? reject(400, 'whatsapp_history_cursor', 'Invalid message history cursor. Open this conversation again.') :
+          reject(403, 'whatsapp_forbidden', 'Your workspace role cannot open this inbox.');
+      }
       if (upstream.status === 404 && conversationId) {
         await cancelBody(upstream);
         return canRead() ? reject(404, 'whatsapp_not_found', 'WhatsApp conversation not found.') : reject(403, 'whatsapp_forbidden', 'Your workspace role cannot open this inbox.');
@@ -152,11 +166,23 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
       const field = conversationId ? 'messages' : 'conversations';
       if (!Array.isArray(payload?.[field])) return canRead() ? reject(502, 'whatsapp_unreachable', 'The WhatsApp service did not return the inbox. Try again.') : reject(403, 'whatsapp_forbidden', 'Your workspace role cannot open this inbox.');
       if (!canRead()) return reject(403, 'whatsapp_forbidden', 'Your workspace role cannot open this inbox.');
+      if (conversationId && !stillSignedIn(req, res)) return;
       const assignees = roster(wsNum, req.userId);
       const metaMap = new Map();
       if (!conversationId) {
         const metaRows = db.prepare('SELECT conversation_id, assignee, assignee_member_id, human_takeover FROM whatsapp_thread_meta WHERE workspace_id=?').all(wsNum);
         for (const m of metaRows) metaMap.set(m.conversation_id, m);
+      }
+      let historyPage = {};
+      if (conversationId) {
+        const hasCursor = Object.hasOwn(payload, 'nextCursor');
+        const nextCursor = payload.nextCursor;
+        // Never mistake a response from an older companion for an older page.
+        if (payload.messages.length > MESSAGE_PAGE_SIZE || (before && !hasCursor) ||
+          (hasCursor && nextCursor !== null && (!historyCursor(nextCursor) || nextCursor === before || !payload.messages.length))) {
+          throw new Error('Invalid WhatsApp history page');
+        }
+        if (hasCursor) historyPage = { nextCursor };
       }
       const rows = payload[field].map((row) => {
         if (conversationId) {
@@ -178,13 +204,12 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
       if (conversationId) {
         const saved = db.prepare('SELECT assignee, assignee_member_id, human_takeover FROM whatsapp_thread_meta WHERE workspace_id=? AND conversation_id=?').get(wsNum, conversationId);
         const includeNotes = req.query.include === 'team-notes';
-        if (includeNotes && !stillSignedIn(req, res)) return;
         const notes = includeNotes ? { teamNotes: teamNotes(ctx, req.userId), noteLimit: NOTE_LIMIT } : {};
         if (saved && (saved.assignee || saved.human_takeover)) {
-          return res.json({ messages: rows, ...notes,
+          return res.json({ messages: rows, ...historyPage, ...notes,
             meta: { assignee: '', ...assignmentView(saved, assignees), humanTakeover: Boolean(saved.human_takeover) } });
         }
-        return res.json({ messages: rows, ...notes });
+        return res.json({ messages: rows, ...historyPage, ...notes });
       }
       return res.json({ conversations: rows, assignees });
     } catch {

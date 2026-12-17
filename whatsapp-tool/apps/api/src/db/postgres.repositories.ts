@@ -290,7 +290,18 @@ class PgMessages implements MessageRepository {
     return rows.length > 0 ? mapMessage(rows[0]) : null;
   }
 
-  async listByConversation(conversationId: string, latestLimit?: number): Promise<WhatsAppMessage[]> {
+  async listByConversation(conversationId: string, latestLimit?: number, beforeMessageId?: string): Promise<WhatsAppMessage[]> {
+    if (beforeMessageId !== undefined) {
+      // Join the anchor in the same thread; retain database timestamp precision.
+      const { rows } = await this.exec.query(
+        `SELECT m.id, m.conversation_id, m.direction, m.kind, m.body, m.media_id, m.mime_type, m.filename, m.status, m.created_at
+         FROM messages m JOIN messages anchor ON anchor.id = $3 AND anchor.conversation_id = m.conversation_id
+         WHERE m.conversation_id = $1 AND (m.created_at < anchor.created_at OR (m.created_at = anchor.created_at AND m.id < anchor.id))
+         ORDER BY m.created_at DESC, m.id DESC LIMIT $2`,
+        [conversationId, latestLimit ?? null, beforeMessageId],
+      );
+      return rows.reverse().map(mapMessage);
+    }
     const { rows } = await this.exec.query(
       `SELECT id, conversation_id, direction, kind, body, media_id, mime_type, filename, status, created_at
        FROM messages WHERE conversation_id = $1

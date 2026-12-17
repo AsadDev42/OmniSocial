@@ -1,7 +1,7 @@
 // This companion installation serves one workspace. Its database has no
 // tenant column: the configured installation and workspace bind every read
 // and internal write.
-import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { Router, type Request, type Response, type NextFunction } from "express";
 import type { WhatsAppMessage } from "@wat/shared";
 import type { Repositories } from "../db/repositories";
@@ -26,6 +26,9 @@ const templateNamePattern = /^[A-Za-z0-9_.-]{1,80}$/;
 const languageCodePattern = /^[A-Za-z]{2,3}(?:[_-][A-Za-z0-9]{2,8})?$/;
 const idempotencyKeyPattern = /^[A-Za-z0-9._:-]{8,128}$/;
 const MAX_REPLY_BODY = 4096;
+const MESSAGE_PAGE_SIZE = 100;
+const HISTORY_ANCHOR_BYTES = 1024;
+const historyCursor = /^v1\.([A-Za-z0-9_-]{2,1366})\.([A-Za-z0-9_-]{43})$/;
 const MAX_TEMPLATE_PARAMS = 20;
 const MAX_TEMPLATE_PARAM_LEN = 1024;
 const REPLY_IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
@@ -239,6 +242,25 @@ export function omniInboxRouter(
   const key = env.OMNI_WHATSAPP_SERVICE_KEY ?? "";
   const enabled = workspaceId.test(workspace) && installationId.test(installation) && serviceKey.test(key);
   const expected = digest(`Bearer ${key}`);
+  const signHistory = (id: string, encodedAnchor: string) => createHmac("sha256", key)
+    .update(JSON.stringify(["omni-whatsapp-history-v1", workspace, installation, id, encodedAnchor]))
+    .digest("base64url");
+  function encodeHistory(id: string, anchor: string) {
+    const bytes = Buffer.from(anchor);
+    if (bytes.length < 1 || bytes.length > HISTORY_ANCHOR_BYTES) throw new Error("Invalid WhatsApp history anchor.");
+    const encoded = bytes.toString("base64url");
+    return `v1.${encoded}.${signHistory(id, encoded)}`;
+  }
+  function decodeHistory(id: string, input: unknown): string | null {
+    const match = typeof input === "string" && input.length <= 1413 ? historyCursor.exec(input) : null;
+    if (!match) return null;
+    const [, encoded, signature] = match;
+    if (!timingSafeEqual(Buffer.from(signHistory(id, encoded)), Buffer.from(signature))) return null;
+    const bytes = Buffer.from(encoded, "base64url");
+    const value = bytes.toString("utf8");
+    return bytes.length && bytes.length <= HISTORY_ANCHOR_BYTES && Buffer.from(value).toString("base64url") === encoded
+      ? value : null;
+  }
   const replyLock = new KeyedLock();
   const replyReceipts = new Map<string, { fingerprint: string; createdAt: number; payload: Record<string, unknown> }>();
 
@@ -290,15 +312,23 @@ export function omniInboxRouter(
       res.status(400).json({ error: "Invalid conversation." });
       return;
     }
+    const older = req.query.before !== undefined;
+    const beforeId = older ? decodeHistory(id, req.query.before) : undefined;
+    if (beforeId === null) {
+      res.status(400).json({ error: "Invalid message history cursor." });
+      return;
+    }
     if (!await repos.conversations.findById(id)) {
       res.status(404).json({ error: "Conversation not found." });
       return;
     }
-    const rows = await repos.messages.listByConversation(id, 100);
-    res.json({ messages: rows.map(({ id, conversationId, direction, kind, body, status, timestamp }) => ({
+    const rows = await repos.messages.listByConversation(id, MESSAGE_PAGE_SIZE + 1, beforeId);
+    const more = rows.length > MESSAGE_PAGE_SIZE;
+    const page = more ? rows.slice(1) : rows;
+    res.json({ messages: page.map(({ id, conversationId, direction, kind, body, status, timestamp }) => ({
       id, conversationId, direction, kind, body: safeText(body, MAX_REPLY_BODY),
       status: direction === "outbound" && /^(stub-msg-|dryrun-)/.test(id) ? "dry_run" : status, timestamp,
-    })) });
+    })), nextCursor: more ? encodeHistory(id, page[0].id) : null });
   }));
   router.all("/conversations/:id/messages", (_req, res) => {
     res.set("Allow", "GET").status(405).json({ error: "Method not allowed." });

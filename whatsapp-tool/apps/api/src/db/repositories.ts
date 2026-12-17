@@ -69,8 +69,8 @@ export interface MessageRepository {
    */
   createIfAbsent(message: WhatsAppMessage): Promise<{ message: WhatsAppMessage; created: boolean }>;
   findById(id: string): Promise<WhatsAppMessage | null>;
-  /** Oldest first, as a chat thread reads. */
-  listByConversation(conversationId: string, latestLimit?: number): Promise<WhatsAppMessage[]>;
+  /** Oldest first. An optional anchor excludes its row and matches this thread only. */
+  listByConversation(conversationId: string, latestLimit?: number, beforeMessageId?: string): Promise<WhatsAppMessage[]>;
   updateStatus(id: string, status: MessageStatus): Promise<WhatsAppMessage | null>;
 }
 

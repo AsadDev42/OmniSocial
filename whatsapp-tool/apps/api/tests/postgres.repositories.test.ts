@@ -82,6 +82,27 @@ describe("postgres repositories", () => {
     expect(await repos.messages.updateStatus("wamid.MISSING", "read")).toBeNull();
   });
 
+  it("uses a thread-scoped older-message anchor, including tied timestamps", async () => {
+    const conversation = await repos.conversations.upsertByWaId("15551234598");
+    const other = await repos.conversations.upsertByWaId("15551234599");
+    for (const { id } of [conversation, other]) {
+      await repos.conversations.update(id, { lastMessageAt: "2023-01-01T00:00:00.000Z" });
+    }
+    const add = (id: string, conversationId: string, timestamp: string) =>
+      repos.messages.createIfAbsent({ id, conversationId, direction: "inbound", kind: "text",
+        body: "fixture", status: "received", timestamp });
+    await add("a-boundary", conversation.id, "2026-12-17T08:00:00.000Z");
+    await add("b-boundary", conversation.id, "2026-12-17T08:00:00.000Z");
+    await add("c-boundary", conversation.id, "2026-12-17T08:00:00.000Z");
+    await add("later-boundary", conversation.id, "2026-12-17T08:00:01.000Z");
+    await add("foreign-boundary", other.id, "2026-12-17T08:00:01.000Z");
+    expect((await repos.messages.listByConversation(conversation.id, 2)).map(m => m.id))
+      .toEqual(["c-boundary", "later-boundary"]);
+    expect((await repos.messages.listByConversation(conversation.id, 2, "c-boundary")).map(m => m.id))
+      .toEqual(["a-boundary", "b-boundary"]);
+    expect(await repos.messages.listByConversation(conversation.id, 2, "foreign-boundary")).toEqual([]);
+  });
+
   it("round-trips the phase 3 store repositories", async () => {
     const product = await repos.products.upsert({
       id: "test-prod-alpha",

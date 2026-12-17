@@ -109,6 +109,8 @@
           </div>
           <p id="wa-takeover-error" class="mod-notice" role="status" hidden></p>
           <p id="wa-inbox-thread-state" role="status">Select a conversation</p>
+          <button type="button" class="ghost small" id="wa-history-older" aria-controls="wa-inbox-thread" hidden>Load older messages</button>
+          <p id="wa-history-status" class="meta-text" role="status" hidden></p>
           <ol id="wa-inbox-thread" class="wa-inbox-thread"></ol>
           <div class="wa-whisper-note mt3" id="wa-whisper-box" hidden>
             <div class="wa-reply-row">
@@ -173,6 +175,55 @@
   const refresh = $("wa-inbox-refresh"), signin = $("wa-inbox-signin"), grid = $("wa-inbox-grid");
   const localBtn = $("wa-inbox-local-btn"), newLocalBtn = $("wa-inbox-new-local");
   const list = $("wa-inbox-list"), thread = $("wa-inbox-thread"), title = $("wa-inbox-thread-title");
+  const olderButton = $("wa-history-older"), historyStatus = $("wa-history-status");
+  function historyCursor(value) {
+    return typeof value === "string" && value.length <= 1413 && /^v1\.[A-Za-z0-9_-]{2,1366}\.[A-Za-z0-9_-]{43}$/.test(value) ? value : null;
+  }
+  function mergeThreadMessages(older, newer) {
+    return [...new Map([...older, ...newer].filter(m => typeof m.id === "string").map(m => [m.id, m])).values()]
+      .sort((a, b) => (Date.parse(a.timestamp) || 0) - (Date.parse(b.timestamp) || 0));
+  }
+  function paintHistory(open = loadedThread, message = "") {
+    olderButton.hidden = !open?.nextCursor;
+    olderButton.disabled = !!open?.historyBusy;
+    historyStatus.hidden = !message;
+    historyStatus.textContent = message;
+  }
+  olderButton.addEventListener("click", async () => {
+    const open = loadedThread;
+    if (localMode || !open?.nextCursor || open.historyBusy || !currentThread(open.row)) return;
+    const cursor = open.nextCursor, ctx = auth(), version = threadEpoch, rowId = open.row.id;
+    const current = () => authorized(ctx) && loadedThread === open && threadEpoch === version && currentThread(open.row);
+    open.historyBusy = true;
+    paintHistory(open, "Loading older messages…");
+    let note = "";
+    try {
+      const data = await beFetch(open.path + "/" + encodeURIComponent(rowId) + "?before=" + encodeURIComponent(cursor),
+        { quietRead: true, cache: "no-store", redirect: "error" });
+      if (!current()) return;
+      if (!Array.isArray(data?.messages) || data.messages.some(m => m?.conversationId !== rowId) || !Object.hasOwn(data, "nextCursor")) {
+        throw new Error("Message history unavailable");
+      }
+      const existing = messagesCache.get(rowId) || [];
+      const combined = mergeThreadMessages(data.messages, existing);
+      const scrollTop = thread.scrollTop, height = thread.scrollHeight;
+      open.historyLoaded = true;
+      open.nextCursor = data.nextCursor === cursor ? null : historyCursor(data.nextCursor);
+      messagesCache.set(rowId, combined);
+      renderMessages(combined, rowId);
+      thread.scrollTop = scrollTop + Math.max(0, thread.scrollHeight - height);
+      if (!open.nextCursor && document.activeElement === olderButton) title.focus({ preventScroll: true });
+      note = combined.length === existing.length ? "No more messages were returned." : "Older messages loaded.";
+    } catch (error) {
+      if ([401, 403].includes(error?.status) && loadedThread === open && (!backend.token || current())) {
+        clear();
+        status.textContent = report(error);
+      } else if (current()) note = "Couldn’t load older messages. Try again.";
+    } finally {
+      open.historyBusy = false;
+      if (current()) paintHistory(open, note);
+    }
+  });
   const status = $("wa-inbox-status"), threadState = $("wa-inbox-thread-state");
   const inboxErrorBox = $("wa-inbox-error"), inboxErrorText = $("wa-inbox-error-text"), inboxRetryBtn = $("wa-inbox-retry-btn");
   const inboxEmptyBox = $("wa-inbox-empty"), inboxEmptyTitle = $("wa-inbox-empty-title"), inboxEmptyDesc = $("wa-inbox-empty-desc"), inboxEmptyCta = $("wa-inbox-empty-cta");
@@ -207,9 +258,8 @@
     guide.querySelector("summary")?.focus();
   });
   inboxEmptyCta?.addEventListener("click", () => {
-    setInboxEmpty(false);
     if (localMode) newLocalBtn?.click();
-    else void fetchList("");
+    else void refreshInbox("");
   });
   const threadBar = $("wa-thread-bar"), assignSel = $("wa-assign-select"), botBadge = $("wa-bot-badge");
   const resolvedBadge = $("wa-resolved-badge"), cswPill = $("wa-csw-pill");
@@ -265,6 +315,9 @@
   const pendingNotes = new Map(), noteRetries = new Map();
   const pendingReplies = new Set(), replyRetries = new Map();
   let cswTimer = 0;
+  let liveInbox = null, liveTimer = 0, liveVisit = 0;
+  let inboxWriteSeq = 0, inboxWrites = 0;
+  const liveDelay = 20000, maxLiveDelay = 120000;
   const messagesCache = new Map();
 
   const auth = () => ({ token: backend.token, url: backend.url, workspace: workspaceId });
@@ -901,6 +954,7 @@
   function resetThread(message = "Select a conversation") {
     threadEpoch++;
     loadedThread = null;
+    paintHistory(null);
     selected = "";
     activeMeta = { assignee: "", humanTakeover: false, resolved: false };
     thread.replaceChildren();
@@ -915,6 +969,7 @@
     paintThreadBar();
   }
   function clear() {
+    stopLiveInbox();
     stopCswTicker();
     rows = [];
     messagesCache.clear();
@@ -1099,6 +1154,7 @@
     const ctx = auth(), seq = ++threadEpoch, path = route() + "/" + encodeURIComponent(row.id);
     thread.replaceChildren();
     loadedThread = null;
+    paintHistory(null);
     messagesCache.delete(row.id);
     threadState.textContent = "Loading conversation…";
     assignmentThreadReady = false;
@@ -1123,7 +1179,8 @@
       if (!Array.isArray(data.messages)) throw new Error("Inbox response unavailable");
       const messages = data.messages.filter(m => m?.conversationId === row.id);
       messagesCache.set(row.id, messages);
-      loadedThread = { row, auth: ctx, path: route(), notes: parseTeamNotes(data) };
+      loadedThread = { row, auth: ctx, path: route(), notes: parseTeamNotes(data), nextCursor: historyCursor(data.nextCursor) };
+      paintHistory(loadedThread);
       setNoteStatus();
       if (data.meta) {
         const nextTakeover = typeof data.meta.humanTakeover === "boolean"
@@ -1155,6 +1212,164 @@
     }
   }
 
+  // Poll only a successfully opened, visible workspace. Never use the
+  // full load path here: it replaces the thread, reply and internal note draft.
+  async function writeInbox(path, options) {
+    inboxWriteSeq++;
+    inboxWrites++;
+    try { return await beFetch(path, options); }
+    finally { inboxWrites--; }
+  }
+  function stopLiveInbox() {
+    clearTimeout(liveTimer);
+    liveTimer = 0;
+    liveInbox = null;
+  }
+  const liveCurrent = scope => scope && scope === liveInbox && !localMode &&
+    scope.seq === epoch && scope.path === route() && authorized(scope.ctx);
+
+  function scheduleLiveInbox() {
+    clearTimeout(liveTimer);
+    liveTimer = 0;
+    const scope = liveInbox;
+    if (liveCurrent(scope) && !scope.busy && document.visibilityState === "visible") {
+      liveTimer = setTimeout(() => void updateLiveInbox(scope), scope.delay);
+    }
+  }
+  document.addEventListener("visibilitychange", () => {
+    liveVisit++;
+    scheduleLiveInbox();
+  });
+  function refreshInbox(restore = "") {
+    if (liveCurrent(liveInbox)) return updateLiveInbox(liveInbox, true);
+    if (page.getAttribute("aria-busy") !== "true") return picker.value && !localMode ? fetchList(restore) : enter();
+  }
+  function paintLiveRows(open, messages) {
+    const focused = document.activeElement;
+    const conversation = list.contains(focused) ? focused.dataset.conversation : null;
+    const note = messages && thread.contains(focused) ? focused.dataset.whisperDel : null;
+    const [x, y, listY, threadY] = [window.scrollX, window.scrollY, list.scrollTop, thread.scrollTop];
+    if (messages) renderMessages(messages, open.row.id);
+    renderConversationList();
+    const restore = (parent, name, id, fallback) => {
+      ([...parent.querySelectorAll("button")].find(b => b.dataset[name] === id) || fallback).focus({ preventScroll: true });
+    };
+    if (conversation) restore(list, "conversation", conversation, searchInput);
+    if (note) restore(thread, "whisperDel", note, title);
+    list.scrollTop = listY;
+    thread.scrollTop = threadY;
+    if (window.scrollX !== x || window.scrollY !== y) window.scrollTo(x, y);
+  }
+  async function updateLiveInbox(scope, manual = false) {
+    if (!liveCurrent(scope) || scope.busy || document.visibilityState !== "visible") return;
+    if (inboxWrites || loadedThread?.historyBusy || (selected && !currentThread(loadedThread?.row))) return scheduleLiveInbox();
+    clearTimeout(liveTimer);
+    scope.busy = true;
+    const { path } = scope;
+    const open = loadedThread, view = threadEpoch, visit = liveVisit, write = inboxWriteSeq;
+    const current = () => liveCurrent(scope) && view === threadEpoch && open === loadedThread &&
+      visit === liveVisit && document.visibilityState === "visible" && write === inboxWriteSeq && !inboxWrites;
+    const options = { quietRead: true, cache: "no-store", redirect: "error" };
+    try {
+      const data = await beFetch(path, options);
+      if (!current()) return;
+      if (!Array.isArray(data?.conversations) || data.conversations.some(r => !idOk(r?.id))) throw new Error("Inbox response unavailable");
+      const next = data.conversations.slice(), before = JSON.stringify(rows);
+      const roster = validAssignees(data.assignees);
+      let messages = null, metaChanged = JSON.stringify(assignees) !== JSON.stringify(roster);
+      if (open) {
+        const detail = await beFetch(path + "/" + encodeURIComponent(open.row.id) + "?include=team-notes", options);
+        if (!current()) return;
+        if (!Array.isArray(detail?.messages) || detail.messages.some(m => m?.conversationId !== open.row.id)) throw new Error("Inbox response unavailable");
+        const index = next.findIndex(r => r.id === open.row.id), row = next[index];
+        const notes = parseTeamNotes(detail);
+        if (Array.isArray(open.notes) && !notes) throw new Error("Inbox response unavailable");
+        const meta = { assignee: detail.meta?.assignee || "", assigneeMemberId: detail.meta?.assigneeMemberId || null,
+          assigneeState: detail.meta?.assigneeState || null, resolved: isRowResolved(open.row),
+          humanTakeover: Boolean(detail.meta?.humanTakeover ?? row?.humanTakeover ?? row?.botMuted ?? open.row.humanTakeover) };
+        const latest = open.historyLoaded ? mergeThreadMessages(messagesCache.get(open.row.id) || [], detail.messages) : detail.messages;
+        if (JSON.stringify(latest) !== JSON.stringify(getThreadMessages(open.row)) ||
+            JSON.stringify(notes) !== JSON.stringify(open.notes)) messages = latest;
+        messagesCache.set(open.row.id, latest);
+        if (!open.historyLoaded && !open.historyBusy) {
+          open.nextCursor = historyCursor(detail.nextCursor);
+          if (olderButton.hidden === !!open.nextCursor) paintHistory(open);
+        }
+        open.notes = notes;
+        Object.assign(open.row, row, meta, { botMuted: meta.humanTakeover });
+        // Keep the chosen thread if it moved out of the bounded list, but only
+        // after its own exact workspace read succeeded.
+        if (index < 0) next.push(open.row);
+        else next[index] = open.row;
+        metaChanged ||= JSON.stringify(meta) !== JSON.stringify(activeMeta);
+        activeMeta = meta;
+      }
+      rows = next;
+      assignees = roster;
+      if (rows.length) {
+        const wasEmpty = grid.hidden;
+        if (wasEmpty) {
+          grid.hidden = meterWrap.hidden = triageBar.hidden = false;
+          paintReplyContext();
+          startCswTicker();
+        }
+        setInboxEmpty(false);
+        if (wasEmpty || messages || before !== JSON.stringify(rows)) paintLiveRows(open, messages);
+        if (open && metaChanged) paintThreadBar();
+        else if (open) { paintCswPill(); paintReplyGuard(); }
+        const count = rows.length + (rows.length === 1 ? " conversation" : " conversations");
+        if (status.textContent !== count) status.textContent = count;
+      } else if (inboxEmptyBox.hidden) {
+        grid.hidden = meterWrap.hidden = triageBar.hidden = true;
+        paintLiveRows();
+        paintEmptyWorkspaceInbox();
+      }
+      scope.delay = liveDelay;
+    } catch (error) {
+      // beFetch can clear the token before throwing for an expired session.
+      // Clear only this old live view, never a replacement session or route.
+      if (error?.status === 401 && !backend.token && scope === liveInbox &&
+          scope.seq === epoch && scope.path === route() && scope.ctx.url === backend.url &&
+          !localMode && page.classList.contains("active")) {
+        void enter();
+        return;
+      }
+      if (liveCurrent(scope) && threadEpoch === view && ([401, 403].includes(error?.status) ||
+          (error?.status === 404 && !open) || (error?.status === 503 && error.code === "whatsapp_unavailable"))) {
+        clear();
+        setInboxEmpty(false);
+        status.textContent = report(error);
+      } else if (!current()) {
+        return;
+      } else if (error?.status === 404 && open) {
+        // A deleted thread must not accept another reply. Keep unsaved fields
+        // for copying, but remove the stale conversation and stop refreshing it.
+        stopLiveInbox();
+        loadedThread = null;
+        assignmentThreadReady = false;
+        messagesCache.delete(open.row.id);
+        thread.replaceChildren();
+        threadState.textContent = "This conversation is no longer available. Copy unsaved text before reopening the inbox.";
+        paintReplyGuard();
+        threadBar.hidden = true;
+        whisperAddBtn.disabled = assignSel.disabled = true;
+        paintHistory(null);
+      } else {
+        scope.delay = Math.min(maxLiveDelay, scope.delay * 2);
+        if (manual) notify("Couldn’t refresh the inbox. Your drafts are still here.");
+      }
+    } finally {
+      scope.busy = false;
+      if (scope === liveInbox) scheduleLiveInbox();
+    }
+  }
+  const validAssignees = value => Array.isArray(value) ? value.filter(m =>
+    Number.isSafeInteger(m?.id) && m.id > 0 && typeof m.label === "string") : null;
+  function paintEmptyWorkspaceInbox() {
+    status.textContent = "No WhatsApp conversations yet.";
+    setInboxEmpty(true, "No WhatsApp conversations yet", "This inbox is available, but it doesn’t verify your WhatsApp number or message delivery.", "Refresh inbox");
+  }
+
   async function fetchList(restore = "") {
     localMode = false;
     newLocalBtn.hidden = true;
@@ -1169,12 +1384,12 @@
       const data = await beFetch(path);
       if (seq !== epoch || !authorized(ctx) || picker.value !== requestedWorkspace) return;
       if (!Array.isArray(data.conversations)) throw new Error("Inbox response unavailable");
-      assignees = Array.isArray(data.assignees) ? data.assignees.filter(m =>
-        Number.isSafeInteger(m?.id) && m.id > 0 && typeof m.label === "string") : null;
+      assignees = validAssignees(data.assignees);
       rows = data.conversations.filter(r => r && idOk(r.id));
+      liveInbox = { ctx, seq, path, delay: liveDelay, busy: false };
+      scheduleLiveInbox();
       if (!rows.length) {
-        status.textContent = "No WhatsApp conversations yet.";
-        setInboxEmpty(true, "No WhatsApp conversations yet", "This inbox is available, but it doesn’t verify your WhatsApp number or message delivery.", "Refresh inbox");
+        paintEmptyWorkspaceInbox();
         return;
       }
       meterWrap.hidden = false;
@@ -1366,7 +1581,7 @@
     assignRequest = request;
     assignSel.disabled = true;
     try {
-      const data = await beFetch(route() + "/" + encodeURIComponent(request.thread) + "/assign", {
+      const data = await writeInbox(route() + "/" + encodeURIComponent(request.thread) + "/assign", {
         method: "POST", body: JSON.stringify({ memberId })
       });
       if (!stillHere()) return;
@@ -1410,7 +1625,7 @@
     const ctx = auth(), threadId = selected, reqEpoch = epoch, reqThreadEpoch = threadEpoch, reqRoute = route();
     takeoverBtn.disabled = true;
     try {
-      const data = await beFetch(reqRoute + "/" + encodeURIComponent(threadId) + "/takeover", {
+      const data = await writeInbox(reqRoute + "/" + encodeURIComponent(threadId) + "/takeover", {
         method: "POST", body: JSON.stringify({ paused: nextPaused })
       });
       if (epoch !== reqEpoch || threadEpoch !== reqThreadEpoch || localMode || route() !== reqRoute || !authorized(ctx) || selected !== threadId) return;
@@ -1478,7 +1693,7 @@
       setNoteStatus("Saving note…");
       paintNoteAccess();
       try {
-        const data = await beFetch(opened.path + "/" + encodeURIComponent(opened.row.id) + "/notes", {
+        const data = await writeInbox(opened.path + "/" + encodeURIComponent(opened.row.id) + "/notes", {
           method: "POST", body: JSON.stringify({ text, requestId })
         });
         if (!noteThreadOpen(opened) || pendingNotes.get(key) !== op) return;
@@ -1554,7 +1769,7 @@
       setNoteStatus("Removing note…");
       paintNoteAccess();
       try {
-        const data = await beFetch(opened.path + "/" + encodeURIComponent(row.id) + "/notes/" + id, { method: "DELETE" });
+        const data = await writeInbox(opened.path + "/" + encodeURIComponent(row.id) + "/notes/" + id, { method: "DELETE" });
         if (!noteThreadOpen(opened) || pendingNotes.get(key) !== op) return;
         if (!data?.ok || data.conversationId !== row.id || data.noteId !== id) throw new Error("Unconfirmed note removal");
         opened.notes = opened.notes.filter(n => n.id !== id);
@@ -1753,7 +1968,7 @@
     }
     const { requestId } = retry;
     try {
-      const receipt = await beFetch(path + "/reply", {
+      const receipt = await writeInbox(path + "/reply", {
         method: "POST",
         headers: { "Idempotency-Key": requestId },
         body: JSON.stringify({ body, mode, templateName: sentTemplate, requestId })
@@ -1823,7 +2038,7 @@
     notify("Saved to Contacts");
   });
 
-  refresh.addEventListener("click", () => picker.value ? fetchList(selected) : enter());
+  refresh.addEventListener("click", () => void refreshInbox(selected));
   picker.addEventListener("change", () => fetchList());
   window.OmniWhatsAppInbox = {
     enter,

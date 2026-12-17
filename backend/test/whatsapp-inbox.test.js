@@ -69,6 +69,42 @@ test('WhatsApp read gateway binds login, role, workspace, installation and respo
     assert.equal(calls[0][1].redirect, 'error');
     upstream = () => Response.json({ messages: [{ id: 'message-1', conversationId: 'thread-1', direction: 'inbound', body: 'Fixture text', mediaId: 'hidden' }] });
     assert.deepEqual(await (await rpc(inbox + '/thread-1', users.owner.token)).json(), { messages: [{ id: 'message-1', conversationId: 'thread-1', direction: 'inbound', body: 'Fixture text' }] });
+    const cursor = 'v1.bWVzc2FnZS1hbmNob3I.' + 'A'.repeat(43);
+    const older = inbox + '/thread-1?before=' + cursor;
+    const beforeInvalid = calls.length;
+    assert.equal((await rpc(inbox + '/thread-1?before=' + 'A'.repeat(1500), users.owner.token)).status, 400);
+    assert.equal((await rpc(older + '&before=' + cursor, users.owner.token)).status, 400);
+    assert.equal((await rpc(older, users.viewer.token)).status, 403);
+    assert.equal(calls.length, beforeInvalid);
+    const recent = { id: 'recent-1', conversationId: 'thread-1', direction: 'inbound', body: 'Recent' };
+    const earlier = { id: 'earlier-1', conversationId: 'thread-1', direction: 'inbound', body: 'Older' };
+    upstream = () => Response.json({ messages: [recent], nextCursor: cursor });
+    assert.deepEqual(await (await rpc(inbox + '/thread-1', users.owner.token)).json(), {
+      messages: [recent], nextCursor: cursor,
+    });
+    upstream = url => {
+      const target = new URL(url);
+      assert.equal(target.pathname, '/internal/omni-inbox/conversations/thread-1/messages');
+      assert.deepEqual([...target.searchParams], [['before', cursor]]);
+      return Response.json({ messages: [earlier], nextCursor: null });
+    };
+    assert.deepEqual(await (await rpc(older, users.editor.token)).json(), {
+      messages: [earlier], nextCursor: null,
+    });
+    upstream = () => Response.json({ messages: [recent] }); // Legacy companion ignores before.
+    assert.equal((await rpc(older, users.owner.token)).status, 502);
+    upstream = () => new Response('', { status: 400 });
+    assert.equal((await rpc(older, users.owner.token)).status, 400);
+    upstream = () => {
+      db.prepare('UPDATE users SET token_version=token_version+1 WHERE id=?').run(users.owner.user.id);
+      return Response.json({ messages: [earlier], nextCursor: null });
+    };
+    const revoked = await rpc(older, users.owner.token);
+    assert.equal(revoked.status, 401);
+    assert.doesNotMatch(await revoked.text(), /earlier-1|Older/);
+    const login = await rpc('auth/login', null, { email: 'owner@example.invalid', password: 'Synthetic-Password-41' });
+    assert.equal(login.status, 200);
+    users.owner.token = (await login.json()).token;
     upstream = () => Response.json({ messages: [{ id: 'message-1', conversationId: 'unrelated', direction: 'inbound' }] });
     assert.equal((await rpc(inbox + '/thread-1', users.owner.token)).status, 502);
     upstream = () => new Response('', { status: 404 });

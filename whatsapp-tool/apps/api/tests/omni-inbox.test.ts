@@ -67,6 +67,37 @@ async function run(
 afterEach(() => vi.unstubAllEnvs());
 
 describe("OmniSocial companion inbox (real HTTP)", () => {
+  it("pages older messages without gaps while new messages arrive, and binds the cursor to the thread", async () => {
+    await run(true, async ({ repos, req }) => {
+      const first = await repos.conversations.upsertByWaId("15551234501");
+      const other = await repos.conversations.upsertByWaId("15551234502");
+      const ids = Array.from({ length: 231 }, (_, i) => `history-${String(i).padStart(3, "0")}`);
+      const add = (id: string, conversation = first.id, timestamp = "2026-12-17T13:00:00.000Z") =>
+        repos.messages.createIfAbsent({ id, conversationId: conversation, direction: "inbound",
+          kind: "text", body: "fixture", status: "received", timestamp });
+      for (const id of [...ids].reverse()) await add(id);
+      await add("other-thread-only", other.id);
+      const thread = `${path}/${first.id}/messages`;
+      const page = await req(thread);
+      expect(page.status).toBe(200);
+      expect(page.headers.get("cache-control")).toBe("no-store");
+      const recent = await page.json();
+      expect(recent.messages.map((m: { id: string }) => m.id)).toEqual(ids.slice(-100));
+      expect(recent.nextCursor).toMatch(/^v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}$/);
+      const older = `${thread}?before=${recent.nextCursor}`;
+      expect((await req(`${path}/${other.id}/messages?before=${recent.nextCursor}`)).status).toBe(400);
+      expect((await req(`${older}&before=${recent.nextCursor}`)).status).toBe(400);
+      expect((await req(`${thread}?before=${recent.nextCursor.replace(/v1\./, "v1.A")}`)).status).toBe(400);
+      expect((await req(older, { ...headers, "X-Omni-Installation-Id": "other" })).status).toBe(403);
+      await add("new-arrival", first.id, "2026-12-17T13:01:00.000Z");
+      const second = await (await req(older)).json();
+      expect(second.messages.map((m: { id: string }) => m.id)).toEqual(ids.slice(-200,-100));
+      const oldest = await (await req(`${thread}?before=${second.nextCursor}`)).json();
+      expect(oldest.messages.map((m: { id: string }) => m.id)).toEqual(ids.slice(0,-200));
+      expect(oldest.nextCursor).toBeNull();
+    });
+  });
+
   it("defaults WHATSAPP_GRAPH_VERSION to v26.0", () => {
     vi.stubEnv("WHATSAPP_GRAPH_VERSION", "");
     expect(loadConfig().whatsapp.graphVersion).toBe("v26.0");
@@ -128,7 +159,7 @@ describe("OmniSocial companion inbox (real HTTP)", () => {
       expect((await req(`${path}/11111111-1111-1111-1111-111111111111/messages`)).status).toBe(404);
       const { id } = await repos.conversations.upsertByWaId("123456789", "Test customer");
       const other = await repos.conversations.upsertByWaId("876543210", "Other");
-      expect(await (await req(`${path}/${id}/messages`)).json()).toEqual({ messages: [] });
+      expect(await (await req(`${path}/${id}/messages`)).json()).toEqual({ messages: [], nextCursor: null });
       for (let i = 0; i < 102; i++) {
         await repos.messages.createIfAbsent({
           id: `message-${i}`, conversationId: id, direction: "inbound",

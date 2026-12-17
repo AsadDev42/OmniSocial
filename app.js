@@ -10480,7 +10480,8 @@ async function beFetch(path,opts,responseType="json"){
   let parsed;try{parsed=new URL(url)}catch(e){throw new Error("Enter a valid HTTPS server URL.")}
   if(parsed.protocol==="http:"&&parsed.hostname==="[::1]")throw new Error("Use 127.0.0.1 instead of [::1] for a local server."); /* Scan fix */
   if((parsed.protocol!=="https:"&&!["localhost","127.0.0.1","[::1]"].includes(parsed.hostname)) /* Cycle 31 (785) */||parsed.username||parsed.password||parsed.search||parsed.hash)throw new Error("Use an HTTPS URL without a password or query parameters."); /* Cycle 12 (330) */
-  setSync("busy","Contacting the server…");
+  const quietRead=opts?.quietRead===true&&(!opts.method||opts.method==="GET");
+  if(!quietRead)setSync("busy","Contacting the server…");
   const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),30000);
   // Cycle 9 (251): login/register/reset/verify par purana token nahi
   // jata. Backend address badal kar login karo to puranay server ka
@@ -10492,7 +10493,7 @@ async function beFetch(path,opts,responseType="json"){
     res=await fetch(url+path,Object.assign({},opts||{},{signal:ctrl.signal,headers:{"Content-Type":"application/json",...(backend.token&&!noAuth?{Authorization:"Bearer "+backend.token}:{}),...extraHeaders}}));
     data=res.ok&&responseType==="blob"?await res.blob():await res.json().catch(()=>({}));
   }
-  catch(e){setSync("err","The server is unreachable. Local data is safe.");
+  catch(e){if(!quietRead)setSync("err","The server is unreachable. Local data is safe.");
     throw new Error(e.name==="AbortError"?"The server did not respond within 30 seconds. Try again.":"The server is unreachable. Check the URL and your internet connection.")}
   finally{clearTimeout(timer)}
   const currentUrl=(backend.url||"").trim().replace(/\/$/,"");
@@ -10507,7 +10508,7 @@ async function beFetch(path,opts,responseType="json"){
       renderConnect();renderTeam();renderComposerWorkspace();
       throw Object.assign(new Error("Your session expired. Sign in again."),{status:401,analyticsSessionExpired:true});
     }
-    setSync("err","The server rejected the request. See Settings for details.");throw Object.assign(new Error(localizeServerError(data.error,data.code,res.status)),{status:res.status,code:data.code,rawError:data.error});
+    if(!quietRead)setSync("err","The server rejected the request. See Settings for details.");throw Object.assign(new Error(localizeServerError(data.error,data.code,res.status)),{status:res.status,code:data.code,rawError:data.error});
   }
   return data;
 }

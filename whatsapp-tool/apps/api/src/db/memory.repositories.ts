@@ -176,12 +176,13 @@ class MemoryMessages implements MessageRepository {
     return message ? { ...message } : null;
   }
 
-  async listByConversation(conversationId: string, latestLimit?: number): Promise<WhatsAppMessage[]> {
+  async listByConversation(conversationId: string, latestLimit?: number, beforeMessageId?: string): Promise<WhatsAppMessage[]> {
     const rows = [...this.byId.values()]
       .filter((m) => m.conversationId === conversationId)
-      .map((m) => ({ ...m }))
-      .sort((a, b) => a.timestamp.localeCompare(b.timestamp) || a.id.localeCompare(b.id));
-    return latestLimit === undefined ? rows : rows.slice(Math.max(0, rows.length - latestLimit));
+      .sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const end = beforeMessageId === undefined ? rows.length : rows.findIndex(m => m.id === beforeMessageId);
+    if (end < 0) return [];
+    return rows.slice(latestLimit === undefined ? 0 : Math.max(0, end - latestLimit), end).map(m => ({ ...m }));
   }
 
   async updateStatus(id: string, status: MessageStatus): Promise<WhatsAppMessage | null> {
