@@ -1,5 +1,12 @@
 # OmniSocial progress
 
+## Dec 17 — Antigravity baseline and ten-competitor wiring audit
+
+- Checked `a4b7b44` and public Pages r205. The public shell, core scripts, and marketing/tool pages returned the same static assets from main. Deployment of a connected production backend is not inferred.
+- Reconciled owner scope in [Feedback](FEEDBACK.md), [Flow Map](../../FLOW-MAP.md), and [Feature Build Status](FEATURE-BUILD-STATUS.md). All seven Phase 3–7 routers are already mounted and the voice route remains default-OFF; do not apply archived code again.
+- Current baseline: backend **766/766** with Node’s proxy disabled for local fixtures (normal cloud proxy routed the IPv6 loopback test incorrectly); strict OpenSpec validated **172/172** items; approved identity **13/13** assets match. This is not whole-product or real-provider acceptance.
+- Open before redesign: canonical connection return path, scoped Queue review and held-post recovery, analytics scope and provider-vs-manual distinction, missing competitor workflows, and actionable app-vs-website claims. Follow the new numbered remediation chunks in the register and keep existing design protection in force.
+
 ## Dec 17 — Full Main Reconciliation: Phases 0–7 Parity + Flow-Map Lock + Node 22.13 CI (`omnisocial-v41-r205`)
 
 - **Reconciled `origin/main` (`52c15d0`) + Local Verified `main` (`ec0f124`):** Preserved 100% of both branches with zero dropped commits — uniting `FLOW-MAP.md` (`V-02`, `V-10`, `V-11`, `V-16`, `V-19`, `V-20`), 4-state coverage (`Empty`/`aria-busy`/`role="alert"`), `openspec/changes/fix-flow-map-navigation-states/`, `backend/test/flow-map-states.test.js`, Node 22.13 SQLite `runImmediate` savepoint fallback & Windows benchmark cleanup (`52c15d0`), and RC-6/RC-10 fixes WITH all **37** unified channels, unified SQLite Migration **#34** (`80` tables synced in `database-er.drawio` & `technical-architecture.drawio`), all **7** Phase 3–7 Express routers (including opt-in **Phase 7 Voice AI** strictly default-OFF `OMNI_VOICE_ENABLED=0` and `$0` default self-hosted billing `OMNI_SAAS_BILLING=0`), Phase 3–6 `scheduler.js` workers, hosted `/OmniSocial/website/tools/*` allowlist + redirect (`ec0f124`), all **10** parity modules precached in `sw.js` (`omnisocial-v41-r205`), and full `backend/scripts/run-tests.cjs` coverage (`evals/social-os-evals.test.js` + `full-parity-integration.test.js` + `flow-map-states.test.js` + `phase7-voice-agents.test.js`).

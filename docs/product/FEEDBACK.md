@@ -112,3 +112,7 @@ Redesign the multi-page public marketing website (`website/*`) with Metricool-in
 
 ### Dec 17 — End-to-end flow, UX, UI & interactive 19-channel 3D studio upgrade
 Combine the Metricool-inspired public website redesign and authentic 19-platform SVG logo system with an interactive 19-channel Three.js 3D spotlight studio, unobstructed desktop-only hero 3D horizon, live `#try-meter` & quick platform pills, clickable `#client-example` stepper + status pill, calm closing CTA banner, and non-blocking workspace UX/UI ergonomics (`#toast`, `#s-entry`, `#s-dashboard`, `#s-composer`, `#s-queue`, `.empty`) while keeping `section#pricing.plans`, frozen brand identity, `#s-calendar`, strict CSP, and `< 70,000`-byte `index.html` intact.
+
+### Dec 17: Use Antigravity main; wire the product before redesign
+
+The owner named ten comparison tools: Buffer, Typefully, Later, Planable, Pallyy, Metricool, Publer, Postiz, Vista Social and FeedHive. Audit all advertised workflows against current `main`, reconcile Markdown plans and OpenSpec, and divide missing actions, duplicates, architecture and navigation into tested chunks. Work immediately rather than scheduling. Use GPT-6.3 Astra Ultra for delegated work. Say “ready for redesign” only when the agreed flow/wiring gates are met, then tackle app and website design separately.

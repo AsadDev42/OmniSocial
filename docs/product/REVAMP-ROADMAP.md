@@ -2,6 +2,10 @@
 
 Owner direction, 16 December 2026. Baseline: `e627f2a` (13 verified browser slices in the ongoing redesign). Use this as the current release sequence, [full feedback](FEEDBACK.md) for the record, and the [four-tool register](FINAL-FOUR-TOOL-PARITY.md) for the 21 capability tracks. A track can contain many small releases. Landing one does not complete the track.
 
+## Latest owner instruction — December 17
+
+Start from Antigravity’s reconciled `main`. First finish the [ten-competitor inventory and wiring checklist](FEATURE-BUILD-STATUS.md#current-evidence-dec-17-r205-ten-competitor-audit), using Buffer, Typefully, Later, Planable, Pallyy, Metricool, Publer, Postiz, Vista Social and FeedHive. Earlier Hootsuite research is retained as history, not added to this ten-vendor denominator. Map unknown, missing and partly wired behaviors to exact actions, tests and sequential chunks; stop before website or app visuals. Use GPT-6.3 Astra Ultra where selectable. Do not defer to a Dot schedule.
+
 ## Decisions
 
 1. **The final logo is locked.** Keep the approved rounded L+dot, both wordmarks, favicon, theme variants and install icons. Do not redraw, recolour or replace them in the app or website. Run `python3 scripts/qa_approved_identity.py` before merging every redesign. The underlying tokens, accessible interaction conventions and the Calendar interior are protected. Rebuilding navigation does not mean rebuilding the Calendar.

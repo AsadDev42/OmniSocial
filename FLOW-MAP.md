@@ -1,8 +1,10 @@
 # OmniSocial — Locked Flow, Architecture & Navigation Map (`FLOW-MAP.md`)
 
 > **FILES ARE THE TRUTH, NOT THE CHAT.**
+> **Current baseline:** main `a4b7b44`, public Pages `r205`. The six original chunks and pre-change findings below are history, not current verdicts. All seven Phase 3–7 routers are now mounted; Voice remains disabled by default. Active gap evidence and redesign gates: [Feature Build Status](docs/product/FEATURE-BUILD-STATUS.md#current-evidence-dec-17-r205-ten-competitor-audit).
+>
 > Created from disk audit of `C:\Users\ASAD\Documents\Omni Social\repo` on **2026-12-17** (branch `feat/postiz-p3-p7-full-parity` at `1a1377b`, `main` at `6736e2f`).
-> **Status:** `APPROVED BY OWNER (2026-12-17) — Executing Chunks 1–5 + Chunk 6 (Phase 3–7 WIP safely archived on wip/postiz-p3-p7-unwired-archive @ cf7b741)`
+> **Original audit status:** `APPROVED BY OWNER (2026-12-17) — Executing Chunks 1–5 + Chunk 6 (Phase 3–7 WIP safely archived on wip/postiz-p3-p7-unwired-archive @ cf7b741)`
 > **OpenSpec Change:** `openspec/changes/fix-flow-map-navigation-states/`
 > **Rule:** Every code change follows this locked map and OpenSpec contract. Update `FLOW-MAP.md` and `openspec/` FIRST on any scope change.
 
@@ -33,7 +35,7 @@
 
 ## Lock 2 — Target Navigation Map (Max Depth ≤ 1 Click Desktop / ≤ 2 Clicks Mobile)
 
-**Audit findings on disk today**:
+**Initial audit findings (historical; recheck against current baseline)**:
 - Desktop `#nav` currently mixes 4 groups + a hidden duplicate `<button data-s="connect" hidden>` + dynamically injected `Inbox` (`app.js:1167`).
 - `#s-accounts` bounces users to hidden `#s-connect` ("Manage connections" ↔ "Back to accounts") with two separate search/filter/account lists (`V-11`).
 - `#overview-growth-card` duplicates 5 sidebar links inside Overview (`V-20`).
@@ -119,7 +121,9 @@ Audit findings (`audit_omni_deep.py`) — modules needing explicit state hardeni
 
 ---
 
-## Lock 6 — Data, Backend & Unwired Phase 3–7 Audit (`openspec/`)
+## Lock 6 — Data, Backend & Original Phase 3–7 Audit (`openspec/`)
+
+Historical source audit. Reconciled main mounts the Phase 3–7 routes and browser modules; this does not establish end-to-end support. Preserve the historical counts below, not as current results.
 
 - **Verified Working Core**:
   - Frontend: Local-first browser SPA (`localStorage` + IndexedDB/OPFS media) + `sw.js` (`92` precached assets).
