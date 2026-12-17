@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-17
 **Author**: Workflow Architect (with Reality Checker pass)
-**Baseline Commit**: `dde03cb` (`origin/main`, `omnisocial-v41-r198`)
+**Baseline Commit**: `808d2ee` (`origin/main`, `omnisocial-v41-r199`)
 **Scope**: Full stack — OmniSocial Backend (`backend/src/`), WhatsApp Companion API (`whatsapp-tool/apps/api/src/`), Offline-First Frontend App (`index.html`, root `*.js`, `sw.js`), and Public Marketing Website (`website/`).
 
 ---
@@ -239,8 +239,8 @@ Status values: `Approved` | `Review` | `Draft` | `Missing` | `Deprecated`
 ## Registry Maintenance & Audit Summary
 
 - **Total Discovered Workflows:** **75 / 75 Approved (`0` Missing)** across 16 build-ready tree specifications in `docs/workflows/WORKFLOW-*.md` (11 core/subsystem specs + 5 newly completed specs closing all 12 previously `Missing` rows: `W-04`, `W-25`, `W-26`, `W-27`, `W-47`, `W-48`, `W-50`, `W-51`, `W-52`, `W-63`, `W-71`, `W-75`).
-- **Reality Checker Pass #2 (`omnisocial-v41-r198`, 2026-12-17):** Surfaced and remediated 7 additional cross-stack defects on top of the initial 68-defect pass: DNS-resolution SSRF guard (`ssrf_blocked`) & `onBeforeSend` point-of-no-return hold in `direct-publishers.js`/`scheduler.js`, `duePosts` `opts.tokenKey` recovery, `POST /api/connections/direct` `BEGIN IMMEDIATE` + all 10 platform aliases + multi-workspace ambiguity + impossible calendar-date expiry guard, `POST /api/analytics/refresh` `BEGIN IMMEDIATE`, `/api/analytics/summary` & `app.js` bare-`"@"` rollup parity, and WhatsApp Companion `/audit` integer `limit` + `/ready` resilient `ping().catch(() => false)`.
-- **Zero `Missing` Workflows Remaining:** All 4 views (By Workflow, By Component, By User Journey, By State) are cross-referenced against `PRAGMA user_version = 30` and verified by automated regression suites.
+- **Reality Checker Pass #2 (`omnisocial-v41-r198`–`r199`, 2026-12-17):** Surfaced and remediated all remaining deferred & cross-stack defects on top of the initial 68-defect pass: DNS-resolution SSRF guard (`ssrf_blocked`) & `onBeforeSend` point-of-no-return hold in `direct-publishers.js`/`scheduler.js`, `duePosts` `opts.tokenKey` recovery, `POST /api/connections/direct` `BEGIN IMMEDIATE` + all 10 platform aliases + multi-workspace ambiguity + impossible calendar-date expiry guard, `POST /api/analytics/refresh` `BEGIN IMMEDIATE`, `/api/analytics/summary` & `app.js` bare-`"@"` rollup parity, WhatsApp Companion `/audit` integer `limit` + `/ready` resilient `ping().catch(() => false)`, explicit operator hold-resolution endpoint `POST /api/queue/:postId/resolve-hold` (`RC-6`), end-to-end WhatsApp reply `Idempotency-Key` deduplication (`RC-10A`), and non-blocking post-persistence `POST /webhooks/whatsapp` fast-ACK pipeline with per-conversation `KeyedLock` & graceful shutdown drain (`RC-10B`).
+- **Zero `Missing` Workflows & Zero Deferred High Findings Remaining:** All 4 views (By Workflow, By Component, By User Journey, By State) are cross-referenced against `PRAGMA user_version = 30` and verified by automated regression suites.
 
 ---
 

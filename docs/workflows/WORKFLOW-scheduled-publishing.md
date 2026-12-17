@@ -119,7 +119,7 @@ Every 60 seconds (when `OMNI_SCHEDULER_MODE=active`), the backend scheduler reco
 | RC-3 | `POST /api/queue/:postId/retry` lacked `BEGIN IMMEDIATE` and `NOT LIKE 'delivery-verification-required:%'` on `DELETE` | High | Trigger / Step 5 | Fixed in `app.js` + regression test |
 | RC-4 | `GET /api/queue` returned `can_retry: true` for failed carousels/invalid reels rejected with `400` on retry | Medium | Trigger | Fixed in `app.js` using `automatedDeliveryIssue()` |
 | RC-5 | `scheduler.js:548` omitted `reader.releaseLock()` in `finally` | Low | Cleanup Inventory | Fixed in `scheduler.js` |
-| RC-6 | `delivery-verification-required:` holds have no explicit operator "confirm/clear hold" endpoint yet (manual DB/delete escape) | High | Step 4 | Documented in Open Questions & Executive Summary roadmap |
+| RC-6 | `delivery-verification-required:` holds had no explicit operator "confirm/clear hold" endpoint (manual DB/delete escape) | High | Step 4 | **Fixed** via `POST /api/queue/:postId/resolve-hold` (`confirmed_published` / `confirmed_not_published`) + `can_resolve_hold` on `GET /api/queue` + regression test `WF-RC6` |
 
 ---
 
@@ -131,6 +131,7 @@ Every 60 seconds (when `OMNI_SCHEDULER_MODE=active`), the backend scheduler reco
 | TC-03: Delivery-verification hold preservation | Failure after `onDeliveryAttempt` writes `VERIFY_DELIVERY_PREFIX` | `detail` keeps `delivery-verification-required:` prefix; retry returns `409` |
 | TC-04: Queue `can_retry` accuracy | Failed `ready` carousel post | `GET /api/queue` returns `can_retry: false` |
 | TC-05: Graceful shutdown drain | Shutdown requested while `runOnce` in-flight | `waitForIdle()` resolves only after tick finishes before `db.close()` |
+| TC-06: Explicit hold resolution (`RC-6`) | Owner/admin calls `POST /api/queue/:postId/resolve-hold` (`confirmed_published` or `confirmed_not_published`) | Editor/viewer `403`; active `<15m` queued attempt `409 DELIVERY_IN_PROGRESS`; `confirmed_published` atomically commits `published` + `posted` + `sync_version`/`audit_log`; `confirmed_not_published` clears `VERIFY_DELIVERY_PREFIX` so `/retry` succeeds |
 
 ## Open Questions
-- Should operators get an explicit `POST /api/queue/:postId/resolve-hold` endpoint (requiring explicit choice: `confirmed_published` vs `confirmed_not_published`) to resolve `delivery-verification-required:` holds without deleting the post?
+- None — explicit `POST /api/queue/:postId/resolve-hold` (`confirmed_published` vs `confirmed_not_published`) is now implemented, RBAC-enforced, audited, and locked by `WF-RC6`.

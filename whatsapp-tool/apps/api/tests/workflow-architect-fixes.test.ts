@@ -286,4 +286,224 @@ describe("Workflow Architect regression fixes (whatsapp-tool)", () => {
       await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
     }
   });
+
+  it("WF-RC10A: POST /internal/omni-inbox/conversations/:id/reply deduplicates sequential & concurrent retries via Idempotency-Key and rejects mismatched payloads with 409", async () => {
+    const serviceKey = "R".repeat(48);
+    vi.stubEnv("JWT_SECRET", "s".repeat(48));
+    vi.stubEnv("OMNI_WHATSAPP_WORKSPACE_ID", "7");
+    vi.stubEnv("OMNI_WHATSAPP_INSTALLATION_ID", "inst-rc10a");
+    vi.stubEnv("OMNI_WHATSAPP_SERVICE_KEY", serviceKey);
+
+    const repos = createMemoryRepositories();
+    const conv = await repos.conversations.upsertByWaId("923001112233", "Ayesha");
+    const stub = new StubWhatsAppAdapter();
+    let sendCount = 0;
+    const origSendText = stub.sendText.bind(stub);
+    stub.sendText = async (input) => {
+      sendCount += 1;
+      await new Promise((r) => setTimeout(r, 35));
+      return origSendText(input);
+    };
+
+    const config = loadConfig();
+    const built = buildApp({
+      config,
+      repos,
+      whatsapp: stub,
+      storeBackend: new FixtureStoreBackend(),
+    });
+    const server = createServer(built.app);
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const port = (server.address() as AddressInfo).port;
+    const base = `http://127.0.0.1:${port}`;
+    const headers = (idemKey?: string): Record<string, string> => ({
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${serviceKey}`,
+      "X-Omni-Workspace-Id": "7",
+      "X-Omni-Installation-Id": "inst-rc10a",
+      ...(idemKey ? { "Idempotency-Key": idemKey } : {}),
+    });
+
+    try {
+      // Invalid key & conflicting header/body rejected with 400
+      const bad = await fetch(`${base}/internal/omni-inbox/conversations/${conv.id}/reply`, {
+        method: "POST",
+        headers: headers("short"),
+        body: JSON.stringify({ mode: "text", body: "Hello" }),
+      });
+      expect(bad.status).toBe(400);
+
+      const mismatch = await fetch(`${base}/internal/omni-inbox/conversations/${conv.id}/reply`, {
+        method: "POST",
+        headers: headers("idem-key-11111111"),
+        body: JSON.stringify({ mode: "text", body: "Hello", requestId: "idem-key-22222222" }),
+      });
+      expect(mismatch.status).toBe(400);
+
+      // 1) Sequential replay with identical key + payload -> 201 then 200 idempotentReplay, 1 send total
+      const r1 = await fetch(`${base}/internal/omni-inbox/conversations/${conv.id}/reply`, {
+        method: "POST",
+        headers: headers("idem-key-seq-0001"),
+        body: JSON.stringify({ mode: "text", body: "Your parcel is ready." }),
+      });
+      expect(r1.status).toBe(201);
+      const b1 = (await r1.json()) as { id: string; timestamp: string; idempotentReplay?: boolean };
+      expect(b1.idempotentReplay).toBeUndefined();
+      expect(sendCount).toBe(1);
+
+      const r2 = await fetch(`${base}/internal/omni-inbox/conversations/${conv.id}/reply`, {
+        method: "POST",
+        headers: headers("idem-key-seq-0001"),
+        body: JSON.stringify({ mode: "text", body: "Your parcel is ready." }),
+      });
+      expect(r2.status).toBe(200);
+      const b2 = (await r2.json()) as { id: string; timestamp: string; idempotentReplay?: boolean };
+      expect(b2.idempotentReplay).toBe(true);
+      expect(b2.id).toBe(b1.id);
+      expect(b2.timestamp).toBe(b1.timestamp);
+      expect(sendCount).toBe(1);
+
+      // 2) Same key with different payload -> 409 conflict, no extra send
+      const rConflict = await fetch(`${base}/internal/omni-inbox/conversations/${conv.id}/reply`, {
+        method: "POST",
+        headers: headers("idem-key-seq-0001"),
+        body: JSON.stringify({ mode: "text", body: "Different message body" }),
+      });
+      expect(rConflict.status).toBe(409);
+      expect(sendCount).toBe(1);
+
+      // 3) Concurrent duplicate race -> serialized via KeyedLock, adapter called exactly once
+      const [c1, c2] = await Promise.all([
+        fetch(`${base}/internal/omni-inbox/conversations/${conv.id}/reply`, {
+          method: "POST",
+          headers: headers("idem-key-race-0002"),
+          body: JSON.stringify({ mode: "text", body: "Concurrent retry test" }),
+        }),
+        fetch(`${base}/internal/omni-inbox/conversations/${conv.id}/reply`, {
+          method: "POST",
+          headers: headers("idem-key-race-0002"),
+          body: JSON.stringify({ mode: "text", body: "Concurrent retry test" }),
+        }),
+      ]);
+      const statuses = [c1.status, c2.status].sort();
+      expect(statuses).toEqual([200, 201]);
+      const cb1 = (await c1.json()) as { id: string };
+      const cb2 = (await c2.json()) as { id: string };
+      expect(cb1.id).toBe(cb2.id);
+      expect(sendCount).toBe(2);
+    } finally {
+      await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
+    }
+  });
+
+  it("WF-RC10B: POST /webhooks/whatsapp ACKs 200 immediately after persistence in async mode, preserves per-conversation order, and honors takeover mute", async () => {
+    vi.stubEnv("JWT_SECRET", "s".repeat(48));
+    const repos = createMemoryRepositories();
+    const config = loadConfig();
+
+    let hookStarted!: () => void;
+    const startedPromise = new Promise<void>((resolve) => {
+      hookStarted = resolve;
+    });
+    let releaseFirstHook!: () => void;
+    const gateFirstHook = new Promise<void>((resolve) => {
+      releaseFirstHook = resolve;
+    });
+    const processedBodies: string[] = [];
+
+    const built = buildApp({
+      config,
+      repos,
+      whatsapp: new StubWhatsAppAdapter(),
+      storeBackend: new FixtureStoreBackend(),
+      webhookAsyncProcessing: true,
+    });
+    built.inbox.setInboundHook(async (event) => {
+      processedBodies.push(event.body);
+      if (event.messageId === "wamid.async.1") {
+        hookStarted();
+        await gateFirstHook;
+      }
+    });
+
+    const server = createServer(built.app);
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const port = (server.address() as AddressInfo).port;
+    const base = `http://127.0.0.1:${port}`;
+
+    const postWebhook = (id: string, body: string) =>
+      fetch(`${base}/webhooks/whatsapp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          object: "whatsapp_business_account",
+          entry: [
+            {
+              changes: [
+                {
+                  value: {
+                    messaging_product: "whatsapp",
+                    contacts: [{ profile: { name: "Async Customer" }, wa_id: "923009991122" }],
+                    messages: [
+                      {
+                        from: "923009991122",
+                        id,
+                        timestamp: String(Math.floor(Date.now() / 1000)),
+                        type: "text",
+                        text: { body },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        }),
+      });
+
+    try {
+      // First webhook must ACK 200 immediately while the slow AI/media hook is still blocked on gateFirstHook
+      const res1 = await postWebhook("wamid.async.1", "First slow message");
+      expect(res1.status).toBe(200);
+      const json1 = (await res1.json()) as { received: boolean; async?: boolean };
+      expect(json1).toEqual({ received: true, async: true });
+
+      // Message is already persisted in the DB before 200 returned
+      const stored1 = await repos.messages.findById("wamid.async.1");
+      expect(stored1?.body).toBe("First slow message");
+
+      await startedPromise;
+      expect(built.inbox.pendingHookCount).toBe(1);
+
+      // Enqueue a second message for the same conversation while the first hook is still running
+      const res2 = await postWebhook("wamid.async.2", "Second queued message");
+      expect(res2.status).toBe(200);
+      // Enqueue a third message, then toggle human takeover BEFORE the first finishes
+      const res3 = await postWebhook("wamid.async.3", "Third after takeover");
+      expect(res3.status).toBe(200);
+
+      // Second message must NOT have started before first finishes (per-conversation KeyedLock ordering)
+      expect(processedBodies).toEqual(["First slow message"]);
+
+      // Enable human takeover while messages 2 and 3 are still queued behind message 1
+      const [conv] = await built.inbox.listConversations();
+      expect(conv).toBeDefined();
+      await built.inbox.setBotMuted(conv.id, true);
+
+      // Release first hook and drain pending work
+      releaseFirstHook();
+      const drained = await built.inbox.drainPendingHooks(5000);
+      expect(drained).toBe(true);
+      expect(built.inbox.pendingHookCount).toBe(0);
+
+      // Messages 2 and 3 were persisted in inbox, but their deferred automation hooks respected human takeover!
+      expect(await repos.messages.findById("wamid.async.2")).not.toBeNull();
+      expect(await repos.messages.findById("wamid.async.3")).not.toBeNull();
+      expect(processedBodies).toEqual(["First slow message"]);
+    } finally {
+      releaseFirstHook();
+      await built.inbox.drainPendingHooks(2000);
+      await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
+    }
+  });
 });

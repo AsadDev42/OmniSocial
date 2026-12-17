@@ -11,6 +11,7 @@ const MAX_BODY = 2 * 1024 * 1024;
 const NOTE_LIMIT = 50;
 const THREAD_META_LIMIT = 5000;
 const NOTE_REQUEST = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const REPLY_IDEM = /^[A-Za-z0-9._:-]{8,128}$/;
 const NOTE_CONTROLS = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u;
 const NOTE_ROLES = new Set(['owner', 'admin']);
 
@@ -371,6 +372,26 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
     const parameters = mode === 'template' && Array.isArray(req.body?.parameters)
       && req.body.parameters.every((p) => typeof p === 'string' && p.length <= 512)
       ? req.body.parameters.slice(0, 20) : undefined;
+    if (req.body?.requestId !== undefined && typeof req.body.requestId !== 'string') {
+      return ctx.reject(400, 'invalid_idempotency_key', 'Use a valid reply request ID.');
+    }
+    if (req.body?.idempotencyKey !== undefined && typeof req.body.idempotencyKey !== 'string') {
+      return ctx.reject(400, 'invalid_idempotency_key', 'Use a valid reply request ID.');
+    }
+    const headerIdem = typeof req.headers?.['idempotency-key'] === 'string' ? req.headers['idempotency-key'].trim() : '';
+    const bodyRequestId = typeof req.body?.requestId === 'string' ? req.body.requestId.trim() : '';
+    const bodyIdemKey = typeof req.body?.idempotencyKey === 'string' ? req.body.idempotencyKey.trim() : '';
+    if (bodyRequestId && bodyIdemKey && bodyRequestId !== bodyIdemKey) {
+      return ctx.reject(400, 'invalid_idempotency_key', 'Reply request IDs do not match.');
+    }
+    const bodyIdem = bodyIdemKey || bodyRequestId;
+    if (headerIdem && bodyIdem && headerIdem !== bodyIdem) {
+      return ctx.reject(400, 'invalid_idempotency_key', 'Reply request ID header and body do not match.');
+    }
+    const idempotencyKey = headerIdem || bodyIdem;
+    if (idempotencyKey && !REPLY_IDEM.test(idempotencyKey)) {
+      return ctx.reject(400, 'invalid_idempotency_key', 'Use a valid reply request ID.');
+    }
     if (!body || body.length > 4096) {
       return ctx.reject(400, 'invalid_reply', 'Enter a reply between 1 and 4,096 characters.');
     }
@@ -386,6 +407,7 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
           Authorization: 'Bearer ' + binding.key,
           'X-Omni-Workspace-Id': binding.workspace,
           'X-Omni-Installation-Id': binding.installation,
+          ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
         },
         body: JSON.stringify({
           body,
@@ -397,6 +419,10 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
       });
       if (!ctx.canRead()) { await cancelBody(upstream); return ctx.reject(403, 'whatsapp_forbidden', 'Your workspace role cannot reply in this inbox.'); }
       if (upstream.status === 404) { await cancelBody(upstream); return ctx.reject(404, 'whatsapp_not_found', 'WhatsApp conversation not found.'); }
+      if (upstream.status === 409) {
+        await cancelBody(upstream);
+        return ctx.reject(409, 'whatsapp_reply_conflict', 'This reply request ID was already used for a different message.');
+      }
       if (!upstream.ok) { await cancelBody(upstream); return ctx.reject(502, 'whatsapp_reply_failed', 'WhatsApp companion rejected or could not send this reply.'); }
       const payload = await readJson(upstream);
       if (!stillSignedIn(req, res)) return;
@@ -409,11 +435,15 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
         && (payload.dryRun || (!dryRunId(payload.id) && outboundStatus.has(payload.status)));
       if (!valid) return ctx.reject(502, 'whatsapp_reply_unconfirmed',
         'The companion did not confirm what happened to the reply. Refresh the conversation before trying again.');
-      try { audit(db, ctx.wsNum, req.userId, 'whatsapp.replied', ctx.conversationId, mode); } catch { /* non-blocking audit */ }
-      return res.status(201).json({
+      const replay = payload.idempotentReplay === true;
+      if (!replay) {
+        try { audit(db, ctx.wsNum, req.userId, 'whatsapp.replied', ctx.conversationId, mode); } catch { /* non-blocking audit */ }
+      }
+      return res.status(replay ? 200 : 201).json({
         conversationId: ctx.conversationId, mode, body, dryRun: payload.dryRun,
         status: payload.dryRun ? 'dry_run' : normalizeStatus(payload.status),
         id: payload.id, timestamp: payload.timestamp,
+        ...(replay ? { idempotentReplay: true } : {}),
       });
     } catch {
       return ctx.canRead()
@@ -450,16 +480,16 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
     }
     db.exec('BEGIN IMMEDIATE');
     try {
-      if (!stillSignedIn(req, res)) { db.exec('ROLLBACK'); return; }
+      if (!stillSignedIn(req, res)) { rollbackIfActive(db); return; }
       if (!ctx.canRead()) {
-        db.exec('ROLLBACK');
+        rollbackIfActive(db);
         return ctx.reject(403, 'whatsapp_forbidden', 'Your workspace role cannot add notes here.');
       }
       const key = noteArgs(ctx);
       const previously = db.prepare(`SELECT id, text, removed_at FROM whatsapp_team_notes WHERE ${scopedNote}
         AND author_id=? AND request_id=?`).get(...key, req.userId, requestId);
       if (previously && (previously.removed_at || previously.text !== text)) {
-        db.exec('ROLLBACK');
+        rollbackIfActive(db);
         return ctx.reject(409, 'team_note_conflict', 'This note changed or was removed. Refresh the conversation.');
       }
       let noteId = previously?.id;
@@ -467,7 +497,7 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
         const count = db.prepare(`SELECT COUNT(*) AS n FROM whatsapp_team_notes WHERE ${scopedNote}
           AND removed_at IS NULL`).get(...key).n;
         if (count >= NOTE_LIMIT) {
-          db.exec('ROLLBACK');
+          rollbackIfActive(db);
           return ctx.reject(409, 'team_notes_full', 'This conversation has 50 internal notes. Remove one before adding another.');
         }
         noteId = Number(db.prepare(`INSERT INTO whatsapp_team_notes
@@ -494,18 +524,18 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
     db.exec('BEGIN IMMEDIATE');
     try {
       if (!ctx.canRead()) {
-        db.exec('ROLLBACK');
+        rollbackIfActive(db);
         return ctx.reject(403, 'whatsapp_forbidden', 'Your workspace role cannot remove notes here.');
       }
       const key = noteArgs(ctx);
       const note = db.prepare(`SELECT author_id, removed_at FROM whatsapp_team_notes
         WHERE id=? AND ${scopedNote}`).get(Number(id), ...key);
       if (!note || note.removed_at) {
-        db.exec('ROLLBACK');
+        rollbackIfActive(db);
         return ctx.reject(404, 'team_note_not_found', 'That internal note is no longer available.');
       }
       if (!mayRemove(ctx, req.userId, note.author_id)) {
-        db.exec('ROLLBACK');
+        rollbackIfActive(db);
         return ctx.reject(403, 'team_note_forbidden', 'Only the note’s author or a workspace manager can remove it.');
       }
       db.prepare(`UPDATE whatsapp_team_notes SET text=NULL, removed_at=? WHERE id=? AND ${scopedNote}`)

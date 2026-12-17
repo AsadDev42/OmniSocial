@@ -64,7 +64,7 @@ async function main(): Promise<void> {
   }
 
   const events = new EventHub();
-  const { app, store, auth, settings, whatsappCatalog, whatsapp: engine } = buildApp({
+  const { app, inbox, store, auth, settings, whatsappCatalog, whatsapp: engine } = buildApp({
     config,
     whatsapp,
     repos,
@@ -137,7 +137,11 @@ async function main(): Promise<void> {
     forceExit.unref();
     ws.close();
     server.close(() => {
-      void Promise.allSettled([repos.close(), closeStores()])
+      const drainBudget = Math.max(1000, config.hardening.shutdownTimeoutMs - 1000);
+      void inbox
+        .drainPendingHooks(drainBudget)
+        .catch(() => false)
+        .then(() => Promise.allSettled([repos.close(), closeStores()]))
         .then(() => {
           clearTimeout(forceExit);
           logger.info("shutdown complete");

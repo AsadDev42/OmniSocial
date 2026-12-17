@@ -5,6 +5,7 @@ import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { Router, type Request, type Response, type NextFunction } from "express";
 import type { WhatsAppMessage } from "@wat/shared";
 import type { Repositories } from "../db/repositories";
+import { KeyedLock } from "../lib/keyed-lock";
 import { createLogger } from "../lib/logger";
 import { recordAudit } from "../ops/audit";
 import type { InboxService } from "./inbox.service";
@@ -23,9 +24,12 @@ const conversationId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 const serviceKey = /^[A-Za-z0-9._~+/=-]{32,256}$/;
 const templateNamePattern = /^[A-Za-z0-9_.-]{1,80}$/;
 const languageCodePattern = /^[A-Za-z]{2,3}(?:[_-][A-Za-z0-9]{2,8})?$/;
+const idempotencyKeyPattern = /^[A-Za-z0-9._:-]{8,128}$/;
 const MAX_REPLY_BODY = 4096;
 const MAX_TEMPLATE_PARAMS = 20;
 const MAX_TEMPLATE_PARAM_LEN = 1024;
+const REPLY_IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
+const REPLY_IDEMPOTENCY_MAX = 2000;
 const digest = (value: string) => createHash("sha256").update(value).digest();
 
 function safeText(value: string | undefined, limit: number): string | undefined {
@@ -64,6 +68,12 @@ function parseReplyPayload(raw: unknown): ParsedReply {
   }
   if (raw.templateName !== undefined && typeof raw.templateName !== "string") {
     return { ok: false, error: "Template name must be a string." };
+  }
+  if (raw.requestId !== undefined && typeof raw.requestId !== "string") {
+    return { ok: false, error: "Idempotency key must be a string." };
+  }
+  if (raw.idempotencyKey !== undefined && typeof raw.idempotencyKey !== "string") {
+    return { ok: false, error: "Idempotency key must be a string." };
   }
 
   const hasTemplateObject = isPlainObject(raw.template);
@@ -185,6 +195,39 @@ function parseTakeoverPayload(raw: unknown): ParsedTakeover {
   return { ok: true, botMuted: raw.botMuted, ownerId, reason };
 }
 
+function extractReplyIdempotencyKey(req: Request): { ok: true; key: string | null } | { ok: false; error: string } {
+  const headerKey = (req.get("Idempotency-Key") ?? "").trim();
+  const raw = isPlainObject(req.body) ? req.body : undefined;
+  const rawRequestId = typeof raw?.requestId === "string" ? raw.requestId.trim() : "";
+  const rawIdemKey = typeof raw?.idempotencyKey === "string" ? raw.idempotencyKey.trim() : "";
+  if (rawRequestId && rawIdemKey && rawRequestId !== rawIdemKey) {
+    return { ok: false, error: "Conflicting idempotency keys." };
+  }
+  const bodyKey = rawIdemKey || rawRequestId;
+  if (headerKey && bodyKey && headerKey !== bodyKey) {
+    return { ok: false, error: "Conflicting idempotency keys." };
+  }
+  const key = headerKey || bodyKey;
+  if (!key) return { ok: true, key: null };
+  if (!idempotencyKeyPattern.test(key)) {
+    return { ok: false, error: "Invalid idempotency key." };
+  }
+  return { ok: true, key };
+}
+
+function replyPayloadFingerprint(parsed: Exclude<ParsedReply, { ok: false }>): string {
+  const canonical = parsed.mode === "template"
+    ? {
+        mode: "template",
+        templateName: parsed.templateName,
+        languageCode: parsed.languageCode,
+        parameters: parsed.parameters ?? [],
+        body: parsed.body ?? "",
+      }
+    : { mode: "text", body: parsed.body };
+  return createHash("sha256").update(JSON.stringify(canonical)).digest("hex");
+}
+
 export function omniInboxRouter(
   repos: Repositories,
   env: NodeJS.ProcessEnv = process.env,
@@ -196,6 +239,21 @@ export function omniInboxRouter(
   const key = env.OMNI_WHATSAPP_SERVICE_KEY ?? "";
   const enabled = workspaceId.test(workspace) && installationId.test(installation) && serviceKey.test(key);
   const expected = digest(`Bearer ${key}`);
+  const replyLock = new KeyedLock();
+  const replyReceipts = new Map<string, { fingerprint: string; createdAt: number; payload: Record<string, unknown> }>();
+
+  function pruneReplyReceipts(now: number): void {
+    for (const [entryKey, entry] of replyReceipts) {
+      if (now - entry.createdAt > REPLY_IDEMPOTENCY_TTL_MS) {
+        replyReceipts.delete(entryKey);
+      }
+    }
+    while (replyReceipts.size > REPLY_IDEMPOTENCY_MAX) {
+      const oldest = replyReceipts.keys().next().value;
+      if (oldest === undefined) break;
+      replyReceipts.delete(oldest);
+    }
+  }
 
   router.use((req, res, next) => {
     res.set("Cache-Control", "no-store");
@@ -257,79 +315,118 @@ export function omniInboxRouter(
       res.status(400).json({ error: parsed.error });
       return;
     }
-    const existing = await repos.conversations.findById(id);
-    if (!existing) {
-      res.status(404).json({ error: "Conversation not found." });
+    const idem = extractReplyIdempotencyKey(req);
+    if (!idem.ok) {
+      res.status(400).json({ error: idem.error });
       return;
     }
 
-    const engine = inbox ? inbox.engineName : "stub";
-    const dryRun = engine !== "cloud-api";
-    let stored: WhatsAppMessage | null;
-    try {
-      if (inbox) {
-        stored = parsed.mode === "template"
-          ? await inbox.sendTemplateMessage(id, {
-              templateName: parsed.templateName,
-              languageCode: parsed.languageCode,
-              parameters: parsed.parameters,
-              body: parsed.body,
-              preserveBotMuted: true,
-            })
-          : await inbox.sendMessage(id, parsed.body, { preserveBotMuted: true });
-      } else {
-        const timestamp = new Date().toISOString();
-        const storedBody = parsed.mode === "template"
-          ? (parsed.body ?? `[template:${parsed.templateName}]`)
-          : parsed.body;
-        const message: WhatsAppMessage = {
-          id: `dryrun-${randomUUID()}`,
-          conversationId: id,
-          direction: "outbound",
-          kind: "text",
-          body: storedBody,
-          status: "sent",
-          timestamp,
-        };
-        const created = await repos.messages.createIfAbsent(message);
-        stored = created.message;
-        await repos.conversations.update(id, {
-          lastMessageAt: timestamp,
-          state: existing.botMuted ? "handed_to_owner" : "awaiting_customer",
-        });
+    const executeSend = async (): Promise<
+      | { status: 201; body: Record<string, unknown> }
+      | { status: 404 | 502; body: { error: string } }
+    > => {
+      const existing = await repos.conversations.findById(id);
+      if (!existing) {
+        return { status: 404, body: { error: "Conversation not found." } };
       }
-    } catch (err) {
-      log.warn("omni-inbox reply failed", { conversationId: id, mode: parsed.mode, engine, error: err });
-      res.status(502).json({ error: "WhatsApp reply could not be delivered." });
+
+      const engine = inbox ? inbox.engineName : "stub";
+      const dryRun = engine !== "cloud-api";
+      let stored: WhatsAppMessage | null;
+      try {
+        if (inbox) {
+          stored = parsed.mode === "template"
+            ? await inbox.sendTemplateMessage(id, {
+                templateName: parsed.templateName,
+                languageCode: parsed.languageCode,
+                parameters: parsed.parameters,
+                body: parsed.body,
+                preserveBotMuted: true,
+              })
+            : await inbox.sendMessage(id, parsed.body, { preserveBotMuted: true });
+        } else {
+          const timestamp = new Date().toISOString();
+          const storedBody = parsed.mode === "template"
+            ? (parsed.body ?? `[template:${parsed.templateName}]`)
+            : parsed.body;
+          const message: WhatsAppMessage = {
+            id: `dryrun-${randomUUID()}`,
+            conversationId: id,
+            direction: "outbound",
+            kind: "text",
+            body: storedBody,
+            status: "sent",
+            timestamp,
+          };
+          const created = await repos.messages.createIfAbsent(message);
+          stored = created.message;
+          await repos.conversations.update(id, {
+            lastMessageAt: timestamp,
+            state: existing.botMuted ? "handed_to_owner" : "awaiting_customer",
+          });
+        }
+      } catch (err) {
+        log.warn("omni-inbox reply failed", { conversationId: id, mode: parsed.mode, engine, error: err });
+        return { status: 502, body: { error: "WhatsApp reply could not be delivered." } };
+      }
+
+      if (!stored) {
+        return { status: 404, body: { error: "Conversation not found." } };
+      }
+
+      recordAudit(repos, {
+        actor: "system",
+        action: parsed.mode === "template" ? "omni_inbox.reply_template" : "omni_inbox.reply_text",
+        entityType: "conversation",
+        entityId: id,
+        detail: `mode=${parsed.mode} engine=${engine} messageId=${stored.id}${parsed.mode === "template" ? ` template=${parsed.templateName}` : ""}`,
+      });
+
+      return {
+        status: 201,
+        body: {
+          ok: true,
+          id: stored.id,
+          conversationId: stored.conversationId,
+          direction: stored.direction,
+          kind: stored.kind,
+          mode: parsed.mode,
+          ...(parsed.mode === "template" ? { templateName: parsed.templateName } : {}),
+          body: safeText(stored.body, MAX_REPLY_BODY) ?? "",
+          status: dryRun ? "dry_run" : stored.status === "sent" ? "accepted" : stored.status,
+          timestamp: stored.timestamp,
+          dryRun,
+          engine,
+        },
+      };
+    };
+
+    if (!idem.key) {
+      const outcome = await executeSend();
+      res.status(outcome.status).json(outcome.body);
       return;
     }
 
-    if (!stored) {
-      res.status(404).json({ error: "Conversation not found." });
-      return;
-    }
-
-    recordAudit(repos, {
-      actor: "system",
-      action: parsed.mode === "template" ? "omni_inbox.reply_template" : "omni_inbox.reply_text",
-      entityType: "conversation",
-      entityId: id,
-      detail: `mode=${parsed.mode} engine=${engine} messageId=${stored.id}${parsed.mode === "template" ? ` template=${parsed.templateName}` : ""}`,
-    });
-
-    res.status(201).json({
-      ok: true,
-      id: stored.id,
-      conversationId: stored.conversationId,
-      direction: stored.direction,
-      kind: stored.kind,
-      mode: parsed.mode,
-      ...(parsed.mode === "template" ? { templateName: parsed.templateName } : {}),
-      body: safeText(stored.body, MAX_REPLY_BODY) ?? "",
-      status: dryRun ? "dry_run" : stored.status === "sent" ? "accepted" : stored.status,
-      timestamp: stored.timestamp,
-      dryRun,
-      engine,
+    const cacheKey = `${id}::${idem.key}`;
+    const fingerprint = replyPayloadFingerprint(parsed);
+    await replyLock.run(cacheKey, async () => {
+      const now = Date.now();
+      pruneReplyReceipts(now);
+      const cached = replyReceipts.get(cacheKey);
+      if (cached) {
+        if (cached.fingerprint !== fingerprint) {
+          res.status(409).json({ error: "Idempotency key was already used for a different reply." });
+          return;
+        }
+        res.status(200).json({ ...cached.payload, idempotentReplay: true });
+        return;
+      }
+      const outcome = await executeSend();
+      if (outcome.status === 201) {
+        replyReceipts.set(cacheKey, { fingerprint, createdAt: Date.now(), payload: outcome.body });
+        pruneReplyReceipts(Date.now());
+      }
+      res.status(outcome.status).json(outcome.body);
     });
   }));
   router.all("/conversations/:id/reply", (_req, res) => {

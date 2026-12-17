@@ -7,6 +7,7 @@
 import { randomBytes } from "node:crypto";
 import type { Conversation, MessageStatus, WhatsAppMessage, WsEvent } from "@wat/shared";
 import { HttpError } from "../lib/http-error";
+import { KeyedLock } from "../lib/keyed-lock";
 import type { Repositories } from "../db/repositories";
 import type {
   InboundMessageEvent,
@@ -27,12 +28,58 @@ const STATUS_RANK: Partial<Record<MessageStatus, number>> = {
 
 export class InboxService {
   private inboundHook?: (event: InboundMessageEvent, conversation: Conversation) => Promise<void>;
+  private readonly inboundHookLock = new KeyedLock();
+  private readonly pendingHooks = new Set<Promise<void>>();
 
   constructor(
     private readonly repos: Repositories,
     private readonly whatsapp: WhatsAppAdapter,
     private readonly events: EventBroadcaster,
   ) {}
+
+  /** Number of deferred inbound automation hooks still running in the background. */
+  get pendingHookCount(): number {
+    return this.pendingHooks.size;
+  }
+
+  /**
+   * Waits for all deferred inbound hooks to settle (used by graceful shutdown
+   * and tests). Returns true when fully drained before timeoutMs.
+   */
+  async drainPendingHooks(timeoutMs = 10_000): Promise<boolean> {
+    const deadline = Date.now() + Math.max(0, timeoutMs);
+    while (this.pendingHooks.size > 0) {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) return false;
+      const batch = [...this.pendingHooks];
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const finished = await Promise.race([
+        Promise.allSettled(batch).then(() => true),
+        new Promise<boolean>((resolve) => {
+          timer = setTimeout(() => resolve(false), remaining);
+          timer.unref?.();
+        }),
+      ]);
+      if (timer) clearTimeout(timer);
+      if (!finished) return false;
+    }
+    return true;
+  }
+
+  private async runInboundHook(event: InboundMessageEvent, conversation: Conversation, recheckMute: boolean): Promise<void> {
+    if (!this.inboundHook) return;
+    try {
+      let target = conversation;
+      if (recheckMute) {
+        const latest = await this.repos.conversations.findById(conversation.id);
+        if (!latest || latest.botMuted) return;
+        target = latest;
+      }
+      await this.inboundHook(event, target);
+    } catch (err) {
+      console.error("[inbox] inbound hook failed", err);
+    }
+  }
 
   /**
    * Registers the consumer run after a NEW inbound message has been stored
@@ -44,7 +91,7 @@ export class InboxService {
     this.inboundHook = hook;
   }
 
-  async handleInbound(event: InboundMessageEvent): Promise<void> {
+  async handleInbound(event: InboundMessageEvent, options?: { deferHook?: boolean }): Promise<void> {
     await this.repos.contacts.upsertByWaId(event.from, event.profileName);
     const conversation = await this.repos.conversations.upsertByWaId(event.from, event.profileName);
 
@@ -82,17 +129,25 @@ export class InboxService {
     // Human-takeover hard stop (Phase 5): while the owner holds this chat,
     // the message is stored and shown, but NO automation runs on it —
     // neither the checkout flow nor the AI assistant may answer.
-    if ((updated ?? conversation).botMuted) {
+    const current = updated ?? conversation;
+    if (current.botMuted || !this.inboundHook) {
       return;
     }
 
-    if (this.inboundHook) {
-      try {
-        await this.inboundHook(event, updated ?? conversation);
-      } catch (err) {
-        console.error("[inbox] inbound hook failed", err);
-      }
+    if (options?.deferHook) {
+      // Dispatch slow checkout/AI/media pipelines off the HTTP webhook path so
+      // Meta receives a fast 200 ACK (<5s) while preserving per-conversation
+      // ordering and re-checking human takeover before executing.
+      const task = this.inboundHookLock
+        .run(current.id, () => this.runInboundHook(event, current, true))
+        .finally(() => {
+          this.pendingHooks.delete(task);
+        });
+      this.pendingHooks.add(task);
+      return;
     }
+
+    await this.runInboundHook(event, current, false);
   }
 
   async handleStatus(event: InboundStatusEvent): Promise<void> {

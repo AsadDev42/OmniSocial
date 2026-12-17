@@ -56,15 +56,18 @@
 | WA-R4 | W-47 (`connect-team.js`, `scheduler.js`) | **High** | `POST /api/connections/direct` lacked `BEGIN IMMEDIATE` and omitted 6 of 10 platform aliases (`wordpress`, `devto`, `hashnode`, `listmonk`, `slack`, `lemmy`); `resolveDirectConnection()` lacked personal multi-workspace ambiguity guard. | Canonicalized all 10 direct platform aliases, wrapped upsert + audit in `BEGIN IMMEDIATE`, matched normalized direct platform in `resolveDirectConnection()`, and rejected multi-workspace ambiguity cleanly. |
 | WA-R5 | W-27 (`backend/src/app.js`) | **Medium** | `POST /api/analytics/refresh` opened deferred `BEGIN` instead of `BEGIN IMMEDIATE`, risking immediate `SQLITE_BUSY` on WAL write upgrade. | Upgraded to `BEGIN IMMEDIATE`. |
 | WA-R6 | W-63 (`ops.routes.ts`) | **Medium** | `GET /audit?limit=12.7` passed a float into `LIMIT` (failing Postgres `bigint` cast with `500`), and `GET /ready` did not catch a rejected `repos.ping()`. | Added `Math.trunc()` integer truncation on `limit` and `.catch(() => false)` on `repos.ping()` so DB failures return `503 not_ready`. |
+| RC-6 | W-11/W-12 (`backend/src/app.js`, `scheduler.js`) | **High** | `delivery-verification-required:` holds had no explicit operator resolution endpoint (requiring manual DB editing or post deletion). | Added authenticated, RBAC-enforced (`owner`/`admin` or personal owner) `POST /api/queue/:postId/resolve-hold` (`confirmed_published` / `confirmed_not_published`) with `BEGIN IMMEDIATE`, `<15m` live in-flight `DELIVERY_IN_PROGRESS` guard, `sync_version`/`audit_log` recording, and `can_resolve_hold` metadata on `GET /api/queue` (`WF-RC6`). |
+| RC-10A | W-43/W-56 (`whatsapp-inbox.js`, `backend/src/whatsapp-inbox.js`, `omni-inbox.routes.ts`) | **High** | Outbound WhatsApp replies lacked an end-to-end `Idempotency-Key` guard, risking duplicate customer messages on transient retry. | Wired retry-stable `Idempotency-Key` / `requestId` from frontend `replyRetries` -> OmniSocial backend (`400` validation, `409` conflict mapping, skip duplicate audit on replay) -> Companion `omni-inbox.routes.ts` (`KeyedLock` serialization + bounded 24h/2,000-entry receipt cache + `409` payload mismatch guard) (`WF-RC10`, `WF-RC10A`). |
+| RC-10B | W-54 (`inbox.service.ts`, `whatsapp.routes.ts`, `env.ts`, `app.ts`, `index.ts`) | **High** | `POST /webhooks/whatsapp` awaited slow checkout/AI/media hooks synchronously before returning `200 OK` (risking Meta's 5s webhook timeout & retry storms). | Split fast synchronous inbound persistence/dedupe (still returning `500` on DB error) from deferred per-conversation `KeyedLock` hook dispatch (auto-enabled in production / live `cloud-api` or via `WEBHOOK_ASYNC_PROCESSING=true`) with mid-queue `botMuted` re-check and graceful `drainPendingHooks()` on `SIGINT`/`SIGTERM` (`WF-RC10B`). |
 
 ---
 
-## Disk-Verified Release Gates (`omnisocial-v41-r198`)
-- `npm test --prefix backend`: **`624/624` passed** (`0` failures)
-- `whatsapp-tool` (`npm run build -w @wat/shared && npm run typecheck && npm test`): **`0` TypeScript errors**, **`229/229` Vitest tests passed** (`17/17` files)
+## Disk-Verified Release Gates (`omnisocial-v41-r199`)
+- `npm test --prefix backend`: **`626/626` passed** (`0` failures)
+- `whatsapp-tool` (`npm run build -w @wat/shared && npm run typecheck && npm test`): **`0` TypeScript errors**, **`231/231` Vitest tests passed** (`17/17` files) + `npm run smoke -w @wat/api` (**PASS**)
 - `npm run smoke:carousel-release --prefix backend`: **PASS**
 - `python scripts/qa_approved_identity.py`: **PASS** (`13` frozen assets, `15` pages, `2` manifests)
 - `openspec validate --all --strict`: **PASS** (`163/163`)
-- `node scripts/workflow-gate.mjs --ci`: **PASS (`6/6`)** (`23` JS/MJS parsed, `15` HTML pages clean, `index.html = 69,639 / 70,000` LF bytes, `87` SW assets verified)
+- `node scripts/workflow-gate.mjs --ci`: **PASS (`6/6`)** (`23` JS/MJS parsed, `15` HTML pages clean, `index.html = 69,639 / 70,000` LF bytes, `87` SW assets verified, `3` Draw.io XML valid)
 - Protected surfaces untouched: approved logos/favicons, Calendar layout, `website/pricing.html` `#pricing.plans`, white-first `shadcn/ui` tokens, `index.html`, and Voice/Audio hold policy.
 - Scope boundary: all automated checks ran locally against disposable SQLite/in-memory stores and synthetic HTTP/DNS doubles; live third-party provider credentials, hosted Postgres/Node deployments, and physical Safari/iOS hardware remain separate staging/production gates.
