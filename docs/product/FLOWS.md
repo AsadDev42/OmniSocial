@@ -67,7 +67,11 @@ A fresh local planner starts with no accounts. After Add account, the saved iden
 Dec 15: Settings backup and restore now disclose that IndexedDB/OPFS originals are excluded; saved previews and links may transfer. Clean-browser restore and cancellation verified at 390/1440. Portable original bytes and hosted multi-device assets remain open.
 
 ### Manual Carousel handoff
-In Queue, open the saved Carousel media list and get each slide in the displayed order. Downloads and saved links do not change status or contact a publishing provider. If the original is missing, reattach it in Compose; the preview is not a replacement. Ordinary single-file posts keep their existing action.
+In Queue, open the saved Carousel media list and get each slide in the displayed order. Downloads and saved links do not change status or contact a publishing provider. If the original is missing, reattach it in Compose; the preview is not a replacement.
+
+### Personal single image handoff
+
+Attach one image in Compose and save to the Personal Queue. Use **Download original image** for the exact file saved by this browser, or **Download preview** for a smaller copy. If the original is unavailable, Queue tells you and still offers the preview. A Library entry can be removed without losing an original attached to a saved post. Settings → Download server data warns before replacing posts with device-only photo references. Neither server sync nor JSON transfers original files. [Verification](QA-PERSONAL-SINGLE-IMAGE-ORIGINAL.md).
 
 ### Team Carousel originals
 

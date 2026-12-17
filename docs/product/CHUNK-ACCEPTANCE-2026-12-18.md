@@ -65,3 +65,5 @@ This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLU
 ### Additional Queue delivery check for row 25
 
 - [Exact Queue copy/edit from Publishing status](QA-QUEUE-OPERATOR-PUBLICATION.md#exact-post-handoff-from-publishing-status): held Team activity opens the correct post instead of a same-number browser draft. An unmatched Personal attempt retains authorized review only; after explicit download the matching Personal post works. This does not exercise provider calls or close hosted delivery acceptance.
+
+- [Single-photo Personal Queue original](QA-PERSONAL-SINGLE-IMAGE-ORIGINAL.md): exact JPEG bytes after save/edit/reload and removal of the Library entry, separate preview and missing-original states, and an explicit warning before Personal server replacement. Local original retention does not close hosted storage or portable backup acceptance.

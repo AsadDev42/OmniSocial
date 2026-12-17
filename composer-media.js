@@ -410,6 +410,16 @@
     } catch { return null; }
   }
 
+  async function readStoredImage(item) {
+    if (!item?.assetId || item.kind !== "image" || !String(item.mime || "").startsWith("image/") || !mimeAllowed({type:item.mime})) return null;
+    try {
+      const rec = await idbGet(STORE_BLOBS, item.assetId);
+      if (!rec || rec.kind !== "image" || rec.storage !== item.storage || rec.mime !== item.mime || rec.size !== item.size) return null;
+      const blob = await resolveAssetBlob(item.assetId, rec);
+      return blob && blob.type === item.mime && blob.size === item.size ? blob : null;
+    } catch { return null; }
+  }
+
   async function resolveObjectUrl(assetId) {
     if (!assetId) return "";
     if (objectUrls.has(assetId)) return objectUrls.get(assetId);
@@ -4780,6 +4790,7 @@
     isSavingDeviceAttachment: () => savingDeviceAttachment,
     getItems: () => slides.map(serializeSlideLight),
     readStoredVideo,
+    readStoredImage,
     setItems: items => {
       draftRestoreGeneration++;
       slides = Array.isArray(items)
@@ -4805,7 +4816,7 @@
       void hydrateSlideBinaries(slides);
       scheduleGridRefresh();
     },
-    syncSingle: (src, name) => {
+    syncSingle: (src, name, {inferOriginal=true}={}) => {
       draftRestoreGeneration++;
       if (!src) {
         slides = [];
@@ -4827,7 +4838,7 @@
       }
       renderCarouselStrip();
       syncAttachedMediaNote();
-      if (slides.length) void hydrateSlideBinaries(slides);
+      if (inferOriginal && slides.length) void hydrateSlideBinaries(slides);
       scheduleGridRefresh();
     },
     captureDraftState: () => ({items:slides.map(serializeSlideLight),activeIdx}),

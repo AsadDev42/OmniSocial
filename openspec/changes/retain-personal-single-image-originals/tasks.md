@@ -1,0 +1,4 @@
+- [x] Reproduce from Compose, through a reload of the Queue, with a generated full-size JPEG.
+- [x] Persist a valid existing original reference for single-image Personal attachments only.
+- [x] Separate original, preview and missing states and protect the previous sync and JSON boundaries.
+- [x] Run original-byte, removal, save/reload/edit, fallback and adjacent media/sync regression checks.

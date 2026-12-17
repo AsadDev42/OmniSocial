@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Download single-photo originals from Personal Queue
+
+- [Exact original and preview proof](QA-PERSONAL-SINGLE-IMAGE-ORIGINAL.md): a direct or Library photo stays available at original quality after save, edit and reload on the same browser. Missing originals are not confused with a preview. Server downloads warn before replacing those references; JSON and server sync do not carry the original files. Team and provider paths did not change.
+
 ## Dec 18 — Library removal CI contracts
 
 - Two source assertions still required the old removal routine. They now check the current Library snapshot, the guarded exact removal and the durable original-reference checks. No product code, shipped assets, or permissions changed. The separate latency budget remains unchanged.

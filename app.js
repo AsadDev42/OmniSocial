@@ -2141,6 +2141,24 @@ function deviceVideoItem(items){
     Number.isSafeInteger(item.size)&&item.size>0&&item.size<=100*1024*1024?item:null;
 }
 const localQueueVideo=p=>isLocalPersonalPost(p)?deviceVideoItem(p.media_items):null;
+function deviceImageItem(items,preview){
+  const item=Array.isArray(items)&&items.length===1?items[0]:null;
+  return item?.kind==="image"&&/^[a-z0-9_-]{1,110}$/i.test(item.assetId||"")&&
+    ["opfs","idb"].includes(item.storage)&&typeof item.mime==="string"&&
+    item.mime.startsWith("image/")&&Object.hasOwn(LOCAL_MEDIA_EXTENSIONS,item.mime)&&
+    Number.isSafeInteger(item.size)&&item.size>0&&item.size<=100*1024*1024&&
+    item.src===preview&&/^data:image\//i.test(preview)&&localMediaExtension(preview)?item:null;
+}
+const localQueueImage=p=>isLocalPersonalPost(p)?deviceImageItem(p.media_items,p.media):null;
+const queueImageKey=p=>{
+  const item=p&&localQueueImage(p);
+  return item?JSON.stringify([item.assetId,item.storage,item.mime,item.size,item.src]):"";
+};
+function queueImageHandoff(post,selectable){
+  const id=numId(post.id);
+  if(!selectable)return `<p class="desc mt2"><a href="#queue?post=${id}">Open image in Queue</a></p>`;
+  return `<div class="meta mt2"><span data-queue-photo-status role="status">Original files stay in the browser that saved them.</span><button type="button" class="plain" data-act="downloadPostMedia" data-ev="click" data-args='[${id}]'>Download original image</button><button type="button" class="plain" data-act="downloadPostMedia" data-ev="click" data-args='[${id},true]'>Download preview</button></div>`;
+}
 const legacyVideoPoster=p=>isLocalPersonalPost(p)&&["video","reel"].includes(p.post_type)&&
   !localQueueVideo(p)&&/^data:image\//i.test(p.media||"");
 const missingOriginalVideo="The original video is no longer in this browser. Reattach it or use a direct video link.";
@@ -2294,8 +2312,8 @@ function postHTML(p,selectable,canPrioritize=false){
     ${(/^data:image\//i.test(p.media||"")||(Array.isArray(p.media_items)&&p.media_items.length))?`<div class="q-thumb-row">${/^data:image\//i.test(p.media||"")?`<img class="q-thumb" src="${esc(p.media)}" alt="Post media thumbnail">`:""}${Array.isArray(p.media_items)&&p.media_items.length>1?`<span class="q-media-pill">${p.media_items.length} carousel slides</span>`:""}</div>`:""}
     ${p.workspace_id&&p.server_id&&validTeamVideoId(p.team_video_asset_id)&&workspaceRole(p.workspace_id)
       ?`<div class="meta mt2"><span>Private Team video · draft only</span><button type="button" class="plain" aria-haspopup="dialog" data-act="previewPostTeamVideo" data-ev="click" data-args='[${numId(p.id)}]'>Preview team video</button></div>`
-      :carouselHandoff|| (safeUrl(p.media)?`<div class="meta mt2"><a href="${esc(safeUrl(p.media))}" target="_blank" rel="noopener noreferrer">Open media link</a></div>`
-      : localQueueVideo(p)||localMediaExtension(p.media)?`<div class="meta mt2"><span>${legacyVideoPoster(p)?"Poster only. Reattach the original video in Edit.":localQueueVideo(p)?"Video stored in this browser · manual publishing only":"Media stored in this browser"}</span><button type="button" class="plain" data-act="downloadPostMedia" data-ev="click" data-args='[${numId(p.id)}]'>${localQueueVideo(p)?"Download original video":legacyVideoPoster(p)?"Download poster":"Download media"}</button></div>`:"")}
+      :carouselHandoff||(localQueueImage(p)?queueImageHandoff(p,selectable):safeUrl(p.media)?`<div class="meta mt2"><a href="${esc(safeUrl(p.media))}" target="_blank" rel="noopener noreferrer">Open media link</a></div>`
+      : localQueueVideo(p)||localMediaExtension(p.media)?`<div class="meta mt2"><span>${legacyVideoPoster(p)?"Poster only. Reattach the original video in Edit.":localQueueVideo(p)?"Video stored in this browser · manual publishing only":isLocalPersonalPost(p)&&/^data:image\//i.test(p.media||"")?"Media stored in this browser · saved preview only":"Media stored in this browser"}</span><button type="button" class="plain" data-act="downloadPostMedia" data-ev="click" data-args='[${numId(p.id)}]'>${localQueueVideo(p)?"Download original video":legacyVideoPoster(p)?"Download poster":"Download media"}</button></div>`:"")}
   </div><div class="acts">
     ${editable?`<button type="button" class="plain" aria-label="Move up in queue" title="Move up" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},-1]'>↑</button>
     <button type="button" class="plain" aria-label="Move down in queue" title="Move down" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},1]'>↓</button>`:""}
@@ -3642,7 +3660,8 @@ async function addPostInner(){
   if(wsId&&pendingAssigneeChoice?.value)
     return fieldError("Wait for the workspace assignee to load, or reopen this draft.",assigneeField);
   const carouselItems=window.OmniComposerMedia?.getItems()||[];
-  const keepDeviceVideo=!wsId&&!editingPost?.server_id&&deviceVideoItem(carouselItems);
+  const keepDeviceMedia=!wsId&&!editingPost?.server_id&&
+    (deviceVideoItem(carouselItems)||deviceImageItem(carouselItems,mediaEl.value.trim()));
   const teamCarousel=!!wsId&&document.getElementById("p-type").value==="carousel";
   const startTeamCarousel=teamCarousel&&!editingPost;
   if(startTeamCarousel&&statusVal!=="draft")
@@ -3660,8 +3679,8 @@ async function addPostInner(){
   const richFields=sanitizeRichPostFields(window.OmniComposerRich?.getPostFields?.()||{});
   const data={platform:plat,account:accountVal,youtube_title:youtubeTitle||undefined,date:dateVal,time:timeVal||(statusVal==="ready"?"09:00":""),status:statusVal,
     text:text,media:dataMediaOk(mediaEl.value.trim())?mediaEl.value.trim():safeUrl(mediaEl.value.trim()), /* Cycle 37 (904): link asal href shakl mein save hota hai, phone photo waisi hi */
-    ...(carouselItems.length>1||keepDeviceVideo||editingPost?.media_items?.length
-      ?{media_items:carouselItems.length>1||keepDeviceVideo?carouselItems:[]}:{}),
+    ...(carouselItems.length>1||keepDeviceMedia||editingPost?.media_items?.length
+      ?{media_items:carouselItems.length>1||keepDeviceMedia?carouselItems:[]}:{}),
     comment:preserveText(commentEl.value), /* Cycle 32 (796) */recycle,recycle_until:repeatEnd||undefined,
     workspace_id:wsId,workspace_name:wsObj?wsObj.name:"",variants:variants,
     ...(hasPlatformMeta?{platform_meta:platformMeta}:{}),
@@ -3943,7 +3962,7 @@ async function editPost(id,{fromCsvReview=false}={}){
   document.getElementById("p-media").value=p.media||"";
   if(window.OmniComposerMedia){
     if(Array.isArray(p.media_items)&&p.media_items.length)window.OmniComposerMedia.setItems(p.media_items);
-    else if(p.media)window.OmniComposerMedia.syncSingle(p.media,"Attached media");
+    else if(p.media)window.OmniComposerMedia.syncSingle(p.media,"Attached media",{inferOriginal:false});
     else window.OmniComposerMedia.clear();
   }
   document.getElementById("p-comment").value=p.comment||"";
@@ -9466,6 +9485,7 @@ function exportData(){
   a.download="omnisocial-backup-"+karachiDate()+".json";document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);try{localStorage.setItem("sm-last-backup",karachiDate())}catch(e){}
   renderBackupNote();toast("Personal backup downloaded. Team posts and sign-in settings were not included."
+    +(backup.posts.some(p=>localQueueImage(p))?" The backup includes saved previews, not original image files. Save originals from Queue.":"")
     +composerBackupMediaWarning(backup.draft)
     +(draftSaveFault||personalDraftConflict?" Only saved Composer changes were included. Review your draft before closing this tab.":""));
 }
@@ -9880,8 +9900,42 @@ function localMediaExtension(value){
   const mime=value.slice(5,value.indexOf(";")).toLowerCase();
   return Object.hasOwn(LOCAL_MEDIA_EXTENSIONS,mime)?LOCAL_MEDIA_EXTENSIONS[mime]:"";
 }
-async function downloadPostMedia(id){
-  const post=posts.find(p=>p.id===id), item=post&&localQueueVideo(post);
+async function downloadPostMedia(id,preview=false){
+  const post=posts.find(p=>p.id===id),image=post&&localQueueImage(post);
+  if(image){
+    const scope=personalSyncScope(),epoch=authEpoch,key=queueImageKey(post);
+    const current=()=>{
+      try{
+        if(storageRecoveryPending||scope!==personalSyncScope()||epoch!==authEpoch||
+           queueImageKey(posts.find(row=>row.id===id))!==key)return false;
+        const saved=JSON.parse(localStorage.getItem("sm-posts")||"[]");
+        return Array.isArray(saved)&&queueImageKey(saved.find(row=>numId(row?.id)===id))===key;
+      }catch{return false;}
+    };
+    const changed="This attachment changed or could not be checked. Reload and reopen the post before downloading.";
+    if(!current())return toast(changed);
+    if(preview){
+      const ext=localMediaExtension(post.media);
+      downloadQueueMediaFile(post.media,"omnisocial-post-"+id+"-preview."+ext);
+      return;
+    }
+    const original=await window.OmniComposerMedia?.readStoredImage?.(image);
+    if(!current())return toast(changed);
+    if(!original){
+      const note="Original image unavailable in this browser. Download the preview or reattach the image in Edit.";
+      const status=document.querySelector('#posts [data-post-id="'+numId(id)+'"] [data-queue-photo-status]');
+      if(status)status.textContent=note;
+      return toast(note);
+    }
+    const url=URL.createObjectURL(original),ext=LOCAL_MEDIA_EXTENSIONS[image.mime];
+    const label=String(image.name||"image").replace(/[\\/:*?"<>|\u0000-\u001f]/g,"-").slice(0,160);
+    const correctExtension=label.toLowerCase().endsWith("."+ext)||(ext==="jpg"&&/\.jpe?g$/i.test(label));
+    downloadQueueMediaFile(url,correctExtension?label:label+"."+ext);
+    setTimeout(()=>URL.revokeObjectURL(url),5000);
+    return;
+  }
+  if(preview)return toast("This attachment changed. Reopen the post in Queue.");
+  const item=post&&localQueueVideo(post);
   if(item){
     const scope=personalSyncScope(), before=JSON.stringify(item);
     const original=await window.OmniComposerMedia?.readStoredVideo?.(item);
@@ -9899,8 +9953,11 @@ async function downloadPostMedia(id){
   }
   const ext=localMediaExtension(post?.media);
   if(!ext)return toast("No downloadable file is stored for this post.");
+  downloadQueueMediaFile(post.media,"omnisocial-post-"+id+"."+ext);
+}
+function downloadQueueMediaFile(href,name){
   const link=document.createElement("a");
-  link.href=post.media;link.download="omnisocial-post-"+id+"."+ext;
+  link.href=href;link.download=name;
   document.body.appendChild(link);link.click();link.remove();
 }
 function validTeamVideoId(id){return typeof id==="string"&&/^med_[a-f0-9]{18}$/.test(id);}
@@ -11744,13 +11801,25 @@ async function backendPullInner(){
     for(const [group,map] of [[localPosts,localByKey],[newPersonal,serverByKey]])for(const p of group){
       const key=mediaKey(p);if(!map.has(key))map.set(key,[]);map.get(key).push(p);
     }
-    const preservedLocalIds=new Map();let preservedMedia=0;
+    const savedImageRefs=rows=>rows.flatMap(p=>{const key=queueImageKey(p);return key?[[numId(p.id),key]]:[];});
+    const queueOriginals=savedImageRefs(localPosts);
+    const photoRefsMatch=()=>{
+      try{
+        const saved=JSON.parse(localStorage.getItem("sm-posts")||"[]");
+        return !storageRecoveryPending&&Array.isArray(saved)&&JSON.stringify(savedImageRefs(saved))===JSON.stringify(queueOriginals);
+      }catch{return false;}
+    };
+    const photosLeavingQueue=hasPosts?queueOriginals.length:0;
+    const preservedLocalIds=new Map();let preservedMedia=0,preservedPhotoPreviews=0;
     for(const p of newPersonal){
       const key=mediaKey(p),similar=localByKey.get(key)||[];
       const matches=similar.filter(x=>x.server_id&&x.server_id===p.server_id);
       const local=matches.length===1?matches[0]:similar.length===1&&serverByKey.get(key).length===1?similar[0]:null;
       if(!local)continue;
-      if(!knownDifferentOwner&&!p.media&&/^data:/.test(local.media||"")){p.media=local.media;preservedMedia++;}
+      if(!knownDifferentOwner&&!p.media&&/^data:/.test(local.media||"")){
+        p.media=local.media;preservedMedia++;
+        if(localQueueImage(local))preservedPhotoPreviews++;
+      }
       preservedLocalIds.set(p.id,local.id);
     }
     const uniqueIds=new Set(teamPosts.map(p=>p.id));
@@ -11784,14 +11853,18 @@ async function backendPullInner(){
     const newInbox=sanitizeInbox(_arr(d.inbox).map(x=>({...x,server_id:x.id,server_scope:backend.url+"|"+backend.email})));
     if(Array.isArray(d.inbox)&&!newInbox.length&&inbox.length)emptyWarn.push("the server has no inbox records; local messages will be removed");
     const missing=hasPosts?localPosts.filter(p=>!localRekeys.has(p.id)).length:0;
-    const mediaLoss=hasPosts?Math.max(0,localMedia.length-preservedMedia):0;
+    const mediaLoss=hasPosts?Math.max(0,localMedia.length-preservedMedia-photosLeavingQueue+preservedPhotoPreviews):0;
+    if(hasPosts&&!photoRefsMatch())
+      return toast("The Personal Queue image references changed. Reload and review the server download again.");
     const otherModuleCount=knownDifferentOwner?localModuleDataCount():0;
     paintSyncRecovery(true);
     if(!(await askConfirm(counts+"\nThis replaces the local categories returned by the server. This is not a merge. The unsaved Composer draft and Team posts stay here."
       +(otherModuleCount?"\nWarning: this browser also has "+plural(otherModuleCount,"browser-only module item","browser-only module items")+" (Contacts, Sites, Campaigns, Competitors, Ideas, Media, or local WhatsApp) from the previous sign-in. Server download does not sync or clear those modules — use Clear old local data first if you do not want to keep them.":"")
       +(missing?" "+plural(missing,"local post differs or has","local posts differ or have")+" no match and will be replaced.":"")
       +(mediaLoss?" "+plural(mediaLoss,"device attachment has","device attachments have")+" no matching server post and will be removed from this browser.":"")
-      +(preservedMedia?" "+plural(preservedMedia,"matching device attachment stays","matching device attachments stay")+" here.":"")
+      +(preservedMedia-preservedPhotoPreviews?" "+plural(preservedMedia-preservedPhotoPreviews,"matching device attachment stays","matching device attachments stay")+" here.":"")
+      +(photosLeavingQueue?"\n"+plural(photosLeavingQueue,"original photo reference will be removed","original photo references will be removed")+" from these Queue posts. The server and JSON backups do not carry original files. Cancel and download any originals you need from Queue before replacing posts."
+        +(preservedPhotoPreviews?" "+plural(preservedPhotoPreviews,"matching photo preview stays","matching photo previews stay")+" here.":""):"")
       +(postSyncNote?"\n"+postSyncNote:"")
       +(emptyWarn.length?"\nWarning: "+emptyWarn.join("; ")+".":"")
       +"\nChoose Cancel to keep local changes or export a backup before continuing.",{safeDefault:true}))){
@@ -11799,6 +11872,8 @@ async function backendPullInner(){
     }
     if(scope!==personalSyncScope()||JSON.stringify([snapshotAll(),PLATFORMS,localOwnerScope()])!==before)
       return toast("The browser data or sign-in changed. Review the server download again.");
+    if(hasPosts&&!photoRefsMatch())
+      return toast("The Personal Queue image references changed. Reload and review the server download again.");
     if(hasPosts&&(hasLocalYoutubeTitles()||hasLocalRepeatLimits())){
       let current=false;
       try{current=!protectedPostSyncNote(titleSchema,repeatSchema)&&csvQueueMatches(localStorage.getItem("sm-posts"),{allowLegacy:true});}catch{}
