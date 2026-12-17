@@ -427,7 +427,9 @@ test('WA-08: Frontend workflow safety invariants and SW cache asset integrity', 
   assert.match(composerJs, /function canReclaimRemovedOriginal[\s\S]*?idbGet\(STORE_DRAFTS, DRAFT_SLIDES_KEY, unreadable\)[\s\S]*?localStorage\.getItem\("sm-posts"\)/);
 
   const waJs = read('whatsapp-inbox.js');
-  assert.match(waJs, /const userKeptTyping = replyText\.value\.trim\(\) !== body \|\| tplSel\.value !== sentTemplate;/);
+  assert.match(waJs, /const unchangedEditor = replyText\.value\.trim\(\) === body && tplSel\.value === sentTemplate &&[\s\S]*?replyEditRevision === sentEditRevision[\s\S]*?replyEditRevision === replyLoadedRevision[\s\S]*?if \(unchangedEditor\) \{\s*replyText\.value = "";/);
+  assert.match(waJs, /const consumed = progressed && sameSession && sentDraft && consumeServerDraft\(sentDraftKey, sentDraft\);/);
+  assert.match(waJs, /stored\.body !== saved\.body \|\| stored\.templateName !== saved\.templateName \|\|\s*stored\.revision !== saved\.revision\) return false;/);
 
   const swJs = read('sw.js');
   assert.match(swJs, /const CACHE = "omnisocial-v41-r(?:19[3-9]|2\d\d)";/);

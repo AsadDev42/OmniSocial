@@ -1,0 +1,2 @@
+## Design
+Capture the original scoped session draft when the operator submits a reply. Reconcile only when the validated receipt belongs to the original request and supports the existing accepted/sent semantics. Compare original content, template and draft revision at reconciliation. Do not clear another draft, a newly changed draft, or a draft after an unknown, rejected or dry-run outcome. Restrict visible updates and toasts to the applicable active thread.

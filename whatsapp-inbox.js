@@ -400,6 +400,7 @@
   let savedReplies = [];
   let threadMetaMap = {};
   let loadedThread = null;
+  let replyEditRevision = 0, replyLoadedRevision = 0;
   const pendingNotes = new Map(), noteRetries = new Map();
   const pendingReplies = new Map(), replyRetries = new Map();
   let cswTimer = 0;
@@ -438,9 +439,21 @@
   function saveServerDraft(convId, text) {
     try {
       const all = loadServerDrafts();
-      const key = draftKey(convId);
-      if (text) all[key] = { body: text, templateName: tplSel.value };
-      else delete all[key];
+      const revision = uid("draft");
+      all[draftKey(convId)] = { body: text, templateName: tplSel.value, revision };
+      sessionStorage.setItem(SERVER_DRAFT_KEY, JSON.stringify(all));
+      replyEditRevision++;
+      return true;
+    } catch { return false; }
+  }
+  // A receipt can arrive after navigation. Only consume the exact saved
+  // revision handed off by that request; later edits and other scopes stay put.
+  function consumeServerDraft(key, saved) {
+    try {
+      const all = loadServerDrafts(), stored = all[key];
+      if (!stored || stored.body !== saved.body || stored.templateName !== saved.templateName ||
+          stored.revision !== saved.revision) return false;
+      delete all[key];
       sessionStorage.setItem(SERVER_DRAFT_KEY, JSON.stringify(all));
       return true;
     } catch { return false; }
@@ -1511,6 +1524,7 @@
       tplSel.add(new Option("Saved template (draft only)", draft.templateName));
     }
     tplSel.value = draft?.templateName || "";
+    replyLoadedRevision = replyEditRevision;
     paintThreadBar();
     try {
       const data = await beFetch(path + "?include=team-notes");
@@ -2213,6 +2227,7 @@
       if (!item) return;
       const cur = replyText.value.trim();
       const matchesExistingSnippet = savedReplies.some(x => x.body.trim() === cur);
+      replyEditRevision++;
       replyText.value = (!cur || matchesExistingSnippet) ? item.body : (replyText.value + "\n" + item.body);
       const row = rows.find(r => r.id === selected);
       const csw = computeCsw(row);
@@ -2231,6 +2246,7 @@
       const next = savedReplies.filter(x => x.id !== id);
       persistSavedReplies(next);
       if (removed && removed.templateName && tplSel.value === removed.templateName) {
+        replyEditRevision++;
         tplSel.value = "";
       }
       renderSavedReplies();
@@ -2239,7 +2255,9 @@
     }
   });
 
+  replyText.addEventListener("input", () => { replyEditRevision++; });
   tplSel.addEventListener("change", () => {
+    replyEditRevision++;
     const found = savedReplies.find(t => t.templateName && t.templateName === tplSel.value);
     if (found && found.body) replyText.value = found.body;
     paintReplyGuard();
@@ -2334,6 +2352,10 @@
     sendButton.disabled = true;
     sendButton.textContent = "Sending…";
     const sentTemplate = tplSel.value;
+    const sentDraftKey = draftKey(row.id), sentEmail = backend.email;
+    const saved = loadServerDrafts()[sentDraftKey];
+    const sentDraft = saved?.body === body && saved.templateName === sentTemplate ? saved : null;
+    const sentEditRevision = replyEditRevision;
     let retry = replyRetries.get(path);
     if (!retry || retry.body !== body || retry.mode !== mode || retry.templateName !== sentTemplate) {
       const requestId = globalThis.crypto?.randomUUID
@@ -2350,8 +2372,16 @@
         headers: { "Idempotency-Key": requestId },
         body: JSON.stringify({ body, mode, templateName: sentTemplate, requestId })
       });
-      if (opened !== loadedThread || !currentThread(row)) return;
       const outcome = replyOutcome(receipt, row, mode, body);
+      const progressed = outcome && outcome !== "dry_run" && outcome !== "failed";
+      const sameSession = opened.auth.token === backend.token &&
+        opened.auth.url === backend.url && sentEmail === backend.email;
+      if (progressed && sameSession && replyRetries.get(path) === retry) replyRetries.delete(path);
+      const consumed = progressed && sameSession && sentDraft && consumeServerDraft(sentDraftKey, sentDraft);
+      const originalView = opened === loadedThread && currentThread(row);
+      const reopenedView = consumed && !localMode && page.classList.contains("active") &&
+        selected === row.id && sentDraftKey === draftKey(row.id);
+      if (!originalView && !reopenedView) return;
       if (!outcome) {
         paintReplySaveError("Reply outcome unconfirmed. Your draft is still here. Refresh the conversation before trying again.");
         return;
@@ -2362,12 +2392,15 @@
       } else if (outcome === "dry_run") {
         notify("Test reply recorded. No WhatsApp message was sent. Your draft is still here.");
       } else {
-        const userKeptTyping = replyText.value.trim() !== body || tplSel.value !== sentTemplate;
-        if (!userKeptTyping) {
-          saveServerDraft(row.id, "");
+        const unchangedEditor = replyText.value.trim() === body && tplSel.value === sentTemplate &&
+          (originalView ? replyEditRevision === sentEditRevision && (!sentDraft || consumed) :
+            replyEditRevision === replyLoadedRevision);
+        if (unchangedEditor) {
           replyText.value = "";
           if (sentTemplate) tplSel.value = "";
         }
+        // A re-opened editor may still be waiting for its authorized thread read.
+        if (!currentThread(loadedThread?.row)) return;
         notify(receipts[outcome]);
       }
       // Update only the currently open scoped thread, without resetting

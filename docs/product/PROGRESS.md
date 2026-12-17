@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Don’t reopen an already accepted WhatsApp reply as a draft
+
+- [Scoped reply reconciliation](QA-WHATSAPP-REPLY-DRAFT-RECONCILIATION.md): switching workspaces no longer leaves a copy of the accepted reply as a draft; newer drafts and unclear receipts stay intact.
+
 ## Dec 18 — Keep WhatsApp practice out of Contacts
 
 - [Practice-to-Contacts boundary](QA-WHATSAPP-PRACTICE-CONTACTS.md): direct save and bulk sync no longer mix fictional conversations into business Contacts or CSV. Existing Contacts stay; Manual Inbox and authorized shared saves still work in browser fixtures.
