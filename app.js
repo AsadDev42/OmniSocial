@@ -4000,7 +4000,7 @@ async function editPost(id,{fromCsvReview=false}={}){
   document.getElementById("p-media").value=p.media||"";
   if(window.OmniComposerMedia){
     if(Array.isArray(p.media_items)&&p.media_items.length)window.OmniComposerMedia.setItems(p.media_items);
-    else if(p.media)window.OmniComposerMedia.syncSingle(p.media,"Attached media",{inferOriginal:false});
+    else if(p.media)window.OmniComposerMedia.syncSingle(p.media,"Attached media");
     else window.OmniComposerMedia.clear();
   }
   document.getElementById("p-comment").value=p.comment||"";
@@ -9905,12 +9905,15 @@ function importData(input){
     }catch(error){storageError(error);return;}
     const savedState=JSON.stringify(snapshotAll());
     const currentComposer=JSON.stringify(liveDraft);
-    const attachmentCount=restoredPosts.filter(p=>/^data:/.test(p.media||"")).length;
+    const inlineMedia=restoredPosts.filter(p=>/^data:/.test(p.media||""));
+    const mediaPreviews=inlineMedia.filter(p=>p.media_items?.some(item=>item.assetId)).length;
+    const embeddedMedia=inlineMedia.length-mediaPreviews;
     const draftMediaWarning=composerBackupMediaWarning(restoredDraft);
     if(!(await askConfirm("Restore "+categories.join(", ")+"?"
       +(replaced.length?" This replaces "+replaced.join(", ")+".":"")
       +(dropped?" "+plural(dropped,"invalid or duplicate record","invalid or duplicate records")+" will be skipped.":"")
-      +(attachmentCount?" Includes "+plural(attachmentCount,"device attachment","device attachments")+".":"")
+      +(mediaPreviews?" Includes "+plural(mediaPreviews,"saved attachment preview","saved attachment previews")+".":"")
+      +(embeddedMedia?" Includes "+plural(embeddedMedia,"embedded media item","embedded media items")+".":"")
       +((restoredPosts.some(post=>post.media_items?.some(item=>item.assetId))||preferences["sm-media-library"]?.some(item=>item?.assetId))
         ?" Full-resolution files stored on the original device are not included. Only saved previews and links can transfer.":"")
       +draftMediaWarning

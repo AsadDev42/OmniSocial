@@ -440,12 +440,6 @@
     await idbDelete(STORE_BLOBS, assetId);
   }
 
-  async function findAssetByThumbKey(thumbKey) {
-    if (!thumbKey) return null;
-    const all = await idbGetAll(STORE_BLOBS);
-    return all.find(rec => rec && rec.thumbKey === thumbKey) || null;
-  }
-
   function getSavedPostsList() {
     if (typeof posts !== "undefined" && Array.isArray(posts)) return posts;
     try {
@@ -1100,36 +1094,25 @@
     }, stillCurrent);
   }
 
-  async function hydrateSlideBinaries(list) {
+  async function hydrateReferencedOriginals(list) {
+    const scope = personalSyncScope(), epoch = authEpoch, editing = editId, workspace = $("p-workspace")?.value;
+    const current = () => slides === list && scope === personalSyncScope() && epoch === authEpoch &&
+      editing === editId && workspace === $("p-workspace")?.value;
     let changed = false;
-    for (const s of list) {
-      if (!s) continue;
-      if (!s.assetId && s.src && /^data:image\//i.test(s.src)) {
-        const matched = await findAssetByThumbKey(thumbFingerprint(s.src));
-        if (matched) {
-          s.assetId = matched.id;
-          s.kind = matched.kind || s.kind;
-          s.mime = matched.mime || s.mime || "";
-          s.size = Number(matched.size) || s.size || 0;
-          s.width = Number(matched.width) || s.width || 0;
-          s.height = Number(matched.height) || s.height || 0;
-          s.duration = Number(matched.duration) || s.duration || 0;
-          s.storage = matched.storage || s.storage || "idb";
-          if (!s.name || s.name === "Attached media" || s.name === "Media") {
-            s.name = matched.name || s.name;
-          }
-          changed = true;
-        }
-      }
-      if (s.assetId && !s.blobUrl) {
-        const url = await resolveObjectUrl(s.assetId);
-        if (url) {
-          s.blobUrl = url;
-          changed = true;
-        }
-      }
+    for (const item of list.slice()) {
+      if (!current()) return;
+      if (!item.originalCheckPending || !item.assetId) continue;
+      const reference = item.assetId, src = item.src;
+      // A preview or a matching thumbnail is not proof this is the original.
+      const blob = item.kind === "video" ? await readStoredVideo(item) : await readStoredImage(item);
+      if (!current()) return;
+      if (!list.includes(item) || item.assetId !== reference || item.src !== src) continue;
+      item.originalCheckPending = false;
+      item.originalUnavailable = !blob;
+      if (blob) item.blobUrl = registerObjectUrl(reference, blob);
+      changed = true;
     }
-    if (changed) {
+    if (changed && current()) {
       renderCarouselStrip();
       syncAttachedMediaNote();
       void enhancePreviewMedia();
@@ -1243,7 +1226,7 @@
     const current = slides[activeIdx] || slides[0] || null;
 
     if (dlBtn) {
-      dlBtn.hidden = !(current && current.assetId);
+      dlBtn.hidden = !(current?.assetId && !current.originalCheckPending);
     }
     if (!note || !slides.length) return;
 
@@ -1252,9 +1235,10 @@
       const anyLocal = slides.some(s => Boolean(s.assetId) || /^data:/i.test(s.src));
       const totalSize = slides.reduce((sum, s) => sum + (Number(s.size) || 0), 0);
       const missingOriginals = slides.filter(s => s.originalUnavailable).length;
-      const localNote = missingOriginals > 0
-        ? (missingOriginals === 1 ? "1 original file unavailable in this browser" : missingOriginals + " original files unavailable in this browser")
-        : slides.some(s => s.storage === "memory") ? "this tab only" : "saved in this browser";
+      const localNote = slides.some(s => s.originalCheckPending) ? "checking originals in this browser"
+        : missingOriginals > 0
+          ? (missingOriginals === 1 ? "1 original file unavailable in this browser" : missingOriginals + " original files unavailable in this browser")
+          : slides.some(s => s.storage === "memory") ? "this tab only" : "saved in this browser";
       text = slides.length + " slides · Previewing slide " + (activeIdx + 1) +
         (totalSize > 0 ? " · " + formatBytes(totalSize) : "") +
         (anyLocal ? " · " + localNote : "");
@@ -1262,9 +1246,9 @@
       const parts = [current.name];
       if (current.size > 0) parts.push(formatBytes(current.size));
       if (current.kind === "video" && current.duration > 0) parts.push(formatDuration(current.duration));
-      text = parts.join(" · ") + " · " + (current.originalUnavailable
-        ? "original file unavailable in this browser · saved preview only"
-        : storageBadgeText(current.storage));
+      text = parts.join(" · ") + " · " + (current.originalCheckPending ? "checking the original in this browser"
+        : current.originalUnavailable ? "original file unavailable in this browser · saved preview only"
+          : storageBadgeText(current.storage));
     }
 
     if (text && note.textContent !== text) {
@@ -1276,7 +1260,7 @@
     const pvBody = $("pv-body");
     if (!pvBody || !slides.length) return;
     const active = slides[activeIdx] || slides[0];
-    if (!active || !active.assetId || active.originalUnavailable) return;
+    if (!active || !active.assetId || active.originalCheckPending || active.originalUnavailable) return;
     const box = pvBody.querySelector(".pv-media-box");
     if (!box) return;
 
@@ -2313,6 +2297,7 @@
       removeBtn.before(dlBtn);
       dlBtn.addEventListener("click", () => {
         const cur = slides[activeIdx] || slides[0];
+        if (cur?.originalCheckPending) return;
         if (cur?.originalUnavailable)
           return notify("The original file isn't saved in this browser. The saved preview is not the original.");
         if (cur) void downloadFullAsset(cur.assetId, cur.src, cur.name);
@@ -2545,6 +2530,8 @@
         slides[0].thumbSrc = val;
         slides[0].assetId = "";
         slides[0].blobUrl = "";
+        slides[0].originalCheckPending = false;
+        slides[0].originalUnavailable = false;
         slides[0].kind = kindOf(val);
       }
       renderCarouselStrip();
@@ -4809,6 +4796,7 @@
             src: x.src,
             thumbSrc: x.thumbSrc || x.src,
             blobUrl: "",
+            originalCheckPending: Boolean(x.assetId),
             kind: x.kind || kindOf(x.src, x.mime),
             mime: x.mime || "",
             size: Number(x.size) || 0,
@@ -4821,10 +4809,10 @@
       activeIdx = 0;
       renderCarouselStrip();
       syncAttachedMediaNote();
-      void hydrateSlideBinaries(slides);
+      void hydrateReferencedOriginals(slides);
       scheduleGridRefresh();
     },
-    syncSingle: (src, name, {inferOriginal=true}={}) => {
+    syncSingle: (src, name) => {
       draftRestoreGeneration++;
       if (!src) {
         slides = [];
@@ -4846,7 +4834,6 @@
       }
       renderCarouselStrip();
       syncAttachedMediaNote();
-      if (inferOriginal && slides.length) void hydrateSlideBinaries(slides);
       scheduleGridRefresh();
     },
     captureDraftState: () => ({items:slides.map(serializeSlideLight),activeIdx}),

@@ -87,7 +87,7 @@ with sync_playwright() as pw:
   d['settings'].update(backendUrl='https://legacy.invalid',backendEmail='legacy@fixture.invalid')
   upload(p,d);msg=dialog(p,True)
   expect(L('#toast')).to_contain_text('Backup restored')
-  assert all(x in msg for x in ('employee','device attachment','Team post','as drafts','duplicate','current Composer draft'))
+  assert all(x in msg for x in ('employee','embedded media item','Team post','as drafts','duplicate','current Composer draft'))
   rows=get(p,'sm-posts')
   assert len(rows)==2 and len({r['id'] for r in rows})==2
   assert all(not x.get('server_id') and x['status']=='draft' and not x.get('workspace_id') for x in rows)

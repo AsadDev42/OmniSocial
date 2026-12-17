@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Verify the original after reopening a restored post
+
+- [Two-browser backup evidence](QA-BACKUP-SINGLE-IMAGE-PROFILES.md): the restore review identifies saved previews and Compose displays an original only after resolving the exact device reference. A different photo with the same preview or a delayed read after leaving Edit cannot substitute its bytes. This does not add portable original-file backups.
+
 ## Dec 18 — First local backend start
 
 - [Verified startup and restart](QA-FIRST-LOCAL-BACKEND-START.md): revised setup distinguishes an API-only local rehearsal from a hosted planner and keeps SQLite and configuration out of static files. Local signup, owner access, exact draft and Ready state survived restart with publishing off. The release smoke also passed; HTTPS staging and real delivery remain open.
