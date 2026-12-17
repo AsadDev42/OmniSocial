@@ -18,3 +18,7 @@ An authorized editor, admin or owner opens an exact already-existing conversatio
 - Browser tries eligible account, wrong workspace, successful fixture acceptance and uncertain outcome with draft intact. Hosted/live provider remains distinct, authorized test destination only.
 
 Official references: [Messenger Send API](https://developers.facebook.com/docs/messenger-platform/send-messages/), [Conversation](https://developers.facebook.com/docs/graph-api/reference/conversation/), [Conversation Messages](https://developers.facebook.com/docs/graph-api/reference/conversation/messages/).
+
+## Implemented backend slice
+
+With the staging-only server flag on, `POST /api/workspaces/:workspaceId/meta-inbox/accounts/:connectionId/conversations/:threadRef/reply` accepts exactly `{text, request_id}` for an authorized operator. Point-in-time window proof, actor binding, replay and digest-only SQLite attempt storage are covered by a local HTTP suite with synthetic provider responses. Ambiguous or negative external responses are conservatively held until inspected in Messenger; there is no retry job. The connected reader remains read-only in the browser until the reply composer and its recovery interactions are verified. Real Meta access and delivery are not exercised.

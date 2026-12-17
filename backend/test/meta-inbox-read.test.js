@@ -22,7 +22,7 @@ process.env.CORS_ORIGINS = ORIGIN;
 const ACCOUNTS = '/api/workspaces/1/meta-inbox/accounts';
 const THREADS = ACCOUNTS + '/1/conversations';
 
-async function fixture(t, dispatch) {
+async function fixture(t, dispatch, options = {}) {
   const db = openDb(':memory:');
   const key = crypto.randomBytes(32);
   const jwtSecret = crypto.randomBytes(32).toString('hex');
@@ -51,12 +51,12 @@ async function fixture(t, dispatch) {
   add(12, 1, { token: null });
   add(13, 1, { provider: 'instagram-standalone', platform: 'Instagram', page: IG_ACCOUNT, token: IG_TOKEN, scopes: IG_SCOPES, expiry: '2030-12-17T15:43:43Z' });
   const app = createApp(db, {
-    jwtSecret, encryptionKey: key.toString('hex'),
+    jwtSecret, encryptionKey: key.toString('hex'), metaInboxReplyJournalKey: crypto.randomBytes(32).toString('hex'), ...options,
     metaInboxFetch: async (url, init) => {
       const parsed = new URL(url);
       assert.equal(parsed.origin, init.headers.Authorization === 'Bearer ' + IG_TOKEN
         ? 'https://graph.instagram.com' : 'https://graph.facebook.com');
-      assert.equal(init.method, 'GET');
+      if (!options.enableMetaInboxReplies) assert.equal(init.method, 'GET');
       assert.equal(init.redirect, 'error');
       assert.ok(!parsed.searchParams.has('access_token'));
       calls.push({ path: parsed.pathname, params: Object.fromEntries(parsed.searchParams), auth: init.headers.Authorization });
@@ -67,9 +67,9 @@ async function fixture(t, dispatch) {
     const s = app.listen(0, '127.0.0.1', () => resolve(s));
   });
   t.after(async () => { await new Promise(resolve => server.close(resolve)); db.close(); });
-  const request = async (url, { user = 1, method = 'GET', headers = {} } = {}) => {
+  const request = async (url, { user = 1, method = 'GET', headers = {}, body } = {}) => {
     const response = await fetch('http://127.0.0.1:' + server.address().port + url, {
-      method, headers: { ...(user ? { Authorization: 'Bearer ' + signToken({ sub: user }, jwtSecret) } : {}), ...headers },
+      method, ...(body === undefined ? {} : { body: JSON.stringify(body) }), headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(user ? { Authorization: 'Bearer ' + signToken({ sub: user }, jwtSecret) } : {}), ...headers },
     });
     const text = await response.text();
     let json = null;
@@ -327,4 +327,133 @@ test('native Instagram message results must match the exact signed thread and se
   assert.equal(stale.status, 409);
   assert.equal(stale.json.code, 'META_CONNECTION_CHANGED');
   assert.ok(!stale.text.includes('untrusted private text'));
+});
+
+const REPLY_AT = '2026-12-17T14:00:00Z';
+const RECIPIENT = '4411223300';
+const REPLY = { text: 'This is a fictional test.', request_id: 'fictional-editor-request-01' };
+const replyPost = (body = REPLY, options = {}) => ({ method: 'POST', body, ...options });
+
+function replyProvider(state) {
+  return async (url, init, db) => {
+    if (url.pathname.endsWith('/me')) return json({ id: state.pageMismatch ? OTHER_PAGE : PAGE });
+    if (url.pathname.endsWith('/conversations')) {
+      return json({ data: [{ id: 'conv-reply', participants: { data: [{ id: PAGE }, { id: RECIPIENT }] } }] });
+    }
+    if (init.method === 'POST') {
+      state.sends++;
+      assert.equal(url.pathname, '/v21.0/' + PAGE + '/messages');
+      assert.equal(init.headers.Authorization, 'Bearer ' + TOKEN);
+      assert.deepEqual(JSON.parse(init.body), {
+        recipient: { id: RECIPIENT }, messaging_type: 'RESPONSE', message: { text: REPLY.text },
+      });
+      if (state.beforeReceipt) await state.beforeReceipt(db);
+      if (state.timeout) throw new Error('synthetic timeout after handoff');
+      return json({ recipient_id: state.badReceipt ? OTHER_PAGE : RECIPIENT, message_id: 'mid.$synthetic-accepted-id' });
+    }
+    if (url.pathname.endsWith('/conv-reply/messages')) return json({ data: [
+      { id: 'm-out', created_time: '2026-12-17T13:59:00Z', from: { id: PAGE } },
+      { id: 'm-third', created_time: '2026-12-17T13:59:00Z', from: { id: OTHER_PAGE } },
+      { id: 'mid.$m-in', created_time: state.inbound || '2026-12-17T13:00:00Z', from: { id: RECIPIENT } },
+    ] });
+    if (url.pathname.endsWith('/conv-reply')) return json({
+      id: 'conv-reply', ...(state.notOwner ? { is_owner: false } : {}),
+      participants: { data: [{ id: PAGE }, { id: state.badRecipient ? PAGE : RECIPIENT }] },
+    });
+    throw new Error('Unexpected synthetic provider route: ' + url.pathname);
+  };
+}
+
+async function endpoint(request, user = 1) {
+  const result = await request(THREADS, { user });
+  assert.equal(result.status, 200);
+  return THREADS + '/' + result.json.conversations[0].thread_ref + '/reply';
+}
+
+test('Facebook reply is absent by default and validates exact route, workspace, role and content when enabled', async (t) => {
+  const off = { sends: 0 };
+  const { request } = await fixture(t, replyProvider(off));
+  const absent = await request(await endpoint(request), replyPost());
+  assert.ok([404, 405].includes(absent.status));
+  assert.equal(off.sends, 0);
+
+  const on = { sends: 0 };
+  const live = await fixture(t, replyProvider(on), { enableMetaInboxReplies: true, now: () => REPLY_AT });
+  const url = await endpoint(live.request);
+  assert.equal((await live.request(url, { method: 'OPTIONS', user: 0, headers: { Origin: ORIGIN,
+    'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'authorization,content-type' } })).status, 204);
+  assert.equal((await live.request(url, replyPost(REPLY, { user: 0 }))).status, 401);
+  assert.equal((await live.request(url, replyPost(REPLY, { user: 3 }))).status, 403);
+  assert.equal((await live.request(url, replyPost(REPLY, { user: 4 }))).status, 403);
+  assert.equal((await live.request(url, replyPost(REPLY, { user: 2 }))).json.code, 'META_REFERENCE_STALE');
+  assert.equal((await live.request(url.replace('/accounts/1/', '/accounts/2/'), replyPost())).json.code, 'META_REFERENCE_STALE');
+  assert.equal((await live.request(url, replyPost({ ...REPLY, recipient: RECIPIENT }))).status, 400);
+  assert.equal((await live.request(url, replyPost({ ...REPLY, text: 'x'.repeat(2001) }))).status, 400);
+  assert.equal(on.sends, 0);
+  const editorUrl = await endpoint(live.request, 2);
+  const accepted = await live.request(editorUrl, replyPost(REPLY, { user: 2 }));
+  assert.equal(accepted.status, 200);
+  assert.equal(accepted.json.state, 'accepted');
+  assert.equal(accepted.json.delivered, null);
+  assert.ok(!accepted.text.includes(RECIPIENT) && !accepted.text.includes(TOKEN));
+  assert.equal((await live.request(editorUrl, replyPost(REPLY, { user: 2 }))).json.attempt_id, accepted.json.attempt_id);
+  assert.equal((await live.request(editorUrl, replyPost({ ...REPLY, text: 'Different' }, { user: 2 }))).json.code, 'META_REPLY_KEY_REUSED');
+  assert.equal(on.sends, 1);
+});
+
+test('Messenger reply needs exact verified identity and a genuine inbound message inside 24 hours', async (t) => {
+  const state = { sends: 0 };
+  const { request } = await fixture(t, replyProvider(state), { enableMetaInboxReplies: true, now: () => REPLY_AT });
+  const url = await endpoint(request);
+  state.pageMismatch = true;
+  assert.equal((await request(url, replyPost())).json.code, 'META_SETUP_REQUIRED');
+  state.pageMismatch = false;
+  state.notOwner = true;
+  assert.equal((await request(url, replyPost())).json.code, 'META_REPLY_THREAD');
+  state.notOwner = false;
+  state.badRecipient = true;
+  assert.equal((await request(url, replyPost())).json.code, 'META_REPLY_THREAD');
+  state.badRecipient = false;
+  for (const inbound of ['2026-12-16T14:00:00Z', '2026-12-16T13:59:59Z', '2026-12-17T14:00:01Z', 'invalid']) {
+    state.inbound = inbound;
+    assert.equal((await request(url, replyPost())).json.code, 'META_REPLY_WINDOW');
+  }
+  assert.equal(state.sends, 0);
+  state.inbound = '2026-12-16T14:00:00.001Z';
+  assert.equal((await request(url, replyPost())).json.state, 'accepted');
+  assert.equal(state.sends, 1);
+});
+
+for (const failure of ['timeout', 'badReceipt']) {
+  test('Messenger reply holds ' + failure + ' across identical requests from two operators', async (t) => {
+    const state = { sends: 0, [failure]: true };
+    let entered, release;
+    const started = new Promise(resolve => { entered = resolve; });
+    state.beforeReceipt = () => new Promise(resolve => { release = resolve; entered(); });
+    const { request } = await fixture(t, replyProvider(state), { enableMetaInboxReplies: true, now: () => REPLY_AT });
+    const url = await endpoint(request);
+    const editorUrl = await endpoint(request, 2);
+    const pending = request(url, replyPost());
+    await started;
+    try {
+      const second = await request(editorUrl, replyPost({ ...REPLY, request_id: 'second-fixture-request' }, { user: 2 }));
+      assert.equal(second.json.code, 'META_REPLY_HELD');
+    } finally { release(); }
+    const uncertain = await pending;
+    assert.equal(uncertain.status, 202);
+    assert.equal(uncertain.json.state, 'unconfirmed');
+    assert.equal((await request(url, replyPost())).json.attempt_id, uncertain.json.attempt_id);
+    assert.equal(state.sends, 1);
+  });
+}
+
+test('Messenger reply retains the receipt but does not disclose it after membership revocation', async (t) => {
+  const state = { sends: 0, beforeReceipt: db => db.prepare("DELETE FROM workspace_members WHERE workspace_id=1 AND user_id=2").run() };
+  const { request, db } = await fixture(t, replyProvider(state), { enableMetaInboxReplies: true, now: () => REPLY_AT });
+  const url = await endpoint(request, 2);
+  const result = await request(url, replyPost(REPLY, { user: 2 }));
+  assert.equal(result.status, 403);
+  assert.equal(result.json.attempt_id, undefined);
+  assert.equal(db.prepare('SELECT state FROM meta_inbox_reply_attempts').get().state, 'accepted');
+  assert.equal(state.sends, 1);
 });

@@ -3,6 +3,7 @@
 const crypto = require('node:crypto');
 const { decryptToken, encryptToken } = require('./crypto-box');
 const { memberRole, parseExpiry } = require('./connect-team');
+const { createMetaInboxReplyStore } = require('./meta-inbox-reply-store');
 
 const FB_GRAPH = 'https://graph.facebook.com/v21.0/';
 const IG_GRAPH = 'https://graph.instagram.com/v27.0/';
@@ -15,12 +16,15 @@ const PAGE_SCOPES = ['pages_manage_metadata', 'pages_read_engagement', 'pages_me
 const READ_ROLES = ['editor', 'admin', 'owner'];
 const POSITIVE_ID = /^[1-9]\d{0,14}$/;
 const PAGE_ID = /^[1-9]\d{0,79}$/;
+const MESSENGER_MESSAGE_ID = /^[A-Za-z0-9_-][A-Za-z0-9._=$-]{0,239}$/;
 const GRAPH_ID = /^[A-Za-z0-9_-][A-Za-z0-9._=-]{0,239}$/;
 const TOKEN = /^[A-Za-z0-9._~-]{10,2048}$/;
 const CIPHER = /^v1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]+$/;
 const MAX_BYTES = 256 * 1024;
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 25;
+const STANDARD_WINDOW_MS = 24 * 60 * 60 * 1000;
+const INVALID_REPLY = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u;
 const REFERENCE_MS = 15 * 60 * 1000;
 
 function err(status, code, message) {
@@ -91,6 +95,11 @@ function validGraphId(value, token) {
   return typeof value === 'string' && GRAPH_ID.test(value) && !value.includes(token);
 }
 
+// Messenger message IDs are evidence/receipts, never URL path segments.
+function validMessengerMessageId(value, token) {
+  return typeof value === 'string' && MESSENGER_MESSAGE_ID.test(value) && !value.includes(token);
+}
+
 function time(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:?\d{2})$/.test(value)) return null;
   const parsed = new Date(value);
@@ -128,7 +137,7 @@ function correlation(row) {
   ])).digest('hex');
 }
 
-function registerMetaInboxRead(app, db, { requireAuth, resolveWorkspaceFor, encryptionKey, fetchImpl = globalThis.fetch, now = () => new Date() }) {
+function registerMetaInboxRead(app, db, { requireAuth, resolveWorkspaceFor, encryptionKey, fetchImpl = globalThis.fetch, now = () => new Date(), replyKey = null, replyLimit }) {
   const path = '/api/workspaces/:workspaceId/meta-inbox/accounts';
   const refKey = crypto.createHmac('sha256', encryptionKey).update('omnisocial:meta-inbox-read:v1').digest();
   const baseSelect = "SELECT c.*, m.role AS connection_role FROM social_connections c LEFT JOIN workspace_members m ON m.workspace_id=c.workspace_id AND m.user_id=c.connected_by AND m.status='active' WHERE c.workspace_id=? AND c.platform IN ('Facebook Page','Instagram')";
@@ -322,6 +331,107 @@ function registerMetaInboxRead(app, db, { requireAuth, resolveWorkspaceFor, encr
     }];
   }
 
+  if (replyKey) {
+    const journal = createMetaInboxReplyStore(db, { key: replyKey, now: currentTime });
+    const replyPath = path + '/:connectionId/conversations/:threadRef/reply';
+    const sendReply = async (req, res, workspaceId) => {
+      query(req, []);
+      const input = req.body;
+      if (!input || typeof input !== 'object' || Array.isArray(input)
+          || Object.keys(input).length !== 2 || typeof input.text !== 'string'
+          || !input.text.trim() || [...input.text].length > 2000 || !input.text.isWellFormed()
+          || INVALID_REPLY.test(input.text) || typeof input.request_id !== 'string'
+          || !/^[a-zA-Z0-9_-]{16,128}$/.test(input.request_id)) {
+        throw err(400, 'META_REPLY_INPUT', 'Enter up to 2,000 characters and use the original reply request ID.');
+      }
+      const scope = connectionScope(req, workspaceId);
+      if (scope.row.platform !== 'Facebook Page' || scope.row.provider !== 'facebook') {
+        throw err(409, 'META_REPLY_MODE', 'Connected replies are only available for eligible Facebook Pages.');
+      }
+      const thread = unpack(req.params.threadRef, scope, 'open-thread');
+      if (!validGraphId(thread, scope.token)) throw err(400, 'META_REFERENCE_STALE', 'Choose a conversation from this account.');
+      const key = { workspaceId, actorUserId: scope.userId, pageId: scope.row.external_account_id,
+        threadId: thread, text: input.text, idempotencyKey: input.request_id };
+      function outcome(attempt) {
+        recheck(scope);
+        return res.status(attempt.state === 'unconfirmed' ? 202 : 200).json({
+          workspace_id: workspaceId, connection_id: scope.row.id, conversation_id: thread,
+          attempt_id: attempt.id, state: attempt.state, delivered: null,
+        });
+      }
+      function existing(found) {
+        if (found?.kind === 'conflict') throw err(409, 'META_REPLY_KEY_REUSED', 'This request ID belongs to a different reply.');
+        if (found?.kind === 'blocked') throw err(409, 'META_REPLY_HELD', 'An identical reply is unconfirmed. Check Messenger before sending again.');
+        return found?.kind === 'replay' ? outcome(found.attempt) : null;
+      }
+      recheck(scope);
+      const prior = journal.lookup(key);
+      if (prior) return existing(prior);
+      const signal = AbortSignal.timeout(10000);
+      await verifyPage(scope, signal);
+      const identity = await graph(scope, encodeURIComponent(thread), { fields: 'id,participants{id},is_owner' }, signal);
+      const participants = identity?.participants?.data;
+      if (identity?.id !== thread || identity?.is_owner === false || identity?.participants?.paging?.next
+          || !Array.isArray(participants) || participants.length !== 2
+          || participants.filter(p => p?.id === key.pageId).length !== 1) {
+        throw err(409, 'META_REPLY_THREAD', 'Cannot verify the exact Page and recipient for this conversation.');
+      }
+      const recipient = participants.find(p => p?.id !== key.pageId)?.id;
+      if (typeof recipient !== 'string' || !PAGE_ID.test(recipient))
+        throw err(409, 'META_REPLY_THREAD', 'Cannot verify the exact Page-scoped recipient.');
+      const history = await graph(scope, encodeURIComponent(thread) + '/messages', {
+        fields: 'id,created_time,from{id}', limit: DEFAULT_LIMIT,
+      }, signal);
+      if (!Array.isArray(history?.data) || history.data.length > DEFAULT_LIMIT)
+        throw err(502, 'META_RESPONSE_INVALID', 'Messenger did not return a usable recent message page.');
+      const instant = currentTime().getTime();
+      let inbound = -Infinity;
+      for (const message of history.data) {
+        if (message?.from?.id !== recipient || !validMessengerMessageId(message.id, scope.token)) continue;
+        const created = time(message.created_time);
+        if (!created) continue;
+        const day = message.created_time.slice(0, 10);
+        const calendarDay = new Date(day + 'T00:00:00Z');
+        if (!Number.isFinite(calendarDay.getTime()) || calendarDay.toISOString().slice(0, 10) !== day) continue;
+        const stamp = Date.parse(created);
+        if (stamp <= instant && stamp > inbound) inbound = stamp;
+      }
+      function verifyWindow() {
+        const age = currentTime().getTime() - inbound;
+        if (!(age >= 0 && age < STANDARD_WINDOW_MS))
+          throw err(409, 'META_REPLY_WINDOW', 'No verified inbound message is within the 24-hour reply window.');
+      }
+      verifyWindow();
+      recheck(scope);
+      const claim = journal.claim(key);
+      if (claim.kind !== 'claimed') return existing(claim);
+      try {
+        recheck(scope);
+        verifyWindow();
+      } catch (error) {
+        claim.complete({ state: 'rejected' }); // No provider request was started.
+        throw error;
+      }
+      let result = { state: 'unconfirmed' };
+      try {
+        const response = await fetchImpl(FB_GRAPH + key.pageId + '/messages', {
+          method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000),
+          headers: { Authorization: 'Bearer ' + scope.token, Accept: 'application/json', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ recipient: { id: recipient }, messaging_type: 'RESPONSE', message: { text: input.text } }),
+        });
+        const receipt = await jsonCapped(response, 16 * 1024);
+        if (response.ok && !receipt?.error && receipt?.recipient_id === recipient && validMessengerMessageId(receipt?.message_id, scope.token)) {
+          result = { state: 'accepted', providerMessageId: receipt.message_id };
+        }
+        // Any response without exact acceptance remains held; no automatic retry.
+      } catch { /* transport may have failed after handing the message to Meta */ }
+      const attempt = claim.complete(result);
+      return outcome(attempt);
+    };
+    const [authenticate, handler] = respond(sendReply);
+    app.post(replyPath, authenticate, ...(replyLimit ? [replyLimit] : []), handler);
+  }
+
   app.get(path, ...respond((req, res, workspaceId) => {
     query(req, []);
     const rows = getConnections.all(workspaceId);
@@ -389,7 +499,7 @@ function registerMetaInboxRead(app, db, { requireAuth, resolveWorkspaceFor, encr
       fields: 'id,message,created_time,from{id,name}', limit, ...(after ? { after } : {}),
     }, signal);
     const messages = Array.isArray(data?.data) && data.data.length <= limit ? data.data.map(row => {
-      if (!validGraphId(row?.id, scope.token)) return null;
+      if (!validMessengerMessageId(row?.id, scope.token)) return null;
       const sender = validGraphId(row.from?.id, scope.token) ? row.from.id : '';
       return {
         id: row.id, text: cleanText(row.message, 4000, scope.token),

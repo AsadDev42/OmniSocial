@@ -994,6 +994,13 @@ function createApp(db, options = {}) {
   if (nodeEnv === 'production' && new Set(String(secret)).size < 8) {
     throw new Error('Production mein JWT_SECRET random ho, aik hi harf dohrana secret nahi hai');
   }
+  const replyEnv = options.env || process.env;
+  const allowMetaInboxReplies = options.enableMetaInboxReplies === true || replyEnv.OMNI_META_MESSENGER_REPLIES === '1';
+  const rawReplyKey = options.metaInboxReplyJournalKey || replyEnv.OMNI_META_REPLY_JOURNAL_KEY;
+  if (allowMetaInboxReplies && (typeof rawReplyKey !== 'string' || !rawReplyKey.trim())) {
+    throw new Error('OMNI_META_REPLY_JOURNAL_KEY is required for Messenger replies');
+  }
+  const metaInboxReplyJournalKey = allowMetaInboxReplies ? loadKey(rawReplyKey) : null;
   const app = express();
   app.disable('x-powered-by');
   // Default trust proxy band: X-Forwarded-For spoof se rate limit bypass na ho.
@@ -1157,6 +1164,7 @@ function createApp(db, options = {}) {
         [/^\/api\/oauth-apps\/byok$/, ['GET', 'POST']],
         [/^\/api\/workspaces\/[^/]+\/members\/[^/]+$/, ['PUT', 'DELETE']],
         [/^\/api\/workspaces\/[1-9]\d{0,14}\/invitations\/[1-9]\d{0,14}$/, ['DELETE']],
+        ...(allowMetaInboxReplies ? [[/^\/api\/workspaces\/[1-9]\d{0,14}\/meta-inbox\/accounts\/[1-9]\d{0,14}\/conversations\/[A-Za-z0-9._-]{1,1400}\/reply$/, ['POST']]] : []),
         [/^\/api\/workspaces\/[1-9]\d{0,14}\/meta-inbox\/accounts(?:\/[1-9]\d{0,14}\/conversations(?:\/[A-Za-z0-9._-]{1,1400}\/messages)?)?$/, ['GET']],
         [/^\/api\/workspaces\/[1-9]\d{0,14}\/whatsapp\/inbox\/[A-Za-z0-9_-]{1,128}\/(?:assign|takeover|reply)$/, ['POST']],
         [/^\/api\/workspaces\/[^/]+\/audit$/, ['GET']],
@@ -5719,6 +5727,8 @@ function createApp(db, options = {}) {
   app.use('/api/workspaces/:workspaceId/meta-inbox/accounts/:connectionId', rateLimit('meta-inbox-read', 45, 60 * 1000, tokenKey));
   registerMetaInboxRead(app, db, {
     requireAuth, resolveWorkspaceFor, encryptionKey: encKey, fetchImpl: options.metaInboxFetch, now: options.now,
+    replyKey: metaInboxReplyJournalKey,
+    replyLimit: rateLimit('meta-inbox-reply', 12, 60 * 1000, tokenKey),
   });
 
   // 15. Phase 4B: Auto-Plugs, PostPlug & Comment-to-DM Automations

@@ -1902,6 +1902,27 @@ const MIGRATIONS = [
     PRIMARY KEY (workspace_id, origin, installation, kind)
   );
   `,
+  // No cascade from editor or social connection removal: relinking the same
+  // provider Page must not make an uncertain message eligible again.
+  `
+  CREATE TABLE meta_inbox_reply_attempts (
+    id TEXT NOT NULL PRIMARY KEY,
+    workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    actor_user_id INTEGER NOT NULL,
+    key_tag TEXT NOT NULL CHECK (length(key_tag) = 64),
+    request_digest TEXT NOT NULL CHECK (length(request_digest) = 64),
+    intent_digest TEXT NOT NULL CHECK (length(intent_digest) = 64),
+    state TEXT NOT NULL CHECK (state IN ('dispatching','accepted','rejected','unconfirmed')),
+    receipt_digest TEXT CHECK (receipt_digest IS NULL OR length(receipt_digest) = 64),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (workspace_id, actor_user_id, request_digest),
+    CHECK ((state = 'accepted') = (receipt_digest IS NOT NULL))
+  );
+  CREATE UNIQUE INDEX idx_meta_reply_unresolved_intent
+    ON meta_inbox_reply_attempts(workspace_id, intent_digest)
+    WHERE state IN ('dispatching','unconfirmed');
+  `,
 ];
 const THREAD_META_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('whatsapp_thread_meta'));
 const PHASE0_POST_COLS_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('ADD COLUMN platform_meta'));

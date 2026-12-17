@@ -145,3 +145,5 @@ Other workflow acceptance additions: [Planable client approvals](https://help.pl
 ### Connected Inbox follow-through
 
 r219 keeps conversation-list pagination independent from the open thread. Before the fix, loading more conversations while a thread was still loading could leave the thread on “Loading messages…” indefinitely. An existing conversation can also be opened while the next list page loads. Refreshing the full list, switching account/workspace, or leaving Inbox still invalidates the prior thread. Playwright covers both timings at 320, 390, and 1440 pixels against controlled fixtures; the signed-in browser-to-local-API checks cover Facebook Page and native Instagram reads. This is a read-only fix; chunk 20 is still partial, with real provider verification and connected replies outstanding. Branding, CSS and website layout are unchanged.
+
+The next chunk-20 backend slice adds a default-off Facebook Page Messenger reply endpoint and migration 36 for duplicate protection. Test attempts use local HTTP with an injected provider fixture. No browser send control, hosted service enablement, real recipient delivery or Instagram/WhatsApp replies are claimed.
