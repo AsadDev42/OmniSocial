@@ -152,3 +152,18 @@ Official sources: [FeedHive source 1](https://www.feedhive.com/pricing), [FeedHi
 | 10.4 Engagement/reporting | Workspace analytics, supported replies/like/resolve actions; channel capability varies | Local logs are not equivalent to provider action; require status/receipt and separate paid/live restrictions. |
 | 10.5 Brand and links | Tracked short links and custom domain, scoped brand/template controls, white label | Verify domain ownership and tenant isolation, custom domains do not affect default links or redirect other clients. |
 | 10.6 Public developer surface | CLI, REST and MCP differ from publish-now/byte uploads/workspace management | Document exact supported tools, least privilege, permission revoke and disconnected behavior. |
+
+## Chunk 11 — Shared requirements and acceptance crosswalk
+
+The rows below map actionable requirements to one shared home; references can appear in two rows when one competitor operation crosses a product boundary. All ten research chunks are public evidence only. Keep the original 19 requested destinations and Antigravity's added labels, the logo, Calendar, brand work, WhatsApp, local mode and support. Private account usage requires authorization; no QA sends or spend.
+
+| Shared requirement | Build chunks | Evidence row IDs and blueprint extras | Required outcome |
+|---|---|---|---|
+| Connections and account ownership | 14 | B01, B13; 02.1, 02.4; 03.1; 05.1; 06.1; 07.1; 08.1–08.2; 09.6; 10.1; X02/X08 | Catalog and connection controls wired, provider status separate; exact owner/role and safe transfer acceptance. |
+| Inbox, support and automation | 16–21, 27 | B07, B13; 03.5; 04.5; 05.4; 06.5; 08.4; 09.2, 09.4–09.5; 10.3–10.4; X09 | Must: real test account inbound and permitted receipt, or honest manual action. Product support is not social Inbox. |
+| Analytics, reports and audience | 22–23 | B08; 02.6; 03.6; 05.5; 06.3–06.4; 07.4–07.5; 08.6; 09.2; 10.4; X01/X06 | Must: exact account/workspace and sources. Report shares are explicit and scoped. |
+| Compose/media and approval | 24, 26 | B04–B06, B09; 02.3–02.4; 03.2–03.4; 04.1–04.4; 05.2–05.3, 05.5; 07.3; 08.3; 09.1; 10.2; X03–X05, X07 | Existing drafts and approved logos protected; verify media rights, variants, revision-bound team/guest actions. |
+| Queue, schedule and delivery | 25 | B02–B03, B14; 02.2; 03.2; 04.1; 05.2; 06.2; 07.2; 08.3–08.4; 09.1; 10.2–10.3 | Must: no sends from planning, prevent unverified retry, distinguish receipt/manual handoff. |
+| Developer, RSS, growth and site | 27, 30 | B10–B12; 02.5; 03.6; 04.6; 05.6; 06.6; 07.4, 07.6; 08.5–08.6; 09.3–09.6; 10.3, 10.5–10.6; X10 | Wire missing operations without duplicating existing routes. Retiring Buffer Start Page excluded; OmniSocial's own bio/sites are protected. |
+
+**Readiness accounting:** 10/10 documented competitor reviews plus this crosswalk. The 32-chunk plan does not imply the work behind these gates has shipped. Browser-only, local API fixture, hosted service and actual provider receipts are separate evidence. Next: exact runtime baseline before navigation changes.
