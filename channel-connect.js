@@ -4195,7 +4195,7 @@
       liveChannelSummary = chRes.value;
     } else {
       liveChannelSummary = null;
-      liveAnalyticsError = "Could not load channel analytics for this workspace.";
+      liveAnalyticsError = "Could not load channel analytics for this workspace. Choose Reload saved workspace metrics to try again.";
     }
     githubRepos = ghRes.status === "fulfilled" && ghRes.value?.workspace_id === scope.workspace && Array.isArray(ghRes.value.repos)
       ? ghRes.value.repos : [];
@@ -4236,6 +4236,10 @@
     if (!panel) return;
     const scope = analyticsScope();
     resetLiveAnalyticsScope(scope);
+    const exportPeriod = liveAnalyticsPeriod;
+    // Values, deltas and CSV must describe the same exact report during a range change.
+    const report = scope && liveChannelSummary?.workspace_id === scope.workspace &&
+      liveChannelSummary.period === exportPeriod ? liveChannelSummary : null;
     const frag = document.createDocumentFragment();
 
     const head = el("div", "dc-head");
@@ -4266,7 +4270,6 @@
       refBtn.disabled = liveAnalyticsLoading;
       refBtn.addEventListener("click", () => void loadLiveAnalyticsAndGithub());
       headActs.appendChild(refBtn);
-      const report = liveChannelSummary, exportPeriod = liveAnalyticsPeriod;
       const exportBtn = el("button", "ghost small", "Download workspace CSV");
       exportBtn.type = "button";
       exportBtn.disabled = liveAnalyticsLoading || !workspaceCsvData(report, scope, exportPeriod);
@@ -4312,8 +4315,14 @@
       frag.appendChild(err);
     }
 
-    // Live Channel KPI Grid (Honest Metrics Rule: null -> "—")
-    const metrics = liveChannelSummary?.metrics || {};
+    if (liveAnalyticsLoading && !report) {
+      const loading = el("p", "hintline", `Loading ${exportPeriod}-day workspace metrics…`);
+      loading.setAttribute("role", "status");
+      frag.appendChild(loading);
+    }
+
+    // A missing or different-range report cannot supply current values or deltas.
+    const metrics = report?.metrics || {};
     const kpiDefs = [
       ["followers", "Followers"],
       ["impressions", "Impressions"],
@@ -4327,7 +4336,7 @@
       const box = el("div", "la-kpi");
       const mObj = metrics[key];
       box.appendChild(el("span", "la-kpi-lbl", label));
-      box.appendChild(el("span", "la-kpi-val", liveChannelSummary?.display?.[key] || formatHonestNumber(mObj?.current)));
+      box.appendChild(el("span", "la-kpi-val", report?.display?.[key] || formatHonestNumber(mObj?.current)));
       const deltaInfo = formatHonestDelta(mObj);
       const dEl = el("span", "la-delta", deltaInfo.text);
       dEl.dataset.dir = deltaInfo.dir;

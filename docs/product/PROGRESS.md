@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Workspace Analytics uses the selected dates
+
+- [Range test evidence](QA-WORKSPACE-ANALYTICS-PERIOD.md): changing date ranges clears previous-range values while the exact report loads, rejects late responses, and keeps measured zero distinct from missing data. New Personal manual records continue to work without a connection.
+
 ## Dec 18 — Download single-photo originals from Personal Queue
 
 - [Exact original and preview proof](QA-PERSONAL-SINGLE-IMAGE-ORIGINAL.md): a direct or Library photo stays available at original quality after save, edit and reload on the same browser. Missing originals are not confused with a preview. Server downloads warn before replacing those references; JSON and server sync do not carry the original files. Team and provider paths did not change.
