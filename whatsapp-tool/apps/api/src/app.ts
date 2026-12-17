@@ -136,6 +136,7 @@ export function buildApp(deps: AppDeps): BuiltApp {
   // Everything talks to this wrapper so a number connected from Settings goes
   // live without a restart.
   const whatsapp = new SwitchableWhatsAppAdapter(deps.whatsapp);
+  const bootWhatsApp = deps.config.whatsapp.strictWebhookBinding ? { ...deps.config.whatsapp } : undefined;
   const inbox = new InboxService(deps.repos, whatsapp, events);
 
   // Phase 3 store module: catalogue (synced from the store backend), carts,
@@ -291,6 +292,16 @@ export function buildApp(deps: AppDeps): BuiltApp {
   app.use(
     whatsappRouter(whatsapp, inbox, deps.config.isProduction, {
       asyncProcessing: deps.webhookAsyncProcessing ?? deps.config.hardening.webhookAsyncProcessing,
+      strictBinding: bootWhatsApp ? {
+        businessAccountId: bootWhatsApp.businessAccountId,
+        destinationPhoneNumberId: bootWhatsApp.phoneNumberId,
+        isCurrent: () => whatsapp.engine === deps.whatsapp && Boolean(bootWhatsApp.token && bootWhatsApp.appSecret && bootWhatsApp.verifyToken) &&
+          deps.config.whatsapp.businessAccountId === bootWhatsApp.businessAccountId &&
+          deps.config.whatsapp.phoneNumberId === bootWhatsApp.phoneNumberId &&
+          deps.config.whatsapp.token === bootWhatsApp.token &&
+          deps.config.whatsapp.appSecret === bootWhatsApp.appSecret &&
+          deps.config.whatsapp.verifyToken === bootWhatsApp.verifyToken,
+      } : undefined,
     }),
   ); // serves /webhooks/whatsapp
   app.use("/internal/omni-inbox", apiLimiter, omniInboxRouter(deps.repos, process.env, inbox));

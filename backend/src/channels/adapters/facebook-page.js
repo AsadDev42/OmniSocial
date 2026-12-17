@@ -638,6 +638,18 @@ async function postComment(ctx, postId, text) {
   };
 }
 
+// Server-sign-in discovery only: this response includes Page tokens and must never go to the browser.
+async function fetchPages(ctx) {
+  return triggerTool(ctx, 'fetchPages', { limit: 100 });
+}
+
+async function fetchGrantedScopes(ctx) {
+  const res = await safeFbRequest(ctx, { path: '/me/permissions', query: { limit: 100 } });
+  if (!res.ok || !Array.isArray(res.data?.data)) return null;
+  return res.data.data.filter(row => row?.status === 'granted' && typeof row.permission === 'string')
+    .map(row => row.permission);
+}
+
 async function triggerTool(ctx, method, params = {}) {
   if (method === 'fetchPages') {
     const res = await safeFbRequest(ctx, {
@@ -838,6 +850,8 @@ const adapter = Object.freeze({
   publish,
   postComment,
   triggerTool,
+  fetchPages,
+  fetchGrantedScopes,
   fetchAccountAnalytics,
   fetchPostAnalytics,
 });

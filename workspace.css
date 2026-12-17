@@ -783,3 +783,7 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 .meta-inbox-reader .meta-inbox-body > section { margin-block-start:var(--space-4); }
 .meta-inbox-reader .wa-inbox-list, .meta-inbox-reader .wa-inbox-thread { margin-block:var(--space-2); }
 .meta-inbox-reader .wa-inbox-thread p { white-space:pre-wrap; overflow-wrap:anywhere; }
+.facebook-page-chooser > summary { min-block-size:44px; align-content:center; }
+.facebook-page-options { border:0; padding:0; margin-block:var(--space-3); }
+.facebook-page-choice { display:flex; align-items:center; gap:var(--space-2); min-block-size:44px; overflow-wrap:anywhere; }
+.facebook-page-choice input[type=checkbox] { inline-size:auto; flex:none; }

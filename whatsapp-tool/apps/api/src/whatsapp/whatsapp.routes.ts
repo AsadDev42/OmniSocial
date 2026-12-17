@@ -9,6 +9,7 @@
 import { Router } from "express";
 import type { WhatsAppAdapter } from "./whatsapp.adapter";
 import type { InboxService } from "../inbox/inbox.service";
+import { isWhatsAppProviderId, matchesWhatsAppWebhookBinding, type WhatsAppWebhookBinding } from "./webhook-parser";
 
 export interface WhatsappRouterOptions {
   /**
@@ -18,6 +19,8 @@ export interface WhatsappRouterOptions {
    * Defaults to true in production or whenever the live cloud-api adapter is active.
    */
   asyncProcessing?: boolean;
+  /** Env-only exact-account, storage-only staging. Undefined preserves legacy processing. */
+  strictBinding?: WhatsAppWebhookBinding & { isCurrent(): boolean };
 }
 
 export function whatsappRouter(
@@ -27,8 +30,16 @@ export function whatsappRouter(
   options?: WhatsappRouterOptions,
 ): Router {
   const router = Router();
+  const binding = options?.strictBinding;
+  const strictBindingReady = () => !binding || (adapter.name === "cloud-api" &&
+    isWhatsAppProviderId(binding.businessAccountId) && isWhatsAppProviderId(binding.destinationPhoneNumberId) &&
+    binding.isCurrent());
 
   router.get("/webhooks/whatsapp", (req, res) => {
+    if (!strictBindingReady()) {
+      res.status(503).json({ error: { code: "webhook_binding_unavailable", message: "WhatsApp webhook binding is unavailable" } });
+      return;
+    }
     const mode = String(req.query["hub.mode"] ?? "");
     const token = String(req.query["hub.verify_token"] ?? "");
     const challenge = String(req.query["hub.challenge"] ?? "");
@@ -41,21 +52,32 @@ export function whatsappRouter(
   });
 
   router.post("/webhooks/whatsapp", async (req, res) => {
+    if (!strictBindingReady()) {
+      res.status(503).json({ error: { code: "webhook_binding_unavailable", message: "WhatsApp webhook binding is unavailable" } });
+      return;
+    }
     if (isProduction && adapter.name === "stub") {
       res.status(401).json({ error: { code: "bad_signature", message: "WhatsApp Cloud API is not configured" } });
       return;
     }
-    const raw = (req as unknown as { rawBody?: Buffer }).rawBody ?? Buffer.from(JSON.stringify(req.body ?? {}));
-    if (!adapter.verifySignature(raw, req.header("x-hub-signature-256"))) {
+    const rawBody = (req as unknown as { rawBody?: Buffer }).rawBody;
+    const raw = rawBody ?? Buffer.from(JSON.stringify(req.body ?? {}));
+    if ((binding && !Buffer.isBuffer(rawBody)) || !adapter.verifySignature(raw, req.header("x-hub-signature-256"))) {
       res.status(401).json({ error: { code: "bad_signature", message: "Invalid webhook signature" } });
+      return;
+    }
+    // Reject the entire mixed/unknown batch before any handler can persist or
+    // update even the matching entries. Do not echo IDs or retain rejected payloads.
+    if (binding && !matchesWhatsAppWebhookBinding(req.body, binding)) {
+      res.status(403).json({ error: { code: "webhook_binding_mismatch", message: "Webhook account binding did not match" } });
       return;
     }
     try {
       const messages = adapter.parseInbound(req.body);
       const statuses = adapter.parseStatuses(req.body);
-      const deferHook = options?.asyncProcessing ?? (isProduction || adapter.name === "cloud-api");
+      const deferHook = !binding && (options?.asyncProcessing ?? (isProduction || adapter.name === "cloud-api"));
       if (inbox) {
-        for (const event of messages) await inbox.handleInbound(event, { deferHook });
+        for (const event of messages) await inbox.handleInbound(event, { deferHook, ...(binding ? { storeOnly: true } : {}) });
         for (const event of statuses) await inbox.handleStatus(event);
       } else {
         console.log(
@@ -64,7 +86,8 @@ export function whatsappRouter(
       }
       res.status(200).json({ received: true, ...(deferHook && messages.length > 0 ? { async: true } : {}) });
     } catch (err) {
-      console.error(`[whatsapp:${adapter.name}] webhook processing failed`, err);
+      if (binding) console.error("[whatsapp] strict webhook processing failed");
+      else console.error(`[whatsapp:${adapter.name}] webhook processing failed`, err);
       res.status(500).json({ error: { code: "internal", message: "Webhook processing failed" } });
     }
   });

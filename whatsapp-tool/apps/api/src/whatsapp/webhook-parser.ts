@@ -30,9 +30,33 @@ function str(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
+/** The exact account a strict staging deployment expects to receive. */
+export interface WhatsAppWebhookBinding {
+  businessAccountId: string;
+  destinationPhoneNumberId: string;
+}
+
+export function isWhatsAppProviderId(value: unknown): value is string {
+  // Graph identifiers are kept as decimal strings, never rounded JSON numbers.
+  return typeof value === "string" && /^[1-9][0-9]{0,19}$/.test(value);
+}
+
+export function matchesWhatsAppWebhookBinding(payload: unknown, binding: WhatsAppWebhookBinding): boolean {
+  if (!isDict(payload) || payload.object !== "whatsapp_business_account" ||
+      !Array.isArray(payload.entry) || !payload.entry.length) return false;
+  return payload.entry.every(entry => {
+    if (!isDict(entry) || entry.id !== binding.businessAccountId ||
+        !Array.isArray(entry.changes) || !entry.changes.length) return false;
+    return entry.changes.every(change => {
+      if (!isDict(change) || change.field !== "messages" || !isDict(change.value)) return false;
+      const metadata = change.value.metadata;
+      return isDict(metadata) && metadata.phone_number_id === binding.destinationPhoneNumberId;
+    });
+  });
+}
+
 function providerId(value: unknown): string | undefined {
-  // Keep decimal identifiers as strings. Never coerce a rounded JSON number.
-  return typeof value === "string" && /^[1-9][0-9]{0,19}$/.test(value) ? value : undefined;
+  return isWhatsAppProviderId(value) ? value : undefined;
 }
 
 function unixSeconds(value: unknown): number {

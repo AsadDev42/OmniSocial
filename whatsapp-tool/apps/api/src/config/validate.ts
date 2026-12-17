@@ -14,6 +14,7 @@
 // the test fixture store backend, in-memory repositories in production).
 
 import { whatsappConfigured, type AppConfig } from "./env";
+import { isWhatsAppProviderId } from "../whatsapp/webhook-parser";
 
 export interface ConfigValidation {
   errors: string[];
@@ -54,6 +55,10 @@ export function validateConfig(config: AppConfig): ConfigValidation {
       "WHATSAPP_TOKEN and WHATSAPP_PHONE_NUMBER_ID must be set together; " +
         "with only one of them the app cannot connect and would silently use the stub engine",
     );
+  }
+  if (wa.strictWebhookBinding && (!hasToken || !isWhatsAppProviderId(wa.businessAccountId) ||
+      !isWhatsAppProviderId(wa.phoneNumberId))) {
+    errors.push("Strict WhatsApp webhook binding requires a configured token and valid business account and phone-number IDs.");
   }
   if (whatsappConfigured(config)) {
     if (!wa.appSecret) {

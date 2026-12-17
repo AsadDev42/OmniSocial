@@ -121,6 +121,7 @@ function num(value: unknown, label: string, min = 0): number {
 
 export class RuntimeSettingsService {
   private source = { whatsapp: "none" as SettingSource, ai: "none" as SettingSource };
+  private readonly strictWhatsAppBinding: boolean;
   private stored: { whatsapp: StoredWhatsApp | null; ai: StoredAi | null } = { whatsapp: null, ai: null };
   /** What the environment configured at boot: what "disconnect" goes back to. */
   private readonly env: {
@@ -131,6 +132,7 @@ export class RuntimeSettingsService {
 
   constructor(private readonly deps: RuntimeSettingsDeps) {
     const { config } = deps;
+    this.strictWhatsAppBinding = config.whatsapp.strictWebhookBinding === true;
     this.env = {
       whatsapp: { ...config.whatsapp },
       ai: { ...config.ai },
@@ -145,15 +147,17 @@ export class RuntimeSettingsService {
   /** Applies whatever the owner saved from the dashboard. Never throws. */
   async init(): Promise<void> {
     const { repos, config } = this.deps;
-    try {
-      const raw = await repos.aiSettings.get(WHATSAPP_KEY);
-      if (raw) {
-        const saved = JSON.parse(raw) as StoredWhatsApp;
-        this.applyWhatsApp(saved, decryptSecret(saved.tokenEnc, config.jwtSecret), decryptSecret(saved.appSecretEnc, config.jwtSecret));
-        log.info("loaded saved WhatsApp connection", { phoneNumberId: saved.phoneNumberId });
+    if (!this.strictWhatsAppBinding) {
+      try {
+        const raw = await repos.aiSettings.get(WHATSAPP_KEY);
+        if (raw) {
+          const saved = JSON.parse(raw) as StoredWhatsApp;
+          this.applyWhatsApp(saved, decryptSecret(saved.tokenEnc, config.jwtSecret), decryptSecret(saved.appSecretEnc, config.jwtSecret));
+          log.info("loaded saved WhatsApp connection", { phoneNumberId: saved.phoneNumberId });
+        }
+      } catch (err) {
+        log.warn("saved WhatsApp settings unreadable; using the environment", { error: err });
       }
-    } catch (err) {
-      log.warn("saved WhatsApp settings unreadable; using the environment", { error: err });
     }
     try {
       const raw = await repos.aiSettings.get(AI_KEY);
@@ -190,14 +194,14 @@ export class RuntimeSettingsService {
     return {
       mode: whatsappConfigured(this.deps.config) ? "live" : "test",
       source: this.source.whatsapp,
-      phoneNumberId: whatsapp.phoneNumberId,
-      businessAccountId: whatsapp.businessAccountId,
+      phoneNumberId: this.strictWhatsAppBinding ? "" : whatsapp.phoneNumberId,
+      businessAccountId: this.strictWhatsAppBinding ? "" : whatsapp.businessAccountId,
       displayPhoneNumber: stored?.displayPhoneNumber,
       verifiedName: stored?.verifiedName,
       hasToken: Boolean(whatsapp.token),
-      tokenHint: tail(whatsapp.token),
+      tokenHint: this.strictWhatsAppBinding ? undefined : tail(whatsapp.token),
       hasAppSecret: Boolean(whatsapp.appSecret),
-      verifyToken: whatsapp.verifyToken,
+      verifyToken: this.strictWhatsAppBinding ? "" : whatsapp.verifyToken,
       webhookPath: WEBHOOK_PATH,
       connectedAt: stored?.connectedAt,
     };
@@ -223,8 +227,15 @@ export class RuntimeSettingsService {
 
   // ---- WhatsApp --------------------------------------------------------------
 
+  private requireWhatsAppDashboardSettings(): void {
+    if (this.strictWhatsAppBinding) {
+      throw new HttpError("whatsapp_binding_locked", 409, "WhatsApp strict staging settings are managed on the server.");
+    }
+  }
+
   /** Asks Meta whether this token can see this phone number. Nothing is saved. */
   async checkWhatsApp(input: Pick<WhatsAppInput, "token" | "phoneNumberId">): Promise<WhatsAppCheckResult> {
+    this.requireWhatsAppDashboardSettings();
     const { config } = this.deps;
     const token = (input.token ?? "").trim() || config.whatsapp.token;
     const phoneNumberId = (input.phoneNumberId ?? "").trim() || config.whatsapp.phoneNumberId;
@@ -267,6 +278,7 @@ export class RuntimeSettingsService {
 
   /** Checks, saves (encrypted), goes live, and pulls the catalogue from the store. */
   async connectWhatsApp(input: WhatsAppInput): Promise<{ whatsapp: WhatsAppSettingsView; catalogue: CatalogueSyncOutcome }> {
+    this.requireWhatsAppDashboardSettings();
     const { config, repos } = this.deps;
     const token = (input.token ?? "").trim() || config.whatsapp.token;
     const phoneNumberId = (input.phoneNumberId ?? "").trim() || config.whatsapp.phoneNumberId;
@@ -308,6 +320,7 @@ export class RuntimeSettingsService {
 
   /** Forgets the dashboard connection and goes back to the environment (or the test engine). */
   async disconnectWhatsApp(): Promise<WhatsAppSettingsView> {
+    this.requireWhatsAppDashboardSettings();
     const { config, repos, whatsapp } = this.deps;
     await repos.aiSettings.set(WHATSAPP_KEY, "");
     this.stored.whatsapp = null;

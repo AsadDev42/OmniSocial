@@ -979,6 +979,17 @@ async function fetchPostAnalytics(ctx, releaseId) {
   };
 }
 
+async function fetchOAuthIdentity({ accessToken, fetchImpl } = {}) {
+  // Use the existing fixed native Instagram host and Bearer-only transport.
+  const result = await safeIgRequest({ accessToken, fetchImpl }, {
+    method: 'GET', path: '/me', query: { fields: 'id,user_id,username' },
+  });
+  if (!result.ok) return null;
+  const raw = result.data;
+  if (Array.isArray(raw?.data)) return raw.data.length === 1 ? raw.data[0] : null;
+  return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null;
+}
+
 const adapter = Object.freeze({
   id: 'instagram-standalone',
   postizId: 'instagram-standalone',
@@ -999,6 +1010,7 @@ const adapter = Object.freeze({
   requiredScopes: REQUIRED_SCOPES,
   oauthConfig: OAUTH_CONFIG,
   platformMetaSchema: PLATFORM_META_SCHEMA,
+  fetchOAuthIdentity,
   validatePost,
   publish,
   checkPostStatus,

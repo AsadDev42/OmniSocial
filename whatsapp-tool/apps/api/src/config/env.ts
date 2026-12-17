@@ -19,6 +19,8 @@ export interface AppConfig {
     token: string;
     phoneNumberId: string;
     businessAccountId: string;
+    /** Exact-account, environment-locked, record-only staging intake. */
+    strictWebhookBinding?: boolean;
     verifyToken: string;
     appSecret: string;
     /** Meta Graph API version pinned for all Cloud API calls. */
@@ -93,6 +95,10 @@ function read(name: string, fallback = ""): string {
 
 export function loadConfig(): AppConfig {
   const nodeEnv = read("NODE_ENV", "development");
+  const strictWebhookBinding = read("WHATSAPP_STRICT_WEBHOOK_BINDING", "false");
+  if (!["true", "false"].includes(strictWebhookBinding)) {
+    throw new Error("WHATSAPP_STRICT_WEBHOOK_BINDING must be true or false.");
+  }
   return {
     port: Number(read("PORT", "4000")),
     nodeEnv,
@@ -108,6 +114,7 @@ export function loadConfig(): AppConfig {
       token: read("WHATSAPP_TOKEN"),
       phoneNumberId: read("WHATSAPP_PHONE_NUMBER_ID"),
       businessAccountId: read("WHATSAPP_BUSINESS_ACCOUNT_ID"),
+      strictWebhookBinding: strictWebhookBinding === "true",
       verifyToken: read("WHATSAPP_VERIFY_TOKEN"),
       appSecret: read("WHATSAPP_APP_SECRET"),
       graphVersion: read("WHATSAPP_GRAPH_VERSION", "v26.0"),

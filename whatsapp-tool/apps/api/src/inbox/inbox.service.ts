@@ -91,7 +91,7 @@ export class InboxService {
     this.inboundHook = hook;
   }
 
-  async handleInbound(event: InboundMessageEvent, options?: { deferHook?: boolean }): Promise<void> {
+  async handleInbound(event: InboundMessageEvent, options?: { deferHook?: boolean; storeOnly?: boolean }): Promise<void> {
     await this.repos.contacts.upsertByWaId(event.from, event.profileName);
     const conversation = await this.repos.conversations.upsertByWaId(event.from, event.profileName);
 
@@ -130,7 +130,7 @@ export class InboxService {
     // the message is stored and shown, but NO automation runs on it —
     // neither the checkout flow nor the AI assistant may answer.
     const current = updated ?? conversation;
-    if (current.botMuted || !this.inboundHook) {
+    if (options?.storeOnly || current.botMuted || !this.inboundHook) {
       return;
     }
 

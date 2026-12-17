@@ -1,5 +1,10 @@
 # OmniSocial progress
 
+## Dec 17 — Page selection and narrow-screen navigation (r216)
+
+- Exact Facebook Page selection, opt-in Messenger permissions, native Instagram credential identity, and record-only WhatsApp intake were tested with synthetic fixtures. Connected Instagram reading, autonomous WhatsApp rule execution and real Meta authorization are not verified.
+- At narrow widths the toolbar no longer covers Search; desktop and mobile navigation still keep their original actions and routes.
+
 ## Dec 17 — First connected Messenger reader (r215)
 
 - Inbox now has a read-only Page Messenger reader. Synthetic upstream tests reached the actual web app, server, account selector, and conversation rendering without sending. Normal Page OAuth, Instagram, hosted deployment, and real provider authorization are separate remaining gates.

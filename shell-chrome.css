@@ -1208,3 +1208,29 @@ aside.app-sidebar > .sidefoot > .shell-links a:hover {
  .settings-account .row-end3>div{width:100%}
  .settings-account .row-end3 input{width:100%;min-height:44px}
 }
+
+/* Keep a centered search and every action tappable when the toolbar outgrows a row. */
+@media (max-width: 1024px) {
+  header.app-header {
+    grid-template-columns:minmax(0,1fr) minmax(0,220px) minmax(0,1fr);
+    grid-template-rows:44px 44px;
+    gap:4px 8px;
+    block-size:auto;
+    min-block-size:104px;
+    padding-block:6px;
+  }
+  header.app-header .shell-brand-mobile { grid-row:1; }
+  header.app-header #cmd-open { grid-row:1; min-block-size:44px; }
+  .shell-header-actions {
+    grid-column:1 / -1;
+    grid-row:2;
+    justify-self:center;
+    align-self:center;
+  }
+  html { scroll-padding-block-start:112px; }
+}
+@media (max-width: 520px) {
+  header.app-header { grid-template-columns:minmax(0,1fr) minmax(0,144px) minmax(0,1fr); }
+  .shell-popover { inset-block-start:108px; }
+  .shell-notif-list { max-block-size:calc(100dvh - 220px); }
+}

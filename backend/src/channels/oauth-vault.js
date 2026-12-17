@@ -14,6 +14,11 @@
 const crypto = require('node:crypto');
 const { encryptToken, decryptToken, hashState } = require('../crypto-box');
 const { normalizeHandle } = require('../db');
+const { memberRole } = require('../connect-team');
+const facebookPageAdapter = require('./adapters/facebook-page');
+const nativeInstagram = require('./adapters/instagram-standalone');
+const FACEBOOK_PAGE_ID = /^[1-9][0-9]{0,39}$/;
+const MESSENGER_SCOPES = new Set(['pages_messaging', 'pages_manage_metadata']);
 
 const STATE_TTL_MS = 15 * 60 * 1000;            // 15 minutes
 const SELECTION_TTL_MS = 15 * 60 * 1000;        // 15 minutes for multiAdd page picker
@@ -1060,6 +1065,8 @@ function startOAuthFlow(db, {
   targetProvider = null,
   customerId = null,
   returnUrl = '',
+  facebookManagerReturn = false,
+  facebookMessenger = false,
   extraParams = {},
   encryptionKey,
   env = process.env,
@@ -1105,6 +1112,11 @@ function startOAuthFlow(db, {
   const effectiveScopes = parseScopeList(
     scopes || creds.scopesOverride || spec.requiredScopes
   );
+  if (spec.id === 'facebook' && facebookMessenger === true && userId && !clientConnectTokenId) {
+    for (const scope of ['pages_read_engagement', ...MESSENGER_SCOPES]) {
+      if (!effectiveScopes.includes(scope)) effectiveScopes.push(scope);
+    }
+  }
 
   const { codeVerifier, codeChallenge, codeChallengeMethod } = generatePkcePair();
   const state = `omni_st_${crypto.randomBytes(24).toString('base64url')}`;
@@ -1116,6 +1128,7 @@ function startOAuthFlow(db, {
   const meta = {
     ...(customerId ? { customerId: String(customerId) } : {}),
     ...(returnUrl && isSafeRedirectUri(returnUrl) ? { returnUrl } : {}),
+    ...(spec.id === 'facebook' && userId && facebookManagerReturn ? { facebookManagerReturn: true } : {}),
     ...(targetProvider ? { targetProvider: normalizeOAuthProvider(targetProvider) || targetProvider } : {}),
   };
 
@@ -1297,6 +1310,7 @@ async function exchangeOAuthCode({
   }
 
   const raw = await readJsonCapped(res);
+  if (spec.id === 'instagram-standalone') return normalizeInstagramLoginExchange(res, raw);
   // TikTok Business wraps token payload under `data`
   const payload = raw && typeof raw.data === 'object' && raw.data && raw.data.access_token ? raw.data : raw;
   if (!res.ok || !payload || typeof payload.access_token !== 'string' || !payload.access_token.trim()) {
@@ -1331,6 +1345,88 @@ async function exchangeOAuthCode({
   };
 }
 
+function instagramNumericId(value) {
+  const text = typeof value === 'string' ? value : Number.isSafeInteger(value) ? String(value) : '';
+  return /^[1-9][0-9]{0,79}$/.test(text) ? text : '';
+}
+
+function normalizeInstagramLoginExchange(res, raw) {
+  // Meta documents a one-row data array; valid flat exchanges are kept for older clients.
+  const entry = Array.isArray(raw?.data) ? (raw.data.length === 1 ? raw.data[0] : null) : raw;
+  const accessToken = typeof entry?.access_token === 'string' ? entry.access_token.trim() : '';
+  const appScopedId = instagramNumericId(entry?.user_id);
+  if (!res.ok || raw?.error || entry?.error || !appScopedId || !accessToken || accessToken.length > MAX_TOKEN_LENGTH
+      || CONTROL_CHARS_RE.test(accessToken) || /\s/.test(accessToken)) {
+    throw makeError('Instagram Login did not return one valid account credential. Reconnect using Instagram Login.', {
+      status: 502, code: 'IG_LOGIN_RESPONSE_INVALID',
+    });
+  }
+  // An omitted grant means unknown permissions. Do not ever infer the requested set.
+  const scope = parseScopeList(entry.permissions ?? entry.scope ?? entry.scopes)
+    .filter(item => /^instagram_business_[a-z_]+$/.test(item)).join(' ');
+  if (!parseScopeList(scope).includes('instagram_business_basic')) {
+    throw makeError('Instagram did not grant basic account access. Reconnect and grant the requested account permission.', {
+      status: 409, code: 'IG_LOGIN_GRANT_REQUIRED',
+    });
+  }
+  const seconds = Number(entry.expires_in);
+  return {
+    accessToken, appScopedId, scope,
+    expires_in: Number.isInteger(seconds) && seconds > 0 ? Math.min(3600, seconds) : 3600,
+    refreshToken: null, token_expires_at: null, pages: null,
+  };
+}
+
+function assertInstagramLoginManager(db, stateRow) {
+  // Public client links use separate bounded grant logic and do not appoint
+  // their client as a workspace manager or an inbox-enabled credential owner.
+  if (stateRow.user_id === null) return;
+  const member = db.prepare("SELECT role FROM workspace_members WHERE workspace_id=? AND user_id=? AND status='active'")
+    .get(stateRow.workspace_id, stateRow.user_id);
+  if (!['owner', 'admin'].includes(member?.role)) {
+    throw makeError('Your workspace access changed. Start Instagram Login from an owner or admin session.', {
+      status: 403, code: 'IG_LOGIN_ACCESS_CHANGED',
+    });
+  }
+}
+
+async function normalizeInstagramLoginAccount(db, stateRow, exchanged, fetchImpl) {
+  assertInstagramLoginManager(db, stateRow);
+  const identity = await nativeInstagram.fetchOAuthIdentity({ accessToken: exchanged.accessToken, fetchImpl });
+  assertInstagramLoginManager(db, stateRow);
+  const professionalId = instagramNumericId(identity?.user_id);
+  const appScopedId = instagramNumericId(identity?.id);
+  const handle = String(identity?.username || '');
+  if (!professionalId || appScopedId !== exchanged.appScopedId || !/^[A-Za-z0-9._]{1,30}$/.test(handle)) {
+    throw makeError('Instagram could not verify the professional account that granted access. Reconnect the correct account.', {
+      status: 409, code: 'IG_LOGIN_IDENTITY_MISMATCH',
+    });
+  }
+  // The same account may have an older app-scoped ID in the vault. It is
+  // safe to normalize only if that ID matches the provider-verified subject.
+  const rows = db.prepare("SELECT * FROM social_connections WHERE workspace_id=? AND platform='Instagram'")
+    .all(stateRow.workspace_id);
+  const matches = rows.filter(row => [professionalId, appScopedId].includes(row.external_account_id)
+    || normalizeHandle(row.handle) === normalizeHandle(handle));
+  const existing = stateRow.reconnect_connection_id
+    ? rows.find(row => row.id === stateRow.reconnect_connection_id)
+    : matches[0];
+  const explicitSameAccountMigration = existing?.provider === 'instagram'
+    && stateRow.reconnect_connection_id === existing.id
+    && stateRow.meta?.targetProvider === 'instagram-standalone'
+    && existing.external_account_id === professionalId;
+  if ((stateRow.meta?.targetProvider && stateRow.meta.targetProvider !== 'instagram-standalone')
+      || matches.length > 1 || (stateRow.reconnect_connection_id && !existing)
+      || (existing && ((existing.provider !== 'instagram-standalone' && !explicitSameAccountMigration)
+        || ![professionalId, appScopedId].includes(existing.external_account_id)
+        || matches.some(row => row.id !== existing.id)))) {
+    throw makeError('This Instagram authorization does not match the connection you selected. Keep the other login mode separate and reconnect the correct account.', {
+      status: 409, code: 'IG_LOGIN_CONNECTION_MISMATCH',
+    });
+  }
+  return { existingId: existing?.id || null, account: { externalAccountId: professionalId, handle, customName: null } };
+}
+
 function storePendingPageSelection(db, {
   workspaceId,
   userId,
@@ -1338,6 +1434,7 @@ function storePendingPageSelection(db, {
   tokenData,
   pages,
   customerId,
+  clientConnectTokenId,
   encryptionKey,
   now,
 }) {
@@ -1351,7 +1448,7 @@ function storePendingPageSelection(db, {
   const encryptedSession = encryptToken(JSON.stringify({
     accessToken: tokenData.accessToken,
     refreshToken: tokenData.refreshToken,
-    tokenExpiresAt: computeTokenExpiresAt(tokenData, nowDt),
+    tokenExpiresAt: provider === 'facebook' ? tokenData.tokenExpiresAt : computeTokenExpiresAt(tokenData, nowDt),
     scopes: tokenData.grantedScopesStr || '',
     pages: pages || [],
   }), encryptionKey);
@@ -1373,7 +1470,8 @@ function storePendingPageSelection(db, {
     'page_selection',
     'internal://multi-add',
     tokenData.grantedScopesStr || '',
-    JSON.stringify({ kind: 'page_selection', customerId: customerId || null }),
+    JSON.stringify({ kind: 'page_selection', customerId: customerId || null,
+      ...(provider === 'facebook' && clientConnectTokenId ? { facebookClientSelection: true } : {}) }),
     toIsoUtc(expDt),
     toIsoUtc(nowDt)
   );
@@ -1381,7 +1479,10 @@ function storePendingPageSelection(db, {
   return { selectionToken: selToken, expiresAt: toIsoUtc(expDt) };
 }
 
-function consumePendingPageSelection(db, rawSelectionToken, { expectedWorkspaceId = null, expectedProvider = '', encryptionKey, now } = {}) {
+function readPendingPageSelection(db, rawSelectionToken, {
+  expectedWorkspaceId = null, expectedProvider = '', facebookActorId = null, encryptionKey, now,
+  preview = false,
+} = {}) {
   const token = typeof rawSelectionToken === 'string' ? rawSelectionToken.trim() : '';
   if (!token) return null;
   const row = db.prepare('SELECT * FROM oauth_pkce_states WHERE state_hash = ?').get(hashState(token));
@@ -1404,10 +1505,24 @@ function consumePendingPageSelection(db, rawSelectionToken, { expectedWorkspaceI
       throw makeError('Page selection token provider mismatch.', { status: 400, code: 'PROVIDER_MISMATCH' });
     }
   }
-  const upd = db.prepare('UPDATE oauth_pkce_states SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL')
-    .run(toIsoUtc(nowDt), row.id);
-  if (upd.changes !== 1) {
-    throw makeError('Page selection token has already been used.', { status: 409, code: 'SELECTION_TOKEN_REPLAYED' });
+  if (row.provider === 'facebook') {
+    if (!/^omni_sel_[A-Za-z0-9_-]{32}$/.test(token)) {
+      throw makeError('Invalid page selection token.', { status: 400, code: 'SELECTION_TOKEN_INVALID' });
+    }
+    const role = facebookActorId ? memberRole(db, row.workspace_id, facebookActorId) : null;
+    if (row.user_id ? row.user_id !== facebookActorId || !['owner', 'admin'].includes(role) :
+      preview || !parseJsonSafe(row.meta_json, {}).facebookClientSelection) {
+      throw makeError('Complete Facebook Page selection with the same authorized workspace administrator.', {
+        status: 403, code: 'FACEBOOK_SELECTION_ACTOR_MISMATCH',
+      });
+    }
+  }
+  if (!preview) {
+    const upd = db.prepare('UPDATE oauth_pkce_states SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL')
+      .run(toIsoUtc(nowDt), row.id);
+    if (upd.changes !== 1) {
+      throw makeError('Page selection token has already been used.', { status: 409, code: 'SELECTION_TOKEN_REPLAYED' });
+    }
   }
   const plain = decryptToken(row.code_verifier_enc, encryptionKey);
   if (!plain) {
@@ -1417,9 +1532,79 @@ function consumePendingPageSelection(db, rawSelectionToken, { expectedWorkspaceI
     workspaceId: row.workspace_id,
     userId: row.user_id,
     provider: row.provider,
+    expiresAt: row.expires_at,
     meta: parseJsonSafe(row.meta_json, {}),
     session: parseJsonSafe(plain, {}),
   };
+}
+
+function consumePendingPageSelection(db, rawSelectionToken, options) {
+  return readPendingPageSelection(db, rawSelectionToken, { ...options, preview: false });
+}
+
+function previewFacebookPageSelection(db, rawSelectionToken, options) {
+  if (typeof rawSelectionToken !== 'string' || !/^omni_sel_[A-Za-z0-9_-]{32}$/.test(rawSelectionToken.trim())) {
+    throw makeError('Invalid page selection token.', { status: 400, code: 'SELECTION_TOKEN_INVALID' });
+  }
+  const pending = readPendingPageSelection(db, rawSelectionToken, {
+    ...options, expectedProvider: 'facebook', preview: true,
+  });
+  return {
+    ok: true, provider: 'facebook', selection_expires_at: pending.expiresAt,
+    pages: (Array.isArray(pending.session.pages) ? pending.session.pages : []).map(p => ({
+      external_account_id: p.external_account_id, handle: p.handle, name: p.name, platform: 'Facebook Page',
+    })),
+  };
+}
+
+// Facebook Login returns a user token. Only /me/accounts supplies Page tokens.
+async function discoverExactFacebookPages(db, spec, stateRow, exchanged, fetchImpl) {
+  const adapter = typeof spec.adapter?.fetchPages === 'function' ? spec.adapter : facebookPageAdapter;
+  const ctx = { accessToken: exchanged.accessToken, fetchImpl };
+  const requested = parseScopeList(stateRow.requested_scopes);
+  const reported = parseScopeList(exchanged.scope);
+  const granted = reported.length ? reported :
+    typeof adapter.fetchGrantedScopes === 'function' ? await adapter.fetchGrantedScopes(ctx) : null;
+  const grantSet = new Set(Array.isArray(granted) ? granted : []);
+  const approved = requested.filter(scope => grantSet.has(scope));
+  const result = await adapter.fetchPages(ctx);
+  if (!result?.ok || !Array.isArray(result.items)) {
+    throw makeError('Could not load Facebook Pages. Check the app permissions and reconnect.', {
+      status: 502, code: 'FACEBOOK_PAGE_DISCOVERY_FAILED',
+    });
+  }
+  const rows = db.prepare(`SELECT provider, handle, external_account_id FROM social_connections
+    WHERE workspace_id = ? AND platform = 'Facebook Page'`).all(stateRow.workspace_id);
+  const byId = new Map();
+  for (const page of result.items.slice(0, 100)) {
+    const id = typeof page?.id === 'string' ? page.id : '';
+    const token = typeof page?.pageAccessToken === 'string' ? page.pageAccessToken.trim() : '';
+    if (!FACEBOOK_PAGE_ID.test(id) || !token || token.length > MAX_TOKEN_LENGTH ||
+        CONTROL_CHARS_RE.test(token) || token === exchanged.accessToken) continue;
+    if (byId.has(id)) {
+      if (byId.get(id)?.access_token !== token) byId.set(id, null);
+      continue;
+    }
+    const existing = rows.find(row => normalizeOAuthProvider(row.provider) === 'facebook' && row.external_account_id === id);
+    const name = typeof page.name === 'string' && !CONTROL_CHARS_RE.test(page.name) ? page.name.trim().slice(0, 120) : '';
+    const tasks = new Set(Array.isArray(page.tasks) ? page.tasks : []);
+    const canMessage = !stateRow.client_connect_token_id && (tasks.has('MESSAGING') || tasks.has('MODERATE'));
+    byId.set(id, {
+      external_account_id: id,
+      handle: existing?.handle || `facebook_${id}`,
+      name: name || `Facebook Page ${id}`,
+      platform: 'Facebook Page',
+      access_token: token,
+      scopes: approved.filter(scope => canMessage || !MESSENGER_SCOPES.has(scope)).join(' '),
+    });
+  }
+  const pages = [...byId.values()].filter(Boolean);
+  if (!pages.length) {
+    throw makeError('Meta did not return a selectable Page with a Page token. Allow access to a Facebook Page and reconnect.', {
+      status: 409, code: 'FACEBOOK_PAGE_ACCESS_REQUIRED',
+    });
+  }
+  return { pages, approved };
 }
 
 async function completeOAuthCallback(db, {
@@ -1471,6 +1656,13 @@ async function completeOAuthCallback(db, {
     });
   }
 
+  if (spec.id === 'instagram-standalone') {
+    assertInstagramLoginManager(db, stateRow);
+  } else if (stateRow.meta?.targetProvider === 'instagram-standalone') {
+    throw makeError('Start with native Instagram Login to obtain credentials for this connection mode.', {
+      status: 409, code: 'IG_LOGIN_CONNECTION_MISMATCH',
+    });
+  }
   const exchanged = await exchangeOAuthCode({
     spec,
     creds,
@@ -1480,24 +1672,68 @@ async function completeOAuthCallback(db, {
     fetchImpl,
   });
 
-  const grantedScopes = parseScopeList(exchanged.scope || stateRow.requested_scopes);
+  let facebook = null;
+  if (spec.id === 'facebook') {
+    facebook = await discoverExactFacebookPages(db, spec, stateRow, exchanged, fetchImpl);
+    if (!stateRow.client_connect_token_id &&
+        !['owner', 'admin'].includes(memberRole(db, stateRow.workspace_id, stateRow.user_id))) {
+      throw makeError('You no longer have permission to connect this Facebook Page.', {
+        status: 403, code: 'FACEBOOK_CONNECTION_FORBIDDEN',
+      });
+    }
+  }
+  let reconnectConnectionId = stateRow.reconnect_connection_id;
+  if (spec.id === 'instagram-standalone') {
+    const normalized = await normalizeInstagramLoginAccount(db, stateRow, exchanged, fetchImpl);
+    reconnectConnectionId = normalized.existingId;
+    exchanged.account = normalized.account;
+  }
+  const grantedScopes = facebook ? facebook.approved : parseScopeList(spec.id === 'instagram-standalone'
+    ? exchanged.scope : exchanged.scope || stateRow.requested_scopes);
   const grantedScopesStr = grantedScopes.join(' ');
   const scopeReport = computeMissingScopes(grantedScopes, spec.requiredScopes, spec.scopeFeatures);
-  const tokenExpiresAt = computeTokenExpiresAt(exchanged, nowDt);
+  const tokenExpiresAt = computeTokenExpiresAt(facebook
+    ? { expires_in: exchanged.expiresIn, token_expires_at: exchanged.tokenExpiresAt }
+    : exchanged, nowDt);
   const customerId = stateRow.meta?.customerId || null;
+  const facebookManagerReturnUrl = facebook && stateRow.meta?.facebookManagerReturn === true ? stateRow.meta.returnUrl : null;
 
   // Case A: Reconnect or in-place migration of an existing connection (preserves connection ID & post history)
-  if (stateRow.reconnect_connection_id) {
+  if (reconnectConnectionId) {
     const targetProv = stateRow.meta?.targetProvider || spec.id;
     const targetSpec = getProviderSpec(targetProv, { adapters }) || spec;
     const existing = db.prepare(
       'SELECT * FROM social_connections WHERE id = ? AND workspace_id = ?'
-    ).get(stateRow.reconnect_connection_id, stateRow.workspace_id);
+    ).get(reconnectConnectionId, stateRow.workspace_id);
     if (!existing) {
       throw makeError('Connection targeted for reconnect no longer exists.', {
         status: 404,
         code: 'CONNECTION_NOT_FOUND',
       });
+    }
+    if (facebook) {
+      const page = facebook.pages.find(p => p.external_account_id === existing.external_account_id);
+      if (!page || existing.platform !== 'Facebook Page' || normalizeOAuthProvider(existing.provider) !== 'facebook' ||
+          targetSpec.id !== 'facebook') {
+        throw makeError('Authorize the same Facebook Page to reconnect it. The existing connection was not changed.', {
+          status: 409, code: 'FACEBOOK_PAGE_RECONNECT_MISMATCH',
+        });
+      }
+      const nowSql = toSqliteUtc(nowDt);
+      db.prepare(`UPDATE social_connections
+        SET status='connected', access_token_enc=?, refresh_token_enc=NULL, token_expires_at=?, scopes=?,
+            connected_at=?, last_checked_at=?, last_refreshed_at=?, updated_at=?
+        WHERE id=? AND workspace_id=?`)
+        .run(encryptToken(page.access_token, encryptionKey), tokenExpiresAt, page.scopes,
+          nowSql, nowSql, nowSql, nowSql, existing.id, stateRow.workspace_id);
+      writeAudit(db, stateRow.workspace_id, stateRow.user_id, 'oauth.reconnected', `facebook ${existing.handle}`);
+      return {
+        ok: true, provider: 'facebook', platform: spec.platform, reconnected: true, migrated: false,
+        connection: sanitizeConnectionRow(db.prepare('SELECT * FROM social_connections WHERE id = ?').get(existing.id)),
+        scope_check: computeMissingScopes(page.scopes, spec.requiredScopes, spec.scopeFeatures),
+        return_url: stateRow.meta?.returnUrl || null,
+        facebook_manager_return_url: facebookManagerReturnUrl,
+      };
     }
     const migration = existing.provider !== targetSpec.id
       ? migrateProviderInPlace(db, stateRow.workspace_id, existing.id, targetSpec.id, {
@@ -1555,6 +1791,10 @@ async function completeOAuthCallback(db, {
       existing.id,
       stateRow.workspace_id
     );
+    if (spec.id === 'instagram-standalone') {
+      db.prepare('UPDATE social_connections SET connected_by=COALESCE(?,connected_by), refresh_token_enc=NULL WHERE id=? AND workspace_id=?')
+        .run(stateRow.user_id, existing.id, stateRow.workspace_id);
+    }
     writeAudit(db, stateRow.workspace_id, stateRow.user_id, 'oauth.reconnected', `${spec.id} ${existing.handle}`);
     const updated = db.prepare('SELECT * FROM social_connections WHERE id = ?').get(existing.id);
     return {
@@ -1570,7 +1810,7 @@ async function completeOAuthCallback(db, {
   }
 
   // Case B: multiAdd provider returning candidate pages/accounts/locations for batch selection
-  let candidatePages = exchanged.pages;
+  let candidatePages = facebook ? facebook.pages : exchanged.pages;
   if (!candidatePages && spec.multiAdd && spec.adapter) {
     const discoverFn = spec.adapter.fetchPages
       || spec.adapter.fetchOrganizations
@@ -1589,9 +1829,10 @@ async function completeOAuthCallback(db, {
       workspaceId: stateRow.workspace_id,
       userId: stateRow.user_id,
       provider: spec.id,
-      tokenData: { ...exchanged, grantedScopesStr },
+      tokenData: facebook ? { tokenExpiresAt, grantedScopesStr } : { ...exchanged, grantedScopesStr },
       pages: candidatePages,
       customerId,
+      clientConnectTokenId: stateRow.client_connect_token_id,
       encryptionKey,
       now: nowDt,
     });
@@ -1612,6 +1853,7 @@ async function completeOAuthCallback(db, {
       pages: publicPages,
       scope_check: scopeReport,
       return_url: stateRow.meta?.returnUrl || null,
+      ...(facebookManagerReturnUrl ? { facebook_manager_return_url: facebookManagerReturnUrl } : {}),
     };
   }
 
@@ -1678,6 +1920,7 @@ function saveProviderPages(db, workspaceId, provider, pages, opts = {}) {
   }
 
   const encryptionKey = opts.encryptionKey || null;
+  const exactFacebookPages = spec.id === 'facebook' && opts.exactFacebookPages === true;
   const userId = opts.userId ?? null;
   const defaultCustomerId = opts.customerId ?? null;
   const defaultScopes = parseScopeList(opts.scopes || '').join(' ');
@@ -1751,6 +1994,7 @@ function saveProviderPages(db, workspaceId, provider, pages, opts = {}) {
 
     const findExisting = (item) => existingRows.find((r) => {
       if (r.platform !== item.platform) return false;
+      if (exactFacebookPages) return normalizeOAuthProvider(r.provider) === 'facebook' && r.external_account_id === item.extId;
       if (item.extId && r.external_account_id && r.external_account_id === item.extId) return true;
       return normalizeHandle(r.handle) === item.handleNorm;
     });
@@ -1798,9 +2042,9 @@ function saveProviderPages(db, workspaceId, provider, pages, opts = {}) {
                status = 'connected',
                disabled = 0,
                access_token_enc = COALESCE(?, access_token_enc),
-               refresh_token_enc = COALESCE(?, refresh_token_enc),
-               token_expires_at = COALESCE(?, token_expires_at),
-               scopes = CASE WHEN ? != '' THEN ? ELSE scopes END,
+               refresh_token_enc = CASE WHEN ${exactFacebookPages ? 1 : 0} THEN NULL ELSE COALESCE(?, refresh_token_enc) END,
+               token_expires_at = CASE WHEN ${exactFacebookPages ? 1 : 0} THEN ? ELSE COALESCE(?, token_expires_at) END,
+               scopes = CASE WHEN ${exactFacebookPages ? 1 : 0} OR ? != '' THEN ? ELSE scopes END,
                connected_by = COALESCE(?, connected_by),
                connected_at = ?,
                last_checked_at = ?,
@@ -1816,6 +2060,7 @@ function saveProviderPages(db, workspaceId, provider, pages, opts = {}) {
           JSON.stringify(mergedExtra),
           accessEnc,
           refreshEnc,
+          item.tokenExpiresAt,
           item.tokenExpiresAt,
           item.scopes,
           item.scopes,
@@ -2962,6 +3207,7 @@ module.exports = {
   consumeOAuthState,
   completeOAuthCallback,
   consumePendingPageSelection,
+  previewFacebookPageSelection,
   saveProviderPages,
   createClientConnectLink,
   inspectClientConnectLink,

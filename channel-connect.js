@@ -2346,6 +2346,8 @@
   let oauthPanelError = "";
   let oauthPanelBusy = false;
   let pendingOAuthStart = null; // memory-only, cleared on pagehide
+  let facebookSelection = null; // one-time handle in memory, never in browser storage
+  let facebookCallbackToken = "";
   let clientConnectLinks = [];
   let latestCreatedConnectLink = null; // memory-only, cleared on pagehide
   let scopeCheckByConnId = new Map();
@@ -2575,6 +2577,178 @@
     panel.replaceChildren(frag);
   }
 
+  const validFacebookSelectionToken = value => /^omni_sel_[A-Za-z0-9_-]{32}$/.test(value);
+  function takeFacebookSelection() {
+    const url = new URL(location.href);
+    const args = url.hash.startsWith("#connect?") ? new URLSearchParams(url.hash.slice(9)) : url.searchParams;
+    const provider = args.get("connected") || "";
+    if (!["facebook", "facebook_page", "facebook-page"].includes(provider)) return "";
+    if (args === url.searchParams && !args.has("selection_token")) return "";
+    const token = args.get("selection_token") || "";
+    if (args !== url.searchParams) url.hash = "#connect";
+    else { args.delete("selection_token"); args.delete("connected"); }
+    history.replaceState(history.state, "", url);
+    return validFacebookSelectionToken(token) ? token : "";
+  }
+  // Remove OAuth callback credentials from the browser URL before normal routing.
+  facebookCallbackToken = takeFacebookSelection();
+  function facebookManagerReturnUrl(provider) {
+    if (!["facebook","facebook_page","facebook-page"].includes(provider)) return {};
+    const here = new URL(location.pathname, location.origin);
+    here.hash = "#connect";
+    return {return_url:here.href};
+  }
+
+  function buildFacebookPageChooser(canManage) {
+    const root = el("details", "composer-tools facebook-page-chooser");
+    root.append(el("summary", "", "Choose Facebook Pages"));
+    const ctx = () => ({ workspace: activeWorkspaceId(), base: safeServerBaseUrl(), token: hooks?.getBackend?.()?.token || "" });
+    const initial = ctx();
+    const same = (a,b) => Boolean(a && b && a.workspace === b.workspace && a.base === b.base && a.token === b.token);
+    const callbackToken = canManage && initial.workspace && initial.token ? facebookCallbackToken : "";
+    if (callbackToken) facebookCallbackToken = "";
+    if (facebookSelection && !same(facebookSelection.scope, initial)) facebookSelection = null;
+    if (callbackToken && canManage && initial.workspace && initial.token)
+      facebookSelection = { scope: initial, value:callbackToken, pages:[], selected:new Set(), busy:false, autoPreview:true };
+    const inputId = "oa-facebook-selection-token";
+    const manual = el("div", "field");
+    const label = el("label", "flabel", "One-time selection code");
+    label.htmlFor = inputId;
+    const input = el("input");
+    input.type = "password"; input.id = inputId; input.autocomplete = "off";
+    input.placeholder = "From the Facebook authorization result";
+    manual.append(label,input);
+    const description = el("p", "hintline", "Choose only the Pages you mean to connect. Messenger also needs permission from Meta.");
+    const status = el("p", "hintline");
+    status.setAttribute("role", "status");
+    const fieldset = el("fieldset", "facebook-page-options");
+    fieldset.append(el("legend", "", "Available Pages"));
+    const get = el("button", "ghost small", "Load available Pages");
+    get.type = "button";
+    const save = el("button", "btn small", "Connect selected Pages");
+    save.type = "button";
+    const cancel = el("button", "plain", "Cancel Page selection");
+    cancel.type = "button";
+    root.append(description,manual,fieldset,status,get,save,cancel);
+    if (facebookSelection) root.open = true;
+    let selection = facebookSelection;
+    function hasScope() {
+      return Boolean(canManage && canManageConnections() && initial.workspace && initial.token && same(initial,ctx()));
+    }
+    function active(target) {
+      return hasScope() && selection === target && facebookSelection === target;
+    }
+    function refreshChoice() {
+      const count = selection?.selected.size || 0;
+      manual.hidden = Boolean(selection?.value);
+      get.hidden = Boolean(selection?.pages.length);
+      get.disabled = !hasScope() || Boolean(selection?.busy);
+      save.hidden = !selection?.pages.length;
+      save.disabled = !hasScope() || !count || Boolean(selection?.busy);
+      cancel.hidden = !selection?.value || Boolean(selection?.busy);
+      fieldset.hidden = !selection?.pages.length;
+    }
+    function paintPages() {
+      for (const item of [...fieldset.children].slice(1)) item.remove();
+      fieldset.disabled = !hasScope();
+      for (const page of selection?.pages || []) {
+        const row = el("label", "facebook-page-choice");
+        const checkbox = el("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = selection.selected.has(page.id);
+        const name = el("span", "", page.name + " · ID " + page.id);
+        row.append(checkbox, name); fieldset.append(row);
+        checkbox.addEventListener("change", () => {
+          if (!active(selection) || selection.busy) { checkbox.checked=selection.selected.has(page.id); return; }
+          if (checkbox.checked) selection.selected.add(page.id);
+          else selection.selected.delete(page.id);
+          refreshChoice();
+        });
+      }
+      refreshChoice();
+    }
+    const request = (suffix,target,values={}) => hooks.beFetch("/api/oauth/connect/facebook/pages"+suffix, {
+      method:"POST", quietRead:suffix==="/preview", redirect:"error",
+      body:JSON.stringify({workspace_id:initial.workspace,selection_token:target.value,...values}),
+    });
+    async function preview() {
+      if (!hasScope()) return;
+      const value = selection?.value || input.value.trim();
+      if (!validFacebookSelectionToken(value)) {
+        status.textContent = "Enter the one-time code from the Facebook authorization result.";
+        return;
+      }
+      const target = selection || {scope:initial,value,pages:[],selected:new Set(),busy:false};
+      if (target.busy) return;
+      input.value = "";
+      facebookSelection=selection=target;
+      target.busy=true; target.autoPreview=false; refreshChoice();
+      status.textContent="Loading Pages…";
+      try {
+        const res=await request("/preview",target);
+        if (!active(target)) return;
+        if (res?.ok !== true || res.provider !== "facebook" || !Array.isArray(res.pages) || res.pages.length>200)
+          throw Error("Invalid Page selection");
+        target.pages=res.pages.filter(p=>p?.platform==="Facebook Page" && typeof p.external_account_id==="string"
+          && /^[1-9][0-9]{0,79}$/.test(p.external_account_id)).map(p=>({
+            id:p.external_account_id, name:String(p.name||p.handle||"Facebook Page").slice(0,160),
+          }));
+        target.pages=[...new Map(target.pages.map(p=>[p.id,p])).values()];
+        status.textContent=target.pages.length ? "Nothing connects until you select and confirm a Page." : "No eligible Pages were returned. Restart Facebook authorization.";
+        paintPages();
+      } catch {
+        if (active(target)) status.textContent="Couldn’t load this Page selection. Retry or restart Facebook authorization if the code expired.";
+      } finally {
+        target.busy=false;
+        if (active(target)) {
+          if (root.isConnected) refreshChoice();
+          else renderOAuthConnectPanel();
+        }
+      }
+    }
+    get.addEventListener("click", () => void preview());
+    cancel.addEventListener("click", () => {
+      if (!hasScope() || !selection || selection.busy) return;
+      facebookSelection=selection=null;
+      status.textContent="Selection cleared. No Pages were connected.";
+      paintPages(); input.focus();
+    });
+    save.addEventListener("click", async () => {
+      const target=selection;
+      if (!target || !active(target) || target.busy || !target.selected.size) return;
+      const ids=[...target.selected];
+      target.busy=true; refreshChoice();
+      status.textContent="Connecting selected Pages…";
+      try {
+        const result=await request("",target,{selected_ids:ids});
+        if(!active(target))return;
+        const connections=Array.isArray(result?.connections) ? result.connections : [];
+        const confirmed=new Set(connections
+          .filter(row=>row?.platform==="Facebook Page" && row.status==="connected")
+          .map(row=>String(row.external_account_id||"")));
+        const stored=result?.ok===true && confirmed.size===ids.length && ids.every(id=>confirmed.has(id)) ? ids.length : 0;
+        facebookSelection=selection=null;
+        paintPages();
+        if (stored === ids.length) status.textContent=stored===1?"Facebook Page connected.":"Selected Facebook Pages connected.";
+        else status.textContent="The server did not confirm every Page. Check Connections before trying again.";
+        hooks.toast?.(status.textContent);
+        try { await hooks.reloadConnections?.(); } catch { /* canonical Connections remain available */ }
+      } catch {
+        if (active(target)) status.textContent="Connection not confirmed. Check Connections before restarting authorization.";
+      } finally {
+        target.busy=false;
+        if (active(target)) refreshChoice();
+      }
+    });
+    paintPages();
+    if (selection?.autoPreview) queueMicrotask(() => { if (root.isConnected) void preview(); });
+    if (!canManage) {
+      manual.hidden=true; get.hidden=true;
+      status.textContent="A workspace owner or admin can connect Pages.";
+    }
+    return root;
+  }
+
   function buildOAuthByokPane(canManage) {
     const wrap = el("div", "dc-form-grid");
 
@@ -2657,6 +2831,16 @@
     scopesInp.autocomplete = "off";
     scopesInp.placeholder = "Leave blank to use safe adapter defaults";
     scopesWrap.append(scopesLbl, scopesInp);
+    const messenger = el("input");
+    messenger.type = "checkbox";
+    const messengerLabel = el("label", "facebook-page-choice");
+    messengerLabel.append(messenger, el("span", "", "Also request access to read Messenger conversations"));
+    const paintMessenger = () => {
+      messengerLabel.hidden = !["facebook","facebook_page","facebook-page"].includes(provSel.value);
+      if (messengerLabel.hidden) messenger.checked=false;
+    };
+    provSel.addEventListener("change",paintMessenger);
+    paintMessenger();
 
     const statusMsg = el("p", "dc-status-msg");
     statusMsg.setAttribute("role", "status");
@@ -2683,6 +2867,8 @@
           ...(wsId ? { workspace_id: wsId } : {}),
           ...(redirInp.value.trim() ? { redirect_uri: redirInp.value.trim() } : {}),
           ...(scopesInp.value.trim() ? { scopes: scopesInp.value.trim() } : {}),
+          ...facebookManagerReturnUrl(provider),
+          ...(messenger.checked && !messengerLabel.hidden ? { facebook_messenger: true } : {}),
         };
         const res = await hooks.beFetch("/api/oauth/connect/" + encodeURIComponent(provider) + "/start", {
           method: "POST",
@@ -2753,7 +2939,7 @@
     });
 
     acts.append(saveBtn, startBtn);
-    form.append(grid, scopesWrap, errMsg, statusMsg, acts);
+    form.append(grid, scopesWrap, messengerLabel, errMsg, statusMsg, acts);
     formCard.appendChild(form);
 
     if (pendingOAuthStart && pendingOAuthStart.authorization_url) {
@@ -2812,7 +2998,7 @@
                 const wsId = activeWorkspaceId();
                 const res = await hooks.beFetch("/api/oauth/connect/" + encodeURIComponent(appRow.provider) + "/start", {
                   method: "POST",
-                  body: JSON.stringify(wsId ? { workspace_id: wsId } : {}),
+                  body: JSON.stringify({ ...(wsId ? { workspace_id: wsId } : {}), ...facebookManagerReturnUrl(appRow.provider) }),
                 });
                 const authUrl = safeExternalHttpUrl(res?.authorization_url || "");
                 pendingOAuthStart = { provider: appRow.provider, authorization_url: authUrl, state: res?.state || "" };
@@ -2845,6 +3031,8 @@
       listCard.appendChild(appGrid);
     }
 
+    listCard.appendChild(buildFacebookPageChooser(canManage));
+
     // PZ-038 multiAdd page selection commit helper (for callbacks returning a selection_token)
     const multiDetails = el("details", "composer-tools");
     multiDetails.appendChild(el("summary", "", "Complete multiAdd Page Selection (PZ-038)"));
@@ -2857,7 +3045,7 @@
     mpLbl.htmlFor = "oa-multi-provider";
     const mpSel = el("select");
     mpSel.id = "oa-multi-provider";
-    for (const p of OAUTH_PROVIDERS.filter((x) => ["facebook_page", "instagram", "linkedin_page", "youtube", "gbp", "tumblr", "pinterest"].includes(x.id))) {
+    for (const p of OAUTH_PROVIDERS.filter((x) => ["instagram", "linkedin_page", "youtube", "gbp", "tumblr", "pinterest"].includes(x.id))) {
       const opt = document.createElement("option");
       opt.value = p.id;
       opt.textContent = p.label;
@@ -4275,6 +4463,8 @@
         window.addEventListener("omni:customer-filter-changed", () => renderDirectConnectPanel());
         window.addEventListener("pagehide", () => {
           pendingOAuthStart = null;
+          facebookSelection = null;
+          facebookCallbackToken = "";
           latestCreatedConnectLink = null;
         });
       }

@@ -26,6 +26,7 @@ const {
   startOAuthFlow,
   completeOAuthCallback,
   consumePendingPageSelection,
+  previewFacebookPageSelection,
   saveProviderPages,
   createClientConnectLink,
   inspectClientConnectLink,
@@ -58,6 +59,19 @@ function baseOriginOf(req) {
   const proto = req.protocol || 'http';
   const host = (typeof req.get === 'function' && req.get('host')) || '127.0.0.1:3000';
   return `${proto}://${host}`;
+}
+
+function facebookManagerReturnUrl(req, res, value) {
+  if (typeof value !== 'string' || !value.endsWith('#connect')) return '';
+  const beforeHash = value.slice(0, -'#connect'.length);
+  if (!isSafeRedirectUri(beforeHash)) return '';
+  const url = new URL(beforeHash);
+  const acceptedCorsOrigin = res.get('Access-Control-Allow-Origin');
+  const front = typeof acceptedCorsOrigin === 'string' && acceptedCorsOrigin === req.get('origin')
+    ? acceptedCorsOrigin : null;
+  if (url.origin !== baseOriginOf(req) && url.origin !== front) return '';
+  if (url.search || !/(?:\/|\/index\.html)$/.test(url.pathname)) return '';
+  return url.toString();
 }
 
 function defaultRequireAuth(db, jwtSecret) {
@@ -261,6 +275,11 @@ function createOAuthChannelsRouter(db, deps = {}) {
             return res.status(400).json({ ok: false, code: 'INVALID_CONNECTION_ID', error: 'reconnect_connection_id must be a positive integer.' });
           }
         }
+        const managerReturn = normProv === 'facebook' && b.return_url
+          ? facebookManagerReturnUrl(req, res, b.return_url) : '';
+        if (normProv === 'facebook' && b.return_url && !managerReturn) {
+          return res.status(400).json({ ok: false, code: 'FACEBOOK_RETURN_URL_INVALID', error: 'Return to the same OmniSocial app to select your Facebook Pages.' });
+        }
         const started = startOAuthFlow(db, {
           workspaceId: ctx.ws.id,
           userId: req.userId,
@@ -270,7 +289,9 @@ function createOAuthChannelsRouter(db, deps = {}) {
           reconnectConnectionId: reconnectId,
           targetProvider: b.target_provider || null,
           customerId: b.customer_id || null,
-          returnUrl: b.return_url || '',
+          returnUrl: normProv === 'facebook' ? managerReturn : b.return_url || '',
+          facebookManagerReturn: !!managerReturn,
+          facebookMessenger: normProv === 'facebook' && b.facebook_messenger === true,
           encryptionKey: encKey,
           env,
           now,
@@ -297,6 +318,15 @@ function createOAuthChannelsRouter(db, deps = {}) {
         now,
         adapters,
       });
+      if (result.provider === 'facebook' && result.facebook_manager_return_url) {
+        const target = new URL(result.facebook_manager_return_url);
+        const handoff = new URLSearchParams({ connected: 'facebook' });
+        if (result.requires_page_selection && result.selection_token) handoff.set('selection_token', result.selection_token);
+        // Fragments stay in the browser; do not log a selection token in a query URL or referrer.
+        target.hash = 'connect?' + handoff.toString();
+        res.set('Referrer-Policy', 'no-referrer');
+        return res.redirect(302, target.toString());
+      }
       if (String(req.query.redirect || '') === '1' && result.return_url && isSafeRedirectUri(result.return_url)) {
         const target = new URL(result.return_url);
         target.searchParams.set('connected', result.provider);
@@ -311,13 +341,55 @@ function createOAuthChannelsRouter(db, deps = {}) {
     }
   }));
 
+  // Manager chooser: credentials and selection token remain server-side/body-only.
+  router.post('/api/oauth/connect/facebook/pages/preview', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'admin');
+    if (!ctx) return;
+    try {
+      const result = previewFacebookPageSelection(db, req.body?.selection_token, {
+        expectedWorkspaceId: ctx.ws.id, facebookActorId: req.userId, encryptionKey: encKey, now,
+      });
+      return res.json(result);
+    } catch (err) {
+      return sendVaultError(res, err);
+    }
+  });
+
   // PZ-038: multiAdd — atomic multi-page/account persistence with safe reconnect deduplication
   router.post('/api/oauth/connect/:provider/pages', (req, res) => {
     const b = req.body && typeof req.body === 'object' ? req.body : {};
     const hasSelToken = typeof b.selection_token === 'string' && b.selection_token.trim() !== '';
+    const exactFacebookPages = normalizeOAuthProvider(req.params.provider) === 'facebook';
+    if (exactFacebookPages && (!hasSelToken || !/^omni_sel_[A-Za-z0-9_-]{32}$/.test(b.selection_token.trim()) ||
+        !Array.isArray(b.selected_ids) || !b.selected_ids.length || b.selected_ids.length > 100 ||
+        b.selected_ids.some(id => typeof id !== 'string' || !/^[1-9][0-9]{0,39}$/.test(id)) ||
+        b.pages !== undefined)) {
+      return res.status(400).json({
+        ok: false, code: 'FACEBOOK_PAGE_SELECTION_REQUIRED', error: 'Choose Pages from an authorized Facebook Page selection.',
+      });
+    }
 
     const runSave = ({ workspaceId, userId, defaultSession = null }) => {
       try {
+        if (exactFacebookPages) {
+          const chosen = new Set(b.selected_ids.map(String));
+          const serverPages = Array.isArray(defaultSession?.pages) ? defaultSession.pages : [];
+          const pages = serverPages.filter(p => chosen.has(p.external_account_id) &&
+            /^\d{1,40}$/.test(p.external_account_id) && p.platform === 'Facebook Page' && !!p.access_token);
+          if (pages.length !== chosen.size) {
+            return res.status(400).json({
+              ok: false, code: 'FACEBOOK_PAGE_SELECTION_INVALID', error: 'Select only Pages shown by Facebook for this authorization.',
+            });
+          }
+          const selected = saveProviderPages(db, workspaceId, 'facebook', pages, {
+            exactFacebookPages: true, encryptionKey: encKey, userId,
+            customerId: defaultSession.customerId || null,
+            maxChannels: Number.isInteger(b.max_channels) ? b.max_channels : undefined,
+            tokenExpiresAt: defaultSession.tokenExpiresAt || null,
+            now, adapters,
+          });
+          return res.status(201).json(selected);
+        }
         let pagesToSave = Array.isArray(b.pages) ? b.pages : [];
         if (defaultSession && Array.isArray(b.selected_ids) && b.selected_ids.length > 0 && pagesToSave.length === 0) {
           const wanted = new Set(b.selected_ids.map((x) => String(x)));
@@ -394,6 +466,7 @@ function createOAuthChannelsRouter(db, deps = {}) {
           const consumed = consumePendingPageSelection(db, b.selection_token, {
             expectedWorkspaceId: ctx.ws.id,
             expectedProvider: req.params.provider,
+            facebookActorId: req.userId,
             encryptionKey: encKey,
             now,
           });

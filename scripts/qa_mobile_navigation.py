@@ -37,7 +37,11 @@ with sync_playwright() as pw:
   for s in ('composer','queue','whatsapp','dashboard'):
    go(s)
    assert measures()['page']==w, (w,s,measures())
-  assert wa
+   if s=='whatsapp':
+    assert not wa, 'A fresh visit must not probe the companion'
+    hit(l('[data-act=checkWhatsApp]'))
+    expect(l('#wa-status')).to_contain_text('Service unavailable')
+    assert wa==['/ready'],wa
   for s in ('composer','queue'):
    go(s)
   p.go_back(wait_until='load')

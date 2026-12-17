@@ -385,16 +385,30 @@ test('multiAdd (PZ-038) saves multiple pages atomically, deduplicates reconnects
     OMNI_OAUTH_FACEBOOK_CLIENT_ID: 'fb_cid_1',
     OMNI_OAUTH_FACEBOOK_SECRET: 'fb_sec_1',
   };
-  const fetchImpl = async () => mockJsonResponse({
-    access_token: 'fb_user_master_token_SECRET',
-    expires_in: 5184000,
-    scope: 'pages_show_list,pages_manage_posts,pages_read_engagement',
-    pages: [
-      { id: 'pg_100', handle: '@BrandOne', name: 'Brand One HQ', access_token: 'pg_tok_100_SECRET' },
-      { id: 'pg_200', handle: '@BrandTwo', name: 'Brand Two Studio', access_token: 'pg_tok_200_SECRET' },
-      { id: 'pg_300', handle: '@BrandThree', name: 'Brand Three Labs', access_token: 'pg_tok_300_SECRET' },
-    ],
-  });
+  let listedPages = [
+    { id: '100', name: 'Brand Studio', access_token: 'pg_tok_100_SECRET', tasks: ['MESSAGING'] },
+    { id: '200', name: 'Brand Studio', access_token: 'pg_tok_200_SECRET', tasks: ['CREATE_CONTENT'] },
+    { id: '300', name: 'Brand Three Labs', access_token: 'pg_tok_300_SECRET', tasks: ['MODERATE'] },
+    { id: '400', name: 'Page without a token', tasks: ['MESSAGING'] },
+  ];
+  const fetchImpl = async (url, opts) => {
+    const path = new URL(url).pathname;
+    if (path.endsWith('/oauth/access_token')) return mockJsonResponse({
+      access_token: 'fb_user_master_token_SECRET',
+      refresh_token: 'fb_user_refresh_SECRET',
+      user_id: '900',
+      expires_in: 5184000,
+    });
+    assert.equal(opts.headers.Authorization, 'Bearer fb_user_master_token_SECRET');
+    if (path.endsWith('/me/permissions')) return mockJsonResponse({ data: [
+      { permission: 'pages_show_list', status: 'granted' },
+      { permission: 'pages_manage_posts', status: 'granted' },
+      { permission: 'pages_messaging', status: 'granted' },
+      { permission: 'pages_manage_metadata', status: 'declined' },
+    ] });
+    assert.ok(path.endsWith('/me/accounts'), path);
+    return mockJsonResponse({ data: listedPages });
+  };
 
   const ctx = createIsolatedVaultEnv({ fetchImpl, env: serverEnv });
   const { server, base } = await startServer(ctx.app);
@@ -415,6 +429,25 @@ test('multiAdd (PZ-038) saves multiple pages atomically, deduplicates reconnects
     assert.equal(cb.json.requires_page_selection, true);
     assert.ok(cb.json.selection_token);
     assert.equal(cb.json.pages.length, 3);
+    assert.ok(!new URL(start.json.authorization_url).searchParams.get('scope').includes('pages_messaging'),
+      'Ordinary Facebook publishing does not request Messenger access');
+    assert.deepEqual(cb.json.pages.map(page => page.external_account_id), ['100', '200', '300']);
+    assert.notEqual(cb.json.pages[0].handle, cb.json.pages[1].handle);
+    const otherAdmin = ctx.addMember(owner.workspaceId, 'other-admin@agency.test', 'admin');
+    const handoff = { workspace_id: owner.workspaceId, selection_token: cb.json.selection_token, selected_ids: ['100'] };
+    assert.equal((await httpJson(base, 'POST', '/api/oauth/connect/facebook/pages', handoff, otherAdmin.authHeader)).status, 403);
+    assert.equal((await httpJson(base, 'POST', '/api/oauth/connect/facebook/pages', handoff)).status, 403);
+    const previewPath = '/api/oauth/connect/facebook/pages/preview';
+    assert.equal((await httpJson(base, 'POST', previewPath, handoff)).status, 401);
+    assert.equal((await httpJson(base, 'POST', previewPath, handoff, otherAdmin.authHeader)).status, 403);
+    for (let i = 0; i < 2; i++) {
+      const preview = await httpJson(base, 'POST', previewPath, handoff, owner.authHeader);
+      assert.equal(preview.status, 200, preview.text);
+      assert.equal(preview.headers.get('cache-control'), 'no-store');
+      assert.deepEqual(preview.json.pages.map(p => p.external_account_id), ['100', '200', '300']);
+      assert.ok(preview.json.pages.every(p => Object.keys(p).sort().join(',') === 'external_account_id,handle,name,platform'));
+      assert.ok(!preview.text.includes('SECRET'));
+    }
     assert.equal(cb.text.includes('pg_tok_100_SECRET'), false);
     assert.equal(cb.text.includes('fb_user_master_token_SECRET'), false);
 
@@ -422,29 +455,85 @@ test('multiAdd (PZ-038) saves multiple pages atomically, deduplicates reconnects
     const saveFirst = await httpJson(base, 'POST', '/api/oauth/connect/facebook/pages', {
       workspace_id: owner.workspaceId,
       selection_token: cb.json.selection_token,
-      selected_ids: ['pg_100', 'pg_200'],
+      selected_ids: ['100', '200'],
     }, owner.authHeader);
     assert.equal(saveFirst.status, 201, saveFirst.text);
     assert.equal(saveFirst.json.created_count, 2);
     assert.equal(saveFirst.json.updated_count, 0);
     assert.equal(saveFirst.text.includes('pg_tok_100_SECRET'), false);
+    assert.equal((await httpJson(base, 'POST', previewPath, handoff, owner.authHeader)).status, 409);
 
-    const firstId100 = saveFirst.json.connections.find((c) => c.external_account_id === 'pg_100').id;
-    const raw100 = ctx.db.prepare('SELECT access_token_enc FROM social_connections WHERE id = ?').get(firstId100);
+    const firstId100 = saveFirst.json.connections.find((c) => c.external_account_id === '100').id;
+    const firstId200 = saveFirst.json.connections.find((c) => c.external_account_id === '200').id;
+    const readRow = id => ctx.db.prepare('SELECT * FROM social_connections WHERE id = ?').get(id);
+    const raw100 = readRow(firstId100);
     assert.equal(decryptToken(raw100.access_token_enc, ctx.encKey), 'pg_tok_100_SECRET');
+    assert.equal(decryptToken(readRow(firstId200).access_token_enc, ctx.encKey), 'pg_tok_200_SECRET');
+    assert.equal(raw100.refresh_token_enc, null);
+    assert.ok(!raw100.scopes.includes('pages_messaging'));
+    assert.ok(raw100.token_expires_at);
+
+    const reconnect = async () => {
+      const start = await httpJson(base, 'POST', '/api/oauth/connect/facebook/start', {
+        workspace_id: owner.workspaceId, reconnect_connection_id: firstId100,
+        redirect_uri: 'https://app.example.com/api/oauth/connect/facebook/callback',
+        scopes: 'pages_show_list,pages_manage_posts,pages_messaging,pages_manage_metadata',
+      }, owner.authHeader);
+      assert.equal(start.status, 200, start.text);
+      return httpJson(base, 'GET',
+        `/api/oauth/connect/facebook/callback?code=fb_reconnect&state=${encodeURIComponent(start.json.state)}`);
+    };
+    const original = listedPages;
+    listedPages = original.filter(p => p.id !== '100');
+    assert.equal((await reconnect()).status, 409);
+    assert.equal(readRow(firstId100).access_token_enc, raw100.access_token_enc);
+    listedPages = original.map(p => p.id === '100' ? { ...p, access_token: 'page-100-reconnect-secret' } : p);
+    const refreshed = await reconnect();
+    assert.equal(refreshed.status, 200, refreshed.text);
+    assert.equal(refreshed.json.connection.id, firstId100);
+    assert.equal(readRow(firstId100).external_account_id, '100');
+    assert.equal(decryptToken(readRow(firstId100).access_token_enc, ctx.encKey), 'page-100-reconnect-secret');
+    assert.ok(readRow(firstId100).scopes.split(' ').includes('pages_messaging'));
+    assert.ok(!readRow(firstId100).scopes.split(' ').includes('pages_manage_metadata'));
+    assert.equal(readRow(firstId100).refresh_token_enc, null);
+    assert.equal(decryptToken(readRow(firstId200).access_token_enc, ctx.encKey), 'pg_tok_200_SECRET');
+
+    const managerBody = {
+      workspace_id: owner.workspaceId,
+      redirect_uri: 'https://app.example.com/api/oauth/connect/facebook/callback',
+      return_url: `${base}/index.html#connect`,
+    };
+    const rejectedReturn = await httpJson(base, 'POST', '/api/oauth/connect/facebook/start', {
+      ...managerBody, return_url: 'https://unrelated.example/index.html#connect',
+    }, owner.authHeader);
+    assert.equal(rejectedReturn.status, 400);
+    const managerStart = await httpJson(base, 'POST', '/api/oauth/connect/facebook/start', managerBody, owner.authHeader);
+    assert.equal(managerStart.status, 200, managerStart.text);
+    const redirected = await httpJson(base, 'GET',
+      `/api/oauth/connect/facebook/callback?code=fb_manager&state=${encodeURIComponent(managerStart.json.state)}`);
+    assert.equal(redirected.status, 302, redirected.text);
+    assert.equal(redirected.headers.get('referrer-policy'), 'no-referrer');
+    const redirect = new URL(redirected.headers.get('location'));
+    assert.equal(redirect.origin, base);
+    assert.equal(redirect.search, '');
+    assert.match(redirect.hash, /^#connect\?connected=facebook&selection_token=omni_sel_/);
+    const returnedToken = new URLSearchParams(redirect.hash.split('?')[1]).get('selection_token');
+    assert.equal((await httpJson(base, 'POST', previewPath, {
+      workspace_id: owner.workspaceId, selection_token: returnedToken,
+    }, owner.authHeader)).status, 200);
 
     // Step 3: Re-select pg_100 (existing by external_account_id) + duplicate in batch + brand-new pg_300 with maxChannels=3
     // Must update pg_100 in place (preserving ID & consuming 0 new slots!), dedup batch duplicate, and add pg_300!
     const dedupRes = saveProviderPages(ctx.db, owner.workspaceId, 'facebook', [
-      { id: 'pg_100', handle: '@BrandOne', name: 'Brand One Renamed', access_token: 'pg_tok_100_ROTATED' },
-      { id: 'pg_100', handle: 'brandone', name: 'Duplicate In Same Batch', access_token: 'ignored_dup' },
-      { id: 'pg_300', handle: '@BrandThree', name: 'Brand Three Labs', access_token: 'pg_tok_300_SECRET' },
+      { id: '100', handle: '@BrandOne', name: 'Brand One Renamed', access_token: 'pg_tok_100_ROTATED' },
+      { id: '100', handle: 'brandone', name: 'Duplicate In Same Batch', access_token: 'ignored_dup' },
+      { id: '300', handle: '@BrandThree', name: 'Brand Three Labs', access_token: 'pg_tok_300_SECRET' },
     ], { encryptionKey: ctx.encKey, userId: owner.userId, maxChannels: 3 });
 
     assert.equal(dedupRes.created_count, 1);
     assert.equal(dedupRes.updated_count, 1);
     assert.equal(dedupRes.deduplicated_count, 1);
-    const updated100 = dedupRes.connections.find((c) => c.external_account_id === 'pg_100');
+    const updated100 = dedupRes.connections.find((c) => c.external_account_id === '100');
     assert.equal(updated100.id, firstId100, 'Reconnect must preserve original connection ID');
     assert.equal(updated100.custom_name, 'Brand One Renamed');
     const rotatedRow = ctx.db.prepare('SELECT access_token_enc FROM social_connections WHERE id = ?').get(firstId100);
