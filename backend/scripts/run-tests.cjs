@@ -16,8 +16,18 @@ if (existsSync(evalsDir)) {
 if (!files.length) throw new Error('No backend test files found.');
 const preload = process.argv.includes('--isolated')
   ? ['--require', join(root, '..', 'scripts', 'inprocess-qa.cjs')] : [];
-const result = spawnSync(process.execPath,
-  [...preload, '--test', '--test-concurrency=3', '--test-timeout=20000', ...files],
-  { cwd: root, stdio: 'inherit', env: { ...process.env, OMNI_QUIET_LOG: process.env.OMNI_QUIET_LOG ?? '1' } });
-if (result.error) throw result.error;
-process.exitCode = result.status ?? 1;
+const latencySuite = join('test', 'phase2-agentic-trust.test.js');
+if (!files.includes(latencySuite)) throw new Error('Backend latency suite not found.');
+const functional = files.filter(file => file !== latencySuite);
+const run = (group, concurrency) => {
+  const result = spawnSync(process.execPath,
+    [...preload, '--test', `--test-concurrency=${concurrency}`, '--test-timeout=20000', ...group],
+    { cwd: root, stdio: 'inherit', env: { ...process.env, OMNI_QUIET_LOG: process.env.OMNI_QUIET_LOG ?? '1' } });
+  if (result.error) throw result.error;
+  return result.status ?? 1;
+};
+const functionalStatus = run(functional, 3);
+// Measure the existing disk-backed p99 budget without this runner's own concurrent
+// SQLite fixtures sharing the CPU and disk. Keep the same calls and limits.
+const latencyStatus = run([latencySuite], 1);
+process.exitCode = functionalStatus || latencyStatus;
