@@ -25,6 +25,7 @@ const {
   normalizeChannelId,
   normalizePlatformName,
 } = require('./channels/registry');
+const { testNostrConnection, decodeNsec } = require('./channels/adapters/nostr');
 
 const PLATFORMS = PLATFORM_NAMES;
 // Cycle 39 (940): @instagram / instagram.com platform hai aur
@@ -274,9 +275,19 @@ const expiryState = (row) => {
 
 const publishingEligible = row => ((row.provider === 'bulkpublish' && !!bulkpublishPlatform(row.platform))
   || (row.provider === 'direct' && !!directPublishPlatform(row.platform) && !!row.access_token_enc))
-  && row.status === 'connected' && (!row.token_expires_at || parseExpiry(row.token_expires_at) > new Date());
+  && row.status === 'connected' && !row.disabled && (!row.token_expires_at || parseExpiry(row.token_expires_at) > new Date());
 const connectionWithPolicy = `SELECT c.*, COALESCE(q.paused,0) AS paused, COALESCE(q.revision,0) AS revision,
     q.resume_after FROM social_connections c LEFT JOIN channel_publishing q ON q.connection_id = c.id`;
+const parseExtraSettings = (raw) => {
+  if (!raw) return {};
+  if (typeof raw === 'object' && !Array.isArray(raw)) return raw;
+  try {
+    const parsed = JSON.parse(String(raw));
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+};
 const publicConnection = (row) => ({
   ...(row.paused && !publishingEligible(row) ? { publishing_pause_retained: true } : {}),
   ...(publishingEligible(row) && Number.isSafeInteger(row.revision) ? {
@@ -287,6 +298,10 @@ const publicConnection = (row) => ({
   provider: row.provider,
   platform: row.platform,
   handle: row.handle,
+  custom_name: row.custom_name ?? null,
+  disabled: Boolean(row.disabled),
+  customer_id: row.customer_id ?? null,
+  extra_settings: parseExtraSettings(row.extra_settings),
   status: row.status,
   scopes: row.scopes,
   token_expires_at: row.token_expires_at,
@@ -583,6 +598,15 @@ function extractDirectSecrets(slug, cfg) {
   add(cfg.apiKey);
   add(cfg.password);
   add(cfg.jwt);
+  add(cfg.nsec);
+  add(cfg.privateKey);
+  if (slug === 'nostr' && (cfg.nsec || cfg.privateKey)) {
+    const dec = decodeNsec(cfg.nsec || cfg.privateKey);
+    if (dec.ok) {
+      add(dec.nsec);
+      add(dec.privKeyHex);
+    }
+  }
   if (slug === 'wordpress' && cfg.username && cfg.appPassword) {
     add(Buffer.from(`${cfg.username}:${cfg.appPassword}`, 'utf8').toString('base64'));
   }
@@ -633,6 +657,17 @@ function normalizeDirectConfigInput(slug, rawConfig) {
       else cfg.listIds = trimmed.split(',').map((s) => s.trim()).filter(Boolean);
     }
   }
+  if (slug === 'nostr') {
+    if (cfg.privateKey !== undefined && cfg.nsec === undefined) {
+      cfg.nsec = cfg.privateKey;
+      delete cfg.privateKey;
+    }
+    if (typeof cfg.relays === 'string') {
+      const trimmed = cfg.relays.trim();
+      if (trimmed === '') delete cfg.relays;
+      else cfg.relays = trimmed.split(/[,\n]+/).map((s) => s.trim()).filter(Boolean);
+    }
+  }
   return cfg;
 }
 
@@ -652,6 +687,10 @@ function safeDirectConfigSummary(platform, accessTokenEnc, key) {
     if (Object.hasOwn(parsed, field.key) && parsed[field.key] !== undefined && parsed[field.key] !== null && parsed[field.key] !== '') {
       summary[field.key] = parsed[field.key];
     }
+  }
+  if (spec.id === 'nostr') {
+    if (typeof parsed.npub === 'string' && parsed.npub) summary.npub = parsed.npub;
+    if (typeof parsed.pubkey === 'string' && parsed.pubkey) summary.pubkey = parsed.pubkey;
   }
   return summary;
 }
@@ -690,13 +729,16 @@ async function readTextCapped(res, maxBytes = 1024 * 1024) {
   return '';
 }
 
-async function testDirectConnection(platform, rawConfig, { fetchImpl = globalThis.fetch, lookupImpl, timeoutMs = 15000 } = {}) {
+async function testDirectConnection(platform, rawConfig, { fetchImpl = globalThis.fetch, lookupImpl, wsFactory, transport, timeoutMs = 15000 } = {}) {
   const validation = validateDirectPublishConfig(platform, rawConfig);
   if (!validation.ok) {
     return { ok: false, code: validation.code || 'invalid_config', error: validation.error };
   }
   const slug = validation.platform;
   const cfg = validation.normalized;
+  if (slug === 'nostr') {
+    return testNostrConnection(cfg, { wsFactory, transport, lookupImpl, timeoutMs });
+  }
   const secrets = extractDirectSecrets(slug, cfg);
 
   let url;
@@ -886,7 +928,7 @@ async function testDirectConnection(platform, rawConfig, { fetchImpl = globalThi
   }
 }
 
-function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, lookupImpl, allowDirectToken } = {}) {
+function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, lookupImpl, wsFactory, transport, allowDirectToken } = {}) {
   const workspaceFor = (req, res, minRole = 'viewer') => {
     // Cycle 6 (206): rasta wala id pehle, body/query usay badal nahi sakte
     // Cycle 8 (233): ghalat id (abc/0) par chup chaap personal workspace
@@ -1528,6 +1570,97 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, lookupImpl,
     res.status(existing ? 200 : 201).json({ ok: true, connection: publicDirectConnection(saved) });
   });
 
+  app.patch('/api/connections/direct/:id', requireAuth, (req, res) => {
+    if (!queryKeysOk(req, [])) return badQuery(res);
+    if (unknownBody(req.body, ['custom_name', 'disabled', 'customer_id', 'extra_settings'])) {
+      return res.status(400).json({ error: 'Only custom_name, disabled, customer_id, and extra_settings can be updated.' });
+    }
+    const row = ownConnection(req, res, 'admin');
+    if (!row) return;
+    if (row.provider !== 'direct') {
+      return res.status(404).json({ error: 'Direct connection not found.' });
+    }
+    const updates = [];
+    const params = [];
+
+    if (Object.hasOwn(req.body, 'custom_name')) {
+      const rawName = req.body.custom_name;
+      if (rawName === null || rawName === '') {
+        updates.push('custom_name = ?');
+        params.push(null);
+      } else if (typeof rawName !== 'string' || gCount(rawName.trim()) > 120 || badChars(rawName) || !hasVisible(rawName)) {
+        return res.status(400).json({ error: 'custom_name must be a visible string of 1-120 characters or null.' });
+      } else {
+        updates.push('custom_name = ?');
+        params.push(rawName.trim());
+      }
+    }
+
+    if (Object.hasOwn(req.body, 'disabled')) {
+      if (typeof req.body.disabled !== 'boolean') {
+        return res.status(400).json({ error: 'disabled must be a boolean.' });
+      }
+      updates.push('disabled = ?');
+      params.push(req.body.disabled ? 1 : 0);
+    }
+
+    if (Object.hasOwn(req.body, 'customer_id')) {
+      const rawCust = req.body.customer_id;
+      if (rawCust === null || rawCust === '') {
+        updates.push('customer_id = ?');
+        params.push(null);
+      } else if (typeof rawCust !== 'string' || rawCust.trim().length > 64 || badChars(rawCust)) {
+        return res.status(400).json({ error: 'customer_id must be a valid customer identifier or null.' });
+      } else {
+        const custId = rawCust.trim();
+        const custRow = db.prepare('SELECT id FROM customers WHERE id = ? AND workspace_id = ?').get(custId, row.workspace_id);
+        if (!custRow) {
+          return res.status(400).json({ error: 'Selected customer group was not found in this workspace.' });
+        }
+        updates.push('customer_id = ?');
+        params.push(custId);
+      }
+    }
+
+    if (Object.hasOwn(req.body, 'extra_settings')) {
+      const rawExtra = req.body.extra_settings;
+      if (rawExtra === null) {
+        updates.push('extra_settings = ?');
+        params.push('{}');
+      } else if (!rawExtra || typeof rawExtra !== 'object' || Array.isArray(rawExtra)) {
+        return res.status(400).json({ error: 'extra_settings must be a JSON object.' });
+      } else {
+        if (Object.keys(rawExtra).some((k) => ['__proto__', 'constructor', 'prototype'].includes(k))) {
+          return res.status(400).json({ error: 'extra_settings contains a forbidden key.' });
+        }
+        const serialized = JSON.stringify(rawExtra);
+        if (Buffer.byteLength(serialized, 'utf8') > 8192) {
+          return res.status(400).json({ error: 'extra_settings exceeds 8KB limit.' });
+        }
+        updates.push('extra_settings = ?');
+        params.push(serialized);
+      }
+    }
+
+    if (!updates.length) {
+      return res.status(400).json({ error: 'Provide at least one field to update.' });
+    }
+
+    updates.push("updated_at = datetime('now')");
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.prepare(`UPDATE social_connections SET ${updates.join(', ')} WHERE id = ? AND provider = 'direct'`)
+        .run(...params, row.id);
+      audit(db, row.workspace_id, req.userId, 'connection.updated', `${row.platform} ${row.handle}`, 'Direct channel lifecycle settings updated');
+      db.exec('COMMIT');
+    } catch (err) {
+      rollbackIfActive(db);
+      throw err;
+    }
+    const updated = db.prepare(connectionWithPolicy + ' WHERE c.id = ?').get(row.id);
+    res.json({ ok: true, connection: publicDirectConnection(updated) });
+  });
+
   app.post('/api/connections/direct/:id/test', requireAuth, asyncRoute(async (req, res) => {
     if (!queryKeysOk(req, []) || unknownBody(req.body, [])) return badQuery(res);
     const row = ownConnection(req, res, 'admin');
@@ -1548,6 +1681,8 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, lookupImpl,
     const result = await testDirectConnection(row.platform, config, {
       fetchImpl: fetchImpl || globalThis.fetch,
       lookupImpl,
+      wsFactory,
+      transport,
     });
     if (!sessionStillActive(req)) {
       return res.status(401).json({ error: 'Login khatam ho gaya hai, dobara login karo' });

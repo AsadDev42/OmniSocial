@@ -1,9 +1,9 @@
 'use strict';
 
-// OmniSocial Unified Declarative ChannelAdapter Registry (Phase 0 — 26 Channels)
+// OmniSocial Unified Declarative ChannelAdapter Registry (Phase 1 — 27 Channels)
 // Single source of truth for:
-//   - All 26 Phase-0 platforms (19 existing canonical names + 6 Tier-1 $0 direct
-//     adapters already implemented in direct-publishers.js + Medium Tier-4 boundary)
+//   - All 27 Phase-1 platforms (19 existing canonical names + 7 Tier-1 $0 direct
+//     adapters incl. Nostr + Medium Tier-4 boundary)
 //   - Tier / authMode / editorMode / maxChars / directFields / platformMetaSchema
 //   - Platform alias normalization and <= 16KB platform_meta JSON validation
 
@@ -12,6 +12,7 @@ const {
   SUPPORTED_DIRECT_PLATFORMS,
   validatePublicHttpsUrl,
 } = require('../direct-publishers');
+const { validateNostrRelayUrl, NOSTR_MAX_CHARS } = require('./adapters/nostr');
 
 const MAX_PLATFORM_META_BYTES = 16384; // 16 KiB serialized cap
 const CONTROL_CHARS_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/;
@@ -846,6 +847,43 @@ const RAW_CHANNELS = [
     },
   },
   {
+    id: 'nostr',
+    name: 'Nostr',
+    label: 'Nostr',
+    tier: 1,
+    authMode: 'direct',
+    editorMode: 'plain',
+    maxChars: NOSTR_MAX_CHARS,
+    directSupported: true,
+    supportsMediaUrl: true,
+    cost: DIRECT_PUBLISH_CAPABILITIES.nostr.cost,
+    protocol: DIRECT_PUBLISH_CAPABILITIES.nostr.protocol,
+    reason: DIRECT_PUBLISH_CAPABILITIES.nostr.reason,
+    color: '#8e30eb',
+    bestTime: '18:00',
+    bestLabel: '5–9 PM',
+    hint: 'Connect directly at $0/mo using your Nostr nsec private key and wss:// relay URLs (signed locally via BIP-340 Schnorr).',
+    aliases: ['nostr', 'nostr.com', 'damus', 'primal'],
+    directFields: [
+      { key: 'nsec', label: 'Private Key (nsec1... or 64-char hex)', type: 'password', required: true, placeholder: 'nsec1...', secret: true },
+      { key: 'relays', label: 'Relay URLs (wss://..., comma-separated)', type: 'text', required: false, placeholder: 'wss://relay.damus.io, wss://nos.lol', secret: false },
+    ],
+    platformMetaSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        relays: { type: 'array', items: { type: 'string', maxLength: 256 }, maxItems: 10, title: 'Override Relay URLs (wss://...)' },
+        hashtags: { type: 'array', items: { type: 'string', maxLength: 64 }, maxItems: 20, title: 'Hashtags (#t tags)' },
+        content_warning: { type: 'string', maxLength: 200, title: 'Content Warning (NIP-36)' },
+        reply_to: { type: 'string', maxLength: 64, title: 'Reply-To Event ID (64-char hex)' },
+      },
+    },
+    metaAliases: {
+      contentWarning: 'content_warning',
+      replyTo: 'reply_to',
+    },
+  },
+  {
     id: 'medium',
     name: 'Medium',
     label: 'Medium',
@@ -921,6 +959,7 @@ const DOMAIN_MAP = Object.freeze({
   'slack.com': 'slack',
   'lemmy.ml': 'lemmy',
   'lemmy.world': 'lemmy',
+  'nostr.com': 'nostr',
   'medium.com': 'medium',
 });
 
@@ -1097,6 +1136,12 @@ function validatePlatformMeta(platform, rawMeta) {
           continue;
         }
         normalized[key] = checked.url;
+      } else if (spec.id === 'nostr' && key === 'reply_to') {
+        if (!/^[0-9a-fA-F]{64}$/.test(trimmed)) {
+          errors.push('platform_meta.reply_to must be a 64-character hex Nostr event ID.');
+          continue;
+        }
+        normalized[key] = trimmed.toLowerCase();
       } else {
         normalized[key] = trimmed;
       }
@@ -1177,7 +1222,17 @@ function validatePlatformMeta(platform, rawMeta) {
               itemBad = true;
               break;
             }
-            cleanedArr.push(s);
+            if (spec.id === 'nostr' && key === 'relays') {
+              const relayCheck = validateNostrRelayUrl(s);
+              if (!relayCheck.ok) {
+                errors.push(relayCheck.error);
+                itemBad = true;
+                break;
+              }
+              cleanedArr.push(relayCheck.url);
+            } else {
+              cleanedArr.push(s);
+            }
           } else {
             errors.push(`platform_meta.${key} must contain non-empty strings.`);
             itemBad = true;

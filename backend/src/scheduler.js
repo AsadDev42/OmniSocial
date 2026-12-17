@@ -5,6 +5,9 @@ const { automatedDeliveryIssue } = require("../vendor/post-media");
 const { parseTweet } = require('../vendor/x-text.js');
 const { decryptToken, loadKey } = require('./crypto-box');
 const { publishDirectPost, normalizeDirectPlatform, SUPPORTED_DIRECT_PLATFORMS } = require('./direct-publishers');
+const { publishNostrThreadItem } = require('./channels/adapters/nostr');
+const { getChannelSpec } = require('./channels/registry');
+const { createJobStore } = require('./job-store');
 // Scheduler worker: waqt par ready posts publish queue mein, phir publish hook
 // BULKPUBLISH_API_KEY .env mein ho to BulkPublish MCP/API se publish ki koshish,
 // na ho to post 'copy_paste' state mein chali jati hai (Asad khud copy karke lagaye).
@@ -153,6 +156,178 @@ function postDueKarachi(post) {
     if (wall >= wantMs) { guess = cand; break; }
   }
   return karachiNowString(guess);
+}
+
+// Convert a local wall-clock date/time in an IANA timezone to an exact UTC Date (DST-safe).
+function localWallToUtcDate(dateStr, timeStr, timeZone) {
+  const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || ''));
+  const tm = /^(\d{2}):(\d{2})$/.exec(String(timeStr || '09:00'));
+  if (!dm || !tm || Number(tm[1]) > 23 || Number(tm[2]) > 59) return null;
+  const tz = normalizeTimeZone(timeZone) || TIME_ZONE;
+  const utcMs = (y, mo, d, h = 0, mi = 0) => {
+    const x = new Date(Date.UTC(2000, mo, d, h, mi)); x.setUTCFullYear(y); return x.getTime();
+  };
+  const wantMs = utcMs(+dm[1], +dm[2] - 1, +dm[3], +tm[1], +tm[2]);
+  let guess = new Date(wantMs);
+  for (let i = 0; i < 2; i++) {
+    const p = zonedParts(guess, tz);
+    const asUtc = utcMs(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute);
+    guess = new Date(guess.getTime() + (wantMs - asUtc));
+  }
+  const gp = zonedParts(guess, tz);
+  const guessWall = utcMs(+gp.year, +gp.month - 1, +gp.day, +gp.hour, +gp.minute);
+  for (let i = guessWall === wantMs ? 999 : -180; i <= 180; i++) {
+    const cand = new Date(guess.getTime() + i * 60000);
+    const p = zonedParts(cand, tz);
+    const wall = utcMs(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute);
+    if (wall >= wantMs) { guess = cand; break; }
+  }
+  return guess;
+}
+
+function addDaysToIsoDate(dateStr, days) {
+  const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || ''));
+  if (!dm) return null;
+  const d = new Date(Date.UTC(2000, +dm[2] - 1, +dm[3]));
+  d.setUTCFullYear(+dm[1]);
+  d.setUTCDate(d.getUTCDate() + Number(days || 0));
+  return `${String(d.getUTCFullYear()).padStart(4, '0')}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+}
+
+function findNextOpenSlot(db, {
+  workspaceId = null,
+  userId = null,
+  channelKey = '',
+  platform = '',
+  account = '',
+  timezone = '',
+  fromUtc = new Date(),
+  lookaheadDays = 30,
+  fallbackTime = '',
+} = {}) {
+  const tz = normalizeTimeZone(timezone) || TIME_ZONE;
+  const startDate = fromUtc instanceof Date ? fromUtc : new Date(fromUtc);
+  const startMs = Number.isFinite(startDate.getTime()) ? startDate.getTime() : Date.now();
+  const maxDays = Math.min(90, Math.max(1, Number.isInteger(lookaheadDays) ? lookaheadDays : 30));
+  const cleanKey = String(channelKey || '').trim();
+  const spec = getChannelSpec(platform || cleanKey.split(':')[0] || '');
+  const resolvedPlatform = (spec && spec.name) || String(platform || '').trim();
+
+  let configured = [];
+  if (workspaceId && cleanKey) {
+    try {
+      const candidateKeys = [cleanKey];
+      if (spec) {
+        if (account) {
+          candidateKeys.push(`${spec.id}:${account}`, `${spec.name}:${account}`);
+        }
+        candidateKeys.push(spec.id, spec.name);
+      }
+      const uniqueKeys = [...new Set(candidateKeys.filter(Boolean))];
+      for (const ck of uniqueKeys) {
+        const rows = db.prepare(
+          `SELECT day_of_week, time_hhmm, timezone FROM channel_time_slots
+           WHERE workspace_id = ? AND channel_key = ? AND enabled = 1
+           ORDER BY day_of_week ASC, time_hhmm ASC`
+        ).all(workspaceId, ck);
+        if (rows.length) {
+          configured = rows;
+          break;
+        }
+      }
+    } catch { /* older DB without channel_time_slots */ }
+  }
+
+  const slotsByDay = new Map();
+  let source = 'channel_slots';
+  if (configured.length > 0) {
+    for (const row of configured) {
+      const dow = Number(row.day_of_week);
+      if (!slotsByDay.has(dow)) slotsByDay.set(dow, []);
+      slotsByDay.get(dow).push({
+        time_hhmm: row.time_hhmm,
+        timezone: normalizeTimeZone(row.timezone) || tz,
+      });
+    }
+  } else {
+    source = 'default_best_time';
+    const defTime = (/^\d{2}:\d{2}$/.test(String(fallbackTime || '')) ? fallbackTime : '')
+      || (spec && spec.bestTime)
+      || '09:00';
+    for (let dow = 0; dow <= 6; dow++) {
+      slotsByDay.set(dow, [{ time_hhmm: defTime, timezone: tz }]);
+    }
+  }
+
+  // Load occupied slots in window
+  const baseLocalDate = zonedToday(tz, new Date(startMs));
+  const endLocalDate = addDaysToIsoDate(baseLocalDate, maxDays + 1);
+  const occupied = new Set();
+  const occupiedUtcMins = new Set();
+  const where = ["date >= ? AND date <= ? AND date != ''"];
+  const params = [baseLocalDate, endLocalDate];
+  if (workspaceId && userId) {
+    where.push('((user_id = ? AND workspace_id IS NULL) OR workspace_id = ?)');
+    params.push(userId, workspaceId);
+  } else if (workspaceId) {
+    where.push('workspace_id = ?');
+    params.push(workspaceId);
+  } else if (userId) {
+    where.push('user_id = ? AND workspace_id IS NULL');
+    params.push(userId);
+  }
+  if (resolvedPlatform) {
+    where.push('platform = ?');
+    params.push(resolvedPlatform);
+  }
+  if (account) {
+    where.push('omni_norm(account) = omni_norm(?)');
+    params.push(account);
+  }
+  const existingPosts = db.prepare(
+    `SELECT date, time, timezone FROM posts WHERE ${where.join(' AND ')}`
+  ).all(...params);
+  for (const p of existingPosts) {
+    const pTime = p.time || '09:00';
+    occupied.add(`${p.date} ${pTime}`);
+    const utcD = localWallToUtcDate(p.date, pTime, p.timezone || TIME_ZONE);
+    if (utcD) occupiedUtcMins.add(Math.floor(utcD.getTime() / 60000));
+  }
+
+  for (let offset = 0; offset <= maxDays; offset++) {
+    const dateStr = addDaysToIsoDate(baseLocalDate, offset);
+    if (!dateStr) break;
+    const dow = new Date(`${dateStr}T12:00:00Z`).getUTCDay();
+    const daySlots = slotsByDay.get(dow);
+    if (!daySlots || !daySlots.length) continue;
+    for (const slot of daySlots) {
+      const slotTz = slot.timezone || tz;
+      if (postClock.problem(dateStr, slot.time_hhmm, slotTz)) continue;
+      const utcDate = localWallToUtcDate(dateStr, slot.time_hhmm, slotTz);
+      if (!utcDate || utcDate.getTime() < startMs) continue;
+      const utcMin = Math.floor(utcDate.getTime() / 60000);
+      if (occupied.has(`${dateStr} ${slot.time_hhmm}`) || occupiedUtcMins.has(utcMin)) continue;
+      return {
+        found: true,
+        date: dateStr,
+        time: slot.time_hhmm,
+        timezone: slotTz,
+        run_at_utc: utcDate.toISOString(),
+        channel_key: cleanKey || resolvedPlatform,
+        source,
+      };
+    }
+  }
+
+  return {
+    found: false,
+    date: null,
+    time: null,
+    timezone: tz,
+    run_at_utc: null,
+    channel_key: cleanKey || resolvedPlatform,
+    source,
+  };
 }
 
 // A provider call may succeed even if its response never reaches us.
@@ -808,7 +983,7 @@ function resolveDirectConnection(db, post, env = process.env, opts = {}) {
   if (post.workspace_id) {
     rows = db.prepare(
       `SELECT c.id, c.workspace_id, c.platform, c.handle, c.external_account_id, c.status,
-              c.token_expires_at, c.access_token_enc, COALESCE(q.revision,0) AS queue_revision
+              c.disabled, c.token_expires_at, c.access_token_enc, COALESCE(q.revision,0) AS queue_revision
        FROM social_connections c
        JOIN workspace_members m ON m.workspace_id = c.workspace_id
          AND m.user_id = c.connected_by AND m.status = 'active' AND m.role IN ('owner', 'admin')
@@ -820,7 +995,7 @@ function resolveDirectConnection(db, post, env = process.env, opts = {}) {
   } else if (post.user_id) {
     rows = db.prepare(
       `SELECT c.id, c.workspace_id, c.platform, c.handle, c.external_account_id, c.status,
-              c.token_expires_at, c.access_token_enc, COALESCE(q.revision,0) AS queue_revision
+              c.disabled, c.token_expires_at, c.access_token_enc, COALESCE(q.revision,0) AS queue_revision
        FROM social_connections c
        JOIN workspaces w ON w.id = c.workspace_id
        LEFT JOIN channel_publishing q ON q.connection_id = c.id
@@ -855,6 +1030,9 @@ function resolveDirectConnection(db, post, env = process.env, opts = {}) {
   }
   if (candidates.length > 1) {
     return { ok: false, directError: true, detail: `This ${post.platform} direct account has multiple active connections across workspaces. Disconnect the unintended one before publishing.` };
+  }
+  if (candidates[0].disabled) {
+    return { ok: false, directError: true, detail: 'This channel is disabled. Enable it in Connections before publishing.' };
   }
   const hold = publishingHoldLookup(db)(post);
   if (hold) {
@@ -924,6 +1102,8 @@ async function publishDirectConnectionPost(post, connection, env = process.env, 
       config,
       fetchImpl: opts.fetchImpl || globalThis.fetch,
       lookupImpl: opts.lookupImpl,
+      wsFactory: opts.wsFactory,
+      transport: opts.transport,
       onBeforeSend: () => {
         if (opts.onDeliveryAttempt) opts.onDeliveryAttempt(pending);
         deliveryPending = pending;
@@ -1169,6 +1349,12 @@ async function runOnce(db, env = process.env, now = new Date(), opts = {}) {
           try { saveRepeatDraft(db, post, { today:zonedToday(post.timezone, now), days:post.recycle }); }
           catch (error) { console.error('Published, but repeat draft could not be saved:',error.message); }
         }
+        // Phase 1 ADR-001: enqueue delayed thread follow-ups and recurring requeue jobs via JobStore
+        try {
+          enqueuePostPublishWorkflowJobs(db, post, outcome, now);
+        } catch (wfErr) {
+          console.error('Published, but workflow follow-up job could not be enqueued:', wfErr.message);
+        }
       } else {
         db.prepare("UPDATE publish_queue SET state = ?, detail = ?, processed_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ?")
           .run(outcome.state, outcome.detail, queueId);
@@ -1191,10 +1377,370 @@ async function runOnce(db, env = process.env, now = new Date(), opts = {}) {
       results.push({ postId: post.id, state: 'failed', detail });
     }
   }
+  // Phase 1 ADR-001: reclaim expired leases & execute due workflow_jobs cleanly alongside publish_queue
+  if (opts.processWorkflows !== false) {
+    try {
+      await processWorkflowJobs(db, env, now, opts);
+    } catch (wfErr) {
+      console.error('Workflow job tick error:', wfErr.message);
+    }
+  }
   return results;
 }
 
+function hasWorkflowJobsTable(db) {
+  try {
+    return Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'workflow_jobs'").get());
+  } catch {
+    return false;
+  }
+}
+
+function parseThreadItemsForJobs(raw) {
+  if (!raw) return [];
+  let list = raw;
+  if (typeof raw === 'string') {
+    try { list = JSON.parse(raw); } catch { return []; }
+  }
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  for (const item of list.slice(0, 25)) {
+    if (typeof item === 'string' && hasVisible(item)) {
+      out.push({ text: item, media: '', alt_text: '', delay_minutes: null });
+    } else if (item && typeof item === 'object' && typeof item.text === 'string' && hasVisible(item.text)) {
+      const dm = Number.isInteger(item.delay_minutes) && item.delay_minutes >= 1 && item.delay_minutes <= 120
+        ? item.delay_minutes
+        : null;
+      out.push({
+        text: item.text,
+        media: typeof item.media === 'string' ? item.media.trim() : '',
+        alt_text: typeof item.alt_text === 'string' ? item.alt_text.trim() : '',
+        delay_minutes: dm,
+      });
+    }
+  }
+  return out;
+}
+
+function enqueuePostPublishWorkflowJobs(db, post, outcome, now = new Date()) {
+  if (!hasWorkflowJobsTable(db)) return { threadJobs: [], recurringJob: null };
+  const store = createJobStore(db);
+  const nowDate = now instanceof Date ? now : new Date(now);
+  const channelKey = `${post.platform}:${post.account || ''}`;
+  const threadJobs = [];
+  let recurringJob = null;
+
+  const delayMins = Number(post.thread_delay_minutes || 0);
+  const threadItems = delayMins > 0 ? parseThreadItemsForJobs(post.thread_items) : [];
+  if (delayMins > 0 && threadItems.length > 0) {
+    const stepDelay = Math.max(1, Math.min(120, Math.floor(delayMins)));
+    let cumulativeMins = 0;
+    for (let idx = 0; idx < threadItems.length; idx++) {
+      const item = threadItems[idx];
+      cumulativeMins += item.delay_minutes || stepDelay;
+      const runAtUtc = new Date(nowDate.getTime() + cumulativeMins * 60000).toISOString();
+      const job = store.enqueue({
+        jobType: 'delayed_thread_item',
+        workspaceId: post.workspace_id || null,
+        userId: post.user_id || null,
+        channelKey,
+        runAtUtc,
+        idempotencyKey: `delayed_thread:${post.id}:${post.date || ''}:${post.time || ''}:${idx}`,
+        maxAttempts: 5,
+        payload: {
+          post_id: post.id,
+          item_index: idx,
+          total_items: threadItems.length,
+          text: item.text,
+          media: item.media,
+          alt_text: item.alt_text,
+          platform: post.platform,
+          account: post.account || '',
+          workspace_id: post.workspace_id || null,
+          user_id: post.user_id || null,
+          root_provider_post_id: outcome.provider_post_id || null,
+          root_provider_post_url: outcome.provider_post_url || null,
+        },
+      });
+      threadJobs.push(job);
+    }
+  }
+
+  const repeatDays = Number(post.repeat_every_days || 0);
+  if (Number.isInteger(repeatDays) && repeatDays >= 1 && repeatDays <= 30) {
+    recurringJob = store.enqueue({
+      jobType: 'recurring_requeue',
+      workspaceId: post.workspace_id || null,
+      userId: post.user_id || null,
+      channelKey,
+      runAtUtc: nowDate.toISOString(),
+      idempotencyKey: `recurring_requeue:${post.id}:${post.date || ''}:${post.time || ''}`,
+      maxAttempts: 3,
+      payload: {
+        source_post_id: post.id,
+        repeat_every_days: repeatDays,
+        platform: post.platform,
+        account: post.account || '',
+        workspace_id: post.workspace_id || null,
+        user_id: post.user_id || null,
+        timezone: post.timezone || TIME_ZONE,
+        published_date: zonedToday(post.timezone, nowDate),
+      },
+    });
+  }
+
+  return { threadJobs, recurringJob };
+}
+
+async function processWorkflowJobs(db, env = process.env, now = new Date(), opts = {}) {
+  if (!hasWorkflowJobsTable(db)) return { reclaimed: 0, processed: [] };
+  const store = opts.jobStore || createJobStore(db);
+  const nowDate = now instanceof Date ? now : new Date(now);
+  const nowIso = nowDate.toISOString();
+  const workerId = String(opts.workerId || `scheduler-${process.pid}`);
+  const leaseMs = Number.isFinite(Number(opts.leaseMs)) ? Number(opts.leaseMs) : 60000;
+  const limit = Number.isInteger(opts.workflowBatchLimit) ? opts.workflowBatchLimit : 25;
+
+  const reclaimedInfo = store.reclaimExpiredLeases(nowIso);
+  const claimed = store.claimDue({ workerId, limit, leaseMs, nowIso });
+  const processed = [];
+
+  for (const job of claimed) {
+    const payload = job.payload || {};
+    try {
+      if (job.job_type === 'delayed_thread_item') {
+        const source = payload.post_id ? db.prepare('SELECT * FROM posts WHERE id = ?').get(payload.post_id) : null;
+        if (!source) {
+          store.complete(job.id, workerId, { state: 'skipped', reason: 'source_post_missing' }, nowIso);
+          processed.push({ jobId: job.id, jobType: job.job_type, state: 'skipped' });
+          continue;
+        }
+        const hold = publishingHoldLookup(db)(source);
+        if (hold) {
+          store.scheduleRetry(job.id, workerId, {
+            nextRunAtUtc: new Date(nowDate.getTime() + 15 * 60000).toISOString(),
+            error: `Channel hold active (${hold})`,
+            nowIso,
+          });
+          processed.push({ jobId: job.id, jobType: job.job_type, state: 'deferred' });
+          continue;
+        }
+
+        let outcome;
+        if (typeof opts.threadDispatcher === 'function') {
+          outcome = await opts.threadDispatcher(job, source);
+        } else {
+          const direct = resolveDirectConnection(db, source, env, opts);
+          if (direct && direct.ok && direct.connection) {
+            const directSlug = directPublishPlatform(source.platform);
+            if (directSlug === 'nostr' && payload.root_provider_post_id) {
+              const tokenKey = resolveTokenKey(env, opts);
+              let cfg = null;
+              try { cfg = JSON.parse(decryptToken(direct.connection.access_token_enc, tokenKey)); } catch { cfg = null; }
+              if (!cfg) {
+                outcome = { state: 'failed', detail: 'Could not decrypt Nostr direct credentials.' };
+              } else {
+                let sentFlag = false;
+                const res = await publishNostrThreadItem({
+                  text: payload.text,
+                  media: payload.media || '',
+                  rootEventId: payload.root_provider_post_id,
+                  parentEventId: payload.parent_provider_post_id || payload.root_provider_post_id,
+                  config: cfg,
+                  lookupImpl: opts.lookupImpl,
+                  wsFactory: opts.wsFactory,
+                  transport: opts.transport,
+                  now: nowDate,
+                  onBeforeSend: () => { sentFlag = true; },
+                });
+                outcome = res.ok
+                  ? { state: 'published', detail: res.detail, provider_post_id: res.provider_post_id, provider_post_url: res.provider_post_url }
+                  : { state: 'failed', detail: sentFlag ? `${VERIFY_DELIVERY_PREFIX} ${res.detail}` : res.detail };
+              }
+            } else {
+              const threadPost = {
+                ...source,
+                text: payload.text,
+                media: payload.media || '',
+                comment: '',
+                variants: '{}',
+                thread_items: '[]',
+                thread_delay_minutes: 0,
+              };
+              outcome = await publishDirectConnectionPost(threadPost, direct.connection, env, { ...opts, now: nowDate });
+            }
+          } else {
+            outcome = { state: 'copy_paste', detail: (direct && direct.detail) || 'No active direct connection for delayed thread reply; publish manually.' };
+          }
+        }
+
+        if (outcome.state === 'published' || outcome.state === 'copy_paste') {
+          store.complete(job.id, workerId, outcome, nowIso);
+          processed.push({ jobId: job.id, jobType: job.job_type, state: outcome.state, provider_post_id: outcome.provider_post_id });
+        } else if (needsDeliveryVerification(outcome.detail)) {
+          store.holdForVerification(job.id, workerId, {
+            reason: outcome.detail,
+            verifyAfterUtc: new Date(nowDate.getTime() + 60000).toISOString(),
+            nowIso,
+          });
+          processed.push({ jobId: job.id, jobType: job.job_type, state: 'verify_hold', detail: outcome.detail });
+        } else {
+          const retry = store.scheduleRetry(job.id, workerId, { error: outcome.detail || 'Delayed thread dispatch failed', nowIso });
+          processed.push({ jobId: job.id, jobType: job.job_type, state: retry.deadLettered ? 'dead_letter' : 'retry_scheduled', detail: outcome.detail });
+        }
+        continue;
+      }
+
+      if (job.job_type === 'recurring_requeue') {
+        const source = payload.source_post_id ? db.prepare('SELECT * FROM posts WHERE id = ?').get(payload.source_post_id) : null;
+        if (!source) {
+          store.complete(job.id, workerId, { created: false, reason: 'source_post_missing' }, nowIso);
+          processed.push({ jobId: job.id, jobType: job.job_type, state: 'skipped' });
+          continue;
+        }
+        const repeatDays = Number(payload.repeat_every_days || source.repeat_every_days || 0);
+        if (!Number.isInteger(repeatDays) || repeatDays < 1 || repeatDays > 30) {
+          store.complete(job.id, workerId, { created: false, reason: 'invalid_repeat_interval' }, nowIso);
+          processed.push({ jobId: job.id, jobType: job.job_type, state: 'skipped' });
+          continue;
+        }
+        const tz = normalizeTimeZone(payload.timezone || source.timezone) || TIME_ZONE;
+        const baseDay = payload.published_date || zonedToday(tz, nowDate);
+        const earliestDate = addDaysToIsoDate(baseDay, repeatDays);
+        const fromSlotUtc = localWallToUtcDate(earliestDate, source.time || '00:00', tz)
+          || new Date(nowDate.getTime() + repeatDays * 86400000);
+        const nextSlot = findNextOpenSlot(db, {
+          workspaceId: source.workspace_id || null,
+          userId: source.user_id || null,
+          channelKey: `${source.platform}:${source.account || ''}`,
+          platform: source.platform,
+          account: source.account || '',
+          timezone: tz,
+          fromUtc: fromSlotUtc,
+          lookaheadDays: 30,
+          fallbackTime: source.time || '09:00',
+        });
+        if (!nextSlot.found || !nextSlot.date) {
+          store.complete(job.id, workerId, { created: false, reason: 'no_open_slot' }, nowIso);
+          processed.push({ jobId: job.id, jobType: job.job_type, state: 'skipped' });
+          continue;
+        }
+        if (source.recycle_until && nextSlot.date > source.recycle_until) {
+          store.complete(job.id, workerId, { created: false, reason: 'expired' }, nowIso);
+          processed.push({ jobId: job.id, jobType: job.job_type, state: 'skipped' });
+          continue;
+        }
+        const ws = source.workspace_id || null;
+        const scopeWhere = ws ? 'workspace_id = ?' : 'workspace_id IS NULL AND user_id = ?';
+        const scopeArg = ws || source.user_id;
+        const dup = db.prepare(
+          `SELECT id FROM posts WHERE ${scopeWhere} AND platform = ? AND omni_norm(account) = omni_norm(?)
+           AND date = ? AND COALESCE(time, '') = ? AND text = ? AND id != ? LIMIT 1`
+        ).get(scopeArg, source.platform, source.account || '', nextSlot.date, nextSlot.time || '', source.text, source.id);
+        if (dup) {
+          store.complete(job.id, workerId, { created: false, duplicate_post_id: dup.id }, nowIso);
+          processed.push({ jobId: job.id, jobType: job.job_type, state: 'completed', created: false });
+          continue;
+        }
+        const stats = db.prepare(`SELECT COUNT(*) AS n, COALESCE(MAX(sort_order), -1) AS last FROM posts WHERE ${scopeWhere}`).get(scopeArg);
+        if (stats.n >= 5000) {
+          store.complete(job.id, workerId, { created: false, reason: 'queue_full' }, nowIso);
+          processed.push({ jobId: job.id, jobType: job.job_type, state: 'skipped' });
+          continue;
+        }
+        let clonedId;
+        db.exec('BEGIN IMMEDIATE');
+        try {
+          const hist = JSON.stringify([{ at: baseDay, what: `Recurring copy scheduled (+${repeatDays}d)` }]);
+          const ins = db.prepare(
+            `INSERT INTO posts (
+               user_id, platform, account, text, comment, media, date, time, status,
+               recycle, recycle_until, workspace_id, author_id, sort_order, history, variants,
+               post_type, timezone, platform_meta, creation_method, thread_items, alt_texts,
+               post_group_id, signature_id, customer_id, repeat_every_days, thread_delay_minutes
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          ).run(
+            source.user_id, source.platform, source.account || '', source.text,
+            source.comment || '', source.media || '', nextSlot.date, nextSlot.time || '09:00',
+            source.recycle || 0, source.recycle_until || '', ws, source.author_id || source.user_id,
+            Math.min(100000000, stats.last + 1), hist, source.variants || '{}',
+            source.post_type || 'post', nextSlot.timezone || tz, source.platform_meta || '{}',
+            'automation', source.thread_items || '[]', source.alt_texts || '[]',
+            source.post_group_id ?? null, source.signature_id ?? null, source.customer_id ?? null,
+            repeatDays, source.thread_delay_minutes || 0
+          );
+          clonedId = Number(ins.lastInsertRowid);
+          if (!ws) db.prepare('UPDATE users SET sync_version = sync_version + 1 WHERE id = ?').run(source.user_id);
+          db.exec('COMMIT');
+        } catch (txErr) {
+          rollbackIfActive(db);
+          throw txErr;
+        }
+        const resPayload = { created: true, cloned_post_id: clonedId, date: nextSlot.date, time: nextSlot.time, timezone: nextSlot.timezone };
+        store.complete(job.id, workerId, resPayload, nowIso);
+        processed.push({ jobId: job.id, jobType: job.job_type, state: 'completed', ...resPayload });
+        continue;
+      }
+
+      if (job.job_type === 'verify_delivery') {
+        if (typeof opts.verifyDeliveryImpl === 'function') {
+          const check = await opts.verifyDeliveryImpl(job);
+          if (check && check.verified) {
+            store.complete(job.id, workerId, check, nowIso);
+            processed.push({ jobId: job.id, jobType: job.job_type, state: 'completed' });
+          } else {
+            const reason = (check && check.detail) || `${VERIFY_DELIVERY_PREFIX} Delivery still unconfirmed.`;
+            store.holdForVerification(job.id, workerId, {
+              reason: reason.startsWith(VERIFY_DELIVERY_PREFIX) ? reason : `${VERIFY_DELIVERY_PREFIX} ${reason}`,
+              verifyAfterUtc: new Date(nowDate.getTime() + 5 * 60000).toISOString(),
+              nowIso,
+            });
+            processed.push({ jobId: job.id, jobType: job.job_type, state: 'verify_hold' });
+          }
+        } else {
+          store.holdForVerification(job.id, workerId, {
+            reason: `${VERIFY_DELIVERY_PREFIX} Awaiting external delivery verification.`,
+            verifyAfterUtc: new Date(nowDate.getTime() + 5 * 60000).toISOString(),
+            nowIso,
+          });
+          processed.push({ jobId: job.id, jobType: job.job_type, state: 'verify_hold' });
+        }
+        continue;
+      }
+
+      if (typeof opts.customJobHandler === 'function') {
+        await opts.customJobHandler(job, store, workerId, nowIso);
+        processed.push({ jobId: job.id, jobType: job.job_type, state: 'handled' });
+      } else {
+        store.moveToDeadLetter(job.id, workerId, `Unsupported workflow job type: ${job.job_type}`, nowIso);
+        processed.push({ jobId: job.id, jobType: job.job_type, state: 'dead_letter' });
+      }
+    } catch (err) {
+      const msg = sliceGraphemes(err && err.message ? err.message : 'Workflow job failed', 400);
+      if (needsDeliveryVerification(msg)) {
+        store.holdForVerification(job.id, workerId, {
+          reason: msg,
+          verifyAfterUtc: new Date(nowDate.getTime() + 60000).toISOString(),
+          nowIso,
+        });
+        processed.push({ jobId: job.id, jobType: job.job_type, state: 'verify_hold', detail: msg });
+      } else {
+        const retry = store.scheduleRetry(job.id, workerId, { error: msg, nowIso });
+        processed.push({ jobId: job.id, jobType: job.job_type, state: retry.deadLettered ? 'dead_letter' : 'retry_scheduled', detail: msg });
+      }
+    }
+  }
+
+  return { reclaimed: reclaimedInfo.total, reclaimedInfo, processed };
+}
+
 function startScheduler(db, intervalMs = 60 * 1000, tokenOpts = null) {
+  const modeEnv = (tokenOpts && tokenOpts.env && tokenOpts.env.OMNI_SCHEDULER_MODE) ?? process.env.OMNI_SCHEDULER_MODE;
+  const mode = String(modeEnv ?? '').trim() || 'active';
+  if (mode === 'off') {
+    const inert = { mode: 'off', stop: async () => {}, unref: () => inert };
+    return inert;
+  }
   let running = false;
   let stopped = false;
   let activeTick = null;
@@ -1204,7 +1750,7 @@ function startScheduler(db, intervalMs = 60 * 1000, tokenOpts = null) {
     running = true; schedulerState.running = true;
     activeTick = (async () => {
       try {
-        const results = await runOnce(db, process.env, new Date(), tokenOpts || {});
+        const results = await runOnce(db, (tokenOpts && tokenOpts.env) || process.env, new Date(), tokenOpts || {});
         schedulerState.last_run_at = new Date().toISOString();
         schedulerState.last_error = null;
         schedulerState.last_results = {
@@ -1281,6 +1827,7 @@ function queueDetailInEnglish(value) {
 
 module.exports = {
   queueDetailInEnglish, publishingHoldLookup, duePosts, effectiveText, publishPost, publishDirectConnectionPost, runOnce, startScheduler,
+  processWorkflowJobs, enqueuePostPublishWorkflowJobs, findNextOpenSlot, localWallToUtcDate, addDaysToIsoDate,
   karachiNowString, karachiToday, recoverStuckQueued, parsePublishResponse, publishGuard, getSchedulerState, VERIFY_DELIVERY_PREFIX, needsDeliveryVerification,
   POST_TIMEZONES, IANA_TIMEZONES, normalizeTimeZone, isValidTimeZone, zonedToday, postDueKarachi, bulkpublishPlatform, directPublishPlatform, BULKPUBLISH_PLATFORMS,
 };

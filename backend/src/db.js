@@ -811,9 +811,163 @@ const MIGRATIONS = [
   ALTER TABLE posts ADD COLUMN alt_texts TEXT NOT NULL DEFAULT '[]';
   ALTER TABLE posts ADD COLUMN post_group_id TEXT;
   `,
+  // Phase 1: ADR-001 durable WAL leasing job store, composer/agency tables, and additive columns
+  `
+  CREATE TABLE IF NOT EXISTS workflow_jobs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    job_type TEXT NOT NULL,
+    workspace_id INTEGER REFERENCES workspaces(id) ON DELETE CASCADE,
+    user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    channel_key TEXT NOT NULL DEFAULT '',
+    run_at_utc TEXT NOT NULL,
+    lease_owner TEXT,
+    lease_until TEXT,
+    attempt INTEGER NOT NULL DEFAULT 0,
+    max_attempts INTEGER NOT NULL DEFAULT 5,
+    idempotency_key TEXT UNIQUE,
+    state TEXT NOT NULL DEFAULT 'pending'
+      CHECK (state IN ('pending','leased','completed','failed','verify_hold','dead_letter','cancelled')),
+    verify_hold INTEGER NOT NULL DEFAULT 0 CHECK (verify_hold IN (0, 1)),
+    payload_json TEXT NOT NULL DEFAULT '{}',
+    result_json TEXT,
+    last_error TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_workflow_jobs_due ON workflow_jobs(state, run_at_utc, id);
+  CREATE INDEX IF NOT EXISTS idx_workflow_jobs_lease ON workflow_jobs(state, lease_until);
+  CREATE INDEX IF NOT EXISTS idx_workflow_jobs_ws ON workflow_jobs(workspace_id, state, id);
+  CREATE INDEX IF NOT EXISTS idx_workflow_jobs_channel ON workflow_jobs(channel_key, state, run_at_utc);
+
+  CREATE TABLE IF NOT EXISTS workflow_dead_letters (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    original_job_id INTEGER,
+    job_type TEXT NOT NULL,
+    workspace_id INTEGER REFERENCES workspaces(id) ON DELETE CASCADE,
+    user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    channel_key TEXT NOT NULL DEFAULT '',
+    idempotency_key TEXT,
+    attempt INTEGER NOT NULL DEFAULT 0,
+    max_attempts INTEGER NOT NULL DEFAULT 0,
+    payload_json TEXT NOT NULL DEFAULT '{}',
+    last_error TEXT NOT NULL DEFAULT '',
+    failed_at_utc TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_workflow_dlq_ws ON workflow_dead_letters(workspace_id, id DESC);
+
+  CREATE TABLE IF NOT EXISTS channel_rate_locks (
+    channel_key TEXT PRIMARY KEY,
+    lock_until_utc TEXT NOT NULL,
+    owner TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS customers (
+    id TEXT PRIMARY KEY,
+    workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    color TEXT NOT NULL DEFAULT '#6938dc',
+    notes TEXT NOT NULL DEFAULT '',
+    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+    UNIQUE (workspace_id, name)
+  );
+  CREATE INDEX IF NOT EXISTS idx_customers_ws ON customers(workspace_id, id);
+
+  CREATE TABLE IF NOT EXISTS channel_sets (
+    id TEXT PRIMARY KEY,
+    workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    channels_json TEXT NOT NULL DEFAULT '[]',
+    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_channel_sets_ws ON channel_sets(workspace_id, id);
+
+  CREATE TABLE IF NOT EXISTS signatures (
+    id TEXT PRIMARY KEY,
+    workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    content TEXT NOT NULL,
+    auto_add INTEGER NOT NULL DEFAULT 0 CHECK (auto_add IN (0, 1)),
+    is_default INTEGER NOT NULL DEFAULT 0 CHECK (is_default IN (0, 1)),
+    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_signatures_ws ON signatures(workspace_id, id);
+
+  CREATE TABLE IF NOT EXISTS tags (
+    id TEXT PRIMARY KEY,
+    workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    color TEXT NOT NULL DEFAULT '#6938dc',
+    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+    UNIQUE (workspace_id, name)
+  );
+  CREATE INDEX IF NOT EXISTS idx_tags_ws ON tags(workspace_id, id);
+
+  CREATE TABLE IF NOT EXISTS post_tags (
+    post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    tag_id TEXT NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+    PRIMARY KEY (post_id, tag_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_post_tags_tag ON post_tags(tag_id, post_id);
+
+  CREATE TABLE IF NOT EXISTS channel_time_slots (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    channel_key TEXT NOT NULL,
+    day_of_week INTEGER NOT NULL CHECK (day_of_week BETWEEN 0 AND 6),
+    time_hhmm TEXT NOT NULL,
+    timezone TEXT NOT NULL DEFAULT 'Asia/Karachi',
+    enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+    UNIQUE (workspace_id, channel_key, day_of_week, time_hhmm)
+  );
+  CREATE INDEX IF NOT EXISTS idx_channel_time_slots_ws ON channel_time_slots(workspace_id, channel_key, day_of_week, time_hhmm);
+
+  CREATE TABLE IF NOT EXISTS post_inline_comments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    share_id INTEGER NOT NULL REFERENCES share_links(id) ON DELETE CASCADE,
+    post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    parent_comment_id INTEGER REFERENCES post_inline_comments(id) ON DELETE CASCADE,
+    anchor_start INTEGER NOT NULL CHECK (anchor_start >= 0),
+    anchor_end INTEGER NOT NULL CHECK (anchor_end >= anchor_start),
+    quote_text TEXT NOT NULL DEFAULT '',
+    author_name TEXT NOT NULL DEFAULT '',
+    body TEXT NOT NULL,
+    resolved INTEGER NOT NULL DEFAULT 0 CHECK (resolved IN (0, 1)),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_post_inline_comments_share ON post_inline_comments(share_id, id);
+  CREATE INDEX IF NOT EXISTS idx_post_inline_comments_post ON post_inline_comments(post_id, id);
+
+  ALTER TABLE social_connections ADD COLUMN custom_name TEXT;
+  ALTER TABLE social_connections ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE social_connections ADD COLUMN customer_id TEXT;
+  ALTER TABLE social_connections ADD COLUMN extra_settings TEXT NOT NULL DEFAULT '{}';
+  ALTER TABLE social_connections ADD COLUMN bot_profile_json TEXT;
+
+  ALTER TABLE posts ADD COLUMN signature_id TEXT;
+  ALTER TABLE posts ADD COLUMN customer_id TEXT;
+  ALTER TABLE posts ADD COLUMN release_id TEXT;
+  ALTER TABLE posts ADD COLUMN automation_id TEXT;
+  ALTER TABLE posts ADD COLUMN repeat_every_days INTEGER;
+  ALTER TABLE posts ADD COLUMN thread_delay_minutes INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 const THREAD_META_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('whatsapp_thread_meta'));
-const PHASE0_POST_COLS_MIGRATION_INDEX = MIGRATIONS.length - 1;
+const PHASE0_POST_COLS_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('ADD COLUMN platform_meta'));
+const PHASE1_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('CREATE TABLE IF NOT EXISTS workflow_jobs'));
 const PHASE0_POST_COLUMNS = Object.freeze([
   ['platform_meta', "TEXT NOT NULL DEFAULT '{}'"],
   ['creation_method', "TEXT NOT NULL DEFAULT 'ui'"],
@@ -821,6 +975,31 @@ const PHASE0_POST_COLUMNS = Object.freeze([
   ['alt_texts', "TEXT NOT NULL DEFAULT '[]'"],
   ['post_group_id', 'TEXT'],
 ]);
+const PHASE1_TABLES_SQL = MIGRATIONS[PHASE1_MIGRATION_INDEX].split('ALTER TABLE social_connections')[0];
+const PHASE1_CONNECTION_COLUMNS = Object.freeze([
+  ['custom_name', 'TEXT'],
+  ['disabled', 'INTEGER NOT NULL DEFAULT 0'],
+  ['customer_id', 'TEXT'],
+  ['extra_settings', "TEXT NOT NULL DEFAULT '{}'"],
+  ['bot_profile_json', 'TEXT'],
+]);
+const PHASE1_POST_COLUMNS = Object.freeze([
+  ['signature_id', 'TEXT'],
+  ['customer_id', 'TEXT'],
+  ['release_id', 'TEXT'],
+  ['automation_id', 'TEXT'],
+  ['repeat_every_days', 'INTEGER'],
+  ['thread_delay_minutes', 'INTEGER NOT NULL DEFAULT 0'],
+]);
+
+function addMissingColumns(db, tableName, columns) {
+  const existingCols = new Set(db.prepare(`PRAGMA table_info(${tableName})`).all().map((col) => col.name));
+  for (const [colName, colDef] of columns) {
+    if (!existingCols.has(colName)) {
+      db.exec(`ALTER TABLE ${tableName} ADD COLUMN ${colName} ${colDef}`);
+    }
+  }
+}
 
 function migrate(db) {
   const version = db.prepare('PRAGMA user_version').get().user_version;
@@ -844,12 +1023,11 @@ function migrate(db) {
     db.exec('BEGIN');
     try {
       if (i === PHASE0_POST_COLS_MIGRATION_INDEX) {
-        const existingCols = new Set(db.prepare('PRAGMA table_info(posts)').all().map((col) => col.name));
-        for (const [colName, colDef] of PHASE0_POST_COLUMNS) {
-          if (!existingCols.has(colName)) {
-            db.exec(`ALTER TABLE posts ADD COLUMN ${colName} ${colDef}`);
-          }
-        }
+        addMissingColumns(db, 'posts', PHASE0_POST_COLUMNS);
+      } else if (i === PHASE1_MIGRATION_INDEX) {
+        db.exec(PHASE1_TABLES_SQL);
+        addMissingColumns(db, 'social_connections', PHASE1_CONNECTION_COLUMNS);
+        addMissingColumns(db, 'posts', PHASE1_POST_COLUMNS);
       } else {
         db.exec(MIGRATIONS[i]);
       }

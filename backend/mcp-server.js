@@ -186,7 +186,7 @@ const TOOLS = [
   {
     name: 'get_platform_schema',
     annotations: { readOnlyHint: true },
-    description: 'Return channel capabilities, character limits, auth tier, direct connection fields, and platform_meta JSON Schema for a specific platform, or the full 26-platform catalog when platform is omitted.',
+    description: 'Return channel capabilities, character limits, auth tier, direct connection fields, and platform_meta JSON Schema for a specific platform, or the full 27-platform catalog when platform is omitted.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,

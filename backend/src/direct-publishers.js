@@ -15,6 +15,11 @@
 const crypto = require('node:crypto');
 const dns = require('node:dns');
 const net = require('node:net');
+const {
+  NOSTR_MAX_CHARS,
+  validateNostrConfig,
+  publishNostr,
+} = require('./channels/adapters/nostr');
 
 const MAX_RESPONSE_BYTES = 1024 * 1024; // 1 MiB cap on upstream responses
 const DEFAULT_TIMEOUT_MS = 15000;
@@ -286,6 +291,21 @@ const DIRECT_PUBLISH_CAPABILITIES = deepFreeze({
     optionalConfig: ['communityId', 'nsfw', 'languageId'],
     reason: 'Official federated Lemmy API v3 ($0/mo; zero app-review bottleneck).',
   },
+  nostr: {
+    platform: 'nostr',
+    label: 'Nostr',
+    tier: 'tier1_zero_audit',
+    mode: 'direct',
+    supported: true,
+    cost: '$0/mo',
+    requiresAppReview: false,
+    protocol: 'Nostr NIP-01 (BIP-340 Schnorr signed kind-1 notes over wss:// relays)',
+    maxChars: NOSTR_MAX_CHARS,
+    supportsMediaUrl: true,
+    requiredConfig: ['nsec'],
+    optionalConfig: ['relays'],
+    reason: 'Decentralized open Nostr NIP-01 protocol signed locally with BIP-340 Schnorr ($0/mo; zero app-review wall).',
+  },
   facebook_group: {
     platform: 'facebook_group',
     label: 'Facebook Group',
@@ -351,6 +371,7 @@ const SUPPORTED_DIRECT_PLATFORMS = Object.freeze([
   'listmonk',
   'slack',
   'lemmy',
+  'nostr',
 ]);
 
 const PLATFORM_ALIASES = Object.freeze({
@@ -397,6 +418,10 @@ const PLATFORM_ALIASES = Object.freeze({
   'lemmy.world': 'lemmy',
   'lemmy community': 'lemmy',
   lemmy_community: 'lemmy',
+  nostr: 'nostr',
+  'nostr.com': 'nostr',
+  damus: 'nostr',
+  primal: 'nostr',
   'facebook group': 'facebook_group',
   facebook_group: 'facebook_group',
   'facebook-group': 'facebook_group',
@@ -1273,6 +1298,29 @@ function validateDirectPublishConfig(platform, config) {
         nsfw,
         languageId,
       },
+      errors: [],
+    };
+  }
+
+  if (slug === 'nostr') {
+    const res = validateNostrConfig(config);
+    if (!res.ok) {
+      return {
+        ok: false,
+        platform: slug,
+        mode: 'direct',
+        code: res.code || 'invalid_config',
+        capability,
+        error: res.error,
+        errors: res.errors || [res.error],
+      };
+    }
+    return {
+      ok: true,
+      platform: slug,
+      mode: 'direct',
+      capability,
+      normalized: res.normalized,
       errors: [],
     };
   }
@@ -3216,6 +3264,8 @@ async function publishDirectPost({
   config,
   fetchImpl = globalThis.fetch,
   lookupImpl,
+  wsFactory,
+  transport,
   onBeforeSend,
   timeoutMs = DEFAULT_TIMEOUT_MS,
   now = new Date(),
@@ -3298,6 +3348,17 @@ async function publishDirectPost({
       return publishSlack(ctx);
     case 'lemmy':
       return publishLemmy(ctx);
+    case 'nostr':
+      return publishNostr({
+        post,
+        cfg: validation.normalized,
+        lookupImpl,
+        wsFactory,
+        transport,
+        onBeforeSend,
+        timeoutMs: clampedTimeout,
+        now,
+      });
     default:
       return {
         ok: false,

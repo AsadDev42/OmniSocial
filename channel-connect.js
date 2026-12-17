@@ -342,6 +342,30 @@
         },
       },
     },
+    {
+      id: "nostr",
+      label: "Nostr",
+      tier: 1,
+      authMode: "direct",
+      editorMode: "plain",
+      maxChars: 100000,
+      directSupported: true,
+      handlePlaceholder: "npub1...",
+      description: "Decentralized NIP-01 Nostr relays ($0/mo). Sign events server-side with an encrypted nsec private key and wss:// relays.",
+      directFields: [
+        { key: "nsec", label: "Private key (nsec1... or 64-char hex)", type: "password", required: true, placeholder: "nsec1...", secret: true, hint: "Encrypted server-side with AES-256-GCM. Never stored in browser storage." },
+        { key: "relays", label: "Relay URLs (comma-separated wss://)", type: "text", valueType: "wss_csv", required: false, placeholder: "wss://relay.damus.io, wss://nos.lol", secret: false, hint: "Defaults to wss://relay.damus.io, wss://nos.lol when left blank." },
+      ],
+      platformMetaSchema: {
+        type: "object",
+        properties: {
+          relays: { type: "array", items: { type: "string" }, title: "Override relays (comma-separated wss://)", placeholder: "wss://relay.damus.io, wss://nos.lol" },
+          hashtags: { type: "array", items: { type: "string" }, title: "Hashtags (comma-separated)", placeholder: "nostr, opensource" },
+          content_warning: { type: "string", title: "Content warning (NIP-36)", maxLength: 200, placeholder: "Optional warning reason" },
+          reply_to: { type: "string", title: "Reply to event ID (64-char hex)", maxLength: 64, placeholder: "Optional 64-character hex event ID" },
+        },
+      },
+    },
     { id: "instagram", label: "Instagram", tier: 2, authMode: "oauth2", editorMode: "standard", maxChars: 2200, directSupported: false, description: "Connect via approved provider bridge or native OAuth2 (Phase 4)." },
     { id: "facebook_page", label: "Facebook Page", tier: 2, authMode: "oauth2", editorMode: "standard", maxChars: 63206, directSupported: false, description: "Connect a Facebook Page via provider bridge or native OAuth2 (Phase 4)." },
     { id: "linkedin_profile", label: "LinkedIn Profile", tier: 2, authMode: "oauth2", editorMode: "standard", maxChars: 3000, directSupported: false, description: "Connect via provider bridge or native OAuth2 (Phase 4)." },
@@ -430,6 +454,10 @@
     listmonk_newsletter: "listmonk",
     slack_webhook: "slack",
     lemmy_community: "lemmy",
+    nostr_relay: "nostr",
+    nip01: "nostr",
+    damus: "nostr",
+    primal: "nostr",
     medium_blog: "medium",
     facebook: "facebook_page",
     fb: "facebook_page",
@@ -815,6 +843,39 @@
     return catalog;
   }
 
+  // ---------- Same-Origin Dynamic Parity Module Loader ----------
+
+  const PARITY_MODULES = Object.freeze(["./composer-rich.js", "./automations-ui.js"]);
+  const loadedModuleScripts = new Set();
+
+  function loadParityModules(modulePaths = PARITY_MODULES) {
+    if (typeof document === "undefined") return [];
+    const target = document.head || document.body || document.documentElement;
+    if (!target) return [];
+    const loaded = [];
+    for (const raw of Array.isArray(modulePaths) ? modulePaths : []) {
+      const src = String(raw || "").trim();
+      // Strict same-origin relative filename allowlist — zero inline scripts, zero external CDNs.
+      if (!/^\.\/[a-z0-9._-]+\.js$/i.test(src)) continue;
+      if (loadedModuleScripts.has(src)) continue;
+      const name = src.slice(2);
+      const existing = document.querySelector(`script[data-omni-module="${name}"]`)
+        || [...document.scripts].find((s) => {
+          const attr = s.getAttribute("src") || "";
+          return attr === src || attr === name;
+        });
+      loadedModuleScripts.add(src);
+      if (existing) continue;
+      const script = document.createElement("script");
+      script.defer = true;
+      script.src = src;
+      script.dataset.omniModule = name;
+      target.appendChild(script);
+      loaded.push(src);
+    }
+    return loaded;
+  }
+
   // ---------- Direct Connections API ----------
 
   function isSignedIn() {
@@ -941,6 +1002,51 @@
     }
   }
 
+  async function updateDirectConnection(conn, patch, statusEl) {
+    if (!conn || !conn.id || !hooks?.beFetch) return null;
+    if (statusEl) {
+      statusEl.textContent = "Saving channel settings...";
+      statusEl.dataset.state = "busy";
+    }
+    try {
+      const res = await hooks.beFetch("/api/connections/direct/" + encodeURIComponent(String(conn.id)), {
+        method: "PATCH",
+        body: JSON.stringify(patch || {}),
+      });
+      const updated = res?.connection && typeof res.connection === "object" ? res.connection : { ...conn, ...patch };
+      directConnections = directConnections.map((c) => (c.id === conn.id ? { ...c, ...updated } : c));
+      testFeedbackById.set(conn.id, { state: "ok", text: "Channel settings saved." });
+      renderDirectConnectPanel();
+      await hooks.reloadConnections?.();
+      hooks.toast?.("Channel settings updated.");
+      return updated;
+    } catch (err) {
+      const msg = err?.message || "Could not update channel settings.";
+      testFeedbackById.set(conn.id, { state: "err", text: msg });
+      if (statusEl) {
+        statusEl.textContent = msg;
+        statusEl.dataset.state = "err";
+      }
+      hooks.toast?.("Could not update channel: " + msg);
+      return null;
+    }
+  }
+
+  function getCustomersList() {
+    const list = window.OmniAutomationsUI?.getCustomers?.();
+    return Array.isArray(list) ? list : [];
+  }
+
+  function getActiveCustomerFilter() {
+    return String(window.OmniAutomationsUI?.getActiveCustomerId?.() || "");
+  }
+
+  function customerNameById(customerId) {
+    if (!customerId) return "";
+    const hit = getCustomersList().find((c) => String(c.id) === String(customerId));
+    return hit ? String(hit.name || "") : "";
+  }
+
   // ---------- Direct Connect Panel UI (#s-connect & #s-accounts) ----------
 
   function mountAccountsShortcut() {
@@ -1064,28 +1170,60 @@
     frag.appendChild(controls);
 
     // Filtered cards
+    const activeCustomerId = getActiveCustomerFilter();
+    const activeCustomerName = customerNameById(activeCustomerId);
+    if (activeCustomerId) {
+      const filterBanner = el("div", "dc-notice");
+      filterBanner.setAttribute("role", "status");
+      const msg = el(
+        "span",
+        "",
+        `Client group filter active: ${activeCustomerName || activeCustomerId}. Showing matching direct connections.`
+      );
+      const clearBtn = el("button", "ghost small", "Clear client filter");
+      clearBtn.type = "button";
+      clearBtn.addEventListener("click", () => window.OmniAutomationsUI?.setActiveCustomerId?.(""));
+      filterBanner.append(msg, clearBtn);
+      frag.appendChild(filterBanner);
+    }
+
     const visible = catalog.filter((ch) => {
-      if (activeTierFilter === "1") return ch.directSupported;
-      if (activeTierFilter === "2") return Number(ch.tier) === 2;
-      if (activeTierFilter === "4") return Number(ch.tier) === 4;
-      return true;
+      if (activeTierFilter === "1" && !ch.directSupported) return false;
+      if (activeTierFilter === "2" && Number(ch.tier) !== 2) return false;
+      if (activeTierFilter === "4" && Number(ch.tier) !== 4) return false;
+      if (activeCustomerId && ch.directSupported) {
+        const matching = getDirectListForSlug(ch.id).filter(
+          (c) => String(c.customer_id || "") === activeCustomerId
+        );
+        return matching.length > 0;
+      }
+      return !activeCustomerId;
     });
 
     const grid = el("div", "dc-grid");
-    for (const ch of visible) {
-      grid.appendChild(buildChannelCard(ch, { signedIn, canManage }));
+    if (!visible.length && activeCustomerId) {
+      const emptyNote = el("p", "meta-text", "No direct channels are assigned to this client group yet.");
+      grid.appendChild(emptyNote);
+    } else {
+      for (const ch of visible) {
+        grid.appendChild(buildChannelCard(ch, { signedIn, canManage, activeCustomerId }));
+      }
     }
     frag.appendChild(grid);
 
     panel.replaceChildren(frag);
   }
 
-  function buildChannelCard(ch, { signedIn, canManage }) {
+  function buildChannelCard(ch, { signedIn, canManage, activeCustomerId = "" }) {
     const card = el("article", "dc-card");
     card.dataset.channelId = ch.id;
 
-    const conns = ch.directSupported ? getDirectListForSlug(ch.id) : [];
+    const allConns = ch.directSupported ? getDirectListForSlug(ch.id) : [];
+    const conns = activeCustomerId
+      ? allConns.filter((c) => String(c.customer_id || "") === activeCustomerId)
+      : allConns;
     const connected = conns.length > 0;
+    const customers = getCustomersList();
 
     const top = el("div", "dc-card-top");
     const title = el("h3", "dc-card-title", ch.label);
@@ -1111,15 +1249,32 @@
     if (ch.directSupported && conns.length) {
       const list = el("div", "dc-conn-list");
       for (const conn of conns) {
-        const row = el("div", "dc-conn-row");
+        const isDisabled = Boolean(conn.disabled);
+        const row = el("div", "dc-conn-row" + (isDisabled ? " is-disabled" : ""));
+        row.dataset.connectionId = String(conn.id || "");
         const meta = el("div", "dc-conn-meta");
-        const handleSpan = el("span", "dc-conn-handle", conn.handle || ch.label);
+        const nameWrap = el("div", "dc-conn-namewrap");
+        const primaryName = conn.custom_name ? String(conn.custom_name).trim() : (conn.handle || ch.label);
+        const handleSpan = el("span", "dc-conn-handle", primaryName);
+        nameWrap.appendChild(handleSpan);
+        if (conn.custom_name && conn.handle && conn.custom_name !== conn.handle) {
+          nameWrap.appendChild(el("span", "meta-text", `(${conn.handle})`));
+        }
+        if (isDisabled) {
+          const disBadge = el("span", "badge draft dc-disabled-badge", "Disabled");
+          nameWrap.appendChild(disBadge);
+        }
+        const assignedClientName = customerNameById(conn.customer_id);
+        if (assignedClientName) {
+          const clientBadge = el("span", "dc-client-pill", assignedClientName);
+          nameWrap.appendChild(clientBadge);
+        }
         const dateSpan = el(
           "span",
           "meta-text",
           conn.connected_at ? "Connected " + String(conn.connected_at).slice(0, 10) : "Direct encrypted"
         );
-        meta.append(handleSpan, dateSpan);
+        meta.append(nameWrap, dateSpan);
         row.appendChild(meta);
 
         const statusLine = el("p", "dc-status-msg");
@@ -1137,6 +1292,19 @@
           testBtn.type = "button";
           testBtn.addEventListener("click", () => void testDirectConnection(conn, statusLine, testBtn));
 
+          const renameBtn = el("button", "ghost small", "Rename");
+          renameBtn.type = "button";
+          renameBtn.setAttribute("aria-expanded", "false");
+
+          const toggleBtn = el("button", "ghost small", isDisabled ? "Enable" : "Disable");
+          toggleBtn.type = "button";
+          toggleBtn.setAttribute("aria-pressed", String(isDisabled));
+          toggleBtn.addEventListener("click", async () => {
+            toggleBtn.disabled = true;
+            await updateDirectConnection(conn, { disabled: !isDisabled }, statusLine);
+            if (toggleBtn.isConnected) toggleBtn.disabled = false;
+          });
+
           const editBtn = el("button", "ghost small", "Update credentials");
           editBtn.type = "button";
           editBtn.addEventListener("click", () => openDirectDialog(ch.id, conn.handle, editBtn));
@@ -1145,8 +1313,85 @@
           delBtn.type = "button";
           delBtn.addEventListener("click", () => void disconnectDirectConnection(conn, delBtn));
 
-          rowActs.append(testBtn, editBtn, delBtn);
+          rowActs.append(testBtn, renameBtn, toggleBtn, editBtn, delBtn);
           row.appendChild(rowActs);
+
+          // Inline Rename Form (PZ-040)
+          const renameForm = el("form", "dc-lifecycle-rename");
+          renameForm.hidden = true;
+          renameForm.noValidate = true;
+          const renameInput = el("input");
+          renameInput.type = "text";
+          renameInput.maxLength = 120;
+          renameInput.autocomplete = "off";
+          renameInput.placeholder = conn.handle || ch.label;
+          renameInput.value = conn.custom_name || "";
+          renameInput.setAttribute("aria-label", `Custom name for ${conn.handle || ch.label}`);
+          const renameSave = el("button", "btn small", "Save name");
+          renameSave.type = "submit";
+          const renameCancel = el("button", "ghost small", "Cancel");
+          renameCancel.type = "button";
+          renameCancel.addEventListener("click", () => {
+            renameForm.hidden = true;
+            renameBtn.setAttribute("aria-expanded", "false");
+            renameBtn.focus();
+          });
+          renameForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const nextName = renameInput.value.trim();
+            if (CONTROL_CHARS_RE.test(nextName)) {
+              statusLine.textContent = "Remove control characters from the channel name.";
+              statusLine.dataset.state = "err";
+              return;
+            }
+            renameSave.disabled = true;
+            await updateDirectConnection(conn, { custom_name: nextName || null }, statusLine);
+            if (renameSave.isConnected) renameSave.disabled = false;
+          });
+          renameBtn.addEventListener("click", () => {
+            const nextOpen = renameForm.hidden;
+            renameForm.hidden = !nextOpen;
+            renameBtn.setAttribute("aria-expanded", String(nextOpen));
+            if (nextOpen) {
+              renameInput.value = conn.custom_name || "";
+              renameInput.focus();
+            }
+          });
+          renameForm.append(renameInput, renameSave, renameCancel);
+          row.appendChild(renameForm);
+
+          // Client Group Assignment Dropdown (PZ-040 + PZ-110)
+          const clientRow = el("div", "dc-lifecycle-client");
+          const clientLabel = el("label", "meta-text", "Client group");
+          const selectId = `dc-client-${conn.id}`;
+          clientLabel.htmlFor = selectId;
+          const clientSelect = el("select");
+          clientSelect.id = selectId;
+          clientSelect.setAttribute("aria-label", `Assign client group to ${conn.handle || ch.label}`);
+          const noneOpt = document.createElement("option");
+          noneOpt.value = "";
+          noneOpt.textContent = "No client group";
+          clientSelect.appendChild(noneOpt);
+          for (const cust of customers) {
+            const opt = document.createElement("option");
+            opt.value = String(cust.id);
+            opt.textContent = String(cust.name || cust.id);
+            clientSelect.appendChild(opt);
+          }
+          if (conn.customer_id && !customers.some((c) => String(c.id) === String(conn.customer_id))) {
+            const staleOpt = document.createElement("option");
+            staleOpt.value = String(conn.customer_id);
+            staleOpt.textContent = `Client #${conn.customer_id}`;
+            clientSelect.appendChild(staleOpt);
+          }
+          clientSelect.value = conn.customer_id ? String(conn.customer_id) : "";
+          clientSelect.addEventListener("change", async () => {
+            clientSelect.disabled = true;
+            await updateDirectConnection(conn, { customer_id: clientSelect.value || null }, statusLine);
+            if (clientSelect.isConnected) clientSelect.disabled = false;
+          });
+          clientRow.append(clientLabel, clientSelect);
+          row.appendChild(clientRow);
         }
         row.appendChild(statusLine);
         list.appendChild(row);
@@ -1466,6 +1711,23 @@
             return;
           }
           config[key] = [...new Set(parts.map(Number))];
+        } else if (field.valueType === "wss_csv" || field.key === "relays") {
+          const relays = rawVal.split(",").map((s) => s.trim()).filter(Boolean);
+          const badRelay = relays.find((r) => {
+            if (CONTROL_CHARS_RE.test(r) || /\s/.test(r)) return true;
+            try {
+              const u = new URL(r);
+              return u.protocol !== "wss:" || Boolean(u.username || u.password);
+            } catch {
+              return true;
+            }
+          });
+          if (!relays.length || badRelay) {
+            errEl.textContent = `${field.label} must be comma-separated wss:// relay URLs (e.g. wss://relay.damus.io).`;
+            input.focus();
+            return;
+          }
+          config[key] = relays.join(", ");
         } else {
           config[key] = rawVal;
         }
@@ -1815,6 +2077,7 @@
 
   function init(ctx) {
     if (ctx && typeof ctx === "object") hooks = ctx;
+    loadParityModules(PARITY_MODULES);
     initTimeZones();
     mountAccountsShortcut();
     ensureDirectConnectPanel();
@@ -1838,6 +2101,10 @@
           }
         }).observe(connectSection, { attributes: true, attributeFilter: ["class", "data-account-scope"] });
       }
+      if (typeof window !== "undefined") {
+        window.addEventListener("omni:customers-changed", () => renderDirectConnectPanel());
+        window.addEventListener("omni:customer-filter-changed", () => renderDirectConnectPanel());
+      }
     }
 
     if (safeServerBaseUrl()) void loadCatalog();
@@ -1846,6 +2113,7 @@
 
   window.OmniChannelConnect = Object.freeze({
     init,
+    loadParityModules,
     loadCatalog,
     getCatalog: () => catalog.map(cloneCatalogEntry),
     findChannel,
@@ -1854,6 +2122,9 @@
     openDirectDialog,
     closeDirectDialog,
     loadDirectConnections,
+    getDirectConnections: () => directConnections.map((c) => ({ ...c })),
+    updateDirectConnection,
+    refreshDirectPanel: renderDirectConnectPanel,
     onConnectRendered,
     onConnectionsLoaded,
     syncComposerMeta,
@@ -1861,6 +2132,7 @@
     setPlatformMeta,
     resetPlatformMeta,
     sanitizePlatformMeta,
+    normalizeSchemaFields,
     initTimeZones,
     ensureTimeZoneOption,
     isValidTimeZone,
@@ -1870,10 +2142,12 @@
     createCreationMethodBadgeNode,
   });
 
-  // Safe fallback if loaded without explicit app.js boot call.
+  // Boot same-origin Phase 1+ modules early (zero bytes added to index.html) and fallback init.
   if (typeof document !== "undefined") {
+    loadParityModules(PARITY_MODULES);
     if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", () => {
+        loadParityModules(PARITY_MODULES);
         if (!initialized) init();
       }, { once: true });
     }
