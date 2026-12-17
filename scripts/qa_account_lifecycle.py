@@ -36,7 +36,9 @@ with sync_playwright() as pw:
     picker=p.locator('#qa-platform')
     expect(picker).to_be_focused()
     expect(picker).to_have_value('')
-    assert len(picker.locator('option').all_text_contents()) == 20
+    choices = p.locator('#qa-platform option:not([value=""])').evaluate_all("(options) => options.map(o => o.value)")
+    shortcuts = p.locator("#s-accounts [data-account-platform]").evaluate_all("(buttons) => buttons.map(b => b.dataset.accountPlatform)")
+    assert len(choices) == len(shortcuts) == len(set(choices)) and set(choices) == set(shortcuts)
     picker.select_option(platform)
     p.locator('#qa-handle').fill(handle)
     if url is not None:p.locator('#qa-url').fill(url)

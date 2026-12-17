@@ -23,18 +23,21 @@
   --shell-popover-shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 8px 24px rgba(0, 0, 0, 0.06);
 }
 
-/* ---- Header layout: balanced 3-column desktop bar, responsive mobile bar ---- */
+/* Search owns the center; equal utility allowances prevent overlap as the rail narrows. */
 header.app-header {
+  --shell-header-flank: 21rem;
   z-index: 35;
-  grid-template-columns: minmax(148px, 1fr) minmax(240px, 440px) minmax(148px, 1fr);
-  gap: 12px;
+  grid-template-columns: minmax(var(--shell-header-flank), 1fr) minmax(0, 440px) minmax(var(--shell-header-flank), 1fr);
+  gap: var(--space-2);
+  padding-block: var(--space-2);
 }
 
 header.app-header #cmd-open {
+  container: workspace-search / inline-size;
   grid-column: 2;
   justify-self: center;
   inline-size: 100%;
-  min-block-size: 36px;
+  min-block-size: var(--control-height);
 }
 
 .shell-header-actions {
@@ -42,8 +45,43 @@ header.app-header #cmd-open {
   justify-self: end;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-1);
   min-inline-size: 0;
+}
+
+/* One outlined search, not five permanent control boxes. Keep hover, focus and open states. */
+header.app-header .shell-header-actions :is(#omni-locale-btn, #copilot-open-btn, #header-notif-btn, #header-profile-btn) {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  min-block-size: var(--control-height);
+  min-inline-size: var(--control-height);
+  color: var(--color-text-secondary);
+}
+
+header.app-header .shell-header-actions :is(#omni-locale-btn, #copilot-open-btn, #header-notif-btn, #header-profile-btn):is(:hover, [aria-expanded="true"]) {
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+.shell-header-actions #copilot-open-btn {
+  inline-size: auto;
+  padding-inline: var(--space-2);
+}
+
+.shell-header-actions :is(#copilot-open-btn, #header-notif-btn) .shell-notif-badge {
+  inset-block-start: 0;
+  inset-inline-end: 0;
+}
+
+@media (min-width: 761px) {
+  @container workspace-search (max-width: 13rem) {
+    .app-header #cmd-open kbd { display: none; }
+  }
+  @container workspace-search (max-width: 10rem) {
+    .app-header #cmd-open .shell-search-label { display: none; }
+    .app-header #cmd-open .shell-search-short { display: block; }
+  }
 }
 
 .shell-popover-wrap {
@@ -706,10 +744,10 @@ header.app-header #cmd-open {
 
 .shell-menu-links {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 4px;
+  justify-content: flex-start;
+  gap: 0 var(--space-3);
   padding: 8px 16px;
   border-block-start: 1px solid var(--shell-border);
   background-color: color-mix(in srgb, var(--color-surface-raised) 45%, var(--color-surface));
@@ -718,7 +756,7 @@ header.app-header #cmd-open {
 .shell-menu-links :is(a,button) {
   display: inline-flex;
   align-items: center;
-  min-block-size: 24px;
+  min-block-size: 32px;
   padding: 0;
   border-radius: 4px;
   font-size: 12px;
@@ -729,11 +767,7 @@ header.app-header #cmd-open {
   transition: color var(--shell-dur) var(--shell-ease);
 }
 
-@media (max-width: 520px) {
-  .shell-menu-links { flex-wrap: wrap; justify-content: flex-start; gap: 0 8px; }
-  .shell-menu-links :is(a,button) { min-block-size: 40px; }
-  .shell-link-sep { display: none; }
-}
+.shell-menu-links .shell-link-sep { display: none; }
 .shell-menu-links :is(a,button):hover {
   color: var(--color-text);
   text-decoration: none;
@@ -1017,21 +1051,19 @@ aside.app-sidebar > .sidefoot > .shell-links a:hover {
 }
 
 /* ---- Responsive adjustments ---- */
-@media (min-width: 761px) and (max-width: 1000px) {
+@media (min-width: 761px) and (max-width: 1200px) {
   header.app-header {
-    grid-template-columns: minmax(96px, 1fr) minmax(180px, 340px) minmax(96px, 1fr);
-    padding-inline: 16px;
+    --shell-header-flank: 13rem;
+    padding-inline: var(--space-4);
   }
+}
 
-  .shell-profile-name {
-    display: none;
-  }
+@media (max-width: 1200px) {
+  .shell-header-actions #header-profile-btn { justify-content: center; padding: 0; }
+  #header-profile-btn :is(.shell-profile-name, .shell-profile-chevron) { display: none; }
+}
 
-  .shell-profile-btn {
-    padding: 0 8px 0 4px;
-    gap: 4px;
-  }
-
+@media (min-width: 761px) and (max-width: 1000px) {
   aside.app-sidebar > .sidefoot > .shell-utilities button.ghost.small.themebtn {
     padding: 0 4px;
   }
@@ -1063,12 +1095,9 @@ aside.app-sidebar > .sidefoot > .shell-links a:hover {
 
   header.app-header {
     display: grid;
-    grid-template-columns: minmax(132px, 1fr) minmax(136px, 220px) minmax(132px, 1fr);
-    align-items: center;
-    gap: 8px;
-    block-size: 60px;
+    grid-template-columns: minmax(13rem, 1fr) minmax(0, 220px) minmax(13rem, 1fr);
     min-block-size: 60px;
-    padding: 0 12px;
+    padding: var(--space-1) var(--space-3);
   }
 
   header.app-header .shell-brand-mobile {
@@ -1085,12 +1114,6 @@ aside.app-sidebar > .sidefoot > .shell-links a:hover {
     padding-inline: 8px;
   }
 
-  .shell-header-actions {
-    grid-column: 3;
-    justify-self: end;
-    gap: 8px;
-  }
-
   .shell-icon-btn,
   .shell-profile-btn {
     block-size: 44px;
@@ -1101,47 +1124,42 @@ aside.app-sidebar > .sidefoot > .shell-links a:hover {
   .shell-icon-btn {
     inline-size: 44px;
   }
+}
 
-  .shell-profile-name {
-    display: none;
+@media (max-width: 600px) {
+  header.app-header {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 200px) minmax(0, 1fr);
+    grid-template-rows: 44px 44px;
+    gap: 2px var(--space-2);
   }
 
-  .shell-profile-btn {
-    padding: 0 8px 0 4px;
-    gap: 4px;
+  header.app-header .shell-brand-mobile,
+  header.app-header #cmd-open { grid-row: 1; }
+
+  .shell-header-actions {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: center;
+  }
+
+  html { scroll-padding-block-start: 108px; }
+
+  .shell-popover {
+    position: fixed;
+    inset-block-start: 102px;
+    inset-inline: 12px;
+    inline-size: auto;
+    max-block-size: calc(100dvh - 114px);
+  }
+
+  .shell-notif-list {
+    max-block-size: calc(100dvh - 214px);
   }
 }
 
 @media (max-width: 520px) {
   header.app-header {
-    grid-template-columns: minmax(96px, 1fr) minmax(136px, 220px) minmax(96px, 1fr);
-  }
-
-  .shell-profile-chevron {
-    display: none;
-  }
-
-  .shell-profile-btn {
-    padding: 0;
-    inline-size: 44px;
-    justify-content: center;
-  }
-
-  .shell-popover {
-    position: fixed;
-    inset-block-start: 64px;
-    inset-inline: 12px;
-    inline-size: auto;
-  }
-
-  .shell-notif-list {
-    max-block-size: calc(100dvh - 176px);
-  }
-}
-
-@media (max-width: 380px) {
-  header.app-header {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 96px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 144px) minmax(0, 1fr);
   }
 }
 
@@ -1181,6 +1199,7 @@ aside.app-sidebar > .sidefoot > .shell-links a:hover {
     box-shadow: none;
   }
 
+  header.app-header .shell-header-actions :is(#omni-locale-btn, #copilot-open-btn, #header-notif-btn, #header-profile-btn):focus-visible,
   .shell-icon-btn:focus-visible,
   .shell-profile-btn:focus-visible,
   .shell-menu-item:focus-visible,
@@ -1229,30 +1248,4 @@ aside.app-sidebar > .sidefoot > .shell-links a:hover {
  .settings-account .row-end3{display:grid;grid-template-columns:minmax(0,1fr)}
  .settings-account .row-end3>div{width:100%}
  .settings-account .row-end3 input{width:100%;min-height:44px}
-}
-
-/* Keep a centered search and every action tappable when the toolbar outgrows a row. */
-@media (max-width: 1024px) {
-  header.app-header {
-    grid-template-columns:minmax(0,1fr) minmax(0,220px) minmax(0,1fr);
-    grid-template-rows:44px 44px;
-    gap:4px 8px;
-    block-size:auto;
-    min-block-size:104px;
-    padding-block:6px;
-  }
-  header.app-header .shell-brand-mobile { grid-row:1; }
-  header.app-header #cmd-open { grid-row:1; min-block-size:44px; }
-  .shell-header-actions {
-    grid-column:1 / -1;
-    grid-row:2;
-    justify-self:center;
-    align-self:center;
-  }
-  html { scroll-padding-block-start:112px; }
-}
-@media (max-width: 520px) {
-  header.app-header { grid-template-columns:minmax(0,1fr) minmax(0,144px) minmax(0,1fr); }
-  .shell-popover { inset-block-start:108px; }
-  .shell-notif-list { max-block-size:calc(100dvh - 220px); }
 }

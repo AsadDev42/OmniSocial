@@ -52,6 +52,16 @@ def exercise(browser, width, height, scale):
     last = loc("#header-profile-menu a").last
     expect(last).to_be_focused()
     end_y = reachable(last)
+    # A genuine profile-content refresh must not lose a focused link.
+    theme = loc("html").get_attribute("data-theme")
+    pref = "dark" if theme == "light" else "light"
+    page.evaluate("value => { document.documentElement.dataset.theme = value }", pref)
+    expected_theme_label = "Switch to light theme" if pref == "dark" else "Switch to dark theme"
+    expect(loc('[data-profile-act="theme"]')).to_contain_text(expected_theme_label)
+    expect(last).to_be_focused()
+    reachable(last)
+    page.evaluate("value => { document.documentElement.dataset.theme = value }", theme)
+    expect(last).to_be_focused()
     press("Escape")
     expect(profile).to_be_focused()
     press("Enter")

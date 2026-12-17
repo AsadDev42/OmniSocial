@@ -244,3 +244,10 @@ The owner's 843px screenshot exposed a crowded Queue, not a theme problem. Queue
 The Accounts page now shows Add account first, a quieter connection explanation, and divider-separated records and platform rows. On the three-account fictional fixture, the first account moved from y781 to y648 at 390px. Existing search, notes, exact account details and all 37 platform shortcuts remain. See [Accounts layout QA](QA-SOCIAL-ACCOUNT-DIRECTORY-LAYOUT.md).
 
 The public Platforms search now leaves a single relevant setup link visible for the seven direct server destinations. It opens the exact Publishing guide section, which leads to Connections and the existing server sign-in. This does not request permissions, publish, or mark an account connected. See the [public direct setup plan](../superpowers/plans/2026-12-17-public-direct-setup.md).
+
+### r242: First-use Overview
+
+Overview formerly had three controls for one draft: New post, Write a caption and Write your first post (with equivalents when resuming). It now keeps the header action and separates the plain instructions from Queue and the client example. The approved bento structure and existing draft logic stay unchanged. The same local draft, including a comment-only draft, resumes after reload. Queue and Overview CSS now agree between the served stylesheet and the UI generator source for these changes.
+
+The shared header is flatter too. At 843px it uses one row and went from 105px to 64px. At 1025px Search and the utility hit areas no longer overlap. On phones the four controls retain 44px minimum touch targets, with hover, open and focus states. The original logo, actions and keyboard routes are unchanged.
+At short heights, the profile links now wrap inside the popover. A profile refresh preserves the exact focused action and keeps it within the scrollable menu. Keyboard End/Home, Escape, search and back-navigation were exercised at four sizes, including 320×280 and 720×320 at DPR 2.

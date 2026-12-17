@@ -281,6 +281,7 @@
   }
 
   /* ---- Popover state & mounting ---- */
+  let lastProfileMenuMarkup = "";
   let openPopover = ""; // "" | "notif" | "profile"
   let currentNotifs = [];
   let workspaceUnread = 0;
@@ -330,6 +331,16 @@
       const trigger = prev === "notif" ? notifBtn : profBtn;
       trigger?.focus({ preventScroll: true });
     }
+  }
+
+  function focusHeaderItem(menu, item) {
+    item.focus({ preventScroll: true });
+    const edge = menu.getBoundingClientRect();
+    const rect = item.getBoundingClientRect();
+    const top = edge.top + menu.clientTop + 4;
+    const bottom = top + menu.clientHeight - 8;
+    if (rect.top < top) menu.scrollTop += rect.top - top;
+    else if (rect.bottom > bottom) menu.scrollTop += rect.bottom - bottom;
   }
 
   function openNamedPopover(which, viaKeyboard = false) {
@@ -506,7 +517,7 @@
     const themeActionLabel = isLight ? "Switch to dark theme" : "Switch to light theme";
     const themeIcon = isLight ? ICONS.moon : ICONS.sun;
 
-    menu.innerHTML = `
+    const markup = `
       <div class="shell-profile-card">
         <span class="shell-avatar shell-avatar-lg${signedIn ? " is-signed-in" : ""}" aria-hidden="true">
           ${signedIn ? escH(emailInitials(be.email)) : ICONS.user}
@@ -560,6 +571,22 @@
         <a href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener noreferrer">GitHub</a>
       </div>
     `;
+    // Notifications and sync can refresh this while someone is using the
+    // menu. Don't replace identical controls or discard their keyboard focus.
+    if (markup === lastProfileMenuMarkup) return;
+    lastProfileMenuMarkup = markup;
+    const focused = menu.contains(document.activeElement) ? document.activeElement : null;
+    const action = focused?.getAttribute("data-profile-act");
+    const href = focused?.getAttribute("href");
+    const scrollTop = menu.scrollTop;
+    menu.innerHTML = markup;
+    if (focused && !menu.hidden) {
+      const current = [...menu.querySelectorAll("button[data-profile-act], a[href]")].find(item =>
+        action ? item.getAttribute("data-profile-act") === action : href && item.getAttribute("href") === href
+      );
+      menu.scrollTop = scrollTop;
+      if (current) focusHeaderItem(menu, current);
+    }
   }
 
   /* ---- Compact Sidebar Footer Hydration ---- */
@@ -719,7 +746,8 @@
         else if (event.key === "ArrowUp") next = idx <= 0 ? focusables.length - 1 : idx - 1;
         else if (event.key === "Home") next = 0;
         else if (event.key === "End") next = focusables.length - 1;
-        focusables[next]?.focus();
+        if (openPopover === "profile") focusHeaderItem(menu, focusables[next]);
+        else focusables[next]?.focus();
       }
     }, true);
 

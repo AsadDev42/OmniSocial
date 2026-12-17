@@ -2426,12 +2426,11 @@ function renderDash(){
     `<div class="queue-blank">
       <span class="sr-only">No posts yet.</span>
       <ol class="first-plan-steps">
-        <li><button type="button" data-act="openNewPost" data-ev="click"><span class="step-copy"><strong>${resume?"Finish your draft":"Write a caption"}</strong><span>Preview the post on your chosen platform.</span></span><span class="step-go" aria-hidden="true">→</span></button></li>
-        <li><button type="button" data-act="openSection" data-ev="click" data-args='["calendar"]'><span class="step-copy"><strong>Choose a date</strong><span>Add the post to your queue and check Calendar.</span></span><span class="step-go" aria-hidden="true">→</span></button></li>
-        <li><button type="button" data-act="openSection" data-ev="click" data-args='["queue"]'><span class="step-copy"><strong>${backend.token?"Check delivery":"Publish by hand"}</strong><span>${backend.token?"Review the server record before trying again.":"Copy the caption into the social app, then mark it posted."}</span></span><span class="step-go" aria-hidden="true">→</span></button></li>
+        <li><strong>${resume?"Finish your draft":"Write a caption"}</strong><span>Preview it on your chosen platform.</span></li>
+        <li><strong>Choose a date</strong><span>Add it to Queue, then check the date in Calendar.</span></li>
+        <li><strong>${backend.token?"Check delivery":"Publish by hand"}</strong><span>${backend.token?"Review the server record before trying again.":"Copy the caption to the social app, then mark the post as published."}</span></li>
       </ol>
       <div class="queue-blank-actions">
-        <button type="button" class="btn" data-act="openNewPost" data-ev="click">${resume?"Continue your draft":"Write your first post"}</button>
         <a href="website/index.html#client-example">Walk through a client example</a>
       </div>
     </div>`;

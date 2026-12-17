@@ -49,7 +49,9 @@ with sync_playwright() as pw:
         box = dialog.bounding_box()
         assert box and box['x'] >= 0 and box['x'] + box['width'] <= width
         expect(loc("#qa-platform")).to_be_focused()
-        assert loc("#qa-platform option").count() == 20
+        choices = page.locator('#qa-platform option:not([value=""])').evaluate_all("(options) => options.map(o => o.value)")
+        shortcuts = page.locator("#s-accounts [data-account-platform]").evaluate_all("(buttons) => buttons.map(b => b.dataset.accountPlatform)")
+        assert len(choices) == len(shortcuts) == len(set(choices)) and set(choices) == set(shortcuts)
         loc("#qa-handle").fill("@cancelled")
         page.keyboard.press("Escape")
         expect(dialog).to_be_hidden()
