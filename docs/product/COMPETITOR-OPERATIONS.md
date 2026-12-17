@@ -87,3 +87,16 @@ Official sources: [Pallyy source 1](https://pallyy.com/pricing), [Pallyy source 
 | 05.4 Inbox | Narrow DM/comment/mention/review coverage with assignee, archive/resolve | Current local log not hosted Pallyy equivalent; test actual inbox transport and receipt by exact type. |
 | 05.5 Reports and approval | Client/team approvals, social-set roles, analytics/custom reports and link in bio | Prove private workflow sharing, export scopes and explicit manual status where online provider unavailable. |
 | 05.6 REST/MCP | Public API and MCP cover scheduling/media/notes, not all analytics or reply operations | Use exact agent tool scopes and document unsupported actions and consent before any send. |
+
+## Chunk 06 — Metricool
+
+Official sources: [Metricool source 1](https://metricool.com/pricing/), [Metricool source 2](https://help.metricool.com/your-metrics-in-metricool-full-guide-pcwam), [Metricool source 3](https://help.metricool.com/faqs-about-the-metricool-mcp-1i3w0), [Metricool source 4](https://help.metricool.com/reporting-your-reports-and-analytics-hub-ejidy). Scope: documented operations and named account/role limits only; no paid-account or live-provider proof.
+
+| Operation | What the competitor documents | OmniSocial baseline and acceptance check |
+|---|---|---|
+| 06.1 Brand identity | One brand groups accounts; publishing support differs for Twitch, GBP and ads | Test brand-bounded routing and access on browser/API. No brand in an API query must not select wrong workspace. |
+| 06.2 Planner/Autolists | Time slots, best times and repeating content across author/network | Verify timezone conflict handling and exact account pause; manual guess not account-sourced recommendation. |
+| 06.3 Live analytics | Post/channel history, specific format metrics, dated comparison and ads data | Native route and local spreadsheet exports are different. Verify freshness, source, network definitions and coverage after switch. |
+| 06.4 Reports and links | Scheduled report, dashboard/public links and brand comparison | Send only by deliberate approval, permission-filter reports and add revocation/expiry for public viewing. |
+| 06.5 Inbox and Flows | Comments/messages/reviews, saved replies, automation distinct from MCP | Preserve provider scope; support only safe approved actions with stop/takeover and recorded receipt. |
+| 06.6 API/MCP exclusions | Scheduling and analytics supported; Inbox/Autolists/media/Smartlinks or ad management excluded from MCP per docs | Expose only documented tool actions and reject unsupported or unauthorized action without silently falling back. |
