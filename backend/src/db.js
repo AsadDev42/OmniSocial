@@ -803,8 +803,24 @@ const MIGRATIONS = [
       WHERE connection_id IN (SELECT id FROM social_connections WHERE workspace_id=OLD.id);
   END;
   `,
+  // Phase 0: additive post metadata, attribution, threads, alt texts, and group ID
+  `
+  ALTER TABLE posts ADD COLUMN platform_meta TEXT NOT NULL DEFAULT '{}';
+  ALTER TABLE posts ADD COLUMN creation_method TEXT NOT NULL DEFAULT 'ui';
+  ALTER TABLE posts ADD COLUMN thread_items TEXT NOT NULL DEFAULT '[]';
+  ALTER TABLE posts ADD COLUMN alt_texts TEXT NOT NULL DEFAULT '[]';
+  ALTER TABLE posts ADD COLUMN post_group_id TEXT;
+  `,
 ];
-const THREAD_META_MIGRATION_INDEX = MIGRATIONS.length - 1;
+const THREAD_META_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('whatsapp_thread_meta'));
+const PHASE0_POST_COLS_MIGRATION_INDEX = MIGRATIONS.length - 1;
+const PHASE0_POST_COLUMNS = Object.freeze([
+  ['platform_meta', "TEXT NOT NULL DEFAULT '{}'"],
+  ['creation_method', "TEXT NOT NULL DEFAULT 'ui'"],
+  ['thread_items', "TEXT NOT NULL DEFAULT '[]'"],
+  ['alt_texts', "TEXT NOT NULL DEFAULT '[]'"],
+  ['post_group_id', 'TEXT'],
+]);
 
 function migrate(db) {
   const version = db.prepare('PRAGMA user_version').get().user_version;
@@ -827,7 +843,16 @@ function migrate(db) {
     }
     db.exec('BEGIN');
     try {
-      db.exec(MIGRATIONS[i]);
+      if (i === PHASE0_POST_COLS_MIGRATION_INDEX) {
+        const existingCols = new Set(db.prepare('PRAGMA table_info(posts)').all().map((col) => col.name));
+        for (const [colName, colDef] of PHASE0_POST_COLUMNS) {
+          if (!existingCols.has(colName)) {
+            db.exec(`ALTER TABLE posts ADD COLUMN ${colName} ${colDef}`);
+          }
+        }
+      } else {
+        db.exec(MIGRATIONS[i]);
+      }
       if (i === THREAD_META_MIGRATION_INDEX
           && !db.prepare('PRAGMA table_info(whatsapp_thread_meta)').all().some((col) => col.name === 'assignee_member_id')) {
         db.exec('ALTER TABLE whatsapp_thread_meta ADD COLUMN assignee_member_id INTEGER');

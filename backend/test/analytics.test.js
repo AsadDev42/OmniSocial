@@ -56,10 +56,10 @@ test('analytics record engagement/posts/source ke saath save hota hai', async ()
     { date: today, platform: 'Instagram', followers: 1, source: 'jhooti' })).status, 400);
 });
 
-test('summary: saaray 19 platforms, growth, totals, engagement rate', async () => {
+test('summary: saaray 26 platforms, growth, totals, engagement rate', async () => {
   const r = await call('GET', '/api/analytics/summary');
   assert.strictEqual(r.status, 200);
-  assert.strictEqual(r.json.platforms.length, 19);
+  assert.strictEqual(r.json.platforms.length, 26);
   const ig = r.json.platforms.find((x) => x.platform === 'Instagram');
   assert.strictEqual(ig.latest.followers, 6200);
   assert.strictEqual(ig.growth, 300);

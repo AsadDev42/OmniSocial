@@ -46,9 +46,56 @@ const sliceGraphemes = (t, n) => { // Cycle 33 (819): lazy katai
 // tha, timezone wala khaana sirf dikhawa tha.
 const POST_TIMEZONES = ['Asia/Karachi', 'Asia/Dubai', 'Europe/London',
   'America/New_York', 'America/Los_Angeles', 'UTC'];
+const IANA_TIMEZONES = (() => {
+  const list = typeof Intl !== 'undefined' && typeof Intl.supportedValuesOf === 'function'
+    ? Intl.supportedValuesOf('timeZone')
+    : [];
+  const merged = new Set([...POST_TIMEZONES, 'UTC', ...list]);
+  return Object.freeze([...merged]);
+})();
+const IANA_LOOKUP = Object.create(null);
+for (const tz of IANA_TIMEZONES) {
+  IANA_LOOKUP[tz.toLowerCase()] = tz;
+  IANA_LOOKUP[tz.toLowerCase().replace(/\//g, '_')] = tz;
+}
+const TZ_ALIASES = Object.freeze({
+  pkt: 'Asia/Karachi', karachi: 'Asia/Karachi',
+  dubai: 'Asia/Dubai', london: 'Europe/London', nyc: 'America/New_York',
+  'new york': 'America/New_York', new_york: 'America/New_York',
+  'los angeles': 'America/Los_Angeles', los_angeles: 'America/Los_Angeles',
+  la: 'America/Los_Angeles', gmt: 'UTC',
+  'utc+5': 'Asia/Karachi', 'utc+05': 'Asia/Karachi',
+  'utc+05:00': 'Asia/Karachi', 'gmt+5': 'Asia/Karachi',
+  'pkt (utc+5)': 'Asia/Karachi', 'asia/karachi (pkt)': 'Asia/Karachi',
+  'pakistan time': 'Asia/Karachi', pakistan_time: 'Asia/Karachi', pakistan: 'Asia/Karachi',
+  'utc+4': 'Asia/Dubai', 'utc+04:00': 'Asia/Dubai',
+  'dubai time': 'Asia/Dubai', 'utc+0': 'UTC', 'utc+00:00': 'UTC',
+  'karachi, pakistan': 'Asia/Karachi', karachi_pakistan: 'Asia/Karachi',
+  'dubai, uae': 'Asia/Dubai', dubai_uae: 'Asia/Dubai',
+  'london, uk': 'Europe/London', london_uk: 'Europe/London',
+  'new york, usa': 'America/New_York', 'new york, us': 'America/New_York', new_york_usa: 'America/New_York',
+  'los angeles, usa': 'America/Los_Angeles', los_angeles_usa: 'America/Los_Angeles',
+});
+function normalizeTimeZone(raw) {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 80) return null;
+  const exactKey = trimmed.toLowerCase().replace(/\s*\/\s*/g, '/').replace(/[\s-]+/g, '_');
+  if (Object.prototype.hasOwnProperty.call(IANA_LOOKUP, exactKey)) return IANA_LOOKUP[exactKey];
+  const rawLower = trimmed.toLowerCase();
+  if (Object.prototype.hasOwnProperty.call(IANA_LOOKUP, rawLower)) return IANA_LOOKUP[rawLower];
+  const spaceKey = rawLower.replace(/\s+/g, ' ');
+  if (Object.hasOwn(TZ_ALIASES, spaceKey)) return TZ_ALIASES[spaceKey];
+  if (Object.hasOwn(TZ_ALIASES, exactKey)) return TZ_ALIASES[exactKey];
+  return null;
+}
+function isValidTimeZone(raw) {
+  return normalizeTimeZone(raw) !== null;
+}
 const zonedFmtCache = new Map();
 function zonedParts(date, timeZone) {
   if (!zonedFmtCache.has(timeZone)) {
+    if (zonedFmtCache.size >= 512) zonedFmtCache.clear();
     zonedFmtCache.set(timeZone, new Intl.DateTimeFormat('en-CA', {
       timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
       hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
@@ -58,7 +105,7 @@ function zonedParts(date, timeZone) {
     .formatToParts(date).map((p) => [p.type, p.value]));
 }
 function zonedToday(timeZone, now = new Date()) {
-  const tz = POST_TIMEZONES.includes(timeZone) ? timeZone : TIME_ZONE;
+  const tz = normalizeTimeZone(timeZone) || TIME_ZONE;
   const p = zonedParts(now, tz);
   return `${String(p.year).padStart(4, '0')}-${p.month}-${p.day}`; // Cycle 29 (732)
 }
@@ -80,7 +127,7 @@ function postDueKarachi(post) {
   const check = new Date(utcMs(Number(dm[1]), Number(dm[2]) - 1, Number(dm[3])));
   if (check.getUTCFullYear() !== Number(dm[1]) || check.getUTCMonth() !== Number(dm[2]) - 1
       || check.getUTCDate() !== Number(dm[3])) return '9999-12-31 23:59';
-  const tz = POST_TIMEZONES.includes(post.timezone) ? post.timezone : TIME_ZONE;
+  const tz = normalizeTimeZone(post.timezone) || TIME_ZONE;
   if (tz === TIME_ZONE) return `${post.date} ${time}`;
   // UTC andaza lagao, phir us timezone ka asal offset nikaal kar theek karo
   let guess = new Date(`${post.date}T${time}:00Z`);
@@ -151,6 +198,9 @@ function duePosts(db, env = process.env, now = new Date(), opts = {}) {
   // Cycle 16 (427): fail ginati sirf aakhri edit ke baad wali hai
   // Cycle 19 (522): pehli 500 rows mustaqbil-timezone/copy-paste hon
   // to peeche wali due post bhool nahi jati, hisso mein aagay parho
+  // Prefilter up to +1 day ahead of Karachi so east-of-Karachi IANA zones (UTC+6..UTC+14)
+  // are never missed; exact minute-level filtering runs via postDueKarachi() below.
+  const maxLocalDate = karachiToday(new Date(now.getTime() + 86400000));
   const dueQuery = (offset) => db.prepare(
     `SELECT * FROM posts WHERE status = 'ready' AND date != '' AND date <= ?
      AND id NOT IN (
@@ -169,7 +219,7 @@ function duePosts(db, env = process.env, now = new Date(), opts = {}) {
          AND MAX(q.processed_at) >= p.updated_at
      )
      ORDER BY date, time, id LIMIT 500 OFFSET ?`
-  ).all(karachiToday(now), offset);
+  ).all(maxLocalDate, offset);
   // Cycle 14 (372/373): copy_paste mein atki post sirf edit par nahi
   // khulti. Account connect ho jaye, kai account wala masla hal ho
   // jaye ya key aa jaye to guard dobara check hota hai; guard ab bhi
@@ -678,7 +728,7 @@ async function publishPost(post, env = process.env, opts = {}) {
     }
 
     // 3) create_post draft, asal field naam ke saath
-    const tz = POST_TIMEZONES.includes(post.timezone) ? post.timezone : 'Asia/Karachi';
+    const tz = normalizeTimeZone(post.timezone) || 'Asia/Karachi';
     const args = {
       content: effectiveText(post),
       channels: [{ channelId, platform }],
@@ -844,9 +894,33 @@ async function publishDirectConnectionPost(post, connection, env = process.env, 
   try {
     if (opts.beforeProviderStep) opts.beforeProviderStep();
     const pending = `${VERIFY_DELIVERY_PREFIX} Check ${post.platform} (${connection.handle || 'connected account'}) before submitting this post again.`;
+    let parsedMeta = {};
+    try {
+      const rawMeta = typeof post.platform_meta === 'string' ? JSON.parse(post.platform_meta || '{}') : post.platform_meta;
+      if (rawMeta && typeof rawMeta === 'object' && !Array.isArray(rawMeta)) parsedMeta = rawMeta;
+    } catch { parsedMeta = {}; }
+    const bridgedMeta = {
+      ...parsedMeta,
+      ...(parsedMeta.list_ids !== undefined && parsedMeta.listIds === undefined ? { listIds: parsedMeta.list_ids } : {}),
+      ...(parsedMeta.canonical_url !== undefined && parsedMeta.canonicalUrl === undefined ? { canonicalUrl: parsedMeta.canonical_url } : {}),
+      ...(parsedMeta.cover_image !== undefined && parsedMeta.coverImageUrl === undefined ? { coverImageUrl: parsedMeta.cover_image } : {}),
+      ...(parsedMeta.spoiler_text !== undefined && parsedMeta.spoilerText === undefined ? { spoilerText: parsedMeta.spoiler_text } : {}),
+      ...(parsedMeta.disable_web_page_preview !== undefined && parsedMeta.disableWebPagePreview === undefined ? { disableWebPagePreview: parsedMeta.disable_web_page_preview } : {}),
+      ...(parsedMeta.alt_text !== undefined && parsedMeta.altText === undefined ? { altText: parsedMeta.alt_text } : {}),
+    };
+    const bridgedPost = {
+      ...post,
+      platform_meta: bridgedMeta,
+      ...(bridgedMeta.langs !== undefined && post.langs === undefined ? { langs: bridgedMeta.langs } : {}),
+      ...(bridgedMeta.spoilerText !== undefined && post.spoilerText === undefined ? { spoilerText: bridgedMeta.spoilerText } : {}),
+      ...(bridgedMeta.language !== undefined && post.language === undefined ? { language: bridgedMeta.language } : {}),
+      ...(bridgedMeta.disableWebPagePreview !== undefined && post.disableWebPagePreview === undefined ? { disableWebPagePreview: bridgedMeta.disableWebPagePreview } : {}),
+      ...(bridgedMeta.altText !== undefined && post.altText === undefined ? { altText: bridgedMeta.altText } : {}),
+      text: effectiveText(post),
+    };
     const result = await publishDirectPost({
       platform: post.platform,
-      post: { ...post, text: effectiveText(post) },
+      post: bridgedPost,
       config,
       fetchImpl: opts.fetchImpl || globalThis.fetch,
       lookupImpl: opts.lookupImpl,
@@ -1208,5 +1282,5 @@ function queueDetailInEnglish(value) {
 module.exports = {
   queueDetailInEnglish, publishingHoldLookup, duePosts, effectiveText, publishPost, publishDirectConnectionPost, runOnce, startScheduler,
   karachiNowString, karachiToday, recoverStuckQueued, parsePublishResponse, publishGuard, getSchedulerState, VERIFY_DELIVERY_PREFIX, needsDeliveryVerification,
-  POST_TIMEZONES, zonedToday, postDueKarachi, bulkpublishPlatform, directPublishPlatform, BULKPUBLISH_PLATFORMS,
+  POST_TIMEZONES, IANA_TIMEZONES, normalizeTimeZone, isValidTimeZone, zonedToday, postDueKarachi, bulkpublishPlatform, directPublishPlatform, BULKPUBLISH_PLATFORMS,
 };

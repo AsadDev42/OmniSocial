@@ -24,7 +24,7 @@
 - [x] Offline service worker & CSP headers (`sw.js`, 15 HTML pages)
 
 ### Data Layer Scanned
-- [x] All 25 SQLite tables & 30 migrations (`backend/src/db.js`, `PRAGMA user_version = 30`)
+- [x] All 25 SQLite tables & 31 migrations (`backend/src/db.js`, `PRAGMA user_version = 31`)
 - [x] All 4 PostgreSQL migrations (`whatsapp-tool/apps/api/migrations/0001..0004_*.sql`)
 - [x] All status enums, foreign keys, and SQLite triggers (`keep_carousel_references_with_draft`, `workspace_assignee_no_viewers`, `trg_*_updated`)
 - [x] All client storage namespaces (`localStorage` `sm-*`, `sessionStorage`, IndexedDB `omnisocial-media-v1`, OPFS)

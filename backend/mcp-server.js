@@ -8,7 +8,8 @@ const { automatedDeliveryIssue } = require('./vendor/post-media');
 require('./src/load-env').loadEnv(); // Cycle 12 (327): .env ka DATABASE_PATH/OMNI_USER_ID yahan bhi lagta hai
 const { openDb } = require('./src/db');
 const { hasCarouselReferences, CONFLICT: CAROUSEL_CONFLICT } = require('./src/carousel-references');
-const { karachiToday, POST_TIMEZONES, zonedToday, postDueKarachi, karachiNowString, effectiveText, VERIFY_DELIVERY_PREFIX } = require('./src/scheduler'); // Cycle 32 (807) // Cycle 15 (399) + Cycle 27 (692)
+const { karachiToday, POST_TIMEZONES, normalizeTimeZone, zonedToday, postDueKarachi, karachiNowString, effectiveText, VERIFY_DELIVERY_PREFIX } = require('./src/scheduler'); // Cycle 32 (807) // Cycle 15 (399) + Cycle 27 (692)
+const { PLATFORM_NAMES, PLATFORM_LIMITS, getChannelSpec, getCatalogPayload, normalizePlatformName, validatePlatformMeta } = require('./src/channels/registry');
 const pendingDelivery = (postId) => Boolean(db.prepare(
   `SELECT 1 FROM publish_queue WHERE post_id = ? AND detail LIKE '${VERIFY_DELIVERY_PREFIX}%' AND state IN ('queued', 'failed') LIMIT 1`
 ).get(postId));
@@ -91,7 +92,8 @@ const TOOLS = [
         post_type: { type: 'string', enum: ['post', 'reel', 'story', 'carousel', 'video', 'text'] },
         recycle: { type: 'integer', enum: [0, 7, 14, 30] },
         variants: { type: 'object', additionalProperties: { type: 'string' } },
-        timezone: { type: 'string', enum: POST_TIMEZONES },
+        platform_meta: { type: 'object', description: 'Optional platform-specific metadata matching get_platform_schema (JSON object <= 16KB).' },
+        timezone: { type: 'string', description: 'Valid IANA timezone name (default Asia/Karachi).' },
       },
       required: ['platform', 'text'],
     },
@@ -181,38 +183,27 @@ const TOOLS = [
     description: 'Publish queue ka haal: kya publish hua, kya copy-paste mein gaya, kya fail.',
     inputSchema: { type: 'object', additionalProperties: false, properties: { limit: { type: 'integer', minimum: 1, maximum: 200 }, offset: { type: 'integer', minimum: 0 } } }, // Cycle 17 (460)
   },
+  {
+    name: 'get_platform_schema',
+    annotations: { readOnlyHint: true },
+    description: 'Return channel capabilities, character limits, auth tier, direct connection fields, and platform_meta JSON Schema for a specific platform, or the full 26-platform catalog when platform is omitted.',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        platform: { type: 'string', description: 'Optional platform ID, canonical name, or alias (e.g., wordpress, devto, bluesky, Instagram). Omit for full catalog.' },
+      },
+    },
+  },
 ];
 
 // Sakht validation: ghalat type/date/time/status chup chaap default nahi banta, error milta hai
 const POST_STATUSES = ['draft', 'review', 'ready', 'posted'];
 const OUTREACH_STATUSES = ['sent', 'followup', 'followup2', 'replied', 'closed'];
 
-const PLATFORMS = ["Instagram", "Facebook Page", "Facebook Group", "LinkedIn Profile", "LinkedIn Page", "YouTube", "TikTok", "X (Twitter)", "Threads", "Pinterest", "Snapchat", "WhatsApp Business", "Telegram Channel", "Discord", "Reddit", "Google Business Profile", "Bluesky", "Mastodon", "Tumblr"];
-const PLATFORM_ALIASES = { facebook: 'Facebook Page', fb: 'Facebook Page', linkedin: 'LinkedIn Profile', li: 'LinkedIn Profile', 'linkedin profile': 'LinkedIn Profile', 'linkedin page': 'LinkedIn Page', 'facebook page': 'Facebook Page', 'facebook group': 'Facebook Group', instagram: 'Instagram', ig: 'Instagram', insta: 'Instagram', youtube: 'YouTube', yt: 'YouTube', tiktok: 'TikTok', tt: 'TikTok', x: 'X (Twitter)', twitter: 'X (Twitter)', 'x (twitter)': 'X (Twitter)', threads: 'Threads', pinterest: 'Pinterest', snapchat: 'Snapchat', telegram: 'Telegram Channel', 'telegram channel': 'Telegram Channel', whatsapp: 'WhatsApp Business', 'whatsapp business': 'WhatsApp Business', discord: 'Discord', reddit: 'Reddit', googlebusiness: 'Google Business Profile', 'google business': 'Google Business Profile', 'google business profile': 'Google Business Profile', 'x twitter': 'X (Twitter)', 'you tube': 'YouTube', 'tik tok': 'TikTok', 'whats app': 'WhatsApp Business', 'whats app business': 'WhatsApp Business', 'linked in': 'LinkedIn Profile', 'linked in profile': 'LinkedIn Profile', 'linked in page': 'LinkedIn Page', 'face book': 'Facebook Page', 'face book page': 'Facebook Page', 'face book group': 'Facebook Group', 'fb page': 'Facebook Page', 'fb group': 'Facebook Group', 'li profile': 'LinkedIn Profile', 'li page': 'LinkedIn Page', bluesky: 'Bluesky', mastodon: 'Mastodon', tumblr: 'Tumblr' }; // Cycle 21 (551) + Cycle 37 (897)
-const normPlatform = (v) => { // Cycle 25 (653): constructor alias nahi hai
-  // Cycle 39 (940): @instagram / instagram.com / x.com bhi wahi hai
-  const dom39 = { 'instagram.com': 'instagram', 'facebook.com': 'facebook',
-    'fb.com': 'fb', 'linkedin.com': 'linkedin', 'youtube.com': 'youtube',
-    'youtu.be': 'youtube', 'tiktok.com': 'tiktok', 'x.com': 'x',
-    'twitter.com': 'twitter', 'threads.net': 'threads',
-    'pinterest.com': 'pinterest', 'snapchat.com': 'snapchat',
-    'whatsapp.com': 'whatsapp', 'telegram.org': 'telegram', 't.me': 'telegram',
-    'discord.com': 'discord', 'reddit.com': 'reddit', 'bsky.app': 'bluesky',
-    'mastodon.social': 'mastodon', 'tumblr.com': 'tumblr' };
-  let pre39 = String(v || '').trim().toLowerCase().replace(/^@+/, '').replace(/\.+$/, '');
-  pre39 = pre39.replace(/^https?:\/\//, '').replace(/^www\./, ''); // Cycle 40 (962)
-  if (Object.hasOwn(dom39, pre39.split('/')[0])) pre39 = pre39.split('/')[0];
-  if (Object.hasOwn(dom39, pre39)) pre39 = dom39[pre39];
-  const key = pre39.replace(/[()]/g, ' ').replace(/[\s\-_/]+/g, ' ').trim(); // Cycle 37 (898) + Cycle 38 (918)
-  return PLATFORMS.find((x) => x.toLowerCase().replace(/[()]/g, ' ').replace(/[\s\-_/]+/g, ' ').trim() === key)
-    || (Object.hasOwn(PLATFORM_ALIASES, key) ? PLATFORM_ALIASES[key] : null);
-};
+const PLATFORMS = PLATFORM_NAMES;
+const normPlatform = (v) => normalizePlatformName(v); // Cycle 21 (551) + Cycle 25 (653) + Cycle 37 (897) + Cycle 38 (918)
 const badChars = (s) => /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u061C\u200B\u200E\u200F\u202A-\u202E\u2060\u2066-\u2069\u206A-\u206F\uFEFF\uFFF0-\uFFF8\u{E0000}-\u{E007F}]/u.test(String(s)); // Cycle 25 (656)
-const PLATFORM_LIMITS = { Instagram: 2200, 'Facebook Page': 63206, 'Facebook Group': 63206,
-  'LinkedIn Profile': 3000, 'LinkedIn Page': 3000, YouTube: 5000, TikTok: 2200,
-  'X (Twitter)': 280, Threads: 500, Pinterest: 500, Snapchat: 250,
-  'WhatsApp Business': 4096, 'Telegram Channel': 4096, Discord: 2000,
-  Reddit: 40000, 'Google Business Profile': 1500, Bluesky: 300, Mastodon: 500, Tumblr: 4096 };
 function checkPlatformLimit(platform, text, status) {
   // Cycle 14 (381): ready/posted post platform limit se lambi nahi
   if (!['ready', 'posted'].includes(status)) return;
@@ -448,10 +439,17 @@ function postOut(r) {
     variantLengths[k] = graphemeCount(v);
   }
   const { history, ...rest } = r;
+  let parsedMeta = {};
+  try {
+    const pm = typeof r.platform_meta === 'string' ? JSON.parse(r.platform_meta || '{}') : r.platform_meta;
+    if (pm && typeof pm === 'object' && !Array.isArray(pm)) parsedMeta = pm;
+  } catch { parsedMeta = {}; }
   return { ...rest, text: sliceGraphemes(r.text, 2000),
     text_length: graphemeCount(r.text), comment: sliceGraphemes(r.comment, 500),
     comment_length: graphemeCount(r.comment || ''),
-    variants, variant_lengths: variantLengths };
+    variants, variant_lengths: variantLengths,
+    platform_meta: parsedMeta,
+    creation_method: r.creation_method || 'ui' };
 }
 function callTool(name, args = {}) {
   if (!args || typeof args !== 'object' || Array.isArray(args)) throw new Error('arguments object hona chahiye');
@@ -472,7 +470,7 @@ function callTool(name, args = {}) {
       // Cycle 14 (390): 200 posts ka poora 70,000 character caption
       // jawab mein nahi ata, pehla hisa aur asal lambai ati hai
       const cols = `id, user_id, platform, account, text,
-        comment, media, variants,
+        comment, media, variants, platform_meta, creation_method,
         date, time, status, recycle, workspace_id, author_id, approved_by,
         sort_order, result_reach, result_saves, result_clicks, created_at, updated_at,
         post_type, timezone, youtube_title`; // Cycle 15 (399)
@@ -560,7 +558,12 @@ function callTool(name, args = {}) {
         (typeof ownVariant === 'string' && ownVariant.trim()) ? ownVariant : text, status);
       const postType = optStatus(args.post_type,
         ['post', 'reel', 'story', 'carousel', 'video', 'text'], 'post');
-      const timezone = optStatus(args.timezone, POST_TIMEZONES, 'Asia/Karachi');
+      const timezone = (args.timezone === undefined || args.timezone === null || args.timezone === '')
+        ? 'Asia/Karachi'
+        : normalizeTimeZone(args.timezone);
+      if (!timezone) throw new Error('timezone sahi IANA timezone name ho (maslan Asia/Karachi ya UTC)');
+      const metaValidation = validatePlatformMeta(platform, args.platform_meta);
+      if (!metaValidation.ok) throw new Error(metaValidation.error);
       if (platform === 'WhatsApp Business' && ['ready', 'posted'].includes(status)) {
         throw new Error('WhatsApp Business uses WhatsApp Inbox, not feed publishing.');
       }
@@ -596,12 +599,12 @@ function callTool(name, args = {}) {
         : db.prepare('SELECT COUNT(*) AS n FROM posts WHERE user_id = ? AND workspace_id IS NULL').get(USER_ID).n;
       if (postCount35 >= 5000) throw new Error('5,000 posts ki had poori hai, pehle kuch purani hatao');
       const info = db.prepare(
-        `INSERT INTO posts (user_id, platform, account, text, comment, media, date, time, status, workspace_id, author_id, approved_by, post_type, timezone, recycle, variants, sort_order)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+        `INSERT INTO posts (user_id, platform, account, text, comment, media, date, time, status, workspace_id, author_id, approved_by, post_type, timezone, recycle, variants, platform_meta, creation_method, sort_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'mcp',
                  (SELECT MIN(100000000, COALESCE(MAX(sort_order), -1) + 1) FROM posts -- Cycle 36 (881)
                   WHERE (? IS NOT NULL AND workspace_id = ?)
                      OR (? IS NULL AND user_id = ? AND workspace_id IS NULL)))`
-      ).run(USER_ID, platform, account, text, comment, media, finalDate, time, status, workspaceId, USER_ID, approvedBy, postType, timezone, recycle, JSON.stringify(variants),
+      ).run(USER_ID, platform, account, text, comment, media, finalDate, time, status, workspaceId, USER_ID, approvedBy, postType, timezone, recycle, JSON.stringify(variants), metaValidation.json,
         workspaceId, workspaceId, workspaceId, USER_ID); // Cycle 21 (555)
       if (!workspaceId) bumpSync(USER_ID);
       return postOut(db.prepare('SELECT * FROM posts WHERE id = ?').get(Number(info.lastInsertRowid))); // Cycle 34 (846)
@@ -895,6 +898,15 @@ function callTool(name, args = {}) {
       ).all(USER_ID, USER_ID, limit, offset)
         .map((r) => { const eff = effectiveText(r); const { variants, ...rest } = r;
           return { ...rest, text: sliceGraphemes(eff, 280), text_length: graphemeCount(eff) }; }); // Cycle 22 (580) + Cycle 32 (807)
+    }
+    case 'get_platform_schema': {
+      if (args.platform !== undefined && args.platform !== null && args.platform !== '') {
+        if (typeof args.platform !== 'string') throw new Error('platform text hona chahiye');
+        const spec = getChannelSpec(args.platform);
+        if (!spec) throw new Error(`Unknown platform: ${sliceGraphemes(args.platform, 60)}`);
+        return { ok: true, version: 1, platform: spec };
+      }
+      return { ok: true, version: 1, platforms: getCatalogPayload() };
     }
     default:
       throw new Error(`Ye tool nahi hai: ${sliceGraphemes(name, 60)}`); // Cycle 37 (913)

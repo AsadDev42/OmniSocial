@@ -164,7 +164,8 @@
     { name: "list_team_members", access: "Read-only", cls: "", desc: "List active teammates and roles for a workspace ID" },
     { name: "list_inbox", access: "Read-only", cls: "", desc: "List manual inbox comments and DMs by status" },
     { name: "update_post_result", access: "Write", cls: "accent", desc: "Record reach, saves, and clicks for a published post" },
-    { name: "publish_queue", access: "Read-only", cls: "", desc: "Check publish queue status, copy-paste items, and failures" }
+    { name: "publish_queue", access: "Read-only", cls: "", desc: "Check publish queue status, copy-paste items, and failures" },
+    { name: "get_platform_schema", access: "Read-only", cls: "", desc: "Inspect supported channel tiers, limits, direct fields, and platform_meta schemas" }
   ];
 
   let campaigns = [];

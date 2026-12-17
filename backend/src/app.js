@@ -13,7 +13,8 @@ const {normalizeHandle, normalizeSearchText} = require('./db');
 const {MAX_PPTX_ROWS, PPTX_TYPE, powerpointReport} = require('./analytics-powerpoint');
 const {MAX_XLSX_ROWS, XLSX_TYPE, excelReport} = require('./analytics-excel');
 const { hashPasswordAsync, verifyPasswordAsync, signToken, verifyToken, dummyHash } = require('./auth');
-const { publishingHoldLookup, karachiNowString, getSchedulerState, POST_TIMEZONES, zonedToday, postDueKarachi, effectiveText, VERIFY_DELIVERY_PREFIX, needsDeliveryVerification, queueDetailInEnglish } = require('./scheduler'); // Cycle 15 (399/409)
+const { publishingHoldLookup, karachiNowString, karachiToday, getSchedulerState, POST_TIMEZONES, normalizeTimeZone, zonedToday, postDueKarachi, effectiveText, VERIFY_DELIVERY_PREFIX, needsDeliveryVerification, queueDetailInEnglish } = require('./scheduler'); // Cycle 15 (399/409)
+const { PLATFORM_NAMES, PLATFORM_LIMITS, CREATION_METHODS, normalizePlatformName, validatePlatformMeta } = require('./channels/registry');
 const { loadKey } = require('./crypto-box');
 const { registerWhatsAppInbox } = require('./whatsapp-inbox');
 const { registerYouTubeComments } = require('./youtube-comments');
@@ -23,32 +24,8 @@ const { requestLogger, logUnexpectedRequest } = require('./request-log');
 const { rollbackIfActive } = require('./sqlite-transactions');
 const asyncRoute = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
-const PLATFORMS = ["Instagram", "Facebook Page", "Facebook Group", "LinkedIn Profile", "LinkedIn Page", "YouTube", "TikTok", "X (Twitter)", "Threads", "Pinterest", "Snapchat", "WhatsApp Business", "Telegram Channel", "Discord", "Reddit", "Google Business Profile", "Bluesky", "Mastodon", "Tumblr"];
-const PLATFORM_ALIASES = { facebook: 'Facebook Page', fb: 'Facebook Page', linkedin: 'LinkedIn Profile', li: 'LinkedIn Profile', 'linkedin profile': 'LinkedIn Profile', 'linkedin page': 'LinkedIn Page', 'facebook page': 'Facebook Page', 'facebook group': 'Facebook Group', instagram: 'Instagram', ig: 'Instagram', insta: 'Instagram', youtube: 'YouTube', yt: 'YouTube', tiktok: 'TikTok', tt: 'TikTok', x: 'X (Twitter)', twitter: 'X (Twitter)', 'x (twitter)': 'X (Twitter)', threads: 'Threads', pinterest: 'Pinterest', snapchat: 'Snapchat', telegram: 'Telegram Channel', 'telegram channel': 'Telegram Channel', whatsapp: 'WhatsApp Business', 'whatsapp business': 'WhatsApp Business', discord: 'Discord', reddit: 'Reddit', googlebusiness: 'Google Business Profile', 'google business': 'Google Business Profile', 'google business profile': 'Google Business Profile', 'x twitter': 'X (Twitter)', 'you tube': 'YouTube', 'tik tok': 'TikTok', 'whats app': 'WhatsApp Business', 'whats app business': 'WhatsApp Business', 'linked in': 'LinkedIn Profile', 'linked in profile': 'LinkedIn Profile', 'linked in page': 'LinkedIn Page', 'face book': 'Facebook Page', 'face book page': 'Facebook Page', 'face book group': 'Facebook Group', 'fb page': 'Facebook Page', 'fb group': 'Facebook Group', 'li profile': 'LinkedIn Profile', 'li page': 'LinkedIn Page', bluesky: 'Bluesky', mastodon: 'Mastodon', tumblr: 'Tumblr' }; // Cycle 37 (897): tool walay chhotay naam backend par bhi chaltay hain
-const normPlatform = (v) => {
-  if (typeof v !== 'string') return null;
-  // Cycle 39 (940): @instagram, instagram.com, x.com, threads.net
-  // bhi wahi platform hain, aakhir wala dot bhi rukawat nahi
-  const dom39 = { 'instagram.com': 'instagram', 'facebook.com': 'facebook',
-    'fb.com': 'fb', 'linkedin.com': 'linkedin', 'youtube.com': 'youtube',
-    'youtu.be': 'youtube', 'tiktok.com': 'tiktok', 'x.com': 'x',
-    'twitter.com': 'twitter', 'threads.net': 'threads',
-    'pinterest.com': 'pinterest', 'snapchat.com': 'snapchat',
-    'whatsapp.com': 'whatsapp', 'telegram.org': 'telegram', 't.me': 'telegram',
-    'discord.com': 'discord', 'reddit.com': 'reddit', 'bsky.app': 'bluesky',
-    'mastodon.social': 'mastodon', 'tumblr.com': 'tumblr' };
-  let pre39 = v.trim().toLowerCase().replace(/^@+/, '').replace(/\.+$/, '');
-  // Cycle 40 (962): profile link bhi wahi platform hai
-  pre39 = pre39.replace(/^https?:\/\//, '').replace(/^www\./, '');
-  if (Object.hasOwn(dom39, pre39.split('/')[0])) pre39 = pre39.split('/')[0];
-  if (Object.hasOwn(dom39, pre39)) pre39 = dom39[pre39];
-  const raw = pre39.replace(/[()]/g, ' ').replace(/[\s\-_/]+/g, ' ').trim(); // Cycle 37 (898) + Cycle 38 (918): Google-Business, X/Twitter, fb_page bhi wahi platform hain
-  // Cycle 25 (652): 'constructor'/'__proto__' alias nahi hain, warna
-  // inherited function platform ban kar 500 deta tha
-  const key = raw.toLowerCase();
-  return PLATFORMS.find((x) => x.toLowerCase().replace(/[()]/g, ' ').replace(/[\s\-_/]+/g, ' ').trim() === key)
-    || (Object.hasOwn(PLATFORM_ALIASES, key) ? PLATFORM_ALIASES[key] : null);
-};
+const PLATFORMS = PLATFORM_NAMES;
+const normPlatform = (v) => normalizePlatformName(v);
 // Cycle 25 (656): control/bidi-override harf pehchan ulta kar sakte
 // hain. Tab/newline caption mein chaltay hain, baqi control nahi.
 // ZWNJ/ZWJ (Urdu/emoji) jaan boojh kar mehfooz hain.
@@ -95,8 +72,13 @@ const RESOURCES = {
       // Cycle 15 (399): qism aur timezone asal field hain, sync in par nahi girta
       post_type: ['enum', ['post', 'reel', 'story', 'carousel', 'video', 'text']],
       youtube_title: ['youtubeTitle'], recycle_until: ['repeatEnd'],
-      timezone: ['enum', POST_TIMEZONES],
+      timezone: ['timezone'],
       history: ['jsonText', 20000], variants: ['jsonText', 200000], // Cycle 17 (453): Facebook wali lambi variant sync par nahi girti
+      platform_meta: ['jsonText', 16384],
+      creation_method: ['enum', CREATION_METHODS],
+      thread_items: ['jsonText', 100000],
+      alt_texts: ['jsonText', 20000],
+      post_group_id: ['string', 120],
       result_reach: ['int', 1000000000000], result_saves: ['int', 1000000000000],
       result_clicks: ['int', 1000000000000],
     },
@@ -266,6 +248,7 @@ function cleanValue(rule, value, opts = {}) { // Cycle 31 (780)
     return n > arg ? null : s;
   }
   if (type === 'platform') return typeof value === 'string' && value.trim() === '' ? '' : normPlatform(value);
+  if (type === 'timezone') return normalizeTimeZone(value);
   if (type === 'date') return normDate39(value); // Cycle 39 (937)
   if (type === 'time') return normTime39(value); // Cycle 38 (922) + Cycle 39 (938)
   if (type === 'url') {
@@ -502,6 +485,15 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
         && (body[field] === null || body[field] === 0)) {
       out[field] = null; continue;
     }
+    if (resourceName === 'posts' && field === 'platform_meta' && (body[field] === null || body[field] === '')) {
+      out[field] = '{}'; continue;
+    }
+    if (resourceName === 'posts' && field === 'creation_method' && (body[field] === null || body[field] === '')) {
+      out[field] = 'ui'; continue;
+    }
+    if (resourceName === 'posts' && field === 'post_group_id' && (body[field] === null || body[field] === '')) {
+      out[field] = null; continue;
+    }
     if(resourceName==='analytics'&&['reach','engagement','posts_count'].includes(field)&&body[field]===null){
       out[field]=null;continue;
     }
@@ -509,7 +501,7 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
       outreach: ['note', 'website_issue', 'reply', 'next_action'],
       inbox: ['message', 'reply'], library: ['content'] }; // Cycle 31 (780)
     const preserve31 = (PRESERVE31[resourceName] || []).includes(field);
-    const v = cleanValue(rule, body[field], { preserve: preserve31, bio: resourceName === 'bio-links', emptyDefault: field === 'history' ? '[]' : '{}' }); // Cycle 33 (821) + Cycle 39 (943)
+    const v = cleanValue(rule, body[field], { preserve: preserve31, bio: resourceName === 'bio-links', emptyDefault: ['history', 'thread_items', 'alt_texts'].includes(field) ? '[]' : '{}' }); // Cycle 33 (821) + Cycle 39 (943)
     // Cycle 31 (780): preserve field mein na-dikhne wala text bhi
     // mana hai, sirf spaces khali bantay hain.
     if (preserve31 && typeof v === 'string' && v.trim() !== '' && !hasVisible(v)) {
@@ -753,12 +745,27 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
     if (merged.youtube_title && (merged.workspace_id || merged.platform !== 'YouTube'
         || !['video', 'reel'].includes(merged.post_type)))
       return { error: 'An explicit YouTube title is only available for Personal Long video or Reel / Short posts.' };
-    const LIMITS = { Instagram: 2200, 'Facebook Page': 63206, 'Facebook Group': 63206,
-      'LinkedIn Profile': 3000, 'LinkedIn Page': 3000, YouTube: 5000, TikTok: 2200,
-      'X (Twitter)': 280, Threads: 500, Pinterest: 500, Snapchat: 250,
-      'WhatsApp Business': 4096, 'Telegram Channel': 4096, Discord: 2000,
-      Reddit: 40000, 'Google Business Profile': 1500, Bluesky: 300,
-      Mastodon: 500, Tumblr: 4096 };
+    if (body.platform_meta !== undefined || (body.platform !== undefined && merged.platform_meta && merged.platform_meta !== '{}')) {
+      const pm = validatePlatformMeta(merged.platform, body.platform_meta !== undefined ? out.platform_meta : merged.platform_meta);
+      if (!pm.ok) return { error: pm.error };
+      if (body.platform_meta !== undefined) {
+        out.platform_meta = pm.json;
+        merged.platform_meta = pm.json;
+      }
+    }
+    if (body.thread_items !== undefined) {
+      let parsedThreads = null;
+      try { parsedThreads = JSON.parse(out.thread_items || '[]'); } catch { parsedThreads = null; }
+      if (!Array.isArray(parsedThreads)) return { error: 'thread_items must be a JSON array' };
+    }
+    if (body.alt_texts !== undefined) {
+      let parsedAlts = null;
+      try { parsedAlts = JSON.parse(out.alt_texts || '[]'); } catch { parsedAlts = null; }
+      if (!Array.isArray(parsedAlts) || parsedAlts.some((x) => typeof x !== 'string' || badChars(x))) {
+        return { error: 'alt_texts must be a JSON array of strings' };
+      }
+    }
+    const LIMITS = PLATFORM_LIMITS;
     const seg = typeof Intl !== 'undefined' && Intl.Segmenter
       ? new Intl.Segmenter('ur', { granularity: 'grapheme' }) : null;
     const count = (t) => seg ? [...seg.segment(String(t || ''))].length : [...String(t || '')].length;
@@ -1006,7 +1013,12 @@ function createApp(db, options = {}) {
         [/^\/api\/share\/[^/]+$/, ['GET', 'DELETE']],
         [/^\/api\/share-links$/, ['GET']],
         [/^\/api\/share-links\/[^/]+\/comments$/, ['GET']],
+        [/^\/api\/channels\/catalog$/, ['GET']],
         [/^\/api\/connections$/, ['GET']],
+        [/^\/api\/connections\/direct$/, ['GET', 'POST']],
+        [/^\/api\/connections\/direct\/capabilities$/, ['GET']],
+        [/^\/api\/connections\/direct\/[^/]+$/, ['DELETE']],
+        [/^\/api\/connections\/direct\/[^/]+\/test$/, ['POST']],
         [/^\/api\/connections\/(?:start|complete)$/, ['POST']],
         [/^\/api\/connections\/[^/]+\/(?:refresh|publishing)$/, ['POST']],
         [/^\/api\/connections\/[^/]+$/, ['DELETE']],
@@ -2495,7 +2507,7 @@ function createApp(db, options = {}) {
               return res.status(403).json({ error: 'Posted post wapis lana admin ya owner karega' });
             }
             const postedFields = ['platform', 'account', 'text', 'comment', 'media',
-              'date', 'time', 'recycle', 'recycle_until', 'variants', 'post_type', 'timezone',
+              'date', 'time', 'recycle', 'recycle_until', 'variants', 'platform_meta', 'thread_items', 'alt_texts', 'post_type', 'timezone',
               'workspace_id', 'history', 'result_reach', 'result_saves', 'result_clicks'];
             if (postedFields.some((f) => data[f] !== undefined && String(data[f] ?? '') !== String(existing[f] ?? ''))) {
               return res.status(403).json({ error: 'Posted post wapis lana admin ya owner karega' });
@@ -2539,7 +2551,7 @@ function createApp(db, options = {}) {
               && String(data.workspace_id ?? '') !== String(existing.workspace_id ?? ''))
             || (existing.approved_by && existing.approved_by !== req.userId))) { // Cycle 19 (506): nayi team ki approval alag hai
         const contentFields = ['platform', 'account', 'text', 'comment', 'media',
-          'date', 'time', 'recycle', 'recycle_until', 'variants', 'post_type', 'timezone',
+          'date', 'time', 'recycle', 'recycle_until', 'variants', 'platform_meta', 'thread_items', 'alt_texts', 'post_type', 'timezone',
           'workspace_id', 'history', 'result_reach', 'result_saves', 'result_clicks']; // Cycle 16 (424) + Cycle 19 (506)
         if (contentFields.some((f) => data[f] !== undefined
             && String(data[f] ?? '') !== String(existing[f] ?? ''))) {
@@ -2576,7 +2588,7 @@ function createApp(db, options = {}) {
           && memberRole(db, existing.workspace_id, req.userId) === 'editor'
           && existing.status === 'ready') {
         const contentFields = ['platform', 'account', 'text', 'comment', 'media',
-          'date', 'time', 'recycle', 'recycle_until', 'variants', 'post_type', 'timezone',
+          'date', 'time', 'recycle', 'recycle_until', 'variants', 'platform_meta', 'thread_items', 'alt_texts', 'post_type', 'timezone',
           'workspace_id', 'history', 'result_reach', 'result_saves', 'result_clicks']; // Cycle 16 (424) + Cycle 19 (506)
         const changed = contentFields.some((f) => data[f] !== undefined
           && String(data[f] ?? '') !== String(existing[f] ?? ''));
@@ -2604,7 +2616,7 @@ function createApp(db, options = {}) {
           const wsId = data.workspace_id !== undefined ? data.workspace_id : existing.workspace_id;
           const approverRole = wsId ? memberRole(db, wsId, req.userId) : null;
           if (wsId && ['admin', 'owner'].includes(approverRole) && data.status === 'ready' && (existing.status !== 'ready' || !existing.approved_by ||
-              cols.some(key => key !== 'status' && ['platform','account','text','comment','media','date','time','timezone','variants','post_type','workspace_id']
+              cols.some(key => key !== 'status' && ['platform','account','text','comment','media','date','time','timezone','variants','platform_meta','thread_items','alt_texts','post_type','workspace_id']
                 .includes(key) && String(data[key] ?? '') !== String(existing[key] ?? '')))) { // Cycle 14 (375): changed content may be approved again.
             db.prepare('UPDATE posts SET approved_by = ? WHERE id = ?').run(req.userId, existing.id);
             audit(db, wsId, req.userId, 'post.approved', `post ${existing.id}`);
@@ -2779,11 +2791,12 @@ function createApp(db, options = {}) {
     // string par nahi. New York wali kal ki post Karachi aaj
     // subah wali se pehle aa jati thi halanke due baad mein thi.
     // Sirf id aur due waqt jama hota hai, poori rows nahi.
+    const maxDueDate = karachiToday(new Date(Date.now() + 86400000));
     const dueMeta = [];
     for (let scan = 0; ; scan += 500) {
       const chunk = db.prepare(
         `SELECT id, date, time, timezone FROM posts WHERE ${where} ORDER BY date, time, id LIMIT 500 OFFSET ?`
-      ).all(req.userId, req.userId, nowStr.slice(0, 10), scan);
+      ).all(req.userId, req.userId, maxDueDate, scan);
       if (!chunk.length) break;
       for (const p of chunk) {
         if (postClock.problem(p.date, p.time, p.timezone || "Asia/Karachi")) continue;
@@ -3345,7 +3358,7 @@ function createApp(db, options = {}) {
             // Nullable analytics metrics (reach, engagement, posts_count) stay NULL when unrecorded.
             for (const [field, rule] of Object.entries(resource.fields)) {
               if (data[field] !== undefined) continue;
-              if (resourceName === 'posts' && ['workspace_id','assignee_member_id','youtube_title'].includes(field)) continue;
+              if (resourceName === 'posts' && ['workspace_id','assignee_member_id','youtube_title','platform_meta','creation_method','thread_items','alt_texts','post_group_id'].includes(field)) continue;
               data[field] = resourceName === 'analytics' && ['reach', 'engagement', 'posts_count'].includes(field) ? null
                 : field === 'history' ? '[]'
                 : field === 'variants' || field === 'status_dates' ? '{}'
@@ -3740,6 +3753,7 @@ function createApp(db, options = {}) {
     requireAuth,
     key: loadKey(options.encryptionKey, secret),
     fetchImpl: options.fetchImpl,
+    lookupImpl: options.lookupImpl,
     allowDirectToken: options.allowDirectToken,
   });
 
