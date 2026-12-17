@@ -57,3 +57,5 @@ This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLU
 - [Public client feedback guide](../../help.html#client-review): FAQ to Help to the exact Queue action, with existing connected-backend link creation, guest feedback and revoke tested on mobile and desktop using fictional data.
 
 - [First empty shared WhatsApp Inbox](QA-WHATSAPP-EMPTY-SETUP.md): the exact Accounts handoff distinguishes zero conversations from a filtered list. Owner/admin guide, editor handoff, viewer boundary and first synthetic inbound verified; hosted WhatsApp remains unverified.
+
+- [Library capacity protects Queue originals](QA-LIBRARY-CAPACITY-ORIGINALS.md): both Library-add paths reject overflow with no eviction. Exact local carousel originals stay downloadable after reload, including when another tab takes the last free slot. Hosted storage and delivery acceptance remain open.

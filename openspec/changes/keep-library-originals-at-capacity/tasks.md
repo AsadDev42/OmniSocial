@@ -1,0 +1,3 @@
+- [x] Reproduce full-Library loss of a genuine Queue original.
+- [x] Apply a shared no-eviction limit without changing direct attachment.
+- [x] Verify explicit removal, a successful retry within capacity and original downloads after reload; run adjacent browser tests.

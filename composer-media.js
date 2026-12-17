@@ -999,23 +999,22 @@
     return out;
   }
 
+  const libraryFull = "The Library is full. Remove an item before adding more. Nothing was added.";
   function saveLibrary(items) {
     const valid = (Array.isArray(items) ? items : [])
       .filter(x => x && typeof (x.thumbSrc || x.src) === "string" && (x.thumbSrc || x.src));
-    const kept = valid.slice(0, MAX_LIBRARY_ITEMS);
-    const evicted = valid.slice(MAX_LIBRARY_ITEMS);
-    const compacted = kept.map(compactLibraryItem);
+    // Upload and Save to Library must never evict an existing reference or its original.
+    // Check again here in case another addition completed while this batch was being read.
+    if (valid.length > MAX_LIBRARY_ITEMS) {
+      notify(libraryFull);
+      return false;
+    }
+    const compacted = valid.map(compactLibraryItem);
     try {
       const raw = JSON.stringify(compacted);
       localStorage.setItem(LIB_KEY, raw);
       if (typeof window.recordBackupBaselineKey === "function") window.recordBackupBaselineKey(LIB_KEY, raw);
       else window.recordBackupBaseline?.(LIB_KEY, raw);
-      const keptAssetIds = new Set(kept.map(x => x.assetId).filter(Boolean));
-      for (const old of evicted) {
-        if (old?.assetId && !keptAssetIds.has(old.assetId)) {
-          void deleteAssetBinary(old.assetId).catch(() => {});
-        }
-      }
       return true;
     } catch {
       notify("Browser storage is full. Delete a few older files from your library first.");
@@ -2834,6 +2833,13 @@
       const files = [...(e.target.files || [])];
       e.target.value = "";
       if (!files.length) return;
+      const available = Math.max(0, MAX_LIBRARY_ITEMS - loadLibrary().length);
+      if (files.length > available) {
+        notify(available
+          ? "The Library has room for "+available+" more "+(available===1?"item":"items")+". Choose fewer files or remove an item. Nothing was added."
+          : libraryFull);
+        return;
+      }
       const incoming = [];
       for (const f of files) {
         const item = await ingestMediaFile(f, { isMultiSlide: false, requireSaved: true });
@@ -2858,12 +2864,6 @@
       if (!incoming.length) return;
       const freshLib = [...incoming, ...loadLibrary()];
       if (saveLibrary(freshLib)) {
-        const evicted = freshLib.slice(MAX_LIBRARY_ITEMS);
-        for (const ev of evicted) {
-          if (ev?.assetId && !isAssetReferencedElsewhere(ev.assetId, ev.id)) {
-            await deleteAssetBinary(ev.assetId);
-          }
-        }
         renderLibrarySectionAssets();
         renderMediaLibraryTray();
         void updateQuotaBars();

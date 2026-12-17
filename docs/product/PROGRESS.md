@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Keep saved media when the Library is full
+
+- The 40-item browser Library no longer evicts old files when adding more. [Light and dark browser proof](QA-LIBRARY-CAPACITY-ORIGINALS.md) covers exact Queue downloads after reload and a second tab taking the last slot. Direct attachment and explicit removal keep their existing behaviour. This does not restore originals deleted by older builds.
+
 ## Dec 18 — First empty shared WhatsApp inbox
 
 - The exact Accounts → Open WhatsApp route now gives owners and admins one setup next step when the shared inbox is truly empty, gives editors an owner handoff, and keeps only the header Refresh. [Six browser cases](QA-WHATSAPP-EMPTY-SETUP.md) with synthetic inbound and no provider traffic. No real-number verification or delivery claim.
