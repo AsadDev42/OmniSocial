@@ -1,4 +1,5 @@
 """Available platforms are opt-in shortcuts to the one Social accounts editor."""
+import json
 import os
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -9,6 +10,8 @@ BASE = f"http://{HOST}/"
 NINE = ("Facebook Page", "Instagram", "Google Business Profile", "LinkedIn Profile", "TikTok",
         "YouTube", "Pinterest", "Threads", "Bluesky")
 H = "@sample_accounts_catalog"
+defs = (ROOT / "app.js").read_text(encoding="utf-8").split("const PLATFORM_DEFS=", 1)[1].split(";\nconst LIMITS=", 1)[0]
+expected_buttons = {f"Add {entry['name']} account" for entry in json.loads(defs)}
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"),
@@ -63,8 +66,9 @@ with sync_playwright() as pw:
         expect(extra).not_to_have_attribute("open","")
         assert section.get_by_role("button",name="Add LinkedIn Page account",exact=True).count()==0
         click(extra.locator("summary"))
-        assert section.locator("button:visible").count()==19
-        assert section.locator("button:visible").evaluate_all("(es) => new Set(es.map(x=>x.getAttribute('aria-label'))).size")==19
+        all_buttons = section.locator("button:visible")
+        expect(all_buttons).to_have_count(len(expected_buttons))
+        assert set(all_buttons.evaluate_all("(es) => es.map(x=>x.getAttribute('aria-label'))")) == expected_buttons
         for name in ("Facebook Page","Facebook Group","LinkedIn Profile","LinkedIn Page","Bluesky"):
             button=section.get_by_role("button",name=f"Add {name} account",exact=True)
             click(button)
@@ -95,6 +99,6 @@ with sync_playwright() as pw:
         expect(rows.filter(has_text="Facebook Page")).to_contain_text("Not connected")
         assert p.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         assert not foreign and not errors,(foreign,errors)
-        print(width,"PASS visible nine shortcuts; full 19 choices; exact single editor, focus and cancel; separate Facebook/LinkedIn variants and Bluesky save/reload; duplicates rejected; no provider or phantom rows",flush=True)
+        print(width,"PASS visible nine shortcuts; every catalog choice; exact single editor, focus and cancel; separate Facebook/LinkedIn variants and Bluesky save/reload; duplicates rejected; no provider or phantom rows",flush=True)
         c.close()
     browser.close()
