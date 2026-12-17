@@ -167,3 +167,12 @@ The rows below map actionable requirements to one shared home; references can ap
 | Developer, RSS, growth and site | 27, 30 | B10–B12; 02.5; 03.6; 04.6; 05.6; 06.6; 07.4, 07.6; 08.5–08.6; 09.3–09.6; 10.3, 10.5–10.6; X10 | Wire missing operations without duplicating existing routes. Retiring Buffer Start Page excluded; OmniSocial's own bio/sites are protected. |
 
 **Readiness accounting:** 10/10 documented competitor reviews plus this crosswalk. The 32-chunk plan does not imply the work behind these gates has shipped. Browser-only, local API fixture, hosted service and actual provider receipts are separate evidence. Next: exact runtime baseline before navigation changes.
+
+## Chunk 12 — Verified runtime baseline and contract map
+
+- App-bearing main baseline was `a4b7b44`; current documentation checkpoint `8c7ce2f` retains it. Public GitHub Pages r205 matched six sampled files byte-for-byte: index, app JS, workspace JS, connection JS, service worker and website home. This does not attest Vercel or provider hosting.
+- This run: **766/766 local backend tests**, **172/172 strict OpenSpec items** within the **6/6 fast workflow gates**, **13/13 protected assets**, and Carousel production-entry/restore smoke passed against local SQLite, without any provider send or client records. Loopback transports ran with Node environment proxy bypassed for the fixture suite.
+- Architecture boundaries: route/state in `index.html`, `app.js`, `workspace.js` and `channel-connect.js`; browser persistence in app localStorage/IndexedDB/OPFS; Node service/API in `backend/src/app.js`; schema v34 in `backend/src/db.js`; outbound delivery and holds in `backend/src/scheduler.js`; API/MCP share authorization in the backend. WhatsApp conversations depend on the optional `whatsapp-tool` companion and an exact hosted workspace mapping. The [frozen navigation/recovery contract](../../FLOW-MAP.md), [workflow registry](../workflows/REGISTRY.md) and [OpenSpec](../../openspec/changes/fix-flow-map-navigation-states/) govern changes.
+- No connected backend/provider coverage was inferred. Known scope defects are queued for repair: duplicate Queue Review path, standalone legacy Connections alias, Analytics native refresh scope, and unobserved/live Inbox provider paths. Do not remove legacy compatibility or interpret OAuth registry entries as scheduler dispatch support.
+
+Next: chunk 13, core flow and duplicate wiring. No scheduler or production data change was made in this baseline.
