@@ -96,6 +96,17 @@ try:
                     expect(p.locator("#wa-assign-select option:checked")).to_have_text("editor (you)")
                     p.locator('[data-triage="all"]').click()
                 if role == "owner":
+                    save_contact = p.get_by_role("button", name="Save to Contacts", exact=True)
+                    expect(save_contact).to_be_visible()
+                    before_contact_calls = [call for call in calls if call[0] != "GET"]
+                    save_contact.click()
+                    expect(p.locator("#toast")).to_contain_text("Saved to Contacts")
+                    saved_contacts = p.evaluate("JSON.parse(localStorage.getItem('sm-contacts') || '[]')")
+                    exact = [record for record in saved_contacts if record.get("name") == "Browser QA contact"]
+                    assert len(exact) == 1, saved_contacts
+                    assert exact[0]["source"] == "WhatsApp Inbox" and exact[0]["channel"] == "WhatsApp Business", exact
+                    assert "Can I get an update?" not in json.dumps(saved_contacts)
+                    assert [call for call in calls if call[0] != "GET"] == before_contact_calls
                     pa = p.locator("#wa-assign-select")
                     expect(pa).to_be_enabled()
                     expect(pa.locator("option").filter(has_text="viewer")).to_have_count(0)

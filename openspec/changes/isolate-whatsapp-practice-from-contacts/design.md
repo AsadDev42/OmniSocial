@@ -1,0 +1,2 @@
+## Design
+The practice storage is not a business source, including earlier practice threads with no row-level flags. Hide and guard direct contact save in practice. Remove the practice storage from the explicit Outreach/Inbox sync, keep real manual Inbox and Outreach intact, and independently retain the existing save for the exact currently authorized shared Inbox thread. Do not change backup format.

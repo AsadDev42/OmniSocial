@@ -1230,6 +1230,7 @@
 
   function paintThreadBar() {
     paintRuleContext();
+    logContactBtn.hidden = localMode || !selected || !currentThread(rows.find(row => row.id === selected));
     if (!selected) {
       threadBar.hidden = true;
       replyForm.hidden = true;
@@ -2397,7 +2398,9 @@
 
   logContactBtn.addEventListener("click", () => {
     const row = rows.find(r => r.id === selected);
-    if (!row || !window.OmniContacts) { notify("Contacts isn't ready yet. Try again in a moment."); return; }
+    // A retained control must not move a practice or no-longer-open thread into Contacts.
+    if (localMode || !row || !currentThread(row)) return;
+    if (!window.OmniContacts) { notify("Contacts isn't ready yet. Try again in a moment."); return; }
     const payload = {
       name: name(row),
       phone: row.phone || "",

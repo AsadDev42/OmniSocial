@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Keep WhatsApp practice out of Contacts
+
+- [Practice-to-Contacts boundary](QA-WHATSAPP-PRACTICE-CONTACTS.md): direct save and bulk sync no longer mix fictional conversations into business Contacts or CSV. Existing Contacts stay; Manual Inbox and authorized shared saves still work in browser fixtures.
+
 ## Dec 18 — Back to accounts keeps the original search
 
 - [Visible Back proof](QA-ACCOUNT-CONNECTION-DETAILS.md#back-to-accounts-follows-the-path-the-user-came-from): returns to exact scoped filters after reload and does not reopen the abandoned detail. Direct links and unproven origins return safely to the current directory.

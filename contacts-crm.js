@@ -498,27 +498,12 @@
       }
     } catch {}
 
-    try {
-      const waThreads = JSON.parse(localStorage.getItem("sm-wa-local-threads") || "[]");
-      if (Array.isArray(waThreads)) {
-        for (const t of waThreads) {
-          if (!t || (!t.customerName && !t.phone && !t.id)) continue;
-          scanned++;
-          const before = contacts.length;
-          upsert({
-            name: t.customerName || t.phone || t.id,
-            phone: t.phone || "",
-            channel: "WhatsApp Business",
-            source: "WhatsApp local inbox",
-            stage: "lead",
-            tags: ["whatsapp"],
-            note: "WhatsApp conversation" + (t.lastMessage ? ": " + String(t.lastMessage).slice(0, 180) : "")
-          }, { silent: true, skipLoad: true, dedupeTimeline: true });
-          if (contacts.length > before) imported++;
-        }
+      // WhatsApp's browser-local store is fictional practice, never a CRM source.
+      if (!scanned) {
+        render();
+        notify("Nothing in Outreach or Manual Inbox to sync yet");
+        return;
       }
-    } catch {}
-
       if (!save()) {
         load();
         render();
@@ -526,10 +511,9 @@
         return;
       }
       render();
-      if (!scanned) notify("Nothing in Outreach, Manual Inbox, or local WhatsApp to sync yet");
-      else notify(imported
+      notify(imported
         ? "Synced " + imported + " new " + (imported === 1 ? "contact" : "contacts") + " from workspace activity"
-        : "Everything from Outreach, Manual Inbox, and local WhatsApp is already in Contacts");
+        : "Everything from Outreach and Manual Inbox is already in Contacts");
     } finally {
       rootEl?.removeAttribute("aria-busy");
     }

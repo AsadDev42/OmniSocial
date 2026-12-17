@@ -103,3 +103,5 @@ This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLU
 - [Campaigns toolbox navigation](QA-CAMPAIGN-TOOLBOX-TABS.md), chunks 28–29: all eight tabs, both directions, touch and one visible work panel; no broader redesign acceptance or provider operation.
 
 - [Visible Back to Accounts](QA-ACCOUNT-CONNECTION-DETAILS.md#back-to-accounts-follows-the-path-the-user-came-from), chunks 14 and 28: exact filtered return, direct-link safety and unchanged earlier first draft at 320/390/1440; no hosted provider claim.
+
+- [WhatsApp practice does not create real Contacts](QA-WHATSAPP-PRACTICE-CONTACTS.md), chunks 16 and 19: separate fictional drafts, CRM count/export, positive Manual Inbox and disposable shared-Inbox path. No hosted provider verification.
