@@ -118,7 +118,7 @@ function hasCarouselReferences(db, postId) {
   return Boolean(db.prepare("SELECT 1 FROM post_carousel_references WHERE post_id = ? AND references_json <> '[]'").get(postId));
 }
 
-function registerCarouselReferences(app, db, { requireAuth, strictId, unknownQuery, mayEdit, memberRole }) {
+function registerCarouselReferences(app, db, { requireAuth, strictId, unknownQuery, mayEdit, memberRole, reviewVersion }) {
   function access(req, res, write, beforeReject) {
     const id = strictId(req.params.id);
     const post = id && db.prepare('SELECT * FROM posts WHERE id = ?').get(id);
@@ -201,7 +201,7 @@ function registerCarouselReferences(app, db, { requireAuth, strictId, unknownQue
     // Never await the decoder inside the SQLite write transaction. After decoding,
     // recheck phase, permission, and revision under the lock before storing bytes.
     db.exec('BEGIN IMMEDIATE');
-    let updated;
+    let updated, reviewReceipt;
     try {
       const post = access(req, res, true, () => rollbackIfActive(db));
       if (!post) return;
@@ -237,6 +237,8 @@ function registerCarouselReferences(app, db, { requireAuth, strictId, unknownQue
           return res.status(413).json({ error: 'Saved carousel originals have reached the 32 MiB workspace limit.' });
         }
       }
+      const canDecide = post.status === 'review' && ['admin','owner'].includes(memberRole(db,post.workspace_id,req.userId));
+      const previousReview = canDecide && typeof reviewVersion === 'function' ? reviewVersion(post) : null;
       updated = { version: VERSION, revision: current.revision + 1, items: input.items };
       db.prepare(`INSERT INTO post_carousel_references (post_id, revision, references_json) VALUES (?, ?, ?)
         ON CONFLICT(post_id) DO UPDATE SET revision = excluded.revision, references_json = excluded.references_json`)
@@ -251,12 +253,14 @@ function registerCarouselReferences(app, db, { requireAuth, strictId, unknownQue
       for (const priorId of previous.keys()) {
         if (!originalIds.has(priorId)) deleteOriginal.run(post.id, priorId);
       }
+      if (previousReview) reviewReceipt = { post_id:post.id, workspace_id:post.workspace_id,
+        previous:previousReview, current:reviewVersion(post) };
       db.exec('COMMIT');
     } catch (error) {
       rollbackIfActive(db);
       throw error;
     }
-    res.set('Cache-Control', 'no-store').json(updated);
+    res.set('Cache-Control', 'no-store').json(reviewReceipt ? { ...updated, review_receipt:reviewReceipt } : updated);
   }
 }
 

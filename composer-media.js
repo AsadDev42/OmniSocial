@@ -400,6 +400,16 @@
     return null;
   }
 
+  async function readStoredVideo(item) {
+    if (!item?.assetId || item.kind !== "video" || !String(item.mime || "").startsWith("video/") || !mimeAllowed({type:item.mime})) return null;
+    try {
+      const rec = await idbGet(STORE_BLOBS, item.assetId);
+      if (!rec || rec.kind !== "video" || rec.mime !== item.mime || rec.size !== item.size) return null;
+      const blob = await resolveAssetBlob(item.assetId, rec);
+      return blob && blob.type === item.mime && blob.size === item.size ? blob : null;
+    } catch { return null; }
+  }
+
   async function resolveObjectUrl(assetId) {
     if (!assetId) return "";
     if (objectUrls.has(assetId)) return objectUrls.get(assetId);
@@ -4718,6 +4728,7 @@
   window.OmniComposerMedia = {
     isSavingDeviceAttachment: () => savingDeviceAttachment,
     getItems: () => slides.map(serializeSlideLight),
+    readStoredVideo,
     setItems: items => {
       draftRestoreGeneration++;
       slides = Array.isArray(items)

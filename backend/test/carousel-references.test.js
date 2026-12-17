@@ -151,7 +151,24 @@ test('team carousel reference order and revision round-trip without affecting sc
   assert.deepEqual((await request('GET', endpoint, undefined, second)).body, revision);
 
   assert.equal((await request('PUT', endpoint, dto(1, []), owner)).status, 409);
-  assert.deepEqual((await request('PUT', endpoint, dto(2, []), owner)).body, dto(3, []));
+  const cleared = await request('PUT', endpoint, dto(2, []), owner);
+  const {review_receipt: receipt, ...manifest} = cleared.body;
+  assert.deepEqual(manifest, dto(3, []));
+  assert.equal(receipt.previous, reviewVersion);
+  assert.equal(receipt.post_id, newPost.body.id);
+  assert.equal(receipt.workspace_id, workspace);
+  assert.notEqual(receipt.current, reviewVersion);
+  const freshReview = (await request('GET','/api/posts?status=review',undefined,owner))
+    .body.posts.find(row=>row.id===newPost.body.id).review_decision_version;
+  assert.equal(receipt.current, freshReview);
+  const outdated = await request('POST', post + '/review-decision', {
+    decision:'changes', note:'Stale version', review_decision_version:reviewVersion,
+  }, owner);
+  assert.equal(outdated.body.code, 'review_refresh_required');
+  const currentDecision = await request('POST', post + '/review-decision', {
+    decision:'changes', note:'Rechecked new manifest', review_decision_version:freshReview,
+  },owner);
+  assert.equal(currentDecision.body.status,'draft');
   assert.equal((await request('DELETE', post, undefined, owner)).status, 200);
   assert.equal((await request('GET', endpoint, undefined, second)).status, 404);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM post_carousel_references').get().n, 0);

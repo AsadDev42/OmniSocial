@@ -215,7 +215,9 @@ test('@Plug fires on likes/reposts/delay thresholds, executes via JobStore, and 
     return { ok: true, provider_action_id: `act_${dispatched.length}` };
   };
 
-  const fx = createTempFixture({ adapterExecutor });
+  // Keep the evaluator's default clock in the same fixture day as the
+  // explicitly timed timeout job below; otherwise wall time changes pacing.
+  const fx = createTempFixture({ adapterExecutor, nowFn: () => new Date('2026-12-17T13:50:00.000Z') });
   const { server, base } = await startServer(fx.app);
   const auth = { Authorization: `Bearer ${fx.ownerToken}` };
 

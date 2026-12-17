@@ -78,7 +78,7 @@
     }
     return restored;
   }
-  function open({postId, mayEdit, session, request, confirmDiscard}) {
+  function open({postId, mayEdit, session, request, confirmDiscard, onReviewReceipt}) {
     if (active?.open) return;
     const sid = session();
     const path = "/api/posts/" + postId + "/carousel-references";
@@ -284,7 +284,12 @@
           method:"PUT", cache:"no-store", redirect:"error",
           body:JSON.stringify({version:1, revision, items:payload}),
         });
-        if (current()) { apply(data); setStatus("Carousel media saved. Nothing was published."); }
+        if (current()) {
+          apply(data);
+          const moved = data.review_receipt && onReviewReceipt?.(data.review_receipt) !== true;
+          setStatus("Carousel media saved. Nothing was published." +
+            (moved ? " Queue changed separately. Refresh and review the current post before deciding." : ""));
+        }
       } catch (error) {
         if (current()) setStatus(error.status === 409
           ? "The carousel changed on the server. Your unsaved selection is still here. Reload slides to start from the saved version."

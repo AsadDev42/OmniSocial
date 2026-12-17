@@ -4495,7 +4495,7 @@ function createApp(db, options = {}) {
   });
 
   registerCarouselReferences(app, db, {
-    requireAuth, strictId, unknownQuery, memberRole,
+    requireAuth, strictId, unknownQuery, memberRole, reviewVersion: queueReviewVersion,
     mayEdit: (post, role, userId) => ['admin', 'owner'].includes(role) || (role === 'editor' &&
       (post.author_id === userId || post.user_id === userId ||
         eligibleAssignee(db, post.workspace_id, post.assignee_member_id)?.user_id === userId)),

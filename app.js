@@ -2096,7 +2096,20 @@ function viewPost(p){
   if(!dialog.open)dialog.showModal();
   dialog.querySelector("button").focus();
 }
+function deviceVideoItem(items){
+  const item=Array.isArray(items)&&items.length===1?items[0]:null;
+  return item?.kind==="video"&&/^[a-z0-9_-]{1,110}$/i.test(item.assetId||"")&&
+    ["opfs","idb"].includes(item.storage)&&typeof item.mime==="string"&&
+    item.mime.startsWith("video/")&&Object.hasOwn(LOCAL_MEDIA_EXTENSIONS,item.mime)&&
+    Number.isSafeInteger(item.size)&&item.size>0&&item.size<=100*1024*1024?item:null;
+}
+const localQueueVideo=p=>isLocalPersonalPost(p)?deviceVideoItem(p.media_items):null;
+const legacyVideoPoster=p=>isLocalPersonalPost(p)&&["video","reel"].includes(p.post_type)&&
+  !localQueueVideo(p)&&/^data:image\//i.test(p.media||"");
+const missingOriginalVideo="The original video is no longer in this browser. Reattach it or use a direct video link.";
 function readyMediaIssue(post,{local=!post.workspace_id&&!post.server_id}={}){
+  if(local&&post.post_type==="reel"&&deviceVideoItem(post.media_items))
+    return "Check this device video individually before marking the post Ready.";
   return globalThis.OmniPostMedia?.readinessIssue(post,{local}) ??
     (post.post_type==="reel"?"Video requirements did not load. Reload or keep this post as a draft.":"");
 }
@@ -2170,12 +2183,25 @@ function downloadQueueSlide(id,index){
 function openHostedCarousel(id){
   const post=posts.find(p=>p.id===id);
   if(!post?.server_id||!post.workspace_id||post.post_type!=="carousel"||!backend.token||!workspaceRole(post.workspace_id))return;
+  const opened=personalSyncScope(),epoch=authEpoch,openingWorkspace=workspaceId;
   window.OmniHostedCarousel?.open({
     postId:post.server_id,
     mayEdit:canEditPost(post)&&["draft","review"].includes(post.status),
     session:personalSyncScope,
     request:beFetch,
     confirmDiscard:message=>askConfirm(message,{safeDefault:true}),
+    onReviewReceipt:receipt=>{
+      if(opened!==personalSyncScope()||epoch!==authEpoch||openingWorkspace!==workspaceId
+          ||!workspaceManager(post.workspace_id)||receipt?.post_id!==post.server_id||receipt.workspace_id!==post.workspace_id
+          ||!/^[a-f0-9]{64}$/.test(receipt.previous||"")||!/^[a-f0-9]{64}$/.test(receipt.current||"")
+          ||receipt.current===receipt.previous)return false;
+      const card=posts.find(row=>row.id===id&&row.server_id===receipt.post_id&&row.workspace_id===receipt.workspace_id
+        &&row.status==="review"&&row.post_type==="carousel"&&row.review_decision_version===receipt.previous);
+      if(!card)return false;
+      // Keep the exact committed revision as observed in this dialog, not any later revision from a fresh GET.
+      card.review_decision_version=receipt.current;
+      return true;
+    },
   });
 }
 function postHTML(p,selectable,canPrioritize=false){
@@ -2228,7 +2254,7 @@ function postHTML(p,selectable,canPrioritize=false){
     ${p.history&&p.history.length?`<details class="desc mt2"><summary>History (${p.history.length})</summary>${p.history.slice().reverse().map(h=>esc(h.at)+" — "+esc(String(h.what||"").replace(/^Result likha: reach /,"Results recorded: reach "))).join("<br>")}</details>`:""}
     ${(/^data:image\//i.test(p.media||"")||(Array.isArray(p.media_items)&&p.media_items.length))?`<div class="q-thumb-row">${/^data:image\//i.test(p.media||"")?`<img class="q-thumb" src="${esc(p.media)}" alt="Post media thumbnail">`:""}${Array.isArray(p.media_items)&&p.media_items.length>1?`<span class="q-media-pill">${p.media_items.length} carousel slides</span>`:""}</div>`:""}
     ${carouselHandoff|| (safeUrl(p.media)?`<div class="meta mt2"><a href="${esc(safeUrl(p.media))}" target="_blank" rel="noopener noreferrer">Open media link</a></div>`
-      : localMediaExtension(p.media)?`<div class="meta mt2"><span>Media stored in this browser</span><button type="button" class="plain" data-act="downloadPostMedia" data-ev="click" data-args='[${numId(p.id)}]'>Download media</button></div>`:"")}
+      : localQueueVideo(p)||localMediaExtension(p.media)?`<div class="meta mt2"><span>${legacyVideoPoster(p)?"Poster only. Reattach the original video in Edit.":localQueueVideo(p)?"Video stored in this browser · manual publishing only":"Media stored in this browser"}</span><button type="button" class="plain" data-act="downloadPostMedia" data-ev="click" data-args='[${numId(p.id)}]'>${localQueueVideo(p)?"Download original video":legacyVideoPoster(p)?"Download poster":"Download media"}</button></div>`:"")}
   </div><div class="acts">
     ${editable?`<button type="button" class="plain" aria-label="Move up in queue" title="Move up" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},-1]'>↑</button>
     <button type="button" class="plain" aria-label="Move down in queue" title="Move down" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},1]'>↓</button>`:""}
@@ -3434,8 +3460,17 @@ async function addPostInner(){
   /* Cycle 22 (573): 500 se lamba media link server sync gira deta tha */
   if(safeUrl(mediaEl.value.trim()).length>500)return fieldError("Use a media link of 500 characters or fewer.",mediaEl); /* Cycle 28 (725): asal href ki lambai hai */
   if(document.getElementById("p-status").value==="ready"){
-    const issue=readyMediaIssue({post_type:document.getElementById("p-type").value,media:mediaEl.value},
-      {local:!document.getElementById("p-workspace").value&&!posts.find(p=>p.id===editId)?.server_id});
+    const postType=document.getElementById("p-type").value;
+    const local=!document.getElementById("p-workspace").value&&!posts.find(p=>p.id===editId)?.server_id;
+    const item=local&&postType==="reel"?deviceVideoItem(window.OmniComposerMedia?.getItems()):null;
+    let issue;
+    if(item){
+      const before=JSON.stringify(collectComposerDraft()),revision=mediaRevision,editing=editId,scope=personalSyncScope();
+      const original=await window.OmniComposerMedia?.readStoredVideo?.(item);
+      if(revision!==mediaRevision||editId!==editing||scope!==personalSyncScope()||before!==JSON.stringify(collectComposerDraft()))
+        return fieldError("The draft changed while checking the video. Review it and try again.",mediaEl);
+      issue=original?"":missingOriginalVideo;
+    }else issue=readyMediaIssue({post_type:postType,media:mediaEl.value},{local});
     if(issue)return fieldError(issue,mediaEl.hidden?document.getElementById("p-media-file"):mediaEl);
   }
   const commentEl=document.getElementById("p-comment");
@@ -3511,6 +3546,7 @@ async function addPostInner(){
   if(wsId&&pendingAssigneeChoice?.value)
     return fieldError("Wait for the workspace assignee to load, or reopen this draft.",assigneeField);
   const carouselItems=window.OmniComposerMedia?.getItems()||[];
+  const keepDeviceVideo=!wsId&&!editingPost?.server_id&&deviceVideoItem(carouselItems);
   const teamCarousel=!!wsId&&document.getElementById("p-type").value==="carousel";
   const startTeamCarousel=teamCarousel&&!editingPost;
   if(startTeamCarousel&&statusVal!=="draft")
@@ -3528,7 +3564,8 @@ async function addPostInner(){
   const richFields=sanitizeRichPostFields(window.OmniComposerRich?.getPostFields?.()||{});
   const data={platform:plat,account:accountVal,youtube_title:youtubeTitle||undefined,date:dateVal,time:timeVal||(statusVal==="ready"?"09:00":""),status:statusVal,
     text:text,media:dataMediaOk(mediaEl.value.trim())?mediaEl.value.trim():safeUrl(mediaEl.value.trim()), /* Cycle 37 (904): link asal href shakl mein save hota hai, phone photo waisi hi */
-    ...(carouselItems.length>1||editingPost?.media_items?.length?{media_items:carouselItems.length>1?carouselItems:[]}:{}),
+    ...(carouselItems.length>1||keepDeviceVideo||editingPost?.media_items?.length
+      ?{media_items:carouselItems.length>1||keepDeviceVideo?carouselItems:[]}:{}),
     comment:preserveText(commentEl.value), /* Cycle 32 (796) */recycle,recycle_until:repeatEnd||undefined,
     workspace_id:wsId,workspace_name:wsObj?wsObj.name:"",variants:variants,
     ...(hasPlatformMeta?{platform_meta:platformMeta}:{}),
@@ -4281,7 +4318,16 @@ async function cycleStatus(id){
   const beforeStatus=JSON.stringify(p);
   if(p.status==="posted"&&!(await askConfirm("Move this published post back to draft? Existing repeat copies will not change.",{safeDefault:true})))return;
   if(next==="ready"&&!canUseReadyAccount(p.platform,p.account,p.workspace_id))return toast("Connect this account in its workspace before marking the post ready.");
-  if(next==="ready"){const mediaIssue=readyMediaIssue(p);if(mediaIssue)return toast(mediaIssue);}
+  if(next==="ready"){
+    const item=p.post_type==="reel"?localQueueVideo(p):null;
+    if(item){
+      const scope=personalSyncScope();
+      const original=await window.OmniComposerMedia?.readStoredVideo?.(item);
+      if(scope!==personalSyncScope()||posts.find(x=>x.id===id)!==p||JSON.stringify(p)!==beforeStatus)
+        return toast("The post changed while checking its video. Reopen it before trying again.");
+      if(!original)return toast(missingOriginalVideo);
+    }else{const mediaIssue=readyMediaIssue(p);if(mediaIssue)return toast(mediaIssue);}
+  }
   if(next==="ready"&&!p.date)return toast("Edit the post and choose a date before marking it ready.");
   if(next==="ready"&&isLocalPersonalPost(p)&&!queueAccountAvailable(p))return toast("Choose an available account in Edit before marking this post ready.");
   const issue=clockProblem(p);if(issue&&["ready","posted"].includes(next))return toast(issue);
@@ -9260,8 +9306,23 @@ function localMediaExtension(value){
   const mime=value.slice(5,value.indexOf(";")).toLowerCase();
   return Object.hasOwn(LOCAL_MEDIA_EXTENSIONS,mime)?LOCAL_MEDIA_EXTENSIONS[mime]:"";
 }
-function downloadPostMedia(id){
-  const post=posts.find(p=>p.id===id);
+async function downloadPostMedia(id){
+  const post=posts.find(p=>p.id===id), item=post&&localQueueVideo(post);
+  if(item){
+    const scope=personalSyncScope(), before=JSON.stringify(item);
+    const original=await window.OmniComposerMedia?.readStoredVideo?.(item);
+    const current=posts.find(p=>p.id===id);
+    if(scope!==personalSyncScope()||!current||JSON.stringify(localQueueVideo(current))!==before)
+      return toast("This attachment changed. Reopen the post before downloading.");
+    if(!original)return toast(missingOriginalVideo);
+    const url=URL.createObjectURL(original),link=document.createElement("a");
+    const ext=LOCAL_MEDIA_EXTENSIONS[item.mime];
+    const label=String(item.name||"video").replace(/[\\/:*?"<>|\u0000-\u001f]/g,"-").slice(0,160);
+    link.href=url;link.download=label.toLowerCase().endsWith("."+ext)?label:label+"."+ext;
+    document.body.appendChild(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),5000);
+    return;
+  }
   const ext=localMediaExtension(post?.media);
   if(!ext)return toast("No downloadable file is stored for this post.");
   const link=document.createElement("a");
@@ -10755,8 +10816,11 @@ async function runPersonalSync(btn,work){
   try{return await withBusy(btn,work);}finally{personalSyncInProgress=false;}
 }
 function protectLocalCarouselSync(){
-  if(!posts.some(p=>!p.workspace_id&&p.media_items?.length>1))return false;
-  const message="Sync paused: multi-slide Personal posts stay on this device. No local posts or server data changed.";
+  const deviceVideo=posts.some(p=>localQueueVideo(p));
+  if(!deviceVideo&&!posts.some(p=>!p.workspace_id&&p.media_items?.length>1))return false;
+  const message=deviceVideo
+    ?"Sync paused: Personal posts with device videos stay in this browser. No local posts or server data changed."
+    :"Sync paused: multi-slide Personal posts stay on this device. No local posts or server data changed.";
   beStatus(message);toast(message);return true;
 }
 function hasLocalPostField(field){
@@ -11254,7 +11318,7 @@ async function bulkStatus(status){
     skipWhy.time?skipWhy.time+" ambiguous or invalid schedule":"",
     skipWhy.overdue?skipWhy.overdue+" overdue; review each post before marking it ready":"",
     skipWhy.messages?skipWhy.messages+" WhatsApp messages; use WhatsApp Automation":"",
-    skipWhy.media?skipWhy.media+" Reels or Shorts need a video; open Edit":"",
+    skipWhy.media?skipWhy.media+" Reels or Shorts need a video check; open Edit":"",
     skipWhy.synced?skipWhy.synced+" synced; update each post individually":""].filter(Boolean).join(", ");
   if(!done)return toast("No posts changed."+(skipped?" "+plural(skipped,"post","posts")+" skipped ("+reasons+").":"")
     +(teamSkipped?" Use the approval workflow to change the status of team posts.":""));
