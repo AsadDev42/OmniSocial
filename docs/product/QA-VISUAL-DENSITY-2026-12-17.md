@@ -34,3 +34,11 @@ No approved logo, design-system assets, Calendar markup, persisted records, prov
 - Fresh local Analytics now leads to one Record metrics action; the duplicate first-record card is gone. The manual entry is before the separate Queue-derived activity and rankings, so unrelated empty reports no longer block the first observation.
 - Saved reports identify the period and the observation source before the filters. Date ranges retain keyboard selection and use the same underlying report/CSV logic. Analytics no longer stacks outlined report and entry shells.
 - `scripts/qa_analytics_visual_hierarchy.py` exercises empty and populated states in Light and Dark at 320/390/843/1440, including the direct record-entry focus, date-range keyboard selection and the downloaded CSV. No data model, integration or actual provider capability changed.
+
+### Contacts and Outreach continued
+
+Contacts now opens directly to the directory. The one Add contact action and global search target both open the same form. Escape returns focus and keeps typed values; successful local persistence closes the form. Pipeline retains the metrics and the data tools are inside a disclosure. See `qa_contacts_hierarchy.py`, `qa_contacts_add_save.py` and `qa_contacts_csv_commit.py` for keyboard, identity, storage recovery and CSV verification.
+
+Outreach keeps log and search ahead of its cross-module links; flatter rows and an unboxed form separate controls from saved records. No message is sent by this flow. `qa_outreach_visual_hierarchy.py` tests 320/390/843/1440 in Light and Dark, with exact sender, save, reload, search and a return from Manual Inbox.
+
+Library now gives upload and inventory precedence and puts specialized tools in a labeled selector. The Media Studio library and device-only Compose attachment store are still distinct and explicitly named. The `qa_library_inventory_first.py` journey saves fictional files to both stores, checks search/alt text, moves between tools, and proves the files survive reload. This is local browser evidence, not a test of hosted media storage.

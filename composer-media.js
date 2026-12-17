@@ -2795,16 +2795,17 @@
     if (!libSec || $("lib-media-assets")) return;
 
     const box = document.createElement("div");
-    box.className = "workspace-form-band";
+    box.className = "lib-device-inventory";
+    box.setAttribute("aria-labelledby", "lib-device-title");
     box.innerHTML = `
       <div class="mod-card-head">
         <div>
-          <h2>Saved media</h2>
-          <p class="hintline">Images and videos saved in this browser for reuse, up to 100 MB each</p>
+          <h2 id="lib-device-title">Saved media on this device</h2>
+          <p class="hintline">Reusable Compose attachments. Files stay in this browser, up to 100 MB each.</p>
         </div>
         <div>
           <input id="lib-upload-input" type="file" accept="image/*,video/*" multiple hidden aria-label="Upload media to library">
-          <button type="button" class="ghost small" id="lib-upload-btn">Upload media</button>
+          <button type="button" class="ghost small" id="lib-upload-btn">Upload to device</button>
         </div>
       </div>
       <div class="media-quota-bar mb3" data-media-quota="library" role="status" aria-live="polite">
@@ -2824,7 +2825,9 @@
       </div>
       <div id="lib-media-assets"></div>
     `;
-    libSec.appendChild(box);
+    const savedSearch = $("lib-search")?.closest(".toolbar");
+    if (savedSearch) savedSearch.before(box);
+    else libSec.appendChild(box);
 
     $("lib-upload-btn").addEventListener("click", () => $("lib-upload-input").click());
     $("lib-upload-input").addEventListener("change", async e => {
@@ -3904,7 +3907,7 @@
       <div class="ideas-board" id="ideas-board" role="region" aria-label="Content ideas board"></div>
     `;
 
-    const toolbar = libSec.querySelector(".toolbar");
+    const toolbar = $("lib-search")?.closest(".toolbar");
 
     if (toolbar) toolbar.after(band);
 

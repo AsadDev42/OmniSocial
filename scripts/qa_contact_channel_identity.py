@@ -52,6 +52,7 @@ with sync_playwright() as pw:
         page.goto(ORIGIN + "/#contacts")
 
         def add(name, handle, channel, stage="lead", tags="", email="", phone=""):
+            loc("#crm-add-toggle").click()
             loc("#crm-name").fill(name)
             loc("#crm-handle").fill(handle)
             loc("#crm-channel").select_option(channel)
@@ -115,10 +116,11 @@ with sync_playwright() as pw:
         assert len({row["id"] for row in channel.values()}) == 3
         c = {row["handle"]: row for row in read_contacts(page)}
         assert "same_email" in c["@only_email"]["tags"] and "same_phone" in c["@only_phone"]["tags"]
+        loc("#crm-data-tools summary").click()
         with page.expect_download() as csv_download:
             loc("#crm-export-btn").click()
         exported = list(csv.DictReader(io.StringIO(Path(csv_download.value.path()).read_text())))
-        assert {(r["channel"], r["opted_out"]) for r in exported if r["handle"].lower() == HANDLE} == {
+        assert {(r["channel"], r["opted_out"]) for r in exported if r["handle"].lower() == "'" + HANDLE} == {
             ("Instagram", "true"), ("TikTok", "false"), ("YouTube", "false")
         }, exported
 

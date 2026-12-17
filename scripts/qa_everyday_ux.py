@@ -34,6 +34,11 @@ with sync_playwright() as pw:
         for name in "composer library contacts outreach competitors campaigns sites settings".split():
             page.goto(base + '#' + name)
             row = get('#s-' + name + '.active .task-links')
+            if name == "contacts":
+                expect(row).to_have_count(0)
+                expect(get("#crm-add-toggle")).to_be_visible()
+                expect(get("#crm-search")).to_be_visible()
+                continue
             expect(row).to_be_visible()
             if name == "composer":
                 get("#p-text").fill("Keep this draft")
@@ -59,6 +64,7 @@ with sync_playwright() as pw:
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
             print(width, name, count)
         page.goto(base + '#contacts')
+        get("#crm-add-toggle").click()
         get("#crm-name").fill("Fixture person")
         get("#crm-phone").fill("+1 (202) 555-0109")
         get('#crm-add-form [type=submit]').click()

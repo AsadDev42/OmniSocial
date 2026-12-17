@@ -1291,9 +1291,8 @@ function mountManualInbox(){
     count.id="more-count-"+section;count.className="count";
     document.querySelector('#more-list [data-more-section="'+section+'"]').append(count);
   }
-  const link=document.createElement("button");
-  link.type="button";link.className="ghost";link.textContent="Go to manual inbox";
-  link.addEventListener("click",()=>openSection(key));
+  const link=document.createElement("a");
+  link.href="#"+key;link.className="plain";link.textContent="Go to manual inbox";
   document.querySelector("#s-outreach .workspace-context-links").prepend(link);
 }
 mountManualInbox();

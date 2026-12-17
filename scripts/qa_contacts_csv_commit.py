@@ -39,6 +39,8 @@ with sync_playwright() as pw:
         count = loc("#crm-count")
 
         def upload(data=CSV):
+            if not BASELINE and not loc("#crm-export-btn").is_visible():
+                loc("#crm-data-tools summary").click()
             loc("#crm-import-file").set_input_files({
                 "name": "fixture-contacts.csv", "mimeType": "text/csv", "buffer": data,
             })
@@ -46,6 +48,8 @@ with sync_playwright() as pw:
         def raw():
             return page.evaluate("localStorage.getItem('sm-contacts')")
 
+        if not BASELINE:
+            loc("#crm-add-toggle").click()
         loc("#crm-name").fill("Existing Instagram")
         loc("#crm-handle").fill("@fixture_ig")
         page.get_by_role("button", name="Save contact", exact=True).click()

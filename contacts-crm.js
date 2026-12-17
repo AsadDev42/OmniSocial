@@ -892,10 +892,10 @@
     if (workspace) workspace.classList.toggle("mod-split", activeView === "list");
   }
 
-  function openContact(id) {
+  function openContact(id, { revealFromOutside = true } = {}) {
     if (!id) return;
     const match = contacts.find(c => c.id === id);
-    if (match) {
+    if (match && revealFromOutside) {
       const searchEl = $("crm-search");
       const stageEl = $("crm-stage-filter");
       if (stageEl && stageEl.value && stageEl.value !== match.stage) stageEl.value = "";
@@ -926,20 +926,9 @@
             <h1 class="pagetitle">Contacts</h1>
             <p class="sub">Track leads and customers from Sites &amp; Funnels, Outreach, Manual Inbox, and WhatsApp. Saved in this browser only.</p>
           </div>
-          <div class="row shell-page-actions">
-            <button type="button" class="ghost" id="crm-sync-btn">Sync Outreach &amp; Inbox</button>
-            <button type="button" class="ghost" id="crm-import-btn" aria-describedby="crm-import-status">Import CSV</button>
-            <input type="file" id="crm-import-file" accept=".csv,text/csv" class="sr-file" aria-label="Import contacts CSV">
-            <button type="button" class="ghost" id="crm-export-btn">Export CSV</button>
-          </div>
+          <button type="button" class="btn" id="crm-add-toggle" aria-controls="crm-add-form" aria-expanded="false">Add contact</button>
         </div>
-        <div class="crm-view-toggle mb4" id="crm-view-toggle" role="group" aria-label="Contacts view">
-          <button type="button" id="crm-view-list" data-crm-view="list" aria-pressed="true" class="is-active">List</button>
-          <button type="button" id="crm-view-pipeline" data-crm-view="pipeline" aria-pressed="false">Pipeline</button>
-        </div>
-        <p class="hintline mb4" id="crm-import-status" role="status" hidden></p>
-        <div class="mod-kpi-strip" id="crm-kpis"></div>
-        <form class="workspace-form-band" id="crm-add-form" novalidate>
+        <form class="workspace-form-band" id="crm-add-form" novalidate hidden>
           <h2>Add contact</h2>
           <div class="mod-form-grid">
             <div><label class="flabel" for="crm-name">Name</label><input id="crm-name" placeholder="Amina Khan" required></div>
@@ -962,9 +951,24 @@
           <datalist id="crm-funnel-list"></datalist>
           <div class="row mt3">
             <button type="submit" class="btn" aria-describedby="crm-add-error">Save contact</button>
+            <button type="button" class="ghost" id="crm-add-cancel">Close</button>
           </div>
           <p class="hintline mt2" id="crm-add-error" role="alert" hidden></p>
         </form>
+        <details class="crm-data-tools" id="crm-data-tools">
+          <summary>Import, export &amp; sync</summary>
+          <div class="row">
+            <button type="button" class="ghost" id="crm-sync-btn">Sync Outreach &amp; Inbox</button>
+            <button type="button" class="ghost" id="crm-import-btn" aria-describedby="crm-import-status">Import CSV</button>
+            <input type="file" id="crm-import-file" accept=".csv,text/csv" class="sr-file" aria-label="Import contacts CSV">
+            <button type="button" class="ghost" id="crm-export-btn">Export CSV</button>
+          </div>
+        </details>
+        <p class="hintline mb4" id="crm-import-status" role="status" hidden></p>
+        <div class="crm-view-toggle mb4" id="crm-view-toggle" role="group" aria-label="Contacts view">
+          <button type="button" id="crm-view-list" data-crm-view="list" aria-pressed="true" class="is-active">List</button>
+          <button type="button" id="crm-view-pipeline" data-crm-view="pipeline" aria-pressed="false">Pipeline</button>
+        </div>
         <div class="toolbar">
           <input id="crm-search" type="search" placeholder="Search names, phones, UTMs or tags" aria-label="Search contacts">
           <select id="crm-stage-filter" aria-label="Filter contacts by stage">
@@ -974,6 +978,7 @@
           <span class="resultcount" id="crm-count" role="status"></span>
         </div>
         <div id="crm-pipeline-wrap" class="mb4" hidden>
+          <div class="mod-kpi-strip" id="crm-kpis"></div>
           <div id="crm-pipeline-empty" hidden></div>
           <div class="crm-kanban" id="crm-kanban" role="region" aria-label="Contact pipeline"></div>
         </div>
@@ -1031,6 +1036,20 @@
     $("crm-search").addEventListener("input", render);
     $("crm-stage-filter").addEventListener("change", render);
 
+    const toggleAddForm = (open, focus = true) => {
+      $("crm-add-form").hidden = !open;
+      $("crm-add-toggle").setAttribute("aria-expanded", String(open));
+      if (focus) $(open ? "crm-name" : "crm-add-toggle").focus();
+    };
+    $("crm-add-toggle").addEventListener("click", () => toggleAddForm($("crm-add-form").hidden));
+    $("crm-add-cancel").addEventListener("click", () => toggleAddForm(false));
+    $("crm-add-form").addEventListener("keydown", e => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      e.preventDefault();
+      e.stopPropagation();
+      toggleAddForm(false);
+    });
+
     $("crm-add-form").addEventListener("submit", e => {
       e.preventDefault();
       const error = $("crm-add-error");
@@ -1078,6 +1097,7 @@
         return;
       }
       $("crm-add-form").reset();
+      toggleAddForm(false);
       notify("Contact saved");
     });
 
@@ -1088,7 +1108,7 @@
       }
       const btn = e.target.closest("[data-crm-select]");
       if (btn) {
-        openContact(btn.dataset.crmSelect);
+        openContact(btn.dataset.crmSelect, { revealFromOutside: false });
       }
     });
 
@@ -1112,13 +1132,13 @@
       }
       const selBtn = e.target.closest("[data-crm-select]");
       if (selBtn) {
-        openContact(selBtn.dataset.crmSelect);
+        openContact(selBtn.dataset.crmSelect, { revealFromOutside: false });
         return;
       }
       if (e.target.closest("select, button, input, textarea")) return;
       const card = e.target.closest("[data-crm-card]");
       if (card) {
-        openContact(card.dataset.crmCard);
+        openContact(card.dataset.crmCard, { revealFromOutside: false });
       }
     });
 
@@ -1422,7 +1442,7 @@
 
     if (!filtered.length) {
       $("crm-list").innerHTML = total === 0
-        ? '<div class="empty"><b>No contacts yet.</b> Add someone above, import a CSV, or sync leads from Outreach, Manual Inbox, and Sites &amp; Funnels.</div>'
+        ? '<div class="empty"><b>No contacts yet.</b> Choose Add contact, import a CSV, or sync leads from Outreach, Manual Inbox, and Sites &amp; Funnels.</div>'
         : '<div class="empty"><b>No matching contacts.</b> Try a different search or stage filter.<div class="emptyact"><button type="button" class="ghost small" id="crm-clear-filters">Clear filters</button></div></div>';
     } else {
       $("crm-list").innerHTML = filtered.map(c => {

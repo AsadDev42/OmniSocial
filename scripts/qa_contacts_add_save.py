@@ -39,6 +39,8 @@ with sync_playwright() as pw:
             return page.evaluate("key => localStorage.getItem(key)", KEY)
 
         def fill(name, handle):
+            if not BASELINE and not loc("#crm-add-form").is_visible():
+                loc("#crm-add-toggle").click()
             loc("#crm-name").fill(name)
             loc("#crm-handle").fill(handle)
             loc("#crm-deal-value").fill("12.5")

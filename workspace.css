@@ -263,6 +263,17 @@ body select:disabled:not([multiple]):not([size]:not([size="1"])){
 }
 #accounts-list [data-connection-platform],#connect-list .item button{min-block-size:var(--control-height)}
 
+/* Outreach starts with recording or finding a brand, not three destination buttons. */
+#s-outreach .task-links button{border:0;background:none;padding-inline:0;min-block-size:44px;color:var(--color-text-secondary);text-decoration:underline;text-underline-offset:.2em}
+#s-outreach .task-links button:hover{color:var(--color-text)}
+#s-outreach .task-links button:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
+#s-outreach > .workspace-form-band{background:none;border:0;border-radius:0;padding:0 0 var(--space-4);box-shadow:none;border-block-end:1px solid var(--color-border)}
+#s-outreach > .toolbar{background:none;border:0;padding:0;margin-block:var(--space-4) var(--space-2)}
+#s-outreach > .workspace-context-links{margin-block:var(--space-4);gap:var(--space-3) var(--space-5)}
+#s-outreach > .workspace-context-links a{display:inline-flex;align-items:center;min-block-size:44px;color:var(--color-text-secondary);text-decoration:underline;text-underline-offset:.2em}
+#s-outreach #outreach-list .item{background:none;border:0;border-radius:0;border-block-end:1px solid var(--color-border);padding-inline:0;box-shadow:none}
+#s-outreach #outreach-opt-outs{background:none;border:0;border-radius:0;padding-inline:0;border-block-end:1px solid var(--color-border)}
+
 /* Clean top-aligned grid forms for Brand outreach, Manual inbox, and Record metrics
    so inline helper links/hints never push an input column out of alignment. */
 #s-outreach .workspace-form-band > .row.row-end,
@@ -837,3 +848,41 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 .facebook-page-options { border:0; padding:0; margin-block:var(--space-3); }
 .facebook-page-choice { display:flex; align-items:center; gap:var(--space-2); min-block-size:44px; overflow-wrap:anywhere; }
 .facebook-page-choice input[type=checkbox] { inline-size:auto; flex:none; }
+/* Contacts: the directory is the default workspace; moving data is secondary. */
+#s-contacts #crm-mounted [hidden]{display:none}
+#s-contacts #crm-mounted .pagehead{align-items:flex-start;gap:var(--space-3)}
+#s-contacts #crm-mounted :is(#crm-add-toggle,.crm-data-tools summary){min-height:44px}
+#s-contacts #crm-mounted #crm-add-toggle{white-space:nowrap}
+#s-contacts #crm-mounted .crm-data-tools{margin-block:var(--space-2) var(--space-3)}
+#s-contacts #crm-mounted .crm-data-tools summary{align-content:center;cursor:pointer;color:var(--color-text-secondary);width:fit-content;padding-inline-end:var(--space-2)}
+#s-contacts #crm-mounted .crm-data-tools summary:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
+#s-contacts #crm-mounted .crm-data-tools .row{gap:var(--space-2);padding-block-end:var(--space-2)}
+#s-contacts #crm-mounted .crm-view-toggle{background:transparent;border:0;border-radius:0;padding:0;margin-block-end:var(--space-3)}
+#s-contacts #crm-mounted .crm-view-toggle button{border:0;border-block-end:2px solid transparent;border-radius:0;min-height:44px}
+#s-contacts #crm-mounted .crm-view-toggle button[aria-pressed="true"]{background:transparent;border-block-end-color:var(--color-accent);box-shadow:none}
+#s-contacts #crm-mounted .toolbar{padding:0;background:none;border:0}
+#s-contacts #crm-mounted :is(#crm-list-card,#crm-detail){background:none;border:0;border-radius:0;padding:var(--space-3) 0}
+#s-contacts #crm-mounted #crm-detail{border-block-start:1px solid var(--color-border)}
+#s-contacts #crm-mounted #crm-list .item{background:none;border:0;border-radius:0;border-block-end:1px solid var(--color-border);margin:0}
+#s-contacts #crm-mounted #crm-add-form{background:none;border:0;border-block-start:1px solid var(--color-border);border-radius:0;padding-inline:0}
+#s-contacts #crm-mounted #crm-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:961px){
+  #s-contacts #crm-mounted #crm-workspace.mod-split #crm-detail{border-block-start:0;border-inline-start:1px solid var(--color-border);padding-inline-start:var(--space-4)}
+  #s-contacts #crm-mounted #crm-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+/* Library: actions and inventory, with file limits available on demand. */
+#s-library #media-studio-root{min-width:0;border-block:1px solid var(--color-border);padding-block:var(--space-4);gap:var(--space-3)}
+#s-library .ms-library-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--space-2)}
+#s-library .ms-library-head h2{margin:0}
+#s-library .ms-library-tools{min-width:0;max-width:100%}
+#s-library .ms-library-tools select{min-height:44px;max-width:100%}
+#s-library #media-studio-root .media-dropzone:not(.is-dragover){padding:0;background:transparent;border:0;border-radius:0}
+#s-library #media-studio-root .media-dropzone.is-dragover{outline:2px dashed var(--color-accent)}
+#s-library .media-dropzone-head .hintline{margin:0}
+#s-library .ms-upload-options summary{width:fit-content;min-height:44px;align-content:center;cursor:pointer;color:var(--color-text-secondary)}
+#s-library .ms-upload-options .ah-pill-row{margin-block-start:var(--space-2)}
+#s-library #media-studio-root .toolbar{padding-inline:0;border:0;background:none}
+#s-library #media-studio-root .empty{padding-inline:0;border-inline:0;border-radius:0;background:transparent}
+#s-library .lib-device-inventory{margin-block:var(--space-4);border-block-end:1px solid var(--color-border);padding-block-end:var(--space-4);min-width:0}
+#s-library .lib-device-inventory .mod-card-head{gap:var(--space-2);flex-wrap:wrap}
+#s-library .lib-device-inventory #lib-upload-btn{min-height:44px}

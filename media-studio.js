@@ -474,7 +474,7 @@
   function captureActiveInputFocus() {
     const active = document.activeElement;
     if (!active || !active.id) return null;
-    if (!["ms-lib-search", "ms-stock-search"].includes(active.id)) return null;
+    if (!["ms-lib-search", "ms-stock-search", "ms-library-tool", "ms-lib-alt", "ms-upload-details"].includes(active.id)) return null;
     return {
       id: active.id,
       start: typeof active.selectionStart === "number" ? active.selectionStart : null,
@@ -2387,7 +2387,9 @@
     return badge;
   }
 
-  function buildLibraryPane(pickerOnSelect) {
+  let libraryOptionsOpen = false;
+  let libraryUploadAlt = "";
+  function buildLibraryPane(pickerOnSelect, mainLibrary = false) {
     const wrap = el("div", "ah-hub-root");
 
     // Capabilities & Storage Backend Badges
@@ -2406,7 +2408,7 @@
         "Limits: " + formatBytes(storageConfig.maxImageBytes) + " img · " + formatBytes(storageConfig.maxVideoBytes) + " video"
       )
     );
-    wrap.appendChild(statusRow);
+    if (!mainLibrary) wrap.appendChild(statusRow);
 
     if (!isSignedIn()) {
       const notice = el("div", "mod-notice");
@@ -2416,7 +2418,7 @@
           "Uploads save to browser IndexedDB with magic-byte prechecks. Sign in under Settings for server-backed Local Disk or Cloudflare R2 storage and 15-minute signed pull URLs."
         )
       );
-      wrap.appendChild(notice);
+      if (!mainLibrary) wrap.appendChild(notice);
     }
 
     if (libraryError) {
@@ -2452,8 +2454,15 @@
       }
     });
     const refreshBtn = button("Refresh", "ghost small", () => void refreshAll());
-    dzActs.append(uploadBtn, newDesignBtn, refreshBtn);
-    dzHead.append(dzTitle, dzActs);
+    if (mainLibrary) {
+      refreshBtn.className = "plain";
+      dzActs.append(uploadBtn, refreshBtn);
+      dzHead.append(dzActs);
+      dzHead.append(el("p", "hintline", isSignedIn() ? "Workspace storage when available." : "Files save in this browser."));
+    } else {
+      dzActs.append(uploadBtn, newDesignBtn, refreshBtn);
+      dzHead.append(dzTitle, dzActs);
+    }
 
     const altInitRow = el("div", "row mt2");
     const initAltInput = el("input", "flex1");
@@ -2461,8 +2470,13 @@
     initAltInput.placeholder = "Optional default alt text for uploaded files (accessibility)";
     initAltInput.setAttribute("aria-label", "Default alt text for upload");
     altInitRow.appendChild(initAltInput);
+    if (mainLibrary) {
+      initAltInput.id = "ms-lib-alt";
+      initAltInput.value = libraryUploadAlt;
+      initAltInput.addEventListener("input", () => { libraryUploadAlt = initAltInput.value; });
+    }
 
-    const statusLine = el("p", "hintline", uploadStatusText || "Client-side magic-byte & size precheck runs before upload.");
+    const statusLine = el("p", "hintline", uploadStatusText || (mainLibrary ? "" : "Client-side magic-byte & size precheck runs before upload."));
     statusLine.setAttribute("role", "status");
 
     const handleFiles = async (fileList) => {
@@ -2520,7 +2534,17 @@
       void handleFiles(e.dataTransfer?.files);
     });
 
-    dropzone.append(dzHead, fileInput, altInitRow, statusLine);
+    if (mainLibrary) {
+      const details = el("details", "ms-upload-options");
+      const summary = el("summary", "", "Upload options");
+      summary.id = "ms-upload-details";
+      details.open = libraryOptionsOpen;
+      details.addEventListener("toggle", () => { if (details.isConnected) libraryOptionsOpen = details.open; });
+      details.append(summary, dzTitle, altInitRow, statusRow);
+      dropzone.append(dzHead, fileInput, statusLine, details);
+    } else {
+      dropzone.append(dzHead, fileInput, altInitRow, statusLine);
+    }
     wrap.appendChild(dropzone);
 
     // Search + MIME Filter Toolbar
@@ -4148,7 +4172,7 @@
     let root = document.getElementById("media-studio-root");
     if (root) return root;
 
-    root = el("section", "panel ah-card mb6");
+    root = el("section");
     root.id = "media-studio-root";
     root.setAttribute("aria-label", "Media Studio");
 
@@ -4170,37 +4194,30 @@
     if (root) {
       root.replaceChildren();
 
-      const head = el("div", "mod-card-head");
-      const headCopy = el("div");
-      headCopy.append(
-        el("h2", "", "Media Studio"),
-        el("p", "hintline", "Centralized media library, pure-Canvas $0 design editor, video thumbnail scrubber, and stock/Canva import.")
-      );
-      const headActions = el("div", "row");
-      headActions.append(buildStorageBadgeNode());
-      head.append(headCopy, headActions);
-      root.appendChild(head);
-
-      const tabs = el("div", "mod-tabs");
-      tabs.setAttribute("role", "tablist");
-      tabs.setAttribute("aria-label", "Media Studio workspaces");
-      const tabDefs = [
+      const head = el("div", "ms-library-head");
+      const heading = el("h2", "sectitle", "Media Studio");
+      const tools = el("label", "ms-library-tools");
+      const picker = el("select");
+      picker.id = "ms-library-tool";
+      tools.append(el("span", "sr-only", "Media Studio tools"), picker);
+      for (const [id, label] of [
         ["library", "Media Library"],
         ["editor", "Design Editor ($0)"],
         ["scrubber", "Video Thumbnail"],
         ["stock", "Stock & Canva"],
-      ];
-      for (const [id, label] of tabDefs) {
-        const tb = button(label, "", () => setActiveTab(id), { ariaSelected: activeTab === id });
-        tb.setAttribute("role", "tab");
-        tabs.appendChild(tb);
+      ]) {
+        const opt = el("option", "", label);
+        opt.value = id;
+        picker.append(opt);
       }
-      root.appendChild(tabs);
+      picker.value = activeTab;
+      picker.addEventListener("change", () => setActiveTab(picker.value));
+      head.append(heading, tools);
+      root.appendChild(head);
 
       const pane = el("div");
-      pane.setAttribute("role", "tabpanel");
       if (activeTab === "library") {
-        pane.appendChild(buildLibraryPane(null));
+        pane.appendChild(buildLibraryPane(null, true));
       } else if (activeTab === "editor") {
         pane.appendChild(buildDesignEditorUI());
       } else if (activeTab === "scrubber") {

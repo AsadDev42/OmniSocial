@@ -74,10 +74,6 @@ window.OmniTasks = (() => {
       ["Captions", "h2:has(+ #prompts)", "Captions and prompts"],
       ["Media links", "#media-name", "Save a media link"]
     ],
-    contacts: [
-      ["Directory", "#crm-search", "Search contact directory"],
-      ["Add contact", "#crm-name", "Add contact"]
-    ],
     competitors: [
       ["Track", "#comp-name", "Track a competitor"],
       ["Compare", "#comp-filter-plat", "Compare competitors", "side by side"],
@@ -107,6 +103,7 @@ window.OmniTasks = (() => {
     ]
   };
   const searchOnly = {
+    contacts: [["", "#crm-search", "Search contact directory"], ["", "#crm-add-toggle", "Add contact"]],
     analytics: [["", "#record-metrics-title", "Record metrics"]],
     team: [["", "#team-accept-ws", "Join a workspace", "invitation"]],
     accounts: [["", "#acc-search", "Find a social account"]],
@@ -124,6 +121,11 @@ window.OmniTasks = (() => {
     if (!target || target.closest("[hidden]")) {
       section.querySelector(".pagetitle")?.setAttribute("tabindex", "-1");
       section.querySelector(".pagetitle")?.focus();
+      return;
+    }
+    if (route === "contacts" && selector === "#crm-add-toggle") {
+      if (target.getAttribute("aria-expanded") === "false") target.click();
+      else section.querySelector("#crm-name")?.focus();
       return;
     }
     for (let parent = target.parentElement; parent !== section; parent = parent.parentElement) {
