@@ -201,7 +201,7 @@ body:has(#s-entry.active) aside.app-sidebar:is(:hover,:focus-within){opacity:1}
 @media(min-width:920px){
   #s-composer .composer{grid-template-columns:minmax(0,1.28fr) minmax(330px,.88fr);gap:24px;align-items:start}
   #s-composer .composer-main{padding-bottom:8px}
-  #s-composer .composer>.side{position:sticky;top:76px;max-height:calc(100dvh - 96px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;column-gap:12px;row-gap:0;padding:18px 18px 20px}
+  #s-composer .composer>.side{position:static;max-height:none;overflow:visible;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;column-gap:12px;row-gap:0;padding:18px 18px 20px}
   #s-composer .composer>.side>*{grid-column:1/-1;min-inline-size:0}
   #s-composer .composer>.side>.field:has(#p-workspace),
   #s-composer .composer>.side>.field:has(#p-status),
