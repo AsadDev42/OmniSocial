@@ -304,7 +304,15 @@
 
   function reportAiSaveFailure(message) {
     const status = $("dm-save-status");
-    if (status) status.textContent = message;
+    if (status) {
+      status.textContent = message;
+      status.setAttribute("role", "alert");
+    }
+    const err = $("camp-error-banner");
+    if (err) {
+      err.textContent = message;
+      err.hidden = !message;
+    }
     toast(message);
     return false;
   }
@@ -761,6 +769,7 @@
             <p class="sub">Draft ad campaigns with owner spend approval, map Comment-to-DM flows, and connect local AI agents over MCP</p>
           </div>
         </div>
+        <div class="mod-notice" id="camp-error-banner" role="alert" hidden></div>
         <div class="mod-tabs" role="tablist" aria-label="Campaigns and AI modules">
           <button type="button" role="tab" id="camp-tab-ads" aria-controls="camp-pane-ads" data-camp-tab="ads" aria-selected="true">Ad campaigns &amp; spend approval</button>
           <button type="button" role="tab" id="camp-tab-aidm" aria-controls="camp-pane-aidm" data-camp-tab="aidm" aria-selected="false" tabindex="-1">AI DM assistant (Draft-first)</button>
@@ -1594,7 +1603,7 @@
       const statusBox = $("ai-llm-status");
       if (!statusBox) return;
       const reqId = ++providerTestSeq;
-      const sampleMsg = $("ai-test-msg")?.value.trim() || "What are your monthly pricing packages for edited reels?";
+      const sampleMsg = $("flow-sim-input")?.value.trim() || "What are your monthly pricing packages for edited reels?";
       const baseEval = evaluateDmSandbox(sampleMsg);
 
       if (baseEval.outcome === "blocked_optout" || baseEval.outcome === "escalated") {
@@ -1608,13 +1617,19 @@
       }
 
       const mode = aiConfig.llm?.provider || "local";
-      statusBox.innerHTML = `<div class="sandbox-result"><p class="desc">Testing ${escH(LLM_PROVIDERS[mode]?.short || mode)} draft...</p></div>`;
-      const res = await requestProviderDraft({
-        incoming: sampleMsg,
-        channel: aiConfig.channel,
-        contextNote: "Playbook test sample",
-        baseReply: baseEval.reply
-      });
+      statusBox.setAttribute("aria-busy", "true");
+      statusBox.innerHTML = `<div class="sandbox-result"><p class="desc">Loading ${escH(LLM_PROVIDERS[mode]?.short || mode)} draft...</p></div>`;
+      let res;
+      try {
+        res = await requestProviderDraft({
+          incoming: sampleMsg,
+          channel: aiConfig.channel,
+          contextNote: "Playbook test sample",
+          baseReply: baseEval.reply
+        });
+      } finally {
+        statusBox.removeAttribute("aria-busy");
+      }
       if (reqId !== providerTestSeq || $("ai-llm-status") !== statusBox) return;
       const badgeCls = res.ok && !res.fallback ? "ok" : "warn";
       const badgeText = res.ok && !res.fallback ? `${res.providerLabel} · Draft ready` : `${res.providerLabel} · Local fallback`;

@@ -812,9 +812,14 @@
     }
   }
 
+  let catalogErrorMessage = "";
+
   async function loadCatalog() {
     const base = safeServerBaseUrl();
     if (!base || catalogLoadedFromServer === base) return catalog;
+    const panel = document.getElementById("direct-connect-panel");
+    panel?.setAttribute("aria-busy", "true");
+    catalogErrorMessage = "";
     try {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 8000);
@@ -828,7 +833,10 @@
       } finally {
         clearTimeout(timer);
       }
-      if (!res || !res.ok) return catalog;
+      if (!res || !res.ok) {
+        catalogErrorMessage = "Using offline channel catalog because the server catalog could not be reached.";
+        return catalog;
+      }
       const data = await res.json().catch(() => null);
       const list = data && (Array.isArray(data.platforms) ? data.platforms : Array.isArray(data.channels) ? data.channels : null);
       if (list && list.length) {
@@ -838,7 +846,15 @@
         syncComposerMeta(document.getElementById("p-platform")?.value || "");
       }
     } catch {
-      // Offline / unreachable server: keep full offline fallback catalog silently.
+      catalogErrorMessage = "Using offline channel catalog (server unreachable).";
+    } finally {
+      panel?.removeAttribute("aria-busy");
+      if (catalogErrorMessage && panel && !panel.querySelector("#dc-catalog-alert")) {
+        const alertEl = el("p", "mod-notice", catalogErrorMessage);
+        alertEl.id = "dc-catalog-alert";
+        alertEl.setAttribute("role", "alert");
+        panel.prepend(alertEl);
+      }
     }
     return catalog;
   }

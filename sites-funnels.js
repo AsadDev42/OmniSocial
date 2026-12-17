@@ -725,6 +725,7 @@
           <button type="button" class="ghost small" id="site-download-project">Download project ZIP</button>
           <button type="button" class="plain" id="site-delete-proj">Delete project</button>
         </div>
+        <div class="mod-notice" id="site-error-banner" role="alert" hidden></div>
         <details class="composer-tools" id="site-form-review" hidden>
           <summary></summary>
           <p class="hintline">The ZIP includes every page’s active version. HTML includes only the selected page. This check reads addresses without testing delivery.</p>
@@ -908,16 +909,25 @@
     $("site-download-project").addEventListener("click", () => {
       const proj = currentProject();
       if (!proj?.pages?.length) return;
+      const errBox = $("site-error-banner");
+      const showSiteErr = (msg) => {
+        if (errBox) { errBox.textContent = msg; errBox.hidden = !msg; }
+        if (msg) toast(msg);
+      };
+      showSiteErr("");
       if (typeof window.fflate?.zipSync !== "function") {
-        return toast("ZIP export isn’t available. Reload this page or download an individual HTML page.");
+        return showSiteErr("ZIP export isn’t available. Reload this page or download an individual HTML page.");
       }
       if (proj.pages.length > 100 || new Set(proj.pages.map(pg => pg.id)).size !== proj.pages.length) {
-        return toast("The project couldn’t be packaged. Use individual HTML downloads for oversized or inconsistent projects.");
+        return showSiteErr("The project couldn’t be packaged. Use individual HTML downloads for oversized or inconsistent projects.");
       }
-      const safeName = (value, fallback) => String(value || "")
-        .toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64) || fallback;
-      const filenames = new Map();
-      const used = new Set(["index.html"]);
+      const rootEl = $("site-mounted");
+      rootEl?.setAttribute("aria-busy", "true");
+      try {
+        const safeName = (value, fallback) => String(value || "")
+          .toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64) || fallback;
+        const filenames = new Map();
+        const used = new Set(["index.html"]);
       proj.pages.forEach((pg, index) => {
         if (!index) {
           filenames.set(pg.id, "index.html");
@@ -956,7 +966,10 @@
         setTimeout(() => URL.revokeObjectURL(a.href), 4000);
         toast("Project ZIP downloaded. Start with index.html.");
       } catch {
-        toast("The project ZIP couldn’t be created. Your drafts weren’t changed.");
+        showSiteErr("The project ZIP couldn’t be created. Your drafts weren’t changed.");
+      }
+      } finally {
+        rootEl?.removeAttribute("aria-busy");
       }
     });
 

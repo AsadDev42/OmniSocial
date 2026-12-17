@@ -17,10 +17,10 @@
 - [x] 3.4 Verify `npm test`, `workflow-gate --fast`, and commit Chunk 3
 
 ## 4. Chunk 4 — Four Mandatory States (`Empty`, `Loading`, `Error`, `Data`)
-- [ ] 4.1 Add explicit Empty, Loading (`aria-busy`), and Error (`role="alert"` + Retry) states to `whatsapp-inbox.js`
-- [ ] 4.2 Add explicit Loading (`aria-busy`) and Error (`role="alert"` + recovery) states to `contacts-crm.js`, `sites-funnels.js`, and `campaigns-ai.js`
-- [ ] 4.3 Add explicit Empty, Loading, and Error states to dynamic modules (`channel-connect.js`, `composer-rich.js`, `agents-hub.js`, `automations-ui.js`)
-- [ ] 4.4 Add regression tests locking 4-state coverage & commit Chunk 4
+- [x] 4.1 Add explicit Empty, Loading (`aria-busy`), and Error (`role="alert"` + Retry) states to `whatsapp-inbox.js`
+- [x] 4.2 Add explicit Loading (`aria-busy`) and Error (`role="alert"` + recovery) states to `contacts-crm.js`, `sites-funnels.js`, and `campaigns-ai.js`
+- [x] 4.3 Add explicit Empty, Loading, and Error states to dynamic modules (`channel-connect.js`, `composer-rich.js`, `agents-hub.js`, `automations-ui.js`)
+- [x] 4.4 Add regression tests locking 4-state coverage & commit Chunk 4
 
 ## 5. Chunk 5 — Live Click-Through QA (Desktop 1440px + Mobile 390px, Light & Dark)
 - [ ] 5.1 Serve app locally and click-test every nav destination, button, empty state, error state, and back path in real Chromium (1440px & 390px, Light & Dark)

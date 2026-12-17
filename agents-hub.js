@@ -529,13 +529,43 @@
 
   // ---------- 2. Backend Data Loaders ----------
 
+  let hubLoadError = "";
+
+  function setHubBusy(busy) {
+    const root = document.getElementById("agents-hub-root") || document.getElementById("camp-pane-mcp");
+    if (!root) return;
+    if (busy) root.setAttribute("aria-busy", "true");
+    else root.removeAttribute("aria-busy");
+  }
+
+  function paintHubError(msg) {
+    hubLoadError = String(msg || "").trim();
+    const root = document.getElementById("agents-hub-root") || document.getElementById("camp-pane-mcp");
+    if (!root) return;
+    let alertBox = root.querySelector("#agents-hub-alert");
+    if (!hubLoadError) {
+      alertBox?.remove();
+      return;
+    }
+    if (!alertBox) {
+      alertBox = el("div", "mod-notice");
+      alertBox.id = "agents-hub-alert";
+      alertBox.setAttribute("role", "alert");
+      root.prepend(alertBox);
+    }
+    alertBox.textContent = hubLoadError;
+  }
+
   async function loadApiKeys() {
     if (!isSignedIn() || !hooks()?.beFetch) {
       apiKeys = [];
       apiKeysLoaded = false;
+      paintHubError("");
       renderSettingsSummaryCard();
       return [];
     }
+    setHubBusy(true);
+    paintHubError("");
     try {
       const res = await hooks().beFetch("/api/api-keys" + wsQuery());
       const rows = Array.isArray(res?.api_keys)
@@ -550,6 +580,9 @@
     } catch {
       apiKeys = [];
       apiKeysLoaded = false;
+      paintHubError("Couldn't load scoped API keys from the workspace server. Check your connection and refresh.");
+    } finally {
+      setHubBusy(false);
     }
     renderSettingsSummaryCard();
     if (activeSubTab === "keys") renderSubTabBody();

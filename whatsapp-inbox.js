@@ -64,6 +64,15 @@
         </div>
       </header>
       <p id="wa-inbox-status" role="status">Sign in to view your workspace inbox, or open the local workspace inbox to try assignments and takeover in this browser.</p>
+      <div id="wa-inbox-error" class="mod-notice" role="alert" hidden>
+        <p id="wa-inbox-error-text" class="nomargin"></p>
+        <div class="row mt2"><button type="button" class="ghost small" id="wa-inbox-retry-btn">Retry</button></div>
+      </div>
+      <div id="wa-inbox-empty" class="empty" hidden>
+        <strong id="wa-inbox-empty-title">No conversations yet</strong>
+        <p class="sub" id="wa-inbox-empty-desc">Refresh the workspace inbox or create a local test conversation to verify triage and handoffs.</p>
+        <div class="row mt2"><button type="button" class="ghost small" id="wa-inbox-empty-cta">Refresh inbox</button></div>
+      </div>
       <div class="row" id="wa-inbox-cta-row">
         <button type="button" class="ghost" id="wa-inbox-signin" data-act="openSettings" data-ev="click">Open sign-in settings</button>
         <button type="button" class="ghost" id="wa-inbox-new-local" hidden>+ Add test conversation</button>
@@ -162,6 +171,33 @@
   const localBtn = $("wa-inbox-local-btn"), newLocalBtn = $("wa-inbox-new-local");
   const list = $("wa-inbox-list"), thread = $("wa-inbox-thread"), title = $("wa-inbox-thread-title");
   const status = $("wa-inbox-status"), threadState = $("wa-inbox-thread-state");
+  const inboxErrorBox = $("wa-inbox-error"), inboxErrorText = $("wa-inbox-error-text"), inboxRetryBtn = $("wa-inbox-retry-btn");
+  const inboxEmptyBox = $("wa-inbox-empty"), inboxEmptyTitle = $("wa-inbox-empty-title"), inboxEmptyDesc = $("wa-inbox-empty-desc"), inboxEmptyCta = $("wa-inbox-empty-cta");
+  function setInboxError(msg) {
+    if (!inboxErrorBox || !inboxErrorText) return;
+    const text = String(msg || "").trim();
+    inboxErrorText.textContent = text;
+    inboxErrorBox.hidden = !text;
+  }
+  function setInboxEmpty(show, titleText, descText, ctaText) {
+    if (!inboxEmptyBox) return;
+    inboxEmptyBox.hidden = !show;
+    if (show) {
+      if (inboxEmptyTitle && titleText) inboxEmptyTitle.textContent = titleText;
+      if (inboxEmptyDesc && descText) inboxEmptyDesc.textContent = descText;
+      if (inboxEmptyCta && ctaText) inboxEmptyCta.textContent = ctaText;
+    }
+  }
+  inboxRetryBtn?.addEventListener("click", () => {
+    setInboxError("");
+    if (localMode) enterLocalMode();
+    else void fetchList(selected);
+  });
+  inboxEmptyCta?.addEventListener("click", () => {
+    setInboxEmpty(false);
+    if (localMode) newLocalBtn?.click();
+    else void fetchList("");
+  });
   const threadBar = $("wa-thread-bar"), assignSel = $("wa-assign-select"), botBadge = $("wa-bot-badge");
   const resolvedBadge = $("wa-resolved-badge"), cswPill = $("wa-csw-pill");
   const takeoverError = $("wa-takeover-error");
@@ -1106,7 +1142,10 @@
     newLocalBtn.hidden = true;
     const ctx = auth(), seq = ++epoch, path = route();
     clear();
+    setInboxError("");
+    setInboxEmpty(false);
     assignees = null;
+    page?.setAttribute("aria-busy", "true");
     status.textContent = "Loading WhatsApp inbox…";
     try {
       const data = await beFetch(path);
@@ -1117,6 +1156,7 @@
       rows = data.conversations.filter(r => r && idOk(r.id));
       if (!rows.length) {
         status.textContent = "No WhatsApp conversations yet. New messages will show up here when you refresh.";
+        setInboxEmpty(true, "No WhatsApp conversations yet", "New workspace messages will appear here when they arrive.", "Refresh inbox");
         return;
       }
       meterWrap.hidden = false;
@@ -1129,7 +1169,13 @@
       const row = rows.find(x => x.id === restore);
       if (row) void showThread(row);
     } catch (error) {
-      if (seq === epoch && authorized(ctx)) status.textContent = report(error);
+      if (seq === epoch && authorized(ctx)) {
+        const msg = report(error);
+        status.textContent = msg;
+        setInboxError(msg);
+      }
+    } finally {
+      if (seq === epoch) page?.removeAttribute("aria-busy");
     }
   }
 
@@ -1142,6 +1188,7 @@
     searchInput.value = "";
     syncLocalButton();
     clear();
+    setInboxError("");
     rows = loadLocalThreads();
     saveLocalThreads(rows);
     newLocalBtn.hidden = false;
@@ -1152,6 +1199,7 @@
     paintReplyContext();
     renderConversationList();
     startCswTicker();
+    setInboxEmpty(!rows.length, "No local test conversations yet", "Add a fictional test conversation to try assignment, takeover, and saved replies.", "+ Add test conversation");
     if (rows[0]) void showThread(rows[0]);
     else threadState.textContent = "No conversations yet. Choose + Add test conversation above to create one.";
     window.OmniOverviewGrowth?.refresh();

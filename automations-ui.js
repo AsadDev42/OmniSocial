@@ -1447,17 +1447,48 @@
     container.replaceChildren(notice);
   }
 
+  function setAutoBusy(busy) {
+    const root = document.getElementById("auto-hub-root") || document.getElementById("s-campaigns");
+    if (!root) return;
+    if (busy) root.setAttribute("aria-busy", "true");
+    else root.removeAttribute("aria-busy");
+  }
+
+  function setAutoAlert(msg) {
+    const root = document.getElementById("auto-hub-root") || document.getElementById("camp-pane-ads");
+    if (!root) return;
+    let alertEl = root.querySelector("#auto-hub-alert");
+    const text = String(msg || "").trim();
+    if (!text) {
+      alertEl?.remove();
+      return;
+    }
+    if (!alertEl) {
+      alertEl = el("div", "mod-notice");
+      alertEl.id = "auto-hub-alert";
+      alertEl.setAttribute("role", "alert");
+      root.prepend(alertEl);
+    }
+    alertEl.textContent = text;
+  }
+
   async function loadRssFeeds() {
     if (!isSignedIn() || !hooks()?.beFetch) {
       rssFeeds = [];
+      setAutoAlert("");
       if (activeAutoTab === "rss") renderRssPane();
       return [];
     }
+    setAutoBusy(true);
+    setAutoAlert("");
     try {
       const res = await hooks().beFetch("/api/rss-feeds" + wsQuery());
       rssFeeds = Array.isArray(res?.feeds) ? res.feeds : [];
     } catch {
       rssFeeds = [];
+      setAutoAlert("Couldn't load RSS feeds from the server. Check your connection and retry.");
+    } finally {
+      setAutoBusy(false);
     }
     if (activeAutoTab === "rss") renderRssPane();
     return rssFeeds;
@@ -1466,9 +1497,12 @@
   async function loadWebhooks() {
     if (!isSignedIn() || !hooks()?.beFetch) {
       webhooks = [];
+      setAutoAlert("");
       if (activeAutoTab === "webhooks") renderWebhooksPane();
       return [];
     }
+    setAutoBusy(true);
+    setAutoAlert("");
     try {
       const res = await hooks().beFetch("/api/webhooks" + wsQuery());
       webhooks = Array.isArray(res?.webhooks) ? res.webhooks : [];
@@ -1479,6 +1513,9 @@
       }
     } catch {
       webhooks = [];
+      setAutoAlert("Couldn't load outbound webhooks from the server. Check your connection and retry.");
+    } finally {
+      setAutoBusy(false);
     }
     if (activeAutoTab === "webhooks") renderWebhooksPane();
     return webhooks;

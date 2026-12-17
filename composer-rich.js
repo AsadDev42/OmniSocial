@@ -1054,22 +1054,54 @@
     };
   }
 
-  async function loadChannelSets() {
-    if (isSignedIn() && hooks()?.beFetch) {
-      try {
-        const res = await hooks().beFetch("/api/channel-sets" + wsQuery());
-        const rows = Array.isArray(res?.channel_sets) ? res.channel_sets : [];
-        channelSets = rows.map(normalizeChannelSet).filter(Boolean);
-        renderParityStrip();
-        return channelSets;
-      } catch {
-        // Fallback below
-      }
+  function setParityBusy(busy) {
+    const strip = document.getElementById("composer-parity-strip");
+    if (!strip) return;
+    if (busy) strip.setAttribute("aria-busy", "true");
+    else strip.removeAttribute("aria-busy");
+  }
+
+  function setParityError(msg) {
+    const strip = document.getElementById("composer-parity-strip");
+    if (!strip) return;
+    let box = strip.querySelector("#composer-parity-alert");
+    const text = String(msg || "").trim();
+    if (!text) {
+      box?.remove();
+      return;
     }
-    const local = safeLocalRead(LOCAL_KEYS.channelSets, []);
-    channelSets = (Array.isArray(local) ? local : []).map(normalizeChannelSet).filter(Boolean);
-    renderParityStrip();
-    return channelSets;
+    if (!box) {
+      box = el("p", "mod-notice", text);
+      box.id = "composer-parity-alert";
+      box.setAttribute("role", "alert");
+      strip.prepend(box);
+    } else {
+      box.textContent = text;
+    }
+  }
+
+  async function loadChannelSets() {
+    setParityBusy(true);
+    setParityError("");
+    try {
+      if (isSignedIn() && hooks()?.beFetch) {
+        try {
+          const res = await hooks().beFetch("/api/channel-sets" + wsQuery());
+          const rows = Array.isArray(res?.channel_sets) ? res.channel_sets : [];
+          channelSets = rows.map(normalizeChannelSet).filter(Boolean);
+          renderParityStrip();
+          return channelSets;
+        } catch {
+          setParityError("Using local channel sets while the workspace server is unreachable.");
+        }
+      }
+      const local = safeLocalRead(LOCAL_KEYS.channelSets, []);
+      channelSets = (Array.isArray(local) ? local : []).map(normalizeChannelSet).filter(Boolean);
+      renderParityStrip();
+      return channelSets;
+    } finally {
+      setParityBusy(false);
+    }
   }
 
   async function loadSignatures() {
