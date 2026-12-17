@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — CSV review identifies unavailable destination accounts
+
+- [Mixed-platform proof](QA-CSV-ACCOUNT-SCOPE.md): CSV review flags a named account unavailable on the exact row platform. The user can still save the supplied account and fields as a Personal draft; no account is substituted and nothing sends or schedules.
+
 ## Dec 18 — Verify the original after reopening a restored post
 
 - [Two-browser backup evidence](QA-BACKUP-SINGLE-IMAGE-PROFILES.md): the restore review identifies saved previews and Compose displays an original only after resolving the exact device reference. A different photo with the same preview or a delayed read after leaving Edit cannot substitute its bytes. This does not add portable original-file backups.

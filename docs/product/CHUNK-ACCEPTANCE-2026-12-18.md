@@ -83,3 +83,5 @@ This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLU
 - [First local backend start](QA-FIRST-LOCAL-BACKEND-START.md), chunk 12: exact loopback address and preview origin, real local signup and restart persistence, no scheduled publication, and separate allowlisted same-origin mode verified. This does not close the HTTPS staging, backup, role and real provider gate.
 
 - [Two-profile Personal backup restore](QA-BACKUP-SINGLE-IMAGE-PROFILES.md): exact original in the source browser, recipient Cancel/restore and different queued drafts, explicit preview-only state in Compose, and delayed read isolation verified. Portable original storage and hosted recovery remain separate.
+
+- [Exact account CSV review](QA-CSV-ACCOUNT-SCOPE.md): mixed platform/timezone, duplicate and malformed rows, Cancel/retry, exact account warning and draft reload verified. Team, Google Sheets, editable mappings and provider imports are not covered.

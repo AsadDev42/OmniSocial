@@ -3355,6 +3355,11 @@ function paintComposerAccountHint(){
     :!sel.value?"Add or select an account before marking a post ready."
     :backend.token?"This post uses the selected account.":"This post uses the selected account. Saving an account does not connect it.";
 }
+function composerAvailableAccounts(platform){
+  return accountsForPlatform(platform,{withFallback:false}).filter(h=>!backend.token||
+    accountConnectionStatus(platform,h)==="connected"||
+    !STARTER_ACCOUNTS.some(a=>basePlatform(a.name)===platform&&sameAccount(a.user,h)));
+}
 function renderAccountSelect(keep){
   const sel=document.getElementById("p-account");if(!sel)return;
   const plat=document.getElementById("p-platform").value;
@@ -3362,9 +3367,7 @@ function renderAccountSelect(keep){
   const preservingDraft=samePlatform&&!!sel.value&&(!!editId||draftHasContent(collectComposerDraft()));
   const preserveBlank=keep===""||(keep===undefined&&samePlatform&&sel.dataset.unassigned==="true"&&!sel.value);
   const chosen=preserveBlank?"":keep||(preservingDraft?sel.value:"");
-  const saved=accountsForPlatform(plat,{withFallback:false}).filter(h=>!backend.token||
-    accountConnectionStatus(plat,h)==="connected"||
-    !STARTER_ACCOUNTS.some(a=>basePlatform(a.name)===plat&&sameAccount(a.user,h)));
+  const saved=composerAvailableAccounts(plat);
   const verified=saved.find(h=>accountConnectionStatus(plat,h)==="connected");
   // Cycle 10 (285): edit wali post ka account list mein na ho to wo
   // khamoshi se default par nahi badalta, option ban kar rehta hai
@@ -10904,7 +10907,13 @@ function importCSV(input,kind){
         return JSON.stringify([connKey(platform,account),text,schedule,title||""]);
       };
       const seenCsv=new Set(personal.map(x=>postCsvKey(x.platform,x.text,x.date||"",x.account,x.time||"",x.timezone||"Asia/Karachi",x.youtube_title))); /* Cycle 30 (756) */
-      let missingAccounts=0,scheduleChecks=0;
+      const availableAccounts=new Map();
+      const accountAvailable=(platform,account)=>{
+        if(!availableAccounts.has(platform))
+          availableAccounts.set(platform,new Set(composerAvailableAccounts(platform).map(h=>connKey(platform,h))));
+        return availableAccounts.get(platform).has(connKey(platform,account));
+      };
+      let missingAccounts=0,unavailableAccounts=0,scheduleChecks=0;
       rows.slice(1).forEach(r=>{
         const invalid=reason=>{skipped++;issue(r,"Not imported",reason);};
         if(r.length>head.length){invalid("This row has more fields than the header. Quote captions containing commas.");return;} /* Cycle 25 (664): extra column wala data chup chaap nahi urta */
@@ -10954,13 +10963,16 @@ function importCSV(input,kind){
         const csvAccount=normHandle40(get(r,"account"))||"";
         const csvKey=postCsvKey(plat,text,csvDate39,csvAccount,csvTime38,csvTz38,csvTitle);
         if(seenCsv.has(csvKey)){duplicates++;issue(r,"Duplicate","The same destination, caption, title and time are already in the queue or this file.");return;}
+        const unavailable=!!csvAccount&&!accountAvailable(plat,csvAccount);
         if(!csvAccount)missingAccounts++;
+        if(unavailable)unavailableAccounts++;
         const clockIssue=csvDate39?clockProblem({date:csvDate39,time:csvTime38,timezone:csvTz38}):"";
         if(clockIssue)scheduleChecks++;
         issue(r,"Draft",[
           plat+(csvAccount?" · "+csvAccount:" · No account"),
           csvDate39?csvDate39+" "+(csvTime38||"09:00 (default)")+" · "+csvTz38:"No date",
-          csvTitle?"YouTube title: "+csvTitle:"",repeatEnd?"Repeat through "+repeatEnd:"",clockIssue?"Time needs review: "+clockIssue:""
+          csvTitle?"YouTube title: "+csvTitle:"",repeatEnd?"Repeat through "+repeatEnd:"",clockIssue?"Time needs review: "+clockIssue:"",
+          unavailable?"Account unavailable on "+plat+". Add it in Accounts or choose another in Compose before marking Ready.":""
         ].filter(Boolean).join(" · "));
         rowReview[rowReview.length-1].caption=Array.from(text.slice(0,245)).slice(0,120).join("")+(text.length>120?"…":"");
         const p={id:uid(),order:Math.min(100000000,firstOrder+stage.length),platform:plat,account:csvAccount, /* Cycle 40 (957) */
@@ -10977,6 +10989,7 @@ function importCSV(input,kind){
       if(stage.length){
         const title="Import "+plural(stage.length,"personal draft","personal drafts")+"? Account, date and caption should be reviewed. Nothing will be sent or marked Posted."
           +(missingAccounts?" "+plural(missingAccounts,"record has","records have")+" no account.":"")
+          +(unavailableAccounts?" "+plural(unavailableAccounts,"record has an unavailable account","records have unavailable accounts")+".":"")
           +(scheduleChecks?" "+plural(scheduleChecks,"schedule needs","schedules need")+" review.":"")
           +(skipped||duplicates||teamRows?" "+plural(skipped+duplicates+teamRows,"row is","rows are")+" excluded (invalid, duplicate or Team).":"");
         if(!(await askConfirm(title,{safeDefault:true,okLabel:"Import drafts",details:buildPostCsvReview(rowReview)}))){
