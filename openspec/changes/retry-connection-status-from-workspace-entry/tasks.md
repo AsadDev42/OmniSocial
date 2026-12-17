@@ -1,0 +1,3 @@
+- [x] Identify misleading recovery in the existing protected-route gate.
+- [x] Add scoped retry and loading/failed distinction without changing connection permissions.
+- [x] Exercise successful, empty and interrupted responses in a local browser; verify protected identity and CSS.

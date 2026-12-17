@@ -1326,6 +1326,7 @@ function renderNavCounts(){
 }
 
 let currentSection="dashboard", connectionScope=null, openedSetupFor="", inviteCopyRecovery=null;
+let entryConnectionLookup=null;
 let inboxCaptureVisit=0, calendarRouteVisit=0;
 function cleanConnectionScope(scope){
   if(!scope||typeof scope.handle!=="string"||!Object.hasOwn(LIMITS,scope.platform)||
@@ -1515,8 +1516,15 @@ window.addEventListener("storage",event=>{
   closeEntryRecovery();
   if(document.getElementById("s-entry").classList.contains("active"))paintEntry(currentSection);
 });
+function entryConnectionRecovery(name){
+  if(!backend.token||["inbox","whatsapp"].includes(name))return null;
+  const state=entryConnectionLookup;
+  if(!state||state.seq!==loadSeq.connections||state.scope!==personalSyncScope())return null;
+  return state.workspace==null||state.workspace===workspaceId?state:null;
+}
 function paintEntry(name){
   const signedIn=!!backend.token,inbox=name==="inbox",block=inbox?manualInboxBlock():"";
+  const lookup=entryConnectionRecovery(name),pending=lookup?.state==="pending",failed=lookup?.state==="failed";
   document.getElementById("entry-context").textContent=entryLabel(name)||"Workspace";
   const recovery=signedIn&&!block&&entryPersonalDrafts().length>0,needsManager=signedIn&&entryNeedsWorkspaceManager();
   document.getElementById("entry-local").hidden=!!block||(signedIn&&!recovery);
@@ -1527,13 +1535,16 @@ function paintEntry(name){
   document.querySelector("#entry-local h2").textContent=recovery?"Recover draft text":inbox?"Keep a personal log":"Plan on this device";
   document.getElementById("entry-manual").textContent=recovery?"Review Personal drafts":inbox?"Open manual inbox":"Use local planner";
   document.getElementById("entry-workspace").textContent=block==="owner"?"Review browser data":
-    block==="session"?"Reload this page":signedIn?"Connect a channel":"Use a workspace";
-  document.getElementById("entry-start").textContent=block==="owner"?"Open Settings":
+    block==="session"?"Reload this page":pending||failed?"Check workspace access":signedIn?"Connect a channel":"Use a workspace";
+  document.getElementById("entry-start").disabled=pending;
+  document.getElementById("entry-start").textContent=pending?"Checking connections…":failed?"Retry connection check":block==="owner"?"Open Settings":
     block==="session"?"Reload inbox":needsManager?"Open Team":signedIn?"Connect your accounts":"Sign in or create account";
   document.getElementById("entry-description").textContent=block==="owner"?
     "This browser has data from another sign-in or from before ownership was set. Review your backup and ownership options in Settings.":
     block==="session"?"OmniSocial could not confirm which sign-in this tab is using. Reload before opening the log.":
     inbox?"Open a personal log on this device without signing in, or choose to sign in. No social connection is needed.":
+    pending?"Checking whether this workspace already has a verified connection.":
+    failed?(lookup.status===429?"The server is limiting requests. Wait a moment, then retry. This check did not change your connected accounts.":"Could not check your workspace connections. Retry before reconnecting an account."):
     needsManager?"Ask a workspace owner or admin to connect a channel. Open Team to see who manages this workspace.":
     signedIn?"Your workspace needs a provider-confirmed channel. An owner or admin can connect one.":
     name==="whatsapp"?"Sign in with your server address to check WhatsApp access. No publishing channel is required.":
@@ -1556,7 +1567,16 @@ function paintEntrySettings(){
     "Manage sign-in, scheduling and personal data";
   document.getElementById("entry-back").hidden=!target;
 }
-document.getElementById("entry-start").addEventListener("click",()=>{
+document.getElementById("entry-start").addEventListener("click",async()=>{
+  const recovery=entryConnectionRecovery(currentSection);
+  if(recovery?.state==="pending")return;
+  if(recovery?.state==="failed"){
+    const target=currentSection,scope=personalSyncScope();
+    await loadConnections();
+    if(target===currentSection&&scope===personalSyncScope()&&!needsWorkspaceSetup(target))
+      document.getElementById("main").focus({preventScroll:true});
+    return;
+  }
   const block=currentSection==="inbox"?manualInboxBlock():"";
   if(block==="session"){location.reload();return;}
   if(block==="owner"){openSettings();return;}
@@ -5634,7 +5654,10 @@ document.getElementById("connect-list").addEventListener("click",event=>{
 });
 async function loadConnections(){
   const seq=++loadSeq.connections;
-  if(!backend.token){connections=[];renderConnect();renderAccountSelect();window.OmniChannelConnect?.onConnectionsLoaded?.();return;}
+  if(!backend.token){entryConnectionLookup=null;connections=[];renderConnect();renderAccountSelect();window.OmniChannelConnect?.onConnectionsLoaded?.();return;}
+  const lookup={state:"pending",scope:personalSyncScope(),seq,workspace:workspaceId};
+  entryConnectionLookup=lookup;
+  if(document.getElementById("s-entry").classList.contains("active"))paintEntry(currentSection);
   document.getElementById("connection-next").hidden=true;
   if(currentSection==="connect"&&entryTarget()){
     document.querySelector("#s-connect .pagehead .sub").textContent="Checking workspace access for "+entryLabel(entryTarget())+"…";
@@ -5654,7 +5677,12 @@ async function loadConnections(){
     if(askedWs&&d.workspace_id!=null&&askedWs!==d.workspace_id)throw new Error("The workspace changed. Check its connections again.");
     connections=d.connections||[];myRole=d.role||myRole;workspaceId=d.workspace_id||workspaceId;
     connectionCheck={seq,workspace:workspaceId};
-  }catch(e){if(seq!==loadSeq.connections)return;renderConnect();
+    if(entryConnectionLookup===lookup)entryConnectionLookup=null;
+  }catch(e){if(seq!==loadSeq.connections)return;
+    if(entryConnectionLookup===lookup&&lookup.scope===personalSyncScope()){
+      entryConnectionLookup={...lookup,state:"failed",status:e.status,workspace:workspaceId};
+    }
+    renderConnect();
     if(currentSection==="connect"&&entryTarget()){
       document.querySelector("#s-connect .pagehead .sub").textContent="Check your workspace access again to continue to "+entryLabel(entryTarget())+".";
       document.getElementById("connect-summary").textContent="";
