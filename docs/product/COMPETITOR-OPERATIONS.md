@@ -1,5 +1,7 @@
 # OmniSocial competitor operations evidence
 
+The [Dec 17 re-verification](REVAMP-REVERIFY-2026-12-17.md) records fresh competitor deltas, current r217 proof and unresolved acceptance. Do not mistake a previously implemented or synthetic flow for provider delivery.
+
 17 Dec 2026 • active run authorized by owner. [Blueprint and acceptance order](OMNISOCIAL-BLUEPRINT.md). Public competitor claims are reviewed as evidence, not live-account testing. “Local” is not published; “Wired” is not proven. Each row must have a comparable job, current OmniSocial observation or named gap, and a test.
 
 ## Chunk 01 — Buffer

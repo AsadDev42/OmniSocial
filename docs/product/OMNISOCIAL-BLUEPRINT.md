@@ -1,5 +1,7 @@
 # OmniSocial: from broken paths to launch
 
+**Dec 17 re-verification:** use the [current evidence and execution plan](REVAMP-REVERIFY-2026-12-17.md) for published r217. The older baseline findings below remain historical. The approved logo and entire existing design system stay; navigation, layouts and workflows can be rebuilt.
+
 17 December 2026 · Planning deliverable, not build authorization. Asad authorized sequential delivery on December 17. No scheduled waits; use the active evidence register for completed gates. Based on the [reconciled r205 source](https://github.com/AsadDev42/OmniSocial/tree/a4b7b447b08689a7ba2464e5e7066cb16e58a264), [live Pages release](https://asaddev42.github.io/OmniSocial/website/), [Flow Map](../../FLOW-MAP.md), [feature register](FEATURE-BUILD-STATUS.md), [workflow registry](../workflows/REGISTRY.md) and [owner feedback](FEEDBACK.md). Preserve Antigravity fixes, existing features, approved identity, Calendar behavior and white-first shadcn/ui foundations. No visual revision is implied by this file.
 
 ## The product in one picture
