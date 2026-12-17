@@ -1,0 +1,25 @@
+{
+  "name": "n8n-nodes-omnisocial",
+  "version": "1.0.0",
+  "description": "n8n, Make.com, and Zapier compatible connector templates for OmniSocial Public REST API v1 and HMAC-SHA256 webhooks.",
+  "main": "OmniSocial.node.js",
+  "license": "MIT",
+  "keywords": [
+    "n8n-community-node-package",
+    "omnisocial",
+    "make",
+    "zapier",
+    "webhooks"
+  ],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "nodes": [
+      "OmniSocial.node.js"
+    ]
+  },
+  "files": [
+    "OmniSocial.node.js",
+    "OmniSocial.node.json",
+    "README.md"
+  ]
+}

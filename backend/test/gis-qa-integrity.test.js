@@ -24,7 +24,7 @@ test('Temporal CRS (post-clock.js) rejects missing, non-string, blank, and padde
   assert.equal(postClock.classify('2026-10-25', '01:30', 'Antarctica/Troll').kind, 'repeated');
 });
 
-test('SQLite ER diagram (database-er.drawio) covers all 35 persistent SQLite tables with valid topology', () => {
+test('SQLite ER diagram (database-er.drawio) covers all 51 persistent SQLite tables with valid topology', () => {
   const schemaSources = [
     path.join(ROOT, 'backend', 'src', 'schema.sql'),
     path.join(ROOT, 'backend', 'src', 'db.js'),
@@ -47,7 +47,7 @@ test('SQLite ER diagram (database-er.drawio) covers all 35 persistent SQLite tab
   const extra = [...erTables].filter((t) => !sqlTables.has(t)).sort();
   assert.deepEqual(missing, [], `Missing SQLite tables in database-er.drawio: ${missing.join(', ')}`);
   assert.deepEqual(extra, [], `Unexpected tables in database-er.drawio: ${extra.join(', ')}`);
-  assert.equal(erTables.size, 35, 'database-er.drawio must contain all 35 persistent SQLite tables');
+  assert.equal(erTables.size, 51, 'database-er.drawio must contain all 51 persistent SQLite tables');
 
   // Verify every edge connects existing cell IDs (zero dangling edges) and zero duplicate IDs
   const allIds = [];
@@ -141,7 +141,7 @@ test('GIS QA v30 parity: ER columns, zero diagram overlaps, SVG 17-symbol sprite
       boxes.push({ id: m[1], x1: x, y1: y, x2: x + w, y2: y + h });
     }
   }
-  assert.equal(boxes.length, 35, 'All 35 ER table boxes must have valid coordinates');
+  assert.equal(boxes.length, 51, 'All 51 ER table boxes must have valid coordinates');
   for (let i = 0; i < boxes.length; i++) {
     for (let j = i + 1; j < boxes.length; j++) {
       const a = boxes[i], b = boxes[j];

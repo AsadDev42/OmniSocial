@@ -1,0 +1,41 @@
+{
+  "node": "n8n-nodes-omnisocial.omniSocial",
+  "nodeVersion": "1.0",
+  "codexVersion": "1.0",
+  "categories": [
+    "Marketing",
+    "Communication",
+    "Development"
+  ],
+  "resources": {
+    "primaryDocumentation": [
+      {
+        "url": "https://asaddev42.github.io/OmniSocial/website/docs.html"
+      }
+    ]
+  },
+  "alias": [
+    "OmniSocial",
+    "Social Media",
+    "MCP",
+    "Post Scheduler"
+  ],
+  "operations": [
+    { "resource": "post", "operation": "create", "method": "POST", "path": "/api/v1/posts" },
+    { "resource": "post", "operation": "list", "method": "GET", "path": "/api/v1/posts" },
+    { "resource": "post", "operation": "schedule", "method": "POST", "path": "/api/v1/posts/:id/schedule" },
+    { "resource": "post", "operation": "reschedule", "method": "PATCH", "path": "/api/v1/posts/:id/reschedule" },
+    { "resource": "slot", "operation": "findNext", "method": "POST", "path": "/api/v1/slots/find-next" },
+    { "resource": "rss", "operation": "poll", "method": "POST", "path": "/api/v1/rss-feeds/:id/poll" },
+    { "resource": "shortlink", "operation": "create", "method": "POST", "path": "/api/v1/short-links" },
+    { "resource": "mcp", "operation": "callTool", "method": "POST", "path": "/api/v1/mcp/tools/call" }
+  ],
+  "webhookEvents": [
+    "post.published",
+    "post.failed",
+    "post.review_requested",
+    "post.approved",
+    "rss.item_imported",
+    "agent.trust_alert"
+  ]
+}

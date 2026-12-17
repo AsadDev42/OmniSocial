@@ -964,6 +964,275 @@ const MIGRATIONS = [
   ALTER TABLE posts ADD COLUMN repeat_every_days INTEGER;
   ALTER TABLE posts ADD COLUMN thread_delay_minutes INTEGER NOT NULL DEFAULT 0;
   `,
+  // Phase 2: Zero-Trust Agentic Identity, Multi-Hop Delegation, Immutable SHA-256 Evidence Ledger,
+  // Trust Events, Trace Spans, API Keys, OAuth2 DCR/Relays, RSS Poller, Webhooks, and Shortlinks
+  `
+  CREATE TABLE IF NOT EXISTS app_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS agent_identities (
+    id TEXT PRIMARY KEY,
+    workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    owner_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    name TEXT NOT NULL,
+    agent_type TEXT NOT NULL
+      CHECK (agent_type IN ('mcp_client','cli','api_key','orchestrator','subagent','voice_agent')),
+    alg TEXT NOT NULL DEFAULT 'Ed25519'
+      CHECK (alg IN ('Ed25519','ECDSA-P256')),
+    public_key_pem TEXT NOT NULL,
+    key_id TEXT NOT NULL UNIQUE,
+    private_key_enc TEXT,
+    retiring_public_key_pem TEXT,
+    retiring_key_id TEXT,
+    retiring_alg TEXT CHECK (retiring_alg IS NULL OR retiring_alg IN ('Ed25519','ECDSA-P256')),
+    retiring_expires_at TEXT,
+    scopes_json TEXT NOT NULL DEFAULT '[]',
+    channel_constraints_json TEXT NOT NULL DEFAULT '[]',
+    autonomous_publish_opt_in INTEGER NOT NULL DEFAULT 0 CHECK (autonomous_publish_opt_in IN (0, 1)),
+    issuer TEXT NOT NULL,
+    issuer_signature TEXT NOT NULL,
+    issued_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    revoked_at TEXT,
+    revocation_reason TEXT,
+    last_verified_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_agent_identities_ws ON agent_identities(workspace_id, revoked_at, id);
+  CREATE INDEX IF NOT EXISTS idx_agent_identities_owner ON agent_identities(workspace_id, owner_user_id);
+
+  CREATE TABLE IF NOT EXISTS agent_delegations (
+    id TEXT PRIMARY KEY,
+    workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    delegator_id TEXT NOT NULL,
+    delegatee_id TEXT NOT NULL,
+    root_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    scopes_json TEXT NOT NULL DEFAULT '[]',
+    channel_constraints_json TEXT NOT NULL DEFAULT '[]',
+    parent_link_hash TEXT,
+    link_hash TEXT NOT NULL UNIQUE,
+    alg TEXT NOT NULL DEFAULT 'Ed25519' CHECK (alg IN ('Ed25519','ECDSA-P256')),
+    signature TEXT NOT NULL,
+    issued_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    revoked_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_agent_delegations_ws ON agent_delegations(workspace_id, delegatee_id, revoked_at);
+  CREATE INDEX IF NOT EXISTS idx_agent_delegations_delegator ON agent_delegations(workspace_id, delegator_id);
+  CREATE INDEX IF NOT EXISTS idx_agent_delegations_parent ON agent_delegations(parent_link_hash);
+
+  CREATE TABLE IF NOT EXISTS evidence_ledger (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    chain_scope TEXT NOT NULL,
+    chain_seq INTEGER NOT NULL,
+    trace_id TEXT NOT NULL,
+    agent_id TEXT NOT NULL,
+    action_type TEXT NOT NULL,
+    intent_json TEXT NOT NULL,
+    authorization_proof_hash TEXT NOT NULL,
+    decision TEXT NOT NULL,
+    outcome_json TEXT,
+    prev_record_hash TEXT NOT NULL,
+    record_hash TEXT NOT NULL,
+    alg TEXT NOT NULL,
+    key_id TEXT NOT NULL,
+    signature TEXT NOT NULL,
+    timestamp_utc TEXT NOT NULL,
+    UNIQUE(chain_scope, chain_seq)
+  );
+  CREATE INDEX IF NOT EXISTS idx_evidence_ledger_scope_seq ON evidence_ledger(chain_scope, chain_seq);
+  CREATE INDEX IF NOT EXISTS idx_evidence_ledger_agent ON evidence_ledger(chain_scope, agent_id, chain_seq);
+  CREATE INDEX IF NOT EXISTS idx_evidence_ledger_trace ON evidence_ledger(trace_id);
+  CREATE TRIGGER IF NOT EXISTS trg_evidence_ledger_no_update
+    BEFORE UPDATE ON evidence_ledger
+    BEGIN SELECT RAISE(ABORT, 'evidence_ledger_immutable'); END;
+  CREATE TRIGGER IF NOT EXISTS trg_evidence_ledger_no_delete
+    BEFORE DELETE ON evidence_ledger
+    BEGIN SELECT RAISE(ABORT, 'evidence_ledger_immutable'); END;
+
+  CREATE TABLE IF NOT EXISTS agent_trust_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    agent_id TEXT NOT NULL,
+    event_type TEXT NOT NULL
+      CHECK (event_type IN ('outcome_achieved','outcome_failed','hitl_rejected','chain_tamper','scope_escalation','revoked_replay','key_rotated')),
+    weight REAL NOT NULL DEFAULT 0.0,
+    trace_id TEXT NOT NULL DEFAULT '',
+    detail_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_agent_trust_events_ws_agent ON agent_trust_events(workspace_id, agent_id, id);
+
+  CREATE TABLE IF NOT EXISTS agent_trace_spans (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    trace_id TEXT NOT NULL,
+    span_id TEXT NOT NULL UNIQUE,
+    parent_span_id TEXT,
+    workspace_id INTEGER REFERENCES workspaces(id) ON DELETE CASCADE,
+    agent_id TEXT NOT NULL,
+    step TEXT NOT NULL DEFAULT '',
+    model TEXT NOT NULL DEFAULT '',
+    input_tokens INTEGER NOT NULL DEFAULT 0,
+    output_tokens INTEGER NOT NULL DEFAULT 0,
+    total_cost_usd REAL NOT NULL DEFAULT 0.0,
+    latency_ms INTEGER NOT NULL DEFAULT 0,
+    input_hash TEXT NOT NULL DEFAULT '',
+    confidence REAL,
+    tools_called_json TEXT NOT NULL DEFAULT '[]',
+    errors_json TEXT NOT NULL DEFAULT '[]',
+    status TEXT NOT NULL DEFAULT 'ok',
+    started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    completed_at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_agent_trace_spans_ws ON agent_trace_spans(workspace_id, id DESC);
+  CREATE INDEX IF NOT EXISTS idx_agent_trace_spans_trace ON agent_trace_spans(trace_id, id);
+  CREATE INDEX IF NOT EXISTS idx_agent_trace_spans_agent ON agent_trace_spans(agent_id, id DESC);
+
+  CREATE TABLE IF NOT EXISTS api_keys (
+    id TEXT PRIMARY KEY,
+    workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    agent_id TEXT REFERENCES agent_identities(id) ON DELETE SET NULL,
+    name TEXT NOT NULL,
+    key_prefix TEXT NOT NULL,
+    key_hash TEXT NOT NULL UNIQUE,
+    scopes_json TEXT NOT NULL DEFAULT '[]',
+    channel_constraints_json TEXT NOT NULL DEFAULT '[]',
+    rate_limit_rpm INTEGER NOT NULL DEFAULT 60,
+    last_used_at TEXT,
+    expires_at TEXT,
+    revoked_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_api_keys_ws ON api_keys(workspace_id, revoked_at, id);
+  CREATE INDEX IF NOT EXISTS idx_api_keys_hash ON api_keys(key_hash);
+
+  CREATE TABLE IF NOT EXISTS oauth_apps (
+    id TEXT PRIMARY KEY,
+    workspace_id INTEGER REFERENCES workspaces(id) ON DELETE CASCADE,
+    owner_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    client_id TEXT NOT NULL UNIQUE,
+    client_secret_enc TEXT,
+    name TEXT NOT NULL,
+    redirect_uris_json TEXT NOT NULL DEFAULT '[]',
+    scopes_json TEXT NOT NULL DEFAULT '[]',
+    is_dcr INTEGER NOT NULL DEFAULT 0 CHECK (is_dcr IN (0, 1)),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_oauth_apps_ws ON oauth_apps(workspace_id, id);
+
+  CREATE TABLE IF NOT EXISTS oauth_tokens (
+    id TEXT PRIMARY KEY,
+    client_id TEXT NOT NULL REFERENCES oauth_apps(client_id) ON DELETE CASCADE,
+    workspace_id INTEGER REFERENCES workspaces(id) ON DELETE CASCADE,
+    user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    agent_id TEXT REFERENCES agent_identities(id) ON DELETE SET NULL,
+    access_token_hash TEXT UNIQUE,
+    refresh_token_hash TEXT UNIQUE,
+    code_hash TEXT UNIQUE,
+    code_challenge TEXT,
+    redirect_uri TEXT,
+    scopes_json TEXT NOT NULL DEFAULT '[]',
+    expires_at TEXT NOT NULL,
+    revoked_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_oauth_tokens_ws ON oauth_tokens(workspace_id, revoked_at);
+  CREATE INDEX IF NOT EXISTS idx_oauth_tokens_client ON oauth_tokens(client_id);
+
+  CREATE TABLE IF NOT EXISTS oauth_self_hosted_relays (
+    id TEXT PRIMARY KEY,
+    workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    relay_token_hash TEXT NOT NULL UNIQUE,
+    target_url TEXT NOT NULL,
+    label TEXT NOT NULL DEFAULT '',
+    enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+    last_seen_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_oauth_relays_ws ON oauth_self_hosted_relays(workspace_id, enabled);
+
+  CREATE TABLE IF NOT EXISTS rss_feeds (
+    id TEXT PRIMARY KEY,
+    workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    name TEXT NOT NULL,
+    url TEXT NOT NULL,
+    channel_keys_json TEXT NOT NULL DEFAULT '[]',
+    mode TEXT NOT NULL DEFAULT 'template' CHECK (mode IN ('template','ai_rewrite')),
+    template TEXT NOT NULL DEFAULT '{{title}} {{link}}',
+    target_status TEXT NOT NULL DEFAULT 'draft' CHECK (target_status IN ('draft','review')),
+    poll_interval_minutes INTEGER NOT NULL DEFAULT 60 CHECK (poll_interval_minutes BETWEEN 15 AND 1440),
+    enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+    last_polled_at TEXT,
+    last_error TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_rss_feeds_ws ON rss_feeds(workspace_id, enabled);
+
+  CREATE TABLE IF NOT EXISTS rss_seen_items (
+    feed_id TEXT NOT NULL REFERENCES rss_feeds(id) ON DELETE CASCADE,
+    item_guid TEXT NOT NULL,
+    post_id INTEGER REFERENCES posts(id) ON DELETE SET NULL,
+    seen_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    PRIMARY KEY (feed_id, item_guid)
+  );
+
+  CREATE TABLE IF NOT EXISTS webhooks (
+    id TEXT PRIMARY KEY,
+    workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    url TEXT NOT NULL,
+    secret_enc TEXT NOT NULL,
+    events_json TEXT NOT NULL DEFAULT '[]',
+    enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_webhooks_ws ON webhooks(workspace_id, enabled);
+
+  CREATE TABLE IF NOT EXISTS webhook_deliveries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    webhook_id TEXT NOT NULL REFERENCES webhooks(id) ON DELETE CASCADE,
+    workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    event_type TEXT NOT NULL,
+    payload_json TEXT NOT NULL DEFAULT '{}',
+    status_code INTEGER,
+    attempt INTEGER NOT NULL DEFAULT 1,
+    success INTEGER NOT NULL DEFAULT 0 CHECK (success IN (0, 1)),
+    error TEXT NOT NULL DEFAULT '',
+    delivered_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_webhook_deliveries_hook ON webhook_deliveries(webhook_id, delivered_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_webhook_deliveries_ws ON webhook_deliveries(workspace_id, delivered_at DESC);
+
+  CREATE TABLE IF NOT EXISTS short_links (
+    id TEXT PRIMARY KEY,
+    workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    post_id INTEGER REFERENCES posts(id) ON DELETE SET NULL,
+    slug TEXT NOT NULL UNIQUE,
+    target_url TEXT NOT NULL,
+    provider TEXT NOT NULL DEFAULT 'local'
+      CHECK (provider IN ('local','dub','shortio','kutt','linkdrip')),
+    external_short_url TEXT,
+    clicks_count INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_short_links_ws ON short_links(workspace_id, created_at DESC);
+
+  CREATE TABLE IF NOT EXISTS short_link_clicks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    short_link_id TEXT NOT NULL REFERENCES short_links(id) ON DELETE CASCADE,
+    referrer TEXT NOT NULL DEFAULT '',
+    user_agent_hash TEXT NOT NULL DEFAULT '',
+    country TEXT NOT NULL DEFAULT '',
+    clicked_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_short_link_clicks_link ON short_link_clicks(short_link_id, clicked_at DESC);
+  `,
 ];
 const THREAD_META_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('whatsapp_thread_meta'));
 const PHASE0_POST_COLS_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('ADD COLUMN platform_meta'));

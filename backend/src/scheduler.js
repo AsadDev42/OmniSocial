@@ -1355,9 +1355,66 @@ async function runOnce(db, env = process.env, now = new Date(), opts = {}) {
         } catch (wfErr) {
           console.error('Published, but workflow follow-up job could not be enqueued:', wfErr.message);
         }
+        // Phase 2: enqueue post.published outbound webhook & record immutable evidence ledger receipt
+        if (post.workspace_id) {
+          try {
+            const { enqueueWebhookEvent } = require('./webhooks-dispatcher');
+            enqueueWebhookEvent(db, {
+              workspaceId: post.workspace_id,
+              eventType: 'post.published',
+              idempotencySuffix: `post:${post.id}:${queueId}`,
+              now,
+              payload: {
+                post_id: post.id,
+                platform: post.platform,
+                account: post.account || '',
+                provider_post_id: outcome.provider_post_id || null,
+                provider_post_url: outcome.provider_post_url || null,
+                creation_method: post.creation_method || 'ui',
+              },
+            });
+          } catch { /* non-fatal on pre-v33 DB */ }
+          try {
+            if (hasEvidenceLedgerTable(db)) {
+              const { createEvidenceLedger } = require('./evidence-ledger');
+              const { sha256Hex } = require('./crypto-signer');
+              const ledger = createEvidenceLedger(db, null, { encryptionKey: resolveTokenKey(env, opts), jwtSecret: env && env.JWT_SECRET });
+              ledger.appendRecord({
+                chainScope: `ws:${post.workspace_id}`,
+                traceId: `sched_${post.id}_${queueId}`,
+                agentId: `scheduler:${post.creation_method || 'ui'}`,
+                actionType: 'scheduler.publish.outcome',
+                intent: { post_id: post.id, platform: post.platform, account: post.account || '' },
+                authorizationProofHash: sha256Hex(`sched:${post.workspace_id}:${post.id}:${queueId}`),
+                decision: 'SUCCEEDED',
+                outcome: {
+                  provider_post_id: outcome.provider_post_id || null,
+                  provider_post_url: outcome.provider_post_url || null,
+                },
+              });
+            }
+          } catch { /* non-fatal on pre-v33 or custom signer DB */ }
+        }
       } else {
         db.prepare("UPDATE publish_queue SET state = ?, detail = ?, processed_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ?")
           .run(outcome.state, outcome.detail, queueId);
+        if (outcome.state === 'failed' && post.workspace_id) {
+          try {
+            const { enqueueWebhookEvent } = require('./webhooks-dispatcher');
+            enqueueWebhookEvent(db, {
+              workspaceId: post.workspace_id,
+              eventType: 'post.failed',
+              idempotencySuffix: `post:${post.id}:fail:${queueId}`,
+              now,
+              payload: {
+                post_id: post.id,
+                platform: post.platform,
+                account: post.account || '',
+                detail: outcome.detail || 'Publish failed.',
+              },
+            });
+          } catch { /* non-fatal on pre-v33 DB */ }
+        }
       }
       results.push({ postId: post.id, ...outcome });
     } catch (e) {
@@ -1385,12 +1442,44 @@ async function runOnce(db, env = process.env, now = new Date(), opts = {}) {
       console.error('Workflow job tick error:', wfErr.message);
     }
   }
+  // Phase 2 PZ-056: poll due enabled RSS/Atom feeds (zero-op if none exist)
+  if (opts.pollRss !== false && hasRssFeedsTable(db)) {
+    try {
+      const enabledFeeds = db.prepare('SELECT 1 FROM rss_feeds WHERE enabled = 1 LIMIT 1').get();
+      if (enabledFeeds) {
+        const { pollDueFeeds } = require('./rss-poller');
+        await pollDueFeeds(db, {
+          now,
+          fetchImpl: opts.fetchImpl,
+          lookupImpl: opts.lookupImpl,
+        });
+      }
+    } catch (rssErr) {
+      console.error('RSS poll tick error:', rssErr.message);
+    }
+  }
   return results;
 }
 
 function hasWorkflowJobsTable(db) {
   try {
     return Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'workflow_jobs'").get());
+  } catch {
+    return false;
+  }
+}
+
+function hasEvidenceLedgerTable(db) {
+  try {
+    return Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'evidence_ledger'").get());
+  } catch {
+    return false;
+  }
+}
+
+function hasRssFeedsTable(db) {
+  try {
+    return Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'rss_feeds'").get());
   } catch {
     return false;
   }
@@ -1705,6 +1794,35 @@ async function processWorkflowJobs(db, env = process.env, now = new Date(), opts
           });
           processed.push({ jobId: job.id, jobType: job.job_type, state: 'verify_hold' });
         }
+        continue;
+      }
+
+      if (job.job_type === 'webhook_delivery') {
+        const { processWebhookDeliveryJob } = require('./webhooks-dispatcher');
+        const tokenKey = resolveTokenKey(env, opts);
+        const whRes = await processWebhookDeliveryJob(db, job, {
+          encryptionKey: tokenKey,
+          fetchImpl: opts.fetchImpl,
+          lookupImpl: opts.lookupImpl,
+          now: nowDate,
+        });
+        if (whRes.ok) {
+          store.complete(job.id, workerId, whRes, nowIso);
+          processed.push({ jobId: job.id, jobType: job.job_type, state: whRes.skipped ? 'skipped' : 'completed' });
+        } else {
+          const retry = store.scheduleRetry(job.id, workerId, { error: whRes.error || 'Webhook delivery failed', nowIso });
+          processed.push({ jobId: job.id, jobType: job.job_type, state: retry.deadLettered ? 'dead_letter' : 'retry_scheduled', detail: whRes.error });
+        }
+        continue;
+      }
+
+      if (job.job_type === 'rss_poll') {
+        const { pollFeedById, pollDueFeeds } = require('./rss-poller');
+        const pollOut = payload.feed_id
+          ? await pollFeedById(db, payload.feed_id, { now: nowDate, fetchImpl: opts.fetchImpl, lookupImpl: opts.lookupImpl })
+          : await pollDueFeeds(db, { now: nowDate, fetchImpl: opts.fetchImpl, lookupImpl: opts.lookupImpl });
+        store.complete(job.id, workerId, pollOut || { ok: true }, nowIso);
+        processed.push({ jobId: job.id, jobType: job.job_type, state: 'completed' });
         continue;
       }
 

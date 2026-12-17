@@ -737,3 +737,70 @@ dialog.ask.cr-dialog{width:min(560px,calc(100vw - 24px));max-height:calc(100dvh 
   .au-day-slot{grid-template-columns:1fr;gap:6px}
   .au-cal-list-row{grid-template-columns:1fr;gap:8px}
 }
+
+/* Phase 2 AI Agents/MCP/CLI Hub, Trust & Immutable Evidence Ledger Console, HITL Drawer & Automations Tabs */
+.ah-hub-root,.ta-console{display:grid;gap:14px}
+.ah-banner-card{border-color:var(--ui-border)}
+.ah-subtabs,.ta-tabs{margin-bottom:0}
+.ah-card,.ta-card,.au-auto-card{display:grid;gap:12px}
+.ah-card-title{margin:0;font-size:15px;font-weight:600;color:var(--color-text);line-height:1.35}
+.ah-transport-switch{display:inline-flex;flex-wrap:wrap;gap:6px}
+.ah-form{display:grid;gap:12px}
+.ah-form .field{margin-bottom:0}
+.ah-scope-grid{max-height:220px;grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+.ah-channel-grid{max-height:180px}
+.ah-check-compact{min-height:30px;font-size:13px}
+.ah-util-card{display:flex;flex-direction:column;gap:10px}
+.ah-util-card>button{margin-top:auto;align-self:flex-start}
+.ah-compact-pre{max-height:210px;overflow:auto}
+.ah-response-pre{max-height:360px;overflow:auto}
+.ah-json-input{font-family:var(--font-mono);font-size:13px;line-height:1.5}
+.ah-widget-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:12px}
+.ah-widget-item{border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface-deep);padding:12px;display:flex;flex-direction:column;gap:8px}
+.ah-widget-item>button{margin-top:auto;align-self:flex-start}
+.ah-widget-top{display:flex;flex-direction:column;gap:4px}
+.ah-uri-code,.ah-mono-chip{font-family:var(--font-mono);font-size:12px;padding:2px 7px;border-radius:6px;background:var(--color-surface-raised);color:var(--color-text);border:1px solid var(--color-border);overflow-wrap:anywhere;width:fit-content;max-width:100%}
+.ah-pill-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-block:4px}
+.ah-endpoint-list{display:grid;gap:8px}
+.ah-endpoint-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface-deep)}
+.ah-endpoint-info{display:grid;gap:4px;min-width:0}
+
+.ah-secret-callout{border:1px solid color-mix(in srgb,var(--color-warning) 55%,var(--color-border));border-inline-start:3px solid var(--color-warning);border-radius:12px;background:var(--color-surface-deep);padding:14px 16px;display:grid;gap:8px}
+.ah-secret-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ah-secret-code{margin:0;user-select:all}
+
+.ah-settings-card{display:grid;gap:8px}
+.ah-settings-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:10px}
+.ah-mini-stat{border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface-deep);padding:10px 12px;display:grid;gap:4px;min-width:0}
+.ah-mini-val{font-size:14px;font-weight:600;color:var(--color-text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+
+/* Penalty Trust Score Badges (HIGH / MODERATE / LOW / NONE — zero inline styles) */
+.ta-trust-badge{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;border:1px solid var(--color-border);white-space:nowrap}
+.ta-trust-badge[data-trust-level="HIGH"]{color:#047857;background:#d1fae5;border-color:#6ee7b7}
+.ta-trust-badge[data-trust-level="MODERATE"]{color:#b45309;background:#fef3c7;border-color:#fcd34d}
+.ta-trust-badge[data-trust-level="LOW"]{color:#be123c;background:#ffe4e6;border-color:#fda4af}
+.ta-trust-badge[data-trust-level="NONE"]{color:#52525b;background:#f4f4f5;border-color:#d4d4d8}
+:root[data-theme=dark] .ta-trust-badge[data-trust-level="HIGH"]{color:#a7f3d0;background:#064e3b;border-color:#047857}
+:root[data-theme=dark] .ta-trust-badge[data-trust-level="MODERATE"]{color:#fde68a;background:#451a03;border-color:#b45309}
+:root[data-theme=dark] .ta-trust-badge[data-trust-level="LOW"]{color:#fecdd3;background:#4c0519;border-color:#be123c}
+:root[data-theme=dark] .ta-trust-badge[data-trust-level="NONE"]{color:#d4d4d8;background:#27272a;border-color:#52525b}
+
+.ta-verify-banner{border:1px solid var(--color-border);border-radius:12px;background:var(--color-surface-deep);padding:12px 14px}
+.ta-verify-banner[data-state="ok"]{border-color:color-mix(in srgb,var(--color-success) 48%,var(--color-border));border-inline-start:3px solid var(--color-success)}
+.ta-verify-banner[data-state="err"]{border-color:color-mix(in srgb,var(--color-danger) 55%,var(--color-border));border-inline-start:3px solid var(--color-danger)}
+.ta-agent-row.is-revoked,.ah-key-row.is-revoked,.item.is-revoked{opacity:.68}
+.ta-queue-bar[hidden]{display:none}
+dialog.ask.ta-hitl-dialog{width:min(640px,calc(100vw - 24px))}
+.ta-hitl-section{display:grid;gap:8px;padding:14px}
+.ta-hitl-caption{margin:0;white-space:pre-wrap;font-size:14px;line-height:1.5;color:var(--color-text);overflow-wrap:anywhere}
+.ta-hitl-subhead{margin:0;font-size:14px;font-weight:600;color:var(--color-text)}
+.ta-agent-mini{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border-radius:8px;border:1px solid var(--color-border);background:var(--color-surface-deep);font-size:12.5px}
+
+.au-auto-pane[hidden]{display:none}
+.au-delivery-details summary{cursor:pointer;font-size:13px;font-weight:550;color:var(--color-accent)}
+.au-stats-box{border-top:1px solid var(--color-border);padding-top:8px}
+
+@media(max-width:760px),(pointer:coarse){
+  .ah-subtabs button,.ta-tabs button,.ah-transport-switch button,.ah-endpoint-row button,.ah-secret-callout button,.ta-inspect-btn{min-height:44px}
+  .ah-scope-grid{grid-template-columns:1fr}
+}

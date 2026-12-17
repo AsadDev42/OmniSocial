@@ -24,7 +24,7 @@
 - [x] Offline service worker & CSP headers (`sw.js`, 15 HTML pages)
 
 ### Data Layer Scanned
-- [x] All 35 SQLite tables & 32 migrations (`backend/src/db.js`, `PRAGMA user_version = 32`)
+- [x] All 51 SQLite tables & 33 migrations (`backend/src/db.js`, `PRAGMA user_version = 33`)
 - [x] All 4 PostgreSQL migrations (`whatsapp-tool/apps/api/migrations/0001..0004_*.sql`)
 - [x] All status enums, foreign keys, and SQLite triggers (`keep_carousel_references_with_draft`, `workspace_assignee_no_viewers`, `trg_*_updated`)
 - [x] All client storage namespaces (`localStorage` `sm-*`, `sessionStorage`, IndexedDB `omnisocial-media-v1`, OPFS)
@@ -240,7 +240,7 @@ Status values: `Approved` | `Review` | `Draft` | `Missing` | `Deprecated`
 
 - **Total Discovered Workflows:** **75 / 75 Approved (`0` Missing)** across 16 build-ready tree specifications in `docs/workflows/WORKFLOW-*.md` (11 core/subsystem specs + 5 newly completed specs closing all 12 previously `Missing` rows: `W-04`, `W-25`, `W-26`, `W-27`, `W-47`, `W-48`, `W-50`, `W-51`, `W-52`, `W-63`, `W-71`, `W-75`).
 - **Reality Checker Pass #2 (`omnisocial-v41-r198`, 2026-12-17):** Surfaced and remediated 7 additional cross-stack defects on top of the initial 68-defect pass: DNS-resolution SSRF guard (`ssrf_blocked`) & `onBeforeSend` point-of-no-return hold in `direct-publishers.js`/`scheduler.js`, `duePosts` `opts.tokenKey` recovery, `POST /api/connections/direct` `BEGIN IMMEDIATE` + all 10 platform aliases + multi-workspace ambiguity + impossible calendar-date expiry guard, `POST /api/analytics/refresh` `BEGIN IMMEDIATE`, `/api/analytics/summary` & `app.js` bare-`"@"` rollup parity, and WhatsApp Companion `/audit` integer `limit` + `/ready` resilient `ping().catch(() => false)`.
-- **Zero `Missing` Workflows Remaining:** All 4 views (By Workflow, By Component, By User Journey, By State) are cross-referenced against `PRAGMA user_version = 32` and verified by automated regression suites.
+- **Zero `Missing` Workflows Remaining:** All 4 views (By Workflow, By Component, By User Journey, By State) are cross-referenced against `PRAGMA user_version = 33` and verified by automated regression suites.
 
 ---
 

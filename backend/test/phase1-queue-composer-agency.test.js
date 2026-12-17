@@ -112,8 +112,9 @@ test('Phase 1 Migration #32: upgrades cleanly from v31 with guarded pre-existing
     old.close();
 
     const upgraded = openDb(file);
-    assert.equal(upgraded.prepare('PRAGMA user_version').get().user_version, 32);
-    assert.equal(MIGRATIONS.length, 32);
+    assert.ok(upgraded.prepare('PRAGMA user_version').get().user_version >= 32);
+    assert.equal(upgraded.prepare('PRAGMA user_version').get().user_version, MIGRATIONS.length);
+    assert.ok(MIGRATIONS.length >= 32);
 
     const tables = new Set(
       upgraded.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((r) => r.name)

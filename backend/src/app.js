@@ -17,6 +17,13 @@ const { publishingHoldLookup, karachiNowString, karachiToday, getSchedulerState,
 const { PLATFORM_NAMES, PLATFORM_LIMITS, CREATION_METHODS, normalizePlatformName, validatePlatformMeta } = require('./channels/registry');
 const { createJobStore, VALID_STATES: WORKFLOW_JOB_STATES } = require('./job-store');
 const { loadKey } = require('./crypto-box');
+const { createAgentTrustEngine } = require('./agent-trust');
+const { createMcpEngine } = require('./mcp-core');
+const { registerOAuthProvider } = require('./oauth-provider');
+const { registerPublicApiV1 } = require('./public-api-v1');
+const { createRssFeed, listRssFeeds, updateRssFeed, deleteRssFeed, pollFeedById } = require('./rss-poller');
+const { createWebhook, listWebhooks, updateWebhook, deleteWebhook, testWebhook, listWebhookDeliveries } = require('./webhooks-dispatcher');
+const { createShortLink, listShortLinks, deleteShortLink, getShortLinkStats, recordClickAndResolve } = require('./shortlinks');
 const { registerWhatsAppInbox } = require('./whatsapp-inbox');
 const { registerYouTubeComments } = require('./youtube-comments');
 const { registerCarouselReferences, hasCarouselReferences, CONFLICT: CAROUSEL_CONFLICT } = require('./carousel-references');
@@ -1026,7 +1033,7 @@ function createApp(db, options = {}) {
     const origin = req.headers.origin;
     if (origin && origins.includes(origin)) {
       res.set({ 'Access-Control-Allow-Origin': origin, Vary: 'Origin' });
-      res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, Idempotency-Key');
+      res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, Idempotency-Key, X-Omni-Agent-Sig, X-Omni-Nonce, X-Omni-Agent-Id, X-Omni-Delegation-Chain, Mcp-Session-Id');
       res.set('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
       res.set('Access-Control-Max-Age', '86400');
     }
@@ -1043,7 +1050,11 @@ function createApp(db, options = {}) {
       const wantMethod = String(req.headers['access-control-request-method'] || '').trim().toUpperCase();
       const wantHeaders = String(req.headers['access-control-request-headers'] || '')
         .split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
-      if (wantHeaders.some((h) => !['content-type', 'authorization', 'idempotency-key'].includes(h))) {
+      const allowedCorsHeaders = [
+        'content-type', 'authorization', 'idempotency-key',
+        'x-omni-agent-sig', 'x-omni-nonce', 'x-omni-agent-id', 'x-omni-delegation-chain', 'mcp-session-id',
+      ];
+      if (wantHeaders.some((h) => !allowedCorsHeaders.includes(h))) {
         return res.status(403).json({ error: 'Ye header ijazat wali list mein nahi hai' });
       }
       const pathOnly = (req.path || '').replace(/\/+$/, '') || '/';
@@ -1092,6 +1103,37 @@ function createApp(db, options = {}) {
         [/^\/api\/slots\/find-next$/, ['POST']],
         [/^\/api\/workflow-jobs$/, ['GET']],
         [/^\/api\/workflow-jobs\/dead-letters$/, ['GET']],
+        [/^\/\.well-known\/oauth-(?:authorization-server|protected-resource)$/, ['GET']],
+        [/^\/api\/oauth\/register$/, ['POST']],
+        [/^\/api\/oauth\/authorize$/, ['GET', 'POST']],
+        [/^\/api\/oauth\/(?:token|revoke)$/, ['POST']],
+        [/^\/api\/oauth\/apps$/, ['GET']],
+        [/^\/api\/oauth\/apps\/[^/]+$/, ['DELETE']],
+        [/^\/api\/mcp$/, ['GET', 'POST']],
+        [/^\/api\/mcp\/sse$/, ['GET']],
+        [/^\/api\/mcp\/relays$/, ['GET', 'POST']],
+        [/^\/api\/mcp\/relays\/heartbeat$/, ['POST']],
+        [/^\/api\/mcp\/relays\/[^/]+$/, ['DELETE']],
+        [/^\/api\/api-keys$/, ['GET', 'POST']],
+        [/^\/api\/api-keys\/[^/]+$/, ['DELETE']],
+        [/^\/api\/rss-feeds$/, ['GET', 'POST']],
+        [/^\/api\/rss-feeds\/[^/]+$/, ['PATCH', 'DELETE']],
+        [/^\/api\/rss-feeds\/[^/]+\/poll$/, ['POST']],
+        [/^\/api\/webhooks$/, ['GET', 'POST']],
+        [/^\/api\/webhooks\/[^/]+$/, ['PATCH', 'DELETE']],
+        [/^\/api\/webhooks\/[^/]+\/test$/, ['POST']],
+        [/^\/api\/webhooks\/[^/]+\/deliveries$/, ['GET']],
+        [/^\/api\/short-links$/, ['GET', 'POST']],
+        [/^\/api\/short-links\/[^/]+$/, ['DELETE']],
+        [/^\/api\/short-links\/[^/]+\/stats$/, ['GET']],
+        [/^\/r\/[^/]+$/, ['GET']],
+        [/^\/api\/trust\/agents$/, ['GET', 'POST']],
+        [/^\/api\/trust\/agents\/[^/]+\/(?:rotate|revoke)$/, ['POST']],
+        [/^\/api\/trust\/delegations$/, ['GET', 'POST']],
+        [/^\/api\/trust\/delegations\/verify$/, ['POST']],
+        [/^\/api\/trust\/evidence(?:\/(?:verify|export))?$/, ['GET']],
+        [/^\/api\/trust\/traces$/, ['GET']],
+        [/^\/api\/v1\/.*$/, ['GET', 'POST', 'PATCH', 'DELETE']],
         [/^\/api\/connections\/(?:start|complete)$/, ['POST']],
         [/^\/api\/connections\/[^/]+\/(?:refresh|publishing)$/, ['POST']],
         [/^\/api\/connections\/[^/]+$/, ['DELETE']],
@@ -1134,8 +1176,12 @@ function createApp(db, options = {}) {
     if (!hasBody) return next();
     const ct = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
     if (ct === 'application/json' || /^application\/[a-z0-9.+-]+\+json$/.test(ct)) return next();
+    if (ct === 'application/x-www-form-urlencoded' && /^\/api\/oauth\/(?:token|revoke)$/.test(req.path)) return next();
     return res.status(415).json({ error: 'Data JSON mein bhejo, Content-Type application/json rakho' });
   });
+
+  app.post('/api/oauth/token', express.urlencoded({ extended: false, limit: '64kb' }));
+  app.post('/api/oauth/revoke', express.urlencoded({ extended: false, limit: '64kb' }));
 
   // Issue 66: had backup import (10 MB) ke barabar; tool sync hisso mein bhejta hai
   app.put('/api/posts/:id/carousel-references', express.json({
@@ -4955,15 +5001,468 @@ function createApp(db, options = {}) {
     res.json({ ok: true, workspace_id: ctx.ws.id, ...data });
   });
 
+  const encKey = loadKey(options.encryptionKey, secret);
+
   // Social connections + team workspaces (connect-team.js)
   registerConnectTeam(app, db, {
     requireAuth,
-    key: loadKey(options.encryptionKey, secret),
+    key: encKey,
     fetchImpl: options.fetchImpl,
     lookupImpl: options.lookupImpl,
     wsFactory: options.wsFactory,
     transport: options.transport,
     allowDirectToken: options.allowDirectToken,
+  });
+
+  // =========================================================================
+  // Phase 2: Zero-Trust Identity/Audit, Streamable HTTP MCP, OAuth2 DCR,
+  // Public REST API v1, RSS Poller, Outbound Webhooks, & /r/:slug Shortlinks
+  // =========================================================================
+  let _trustEngine = null;
+  const getTrustEngine = () => {
+    if (!_trustEngine) {
+      _trustEngine = createAgentTrustEngine(db, {
+        encryptionKey: encKey,
+        jwtSecret: secret,
+        now: options.now,
+      });
+    }
+    return _trustEngine;
+  };
+  const trustEngine = new Proxy({}, {
+    get(_target, prop) {
+      const engine = getTrustEngine();
+      const val = engine[prop];
+      return typeof val === 'function' ? val.bind(engine) : val;
+    },
+  });
+  const mcpEngine = createMcpEngine(db, {
+    getTrustEngine,
+    encryptionKey: encKey,
+    jwtSecret: secret,
+    fetchImpl: options.fetchImpl,
+    lookupImpl: options.lookupImpl,
+    now: options.now,
+  });
+  const baseOriginOf = (req) => `${req.protocol || 'http'}://${(typeof req.get === 'function' && req.get('host')) || '127.0.0.1:3000'}`;
+
+  // 7. Trust & Audit REST Routes (/api/trust/*)
+  app.get('/api/trust/agents', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'viewer');
+    if (!ctx) return;
+    const includeRevoked = String(req.query.include_revoked ?? 'true') !== 'false';
+    const agents = trustEngine.listAgentIdentities(ctx.ws.id, { includeRevoked });
+    res.json({ ok: true, workspace_id: ctx.ws.id, agents, total: agents.length });
+  });
+
+  app.post('/api/trust/agents', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'editor');
+    if (!ctx) return;
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    try {
+      const issued = trustEngine.issueAgentIdentity({
+        workspaceId: ctx.ws.id,
+        ownerUserId: req.userId,
+        name: b.name,
+        agentType: b.agent_type || 'mcp_client',
+        scopes: Array.isArray(b.scopes) && b.scopes.length ? b.scopes : ['post.read', 'post.draft', 'post.review'],
+        channelConstraints: Array.isArray(b.channel_constraints) ? b.channel_constraints : [],
+        ttlDays: b.ttl_days !== undefined ? Number(b.ttl_days) : undefined,
+        ttlMinutes: b.ttl_minutes !== undefined ? Number(b.ttl_minutes) : undefined,
+        alg: b.alg || 'Ed25519',
+        serverManaged: Boolean(b.server_managed),
+        autonomousPublishOptIn: Boolean(b.autonomous_publish_opt_in),
+      });
+      res.status(201).json({
+        ok: true,
+        agent: issued.agent,
+        private_key_pem: issued.privateKeyPem,
+        attestation: issued.attestation,
+        trust: issued.agent.trust,
+        warning: issued.privateKeyPem ? 'Store this private key securely; it is shown only once.' : null,
+      });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/trust/agents/:id/rotate', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'admin');
+    if (!ctx) return;
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    try {
+      const rotated = trustEngine.rotateAgentIdentity(ctx.ws.id, req.params.id, {
+        alg: b.alg,
+        ttlDays: b.ttl_days,
+        ttlMinutes: b.ttl_minutes,
+        graceWindowSeconds: b.grace_window_seconds,
+      });
+      res.json({
+        ok: true,
+        agent: rotated.agent,
+        private_key_pem: rotated.privateKeyPem,
+        retired_key_id: rotated.retiredKeyId,
+        retiring_expires_at: rotated.retiringExpiresAt,
+        trust: rotated.agent.trust,
+        warning: rotated.privateKeyPem ? 'Store this rotated private key securely; it is shown only once.' : null,
+      });
+    } catch (err) {
+      res.status(err.message.includes('not found') ? 404 : 400).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/trust/agents/:id/revoke', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'admin');
+    if (!ctx) return;
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    try {
+      const revoked = trustEngine.revokeAgentIdentity(ctx.ws.id, req.params.id, b.reason || 'manual_revocation');
+      const agent = trustEngine.getAgentIdentity(ctx.ws.id, req.params.id);
+      res.json({
+        ok: true,
+        agent,
+        revoked_delegations: revoked.revokedDelegationsCount,
+        revoked_delegation_ids: revoked.revokedDelegationIds,
+        trust: agent ? agent.trust : { score: 0, level: 'NONE' },
+      });
+    } catch (err) {
+      res.status(err.message.includes('not found') ? 404 : 400).json({ error: err.message });
+    }
+  });
+
+  app.get('/api/trust/delegations', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'viewer');
+    if (!ctx) return;
+    const includeRevoked = String(req.query.include_revoked ?? 'true') !== 'false';
+    const delegations = trustEngine.listDelegations(ctx.ws.id, {
+      includeRevoked,
+      agentId: req.query.agent_id ? String(req.query.agent_id) : null,
+    });
+    res.json({ ok: true, workspace_id: ctx.ws.id, delegations, total: delegations.length });
+  });
+
+  app.post('/api/trust/delegations', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'editor');
+    if (!ctx) return;
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    try {
+      const delegation = trustEngine.createDelegationLink({
+        workspaceId: ctx.ws.id,
+        delegatorId: b.delegator_id || `user:${req.userId}`,
+        delegateeId: b.delegatee_id,
+        rootUserId: req.userId,
+        delegatorPrivateKeyPem: b.delegator_private_key_pem || null,
+        scopes: Array.isArray(b.scopes) ? b.scopes : [],
+        channelConstraints: Array.isArray(b.channel_constraints) ? b.channel_constraints : [],
+        parentLinkHash: b.parent_link_hash || null,
+        expiresAt: b.expires_at,
+        alg: b.alg || null,
+      });
+      res.status(201).json({ ok: true, delegation });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/trust/delegations/verify', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'viewer');
+    if (!ctx) return;
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    const chain = Array.isArray(b.chain) && b.chain.length
+      ? b.chain
+      : (Array.isArray(b.delegation_ids) ? b.delegation_ids : []);
+    const verification = trustEngine.verifyDelegationChain(ctx.ws.id, chain);
+    res.json({ ok: true, workspace_id: ctx.ws.id, verification, ...verification });
+  });
+
+  app.get('/api/trust/evidence', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'viewer');
+    if (!ctx) return;
+    const chainScope = `ws:${ctx.ws.id}`;
+    const data = trustEngine.ledger.listRecords(chainScope, {
+      limit: Number(req.query.limit) || 50,
+      offset: Number(req.query.offset) || 0,
+      agentId: req.query.agent_id ? String(req.query.agent_id) : undefined,
+      actionType: req.query.action_type ? String(req.query.action_type) : undefined,
+      traceId: req.query.trace_id ? String(req.query.trace_id) : undefined,
+    });
+    res.json({ ok: true, workspace_id: ctx.ws.id, chain_scope: chainScope, ...data });
+  });
+
+  app.get('/api/trust/evidence/verify', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'viewer');
+    if (!ctx) return;
+    const chainScope = `ws:${ctx.ws.id}`;
+    const report = trustEngine.ledger.verifyChain(chainScope);
+    res.json({
+      ok: true,
+      workspace_id: ctx.ws.id,
+      chain_scope: chainScope,
+      checked: report.checkedCount,
+      broken_at: report.failedAtSeq,
+      ...report,
+    });
+  });
+
+  app.get('/api/trust/evidence/export', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'viewer');
+    if (!ctx) return;
+    const chainScope = `ws:${ctx.ws.id}`;
+    const bundle = trustEngine.ledger.exportComplianceBundle(chainScope);
+    res.set('Content-Disposition', `attachment; filename="omnisocial-evidence-ws${ctx.ws.id}.json"`);
+    res.json(bundle);
+  });
+
+  app.get('/api/trust/traces', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'viewer');
+    if (!ctx) return;
+    const data = trustEngine.listTraceSpans(ctx.ws.id, {
+      limit: Number(req.query.limit) || 50,
+      offset: Number(req.query.offset) || 0,
+      traceId: req.query.trace_id ? String(req.query.trace_id) : null,
+      agentId: req.query.agent_id ? String(req.query.agent_id) : null,
+    });
+    res.json({ ok: true, workspace_id: ctx.ws.id, traces: data.spans, spans: data.spans, total: data.total });
+  });
+
+  // 8. RSS Auto-Post Feeds CRUD + Poll Now (/api/rss-feeds)
+  app.get('/api/rss-feeds', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'viewer');
+    if (!ctx) return;
+    const feeds = listRssFeeds(db, ctx.ws.id);
+    res.json({ ok: true, workspace_id: ctx.ws.id, feeds, total: feeds.length });
+  });
+
+  app.post('/api/rss-feeds', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'editor');
+    if (!ctx) return;
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    try {
+      const feed = createRssFeed(db, {
+        workspaceId: ctx.ws.id,
+        userId: req.userId,
+        name: b.name,
+        url: b.url,
+        channelKeys: b.channel_keys,
+        mode: b.mode || 'template',
+        template: b.template,
+        targetStatus: b.target_status || 'draft',
+        pollIntervalMinutes: b.poll_interval_minutes !== undefined ? Number(b.poll_interval_minutes) : 60,
+        enabled: b.enabled !== false,
+      });
+      res.status(201).json({ ok: true, feed });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.patch('/api/rss-feeds/:id', requireAuth, (req, res) => {
+    const row = db.prepare('SELECT id, workspace_id FROM rss_feeds WHERE id = ?').get(req.params.id);
+    if (!row) return res.status(404).json({ error: 'RSS feed not found.' });
+    const role = memberRole(db, row.workspace_id, req.userId);
+    if (!role || ROLE_RANK_APP[role] < ROLE_RANK_APP.editor) {
+      return res.status(403).json({ error: 'Editor, admin, or owner permission required.' });
+    }
+    try {
+      const feed = updateRssFeed(db, row.id, req.body || {});
+      res.json({ ok: true, feed });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.delete('/api/rss-feeds/:id', requireAuth, (req, res) => {
+    const row = db.prepare('SELECT id, workspace_id FROM rss_feeds WHERE id = ?').get(req.params.id);
+    if (!row) return res.status(404).json({ error: 'RSS feed not found.' });
+    const role = memberRole(db, row.workspace_id, req.userId);
+    if (!role || ROLE_RANK_APP[role] < ROLE_RANK_APP.editor) {
+      return res.status(403).json({ error: 'Editor, admin, or owner permission required.' });
+    }
+    deleteRssFeed(db, row.id);
+    res.json({ ok: true, deleted: true, id: row.id });
+  });
+
+  app.post('/api/rss-feeds/:id/poll', requireAuth, asyncRoute(async (req, res) => {
+    const row = db.prepare('SELECT id, workspace_id FROM rss_feeds WHERE id = ?').get(req.params.id);
+    if (!row) return res.status(404).json({ error: 'RSS feed not found.' });
+    const role = memberRole(db, row.workspace_id, req.userId);
+    if (!role || ROLE_RANK_APP[role] < ROLE_RANK_APP.editor) {
+      return res.status(403).json({ error: 'Editor, admin, or owner permission required.' });
+    }
+    const result = await pollFeedById(db, row.id, { fetchImpl: options.fetchImpl, lookupImpl: options.lookupImpl });
+    res.json(result);
+  }));
+
+  // 9. Outbound Webhooks CRUD + Test + Deliveries (/api/webhooks)
+  app.get('/api/webhooks', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'viewer');
+    if (!ctx) return;
+    const webhooks = listWebhooks(db, ctx.ws.id);
+    res.json({ ok: true, workspace_id: ctx.ws.id, webhooks, total: webhooks.length });
+  });
+
+  app.post('/api/webhooks', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'admin');
+    if (!ctx) return;
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    try {
+      const created = createWebhook(db, {
+        workspaceId: ctx.ws.id,
+        name: b.name,
+        url: b.url,
+        events: b.events,
+        enabled: b.enabled !== false,
+        encryptionKey: encKey,
+      });
+      res.status(201).json({
+        ok: true,
+        webhook: created.webhook,
+        signing_secret: created.signing_secret,
+        warning: 'Store this signing secret now; it will not be shown again.',
+      });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.patch('/api/webhooks/:id', requireAuth, (req, res) => {
+    const row = db.prepare('SELECT id, workspace_id FROM webhooks WHERE id = ?').get(req.params.id);
+    if (!row) return res.status(404).json({ error: 'Webhook not found.' });
+    const role = memberRole(db, row.workspace_id, req.userId);
+    if (!role || ROLE_RANK_APP[role] < ROLE_RANK_APP.admin) {
+      return res.status(403).json({ error: 'Admin or owner permission required.' });
+    }
+    try {
+      const webhook = updateWebhook(db, row.id, req.body || {});
+      res.json({ ok: true, webhook });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.delete('/api/webhooks/:id', requireAuth, (req, res) => {
+    const row = db.prepare('SELECT id, workspace_id FROM webhooks WHERE id = ?').get(req.params.id);
+    if (!row) return res.status(404).json({ error: 'Webhook not found.' });
+    const role = memberRole(db, row.workspace_id, req.userId);
+    if (!role || ROLE_RANK_APP[role] < ROLE_RANK_APP.admin) {
+      return res.status(403).json({ error: 'Admin or owner permission required.' });
+    }
+    deleteWebhook(db, row.id);
+    res.json({ ok: true, deleted: true, id: row.id });
+  });
+
+  app.post('/api/webhooks/:id/test', requireAuth, asyncRoute(async (req, res) => {
+    const row = db.prepare('SELECT id, workspace_id FROM webhooks WHERE id = ?').get(req.params.id);
+    if (!row) return res.status(404).json({ error: 'Webhook not found.' });
+    const role = memberRole(db, row.workspace_id, req.userId);
+    if (!role || ROLE_RANK_APP[role] < ROLE_RANK_APP.admin) {
+      return res.status(403).json({ error: 'Admin or owner permission required.' });
+    }
+    const delivery = await testWebhook(db, row.id, {
+      encryptionKey: encKey,
+      fetchImpl: options.fetchImpl,
+      lookupImpl: options.lookupImpl,
+    });
+    res.json({ ok: true, delivery });
+  }));
+
+  app.get('/api/webhooks/:id/deliveries', requireAuth, (req, res) => {
+    const row = db.prepare('SELECT id, workspace_id FROM webhooks WHERE id = ?').get(req.params.id);
+    if (!row) return res.status(404).json({ error: 'Webhook not found.' });
+    const role = memberRole(db, row.workspace_id, req.userId);
+    if (!role) return res.status(403).json({ error: 'Workspace membership required.' });
+    const data = listWebhookDeliveries(db, row.id, {
+      limit: Number(req.query.limit) || 50,
+      offset: Number(req.query.offset) || 0,
+    });
+    res.json({ ok: true, webhook_id: row.id, ...data });
+  });
+
+  // 10. Shortlinks CRUD + Stats + Public /r/:slug Redirector (/api/short-links, /r/:slug)
+  app.get('/api/short-links', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'viewer');
+    if (!ctx) return;
+    const data = listShortLinks(db, ctx.ws.id, {
+      baseOrigin: baseOriginOf(req),
+      limit: Number(req.query.limit) || 100,
+      offset: Number(req.query.offset) || 0,
+    });
+    res.json({ ok: true, workspace_id: ctx.ws.id, ...data });
+  });
+
+  app.post('/api/short-links', requireAuth, asyncRoute(async (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'editor');
+    if (!ctx) return;
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    try {
+      const shortLink = await createShortLink(db, {
+        workspaceId: ctx.ws.id,
+        postId: Number.isInteger(b.post_id) ? b.post_id : null,
+        targetUrl: b.target_url,
+        slug: b.slug || null,
+        provider: b.provider || 'local',
+        providerApiKey: b.provider_api_key || null,
+        domain: b.domain || null,
+        baseOrigin: baseOriginOf(req),
+        fetchImpl: options.fetchImpl,
+        lookupImpl: options.lookupImpl,
+      });
+      res.status(201).json({ ok: true, short_link: shortLink });
+    } catch (err) {
+      res.status(err.status || 400).json({ error: err.message });
+    }
+  }));
+
+  app.delete('/api/short-links/:id', requireAuth, (req, res) => {
+    const row = db.prepare('SELECT id, workspace_id FROM short_links WHERE id = ?').get(req.params.id);
+    if (!row) return res.status(404).json({ error: 'Shortlink not found.' });
+    const role = memberRole(db, row.workspace_id, req.userId);
+    if (!role || ROLE_RANK_APP[role] < ROLE_RANK_APP.editor) {
+      return res.status(403).json({ error: 'Editor, admin, or owner permission required.' });
+    }
+    deleteShortLink(db, row.id);
+    res.json({ ok: true, deleted: true, id: row.id });
+  });
+
+  app.get('/api/short-links/:id/stats', requireAuth, (req, res) => {
+    const row = db.prepare('SELECT id, workspace_id FROM short_links WHERE id = ?').get(req.params.id);
+    if (!row) return res.status(404).json({ error: 'Shortlink not found.' });
+    const role = memberRole(db, row.workspace_id, req.userId);
+    if (!role) return res.status(403).json({ error: 'Workspace membership required.' });
+    const stats = getShortLinkStats(db, row.id, { baseOrigin: baseOriginOf(req) });
+    res.json({ ok: true, ...stats });
+  });
+
+  app.get('/r/:slug', (req, res) => {
+    const resolved = recordClickAndResolve(db, req.params.slug, {
+      referrer: req.headers.referer || req.headers.referrer || '',
+      userAgent: req.headers['user-agent'] || '',
+      country: req.headers['cf-ipcountry'] || req.headers['x-country-code'] || '',
+    });
+    if (!resolved) return res.status(404).json({ error: 'Shortlink not found.' });
+    res.set('Cache-Control', 'no-store');
+    res.set('Referrer-Policy', 'no-referrer');
+    return res.redirect(302, resolved.target_url);
+  });
+
+  // 11. OAuth2 Provider + RFC 7591 DCR + MCP Relays
+  registerOAuthProvider(app, db, {
+    requireAuth,
+    resolveWorkspaceFor,
+    encryptionKey: encKey,
+    trustEngine,
+  });
+
+  // 12. Scoped API Keys + Streamable HTTP MCP (/api/mcp) + 36-Endpoint Public API v1 (/api/v1/*)
+  registerPublicApiV1(app, db, {
+    requireAuth,
+    resolveWorkspaceFor,
+    jwtSecret: secret,
+    encryptionKey: encKey,
+    trustEngine,
+    mcpEngine,
+    fetchImpl: options.fetchImpl,
+    lookupImpl: options.lookupImpl,
   });
 
   // Cycle 36 (885): maloom rasta ghalat method se aye to 404 ki
