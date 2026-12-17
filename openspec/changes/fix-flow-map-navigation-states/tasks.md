@@ -5,10 +5,10 @@
 - [x] 1.4 Author and strictly validate `openspec/changes/fix-flow-map-navigation-states/`
 
 ## 2. Chunk 2 — Navigation Spine, Accounts/Connections Polish & Chrome Deduplication
-- [ ] 2.1 Remove `#overview-growth-card` nav-clone from Overview (`campaigns-ai.js`) (`V-20`)
-- [ ] 2.2 Clean up unused legacy keys in `app.js` `ACTIONS` registry (`V-19`) and duplicate chrome triggers (`V-03`..`V-06`) without breaking locked tests or IDs
-- [ ] 2.3 Surface inline provider connection summary & direct actions in `#s-accounts` while keeping `#connect` compatibility intact (`V-11`)
-- [ ] 2.4 Verify `npm test`, `workflow-gate --fast`, `qa_approved_identity.py`, and commit Chunk 2
+- [x] 2.1 Remove `#overview-growth-card` nav-clone from Overview (`campaigns-ai.js`) (`V-20`)
+- [x] 2.2 Clean up unused legacy keys in `app.js` `ACTIONS` registry (`V-19`) and duplicate chrome triggers (`V-03`..`V-06`) without breaking locked tests or IDs
+- [x] 2.3 Surface inline provider connection summary & direct actions in `#s-accounts` while keeping `#connect` compatibility intact (`V-11`)
+- [x] 2.4 Verify `npm test`, `workflow-gate --fast`, `qa_approved_identity.py`, and commit Chunk 2
 
 ## 3. Chunk 3 — One-Job-Per-Screen Cleanup
 - [ ] 3.1 Consolidate Compose UTM builder (`V-02`) and clean duplicate Compose/Library/Analytics jumps (`V-14`, `V-17`) safely within existing contract tests

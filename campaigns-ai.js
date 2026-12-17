@@ -1967,48 +1967,8 @@
   }
 
   function refreshOverviewGrowth() {
-    const grid = document.querySelector("#s-dashboard .overview-grid");
-    if (!grid) return;
-    let card = $("overview-growth-card");
-    if (!card) {
-      card = document.createElement("section");
-      card.id = "overview-growth-card";
-      card.className = "workspace-surface workspace-rollup";
-      card.setAttribute("aria-labelledby", "overview-growth-title");
-      card.innerHTML = `
-        <div class="workspace-surface-head">
-          <div><h2 id="overview-growth-title">Growth &amp; audience workspace</h2><p>Jump into contacts, competitor benchmarks, sites, campaigns, or WhatsApp</p></div>
-        </div>
-        <div class="overview-growth-grid" id="overview-growth-grid"></div>
-      `;
-      card.addEventListener("click", e => {
-        const btn = e.target.closest("[data-growth-open]");
-        if (btn && typeof openSection === "function") openSection(btn.dataset.growthOpen);
-      });
-      grid.appendChild(card);
-    }
-    const readArr = k => { try { const v = JSON.parse(localStorage.getItem(k) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
-    const crm = readArr("sm-contacts");
-    const comps = readArr("sm-competitors");
-    const sites = readArr("sm-sites");
-    const siteLeads = sites.reduce((sum, p) => sum + (Array.isArray(p.pages) ? p.pages.reduce((s, pg) => s + (Number(pg.leads) || 0), 0) : 0), 0);
-    const camps = readArr(CAMP_KEY);
-    const pendingCamps = camps.filter(c => c.status === "pending_approval").length;
-    const waThreads = readArr("sm-wa-local-threads");
-
-    const tiles = [
-      { sec: "contacts", title: "Contacts CRM", meta: crm.length ? `${crm.length} contact${crm.length === 1 ? "" : "s"}` : "No contacts yet" },
-      { sec: "competitors", title: "Competitors", meta: comps.length ? `${comps.length} tracked` : "Review benchmarks" },
-      { sec: "sites", title: "Sites & Funnels", meta: `${sites.length} project${sites.length === 1 ? "" : "s"} · ${siteLeads} lead test${siteLeads === 1 ? "" : "s"}` },
-      { sec: "campaigns", title: "Campaigns & AI", meta: pendingCamps ? `${pendingCamps} waiting for approval` : (camps.length ? `${camps.length} campaign${camps.length === 1 ? "" : "s"}` : "Draft ads & DM flows") },
-      { sec: "whatsapp", title: "WhatsApp Inbox", meta: waThreads.length ? `${waThreads.length} local thread${waThreads.length === 1 ? "" : "s"}` : "Open shared inbox" }
-    ];
-    const mountEl = $("overview-growth-grid");
-    if (mountEl) {
-      mountEl.innerHTML = tiles.map(t =>
-        `<button type="button" class="overview-growth-tile" data-growth-open="${t.sec}"><strong>${escH(t.title)}</strong><span>${escH(t.meta)}</span></button>`
-      ).join("");
-    }
+    // FLOW-MAP V-20: Overview stays focused on daily work; do not clone sidebar nav tiles into Overview.
+    $("overview-growth-card")?.remove();
   }
 
   function updateNavAndOverview() {
