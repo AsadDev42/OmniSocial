@@ -35,3 +35,16 @@ Official evidence: [plans](https://buffer.com/pricing), [channel matrix](https:/
 - Bluesky: publish/Insights/Community, no basic Sent metrics in the table. Substack: Notes with analytics, no Community. Start Page is retiring; exclude it from new-user parity totals.
 
 Evidence completed for this declared public scope; competitor paid/signed-in features and provider receipts remain untested. See gaps in blueprint chunks 14–27. This is a documentation chunk only.
+
+## Chunk 02 — Typefully
+
+Official sources: [Typefully source 1](https://support.typefully.com/en/articles/8728077-what-and-where-can-i-publish-with-typefully), [Typefully source 2](https://support.typefully.com/en/articles/13128440-typefully-mcp-server), [Typefully source 3](https://support.typefully.com/en/articles/16213506-planned-posts), [Typefully source 4](https://support.typefully.com/en/articles/8717333-collaborating-in-teams). Scope: documented operations and named account/role limits only; no paid-account or live-provider proof.
+
+| Operation | What the competitor documents | OmniSocial baseline and acceptance check |
+|---|---|---|
+| 02.1 Destinations | X, LinkedIn profile/Page, Threads, Bluesky, Mastodon, Substack Notes; publish surfaces differ from MCP | Catalog lacks Substack Notes. Test one allowed payload and manual fallback, not newsletter publishing. |
+| 02.2 Planned vs scheduled | Date on a draft without permission to send, with expiry/unschedule behavior | Queue and draft exist; test dated draft never auto-promotes while calendar or date changes. |
+| 02.3 Advanced editor | Nested/thread pieces, preview, poll/LinkedIn PDF, per-platform variation, alt text, delayed quote | Preserve exact piece order, media alt text and local variants across save/reload; delay follows parent revision/time where supported. |
+| 02.4 Collaboration | Social Sets, read/write/publish/admin roles, shared drafts, comments/mentions, ownership transfer | Team system differs; require consented transfer with drafts/schedule/analytics, close prior access and suppress publishing until safe. |
+| 02.5 API/MCP and notification | Scoped drafts/posts/assets/sets and lifecycle actions, Slack and assistant setup | Verify complete analyst/drafter/reviewer role actions; Substack parity not inferred, no writes on read-only credentials. |
+| 02.6 Analytics and writing | X-centric analytics, AI style/rewrites and downloadable data | Require provenance, date/owner binding, export match, clear disabled provider states. |
