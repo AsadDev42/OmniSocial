@@ -10,7 +10,22 @@ import { Router } from "express";
 import type { WhatsAppAdapter } from "./whatsapp.adapter";
 import type { InboxService } from "../inbox/inbox.service";
 
-export function whatsappRouter(adapter: WhatsAppAdapter, inbox?: InboxService, isProduction = false): Router {
+export interface WhatsappRouterOptions {
+  /**
+   * When true, POST /webhooks/whatsapp persists + deduplicates inbound messages
+   * synchronously before answering 200 OK, and dispatches slow checkout/AI/media
+   * automation hooks asynchronously so Meta never hits its 5s webhook timeout.
+   * Defaults to true in production or whenever the live cloud-api adapter is active.
+   */
+  asyncProcessing?: boolean;
+}
+
+export function whatsappRouter(
+  adapter: WhatsAppAdapter,
+  inbox?: InboxService,
+  isProduction = false,
+  options?: WhatsappRouterOptions,
+): Router {
   const router = Router();
 
   router.get("/webhooks/whatsapp", (req, res) => {
@@ -38,15 +53,16 @@ export function whatsappRouter(adapter: WhatsAppAdapter, inbox?: InboxService, i
     try {
       const messages = adapter.parseInbound(req.body);
       const statuses = adapter.parseStatuses(req.body);
+      const deferHook = options?.asyncProcessing ?? (isProduction || adapter.name === "cloud-api");
       if (inbox) {
-        for (const event of messages) await inbox.handleInbound(event);
+        for (const event of messages) await inbox.handleInbound(event, { deferHook });
         for (const event of statuses) await inbox.handleStatus(event);
       } else {
         console.log(
           `[whatsapp:${adapter.name}] webhook received, ${messages.length} message(s), ${statuses.length} status update(s) (no inbox wired)`,
         );
       }
-      res.status(200).json({ received: true });
+      res.status(200).json({ received: true, ...(deferHook && messages.length > 0 ? { async: true } : {}) });
     } catch (err) {
       console.error(`[whatsapp:${adapter.name}] webhook processing failed`, err);
       res.status(500).json({ error: { code: "internal", message: "Webhook processing failed" } });

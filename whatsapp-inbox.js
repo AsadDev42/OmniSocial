@@ -250,7 +250,7 @@
   let threadMetaMap = {};
   let loadedThread = null;
   const pendingNotes = new Map(), noteRetries = new Map();
-  const pendingReplies = new Set();
+  const pendingReplies = new Set(), replyRetries = new Map();
   let cswTimer = 0;
   const messagesCache = new Map();
 
@@ -915,6 +915,7 @@
     epoch++;
     localMode = false;
     noteRetries.clear();
+    replyRetries.clear();
     pendingNotes.clear();
     triageFilter = "all";
     searchQuery = "";
@@ -1711,14 +1712,28 @@
     sendButton.disabled = true;
     sendButton.textContent = "Sending…";
     const sentTemplate = tplSel.value;
+    let retry = replyRetries.get(path);
+    if (!retry || retry.body !== body || retry.mode !== mode || retry.templateName !== sentTemplate) {
+      const requestId = globalThis.crypto?.randomUUID
+        ? crypto.randomUUID()
+        : ("reply-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10));
+      retry = { body, mode, templateName: sentTemplate, requestId };
+      if (!replyRetries.has(path) && replyRetries.size >= 32) replyRetries.delete(replyRetries.keys().next().value);
+      replyRetries.set(path, retry);
+    }
+    const { requestId } = retry;
     try {
       const receipt = await beFetch(path + "/reply", {
-        method: "POST", body: JSON.stringify({ body, mode, templateName: sentTemplate })
+        method: "POST",
+        headers: { "Idempotency-Key": requestId },
+        body: JSON.stringify({ body, mode, templateName: sentTemplate, requestId })
       });
+      const receiptOk = receipt?.conversationId === row.id && receipt.mode === mode &&
+          typeof receipt.dryRun === "boolean" && (receipt.dryRun ||
+          ["queued", "accepted", "sent", "delivered", "read"].includes(receipt.status));
+      if (receiptOk) replyRetries.delete(path);
       if (opened !== loadedThread || !currentThread(row)) return;
-      if (receipt?.conversationId !== row.id || receipt.mode !== mode ||
-          typeof receipt.dryRun !== "boolean" || (!receipt.dryRun &&
-          !["queued", "accepted", "sent", "delivered", "read"].includes(receipt.status))) {
+      if (!receiptOk) {
         notify("Reply not confirmed. Refresh the conversation before trying again.");
         return;
       }
@@ -1739,6 +1754,7 @@
         notify(receipt.dryRun ? "Test reply recorded. No WhatsApp message was sent." : receipts[receipt.status]);
       }
     } catch (e) {
+      if (e?.status === 409) replyRetries.delete(path);
       if (opened === loadedThread && authorized(opened.auth)) {
         notify(e?.message || "Reply not confirmed. Refresh the conversation before trying again.");
       }

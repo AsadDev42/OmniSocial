@@ -78,6 +78,11 @@ export interface AppConfig {
     mediaMaxBytes: number;
     /** Milliseconds graceful shutdown waits for in-flight work. */
     shutdownTimeoutMs: number;
+    /**
+     * Override async post-persistence webhook dispatch (WEBHOOK_ASYNC_PROCESSING).
+     * Undefined defaults to true in production or when the live Cloud API adapter is active.
+     */
+    webhookAsyncProcessing?: boolean;
   };
 }
 
@@ -142,6 +147,12 @@ export function loadConfig(): AppConfig {
       // 16 MB) with headroom, while stopping absurd downloads.
       mediaMaxBytes: Number(read("MEDIA_MAX_BYTES", "26214400")),
       shutdownTimeoutMs: Number(read("SHUTDOWN_TIMEOUT_MS", "10000")),
+      webhookAsyncProcessing: (() => {
+        const raw = read("WEBHOOK_ASYNC_PROCESSING").trim().toLowerCase();
+        if (raw === "true" || raw === "1") return true;
+        if (raw === "false" || raw === "0") return false;
+        return undefined;
+      })(),
     },
   };
 }

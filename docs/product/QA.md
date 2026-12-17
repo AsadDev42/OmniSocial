@@ -1,5 +1,11 @@
 # Product and technical QA
 
+## Dec 17 — Remaining Deferred Findings Remediation: RC-6 & RC-10 (`omnisocial-v41-r199`)
+
+- **Gate verdict:** **PASS** — closed the final 2 deferred High workflow findings (`RC-6` explicit `POST /api/queue/:postId/resolve-hold` operator hold resolution; `RC-10` end-to-end WhatsApp reply `Idempotency-Key` deduplication and non-blocking `POST /webhooks/whatsapp` post-persistence async dispatch with graceful shutdown drain) and synced `docs/workflows/DISCOVERY-AUDIT.md`, `REGISTRY.md`, `WORKFLOW-scheduled-publishing.md`, `WORKFLOW-whatsapp-shared-inbox-and-companion.md`, `sw.js`, and `technical-architecture.drawio` (`r199`).
+- **Disk verification:** `npm test --prefix backend` (**`626/626`** passed, `0` failed, including `WF-RC6` & `WF-RC10`); `whatsapp-tool` (`npm run build -w @wat/shared && npm run typecheck && npm test`: **`0` TypeScript errors**, **`231/231`** Vitest tests passed across `17/17` files including `WF-RC10A` & `WF-RC10B`); `npm run smoke -w @wat/api` (**PASS**); `npm run smoke:carousel-release --prefix backend` (**PASS**); `node scripts/workflow-gate.mjs --ci` (**`6/6`** passed; `23` JS/MJS parsed, `15` HTML pages clean, `index.html = 69,639 / 70,000` LF bytes, `87` SW assets, `3` Draw.io XML valid, `13` frozen identity assets, `163/163` OpenSpec strict).
+- **Protected surfaces & boundaries:** Approved logos/favicons, Calendar layout, `website/pricing.html` `#pricing.plans`, white-first `shadcn/ui` tokens, `index.html`, and Voice & Audio hold policy remain untouched. Live Meta Cloud API webhooks, hosted Postgres/Node deployments, and physical Safari/iOS devices remain separate staging/production gates.
+
 ## Dec 17 — 3-Pillar Independent Audit (GIS QA, Model QA Pass #2 & Workflow Architect 75/75, `omnisocial-v41-r198`)
 
 - **Gate verdict:** **PASS** — full consolidated report in [`QA-TRIFECTA-AUDIT-2026-12-17.md`](QA-TRIFECTA-AUDIT-2026-12-17.md). Closed `2` Critical, `7` High, `2` Major, and `2` Medium findings across GIS schema/CRS/diagrams, AI grounding/OCR/payment replay/analytics parity, and Direct Publisher SSRF/scheduler/ops workflows; reduced Workflow Registry `Missing` count from **`12` → `0` (`75/75` Approved)**.

@@ -1947,5 +1947,5 @@ module.exports = {
   queueDetailInEnglish, publishingHoldLookup, duePosts, effectiveText, publishPost, publishDirectConnectionPost, runOnce, startScheduler,
   processWorkflowJobs, enqueuePostPublishWorkflowJobs, findNextOpenSlot, localWallToUtcDate, addDaysToIsoDate,
   karachiNowString, karachiToday, recoverStuckQueued, parsePublishResponse, publishGuard, getSchedulerState, VERIFY_DELIVERY_PREFIX, needsDeliveryVerification,
-  POST_TIMEZONES, IANA_TIMEZONES, normalizeTimeZone, isValidTimeZone, zonedToday, postDueKarachi, bulkpublishPlatform, directPublishPlatform, BULKPUBLISH_PLATFORMS,
+  POST_TIMEZONES, IANA_TIMEZONES, normalizeTimeZone, isValidTimeZone, zonedToday, postDueKarachi, bulkpublishPlatform, directPublishPlatform, BULKPUBLISH_PLATFORMS, STUCK_QUEUED_MINUTES,
 };

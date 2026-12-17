@@ -92,7 +92,7 @@ Maps the end-to-end two-service WhatsApp messaging architecture: OmniSocial fron
 | RC-7 | `CheckoutFlowService.handleConfirm` lacked per-conversation `KeyedLock`; `WhatsAppCatalogService.resync` lacked catalog-switch pin & pagination host check | Medium | Step 4 | Added `KeyedLock`, catalog-ID pin & strict Meta URL guard |
 | RC-8 | `whatsapp-inbox.js` overwrote fresh `data.meta.humanTakeover` with stale `row.botMuted` and skipped transcript refresh if user started typing next reply | Medium | Step 5 | Fixed in `whatsapp-inbox.js` |
 | RC-9 | `createRateLimiter` Map unbounded; `auth.routes.ts` / `inbox.routes.ts` threw `500` on non-string body fields | Medium / Low | Step 4 | Bounded Map + `typeof === 'string'` 400 validation |
-| RC-10 | `POST /webhooks/whatsapp` runs AI/media pipeline synchronously before 200 ACK; `POST .../reply` lacks idempotency key | High | Future / Open Questions | Tracked in Executive Summary Recommendations |
+| RC-10 | `POST /webhooks/whatsapp` ran AI/media pipeline synchronously before 200 ACK; `POST .../reply` lacked an idempotency key | High | Steps 1–2 / 5 | **Fixed** via end-to-end `Idempotency-Key` deduplication (frontend `replyRetries` -> `backend/src/whatsapp-inbox.js` -> Companion `omni-inbox.routes.ts` `KeyedLock` + bounded TTL cache + `409` conflict guard) and post-persistence async webhook hook dispatch (`InboxService.handleInbound({ deferHook })` + per-conversation `KeyedLock` + `drainPendingHooks()` on shutdown) + tests `WF-RC10`, `WF-RC10A`, `WF-RC10B` |
 
 ---
 
@@ -105,3 +105,5 @@ Maps the end-to-end two-service WhatsApp messaging architecture: OmniSocial fron
 | TC-04: Concurrent `"CONFIRM"` checkout | Two parallel `"CONFIRM"` intents on same conversation | Serialized by `KeyedLock`; exactly 1 order created |
 | TC-05: Pre-companion `THREAD_META_LIMIT` check | Workspace at 5,000 meta rows calls `POST .../takeover` on thread 5,001 | Returns `409` BEFORE calling companion (`fetchImpl` called 0 times) |
 | TC-06: Non-string login/inbox body | `POST /auth/login` with `{ email: 123 }` | Returns `400`, not `500` |
+| TC-07: Reply idempotency replay & conflict (`RC-10A`) | Sequential & concurrent retries on `POST .../reply` with same `Idempotency-Key`, plus same key with different text | Exactly 1 outbound send (`201` then `200 idempotentReplay:true`, identical message ID, no duplicate audit); mismatched payload returns `409` |
+| TC-08: Fast-ACK non-blocking webhook (`RC-10B`) | `POST /webhooks/whatsapp` with slow AI/media hook in production / Cloud API / async mode | Inbound message persisted synchronously before immediate `200 { received: true, async: true }`; deferred hooks serialize per conversation via `KeyedLock`, re-check `botMuted`, and drain cleanly on shutdown |

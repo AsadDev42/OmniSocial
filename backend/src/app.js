@@ -13,7 +13,7 @@ const {normalizeHandle, normalizeSearchText} = require('./db');
 const {MAX_PPTX_ROWS, PPTX_TYPE, powerpointReport} = require('./analytics-powerpoint');
 const {MAX_XLSX_ROWS, XLSX_TYPE, excelReport} = require('./analytics-excel');
 const { hashPasswordAsync, verifyPasswordAsync, signToken, verifyToken, dummyHash } = require('./auth');
-const { publishingHoldLookup, karachiNowString, karachiToday, getSchedulerState, POST_TIMEZONES, normalizeTimeZone, zonedToday, postDueKarachi, effectiveText, VERIFY_DELIVERY_PREFIX, needsDeliveryVerification, queueDetailInEnglish, findNextOpenSlot, addDaysToIsoDate } = require('./scheduler'); // Cycle 15 (399/409)
+const { publishingHoldLookup, karachiNowString, karachiToday, getSchedulerState, POST_TIMEZONES, normalizeTimeZone, zonedToday, postDueKarachi, effectiveText, VERIFY_DELIVERY_PREFIX, needsDeliveryVerification, queueDetailInEnglish, findNextOpenSlot, addDaysToIsoDate, STUCK_QUEUED_MINUTES } = require('./scheduler'); // Cycle 15 (399/409)
 const { PLATFORM_NAMES, PLATFORM_LIMITS, CREATION_METHODS, normalizePlatformName, validatePlatformMeta } = require('./channels/registry');
 const { createJobStore, VALID_STATES: WORKFLOW_JOB_STATES } = require('./job-store');
 const { loadKey } = require('./crypto-box');
@@ -3323,22 +3323,25 @@ function createApp(db, options = {}) {
       channel_holds.push({ post_id: id, reason, ...slot });
     }
     const rows = db.prepare(
-      `SELECT q.*, p.platform, p.account, p.workspace_id, p.status AS post_status, p.date, p.time, p.timezone,
+      `SELECT q.*, (q.state = 'failed' OR q.created_at <= datetime('now', '-${STUCK_QUEUED_MINUTES} minutes')) AS hold_settled,
+         p.platform, p.account, p.workspace_id, p.status AS post_status, p.date, p.time, p.timezone,
          p.post_type, p.media, p.text AS text, p.variants AS variants FROM publish_queue q JOIN posts p ON p.id = q.post_id
        WHERE ${where} ORDER BY q.id DESC LIMIT ? OFFSET ?`
     ).all(...args, limit, offset)
       .map((r) => {
         const verification_required = ['queued','failed'].includes(r.state) && needsDeliveryVerification(r.detail);
+        const canManageQueue = !r.workspace_id || ['owner','admin'].includes(memberRole(db, r.workspace_id, req.userId));
+        const can_resolve_hold = verification_required && Boolean(r.hold_settled) && canManageQueue;
         let can_retry = false;
         if (r.state === 'failed' && r.post_status === 'ready' && !held.has(r.post_id)
             && !automatedDeliveryIssue(r)
-            && (!r.workspace_id || ['owner','admin'].includes(memberRole(db, r.workspace_id, req.userId)))) {
+            && canManageQueue) {
           const attempt = retryAttempts(db, { ...r, id:r.post_id });
           can_retry = attempt.latest?.id === r.id && !attempt.queued && !attempt.alreadyPublished;
         }
         const eff = effectiveText(r);
-        const { variants, date, time, timezone, post_type, media, ...rest } = r;
-        return { ...rest, detail: queueDetailInEnglish(r.detail), verification_required, can_retry, text: sliceGraphemes(eff, 280), text_length: graphemeCount(eff) };
+        const { variants, date, time, timezone, post_type, media, hold_settled, ...rest } = r;
+        return { ...rest, detail: queueDetailInEnglish(r.detail), verification_required, can_resolve_hold, can_retry, text: sliceGraphemes(eff, 280), text_length: graphemeCount(eff) };
       });
     res.json({ queue: rows, total, limit, offset, delivery_holds, channel_holds });
   });
@@ -3400,6 +3403,161 @@ function createApp(db, options = {}) {
         : Number(info.changes) ? 'Post dobara publish line mein lag gayi'
         : cp ? 'Ye post copy-paste mein hai. Account connect ya masla hal hotay hi khud publish line mein aa jayegi, edit ki zaroorat nahi'
         : 'Is post ki koi fail entry nahi thi, waqt anay par scheduler khud uthayega' });
+  });
+
+  // RC-6: Explicit operator resolution for delivery-verification-required holds.
+  // Never guesses delivery outcome: operator confirms whether the post went live
+  // on the destination platform (confirmed_published) or did not (confirmed_not_published).
+  app.post('/api/queue/:postId/resolve-hold', requireAuth, (req, res) => {
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unsupported query parameter.' });
+    if (unknownBody(req.body, ['resolution', 'note', 'provider_post_url'])) {
+      return res.status(400).json({ error: 'Unsupported field in hold resolution request.' });
+    }
+    const resolution = req.body?.resolution;
+    if (resolution !== 'confirmed_published' && resolution !== 'confirmed_not_published') {
+      return res.status(400).json({ error: 'Choose confirmed_published or confirmed_not_published.' });
+    }
+    let note = '';
+    if (req.body.note !== undefined) {
+      if (typeof req.body.note !== 'string') return res.status(400).json({ error: 'Note must be a string.' });
+      note = req.body.note.replace(/\r?\n+/g, ' ').trim();
+      if (note && (graphemeCount(note) > 500 || badChars(note))) {
+        return res.status(400).json({ error: 'Use a clean note of 500 characters or fewer.' });
+      }
+    }
+    let providerPostUrl = '';
+    if (req.body.provider_post_url !== undefined && req.body.provider_post_url !== '') {
+      if (resolution !== 'confirmed_published') {
+        return res.status(400).json({ error: 'provider_post_url is only valid when resolution is confirmed_published.' });
+      }
+      if (typeof req.body.provider_post_url !== 'string' || req.body.provider_post_url.length > 1000 || badChars(req.body.provider_post_url)) {
+        return res.status(400).json({ error: 'Enter a valid https:// post URL.' });
+      }
+      const trimmedUrl = req.body.provider_post_url.trim();
+      try {
+        const parsedUrl = new URL(trimmedUrl);
+        if (parsedUrl.protocol !== 'https:' || parsedUrl.username || parsedUrl.password || !parsedUrl.hostname) {
+          return res.status(400).json({ error: 'Enter a valid https:// post URL.' });
+        }
+        providerPostUrl = parsedUrl.toString();
+      } catch {
+        return res.status(400).json({ error: 'Enter a valid https:// post URL.' });
+      }
+    }
+    const postId = strictId(req.params.postId);
+    const post = postId ? db.prepare('SELECT * FROM posts WHERE id = ?').get(postId) : null;
+    if (!post) return res.status(404).json({ error: 'Post not found.' });
+    if (post.workspace_id) {
+      const role = memberRole(db, post.workspace_id, req.userId);
+      if (!['admin', 'owner'].includes(role)) {
+        return res.status(403).json({ error: 'Only a workspace owner or admin can resolve a delivery verification hold.' });
+      }
+    } else if (post.user_id !== req.userId) {
+      return res.status(404).json({ error: 'Post not found.' });
+    }
+    let resolvedHolds = 0;
+    let finalPostStatus = post.status;
+    let canRetry = false;
+    let detail = '';
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const freshPost = db.prepare('SELECT * FROM posts WHERE id = ?').get(post.id);
+      if (!freshPost) {
+        rollbackIfActive(db);
+        return res.status(404).json({ error: 'Post not found.' });
+      }
+      if (freshPost.workspace_id) {
+        const freshRole = memberRole(db, freshPost.workspace_id, req.userId);
+        if (!['admin', 'owner'].includes(freshRole)) {
+          rollbackIfActive(db);
+          return res.status(403).json({ error: 'Only a workspace owner or admin can resolve a delivery verification hold.' });
+        }
+      } else if (freshPost.user_id !== req.userId) {
+        rollbackIfActive(db);
+        return res.status(404).json({ error: 'Post not found.' });
+      }
+      const holds = db.prepare(
+        `SELECT id, state, detail, created_at FROM publish_queue
+         WHERE post_id = ? AND state IN ('queued', 'failed') AND detail LIKE ?
+         ORDER BY id DESC`
+      ).all(freshPost.id, VERIFY_DELIVERY_PREFIX + '%');
+      if (!holds.length) {
+        rollbackIfActive(db);
+        return res.status(409).json({
+          code: 'NO_DELIVERY_HOLD',
+          error: 'This post does not have an active delivery verification hold.',
+        });
+      }
+      const liveInFlight = db.prepare(
+        `SELECT 1 FROM publish_queue
+         WHERE post_id = ? AND state = 'queued'
+           AND created_at > datetime('now', '-${STUCK_QUEUED_MINUTES} minutes')
+         LIMIT 1`
+      ).get(freshPost.id);
+      if (liveInFlight) {
+        rollbackIfActive(db);
+        return res.status(409).json({
+          code: 'DELIVERY_IN_PROGRESS',
+          error: 'A publishing attempt is still in progress. Wait for it to finish before resolving the hold.',
+        });
+      }
+      resolvedHolds = holds.length;
+      if (resolution === 'confirmed_published') {
+        detail = 'Operator confirmed published'
+          + (providerPostUrl ? ` (${providerPostUrl})` : '')
+          + (note ? ` — ${note}` : '');
+        const moved = db.prepare(
+          `UPDATE posts SET status = 'posted', updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now')
+           WHERE id = ? AND status = 'ready'`
+        ).run(freshPost.id);
+        db.prepare(
+          `UPDATE publish_queue
+           SET state = 'published', detail = ?, processed_at = strftime('%Y-%m-%d %H:%M:%f', 'now')
+           WHERE id = ?`
+        ).run(detail, holds[0].id);
+        for (const extra of holds.slice(1)) {
+          db.prepare(
+            `UPDATE publish_queue
+             SET state = 'failed', detail = ?, processed_at = COALESCE(processed_at, strftime('%Y-%m-%d %H:%M:%f', 'now'))
+             WHERE id = ?`
+          ).run('Superseded by operator-confirmed published resolution.', extra.id);
+        }
+        if (moved.changes) {
+          finalPostStatus = 'posted';
+          if (!freshPost.workspace_id) bumpSync(freshPost.user_id);
+        } else {
+          finalPostStatus = freshPost.status;
+        }
+        if (freshPost.workspace_id) {
+          audit(db, freshPost.workspace_id, req.userId, 'queue.hold_resolved_published', `post ${freshPost.id}`, sliceGraphemes(detail, 240));
+        }
+      } else {
+        detail = 'Operator confirmed not published' + (note ? ` — ${note}` : '. Ready for retry.');
+        db.prepare(
+          `UPDATE publish_queue
+           SET state = 'failed', detail = ?, processed_at = strftime('%Y-%m-%d %H:%M:%f', 'now')
+           WHERE post_id = ? AND state IN ('queued', 'failed') AND detail LIKE ?`
+        ).run(detail, freshPost.id, VERIFY_DELIVERY_PREFIX + '%');
+        finalPostStatus = freshPost.status;
+        if (freshPost.workspace_id) {
+          audit(db, freshPost.workspace_id, req.userId, 'queue.hold_resolved_not_published', `post ${freshPost.id}`, sliceGraphemes(detail, 240));
+        }
+        if (finalPostStatus === 'ready' && !automatedDeliveryIssue(freshPost) && !publishingHoldLookup(db)(freshPost)) {
+          const attempt = retryAttempts(db, freshPost);
+          canRetry = !attempt.queued && !attempt.alreadyPublished && attempt.latest?.state === 'failed';
+        }
+      }
+      db.exec('COMMIT');
+    } catch (e) { rollbackIfActive(db); throw e; }
+    return res.json({
+      ok: true,
+      post_id: post.id,
+      resolution,
+      resolved_holds: resolvedHolds,
+      post_status: finalPostStatus,
+      detail,
+      can_retry: canRetry,
+    });
   });
 
   app.get('/api/outreach/opt-outs', requireAuth, (req,res)=>{

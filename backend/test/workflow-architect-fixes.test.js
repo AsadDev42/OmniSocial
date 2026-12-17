@@ -733,3 +733,216 @@ test('WF-E2: Workflow Registry reaches 75/75 Approved (0 Missing), all specs exi
     assert.ok(fs.existsSync(full), `Spec file missing on disk for ${id}: ${specFile}`);
   }
 });
+
+// =========================================================================
+// SUBSYSTEM F: RC-6 Operator Hold Resolution & RC-10 Reply Idempotency
+// =========================================================================
+
+test('WF-RC6: POST /api/queue/:postId/resolve-hold resolves confirmed_published & confirmed_not_published holds with strict RBAC and in-flight guard', async (t) => {
+  const { VERIFY_DELIVERY_PREFIX } = require('../src/scheduler');
+  const db = openDb(':memory:');
+  const { req, register } = await startApp(t, db);
+  const owner = await register('rc6-owner@example.invalid', 'Owner');
+  const editor = await register('rc6-editor@example.invalid', 'Editor');
+  const outsider = await register('rc6-outsider@example.invalid', 'Outsider');
+
+  // 1) Personal post with delivery-verification-required failed hold -> confirmed_published
+  const pRes = await req('POST', '/api/posts', {
+    platform: 'Instagram',
+    account: '@rc6personal',
+    text: 'Personal post awaiting verification',
+    status: 'ready',
+    date: '2026-12-10',
+    time: '09:00',
+  }, owner.token);
+  assert.equal(pRes.status, 201, JSON.stringify(pRes.json));
+  const personalPostId = pRes.json.id;
+  db.prepare(
+    `INSERT INTO publish_queue (user_id, post_id, due_at, state, detail, processed_at)
+     VALUES (?, ?, '2026-12-10 09:00', 'failed', ?, strftime('%Y-%m-%d %H:%M:%f','now'))`
+  ).run(owner.user.id, personalPostId, VERIFY_DELIVERY_PREFIX + ' Timeout after publish handoff');
+
+  const qBefore = await req('GET', `/api/queue?post_id=${personalPostId}`, undefined, owner.token);
+  assert.equal(qBefore.status, 200);
+  assert.equal(qBefore.json.queue[0].verification_required, true);
+  assert.equal(qBefore.json.queue[0].can_resolve_hold, true);
+  assert.equal(qBefore.json.queue[0].can_retry, false);
+
+  // Outsider gets 404; bad inputs get 400
+  assert.equal((await req('POST', `/api/queue/${personalPostId}/resolve-hold`, { resolution: 'confirmed_published' }, outsider.token)).status, 404);
+  assert.equal((await req('POST', `/api/queue/${personalPostId}/resolve-hold`, { resolution: 'bogus' }, owner.token)).status, 400);
+  assert.equal((await req('POST', `/api/queue/${personalPostId}/resolve-hold`, {
+    resolution: 'confirmed_not_published',
+    provider_post_url: 'https://instagram.com/p/abc',
+  }, owner.token)).status, 400);
+  assert.equal((await req('POST', `/api/queue/${personalPostId}/resolve-hold`, {
+    resolution: 'confirmed_published',
+    provider_post_url: 'http://insecure.example/post/1',
+  }, owner.token)).status, 400);
+
+  const syncBefore = db.prepare('SELECT sync_version FROM users WHERE id = ?').get(owner.user.id).sync_version;
+  const pubRes = await req('POST', `/api/queue/${personalPostId}/resolve-hold`, {
+    resolution: 'confirmed_published',
+    provider_post_url: 'https://instagram.com/p/confirmed123',
+    note: 'Verified live on Instagram profile',
+  }, owner.token);
+  assert.equal(pubRes.status, 200, JSON.stringify(pubRes.json));
+  assert.equal(pubRes.json.ok, true);
+  assert.equal(pubRes.json.resolution, 'confirmed_published');
+  assert.equal(pubRes.json.post_status, 'posted');
+  assert.equal(pubRes.json.resolved_holds, 1);
+
+  const personalPostAfter = db.prepare('SELECT status FROM posts WHERE id = ?').get(personalPostId);
+  assert.equal(personalPostAfter.status, 'posted');
+  const personalQueueAfter = db.prepare('SELECT state, detail FROM publish_queue WHERE post_id = ?').get(personalPostId);
+  assert.equal(personalQueueAfter.state, 'published');
+  assert.match(personalQueueAfter.detail, /Operator confirmed published/);
+  assert.match(personalQueueAfter.detail, /https:\/\/instagram\.com\/p\/confirmed123/);
+  const syncAfter = db.prepare('SELECT sync_version FROM users WHERE id = ?').get(owner.user.id).sync_version;
+  assert.ok(syncAfter > syncBefore, 'confirmed_published must bump personal sync_version');
+
+  // Calling resolve-hold a second time returns 409 NO_DELIVERY_HOLD
+  const repeatRes = await req('POST', `/api/queue/${personalPostId}/resolve-hold`, { resolution: 'confirmed_published' }, owner.token);
+  assert.equal(repeatRes.status, 409);
+  assert.equal(repeatRes.json.code, 'NO_DELIVERY_HOLD');
+
+  // 2) Workspace post: editor gets 403; live in-flight queued hold gets 409 DELIVERY_IN_PROGRESS;
+  //    settled hold resolved as confirmed_not_published unlocks POST /api/queue/:postId/retry + writes audit_log
+  const ws = await req('POST', '/api/workspaces', { name: 'RC6 Team' }, owner.token);
+  const wid = ws.json.workspace.id;
+  const inv = await req('POST', `/api/workspaces/${wid}/invite`, { email: editor.user.email, role: 'editor' }, owner.token);
+  await req('POST', `/api/workspaces/${wid}/accept`, { token: inv.json.invite_token }, editor.token);
+
+  const tRes = await req('POST', '/api/posts', {
+    workspace_id: wid,
+    platform: 'Instagram',
+    account: '@rc6team',
+    text: 'Team post awaiting verification',
+    status: 'ready',
+    date: '2026-12-10',
+    time: '10:00',
+  }, owner.token);
+  assert.equal(tRes.status, 201, JSON.stringify(tRes.json));
+  const teamPostId = tRes.json.id;
+
+  // Insert a fresh (<15m) queued hold -> must block with 409 DELIVERY_IN_PROGRESS
+  const liveIns = db.prepare(
+    `INSERT INTO publish_queue (user_id, post_id, due_at, state, detail, created_at)
+     VALUES (?, ?, '2026-12-10 10:00', 'queued', ?, datetime('now'))`
+  ).run(owner.user.id, teamPostId, VERIFY_DELIVERY_PREFIX + ' In-flight handoff');
+  const liveHoldId = Number(liveIns.lastInsertRowid);
+
+  assert.equal((await req('POST', `/api/queue/${teamPostId}/resolve-hold`, { resolution: 'confirmed_not_published' }, editor.token)).status, 403);
+  const inFlightRes = await req('POST', `/api/queue/${teamPostId}/resolve-hold`, { resolution: 'confirmed_not_published' }, owner.token);
+  assert.equal(inFlightRes.status, 409, JSON.stringify(inFlightRes.json));
+  assert.equal(inFlightRes.json.code, 'DELIVERY_IN_PROGRESS');
+
+  // Transition the row to failed (worker exited with ambiguous timeout)
+  db.prepare("UPDATE publish_queue SET state = 'failed', processed_at = strftime('%Y-%m-%d %H:%M:%f','now') WHERE id = ?").run(liveHoldId);
+
+  // Retry is still blocked with 409 before hold resolution
+  assert.equal((await req('POST', `/api/queue/${teamPostId}/retry`, {}, owner.token)).status, 409);
+
+  // Owner resolves hold as confirmed_not_published
+  const notPubRes = await req('POST', `/api/queue/${teamPostId}/resolve-hold`, {
+    resolution: 'confirmed_not_published',
+    note: 'Checked Instagram feed — nothing posted',
+  }, owner.token);
+  assert.equal(notPubRes.status, 200, JSON.stringify(notPubRes.json));
+  assert.equal(notPubRes.json.post_status, 'ready');
+  assert.equal(notPubRes.json.can_retry, true);
+
+  const auditRow = db.prepare("SELECT action, target, detail FROM audit_log WHERE workspace_id = ? AND action = 'queue.hold_resolved_not_published'").get(wid);
+  assert.ok(auditRow, 'workspace hold resolution must record audit_log entry');
+  assert.equal(auditRow.target, `post ${teamPostId}`);
+
+  // Retry is now cleanly unblocked and clears the failed row
+  const retryAfter = await req('POST', `/api/queue/${teamPostId}/retry`, {}, owner.token);
+  assert.equal(retryAfter.status, 200, JSON.stringify(retryAfter.json));
+  assert.equal(retryAfter.json.cleared, 1);
+});
+
+test('WF-RC10: WhatsApp reply route validates & forwards Idempotency-Key, maps 409 conflict, and skips duplicate audit on replay', async (t) => {
+  const db = openDb(':memory:');
+  const forwardedHeaders = [];
+  let modeBehavior = 'first';
+  const mockFetch = async (url, init = {}) => {
+    forwardedHeaders.push({ url: String(url), idem: init.headers?.['Idempotency-Key'] || null });
+    if (modeBehavior === 'conflict') {
+      return new Response(JSON.stringify({ error: 'Idempotency key was already used for a different reply.' }), {
+        status: 409,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    const replay = modeBehavior === 'replay';
+    return new Response(JSON.stringify({
+      ok: true,
+      id: 'wamid.idem.0001',
+      conversationId: '11111111-1111-4111-8111-111111111111',
+      direction: 'outbound',
+      kind: 'text',
+      mode: 'text',
+      body: 'Order confirmed!',
+      status: 'accepted',
+      timestamp: '2026-12-17T10:00:00.000Z',
+      dryRun: false,
+      engine: 'cloud-api',
+      ...(replay ? { idempotentReplay: true } : {}),
+    }), {
+      status: replay ? 200 : 201,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  };
+
+  const { req, register } = await startApp(t, db, {
+    whatsappInboxEnv: {
+      OMNI_WHATSAPP_WORKSPACE_ID: '2',
+      OMNI_WHATSAPP_INSTALLATION_ID: 'inst-rc10-test',
+      OMNI_WHATSAPP_SERVICE_KEY: 'K'.repeat(48),
+      OMNI_WHATSAPP_SERVICE_URL: 'https://companion.example.invalid/',
+    },
+    whatsappInboxFetch: mockFetch,
+  });
+  const owner = await register('rc10-owner@example.invalid', 'Owner');
+  const ws = await req('POST', '/api/workspaces', { name: 'RC10 WS' }, owner.token);
+  assert.equal(ws.json.workspace.id, 2);
+
+  const convId = '11111111-1111-4111-8111-111111111111';
+  const endpoint = `/api/workspaces/2/whatsapp/inbox/${convId}/reply`;
+
+  // Malformed key & mismatched header/body rejected with 400 before hitting Companion
+  const badKey = await req('POST', endpoint, { body: 'Hi', requestId: 'bad!' }, owner.token);
+  assert.equal(badKey.status, 400);
+  const mismatch = await req('POST', endpoint, { body: 'Hi', requestId: 'reply-key-11111111' }, owner.token, {
+    'Idempotency-Key': 'reply-key-22222222',
+  });
+  assert.equal(mismatch.status, 400);
+  assert.equal(forwardedHeaders.length, 0);
+
+  // First send forwards Idempotency-Key -> 201 and 1 audit entry
+  modeBehavior = 'first';
+  const first = await req('POST', endpoint, { body: 'Order confirmed!' }, owner.token, {
+    'Idempotency-Key': 'reply-key-11111111',
+  });
+  assert.equal(first.status, 201, JSON.stringify(first.json));
+  assert.equal(first.json.id, 'wamid.idem.0001');
+  assert.equal(forwardedHeaders[0].idem, 'reply-key-11111111');
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE workspace_id = 2 AND action = 'whatsapp.replied'").get().n, 1);
+
+  // Idempotent replay from Companion -> 200 with idempotentReplay:true and NO duplicate audit row
+  modeBehavior = 'replay';
+  const replay = await req('POST', endpoint, { body: 'Order confirmed!', requestId: 'reply-key-11111111' }, owner.token);
+  assert.equal(replay.status, 200, JSON.stringify(replay.json));
+  assert.equal(replay.json.idempotentReplay, true);
+  assert.equal(replay.json.id, 'wamid.idem.0001');
+  assert.equal(forwardedHeaders[1].idem, 'reply-key-11111111');
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE workspace_id = 2 AND action = 'whatsapp.replied'").get().n, 1);
+
+  // Conflicting payload with same key -> Companion 409 surfaces cleanly as 409 whatsapp_reply_conflict
+  modeBehavior = 'conflict';
+  const conflict = await req('POST', endpoint, { body: 'Different text' }, owner.token, {
+    'Idempotency-Key': 'reply-key-11111111',
+  });
+  assert.equal(conflict.status, 409, JSON.stringify(conflict.json));
+  assert.equal(conflict.json.code, 'whatsapp_reply_conflict');
+});

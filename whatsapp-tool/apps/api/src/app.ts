@@ -78,6 +78,8 @@ export interface AppDeps {
   startedAt?: number;
   /** Configuration warnings surfaced by /ready; computed when not supplied. */
   configWarnings?: string[];
+  /** Override async post-persistence dispatch on POST /webhooks/whatsapp. */
+  webhookAsyncProcessing?: boolean;
 }
 
 export interface BuiltApp {
@@ -286,7 +288,11 @@ export function buildApp(deps: AppDeps): BuiltApp {
   app.use("/auth/login", loginLimiter);
   app.use("/auth", authRouter(auth, deps.repos));
   app.use("/webhooks", webhookLimiter);
-  app.use(whatsappRouter(whatsapp, inbox, deps.config.isProduction)); // serves /webhooks/whatsapp
+  app.use(
+    whatsappRouter(whatsapp, inbox, deps.config.isProduction, {
+      asyncProcessing: deps.webhookAsyncProcessing ?? deps.config.hardening.webhookAsyncProcessing,
+    }),
+  ); // serves /webhooks/whatsapp
   app.use("/internal/omni-inbox", apiLimiter, omniInboxRouter(deps.repos, process.env, inbox));
   app.use("/inbox", apiLimiter, inboxRouter(auth, inbox));
   app.use("/store", apiLimiter, storeRouter(auth, store, deps.config, deps.repos));
