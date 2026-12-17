@@ -82,7 +82,12 @@ test('positive receipt is committed before handoff, stays private and settles on
   const tokenBefore = f.db.prepare('SELECT sync_version FROM users WHERE id=1').get().sync_version;
   const queue = await f.http('GET', '/api/queue?post_id='+id).then(r => r.json());
   assert.equal(queue.queue[0].can_resolve_hold, true);
+  assert.equal(queue.queue[0].can_confirm_published, true);
   assert.equal(Object.hasOwn(queue.queue[0], 'revision_sha256'), false);
+  const general = await f.http('GET', '/api/queue').then(r => r.json());
+  assert.equal(Object.hasOwn(general.queue[0], 'can_confirm_published'), false);
+  const unauthorized = await f.http('GET', '/api/queue?post_id='+id, undefined, 2).then(r => r.json());
+  assert.deepEqual(unauthorized.queue, []);
   const exported = await f.http('GET', '/api/auth/export').then(r => r.json());
   assert.equal(Object.hasOwn(exported.publish_queue[0], 'revision_sha256'), false);
   assert.equal((await f.confirm(id,{expected_hold_id:row.id},2)).status,404);
@@ -107,6 +112,8 @@ test('edited Ready revision cannot be marked Posted even with its original updat
     f.db.prepare('UPDATE posts SET updated_at = ? WHERE id = ?').run(originalVersion,id);
   }
   assert.equal(f.post(id).updated_at,originalVersion);
+  const queue = await f.http('GET', '/api/queue?post_id='+id).then(r => r.json());
+  assert.equal(queue.queue[0].can_confirm_published,false);
   const response = await f.confirm(id,{expected_hold_id:row.id});
   assert.equal(response.status,409,await response.clone().text());
   assert.equal((await response.json()).code,'DELIVERY_REVISION_CHANGED');
@@ -126,17 +133,44 @@ test('older or ambiguous attempts remain held without invented positive receipts
   const ambiguous = await f.confirm(id);
   assert.equal(ambiguous.status,409);
   assert.equal((await ambiguous.json()).code,'DELIVERY_HOLD_CHANGED');
+  const ambiguousQueue = await f.http('GET', '/api/queue?post_id='+id).then(r => r.json());
+  assert.equal(ambiguousQueue.queue.length,2);
+  assert.ok(ambiguousQueue.queue.every(attempt => attempt.can_confirm_published === false));
   assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM publish_queue WHERE post_id=? AND state=\'failed\'').get(id).n,2);
   const legacyId = await f.make('Legacy hold without recorded receipt');
   const legacy = insertLegacy.run(legacyId,f.held(id).due_at,VERIFY_DELIVERY_PREFIX+' Old delivery').lastInsertRowid;
   const old = await f.confirm(legacyId,{expected_hold_id:Number(legacy)});
   assert.equal(old.status,409);
   assert.equal((await old.json()).code,'DELIVERY_RECEIPT_UNAVAILABLE');
+  const legacyQueue = await f.http('GET', '/api/queue?post_id='+legacyId).then(r => r.json());
+  assert.equal(legacyQueue.queue[0].can_confirm_published,false);
   assert.equal(f.post(legacyId).status,'ready');
   assert.equal(f.held(legacyId).state,'failed');
   assert.deepEqual(await f.tick(),[]);
   assert.deepEqual(f.calls,['One fictional submitted revision']);
   assert.equal(f.held(id).id,Number(sibling));
+});
+
+
+test('exact review advertises operator confirmation only for a matching settled team hold and active manager', async t => {
+  const f = await fixture(t);
+  f.db.exec("INSERT INTO workspace_members(workspace_id,user_id,email,role,status) VALUES(1,2,'outsider@example.invalid','editor','active');");
+  const id = await f.make('Exact team fictional caption',{workspace_id:1});
+  const result = await f.tick();
+  assert.equal(result.find(r=>r.postId===id)?.state,'failed');
+  const held = f.held(id);
+  const review = user => f.http('GET','/api/queue?post_id='+id,undefined,user).then(r=>r.json());
+  assert.equal((await review(1)).queue[0].can_confirm_published,true);
+  assert.equal((await review(2)).queue[0].can_confirm_published,false);
+  f.db.exec("UPDATE workspace_members SET role='admin' WHERE user_id=2;");
+  assert.equal((await review(2)).queue[0].can_confirm_published,true);
+  const live = f.db.prepare("INSERT INTO publish_queue (user_id,post_id,due_at,state,detail) VALUES (1,?,?,'queued','Attempt in progress')").run(id,held.due_at);
+  assert.equal((await review(2)).queue.find(q=>q.id===held.id).can_confirm_published,false);
+  assert.equal((await f.confirm(id,{expected_hold_id:held.id},2)).status,409);
+  f.db.prepare('DELETE FROM publish_queue WHERE id=?').run(live.lastInsertRowid);
+  assert.equal((await review(2)).queue[0].can_confirm_published,true);
+  assert.equal(f.post(id).status,'ready');
+  assert.deepEqual(f.calls,['Exact team fictional caption']);
 });
 
 for (const change of [

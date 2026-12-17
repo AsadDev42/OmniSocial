@@ -3378,6 +3378,17 @@ function createApp(db, options = {}) {
         .includes(String(published.due_at || '').slice(0, 16));
     return { queued, latest, alreadyPublished };
   }
+  function deliveryInProgress(db, postId) {
+    return Boolean(db.prepare(
+      `SELECT 1 FROM publish_queue WHERE post_id = ? AND state = 'queued'
+       AND created_at > datetime('now', '-${STUCK_QUEUED_MINUTES} minutes') LIMIT 1`
+    ).get(postId));
+  }
+  function deliveryReceiptMatches(db, post, holdId) {
+    const receipt = db.prepare('SELECT revision_sha256 FROM publish_delivery_receipts WHERE queue_id = ?').get(holdId);
+    if (!receipt) return 'missing';
+    return post?.status === 'ready' && receipt.revision_sha256 === deliveryRevisionDigest(post) ? 'matched' : 'changed';
+  }
   app.get('/api/queue', requireAuth, (req, res) => {
     if (unknownQuery(req, ['limit', 'offset', 'post_id'])) return res.status(400).json({ error: 'Unknown publishing-status filter.' });
     const postId = req.query.post_id === undefined ? null : strictId(req.query.post_id);
@@ -3423,6 +3434,10 @@ function createApp(db, options = {}) {
         const verification_required = ['queued','failed'].includes(r.state) && needsDeliveryVerification(r.detail);
         const canManageQueue = !r.workspace_id || ['owner','admin'].includes(memberRole(db, r.workspace_id, req.userId));
         const can_resolve_hold = verification_required && Boolean(r.hold_settled) && canManageQueue && holdCounts.get(r.post_id)===1;
+        // Only the exact review may advertise confirmation. Never expose the archived fingerprint.
+        const can_confirm_published = Boolean(postId && can_resolve_hold && r.post_status === 'ready'
+          && !deliveryInProgress(db, postId)
+          && deliveryReceiptMatches(db, db.prepare('SELECT * FROM posts WHERE id = ?').get(postId), r.id) === 'matched');
         const operator_retry_required = r.state==='failed' && needsOperatorRetry(r.detail);
         let can_retry = false;
         if (r.state === 'failed' && r.post_status === 'ready' && !held.has(r.post_id) && !operatorRetryAuthorized(r.detail)
@@ -3433,7 +3448,7 @@ function createApp(db, options = {}) {
         }
         const eff = effectiveText(r);
         const { variants, date, time, timezone, post_type, media, hold_settled, ...rest } = r;
-        return { ...rest, detail: queueDetailInEnglish(r.detail), verification_required, can_resolve_hold, can_retry, operator_retry_required, text: sliceGraphemes(eff, 280), text_length: graphemeCount(eff) };
+        return { ...rest, detail: queueDetailInEnglish(r.detail), verification_required, can_resolve_hold, ...(postId ? { can_confirm_published } : {}), can_retry, operator_retry_required, text: sliceGraphemes(eff, 280), text_length: graphemeCount(eff) };
       });
     res.json({ queue: rows, total, limit, offset, delivery_holds, channel_holds, hold_resolution_schema:1 });
   });
@@ -3601,13 +3616,7 @@ function createApp(db, options = {}) {
           error: 'This post does not have an active delivery verification hold.',
         });
       }
-      const liveInFlight = db.prepare(
-        `SELECT 1 FROM publish_queue
-         WHERE post_id = ? AND state = 'queued'
-           AND created_at > datetime('now', '-${STUCK_QUEUED_MINUTES} minutes')
-         LIMIT 1`
-      ).get(freshPost.id);
-      if (liveInFlight) {
+      if (deliveryInProgress(db, freshPost.id)) {
         rollbackIfActive(db);
         return res.status(409).json({
           code: 'DELIVERY_IN_PROGRESS',
@@ -3621,13 +3630,13 @@ function createApp(db, options = {}) {
           return res.status(409).json({ code:'DELIVERY_HOLD_CHANGED',
             error:'More than one attempt needs review. No post status changed. Do not retry while delivery is unconfirmed.' });
         }
-        const receipt = db.prepare('SELECT revision_sha256 FROM publish_delivery_receipts WHERE queue_id = ?').get(holds[0].id);
-        if (!receipt) {
+        const receiptState = deliveryReceiptMatches(db, freshPost, holds[0].id);
+        if (receiptState === 'missing') {
           rollbackIfActive(db);
           return res.status(409).json({ code:'DELIVERY_RECEIPT_UNAVAILABLE',
             error:'This attempt has no saved revision receipt, so this post cannot be marked Posted here. The hold was kept, and no new delivery was requested.' });
         }
-        if (freshPost.status !== 'ready' || receipt.revision_sha256 !== deliveryRevisionDigest(freshPost)) {
+        if (receiptState !== 'matched') {
           rollbackIfActive(db);
           return res.status(409).json({ code:'DELIVERY_REVISION_CHANGED',
             error:'This saved post is not the revision handed to the provider. Its status and the hold were kept. No new delivery was requested.' });

@@ -1,0 +1,7 @@
+# Record independently verified publication in Queue
+
+1. **Job and entry:** A Personal owner or a workspace owner/admin has independently checked the original social account and recognized the exact submitted version. Open Queue → Review delivery for that post. Record the exact held attempt, not a generic Mark as posted action.
+2. **Baseline:** Queue exposes just the negative decision. The existing positive write checks one settled hold, its private receipt for the handed-off version, the still-matching Ready post and the actor. The receipt cannot prove that the provider published a post.
+3. **Contract:** Add a boolean to exact status reads, using the same receipt check and requiring no live submission. Do not expose the receipt digest. Require explicit confirmation of the account and attempt, defaulting to Cancel. Check the latest exact state inside the existing transaction. Older servers must not advertise the new action.
+4. **Recovery:** Re-read exact status after a confirmed, rejected or lost response, without retrying the write. Refresh Team status normally and retain Personal drafts rather than overwriting the browser cache. Do not call a provider, send a post, create a retry or change scheduler behavior.
+5. **QA:** Use the real Queue, authenticated loopback API and disposable SQLite. Check cancel, role/receipt/revision change, missing or ambiguous holds, saved operator result, lost response, fresh reload, no provider calls and neighboring negative/retry behavior.

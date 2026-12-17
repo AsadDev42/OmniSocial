@@ -6437,7 +6437,7 @@ async function mergeTeamPosts(){
     if(changed&&document.getElementById("s-calendar").classList.contains("active"))preserveFocus(renderCal);
   }catch(e){/* team posts na ayen to local queue waisi hi chalti hai */}
 }
-let reviewableDeliveryAttempts=new Map();
+let reviewableDeliveryAttempts=new Map(),activeDeliveryDecision=null;
 function openSupportDesk(){
   const old=document.getElementById("support-desk");
   if(old?.open)return;
@@ -6729,7 +6729,11 @@ async function loadPublishQueue(postId){
       const detail=String(q.detail||"").replace(/^delivery-verification-required:\s*/,"");
       const evidenceId=detail.match(/provider_post_id:\s*([^|\s()]+)/)?.[1];
       const summary=verification?"Check the original provider record before publishing again.":"";
-      const receipt=q.state==="published"&&!verification?
+      const operatorRecorded=q.state==="published"&&!verification&&detail.startsWith("Operator confirmed published");
+      const receipt=operatorRecorded?
+        `<div class="delivery-receipt"><strong>Publication recorded by an operator · Post #${esc(String(q.post_id))}</strong>
+        ${q.processed_at?"<span>Recorded "+esc(String(q.processed_at))+"</span>":""}
+        <span>No provider verification was performed for this record.</span></div>`:q.state==="published"&&!verification?
         `<div class="delivery-receipt"><strong>Delivery record · Post #${esc(String(q.post_id))}</strong>
         ${q.processed_at?"<span>Processed "+esc(String(q.processed_at))+"</span>":""}
         <span>${evidenceId?"Provider post ID: "+esc(evidenceId):"No provider ID recorded. Confirm on the social account."}</span></div>`:"";
@@ -6738,8 +6742,12 @@ async function loadPublishQueue(postId){
       const reviewId=serverId(q.id);
       if(d.hold_resolution_schema===1&&verification&&q.can_resolve_hold===true&&reviewId){
         if(exact){
-          reviewableDeliveryAttempts.set(reviewId,{post:exact,reviewId,seq,scope:personalSyncScope()});
-          quickActs.push(`<button type="button" class="plain" data-act="recordUnpublishedAttempt" data-ev="click" data-args='[${reviewId},"$this"]'>Record as not published</button>`);
+          const destination=q.account&&q.platform?String(q.platform)+" ("+String(q.account)+")":"";
+          const canConfirmPublished=q.can_confirm_published===true&&Boolean(destination);
+          reviewableDeliveryAttempts.set(reviewId,{post:exact,reviewId,seq,scope:personalSyncScope(),workspace:workspaceId,
+            postWorkspace:serverId(q.workspace_id),destination,canConfirmPublished});
+          if(canConfirmPublished)quickActs.push(`<button type="button" class="plain" aria-haspopup="dialog" data-act="recordPublishedAttempt" data-ev="click" data-args='[${reviewId},"$this"]'>Record as published</button>`);
+          quickActs.push(`<button type="button" class="plain" aria-haspopup="dialog" data-act="recordUnpublishedAttempt" data-ev="click" data-args='[${reviewId},"$this"]'>Record as not published</button>`);
         }else{
           quickActs.push(`<button type="button" class="plain" data-act="viewDeliveryStatus" data-ev="click" data-args='[${serverId(q.post_id)}]'>Review delivery record</button>`);
         }
@@ -6752,12 +6760,12 @@ async function loadPublishQueue(postId){
         if(canEditPost(localMatch))quickActs.push(`<button type="button" class="plain" data-act="editPost" data-ev="click" data-args='[${numId(localMatch.id)}]'>Edit post</button>`);
       }
       return `<div class="item"><div class="main">
-        <div class="meta"><span class="badge ${verification||q.state==="failed"?"due":q.state==="published"?"posted":"ready"}">${verification?"Delivery unconfirmed":q.operator_retry_required===true?"Retry required":label[q.state]||esc(q.state)}</span><span>${esc(q.due_at||"")}</span></div>
+        <div class="meta"><span class="badge ${verification||q.state==="failed"?"due":q.state==="published"?"posted":"ready"}">${verification?"Delivery unconfirmed":q.operator_retry_required===true?"Retry required":operatorRecorded?"Recorded as published":label[q.state]||esc(q.state)}</span><span>${esc(q.due_at||"")}</span></div>
         <div class="text">Current saved post: ${esc(q.platform)}${q.account?" — "+esc(q.account):""}</div>
         <div class="desc">${esc(sliceChars(String(q.text||""),120))}</div>
         ${receipt}
         ${q.operator_retry_required===true&&!verification?'<p class="desc">No automatic retry. An authorized user must choose Retry publishing.</p>':""}
-        ${verification?`<div class="desc">${summary}${evidenceId?" Provider post ID: "+esc(evidenceId):""} The saved post may differ from what was submitted.</div>`
+        ${verification?`<div class="desc">${summary}${evidenceId?" Provider post ID: "+esc(evidenceId):""} ${q.can_confirm_published===true&&exact?"A matching submission was saved. Publication still needs your own check.":"The saved post may differ from what was submitted."}</div>`
           :detail?`<div class="desc">${esc((receipt?detail.replace(/\s*\|?\s*provider_post_id:\s*[^|\s()]+/,""):detail).replace(/provider_post_id:/g,"Provider post ID:").replace(/provider_post_url:/g,"Post URL:"))}</div>`:""}</div>
         ${quickActs.length?`<div class="acts">${quickActs.join("")}</div>`:""}</div>`;
     }).join(""):'<div class="empty"><b>No delivery activity found.</b> The scheduler has not reported an attempt for this selection.</div>';
@@ -6767,32 +6775,56 @@ async function loadPublishQueue(postId){
     el.innerHTML=(exact?back:"")+errorRow("Could not load publishing status.",exact?"Try again for this post, or switch back to all delivery activity.":"Refresh to check the latest server activity.","loadPublishQueue",exact?[exact]:null);
   }
 }
-async function recordUnpublishedAttempt(reviewId,btn){
+function recordUnpublishedAttempt(reviewId,btn){return recordDeliveryDecision(reviewId,btn,false);}
+function recordPublishedAttempt(reviewId,btn){return recordDeliveryDecision(reviewId,btn,true);}
+async function recordDeliveryDecision(reviewId,btn,published){
   const attempt=reviewableDeliveryAttempts.get(serverId(reviewId));
-  const current=()=>attempt&&attempt===reviewableDeliveryAttempts.get(attempt.reviewId)
-    &&attempt.seq===loadSeq.queue&&attempt.scope===personalSyncScope()&&currentSection==="queue";
-  if(!current())return toast("Refresh the delivery record before recording a result.");
-  return withBusy(btn,async()=>{
-    const checked=await askConfirm("Did you check the original social account and confirm attempt #"+attempt.reviewId+
-      " did not publish? The current saved caption may differ. This records your check only. It will not send or retry the post.",
-      {safeDefault:true,okLabel:"Record not published"});
-    if(!checked)return;
-    if(!current())return toast("The delivery record changed. Refresh it and check again.");
-    try{
-      const result=await beFetch("/api/queue/"+attempt.post+"/resolve-hold",{method:"POST",
-        body:JSON.stringify({resolution:"confirmed_not_published",expected_hold_id:attempt.reviewId})});
-      if(!current())return;
-      if(result.ok!==true||Number(result.post_id)!==attempt.post||result.resolution!=="confirmed_not_published")
-        throw new Error("The server did not confirm this result.");
-      toast("Recorded as not published. No retry or send was started.");
-    }catch(e){
-      if(!current())return;
-      toast(e.status===409?"This attempt changed or is still running. Check the latest delivery record."
-        :e.status===403?"Only an owner or admin can record this result."
-        :"Could not confirm that the check was saved. Review the latest record before trying again.");
-    }
-    if(current())await loadPublishQueue(attempt.post);
-  });
+  const sameView=()=>attempt&&attempt.scope===personalSyncScope()&&attempt.workspace===workspaceId
+    &&currentSection==="queue"&&document.getElementById("s-queue").classList.contains("active");
+  const current=()=>sameView()&&attempt===reviewableDeliveryAttempts.get(attempt.reviewId)&&attempt.seq===loadSeq.queue;
+  if(!current()||(published&&!attempt.canConfirmPublished))return toast("Refresh the delivery record before recording a result.");
+  if(activeDeliveryDecision)return;
+  const resolution=published?"confirmed_published":"confirmed_not_published";
+  activeDeliveryDecision=attempt;
+  let canceled=false;
+  try{
+    await withBusy(btn,async()=>{
+      const checked=await askConfirm(published?
+        "Did you independently check "+attempt.destination+" and find the exact post from attempt #"+attempt.reviewId+
+          "? Match the caption and media before recording this. OmniSocial records your check only. It will not send or retry the post or verify it with the provider.":
+        "Did you check the original social account and confirm attempt #"+attempt.reviewId+
+          " did not publish? The current saved caption may differ. This records your check only. It will not send or retry the post.",
+        {safeDefault:true,okLabel:published?"Record published":"Record not published"});
+      if(!checked){canceled=true;return;}
+      if(!current())return toast("The delivery record changed. Refresh it and check again.");
+      try{
+        const result=await beFetch("/api/queue/"+attempt.post+"/resolve-hold",{method:"POST",
+          body:JSON.stringify({resolution,expected_hold_id:attempt.reviewId})});
+        if(!current())return;
+        if(result.ok!==true||Number(result.post_id)!==attempt.post||result.resolution!==resolution
+          ||(published&&(result.post_status!=="posted"||result.resolved_holds!==1||result.can_retry!==false)))
+          throw new Error("The server did not confirm this result.");
+        toast(published?"Recorded as published from your check. No post or retry was sent."
+          :"Recorded as not published. No retry or send was started.");
+      }catch(e){
+        if(!current())return;
+        toast(e.status===403?"Only an owner or admin can record this result."
+          :published&&["DELIVERY_RECEIPT_UNAVAILABLE","DELIVERY_REVISION_CHANGED"].includes(e.code)
+          ?"This attempt no longer matches the saved post. The hold was kept."
+          :e.status===409?"This attempt changed or is still running. Check the latest delivery record."
+          :"Could not confirm that the check was saved. Reloading this delivery record without sending or retrying.");
+      }
+      if(current()){
+        await loadPublishQueue(attempt.post);
+        if(published&&attempt.postWorkspace&&sameView())await mergeTeamPosts();
+        if(sameView()&&document.activeElement===document.body)
+          document.getElementById("publish-queue").focus({preventScroll:true});
+      }
+    });
+  }finally{
+    activeDeliveryDecision=null;
+    if(canceled&&current()&&btn?.isConnected&&!document.querySelector("dialog[open]"))btn.focus({preventScroll:true});
+  }
 }
 async function retryPublish(postId,btn,returnScope){
   if(heldDeliveryPosts.has(Number(postId)))return toast("Delivery is unconfirmed. Review the original attempt before publishing again.");
@@ -12536,7 +12568,7 @@ function focusComposerReview(){
 }
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,copyYoutubeTitle,prioritizeLocalDraft,openNewPost,focusOutreachRecord,chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,previewPostTeamVideo,downloadQueueSlide,openHostedCarousel,discardComposerDraft,openSettings,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,recordUnpublishedAttempt,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,openComposerUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndOpen,closeDialog,connectPlatform,emailPendingInvite,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,openShareView,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,copyYoutubeTitle,prioritizeLocalDraft,openNewPost,focusOutreachRecord,chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,previewPostTeamVideo,downloadQueueSlide,openHostedCarousel,discardComposerDraft,openSettings,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,recordUnpublishedAttempt,recordPublishedAttempt,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,openComposerUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndOpen,closeDialog,connectPlatform,emailPendingInvite,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,openShareView,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta
