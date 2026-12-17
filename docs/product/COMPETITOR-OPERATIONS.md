@@ -74,3 +74,16 @@ Official sources: [Planable source 1](https://planable.io/pricing/), [Planable s
 | 04.4 Shared views | Saved filter and client links for calendar, list or feed | Build for exact date/labels, revoke and expire without broadening; avoid duplicate Calendar home. |
 | 04.5 Engage/listen | Comments for narrower networks; FB/IG DMs; social listening distinct from publishing | Verify provider operations by account and permission; public data not automatically reply-capable. |
 | 04.6 Integrations | REST/MCP workspace-scoped editing/review plus Canva, Zapier and Slack | Test role and destructive operation limits; no bypass through API approvals. |
+
+## Chunk 05 — Pallyy
+
+Official sources: [Pallyy source 1](https://pallyy.com/pricing), [Pallyy source 2](https://pallyy.com/features/calendar), [Pallyy source 3](https://pallyy.com/features/inbox), [Pallyy source 4](https://pallyy.com/features/mcp). Scope: documented operations and named account/role limits only; no paid-account or live-provider proof.
+
+| Operation | What the competitor documents | OmniSocial baseline and acceptance check |
+|---|---|---|
+| 05.1 Social sets | IG, FB, LinkedIn profile/Page, TikTok, Pinterest, GBP, YouTube, X, Threads, Bluesky | One exact client/brand scope, 10 networks versus social-set account types; request profile permissions per operation. |
+| 05.2 Calendar | Google Calendar import, notes recurrence, shared client calendar | Test calendar replay and date zones, revocation and draft safety. No visual Calendar replacement. |
+| 05.3 Media | Per-network covers, alt text, grid/IG tags, clone media folders | Show target client and permissions, copy only selected assets, preserve source and prohibit accidental cross-client reuse. |
+| 05.4 Inbox | Narrow DM/comment/mention/review coverage with assignee, archive/resolve | Current local log not hosted Pallyy equivalent; test actual inbox transport and receipt by exact type. |
+| 05.5 Reports and approval | Client/team approvals, social-set roles, analytics/custom reports and link in bio | Prove private workflow sharing, export scopes and explicit manual status where online provider unavailable. |
+| 05.6 REST/MCP | Public API and MCP cover scheduling/media/notes, not all analytics or reply operations | Use exact agent tool scopes and document unsupported actions and consent before any send. |
