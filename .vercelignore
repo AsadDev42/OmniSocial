@@ -17,7 +17,9 @@ graphify-out
 docs
 openspec
 scripts
-tools
+/tools
+!website/tools
+!website/tools/**
 whatsapp-tool
 backend/*
 !backend/vendor
