@@ -310,16 +310,19 @@
     activeCustomerId = next;
     renderClientGroupsSidebar();
     renderCalendarClientFilter();
-    if (changed) hooks()?.refreshClientPlanner?.(true);
+    if (changed) {
+      hooks()?.replaceDatedClientFilter?.(snapshotClientFilter());
+      hooks()?.refreshClientPlanner?.(true);
+    }
     window.dispatchEvent(new CustomEvent("omni:customer-filter-changed", { detail: { customerId: activeCustomerId } }));
   }
 
-  function matchesClientGroup(post) {
-    if (!activeCustomerId) return true;
-    const group = customerById(activeCustomerId);
+  function matchesClientGroup(post, groupId = activeCustomerId) {
+    if (!groupId) return true;
+    const group = customerById(groupId);
     if (!group || !post || String(post.workspace_id || "") !== String(group.workspace_id || "")) return false;
     const explicit = String(post.customer_id || "");
-    if (explicit) return explicit === activeCustomerId;
+    if (explicit) return explicit === groupId;
     const account = String(post.account || "").trim().toLowerCase().replace(/^@+/, "");
     const postSlug = cc()?.resolveSlug?.(post.platform);
     if (!account || !postSlug) return false;
@@ -329,7 +332,7 @@
       cc()?.resolveSlug?.(c.platform) === postSlug &&
       String(c.handle || "").trim().toLowerCase().replace(/^@+/, "") === account
     );
-    return matching.length === 1 && String(matching[0].customer_id || "") === activeCustomerId;
+    return matching.length === 1 && String(matching[0].customer_id || "") === groupId;
   }
 
   function matchesCalendarFilters(post) {
@@ -639,16 +642,39 @@
     }
   }
 
-  function renderQueueClientBanner(workspace = "") {
+  function clientHistoryOwner() {
+    const backend = hooks()?.getBackend?.();
+    return isSignedIn() ? JSON.stringify([backend.url, backend.email]) : "local";
+  }
+
+  function snapshotClientFilter() {
+    const group = customerById(activeCustomerId);
+    return group ? { id: group.id, owner: clientHistoryOwner(), workspace: String(group.workspace_id || "") } : null;
+  }
+
+  function resolveClientFilter(saved, workspace) {
+    const mode = saved.workspace || "personal";
+    if (saved.owner !== clientHistoryOwner()) return { state: "unavailable" };
+    if (workspace && workspace !== mode) return { state: "paused" };
+    if (isSignedIn() && activeWorkspaceId() && String(activeWorkspaceId()) !== saved.workspace)
+      return { state: "unavailable" };
+    if (clientGroupPhase === "loading") return { state: "loading" };
+    if (clientGroupPhase === "error") return { state: "error" };
+    const group = customerById(saved.id);
+    return clientGroupPhase === "ready" && group && String(group.workspace_id || "") === saved.workspace
+      ? { id: group.id } : { state: "unavailable" };
+  }
+
+  function renderQueueClientBanner(workspace = "", dated = null) {
     const queueBanner = document.getElementById("au-queue-client-banner");
     if (queueBanner) {
       const exact = document.getElementById("s-queue")?.classList.contains("queue-focused-post");
-      const activeCust = exact ? null : customerById(clientGroupForWorkspace(workspace));
-      const paused = !exact && Boolean(activeCustomerId && !activeCust);
-      const key = activeCust ? JSON.stringify([activeCust.id, activeCust.name, activeCust.colorKey]) : paused ? "paused" : "";
+      const activeCust = exact ? null : customerById(dated ? dated.id : clientGroupForWorkspace(workspace));
+      const state = exact ? "" : dated ? dated.state || "" : activeCustomerId && !activeCust ? "paused" : "";
+      const key = activeCust ? JSON.stringify([activeCust.id, activeCust.name, activeCust.colorKey, Boolean(dated)]) : state;
       if (queueBanner.dataset.clientKey === key) return;
       queueBanner.dataset.clientKey = key;
-      queueBanner.hidden = !activeCust && !paused;
+      queueBanner.hidden = !activeCust && !state;
       if (activeCust) {
         const frag = document.createDocumentFragment();
         const dot = el("span", "au-color-dot");
@@ -657,11 +683,24 @@
         const msg = el("span", "", `Filtered by client group: ${activeCust.name}`);
         const clr = el("button", "ghost small", "Clear client filter");
         clr.type = "button";
-        clr.addEventListener("click", () => setActiveCustomerId(""));
+        clr.addEventListener("click", () => dated ? hooks()?.clearDatedClientFilter?.() : setActiveCustomerId(""));
         frag.append(dot, msg, clr);
         queueBanner.replaceChildren(frag);
-      } else if (paused) {
+      } else if (state === "paused") {
         queueBanner.replaceChildren(el("span", "", "The client filter is not applied to this workspace."));
+      } else if (state) {
+        const msg = el("span", "", state === "loading" ? "Checking the client filter for this date."
+          : state === "error" ? "Could not check the client filter. Try again or clear it."
+            : "This client filter is no longer available. Clear it to see other posts on this date.");
+        const clr = el("button", "ghost small", "Clear client filter");
+        clr.type = "button";
+        clr.addEventListener("click", () => hooks()?.clearDatedClientFilter?.());
+        if (state === "error") {
+          const retry = el("button", "ghost small", "Retry client filter");
+          retry.type = "button";
+          retry.addEventListener("click", () => { void loadCustomers(true); });
+          queueBanner.replaceChildren(msg, retry, clr);
+        } else queueBanner.replaceChildren(msg, clr);
       } else {
         queueBanner.replaceChildren();
       }
@@ -2645,6 +2684,8 @@
     getCustomers: () => customers.map((c) => ({ ...c })),
     getActiveCustomerId: () => activeCustomerId,
     clientGroupForWorkspace,
+    snapshotClientFilter,
+    resolveClientFilter,
     renderCalendarClientFilter,
     matchesClientGroup,
     renderQueueClientBanner,

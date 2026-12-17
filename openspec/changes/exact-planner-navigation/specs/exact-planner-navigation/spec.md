@@ -49,3 +49,10 @@ Calendar and Queue SHALL show the selected workspace's posts when the remembered
 #### Scenario: Drill into another team's date without switching Team workspaces
 - **WHEN** a planner has a group from workspace A selected, opens workspace B in Calendar, then opens a date in Queue
 - **THEN** both views show workspace B only and retain unrelated date, status and platform selections
+
+### Requirement: Restore the client filter on the dated Queue entry
+A Calendar-to-Queue entry SHALL restore the exact client filter on reload and history navigation only under the same authorized client context. Pending or unavailable groups SHALL not broaden the results. Clearing the dated entry's client filter SHALL leave the date and its other filters intact.
+
+#### Scenario: Reload a Queue date opened from a filtered Calendar
+- **WHEN** a date has posts from multiple groups and the user opens it with one group active
+- **THEN** reloading the dated Queue preserves that group and never displays unrelated posts during verification

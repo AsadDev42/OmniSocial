@@ -84,3 +84,7 @@ Team workspace switches now clear the prior client filter and load the new works
 ### Explicit Calendar and Queue workspace filters
 
 A client filter remembered for Team A no longer hides Team B or Personal posts when the user explicitly chooses either view. Calendar indicates that the client filter is unavailable in that view; Queue explains the filter is not applied. Returning to the compatible view keeps the active group without changing the Team workspace. Queue clears previous bulk selections on a workspace change or when opening a Calendar date. At 320, 390 and 1440px, Chromium with two disposable workspace fixtures verified four matching posts instead of zero, exact dated Queue entry, Back and reload. Browser actions did not mutate the fixture or contact any provider.
+
+### Dated Queue client filter on reload
+
+Opening a date from a client-filtered Calendar now retains that group in the dated Queue history entry. A reload previously showed five posts rather than the four matching examples. If the group cannot be checked or no longer exists, the dated list does not broaden; Clear client filter keeps the date, workspace, platform and status. Exact saved-post receipts remain independent. Chromium regression at 320, 390 and 1440px uses fictional local records and disposable real-server Team fixtures. The browser did not modify data on the server or contact a provider.

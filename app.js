@@ -2552,8 +2552,27 @@ function renderBulkBar(){
     <button type="button" class="ghost small" data-act="bulkDelete" data-ev="click">Delete</button>
     <button type="button" class="plain" data-act="clearSelect" data-ev="click">Clear selection</button>`:"";
 }
-let queueShowLimit=200,queueShowSig="",queueDate="",queueEntryWorkspace=null,queueEntryPostId=0; /* Cycle 33 (829) */
+let queueShowLimit=200,queueShowSig="",queueDate="",queueEntryWorkspace=null,queueEntryPostId=0,queueEntryClient=null; /* Cycle 33 (829) */
 function queuePostFromHash(hash){return numId(/^#queue\?post=([1-9][0-9]{0,15})$/.exec(hash)?.[1]);}
+function readDatedClient(raw){
+  return raw&&typeof raw.id==="string"&&raw.id&&raw.id.length<=80&&
+    typeof raw.owner==="string"&&raw.owner.length<=900&&
+    (raw.workspace===""||typeof raw.workspace==="string"&&serverId(raw.workspace))
+    ? {id:raw.id,owner:raw.owner,workspace:raw.workspace}:null;
+}
+function replaceDatedClientFilter(entry){
+  if(currentSection!=="queue"||!queueDate||queueEntryPostId)return;
+  queueEntryClient=readDatedClient(entry);
+  selectedPosts.clear();
+  saveQueueEntry();
+}
+function queueClientState(workspace){
+  if(queueEntryPostId)return {};
+  if(!queueDate)return {id:plannerClientId(workspace)};
+  if(!queueEntryClient)return {};
+  return window.OmniAutomationsUI?.resolveClientFilter?.(queueEntryClient,workspace)||{state:"loading"};
+}
+const unresolvedQueueClient=state=>state.state==="loading"||state.state==="unavailable"||state.state==="error";
 function queueEntryScope(raw){
   const postId=numId(raw?.postId);
   if(postId)return {date:"",workspace:"personal",postId};
@@ -2561,17 +2580,18 @@ function queueEntryScope(raw){
   const workspace=String(raw.workspace||"");
   return {date:raw.date,workspace:workspace==="personal"||serverId(workspace)?workspace:"",postId:0,
     platform:PLATFORM_DEFS.some(p=>p.name===raw.platform)?raw.platform:"",
-    status:Object.hasOwn(STATUS_LABEL,raw.status)?raw.status:""};
+    status:Object.hasOwn(STATUS_LABEL,raw.status)?raw.status:"",client:readDatedClient(raw.client)};
 }
 function queueEntryMatches(raw){
   const scope=queueEntryScope(raw);
   return queueDate===scope.date&&queueEntryWorkspace===scope.workspace&&queueEntryPostId===scope.postId&&
-    (!scope.date||(document.getElementById("q-platform").value===scope.platform&&document.getElementById("q-filter").value===scope.status));
+    (!scope.date||(JSON.stringify(queueEntryClient)===JSON.stringify(scope.client)&&document.getElementById("q-platform").value===scope.platform&&document.getElementById("q-filter").value===scope.status));
 }
 function restoreQueueEntry(raw){
   const wasDated=!!queueDate;
   const scope=queueEntryScope(raw);
-  queueDate=scope.date;queueEntryWorkspace=scope.workspace;queueEntryPostId=scope.postId;
+  if(JSON.stringify(queueEntryClient)!==JSON.stringify(scope.client||null))selectedPosts.clear();
+  queueDate=scope.date;queueEntryWorkspace=scope.workspace;queueEntryPostId=scope.postId;queueEntryClient=scope.client||null;
   if(queueDate||wasDated){
     document.getElementById("q-platform").value=scope.platform||"";
     document.getElementById("q-filter").value=scope.status||"";
@@ -2581,7 +2601,7 @@ function restoreQueueEntry(raw){
 function saveQueueEntry(){
   if(currentSection!=="queue")return;
   const state={...history.state,omniSection:"queue"};
-  if(queueDate)state.omniQueue={date:queueDate,workspace:queueEntryWorkspace||"",
+  if(queueDate)state.omniQueue={date:queueDate,workspace:queueEntryWorkspace||"",client:queueEntryClient,
     platform:document.getElementById("q-platform").value,status:document.getElementById("q-filter").value};
   else delete state.omniQueue;
   history.replaceState(state,"",location.href);
@@ -2667,22 +2687,22 @@ function prioritizeLocalDraft(id,key){
 // A caption or status filter may hide a selection, but a reassigned post
 // must not travel with it across an exact account boundary.
 function plannerClientId(workspace=""){return window.OmniAutomationsUI?.clientGroupForWorkspace?.(workspace)||"";}
-function plannerClientMatches(post){return window.OmniAutomationsUI?.matchesClientGroup?.(post)!==false;}
+function plannerClientMatches(post,id){return window.OmniAutomationsUI?.matchesClientGroup?.(post,id)!==false;}
 function queueBulkSelection(){
   const account=document.getElementById("q-account")?.value||"";
   const platform=document.getElementById("q-platform")?.value||"";
   const workspace=queueDate&&queueEntryWorkspace!==null?queueEntryWorkspace:(document.getElementById("q-workspace")?.value||"");
-  const client=queueEntryPostId?"":plannerClientId(workspace);
-  const rows=posts.filter(p=>selectedPosts.has(p.id)&&(!client||plannerClientMatches(p))&&(!account||(queueAccountKey(p)===account
+  const state=queueClientState(workspace),client=state.id||"",blocked=unresolvedQueueClient(state);
+  const rows=posts.filter(p=>!blocked&&selectedPosts.has(p.id)&&(!client||plannerClientMatches(p,client))&&(!account||(queueAccountKey(p)===account
     &&(!platform||p.platform===platform)&&(!workspace||
       (workspace==="personal"?!p.workspace_id:String(p.workspace_id)===workspace)))));
-  if((account||client)&&rows.length!==selectedPosts.size){
+  if((account||client||blocked)&&rows.length!==selectedPosts.size){
     selectedPosts.clear();
     rows.forEach(p=>selectedPosts.add(p.id));
     renderBulkBar();
   }
   // Exclude large media from the confirmation snapshot.
-  const scope=JSON.stringify([account,platform,workspace,client,rows.map(p=>[p.id,p.workspace_id,p.server_id,p.platform,p.account])]);
+  const scope=JSON.stringify([account,platform,workspace,client,state.state||"",rows.map(p=>[p.id,p.workspace_id,p.server_id,p.platform,p.account])]);
   return {rows,scope};
 }
 function renderQueueAccountFilter(rows){
@@ -2742,15 +2762,15 @@ function renderPosts(){
   // Cycle 10 (284): filter select ke dobara banne ke baad parho, warna
   // ghayab workspace ka purana filter khali list dikhata rehta tha
   const wf=queueDate&&queueEntryWorkspace!==null?queueEntryWorkspace:(wsSel?.value||"");
-  const client=plannerClientId(wf);
-  window.OmniAutomationsUI?.renderQueueClientBanner?.(wf);
-  const scope=list.filter(p=>(!client||plannerClientMatches(p))&&(!pf||p.platform===pf)&&(!wf||
+  const clientState=queueClientState(wf),client=clientState.id||"",blocked=unresolvedQueueClient(clientState);
+  window.OmniAutomationsUI?.renderQueueClientBanner?.(wf,queueDate?clientState:null);
+  const scope=list.filter(p=>!blocked&&(!client||plannerClientMatches(p,client))&&(!pf||p.platform===pf)&&(!wf||
     (wf==="personal"?!p.workspace_id:String(p.workspace_id)===wf)));
   const accountFilter=renderQueueAccountFilter(scope);
   const firstLocalDraft=accountFilter&&accountFilter!=="none"&&!queueDate&&personalBrowserMutationScope()
     ? scope.reduce((first,p)=>priorityDraftFor(p,accountFilter)&&(!first||compareManualPosts(p,first)<0)?p:first,null):null;
   const renderQueuePost=p=>postHTML(p,true,!!firstLocalDraft&&firstLocalDraft.id!==p.id&&priorityDraftFor(p,accountFilter));
-  if((accountFilter||client)&&selectedPosts.size)queueBulkSelection();
+  if((accountFilter||client||blocked)&&selectedPosts.size)queueBulkSelection();
   renderAssigneeFilter(wf);
   const af=(document.getElementById("q-assignee")||{}).value||"";
   const dateBtn=document.getElementById("q-date-clear");
@@ -2765,7 +2785,7 @@ function renderPosts(){
   const newPost=document.querySelector('#s-queue [data-act="openNewPost"]');
   if(queueDate)newPost.setAttribute("aria-describedby",dayContext.id);
   else newPost.removeAttribute("aria-describedby");
-  const queueSig=JSON.stringify([q,f,pf,sort,wf,accountFilter,af,queueDate,recycleOnly,client]);
+  const queueSig=JSON.stringify([q,f,pf,sort,wf,accountFilter,af,queueDate,recycleOnly,client,clientState.state||""]);
   if(queueSig!==queueShowSig){queueShowSig=queueSig;queueShowLimit=200;} /* Cycle 33 (829) */
   // Cycle 35 (874): har post ke saaray field aik dafa fold hotay
   // hain, har field alag nahi; 5,000 posts par search sust thi.
@@ -2788,7 +2808,9 @@ function renderPosts(){
   };
   let shownList=list.slice(0,queueShowLimit);
   let moreHtml=pageMore(shownList.length,list.length);
-  if(!list.length){
+  if(blocked){
+    document.getElementById("posts").replaceChildren();
+  }else if(!list.length){
     document.getElementById("posts").innerHTML=!posts.length?
       '<div class="empty queue-first-post"><b>No posts yet</b> Choose New post to start a draft.</div>':
       '<div class="empty"><b>No results match these filters</b> Clear the filters to see other posts.<div class="emptyact"><button type="button" class="ghost" data-act="clearQueueFilters" data-ev="click">Clear filters</button></div></div>';
@@ -2829,7 +2851,7 @@ function renderPosts(){
     ?plural(list.length,activeFilters?"matching post":"post",activeFilters?"matching posts":"posts")
     :`Showing ${shownList.length} of ${list.length}${activeFilters?" matching":""} posts`;
   const accountLabel=accountFilter?document.getElementById("q-account").selectedOptions[0]?.text:"";
-  setCount("q-count",countLabel+(accountLabel?" · "+accountLabel:""));
+  setCount("q-count",blocked?(clientState.state==="loading"?"Checking client filter":"Client filter unavailable"):countLabel+(accountLabel?" · "+accountLabel:""));
   const mineButton=queueSummaryButton("q-assigned-mine","Assigned to me","ghost small","toggleMyAssignments");
   mineButton.hidden=![...document.getElementById("q-assignee").options].some(o=>o.value==="mine");
   mineButton.setAttribute("aria-pressed",String(af==="mine"));
@@ -4846,6 +4868,7 @@ async function calDay(ds,queueScope=null){
   if(!queueScope&&!calendarContext)return;
   const queueDayIsCurrent=()=>currentSection==="queue"&&queueScope.date===ds
     &&queueEntryMatches(queueScope)&&queueEntryMatches(history.state?.omniQueue)
+    &&!unresolvedQueueClient(queueClientState(queueScope.workspace))
     &&!needsWorkspaceSetup("composer");
   const stale=()=>toast("The queue date or draft changed. Reopen the day in Calendar and try again.");
   if(queueScope){
@@ -4936,13 +4959,13 @@ function openQueueDay(ds){
   selectedPosts.clear();
   clearQueueFilters(false);
   const workspace=document.getElementById("cal-workspace").value;
-  openSection("queue",{queueScope:{date:ds,workspace,
+  openSection("queue",{queueScope:{date:ds,workspace,client:window.OmniAutomationsUI?.snapshotClientFilter?.()||null,
     platform:document.getElementById("cal-platform")?.value||"",status:document.getElementById("cal-status")?.value||""}});
   document.getElementById("q-day-scope").focus();
 }
 function clearQueueDate(){
   if(queueEntryPostId)openSection("queue",{mode:"replace"});
-  else{queueDate="";queueEntryWorkspace=null;saveQueueEntry();renderPosts();}
+  else{queueDate="";queueEntryWorkspace=null;queueEntryClient=null;saveQueueEntry();renderPosts();}
   const input=document.getElementById("q-search");
   (input.getClientRects().length?input:document.querySelector("#s-queue .qfilter-btn")).focus();
 }
@@ -11774,7 +11797,7 @@ function toggleSelect(id,on){on?selectedPosts.add(id):selectedPosts.delete(id);
   const item=document.querySelector('#posts .item[data-post-id="'+id+'"]');
   if(item)item.classList.toggle("selected",on);renderBulkBar();}
 function clearSelect(){selectedPosts.clear();renderPosts();focusQueueSelection();}
-function clearQueueFilters(render=true){saveAssigneeFilter("");queueDate="";queueEntryWorkspace=null;document.getElementById("q-search").value="";recycleOnly=false;const qa=document.getElementById("q-assignee");if(qa)qa.value="";const rb=document.getElementById("q-recycle-btn");if(rb)rb.setAttribute("aria-pressed","false");const qw=document.getElementById("q-workspace");if(qw)qw.value="";
+function clearQueueFilters(render=true){saveAssigneeFilter("");queueDate="";queueEntryWorkspace=null;queueEntryClient=null;document.getElementById("q-search").value="";recycleOnly=false;const qa=document.getElementById("q-assignee");if(qa)qa.value="";const rb=document.getElementById("q-recycle-btn");if(rb)rb.setAttribute("aria-pressed","false");const qw=document.getElementById("q-workspace");if(qw)qw.value="";
   const account=document.getElementById("q-account");
   if(account?.value){account.value="";selectedPosts.clear();}
   document.getElementById("q-filter").value="";document.getElementById("q-platform").value="";if(render){saveQueueEntry();if(plannerClientId())window.OmniAutomationsUI.setActiveCustomerId("");else renderPosts();}}
@@ -13258,6 +13281,8 @@ async function applyTryIt(){
     renderPosts:()=>renderPosts(),
     renderCal:()=>renderCal(),
     calendarPostVisible:calVisible,
+    replaceDatedClientFilter,
+    clearDatedClientFilter:()=>{replaceDatedClientFilter(null);renderPosts();focusQueueSelection();},
     refreshClientPlanner:(selectionChanged=false)=>{
       if(selectionChanged)selectedPosts.clear();
       if(currentSection==="calendar")renderCal();
