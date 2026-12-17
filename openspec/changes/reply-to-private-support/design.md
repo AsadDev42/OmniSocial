@@ -14,3 +14,7 @@ The additive v40 migration retains original text, timestamp and `recorded` statu
 | Installation operator | `GET /api/support/staff/tickets`, `GET /api/support/staff/tickets/:reference` | `POST /api/support/staff/tickets/:reference/replies`, `POST /api/support/staff/tickets/:reference/close` |
 
 The staff list returns up to 100 rows with `next_offset` or null; use `?offset=<next_offset>` to read another page. List responses exclude report and reply text; a detail response returns the original report and private thread with role labels only. All mutations require a rendered `revision` and UUID `Idempotency-Key`; replies also require literal `message`. An exact retry returns the already recorded event and up-to-date ticket. Stale revision, wrong state or reused key with different intent returns HTTP 409. Send/close disabled when operator unavailable; existing requester history stays readable. No separate bookkeeping is written to the synced client store, and response flags never imply out-of-app notifications.
+
+## Unsaved text at exit
+
+Use the shared Cancel-first dialog for Help and support Close and Escape. Keep drafts in the current dialog only. An in-flight save keeps its receipt visible. Session invalidation closes Help and support and only its own pending discard prompt; it never asks the next browser user about the earlier user’s text.

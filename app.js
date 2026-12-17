@@ -6447,6 +6447,7 @@ function openSupportDesk(){
   const save=form.querySelector("button[type=submit]"),close=dialog.querySelector("#support-close");
   const staffSwitch=dialog.querySelector("#support-staff-switch"),staffButton=staffSwitch.querySelector("button");
   let seq=0,ticketKey="",fingerprint="",busy=false,restoreFocus=true,staffMode=false,staffOffset=0,staffNext=null;
+  let recordWrites=0,closePrompt=null;
   const endpoint=()=>staffMode?"/api/support/staff/tickets":"/api/support/tickets";
   const current=()=>dialog.open&&scope===personalSyncScope();
   const showAvailability=value=>{
@@ -6509,7 +6510,7 @@ function openSupportDesk(){
           const captured=reply.value,payload={revision:ticket.revision,...(method==="replies"?{message}:{})};
           const body=JSON.stringify(payload),signature=method+body;
           if(signature!==actionBody){actionBody=signature;actionKey=crypto.randomUUID();}
-          writeLock=true;controls();note.textContent="Saving…";
+          writeLock=true;recordWrites++;controls();note.textContent="Saving…";
           try{
             const response=await beFetch(path+"/"+method,{method:"POST",headers:{"Idempotency-Key":actionKey},body});
             if(!visible())return;
@@ -6525,7 +6526,7 @@ function openSupportDesk(){
                 if(visible())status.textContent="This record changed. Check the latest state before retrying.";
               }else note.textContent="The update wasn’t confirmed. Your reply is still here.";
             }
-          }finally{writeLock=false;controls();}
+          }finally{recordWrites--;writeLock=false;controls();}
         };
         replyButton.addEventListener("click",()=>{void write("replies");});
         stateButton.addEventListener("click",()=>{void write(transition);});
@@ -6619,8 +6620,33 @@ function openSupportDesk(){
   });
   reload.addEventListener("click",async()=>{if(current()&&await mayLeaveRecords()&&current())void loadRecords();});
   signIn.addEventListener("click",()=>{restoreFocus=false;dialog.close();openSettings(true);});
-  close.addEventListener("click",()=>dialog.close());
-  dialog.addEventListener("close",()=>{dialog.remove();if(restoreFocus&&opener?.isConnected)opener.focus({preventScroll:true});},{once:true});
+  const requestClose=async()=>{
+    if(!current()||closePrompt)return;
+    if(busy||recordWrites){
+      status.textContent="A support save is still in progress. Keep this open until you see the result.";
+      return;
+    }
+    const unsentRequest=[form.elements.subject,form.elements.message].some(field=>field.value.trim());
+    const unsentReply=Array.from(records.querySelectorAll("textarea")).some(field=>field.value.trim());
+    if(unsentRequest||unsentReply){
+      if(askResolve)return;
+      const unsent=unsentRequest?(unsentReply?"request and reply":"request"):"reply";
+      const answer=askConfirm("Discard your unsaved "+unsent+" and close Help and support?",{
+        safeDefault:true,okLabel:"Discard and close"
+      });
+      closePrompt=askResolve;
+      const discard=await answer;
+      closePrompt=null;
+      if(!discard||!current()||busy||recordWrites)return;
+    }
+    dialog.close();
+  };
+  close.addEventListener("click",()=>{void requestClose();});
+  dialog.addEventListener("cancel",event=>{event.preventDefault();void requestClose();});
+  dialog.addEventListener("close",()=>{
+    if(closePrompt&&closePrompt===askResolve)askDone(false);
+    dialog.remove();if(restoreFocus&&opener?.isConnected)opener.focus({preventScroll:true});
+  },{once:true});
   document.body.append(dialog);dialog.showModal();close.focus();
   if(signedIn)void loadRecords();
   else{availability.textContent="Sign in to your server to save or view private support records. Nothing is submitted in local mode.";signIn.hidden=false;}

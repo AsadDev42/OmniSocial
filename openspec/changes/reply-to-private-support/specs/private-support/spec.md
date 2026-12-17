@@ -21,3 +21,14 @@ The system SHALL record messages, staff close, and requester reopen as ordered p
 #### Scenario: The UI retries after losing the response
 - **WHEN** the same actor repeats the same action with an identical key, revision and message
 - **THEN** the original event is returned without another write
+
+### Requirement: Deliberate exit from unsaved Support text
+The Help and support dialog SHALL confirm discarding unsaved request or reply text before a user-triggered Close or Escape. Cancel SHALL keep the exact text without writing it to browser storage or the server. A clean dialog SHALL close immediately. An explicit exit SHALL NOT hide an in-flight write. A changed authentication session SHALL still clear the dialog immediately.
+
+#### Scenario: Accidental exit while writing
+- **WHEN** the requester or operator has typed an unsaved request or reply and chooses Close or presses Escape
+- **THEN** the discard confirmation defaults to Cancel, and Cancel preserves the exact unsaved text
+
+#### Scenario: Clean exit or end of session
+- **WHEN** the dialog is clean, the user explicitly discards, or the authentication session changes
+- **THEN** it closes without submitting the draft
