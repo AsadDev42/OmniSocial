@@ -301,17 +301,17 @@
     });
   }
 
-  async function idbGet(storeName, key) {
+  async function idbGet(storeName, key, onFailure = null) {
     const db = await openMediaDb();
-    if (!db || !key) return null;
+    if (!db || !key) return onFailure;
     return new Promise(resolve => {
       try {
         const tx = db.transaction(storeName, "readonly");
         const req = tx.objectStore(storeName).get(key);
         req.onsuccess = () => resolve(req.result || null);
-        req.onerror = () => resolve(null);
+        req.onerror = tx.onabort = () => resolve(onFailure);
       } catch {
-        resolve(null);
+        resolve(onFailure);
       }
     });
   }
@@ -418,10 +418,14 @@
     return registerObjectUrl(assetId, blob);
   }
 
-  async function deleteAssetBinary(assetId) {
+  async function deleteAssetBinary(assetId, canReclaim) {
     if (!assetId) return;
-    revokeObjectUrl(assetId);
+    if (!canReclaim) revokeObjectUrl(assetId);
     const rec = await idbGet(STORE_BLOBS, assetId);
+    if (canReclaim) {
+      if (!rec || !await canReclaim()) return;
+      revokeObjectUrl(assetId);
+    }
     if (rec?.opfsName) await deleteOpfsBlob(rec.opfsName);
     await idbDelete(STORE_BLOBS, assetId);
   }
@@ -451,6 +455,29 @@
     return allPosts.some(p =>
       Array.isArray(p?.media_items) && p.media_items.some(m => m && m.assetId === assetId)
     );
+  }
+
+  // Cleanup after removing a Library entry is separate from removing the record.
+  // A cached Queue can lag behind another tab's saved post.
+  async function canReclaimRemovedOriginal(assetId, currentScope) {
+    if (!currentScope() || isAssetReferencedElsewhere(assetId)) return false;
+    const unreadable = Symbol();
+    const draft = await idbGet(STORE_DRAFTS, DRAFT_SLIDES_KEY, unreadable);
+    const hasOriginal = items => Array.isArray(items) && items.some(item => item?.assetId === assetId);
+    if (!currentScope() || draft === unreadable || (draft !== null &&
+        (!Array.isArray(draft.items) || hasOriginal(draft.items)))) return false;
+    if (typeof preEditDraft !== "undefined" && hasOriginal(preEditDraft?.draftSlides?.items)) return false;
+    if (isAssetReferencedElsewhere(assetId)) return false;
+    try {
+      const library = readLibrarySnapshot();
+      if (!library || library.rows.some(item => item?.assetId === assetId)) return false;
+      const queue = JSON.parse(localStorage.getItem("sm-posts") ?? "[]");
+      return Array.isArray(queue) && queue.every(post => post && typeof post === "object" &&
+        !Array.isArray(post) && (post.media_items === undefined ||
+          (Array.isArray(post.media_items) && !hasOriginal(post.media_items))));
+    } catch {
+      return false;
+    }
   }
 
   // ---- Quota Measurement & Honest Indicator ----
@@ -1000,7 +1027,7 @@
   }
 
   const libraryFull = "The Library is full. Remove an item before adding more. Nothing was added.";
-  function saveLibrary(items) {
+  function saveLibrary(items, expectedRaw) {
     const valid = (Array.isArray(items) ? items : [])
       .filter(x => x && typeof (x.thumbSrc || x.src) === "string" && (x.thumbSrc || x.src));
     // Upload and Save to Library must never evict an existing reference or its original.
@@ -1012,6 +1039,10 @@
     const compacted = valid.map(compactLibraryItem);
     try {
       const raw = JSON.stringify(compacted);
+      if (expectedRaw !== undefined && localStorage.getItem(LIB_KEY) !== expectedRaw) {
+        notify("The Library changed. Review the current item before removing it.");
+        return false;
+      }
       localStorage.setItem(LIB_KEY, raw);
       if (typeof window.recordBackupBaselineKey === "function") window.recordBackupBaselineKey(LIB_KEY, raw);
       else window.recordBackupBaseline?.(LIB_KEY, raw);
@@ -1656,18 +1687,24 @@
   }
 
   async function removeLibraryItem(itemId) {
-    const lib = loadLibrary();
-    const target = lib.find(x => x.id === itemId);
-    if (!target) return;
-    if (typeof askConfirm === "function") {
-      const ok = await askConfirm(`Remove "${target.name}" from your saved media library?`, { safeDefault: true });
-      if (!ok) return;
+    const first = readLibrarySnapshot()?.rows.filter(item => item?.id === itemId);
+    if (first?.length !== 1) return notify("Could not check this Library item. Nothing was removed.");
+    const target = first[0], auth = authEpoch, owner = localOwnerScope();
+    const currentScope = () => currentSection === "library" && auth === authEpoch && owner === localOwnerScope();
+    const ok = await askConfirm(`Remove "${target.name}" from your saved media library?`, { safeDefault: true });
+    if (!ok || !currentScope()) return;
+    const latest = readLibrarySnapshot();
+    const matches = latest?.rows.filter(item => item?.id === itemId);
+    if (matches?.length !== 1 || JSON.stringify(matches[0]) !== JSON.stringify(target)) {
+      renderLibrarySectionAssets();
+      return notify("The Library item changed. Review the current item before removing it.");
     }
-    const next = lib.filter(x => x.id !== itemId);
-    if (!saveLibrary(next)) return;
-    if (target?.assetId && !isAssetReferencedElsewhere(target.assetId, itemId)) {
-      await deleteAssetBinary(target.assetId);
-    }
+    if (latest.rows.some(item => !item || typeof item.src !== "string" || !item.src))
+      return notify("Could not check the current Library. Nothing was removed.");
+    if (!saveLibrary(latest.rows.filter(item => item.id !== itemId), latest.raw)) return;
+    if (target.assetId)
+      await deleteAssetBinary(target.assetId, () => canReclaimRemovedOriginal(target.assetId, currentScope));
+    if (!currentScope()) return;
     renderMediaLibraryTray();
     renderLibrarySectionAssets();
     void updateQuotaBars();
@@ -2586,7 +2623,7 @@
     ctx.drawImage(bitmap, 0, 0, width, height);
   }
 
-  function readPhotoCopyLibrary() {
+  function readLibrarySnapshot() {
     try {
       if (storageRecoveryPending || localStorage.getItem("sm-save-marker") !== null) return null;
       const raw = localStorage.getItem(LIB_KEY);
@@ -2631,7 +2668,7 @@
     const active = view => current === view && dialog.open && currentSection === "library"
       && authEpoch === view.auth && localOwnerScope() === view.owner;
     const currentLibrary = view => {
-      const snapshot = active(view) && readPhotoCopyLibrary();
+      const snapshot = active(view) && readLibrarySnapshot();
       const matches = snapshot?.rows?.filter(row => row?.id === view.id);
       return matches?.length === 1 && JSON.stringify(matches[0]) === view.source ? snapshot : null;
     };
@@ -2746,7 +2783,7 @@
 
     return async id => {
       if (dialog.open || current || currentSection !== "library") return;
-      const snapshot = readPhotoCopyLibrary();
+      const snapshot = readLibrarySnapshot();
       const items = snapshot?.rows.filter(row => row?.id === id) || [];
       const item = items.length === 1 ? items[0] : null;
       if (!canRotateLibraryPhoto(item)) return notify("This photo is not available for rotation.");

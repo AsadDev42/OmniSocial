@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Remove the selected Library entry without losing newer work
+
+- [Cross-tab Library removal proof](QA-LIBRARY-REMOVE-SHARED-ORIGINAL.md): the confirmed removal preserves unrelated uploads and originals used by a newer Queue carousel or a saved draft. If browser storage cannot establish that the original is unreferenced, the file stays. This cannot recover previously deleted files.
+
 ## Dec 18 — Keep saved media when the Library is full
 
 - The 40-item browser Library no longer evicts old files when adding more. [Light and dark browser proof](QA-LIBRARY-CAPACITY-ORIGINALS.md) covers exact Queue downloads after reload and a second tab taking the last slot. Direct attachment and explicit removal keep their existing behaviour. This does not restore originals deleted by older builds.

@@ -59,3 +59,5 @@ This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLU
 - [First empty shared WhatsApp Inbox](QA-WHATSAPP-EMPTY-SETUP.md): the exact Accounts handoff distinguishes zero conversations from a filtered list. Owner/admin guide, editor handoff, viewer boundary and first synthetic inbound verified; hosted WhatsApp remains unverified.
 
 - [Library capacity protects Queue originals](QA-LIBRARY-CAPACITY-ORIGINALS.md): both Library-add paths reject overflow with no eviction. Exact local carousel originals stay downloadable after reload, including when another tab takes the last free slot. Hosted storage and delivery acceptance remain open.
+
+- [Explicit Library removal](QA-LIBRARY-REMOVE-SHARED-ORIGINAL.md): the current original remains downloadable if another tab saved it to a carousel, and the selected removal preserves unrelated new Library uploads. This closes the reproduced local stale-tab case, not the hosted-storage or provider gate.

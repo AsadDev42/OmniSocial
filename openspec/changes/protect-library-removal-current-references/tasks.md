@@ -1,0 +1,3 @@
+- [x] Reproduce a saved Queue attachment disappearing after explicit removal in an older tab.
+- [x] Bind removal to the current Library entry and check durable reference stores before reclaiming files.
+- [x] Verify exact originals after reload, a concurrent upload, unsent saved attachments and unavailable storage; rerun normal Library and carousel scenarios.

@@ -10,4 +10,4 @@
 
 This prevents new losses; it cannot restore files removed by an earlier version. The cap stays at 40. Direct Composer attachments, provider calls, Team media, Calendar, and the approved brand are unchanged. No provider or hosted configuration was exercised.
 
-The explicit removal proof above uses the current tab. A separate fixture found that removing from a stale Library tab can still lose an original newly attached to a Queue post in another tab. Capacity handling does not fix that case; it remains a separate repair.
+The explicit removal proof above uses the current tab. A separate fixture found that removing from a stale Library tab can still lose an original newly attached to a Queue post in another tab. Capacity handling does not fix that case; see the [separate explicit removal repair](QA-LIBRARY-REMOVE-SHARED-ORIGINAL.md).
