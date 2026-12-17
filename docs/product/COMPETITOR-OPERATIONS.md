@@ -126,3 +126,16 @@ Official sources: [Postiz source 1](https://docs.postiz.com/general/platforms/ov
 | 08.4 RSS/plugs | Feed drafts by documented route; only selected post comment/repost actions | Native RSS/automations wired; require exact account, explicit allowed action and no replay duplication. |
 | 08.5 Developer | CLI, MCP, API, SDK/embeds, webhooks and self-host | Scoped transport proofs, do not adopt license-incompatible source, separate hosted and local capture. |
 | 08.6 Media and insights | Library, clip-based drafts and post/channel analytics per network | Observe input→draft, account/post scope and source; no fabricated chart or delivered result. |
+
+## Chunk 09 — Vista Social
+
+Official sources: [Vista Social source 1](https://vistasocial.com/pricing/), [Vista Social source 2](https://support.vistasocial.com/hc/en-us/articles/25311040215195-Which-engagements-does-Vista-Social-support-for-each-network), [Vista Social source 3](https://support.vistasocial.com/hc/en-us/articles/50115412758683-Post-customizations-available-per-network-via-Vista-Social-s-MCP). Scope: documented operations and named account/role limits only; no paid-account or live-provider proof.
+
+| Operation | What the competitor documents | OmniSocial baseline and acceptance check |
+|---|---|---|
+| 09.1 Publishing and collaboration | Per-network formats, review stages, external approvals, cross-team workspace assignments | Per-role and exact-revision acceptance; do not reduce private client review to published activity. |
+| 09.2 Engagement/reputation | Comment, message, review or mentions differ by network, plus listening beyond own pages on some tiers | Per-operation account test; no inferred competitor private data, no raw customer messages in reports. |
+| 09.3 Work and advocacy | Projects/tasks attached to posts and reports, employee publishing/sharing boundaries | New cross-feature task ownership only where no existing action owner; cannot turn advocacy sharing into impersonation. |
+| 09.4 Ads/Pages and DM flows | Ads and campaign controls, micro-sites, link-in-bio pages and lead automation | No spend/send in QA; form consent, human takeover and actor-bound approval. |
+| 09.5 Knowledge and escalation | Scoped AI brand knowledge + sync and human escalation | Show source/last update and require workspace isolation with no automated outbound write on missing evidence. |
+| 09.6 Integration and governance | Client connects profiles directly, MCP, SSO, export and white label | Test scoped authorization and optional domain/branding; preserve approved first-party identity. |
