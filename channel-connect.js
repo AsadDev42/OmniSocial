@@ -4200,6 +4200,31 @@
     renderLiveAnalyticsPanel();
   }
 
+  const GROWTH_CSV_METRICS = ["followers","impressions","reach","engagements","profile_views","clicks","posts_count"];
+  function workspaceCsvData(summary, scope, period) {
+    if (!scope || summary?.workspace_id !== scope.workspace || summary.period !== period
+        || !Array.isArray(summary.channelSplits)) return null;
+    const {currentStart:from, currentEnd:to} = summary.range || {};
+    if (![from,to].every(value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value))) return null;
+    const rows = summary.channelSplits.filter(row => row?.synced === true && Number.isSafeInteger(row.snapshot_count)
+      && row.snapshot_count > 0 && GROWTH_CSV_METRICS.some(key => Number.isFinite(row.metrics?.[key]?.current)));
+    if (!rows.length || rows.length > 1000) return null;
+    const quote = value => {
+      if (typeof value === "number") return Number.isFinite(value) ? String(value) : "";
+      if (typeof value !== "string" || !value) return "";
+      const clean = value.replace(/[\u0000-\u001f\u007f-\u009f]/g, " ").slice(0, 180);
+      const safe = /^\s*[=+\-@]/u.test(clean) ? "'" + clean : clean;
+      return '"' + safe.replaceAll('"', '""') + '"';
+    };
+    const lines = [["workspace_id","period_start_utc","period_end_utc","platform","account_handle","source_scope",
+      "snapshots",...GROWTH_CSV_METRICS].join(",")];
+    for (const row of rows) {
+      lines.push([scope.workspace,from,to,row.platform,row.account_handle,"saved_workspace_channel",row.snapshot_count,
+        ...GROWTH_CSV_METRICS.map(key => row.metrics?.[key]?.current)].map(quote).join(","));
+    }
+    return { file: `omnisocial-workspace-${scope.workspace}-${from}-to-${to}.csv`, text: "\uFEFF" + lines.join("\r\n") + "\r\n" };
+  }
+
   function renderLiveAnalyticsPanel() {
     const panel = ensureLiveAnalyticsPanel();
     if (!panel) return;
@@ -4234,6 +4259,23 @@
       refBtn.disabled = liveAnalyticsLoading;
       refBtn.addEventListener("click", () => void loadLiveAnalyticsAndGithub());
       headActs.appendChild(refBtn);
+      const report = liveChannelSummary, exportPeriod = liveAnalyticsPeriod;
+      const exportBtn = el("button", "ghost small", "Download workspace CSV");
+      exportBtn.type = "button";
+      exportBtn.disabled = liveAnalyticsLoading || !workspaceCsvData(report, scope, exportPeriod);
+      exportBtn.addEventListener("click", () => {
+        if (!sameAnalyticsScope(scope, analyticsScope()) || liveAnalyticsLoading
+            || liveChannelSummary !== report || liveAnalyticsPeriod !== exportPeriod) return;
+        const data = workspaceCsvData(report, scope, exportPeriod);
+        if (!data) return;
+        const url = URL.createObjectURL(new Blob([data.text], { type: "text/csv;charset=utf-8" }));
+        const download = el("a");
+        download.href = url;
+        download.download = data.file;
+        download.click();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      });
+      headActs.appendChild(exportBtn);
     }
     head.append(titleWrap, headActs);
     frag.appendChild(head);

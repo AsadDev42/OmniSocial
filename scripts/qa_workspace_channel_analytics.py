@@ -1,4 +1,5 @@
 """Analytics UI and real workspace API. Uses fictional accounts and a no-network adapter."""
+import csv
 import json
 import os
 import subprocess
@@ -19,7 +20,7 @@ for(const key of ['ANALYTICS_OWNER_USER_ID','ANALYTICS_API_URL','ANALYTICS_API_K
 db.exec("INSERT INTO users(id,email,password_hash,name) VALUES(1,'analytics@example.invalid','fixture','Fixture owner'),(2,'viewer@example.invalid','fixture','Fixture viewer');"
   +"INSERT INTO workspaces(id,name,owner_id) VALUES(1,'First fixture',1),(2,'Second fixture',1);"
   +"INSERT INTO workspace_members(workspace_id,user_id,email,role,status) VALUES (1,1,'analytics@example.invalid','owner','active'),(2,1,'analytics@example.invalid','owner','active'),(2,2,'viewer@example.invalid','viewer','active');"
-  +"INSERT INTO social_connections(id,workspace_id,connected_by,status,provider,platform,handle,external_account_id) VALUES(1,1,1,'connected','facebook','Facebook Page','First channel','999001'),(2,2,1,'connected','facebook','Facebook Page','Second channel','999002')");
+  +"INSERT INTO social_connections(id,workspace_id,connected_by,status,provider,platform,handle,external_account_id) VALUES(1,1,1,'connected','facebook','Facebook Page','First channel','999001'),(2,2,1,'connected','facebook','Facebook Page','@Second channel','999002')");
 const calls=[];
 let adapterMode="normal";
 const app=createApp(db,{jwtSecret,fetchImpl:async()=>{throw Error('External HTTP intentionally unavailable')},
@@ -29,7 +30,7 @@ const app=createApp(db,{jwtSecret,fetchImpl:async()=>{throw Error('External HTTP
     if(adapterMode==="empty") return [];
     if(adapterMode==="revoked") db.exec("UPDATE workspace_members SET role='viewer' WHERE workspace_id=2 AND user_id=1");
     if(adapterMode==="changed") db.exec("UPDATE social_connections SET external_account_id='999003' WHERE id=2");
-    return [{snapshot_date:new Date().toISOString().slice(0,10),followers:777}];
+    return [{snapshot_date:new Date().toISOString().slice(0,10),followers:777,reach:0}];
   }})});
 let pending=[], hold=false;
 const wrapper=express();
@@ -115,7 +116,7 @@ try:
             panel=page.locator("#live-analytics-panel")
             expect(panel).to_be_visible()
             select=panel.get_by_label("Select connected channel to sync live metrics")
-            expect(select.get_by_role("option",name="Facebook Page (Second channel)",exact=True)).to_have_count(1)
+            expect(select.get_by_role("option",name="Facebook Page (@Second channel)",exact=True)).to_have_count(1)
             expect(select.get_by_role("option",name="Facebook Page (First channel)",exact=True)).to_have_count(0)
             with page.expect_response(lambda r:r.url.endswith("/api/analytics/live/channels/2/sync") and r.request.method=="POST") as sync:
                 panel.get_by_role("button",name="Sync channel now").click()
@@ -126,6 +127,18 @@ try:
             assert post.json()["snapshots_saved"]==1 and post.json()["snapshots"][0]["followers"]==777
             follows=panel.locator(".la-kpi").filter(has_text="Followers").locator(".la-kpi-val")
             expect(follows).to_have_text("777")
+            download_csv = panel.get_by_role("button",name="Download workspace CSV")
+            prev_export_requests = sum("/api/analytics/" in p for _,p,_,_ in seen)
+            with page.expect_download() as download:
+                download_csv.click()
+            exported = download.value
+            assert exported.suggested_filename.startswith("omnisocial-workspace-2-")
+            with open(exported.path(),encoding="utf-8-sig",newline="") as fh:
+                records=list(csv.DictReader(fh))
+            assert len(records)==1,records
+            assert records[0]["workspace_id"]=="2" and records[0]["followers"]=="777" and records[0]["reach"]=="0",records
+            assert records[0]["account_handle"]=="'@Second channel" and records[0]["profile_views"]=="" and records[0]["source_scope"]=="saved_workspace_channel",records
+            assert prev_export_requests == sum("/api/analytics/" in p for _,p,_,_ in seen)
             first=api.get(base+"/api/analytics/live/channels?workspace_id=1",headers=authorization)
             second=api.get(base+"/api/analytics/live/channels?workspace_id=2",headers=authorization)
             assert first.json()["metrics"]["followers"]["current"] is None,first.json()
@@ -151,10 +164,11 @@ try:
                 released=api.get(base+"/fixture/release")
                 assert released.json()["count"]>=1,released.json()
             expect(follows).to_have_text("—")
+            expect(download_csv).to_be_disabled()
             expect(select.get_by_role("option",name="Facebook Page (First channel)",exact=True)).to_have_count(1)
             assert not outside,outside
             ctx.close()
-            print(f"{width}px PASS exact workspace sync, Personal boundary, and late workspace result ignored")
+            print(f"{width}px PASS exact workspace sync, isolated CSV, and late workspace result ignored")
         b.close()
         assert api.get(base+"/fixture/calls").json()["calls"]==[[2,2]]*5
 finally:
