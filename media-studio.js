@@ -110,7 +110,7 @@
   let searchQuery = "";
   let mimeFilter = "";
   let searchTimer = null;
-  let storageConfig = {
+  const browserStorageConfig = () => ({
     driver: "local_browser",
     label: "Browser Offline (IndexedDB)",
     costTier: "$0",
@@ -125,7 +125,13 @@
       pexels: { configured: false },
       giphy: { configured: false },
     },
-  };
+  });
+  let storageConfig = browserStorageConfig();
+  let inventoryPicker = null;
+  let studioWasVisible = false;
+  let observedMediaSession = null;
+  let storageRead = 0;
+  let inventoryRead = 0;
   let uploadStatusText = "";
   let uploadBusy = false;
 
@@ -196,6 +202,17 @@
     return Boolean(hooks()?.getBackend?.()?.token);
   }
 
+  function mediaSession() {
+    const b = hooks()?.getBackend?.();
+    const inComposer = document.getElementById("s-composer")?.classList.contains("active");
+    const workspace = inComposer ? activeWorkspaceId() : hooks()?.getWorkspaceId?.();
+    return { token: b?.token || "", url: b?.url || "", workspace: b?.token ? String(workspace || "") : "" };
+  }
+
+  function sameMediaSession(left, right = mediaSession()) {
+    return Boolean(left && left.token === right.token && left.url === right.url && left.workspace === right.workspace);
+  }
+
   function activeWorkspaceId() {
     const compWs = document.getElementById("p-workspace")?.value;
     if (compWs) return Number(compWs) || compWs;
@@ -217,9 +234,8 @@
     }
   }
 
-  function wsQueryParams(extra = {}) {
+  function wsQueryParams(extra = {}, ws = activeWorkspaceId()) {
     const params = new URLSearchParams();
-    const ws = activeWorkspaceId();
     if (ws) params.set("workspace_id", String(ws));
     for (const [k, v] of Object.entries(extra)) {
       if (v !== undefined && v !== null && String(v).trim() !== "") {
@@ -905,27 +921,15 @@
   }
 
   async function loadStorageConfig() {
-    if (!isSignedIn() || !hooks()?.beFetch) {
-      storageConfig = {
-        driver: "local_browser",
-        label: "Browser Offline (IndexedDB)",
-        costTier: "$0",
-        signedUrlTtlSeconds: 900,
-        maxImageBytes: MAX_IMAGE_BYTES,
-        maxVideoBytes: MAX_OFFLINE_VIDEO_BYTES,
-        sharpAvailable: false,
-        ffmpegAvailable: false,
-        r2Configured: false,
-        stockProviders: {
-          unsplash: { configured: false },
-          pexels: { configured: false },
-          giphy: { configured: false },
-        },
-      };
+    const session = mediaSession(), read = ++storageRead;
+    const current = () => read === storageRead && sameMediaSession(session);
+    if (!session.token || !session.workspace || !hooks()?.beFetch) {
+      storageConfig = browserStorageConfig();
       return storageConfig;
     }
     try {
-      const res = await hooks().beFetch("/api/media/storage-config" + wsQueryParams());
+      const res = await hooks().beFetch("/api/media/storage-config" + wsQueryParams({}, session.workspace));
+      if (!current()) return storageConfig;
       const driver = String(res?.driver || res?.storage_driver || "local_disk");
       const limits = res?.limits || {};
       const caps = res?.capabilities || {};
@@ -948,6 +952,7 @@
       };
       return storageConfig;
     } catch {
+      if (!current()) return storageConfig;
       storageConfig = {
         driver: "local_disk",
         label: "Local Disk",
@@ -969,7 +974,9 @@
   }
 
   async function loadServerAssets() {
-    if (!isSignedIn() || !hooks()?.beFetch) {
+    const session = mediaSession(), read = ++inventoryRead;
+    const current = () => read === inventoryRead && sameMediaSession(session);
+    if (!session.token || !session.workspace || !hooks()?.beFetch) {
       serverAssets = [];
       serverTotal = 0;
       libraryError = "";
@@ -988,7 +995,8 @@
       else if (mimeFilter === "video/") queryObj.kind = "video";
       else if (mimeFilter) queryObj.mime = mimeFilter;
 
-      const res = await hooks().beFetch("/api/media" + wsQueryParams(queryObj));
+      const res = await hooks().beFetch("/api/media" + wsQueryParams(queryObj, session.workspace));
+      if (!current()) return [];
       if (res?.storage_driver) {
         storageConfig.driver = String(res.storage_driver);
         storageConfig.label = storageDriverLabel(res.storage_driver);
@@ -1005,13 +1013,16 @@
       serverTotal = Number(res?.total ?? serverAssets.length) || serverAssets.length;
       return serverAssets;
     } catch (err) {
+      if (!current()) return [];
       libraryError = err?.message || "Could not load server media. Showing offline browser assets.";
       serverAssets = [];
       serverTotal = 0;
       return [];
     } finally {
-      libraryLoading = false;
-      renderStudio();
+      if (current()) {
+        libraryLoading = false;
+        renderStudio();
+      }
     }
   }
 
@@ -1308,6 +1319,10 @@
     if (dlg.open) dlg.close();
     dlg.remove();
     activeModal = null;
+    if (inventoryPicker === dlg) {
+      inventoryPicker = null;
+      refreshStudioOnDemand();
+    }
     if (activeModalOpener && typeof activeModalOpener.focus === "function" && activeModalOpener.isConnected) {
       activeModalOpener.focus();
     }
@@ -4241,7 +4256,7 @@
       mimeFilter = "image/";
     }
 
-    openModal(
+    inventoryPicker = openModal(
       "Media Studio Picker",
       "Choose an uploaded asset, upload a new file, or import from Stock / Canva.",
       (body, _close, rerender) => {
@@ -4265,9 +4280,7 @@
       opts.opener
     );
 
-    if (isSignedIn()) {
-      void loadStorageConfig().then(() => loadServerAssets());
-    }
+    refreshStudioOnDemand();
   }
 
   function openDesignEditor(opts = {}) {
@@ -4301,10 +4314,42 @@
 
   // ---------- Refresh & Lifecycle Boot ----------
 
-  async function refreshAll() {
+  function visibleInventory() {
+    return Boolean(document.getElementById("s-library")?.classList.contains("active") || inventoryPicker?.open);
+  }
+
+  function refreshStudioOnDemand() {
+    const session = mediaSession();
+    const changed = !sameMediaSession(observedMediaSession, session);
+    if (changed) {
+      observedMediaSession = session;
+      storageRead++;
+      inventoryRead++;
+      serverAssets = [];
+      serverTotal = 0;
+      libraryLoading = false;
+      libraryError = "";
+      storageConfig = browserStorageConfig();
+      renderStudio();
+    }
+    const visible = visibleInventory();
+    if (visible && (!studioWasVisible || changed)) void refreshAll(true);
+    studioWasVisible = visible;
+  }
+
+  async function refreshAll(visibleOnly = false) {
+    const session = mediaSession();
+    const stillNeeded = () => sameMediaSession(session) && (!visibleOnly || visibleInventory());
     await loadOfflineAssets();
+    if (!stillNeeded()) return;
+    // A cold deep link waits for the real workspace instead of reading the server default.
+    if (session.token && !session.workspace) {
+      renderStudio();
+      return;
+    }
     await loadStorageConfig();
-    if (isSignedIn()) {
+    if (!stillNeeded()) return;
+    if (session.token) {
       await loadServerAssets();
     } else {
       serverAssets = [];
@@ -4323,15 +4368,19 @@
     ensureStudioMount();
     mountComposeButtons();
     renderStudio();
-    void refreshAll();
+    refreshStudioOnDemand();
 
     const libSec = document.getElementById("s-library");
     if (libSec && typeof MutationObserver === "function") {
-      new MutationObserver(() => {
-        if (libSec.classList.contains("active")) {
-          void refreshAll();
-        }
-      }).observe(libSec, { attributes: true, attributeFilter: ["class"] });
+      new MutationObserver(refreshStudioOnDemand).observe(libSec, { attributes: true, attributeFilter: ["class"] });
+    }
+
+    const workspaceSelect = document.getElementById("p-workspace");
+    if (workspaceSelect) {
+      workspaceSelect.addEventListener("change", refreshStudioOnDemand);
+      if (typeof MutationObserver === "function") {
+        new MutationObserver(refreshStudioOnDemand).observe(workspaceSelect, { childList: true });
+      }
     }
 
     const compMediaField = document.getElementById("composer-media-field");
@@ -4344,12 +4393,11 @@
 
     const settingsSec = document.getElementById("s-settings");
     if (settingsSec && typeof MutationObserver === "function") {
-      new MutationObserver(() => {
-        void refreshAll();
-      }).observe(settingsSec, { attributes: true, attributeFilter: ["data-signed-in"] });
+      new MutationObserver(refreshStudioOnDemand).observe(settingsSec, { attributes: true, attributeFilter: ["data-signed-in"] });
     }
 
     if (typeof window !== "undefined") {
+      window.addEventListener("omni:inbox-context-change", refreshStudioOnDemand);
       window.addEventListener("pagehide", revokeAllObjectUrls);
       window.addEventListener("keydown", (ev) => {
         const tag = ev.target?.tagName;
@@ -4390,7 +4438,7 @@
   if (typeof window !== "undefined") {
     window.addEventListener("omni:app-hooks-ready", () => {
       boot();
-      void refreshAll();
+      refreshStudioOnDemand();
     });
   }
 
