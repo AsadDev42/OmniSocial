@@ -2055,6 +2055,7 @@ function renderComposerAssignee(choice){
 function openAssigneeWorkspace(){
   const ws=Number(composerAssigneeScope());if(!ws||!workspaceRole(ws))return;
   saveComposerDraft();workspaceId=ws;teamMembers=[];
+  void window.OmniAutomationsUI?.loadCustomers();
   try{localStorage.setItem("sm-workspace-id",String(ws));}catch(e){}
   openSection("team");
 }
@@ -6272,6 +6273,7 @@ async function loadWorkspaces(){
     workspaceId=workspaces.some(w=>w.id===saved)?saved:(workspaces[0]?workspaces[0].id:null);
   const cur=workspaces.find(w=>w.id===workspaceId);
   myRole=cur?.role||"";
+  void window.OmniAutomationsUI?.loadCustomers();
   if(beforeWs!==workspaceId){window.OmniChannelConnect?.onAnalyticsContextChanged?.();window.OmniYouTubeComments?.reset();teamOwnerInfo=null;teamMembers=[];auditLog=[];teamInviteRoster=null;syncTeamInviteForm();}
   try{if(workspaceId)localStorage.setItem("sm-workspace-id",String(workspaceId));else localStorage.removeItem("sm-workspace-id");}catch(e){}
   const sel=document.getElementById("team-ws-select");
@@ -6289,7 +6291,7 @@ async function switchWorkspace(id){
   closeInviteCopyRecovery();
   window.OmniHostedCarousel?.leave();
   window.OmniWhatsAppInbox?.leave();
-  connections=[];loadSeq.connections++;workspaceId=+id||null;window.OmniChannelConnect?.onAnalyticsContextChanged?.();refreshWorkspaceEntry();teamOwnerInfo=null;teamMembers=[];paintInviteOut();
+  connections=[];loadSeq.connections++;workspaceId=+id||null;void window.OmniAutomationsUI?.loadCustomers();window.OmniChannelConnect?.onAnalyticsContextChanged?.();refreshWorkspaceEntry();teamOwnerInfo=null;teamMembers=[];paintInviteOut();
   teamInviteRoster=null;syncTeamInviteForm();
   try{workspaceId?localStorage.setItem("sm-workspace-id",String(workspaceId)):localStorage.removeItem("sm-workspace-id")}catch(e){}
   const cur=workspaces.find(w=>w.id===workspaceId);if(cur)myRole=cur.role;
@@ -6799,7 +6801,7 @@ async function createWorkspaceInner(){
   if(!name)return toast("Enter a workspace name.");
   if(!backend.token)return toast("Sign in to the server first.");
   try{const d=await beFetch("/api/workspaces",{method:"POST",body:JSON.stringify({name:name})});
-    workspaceId=d.workspace.id;try{localStorage.setItem("sm-workspace-id",String(workspaceId))}catch(e){}document.getElementById("team-new-ws").value="";
+    workspaceId=d.workspace.id;void window.OmniAutomationsUI?.loadCustomers();try{localStorage.setItem("sm-workspace-id",String(workspaceId))}catch(e){}document.getElementById("team-new-ws").value="";
     const newWorkspace=workspaceId;
     const loaded=await loadTeam();await loadConnections();toast("Workspace created: "+name);
     if(loaded&&workspaceId===newWorkspace&&workspaceManager(workspaceId))focusInviteTarget(document.getElementById("team-invite-title"));
@@ -10968,6 +10970,7 @@ function clearWorkspaceSession(){
   window.OmniChannelConnect?.onAnalyticsContextChanged?.();
   workspaceAssignees=[];assigneeRosterToken="";sessionUserId=null;
   posts=posts.filter(p=>!p.workspace_id&&!p.workspace_name);
+  void window.OmniAutomationsUI?.loadCustomers();
   try{
     localStorage.removeItem("sm-workspace-id");
     const older=JSON.parse(localStorage.getItem("sm-composer-draft-v2")||"null");
@@ -13238,6 +13241,7 @@ async function applyTryIt(){
   window.OmniAppHooks=Object.freeze({
     beFetch,attachTeamVideoFromStudio,hasPrivateVideoDraft:()=>!!activeComposerTeamVideo(),
     getBackend:()=>backend,
+    getSessionEpoch:()=>authEpoch,
     getWorkspaceId:()=>workspaceId,
     getWorkspaces:()=>workspaces.slice(),
     canManage:()=>workspaceManager(workspaceId),

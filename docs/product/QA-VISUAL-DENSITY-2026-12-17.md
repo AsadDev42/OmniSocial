@@ -76,3 +76,7 @@ Calendar → Queue now carries the same date, workspace, platform and status sho
 ### Client-group counts and Queue results
 
 Client-group scope now applies before counts and pagination, not by hiding already-rendered rows. In a synthetic day with 205 posts from another group, the Calendar used to report 211 scheduled even with six matching drafts. Now Month, Week, Day, List, and the scoped Queue agree on six; platform and status also apply in Day. Queue drops selected posts when the client group changes, and an exact saved-draft receipt is not hidden by that filter. The group choice remains in the open tab only. Verified in Chromium at 320, 390, and 1440px using fictional local posts, with no provider traffic or post writes. Actual connected customer workspaces and provider delivery are not verified by this check.
+
+### Client groups after a workspace switch
+
+Team workspace switches now clear the prior client filter and load the new workspace's group names. Calendar has a retry for a failed hosted read; it does not substitute browser-local groups. Late replies from the previous workspace cannot replace the current list. Hosted group changes are not written into the browser-local group store. The Chromium fixture covers two synthetic workspaces, a delayed response, failure/retry, and sign-out at 320, 390 and 1440px. A desktop create test verifies the current workspace and untouched local storage. No real accounts or providers were contacted.

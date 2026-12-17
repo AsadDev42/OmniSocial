@@ -244,39 +244,68 @@
 
   // ---------- 1. Agency Client Groups (PZ-110) ----------
 
-  async function loadCustomers() {
-    const before = activeCustomerId;
-    if (isSignedIn() && hooks()?.beFetch) {
-      try {
-        const res = await hooks().beFetch("/api/customers" + wsQuery());
-        const rows = Array.isArray(res?.customers) ? res.customers : [];
-        customers = rows.map(normalizeCustomer).filter(Boolean);
-        if (activeCustomerId && !customers.some((c) => c.id === activeCustomerId)) {
-          activeCustomerId = "";
-        }
-        renderClientGroupsSidebar();
-        renderCalendarClientFilter();
-        hooks()?.refreshClientPlanner?.(before !== activeCustomerId);
-        window.dispatchEvent(new CustomEvent("omni:customers-changed"));
-        return customers;
-      } catch {
-        // Fallback below
-      }
-    }
-    const local = safeLocalRead(CUSTOMERS_LOCAL_KEY, []);
-    customers = (Array.isArray(local) ? local : []).map(normalizeCustomer).filter(Boolean);
-    if (activeCustomerId && !customers.some((c) => c.id === activeCustomerId)) {
-      activeCustomerId = "";
-    }
+  let clientGroupScope = null;
+  let clientGroupPhase = "loading";
+  let clientGroupRequest = 0;
+
+  function groupScope() {
+    return isSignedIn()
+      ? JSON.stringify([hooks()?.getSessionEpoch?.(), hooks()?.getBackend?.()?.url, activeWorkspaceId()])
+      : "local";
+  }
+
+  function paintClientGroupState(selectionChanged = false) {
     renderClientGroupsSidebar();
     renderCalendarClientFilter();
-    hooks()?.refreshClientPlanner?.(before !== activeCustomerId);
+    hooks()?.refreshClientPlanner?.(selectionChanged);
     window.dispatchEvent(new CustomEvent("omni:customers-changed"));
+  }
+
+  async function loadCustomers(force = false) {
+    const scope = groupScope();
+    if (scope === clientGroupScope && !force) return customers;
+    const changed = scope !== clientGroupScope;
+    clientGroupScope = scope;
+    const request = ++clientGroupRequest;
+    const own = () => request === clientGroupRequest && scope === groupScope();
+    const hadFilter = changed && Boolean(activeCustomerId);
+    if (changed) {
+      customers = [];
+      activeCustomerId = "";
+      if (activeModal?.dataset.clientGroups) closeModal();
+    }
+    if (!isSignedIn()) {
+      const local = safeLocalRead(CUSTOMERS_LOCAL_KEY, []);
+      customers = (Array.isArray(local) ? local : []).map(normalizeCustomer)
+        .filter((c) => c && !c.workspace_id);
+      clientGroupPhase = "ready";
+      paintClientGroupState(hadFilter);
+      return customers;
+    }
+
+    const workspace = activeWorkspaceId();
+    clientGroupPhase = "loading";
+    paintClientGroupState(hadFilter);
+    if (!workspace) return [];
+    try {
+      const res = await hooks().beFetch("/api/customers" + wsQuery());
+      if (!own()) return [];
+      if (String(res?.workspace_id) !== String(workspace) || !Array.isArray(res.customers)) throw new Error();
+      customers = res.customers.map(normalizeCustomer).filter((c) => c && String(c.workspace_id) === String(workspace));
+      clientGroupPhase = "ready";
+    } catch {
+      if (!own()) return [];
+      customers = [];
+      clientGroupPhase = "error";
+    }
+    const cleared = activeCustomerId && !customers.some((c) => c.id === activeCustomerId);
+    if (cleared) activeCustomerId = "";
+    paintClientGroupState(Boolean(cleared));
     return customers;
   }
 
   function setActiveCustomerId(id) {
-    const next = String(id || "");
+    const next = customers.some((customer) => customer.id === String(id)) ? String(id) : "";
     const changed = activeCustomerId !== next;
     activeCustomerId = next;
     renderClientGroupsSidebar();
@@ -313,7 +342,7 @@
 
     const frag = document.createDocumentFragment();
     const details = el("details", "au-client-details");
-    details.open = Boolean(activeCustomerId || customers.length > 0);
+    details.open = clientGroupPhase === "error" || Boolean(activeCustomerId || customers.length > 0);
 
     const summary = el("summary", "au-client-summary");
     summary.appendChild(el("span", "", "Client groups"));
@@ -328,6 +357,12 @@
     allBtn.setAttribute("aria-pressed", String(!activeCustomerId));
     allBtn.addEventListener("click", () => setActiveCustomerId(""));
     body.appendChild(allBtn);
+    if (clientGroupPhase !== "ready") {
+      const status = el("p", "meta-text", clientGroupPhase === "error"
+        ? "Could not load client groups for this workspace. Open Calendar to retry." : "Loading workspace client groups…");
+      status.setAttribute("role", "status");
+      body.appendChild(status);
+    }
 
     for (const c of customers) {
       const btn = el("button", "au-client-item");
@@ -345,7 +380,7 @@
     const manageBtn = el("button", "ghost small au-client-manage", customers.length ? "Manage clients" : "+ Add client group");
     manageBtn.type = "button";
     manageBtn.addEventListener("click", () => openClientGroupsModal(manageBtn));
-    body.appendChild(manageBtn);
+    if (clientGroupPhase === "ready") body.appendChild(manageBtn);
 
     details.appendChild(body);
     frag.appendChild(details);
@@ -353,10 +388,15 @@
   }
 
   function openClientGroupsModal(opener) {
+    if (clientGroupPhase !== "ready") return;
+    const scope = groupScope();
+    let dialog;
+    const validScope = () => activeModal === dialog && scope === groupScope() && scope === clientGroupScope;
     openModal(
       "Agency client groups",
       "Organize channels and scheduled posts by client brand or workspace group.",
       (body) => {
+        dialog = activeModal;
         const listEl = el("div", "list cr-modal-list");
         const errEl = el("p", "field-error");
         errEl.setAttribute("role", "alert");
@@ -403,11 +443,13 @@
               delBtn.addEventListener("click", async () => {
                 delBtn.disabled = true;
                 try {
+                  if (!validScope()) return;
                   if (isSignedIn() && hooks()?.beFetch) {
                     await hooks().beFetch("/api/customers/" + encodeURIComponent(cust.id), { method: "DELETE" });
                   }
+                  if (!validScope()) return;
                   customers = customers.filter((c) => c.id !== cust.id);
-                  safeLocalWrite(CUSTOMERS_LOCAL_KEY, customers);
+                  if (scope === "local") safeLocalWrite(CUSTOMERS_LOCAL_KEY, customers);
                   const cleared = activeCustomerId === cust.id;
                   if (cleared) activeCustomerId = "";
                   renderClientGroupsSidebar();
@@ -493,6 +535,7 @@
           }
           saveBtn.disabled = true;
           try {
+            if (!validScope()) return;
             const ws = activeWorkspaceId();
             if (editingId) {
               let updated;
@@ -501,15 +544,17 @@
                   method: "PATCH",
                   body: JSON.stringify({ name, color, notes }),
                 });
-                updated = normalizeCustomer(res?.customer || { id: editingId, name, color, notes });
+                if (!validScope()) return;
+                updated = normalizeCustomer(res?.customer);
               } else {
                 updated = normalizeCustomer({ id: editingId, name, color, notes });
               }
-              if (updated) {
-                customers = customers.map((c) => (c.id === editingId ? updated : c));
-                safeLocalWrite(CUSTOMERS_LOCAL_KEY, customers);
-                notify(`Updated client group "${updated.name}".`);
+              if (!updated || String(updated.workspace_id || "") !== String(ws || "")) {
+                throw new Error("The updated client group could not be confirmed. Reopen the manager to check.");
               }
+              customers = customers.map((c) => (c.id === editingId ? updated : c));
+              if (scope === "local") safeLocalWrite(CUSTOMERS_LOCAL_KEY, customers);
+              notify(`Updated client group "${updated.name}".`);
               editingId = "";
               saveBtn.textContent = "Create client group";
               cancelEditBtn.hidden = true;
@@ -520,15 +565,17 @@
                   method: "POST",
                   body: JSON.stringify({ ...(ws ? { workspace_id: ws } : {}), name, color, notes }),
                 });
-                created = normalizeCustomer(res?.customer || { name, color, notes });
+                if (!validScope()) return;
+                created = normalizeCustomer(res?.customer);
               } else {
                 created = normalizeCustomer({ id: genId("cust_"), name, color, notes });
               }
-              if (created) {
-                customers = [...customers, created];
-                safeLocalWrite(CUSTOMERS_LOCAL_KEY, customers);
-                notify(`Created client group "${created.name}".`);
+              if (!created || String(created.workspace_id || "") !== String(ws || "")) {
+                throw new Error("The new client group could not be confirmed. Reopen the manager to check.");
               }
+              customers = [...customers.filter((c) => c.id !== created.id), created];
+              if (scope === "local") safeLocalWrite(CUSTOMERS_LOCAL_KEY, customers);
+              notify(`Created client group "${created.name}".`);
             }
             nameInp.value = "";
             notesInp.value = "";
@@ -550,18 +597,31 @@
       },
       opener
     );
+    if (activeModal) activeModal.dataset.clientGroups = "true";
   }
 
   function renderCalendarClientFilter() {
     const sel = document.getElementById("au-cal-client-filter");
     if (sel) {
       const frag = document.createDocumentFragment();
-      frag.appendChild(new Option("All clients", ""));
+      const label = clientGroupPhase === "error" ? "Client groups unavailable"
+        : clientGroupPhase === "loading" ? "Loading client groups…" : "All clients";
+      frag.appendChild(new Option(label, ""));
       for (const c of customers) {
         frag.appendChild(new Option(`Client: ${c.name}`, c.id));
       }
       sel.replaceChildren(frag);
       sel.value = activeCustomerId || "";
+      sel.disabled = clientGroupPhase !== "ready";
+      let retry = document.getElementById("au-cal-client-retry");
+      if (!retry) {
+        retry = el("button", "ghost small", "Retry client groups");
+        retry.id = "au-cal-client-retry";
+        retry.type = "button";
+        retry.addEventListener("click", () => { void loadCustomers(true); });
+        sel.after(retry);
+      }
+      retry.hidden = clientGroupPhase !== "error";
     }
     renderQueueClientBanner();
   }

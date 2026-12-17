@@ -31,3 +31,14 @@ The current client group SHALL constrain all four Calendar views and the Queue b
 #### Scenario: Switch groups with a Queue selection
 - **WHEN** a user changes or clears the active client group
 - **THEN** stale bulk selections do not carry over to the new group
+
+### Requirement: Reload client groups for the active workspace
+Client-group lists and selected filters SHALL clear on session or workspace switches. Hosted reads SHALL only populate the requested workspace and SHALL ignore stale responses. A hosted error SHALL offer Retry, not reveal browser-only groups. Hosted mutations SHALL not populate browser-only storage.
+
+#### Scenario: Switch workspaces before an old group list arrives
+- **WHEN** the first workspace request is delayed and the user switches to a second workspace
+- **THEN** the old response cannot replace the second workspace's list or reinstate its previous filter
+
+#### Scenario: Sign out after listing hosted groups
+- **WHEN** the user signs out
+- **THEN** only browser-local groups are presented
