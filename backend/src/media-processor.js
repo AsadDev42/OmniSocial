@@ -726,7 +726,7 @@ function safeContentDispositionFilename(filename) {
   return sanitizeFilename(filename, '.bin').replace(/["\\]/g, '_');
 }
 
-async function streamMediaWithRange(req, res, { driver, objectKey, mimeType, filename, totalSize, etag }) {
+async function streamMediaWithRange(req, res, { driver, objectKey, mimeType, filename, totalSize, etag, cacheControl = 'private, max-age=900' }) {
   let sizeBytes = Number.isInteger(totalSize) && totalSize > 0 ? totalSize : null;
   let resolvedEtag = etag || null;
 
@@ -745,7 +745,7 @@ async function streamMediaWithRange(req, res, { driver, objectKey, mimeType, fil
   res.setHeader('Accept-Ranges', 'bytes');
   res.setHeader('Content-Type', mimeType || 'application/octet-stream');
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Cache-Control', 'private, max-age=900');
+  res.setHeader('Cache-Control', cacheControl);
   res.setHeader('Content-Disposition', `inline; filename="${safeContentDispositionFilename(filename)}"`);
   if (resolvedEtag) res.setHeader('ETag', resolvedEtag);
 

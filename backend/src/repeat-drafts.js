@@ -40,6 +40,10 @@ function saveRepeatDraft(db, source, { today, author, days, expectedDate, expect
       db.exec('COMMIT');
       return {reason:'changed'};
     }
+    if (current.team_video_asset_id) {
+      db.exec('COMMIT');
+      return { reason: 'team_video' };
+    }
     const cutoff = current.recycle_until;
     if (expectedCutoff !== undefined && cutoff !== expectedCutoff) {
       db.exec('COMMIT');

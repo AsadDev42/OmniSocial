@@ -816,6 +816,7 @@ function createMediaRouter(db, deps = {}) {
       mimeType: targetMime,
       filename: isThumb ? `thumb-${row.filename}` : row.filename,
       totalSize: isThumb ? null : row.size_bytes,
+      cacheControl: signed.present ? undefined : 'private, no-store',
       etag: isThumb ? null : `"${row.sha256}"`,
     });
   });
@@ -996,7 +997,7 @@ function createMediaRouter(db, deps = {}) {
       return res.status(404).json({ ok: false, code: 'NOT_FOUND', error: 'Media asset not found.' });
     }
     if (!checkAssetWorkspaceRole(req, res, row, 'viewer')) return;
-    res.json({ ok: true, item: hydrateAsset(row) });
+    res.set('Cache-Control', 'private, no-store').json({ ok: true, item: hydrateAsset(row) });
   });
 
   // 9. PATCH /api/media/:id (Update alt_text, filename, or tags)

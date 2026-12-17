@@ -1923,6 +1923,50 @@ const MIGRATIONS = [
     ON meta_inbox_reply_attempts(workspace_id, intent_digest)
     WHERE state IN ('dispatching','unconfirmed');
   `,
+  // A private Studio reference is draft data, never a provider URL.
+  `
+  ALTER TABLE posts ADD COLUMN team_video_asset_id TEXT CHECK (
+    team_video_asset_id IS NULL OR (
+      workspace_id IS NOT NULL AND status = 'draft' AND post_type = 'reel'
+      AND COALESCE(media, '') = '' AND COALESCE(recycle, 0) = 0
+      AND COALESCE(repeat_every_days, 0) = 0
+    )
+  );
+  CREATE TRIGGER team_video_require_uploaded_asset_on_insert BEFORE INSERT ON posts
+  WHEN NEW.team_video_asset_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM media_assets WHERE id = NEW.team_video_asset_id AND workspace_id = NEW.workspace_id
+      AND status = 'ready' AND media_kind = 'video' AND mime_type IN ('video/webm','video/mp4','video/quicktime')
+  ) BEGIN
+    SELECT RAISE(ABORT, 'omni_team_video_conflict');
+  END;
+  CREATE TRIGGER team_video_require_uploaded_asset_on_update
+  BEFORE UPDATE OF team_video_asset_id ON posts
+  WHEN NEW.team_video_asset_id IS NOT NULL AND NEW.team_video_asset_id IS NOT OLD.team_video_asset_id AND NOT EXISTS (
+    SELECT 1 FROM media_assets WHERE id = NEW.team_video_asset_id AND workspace_id = NEW.workspace_id
+      AND status = 'ready' AND media_kind = 'video' AND mime_type IN ('video/webm','video/mp4','video/quicktime')
+  ) BEGIN
+    SELECT RAISE(ABORT, 'omni_team_video_conflict');
+  END;
+  CREATE TRIGGER team_video_detach_before_leaving_draft
+  BEFORE UPDATE OF team_video_asset_id, workspace_id, status, post_type, media, recycle, repeat_every_days ON posts
+  WHEN OLD.team_video_asset_id IS NOT NULL AND (
+    NEW.workspace_id IS NOT OLD.workspace_id OR NEW.status IS NOT 'draft' OR NEW.post_type IS NOT 'reel'
+    OR COALESCE(NEW.media, '') != '' OR COALESCE(NEW.recycle, 0) != 0 OR COALESCE(NEW.repeat_every_days, 0) != 0
+  ) BEGIN
+    SELECT RAISE(ABORT, 'omni_team_video_conflict');
+  END;
+  CREATE TRIGGER team_video_revoke_previous_client_links AFTER UPDATE OF team_video_asset_id ON posts
+  WHEN NEW.team_video_asset_id IS NOT NULL AND NEW.team_video_asset_id IS NOT OLD.team_video_asset_id BEGIN
+    UPDATE share_links SET revoked = 1 WHERE post_id = NEW.id AND revoked = 0;
+  END;
+  CREATE TRIGGER team_video_block_client_links BEFORE INSERT ON share_links
+  WHEN EXISTS (SELECT 1 FROM posts WHERE id = NEW.post_id AND team_video_asset_id IS NOT NULL) BEGIN
+    SELECT RAISE(ABORT, 'omni_team_video_conflict');
+  END;
+  CREATE TRIGGER team_video_clear_references_on_workspace_delete BEFORE DELETE ON workspaces BEGIN
+    UPDATE posts SET team_video_asset_id = NULL WHERE workspace_id = OLD.id AND team_video_asset_id IS NOT NULL;
+  END;
+  `,
 ];
 const THREAD_META_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('whatsapp_thread_meta'));
 const PHASE0_POST_COLS_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('ADD COLUMN platform_meta'));

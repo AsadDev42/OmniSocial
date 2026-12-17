@@ -1867,6 +1867,8 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, lookupImpl,
       // device can wipe the retained drafts with a still-valid revision.
       db.prepare(`UPDATE users SET sync_version = sync_version + 1
         WHERE id IN (SELECT DISTINCT user_id FROM posts WHERE workspace_id = ?)`).run(ctx.ws.id);
+      db.prepare('UPDATE posts SET team_video_asset_id = NULL WHERE workspace_id = ? AND team_video_asset_id IS NOT NULL')
+        .run(ctx.ws.id);
       db.prepare(`UPDATE posts SET workspace_id = NULL, approved_by = NULL,
         status = CASE WHEN status = 'ready' THEN 'draft' ELSE status END
         WHERE workspace_id = ?`).run(ctx.ws.id);

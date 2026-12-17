@@ -37,6 +37,7 @@ const { createVoiceRouter } = require('./voice-bridge');
 const { registerWhatsAppInbox } = require('./whatsapp-inbox');
 const { registerMetaInboxRead } = require('./meta-inbox-read');
 const { registerYouTubeComments } = require('./youtube-comments');
+const { TEAM_VIDEO_CONFLICT, teamVideoShapeIssue, teamVideoAssetExists, withoutTeamVideo } = require('./team-video-draft');
 const { registerCarouselReferences, hasCarouselReferences, CONFLICT: CAROUSEL_CONFLICT } = require('./carousel-references');
 const { registerConnectTeam, ensureWorkspace, memberRole, audit, secretUrlOk } = require('./connect-team');
 const { requestLogger, logUnexpectedRequest } = require('./request-log');
@@ -86,7 +87,7 @@ const RESOURCES = {
     table: 'posts',
     fields: {
       platform: ['platform', 40, true], account: ['string', 120], text: ['string', 100000, true], comment: ['string', 5000],
-      media: ['url', 500], date: ['date', 20], time: ['time', 10],
+      media: ['url', 500], team_video_asset_id: ['teamVideoAssetId'], date: ['date', 20], time: ['time', 10],
       status: ['enum', ['draft', 'review', 'ready', 'posted']], recycle: ['enumNum', [0, 7, 14, 30]], workspace_id: ['int', 1000000000], assignee_member_id: ['int', 1000000000], sort_order: ['int', 100000000],
       // Cycle 15 (399): qism aur timezone asal field hain, sync in par nahi girta
       post_type: ['enum', ['post', 'reel', 'story', 'carousel', 'video', 'text']],
@@ -497,6 +498,13 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
       out[field] = body[field];
       continue;
     }
+    if (resourceName === 'posts' && field === 'team_video_asset_id') {
+      const id = body[field];
+      if (id !== null && (typeof id !== 'string' || !/^med_[a-f0-9]{18}$/.test(id)))
+        return { error: 'Choose a video from this workspace’s Media Studio or detach it.' };
+      out[field] = id;
+      continue;
+    }
     if (resourceName === 'posts' && field === 'youtube_title') {
       const title = body[field];
       if (title === null || title === '') { out[field] = null; continue; }
@@ -580,6 +588,8 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
   // Cross-field rules (PUT par existing row se merge karke check)
   const merged = { ...(existing || {}), ...out };
   if (resourceName === 'posts') {
+    if (teamVideoShapeIssue(existing, merged))
+      return { error: TEAM_VIDEO_CONFLICT, code: 'team_video_draft_only' };
     if (out.recycle_until && !merged.recycle)
       return {error:'Choose a repeat interval before setting its end date.'};
     if (out.recycle === 0 && existing?.recycle_until) out.recycle_until = '';
@@ -1088,6 +1098,10 @@ function createApp(db, options = {}) {
         [/^\/api\/analytics\/(?:live\/channels|github\/repos)$/, ['GET']],
         [/^\/api\/analytics\/live\/channels\/[1-9]\d{0,9}\/sync$/, ['POST']],
         [/^\/api\/comments\/youtube$/, ['GET']],
+        [/^\/api\/media$/, ['GET', 'POST']],
+        [/^\/api\/media\/storage-config$/, ['GET']],
+        [/^\/api\/media\/med_[a-f0-9]{18}$/, ['GET']],
+        [/^\/api\/media\/med_[a-f0-9]{18}\/blob$/, ['GET', 'HEAD']],
         [/^\/api\/(?:posts|accounts|outreach|analytics|library|inbox|bio-links)$/, ['GET', 'POST']],
         [/^\/api\/outreach\/opt-outs$/, ['GET', 'POST']],
         [/^\/api\/posts\/due$/, ['GET']],
@@ -1722,7 +1736,7 @@ function createApp(db, options = {}) {
       posts: db.prepare(`SELECT p.* FROM posts p WHERE (p.user_id=? OR p.author_id=?) AND
         ((p.workspace_id IS NULL AND p.user_id=?) OR EXISTS (SELECT 1 FROM workspace_members m
           WHERE m.workspace_id=p.workspace_id AND m.user_id=? AND m.status='active')) ORDER BY p.id`)
-        .all(req.userId, req.userId, req.userId, req.userId), // Cycle 18 (478)
+        .all(req.userId, req.userId, req.userId, req.userId).map(withoutTeamVideo), // Cycle 18 (478)
       accounts: q('SELECT * FROM accounts WHERE user_id = ? ORDER BY id'),
       outreach: q('SELECT * FROM outreach WHERE user_id = ? ORDER BY id'),
       stats: q('SELECT * FROM stats WHERE user_id = ? ORDER BY id'),
@@ -1817,6 +1831,8 @@ function createApp(db, options = {}) {
             (SELECT id FROM posts WHERE workspace_id = ? AND user_id != ?)`).run(ws.id, req.userId);
           db.prepare(`UPDATE users SET sync_version = sync_version + 1
             WHERE id IN (SELECT DISTINCT user_id FROM posts WHERE workspace_id = ? AND user_id != ?)`).run(ws.id, req.userId);
+          db.prepare('UPDATE posts SET team_video_asset_id = NULL WHERE workspace_id = ? AND team_video_asset_id IS NOT NULL')
+            .run(ws.id);
           db.prepare(`UPDATE posts SET workspace_id = NULL, approved_by = NULL,
             status = CASE WHEN status = 'ready' THEN 'draft' ELSE status END
             WHERE workspace_id = ? AND user_id != ?`).run(ws.id, req.userId);
@@ -2542,8 +2558,8 @@ function createApp(db, options = {}) {
       const rawBody = req.body || {};
       const hasPostTagIds = name === 'posts' && isPlainObject(rawBody) && Object.hasOwn(rawBody, 'tag_ids');
       const bodyForValidation = hasPostTagIds ? (() => { const copy = { ...rawBody }; delete copy.tag_ids; return copy; })() : rawBody;
-      const { data, error } = validateBody(name, resource, bodyForValidation, false, null, { strictUnknown: true });
-      if (error) return res.status(400).json({ error });
+      const { data, error, code } = validateBody(name, resource, bodyForValidation, false, null, { strictUnknown: true });
+      if (error) return res.status(code === 'team_video_draft_only' ? 409 : 400).json({ error, ...(code ? { code } : {}) });
       const parsedTags = hasPostTagIds ? validatePostTagIds(rawBody.tag_ids, req.userId, data.workspace_id || null) : { provided: false, tagIds: null };
       if (parsedTags.error) return res.status(400).json({ error: parsedTags.error });
       if (name === 'posts' && data.customer_id) {
@@ -2642,6 +2658,8 @@ function createApp(db, options = {}) {
           return res.status(403).json({ error: 'Editor post ko review mein bhej sakta hai, ready admin ya owner karega' });
         }
       }
+      if (name === 'posts' && data.team_video_asset_id && !teamVideoAssetExists(db, data.workspace_id, data.team_video_asset_id))
+        return res.status(400).json({ code: 'team_video_unavailable', error: 'Choose an available video in this workspace’s Media Studio.' });
       if (name==='posts' && data.assignee_member_id && !eligibleAssignee(db,data.workspace_id,data.assignee_member_id))
         return res.status(400).json({error:'Choose an active editor, admin or owner in this workspace.'});
       // Cycle 14 (377): '@handle' aur 'handle' do account nahi hain
@@ -2789,10 +2807,28 @@ function createApp(db, options = {}) {
       }
       const rawPutBody = req.body || {};
       const hasPutTagIds = name === 'posts' && isPlainObject(rawPutBody) && Object.hasOwn(rawPutBody, 'tag_ids');
-      const putBodyForValidation = hasPutTagIds ? (() => { const copy = { ...rawPutBody }; delete copy.tag_ids; return copy; })() : rawPutBody;
-      const { data, error } = validateBody(name, resource, putBodyForValidation, true, existing, { strictUnknown: true });
-      if (error) return res.status(400).json({ error });
+      const hasExpectedVideo = name === 'posts' && isPlainObject(rawPutBody)
+        && Object.hasOwn(rawPutBody, 'expected_team_video_asset_id');
+      const putBodyForValidation = hasPutTagIds || hasExpectedVideo ? (() => {
+        const copy = { ...rawPutBody }; delete copy.tag_ids; delete copy.expected_team_video_asset_id; return copy;
+      })() : rawPutBody;
+      const { data, error, code } = validateBody(name, resource, putBodyForValidation, true, existing, { strictUnknown: true });
+      if (error) return res.status(code === 'team_video_draft_only' ? 409 : 400).json({ error, ...(code ? { code } : {}) });
+      const changingVideo = name === 'posts' && Object.hasOwn(data, 'team_video_asset_id');
+      const expectedVideo=rawPutBody.expected_team_video_asset_id;
+      const videoChanged=()=>res.status(409).json({code:'team_video_changed',
+        error:'The Team video changed since you opened this draft. Reopen it from Queue before saving media changes.'});
+      if (hasExpectedVideo && !changingVideo)
+        return res.status(400).json({error:'A prior Team video reference requires a proposed attachment or detach.'});
+      if (changingVideo && (!hasExpectedVideo || (existing.team_video_asset_id ?? null) !== expectedVideo))
+        return videoChanged();
       const targetWsForRefs = name === 'posts' ? (data.workspace_id === undefined ? existing.workspace_id : data.workspace_id) : null;
+      if (name === 'posts' && data.team_video_asset_id && data.team_video_asset_id !== existing.team_video_asset_id
+          && !teamVideoAssetExists(db, targetWsForRefs, data.team_video_asset_id))
+        return res.status(400).json({ code: 'team_video_unavailable', error: 'Choose an available video in this workspace’s Media Studio.' });
+      if (name === 'posts' && data.team_video_asset_id && data.team_video_asset_id !== existing.team_video_asset_id
+          && pendingDelivery(db, existing.id))
+        return res.status(409).json({ error: 'Verify the previous delivery before changing this draft’s media.' });
       const parsedPutTags = hasPutTagIds ? validatePostTagIds(rawPutBody.tag_ids, req.userId, targetWsForRefs || null) : { provided: false, tagIds: null };
       if (parsedPutTags.error) return res.status(400).json({ error: parsedPutTags.error });
       if (name === 'posts' && data.customer_id) {
@@ -2926,8 +2962,10 @@ function createApp(db, options = {}) {
       try {
         if (name === 'posts') {
           if (cols.length) {
-            db.prepare(`UPDATE posts SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`)
-              .run(...cols.map((c) => data[c]), existing.id);
+            const compareVideo = changingVideo ? ' AND team_video_asset_id IS ? AND workspace_id IS ?' : '';
+            const updated = db.prepare(`UPDATE posts SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?${compareVideo}`)
+              .run(...cols.map((c) => data[c]), existing.id, ...(changingVideo ? [expectedVideo, existing.workspace_id] : []));
+            if (changingVideo && !updated.changes) return videoChanged();
           }
           if (parsedPutTags.provided) replacePostTags(existing.id, parsedPutTags.tagIds);
           const wsId = data.workspace_id !== undefined ? data.workspace_id : existing.workspace_id;
@@ -3008,11 +3046,14 @@ function createApp(db, options = {}) {
     if (source.workspace_id && !['owner','admin'].includes(role)
         && !(role==='editor'&&(source.author_id===req.userId||source.user_id===req.userId)))
       return res.status(403).json({error:'Only the author or a workspace manager can change repeats.'});
+    if (source.team_video_asset_id && req.body.action === 'draft')
+      return res.status(409).json({ code: 'team_video_draft_only', error: TEAM_VIDEO_CONFLICT });
     const today=zonedToday(source.timezone);
     if (req.body.action==='draft') {
       const result = saveRepeatDraft(db,source,{today,days:Number(source.recycle)||14,author:req.userId,expectedDate:req.body.date,expectedCutoff:req.body.recycle_until});
       if (result.reason === 'expired') return res.status(409).json({code:'repeat_ended',
         error:'The next date is after the repeat limit. No draft was created.'});
+      if (result.reason === 'team_video') return res.status(409).json({ code: 'team_video_draft_only', error: TEAM_VIDEO_CONFLICT });
       if (result.reason === 'carousel')
         return res.status(409).json({ error: 'Repeat drafts containing hosted carousel references are not supported.' });
       if (result.reason) return res.status(409).json({error:result.reason==='full'?'The queue is full.':result.reason==='changed'?'The repeat date has changed. Refresh before creating the draft.':'Choose a valid repeat date.'});
@@ -3662,7 +3703,7 @@ function createApp(db, options = {}) {
     // Cycle 9 (250): sync sirf personal hai, team post yahan aye to
     // pull par duplicate ban jati thi (team wali alag se mehfooz hai)
     const parts = [
-      ['posts', 'SELECT * FROM posts WHERE user_id = ? AND workspace_id IS NULL ORDER BY sort_order, id', null],
+      ['posts', 'SELECT * FROM posts WHERE user_id = ? AND workspace_id IS NULL ORDER BY sort_order, id', withoutTeamVideo],
       ['accounts', 'SELECT * FROM accounts WHERE user_id = ? ORDER BY id', null],
       ['outreach', 'SELECT * FROM outreach WHERE user_id = ? ORDER BY id', parseDates],
       ['stats', 'SELECT * FROM stats WHERE user_id = ? ORDER BY id', null],
@@ -3800,6 +3841,13 @@ function createApp(db, options = {}) {
         let item = rawItem;
         if (isPlainObject(item)) {
           item = { ...item };
+          if (resourceName === 'posts' && item.team_video_asset_id !== undefined) {
+            if (item.team_video_asset_id !== null) {
+              errors.push({ key, index, error: 'Private Team Studio videos are not on the Personal sync route.' });
+              return;
+            }
+            delete item.team_video_asset_id;
+          }
           if (resourceName === 'posts' && item.sort_order === undefined
               && typeof item.order === 'number' && Number.isFinite(item.order)) {
             item.sort_order = Math.min(100000000, Math.max(0, Math.round(item.order))); // Cycle 36 (882): tool wali had yahan bhi hai, poora sync nahi girta
@@ -4001,7 +4049,7 @@ function createApp(db, options = {}) {
             // Nullable analytics metrics (reach, engagement, posts_count) stay NULL when unrecorded.
             for (const [field, rule] of Object.entries(resource.fields)) {
               if (data[field] !== undefined) continue;
-              if (resourceName === 'posts' && ['workspace_id','assignee_member_id','youtube_title','platform_meta','creation_method','thread_items','alt_texts','post_group_id'].includes(field)) continue;
+              if (resourceName === 'posts' && ['workspace_id','assignee_member_id','youtube_title','team_video_asset_id','platform_meta','creation_method','thread_items','alt_texts','post_group_id'].includes(field)) continue;
               data[field] = resourceName === 'analytics' && ['reach', 'engagement', 'posts_count'].includes(field) ? null
                 : field === 'history' ? '[]'
                 : field === 'variants' || field === 'status_dates' ? '{}'
@@ -4112,7 +4160,7 @@ function createApp(db, options = {}) {
               p.date, p.time, p.status, p.workspace_id, p.user_id AS post_user_id, ${reviewCarousel}
        FROM share_links s JOIN posts p ON p.id = s.post_id
        LEFT JOIN post_carousel_references cr ON cr.post_id = p.id
-       WHERE s.token_hash = ? AND p.youtube_title IS NULL`).get(tokenHash(raw));
+       WHERE s.token_hash = ? AND p.youtube_title IS NULL AND p.team_video_asset_id IS NULL`).get(tokenHash(raw));
     if (!row || !row.review_scope || row.revoked || row.expires_at <= nowIso()) return null;
     return row;
   };
@@ -4133,6 +4181,7 @@ function createApp(db, options = {}) {
     } else if (post.user_id !== req.userId) {
       return res.status(404).json({ error: 'Post nahi mili' });
     }
+    if (post.team_video_asset_id) return res.status(409).json({ code: 'team_video_draft_only', error: TEAM_VIDEO_CONFLICT });
     if (post.youtube_title) return res.status(409).json({ code: 'title_review_unavailable',
       error: 'Client links cannot review a separate YouTube title yet. Copy the title and caption in Queue for manual publication.' });
     let daysRaw = (req.body || {}).days === undefined ? 14 : (req.body || {}).days;
@@ -5841,6 +5890,8 @@ function createApp(db, options = {}) {
   });
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
+    if (err.message === 'omni_team_video_conflict' || /CHECK constraint failed: team_video_asset_id/.test(err.message || ''))
+      return res.status(409).json({ code: 'team_video_draft_only', error: TEAM_VIDEO_CONFLICT });
     if (err.message === 'omni_carousel_reference_conflict') return res.status(409).json({ error: CAROUSEL_CONFLICT });
     if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Data bohat bara hai' });
     if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'JSON sahi nahi hai' });

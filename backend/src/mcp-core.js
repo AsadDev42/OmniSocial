@@ -1,4 +1,5 @@
 'use strict';
+const { TEAM_VIDEO_CONFLICT } = require('./team-video-draft');
 
 // ADR-004: Unified Shared English-Copy MCP Engine (26 Tools + 4 ui:// MCP Apps Widgets)
 // Powers BOTH stdio (backend/mcp-server.js) and Streamable HTTP + SSE (POST/GET /api/mcp).
@@ -651,7 +652,7 @@ function postOut(r) {
     variants[k] = sliceGraphemes(v, 2000);
     variantLengths[k] = graphemeCount(v);
   }
-  const { history, ...rest } = r;
+  const { history, team_video_asset_id: _privateVideo, ...rest } = r;
   let parsedMeta = {};
   try {
     const pm = typeof r.platform_meta === 'string' ? JSON.parse(r.platform_meta || '{}') : r.platform_meta;
@@ -1102,6 +1103,7 @@ function createMcpEngine(db, options = {}) {
           const nextText = args.text !== undefined ? reqString(args.text, 70000, 'text', true) : existing.text;
           const nextComment = args.comment !== undefined ? optString(args.comment, 5000, 'comment', true) : existing.comment;
           const nextMedia = args.media !== undefined ? optUrl(args.media) : existing.media;
+          if (existing.team_video_asset_id && nextMedia) throw new Error(TEAM_VIDEO_CONFLICT);
           const nextAccount = args.account !== undefined ? normHandle(optString(args.account, 120, 'account')) : existing.account;
           if (/^@+$/.test(nextAccount) || badHandleShape(nextAccount)) {
             throw new Error('account must be a valid username handle.');
@@ -1214,6 +1216,7 @@ function createMcpEngine(db, options = {}) {
           } else if (existing.user_id !== userId) {
             throw new Error('Post not found.');
           }
+          if (existing.team_video_asset_id && status !== 'draft') throw new Error(TEAM_VIDEO_CONFLICT);
           if (['ready', 'posted'].includes(status) && hasCarouselReferences(db, id)) throw new Error(CAROUSEL_CONFLICT);
           if (existing.platform === 'WhatsApp Business' && ['ready', 'posted'].includes(status)) {
             throw new Error('WhatsApp Business uses WhatsApp Inbox, not feed publishing.');

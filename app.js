@@ -767,7 +767,7 @@ try{
 let notes=store.get("sm-notes",{},raw=>{browserAccountNotesBase=raw;}),posts=store.get("sm-posts",[]),stats=store.get(ANALYTICS_STORE_KEY,[],raw=>{analyticsStorageBase=raw;}),outreach=store.get("sm-outreach",[]),connected=store.get("sm-connected",{}),bio=store.get("sm-bio",[]),inbox=store.get(INBOX_STORE_KEY,[],raw=>{inboxStorageBase=raw;});
 let editId=null,toastTimer=null,preEditDraft=null,editBaseline=null,csvEditBase=null;
 let draftSaveFault=false,draftSavedAt=0,draftMediaNeedsReattach=false;
-let localMediaName="",mediaRevision=0,checkingMediaRevision=-1;
+let localMediaName="",mediaRevision=0,checkingMediaRevision=-1,composerTeamVideo=null;
 /* Employees: team ki list is browser mein rehti hai, backend ki zarurat nahi.
    Post kis employee ko di gayi, wo alag nakshe (post id -> employee id) mein
    hai, taake post ki apni shakl aur server sync na badle. */
@@ -932,7 +932,7 @@ function sanitizeRichPostFields(x){
   if(rawTags.length)out.tag_ids=[...new Set(rawTags)].slice(0,25);
   return out;
 }
-function sanitizePosts(v){const rows=dedupeIds(_arr(v).slice(0,50000) /* Cycle 34 (842): pehle valid 5,000, kharab rows asal ko nahi kaat-tin */.filter(x=>x&&typeof x==="object"&&resolvePlatform(x.platform)&&hasVisible(_str(x.text,70000))) /* Cycle 30 (753) */.map(x=>{const pm=window.OmniChannelConnect?.sanitizePlatformMeta?.(x.platform_meta);const cm=x.creation_method?window.OmniChannelConnect?.normalizeCreationMethod?.(x.creation_method):"";return {...localCarouselState(x),...youtubeTitleFields(x,normEnum38(x.post_type,["video","reel"],"")),...(pm&&Object.keys(pm).length?{platform_meta:pm}:{}),...(cm&&cm!=="ui"?{creation_method:cm}:{}),...sanitizeRichPostFields(x),id:numId(x.id),platform:resolvePlatform(x.platform), /* Cycle 19 (520): anjaan platform Instagram nahi banta, khali post nahi rehti */text:_str(x.text,70000),comment:hasVisible(_str(x.comment,5000))?_str(x.comment,5000):"" /* Cycle 31 (773) */,media:dataMediaOk(x.media)?x.media.trim():(safeUrl(x.media).length<=500?safeUrl(x.media):"") /* Cycle 22 (573): 500 se lamba link sync gira deta tha */,date:normDate39(x.date) /* Cycle 15 (405) + Cycle 39 (937) */,time:normTime(x.time),status:normEnum38(x.status,Object.keys(STATUS_LABEL),"draft") /* Cycle 38 (922/931) */ /* Cycle 25 (654) */,...repeatFields(x),order:Number.isFinite(_num(x.order??x.sort_order))?Math.min(100000000,Math.max(0,Math.round(_num(x.order??x.sort_order)))):0 /* Cycle 23 (613) */,account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */, /* Cycle 19 (520) */workspace_id:serverId(x.workspace_id)||null,assignee_member_id:serverId(x.assignee_member_id)||null,workspace_name:_str(x.workspace_name,120).trim() /* Cycle 32 (808) */,server_id:serverId(x.server_id)||null,author_id:serverId(x.author_id)||null,user_id:serverId(x.user_id)||null,post_type:normEnum38(x.post_type,["post","reel","story","carousel","video","text"],"post"),timezone:normTz38(x.timezone) /* Cycle 38 (920/931) */, /* Cycle 15 (399) */result_reach:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_reach)||0))),result_saves:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_saves)||0))),result_clicks:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_clicks)||0))),history:(()=>{let h=x.history;if(typeof h==="string"){try{h=JSON.parse(h)}catch(e){h=[]}}return Array.isArray(h)?h.slice(-30).map(e=>e&&typeof e==="object"?{...e,at:normDate39(e.at)}:e).filter(e=>e&&validDate(e.at)&&e.at<=karachiDate() /* Cycle 39 (937) */&&hasVisible(_str(e.what,120))&&typeof e.what==="string"&&e.what.length<=1920).map(e=>({at:e.at,what:_str(e.what,120)})) /* Cycle 33 (821) */:[] /* Cycle 25 (668) + Cycle 30 (763) */})(),variants:(()=>{let v=x.variants;if(typeof v==="string"){try{v=JSON.parse(v)}catch(e){v={}}}return (v&&typeof v==="object"&&!Array.isArray(v))?Object.fromEntries(Object.entries(v).map(([k,val])=>[resolvePlatform(k),val]).filter(([k],i,arr)=>k&&Object.hasOwn(LIMITS,k)&&arr.findIndex(x=>x[0]===k)===i) /* Cycle 25 (654) + Cycle 39 (953): ig wali variant key bhi asal platform hai, pehli jeet-ti hai */.slice(0,PLATFORM_DEFS.length).map(([k,val])=>[k,(typeof val==="string"&&val.length<=LIMITS[k]*16&&hasVisible(_clean(val)))?(k===X_PLATFORM?_clean(val):sliceChars(_clean(val),LIMITS[k])):""]) /* Cycle 33 (821) */ /* Cycle 31 (773): na-dikhne wali variant saaf */ /* Cycle 27 (703): variant mein control/bidi nahi rehta, warna sync girta tha */ /* Cycle 18 (480) */) /* Cycle 15 (404): Facebook wali lambi variant 3000 par nahi kat-ti */:{}})() /* Cycle 12 (340): string wali history/variants bhi utni hi saaf hoti hai jitni object wali */};}));
+function sanitizePosts(v){const rows=dedupeIds(_arr(v).slice(0,50000) /* Cycle 34 (842): pehle valid 5,000, kharab rows asal ko nahi kaat-tin */.filter(x=>x&&typeof x==="object"&&resolvePlatform(x.platform)&&hasVisible(_str(x.text,70000))) /* Cycle 30 (753) */.map(x=>{const pm=window.OmniChannelConnect?.sanitizePlatformMeta?.(x.platform_meta);const cm=x.creation_method?window.OmniChannelConnect?.normalizeCreationMethod?.(x.creation_method):"";return {...localCarouselState(x),...(serverId(x.workspace_id)&&serverId(x.server_id)&&validTeamVideoId(x.team_video_asset_id)?{team_video_asset_id:x.team_video_asset_id}:{}),...youtubeTitleFields(x,normEnum38(x.post_type,["video","reel"],"")),...(pm&&Object.keys(pm).length?{platform_meta:pm}:{}),...(cm&&cm!=="ui"?{creation_method:cm}:{}),...sanitizeRichPostFields(x),id:numId(x.id),platform:resolvePlatform(x.platform), /* Cycle 19 (520): anjaan platform Instagram nahi banta, khali post nahi rehti */text:_str(x.text,70000),comment:hasVisible(_str(x.comment,5000))?_str(x.comment,5000):"" /* Cycle 31 (773) */,media:dataMediaOk(x.media)?x.media.trim():(safeUrl(x.media).length<=500?safeUrl(x.media):"") /* Cycle 22 (573): 500 se lamba link sync gira deta tha */,date:normDate39(x.date) /* Cycle 15 (405) + Cycle 39 (937) */,time:normTime(x.time),status:normEnum38(x.status,Object.keys(STATUS_LABEL),"draft") /* Cycle 38 (922/931) */ /* Cycle 25 (654) */,...repeatFields(x),order:Number.isFinite(_num(x.order??x.sort_order))?Math.min(100000000,Math.max(0,Math.round(_num(x.order??x.sort_order)))):0 /* Cycle 23 (613) */,account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */, /* Cycle 19 (520) */workspace_id:serverId(x.workspace_id)||null,assignee_member_id:serverId(x.assignee_member_id)||null,workspace_name:_str(x.workspace_name,120).trim() /* Cycle 32 (808) */,server_id:serverId(x.server_id)||null,author_id:serverId(x.author_id)||null,user_id:serverId(x.user_id)||null,post_type:normEnum38(x.post_type,["post","reel","story","carousel","video","text"],"post"),timezone:normTz38(x.timezone) /* Cycle 38 (920/931) */, /* Cycle 15 (399) */result_reach:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_reach)||0))),result_saves:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_saves)||0))),result_clicks:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_clicks)||0))),history:(()=>{let h=x.history;if(typeof h==="string"){try{h=JSON.parse(h)}catch(e){h=[]}}return Array.isArray(h)?h.slice(-30).map(e=>e&&typeof e==="object"?{...e,at:normDate39(e.at)}:e).filter(e=>e&&validDate(e.at)&&e.at<=karachiDate() /* Cycle 39 (937) */&&hasVisible(_str(e.what,120))&&typeof e.what==="string"&&e.what.length<=1920).map(e=>({at:e.at,what:_str(e.what,120)})) /* Cycle 33 (821) */:[] /* Cycle 25 (668) + Cycle 30 (763) */})(),variants:(()=>{let v=x.variants;if(typeof v==="string"){try{v=JSON.parse(v)}catch(e){v={}}}return (v&&typeof v==="object"&&!Array.isArray(v))?Object.fromEntries(Object.entries(v).map(([k,val])=>[resolvePlatform(k),val]).filter(([k],i,arr)=>k&&Object.hasOwn(LIMITS,k)&&arr.findIndex(x=>x[0]===k)===i) /* Cycle 25 (654) + Cycle 39 (953): ig wali variant key bhi asal platform hai, pehli jeet-ti hai */.slice(0,PLATFORM_DEFS.length).map(([k,val])=>[k,(typeof val==="string"&&val.length<=LIMITS[k]*16&&hasVisible(_clean(val)))?(k===X_PLATFORM?_clean(val):sliceChars(_clean(val),LIMITS[k])):""]) /* Cycle 33 (821) */ /* Cycle 31 (773): na-dikhne wali variant saaf */ /* Cycle 27 (703): variant mein control/bidi nahi rehta, warna sync girta tha */ /* Cycle 18 (480) */) /* Cycle 15 (404): Facebook wali lambi variant 3000 par nahi kat-ti */:{}})() /* Cycle 12 (340): string wali history/variants bhi utni hi saaf hoti hai jitni object wali */};}));
   /* Cycle 13 (369): wahi server_id do posts par ho to doosri ka
      server link toot jata hai, warna share/edit ghalat post par jata tha */
   const seenServer=new Set();rows.forEach(x=>{if(x.server_id){if(seenServer.has(x.server_id))x.server_id=null;else seenServer.add(x.server_id);}});
@@ -1171,7 +1171,8 @@ function saveAll(extraRows=[],{keepStats=false}={}){
 }
 function preserveFocus(fn){const a=document.activeElement;const key=a&&a.dataset?a.dataset.fkey:null;fn();
   if(key){const el=document.querySelector('[data-fkey="'+key+'"]');if(el)el.focus({preventScroll:true});}}
-function resetEditUI(){editId=null;preEditDraft=null;editBaseline=null;csvEditBase=null;const c=document.getElementById("cancel-edit");if(c)c.hidden=true;
+let composerEditTeamVideoBase=null;
+function resetEditUI(){editId=null;composerEditTeamVideoBase=null;preEditDraft=null;editBaseline=null;csvEditBase=null;const c=document.getElementById("cancel-edit");if(c)c.hidden=true;
   paintComposerReview();}
 function copyText(txt,msg,after,fallbackField){
   const finish=ok=>{toast(ok?msg:"Could not copy automatically. Select the text and copy it manually.");after?.(ok);};
@@ -2114,6 +2115,7 @@ function readyMediaIssue(post,{local=!post.workspace_id&&!post.server_id}={}){
     (post.post_type==="reel"?"Video requirements did not load. Reload or keep this post as a draft.":"");
 }
 function teamStatusBlock(p,next){
+  if(validTeamVideoId(p.team_video_asset_id)&&next!=="draft")return "Remove the private Team video in Compose before changing this draft’s status.";
   if(!p.workspace_id)return "";
   if(!backend.token||!p.server_id)return "Sign in and load this team post before changing its status.";
   const role=workspaceRole(p.workspace_id);
@@ -2225,6 +2227,7 @@ function postHTML(p,selectable,canPrioritize=false){
   const shownComment=p.comment&&charCount(p.comment)>300?sliceChars(p.comment,300)+"…":p.comment;
   const next=p.status==="draft"?"review":p.status==="review"?"ready":p.status==="ready"?"posted":"draft";
   const statusBlock=teamStatusBlock(p,next);
+  const privateVideo=validTeamVideoId(p.team_video_asset_id);
   const teamCarousel=!!p.workspace_id&&p.post_type==="carousel";
   const reviewContext=messageOnly?WHATSAPP_DRAFT_ONLY:p.status!=="review"?"":p.workspace_id
     ?"Workspace review. "+(statusBlock||(teamCarousel?"Review the shared slides and request changes here. Automatic publishing is not available.":"An admin or owner can review this post and mark it ready."))
@@ -2253,7 +2256,9 @@ function postHTML(p,selectable,canPrioritize=false){
     ${(p.result_reach||p.result_saves||p.result_clicks)?`<div class="desc mt2">Result: reach ${Number(p.result_reach||0).toLocaleString("en")}, saves ${Number(p.result_saves||0).toLocaleString("en")}, clicks ${Number(p.result_clicks||0).toLocaleString("en")}</div>`:""}
     ${p.history&&p.history.length?`<details class="desc mt2"><summary>History (${p.history.length})</summary>${p.history.slice().reverse().map(h=>esc(h.at)+" — "+esc(String(h.what||"").replace(/^Result likha: reach /,"Results recorded: reach "))).join("<br>")}</details>`:""}
     ${(/^data:image\//i.test(p.media||"")||(Array.isArray(p.media_items)&&p.media_items.length))?`<div class="q-thumb-row">${/^data:image\//i.test(p.media||"")?`<img class="q-thumb" src="${esc(p.media)}" alt="Post media thumbnail">`:""}${Array.isArray(p.media_items)&&p.media_items.length>1?`<span class="q-media-pill">${p.media_items.length} carousel slides</span>`:""}</div>`:""}
-    ${carouselHandoff|| (safeUrl(p.media)?`<div class="meta mt2"><a href="${esc(safeUrl(p.media))}" target="_blank" rel="noopener noreferrer">Open media link</a></div>`
+    ${p.workspace_id&&p.server_id&&validTeamVideoId(p.team_video_asset_id)&&workspaceRole(p.workspace_id)
+      ?`<div class="meta mt2"><span>Private Team video · draft only</span><button type="button" class="plain" aria-haspopup="dialog" data-act="previewPostTeamVideo" data-ev="click" data-args='[${numId(p.id)}]'>Preview team video</button></div>`
+      :carouselHandoff|| (safeUrl(p.media)?`<div class="meta mt2"><a href="${esc(safeUrl(p.media))}" target="_blank" rel="noopener noreferrer">Open media link</a></div>`
       : localQueueVideo(p)||localMediaExtension(p.media)?`<div class="meta mt2"><span>${legacyVideoPoster(p)?"Poster only. Reattach the original video in Edit.":localQueueVideo(p)?"Video stored in this browser · manual publishing only":"Media stored in this browser"}</span><button type="button" class="plain" data-act="downloadPostMedia" data-ev="click" data-args='[${numId(p.id)}]'>${localQueueVideo(p)?"Download original video":legacyVideoPoster(p)?"Download poster":"Download media"}</button></div>`:"")}
   </div><div class="acts">
     ${editable?`<button type="button" class="plain" aria-label="Move up in queue" title="Move up" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},-1]'>↑</button>
@@ -2275,12 +2280,12 @@ function postHTML(p,selectable,canPrioritize=false){
     ${!messageOnly&&!statusBlock&&!teamDecision&&!reviewServerDelivery?`<button type="button" class="plain" data-fkey="post-status-${numId(p.id)}" data-act="cycleStatus" data-ev="click" data-args='[${numId(p.id)}]'>${statusLabel}</button>`:""}
     ${editable?`<button type="button" class="plain" aria-haspopup="menu" aria-expanded="false" data-act="toggleMore" data-ev="click" data-args='["$this",${numId(p.id)}]'>More</button>
     <div class="more-menu" role="menu" aria-label="Post actions" hidden>
-      ${manages?`<button type="button" role="menuitem" tabindex="-1" data-act="dupPost" data-ev="click" data-args='[${numId(p.id)}]'>Duplicate</button>`:""}
-      ${manages?`<button type="button" role="menuitem" tabindex="-1" data-act="recyclePost" data-ev="click" data-args='[${numId(p.id)}]'>Create repeat draft (${esc(p.recycle||14)} days out)</button>`:""}
+      ${manages&&!privateVideo?`<button type="button" role="menuitem" tabindex="-1" data-act="dupPost" data-ev="click" data-args='[${numId(p.id)}]'>Duplicate</button>`:""}
+      ${manages&&!privateVideo?`<button type="button" role="menuitem" tabindex="-1" data-act="recyclePost" data-ev="click" data-args='[${numId(p.id)}]'>Create repeat draft (${esc(p.recycle||14)} days out)</button>`:""}
       ${p.recycle&&manages?`<button type="button" role="menuitem" tabindex="-1" data-act="stopPostRepeat" data-ev="click" data-args='[ ${numId(p.id)} ]'>Stop repeats on this post</button>`:""}
       ${p.workspace_id?"":`<button type="button" role="menuitem" tabindex="-1" data-act="sendToEmployee" data-ev="click" data-args='[${numId(p.id)}]'>Open WhatsApp draft for assignee</button>`}
       <button type="button" role="menuitem" tabindex="-1" data-act="editPostResult" data-ev="click" data-args='[${numId(p.id)}]'>Record results (reach, saves, clicks)</button>
-      ${manages&&!p.youtube_title?`<button type="button" role="menuitem" tabindex="-1" data-act="sharePostLink" data-ev="click" data-args='[${numId(p.id)}]'>Share with client</button>`:""}
+      ${manages&&!p.youtube_title&&!privateVideo?`<button type="button" role="menuitem" tabindex="-1" data-act="sharePostLink" data-ev="click" data-args='[${numId(p.id)}]'>Share with client</button>`:""}
       <button type="button" role="menuitem" tabindex="-1" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},-1]'>Move up in queue</button>
       <button type="button" role="menuitem" tabindex="-1" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},1]'>Move down in queue</button>
       ${canPrioritize?`<button type="button" role="menuitem" tabindex="-1" data-act="prioritizeLocalDraft" data-ev="click" data-args='[${numId(p.id)},"${escArg(queueAccountKey(p))}"]'>Move draft to front</button>`:""}
@@ -2882,7 +2887,7 @@ function resetComposerSettings({keepDraftSlides=false}={}){
   document.getElementById("p-date").value="";document.getElementById("p-time").value="";
   document.getElementById("p-status").value="draft";document.getElementById("p-recycle").value="0";
   document.getElementById("p-recycle-until").value="";paintRepeatLimit();
-  pendingAssigneeChoice=null;
+  pendingAssigneeChoice=null;composerTeamVideo=null;
   document.getElementById("p-media").value="";document.getElementById("p-comment").value="";document.getElementById("p-variant-x").value="";document.getElementById("p-variant-li").value="";document.getElementById("p-variant-li-page").value="";
   extraVariantsCache={};renderExtraVariants({});
   window.OmniChannelConnect?.resetPlatformMeta?.();
@@ -2910,6 +2915,7 @@ function collectComposerDraft({forStorage=false}={}){
   return {text:v("p-text"),platform:v("p-platform"),account:v("p-account"),
     date:v("p-date"),time:v("p-time"),status:v("p-status"),
     media:forStorage&&/^data:/.test(media)?"":media,
+    ...(activeComposerTeamVideo()?{team_video_asset_id:activeComposerTeamVideo().id}:{}),
     mediaName:!forStorage&&/^data:/.test(media)?localMediaName:"",
     mediaDropped:(forStorage&&/^data:/.test(media))||(draftMediaNeedsReattach&&!safeUrl(media.trim())&&!dataMediaOk(media.trim())), /* Cycle 24 (641): phone wali photo draft mein nahi rehti, ye sach saath rehta hai */
     comment:v("p-comment"),
@@ -2930,7 +2936,7 @@ function draftHasContent(d){
     ||(d.platform_meta&&typeof d.platform_meta==="object"&&Object.keys(d.platform_meta).length>0)
     ||(Array.isArray(d.thread_items)&&d.thread_items.length>0)
     ||Boolean(d.signature_id||d.customer_id||d.repeat_every_days||d.thread_delay_minutes||(Array.isArray(d.tag_ids)&&d.tag_ids.length))
-    ||d.workspace||d.assignee
+    ||d.workspace||d.assignee||d.team_video_asset_id
     ||(Array.isArray(d.cross)&&d.cross.length)
     ||d.mediaDropped
     ||(d.status&&d.status!=="draft")||(d.type&&d.type!=="post")
@@ -3089,6 +3095,7 @@ function applyComposerDraft(d){
     opt.textContent="Team: workspace "+d.workspace;ws.appendChild(opt);}
   set("p-workspace",d.workspace||"");
   ws.dataset.draftScope=ws.value;
+  composerTeamVideo=boundTeamVideo(d.team_video_asset_id,ws.value);
   renderComposerAssignee(d.assignee||"");
   set("p-text",d.text||"");set("p-youtube-title",draftYoutubeTitle(d.youtube_title));set("p-date",d.date||"");set("p-time",d.time||"");
   set("p-status",d.status||"draft");set("p-media",d.media||"");
@@ -3454,7 +3461,10 @@ async function addPostInner(){
   if(plat===X_PLATFORM&&!globalThis.OmniXText&&["ready","posted"].includes(document.getElementById("p-status").value))
     return fieldError("The X character counter did not load. Reload or save this post as a draft.",textEl);
   if(["ready","posted"].includes(document.getElementById("p-status").value)&&captionLength(plat,effective)>lim)return fieldError(plat===MASTODON_PLATFORM?mastodonReadyHelp():plat+" allows "+lim.toLocaleString("en")+" characters. Your caption is "+(captionLength(plat,effective)-lim)+" characters over. Shorten it, change platform or save a draft.",captionField);
-  const mediaEl=document.getElementById("p-media");
+  const mediaEl=document.getElementById("p-media"),privateVideo=activeComposerTeamVideo();
+  if(privateVideo&&(document.getElementById("p-status").value!=="draft"||
+      document.getElementById("p-type").value!=="reel"||mediaEl.value.trim()))
+    return fieldError("A private Team video can only stay on a Reel draft. Remove it before changing format, adding a link or submitting.",document.getElementById("remove-media"));
   if(draftMediaNeedsReattach&&!mediaEl.value.trim())return fieldError("The attachment was not restored. Reattach the file, paste a media link, or choose Continue without media.",mediaEl);
   if(mediaEl.value.trim()&&!safeUrl(mediaEl.value.trim())&&!dataMediaOk(mediaEl.value.trim()))return fieldError("Use an HTTP or HTTPS link, or choose a supported media file within the size limit.",mediaEl); /* Cycle 23 (617) */
   /* Cycle 22 (573): 500 se lamba media link server sync gira deta tha */
@@ -3599,6 +3609,8 @@ async function addPostInner(){
     }
     if(data.status==="posted"&&!keepingPosted&&!(await askConfirm(postedConfirmation(data),{safeDefault:true})))return;
     if(!verifyCsvEdit())return;
+    if(privateVideo&&(activeComposerTeamVideo()!==privateVideo||privateVideo.workspace!==Number(wsId)))
+      return fieldError("The workspace video changed. Review the attachment and save again.");
     const source=personalCachePost(editingPost)?structuredClone(editingPost):null;
     const expectedAssignee=source?Number(assignees[source.id]||0):undefined;
     if(source)try{reconcilePersonalPostCache([{source,expectedAssignee}],{checkOnly:true});}
@@ -3609,6 +3621,8 @@ async function addPostInner(){
       const payload={platform:data.platform,account:data.account,text:data.text,comment:data.comment,
         media:data.media,date:data.date,time:data.time,status:data.status,recycle:data.recycle,post_type:data.post_type,timezone:data.timezone,history:JSON.stringify(data.history),variants:JSON.stringify(data.variants), /* Cycle 15 (399) */
         workspace_id:wsId,
+        ...(privateVideo||composerEditTeamVideoBase?{team_video_asset_id:privateVideo?.id||null,
+          ...(editingPost?.server_id?{expected_team_video_asset_id:composerEditTeamVideoBase}:{})}:{}),
         ...((hasPlatformMeta||(editingPost?.platform_meta&&Object.keys(editingPost.platform_meta).length))?{platform_meta:platformMeta}:{}),
         ...((richFields.thread_items?.length||editingPost?.thread_items?.length)?{thread_items:richFields.thread_items||[]}:{}),
         ...((richFields.alt_texts||editingPost?.alt_texts)?{alt_texts:richFields.alt_texts||[]}:{}),
@@ -3632,12 +3646,15 @@ async function addPostInner(){
       const saved=editingPost&&editingPost.server_id
         ? await beFetch("/api/posts/"+editingPost.server_id,{method:"PUT",body:JSON.stringify(payload)})
         : await beFetch("/api/posts",{method:"POST",body:JSON.stringify(payload),headers:{"Idempotency-Key":postIdem.key}});
+      if(Object.hasOwn(payload,"team_video_asset_id")&&(saved.team_video_asset_id??null)!==payload.team_video_asset_id)
+        throw new Error("The server did not confirm the private video reference. Reopen the draft in Queue to check what saved.");
       if(Object.hasOwn(payload,"youtube_title")&&(saved.youtube_title??null)!==payload.youtube_title)
         throw new Error("This server did not confirm the title. The title and your text are still in the form.");
       if(Object.hasOwn(payload,"recycle_until")&&saved.recycle_until!==repeatEnd)
         throw new Error("This server did not confirm the repeat end date. Your values are still in the form.");
       postIdem={key:"",fingerprint:""};
       const localData=Object.assign({},data,{server_id:saved.id,workspace_id:saved.workspace_id||null,
+        team_video_asset_id:validTeamVideoId(saved.team_video_asset_id)?saved.team_video_asset_id:null,
         workspace_name:wsObj?wsObj.name:(saved.workspace_id?data.workspace_name:""),assignee_member_id:serverId(saved.assignee_member_id)||null,
         review_decision_version:undefined,
         author_id:serverId(saved.author_id)||editingPost?.author_id||sessionUserId,user_id:serverId(saved.user_id)||editingPost?.user_id||sessionUserId});
@@ -3686,7 +3703,12 @@ async function addPostInner(){
         :wsId?"Team post saved ("+STATUS_LABEL[data.status]+")":"Post moved to Personal.")
         +(teamRestored?" Previous draft restored.":""),
         reviewSaved?()=>editPost(localPost.id):undefined,"Open post");
-    }catch(e){fieldError("Could not save team post: "+e.message);}
+    }catch(e){
+      if(e.code==="team_video_changed"){
+        void mergeTeamPosts();
+        fieldError("The Team video changed in another session. Copy any unsaved caption changes, cancel this edit, then reopen the latest draft from Queue.");
+      }else fieldError("Could not save team post: "+e.message);
+    }
     finally{btn.disabled=false;}
     return;
   }
@@ -3822,6 +3844,8 @@ async function editPost(id,{fromCsvReview=false}={}){
     const opt=document.createElement("option");opt.value=String(p.workspace_id);
     opt.textContent="Team: "+(p.workspace_name||("workspace "+p.workspace_id));wsSel.appendChild(opt);}
   wsSel.value=p.workspace_id?String(p.workspace_id):"";wsSel.dataset.draftScope=wsSel.value;
+  composerTeamVideo=boundTeamVideo(p.team_video_asset_id,wsSel.value);
+  composerEditTeamVideoBase=composerTeamVideo?.id||null;
   document.getElementById("p-date").value=p.date||"";
   document.getElementById("p-time").value=p.time||"";
   document.getElementById("p-status").value=p.status;
@@ -3853,6 +3877,7 @@ async function editPost(id,{fromCsvReview=false}={}){
   document.getElementById("p-text").focus();
 }
 function dupPost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This post no longer exists.");
+  if(validTeamVideoId(p.team_video_asset_id))return toast("Remove the private Team video before duplicating this draft.");
   if(posts.length>=5000)return toast("The queue is full (5,000 posts). Remove old posts to make room."); /* Cycle 35 (872) */
   if(!personalQueueWriteAllowed())return;
   posts.push(Object.assign(clonePost(p),{id:uid(),order:nextOrder(),status:"draft",server_id:null,workspace_id:null,workspace_name:""}));
@@ -3937,6 +3962,7 @@ function showCreatedShareLink(link,expiry,{privateSlides=false,versionBound=fals
 }
 async function sharePostLink(id){
   const p=posts.find(x=>x.id===id);if(!p)return toast("This post no longer exists.");
+  if(validTeamVideoId(p.team_video_asset_id))return toast("Remove the private Team video before creating a client link.");
   if(!canEditPost(p))return toast("This workspace post is read-only for your role.");
   const serverId=p.server_id;
   if(!backend.token||!serverId)return toast("Sign in and sync the post to the server before creating a share link.");
@@ -6233,7 +6259,7 @@ async function mergeTeamPosts(){
         const target=Object.assign({},p,{platform:normPlatform(x.platform),account:x.account||"",text:x.text,
           comment:x.comment||"",media:x.media||"",date:x.date||"",time:x.time||"",
           status:x.status,...repeatFields(x),recycle_until:invalidRepeatLimit(x)?undefined:x.recycle_until||undefined,workspace_id:null,workspace_name:"",assignee_member_id:null,
-          post_type:x.post_type||"post",timezone:x.timezone||"Asia/Karachi",review_decision_version:undefined,
+          post_type:x.post_type||"post",timezone:x.timezone||"Asia/Karachi",review_decision_version:undefined,team_video_asset_id:undefined,
           history:parseJsonEarly(x.history,[]),variants:parseJsonEarly(x.variants,{}),
           ...(Object.keys(parseJsonEarly(x.platform_meta,{})).length?{platform_meta:parseJsonEarly(x.platform_meta,{})}:{}),
           ...sanitizeRichPostFields(x),
@@ -6260,6 +6286,7 @@ async function mergeTeamPosts(){
         media:x.media||"",date:x.date||"",time:x.time||"",status:x.status,...repeatFields(x),recycle_until:invalidRepeatLimit(x)?undefined:x.recycle_until||undefined,
         order:x.sort_order||0,workspace_id:x.workspace_id,workspace_name:wsName(x.workspace_id),server_id:x.id,assignee_member_id:serverId(x.assignee_member_id)||null,
         review_decision_version:typeof x.review_decision_version==="string"?x.review_decision_version:"",
+        team_video_asset_id:validTeamVideoId(x.team_video_asset_id)?x.team_video_asset_id:undefined,
         author_id:serverId(x.author_id)||null,user_id:serverId(x.user_id)||null,
         post_type:x.post_type||"post",timezone:x.timezone||"Asia/Karachi", /* Cycle 15 (399) */
         history:parseJson(x.history,[]),variants:parseJson(x.variants,{}),
@@ -9329,21 +9356,171 @@ async function downloadPostMedia(id){
   link.href=post.media;link.download="omnisocial-post-"+id+"."+ext;
   document.body.appendChild(link);link.click();link.remove();
 }
+function validTeamVideoId(id){return typeof id==="string"&&/^med_[a-f0-9]{18}$/.test(id);}
+function boundTeamVideo(id,workspace,name=""){
+  const ws=serverId(workspace);
+  if(!validTeamVideoId(id)||!ws||!backend.token||!workspaceRole(ws))return null;
+  return {id,workspace:ws,scope:personalSyncScope(),name:String(name||"").slice(0,160)};
+}
+function activeComposerTeamVideo(){
+  const item=composerTeamVideo;
+  return item&&item.scope===personalSyncScope()&&item.workspace===serverId(document.getElementById("p-workspace")?.value)
+    &&workspaceRole(item.workspace)?item:null;
+}
+async function attachTeamVideoFromStudio(asset){
+  const item=boundTeamVideo(asset?.id,asset?.workspace_id,asset?.filename);
+  if(!item||!["editor","admin","owner"].includes(workspaceRole(item.workspace))||
+      asset.media_kind!=="video"||asset.status!=="ready"){
+    toast("Choose a stored video in a workspace where you can edit drafts.");
+    return false;
+  }
+  if(editId&&(!isCurrentTeamVideoDraft(item.workspace)||document.getElementById("p-type").value!=="reel")){
+    toast("Open a Reel draft in this workspace before attaching a private Team video.");
+    return false;
+  }
+  const ws=document.getElementById("p-workspace");
+  const original=ws.value;
+  if(!editId&&serverId(original)!==item.workspace){
+    if(![...ws.options].some(o=>serverId(o.value)===item.workspace)){
+      toast("Open Compose in the matching workspace before attaching this video.");return false;
+    }
+    ws.value=String(item.workspace);switchComposerDraftScope();
+    if(serverId(ws.value)!==item.workspace)return false;
+  }
+  if(document.getElementById("p-status").value!=="draft"){
+    toast("Choose Draft before attaching a private Team video.");return false;
+  }
+  const before=JSON.stringify(collectComposerDraft()), revision=mediaRevision;
+  if(document.getElementById("p-media").value.trim()||activeComposerTeamVideo()){
+    if(!await askConfirm("Replace the current attachment with this private Team video?",{safeDefault:true}))return false;
+  }
+  if(item.scope!==personalSyncScope()||serverId(ws.value)!==item.workspace||revision!==mediaRevision||
+      before!==JSON.stringify(collectComposerDraft()))return false;
+  mediaRevision++; draftMediaNeedsReattach=false; localMediaName="";
+  document.getElementById("p-media").value="";
+  document.getElementById("p-media-file").value="";
+  window.OmniComposerMedia?.clear();
+  composerTeamVideo=item;
+  document.getElementById("p-type").value="reel";
+  document.getElementById("p-type").dispatchEvent(new Event("change",{bubbles:true}));
+  openSection("composer");renderPreview();saveComposerDraft();
+  toast("Private Team video attached to the draft. Nothing was sent.");
+  return true;
+}
+function isCurrentTeamVideoDraft(workspace){
+  const post=posts.find(p=>p.id===editId);
+  return !!post&&post.workspace_id===workspace&&post.status==="draft"&&canEditPost(post);
+}
+async function previewTeamVideoAsset(item,stillCurrent){
+  if(!item||!stillCurrent())return;
+  try{
+    const data=await beFetch("/api/media/"+item.id,{quietRead:true,cache:"no-store",redirect:"error"});
+    if(!stillCurrent())return;
+    const asset=data?.item;
+    if(asset?.id!==item.id||Number(asset.workspace_id)!==item.workspace||asset.media_kind!=="video"||asset.status!=="ready")
+      throw Error("The server did not confirm this workspace video.");
+    const size=Number(asset.size_bytes);
+    const maxPreview=20*1024*1024,maxDownload=100*1024*1024;
+    if(!Number.isSafeInteger(size)||size<1||size>maxDownload)
+      throw Error("This video is outside the supported browser download size. The draft is unchanged.");
+    const path="/api/media/"+item.id+"/blob";
+    const read=async()=>{
+      const blob=await beFetch(path,{quietRead:true,cache:"no-store",redirect:"error",blobLimit:size},"blob");
+      if(blob.size!==size||blob.type!==asset.mime_type)throw Error("The server did not return the complete original video.");
+      return blob;
+    };
+    const small=size<=maxPreview,blob=small?await read():null;
+    if(!stillCurrent())return;
+    const old=document.getElementById("team-video-preview");
+    old?.close();
+    const dialog=document.createElement("dialog");
+    dialog.id="team-video-preview";dialog.className="ask";dialog.setAttribute("aria-label","Team video preview");
+    const title=document.createElement("h2");title.className="sheet-title";title.textContent="Team video preview";
+    const note=document.createElement("p");note.className="hintline";
+    note.textContent=small?"Private workspace draft. This preview is not a publishing link."
+      :"This video is over the 20 MB preview limit. Download the private original to play it.";
+    const mediaBox=document.createElement("div");
+    let video=null,url=null;
+    if(blob){
+      video=document.createElement("video");
+      url=URL.createObjectURL(blob);video.controls=true;video.preload="metadata";video.src=url;
+      video.setAttribute("aria-label",String(asset.filename||"Team video"));
+      mediaBox.className="pv-media-box";mediaBox.append(video);
+    }else{
+      const download=document.createElement("button");download.className="btn";download.type="button";
+      download.textContent="Download original";
+      download.addEventListener("click",async()=>{
+        if(!dialog.open||!stillCurrent())return;
+        download.disabled=true;
+        try{
+          const original=await read();
+          if(!dialog.open||!stillCurrent())return;
+          const href=URL.createObjectURL(original),link=document.createElement("a");
+          link.href=href;link.download=String(asset.filename||"team-video").replace(/[^a-z0-9._ -]/gi,"_");
+          document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(href),30000);
+        }catch(error){
+          if(dialog.open&&stillCurrent())note.textContent=error?.message||"Could not download the private original.";
+        }finally{download.disabled=false;}
+      });
+      mediaBox.append(download);
+    }
+    const close=document.createElement("button");
+    close.className="btn";close.type="button";close.textContent="Close";close.addEventListener("click",()=>dialog.close());
+    const pad=document.createElement("div");pad.className="ask-pad";pad.append(title,note,mediaBox,close);
+    const opener=document.activeElement;
+    dialog.append(pad);document.body.append(dialog);
+    const check=()=>{if(dialog.open&&!stillCurrent())dialog.close();};
+    window.addEventListener("omni:inbox-context-change",check);
+    dialog.addEventListener("close",()=>{
+      window.removeEventListener("omni:inbox-context-change",check);
+      if(video){video.removeAttribute("src");video.load();URL.revokeObjectURL(url);}
+      dialog.remove();if(opener?.isConnected)opener.focus();
+    },{once:true});
+    dialog.showModal();close.focus();
+  }catch(error){
+    if(stillCurrent())toast(error?.status===404?"This video is no longer available. Select it again in Media Studio or remove it from the draft.":error?.message||"Could not open this Team video.");
+  }
+}
+function previewPostTeamVideo(id){
+  const p=posts.find(row=>row.id===id);
+  const item=p&&boundTeamVideo(p.team_video_asset_id,p.workspace_id);
+  if(!item||!p.server_id||p.status!=="draft")return;
+  return previewTeamVideoAsset(item,()=>item.scope===personalSyncScope()&&!!workspaceRole(item.workspace)
+    &&posts.some(row=>row.id===id&&row.server_id===p.server_id&&row.workspace_id===item.workspace&&row.team_video_asset_id===item.id&&row.status==="draft"));
+}
 function paintComposerMedia(value){
   if(!value) localMediaName="";
-  const local=/^data:/i.test(value);
+  const local=/^data:/i.test(value),teamVideo=activeComposerTeamVideo();
   const link=document.getElementById("p-media"),remove=document.getElementById("remove-media");
-  link.hidden=local||(!value&&document.getElementById("composer-media-field")?.classList.contains("team-carousel-media"));
-  remove.hidden=!value&&!draftMediaNeedsReattach;
+  const picker=document.getElementById("p-media-file");
+  if(picker){
+    if(teamVideo)picker.disabled=true;
+    else if(picker.dataset.privateDisabled)picker.disabled=false;
+    if(teamVideo)picker.dataset.privateDisabled="1";else delete picker.dataset.privateDisabled;
+  }
+  link.hidden=!!teamVideo||local||(!value&&document.getElementById("composer-media-field")?.classList.contains("team-carousel-media"));
+  remove.hidden=!teamVideo&&!value&&!draftMediaNeedsReattach;
   remove.textContent=!value&&draftMediaNeedsReattach?"Continue without media":"Remove media";
   document.getElementById("attached-media").textContent=local
     ?(localMediaName||(/^data:video\//i.test(value)?"Attached video":"Attached image"))+" · stored in this browser only"
     :!value&&draftMediaNeedsReattach?"Your previous attachment was not restored. Reattach it or add a media link.":"";
+  let preview=document.getElementById("composer-team-video-preview");
+  if(teamVideo){
+    remove.textContent="Remove media";
+    document.getElementById("attached-media").textContent=(teamVideo.name||"Team video")+" · private draft only";
+    if(!preview){
+      preview=document.createElement("button");preview.type="button";preview.className="plain";
+      preview.id="composer-team-video-preview";preview.textContent="Preview team video";preview.setAttribute("aria-haspopup","dialog");
+      preview.addEventListener("click",()=>{const original=activeComposerTeamVideo();
+        if(original)void previewTeamVideoAsset(original,()=>activeComposerTeamVideo()===original);});
+      remove.before(preview);
+    }
+  }else preview?.remove();
 }
 function removeComposerMedia(){
   if(waitForDeviceAttachment())return;
   const missing=draftMediaNeedsReattach&&!document.getElementById("p-media").value;
-  mediaRevision++;localMediaName="";draftMediaNeedsReattach=false;
+  mediaRevision++;localMediaName="";draftMediaNeedsReattach=false;composerTeamVideo=null;
   const link=document.getElementById("p-media");
   link.value="";
   document.getElementById("p-media-file").value="";
@@ -10427,6 +10604,7 @@ function beSave(){return store.set("sm-backend",backend);}
 let authEpoch=0;
 document.getElementById("be-url").addEventListener("input",paintInviteRegistration);
 function clearWorkspaceSession(){
+  document.getElementById("team-video-preview")?.close();
   window.OmniYouTubeComments?.reset();
   closeInviteCopyRecovery();
   window.OmniHostedCarousel?.leave();
@@ -10554,9 +10732,20 @@ async function beFetch(path,opts,responseType="json"){
   const extraHeaders=(opts&&opts.headers)||{},requestToken=backend.token;
   let res,data;try{
     res=await fetch(url+path,Object.assign({},opts||{},{signal:ctrl.signal,headers:{"Content-Type":"application/json",...(backend.token&&!noAuth?{Authorization:"Bearer "+backend.token}:{}),...extraHeaders}}));
-    data=res.ok&&responseType==="blob"?await res.blob():await res.json().catch(()=>({}));
+    if(res.ok&&responseType==="blob"&&opts?.blobLimit){
+      if(!res.body||Number(res.headers.get("Content-Length"))>opts.blobLimit)throw new RangeError("File size changed");
+      const reader=res.body.getReader(),parts=[];let length=0;
+      while(true){
+        const {done,value}=await reader.read();if(done)break;
+        length+=value.byteLength;
+        if(length>opts.blobLimit){void reader.cancel();throw new RangeError("File size changed");}
+        parts.push(value);
+      }
+      data=new Blob(parts,{type:res.headers.get("Content-Type")||""});
+    }else data=res.ok&&responseType==="blob"?await res.blob():await res.json().catch(()=>({}));
   }
-  catch(e){if(!quietRead)setSync("err","The server is unreachable. Local data is safe.");
+  catch(e){if(e instanceof RangeError&&opts?.blobLimit)throw new Error("The stored file size changed. Reopen the draft and try again.");
+    if(!quietRead)setSync("err","The server is unreachable. Local data is safe.");
     throw new Error(e.name==="AbortError"?"The server did not respond within 30 seconds. Try again.":"The server is unreachable. Check the URL and your internet connection.")}
   finally{clearTimeout(timer)}
   const currentUrl=(backend.url||"").trim().replace(/\/$/,"");
@@ -11868,7 +12057,7 @@ function focusComposerReview(){
 }
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,copyYoutubeTitle,prioritizeLocalDraft,openNewPost,focusOutreachRecord,chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,downloadQueueSlide,openHostedCarousel,discardComposerDraft,openSettings,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndOpen,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,openShareView,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,copyYoutubeTitle,prioritizeLocalDraft,openNewPost,focusOutreachRecord,chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,previewPostTeamVideo,downloadQueueSlide,openHostedCarousel,discardComposerDraft,openSettings,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndOpen,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,openShareView,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta
@@ -12670,7 +12859,7 @@ async function applyTryIt(){
     });
   }
   window.OmniAppHooks=Object.freeze({
-    beFetch,
+    beFetch,attachTeamVideoFromStudio,hasPrivateVideoDraft:()=>!!activeComposerTeamVideo(),
     getBackend:()=>backend,
     getWorkspaceId:()=>workspaceId,
     getWorkspaces:()=>workspaces.slice(),

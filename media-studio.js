@@ -1241,6 +1241,14 @@
 
   async function attachAssetToCompose(asset, opts = {}) {
     if (!asset) return false;
+    if (!asset.is_offline && asset.media_kind === "video" && asset.workspace_id && asset.id) {
+      if (opts.appendSlide) { notify("Use the private video in a Team Reel draft, not as a carousel slide."); return false; }
+      return (await hooks()?.attachTeamVideoFromStudio?.(asset)) === true;
+    }
+    if (hooks()?.hasPrivateVideoDraft?.()) {
+      notify("Remove the private Team video before using a different attachment.");
+      return false;
+    }
     const mediaInput = document.getElementById("p-media");
     const targetSrc = asset.is_offline ? (asset.thumbnail_url || asset.url) : asset.url;
     if (mediaInput && targetSrc) {

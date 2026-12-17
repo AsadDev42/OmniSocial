@@ -1319,6 +1319,8 @@
   }
 
   async function addFiles(fileList, append = false) {
+    if (typeof activeComposerTeamVideo === "function" && activeComposerTeamVideo())
+      return notify("Remove the private Team video before attaching a different file.");
     if ($("composer-media-field")?.classList.contains("team-carousel-media")) return;
     const files = [...(fileList || [])];
     if (!files.length) return;
@@ -2405,6 +2407,8 @@
         return;
       }
       if (!target || addPostBusy || storageRecoveryPending || waitForDeviceAttachment()) return;
+      if (typeof activeComposerTeamVideo === "function" && activeComposerTeamVideo())
+        return notify("Remove the private Team video before using a different attachment.");
       const active = () => currentSection === "composer" && !tray.hidden && $("s-composer").classList.contains("active");
       const sameDraft = () => JSON.stringify([editId, mediaRevision, collectComposerDraft(),
         slides.map(slide => [slide.id, slide.src, slide.assetId])]);

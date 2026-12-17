@@ -30,6 +30,7 @@ const { listRssFeeds, createRssFeed, pollFeedById } = require('./rss-poller');
 const { listWebhooks, createWebhook, testWebhook, enqueueWebhookEvent } = require('./webhooks-dispatcher');
 const { listShortLinks, createShortLink, getShortLinkStats } = require('./shortlinks');
 const { postOut } = require('./mcp-core');
+const { TEAM_VIDEO_CONFLICT } = require('./team-video-draft');
 
 const DEFAULT_API_KEY_SCOPES = Object.freeze([
   'post.read',
@@ -821,6 +822,8 @@ function registerPublicApiV1(app, db, {
     const nextText = typeof b.text === 'string' && b.text.trim() ? b.text : existing.text;
     const nextComment = b.comment !== undefined ? String(b.comment || '').slice(0, 5000) : existing.comment;
     const nextMedia = b.media !== undefined ? String(b.media || '').trim().slice(0, 500) : existing.media;
+    if (existing.team_video_asset_id && nextMedia)
+      return res.status(409).json({ code: 'team_video_draft_only', error: TEAM_VIDEO_CONFLICT });
     const nextDate = b.date !== undefined ? String(b.date || '').trim() : existing.date;
     const nextTime = b.time !== undefined ? String(b.time || '').trim() : existing.time;
     const nextTz = b.timezone ? (normalizeTimeZone(String(b.timezone)) || existing.timezone) : existing.timezone;
@@ -887,6 +890,8 @@ function registerPublicApiV1(app, db, {
     const tz = b.timezone ? normalizeTimeZone(String(b.timezone)) : (existing.timezone || 'Asia/Karachi');
     if (!tz) return res.status(400).json({ error: 'Invalid IANA timezone.' });
 
+    if (existing.team_video_asset_id)
+      return res.status(409).json({ code: 'team_video_draft_only', error: TEAM_VIDEO_CONFLICT });
     const gateCtx = gateApiWrite(req, res, {
       actionType: 'api.post.schedule',
       requiredScope: 'post.ready',
@@ -944,6 +949,8 @@ function registerPublicApiV1(app, db, {
     if (!existing || existing.workspace_id !== req.apiAuth.workspaceId) {
       return res.status(404).json({ error: 'Post not found.' });
     }
+    if (existing.team_video_asset_id)
+      return res.status(409).json({ code: 'team_video_draft_only', error: TEAM_VIDEO_CONFLICT });
     const gateCtx = gateApiWrite(req, res, {
       actionType: 'api.post.review',
       requiredScope: 'post.review',
@@ -976,6 +983,8 @@ function registerPublicApiV1(app, db, {
     }
     if (!existing.date) return res.status(400).json({ error: 'Post requires a date before approval to ready.' });
 
+    if (existing.team_video_asset_id)
+      return res.status(409).json({ code: 'team_video_draft_only', error: TEAM_VIDEO_CONFLICT });
     const gateCtx = gateApiWrite(req, res, {
       actionType: 'api.post.approve',
       requiredScope: 'post.approve',

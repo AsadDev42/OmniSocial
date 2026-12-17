@@ -16,6 +16,7 @@
     return local ? issue : 'A Reel or Short needs a direct MP4, MOV, M4V or WebM link before it can be marked Ready on the server.';
   }
   function automatedDeliveryIssue(post) {
+    if (post.team_video_asset_id) return 'Private Team Studio videos are available only on their draft.';
     // The legacy delivery payload contains one media link only. Until a
     // provider is verified with an authorized ordered manifest, fail closed.
     if (String(post.post_type || '').trim().toLowerCase() === 'carousel') {
