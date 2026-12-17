@@ -41,6 +41,7 @@ const { TEAM_VIDEO_CONFLICT, teamVideoShapeIssue, teamVideoAssetExists, withoutT
 const { registerCarouselReferences, hasCarouselReferences, CONFLICT: CAROUSEL_CONFLICT } = require('./carousel-references');
 const { registerConnectTeam, ensureWorkspace, memberRole, audit, secretUrlOk } = require('./connect-team');
 const { requestLogger, logUnexpectedRequest } = require('./request-log');
+const { registerSupportTickets } = require('./support-tickets');
 const { rollbackIfActive } = require('./sqlite-transactions');
 const { deliveryRevisionDigest } = require('./publish-delivery-receipts');
 const asyncRoute = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -1391,6 +1392,8 @@ function createApp(db, options = {}) {
     return `${req.userId || req.ip}:${wsKey}`;
   });
   if (stripe) require('./billing-test').install(app, db, requireAuth, billing, stripe, billingLimit);
+
+  registerSupportTickets(app, db, { requireAuth, unknownBody, unknownQuery, badChars, hasVisible });
 
   // /health asal rasta hai; /api/health puranay tool ke liye alias hai (issue 64)
   app.get(['/health', '/api/health'], (req, res) => {

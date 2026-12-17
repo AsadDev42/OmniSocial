@@ -1,0 +1,117 @@
+"""Private Support records with an actual local SQLite API, no staff, email or provider."""
+import json
+import os
+from pathlib import Path
+import subprocess
+from urllib.parse import urlsplit
+
+from playwright.sync_api import expect, sync_playwright
+
+ROOT=Path(__file__).resolve().parents[1]
+SERVER=r"""
+const {createApp}=require('./backend/src/app'),{openDb}=require('./backend/src/db');
+const db=openDb(':memory:');
+const app=createApp(db,{registrationOpen:true,jwtSecret:require('node:crypto').randomBytes(32).toString('hex'),
+  env:{},fetchImpl(){throw Error('No outside transport in the Support fixture');}});
+const server=app.listen(0,'127.0.0.1',()=>console.log('PORT '+server.address().port));
+process.on('SIGTERM',()=>{server.close(()=>{db.close();process.exit(0)});server.closeAllConnections()});
+"""
+ENDPOINT="/api/support/tickets"
+
+def run(browser,base,width):
+    contexts=[]
+    outside=[]
+    writes=[]
+    saved=[]
+    delayed=[True]
+    def open_page(identity=None):
+        ctx=browser.new_context(viewport={"width":width,"height":930},has_touch=width<500,is_mobile=width<500,
+                                service_workers="block",reduced_motion="reduce")
+        contexts.append(ctx)
+        if identity:
+            email,token=identity
+            ctx.add_init_script("if(window===top){localStorage.setItem('sm-backend',JSON.stringify("+json.dumps({"url":base,"token":token,"email":email})+"));}")
+        def route(r):
+            uri=urlsplit(r.request.url)
+            if uri.netloc!=urlsplit(base).netloc:
+                outside.append(uri.path);return r.abort()
+            if uri.path.startswith("/api/"):
+                if r.request.method=="POST" and uri.path==ENDPOINT:
+                    writes.append((r.request.header_value("Idempotency-Key"),r.request.post_data_json))
+                    if delayed[0]:
+                        delayed[0]=False
+                        result=r.fetch()
+                        assert result.status==201
+                        saved.append(result.json()["ticket"]["reference"])
+                        return r.abort()
+                return r.continue_()
+            if uri.path=="/sw.js":return r.fulfill(status=404)
+            f=ROOT/(uri.path.strip("/") or "index.html")
+            return r.fulfill(path=f) if f.is_file() else r.fulfill(status=404)
+        ctx.route("**/*",route)
+        page=ctx.new_page();page.set_default_timeout(9000);page.goto(base+"/#dashboard")
+        page.locator("#header-profile-btn").click()
+        page.get_by_role("button",name="Help and support",exact=True).click()
+        panel=page.get_by_role("dialog",name="Help and support")
+        expect(panel).to_be_visible()
+        return page,panel
+
+    def register(request,label):
+        email=f"support-{label}-{width}@example.invalid"
+        result=request.post(base+"/api/auth/register",data={"name":"Synthetic account","email":email,"password":"isolated-demo-password-2026"})
+        assert result.ok,result.status
+        return email,result.json()["token"]
+
+    setup=browser.new_context();contexts.append(setup)
+    try:
+        signedout,panel=open_page()
+        expect(panel).to_contain_text("Nothing is submitted in local mode")
+        expect(panel.get_by_role("button",name="Save support record")).to_be_hidden()
+        expect(panel.get_by_role("link",name="Open the help guide")).to_have_attribute("href","help.html")
+        assert not writes
+        panel.get_by_role("button",name="Open sign-in settings").click()
+        expect(signedout.locator("#s-settings")).to_be_visible()
+        a=register(setup.request,"a");b=register(setup.request,"b")
+        page,panel=open_page(a)
+        expect(panel).to_contain_text("no support staff available")
+        expect(panel).to_contain_text("No support records yet")
+        title=f"Example Support record {width}"
+        message="A synthetic calendar record displayed the wrong date in a disposable workspace."
+        panel.get_by_label("Category").select_option("publishing")
+        panel.get_by_label("Subject").fill(title)
+        panel.get_by_label("What happened?").fill(message)
+        button=panel.get_by_role("button",name="Save support record")
+        button.click()
+        expect(panel).to_contain_text("Save was not confirmed")
+        expect(panel.get_by_label("What happened?")).to_have_value(message)
+        button.click()
+        expect(panel).to_contain_text("No message was sent")
+        expect(panel).to_contain_text(saved[0])
+        assert len(writes)==2 and writes[0]==writes[1]
+        expect(panel).to_contain_text(title)
+        row=panel.locator(".item").filter(has_text=title)
+        row.get_by_role("button",name="View record",exact=True).click()
+        expect(row).to_contain_text(message)
+        panel.get_by_role("button",name="Close",exact=True).click()
+        expect(page.locator("#header-profile-btn")).to_be_focused()
+        expect(panel).to_have_count(0)
+        _,other=open_page(b)
+        expect(other).to_contain_text("No support records yet")
+        assert setup.request.get(base+ENDPOINT+"/"+saved[0],headers={"Authorization":"Bearer "+b[1]}).status==404
+        assert not outside,outside
+        print(f"{width}px: local guide, private intake, exact retry, own records only, no outside delivery")
+    finally:
+        for ctx in contexts:ctx.close()
+
+if __name__=="__main__":
+    proc=subprocess.Popen(["node","-e",SERVER],cwd=ROOT,stdout=subprocess.PIPE,text=True,
+        env={**os.environ,"NODE_USE_ENV_PROXY":"0","OMNI_QUIET_LOG":"1"})
+    try:
+        port=next(int(line[5:]) for line in proc.stdout if line.startswith("PORT "))
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH") or None,
+                                       args=["--no-sandbox","--disable-dev-shm-usage"])
+            for width in (320,390,1440):run(browser,"http://127.0.0.1:"+str(port),width)
+            browser.close()
+    finally:
+        proc.terminate();proc.wait(timeout=8)

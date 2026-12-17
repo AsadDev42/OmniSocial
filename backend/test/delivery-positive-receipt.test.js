@@ -8,7 +8,7 @@ const { signToken } = require('../src/auth');
 const { loadKey, encryptToken } = require('../src/crypto-box');
 const { runOnce, VERIFY_DELIVERY_PREFIX } = require('../src/scheduler');
 
-async function fixture(t) {
+async function fixture(t, answer) {
   const db = openDb(':memory:');
   const secret = 'strictly-local-delivery-receipt-fixture';
   const tokenKey = loadKey(randomBytes(32).toString('hex'), secret);
@@ -28,6 +28,7 @@ async function fixture(t) {
     // At the exact injected transport point the transaction is committed.
     assert.equal(db.isTransaction, false);
     inFlightReceipt = db.prepare("SELECT q.id, q.detail, r.revision_sha256 FROM publish_queue q LEFT JOIN publish_delivery_receipts r ON r.queue_id = q.id WHERE q.state = 'queued'").get();
+    if (answer) return answer(JSON.parse(init.body));
     throw Object.assign(Error('Synthetic timeout after provider handoff'), { name: 'TimeoutError' });
   };
   const app = createApp(db, { jwtSecret: secret, fetchImpl: upstream });
@@ -48,10 +49,10 @@ async function fixture(t) {
   });
   const post = id => db.prepare('SELECT * FROM posts WHERE id = ?').get(id);
   const held = id => db.prepare('SELECT * FROM publish_queue WHERE post_id = ? ORDER BY id DESC LIMIT 1').get(id);
-  const make = async text => {
+  const make = async (text, fields={}) => {
     const res = await http('POST', '/api/posts', {
       platform:'Telegram Channel', account:'@queue_fixture', text, status:'ready',
-      date:due.slice(0,10), time:due.slice(11,16), timezone:'UTC',
+      date:due.slice(0,10), time:due.slice(11,16), timezone:'UTC', ...fields,
     });
     assert.equal(res.status, 201, await res.clone().text());
     return (await res.json()).id;
@@ -134,4 +135,74 @@ test('older or ambiguous attempts remain held without invented positive receipts
   assert.deepEqual(await f.tick(),[]);
   assert.deepEqual(f.calls,['One fictional submitted revision']);
   assert.equal(f.held(id).id,Number(sibling));
+});
+
+for (const change of [
+  { name:'platform options', fields:{platform_meta:{disable_web_page_preview:true}} },
+  { name:'alt texts', fields:{alt_texts:['Unsaved to provider caption']} },
+  { name:'thread items', fields:{thread_items:['A changed follow-up that must not be queued from the prior revision']} },
+]) {
+  test('provider success never marks the revised '+change.name+' Posted', async t => {
+    let id;
+    const f = await fixture(t, async payload => {
+      if (change.fields.platform_meta) assert.equal(payload.disable_web_page_preview, undefined);
+      const edit = await f.http('PUT','/api/posts/'+id,change.fields);
+      assert.equal(edit.status,200,await edit.clone().text());
+      return Response.json({ok:true,result:{message_id:88112}});
+    });
+    id = await f.make('Caption from before the synthetic provider handoff');
+    const results = await f.tick();
+    assert.equal(results.find(result=>result.postId===id)?.state,'published');
+    assert.equal(f.held(id).state,'published','historical provider outcome remains true');
+    assert.match(f.held(id).detail,/An earlier revision was published/);
+    assert.equal(f.post(id).status,'ready','edited content has no publish receipt');
+    for (const field of Object.keys(change.fields)) {
+      assert.deepEqual(JSON.parse(f.post(id)[field]),change.fields[field]);
+    }
+    assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM workflow_jobs').get().n,0);
+    assert.deepEqual(f.calls,['Caption from before the synthetic provider handoff']);
+  });
+}
+
+test('provider success still marks the exact unchanged receipt Posted', async t => {
+  const f = await fixture(t,async () => Response.json({ok:true,result:{message_id:88113}}));
+  const id = await f.make('Unchanged fictional caption');
+  assert.equal((await f.tick()).find(result=>result.postId===id)?.state,'published');
+  assert.equal(f.post(id).status,'posted');
+  assert.doesNotMatch(f.held(id).detail,/earlier revision|not marked Posted/);
+  assert.deepEqual(await f.tick(),[]);
+  assert.deepEqual(f.calls,['Unchanged fictional caption']);
+});
+
+test('sort and reporting edits during success do not make an unchanged payload eligible twice', async t => {
+  let id;
+  const f = await fixture(t,async () => {
+    const edit = await f.http('PUT','/api/posts/'+id,{sort_order:47,result_reach:123});
+    assert.equal(edit.status,200,await edit.clone().text());
+    return Response.json({ok:true,result:{message_id:88114}});
+  });
+  id = await f.make('Fictional report with matching delivered content');
+  assert.equal((await f.tick()).find(result=>result.postId===id)?.state,'published');
+  assert.equal(f.post(id).sort_order,47);
+  assert.equal(f.post(id).result_reach,123);
+  assert.equal(f.post(id).status,'posted');
+  assert.deepEqual(await f.tick(),[]);
+  assert.equal(f.calls.length,1);
+});
+
+test('Team reassignment during success does not make unchanged content eligible twice', async t => {
+  let id;
+  let memberId;
+  const f = await fixture(t,async () => {
+    const edit = await f.http('PUT','/api/posts/'+id,{assignee_member_id:memberId});
+    assert.equal(edit.status,200,await edit.clone().text());
+    return Response.json({ok:true,result:{message_id:88115}});
+  });
+  memberId = Number(f.db.prepare("INSERT INTO workspace_members(workspace_id,user_id,email,role,status) VALUES(1,2,'outsider@example.invalid','editor','active')").run().lastInsertRowid);
+  id = await f.make('Fictional Team post with matching delivered content',{workspace_id:1});
+  assert.equal((await f.tick()).find(result=>result.postId===id)?.state,'published');
+  assert.equal(f.post(id).assignee_member_id,memberId);
+  assert.equal(f.post(id).status,'posted');
+  assert.deepEqual(await f.tick(),[]);
+  assert.equal(f.calls.length,1);
 });

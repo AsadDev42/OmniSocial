@@ -12,4 +12,18 @@ function deliveryRevisionDigest(post) {
     .digest('hex');
 }
 
-module.exports = { deliveryRevisionDigest };
+// Bookkeeping may change while a provider responds. It does not send a new
+// caption, alter the destination or calendar, or change repeats/follow-ups.
+// Compare every other persisted field, including future columns by default.
+const NON_DELIVERY_KEYS = new Set([
+  'created_at', 'updated_at', 'sort_order', 'assignee_member_id', 'approved_by',
+  'result_reach', 'result_saves', 'result_clicks',
+]);
+
+function sameDeliveryRevision(submitted, current) {
+  const expected = Object.keys(submitted).filter(key => !NON_DELIVERY_KEYS.has(key));
+  const actual = Object.keys(current).filter(key => !NON_DELIVERY_KEYS.has(key));
+  return expected.length === actual.length && expected.every(key => Object.hasOwn(current, key) && submitted[key] === current[key]);
+}
+
+module.exports = { deliveryRevisionDigest, sameDeliveryRevision };

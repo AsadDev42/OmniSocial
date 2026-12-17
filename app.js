@@ -6316,6 +6316,115 @@ async function mergeTeamPosts(){
   }catch(e){/* team posts na ayen to local queue waisi hi chalti hai */}
 }
 let reviewableDeliveryAttempts=new Map();
+function openSupportDesk(){
+  const old=document.getElementById("support-desk");
+  if(old?.open)return;
+  const scope=personalSyncScope(),signedIn=!!backend.token&&!!backend.url;
+  const dialog=document.createElement("dialog");
+  const opener=document.getElementById("header-profile-btn")||document.activeElement;
+  dialog.id="support-desk";dialog.className="ask employee-dialog";dialog.setAttribute("aria-label","Help and support");
+  dialog.innerHTML=`<div class="ask-pad">
+    <h2 class="sheet-title">Help and support</h2>
+    <p><a href="help.html" target="_blank" rel="noopener">Open the help guide</a></p>
+    <p class="hintline" id="support-availability"></p>
+    <form id="support-form" hidden>
+      <label class="flabel">Category<select name="category" required><option value="account">Account and team</option><option value="connections">Social connections</option><option value="inbox">Inbox</option><option value="publishing">Publishing</option><option value="analytics">Analytics</option><option value="billing">Provider billing</option><option value="other">Something else</option></select></label>
+      <label class="flabel">Subject<input name="subject" required maxlength="120"></label>
+      <label class="flabel">What happened?<textarea name="message" rows="4" required maxlength="4000" aria-describedby="support-privacy"></textarea></label>
+      <p id="support-privacy" class="hintline">Don’t include passwords, tokens, or client information.</p>
+      <button type="submit" class="btn">Save support record</button>
+    </form>
+    <p id="support-status" role="status"></p>
+    <div id="support-records"></div>
+    <div class="ask-actions"><button type="button" class="ghost" id="support-signin" hidden>Open sign-in settings</button><button type="button" class="ghost" id="support-reload" hidden>Refresh records</button><button type="button" class="btn" id="support-close">Close</button></div>
+  </div>`;
+  const form=dialog.querySelector("#support-form"),availability=dialog.querySelector("#support-availability");
+  const status=dialog.querySelector("#support-status"),records=dialog.querySelector("#support-records");
+  const reload=dialog.querySelector("#support-reload"),signIn=dialog.querySelector("#support-signin");
+  const save=form.querySelector("button[type=submit]"),close=dialog.querySelector("#support-close");
+  let seq=0,ticketKey="",fingerprint="",busy=false,restoreFocus=true;
+  const current=()=>dialog.open&&scope===personalSyncScope();
+  const showAvailability=value=>{
+    const staffed=value?.staff_available===true,notify=value?.notifications_available===true;
+    availability.textContent=staffed
+      ?"Records stay private on this server."+(notify?"":" This server does not send notifications.")
+      :"This server has no support staff available. You can save a private record, but no reply or notification will be sent.";
+  };
+  const drawRecords=items=>{
+    records.replaceChildren();
+    const title=document.createElement("h3");title.className="sectitle";title.textContent="Your support records";
+    records.append(title);
+    if(!items.length){const empty=document.createElement("p");empty.className="hintline";empty.textContent="No support records yet.";records.append(empty);return;}
+    for(const item of items){
+      if(typeof item?.reference!=="string"||!/^[A-Za-z0-9_-]{5,80}$/.test(item.reference))continue;
+      const row=document.createElement("div");row.className="item";
+      const lead=document.createElement("div");lead.className="main";
+      const label=document.createElement("strong");label.className="title";label.textContent=String(item.subject||"Support record");
+      const ref=document.createElement("p");ref.className="desc";ref.textContent=item.reference+" · Recorded";
+      const body=document.createElement("p");body.className="text";body.hidden=true;
+      const open=document.createElement("button");open.type="button";open.className="ghost small";open.textContent="View record";
+      open.addEventListener("click",async()=>{
+        if(!current()||!row.isConnected)return;
+        if(!body.hidden){body.hidden=true;open.textContent="View record";open.setAttribute("aria-expanded","false");return;}
+        open.disabled=true;
+        try{
+          const result=await beFetch("/api/support/tickets/"+encodeURIComponent(item.reference),{quietRead:true,cache:"no-store"});
+          if(!current()||!row.isConnected)return;
+          if(result.ticket?.reference!==item.reference||typeof result.ticket.message!=="string")throw Error("Support record was not confirmed.");
+          body.textContent=result.ticket.message;body.hidden=false;open.textContent="Hide record";open.setAttribute("aria-expanded","true");
+        }catch(error){if(current()&&row.isConnected)status.textContent=error.status===404?"This record is no longer available.":"Could not open this record. Try again.";}
+        finally{open.disabled=false;}
+      });
+      open.setAttribute("aria-expanded","false");lead.append(label,ref,body,open);row.append(lead);records.append(row);
+    }
+  };
+  const loadRecords=async({preserveStatus=false}={})=>{
+    const id=++seq;
+    reload.disabled=true;
+    if(!preserveStatus)status.textContent="Checking for support records…";
+    try{
+      const data=await beFetch("/api/support/tickets",{quietRead:true,cache:"no-store"});
+      if(!current()||id!==seq)return;
+      if(!Array.isArray(data.tickets)||!data.support)throw Error("Support records are not available.");
+      showAvailability(data.support);form.hidden=false;reload.hidden=false;
+      if(!preserveStatus)status.textContent="";
+      drawRecords(data.tickets);
+    }catch(error){
+      if(!current()||id!==seq)return;
+      availability.textContent="Support records are unavailable on this server. The help guide is still available.";
+      status.textContent=error.status===404?"This server does not have private support records enabled.":"Could not load support records.";
+      form.hidden=true;records.replaceChildren();reload.hidden=false;
+    }finally{if(id===seq)reload.disabled=false;}
+  };
+  form.addEventListener("submit",async event=>{
+    event.preventDefault();
+    if(!current()||busy||form.hidden)return;
+    const {category,subject,message}=form.elements;
+    const payload={category:category.value,subject:subject.value.trim(),message:message.value.trim()};
+    if(!payload.subject||!payload.message){status.textContent="Enter a subject and describe what happened.";return;}
+    const next=JSON.stringify(payload);
+    if(next!==fingerprint){fingerprint=next;ticketKey=crypto.randomUUID();}
+    busy=true;save.disabled=true;status.textContent="Saving this private record…";
+    try{
+      const data=await beFetch("/api/support/tickets",{method:"POST",headers:{"Idempotency-Key":ticketKey},body:next});
+      if(!current())return;
+      if(typeof data.ticket?.reference!=="string"||data.ticket.status!=="recorded")throw Error("Support save was not confirmed.");
+      ticketKey="";fingerprint="";
+      if(subject.value.trim()===payload.subject&&message.value.trim()===payload.message&&category.value===payload.category)form.reset();
+      status.textContent="Record "+data.ticket.reference+" saved. No message was sent.";
+      await loadRecords({preserveStatus:true});
+    }catch(error){
+      if(current())status.textContent=error.status===400||error.code==="support_limit_reached"?error.message:"Save was not confirmed. Retry with the same text or check your records.";
+    }finally{save.disabled=false;busy=false;}
+  });
+  reload.addEventListener("click",()=>{if(current())void loadRecords();});
+  signIn.addEventListener("click",()=>{restoreFocus=false;dialog.close();openSettings(true);});
+  close.addEventListener("click",()=>dialog.close());
+  dialog.addEventListener("close",()=>{dialog.remove();if(restoreFocus&&opener?.isConnected)opener.focus({preventScroll:true});},{once:true});
+  document.body.append(dialog);dialog.showModal();close.focus();
+  if(signedIn)void loadRecords();
+  else{availability.textContent="Sign in to your server to save or view private support records. Nothing is submitted in local mode.";signIn.hidden=false;}
+}
 async function viewDeliveryStatus(postId){
   const el=document.getElementById("publish-queue");
   if(!el||!backend.token||!serverId(postId))return;
@@ -10643,6 +10752,7 @@ function beSave(){return store.set("sm-backend",backend);}
 let authEpoch=0;
 document.getElementById("be-url").addEventListener("input",paintInviteRegistration);
 function clearWorkspaceSession(){
+  document.getElementById("support-desk")?.close();
   document.getElementById("team-video-preview")?.close();
   window.OmniYouTubeComments?.reset();
   closeInviteCopyRecovery();

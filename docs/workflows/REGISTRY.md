@@ -24,7 +24,7 @@
 - [x] Offline service worker & CSP headers (`sw.js`, 15 HTML pages)
 
 ### Data Layer Scanned
-- [x] 83 SQLite tables & 38 migrations (`backend/src/db.js`, `PRAGMA user_version = 38`). Migration 38 stores exact publishing-attempt revision receipts without changing old queue rows. Migration 37 adds private Studio draft video references. Migration 36 adds a digest-only journal for explicit Facebook Page reply attempts. It does not run a job or prove delivery. Migration 35 stores shared WhatsApp drafts; it does not activate live rules.
+- [x] 84 SQLite tables & 39 migrations (`backend/src/db.js`, `PRAGMA user_version = 39`). Migration 39 adds account-scoped private support records. Migration 38 stores exact publishing-attempt revision receipts without changing old queue rows. Migration 37 adds private Studio draft video references. Migration 36 adds a digest-only journal for explicit Facebook Page reply attempts. It does not run a job or prove delivery. Migration 35 stores shared WhatsApp drafts; it does not activate live rules.
 - [x] All 4 PostgreSQL migrations (`whatsapp-tool/apps/api/migrations/0001..0004_*.sql`)
 - [x] All status enums, foreign keys, and SQLite triggers (`keep_carousel_references_with_draft`, `workspace_assignee_no_viewers`, `trg_*_updated`)
 - [x] All client storage namespaces (`localStorage` `sm-*`, `sessionStorage`, IndexedDB `omnisocial-media-v1`, OPFS)

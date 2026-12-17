@@ -698,7 +698,7 @@ header.app-header #cmd-open {
   background-color: color-mix(in srgb, var(--color-surface-raised) 45%, var(--color-surface));
 }
 
-.shell-menu-links a {
+.shell-menu-links :is(a,button) {
   display: inline-flex;
   align-items: center;
   min-block-size: 24px;
@@ -712,7 +712,12 @@ header.app-header #cmd-open {
   transition: color var(--shell-dur) var(--shell-ease);
 }
 
-.shell-menu-links a:hover {
+@media (max-width: 520px) {
+  .shell-menu-links { flex-wrap: wrap; justify-content: flex-start; gap: 0 8px; }
+  .shell-menu-links :is(a,button) { min-block-size: 40px; }
+  .shell-link-sep { display: none; }
+}
+.shell-menu-links :is(a,button):hover {
   color: var(--color-text);
   text-decoration: none;
 }

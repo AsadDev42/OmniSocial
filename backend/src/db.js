@@ -1974,6 +1974,22 @@ const MIGRATIONS = [
     revision_sha256 TEXT NOT NULL CHECK (length(revision_sha256) = 64)
   );
   `,
+  `
+  CREATE TABLE support_tickets (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    idempotency_sha256 TEXT NOT NULL CHECK (length(idempotency_sha256) = 64),
+    reference TEXT NOT NULL UNIQUE CHECK (length(reference) = 36),
+    category TEXT NOT NULL CHECK (category IN ('account','connections','inbox','publishing','analytics','billing','other')),
+    subject TEXT NOT NULL CHECK (length(subject) BETWEEN 1 AND 120),
+    message TEXT NOT NULL CHECK (length(message) BETWEEN 1 AND 4000),
+    status TEXT NOT NULL DEFAULT 'recorded' CHECK (status = 'recorded'),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (user_id,idempotency_sha256)
+  );
+  CREATE INDEX support_tickets_history ON support_tickets(user_id,created_at DESC,id DESC);
+  `,
 ];
 const THREAD_META_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('whatsapp_thread_meta'));
 const PHASE0_POST_COLS_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('ADD COLUMN platform_meta'));

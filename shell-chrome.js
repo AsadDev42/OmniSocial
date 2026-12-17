@@ -528,7 +528,7 @@
       <div class="shell-menu-links" aria-label="OmniSocial links">
         <a href="website/index.html">Website</a>
         <span class="shell-link-sep" aria-hidden="true">·</span>
-        <a href="help.html">Help</a>
+        <button type="button" class="plain" data-profile-act="support">Help and support</button>
         <span class="shell-link-sep" aria-hidden="true">·</span>
         <a href="privacy.html">Privacy</a>
         <span class="shell-link-sep" aria-hidden="true">·</span>
@@ -639,6 +639,9 @@
           if (typeof openSection === "function") openSection("accounts");
         } else if (act === "team") {
           if (typeof openSection === "function") openSection("team");
+        } else if (act === "support") {
+          if (typeof openSupportDesk === "function") openSupportDesk();
+          else location.href = "help.html";
         } else if (act === "theme") {
           $("theme-toggle")?.click();
         } else if (act === "shortcuts") {

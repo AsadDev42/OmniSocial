@@ -1,5 +1,5 @@
 const { rollbackIfActive } = require('./sqlite-transactions');
-const { deliveryRevisionDigest } = require('./publish-delivery-receipts');
+const { deliveryRevisionDigest, sameDeliveryRevision } = require('./publish-delivery-receipts');
 const { saveRepeatDraft } = require("./repeat-drafts");
 const postClock = require("../vendor/post-clock");
 const { automatedDeliveryIssue } = require("../vendor/post-media");
@@ -1337,24 +1337,24 @@ async function runOnce(db, env = process.env, now = new Date(), opts = {}) {
       }
       let moved = { changes: 0 };
       if (outcome.state === 'published') {
+        let successDetail = outcome.detail;
         db.exec('BEGIN IMMEDIATE');
         try {
+          // Cycle 10 (277): successful delivery is a historical fact about
+          // the submitted revision, not about the current mutable post.
+          const current = readPost.get(post.id);
+          const receipt = db.prepare('SELECT revision_sha256 FROM publish_delivery_receipts WHERE queue_id = ?').get(queueId);
+          const receiptMatches = receipt?.revision_sha256 === deliveryRevisionDigest(post);
+          const matches = current?.status === 'ready' && receiptMatches && sameDeliveryRevision(post, current);
+          if (!matches) successDetail += receiptMatches
+            ? ' An earlier revision was published. The current version was not marked Posted; no repeat draft or follow-up was created.'
+            : ' The submitted revision could not be verified. The current version was not marked Posted; no repeat draft or follow-up was created.';
           db.prepare("UPDATE publish_queue SET state = ?, detail = ?, processed_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ?")
-            .run(outcome.state, outcome.detail, queueId);
-          // Cycle 10 (277): publish chaltay hue post edit ho gayi ho to
-          // nayi shakl posted nahi mani jati. Wo ready rehti hai aur
-          // aglay round mein apni shakl mein jayegi.
-          moved = db.prepare(`UPDATE posts SET status = 'posted', updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now')
-            WHERE id = ? AND status = 'ready' AND platform = ? AND COALESCE(account, '') = ?
-              AND text = ? AND COALESCE(comment, '') = ? AND COALESCE(media, '') = ?
-              AND date = ? AND COALESCE(time, '') = ?
-              AND COALESCE(variants, '{}') = ? AND COALESCE(timezone, 'Asia/Karachi') = ?
-              AND COALESCE(post_type, 'post') = ? AND COALESCE(recycle, 0) = ?
-              AND workspace_id IS ? AND youtube_title IS ?`) // Cycle 16 (426): variant/timezone badli ho to nayi shakl posted nahi
-            .run(post.id, post.platform, post.account || '', post.text,
-              post.comment || '', post.media || '', post.date, post.time || '',
-              post.variants || '{}', post.timezone || 'Asia/Karachi',
-              post.post_type || 'post', post.recycle || 0, post.workspace_id || null, post.youtube_title ?? null);
+            .run(outcome.state, successDetail, queueId);
+          if (matches) {
+            moved = db.prepare(`UPDATE posts SET status = 'posted', updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now')
+              WHERE id = ? AND status = 'ready'`).run(post.id);
+          }
           if (!moved.changes) {
             try { db.prepare("UPDATE posts SET updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now', '+1 second') WHERE id = ? AND status = 'ready'").run(post.id); } catch { /* purani DB */ }
           } else if (!post.workspace_id) {
@@ -1366,7 +1366,7 @@ async function runOnce(db, env = process.env, now = new Date(), opts = {}) {
           throw txErr;
         }
         if (!moved.changes) {
-          results.push({ postId: post.id, state: 'published', detail: outcome.detail + ' The post changed during delivery. Its new version remains Ready; no repeat draft was created.' });
+          results.push({ postId: post.id, state: 'published', detail: successDetail });
           continue;
         }
         // Generate a draft, never schedule a new send. Scope and dedup are
