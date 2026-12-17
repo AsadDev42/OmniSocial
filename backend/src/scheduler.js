@@ -1434,6 +1434,38 @@ async function runOnce(db, env = process.env, now = new Date(), opts = {}) {
       results.push({ postId: post.id, state: 'failed', detail });
     }
   }
+  // Phase 4B: process due Auto-Plug (@Plug/@PostPlug) & Comment-to-DM jobs before generic workflow jobs
+  if (opts.processPlugs !== false && hasWorkflowJobsTable(db) && hasTable(db, 'plug_rules')) {
+    try {
+      const { processPlugJobs } = require('./plugs-engine');
+      await processPlugJobs(db, {
+        workerId: opts.workerId || `plug-scheduler-${process.pid}`,
+        jobStore: opts.jobStore || null,
+        adapterExecutor: opts.adapterExecutor || null,
+        now,
+        limit: Number.isInteger(opts.plugBatchLimit) ? opts.plugBatchLimit : 20,
+        pacingSeconds: opts.pacingSeconds,
+      });
+    } catch (plugErr) {
+      console.error('Plug job tick error:', plugErr.message);
+    }
+  }
+  if (opts.processAutomations !== false && hasWorkflowJobsTable(db) && hasTable(db, 'automations')) {
+    try {
+      const { processAutomationJobs } = require('./automations-engine');
+      await processAutomationJobs(db, {
+        workerId: opts.workerId || `auto-scheduler-${process.pid}`,
+        jobStore: opts.jobStore || null,
+        metaDispatcher: opts.metaDispatcher || null,
+        encryptionKey: resolveTokenKey(env, opts),
+        fetchImpl: opts.fetchImpl || globalThis.fetch,
+        now,
+        limit: Number.isInteger(opts.automationBatchLimit) ? opts.automationBatchLimit : 20,
+      });
+    } catch (autoErr) {
+      console.error('Automation job tick error:', autoErr.message);
+    }
+  }
   // Phase 1 ADR-001: reclaim expired leases & execute due workflow_jobs cleanly alongside publish_queue
   if (opts.processWorkflows !== false) {
     try {
@@ -1458,7 +1490,43 @@ async function runOnce(db, env = process.env, now = new Date(), opts = {}) {
       console.error('RSS poll tick error:', rssErr.message);
     }
   }
+  // Phase 5: fail-closed SLA timeout expiration for pending Blocking HITL approvals (default_reject)
+  if (opts.expireApprovals !== false && hasTable(db, 'hitl_approvals')) {
+    try {
+      const { expireTimedOutApprovals } = require('./agents/orchestrator');
+      const nowMs = now instanceof Date ? now.getTime() : (Date.parse(now) || Date.now());
+      expireTimedOutApprovals(db, () => nowMs);
+    } catch (hitlErr) {
+      console.error('HITL expiration tick error:', hitlErr.message);
+    }
+  }
+  // Phase 6: optional batched notification digest sweep (opt-in or active mail driver; zero-op in $0 default)
+  const mailDriver = String((env && env.OMNI_MAIL_DRIVER) || 'disabled').trim().toLowerCase();
+  if ((opts.processDigests === true || (opts.processDigests !== false && mailDriver !== '' && mailDriver !== 'disabled'))
+      && hasTable(db, 'notifications')) {
+    try {
+      const { runPendingDigests } = require('./notifications-mailer');
+      const digestFreq = opts.digestFrequency || 'daily';
+      await runPendingDigests(db, {
+        frequency: digestFreq,
+        env,
+        fetchImpl: opts.fetchImpl || globalThis.fetch,
+        mailer: opts.mailer || null,
+        now: () => (now instanceof Date ? now : new Date(now)),
+      });
+    } catch (digestErr) {
+      console.error('Notification digest tick error:', digestErr.message);
+    }
+  }
   return results;
+}
+
+function hasTable(db, tableName) {
+  try {
+    return Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(tableName));
+  } catch {
+    return false;
+  }
 }
 
 function hasWorkflowJobsTable(db) {
@@ -1591,7 +1659,12 @@ async function processWorkflowJobs(db, env = process.env, now = new Date(), opts
   const limit = Number.isInteger(opts.workflowBatchLimit) ? opts.workflowBatchLimit : 25;
 
   const reclaimedInfo = store.reclaimExpiredLeases(nowIso);
-  const claimed = store.claimDue({ workerId, limit, leaseMs, nowIso });
+  const jobTypes = Array.isArray(opts.jobTypes)
+    ? opts.jobTypes
+    : (typeof opts.customJobHandler === 'function'
+      ? null
+      : ['delayed_thread_item', 'recurring_requeue', 'verify_delivery', 'webhook_delivery', 'rss_poll']);
+  const claimed = store.claimDue({ workerId, limit, leaseMs, nowIso, jobTypes });
   const processed = [];
 
   for (const job of claimed) {

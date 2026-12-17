@@ -94,42 +94,45 @@ test('Phase 2 Migration #33: upgrades cleanly from v32 creating all Phase 2 tabl
     old.close();
 
     const upgraded = openDb(file);
-    assert.equal(MIGRATIONS.length, 33);
-    assert.equal(upgraded.prepare('PRAGMA user_version').get().user_version, 33);
+    try {
+      assert.equal(MIGRATIONS.length, 34);
+      assert.equal(upgraded.prepare('PRAGMA user_version').get().user_version, MIGRATIONS.length);
 
-    const tables = new Set(
-      upgraded.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((r) => r.name)
-    );
-    for (const tbl of [
-      'app_settings',
-      'agent_identities',
-      'agent_delegations',
-      'evidence_ledger',
-      'agent_trust_events',
-      'agent_trace_spans',
-      'api_keys',
-      'oauth_apps',
-      'oauth_tokens',
-      'oauth_self_hosted_relays',
-      'rss_feeds',
-      'rss_seen_items',
-      'webhooks',
-      'webhook_deliveries',
-      'short_links',
-      'short_link_clicks',
-    ]) {
-      assert.ok(tables.has(tbl), `Missing Phase 2 table: ${tbl}`);
+      const tables = new Set(
+        upgraded.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((r) => r.name)
+      );
+      for (const tbl of [
+        'app_settings',
+        'agent_identities',
+        'agent_delegations',
+        'evidence_ledger',
+        'agent_trust_events',
+        'agent_trace_spans',
+        'api_keys',
+        'oauth_apps',
+        'oauth_tokens',
+        'oauth_self_hosted_relays',
+        'rss_feeds',
+        'rss_seen_items',
+        'webhooks',
+        'webhook_deliveries',
+        'short_links',
+        'short_link_clicks',
+      ]) {
+        assert.ok(tables.has(tbl), `Missing Phase 2 table: ${tbl}`);
+      }
+
+      const triggers = new Set(
+        upgraded.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger'").all().map((r) => r.name)
+      );
+      assert.ok(triggers.has('trg_evidence_ledger_no_update'), 'Missing UPDATE immutability trigger');
+      assert.ok(triggers.has('trg_evidence_ledger_no_delete'), 'Missing DELETE immutability trigger');
+
+      const preserved = upgraded.prepare('SELECT text FROM posts WHERE id = 1').get();
+      assert.equal(preserved.text, 'Pre-v33 post');
+    } finally {
+      upgraded.close();
     }
-
-    const triggers = new Set(
-      upgraded.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger'").all().map((r) => r.name)
-    );
-    assert.ok(triggers.has('trg_evidence_ledger_no_update'), 'Missing UPDATE immutability trigger');
-    assert.ok(triggers.has('trg_evidence_ledger_no_delete'), 'Missing DELETE immutability trigger');
-
-    const preserved = upgraded.prepare('SELECT text FROM posts WHERE id = 1').get();
-    assert.equal(preserved.text, 'Pre-v33 post');
-    upgraded.close();
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

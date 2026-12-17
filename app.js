@@ -340,6 +340,116 @@ const PLATFORM_DEFS=[
   "color": "#8e30eb",
   "hint": "Connect directly at $0/mo via NIP-01 Nostr relays with an encrypted nsec private key.",
   "mcp": "Direct API ($0)"
+ },
+ {
+  "name": "Instagram Standalone",
+  "limit": 2200,
+  "best": "19:30",
+  "bestLabel": "7–9 PM",
+  "who": "@pixel_2tech",
+  "handle": "Instagram Standalone",
+  "color": "#c13584",
+  "hint": "Direct Instagram Login OAuth2 without a Facebook Page.",
+  "mcp": "Native OAuth2"
+ },
+ {
+  "name": "TikTok Business",
+  "limit": 2200,
+  "best": "20:00",
+  "bestLabel": "7–10 PM",
+  "who": "@pixel2tech",
+  "handle": "TikTok Business",
+  "color": "#fe2c55",
+  "hint": "TikTok Business API v1.3 with music search, audio mix, and location POI.",
+  "mcp": "Native OAuth2"
+ },
+ {
+  "name": "Farcaster",
+  "limit": 800,
+  "best": "15:00",
+  "bestLabel": "2–5 PM",
+  "who": "@pixel2tech",
+  "handle": "Farcaster",
+  "color": "#8a63d2",
+  "hint": "Decentralized Farcaster casts and channels via Neynar signer.",
+  "mcp": "Web3 Signer"
+ },
+ {
+  "name": "Dribbble",
+  "limit": 40000,
+  "best": "11:00",
+  "bestLabel": "Tue–Thu, 10 AM–1 PM",
+  "who": "pixel2tech",
+  "handle": "Dribbble",
+  "color": "#ea4c89",
+  "hint": "Design shots (400×300 or 800×600 image required) via Dribbble OAuth2.",
+  "mcp": "Native OAuth2"
+ },
+ {
+  "name": "Twitch",
+  "limit": 500,
+  "best": "20:00",
+  "bestLabel": "7–11 PM",
+  "who": "pixel2tech",
+  "handle": "Twitch",
+  "color": "#9146ff",
+  "hint": "Live chat messages and colored announcements via Twitch Helix OAuth2.",
+  "mcp": "Native OAuth2"
+ },
+ {
+  "name": "Kick",
+  "limit": 500,
+  "best": "20:00",
+  "bestLabel": "7–11 PM",
+  "who": "pixel2tech",
+  "handle": "Kick",
+  "color": "#53fc18",
+  "hint": "Live-stream chat updates via Kick OAuth2 PKCE.",
+  "mcp": "Native OAuth2"
+ },
+ {
+  "name": "Whop",
+  "limit": 50000,
+  "best": "14:00",
+  "bestLabel": "1–4 PM",
+  "who": "pixel2tech",
+  "handle": "Whop",
+  "color": "#fa4616",
+  "hint": "Community forum posts and Markdown threads via Whop OAuth2.",
+  "mcp": "Native OAuth2"
+ },
+ {
+  "name": "VK",
+  "limit": 2048,
+  "best": "19:00",
+  "bestLabel": "6–9 PM",
+  "who": "pixel2tech",
+  "handle": "VK",
+  "color": "#0077ff",
+  "hint": "Wall posts, photos, and comment threads via VK ID OAuth2 PKCE.",
+  "mcp": "Native OAuth2"
+ },
+ {
+  "name": "MeWe",
+  "limit": 63206,
+  "best": "18:00",
+  "bestLabel": "5–8 PM",
+  "who": "pixel2tech",
+  "handle": "MeWe",
+  "color": "#007ee5",
+  "hint": "Timeline and group updates via MeWe OAuth2.",
+  "mcp": "Native OAuth2"
+ },
+ {
+  "name": "Moltbook",
+  "limit": 300,
+  "best": "14:00",
+  "bestLabel": "12–4 PM",
+  "who": "agent",
+  "handle": "Moltbook",
+  "color": "#e03e36",
+  "hint": "Agent-native submolt posts via Moltbook claim flow.",
+  "mcp": "Agent Claim"
  }
 ];
 const LIMITS=Object.fromEntries(PLATFORM_DEFS.map(p=>[p.name,p.limit]));
@@ -482,8 +592,8 @@ const normRecycle39=v=>{if(typeof v==="string"){const k=v.trim().toLowerCase().r
 const normEnum38=(v,allowed,fallback)=>{const squash39=x=>String(x).toLowerCase().replace(/[\s_-]+/g,"");const alias39={followup:"followup",followup1:"followup",followup2:"followup2",bulkpublish:"bulkpublish",uploadpost:"upload-post",hashtags:"hashtag",prompts:"prompt",templates:"template",notes:"note",medialinks:"media",short:"reel",shorts:"reel",photo:"post",image:"post",longvideo:"video",textonly:"text",inreview:"review",underreview:"review",scheduled:"ready",published:"posted",live:"posted",unpublished:"draft",unread:"new",done:"closed",dmsent:"sent",readytopost:"ready",carouselpost:"carousel",videopost:"video",storypost:"story",textpost:"text",awaitingreview:"review",manualentry:"manual"}; /* Cycle 40 (969) */const sk=squash39(v);const hit=allowed.find(x=>squash39(x)===sk)||(Object.hasOwn(alias39,sk)&&allowed.includes(alias39[sk])?alias39[sk]:null);return hit||fallback;}; /* Cycle 38 (919/931) + Cycle 39 (939): follow-up, Bulk Publish, short */
 const normTz38=v=>{const list=["Asia/Karachi","Asia/Dubai","Europe/London","America/New_York","America/Los_Angeles","UTC"];const key=String(v||"").trim().toLowerCase().replace(/\s*\/\s*/g,"/").replace(/[\s-]+/g,"_");const aliases={pkt:"Asia/Karachi",karachi:"Asia/Karachi",dubai:"Asia/Dubai",london:"Europe/London",nyc:"America/New_York",new_york:"America/New_York",los_angeles:"America/Los_Angeles",la:"America/Los_Angeles",gmt:"UTC","utc+5":"Asia/Karachi","utc+05:00":"Asia/Karachi","gmt+5":"Asia/Karachi",pakistan_time:"Asia/Karachi","utc+4":"Asia/Dubai","utc+04:00":"Asia/Dubai","utc+0":"UTC","pkt (utc+5)":"Asia/Karachi","asia/karachi (pkt)":"Asia/Karachi","pakistan time":"Asia/Karachi","dubai time":"Asia/Dubai",karachi_pakistan:"Asia/Karachi",dubai_uae:"Asia/Dubai",london_uk:"Europe/London",new_york_usa:"America/New_York",los_angeles_usa:"America/Los_Angeles"} /* Cycle 39 (941) */;const rawKey=String(v||"").trim().toLowerCase().replace(/\s+/g," ");const hit=list.find(x=>x.toLowerCase()===key||x.toLowerCase().replace("/","_")===key) /* Cycle 40 (963): Asia Karachi */||(Object.hasOwn(aliases,key)?aliases[key]:"")||(Object.hasOwn(aliases,rawKey)?aliases[rawKey]:"");if(hit)return hit;return window.OmniChannelConnect?.normalizeTimeZone?.(v,"Asia/Karachi")||"Asia/Karachi"; /* Cycle 39 (941) */}; /* Cycle 38 (920) */
 const addDaysISO=(ds,n)=>{if(!validDate(ds))return"";const y=+ds.slice(0,4),d=new Date(Date.UTC(2000,+ds.slice(5,7)-1,+ds.slice(8,10)));d.setUTCFullYear(y);d.setUTCDate(d.getUTCDate()+n);const yy=d.getUTCFullYear();if(yy<0||yy>9999)return"";return String(yy).padStart(4,"0")+"-"+String(d.getUTCMonth()+1).padStart(2,"0")+"-"+String(d.getUTCDate()).padStart(2,"0");}; /* Cycle 33 (832): saal 9999 ke baad +010000 wali kharab tareekh nahi banti, 0099 bhi asal hai */
-const PLATFORM_ALIASES={instagram:"Instagram",ig:"Instagram",insta:"Instagram",linkedin:"LinkedIn Profile","linkedin profile":"LinkedIn Profile","linkedin page":"LinkedIn Page",li:"LinkedIn Profile",facebook:"Facebook Page","facebook page":"Facebook Page","facebook group":"Facebook Group",fb:"Facebook Page",youtube:"YouTube",yt:"YouTube",tiktok:"TikTok",tt:"TikTok",x:"X (Twitter)",twitter:"X (Twitter)","x (twitter)":"X (Twitter)",threads:"Threads",pinterest:"Pinterest",snapchat:"Snapchat",whatsapp:"WhatsApp Business","whatsapp business":"WhatsApp Business",telegram:"Telegram Channel","telegram channel":"Telegram Channel",discord:"Discord",reddit:"Reddit",googlebusiness:"Google Business Profile","google business":"Google Business Profile" /* Cycle 21 (551) */,"google business profile":"Google Business Profile","x twitter":"X (Twitter)","you tube":"YouTube","tik tok":"TikTok","whats app":"WhatsApp Business","whats app business":"WhatsApp Business","linked in":"LinkedIn Profile","linked in profile":"LinkedIn Profile","linked in page":"LinkedIn Page","face book":"Facebook Page","face book page":"Facebook Page","face book group":"Facebook Group","fb page":"Facebook Page","fb group":"Facebook Group","li profile":"LinkedIn Profile","li page":"LinkedIn Page",bluesky:"Bluesky",bsky:"Bluesky",atproto:"Bluesky",mastodon:"Mastodon",fediverse:"Mastodon",tumblr:"Tumblr",wordpress:"WordPress",wp:"WordPress","wp blog":"WordPress","wordpress org":"WordPress","wordpress com":"WordPress",devto:"Dev.to","dev to":"Dev.to","dev.to":"Dev.to",forem:"Dev.to",hashnode:"Hashnode","hashnode com":"Hashnode","hashnode blog":"Hashnode",listmonk:"Listmonk","listmonk newsletter":"Listmonk",slack:"Slack","slack webhook":"Slack","slack incoming webhook":"Slack",lemmy:"Lemmy","lemmy ml":"Lemmy","lemmy world":"Lemmy","lemmy community":"Lemmy",medium:"Medium","medium blog":"Medium",nostr:"Nostr","nostr relay":"Nostr",nip01:"Nostr",damus:"Nostr",primal:"Nostr"};
-const resolvePlatform=v=>{const dom39={"instagram.com":"instagram","facebook.com":"facebook","fb.com":"fb","linkedin.com":"linkedin","youtube.com":"youtube","youtu.be":"youtube","tiktok.com":"tiktok","x.com":"x","twitter.com":"twitter","threads.net":"threads","pinterest.com":"pinterest","snapchat.com":"snapchat","whatsapp.com":"whatsapp","telegram.org":"telegram","t.me":"telegram","discord.com":"discord","discordapp.com":"discord","reddit.com":"reddit","bsky.app":"bluesky","mastodon.social":"mastodon","tumblr.com":"tumblr","wordpress.org":"wordpress","wordpress.com":"wordpress","dev.to":"devto","hashnode.com":"hashnode","slack.com":"slack","lemmy.ml":"lemmy","lemmy.world":"lemmy","medium.com":"medium","nostr.band":"nostr","primal.net":"nostr"};let pre39=String(v||"").trim().toLowerCase().replace(/^@+/,"").replace(/\.+$/,"");pre39=pre39.replace(/^https?:\/\//,"").replace(/^www\./,"");if(Object.hasOwn(dom39,pre39.split("/")[0]))pre39=pre39.split("/")[0]; /* Cycle 40 (962) */if(Object.hasOwn(dom39,pre39))pre39=dom39[pre39];const k=pre39.replace(/[()]/g," ").replace(/[\s\-_/]+/g," ").trim(); /* Cycle 37 (898) + Cycle 38 (918) + Cycle 39 (940): @instagram, x.com */return (Object.hasOwn(PLATFORM_ALIASES,k)?PLATFORM_ALIASES[k]:null)||Object.keys(LIMITS).find(x=>x.toLowerCase().replace(/[()]/g," ").replace(/[\s\-_/]+/g," ").trim()===k)||null;}; /* Cycle 25 (654): constructor platform nahi hai */
+const PLATFORM_ALIASES={instagram:"Instagram",ig:"Instagram",insta:"Instagram","instagram standalone":"Instagram Standalone","ig standalone":"Instagram Standalone",linkedin:"LinkedIn Profile","linkedin profile":"LinkedIn Profile","linkedin page":"LinkedIn Page",li:"LinkedIn Profile",facebook:"Facebook Page","facebook page":"Facebook Page","facebook group":"Facebook Group",fb:"Facebook Page",youtube:"YouTube",yt:"YouTube",tiktok:"TikTok",tt:"TikTok","tiktok business":"TikTok Business","tt business":"TikTok Business",x:"X (Twitter)",twitter:"X (Twitter)","x (twitter)":"X (Twitter)",threads:"Threads",pinterest:"Pinterest",snapchat:"Snapchat",whatsapp:"WhatsApp Business","whatsapp business":"WhatsApp Business",telegram:"Telegram Channel","telegram channel":"Telegram Channel",discord:"Discord",reddit:"Reddit",googlebusiness:"Google Business Profile","google business":"Google Business Profile" /* Cycle 21 (551) */,"google business profile":"Google Business Profile","x twitter":"X (Twitter)","you tube":"YouTube","tik tok":"TikTok","whats app":"WhatsApp Business","whats app business":"WhatsApp Business","linked in":"LinkedIn Profile","linked in profile":"LinkedIn Profile","linked in page":"LinkedIn Page","face book":"Facebook Page","face book page":"Facebook Page","face book group":"Facebook Group","fb page":"Facebook Page","fb group":"Facebook Group","li profile":"LinkedIn Profile","li page":"LinkedIn Page",bluesky:"Bluesky",bsky:"Bluesky",atproto:"Bluesky",mastodon:"Mastodon",fediverse:"Mastodon",tumblr:"Tumblr",wordpress:"WordPress",wp:"WordPress","wp blog":"WordPress","wordpress org":"WordPress","wordpress com":"WordPress",devto:"Dev.to","dev to":"Dev.to","dev.to":"Dev.to",forem:"Dev.to",hashnode:"Hashnode","hashnode com":"Hashnode","hashnode blog":"Hashnode",listmonk:"Listmonk","listmonk newsletter":"Listmonk",slack:"Slack","slack webhook":"Slack","slack incoming webhook":"Slack",lemmy:"Lemmy","lemmy ml":"Lemmy","lemmy world":"Lemmy","lemmy community":"Lemmy",medium:"Medium","medium blog":"Medium",nostr:"Nostr","nostr relay":"Nostr",nip01:"Nostr",damus:"Nostr",primal:"Nostr",farcaster:"Farcaster",warpcast:"Farcaster",wrapcast:"Farcaster",dribbble:"Dribbble",twitch:"Twitch",kick:"Kick",whop:"Whop",vk:"VK",vkontakte:"VK",mewe:"MeWe",moltbook:"Moltbook"};
+const resolvePlatform=v=>{const dom39={"instagram.com":"instagram","facebook.com":"facebook","fb.com":"fb","linkedin.com":"linkedin","youtube.com":"youtube","youtu.be":"youtube","tiktok.com":"tiktok","x.com":"x","twitter.com":"twitter","threads.net":"threads","pinterest.com":"pinterest","snapchat.com":"snapchat","whatsapp.com":"whatsapp","telegram.org":"telegram","t.me":"telegram","discord.com":"discord","discordapp.com":"discord","reddit.com":"reddit","bsky.app":"bluesky","mastodon.social":"mastodon","tumblr.com":"tumblr","wordpress.org":"wordpress","wordpress.com":"wordpress","dev.to":"devto","hashnode.com":"hashnode","slack.com":"slack","lemmy.ml":"lemmy","lemmy.world":"lemmy","medium.com":"medium","nostr.band":"nostr","primal.net":"nostr","warpcast.com":"farcaster","farcaster.xyz":"farcaster","dribbble.com":"dribbble","twitch.tv":"twitch","kick.com":"kick","whop.com":"whop","vk.com":"vk","mewe.com":"mewe","moltbook.com":"moltbook"};let pre39=String(v||"").trim().toLowerCase().replace(/^@+/,"").replace(/\.+$/,"");pre39=pre39.replace(/^https?:\/\//,"").replace(/^www\./,"");if(Object.hasOwn(dom39,pre39.split("/")[0]))pre39=pre39.split("/")[0]; /* Cycle 40 (962) */if(Object.hasOwn(dom39,pre39))pre39=dom39[pre39];const k=pre39.replace(/[()]/g," ").replace(/[\s\-_/]+/g," ").trim(); /* Cycle 37 (898) + Cycle 38 (918) + Cycle 39 (940): @instagram, x.com */return (Object.hasOwn(PLATFORM_ALIASES,k)?PLATFORM_ALIASES[k]:null)||Object.keys(LIMITS).find(x=>x.toLowerCase().replace(/[()]/g," ").replace(/[\s\-_/]+/g," ").trim()===k)||null;}; /* Cycle 25 (654): constructor platform nahi hai */
 const normPlatform=v=>resolvePlatform(v)||"Instagram";
 let uidLast=0;
 // A new tab or a reload resets the counter, but not the IDs in browser storage.
@@ -2561,7 +2671,7 @@ function renderPosts(){
   // hain, har field alag nahi; 5,000 posts par search sust thi.
   // Cycle 13 (371) + Cycle 16 (441) + Cycle 17 (458):
   // recycle/result/history se bhi dhundo hota hai
-  const postSearch35=p=>searchFold([p.text,p.youtube_title||"",p.platform,({Instagram:"ig insta", "Facebook Page":"fb facebook","Facebook Group":"fb facebook group","LinkedIn Profile":"li linkedin","LinkedIn Page":"li linkedin page",YouTube:"yt","TikTok":"tt","X (Twitter)":"x twitter","WhatsApp Business":"whatsapp","Telegram Channel":"telegram","Google Business Profile":"google business gbp",WordPress:"wp blog","Dev.to":"devto forem",Hashnode:"hashnode blog",Listmonk:"listmonk newsletter",Slack:"slack webhook",Lemmy:"lemmy fediverse",Medium:"medium blog"})[p.platform]||"", /* Cycle 40 (972): ig/fb/yt se bhi milta hai */p.workspace_name||"",p.comment||"",
+  const postSearch35=p=>searchFold([p.text,p.youtube_title||"",p.platform,({Instagram:"ig insta","Instagram Standalone":"ig instagram standalone","Facebook Page":"fb facebook","Facebook Group":"fb facebook group","LinkedIn Profile":"li linkedin","LinkedIn Page":"li linkedin page",YouTube:"yt","TikTok":"tt","TikTok Business":"tt tiktok business","X (Twitter)":"x twitter","WhatsApp Business":"whatsapp","Telegram Channel":"telegram","Google Business Profile":"google business gbp",WordPress:"wp blog","Dev.to":"devto forem",Hashnode:"hashnode blog",Listmonk:"listmonk newsletter",Slack:"slack webhook",Lemmy:"lemmy fediverse",Medium:"medium blog",Farcaster:"warpcast farcaster",VK:"vk vkontakte"})[p.platform]||"", /* Cycle 40 (972): ig/fb/yt se bhi milta hai */p.workspace_name||"",p.comment||"",
     STATUS_LABEL[p.status],p.date||"",p.media||"",Object.values(p.variants||{}).join("\n"),
     p.time||"",p.timezone||"",p.post_type||"",String(p.recycle||""),
     [p.result_reach,p.result_saves,p.result_clicks].join(" "),
@@ -5062,7 +5172,9 @@ function profileUrl(p){
     if(!/^[A-Za-z0-9._-]+$/.test(u)||!/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/.test(inst))return "";
     return "https://"+inst+"/@"+encodeURIComponent(u);}
   const map={"Instagram":"https://www.instagram.com/"+enc+"/",
+    "Instagram Standalone":"https://www.instagram.com/"+enc+"/",
     "TikTok":"https://www.tiktok.com/@"+enc,
+    "TikTok Business":"https://www.tiktok.com/@"+enc,
     "X (Twitter)":"https://x.com/"+enc,
     "Threads":"https://www.threads.net/@"+enc,
     "YouTube":"https://www.youtube.com/@"+enc,
@@ -5070,6 +5182,11 @@ function profileUrl(p){
     "Reddit":"https://www.reddit.com/user/"+enc,
     "Telegram Channel":"https://t.me/"+enc,
     "Snapchat":"https://www.snapchat.com/add/"+enc,
+    "Farcaster":"https://warpcast.com/"+enc,
+    "Dribbble":"https://dribbble.com/"+enc,
+    "Twitch":"https://www.twitch.tv/"+enc,
+    "Kick":"https://kick.com/"+enc,
+    "VK":"https://vk.com/"+enc,
     "Tumblr":/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$/.test(h)?"https://"+enc+".tumblr.com":"", /* Cycle 37 (914): underscore/dot wala subdomain asal nahi banta */
     "Bluesky":(/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/.test(h)
       ?"https://bsky.app/profile/"+enc
@@ -5108,7 +5225,7 @@ function accountRowName(name,handle){
   return name===platform+" — "+String(handle).replace(/^@+/,"")?platform:name;
 }
 // Search shorthand maps to the existing platform; stored identities and provider slugs stay unchanged.
-const matchesAccountPlatformAlias=(platform,query)=>(platform==="Google Business Profile"&&(query==="gbp"||query==="gmb"))||(platform==="WordPress"&&query==="wp")||(platform==="Dev.to"&&(query==="devto"||query==="forem"));
+const matchesAccountPlatformAlias=(platform,query)=>(platform==="Google Business Profile"&&(query==="gbp"||query==="gmb"))||(platform==="WordPress"&&query==="wp")||(platform==="Dev.to"&&(query==="devto"||query==="forem"))||(platform==="Farcaster"&&(query==="warpcast"||query==="wrapcast"))||(platform==="VK"&&query==="vkontakte");
 function revealSavedAccount(){
   exactAccountSearch=null;
   for(const id of ["acc-search","acc-group","acc-conn"])document.getElementById(id).value="";
@@ -5121,7 +5238,7 @@ function renderAccounts(){
   const q=searchFold(((document.getElementById("acc-search")||{}).value||"").trim()); /* Cycle 26 (682) */
   const grp=(document.getElementById("acc-group")||{}).value||"";
   const connF=(document.getElementById("acc-conn")||{}).value||"";
-  const groups={video:["Instagram","YouTube","TikTok","Snapchat"],text:["LinkedIn Profile","LinkedIn Page","X (Twitter)","Threads","Reddit","Bluesky","Mastodon","Tumblr","Pinterest","Facebook Page","Facebook Group","Google Business Profile","WordPress","Dev.to","Hashnode","Listmonk","Lemmy","Medium","Nostr"],chat:["WhatsApp Business","Telegram Channel","Discord","Slack"]};
+  const groups={video:["Instagram","Instagram Standalone","YouTube","TikTok","TikTok Business","Snapchat","Twitch","Kick"],text:["LinkedIn Profile","LinkedIn Page","X (Twitter)","Threads","Reddit","Bluesky","Mastodon","Tumblr","Pinterest","Facebook Page","Facebook Group","Google Business Profile","WordPress","Dev.to","Hashnode","Listmonk","Lemmy","Medium","Nostr","Farcaster","Dribbble","Whop","VK","MeWe","Moltbook"],chat:["WhatsApp Business","Telegram Channel","Discord","Slack"]};
   if(exactAccountSearch&&q!==searchFold(exactAccountSearch.user))exactAccountSearch=null;
   const available=PLATFORMS.map((p,i)=>({p,i})).filter(({p})=>!backend.token||!isUnconnectedStarterAccount(p));
   // Server channels have no local list index. Never route them through local note or delete handlers.
@@ -5208,7 +5325,7 @@ const CONNECTION_FACT={
 };
 const connectionProvider=platform=>{
   const method=PLATFORM_DEFS.find(p=>p.name===platform)?.mcp||"";
-  return method.includes("Direct")?"direct":method.includes("BulkPublish")?"bulkpublish":method.includes("Upload-Post")?"upload-post":"manual";
+  return method.includes("Direct")?"direct":method.includes("OAuth2")||method.includes("Web3")||method.includes("Claim")?"oauth2":method.includes("BulkPublish")?"bulkpublish":method.includes("Upload-Post")?"upload-post":"manual";
 };
 const isManualConnection=platform=>connectionProvider(platform)==="manual";
 const accountConnectionStatus=(platform,handle)=>{
@@ -9203,25 +9320,27 @@ const PV_SVG={
   upload:'<svg class="pv-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>'
 };
 const PV_SLUGS={
-  "Instagram":"instagram","Facebook Page":"facebook","Facebook Group":"facebook-group",
+  "Instagram":"instagram","Instagram Standalone":"instagram-standalone","Facebook Page":"facebook","Facebook Group":"facebook-group",
   "LinkedIn Profile":"linkedin","LinkedIn Page":"linkedin-page","YouTube":"youtube",
-  "TikTok":"tiktok","X (Twitter)":"x","Threads":"threads","Pinterest":"pinterest",
+  "TikTok":"tiktok","TikTok Business":"tiktok-business","X (Twitter)":"x","Threads":"threads","Pinterest":"pinterest",
   "Snapchat":"snapchat","WhatsApp Business":"whatsapp","Telegram Channel":"telegram",
   "Discord":"discord","Reddit":"reddit","Google Business Profile":"gbp",
   "Bluesky":"bluesky","Mastodon":"mastodon","Tumblr":"tumblr",
   "WordPress":"wordpress","Dev.to":"devto","Hashnode":"hashnode",
-  "Listmonk":"listmonk","Slack":"slack","Lemmy":"lemmy","Medium":"medium","Nostr":"nostr"
+  "Listmonk":"listmonk","Slack":"slack","Lemmy":"lemmy","Medium":"medium","Nostr":"nostr",
+  "Farcaster":"farcaster","Dribbble":"dribbble","Twitch":"twitch","Kick":"kick",
+  "Whop":"whop","VK":"vk","MeWe":"mewe","Moltbook":"moltbook"
 };
 function pvPlatformSpec(plat,postType,chosenAccount,info,connNote){
   const slug=PV_SLUGS[plat]||"generic";
   const previewLabel="Preview";
-  const isStory=postType==="story"&&["instagram","facebook","facebook-group","snapchat"].includes(slug);
-  const isReel=postType==="reel"&&["instagram","facebook","facebook-group","youtube","tiktok"].includes(slug);
-  const isVertical=slug==="tiktok"||slug==="snapchat"||isStory||isReel;
+  const isStory=postType==="story"&&["instagram","instagram-standalone","facebook","facebook-group","snapchat"].includes(slug);
+  const isReel=postType==="reel"&&["instagram","instagram-standalone","facebook","facebook-group","youtube","tiktok","tiktok-business"].includes(slug);
+  const isVertical=slug==="tiktok"||slug==="tiktok-business"||slug==="snapchat"||isStory||isReel;
   const isCarousel=postType==="carousel"&&!isVertical;
   const act=(ico,label)=>`<span class="pv-act">${PV_SVG[ico]}${label?`<span>${label}</span>`:""}</span>`;
   let metaHtml="",rightHtml=`<span class="pv-more" aria-hidden="true">${PV_SVG.dotsH}</span>`,actionsHtml="",railHtml="",topBarHtml="",bottomExtraHtml="";
-  if(slug==="instagram"){
+  if(slug==="instagram"||slug==="instagram-standalone"){
     metaHtml=`${isReel?"Reel · ":isStory?"Story · ":isCarousel?"Carousel · ":""}${previewLabel}${esc(connNote)}`;
     if(isStory){
       topBarHtml=`<div class="pv-story-bars" aria-hidden="true"><span class="pv-story-seg pv-story-seg-on"></span><span class="pv-story-seg"></span><span class="pv-story-seg"></span></div>`;
@@ -9258,7 +9377,7 @@ function pvPlatformSpec(plat,postType,chosenAccount,info,connNote){
       rightHtml=`<span class="pv-more" aria-hidden="true">${PV_SVG.dotsV}</span>`;
       actionsHtml=`<div class="pv-actions pv-actions-chips" aria-hidden="true"><span class="pv-chip-act">${PV_SVG.thumbUp}<span>Like</span></span><span class="pv-chip-act">${PV_SVG.shareCurved}<span>Share</span></span><span class="pv-chip-act">${PV_SVG.bookmark}<span>Save</span></span></div>`;
     }
-  }else if(slug==="tiktok"){
+  }else if(slug==="tiktok"||slug==="tiktok-business"){
     metaHtml=`${postType==="carousel"?"Photo mode":"For You"} · ${previewLabel}${esc(connNote)}`;
     rightHtml=`<span class="pv-pill-follow" aria-hidden="true">Follow</span>`;
     railHtml=`<div class="pv-vrail" aria-hidden="true">${act("heart","Like")}${act("comment","Comment")}${act("bookmark","Save")}${act("shareCurved","Share")}<span class="pv-disc" aria-hidden="true">${PV_SVG.music}</span></div>`;
@@ -9369,7 +9488,7 @@ function pvSpecific(plat,youtubeTitle){
     "WhatsApp Business":"<b>WhatsApp:</b> Use WhatsApp Automation for messages and templates. This is not a feed preview."};
   return map[plat]?'<div class="pv-specific">'+map[plat]+"</div>":"";
 }
-const MEDIA_SIZES={"Instagram":"1080x1350 photo, 1080x1920 reel","YouTube":"1280x720 thumbnail, video 1920x1080","TikTok":"1080x1920 video","Pinterest":"1000x1500 pin","LinkedIn Profile":"1200x627 photo","Facebook Page":"1200x630 photo","X (Twitter)":"1600x900 photo"};
+const MEDIA_SIZES={"Instagram":"1080x1350 photo, 1080x1920 reel","Instagram Standalone":"1080x1350 photo, 1080x1920 reel","YouTube":"1280x720 thumbnail, video 1920x1080","TikTok":"1080x1920 video","TikTok Business":"1080x1920 video","Pinterest":"1000x1500 pin","LinkedIn Profile":"1200x627 photo","Facebook Page":"1200x630 photo","X (Twitter)":"1600x900 photo","Dribbble":"800x600 or 400x300 shot"};
 function renderPreview(){
   paintComposerReview();
   const plat=previewPlatform||document.getElementById("p-platform").value;

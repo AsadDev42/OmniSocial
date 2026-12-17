@@ -187,15 +187,15 @@ async function bootServer(t, db, opts = {}) {
   return { base, req, encryptionKey };
 }
 
-test('Phase 0 Registry: 27 channels, 11 Tier-1 direct adapters, schemas, and validatePlatformMeta', () => {
-  assert.equal(PLATFORM_IDS.length, 27);
-  assert.equal(PLATFORM_NAMES.length, 27);
-  assert.equal(Object.keys(CHANNEL_REGISTRY).length, 27);
+test('Phase 0 Registry: 37 channels, 11 Tier-1 direct adapters, schemas, and validatePlatformMeta', () => {
+  assert.equal(PLATFORM_IDS.length, 37);
+  assert.equal(PLATFORM_NAMES.length, 37);
+  assert.equal(Object.keys(CHANNEL_REGISTRY).length, 37);
   assert.deepEqual([...DIRECT_TIER1_IDS], [...SUPPORTED_DIRECT_PLATFORMS]);
   assert.equal(DIRECT_TIER1_IDS.length, 11);
 
   const catalog = getCatalogPayload();
-  assert.equal(catalog.length, 27);
+  assert.equal(catalog.length, 37);
   assert.equal(catalog.filter((c) => c.directSupported).length, 11);
   assert.equal(catalog.filter((c) => c.tier === 1).length, 11);
 
@@ -203,7 +203,7 @@ test('Phase 0 Registry: 27 channels, 11 Tier-1 direct adapters, schemas, and val
     assert.ok(ch.id && typeof ch.id === 'string');
     assert.ok(ch.label && typeof ch.label === 'string');
     assert.ok([1, 2, 3, 4].includes(ch.tier), `${ch.id} valid tier`);
-    assert.ok(['direct', 'oauth2', 'aggregator', 'manual'].includes(ch.authMode), `${ch.id} valid authMode`);
+    assert.ok(['direct', 'oauth2', 'web3_signer', 'agent_claim', 'aggregator', 'manual'].includes(ch.authMode), `${ch.id} valid authMode`);
     assert.ok(['plain', 'standard', 'markdown', 'html'].includes(ch.editorMode), `${ch.id} valid editorMode`);
     assert.ok(Number.isInteger(ch.maxChars) && ch.maxChars > 0, `${ch.id} positive maxChars`);
     assert.equal(typeof ch.directSupported, 'boolean');
@@ -299,7 +299,7 @@ test('Phase 0 Catalog & Direct Connections: connect, list, test, redact, SSRF gu
   assert.equal(cat.status, 200);
   assert.equal(cat.json.ok, true);
   assert.equal(cat.json.version, 1);
-  assert.equal(cat.json.platforms.length, 27);
+  assert.equal(cat.json.platforms.length, 37);
   assert.equal(cat.json.platforms.filter((p) => p.directSupported).length, 11);
   assert.equal((await req('GET', '/api/channels/catalog?bogus=1')).status, 400);
 
@@ -602,7 +602,7 @@ test('Phase 0 MCP Server: get_platform_schema, 26 platforms, platform_meta, and 
 
     const fullCatalog = JSON.parse(replies[1].result.content[0].text);
     assert.equal(fullCatalog.ok, true);
-    assert.equal(fullCatalog.platforms.length, 27);
+    assert.equal(fullCatalog.platforms.length, 37);
 
     const devtoSpec = JSON.parse(replies[2].result.content[0].text);
     assert.equal(devtoSpec.ok, true);

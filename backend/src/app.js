@@ -14,7 +14,7 @@ const {MAX_PPTX_ROWS, PPTX_TYPE, powerpointReport} = require('./analytics-powerp
 const {MAX_XLSX_ROWS, XLSX_TYPE, excelReport} = require('./analytics-excel');
 const { hashPasswordAsync, verifyPasswordAsync, signToken, verifyToken, dummyHash } = require('./auth');
 const { publishingHoldLookup, karachiNowString, karachiToday, getSchedulerState, POST_TIMEZONES, normalizeTimeZone, zonedToday, postDueKarachi, effectiveText, VERIFY_DELIVERY_PREFIX, needsDeliveryVerification, queueDetailInEnglish, findNextOpenSlot, addDaysToIsoDate } = require('./scheduler'); // Cycle 15 (399/409)
-const { PLATFORM_NAMES, PLATFORM_LIMITS, CREATION_METHODS, normalizePlatformName, validatePlatformMeta } = require('./channels/registry');
+const { PLATFORM_NAMES, PLATFORM_LIMITS, CREATION_METHODS, normalizePlatformName, validatePlatformMeta, getAdapter, getAdaptersMap } = require('./channels/registry');
 const { createJobStore, VALID_STATES: WORKFLOW_JOB_STATES } = require('./job-store');
 const { loadKey } = require('./crypto-box');
 const { createAgentTrustEngine } = require('./agent-trust');
@@ -24,6 +24,16 @@ const { registerPublicApiV1 } = require('./public-api-v1');
 const { createRssFeed, listRssFeeds, updateRssFeed, deleteRssFeed, pollFeedById } = require('./rss-poller');
 const { createWebhook, listWebhooks, updateWebhook, deleteWebhook, testWebhook, listWebhookDeliveries } = require('./webhooks-dispatcher');
 const { createShortLink, listShortLinks, deleteShortLink, getShortLinkStats, recordClickAndResolve } = require('./shortlinks');
+const { createMediaStorageDriver } = require('./media-storage');
+const { createMediaRouter } = require('./media-routes');
+const { createOAuthChannelsRouter } = require('./channels/oauth-routes');
+const { createPlugsAutomationsRouter } = require('./plugs-routes');
+const { createLiveAnalyticsRouter } = require('./live-analytics-routes');
+const { createLlmRouter } = require('./agents/llm-providers');
+const { createSocialOsOrchestrator } = require('./agents/orchestrator');
+const { createAiSocialOsRouter } = require('./agents/ai-routes');
+const { createEnterpriseRouter } = require('./enterprise-routes');
+const { createVoiceRouter } = require('./voice-bridge');
 const { registerWhatsAppInbox } = require('./whatsapp-inbox');
 const { registerYouTubeComments } = require('./youtube-comments');
 const { registerCarouselReferences, hasCarouselReferences, CONFLICT: CAROUSEL_CONFLICT } = require('./carousel-references');
@@ -1176,19 +1186,31 @@ function createApp(db, options = {}) {
     if (!hasBody) return next();
     const ct = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
     if (ct === 'application/json' || /^application\/[a-z0-9.+-]+\+json$/.test(ct)) return next();
-    if (ct === 'application/x-www-form-urlencoded' && /^\/api\/oauth\/(?:token|revoke)$/.test(req.path)) return next();
+    if (ct === 'application/x-www-form-urlencoded'
+        && (/^\/api\/oauth\/(?:token|revoke)$/.test(req.path) || /^\/api\/auth\/sso\/[^/]+\/callback$/.test(req.path))) return next();
+    if ((ct === 'multipart/form-data' || ct.startsWith('image/') || ct.startsWith('video/') || ct === 'application/octet-stream')
+        && /^\/api\/media(?:\/[^/]+\/thumbnail)?$/.test(req.path)) return next();
     return res.status(415).json({ error: 'Data JSON mein bhejo, Content-Type application/json rakho' });
   });
 
   app.post('/api/oauth/token', express.urlencoded({ extended: false, limit: '64kb' }));
   app.post('/api/oauth/revoke', express.urlencoded({ extended: false, limit: '64kb' }));
+  app.post('/api/auth/sso/:provider/callback', express.urlencoded({ extended: false, limit: '256kb' }));
 
   // Issue 66: had backup import (10 MB) ke barabar; tool sync hisso mein bhejta hai
   app.put('/api/posts/:id/carousel-references', express.json({
     limit: '3mb', inflate: false, type: ['application/json', 'application/*+json'],
   }));
-  app.use(express.json({ limit: '10mb',
-    type: ['application/json', 'application/*+json'] })); // Scan fix: +json wala Content-Type bhi asal mein parha jata hai
+  app.post('/api/media', express.json({
+    limit: '16mb',
+    type: ['application/json', 'application/*+json'],
+    verify: (req, _res, buf) => { req.rawBody = buf; },
+  }));
+  app.use(express.json({
+    limit: '10mb',
+    type: ['application/json', 'application/*+json'],
+    verify: (req, _res, buf) => { req.rawBody = buf; },
+  })); // Scan fix: +json wala Content-Type bhi asal mein parha jata hai + rawBody preserved for Meta/Stripe HMAC verification
   // Cycle 8 (244): JSON null/array body par req.body.x crash (500) nahi,
   // saaf validation error ata hai
   app.use((req, res, next) => {
@@ -5464,6 +5486,153 @@ function createApp(db, options = {}) {
     fetchImpl: options.fetchImpl,
     lookupImpl: options.lookupImpl,
   });
+
+  // =========================================================================
+  // Phases 3–7 Full Parity Routers:
+  //   Phase 3:  Media Storage & Design Studio (/api/media*)
+  //   Phase 4A: Tier-2 OAuth2/PKCE Vault, BYOK Apps, multiAdd & Client Links
+  //   Phase 4B: Auto-Plugs (@Plug/@PostPlug) & Meta Comment-to-DM Automations
+  //   Phase 4C: Live Channel/Post Analytics & GitHub Star Trends
+  //   Phase 5:  Multi-Agent Social OS, Copilot, AI Creation Suite & Blocking HITL
+  //   Phase 6:  Enterprise SSO, Notifications/Mailer, SuperAdmin Ops, White-Label & Opt-In Billing
+  //   Phase 7:  Opt-In Conversational Voice Agents (strictly default-OFF OMNI_VOICE_ENABLED=0)
+  // =========================================================================
+  const runtimeEnv = () => (options.env || process.env);
+  const envSnapshot = runtimeEnv();
+  const adaptersMap = options.adapters || getAdaptersMap();
+  const mediaSigningSecret = options.mediaSigningSecret || envSnapshot.MEDIA_SIGNING_SECRET || secret;
+  const mediaStorage = options.mediaStorage || options.mediaDriver || createMediaStorageDriver({
+    ...(options.storageConfig || {}),
+    mediaDir: options.mediaDir,
+    signingSecret: mediaSigningSecret,
+    baseUrl: options.baseUrl,
+    fetchImpl: options.fetchImpl,
+    now: options.now,
+    env: envSnapshot,
+  });
+  const llmRouter = options.llmRouter || createLlmRouter({
+    env: envSnapshot,
+    fetchImpl: options.fetchImpl,
+    lookupImpl: options.lookupImpl,
+  });
+  const orchestrator = options.orchestrator || createSocialOsOrchestrator({
+    db,
+    llmRouter,
+    costCeilingUsd: options.costCeilingUsd,
+    now: options.now,
+  });
+
+  // 13. Phase 3: Media Storage, Design Studio & BYOK Stock Proxy (/api/media*)
+  app.use(createMediaRouter(db, {
+    requireAuth,
+    resolveWorkspaceFor,
+    driver: mediaStorage,
+    signingSecret: mediaSigningSecret,
+    jwtSecret: secret,
+    mediaDir: options.mediaDir,
+    fetchImpl: options.fetchImpl,
+    lookupImpl: options.lookupImpl,
+    spawnImpl: options.spawnImpl,
+    ffmpegPath: options.ffmpegPath,
+    ffprobePath: options.ffprobePath,
+    env: envSnapshot,
+    now: options.now,
+  }));
+
+  // 14. Phase 4A: Tier-2 OAuth2/PKCE Vault, BYOK Apps, multiAdd & Client Connect Links
+  app.use(createOAuthChannelsRouter(db, {
+    requireAuth,
+    resolveWorkspaceFor,
+    jwtSecret: secret,
+    encryptionKey: encKey,
+    adapters: adaptersMap,
+    fetchImpl: options.fetchImpl,
+    env: envSnapshot,
+    now: options.now,
+  }));
+
+  // 15. Phase 4B: Auto-Plugs, PostPlug & Comment-to-DM Automations
+  app.use(createPlugsAutomationsRouter(db, {
+    requireAuth,
+    resolveWorkspaceFor,
+    memberRole,
+    ensureWorkspace,
+    audit,
+    jwtSecret: secret,
+    encryptionKey: encKey,
+    jobStore,
+    adapterExecutor: options.adapterExecutor,
+    fetchMetricsImpl: options.fetchMetricsImpl,
+    metaAppSecret: options.metaAppSecret,
+    metaVerifyToken: options.metaVerifyToken,
+    getMetaAppSecret: options.getMetaAppSecret,
+    getMetaVerifyToken: options.getMetaVerifyToken,
+    nowFn: options.now,
+  }));
+
+  // 16. Phase 4C: Live Channel/Post Analytics & GitHub Star Trends
+  app.use(createLiveAnalyticsRouter(db, {
+    requireAuth,
+    resolveWorkspaceFor,
+    jwtSecret: secret,
+    encryptionKey: encKey,
+    adapters: adaptersMap,
+    adapterResolver: options.adapterResolver || getAdapter,
+    fetchImpl: options.fetchImpl,
+    lookupImpl: options.lookupImpl,
+    githubToken: options.githubToken,
+    now: options.now,
+  }));
+
+  // 17. Phase 5: Multi-Agent Social OS, Copilot, AI Studio & Blocking HITL Gates
+  app.use(createAiSocialOsRouter(db, {
+    requireAuth,
+    resolveWorkspaceFor,
+    jwtSecret: secret,
+    encryptionKey: encKey,
+    jobStore,
+    mediaStorage,
+    llmRouter,
+    orchestrator,
+    fetchImpl: options.fetchImpl,
+    lookupImpl: options.lookupImpl,
+    execFileImpl: options.execFileImpl,
+    env: envSnapshot,
+    now: options.now,
+  }));
+
+  // 18. Phase 6: Enterprise SSO, Notifications/Mailer, SuperAdmin Ops, White-Label & Opt-In Billing
+  // Strictly defaults to $0 unlimited self-hosted when OMNI_SAAS_BILLING !== '1'
+  app.use(createEnterpriseRouter(db, {
+    requireAuth,
+    resolveWorkspaceFor,
+    jwtSecret: secret,
+    encryptionKey: encKey,
+    mailer: options.mailer,
+    fetchImpl: options.fetchImpl,
+    lookupImpl: options.lookupImpl,
+    env: runtimeEnv,
+    now: options.now,
+  }));
+
+  // 19. Phase 7: Opt-In Conversational Voice Agents
+  // Strictly default-OFF (OMNI_VOICE_ENABLED !== '1' => 403 VOICE_MODULE_DISABLED)
+  app.use(createVoiceRouter(db, {
+    requireAuth,
+    jwtSecret: secret,
+    encryptionKey: encKey,
+    trustEngine,
+    fetchImpl: options.fetchImpl,
+    env: envSnapshot,
+    isVoiceEnabled: typeof options.isVoiceEnabled === 'function'
+      ? options.isVoiceEnabled
+      : () => runtimeEnv().OMNI_VOICE_ENABLED === '1',
+    elevenLabsApiKey: options.elevenLabsApiKey,
+    elevenLabsApiBase: options.elevenLabsApiBase,
+    voiceWebhookSecret: options.voiceWebhookSecret,
+    agentIds: options.voiceAgentIds,
+    now: options.now,
+  }));
 
   // Cycle 36 (885): maloom rasta ghalat method se aye to 404 ki
   // jagah 405 aur Allow header milta hai, client ko sahi rasta pata chalta hai

@@ -1,18 +1,21 @@
 'use strict';
 
-// OmniSocial Unified Declarative ChannelAdapter Registry (Phase 1 — 27 Channels)
+// OmniSocial Unified Declarative ChannelAdapter Registry (Phases 1–4 — 37 Channels)
 // Single source of truth for:
-//   - All 27 Phase-1 platforms (19 existing canonical names + 7 Tier-1 $0 direct
-//     adapters incl. Nostr + Medium Tier-4 boundary)
+//   - All 37 platforms (27 Phase-1 channels + 10 Phase-4 Postiz-parity channels)
 //   - Tier / authMode / editorMode / maxChars / directFields / platformMetaSchema
+//   - Unified getAdapter(idOrName) loader covering all 22 Phase-4 adapters + Nostr + Tier-1 direct publishers
 //   - Platform alias normalization and <= 16KB platform_meta JSON validation
 
 const {
   DIRECT_PUBLISH_CAPABILITIES,
   SUPPORTED_DIRECT_PLATFORMS,
   validatePublicHttpsUrl,
+  validateDirectPublishConfig,
+  publishDirectPost,
 } = require('../direct-publishers');
-const { validateNostrRelayUrl, NOSTR_MAX_CHARS } = require('./adapters/nostr');
+const nostrAdapter = require('./adapters/nostr');
+const { validateNostrRelayUrl, NOSTR_MAX_CHARS } = nostrAdapter;
 
 const MAX_PLATFORM_META_BYTES = 16384; // 16 KiB serialized cap
 const CONTROL_CHARS_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/;
@@ -917,6 +920,329 @@ const RAW_CHANNELS = [
       publishStatus: 'publish_status',
     },
   },
+  {
+    id: 'instagram-standalone',
+    name: 'Instagram Standalone',
+    label: 'Instagram Standalone',
+    tier: 2,
+    authMode: 'oauth2',
+    editorMode: 'standard',
+    maxChars: 2200,
+    directSupported: false,
+    supportsMediaUrl: true,
+    cost: '$0/mo (BYOK OAuth)',
+    color: '#c13584',
+    bestTime: '19:30',
+    bestLabel: '7–9 PM',
+    hint: 'Direct Instagram Professional Login via Instagram Graph API (no Facebook Page required).',
+    aliases: ['instagram-standalone', 'instagram_standalone', 'instagram standalone', 'instagram (standalone)', 'ig-standalone', 'ig standalone'],
+    directFields: [],
+    platformMetaSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        post_type: { type: 'string', enum: ['post', 'reel', 'story', 'carousel'], title: 'Placement' },
+        is_trial_reel: { type: 'boolean', title: 'Trial Reel' },
+        graduation_strategy: { type: 'string', enum: ['MANUAL', 'SS_PERFORMANCE'], title: 'Trial Reel Graduation Strategy' },
+        collaborators: { type: 'array', items: { type: 'string', maxLength: 30 }, maxItems: 5, title: 'Collaborators' },
+        made_with_ai: { type: 'boolean', title: 'Made with AI' },
+        alt_text: { type: 'string', maxLength: 1000, title: 'Image Alt Text' },
+        alt_texts: { type: 'array', items: { type: 'string', maxLength: 1000 }, maxItems: 20, title: 'Per-Item Carousel Alt Texts' },
+        share_to_feed: { type: 'boolean', title: 'Share Reel to Feed' },
+        cover_url: { type: 'string', format: 'uri', maxLength: 2048, title: 'Reel Cover Image URL' },
+        thumb_offset: { type: 'integer', minimum: 0, title: 'Reel Cover Offset (ms)' },
+        location: { type: 'string', maxLength: 160, title: 'Location ID' },
+        first_comment: { type: 'string', maxLength: 2200, title: 'First Comment' },
+      },
+    },
+  },
+  {
+    id: 'tiktok-business',
+    name: 'TikTok Business',
+    label: 'TikTok Business',
+    tier: 2,
+    authMode: 'oauth2',
+    editorMode: 'plain',
+    maxChars: 2200,
+    directSupported: false,
+    supportsMediaUrl: true,
+    cost: '$0/mo (BYOK OAuth)',
+    color: '#fe2c55',
+    bestTime: '20:00',
+    bestLabel: '7–10 PM',
+    hint: 'TikTok Business API v1.3 with commercial music mix, POI location tags, and 35-photo carousels.',
+    aliases: ['tiktok-business', 'tiktok_business', 'tiktok business', 'tt-business', 'tt business'],
+    directFields: [],
+    platformMetaSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        title: { type: 'string', maxLength: 90, title: 'Photo Carousel Title (<=90 chars)' },
+        content_posting_method: { type: 'string', enum: ['DIRECT_POST', 'UPLOAD'], title: 'Posting Method' },
+        privacy_level: { type: 'string', enum: ['PUBLIC_TO_EVERYONE', 'MUTUAL_FOLLOW_FRIENDS', 'FOLLOWER_OF_CREATOR', 'SELF_ONLY'], title: 'Privacy Level' },
+        disable_duet: { type: 'boolean', title: 'Disable Duet' },
+        disable_stitch: { type: 'boolean', title: 'Disable Stitch' },
+        disable_comment: { type: 'boolean', title: 'Disable Comments' },
+        auto_add_music: { type: 'boolean', title: 'Auto-Add Music (Photo Mode)' },
+        brand_content_toggle: { type: 'boolean', title: 'Paid Partnership / Branded Content' },
+        brand_organic_toggle: { type: 'boolean', title: 'Your Brand Disclosure' },
+        video_made_with_ai: { type: 'boolean', title: 'AI-Generated Content Disclosure' },
+        video_cover_timestamp_ms: { type: 'integer', minimum: 0, title: 'Video Cover Offset (ms)' },
+        photo_cover_index: { type: 'integer', minimum: 0, title: 'Photo Cover Index' },
+        music: {
+          type: 'object',
+          additionalProperties: false,
+          title: 'Commercial Music Track & Volume Mix',
+          properties: {
+            id: { type: 'string', maxLength: 128 },
+            title: { type: 'string', maxLength: 200 },
+            artist: { type: 'string', maxLength: 200 },
+            image: { type: 'string', format: 'uri', maxLength: 2048 },
+            audio_volume: { type: 'integer', minimum: 0, maximum: 100 },
+            video_volume: { type: 'integer', minimum: 0, maximum: 100 },
+          },
+        },
+        location: {
+          type: 'object',
+          additionalProperties: false,
+          title: 'Location POI Tag',
+          properties: {
+            id: { type: 'string', maxLength: 128 },
+            name: { type: 'string', maxLength: 200 },
+            address: { type: 'string', maxLength: 300 },
+          },
+        },
+      },
+    },
+  },
+  {
+    id: 'farcaster',
+    name: 'Farcaster',
+    label: 'Farcaster',
+    tier: 2,
+    authMode: 'web3_signer',
+    editorMode: 'plain',
+    maxChars: 800,
+    directSupported: false,
+    supportsMediaUrl: true,
+    cost: '$0/mo (Neynar Managed Signer)',
+    color: '#8a63d2',
+    bestTime: '15:00',
+    bestLabel: '2–5 PM',
+    hint: 'Publish casts and threads to Farcaster / Warpcast channels using a Neynar managed signer.',
+    aliases: ['farcaster', 'warpcast', 'wrapcast', 'warpcast.com', 'farcaster.xyz'],
+    directFields: [],
+    platformMetaSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        channels: { type: 'array', items: { type: 'string', maxLength: 64 }, maxItems: 5, title: 'Farcaster Channel IDs' },
+        channel_id: { type: 'string', maxLength: 64, title: 'Single Farcaster Channel ID' },
+        embeds: { type: 'array', items: { type: 'string', format: 'uri', maxLength: 2048 }, maxItems: 2, title: 'Image or Link Embeds (max 2)' },
+        parent_hash: { type: 'string', maxLength: 42, title: 'Reply-To Cast Hash (0x...)' },
+        idem: { type: 'string', maxLength: 64, title: 'Idempotency Key' },
+      },
+    },
+  },
+  {
+    id: 'dribbble',
+    name: 'Dribbble',
+    label: 'Dribbble',
+    tier: 2,
+    authMode: 'oauth2',
+    editorMode: 'standard',
+    maxChars: 40000,
+    directSupported: false,
+    supportsMediaUrl: true,
+    cost: '$0/mo (BYOK OAuth)',
+    color: '#ea4c89',
+    bestTime: '11:00',
+    bestLabel: 'Tue–Thu, 10 AM–1 PM',
+    hint: 'Publish design shots (strictly 400x300 or 800x600 px image) with title, tags, and optional team.',
+    aliases: ['dribbble', 'dribbble.com'],
+    directFields: [],
+    platformMetaSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        title: { type: 'string', maxLength: 255, title: 'Shot Title (required)' },
+        tags: { type: 'array', items: { type: 'string', maxLength: 32 }, maxItems: 12, title: 'Tags (max 12)' },
+        team: { type: 'string', maxLength: 256, title: 'Dribbble Team ID or URL' },
+        low_profile: { type: 'boolean', title: 'Low Profile Shot' },
+        rebound_source_id: { type: 'string', maxLength: 20, title: 'Rebound Source Shot ID' },
+        image_width: { type: 'integer', minimum: 400, maximum: 800, title: 'Image Width (400 or 800 px)' },
+        image_height: { type: 'integer', minimum: 300, maximum: 600, title: 'Image Height (300 or 600 px)' },
+      },
+    },
+  },
+  {
+    id: 'twitch',
+    name: 'Twitch',
+    label: 'Twitch',
+    tier: 2,
+    authMode: 'oauth2',
+    editorMode: 'plain',
+    maxChars: 500,
+    directSupported: false,
+    supportsMediaUrl: false,
+    cost: '$0/mo (BYOK OAuth)',
+    color: '#9146ff',
+    bestTime: '20:00',
+    bestLabel: '7–11 PM',
+    hint: 'Post live-stream chat messages and colored announcements via Twitch Helix API.',
+    aliases: ['twitch', 'twitch.tv'],
+    directFields: [],
+    platformMetaSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        messageType: { type: 'string', enum: ['message', 'announcement'], title: 'Chat Message Type' },
+        announcementColor: { type: 'string', enum: ['primary', 'blue', 'green', 'orange', 'purple'], title: 'Announcement Color' },
+        broadcaster_id: { type: 'string', maxLength: 30, title: 'Broadcaster User ID' },
+        reply_parent_message_id: { type: 'string', maxLength: 128, title: 'Reply Parent Message ID' },
+      },
+    },
+  },
+  {
+    id: 'kick',
+    name: 'Kick',
+    label: 'Kick',
+    tier: 2,
+    authMode: 'oauth2',
+    editorMode: 'plain',
+    maxChars: 500,
+    directSupported: false,
+    supportsMediaUrl: false,
+    cost: '$0/mo (BYOK OAuth)',
+    color: '#53fc18',
+    bestTime: '20:00',
+    bestLabel: '7–11 PM',
+    hint: 'Post live-stream chat messages and follow-ups via Kick Public API v1.',
+    aliases: ['kick', 'kick.com'],
+    directFields: [],
+    platformMetaSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        broadcaster_user_id: { type: 'integer', minimum: 1, title: 'Broadcaster User ID' },
+        type: { type: 'string', enum: ['user', 'bot'], title: 'Sender Type (user or bot)' },
+        reply_to_message_id: { type: 'string', maxLength: 128, title: 'Reply-To Message ID' },
+      },
+    },
+  },
+  {
+    id: 'whop',
+    name: 'Whop',
+    label: 'Whop',
+    tier: 2,
+    authMode: 'oauth2',
+    editorMode: 'markdown',
+    maxChars: 50000,
+    directSupported: false,
+    supportsMediaUrl: true,
+    cost: '$0/mo (BYOK OAuth)',
+    color: '#fa4616',
+    bestTime: '14:00',
+    bestLabel: '1–4 PM',
+    hint: 'Publish Markdown community forum posts and pinned announcements to Whop experiences.',
+    aliases: ['whop', 'whop.com'],
+    directFields: [],
+    platformMetaSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        company: { type: 'string', maxLength: 128, title: 'Whop Company ID' },
+        experience: { type: 'string', maxLength: 128, title: 'Forum Experience ID' },
+        title: { type: 'string', maxLength: 256, title: 'Optional Post Title' },
+        is_pinned: { type: 'boolean', title: 'Pin Forum Post' },
+        is_mentioned: { type: 'boolean', title: 'Notify Members' },
+      },
+    },
+  },
+  {
+    id: 'vk',
+    name: 'VK',
+    label: 'VK',
+    tier: 2,
+    authMode: 'oauth2',
+    editorMode: 'plain',
+    maxChars: 2048,
+    directSupported: false,
+    supportsMediaUrl: true,
+    cost: '$0/mo (BYOK OAuth)',
+    color: '#0077ff',
+    bestTime: '19:00',
+    bestLabel: '6–9 PM',
+    hint: 'Publish wall posts, photos, and community updates via VK ID OAuth2 PKCE.',
+    aliases: ['vk', 'vkontakte', 'vk.com'],
+    directFields: [],
+    platformMetaSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        owner_id: { type: 'string', maxLength: 24, title: 'Target Wall Owner ID (negative for group)' },
+        from_group: { type: 'boolean', title: 'Publish as Community' },
+        attachments: { type: 'array', items: { type: 'string', maxLength: 64 }, maxItems: 10, title: 'VK Attachment IDs (e.g. photo123_456)' },
+        link: { type: 'string', format: 'uri', maxLength: 2048, title: 'Attached Link URL' },
+        close_comments: { type: 'boolean', title: 'Disable Comments' },
+        mute_notifications: { type: 'boolean', title: 'Mute Notifications' },
+      },
+    },
+  },
+  {
+    id: 'mewe',
+    name: 'MeWe',
+    label: 'MeWe',
+    tier: 2,
+    authMode: 'oauth2',
+    editorMode: 'plain',
+    maxChars: 63206,
+    directSupported: false,
+    supportsMediaUrl: true,
+    cost: '$0/mo (BYOK OAuth)',
+    color: '#007ee5',
+    bestTime: '18:00',
+    bestLabel: '5–8 PM',
+    hint: 'Publish timeline or group updates via MeWe OAuth2.',
+    aliases: ['mewe', 'mewe.com'],
+    directFields: [],
+    platformMetaSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        postType: { type: 'string', enum: ['timeline', 'group'], title: 'Destination (timeline or group)' },
+        group: { type: 'string', maxLength: 128, title: 'MeWe Group ID (required for group posts)' },
+        visibility: { type: 'string', enum: ['public', 'contacts', 'close_friends'], title: 'Post Visibility' },
+      },
+    },
+  },
+  {
+    id: 'moltbook',
+    name: 'Moltbook',
+    label: 'Moltbook',
+    tier: 2,
+    authMode: 'agent_claim',
+    editorMode: 'plain',
+    maxChars: 300,
+    directSupported: false,
+    supportsMediaUrl: false,
+    cost: '$0/mo (Agent Registration & Human Claim)',
+    color: '#e03e36',
+    bestTime: '14:00',
+    bestLabel: '12–4 PM',
+    hint: 'Publish updates and threads to Moltbook submolt communities via human-claimed agent tokens.',
+    aliases: ['moltbook', 'moltbook.com'],
+    directFields: [],
+    platformMetaSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        submolt: { type: 'string', maxLength: 64, title: 'Target Submolt Community (e.g. general)' },
+        title: { type: 'string', maxLength: 120, title: 'Optional Post Title' },
+        url: { type: 'string', format: 'uri', maxLength: 2048, title: 'Optional Link URL' },
+      },
+    },
+  },
 ];
 
 const CHANNEL_REGISTRY = deepFreeze(
@@ -961,6 +1287,15 @@ const DOMAIN_MAP = Object.freeze({
   'lemmy.world': 'lemmy',
   'nostr.com': 'nostr',
   'medium.com': 'medium',
+  'warpcast.com': 'farcaster',
+  'farcaster.xyz': 'farcaster',
+  'dribbble.com': 'dribbble',
+  'twitch.tv': 'twitch',
+  'kick.com': 'kick',
+  'whop.com': 'whop',
+  'vk.com': 'vk',
+  'mewe.com': 'mewe',
+  'moltbook.com': 'moltbook',
 });
 
 // Build normalized alias -> channel id lookup (strictly prototype-free via Object.create(null))
@@ -1245,6 +1580,77 @@ function validatePlatformMeta(platform, rawMeta) {
       }
       continue;
     }
+
+    if (rule.type === 'object') {
+      if (!rawVal || typeof rawVal !== 'object' || Array.isArray(rawVal)) {
+        errors.push(`platform_meta.${key} must be a JSON object.`);
+        continue;
+      }
+      const subProps = rule.properties || {};
+      const cleanedObj = {};
+      let subBad = false;
+      for (const [subKey, subVal] of Object.entries(rawVal)) {
+        if (DANGEROUS_KEYS.has(subKey)) {
+          errors.push(`platform_meta.${key} contains forbidden key "${subKey}".`);
+          subBad = true;
+          break;
+        }
+        if (subVal === undefined || subVal === null || subVal === '') continue;
+        if (!Object.hasOwn(subProps, subKey)) {
+          errors.push(`Unsupported field "${subKey}" in platform_meta.${key}.`);
+          subBad = true;
+          break;
+        }
+        const subRule = subProps[subKey];
+        if (subRule.type === 'string') {
+          if (typeof subVal !== 'string' || CONTROL_CHARS_RE.test(subVal)) {
+            errors.push(`platform_meta.${key}.${subKey} must be a valid string.`);
+            subBad = true;
+            break;
+          }
+          const t = subVal.trim();
+          if (subRule.maxLength && [...t].length > subRule.maxLength) {
+            errors.push(`platform_meta.${key}.${subKey} exceeds max length of ${subRule.maxLength}.`);
+            subBad = true;
+            break;
+          }
+          if (subRule.format === 'uri') {
+            const checked = validatePublicHttpsUrl(t, { label: `platform_meta.${key}.${subKey}`, requireRootPath: false, maxLength: subRule.maxLength || 2048 });
+            if (!checked.ok) {
+              errors.push(checked.error);
+              subBad = true;
+              break;
+            }
+            cleanedObj[subKey] = checked.url;
+          } else {
+            cleanedObj[subKey] = t;
+          }
+        } else if (subRule.type === 'integer') {
+          const n = typeof subVal === 'number'
+            ? subVal
+            : (typeof subVal === 'string' && /^\d+$/.test(subVal.trim()) ? Number(subVal.trim()) : NaN);
+          if (!Number.isSafeInteger(n)
+              || (subRule.minimum !== undefined && n < subRule.minimum)
+              || (subRule.maximum !== undefined && n > subRule.maximum)) {
+            errors.push(`platform_meta.${key}.${subKey} must be a valid integer.`);
+            subBad = true;
+            break;
+          }
+          cleanedObj[subKey] = n;
+        } else if (subRule.type === 'boolean') {
+          if (typeof subVal !== 'boolean') {
+            errors.push(`platform_meta.${key}.${subKey} must be a boolean.`);
+            subBad = true;
+            break;
+          }
+          cleanedObj[subKey] = subVal;
+        }
+      }
+      if (!subBad && Object.keys(cleanedObj).length > 0) {
+        normalized[key] = cleanedObj;
+      }
+      continue;
+    }
   }
 
   if (errors.length) {
@@ -1258,6 +1664,112 @@ function validatePlatformMeta(platform, rawMeta) {
   return { ok: true, normalized, json: finalJson };
 }
 
+// Unified Adapter Registry: 22 Phase-4 adapters + Nostr + 10 Tier-1 Direct Publishers
+const PHASE4_ADAPTER_FILES = Object.freeze({
+  instagram: './adapters/instagram-fb',
+  'instagram-standalone': './adapters/instagram-standalone',
+  facebook_page: './adapters/facebook-page',
+  threads: './adapters/threads',
+  linkedin_profile: './adapters/linkedin-personal',
+  linkedin_page: './adapters/linkedin-page',
+  youtube: './adapters/youtube',
+  tiktok: './adapters/tiktok',
+  'tiktok-business': './adapters/tiktok-business',
+  pinterest: './adapters/pinterest',
+  reddit: './adapters/reddit',
+  x: './adapters/x-byo',
+  gbp: './adapters/gbp',
+  tumblr: './adapters/tumblr',
+  farcaster: './adapters/farcaster',
+  dribbble: './adapters/dribbble',
+  twitch: './adapters/twitch',
+  kick: './adapters/kick',
+  whop: './adapters/whop',
+  vk: './adapters/vk',
+  mewe: './adapters/mewe',
+  moltbook: './adapters/moltbook',
+});
+
+const ADAPTER_CACHE = Object.create(null);
+
+function buildDirectPublisherAdapter(spec) {
+  if (spec.id === 'nostr') {
+    return Object.freeze({
+      ...nostrAdapter,
+      id: 'nostr',
+      name: spec.name,
+      label: spec.label,
+      tier: spec.tier,
+      authMode: spec.authMode,
+      editorMode: spec.editorMode,
+      maxChars: spec.maxChars,
+      platformMetaSchema: spec.platformMetaSchema,
+      validateConfig: (cfg) => nostrAdapter.validateNostrConfig(cfg),
+      publish: (opts) => nostrAdapter.publishNostr(opts),
+    });
+  }
+  return Object.freeze({
+    id: spec.id,
+    name: spec.name,
+    label: spec.label,
+    tier: spec.tier,
+    authMode: spec.authMode,
+    editorMode: spec.editorMode,
+    maxChars: spec.maxChars,
+    directSupported: true,
+    platformMetaSchema: spec.platformMetaSchema,
+    validateConfig: (cfg) => validateDirectPublishConfig(spec.id, cfg),
+    publish: (opts = {}) => publishDirectPost({ ...opts, platform: spec.id }),
+  });
+}
+
+function getAdapter(idOrName) {
+  const id = normalizeChannelId(idOrName);
+  if (!id) return null;
+  if (Object.prototype.hasOwnProperty.call(ADAPTER_CACHE, id)) {
+    return ADAPTER_CACHE[id];
+  }
+  if (Object.hasOwn(PHASE4_ADAPTER_FILES, id)) {
+    const loaded = require(PHASE4_ADAPTER_FILES[id]);
+    ADAPTER_CACHE[id] = loaded;
+    return loaded;
+  }
+  const spec = CHANNEL_REGISTRY[id];
+  if (spec && spec.directSupported) {
+    const direct = buildDirectPublisherAdapter(spec);
+    ADAPTER_CACHE[id] = direct;
+    return direct;
+  }
+  ADAPTER_CACHE[id] = null;
+  return null;
+}
+
+function getAdaptersMap() {
+  const map = Object.create(null);
+  for (const ch of CHANNEL_LIST) {
+    const adapter = getAdapter(ch.id);
+    if (adapter) {
+      map[ch.id] = adapter;
+    }
+  }
+  // Common OAuth provider key aliases expected by oauth-vault & live-analytics
+  const providerAliases = {
+    facebook: 'facebook_page',
+    linkedin: 'linkedin_profile',
+    instagram_standalone: 'instagram-standalone',
+    tiktok_business: 'tiktok-business',
+    'x-byo': 'x',
+  };
+  for (const [alias, canonical] of Object.entries(providerAliases)) {
+    if (map[canonical]) map[alias] = map[canonical];
+  }
+  Object.defineProperty(map, 'get', {
+    value: (key) => getAdapter(key),
+    enumerable: false,
+  });
+  return map;
+}
+
 module.exports = {
   CHANNEL_REGISTRY,
   CHANNEL_LIST,
@@ -1267,9 +1779,12 @@ module.exports = {
   DIRECT_TIER1_IDS,
   CREATION_METHODS,
   MAX_PLATFORM_META_BYTES,
+  PHASE4_ADAPTER_FILES,
   getChannelSpec,
   normalizeChannelId,
   normalizePlatformName,
   getCatalogPayload,
   validatePlatformMeta,
+  getAdapter,
+  getAdaptersMap,
 };
