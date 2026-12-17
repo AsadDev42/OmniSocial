@@ -5,6 +5,7 @@
   "use strict";
 
   const LOCAL_KEY = "sm-wa-local-threads";
+  const LOCAL_RULES_KEY = "sm-wa-local-rule-drafts";
   const MAX_LOCAL_THREADS = 200;
   const SAVED_REPLIES_KEY = "sm-wa-saved-replies";
   const THREAD_META_KEY = "sm-wa-thread-meta";
@@ -80,6 +81,35 @@
         <button type="button" class="ghost" id="wa-inbox-signin" data-act="openSettings" data-ev="click">Open sign-in settings</button>
         <button type="button" class="ghost" id="wa-inbox-new-local" hidden>+ Add test conversation</button>
       </div>
+      <details class="wa-guide" id="wa-rule-preview" hidden>
+        <summary>Test automation rules</summary>
+        <p class="hintline">Save to keep this rule draft after reloading. This browser-only preview uses a fictional event and never sends or schedules a message.</p>
+        <form id="wa-rule-form">
+          <label for="wa-rule-kind" class="flabel">Rule</label>
+          <select id="wa-rule-kind">
+            <option value="welcome">Welcome</option>
+            <option value="keyword">Keyword reply</option>
+            <option value="away">Away</option>
+            <option value="followup">Follow-up</option>
+          </select>
+          <p id="wa-rule-trigger" class="hintline"></p>
+          <div id="wa-rule-keyword-fields" hidden>
+            <label for="wa-rule-keyword" class="flabel">Keyword or phrase</label>
+            <input type="text" id="wa-rule-keyword" maxlength="60" autocomplete="off">
+            <label for="wa-rule-sample" class="flabel">Sample incoming message</label>
+            <input type="text" id="wa-rule-sample" maxlength="200" autocomplete="off">
+          </div>
+          <label for="wa-rule-text" class="flabel">Reply text</label>
+          <textarea id="wa-rule-text" maxlength="1000" rows="3"></textarea>
+          <p><label><input type="checkbox" id="wa-rule-paused"> Pause this preview rule</label></p>
+          <div class="row">
+            <button type="submit" class="ghost small">Preview rule</button>
+            <button type="button" class="ghost small" id="wa-rule-save">Save rule draft</button>
+          </div>
+          <p id="wa-rule-status" class="hintline" role="status"></p>
+          <p id="wa-rule-result" class="mod-notice" role="status" hidden></p>
+        </form>
+      </details>
       <p class="hintline" id="wa-meter-wrap" hidden></p>
       <div class="wa-triage-bar" id="wa-triage-bar" role="region" aria-label="Filter and search conversations" hidden>
         <div class="row" id="wa-triage-buttons" role="group" aria-label="Triage filters">
@@ -537,7 +567,108 @@
     meterWrap.textContent = previews + (previews === 1 ? " local preview" : " local previews") + " · Nothing sent";
   }
 
+  // A rehearsal, not a scheduler. The only persistence is a local draft record.
+  const rulePanel = $("wa-rule-preview"), ruleForm = $("wa-rule-form");
+  const ruleKind = $("wa-rule-kind"), ruleTrigger = $("wa-rule-trigger"), ruleText = $("wa-rule-text");
+  const rulePaused = $("wa-rule-paused"), ruleKeyword = $("wa-rule-keyword"), ruleSample = $("wa-rule-sample");
+  const ruleKeywordFields = $("wa-rule-keyword-fields"), ruleResult = $("wa-rule-result");
+  const ruleSave = $("wa-rule-save"), ruleStatus = $("wa-rule-status");
+  const ruleEvents = Object.freeze({
+    welcome: "Test event: a customer sends their first message.",
+    keyword: "Test event: a message includes your keyword.",
+    away: "Test event: a message arrives outside your working hours.",
+    followup: "Test event: a follow-up is due."
+  });
+  let localRules = {}, ruleBaseline = null, ruleStorageReady = false, editingRule = "welcome";
+  const ruleField = (value, max) => typeof value === "string" ? value.slice(0, max) : "";
+  function loadLocalRules() {
+    localRules = {};
+    ruleStorageReady = false;
+    try {
+      ruleBaseline = localStorage.getItem(LOCAL_RULES_KEY);
+      ruleStorageReady = true;
+      const data = JSON.parse(ruleBaseline || "{}");
+      for (const kind of Object.keys(ruleEvents)) {
+        const record = data?.[kind];
+        if (record && typeof record === "object") localRules[kind] = {
+          reply: ruleField(record.reply, 1000), keyword: kind === "keyword" ? ruleField(record.keyword, 60) : "",
+          paused: record.paused === true
+        };
+      }
+    } catch { /* Invalid old data can be replaced only on an explicit Save. */ }
+  }
+  function ruleDraft() {
+    return { reply: ruleText.value.slice(0, 1000), keyword: editingRule === "keyword" ? ruleKeyword.value.slice(0, 60) : "",
+      paused: rulePaused.checked };
+  }
+  const blankRule = () => ({ reply: "", keyword: "", paused: false });
+  function showRuleResult(text = "") {
+    ruleResult.hidden = !text;
+    ruleResult.textContent = text;
+  }
+  function paintLocalRule() {
+    const saved = localRules[editingRule] || blankRule();
+    ruleKind.value = editingRule;
+    ruleTrigger.textContent = ruleEvents[editingRule];
+    ruleKeywordFields.hidden = editingRule !== "keyword";
+    ruleText.value = saved.reply;
+    ruleKeyword.value = saved.keyword;
+    ruleSample.value = "";
+    rulePaused.checked = saved.paused;
+    showRuleResult();
+    ruleStatus.textContent = ruleStorageReady ? "" : "Browser storage is unavailable. You can still preview a rule.";
+  }
+  ruleKind.addEventListener("change", () => {
+    if (!localMode || !Object.hasOwn(ruleEvents, ruleKind.value)) return;
+    if (JSON.stringify(ruleDraft()) !== JSON.stringify(localRules[editingRule] || blankRule())) {
+      ruleKind.value = editingRule;
+      ruleStatus.textContent = "Save this draft before switching rules.";
+      return;
+    }
+    editingRule = ruleKind.value;
+    paintLocalRule();
+  });
+  ruleForm.addEventListener("input", e => {
+    if (e.target === ruleKind) return;
+    showRuleResult();
+    ruleStatus.textContent = "";
+  });
+  ruleSave.addEventListener("click", () => {
+    if (!localMode) return;
+    const next = { ...localRules, [editingRule]: ruleDraft() };
+    try {
+      if (!ruleStorageReady || localStorage.getItem(LOCAL_RULES_KEY) !== ruleBaseline) {
+        ruleStatus.textContent = "Couldn’t save safely. Copy your draft before reloading to check stored rules.";
+        return;
+      }
+      const saved = JSON.stringify(next);
+      localStorage.setItem(LOCAL_RULES_KEY, saved);
+      localRules = next;
+      ruleBaseline = saved;
+      ruleStatus.textContent = "Rule draft saved in this browser.";
+    } catch {
+      ruleStatus.textContent = "Couldn’t save the draft. Your text is still here.";
+    }
+  });
+  ruleForm.addEventListener("submit", e => {
+    e.preventDefault();
+    if (!localMode) return;
+    const rule = ruleDraft();
+    if (rule.paused) showRuleResult("This rule is paused. Nothing would run for this test event.");
+    else if (!rule.reply.trim()) showRuleResult("Write a reply to preview this rule.");
+    else if (editingRule === "keyword" && !rule.keyword.trim()) showRuleResult("Enter the keyword this test message should contain.");
+    else if (editingRule === "keyword" && !ruleSample.value.toLowerCase().includes(rule.keyword.trim().toLowerCase())) {
+      showRuleResult("No keyword match. This test message wouldn’t trigger the rule.");
+    } else showRuleResult("Preview only, nothing sent: " + rule.reply);
+  });
+
   function syncLocalButton() {
+    rulePanel.hidden = !localMode;
+    if (!localMode) {
+      rulePanel.open = false;
+      showRuleResult();
+      ruleStatus.textContent = "";
+    }
     $("wa-inbox-title").textContent = localMode ? "Local WhatsApp inbox" : "Shared WhatsApp Inbox";
     localBtn.textContent = localMode ? "Exit local inbox" : "Open local workspace inbox";
     localBtn.setAttribute("aria-pressed", String(localMode));
@@ -1497,6 +1628,8 @@
     searchQuery = "";
     searchInput.value = "";
     syncLocalButton();
+    loadLocalRules();
+    paintLocalRule();
     clear();
     setInboxError("");
     rows = loadLocalThreads();

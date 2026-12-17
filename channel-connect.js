@@ -3243,6 +3243,10 @@
   let plugRules = [];
   let plugExecutions = [];
   let dmAutomations = [];
+  let dmAutomationConnections = [];
+  let dmCanEnable = false;
+  let dmWorkspace = null;
+  let plugsLoadSeq = 0;
   let dmOptOuts = [];
   let dmRunsByAutoId = new Map();
   let plugsObserver = null;
@@ -3279,10 +3283,15 @@
   }
 
   async function loadPlugsAndAutomations() {
+    const seq = ++plugsLoadSeq;
+    const startWorkspace = activeWorkspaceId();
     if (!isSignedIn() || !hooks?.beFetch) {
       plugRules = [];
       plugExecutions = [];
       dmAutomations = [];
+      dmAutomationConnections = [];
+      dmCanEnable = false;
+      dmWorkspace = null;
       dmOptOuts = [];
       if (plugsTabActive) renderPlugsAndDmPane();
       return;
@@ -3294,9 +3303,16 @@
       hooks.beFetch("/api/automations" + qs),
       hooks.beFetch("/api/automations/opt-outs" + qs),
     ]);
+    if (seq !== plugsLoadSeq || startWorkspace !== activeWorkspaceId() || !isSignedIn()) return;
     plugRules = pRes.status === "fulfilled" && Array.isArray(pRes.value?.plugs) ? pRes.value.plugs : [];
     plugExecutions = eRes.status === "fulfilled" && Array.isArray(eRes.value?.executions) ? eRes.value.executions : [];
-    dmAutomations = aRes.status === "fulfilled" && Array.isArray(aRes.value?.automations) ? aRes.value.automations : [];
+    const data = aRes.status === "fulfilled" ? aRes.value : null;
+    const dataMatches = data && Number(data.workspace_id) > 0
+      && (!startWorkspace || Number(startWorkspace) === Number(data.workspace_id));
+    dmWorkspace = dataMatches ? Number(data.workspace_id) : null;
+    dmAutomations = dataMatches && Array.isArray(data.automations) ? data.automations : [];
+    dmAutomationConnections = dataMatches && Array.isArray(data.connections) ? data.connections : [];
+    dmCanEnable = Boolean(dataMatches && data.can_enable === true);
     dmOptOuts = oRes.status === "fulfilled" && Array.isArray(oRes.value?.opt_outs) ? oRes.value.opt_outs : [];
     if (plugsTabActive) renderPlugsAndDmPane();
   }
@@ -3504,8 +3520,8 @@
     // Card 2: Comment-to-DM Automations & Opt-Outs (PZ-055)
     const dmCard = el("div", "mod-card au-auto-card");
     dmCard.append(
-      el("h2", "", "Comment-to-DM Automations (PZ-055)"),
-      el("p", "hintline", "Trigger private DMs and public replies from Instagram or Facebook Page comments with >= 5s pacing and automatic STOP opt-out protection.")
+      el("h2", "", "Comment-to-DM automations"),
+      el("p", "hintline", "Save rules without sending anything. An owner or admin can enable replies for one eligible Instagram or Facebook Page account. STOP always opts a sender out.")
     );
 
     const aForm = el("form", "ah-form");
@@ -3569,7 +3585,7 @@
 
     const aErr = el("p", "field-error");
     aErr.setAttribute("role", "alert");
-    const aSave = el("button", "btn small", "Create Comment-to-DM rule");
+    const aSave = el("button", "btn small", "Save paused rule");
     aSave.type = "submit";
 
     aForm.addEventListener("submit", async (e) => {
@@ -3596,7 +3612,8 @@
       }
       aSave.disabled = true;
       try {
-        const wsId = activeWorkspaceId();
+        const wsId = activeWorkspaceId() || dmWorkspace;
+        if (!wsId || Number(wsId) !== dmWorkspace) throw new Error("Choose a workspace and reload its rules before saving.");
         await hooks.beFetch("/api/automations", {
           method: "POST",
           body: JSON.stringify({
@@ -3610,14 +3627,14 @@
             send_public_reply: Boolean(pubText),
             public_reply_templates: pubText ? [pubText] : [],
             pacing_seconds: 5,
-            enabled: true,
+            enabled: false,
           }),
         });
         anInp.value = "";
         akInp.value = "";
         dmTa.value = "";
         pubInp.value = "";
-        hooks.toast?.("Comment-to-DM automation created.");
+        hooks.toast?.("Rule saved paused. No messages will be sent.");
         await loadPlugsAndAutomations();
       } catch (err) {
         aErr.textContent = err?.message || "Could not create automation.";
@@ -3638,7 +3655,8 @@
         const main = el("div", "main");
         main.appendChild(el("div", "title", `${auto.name} (${auto.platform})`));
         const kws = Array.isArray(auto.keywords) && auto.keywords.length ? auto.keywords.join(", ") : auto.match_type;
-        main.appendChild(el("div", "meta-text", `Match: ${kws} · Pacing: ${auto.pacing_seconds || 5}s · ${auto.enabled ? "Active" : "Paused"}`));
+        const state = !auto.enabled ? "Paused" : auto.connection_ready ? "Enabled" : "Blocked · account setup required";
+        main.appendChild(el("div", "meta-text", "Match: " + kws + " · Pacing: " + (auto.pacing_seconds || 5) + "s · " + state));
         const runs = dmRunsByAutoId.get(auto.id);
         if (runs) {
           main.appendChild(el("p", "meta-text", `Recent runs: ${runs.length}`));
@@ -3658,20 +3676,49 @@
             if (runsBtn.isConnected) runsBtn.disabled = false;
           }
         });
+        const wsId = dmWorkspace;
+        const allowedAccounts = dmAutomationConnections.filter((c) =>
+          c.platform === auto.platform && c.can_reply && (!auto.send_dm || c.can_dm));
+        const accountPicker = el("select");
+        accountPicker.setAttribute("aria-label", "Meta account for " + auto.name);
+        accountPicker.appendChild(new Option("Choose an account", ""));
+        for (const c of allowedAccounts) accountPicker.appendChild(new Option(c.label || ("Account " + c.id), String(c.id)));
         const togBtn = el("button", "ghost small", auto.enabled ? "Pause" : "Enable");
         togBtn.type = "button";
+        togBtn.disabled = !auto.enabled;
+        accountPicker.addEventListener("change", () => { togBtn.disabled = !accountPicker.value; });
+        if (!auto.enabled) {
+          if (dmCanEnable && allowedAccounts.length) main.appendChild(accountPicker);
+          else main.appendChild(el("p", "meta-text", dmCanEnable
+            ? "No eligible account. Connect the account with the required comment and message permissions in Connections."
+            : "An owner or admin can enable this rule."));
+        }
         togBtn.addEventListener("click", async () => {
+          const isCurrentWorkspace = () => togBtn.isConnected && dmWorkspace === wsId
+            && Number(activeWorkspaceId() || wsId) === wsId;
+          if (!isCurrentWorkspace()) return;
+          const chosen = allowedAccounts.find(c => String(c.id) === accountPicker.value);
+          if (!auto.enabled && (!dmCanEnable || !chosen)) return;
           togBtn.disabled = true;
+          accountPicker.disabled = true;
           try {
+            if (!auto.enabled) {
+              if (!hooks.askConfirm || !(await hooks.askConfirm("Enable this rule for " + (chosen.label || ("account " + chosen.id))
+                + "? Matching new comments can receive automated replies.", { safeDefault: true, okLabel: "Enable rule" }))) return;
+              if (!isCurrentWorkspace()) return;
+            }
             await hooks.beFetch("/api/automations/" + encodeURIComponent(String(auto.id)), {
               method: "PATCH",
-              body: JSON.stringify({ enabled: !auto.enabled }),
+              body: JSON.stringify({ enabled: !auto.enabled, ...(chosen ? { connection_id: chosen.id } : {}) }),
             });
             await loadPlugsAndAutomations();
           } catch (err) {
             hooks.toast?.(err?.message || "Update failed.");
           } finally {
-            if (togBtn.isConnected) togBtn.disabled = false;
+            if (togBtn.isConnected) {
+              togBtn.disabled = !auto.enabled && !accountPicker.value;
+              accountPicker.disabled = false;
+            }
           }
         });
         const delBtn = el("button", "ghost small danger-text", "Delete");
@@ -3687,7 +3734,9 @@
             if (delBtn.isConnected) delBtn.disabled = false;
           }
         });
-        acts.append(runsBtn, togBtn, delBtn);
+        acts.appendChild(runsBtn);
+        if (auto.enabled || (dmCanEnable && allowedAccounts.length)) acts.appendChild(togBtn);
+        acts.appendChild(delBtn);
         row.append(main, acts);
         aList.appendChild(row);
       }

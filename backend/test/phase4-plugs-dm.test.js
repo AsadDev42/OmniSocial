@@ -123,6 +123,18 @@ function seedConnection(db, { workspaceId, userId, platform, handle, externalId 
   return id;
 }
 
+function seedMetaAutomationConnection(db, options) {
+  const id = seedConnection(db, options);
+  const isInstagram = options.platform === 'Instagram';
+  db.prepare('UPDATE social_connections SET provider = ?, scopes = ?, access_token_enc = ? WHERE id = ?').run(
+    isInstagram ? 'instagram' : 'facebook',
+    isInstagram ? 'instagram_basic,instagram_manage_comments,pages_read_engagement,pages_messaging,instagram_manage_messages' : 'pages_read_engagement,pages_manage_engagement,pages_messaging',
+    require('../src/crypto-box').encryptToken('synthetic-fixture-token', Buffer.alloc(32, 4)),
+    id
+  );
+  return id;
+}
+
 function seedPost(db, { userId, workspaceId, platform, account = '', text = 'Test post', status = 'posted', releaseId = '' }) {
   return Number(
     db.prepare(
@@ -657,6 +669,8 @@ test('Meta Comment-to-DM matches keyword_contains, keyword_exact, regex, any_com
     });
     assert.equal(badRegex.status, 400);
 
+    const igConn = seedMetaAutomationConnection(fx.db, { workspaceId: fx.wsId, userId: fx.ownerId, platform: 'Instagram', handle: 'ig_acct_100', externalId: 'ig_acct_100' });
+    const fbConn = seedMetaAutomationConnection(fx.db, { workspaceId: fx.wsId, userId: fx.ownerId, platform: 'Facebook Page', handle: 'fb_page_200', externalId: 'fb_page_200' });
     // 1. keyword_contains on Instagram
     const aContains = await httpReq(base, 'POST', '/api/automations', {
       headers: auth,
@@ -665,6 +679,8 @@ test('Meta Comment-to-DM matches keyword_contains, keyword_exact, regex, any_com
         name: 'IG Pricing Contains',
         platform: 'Instagram',
         channel_key: 'Instagram:ig_acct_100',
+        enabled: true,
+        connection_id: igConn,
         match_type: 'keyword_contains',
         keywords: ['PRICE', 'RATES'],
         public_reply_templates: ['Sent details to your DMs!'],
@@ -681,6 +697,8 @@ test('Meta Comment-to-DM matches keyword_contains, keyword_exact, regex, any_com
         name: 'IG Guide Exact',
         platform: 'Instagram',
         channel_key: 'Instagram:ig_acct_100',
+        enabled: true,
+        connection_id: igConn,
         match_type: 'keyword_exact',
         keywords: ['GUIDE'],
         send_public_reply: false,
@@ -697,6 +715,8 @@ test('Meta Comment-to-DM matches keyword_contains, keyword_exact, regex, any_com
         name: 'IG Coupon Regex Scoped Post',
         platform: 'Instagram',
         channel_key: 'Instagram:ig_acct_100',
+        enabled: true,
+        connection_id: igConn,
         target_post_id: 'ig_media_promo_77',
         match_type: 'regex',
         regex_pattern: 'code\\s*#?\\d{3}',
@@ -714,6 +734,8 @@ test('Meta Comment-to-DM matches keyword_contains, keyword_exact, regex, any_com
         name: 'FB Page Any Comment',
         platform: 'Facebook Page',
         channel_key: 'Facebook Page:fb_page_200',
+        enabled: true,
+        connection_id: fbConn,
         target_post_id: 'fb_post_55',
         match_type: 'any_comment',
         public_reply_templates: ['Thanks for commenting!'],
@@ -862,6 +884,7 @@ test('Comment-to-DM enforces strict >= 5-second per-channel pacing across burst 
   const auth = { Authorization: `Bearer ${fx.ownerToken}` };
 
   try {
+    const pacingConn = seedMetaAutomationConnection(fx.db, { workspaceId: fx.wsId, userId: fx.ownerId, platform: 'Instagram', handle: 'ig_pacing_channel', externalId: 'ig_pacing_channel' });
     const autoRes = await httpReq(base, 'POST', '/api/automations', {
       headers: auth,
       body: {
@@ -869,6 +892,8 @@ test('Comment-to-DM enforces strict >= 5-second per-channel pacing across burst 
         name: 'Burst Pacing Test',
         platform: 'Instagram',
         channel_key: 'Instagram:ig_pacing_channel',
+        enabled: true,
+        connection_id: pacingConn,
         match_type: 'keyword_contains',
         keywords: ['LINK'],
         public_reply_templates: ['Sent!'],
@@ -988,6 +1013,7 @@ test('STOP / UNSUBSCRIBE / OPT OUT persists to automation_opt_outs, cancels queu
     assert.equal(isOptOutMessage('opt-out'), true);
     assert.equal(isOptOutMessage('nonstop energy! send PRICE'), false);
 
+    const optoutConn = seedMetaAutomationConnection(fx.db, { workspaceId: fx.wsId, userId: fx.ownerId, platform: 'Instagram', handle: 'ig_optout_acct', externalId: 'ig_optout_acct' });
     const autoRes = await httpReq(base, 'POST', '/api/automations', {
       headers: auth,
       body: {
@@ -995,6 +1021,8 @@ test('STOP / UNSUBSCRIBE / OPT OUT persists to automation_opt_outs, cancels queu
         name: 'Promo DM Automation',
         platform: 'Instagram',
         channel_key: 'Instagram:ig_optout_acct',
+        enabled: true,
+        connection_id: optoutConn,
         match_type: 'keyword_contains',
         keywords: ['INFO', 'DEAL'],
         public_reply_templates: ['Sent info!'],
@@ -1271,7 +1299,7 @@ test('Meta webhook redelivery deduplicates, defaultMetaDispatcher calls Graph AP
   const auth = { Authorization: `Bearer ${fx.ownerToken}` };
 
   try {
-    const connId = seedConnection(fx.db, {
+    const connId = seedMetaAutomationConnection(fx.db, {
       workspaceId: fx.wsId,
       userId: fx.ownerId,
       platform: 'Instagram',
@@ -1288,6 +1316,7 @@ test('Meta webhook redelivery deduplicates, defaultMetaDispatcher calls Graph AP
         name: 'Graph API Live Dispatch',
         platform: 'Instagram',
         connection_id: connId,
+        enabled: true,
         match_type: 'keyword_contains',
         keywords: ['PDF'],
         public_reply_templates: ['Sent PDF to {{username}}!'],
@@ -1398,6 +1427,75 @@ test('Meta webhook redelivery deduplicates, defaultMetaDispatcher calls Graph AP
     assert.equal(failedRun.status, 'failed');
     assert.ok(!failedRun.error_redacted.includes(fakeMetaToken), 'Access token must NEVER leak into automation_runs');
     assert.ok(failedRun.error_redacted.includes('[redacted'));
+  } finally {
+    server.close();
+    fx.cleanup();
+  }
+});
+
+
+test('Comment-to-DM drafts are safe and outbound actions stay bound to one eligible workspace account', async () => {
+  const t0 = new Date('2026-12-17T15:00:00.000Z');
+  const fx = createTempFixture({ nowFn: () => t0 });
+  const { server, base } = await startServer(fx.app);
+  const auth = { Authorization: 'Bearer ' + fx.ownerToken };
+  const insertConn = (account, workspaceId = fx.wsId, userId = fx.ownerId) =>
+    seedMetaAutomationConnection(fx.db, { workspaceId, userId, platform: 'Instagram', handle: account, externalId: account });
+  try {
+    const primary = insertConn('ig_bound_account');
+    const second = insertConn('ig_other_account');
+    const outsider = insertConn('ig_outside_account', fx.otherWsId, fx.outsiderId);
+    const facebook = seedMetaAutomationConnection(fx.db, {
+      workspaceId: fx.wsId, userId: fx.ownerId, platform: 'Facebook Page', handle: 'fb_bound_page', externalId: 'fb_bound_page',
+    });
+    const seed = { workspace_id: fx.wsId, name: 'Bound rule', platform: 'Instagram', match_type: 'any_comment', dm_templates: ['Fixture only'] };
+    const post = (extra = {}) => httpReq(base, 'POST', '/api/automations', { headers: auth, body: { ...seed, ...extra } });
+    assert.equal((await post({ enabled: true })).status, 400);
+    const draft = await post();
+    assert.equal(draft.status, 201, draft.text);
+    assert.equal(draft.json.automation.enabled, false);
+    const id = draft.json.automation.id;
+    const route = '/api/automations/' + id;
+    const patch = (body) => httpReq(base, 'PATCH', route, { headers: auth, body });
+
+    const writeEvent = async (account, commentId) => {
+      const rawBody = JSON.stringify({ object: 'instagram', entry: [{
+        id: account, changes: [{ field: 'comments', value: {
+          id: commentId, text: 'Please show me', media: { id: 'fixture_media' },
+          from: { id: 'fixture_commenter', username: 'fixture' },
+        } }],
+      }] });
+      return httpReq(base, 'POST', '/api/webhooks/meta/comments', {
+        rawBody, headers: { 'X-Hub-Signature-256': signMetaWebhookPayload(rawBody, fx.metaAppSecret) },
+      });
+    };
+
+    assert.equal((await writeEvent('ig_bound_account', 'draft_comment')).json.queued_count, 0);
+    assert.equal((await patch({ enabled: true })).status, 400);
+    assert.equal((await patch({ enabled: true, connection_id: outsider })).status, 400);
+    assert.equal((await patch({ enabled: true, connection_id: facebook })).status, 400);
+    fx.db.prepare("UPDATE social_connections SET scopes = 'instagram_basic,instagram_manage_comments,pages_read_engagement' WHERE id = ?").run(second);
+    assert.equal((await patch({ enabled: true, connection_id: second })).status, 400);
+    const good = await patch({ enabled: true, connection_id: primary });
+    assert.equal(good.status, 200, good.text);
+    assert.equal(good.json.automation.channel_key, 'Instagram:ig_bound_account');
+    assert.equal((await patch({ connection_id: second })).status, 400);
+    assert.equal((await writeEvent('ig_other_account', 'other_comment')).json.queued_count, 0);
+    const queued = await writeEvent('ig_bound_account', 'bound_comment');
+    assert.equal(queued.json.queued_count, 1, queued.text);
+
+    fx.db.prepare('UPDATE social_connections SET disabled = 1 WHERE id = ?').run(primary);
+    const list = await httpReq(base, 'GET', '/api/automations?workspace_id=' + fx.wsId, { headers: auth });
+    assert.equal(list.json.automations[0].connection_ready, false);
+    assert.ok(!list.json.connections.some(c => c.id === primary || c.id === outsider));
+    let network = 0;
+    const worked = await processAutomationJobs(fx.db, {
+      now: new Date(t0.getTime() + 60000), fetchImpl: async () => { network++; throw new Error('Never fetch here'); },
+      encryptionKey: Buffer.alloc(32, 4),
+    });
+    assert.equal(worked.processed[0]?.status, 'skipped');
+    assert.equal(network, 0);
+    assert.equal((await patch({ enabled: false })).json.automation.enabled, false);
   } finally {
     server.close();
     fx.cleanup();

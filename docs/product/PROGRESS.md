@@ -1,5 +1,10 @@
 # OmniSocial progress
 
+## Dec 17 — Automation rules and account binding (r213)
+
+- WhatsApp: four local rule drafts, independent pause, and fictional-event previews. Preview never sends or schedules. Shared WhatsApp rule management is still separate and unverified.
+- Instagram and Facebook Page: Comment-to-DM stays paused until an eligible exact account is selected. The backend rechecks the binding before execution. Evidence and limitations: [competitor operations](COMPETITOR-OPERATIONS.md#chunk-19--automation-previews-and-exact-account-activation).
+
 ## Dec 17 — Antigravity baseline and ten-competitor wiring audit
 
 - Checked `a4b7b44` and public Pages r205. The public shell, core scripts, and marketing/tool pages returned the same static assets from main. Deployment of a connected production backend is not inferred.

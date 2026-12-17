@@ -1,4 +1,4 @@
-"""Run both AI DM surfaces against synthetic CRM data in a real browser."""
+"""Run the consolidated AI DM flow and local draft test against synthetic CRM data in a real browser."""
 import json
 import os
 from pathlib import Path
@@ -77,25 +77,11 @@ with sync_playwright() as pw:
         page.locator("#flow-sim-t2").click()
         expect(thread).not_to_contain_text("Test lead")
 
-        result = page.get_by_role("region", name="AI DM sandbox result")
-        page.locator("#ai-try-stop").click()
-        expect(result).to_contain_text("no contact changed")
-        expect(result.get_by_role("button", name="Record opt-out in Contacts")).to_have_count(0)
-        page.locator("#ai-try-price").click()
-        expect(result.get_by_role("button", name="Copy draft")).to_be_visible()
-        expect(result.get_by_role("button", name="Save to Contacts")).to_have_count(0)
-
+        # The standalone sandbox was folded into the scoped multi-turn simulator.
+        expect(page.get_by_role("button", name="Record opt-out in Contacts")).to_have_count(0)
+        expect(page.get_by_role("button", name="Save to Contacts")).to_have_count(0)
         page.locator("#ai-llm-provider").select_option("ollama")
         page.locator("#ai-ollama-url").fill("http://127.0.0.1:11434/v1")
-        page.locator("#ai-try-price").click()
-        expect(result).to_contain_text("Local rules")
-        page.locator("#ai-try-stop").click()
-        expect(result).to_contain_text("Model skipped")
-        assert len(held) == 1
-        with page.expect_response("http://127.0.0.1:11434/v1/chat/completions"):
-            held.pop().fulfill(json={"choices":[{"message":{"content":"Late draft must not appear"}}]})
-        expect(result).to_contain_text("Model skipped")
-        expect(result).not_to_contain_text("Late draft")
 
         page.locator("#flow-sim-reset").click()
         page.locator("#flow-sim-t1").click()
@@ -109,10 +95,10 @@ with sync_playwright() as pw:
         expect(thread).not_to_contain_text("Late flow")
 
         provider_status = page.locator("#ai-llm-status")
-        page.locator("#ai-test-msg").fill("Pricing please")
+        page.locator("#flow-sim-input").fill("Pricing please")
         page.locator("#ai-llm-test").click()
-        expect(provider_status).to_contain_text("Testing")
-        page.locator("#ai-test-msg").fill("STOP")
+        expect(provider_status).to_have_attribute("aria-busy", "true")
+        page.locator("#flow-sim-input").fill("STOP")
         page.locator("#ai-llm-test").click()
         expect(provider_status).to_contain_text("Model skipped")
         assert len(held) == 1

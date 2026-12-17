@@ -36,6 +36,7 @@ const {
   createAutomation,
   getAutomation,
   listAutomations,
+  listMetaAutomationConnections,
   updateAutomation,
   deleteAutomation,
   listAutomationRuns,
@@ -426,14 +427,22 @@ function createPlugsAutomationsRouter(db, deps = {}) {
       platform: req.query.platform,
       enabled: req.query.enabled,
     });
-    return res.json({ ok: true, workspace_id: ctx.ws.id, automations, total: automations.length });
+    const canEnable = ROLE_RANK[ctx.role] >= ROLE_RANK.admin;
+    const connections = listMetaAutomationConnections(db, ctx.ws.id, nowFn());
+    const readiness = automations.map(a => ({
+      ...a, connection_ready: connections.some(c => c.id === a.connection_id && c.platform === a.platform && (!a.send_dm || c.can_dm)),
+    }));
+    return res.json({
+      ok: true, workspace_id: ctx.ws.id, automations: readiness, total: readiness.length,
+      can_enable: canEnable, connections: canEnable ? connections : [],
+    });
   });
 
   router.post('/api/automations', jsonBody, requireAuth, (req, res) => {
     if (!isPlainObject(req.body)) {
       return res.status(400).json({ ok: false, error: 'Request body must be a JSON object.' });
     }
-    const ctx = resolveWorkspaceFor(req, res, 'editor');
+    const ctx = resolveWorkspaceFor(req, res, req.body.enabled === true ? 'admin' : 'editor');
     if (!ctx) return;
     try {
       const automation = createAutomation(db, {
@@ -467,6 +476,10 @@ function createPlugsAutomationsRouter(db, deps = {}) {
     const role = memberRole(db, existing.workspace_id, req.userId);
     if (!role || ROLE_RANK[role] < ROLE_RANK.editor) {
       return res.status(403).json({ ok: false, error: 'Editor, admin, or owner permission required.' });
+    }
+    const editingEnabled = existing.enabled && req.body.enabled !== false;
+    if ((req.body.enabled === true || editingEnabled) && ROLE_RANK[role] < ROLE_RANK.admin) {
+      return res.status(403).json({ ok: false, error: 'Only a workspace owner or admin can enable or change an enabled rule.' });
     }
     try {
       const automation = updateAutomation(db, existing.id, req.body);

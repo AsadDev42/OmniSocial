@@ -15,6 +15,7 @@ const { createJobStore } = require('./job-store');
 const { decryptToken, loadKey } = require('./crypto-box');
 const { rollbackIfActive } = require('./sqlite-transactions');
 const { normalizePlatformName } = require('./channels/registry');
+const { parseExpiry } = require('./connect-team');
 const { VERIFY_DELIVERY_PREFIX, needsDeliveryVerification } = require('./scheduler');
 const {
   PLUGS_AUTOMATIONS_MIGRATION_SQL,
@@ -156,6 +157,63 @@ function normalizeAutomationPlatform(raw) {
   }
   return null;
 }
+
+// The existing dispatcher uses Facebook Graph, not the standalone Instagram host
+// or a publishing broker. A connected badge alone does not authorize comments or DMs.
+const META_AUTOMATION_SCOPES = {
+  Instagram: ['instagram', ['instagram_basic', 'instagram_manage_comments', 'pages_read_engagement'], ['pages_messaging', 'instagram_manage_messages']],
+  'Facebook Page': ['facebook', ['pages_read_engagement', 'pages_manage_engagement'], ['pages_messaging']],
+};
+
+function exactConnectionId(raw) {
+  if (raw === null || raw === undefined || raw === '') return null;
+  if (!(typeof raw === 'number' || (typeof raw === 'string' && /^[1-9][0-9]*$/.test(raw)))) {
+    throw new Error('Choose a valid connection.');
+  }
+  const id = Number(raw);
+  if (!Number.isSafeInteger(id) || id < 1) throw new Error('Choose a valid connection.');
+  return id;
+}
+
+function findMetaAutomationConnections(db, workspaceId, connectionId = null) {
+  return db.prepare(
+    'SELECT c.*, COALESCE(q.paused, 0) AS publishing_paused FROM social_connections c' +
+    ' JOIN workspace_members m ON m.workspace_id = c.workspace_id AND m.user_id = c.connected_by' +
+    " AND m.status = 'active' AND m.role IN ('admin', 'owner')" +
+    ' LEFT JOIN channel_publishing q ON q.connection_id = c.id' +
+    ' WHERE c.workspace_id = ? AND (? IS NULL OR c.id = ?) ORDER BY c.id'
+  ).all(workspaceId, connectionId, connectionId);
+}
+
+function metaAutomationCapabilities(conn, now = new Date()) {
+  const platform = normalizeAutomationPlatform(conn?.platform);
+  const [provider, comments, messages] = META_AUTOMATION_SCOPES[platform] || [];
+  const expiry = parseExpiry(conn?.token_expires_at);
+  const scopes = new Set(String(conn?.scopes || '').split(/[\s,]+/));
+  const usable = Boolean(provider && conn?.provider === provider && conn.status === 'connected'
+    && !conn.disabled && !conn.publishing_paused && conn.access_token_enc && conn.external_account_id
+    && (!conn.token_expires_at || (expiry && expiry > now)));
+  const canReply = usable && comments.every(scope => scopes.has(scope));
+  return { platform, can_reply: canReply, can_dm: canReply && messages.every(scope => scopes.has(scope)) };
+}
+
+function listMetaAutomationConnections(db, workspaceId, now) {
+  return findMetaAutomationConnections(db, workspaceId).flatMap((conn) => {
+    const caps = metaAutomationCapabilities(conn, now);
+    return caps.can_reply ? [{ id: conn.id, label: conn.custom_name || conn.handle, ...caps }] : [];
+  });
+}
+
+function boundMetaAutomationConnection(db, rule, now, accountId) {
+  if (!rule.connection_id) return null;
+  const conn = findMetaAutomationConnections(db, rule.workspace_id, rule.connection_id)[0];
+  const caps = metaAutomationCapabilities(conn, now);
+  if (caps.platform !== rule.platform || !caps.can_reply || (rule.send_dm && !caps.can_dm)
+      || (accountId !== undefined && accountId !== conn.external_account_id)) return null;
+  return conn;
+}
+
+const INELIGIBLE_META_AUTOMATION = 'Choose an eligible Meta account in this workspace with permission for the selected actions. Reconnect it or grant the missing permissions in Connections.';
 
 // ---- Meta Webhook Signature & Challenge Verification ----
 
@@ -574,33 +632,14 @@ function createAutomation(db, input = {}) {
     throw new Error(`platform must be one of: ${AUTOMATION_PLATFORMS.join(', ')}`);
   }
 
-  let connectionId = input.connectionId ?? input.connection_id ?? null;
-  let connExternalId = '';
-  if (connectionId !== null && connectionId !== undefined && connectionId !== '') {
-    const parsedConn = Number(connectionId);
-    if (!Number.isInteger(parsedConn) || parsedConn < 1) {
-      throw new Error('connection_id must be a positive integer.');
-    }
-    const conn = db.prepare(
-      'SELECT id, external_account_id FROM social_connections WHERE id = ? AND workspace_id = ?'
-    ).get(parsedConn, workspaceId);
-    if (!conn) {
-      throw new Error(`Connection ${parsedConn} was not found in workspace ${workspaceId}.`);
-    }
-    connectionId = conn.id;
-    connExternalId = conn.external_account_id || '';
-  } else {
-    connectionId = null;
+  const connectionId = exactConnectionId(input.connectionId ?? input.connection_id ?? null);
+  if (connectionId && !db.prepare('SELECT 1 FROM social_connections WHERE id = ? AND workspace_id = ?').get(connectionId, workspaceId)) {
+    throw new Error(INELIGIBLE_META_AUTOMATION);
   }
 
   const rawChannelKey = input.channelKey ?? input.channel_key ?? '';
   let channelKey = typeof rawChannelKey === 'string' ? rawChannelKey.trim().slice(0, 200) : '';
-  if (BAD_CHARS_RE.test(channelKey)) {
-    throw new Error('channel_key contains invalid control characters.');
-  }
-  if (!channelKey && connExternalId) {
-    channelKey = `${platform}:${connExternalId}`;
-  }
+  if (BAD_CHARS_RE.test(channelKey)) throw new Error('channel_key contains invalid control characters.');
 
   const targetPostId = typeof (input.targetPostId ?? input.target_post_id ?? '') === 'string'
     ? String(input.targetPostId ?? input.target_post_id ?? '').trim().slice(0, 160)
@@ -660,7 +699,15 @@ function createAutomation(db, input = {}) {
   }
 
   const optOutKeywords = mergeOptOutKeywords(input.optOutKeywords ?? input.opt_out_keywords);
-  const enabled = input.enabled === undefined ? true : Boolean(input.enabled);
+  if (input.enabled !== undefined && typeof input.enabled !== 'boolean') throw new Error('enabled must be a boolean.');
+  const enabled = input.enabled === true;
+  if (enabled) {
+    const conn = boundMetaAutomationConnection(db, {
+      workspace_id: workspaceId, platform, connection_id: connectionId, send_dm: sendDm,
+    });
+    if (!conn) throw new Error(INELIGIBLE_META_AUTOMATION);
+    channelKey = platform + ':' + conn.external_account_id;
+  }
 
   const count = db.prepare('SELECT COUNT(*) AS n FROM automations WHERE workspace_id = ?').get(workspaceId).n;
   if (count >= MAX_AUTOMATIONS_PER_WORKSPACE) {
@@ -753,11 +800,20 @@ function updateAutomation(db, id, patch = {}) {
     params.push(tp);
   }
 
-  if (Object.hasOwn(patch, 'channel_key') || Object.hasOwn(patch, 'channelKey')) {
-    const ck = String(patch.channel_key ?? patch.channelKey ?? '').trim().slice(0, 200);
-    if (BAD_CHARS_RE.test(ck)) throw new Error('channel_key contains invalid control characters.');
-    updates.push('channel_key = ?');
-    params.push(ck);
+  const hasChannelKey = Object.hasOwn(patch, 'channel_key') || Object.hasOwn(patch, 'channelKey');
+  const nextChannelKey = hasChannelKey ? String(patch.channel_key ?? patch.channelKey ?? '').trim().slice(0, 200) : existing.channel_key;
+  if (BAD_CHARS_RE.test(nextChannelKey)) throw new Error('channel_key contains invalid control characters.');
+  const hasConnectionId = Object.hasOwn(patch, 'connection_id') || Object.hasOwn(patch, 'connectionId');
+  const nextConnectionId = hasConnectionId ? exactConnectionId(patch.connection_id ?? patch.connectionId ?? null) : existing.connection_id;
+  if (hasConnectionId) {
+    if (nextConnectionId && !db.prepare('SELECT 1 FROM social_connections WHERE id = ? AND workspace_id = ?').get(nextConnectionId, existing.workspace_id)) {
+      throw new Error(INELIGIBLE_META_AUTOMATION);
+    }
+    if (existing.enabled && patch.enabled !== false && nextConnectionId !== existing.connection_id) {
+      throw new Error('Pause this rule before changing its connection.');
+    }
+    updates.push('connection_id = ?');
+    params.push(nextConnectionId);
   }
 
   const nextMatchType = Object.hasOwn(patch, 'match_type') || Object.hasOwn(patch, 'matchType')
@@ -857,6 +913,16 @@ function updateAutomation(db, id, patch = {}) {
     params.push(patch.enabled ? 1 : 0);
   }
 
+  const willEnable = patch.enabled ?? existing.enabled;
+  if (willEnable) {
+    const conn = boundMetaAutomationConnection(db, { ...existing, connection_id: nextConnectionId, send_dm: nextSendDm });
+    if (!conn) throw new Error(INELIGIBLE_META_AUTOMATION);
+    updates.push('channel_key = ?');
+    params.push(existing.platform + ':' + conn.external_account_id);
+  } else if (hasChannelKey) {
+    updates.push('channel_key = ?');
+    params.push(nextChannelKey);
+  }
   if (!updates.length) {
     throw new Error('Provide at least one field to update.');
   }
@@ -1234,6 +1300,8 @@ function handleMetaCommentWebhook(db, payload, {
       if (event.eventType !== 'comment') continue;
 
       for (const rule of activeRules) {
+        const conn = boundMetaAutomationConnection(db, rule, nowDate, event.accountId);
+        if (!conn) continue;
         const match = matchAutomationRule(rule, event);
         if (!match.matched) continue;
 
@@ -1320,6 +1388,7 @@ function handleMetaCommentWebhook(db, payload, {
             workspace_id: wsId,
             platform: event.platform,
             account_id: event.accountId,
+            connection_id: conn.id,
             channel_key: effectiveChannelKey,
             post_id: event.postId,
             comment_id: event.commentId,
@@ -1410,14 +1479,9 @@ async function defaultMetaDispatcher({
   encryptionKey,
   fetchImpl = globalThis.fetch,
 }) {
-  if (!rule.connection_id) {
-    return { ok: false, error: 'Automation has no connected Meta social_connection.' };
-  }
-  const conn = db.prepare(
-    'SELECT id, access_token_enc, external_account_id, status FROM social_connections WHERE id = ? AND workspace_id = ?'
-  ).get(rule.connection_id, rule.workspace_id);
-  if (!conn || conn.status !== 'connected' || !conn.access_token_enc) {
-    return { ok: false, error: 'Connected Meta channel credentials are unavailable.' };
+  const conn = boundMetaAutomationConnection(db, rule, undefined, payload.account_id);
+  if (!conn || payload.connection_id !== conn.id) {
+    return { ok: false, error: INELIGIBLE_META_AUTOMATION };
   }
   if (!encryptionKey) {
     return { ok: false, error: 'Server encryptionKey is required to decrypt Meta credentials.' };
@@ -1441,7 +1505,7 @@ async function defaultMetaDispatcher({
   }
 
   const secrets = [token];
-  const accountId = payload.account_id || conn.external_account_id;
+  const accountId = conn.external_account_id;
   let providerReplyId = '';
   let providerDmId = '';
 
@@ -1585,6 +1649,22 @@ async function processAutomationJobs(db, {
       ).run(`Blocked pre-dispatch: sender opted out (${optOut.reason})`, nowIso, runRow.id);
       store.complete(job.id, workerId, { state: 'skipped_opt_out' }, nowIso);
       processed.push({ job_id: job.id, run_id: runRow.id, status: 'skipped_opt_out' });
+      continue;
+    }
+
+    // Jobs authorized for another destination, or before an account lost its
+    // permission, cannot follow edits or reconnects to a different account.
+    const conn = boundMetaAutomationConnection(db, rule, nowDate, payload.account_id);
+    if (!conn || payload.connection_id !== conn.id || job.workspace_id !== rule.workspace_id
+        || payload.workspace_id !== rule.workspace_id || runRow.workspace_id !== rule.workspace_id
+        || runRow.automation_id !== rule.id || payload.platform !== rule.platform) {
+      const reason = 'The original Meta account is no longer eligible for this rule. No reply was sent.';
+      db.prepare(
+        "UPDATE automation_runs SET status = 'skipped_no_match', public_reply_status = 'skipped', dm_status = 'skipped'," +
+        ' error_redacted = ?, updated_at = ? WHERE id = ?'
+      ).run(reason, nowIso, runRow.id);
+      store.complete(job.id, workerId, { state: 'skipped', reason: 'connection_not_eligible' }, nowIso);
+      processed.push({ job_id: job.id, run_id: runId, status: 'skipped', error: reason });
       continue;
     }
 
@@ -1743,6 +1823,7 @@ module.exports = {
   createAutomation,
   getAutomation,
   listAutomations,
+  listMetaAutomationConnections,
   updateAutomation,
   deleteAutomation,
   listAutomationRuns,
