@@ -24,7 +24,7 @@ const {
   karachiToday,
   VERIFY_DELIVERY_PREFIX,
 } = require('./scheduler');
-const { rollbackIfActive } = require('./sqlite-transactions');
+const { runImmediate } = require('./sqlite-transactions');
 
 const VOICE_MIGRATION_SQL = `
 CREATE TABLE IF NOT EXISTS voice_sessions (
@@ -790,9 +790,7 @@ function createVoiceRouter(db, deps = {}) {
     const nowIso = nowFn().toISOString();
 
     // Atomic: create HITL proposal + append history note WITHOUT altering post.status, post.date, or post.time!
-    const inTx = typeof db.isTransaction === 'boolean' && db.isTransaction;
-    if (!inTx) db.exec('BEGIN IMMEDIATE');
-    try {
+    runImmediate(db, 'omni_voice_hitl_proposal', () => {
       db.prepare(
         `INSERT INTO voice_hitl_proposals (
            id, workspace_id, post_id, conversation_id, requested_by_user_id, agent_id,
@@ -829,11 +827,7 @@ function createVoiceRouter(db, deps = {}) {
           workspaceId
         );
       }
-      if (!inTx) db.exec('COMMIT');
-    } catch (err) {
-      if (!inTx) rollbackIfActive(db);
-      throw err;
-    }
+    });
 
     writeAudit(
       workspaceId,

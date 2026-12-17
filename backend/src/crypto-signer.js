@@ -5,7 +5,7 @@
 // AES-256-GCM token encryption in crypto-box.js or HMAC-SHA256 JWT sessions in auth.js).
 const crypto = require('node:crypto');
 const { loadKey, encryptToken, decryptToken } = require('./crypto-box');
-const { rollbackIfActive } = require('./sqlite-transactions');
+const { runImmediate } = require('./sqlite-transactions');
 
 const ROOT_SIGNER_SETTING_KEY = 'omni_system_root_signer_v1';
 const B64URL_RE = /^[A-Za-z0-9_-]+$/;
@@ -259,28 +259,7 @@ function wrapSigner({ alg, keyId, publicKeyPem, privateKeyPem, issuer }) {
 }
 
 function runAtomic(db, fn) {
-  const inTx = typeof db.isTransaction === 'boolean' && db.isTransaction;
-  if (inTx) {
-    db.exec('SAVEPOINT omni_root_signer_init');
-    try {
-      const result = fn();
-      db.exec('RELEASE SAVEPOINT omni_root_signer_init');
-      return result;
-    } catch (err) {
-      try { db.exec('ROLLBACK TO SAVEPOINT omni_root_signer_init'); } catch { /* ignore */ }
-      try { db.exec('RELEASE SAVEPOINT omni_root_signer_init'); } catch { /* ignore */ }
-      throw err;
-    }
-  }
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    const result = fn();
-    db.exec('COMMIT');
-    return result;
-  } catch (err) {
-    rollbackIfActive(db);
-    throw err;
-  }
+  return runImmediate(db, 'omni_root_signer_init', fn);
 }
 
 /**

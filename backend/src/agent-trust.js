@@ -15,7 +15,7 @@ const {
 } = require('./crypto-signer');
 const { encryptToken, decryptToken } = require('./crypto-box');
 const { createEvidenceLedger } = require('./evidence-ledger');
-const { rollbackIfActive } = require('./sqlite-transactions');
+const { runImmediate } = require('./sqlite-transactions');
 
 const VALID_AGENT_TYPES = Object.freeze([
   'mcp_client',
@@ -396,28 +396,7 @@ function createAgentTrustEngine(db, options = {}) {
   }
 
   function runAtomic(fn) {
-    const inTx = typeof db.isTransaction === 'boolean' && db.isTransaction;
-    if (inTx) {
-      db.exec('SAVEPOINT omni_trust_tx');
-      try {
-        const out = fn();
-        db.exec('RELEASE SAVEPOINT omni_trust_tx');
-        return out;
-      } catch (err) {
-        try { db.exec('ROLLBACK TO SAVEPOINT omni_trust_tx'); } catch { /* ignore */ }
-        try { db.exec('RELEASE SAVEPOINT omni_trust_tx'); } catch { /* ignore */ }
-        throw err;
-      }
-    }
-    db.exec('BEGIN IMMEDIATE');
-    try {
-      const out = fn();
-      db.exec('COMMIT');
-      return out;
-    } catch (err) {
-      rollbackIfActive(db);
-      throw err;
-    }
+    return runImmediate(db, 'omni_trust_tx', fn);
   }
 
   function verifyIssuerAttestation(row) {

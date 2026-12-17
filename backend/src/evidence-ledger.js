@@ -8,7 +8,7 @@ const {
   verifyBytes,
   getSystemRootSigner,
 } = require('./crypto-signer');
-const { rollbackIfActive } = require('./sqlite-transactions');
+const { runImmediate: runImmediateTx } = require('./sqlite-transactions');
 
 const GENESIS_HASH = '0'.repeat(64);
 const BUNDLE_VERSION = 'omnisocial-evidence-bundle/v1';
@@ -130,28 +130,7 @@ function createEvidenceLedger(db, signer = null, options = {}) {
   }
 
   function runImmediate(fn) {
-    const inTx = typeof db.isTransaction === 'boolean' && db.isTransaction;
-    if (inTx) {
-      db.exec('SAVEPOINT omni_evidence_append');
-      try {
-        const res = fn();
-        db.exec('RELEASE SAVEPOINT omni_evidence_append');
-        return res;
-      } catch (err) {
-        try { db.exec('ROLLBACK TO SAVEPOINT omni_evidence_append'); } catch { /* ignore */ }
-        try { db.exec('RELEASE SAVEPOINT omni_evidence_append'); } catch { /* ignore */ }
-        throw err;
-      }
-    }
-    db.exec('BEGIN IMMEDIATE');
-    try {
-      const res = fn();
-      db.exec('COMMIT');
-      return res;
-    } catch (err) {
-      rollbackIfActive(db);
-      throw err;
-    }
+    return runImmediateTx(db, 'omni_evidence_append', fn);
   }
 
   function appendRecord({

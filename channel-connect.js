@@ -1253,13 +1253,41 @@
 
   // ---------- Direct Connect Panel UI (#s-connect & #s-accounts) ----------
 
-  function mountAccountsShortcut() {
-    const actions = document.querySelector("#s-accounts .shell-page-actions");
-    if (!actions || document.getElementById("accounts-direct-connect-btn")) return;
-    const btn = el("button", "ghost", "Direct Connect ($0)");
-    btn.type = "button";
-    btn.id = "accounts-direct-connect-btn";
-    btn.addEventListener("click", () => {
+  function renderAccountsConnectionStrip() {
+    const section = document.getElementById("s-accounts");
+    const workbench = section?.querySelector(".account-workbench");
+    if (!section || !workbench) return;
+    let strip = document.getElementById("accounts-conn-summary");
+    if (!strip) {
+      strip = el("div", "panel mb4");
+      strip.id = "accounts-conn-summary";
+      strip.setAttribute("role", "status");
+      workbench.before(strip);
+    }
+    const signedIn = isSignedIn();
+    const tier1 = catalog.filter((c) => c.directSupported);
+    const connectedDirect = tier1.reduce((n, c) => n + getDirectListForSlug(c.id).length, 0);
+    const serverConns = typeof hooks?.getConnections === "function" ? hooks.getConnections() : [];
+    const verifiedCount = Array.isArray(serverConns)
+      ? serverConns.filter((c) => c && c.status === "connected" && c.platform !== "Facebook Group").length
+      : 0;
+    strip.textContent = "";
+    const row = el("div", "row");
+    const info = el("div", "flex1");
+    const title = el("strong", "", signedIn ? "Provider connections" : "Local browser accounts");
+    const desc = el(
+      "p",
+      "sub",
+      signedIn
+        ? `${verifiedCount} verified provider connection${verifiedCount === 1 ? "" : "s"} · ${connectedDirect} direct ($0) channel${connectedDirect === 1 ? "" : "s"} ready.`
+        : "Saved handles stay in this browser for drafting and manual copy. Sign in under Settings to verify OAuth or Direct ($0) auto-publishing."
+    );
+    info.append(title, desc);
+    const btnRow = el("div", "row");
+    const dcBtn = el("button", "ghost small", "Direct Connect ($0)");
+    dcBtn.type = "button";
+    dcBtn.id = "accounts-direct-connect-btn";
+    dcBtn.addEventListener("click", () => {
       hooks?.openSection?.("connect");
       requestAnimationFrame(() => {
         const panel = document.getElementById("direct-connect-panel");
@@ -1270,9 +1298,23 @@
         }
       });
     });
-    const addBtn = document.getElementById("add-account-btn");
-    if (addBtn && addBtn.parentElement === actions) actions.insertBefore(btn, addBtn);
-    else actions.appendChild(btn);
+    btnRow.appendChild(dcBtn);
+    if (!signedIn) {
+      const signBtn = el("button", "ghost small", "Sign in to connect");
+      signBtn.type = "button";
+      signBtn.addEventListener("click", () => {
+        if (typeof window.openSettings === "function") window.openSettings(true);
+        else hooks?.openSection?.("settings");
+      });
+      btnRow.appendChild(signBtn);
+    }
+    row.append(info, btnRow);
+    strip.appendChild(row);
+  }
+
+  function mountAccountsShortcut() {
+    // FLOW-MAP V-11: Replace duplicate top-right button with inline connection status strip inside #s-accounts.
+    renderAccountsConnectionStrip();
   }
 
   function ensureDirectConnectPanel() {
@@ -4096,6 +4138,7 @@
   // ---------- Initialization & Public API ----------
 
   function onConnectRendered() {
+    renderAccountsConnectionStrip();
     renderDirectConnectPanel();
     renderOAuthConnectPanel();
     if (isSignedIn()) {
@@ -4125,6 +4168,7 @@
       renderOAuthConnectPanel();
       renderLiveAnalyticsPanel();
     }
+    renderAccountsConnectionStrip();
   }
 
   function init(ctx) {
