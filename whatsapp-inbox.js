@@ -321,6 +321,7 @@
   function setInboxEmpty(show, titleText, descText, ctaText) {
     if (!inboxEmptyBox) return;
     inboxEmptyBox.hidden = !show;
+    if (inboxEmptyCta) inboxEmptyCta.hidden = !show || !ctaText;
     if (show) {
       if (inboxEmptyTitle && titleText) inboxEmptyTitle.textContent = titleText;
       if (inboxEmptyDesc && descText) inboxEmptyDesc.textContent = descText;
@@ -332,16 +333,21 @@
     if (localMode) enterLocalMode();
     else void fetchList(selected);
   });
-  inboxSetupBtn.addEventListener("click", () => {
-    const guide = $("wa-setup-guide");
-    if (inboxSetupBtn.hidden || !page.classList.contains("active") || !guide) return;
-    $("wa-companion").open = true;
+  const canReviewWorkspaceSetup = () => ["owner", "admin"].includes(workspaces.find(w => String(w.id) === picker.value)?.role);
+  function openWorkspaceSetup() {
+    const guide = $("wa-setup-guide"), service = $("wa-companion");
+    if (!page.classList.contains("active") || localMode || !canReviewWorkspaceSetup() || !guide || !service) return;
+    service.open = true;
     guide.open = true;
     guide.querySelector("summary")?.focus();
+  }
+  inboxSetupBtn.addEventListener("click", () => {
+    if (!inboxSetupBtn.hidden) openWorkspaceSetup();
   });
   inboxEmptyCta?.addEventListener("click", () => {
+    if (inboxEmptyBox.hidden || inboxEmptyCta.hidden) return;
     if (localMode) newLocalBtn?.click();
-    else void refreshInbox("");
+    else if (liveCurrent(liveInbox) && !rows.length) openWorkspaceSetup();
   });
   const threadBar = $("wa-thread-bar"), assignSel = $("wa-assign-select"), botBadge = $("wa-bot-badge");
   const resolvedBadge = $("wa-resolved-badge"), cswPill = $("wa-csw-pill");
@@ -1714,7 +1720,11 @@
     Number.isSafeInteger(m?.id) && m.id > 0 && typeof m.label === "string") : null;
   function paintEmptyWorkspaceInbox() {
     status.textContent = "No WhatsApp conversations yet.";
-    setInboxEmpty(true, "No WhatsApp conversations yet", "This inbox is available, but it doesn’t verify your WhatsApp number or message delivery.", "Refresh inbox");
+    const canSetUp = canReviewWorkspaceSetup();
+    setInboxEmpty(true, "No WhatsApp conversations yet", canSetUp
+      ? "An empty inbox doesn’t verify your WhatsApp number. Review workspace setup, then use Refresh when you expect a new message."
+      : "Ask a workspace owner to verify WhatsApp setup. Use Refresh when you expect a new message.",
+      canSetUp ? "Review workspace setup" : "");
   }
 
   async function fetchList(restore = "") {
@@ -1754,8 +1764,7 @@
       if (seq === epoch && authorized(ctx) && picker.value === requestedWorkspace) {
         status.textContent = report(error);
         if (error?.status === 503 && error.code === "whatsapp_unavailable") {
-          const role = workspaces.find(w => String(w.id) === requestedWorkspace)?.role;
-          if (role === "owner" || role === "admin") {
+          if (canReviewWorkspaceSetup()) {
             setInboxError("Have your server administrator bind the companion to this workspace. Saving the service URL below only checks reachability.", "setup");
           } else {
             setInboxError("Ask a workspace owner to set up the shared inbox for this workspace.", "");

@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — First empty shared WhatsApp inbox
+
+- The exact Accounts → Open WhatsApp route now gives owners and admins one setup next step when the shared inbox is truly empty, gives editors an owner handoff, and keeps only the header Refresh. [Six browser cases](QA-WHATSAPP-EMPTY-SETUP.md) with synthetic inbound and no provider traffic. No real-number verification or delivery claim.
+
 ## Dec 18 — Exact WhatsApp setup and public review help
 
 - Editing the WhatsApp service address clears the old readiness result and link, preserves the pending address across a same-tab detour, and never silently checks the earlier service. [Fictional-address evidence](QA-WHATSAPP-EXACT-SETUP-ADDRESS.md); no live connection or send was tested.

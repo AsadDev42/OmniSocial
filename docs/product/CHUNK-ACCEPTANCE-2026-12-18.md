@@ -55,3 +55,5 @@ This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLU
 
 - [Exact WhatsApp service address](QA-WHATSAPP-EXACT-SETUP-ADDRESS.md): editing an address suppresses the old result; an Accounts detour and delayed response cannot reassign that result to the new address. This is local readiness only, not a connected account or send.
 - [Public client feedback guide](../../help.html#client-review): FAQ to Help to the exact Queue action, with existing connected-backend link creation, guest feedback and revoke tested on mobile and desktop using fictional data.
+
+- [First empty shared WhatsApp Inbox](QA-WHATSAPP-EMPTY-SETUP.md): the exact Accounts handoff distinguishes zero conversations from a filtered list. Owner/admin guide, editor handoff, viewer boundary and first synthetic inbound verified; hosted WhatsApp remains unverified.
