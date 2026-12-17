@@ -31,6 +31,28 @@
   accountSelect.id = "meta-inbox-receiving-account";
   accountLabel.htmlFor = accountSelect.id;
   accountField.append(accountLabel, accountSelect);
+  const modeField = create("div");
+  const modeLabel = create("label", "Inbox view", "flabel");
+  const modeSelect = create("select");
+  modeSelect.id = "meta-inbox-view";
+  modeLabel.htmlFor = modeSelect.id;
+  modeField.append(modeLabel, modeSelect);
+  modeField.hidden = true;
+  const commentView = create("section");
+  const commentHead = create("h3", "Instagram comments");
+  const commentHint = create("p", "Read-only. Choose a post this account owns to see its top-level comments.", "hintline");
+  const commentStatus = create("p", "", "hintline");
+  commentStatus.setAttribute("role", "status");
+  const postList = create("ul", "", "wa-inbox-list");
+  const morePosts = button("Load more posts");
+  const reloadPosts = button("Refresh posts");
+  const backToPosts = button("Back to posts");
+  const postHead = create("h4");
+  postHead.tabIndex = -1;
+  const commentsList = create("ol", "", "wa-inbox-thread");
+  const moreComments = button("Load more comments");
+  commentView.append(commentHead, commentHint, commentStatus, reloadPosts, postList, morePosts,
+    backToPosts, postHead, commentsList, moreComments);
   const reasons = create("ul", "", "hintline");
   const setup = create("a", "Open Connections", "plain");
   setup.href = "#connect";
@@ -63,7 +85,7 @@
   send.type = "submit";
   replyForm.append(replyLabel, replyText, replyStatus, send);
   thread.append(threadHeading, threadStatus, messages, olderMessages, replyForm);
-  body.append(accountField, reasons, setup, convGroup, thread);
+  body.append(accountField, modeField, reasons, setup, convGroup, thread, commentView);
   panel.append(summary, help, load, status, body);
   anchor.after(panel);
 
@@ -116,10 +138,27 @@
   const knownMessageMode = row => row?.platform === "Facebook Page" ? "facebook" :
     row?.platform === "Instagram" && ["instagram_login",linkedInstagramMode].includes(row?.mode) ? row.mode : "";
   let convNext = "", messageNext = "", convRows = new Map(), messageRows = new Map();
+  let activeMode = "", commentsEpoch = 0, mediaCursor = "", commentCursor = "", chosenPost = null;
+  let mediaRows = new Map(), commentRows = new Map();
+  const ownedComments = row => row?.platform === "Instagram" && row?.mode === "instagram_login"
+    ? row.owned_media_comments : null;
+  const readyForComments = row => ownedComments(row)?.state === "available";
+  function clearComments() {
+    commentsEpoch++;
+    mediaCursor = commentCursor = "";
+    chosenPost = null;
+    mediaRows.clear(); commentRows.clear();
+    for (const target of [postList, commentsList]) target.replaceChildren();
+    for (const target of [commentView, backToPosts, postHead, commentsList, morePosts, moreComments]) target.hidden = true;
+    postList.hidden = reloadPosts.hidden = false;
+    morePosts.disabled = reloadPosts.disabled = moreComments.disabled = false;
+    commentStatus.textContent = "";
+  }
 
   function clearScope(copy = "", keepDrafts = false) {
     epoch++; threadEpoch++;
     current = account = accountMode = selected = null;
+    activeMode = ""; modeField.hidden = true; clearComments();
     accountsById = new Map();
     if (!keepDrafts) replyDrafts = new Map();
     paintReply();
@@ -189,7 +228,8 @@
       const data = await hooks.beFetch(ctx.scope + "/accounts", { quietRead: true, cache: "no-store" });
       if (!resultCurrent(version, ctx)) return;
       if (data?.workspace_id !== ctx.workspace || !Array.isArray(data.accounts)) throw Error("Invalid workspace result");
-      const allowed = data.accounts.filter(a => id(a?.connection_id) && a.state === "ready" && knownMessageMode(a));
+      const allowed = data.accounts.filter(a => id(a?.connection_id) &&
+        ((a.state === "ready" && knownMessageMode(a)) || readyForComments(a)));
       accountsById = new Map(allowed.map(row=>[row.connection_id,row]));
       accountSelect.replaceChildren(new Option("Choose an account", ""));
       for (const row of allowed) {
@@ -198,13 +238,20 @@
         const suffix = mode === linkedInstagramMode ? " · Instagram via Facebook Login" : label===row.platform ? "" : " · "+row.platform;
         accountSelect.append(new Option(label+suffix,String(row.connection_id)));
       }
-      reasons.replaceChildren(...data.accounts.filter(a=>a?.state!=="ready" && typeof a?.reason === "string").slice(0,50)
-        .map(row=>create("li", `${plain(row.label) || plain(row.platform) || "Connection"}: ${plain(row.reason, 280)}`)));
+      reasons.replaceChildren(...data.accounts.slice(0,50).flatMap(row => {
+        const label = plain(row?.label) || plain(row?.platform) || "Connection";
+        const comments = ownedComments(row);
+        return [
+          ...(row?.state !== "ready" && typeof row?.reason === "string" ? [create("li", `${label} messages: ${plain(row.reason, 280)}`)] : []),
+          ...(comments?.state === "setup_required" && typeof comments.reason === "string"
+            ? [create("li", `${label} comments: ${plain(comments.reason, 280)}`)] : []),
+        ];
+      }));
       body.hidden = false;
       accountField.hidden = !allowed.length;
       setup.hidden = allowed.length > 0 && !reasons.childElementCount;
       status.textContent = allowed.length
-        ? "Choose the receiving account to load conversations."
+        ? "Choose a receiving account to open its connected Inbox."
         : "No connection is ready for this reader. Check permissions in Accounts; WhatsApp and Manual inbox stay separate.";
     } catch (e) {
       if (resultCurrent(version, ctx)) status.textContent = e?.status === 404
@@ -382,18 +429,152 @@
       if (same(ctx, context()) && replyDrafts.get(key) === draft && draftKey() === key && isActive()) paintReply();
     }
   });
+  function showCommentPosts() {
+    postList.replaceChildren(...[...mediaRows.values()].map(row => {
+      const li = create("li");
+      const open = button(row.label || "Instagram post");
+      if (row.when && Number.isFinite(Date.parse(row.when))) {
+        const at = create("time", new Date(row.when).toLocaleDateString(), "meta-text");
+        at.dateTime = row.when;
+        open.append(at);
+      }
+      open.dataset.postKey = row.key;
+      open.addEventListener("click", () => void openComments(row));
+      li.append(open);
+      return li;
+    }));
+    postList.hidden = reloadPosts.hidden = Boolean(chosenPost);
+    morePosts.hidden = Boolean(chosenPost) || !mediaCursor;
+    for (const node of [backToPosts, postHead, commentsList]) node.hidden = !chosenPost;
+    moreComments.hidden = !chosenPost || !commentCursor;
+  }
+  function commentsContext() {
+    const ctx = current;
+    return activeMode === "comments" && isActive() && same(ctx, context()) && readyForComments(accountsById.get(account))
+      ? ctx : null;
+  }
+  function commentsCurrent(generation, ctx, connection) {
+    return generation === commentsEpoch && account === connection && same(ctx, commentsContext());
+  }
+  function commentFailure(error, fallback) {
+    if (error?.code === "META_REFERENCE_STALE") return "This post selection expired. Go back and refresh posts.";
+    if (error?.code === "META_SETUP_REQUIRED" || error?.code === "META_COMMENTS_SETUP_REQUIRED")
+      return "Reconnect with Instagram Login and grant Manage Comments.";
+    return errorCopy(error, fallback, "instagram_login");
+  }
+  async function loadCommentPosts(append = false) {
+    const ctx = commentsContext(), connection = account, next = append ? mediaCursor : "";
+    if (!ctx || chosenPost || (append && !next)) return;
+    const generation = ++commentsEpoch;
+    if (!append) { mediaRows.clear(); mediaCursor = ""; showCommentPosts(); }
+    reloadPosts.disabled = morePosts.disabled = true;
+    commentStatus.textContent = "Loading owned posts…";
+    try {
+      const data = await hooks.beFetch(ctx.scope + `/accounts/${connection}/owned-media` +
+        (next ? "?cursor=" + encodeURIComponent(next) : ""), { quietRead: true, cache: "no-store" });
+      if (!commentsCurrent(generation, ctx, connection)) return;
+      if (data?.workspace_id !== ctx.workspace || data.connection_id !== connection || !Array.isArray(data.media))
+        throw Error("Invalid owned-post page");
+      for (const row of data.media.slice(0,25)) {
+        const ref = cursor(row?.media_ref), key = cursor(row?.media_key);
+        if (ref && key) mediaRows.set(key, { key, ref, label: plain(row.label, 145) || plain(row.media_type, 30), when: plain(row.published_at, 35) });
+      }
+      mediaCursor = cursor(data.next_cursor);
+      showCommentPosts();
+      commentStatus.textContent = mediaRows.size ? "Choose a post to read its comments."
+        : data.unverified_media ? "Instagram did not confirm ownership for the posts on this page."
+        : "No owned posts returned for this account.";
+    } catch (error) {
+      if (commentsCurrent(generation, ctx, connection)) commentStatus.textContent = commentFailure(error, "Couldn’t load owned posts. Refresh posts to try again.");
+    } finally {
+      if (commentsCurrent(generation, ctx, connection)) reloadPosts.disabled = morePosts.disabled = false;
+    }
+  }
+  async function loadCommentPage(append = false) {
+    const ctx = commentsContext(), connection = account, row = chosenPost, next = append ? commentCursor : "";
+    if (!ctx || !row || (append && !next)) return;
+    const generation = ++commentsEpoch;
+    moreComments.disabled = true;
+    commentStatus.textContent = "Loading comments…";
+    try {
+      const data = await hooks.beFetch(ctx.scope + `/accounts/${connection}/owned-media/${encodeURIComponent(row.ref)}/comments` +
+        (next ? "?cursor=" + encodeURIComponent(next) : ""), { quietRead: true, cache: "no-store" });
+      if (!commentsCurrent(generation, ctx, connection) || chosenPost !== row) return;
+      if (data?.workspace_id !== ctx.workspace || data.connection_id !== connection || data.media_ref !== row.ref
+          || !Array.isArray(data.comments)) throw Error("Invalid comment page");
+      for (const entry of data.comments.slice(0,25)) {
+        const id = plain(entry?.id, 240);
+        if (id) commentRows.set(id, entry);
+      }
+      commentCursor = cursor(data.next_cursor);
+      commentsList.replaceChildren(...[...commentRows.values()].map(entry => {
+        const li = create("li", "", "wa-msg-in");
+        li.append(create("p", plain(entry.author_label) || "Instagram commenter", "meta-text"),
+          create("p", plain(entry.text, 4000) || "No text available."));
+        if (Number.isFinite(Date.parse(entry.created_at))) {
+          const date = create("time", new Date(entry.created_at).toLocaleString(), "meta-text");
+          date.dateTime = entry.created_at;
+          li.append(date);
+        }
+        return li;
+      }));
+      moreComments.hidden = !commentCursor;
+      commentStatus.textContent = commentRows.size ? "Top-level comments from this post." : "No comments returned for this post.";
+    } catch (error) {
+      if (commentsCurrent(generation, ctx, connection)) commentStatus.textContent = commentFailure(error, "Couldn’t load comments for this post.");
+    } finally {
+      if (commentsCurrent(generation, ctx, connection)) moreComments.disabled = false;
+    }
+  }
+  function openComments(row) {
+    if (!commentsContext() || mediaRows.get(row.key) !== row) return;
+    chosenPost = row;
+    commentRows.clear(); commentsList.replaceChildren(); commentCursor = "";
+    postHead.textContent = row.label || "Instagram post";
+    showCommentPosts();
+    postHead.focus({ preventScroll: true });
+    return loadCommentPage();
+  }
+  backToPosts.addEventListener("click", () => {
+    const key = chosenPost?.key;
+    chosenPost = null; commentsEpoch++; commentsList.replaceChildren(); commentRows.clear(); commentCursor = "";
+    reloadPosts.disabled = morePosts.disabled = false;
+    commentStatus.textContent = "Choose a post to read its comments.";
+    showCommentPosts();
+    [...postList.querySelectorAll("button")].find(node => node.dataset.postKey === key)?.focus({ preventScroll: true });
+  });
+  reloadPosts.addEventListener("click", () => void loadCommentPosts());
+  morePosts.addEventListener("click", () => void loadCommentPosts(true));
+  moreComments.addEventListener("click", () => void loadCommentPage(true));
+  function setMode(mode) {
+    epoch++; threadEpoch++; selected = null; paintReply(); clearComments();
+    convRows.clear(); messageRows.clear(); convNext = messageNext = "";
+    conversations.replaceChildren(); messages.replaceChildren();
+    convGroup.hidden = thread.hidden = olderConversations.hidden = olderMessages.hidden = true;
+    refresh.disabled = olderConversations.disabled = olderMessages.disabled = false;
+    activeMode = mode;
+    if (mode === "comments") {
+      commentView.hidden = false;
+      status.textContent = "Read comments from the selected Instagram account.";
+      void loadCommentPosts();
+    } else if (mode === "messages") void readConversations();
+    else status.textContent = "Choose the receiving account to load conversations.";
+  }
+  modeSelect.addEventListener("change", () => setMode(modeSelect.value === "comments" && readyForComments(accountsById.get(account))
+    ? "comments" : "messages"));
   load.addEventListener("click", () => void readAccounts());
   accountSelect.addEventListener("change", () => {
     account = Number(accountSelect.value);
-    accountMode = knownMessageMode(accountsById.get(account));
-    if (!accountMode) {
-      epoch++; threadEpoch++; selected = null; paintReply(); convRows.clear(); messageRows.clear();
-      convGroup.hidden = thread.hidden = true;
-      conversations.replaceChildren(); messages.replaceChildren();
-      status.textContent = "Choose the receiving account to load conversations.";
-      return;
-    }
-    void readConversations();
+    const row = accountsById.get(account);
+    accountMode = knownMessageMode(row);
+    const ready = row?.state === "ready" && accountMode;
+    const hasComments = readyForComments(row);
+    modeSelect.replaceChildren(...[
+      ...(ready ? [new Option("Messages", "messages")] : []),
+      ...(hasComments ? [new Option("Instagram comments", "comments")] : []),
+    ]);
+    modeField.hidden = !(ready && hasComments);
+    setMode(ready ? "messages" : hasComments ? "comments" : "");
   });
   refresh.addEventListener("click", () => void readConversations());
   olderConversations.addEventListener("click", () => { if (convNext) void readConversations(true); });

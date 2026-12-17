@@ -112,7 +112,7 @@ These are the changed or overly broad rows from slots 08–10; the catalog cross
 | 18 WhatsApp replies | Scoped fixture | Authorized live test receipt and alert behavior when delivery is uncertain. |
 | 19 WhatsApp automation | Partial | Real rule runner, approved test deployment and independently verified consent/takeover/receipt. |
 | 20 Connected DMs | Partial; defects reproduced | Instagram OAuth CORS and refresh, safe exact Inbox UI, native mode selection, sends and actual provider. |
-| 21 Comments/reviews | Open | First new slice: own approved Instagram account → own published media → bounded comments. Existing Manual/YouTube paths stay. |
+| 21 Comments/reviews | Partial | Native Instagram owned-post comments verified locally; default-off server capability. Live provider consent, other networks, moderation and replies remain open. Manual/YouTube unchanged. |
 | 22 Live analytics | Open | Workspace/account parity between refresh, results and exports; real metric source. |
 | 23 Reports and growth | Open | Per-network cross-account reports, dated comparator evidence, missing vs zero, read-only ads. |
 | 24 Compose and media | Open | Each native format through draft/reopen/approval/transport with exact attachments. |
@@ -157,3 +157,6 @@ Native Instagram Login's signed-in manager flow now checks [Meta's long-lived to
 r222 sends the completed native Instagram Login popup back to the authorized Connections screen rather than a raw server response. Native reconnect now targets the exact existing connection and does not request new permissions silently. The browser fixture checks both first connection and same-row reconnect using the real endpoints, rather than relying on the callback text.
 
 r222 also adds read-only Inbox access for a separately authorized Facebook-linked professional Instagram account. It verifies the Page and Instagram account together, checks the selected conversation's participants, and shows up to 20 recent text messages. Existing authorizations without the extra provider scope must reconnect explicitly. Like native Instagram Login, this mode does not offer a reply or claim historical requests are complete. See [linked Inbox provider contract and evidence](../superpowers/plans/2026-12-17-linked-instagram-inbox.md).
+
+
+r223 adds a read-only Comments view to the existing connected Inbox. One authorized native Instagram account can open its own verified post and read top-level comments, page on request and return to the same post. This server capability defaults off, and default manager starts do not request Manage Comments unless selected. Existing explicit scope configuration and reconnect grants are preserved. Manual comments, YouTube and Facebook-linked Instagram keep their separate roles. No real Meta account or customer data was used; no connected replies, moderation, broader reviews or launch claim.

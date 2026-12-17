@@ -296,6 +296,7 @@ function createOAuthChannelsRouter(db, deps = {}) {
           facebookManagerReturn: !!managerReturn,
           facebookMessenger: normProv === 'facebook' && b.facebook_messenger === true,
           instagramMessenger: normProv === 'instagram' && b.instagram_messenger === true,
+          instagramComments: normProv === 'instagram-standalone' && b.instagram_comments === true,
           encryptionKey: encKey,
           env,
           now,

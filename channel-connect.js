@@ -2862,6 +2862,16 @@
     };
     provSel.addEventListener("change",paintMessenger);
     paintMessenger();
+    const commentsGrant = el("input");
+    commentsGrant.type = "checkbox";
+    const commentsGrantLabel = el("label", "facebook-page-choice");
+    commentsGrantLabel.append(commentsGrant, el("span", "", "Also authorize reading comments on owned Instagram posts"));
+    function paintCommentsGrant() {
+      commentsGrantLabel.hidden = provSel.value !== "instagram-standalone";
+      commentsGrant.checked = false;
+    }
+    provSel.addEventListener("change", paintCommentsGrant);
+    paintCommentsGrant();
 
     const statusMsg = el("p", "dc-status-msg");
     statusMsg.setAttribute("role", "status");
@@ -2890,6 +2900,7 @@
           ...(scopesInp.value.trim() ? { scopes: scopesInp.value.trim() } : {}),
           ...facebookManagerReturnUrl(provider),
           ...(messenger.checked && !messengerLabel.hidden ? (provider==="instagram" ? {instagram_messenger:true} : {facebook_messenger:true}) : {}),
+          ...(commentsGrant.checked && !commentsGrantLabel.hidden ? { instagram_comments: true } : {}),
         };
         const res = await hooks.beFetch("/api/oauth/connect/" + encodeURIComponent(provider) + "/start", {
           method: "POST",
@@ -2960,7 +2971,7 @@
     });
 
     acts.append(saveBtn, startBtn);
-    form.append(grid, scopesWrap, messengerLabel, errMsg, statusMsg, acts);
+    form.append(grid, scopesWrap, messengerLabel, commentsGrantLabel, errMsg, statusMsg, acts);
     formCard.appendChild(form);
 
     if (pendingOAuthStart && pendingOAuthStart.authorization_url) {

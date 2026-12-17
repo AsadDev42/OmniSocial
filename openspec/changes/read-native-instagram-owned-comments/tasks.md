@@ -1,0 +1,14 @@
+## Implementation
+
+- [x] Add independently gated comments eligibility and exact native routes, with no new OAuth scopes, dependencies, migration, outbound or scheduled workflow.
+- [x] Add ordinary local HTTP fixture coverage in `backend/test/meta-inbox-read.test.js` or a focused sibling: comments-only succeeds while DMs still fail; DM-only, wrong mode, missing/expired/disabled token, viewer and other workspace get no records; current verified professional ID and matching owner are required; no provider call before scoped reference validation.
+- [x] Fixture-check exact GET host/path/query and bearer-only request; missing/unmatched media owner never reaches the comments edge; optional author fallback and plain text; bounded pages and no repeated-page duplicates; malformed or oversized responses do not render; stale session/role/connection cannot return late records. Synthetic in-process provider only.
+- [x] Add one connected Inbox subview in `meta-inbox.js` with fallback when the backend returns no capability, no extra menu or send control, and preserve existing DM/manual flows. Verify route action under an actual local HTTP application, not just a stubbed visual.
+- [x] Product QA for the local fixture path: authorized operator opens Comments, sees a media label, chooses one owned post, reads a comment, loads a next page only on request and goes Back to the same post list. Check empty states and stale/unsupported account flow and account/media switch during a slow read. At 320, 390, 768 and 1440, verify both themes and keyboard focus.
+- [x] Technical QA: targeted fixture/browser tests, existing Meta Inbox/Instagram OAuth regressions, OpenSpec strict check, identity freeze, request metadata redaction, public copy audit and no release claims from fixtures.
+- [x] Record distinct evidence for spec validation, local application fixtures, and real provider access. Keep live provider and App Review verification separate; no test with user or client records in this task.
+
+Evidence: the actual signed-in Chromium application with local HTTP and a synthetic Meta provider passed at 320, 390, 768 and 1440 pixels in both light/dark coverage. It checked exact owned post selection, keyboard opening and Back focus, literal comment content, explicit pagination and a slow response after switching accounts. The reply form is absent in Comments; disabled backend capability hides the view. No external provider calls, outgoing comments, live App Review, or customer data were used.
+
+
+The Connections UI exposes the existing provider Manage Comments scope as an optional named control, separate from DMs. It is off by default for new manager connections without explicit scope configuration and only changes the requested grant; verified provider-returned grants remain authoritative.

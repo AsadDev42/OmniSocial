@@ -505,7 +505,7 @@ test('Facebook-linked Instagram checks both identities, four grants and exact pa
     return json({id,created_time:recent[index].created_time,message:'Linked message '+index,
       from,to:{data:[mode==='wrong-recipient'?{id:PAGE}:index===0?participants.data[1]:participants.data[0]]},
       attachments:{data:[{url:'https://private.example.invalid/media'}]}});
-  }, {enableMetaInboxReplies:true});
+  }, {enableMetaInboxReplies:true,enableInstagramOwnedComments:true});
   db.exec('DELETE FROM social_connections WHERE id=4');
   add(4,1,{provider:'instagram',platform:'Instagram',page:linkedAccount,token:connectedToken,scopes:permission});
   db.prepare('UPDATE social_connections SET extra_settings=? WHERE id=4').run(stableMeta);
@@ -516,6 +516,8 @@ test('Facebook-linked Instagram checks both identities, four grants and exact pa
   assert.equal((await request(listPath)).json.code,'META_SETUP_REQUIRED');
   assert.equal(calls.length,0);
   db.prepare('UPDATE social_connections SET scopes=? WHERE id=4').run(completeGrants);
+  assert.equal((await request(ACCOUNTS)).json.accounts.find(row=>row.connection_id===4).owned_media_comments,undefined);
+  assert.equal((await request(ACCOUNTS+'/4/owned-media')).status,409);
   assert.equal((await request(listPath,{user:3})).status,403);
   assert.equal((await request(listPath,{user:4})).status,403);
   assert.equal(calls.length,0);
@@ -566,4 +568,213 @@ test('Facebook-linked Instagram checks both identities, four grants and exact pa
   const changed=calls.length;
   assert.equal((await request(path,{user:2})).json.code,'META_REFERENCE_STALE');
   assert.equal(calls.length,changed);
+});
+
+const IG_OWNED = ACCOUNTS + '/13/owned-media';
+const IG_COMMENT_SCOPES = 'instagram_business_basic instagram_business_manage_comments';
+const IG_MEDIA_A = '17918195224117751';
+const IG_MEDIA_B = '17918195224117752';
+const IG_MEDIA_OTHER = '17918195224117753';
+const IG_COMMENT_A = '17870913679156811';
+const IG_COMMENT_B = '17870913679156812';
+const IG_TIME = '2026-12-17T13:00:00+0000';
+const setCommentsGrant = (db) => db.prepare('UPDATE social_connections SET scopes=? WHERE id=13').run(IG_COMMENT_SCOPES);
+const postComments = (ref) => IG_OWNED + '/' + ref + '/comments';
+
+function ownedMediaFixture(state = {}) {
+  const row = (id, data = {}) => ({
+    id, owner: { id: IG_ACCOUNT }, caption: 'Fixture post', media_type: 'IMAGE', timestamp: IG_TIME, ...data,
+  });
+  return (url, init, db) => {
+    assert.equal(url.origin, 'https://graph.instagram.com');
+    assert.equal(init.method, 'GET');
+    assert.equal(init.headers.Authorization, 'Bearer ' + IG_TOKEN);
+    assert.equal(init.headers.Accept, 'application/json');
+    assert.equal(init.redirect, 'error');
+    assert.equal(url.searchParams.has('access_token'), false);
+    const after = url.searchParams.get('after');
+    const path = url.pathname.replace(/^\/v27\.0\//, '');
+    if (path === 'me') {
+      assert.equal(url.searchParams.get('fields'), 'id,user_id');
+      return json(state.identity || { data: [{ id: IG_APP_ID, user_id: IG_ACCOUNT }] });
+    }
+    if (path === IG_ACCOUNT + '/media') {
+      assert.equal(url.searchParams.get('fields'), 'id,owner{id},caption,media_type,timestamp,permalink');
+      return json(state.media?.(after, db) || {
+        data: after ? [row(IG_MEDIA_A, { caption: 'Repeated on next page' })] : [
+          row(IG_MEDIA_A, { caption: 'My <strong>post</strong> ' + IG_TOKEN + '\u0000', permalink: 'https://www.instagram.com/p/FixtureA/' }),
+          row(IG_MEDIA_B, { caption: null, media_type: 'VIDEO', permalink: 'https://www.instagram.com/reel/FixtureB/?secret=some-text' }),
+          row(IG_MEDIA_OTHER, { owner: { id: IG_APP_ID }, caption: 'Unowned private-by-scope fixture' }),
+        ],
+        paging: { next: 'https://unused.invalid/path?key=' + IG_TOKEN, cursors: { after: 'fixture-media-next' } },
+      });
+    }
+    if (path === IG_MEDIA_A || path === IG_MEDIA_B) {
+      assert.equal(url.searchParams.get('fields'), 'id,owner{id}');
+      return json(state.detail?.(path, db) || { id: path, owner: { id: IG_ACCOUNT } });
+    }
+    if ([IG_MEDIA_A + '/comments', IG_MEDIA_B + '/comments'].includes(path)) {
+      assert.equal(url.searchParams.get('fields'), 'id,text,timestamp,from{username}');
+      if (state.comments) return state.comments(after, db);
+      return json({
+        data: after ? [{ id: IG_COMMENT_B, text: 'Second', timestamp: IG_TIME }]
+          : [{ id: IG_COMMENT_A, text: 'Hi <b>there</b> ' + IG_TOKEN + '\u202e', timestamp: IG_TIME,
+            from: { id: '253373224422', username: 'actual_commenter' }, replies: { data: [{ text: 'not exposed' }] } }],
+        paging: { next: 'https://unused.invalid/' + IG_TOKEN, cursors: { after: 'fixture-comments-next' } },
+      });
+    }
+    assert.fail('unexpected synthetic request: ' + path);
+  };
+}
+
+test('owned post comments remain disabled by default; native grants are separate from DMs', async (t) => {
+  const off = await fixture(t, () => assert.fail('Feature-off never requests provider data'), { env: {} });
+  setCommentsGrant(off.db);
+  const offList = await off.request(ACCOUNTS);
+  assert.equal(offList.json.accounts.find(a => a.connection_id === 13).owned_media_comments, undefined);
+  assert.ok([404, 405].includes((await off.request(IG_OWNED)).status));
+  assert.equal(off.calls.length, 0);
+
+  const on = await fixture(t, () => assert.fail('These requests should not contact the provider'), { enableInstagramOwnedComments: true });
+  const preflight = await on.request(IG_OWNED + '/v1.fixture/comments', {
+    method: 'OPTIONS', user: 0,
+    headers: { Origin: ORIGIN, 'Access-Control-Request-Method': 'GET', 'Access-Control-Request-Headers': 'authorization' },
+  });
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get('access-control-allow-origin'), ORIGIN);
+  const account = async () => (await on.request(ACCOUNTS)).json.accounts.find(a => a.connection_id === 13);
+  assert.equal((await account()).state, 'ready');
+  assert.match((await account()).owned_media_comments.reason, /Manage Comments/);
+  assert.equal((await on.request(IG_OWNED)).status, 409);
+  setCommentsGrant(on.db);
+  assert.deepEqual((await account()).owned_media_comments, { state: 'available' });
+  assert.match((await account()).reason, /Manage Messages/);
+  assert.equal((await on.request(ACCOUNTS + '/13/conversations')).status, 409);
+  for (const id of [1, 4, 6]) {
+    const nativeOnly = await on.request(ACCOUNTS + '/' + id + '/owned-media');
+    assert.equal(nativeOnly.status, 409);
+    assert.match(nativeOnly.json.error, /native Instagram Login/);
+  }
+  assert.equal((await on.request(IG_OWNED, { user: 0 })).status, 401);
+  assert.equal((await on.request(IG_OWNED, { user: 3 })).status, 403);
+  assert.equal((await on.request(IG_OWNED, { user: 4 })).status, 403);
+  assert.equal((await on.request(IG_OWNED.replace('/workspaces/1/', '/workspaces/2/'), { user: 4 })).status, 404);
+  on.db.exec("UPDATE social_connections SET disabled=1 WHERE id=13");
+  assert.equal((await account()).owned_media_comments.state, 'setup_required');
+  assert.equal((await on.request(IG_OWNED)).status, 409);
+  on.db.exec("UPDATE social_connections SET disabled=0,token_expires_at='2000-01-01T00:00:00Z' WHERE id=13");
+  assert.match((await account()).owned_media_comments.reason, /expired/);
+  assert.equal((await on.request(IG_OWNED)).status, 409);
+  assert.equal(on.calls.length, 0);
+});
+
+test('authorized editor reads exact owned posts and comments and uses scoped GET pagination', async (t) => {
+  const { request, calls, db } = await fixture(t, ownedMediaFixture(), { enableInstagramOwnedComments: true });
+  setCommentsGrant(db);
+  const user = 2;
+  const media = await request(IG_OWNED + '?limit=3', { user });
+  assert.equal(media.status, 200);
+  assert.equal(media.headers.get('cache-control'), 'private, no-store');
+  assert.equal(media.json.unverified_media, 1);
+  const [first, second] = media.json.media;
+  assert.equal(first.label, 'My <strong>post</strong> [redacted]');
+  assert.equal(first.permalink, 'https://www.instagram.com/p/FixtureA/');
+  assert.equal(second.label, 'Video');
+  assert.equal(second.permalink, undefined);
+  assert.ok(!media.text.includes(IG_TOKEN) && !media.text.includes(IG_MEDIA_OTHER) && !media.text.includes(IG_ACCOUNT) && !media.text.includes('unused.invalid'));
+  assert.ok(media.json.next_cursor);
+  const page2 = await request(IG_OWNED + '?cursor=' + media.json.next_cursor, { user });
+  assert.equal(page2.json.media[0].media_key, first.media_key);
+  assert.notEqual(page2.json.media[0].media_ref, first.media_ref);
+  assert.equal(page2.json.next_cursor, null);
+
+  const comments = await request(postComments(first.media_ref) + '?limit=3', { user });
+  assert.equal(comments.status, 200);
+  assert.equal(comments.json.media_ref, first.media_ref);
+  assert.equal(comments.json.workspace_id, 1);
+  assert.equal(comments.json.connection_id, 13);
+  assert.deepEqual(comments.json.comments, [{ id: IG_COMMENT_A, text: 'Hi <b>there</b> [redacted]',
+    author_label: 'actual_commenter', created_at: '2026-12-17T13:00:00.000Z' }]);
+  assert.ok(!comments.text.includes(IG_TOKEN) && !comments.text.includes('253373224422') && !comments.text.includes('unused.invalid'));
+  assert.equal(calls.filter(entry => entry.path.endsWith('/comments')).length, 1, 'No automatic paging');
+  const page = await request(postComments(first.media_ref) + '?cursor=' + comments.json.next_cursor, { user });
+  assert.equal(page.json.comments[0].author_label, 'Instagram user');
+  assert.equal(page.json.next_cursor, null);
+  const count = calls.length;
+  for (const path of [postComments(IG_MEDIA_A), postComments(first.media_ref) + '?cursor=' + media.json.next_cursor,
+    postComments(second.media_ref) + '?cursor=' + comments.json.next_cursor, IG_OWNED + '?limit=26',
+    IG_OWNED + '?limit=2&limit=3']) {
+    assert.equal((await request(path, { user })).status, 400);
+  }
+  assert.equal((await request(postComments(first.media_ref), { user: 1 })).status, 400);
+  assert.equal(calls.length, count, 'Mismatched references do not fetch from the provider');
+  assert.deepEqual(calls.map(entry => entry.path), [
+    '/v27.0/me', '/v27.0/' + IG_ACCOUNT + '/media',
+    '/v27.0/me', '/v27.0/' + IG_ACCOUNT + '/media',
+    '/v27.0/me', '/v27.0/' + IG_MEDIA_A, '/v27.0/' + IG_MEDIA_A + '/comments',
+    '/v27.0/me', '/v27.0/' + IG_MEDIA_A, '/v27.0/' + IG_MEDIA_A + '/comments',
+  ]);
+});
+
+test('native comment reads require professional user identity and media-owner evidence on each page', async (t) => {
+  const state = {};
+  const { request, calls, db } = await fixture(t, ownedMediaFixture(state), { enableInstagramOwnedComments: true });
+  setCommentsGrant(db);
+  const first = (await request(IG_OWNED)).json.media[0];
+  state.identity = { id: IG_ACCOUNT, user_id: IG_APP_ID };
+  assert.equal((await request(postComments(first.media_ref))).json.code, 'META_SETUP_REQUIRED');
+  state.identity = null;
+  for (const owned of [
+    { id: IG_MEDIA_A, username: 'An Instagram profile' },
+    { id: IG_MEDIA_A, owner: { id: IG_APP_ID } },
+    { id: IG_MEDIA_B, owner: { id: IG_ACCOUNT } },
+  ]) {
+    state.detail = () => owned;
+    assert.equal((await request(postComments(first.media_ref))).json.code, 'META_MEDIA_NOT_OWNED');
+  }
+  assert.equal(calls.filter(entry => entry.path.endsWith('/comments')).length, 0);
+  db.prepare('UPDATE social_connections SET scopes=? WHERE id=13').run(IG_COMMENT_SCOPES + ' instagram_business_manage_messages');
+  const count = calls.length;
+  assert.equal((await request(postComments(first.media_ref))).json.code, 'META_REFERENCE_STALE');
+  assert.equal(calls.length, count);
+});
+
+test('native owned comments report withheld media pages and provider failures honestly', async (t) => {
+  const state = {};
+  const { request, db } = await fixture(t, ownedMediaFixture(state), { enableInstagramOwnedComments: true });
+  setCommentsGrant(db);
+  const first = (await request(IG_OWNED)).json.media[0];
+  state.media = () => ({ data: [{ id: IG_MEDIA_OTHER }],
+    paging: { next: 'https://unused.invalid/', cursors: { after: 'ordinary-after' } } });
+  const withheld = await request(IG_OWNED);
+  assert.equal(withheld.status, 200);
+  assert.deepEqual(withheld.json.media, []);
+  assert.equal(withheld.json.unverified_media, 1);
+  assert.ok(withheld.json.next_cursor, 'Can continue reading additional pages without pretending the current page is empty');
+  state.comments = () => json({ error: { code: 190, message: 'Sensitive upstream ' + IG_TOKEN } }, 403);
+  const denied = await request(postComments(first.media_ref));
+  assert.equal(denied.status, 409);
+  assert.match(denied.json.error, /Manage Comments/);
+  assert.ok(!denied.text.includes(IG_TOKEN));
+  state.comments = () => json({ data: [{ id: IG_COMMENT_A }, {}] });
+  assert.equal((await request(postComments(first.media_ref))).json.code, 'META_RESPONSE_INVALID');
+  state.comments = () => json({ data: [{ id: IG_COMMENT_A, text: 'x'.repeat(270000) }] });
+  assert.equal((await request(postComments(first.media_ref))).json.code, 'META_RESPONSE_TOO_LARGE');
+  state.comments = () => json({ data: [] });
+  assert.deepEqual((await request(postComments(first.media_ref))).json.comments, []);
+});
+
+test('native owned comments drop a late result when the scoped editor loses access', async (t) => {
+  const state = {};
+  const { request, db } = await fixture(t, ownedMediaFixture(state), { enableInstagramOwnedComments: true });
+  setCommentsGrant(db);
+  const first = (await request(IG_OWNED, { user: 2 })).json.media[0];
+  state.comments = (_, current) => {
+    current.prepare("UPDATE workspace_members SET role='viewer' WHERE workspace_id=1 AND user_id=2").run();
+    return json({ data: [{ id: IG_COMMENT_A, text: 'Not visible after a normal role change' }] });
+  };
+  const result = await request(postComments(first.media_ref), { user: 2 });
+  assert.equal(result.status, 403);
+  assert.equal(result.json.code, 'META_ACCESS_CHANGED');
+  assert.ok(!result.text.includes('Not visible') && !result.text.includes(IG_COMMENT_A));
 });

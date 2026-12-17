@@ -995,6 +995,8 @@ function createApp(db, options = {}) {
     throw new Error('Production mein JWT_SECRET random ho, aik hi harf dohrana secret nahi hai');
   }
   const replyEnv = options.env || process.env;
+  const allowInstagramOwnedComments = options.enableInstagramOwnedComments === true
+    || replyEnv.OMNI_META_IG_OWNED_COMMENTS === '1';
   const allowMetaInboxReplies = options.enableMetaInboxReplies === true || replyEnv.OMNI_META_MESSENGER_REPLIES === '1';
   const rawReplyKey = options.metaInboxReplyJournalKey || replyEnv.OMNI_META_REPLY_JOURNAL_KEY;
   if (allowMetaInboxReplies && (typeof rawReplyKey !== 'string' || !rawReplyKey.trim())) {
@@ -1166,6 +1168,7 @@ function createApp(db, options = {}) {
         [/^\/api\/workspaces\/[^/]+\/members\/[^/]+$/, ['PUT', 'DELETE']],
         [/^\/api\/workspaces\/[1-9]\d{0,14}\/invitations\/[1-9]\d{0,14}$/, ['DELETE']],
         ...(allowMetaInboxReplies ? [[/^\/api\/workspaces\/[1-9]\d{0,14}\/meta-inbox\/accounts\/[1-9]\d{0,14}\/conversations\/[A-Za-z0-9._-]{1,1400}\/reply$/, ['POST']]] : []),
+        ...(allowInstagramOwnedComments ? [[/^\/api\/workspaces\/[1-9]\d{0,14}\/meta-inbox\/accounts\/[1-9]\d{0,14}\/owned-media(?:\/[A-Za-z0-9._-]{1,1400}\/comments)?$/, ['GET']]] : []),
         [/^\/api\/workspaces\/[1-9]\d{0,14}\/meta-inbox\/accounts(?:\/[1-9]\d{0,14}\/conversations(?:\/[A-Za-z0-9._-]{1,1400}\/messages)?)?$/, ['GET']],
         [/^\/api\/workspaces\/[1-9]\d{0,14}\/whatsapp\/inbox\/[A-Za-z0-9_-]{1,128}\/(?:assign|takeover|reply)$/, ['POST']],
         [/^\/api\/workspaces\/[^/]+\/audit$/, ['GET']],
@@ -5729,6 +5732,7 @@ function createApp(db, options = {}) {
   registerMetaInboxRead(app, db, {
     requireAuth, resolveWorkspaceFor, encryptionKey: encKey, fetchImpl: options.metaInboxFetch, now: options.now,
     replyKey: metaInboxReplyJournalKey,
+    instagramOwnedComments: allowInstagramOwnedComments,
     replyLimit: rateLimit('meta-inbox-reply', 12, 60 * 1000, tokenKey),
   });
 

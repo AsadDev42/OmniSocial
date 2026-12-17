@@ -16,6 +16,7 @@ const crypto=require('node:crypto');
 const encryptionKey=crypto.randomBytes(32).toString('hex');
 const db=openDb(':memory:');
 const enableReplies=process.env.OMNI_QA_REPLY==='1';
+const enableComments=process.env.OMNI_QA_COMMENTS==='1';
 const replyClock='2026-12-10T00:21:00Z';
 const pageToken='fake-only-page-credential-for-loopback';
 const pageId='6000321';
@@ -43,6 +44,17 @@ const upstream=async (raw,options)=>{
   }
   if (at.origin==='https://graph.instagram.com' && options.headers.Authorization==='Bearer '+igToken) {
     if(end==='me') return Response.json({id:'9600001',user_id:igId,username:'fixture_page'});
+    if(enableComments && end===igId+'/media') return Response.json({data:[
+      {id:'178900000001',owner:{id:igId},caption:'Fixture owned Instagram post',media_type:'IMAGE',timestamp:'2026-12-10T00:20:00Z'},
+      {id:'178900000002',owner:{id:'9600999'},caption:'Do not show this unowned item',media_type:'IMAGE'}]});
+    if(enableComments && end==='178900000001') return Response.json({id:end,owner:{id:igId}});
+    if(enableComments && end==='178900000001/comments') {
+      await new Promise(resolve=>setTimeout(resolve,220));
+      if(at.searchParams.get('after')==='next-comment-page') return Response.json({data:[
+        {id:'179900000002',text:'Earlier operator fixture comment',timestamp:'2026-12-09T10:00:00Z',from:{username:'earlier_reviewer'}}]});
+      return Response.json({data:[{id:'179900000001',text:'<b>Keep comment text literal</b>',timestamp:'2026-12-10T00:21:00Z',from:{username:'fixture_reviewer'}}],
+        paging:{next:'https://graph.instagram.com/fixture',cursors:{after:'next-comment-page'}}});
+    }
     if(end===igId+'/conversations'&&at.searchParams.get('platform')==='instagram')
       return Response.json({data:[{id:'ig_thread_fixture_1',updated_time:'2026-12-10T00:20:00Z'}]});
     if(end==='ig_thread_fixture_1'&&at.searchParams.get('fields')==='messages')
@@ -77,11 +89,13 @@ const upstream=async (raw,options)=>{
     from:{id:'6000901',name:'Fixture contact'}}]});
   throw Error('Unexpected provider route');
 };
-const app=createApp(db,{jwtSecret:crypto.randomBytes(32).toString('hex'),encryptionKey,metaInboxFetch:upstream,...(enableReplies?{enableMetaInboxReplies:true,metaInboxReplyJournalKey:crypto.randomBytes(32).toString('hex'),now:()=>new Date(replyClock)}:{})});
+const app=createApp(db,{jwtSecret:crypto.randomBytes(32).toString('hex'),encryptionKey,metaInboxFetch:upstream,enableInstagramOwnedComments:enableComments,...(enableReplies?{enableMetaInboxReplies:true,metaInboxReplyJournalKey:crypto.randomBytes(32).toString('hex'),now:()=>new Date(replyClock)}:{})});
 const server=app.listen(0,'127.0.0.1',async()=>{
   const base='http://127.0.0.1:'+server.address().port;
   try {
-    const email='meta-qa@example.invalid';
+    const seeds=[];
+    for(let lane=0;lane<4;lane++) {
+    const email='meta-qa-'+lane+'@example.invalid';
     const response=await fetch(base+'/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({email,password:'Synthetic-loopback-only!5',name:'Fixture owner'})});
     const created=await response.json();
@@ -93,23 +107,27 @@ const server=app.listen(0,'127.0.0.1',async()=>{
         'pages_manage_metadata pages_read_engagement pages_messaging',user.id);
     db.prepare("INSERT INTO social_connections(workspace_id,platform,handle,provider,status,external_account_id,access_token_enc,scopes,connected_by,token_expires_at) VALUES (?,?,?,'instagram-standalone','connected',?,?,?,?,?)")
       .run(workspace.id,'Instagram','Fictional Instagram',igId,encryptToken(igToken,loadKey(encryptionKey)),
-        'instagram_business_basic instagram_business_manage_messages',user.id,'2031-01-01T00:00:00Z');
+        'instagram_business_basic instagram_business_manage_messages'+(enableComments?' instagram_business_manage_comments':''),user.id,'2031-01-01T00:00:00Z');
     db.prepare("INSERT INTO social_connections(workspace_id,platform,handle,provider,status,external_account_id,access_token_enc,scopes,connected_by,token_expires_at,extra_settings) VALUES (?,?,?,'instagram','connected',?,?,?,?,?,?)")
       .run(workspace.id,'Instagram','Fictional Linked Instagram',linkedIg,encryptToken(linkedToken,loadKey(encryptionKey)),
         'instagram_basic instagram_manage_messages pages_messaging pages_manage_metadata',user.id,'2031-01-01T00:00:00Z',JSON.stringify({meta_page_id:linkedPage,meta_page_messaging:true}));
-    console.log(JSON.stringify({base,workspace:workspace.id,session:{url:base,email,token:created.token}}));
+    seeds.push({base,workspace:workspace.id,session:{url:base,email,token:created.token}});
+    }
+    console.log(JSON.stringify(seeds));
   } catch(err) { console.error(err.message); process.exit(1); }
 });
 """
 enable_replies = os.getenv("OMNI_QA_REPLY") == "1"
+enable_comments = os.getenv("OMNI_QA_COMMENTS") == "1"
 proc = subprocess.Popen(["node","-e",APP],cwd=ROOT,stdout=subprocess.PIPE,encoding="utf-8",
-                        env={"PATH":os.environ["PATH"],"OMNI_QUIET_LOG":"1","NODE_USE_ENV_PROXY":"0", "OMNI_QA_REPLY":"1" if enable_replies else "0"})
+                        env={"PATH":os.environ["PATH"],"OMNI_QUIET_LOG":"1","NODE_USE_ENV_PROXY":"0", "OMNI_QA_REPLY":"1" if enable_replies else "0", "OMNI_QA_COMMENTS":"1" if enable_comments else "0"})
 try:
-    setup = json.loads(proc.stdout.readline())
+    seeds = json.loads(proc.stdout.readline())
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.environ["CHROMIUM_PATH"],args=["--no-sandbox","--disable-dev-shm-usage"])
-        for width in (320,390,1440):
-            ctx = browser.new_context(viewport={"width":width,"height":930},service_workers="block")
+        for lane,width in enumerate((320,390,768,1440) if enable_comments else (320,390,1440)):
+            setup = seeds[lane]
+            ctx = browser.new_context(viewport={"width":width,"height":930},color_scheme="light" if width in (320,768) else "dark",service_workers="block")
             requests = []
 
             def route(handler):
@@ -171,17 +189,49 @@ try:
             if not enable_replies:
                 assert sum("/meta-inbox/" in path for _,path in requests)==5
                 assert all(verb=="GET" for verb,path in requests if "/meta-inbox/" in path)
+            mode = page.get_by_label("Inbox view",exact=True)
+            if enable_comments:
+                mode.select_option("comments")
+                post = page.get_by_role("button",name="Fixture owned Instagram post",exact=False)
+                expect(post).to_be_visible()
+                expect(page.get_by_text("Do not show this unowned item",exact=True)).to_have_count(0)
+                post.focus()
+                page.keyboard.press("Enter")
+                literal = page.get_by_text("<b>Keep comment text literal</b>",exact=True)
+                expect(literal).to_be_visible()
+                assert literal.evaluate("el => el.children.length===0")
+                assert not page.evaluate("JSON.stringify(localStorage).includes('Keep comment text literal')")
+                expect(page.get_by_text("Earlier operator fixture comment",exact=True)).to_have_count(0)
+                page.get_by_role("button",name="Load more comments").click()
+                expect(page.get_by_text("Earlier operator fixture comment",exact=True)).to_be_visible()
+                expect(page.get_by_label("Reply on Facebook",exact=True)).to_be_hidden()
+                page.get_by_role("button",name="Back to posts").click()
+                expect(post).to_be_focused()
+                expect(literal).to_have_count(0)
+                assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+                with page.expect_response(lambda res: "/owned-media/" in res.url and res.url.endswith("/comments")) as delayed:
+                    post.click()
+                    select.select_option(label="Fictional Linked Instagram · Instagram via Facebook Login")
+                assert delayed.value.ok
+                expect(literal).to_have_count(0)
+                expect(page.get_by_role("heading",name="Instagram comments")).to_be_hidden()
+                select.select_option(label="Fictional Instagram · Instagram")
+                mode.select_option("comments")
+                expect(post).to_be_visible()
+            else:
+                expect(mode).to_be_hidden()
             linked_from=len(requests)
             select.select_option(label="Fictional Linked Instagram · Instagram via Facebook Login")
             page.get_by_role("button",name="fixture_linked_contact",exact=False).click()
             expect(page.get_by_text("A fixture message via Instagram Facebook Login",exact=True)).to_be_visible()
+            expect(mode).to_be_hidden()
             expect(page.get_by_text("Read-only. Up to 20 message details",exact=False)).to_be_visible()
             expect(page.get_by_label("Reply on Facebook",exact=True)).to_be_hidden()
             expect(page.get_by_role("button",name="Load older messages")).to_be_hidden()
             assert sum("/meta-inbox/" in path for _,path in requests[linked_from:])==2
             assert all(verb=="GET" for verb,path in requests[linked_from:] if "/meta-inbox/" in path)
             ctx.close()
-            print(f"{width}px PASS: actual signed-in UI → real local API → isolated Facebook, Instagram Login and Facebook-linked Instagram; {'Facebook reply only' if enable_replies else 'all read only'}")
+            print(f"{width}px PASS: actual signed-in UI → real local API → isolated Facebook, Instagram Login and Facebook-linked Instagram; {'Facebook reply only' if enable_replies else 'owned comments and read-only DMs' if enable_comments else 'all read only'}")
         browser.close()
 finally:
     proc.terminate()

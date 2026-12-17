@@ -103,6 +103,7 @@ try:
                     values=parse_qs(url.query)
                     if native:
                         assert "instagram_business_basic" in values["scope"][0]
+                        assert "instagram_business_manage_comments" in values["scope"][0]
                     else:
                         assert "instagram_manage_messages" in values["scope"][0]
                         assert "pages_manage_metadata" in values["scope"][0]
@@ -137,6 +138,7 @@ try:
             panel.get_by_label("Tier-2 Provider").select_option(provider)
             if not native: panel.get_by_label("Also request Instagram permission to read messages in Inbox",exact=False).check()
             else:
+                panel.get_by_label("Also authorize reading comments on owned Instagram posts",exact=True).check()
                 rejected=api.post(base+"/api/oauth/connect/instagram-standalone/start",
                     headers={"Authorization":"Bearer "+seed["session"]["token"],"Origin":ORIGIN},
                     data={"workspace_id":seed["workspace"],"return_url":"https://foreign.invalid/index.html#connect"})
@@ -163,6 +165,7 @@ try:
                 assert len(rows)==1 and rows[0]["id"]==old_id and rows[0]["provider"]==provider
                 starts=[body for verb,path,body in requests if verb=="POST" and path.endswith("/instagram-standalone/start")]
                 assert len(starts)==2 and starts[-1]["reconnect_connection_id"]==old_id
+                assert starts[0]["instagram_comments"] is True and "instagram_comments" not in starts[-1]
                 assert "instagram_business_manage_comments" in starts[-1]["scopes"] and "instagram_business_manage_messages" not in starts[-1]["scopes"]
                 ctx.close()
                 print(f"{width}px {theme} PASS native Instagram consent returns to Connections and reconnect preserves one exact account")

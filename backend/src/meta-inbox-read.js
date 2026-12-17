@@ -10,6 +10,9 @@ const IG_GRAPH = 'https://graph.instagram.com/v27.0/';
 const LINKED_IG_GRAPH = 'https://graph.facebook.com/v27.0/';
 const IG_SCOPES = ['instagram_business_basic', 'instagram_business_manage_messages'];
 const LINKED_IG_SCOPES = ['instagram_basic','instagram_manage_messages','pages_manage_metadata','pages_messaging'];
+const IG_COMMENT_SCOPES = ['instagram_business_basic', 'instagram_business_manage_comments'];
+const IG_COMMENTS_MODE = 'ig-owned-comments';
+const IG_MEDIA_TYPES = { IMAGE: 'Photo', VIDEO: 'Video', CAROUSEL_ALBUM: 'Carousel' };
 const IG_HISTORY_CAP = 20;
 const IG_MESSAGE_FANOUT = 4;
 const IG_DETAIL_MAX_BYTES = 32 * 1024;
@@ -61,8 +64,10 @@ function linkedSetupInstruction() {
   return 'Reconnect this professional account through Facebook Login and select the exact Facebook Page with Instagram Inbox access.';
 }
 
-function setupIssue(row, now) {
+function setupIssue(row, now, operation) {
   const instagram = isNativeInstagram(row);
+  const comments = operation === IG_COMMENTS_MODE;
+  if (comments && !instagram) return 'Owned post comments need a professional account connected with native Instagram Login.';
   if (isLinkedInstagram(row)) {
     if (row.disabled) return 'Enable this linked Instagram connection in Connections before reading messages.';
     if (!['admin','owner'].includes(row.connection_role)) return 'A workspace owner or admin must reconnect this linked Instagram account.';
@@ -97,8 +102,10 @@ function setupIssue(row, now) {
       : 'This Page authorization expired. Reconnect the account in Connections.';
   }
   const scopes = new Set(String(row.scopes || '').split(/[\s,]+/));
-  if (!(instagram ? IG_SCOPES : PAGE_SCOPES).every(scope => scopes.has(scope))) return instagram
-    ? 'Reconnect with Instagram Login and grant Instagram Basic and Manage Messages.'
+  if (!(instagram ? (comments ? IG_COMMENT_SCOPES : IG_SCOPES) : PAGE_SCOPES).every(scope => scopes.has(scope))) return instagram
+    ? comments
+      ? 'Reconnect with Instagram Login and grant Instagram Basic and Manage Comments.'
+      : 'Reconnect with Instagram Login and grant Instagram Basic and Manage Messages.'
     : 'Reconnect this Page with Messenger access, including messaging, Page metadata, and engagement permissions.';
   return '';
 }
@@ -133,6 +140,17 @@ function validGraphId(value, token) {
 // Messenger message IDs are evidence/receipts, never URL path segments.
 function validMessengerMessageId(value, token) {
   return typeof value === 'string' && MESSENGER_MESSAGE_ID.test(value) && !value.includes(token);
+}
+
+function instagramId(value, token) {
+  const id = typeof value === 'string' || Number.isSafeInteger(value) ? String(value) : '';
+  return PAGE_ID.test(id) && !id.includes(token) ? id : '';
+}
+
+function instagramPermalink(value, token) {
+  if (typeof value !== 'string' || value.length > 200 || value.includes(token)) return undefined;
+  if (!/^https:\/\/(?:www\.)?instagram\.com\/(?:p|reel|tv)\/[A-Za-z0-9_-]{1,80}\/?$/.test(value)) return undefined;
+  return value;
 }
 
 function time(value) {
@@ -173,7 +191,10 @@ function correlation(row) {
   ])).digest('hex');
 }
 
-function registerMetaInboxRead(app, db, { requireAuth, resolveWorkspaceFor, encryptionKey, fetchImpl = globalThis.fetch, now = () => new Date(), replyKey = null, replyLimit }) {
+function registerMetaInboxRead(app, db, {
+  requireAuth, resolveWorkspaceFor, encryptionKey, fetchImpl = globalThis.fetch, now = () => new Date(),
+  replyKey = null, replyLimit, instagramOwnedComments = false,
+}) {
   const path = '/api/workspaces/:workspaceId/meta-inbox/accounts';
   const refKey = crypto.createHmac('sha256', encryptionKey).update('omnisocial:meta-inbox-read:v1').digest();
   const baseSelect = "SELECT c.*, m.role AS connection_role FROM social_connections c LEFT JOIN workspace_members m ON m.workspace_id=c.workspace_id AND m.user_id=c.connected_by AND m.status='active' WHERE c.workspace_id=? AND c.platform IN ('Facebook Page','Instagram')";
@@ -196,7 +217,9 @@ function registerMetaInboxRead(app, db, { requireAuth, resolveWorkspaceFor, encr
     if (!decoded || decoded.kind !== kind || decoded.scope !== scope.fingerprint || decoded.user !== scope.userId
         || decoded.thread !== thread || !Number.isFinite(decoded.expiry) || decoded.expiry <= Date.now()
         || typeof decoded.value !== 'string') {
-      throw err(400, 'META_REFERENCE_STALE', 'This inbox reference does not match the selected account or has expired. Refresh the conversation list.');
+      throw err(400, 'META_REFERENCE_STALE', kind.startsWith('ig-owned-')
+        ? 'This post reference does not match the selected Instagram account or has expired. Refresh the post list.'
+        : 'This inbox reference does not match the selected account or has expired. Refresh the conversation list.');
     }
     return decoded.value;
   }
@@ -220,15 +243,15 @@ function registerMetaInboxRead(app, db, { requireAuth, resolveWorkspaceFor, encr
     return ctx ? ctx.ws.id : null;
   }
 
-  function connectionScope(req, workspaceId) {
+  function connectionScope(req, workspaceId, operation) {
     if (!POSITIVE_ID.test(req.params.connectionId)) throw err(404, 'META_CONNECTION_NOT_FOUND', 'Connection not found in this workspace.');
     const row = getConnection.get(workspaceId, Number(req.params.connectionId));
     if (!row) throw err(404, 'META_CONNECTION_NOT_FOUND', 'Connection not found in this workspace.');
-    const issue = setupIssue(row, currentTime());
+    const issue = setupIssue(row, currentTime(), operation);
     if (issue) throw err(409, 'META_SETUP_REQUIRED', issue);
     const token = decryptToken(row.access_token_enc, encryptionKey);
     if (!token || !TOKEN.test(token)) throw err(409, 'META_SETUP_REQUIRED', nativeTokenIssue(row));
-    return { workspaceId, row, token, fingerprint: correlation(row), userId: req.userId, tokenVersion: req.tokenVersion };
+    return { workspaceId, row, token, fingerprint: correlation(row), userId: req.userId, tokenVersion: req.tokenVersion, operation };
   }
 
   function recheck(scope) {
@@ -238,7 +261,7 @@ function registerMetaInboxRead(app, db, { requireAuth, resolveWorkspaceFor, encr
       throw err(403, 'META_ACCESS_CHANGED', 'Your workspace access changed. Sign in again or return to the workspace list.');
     }
     const current = getConnection.get(scope.workspaceId, scope.row.id);
-    if (!current || setupIssue(current, currentTime()) || correlation(current) !== scope.fingerprint) {
+    if (!current || setupIssue(current, currentTime(), scope.operation) || correlation(current) !== scope.fingerprint) {
       throw err(409, 'META_CONNECTION_CHANGED', scope.row.platform === 'Instagram'
         ? 'The Instagram connection changed. Refresh the account list before trying again.'
         : 'The Page connection changed. Refresh the account list before trying again.');
@@ -267,7 +290,9 @@ function registerMetaInboxRead(app, db, { requireAuth, resolveWorkspaceFor, encr
         if ([4, 17, 613, 80006].includes(code)) throw err(429, 'META_RATE_LIMITED', 'Meta is limiting inbox reads right now. Wait a moment before refreshing.');
         if ([10, 190, 200, 230].includes(code) || [401, 403].includes(response.status)) {
           throw err(409, 'META_SETUP_REQUIRED', instagram
-            ? 'Meta refused this Instagram inbox. Reconnect with native Instagram Login and grant Manage Messages.'
+            ? scope.operation === IG_COMMENTS_MODE
+              ? 'Meta refused this comments read. Check Manage Comments permission or reconnect with Instagram Login.'
+              : 'Meta refused this Instagram inbox. Reconnect with native Instagram Login and grant Manage Messages.'
             : linked ? 'Meta refused this linked Instagram inbox. Check the linked Page, app approval and granted permissions.'
             : 'Meta refused this Page inbox. Reconnect with a Page token, Messenger access and the right Page permissions.');
         }
@@ -288,11 +313,11 @@ function registerMetaInboxRead(app, db, { requireAuth, resolveWorkspaceFor, encr
   }
 
   async function verifyInstagram(scope, signal) {
-    const raw = await graph(scope, 'me', { fields: 'id,user_id,username' }, signal);
+    const fields = scope.operation === IG_COMMENTS_MODE ? 'id,user_id' : 'id,user_id,username';
+    const raw = await graph(scope, 'me', { fields }, signal);
     const identity = Array.isArray(raw?.data) ? (raw.data.length === 1 ? raw.data[0] : null) : raw;
-    const professionalId = typeof identity?.user_id === 'string' || Number.isSafeInteger(identity?.user_id)
-      ? String(identity.user_id) : '';
-    if (!PAGE_ID.test(professionalId) || professionalId !== scope.row.external_account_id) {
+    const professionalId = instagramId(identity?.user_id, scope.token);
+    if (!professionalId || professionalId !== scope.row.external_account_id) {
       throw err(409, 'META_SETUP_REQUIRED', 'The Instagram token does not identify the selected professional account. Reconnect with Instagram Login.');
     }
     const appScopedId = typeof identity?.id === 'string' || Number.isSafeInteger(identity?.id) ? String(identity.id) : '';
@@ -371,16 +396,29 @@ function registerMetaInboxRead(app, db, { requireAuth, resolveWorkspaceFor, encr
     }
   }
 
-  function responsePage(data, scope, kind, thread, used, limit, rows) {
-    if (!Array.isArray(data?.data) || data.data.length > limit || rows.some(row => !row)) {
+  function validatedProviderRows(data, limit) {
+    if (!Array.isArray(data?.data) || data.data.length > limit) {
       throw err(502, 'META_RESPONSE_INVALID', 'Meta returned an unexpected inbox format. No partial page was shown.');
     }
+    return data.data;
+  }
+
+  function nextPage(data, scope, kind, thread, used, nonEmpty) {
     const after = data.paging?.cursors?.after;
     // Never follow Meta's raw next URL, use a bounded provider cursor only.
-    const canPage = rows.length > 0 && typeof data.paging?.next === 'string' && data.paging.next.length > 0
+    const canPage = nonEmpty && typeof data.paging?.next === 'string' && data.paging.next.length > 0
       && typeof after === 'string' && /^[A-Za-z0-9._~+\/=-]{1,512}$/.test(after)
       && after !== used && !after.includes(scope.token);
-    return { rows: [...new Map(rows.map(row => [row.id, row])).values()], next_cursor: canPage ? pack(scope, kind, after, thread) : null };
+    return canPage ? pack(scope, kind, after, thread) : null;
+  }
+
+  function responsePage(data, scope, kind, thread, used, limit, rows) {
+    validatedProviderRows(data, limit);
+    if (rows.some(row => !row)) {
+      throw err(502, 'META_RESPONSE_INVALID', 'Meta returned an unexpected inbox format. No partial page was shown.');
+    }
+    return { rows: [...new Map(rows.map(row => [row.id, row])).values()],
+      next_cursor: nextPage(data, scope, kind, thread, used, rows.length > 0) };
   }
 
   function respond(handler) {
@@ -499,14 +537,96 @@ function registerMetaInboxRead(app, db, { requireAuth, resolveWorkspaceFor, encr
     app.post(replyPath, authenticate, ...(replyLimit ? [replyLimit] : []), handler);
   }
 
+  if (instagramOwnedComments) {
+    const mediaPath = path + '/:connectionId/owned-media';
+    app.get(mediaPath, ...respond(async (req, res, workspaceId) => {
+      const { limit, cursor } = query(req, ['limit', 'cursor']);
+      const scope = connectionScope(req, workspaceId, IG_COMMENTS_MODE);
+      const kind = 'ig-owned-media-page';
+      const after = cursor === null ? null : unpack(cursor, scope, kind);
+      const signal = AbortSignal.timeout(10000);
+      await verifyInstagram(scope, signal);
+      const professionalId = scope.row.external_account_id;
+      const data = await graph(scope, professionalId + '/media', {
+        fields: 'id,owner{id},caption,media_type,timestamp,permalink', limit, ...(after ? { after } : {}),
+      }, signal);
+      const rows = validatedProviderRows(data, limit);
+      const media = new Map();
+      const unverified = new Set();
+      for (const row of rows) {
+        const id = instagramId(row?.id, scope.token);
+        if (!id) throw err(502, 'META_RESPONSE_INVALID', 'Instagram did not return a usable post list.');
+        if (instagramId(row.owner?.id, scope.token) !== professionalId) {
+          unverified.add(id);
+          continue;
+        }
+        const mediaType = typeof row.media_type === 'string' && Object.hasOwn(IG_MEDIA_TYPES, row.media_type) ? row.media_type : null;
+        const media_key = crypto.createHmac('sha256', refKey)
+          .update(JSON.stringify(['ig-owned-media-key', scope.fingerprint, scope.userId, id])).digest('hex');
+        media.set(id, {
+          media_key, media_ref: pack(scope, 'ig-owned-media-ref', id),
+          label: cleanText(row.caption, 160, scope.token).trim() || (mediaType ? IG_MEDIA_TYPES[mediaType] : 'Instagram post'),
+          media_type: mediaType, published_at: time(row.timestamp), permalink: instagramPermalink(row.permalink, scope.token),
+        });
+      }
+      for (const id of unverified) media.delete(id);
+      recheck(scope);
+      res.json({
+        workspace_id: workspaceId, connection_id: scope.row.id, media: [...media.values()],
+        unverified_media: unverified.size, next_cursor: nextPage(data, scope, kind, '', after, rows.length > 0),
+      });
+    }));
+
+    app.get(mediaPath + '/:mediaRef/comments', ...respond(async (req, res, workspaceId) => {
+      const { limit, cursor } = query(req, ['limit', 'cursor']);
+      const scope = connectionScope(req, workspaceId, IG_COMMENTS_MODE);
+      const mediaRef = req.params.mediaRef;
+      const mediaId = unpack(mediaRef, scope, 'ig-owned-media-ref');
+      if (!instagramId(mediaId, scope.token)) {
+        throw err(400, 'META_REFERENCE_STALE', 'Choose a post from this Instagram account.');
+      }
+      const kind = 'ig-owned-comments-page';
+      const after = cursor === null ? null : unpack(cursor, scope, kind, mediaId);
+      const signal = AbortSignal.timeout(10000);
+      await verifyInstagram(scope, signal);
+      const owned = await graph(scope, mediaId, { fields: 'id,owner{id}' }, signal, IG_DETAIL_MAX_BYTES);
+      if (instagramId(owned?.id, scope.token) !== mediaId
+          || instagramId(owned?.owner?.id, scope.token) !== scope.row.external_account_id) {
+        throw err(409, 'META_MEDIA_NOT_OWNED', 'Instagram could not confirm ownership of this post. Refresh the post list.');
+      }
+      const data = await graph(scope, mediaId + '/comments', {
+        fields: 'id,text,timestamp,from{username}', limit, ...(after ? { after } : {}),
+      }, signal);
+      const comments = validatedProviderRows(data, limit).map(row => {
+        const id = instagramId(row?.id, scope.token);
+        if (!id) return null;
+        return {
+          id, author_label: cleanText(row.from?.username, 120, scope.token).trim() || 'Instagram user',
+          text: cleanText(row.text, 4000, scope.token), created_at: time(row.timestamp),
+        };
+      });
+      const page = responsePage(data, scope, kind, mediaId, after, limit, comments);
+      recheck(scope);
+      res.json({ workspace_id: workspaceId, connection_id: scope.row.id, media_ref: mediaRef,
+        comments: page.rows, next_cursor: page.next_cursor });
+    }));
+  }
+
   app.get(path, ...respond((req, res, workspaceId) => {
     query(req, []);
     const rows = getConnections.all(workspaceId);
     const accounts = rows.slice(0, 200).map(row => {
       const issue = setupIssue(row, currentTime());
       const unreadable = !issue && !TOKEN.test(decryptToken(row.access_token_enc, encryptionKey) || '');
+      let commentsInfo;
+      if (instagramOwnedComments && isNativeInstagram(row)) {
+        const reason = setupIssue(row, currentTime(), IG_COMMENTS_MODE)
+          || (!TOKEN.test(decryptToken(row.access_token_enc, encryptionKey) || '') ? nativeTokenIssue(row) : '');
+        commentsInfo = reason ? { state: 'setup_required', reason } : { state: 'available' };
+      }
       return {
         connection_id: row.id, platform: row.platform,
+        ...(commentsInfo ? { owned_media_comments: commentsInfo } : {}),
         label: cleanText(row.custom_name || row.handle || row.platform, 120),
         state: issue || unreadable ? 'setup_required' : 'ready',
         reason: issue || (unreadable ? nativeTokenIssue(row) : isNativeInstagram(row)

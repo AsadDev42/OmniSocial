@@ -1070,6 +1070,7 @@ function startOAuthFlow(db, {
   facebookManagerReturn = false,
   facebookMessenger = false,
   instagramMessenger = false,
+  instagramComments = false,
   extraParams = {},
   encryptionKey,
   env = process.env,
@@ -1130,6 +1131,19 @@ function startOAuthFlow(db, {
     } else {
       const allowed = effectiveScopes.filter(scope => !LINKED_IG_INBOX_SCOPES.includes(scope));
       effectiveScopes.splice(0, effectiveScopes.length, ...allowed);
+    }
+  }
+
+  if (spec.id === 'instagram-standalone' && userId && !clientConnectTokenId) {
+    if (instagramComments === true) {
+      for (const scope of ['instagram_business_basic', 'instagram_business_manage_comments']) {
+        if (!effectiveScopes.includes(scope)) effectiveScopes.push(scope);
+      }
+    } else if (!scopes && !creds.scopesOverride) {
+      // Preserve explicitly configured and reconnect scopes; do not include
+      // the previously implicit comment grant on a new manager default start.
+      const commentIndex = effectiveScopes.indexOf('instagram_business_manage_comments');
+      if (commentIndex !== -1) effectiveScopes.splice(commentIndex, 1);
     }
   }
 

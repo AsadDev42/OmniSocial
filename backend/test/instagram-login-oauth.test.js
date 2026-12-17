@@ -81,7 +81,11 @@ function fixture(t) {
 test('native Instagram Login uses the one-row exchange, verifies the professional ID, and stores actual grants only', async (t) => {
   const f = fixture(t);
   const defaultStart = f.start();
+  const comments = 'instagram_business_manage_comments';
   assert.equal(new URL(defaultStart.authorization_url).searchParams.get('scope').includes(messages), false);
+  assert.equal(new URL(defaultStart.authorization_url).searchParams.get('scope').includes(comments), false);
+  const requested = new URL(f.start({ instagramComments: true }).authorization_url).searchParams.get('scope');
+  assert.ok(requested.includes(comments) && !requested.includes(messages));
   const started = f.start({ scopes: [basic, messages] });
   const result = await f.complete(started);
   const row = f.db.prepare('SELECT * FROM social_connections WHERE id=?').get(result.connection.id);
