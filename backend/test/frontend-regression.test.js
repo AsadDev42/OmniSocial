@@ -79,3 +79,32 @@ test('Public website visual fixes and locked token alignment hold', () => {
   assert.match(shadcnCss, /body #toast\{left:16px;right:16px;bottom:calc\(78px \+ env\(safe-area-inset-bottom\)\);max-width:none;text-align:center\}/, 'Mobile toast must stay inset cleanly within viewport');
   assert.match(editorialCss, /\.site-press \.try-quick-pills button,\s*\.site-press \.studio-3d-channels button\s*\{\s*min-block-size:\s*44px;/, 'Mobile website buttons must satisfy 44px touch target minimum');
 });
+
+test('Calendar enhancements (filters, color chips, undated drafts drag/slot, best times, ICS export) stay wired', () => {
+  const appJs = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
+  for (const fn of [
+    'function ensureCalendarControls()',
+    'function toggleCalBestTimes()',
+    'function clearCalFilters()',
+    'function calBestHintFor(',
+    'async function calBestDay(',
+    'function icsEscape(',
+    'function exportCalendarICS()',
+    'function scheduleCalDraftNextSlot(',
+    'function renderCalMeta(',
+  ]) {
+    assert.ok(appJs.includes(fn), `app.js must define ${fn}`);
+  }
+  const actionsMatch = appJs.match(/const ACTIONS=\{([^}]+)\};/);
+  assert.ok(actionsMatch, 'app.js must define ACTIONS registry');
+  for (const act of ['toggleCalBestTimes', 'exportCalendarICS', 'clearCalFilters', 'calBestDay', 'scheduleCalDraftNextSlot']) {
+    assert.ok(actionsMatch[1].includes(act), `ACTIONS must register ${act}`);
+  }
+  assert.ok(appJs.includes('BEGIN:VCALENDAR') && appJs.includes('END:VEVENT') && appJs.includes('omnisocial-calendar.ics'), 'ICS export must emit RFC 5545 calendar events');
+  assert.ok(appJs.includes('#cal-unscheduled .cal-draft-chip[draggable="true"]'), 'wireCalDrag must support dragging undated drafts onto calendar days');
+
+  const modCss = fs.readFileSync(path.join(ROOT, 'modules.css'), 'utf8');
+  for (const cls of ['.cal-summary', '.cal-state-ready', '.cal-best-hint', '.cal-unscheduled', '.cal-draft-chip']) {
+    assert.ok(modCss.includes(cls), `modules.css must style ${cls}`);
+  }
+});

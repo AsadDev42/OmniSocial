@@ -4512,9 +4512,203 @@ function clearQueueDate(){
   const input=document.getElementById("q-search");
   (input.getClientRects().length?input:document.querySelector("#s-queue .qfilter-btn")).focus();
 }
+let calBestTimes=false;
+function ensureCalendarControls(){
+  const wsSel=document.getElementById("cal-workspace");
+  const calEl=document.getElementById("cal");
+  if(!wsSel||!calEl)return;
+  if(!document.getElementById("cal-platform")){
+    const pf=document.createElement("select");
+    pf.id="cal-platform";pf.setAttribute("aria-label","Filter calendar by platform");
+    pf.innerHTML='<option value="">All platforms</option>'+PLATFORM_DEFS.map(p=>`<option value="${esc(p.name)}">${esc(p.name)}</option>`).join("");
+    pf.addEventListener("change",()=>renderCal());
+    wsSel.after(pf);
+    const sf=document.createElement("select");
+    sf.id="cal-status";sf.setAttribute("aria-label","Filter calendar by status");
+    sf.innerHTML='<option value="">All statuses</option><option value="ready">Ready</option><option value="review">In review</option><option value="draft">Draft</option><option value="posted">Posted</option>';
+    sf.addEventListener("change",()=>renderCal());
+    pf.after(sf);
+    const bt=document.createElement("button");
+    bt.type="button";bt.id="cal-best-toggle";bt.className="ghost small cal-best-toggle";
+    bt.setAttribute("aria-pressed",String(calBestTimes));
+    bt.dataset.act="toggleCalBestTimes";bt.dataset.ev="click";
+    bt.textContent="Best times";
+    sf.after(bt);
+    const ex=document.createElement("button");
+    ex.type="button";ex.id="cal-export-ics";ex.className="ghost small";
+    ex.dataset.act="exportCalendarICS";ex.dataset.ev="click";
+    ex.textContent="Export .ics";
+    bt.after(ex);
+  }
+  if(!document.getElementById("cal-summary")){
+    const sum=document.createElement("div");
+    sum.id="cal-summary";sum.className="cal-summary";sum.setAttribute("role","status");
+    calEl.before(sum);
+  }
+  if(!document.getElementById("cal-unscheduled")){
+    const tray=document.createElement("div");
+    tray.id="cal-unscheduled";tray.className="cal-unscheduled";tray.hidden=true;
+    calEl.after(tray);
+  }
+}
+function toggleCalBestTimes(){
+  calBestTimes=!calBestTimes;
+  const btn=document.getElementById("cal-best-toggle");
+  if(btn)btn.setAttribute("aria-pressed",String(calBestTimes));
+  renderCal();
+}
+function clearCalFilters(){
+  const pf=document.getElementById("cal-platform");if(pf)pf.value="";
+  const sf=document.getElementById("cal-status");if(sf)sf.value="";
+  renderCal();
+}
+function calBestHintFor(ds){
+  if(!calBestTimes||ds<karachiDate())return null;
+  const chosen=(document.getElementById("cal-platform")||{}).value||"Instagram";
+  const def=PLATFORM_DEFS.find(p=>p.name===chosen)||PLATFORM_DEFS[0];
+  if(!def||!def.best||isMessageOnly(def.name))return null;
+  const dow=new Date(ds+"T12:00:00Z").getUTCDay();
+  if(def.name.startsWith("LinkedIn ")&&![2,3,4].includes(dow))return null;
+  const shortName=def.name.replace(" Profile","").replace(" Page","").replace(" (Twitter)","");
+  const compactTime=String(def.bestLabel||def.best).replace(/^Tue–Thu,\s*/i,"");
+  return {platform:def.name,time:def.best,label:shortName+" · "+compactTime};
+}
+async function calBestDay(ds,platform,time){
+  await calDay(ds);
+  if(currentSection!=="composer")return;
+  if(platform&&PLATFORM_DEFS.some(p=>p.name===platform)){
+    const sel=document.getElementById("p-platform");
+    if(sel&&sel.value!==platform){sel.value=platform;renderAccountSelect();renderExtraVariants();updateCount();}
+  }
+  const timeEl=document.getElementById("p-time");
+  if(timeEl&&time)timeEl.value=time;
+  clearChangedComposerFieldError("p-date","p-time");
+  paintTzHint();renderPreview();saveComposerDraft();
+}
+function icsEscape(v){
+  return String(v||"").replace(/\\/g,"\\\\").replace(/\r\n|\r|\n/g,"\\n").replace(/;/g,"\\;").replace(/,/g,"\\,");
+}
+function icsUtcStamp(ms){
+  return new Date(ms).toISOString().replace(/[-:]/g,"").replace(/\.\d{3}Z$/,"Z");
+}
+function exportCalendarICS(){
+  const dated=posts.filter(p=>validDate(p.date)&&calVisible(p))
+    .sort((a,b)=>(postDueMs(a)-postDueMs(b))||(a.id-b.id));
+  if(!dated.length)return toast("No dated posts match the current Calendar filters.");
+  const stamp=icsUtcStamp(Date.now());
+  const lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//OmniSocial//Content Calendar//EN","CALSCALE:GREGORIAN","METHOD:PUBLISH"];
+  for(const p of dated){
+    const startMs=postDueMs(p);
+    const caption=effectiveVariant(p);
+    const status=STATUS_LABEL[p.status]||p.status||"Draft";
+    const summary="["+p.platform+" · "+status+"] "+sliceChars(caption.replace(/\s+/g," ").trim(),72);
+    const descParts=[caption];
+    if(p.account)descParts.push("Account: "+p.account);
+    if(p.comment)descParts.push("First comment: "+p.comment);
+    descParts.push("Status: "+status);
+    lines.push("BEGIN:VEVENT");
+    lines.push("UID:omnisocial-post-"+numId(p.id)+"@omnisocial.local");
+    lines.push("DTSTAMP:"+stamp);
+    if(Number.isFinite(startMs)){
+      lines.push("DTSTART:"+icsUtcStamp(startMs));
+      lines.push("DTEND:"+icsUtcStamp(startMs+30*60*1000));
+    }else{
+      const ymd=p.date.replace(/-/g,"");
+      lines.push("DTSTART;VALUE=DATE:"+ymd);
+    }
+    lines.push("SUMMARY:"+icsEscape(summary));
+    lines.push("DESCRIPTION:"+icsEscape(descParts.join("\n")));
+    lines.push("STATUS:"+(p.status==="posted"||p.status==="ready"?"CONFIRMED":"TENTATIVE"));
+    lines.push("END:VEVENT");
+  }
+  lines.push("END:VCALENDAR");
+  const blob=new Blob([lines.join("\r\n")+"\r\n"],{type:"text/calendar;charset=utf-8"});
+  const url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download="omnisocial-calendar.ics";document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+  toast("Exported "+plural(dated.length,"post","posts")+" to omnisocial-calendar.ics.");
+}
+function scheduleCalDraftNextSlot(id){
+  const p=posts.find(x=>x.id===id);
+  if(!canDragCalendarPost(p)||p.date)return;
+  if(!personalQueueWriteAllowed())return;
+  const tz=p.timezone||store.get("sm-tz","Asia/Karachi");
+  const today=todayInTz(tz),now=Date.now();
+  const baseSlots=typeof queueTimePlan==="function"
+    ? queueTimePlan(p.platform,p.account||"", "").slots
+    : [BEST[p.platform]||"19:00","09:00","13:00"];
+  const candidateTimes=[...new Set([BEST[p.platform]||"19:00",...baseSlots].filter(Boolean))];
+  const taken=new Set(posts.filter(x=>x.id!==p.id&&x.date&&x.status!=="posted"&&!x.workspace_id&&x.platform===p.platform).map(x=>postDueMs(x)));
+  let date="",time="";
+  for(let off=0;off<=21&&!time;off++){
+    const ds=addDaysISO(today,off);if(!ds)continue;
+    if(p.platform.startsWith("LinkedIn ")&&![2,3,4].includes(new Date(ds+"T12:00:00Z").getUTCDay()))continue;
+    time=candidateTimes.find(t=>{
+      const ms=postDueMs({date:ds,time:t,timezone:tz});
+      return Number.isFinite(ms)&&ms>now&&!taken.has(ms);
+    })||"";
+    if(time)date=ds;
+  }
+  if(!date||!time){date=addDaysISO(today,1)||today;time=BEST[p.platform]||"19:00";}
+  const oldDate=p.date||"",oldTime=p.time||"",oldHistory=p.history;
+  p.history=[...(p.history||[])];
+  p.date=date;p.time=time;
+  addHistory(p,"Scheduled to next open slot: "+date+" "+time);
+  const nextHistory=p.history;
+  if(!store.set("sm-posts",posts)){p.date=oldDate;p.time=oldTime;p.history=oldHistory;renderCal();return;}
+  renderCal();renderPosts();renderDash();
+  toast("Scheduled for "+date+" at "+time+".",()=>{
+    if(posts.find(x=>x.id===id)!==p||p.date!==date||p.history!==nextHistory)
+      return toast("The post changed after scheduling. Open it to edit.");
+    if(!personalQueueWriteAllowed({undo:true}))return;
+    p.date=oldDate;p.time=oldTime;p.history=oldHistory;
+    if(store.set("sm-posts",posts)){renderCal();renderPosts();renderDash();}
+    else{p.date=date;p.time=time;p.history=nextHistory;}
+  });
+}
+function renderCalMeta(visibleDates){
+  const sumEl=document.getElementById("cal-summary");
+  if(sumEl){
+    const dateSet=new Set(visibleDates);
+    const inView=posts.filter(p=>p.date&&dateSet.has(p.date)&&calVisible(p));
+    const counts={ready:0,review:0,draft:0,posted:0};
+    inView.forEach(p=>{if(Object.hasOwn(counts,p.status))counts[p.status]++;});
+    const undatedCount=posts.filter(p=>!p.date&&calVisible(p)).length;
+    const hasFilter=Boolean((document.getElementById("cal-platform")||{}).value||(document.getElementById("cal-status")||{}).value);
+    const parts=[
+      `<strong>${plural(inView.length,"scheduled post","scheduled posts")}</strong>`,
+      counts.ready?`<span class="cal-sum-pill cal-state-ready">${counts.ready} Ready</span>`:"",
+      counts.review?`<span class="cal-sum-pill cal-state-review">${counts.review} In review</span>`:"",
+      counts.draft?`<span class="cal-sum-pill cal-state-draft">${counts.draft} Draft</span>`:"",
+      counts.posted?`<span class="cal-sum-pill cal-state-posted">${counts.posted} Posted</span>`:"",
+      undatedCount?`<span class="meta-text">· ${plural(undatedCount,"undated draft","undated drafts")}</span>`:""
+    ].filter(Boolean).join(" ");
+    sumEl.innerHTML=`<span class="cal-sum-items">${parts}</span>${hasFilter?'<button type="button" class="plain cal-sum-clear" data-act="clearCalFilters" data-ev="click">Clear filters</button>':""}`;
+  }
+  const tray=document.getElementById("cal-unscheduled");
+  if(tray){
+    const undated=posts.filter(p=>!p.date&&calVisible(p)).slice(0,18);
+    if(!undated.length){tray.hidden=true;tray.innerHTML="";return;}
+    tray.hidden=false;
+    tray.innerHTML=`<div class="cal-unsched-head"><div><strong>Undated drafts (${undated.length})</strong> <span class="meta-text">Drag onto any calendar date or click Next slot</span></div></div>
+      <div class="cal-unsched-list">${undated.map(p=>{
+        const caption=effectiveVariant(p),short=sliceChars(caption,56);
+        const clr=pvInfo(p.platform)?.color||"#8b5cf6";
+        const canMove=canDragCalendarPost(p);
+        const st=STATUS_LABEL[p.status]||"Draft";
+        return `<div class="cal-draft-chip cal-state-${esc(p.status||"draft")}" draggable="${canMove}" data-post-id="${numId(p.id)}" data-dyn="border-inline-start:3px solid ${esc(clr)}">
+          <div class="cal-draft-main"><div class="cal-draft-cap">${esc(short)}${charCount(caption)>56?"…":""}</div><div class="cal-draft-meta">${esc(p.platform)} · ${esc(st)}</div></div>
+          <div class="cal-draft-acts">${canMove?`<button type="button" class="ghost small" data-act="scheduleCalDraftNextSlot" data-ev="click" data-args='[${numId(p.id)}]'>Next slot</button>`:""}<button type="button" class="plain" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'>Edit</button></div>
+        </div>`;
+      }).join("")}</div>`;
+  }
+}
 function calVisible(p){
   const wf=(document.getElementById("cal-workspace")||{}).value||"";
-  return !wf||(wf==="personal"?!p.workspace_id:String(p.workspace_id)===wf);
+  const pf=(document.getElementById("cal-platform")||{}).value||"";
+  const sf=(document.getElementById("cal-status")||{}).value||"";
+  return (!wf||(wf==="personal"?!p.workspace_id:String(p.workspace_id)===wf))
+    &&(!pf||p.platform===pf)&&(!sf||p.status===sf);
 }
 const canDragCalendarPost=p=>!!p&&!p.workspace_id&&!p.server_id&&p.status!=="posted";
 function calCell(ds,d,extra){
@@ -4540,21 +4734,26 @@ function calCell(ds,d,extra){
     const mediaTag=Array.isArray(p.media_items)&&p.media_items.length>1?`<span class="cal-media-tag">${p.media_items.length} slides</span>`
       :/^data:video\//i.test(p.media||"")?'<span class="cal-media-tag">Vid</span>'
       :(p.media?'<span class="cal-media-tag">Img</span>':"");
-    return `<button type="button" class="chip day-post" draggable="${canDragCalendarPost(p)}" data-post-id="${numId(p.id)}" title="${esc([status,schedule,identity].filter(Boolean).join(" · "))}" aria-label="Open ${esc(p.platform)} post: ${esc(short)} · ${esc(status)} · ${esc(schedule)}${identity?" · "+esc(identity):""}" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'><span class="cal-caption">${esc(short)}${charCount(caption)>60?"…":""}</span><span class="cal-post-meta"><b class="cal-post-state">${esc(status)}</b> · ${esc(p.time||"09:00")} · <b class="cal-plat">${esc(p.platform)}</b>${mediaTag}</span>${identity?'<span class="cal-post-identity">'+esc(identity)+'</span>':""}</button>`;
+    const chipColor=pvInfo(p.platform)?.color||"#8b5cf6";
+    const stateCls="cal-state-"+esc(p.status||"draft");
+    return `<button type="button" class="chip day-post ${stateCls}" draggable="${canDragCalendarPost(p)}" data-post-id="${numId(p.id)}" data-dyn="border-inline-start:3px solid ${esc(chipColor)}" title="${esc([status,schedule,identity].filter(Boolean).join(" · "))}" aria-label="Open ${esc(p.platform)} post: ${esc(short)} · ${esc(status)} · ${esc(schedule)}${identity?" · "+esc(identity):""}" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'><span class="cal-caption">${esc(short)}${charCount(caption)>60?"…":""}</span><span class="cal-post-meta"><b class="cal-post-state">${esc(status)}</b> · ${esc(p.time||"09:00")} · <b class="cal-plat">${esc(p.platform)}</b>${mediaTag}</span>${identity?'<span class="cal-post-identity">'+esc(identity)+'</span>':""}</button>`;
   };
 
   const weekday=calView==="week"?new Date(ds+"T12:00:00Z").toLocaleDateString("en",{weekday:"long",timeZone:"UTC"}):"";
   const label=esc((weekday?weekday+", ":"")+ds+(today?", today":"")+", "+countLabel+(populated?", "+statusText:""));
+  const hint=calBestHintFor(ds);
   return `<div class="day ${today?"today":""}${populated?" populated":""}" data-date="${ds}">
     <button type="button" class="daybtn" aria-label="${label}. Create a post" data-act="calDay" data-ev="click" data-args='["${escArg(ds)}"]'>
       <span class="dnum">${weekday?`<span class="week-day-name">${esc(weekday)} </span>`:""}${esc(extra||d)}${today?'<span class="cal-today-text"> (today)</span>':""}</span>
       ${populated?`<span class="chip chip-count">${countLabel}</span>`:'<span class="addhint">+ Add post</span>'}</button>
+    ${hint?`<button type="button" class="cal-best-hint" title="Schedule at best time (${esc(hint.time)})" data-act="calBestDay" data-ev="click" data-args='["${escArg(ds)}","${escArg(hint.platform)}","${escArg(hint.time)}"]'>★ ${esc(hint.label)}</button>`:""}
     ${populated&&calView==="month"?`<button type="button" class="month-summary" aria-label="${label}. View posts in queue" data-act="openQueueDay" data-ev="click" data-args='["${escArg(ds)}"]'>
       <span class="dnum">${esc(d)}</span><span class="month-count">${dayPosts.length.toLocaleString("en")}</span></button>`:""}
     ${dayPosts.slice(0,limit).map(chip).join("")}
     ${dayPosts.length>limit?`<button type="button" class="chip chip-count day-more" aria-label="View all ${dayPosts.length} posts on ${esc(ds)} in queue" data-act="openQueueDay" data-ev="click" data-args='["${escArg(ds)}"]'>+${dayPosts.length-limit} more</button>`:""}</div>`;
 }
 function renderCal(){
+  ensureCalendarControls();
   const cal=document.getElementById("cal");cal.classList.toggle("week",calView==="week");cal.classList.toggle("month",calView==="month");
   // Cycle 7 (147): calendar bhi brand/team wise filter hota hai
   const wsSel=document.getElementById("cal-workspace");
@@ -4576,6 +4775,7 @@ function renderCal(){
       ". Dates follow each post’s time zone. Today uses Karachi time.";
     cal.innerHTML=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=>`<div class="head">${d}</div>`).join("")+
       days.map(ds=>calCell(ds,+ds.slice(-2))).join("");
+    renderCalMeta(days);
     wireCalDrag();return;
   }
   const now=new Date(anchor.slice(0,7)+"-01T12:00:00Z");
@@ -4585,16 +4785,19 @@ function renderCal(){
   const first=(now.getUTCDay()+6)%7,days=last.getUTCDate();
   let html=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=>`<div class="head">${d}</div>`).join("");
   for(let i=0;i<first;i++)html+='<div class="day blank"></div>';
+  const monthDates=[];
   for(let d=1;d<=days;d++){
     const ds=String(y).padStart(4,"0")+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0"); /* Cycle 28 (726) */
+    monthDates.push(ds);
     html+=calCell(ds,d);
   }
   cal.innerHTML=html;
+  renderCalMeta(monthDates);
   wireCalDrag();
 }
 let dragCalId=null;
 function wireCalDrag(){
-  document.querySelectorAll('#cal .chip[draggable="true"]').forEach(chip=>{
+  document.querySelectorAll('#cal .chip[draggable="true"], #cal-unscheduled .cal-draft-chip[draggable="true"]').forEach(chip=>{
     chip.addEventListener("dragstart",e=>{dragCalId=+chip.dataset.postId;chip.classList.add("dragging");e.stopPropagation();
       try{e.dataTransfer.setData("text/plain",String(dragCalId));e.dataTransfer.effectAllowed="move";}catch(err){}});
     chip.addEventListener("dragend",()=>{dragCalId=null;chip.classList.remove("dragging");
@@ -4607,31 +4810,33 @@ function wireCalDrag(){
       const id=dragCalId;dragCalId=null;if(id===null)return;
       const p=posts.find(x=>x.id===id),target=day.dataset.date;
       if(!canDragCalendarPost(p)||!validDate(target)||p.date===target)return; /* Cycle 10 (283): team/posted dates require explicit editing. */
-      const oldDate=p.date,oldStatus=p.status,context=calendarActionContext(),session=personalSyncScope();
+      const oldDate=p.date||"",oldTime=p.time||"",oldStatus=p.status,context=calendarActionContext(),session=personalSyncScope();
       if(!context)return;
-      const issue=clockProblem({...p,date:target});
+      const nextTime=oldTime||(!oldDate?(BEST[p.platform]||"19:00"):"");
+      const issue=clockProblem({...p,date:target,time:nextTime});
       if(oldStatus==="ready"&&issue)return toast(issue);
-      if(oldStatus==="ready"&&postDueMs({...p,date:target})<=Date.now()
+      if(oldStatus==="ready"&&postDueMs({...p,date:target,time:nextTime})<=Date.now()
         &&!(await askConfirm("This time has passed. Moving this ready post to "+target+" ("+
-          scheduleLabel({...p,date:target})+") makes it due immediately. Change the date?",{safeDefault:true})))return; /* Cycle 28 (730) */
+          scheduleLabel({...p,date:target,time:nextTime})+") makes it due immediately. Change the date?",{safeDefault:true})))return; /* Cycle 28 (730) */
       if(context!==calendarActionContext()||session!==personalSyncScope())
         return toast("Calendar changed. No post was moved.");
-      if(posts.find(x=>x.id===id)!==p||p.date!==oldDate||p.status!==oldStatus)return;
+      if(posts.find(x=>x.id===id)!==p||(p.date||"")!==oldDate||p.status!==oldStatus)return;
       if(!personalQueueWriteAllowed())return;
       const oldHistory=p.history;
       p.history=[...(p.history||[])];
       p.date=target; /* Cycle 24 (649): moving a date must not change readiness. */
-      addHistory(p,"Scheduled date moved from "+oldDate+" to "+target);
+      if(!oldDate&&nextTime)p.time=nextTime;
+      addHistory(p,oldDate?"Scheduled date moved from "+oldDate+" to "+target:"Scheduled from undated drafts to "+target);
       const movedHistory=p.history;
-      if(!store.set("sm-posts",posts)){p.date=oldDate;p.history=oldHistory;renderCal();return;}
+      if(!store.set("sm-posts",posts)){p.date=oldDate;p.time=oldTime;p.history=oldHistory;renderCal();return;}
       renderCal();renderPosts();renderDash();
-      toast("Date moved to "+target+". Status stays "+STATUS_LABEL[oldStatus]+".",()=>{
+      toast((oldDate?"Date moved to ":"Scheduled for ")+target+". Status stays "+STATUS_LABEL[oldStatus]+".",()=>{
         if(posts.find(x=>x.id===id)!==p||p.date!==target||p.history!==movedHistory||p.status!==oldStatus)
           return toast("The post changed after the move. Open it to choose a date.");
         if(!personalQueueWriteAllowed({undo:true}))return;
-        p.date=oldDate;p.history=oldHistory;
+        p.date=oldDate;p.time=oldTime;p.history=oldHistory;
         if(store.set("sm-posts",posts)){renderCal();renderPosts();renderDash();}
-        else{p.date=target;p.history=movedHistory;}
+        else{p.date=target;p.time=nextTime;p.history=movedHistory;}
       });});
   });
 }
@@ -11282,7 +11487,7 @@ function closeAndSettings(id){closeDialog(id);openSettings();}
 function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle").click();}
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={copyYoutubeTitle,prioritizeLocalDraft,openNewPost,focusOutreachRecord,chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,downloadQueueSlide,openHostedCarousel,discardComposerDraft,openSettings,closeAndSettings,closeAndShortcuts,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,openShareView,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,copyYoutubeTitle,prioritizeLocalDraft,openNewPost,focusOutreachRecord,chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,downloadQueueSlide,openHostedCarousel,discardComposerDraft,openSettings,closeAndSettings,closeAndShortcuts,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,openShareView,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta

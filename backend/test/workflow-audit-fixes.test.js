@@ -425,7 +425,7 @@ test('WA-08: Frontend workflow safety invariants and SW cache asset integrity', 
   assert.match(waJs, /const userKeptTyping = replyText\.value\.trim\(\) !== body \|\| tplSel\.value !== sentTemplate;/);
 
   const swJs = read('sw.js');
-  assert.match(swJs, /const CACHE = "omnisocial-v41-r19[3-9]";/);
+  assert.match(swJs, /const CACHE = "omnisocial-v41-r(?:19[3-9]|2\d\d)";/);
   const assetRefs = [...swJs.matchAll(/"(\.\/[^"]+)"/g)].map((m) => m[1]);
   assert.ok(assetRefs.length >= 85, `Expected >= 85 cached assets in sw.js, found ${assetRefs.length}`);
   for (const rel of assetRefs) {
