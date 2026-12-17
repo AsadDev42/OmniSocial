@@ -95,3 +95,5 @@ This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLU
 - [Features to exact client feedback guide](QA-FEATURE-CLIENT-FEEDBACK.md), chunk 30: mobile touch and desktop keyboard reach the correct Help section and Queue; no client link created on a hosted service.
 
 - [Keyboard Search landing](QA-WORKSPACE-SEARCH-KEYBOARD.md), chunk 28: exact section/setup heading, unchanged entity actions and retained drafts; native assistive-technology acceptance remains separate.
+
+- [Primary photo description](QA-PERSONAL-IMAGE-ALT-TEXT.md), chunk 24: local preview, Queue, manual copy, detached backup and exact Team/Personal separation verified. No per-slide/editorial or live provider acceptance.

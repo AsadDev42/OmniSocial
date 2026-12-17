@@ -126,7 +126,6 @@
       post_group_id: "",
       detached: {}, // platformName -> { detached: boolean, text: string, date: string, time: string, platform_meta: {} }
       thread_items: [], // [{ text, media, alt_text }]
-      main_alt_text: "",
       thread_delay_minutes: 0,
       signature_id: "",
       customer_id: "",
@@ -835,27 +834,9 @@
     const delayLabel = state.thread_delay_minutes > 0 ? ` · ${state.thread_delay_minutes}m delay` : "";
     summary.textContent = count > 0
       ? `Thread & delayed replies (${count} follow-up${count === 1 ? "" : "s"}${delayLabel})`
-      : "Thread & delayed replies (alt text & follow-up items)";
+      : "Thread & delayed replies";
 
     const frag = document.createDocumentFragment();
-
-    // Top row: main post alt text + delay selector
-    const topGrid = el("div", "cr-grid-2");
-
-    const mainAltField = el("div", "field");
-    const mainAltLbl = el("label", "flabel", "Primary media alt text");
-    mainAltLbl.htmlFor = "cr-main-alt-text";
-    const mainAltInp = el("input");
-    mainAltInp.id = "cr-main-alt-text";
-    mainAltInp.type = "text";
-    mainAltInp.maxLength = 1000;
-    mainAltInp.placeholder = "Describe the main post image or video for screen readers";
-    mainAltInp.value = state.main_alt_text || "";
-    mainAltInp.addEventListener("input", () => {
-      state.main_alt_text = mainAltInp.value;
-      markDraftDirty();
-    });
-    mainAltField.append(mainAltLbl, mainAltInp);
 
     const delayField = el("div", "field");
     const delayLbl = el("label", "flabel", "Delay between thread items");
@@ -876,8 +857,7 @@
     });
     delayField.append(delayLbl, delaySel);
 
-    topGrid.append(mainAltField, delayField);
-    frag.appendChild(topGrid);
+    frag.appendChild(delayField);
 
     // Thread items list
     const list = el("div", "cr-thread-list");
@@ -2344,7 +2324,7 @@
 
   function buildAltTextsArray() {
     const arr = [];
-    const mainAlt = cleanStr(state.main_alt_text, 1000);
+    const mainAlt = cleanStr(document.getElementById("cr-main-alt-text")?.value, 1000);
     const hasThreadAlt = state.thread_items.some((it) => cleanStr(it.alt_text, 1000));
     if (!mainAlt && !hasThreadAlt) return [];
     arr.push(mainAlt);
@@ -2403,6 +2383,8 @@
   function setPostFields(src) {
     state = createEmptyState();
     activeTab = "__global__";
+    const primaryAlt = document.getElementById("cr-main-alt-text");
+    if (primaryAlt) primaryAlt.value = Array.isArray(src?.alt_texts) ? cleanStr(src.alt_texts[0], 1000) : "";
     if (src && typeof src === "object") {
       if (Array.isArray(src.thread_items)) {
         state.thread_items = src.thread_items.slice(0, 25).map((it) =>
@@ -2412,7 +2394,6 @@
         );
       }
       if (Array.isArray(src.alt_texts) && src.alt_texts.length) {
-        state.main_alt_text = String(src.alt_texts[0] || "");
         state.thread_items.forEach((it, idx) => {
           if (!it.alt_text && src.alt_texts[idx + 1]) it.alt_text = String(src.alt_texts[idx + 1]);
         });

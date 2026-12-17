@@ -8,6 +8,7 @@ BASE = "http://search-landing.test/"
 DRAFT = "Fictional studio search-first draft"
 POST = "Fictional existing exact clip"
 HANDLE = "@north_search_fixture"
+BRAND = "@north_studio_fixture"
 
 
 def run(browser, width):
@@ -128,12 +129,16 @@ def run(browser, width):
         expect(loc("#accounts-title")).to_be_visible()
         assert loc("#accounts-title").evaluate("e=>document.activeElement!==e")
 
-        # Reopen a fictional exact post/account result without forcing section-heading focus.
+        # Reopen fictional exact entities without forcing section-heading focus.
         page.evaluate("""payload=>{
             for(const [key,value] of Object.entries(payload))localStorage.setItem(key,JSON.stringify(value));
         }""", {
             "sm-posts": [{"id": 713, "platform": "Instagram", "account": HANDLE, "status": "draft", "text": POST}],
             "sm-accounts-list": [{"name": "Instagram", "user": HANDLE}],
+            "sm-outreach": [
+                {"id": 53, "brand": BRAND, "date": "2026-01-01", "status": "sent"},
+                {"id": 54, "brand": BRAND + "2", "date": "2026-01-01", "status": "sent"},
+            ],
         })
         page.reload()
         search(HANDLE, where="Account")
@@ -145,6 +150,10 @@ def run(browser, width):
         expect(loc("#p-text")).to_have_value(POST)
         expect(loc("#p-account")).to_have_value(HANDLE)
         expect(loc("#p-status")).to_have_value("draft")
+        search(BRAND, where="Brand")
+        expect(loc("#outreach-list .item")).to_have_count(1)
+        expect(loc("#outreach-list .item .text")).to_be_focused()
+        expect(loc("#outreach-list .item .text")).to_have_text(BRAND)
         assert not traffic and not errors, (traffic, errors)
         print(width, "PASS gated Calendar and Help, exact AX headings, direct Add account, Escape, draft Back, existing Settings/Connections/Inbox, pointer and exact results", flush=True)
 

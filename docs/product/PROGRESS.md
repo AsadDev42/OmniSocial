@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Keep a photo’s alt text with the draft
+
+- [Compose, Queue and backup proof](QA-PERSONAL-IMAGE-ALT-TEXT.md): one input beside Media; exact draft/reload, manual clipboard and backup round trips. Replacing a photo never reuses its description. No connected-provider claim.
+
 ## Dec 18 — Put keyboard focus on the Search destination
 
 - [Keyboard Search navigation](QA-WORKSPACE-SEARCH-KEYBOARD.md): opening a section now focuses its visible heading, including required setup; exact account and post commands, Escape, Back and pointer behavior still work.

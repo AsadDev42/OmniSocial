@@ -892,6 +892,17 @@ function nextRepeatDraft(source,days=source.recycle){
   const date=addDaysISO(todayInTz(source.timezone),+days);
   return {date,ended:invalidRepeatLimit(source)||!!(date&&source.recycle_until&&date>source.recycle_until)};
 }
+function primaryMediaAlt(row){
+  const first=Array.isArray(row?.alt_texts)?row.alt_texts[0]:"";
+  return typeof first==="string"&&hasVisible(first)?_clean(first).trim().slice(0,1000):"";
+}
+function composerPrimaryAltFields(){
+  const primary=primaryMediaAlt({alt_texts:[document.getElementById("cr-main-alt-text")?.value]});
+  return primary?{alt_texts:[primary]}:{};
+}
+function clearComposerPrimaryAlt(){
+  const field=document.getElementById("cr-main-alt-text");if(field)field.value="";
+}
 function sanitizeRichPostFields(x){
   if(!x||typeof x!=="object")return {};
   const out={};
@@ -2216,6 +2227,12 @@ function savedPostAccount(p){
   return p.account?PLATFORMS.find(a=>basePlatform(a.name)===p.platform&&sameAccount(a.user,p.account)):null;
 }
 function isLocalPersonalPost(p){return !p.server_id&&!p.workspace_id;}
+const knownHttpsImage=value=>/\.(png|jpe?g|gif|webp|avif)(\?|#|$)/i.test(value)&&safeUrl(value).startsWith("https:");
+function personalSingleImageAlt(p){
+  if(!p||!isLocalPersonalPost(p)||["reel","video","carousel"].includes(p.post_type)||
+     p.media_items?.length>1||p.media_items?.[0]?.kind==="video")return "";
+  return /^data:image\//i.test(p.media||"")||knownHttpsImage(p.media||"")?primaryMediaAlt(p):"";
+}
 const isMessageOnly=platform=>platform==="WhatsApp Business";
 const WHATSAPP_DRAFT_ONLY="WhatsApp uses messages and templates. Save this as a draft or open WhatsApp Automation.";
 const waComposerLink=`<button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["whatsapp"]'>Open WhatsApp Automation</button>`;
@@ -2297,6 +2314,7 @@ function postHTML(p,selectable,canPrioritize=false){
   const exactProfile=manualReady?savedPostAccount(p):null;
   const manualRecorded=p.status==="posted"&&isLocalPersonalPost(p);
   const manualUrl=exactProfile?profileUrl(exactProfile):"";
+  const photoAlt=personalSingleImageAlt(p);
   const editable=canEditPost(p);
   const manages=editable&&(!p.workspace_id||workspaceManager(p.workspace_id)||[p.author_id,p.user_id].some(id=>Number(id)===sessionUserId));
   const title=selectable?p.youtube_title||"":"";
@@ -2331,7 +2349,7 @@ function postHTML(p,selectable,canPrioritize=false){
       :manualReady?(exactProfile?'<p class="desc mt2">Manual publishing. Copy the caption, publish on the selected account, then record the publication here.</p>':'<p class="desc mt2">Choose an available account in Edit before recording publication.</p>'):""}
     ${(p.result_reach||p.result_saves||p.result_clicks)?`<div class="desc mt2">Result: reach ${Number(p.result_reach||0).toLocaleString("en")}, saves ${Number(p.result_saves||0).toLocaleString("en")}, clicks ${Number(p.result_clicks||0).toLocaleString("en")}</div>`:""}
     ${p.history&&p.history.length?`<details class="desc mt2"><summary>History (${p.history.length})</summary>${p.history.slice().reverse().map(h=>esc(h.at)+" — "+esc(String(h.what||"").replace(/^Result likha: reach /,"Results recorded: reach "))).join("<br>")}</details>`:""}
-    ${(/^data:image\//i.test(p.media||"")||(Array.isArray(p.media_items)&&p.media_items.length))?`<div class="q-thumb-row">${/^data:image\//i.test(p.media||"")?`<img class="q-thumb" src="${esc(p.media)}" alt="Post media thumbnail">`:""}${Array.isArray(p.media_items)&&p.media_items.length>1?`<span class="q-media-pill">${p.media_items.length} carousel slides</span>`:""}</div>`:""}
+    ${(/^data:image\//i.test(p.media||"")||(Array.isArray(p.media_items)&&p.media_items.length))?`<div class="q-thumb-row">${/^data:image\//i.test(p.media||"")?`<img class="q-thumb" src="${esc(p.media)}" alt="${esc(photoAlt||"Post media thumbnail")}">`:""}${Array.isArray(p.media_items)&&p.media_items.length>1?`<span class="q-media-pill">${p.media_items.length} carousel slides</span>`:""}</div>`:""}
     ${p.workspace_id&&p.server_id&&validTeamVideoId(p.team_video_asset_id)&&workspaceRole(p.workspace_id)
       ?`<div class="meta mt2"><span>Private Team video · draft only</span><button type="button" class="plain" aria-haspopup="dialog" data-act="previewPostTeamVideo" data-ev="click" data-args='[${numId(p.id)}]'>Preview team video</button></div>`
       :carouselHandoff||(localQueueImage(p)?queueImageHandoff(p,selectable):safeUrl(p.media)?`<div class="meta mt2"><a href="${esc(safeUrl(p.media))}" target="_blank" rel="noopener noreferrer">Open media link</a></div>`
@@ -2342,6 +2360,7 @@ function postHTML(p,selectable,canPrioritize=false){
     <button type="button" class="plain" data-act="copyPost" data-ev="click" data-args='[${numId(p.id)}]'>${manualReady||title?"Copy caption":"Copy"}</button>
     ${title?`<button type="button" class="plain" data-act="copyYoutubeTitle" data-ev="click" data-args='[${numId(p.id)}]'>Copy title</button>`:""}
     ${manualReady&&p.comment?`<button type="button" class="plain" data-act="copyManualComment" data-ev="click" data-args='[${numId(p.id)}]'>Copy first comment</button>`:""}
+    ${selectable&&photoAlt?`<button type="button" class="plain" data-act="copyPersonalImageAlt" data-ev="click" data-args='[${numId(p.id)}]' title="Paste this into the platform’s alt text field when posting manually">Copy image alt text</button>`:""}
     ${manualUrl?`<a class="plain" href="${esc(manualUrl)}" target="_blank" rel="noopener noreferrer">Open account</a>`:manualReady?'<span class="desc">No exact profile link saved</span>':""}
     <button type="button" class="plain" data-act="editPost" data-ev="click" data-args='[${numId(p.id)}]'>${!editable?"View post":p.workspace_id&&p.status==="review"&&!statusBlock?"Review post":"Edit"}</button>
     ${selectable&&p.workspace_id&&p.server_id&&p.post_type==="carousel"&&workspaceRole(p.workspace_id)?`<button type="button" class="plain" aria-haspopup="dialog" data-act="openHostedCarousel" data-ev="click" data-args='[${numId(p.id)}]'>Team carousel media</button>`:""}
@@ -2992,6 +3011,7 @@ function paintRepeatLimit(){
 }
 function resetComposerSettings({keepDraftSlides=false}={}){
   const title=document.getElementById("p-youtube-title");if(title)title.value="";
+  clearComposerPrimaryAlt();
   draftMediaNeedsReattach=false;
   localMediaName="";mediaRevision++;
   // Post save ke baad agli post chup chaap purani setting mein na jaye:
@@ -3036,7 +3056,7 @@ function collectComposerDraft({forStorage=false}={}){
     variantX:v("p-variant-x"),variantLi:v("p-variant-li"),variantLiPage:v("p-variant-li-page"),
     variants:Object.fromEntries(Object.entries(readComposerVariants()).filter(([k])=>!Object.hasOwn(VARIANT_FIELDS,k))),
     ...(()=>{const pm=window.OmniChannelConnect?.getPlatformMeta?.();return pm&&Object.keys(pm).length?{platform_meta:pm}:{};})(),
-    ...(()=>{const rf=window.OmniComposerRich?.getDraftFields?.();return rf&&typeof rf==="object"?rf:{};})(),
+    ...(window.OmniComposerRich?.getDraftFields?.()||composerPrimaryAltFields()),
     type:v("p-type")||"post",tz:v("p-tz")||"Asia/Karachi",
     workspace:v("p-workspace"),assignee:pendingAssigneeChoice?.ws===v("p-workspace")?pendingAssigneeChoice.value:v("p-assignee"),recycle:v("p-recycle")||"0",
     ...(Number(v("p-recycle"))&&v("p-recycle-until")?{recycle_until:v("p-recycle-until")}:{}),
@@ -3047,7 +3067,7 @@ function draftHasContent(d){
     ||(d.variantX||"").trim()||(d.variantLi||"").trim()||(d.variantLiPage||"").trim()
     ||(d.variants&&Object.values(d.variants).some(v=>typeof v==="string"&&v.trim()))
     ||(d.platform_meta&&typeof d.platform_meta==="object"&&Object.keys(d.platform_meta).length>0)
-    ||(Array.isArray(d.thread_items)&&d.thread_items.length>0)
+    ||primaryMediaAlt(d)||(Array.isArray(d.thread_items)&&d.thread_items.length>0)
     ||Boolean(d.signature_id||d.customer_id||d.repeat_every_days||d.thread_delay_minutes||(Array.isArray(d.tag_ids)&&d.tag_ids.length))
     ||d.workspace||d.assignee||d.team_video_asset_id
     ||(Array.isArray(d.cross)&&d.cross.length)
@@ -3211,7 +3231,7 @@ function applyComposerDraft(d){
   composerTeamVideo=boundTeamVideo(d.team_video_asset_id,ws.value);
   renderComposerAssignee(d.assignee||"");
   set("p-text",d.text||"");set("p-youtube-title",draftYoutubeTitle(d.youtube_title));set("p-date",d.date||"");set("p-time",d.time||"");
-  set("p-status",d.status||"draft");set("p-media",d.media||"");
+  set("p-status",d.status||"draft");set("p-media",d.media||"");set("cr-main-alt-text",primaryMediaAlt(d));
   draftMediaNeedsReattach=!!d.mediaDropped&&!safeUrl(d.media||"")&&!dataMediaOk(d.media||"");
   mediaRevision++;localMediaName=/^data:/.test(d.media||"")?(d.mediaName||""):"";
   set("p-comment",d.comment||"");set("p-variant-x",d.variantX||"");
@@ -3735,7 +3755,7 @@ async function addPostInner(){
     return fieldError("Choose a valid repeat end date or leave it blank.",endInput);
   const platformMeta=window.OmniChannelConnect?.getPlatformMeta?.()||{};
   const hasPlatformMeta=Object.keys(platformMeta).length>0;
-  const richFields=sanitizeRichPostFields(window.OmniComposerRich?.getPostFields?.()||{});
+  const richFields=sanitizeRichPostFields(window.OmniComposerRich?.getPostFields?.()||composerPrimaryAltFields());
   const data={platform:plat,account:accountVal,youtube_title:youtubeTitle||undefined,date:dateVal,time:timeVal||(statusVal==="ready"?"09:00":""),status:statusVal,
     text:text,media:dataMediaOk(mediaEl.value.trim())?mediaEl.value.trim():safeUrl(mediaEl.value.trim()), /* Cycle 37 (904): link asal href shakl mein save hota hai, phone photo waisi hi */
     ...(carouselItems.length>1||keepDeviceMedia||editingPost?.media_items?.length
@@ -4061,6 +4081,10 @@ function copyYoutubeTitle(id){
   if(p?.youtube_title)copyText(p.youtube_title,"YouTube title copied.");
 }
 function copyManualComment(id){const p=posts.find(x=>x.id===id);if(p?.comment)copyText(p.comment,"First comment copied.");}
+function copyPersonalImageAlt(id){
+  const value=personalSingleImageAlt(posts.find(x=>x.id===id));
+  if(currentSection==="queue"&&value)copyText(value,"Image alt text copied. Paste it into the platform when posting manually.");
+}
 async function editPostResult(id){
   const p=posts.find(x=>x.id===id);if(!p)return toast("This post no longer exists.");
   const askNum=async(label,cur)=>{
@@ -9535,11 +9559,12 @@ function safeBackupDraft(value){
   if(!value||typeof value!=="object"||Array.isArray(value)||value.workspace||!resolvePlatform(value.platform))return null;
   const plain=(v,max)=>typeof v==="string"&&!hasBadChars(v)&&charCount(v)<=max?v:"";
   const account=val=>{const a=normHandle40(plain(val,120));return !a||linkLikeAccount(a)||badHandleShape(a)||invisibleHandle(a)||/^@+$/.test(a)?"":a;};
-  const media=safeUrl(value.media),cross=Array.isArray(value.cross)
+  const media=safeUrl(value.media),alt=primaryMediaAlt(value),cross=Array.isArray(value.cross)
     ?[...new Set(value.cross.map(resolvePlatform).filter(Boolean))]:[];
   return {text:plain(value.text,70000),platform:resolvePlatform(value.platform),account:account(value.account),
     date:normDate39(value.date),time:normTime(value.time),status:"draft",
     media:media.length<=500?media:"",mediaDropped:!!value.mediaDropped||/^data:/.test(String(value.media||"")),
+    ...(alt?{alt_texts:[alt]}:{}),
     ...(draftYoutubeTitle(value.youtube_title)?{youtube_title:draftYoutubeTitle(value.youtube_title)}:{}),
     comment:plain(value.comment,5000),variantX:plain(value.variantX,70000),variantLi:plain(value.variantLi,70000),
     variantLiPage:plain(value.variantLiPage,70000),
@@ -10272,10 +10297,23 @@ function previewPostTeamVideo(id){
   return previewTeamVideoAsset(item,()=>item.scope===personalSyncScope()&&!!workspaceRole(item.workspace)
     &&posts.some(row=>row.id===id&&row.server_id===p.server_id&&row.workspace_id===item.workspace&&row.team_video_asset_id===item.id&&row.status==="draft"));
 }
+let paintedPrimaryMedia="";
 function paintComposerMedia(value){
   if(!value) localMediaName="";
-  const local=/^data:/i.test(value),teamVideo=activeComposerTeamVideo();
+  const local=/^data:/i.test(value),teamVideo=activeComposerTeamVideo(),hasMedia=local||!!safeUrl(value)||!!teamVideo;
+  paintedPrimaryMedia=hasMedia?value.trim():"";
   const link=document.getElementById("p-media"),remove=document.getElementById("remove-media");
+  const altField=document.getElementById("composer-primary-alt-field");
+  if(altField){
+    const input=document.getElementById("cr-main-alt-text"),help=document.getElementById("composer-primary-alt-help");
+    const detached=!hasMedia&&draftMediaNeedsReattach&&!draftMediaRestorePending&&hasVisible(input.value);
+    altField.hidden=!hasMedia&&!detached;
+    input.readOnly=detached;
+    const message=detached
+      ?"Saved description for the missing image. Copy it for reference before choosing a file. A new attachment starts with blank alt text."
+      :"Describe the main image for people who can’t see it. Replacing it clears this description.";
+    if(help.textContent!==message)help.textContent=message;
+  }
   const picker=document.getElementById("p-media-file");
   if(picker){
     if(teamVideo)picker.disabled=true;
@@ -10309,6 +10347,7 @@ function removeComposerMedia(){
   mediaRevision++;localMediaName="";draftMediaNeedsReattach=false;composerTeamVideo=null;
   const link=document.getElementById("p-media");
   link.value="";
+  clearComposerPrimaryAlt();
   document.getElementById("p-media-file").value="";
   if(window.OmniComposerMedia)window.OmniComposerMedia.clear();
   clearChangedComposerFieldError("p-media","remove-media");
@@ -10326,7 +10365,7 @@ function loadMediaPreview(btn){
   btn.setAttribute("aria-disabled","true");
   status.textContent="Loading image preview…";
   const img=document.createElement("img");
-  img.alt="Post image preview";img.className="pv-img";img.referrerPolicy="no-referrer";
+  img.alt=btn.dataset.imageAlt||"Post image preview";img.className="pv-img";img.referrerPolicy="no-referrer";
   img.onload=()=>{
     btn.removeAttribute("aria-disabled");btn.textContent="Reload image preview";
     status.textContent="";box.classList.add("pv-media-loaded");box.prepend(img);
@@ -10472,6 +10511,12 @@ function pvPlatformSpec(plat,postType,chosenAccount,info,connNote){
   return {slug,isVertical,isStory,isReel,isCarousel,metaHtml,rightHtml,actionsHtml,railHtml,topBarHtml,bottomExtraHtml};
 }
 // Keep the live region mounted as the preview card is rerendered.
+const primaryAltField=document.createElement("div");
+primaryAltField.id="composer-primary-alt-field";
+primaryAltField.className="field";
+primaryAltField.hidden=true;
+primaryAltField.innerHTML='<label class="flabel" for="cr-main-alt-text">Primary media alt text</label><input id="cr-main-alt-text" type="text" maxlength="1000" aria-describedby="composer-primary-alt-help"><p class="hintline" id="composer-primary-alt-help">Describe the main image for people who can’t see it. Replacing it clears this description.</p>';
+document.getElementById("composer-media-field").after(primaryAltField);
 const youtubeTitleStatus=document.createElement("p");
 youtubeTitleStatus.id="pv-youtube-title-warning";
 youtubeTitleStatus.className="pv-title-warning pv-over";
@@ -10590,18 +10635,19 @@ function renderPreview(){
   const isBlobMedia=activeMedia&&/^blob:/i.test(activeMedia);
   const isImgMedia=activeMedia&&(/^data:image\//i.test(activeMedia)||(isBlobMedia&&slideState?.item?.kind!=="video"));
   const isVidMedia=activeMedia&&((/^data:video\//i.test(activeMedia)&&localMediaExtension(activeMedia))||(isBlobMedia&&slideState?.item?.kind==="video")||(/\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i.test(activeMedia)&&safeUrl(activeMedia).startsWith("https://")));
-  const isRemoteImg=activeMedia&&/\.(png|jpe?g|gif|webp|avif)(\?|#|$)/i.test(activeMedia)&&safeUrl(activeMedia).startsWith("https://");
+  const isRemoteImg=activeMedia&&knownHttpsImage(activeMedia);
+  const imageAlt=slideIdx===0?(composerPrimaryAltFields().alt_texts?.[0]||""):"";
   const mediaOverlay=isImgMedia?(
     slideTotal>1?`<span class="pv-carousel-pill" aria-hidden="true">${slideIdx+1}/${slideTotal}</span><span class="pv-carousel-nav"><button type="button" data-pv-slide-step="-1" aria-label="Previous slide">‹</button><button type="button" data-pv-slide-step="1" aria-label="Next slide">›</button></span><span class="pv-carousel-dots" aria-hidden="true">${Array.from({length:slideTotal},(_,i)=>`<i class="${i===slideIdx?"on":""}" data-pv-slide-dot="${i}"></i>`).join("")}</span>`:
     spec.slug==="youtube"&&!spec.isVertical?`<span class="pv-yt-badge" aria-hidden="true">${postType==="video"?"HD":"Video"}</span>`:
     spec.slug==="pinterest"?`<span class="pv-pin-badge" aria-hidden="true">Save</span>`:""
   ):"";
   const mediaHtml=!activeMedia?"":isImgMedia
-    ?`<div class="pv-media-box pv-media-asset"><img src="${esc(activeMedia)}" alt="Attached image preview" class="pv-img">${mediaOverlay}</div>` /* Cycle 15 (405): base64 ka poora text preview mein nahi chapta */
+    ?`<div class="pv-media-box pv-media-asset"><img src="${esc(activeMedia)}" alt="${esc(imageAlt||"Attached image preview")}" class="pv-img">${mediaOverlay}</div>` /* Cycle 15 (405): base64 ka poora text preview mein nahi chapta */
     :isVidMedia
     ?`<div class="pv-media-box pv-media-video"><video class="pv-img" controls preload="metadata" aria-label="Attached video preview" src="${esc(activeMedia)}"></video></div>`
     :isRemoteImg
-    ?`<div class="pv-media-box pv-media-remote"><button type="button" class="ghost pv-remote-btn" data-url="${esc(safeUrl(activeMedia))}" data-act="loadMediaPreview" data-ev="click" data-args='["$this"]'>Load image preview from its source</button></div>`
+    ?`<div class="pv-media-box pv-media-remote"><button type="button" class="ghost pv-remote-btn" data-url="${esc(safeUrl(activeMedia))}" data-image-alt="${esc(imageAlt)}" data-act="loadMediaPreview" data-ev="click" data-args='["$this"]'>Load image preview from its source</button></div>`
     :`<div class="pv-media-box pv-media-placeholder"><span class="pv-media-label">Photo / video</span><span class="pv-media-ref">${esc(/^data:/.test(activeMedia)?"File stored in this browser only":activeMedia)}</span></div>`;
   const captionInner=text?pvTags(visible)+(cut?`<span class="pv-cut" title="This section exceeds the character limit.">${pvTags(cut)}${previewOmitted?"…":""}</span>`:""):'<span class="placeholder">Write a caption to see the preview</span>';
   const cardCls=["pv-card","pv-native","pv-plat-"+spec.slug,spec.isVertical?"pv-vertical":"",spec.isStory?"pv-story":"",spec.isReel?"pv-reel":"",spec.isCarousel?"pv-carousel":"",isImgMedia?"pv-has-img":"",isVidMedia?"pv-has-vid":"",isRemoteImg?"pv-has-remote":"",media?"pv-has-media":"pv-no-media"].filter(Boolean).join(" ");
@@ -10642,8 +10688,13 @@ function renderBestTimes(){
 renderBestTimes();
 document.getElementById("pv-select").addEventListener("change",e=>{previewPlatform=e.target.value;renderPreview();});
 document.getElementById("p-type")?.addEventListener("change",renderPreview);
-["p-text","p-media","p-comment","p-date","p-time","p-variant-x","p-variant-li","p-variant-li-page"].forEach(id=>{
-  document.getElementById(id).addEventListener("input",renderPreview);
+["p-text","cr-main-alt-text","p-comment","p-date","p-time","p-variant-x","p-variant-li","p-variant-li-page"].forEach(id=>{
+  document.getElementById(id)?.addEventListener("input",renderPreview);
+});
+document.getElementById("p-media").addEventListener("input",event=>{
+  const value=event.target.value.trim();
+  if((paintedPrimaryMedia&&paintedPrimaryMedia!==value)||(draftMediaNeedsReattach&&safeUrl(value)))clearComposerPrimaryAlt();
+  renderPreview();
 });
 document.getElementById("p-platform").addEventListener("change",event=>{pickPlatform(event.target.value);paintComposerReview();});
 document.getElementById("p-variants-extra")?.addEventListener("input",e=>{
@@ -10767,6 +10818,7 @@ async function useMediaInComposer(url){
   const el=document.getElementById("p-media");
   if(el.value.trim()&&el.value.trim()!==url
     &&!(await askConfirm("The composer already has media. Replace it with this link?",{safeDefault:true})))return;
+  if((el.value.trim()||draftMediaNeedsReattach)&&el.value.trim()!==url)clearComposerPrimaryAlt();
   el.value=url;mediaRevision++;localMediaName="";draftMediaNeedsReattach=false;
   document.getElementById("p-media-file").value="";
   openSection("composer");clearChangedComposerFieldError("p-media","remove-media");renderPreview();saveComposerDraft();el.focus();
@@ -11262,9 +11314,12 @@ function paintDraftState(){
     ?"Draft saved at "+new Date(draftSavedAt).toLocaleTimeString("en",{hour:"numeric",minute:"2-digit"})+"."
     :"Draft restored from this device.")+mediaNote:"";
 }
-["p-text","p-media","p-comment","p-date","p-time","p-variant-x","p-variant-li","p-variant-li-page","p-recycle-until"]
-  .forEach(id=>document.getElementById(id).addEventListener("input",()=>{
-    if(id==="p-media"){localMediaName="";mediaRevision++;}
+["p-text","p-media","cr-main-alt-text","p-comment","p-date","p-time","p-variant-x","p-variant-li","p-variant-li-page","p-recycle-until"]
+  .forEach(id=>document.getElementById(id)?.addEventListener("input",()=>{
+    if(id==="p-media"){
+      localMediaName="";mediaRevision++;
+      if(!draftMediaNeedsReattach&&!document.getElementById(id).value.trim())clearComposerPrimaryAlt();
+    }
     saveComposerDraft();
   }));
 window.addEventListener("beforeunload",e=>{
@@ -13005,7 +13060,7 @@ function focusComposerReview(){
 }
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,copyYoutubeTitle,prioritizeLocalDraft,openNewPost,focusOutreachRecord,chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,previewPostTeamVideo,downloadQueueSlide,openHostedCarousel,discardComposerDraft,openSettings,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,useDeliveryActivityPost,recordUnpublishedAttempt,recordPublishedAttempt,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,openComposerUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndOpen,closeDialog,connectPlatform,emailPendingInvite,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,openShareView,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,copyYoutubeTitle,prioritizeLocalDraft,openNewPost,focusOutreachRecord,chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,previewPostTeamVideo,downloadQueueSlide,openHostedCarousel,discardComposerDraft,openSettings,focusComposerReview,copyManualComment,copyPersonalImageAlt,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,useDeliveryActivityPost,recordUnpublishedAttempt,recordPublishedAttempt,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,openComposerUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndOpen,closeDialog,connectPlatform,emailPendingInvite,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,openShareView,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta
@@ -13788,8 +13843,11 @@ async function applyWebsiteDraft(){
         return;
       }
       if(revision!==mediaRevision)return;
-      localMediaName=f.name;draftMediaNeedsReattach=false;
-      document.getElementById("p-media").value=value;
+      localMediaName=f.name;
+      const mediaInput=document.getElementById("p-media");
+      if((mediaInput.value||draftMediaNeedsReattach)&&mediaInput.value!==value)clearComposerPrimaryAlt();
+      draftMediaNeedsReattach=false;
+      mediaInput.value=value;
       if(window.OmniComposerMedia)window.OmniComposerMedia.syncSingle(value,f.name);
       clearChangedComposerFieldError("p-media","remove-media");
       renderPreview();saveComposerDraft();toast("Media attached: "+f.name);

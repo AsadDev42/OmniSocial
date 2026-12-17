@@ -1315,9 +1315,20 @@
     }
   }
 
-  function syncPrimaryMedia({requireSavedDraft = false, persistSlides = true} = {}) {
+  function primaryMediaKey(src = $("p-media")?.value || "", item = slides[0]) {
+    return src ? item?.assetId && item.src === src ? item.assetId : src.trim() : "";
+  }
+
+  function previousDraftPrimaryMedia(){
+    return primaryMediaKey()||(draftMediaNeedsReattach?"unrestored-media":"");
+  }
+
+  function syncPrimaryMedia({requireSavedDraft = false, persistSlides = true, previousPrimary = ""} = {}) {
     const mediaInput = $("p-media");
     if (!mediaInput) return;
+    if (previousPrimary && previousPrimary !== primaryMediaKey(slides[0]?.src || "")) {
+      clearComposerPrimaryAlt();
+    }
     if (slides.length) {
       if (activeIdx >= slides.length) activeIdx = slides.length - 1;
       if (activeIdx < 0) activeIdx = 0;
@@ -1368,6 +1379,7 @@
       // Let an already-saved draft finish restoring before capturing its media.
       await window.OmniComposerMedia.draftReady;
       const prior = slides, priorItems = slides.slice(), original = media.value;
+      const previousPrimary = previousDraftPrimaryMedia();
       const stillCurrent = () => {
         try {
           return editing === editId && workspace === ($("p-workspace")?.value || "")
@@ -1418,7 +1430,7 @@
       slides = next;
       activeIdx = index;
       installed = true;
-      syncPrimaryMedia({persistSlides: !personalDraft});
+      syncPrimaryMedia({persistSlides: !personalDraft, previousPrimary});
     } catch {
       failure = installed
         ? "The attachment was added, but the preview could not refresh. Keep this draft open and review it before saving."
@@ -1610,11 +1622,12 @@
       }
       const attached = resolved.map(({item, blob}) => ({...item, id:uid(), thumbSrc:item.src,
         blobUrl:registerObjectUrl(item.assetId, blob)}));
+      const previousPrimary = previousDraftPrimaryMedia();
       draftRestoreGeneration++;
       slides = attached;
       activeIdx = 0;
       $("p-type").value = "carousel";
-      const persisted = syncPrimaryMedia({requireSavedDraft:true});
+      const persisted = syncPrimaryMedia({requireSavedDraft:true,previousPrimary});
       libraryCarouselSelection.clear();
       stop("");
       openSection("composer");
@@ -2415,21 +2428,23 @@
         const i = Number(iStr);
         const j = i + Number(dStr);
         if (j >= 0 && j < slides.length) {
+          const previousPrimary = previousDraftPrimaryMedia();
           const tmp = slides[i];
           slides[i] = slides[j];
           slides[j] = tmp;
           activeIdx = j;
-          syncPrimaryMedia();
+          syncPrimaryMedia({previousPrimary});
         }
         return;
       }
       const del = e.target.closest("[data-slide-del]");
       if (del) {
         const i = Number(del.dataset.slideDel);
+        const previousPrimary = previousDraftPrimaryMedia();
         slides.splice(i, 1);
         if (activeIdx >= slides.length) activeIdx = Math.max(0, slides.length - 1);
         if (!slides.length && $("p-media")) $("p-media").value = "";
-        syncPrimaryMedia();
+        syncPrimaryMedia({previousPrimary});
       }
     });
 
@@ -2485,6 +2500,7 @@
             kind:kindOf(src), mime:"", size:0, storage:""});
         }
         next.push(slide);
+        const previousPrimary = previousDraftPrimaryMedia();
         draftRestoreGeneration++;
         slides = next;
         activeIdx = slides.length - 1;
@@ -2493,7 +2509,7 @@
         } else {
           notify(addBtn ? "Added slide from your library" : "Attached from your library");
         }
-        const persisted = await syncPrimaryMedia({requireSavedDraft:true});
+        const persisted = await syncPrimaryMedia({requireSavedDraft:true,previousPrimary});
         if (checkPersonal && persisted !== true && active() && slides === next) {
           notify("The attachment could not be saved. Keep this tab open until you add the draft to Queue.");
         }
@@ -2986,9 +3002,10 @@
             return;
           }
           if (waitForDeviceAttachment() || (typeof editId !== "undefined" && editId) || $("p-workspace")?.value) return;
+          const previousPrimary = previousDraftPrimaryMedia();
           slides = [slide];
           activeIdx = 0;
-          syncPrimaryMedia();
+          syncPrimaryMedia({previousPrimary});
           if (typeof openSection === "function") openSection("composer");
           notify("Attached in Compose");
         } finally {
