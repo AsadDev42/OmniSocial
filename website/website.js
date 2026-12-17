@@ -131,27 +131,32 @@ if(trySelect){
       btn.setAttribute("aria-pressed",String(btn.dataset.pickPlatform===pvPlatform));
     });
   }
-  stripPicks.forEach(function(btn){
-    btn.addEventListener("click",function(){
-      var target=btn.dataset.pickPlatform;
-      if(!POST_PLATFORMS.some(function(p){return p.name===target;}))return;
-      trySelect.value=target;
-      pvPlatform=target;
-      renderTry();
-      syncStrip();
+  function selectTryPlatform(target, focusEditor){
+    if(!POST_PLATFORMS.some(function(p){return p.name===target;}))return false;
+    trySelect.value=target;
+    pvPlatform=target;
+    renderTry();
+    syncStrip();
+    if(focusEditor){
       trySelect.focus({preventScroll:true});
       trySelect.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"});
-    });
+    }
+    return true;
+  }
+  stripPicks.forEach(function(btn){
+    btn.addEventListener("click",function(){selectTryPlatform(btn.dataset.pickPlatform,true);});
   });
   document.querySelectorAll("[data-try-platform]").forEach(function(btn){
-    btn.addEventListener("click",function(){
-      var target=btn.dataset.tryPlatform;
-      if(!POST_PLATFORMS.some(function(p){return p.name===target;}))return;
-      trySelect.value=target;
-      pvPlatform=target;
-      renderTry();
-      syncStrip();
-    });
+    btn.addEventListener("click",function(){selectTryPlatform(btn.dataset.tryPlatform,false);});
+  });
+  // The 3D spotlight's feed preview is the same editor, not a new draft.
+  // Keep the native URL for modified clicks, context menus and app links.
+  var stageLink=document.getElementById("studio-3d-cta");
+  if(stageLink)stageLink.addEventListener("click",function(event){
+    if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+    var target=new URL(stageLink.href),home=new URL("./",location.href);
+    if(target.origin!==home.origin||target.pathname!==home.pathname||target.hash!=="#try-form")return;
+    if(selectTryPlatform(target.searchParams.get("preview"),true))event.preventDefault();
   });
   trySelect.addEventListener("change",function(){pvPlatform=trySelect.value;renderTry();syncStrip();});
   // Browser history may restore the form after initialization.

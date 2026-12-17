@@ -34,10 +34,11 @@ const server = app.listen(0, "127.0.0.1", () => console.log(server.address().por
 """
 
 
-def exercise(browser, origin, width):
+def exercise(browser, origin, width, scheme):
     prefix = "/whatsapp-automation-tool/"
-    context = browser.new_context(viewport={"width": width, "height": 850}, color_scheme="dark",
+    context = browser.new_context(viewport={"width": width, "height": 850}, color_scheme=scheme,
                                   is_mobile=width < 400, has_touch=width < 400)
+    icon_path = prefix + ("omnisocial-icon-dark.svg" if scheme == "dark" else "omnisocial-icon.svg")
     page = context.new_page()
     errors, external, writes = [], [], []
 
@@ -69,13 +70,14 @@ def exercise(browser, origin, width):
         expect(mark).to_have_attribute("alt", "")
         expect(mark).to_have_attribute("src", prefix + "omnisocial-icon.svg")
         expect(mark).to_have_js_property("naturalWidth", 90)
+        expect(mark).to_have_js_property("currentSrc", origin + icon_path)
         box = mark.bounding_box()
         assert box and box["x"] >= 0 and box["x"] + box["width"] <= width
         assert box["width"] == box["height"] == 28
 
         icons = [
             (page.locator('link[rel="icon"]').get_attribute("href"), ROOT / "favicon.svg"),
-            (mark.get_attribute("src"), ROOT / "brand/icon-dark.svg"),
+            (icon_path, ROOT / f"brand/icon-{scheme}.svg"),
         ]
         for href, approved in icons:
             assert href and href.startswith(prefix)
@@ -98,6 +100,7 @@ def exercise(browser, origin, width):
         sidebar_mark = page.locator(".sidebar .brand-mark img")
         expect(sidebar_mark).to_have_attribute("src", prefix + "omnisocial-icon.svg")
         if width >= 820:
+            expect(sidebar_mark).to_have_js_property("currentSrc", origin + icon_path)
             expect(sidebar_mark).to_be_visible()
             expect(sidebar_mark).to_have_js_property("naturalWidth", 90)
         else:
@@ -130,8 +133,9 @@ if __name__ == "__main__":
                 )
                 try:
                     for width in (320, 1440):
-                        exercise(browser, origin, width)
-                        print(f"Companion identity and navigation passed at {width}px")
+                        for scheme in ("light", "dark"):
+                            exercise(browser, origin, width, scheme)
+                            print(f"Companion identity and navigation passed at {width}px ({scheme})", flush=True)
                 finally:
                     browser.close()
         finally:

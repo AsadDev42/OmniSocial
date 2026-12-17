@@ -36,9 +36,10 @@ interface SidebarProps {
 
 export function BrandMark() {
   return (
-    <span className="brand-mark">
+    <picture className="brand-mark">
+      <source media="(prefers-color-scheme: dark)" srcSet={`${import.meta.env.BASE_URL}omnisocial-icon-dark.svg`} />
       <img src={`${import.meta.env.BASE_URL}omnisocial-icon.svg`} width={28} height={28} alt="" />
-    </span>
+    </picture>
   );
 }
 

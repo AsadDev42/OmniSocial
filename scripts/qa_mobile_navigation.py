@@ -39,6 +39,10 @@ with sync_playwright() as pw:
    assert measures()['page']==w, (w,s,measures())
    if s=='whatsapp':
     assert not wa, 'A fresh visit must not probe the companion'
+    expect(l('#wa-url')).to_be_hidden()
+    hit(l('#wa-companion > summary'))
+    expect(l('#wa-url')).to_be_visible()
+    assert not wa, 'Opening setup must not probe the companion'
     hit(l('[data-act=checkWhatsApp]'))
     expect(l('#wa-status')).to_contain_text('Service unavailable')
     assert wa==['/ready'],wa
@@ -83,6 +87,8 @@ with sync_playwright() as pw:
   assert not external,external
   if mobile:
    p.set_viewport_size({'width':w,'height':620});p.goto(URL+'#whatsapp');section('whatsapp')
+   if not l('#wa-url').is_visible():hit(l('#wa-companion > summary'))
+   expect(l('#wa-url')).to_be_visible()
    assert l('[data-act=saveWhatsAppUrl]').evaluate("""e=>{e.scrollIntoView({block:'end',behavior:'instant'});const r=e.getBoundingClientRect();
       return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===e;}""")
   print(w,'PASS Back/Forward, active state, More dismissal, Settings deep link reload, exact search, compact/centered shell, small-screen touch targets',flush=True)

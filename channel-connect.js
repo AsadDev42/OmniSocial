@@ -4111,6 +4111,7 @@
   let liveAnalyticsScope = null;
   let liveAnalyticsRequest = 0;
   let liveAnalyticsSync = null;
+  let liveAnalyticsSyncChoice = null;
   let githubRepos = [];
   let githubTrendById = new Map();
 
@@ -4161,6 +4162,7 @@
     liveAnalyticsLoading = false;
     liveAnalyticsError = "";
     liveAnalyticsSync = null;
+    liveAnalyticsSyncChoice = null;
     githubRepos = [];
     githubTrendById.clear();
     return true;
@@ -4201,6 +4203,10 @@
   }
 
   const GROWTH_CSV_METRICS = ["followers","impressions","reach","engagements","profile_views","clicks","posts_count"];
+  const analyticsSyncChannels = scope => (hooks?.getConnections?.() || []).filter(c => c
+    && c.workspace_id === scope.workspace && c.status === "connected" && !c.disabled
+    && Number.isSafeInteger(c.id) && c.id > 0);
+  const analyticsSyncChoice = c => JSON.stringify([c.id,c.platform,c.handle,c.provider,c.connected_at]);
   function workspaceCsvData(summary, scope, period) {
     if (!scope || summary?.workspace_id !== scope.workspace || summary.period !== period
         || !Array.isArray(summary.channelSplits)) return null;
@@ -4228,6 +4234,8 @@
   function renderLiveAnalyticsPanel() {
     const panel = ensureLiveAnalyticsPanel();
     if (!panel) return;
+    const scope = analyticsScope();
+    resetLiveAnalyticsScope(scope);
     const frag = document.createDocumentFragment();
 
     const head = el("div", "dc-head");
@@ -4252,7 +4260,6 @@
       });
       headActs.appendChild(chip);
     }
-    const scope = analyticsScope();
     if (scope) {
       const refBtn = el("button", "ghost small", liveAnalyticsLoading ? "Loading..." : "Reload saved workspace metrics");
       refBtn.type = "button";
@@ -4330,25 +4337,41 @@
     frag.appendChild(kpiGrid);
 
     // Taking a snapshot is distinct from reloading the saved workspace report.
-    const syncConns = (hooks?.getConnections?.() || []).filter(c => c && c.workspace_id === scope.workspace
-      && c.status === "connected" && !c.disabled && Number.isSafeInteger(c.id) && c.id > 0);
+    const syncConns = analyticsSyncChannels(scope);
     if (hooks?.canSyncAnalytics?.() && syncConns.length) {
       const syncRow = el("div", "cr-inline-combo");
       const syncSel = el("select");
       syncSel.setAttribute("aria-label", "Select connected channel to sync live metrics");
-      if (liveAnalyticsSync) syncSel.disabled = true;
+      syncSel.disabled = Boolean(liveAnalyticsSync);
+      // Bind the choice to the active scope. A removed or replaced channel must not default
+      // to the first remaining account after the panel is rebuilt.
+      if (liveAnalyticsSyncChoice === null && syncConns.length === 1)
+        liveAnalyticsSyncChoice = analyticsSyncChoice(syncConns[0]);
+      const picked = syncConns.find(c => analyticsSyncChoice(c) === liveAnalyticsSyncChoice);
+      if (syncConns.length > 1 || !picked) {
+        const placeholder = new Option("Choose a channel", "");
+        placeholder.disabled = true;
+        syncSel.appendChild(placeholder);
+      }
       for (const c of syncConns) {
         syncSel.appendChild(new Option(`${c.platform} (${c.handle || "#" + c.id})`, String(c.id)));
       }
+      syncSel.value = picked ? String(picked.id) : "";
       const syncBtn = el("button", "ghost small", "Sync channel now");
       syncBtn.type = "button";
-      syncBtn.disabled = Boolean(liveAnalyticsSync);
+      syncBtn.disabled = !picked || Boolean(liveAnalyticsSync);
+      syncSel.addEventListener("change", () => {
+        if (liveAnalyticsSync || !sameAnalyticsScope(scope,analyticsScope())) return;
+        const choice = syncConns.find(c => String(c.id) === syncSel.value);
+        syncBtn.disabled = !choice;
+        if (!choice) return;
+        liveAnalyticsSyncChoice = analyticsSyncChoice(choice);
+      });
       syncBtn.addEventListener("click", async () => {
         if (liveAnalyticsSync || !sameAnalyticsScope(scope,analyticsScope()) || !hooks?.canSyncAnalytics?.()) return;
         const id = Number(syncSel.value);
-        const exact = (hooks?.getConnections?.() || []).some(c=>c?.id === id && c.workspace_id === scope.workspace
-          && c.status === "connected" && !c.disabled);
-        if (!exact) return;
+        const exact = analyticsSyncChannels(scope).find(c=>c.id === id && analyticsSyncChoice(c) === liveAnalyticsSyncChoice);
+        if (!exact) { renderLiveAnalyticsPanel(); return; }
         const sync = { scope, id, period:liveAnalyticsPeriod };
         liveAnalyticsSync = sync;
         syncBtn.disabled = syncSel.disabled = true;

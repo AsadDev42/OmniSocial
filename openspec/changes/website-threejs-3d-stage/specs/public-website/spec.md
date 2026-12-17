@@ -18,3 +18,8 @@ The public homepage (`website/index.html`) SHALL render an interactive Three.js 
 #### Scenario: Detail pages remain isolated from homepage 3D runtime
 - **WHEN** a visitor navigates to any of the nine detail website pages (`features.html` through `faq.html`)
 - **THEN** no homepage Three.js script or 3D canvas is mounted on those pages
+
+#### Scenario: A spotlight preview preserves an in-progress homepage draft
+- **WHEN** a visitor activates the selected feed channel's 3D spotlight preview in the current tab
+- **THEN** the existing editor switches to that channel and focuses its platform selector without navigating, adding history, or replacing the caption, media URL, or first comment
+- **AND** opening the link in a new tab keeps the native URL, and WhatsApp still opens its separate messaging workspace

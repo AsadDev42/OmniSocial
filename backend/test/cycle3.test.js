@@ -187,15 +187,20 @@ test('Cycle3 71/72: MCP tools (workspaces/connections/members), accounts connect
                 VALUES (1, 1, 'bulkpublish', 'Instagram', '@pixel_2tech', 'connected')`).run();
   seed.close();
 
-  const runMcp = (env, lines) => new Promise((resolve) => {
+  const runMcp = (env, lines) => new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [path.join(__dirname, '..', 'mcp-server.js')],
       { env: { ...process.env, DATABASE_PATH: dbPath, ...env }, stdio: ['pipe', 'pipe', 'pipe'] });
     let out = ''; let err = '';
     child.stdout.on('data', (d) => { out += d; });
     child.stderr.on('data', (d) => { err += d; });
-    child.on('close', (code) => resolve({ code, out, err }));
+    const deadline = setTimeout(() => {
+      child.kill();
+      reject(new Error('MCP fixture did not finish within 12 seconds.'));
+    }, 12000);
+    child.on('error', error => { clearTimeout(deadline); reject(error); });
+    child.on('close', code => { clearTimeout(deadline); resolve({ code, out, err }); });
+    child.stdin.on('error', error => { if (error.code !== 'EPIPE') reject(error); });
     child.stdin.end(lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
-    setTimeout(() => child.kill(), 5000);
   });
 
   const bad = await runMcp({ OMNI_USER_ID: '99' }, [{ jsonrpc: '2.0', id: 1, method: 'tools/list' }]);
@@ -214,7 +219,9 @@ test('Cycle3 71/72: MCP tools (workspaces/connections/members), accounts connect
     callTool(8, 'add_outreach', { brand: '@dupbrand' }),
     callTool(9, 'add_outreach', { brand: '@DupBrand' }),
   ]);
+  assert.equal(r.code, 0, r.err || 'The fixture MCP process exited before replying.');
   const msgs = r.out.trim().split('\n').map((l) => JSON.parse(l));
+  assert.deepEqual(msgs.map(message => message.id), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
   const toolNames = msgs[0].result.tools.map((t) => t.name);
   for (const n of ['list_workspaces', 'list_connections', 'list_team_members']) assert.ok(toolNames.includes(n), n);
   const text = (i) => msgs[i].result.content[0].text;

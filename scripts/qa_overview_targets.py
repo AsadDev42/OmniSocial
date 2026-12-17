@@ -75,15 +75,20 @@ with sync_playwright() as pw:
         p.reload()
         expect(goal).to_have_value("5")
         expect(p.locator("#streak-progress")).to_have_attribute("max", "5")
-        expect(rows).to_have_count(7)
+        # The catalog expanded after this test was written. Compare the exact
+        # visible rows to the current Composer catalog instead of a stale count.
+        platforms = p.locator("#p-platform option").all_text_contents()
+        assert len(platforms) > 7 and len(platforms) == len(set(platforms)), platforms
+        expect(rows.locator("span")).to_have_text(platforms[:7])
+        expect(toggle).to_have_text(f"Show {len(platforms) - 7} more platforms")
         activate(toggle)
-        expect(rows).to_have_count(19)
+        expect(rows.locator("span")).to_have_text(platforms)
         expect(toggle).to_have_text("Show fewer")
         check()
         activate(toggle)
-        expect(rows).to_have_count(7)
+        expect(rows.locator("span")).to_have_text(platforms[:7])
         check()
         assert not errors, errors
-        print(width, "touch" if touch else "keyboard", heights, "goal persisted; 7 → 19 → 7; no overflow", flush=True)
+        print(width, "touch" if touch else "keyboard", heights, f"goal persisted; 7 → {len(platforms)} → 7; no overflow", flush=True)
         context.close()
     browser.close()
