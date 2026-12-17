@@ -190,7 +190,16 @@ function createLiveAnalyticsRouter(db, deps = {}) {
     if (!connectionId) {
       return res.status(400).json({ ok: false, error: 'Channel connection id must be a positive integer.' });
     }
+    const verifyActor = () => {
+      const user = db.prepare('SELECT token_version FROM users WHERE id=?').get(req.userId);
+      const member = db.prepare("SELECT role FROM workspace_members WHERE workspace_id=? AND user_id=? AND status='active'").get(ctx.ws.id, req.userId);
+      if (!user || (Number.isInteger(req.tokenVersion) && req.tokenVersion !== user.token_version)
+          || !['editor','admin','owner'].includes(member?.role)) {
+        throw Object.assign(new Error('Workspace access changed; no channel metrics were saved for this request.'), { status:403, code:'ANALYTICS_ACCESS_CHANGED' });
+      }
+    };
     try {
+      verifyActor();
       const body = isPlainObject(req.body) ? req.body : {};
       const periodParam = body.period !== undefined ? body.period : (req.query.period ?? 30);
       const result = await syncChannelAnalytics(db, ctx.ws.id, connectionId, {
@@ -201,8 +210,10 @@ function createLiveAnalyticsRouter(db, deps = {}) {
         fetchImpl,
         lookupImpl,
         now: getNow(),
+        verifyActor,
       });
-      return res.json(result);
+      verifyActor();
+      return res.json({ ...result, workspace_id: ctx.ws.id });
     } catch (err) {
       return sendRouteError(res, err);
     }

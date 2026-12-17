@@ -1085,6 +1085,8 @@ function createApp(db, options = {}) {
         [/^\/api\/auth\/export$/, ['GET']],
         [/^\/api\/analytics\/(?:summary|export\.(?:csv|md|pptx|xlsx))$/, ['GET']],
         [/^\/api\/analytics\/refresh$/, ['POST']],
+        [/^\/api\/analytics\/(?:live\/channels|github\/repos)$/, ['GET']],
+        [/^\/api\/analytics\/live\/channels\/[1-9]\d{0,9}\/sync$/, ['POST']],
         [/^\/api\/comments\/youtube$/, ['GET']],
         [/^\/api\/(?:posts|accounts|outreach|analytics|library|inbox|bio-links)$/, ['GET', 'POST']],
         [/^\/api\/outreach\/opt-outs$/, ['GET', 'POST']],

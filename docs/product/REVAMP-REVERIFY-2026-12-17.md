@@ -113,7 +113,7 @@ These are the changed or overly broad rows from slots 08–10; the catalog cross
 | 19 WhatsApp automation | Partial | Real rule runner, approved test deployment and independently verified consent/takeover/receipt. |
 | 20 Connected DMs | Partial; defects reproduced | Instagram OAuth CORS and refresh, safe exact Inbox UI, native mode selection, sends and actual provider. |
 | 21 Comments/reviews | Partial | Native Instagram owned-post comments verified locally; default-off server capability. Live provider consent, other networks, moderation and replies remain open. Manual/YouTube unchanged. |
-| 22 Live analytics | Open | Workspace/account parity between refresh, results and exports; real metric source. |
+| 22 Live analytics | Partial | Workspace/account parity between refresh, results and exports; real metric source. |
 | 23 Reports and growth | Open | Per-network cross-account reports, dated comparator evidence, missing vs zero, read-only ads. |
 | 24 Compose and media | Open | Each native format through draft/reopen/approval/transport with exact attachments. |
 | 25 Scheduler and recovery | Open | Ordered thread delivery, lease/receipt/recovery, role checks and no automatic resend. |
@@ -160,3 +160,5 @@ r222 also adds read-only Inbox access for a separately authorized Facebook-linke
 
 
 r223 adds a read-only Comments view to the existing connected Inbox. One authorized native Instagram account can open its own verified post and read top-level comments, page on request and return to the same post. This server capability defaults off, and default manager starts do not request Manage Comments unless selected. Existing explicit scope configuration and reconnect grants are preserved. Manual comments, YouTube and Facebook-linked Instagram keep their separate roles. No real Meta account or customer data was used; no connected replies, moderation, broader reviews or launch claim.
+
+r224 repairs workspace Analytics in chunk 22. The browser now uses the selected workspace for both the channel summary and the sync request, discards late data after switching, and leaves the Personal source separate. Hosted-origin preflights are limited to the exact Analytics endpoints. The local provider fixture records the selected team's snapshot without changing Personal, and rejects an actor or channel that changes while reading provider data; an empty response is not a successful sync. Real hosted analytics and broader provider coverage still need verification.

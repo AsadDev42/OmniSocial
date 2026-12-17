@@ -1298,6 +1298,7 @@ async function syncChannelAnalytics(db, workspaceId, connectionId, {
   fetchImpl = null,
   lookupImpl = null,
   now = new Date(),
+  verifyActor = () => {},
 } = {}) {
   const validPeriod = parsePeriod(period, 30);
   if (!validPeriod) {
@@ -1330,18 +1331,18 @@ async function syncChannelAnalytics(db, workspaceId, connectionId, {
     };
   }
 
-  if (conn.status !== 'connected') {
+  if (conn.status !== 'connected' || conn.disabled) {
     return {
       ok: true,
       synced: false,
-      status: 'not_connected',
+      status: conn.disabled ? 'disabled' : 'not_connected',
       connection_id: conn.id,
       platform,
       account_handle: conn.handle || '',
       connection_status: conn.status,
       snapshots_saved: 0,
       snapshots: [],
-      boundary_reason: `Channel connection is "${conn.status}". Reconnect OAuth to sync live analytics.`,
+      boundary_reason: conn.disabled ? "This channel connection is disabled." : `Channel connection is "${conn.status}". Reconnect OAuth to sync live analytics.`,
     };
   }
 
@@ -1468,6 +1469,12 @@ async function syncChannelAnalytics(db, workspaceId, connectionId, {
     }
   }
 
+  verifyActor();
+  const current = db.prepare('SELECT * FROM social_connections WHERE workspace_id=? AND id=?').get(workspaceId, conn.id);
+  const identityFields = ['provider','platform','handle','external_account_id','access_token_enc','token_expires_at','scopes','connected_by','status','disabled','extra_settings'];
+  if (!current || identityFields.some(key => current[key] !== conn[key])) {
+    throw Object.assign(new Error('This channel changed while syncing. No new metrics were saved.'), { status:409, code:'ANALYTICS_CONNECTION_CHANGED' });
+  }
   const enriched = rawSnapshots.map((item) => ({
     ...item,
     platform,
@@ -1482,8 +1489,8 @@ async function syncChannelAnalytics(db, workspaceId, connectionId, {
 
   return {
     ok: true,
-    synced: true,
-    status: 'synced',
+    synced: saved.length > 0,
+    status: saved.length ? 'synced' : 'no_snapshots',
     connection_id: conn.id,
     platform,
     account_handle: conn.handle || '',

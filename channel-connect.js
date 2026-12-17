@@ -4108,6 +4108,9 @@
   let liveChannelSummary = null;
   let liveAnalyticsLoading = false;
   let liveAnalyticsError = "";
+  let liveAnalyticsScope = null;
+  let liveAnalyticsRequest = 0;
+  let liveAnalyticsSync = null;
   let githubRepos = [];
   let githubTrendById = new Map();
 
@@ -4139,27 +4142,61 @@
     };
   }
 
+  function analyticsScope() {
+    const server = hooks?.getBackend?.();
+    const workspace = Number(activeWorkspaceId());
+    return Number.isSafeInteger(workspace) && workspace > 0 && server?.url && server?.token
+      ? { workspace, url:server.url, token:server.token } : null;
+  }
+
+  function sameAnalyticsScope(a, b) {
+    return a === b || Boolean(a && b && a.workspace === b.workspace && a.url === b.url && a.token === b.token);
+  }
+
+  function resetLiveAnalyticsScope(scope) {
+    if (sameAnalyticsScope(scope,liveAnalyticsScope)) return false;
+    liveAnalyticsScope = scope;
+    liveAnalyticsRequest++;
+    liveChannelSummary = null;
+    liveAnalyticsLoading = false;
+    liveAnalyticsError = "";
+    liveAnalyticsSync = null;
+    githubRepos = [];
+    githubTrendById.clear();
+    return true;
+  }
+
+  function onAnalyticsContextChanged() {
+    if (resetLiveAnalyticsScope(analyticsScope())) renderLiveAnalyticsPanel();
+  }
+
   async function loadLiveAnalyticsAndGithub() {
-    if (!isSignedIn() || !hooks?.beFetch) {
-      liveChannelSummary = null;
-      githubRepos = [];
+    const scope = analyticsScope();
+    resetLiveAnalyticsScope(scope);
+    if (!scope || !hooks?.beFetch) {
       renderLiveAnalyticsPanel();
       return;
     }
+    const request = ++liveAnalyticsRequest;
+    const period = liveAnalyticsPeriod;
+    const params = new URLSearchParams({workspace_id:String(scope.workspace),period:String(period)});
     liveAnalyticsLoading = true;
     liveAnalyticsError = "";
     renderLiveAnalyticsPanel();
     const [chRes, ghRes] = await Promise.allSettled([
-      hooks.beFetch("/api/analytics/live/channels" + wsQueryString({ period: liveAnalyticsPeriod })),
-      hooks.beFetch("/api/analytics/github/repos" + wsQueryString()),
+      hooks.beFetch("/api/analytics/live/channels?" + params, {quietRead:true}),
+      hooks.beFetch("/api/analytics/github/repos?workspace_id=" + scope.workspace, {quietRead:true}),
     ]);
+    if (request !== liveAnalyticsRequest || !sameAnalyticsScope(scope, analyticsScope())) return;
     liveAnalyticsLoading = false;
-    if (chRes.status === "fulfilled" && chRes.value) {
+    if (chRes.status === "fulfilled" && chRes.value?.workspace_id === scope.workspace && chRes.value?.period === period) {
       liveChannelSummary = chRes.value;
-    } else if (chRes.status === "rejected") {
-      liveAnalyticsError = chRes.reason?.message || "Could not load live channel analytics.";
+    } else {
+      liveChannelSummary = null;
+      liveAnalyticsError = "Could not load channel analytics for this workspace.";
     }
-    githubRepos = ghRes.status === "fulfilled" && Array.isArray(ghRes.value?.repos) ? ghRes.value.repos : [];
+    githubRepos = ghRes.status === "fulfilled" && ghRes.value?.workspace_id === scope.workspace && Array.isArray(ghRes.value.repos)
+      ? ghRes.value.repos : [];
     renderLiveAnalyticsPanel();
   }
 
@@ -4170,12 +4207,12 @@
 
     const head = el("div", "dc-head");
     const titleWrap = el("div");
-    const h2 = el("h2", "", "Live Channel Analytics & GitHub Stars (PZ-106 – PZ-108)");
+    const h2 = el("h2", "", "Workspace channel analytics");
     h2.id = "la-panel-title";
     const sub = el(
       "p",
       "sub",
-      "Server-synced account performance (7/30/90d) with merged shortlink clicks and public GitHub repository star/fork velocity. Unconnected metrics always show — (never fake zeroes)."
+      "Saved performance for this workspace. Load its latest records or sync one connected channel. Personal records stay separate."
     );
     titleWrap.append(h2, sub);
 
@@ -4190,8 +4227,9 @@
       });
       headActs.appendChild(chip);
     }
-    if (isSignedIn()) {
-      const refBtn = el("button", "ghost small", liveAnalyticsLoading ? "Loading..." : "Refresh live metrics");
+    const scope = analyticsScope();
+    if (scope) {
+      const refBtn = el("button", "ghost small", liveAnalyticsLoading ? "Loading..." : "Reload saved workspace metrics");
       refBtn.type = "button";
       refBtn.disabled = liveAnalyticsLoading;
       refBtn.addEventListener("click", () => void loadLiveAnalyticsAndGithub());
@@ -4209,6 +4247,12 @@
       btn.addEventListener("click", () => hooks?.openSettings?.(true));
       notice.append(msg, btn);
       frag.appendChild(notice);
+      panel.replaceChildren(frag);
+      return;
+    }
+
+    if (!scope) {
+      frag.append(el("p","hintline","Select a workspace to load channel analytics."));
       panel.replaceChildren(frag);
       return;
     }
@@ -4243,30 +4287,48 @@
     }
     frag.appendChild(kpiGrid);
 
-    // Channel Sync trigger bar
-    const syncConns = (hooks?.getConnections?.() || []).filter((c) => c && c.status === "connected");
-    if (syncConns.length) {
+    // Taking a snapshot is distinct from reloading the saved workspace report.
+    const syncConns = (hooks?.getConnections?.() || []).filter(c => c && c.workspace_id === scope.workspace
+      && c.status === "connected" && !c.disabled && Number.isSafeInteger(c.id) && c.id > 0);
+    if (hooks?.canSyncAnalytics?.() && syncConns.length) {
       const syncRow = el("div", "cr-inline-combo");
       const syncSel = el("select");
       syncSel.setAttribute("aria-label", "Select connected channel to sync live metrics");
+      if (liveAnalyticsSync) syncSel.disabled = true;
       for (const c of syncConns) {
         syncSel.appendChild(new Option(`${c.platform} (${c.handle || "#" + c.id})`, String(c.id)));
       }
       const syncBtn = el("button", "ghost small", "Sync channel now");
       syncBtn.type = "button";
+      syncBtn.disabled = Boolean(liveAnalyticsSync);
       syncBtn.addEventListener("click", async () => {
-        syncBtn.disabled = true;
+        if (liveAnalyticsSync || !sameAnalyticsScope(scope,analyticsScope()) || !hooks?.canSyncAnalytics?.()) return;
+        const id = Number(syncSel.value);
+        const exact = (hooks?.getConnections?.() || []).some(c=>c?.id === id && c.workspace_id === scope.workspace
+          && c.status === "connected" && !c.disabled);
+        if (!exact) return;
+        const sync = { scope, id, period:liveAnalyticsPeriod };
+        liveAnalyticsSync = sync;
+        syncBtn.disabled = syncSel.disabled = true;
+        const current = () => liveAnalyticsSync === sync && sameAnalyticsScope(scope,analyticsScope());
         try {
-          const res = await hooks.beFetch("/api/analytics/live/channels/" + encodeURIComponent(syncSel.value) + "/sync", {
-            method: "POST",
-            body: JSON.stringify({ period: liveAnalyticsPeriod }),
+          const res = await hooks.beFetch("/api/analytics/live/channels/" + id + "/sync", {
+            method:"POST", body:JSON.stringify({workspace_id:scope.workspace, period:sync.period}),
           });
-          hooks.toast?.(res?.message || (res?.ok ? "Live channel metrics synced." : "Channel sync returned status: " + (res?.status || "unavailable")));
-          await loadLiveAnalyticsAndGithub();
+          if (!current()) return;
+          if (res?.workspace_id !== sync.scope.workspace || res.connection_id !== sync.id)
+            throw Error("Sync did not confirm the selected workspace and channel.");
+          if (res.synced === true && Number.isInteger(res.snapshots_saved) && res.snapshots_saved > 0) {
+            hooks.toast?.(res.snapshots_saved === 1 ? "Saved one workspace analytics record."
+              : "Saved " + res.snapshots_saved + " workspace analytics records.");
+            await loadLiveAnalyticsAndGithub();
+          } else {
+            hooks.toast?.("No new workspace analytics records were confirmed.");
+          }
         } catch (err) {
-          hooks.toast?.("Sync failed: " + (err?.message || "Server error."));
+          if (current()) hooks.toast?.(err?.message || "Could not sync this workspace channel.");
         } finally {
-          if (syncBtn.isConnected) syncBtn.disabled = false;
+          if (current()) { liveAnalyticsSync = null; renderLiveAnalyticsPanel(); }
         }
       });
       syncRow.append(syncSel, syncBtn);
@@ -4458,8 +4520,7 @@
       byokApps = [];
       byokEnvProviders = [];
       clientConnectLinks = [];
-      liveChannelSummary = null;
-      githubRepos = [];
+      resetLiveAnalyticsScope(null);
       testFeedbackById.clear();
       scopeCheckByConnId.clear();
       migrateFeedbackByConnId.clear();
@@ -4560,6 +4621,7 @@
     loadClientConnectLinks,
     loadPlugsAndAutomations,
     loadLiveAnalyticsAndGithub,
+    onAnalyticsContextChanged,
     onConnectRendered,
     onConnectionsLoaded,
     syncComposerMeta,
