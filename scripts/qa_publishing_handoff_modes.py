@@ -74,27 +74,34 @@ def exercise(browser, width):
             localStorage.setItem("sm-local-owner", owner);
             localStorage.setItem("sm-onboard-manual", "1");
         }""", [seed, BASE.rstrip("/") + "|" + OWNER])
-        page.goto(BASE + "index.html#queue")
-        page.reload()  # Read the distinct fixture session from storage on a fresh document.
+        page.goto(GUIDE + "#manual-first")
+        instructions = page.locator("#manual-first + .chapter-content")
+        review_label = instructions.locator("li").filter(has_text="synced Personal Ready post").locator("b").last
+        label = review_label.inner_text()
+        queue_link = instructions.get_by_role("link", name="Open Queue", exact=True)
+        queue_link.tap() if width < 500 else queue_link.press("Enter")
+        expect(page).to_have_url(BASE + "index.html#queue")
         posts = page.locator("#posts .item")
         browser_only = posts.filter(has_text="A separate browser description")
         synced = posts.filter(has_text="A separate synced description")
         expect(browser_only.get_by_role("button", name="Mark as posted", exact=True)).to_be_visible()
         expect(synced.get_by_role("button", name="Mark as posted", exact=True)).to_have_count(0)
-        expect(synced.get_by_role("button", name="Review delivery", exact=True)).to_have_count(1)
+        review = synced.get_by_role("button", name=label, exact=True)
+        expect(review).to_have_count(1)
+        assert label == "Review delivery"
         expect(synced).to_contain_text("Manual publication can’t be recorded for this synced post")
         synced.get_by_role("button", name="Copy title", exact=True).click()
         assert page.evaluate("navigator.clipboard.readText()") == "Synced title"
         synced.get_by_role("button", name="Copy caption", exact=True).click()
         assert page.evaluate("navigator.clipboard.readText()") == "A separate synced description"
 
-        synced.get_by_role("button", name="Review delivery", exact=True).click()
+        review.tap() if width < 500 else review.press("Enter")
         delivery = page.locator("#publish-queue")
         expect(delivery).to_be_focused()
         expect(delivery).to_contain_text("Use the saved title and description in YouTube Studio.")
         expect(delivery).not_to_contain_text("Unrelated fixture row")
-        assert ("/api/queue", {"post_id": ["73"]}) in traffic, traffic
-        assert not any(query.get("post_id")==["922"] for _, query in traffic), traffic
+        scoped_reads = [query["post_id"] for path, query in traffic if path == "/api/queue" and "post_id" in query]
+        assert scoped_reads == [["73"]], traffic
         expect(synced.locator(".badge.ready")).to_have_text("Ready")
         assert not errors, errors
         print(f"{width}px: guide setup, local vs synced actions, separate title/description, exact delivery read")
