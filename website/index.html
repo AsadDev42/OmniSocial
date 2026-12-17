@@ -97,22 +97,24 @@
       </div>
     </div>
   </section>
-  <div class="mc-platform-strip" aria-label="Supported channels">
-    <span class="mc-platform-strip-label">Plan for 19 networks</span>
+  <section class="mc-platform-strip" aria-labelledby="home-preview-platforms">
+    <h2 class="mc-platform-strip-label" id="home-preview-platforms">Preview a post</h2>
     <ul class="mc-platform-pills">
-      <li><button type="button" class="mc-pf-btn" data-pick-platform="Instagram" aria-pressed="true"><svg class="pf-icon pf-c-instagram" width="15" height="15" aria-hidden="true" focusable="false"><use href="platform-icons.svg#instagram"/></svg>Instagram</button></li>
-      <li><button type="button" class="mc-pf-btn" data-pick-platform="LinkedIn Profile" aria-pressed="false"><svg class="pf-icon pf-c-linkedin" width="15" height="15" aria-hidden="true" focusable="false"><use href="platform-icons.svg#linkedin"/></svg>LinkedIn</button></li>
-      <li><button type="button" class="mc-pf-btn" data-pick-platform="YouTube" aria-pressed="false"><svg class="pf-icon pf-c-youtube" width="15" height="15" aria-hidden="true" focusable="false"><use href="platform-icons.svg#youtube"/></svg>YouTube</button></li>
-      <li><button type="button" class="mc-pf-btn" data-pick-platform="TikTok" aria-pressed="false"><svg class="pf-icon pf-c-tiktok" width="15" height="15" aria-hidden="true" focusable="false"><use href="platform-icons.svg#tiktok"/></svg>TikTok</button></li>
-      <li><button type="button" class="mc-pf-btn" data-pick-platform="X (Twitter)" aria-pressed="false"><svg class="pf-icon pf-c-x" width="14" height="14" aria-hidden="true" focusable="false"><use href="platform-icons.svg#x"/></svg>X</button></li>
-      <li><button type="button" class="mc-pf-btn" data-pick-platform="Threads" aria-pressed="false"><svg class="pf-icon pf-c-threads" width="15" height="15" aria-hidden="true" focusable="false"><use href="platform-icons.svg#threads"/></svg>Threads</button></li>
-      <li><button type="button" class="mc-pf-btn" data-pick-platform="Pinterest" aria-pressed="false"><svg class="pf-icon pf-c-pinterest" width="15" height="15" aria-hidden="true" focusable="false"><use href="platform-icons.svg#pinterest"/></svg>Pinterest</button></li>
-      <li><button type="button" class="mc-pf-btn" data-pick-platform="Facebook Page" aria-pressed="false"><svg class="pf-icon pf-c-facebook" width="15" height="15" aria-hidden="true" focusable="false"><use href="platform-icons.svg#facebook"/></svg>Facebook</button></li>
-      <li><button type="button" class="mc-pf-btn" data-pick-platform="Bluesky" aria-pressed="false"><svg class="pf-icon pf-c-bluesky" width="15" height="15" aria-hidden="true" focusable="false"><use href="platform-icons.svg#bluesky"/></svg>Bluesky</button></li>
-      <li><span class="mc-pf-chip"><svg class="pf-icon pf-c-whatsapp" width="15" height="15" aria-hidden="true" focusable="false"><use href="platform-icons.svg#whatsapp"/></svg>WhatsApp</span></li>
+      <li><button type="button" class="mc-pf-btn" data-pick-platform="Instagram" aria-pressed="true" aria-controls="try-platform"><svg class="pf-icon pf-c-instagram" width="15" height="15" aria-hidden="true" focusable="false"><use href="platform-icons.svg#instagram"/></svg>Instagram</button></li>
+      <li><button type="button" class="mc-pf-btn" data-pick-platform="LinkedIn Profile" aria-pressed="false" aria-controls="try-platform"><svg class="pf-icon pf-c-linkedin" width="15" height="15" aria-hidden="true" focusable="false"><use href="platform-icons.svg#linkedin"/></svg>LinkedIn</button></li>
+      <li><button type="button" class="mc-pf-btn" data-pick-platform="YouTube" aria-pressed="false" aria-controls="try-platform"><svg class="pf-icon pf-c-youtube" width="15" height="15" aria-hidden="true" focusable="false"><use href="platform-icons.svg#youtube"/></svg>YouTube</button></li>
+      <li><button type="button" class="mc-pf-btn" data-pick-platform="TikTok" aria-pressed="false" aria-controls="try-platform"><svg class="pf-icon pf-c-tiktok" width="15" height="15" aria-hidden="true" focusable="false"><use href="platform-icons.svg#tiktok"/></svg>TikTok</button></li>
+      <li><button type="button" class="mc-pf-btn" data-pick-platform="X (Twitter)" aria-pressed="false" aria-controls="try-platform"><svg class="pf-icon pf-c-x" width="14" height="14" aria-hidden="true" focusable="false"><use href="platform-icons.svg#x"/></svg>X</button></li>
+      <li><button type="button" class="mc-pf-btn" data-pick-platform="Threads" aria-pressed="false" aria-controls="try-platform"><svg class="pf-icon pf-c-threads" width="15" height="15" aria-hidden="true" focusable="false"><use href="platform-icons.svg#threads"/></svg>Threads</button></li>
+      <li><button type="button" class="mc-pf-btn" data-pick-platform="Pinterest" aria-pressed="false" aria-controls="try-platform"><svg class="pf-icon pf-c-pinterest" width="15" height="15" aria-hidden="true" focusable="false"><use href="platform-icons.svg#pinterest"/></svg>Pinterest</button></li>
+      <li><button type="button" class="mc-pf-btn" data-pick-platform="Facebook Page" aria-pressed="false" aria-controls="try-platform"><svg class="pf-icon pf-c-facebook" width="15" height="15" aria-hidden="true" focusable="false"><use href="platform-icons.svg#facebook"/></svg>Facebook</button></li>
+      <li><button type="button" class="mc-pf-btn" data-pick-platform="Bluesky" aria-pressed="false" aria-controls="try-platform"><svg class="pf-icon pf-c-bluesky" width="15" height="15" aria-hidden="true" focusable="false"><use href="platform-icons.svg#bluesky"/></svg>Bluesky</button></li>
     </ul>
-    <a class="mc-strip-more mc-pill-link" href="platforms.html">All 19 channels</a>
-  </div>
+    <div class="mc-platform-directory-links">
+      <a class="mc-strip-more" href="platforms.html">All channel options</a>
+      <a class="mc-strip-more" href="platforms.html#whatsapp-business">WhatsApp messaging</a>
+    </div>
+  </section>
   <form class="tryit" id="try-form" action="../index.html#composer" method="get">
     <div class="trial-intro">
       <h2 data-home-reveal>Try the post editor</h2>

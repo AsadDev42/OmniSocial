@@ -90,7 +90,7 @@ These are the changed or overly broad rows from slots 08–10; the catalog cross
 
 “Scoped” means the cited source or fixture passed at its stated level, not launch acceptance. Every capability with a known gap stays visible here even when its chunk has useful work on main.
 
-| Chunk | Current verdict on r217 | Next unproven condition |
+| Chunk | Current scope through r237 | Next unproven condition |
 |---|---|---|
 | 01 Buffer | Official docs rechecked | Apply new DMs beta, roles, views and GraphQL/MCP rows; verify parity per actor. |
 | 02 Typefully | Official docs rechecked | Exact planned vs scheduled transitions and per-social-set rules. |
@@ -115,13 +115,13 @@ These are the changed or overly broad rows from slots 08–10; the catalog cross
 | 21 Comments/reviews | Partial | Native Instagram owned-post comments verified locally; default-off server capability. Live provider consent, other networks, moderation and replies remain open. Manual/YouTube unchanged. |
 | 22 Live analytics | Partial | Workspace/account parity between refresh, results and exports; real metric source. |
 | 23 Reports and growth | Partial | Workspace channel CSV verified. Comparable observation periods, additional report formats and read-only Ads remain open. |
-| 24 Compose and media | Open | Each native format through draft/reopen/approval/transport with exact attachments. |
-| 25 Scheduler and recovery | Open | Ordered thread delivery, lease/receipt/recovery, role checks and no automatic resend. |
-| 26 Team/client approval | Open | Optional invitation, scoped sharing and informed guest approval, including stale and revoked links. |
-| 27 Support and parity | Open | Private Support intake→status→staff reply→reopen plus exact integration gap tests. |
-| 28 Navigation redesign | Open | Flow-first sidebar and action inventory using existing design system and routes. |
-| 29 App redesign | Open | Each tab deliberately rebuilt around verified work, shared components and protected functionality. |
-| 30 Website redesign | Open | Real multi-page proof and correct per-account abilities; design and usability checked separately. |
+| 24 Compose and media | Partial | Each native format through draft/reopen/approval/transport with exact attachments. |
+| 25 Scheduler and recovery | Partial | Ordered thread delivery, lease/receipt/recovery, role checks and no automatic resend. |
+| 26 Team/client approval | Partial | Optional invitation, scoped sharing and informed guest approval, including stale and revoked links. |
+| 27 Support and parity | Partial | Private Support intake→status→staff reply→reopen plus exact integration gap tests. |
+| 28 Navigation redesign | Partial | Flow-first sidebar and action inventory using existing design system and routes. |
+| 29 App redesign | Partial | Each tab deliberately rebuilt around verified work, shared components and protected functionality. |
+| 30 Website redesign | Partial | Real multi-page proof and correct per-account abilities; design and usability checked separately. |
 | 31 Product/technical QA | Open | Ordered QA types and 40-review program; no old count passed off as new acceptance. |
 | 32 Launch | Open | Hosted runtime and owner-approved provider checks, public version, recovery/rollback and handover. |
 
@@ -222,3 +222,7 @@ r236 distinguishes a failed or pending workspace access check from a successful 
 The same release removes two unnecessary authenticated Media Studio reads from closed Overview and closed Compose. Opening the actual Library or the Composer media picker still reads the storage configuration and inventory and shows the uploaded fixture; close returns focus and the independent unread notification badge is intact. Verified in Chromium at 390 and 1440 using a real synthetic session and a local API; no provider or rate-limit settings changed.
 
 Media reads are scoped to the confirmed workspace. A delayed real response from workspace A cannot replace workspace B’s inventory after the same signed-in person switches teams. The local two-workspace test verifies both that A’s response arrives and that B’s own image remains visible at 390/1440. The existing three-width first-run, Inbox and Queue handoff regression also passed with the deferred reads. This does not verify cloud storage or hosted workspaces.
+
+### Chunk 30 started: marketing homepage channel preview
+
+The homepage now separates the post preview from WhatsApp messaging. Network shortcuts open the existing preview on the chosen channel and move focus to its selector; switching preserves the draft and does not create another history entry. WhatsApp opens its exact capability guide rather than looking like a feed option. Touch at 320/390 and keyboard at 1440 were checked in both themes across the fixture. The design tokens, approved logo and Calendar are unchanged; the rest of the website redesign, full product QA and launch are not closed.

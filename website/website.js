@@ -139,7 +139,8 @@ if(trySelect){
       pvPlatform=target;
       renderTry();
       syncStrip();
-      document.getElementById("try-form")?.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
+      trySelect.focus({preventScroll:true});
+      trySelect.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"});
     });
   });
   document.querySelectorAll("[data-try-platform]").forEach(function(btn){

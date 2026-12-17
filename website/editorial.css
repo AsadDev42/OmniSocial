@@ -994,6 +994,7 @@
 }
 
 .site-press .mc-platform-strip-label {
+  margin: 0;
   font-size: 12.5px;
   font-weight: 600;
   color: var(--color-text-secondary);
@@ -1025,7 +1026,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-block-size: 30px;
+  min-block-size: 40px;
   padding: 4px 8px;
   border-radius: 999px;
   background: var(--color-surface);
@@ -1052,10 +1053,20 @@
   font-weight: 600;
 }
 
+.site-press .mc-platform-directory-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.site-press #whatsapp-business {
+  scroll-margin-block-start: 90px;
+}
+
 .site-press .mc-strip-more {
   display: inline-flex;
   align-items: center;
-  min-block-size: 30px;
+  min-block-size: 40px;
   padding: 0 11px;
   border-radius: 18px;
   background: var(--color-surface);
