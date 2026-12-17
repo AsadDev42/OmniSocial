@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Explain WhatsApp practice and live setup separately
+
+- [Public Help to WhatsApp](QA-WHATSAPP-PUBLIC-HELP.md): real steps for local fictional practice and live Inbox prerequisites. A server reachability check and test reply do not establish real delivery.
+
 ## Dec 18 — Keep a photo’s alt text with the draft
 
 - [Compose, Queue and backup proof](QA-PERSONAL-IMAGE-ALT-TEXT.md): one input beside Media; exact draft/reload, manual clipboard and backup round trips. Replacing a photo never reuses its description. No connected-provider claim.
