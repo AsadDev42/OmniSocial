@@ -107,6 +107,7 @@
           <div class="row">
             <button type="submit" class="ghost small">Preview rule</button>
             <button type="button" class="ghost small" id="wa-rule-save">Save rule draft</button>
+            <button type="button" class="plain" id="wa-rule-discard" hidden>Discard changes</button>
           </div>
           <p id="wa-rule-status" class="hintline" role="status"></p>
           <p id="wa-rule-result" class="mod-notice" role="status" hidden></p>
@@ -575,7 +576,7 @@
   const ruleKind = $("wa-rule-kind"), ruleTrigger = $("wa-rule-trigger"), ruleText = $("wa-rule-text");
   const rulePaused = $("wa-rule-paused"), ruleKeyword = $("wa-rule-keyword"), ruleSample = $("wa-rule-sample");
   const ruleKeywordFields = $("wa-rule-keyword-fields"), ruleResult = $("wa-rule-result");
-  const ruleSave = $("wa-rule-save"), ruleStatus = $("wa-rule-status");
+  const ruleSave = $("wa-rule-save"), ruleDiscard = $("wa-rule-discard"), ruleStatus = $("wa-rule-status");
   const ruleEvents = Object.freeze({
     welcome: "Test event: a customer sends their first message.",
     keyword: "Test event: a message includes your keyword.",
@@ -606,6 +607,7 @@
     ruleLoadMessage();
     showRuleResult();
     ruleStatus.textContent = "";
+    paintRuleDiscard();
   }
   function clearWorkspaceRuleView() {
     if (!workspaceRuleScope) return;
@@ -662,6 +664,7 @@
     const revision = view.revisions.get(kind) || 0;
     view.busy = true;
     ruleSave.disabled = true;
+    paintRuleDiscard();
     try {
       const data = await beFetch(view.path + "/" + kind, {
         method: "PUT", redirect: "error", body: JSON.stringify({ ...current, stamp: view.stamp, revision })
@@ -685,7 +688,10 @@
         "Couldn’t save the workspace draft. Your text is still here.";
     } finally {
       view.busy = false;
-      if (ruleScopeCurrent(view)) ruleSave.disabled = false;
+      if (ruleScopeCurrent(view)) {
+        ruleSave.disabled = false;
+        paintRuleDiscard();
+      }
     }
   }
   const ruleField = (value, max) => typeof value === "string" ? value.slice(0, max) : "";
@@ -710,6 +716,12 @@
       paused: rulePaused.checked };
   }
   const blankRule = () => ({ reply: "", keyword: "", paused: false });
+  const ruleValue = () => JSON.stringify(ruleDraft());
+  const ruleHasChanges = () => ruleValue() !== JSON.stringify(localRules[editingRule] || blankRule());
+  function paintRuleDiscard() {
+    ruleDiscard.hidden = !canEditRule() || !ruleHasChanges();
+    ruleDiscard.disabled = !!workspaceRuleScope?.busy;
+  }
   function showRuleResult(text = "") {
     ruleResult.hidden = !text;
     ruleResult.textContent = text;
@@ -737,14 +749,15 @@
     rulePaused.checked = saved.paused;
     showRuleResult();
     ruleSave.disabled = false;
+    paintRuleDiscard();
     ruleStatus.textContent = !localMode || ruleStorageReady ? "" : "Browser storage is unavailable. You can still preview a rule.";
   }
   ruleKind.addEventListener("change", () => {
     if (!canEditRule() || !Object.hasOwn(ruleEvents, ruleKind.value)) return;
     if (workspaceRuleScope?.busy) { ruleKind.value = editingRule; return; }
-    if (JSON.stringify(ruleDraft()) !== JSON.stringify(localRules[editingRule] || blankRule())) {
+    if (ruleHasChanges()) {
       ruleKind.value = editingRule;
-      ruleStatus.textContent = "Save this draft before switching rules.";
+      ruleStatus.textContent = "Save this draft or discard your changes before switching rules.";
       return;
     }
     editingRule = ruleKind.value;
@@ -754,6 +767,22 @@
     if (e.target === ruleKind) return;
     showRuleResult();
     ruleStatus.textContent = "";
+    paintRuleDiscard();
+  });
+  ruleDiscard.addEventListener("click", async () => {
+    if (!canEditRule() || workspaceRuleScope?.busy || !ruleHasChanges() || typeof askConfirm !== "function") return;
+    const request = { epoch, kind: editingRule, value: ruleValue(), view: workspaceRuleScope, local: localMode };
+    const confirmed = await askConfirm("Discard the unsaved rule changes? Keep the last saved draft shown in this tab.",
+      { safeDefault: true, okLabel: "Discard changes" });
+    if (request.epoch !== epoch || request.kind !== editingRule || request.value !== ruleValue() ||
+        request.view !== workspaceRuleScope || request.local !== localMode || !canEditRule() || workspaceRuleScope?.busy) return;
+    if (!confirmed) {
+      ruleDiscard.focus();
+      return;
+    }
+    paintLocalRule();
+    ruleStatus.textContent = "Unsaved changes discarded. The saved draft is unchanged.";
+    ruleText.focus();
   });
   ruleSave.addEventListener("click", () => {
     if (!canEditRule()) return;
@@ -769,6 +798,7 @@
       localRules = next;
       ruleBaseline = saved;
       ruleStatus.textContent = "Rule draft saved in this browser.";
+      paintRuleDiscard();
     } catch {
       ruleStatus.textContent = "Couldn’t save the draft. Your text is still here.";
     }

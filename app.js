@@ -1325,6 +1325,7 @@ function renderNavCounts(){
 }
 
 let currentSection="dashboard", connectionScope=null, openedSetupFor="", inviteCopyRecovery=null;
+let websiteDraftInFlight=false,websiteDraftDetour=null;
 let entryConnectionLookup=null;
 let inboxCaptureVisit=0, calendarRouteVisit=0;
 function cleanConnectionScope(scope){
@@ -1686,6 +1687,8 @@ function openSection(name,{mode="push",scroll=true,queueScope=null,accountScope=
   if(more?.open&&!history.state?.omniMore)more.close();
   currentSection=name;
   openedSetupFor=entryTarget();
+  if(websiteDraftDetour&&name!=="composer"&&!(name==="settings"&&openedSetupFor==="composer"))websiteDraftDetour();
+  if(name==="composer")queueMicrotask(()=>{if(currentSection==="composer")void applyTryIt();});
   document.querySelectorAll("nav button").forEach(x=>{x.classList.remove("active");x.removeAttribute("aria-current")});
   const navItem=name==="settings"?document.getElementById("nav-settings")
     :name==="connect"?document.querySelector('#nav [data-s="accounts"]'):b;
@@ -12621,7 +12624,14 @@ new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{
 }))).observe(document.body,{childList:true,subtree:true});
 
 
-async function applyTryIt(){
+function applyTryIt(){
+  if(websiteDraftInFlight)return;
+  const legacy=new URLSearchParams(location.search).has("try-text");
+  if(!legacy&&location.hash!=="#composer")return;
+  websiteDraftInFlight=true;
+  return applyWebsiteDraft().finally(()=>{websiteDraftInFlight=false;});
+}
+async function applyWebsiteDraft(){
   /* Cycle 21 (570): website caption URL mein nahi bhejti, wahi
      browser ki session storage se ata hai; purana link phir bhi
      parha jata hai aur foran address se hat jata hai */
@@ -12666,17 +12676,22 @@ async function applyTryIt(){
     const pending=JSON.stringify({platform:plat,text,media,comment:cleanComment});
     try{sessionStorage.setItem("sm-try-caption",pending);}catch{}
     document.getElementById("entry-local-note").textContent="Continue with your "+plat+" draft in this browser. Nothing will be published.";
-    const selected=await new Promise(resolve=>{
-      function choose(event){
-        if(currentSection==="composer"&&event.currentTarget===manual&&needsWorkspaceSetup("composer"))return;
+    const choice=await new Promise(resolve=>{
+      function finish(choice){
         manual.removeEventListener("click",choose);signIn.removeEventListener("click",choose);
-        resolve(event.currentTarget===manual&&currentSection==="composer");
+        websiteDraftDetour=null;
+        resolve(choice);
       }
+      function choose(event){
+        if(event.currentTarget===manual&&currentSection==="composer"&&!needsWorkspaceSetup("composer"))finish("local");
+        if(event.currentTarget===signIn&&entryTarget()==="composer")finish("sign-in");
+      }
+      websiteDraftDetour=()=>finish("detour");
       manual.addEventListener("click",choose);signIn.addEventListener("click",choose);
     });
-    try{sessionStorage.removeItem("sm-try-caption");}catch{}
-    if(!selected&&entryTarget()!=="composer")return;
-    if(!selected)return recover("The website draft was not saved. Sign in and verify your connection first.");
+    if(choice==="detour")return;
+    try{if(sessionStorage.getItem("sm-try-caption")===pending)sessionStorage.removeItem("sm-try-caption");}catch{}
+    if(choice==="sign-in")return recover("The website draft was not saved. Sign in and verify your connection first.");
   }
   const protectedDraft=()=>editId||addPostBusy||document.getElementById("p-workspace").value||
     (backend.token&&(sessionStorage.getItem(TEAM_DRAFT_ACTIVE_KEY)??sessionStorage.getItem(TEAM_DRAFT_KEY)));

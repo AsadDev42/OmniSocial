@@ -39,3 +39,8 @@ This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLU
 1. Fix concrete local defects first, rerun the exact flow and its neighboring checks, and verify deployed static bytes after merging. Do not turn an unsupported operation into a generic success label.
 2. Stand up or identify an authorized **staging** backend with its own database, verified provider test accounts and recipients, no real client data, no existing ready-post backlog, and no outside sends until separately approved. In order: setup/connect, inbound read and reply, analytics, publish and failure recovery. Run role/client-link/backup/scheduler drills with synthetic users there.
 3. Repeat the owner-style independent acceptance passes for app, website and the current 32-row scope. Track verified fixes and blockers, finish the requested review programme without reusing historical counts, and only then decide whether the launch gate passes.
+
+### Additional first-run and local rule checks at r262
+
+- [Website draft setup detour](QA-WEBSITE-DRAFT-SETUP-DETOUR.md): six browser cases prove return to the same pending caption/media/comment after inspecting Accounts, including reload, before choosing local mode. No hosted sign-in or provider claim.
+- [Discard a local or workspace WhatsApp rule experiment](QA-WHATSAPP-RULE-DISCARD.md): exact saved text and pause state reappear, with no additional write or armed rule. The live WhatsApp automation runner remains open.

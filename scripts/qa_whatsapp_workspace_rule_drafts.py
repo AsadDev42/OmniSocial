@@ -10,6 +10,10 @@ FIXTURE = """() => {
     window.workspaceId=1; window.backend={token:'qa',url:''};
     window.workspaces=[{id:1,name:'Owner workspace',role:'owner'},{id:2,name:'Editor workspace',role:'editor'}];
     window.ruleCalls=[]; window.stored=[];
+    window.askConfirm = async () => {
+        if (window.holdDiscard) return new Promise(resolve => window.releaseDiscard=resolve);
+        return true;
+    };
     window.beFetch = async (path, opts={}) => {
         ruleCalls.push({path,method:opts.method||'GET'});
         if (path.endsWith('/inbox')) return {conversations:[],assignees:[]};
@@ -55,6 +59,27 @@ with sync_playwright() as pw:
     expect(status).to_contain_text("Live automation is unchanged")
     preview.click()
     expect(get("#wa-rule-result")).to_contain_text("paused")
+    discard = get("#wa-rule-discard")
+    expect(discard).to_be_hidden()
+    baseline = page.evaluate("JSON.stringify({calls:ruleCalls,stored})")
+    text.fill("Experiment never written")
+    paused.uncheck()
+    discard.click()
+    expect(text).to_have_value("Workspace welcome only")
+    expect(paused).to_be_checked()
+    assert page.evaluate("JSON.stringify({calls:ruleCalls,stored})") == baseline
+    text.fill("Do not discard a different workspace")
+    page.evaluate("holdDiscard=true")
+    discard.click()
+    page.wait_for_function("typeof releaseDiscard==='function'")
+    picker.select_option("2")
+    expect(panel).to_be_hidden()
+    page.evaluate("releaseDiscard(true); holdDiscard=false")
+    expect(text).to_have_value("")
+    picker.select_option("1")
+    summary.click()
+    expect(text).to_have_value("Workspace welcome only")
+    assert page.evaluate("ruleCalls.filter(c=>c.method==='PUT').length") == 1
     page.evaluate("conflict=true")
     text.fill("This conflicting draft must stay")
     save.click()

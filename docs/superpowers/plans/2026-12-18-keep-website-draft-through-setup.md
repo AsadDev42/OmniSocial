@@ -1,0 +1,3 @@
+# Preserve the pending website draft through a setup detour
+
+A visitor opens a website preview in Compose, visits Accounts or Help before choosing a storage mode, reloads, and returns to Compose. Keep the unsaved handoff in that tab until the visitor returns. Never import it on an unrelated route, bypass the local/online choice, overwrite an existing draft without confirmation, or put caption text in a URL. Cancel the first setup wait when the user deliberately navigates elsewhere; only an explicit local choice saves the draft. Existing same-tab sign-in recovery remains an explicit copy option. Verify both detours through actual UI, plus the existing overwrite guards.
