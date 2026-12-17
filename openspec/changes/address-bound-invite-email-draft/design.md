@@ -1,0 +1,2 @@
+## Decisions
+Use the existing scoped invitation verification before revealing the compose action. Do not put the token in the rendered roster or review copy. Build the mailto target synchronously only on click from a verified, short-lived preview; return it to an empty target immediately after activation. No endpoint sends email. The existing clipboard route remains for people without an email client.

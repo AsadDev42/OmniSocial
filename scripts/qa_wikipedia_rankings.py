@@ -91,6 +91,7 @@ with sync_playwright() as pw:
         l("#comp-add-form").get_by_role("button", name="Add competitor").click()
         expect(l("#comp-list")).to_contain_text("Independent competitor note")
         snapshot = page.evaluate("localStorage.getItem('sm-competitors')")
+        l(".comp-sources > summary").click()
         area = l("#comp-wiki")
         expect(area).to_be_visible()
         assert not gets

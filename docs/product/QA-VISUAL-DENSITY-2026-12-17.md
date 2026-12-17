@@ -54,3 +54,9 @@ A small-screen shortcut moves keyboard focus to the existing Workspace access se
 WhatsApp now leads with the workspace inbox or a labeled non-sending local practice path. The companion readiness check and setup instructions sit inside a separate disclosure. A reachable companion is not treated as a bound workspace, an authorized number or proof of delivery. `qa_whatsapp_conversations_first.py` checks four widths in both themes and the Manual Inbox return path; local draft and fixture integration checks do not contact any real provider.
 
 Connections puts channel access before optional workspace preferences. Account filters and provider details are a single readable list, including visible manual-route and capability notes on a phone. `qa_connections_hierarchy.py` and `qa_accounts_connection_details.py` verify the layout, exact same-handle isolation and role boundaries with fixtures only.
+
+### Settings and Growth continued
+
+- Settings puts queue scheduling above notifications in the planning section. Existing password/email recovery and removal controls are available in separate disclosures, while backup and the main sign-in action stay visible. A signed-out visitor cannot delete a server account. Original write and confirmation logic is unchanged.
+- Competitors leads with tracking and comparison. Optional public sources stay together below review and notes; opening their controls does not fetch anything automatically. Existing data and comparison provenance remain intact.
+- Campaigns leads with the local ad-draft form instead of metrics. Narrow screens keep the tool selector on one horizontally scrollable row, not multiple rows above the form. Switching between modes does not submit or erase an unsaved ad draft. The planner cannot launch ads or spend money.

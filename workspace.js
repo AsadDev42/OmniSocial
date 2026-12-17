@@ -252,3 +252,35 @@ window.OmniTasks = (() => {
     initErgonomics();
   }
 })();
+
+/* Settings groups existing actions without changing their session/role checks. */
+(() => {
+  const settings = document.getElementById("s-settings");
+  const account = settings?.querySelector(".settings-account");
+  const data = settings?.querySelector(".settings-data");
+  const plan = settings?.querySelector(".settings-plan");
+  if (!account || !data || !plan) return;
+  const group = (id, title, controls) => {
+    const found = controls.filter(Boolean);
+    if (!found.length) return;
+    const details = document.createElement("details");
+    details.id = id;
+    details.className = "settings-disclosure";
+    const summary = document.createElement("summary");
+    summary.textContent = title;
+    const row = document.createElement("div");
+    row.className = "row";
+    found[0].closest(".row").after(details);
+    row.append(...found);
+    details.append(summary, row);
+  };
+  group("settings-account-help", "Password and email help",
+    ["forgotPassword", "resetWithToken", "verifyEmailFlow"].map(action =>
+      account.querySelector('[data-act="'+action+'"]')));
+  group("settings-data-removal", "Remove data or delete account",
+    ["reset-data-btn", "delete-account-btn"].map(id => document.getElementById(id)));
+  const notifications = plan.firstElementChild;
+  const copy = notifications?.nextElementSibling;
+  const action = copy?.nextElementSibling;
+  if (action?.querySelector("#notify-state")) plan.append(notifications, copy, action);
+})();

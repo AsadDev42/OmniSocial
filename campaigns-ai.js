@@ -753,8 +753,10 @@
     if ($("camp-pane-ads")) $("camp-pane-ads").hidden = activeTab !== "ads";
     if ($("camp-pane-aidm")) $("camp-pane-aidm").hidden = activeTab !== "aidm";
     if ($("camp-pane-mcp")) $("camp-pane-mcp").hidden = activeTab !== "mcp";
-    if (activeTab === "ads") renderAdsPane();
-    else if (activeTab === "aidm") renderAiDmPane();
+    if (activeTab === "ads") {
+      // Switching tools is not a submit or discard action.
+      if (!$("camp-create-form")) renderAdsPane();
+    } else if (activeTab === "aidm") renderAiDmPane();
     else renderMcpHubPane();
   }
 
@@ -765,15 +767,15 @@
       <div id="camp-mounted">
         <div class="pagehead">
           <div>
-            <h1 class="pagetitle">Campaigns &amp; AI Assistant</h1>
-            <p class="sub">Draft ad campaigns with owner spend approval, map Comment-to-DM flows, and connect local AI agents over MCP</p>
+            <h1 class="pagetitle">Campaigns &amp; AI</h1>
+            <p class="sub">Plan ads and draft replies.</p>
           </div>
         </div>
         <div class="mod-notice" id="camp-error-banner" role="alert" hidden></div>
-        <div class="mod-tabs" role="tablist" aria-label="Campaigns and AI modules">
-          <button type="button" role="tab" id="camp-tab-ads" aria-controls="camp-pane-ads" data-camp-tab="ads" aria-selected="true">Ad campaigns &amp; spend approval</button>
-          <button type="button" role="tab" id="camp-tab-aidm" aria-controls="camp-pane-aidm" data-camp-tab="aidm" aria-selected="false" tabindex="-1">AI DM assistant (Draft-first)</button>
-          <button type="button" role="tab" id="camp-tab-mcp" aria-controls="camp-pane-mcp" data-camp-tab="mcp" aria-selected="false" tabindex="-1">AI Agents &amp; MCP</button>
+        <div class="mod-tabs camp-modes" role="tablist" aria-label="Campaigns and AI modules">
+          <button type="button" role="tab" id="camp-tab-ads" aria-controls="camp-pane-ads" data-camp-tab="ads" aria-selected="true">Ad drafts</button>
+          <button type="button" role="tab" id="camp-tab-aidm" aria-controls="camp-pane-aidm" data-camp-tab="aidm" aria-selected="false" tabindex="-1">DM drafts</button>
+          <button type="button" role="tab" id="camp-tab-mcp" aria-controls="camp-pane-mcp" data-camp-tab="mcp" aria-selected="false" tabindex="-1">Agents &amp; MCP</button>
         </div>
         <div id="camp-pane-ads" role="tabpanel" aria-labelledby="camp-tab-ads"></div>
         <div id="camp-pane-aidm" role="tabpanel" aria-labelledby="camp-tab-aidm" hidden></div>
@@ -892,14 +894,8 @@
     const funnels = window.OmniSites ? window.OmniSites.listProjects() : [];
 
     pane.innerHTML = `
-      <div class="mod-notice"><b>Planning only:</b> Record a spend cap and review it in this browser. This planner does not connect ad accounts, launch campaigns, or move money.</div>
+      <div class="hintline camp-local-scope"><b>Planning only:</b> No ad accounts connect. No ads run and no money is spent.</div>
       <p class="hintline" id="campaign-save-status" role="status" aria-live="polite"></p>
-      <div class="mod-kpi-strip">
-        <div class="mod-kpi"><div class="mod-kpi-val">${total}</div><div class="mod-kpi-lbl">Campaigns</div></div>
-        <div class="mod-kpi"><div class="mod-kpi-val">${pending}</div><div class="mod-kpi-lbl">Waiting for approval</div></div>
-        <div class="mod-kpi"><div class="mod-kpi-val">${approved}</div><div class="mod-kpi-lbl">Approved locally</div></div>
-        <div class="mod-kpi"><div class="mod-kpi-val">${hasLeads ? totalLeads : "—"}</div><div class="mod-kpi-lbl">Recorded leads</div></div>
-      </div>
       <div class="mod-split mb4">
         <form class="mod-card" id="camp-create-form" novalidate>
           <div class="mod-card-head"><h2>New ad campaign draft</h2></div>
@@ -932,6 +928,12 @@
           <div id="camp-ad-preview"></div>
         </div>
       </div>
+      <div class="mod-kpi-strip">
+        <div class="mod-kpi"><div class="mod-kpi-val">${total}</div><div class="mod-kpi-lbl">Campaigns</div></div>
+        <div class="mod-kpi"><div class="mod-kpi-val">${pending}</div><div class="mod-kpi-lbl">Waiting for approval</div></div>
+        <div class="mod-kpi"><div class="mod-kpi-val">${approved}</div><div class="mod-kpi-lbl">Approved locally</div></div>
+        <div class="mod-kpi"><div class="mod-kpi-val">${hasLeads ? totalLeads : "—"}</div><div class="mod-kpi-lbl">Recorded leads</div></div>
+      </div>
       <div class="mod-card">
         <div class="mod-card-head"><h2 id="camp-results-title">Campaign list &amp; results</h2><span class="resultcount">${total} campaign${total === 1 ? "" : "s"}</span></div>
         <div class="list">
@@ -956,6 +958,8 @@
     `;
 
     window.OmniTasks?.mount("campaigns");
+    const taskLinks = pane.querySelector(".task-links");
+    if (taskLinks) pane.querySelector(".mod-split")?.after(taskLinks);
     paintAdPreview();
     ["cm-channel", "cm-headline", "cm-copy", "cm-cta", "cm-budget", "cm-currency", "cm-funnel"].forEach(id => {
       $(id)?.addEventListener("input", paintAdPreview);

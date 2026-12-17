@@ -40,7 +40,7 @@ with sync_playwright() as pw:
             page.locator("#entry-manual").click()
             page.goto(FLOW)
         expect(page.get_by_role("heading", name="New ad campaign draft")).to_be_visible()
-        expect(page.get_by_text("This planner does not connect ad accounts", exact=False)).to_be_visible()
+        expect(page.get_by_text("No ad accounts connect", exact=False)).to_be_visible()
         name = page.get_by_label("Campaign name")
         status = page.locator("#campaign-save-status")
         save = page.get_by_role("button", name="Save campaign draft")

@@ -6194,7 +6194,7 @@ function renderTeam(){
     ${owner&&m.status==="active"&&m.role==="owner"&&currentTeamOwner()?.primary&&Number(m.user_id)!==currentTeamOwner().primary
       ?`<button type="button" class="plain" data-act="transferPrimaryOwner" data-ev="click" data-args='[${serverId(m.id)},"$this"]'>Make primary owner</button>`:""}
     ${canManage&&m.status==="invited"&&(owner||m.role!=="admin")?`
-      ${cachedInviteFor(m)?`<button type="button" class="plain" data-invite-copy="${serverId(m.id)}" data-act="copyPendingInvite" data-ev="click" data-args='["${escArg(m.email)}","$this"]'>Copy invitation link</button>`:""}
+      ${cachedInviteFor(m)?`<button type="button" class="plain" data-invite-copy="${serverId(m.id)}" data-act="copyPendingInvite" data-ev="click" data-args='["${escArg(m.email)}","$this"]'>Copy invitation link</button><button type="button" class="plain" data-invite-email="${serverId(m.id)}" data-invite-revision="${esc(m.invite_revision)}" data-act="emailPendingInvite" data-ev="click" data-args='["${escArg(m.email)}","$this"]'>Share by email</button>`:""}
       <button type="button" class="plain" data-act="replacePendingInvite" data-ev="click" data-args='[${serverId(m.id)},"$this"]'>Replace link</button>`:""}
     ${m.role!=="owner"&&(owner||canManage&&m.role!=="admin")?`<button type="button" class="plain danger-text" data-act="removeMember" data-ev="click" data-args='[${serverId(m.id)},"${escArg(m.email)}","$this",${m.status!=="active"}]'>${m.status!=="active"?"Cancel invitation":"Remove"}</button>`:""}
    </div></div>`).join("")
@@ -6803,7 +6803,7 @@ function paintInviteOut(){
     .sort((a,b)=>b.link.saved_at-a.link.saved_at)[0];
   if(chosen){
     out.textContent="Invitation ready for "+chosen.member.email+" ("+chosen.member.role+"). No email was sent. ";
-    out.append("Copy the link from their member row.");
+    out.append("Use Share by email or Copy invitation link on their member row.");
   }else if(pending.length)out.textContent="No current invitation link is saved in this tab. Use Replace link if you need a new one.";
 }
 function activeInviteCopy(request){
@@ -6887,6 +6887,40 @@ async function copyPendingInvite(email,btn){
     }catch{if(activeInviteCopy(request))toast("Could not verify this invitation. Refresh before copying its link.");}
   });
   if(activeInviteCopy(request)&&btn?.isConnected&&document.activeElement===document.body)btn.focus({preventScroll:true});
+}
+async function emailPendingInvite(email,btn){
+  const request={email:inviteEmail(email),member:serverId(btn?.dataset.inviteEmail),ws:Number(workspaceId),
+    scope:inviteScope(),visit:inviteEntryVisit,revision:btn?.dataset.inviteRevision};
+  if(!request.member||!request.revision||!activeInviteCopy(request))return toast("Only an admin or owner can manage this invitation.");
+  let verified;
+  try{verified=await withBusy(btn,()=>verifiedInviteCopy(request));}
+  catch{if(activeInviteCopy(request))toast("Could not verify this invitation. Refresh before sharing it by email.");return;}
+  if(!activeInviteCopy(request))return;
+  if(!verified)return toast("This invitation has changed. Refresh Team before sharing it by email.");
+  if(document.querySelector("dialog[open]"))return;
+  const details=document.createElement("div"),status=document.createElement("p"),open=document.createElement("a");
+  details.id="invite-email-review";
+  status.className="sub";status.setAttribute("role","status");
+  status.textContent="Your email app opens a draft addressed to "+request.email+". Review it there before sending. OmniSocial does not send an email.";
+  open.className="btn";open.href="mailto:";open.textContent="Open email draft";
+  details.append(status,open);
+  const cutoff=Math.min(verified.expires,Date.now()+30_000);
+  open.addEventListener("click",event=>{
+    const member=teamMembers.find(m=>serverId(m.id)===request.member&&inviteEmail(m.email)===request.email);
+    const current=cachedInviteFor(member);
+    if(!activeInviteCopy(request)||!current||current.revision!==verified.revision||
+       current.server!==inviteServer(backend.url)||Date.now()>=cutoff){
+      event.preventDefault();
+      status.textContent="This invitation is no longer current in this preview. Close it and try Share by email again.";
+      return;
+    }
+    const recipient=encodeURIComponent(request.email).replace("%40","@");
+    const subject=encodeURIComponent("OmniSocial workspace invitation");
+    const body=encodeURIComponent("You’re invited to join an OmniSocial workspace. Open this link and sign in using the email address that received the invitation:\r\n\r\n"+verified.link);
+    open.href="mailto:"+recipient+"?subject="+subject+"&body="+body;
+    setTimeout(()=>{open.href="mailto:";},0);
+  });
+  await askConfirm("Share this workspace invitation by email?",{details,okLabel:"Close",safeDefault:true});
 }
 async function createInviteLink(email,role,replace,revision){
   const loaded=currentTeamInviteRoster(),ws=Number(workspaceId),scope=inviteScope(),server=inviteServer(backend.url);
@@ -12351,7 +12385,7 @@ function focusComposerReview(){
 }
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,copyYoutubeTitle,prioritizeLocalDraft,openNewPost,focusOutreachRecord,chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,previewPostTeamVideo,downloadQueueSlide,openHostedCarousel,discardComposerDraft,openSettings,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,recordUnpublishedAttempt,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,openComposerUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndOpen,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,openShareView,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,copyYoutubeTitle,prioritizeLocalDraft,openNewPost,focusOutreachRecord,chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,previewPostTeamVideo,downloadQueueSlide,openHostedCarousel,discardComposerDraft,openSettings,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,recordUnpublishedAttempt,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,openComposerUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndOpen,closeDialog,connectPlatform,emailPendingInvite,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,openShareView,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta

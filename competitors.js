@@ -1343,8 +1343,41 @@
             </label>
           </div>
         </div>
-        <div class="mod-notice"><b>No guesswork:</b> OmniSocial doesn't invent private numbers or turn blanks into zero. Anything you haven't recorded or pulled from an official public source stays <code>—</code>.</div>
-        <section class="mod-card mb4" id="comp-playbook-card" aria-labelledby="comp-playbook-title">
+        <div class="comp-method hintline">OmniSocial doesn't invent private numbers or turn blanks into zero. Anything you haven't recorded or pulled from an official public source stays <code>—</code>.</div>
+        <form class="workspace-form-band" id="comp-add-form" novalidate>
+          <h2>Track a competitor</h2>
+          <div class="mod-form-grid">
+            <div><label class="flabel" for="comp-name">Brand or creator name</label><input id="comp-name" placeholder="Acme Creative" required></div>
+            <div><label class="flabel" for="comp-platform">Platform</label><select id="comp-platform">${platOpts}</select></div>
+            <div><label class="flabel" for="comp-handle">Public handle</label><input id="comp-handle" placeholder="@handle" required></div>
+            <div><label class="flabel" for="comp-url">Public profile URL (optional)</label><input id="comp-url" type="url" placeholder="https://instagram.com/..."></div>
+          </div>
+          <div class="mod-form-grid mt3">
+            <div><label class="flabel" for="comp-followers">Followers (if known)</label><input id="comp-followers" type="number" min="0" placeholder="Unknown"></div>
+            <div><label class="flabel" for="comp-cadence">Posts per week (if known)</label><input id="comp-cadence" type="number" min="0" max="100" placeholder="Unknown"></div>
+            <div><label class="flabel" for="comp-format">Main format</label>
+              <select id="comp-format"><option>Reel / Short</option><option>Carousel</option><option>Post</option><option>Long video</option><option>Story</option><option>Text only</option></select>
+            </div>
+            <div><label class="flabel" for="comp-pillars">Pillars (use commas)</label><input id="comp-pillars" placeholder="Edits, case studies"></div>
+            <div><label class="flabel" for="comp-hook">Hook note or angle</label><input id="comp-hook" placeholder="What drew you in?"></div>
+          </div>
+          ${evidenceFields("comp-evidence")}
+          <div class="row mt3"><button type="submit" class="btn">Add competitor</button></div>
+        </form>
+        <div class="mod-card comp-work-section">
+          <div class="mod-card-head">
+            <div>
+              <h2>Side-by-side channel comparison</h2>
+              <p class="hintline">Your saved 7-day records and competitor notes can cover different dates. Posting rates are shown as logged, not ranked.</p>
+            </div>
+            <div class="row">
+              <select id="comp-filter-plat" class="sel-auto" aria-label="Filter comparison by platform"><option value="">All platforms</option>${platOpts}</select>
+              <button type="button" class="ghost small" id="comp-export-csv">Export CSV</button>
+            </div>
+          </div>
+          <div class="mod-table-wrap" id="comp-table-wrap"></div>
+        </div>
+        <section class="mod-card comp-work-section" id="comp-playbook-card" aria-labelledby="comp-playbook-title">
           <div class="mod-card-head">
             <div>
               <h2 id="comp-playbook-title">Compare your accounts</h2>
@@ -1354,13 +1387,29 @@
           </div>
           <div id="comp-playbook"></div>
         </section>
-        <div class="mod-card mb4">
+        <div class="mod-card comp-work-section">
           <div class="mod-card-head">
             <div>
-              <h2>Public API sources</h2>
-              <p class="hintline">Official public sources that don't rely on scraping, across local and hosted modes.</p>
+              <h2>Tracked competitors and notes</h2>
+              <p class="hintline">Edit each account’s notes and sources here. These records stay in this browser unless you export them.</p>
             </div>
+            <span class="resultcount" id="comp-count" role="status"></span>
           </div>
+          <div class="list" id="comp-list"></div>
+        </div>
+        <div class="mod-card comp-work-section">
+          <div class="mod-card-head">
+            <div>
+              <h2>Starter benchmarks for your niche</h2>
+              <p class="hintline">Picked from your chosen niche, with your active channels listed first. Accept one to swap in a real handle, or dismiss it.</p>
+            </div>
+            <button type="button" class="plain" id="comp-reset-sug">Restore dismissed</button>
+          </div>
+          <div class="mod-grid-3" id="comp-suggestions"></div>
+        </div>
+        <details class="comp-sources">
+          <summary>Public API sources and limits</summary>
+          <p class="hintline">Optional official sources that do not rely on scraping. No requests run just by opening this section.</p>
           <details id="comp-wiki" class="comp-wiki">
             <summary>Wikipedia page views</summary>
             <p class="hintline">See the most-viewed pages on English Wikipedia worldwide for a UTC day. These are page views, not search volume, unique readers, or a country ranking.</p>
@@ -1387,60 +1436,7 @@
             </div>
           </form>
           <div id="comp-bsky-result" class="mt2" role="status" aria-live="polite"></div>
-        </div>
-        <div class="mod-card mb4">
-          <div class="mod-card-head">
-            <div>
-              <h2>Starter benchmarks for your niche</h2>
-              <p class="hintline">Picked from your chosen niche, with your active channels listed first. Accept one to swap in a real handle, or dismiss it.</p>
-            </div>
-            <button type="button" class="plain" id="comp-reset-sug">Restore dismissed</button>
-          </div>
-          <div class="mod-grid-3" id="comp-suggestions"></div>
-        </div>
-        <form class="workspace-form-band" id="comp-add-form" novalidate>
-          <h2>Track a competitor</h2>
-          <div class="mod-form-grid">
-            <div><label class="flabel" for="comp-name">Brand or creator name</label><input id="comp-name" placeholder="Acme Creative" required></div>
-            <div><label class="flabel" for="comp-platform">Platform</label><select id="comp-platform">${platOpts}</select></div>
-            <div><label class="flabel" for="comp-handle">Public handle</label><input id="comp-handle" placeholder="@handle" required></div>
-            <div><label class="flabel" for="comp-url">Public profile URL (optional)</label><input id="comp-url" type="url" placeholder="https://instagram.com/..."></div>
-          </div>
-          <div class="mod-form-grid mt3">
-            <div><label class="flabel" for="comp-followers">Followers (if known)</label><input id="comp-followers" type="number" min="0" placeholder="Unknown"></div>
-            <div><label class="flabel" for="comp-cadence">Posts per week (if known)</label><input id="comp-cadence" type="number" min="0" max="100" placeholder="Unknown"></div>
-            <div><label class="flabel" for="comp-format">Main format</label>
-              <select id="comp-format"><option>Reel / Short</option><option>Carousel</option><option>Post</option><option>Long video</option><option>Story</option><option>Text only</option></select>
-            </div>
-            <div><label class="flabel" for="comp-pillars">Pillars (use commas)</label><input id="comp-pillars" placeholder="Edits, case studies"></div>
-            <div><label class="flabel" for="comp-hook">Hook note or angle</label><input id="comp-hook" placeholder="What drew you in?"></div>
-          </div>
-          ${evidenceFields("comp-evidence")}
-          <div class="row mt3"><button type="submit" class="btn">Add competitor</button></div>
-        </form>
-        <div class="mod-card mb4">
-          <div class="mod-card-head">
-            <div>
-              <h2>Side-by-side channel comparison</h2>
-              <p class="hintline">Your saved 7-day records and competitor notes can cover different dates. Posting rates are shown as logged, not ranked.</p>
-            </div>
-            <div class="row">
-              <select id="comp-filter-plat" class="sel-auto" aria-label="Filter comparison by platform"><option value="">All platforms</option>${platOpts}</select>
-              <button type="button" class="ghost small" id="comp-export-csv">Export CSV</button>
-            </div>
-          </div>
-          <div class="mod-table-wrap" id="comp-table-wrap"></div>
-        </div>
-        <div class="mod-card">
-          <div class="mod-card-head">
-            <div>
-              <h2>Tracked competitors and notes</h2>
-              <p class="hintline">Edit each account’s notes and sources here. These records stay in this browser unless you export them.</p>
-            </div>
-            <span class="resultcount" id="comp-count" role="status"></span>
-          </div>
-          <div class="list" id="comp-list"></div>
-        </div>
+        </details>
       </div>
     `;
 

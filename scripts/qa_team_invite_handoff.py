@@ -6,7 +6,7 @@ The channel status and stale-invite scenarios use test fixtures; no email or soc
 from collections import Counter
 from pathlib import Path
 from secrets import token_urlsafe
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 import os
 import sqlite3
 import subprocess
@@ -52,7 +52,7 @@ def visit(browser, base, db, width):
     p.on("pageerror", lambda e: errors.append(str(e)))
     p.set_default_timeout(7500)
     l=p.locator
-    owner,recipient=f"owner-{width}@example.invalid",f"recipient-{width}@example.invalid"
+    owner,recipient=f"owner-{width}@example.invalid",f"recipient-{width}+review@example.invalid"
 
     def act(el):
         el.tap() if touch else el.press("Enter")
@@ -122,6 +122,37 @@ def visit(browser, base, db, width):
     with sqlite3.connect(db) as con:
         member=con.execute("SELECT status,invite_token_hash FROM workspace_members WHERE email=? AND workspace_id=?",(recipient,new_ws)).fetchone()
         assert member[0]=="invited" and member[1] and member[1]!=args["invite_token"][0]
+    # Capture the native handoff at the page boundary without opening an email
+    # app or transmitting the fictional invitation.
+    compose=p.get_by_role("button",name="Share by email",exact=True)
+    expect(compose).to_have_count(1)
+    act(compose)
+    review=l("#invite-email-review")
+    draft=review.get_by_role("link",name="Open email draft",exact=True)
+    expect(review).to_contain_text(recipient)
+    expect(draft).to_have_attribute("href","mailto:")
+    assert args["invite_token"][0] not in review.inner_html()
+    p.evaluate("""() => document.addEventListener("click", event => {
+      const draft = event.target.closest("#invite-email-review a");
+      if (draft) {event.preventDefault(); window.fixtureMailto=draft.getAttribute("href");}
+    })""")
+    act(draft)
+    actual=urlsplit(p.evaluate("window.fixtureMailto"))
+    assert actual.scheme=="mailto" and unquote(actual.path)==recipient
+    mail=parse_qs(actual.query)
+    assert set(mail)=={"subject","body"} and frag.geturl() in mail["body"][0]
+    expect(draft).to_have_attribute("href","mailto:")
+    act(l("#ask-ok"))
+    expect(review).to_have_count(0)
+    with sqlite3.connect(db) as con:
+        old=con.execute("SELECT invite_revision FROM workspace_members WHERE email=? AND workspace_id=?",(recipient,new_ws)).fetchone()[0]
+        con.execute("UPDATE workspace_members SET invite_revision='test-changed-before-email' WHERE email=? AND workspace_id=?",(recipient,new_ws))
+    act(compose)
+    expect(l("#toast")).to_contain_text("This invitation has changed.")
+    expect(review).to_have_count(0)
+    with sqlite3.connect(db) as con:
+        con.execute("UPDATE workspace_members SET invite_revision=? WHERE email=? AND workspace_id=?",(old,recipient,new_ws))
+    assert "/api/notifications/invite" not in writes
     # Deny the permission through real Chromium browser state, not a mock clipboard.
     ctx.clear_permissions()
     target=ctx.new_cdp_session(p)
@@ -201,7 +232,7 @@ def visit(browser, base, db, width):
     assert not external
     assert not [e for e in errors if not ("serviceWorker" in e and "sandboxed" in e)], errors
     ctx.close()
-    print(width, "PASS owner retry, one ready invite, no email, normal and denied clipboard, scoped reveal, stale role/revision, scrub, skip/Back/reload and reconnect", flush=True)
+    print(width, "PASS owner retry, one ready invite, exact native email draft with no send, normal and denied clipboard, scoped reveal, stale role/revision, scrub, skip/Back/reload and reconnect", flush=True)
 
 
 with tempfile.TemporaryDirectory() as directory:
