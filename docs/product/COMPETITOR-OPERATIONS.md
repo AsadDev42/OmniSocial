@@ -1,0 +1,37 @@
+# OmniSocial competitor operations evidence
+
+17 Dec 2026 • active run authorized by owner. [Blueprint and acceptance order](OMNISOCIAL-BLUEPRINT.md). Public competitor claims are reviewed as evidence, not live-account testing. “Local” is not published; “Wired” is not proven. Each row must have a comparable job, current OmniSocial observation or named gap, and a test.
+
+## Chunk 01 — Buffer
+
+Official evidence: [plans](https://buffer.com/pricing), [channel matrix](https://support.buffer.com/en-us/articles/supported-channels-LM3P7Y4zsp), [scheduler](https://support.buffer.com/articles/scheduling-posts-4Qdld7giAZ), [Community](https://buffer.com/community), [API](https://support.buffer.com/articles/what-is-buffers-api-GtIYIQilz5), [MCP](https://developers.buffer.com/guides/integrations/mcp.html), [roles](https://support.buffer.com/en-us/articles/understanding-roles-in-your-buffer-organization-7hfOl6J4fz). The official [Start Page notice](https://support.buffer.com/articles/using-start-page-with-buffer-vvu8iGZ8Qa) takes precedence over general feature tables: new sites ended November 4; existing edits ended November 30; unmigrated sites begin coming down February 2, 2027. Preserve OmniSocial's own bio/sites capability but do not treat retired new creation as a current Buffer feature. Otherwise supported operations remain subject to plan, account type and provider limits.
+
+| Operation | Buffer distinction | OmniSocial evidence/next test |
+|---|---|---|
+| B01 Connect/profile types | Multi-account per network; some variants are publishing-only. | Accounts lists catalog; provider status not proven universally. Check exact connect/reconnect/disconnect and role scope per account. |
+| B02 Queue/time | Per-account slots, exact schedule, now, next slot, queue order and pause. | Queue/Calendar and slots exist; test pause/resume without catch-up, timezone/DST and write/read from same scope. |
+| B03 Notification handoff | Some networks/formats are reminder/manual, not automatic. | Manual copy exists. Test prepare reminder then operator-confirmed publication without manufacturing receipt. |
+| B04 Composer | Draft autosave, customization per network, preview, threads, first comment, hashtags. | Variants/preview wired; demonstrate format-specific read/save/reload/export then authorized delivery or explicit fallback. |
+| B05 Media | Original uploads/reuse, alt text, covers and supported crop/format options. | Library and media controls exist. Preserve originals and each channel's selected derivative through approval and publish path. |
+| B06 Ideas and tags | Idea capture/board, templates, tags and content reuse from draft, browser extension or integration. | Local Ideas and reviewed webpage handoff exist; native share workflow remains separate. Test save to correct workspace without sending. |
+| B07 Community | Comment filter, reply, saved response, resolve/reopen, priority and turn reply into a draft where offered. | Manual Inbox and public YouTube read path are not provider reply/management. Add exact account receipt, permission and reviewable draft handoff. |
+| B08 Analytics | Basic Sent vs Insights, per-network/plan metrics, reports, own-account history. | Manual reports and native endpoints differ; prove date/account/source, authorized historical import, deduplication, report totals and offline visibility. |
+| B09 Collaboration | Membership and per-channel rights, contribution/approval access, notes and draft review. | Team/guest flows exist. Prove invite, permission, actor changes and revision-bound approval at server and UI. |
+| B10 API/MCP | Distinct API capabilities and MCP tools, not wholesale product access; experimentation is not general availability. | Local and HTTP MCP wired. Verify read tools match selected workspace; capabilities not granted by scope cannot write; no hidden fallback to another account. |
+| B11 Integrations | Drive/Photos, Dropbox, OneDrive, Canva, Unsplash, Bitly, WordPress, Zapier, Make, IFTTT, n8n and agent clients are different operations. | Do not infer from a list of logos. Each integration requires a tested entry point, supported media/URL, correct account and explicit review; keep fixtures distinct from live services. |
+| B12 Bio pages | Legacy Start Page migration; not new Buffer onboarding. | Keep OmniSocial Sites/Bio. Verify create/preview/export, explicit consent for forms, portability and no copied customer data. |
+| B13 Auth/support | Roles, account verification, 2FA/recovery/help; community audience management differs from product support. | Existing auth/help not full private support. Test lockout flow, least-privilege access and protected ticket lifecycle. |
+| B14 Substack Notes | Notes only; no long-form newsletter issue. | Absent in current catalog. Add manual-first requirement before provider availability; resolve supported formats independently. |
+
+### Buffer network-specific test boundaries
+
+[Official table](https://support.buffer.com/en-us/articles/supported-channels-LM3P7Y4zsp) separates product surfaces. Translate to operation-specific test rows, not a single “connected” check.
+
+- Facebook Page: publish/Insights/Sent/Community; Groups: notification only, limited Sent, no Community/Insights. Facebook personal is not a channel.
+- Instagram Business/Creator: all four surfaces, format restrictions apply; personal: notification only, no analytics/Community. Check Stories/Reels analytics omissions instead of inventing a number.
+- X: publish and Community plus Insights, some Sent metrics paid. LinkedIn profile and Page: all four; Groups not supported.
+- Pinterest business: publish/Insights/Sent, no Community. Pinterest personal: publish only. TikTok: direct or notification depending operation, Insights/Community and limited Sent.
+- Google Business Profile: publish and Community, not Insights/Sent. YouTube scope is Shorts; Mastodon and Threads span all four; test real per-format support separately.
+- Bluesky: publish/Insights/Community, no basic Sent metrics in the table. Substack: Notes with analytics, no Community. Start Page is retiring; exclude it from new-user parity totals.
+
+Evidence completed for this declared public scope; competitor paid/signed-in features and provider receipts remain untested. See gaps in blueprint chunks 14–27. This is a documentation chunk only.
