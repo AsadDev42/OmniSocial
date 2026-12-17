@@ -92,6 +92,10 @@ def run(browser,base,width):
         row=panel.locator(".item").filter(has_text=title)
         row.get_by_role("button",name="View record",exact=True).click()
         expect(row).to_contain_text(message)
+        expect(row).to_contain_text("This record is read-only.")
+        expect(row.get_by_role("textbox",name="Reply to support")).to_have_count(0)
+        expect(row.get_by_role("button",name="Save reply",exact=True)).to_have_count(0)
+        expect(panel.get_by_role("button",name="Save support record")).to_be_visible()
         panel.get_by_role("button",name="Close",exact=True).click()
         expect(page.locator("#header-profile-btn")).to_be_focused()
         expect(panel).to_have_count(0)
@@ -99,7 +103,7 @@ def run(browser,base,width):
         expect(other).to_contain_text("No support records yet")
         assert setup.request.get(base+ENDPOINT+"/"+saved[0],headers={"Authorization":"Bearer "+b[1]}).status==404
         assert not outside,outside
-        print(f"{width}px: local guide, private intake, exact retry, own records only, no outside delivery")
+        print(f"{width}px: local guide, unstaffed private intake/read, exact retry, own records only, no outside delivery")
     finally:
         for ctx in contexts:ctx.close()
 

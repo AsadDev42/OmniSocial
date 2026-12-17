@@ -113,10 +113,53 @@ def run(browser,base,frontend,width,accounts):
         local.get_by_role("textbox",name="Reply to support").fill("Requester follow-up after reopening.")
         local.get_by_role("button",name="Save reply",exact=True).click()
         expect(local).to_contain_text("Requester follow-up after reopening.")
-        assert not outside,outside
-        assert mutations==[("operator",STAFF+"/"+ref+"/replies"),("operator",STAFF+"/"+ref+"/close"),
-                           ("owner",PATH+"/"+ref+"/reopen"),("owner",PATH+"/"+ref+"/replies")],mutations
+        expected=[("operator",STAFF+"/"+ref+"/replies"),("operator",STAFF+"/"+ref+"/close"),
+                  ("owner",PATH+"/"+ref+"/reopen"),("owner",PATH+"/"+ref+"/replies")]
         print(f"{width}px: configured staff reply/close, owner reopen/follow-up, unrelated account denied; no outbound traffic")
+        if width==390:
+            # The real server has exactly one configured fictional operator.
+            # Close a second record before removing that account in this SQLite fixture.
+            closed_title="Historical closed fixture"
+            seeded=prep.request.post(base+PATH,headers=auth("owner"),data={
+                "category":"account","subject":closed_title,"message":"A different fictional record."})
+            assert seeded.status==201
+            closed_ref=seeded.json()["ticket"]["reference"]
+            closed=prep.request.post(base+STAFF+"/"+closed_ref+"/close",
+                   headers=auth("operator"),data={"revision":0})
+            assert closed.status==201
+            before=prep.request.get(base+PATH+"/"+ref,headers=auth("owner")).json()["ticket"]
+            draft="Unsent fictional reply while staff access ends.\nKeep both lines."
+            local.get_by_role("textbox",name="Reply to support").fill(draft)
+            removed=prep.request.delete(base+"/api/auth/me",headers=auth("operator"),
+                                         data={"password":"No-real-account-password-2026"})
+            assert removed.ok,removed.status
+            with o.expect_response(lambda response:response.url.endswith(ref+"/replies")) as reply_response:
+                local.get_by_role("button",name="Save reply",exact=True).click()
+            assert reply_response.value.status==409 and reply_response.value.json()["code"]=="support_staff_unavailable"
+            expect(owner.locator("#support-status")).to_contain_text("No support staff")
+            expect(owner.locator("#support-status")).not_to_contain_text("This record changed")
+            cached=local.get_by_role("textbox",name="Unsent support reply")
+            expect(cached).to_have_value(draft)
+            expect(cached).to_have_attribute("readonly","")
+            expect(local.get_by_role("button",name="Save reply",exact=True)).to_have_count(0)
+            actual=prep.request.get(base+PATH+"/"+ref,headers=auth("owner")).json()["ticket"]
+            assert (actual["revision"],actual["thread"])==(before["revision"],before["thread"])
+            owner.get_by_role("button",name="Refresh records",exact=True).click()
+            expect(o.locator("#ask-msg")).to_contain_text("discard your unsaved reply")
+            o.locator("#ask-cancel").click()
+            expect(cached).to_have_value(draft)
+            owner.get_by_role("button",name="Refresh records",exact=True).click()
+            o.locator("#ask-ok").click()
+            closed_row=owner.locator(".item").filter(has_text=closed_title)
+            closed_row.get_by_role("button",name="View record",exact=True).click()
+            expect(closed_row).to_contain_text("closed this record")
+            expect(closed_row).to_contain_text("This record is read-only.")
+            expect(closed_row.get_by_role("button",name="Reopen record",exact=True)).to_have_count(0)
+            expect(owner.get_by_role("button",name="Save support record")).to_be_visible()
+            expected.append(("owner",PATH+"/"+ref+"/replies"))
+            print(f"{width}px: operator loss leaves exact record and unsent reply readable, historical reopen unavailable; no notifications")
+        assert not outside,outside
+        assert mutations==expected,mutations
     finally:
         for ctx in contexts:ctx.close()
 

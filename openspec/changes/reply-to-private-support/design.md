@@ -18,3 +18,5 @@ The staff list returns up to 100 rows with `next_offset` or null; use `?offset=<
 ## Unsaved text at exit
 
 Use the shared Cancel-first dialog for Help and support Close and Escape. Keep drafts in the current dialog only. An in-flight save keeps its receipt visible. Session invalidation closes Help and support and only its own pending discard prompt; it never asks the next browser user about the earlier user’s text.
+
+The detail response already returns the current Support capabilities. Gate record actions on that result without hiding the owner’s private report form or existing history. Handle operator loss separately from revision conflicts. In that case keep any entered follow-up copyable, not recorded, until the person explicitly discards it.

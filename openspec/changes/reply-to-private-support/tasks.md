@@ -7,3 +7,4 @@
 - [x] Verify local SQLite integration with synthetic accounts and no outbound messages.
 - [ ] Independently verify browser presentation on the integrated Support UI.
 - [x] Reproduce and guard unsaved Support request/reply exit on the user-facing dialog; recheck forced session close.
+- [x] Verify unstaffed intake/read, closed-record action gating, and loss of staff during a typed reply.
