@@ -25,8 +25,9 @@ async function fixture(t, answer) {
     assert.equal(new URL(raw).pathname.endsWith('/sendMessage'), true);
     assert.equal(init.method, 'POST');
     calls.push(JSON.parse(init.body).text);
-    // At the exact injected transport point the transaction is committed.
-    assert.equal(db.isTransaction, false);
+    // Node 22.13 lacks db.isTransaction. SQLite rejects nested BEGIN, so
+    // this empty transaction can only run after the scheduler leaves its own.
+    db.exec('BEGIN; ROLLBACK;');
     inFlightReceipt = db.prepare("SELECT q.id, q.detail, r.revision_sha256 FROM publish_queue q LEFT JOIN publish_delivery_receipts r ON r.queue_id = q.id WHERE q.state = 'queued'").get();
     if (answer) return answer(JSON.parse(init.body));
     throw Object.assign(Error('Synthetic timeout after provider handoff'), { name: 'TimeoutError' });
@@ -62,6 +63,7 @@ async function fixture(t, answer) {
     const result = await tick();
     assert.equal(result.find(row => row.postId === id)?.state, 'failed', JSON.stringify(result));
     assert.match(held(id).detail, /^delivery-verification-required:/);
+    assert.ok(inFlightReceipt, 'expected a committed queue row at provider handoff');
     assert.equal(inFlightReceipt.id, held(id).id);
     assert.ok(inFlightReceipt.detail.startsWith(VERIFY_DELIVERY_PREFIX));
     assert.match(inFlightReceipt.revision_sha256, /^[a-f0-9]{64}$/);
